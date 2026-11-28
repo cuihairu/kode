@@ -334,9 +334,12 @@ impl ClassAssignmentTypes {
 /// Expression types (literal surface; derived directly from ruff AST nodes).
 /// None/bool/int/float/complex/str (bytes/f/t strings typed separately)/list/
 /// set/dict/tuple/ellipsis; walrus -> the inner expression; numeric / logical
-/// unary; everything else (call / attribute chain / bare name / binary op /
-/// comprehension / lambda / ternary) -> the empty set (nothing fabricated;
-/// calls and bare names belong to batch C).
+/// unary; comprehensions carry their bracket shape (list comp -> list, dict
+/// comp -> dict; set comp / generator stay empty -- TS's bracket-shape face
+/// conflates `{...}` into dict, alignment kept to the semantically true arms);
+/// everything else (call / attribute chain / bare name / binary op / lambda /
+/// ternary) -> the empty set (nothing fabricated; calls and bare names belong
+/// to batch C).
 fn ast_type_of_expr(expr: &ast::Expr) -> TypeSet {
     match expr {
         ast::Expr::NoneLiteral(_) => atom("None"),
@@ -352,6 +355,10 @@ fn ast_type_of_expr(expr: &ast::Expr) -> TypeSet {
         ast::Expr::TString(_) => atom("str"),
         ast::Expr::EllipsisLiteral(_) => atom("ellipsis"),
         ast::Expr::List(_) => atom("list"),
+        // DEMO-GAME-026-GAP-C: comprehension RHS keeps its bracket shape so a
+        // `self.x = [e for e in ...]` write infers list (TS engine parity).
+        ast::Expr::ListComp(_) => atom("list"),
+        ast::Expr::DictComp(_) => atom("dict"),
         ast::Expr::Set(_) => atom("set"),
         ast::Expr::Dict(_) => atom("dict"),
         ast::Expr::Tuple(_) => atom("tuple"),
@@ -4053,6 +4060,27 @@ mod tests {
         ];
         assert_eq!(flow(&body, 3, "a").types, vec!["int"]);
         assert_eq!(flow(&body, 3, "b").types, vec!["str"]);
+    }
+
+    #[test]
+    fn comprehension_rhs_keeps_bracket_shape() {
+        // DEMO-GAME-026-GAP-C: `self.avatars = [e for e in self.avatars ...]`
+        // (base/Account.py@82 demo shape) infers list on the TS engine via the
+        // bracket-shape face; the Rust derivator now matches (list comp ->
+        // list, dict comp -> dict). Set comp / generator stay honestly empty.
+        let body = [
+            "class A:",
+            "    def m(self):",
+            "        self.avatars = [e for e in self.avatars if e]",
+            "        self.idx = {k: v for k, v in pairs}",
+            "        self.loose = {e for e in items}",
+            "        self.gen = (e for e in items)",
+            "        return self.avatars",
+        ];
+        assert_eq!(flow(&body, 6, "avatars").types, vec!["list"]);
+        assert_eq!(flow(&body, 6, "idx").types, vec!["dict"]);
+        assert_eq!(flow(&body, 6, "loose").types, Vec::<String>::new());
+        assert_eq!(flow(&body, 6, "gen").types, Vec::<String>::new());
     }
 
     #[test]
