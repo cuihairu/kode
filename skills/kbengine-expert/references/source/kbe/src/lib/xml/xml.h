@@ -1,8 +1,8 @@
 // Copyright 2008-2018 Yolo Technologies, Inc. All Rights Reserved. https://www.comblockengine.com
 
 /*
-	xml 读写：
-		例子:	
+	xml read/write:
+		Example:	
 				<root>
 					<server>
 						<ip>172.16.0.12</ip>
@@ -20,12 +20,12 @@
 				XML_FOR_END(node);
 				
 				delete xml;
-		输出:
+		Output:
 				---ip---172.16.0.12
 				---port---6000
 				
 
-		例子2:
+		Example 2:
 				XML* xml = new XML("KBEngine.xml");
 				TiXmlNode* serverNode = xml->getRootNode("server");
 				
@@ -36,7 +36,7 @@
 				node = xml->enterNode(serverNode, "port");		
 				printf("%s\n", xml->getValStr(node).c_str() );	
 			
-		输出:
+		Output:
 			172.16.0.12
 			6000
 */
@@ -116,10 +116,10 @@ public:
 		return true;
 	}
 
-	/**获取根元素*/
+	/** Get the root element */
 	TiXmlElement* getRootElement(void){return rootElement_;}
 
-	/**获取根节点， 带参数key为范围根节点下的某个子节点根*/
+	/** Get the root node; the key parameter selects a child node under the root */
 	TiXmlNode* getRootNode(const char* key = "")
 	{
 		if(rootElement_ == NULL)
@@ -134,7 +134,7 @@ public:
 		return rootElement_->FirstChild();
 	}
 
-	/**直接返回要进入的key节点指针*/
+	/** Directly return the pointer to the key node to enter */
 	TiXmlNode* enterNode(TiXmlNode* node, const char* key)
 	{
 		do
@@ -161,7 +161,7 @@ public:
 		return NULL;
 	}
 
-	/**是否存在这样一个key*/
+	/** Whether such a key exists */
 	bool hasNode(TiXmlNode* node, const char* key)
 	{
 		do{

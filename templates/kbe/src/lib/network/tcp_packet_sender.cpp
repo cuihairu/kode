@@ -80,8 +80,8 @@ void TCPPacketSender::onGetError(Channel* pChannel, const std::string& err)
 {
 	pChannel->condemn(err);
 	
-	// 此处不必立即销毁，可能导致bufferedReceives_内部遍历迭代器破坏
-	// 交给TCPPacketReceiver处理即可
+	// No need to destroy immediately here; it could invalidate an iterator traversing bufferedReceives_
+	// Let TCPPacketReceiver handle it
 	//pChannel->networkInterface().deregisterChannel(pChannel);
 	//pChannel->destroy();
 }
@@ -91,7 +91,7 @@ bool TCPPacketSender::processSend(Channel* pChannel, int userarg)
 {
 	bool noticed = pChannel == NULL;
 
-	// 如果是由poller通知的，我们需要通过地址找到channel
+	// If notified by the poller, find the channel by address
 	if(noticed)
 		pChannel = getChannel();
 
@@ -132,13 +132,13 @@ bool TCPPacketSender::processSend(Channel* pChannel, int userarg)
 
 			if (reason == REASON_RESOURCE_UNAVAILABLE)
 			{
-				/* 此处输出可能会造成debugHelper处死锁
+				/* Output here may deadlock in debugHelper
 					WARNING_MSG(fmt::format("TCPPacketSender::processSend: "
 						"Transmit queue full, waiting for space(kbengine.xml->channelCommon->writeBufferSize->{})...\n",
 						(pChannel->isInternal() ? "internal" : "external")));
 				*/
 
-				// 连续超过10次则通知出错
+				// Report an error after more than 10 consecutive occurrences
 				if (++sendfailCount_ >= 10 && pChannel->isExternal())
 				{
 					onGetError(pChannel, "TCPPacketSender::processSend: sendfailCount >= 10");
@@ -216,7 +216,7 @@ Reason TCPPacketSender::processFilterPacket(Channel* pChannel, Packet * pPacket,
 	}
 	else
 	{
-		// 如果只发送了一部分数据，则认为是REASON_RESOURCE_UNAVAILABLE
+		// If only part of the data was sent, treat it as REASON_RESOURCE_UNAVAILABLE
 		if (len > 0)
 			return REASON_RESOURCE_UNAVAILABLE;
 	}

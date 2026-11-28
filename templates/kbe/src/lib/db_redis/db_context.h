@@ -11,34 +11,34 @@ namespace KBEngine {
 namespace redis { 
 
 /**
-	读写删操作时会用到，包含取到或待写入的各种信息。
+	Used by read/write/delete operations; contains all retrieved or to-be-written information.
 
-	dbid：如果是主表就是实体的dbid，子表就是当前查询的dbid
+	dbid: on the main table this is the entity dbid; on a child table it is the dbid currently queried
 
-	dbids：主表上dbids中只有一个dbid，就是实体的id，如果实体数据存在数组类则会有子表出现，当这个数据结构描述的是一个子表的时候
-		dbids是这个数组的子表索引, 每个dbid都表示这个子表上对应的值并且按照排列顺序同时也表示在数组中对应位置的值。
+	dbids: on the main table dbids has a single dbid, the entity id; array-type entity data creates child tables, and when this data structure describes a child table
+		dbids are child-table indexes for this array; each dbid denotes the corresponding value in the child table and, by ordering, the value at the matching position in the array.
 		dbids = {
-			123 : [xxx, xxx, ...], // 123为父表上的某个dbid，数组为在子表上与父表相关联的的dbids。
+			123 : [xxx, xxx, ...], // 123 is a dbid on the parent table; the array holds the child-table dbids associated with that parent dbid.
 			...
 		}
 
-	items：中有这个表的字段信息，如果是写库则字段中也有对应的要写值。
+	items: field information for this table; on a DB write the fields also carry the values to write.
 
-	optable：子表结构
+	optable: child table structure
 
-	results：读操作时查询到的数据, 数据的排列对应items中的strkey的数量乘以dbids的数量。
-	readresultIdx：因为results中的数量是dbids * items，所以当在某些递归读的时候填充数据会根据这个readresultIdx计算填充的位置。
+	results: data queried on read, arranged as the number of strkeys in items times the number of dbids.
+	readresultIdx: since the number of entries in results is dbids * items, recursive reads use this index to compute where to fill data.
 
-	parentTableDBID：父表的dbid
-	parentTableName：父表的名称
+	parentTableDBID: parent table dbid
+	parentTableName: parent table name
 
-	tableName：当前表的名称
+	tableName: current table name
  */
 class DBContext
 {
 public:
 	/**
-		存储所有要操作的表item结构
+		Store the item structures for all tables to operate on
 	*/
 	struct DB_ITEM_DATA
 	{

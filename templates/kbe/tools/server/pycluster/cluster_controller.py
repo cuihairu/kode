@@ -9,25 +9,25 @@ import getpass
 import time
 import os
 
-# FLOAT；单位：秒
-# 每次查询Machine时等待响应的最长时间
+# FLOAT; unit: seconds
+# Maximum time to wait for a response when querying Machine
 MACHINES_QUERY_WAIT_TIME = 1.0
 
-# FLOAT；单位：秒
-# 每次查询Machine失败重试次数
+# FLOAT; unit: seconds
+# Number of retries when a Machine query fails
 MACHINES_QUERY_ATTEMPT_COUNT = 1
 
-# MACHINES地址配置
-# 当此参数不为空时，则由原来的广播探测改为固定地址探测，
-# WebConsole仅会以此配置的地址进行探测，
-# 当服务器存在跨网段的情况时，此方案犹为有用。
-# 例子：
+# MACHINES address configuration
+# When this parameter is non-empty, broadcast discovery switches to fixed-address probing,
+# and the WebConsole probes only these configured addresses.
+# This approach is especially useful when servers span multiple subnets.
+# Example:
 # MACHINES_ADDRESS = ["192.168.0.1", "10.0.0.1", "172.16.0.1"]
 MACHINES_ADDRESS = []
 
 def initRootPath():
 	"""
-	初始化root目录，以加载其它的脚本
+	Initialize the root directory so other scripts can be imported
 	"""
 	appdir = os.path.dirname( os.path.abspath( __file__ ) )
 	parentDir = os.path.dirname( appdir )
@@ -265,7 +265,7 @@ class ClusterStopHandler(ClusterControllerHandler):
 				if showDebug:
 					print("\t\t%s : %i\t%s" % (ctype, len(clist), clist))
 			
-			# 最好是尽量多的尝试次数，否则可能包未及时恢复造成后续查询错乱
+			# Use as many retry attempts as possible; otherwise a packet that has not recovered in time may corrupt later queries
 			if len(self.cidList) == 0:
 				self.stopServer( COMPONENT_NAME2TYPE[ctype], 0, MACHINES_ADDRESS, 3 )
 			else:
@@ -326,7 +326,7 @@ class ClusterStopHandler(ClusterControllerHandler):
 
 class ClusterLogWatchHandler(ClusterControllerHandler):
 	"""
-	日志实时输出
+	Stream logs in real time
 	"""
 	def __init__(self, uid):
 		ClusterControllerHandler.__init__(self, uid)
@@ -367,7 +367,7 @@ class ClusterLogWatchHandler(ClusterControllerHandler):
 
 class ClusterSendLogHandler(ClusterControllerHandler):
 	"""
-	日志实时输出
+	Stream logs in real time
 	"""
 	def __init__(self, uid, type, logStr):
 		ClusterControllerHandler.__init__(self, uid)
@@ -405,9 +405,9 @@ class ClusterSendLogHandler(ClusterControllerHandler):
 
 class ClusterSaveProcessHandler(ClusterControllerHandler):
 	"""
-	把当前的服务器运行状态存储到配置中，以便在下次可以使用此进程直接启动
+	Store the current server run state into a config so these processes can be started directly next time
 	"""
-	# 有效的componentType
+	# Valid componentTypes
 	VALIDATE_CT = set( [
 			DBMGR_TYPE,
 			LOGINAPP_TYPE,
@@ -435,7 +435,7 @@ class ClusterSaveProcessHandler(ClusterControllerHandler):
 			if i in self.VALIDATE_CT:
 				cper.add_section( COMPONENT_NAME[i] )
 		
-		# 计数器
+		# Counters
 		t2c = [0,] * len(COMPONENT_NAME)
 		
 		# ip, cid, gus
@@ -459,9 +459,9 @@ class ClusterSaveProcessHandler(ClusterControllerHandler):
 
 class ClusterLoadProcessHandler(ClusterControllerHandler):
 	"""
-	从配置文件中启动服务器
+	Start servers from a config file
 	"""
-	# 有效的componentType
+	# Valid componentTypes
 	VALIDATE_CT = set( [
 			DBMGR_TYPE,
 			LOGINAPP_TYPE,
@@ -558,9 +558,9 @@ class ClusterLoadProcessHandler(ClusterControllerHandler):
 
 class ClusterStartServerHandler(ClusterControllerHandler):
 	"""
-	在本地快速开始一组服务器（用于测试）
+	Quickly start a set of servers locally (for testing)
 	"""
-	# 要运行的componentType
+	# componentTypes to run
 	VALIDATE_CT = [
 			LOGGER_TYPE,
 			INTERFACES_TYPE,
@@ -677,7 +677,7 @@ class ClusterSetFlagsHandler(ClusterControllerHandler):
 					print("\t\t%s : %i\t%s" % (ctype, len(clist), clist))
 			"""
 			
-			# 最好是尽量多的尝试次数，否则可能包未及时恢复造成后续查询错乱
+			# Use as many retry attempts as possible; otherwise a packet that has not recovered in time may corrupt later queries
 			for _cid in clist:
 				self.setFlags( COMPONENT_NAME2TYPE[ctype], self.flags, int(_cid), MACHINES_ADDRESS, 1 )
 			
@@ -999,7 +999,7 @@ if __name__ == "__main__":
 
 			uid = int(uid)
 
-			#如果没有给UID参数，则默认为0，查询所有机器
+			# If no UID argument is given, default to 0 and query all machines
 			if uid < 0:
 				uid = 0
 

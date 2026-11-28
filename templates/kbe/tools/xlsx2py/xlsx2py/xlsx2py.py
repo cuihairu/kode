@@ -25,7 +25,7 @@ def siginit(sigNum, sigHandler):
     print("byebye")
     sys.exit(1)
 
-signal.signal(signal.SIGINT, siginit)                       #Ctrl-c处理
+signal.signal(signal.SIGINT, siginit)                       #Ctrl-c handling
 
 def hasFunc(funcName):
     return hasattr(character, funcName) or hasattr(functions, funcName)
@@ -40,12 +40,12 @@ g_fdatas = {}
 
 class xlsx2py(object):
     """
-    将excel数据导出为py文件 使用过程需要进行编码转换
+    Export excel data into a py file; the process requires encoding conversion
     """
     def __init__(self, infile, outfile):
-        sys.excepthook = xlsxError.except_hook                      #traceback处理,希望输出中文
-        self.infile = os.path.abspath(infile)                       #暂存excel文件名
-        self.outfile = os.path.abspath(outfile)                     #data文件名
+        sys.excepthook = xlsxError.except_hook                      #traceback handling; Chinese output is desired
+        self.infile = os.path.abspath(infile)                       #Stash the excel file name
+        self.outfile = os.path.abspath(outfile)                     #data file name
         return
 
     def __initXlsx(self):
@@ -56,36 +56,36 @@ class xlsx2py(object):
 
     def resetXlsx(self):
         """
-        输入O(other)的回调
-        关闭已打开的excel，然后重新打开
+        Callback for entering O (other)
+        Close the open excel file, then reopen it
         """
         self.xbook.getWorkbookEx()
 
     def __initInfo(self):
-        self.__exportSheetIndex = []        #存储可导表的索引
-        self.headerDict = {}                #导出表第一行转为字典
-        self.mapDict = {}                   #代对表生成的字典(第一行是代对表说明忽略)
+        self.__exportSheetIndex = []        #Store the indexes of the exportable sheets
+        self.headerDict = {}                #Convert the export sheet's first row into a dict
+        self.mapDict = {}                   #Dict produced by the substitution table (its first row is a description and is ignored)
 
-#####################执行主题##########################
+#####################execution body##########################
     def run(self):
         """
-        带有$的列数据需要代对表,首先生成代对字典
+        Column data containing $ needs the substitution table; build the substitution dict first
         """
-        self.__initXlsx()                       #初始excel相关
-        self.__initInfo()                       #初始导表相关
+        self.__initXlsx()                       #Initialize the excel-related parts
+        self.__initInfo()                       #Initialize the export-related parts
         self.openFile()
-        self.sth4Nth()                          #进入下一个阶段
-        self.constructMapDict()                 #生成代对字典
+        self.sth4Nth()                          #Move on to the next stage
+        self.constructMapDict()                 #Build the substitution dict
         self.__onRun()
 
     def __onRun(self):
-        self.writeLines  = 0                    #记录已写入的excel的行数
-        self.parseDefineLine()                  #分析文件
+        self.writeLines  = 0                    #Record the number of excel rows already written
+        self.parseDefineLine()                  #Analyze the file
 
-###############寻找代对表和标记导入的表##################
+###############Find the substitution table and the sheets marked for import##################
     def sth4Nth(self):
         """
-        something for nothing, 代对表和导入表需要有
+        something for nothing; the substitution table and import sheets are required
         """
         for index in range(self.xbook.getSheetCount()):
             sheetName = self.xbook.getSheetNameByIndex(index)
@@ -112,13 +112,13 @@ class xlsx2py(object):
 
     def __onFindExportSheet(self, Eindex):
         """
-        完毕
+        Done
         """
         self.__exportSheetIndex.append(Eindex)
 
     def constructMapDict(self):
         """
-        生成代对字典， 代对表只有一个
+        Build the substitution dict; there is only one substitution table
         """
         mapDict = {}
         sheet = self.xbook.getSheetByIndex(self.mapIndex)
@@ -130,7 +130,7 @@ class xlsx2py(object):
             if colValues:
                 for v in  [e for e in colValues[1:] if e and isinstance(e, str) and e.strip()]:
                     print (v)
-                    mapStr = v.replace('：', ":")         #中文"："和":"
+                    mapStr = v.replace('：', ":")         #Chinese full-width colon vs ASCII colon
                     try:
                         k, v  = mapStr.split(":")
                         k = str.strip(k)
@@ -143,15 +143,15 @@ class xlsx2py(object):
 
     def __onConstruct(self, mapDict):
         """
-        代对字典生成完毕
+        Substitution dict is complete
         """
         self.mapDict = mapDict
         return
 
-#####################文件头检测#######################
+#####################file header check#######################
     def parseDefineLine(self):
-        self.__checkDefine()        #检查定义是否正确
-        self.__checkData()          #检查数据是否符合规则
+        self.__checkDefine()        #Check that the definition is correct
+        self.__checkData()          #Check that the data conforms to the rules
 
     def __reCheck(self, head):
         pattern = "(\w+)(\[.*])(\[\w+\])"
@@ -174,49 +174,49 @@ class xlsx2py(object):
 
     def __checkDefine(self):
         """
-        第一行的个元素是否符合定义格式"name[signs][func]"以及key是否符合规定
+        Whether each element of the first row matches the definition format "name[signs][func]", and whether the keys conform to the rules
         """
         print(  "检测文件头(第一行)是否正确" )
         for index in self.__exportSheetIndex:
             self.sheetKeys = []
             headList = self.xbook.getRowValues(self.xbook.getSheetByIndex(index), EXPORT_DEFINE_ROW -1 )
-            enName = []                                         #检查命名重复临时变量
+            enName = []                                         #Check for duplicate names among the temporary variables
             reTuples = []
 
             self.headerDict[index] = {}
             for c, head in enumerate(headList):
-                if head is None or head.strip() == '':          #导出表的第一行None, 则这一列将被忽略
+                if head is None or head.strip() == '':          #If the export sheet's first row is None, that column is ignored
                     self.__onCheckSheetHeader(self.headerDict[index], c, None)
                     continue
 
                 reTuple = self.__reCheck(head)
 
-                if len(reTuple) == 3:                           #定义被分拆为三部分:name, signs, func,signs可以是空
+                if len(reTuple) == 3:                           #The definition splits into three parts: name, signs, func; signs may be empty
                     name, signs, funcName = reTuple[0], reTuple[1][1:-1], reTuple[2][1:-1]
                     name = self.__convertKeyName(name)
-                    for s in signs:                             #符号定义是否在规则之内
+                    for s in signs:                             #Whether the sign definition is within the rules
                         if s not in EXPORT_ALL_SIGNS:
                             self.xlsxClear(EXPORT_ERROR_NOSIGN, (EXPORT_DEFINE_ROW, c+1))
 
-                    if EXPORT_SIGN_GTH in signs:                #是否为key
+                    if EXPORT_SIGN_GTH in signs:                #Whether it is a key
                         self.sheetKeys.append(c)
 
-                    if len(self.sheetKeys) > EXPORT_KEY_NUMS:   #key是否超过规定的个数
+                    if len(self.sheetKeys) > EXPORT_KEY_NUMS:   #Whether the number of keys exceeds the limit
                         self.xlsxClear(EXPORT_ERROR_NUMKEY, (EXPORT_DEFINE_ROW, c+1))
 
-                    if name not in enName:                      #name不能重复
+                    if name not in enName:                      #name must not repeat
                         enName.append(name)
                     else:
                         self.xlsxClear(EXPORT_ERROR_REPEAT, \
                         (self.xbook.getSheetNameByIndex(index).encode(FILE_CODE), EXPORT_DEFINE_ROW, c+1))
 
-                    if not hasFunc(funcName):                   #funcName是否存在
+                    if not hasFunc(funcName):                   #Whether funcName exists
                         self.xlsxClear(EXPORT_ERROR_NOFUNC, (xlsxtool.toGBK(funcName), c+1))
 
                 else:
                     self.xlsxClear(EXPORT_ERROR_HEADER, (self.xbook.getSheetNameByIndex(index).encode(FILE_CODE), EXPORT_DEFINE_ROW, c+1))
 
-                self.__onCheckSheetHeader(self.headerDict[index], c, (name, signs, funcName))   #定义一行经常使用存起来了
+                self.__onCheckSheetHeader(self.headerDict[index], c, (name, signs, funcName))   #The definition row is used often, so it is cached
 
             self.__onCheckDefine()
 
@@ -226,7 +226,7 @@ class xlsx2py(object):
         DataDict[col] = headerInfo
 
     def __onCheckDefine(self):
-        if len(self.sheetKeys) != EXPORT_KEY_NUMS:                  #key也不能少
+        if len(self.sheetKeys) != EXPORT_KEY_NUMS:                  #Keys must not be missing either
             self.xlsxClear(EXPORT_ERROR_NOKEY, ("需要%d而只有%d"%(EXPORT_KEY_NUMS,len(self.sheetKeys))))
 
         print( "文件头检测正确", time.ctime(time.time()) )
@@ -245,7 +245,7 @@ class xlsx2py(object):
 
     def __checkData(self):
         """
-        列数据是否符合命名规范, 生成所需字典
+        Whether the column data conforms to the naming rules; generate the required dict
         """
         self.sheetIndex2Data()
         self.dctDatas = g_dctDatas
@@ -280,7 +280,7 @@ class xlsx2py(object):
                         name, sign, funcName = self.headerDict[index][col-1]
                         if '$' in sign and len(val[0]) > 0:
                             self.needReplace({'v':val[0], "pos":(row, col)})
-                            v = self.mapDict[xlsxtool.GTOUC(xlsxtool.val2Str(val[0]))]  #mapDict:key是unicode.key都要转成unicode
+                            v = self.mapDict[xlsxtool.GTOUC(xlsxtool.val2Str(val[0]))]  #mapDict: keys are unicode; all keys must be converted to unicode
                         else:
                             v = val[0]
                         if EXPORT_SIGN_DOT in sign and v is None:
@@ -333,19 +333,19 @@ class xlsx2py(object):
     def __onCheckData(self):
         self.exportSheet()
 
-##############符号字典的相关设置EXPORT_SIGN###################
+##############sign dict settings, EXPORT_SIGN###################
     def isNotEmpty(self, cellData):
         if cellData['v'] is None:
             self.xlsxClear(EXPORT_ERROR_NOTNULL, (cellData['pos'], ))
 
     def needReplace(self, cellData):
-        """宏替代"""
+        """Macro substitution"""
         v = cellData["v"].strip()
 
-        if isinstance(v, float):    #防止数字报错(1:string) mapDict 是unicode字符串
+        if isinstance(v, float):    #Guard against numeric errors (1:string); mapDict is a unicode string
             v = str(int(v))
 
-        if v not in self.mapDict:   #检测而不替换
+        if v not in self.mapDict:   #Detect but do not replace
             self.xlsxClear(EXPORT_ERROR_NOTMAP, (cellData['pos'], v))
 
     def isKey(self, cellData):
@@ -361,24 +361,24 @@ class xlsx2py(object):
 
 
 
-###############export to  py部分######################
+###############export to py section######################
     def exportSheet(self):
         """
-        导出
+        Export
         """
         self.__onExportSheet()
         return
 
     def __onExportSheet(self):
         """
-        数据转成py文件
+        Convert the data into a py file
         """
         self.writeXLSX2PY()
         return
 
     def openFile(self):
         """
-        文件目录创建
+        Create the file directory
         """
         dirPath = os.path.split(self.outfile)[0]
 
@@ -393,12 +393,12 @@ class xlsx2py(object):
         except:
             self.xlsxClear(EXPORT_ERROR_FILEOPEN, (self.outfile, ))
 
-        self.__onOpenFile(fileHandler)      #目录创建成功,文件打开
+        self.__onOpenFile(fileHandler)      #Directory created; file opened
         return
 
     def __onOpenFile(self,  fileHandler):
         """
-        py文件打开了,可以写文件了
+        The py file is open; writing can start
         """
         self.fileName = self.outfile
         self.fileHandler = fileHandler
@@ -406,7 +406,7 @@ class xlsx2py(object):
 
     def xlsxWrite(self, stream):
         """
-        写入data文件
+        Write the data file
         """
         if not hasattr(self, "fileHandler"):
             self.xlsxClear(EXPORT_ERROR_FILEOPEN, ())
@@ -417,7 +417,7 @@ class xlsx2py(object):
 
     def writeXLSX2PY(self):
         """
-        文件 前几行文字
+        The first few lines of text of the file
         """
         self.writeBody()
         return
@@ -472,7 +472,7 @@ class xlsx2py(object):
             
     def writeFoot(self):
         """
-        文件尾
+        End of file
         """
         if len(self.hasExportedSheet) < len(self.__exportSheetIndex):
             return
@@ -504,10 +504,10 @@ class xlsx2py(object):
         self.xlsxbyebye()
         print( "写完了time:", time.ctime(time.time()) )
 
-##############其他##################
+##############misc##################
     def xlsxClose(self):
         """
-        关闭文档
+        Close the document
         """
         if hasattr(self, "fileHandler"):
             self.fileHandler.close()
@@ -517,7 +517,7 @@ class xlsx2py(object):
 
     def xlsxClear(self, errno = 0, msg = ''):
         """
-        程序异常退出清理打开的Excel
+        Clean up the open Excel on abnormal exit
         """
         self.xlsxClose()
         if errno > 0:
@@ -527,7 +527,7 @@ class xlsx2py(object):
 
     def xlsxbyebye(self):
         """
-        正常退出
+        Normal exit
         """
         self.xlsxClose()
         return
@@ -542,7 +542,7 @@ EXPORT_SIGN['!'] = xlsx2py.isKey
 
 def main():
     """
-    使用方法：
+    Usage:
     python xlsx2py excelName.xls(x) data.py
     """
     try:

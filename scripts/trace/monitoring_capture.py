@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""FLOW-024 已验证来源采集器:CPython sys.monitoring(PEP 669,3.12+)。
+"""FLOW-024 verified-source collector: CPython sys.monitoring (PEP 669, 3.12+).
 
-用法:
+Usage:
     python3 scripts/trace/monitoring_capture.py --out session.json --max-events 100000 workload.py
 
-窗口 = 目标模块 main() 全程(装载模块本身不采集)。事件面(2026-11-14 本机
-3.14.4 实测,见 FLOW-022 报告附录):
-  - PY_START/PY_RETURN/PY_UNWIND → call/return(UNWIND=异常驱动返回,记注);
-  - RAISE/EXCEPTION_HANDLED → 异常位置与传播(实测 setprofile 在 3.14 对
-    Python 帧**不发** exception 事件,sys.monitoring 才是异常位置的真实来源);
-  - 帧=code 对象:file/co_firstlineno(def 声明行,1 基,稳定跳源码锚)/
-    co_name;类名取 co_qualname 的限定前缀(推不出=null);file 换采集
-    cwd 基准(cwd 下=相对路径,工件可移植)。
+Window = the full duration of the target module's main() (loading the module itself is not collected). Event surface (measured locally 2026-11-14
+Measured on 3.14.4, see the FLOW-022 report appendix):
+  - PY_START/PY_RETURN/PY_UNWIND -> call/return (UNWIND = exception-driven return, noted);
+  - RAISE/EXCEPTION_HANDLED -> exception location and propagation (measured: setprofile on 3.14
+    Python frames **do not emit** exception events; sys.monitoring is the real source of exception locations);
+  - Frame = code object: file/co_firstlineno (def declaration line, 1-based, stable source anchor)/
+    co_name; class name takes the qualified prefix of co_qualname (null if not derivable); file uses the collected
+    cwd-based (under cwd = relative path, portable artifacts).
 
-诚实边界:实体身份在纯 Python 负载里观察不到=恒 null;offset→行经 co_lines;
-异常按 exception 对象 id 归组,首 RAISE 为位置,propagated=跨帧展开后捕获。
-目标引擎为 3.7.3 时无 sys.monitoring(该面 3.12+),采集走 settrace/setprofile
-混合属 FLOW-025 决策,本脚本不冒充可用。
+Honest boundary: entity identity is not observable in a pure-Python workload = always null; offset -> line via co_lines;
+Exceptions are grouped by exception object id; the first RAISE is the location, propagated = caught after cross-frame unwinding.
+Target engine 3.7.3 has no sys.monitoring (3.12+ only), so collection uses settrace/setprofile
+The mixed case is a FLOW-025 decision; this script does not pretend to support it.
 
-有界:max-events 打满即停并把溢出记 drops(buffer-full)。输出 JSON 即
-trace 协议(traceEventModel)导入面的输入形态。本脚本是最小采集面;受控开关
-/开始结束丢弃计数的完整产品入口是 FLOW-025。
+Bounded: stop when max-events is reached and record the overflow as drops(buffer-full). Emitting JSON means
+Input shape of the trace protocol (traceEventModel) import side. This script is the minimal collection side; controlled switches
+/ The full product entry for start/end discard counting is FLOW-025.
 """
 
 import argparse
@@ -42,8 +42,8 @@ def load_module(path):
 
 
 def normalize_path(path):
-    """帧文件路径统一采集 cwd 基准:cwd 下=相对路径(工件可移植),
-    cwd 外=绝对路径。不猜、不改名,只换表达。"""
+    """Collect frame file paths uniformly relative to cwd: under cwd = relative path (portable artifacts),
+    Outside cwd = absolute path. No guessing or renaming, only re-expression. """
     try:
         if os.path.commonpath([os.getcwd(), os.path.abspath(path)]) == os.getcwd():
             return os.path.relpath(os.path.abspath(path), os.getcwd())

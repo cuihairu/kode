@@ -17,7 +17,7 @@ namespace KBEngine {
 class DBException;
 
 /*
-	数据库接口
+	Database interface
 	tbl_Account_Auto_increment = uint64(1)
 	tbl_Account:1 = hashes(name, password, xxx)
 	tbl_Account:2 = hashes(name, password, xxx)
@@ -27,7 +27,7 @@ class DBException;
 	tbl_Account_xxx_values:3:size = uint64(3)
 	tbl_Account_xxx_values:3:1 = val
 	tbl_Account_xxx_values:3:2 = val
-	tbl_Account_xxx_values:3:3 = val	
+	tbl_Account_xxx_values:3:3 = val
 */
 class DBInterfaceRedis : public DBInterface
 {
@@ -51,35 +51,35 @@ public:
 	void hasLostConnection( bool v )	{ hasLostConnection_ = v; }
 	
 	/**
-		检查环境
+		Checks the environment
 	*/
 	virtual bool checkEnvironment();
 	
 	/**
-		检查错误， 对错误的内容进行纠正
-		如果纠正不成功返回失败
+		Checks for errors and corrects the erroneous content.
+		Returns failure if the correction is unsuccessful
 	*/
 	virtual bool checkErrors();
 
 	/**
-		与某个数据库关联
+		Associates with a given database
 	*/
 	bool reattach();
 	virtual bool attach(const char* databaseName = NULL);
 	virtual bool detach();
 
 	/**
-		获取数据库所有的表名
+		Gets the names of all tables in the database
 	*/
 	virtual bool getTableNames( std::vector<std::string>& tableNames, const char * pattern);
 
 	/**
-		获取数据库某个表所有的字段名称
+		Gets the names of all fields in a given table of the database
 	*/
 	virtual bool getTableItemNames(const char* tableName, std::vector<std::string>& itemNames);
 
 	/**
-		查询表
+		Queries a table
 	*/
 	virtual bool query(const char* cmd, uint32 size, bool printlog = true, MemoryStream * result = NULL);
 	bool query(const std::string& cmd, redisReply** pRedisReply, bool printlog = true);
@@ -91,37 +91,37 @@ public:
 	void write_query_result_element(redisReply* pRedisReply, MemoryStream * result);
 		
 	/**
-		返回这个接口的描述
+		Returns the description of this interface
 	*/
 	virtual const char* c_str();
 
-	/** 
-		获取错误
+	/**
+		Gets the error
 	*/
 	virtual const char* getstrerror();
 
-	/** 
-		获取错误编号
+	/**
+		Gets the error number
 	*/
 	virtual int getlasterror();
 
 	/**
-		创建一个entity存储表
+		Creates an entity storage table
 	*/
 	virtual EntityTable* createEntityTable(EntityTables* pEntityTables);
 
-	/** 
-		从数据库删除entity表
+	/**
+		Drops an entity table from the database
 	*/
 	virtual bool dropEntityTableFromDB(const char* tableName);
 	
-	/** 
-		从数据库删除entity表字段
+	/**
+		Drops an entity table field from the database
 	*/
 	virtual bool dropEntityTableItemFromDB(const char* tableName, const char* tableItemName);
 
 	/**
-		锁住接口操作
+		Locks interface operations
 	*/
 	virtual bool lock();
 	virtual bool unlock();
@@ -129,7 +129,7 @@ public:
 	void throwError(DBException* pDBException);
 	
 	/**
-		处理异常
+		Handles exceptions
 	*/
 	virtual bool processException(std::exception & e);
 	

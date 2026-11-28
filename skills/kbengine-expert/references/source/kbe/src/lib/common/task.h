@@ -9,7 +9,7 @@ namespace KBEngine
 {
 
 /**
- *	抽象一个任务
+ *	Abstracts a task
  */
 class Task
 {

@@ -7,7 +7,7 @@ import traceback
 
 from . import Define
 
-# 兼容py2.5
+# Python 2.5 compatible
 try:
 	bytes
 	try:
@@ -120,7 +120,7 @@ class MessageStreamReader(object):
 			if c == NULL_TERMINATOR:
 				break
 			b.append(c)
-		s = NULL_BYTES.join(b) # 为了兼容py2.5，所以不使用b""
+		s = NULL_BYTES.join(b) # b"" is not used, for Python 2.5 compatibility.
 		return s.decode("utf-8")
 
 
@@ -214,7 +214,7 @@ class MessageStreamWriter(object):
 		"""
 		assert isinstance(val, (bytes, str, unicode)), "value type not match! current val type = %s" % type(val)
 		if isinstance(val, bytes):
-			self.stream.write( struct.pack("=%ss" % (len(val) + 1), val) ) # 加1是为了有空终结符
+			self.stream.write( struct.pack("=%ss" % (len(val) + 1), val) ) # Add 1 to leave room for a null terminator
 		else:
 			val = val.encode("utf-8")
-			self.stream.write( struct.pack("=%ss" % (len(val) + 1), val) ) # 加1是为了有空终结符
+			self.stream.write( struct.pack("=%ss" % (len(val) + 1), val) ) # Add 1 to leave room for a null terminator

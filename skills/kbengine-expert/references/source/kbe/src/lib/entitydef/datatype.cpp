@@ -1520,7 +1520,7 @@ void EntityCallType::addToStream(MemoryStream* mstream, PyObject* pyValue)
 	{
 		PyTypeObject* stype = script::ScriptObject::getScriptObjectType("Entity");
 		{
-			// 是否是一个entity?
+			// Is this an entity?
 			if(PyObject_IsInstance(pyValue, (PyObject *)stype))
 			{
 				PyObject* pyid = PyObject_GetAttrString(pyValue, "id");
@@ -1553,7 +1553,7 @@ void EntityCallType::addToStream(MemoryStream* mstream, PyObject* pyValue)
 				}
 				else
 				{
-					// 某些情况下会为NULL， 例如：使用了weakproxy，而entityCall已经变为NULL了
+					// In some cases this can be NULL, e.g. a weakproxy was used and the entityCall has already become NULL
 					SCRIPT_ERROR_CHECK();
 					id = 0;
 					cid = 0;
@@ -1561,7 +1561,7 @@ void EntityCallType::addToStream(MemoryStream* mstream, PyObject* pyValue)
 			}
 		}
 		
-		// 只能是entityCall
+		// It can only be an entityCall
 		if(id == 0)
 		{
 			EntityCallAbstract* pEntityCallAbstract = static_cast<EntityCallAbstract*>(pyValue);
@@ -1590,7 +1590,7 @@ PyObject* EntityCallType::createFromStream(MemoryStream* mstream)
 
 		(*mstream) >> id >> cid >> type >> utype;
 
-		// 允许传输Py_None
+		// Py_None is allowed to be transmitted
 		if(id > 0)
 		{
 			if (entityCallType2ComponentType((ENTITYCALL_TYPE)type) == g_componentType)
@@ -2031,8 +2031,8 @@ PyObject* FixedDictType::createNewFromObj(PyObject* pyobj)
 		return impl_createObjFromDict(pyobj);
 	}
 
-	// 可能在传入参数的时候已经是FixedDict类型了, 因为parseDefaultStr
-	// 会初始为最终对象类型
+	// The argument passed in may already be a FixedDict type, because parseDefaultStr
+	// initializes it as the final object type
 	if(PyObject_TypeCheck(pyobj, FixedDict::getScriptType()))
 	{
 		Py_INCREF(pyobj);
@@ -2409,8 +2409,8 @@ bool FixedDictType::setImplModule(PyObject* pyobj)
 //-------------------------------------------------------------------------------------
 PyObject* FixedDictType::impl_createObjFromDict(PyObject* dictData)
 {
-	// 可能在传入参数的时候已经是用户类型了, 因为parseDefaultStr
-	// 会初始为最终对象类型
+	// The argument passed in may already be a user-defined type, because parseDefaultStr
+	// initializes it as the final object type
 	if(!PyObject_TypeCheck(dictData, FixedDict::getScriptType()) && impl_isSameType(dictData))
 	{
 		Py_INCREF(dictData);
@@ -2506,8 +2506,8 @@ bool FixedDictType::isSameType(PyObject* pyValue)
 
 	if(hasImpl())
 	{
-		// 这里返回false后还继续判断的原因是isSameType因为相关特性
-		// fixeddict或者用户产生的类别都应该是合法的
+		// The reason we keep checking after returning false here is that isSameType, due to its related traits,
+		// treats both fixeddict and user-generated types as valid
 		if(impl_isSameType(pyValue))
 			return true;
 	}
@@ -2787,7 +2787,7 @@ PyObject* EntityComponentType::parseDefaultStr(std::string defaultVal)
 
 	PyObject* pyobj = pScriptDefModule_->createObject();
 
-	// 执行Entity的构造函数
+	// Runs the Entity constructor
 	return new(pyobj) EntityComponent(EntityDef::context().currEntityID, pScriptDefModule_, EntityDef::context().currComponentType);
 }
 
@@ -2810,7 +2810,7 @@ void EntityComponentType::addPersistentToStream(MemoryStream* mstream, PyObject*
 		{
 			PropertyDescription* propertyDescription = iter->second;
 
-			// 如果这里传入的是一个字典，那么肯定是一个celldata字典，因此这里只查找cell属性
+			// If a dict is passed in here it must be a celldata dict, so we only look up the cell properties
 			if (!propertyDescription->hasCell())
 				continue;
 
@@ -2866,7 +2866,7 @@ void EntityComponentType::addPersistentToStreamTemplates(ScriptDefModule* pScrip
 
 		if (propertyDescription->hasCell())
 		{
-			// 一些实体没有cell部分， 因此cell属性忽略
+			// Some entities have no cell part, so the cell properties are ignored
 			if (!pScriptModule->hasCell())
 				continue;
 		}
@@ -2995,7 +2995,7 @@ PyObject* EntityComponentType::createFromStream(MemoryStream* mstream)
 
 	PyObject* pyobj = pScriptDefModule_->createObject();
 
-	// 执行Entity的构造函数
+	// Runs the Entity constructor
 	PyObject* pyEntityComponent = new(pyobj) EntityComponent(EntityDef::context().currEntityID, pScriptDefModule_, EntityDef::context().currComponentType);
 
 	EntityComponent* pEntityComponent = static_cast<EntityComponent*>(pyEntityComponent);
@@ -3009,7 +3009,7 @@ PyObject* EntityComponentType::createFromPersistentStream(ScriptDefModule* pScri
 
 	PyObject* pyobj = pScriptDefModule_->createObject();
 
-	// 执行Entity的构造函数
+	// Runs the Entity constructor
 	PyObject* pyEntityComponent = new(pyobj) EntityComponent(EntityDef::context().currEntityID, pScriptDefModule_, EntityDef::context().currComponentType);
 
 	EntityComponent* pEntityComponent = static_cast<EntityComponent*>(pyEntityComponent);

@@ -24,7 +24,7 @@ namespace KBEngine{
 SCRIPT_MEMBER_DECLARE_BEGIN(EntityComponent)
 SCRIPT_MEMBER_DECLARE_END()
 
-/* 由不同的app实现
+/* Implemented by each app.
 SCRIPT_GETSET_DECLARE_BEGIN(EntityComponent)
 BASE_SCRIPT_INIT(EntityComponent, 0, 0, 0, 0, 0)
 */
@@ -88,7 +88,7 @@ EntityComponent::~EntityComponent()
 	KBE_ASSERT(atIdx_ < EntityComponent::entity_components.size());
 	KBE_ASSERT(EntityComponent::entity_components[atIdx_] == this);
 
-	// 如果有2个或以上的EntityCall则将最后一个EntityCall移至删除的这个EntityCall所在位置
+	// If there are two or more EntityCalls, move the last one into the slot of the deleted EntityCall.
 	EntityComponent* pBack = EntityComponent::entity_components.back();
 	pBack->_setATIdx(atIdx_);
 	EntityComponent::entity_components[atIdx_] = pBack;
@@ -97,7 +97,7 @@ EntityComponent::~EntityComponent()
 
 	script::PyGC::decTracing("EntityComponent");
 
-	// 组件以及被销毁的情况不能再减引用，查看onOwnerDestroyEnd中描述
+	// Once the component has already been destroyed, do not decref again; see the description in onOwnerDestroyEnd.
 	if(!isDestroyed() && owner_)
 		Py_DECREF(owner_);
 
@@ -198,10 +198,13 @@ PyObject* EntityComponent::pyIsDestroyed()
 //-------------------------------------------------------------------------------------
 void EntityComponent::initializeScript()
 {
-	// 如果该属性在createFromPersistentStream时创建了__cellData__， 那么此时应该将其设置到owner的__cellData__中。
-	// Entity的属性会在创建实体时由于createNamespace设置进cellData，组件的数据会由于结构问题在创建实体时调用到
-	// EntityComponent::createFromPersistentStream(这个接口此时只是返回了base部分的属性数据，cell部分缓存在这里)，
-	// 获得了__cellData__属性并延时到initializeScript再更新进去。
+	// If this property created __cellData__ during createFromPersistentStream, it should now be
+// installed into the owner's __cellData__.
+	// Entity properties are placed into cellData by createNamespace when the entity is created;
+// component data gets involved at entity creation time due to structural reasons.
+// EntityComponent::createFromPersistentStream only returns the base-part property data;
+// the cell part is cached here. The __cellData__ property is obtained and its update is
+// deferred until initializeScript.
 	PyObject* pyCellData = PyObject_GetAttrString(this, const_cast<char*>("__cellData__"));
 	if (pyCellData)
 	{
@@ -387,7 +390,7 @@ PyObject* EntityComponent::__unpickle__(PyObject* self, PyObject* args)
 
 	PyObject* pyobj = sm->createObject();
 
-	// 执行Entity的构造函数
+	// Run the Entity constructor.
 	return new(pyobj) EntityComponent(ownerID, sm, (COMPONENT_TYPE)ctype);
 }
 
@@ -441,10 +444,10 @@ int EntityComponent::onScriptSetAttribute(PyObject* attr, PyObject* value)
 				Py_ssize_t ob_refcnt = value->ob_refcnt;
 				PyObject* pySetObj = propertyDescription->onSetValue(this, value);
 
-				/* 如果def属性数据有改变，那么可能需要广播 */
+				/* If a def property's data changed, it may need broadcasting. */
 				if (pySetObj != NULL)
 				{
-					// 假如当前组件对象并不属于当前进程实体的属性，那么该属性无需广播
+					// If this component object is not a property of an entity on the current process, the property need not be broadcast.
 					if (g_componentType == componentType_)
 					{
 						if (onDataChangedEvent_)
@@ -535,8 +538,8 @@ int EntityComponent::onScriptDelAttribute(PyObject* attr)
 //-------------------------------------------------------------------------------------
 void EntityComponent::onEntityDestroy(PyObject* pEntity, ScriptDefModule* pEntityScriptDescrs, bool callScript, bool beforeDestroy)
 {
-	// 未知 scriptUType 反序列化失败时实体 pScriptModule_ 已被置空，
-	// 销毁路径不能再解引用空模块，否则 cellapp 崩溃。
+	// On deserialization failure for an unknown scriptUType, the entity's pScriptModule_ has been zeroed;
+	// the destruction path must not dereference the null module again, or cellapp crashes.
 	if (pEntityScriptDescrs == NULL)
 		return;
 
@@ -580,7 +583,8 @@ void EntityComponent::onEntityDestroy(PyObject* pEntity, ScriptDefModule* pEntit
 		}
 	}
 
-	// 等所有组件都destroy完毕之后再清理组件owner，因为此后在任何地方引用了组件访问组件的owner将不可用
+	// Clear the component owner only after all components have been destroyed, because afterwards any
+// place that reaches the owner through a component will find it unavailable.
 	if (!beforeDestroy)
 	{
 		ScriptDefModule::COMPONENTDESCRIPTION_MAP::iterator comps_iter = componentDescrs.begin();
@@ -636,9 +640,10 @@ void EntityComponent::onOwnerDestroyEnd(PyObject* pEntity, ScriptDefModule* pEnt
 	if (owner_)
 		Py_DECREF(owner_);
 
-	// 此处减引用是为了解除组件和实体之间的循环引用导致无法释放问题
-	// 但是此处不设置为NULL， 由于在多个组件的情况时如在某个组件脚本的onClientDeath中调用owner.destroy()
-	// 其他脚本中也需要能够访问到owner，只不过owner的isDestroyed为True
+	// The decref here breaks the circular reference between the component and the entity so it can be freed.
+	// Do not set it to NULL here, because with multiple components a component script's onClientDeath
+// may call owner.destroy(); other scripts still need to access the owner, which is only marked
+// isDestroyed=True.
 	//owner_ = NULL;
 }
 
@@ -683,7 +688,7 @@ const ScriptDefModule::PROPERTYDESCRIPTION_MAP* EntityComponent::pChildPropertyD
 
 	if (componentType_ == BASEAPP_TYPE)
 	{
-		// 当addClientDataToStream时会设置EntityDef::currComponentType() == CLIENT_TYPE
+		// When addClientDataToStream runs, it sets EntityDef::currComponentType() == CLIENT_TYPE.
 		if (EntityDef::context().currComponentType == CLIENT_TYPE)
 			pPropertyDescrs = &pComponentDescrs_->getClientPropertyDescriptions();
 		else
@@ -741,8 +746,9 @@ bool EntityComponent::isSameType(PyObject* pyValue)
 //-------------------------------------------------------------------------------------
 bool EntityComponent::isSamePersistentType(PyObject* pyValue)
 {
-	// 由于该流程可能是从celldata中获取到该组件， 我们在打包cell属性的同时还需要打包base部分的属性
-	// 因此此处需要找到所有者之后尝试找到base部分的该组件
+	// Because this flow may obtain the component from celldata, while packing cell properties we must
+// also pack the base-part properties.
+	// Therefore, find the owner here and then try to find this component's base part.
 	PyObject* pEntity = owner();
 
 	PyObject* baseComponentPart = NULL;
@@ -767,7 +773,7 @@ bool EntityComponent::isSamePersistentType(PyObject* pyValue)
 					cellComponentPart = PyDict_GetItemString(cellDataDict, pPropertyDescription_->getName());
 					Py_DECREF(cellDataDict);
 
-					// 组件没有cell属性时不会在cell创建这个组件
+					// A component with no cell properties is not created on the cell.
 					if (cellComponentPart)
 					{
 						Py_INCREF(cellComponentPart);
@@ -801,7 +807,7 @@ bool EntityComponent::isSamePersistentType(PyObject* pyValue)
 		PyObject* pyVal = NULL;
 		if (propertyDescription->hasCell())
 		{
-			// 一些实体没有cell部分， 因此cell属性忽略
+			// Some entities have no cell part, so cell properties are ignored.
 			if (!cellComponentPart)
 				continue;
 
@@ -855,7 +861,7 @@ PyObject* EntityComponent::createFromPersistentStream(ScriptDefModule* pScriptMo
 {
 	KBE_ASSERT(g_componentType == BASEAPP_TYPE);
 
-	// 设置为-1， 避免onScriptSetAttribute中尝试广播属性
+	// Set to -1 to avoid attempting a property broadcast in onScriptSetAttribute.
 	ENTITY_ID oid = ownerID_;
 	ownerID_ = -1;
 
@@ -918,8 +924,9 @@ PyObject* EntityComponent::createFromPersistentStream(ScriptDefModule* pScriptMo
 //-------------------------------------------------------------------------------------
 void EntityComponent::addPersistentToStream(MemoryStream* mstream, PyObject* pyValue)
 {
-	// 由于该流程可能是从celldata中获取到该组件， 我们在打包cell属性的同时还需要打包base部分的属性
-	// 因此此处需要找到所有者之后尝试找到base部分的该组件
+	// Because this flow may obtain the component from celldata, while packing cell properties we must
+// also pack the base-part properties.
+	// Therefore, find the owner here and then try to find this component's base part.
 	PyObject* pEntity = owner();
 
 	PyObject* baseComponentPart = NULL;
@@ -944,7 +951,7 @@ void EntityComponent::addPersistentToStream(MemoryStream* mstream, PyObject* pyV
 					cellComponentPart = PyDict_GetItemString(cellDataDict, pPropertyDescription_->getName());
 					Py_DECREF(cellDataDict);
 
-					// 组件没有cell属性时不会在cell创建这个组件
+					// A component with no cell properties is not created on the cell.
 					if (cellComponentPart)
 					{
 						Py_INCREF(cellComponentPart);
@@ -978,7 +985,7 @@ void EntityComponent::addPersistentToStream(MemoryStream* mstream, PyObject* pyV
 		PyObject* pyVal = NULL;
 		if (propertyDescription->hasCell())
 		{
-			// 一些实体没有cell部分， 因此cell属性忽略
+			// Some entities have no cell part, so cell properties are ignored.
 			if (!cellComponentPart)
 				continue;
 
@@ -1017,8 +1024,9 @@ void EntityComponent::addPersistentToStream(MemoryStream* mstream, PyObject* pyV
 //-------------------------------------------------------------------------------------
 void EntityComponent::addToStream(MemoryStream* mstream, PyObject* pyValue)
 {
-	// 当addClientDataToStream时会设置EntityDef::currComponentType() == CLIENT_TYPE
-	// 此时需要判断这个组件在当前进程上是否存在这样一个包含客户端部分的属性,如果没有则跳过
+	// When addClientDataToStream runs, it sets EntityDef::currComponentType() == CLIENT_TYPE.
+	// At this point, check whether this component has such a property containing a client part on the
+// current process; if not, skip it.
 	if (EntityDef::context().currComponentType == CLIENT_TYPE)
 		addToClientStream(mstream, pyValue);
 	else
@@ -1214,12 +1222,12 @@ PyObject* EntityComponent::createFromStream(MemoryStream* mstream)
 
 	if (isClientApp)
 	{
-		// 如果是该进程实体的组件，此处需要绑定一次关系
+		// If it is a component of an entity on this process, bind the relationship once here.
 		onAttached();
 	}
 	else if (!owner_ && g_componentType == CELLAPP_TYPE)
 	{
-		// 这种情况是因为实体跨进程迁移导致，需要重新绑定一下owner
+		// This case is caused by a cross-process entity migration; the owner must be rebound.
 		owner(true);
 	}
 
@@ -1231,7 +1239,7 @@ PyObject* EntityComponent::createFromStream(MemoryStream* mstream)
 		{
 			uint8 aliasID = 0;
 
-			// 父属性ID
+			// Parent property ID.
 			(*mstream) >> aliasID;
 			(*mstream) >> aliasID;
 
@@ -1242,7 +1250,7 @@ PyObject* EntityComponent::createFromStream(MemoryStream* mstream)
 		{
 			ENTITY_PROPERTY_UID utype;
 
-			// 父属性ID
+			// Parent property ID.
 			(*mstream) >> utype;
 			(*mstream) >> utype;
 
@@ -1300,7 +1308,7 @@ PropertyDescription* EntityComponent::getProperty(ENTITY_PROPERTY_UID child_uid)
 		{
 			if (componentType_ == BASEAPP_TYPE)
 			{
-				// 当addClientDataToStream时会设置EntityDef::currComponentType() == CLIENT_TYPE
+				// When addClientDataToStream runs, it sets EntityDef::currComponentType() == CLIENT_TYPE.
 				if (EntityDef::context().currComponentType == CLIENT_TYPE)
 					propertyDescription = pComponentDescrs_->findClientPropertyDescription(child_uid);
 				else
@@ -1332,7 +1340,7 @@ PyObject* EntityComponent::createCellData()
 //-------------------------------------------------------------------------------------
 void EntityComponent::createFromDict(PyObject* pyDict, bool persistentData)
 {
-	// 设置为-1， 避免onScriptSetAttribute中尝试广播属性
+	// Set to -1 to avoid attempting a property broadcast in onScriptSetAttribute.
 	ENTITY_ID oid = ownerID_;
 	ownerID_ = -1;
 
@@ -1383,7 +1391,7 @@ void EntityComponent::createFromDict(PyObject* pyDict, bool persistentData)
 //-------------------------------------------------------------------------------------
 void EntityComponent::updateFromDict(PyObject* pOwner, PyObject* pyDict) 
 {
-	// 设置为-1， 避免onScriptSetAttribute中尝试广播属性
+	// Set to -1 to avoid attempting a property broadcast in onScriptSetAttribute.
 	ENTITY_ID oid = ownerID_;
 	ownerID_ = -1;
 
@@ -1471,7 +1479,8 @@ void EntityComponent::convertDictDataToEntityComponent(ENTITY_ID entityID, PyObj
 		PyObject* pyObj = PyDict_GetItemString(cellData, comps_iter->first.c_str());
 		if (!pyObj || !PyDict_Check(pyObj))
 		{
-			// 由于存在一种情况， 组件def中没有内容， 但有cell脚本，此时baseapp上无法判断他是否有cell属性，所以写celldata时没有数据写入
+			// There is a case where a component def has no content but a cell script exists; baseapp cannot
+// determine whether it has cell properties, so nothing is written when celldata is saved.
 			if (g_componentType == BASEAPP_TYPE)
 			{
 				SCRIPT_ERROR_CHECK();
@@ -1487,7 +1496,7 @@ void EntityComponent::convertDictDataToEntityComponent(ENTITY_ID entityID, PyObj
 
 		PyObject* pyobj = comps_iter->second->createObject();
 
-		// 执行Entity组件的构造函数
+		// Run the Entity component's constructor.
 		PyObject* pyEntityComponent = new(pyobj) EntityComponent(entityID, comps_iter->second, g_componentType);
 
 		EntityComponent* pEntityComponent = static_cast<EntityComponent*>(pyEntityComponent);
@@ -1573,7 +1582,7 @@ PyObject* EntityComponent::pyGetCellEntityCall()
 
 	if (entityCall == Py_None)
 	{
-		// 无需减引用
+		// No decref needed.
 		return entityCall;
 	}
 
@@ -1606,7 +1615,7 @@ PyObject* EntityComponent::pyGetBaseEntityCall()
 
 	if (entityCall == Py_None)
 	{
-		// 无需减引用
+		// No decref needed.
 		return entityCall;
 	}
 
@@ -1639,7 +1648,7 @@ PyObject* EntityComponent::pyGetClientEntityCall()
 
 	if (entityCall == Py_None)
 	{
-		// 无需减引用
+		// No decref needed.
 		return entityCall;
 	}
 
@@ -1672,7 +1681,7 @@ PyObject* EntityComponent::pyGetAllClients()
 
 	if (entityCall == Py_None)
 	{
-		// 无需减引用
+		// No decref needed.
 		return entityCall;
 	}
 
@@ -1705,7 +1714,7 @@ PyObject* EntityComponent::pyGetOtherClients()
 
 	if (entityCall == Py_None)
 	{
-		// 无需减引用
+		// No decref needed.
 		return entityCall;
 	}
 

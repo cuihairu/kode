@@ -58,7 +58,7 @@ public:
 	bool run();
 
 	/**
-		相关处理接口
+		Related handling interfaces
 	*/
 	virtual void handleTimeout(TimerHandle handle, void * arg);
 	virtual void handleGameTick();
@@ -67,7 +67,7 @@ public:
 	void handleArchive();
 
 	/**
-		初始化相关接口
+		Initialisation related interfaces
 	*/
 	bool initialize();
 	bool initializeBegin();
@@ -88,13 +88,13 @@ public:
 	virtual void onChannelDeregister(Network::Channel * pChannel);
 
 	/**
-		一个cellapp死亡
+		A cellapp has died
 	*/
 	void onCellAppDeath(Network::Channel * pChannel);
 
-	/** 网络接口
-		dbmgr告知已经启动的其他baseapp或者cellapp的地址
-		当前app需要主动的去与他们建立连接
+	/** Network interface
+		dbmgr reports the addresses of other baseapps/cellapps that have started
+		this app must connect to them proactively
 	*/
 	virtual void onGetEntityAppFromDbmgr(Network::Channel* pChannel,
 							int32 uid,
@@ -102,28 +102,28 @@ public:
 							COMPONENT_TYPE componentType, COMPONENT_ID componentID, COMPONENT_ORDER globalorderID, COMPONENT_ORDER grouporderID,
 							uint32 intaddr, uint16 intport, uint32 extaddr, uint16 extport, std::string& extaddrEx);
 
-	/** 网络接口
-		某个client向本app告知处于活动状态。
+	/** Network interface
+		A client tells this app it is active.
 	*/
 	void onClientActiveTick(Network::Channel* pChannel);
 
-	/** 网络接口
-		数据库中查询的自动entity加载信息返回
+	/** Network interface
+		Result of the auto entity load info queried from the database
 	*/
 	void onEntityAutoLoadCBFromDBMgr(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		请求设置flags
+	/** Network interface
+		Request to set flags
 	*/
 	void reqSetFlags(Network::Channel* pChannel, MemoryStream& s);
 
 	/**
-		创建了一个entity回调
+		Callback after an entity was created
 	*/
 	virtual Entity* onCreateEntity(PyObject* pyEntity, ScriptDefModule* sm, ENTITY_ID eid);
 
 	/**
-		创建一个entity
+		Create an entity
 	*/
 	static PyObject* __py_createEntity(PyObject* self, PyObject* args);
 	static PyObject* __py_createEntityAnywhere(PyObject* self, PyObject* args);
@@ -133,267 +133,267 @@ public:
 	static PyObject* __py_createEntityRemotelyFromDBID(PyObject* self, PyObject* args);
 
 	/**
-		创建一个新的space
+		Create a new space
 	*/
 	void createCellEntityInNewSpace(Entity* pEntity, PyObject* pyCellappIndex);
 
 	/**
-		恢复一个space
+		Restore a space
 	*/
 	void restoreSpaceInCell(Entity* pEntity);
 
 	/**
-		在一个负载较低的baseapp上创建一个baseEntity
+		Create a baseEntity on a lower-load baseapp
 	*/
 	void createEntityAnywhere(const char* entityType, PyObject* params, PyObject* pyCallback);
 
-	/** 收到baseappmgr决定将某个baseapp要求createEntityAnywhere的请求在本baseapp上执行
-		@param entityType	: entity的类别， entities.xml中的定义的。
-		@param strInitData	: 这个entity被创建后应该给他初始化的一些数据， 需要使用pickle.loads解包.
-		@param componentID	: 请求创建entity的baseapp的组件ID
+	/** baseappmgr decided that a baseapp's createEntityAnywhere request should run on this baseapp
+		@param entityType	: the entity type, as defined in entities.xml.
+		@param strInitData	: data used to initialise the entity after creation; unpack with pickle.loads.
+		@param componentID	: component ID of the baseapp requesting creation
 	*/
 	void onCreateEntityAnywhere(Network::Channel* pChannel, MemoryStream& s);
 
 	/**
-	baseapp 的createEntityAnywhere的回调
+	baseapp's createEntityAnywhere callback
 	*/
 	void onCreateEntityAnywhereCallback(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 	void _onCreateEntityAnywhereCallback(Network::Channel* pChannel, CALLBACK_ID callbackID,
 		std::string& entityType, ENTITY_ID eid, COMPONENT_ID componentID);
 
 	/**
-	在一个负载较低的baseapp上创建一个baseEntity
+	Create a baseEntity on a lower-load baseapp
 	*/
 	void createEntityRemotely(const char* entityType, COMPONENT_ID componentID, PyObject* params, PyObject* pyCallback);
 
-	/** 收到baseappmgr决定将某个baseapp要求createEntityAnywhere的请求在本baseapp上执行
-	@param entityType	: entity的类别， entities.xml中的定义的。
-	@param strInitData	: 这个entity被创建后应该给他初始化的一些数据， 需要使用pickle.loads解包.
-	@param componentID	: 请求创建entity的baseapp的组件ID
+	/** baseappmgr decided that a baseapp's createEntityAnywhere request should run on this baseapp
+	@param entityType	: the entity type, as defined in entities.xml.
+	@param strInitData	: data used to initialise the entity after creation; unpack with pickle.loads.
+	@param componentID	: component ID of the baseapp requesting creation
 	*/
 	void onCreateEntityRemotely(Network::Channel* pChannel, MemoryStream& s);
 
 	/**
-	baseapp 的createEntityAnywhere的回调
+	baseapp's createEntityAnywhere callback
 	*/
 	void onCreateEntityRemotelyCallback(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 	void _onCreateEntityRemotelyCallback(Network::Channel* pChannel, CALLBACK_ID callbackID,
 		std::string& entityType, ENTITY_ID eid, COMPONENT_ID componentID);
 
 	/**
-		从db获取信息创建一个entity
+		Create an entity from info fetched from the db
 	*/
 	void createEntityFromDBID(const char* entityType, DBID dbid, PyObject* pyCallback, const std::string& dbInterfaceName);
 
-	/** 网络接口
-		createEntityFromDBID的回调。
+	/** Network interface
+		createEntityFromDBID callback.
 	*/
 	void onCreateEntityFromDBIDCallback(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
 	/**
-		从db获取信息创建一个entity
+		Create an entity from info fetched from the db
 	*/
 	void createEntityAnywhereFromDBID(const char* entityType, DBID dbid, PyObject* pyCallback, const std::string& dbInterfaceName);
 
-	/** 网络接口
-		createEntityAnywhereFromDBID的回调。
+	/** Network interface
+		createEntityAnywhereFromDBID callback.
 	*/
-	// 从baseappmgr查询用于创建实体的组件id回调
+	// Callback for the component id queried from baseappmgr to create an entity
 	void onGetCreateEntityAnywhereFromDBIDBestBaseappID(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		createEntityAnywhereFromDBID的回调。
+	/** Network interface
+		createEntityAnywhereFromDBID callback.
 	*/
-	// 从数据库来的回调
+	// Callback from the database
 	void onCreateEntityAnywhereFromDBIDCallback(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	// 请求在这个进程上创建这个entity
+	// Request to create this entity on this process
 	void createEntityAnywhereFromDBIDOtherBaseapp(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	// 创建完毕后的回调
+	// Callback after creation finishes
 	void onCreateEntityAnywhereFromDBIDOtherBaseappCallback(Network::Channel* pChannel, COMPONENT_ID createByBaseappID,
 							std::string entityType, ENTITY_ID createdEntityID, CALLBACK_ID callbackID, DBID dbid);
 
 	/**
-	从db获取信息创建一个entity
+	Create an entity from info fetched from the db
 	*/
 	void createEntityRemotelyFromDBID(const char* entityType, DBID dbid, COMPONENT_ID createToComponentID,
 		PyObject* pyCallback, const std::string& dbInterfaceName);
 
-	/** 网络接口
-	createEntityRemotelyFromDBID的回调。
+	/** Network interface
+	createEntityRemotelyFromDBID callback.
 	*/
-	// 从数据库来的回调
+	// Callback from the database
 	void onCreateEntityRemotelyFromDBIDCallback(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	// 请求在这个进程上创建这个entity
+	// Request to create this entity on this process
 	void createEntityRemotelyFromDBIDOtherBaseapp(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	// 创建完毕后的回调
+	// Callback after creation finishes
 	void onCreateEntityRemotelyFromDBIDOtherBaseappCallback(Network::Channel* pChannel, COMPONENT_ID createByBaseappID,
 		std::string entityType, ENTITY_ID createdEntityID, CALLBACK_ID callbackID, DBID dbid);
 
 	/**
-		为一个baseEntity在指定的cell上创建一个cellEntity
+		Create a cellEntity for a baseEntity on the given cell
 	*/
 	void createCellEntity(EntityCallAbstract* createToCellEntityCall, Entity* pEntity);
 
-	/** 网络接口
-		createCellEntity失败的回调。
+	/** Network interface
+		createCellEntity failure callback.
 	*/
 	void onCreateCellFailure(Network::Channel* pChannel, ENTITY_ID entityID);
 
-	/** 网络接口
-		createCellEntity的cell实体创建成功回调。
+	/** Network interface
+		createCellEntity success callback for the cell entity.
 	*/
 	void onEntityGetCell(Network::Channel* pChannel, ENTITY_ID id, COMPONENT_ID componentID, SPACE_ID spaceID);
 
 	/**
-		通知客户端创建一个proxy对应的实体
+		Tell the client to create the entity corresponding to a proxy
 	*/
 	bool createClientProxies(Proxy* pEntity, bool reload = false);
 
 	/**
-		向dbmgr请求执行一个数据库命令
+		Ask dbmgr to run a database command
 	*/
 	static PyObject* __py_executeRawDatabaseCommand(PyObject* self, PyObject* args);
 	void executeRawDatabaseCommand(const char* datas, uint32 size, PyObject* pycallback, ENTITY_ID eid, const std::string& dbInterfaceName);
 	void onExecuteRawDatabaseCommandCB(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		dbmgr发送初始信息
-		startID: 初始分配ENTITY_ID 段起始位置
-		endID: 初始分配ENTITY_ID 段结束位置
-		startGlobalOrder: 全局启动顺序 包括各种不同组件
-		startGroupOrder: 组内启动顺序， 比如在所有baseapp中第几个启动。
-		machineGroupOrder: 在machine中真实的组顺序, 提供底层在某些时候判断是否为第一个baseapp时使用
+	/** Network interface
+		dbmgr sends the initial info
+		startID: start of the initially assigned ENTITY_ID range
+		endID: end of the initially assigned ENTITY_ID range
+		startGlobalOrder: global start order across the different components
+		startGroupOrder: start order within the group, e.g. the Nth baseapp to start.
+		machineGroupOrder: the real group order inside machine, used by the lower layer to decide whether this is the first baseapp
 	*/
 	void onDbmgrInitCompleted(Network::Channel* pChannel,
 		GAME_TIME gametime, ENTITY_ID startID, ENTITY_ID endID, COMPONENT_ORDER startGlobalOrder,
 		COMPONENT_ORDER startGroupOrder, const std::string& digest);
 
-	/** 网络接口
-		dbmgr广播global数据的改变
+	/** Network interface
+		dbmgr broadcasts a change to global data
 	*/
 	void onBroadcastBaseAppDataChanged(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		注册将要登录的账号, 注册后则允许登录到此网关
+	/** Network interface
+		Register an account about to log in; once registered it may log in through this gateway
 	*/
 	void registerPendingLogin(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		新用户请求登录到网关上
+	/** Network interface
+		A new user requests login through the gateway
 	*/
 	void loginBaseapp(Network::Channel* pChannel, std::string& accountName, std::string& password);
 
-	/** 网络接口
-		到网关上登出，仅仅断开连接并触发实体的onClientDead，实体销毁由用户决定
+	/** Network interface
+		Log out of the gateway: only disconnect and trigger the entity's onClientDead; destroying the entity is up to the user
 	*/
 	void logoutBaseapp(Network::Channel* pChannel, uint64 key, ENTITY_ID entityID);
 
 	/**
-		踢出一个Channel
+		Kick a Channel
 	*/
 	void kickChannel(Network::Channel* pChannel, SERVER_ERROR_CODE failedcode);
 
-	/** 网络接口
-		重新登录 快速与网关建立交互关系(前提是之前已经登录了，
-		之后断开在服务器判定该前端的Entity未超时销毁的前提下可以快速与服务器建立连接并达到操控该entity的目的)
+	/** Network interface
+		Re-login: quickly re-establish interaction with the gateway (requires a previous login,
+		and afterwards the server still considers the frontend Entity alive and not timed out, so the connection is re-established fast enough to control the entity)
 	*/
 	void reloginBaseapp(Network::Channel* pChannel, std::string& accountName,
 		std::string& password, uint64 key, ENTITY_ID entityID);
 
 	/**
-	   登录失败
-	   @failedcode: 失败返回码 NETWORK_ERR_SRV_NO_READY:服务器没有准备好,
-									NETWORK_ERR_ILLEGAL_LOGIN:非法登录,
-									NETWORK_ERR_NAME_PASSWORD:用户名或者密码不正确
+	   Login failed
+	   @failedcode: failure codes NETWORK_ERR_SRV_NO_READY: server not ready,
+									NETWORK_ERR_ILLEGAL_LOGIN: illegal login,
+									NETWORK_ERR_NAME_PASSWORD: wrong username or password
 	*/
 	void loginBaseappFailed(Network::Channel* pChannel, std::string& accountName,
 		SERVER_ERROR_CODE failedcode, bool relogin = false);
 
-	/** 网络接口
-		从dbmgr获取到账号Entity信息
+	/** Network interface
+		Account Entity info received from dbmgr
 	*/
 	void onQueryAccountCBFromDbmgr(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
 	/**
-		客户端自身进入世界了
+		The client itself has entered the world
 	*/
 	void onClientEntityEnterWorld(Proxy* pEntity, COMPONENT_ID componentID);
 
-	/** 网络接口
-		entity收到远程call请求, 由某个app上的entityCall发起(只限与服务器内部使用， 客户端的entitycall调用方法走
+	/** Network interface
+		entity receives a remote call, initiated by an entityCall on some app (server-internal use only; client entitycall method invocations go through
 		onRemoteCellMethodCallFromClient)
 	*/
 	void onEntityCall(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		client访问entity的cell方法
+	/** Network interface
+		client invokes an entity's cell method
 	*/
 	void onRemoteCallCellMethodFromClient(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		client更新数据
+	/** Network interface
+		client updates data
 	*/
 	void onUpdateDataFromClient(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 	void onUpdateDataFromClientForControlledEntity(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
 
-	/** 网络接口
-		cellapp备份entity的cell数据
+	/** Network interface
+		cellapp backs up an entity's cell data
 	*/
 	void onBackupEntityCellData(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		cellapp writeToDB完成
+	/** Network interface
+		cellapp finished writeToDB
 	*/
 	void onCellWriteToDBCompleted(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		cellapp转发entity消息给client
+	/** Network interface
+		cellapp relays an entity message to the client
 	*/
 	void forwardMessageToClientFromCellapp(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		cellapp转发entity消息给某个baseEntity的cellEntity
+	/** Network interface
+		cellapp relays an entity message to some baseEntity's cellEntity
 	*/
 	void forwardMessageToCellappFromCellapp(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
 	/**
-		获取游戏时间
+		Get the game time
 	*/
 	static PyObject* __py_gametime(PyObject* self, PyObject* args);
 
-	/** 网络接口
-		写entity到db回调
+	/** Network interface
+		Callback after writing an entity to the db
 	*/
 	void onWriteToDBCallback(Network::Channel* pChannel, ENTITY_ID eid, DBID entityDBID,
 		uint16 dbInterfaceIndex, CALLBACK_ID callbackID, bool success);
 
 	/**
-		增加proxices计数
+		Increase the proxies count
 	*/
 	void incProxicesCount() { ++numProxices_; }
 
 	/**
-		减少proxices计数
+		Decrease the proxies count
 	*/
 	void decProxicesCount() { --numProxices_; }
 
 	/**
-		获得proxices计数
+		Get the proxies count
 	*/
 	int32 numProxices() const { return numProxices_; }
 
 	/**
-		获得numClients计数
+		Get the numClients count
 	*/
 	int32 numClients() { return this->networkInterface().numExtChannels(); }
 
 	/**
-		请求充值
+		Request a recharge
 	*/
 	static PyObject* __py_charge(PyObject* self, PyObject* args);
 	void charge(std::string chargeID, DBID dbid, const std::string& datas, PyObject* pycallback);
@@ -409,102 +409,102 @@ public:
 		const std::string& scriptVerInfo,
 		const std::string& encryptedKey);
 
-	// 引擎版本不匹配
+	// Engine version mismatch
 	virtual void onVersionNotMatch(Network::Channel* pChannel);
 
-	// 引擎脚本层版本不匹配
+	// Engine script layer version mismatch
 	virtual void onScriptVersionNotMatch(Network::Channel* pChannel);
 
-	/** 网络接口
-		请求在其他APP灾难恢复返回结果
+	/** Network interface
+		Result of a disaster recovery request against other APPs
 	*/
 	void onRequestRestoreCB(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
 	/**
-		一个cell的entity都恢复完毕
+		All entities of a cell have been restored
 	*/
 	void onRestoreEntitiesOver(RestoreEntityHandler* pRestoreEntityHandler);
 
-	/** 网络接口
-		某个baseapp上的space恢复了cell， 判断当前baseapp是否有相关entity需要恢复cell
+	/** Network interface
+		A space on some baseapp restored its cell; check whether this baseapp has entities that need cell restoration
 	*/
 	void onRestoreSpaceCellFromOtherBaseapp(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		某个app请求查看该app
+	/** Network interface
+		Some app requests to inspect this app
 	*/
 	virtual void lookApp(Network::Channel* pChannel);
 
-	/** 网络接口
-		客户端协议导出
+	/** Network interface
+		Client protocol export
 	*/
 	void importClientMessages(Network::Channel* pChannel);
 
-	/** 网络接口
-		客户端entitydef导出
+	/** Network interface
+		Client entitydef export
 	*/
 	void importClientEntityDef(Network::Channel* pChannel);
 
 	/**
-		重新导入所有的脚本
+		Re-import all scripts
 	*/
 	static PyObject* __py_reloadScript(PyObject* self, PyObject* args);
 	virtual void reloadScript(bool fullReload);
 	virtual void onReloadScript(bool fullReload);
 
 	/**
-		获取进程是否正在关闭中
+		Get whether the process is shutting down
 	*/
 	static PyObject* __py_isShuttingDown(PyObject* self, PyObject* args);
 
 	/**
-		获取进程内部网络地址
+		Get the process's internal network address
 	*/
 	static PyObject* __py_address(PyObject* self, PyObject* args);
 
 	/**
-		通过dbid从数据库中删除一个实体
+		Delete an entity from the database by dbid
 
-		从数据库删除实体， 如果实体不在线则可以直接删除回调返回true， 如果在线则回调返回的是entity的entityCall， 其他任何原因都返回false.
+		Deleting an entity from the database: if the entity is offline it is deleted directly and the callback returns true; if online the callback returns the entity's entityCall; any other reason returns false.
 	*/
 	static PyObject* __py_deleteEntityByDBID(PyObject* self, PyObject* args);
 
-	/** 网络接口
-		通过dbid从数据库中删除一个实体的回调
+	/** Network interface
+		Callback for deleting an entity from the database by dbid
 	*/
 	void deleteEntityByDBIDCB(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
 	/**
-		通过dbid查询一个实体是否从数据库检出
+		Check by dbid whether an entity is checked out of the database
 
-		如果实体在线回调返回baseentitycall，如果实体不在线则回调返回true，其他任何原因都返回false.
+		If the entity is online the callback returns baseentitycall; if offline it returns true; any other reason returns false.
 	*/
 	static PyObject* __py_lookUpEntityByDBID(PyObject* self, PyObject* args);
 
-	/** 网络接口
-		如果实体在线回调返回baseentitycall，如果实体不在线则回调返回true，其他任何原因都返回false.
+	/** Network interface
+		If the entity is online the callback returns baseentitycall; if offline it returns true; any other reason returns false.
 	*/
 	void lookUpEntityByDBIDCB(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		请求绑定email
+	/** Network interface
+		Request to bind an email
 	*/
 	void reqAccountBindEmail(Network::Channel* pChannel, ENTITY_ID entityID, std::string& password, std::string& email);
 
-	/** 网络接口
-		请求绑定email, dbmgr返回结果
+	/** Network interface
+		Request to bind an email; dbmgr returns the result
 	*/
 	void onReqAccountBindEmailCBFromDBMgr(Network::Channel* pChannel, ENTITY_ID entityID, std::string& accountName, std::string& email,
 		SERVER_ERROR_CODE failedcode, std::string& code);
 
-	/** 网络接口
-		请求绑定email, baseappmgr返回需要找到loginapp的地址
+	/** Network interface
+		Request to bind an email; baseappmgr returns the address of the loginapp to look up
 	*/
 	void onReqAccountBindEmailCBFromBaseappmgr(Network::Channel* pChannel, ENTITY_ID entityID, std::string& accountName, std::string& email,
 		SERVER_ERROR_CODE failedcode, std::string& code, std::string& loginappCBHost, uint16 loginappCBPort);
 
-	/** 网络接口
-		请求绑定email
+	/** Network interface
+		Request to bind an email
 	*/
 	void reqAccountNewPassword(Network::Channel* pChannel, ENTITY_ID entityID, std::string& oldpassworld, std::string& newpassword);
 
@@ -522,12 +522,12 @@ protected:
 	// globalBases
 	GlobalDataClient*										pBaseAppData_;
 
-	// 记录登录到服务器但还未处理完毕的账号
+	// Accounts logged in but not yet fully processed
 	PendingLoginMgr											pendingLoginMgr_;
 
 	ForwardComponent_MessageBuffer							forward_messagebuffer_;
 
-	// 备份存档相关
+	// Backup/archive related
 	KBEShared_ptr< Backuper >								pBackuper_;
 	KBEShared_ptr< Archiver >								pArchiver_;
 
@@ -541,10 +541,10 @@ protected:
 
 	InitProgressHandler*									pInitProgressHandler_;
 
-	// APP的标志
+	// APP flags
 	uint32													flags_;
 
-	// 用于客户端动态导入entitydef协议
+	// Protocol used by clients to dynamically import entitydef
 	Network::Bundle*										pBundleImportEntityDefDatas_;
 };
 

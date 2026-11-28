@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-# 客户端实体脚本(真实工程在客户端 App 内;此处入库供 kode 的
-# scripts/{base,cell,client} 约定链走查)。
+# Client entity script (in a real project it lives in the client app; kept here for kode's
+# scripts/{base,cell,client} convention chain).
 class Avatar(object):
 	def __init__(self):
 		print("Avatar client entity created")

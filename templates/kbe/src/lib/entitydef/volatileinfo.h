@@ -13,7 +13,7 @@ namespace KBEngine{
 class VolatileInfo : public script::ScriptObject
 {
 	/**
-	子类化 将一些py操作填充进派生类
+	Subclass: fills some py operations into the derived class
 	*/
 	INSTANCE_SCRIPT_HREADER(VolatileInfo, ScriptObject)
 

@@ -332,9 +332,9 @@ void CMultiLineListBox::OnVScroll(UINT nSBCode, UINT nPos, CScrollBar* pScrollBa
 	bool done = false;
 	switch(nSBCode)
 	{
-	case SB_THUMBPOSITION:	//拖动滑块
-	case SB_LINELEFT:		//点击左边的箭头
-	case SB_LINERIGHT:		//点击右边的箭头
+	case SB_THUMBPOSITION:	// Drag the slider
+	case SB_LINELEFT:		// Click the left arrow
+	case SB_LINERIGHT:		// Click the right arrow
 		done = true;
 		break;
 	} 

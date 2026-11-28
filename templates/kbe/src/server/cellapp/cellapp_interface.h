@@ -26,10 +26,10 @@
 namespace KBEngine{
 
 /**
-	cellapp所有消息接口在此定义
+	All cellapp message interfaces are defined here.
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(CellappInterface)
-	// 某app注册自己的接口地址到本app
+	// An app registers its interface address with this app.
 	CELLAPP_MESSAGE_DECLARE_ARGS11(onRegisterNewApp,								NETWORK_VARIABLE_MESSAGE,
 									int32,											uid,
 									std::string,									username,
@@ -43,17 +43,17 @@ NETWORK_INTERFACE_DECLARE_BEGIN(CellappInterface)
 									uint16,											extport,
 									std::string,									extaddrEx)
 
-	// 某app主动请求look。
+	// An app actively requests a look.
 	CELLAPP_MESSAGE_DECLARE_ARGS0(lookApp,											NETWORK_FIXED_MESSAGE)
 
-	// 某个app请求查看该app负载状态。
+	// An app requests a view of this app's load status.
 	CELLAPP_MESSAGE_DECLARE_ARGS0(queryLoad,										NETWORK_FIXED_MESSAGE)
 
-	// console远程执行python语句。
+	// Remotely execute a python statement from the console.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onExecScriptCommand,								NETWORK_VARIABLE_MESSAGE)
 
-	// dbmgr告知已经启动的其他baseapp或者cellapp的地址
-	// 当前app需要主动的去与他们建立连接
+	// dbmgr reports the addresses of other baseapps or cellapps that have started;
+	// this app must actively establish connections to them.
 	CELLAPP_MESSAGE_DECLARE_ARGS11(onGetEntityAppFromDbmgr,							NETWORK_VARIABLE_MESSAGE,
 									int32,											uid,
 									std::string,									username,
@@ -67,12 +67,12 @@ NETWORK_INTERFACE_DECLARE_BEGIN(CellappInterface)
 									uint16,											extport,
 									std::string,									extaddrEx)
 
-	// 某app请求获取一个entityID段的回调
+	// Callback for an app's request to allocate a range of entityIDs.
 	CELLAPP_MESSAGE_DECLARE_ARGS2(onReqAllocEntityID,								NETWORK_FIXED_MESSAGE,
 									ENTITY_ID,										startID,
 									ENTITY_ID,										endID)
 
-	// 某app请求获取一个entityID段的回调
+	// Callback for an app's request to allocate a range of entityIDs.
 	CELLAPP_MESSAGE_DECLARE_ARGS6(onDbmgrInitCompleted,								NETWORK_VARIABLE_MESSAGE,
 									GAME_TIME,										gametime,
 									ENTITY_ID,										startID,
@@ -81,119 +81,119 @@ NETWORK_INTERFACE_DECLARE_BEGIN(CellappInterface)
 									COMPONENT_ORDER,								startGroupOrder,
 									std::string,									digest)
 
-	// global数据改变
+	// Global data changed.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onBroadcastGlobalDataChanged,					NETWORK_VARIABLE_MESSAGE)
 	CELLAPP_MESSAGE_DECLARE_STREAM(onBroadcastCellAppDataChanged,					NETWORK_VARIABLE_MESSAGE)
 
-	// baseEntity请求创建在一个新的space中。
+	// A baseEntity requests creation inside a new space.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onCreateCellEntityInNewSpaceFromBaseapp,			NETWORK_VARIABLE_MESSAGE)
 
-	// baseEntity请求恢复在一个新的space中。
+	// A baseEntity requests restoration inside a new space.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onRestoreSpaceInCellFromBaseapp,					NETWORK_VARIABLE_MESSAGE)
 
-	// 其他APP请求在此灾难恢复。
+	// Another app requests disaster recovery here.
 	CELLAPP_MESSAGE_DECLARE_STREAM(requestRestore,									NETWORK_VARIABLE_MESSAGE)
 
-	// baseapp请求在这个cellapp上创建一个entity。
+	// A baseapp requests creating an entity on this cellapp.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onCreateCellEntityFromBaseapp,					NETWORK_VARIABLE_MESSAGE)
 
-	// 销毁某个cellEntity。
+	// Destroy a cellEntity.
 	CELLAPP_MESSAGE_DECLARE_ARGS1(onDestroyCellEntityFromBaseapp,					NETWORK_FIXED_MESSAGE,
 									ENTITY_ID,										eid)
 
-	// 某个app向本app告知处于活动状态。
+	// An app informs this app that it is active.
 	CELLAPP_MESSAGE_DECLARE_ARGS2(onAppActiveTick,									NETWORK_FIXED_MESSAGE,
 									COMPONENT_TYPE,									componentType,
 									COMPONENT_ID,									componentID)
 
-	// entity收到远程call请求, 由某个app上的entitycall发起
+	// An entity receives a remote call request, initiated by an entitycall on some app.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onEntityCall,									NETWORK_VARIABLE_MESSAGE)
 
-	// client访问entity的cell方法
+	// A client invokes an entity's cell method.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onRemoteCallMethodFromClient,					NETWORK_VARIABLE_MESSAGE)
 
-	// client更新数据
+	// Client updates data.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onUpdateDataFromClient,							NETWORK_VARIABLE_MESSAGE)
 	CELLAPP_MESSAGE_DECLARE_STREAM(onUpdateDataFromClientForControlledEntity,		NETWORK_VARIABLE_MESSAGE)
 
-	// executeRawDatabaseCommand从dbmgr的回调
+	// Callback from dbmgr for executeRawDatabaseCommand.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onExecuteRawDatabaseCommandCB,					NETWORK_VARIABLE_MESSAGE)
 
-	// base请求获取celldata
+	// A base entity requests the cell data.
 	CELLAPP_MESSAGE_DECLARE_STREAM(reqBackupEntityCellData,							NETWORK_VARIABLE_MESSAGE)
 
-	// base请求获取WriteToDB
+	// A base entity requests WriteToDB.
 	CELLAPP_MESSAGE_DECLARE_STREAM(reqWriteToDBFromBaseapp,							NETWORK_VARIABLE_MESSAGE)
 
-	// 客户端直接发送消息给cell实体
+	// A client sends a message directly to a cell entity.
 	CELLAPP_MESSAGE_DECLARE_STREAM(forwardEntityMessageToCellappFromClient,			NETWORK_VARIABLE_MESSAGE)
 
-	// 请求关闭服务器
+	// Request to shut down the server.
 	CELLAPP_MESSAGE_DECLARE_STREAM(reqCloseServer,									NETWORK_VARIABLE_MESSAGE)
 
-	// 请求查询watcher数据
+	// Request to query watcher data.
 	CELLAPP_MESSAGE_DECLARE_STREAM(queryWatcher,									NETWORK_VARIABLE_MESSAGE)
 
-	// 开始profile
+	// Start profiling.
 	CELLAPP_MESSAGE_DECLARE_STREAM(startProfile,									NETWORK_VARIABLE_MESSAGE)
 
-	// 请求teleport到当前cellapp上
+	// Request a teleport onto this cellapp.
 	CELLAPP_MESSAGE_DECLARE_STREAM(reqTeleportToCellApp,							NETWORK_VARIABLE_MESSAGE)
 
-	// entity传送到目的cellapp上的space之后， 返回给之前cellapp的回调
+	// Callback returned to the previous cellapp after the entity has been teleported into the space on the target cellapp.
 	CELLAPP_MESSAGE_DECLARE_STREAM(reqTeleportToCellAppCB,							NETWORK_VARIABLE_MESSAGE)
 
-	// 当跨cellapp传送后需要baseapp设置完成状态再清除cellapp记录的标记，此后cellapp才可以继续teleport
+	// After a cross-cellapp teleport, the baseapp must set the completed state so the marker recorded on the cellapp is cleared; only then may the cellapp teleport again.
 	CELLAPP_MESSAGE_DECLARE_STREAM(reqTeleportToCellAppOver,						NETWORK_VARIABLE_MESSAGE)
 
-	// real请求更新属性到ghost
+	// The real requests a property update to the ghost.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onUpdateGhostPropertys,							NETWORK_VARIABLE_MESSAGE)
 
-	// ghost请求调用def方法real
+	// The ghost requests a def method call on the real.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onRemoteRealMethodCall,							NETWORK_VARIABLE_MESSAGE)
 
-	// real请求更新易变数据到ghost
+	// The real requests a volatile-data update to the ghost.
 	CELLAPP_MESSAGE_DECLARE_STREAM(onUpdateGhostVolatileData,						NETWORK_VARIABLE_MESSAGE)
 
-	// 请求强制杀死当前app
+	// Request to forcibly kill this app.
 	CELLAPP_MESSAGE_DECLARE_STREAM(reqKillServer,									NETWORK_VARIABLE_MESSAGE)
 
-	// 请求设置flags
+	// Request to set flags.
 	CELLAPP_MESSAGE_DECLARE_STREAM(reqSetFlags,										NETWORK_VARIABLE_MESSAGE)
 
-	// 工具请求改变space查看器（含添加和删除功能）
+	// A tool requests a change to the space viewer (covers adding and removing).
 	CELLAPP_MESSAGE_DECLARE_STREAM(setSpaceViewer,									NETWORK_VARIABLE_MESSAGE)
 
 	//--------------------------------------------Entity----------------------------------------------------------
-	//远程呼叫entity方法
+	//Remotely call an entity method.
 	ENTITY_MESSAGE_DECLARE_STREAM(onRemoteMethodCall,								NETWORK_VARIABLE_MESSAGE)
 
-	//客户端设置新位置
+	// The client sets a new position.
 	ENTITY_MESSAGE_DECLARE_ARGS2(setPosition_XZ_int,								NETWORK_FIXED_MESSAGE,
 									int32,											x,
 									int32,											z)
 
-	//客户端设置新位置
+	// The client sets a new position.
 	ENTITY_MESSAGE_DECLARE_ARGS3(setPosition_XYZ_int,								NETWORK_FIXED_MESSAGE,
 									int32,											x,
 									int32,											y,
 									int32,											z)
 
-	//客户端设置新位置
+	// The client sets a new position.
 	ENTITY_MESSAGE_DECLARE_ARGS2(setPosition_XZ_float,								NETWORK_FIXED_MESSAGE,
 									float,											x,
 									float,											z)
 
-	//客户端设置新位置
+	// The client sets a new position.
 	ENTITY_MESSAGE_DECLARE_ARGS3(setPosition_XYZ_float,								NETWORK_FIXED_MESSAGE,
 									float,											x,
 									float,											y,
 									float,											z)
 
-	//entity绑定了一个观察者(客户端)
+	// An entity gained a witness (client).
 	ENTITY_MESSAGE_DECLARE_ARGS0(onGetWitnessFromBase,								NETWORK_FIXED_MESSAGE)
 
-	//entity丢失了一个观察者(客户端)
+	// An entity lost a witness (client).
 	ENTITY_MESSAGE_DECLARE_ARGS0(onLoseWitness,										NETWORK_FIXED_MESSAGE)
 NETWORK_INTERFACE_DECLARE_END()
 

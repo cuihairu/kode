@@ -12,7 +12,7 @@
 
 namespace KBEngine {
 
-// 调用所有组件的方法
+// Call methods on all components
 #define CALL_ENTITY_AND_COMPONENTS_METHOD(ENTITYOBJ, CALLCODE)													\
 {																												\
 	{																											\
@@ -78,14 +78,14 @@ namespace KBEngine {
 
 class EntityComponent : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclassing: fill some py operations into the derived class */
 	BASE_SCRIPT_HREADER(EntityComponent, ScriptObject)
 public:
-	EntityComponent(ENTITY_ID ownerID, ScriptDefModule* pComponentDescrs, COMPONENT_TYPE assignmentToComponentType/*属性所属实体的哪一部分，cell或者base?*/);
+	EntityComponent(ENTITY_ID ownerID, ScriptDefModule* pComponentDescrs, COMPONENT_TYPE assignmentToComponentType/*Which part of the entity owns this property, cell or base?*/);
 	~EntityComponent();
 
 	/** 
-		获取entityID 
+		Get the entityID 
 	*/
 	ENTITY_ID ownerID() const;
 
@@ -112,34 +112,34 @@ public:
 	DECLARE_PY_MOTHOD_ARG1(pyDelTimer, PyObject_ptr);
 
 	/** 
-		获得描述 
+		Get the description 
 	*/
 	INLINE ScriptDefModule* pComponentDescrs(void) const;
 
 	/**
-		脚本被安装时被调用
+		Called when the script is installed
 	*/
 	static void onInstallScript(PyObject* mod);
 
 	/** 
-		支持pickler 方法 
+		Supports the pickler method 
 	*/
 	static PyObject* __py_reduce_ex__(PyObject* self, PyObject* protocol);
 	
 	/**
-		unpickle方法
+		The unpickle method
 	*/
 	static PyObject* __unpickle__(PyObject* self, PyObject* args);
 
 	/**
-		脚本请求获取属性或者方法
+		Script requests an attribute or method
 	*/
 	PyObject* onScriptGetAttribute(PyObject* attr);
 	int onScriptSetAttribute(PyObject* attr, PyObject* value);
 	int onScriptDelAttribute(PyObject* attr);
 
 	/**
-		这些初始化接口由entity在相对应的接口中初始化
+		These initialization interfaces are initialized by the entity at the corresponding interface
 	*/
 	void initializeScript();
 
@@ -149,7 +149,7 @@ public:
 	void initProperty(bool isReload = false);
 
 	/**
-		获得对象的描述
+		Get the object description
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();
@@ -210,37 +210,37 @@ public:
 	static std::vector<EntityComponent*> getComponents(const std::string& name, PyObject* pEntity, ScriptDefModule* pEntityScriptDescrs);
 
 	/**
-		脚本请求获取client地址
+		Script requests the client address
 	*/
 	DECLARE_PY_GET_MOTHOD(pyName);
 
 	/**
-		脚本获取entityCall
+		Script obtains the entityCall
 	*/
 	DECLARE_PY_GET_MOTHOD(pyGetCellEntityCall);
 
 	/**
-		脚本获取entityCall
+		Script obtains the entityCall
 	*/
 	DECLARE_PY_GET_MOTHOD(pyGetBaseEntityCall);
 
 	/**
-		脚本获取entityCall
+		Script obtains the entityCall
 	*/
 	DECLARE_PY_GET_MOTHOD(pyGetClientEntityCall);
 
 	/**
-		脚本获取entityCall
+		Script obtains the entityCall
 	*/
 	DECLARE_PY_GET_MOTHOD(pyGetAllClients);
 
 	/**
-		脚本获取entityCall
+		Script obtains the entityCall
 	*/
 	DECLARE_PY_GET_MOTHOD(pyGetOtherClients);
 
 	/**
-		调用客户端实体的方法
+		Call a method on a client entity
 	*/
 	DECLARE_PY_MOTHOD_ARG1(pyClientEntity, ENTITY_ID);
 
@@ -252,7 +252,7 @@ protected:
 	COMPONENT_TYPE							componentType_;
 	ENTITY_ID								ownerID_;								// entityID
 	PyObject*								owner_;
-	ScriptDefModule*						pComponentDescrs_;						// 组件的描述
+	ScriptDefModule*						pComponentDescrs_;						// Component description
 
 	void _setATIdx(ENTITY_COMPONENTS::size_type idx) {
 		atIdx_ = idx;
@@ -262,7 +262,7 @@ protected:
 
 	OnDataChangedEvent						onDataChangedEvent_;
 
-	PropertyDescription*					pPropertyDescription_;					// 承载这个组件自身的实体属性描述
+	PropertyDescription*					pPropertyDescription_;					// Entity attribute description that hosts this component itself
 
 private:
 	int32									clientappID_;

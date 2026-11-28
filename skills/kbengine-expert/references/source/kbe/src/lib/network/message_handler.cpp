@@ -247,7 +247,7 @@ std::string MessageHandlers::getDigestStr()
 			rootNode = xml->getRootNode();
 			if (rootNode == NULL)
 			{
-				// root节点下没有子节点了
+				// The root node has no child nodes
 				return "";
 			}
 

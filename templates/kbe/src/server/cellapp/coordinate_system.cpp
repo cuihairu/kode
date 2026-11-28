@@ -53,7 +53,7 @@ CoordinateSystem::~CoordinateSystem()
 			pNode = pNextNode;
 		}
 
-		// 上面已经销毁过了
+		// Already destroyed above
 		first_x_coordinateNode_ = NULL;
 		first_y_coordinateNode_ = NULL;
 		first_z_coordinateNode_ = NULL;
@@ -65,7 +65,7 @@ CoordinateSystem::~CoordinateSystem()
 //-------------------------------------------------------------------------------------
 bool CoordinateSystem::insert(CoordinateNode* pNode)
 {
-	// 如果链表是空的, 初始第一个和最后一个xz节点为该节点
+	// If the linked list is empty, make this node both the first and the last xz node
 	if(isEmpty())
 	{
 		first_x_coordinateNode_ = pNode;
@@ -88,7 +88,7 @@ bool CoordinateSystem::insert(CoordinateNode* pNode)
 
 		size_ = 1;
 
-		// 只有一个节点不需要更新
+		// With a single node there is nothing to update
 		// update(pNode);
 		pNode->resetOld();
 		return true;
@@ -132,8 +132,8 @@ bool CoordinateSystem::remove(CoordinateNode* pNode)
 
 	pNode->addFlags(COORDINATE_NODE_FLAG_REMOVED);
 
-	// 由于在update过程中可能会因为多级update的进行导致COORDINATE_NODE_FLAG_PENDING标志被取消，因此此处并不能很好的判断
-	// 除非实现了标记的计数器，这里强制所有的行为都放入dels_， 由releaseNodes在space中进行调用统一释放
+	// During update, multi-level updates can clear the COORDINATE_NODE_FLAG_PENDING flag, so this check is not reliable here
+	// Unless a flag counter is implemented, force every action into dels_ here, with releaseNodes called from the space to free them all at once
 	if(true /*pNode->hasFlags(COORDINATE_NODE_FLAG_PENDING)*/)
 	{
 		std::list<CoordinateNode*>::iterator iter = std::find(dels_.begin(), dels_.end(), pNode);
@@ -189,7 +189,7 @@ bool CoordinateSystem::removeReal(CoordinateNode* pNode)
 		return true;
 	}
 
-	// 如果是第一个节点
+	// If this is the first node
 	if(first_x_coordinateNode_ == pNode)
 	{
 		first_x_coordinateNode_ = first_x_coordinateNode_->pNextX();
@@ -209,7 +209,7 @@ bool CoordinateSystem::removeReal(CoordinateNode* pNode)
 
 	if(CoordinateSystem::hasY)
 	{
-		// 如果是第一个节点
+		// If this is the first node
 		if(first_y_coordinateNode_ == pNode)
 		{
 			first_y_coordinateNode_ = first_y_coordinateNode_->pNextY();
@@ -228,7 +228,7 @@ bool CoordinateSystem::removeReal(CoordinateNode* pNode)
 		}
 	}
 
-	// 如果是第一个节点
+	// If this is the first node
 	if(first_z_coordinateNode_ == pNode)
 	{
 		first_z_coordinateNode_ = first_z_coordinateNode_->pNextZ();
@@ -545,7 +545,7 @@ void CoordinateSystem::update(CoordinateNode* pNode)
 	DEBUG_MSG(fmt::format("CoordinateSystem::update enter:[{:p}]:  ({}  {}  {})\n", (void*)pNode, pNode->xx(), pNode->yy(), pNode->zz()));
 #endif
 
-	// 没有计数器支持，这个标记很可能中途被update子分支取消，因此没有意义
+	// Without counter support the flag can be cleared midway by an update sub-branch, so it is meaningless
 	//pNode->addFlags(COORDINATE_NODE_FLAG_PENDING);
 
 	++updating_;

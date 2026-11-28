@@ -51,9 +51,9 @@ inline CString GetAppPath()
 }
 
 struct ListSortData{
-     CListCtrl *listctrl;               //CListCtrl控件指针
-     int isub;							//l列号
-     int seq;							//1为升序，0为降序
+     CListCtrl *listctrl;               // CListCtrl control pointer
+     int isub;							// l column index
+     int seq;							// 1 = ascending, 0 = descending
 };
 
 int CALLBACK CompareFunc(LPARAM lParam1,LPARAM lParam2,LPARAM lParamSort);

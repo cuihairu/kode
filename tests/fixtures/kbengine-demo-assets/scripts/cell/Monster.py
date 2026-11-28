@@ -10,35 +10,35 @@ from KBEDebug import *
 from DemoConsts import DEMO_DROP_ITEM_COUNT, DEMO_DROP_ITEM_ID, DEMO_GOLD_PER_KILL, DEMO_XP_PER_KILL
 
 
-# def 侧 <Parent> Avatar 的脚本面镜像:引擎 checkDefMethod 要求父类 def 合并
-# 进来的方法(respawn/onMove)在子类脚本类上可达,脚本继承让它们经 MRO 命中。
+# Script-side mirror of <Parent> Avatar def: engine checkDefMethod requires parent class def merging
+# Inherited methods (respawn/onMove) are reachable on the subclass script class via MRO.
 TIMER_THINK = 1
 
 
 class Monster(Avatar):
 	def __init__(self):
 		KBEngine.Entity.__init__(self)
-		# AI 态势面(引擎属性 aiState 在 Monster.def;ai* 成员为脚本私有态势)
+		# AI situation state (engine property aiState in Monster.def; ai* members are script-private state)
 		self.aiState = monster_ai.AI_IDLE
 		self.aiHomePos = (self.position.x, self.position.y, self.position.z)
 		self.aiTargetId = 0
 		self.aiMoving = False
 		self.aiLastAttackAt = 0.0
 		self.aiRng = random.Random()
-		self.aiSpeedScale = 1.0  # bind 阵法减速因子(DEMO-GAME-018)
+		self.aiSpeedScale = 1.0  # bind formation slowdown factor (DEMO-GAME-018)
 		self.addTimer(0.5, 0.5, TIMER_THINK)
 
 	def onAggro(self, entityId):
 		"""
 		KBEngine method.
-		仇恨目标变化
+		Aggro target changed
 		"""
 		DEBUG_MSG("Monster[%i].onAggro: %i" % (self.id, entityId))
 
 	def onDamaged(self, attackerId):
 		"""
 		KBEngine method.(Monster.def CellMethods)
-		受击反击:把攻击者立为仇恨目标(不受 AGGRO_RANGE 限制,下一 tick 追击)
+		Hit counter: set the attacker as aggro target (not limited by AGGRO_RANGE, chased on the next tick)
 		"""
 		msg = "Monster[%i].onDamaged attacker=Avatar[%i] -> counter-aggro" % (self.id, attackerId)
 		evidenceLog(msg)
@@ -47,37 +47,37 @@ class Monster(Avatar):
 	def onMove(self, position, userData=None):
 		"""
 		interface ROLE.
-		移动回调(接口混入方法,声明在 interfaces/ROLE.def,双参口径):
-		引擎移动控制器逐 tick 回调同名 onMove(controllerId, userData)
-		(entity.cpp:2936),checkDefMethod 要求脚本参数个数与 def 一致,
-		故 def 与脚本统一双参——一份签名同时兼容接口形态与引擎回调形态。
+		Move callback (mixin interface method declared in interfaces/ROLE.def, two-param contract):
+		engine movement controller calls same-named onMove(controllerId, userData) each tick
+		(entity.cpp:2936); checkDefMethod requires the script parameter count to match def,
+		so both def and script use two params -- one signature compatible with both interface and engine callback forms.
 		"""
 		DEBUG_MSG("Monster[%i].onMove: %s" % (self.id, (position, userData)))
 
 	def onMoveOver(self, controllerId, userarg):
 		"""
-		KBEngine method.(引擎 moveToPoint/moveToEntity 到点回调,entity.cpp:2948)
+		KBEngine method.(Engine moveToPoint/moveToEntity arrival callback, entity.cpp:2948)
 		"""
 		self.aiMoving = False
 
 	def onMoveFailure(self, controllerId, userarg):
 		"""
-		KBEngine method.(引擎移动失败回调:目标丢失等,清态势防呆转)
+		KBEngine method.(Engine move-failure callback: lost target, etc.; clear state to prevent stuck transitions)
 		"""
 		self.aiMoving = False
 		self.aiTargetId = 0
 
 	def receiveDamage(self, damage, attackerId):
 		"""
-		KBEngine method.(覆写 Avatar.receiveDamage)
-		受击三段:onDamaged 反击仇恨 → 父类扣血/死亡锚 → 死亡时给击杀者结算
-		(金币进 Inventory 组件、经验走基座 cellAddExperience)后自毁。
+		KBEngine method.(Override Avatar.receiveDamage)
+		Three-stage hit reaction: onDamaged counter-aggro -> parent applies damage/death -> on death settle the killer
+		(gold into the Inventory component, experience via base cellAddExperience) then self-destruct.
 		"""
 		self.onDamaged(attackerId)
 		Avatar.receiveDamage(self, damage, attackerId)
 		if self.hp <= 0:
-			# 击杀者须真是 Avatar 才有奖励面(怪物互杀/环境杀伤无 bag/基座经验面);
-			# 无条件自毁——奖励分支异常不得吞掉 destroy,否则 hp=0 尸体滞留战场。
+			# Only a real Avatar killer earns rewards (monster-vs-monster / environmental kills give no bag or base experience);
+			# Unconditional self-destroy -- a reward-branch failure must not swallow destroy, otherwise hp=0 corpses linger on the field.
 			killer = KBEngine.entities.get(attackerId)
 			if killer is not None and getattr(killer, "className", "") == "Avatar":
 				killer.bag.gold += DEMO_GOLD_PER_KILL
@@ -86,20 +86,20 @@ class Monster(Avatar):
 					self.id, attackerId, DEMO_GOLD_PER_KILL, DEMO_XP_PER_KILL,
 				)
 				evidenceLog(msg)
-				# 掉落入袋(DEMO-GAME-013):堆叠合并走 bag.addItem 纯函数核。
+				# Drop into bag (DEMO-GAME-013): stacking merge uses the bag.addItem pure-function core.
 				killer.bag.addItem(DEMO_DROP_ITEM_ID, DEMO_DROP_ITEM_COUNT)
 			self.destroy()
 
 	def think(self):
-		"""测试模型补充(组合根验收):跨类调用父实体 Avatar 的方法(<Parent> Avatar 链)。"""
+		"""Test-model supplement (integration-root acceptance): cross-class call to parent entity Avatar method (<Parent> Avatar chain)."""
 		self.respawn()
 
 	def _pickTarget(self):
-		"""态势采集:优先记忆的仇恨目标,否则 entitiesInRange 拾最近存活 Avatar。
+		"""Situation acquisition: prefer remembered aggro target, otherwise entitiesInRange picks the nearest living Avatar.
 
-		引擎取证修正:entitiesInRange(radius, entityType) 按 utype 匹配,
-		def <Parent> 继承使 Monster 与 Avatar 同族命中(真机:无 Avatar 在场时
-		怪物拾到彼此/自身并自相残杀)——必须再按 className 过滤敌我。
+		Engine finding fix: entitiesInRange(radius, entityType) matches by utype,
+		def <Parent> inheritance makes Monster and Avatar the same family (in production: with no Avatar present
+		monsters pick each other or themselves and fight) -- className filtering is required to separate friend from foe.
 		"""
 		if self.aiTargetId:
 			e = KBEngine.entities.get(self.aiTargetId)
@@ -122,8 +122,8 @@ class Monster(Avatar):
 		return best
 
 	def _bindScale(self):
-		"""阵法减速(DEMO-GAME-018):圈内 bind 法阵取其减速因子,圈外 1.0。
-		Formation 是独立 utype(无 Parent 链),entitiesInRange 精准命中。"""
+		"""Formation slowdown (DEMO-GAME-018): inside the ring use the bind formation slowdown factor, outside 1.0.
+		Formation is a separate utype (no Parent chain), so entitiesInRange hits precisely."""
 		radius, factor = cultivation.FORMATION_TYPES.get("bind", (10.0, 0.5))
 		scale = 1.0
 		for f in self.entitiesInRange(radius, "Formation"):
@@ -154,7 +154,7 @@ class Monster(Avatar):
 	def onTimer(self, timerID, userArg):
 		"""
 		KBEngine method.
-		AI 心跳:态势采集 → 纯函数决策(monster_ai.decide)→ 动作执行
+		AI tick: situation acquisition -> pure-function decision (monster_ai.decide) -> action execution
 		"""
 		if userArg != TIMER_THINK:
 			return
@@ -197,8 +197,8 @@ class Monster(Avatar):
 		elif action == "attack":
 			if target is not None:
 				self.aiLastAttackAt = now
-				# 五行亲和(DEMO-GAME-012):怪物出手过同一乘数面;怪物缺省
-				# dominantRoot=0(中性),spawn 表可按表发根让克制生效。
+				# Five-element affinity (DEMO-GAME-012): monster attacks share the same multiplier surface; monster defaults
+				# dominantRoot=0 (neutral), spawn table can assign roots to enable counterplay.
 				mult = cultivation.affinity(
 					getattr(self, "dominantRoot", cultivation.ROOT_NONE),
 					getattr(target, "dominantRoot", cultivation.ROOT_NONE),
@@ -214,4 +214,4 @@ class Monster(Avatar):
 		elif action == "return":
 			if not self.aiMoving:
 				self._moveToPoint(self.aiHomePos, monster_ai.MOVE_VELOCITY * self.aiSpeedScale)
-		# idle/hold:不动
+		# idle/hold: no movement

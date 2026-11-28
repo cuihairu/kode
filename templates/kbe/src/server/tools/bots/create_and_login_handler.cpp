@@ -44,7 +44,7 @@ void CreateAndLoginHandler::handleTimeout(TimerHandle handle, void * arg)
 
 	if(lasttick > 0.f)
 	{
-		// 每个tick减去0.1秒， 为0则可以创建一次且重置;
+		// Subtract 0.1 seconds per tick; when it reaches 0, create once and reset;
 		lasttick -= 0.1f;
 		return;
 	}

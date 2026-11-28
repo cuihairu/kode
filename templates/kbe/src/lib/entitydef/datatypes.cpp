@@ -42,7 +42,7 @@ void DataTypes::finalise(void)
 //-------------------------------------------------------------------------------------
 bool DataTypes::validTypeName(const std::string& typeName)
 {
-	// 不允许前面加_, 因为内部产生的一些临时结构前面使用了_, 避免误判
+	// Do not allow a leading _, because internally generated temporary structures use it — avoid false positives
 	if (typeName.size() > 0 && typeName[0] == '_')
 		return false;
 
@@ -52,7 +52,7 @@ bool DataTypes::validTypeName(const std::string& typeName)
 //-------------------------------------------------------------------------------------
 bool DataTypes::initialize(std::string file)
 {
-	// 初始化一些基础类别
+	// Initialize some base classes
 	addDataType("UINT8",		new IntType<uint8>);
 	addDataType("UINT16",		new IntType<uint16>);
 	addDataType("UINT64",		new UInt64Type);
@@ -93,7 +93,7 @@ std::vector< std::string > DataTypes::getBaseTypeNames()
 //-------------------------------------------------------------------------------------
 bool DataTypes::loadTypes(std::string& file)
 {
-	// 允许纯脚本定义，则可能没有这个文件
+	// Pure-script definitions are allowed, so this file may not exist
 	if (access(file.c_str(), 0) != 0)
 		return true;
 
@@ -111,7 +111,7 @@ bool DataTypes::loadTypes(SmartPointer<XML>& xml)
 
 	if(node == NULL)
 	{
-		// root节点下没有子节点了
+		// The root node has no child nodes
 		return true;
 	}
 

@@ -1,9 +1,9 @@
 {
   "generator": "kode-server dump-signature-help-golden",
   "fileCount": 87,
-  "probeCount": 192161,
-  "hitCount": 10714,
-  "resolvedCount": 637,
+  "probeCount": 213444,
+  "hitCount": 10790,
+  "resolvedCount": 655,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
@@ -154,11 +154,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 33493,
-      "hitCount": 1641,
+      "probeCount": 37496,
+      "hitCount": 1654,
       "entries": [
         {
-          "line": 50,
+          "line": 52,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -235,7 +235,7 @@
           ]
         },
         {
-          "line": 127,
+          "line": 135,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -318,7 +318,7 @@
           ]
         },
         {
-          "line": 260,
+          "line": 274,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -370,7 +370,7 @@
           ]
         },
         {
-          "line": 277,
+          "line": 292,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -422,7 +422,7 @@
           ]
         },
         {
-          "line": 289,
+          "line": 306,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -474,7 +474,7 @@
           ]
         },
         {
-          "line": 353,
+          "line": 373,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -546,7 +546,7 @@
           ]
         },
         {
-          "line": 391,
+          "line": 413,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -660,7 +660,7 @@
           ]
         },
         {
-          "line": 655,
+          "line": 691,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -853,7 +853,7 @@
           ]
         },
         {
-          "line": 683,
+          "line": 720,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -980,7 +980,7 @@
           ]
         },
         {
-          "line": 702,
+          "line": 740,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -1085,13 +1085,13 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Equipment.py",
-      "probeCount": 1499,
+      "probeCount": 1906,
       "hitCount": 107,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Formation.py",
-      "probeCount": 1300,
+      "probeCount": 1571,
       "hitCount": 103,
       "entries": []
     },
@@ -1103,13 +1103,13 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Item.py",
-      "probeCount": 578,
+      "probeCount": 898,
       "hitCount": 6,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Mall.py",
-      "probeCount": 420,
+      "probeCount": 552,
       "hitCount": 6,
       "entries": []
     },
@@ -1127,31 +1127,31 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Pet.py",
-      "probeCount": 528,
+      "probeCount": 684,
       "hitCount": 6,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Sect.py",
-      "probeCount": 1574,
+      "probeCount": 1935,
       "hitCount": 62,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Space.py",
-      "probeCount": 912,
+      "probeCount": 1012,
       "hitCount": 9,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Spaces.py",
-      "probeCount": 1604,
+      "probeCount": 2113,
       "hitCount": 84,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Talisman.py",
-      "probeCount": 276,
+      "probeCount": 415,
       "hitCount": 6,
       "entries": []
     },
@@ -1169,7 +1169,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/kbemain.py",
-      "probeCount": 2374,
+      "probeCount": 3111,
       "hitCount": 102,
       "entries": []
     },
@@ -2666,20 +2666,20 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/TrainingAvatar.py",
-      "probeCount": 386,
+      "probeCount": 471,
       "hitCount": 6,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/kbemain.py",
-      "probeCount": 415,
+      "probeCount": 601,
       "hitCount": 0,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Avatar.py",
-      "probeCount": 8835,
-      "hitCount": 311,
+      "probeCount": 11108,
+      "hitCount": 329,
       "entries": [
         {
           "line": 56,
@@ -3214,31 +3214,6 @@
           },
           "activations": [
             {
-              "character": 39,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 40,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 41,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 42,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 43,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
               "character": 44,
               "activeArgument": 0,
               "activeParameter": 0
@@ -3305,6 +3280,121 @@
             },
             {
               "character": 57,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 58,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 59,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 60,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 61,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 62,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 63,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 64,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 65,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 66,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 67,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 68,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 69,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 70,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 71,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 72,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 73,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 74,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 75,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 76,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 77,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 78,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 79,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 80,
               "activeArgument": 0,
               "activeParameter": 0
             }
@@ -3437,19 +3527,19 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Formation.py",
-      "probeCount": 1169,
+      "probeCount": 1535,
       "hitCount": 58,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Inventory.py",
-      "probeCount": 1273,
-      "hitCount": 70,
+      "probeCount": 1658,
+      "hitCount": 115,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Monster.py",
-      "probeCount": 6879,
+      "probeCount": 8241,
       "hitCount": 496,
       "entries": [
         {
@@ -4169,19 +4259,19 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Pet.py",
-      "probeCount": 1891,
+      "probeCount": 2123,
       "hitCount": 213,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Space.py",
-      "probeCount": 2984,
+      "probeCount": 3509,
       "hitCount": 268,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/TrainingAvatar.py",
-      "probeCount": 1807,
+      "probeCount": 2049,
       "hitCount": 60,
       "entries": [
         {
@@ -4230,19 +4320,19 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/TrainingMonster.py",
-      "probeCount": 1040,
+      "probeCount": 1199,
       "hitCount": 47,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/kbemain.py",
-      "probeCount": 997,
+      "probeCount": 1100,
       "hitCount": 26,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/monster_ai.py",
-      "probeCount": 3513,
+      "probeCount": 4543,
       "hitCount": 58,
       "entries": []
     },
@@ -4254,7 +4344,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Avatar.py",
-      "probeCount": 5353,
+      "probeCount": 5417,
       "hitCount": 0,
       "entries": []
     },
@@ -4266,19 +4356,19 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/DemoConsts.py",
-      "probeCount": 3003,
+      "probeCount": 3410,
       "hitCount": 0,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/Functor.py",
-      "probeCount": 266,
+      "probeCount": 269,
       "hitCount": 21,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/KBEDebug.py",
-      "probeCount": 1949,
+      "probeCount": 2142,
       "hitCount": 224,
       "entries": []
     },
@@ -4356,19 +4446,19 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/health.py",
-      "probeCount": 463,
+      "probeCount": 532,
       "hitCount": 29,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/history.py",
-      "probeCount": 269,
+      "probeCount": 321,
       "hitCount": 21,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/training/mixins/inventory.py",
-      "probeCount": 205,
+      "probeCount": 252,
       "hitCount": 5,
       "entries": []
     },
@@ -4398,61 +4488,61 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/db/kbemain.py",
-      "probeCount": 728,
+      "probeCount": 927,
       "hitCount": 62,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/interface/Poller.py",
-      "probeCount": 1676,
+      "probeCount": 1782,
       "hitCount": 229,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/interface/kbemain.py",
-      "probeCount": 4067,
+      "probeCount": 5175,
       "hitCount": 387,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/interfaces/ROLE.py",
-      "probeCount": 302,
+      "probeCount": 478,
       "hitCount": 10,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/logger/kbemain.py",
-      "probeCount": 869,
+      "probeCount": 1193,
       "hitCount": 43,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/login/kbemain.py",
-      "probeCount": 2141,
+      "probeCount": 2603,
       "hitCount": 62,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/user_type/POSITION_DATA.py",
-      "probeCount": 870,
+      "probeCount": 908,
       "hitCount": 42,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/user_type/SKILL_SLOT_DATA.py",
-      "probeCount": 1585,
+      "probeCount": 2060,
       "hitCount": 55,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/base/Account.py",
-      "probeCount": 854,
+      "probeCount": 1049,
       "hitCount": 8,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/base/kbemain.py",
-      "probeCount": 2173,
+      "probeCount": 2928,
       "hitCount": 62,
       "entries": []
     },
@@ -4464,19 +4554,19 @@
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/bots/kbemain.py",
-      "probeCount": 415,
+      "probeCount": 601,
       "hitCount": 0,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/cell/kbemain.py",
-      "probeCount": 870,
+      "probeCount": 1012,
       "hitCount": 0,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/common/Functor.py",
-      "probeCount": 266,
+      "probeCount": 269,
       "hitCount": 21,
       "entries": []
     },
@@ -4488,31 +4578,31 @@
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/db/kbemain.py",
-      "probeCount": 728,
+      "probeCount": 927,
       "hitCount": 62,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/interface/Poller.py",
-      "probeCount": 1676,
+      "probeCount": 1779,
       "hitCount": 229,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/interface/kbemain.py",
-      "probeCount": 4067,
+      "probeCount": 5175,
       "hitCount": 387,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/logger/kbemain.py",
-      "probeCount": 869,
+      "probeCount": 1193,
       "hitCount": 43,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-tpl-scripts/login/kbemain.py",
-      "probeCount": 2141,
+      "probeCount": 2603,
       "hitCount": 62,
       "entries": []
     },

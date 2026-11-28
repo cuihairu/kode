@@ -16,8 +16,8 @@ public:
 	PyFileDescriptor(int fd, PyObject* pyCallback, bool write);
 	virtual ~PyFileDescriptor();
 	
-	/** 
-		脚本请求(注册/注销)文件描述符(读和写)
+	/**
+		Script requests (register/unregister) file descriptors (read and write)
 	*/
 	static PyObject* __py_registerReadFileDescriptor(PyObject* self, PyObject* args);
 	static PyObject* __py_registerWriteFileDescriptor(PyObject* self, PyObject* args);

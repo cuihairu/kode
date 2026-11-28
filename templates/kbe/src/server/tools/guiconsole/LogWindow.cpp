@@ -350,7 +350,7 @@ void CLogWindow::onConnectionState(bool success, KBEngine::Network::Address addr
 void CLogWindow::OnBnClickedButton1()
 {
 	// TODO: Add your control notification handler code here
-	// 请求服务器拉取日志
+	// Ask the server to pull logs
 	CguiconsoleDlg* dlg = static_cast<CguiconsoleDlg*>(theApp.m_pMainWnd);
 
 	HTREEITEM item = dlg->hasCheckApp(LOGGER_TYPE);

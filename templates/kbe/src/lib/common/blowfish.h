@@ -13,14 +13,14 @@ namespace KBEngine {
 class KBEBlowfish
 {
 public:
-	// 每块大小
+	// Size of each chunk
 	static const int BLOCK_SIZE = 64 / 8;
 
-	// key的最小和最大大小
+	// Minimum and maximum key sizes
 	static const int MIN_KEY_SIZE = 32 / 8;
 	static const int MAX_KEY_SIZE = 448 / 8;
 
-	// 默认key的大小
+	// Default key size
 	static const int DEFAULT_KEY_SIZE = 128 / 8;
 
 	typedef std::string Key;

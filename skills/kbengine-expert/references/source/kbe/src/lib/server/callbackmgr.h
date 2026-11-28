@@ -2,15 +2,15 @@
 
 	
 /*
-	CallbackMgr( 回调管理器 )
-		由于一些回调操作都是异步的， 我们通过一个管理器将这些回调管理起来， 并对外返回一个
-		标识该回调的唯一id， 外部可以通过该id来触发这个回调。
-		
-	用法:
+	CallbackMgr (callback manager)
+		Since some callbacks are asynchronous, a manager tracks them and returns a unique id
+		identifying each callback, which callers can use to trigger it.
+
+	Usage:
 	typedef CallbackMgr<std::tr1::function<void(Entity*, int64, bool)>> CALLBACK_MGR;
 	CALLBACK_MGR callbackMgr;
 	void xxx(Entity*, int64, bool){}
-	CALLBACK_ID callbackID = callbackMgr.save(&xxx); // 可以使用bind来绑定一个类成员函数
+	CALLBACK_ID callbackID = callbackMgr.save(&xxx); // bind can be used for a class member function
 */
 
 #ifndef KBE_CALLBACKMGR_H
@@ -56,9 +56,7 @@ public:
 
 	void createFromStream(KBEngine::MemoryStream& s);
 
-	/** 
-		向管理器添加一个回调 
-	*/
+	/** Add a callback to the manager */
 	CALLBACK_ID save(T callback, uint64 timeout = 0/*secs*/)
 	{
 		if(timeout == 0)
@@ -72,9 +70,7 @@ public:
 		return cbID;
 	}
 	
-	/** 
-		通过callbackID取走回调 
-	*/
+	/** Take a callback by callbackID */
 	T take(CALLBACK_ID cbID)
 	{
 		typename CALLBACKS::iterator itr = cbMap_.find(cbID);
@@ -115,9 +111,7 @@ public:
 		}
 	}
 
-	/**
-		超时的callback
-	*/
+	/** An expired callback */
 	bool processTimeout(CALLBACK_ID cbID, T callback)
 	{
 		INFO_MSG(fmt::format("CallbackMgr::processTimeout: {} timeout!\n", cbID));
@@ -125,8 +119,8 @@ public:
 	}
 
 protected:
-	CALLBACKS cbMap_;									// 所有的回调都存储在这个map中
-	IDAllocate<CALLBACK_ID> idAlloc_;					// 回调的id分配器
+	CALLBACKS cbMap_;									// All callbacks are stored in this map
+	IDAllocate<CALLBACK_ID> idAlloc_;					// Callback id allocator
 	uint64 lastTimestamp_;
 };
 

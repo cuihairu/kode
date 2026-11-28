@@ -16,7 +16,7 @@ public:
 	virtual ~ViewTrigger();
 
 	/**
-		某个节点进入或者离开了rangeTrigger
+		A node has entered or left a rangeTrigger
 	*/
 	virtual void onEnter(CoordinateNode * pNode);
 	virtual void onLeave(CoordinateNode * pNode);

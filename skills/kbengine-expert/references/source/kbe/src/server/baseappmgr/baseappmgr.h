@@ -39,7 +39,7 @@ public:
 	void handleTimeout(TimerHandle handle, void * arg);
 	void handleGameTick();
 
-	/* 初始化相关接口 */
+	/* Initialization-related interfaces */
 	bool initializeBegin();
 	bool inInitialize();
 	bool initializeEnd();
@@ -48,78 +48,78 @@ public:
 	COMPONENT_ID findFreeBaseapp();
 	void updateBestBaseapp();
 
-	/** 网络接口
-		baseapp::createEntityAnywhere查询当前最好的组件ID
+	/** Network interface
+		baseapp::createEntityAnywhere queries the best component ID currently available
 	*/
 	void reqCreateEntityAnywhereFromDBIDQueryBestBaseappID(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		收到baseapp::createEntityAnywhere请求在某个空闲的baseapp上创建一个baseEntity
-		@param sp: 这个数据包中存储的是 entityType	: entity的类别， entities.xml中的定义的。
-										strInitData	: 这个entity被创建后应该给他初始化的一些数据， 
-													  需要使用pickle.loads解包.
-										componentID	: 请求创建entity的baseapp的组件ID
+	/** Network interface
+		Received baseapp::createEntityAnywhere request to create a baseEntity on an idle baseapp
+		@param sp: this packet stores: entityType	: entity class, defined in entities.xml;
+									strInitData	: initial data for the entity after creation,
+									to be unpacked with pickle.loads;
+									componentID	: component ID of the baseapp requesting entity creation
 	*/
 	void reqCreateEntityAnywhere(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-	收到baseapp::createEntityRemotely请求在某个空闲的baseapp上创建一个baseEntity
-	@param sp: 这个数据包中存储的是 entityType	: entity的类别， entities.xml中的定义的。
-	strInitData	: 这个entity被创建后应该给他初始化的一些数据，
-	需要使用pickle.loads解包.
-	componentID	: 请求创建entity的baseapp的组件ID
+	/** Network interface
+	Received baseapp::createEntityRemotely request to create a baseEntity on an idle baseapp
+	@param sp: this packet stores: entityType	: entity class, defined in entities.xml;
+	strInitData	: initial data for the entity after creation, to be unpacked with
+	pickle.loads;
+	componentID	: component ID of the baseapp requesting entity creation
 	*/
 	void reqCreateEntityRemotely(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		收到baseapp::createEntityAnywhereFromDBID请求在某个空闲的baseapp上创建一个baseEntity
+	/** Network interface
+		Received baseapp::createEntityAnywhereFromDBID request to create a baseEntity on an idle baseapp
 	*/
 	void reqCreateEntityAnywhereFromDBID(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		收到baseapp::createEntityRemotelyFromDBID请求在某个空闲的baseapp上创建一个baseEntity
+	/** Network interface
+		Received baseapp::createEntityRemotelyFromDBID request to create a baseEntity on an idle baseapp
 	*/
 	void reqCreateEntityRemotelyFromDBID(Network::Channel* pChannel, MemoryStream& s);
 	
-	/** 网络接口
-		消息转发， 由某个app想通过本app将消息转发给某个app。
+	/** Network interface
+		Message forwarding: an app wants to forward a message through this app to another app.
 	*/
 	void forwardMessage(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		一个新登录的账号获得合法登入baseapp的权利， 现在需要将账号注册给baseapp
-		使其允许在此baseapp上登录。
+	/** Network interface
+		A newly logged-in account has the right to enter a baseapp; now the account
+		must be registered with the baseapp so that it allows login there.
 	*/
 	void registerPendingAccountToBaseapp(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		一个新登录的账号获得合法登入baseapp的权利， 现在需要将账号注册给指定的baseapp
-		使其允许在此baseapp上登录。
+	/** Network interface
+		A newly logged-in account has the right to enter a baseapp; now the account
+		must be registered with the specified baseapp so that it allows login there.
 	*/
 	void registerPendingAccountToBaseappAddr(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		baseapp将自己的地址发送给loginapp并转发给客户端。
+	/** Network interface
+		A baseapp sends its address to loginapp, which forwards it to the client.
 	*/
 	void onPendingAccountGetBaseappAddr(Network::Channel* pChannel, 
 								  std::string& loginName, std::string& accountName, 
 								  std::string& addr, uint16 tcp_port, uint16 udp_port);
 
-	/** 网络接口
-		更新baseapp情况。
+	/** Network interface
+		Update baseapp status.
 	*/
 	void updateBaseapp(Network::Channel* pChannel, COMPONENT_ID componentID,
 								ENTITY_ID numEntitys, ENTITY_ID numProxices, float load, uint32 flags);
 
-	/** 网络接口
-		baseapp同步自己的初始化信息
-		startGlobalOrder: 全局启动顺序 包括各种不同组件
-		startGroupOrder: 组内启动顺序， 比如在所有baseapp中第几个启动。
+	/** Network interface
+		A baseapp synchronizes its initialization information
+		startGlobalOrder: global start order, covering the various components
+		startGroupOrder: start order within the group, e.g. which one starts among all baseapps.
 	*/
 	void onBaseappInitProgress(Network::Channel* pChannel, COMPONENT_ID cid, float progress);
 
-	/** 
-		将分配的baseapp地址发送给loginapp并转发给客户端。
+	/**
+		Send the assigned baseapp address to loginapp and forward it to the client.
 	*/
 	void sendAllocatedBaseappAddr(Network::Channel* pChannel, 
 								  std::string& loginName, std::string& accountName, 
@@ -132,19 +132,19 @@ public:
 
 	uint32 numLoadBalancingApp();
 
-	/** 网络接口
-		查询所有相关进程负载信息
+	/** Network interface
+		Query load information of all related processes
 	*/
 	void queryAppsLoads(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		baseapp请求绑定email（返回时需要找到loginapp的地址）
+	/** Network interface
+		a baseapp requests email binding (the reply needs to locate loginapp's address)
 	*/
 	void reqAccountBindEmailAllocCallbackLoginapp(Network::Channel* pChannel, COMPONENT_ID reqBaseappID, ENTITY_ID entityID, std::string& accountName, std::string& email,
 		SERVER_ERROR_CODE failedcode, std::string& code);
 
-	/** 网络接口
-		请求绑定email, loginapp返回需要找到loginapp的地址
+	/** Network interface
+		Request email binding; loginapp replies that loginapp's address needs to be located
 	*/
 	void onReqAccountBindEmailCBFromLoginapp(Network::Channel* pChannel, COMPONENT_ID reqBaseappID, ENTITY_ID entityID, std::string& accountName, std::string& email,
 		SERVER_ERROR_CODE failedcode, std::string& code, std::string& loginappCBHost, uint16 loginappCBPort);

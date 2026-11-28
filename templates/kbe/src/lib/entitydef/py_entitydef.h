@@ -68,7 +68,7 @@ public:
 	bool exposed;
 	bool hasClient;
 
-	// -1：未设置， 0：false， 1：true
+	// -1: unset, 0: false, 1: true
 	int persistent;
 
 	int databaseLength;
@@ -86,7 +86,7 @@ public:
 
 	PyObjectPtr pyObjectPtr;
 	std::string pyObjectSourceFile;
-	// 脚本最后设置在哪个组件进程中，如果当前组件进程不等于该进程那么表示当前进程上没有脚本
+	// Which component process the script was last set in; if the current process differs, there is no script on this process
 	COMPONENT_TYPE pyObjectSourceFileComponentType;
 
 	std::vector< std::string > baseClasses;
@@ -109,7 +109,7 @@ public:
 	static DEF_CONTEXT_MAP allScriptDefContextLineMaps;
 };
 
-/** 安装entitydef模块 */
+/** Install the entitydef module */
 bool installModule(const char* moduleName);
 bool uninstallModule();
 

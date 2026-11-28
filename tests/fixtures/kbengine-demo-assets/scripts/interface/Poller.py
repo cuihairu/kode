@@ -6,16 +6,16 @@ from KBEDebug import *
 
 class Poller:
 	"""
-	演示：
-	可以向kbengine注册一个socket，由引擎层的网络模块处理异步通知收发。
-	用法: 
+	Demo:
+	Register a socket with kbengine so the engine network layer handles asynchronous send/receive notifications.
+	Usage:
 	from Poller import Poller
 	poller = Poller()
 	
-	开启(可在onBaseappReady执行)
+	Enable (can be called in onBaseappReady)
 	poller.start("localhost", 12345)
 	
-	停止
+	Stop
 	poller.stop()
 	"""
 	def __init__(self):
@@ -67,6 +67,6 @@ class Poller:
 			
 	def processData(self, sock, datas):
 		"""
-		处理接收数据
+		Handle received data
 		"""
 		pass

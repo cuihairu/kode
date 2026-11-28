@@ -46,16 +46,16 @@ BOOL CStartServerWindow::OnInitDialog()
 	CDialog::OnInitDialog();
 	
 	DWORD dwStyle = m_list.GetExtendedStyle();
-	dwStyle |= LVS_EX_FULLROWSELECT;					//选中某行使整行高亮（只适用与report风格的listctrl）
-	dwStyle |= LVS_EX_GRIDLINES;						//网格线（只适用与report风格的listctrl）
+	dwStyle |= LVS_EX_FULLROWSELECT;					// Select a row to highlight the whole line (only for listctrl in report style)
+	dwStyle |= LVS_EX_GRIDLINES;						// Grid lines (only for listctrl in report style)
 	//dwStyle |= LVS_EX_ONECLICKACTIVATE;
-	m_list.SetExtendedStyle(dwStyle);					//设置扩展风格
+	m_list.SetExtendedStyle(dwStyle);					// Set extended styles
 
 	dwStyle = m_list1.GetExtendedStyle();
-	dwStyle |= LVS_EX_FULLROWSELECT;					//选中某行使整行高亮（只适用与report风格的listctrl）
-	dwStyle |= LVS_EX_GRIDLINES;						//网格线（只适用与report风格的listctrl）
+	dwStyle |= LVS_EX_FULLROWSELECT;					// Select a row to highlight the whole line (only for listctrl in report style)
+	dwStyle |= LVS_EX_GRIDLINES;						// Grid lines (only for listctrl in report style)
 	//dwStyle |= LVS_EX_ONECLICKACTIVATE;
-	m_list1.SetExtendedStyle(dwStyle);					//设置扩展风格
+	m_list1.SetExtendedStyle(dwStyle);					// Set extended styles
 
 	int idx = 0;
 	m_list.InsertColumn(idx++, _T("componentType"),				LVCFMT_CENTER,	150);
@@ -169,7 +169,7 @@ void CStartServerWindow::OnBnClickedButton2()
 		if(selgot == 0)
 		{
 			KBEngine::Network::EndPoint::reclaimPoolObject(endpoint);
-			continue;	// 超时可能对方繁忙
+			continue;	// A timeout may mean the peer is busy
 		}
 		else if(selgot == -1)
 		{
@@ -303,7 +303,7 @@ void CStartServerWindow::OnBnClickedButton3()
 		if(selgot == 0)
 		{
 			KBEngine::Network::EndPoint::reclaimPoolObject(endpoint);
-			continue;	// 超时可能对方繁忙
+			continue;	// A timeout may mean the peer is busy
 		}
 		else if(selgot == -1)
 		{
@@ -395,7 +395,7 @@ void CStartServerWindow::loadLayouts()
 
 void CStartServerWindow::saveLayouts()
 {
-    //创建一个XML的文档对象。
+    // Create an XML document object.
     TiXmlDocument *pDocument = new TiXmlDocument();
 
 	int i = 0;

@@ -10,7 +10,7 @@ namespace KBEngine{ namespace script{
 
 class Map : public ScriptObject
 {		
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass to fill in some Python operations in the derived class */
 	INSTANCE_SCRIPT_HREADER(Map, ScriptObject)
 
 public:	
@@ -21,7 +21,7 @@ public:
 	virtual ~Map();
 
 	/** 
-		暴露一些字典方法给python 
+		Expose some dictionary methods to Python 
 	*/
 	static PyObject* __py_has_key(PyObject* self, PyObject* args);
 	static PyObject* __py_keys(PyObject* self, PyObject* args);
@@ -33,7 +33,7 @@ public:
 	static int seq_contains(PyObject* self, PyObject* value);
 
 	/** 
-		map操作函数相关 
+		Map operation functions 
 	*/
 	static PyObject* mp_subscript(PyObject* self, PyObject* key);
 
@@ -46,18 +46,18 @@ public:
 	static PyObject* mp_iternextkey(PyObject* iter);
 
 	/** 
-		获取字典对象 
+		Get the dictionary object 
 	*/
 	INLINE PyObject* getDictObject(void) const;
 	
 	/** 
-		数据改变通知 
+		Notification of data changes 
 	*/
 	virtual void onDataChanged(PyObject* key, PyObject* value, 
 		bool isDelete = false);
 
 protected:
-	// 字典数据， 所有的数据都往这里面写
+	// Dictionary data; all data is written here
 	PyObject* pyDict_;
 } ;
 

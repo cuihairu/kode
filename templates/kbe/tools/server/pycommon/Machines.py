@@ -30,10 +30,10 @@ class ComponentInfo( object ):
 	def initFromStream( self, streamStr ):
 		"""
 		"""
-		self.entities = 0    # KBEngine.Entity数量
-		self.clients = 0     # 客户端数量
-		self.proxies = 0     # KBEngine.Proxy实例数量
-		self.consolePort = 0 # 控制台端口
+		self.entities = 0    # Number of KBEngine.Entity
+		self.clients = 0     # Number of clients
+		self.proxies = 0     # Number of KBEngine.Proxy instances
+		self.consolePort = 0 # Console port
 		self.genuuid_sections = 0 # --gus
 		
 		reader = MessageStream.MessageStreamReader(streamStr)
@@ -149,7 +149,7 @@ class Machines:
 		
 	def send(self, msg, ip = "<broadcast>"):
 		"""
-		发送消息
+		Send a message
 		"""
 		_udp_broadcast_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 		_udp_broadcast_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -165,7 +165,7 @@ class Machines:
 		
 	def sendAndReceive(self, msg, ip = "<broadcast>", trycount = 0, timeout = 1, callback = None):
 		"""
-		发送消息，并等待消息返回
+		Send a message and wait for the reply
 		"""
 		self.send(msg, ip)
 		
@@ -198,7 +198,7 @@ class Machines:
 
 	def receiveReply(self, timeout = 1):
 		"""
-		等待消息返回
+		Wait for the reply
 		"""
 		self.udp_socket.settimeout(timeout)
 		
@@ -212,7 +212,7 @@ class Machines:
 		"""
 		"""
 		self.reset()
-		nameLen = len( self.username ) + 1 # 加1是为了存放空终结符
+		nameLen = len( self.username ) + 1 # The extra 1 is to hold the empty terminator
 		
 		msg = MessageStream.MessageStreamWriter(MachineInterface_onQueryAllInterfaceInfos)
 		msg.writeInt32(self.uid)
@@ -226,7 +226,7 @@ class Machines:
 		"""
 		"""
 		self.reset()
-		nameLen = len( self.username ) + 1 # 加1是为了产生空终结符
+		nameLen = len( self.username ) + 1 # The extra 1 is to produce an empty terminator
 		
 		msg = MessageStream.MessageStreamWriter(MachineInterface_onQueryMachines)
 		msg.writeInt32(self.uid)
@@ -342,19 +342,19 @@ class Machines:
 			self.interfaces_groups[machineID] = gourps
 			self.interfaces_groups_uid[machineID] = []
 			
-		# 如果pid与machineID相等，说明这个是machine进程
+		# If the pid equals the machineID, this is the machine process
 		if cinfo.pid != machineID:
 			gourps.append(cinfo)
 			if cinfo.uid not in self.interfaces_groups_uid[machineID]:
 				self.interfaces_groups_uid[machineID].append(cinfo.uid)
 		else:
-			# 是machine进程，把它放在最前面，并且加到machines列表中
+			# It is the machine process, so put it first and add it to the machines list
 			gourps.insert(0, cinfo)
 			self.machines.append( cinfo )
 
 	def makeGUS(self, componentType):
 		"""
-		生成一个相对唯一的gus（非全局唯一）
+		Generate a relatively unique gus (not globally unique)
 		"""
 		if not hasattr( self, "ct2gus" ):
 			self.ct2gus = [0] * Define.COMPONENT_END_TYPE
@@ -364,7 +364,7 @@ class Machines:
 	
 	def makeCID(self, componentType):
 		"""
-		生成相对唯一的cid（非全局唯一）
+		Generate a relatively unique cid (not globally unique)
 		"""
 		if not hasattr( self, "cidRand" ):
 			self.cidRand = random.randint(1, 99999)
@@ -379,7 +379,7 @@ class Machines:
 	
 	def getMachine( self, ip ):
 		"""
-		通过ip地址找到对应的machine的info
+		Find the info of the machine corresponding to an ip address
 		"""
 		for info in self.machines:
 			if info.intaddr == ip:
@@ -396,7 +396,7 @@ class Machines:
 	
 	def getComponentInfos( self, componentType ):
 		"""
-		获取某一类型的组件信息
+		Get the component information of a given type
 		"""
 		return self.interfaces.get( componentType, [] )
 

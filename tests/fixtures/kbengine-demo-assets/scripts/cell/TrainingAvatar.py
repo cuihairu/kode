@@ -46,10 +46,10 @@ class TrainingAvatar(
     def show_health(self):
         return self.hp  # nav: inherited-property
 
-    # 跨天调度:MRO 遍历调用全部 mixin 的 onCrossDay——执行顺序 = MRO 序中
-    # 定义了该方法的类,即 HealthMixin → HistoryMixin → InventoryMixin(本类
-    # 自己的 onCrossDay 是入口,不重复进链)。__mro__[1:] 跳过自身;
-    # cls.__dict__.get 只取本类定义,getattr 会沿继承再命中已调过的实现。
+    # Cross-day scheduling: walk the MRO calling onCrossDay on every mixin — execution order follows the MRO order,
+    # the class defining the method, i.e. HealthMixin -> HistoryMixin -> InventoryMixin (this class
+    # its own onCrossDay is the entry point and is not called twice through the chain). __mro__[1:] skips itself;
+    # cls.__dict__.get only sees definitions on this class; getattr follows inheritance and can hit an already-invoked implementation.
     def onCrossDay(self):
         effects = []
         for cls in type(self).__mro__[1:]:

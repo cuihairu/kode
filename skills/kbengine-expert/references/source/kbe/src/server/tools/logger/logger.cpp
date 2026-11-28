@@ -117,7 +117,7 @@ bool Logger::initializeEnd()
 {
 	PythonApp::initializeEnd();
 
-	// 由于logger接收其他app的log，如果跟踪包输出将会非常卡。
+	// Because logger receives logs from other components, tracing packet output would be very slow.
 	Network::g_trace_packet = 0;
 
 	timer_ = this->dispatcher().addTimer(1000000 / 50, this,
@@ -125,7 +125,7 @@ bool Logger::initializeEnd()
 
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
-	// 所有脚本都加载完毕
+	// All scripts are loaded
 	if (getEntryScript().get())
 	{
 		PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
@@ -175,7 +175,7 @@ ShutdownHandler::CAN_SHUTDOWN_STATE Logger::canShutdown()
 {
 	if (getEntryScript().get() && PyObject_HasAttrString(getEntryScript().get(), "onReadyForShutDown") > 0)
 	{
-		// 所有脚本都加载完毕
+		// All scripts are loaded
 		PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 			const_cast<char*>("onReadyForShutDown"),
 			const_cast<char*>(""));
@@ -211,7 +211,7 @@ void Logger::onShutdownBegin()
 {
 	PythonApp::onShutdownBegin();
 
-	// 通知脚本
+	// Notify the script
 	if (getEntryScript().get())
 	{
 		SCOPED_PROFILE(SCRIPTCALL_PROFILE);
@@ -281,7 +281,7 @@ void Logger::writeLog(Network::Channel* pChannel, KBEngine::MemoryStream& s)
 	pLogItem->logstream << "- ";
 	pLogItem->logstream << str;
 
-	// 记录下完整的日志，以在脚本回调时使用
+	// Record the full log for use in the script callback
 	std::string sLog = pLogItem->logstream.str();
 
 	static bool notificationScript = getEntryScript().get() && PyObject_HasAttrString(getEntryScript().get(), "onLogWrote") > 0;
@@ -345,7 +345,7 @@ void Logger::writeLog(Network::Channel* pChannel, KBEngine::MemoryStream& s)
 		iter->second.onMessage(pLogItem);
 	}
 
-	// 缓存一部分log，提供工具查看log时能快速获取初始上下文
+	// Cache a portion of the log so tools can quickly obtain initial context when viewing logs
 	buffered_logs_.push_back(pLogItem);
 	if(buffered_logs_.size() > 64)
 	{

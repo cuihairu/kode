@@ -27,16 +27,16 @@ namespace KBEngine{
 
 class PyBots  : public script::ScriptObject
 {
-	/** 
-		子类化 将一些py操作填充进派生类 
+	/**
+		Subclass this to fill in some Python operations in the derived class
 	*/
 	INSTANCE_SCRIPT_HREADER(PyBots, ScriptObject)	
 public:
 	PyBots();
 	~PyBots();
 
-	/** 
-		暴露一些字典方法给python 
+	/**
+		Expose some dictionary methods to Python
 	*/
 	DECLARE_PY_MOTHOD_ARG1(pyHas_key, ENTITY_ID);
 	DECLARE_PY_MOTHOD_ARG0(pyKeys);
@@ -46,8 +46,8 @@ public:
 	static PyObject* __py_pyGet(PyObject * self, 
 		PyObject * args, PyObject* kwds);
 
-	/** 
-		map操作函数相关 
+	/**
+		Map operation functions
 	*/
 	static PyObject* mp_subscript(PyObject * self, PyObject * key);
 

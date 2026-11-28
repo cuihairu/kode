@@ -92,14 +92,14 @@ class TelnetConsole(object):
 	def onConnectedToConsole( self ):
 		"""
 		template method.
-		当成功连接上telnet控制台时回调
+		Called when a telnet console connects successfully
 		"""
 		pass
 
 	def onReceivedConsoleData( self, data ):
 		"""
 		template method.
-		当从telenet控制台收到了新数据以后回调
+		Called when new data arrives from the telnet console
 		"""
 		self.wsInst.send( data )
 		return True
@@ -107,7 +107,7 @@ class TelnetConsole(object):
 	def onReceivedClientData( self, data ):
 		"""
 		template method.
-		当从客户端收到了新数据以后回调
+		Called when new data arrives from the client
 		"""
 		if data == ":quit":
 			self.wsInst.close()
@@ -120,7 +120,7 @@ class TelnetConsole(object):
 
 class ProfileConsole(TelnetConsole):
 	"""
-	用于性能分析的控制台类
+	Console class for performance profiling
 	"""
 	def __init__( self, wsInst, host, port, command, sec, password):
 		"""
@@ -136,7 +136,7 @@ class ProfileConsole(TelnetConsole):
 	def onConnectedToConsole( self ):
 		"""
 		template method.
-		当成功连接上telnet控制台时回调pytickprofile
+		pytickprofile callback when a telnet console connects successfully
 		"""
 		self.consoleInst.write( b"" + self.password + b"\r\n")
 		self.consoleInst.write( b":"+self.cmd+b" "+self.sec+b"\r\n")
@@ -144,7 +144,7 @@ class ProfileConsole(TelnetConsole):
 	def onReceivedConsoleData( self, data ):
 		"""
 		template method.
-		当从telenet控制台收到了新数据以后回调
+		Called when new data arrives from the telnet console
 		"""
 		self.wsInst.send( data )
 		return True
@@ -152,7 +152,7 @@ class ProfileConsole(TelnetConsole):
 	def onReceivedClientData( self, data ):
 		"""
 		template method.
-		当从客户端收到了新数据以后回调
+		Called when new data arrives from the client
 		"""
 		if data == ":":
 			self.wsInst.close()

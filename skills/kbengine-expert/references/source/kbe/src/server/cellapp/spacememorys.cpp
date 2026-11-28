@@ -64,7 +64,7 @@ bool SpaceMemorys::destroySpace(SPACE_ID spaceID, ENTITY_ID entityID)
 		return false;
 	}
 
-	// 延时一段时间再销毁
+	// Destroy after a short delay
 	//spaces_.erase(spaceID);
 	return true;
 }

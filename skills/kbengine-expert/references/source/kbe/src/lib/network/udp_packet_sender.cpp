@@ -80,8 +80,8 @@ void UDPPacketSender::onGetError(Channel* pChannel, const std::string& err)
 {
 	pChannel->condemn(err);
 	
-	// 此处不必立即销毁，可能导致bufferedReceives_内部遍历迭代器破坏
-	// 交给TCPPacketReceiver处理即可
+	// No need to destroy immediately here; it may invalidate iterators inside bufferedReceives_
+	// Just let TCPPacketReceiver handle it
 	//pChannel->networkInterface().deregisterChannel(pChannel);
 	//pChannel->destroy();
 }
@@ -133,13 +133,13 @@ bool UDPPacketSender::processSend(Channel* pChannel, int userarg)
 
 			if (reason == REASON_RESOURCE_UNAVAILABLE)
 			{
-				/* 此处输出可能会造成debugHelper处死锁
+				/* Logging here may deadlock in debugHelper
 					WARNING_MSG(fmt::format("UDPPacketSender::processSend: "
 						"Transmit queue full, waiting for space(kbengine.xml->channelCommon->writeBufferSize->{})...\n",
 						(pChannel->isInternal() ? "internal" : "external")));
 				*/
 
-				// 连续超过10次则通知出错
+				// Report an error after more than 10 consecutive occurrences
 				if (++sendfailCount_ >= 10 && pChannel->isExternal())
 				{
 					onGetError(pChannel, "UDPPacketSender::processSend: sendfailCount >= 10");
@@ -196,7 +196,7 @@ Reason UDPPacketSender::processFilterPacket(Channel* pChannel, Packet * pPacket,
 		return REASON_CHANNEL_CONDEMN;
 	}
 
-	// sendto未实现
+	// sendto is not implemented
 	KBE_ASSERT(false);
 
 	return REASON_SUCCESS;

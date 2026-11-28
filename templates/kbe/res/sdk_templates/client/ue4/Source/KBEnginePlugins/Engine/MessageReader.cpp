@@ -53,7 +53,7 @@ void MessageReader::process(const uint8* datas, MessageLengthEx offset, MessageL
 				}
 				else if (pMsg->msglen == 0)
 				{
-					// 如果是0个参数的消息，那么没有后续内容可读了，处理本条消息并且直接跳到下一条消息
+					// A zero-argument message has nothing further to read; process it and skip directly to the next message
 					pMsg->handleMessage(*pMemoryStream_);
 
 					state_ = READ_STATE_MSGID;
@@ -85,7 +85,7 @@ void MessageReader::process(const uint8* datas, MessageLengthEx offset, MessageL
 				(*pMemoryStream_) >> msglen_;
 				pMemoryStream_->clear(false);
 
-				// 长度扩展
+				// Length extension
 				if (msglen_ >= 65535)
 				{
 					state_ = READ_STATE_MSGLEN_EX;

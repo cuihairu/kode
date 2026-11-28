@@ -56,12 +56,9 @@ bool RangeTrigger::install()
 	origin_->pCoordinateSystem()->insert(negativeBoundary_);
 	
 	/*
-	注意：此处必须是先安装negativeBoundary_再安装positiveBoundary_，如果调换顺序则会导致View的BUG，例如：在一个实体enterView触发时销毁了进入View的实体
-	此时实体销毁时并未触发离开View事件，而未触发View事件导致其他实体的View列表中引用的该销毁的实体是一个无效指针。
+	Note: negativeBoundary_ must be installed before positiveBoundary_; reversing the order causes a View bug. For example, if an entity is destroyed while its enterView event fires, its leaveView event never fires, leaving other entities' View lists holding a dangling pointer to the destroyed entity.
 
-	原因如下：
-	由于总是优先安装在positiveBoundary_，而边界在安装过程中导致另一个实体进入View了， 然后他在这个过程中可能销毁了， 而另一个边界negativeBoundary_还没有安装， 
-	而节点删除时会设置节点的xx为-FLT_MAX，让其向negativeBoundary_方向离开，所以positiveBoundary_不能检查到这个边界也就不会触发View离开事件。
+	Reason: positiveBoundary_ is normally installed first, and during installation another entity enters the View and may be destroyed before negativeBoundary_ is installed. Node deletion sets the node's xx to -FLT_MAX so it heads toward negativeBoundary_, which positiveBoundary_ cannot detect, so no View-leave event is triggered.
 	*/
 	negativeBoundary_->old_xx(-FLT_MAX);
 	negativeBoundary_->old_yy(-FLT_MAX);
@@ -70,7 +67,7 @@ bool RangeTrigger::install()
 	negativeBoundary_->old_range(-range_xz_, -range_y_);
 	negativeBoundary_->update();
 
-	// update可能导致实体销毁间接导致自己被重置，此时应该返回安装失败
+	// update may destroy an entity and indirectly reset us; report installation failure in that case
 	if (!negativeBoundary_)
 		return false;
 
@@ -112,7 +109,7 @@ bool RangeTrigger::uninstall()
 		negativeBoundary_->onTriggerUninstall();
 	}
 	
-	// 此处不必release node， 节点的释放统一交给CoordinateSystem
+	// No need to release the node here; CoordinateSystem handles all node release
 	positiveBoundary_ = NULL;
 	negativeBoundary_ = NULL;
 	removing_ = false;
@@ -128,14 +125,14 @@ void RangeTrigger::onNodePassX(RangeTriggerNode* pRangeTriggerNode, CoordinateNo
 	bool wasInZ = pRangeTriggerNode->wasInZRange(pNode);
 	bool isInZ = pRangeTriggerNode->isInZRange(pNode);
 
-	// 如果Z轴情况有变化，则Z轴再判断，优先级为zyx，这样才可以保证只有一次enter或者leave
+	// If the Z axis changed, recheck Z; priority is zyx so only one enter or leave occurs
 	if(wasInZ != isInZ)
 		return;
 
 	bool wasIn = false;
 	bool isIn = false;
 
-	// 必须同时检查其他轴， 如果节点x轴在范围内，理论上其他轴也在范围内
+	// Other axes must be checked too; if x is in range, the others should be in range in theory
 	if(CoordinateSystem::hasY)
 	{
 		bool wasInY = pRangeTriggerNode->wasInYRange(pNode);
@@ -153,7 +150,7 @@ void RangeTrigger::onNodePassX(RangeTriggerNode* pRangeTriggerNode, CoordinateNo
 		isIn = pRangeTriggerNode->isInXRange(pNode) && isInZ;
 	}
 
-	// 如果情况没有发生变化则忽略
+	// Ignore it if nothing changed
 	if(wasIn == isIn)
 		return;
 
@@ -176,7 +173,7 @@ void RangeTrigger::onNodePassY(RangeTriggerNode* pRangeTriggerNode, CoordinateNo
 	bool wasInZ = pRangeTriggerNode->wasInZRange(pNode);
 	bool isInZ = pRangeTriggerNode->isInZRange(pNode);
 
-	// 如果Z轴情况有变化，则Z轴再判断，优先级为zyx，这样才可以保证只有一次enter或者leave
+	// If the Z axis changed, recheck Z; priority is zyx so only one enter or leave occurs
 	if(wasInZ != isInZ)
 		return;
 
@@ -186,7 +183,7 @@ void RangeTrigger::onNodePassY(RangeTriggerNode* pRangeTriggerNode, CoordinateNo
 	if(wasInY == isInY)
 		return;
 
-	// 必须同时检查其他轴， 如果节点x轴在范围内，理论上其他轴也在范围内
+	// Other axes must be checked too; if x is in range, the others should be in range in theory
 	bool wasIn = pRangeTriggerNode->wasInXRange(pNode) && wasInY && wasInZ;
 	bool isIn = pRangeTriggerNode->isInXRange(pNode) && isInY && isInZ;
 

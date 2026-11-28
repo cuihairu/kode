@@ -11,7 +11,7 @@ namespace KBEngine{ namespace script{
 	
 class ScriptVector3 : public ScriptObject
 {		
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclassing: fill some py operations into the derived class */
 	INSTANCE_SCRIPT_HREADER(ScriptVector3, ScriptObject)
 public:	
 	typedef std::function<void (void)> PYVector3ChangedCallback;
@@ -25,18 +25,18 @@ public:
 	virtual ~ScriptVector3();
 
 	/** 
-		获得对象的描述 
+		Get the object's description 
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();
 
 	/** 
-		脚本模块对象从python中创建 
+		Create the script module object from python 
 	*/
 	static PyObject* tp_new(PyTypeObject* type, PyObject* args, PyObject* kwds);
 
 	/** 
-		seq相关操作 
+		Sequence-related operations 
 	*/
 	static Py_ssize_t seq_length(PyObject* self);
 	static PyObject* seq_item(PyObject* self, Py_ssize_t index);
@@ -44,7 +44,7 @@ public:
 	static int seq_ass_item(PyObject* self, Py_ssize_t index, PyObject* value);
 	
 	/** 
-		加减乘除相关操作 
+		Arithmetic operations (add, subtract, multiply, divide) 
 	*/
 	static PyObject* py_add(PyObject *a, PyObject *b);
 	static PyObject* py_subtract(PyObject *a, PyObject *b);
@@ -62,7 +62,7 @@ public:
 	static PyObject* py_inplace_divide(PyObject *self, PyObject *b);
 	
 	/** 
-		暴漏一些方法 
+		Expose some methods 
 	*/
 	static PyObject* __py_pyFlatDistTo(PyObject* self, PyObject* args);
 	static PyObject* __py_pyFlatDistSqrTo(PyObject* self, PyObject* args);
@@ -84,17 +84,17 @@ public:
 	DECLARE_PY_GETSET_MOTHOD(pyGetZ, pySetZ);
 	
 	/** 
-		支持pickler 方法 
+		Support the pickler methods 
 	*/
 	static PyObject* __reduce_ex__(PyObject* self, PyObject* protocol);
 
 	/** 
-		unpickle方法 
+		unpickle methods 
 	*/
 	static PyObject* __unpickle__(PyObject* self, PyObject* args);
 
 	/** 
-		脚本被安装时被调用 
+		Called when the script is installed 
 	*/
 	static void onInstallScript(PyObject* mod);
 	
@@ -105,17 +105,17 @@ public:
 	void setVectorFromPy(const Vector3& v);
 
 	/** 
-		检查某个python对象是否可以转换为本类型 
+		Check whether a python object can be converted to this type 
 	*/
 	static bool check(PyObject* value, bool isPrintErr = true);
 	
 	/** 
-		将某个经过check检查过的python对象转换为vector3 
+		Convert a python object that has already passed the check to a vector3 
 	*/
 	static bool convertPyObjectToVector3(Vector3& v, PyObject* obj);
 
 	/** 
-		设置entityCall的__getEntityFunc函数地址 
+		Set the __getEntityFunc function address on the entityCall 
 	*/
 	void setPYVector3ChangedCallback(PYVector3ChangedCallback* func){ 
 		_pyVector3ChangedCallback = func; 

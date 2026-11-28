@@ -26,8 +26,8 @@ public:
 	void unLoadSpaceGeometry();
 	void loadSpaceGeometry(const std::map< int, std::string >& params);
 
-	/** 
-		更新space中的内容 
+	/**
+		Update the contents of the space
 	*/
 	bool update();
 
@@ -38,7 +38,7 @@ public:
 	void removeEntity(Entity* pEntity);
 
 	/**
-		一个entity进入了游戏世界
+		An entity has entered the game world
 	*/
 	void onEnterWorld(Entity* pEntity);
 	void _onEnterWorld(Entity* pEntity);
@@ -52,18 +52,18 @@ public:
 	Entity* findEntity(ENTITY_ID entityID);
 
 	/**
-		销毁
+		Destroy
 	*/
 	bool destroy(ENTITY_ID entityID, bool ignoreGhost = true);
 
 	/**
-		这个space的cell
+		The cell of this space
 	*/
 	Cell * pCell() const	{ return pCell_; }
 	void pCell( Cell * pCell );
 
 	/**
-		添加space的几何映射
+		Add a geometry mapping for the space
 	*/
 	static PyObject* __py_AddSpaceGeometryMapping(PyObject* self, PyObject* args);
 	bool addSpaceGeometryMapping(std::string respath, bool shouldLoadOnServer, const std::map< int, std::string >& params);
@@ -76,7 +76,7 @@ public:
 	NavigationHandlePtr pNavHandle() const{ return pNavHandle_; }
 
 	/**
-		spaceData相关操作接口
+		spaceData related operation interface
 	*/
 	void setSpaceData(const std::string& key, const std::string& value);
 	void delSpaceData(const std::string& key);
@@ -105,27 +105,27 @@ protected:
 	};
 
 protected:
-	// 这个space的ID
+	// The ID of this space
 	SPACE_ID					id_;														
 
-	// 创建这个space时用的实体脚本模块名称
+	// Name of the entity script module used when creating this space
 	std::string					scriptModuleName_;
 
-	// 这个space上的entity
+	// Entities on this space
 	SPACE_ENTITIES				entities_;							
 
-	// 是否加载过地形数据
+	// Whether terrain data has been loaded
 	bool						hasGeometry_;
 
-	// 每个space最多只有一个cell
+	// Each space has at most one cell
 	Cell*						pCell_;
 
 	CoordinateSystem			coordinateSystem_;
 
 	NavigationHandlePtr			pNavHandle_;
 
-	// spaceData, 只能存储字符串资源， 这样能比较好的兼容客户端。
-	// 开发者可以将其他类型转换成字符串进行传输
+	// spaceData can only store string resources, which keeps clients better compatible.
+	// Developers can convert other types into strings for transmission
 	SPACE_DATA					datas_;
 
 	int8						state_;

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# bots 侧 TrainingAvatar 客户端实体(训练场模型占位;真引擎链路不驱动它)。
+# Client entity for the bots-side TrainingAvatar (placeholder for the training-ground model; the real engine chain does not drive it).
 import KBEngine
 from KBEDebug import *
 

@@ -12,8 +12,8 @@ class NetworkInterfaceBase;
 class MemoryStream;
 
 /*
-	包发送模块(与服务端网络部分的名称对应)
-	处理网络数据的发送
+	Packet sender module (name matches the server-side network counterpart)
+	Handles sending network data
 */
 class KBENGINEPLUGINS_API PacketSenderKCP : public PacketSenderBase
 {

@@ -13,7 +13,7 @@
 namespace KBEngine { 
 
 /*
-	kbe系统表
+	kbe system table
 */
 class KBEEntityLogTableRedis : public KBEEntityLogTable
 {
@@ -22,7 +22,7 @@ public:
 	virtual ~KBEEntityLogTableRedis(){}
 	
 	/**
-		同步表到数据库中
+		Sync the table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 	virtual bool syncIndexToDB(DBInterface* pdbi){ return true; }
@@ -46,7 +46,7 @@ public:
 	virtual ~KBEServerLogTableRedis(){}
 	
 	/**
-		同步表到数据库中
+		Sync the table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 	virtual bool syncIndexToDB(DBInterface* pdbi){ return true; }
@@ -71,7 +71,7 @@ public:
 	virtual ~KBEAccountTableRedis(){}
 	
 	/**
-		同步表到数据库中
+		Sync the table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 	virtual bool syncIndexToDB(DBInterface* pdbi){ return true; }
@@ -93,7 +93,7 @@ public:
 	virtual ~KBEEmailVerificationTableRedis();
 
 	/**
-		同步表到数据库中
+		Sync the table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 	virtual bool syncIndexToDB(DBInterface* pdbi){ return true; }

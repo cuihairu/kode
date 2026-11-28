@@ -12,7 +12,7 @@ CONSOLE_PROFILECB_MSGID	= 65503
 
 
 
-# watcher数据类型定义
+# watcher data type definitions
 WATCHER_VALUE_TYPE_UNKNOWN			= 0
 WATCHER_VALUE_TYPE_UINT8			= 1
 WATCHER_VALUE_TYPE_UINT16			= 2
@@ -42,7 +42,7 @@ CMD_ID_queryWatcher = {
 
 class Watcher(ServerApp.ServerApp):
 	"""
-	使用样例：
+	Usage example:
 	import sys
 	sys.path.append(r"x:\kbengine\kbe\tools\server")
 	import pycommon.Watcher

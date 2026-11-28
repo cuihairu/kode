@@ -59,7 +59,7 @@ void RangeTriggerNode::onRemove()
 {
 	CoordinateNode::onRemove();
 
-	// 既然自己都要删除了，通知pRangeTrigger_卸载
+	// Since we are about to be removed ourselves, tell pRangeTrigger_ to unload
 	if (pRangeTrigger_)
 		pRangeTrigger_->uninstall();
 }
@@ -67,7 +67,7 @@ void RangeTriggerNode::onRemove()
 //-------------------------------------------------------------------------------------
 void RangeTriggerNode::onParentRemove(CoordinateNode* pParentNode)
 {
-	// 既然自己都要删除了，通知pRangeTrigger_卸载
+	// Since we are about to be removed ourselves, tell pRangeTrigger_ to unload
 	if (pRangeTrigger_)
 		pRangeTrigger_->uninstall();
 }

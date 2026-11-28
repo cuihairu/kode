@@ -27,17 +27,17 @@ void Backuper::tick()
 	if (periodInTicks == 0)
 		return;
 
-	// 这里对备份的entity做一下分批操作
-	// 大概算法是配置上填写的备份周期换算成tick数量， 每个tick备份一部分entity
+	// Process backed-up entities in batches here
+	// Roughly: convert the configured backup period to ticks and back up a portion of entities each tick
 	float numToBackUpFloat = float(Baseapp::getSingleton().pEntities()->size()) / periodInTicks + backupRemainder_;
 
-	// 本次备份的数量
+	// Number of entities in this backup
 	int numToBackUp = int(numToBackUpFloat);
 
-	// 计算出精度导致的损失数量
+	// Compute the amount lost due to precision
 	backupRemainder_ = numToBackUpFloat - numToBackUp;
 
-	// 如果备份表中没有内容了则重新产生一份新的
+	// If the backup table is empty, generate a fresh one
 	if (backupEntityIDs_.empty())
 	{
 		this->createBackupTable();
@@ -64,7 +64,7 @@ void Backuper::tick()
 //-------------------------------------------------------------------------------------
 bool Backuper::backup(Entity& entity, MemoryStream& s)
 {
-	// 这里开始将需要备份的数据写入流
+	// Start writing the data to back up into the stream here
 	entity.writeBackupData(&s);
 
 	if(entity.shouldAutoBackup() == KBE_NEXT_ONLY)
@@ -88,7 +88,7 @@ void Backuper::createBackupTable()
 			backupEntityIDs_.push_back(iter->first);
 	}
 
-	// 随机一下序列
+	// Randomize the sequence
 	std::random_shuffle(backupEntityIDs_.begin(), backupEntityIDs_.end());
 }
 

@@ -20,7 +20,7 @@ def index( request ):
 @login_check
 def components_query( request ):
 	"""
-	请求获取组件数据
+	Request to fetch component data
 	"""
 	interfaces_groups = machinesmgr.queryAllInterfaces(request.session["sys_uid"], request.session["sys_user"])
 
@@ -56,7 +56,7 @@ def components_query( request ):
 
 def components_group_query( request , ct ):
 	"""
-	请求获取一组组件数据
+	Request to fetch a set of component data
 	"""
 	ct = int(ct)
 	interfaces_groups = machinesmgr.queryAllInterfaces(request.session["sys_uid"], request.session["sys_user"])
@@ -94,7 +94,7 @@ def components_group_query( request , ct ):
 
 def components_one_query( request , ct, cid ):
 	"""
-	请求获取一个组件数据
+	Request to fetch a single component's data
 	"""
 	ct = int(ct)
 	cid = int(cid)
@@ -196,7 +196,7 @@ def components_one_query( request , ct, cid ):
 @login_check
 def components_query_machines( request ):
 	"""
-	请求获取所有的machines
+	Request to fetch all machines
 	"""
 	machines = machinesmgr.queryMachines()
 
@@ -217,7 +217,7 @@ def components_query_machines( request ):
 @login_check
 def components_manage( request ):
 	"""
-	组件管理主页面
+	Component management main page
 	"""
 	html_template = "WebConsole/components_manage.html"
 	
@@ -239,7 +239,7 @@ def components_manage( request ):
 @login_check
 def components_run( request ):
 	"""
-	运行组件
+	Run a component
 	"""
 	components = Machines.Machines( request.session["sys_uid"], request.session["sys_user"] )
 	context = {}
@@ -274,7 +274,7 @@ def components_run( request ):
 @login_check
 def components_stop( request, ct, cid ):
 	"""
-	停止一个组件
+	Stop a component
 	"""
 	ct = int(ct)
 	cid = int(cid)
@@ -292,7 +292,7 @@ def components_stop( request, ct, cid ):
 @login_check
 def components_shutdown( request ):
 	"""
-	停止服务器
+	Stop the server
 	"""
 	COMPS_FOR_SHUTDOWN = [
 		Define.BOTS_TYPE, 
@@ -318,7 +318,7 @@ def components_shutdown( request ):
 @login_check
 def components_kill( request, ct, cid ):
 	"""
-	杀死一个组件进程
+	Kill a component process
 	"""
 	ct = int(ct)
 	cid = int(cid)
@@ -336,7 +336,7 @@ def components_kill( request, ct, cid ):
 @login_check
 def components_save_layout( request ):
 	"""
-	保存当前服务器运行状态
+	Save the current server running state
 	"""
 	layoutName = request.GET.get( "name" )
 	if not layoutName:
@@ -389,7 +389,7 @@ def components_save_layout( request ):
 @login_check
 def components_show_layout( request ):
 	"""
-	显示保存的所有服务器运行配置
+	Show all saved server running configurations
 	"""
 	VALID_CT = set( [
 			Define.DBMGR_TYPE,
@@ -423,7 +423,7 @@ def components_show_layout( request ):
 @login_check
 def components_delete_layout( request ):
 	"""
-	删除某个保存的服务器运行配置
+	Delete a saved server running configuration
 	"""
 	try:
 		id = int( request.GET["id"] )
@@ -440,7 +440,7 @@ def components_delete_layout( request ):
 @login_check
 def components_load_layout( request ):
 	"""
-	加载某个保存的服务器运行配置，并启动服务器
+	Load a saved server running configuration and start the server
 	"""
 	VALID_CT = set( [
 			Define.DBMGR_TYPE,
@@ -471,7 +471,7 @@ def components_load_layout( request ):
 		if len( comps ) > 1:
 			return render( request, "WebConsole/components_load_layout.html", { "error" : "服务器正在运行，不允许加载" } )
 
-	# 计数器
+	# Counter
 	t2c				= [0,] * len(Define.COMPONENT_NAME)
 	components_ct	= [0,] * len(Define.COMPONENT_NAME)
 	components_cid	= [0,] * len(Define.COMPONENT_NAME)
@@ -507,7 +507,7 @@ def components_load_layout( request ):
 @login_check
 def machines_show_all( request ):
 	"""
-	忽略用户，显示所有的machine
+	Ignore the user and show all machines
 	"""
 	interfaces_groups = machinesmgr.queryAllInterfaces(0, "WebConsole")
 

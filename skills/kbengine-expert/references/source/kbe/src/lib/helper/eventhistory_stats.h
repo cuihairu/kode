@@ -8,7 +8,7 @@
 namespace KBEngine { 
 
 /*
-	¼ÇÂ¼event_historyÁ÷Á¿
+	Records event_history traffic
 */
 class EventHistoryStats
 {

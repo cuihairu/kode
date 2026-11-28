@@ -63,7 +63,7 @@ CALLBACK_GROUPS = {
 
 
 def load_library(path: Path) -> dict[str, list[dict]]:
-    """api-docs JSON → member → [entries](域/owner 多面同名保留全部)。"""
+    """api-docs JSON -> member -> [entries] (all same-named entries across domains/owners kept)."""
     if not path.exists():
         raise SystemExit(f"library not found: {path}")
     manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -74,7 +74,7 @@ def load_library(path: Path) -> dict[str, list[dict]]:
 
 
 def scan_file(path: Path, library: dict[str, list[dict]]) -> dict:
-    """单文件扫描:AST 解析失败如实记 parseError,不中断整体。"""
+    """Single-file scan: record parseError faithfully on AST failure without aborting the whole run."""
     text = path.read_text(encoding="utf-8", errors="replace")
     out = {
         "kbengineModule": Counter(),   # KBEngine.<attr>

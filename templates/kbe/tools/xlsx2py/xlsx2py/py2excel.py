@@ -65,7 +65,7 @@ class py2excel(object):
         self.mapSheet = {}
         
 
-####################导入py文件#######################
+####################Import the py file#######################
     def importPyModule(self):
         """
         import self.pyfile as python module
@@ -99,7 +99,7 @@ class py2excel(object):
         else:
             return  None
 
-############################从策划表读取信息#######################################
+############################Read information from the design spreadsheet#######################################
     def openXlsx(self):
         if xlsxtool.checkExtName(self.sourcefile, '.xlsx') or xlsxtool.checkExtName(self.sourcefile, ".xls"):
             self.xbook = ExcelTool(self.sourcefile)
@@ -116,7 +116,7 @@ class py2excel(object):
             if sheetName.startswith(EXPORT_PREFIX_CHAR):
                 if allDatas is  None:
                     sheetCNames[index] = sheetName
-                elif sheetName[1:]  in allDatas:        #py文件编码认为是utf-8
+                elif sheetName[1:]  in allDatas:        # The py file encoding is assumed to be utf-8
                     sheetCNames[index] = sheetName
         
         if len(sheetCNames) == 0:
@@ -124,7 +124,7 @@ class py2excel(object):
             self.xbook.close()
             sys.exit(1)
             
-        if allDatas is None and len(sheetCNames) > 1:   #这个主要处理，没有allDatas的时候
+        if allDatas is None and len(sheetCNames) > 1:   # This mainly handles the case where there is no allDatas
             for k,v in sheetCNames.iteritems():
                 print( "%d:%s"%(k,v) )
 
@@ -150,7 +150,7 @@ class py2excel(object):
         if self.xbook is None:
             print( "no file opened" )
 
-        self.names = {}                                 #sn:表的中文名字,engName，chnName:字典key的英文(中文)名字，
+        self.names = {}                                 # sn: the Chinese name of the sheet; engName/chnName: the English (Chinese) name of a dict key,
 
         for si, sn in self.sheetCNames.items():     #chinese name of  sheetname, sheetindex
             sheet = Sheet(self.xbook, si)
@@ -174,7 +174,7 @@ class py2excel(object):
                 self.names[sn][engName] = chnName
 
         self.sheet = None
-        self.xbook.close()      #覆盖的时候这是必须的
+        self.xbook.close()      # This is required when overwriting
         
         self.xbook = None
         return self.names
@@ -201,10 +201,10 @@ class py2excel(object):
             self.writeXlsxWithC()
             
         else:
-            self.writeXlsxWithoutC()        #没有中文
+            self.writeXlsxWithoutC()        # No Chinese present
 
 
-    def writeXlsxWithoutC(self):        #没有中文
+    def writeXlsxWithoutC(self):        # No Chinese present
         self.parseWriteSheet('datas')
         data  = None
         if hasattr(self.pyModule, 'datas'):
@@ -221,14 +221,14 @@ class py2excel(object):
         self.xbook.close(saveChanges = True)
         
 
-    def writeXlsxWithC(self):       #有中文的文件
+    def writeXlsxWithC(self):       # Files containing Chinese
         cnames = self.names.keys()
         self.parseWriteSheet(cnames)
 
         for cname, e2cDict in self.names.items():
             self.newSheet = self.getWriteSheet(cname)
 
-            self.newSheet.UsedRange = None  #清空表的内容
+            self.newSheet.UsedRange = None  # Clear the contents of the sheet
             data = None
 
             if self.getSheetNameFromModule()  is not None:
@@ -259,7 +259,7 @@ class py2excel(object):
         """
         写到导出xlsx的第一行
         """
-        for  pos, cn in enumerate(headerCNames):            #ANSI编码
+        for  pos, cn in enumerate(headerCNames):            # ANSI encoding
             self.newSheet.cell(1, pos+1).value = cn
 
     def writeData2Cells(self, data, headerKeys):
@@ -305,8 +305,8 @@ class py2excel(object):
         """
         对即将要写的表做一些分析，保证一些表依旧存在
         """
-        self.repeatUse = {} #表需要覆盖
-        self.useless = []   #这些表被看做无用，需要新表的时候从这里取
+        self.repeatUse = {} # The sheet needs to be overwritten
+        self.useless = []   # These sheets are treated as unused; take them from here when a new sheet is needed
 
         for index in  range(self.xbook.getSheetCount()):
             name = self.xbook.getSheetNameByIndex(index)
@@ -339,13 +339,13 @@ class py2excel(object):
         self.writeNewXlsx()
         
 if __name__ == '__main__':
-    if len(sys.argv[1:]) == 2: #没有中文表
+    if len(sys.argv[1:]) == 2: # Sheet without Chinese
         pyfile, dstfile = sys.argv[1:]
         a = py2excel(pyfile, '', dstfile)
         a.run()
         
     
-    elif len(sys.argv[1:]) == 3:    #有中文表
+    elif len(sys.argv[1:]) == 3:    # Sheet with Chinese
         pyfile, sourcefile, dstfile  = sys.argv[1:]
 
         if False in map(lambda x:os.path.isfile(x), sys.argv[1:3]):

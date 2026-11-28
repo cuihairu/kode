@@ -26,34 +26,34 @@
 namespace KBEngine{
 
 /**
-	Bots所有消息接口在此定义
+	All Bots message interfaces are defined here
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(BotsInterface)
 
-	// 某app主动请求look。
+	// A component proactively requests a look.
 	BOTS_MESSAGE_DECLARE_ARGS0(lookApp,									NETWORK_FIXED_MESSAGE)
 
-	// 请求关闭服务器
+	// Request server shutdown
 	BOTS_MESSAGE_DECLARE_STREAM(reqCloseServer,							NETWORK_VARIABLE_MESSAGE)
 
-	// console远程执行python语句。
+	// Execute Python statements remotely from the console.
 	BOTS_MESSAGE_DECLARE_STREAM(onExecScriptCommand,					NETWORK_VARIABLE_MESSAGE)
 
-	// 某个app向本app告知处于活动状态。
+	// A component notifies this component that it is active.
 	BOTS_MESSAGE_DECLARE_ARGS2(onAppActiveTick,							NETWORK_FIXED_MESSAGE,
 								COMPONENT_TYPE,							componentType, 
 								COMPONENT_ID,							componentID)
 
-	// 添加bots。
+	// Add bots.
 	BOTS_MESSAGE_DECLARE_STREAM(addBots,								NETWORK_VARIABLE_MESSAGE)
 
-	// 请求查询watcher数据
+	// Request watcher data
 	BOTS_MESSAGE_DECLARE_STREAM(queryWatcher,							NETWORK_VARIABLE_MESSAGE)
 
-	// 开始profile
+	// Start profiling
 	BOTS_MESSAGE_DECLARE_STREAM(startProfile,							NETWORK_VARIABLE_MESSAGE)
 
-	// 请求强制杀死当前app
+	// Request to force-kill the current component
 	BOTS_MESSAGE_DECLARE_STREAM(reqKillServer,							NETWORK_VARIABLE_MESSAGE)
 
 NETWORK_INTERFACE_DECLARE_END()

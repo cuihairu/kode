@@ -47,7 +47,7 @@ NetworkInterface::NetworkInterface(Network::EventDispatcher * pDispatcher,
 		this->initialize("EXTERNAL-TCP", htons(extlisteningTcpPort_min), htons(extlisteningTcpPort_max),
 			extlisteningInterface, &extTcpEndpoint_, pExtListenerReceiver_, extrbuffer, extwbuffer);
 
-		// 如果配置了对外端口范围， 如果范围过小这里extEndpoint_可能没有端口可用了
+		// If an external port range is configured but too small, extEndpoint_ may have no free port here
 		if(extlisteningTcpPort_min != -1)
 		{
 			KBE_ASSERT(extTcpEndpoint_.good() && "Channel::EXTERNAL-TCP: no available port, "
@@ -62,7 +62,7 @@ NetworkInterface::NetworkInterface(Network::EventDispatcher * pDispatcher,
 		this->initialize("EXTERNAL-UDP", htons(extlisteningUdpPort_min), htons(extlisteningUdpPort_max),
 			extlisteningInterface, &extUdpEndpoint_, pExtUdpListenerReceiver_, extrbuffer, extwbuffer);
 
-		// 如果配置了对外端口范围， 如果范围过小这里extEndpoint_可能没有端口可用了
+		// If an external port range is configured but too small, extEndpoint_ may have no free port here
 		if (extlisteningUdpPort_min != -1)
 		{
 			KBE_ASSERT(extUdpEndpoint_.good() && "Channel::EXTERNAL-UDP: no available udp-port, "
@@ -175,7 +175,7 @@ bool NetworkInterface::initialize(const char* pEndPointName, uint16 listeningPor
 	bool listeningInterfaceEmpty =
 		(listeningInterface == NULL || listeningInterface[0] == 0);
 
-	// 查找指定接口名 NIP、MAC、IP是否可用
+	// Check whether a given interface name, NIP, MAC, or IP is usable
 	if(pEP->findIndicatedInterface(listeningInterface, ifIPAddr) == 0)
 	{
 		char szIp[MAX_IP] = {0};
@@ -185,14 +185,14 @@ bool NetworkInterface::initialize(const char* pEndPointName, uint16 listeningPor
 			pEndPointName, listeningInterface, szIp));
 	}
 
-	// 如果不为空又找不到那么警告用户错误的设置，同时我们采用默认的方式(绑定到INADDR_ANY)
+	// If set but not found, warn about the bad setting and fall back to the default (bind to INADDR_ANY)
 	else if (!listeningInterfaceEmpty)
 	{
 		WARNING_MSG(fmt::format("NetworkInterface::initialize({}): Couldn't parse interface spec '{}' so using all interfaces\n",
 			pEndPointName, listeningInterface));
 	}
 	
-	// 尝试绑定到端口，如果被占用向后递增
+	// Try binding to a port; increment if it is in use
 	bool foundport = false;
 	uint32 listeningPort = listeningPort_min;
 	if(listeningPort_min != listeningPort_max)
@@ -219,7 +219,7 @@ bool NetworkInterface::initialize(const char* pEndPointName, uint16 listeningPor
 		}
 	}
 
-	// 如果无法绑定到合适的端口那么报错返回，进程将退出
+	// If no suitable port can be bound, report an error and return; the process will exit
 	if(!foundport)
 	{
 		ERROR_MSG(fmt::format("NetworkInterface::initialize({}): Couldn't bind the socket to {}:{} ({})\n",
@@ -229,7 +229,7 @@ bool NetworkInterface::initialize(const char* pEndPointName, uint16 listeningPor
 		return false;
 	}
 
-	// 获得当前绑定的地址，如果是INADDR_ANY这里获得的IP是0
+	// Get the currently bound address; with INADDR_ANY the IP obtained here is 0
 	pEP->getlocaladdress( (u_int16_t*)&address.port,
 		(u_int32_t*)&address.ip );
 

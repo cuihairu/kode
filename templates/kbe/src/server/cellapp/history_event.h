@@ -15,7 +15,7 @@ namespace Network{
 typedef uint32 HistoryEventID;
 
 /**
-	描述一个历史事件
+	Describes a history event
 */
 class HistoryEvent
 {
@@ -35,7 +35,7 @@ protected:
 };
 
 /**
-	管理所有的历史事件
+	Manages all history events
 */
 class EventHistory
 {

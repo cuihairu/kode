@@ -59,29 +59,29 @@ public:
 	~EntityApp();
 
 	/**
-		相关处理接口
+		Related handler interfaces
 	*/
 	virtual void handleTimeout(TimerHandle handle, void * arg);
 	virtual void handleGameTick();
 
 	/**
-		通过entityID寻找到对应的实例
+		Finds the corresponding instance by entityID
 	*/
 	E* findEntity(ENTITY_ID entityID);
 
 	/**
-		通过entityID销毁一个entity
+		Destroys an entity by entityID
 	*/
 	virtual bool destroyEntity(ENTITY_ID entityID, bool callScript);
 
 	/**
-		由entityCall等来尝试获取一个entity的实例
-		因为这个组件上不一定存在这个entity。
+		Tries to obtain an entity instance via entityCall etc.
+		Because this entity does not necessarily exist on this component.
 	*/
 	PyObject* tryGetEntity(COMPONENT_ID componentID, ENTITY_ID eid);
 
 	/**
-		由entityCall来尝试获取一个channel的实例
+		Tries to obtain a channel instance via entityCall
 	*/
 	Network::Channel* findChannelByEntityCall(EntityCallAbstract& entityCall);
 
@@ -115,99 +115,99 @@ public:
 	EntityIDClient& idClient(){ return idClient_; }
 
 	/**
-		创建一个entity
+		Creates an entity
 	*/
 	E* createEntity(const char* entityType, PyObject* params,
 		bool isInitializeScript = true, ENTITY_ID eid = 0, bool initProperty = true);
 
 	virtual E* onCreateEntity(PyObject* pyEntity, ScriptDefModule* sm, ENTITY_ID eid);
 
-	/** 网络接口
-		请求分配一个ENTITY_ID段的回调
+	/** Network interface
+		Callback for requesting the allocation of an ENTITY_ID range
 	*/
 	void onReqAllocEntityID(Network::Channel* pChannel, ENTITY_ID startID, ENTITY_ID endID);
 
-	/** 网络接口
-		dbmgr发送初始信息
-		startID: 初始分配ENTITY_ID 段起始位置
-		endID: 初始分配ENTITY_ID 段结束位置
-		startGlobalOrder: 全局启动顺序 包括各种不同组件
-		startGroupOrder: 组内启动顺序， 比如在所有baseapp中第几个启动。
+	/** Network interface
+		dbmgr sends the initial information
+		startID: start position of the initially allocated ENTITY_ID range
+		endID: end position of the initially allocated ENTITY_ID range
+		startGlobalOrder: global startup order, across all the different components
+		startGroupOrder: startup order within a group, e.g. which one started among all baseapps.
 	*/
 	void onDbmgrInitCompleted(Network::Channel* pChannel,
 		GAME_TIME gametime, ENTITY_ID startID, ENTITY_ID endID, COMPONENT_ORDER startGlobalOrder,
 		COMPONENT_ORDER startGroupOrder, const std::string& digest);
 
-	/** 网络接口
-		dbmgr广播global数据的改变
+	/** Network interface
+		dbmgr broadcasts global data changes
 	*/
 	void onBroadcastGlobalDataChanged(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
 
-	/** 网络接口
-		请求执行一段python指令
+	/** Network interface
+		Requests execution of a python command
 	*/
 	void onExecScriptCommand(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
 	/**
-		console请求开始profile
+		console requests to start profiling
 	*/
 	virtual void startProfile_(Network::Channel* pChannel, std::string profileName, int8 profileType, uint32 timelen);
 
 	/**
-		允许脚本assert底层
+		Allows scripts to assert on the underlying layer
 	*/
 	static PyObject* __py_assert(PyObject* self, PyObject* args);
 
 	/**
-		获取apps发布状态, 可在脚本中获取该值
+		Gets the app's release state; this value can be read from scripts
 	*/
 	static PyObject* __py_getAppPublish(PyObject* self, PyObject* args);
 
 	/**
-		设置脚本输出类型前缀
+		Sets the script output type prefix
 	*/
 	static PyObject* __py_setScriptLogType(PyObject* self, PyObject* args);
 
 	/**
-		获取watcher值
+		Gets a watcher value
 	*/
 	static PyObject* __py_getWatcher(PyObject* self, PyObject* args);
 	static PyObject* __py_getWatcherDir(PyObject* self, PyObject* args);
 
 	/**
-		重新导入所有的脚本
+		Re-imports all scripts
 	*/
 	virtual void reloadScript(bool fullReload);
 	virtual void onReloadScript(bool fullReload);
 
 	/**
-		通过相对路径获取资源的全路径
+		Gets the full path of a resource from its relative path
 	*/
 	static PyObject* __py_getResFullPath(PyObject* self, PyObject* args);
 
 	/**
-		通过相对路径判断资源是否存在
+		Checks whether a resource exists by its relative path
 	*/
 	static PyObject* __py_hasRes(PyObject* self, PyObject* args);
 
 	/**
-		open文件
+		Opens a file
 	*/
 	static PyObject* __py_kbeOpen(PyObject* self, PyObject* args);
 
 	/**
-		列出目录下所有文件
+		Lists all files in a directory
 	*/
 	static PyObject* __py_listPathRes(PyObject* self, PyObject* args);
 
 	/**
-		匹配相对路径获得全路径
+		Matches a relative path to obtain the full path
 	*/
 	static PyObject* __py_matchPath(PyObject* self, PyObject* args);
 
 	/**
-		更新负载情况
+		Updates load information
 	*/
 	int tickPassedPercent(uint64 curr = timestamp());
 	float getLoad() const { return load_; }
@@ -224,7 +224,7 @@ protected:
 
 	EntityIDClient											idClient_;
 
-	// 存储所有的entity的容器
+	// Container that stores all entities
 	Entities<E>*											pEntities_;
 
 	TimerHandle												gameTimer_;
@@ -236,7 +236,7 @@ protected:
 
 	uint64													lastTimestamp_;
 
-	// 进程当前负载
+	// The process's current load
 	float													load_;
 };
 
@@ -261,11 +261,11 @@ load_(0.f)
 	ScriptTimers::initialize(*this);
 	idClient_.pApp(this);
 
-	// 初始化EntityDef模块获取entity实体函数地址
+	// Initializes the EntityDef module to obtain entity class function addresses
 	EntityDef::setGetEntityFunc(std::bind(&EntityApp<E>::tryGetEntity, this,
 		std::placeholders::_1, std::placeholders::_2));
 
-	// 初始化entityCall模块获取channel函数地址
+	// Initializes the entityCall module to obtain channel function addresses
 	EntityCallAbstract::setFindChannelFunc(std::bind(&EntityApp<E>::findChannelByEntityCall, this,
 		std::placeholders::_1));
 }
@@ -335,7 +335,7 @@ bool EntityApp<E>::installEntityDef()
 	if(!EntityDef::installScript(this->getScript().getModule()))
 		return false;
 
-	// 初始化所有扩展模块
+	// Initializes all extension modules
 	// assets/scripts/
 	if(!EntityDef::initialize(scriptBaseTypes_, componentType_)){
 		return false;
@@ -410,46 +410,46 @@ bool EntityApp<E>::installPyModules()
 	pEntities_ = new Entities<E>();
 	registerPyObjectToScript("entities", pEntities_);
 
-	// 添加pywatcher支持
+	// Adds pywatcher support
 	if(!initializePyWatcher(&this->getScript()))
 		return false;
 
-	// 添加globalData, globalBases支持
+	// Adds globalData/globalBases support
 	pGlobalData_ = new GlobalDataClient(DBMGR_TYPE, GlobalDataServer::GLOBAL_DATA);
 	registerPyObjectToScript("globalData", pGlobalData_);
 
-	// 注册创建entity的方法到py
-	// 允许assert底层，用于调试脚本某个时机时底层状态
+	// Registers the entity creation methods with python
+	// Allows asserting on the underlying layer, for debugging the underlying state at certain script moments
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	kbassert,			__py_assert,							METH_VARARGS,	0);
 
-	// 向脚本注册app发布状态
+	// Registers the app's release state with scripts
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	publish,			__py_getAppPublish,						METH_VARARGS,	0);
 
-	// 注册设置脚本输出类型
+	// Registers the script output type setting
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	scriptLogType,		__py_setScriptLogType,					METH_VARARGS,	0);
 
-	// 获得资源全路径
+	// Gets a resource's full path
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	getResFullPath,		__py_getResFullPath,					METH_VARARGS,	0);
 
-	// 是否存在某个资源
+	// Whether a resource exists
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	hasRes,				__py_hasRes,							METH_VARARGS,	0);
 
-	// 打开一个文件
+	// Opens a file
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	open,				__py_kbeOpen,							METH_VARARGS,	0);
 
-	// 列出目录下所有文件
+	// Lists all files in a directory
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	listPathRes,		__py_listPathRes,						METH_VARARGS,	0);
 
-	// 匹配相对路径获得全路径
+	// Matches a relative path to obtain the full path
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	matchPath,			__py_matchPath,							METH_VARARGS,	0);
 
-	// 获取watcher值
+	// Gets a watcher value
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	getWatcher,			__py_getWatcher,						METH_VARARGS,	0);
 
-	// 获取watcher目录
+	// Gets a watcher directory
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	getWatcherDir,		__py_getWatcherDir,						METH_VARARGS,	0);
 
-	// debug追踪kbe封装的py对象计数
+	// Debug-traces the refcount of kbe-wrapped py objects
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	debugTracing,		script::PyGC::__py_debugTracing,		METH_VARARGS,	0);
 
 	if(PyModule_AddIntConstant(this->getScript().getModule(), "LOG_TYPE_NORMAL", log4cxx::ScriptLevel::SCRIPT_INT))
@@ -490,7 +490,7 @@ bool EntityApp<E>::installPyModules()
 		}
 	}
 
-	// 安装入口模块
+	// Installs the entry module
 	std::string entryScriptFileName = "";
 	if (componentType() == BASEAPP_TYPE)
 	{
@@ -553,7 +553,7 @@ template<class E>
 E* EntityApp<E>::createEntity(const char* entityType, PyObject* params,
 										 bool isInitializeScript, ENTITY_ID eid, bool initProperty)
 {
-	// 检查ID是否足够, 不足返回NULL
+	// Checks whether IDs are sufficient; returns NULL if not
 	if(eid <= 0 && idClient_.size() == 0)
 	{
 		PyErr_SetString(PyExc_SystemError, "EntityApp::createEntity: is Failed. not enough entityIDs.");
@@ -583,7 +583,7 @@ E* EntityApp<E>::createEntity(const char* entityType, PyObject* params,
 
 	PyObject* obj = sm->createObject();
 
-	// 判断是否要分配一个新的id
+	// Decides whether to allocate a new id
 	ENTITY_ID id = eid;
 	if(id <= 0)
 		id = idClient_.alloc();
@@ -595,10 +595,10 @@ E* EntityApp<E>::createEntity(const char* entityType, PyObject* params,
 	if(initProperty)
 		entity->initProperty();
 
-	// 将entity加入entities
+	// Adds an entity to entities
 	pEntities_->add(id, entity);
 
-	// 初始化脚本
+	// Initializes scripts
 	if(isInitializeScript)
 		entity->initializeEntity(params);
 
@@ -619,7 +619,7 @@ E* EntityApp<E>::createEntity(const char* entityType, PyObject* params,
 template<class E>
 E* EntityApp<E>::onCreateEntity(PyObject* pyEntity, ScriptDefModule* sm, ENTITY_ID eid)
 {
-	// 执行Entity的构造函数
+	// Executes the Entity constructor
 	return new(pyEntity) E(eid, sm);
 }
 
@@ -662,7 +662,7 @@ PyObject* EntityApp<E>::tryGetEntity(COMPONENT_ID componentID, ENTITY_ID eid)
 template<class E>
 Network::Channel* EntityApp<E>::findChannelByEntityCall(EntityCallAbstract& entityCall)
 {
-	// 如果组件ID大于0则查找组件
+	// Looks up the component if its ID is greater than 0
 	if(entityCall.componentID() > 0)
 	{
 		Components::ComponentInfos* cinfos =
@@ -1285,7 +1285,7 @@ void EntityApp<E>::onBroadcastGlobalDataChanged(Network::Channel* pChannel, KBEn
 	{
 		if(pGlobalData_->del(pyKey))
 		{
-			// 通知脚本
+			// Notifies scripts
 			// SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 			SCRIPT_OBJECT_CALL_ARGS1(getEntryScript().get(), const_cast<char*>("onGlobalDataDel"),
 				const_cast<char*>("O"), pyKey, false);
@@ -1303,7 +1303,7 @@ void EntityApp<E>::onBroadcastGlobalDataChanged(Network::Channel* pChannel, KBEn
 
 		if(pGlobalData_->write(pyKey, pyValue))
 		{
-			// 通知脚本
+			// Notifies scripts
 			// SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 			SCRIPT_OBJECT_CALL_ARGS2(getEntryScript().get(), const_cast<char*>("onGlobalData"),
 				const_cast<char*>("OO"), pyKey, pyValue, false);
@@ -1343,7 +1343,7 @@ void EntityApp<E>::onExecScriptCommand(Network::Channel* pChannel, KBEngine::Mem
 		retbuf = "\r\n";
 	}
 
-	// 将结果返回给客户端
+	// Returns the result to the client
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 	ConsoleInterface::ConsoleExecCommandCBMessageHandler msgHandler;
 	(*pBundle).newMessage(msgHandler);
@@ -1357,13 +1357,13 @@ void EntityApp<E>::onExecScriptCommand(Network::Channel* pChannel, KBEngine::Mem
 template<class E>
 int EntityApp<E>::tickPassedPercent(uint64 curr)
 {
-	// 得到上一个tick到现在所流逝的时间
+	// Gets the time elapsed from the previous tick until now
 	uint64 pass_stamps = (curr - lastTimestamp_) * uint64(1000) / stampsPerSecond();
 
-	// 得到每Hertz的毫秒数
+	// Gets the number of milliseconds per hertz
 	static int expected = (1000 / g_kbeSrvConfig.gameUpdateHertz());
 
-	// 得到当前流逝的时间占一个时钟周期的的百分比
+	// Gets the percentage of a clock period taken by the currently elapsed time
 	return int(pass_stamps) * 100 / expected;
 }
 
@@ -1390,7 +1390,7 @@ void EntityApp<E>::updateLoad()
 {
 	uint64 lastTickInStamps = checkTickPeriod();
 
-	// 获得空闲时间比例
+	// Gets the idle time ratio
 	double spareTime = 1.0;
 	if (lastTickInStamps != 0)
 	{
@@ -1399,7 +1399,7 @@ void EntityApp<E>::updateLoad()
 
 	dispatcher_.clearSpareTime();
 
-	// 如果空闲时间比例小于0 或者大于1则表明计时不准确
+	// If the idle time ratio is less than 0 or greater than 1, the timing is inaccurate
 	if ((spareTime < 0.f) || (1.f < spareTime))
 	{
 		if (g_timingMethod == RDTSC_TIMING_METHOD)
@@ -1423,11 +1423,11 @@ void EntityApp<E>::updateLoad()
 template<class E>
 void EntityApp<E>::calcLoad(float spareTime)
 {
-	// 负载的值为1.0 - 空闲时间比例, 必须在0-1.f之间
+	// The load value is 1.0 - idle time ratio, and must be between 0 and 1.f
 	float load = KBEClamp(1.f - spareTime, 0.f, 1.f);
 
-	// 此处算法看server_operations_guide.pdf介绍loadSmoothingBias处
-	// loadSmoothingBias 决定本次负载取最后一次负载的loadSmoothingBias剩余比例 + 当前负载的loadSmoothingBias比例
+	// For the algorithm here, see the loadSmoothingBias section of server_operations_guide.pdf
+	// loadSmoothingBias determines that this load sample takes the remaining ratio from the last load times loadSmoothingBias plus the current load times loadSmoothingBias
 	static float loadSmoothingBias = g_kbeSrvConfig.getConfig().loadSmoothingBias;
 	load_ = (1 - loadSmoothingBias) * load_ + loadSmoothingBias * load;
 }
@@ -1456,7 +1456,7 @@ void EntityApp<E>::reloadScript(bool fullReload)
 
 	// SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
-	// 所有脚本都加载完毕
+	// All scripts have finished loading
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 										const_cast<char*>("onInit"),
 										const_cast<char*>("i"),

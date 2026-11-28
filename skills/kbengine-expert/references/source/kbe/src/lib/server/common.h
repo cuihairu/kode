@@ -10,33 +10,33 @@
 
 namespace KBEngine { 
 
-// 消息转发到某个组件
+// Forward a message to a component
 #define NETWORK_MESSAGE_FORWARD(SEND_INTERFACE, SENDBUNDLE, FORWARDBUNDLE, MYCOMPONENT_ID, FORWARD_COMPONENT_ID)						\
 	SENDBUNDLE.newMessage(SEND_INTERFACE::forwardMessage);																				\
 	SENDBUNDLE << MYCOMPONENT_ID << FORWARD_COMPONENT_ID;																				\
 	FORWARDBUNDLE.finiMessage(true);																									\
 	SENDBUNDLE.append(FORWARDBUNDLE);																									\
 
-// cellapp转发消息给客户端
+// cellapp forwards a message to the client
 #define NETWORK_ENTITY_MESSAGE_FORWARD_CLIENT(ENTITYID, SENDBUNDLE, FORWARDBUNDLE)														\
 	SENDBUNDLE.newMessage(BaseappInterface::forwardMessageToClientFromCellapp);															\
 	SENDBUNDLE << ENTITYID;																												\
 	FORWARDBUNDLE.finiMessage(true);																									\
 	SENDBUNDLE.append(FORWARDBUNDLE);																									\
 
-// cellapp转发消息给cellapp
+// cellapp forwards a message to cellapp
 #define NETWORK_ENTITY_MESSAGE_FORWARD_CELLAPP(ENTITYID, SENDBUNDLE, FORWARDBUNDLE)														\
 	SENDBUNDLE.newMessage(BaseappInterface::forwardMessageToCellappFromCellapp);														\
 	SENDBUNDLE << ENTITYID;																												\
 	FORWARDBUNDLE.finiMessage(true);																									\
 	SENDBUNDLE.append(FORWARDBUNDLE);	
 
-// cellapp转发消息给客户端开始
+// cellapp starts forwarding a message to the client
 #define NETWORK_ENTITY_MESSAGE_FORWARD_CLIENT_BEGIN(ENTITYID, SENDBUNDLE)																\
 	SENDBUNDLE.newMessage(BaseappInterface::forwardMessageToClientFromCellapp);															\
 	SENDBUNDLE << ENTITYID;																												\
 
-// cellapp转发消息给客户端消息包追加消息
+// cellapp appends a message to the packet being forwarded to the client
 #define NETWORK_ENTITY_MESSAGE_FORWARD_CLIENT_APPEND(SENDBUNDLE, FORWARDBUNDLE)															\
 	FORWARDBUNDLE.finiMessage(true);																									\
 	SENDBUNDLE.append(FORWARDBUNDLE);																									\
@@ -81,7 +81,7 @@ namespace KBEngine {
 }																																		\
 
 
-// cellapp转发消息给客户端消息包追加消息(直接在SENDBUNDLE追加)
+// cellapp appends a message to the packet being forwarded to the client (appended directly in SENDBUNDLE)
 #define ENTITY_MESSAGE_FORWARD_CLIENT_BEGIN(SENDBUNDLE, MESSAGEHANDLE, ACTIONNAME)														\
 	(*SENDBUNDLE) << MESSAGEHANDLE.msgID;																								\
 	size_t currMsgLengthPos_##ACTIONNAME = 0;																							\
@@ -103,7 +103,7 @@ namespace KBEngine {
 	size_t messageLength_last_##ACTIONNAME = SENDBUNDLE->currMsgLength();																\
 
 
-// 公共消息
+// Common messages
 #define COMMON_NETWORK_MESSAGE(COMPONENTTYPE, BUNDLE, MESSAGENAME)											\
 		switch(COMPONENTTYPE)																				\
 		{																									\
@@ -176,13 +176,13 @@ namespace KBEngine {
 		};																									\
 
 /**
-将秒转换为tick
-@lowerBound: 最少不低于Ntick
+Convert seconds to ticks
+@lowerBound: no fewer than N ticks
 */
 int32 secondsToTicks(float seconds, int lowerBound);
 
 /**
-	将秒为单位的时间转换为每秒所耗的stamps
+	Convert a time in seconds to the stamps consumed per second
 */
 inline uint64 secondsToStamps(float seconds)
 {
@@ -192,22 +192,22 @@ inline uint64 secondsToStamps(float seconds)
 void autoFixUserDigestUID();
 
 /*
- 账号和密码最大长度
+ Maximum account and password length
 */
 #define ACCOUNT_NAME_MAX_LENGTH						128
 #define ACCOUNT_PASSWD_MAX_LENGTH					255
 
-// 登录注册时附带的信息最大长度
+// Maximum length of the extra information supplied at login/registration
 #define ACCOUNT_DATA_MAX_LENGTH						1024
 
-// 被用来描述任何只做一次后自动设置为不做的选项
+// Used to describe options that are done once and then automatically set to not done
 #define KBE_NEXT_ONLY								2
 
-/** c/c++数据类别转换成KBEDataTypeID */
+/** Convert a c/c++ data type to a KBEDataTypeID */
 #define KBE_DATATYPE2ID_MAX							21
 uint16 datatype2id(std::string datatype);
 
-/** c/c++数据类别转换成原生类别UINT16 ... */
+/** Convert a c/c++ data type to a native type UINT16 ... */
 std::string datatype2nativetype(std::string datatype);
 std::string datatype2nativetype(uint16 datatype);
 

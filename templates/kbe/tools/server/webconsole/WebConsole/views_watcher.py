@@ -14,7 +14,7 @@ from .auth import login_check
 @login_check
 def show_components( request ):
 	"""
-	控制台可连接的组件显示页面
+	Console page listing the components that can be connected to
 	"""
 	VALID_CT = set( [
 			Define.DBMGR_TYPE,
@@ -45,7 +45,7 @@ def show_components( request ):
 @login_check
 def connect( request ):
 	"""
-	控制台页面
+	Console page
 	"""
 	html_template = "WebConsole/watcher_connect.html"
 	GET = request.GET

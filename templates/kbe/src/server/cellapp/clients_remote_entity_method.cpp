@@ -54,8 +54,8 @@ PyObject* ClientsRemoteEntityMethod::tp_call(PyObject* self, PyObject* args,
 //-------------------------------------------------------------------------------------
 PyObject* ClientsRemoteEntityMethod::callmethod(PyObject* args, PyObject* kwds)
 {
-	// 获取entityView范围内其他entity
-	// 向这些entity的client推送这个方法的调用
+	// Get the other entities within the entityView range
+	// Push this method call to these entities' clients
 	MethodDescription* methodDescription = getDescription();
 
 	Entity* pEntity = Cellapp::getSingleton().findEntity(id_);
@@ -76,12 +76,12 @@ PyObject* ClientsRemoteEntityMethod::callmethod(PyObject* args, PyObject* kwds)
 			S_Return;
 	}
 
-	// 先发给自己
+	// Send to ourselves first
 	if(methodDescription->checkArgs(args))
 	{
 		MemoryStream* mstream = MemoryStream::createPoolObject(OBJECTPOOL_POINT);
 
-		// 如果是广播给组件的消息
+		// If this is a message broadcast to components
 		if (pComponentPropertyDescription_)
 		{
 			if (pScriptModule_->usePropertyDescrAlias())
@@ -150,7 +150,7 @@ PyObject* ClientsRemoteEntityMethod::callmethod(PyObject* args, PyObject* kwds)
 					DebugHelper::getSingleton().changeLogger(COMPONENT_NAME_EX(g_componentType));
 			}
 
-			// 记录这个事件产生的数据量大小
+			// Record the amount of data this event produces
 			g_publicClientEventHistoryStats.trackEvent(pEntity->scriptName(),
 				methodDescription->getName(),
 				pSendBundle->currMsgLength(),
@@ -160,7 +160,7 @@ PyObject* ClientsRemoteEntityMethod::callmethod(PyObject* args, PyObject* kwds)
 			pEntity->pWitness()->sendToClient(ClientInterface::onRemoteMethodCall, pSendBundle);
 		}
 
-		// 广播给其他人
+		// Broadcast to everyone else
 		std::list<ENTITY_ID>::const_iterator iter = entities.begin();
 		for(; iter != entities.end(); ++iter)
 		{
@@ -176,8 +176,8 @@ PyObject* ClientsRemoteEntityMethod::callmethod(PyObject* args, PyObject* kwds)
 			if(pChannel == NULL)
 				continue;
 
-			// 这个可能性是存在的，例如数据来源于createWitnessFromStream()
-			// 又如自己的entity还未在目标客户端上创建
+			// This can happen, e.g. when the data comes from createWitnessFromStream()
+			// or when our own entity has not yet been created on the target client
 			if (!pViewEntity->pWitness()->entityInView(pEntity->id()))
 				continue;
 
@@ -232,7 +232,7 @@ PyObject* ClientsRemoteEntityMethod::callmethod(PyObject* args, PyObject* kwds)
 
 			ENTITY_MESSAGE_FORWARD_CLIENT_END(pSendBundle, msgHandler, viewEntityMessage);
 
-			// 记录这个事件产生的数据量大小
+			// Record the amount of data this event produces
 			g_publicClientEventHistoryStats.trackEvent(pViewEntity->scriptName(),
 				methodDescription->getName(),
 				pSendBundle->currMsgLength(),

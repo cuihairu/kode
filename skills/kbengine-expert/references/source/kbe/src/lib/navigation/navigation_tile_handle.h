@@ -23,13 +23,13 @@ public:
 
 	enum TILE_STATE
 	{
-		TILE_STATE_OPENED_COST0 = 0,	// 打开状态, 允许通过
-		TILE_STATE_OPENED_COST1 = 1,	// 打开状态, 允许通过
-		TILE_STATE_OPENED_COST2 = 2,	// 打开状态, 允许通过
-		TILE_STATE_OPENED_COST3 = 3,	// 打开状态, 允许通过
-		TILE_STATE_OPENED_COST4 = 4,	// 打开状态, 允许通过
-		TILE_STATE_OPENED_COST5 = 5,	// 打开状态, 允许通过
-		TILE_STATE_CLOSED = 9			// 关闭状态
+		TILE_STATE_OPENED_COST0 = 0,	// Open state; traversal allowed
+		TILE_STATE_OPENED_COST1 = 1,	// Open state; traversal allowed
+		TILE_STATE_OPENED_COST2 = 2,	// Open state; traversal allowed
+		TILE_STATE_OPENED_COST3 = 3,	// Open state; traversal allowed
+		TILE_STATE_OPENED_COST4 = 4,	// Open state; traversal allowed
+		TILE_STATE_OPENED_COST5 = 5,	// Open state; traversal allowed
+		TILE_STATE_CLOSED = 9			// Closed state
 	};
 
 	class MapSearchNode

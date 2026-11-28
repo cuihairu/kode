@@ -57,7 +57,7 @@ void Loginapp::onShutdownBegin()
 {
 	PythonApp::onShutdownBegin();
 
-	// 通知脚本
+	// Notify the script
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	SCRIPT_OBJECT_CALL_ARGS0(getEntryScript().get(), const_cast<char*>("onLoginAppShutDown"), false);
 }
@@ -101,12 +101,12 @@ void Loginapp::handleMainTick()
 //-------------------------------------------------------------------------------------
 void Loginapp::onChannelDeregister(Network::Channel * pChannel)
 {
-	// 如果是外部通道则处理
+	// If it is an external channel, handle it
 	if(!pChannel->isInternal())
 	{
 		const std::string& extra = pChannel->extra();
 
-		// 通知dbmgr从队列中清除他的请求， 避免拥塞
+		// Tell dbmgr to purge its request from the queue to avoid congestion
 		if(extra.size() > 0)
 		{
 			Components::COMPONENTS& cts = Components::getSingleton().getComponents(DBMGR_TYPE);
@@ -125,7 +125,7 @@ void Loginapp::onChannelDeregister(Network::Channel * pChannel)
 				(*pBundle) << extra;
 				dbmgrinfos->pChannel->send(pBundle);
 
-                // 把请求交由脚本处理
+                // Hand the request to the script for processing
                 SCOPED_PROFILE(SCRIPTCALL_PROFILE);
                 PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
                                                     const_cast<char*>("onLoseLogin"),
@@ -164,13 +164,13 @@ bool Loginapp::initializeEnd()
 {
 	PythonApp::initializeEnd();
 
-	// 添加一个timer， 每秒检查一些状态
+	// Add a timer that checks some state every second
 	mainProcessTimer_ = this->dispatcher().addTimer(1000000 / 50, this,
 							reinterpret_cast<void *>(TIMEOUT_TICK));
 
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
-	// 所有脚本都加载完毕
+	// All scripts finished loading
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 										const_cast<char*>("onLoginAppReady"),
 										const_cast<char*>(""));
@@ -261,7 +261,7 @@ void Loginapp::onDbmgrInitCompleted(Network::Channel* pChannel, COMPONENT_ORDER 
 	g_componentGroupOrder = startGroupOrder;
 	digest_ = digest;
 
-	// 再次同步自己的新信息(startGlobalOrder, startGroupOrder等)到machine
+	// Re-sync our own new information (startGlobalOrder, startGroupOrder, etc.) to machine
 	Components::getSingleton().broadcastSelf();
 
 	if(startGroupOrder_ == 1)
@@ -361,7 +361,7 @@ bool Loginapp::_createAccount(Network::Channel* pChannel, std::string& accountNa
 	}
 
 	{
-		// 把请求交由脚本处理
+		// Hand the request to the script for processing
 		SERVER_ERROR_CODE retcode = SERVER_SUCCESS;
 		SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
@@ -585,7 +585,7 @@ void Loginapp::onReqCreateAccountResult(Network::Channel* pChannel, MemoryStream
 	s >> failedcode >> accountName >> password;
 	s.readBlob(retdatas);
 
-	// 把请求交由脚本处理
+	// Hand the request to the script for processing
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 										const_cast<char*>("onCreateAccountCallbackFromDB"),
@@ -885,17 +885,17 @@ void Loginapp::login(Network::Channel* pChannel, MemoryStream& s)
 	std::string datas;
 	bool forceInternalLogin = false;
 
-	// 前端类别
+	// Client type
 	s >> tctype;
 	ctype = static_cast<COMPONENT_CLIENT_TYPE>(tctype);
 
-	// 附带数据
+	// Attached data
 	s.readBlob(datas);
 
-	// 帐号登录名
+	// Account login name
 	s >> loginName;
 
-	// 密码
+	// password
 	s >> password;
 
 	loginName = KBEngine::strutil::kbe_trim(loginName);
@@ -937,7 +937,7 @@ void Loginapp::login(Network::Channel* pChannel, MemoryStream& s)
 		return;
 	}
 
-	// 首先必须baseappmgr和dbmgr都已经准备完毕了。
+	// First, both baseappmgr and dbmgr must be ready.
 	Components::ComponentInfos* baseappmgrinfos = Components::getSingleton().getBaseappmgr();
 	if(baseappmgrinfos == NULL || baseappmgrinfos->pChannel == NULL || baseappmgrinfos->cid == 0)
 	{
@@ -982,8 +982,8 @@ void Loginapp::login(Network::Channel* pChannel, MemoryStream& s)
 		}
 	}
 
-	// 如果是机器人登陆，如果设置了强制使用内部地址登陆则需要读取这个标志
-	// 详细看配置文件中的forceInternalLogin
+	// For a robot login, if forcing internal-address login is enabled this flag must be read
+	// see forceInternalLogin in the config file for details
 	if (ctype == CLIENT_TYPE_BOTS)
 	{
 		if (s.length() > 0)
@@ -1008,7 +1008,7 @@ void Loginapp::login(Network::Channel* pChannel, MemoryStream& s)
 		return;
 	}
 
-	// 把请求交由脚本处理
+	// Hand the request to the script for processing
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 										const_cast<char*>("onRequestLogin"),
@@ -1108,7 +1108,7 @@ void Loginapp::login(Network::Channel* pChannel, MemoryStream& s)
 
 	pChannel->extra(loginName);
 
-	// 向dbmgr查询用户合法性
+	// Ask dbmgr to validate the user
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 	(*pBundle).newMessage(DbmgrInterface::onAccountLogin);
 	(*pBundle) << loginName << password;
@@ -1179,11 +1179,11 @@ void Loginapp::onLoginAccountQueryResultFromDbmgr(Network::Channel* pChannel, Me
 
 	s >> retcode;
 
-	// 登录名既登录时客户端输入的名称， 账号名则是dbmgr查询得到的名称
-	// 这个机制用于一个账号多名称系统或者多个第三方账号系统登入服务器
-	// accountName为本游戏服务器账号所绑定的终身名称
-	// 客户端得到baseapp地址的同时也会返回这个账号名称
-	// 客户端登陆baseapp应该使用这个账号名称登陆
+	// The login name is what the client typed at login; the account name is the name obtained from the dbmgr query
+	// This mechanism supports one-account-many-names systems or multiple third-party account systems logging into the server
+	// accountName is the lifetime name bound to this game server account
+	// When the client receives the baseapp address it also gets this account name back
+	// The client should log into baseapp using this account name
 	s >> loginName;
 	s >> accountName;
 
@@ -1226,7 +1226,7 @@ void Loginapp::onLoginAccountQueryResultFromDbmgr(Network::Channel* pChannel, Me
 		return;
 	}
 
-	// 把请求交由脚本处理
+	// Hand the request to the script for processing
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 										const_cast<char*>("onLoginCallbackFromDB"),
@@ -1257,7 +1257,7 @@ void Loginapp::onLoginAccountQueryResultFromDbmgr(Network::Channel* pChannel, Me
 		return;
 	}
 
-	// 获得baseappmgr地址。
+	// Obtain the baseappmgr address.
 	Components::COMPONENTS& cts = Components::getSingleton().getComponents(BASEAPPMGR_TYPE);
 	Components::ComponentInfos* baseappmgrinfos = NULL;
 	if(cts.size() > 0)
@@ -1269,7 +1269,7 @@ void Loginapp::onLoginAccountQueryResultFromDbmgr(Network::Channel* pChannel, Me
 		return;
 	}
 
-	// 如果大于0则说明当前账号仍然存活于某个baseapp上
+	// If greater than 0, the account is still alive on some baseapp
 	if(componentID > 0)
 	{
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
@@ -1281,7 +1281,7 @@ void Loginapp::onLoginAccountQueryResultFromDbmgr(Network::Channel* pChannel, Me
 	}
 	else
 	{
-		// 注册到baseapp并且获取baseapp的地址
+		// Register with baseapp and obtain the baseapp address
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		(*pBundle).newMessage(BaseappmgrInterface::registerPendingAccountToBaseapp);
 
@@ -1320,7 +1320,7 @@ void Loginapp::onLoginAccountQueryBaseappAddrFromBaseappmgr(Network::Channel* pC
 	DEBUG_MSG(fmt::format("Loginapp::onLoginAccountQueryBaseappAddrFromBaseappmgr:accountName={0}, addr={1}.\n",
 		loginName, address.c_str()));
 
-	// 这里可以不做删除， 仍然使其保留一段时间避免同一时刻同时登录造成意外影响
+	// We may skip the deletion here and keep it around for a while to avoid unexpected effects from simultaneous logins at the same moment
 	PendingLoginMgr::PLInfos* infos = pendingLoginMgr_.remove(loginName);
 	if(infos == NULL)
 		return;
@@ -1370,8 +1370,8 @@ void Loginapp::onHello(Network::Channel* pChannel,
 	(*pBundle) << digest_;
 	(*pBundle) << g_componentType;
 
-	// 此消息不允许加密，所以设定已加密忽略再次加密，当第一次send消息不是立即发生而是交由epoll通知时会出现这种情况（一般用于测试，正规环境不会出现）
-	// web协议必须要加密，所以不能设置为true
+	// This message must not be encrypted, so mark it already-encrypted to skip re-encryption; this happens when the first send is not immediate but deferred to an epoll notification (generally for testing; not expected in production)
+	// The web protocol requires encryption, so this cannot be set to true
 	if (pChannel->type() != KBEngine::Network::Channel::CHANNEL_WEB)
 		pBundle->pCurrPacket()->encrypted(true);
 
@@ -1381,7 +1381,7 @@ void Loginapp::onHello(Network::Channel* pChannel,
 	{
 		if(encryptedKey.size() > 3)
 		{
-			// 替换为一个加密的过滤器
+			// Replace with an encrypted filter
 			pChannel->pFilter(Network::createEncryptionFilter(Network::g_channelExternalEncryptType, encryptedKey));
 		}
 		else
@@ -1538,7 +1538,7 @@ void Loginapp::importServerErrorsDescr(Network::Channel* pChannel)
 //-------------------------------------------------------------------------------------
 void Loginapp::importClientSDK(Network::Channel* pChannel, MemoryStream& s)
 {
-	// 防止线上被恶意调用
+	// Prevent malicious calls in production
 	static uint8 getcount = 0;
 	if(++getcount == 0)
 	{
@@ -1552,7 +1552,7 @@ void Loginapp::importClientSDK(Network::Channel* pChannel, MemoryStream& s)
 	int clientWindowSize = 0;
 	s >> clientWindowSize;
 
-	// 如果ip不等于空， 那么新建一个tcp连接返回数据，否则原路返回
+	// If the IP is not empty, open a new TCP connection to return the data; otherwise return via the original path
 	std::string callbackIP = "";
 	s >> callbackIP;
 

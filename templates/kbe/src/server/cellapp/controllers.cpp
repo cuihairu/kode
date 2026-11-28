@@ -44,7 +44,7 @@ bool Controllers::add(KBEShared_ptr<Controller> pController)
 	}
 	else
 	{
-		// 刷新id计数器
+		// Refresh the id counter
 		if(lastid_ < id)
 			lastid_ = id;
 	}
@@ -74,7 +74,7 @@ bool Controllers::remove(uint32 id)
 	if (iter == objects_.end())
 		return true;
 
-	// 做个引用，防止在Controller析构中导致某些情况下在erase未结束的情况下又进入这里执行erase而产生问题
+	// Keep a reference so that during Controller destruction, in some cases, erase is not re-entered here while a previous erase is still in progress
 	KBEShared_ptr< Controller > pController = iter->second;
 	objects_.erase(iter);
 	return pController != NULL;

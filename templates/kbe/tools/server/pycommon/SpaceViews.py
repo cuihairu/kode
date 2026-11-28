@@ -12,7 +12,7 @@ from . import Define, MessageStream, ServerApp
 
 CONSOLE_PROFILECB_MSGID = 65503
 
-# SPACE数据类型定义
+# SPACE data type definitions
 SPACE_VALUE_TYPE_UNKNOWN		= 0
 SPACE_VALUE_TYPE_UINT8			= 1
 SPACE_VALUE_TYPE_UINT16			= 2
@@ -38,7 +38,7 @@ CMD_ID_querySpaceViewer = {
 
 class SpaceViewer(ServerApp.ServerApp):
 	"""
-	使用样例：
+	Example:
 	import sys
 	sys.path.append(r"F:\kbengine\kbe\tools\server")
 	import pycommon.SpaceViews
@@ -110,8 +110,8 @@ class SpaceViewer(ServerApp.ServerApp):
 
 class CellAppMgrViewer(ServerApp.ServerApp):
 	"""
-	获取CellAppMgr中space信息
-	使用样例：
+	Get space information from CellAppMgr
+	Example:
 	import sys
 	sys.path.append(r"F:\kbengine\kbe\tools\server")
 	import pycommon.CellViews
@@ -168,8 +168,8 @@ class CellAppMgrViewer(ServerApp.ServerApp):
 
 class CellViewer(ServerApp.ServerApp):
 	"""
-	获取cellapp中entity信息
-	使用样例：
+	Get entity information from cellapp
+	Example:
 	import sys
 	sys.path.append(r"F:\kbengine\kbe\tools\server")
 	import pycommon.CellViews

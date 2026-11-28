@@ -259,7 +259,7 @@ namespace KBEngine{
 }																											\
 
 
-// 实体的标志
+// Entity flags
 #define ENTITY_FLAGS_UNKNOWN						0x00000000
 #define ENTITY_FLAGS_DESTROYING						0x00000001
 #define ENTITY_FLAGS_INITING						0x00000002
@@ -448,7 +448,7 @@ public:																										\
 																											\
 				if (pCompPropertyDescription)																\
 				{																							\
-					if(PyDict_Check(value) /* createDictDataFromPersistentStream 流程导致非字典 */)			\
+					if(PyDict_Check(value) /* Non-dictionary produced by the createDictDataFromPersistentStream flow */)			\
 					{																						\
 						EntityComponent* pEntityComponent = (EntityComponent*)PyObject_GetAttr(this, key);	\
 						pEntityComponent->updateFromDict(this, value);										\
@@ -493,7 +493,7 @@ public:																										\
 																											\
 				if (pCompPropertyDescription)																\
 				{																							\
-					/* 一般在base上可能放在cellData中是字典，而没有cell的实体需要pass这个设置 */					\
+					/* On base this may be a dictionary in cellData; entities without a cell need to pass this setting */					\
 					if(PyDict_Check(value))																	\
 						continue;																			\
 				}																							\
@@ -530,7 +530,7 @@ public:																										\
 			ScriptDefModule::PROPERTYDESCRIPTION_UIDMAP::iterator iter = propertyDescrs.begin();			\
 			for(; iter != propertyDescrs.end(); ++iter)														\
 			{																								\
-				/* 由于存在一种情况， 组件def中没有内容， 但有cell脚本，此时baseapp上无法判断他是否有cell属性，所以写celldata时没有数据写入 */ \
+				/* There is a case where a component def has no content but a cell script exists; baseapp cannot tell whether it has cell properties, so nothing is written to celldata */ \
 				if (iter->second->getDataType()->type() == DATA_TYPE_ENTITY_COMPONENT)						\
 				{																							\
 					EntityComponentType* pEntityComponentType = (EntityComponentType*)iter->second->getDataType();	\
@@ -545,7 +545,7 @@ public:																										\
 																											\
 		while(mstream->length() > 0 && count-- > 0)															\
 		{																									\
-			(*mstream) >> uid /* 父属性 */ >> uid;															\
+			(*mstream) >> uid /* Parent property */ >> uid;															\
 			ScriptDefModule::PROPERTYDESCRIPTION_UIDMAP::iterator iter = propertyDescrs.find(uid);			\
 			if(iter == propertyDescrs.end())																\
 			{																								\
@@ -809,7 +809,7 @@ public:																										\
 					Py_ssize_t ob_refcnt = value->ob_refcnt;												\
 					PyObject* pySetObj = propertyDescription->onSetValue(this, value);						\
 																											\
-					/* 如果def属性数据有改变， 那么可能需要广播 */												\
+					/* If def property data changes, a broadcast may be needed */												\
 					if(pySetObj != NULL)																	\
 					{																						\
 						onDefDataChanged(NULL, propertyDescription, pySetObj);								\
@@ -862,7 +862,7 @@ public:																										\
 		}																									\
 		else if(g_componentType == BASEAPP_TYPE)															\
 		{																									\
-			extra = -1;	/* shouldAutoLoad -1默认不改变设置 */												\
+			extra = -1;	/* shouldAutoLoad -1 leaves the setting unchanged by default */												\
 		}																									\
 																											\
 		if(currargsSize == 1)																				\
@@ -1632,7 +1632,7 @@ public:																										\
 			}																								\
 		}																									\
 																											\
-		/* 由于组件初始化时会自动initProperty，所以只有重加载时需要显示的去调用组件的initProperty */				\
+		/* Component initialization calls initProperty automatically, so only a reload needs to explicitly call the component's initProperty */				\
 		if(isReload)																						\
 		{																									\
 			const ScriptDefModule::COMPONENTDESCRIPTION_MAP* pComponentDescrs =								\

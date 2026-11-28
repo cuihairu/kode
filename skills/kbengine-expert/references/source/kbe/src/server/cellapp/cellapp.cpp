@@ -129,8 +129,8 @@ void Cellapp::onShutdown(bool first)
 		}
 	}
 
-	// 如果count等于perSecsDestroyEntitySize说明上面已经没有可处理的东西了
-	// 剩下的应该都是space，可以开始销毁了
+	// If count equals perSecsDestroyEntitySize, nothing above this point needs handling any more
+	// The rest should all be spaces, so destruction can begin
 	if(count == g_serverConfig.getCellApp().perSecsDestroyEntitySize)
 		SpaceMemorys::finalise();
 }
@@ -157,7 +157,7 @@ bool Cellapp::installPyModules()
 	registerScript(Entity::getScriptType());
 	registerScript(EntityComponent::getScriptType());
 
-	// 将app标记注册到脚本
+	// Register the app flags with the script layer
 	std::map<uint32, std::string> flagsmaps = createAppFlagsMaps();
 	std::map<uint32, std::string>::iterator fiter = flagsmaps.begin();
 	for (; fiter != flagsmaps.end(); ++fiter)
@@ -168,7 +168,7 @@ bool Cellapp::installPyModules()
 		}
 	}
 
-	// 注册创建entity的方法到py
+	// Registers the entity creation methods with python
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),		time,							__py_gametime,											METH_VARARGS,			0);
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),		createEntity,					__py_createEntity,										METH_VARARGS,			0);
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(), 		executeRawDatabaseCommand,		__py_executeRawDatabaseCommand,							METH_VARARGS,			0);
@@ -194,7 +194,7 @@ bool Cellapp::installPyModules()
 //-------------------------------------------------------------------------------------
 void Cellapp::onInstallPyModules()
 {
-	// 添加globalData, cellAppData支持
+	// Add globalData and cellAppData support
 	pCellAppData_ = new GlobalDataClient(DBMGR_TYPE, GlobalDataServer::CELLAPP_DATA);
 	registerPyObjectToScript("cellAppData", pCellAppData_);
 }
@@ -252,7 +252,7 @@ void Cellapp::handleGameTick()
 {
 	AUTO_SCOPED_PROFILE("gameTick");
 
-	// 一定要在最前面
+	// Must be first
 	updateLoad();
 
 	EntityApp<Entity>::handleGameTick();
@@ -270,8 +270,8 @@ bool Cellapp::initializeBegin()
 //-------------------------------------------------------------------------------------
 bool Cellapp::initializeEnd()
 {
-	// 如果需要pyprofile则在此处安装
-	// 结束时卸载并输出结果
+	// Install pyprofile here if requested
+	// Uninstall and print results on exit
 	if(g_kbeSrvConfig.getCellApp().profiles.open_pyprofile)
 	{
 		script::PyProfile::start("kbengine");
@@ -279,7 +279,7 @@ bool Cellapp::initializeEnd()
 
 	pWitnessedTimeoutHandler_ = new WitnessedTimeoutHandler();
 
-	// 是否管理Y轴
+	// Whether the Y axis is managed
 	CoordinateSystem::hasY = g_kbeSrvConfig.getCellApp().coordinateSystem_hasY;
 
 	dispatcher_.clearSpareTime();
@@ -505,7 +505,7 @@ PyObject* Cellapp::__py_createEntity(PyObject* self, PyObject* args)
 		return 0;
 	}
 	
-	// 创建entity
+	// Create the entity
 	Entity* pEntity = Cellapp::getSingleton().createEntity(entityType, params, false, 0);
 
 	if(pEntity != NULL)
@@ -517,11 +517,11 @@ PyObject* Cellapp::__py_createEntity(PyObject* self, PyObject* args)
 		pEntity->pySetDirection(direction);	
 		pEntity->initializeScript();
 
-		// 添加到space
+		// Add to the space
 		space->addEntityAndEnterWorld(pEntity);
 
-		// 有可能在addEntityAndEnterWorld中被销毁了
-		// 这里需要让实体返回给脚本，只不过实体为isDestroyed = true状态
+		// It may have been destroyed inside addEntityAndEnterWorld
+		// The entity still needs to be returned to script here, just with isDestroyed = true
 		//if(pEntity->isDestroyed())
 		//{
 		//	Py_DECREF(pEntity);
@@ -799,10 +799,10 @@ void Cellapp::onDbmgrInitCompleted(Network::Channel* pChannel,
 {
 	EntityApp<Entity>::onDbmgrInitCompleted(pChannel, gametime, startID, endID, startGlobalOrder, startGroupOrder, digest);
 	
-	// 再次同步自己的新信息(startGlobalOrder, startGroupOrder等)到machine
+	// Sync our new info (startGlobalOrder, startGroupOrder, etc.) to machine again
 	Components::getSingleton().broadcastSelf();
 
-	// 这里需要更新一下python的环境变量
+	// The python environment variables need updating here
 	this->getScript().setenv("KBE_BOOTIDX_GLOBAL", getenv("KBE_BOOTIDX_GLOBAL"));
 	this->getScript().setenv("KBE_BOOTIDX_GROUP", getenv("KBE_BOOTIDX_GROUP"));
 
@@ -840,7 +840,7 @@ void Cellapp::onBroadcastCellAppDataChanged(Network::Channel* pChannel, KBEngine
 		{
 			SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
-			// 通知脚本
+			// Notify the script
 			SCRIPT_OBJECT_CALL_ARGS1(getEntryScript().get(), const_cast<char*>("onCellAppDataDel"), 
 				const_cast<char*>("O"), pyKey, false);
 		}
@@ -860,7 +860,7 @@ void Cellapp::onBroadcastCellAppDataChanged(Network::Channel* pChannel, KBEngine
 		{
 			SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
-			// 通知脚本
+			// Notify the script
 			SCRIPT_OBJECT_CALL_ARGS2(getEntryScript().get(), const_cast<char*>("onCellAppData"), 
 				const_cast<char*>("OO"), pyKey, pyValue, false);
 		}
@@ -892,7 +892,7 @@ void Cellapp::onCreateCellEntityInNewSpaceFromBaseapp(Network::Channel* pChannel
 	SpaceMemory* space = SpaceMemorys::createNewSpace(spaceID, entityType);
 	if(space != NULL)
 	{
-		// 创建entity
+		// Create the entity
 		Entity* e = createEntity(entityType.c_str(), NULL, false, entitycallEntityID, false);
 		
 		if(e == NULL)
@@ -901,7 +901,7 @@ void Cellapp::onCreateCellEntityInNewSpaceFromBaseapp(Network::Channel* pChannel
 
 			ERROR_MSG("Cellapp::onCreateCellEntityInNewSpaceFromBaseapp: createEntity error!\n");
 
-			/* 目前来说除非内存或者系统问题，否则不会出现这个错误
+			/* Currently this error only occurs on memory or system problems
 			Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 			pBundle->newMessage(BaseappInterface::onCreateCellFailure);
 			BaseappInterface::onCreateCellFailureArgs1::staticAddToBundle(*pBundle, entitycallEntityID);
@@ -912,7 +912,7 @@ void Cellapp::onCreateCellEntityInNewSpaceFromBaseapp(Network::Channel* pChannel
 
 		PyObject* cellData = e->createCellDataFromStream(&s);
 
-		// 设置entity的baseEntityCall
+		// Set the entity's baseEntityCall
 		EntityCall* entityCall = new EntityCall(e->pScriptModule(), NULL, componentID, entitycallEntityID, ENTITYCALL_TYPE_BASE);
 		e->baseEntityCall(entityCall);
 		
@@ -923,14 +923,14 @@ void Cellapp::onCreateCellEntityInNewSpaceFromBaseapp(Network::Channel* pChannel
 			KBE_ASSERT(clientEntityCall != Py_None);
 
 			EntityCall* client = static_cast<EntityCall*>(clientEntityCall);
-			// Py_INCREF(clientEntityCall); 这里不需要增加引用， 因为每次都会产生一个新的对象
+			// Py_INCREF(clientEntityCall); no refcount bump needed here because a new object is produced each time
 
-			// 为了能够让entity.__init__中能够修改属性立刻能广播到客户端我们需要提前设置这些
+			// Set these early so property changes made in entity.__init__ can be broadcast to the client immediately
 			e->clientEntityCall(client);
 			e->setWitness(Witness::createPoolObject(OBJECTPOOL_POINT));
 		}
 
-		// 此处baseapp可能还有没初始化过来， 所以有一定概率是为None的
+		// baseapp may not be initialised yet at this point, so there is some chance this is None
 		Components::ComponentInfos* cinfos = Components::getSingleton().findComponent(BASEAPP_TYPE, componentID);
 		if(cinfos == NULL || cinfos->pChannel == NULL)
 		{
@@ -960,7 +960,7 @@ void Cellapp::onCreateCellEntityInNewSpaceFromBaseapp(Network::Channel* pChannel
 		e->initializeEntity(cellData, true);
 		Py_XDECREF(cellData);
 
-		// 添加到space
+		// Add to the space
 		space->addEntityToNode(e);
 
 		if (hasClient)
@@ -1005,7 +1005,7 @@ void Cellapp::onRestoreSpaceInCellFromBaseapp(Network::Channel* pChannel, KBEngi
 	SpaceMemory* space = SpaceMemorys::createNewSpace(spaceID, entityType);
 	if(space != NULL)
 	{
-		// 创建entity
+		// Create the entity
 		Entity* e = createEntity(entityType.c_str(), NULL, false, entitycallEntityID, false);
 		
 		if(e == NULL)
@@ -1016,7 +1016,7 @@ void Cellapp::onRestoreSpaceInCellFromBaseapp(Network::Channel* pChannel, KBEngi
 
 		PyObject* cellData = e->createCellDataFromStream(&s);
 
-		// 设置entity的baseEntityCall
+		// Set the entity's baseEntityCall
 		EntityCall* entityCall = new EntityCall(e->pScriptModule(), NULL, componentID, entitycallEntityID, ENTITYCALL_TYPE_BASE);
 		e->baseEntityCall(entityCall);
 		
@@ -1027,14 +1027,14 @@ void Cellapp::onRestoreSpaceInCellFromBaseapp(Network::Channel* pChannel, KBEngi
 			KBE_ASSERT(clientEntityCall != Py_None);
 
 			EntityCall* client = static_cast<EntityCall*>(clientEntityCall);
-			// Py_INCREF(clientEntityCall); 这里不需要增加引用， 因为每次都会产生一个新的对象
+			// Py_INCREF(clientEntityCall); no refcount bump needed here because a new object is produced each time
 
-			// 为了能够让entity.__init__中能够修改属性立刻能广播到客户端我们需要提前设置这些
+			// Set these early so property changes made in entity.__init__ can be broadcast to the client immediately
 			e->clientEntityCall(client);
 			e->setWitness(Witness::createPoolObject(OBJECTPOOL_POINT));
 		}
 
-		// 此处baseapp可能还有没初始化过来， 所以有一定概率是为None的
+		// baseapp may not be initialised yet at this point, so there is some chance this is None
 		Components::ComponentInfos* cinfos = Components::getSingleton().findComponent(BASEAPP_TYPE, componentID);
 		if(cinfos == NULL || cinfos->pChannel == NULL)
 		{
@@ -1063,7 +1063,7 @@ void Cellapp::onRestoreSpaceInCellFromBaseapp(Network::Channel* pChannel, KBEngi
 		e->createNamespace(cellData);
 		Py_XDECREF(cellData);
 
-		// 添加到space
+		// Add to the space
 		e->onRestore();
 
 		space->addEntityAndEnterWorld(e, true);
@@ -1114,7 +1114,7 @@ void Cellapp::onCreateCellEntityFromBaseapp(Network::Channel* pChannel, KBEngine
 	s >> hasClient;
 	s >> inRescore;
 
-	// 此处baseapp可能还有没初始化过来， 所以有一定概率是为None的
+	// baseapp may not be initialised yet at this point, so there is some chance this is None
 	Components::ComponentInfos* cinfos = Components::getSingleton().findComponent(BASEAPP_TYPE, componentID);
 	if(cinfos == NULL || cinfos->pChannel == NULL)
 	{
@@ -1147,14 +1147,14 @@ void Cellapp::_onCreateCellEntityFromBaseapp(std::string& entityType, ENTITY_ID 
 											MemoryStream* pCellData, bool hasClient, bool inRescore, COMPONENT_ID componentID, 
 											SPACE_ID spaceID)
 {
-	// 注意：此处理论不会找不到组件， 因为onCreateCellEntityFromBaseapp中已经进行过一次消息缓存判断
+	// Note: a component should not be missing here, because onCreateCellEntityFromBaseapp already did a message-buffering check
 	Components::ComponentInfos* cinfos = Components::getSingleton().findComponent(BASEAPP_TYPE, componentID);
 	KBE_ASSERT(cinfos != NULL && cinfos->pChannel != NULL);
 
 	Entity* pCreateToEntity = pEntities_->find(createToEntityID);
 
-	// 可能spaceEntity已经销毁了， 但还未来得及通知到baseapp时
-	// base部分在向这个space创建entity
+	// spaceEntity may already be destroyed, but baseapp has not yet been notified
+	// while the base part is creating an entity in this space
 	if(pCreateToEntity == NULL)
 	{
 		ERROR_MSG("Cellapp::_onCreateCellEntityFromBaseapp: not fount spaceEntity. may have been destroyed!\n");
@@ -1174,16 +1174,16 @@ void Cellapp::_onCreateCellEntityFromBaseapp(std::string& entityType, ENTITY_ID 
 	SpaceMemory* space = SpaceMemorys::findSpace(spaceID);
 	if(space != NULL && space->isGood())
 	{
-		// 告知baseapp， entity的cell创建了
+		// Tell baseapp that the entity's cell was created
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		pBundle->newMessage(BaseappInterface::onEntityGetCell);
 		BaseappInterface::onEntityGetCellArgs3::staticAddToBundle(*pBundle, entityID, componentID_, spaceID);
 		cinfos->pChannel->send(pBundle);
 
-		// 解包cellData信息.
+		// Unpack the cellData info.
 		PyObject* cellData = NULL;
 	
-		// 创建entity
+		// Create the entity
 		Entity* e = createEntity(entityType.c_str(), cellData, false, entityID, false);
 		
 		if(e == NULL)
@@ -1192,7 +1192,7 @@ void Cellapp::_onCreateCellEntityFromBaseapp(std::string& entityType, ENTITY_ID 
 			return;
 		}
 
-		// 设置entity的baseEntityCall
+		// Set the entity's baseEntityCall
 		EntityCall* entityCall = new EntityCall(e->pScriptModule(), NULL, componentID, entityID, ENTITYCALL_TYPE_BASE);
 		e->baseEntityCall(entityCall);
 		
@@ -1213,9 +1213,9 @@ void Cellapp::_onCreateCellEntityFromBaseapp(std::string& entityType, ENTITY_ID 
 			KBE_ASSERT(clientEntityCall != Py_None);
 
 			EntityCall* client = static_cast<EntityCall*>(clientEntityCall);	
-			// Py_INCREF(clientEntityCall); 这里不需要增加引用， 因为每次都会产生一个新的对象
+			// Py_INCREF(clientEntityCall); no refcount bump needed here because a new object is produced each time
 
-			// 为了能够让entity.__init__中能够修改属性立刻能广播到客户端我们需要提前设置这些
+			// Set these early so property changes made in entity.__init__ can be broadcast to the client immediately
 			e->clientEntityCall(client);
 			e->setWitness(Witness::createPoolObject(OBJECTPOOL_POINT));
 		}
@@ -1233,7 +1233,7 @@ void Cellapp::_onCreateCellEntityFromBaseapp(std::string& entityType, ENTITY_ID 
 
 		Py_XDECREF(cellData);
 		
-		// 这里增加一个引用， 因为可能在进入时被销毁
+		// Take a reference here, because the entity may be destroyed during entry
 		Py_INCREF(e);
 
 		space->addEntityToNode(e);
@@ -1243,7 +1243,7 @@ void Cellapp::_onCreateCellEntityFromBaseapp(std::string& entityType, ENTITY_ID 
 		if(isDestroyed == true)
 			return;
 
-		// 如果是有client的entity则设置它的cliententitycall, baseapp部分的onEntityGetCell会告知客户端enterworld.
+		// For entities with a client, set its cliententitycall; baseapp's onEntityGetCell will tell the client to enterworld.
 		if(hasClient)
 		{
 			e->onGetWitness();
@@ -1276,7 +1276,7 @@ void Cellapp::onDestroyCellEntityFromBaseapp(Network::Channel* pChannel, ENTITY_
 
 	if (!e->isReal())
 	{
-		// 需要做中转
+		// Needs relaying
 		GhostManager* gm = Cellapp::getSingleton().pGhostManager();
 		if (gm)
 		{
@@ -1307,7 +1307,7 @@ void Cellapp::onEntityCall(Network::Channel* pChannel, KBEngine::MemoryStream& s
 	ENTITYCALL_TYPE calltype;
 	s >> calltype;
 
-	// 在本地区尝试查找该收件人信息， 看收件人是否属于本区域
+	// Look up the recipient locally to see whether it belongs to this area
 	Entity* entity = pEntities_->find(eid);
 	if(entity == NULL)
 	{
@@ -1334,7 +1334,7 @@ void Cellapp::onEntityCall(Network::Channel* pChannel, KBEngine::MemoryStream& s
 
 	switch(calltype)
 	{
-		// 本组件是cellapp，那么确认邮件的目的地是这里， 那么执行最终操作
+		// This component is a cellapp; once the mail is confirmed to be destined here, perform the final operation
 		case ENTITYCALL_TYPE_CELL:	
 			{
 				if(!entity->isReal())
@@ -1430,12 +1430,12 @@ void Cellapp::onRemoteCallMethodFromClient(Network::Channel* pChannel, KBEngine:
 		return;
 	}
 
-	// 这个方法呼叫如果不是这个proxy自己的方法则必须呼叫的entity和proxy的cellEntity在一个space中。
+	// If this method call is not on the proxy itself, the called entity and the proxy's cellEntity must be in the same space.
 	try
 	{
 		if (!e->isReal())
 		{
-			// 需要做中转
+			// Needs relaying
 			GhostManager* gm = Cellapp::getSingleton().pGhostManager();
 			if (gm)
 			{
@@ -1483,12 +1483,12 @@ void Cellapp::onUpdateDataFromClient(Network::Channel* pChannel, KBEngine::Memor
 		return;
 	}
 
-	// 如果是被系统控制了，又或被别人控制了，则忽略来自自己客户端的更新消息
+	// If controlled by the system or by someone else, ignore update messages from self's own client
 	if (e->controlledBy() == NULL || e->controlledBy()->id() != srcEntityID)
 	{
-		// phw: 经测试发现，由于controlledBy改变时通知客户端存在一定的时间差，
-		//      所以客户端收到消息前仍然发送位移消息，这使得下面的错误日志变得有点多，
-		//      因此注释掉这个日志，以减少不必要的日志输出。
+		// phw: testing showed that notifying the client of a controlledBy change has a timing lag,
+		//      so the client still sends movement messages before receiving the notice, making the error log below rather noisy,
+		//      so this log is commented out to reduce unnecessary output.
 		//ERROR_MSG(fmt::format("Cellapp::onUpdateDataFromClientForControlledEntity: entity {} has no permission to control entity {}!\n", proxiesEntityID, srcEntityID));
 
 		s.done();
@@ -1531,9 +1531,9 @@ void Cellapp::onUpdateDataFromClientForControlledEntity(Network::Channel* pChann
 
 	if (e->controlledBy() == NULL || e->controlledBy()->id() != proxiesEntityID)
 	{
-		// phw: 经测试发现，由于controlledBy改变时通知客户端存在一定的时间差，
-		//      所以客户端收到消息前仍然发送位移消息，这使得下面的错误日志变得有点多，
-		//      因此注释掉这个日志，以减少不必要的日志输出。
+		// phw: testing showed that notifying the client of a controlledBy change has a timing lag,
+		//      so the client still sends movement messages before receiving the notice, making the error log below rather noisy,
+		//      so this log is commented out to reduce unnecessary output.
 		//ERROR_MSG(fmt::format("Cellapp::onUpdateDataFromClientForControlledEntity: entity {} has no permission to control entity {}!\n", proxiesEntityID, srcEntityID));
 		
 		s.done();
@@ -1684,7 +1684,7 @@ void Cellapp::forwardEntityMessageToCellappFromClient(Network::Channel* pChannel
 
 	if (!e->isReal())
 	{
-		// 需要做中转
+		// Needs relaying
 		GhostManager* gm = Cellapp::getSingleton().pGhostManager();
 		if (gm)
 		{
@@ -1698,7 +1698,7 @@ void Cellapp::forwardEntityMessageToCellappFromClient(Network::Channel* pChannel
 		return;
 	}
 
-	// 检查是否是entity消息， 否则不合法.
+	// Check whether it is an entity message; otherwise it is invalid.
 	while(s.length() > 0 && !e->isDestroyed())
 	{
 		Network::MessageID currMsgID;
@@ -1740,7 +1740,7 @@ void Cellapp::forwardEntityMessageToCellappFromClient(Network::Channel* pChannel
 			return;
 		}
 
-		// 临时设置有效读取位， 防止接口中溢出操作
+		// Temporarily set the valid read position to prevent overflow inside the interface
 		size_t wpos = s.wpos();
 		// size_t rpos = s.rpos();
 		size_t frpos = s.rpos() + currMsgLen;
@@ -1758,7 +1758,7 @@ void Cellapp::forwardEntityMessageToCellappFromClient(Network::Channel* pChannel
 			return;
 		}
 
-		// 防止handle中没有将数据导出获取非法操作
+		// Prevent illegal access when the handler did not export the data
 		if(currMsgLen > 0)
 		{
 			if(frpos != s.rpos())
@@ -1935,7 +1935,7 @@ void Cellapp::reqTeleportToCellApp(Network::Channel* pChannel, MemoryStream& s)
 		return;
 	}
 
-	// 创建entity
+	// Create the entity
 	Entity* e = createEntity(EntityDef::findScriptModule(entityType)->getName(), NULL, false, teleportEntityID, false);
 	if (e == NULL)
 	{
@@ -1957,12 +1957,12 @@ void Cellapp::reqTeleportToCellApp(Network::Channel* pChannel, MemoryStream& s)
 	Py_INCREF(e);
 	e->createFromStream(s);
 
-	// 有可能序列化过来的ghost内容包含移动控制器，之所以序列化过来是为了
-	// 在传送失败时可以用于恢复现场, 那么传送成功了我们应该停止以前的移动行为
+	// The serialised ghost content may contain movement controllers; they are serialised so that
+	// the scene can be restored on teleport failure. On success we should stop the old movement behaviour
 	e->stopMove();
 
-	// 对于传送操作来说，实体传送过来就不会有ghost部分了
-	// 当前实体做出的任何改变不需要同步到原有cell，这可能会产生网络消息死循环
+	// For teleport, the arriving entity no longer has a ghost part
+	// Changes to the current entity need not be synced back to the original cell; that could create a network message loop
 	//ghostCell = 0;
 	e->ghostCell(0);
 
@@ -1973,10 +1973,10 @@ void Cellapp::reqTeleportToCellApp(Network::Channel* pChannel, MemoryStream& s)
 	{
 		e->addFlags(ENTITY_FLAGS_TELEPORT_START);
 		
-		// 如果是有base的实体，需要将baseappID填入，以便在reqTeleportToCellAppCB中回调给baseapp传输结束状态
+		// For entities with a base, fill in the baseappID so reqTeleportToCellAppCB can report the transfer result to baseapp
 		entityBaseappID = e->baseEntityCall()->componentID();
 
-		// 向baseapp发送传送到达通知
+		// Send the teleport arrival notification to baseapp
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		(*pBundle).newMessage(BaseappInterface::onMigrationCellappEnd);
 		(*pBundle) << e->id();
@@ -1984,7 +1984,7 @@ void Cellapp::reqTeleportToCellApp(Network::Channel* pChannel, MemoryStream& s)
 		e->baseEntityCall()->sendCall(pBundle);
 	}
 
-	// 进入新space之前必须通知客户端leaveSpace
+	// The client must be told leaveSpace before entering the new space
 	if (e->clientEntityCall())
 	{
 		Network::Bundle* pSendBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
@@ -1995,7 +1995,7 @@ void Cellapp::reqTeleportToCellApp(Network::Channel* pChannel, MemoryStream& s)
 		e->clientEntityCall()->sendCall(pSendBundle);
 	}
 
-	// 进入新的space中
+	// Enter the new space
 	space->addEntityAndEnterWorld(e);
 
 	Entity* nearbyMBRef = Cellapp::getSingleton().findEntity(nearbyMBRefID);
@@ -2024,22 +2024,22 @@ void Cellapp::reqTeleportToCellAppCB(Network::Channel* pChannel, MemoryStream& s
 
 	s >> sourceCellappID >> targetCellappID >> entityBaseappID >> teleportEntityID >> success;
 
-	// 正常情况下， 应该传送结果返回时传送前的实体应该在当前cell上， 如果到其他cellapp上了， 说明在此期间被迁移走了
-	// 此时被迁移很可能会有问题
+	// Normally, when the teleport result returns the pre-teleport entity should be on this cell; if it is on another cellapp, it was migrated away in the meantime
+	// Being migrated at this point is likely to cause problems
 	if (sourceCellappID != g_componentID)
 	{
 		ERROR_MSG(fmt::format("Cellapp::reqTeleportToCellAppCB(): sourceCellappID={} != currCellappID={}, targetCellappID={}\n", 
 			sourceCellappID, g_componentID, targetCellappID));
 	}
 
-	// 传送成功，我们销毁这个entity
+	// Teleport succeeded, so we destroy this entity
 	if(success)
 	{
 		destroyEntity(teleportEntityID, false);
 		return;
 	}
 
-	// 实体可能没有base部分，那么不需要通知baseapp
+	// The entity may have no base part, in which case baseapp does not need notification
 	if (entityBaseappID > 0)
 	{
 		Components::ComponentInfos* pInfos = Components::getSingleton().findComponent(entityBaseappID);
@@ -2058,7 +2058,7 @@ void Cellapp::reqTeleportToCellAppCB(Network::Channel* pChannel, MemoryStream& s
 		}
 	}
 
-	// 某些情况下实体可能此时找不到了，例如：副本销毁了
+	// In some cases the entity may be missing now, e.g. the copy was destroyed
 	Entity* entity = Cellapp::getSingleton().findEntity(teleportEntityID);
 	if(entity == NULL)
 	{
@@ -2069,7 +2069,7 @@ void Cellapp::reqTeleportToCellAppCB(Network::Channel* pChannel, MemoryStream& s
 		return;
 	}
 
-	// 传送失败了，我们需要重恢复entity
+	// Teleport failed, so we need to restore the entity
 	ENTITY_ID nearbyMBRefID = 0;
 	Position3D pos;
 	Direction3D dir;
@@ -2098,7 +2098,7 @@ void Cellapp::reqTeleportToCellAppOver(Network::Channel* pChannel, MemoryStream&
 
 	s >> teleportEntityID;
 	
-	// 某些情况下实体可能此时找不到了，例如：副本销毁了
+	// In some cases the entity may be missing now, e.g. the copy was destroyed
 	Entity* entity = Cellapp::getSingleton().findEntity(teleportEntityID);
 	if(entity == NULL)
 	{
@@ -2264,7 +2264,7 @@ void Cellapp::setSpaceViewer(Network::Channel* pChannel, MemoryStream& s)
 	SPACE_ID spaceID;
 	s >> spaceID;
 
-	// 如果为0，则查看所有cell
+	// If zero, check all cells
 	CELL_ID cellID;
 	s >> cellID;
 

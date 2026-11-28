@@ -10,7 +10,7 @@ namespace KBEngine{ namespace script{
 
 class Sequence : public ScriptObject
 {		
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass: fills some py operations into the derived class */
 	INSTANCE_SCRIPT_HREADER(Sequence, ScriptObject)
 public:	
 	static PySequenceMethods seqMethods;

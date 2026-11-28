@@ -58,7 +58,7 @@ SystemInfo::SystemInfo()
 {
 	totalmem_ = 0;
 
-	// 不要在初始化中做这件事情，因为全局静态变量这里可能在main之前被调用一次
+	// Do not do this during initialization: as a global static it may be called once before main
 	//_autocreate();
 	//getCPUPer();
 	//getProcessInfo();

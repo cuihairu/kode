@@ -1,10 +1,10 @@
 // Copyright 2008-2018 Yolo Technologies, Inc. All Rights Reserved. https://www.comblockengine.com
 
 /*
-	字节序交换处理模块：
-		 由于网络通信一般采用BIG字节序\也叫做网络字节序.
-		我们使用的PC机或者嵌入式系统可能使用BIG字节序也可能使用LITTEN(小字节序)
-		所以我们必须在此之间做一个字节序的转换。
+	Byte-order swap module:
+		 Network communication generally uses big-endian order, also called network byte order.
+		The PCs or embedded systems we use may be big-endian or little-endian
+		So we must convert byte order between them.
 */
 #ifndef KBE_MEMORYSTREAMCONVERTER_H
 #define KBE_MEMORYSTREAMCONVERTER_H
@@ -40,7 +40,7 @@ namespace MemoryStreamConverter
 	}
 }
 
-#if KBENGINE_ENDIAN == KBENGINE_BIG_ENDIAN			// 可以使用sys.isPlatformLittleEndian() 进行测试
+#if KBENGINE_ENDIAN == KBENGINE_BIG_ENDIAN			// Can test with sys.isPlatformLittleEndian()
 template<typename T> inline void EndianConvert(T& val) { MemoryStreamConverter::apply<T>(&val); }
 template<typename T> inline void EndianConvertReverse(T&) { }
 #else

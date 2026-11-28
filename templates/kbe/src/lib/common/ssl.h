@@ -17,8 +17,8 @@ public:
 	static void finalise();
 
 	/**
-		是否为Https/Wss协议
-		返回具体协议版本
+		Whether the protocol is Https/Wss
+		Returns the specific protocol version
 	*/
 	static int isSSLProtocal(MemoryStream* s);
 

@@ -23,7 +23,7 @@ class MethodDescription;
 
 class RemoteEntityMethod : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass this to fill in some Python operations in the derived class */
 	INSTANCE_SCRIPT_HREADER(RemoteEntityMethod, script::ScriptObject)	
 		
 public:	
@@ -48,8 +48,8 @@ public:
 	}
 	
 protected:	
-	MethodDescription*		methodDescription_;					// 这个方法的描述
-	EntityCallAbstract*		pEntityCall_;						// 这个方法所属的entityCall
+	MethodDescription*		methodDescription_;					// Description of this method
+	EntityCallAbstract*		pEntityCall_;						// The entityCall this method belongs to
 };
 }
 

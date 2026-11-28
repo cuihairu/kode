@@ -1,7 +1,7 @@
 # -*- coding: gb2312 -*-
 #
 #-----------------------------------------------------------------------------------------------------------------------------------
-# 天赋
+# genius
 def funcGeniusOver(mapDict, allDatas, datas, dataName):
 	"""
 	"""
@@ -120,7 +120,7 @@ def getGeniusClassByGID(gid):
 	return e
 
 #-----------------------------------------------------------------------------------------------------------------------------------
-# 初始化表
+# initialization table
 def funcAvatarInitDatasOver(mapDict, allDatas, datas, dataName):
 	d = {}
 	keys = ("equipBoxItemIDs", "commonBoxItemIDs",)
@@ -148,7 +148,7 @@ def funcAvatarInitDatasOver(mapDict, allDatas, datas, dataName):
 	return d
 
 #-----------------------------------------------------------------------------------------------------------------------------------
-# buff状态表
+# buff state table
 def funcBuffStateOver(mapDict, allDatas, datas, dataName):
 	"""
 	"""
@@ -158,7 +158,7 @@ def funcBuffStateOver(mapDict, allDatas, datas, dataName):
 	return datas
 
 #-----------------------------------------------------------------------------------------------------------------------------------
-# 球应用表
+# orb application table
 def funcPowerDefinesOver(mapDict, allDatas, datas, dataName):
 	"""
 	"""
@@ -191,7 +191,7 @@ def getLimit():
 	return e 
 	
 #-----------------------------------------------------------------------------------------------------------------------------------
-# 角色基础属性
+# avatar base attributes
 def funcAvatarBaseAttrDatasOver(mapDict, allDatas, datas, dataName):
 	d = {}
 	for value in datas.values():

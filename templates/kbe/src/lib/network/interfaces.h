@@ -9,7 +9,7 @@ namespace Network
 class Channel;
 class MessageHandler;
 
-/** 此类接口用于接收普通的Network输入消息
+/** Interface for receiving ordinary network input messages
 */
 class InputNotificationHandler
 {
@@ -18,7 +18,7 @@ public:
 	virtual int handleInputNotification(int fd) = 0;
 };
 
-/** 此类接口用于接收普通的Network输出消息
+/** Interface for receiving ordinary network output messages
 */
 class OutputNotificationHandler
 {
@@ -27,7 +27,7 @@ public:
 	virtual int handleOutputNotification(int fd) = 0;
 };
 
-/** 此类接口用于接收一个网络通道超时消息
+/** Interface for receiving a network channel timeout message
 */
 class ChannelTimeOutHandler
 {
@@ -35,7 +35,7 @@ public:
 	virtual void onChannelTimeOut(Channel * pChannel) = 0;
 };
 
-/** 此类接口用于接收一个内部网络通道取消注册
+/** Interface for receiving an internal network channel deregistration
 */
 class ChannelDeregisterHandler
 {
@@ -43,7 +43,7 @@ public:
 	virtual void onChannelDeregister(Channel * pChannel) = 0;
 };
 
-/** 此类接口用于监听NetworkStats事件
+/** Interface for listening to NetworkStats events
 */
 class NetworkStatsHandler
 {

@@ -1,21 +1,21 @@
 # -*- coding: utf-8 -*-
-"""迷你 ARPG 战斗常数(DEMO-GAME-003):base/cell 两脚本面共用,放 common 避免跨目录互导。"""
+"""Mini ARPG combat constants (DEMO-GAME-003): shared by the base/cell script faces; placed in common to avoid cross-directory imports."""
 
-# Avatar 攻击面
-DEMO_ATTACK_RANGE = 3.5      # 攻击距离(Monster 近身 2 < 3.5,站桩可反打)
-DEMO_AVATAR_DAMAGE = 15      # Avatar 单次攻击伤害
-DEMO_ATTACK_COOLDOWN = 1.5   # 攻击冷却(秒)
-DEMO_LEVEL_UP_STEP = 50      # 每 50 点经验升 1 级
+# Avatar attack profile
+DEMO_ATTACK_RANGE = 3.5      # Attack range (Monster melee 2 < 3.5, so a stationary Avatar can still fight back)
+DEMO_AVATAR_DAMAGE = 15      # Avatar damage per attack
+DEMO_ATTACK_COOLDOWN = 1.5   # Attack cooldown (seconds)
+DEMO_LEVEL_UP_STEP = 50      # Level up every 50 experience points
 
-# Avatar 死亡重生
-DEMO_RESPAWN_DELAY = 5.0     # 倒地后回出生点满血重生的延时(秒)
+# Avatar death respawn
+DEMO_RESPAWN_DELAY = 5.0     # Delay before respawning at full health at the spawn point after falling (seconds)
 
-# 击杀奖励(Monster 死亡 → 击杀者)
-DEMO_GOLD_PER_KILL = 10      # 金币(Inventory 组件 gold)
-DEMO_XP_PER_KILL = 30        # 经验(基座 experience)
+# Kill reward (Monster dies -> killer)
+DEMO_GOLD_PER_KILL = 10      # Gold (Inventory component gold)
+DEMO_XP_PER_KILL = 30        # Experience (base entity experience)
 
-# bots 无头玩家移动(DEMO-GAME-004)
-DEMO_BOTS_MOVE_VELOCITY = 4.0  # bots 走向目标的速度(客户端权威位移,自动同步服务端)
+# bots headless player movement (DEMO-GAME-004)
+DEMO_BOTS_MOVE_VELOCITY = 4.0  # bots speed when walking to a target (client-authoritative displacement, synced to the server automatically)
 
 # Cultivation combat (DEMO-GAME-009/012): five-element affinity damage.
 CULTIVATION_OVERCOME_RATIO = 1.5   # damage multiplier when own element overcomes the target's
@@ -47,7 +47,7 @@ SECT_DONATE_EXP_RATIO = 0.1        # ratio of donated experience kept as sect fu
 
 # Bag stacking / monster drops (DEMO-GAME-013)
 DEMO_BAG_CAPACITY = 20             # slot cap of the Inventory bag
-DEMO_DROP_ITEM_ID = 1              # item dropped per monster kill (妖兽材料)
+DEMO_DROP_ITEM_ID = 1              # item dropped per monster kill (monster material)
 DEMO_DROP_ITEM_COUNT = 1           # stack count added per kill
 
 # Talisman AOE (DEMO-GAME-016)

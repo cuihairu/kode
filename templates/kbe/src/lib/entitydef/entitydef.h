@@ -38,7 +38,7 @@ public:
 	~EntityDef();
 
 	/**
-		初始化
+		Initialize
 	*/
 	static bool initialize(std::vector<PyTypeObject*>& scriptBaseTypes,
 		COMPONENT_TYPE loadComponentType);
@@ -48,19 +48,19 @@ public:
 	static void reload(bool fullReload);
 
 	/**
-		通过entity的ID尝试寻找它的实例
+		Try to find an entity instance by its ID
 	*/
 	static PyObject* tryGetEntity(COMPONENT_ID componentID, ENTITY_ID entityID);
 
 	/**
-		设置entityCall的__getEntityFunc函数地址
+		Set the __getEntityFunc function address of entityCall
 	*/
 	static void setGetEntityFunc(GetEntityFunc func) {
 		__getEntityFunc = func;
 	};
 
 	/**
-		加载相关描述
+		Load the related descriptions
 	*/
 	static bool loadAllEntityScriptModules(std::string entitiesPath,
 		std::vector<PyTypeObject*>& scriptBaseTypes);
@@ -148,28 +148,28 @@ public:
 	static PyObject* loadScriptModule(std::string moduleName);
 
 	/**
-		是否加载这个脚本模块
+		Whether to load this script module
 	*/
 	static bool isLoadScriptModule(ScriptDefModule* pScriptModule);
 
 	/**
-		根据当前组件类别设置是否有cell 或者base
+		Set whether there is a cell or base according to the current component type
 	*/
 	static void setScriptModuleHasComponentEntity(ScriptDefModule* pScriptModule, bool has);
 
 	/**
-		检查脚本模块中被定义的方法是否存在
+		Check that methods defined in the script module exist
 	*/
 	static bool checkDefMethod(ScriptDefModule* pScriptModule, PyObject* moduleObj,
 		const std::string& moduleName);
 
 	/**
-		检查脚本模块中被定义的属性是否合法
+		Check that attributes defined in the script module are valid
 	*/
 	static bool validDefPropertyName(const std::string& name);
 
 	/**
-		通过标记来寻找到对应的脚本模块对象
+		Find the corresponding script module object by its flag
 	*/
 	static ScriptDefModule* findScriptModule(ENTITY_SCRIPT_UID utype, bool notFoundOutErr = true);
 	static ScriptDefModule* findScriptModule(const char* scriptName, bool notFoundOutErr = true);
@@ -237,18 +237,18 @@ public:
 	static std::vector<PyTypeObject*> getScriptBaseTypes() { return __scriptBaseTypes;  }
 
 	/**
-		是否是继承引擎底层允许的基础类的派生类
+		Whether this derives from an engine-allowed base class
 	*/
 	static std::string isSubClass(PyObject* pyClass);
 
 private:
-	static SCRIPT_MODULES __scriptModules;										// 所有的扩展脚本模块都存储在这里
-	static SCRIPT_MODULES __oldScriptModules;									// reload时旧的模块会放到这里用于判断
+	static SCRIPT_MODULES __scriptModules;										// All extension script modules are stored here
+	static SCRIPT_MODULES __oldScriptModules;									// Old modules are placed here on reload for comparison
 
-	static SCRIPT_MODULE_UID_MAP __scriptTypeMappingUType;						// 脚本类别映射utype
-	static SCRIPT_MODULE_UID_MAP __oldScriptTypeMappingUType;					// reload时旧的脚本类别映射utype
+	static SCRIPT_MODULE_UID_MAP __scriptTypeMappingUType;						// Script type to utype mapping
+	static SCRIPT_MODULE_UID_MAP __oldScriptTypeMappingUType;					// Old script type to utype mapping kept on reload
 
-	static COMPONENT_TYPE __loadComponentType;									// 所需关系的组件类别的相关数据
+	static COMPONENT_TYPE __loadComponentType;									// Related data for the required component types
 	static std::vector<PyTypeObject*> __scriptBaseTypes;
 	static std::string __entitiesPath;
 
@@ -256,12 +256,12 @@ private:
 
 	static bool _isInit;
 
-	static bool __entityAliasID;												// 优化EntityID，view范围内小于255个EntityID, 传输到client时使用1字节伪ID
-	static bool __entitydefAliasID;												// 优化entity属性和方法广播时占用的带宽，entity客户端属性或者客户端不超过255个时， 方法uid和属性uid传输到client时使用1字节别名ID
+	static bool __entityAliasID;												// EntityID optimization: when fewer than 255 EntityIDs are in view, a 1-byte pseudo-ID is used toward the client
+	static bool __entitydefAliasID;												// Bandwidth optimization for entity attribute/method broadcasts: when entity client attributes or client methods stay under 255, method uid and attribute uid use a 1-byte alias ID toward the client
 
-	static GetEntityFunc __getEntityFunc;										// 获得一个entity的实体的函数地址
+	static GetEntityFunc __getEntityFunc;										// Function address for obtaining an entity
 
-	// 设置当前操作的一些上下文
+	// Context for the current operation
 	static Context __context;
 };
 

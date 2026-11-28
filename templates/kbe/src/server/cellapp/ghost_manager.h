@@ -17,13 +17,13 @@ class Bundle;
 class Entity;
 
 /*
-	* cell1: entity(1) is real, 则在GhostManager中存放于entityIDs_进行检查  (向其他ghost更新)
+	* cell1: entity(1) is real, so it is tracked in entityIDs_ in GhostManager (updates other ghosts)
 
-	* cell2: entity(1) is ghost, 如果cell2被整体迁移走，则需要向ghost_route_临时设置一个路由地址， 路由在最后一次收包超过一定时间擦除。
-	                    如果期间有一些包被转发过来， 那么找不到entity就查询路由表，并继续转发到ghostEntity(例如real销毁了要求立即销毁ghost)。
+	* cell2: entity(1) is ghost; if cell2 is migrated away entirely, set a temporary route in ghost_route_, erased after a timeout since the last packet.
+	                    If packets arrive during that window and the entity is missing, look up the route table and forward to the ghost entity (e.g. real was destroyed and asked to destroy the ghost immediately).
 
-	* cell1: entity(1) is real, 如果被再迁移到cell3， 则需要向ghost_route_临时设置一个路由地址， 路由在最后一次收ghost请求包超过一定时间擦除。
-	                    如果期间有一些ghost请求包被转发过来， 那么找不到entity就查询路由表，并继续转发到realEntity。
+	* cell1: entity(1) is real; if migrated again to cell3, set a temporary route in ghost_route_, erased after a timeout since the last ghost-request packet.
+	                    If ghost-request packets arrive during that window and the entity is missing, look up the route table and forward to the real entity.
 */
 class GhostManager : public TimerHandler
 {
@@ -38,8 +38,8 @@ public:
 	void addRoute(ENTITY_ID entityID, COMPONENT_ID componentID);
 
 	/**
-	创建发送bundle，该bundle可能是从send放入发送队列中获取的，如果队列为空
-	则创建一个新的
+	Create a send bundle, possibly taken from the queue populated by send; if the queue is empty
+	create a new one
 	*/
 	Network::Bundle* createSendBundle(COMPONENT_ID componentID);
 
@@ -71,15 +71,15 @@ private:
 	};
 
 private:
-	// 所有存在ghost的相关entity
+	// All related entities that have ghosts
 	std::map<ENTITY_ID, Entity*> 	realEntities_;
 
-	// ghost路由， 分布式程序某些时候无法保证同步， 那么在本机上的某些entity被迁移走了的
-	// 时候可能会还会收到一些网络消息， 因为其他app可能还无法立即得到迁移地址， 此时我们
-	// 可以在当前app上将迁移走的entity指向缓存一下， 有网络消息过来我们可以继续转发到新的地址
+	// Ghost routing: distributed components cannot always stay in sync, so after an entity migrates away from this host
+	// we may still receive network messages because other components may not yet know the new address; at that point
+	// we cache a pointer to the migrated entity on this component and forward later messages to the new address
 	std::map<ENTITY_ID, ROUTE_INFO> ghost_route_;
 
-	// 所有需要广播的事件消息
+	// All event messages that need broadcasting
 	std::map<COMPONENT_ID, std::vector< Network::Bundle* > > messages_;
 
 	TimerHandle* pTimerHandle_;

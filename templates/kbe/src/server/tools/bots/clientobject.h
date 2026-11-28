@@ -20,7 +20,7 @@ namespace KBEngine {
 class ClientObject : public ClientObjectBase
 {
 	/**
-		子类化 将一些py操作填充进派生类
+		Subclass this to fill in some Python operations in the derived class
 	*/
 	INSTANCE_SCRIPT_HREADER(ClientObject, ClientObjectBase)
 
@@ -67,29 +67,29 @@ public:
 		const std::string& scriptVerInfo, const std::string& protocolMD5,
 		const std::string& entityDefMD5, COMPONENT_TYPE componentType);
 
-	/** 网络接口
-		创建账号成功和失败回调
-	   @failedcode: 失败返回码 NETWORK_ERR_SRV_NO_READY:服务器没有准备好,
-									NETWORK_ERR_ACCOUNT_CREATE:创建失败（已经存在）,
-									NETWORK_SUCCESS:账号创建成功
+	/** Network interface
+		Account creation success and failure callbacks
+	   @failedcode: failure return code NETWORK_ERR_SRV_NO_READY: server not ready,
+									NETWORK_ERR_ACCOUNT_CREATE: creation failed (already exists),
+									NETWORK_SUCCESS: account created successfully
 
 									SERVER_ERROR_CODE failedcode;
-		@二进制附带数据:二进制额外数据: uint32长度 + bytearray
+		@binary extra data: uint32 length + bytearray
 	*/
 	virtual void onCreateAccountResult(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-	   登录失败回调
-	   @failedcode: 失败返回码 NETWORK_ERR_SRV_NO_READY:服务器没有准备好,
-									NETWORK_ERR_SRV_OVERLOAD:服务器负载过重,
-									NETWORK_ERR_NAME_PASSWORD:用户名或者密码不正确
+	/** Network interface
+	   Login failure callback
+	   @failedcode: failure return code NETWORK_ERR_SRV_NO_READY: server not ready,
+									NETWORK_ERR_SRV_OVERLOAD: server overloaded,
+									NETWORK_ERR_NAME_PASSWORD: incorrect username or password
 	*/
 	virtual void onLoginFailed(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-	   登录成功
-	   @ip: 服务器ip地址
-	   @port: 服务器端口
+	/** Network interface
+	   Login succeeded
+	   @ip: server IP address
+	   @port: server port
 	*/
 	virtual void onLoginSuccessfully(Network::Channel * pChannel, MemoryStream& s);
 

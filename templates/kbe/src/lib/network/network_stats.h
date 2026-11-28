@@ -14,7 +14,7 @@ namespace Network
 class MessageHandler;
 
 /*
-	记录network流量等信息
+	Records network traffic and related information
 */
 class NetworkStats : public Singleton<NetworkStats>
 {

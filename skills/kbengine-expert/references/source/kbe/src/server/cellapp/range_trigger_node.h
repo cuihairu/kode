@@ -25,8 +25,8 @@ public:
 	INLINE void pRangeTrigger(RangeTrigger* pRangeTrigger);
 
 	/**
-		(扩展坐标)
-		x && z由不同的应用实现(从不同处获取)
+		(extended coordinates)
+		x && z are implemented by different applications (obtained from different sources)
 	*/
 	virtual float xx() const;
 	virtual float yy() const;
@@ -48,7 +48,7 @@ public:
 	}
 
 	/**
-		父节点删除
+		Parent node deleted
 	*/
 	virtual void onParentRemove(CoordinateNode* pParentNode);
 
@@ -57,8 +57,8 @@ public:
 	void onTriggerUninstall();
 
 	/**
-		某个节点变动经过了本节点
-		@isfront: 向前移动还是向后移动
+		A node change passed through this node
+		@isfront: move forward or backward
 	*/
 	virtual void onNodePassX(CoordinateNode* pNode, bool isfront);
 	virtual void onNodePassY(CoordinateNode* pNode, bool isfront);

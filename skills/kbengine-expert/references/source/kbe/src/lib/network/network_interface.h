@@ -62,7 +62,7 @@ public:
 
 	EventDispatcher & dispatcher()		{ return *pDispatcher_; }
 
-	/* 外部网点和内部网点 */
+	/* External and internal endpoints */
 	EndPoint & extEndpoint()				{ return extTcpEndpoint_; }
 	EndPoint & intEndpoint()				{ return intTcpEndpoint_; }
 
@@ -70,7 +70,7 @@ public:
 	
 	const ChannelMap& channels(void) { return channelMap_; }
 		
-	/** 发送相关 */
+	/** Send-related */
 	void sendIfDelayed(Channel & channel);
 	void delayedSend(Channel & channel);
 	
@@ -78,8 +78,8 @@ public:
 
 	void onChannelTimeOut(Channel * pChannel);
 	
-	/* 
-		处理所有channels  
+	/*
+		Handle all channels
 	*/
 	void processChannels(KBEngine::Network::MessageHandlers* pMsgHandlers);
 
@@ -103,7 +103,7 @@ private:
 	
 	DelayedChannels * 						pDelayedChannels_;
 	
-	ChannelTimeOutHandler *					pChannelTimeOutHandler_;	// 超时的通道可被这个句柄捕捉， 例如告知上层client断开
+	ChannelTimeOutHandler *					pChannelTimeOutHandler_;	// Timed-out channels can be caught by this handle, e.g. to tell the upper-layer client to disconnect
 	ChannelDeregisterHandler *				pChannelDeregisterHandler_;
 
 	int32									numExtChannels_;

@@ -25,26 +25,26 @@ public:
 	GlobalDataServer(DATA_TYPE dataType);
 	~GlobalDataServer();
 			
-	/** 写数据 */
+	/** Write data */
 	bool write(Network::Channel* pChannel, COMPONENT_TYPE componentType, const std::string& key, const std::string& value);
 	
-	/** 删除数据 */
+	/** Delete data */
 	bool del(Network::Channel* pChannel, COMPONENT_TYPE componentType, const std::string& key);	
 	
-	/** 添加该服务器所需要关心的组件类别 */
+	/** Add a component category this server needs to watch */
 	void addConcernComponentType(COMPONENT_TYPE ct){ concernComponentTypes_.push_back(ct); }
 	
-	/** 广播一个数据的改变给所关心的组件 */
+	/** Broadcast a data change to interested components */
 	void broadcastDataChanged(Network::Channel* pChannel, COMPONENT_TYPE componentType, const std::string& key, 
 							const std::string& value, bool isDelete = false);
 	
-	/** 一个新的客户端登陆 */
+	/** A new client logs in */
 	void onGlobalDataClientLogon(Network::Channel* client, COMPONENT_TYPE componentType);
 
 private:
 	DATA_TYPE dataType_;
 
-	std::vector<COMPONENT_TYPE> concernComponentTypes_;						// 该GlobalDataServer所需要关心的组件类别
+	std::vector<COMPONENT_TYPE> concernComponentTypes_;						// Component categories this GlobalDataServer watches
 	typedef std::map<std::string, std::string> DATA_MAP;
 	typedef DATA_MAP::iterator DATA_MAP_KEY;
 	DATA_MAP dict_;

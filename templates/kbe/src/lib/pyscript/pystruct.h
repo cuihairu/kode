@@ -12,26 +12,26 @@ class PyStruct
 {						
 public:	
 	/** 
-		代理 struct.pack
+		Proxy for struct.pack
 	*/
 	static std::string pack(PyObject* fmt, PyObject* args);
 
 	/** 
-		代理 struct.unpack
+		Proxy for struct.unpack
 	*/
 	static PyObject* unpack(PyObject* fmt, PyObject* args);
 
 	/** 
-		初始化pickler 
+		Initialize the pickler 
 	*/
 	static bool initialize(void);
 	static void finalise(void);
 	
 private:
-	static PyObject* pack_;									// struct.pack方法指针
-	static PyObject* unpack_;								// struct.unpack方法指针
+	static PyObject* pack_;									// Pointer to the struct.pack method
+	static PyObject* unpack_;								// Pointer to the struct.unpack method
 
-	static bool	isInit;										// 是否已经被初始化
+	static bool	isInit;										// Whether it has been initialized
 } ;
 
 }

@@ -100,7 +100,7 @@ void PendingLoginMgr::removeNextTick(std::string& accountName)
 	{
 		PLInfos* infos = iter->second;
 
-		// 下一tick处理时就超时了
+		// It will have timed out by the time the next tick processes it
 		TimeStamp curr = timestamp();
 		infos->lastProcessTime = curr - OP_TIME_OUT_MAX - 1;
 	}

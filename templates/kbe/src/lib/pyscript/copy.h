@@ -11,18 +11,18 @@ namespace KBEngine{ namespace script{
 class Copy
 {						
 public:	
-	/** 代理 copy.copy */
+	/** Proxy for copy.copy */
 	static PyObject* copy(PyObject* pyobj);
 	static PyObject* deepcopy(PyObject* pyobj);
 
-	/** 初始化copy */
+	/** Initialize copy */
 	static bool initialize(void);
 	static void finalise(void);
 
 private:
 	static PyObject* copyMethod_;
 	static PyObject* deepcopyMethod_;
-	static bool	isInit;										// 是否已经被初始化
+	static bool	isInit;										// Whether it has been initialized
 } ;
 
 }

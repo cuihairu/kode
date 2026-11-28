@@ -4,9 +4,9 @@ from KBEDebug import *
 from DemoConsts import SECT_MAX_MEMBERS
 
 
-# Sect 宗门(DEMO-GAME-019)基座面:名册承载+宗门频道广播位。
-# 建宗/入宗/离宗的账面在 Avatar 基座(reqCreateSect 等,直接改 members
-# 后 writeToDB);本类只提供容量闸/成员账帮助面与频道转发。
+# Sect (DEMO-GAME-019) base side: roster carrier + sect channel broadcast slot.
+# The bookkeeping for sect creation/join/leave is on the Avatar base (reqCreateSect etc., which edits members directly
+# then writeToDB); this class only provides the capacity gate / member-ledger helpers and channel forwarding.
 class Sect(KBEngine.Entity):
 	def full(self):
 		return len(self.members) >= SECT_MAX_MEMBERS
@@ -22,8 +22,8 @@ class Sect(KBEngine.Entity):
 
 	def broadcast(self, senderName, text):
 		"""
-		宗门频道:把一条消息转发给所有本机已载成员的客户端
-		(base-only 实体无 ALL_CLIENTS 面,广播走成员 Avatar.client 中继)。
+		Sect channel: forward a message to the clients of all locally loaded members
+		(A base-only entity has no ALL_CLIENTS side; broadcast is relayed through members' Avatar.client).
 		"""
 		for e in KBEngine.entities.values():
 			if getattr(e, "className", "") != "Avatar":
@@ -43,8 +43,8 @@ class Sect(KBEngine.Entity):
 
 	def onWriteToDB(self, *args):
 		"""
-		KBEngine method.写库登记锚(dbid 此时已分配,同 Item/Pet 判例;
-		子表 tbl_Sect_members 随 members ARRAY Persistent 落)。
+		KBEngine method. DB-write registration anchor (dbid is assigned at this point, same as the Item/Pet case;
+		The child table tbl_Sect_members is written alongside members ARRAY Persistent).
 		"""
 		msg = "Sect[%i] SAVED dbid=%i name=%s leader=%i members=%i" % (
 			self.id, self.databaseID, self.name, self.leaderDbid, len(self.members),

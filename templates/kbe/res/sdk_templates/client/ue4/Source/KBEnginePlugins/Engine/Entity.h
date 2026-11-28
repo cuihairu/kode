@@ -15,8 +15,8 @@ class MemoryStream;
 class EntityComponent;
 
 /*
-	KBEngine逻辑层的实体基础类
-	所有扩展出的游戏实体都应该继承于该模块
+	Base class of entities in the KBEngine logic layer
+	Every extended game entity should inherit from this module
 
 	https://github.com/kbengine/kbengine/blob/master/kbe/res/sdk_templates/client/ue4/README.md
 */
@@ -112,8 +112,8 @@ public:
 
 	// This callback method is called when the local entity control by the client has been enabled or disabled. 
 	// See the Entity.controlledBy() method in the CellApp server code for more infomation.
-	// 对于玩家自身来说，它表示是否自己被其它玩家控制了；
-	// 对于其它entity来说，表示我本机是否控制了这个entity
+	// For the player itself: whether it is being controlled by another player;
+	// For other entities: whether this client controls that entity
 	virtual void onControlled(bool isControlled)
 	{
 
@@ -138,52 +138,52 @@ public:
 
 	virtual void onRemoteMethodCall(MemoryStream& stream)
 	{
-		// 动态生成
+		// Dynamically generated
 	}
 
 	virtual void onUpdatePropertys(MemoryStream& stream)
 	{
-		// 动态生成
+		// Dynamically generated
 	}
 
 	virtual void onGetBase()
 	{
-		// 动态生成
+		// Dynamically generated
 	}
 
 	virtual void onGetCell()
 	{
-		// 动态生成
+		// Dynamically generated
 	}
 
 	virtual void onLoseCell()
 	{
-		// 动态生成
+		// Dynamically generated
 	}
 
 	virtual void onComponentsEnterworld()
 	{
-		// 动态生成， 通知组件onEnterworld
+		// Dynamically generated, notify components onEnterworld
 	}
 
 	virtual void onComponentsLeaveworld()
 	{
-		// 动态生成， 通知组件onLeaveworld
+		// Dynamically generated, notify components onLeaveworld
 	}
 
 	virtual void callPropertysSetMethods()
 	{
-		// 动态生成
+		// Dynamically generated
 	}
 
 	virtual void attachComponents()
 	{
-		// 动态生成
+		// Dynamically generated
 	}
 
 	virtual void detachComponents()
 	{
-		// 动态生成
+		// Dynamically generated
 	}
 
 	virtual TArray<EntityComponent*> getComponents(FString componentName, bool all)
@@ -199,11 +199,11 @@ protected:
 
 	bool isOnGround_;
 
-	// enterworld之后设置为true
+	// Set to true after enterworld
 	bool inWorld_;
 
-	// 对于玩家自身来说，它表示是否自己被其它玩家控制了；
-	// 对于其它entity来说，表示我本机是否控制了这个entity
+	// For the player itself: whether it is being controlled by another player;
+	// For other entities: whether this client controls that entity
 	bool isControlled_;
 
 	bool inited_;
@@ -215,8 +215,8 @@ public:
 	FVector direction;
 	uint32 spaceID;
 
-	// 当前玩家最后一次同步到服务端的位置与朝向
-	// 这两个属性是给引擎KBEngine.cs用的，别的地方不要修改
+	// Position and orientation last synced to the server for the current player
+	// These two properties are for the KBEngine.cs engine; do not modify them elsewhere
 	FVector entityLastLocalPos;
 	FVector entityLastLocalDir;
 

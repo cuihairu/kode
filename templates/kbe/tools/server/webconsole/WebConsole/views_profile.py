@@ -15,7 +15,7 @@ from .auth import login_check
 @login_check
 def show_components( request ):
 	"""
-	控制台可连接的组件显示页面
+	Page showing components the console can connect to
 	"""
 	VALID_CT = set( [
 			Define.DBMGR_TYPE,
@@ -45,9 +45,9 @@ def show_components( request ):
 @login_check
 def connect( request ):
 	"""
-	控制台页面
+	Console page
 	"""
-	# 通过获取参数的方式校验参数是否存在
+	# Validate that arguments exist by retrieving them
 	GET = request.GET
 	port = int( GET["port"] )
 	ip = GET["ip"]

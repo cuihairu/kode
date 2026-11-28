@@ -25,18 +25,18 @@
 namespace KBEngine{
 
 /**
-	KBCMD消息宏，  参数为流， 需要自己解开
+	KBCMD message macro; argument is a stream that must be unpacked manually
 */
 
 /**
-	KBCMD所有消息接口在此定义
+	All KBCMD message interfaces are defined here
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(KBCMDInterface)
 
-	// 某app主动请求look。
+	// An app actively requests a look.
 	KBCMD_MESSAGE_DECLARE_ARGS0(lookApp, NETWORK_FIXED_MESSAGE)
 
-	// 某个app向本app告知处于活动状态。
+	// An app informs this app that it is active.
 	KBCMD_MESSAGE_DECLARE_ARGS2(onAppActiveTick, NETWORK_FIXED_MESSAGE,
 		COMPONENT_TYPE, componentType,
 		COMPONENT_ID, componentID)

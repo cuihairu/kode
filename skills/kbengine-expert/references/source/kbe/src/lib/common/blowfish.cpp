@@ -85,7 +85,7 @@ const char * KBEBlowfish::strBlowFishKey() const
 int KBEBlowfish::encrypt( const unsigned char * src, unsigned char * dest,
 	int length )
 {
-	// BLOCK_SIZEµÄÕûÊý±¶
+	// A multiple of BLOCK_SIZE
 	if(length % BLOCK_SIZE != 0)
 	{
 		CRITICAL_MSG(fmt::format("Blowfish::encrypt: "

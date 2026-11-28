@@ -38,84 +38,84 @@ public:
 	virtual ~PropertyDescription();
 	
 	/** 
-		获取这个属性的detailLevel 
+		Get the detailLevel of this property 
 	*/
 	INLINE int8 getDetailLevel(void) const;
 	
 	/** 
-		是否是一个保存到数据库中的属性 
+		Whether this property is saved to the database 
 	*/
 	INLINE bool isPersistent(void) const;
 	INLINE void isPersistent(bool v);
 
 	/** 
-		获取这个属性的数据类别 
+		Get the data type of this property 
 	*/
 	INLINE DataType* getDataType(void) const;
 	
 	/** 
-		获取属性的标志 cell_public等 
+		Get the property flags, e.g. cell_public 
 	*/
 	INLINE uint32 getFlags(void) const;
 	INLINE void setFlags(uint32 flags);
 
 	/** 
-		获取属性名称 
+		Get the property name 
 	*/
 	INLINE const char* getName(void) const;
 	
 	/** 
-		获取字符串数据类别名 UINT32, BAG..
+		Get the string data type name, e.g. UINT32, BAG..
 	*/
 	INLINE const char* getDataTypeName(void) const;
 	
 	/** 
-		获取初始值字符串
+		Get the default value string
 	*/
 	INLINE const char* getDefaultValStr(void) const;
 
 	/** 
-		属性的数字类别， 用于网络上传输识别 
+		Numeric type of the property, used for identification in network transmission 
 	*/
 	INLINE ENTITY_PROPERTY_UID getUType(void) const;
 	
 	/** 
-		获取属性索引类别
+		Get the property index type
 	*/
 	INLINE const char* indexType(void) const;
 
 	/** 
-		别名id， 当暴露的方法或者广播的属性总个数小于255时
-		我们不使用utype而使用1字节的aliasID来传输
+		Alias id; when the total count of exposed methods or broadcast properties is below 255,
+		we transmit a 1-byte aliasID instead of utype
 	*/
 	INLINE int16 aliasID() const;
 	INLINE uint8 aliasIDAsUint8() const;
 	INLINE void aliasID(int16 v);
 
 	/** 
-		设置这个属性为索引键 
+		Set this property as an index key 
 	*/
 	INLINE void setIdentifier(bool isIdentifier);
 	
 	/** 
-		设置这个属性在数据库中的长度 
+		Set this property's length in the database 
 	*/
 	INLINE void setDatabaseLength(uint32 databaseLength);
 	INLINE uint32 getDatabaseLength() const;
 
 	/** 
-		获取这个属性描述在def文件中被定义的默认值 
+		Get the default value defined for this property description in the def file 
 	*/
 	virtual PyObject* newDefaultVal(void);
 	
 	/** 
-		获得属性描述的总数量 
+		Get the total number of property descriptions 
 	*/
 	static uint32 getDescriptionCount(void){ return propertyDescriptionCount_; }
 	static void resetDescriptionCount(void){ propertyDescriptionCount_ = 0; }
 
 	/** 
-		根据类型产生一个描述实例 
+		Create a description instance based on type 
 	*/
 	static PropertyDescription* createDescription(ENTITY_PROPERTY_UID utype, 
 		const std::string& dataTypeName,
@@ -130,7 +130,7 @@ public:
 		DETAIL_TYPE detailLevel);
 	
 	/** 
-		脚本请求设置这个属性的值 
+		Script requests setting this property's value 
 	*/
 	virtual PyObject* onSetValue(PyObject* parentObj, PyObject* value);	
 
@@ -149,19 +149,19 @@ public:
 	INLINE bool hasClient(void) const;
 	
 protected:	
-	static uint32				propertyDescriptionCount_;						// 所有的属性描述的数量	
-	std::string					name_;											// 这个属性的名称
-	std::string					dataTypeName_;									// 这个属性的字符串数据类别名
-	uint32						flags_;											// 这个属性的一些标志  比如 cell_public
-	bool						isPersistent_;									// 是否是一个存储到数据库的属性
-	DataType*					dataType_;										// 这个属性的数据类别
-	bool						isIdentifier_;									// 是否是一个索引键
-	uint32						databaseLength_;								// 这个属性在数据库中的长度
-	ENTITY_PROPERTY_UID			utype_;											// 这个属性的数字类别， 用于网络上传输识别
-	std::string					defaultValStr_;									// 这个属性的默认值
-	DETAIL_TYPE					detailLevel_;									// 这个属性的lod详情级别 看common中的:属性的lod广播级别范围的定义
-	int16						aliasID_;										// 别名id， 当暴露的方法或者广播的属性总个数小于255时， 我们不使用utype而使用1字节的aliasID来传输
-	std::string					indexType_;										// 属性的索引类别，UNIQUE, INDEX，分别对应无设置、唯一索引、普通索引
+	static uint32				propertyDescriptionCount_;						// total number of property descriptions	
+	std::string					name_;											// name of this property
+	std::string					dataTypeName_;									// string data type name of this property
+	uint32						flags_;											// flags of this property, e.g. cell_public
+	bool						isPersistent_;									// whether this property is persisted to the database
+	DataType*					dataType_;										// data type of this property
+	bool						isIdentifier_;									// whether this property is an index key
+	uint32						databaseLength_;								// length of this property in the database
+	ENTITY_PROPERTY_UID			utype_;											// numeric type of this property, used for identification in network transmission
+	std::string					defaultValStr_;									// default value of this property
+	DETAIL_TYPE					detailLevel_;									// LOD detail level of this property; see the LOD broadcast level range definition for properties in common
+	int16						aliasID_;										// Alias id; when the total count of exposed methods or broadcast properties is below 255, we transmit a 1-byte aliasID instead of utype
+	std::string					indexType_;										// index type of the property: UNIQUE, INDEX correspond to unset, unique index, normal index
 };
 
 class FixedDictDescription : public PropertyDescription
@@ -182,7 +182,7 @@ public:
 	virtual ~FixedDictDescription();
 	
 	/** 
-		脚本请求设置这个属性的值 
+		Script requests setting this property's value 
 	*/
 	PyObject* onSetValue(PyObject* parentObj, PyObject* value);	
 
@@ -213,7 +213,7 @@ public:
 	virtual ~ArrayDescription();
 	
 	/** 
-		脚本请求设置这个属性的值 
+		Script requests setting this property's value 
 	*/
 	PyObject* onSetValue(PyObject* parentObj, PyObject* value);
 
@@ -242,7 +242,7 @@ public:
 	virtual ~VectorDescription();
 	
 	/** 
-		脚本请求设置这个属性的值 
+		Script requests setting this property's value 
 	*/
 	PyObject* onSetValue(PyObject* parentObj, PyObject* value);
 	
@@ -268,7 +268,7 @@ public:
 	virtual ~EntityComponentDescription();
 
 	/**
-		脚本请求设置这个属性的值
+		Script requests setting this property's value
 	*/
 	PyObject* onSetValue(PyObject* parentObj, PyObject* value);
 
@@ -281,7 +281,7 @@ public:
 	virtual PyObject* createFromStream(MemoryStream* mstream);
 
 	/**
-		获取这个属性描述在def文件中被定义的默认值
+		Get the default value defined for this property description in the def file
 	*/
 	virtual PyObject* newDefaultVal(void);
 

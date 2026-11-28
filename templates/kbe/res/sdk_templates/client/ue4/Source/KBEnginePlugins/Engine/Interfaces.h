@@ -8,8 +8,8 @@ namespace KBEngine
 {
 
 /*
-接口模块
-用于声明和实现某些回调统一接口
+Interface module
+Declares and implements unified interfaces for callbacks
 */
 class KBENGINEPLUGINS_API InterfaceConnect
 {

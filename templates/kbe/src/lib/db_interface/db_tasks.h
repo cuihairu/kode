@@ -15,7 +15,7 @@ class EntityTable;
 class EntityTables;
 
 /*
-	数据库线程任务基础类
+	Base class for database thread tasks
 */
 
 class DBTaskBase : public thread::TPTask
@@ -43,7 +43,7 @@ protected:
 };
 
 /**
-	执行一条sql语句
+	Execute a SQL statement
 */
 class DBTaskSyncTable : public DBTaskBase
 {

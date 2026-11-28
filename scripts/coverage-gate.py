@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Rust 覆盖率两档门禁(CI rust-coverage job 消费)。
+"""Two-tier Rust coverage gate (consumed by the CI rust-coverage job).
 
-口径:lcov DA 行计数(cargo-llvm-cov --lcov,已按其 ignore 规则排除
-tests/examples/benches 与 *_tests.rs)。分 crate 聚合:
+Contract: lcov DA line counts (cargo-llvm-cov --lcov, already excluding files per its ignore rules
+tests/examples/benches and *_tests.rs). Aggregate per crate:
 
-- 第一档(硬门):核心 crate kode-server / kode-kbengine / kode-python
-  行覆盖各 ≥ 98.0%,任一低于即退出码 1(job 红)。
-- 第二档(底线不动):全仓合计只报数不设门——不新增全仓 fail-under,
-  维持既有上传口径(任务书 2026-11-19 原文「全仓底线不动」)。
+- Tier 1 (hard gate): core crates kode-server / kode-kbengine / kode-python
+  Line coverage each >= 98.0%; any lower means exit code 1 (red job).
+- Tier 2 (baseline unchanged): repo-wide totals are reported only, no gate — no new repo-wide fail-under,
+  Keep the existing upload contract (task brief 2026-11-19, original text "repo-wide baseline unchanged").
 
-用法:coverage-gate.py <lcov.info 路径> [核心 crate 名 ...]
+Usage: coverage-gate.py <lcov.info path> [core crate names ...]
 """
 
 import sys
@@ -21,7 +21,7 @@ CORE_MIN_LINES = 98.0
 
 
 def parse_lcov(path):
-    """按 SF 记录聚合 DA 行命中;返回 {crate: (hit, total)} 与全仓合计。"""
+    """Aggregate DA line hits by SF record; return {crate: (hit, total)} plus the repo-wide total."""
     per = defaultdict(lambda: [0, 0])
     cur = None
     with open(path, encoding="utf-8") as fh:

@@ -30,14 +30,14 @@ public:
 	
 	void pushEntity(ENTITY_ID id);
 
-	/** 
-		某个baseapp上的space恢复了cell， 判断当前baseapp是否有相关entity需要恢复cell
+	/**
+		A space on some baseapp restored its cell; determine whether the current baseapp has entities needing cell restoration
 	*/
 	void onRestoreSpaceCellFromOtherBaseapp(COMPONENT_ID baseappID, COMPONENT_ID cellappID, 
 		SPACE_ID spaceID, ENTITY_ID spaceEntityID, ENTITY_SCRIPT_UID utype, bool destroyed);
 
-	/** 
-		是否允许进行恢复
+	/**
+		Whether recovery is allowed
 	*/
 	bool canRestore() const{ return canRestore_; }
 	void canRestore(bool v){ canRestore_ = v; }
@@ -51,7 +51,7 @@ private:
 	std::vector<RestoreData> restoreSpaces_;
 	std::vector<RestoreData> otherRestoredSpaces_;
 
-	// space创建好cell后广播给其他baseapp
+	// Broadcast to other baseapps once the space has created its cell
 	bool broadcastOtherBaseapps_;
 
 	uint64 tickReport_;

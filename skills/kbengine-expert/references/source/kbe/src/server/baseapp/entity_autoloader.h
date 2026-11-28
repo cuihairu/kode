@@ -19,8 +19,8 @@ public:
 	void pInitProgressHandler(InitProgressHandler* p)
 		{ pInitProgressHandler_ = p; }
 
-	/** 网络接口
-		数据库中查询的自动entity加载信息返回
+	/** Network interface
+		Returns the auto entity-load info queried from the database
 	*/
 	void onEntityAutoLoadCBFromDBMgr(Network::Channel* pChannel, MemoryStream& s);
 
@@ -30,7 +30,7 @@ private:
 
 	std::vector< std::vector<ENTITY_SCRIPT_UID> > entityTypes_;
 
-	// 每次取查询结果集的区段
+	// Fetch a segment of the query result set each time
 	ENTITY_ID start_;
 	ENTITY_ID end_;
 

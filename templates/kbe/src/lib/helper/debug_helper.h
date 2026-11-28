@@ -24,7 +24,7 @@ namespace Network{
 }
 
 /** 
-	支持uft-8编码字符串输出 
+	Supports outputting UTF-8 encoded strings 
 */
 void vutf8printf(FILE *out, const char *str, va_list* ap);
 void utf8printf(FILE *out, const char *str, ...);
@@ -161,7 +161,7 @@ public:
 	void shouldWriteToSyslog(bool v = true);
 
 	/** 
-		同步日志到logger
+		Sync logs to the logger
 	*/
 	void sync();
 
@@ -195,8 +195,8 @@ private:
 
 	uint64 loseLoggerTime_;
 
-	// 记录下主线程ID，用于判断是否是子线程输出日志
-	// 当子线程输出日志时，对相关日志进行缓存到主线程时再同步给logger
+	// Record the main thread ID, used to tell whether a log line comes from a child thread
+	// When a child thread logs, buffer the related logs and sync them to the logger once back on the main thread
 #if KBE_PLATFORM == PLATFORM_WIN32
 	DWORD mainThreadID_;
 #else
@@ -208,22 +208,22 @@ private:
 };
 
 /*---------------------------------------------------------------------------------
-	调试信息输出接口
+	Debug message output interface
 ---------------------------------------------------------------------------------*/
-#define SCRIPT_INFO_MSG(m)				DebugHelper::getSingleton().script_info_msg((m))							// 输出info信息
-#define SCRIPT_ERROR_MSG(m)				DebugHelper::getSingleton().script_error_msg((m))							// 输出错误信息
+#define SCRIPT_INFO_MSG(m)				DebugHelper::getSingleton().script_info_msg((m))							// Output an info message
+#define SCRIPT_ERROR_MSG(m)				DebugHelper::getSingleton().script_error_msg((m))							// Output an error message
 
-#define PRINT_MSG(m)					DebugHelper::getSingleton().print_msg((m))									// 输出任何信息
-#define ERROR_MSG(m)					DebugHelper::getSingleton().error_msg((m))									// 输出一个错误
-#define DEBUG_MSG(m)					DebugHelper::getSingleton().debug_msg((m))									// 输出一个debug信息
-#define INFO_MSG(m)						DebugHelper::getSingleton().info_msg((m))									// 输出一个info信息
-#define WARNING_MSG(m)					DebugHelper::getSingleton().warning_msg((m))								// 输出一个警告信息
+#define PRINT_MSG(m)					DebugHelper::getSingleton().print_msg((m))									// Output any message
+#define ERROR_MSG(m)					DebugHelper::getSingleton().error_msg((m))									// Output an error
+#define DEBUG_MSG(m)					DebugHelper::getSingleton().debug_msg((m))									// Output a debug message
+#define INFO_MSG(m)						DebugHelper::getSingleton().info_msg((m))									// Output an info message
+#define WARNING_MSG(m)					DebugHelper::getSingleton().warning_msg((m))								// Output a warning message
 #define CRITICAL_MSG(m)					DebugHelper::getSingleton().setFile(__FUNCTION__, \
 										__FILE__, __LINE__); \
 										DebugHelper::getSingleton().critical_msg((m))
 
 /*---------------------------------------------------------------------------------
-	调试宏
+	Debug macros
 ---------------------------------------------------------------------------------*/
 #ifdef KBE_USE_ASSERTS
 void myassert(const char* exp, const char * func, const char * file, unsigned int line);

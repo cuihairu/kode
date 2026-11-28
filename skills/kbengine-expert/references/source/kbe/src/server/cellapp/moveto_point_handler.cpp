@@ -89,7 +89,7 @@ bool MoveToPointHandler::requestMoveOver(const Position3D& oldPos)
 		if(pController_->pEntity())
 			pController_->pEntity()->onMoveOver(pController_->id(), layer_, oldPos, pyuserarg_);
 
-		// 如果在onMoveOver中调用cancelController（id）会导致MoveController析构导致pController_为NULL
+		// Calling cancelController(id) inside onMoveOver destroys the MoveController and leaves pController_ NULL
 		pController_->destroy();
 	}
 
@@ -125,7 +125,7 @@ bool MoveToPointHandler::update()
 
 		if (distance_ > 0.0f)
 		{
-			// 单位化向量
+			// Normalize the vector
 			KBEVec3Normalize(&movement, &movement); 
 				
 			if(dist_len > distance_)
@@ -146,15 +146,15 @@ bool MoveToPointHandler::update()
 	}
 	else
 	{
-		// 单位化向量
+		// Normalize the vector
 		KBEVec3Normalize(&movement, &movement); 
 
-		// 移动位置
+		// Move the position
 		movement *= velocity_;
 		currpos += movement;
 	}
 	
-	// 是否需要改变面向
+	// Whether the facing needs to change
 	if (faceMovement_)
 	{
 		if (movement.x != 0.f || movement.z != 0.f)
@@ -164,19 +164,19 @@ bool MoveToPointHandler::update()
 			direction.pitch(movement.pitch());
 	}
 	
-	// 设置entity的新位置和面向
+	// Set the entity's new position and facing
 	if(!isDestroyed_)
 		pEntity->setPositionAndDirection(currpos, direction);
 
-	// 非navigate都不能确定其在地面上
+	// For anything other than navigate we cannot tell whether it is on the ground
 	if(!isDestroyed_)
 		pEntity->isOnGround(isOnGround());
 
-	// 通知脚本
+	// Notify the script
 	if(!isDestroyed_)
 		pEntity->onMove(pController_->id(), layer_, currpos_backup, pyuserarg_);
 
-	// 如果在onMove过程中被停止，又或者达到目的地了，则直接销毁并返回false
+	// If stopped during onMove, or the destination has been reached, destroy it immediately and return false
 	if (isDestroyed_ || 
 		(!ret && requestMoveOver(currpos_backup)))
 	{

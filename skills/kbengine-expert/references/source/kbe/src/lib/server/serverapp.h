@@ -105,8 +105,8 @@ public:
 	virtual void onShutdown(bool first);
 	virtual void onShutdownEnd();
 
-	/** 网络接口
-		请求查看watcher
+	/** Network interface
+		Request to view a watcher
 	*/
 	void queryWatcher(Network::Channel* pChannel, MemoryStream& s);
 
@@ -115,9 +115,9 @@ public:
 	COMPONENT_ORDER globalOrder() const { return startGlobalOrder_; }
 	COMPONENT_ORDER groupOrder() const { return startGroupOrder_; }
 
-	/** 网络接口
-		注册一个新激活的baseapp或者cellapp或者dbmgr
-		通常是一个新的app被启动了， 它需要向某些组件注册自己。
+	/** Network interface
+		Register a newly activated baseapp, cellapp or dbmgr
+		Usually a new app has started and it needs to register itself with some components.
 	*/
 	virtual void onRegisterNewApp(Network::Channel* pChannel, 
 							int32 uid, 
@@ -125,39 +125,40 @@ public:
 							COMPONENT_TYPE componentType, COMPONENT_ID componentID, COMPONENT_ORDER globalorderID, COMPONENT_ORDER grouporderID,
 							uint32 intaddr, uint16 intport, uint32 extaddr, uint16 extport, std::string& extaddrEx);
 
-	/** 网络接口
-		某个app向本app告知处于活动状态。
+	/** Network interface
+		An app informs this app that it is active.
 	*/
 	void onAppActiveTick(Network::Channel* pChannel, COMPONENT_TYPE componentType, COMPONENT_ID componentID);
 	
-	/** 网络接口
-		请求断开服务器的连接
+	/** Network interface
+		Request to disconnect from the server
 	*/
 	virtual void reqClose(Network::Channel* pChannel);
 
-	/** 网络接口
-		某个app请求查看该app
+	/** Network interface
+		An app requests to view that app
 	*/
 	virtual void lookApp(Network::Channel* pChannel);
 
-	/** 网络接口
-		请求关闭服务器
+	/** Network interface
+		Request to shut down the server
 	*/
 	virtual void reqCloseServer(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		某个app请求查看该app负载状态， 通常是console请求查看
+	/** Network interface
+		An app requests the load status of that app, usually a console request
 	*/
 	virtual void queryLoad(Network::Channel* pChannel);
 
-	/** 网络接口
-		请求关闭服务器
+	/** Network interface
+		Request to shut down the server
 	*/
 	void reqKillServer(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		客户端与服务端第一次建立交互, 客户端发送自己的版本号与通讯密钥等信息
-		给服务端， 服务端返回是否握手成功
+	/** Network interface
+		The client and server first interact with each other; the client sends its
+		version number and communication key etc. to the server, and the server
+		returns whether the handshake succeeded
 	*/
 	virtual void hello(Network::Channel* pChannel, MemoryStream& s);
 	virtual void onHello(Network::Channel* pChannel, 
@@ -165,36 +166,36 @@ public:
 		const std::string& scriptVerInfo, 
 		const std::string& encryptedKey);
 
-	// 引擎版本不匹配
+	// Engine version mismatch
 	virtual void onVersionNotMatch(Network::Channel* pChannel);
 
-	// 引擎脚本层版本不匹配
+	// Engine script layer version mismatch
 	virtual void onScriptVersionNotMatch(Network::Channel* pChannel);
 
-	/** 网络接口
-		console请求开始profile
+	/** Network interface
+		console requests to start a profile
 	*/
 	void startProfile(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 	virtual void startProfile_(Network::Channel* pChannel, std::string profileName, int8 profileType, uint32 timelen);
 		
 protected:
 	COMPONENT_TYPE											componentType_;
-	COMPONENT_ID											componentID_;									// 本组件的ID
+	COMPONENT_ID											componentID_;									// The ID of this component
 
 	Network::EventDispatcher& 								dispatcher_;	
 	Network::NetworkInterface&								networkInterface_;
 	
 	Timers													timers_;
 
-	// app启动顺序， global为全局(如dbmgr，cellapp的顺序)启动顺序， 
-	// group为组启动顺序(如:所有baseapp为一组)
+	// App start order: global is the global start order (e.g. the order of dbmgr, cellapp),
+	// group is the group start order (e.g. all baseapps form one group)
 	COMPONENT_ORDER											startGlobalOrder_;
 	COMPONENT_ORDER											startGroupOrder_;
 
 	Shutdowner*												pShutdowner_;
 	ComponentActiveReportHandler*							pActiveTimerHandle_;
 
-	// 线程池
+	// Thread pool
 	thread::ThreadPool										threadPool_;	
 };
 

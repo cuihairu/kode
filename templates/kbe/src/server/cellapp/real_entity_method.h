@@ -28,7 +28,7 @@ class PropertyDescription;
 
 class RealEntityMethod : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass this to fill in some Python operations in the derived class */
 	INSTANCE_SCRIPT_HREADER(RealEntityMethod, script::ScriptObject)
 public:
 	RealEntityMethod(PropertyDescription* pComponentPropertyDescription, MethodDescription* methodDescription,
@@ -52,8 +52,8 @@ public:
 	PyObject* callmethod(PyObject* args, PyObject* kwds);
 
 protected:
-	PropertyDescription*					pComponentPropertyDescription_;		// 是否是一个组件中的方法
-	MethodDescription*						methodDescription_;					// 这个方法的描述
+	PropertyDescription*					pComponentPropertyDescription_;		// Whether this is a method of a component
+	MethodDescription*						methodDescription_;					// Description of this method
 
 	ENTITY_ID								ghostEntityID_;						// ghostEntityID_
 	COMPONENT_ID							realCell_;

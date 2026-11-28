@@ -7,7 +7,7 @@ from pycommon import Machines, Define
 
 class MachinesMgr(object):
 	"""
-	machines管理（缓冲）器
+	machines management (buffer)
 	"""
 	instance = None
 	
@@ -24,13 +24,13 @@ class MachinesMgr(object):
 		self.interfaces_groups = {} # { machineID : [ComponentInfo, ...], ...}
 		self.machines = []
 		
-		# 是否已经初始化过缓冲区
-		# 用于当 settings.USE_MACHINES_BUFFER == True 时
+		# Whether the buffer has been initialized
+		# Used when settings.USE_MACHINES_BUFFER == True
 		self.inited = False
 		
-		# 最后一次查询的时间
-		# 在settings.USE_MACHINES_BUFFER == False时，用于避免外部代码在同一时间多次query all interfaces；
-		# 在settings.USE_MACHINES_BUFFER == True时，用于子线程判断停止query all interfaces的时机。
+		# Time of the last query
+		# When settings.USE_MACHINES_BUFFER == False, prevents external code from querying all interfaces multiple times at the same time;
+		# When settings.USE_MACHINES_BUFFER == True, used by the sub-thread to decide when to stop querying all interfaces.
 		self.lastQueryTime = 0.0
 	
 	def __delete__(self):
@@ -45,29 +45,29 @@ class MachinesMgr(object):
 		
 		self.machineInst.queryAllInterfaces(hosts, 0, settings.MACHINES_QUERY_WAIT_TIME)
 		
-		# 虽然处于多线程中，但由于是类似于指针直接赋值
-		# 所以即使异步了，主线程取的值也不会存在错乱的问题
+		# Although in multiple threads, since it is similar to a direct pointer assignment
+		# the value read by the main thread will not be confused even if it is asynchronous.
 		self.interfaces_groups = self.machineInst.interfaces_groups
 		self.machines = self.machineInst.machines
 		self.machineInst.reset()
 	
 	def startThread(self):
 		"""
-		开启线程
+		Start thread
 		"""
 		self.thread = threading.Thread(None, self.threadRun, "MachinesDetecter")
 		self.thread.start()
 	
 	def threadRun(self):
 		"""
-		子线程定时获取数据
+		Sub-thread periodically fetches data
 		"""
 		use_buffer = settings.USE_MACHINES_BUFFER
-		while use_buffer and settings.USE_MACHINES_BUFFER and time.time() - self.lastQueryTime < settings.STOP_BUFFER_TIME:  # 动态更新需要
+		while use_buffer and settings.USE_MACHINES_BUFFER and time.time() - self.lastQueryTime < settings.STOP_BUFFER_TIME:  # Needed for dynamic updates
 			self.queryAllDatas()
 			self.inited = True
 			
-			# 每更新一次后休眠一段时间
+			# Sleep for a while after each update
 			time.sleep(settings.MACHINES_BUFFER_FLUSH_TIME)
 		
 		print("MachinesMgr::threadRun(), over! old %s, new %s, last query: %s" % (use_buffer, settings.USE_MACHINES_BUFFER, time.time() - self.lastQueryTime))
@@ -111,18 +111,18 @@ class MachinesMgr(object):
 	
 	def queryMachines(self):
 		"""
-		获取所有machines数据
+		Get data for all machines
 		"""
 		self.checkAndQueryInterfaces()
 		return self.machines
 
 	def hasMachine(self, machineHost):
 		"""
-		判断是否存在特定的machine(机器)
+		Determine whether a specific machine (host) exists
 		"""
 		self.checkAndQueryInterfaces()
 
-		# 先引用再使用，以避免此过程中self.machines引用被修改
+		# Reference first, then use, to avoid the self.machines reference being modified in between
 		ms = self.machines
 		for info in ms:
 			if info.intaddr == machineHost:
@@ -131,16 +131,16 @@ class MachinesMgr(object):
 		
 	def makeGUS(self, componentType):
 		"""
-		生成一个相对唯一的gus（非全局唯一）
+		Generate a relatively unique gus (not globally unique)
 		"""
 		return self.machineInst.makeGUS(componentType)
 	
 	def makeCID(self, componentType):
 		"""
-		生成相对唯一的cid（非全局唯一）
+		Generate a relatively unique cid (not globally unique)
 		"""
 		return self.machineInst.makeCID(componentType)
 
-# 全局变量
+# Global variables
 machinesmgr = MachinesMgr()
 

@@ -117,7 +117,7 @@ public:
 	virtual void onServerClosed();
 
 	/**
-		设置脚本输出类型前缀
+		Sets the script output type prefix
 	*/
 	static PyObject* __py_setScriptLogType(PyObject* self, PyObject* args);
 
@@ -128,49 +128,49 @@ public:
 		const std::string& scriptVerInfo, const std::string& protocolMD5, 
 		const std::string& entityDefMD5, COMPONENT_TYPE componentType);
 
-	/** 网络接口
-		和服务端的版本不匹配
+	/** Network interface
+		The server version does not match
 	*/
 	virtual void onVersionNotMatch(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		和服务端的脚本层版本不匹配
+	/** Network interface
+		The server's script layer version does not match
 	*/
 	virtual void onScriptVersionNotMatch(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-	   登录成功
-	   @ip: 服务器ip地址
-	   @port: 服务器端口
+	/** Network interface
+	   Login succeeded
+	   @ip: the server's ip address
+	   @port: the server's port
 	*/
 	virtual void onLoginSuccessfully(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-	   登录失败回调
-	   @failedcode: 失败返回码 NETWORK_ERR_SRV_NO_READY:服务器没有准备好, 
-									NETWORK_ERR_SRV_OVERLOAD:服务器负载过重, 
-									NETWORK_ERR_NAME_PASSWORD:用户名或者密码不正确
+	/** Network interface
+	   Login failure callback
+	   @failedcode: the returned failure code NETWORK_ERR_SRV_NO_READY: the server is not ready,
+									NETWORK_ERR_SRV_OVERLOAD: the server is overloaded,
+									NETWORK_ERR_NAME_PASSWORD: the account name or password is incorrect
 	*/
 	virtual void onLoginFailed(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-	   登录失败回调
-	   @failedcode: 失败返回码 NETWORK_ERR_SRV_NO_READY:服务器没有准备好, 
-									NETWORK_ERR_ILLEGAL_LOGIN:非法登录, 
-									NETWORK_ERR_NAME_PASSWORD:用户名或者密码不正确
+	/** Network interface
+	   Login failure callback
+	   @failedcode: the returned failure code NETWORK_ERR_SRV_NO_READY: the server is not ready,
+									NETWORK_ERR_ILLEGAL_LOGIN: illegal login,
+									NETWORK_ERR_NAME_PASSWORD: the account name or password is incorrect
 	*/
 	virtual void onLoginBaseappFailed(Network::Channel * pChannel, SERVER_ERROR_CODE failedcode);
 	virtual void onReloginBaseappFailed(Network::Channel * pChannel, SERVER_ERROR_CODE failedcode);
 
-	/** 网络接口
-	   重登陆baseapp成功
+	/** Network interface
+	   Re-login to the baseapp succeeded
 	*/
 	virtual void onReloginBaseappSuccessfully(Network::Channel * pChannel, MemoryStream& s);
 
 	virtual void onTargetChanged();
 
-	/** 
-		服务端添加了某个space的几何映射
+	/**
+		The server added a geometry mapping for some space
 	*/
 	virtual void onAddSpaceGeometryMapping(SPACE_ID spaceID, std::string& respath);
 
@@ -205,27 +205,27 @@ public:
 	}
 
 	/**
-		通过相对路径获取资源的全路径
+		Gets the full path of a resource from its relative path
 	*/
 	static PyObject* __py_getResFullPath(PyObject* self, PyObject* args);
 
 	/**
-		通过相对路径判断资源是否存在
+		Checks whether a resource exists from its relative path
 	*/
 	static PyObject* __py_hasRes(PyObject* self, PyObject* args);
 
 	/**
-		open文件
+		Opens a file
 	*/
 	static PyObject* __py_kbeOpen(PyObject* self, PyObject* args);
 
 	/**
-		列出目录下所有文件
+		Lists all files in a directory
 	*/
 	static PyObject* __py_listPathRes(PyObject* self, PyObject* args);
 
 	/**
-		匹配相对路径获得全路径
+		Matches a relative path to obtain the full path
 	*/
 	static PyObject* __py_matchPath(PyObject* self, PyObject* args);
 
@@ -237,7 +237,7 @@ protected:
 
 	COMPONENT_TYPE											componentType_;
 
-	// 本组件的ID
+	// The ID of this component
 	COMPONENT_ID											componentID_;									
 
 	Network::EventDispatcher& 								dispatcher_;
@@ -247,7 +247,7 @@ protected:
 	Network::TCPPacketReceiver*								pTCPPacketReceiver_;
 	Network::BlowfishFilter*								pBlowfishFilter_;
 
-	// 线程池
+	// Thread pool
 	thread::ThreadPool										threadPool_;
 
 	PyObjectPtr												entryScript_;

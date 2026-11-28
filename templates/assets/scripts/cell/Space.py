@@ -4,7 +4,7 @@ import KodeHotReload
 from KBEDebug import *
 
 
-# 迷你 ARPG 刷怪表:(实体类型, 出生点偏移);AI 状态机见 Monster(DEMO-GAME-002 扩展)
+# Mini ARPG spawn table: (entity type, spawn point offset); the AI state machine lives in Monster (DEMO-GAME-002 extension)
 DEMO_SPAWNS = (
 	("Monster", (10.0, 0.0, 10.0)),
 	("Monster", (-10.0, 0.0, 10.0)),
@@ -28,14 +28,14 @@ class Space(KBEngine.Entity):
 	def __init__(self):
 		KBEngine.Entity.__init__(self)
 		INFO_MSG("Space cell[%i] created in spaceID=%i, spawn deferred to timer..." % (self.id, self.spaceID))
-		# 引擎坑:在空间型实体 initializeScript 流程内(onCreateCellEntityInNewSpace
-		# → initializeScript → __init__)直接嵌套 KBEngine.createEntity 会段错误
-		# cellapp(EntityDef context 状态被嵌套创建破坏);故延迟到 onTimer 再刷怪。
+		# Engine pitfall: nested inside a space entity's initializeScript flow (onCreateCellEntityInNewSpace
+		# → initializeScript → __init__), calling KBEngine.createEntity directly segfaults
+		# the cellapp (the EntityDef context state is corrupted by the nested creation); so spawning is deferred to onTimer.
 		self.monsterIds = []
 		self.addTimer(0.1, 0, TIMER_ID_SPAWN)
 		self.addTimer(SPAWN_TOPUP_SECS, SPAWN_TOPUP_SECS, TIMER_ID_TOPUP)
-		# 热更接收器心跳:怪物全灭后 cellapp 无 Python 活动,主循环握 GIL
-		# 会饿死 HTTP 守护线程;常驻 Space 实体提供周期性窗口(KodeHotReload 契约)
+		# Hot-reload receiver heartbeat: once all monsters are dead the cellapp has no Python activity and the main loop holds the GIL,
+		# starving the HTTP daemon thread; the persistent Space entity provides a periodic window (KodeHotReload contract)
 		KodeHotReload.ensure_heartbeat(self)
 
 	def onTimer(self, timerID, userArg):
@@ -60,7 +60,7 @@ class Space(KBEngine.Entity):
 		evidenceLog(msg)
 
 	def _topupMonsters(self):
-		"""刷怪表差集补怪:槽位实体已销毁即原点重生(023 战斗回路保活)。"""
+		"""Spawn from the spawn-table diff: a slot whose entity has been destroyed respawns at its origin point (023 combat-loop keep-alive)."""
 		respawned = []
 		for idx, (entityType, offset) in enumerate(DEMO_SPAWNS):
 			mid = self.monsterIds[idx] if idx < len(self.monsterIds) else 0
@@ -79,13 +79,13 @@ class Space(KBEngine.Entity):
 	def onEnterSpace(self):
 		"""
 		KBEngine method.
-		进入空间(空间型实体的 cell 建立即进入;钩子无参)
+		Enter the space (a space entity enters as soon as its cell is built; the hook takes no arguments)
 		"""
 		DEBUG_MSG("Space cell[%i].onEnterSpace: spaceID=%i" % (self.id, self.spaceID))
 
 	def onLeaveSpace(self):
 		"""
 		KBEngine method.
-		离开空间(钩子无参)
+		Leave the space (the hook takes no arguments)
 		"""
 		DEBUG_MSG("Space cell[%i].onLeaveSpace" % self.id)

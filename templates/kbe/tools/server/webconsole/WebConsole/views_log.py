@@ -38,7 +38,7 @@ def connect(request):
 		}
 		return render(request, html_template, context)
 
-	#获取进程选中状态
+	#Get process selection state
 	components_checks = [0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 	components_checks2 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 	baseapp_check = POST.get("baseapp_check")
@@ -74,7 +74,7 @@ def connect(request):
 
 	# if len(components_checks)<=1:components_checks[].append(Define.COMPONENT_END_TYPE)
 
-	#获取log类型
+	#Get log type
 	CRITICAL_check = 0
 	DEBUG_check = 0
 	ERROR_check = 0
@@ -146,7 +146,7 @@ def connect(request):
 		S_WARN_check = 1
 		WARNING_check = 1
 
-	#自定义搜索
+	#Custom search
 	globalOrder = POST.get("globalOrder")
 	groupOrder = POST.get("groupOrder")
 	searchDate = POST.get("searchDate")
@@ -215,7 +215,7 @@ def pull_log(request):
 		return HttpResponse(json.dumps(message))
 		# return render(request, html_template, context)
 
-	#获取进程选中状态
+	#Get process selection state
 	components_checks = [0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 	components_checks2 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 	baseapp_check = POST.get("baseapp_check")
@@ -251,7 +251,7 @@ def pull_log(request):
 
 	# if len(components_checks)<=1:components_checks[].append(Define.COMPONENT_END_TYPE)
 
-	#获取log类型
+	#Get log type
 	CRITICAL_check = 0
 	DEBUG_check = 0
 	ERROR_check = 0
@@ -323,7 +323,7 @@ def pull_log(request):
 		S_WARN_check = 1
 		WARNING_check = 1
 
-	#自定义搜索
+	#Custom search
 	globalOrder = POST.get("globalOrder")
 	groupOrder = POST.get("groupOrder")
 	searchDate = POST.get("searchDate")
@@ -366,7 +366,7 @@ from dwebsocket.decorators import accept_websocket
 
 class LogWatch(object):
 	"""
-	日志输出
+	Log output
 	"""
 	def __init__(self,wsInst, extaddr, extport, uid, components_check, logtype, globalOrder, groupOrder, searchDate, keystr):
 		self.wsInst = wsInst
@@ -419,7 +419,7 @@ def process_cmd( request ):
 	extport = int(GET["extport"])
 	uid = int(GET["uid"])
 
-	#获取进程选中状态
+	#Get process selection state
 	components_check = [0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 	components_check2 = [0,0,0,0,0,0,0,0,0,0,0,0,0,0]
 	baseapp_check = GET["baseapp_check"]
@@ -441,7 +441,7 @@ def process_cmd( request ):
 
 	logtype = int(GET["logtype"])
 
-	#自定义搜索
+	#Custom search
 	globalOrder = GET["globalOrder"]
 	groupOrder = GET["groupOrder"]
 	if globalOrder == "" or globalOrder == None:

@@ -245,7 +245,7 @@ RESTART_RECV:
 					isContinue = true;
 				}while(bhandler.pCurrPacket()->length() > 0);
 
-				// 防止接收到的数据不是想要的数据
+				// Guard against receiving unwanted data
 				if(findComponentType == args.componentType)
 				{
 					//ifind++;
@@ -570,7 +570,7 @@ void CguiconsoleDlg::commitPythonCommand(CString strCommand)
 	CString strCommand1 = strCommand;
 
 	/*
-	// 对普通的输入加入print 让服务器回显信息
+	// Wrap ordinary input in print so the server echoes the result
     if((strCommand.Find(L"=")) == -1 &&
 		(strCommand.Find(L"print(")) == -1 &&
 		(strCommand.Find(L"import ")) == -1 &&
@@ -1186,7 +1186,7 @@ void CguiconsoleDlg::OnNMRClickTree1(NMHDR *pNMHDR, LRESULT *pResult)
     CMenu* pPopup = menu.GetSubMenu(0);
 
 	CPoint point;
-	GetCursorPos(&point); //鼠标位置
+	GetCursorPos(&point); //Mouse position
     pPopup->TrackPopupMenu(TPM_LEFTALIGN | TPM_RIGHTBUTTON, point.x, point.y, this);
 }
 
@@ -1570,7 +1570,7 @@ void CguiconsoleDlg::OnNMClickTree1(NMHDR *pNMHDR, LRESULT *pResult)
 
 	bool changeToChecked = false;
 
-	// 复选框被选中就连接否则断开连接
+	// Connect when the checkbox is checked; disconnect otherwise
 	if(TVHT_ONITEMSTATEICON & hittestInfo.flags)
 	{
 		m_tree.SelectItem(hItem);
@@ -1686,14 +1686,14 @@ void CguiconsoleDlg::OnToolBar_StartServer()
 		if(!bhandler.broadcast())
 		{
 			ERROR_MSG("CguiconsoleDlg::OnToolBar_StartServer: broadcast error!\n");
-			//::AfxMessageBox(L"不能发送服务器启动包。");
+			//::AfxMessageBox(L"Cannot send the server start packet.");
 			break;
 		}
 
 		if(!bhandler.receive(NULL, 0, 1000000))
 		{
 			ERROR_MSG("CguiconsoleDlg::OnToolBar_StartServer: recv error!\n");
-			//::AfxMessageBox(L"接收服务器启动包错误。");
+			//::AfxMessageBox(L"Error receiving the server start packet.");
 			break;
 		}
 
@@ -1754,14 +1754,14 @@ void CguiconsoleDlg::OnToolBar_StopServer()
 		if(!bhandler.broadcast())
 		{
 			ERROR_MSG("CguiconsoleDlg::OnToolBar_StartServer: broadcast error!\n");
-			//::AfxMessageBox(L"不能发送服务器启动包。");
+			//::AfxMessageBox(L"Cannot send the server start packet.");
 			break;
 		}
 
 		if(!bhandler.receive(NULL, 0, 3000000))
 		{
 			ERROR_MSG("CguiconsoleDlg::OnToolBar_StartServer: recv error!\n");
-			//::AfxMessageBox(L"接收服务器启动包错误。");
+			//::AfxMessageBox(L"Error receiving the server start packet.");
 			break;
 		}
 

@@ -27,7 +27,9 @@ class ProxyForwarder;
 
 class Proxy : public Entity
 {
-	/** 子类化将一些py操作填充进派生类 */
+	/** 
+		Subclassing: fill some py operations into the derived class.
+	*/
 	BASE_SCRIPT_HREADER(Proxy, Entity)
 
 public:
@@ -41,14 +43,14 @@ public:
 	bool pushBundle(Network::Bundle* pBundle);
 
 	/**
-		向witness客户端推送一条消息
+		Push a message to the witness client
 	*/
 	bool sendToClient(const Network::MessageHandler& msgHandler, Network::Bundle* pBundle);
 	bool sendToClient(Network::Bundle* pBundle, bool immediately = false);
 	bool sendToClient(bool expectData = true);
 
-	/** 
-		脚本请求获取连接的rtt值
+	/**
+		The script asks for the connection's rtt value
 	*/
 	double getRoundTripTime() const;
 	DECLARE_PY_GET_MOTHOD(pyGetRoundTripTime);
@@ -59,68 +61,71 @@ public:
 	double getTimeSinceHeardFromClient() const;
 	DECLARE_PY_GET_MOTHOD(pyGetTimeSinceHeardFromClient);
 
-	/** 
-		脚本请求获取是否有client绑定到proxy上
+	/**
+		The script asks whether a client is bound to the proxy
 	*/
 	bool hasClient() const;
 	DECLARE_PY_GET_MOTHOD(pyHasClient);
 
-	/** 
-		脚本请求获取client地址
+	/**
+		Script requests the client address
 	*/
 	DECLARE_PY_GET_MOTHOD(pyClientAddr);
 
-	/** 
-		实体是否可用
+	/**
+		Whether the entity is enabled
 	*/
 	INLINE bool clientEnabled() const;
 	DECLARE_PY_GET_MOTHOD(pyGetClientEnabled);
 
 	/**
-		这个entity被激活了, 在客户端初始化好对应的entity后， 这个方法被调用
+		This entity has been enabled; the method is called after the client
+		finishes initializing the corresponding entity
 	*/
 	void onClientEnabled(void);
 	
 	/**
-		一个数据下载任务完成
+		A data download task completed
 	*/
 	void onStreamComplete(int16 id, bool success);
 
 	/**
-		登陆尝试， 当正常的登陆失败之后， 调用这个接口再进行尝试 
+		A logon attempt; when the normal logon failed, this interface is
+		invoked for another try
 	*/
 	int32 onLogOnAttempt(const char* addr, uint32 port, const char* password);
 	
 	/**
-		初始化客户端proxy的属性
+		Initialize the client proxy's properties
 	*/
 	void initClientBasePropertys();
 	void initClientCellPropertys();
 
-	/** 
-		当察觉这个entity对应的客户端socket断开时被调用 
+	/**
+		Called when the client socket tied to this entity is detected as
+		disconnected
 	*/
 	void onClientDeath(void);
 	
-	/** 网络接口
-		当客户端所关联的这个entity的cell被创建时，被调用 
+	/** Network interface
+		Called when the cell of the entity this client is tied to is created
 	*/
 	void onClientGetCell(Network::Channel* pChannel, COMPONENT_ID componentID);
 
 	/**
-		获取前端类别
+		Get the front-end type
 	*/
 	INLINE COMPONENT_CLIENT_TYPE getClientType() const;
 	INLINE void setClientType(COMPONENT_CLIENT_TYPE ctype);
 	DECLARE_PY_MOTHOD_ARG0(pyGetClientType);
 
 	/**
-		断开客户端连接
+		Disconnect the client
 	*/
 	DECLARE_PY_MOTHOD_ARG0(pyDisconnect);
 
 	/**
-		获取前端附带数据
+		Get the front-end attached data
 	*/
 	INLINE const std::string& getLoginDatas();
 	INLINE void setLoginDatas(const std::string& datas);
@@ -131,13 +136,14 @@ public:
 	DECLARE_PY_MOTHOD_ARG0(pyGetClientDatas);
 
 	/**
-		每个proxy创建之后都会由系统产生一个uuid， 提供前端重登陆时用作身份识别
+		Every proxy gets a system-generated uuid after creation, used by the
+		front end for identification on re-login
 	*/
 	INLINE uint64 rndUUID() const;
 	INLINE void rndUUID(uint64 uid);
 
-	/** 
-		将其自身所关联的客户端转给另一个proxy去关联 
+	/**
+		Hand the client tied to this proxy over to another proxy
 	*/
 	void giveClientTo(Proxy* proxy);
 	void onGiveClientTo(Network::Channel* lpChannel);
@@ -145,31 +151,31 @@ public:
 	DECLARE_PY_MOTHOD_ARG1(pyGiveClientTo, PyObject_ptr);
 
 	/**
-		文件流数据下载
+		File stream data download
 	*/
 	static PyObject* __py_pyStreamFileToClient(PyObject* self, PyObject* args);
 	int16 streamFileToClient(PyObjectPtr objptr, 
 		const std::string& descr = "", int16 id = -1);
 
 	/**
-		字符串流数据下载
+		String stream data download
 	*/
 	static PyObject* __py_pyStreamStringToClient(PyObject* self, PyObject* args);
 	int16 streamStringToClient(PyObjectPtr objptr, 
 		const std::string& descr = "", int16 id = -1);
 
 	/**
-		绑定了witness
+		A witness has been bound
 	*/
 	void onGetWitness();
 
 	/**
-		将客户端从服务器踢出
+		Kick the client off the server
 	*/
 	void kick();
 
 	/**
-		获得这个proxy的客户端连接对象
+		Get this proxy's client connection object
 	*/
 	Network::Channel* pChannel();
 
@@ -180,20 +186,20 @@ protected:
 
 	bool clientEnabled_;
 
-	// 限制客户端每秒所能使用的带宽
+	// Bandwidth per second allowed for the client
 	int32 bandwidthPerSecond_;
 
-	// 通信加密key 默认blowfish
+	// Communication encryption key, blowfish by default
 	std::string encryptionKey;
 
 	ProxyForwarder* pProxyForwarder_;
 
 	COMPONENT_CLIENT_TYPE clientComponentType_;
 
-	// 登陆时附带的datas数据（不存档）
+	// Datas attached at login (not persisted)
 	std::string loginDatas_;
 
-	// 注册时附带的datas数据（永久存档）
+	// Datas attached at registration (persisted permanently)
 	std::string createDatas_;
 };
 

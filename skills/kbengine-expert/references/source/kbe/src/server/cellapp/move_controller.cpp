@@ -65,7 +65,7 @@ void MoveController::destroy()
 {
 	Controller::destroy();
 
-	// 既然自己要销毁了，那么与自己相联的updatable也应该停止了
+	// Since we are being destroyed, associated updatables should stop too
 	if (pMoveToPointHandler_)
 	{
 		pMoveToPointHandler_->destroy();

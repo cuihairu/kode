@@ -20,7 +20,7 @@ class EventDispatcher;
 }
 
 /*
-	登录到服务器检测成功， 但还没有进入到游戏世界时， 需要将账号缓存一下便于后续处理
+	When login validation succeeds but the account has not yet entered the game world, cache the account for subsequent processing
 */
 class PendingLoginMgr : public Task
 {

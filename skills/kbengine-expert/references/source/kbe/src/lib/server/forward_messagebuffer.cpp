@@ -79,7 +79,7 @@ bool ForwardComponent_MessageBuffer::process()
 		if(cinfos == NULL || cinfos->pChannel == NULL)
 			return true;
 
-		// 如果是mgr类组件需要判断是否已经初始化完成
+		// For mgr-class components, check whether initialization has finished
 		if(g_componentType == CELLAPPMGR_TYPE || g_componentType == BASEAPPMGR_TYPE)
 		{
 			if(cinfos->state != COMPONENT_STATE_RUN)
@@ -195,7 +195,7 @@ bool ForwardAnywhere_MessageBuffer::process()
 		Components::COMPONENTS::iterator ctiter = cts.begin();
 		for(; ctiter != cts.end(); ++ctiter)
 		{
-			// 必须所有的组件频道都被设置，如果不是则等待。
+			// All component channels must be set; wait if not.
 			if((*ctiter).pChannel == NULL)
 				return true;
 
@@ -203,11 +203,11 @@ bool ForwardAnywhere_MessageBuffer::process()
 				hasEnabled = true;
 		}
 
-		// 必须有可用的进程
+		// A usable process is required
 		if(!hasEnabled)
 			return true;
 
-		// 最多每个tick处理5个
+		// At most five per tick
 		int icount = 5;
 
 		std::vector<ForwardItem*>::iterator iter = pBundles_.begin();
@@ -217,8 +217,8 @@ bool ForwardAnywhere_MessageBuffer::process()
 				break;
 		}
 		
-		// 必须所有的ForwardItem都处于ok状态
-		// 何时不处于ok状态？例如：cellappmgr中的ForwardItem需要等待cellapp初始化完毕之后才ok
+		// All ForwardItems must be in the ok state
+		// When can they be non-ok? For example, a ForwardItem in cellappmgr is ok only after cellapp finishes initializing
 		if (iter == pBundles_.end())
 			return true;
 

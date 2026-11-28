@@ -33,11 +33,11 @@
 	
 namespace KBEngine{ namespace thread{
 
-// 线程池活动线程大于这个数目则处于繁忙状态
+// The thread pool counts as busy when active threads exceed this number
 #define THREAD_BUSY_SIZE 32
 
 /*
-	线程池的线程基类
+	Base class for thread-pool threads
 */
 class ThreadPool;
 class TPThread
@@ -45,7 +45,7 @@ class TPThread
 public:
 	friend class ThreadPool;
 
-	// 线程状态 -1还未启动, 0睡眠， 1繁忙中
+	// Thread state: -1 not started yet, 0 sleeping, 1 busy
 	enum THREAD_STATE
 	{
 		THREAD_STATE_STOP = -1,
@@ -86,7 +86,7 @@ public:
 	INLINE void id(THREAD_ID tidp);
 	
 	/**
-		创建一个线程， 并将自己与该线程绑定
+		Create a thread and bind self to it
 	*/
 	THREAD_ID createThread(void);
 	
@@ -123,7 +123,7 @@ public:
 	virtual TPTask* tryGetTask(void);
 	
 	/**
-		发送条件信号
+		Send the condition signal
 	*/
 	int sendCondSignal(void)
 	{
@@ -147,26 +147,26 @@ REATTEMPT:
 	}
 	
 	/**
-		线程通知 等待条件信号
+		Thread notification: wait on the condition signal
 	*/
 	bool onWaitCondSignal(void);
 	
 	bool join(void);
 
 	/**
-		获取本线程要处理的任务
+		Get the task this thread will process
 	*/
 	INLINE TPTask* task(void) const;
 
 	/**
-		设置本线程要处理的任务
+		Set the task this thread will process
 	*/
 	INLINE void task(TPTask* tpt);
 
 	INLINE int state(void) const;
 	
 	/**
-		本线程要处理的任务已经处理完毕 我们决定删除这个废弃的任务
+		The task assigned to this thread finished processing; we choose to delete this discarded task
 	*/
 	void onTaskCompleted(void);
 
@@ -177,13 +177,13 @@ REATTEMPT:
 #endif
 
 	/**
-		设置本线程要处理的任务
+		Set the task this thread will process
 	*/
 	INLINE ThreadPool* threadPool();
 
 	/**
-		输出线程工作状态
-		主要提供给watcher使用
+		Print the thread working state
+		Mainly provided for the watcher
 	*/
 	virtual std::string printWorkState()
 	{
@@ -195,20 +195,20 @@ REATTEMPT:
 	}
 
 	/**
-		线程启动一次在未改变到闲置状态下连续执行的任务计数
+		Count of tasks a thread executed consecutively after starting, without ever going idle
 	*/
 	void reset_done_tasks(){ done_tasks_ = 0; }
 	void inc_done_tasks(){ ++done_tasks_; }
 
 protected:
-	THREAD_SINGNAL cond_;			// 线程信号量
-	THREAD_MUTEX mutex_;			// 线程互诉体
-	int threadWaitSecond_;			// 线程空闲状态超过这个秒数则线程退出, 小于0为永久线程(秒单位)
-	TPTask * currTask_;				// 该线程的当前执行的任务
-	THREAD_ID tidp_;				// 本线程的ID
-	ThreadPool* threadPool_;		// 线程池指针
-	THREAD_STATE state_;			// 线程状态: -1还未启动, 0睡眠, 1繁忙中
-	uint32 done_tasks_;				// 线程启动一次在未改变到闲置状态下连续执行的任务计数
+	THREAD_SINGNAL cond_;			// Thread semaphore
+	THREAD_MUTEX mutex_;			// Thread condition variable
+	int threadWaitSecond_;			// A thread idles more than this many seconds and exits; below 0 means a permanent thread (in seconds)
+	TPTask * currTask_;				// The task this thread is currently executing
+	THREAD_ID tidp_;				// This thread's ID
+	ThreadPool* threadPool_;		// Thread pool pointer
+	THREAD_STATE state_;			// Thread state: -1 not started yet, 0 sleeping, 1 busy
+	uint32 done_tasks_;				// Count of tasks a thread executed consecutively after starting, without ever going idle
 };
 
 
@@ -226,31 +226,31 @@ public:
 	bool hasThread(TPThread* pTPThread);
 
 	/**
-		获取当前线程池所有线程状态(提供给watch用)
+		Get the state of every thread in the current pool (provided for watch)
 	*/
 	std::string printThreadWorks();
 
 	/**
-		获取当前线程总数
+		Get the current total thread count
 	*/	
 	INLINE uint32 currentThreadCount(void) const;
 	
 	/**
-		获取当前空闲线程总数
+		Get the current total idle thread count
 	*/		
 	INLINE uint32 currentFreeThreadCount(void) const;
 	
 	/**
-		创建线程池
-		@param inewThreadCount			: 当系统繁忙时线程池会新增加这么多线程（临时）
-		@param inormalMaxThreadCount	: 线程池会一直保持这么多个数的线程
-		@param imaxThreadCount			: 线程池最多只能有这么多个线程
+		Create the thread pool
+		@param inewThreadCount			: when the system is busy the pool adds this many (temporary) threads
+		@param inormalMaxThreadCount	: the pool always keeps this many threads
+		@param imaxThreadCount			: the pool can hold at most this many threads
 	*/
 	bool createThreadPool(uint32 inewThreadCount, 
 			uint32 inormalMaxThreadCount, uint32 imaxThreadCount);
 	
 	/**
-		向线程池添加一个任务
+		Add a task to the thread pool
 	*/		
 	bool addTask(TPTask* tptask);
 	bool _addTask(TPTask* tptask);
@@ -258,49 +258,49 @@ public:
 	INLINE bool pushTask(TPTask* tptask){ return addTask(tptask); }
 
 	/**
-		线程数量是否到达最大个数
+		Whether the thread count has reached the maximum
 	*/
 	INLINE bool isThreadCountMax(void) const;
 	
 	/**
-		线程池是否处于繁忙状态
-		未处理任务是否非常多   说明线程很繁忙
+		Whether the thread pool is busy
+		Very many unprocessed tasks means the threads are very busy
 	*/
 	INLINE bool isBusy(void) const;
 	
 	/** 
-		线程池是否已经被初始化 
+		Whether the thread pool has been initialized 
 	*/
 	INLINE bool isInitialize(void) const;
 
 	/**
-		返回是否已经销毁
+		Return whether it has been destroyed
 	*/
 	INLINE bool isDestroyed() const;
 
 	/**
-		返回是否已经销毁
+		Return whether it has been destroyed
 	*/
 	INLINE void destroy();
 
 	/** 
-		获得缓存的任务数量
+		Get the number of buffered tasks
 	*/
 	INLINE uint32 bufferTaskSize() const;
 
 	/** 
-		获得缓存的任务
+		Get the buffered tasks
 	*/
 	INLINE std::queue<thread::TPTask*>& bufferedTaskList();
 
 	/** 
-		操作缓存的任务锁
+		Operate the buffered-task lock
 	*/
 	INLINE void lockBufferedTaskList();
 	INLINE void unlockBufferedTaskList();
 
 	/** 
-		获得已经完成的任务数量
+		Get the number of finished tasks
 	*/
 	INLINE uint32 finiTaskSize() const;
 
@@ -310,63 +310,63 @@ public:
 	static int timeout;
 
 	/**
-		创建一个线程池线程
+		Create a thread for the pool
 	*/
 	virtual TPThread* createThread(int threadWaitSecond = ThreadPool::timeout, bool threadStartsImmediately = true);
 
 	/**
-		将某个任务保存到未处理列表
+		Save a task into the unprocessed list
 	*/
 	void bufferTask(TPTask* tptask);
 
 	/**
-		从未处理列表取出一个任务 并从列表中删除
+		Take a task from the unprocessed list and remove it from the list
 	*/
 	TPTask* popbufferTask(void);
 
 	/**
-		移动一个线程到空闲列表
+		Move a thread to the free list
 	*/
 	bool addFreeThread(TPThread* tptd);
 	
 	/**
-		移动一个线程到繁忙列表
+		Move a thread to the busy list
 	*/	
 	bool addBusyThread(TPThread* tptd);
 	
 	/**
-		添加一个已经完成的任务到列表
+		Add a finished task to the list
 	*/	
 	void addFiniTask(TPTask* tptask);
 	
 	/**
-		删除一个挂起(超时)线程
+		Remove a suspended (timed out) thread
 	*/	
 	bool removeHangThread(TPThread* tptd);
 
 	bool initializeWatcher();
 
 protected:
-	bool isInitialize_;												// 线程池是否被初始化过
+	bool isInitialize_;												// Whether the thread pool has ever been initialized
 	
-	std::queue<TPTask*> bufferedTaskList_;							// 系统处于繁忙时还未处理的任务列表
-	std::list<TPTask*> finiTaskList_;								// 已经完成的任务列表
+	std::queue<TPTask*> bufferedTaskList_;							// List of tasks not yet processed while the system is busy
+	std::list<TPTask*> finiTaskList_;								// List of finished tasks
 	size_t finiTaskList_count_;
 
-	THREAD_MUTEX bufferedTaskList_mutex_;							// 处理bufferTaskList互斥锁
-	THREAD_MUTEX threadStateList_mutex_;							// 处理bufferTaskList and freeThreadList_互斥锁
-	THREAD_MUTEX finiTaskList_mutex_;								// 处理finiTaskList互斥锁
+	THREAD_MUTEX bufferedTaskList_mutex_;							// Mutex for bufferTaskList
+	THREAD_MUTEX threadStateList_mutex_;							// Mutex for bufferTaskList and freeThreadList_
+	THREAD_MUTEX finiTaskList_mutex_;								// Mutex for finiTaskList
 	
-	std::list<TPThread*> busyThreadList_;							// 繁忙的线程列表
-	std::list<TPThread*> freeThreadList_;							// 闲置的线程列表
-	std::list<TPThread*> allThreadList_;							// 所有的线程列表
+	std::list<TPThread*> busyThreadList_;							// List of busy threads
+	std::list<TPThread*> freeThreadList_;							// List of idle threads
+	std::list<TPThread*> allThreadList_;							// List of all threads
 
-	uint32 maxThreadCount_;											// 最大线程总数
-	uint32 extraNewAddThreadCount_;									// 如果normalThreadCount_不足够使用则会新创建这么多线程
-	uint32 currentThreadCount_;										// 当前线程数
-	uint32 currentFreeThreadCount_;									// 当前闲置的线程数
-	uint32 normalThreadCount_;										// 标准状态下的线程总数 即：默认情况下一启动服务器就开启这么多线程
-																	// 如果线程不足够，则会新创建一些线程， 最大能够到maxThreadNum.
+	uint32 maxThreadCount_;											// Maximum total thread count
+	uint32 extraNewAddThreadCount_;									// If normalThreadCount_ is not enough, this many new threads are created
+	uint32 currentThreadCount_;										// Current thread count
+	uint32 currentFreeThreadCount_;									// Current idle thread count
+	uint32 normalThreadCount_;										// Total threads in the normal state, i.e. by default the server starts this many threads
+																	// If threads are insufficient, new ones are created, up to maxThreadNum.
 
 	bool isDestroyed_;
 };

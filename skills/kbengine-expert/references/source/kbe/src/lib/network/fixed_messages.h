@@ -12,14 +12,14 @@ namespace KBEngine {
 namespace Network
 {
 /*
-	用来对中间协议(前端与后端之间)进行强制约定。
-	没有使用到kbe整套协议自动绑定机制的前端可以使用此处来强制约定协议。
+	Enforces a fixed contract for intermediate protocols (between frontend and backend).
+	Frontends that do not use the full kbe protocol auto-binding mechanism can enforce their protocol here.
 */
 class FixedMessages : public Singleton<FixedMessages>
 {
 public:
 
-	// 固定的协议数据结构
+	// Fixed protocol data structures
 	struct MSGInfo
 	{
 		MessageID msgid;

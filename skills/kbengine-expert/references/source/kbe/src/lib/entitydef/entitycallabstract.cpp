@@ -64,10 +64,10 @@ void EntityCallAbstract::newCall(Network::Bundle& bundle)
 //-------------------------------------------------------------------------------------
 void EntityCallAbstract::newCall_(Network::Bundle& bundle)
 {
-	// 如果是server端的entityCall
+	// If this is a server-side entityCall
 	if(g_componentType != CLIENT_TYPE && g_componentType != BOTS_TYPE)
 	{
-		// 如果ID为0，则这是一个客户端组件，否则为服务端。
+		// If ID is 0 this is a client component; otherwise it is server-side.
 		if(componentID_ == 0)
 		{
 			bundle.newMessage(ClientInterface::onRemoteMethodCall);
@@ -78,7 +78,7 @@ void EntityCallAbstract::newCall_(Network::Bundle& bundle)
 
 			if(cinfos != NULL)
 			{
-				// 找到对应的组件投递过去， 如果这个entityCall还需要中转比如 e.base.cell ， 则由baseapp转往cellapp
+				// Find the matching component and deliver there; if the entityCall still needs relaying (e.g. e.base.cell), baseapp forwards it to cellapp
 				if(cinfos->componentType == BASEAPP_TYPE)
 				{
 					bundle.newMessage(BaseappInterface::onEntityCall);
@@ -97,13 +97,13 @@ void EntityCallAbstract::newCall_(Network::Bundle& bundle)
 
 		bundle << id_;
 		
-		// 如果是发往客户端的包则无需附加这样一个类型
+		// Packets destined for the client do not need this extra type
 		if(componentID_ > 0)
 			bundle << type_;
 	}
 	else
 	{
-		// 如果是客户端上的entityCall调用服务端方法只存在调用cell或者base
+		// A client-side entityCall invoking a server method can only target cell or base
 		switch(type_)
 		{
 		case ENTITYCALL_TYPE_BASE:

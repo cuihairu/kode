@@ -60,16 +60,16 @@ DWORD ClientSDKDownloader::startWindowsProcessGenSDK(const std::string& file)
 	std::string str = binPath_;
 	str += "/kbcmd.exe";
 
-	// 用双引号把命令行括起来，以避免路径中存在空格，从而执行错误
+	// Quote the command line with double quotes to avoid execution errors from spaces in paths
 	str = "\"" + str + "\"";
 
-	// 増加参数
+	// Add parameters
 	str += fmt::format(" --clientsdk={} --outpath={}", options_, file);
 
 	wchar_t* szCmdline = KBEngine::strutil::char2wchar(str.c_str());
 
-	// 使用machine当前的工作目录作为新进程的工作目录，
-	// 为一些与相对目录的文件操作操作一致的工作目录（如日志）
+	// Use machine's current working directory as the new process's working directory,
+	// so file operations with relative paths (such as logs) use a consistent directory
 	wchar_t currdir[1024];
 	GetCurrentDirectoryW(static_cast<DWORD>(sizeof(currdir) / sizeof(currdir[0])), currdir);
 
@@ -110,7 +110,7 @@ uint16 ClientSDKDownloader::starLinuxProcessGenSDK(const std::string& file)
 	{
 		std::string cmdLine = binPath_ + "kbcmd";
 
-		// 改变当前目录，以让出问题的时候core能在此处生成
+		// Change the current directory so a core dump can be generated here on failure
 		//chdir(bin_path.c_str());
 
 		const char *argv[6];
@@ -173,7 +173,7 @@ bool ClientSDKDownloader::loadSDKDatas()
 		if (pid_ <= 0)
 			return false;
 
-		// 必须kbcmd进程已经结束
+		// The kbcmd process must have exited
 		SystemInfo::PROCESS_INFOS sysinfos = SystemInfo::getSingleton().getProcessInfo(pid_);
 		if (!sysinfos.error)
 			return false;

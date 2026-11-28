@@ -46,7 +46,7 @@ void TurnController::destroy()
 {
 	Controller::destroy();
 
-	// 既然自己要销毁了，那么与自己相联的updatable也应该停止了
+	// Since we are about to be destroyed, the updatable associated with us should stop too
 	if (pRotatorHandler_)
 	{
 		pRotatorHandler_->pController(KBEShared_ptr<Controller>());

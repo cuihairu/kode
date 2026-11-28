@@ -9,7 +9,7 @@ from KBEDebug import *
 def onDBMgrReady():
 	"""
 	KBEngine method.
-	dbmgr已经准备好了
+	dbmgr is ready
 	"""
 	INFO_MSG('onDBMgrReady: bootstrapGroupIndex=%s, bootstrapGlobalIndex=%s' % \
 	 (os.getenv("KBE_BOOTIDX_GROUP"), os.getenv("KBE_BOOTIDX_GLOBAL")))
@@ -24,15 +24,15 @@ def onTick(timerID):
 def onDBMgrShutDown():
 	"""
 	KBEngine method.
-	这个dbmgr被关闭前的回调函数
+	Callback before this dbmgr is shut down
 	"""
 	INFO_MSG('onDBMgrShutDown()')
 
 def onSelectAccountDBInterface(accountName):
 	"""
 	KBEngine method.
-	这个回调实现返回某个账号对应的数据库接口，选定接口后dbmgr针对这个账号的相关操作都由对应的数据库接口完成
-	数据库接口在kbengine_defs.xml->dbmgr->databaseInterfaces定义。
-	利用该接口可以根据accountName来决定账号应该存储在哪个数据库。
+	This callback returns the database interface for an account; once selected, all dbmgr operations for that account are handled by that interface
+	Database interfaces are defined in kbengine_defs.xml->dbmgr->databaseInterfaces.
+	This interface lets you decide, based on accountName, which database an account is stored in.
 	"""
 	return "default"

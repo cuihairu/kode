@@ -56,7 +56,7 @@ bool FixedMessages::loadConfig(std::string fileName, bool notFoundError)
 	tinyxml2::XMLElement* root = document.RootElement();
 	if (root == NULL || root->FirstChildElement() == NULL)
 	{
-		// root鑺傜偣涓嬫病鏈夊瓙鑺傜偣浜?
+		// mojibake: 'no child nodes under the root node'
 		return true;
 	}
 

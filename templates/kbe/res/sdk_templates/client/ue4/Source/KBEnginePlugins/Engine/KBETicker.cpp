@@ -28,7 +28,7 @@ void UKBETicker::Tick(float DeltaTime)
 	APawn* ue4_player = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
 	KBEngine::Entity* kbe_player = KBEngine::KBEngineApp::getSingleton().player();
 
-	// 每个tick将UE4的玩家坐标写入到KBE插件中的玩家实体坐标，插件会定期同步给服务器
+	// On every tick, write the UE4 player's coordinates into the player entity's coordinates in the KBE plugin; the plugin periodically syncs them to the server
 	if (kbe_player && ue4_player)
 	{
 		UE4Pos2KBPos(kbe_player->position, ue4_player->GetActorLocation());

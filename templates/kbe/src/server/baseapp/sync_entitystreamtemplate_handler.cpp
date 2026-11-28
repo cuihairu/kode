@@ -40,7 +40,7 @@ networkInterface_(networkInterface)
 		{
 			PropertyDescription* propertyDescription = iter->second;
 
-			// 如果某个实体没有cell部分， 而组件属性没有base部分则忽略
+			// If an entity has no cell part and its component properties have no base part, ignore it
 			if (!pScriptModule->hasCell())
 			{
 				if (propertyDescription->getDataType()->type() == DATA_TYPE_ENTITY_COMPONENT && !propertyDescription->hasBase())
@@ -106,7 +106,7 @@ bool SyncEntityStreamTemplateHandler::process()
 	{
 		PropertyDescription* propertyDescription = iter->second;
 
-		// 如果某个实体没有cell部分， 而组件属性没有base部分则忽略
+		// If an entity has no cell part and its component properties have no base part, ignore it
 		if (!pScriptModule->hasCell())
 		{
 			if (propertyDescription->getDataType()->type() == DATA_TYPE_ENTITY_COMPONENT && !propertyDescription->hasBase())

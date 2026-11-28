@@ -64,7 +64,7 @@ PyObject* EntityRemoteMethod::tp_call(PyObject* self, PyObject* args,
 		return RemoteEntityMethod::tp_call(self, args, kwds);
 	}
 
-	// 如果是调用客户端方法， 我们记录事件并且记录带宽
+	// If this is a client method call, we record the event and its bandwidth
 	if(methodDescription->checkArgs(args))
 	{
 		Network::Bundle* pBundle = pChannel->createSendBundle();
@@ -113,7 +113,7 @@ PyObject* EntityRemoteMethod::tp_call(PyObject* self, PyObject* args,
 				DebugHelper::getSingleton().changeLogger(COMPONENT_NAME_EX(g_componentType));
 		}
 
-		// 记录这个事件产生的数据量大小
+		// Record the amount of data produced by this event
 		g_privateClientEventHistoryStats.trackEvent(pEntity->scriptName(),
 			methodDescription->getName(),
 			pBundle->currMsgLength(),

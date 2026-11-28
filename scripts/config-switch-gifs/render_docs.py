@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""从 switches.json + manifest.json 生成双语「配置开关效果」文档页。
+"""Generate bilingual "config switch effects" doc pages from switches.json + manifest.json.
 
-交付③(C-24):每个可截图开关=说明+off/on 静态图+动态 GIF(VitePress 直接嵌,
-路径 /config-switch-gifs/*,与 docs/public 对位);不可截图开关(capture=false)
-归入文末手工验证清单,如实标注无静态画面,不配图不编造。
+Deliverable 3 (C-24): each capturable switch = description + off/on stills + animated GIF (embedded directly by VitePress,
+Path /config-switch-gifs/*, aligned with docs/public); non-capturable switches (capture=false)
+Include in the manual verification checklist at the end, noting truthfully that there is no static image; no invented screenshots.
 
-只读两份 JSON,不改任何截图产物;配置或截图变更后重跑本脚本即再生成,
-页面永不腐化。英文页 docs/guide/config-effects.md,中文页 docs/zh/guide/
-config-effects.md(双语结构同 docs/.vitepress/config.mts 约定:en 在根,
-zh 在 docs/zh/)。页面头部标注生成器来源,手改无效。
+Read-only over the two JSON files, never touching screenshot artifacts; rerun this script after config or screenshot changes to regenerate,
+Pages never go stale. English page docs/guide/config-effects.md, Chinese page docs/zh/guide/
+config-effects.md (bilingual structure follows the docs/.vitepress/config.mts convention: en at the root,
+zh under docs/zh/). Page headers note the generator source; manual edits have no effect.
 """
 
 from __future__ import annotations
@@ -90,9 +90,9 @@ def site_asset(repo_path: str) -> str:
 
 
 def md_safe(text: str) -> str:
-    """反引号外的 <...> 转成实体:VitePress 页面经 Vue 模板编译,裸 `<Flags>`
-    之类会被当元素解析,缺闭合标签直接 docs:build 报错。反引号内是行内代码,
-    原样保留。"""
+    """Escape <...> outside backticks: VitePress pages go through Vue template compilation, so bare `<Flags>`
+    would be parsed as an element; a missing closing tag makes docs:build fail. Backticks denote inline code,
+    are kept as-is. """
     parts = text.split("`")
     for i in range(0, len(parts), 2):
         parts[i] = parts[i].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

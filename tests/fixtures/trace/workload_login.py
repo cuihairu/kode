@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""FLOW-024 采集负载:登录序形态。
+"""FLOW-024 profiling workload: login sequence shape.
 
-正常链:onClientEnabled(方法) → buildLoginMsg(方法) → sanitizeName(模块函数);
-异常链:loadAccount(方法) 在本地行起 KeyError,onClientEnabled 捕获——异常
-位置与传播形态都在真实文件行上(采集器按 co_firstlineno 记 def 声明行)。
+Normal chain: onClientEnabled (method) → buildLoginMsg (method) → sanitizeName (module function);
+exception chain: loadAccount (method) raises KeyError on its local line, caught by onClientEnabled — the
+exception location and propagation shape both land on real file lines (the profiler records the def declaration line via co_firstlineno).
 """
 
 

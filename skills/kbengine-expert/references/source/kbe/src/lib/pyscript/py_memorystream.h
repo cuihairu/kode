@@ -13,7 +13,7 @@ namespace KBEngine{ namespace script{
 
 class PyMemoryStream : public ScriptObject
 {		
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass to fill in some Python operations in the derived class */
 	INSTANCE_SCRIPT_HREADER(PyMemoryStream, ScriptObject)
 public:	
 	static PySequenceMethods seqMethods;
@@ -28,24 +28,24 @@ public:
 
 
 	/**
-	支持pickler 方法
+	Support pickler methods
 	*/
 	static PyObject* __py_reduce_ex__(PyObject* self, PyObject* protocol);
 
 	/**
-	unpickle方法
+	unpickle method
 	*/
 	static PyObject* __unpickle__(PyObject* self, PyObject* args);
 
 	/**
-	脚本被安装时被调用
+	Called when the script is installed
 	*/
 	static void onInstallScript(PyObject* mod);
 
 	static PyObject* py_new();
 
 	/**
-	初始化固定字典
+	Initialize the fixed dictionary
 	*/
 	void initialize(std::string strDictInitData);
 	void initialize(PyObject* pyDictInitData);
@@ -62,7 +62,7 @@ public:
 	void createFromStream(MemoryStream* mstream);
 
 	/** 
-		获得对象的描述 
+		Get the object's description 
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();

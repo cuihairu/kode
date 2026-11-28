@@ -10,7 +10,7 @@ namespace KBEngine
 {
 
 /**
- *	openssl md5µÄ·â×°
+ *	openssl md5 wrapper
  */
 class KBE_MD5
 {

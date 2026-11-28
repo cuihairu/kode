@@ -17,7 +17,7 @@ namespace Network
 class NetworkInterface;
 
 /*
-	可以方便的处理如:向局域网内广播某些信息， 并处理收集相关信息。
+	Conveniently handles cases such as broadcasting information on the LAN and collecting the related responses.
 */
 class BundleBroadcast : public Bundle
 {

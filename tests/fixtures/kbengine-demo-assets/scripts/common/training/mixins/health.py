@@ -11,5 +11,5 @@ class HealthMixin:
         return self.heal(min(amount, 10))  # nav: same-class-heal
 
     def onCrossDay(self):
-        # 跨天钩子(MRO 遍历调度):回满血。执行序见 TrainingAvatar.onCrossDay
+        # Cross-day hook (dispatched via MRO traversal): fully restore health. See TrainingAvatar.onCrossDay for execution order
         return self.heal(self.maxHp)

@@ -14,7 +14,7 @@
 namespace KBEngine {
 
 /*
-	数据库线程任务buffer
+	Database thread task buffer
 */
 
 class Buffered_DBTasks
@@ -89,7 +89,7 @@ public:
 	const std::string& dbInterfaceName() { return dbInterfaceName_; }
 
 	/**
-		提供给watcher使用
+		Provided for watcher use
 	*/
 	uint32 dbid_tasksSize()
 	{
@@ -100,7 +100,7 @@ public:
 	}
 
 	/**
-		提供给watcher使用
+		Provided for watcher use
 	*/
 	uint32 entityid_tasksSize()
 	{
@@ -111,7 +111,7 @@ public:
 	}
 
 	/**
-		提供给watcher使用
+		Provided for watcher use
 	*/
 	std::string printBuffered_dbid();
 	std::string printBuffered_entityID();

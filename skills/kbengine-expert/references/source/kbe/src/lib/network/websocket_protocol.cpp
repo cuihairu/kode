@@ -27,7 +27,7 @@ bool WebSocketProtocol::isWebSocketProtocol(MemoryStream* s)
 {
 	KBE_ASSERT(s != NULL);
 
-	// 字符串加上结束符至少长度需要大于2，否则返回以免MemoryStream产生异常
+	// A string plus its terminator needs a length greater than 2 at least; return early to keep MemoryStream from misbehaving
 	if(s->length() < 2)
 		return false;
 
@@ -68,7 +68,7 @@ bool WebSocketProtocol::handshake(Network::Channel* pChannel, MemoryStream* s)
 {
 	KBE_ASSERT(s != NULL);
 	
-	// 字符串加上结束符至少长度需要大于2，否则返回以免MemoryStream产生异常
+	// A string plus its terminator needs a length greater than 2 at least; return early to keep MemoryStream from misbehaving
 	if(s->length() < 2)
 		return false;
 	
@@ -116,7 +116,7 @@ bool WebSocketProtocol::handshake(Network::Channel* pChannel, MemoryStream* s)
 		findIter = headers.find("Origin");
 		if(findIter == headers.end())
 		{
-			//有些app级客户端可能没有这个字段
+			// Some app-level clients may lack this field
 			//s->rpos(rpos);
 			//s->wpos(wpos);
 			//return false;
@@ -185,7 +185,7 @@ int WebSocketProtocol::makeFrame(WebSocketProtocol::FrameType frame_type,
 {
 	uint64 size = pInPacket->length(); 
 
-	// 写入frame类型
+	// Write the frame type
 	(*pOutPacket) << ((uint8)frame_type); 
 
 	if(size <= 125)
@@ -237,7 +237,7 @@ int WebSocketProtocol::getFrame(Packet * pPacket, uint8& msg_opcode, uint8& msg_
 		+---------------------------------------------------------------+
 	*/
 
-	// 不足3字节，需要继续等待
+	// Fewer than 3 bytes; keep waiting
 	int remainSize = 3 - pPacket->length();
 	if(remainSize > 0) 
 	{
@@ -245,31 +245,31 @@ int WebSocketProtocol::getFrame(Packet * pPacket, uint8& msg_opcode, uint8& msg_
 		return remainSize;
 	}
 	
-	// 第一个字节, 最高位用于描述消息是否结束, 最低4位用于描述消息类型
+	// First byte: the highest bit tells whether the message is finished, the lowest 4 bits give the message type
 	uint8 bytedata;
 	(*pPacket) >> bytedata;
 
 	msg_opcode = bytedata & 0x0F;
 	msg_fin = (bytedata >> 7) & 0x01;
 
-	// 第二个字节, 消息的第二个字节主要用于描述掩码和消息长度, 最高位用0或1来描述是否有掩码处理
+	// Second byte: mainly describes the mask and message length; its highest bit, 0 or 1, tells whether a mask is applied
 	(*pPacket) >> bytedata;
 	msg_masked = (bytedata >> 7) & 0x01;
 
-	// 消息解码
+	// Message decoding
 	msg_length_field = bytedata & (~0x80);
 
-	// 剩下的后面7位用来描述消息长度, 由于7位最多只能描述127所以这个值会代表三种情况
-	// 一种是消息内容少于126存储消息长度, 如果消息长度少于UINT16的情况此值为126
-	// 当消息长度大于UINT16的情况下此值为127;
-	// 这两种情况的消息长度存储到紧随后面的byte[], 分别是UINT16(2位byte)和UINT64(4位byte)
+	// The remaining 7 bits describe the message length; since 7 bits cap at 127, this value stands for three cases
+	// One: when the payload is shorter than 126 the length is stored directly; when the length is smaller than UINT16 can hold, this value is 126
+	// When the message length exceeds UINT16 the value is 127;
+	// In those two cases the length is stored in the bytes right behind: UINT16 (2 bytes) and UINT64 (4 bytes)
 	if(msg_length_field <= 125) 
 	{
 		msg_payload_length = msg_length_field;
 	}
 	else if(msg_length_field == 126) 
 	{ 
-		// 不足2字节，需要继续等待
+		// Fewer than 2 bytes; keep waiting
 		remainSize = 2 - pPacket->length();
 		if(remainSize > 0) 
 		{
@@ -283,7 +283,7 @@ int WebSocketProtocol::getFrame(Packet * pPacket, uint8& msg_opcode, uint8& msg_
 	}
 	else if(msg_length_field == 127) 
 	{
-		// 不足8字节，需要继续等待
+		// Fewer than 8 bytes; keep waiting
 		remainSize = 8 - pPacket->length();
 		if(remainSize > 0) 
 		{
@@ -306,18 +306,18 @@ int WebSocketProtocol::getFrame(Packet * pPacket, uint8& msg_opcode, uint8& msg_
 		pPacket->read_skip(8);
 	}
 
-	// 缓冲可读长度不够
-	/* 这里不做检查，只解析协议头
+	// Not enough readable length in the buffer
+	/* No check here, only the protocol header is parsed
 	if(pPacket->length() < (size_t)msg_payload_length) {
 		frameType = INCOMPLETE_FRAME;
 		return (size_t)msg_payload_length - pPacket->length();
 	}
 	*/
 
-	// 如果存在掩码的情况下获取4字节掩码值
+	// When a mask is present, fetch the 4-byte mask value
 	if(msg_masked) 
 	{
-		// 不足4字节，需要继续等待
+		// Fewer than 4 bytes; keep waiting
 		remainSize = 4 - pPacket->length();
 		if(remainSize > 0) 
 		{
@@ -351,7 +351,7 @@ int WebSocketProtocol::getFrame(Packet * pPacket, uint8& msg_opcode, uint8& msg_
 //-------------------------------------------------------------------------------------
 bool WebSocketProtocol::decodingDatas(Packet* pPacket, uint8 msg_masked, uint32 msg_mask)
 {
-	// 解码内容
+	// Decode the content
 	if(msg_masked) 
 	{
 		uint8* c = pPacket->data() + pPacket->rpos();

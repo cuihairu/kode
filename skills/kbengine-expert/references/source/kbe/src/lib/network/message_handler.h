@@ -18,14 +18,14 @@ namespace Network
 class Channel;
 class MessageHandlers;
 
-/** 一个消息的参数抽象类 */
+/** An abstract class for a message's parameters */
 class MessageArgs
 {
 public:
 	enum MESSAGE_ARGS_TYPE
 	{
-		MESSAGE_ARGS_TYPE_VARIABLE = -1,		// 可变参数长度
-		MESSAGE_ARGS_TYPE_FIXED = 0				// 固定参数长度
+		MESSAGE_ARGS_TYPE_VARIABLE = -1,		// Variable argument length
+		MESSAGE_ARGS_TYPE_FIXED = 0				// Fixed argument length
 	};
 
 	MessageArgs():strArgsTypes(){};
@@ -42,7 +42,7 @@ struct ExposedMessageInfo
 {
 	std::string name;
 	Network::MessageID id;
-	int16 msgLen; // 对外消息不会超过1500
+	int16 msgLen; // Outbound messages never exceed 1500
 	int8 argsType;
 	std::vector<uint8> argsTypes;
 };
@@ -56,7 +56,7 @@ public:
 	std::string name;
 	MessageID msgID;
 	MessageArgs* pArgs;
-	int32 msgLen;					// 如果长度为-1则为非固定长度消息
+	int32 msgLen;					// A length of -1 means a variable-length message
 	bool exposed;
 	MessageHandlers* pMessageHandlers;
 
@@ -75,7 +75,7 @@ public:
 	uint32 recvavgsize() const  { return (recv_count <= 0) ? 0 : recv_size / recv_count; }
 
 	/**
-		默认返回类别为组件消息
+		The default return category is a component message
 	*/
 	virtual NETWORK_MESSAGE_TYPE type() const
 	{ 
@@ -87,7 +87,7 @@ public:
 	const char* c_str();
 
 	/**
-		当这个handler被正是安装到MessageHandlers后被调用
+		Called when this handler is formally installed into MessageHandlers
 	*/
 	virtual void onInstall(){}
 
@@ -95,7 +95,7 @@ public:
 	{
 		pArgs->createFromStream(s);
 		
-		// 将参数传给最终的接口
+		// Pass the arguments to the final interface
 	};
 };
 

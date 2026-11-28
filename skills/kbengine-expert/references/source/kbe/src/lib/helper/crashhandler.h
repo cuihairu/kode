@@ -21,13 +21,13 @@
 #endif
 	
 namespace KBEngine{ namespace exception {
-/** 安装 */
+/** Install */
 void installCrashHandler(int svnVer, const char* dumpType);
 
-/** 创建dump文件函数 */
+/** Function that creates a dump file */
 void createMiniDump(EXCEPTION_POINTERS* pep ); 
 
-/**  自定义的 minidump callback */
+/**  Custom minidump callback */
 BOOL CALLBACK dumpCallback(
 	PVOID                            pParam, 
 	const PMINIDUMP_CALLBACK_INPUT   pInput, 
@@ -35,11 +35,11 @@ BOOL CALLBACK dumpCallback(
 ); 
 
 #ifndef _DEBUG
-	/** 在要截获crash的代码最开始的地方写上这个宏 */
+	/** Place this macro at the very start of code whose crashes should be caught */
 	#define THREAD_TRY_EXECUTION int exceptionCode = 0;																												\
 								__try{
 		
-	/** 在要截获crash的代码最末尾的地方写上这个宏 */
+	/** Place this macro at the very end of code whose crashes should be caught */
 	#define THREAD_HANDLE_CRASH  }__except(exceptionCode = GetExceptionCode(), KBEngine::exception::createMiniDump(GetExceptionInformation()),						\
 															EXCEPTION_EXECUTE_HANDLER) {																			\
 									printf("%x\n", exceptionCode);																									\

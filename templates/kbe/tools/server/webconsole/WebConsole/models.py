@@ -4,15 +4,15 @@ from django.db import models
 
 class AuthUser( models.Model ):
 	"""
-	用户权限表
+	User permission table
 	
 CREATE TABLE `User` (
   `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
-  `name` varchar(128) NOT NULL COMMENT '账号',
-  `user_name` varchar(128) NOT NULL COMMENT '显示名',
-  `password` varchar(128) NOT NULL COMMENT '密码',
-  `sys_user` varchar(128) NOT NULL COMMENT '系统账号',
-  `sys_uid` int(10) NOT NULL COMMENT '系统账号ID',
+  `name` varchar(128) NOT NULL COMMENT 'account',
+  `user_name` varchar(128) NOT NULL COMMENT 'display name',
+  `password` varchar(128) NOT NULL COMMENT 'password',
+  `sys_user` varchar(128) NOT NULL COMMENT 'system account',
+  `sys_uid` int(10) NOT NULL COMMENT 'system account id',
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8
@@ -29,7 +29,7 @@ CREATE TABLE `User` (
 
 class ServerLayout( models.Model ):
 	"""
-	服务器运行配置表
+	Server runtime config table
 	"""
 	id			= models.AutoField(primary_key = True)
 	name		= models.CharField(max_length = 128, default = "", help_text = "名称", db_index = True, unique = True)

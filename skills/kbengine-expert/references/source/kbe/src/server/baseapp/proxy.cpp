@@ -81,7 +81,7 @@ PyObject* Proxy::pyDisconnect()
 //-------------------------------------------------------------------------------------
 void Proxy::kick()
 {
-	// 如果被销毁频道仍然存活则将其关闭
+	// If the channel is still alive after being destroyed, close it
 	Network::Channel* pChannel = Baseapp::getSingleton().networkInterface().findChannel(addr_);
 	if(pChannel && !pChannel->isDestroyed())
 	{
@@ -149,7 +149,7 @@ void Proxy::initClientCellPropertys()
 
 	MemoryStream* s = MemoryStream::createPoolObject(OBJECTPOOL_POINT);
 
-	// celldata获取客户端感兴趣的数据初始化客户端 如:ALL_CLIENTS
+	// Fetch the data the client is interested in from celldata to initialize the client, e.g. ALL_CLIENTS
 	try
 	{
 		addCellDataToStream(CLIENT_TYPE, ED_FLAG_ALL_CLIENTS|ED_FLAG_CELL_PUBLIC_AND_OWN|ED_FLAG_OWN_CLIENT, s, true);
@@ -240,7 +240,7 @@ void Proxy::onClientDeath(void)
 //-------------------------------------------------------------------------------------
 void Proxy::onClientGetCell(Network::Channel* pChannel, COMPONENT_ID componentID)
 {	
-	// 回调给脚本，获得了cell
+	// Callback to the script: the cell has been obtained
 	if(cellEntityCall_ == NULL)
 		cellEntityCall_ = new EntityCall(pScriptModule_, NULL, componentID, id_, ENTITYCALL_TYPE_CELL);
 
@@ -291,7 +291,7 @@ PyObject* Proxy::pyGiveClientTo(PyObject* pyOterProxy)
 		return 0;
 	}
 
-	// 如果为None 则设置为NULL
+	// If it is None, set it to NULL
 	Proxy* oterProxy = NULL;
 	if(pyOterProxy != Py_None)
 		oterProxy = static_cast<Proxy*>(pyOterProxy);
@@ -376,22 +376,22 @@ void Proxy::giveClientTo(Proxy* proxy)
 
 		if(cellEntityCall())
 		{
-			// 当前这个entity如果有cell，说明已经绑定了witness， 那么既然我们将控制权
-			// 交换给了另一个entity， 这个entity需要解绑定witness。
-			// 通知cell丢失witness
+			// If this entity currently has a cell, a witness has already been bound; since we are handing control
+			// over to another entity, this entity needs to unbind its witness.
+			// Notify the cell that the witness is lost
 			Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 			(*pBundle).newMessage(CellappInterface::onLoseWitness);
 			(*pBundle) << this->id();
 			sendToCellapp(pBundle);
 		}
 
-		// 既然客户端失去对其的控制, 那么通知client销毁这个entity
+		// Since the client has lost control of it, notify the client to destroy this entity
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		(*pBundle).newMessage(ClientInterface::onEntityDestroyed);
 		(*pBundle) << this->id();
 		sendToClient(ClientInterface::onEntityDestroyed, pBundle);
 
-		// 将控制权交换
+		// Swap control over
 		clientEnabled_ = false;
 		clientEntityCall()->addr(Network::Address::NONE);
 		Py_DECREF(clientEntityCall());
@@ -414,8 +414,8 @@ void Proxy::onGiveClientTo(Network::Channel* lpChannel)
 	addr(lpChannel->addr());
 	Baseapp::getSingleton().createClientProxies(this);
 
-	// 如果有cell, 需要通知其获得witness， 因为这个客户端刚刚绑定到这个proxy
-	// 此时这个entity即使有cell正常情况必须是没有witness的。
+	// If it has a cell, we need to notify it to gain a witness, because this client was just bound to this proxy
+	// At this point, even if this entity has a cell, it must normally have no witness.
 	onGetWitness();
 }
 
@@ -424,7 +424,7 @@ void Proxy::onGetWitness()
 {
 	if(cellEntityCall())
 	{
-		// 通知cell获得客户端
+		// Notify the cell that it has gained the client
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		(*pBundle).newMessage(CellappInterface::onGetWitnessFromBase);
 		(*pBundle) << this->id();
@@ -767,7 +767,7 @@ bool Proxy::pushBundle(Network::Bundle* pBundle)
 	pChannel->pushBundle(pBundle);
 
 	{
-		// 如果数据大量阻塞发不出去将会报警
+		// If a large amount of data is blocked and cannot be sent, raise an alarm
 		//AUTO_SCOPED_PROFILE("pushBundleAndSendToClient");
 		//pChannel->send(pBundle);
 	}
@@ -817,7 +817,7 @@ bool Proxy::sendToClient(bool expectData)
 	}
 
 	{
-		// 如果数据大量阻塞发不出去将会报警
+		// If a large amount of data is blocked and cannot be sent, raise an alarm
 		AUTO_SCOPED_PROFILE("sendToClient");
 		pChannel->send();
 	}

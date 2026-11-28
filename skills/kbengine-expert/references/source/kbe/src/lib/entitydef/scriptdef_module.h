@@ -23,7 +23,7 @@
 namespace KBEngine{
 
 /**
-	描述一个脚本def模块
+	Describes a script def module
 */
 class ScriptDefModule : public RefCountable
 {
@@ -171,37 +171,37 @@ public:
 	}
 
 protected:
-	// 脚本类别
+	// The script type
 	PyTypeObject*						scriptType_;
 
-	// 数字类别  主要用于方便查找和网络间传输识别这个脚本模块
+	// Numeric type: mainly used to make lookups convenient and to identify this script module during network transmission
 	ENTITY_SCRIPT_UID					uType_;
 	
-	// 这个脚本所有的存储到db的属性
+	// All of the properties of this script that are stored in the db
 	PROPERTYDESCRIPTION_MAP				persistentPropertyDescr_;
 
-	// 这个脚本cell部分所拥有的所有属性描述
+	// All property descriptions owned by the cell part of this script
 	PROPERTYDESCRIPTION_MAP				cellPropertyDescr_;
 
-	// cell近中远级别属性描述
+	// Property descriptions of the cell near/medium/far levels
 	PROPERTYDESCRIPTION_MAP				cellDetailLevelPropertyDescrs_[3];
 
-	// 这个脚本base部分所拥有的属性描述
+	// Property descriptions owned by the base part of this script
 	PROPERTYDESCRIPTION_MAP				basePropertyDescr_;
 
-	// 这个脚本client部分所拥有的属性描述
+	// Property descriptions owned by the client part of this script
 	PROPERTYDESCRIPTION_MAP				clientPropertyDescr_;
 	
-	// 这个脚本所拥有的属性描述uid映射
+	// The uid mapping of the property descriptions owned by this script
 	PROPERTYDESCRIPTION_UIDMAP			persistentPropertyDescr_uidmap_;
 	PROPERTYDESCRIPTION_UIDMAP			cellPropertyDescr_uidmap_;
 	PROPERTYDESCRIPTION_UIDMAP			basePropertyDescr_uidmap_;
 	PROPERTYDESCRIPTION_UIDMAP			clientPropertyDescr_uidmap_;
 	
-	// 这个脚本所拥有的属性描述aliasID映射
+	// The aliasID mapping of the property descriptions owned by this script
 	PROPERTYDESCRIPTION_ALIASMAP		propertyDescr_aliasmap_;
 
-	// 这个脚本所拥有的方法描述
+	// The method descriptions owned by this script
 	METHODDESCRIPTION_MAP				methodCellDescr_;
 	METHODDESCRIPTION_MAP				methodBaseDescr_;
 	METHODDESCRIPTION_MAP				methodClientDescr_;
@@ -209,23 +209,23 @@ protected:
 	METHODDESCRIPTION_MAP				methodBaseExposedDescr_;
 	METHODDESCRIPTION_MAP				methodCellExposedDescr_;
 
-	// 这个脚本所拥有的方法描述uid映射
+	// The uid mapping of the method descriptions owned by this script
 	METHODDESCRIPTION_UIDMAP			methodCellDescr_uidmap_;
 	METHODDESCRIPTION_UIDMAP			methodBaseDescr_uidmap_;
 	METHODDESCRIPTION_UIDMAP			methodClientDescr_uidmap_;
 			
 	METHODDESCRIPTION_ALIASMAP			methodDescr_aliasmap_;
 
-	// 是否有cell部分等
+	// Whether it has a cell part, and so on
 	bool								hasCell_;
 	bool								hasBase_;
 	bool								hasClient_;
 	
-	// entity的详情级别数据
+	// The detail-level data of the entity
 	DetailLevel							detailLevel_;
 	VolatileInfo*						pVolatileinfo_;
 
-	// 这个模块的名称
+	// The name of this module
 	std::string							name_;
 
 	bool								usePropertyDescrAlias_;

@@ -31,7 +31,7 @@ class MemoryStream;
 class ViewTrigger;
 class SpaceMemory;
 
-/** 观察者信息结构 */
+/** Observer information structure */
 struct WitnessInfo
 {
 	WitnessInfo(const int8& lv, Entity* e, const float& r):
@@ -46,17 +46,17 @@ struct WitnessInfo
 				detailLevelLog[i] = false;
 	}
 	
-	int8 detailLevel;							// 当前所在详情级别
-	Entity* entity;								// 所表达的entity
-	float range;								// 当前与这个entity的距离
-	bool detailLevelLog[3];						// 表示这个entity都进入过该entity的哪些详情级别， 提供属性广播优化用的
-												// 当没有进入过某级别时， 会将所有这个级别的属性更新给他， 否则只更新近段时间曾经改变过的属性
-	std::vector<uint32> changeDefDataLogs[3];	// entity离开了某个详情级别(没有脱离witness)后， 这期间有某个详情级别的属性改变均记录在这里
+	int8 detailLevel;							// Current detail level
+	Entity* entity;								// The entity represented
+	float range;								// Current distance to this entity
+	bool detailLevelLog[3];						// Which detail levels this entity has entered, used to optimize attribute broadcasts
+												// If it has never entered a level, send all attributes of that level; otherwise send only recently changed attributes
+	std::vector<uint32> changeDefDataLogs[3];	// After an entity leaves a detail level (without leaving the witness), attribute changes at that level during this period are recorded here
 };
 
 /**
-	这个模块用来监视我们感兴趣的entity数据， 如：view， 属性更新， 调用entity的方法
-	并将其传输给监视者。
+	This module watches entity data we are interested in, such as view, attribute updates,
+	and calls to entity methods, and transmits it to the observer.
 */
 class Witness : public PoolObject, public Updatable
 {
@@ -110,12 +110,12 @@ public:
 	bool pushBundle(Network::Bundle* pBundle);
 
 	/**
-		基础位置， 如果有坐骑基础位置可能是坐骑等
+		Base position; when mounted, this may be the mount's position
 	*/
 	INLINE const Position3D& basePos();
 
 	/**
-	基础朝向， 如果有坐骑基础朝向可能是坐骑等
+	Base direction; when mounted, this may be the mount's direction
 	*/
 	INLINE const Direction3D& baseDir();
 
@@ -129,7 +129,7 @@ public:
 	void _onLeaveView(EntityRef* pEntityRef);
 
 	/**
-		获得实体本次同步Volatile数据的标记
+		Get the flags for which volatile data of the entity is synced this time
 	*/
 	uint32 getEntityVolatileDataUpdateFlags(Entity* otherEntity);
 	
@@ -140,17 +140,17 @@ public:
 	bool entityID2AliasID(ENTITY_ID id, uint8& aliasID);
 
 	/**
-		使用何种协议来更新客户端
+		Which protocol to use when updating the client
 	*/
 	void addUpdateToStream(Network::Bundle* pForwardBundle, uint32 flags, EntityRef* pEntityRef);
 
 	/**
-		添加基础位置到更新包
+		Add the base position to the update bundle
 	*/
 	void addBaseDataToStream(Network::Bundle* pSendBundle);
 
 	/**
-		向witness客户端推送一条消息
+		Push a message to the witness client
 	*/
 	bool sendToClient(const Network::MessageHandler& msgHandler, Network::Bundle* pBundle);
 	Network::Channel* pChannel();
@@ -158,10 +158,10 @@ public:
 	INLINE VIEW_ENTITIES_MAP& viewEntitiesMap();
 	INLINE VIEW_ENTITIES& viewEntities();
 
-	/** 获得viewentity的引用 */
+	/** Get the reference to a view entity */
 	INLINE EntityRef* getViewEntityRef(ENTITY_ID entityID);
 
-	/** entityID是否在view内 */
+	/** Whether an entityID is within the view */
 	INLINE bool entityInView(ENTITY_ID entityID);
 
 	INLINE ViewTrigger* pViewTrigger();
@@ -171,27 +171,27 @@ public:
 	void uninstallViewTrigger();
 
 	/**
-		重置View范围内的entities， 使其同步状态恢复到最初未同步的状态
+		Reset the entities within the view, restoring their sync state to the initial, unsynced state
 	*/
 	void resetViewEntities();
 
 private:
 	/**
-		如果view中entity数量小于256则只发送索引位置
+		If there are fewer than 256 entities in the view, send only the index position
 	*/
 	INLINE void _addViewEntityIDToBundle(Network::Bundle* pBundle, EntityRef* pEntityRef);
 	
 	/**
-		当update执行时view列表有改变的时候需要更新entityRef的aliasID
+		When the view list changes during update, the entityRef aliasIDs must be refreshed
 	*/
 	void updateEntitiesAliasID();
 		
 private:
 	Entity*									pEntity_;
 
-	// 当前entity的view半径
+	// Current entity's view radius
 	float									viewRadius_;
-	// 当前entityView的一个滞后范围
+	// Hysteresis area of the current entity view
 	float									viewHysteresisArea_;
 
 	ViewTrigger*							pViewTrigger_;

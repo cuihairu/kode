@@ -9,8 +9,8 @@
 
 
 /*
-事件模块
-事件的数据基础类， 不同事件需要实现不同的数据类
+Event module
+Base data class for events; different events need their own data classes
 */
 UCLASS(Blueprintable, BlueprintType)
 class KBENGINEPLUGINS_API UKBEventData : public UObject
@@ -18,14 +18,14 @@ class KBENGINEPLUGINS_API UKBEventData : public UObject
 	GENERATED_BODY()
 
 public:
-	// 事件名称，可用于对事件类型进行判断，该名称由事件触发时事件系统进行填充
+	// Event name, usable to identify the event type; it is filled in by the event system when the event is fired
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = KBEngine)
 	FString eventName;
 };
 
 /*
-	事件模块
-	KBEngine插件层与Unity3D表现层通过事件来交互
+	Event module
+	The KBEngine plugin layer and the Unity3D presentation layer interact through events
 */
 class KBENGINEPLUGINS_API KBEvent
 {
@@ -72,31 +72,31 @@ protected:
 };
 
 
-// 注册事件
+// Register an event
 #define KBENGINE_REGISTER_EVENT(EVENT_NAME, EVENT_FUNC) \
 	KBEvent::registerEvent(EVENT_NAME, #EVENT_FUNC, [this](const UKBEventData* pEventData) {	EVENT_FUNC(pEventData);	}, (void*)this);
 
-// 注册事件，可重写事件函数
+// Register an event with an overridable event function
 #define KBENGINE_REGISTER_EVENT_OVERRIDE_FUNC(EVENT_NAME, FUNC_NAME, EVENT_FUNC) \
 	KBEvent::registerEvent(EVENT_NAME, FUNC_NAME, EVENT_FUNC, (void*)this);
 
-// 注销这个对象某个事件
+// Unregister one event for this object
 #define KBENGINE_DEREGISTER_EVENT_BY_FUNCNAME(EVENT_NAME, FUNC_NAME) KBEvent::deregister((void*)this, EVENT_NAME, FUNC_NAME);
 #define KBENGINE_DEREGISTER_EVENT(EVENT_NAME) KBEvent::deregister((void*)this, EVENT_NAME, TEXT(""));
 
-// 注销这个对象所有的事件
+// Unregister all events for this object
 #define KBENGINE_DEREGISTER_ALL_EVENT()	KBEvent::deregister((void*)this);
 
 // fire event
 #define KBENGINE_EVENT_FIRE(EVENT_NAME, EVENT_DATA) KBEvent::fire(EVENT_NAME, EVENT_DATA);
 
-// 暂停事件
+// Pause events
 #define KBENGINE_EVENT_PAUSE() KBEvent::pause();
 
-// 恢复事件
+// Resume events
 #define KBENGINE_EVENT_RESUME() KBEvent::resume();
 
-// 清除所有的事件
+// Clear all events
 #define KBENGINE_EVENT_CLEAR() KBEvent::clear();
 
 UCLASS(Blueprintable, BlueprintType)

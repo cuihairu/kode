@@ -231,8 +231,8 @@ INLINE int EndPoint::close()
 	if (socket_ == invalidSocket)
 		return 0;
 
-	// UDP模式下， socket是服务器listen的fd
-	// socket为引用模式
+	// In UDP mode, socket is the fd the server listens on
+	// socket is in reference mode
 	if (isRefSocket_)
 	{
 		this->setFileDescriptor(invalidSocket);

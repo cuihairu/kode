@@ -14,7 +14,7 @@ namespace KBEngine
 {
 
 /**
- *	openssl md5的封装
+ *	openssl md5 wrapper
  */
 class KBE_MD5
 {

@@ -95,7 +95,7 @@ bool TCPPacketReceiver::processRecv(bool expectingPacket)
 
 		return rstate == PacketReceiver::RECV_STATE_CONTINUE;
 	}
-	else if(len == 0) // 客户端正常退出
+	else if(len == 0) // The client exited normally
 	{
 		TCPPacket::reclaimPoolObject(pReceiveWindow);
 		onGetError(pChannel, "disconnected");
@@ -122,7 +122,7 @@ void TCPPacketReceiver::onGetError(Channel* pChannel, const std::string& err)
 //-------------------------------------------------------------------------------------
 Reason TCPPacketReceiver::processFilteredPacket(Channel* pChannel, Packet * pPacket)
 {
-	// 如果为None， 则可能是被过滤器过滤掉了(过滤器正在按照自己的规则组包解密)
+	// If None, it may have been filtered out (the filter is assembling and decrypting packets by its own rules)
 	if(pPacket)
 	{
 		pChannel->addReceiveWindow(pPacket);
@@ -140,9 +140,9 @@ PacketReceiver::RecvState TCPPacketReceiver::checkSocketErrors(int len, bool exp
 
 	if (
 #if KBE_PLATFORM == PLATFORM_WIN32
-		wsaErr == WSAEWOULDBLOCK && !expectingPacket// send出错大概是缓冲区满了, recv出错已经无数据可读了
+		wsaErr == WSAEWOULDBLOCK && !expectingPacket// A send error usually means the buffer is full; a recv error means no data is left to read
 #else
-		errno == EAGAIN && !expectingPacket			// recv缓冲区已经无数据可读了
+		errno == EAGAIN && !expectingPacket			// No data left to read in the recv buffer
 #endif
 		)
 	{
@@ -150,9 +150,9 @@ PacketReceiver::RecvState TCPPacketReceiver::checkSocketErrors(int len, bool exp
 	}
 
 #if KBE_PLATFORM == PLATFORM_UNIX
-	if (errno == EAGAIN ||							// 已经无数据可读了
-		errno == ECONNREFUSED ||					// 连接被服务器拒绝
-		errno == EHOSTUNREACH)						// 目的地址不可到达
+	if (errno == EAGAIN ||							// No data left to read
+		errno == ECONNREFUSED ||					// Connection refused by the server
+		errno == EHOSTUNREACH)						// Destination address unreachable
 	{
 		this->dispatcher().errorReporter().reportException(
 				REASON_NO_SUCH_PORT);
@@ -161,10 +161,10 @@ PacketReceiver::RecvState TCPPacketReceiver::checkSocketErrors(int len, bool exp
 	}
 #else
 	/*
-	存在的连接被远程主机强制关闭。通常原因为：远程主机上对等方应用程序突然停止运行，或远程主机重新启动，
-	或远程主机在远程方套接字上使用了“强制”关闭（参见setsockopt(SO_LINGER)）。
-	另外，在一个或多个操作正在进行时，如果连接因“keep-alive”活动检测到一个失败而中断，也可能导致此错误。
-	此时，正在进行的操作以错误码WSAENETRESET失败返回，后续操作将失败返回错误码WSAECONNRESET
+	An existing connection was forcibly closed by the remote host. Typical causes: the peer application on the remote host stopped unexpectedly, the remote host restarted,
+	or the remote host used a "forced" close on the remote socket (see setsockopt(SO_LINGER)).
+	In addition, if one or more operations were in progress and the connection was broken because a keep-alive probe detected a failure, this error may also occur.
+	At that point the in-progress operation fails with WSAENETRESET, and subsequent operations fail with WSAECONNRESET
 	*/
 	switch(wsaErr)
 	{

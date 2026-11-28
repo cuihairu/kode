@@ -1,7 +1,5 @@
 #-*- coding: gb2312 -*-
-"""
-工具
-"""
+""" Utilities """
 import os
 import sys
 import xlsxError
@@ -9,23 +7,20 @@ from config import *
 from xml.dom.minidom import *
 
 def exportMenu(msgIndex, YCallback = None, NCallback = None, OCallback = None):
-	"""
-	简单的询问Y(yes),N(no)， Y:pass，N：exit, Other:continue
-	now assume 输入 Y
-	"""
+	""" Simply asks Y(yes)/N(no). Y: pass, N: exit, Other: continue. For now, assume Y is entered. """
 	if YCallback:
 		YCallback()
 	return
 
 	# xlsxError.info_input(msgIndex)
 	
-	# msg = "------------请输入Y(yes), N(no)"
+	# msg = "------------Please enter Y(yes), N(no)"
 	# if OCallback:
 		# msg += ',other(o)'
 	
 	# print( msg,'------------------' )
 
-	# print( "您的输入:" )
+	# print( "Your input:" )
 
 	# input_command = raw_input()
 
@@ -41,14 +36,12 @@ def exportMenu(msgIndex, YCallback = None, NCallback = None, OCallback = None):
 			# if OCallback:OCallback()
 			# return
 		# else:
-			# print( "是Y还是N：", )
+			# print( "Y or N:", )
 			# input_command = raw_input()
 
 
 def checkExtName(filePath, extName):
-	"""
-	检测扩展名，请将.也丢进来
-	"""
+	""" Check the file extension; include the dot too """
 	if filePath == "" or extName == '':
 		return
 
@@ -58,9 +51,7 @@ def checkExtName(filePath, extName):
 		
 
 def __checkPath(dirPath):
-		"""
-		必须有driverName E:,D: ==
-		"""
+		""" A drive name is required, e.g. E:, D: """
 		driveName = os.path.splitdrive(dirPath)[0]
 		if not os.path.isdir(driveName):
 			raise xlsxError.xe(EXPORT_ERROR_CPATH, (dirPath, ))
@@ -70,9 +61,7 @@ def __checkPath(dirPath):
 		return
 		
 def __onCheckPath(dirPath):
-	"""
-	递归创建目录
-	"""
+	""" Create directories recursively """
 	if not os.path.isdir(dirPath):
 		prvdir = os.path.split(dirPath)[0]
 		if not  os.path.isdir(prvdir):
@@ -81,9 +70,7 @@ def __onCheckPath(dirPath):
 		os.mkdir(dirPath)
 
 def createDir(dirPath):
-	"""
-	创建目录
-	"""
+	""" Create a directory """
 	__checkPath(dirPath)	
 	#__checkOkCreate(dirPath)
 
@@ -92,7 +79,7 @@ def createDir(dirPath):
 def getFileMTime(fileName):
 	return os.stat(fileName)[-2]
 
-###########字符串处理####################
+###########string handling####################
 def inputList(var_list):
 	"""
 	"""
@@ -103,9 +90,7 @@ def inputList(var_list):
 			inputElement(element)
 
 def inputElement(element):
-	"""
-	对字串编码处理
-	"""
+	""" Handle string encoding """
 	if isinstance(element, str):
 		#element.strip().replace
 		print( element )#.encode(FILE_CODE),
@@ -115,9 +100,7 @@ def inputElement(element):
 	return
 
 def str2List(error_str, pywinerr_list):
-	"""
-	字符串 -> list,不检测括号的匹配
-	"""
+	""" string -> list, without checking bracket matching """
 	begin_pos = error_str.find('(')
 	next_pos = error_str.find(')')
 	mid_pos = begin_pos

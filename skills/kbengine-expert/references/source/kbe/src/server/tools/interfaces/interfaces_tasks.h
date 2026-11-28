@@ -26,11 +26,11 @@ public:
 	InterfacesTask();
 	virtual ~InterfacesTask();
 	
-	std::string commitName;			// 提交时用的名称
-	std::string accountName;		// 在游戏服务器数据库中与account绑定的名称
-	std::string password;			// 密码
-	std::string postDatas;			// 提交的附带数据
-	std::string getDatas;			// 返回给客户端的附带数据
+	std::string commitName;			// Name used on commit
+	std::string accountName;		// The name bound to account in the game server database
+	std::string password;			// Password
+	std::string postDatas;			// Additional data submitted
+	std::string getDatas;			// Additional data returned to the client
 	COMPONENT_ID baseappID;
 	COMPONENT_ID dbmgrID;
 	SERVER_ERROR_CODE retcode;

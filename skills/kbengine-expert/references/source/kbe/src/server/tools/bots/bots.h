@@ -67,34 +67,34 @@ public:
 	}
 
 	/**
-		设置脚本输出类型前缀
+		Sets the script output type prefix
 	*/
 	static PyObject* __py_setScriptLogType(PyObject* self, PyObject* args);
 
 	bool run(void);
 
 	/**
-		由entityCall来尝试获取一个channel的实例
+		Try to obtain a channel instance from an entityCall.
 	*/
 	virtual Network::Channel* findChannelByEntityCall(EntityCallAbstract& entityCall);
 
 	/**
-	通过entity的ID尝试寻找它的实例
+		Try to find an entity's instance by its ID.
 	*/
 	virtual PyObject* tryGetEntity(COMPONENT_ID componentID, ENTITY_ID entityID);
 
-	/** 网络接口
-		某个app请求查看该app
+	/** Network interface
+		An app requests to view that app
 	*/
 	virtual void lookApp(Network::Channel* pChannel);
 
-	/** 网络接口
-		请求关闭服务器
+	/** Network interface
+		Request to shut down the server
 	*/
 	virtual void reqCloseServer(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		请求关闭服务器
+	/** Network interface
+		Request to shut down the server
 	*/
 	void reqKillServer(Network::Channel* pChannel, MemoryStream& s);
 
@@ -121,16 +121,16 @@ public:
 
 	static PyObject* __py_addBots(PyObject* self, PyObject* args);
 
-	/** 网络接口
-	   添加bots
-	   @total uint32: 总共添加的个数
-	   @ticknum uint32: 每个tick添加多少个
-	   @ticktime float: 一个tick的时间
+	/** Network interface
+	   Add bots
+	   @total uint32: total number to add
+	   @ticknum uint32: how many to add per tick
+	   @ticktime float: duration of one tick
 	*/
 	virtual void addBots(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-		某个app向本app告知处于活动状态。
+	/** Network interface
+		An app informs this app that it is active.
 	*/
 	void onAppActiveTick(Network::Channel* pChannel, COMPONENT_TYPE componentType, COMPONENT_ID componentID);
 
@@ -138,128 +138,128 @@ public:
 		const std::string& scriptVerInfo, const std::string& protocolMD5, 
 		const std::string& entityDefMD5, COMPONENT_TYPE componentType);
 
-	/** 网络接口
-		和服务端的版本不匹配
+	/** Network interface
+		The server version does not match
 	*/
 	virtual void onVersionNotMatch(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		和服务端的脚本层版本不匹配
+	/** Network interface
+		The server's script layer version does not match
 	*/
 	virtual void onScriptVersionNotMatch(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		创建账号成功和失败回调
-	   @failedcode: 失败返回码 NETWORK_ERR_SRV_NO_READY:服务器没有准备好, 
-									NETWORK_ERR_ACCOUNT_CREATE:创建失败（已经存在）, 
-									NETWORK_SUCCESS:账号创建成功
+	/** Network interface.
+		Callback for account creation success or failure.
+	   @failedcode: failure return code NETWORK_ERR_SRV_NO_READY: server is not ready,
+									NETWORK_ERR_ACCOUNT_CREATE: creation failed (already exists),
+									NETWORK_SUCCESS: account created successfully
 
 									SERVER_ERROR_CODE failedcode;
-		@二进制附带数据:二进制额外数据: uint32长度 + bytearray
+		@binary attached data: extra binary data: uint32 length + bytearray
 	*/
 	virtual void onCreateAccountResult(Network::Channel * pChannel, MemoryStream& s);
 
 	Network::EventPoller* pEventPoller(){ return pEventPoller_; }
 
-	/** 网络接口
-	   登录失败回调
-	   @failedcode: 失败返回码 NETWORK_ERR_SRV_NO_READY:服务器没有准备好, 
-									NETWORK_ERR_SRV_OVERLOAD:服务器负载过重, 
-									NETWORK_ERR_NAME_PASSWORD:用户名或者密码不正确
+	/** Network interface
+	   Login failure callback
+	   @failedcode: the returned failure code NETWORK_ERR_SRV_NO_READY: the server is not ready,
+									NETWORK_ERR_SRV_OVERLOAD: the server is overloaded,
+									NETWORK_ERR_NAME_PASSWORD: the account name or password is incorrect
 	*/
 	virtual void onLoginFailed(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-	   登录成功
-	   @ip: 服务器ip地址
-	   @port: 服务器端口
+	/** Network interface
+	   Login succeeded
+	   @ip: the server's ip address
+	   @port: the server's port
 	*/
 	virtual void onLoginSuccessfully(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-	   登录失败回调
-	   @failedcode: 失败返回码 NETWORK_ERR_SRV_NO_READY:服务器没有准备好, 
-									NETWORK_ERR_ILLEGAL_LOGIN:非法登录, 
-									NETWORK_ERR_NAME_PASSWORD:用户名或者密码不正确
+	/** Network interface
+	   Login failure callback
+	   @failedcode: the returned failure code NETWORK_ERR_SRV_NO_READY: the server is not ready,
+									NETWORK_ERR_ILLEGAL_LOGIN: illegal login,
+									NETWORK_ERR_NAME_PASSWORD: the account name or password is incorrect
 	*/
 	virtual void onLoginBaseappFailed(Network::Channel * pChannel, SERVER_ERROR_CODE failedcode);
 
-	/** 网络接口
-	   重登陆baseapp成功
+	/** Network interface
+	   Re-login to the baseapp succeeded
 	*/
 	virtual void onReloginBaseappSuccessfully(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-		服务器端已经创建了一个与客户端关联的代理Entity
-	   在登录时也可表达成功回调
-	   @datas: 账号entity的信息
+	/** Network interface.
+		The server has created a proxy Entity associated with the client;
+	   also used as the success callback at login time.
+	   @datas: account entity information.
 	*/
 	virtual void onCreatedProxies(Network::Channel * pChannel, uint64 rndUUID, 
 		ENTITY_ID eid, std::string& entityType);
 
-	/** 网络接口
-		服务器上的entity已经进入游戏世界了
+	/** Network interface.
+		An entity on the server has entered the game world.
 	*/
 	virtual void onEntityEnterWorld(Network::Channel * pChannel, MemoryStream& s);
 
 
-	/** 网络接口
-		服务器上的entity已经离开游戏世界了
+	/** Network interface.
+		An entity on the server has left the game world.
 	*/
 	virtual void onEntityLeaveWorld(Network::Channel * pChannel, ENTITY_ID eid);
 	virtual void onEntityLeaveWorldOptimized(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-		告诉客户端某个entity销毁了， 此类entity通常是还未onEntityEnterWorld
+	/** Network interface.
+		Tell the client that an entity was destroyed; such entities usually have not yet called onEntityEnterWorld.
 	*/
 	virtual void onEntityDestroyed(Network::Channel * pChannel, ENTITY_ID eid);
 
-	/** 网络接口
-		服务器上的entity已经进入space了
+	/** Network interface.
+		An entity on the server has entered a space.
 	*/
 	virtual void onEntityEnterSpace(Network::Channel * pChannel, MemoryStream& s);
 
-	/** 网络接口
-		服务器上的entity已经离开space了
+	/** Network interface.
+		An entity on the server has left a space.
 	*/
 	virtual void onEntityLeaveSpace(Network::Channel * pChannel, ENTITY_ID eid);
 
-	/** 网络接口
-		远程调用entity的方法 
+	/** Network interface.
+		Remotely call a method on an entity.
 	*/
 	virtual void onRemoteMethodCall(Network::Channel* pChannel, MemoryStream& s);
 	virtual void onRemoteMethodCallOptimized(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-	   被踢出服务器
+	/** Network interface.
+	   Kicked out of the server.
 	*/
 	virtual void onKicked(Network::Channel * pChannel, SERVER_ERROR_CODE failedcode);
 
-	/** 网络接口
-		服务器更新entity属性
+	/** Network interface.
+		The server updates entity properties.
 	*/
 	virtual void onUpdatePropertys(Network::Channel* pChannel, MemoryStream& s);
 	virtual void onUpdatePropertysOptimized(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		服务器更新avatar基础位置和朝向
+	/** Network interface.
+		The server updates the avatar's base position and direction.
 	*/
 	virtual void onUpdateBasePos(Network::Channel* pChannel, float x, float y, float z);
 	virtual void onUpdateBasePosXZ(Network::Channel* pChannel, float x, float z);
 	virtual void onUpdateBaseDir(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		服务器强制设置entity的位置与朝向
+	/** Network interface.
+		The server forcibly sets an entity's position and direction.
 	*/
 	virtual void onSetEntityPosAndDir(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		服务器更新VolatileData
+	/** Network interface.
+		The server updates VolatileData.
 	*/
 	virtual void onUpdateData(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		非优化高精度同步
+	/** Network interface.
+		Non-optimized high-precision synchronization.
 	*/
 	virtual void onUpdateData_ypr(Network::Channel* pChannel, MemoryStream& s);
 	virtual void onUpdateData_yp(Network::Channel* pChannel, MemoryStream& s);
@@ -287,8 +287,8 @@ public:
 	virtual void onUpdateData_xyz_p(Network::Channel* pChannel, MemoryStream& s);
 	virtual void onUpdateData_xyz_r(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		优化的位置同步
+	/** Network interface.
+		Optimized position synchronization.
 	*/
 	virtual void onUpdateData_ypr_optimized(Network::Channel* pChannel, MemoryStream& s);
 	virtual void onUpdateData_yp_optimized(Network::Channel* pChannel, MemoryStream& s);
@@ -316,47 +316,47 @@ public:
 	virtual void onUpdateData_xyz_p_optimized(Network::Channel* pChannel, MemoryStream& s);
 	virtual void onUpdateData_xyz_r_optimized(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		download stream开始了 
+	/** Network interface.
+		A download stream has started.
 	*/
 	virtual void onStreamDataStarted(Network::Channel* pChannel, int16 id, uint32 datasize, std::string& descr);
 
-	/** 网络接口
-		接收到streamData
+	/** Network interface.
+		Received streamData.
 	*/
 	virtual void onStreamDataRecv(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		download stream完成了 
+	/** Network interface.
+		The download stream has completed.
 	*/
 	virtual void onStreamDataCompleted(Network::Channel* pChannel, int16 id);
 
-	/** 网络接口
-		space相关操作接口
-		服务端添加了某个space的几何映射
+	/** Network interface
+		space-related operation interfaces
+		Server added a geometry mapping for a space
 	*/
 	virtual void initSpaceData(Network::Channel* pChannel, MemoryStream& s);
 	virtual void setSpaceData(Network::Channel* pChannel, SPACE_ID spaceID, const std::string& key, const std::string& value);
 	virtual void delSpaceData(Network::Channel* pChannel, SPACE_ID spaceID, const std::string& key);
 
-	/** 网络接口
-		请求查看watcher
+	/** Network interface
+		Request to view a watcher
 	*/
 	void queryWatcher(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		console请求开始profile
+	/** Network interface
+		console requests to start a profile
 	*/
 	void startProfile(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 	virtual void startProfile_(Network::Channel* pChannel, std::string profileName, int8 profileType, uint32 timelen);
 
-	/** 网络接口
-	    服务器告诉客户端：你当前（取消）控制谁的位移同步
+	/** Network interface.
+		The server tells the client whose movement synchronization it currently (no longer) controls.
 	*/
 	virtual void onControlEntity(Network::Channel* pChannel, int32 entityID, int8 isControlled);
 
-	/** 网络接口
-		服务器心跳返回
+	/** Network interface.
+		Server heartbeat response.
 	*/
 	void onAppActiveTickCB(Network::Channel* pChannel);
 
@@ -365,12 +365,12 @@ protected:
 
 	CLIENTS													clients_;
 
-	// console请求创建到服务端的bots数量
+	// console request for number of bots to create on the server
 	uint32													reqCreateAndLoginTotalCount_;
 	uint32													reqCreateAndLoginTickCount_;
 	float													reqCreateAndLoginTickTime_;
 
-	// 处理创建与登录的handler
+	// handler for creation and login
 	CreateAndLoginHandler*									pCreateAndLoginHandler_;
 
 	Network::EventPoller*									pEventPoller_;

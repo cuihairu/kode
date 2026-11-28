@@ -144,7 +144,7 @@ void ScriptDefModule::onLoaded(void)
 			usePropertyDescrAlias_ = true;
 		}
 
-		// 不能为0，0表示不可用，至少是1
+		// Must not be 0; 0 means unavailable, at least 1
 		aliasID = 1;
 
 		METHODDESCRIPTION_MAP::iterator iter2 = methodClientDescr_.begin();
@@ -168,7 +168,7 @@ void ScriptDefModule::onLoaded(void)
 			useMethodDescrAlias_ = true;
 		}
 
-		// 组件是否使用aliasID
+		// whether the component uses aliasID
 		if (componentDescr_.size() <= 255)
 		{
 			useComponentDescrAlias_ = true;
@@ -183,7 +183,7 @@ void ScriptDefModule::onLoaded(void)
 		COMPONENTDESCRIPTION_MAP::iterator comp_iter =	componentDescr_.begin();
 		for (; comp_iter != componentDescr_.end(); ++comp_iter)
 		{
-			// 组件内的属性和方法计算aliasID
+			// compute aliasID for properties and methods within the component
 			comp_iter->second->onLoaded();
 		}
 	}
@@ -321,7 +321,7 @@ void ScriptDefModule::autoMatchCompOwn()
 
 		if (!hasClient())
 		{
-			// 如果是组件， 并且服务器上没有脚本或者exposed方法不需要产生代码
+			// If it is a component and the server has no script or exposed methods, no code needs to be generated
 			if ((hasBase() && getBaseExposedMethodDescriptions().size() > 0) ||
 				(hasCell() && getCellExposedMethodDescriptions().size() > 0))
 				setClient(true);
@@ -331,11 +331,11 @@ void ScriptDefModule::autoMatchCompOwn()
 	}
 
 	/*
-		entity存在某部分(cell, base, client)的判定规则
+		Rules for deciding whether an entity has a part (cell, base, client)
 
-		1: entitydef文件中存在实体某部分的方法或者属性，同时也必须也存在py脚本
-		2: 用户在entities.xml明确声明存在某实体部分(为了unity3d或者html5类的前端无法加载py的环境考虑)
-			entities.xml， <Spaces hasCell="true" hasClient="false", hasBase="true"></Spaces>
+		1: the entitydef file contains methods or properties for that entity part, and the py script must also exist
+		2: the user explicitly declares in entities.xml that an entity part exists (for unity3d or html5 style frontends that cannot load the py environment)
+			entities.xml, <Spaces hasCell="true" hasClient="false", hasBase="true"></Spaces>
 	*/
 
 	int assertionHasClient = -1;
@@ -344,20 +344,20 @@ void ScriptDefModule::autoMatchCompOwn()
 
 	std::string entitiesFile = Resmgr::getSingleton().getPyUserScriptsPath() + "entities.xml";
 
-	// 打开这个entities.xml文件
-	// 允许纯脚本定义，则可能没有这个文件
+	// Opens the entities.xml file
+	// Pure-script definitions are allowed, so this file may not exist
 	if (access(entitiesFile.c_str(), 0) == 0)
 	{
 		SmartPointer<XML> xml(new XML());
 		if (!xml->openSection(entitiesFile.c_str()) || !xml->isGood())
 			return;
 
-		// 获得entities.xml根节点, 如果没有定义一个entity那么直接返回true
+		// Gets the entities.xml root node; if no entity is defined, returns true directly
 		TiXmlNode* node = xml->getRootNode();
 		if (node == NULL)
 			return;
 
-		// 开始遍历所有的entity节点
+		// Starts iterating over all entity nodes
 		XML_FOR_BEGIN(node)
 		{
 			std::string moduleName = xml.get()->getKey(node);
@@ -401,7 +401,7 @@ void ScriptDefModule::autoMatchCompOwn()
 		XML_FOR_END(node);
 	}
 
-	// 检查PyEntityDef
+	// Check PyEntityDef
 	script::entitydef::DefContext* pDefContext = script::entitydef::DefContext::findDefContext(name_);
 	if (pDefContext)
 	{
@@ -420,15 +420,15 @@ void ScriptDefModule::autoMatchCompOwn()
 	{
 		if (assertionHasClient < 0)
 		{
-			// 如果用户不存在明确声明并设置为没有对应实体部分
-			// 这样做的原因是允许用户在def文件定义这部分的内容(因为interface的存在，interface中可能会存在客户端属性或者方法)
-			// 但如果脚本不存在仍然认为用户当前不需要该部分
+			// If the user has not explicitly declared and set the entity part as absent
+			// The reason is to allow the user to define this part's content in the def file (because interfaces exist, and an interface may contain client properties or methods)
+			// but if the script does not exist we still consider the user does not currently need that part
 			// http://www.kbengine.org/cn/docs/configuration/entities.html 
 			setClient(true);
 		}
 		else
 		{
-			// 用户明确声明并进行了设定
+			// The user explicitly declared and set it
 			setClient(assertionHasClient == 1);
 		}
 	}
@@ -436,15 +436,15 @@ void ScriptDefModule::autoMatchCompOwn()
 	{
 		if(assertionHasClient < 0)
 		{
-			// 如果用户不存在明确声明并设置为没有对应实体部分
-			// 这样做的原因是允许用户在def文件定义这部分的内容(因为interface的存在，interface中可能会存在客户端属性或者方法)
-			// 但如果脚本不存在仍然认为用户当前不需要该部分
+			// If the user has not explicitly declared and set the entity part as absent
+			// The reason is to allow the user to define this part's content in the def file (because interfaces exist, and an interface may contain client properties or methods)
+			// but if the script does not exist we still consider the user does not currently need that part
 			// http://www.kbengine.org/cn/docs/configuration/entities.html 
 			setClient(false);
 		}
 		else
 		{
-			// 用户明确声明并进行了设定
+			// The user explicitly declared and set it
 			setClient(assertionHasClient == 1);
 		}
 	}
@@ -463,15 +463,15 @@ void ScriptDefModule::autoMatchCompOwn()
 	{
 		if (assertionHasBase < 0)
 		{
-			// 如果用户不存在明确声明并设置为没有对应实体部分
-			// 这样做的原因是允许用户在def文件定义这部分的内容(因为interface的存在，interface中可能会存在base属性或者方法)
-			// 但如果脚本不存在仍然认为用户当前不需要该部分
+			// If the user has not explicitly declared and set the entity part as absent
+			// The reason is to allow the user to define this part's content in the def file (because interfaces exist, and an interface may contain base properties or methods)
+			// but if the script does not exist we still consider the user does not currently need that part
 			// http://www.kbengine.org/cn/docs/configuration/entities.html 
 			setBase(true);
 		}
 		else
 		{
-			// 用户明确声明并进行了设定
+			// The user explicitly declared and set it
 			setBase(assertionHasBase == 1);
 		}
 	}
@@ -479,15 +479,15 @@ void ScriptDefModule::autoMatchCompOwn()
 	{
 		if(assertionHasBase < 0)
 		{
-			// 如果用户不存在明确声明并设置为没有对应实体部分
-			// 这样做的原因是允许用户在def文件定义这部分的内容(因为interface的存在，interface中可能会存在base属性或者方法)
-			// 但如果脚本不存在仍然认为用户当前不需要该部分
+			// If the user has not explicitly declared and set the entity part as absent
+			// The reason is to allow the user to define this part's content in the def file (because interfaces exist, and an interface may contain base properties or methods)
+			// but if the script does not exist we still consider the user does not currently need that part
 			// http://www.kbengine.org/cn/docs/configuration/entities.html 
 			setBase(false);
 		}
 		else
 		{
-			// 用户明确声明并进行了设定
+			// The user explicitly declared and set it
 			setBase(assertionHasBase == 1);
 		}
 	}
@@ -499,15 +499,15 @@ void ScriptDefModule::autoMatchCompOwn()
 	{
 		if (assertionHasCell < 0)
 		{
-			// 如果用户不存在明确声明并设置为没有对应实体部分
-			// 这样做的原因是允许用户在def文件定义这部分的内容(因为interface的存在，interface中可能会存在cell属性或者方法)
-			// 但如果脚本不存在仍然认为用户当前不需要该部分
+			// If the user has not explicitly declared and set the entity part as absent
+			// The reason is to allow the user to define this part's content in the def file (because interfaces exist, and an interface may contain cell properties or methods)
+			// but if the script does not exist we still consider the user does not currently need that part
 			// http://www.kbengine.org/cn/docs/configuration/entities.html 
 			setCell(true);
 		}
 		else
 		{
-			// 用户明确声明并进行了设定
+			// The user explicitly declared and set it
 			setCell(assertionHasCell == 1);
 		}
 	}
@@ -515,15 +515,15 @@ void ScriptDefModule::autoMatchCompOwn()
 	{
 		if(assertionHasCell < 0)
 		{
-			// 如果用户不存在明确声明并设置为没有对应实体部分
-			// 这样做的原因是允许用户在def文件定义这部分的内容(因为interface的存在，interface中可能会存在cell属性或者方法)
-			// 但如果脚本不存在仍然认为用户当前不需要该部分
+			// If the user has not explicitly declared and set the entity part as absent
+			// The reason is to allow the user to define this part's content in the def file (because interfaces exist, and an interface may contain cell properties or methods)
+			// but if the script does not exist we still consider the user does not currently need that part
 			// http://www.kbengine.org/cn/docs/configuration/entities.html 
 			setCell(false);
 		}
 		else
 		{
-			// 用户明确声明并进行了设定
+			// The user explicitly declared and set it
 			setCell(assertionHasCell == 1);
 		}
 	}
@@ -564,7 +564,7 @@ bool ScriptDefModule::addPropertyDescription(const char* attrName,
 			propertyDescr = &getCellPropertyDescriptions();
 			propertyDescr_uidmap = &getCellPropertyDescriptions_uidmap();
 			
-			// 判断他们是什么级别的属性， 将其保存到对应detailLevel的地方
+			// Determine their property detail level and save them to the corresponding detailLevel location
 			if((propertyDescription->getFlags() & ENTITY_CLIENT_DATA_FLAGS) > 0){
 				cellDetailLevelPropertyDescrs_[propertyDescription->getDetailLevel()][attrName] = propertyDescription;
 			}
@@ -600,7 +600,7 @@ bool ScriptDefModule::addPropertyDescription(const char* attrName,
 	if(isEntityComponent)
 		componentPropertyDescr_[attrName] = propertyDescription;
 
-	// 判断是否是存储属性， 是就存储到persistentPropertyDescr_
+	// Determine whether it is a persistent property; if so store it in persistentPropertyDescr_
 	if(propertyDescription->isPersistent())
 	{
 		PROPERTYDESCRIPTION_MAP::const_iterator pciter = 

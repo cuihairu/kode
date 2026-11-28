@@ -45,7 +45,7 @@ pCreateAndLoginHandler_(NULL),
 pEventPoller_(Network::EventPoller::create()),
 pTelnetServer_(NULL)
 {
-	// 初始化EntityDef模块获取entity实体函数地址
+	// Initialize the EntityDef module and obtain entity function addresses
 	EntityDef::setGetEntityFunc(std::bind(&Bots::tryGetEntity, this,
 		std::placeholders::_1, std::placeholders::_2));
 
@@ -63,7 +63,7 @@ Bots::~Bots()
 //-------------------------------------------------------------------------------------
 bool Bots::initialize()
 {
-	// 广播自己的地址给网上上的所有kbemachine
+	// Broadcast our address to all kbemachines on the network
 	this->dispatcher().addTask(&Components::getSingleton());
 	return ClientApp::initialize();
 }
@@ -98,7 +98,7 @@ bool Bots::initializeEnd()
 		return false;
 	}
 
-	// 所有脚本都加载完毕
+	// All scripts are loaded
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 										const_cast<char*>("onInit"),
 										const_cast<char*>("i"),
@@ -120,7 +120,7 @@ bool Bots::initializeEnd()
 //-------------------------------------------------------------------------------------
 void Bots::finalise()
 {
-	// 结束通知脚本
+	// Notify the script on shutdown
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 										const_cast<char*>("onFinish"),
 										const_cast<char*>(""));
@@ -181,7 +181,7 @@ bool Bots::installPyModules()
 
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(), addBots, __py_addBots,	METH_VARARGS, 0);
 
-	// 注册设置脚本输出类型
+	// Register the script-output type setting
 	APPEND_SCRIPT_MODULE_METHOD(getScript().getModule(),	scriptLogType,	__py_setScriptLogType,	METH_VARARGS,	0)
 	if(PyModule_AddIntConstant(this->getScript().getModule(), "LOG_TYPE_NORMAL", log4cxx::ScriptLevel::SCRIPT_INT))
 	{
@@ -211,7 +211,7 @@ bool Bots::installPyModules()
 	registerScript(client::Entity::getScriptType());
 	registerScript(EntityComponent::getScriptType());
 
-	// 安装入口模块
+	// Install the entry module
 	PyObject *entryScriptFileName = PyUnicode_FromString(g_kbeSrvConfig.getBots().entryScriptFile);
 	if(entryScriptFileName != NULL)
 	{
@@ -484,7 +484,7 @@ void Bots::onExecScriptCommand(Network::Channel* pChannel, KBEngine::MemoryStrea
 
 	if(getScript().run_simpleString(PyBytes_AsString(pycmd1), &retbuf) == 0)
 	{
-		// 将结果返回给客户端
+		// Return the result to the client
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		ConsoleInterface::ConsoleExecCommandCBMessageHandler msgHandler;
 		(*pBundle).newMessage(msgHandler);

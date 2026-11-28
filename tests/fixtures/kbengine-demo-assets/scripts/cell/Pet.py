@@ -10,9 +10,9 @@ from DemoConsts import (
 )
 
 
-# Pet 宠物(DEMO-GAME-017)cell 面:跟随(owner 距离超界走向
-# pet_follow_point 落点)+ 协战(拾 owner 身边存活 Monster 出手;
-# 伤害记 attacker=ownerEntityId,击杀奖励按既有路径归 owner)。
+# Pet (DEMO-GAME-017) cell side: follow (walk toward the pet_follow_point when the owner is out of range)
+# pet_follow_point target) + assist (pick the nearest living Monster near the owner and attack;
+# Damage records attacker=ownerEntityId, and kill rewards go to the owner via the existing path).
 TIMER_THINK = 1
 
 
@@ -28,7 +28,7 @@ class Pet(KBEngine.Entity):
 
 	def onTimer(self, timerID, userArg):
 		"""
-		KBEngine method.(宠物心跳:跟随 + 协战)
+		KBEngine method. (pet heartbeat: follow + assist)
 		"""
 		if userArg != self.TIMER_PET_THINK:
 			return
@@ -44,7 +44,7 @@ class Pet(KBEngine.Entity):
 			point = cultivation.pet_follow_point(ownerPos, myPos)
 			self.moveToPoint(point, DEMO_PET_VELOCITY, 0.0, None, True, False)
 			return
-		# 协战:owner 半径内最近存活 Monster(记 attacker=owner,奖励归主)
+		# Assist: nearest living Monster within the owner's radius (records attacker=owner, rewards go to the owner)
 		best, bestDist = None, None
 		for e in self.entitiesInRange(DEMO_PET_ASSIST_RANGE, "Monster"):
 			if getattr(e, "className", "") != "Monster":

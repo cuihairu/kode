@@ -835,7 +835,7 @@ bool ClientSDK::writeEntityCall(ScriptDefModule* pScriptDefModule)
 
 	std::string newModuleName;
 
-	// œ»–¥BaseEntityCall
+	// Write BaseEntityCall first
 	if(!writeBaseEntityCallBegin(pScriptDefModule))
 		return false;
 
@@ -934,7 +934,7 @@ bool ClientSDK::writeEntityCall(ScriptDefModule* pScriptDefModule)
 	headerfileBody_ += fmt::format("\n");
 	sourcefileBody_ += fmt::format("\n");
 
-	// ‘Ÿ–¥CellEntityCall
+	// Then write CellEntityCall
 	if (!writeCellEntityCallBegin(pScriptDefModule))
 		return false;
 

@@ -19,7 +19,7 @@ namespace Network{
 }
 
 /*
-	处理计费、第三方运营账号、注册登录系统等挂接
+	Handles hooks for billing, third-party operator accounts, registration and login systems
 */
 class InterfacesHandler
 {

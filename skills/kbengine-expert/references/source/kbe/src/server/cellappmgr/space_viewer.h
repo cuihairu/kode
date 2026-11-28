@@ -40,7 +40,7 @@ protected:
 
 	Network::Address addr_;
 
-	// 当前所查看的space
+	// The space currently being viewed
 	SPACE_ID spaceID_;
 };
 

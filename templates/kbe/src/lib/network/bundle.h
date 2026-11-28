@@ -62,7 +62,7 @@ class Channel;
 	return *this;																							\
 
 
-// 从对象池中创建与回收
+// Create and recycle from the object pool
 #define MALLOC_BUNDLE() Network::Bundle::createPoolObject()
 #define DELETE_BUNDLE(obj) { Network::Bundle::reclaimPoolObject(obj); obj = NULL; }
 #define RECLAIM_BUNDLE(obj) { Network::Bundle::reclaimPoolObject(obj);}
@@ -94,7 +94,7 @@ public:
 	INLINE const Network::MessageHandler* pCurrMsgHandler() const;
 
 	/**
-		计算所有包包括当前还未写完的包的总长度
+		Compute the total length of all packets, including the one not yet finished
 	*/
 	int32 packetsLength(bool calccurr = true);
 
@@ -110,12 +110,12 @@ public:
 	int packetsSize() const;
 
 	/**
-		撤销一些消息字节
+		Undo some message bytes
 	*/
 	bool revokeMessage(int32 size);
 
 	/**
-		计算packetMaxSize-最后一个包的length后剩余的可用空间
+		Compute the usable space left after packetMaxSize minus the last packet length
 	*/
 	INLINE int32 lastPacketSpace();
 	INLINE bool packetHaveSpace();
@@ -247,7 +247,7 @@ public:
 
     Bundle &operator<<(const std::string &value)
     {
-		int32 len = (int32)value.size() + 1; // +1为字符串尾部的0位置
+		int32 len = (int32)value.size() + 1; // +1 for the terminating 0 at the end of the string
 		int32 addtotalsize = 0;
 
 		while(len > 0)
@@ -263,7 +263,7 @@ public:
 
     Bundle &operator<<(const char *str)
     {
-		int32 len = (int32)strlen(str) + 1;  // +1为字符串尾部的0位置
+		int32 len = (int32)strlen(str) + 1;  // +1 for the terminating 0 at the end of the string
 		int32 addtotalsize = 0;
 
 		while(len > 0)
@@ -368,8 +368,8 @@ public:
 		y -= minf / 2.f;
 		z -= minf;
 
-		// 最大值不要超过-256~256
-		// y 不要超过-128~128
+		// Maximum must not exceed -256~256
+		// y must not exceed -128~128
         uint32 packed = 0;
         packed |= ((int)(x / 0.25f) & 0x7FF);
         packed |= ((int)(z / 0.25f) & 0x7FF) << 11;
@@ -386,11 +386,11 @@ public:
 		MemoryStream::PackFloatXType zPackData;
 		zPackData.fv = z;
 
-		// 0-7位存放尾数, 8-10位存放指数, 11位存放标志
-		// 由于使用了24位来存储2个float， 并且要求能够达到-512~512之间的数
-		// 8位尾数只能放最大值256, 指数只有3位(决定浮点数最大值为2^(2^3)=256)
-		// 我们舍去第一位使范围达到(-512~-2), (2~512)之间
-		// 因此这里我们保证最小数为-2.f或者2.f
+		// Bits 0-7 hold the mantissa, bits 8-10 the exponent, bit 11 the flag
+		// Since 24 bits store 2 floats and values up to -512~512 must be reachable
+		// An 8-bit mantissa can hold at most 256, and the exponent has only 3 bits (capping the float at 2^(2^3)=256)
+		// We drop the first bit so the range becomes (-512~-2), (2~512)
+		// So here we guarantee the minimum magnitude is -2.f or 2.f
 		xPackData.fv += xPackData.iv < 0 ? -2.f : 2.f;
 		zPackData.fv += zPackData.iv < 0 ? -2.f : 2.f;
 
@@ -401,26 +401,26 @@ public:
 		const uint32 xCeilingValues[] = { 0, 0x7ff000 };
 		const uint32 zCeilingValues[] = { 0, 0x0007ff };
 
-		// 这里如果这个浮点数溢出了则设置浮点数为最大数
-		// 这里检查了指数高4位和标记位， 如果高四位不为0则肯定溢出， 如果低4位和8位尾数不为0则溢出
+		// If this float overflows, set it to the maximum value
+		// Here we check the exponent high 4 bits and flag bits: nonzero high 4 bits means definite overflow; nonzero low 4 bits and 8-bit mantissa also means overflow
 		// 0x7c000000 = 1111100000000000000000000000000
 		// 0x40000000 = 1000000000000000000000000000000
 		// 0x3ffc000  = 0000011111111111100000000000000
 		data |= xCeilingValues[((xPackData.uv & 0x7c000000) != 0x40000000) || ((xPackData.uv & 0x3ffc000) == 0x3ffc000)];
 		data |= zCeilingValues[((zPackData.uv & 0x7c000000) != 0x40000000) || ((zPackData.uv & 0x3ffc000) == 0x3ffc000)];
 
-		// 复制8位尾数和3位指数， 如果浮点数剩余尾数最高位是1则+1四舍五入, 并且存放到data中
+		// Copy the 8-bit mantissa and 3-bit exponent; if the top remaining mantissa bit is 1, round up by +1, and store into data
 		// 0x7ff000 = 11111111111000000000000
 		// 0x0007ff = 00000000000011111111111
 		// 0x4000	= 00000000100000000000000
 		data |= ((xPackData.uv >>  3) & 0x7ff000) + ((xPackData.uv & 0x4000) >> 2);
 		data |= ((zPackData.uv >> 15) & 0x0007ff) + ((zPackData.uv & 0x4000) >> 14);
 
-		// 确保值在范围内
+		// Ensure the value stays in range
 		// 0x7ff7ff = 11111111111011111111111
 		data &= 0x7ff7ff;
 
-		// 复制标记位
+		// Copy the flag bits
 		// 0x800000 = 100000000000000000000000
 		// 0x000800 = 000000000000100000000000
 		data |=  (xPackData.uv >>  8) & 0x800000;
@@ -521,12 +521,12 @@ public:
 
     Bundle &operator>>(COMPONENT_TYPE &value)
     {
-        PACKET_OUT_VALUE(value, sizeof(int32/*参考MemoryStream*/));
+        PACKET_OUT_VALUE(value, sizeof(int32/*See MemoryStream*/));
     }
 
     Bundle &operator>>(ENTITYCALL_TYPE &value)
     {
-        PACKET_OUT_VALUE(value, sizeof(int32/*参考MemoryStream*/));
+        PACKET_OUT_VALUE(value, sizeof(int32/*See MemoryStream*/));
     }
 
     Bundle &operator>>(std::string& value)

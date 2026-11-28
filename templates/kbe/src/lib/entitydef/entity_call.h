@@ -14,7 +14,7 @@ namespace KBEngine{
 
 class EntityCall : public EntityCallAbstract
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass to fill in some Python operations in the derived class */
 	INSTANCE_SCRIPT_HREADER(EntityCall, EntityCallAbstract)
 public:
 	EntityCall(ScriptDefModule* pScriptModule, const Network::Address* pAddr, COMPONENT_ID componentID, 
@@ -23,12 +23,12 @@ public:
 	~EntityCall();
 	
 	/** 
-		脚本请求获取属性或者方法 
+		Script requests an attribute or method 
 	*/
 	PyObject* onScriptGetAttribute(PyObject* attr);						
 			
 	/** 
-		获得对象的描述 
+		Get the object's description 
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();
@@ -36,12 +36,12 @@ public:
 	void c_str(char* s, size_t size);
 
 	/** 
-		unpickle方法 
+		unpickle method 
 	*/
 	static PyObject* __unpickle__(PyObject* self, PyObject* args);
 
 	/** 
-		脚本被安装时被调用 
+		Called when the script is installed 
 	*/
 	static void onInstallScript(PyObject* mod);
 
@@ -64,7 +64,7 @@ public:
 protected:
 	std::string								scriptModuleName_;
 
-	// 该entity所使用的脚本模块对象
+	// The script module object used by this entity
 	ScriptDefModule*						pScriptModule_;	
 
 	void _setATIdx(ENTITYCALLS::size_type idx) {

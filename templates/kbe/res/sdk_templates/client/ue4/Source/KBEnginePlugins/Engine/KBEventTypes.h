@@ -7,7 +7,7 @@ namespace KBEngine
 
 struct KBENGINEPLUGINS_API KBEventTypes
 {
-	// ------------------------------------账号相关------------------------------------
+	// ------------------------------------Account-related------------------------------------
 
 	// Create new account.
 	// <para> param1(string): accountName</para>
@@ -45,7 +45,7 @@ struct KBENGINEPLUGINS_API KBEventTypes
 	// <para> param1(uint16): retcode. // server_errors</para>
 	static const FString onResetPassword;
 
-	// ------------------------------------连接相关------------------------------------
+	// ------------------------------------Connection-related------------------------------------
 
 	// Kicked of the current server.
 	// <para> param1(uint16): retcode. // server_errors</para>
@@ -58,7 +58,7 @@ struct KBENGINEPLUGINS_API KBEventTypes
 	// <para> param1(bool): success or fail</para>
 	static const FString onConnectionState;
 
-	// ------------------------------------logon相关------------------------------------
+	// ------------------------------------Logon-related------------------------------------
 
 	// Login to server.
 	// <para> param1(string): accountName</para>
@@ -103,7 +103,7 @@ struct KBENGINEPLUGINS_API KBEventTypes
 	// <para> param1(uint16): retcode. // server_errors</para>
 	static const FString onReloginBaseappFailed;
 
-	// ------------------------------------实体cell相关事件------------------------------------
+	// ------------------------------------Entity-cell events------------------------------------
 
 	// Entity enter the client-world.
 	// <para> param1: Entity</para>
@@ -158,7 +158,7 @@ struct KBENGINEPLUGINS_API KBEventTypes
 	// <para> param1: Entity</para>
 	static const FString onLoseControlledEntity;
 
-	// ------------------------------------数据下载相关------------------------------------
+	// ------------------------------------Data-download-related------------------------------------
 
 	// Start downloading data.
 	// <para> param1(uint16): resouce id</para>
@@ -175,7 +175,7 @@ struct KBENGINEPLUGINS_API KBEventTypes
 	// <para> param1(uint16): resouce id</para>
 	static const FString onStreamDataCompleted;
 
-	// ------------------------------------SDK更新相关-----------------------------------
+	// ------------------------------------SDK-update-related-----------------------------------
 	static const FString onImportClientSDKSuccessfully;
 	static const FString onDownloadSDK;
 

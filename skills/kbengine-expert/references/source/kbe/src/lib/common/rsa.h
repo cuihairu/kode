@@ -10,7 +10,7 @@ namespace KBEngine
 
 
 /**
- *	openssl rsaµÄ·â×°
+ *	openssl rsa wrapper
  */
 class KBE_RSA
 {

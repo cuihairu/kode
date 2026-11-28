@@ -30,11 +30,11 @@ public:
 	}
 
 	/**
-		从表中查询数据
+		Query data from tables
 	*/
 	static bool queryDB(DBInterface* pdbi, mysql::DBContext& context)
 	{
-		// 根据某个dbid获得一张表上的相关数据
+		// Get the data related to a dbid on a table
 		SqlStatement* pSqlcmd = new SqlStatementQuery(pdbi, context.tableName, 
 			context.dbids[context.dbid], 
 			context.dbid, context.items);
@@ -46,7 +46,7 @@ public:
 		if(!ret)
 			return ret;
 
-		// 将查询到的结果写入上下文
+		// Write the query results into the context
 		MYSQL_RES * pResult = mysql_store_result(static_cast<DBInterfaceMysql*>(pdbi)->mysql());
 
 		if(pResult)
@@ -61,18 +61,20 @@ public:
 
 				unsigned long *lengths = mysql_fetch_lengths(pResult);
 
-				// 查询命令保证了查询到的每条记录都会有dbid
+				// The query guarantees every fetched record has a dbid
 				std::stringstream sval;
 				sval << arow[0];
 
 				DBID item_dbid;
 				sval >> item_dbid;
 
-				// 将dbid记录到列表中，如果当前表还存在子表引用则会去子表查每一条与此dbid相关的记录
+				// Record the dbid into the list; if the current table has child-table
+	// references, each child-table record tied to this dbid is queried too
 				std::vector<DBID>& itemDBIDs = context.dbids[context.dbid];
 				int fidx = -100;
 
-				// 如果当前这个item的dbid小于该表下最后一个记录的dbid大小，那么需要在itemDBIDs中指定的位置插入这个dbid，以保证从小到大的顺序
+				// If this item's dbid is smaller than the last record's dbid in the table,
+	// insert it at the given position in itemDBIDs to keep ascending order
 				if (itemDBIDs.size() > 0 && itemDBIDs[itemDBIDs.size() - 1] > item_dbid)
 				{
 					for (fidx = itemDBIDs.size() - 1; fidx > 0; --fidx)
@@ -88,7 +90,7 @@ public:
 					itemDBIDs.push_back(item_dbid);
 				}
 
-				// 如果这条记录除了dbid以外还存在其他数据，则将数据填充到结果集中
+				// If this record carries data beyond the dbid, fill it into the result set
 				if(nfields > 1)
 				{
 					std::vector<std::string>& itemResults = context.results[item_dbid].second;
@@ -102,7 +104,8 @@ public:
 						std::string data;
 						data.assign(arow[i], lengths[i]);
 
-						// 如果上面计算加入dbid时是插入方式，那么结果集中也需要插入到对应的位置
+						// If the dbid was added by insertion above, the result set needs the
+	// matching insertion position too
 						if (fidx != -100)
 							itemResults.insert(itemResults.begin() + fidx++, data);
 						else
@@ -116,13 +119,15 @@ public:
 		
 		std::vector<DBID>& dbids = context.dbids[context.dbid];
 
-		// 如果没有数据则查询完毕了
+		// No data means the query is done
 		if(dbids.size() == 0)
 			return true;
 
-		// 如果当前表存在子表引用则需要继续查询子表
-		// 每一个dbid都需要获得子表上的数据
-		// 在这里我们让子表一次查询出所有的dbids数据然后填充到结果集
+		// If the current table has child-table references, keep querying the
+	// child tables
+		// Every dbid needs its child-table data
+		// Here the child table fetches all dbids' data in one query and fills
+	// the result set
 
 		mysql::DBContext::DB_RW_CONTEXTS::iterator iter1 = context.optable.begin();
 		for(; iter1 != context.optable.end(); ++iter1)
@@ -137,11 +142,11 @@ public:
 
 
 	/**
-		从子表中查询数据
+		Query data from child tables
 	*/
 	static bool queryChildDB(DBInterface* pdbi, mysql::DBContext& context, std::vector<DBID>& parentTableDBIDs)
 	{
-		// 根据某个dbid获得一张表上的相关数据
+		// Get the data related to a dbid on a table
 		SqlStatement* pSqlcmd = new SqlStatementQuery(pdbi, context.tableName, 
 			parentTableDBIDs, 
 			context.dbid, context.items);
@@ -155,7 +160,7 @@ public:
 
 		std::vector<DBID> t_parentTableDBIDs;
 
-		// 将查询到的结果写入上下文
+		// Write the query results into the context
 		MYSQL_RES * pResult = mysql_store_result(static_cast<DBInterfaceMysql*>(pdbi)->mysql());
 
 		if(pResult)
@@ -170,7 +175,7 @@ public:
 
 				unsigned long *lengths = mysql_fetch_lengths(pResult);
 
-				// 查询命令保证了查询到的每条记录都会有dbid
+				// The query guarantees every fetched record has a dbid
 				std::stringstream sval;
 				sval << arow[0];
 
@@ -183,11 +188,13 @@ public:
 				DBID parentID;
 				sval >> parentID;
 
-				// 将dbid记录到列表中，如果当前表还存在子表引用则会去子表查每一条与此dbid相关的记录
+				// Record the dbid into the list; if the current table has child-table
+	// references, each child-table record tied to this dbid is queried too
 				std::vector<DBID>& itemDBIDs = context.dbids[parentID];
 				int fidx = -100;
 
-				// 如果当前这个item的dbid小于该表下最后一个记录的dbid大小，那么需要在itemDBIDs中指定的位置插入这个dbid，以保证从小到大的顺序
+				// If this item's dbid is smaller than the last record's dbid in the table,
+	// insert it at the given position in itemDBIDs to keep ascending order
 				if (itemDBIDs.size() > 0 && itemDBIDs[itemDBIDs.size() - 1] > item_dbid)
 				{
 					for (fidx = itemDBIDs.size() - 1; fidx > 0; --fidx)
@@ -205,7 +212,7 @@ public:
 					t_parentTableDBIDs.push_back(item_dbid);
 				}
 
-				// 如果这条记录除了dbid以外还存在其他数据，则将数据填充到结果集中
+				// If this record carries data beyond the dbid, fill it into the result set
 				const uint32 const_fields = 2; // id, parentID
 				if(nfields > const_fields)
 				{
@@ -220,7 +227,8 @@ public:
 						std::string data;
 						data.assign(arow[i], lengths[i]);
 
-						// 如果当前这个item的dbid大于该表下所有记录集的dbid大小，那么需要在itemDBIDs中指定的位置插入这个dbid，以保证从小到大的顺序
+						// If this item's dbid is larger than every record's dbid in the table,
+	// append it at the given position in itemDBIDs to keep ascending order
 						if (fidx != -100)
 							itemResults.insert(itemResults.begin() + fidx++, data);
 						else
@@ -232,13 +240,15 @@ public:
 			mysql_free_result(pResult);
 		}
 
-		// 如果没有数据则查询完毕了
+		// No data means the query is done
 		if(t_parentTableDBIDs.size() == 0)
 			return true;
 
-		// 如果当前表存在子表引用则需要继续查询子表
-		// 每一个dbid都需要获得子表上的数据
-		// 在这里我们让子表一次查询出所有的dbids数据然后填充到结果集
+		// If the current table has child-table references, keep querying the
+	// child tables
+		// Every dbid needs its child-table data
+		// Here the child table fetches all dbids' data in one query and fills
+	// the result set
 		mysql::DBContext::DB_RW_CONTEXTS::iterator iter1 = context.optable.begin();
 		for(; iter1 != context.optable.end(); ++iter1)
 		{

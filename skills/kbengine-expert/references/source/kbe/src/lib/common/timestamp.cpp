@@ -207,18 +207,14 @@ static uint64 calcStampsPerSecond()
 #endif // unix
 
 
-/**
- 每秒cpu所耗时间
-*/
+/** CPU time consumed per second */
 uint64 stampsPerSecond()
 {
 	static uint64 _stampsPerSecondCache = calcStampsPerSecond();
 	return _stampsPerSecondCache;
 }
 
-/**
- 每秒cpu所耗时间 double版本
-*/
+/** CPU time consumed per second, double version */
 double stampsPerSecondD()
 {
 	static double stampsPerSecondCacheD = double(stampsPerSecond());

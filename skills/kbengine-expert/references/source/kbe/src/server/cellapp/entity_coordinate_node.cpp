@@ -118,8 +118,8 @@ public:
 
 //-------------------------------------------------------------------------------------
 /**
- 查找离中心点最近的节点
- 模版参数 NODEWRAP 取值为以下三者之一：
+ Find the node closest to the center point
+ Template parameter NODEWRAP is one of the following three:
    - CoordinateNodeWrapX
    - CoordinateNodeWrapZ
    - CoordinateNodeWrapY
@@ -130,9 +130,9 @@ CoordinateNode* findNearestNode(CoordinateNode* rootNode, const Position3D& orig
 	CoordinateNode* pRN = NULL;
 	CoordinateNode* pCoordinateNode = rootNode;
 
-	// 先找到一个EntityNode做支点
+	// First find an EntityNode to use as the pivot
 	{
-		// 先找当前节点，找不到则往左边遍历寻找
+		// Look at the current node first; if not found, walk left
 		NODEWRAP wrap(rootNode, originPos);
 		do
 		{
@@ -143,7 +143,7 @@ CoordinateNode* findNearestNode(CoordinateNode* rootNode, const Position3D& orig
 			}
 		} while (wrap.prev());
 
-		// 如果找不到，则往右边编历寻找
+		// If still not found, walk right
 		if (!pRN)
 		{
 			wrap.reset();
@@ -156,29 +156,29 @@ CoordinateNode* findNearestNode(CoordinateNode* rootNode, const Position3D& orig
 				}
 			}
 
-			// 理论上不可能找不到
+			// Theoretically it cannot be missing here
 			if (!pRN)
 				return NULL;
 		}
 	}
 
-	// 能来到这里，表示一定是找到了，开始找离目标位置最近的Node
+	// Reaching this point means it was found; start looking for the Node closest to the target position
 	NODEWRAP wrap(pRN, originPos);
 	int v = wrap.compare();
 	
-	if (v == 0)  // 相等
+	if (v == 0)  // Equal
 	{
 		return wrap.currentNode();
 	}
-	else if (v > 0)  // Entity Node在中心点的右边
+	else if (v > 0)  // Entity Node is to the right of the center point
 	{
 		pCoordinateNode = wrap.currentNode();
 		while (wrap.prev())
 		{
 			if (wrap.isEntityNode() && wrap.valid())
 			{
-				// 由于是从中心点的右边往左边遍历，
-				// 因此第一个position小于中心点的entity就一定是离中心点最近的
+				// Since we walk from the right of the center point toward the left,
+				// the first entity whose position is smaller than the center point must be the closest one to it
 				if (wrap.compare() <= 0)
 				{
 					return wrap.currentNode();
@@ -189,15 +189,15 @@ CoordinateNode* findNearestNode(CoordinateNode* rootNode, const Position3D& orig
 		}
 		return pCoordinateNode;
 	}
-	else   // Entity Node在中心点的左边
+	else   // Entity Node is to the left of the center point
 	{
 		pCoordinateNode = wrap.currentNode();
 		while (wrap.next())
 		{
 			if (wrap.isEntityNode() && wrap.valid())
 			{
-				// 由于是从中心点的左边往右边遍历，
-				// 因此第一个position大于中心点的entity就一定是离中心点最近的
+				// Since we walk from the left of the center point toward the right,
+				// the first entity whose position is greater than the center point must be the closest one to it
 				if (wrap.compare() >= 0)
 				{
 					return wrap.currentNode();
@@ -213,8 +213,8 @@ CoordinateNode* findNearestNode(CoordinateNode* rootNode, const Position3D& orig
 
 //-------------------------------------------------------------------------------------
 /**
- 查找一个轴上符合范围的entity
- 模版参数 NODEWRAP 取值为以下三者之一：
+ Find entities within a range on one axis
+ Template parameter NODEWRAP is one of the following three:
    - CoordinateNodeWrapX
    - CoordinateNodeWrapZ
    - CoordinateNodeWrapY
@@ -229,7 +229,7 @@ void entitiesInAxisRange(std::set<Entity*>& foundEntities, CoordinateNode* rootN
 
 	NODEWRAP wrap(pCoordinateNode, originPos);
 
-	// 如果节点自己也符合条件，则把自己加进去
+	// If the node itself matches, add itself too
 	if (wrap.isEntityNode() && wrap.valid())
 	{
 		Entity* pEntity = wrap.currentNodeEntity();
@@ -344,9 +344,9 @@ float EntityCoordinateNode::zz() const
 //-------------------------------------------------------------------------------------
 void EntityCoordinateNode::update()
 {
-	// 在这里做一下更新的原因是，很可能在CoordinateNode::update()的过程中导致实体位置被移动
-	// 而导致次数update被调用，在某种情况下会出现问题
-	// 例如：// A->B, B-A（此时old_*是B）, A->B（此时old_*是B，而xx等目的地就是B）,此时update中会误判为没有移动。
+	// The update here exists because CoordinateNode::update() may well have moved entity positions along the way
+	// and thus caused this update to be called; in some situations that causes problems
+	// For example: // A->B, B-A (old_* is B at this point), A->B (old_* is B, and the destination of xx etc. is B); update would then wrongly judge that nothing moved.
 	// https://github.com/kbengine/kbengine/issues/407
 	old_xx(x());
 	old_yy(y());
@@ -357,7 +357,7 @@ void EntityCoordinateNode::update()
 	addFlags(COORDINATE_NODE_FLAG_ENTITY_NODE_UPDATING);
 	++entityNodeUpdating_;
 
-	// 此处必须使用watcherNodes_.size()而不能使用迭代器遍历，防止在update中导致增加了watcherNodes_数量而破坏迭代器
+	// watcherNodes_.size() must be used here instead of iterating, so that update() cannot grow watcherNodes_ and break the iterator
 	for (WATCHER_NODES::size_type i = 0; i < watcherNodes_.size(); ++i)
 	{
 		CoordinateNode* pCoordinateNode = watcherNodes_[i];
@@ -411,9 +411,9 @@ void EntityCoordinateNode::onRemove()
 		if (!pCoordinateNode)
 			continue;
 
-		// 先设置为NULL， 在后面update时进行删除
-		// 此处不能对watcherNodes_做大小做修改，因为可能由EntityCoordinateNode::update()中导致该处调用
-		// 那么可能导致EntityCoordinateNode::update()在循环watcherNodes_中被修改而出错。
+		// Set to NULL first; the deletion happens in the later update
+		// watcherNodes_ must not be resized here, because this call may originate from EntityCoordinateNode::update()
+		// otherwise EntityCoordinateNode::update() could have watcherNodes_ modified mid-iteration and fail.
 		watcherNodes_[i] = NULL;
 		++delWatcherNodeNum_;
 
@@ -473,7 +473,7 @@ void EntityCoordinateNode::entitiesInRange(std::vector<Entity*>& foundEntities, 
 	entitiesInAxisRange<CoordinateNodeWrapX>(entities_X, rootNode, originPos, radius, entityUType);
 	entitiesInAxisRange<CoordinateNodeWrapZ>(entities_Z, rootNode, originPos, radius, entityUType);
 
-	// 查找Y
+	// Search Y
 	if (CoordinateSystem::hasY)
 	{
 		std::set<Entity*> entities_Y;

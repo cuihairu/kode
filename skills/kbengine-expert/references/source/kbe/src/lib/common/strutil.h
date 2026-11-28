@@ -11,7 +11,7 @@
 
 namespace KBEngine{ 
 /*---------------------------------------------------------------------------------
-	跨平台接口定义
+	Cross-platform interface definitions
 ---------------------------------------------------------------------------------*/
 #if defined( __WIN32__ ) || defined( WIN32 ) || defined( _WIN32 )
 
@@ -63,7 +63,7 @@ namespace strutil {
 	std::string toUpper(const std::string& str);
 
 	/*
-	 转换为大写
+	 Convert to uppercase
 	*/
 	inline char* str_toupper(char* s)
 	{
@@ -79,7 +79,7 @@ namespace strutil {
 	}
 
 	/*
-	 转换为小写
+	 Convert to lowercase
 	*/
 	inline char* str_tolower(char* s)
 	{
@@ -129,7 +129,7 @@ namespace strutil {
 }
 
 namespace strutil {
-	// vector<string>之类的容易使用 std::find_if 来查找是否存在某个字符串
+	// For vector<string> etc., use std::find_if to check whether a string exists
 	template<typename T>
 	class find_vec_string_exist_handle
 	{

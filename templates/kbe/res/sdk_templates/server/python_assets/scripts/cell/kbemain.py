@@ -5,49 +5,49 @@ from KBEDebug import *
 def onInit(isReload):
 	"""
 	KBEngine method.
-	当引擎启动后初始化完所有的脚本后这个接口被调用
+	Called after the engine starts and all scripts are initialized
 	"""
 	DEBUG_MSG('onInit::isReload:%s' % isReload)
 	
 def onGlobalData(key, value):
 	"""
 	KBEngine method.
-	globalData改变 
+	globalData changed 
 	"""
 	DEBUG_MSG('onGlobalData: %s' % key)
 	
 def onGlobalDataDel(key):
 	"""
 	KBEngine method.
-	globalData删除 
+	globalData deleted 
 	"""
 	DEBUG_MSG('onDelGlobalData: %s' % key)
 
 def onCellAppData(key, value):
 	"""
 	KBEngine method.
-	cellAppData改变 
+	cellAppData changed 
 	"""
 	DEBUG_MSG('onCellAppData: %s' % key)
 	
 def onCellAppDataDel(key):
 	"""
 	KBEngine method.
-	cellAppData删除 
+	cellAppData deleted 
 	"""
 	DEBUG_MSG('onCellAppDataDel: %s' % key)
 	
 def onSpaceData( spaceID, key, value ):
 	"""
 	KBEngine method.
-	spaceData改变
+	spaceData changed
 	"""
 	pass
 	
 def onAllSpaceGeometryLoaded( spaceID, isBootstrap, mapping ):
 	"""
 	KBEngine method.
-	space 某部分或所有chunk等数据加载完毕
-	具体哪部分需要由cell负责的范围决定
+	Some or all chunk data of a space has finished loading;
+	which part is determined by the cell's area of responsibility
 	"""
 	pass

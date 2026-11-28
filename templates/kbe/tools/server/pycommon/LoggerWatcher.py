@@ -16,7 +16,7 @@ Logger_registerLogWatcher		= 702
 Logger_deregisterLogWatcher		= 703
 Logger_writeLog					= 704
 
-CONSOLE_LOG_MSGID = 65501 # log 消息
+CONSOLE_LOG_MSGID = 65501 # log message
 
 
 KBELOG_UNKNOWN			= 0x00000000
@@ -48,7 +48,7 @@ logName2type = {
 
 class LoggerWatcher:
 	"""
-	日志观察器基类
+	Base class of the log watcher
 	"""
 	def __init__( self ):
 		"""
@@ -58,7 +58,7 @@ class LoggerWatcher:
 
 	def connect( self, ip, port ):
 		"""
-		连接到logger
+		Connect to the logger
 		"""
 		self.socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 		self.socket.setblocking( True )
@@ -76,7 +76,7 @@ class LoggerWatcher:
 
 	def registerToLogger( self, uid):
 		"""
-		向logger注册
+		Register with the logger
 		"""
 
 		msg = Define.BytesIO()
@@ -93,7 +93,7 @@ class LoggerWatcher:
 
 	def registerToLoggerForWeb( self, uid, components_check, logtype, globalOrder, groupOrder, searchDate, keystr ):
 		"""
-		向logger注册
+		Register with the logger
 		"""
 
 		msg = Define.BytesIO()
@@ -112,7 +112,7 @@ class LoggerWatcher:
 
 	def deregisterFromLogger( self ):
 		"""
-		从logger取消注册
+		Unregister from the logger
 		"""
 		msg = Define.BytesIO()
 		msg.write( struct.pack("=H", Logger_deregisterLogWatcher ) ) # command
@@ -121,7 +121,7 @@ class LoggerWatcher:
 
 	def sendActiveTick( self ):
 		"""
-		发送心跳包
+		Send a heartbeat packet
 		"""
 		msg = Define.BytesIO()
 		msg.write( struct.pack("=H", Logger_onAppActiveTick ) ) # command
@@ -130,7 +130,7 @@ class LoggerWatcher:
 
 	def sendLog( self, uid, type, logStr ):
 		"""
-		向logger发送一条日志
+		Send a log entry to the logger
 		"""
 		if type not in logName2type:
 			print( "invalid log type '%s'" % type )
@@ -160,7 +160,7 @@ class LoggerWatcher:
 
 	def parseLog( self, stream ):
 		"""
-		从数据流中分解日志
+		Parse logs out of the data stream
 		
 		@return: array of bytes
 		"""
@@ -190,7 +190,7 @@ class LoggerWatcher:
 
 	def receiveLog( self, callbackFunc, loop = False ):
 		"""
-		接收信息
+		Receive a message
 		"""
 		rl = [ self.socket.fileno() ]
 		while True:
@@ -209,5 +209,5 @@ class LoggerWatcher:
 			if not loop:
 				break
 
-			# 不管怎么样，每隔一段时间发送一次心跳，以避免掉线
+			# No matter what, send a heartbeat at regular intervals to avoid being dropped
 			self.sendActiveTick()

@@ -45,7 +45,7 @@ typedef std::vector<EntityPtr> SPACE_ENTITIES;
 
 class Entity : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass: fills some py operations into the derived class */
 	BASE_SCRIPT_HREADER(Entity, ScriptObject)
 	ENTITY_HEADER(Entity)
 
@@ -55,51 +55,51 @@ public:
 	~Entity();
 
 	/**
-		销毁这个entity
+		Destroy this entity
 	*/
 	void onDestroy(bool callScript);
 
 	/**
-		销毁场景
+		Destroy the space
 	*/
 	DECLARE_PY_MOTHOD_ARG0(pyDestroySpace);
 	void destroySpace(void);
 
 	/**
-		当前实体所在的space将要销毁时触发
+		Triggered when the space the entity currently resides in is about to be destroyed
 	*/
 	void onSpaceGone();
 
 	/**
-		判断自身是否是一个realEntity
+		Check whether self is a realEntity
 	*/
 	INLINE bool isReal(void) const;
 
 	/**
-		判断自身是否有ghostEntity
+		Check whether self has a ghostEntity
 	*/
 	INLINE bool hasGhost(void) const;
 
 	/**
-		判断自身是否是一个realEntity
+		Check whether self is a realEntity
 	*/
 	INLINE COMPONENT_ID realCell(void) const;
 	INLINE void realCell(COMPONENT_ID cellID);
 
 	/**
-		判断自身是否有ghostEntity
+		Check whether self has a ghostEntity
 	*/
 	INLINE COMPONENT_ID ghostCell(void) const;
 	INLINE void ghostCell(COMPONENT_ID cellID);
 
 	/**
-		定义属性数据被改变了
+		A defined property's data has changed
 	*/
 	void onDefDataChanged(EntityComponent* pEntityComponent, const PropertyDescription* propertyDescription,
 			PyObject* pyData);
 
 	/**
-		该entity通信通道
+		This entity's communication channel
 	*/
 	INLINE void pChannel(Network::Channel* pchannel);
 	INLINE Network::Channel* pChannel(void) const ;
@@ -131,7 +131,7 @@ public:
 	INLINE void otherClients(AllClients* clients);
 
 	/**
-		脚本获取controlledBy属性
+		Script-side getter for the controlledBy property
 	*/
 	INLINE bool isControlledNotSelfClient() const;
 	INLINE EntityCall* controlledBy() const;
@@ -141,28 +141,28 @@ public:
 	void sendControlledByStatusMessage(EntityCall* baseEntityCall, int8 isControlled);
 
 	/**
-		脚本获取和设置entity的position
+		Script-side getter/setter for the entity's position
 	*/
 	INLINE Position3D& position();
 	INLINE void position(const Position3D& pos);
 	DECLARE_PY_GETSET_MOTHOD(pyGetPosition, pySetPosition);
 
 	/**
-		脚本获取和设置entity的方向
+		Script-side getter/setter for the entity's direction
 	*/
 	INLINE Direction3D& direction();
 	INLINE void direction(const Direction3D& dir);
 	DECLARE_PY_GETSET_MOTHOD(pyGetDirection, pySetDirection);
 
 	/**
-		是否在地面上
+		Whether self is on the ground
 	*/
 	INLINE void isOnGround(bool v);
 	INLINE bool isOnGround() const;
 	DECLARE_PY_GET_MOTHOD(pyGetIsOnGround);
 
 	/**
-		设置entity方向和位置
+		Set the entity's direction and position
 	*/
 	void setPositionAndDirection(const Position3D& pos,
 		const Direction3D& dir);
@@ -177,28 +177,28 @@ public:
 
 	bool checkMoveForTopSpeed(const Position3D& position);
 
-	/** 网络接口
-		客户端设置新位置
+	/** Network interface
+		Client sets a new position
 	*/
 	void setPosition_XZ_int(Network::Channel* pChannel, int32 x, int32 z);
 
-	/** 网络接口
-		客户端设置新位置
+	/** Network interface
+		Client sets a new position
 	*/
 	void setPosition_XYZ_int(Network::Channel* pChannel, int32 x, int32 y, int32 z);
 
-	/** 网络接口
-		客户端设置位置
+	/** Network interface
+		Client sets the position
 	*/
 	void setPosition_XZ_float(Network::Channel* pChannel, float x, float z);
 
-	/** 网络接口
-		客户端设置位置
+	/** Network interface
+		Client sets the position
 	*/
 	void setPosition_XYZ_float(Network::Channel* pChannel, float x, float y, float z);
 
 	/**
-		cell上的传送方法
+		Teleport methods on the cell
 	*/
 	DECLARE_PY_MOTHOD_ARG3(pyTeleport, PyObject_ptr, PyObject_ptr, PyObject_ptr);
 	void teleport(PyObject_ptr nearbyMBRef, Position3D& pos, Direction3D& dir);
@@ -208,7 +208,7 @@ public:
 	void onTeleportRefEntityCall(EntityCall* nearbyMBRef, Position3D& pos, Direction3D& dir);
 
 	/**
-		传送成功和失败相关回调
+		Teleport success/failure related callbacks
 	*/
 	void onTeleport();
 	void onTeleportFailure();
@@ -217,7 +217,7 @@ public:
 		SPACE_ID destSpaceID, COMPONENT_ID componentID);
 
 	/**
-		进入离开cell等回调
+		Callbacks for entering/leaving a cell, etc.
 	*/
 	void onEnteredCell();
 	void onEnteringCell();
@@ -225,25 +225,25 @@ public:
 	void onLeftCell();
 
 	/**
-		进入离开space等回调
+		Callbacks for entering/leaving a space, etc.
 	*/
 	void onEnterSpace(SpaceMemory* pSpace);
 	void onLeaveSpace(SpaceMemory* pSpace);
 
 	/**
-		当cellapp意外终止后， baseapp如果能找到合适的cellapp则将其恢复后
-		会调用此方法
+		After a cellapp dies unexpectedly, once the baseapp has restored it onto a
+		suitable cellapp, this method gets called
 	*/
 	void onRestore();
 
 	/**
-		脚本调试view
+		Script-side view debugging
 	*/
 	void debugView();
 	DECLARE_PY_MOTHOD_ARG0(pyDebugView);
 
 	/**
-		当前entity设置自身的View半径范围
+		The current entity sets its own View radius
 	*/
 	int32 setViewRadius(float radius, float hyst);
 	float getViewRadius(void) const;
@@ -253,33 +253,33 @@ public:
 	DECLARE_PY_MOTHOD_ARG0(pyGetViewHystArea);
 
 	/**
-		返回观察该实体的所有观察者
+		Return all observers watching this entity
 	*/
 	DECLARE_PY_MOTHOD_ARG0(pyGetWitnesses);
 
 	/**
-		当前entity是否为real
+		Whether the current entity is real
 	*/
 	DECLARE_PY_MOTHOD_ARG0(pyIsReal);
 
 	/**
-		向baseapp发送备份数据
+		Send backup data to the baseapp
 	*/
 	void backupCellData();
 
 	/**
-		将要保存到数据库之前的通知
+		Notification right before the data is written to the database
 	*/
 	void onWriteToDB();
 
 	/**
-		脚本获取和设置entity的position
+		Script-side getter/setter for the entity's position
 	*/
 	INLINE int8 layer() const;
 	DECLARE_PY_GETSET_MOTHOD(pyGetLayer, pySetLayer);
 
 	/**
-		entity移动导航
+		Entity movement navigation
 	*/
 	bool canNavigate();
 	uint32 navigate(const Position3D& destination, float velocity, float distance,
@@ -292,13 +292,13 @@ public:
 	DECLARE_PY_MOTHOD_ARG8(pyNavigate, PyObject_ptr, float, float, float, float, int8, int8, PyObject_ptr);
 
 	/**
-		entity获得随机点
+		Entity obtains a random point
 	*/
 	bool getRandomPoints(std::vector<Position3D>& outPoints, const Position3D& centerPos, float maxRadius, uint32 maxPoints, int8 layer);
 	DECLARE_PY_MOTHOD_ARG4(pyGetRandomPoints, PyObject_ptr, float, uint32, int8);
 
 	/**
-		entity移动到某个点
+		Entity moves to a point
 	*/
 	uint32 moveToPoint(const Position3D& destination, float velocity, float distance,
 			PyObject* userData, bool faceMovement, bool moveVertically);
@@ -306,7 +306,7 @@ public:
 	DECLARE_PY_MOTHOD_ARG6(pyMoveToPoint, PyObject_ptr, float, float, PyObject_ptr, int32, int32);
 
 	/**
-		entity移动到某个entity
+		Entity moves to another entity
 	*/
 	uint32 moveToEntity(ENTITY_ID targetID, float velocity, float distance,
 			PyObject* userData, bool faceMovement, bool moveVertically, const Position3D& offsetPos);
@@ -314,45 +314,45 @@ public:
 	static PyObject* __py_pyMoveToEntity(PyObject* self, PyObject* args);
 
 	/**
-	entity移动加速
+	Speed up the entity's movement
 	*/
 	float accelerate(const char* type, float acceleration);
 	DECLARE_PY_MOTHOD_ARG2(pyAccelerate, const_charptr, float);
 
 	/**
-		脚本获取和设置entity的最高xz移动速度
+		Script-side getter/setter for the entity's maximum xz movement speed
 	*/
 	float topSpeed() const{ return topSpeed_; }
 	INLINE void topSpeed(float speed);
 	DECLARE_PY_GETSET_MOTHOD(pyGetTopSpeed, pySetTopSpeed);
 
 	/**
-		脚本获取和设置entity的最高y移动速度
+		Script-side getter/setter for the entity's maximum y movement speed
 	*/
 	INLINE float topSpeedY() const;
 	INLINE void topSpeedY(float speed);
 	DECLARE_PY_GETSET_MOTHOD(pyGetTopSpeedY, pySetTopSpeedY);
 
 	/**
-		脚本请求获得一定范围内的某种类型的entities
+		Script requests entities of a given type within a radius
 	*/
 	static PyObject* __py_pyEntitiesInRange(PyObject* self, PyObject* args);
 
 	/**
-		脚本请求获得View范围内的entities
+		Script requests the entities within View range
 	*/
 	static PyObject* __py_pyEntitiesInView(PyObject* self, PyObject* args);
 	PyObject* entitiesInView(bool pending);
 
 	/**
-		设置获取是否自动备份
+		Set/get whether auto backup is enabled
 	*/
 	INLINE int8 shouldAutoBackup() const;
 	INLINE void shouldAutoBackup(int8 v);
 	DECLARE_PY_GETSET_MOTHOD(pyGetShouldAutoBackup, pySetShouldAutoBackup);
 
-	/** 网络接口
-		远程呼叫本entity的方法
+	/** Network interface
+		Remotely call a method on this entity
 	*/
 	void onRemoteMethodCall(Network::Channel* pChannel, MemoryStream& s);
 	void onRemoteCallMethodFromClient(Network::Channel* pChannel, ENTITY_ID srcEntityID, MemoryStream& s);
@@ -360,130 +360,130 @@ public:
 		MethodDescription* pMethodDescription, ENTITY_ID srcEntityID, MemoryStream& s);
 
 	/**
-		观察者
+		Observers
 	*/
 	INLINE Witness* pWitness() const;
 	INLINE void pWitness(Witness* w);
 
 	/**
-		是否被任何proxy监视到, 如果这个entity没有客户端， 则这个值有效
+		Whether watched by any proxy; this value is meaningful only when this entity has no client
 	*/
 	INLINE bool isWitnessed(void) const;
 	DECLARE_PY_GET_MOTHOD(pyIsWitnessed);
 
 	/**
-		entity是否是一个观察者
+		Whether the entity is an observer
 	*/
 	INLINE bool hasWitness(void) const;
 	DECLARE_PY_GET_MOTHOD(pyHasWitness);
 
 	/**
-		自身被一个观察者观察到了
+		Self has been spotted by an observer
 	*/
 	void addWitnessed(Entity* entity);
 
 	/**
-		移除一个观察自身的观察者
+		Remove an observer that was watching self
 	*/
 	void delWitnessed(Entity* entity);
 	void onDelWitnessed();
 
 	/**
-		 指定的entity是否是观察自己的人之一
+		  Whether the given entity is one of the observers watching self
 	*/
 	bool entityInWitnessed(ENTITY_ID entityID);
 
 	INLINE const std::list<ENTITY_ID>&	witnesses();
 	INLINE size_t witnessesSize() const;
 
-	/** 网络接口
-		entity绑定了一个观察者(客户端)
+	/** Network interface
+		The entity bound an observer (client)
 
 	*/
 	void setWitness(Witness* pWitness);
 	void onGetWitnessFromBase(Network::Channel* pChannel);
 	void onGetWitness(bool fromBase = false);
 
-	/** 网络接口
-		entity丢失了一个观察者(客户端)
+	/** Network interface
+		The entity lost an observer (client)
 
 	*/
 	void onLoseWitness(Network::Channel* pChannel);
 
 	/**
-		client更新数据
+		Client updates data
 	*/
 	void onUpdateDataFromClient(KBEngine::MemoryStream& s);
 
 	/**
-		添加一个范围触发器
+		Add a range trigger
 	*/
 	uint32 addProximity(float range_xz, float range_y, int32 userarg);
 	DECLARE_PY_MOTHOD_ARG3(pyAddProximity, float, float, int32);
 
 	/**
-		调用客户端实体的方法
+		Call a method on the client entity
 	*/
 	DECLARE_PY_MOTHOD_ARG1(pyClientEntity, ENTITY_ID);
 
 	/**
-		恢复所有的范围触发器
-		在teleport时会出现这样的情况
+		Restore all range triggers
+		This situation arises during teleport
 	*/
 	void restoreProximitys();
 
 	/**
-		删除一个控制器
+		Remove a controller
 	*/
 	void cancelController(uint32 id);
 	static PyObject* __py_pyCancelController(PyObject* self, PyObject* args);
 
 	/**
-		一个entity进入了这个entity的某个范围触发器
+		An entity entered one of this entity's range triggers
 	*/
 	void onEnterTrap(Entity* entity, float range_xz, float range_y,
 							uint32 controllerID, int32 userarg);
 
 	/**
-		一个entity离开了这个entity的某个范围触发器
+		An entity left one of this entity's range triggers
 	*/
 	void onLeaveTrap(Entity* entity, float range_xz, float range_y,
 							uint32 controllerID, int32 userarg);
 
 	/**
-		当entity跳到一个新的space上去后，离开范围触发器事件将触发这个接口
+		When an entity jumps to a new space, the leave-range-trigger event invokes this interface
 	*/
 	void onLeaveTrapID(ENTITY_ID entityID,
 							float range_xz, float range_y,
 							uint32 controllerID, int32 userarg);
 
 	/**
-		一个entity进入了View区域
+		An entity entered the View area
 	*/
 	void onEnteredView(Entity* entity);
 
 	/**
-		停止任何移动行为
+		Stop any movement behaviour
 	*/
 	bool stopMove();
 
 	/**
-		entity的一次移动完成
+		One movement step of the entity has completed
 	*/
 	void onMove(uint32 controllerId, int layer, const Position3D& oldPos, PyObject* userarg);
 
 	/**
-		entity的移动完成
+		The entity's movement has completed
 	*/
 	void onMoveOver(uint32 controllerId, int layer, const Position3D& oldPos, PyObject* userarg);
 
 	/**
-		entity移动失败
+		Entity movement failed
 	*/
 	void onMoveFailure(uint32 controllerId, PyObject* userarg);
 
 	/**
-		entity转动朝向
+		The entity turns its heading
 	*/
 	uint32 addYawRotator(float yaw, float velocity,
 		PyObject* userData);
@@ -491,57 +491,57 @@ public:
 	DECLARE_PY_MOTHOD_ARG3(pyAddYawRotator, float, float, PyObject_ptr);
 
 	/**
-		entity转向完成
+		Entity turning has completed
 	*/
 	void onTurn(uint32 controllerId, PyObject* userarg);
 
 	/**
-		获取自身在space的entities中的位置
+		Get self's position among the space's entities
 	*/
 	INLINE SPACE_ENTITIES::size_type spaceEntityIdx() const;
 	INLINE void spaceEntityIdx(SPACE_ENTITIES::size_type idx);
 
 	/**
-		获取entity所在节点
+		Get the node the entity is on
 	*/
 	INLINE EntityCoordinateNode* pEntityCoordinateNode() const;
 	INLINE void pEntityCoordinateNode(EntityCoordinateNode* pNode);
 
 	/**
-		安装卸载节点
+		Install/uninstall a node
 	*/
 	void installCoordinateNodes(CoordinateSystem* pCoordinateSystem);
 	void uninstallCoordinateNodes(CoordinateSystem* pCoordinateSystem);
 	void onCoordinateNodesDestroy(EntityCoordinateNode* pEntityCoordinateNode);
 
 	/**
-		获取entity位置朝向在某时间是否改变过
+		Get whether the entity's position/heading has changed since a given time
 	*/
 	INLINE GAME_TIME posChangedTime() const;
 	INLINE GAME_TIME dirChangedTime() const;
 
 	/**
-		real请求更新属性到ghost
+		real requests a property update to the ghost
 	*/
 	void onUpdateGhostPropertys(KBEngine::MemoryStream& s);
 
 	/**
-		ghost请求调用def方法real
+		ghost requests a def method call on the real
 	*/
 	void onRemoteRealMethodCall(KBEngine::MemoryStream& s);
 
 	/**
-		real请求更新属性到ghost
+		real requests a property update to the ghost
 	*/
 	void onUpdateGhostVolatileData(KBEngine::MemoryStream& s);
 
 	/**
-		转变为ghost, 自身必须为real
+		Convert to ghost; self must be real
 	*/
 	void changeToGhost(COMPONENT_ID realCell, KBEngine::MemoryStream& s);
 
 	/**
-		转变为real, 自身必须为ghost
+		Convert to real; self must be ghost
 	*/
 	void changeToReal(COMPONENT_ID ghostCell, KBEngine::MemoryStream& s);
 
@@ -564,12 +564,12 @@ public:
 	void createEventsFromStream(KBEngine::MemoryStream& s);
 
 	/**
-		获得实体控制器管理器
+		Get the entity's controller manager
 	*/
 	INLINE Controllers*	pControllers() const;
 
 	/**
-		设置实体持久化数据是否已脏，脏了会自动存档
+		Set whether the entity's persisted data is dirty; dirty data is archived automatically
 	*/
 	INLINE void setDirty(uint32* digest = NULL);
 	INLINE bool isDirty() const;
@@ -581,14 +581,14 @@ public:
 	DECLARE_PY_GETSET_MOTHOD(pyGetVolatileinfo, pySetVolatileinfo);
 
 	/**
-		调用实体的回调函数，有可能被缓存
+		Call the entity's callback, which may end up buffered
 	*/
 	bool bufferOrExeCallback(const char * funcName, PyObject * funcArgs, bool notFoundIsOK = true);
 	static void bufferCallback(bool enable);
 
 private:
 	/**
-		发送teleport结果到base端
+		Send the teleport result to the base side
 	*/
 	void _sendBaseTeleportResult(ENTITY_ID sourceEntityID, COMPONENT_ID sourceBaseAppID,
 		SPACE_ID spaceID, SPACE_ID lastSpaceID, bool fromCellTeleport);
@@ -598,7 +598,7 @@ private:
 	{
 		EntityPtr		entityPtr;
 		PyObject *		pyCallable;
-		// 可以为NULL， NULL说明没有参数
+		// May be NULL; NULL means there are no arguments
 		PyObject *		pyFuncArgs;
 		const char*		funcName;
 	};
@@ -609,65 +609,65 @@ private:
 	static int32											_scriptCallbacksBufferCount;
 
 protected:
-	// 这个entity的客户端部分的entityCall
+	// The client-side entityCall of this entity
 	EntityCall*												clientEntityCall_;
 
-	// 这个entity的baseapp部分的entityCall
+	// The baseapp-side entityCall of this entity
 	EntityCall*												baseEntityCall_;
 
-	/** 这个entity的坐标和朝向当前受谁的客户端控制
-	    null表示没有客户端在控制（即系统控制），
-	    否则指向控制这个entity的对象的baseEntityCall_，
-		玩家自己控制自己则Entity.controlledBy = self.base
+	/** Which client currently controls this entity's position and heading
+	    null means no client is controlling it (i.e. the system is),
+	    otherwise it points at the controlling object's baseEntityCall_,
+		when a player controls themselves, Entity.controlledBy = self.base
 	*/
 	EntityCall *											controlledBy_;
 
-	// 如果一个entity为ghost，那么entity会存在一个源cell的指向
+	// If an entity is a ghost, the entity holds a reference to its source cell
 	COMPONENT_ID											realCell_;
 
-	// 如果一个entity为real，那么entity可能会存在一个ghost的指向
+	// If an entity is real, the entity may hold a reference to a ghost
 	COMPONENT_ID											ghostCell_;
 
-	// entity的当前位置
+	// The entity's current position
 	Position3D												lastpos_;
 	Position3D												position_;
 	script::ScriptVector3*									pPyPosition_;
 
-	// entity的当前方向
+	// The entity's current direction
 	Direction3D												direction_;
 	script::ScriptVector3*									pPyDirection_;
 
-	// entity位置朝向在某时间是否改变过
-	// 此属性可用于如:决定在某期间是否要高度同步该entity
+	// Whether the entity's position/heading has changed since a given time
+	// This property can be used, for example, to decide whether to sync this entity at high rate during some period
 	GAME_TIME												posChangedTime_;
 	GAME_TIME												dirChangedTime_;
 
-	// 是否在地面上
+	// Whether on the ground
 	bool													isOnGround_;
 
-	// entity x,z轴最高移动速度
+	// The entity's maximum movement speed on the x/z axes
 	float													topSpeed_;
 
-	// entity y轴最高移动速度
+	// The entity's maximum movement speed on the y axis
 	float													topSpeedY_;
 
-	// 自身在space的entities中的位置
+	// Self's position among the space's entities
 	SPACE_ENTITIES::size_type								spaceEntityIdx_;
 
-	// 是否被任何观察者监视到
+	// Whether watched by any observer
 	std::list<ENTITY_ID>									witnesses_;
 	size_t													witnesses_count_;
 
-	// 观察者对象
+	// The observer object
 	Witness*												pWitness_;
 
 	AllClients*												allClients_;
 	AllClients*												otherClients_;
 
-	// entity节点
+	// The entity's node
 	EntityCoordinateNode*									pEntityCoordinateNode_;
 
-	// 控制器管理器
+	// The controller manager
 	Controllers*											pControllers_;
 	KBEShared_ptr<Controller>								pMoveController_;
 	KBEShared_ptr<Controller>								pTurnController_;
@@ -675,14 +675,14 @@ protected:
 	script::ScriptVector3::PYVector3ChangedCallback			pyPositionChangedCallback_;
 	script::ScriptVector3::PYVector3ChangedCallback			pyDirectionChangedCallback_;
 
-	// entity层，可以做任意表示，基于tile的游戏可以表示为海陆空等层，纯3d也可以表示各种层
-	// 在脚本层做搜索的时候可以按层搜索.
+	// Entity layers, freely interpretable: tile-based games may use sea/land/air layers, and pure 3d games can use their own layers
+	// Script-layer searches can be filtered by layer.
 	int8													layer_;
 
-	// 需要持久化的数据是否变脏（内存sha1），如果没有变脏不需要持久化
+	// Whether the data to persist is dirty (in-memory sha1); if not dirty there is nothing to persist
 	uint32													persistentDigest_[5];
 
-	// 如果用户有设置过Volatileinfo，则此处创建Volatileinfo，否则为NULL使用ScriptDefModule的Volatileinfo
+	// If the user has set a Volatileinfo, one is created here; otherwise it stays NULL and ScriptDefModule's Volatileinfo is used
 	VolatileInfo*											pCustomVolatileinfo_;
 };
 

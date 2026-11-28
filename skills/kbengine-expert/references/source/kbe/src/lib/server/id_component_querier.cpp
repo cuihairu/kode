@@ -107,7 +107,7 @@ COMPONENT_ID IDComponentQuerier::query(COMPONENT_TYPE componentType, int32 uid)
 
 		hasContinue = true;
 
-		// 如果是未知类型则继续一次
+		// If the type is unknown, continue once
 		if (args.componentType == UNKNOWN_COMPONENT_TYPE)
 			continue;
 

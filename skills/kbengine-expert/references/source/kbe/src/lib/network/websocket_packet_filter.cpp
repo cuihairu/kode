@@ -123,7 +123,7 @@ Reason WebSocketPacketFilter::recv(Channel * pChannel, PacketReceiver & receiver
 
 				reset();
 
-				// 如果没有创建过缓存，先尝试直接解析包头，如果信息足够成功解析则继续到下一步
+				// If no cache has been created yet, first try parsing the packet header directly; if the information is sufficient and parsing succeeds, continue to the next step
 				pFragmentDatasRemain_ = websocket::WebSocketProtocol::getFrame(pPacket, msg_opcode_, msg_fin_, msg_masked_,
 					msg_mask_, msg_length_field_, msg_payload_length_, msg_frameType_);
 
@@ -144,8 +144,8 @@ Reason WebSocketPacketFilter::recv(Channel * pChannel, PacketReceiver & receiver
 			{
 				KBE_ASSERT(pTCPPacket_ != NULL);
 
-				// 长度如果大于剩余读取长度，那么可以开始解析了
-				// 否则将包内存继续缓存
+				// If the length is greater than the remaining readable length, parsing can begin
+				// Otherwise keep buffering the packet memory
 				if ((int32)pPacket->length() >= pFragmentDatasRemain_)
 				{
 					size_t wpos = pPacket->wpos();
@@ -153,36 +153,36 @@ Reason WebSocketPacketFilter::recv(Channel * pChannel, PacketReceiver & receiver
 
 					pPacket->wpos(rpos + pFragmentDatasRemain_);
 
-					// 首先将需要的数据添加到pTCPPacket_
+					// First add the needed data to pTCPPacket_
 					pTCPPacket_->append(*(static_cast<MemoryStream*>(pPacket)));
 
-					// 将写位置还原回去
+					// Restore the write position
 					pPacket->wpos(wpos);
 
-					// 丢弃已经读取的数据
+					// Discard the data that has already been read
 					pPacket->read_skip(pFragmentDatasRemain_);
 
 					size_t buffer_rpos = pTCPPacket_->rpos();
 					pFragmentDatasRemain_ = websocket::WebSocketProtocol::getFrame(pTCPPacket_, msg_opcode_, msg_fin_, msg_masked_,
 						msg_mask_, msg_length_field_, msg_payload_length_, msg_frameType_);
 
-					// 如果仍然大于0， 说明需要继续收包
+					// If it is still greater than 0, more packets need to be received
 					if (pFragmentDatasRemain_ > 0)
 					{
-						// 由于一次没有解析完， 我们回撤数据下一次再尝试解析
+						// Since parsing did not finish in one pass, we pull the data back and try parsing again next time
 						pTCPPacket_->rpos(buffer_rpos);
 
-						// 当前包如果还有数据并且大于等于我们需要的数据，则继续下一循环立即解析
+						// If the current packet still has data and it is greater than or equal to what we need, continue to the next loop iteration and parse immediately
 						if ((int32)pPacket->length() >= pFragmentDatasRemain_)
 							continue;
 					}
 					else
 					{
-						// frame解析完毕，将对象回收
+						// The frame has been fully parsed, reclaim the object
 						TCPPacket::reclaimPoolObject(pTCPPacket_);
 						pTCPPacket_ = NULL;
 
-						// 是否有数据携带？如果没有则不进入data解析
+						// Is there any data carried? If not, skip data parsing
 						if (msg_payload_length_ > 0)
 						{
 							fragmentDatasFlag_ = FRAGMENT_MESSAGE_DATAS;
@@ -233,7 +233,7 @@ Reason WebSocketPacketFilter::recv(Channel * pChannel, PacketReceiver & receiver
 			}
 			else if (msg_frameType_ == websocket::WebSocketProtocol::INCOMPLETE_FRAME)
 			{
-				// 继续等待后续内容到达
+				// Keep waiting for subsequent content to arrive
 			}
 			else if (msg_frameType_ == websocket::WebSocketProtocol::PING_FRAME)
 			{
@@ -286,7 +286,7 @@ Reason WebSocketPacketFilter::recv(Channel * pChannel, PacketReceiver & receiver
 
 			if (msg_frameType_ == websocket::WebSocketProtocol::PING_FRAME)
 			{
-				// 继续等剩余的内容到来为止
+				// Keep waiting until the remaining content arrives
 				if (pFragmentDatasRemain_ > 0)
 					continue;
 
@@ -321,7 +321,7 @@ Reason WebSocketPacketFilter::recv(Channel * pChannel, PacketReceiver & receiver
 				reason = PacketFilter::recv(pChannel, receiver, pTCPPacket_);
 				KBE_ASSERT(reason == REASON_SUCCESS);
 
-				// pTCPPacket_不需要在这里回收了
+				// pTCPPacket_ no longer needs to be reclaimed here
 				pTCPPacket_ = NULL;
 			}
 

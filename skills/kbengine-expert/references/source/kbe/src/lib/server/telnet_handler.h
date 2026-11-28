@@ -66,25 +66,25 @@ public:
 	void sendNewLine();
 	void sendBackSpace();
 
-	/** telnet协议
-		IAC WILL SUPPRESS GO AHEAD, 抑制继续进行
+	/** telnet protocol
+		IAC WILL SUPPRESS GO AHEAD, suppress go-ahead
 	*/
 	void sendWillSuppressGoAhead();
 
 	void sendDOTT();
 
-	/** telnet协议
-		IAC DO 24, 同意询问终端类型
+	/** telnet protocol
+		IAC DO 24, agree to negotiate terminal type
 	*/
 	void sendQueryClientTerminalType();
 
-	/** telnet协议
-		IAC SB 24 0'v' 't' '1' '0' '0' IAC SE, 发送服务端的终端类型
+	/** telnet protocol
+		IAC SB 24 0'v' 't' '1' '0' '0' IAC SE, send the server terminal type
 	*/
 	void sendServerTerminalType();
 
-	/** telnet协议
-		IAC WILL ECHO, 回显
+	/** telnet protocol
+		IAC WILL ECHO, enable echo
 	*/
 	void sendWillEcho();
 	

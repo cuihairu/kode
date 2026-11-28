@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 """
-用法:
+Usage:
 a = 1
 b = 2
 def abc(a, b):

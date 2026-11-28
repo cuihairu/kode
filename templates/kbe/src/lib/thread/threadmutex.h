@@ -1,21 +1,21 @@
 // Copyright 2008-2018 Yolo Technologies, Inc. All Rights Reserved. https://www.comblockengine.com
 
 /*
-	线程互诉体：
-	用法:
+	Thread coroutine:
+	Usage:
 		ThreadMutex tm;
 		tm.lockMutex();
-		....安全代码
+		.... safe code
 		tm.unlockMutex();
 		
-		最好是配合ThreadGuard来使用
-		在一个类中定义互诉体成员
+		Best used together with ThreadGuard
+		Define a coroutine member in a class
 		ThreadMutex tm;
-		在需要保护的地方:
+		Where protection is needed:
 		void XXCLASS::func(void)
 		{
 			ThreadGuard tg(this->tm);
-			下面的代码都是安全的
+			The code below is all safe
 			...
 		}
 */
@@ -57,8 +57,8 @@ public:
 
 	ThreadMutex(const ThreadMutex& v)
 	{
-		// 这里不允许拷贝构造mutex_，这是非常危险的
-		// 会造成多次THREAD_MUTEX_DELETE
+		// Copy-constructing mutex_ is not allowed here; it is very dangerous
+		// Would cause multiple THREAD_MUTEX_DELETE calls
 		THREAD_MUTEX_INIT(mutex_);
 	}
 

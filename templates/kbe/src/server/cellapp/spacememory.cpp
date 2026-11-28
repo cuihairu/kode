@@ -77,7 +77,7 @@ SpaceMemory::~SpaceMemory()
 //-------------------------------------------------------------------------------------
 void SpaceMemory::_clearGhosts()
 {
-	// 因为space在destroy时做过一次清理，因此这里理论上剩下的是ghosts实体
+	// The space already ran a cleanup pass on destroy, so in theory only ghost entities remain here
 	if(entities_.size() == 0)
 		return;
 
@@ -302,7 +302,7 @@ void SpaceMemory::onLoadedSpaceGeometryMapping(NavigationHandlePtr pNavHandle)
 	INFO_MSG(fmt::format("KBEngine::onLoadedSpaceGeometryMapping: spaceID={}, respath={}!\n",
 			id(), getGeometryPath()));
 
-	// 通知脚本
+	// Notify the script
 	{
 		SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 		SCRIPT_OBJECT_CALL_ARGS2(Cellapp::getSingleton().getEntryScript().get(), const_cast<char*>("onSpaceGeometryLoaded"),
@@ -332,7 +332,7 @@ void SpaceMemory::onAllSpaceGeometryLoaded()
 {
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
-	// 通知脚本
+	// Notify the script
 	SCRIPT_OBJECT_CALL_ARGS3(Cellapp::getSingleton().getEntryScript().get(), const_cast<char*>("onAllSpaceGeometryLoaded"),
 		const_cast<char*>("Iis"), this->id(), true, getGeometryPath().c_str(), false);
 }
@@ -388,7 +388,7 @@ void SpaceMemory::removeEntity(Entity* pEntity)
 
 	pEntity->spaceID(0);
 
-	// 先获取到所在位置
+	// First get the current position
 	SPACE_ENTITIES::size_type idx = pEntity->spaceEntityIdx();
 
 	if (idx >= entities_.size() || entities_[idx].get() != pEntity)
@@ -398,7 +398,7 @@ void SpaceMemory::removeEntity(Entity* pEntity)
 		return;
 	}
 
-	// 如果有2个或以上的entity则将最后一个entity移至删除的这个entity所在位置
+	// If there are two or more entities, move the last one to the position of the entity being removed
 	Entity* pBack = entities_.back().get();
 	pBack->spaceEntityIdx(idx);
 	entities_[idx] = pBack;
@@ -407,11 +407,11 @@ void SpaceMemory::removeEntity(Entity* pEntity)
 
 	onLeaveWorld(pEntity);
 
-	// 这句必须在onLeaveWorld之后， 因为可能rangeTrigger需要参考pEntityCoordinateNode
+	// This must come after onLeaveWorld, because a rangeTrigger may still need pEntityCoordinateNode
 	pEntity->uninstallCoordinateNodes(&coordinateSystem_);
 	pEntity->onLeaveSpace(this);
 
-	// 如果没有entity了则需要销毁space, 因为space最少存在一个entity
+	// If no entities remain the space must be destroyed, since a space holds at least one entity
 	if(entities_.empty() && state_ == STATE_NORMAL)
 	{
 		SpaceMemorys::destroySpace(this->id(), 0);
@@ -436,8 +436,8 @@ void SpaceMemory::onEnterWorld(Entity* pEntity)
 {
 	KBE_ASSERT(pEntity != NULL);
 
-	// 如果是一个有Witness(通常是玩家)则需要将当前场景已经创建的有client部分的entity广播给他
-	// 否则是一个普通的entity进入世界， 那么需要将这个entity广播给所有看见他的有Witness的entity。
+	// If the entity has a Witness (usually a player), broadcast every entity in the current scene that has a client-side part to it
+	// Otherwise it is a plain entity entering the world, and it must be broadcast to every entity with a Witness that can see it.
 	if(pEntity->hasWitness())
 	{
 		_onEnterWorld(pEntity);
@@ -457,8 +457,8 @@ void SpaceMemory::onLeaveWorld(Entity* pEntity)
 	if(!pEntity->isReal() || !pEntity->pScriptModule()->hasClient())
 		return;
 
-	// 向其他人客户端广播自己的离开
-	// 向客户端发送onLeaveWorld消息
+	// Broadcast our departure to the other clients
+	// Send the onLeaveWorld message to the client
 	if(pEntity->hasWitness())
 	{
 		pEntity->pWitness()->onLeaveSpace(this);
@@ -606,7 +606,7 @@ void SpaceMemory::delSpaceData(const std::string& key)
 //-------------------------------------------------------------------------------------
 void SpaceMemory::onSpaceDataChanged(const std::string& key, const std::string& value, bool isdel)
 {
-	// 通知脚本
+	// Notify the script
 	if(!isdel)
 	{
 		SCOPED_PROFILE(SCRIPTCALL_PROFILE);

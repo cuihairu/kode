@@ -143,7 +143,7 @@ bool KBEngineApp::initialize(KBEngineArgs* pArgs)
 
 	EntityDef::initialize();
 
-	// 注册事件
+	// Register events
 	installEvents();
 
 	pArgs_ = pArgs;
@@ -193,7 +193,7 @@ void KBEngineApp::installEvents()
 		newPassword(data.old_password, data.new_password);
 	});
 
-	// 内部事件
+	// Internal events
 	KBENGINE_REGISTER_EVENT_OVERRIDE_FUNC("_closeNetwork", "_closeNetwork", [this](const UKBEventData* pEventData)
 	{
 		_closeNetwork();
@@ -321,14 +321,14 @@ bool KBEngineApp::validEmail(const FString& strEmail)
 
 void KBEngineApp::process()
 {
-	// 处理网络
+	// Process the network
 	if (pNetworkInterface_)
 		pNetworkInterface_->process();
 
-	// 处理外层抛入的事件
+	// Process events posted from outside
 	KBEvent::processInEvents();
 
-	// 向服务端发送心跳以及同步角色信息到服务端
+	// Send heartbeats to the server and sync avatar information with it
 	sendTick();
 }
 
@@ -339,15 +339,15 @@ void KBEngineApp::sendTick()
 
 	double span = getTimeSeconds() - lastTickTime_;
 
-	// 更新玩家的位置与朝向到服务端
+	// Update the player's position and orientation on the server
 	updatePlayerToServer();
 
 	if (pArgs_->serverHeartbeatTick > 0 && span > pArgs_->serverHeartbeatTick)
 	{
 		span = lastTickCBTime_ - lastTickTime_;
 
-		// 如果心跳回调接收时间小于心跳发送时间，说明没有收到回调
-		// 此时应该通知客户端掉线了
+		// If the heartbeat callback arrived before it was sent, no callback was received;
+		// in that case the client should be notified that it is disconnected
 		if (span < 0)
 		{
 			SCREEN_ERROR_MSG("KBEngineApp::sendTick(): Receive appTick timeout!");
@@ -443,7 +443,7 @@ void KBEngineApp::updatePlayerToServer()
 		pBundle->send(pNetworkInterface_);
 	}
 
-	// 开始同步所有被控制了的entity的位置
+	// Start syncing the positions of all controlled entities
 	for(auto& item : controlledEntities_)
 	{
 		Entity* pEntity = item;
@@ -942,9 +942,9 @@ ENTITY_ID KBEngineApp::getViewEntityIDFromStream(MemoryStream& stream)
 		uint8 aliasID = 0;
 		stream >> aliasID;
 
-		// 如果为0且客户端上一步是重登陆或者重连操作并且服务端entity在断线期间一直处于在线状态
-		// 则可以忽略这个错误, 因为cellapp可能一直在向baseapp发送同步消息， 当客户端重连上时未等
-		// 服务端初始化步骤开始则收到同步信息, 此时这里就会出错。
+		// If the id is 0 and the client just relogged in or reconnected while the server entity stayed online,
+		// this error can be ignored: cellapp may have kept sending sync messages to baseapp, and the client
+		// may receive sync data before the server's initialization step begins, causing this error.
 		if (entityIDAliasIDList_.Num() <= aliasID)
 			return 0;
 
@@ -1388,8 +1388,8 @@ void KBEngineApp::Client_onControlEntity(ENTITY_ID eid, int8 isControlled)
 
 	if (isCont)
 	{
-		// 如果被控制者是玩家自己，那表示玩家自己被其它人控制了
-		// 所以玩家自己不应该进入这个被控制列表
+		// If the controlled entity is the player itself, another player has taken control of it;
+		// the player therefore should not be added to the controlled list
 		if (entity_id_ != (*pEntityFind)->id())
 		{
 			controlledEntities_.Add((*pEntityFind));
@@ -1517,9 +1517,9 @@ void KBEngineApp::Client_onEntityEnterWorld(MemoryStream& stream)
 
 		if (!pEntity->inWorld())
 		{
-			// 安全起见， 这里清空一下
-			// 如果服务端上使用giveClientTo切换控制权
-			// 之前的实体已经进入世界， 切换后的实体也进入世界， 这里可能会残留之前那个实体进入世界的信息
+			// As a safety measure, clear this here.
+			// If the server uses giveClientTo to transfer control,
+			// the previous entity entered the world and the new one enters too, so stale enter-world information from the previous entity may remain.
 			entityIDAliasIDList_.Empty();
 			clearEntities(false);
 			entities_.Add(pEntity->id(), pEntity);
@@ -2286,16 +2286,16 @@ void KBEngineApp::_updateVolatileData(ENTITY_ID entityID, float x, float y, floa
 
 	if (!pEntityFind)
 	{
-		// 如果为0且客户端上一步是重登陆或者重连操作并且服务端entity在断线期间一直处于在线状态
-		// 则可以忽略这个错误, 因为cellapp可能一直在向baseapp发送同步消息， 当客户端重连上时未等
-		// 服务端初始化步骤开始则收到同步信息, 此时这里就会出错。
+		// If the id is 0 and the client just relogged in or reconnected while the server entity stayed online,
+		// this error can be ignored: cellapp may have kept sending sync messages to baseapp, and the client
+		// may receive sync data before the server's initialization step begins, causing this error.
 		ERROR_MSG("KBEngineApp::_updateVolatileData(): entity(%d) not found!", entityID);
 		return;
 	}
 
 	Entity& entity = *(*pEntityFind);
 
-	// 小于0不设置
+	// Do not set when below 0
 	if (isOnGround >= 0)
 	{
 		entity.isOnGround(isOnGround > 0);

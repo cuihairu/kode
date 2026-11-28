@@ -89,7 +89,7 @@ Reason KCPPacketSender::processFilterPacket(Channel* pChannel, Packet * pPacket,
 		pChannel->addKcpUpdate();
 
 
-		if (ikcp_waitsnd(pChannel->pKCP()) > (int)(pChannel->pKCP()->snd_wnd * 2)/* 发送队列超出发送窗口2倍则提示资源不足 */ || 
+		if (ikcp_waitsnd(pChannel->pKCP()) > (int)(pChannel->pKCP()->snd_wnd * 2)/* Warn about insufficient resources when the send queue exceeds twice the send window */ || 
 			ikcp_send(pChannel->pKCP(), (const char*)pPacket->data(), pPacket->length()) < 0)
 		{
 			ERROR_MSG(fmt::format("KCPPacketSender::ikcp_send: send error! currPacketSize={}, ikcp_waitsnd={}, snd_wndsize={}\n", 
@@ -116,7 +116,7 @@ Reason KCPPacketSender::processFilterPacket(Channel* pChannel, Packet * pPacket,
 
 		if (!sentCompleted)
 		{
-			// 如果只发送了一部分数据，则发送出错了
+			// If only part of the data was sent, the send failed
 			return checkSocketErrors(pEndpoint);
 		}
 	}

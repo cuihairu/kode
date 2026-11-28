@@ -51,10 +51,10 @@ public:
 
 	static bool finalise();
 
-	/**	
-		当传入的这个pyobj并不是当前类型时则按照当前类型创建出一个obj
-		前提是即使这个PyObject不是当前类型， 但必须拥有转换的共性
-		既一个python字典转换为一个固定字典， 字典中的key都匹配
+	/**
+		When the passed-in pyobj is not of the current type, create an obj of the current type from it.
+		The prerequisite is that, even if the PyObject is not of the current type, it must share the commonality needed for conversion,
+		namely that a python dictionary can be converted into a fixed dictionary with all keys matching
 	*/
 	virtual PyObject* createNewItemFromObj(PyObject* pyobj)
 	{
@@ -659,10 +659,10 @@ public:
 
 	const char* getName(void) const{ return "ARRAY";}
 
-	/**	
-		当传入的这个pyobj并不是当前类型时则按照当前类型创建出一个obj
-		前提是即使这个PyObject不是当前类型， 但必须拥有转换的共性
-		既一个python字典转换为一个固定字典， 字典中的key都匹配
+	/**
+		When the passed-in pyobj is not of the current type, create an obj of the current type from it.
+		The prerequisite is that, even if the PyObject is not of the current type, it must share the commonality needed for conversion,
+		namely that a python dictionary can be converted into a fixed dictionary with all keys matching
 	*/
 	virtual PyObject* createNewItemFromObj(PyObject* pyobj);
 	virtual PyObject* createNewFromObj(PyObject* pyobj);
@@ -670,7 +670,7 @@ public:
 	virtual DATATYPE type() const{ return DATA_TYPE_FIXEDARRAY; }
 
 protected:
-	DataType*			dataType_;		// 这个数组所处理的类别
+	DataType*			dataType_;		// the type handled by this array
 };
 
 class FixedDictType : public DataType
@@ -680,10 +680,10 @@ public:
 	{
 		DataType* dataType;
 
-		// 作为一个数据类别在alias中可对dict中的某个项指定是否持久化
+		// As a data type, an alias can specify whether an individual item in a dict is persistent
 		bool persistent;
 
-		// 这个属性在数据库中的长度
+		// the length of this property in the database
 		uint32 databaseLength;
 	};
 
@@ -694,8 +694,8 @@ public:
 	FixedDictType(DATATYPE_UID did = 0);
 	virtual ~FixedDictType();
 	
-	/** 
-		获得这个固定字典的key类别 
+	/**
+		Gets the key types of this fixed dictionary
 	*/	
 	FIXEDDICT_KEYTYPE_MAP& getKeyTypes(void){ return keyTypes_; }
 
@@ -715,32 +715,32 @@ public:
 	bool initialize(XML* xml, TiXmlNode* node, std::string& parentName);
 	bool initialize(script::entitydef::DefContext* pDefContext, const std::string& parentName);
 
-	/**	
-		当传入的这个pyobj并不是当前类型时则按照当前类型创建出一个obj
-		前提是即使这个PyObject不是当前类型， 但必须拥有转换的共性
-		既一个python字典转换为一个固定字典， 字典中的key都匹配
+	/**
+		When the passed-in pyobj is not of the current type, create an obj of the current type from it.
+		The prerequisite is that, even if the PyObject is not of the current type, it must share the commonality needed for conversion,
+		namely that a python dictionary can be converted into a fixed dictionary with all keys matching
 	*/
 	virtual PyObject* createNewItemFromObj(const char* keyName, PyObject* pyobj);
 	virtual PyObject* createNewFromObj(PyObject* pyobj);
 
-	/** 
-		获得固定字典所有的key名称 
+	/**
+		Gets the names of all keys in the fixed dictionary
 	*/
 	std::string getKeyNames(void);
 
-	/** 
-		获得debug信息，返回固定字典所有的key名称和类型
+	/**
+		Gets debug information: returns the names and types of all keys in the fixed dictionary
 	*/
 	std::string debugInfos(void);
 
-	/** 
-		加载impl模块
+	/**
+		Loads the impl module
 	*/
 	bool loadImplModule(std::string moduleName);
 	bool setImplModule(PyObject* pyobj);
 
-	/** 
-		impl相关实现
+	/**
+		impl-related implementation
 	*/
 	PyObject* impl_createObjFromDict(PyObject* dictData);
 	PyObject* impl_getDictFromObj(PyObject* pyobj);
@@ -755,10 +755,10 @@ public:
 	std::string getNotFoundKeys(PyObject* dict);
 
 protected:
-	// 这个固定字典里的各个key的类型
+	// The type of each key in this fixed dictionary
 	FIXEDDICT_KEYTYPE_MAP			keyTypes_;				
 
-	// 实现脚本模块
+	// the script module that implements it
 	PyObject*						implObj_;				
 
 	PyObject*						pycreateObjFromDict_;

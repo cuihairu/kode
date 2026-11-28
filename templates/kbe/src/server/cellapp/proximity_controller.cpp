@@ -58,8 +58,8 @@ void ProximityController::createFromStream(KBEngine::MemoryStream& s)
 //-------------------------------------------------------------------------------------
 bool ProximityController::reinstall(CoordinateNode* pCoordinateNode)
 {
-	// 跨cellapp场景跳转时可能出现这种情况
-	// 因为使用ProximityController::ProximityController(Entity* pEntity)构造
+	// This can happen when jumping across cellapps
+	// because it was constructed with ProximityController::ProximityController(Entity* pEntity)
 	if(pTrapTrigger_ == NULL)
 	{
 		pTrapTrigger_ = new TrapTrigger(static_cast<EntityCoordinateNode*>(pCoordinateNode),

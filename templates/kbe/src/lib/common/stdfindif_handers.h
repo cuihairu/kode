@@ -7,7 +7,7 @@
 
 namespace KBEngine{
 
-// vector<string>之类的容易使用 std::find_if 来查找是否存在某个字符串
+// For vector<string> etc., use std::find_if to check whether a string exists
 template<typename T>
 class find_vec_string_exist_handle
 {
@@ -30,7 +30,7 @@ private:
 };
 
 
-// vector<obj*>之类的容易使用 std::find_if 来查找是否存在某个对象
+// For vector<obj*> etc., use std::find_if to check whether an object exists
 template<typename T>
 class findif_vector_obj_exist_handler
 {

@@ -135,7 +135,7 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 
 		if(packetLen_ <= 0)
 		{
-			// 如果满足一个最小包则尝试解包, 否则缓存这个包待与下一个包合并然后解包
+			// Try to unpack when a minimum packet is available; otherwise cache this packet to merge with the next one before unpacking
 			if(pPacket->length() >= (PACKET_LENGTH_SIZE + 1 + BLOCK_SIZE))
 			{
 				(*pPacket) >> packetLen_;
@@ -143,7 +143,7 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 				
 				packetLen_ -= 1;
 
-				// 如果包是完整的下面流程会解密， 如果有多余的内容需要将其剪裁出来待与下一个包合并
+				// If the packet is complete the following flow decrypts it; any extra content is trimmed off and kept for the next packet
 				if(pPacket->length() > packetLen_)
 				{
 					MALLOC_PACKET(pPacket_, pPacket->isTCPPacket());
@@ -174,8 +174,8 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 		}
 		else
 		{
-			// 如果上一次有做过解包行为但包还没有完整则继续处理
-			// 如果包是完整的下面流程会解密， 如果有多余的内容需要将其剪裁出来待与下一个包合并
+			// If a previous unpack ran but the packet is still incomplete, continue processing
+			// If the packet is complete the following flow decrypts it; any extra content is trimmed off and kept for the next packet
 			if(pPacket->length() > packetLen_)
 			{
 				MALLOC_PACKET(pPacket_, pPacket->isTCPPacket());
@@ -224,8 +224,8 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 		
 		decrypt(pPacket, pPacket);
 
-		// 上面的流程能保证wpos之后不会有多余的包
-		// 如果有多余的包数据会放在pPacket_
+		// The flow above guarantees there is no extra packet after wpos
+		// Any extra packet data will be placed in pPacket_
 		pPacket->wpos((int)(pPacket->wpos() - padSize_));
 
 		packetLen_ = 0;
@@ -252,19 +252,19 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 //-------------------------------------------------------------------------------------
 void BlowfishFilter::encrypt(Packet * pInPacket, Packet * pOutPacket)
 {
-	// BlowFish 每次只能加密和解密8字节数据
-	// 不足8字节则填充0
+	// BlowFish can encrypt and decrypt only 8 bytes at a time
+	// Pad with zeros when fewer than 8 bytes
 	uint8 padSize = 0;
 
 	if (pInPacket->length() % BLOCK_SIZE != 0)
 	{
-		// 得到不足大小
+		// Get the shortfall
 		padSize = BLOCK_SIZE - (pInPacket->length() % BLOCK_SIZE);
 
-		// 向pPacket中填充这么多
+		// Pad pPacket with that many bytes
 		pInPacket->data_resize(pInPacket->size() + padSize);
 
-		// 填充0
+		// Pad with zeros
 		memset(pInPacket->data() + pInPacket->wpos(), 0, padSize);
 
 		pInPacket->wpos((int)(pInPacket->wpos() + padSize));

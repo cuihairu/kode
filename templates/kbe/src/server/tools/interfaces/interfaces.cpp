@@ -74,7 +74,7 @@ void Interfaces::onShutdownBegin()
 {
 	PythonApp::onShutdownBegin();
 
-	// 通知脚本
+	// Notify the script
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	SCRIPT_OBJECT_CALL_ARGS0(getEntryScript().get(), const_cast<char*>("onInterfaceAppShutDown"), false);
 }
@@ -128,7 +128,7 @@ bool Interfaces::inInitialize()
 {
 	PythonApp::inInitialize();
 
-	// 广播自己的地址给网上上的所有kbemachine
+	// Broadcast our address to all kbengine instances on the network
 	Components::getSingleton().pHandler(this);
 	return true;
 }
@@ -141,7 +141,7 @@ bool Interfaces::initializeEnd()
 	mainProcessTimer_ = this->dispatcher().addTimer(1000000 / g_kbeSrvConfig.gameUpdateHertz(), this,
 							reinterpret_cast<void *>(TIMEOUT_TICK));
 
-	// 不做频道超时检查
+	// Do not perform channel timeout checks
 	CLOSE_CHANNEL_INACTIVITIY_DETECTION();
 
 	if (!initDB())
@@ -149,7 +149,7 @@ bool Interfaces::initializeEnd()
 
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
-	// 所有脚本都加载完毕
+	// All scripts have finished loading
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 										const_cast<char*>("onInterfaceAppReady"),
 										const_cast<char*>(""));
@@ -518,7 +518,7 @@ void Interfaces::reqCreateAccount(Network::Channel* pChannel, KBEngine::MemorySt
 
 	reqCreateAccount_requests_[pinfo->commitName] = pinfo;
 
-	// 把请求交由脚本处理
+	// Hand the request to the script for processing
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	SCOPED_PROFILE(SCRIPTCALL_CREATEACCOUNT_PROFILE);
 
@@ -542,7 +542,7 @@ void Interfaces::createAccountResponse(std::string commitName, std::string realA
 	REQCREATE_MAP::iterator iter = reqCreateAccount_requests_.find(commitName);
 	if (iter == reqCreateAccount_requests_.end())
 	{
-		// 理论上不可能找不到，但如果真找不到，这是个很恐怖的事情，必须写日志记录下来
+		// In theory it cannot be missing, but if it truly is missing this is a very bad thing and must be logged
 		ERROR_MSG(fmt::format("Interfaces::createAccountResponse: accountName '{}' not found!" \
 			"realAccountName = '{}', extra datas = '{}', error code = '{}'\n",
 			commitName,
@@ -575,7 +575,7 @@ void Interfaces::createAccountResponse(std::string commitName, std::string realA
 		Network::Bundle::reclaimPoolObject(pBundle);
 	}
 
-	// 清理
+	// Clean up
 	reqCreateAccount_requests_.erase(iter);
 	delete task;
 }
@@ -630,7 +630,7 @@ void Interfaces::onAccountLogin(Network::Channel* pChannel, KBEngine::MemoryStre
 
 	reqAccountLogin_requests_[pinfo->commitName] = pinfo;
 
-	// 把请求交由脚本处理
+	// Hand the request to the script for processing
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	SCOPED_PROFILE(SCRIPTCALL_ACCOUNTLOGIN_PROFILE);
 
@@ -654,7 +654,7 @@ void Interfaces::accountLoginResponse(std::string commitName, std::string realAc
 	REQLOGIN_MAP::iterator iter = reqAccountLogin_requests_.find(commitName);
 	if (iter == reqAccountLogin_requests_.end())
 	{
-		// 理论上不可能找不到，但如果真找不到，这是个很恐怖的事情，必须写日志记录下来
+		// In theory it cannot be missing, but if it truly is missing this is a very bad thing and must be logged
 		ERROR_MSG(fmt::format("Interfaces::accountLoginResponse: commitName '{}' not found! " \
 			"realAccountName = '{}', extra datas = '{}', error code = '{}'\n",
 			commitName,
@@ -687,7 +687,7 @@ void Interfaces::accountLoginResponse(std::string commitName, std::string realAc
 		Network::Bundle::reclaimPoolObject(pBundle);
 	}
 
-	// 清理
+	// Clean up
 	reqAccountLogin_requests_.erase(iter);
 	delete task;
 }
@@ -745,7 +745,7 @@ void Interfaces::charge(Network::Channel* pChannel, KBEngine::MemoryStream& s)
 	pinfo->pOrders = pOrdersCharge;
 	orders_[pOrdersCharge->ordersID].reset(pOrdersCharge);
 
-	// 把请求交由脚本处理
+	// Hand the request to the script for processing
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	SCOPED_PROFILE(SCRIPTCALL_CHARGE_PROFILE);
 
@@ -773,9 +773,9 @@ void Interfaces::chargeResponse(std::string orderID, std::string extraDatas, KBE
 			extraDatas,
 			errorCode));
 
-		// 这种情况也需要baseapp处理onLoseChargeCB
-		// 例如某些时候客户端出问题未向服务器注册这个订单号，但是计费平台有返回的情况
-		// 将订单发送给注册的所有的dbmgr
+		// This case also requires the baseapp to handle onLoseChargeCB
+		// For example, sometimes the client has a problem and never registers this order number with the server, yet the billing platform still returns a result
+		// Send the order to all registered dbmgrs
 		const Network::NetworkInterface::ChannelMap& channels = Interfaces::getSingleton().networkInterface().channels();
 		if(channels.size() > 0)
 		{

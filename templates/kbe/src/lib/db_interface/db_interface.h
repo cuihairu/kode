@@ -19,7 +19,7 @@ class ThreadPool;
 class DBUtil;
 
 /*
-	数据库接口
+	Database interface
 */
 class DBInterface
 {
@@ -48,34 +48,34 @@ public:
 	};
 
 	/**
-		检查环境
+		Check the environment
 	*/
 	virtual bool checkEnvironment() = 0;
 	
 	/**
-		检查错误， 对错误的内容进行纠正
-		如果纠正不成功返回失败
+		Check errors and correct them.
+		Returns failure when the correction does not succeed
 	*/
 	virtual bool checkErrors() = 0;
 
 	/**
-		与某个数据库关联
+		Attach to a database
 	*/
 	virtual bool attach(const char* databaseName = NULL) = 0;
 	virtual bool detach() = 0;
 
 	/**
-		获取数据库所有的表名
+		Get all table names of the database
 	*/
 	virtual bool getTableNames( std::vector<std::string>& tableNames, const char * pattern) = 0;
 
 	/**
-		获取数据库某个表所有的字段名称
+		Get all field names of a table in the database
 	*/
 	virtual bool getTableItemNames(const char* tableName, std::vector<std::string>& itemNames) = 0;
 
 	/**
-		查询表
+		Query a table
 	*/
 	virtual bool query(const char* cmd, uint32 size, bool printlog = true, MemoryStream * result = NULL) = 0;
 	virtual bool query(const std::string& cmd, bool printlog = true, MemoryStream * result = NULL)
@@ -84,81 +84,81 @@ public:
 	}
 
 	/**
-		返回这个接口的名称
+		Return the name of this interface
 	*/
 	const char* name() const { return name_; }
 
 	/**
-		返回这个接口的索引
+		Return the index of this interface
 	*/
 	uint16 dbIndex() const { return dbIndex_; }
 
 	/**
-		返回这个接口的描述
+		Return the description of this interface
 	*/
 	virtual const char* c_str() = 0;
 
 	/** 
-		获取错误
+		Get the error
 	*/
 	virtual const char* getstrerror() = 0;
 
 	/** 
-		获取错误编号
+		Get the error number
 	*/
 	virtual int getlasterror() = 0;
 
 	/**
-		创建一个entity存储表
+		Create an entity storage table
 	*/
 	virtual EntityTable* createEntityTable(EntityTables* pEntityTables) = 0;
 
 	/** 
-		从数据库删除entity表
+		Drop an entity table from the database
 	*/
 	virtual bool dropEntityTableFromDB(const char* tableName) = 0;
 
 	/** 
-		从数据库删除entity表字段
+		Drop an entity table field from the database
 	*/
 	virtual bool dropEntityTableItemFromDB(const char* tableName, const char* tableItemName) = 0;
 
 	/**
-		锁住接口操作
+		Lock interface operations
 	*/
 	virtual bool lock() = 0;
 	virtual bool unlock() = 0;
 
 	/**
-		处理异常
+		Handle exceptions
 	*/
 	virtual bool processException(std::exception & e) = 0;
 
 	/**
-		获取最后一次查询的sql语句
+		Get the SQL statement of the last query
 	*/
 	virtual const std::string& lastquery() const{ return lastquery_; }
 
 	/**
-		获得自增起始id
+		Get the auto-increment starting id
 	*/
 	virtual  const char* getAutoIncrementInit() { return NULL; }
 
 protected:
-	char name_[MAX_BUF];									// 数据库接口的名称
-	char db_type_[MAX_BUF];									// 数据库的类别
-	uint32 db_port_;										// 数据库的端口
-	char db_ip_[MAX_IP];									// 数据库的ip地址
-	char db_username_[MAX_BUF];								// 数据库的用户名
-	char db_password_[MAX_BUF * 10];						// 数据库的密码
-	char db_name_[MAX_BUF];									// 数据库名
-	uint16 db_numConnections_;								// 数据库最大连接
-	std::string lastquery_;									// 最后一次查询描述
-	uint16 dbIndex_;										// 对应的数据库接口索引
+	char name_[MAX_BUF];									// name of the database interface
+	char db_type_[MAX_BUF];									// type of database
+	uint32 db_port_;										// database port
+	char db_ip_[MAX_IP];									// database IP address
+	char db_username_[MAX_BUF];								// database username
+	char db_password_[MAX_BUF * 10];						// database password
+	char db_name_[MAX_BUF];									// database name
+	uint16 db_numConnections_;								// maximum database connections
+	std::string lastquery_;									// description of the last query
+	uint16 dbIndex_;										// corresponding database interface index
 };
 
 /*
-	数据库操作单元
+	Database operation unit
 */
 class DBUtil : public Singleton<DBUtil>
 {

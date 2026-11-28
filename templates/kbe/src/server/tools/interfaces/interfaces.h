@@ -42,7 +42,7 @@ public:
 	void handleTimeout(TimerHandle handle, void * arg);
 	void handleMainTick();
 
-	/* 初始化相关接口 */
+	/* Initialization related interfaces */
 	bool initializeBegin();
 	bool inInitialize();
 	bool initializeEnd();
@@ -55,9 +55,9 @@ public:
 	virtual void onShutdownEnd();
 
 
-	/** 网络接口
-	注册一个新激活的baseapp或者cellapp或者dbmgr
-	通常是一个新的app被启动了， 它需要向某些组件注册自己。
+	/** Network interface
+	Register a newly activated baseapp, cellapp or dbmgr
+	Usually a new app has started and needs to register itself with certain components.
 	*/
 	virtual void onRegisterNewApp(Network::Channel* pChannel,
 		int32 uid,
@@ -65,41 +65,41 @@ public:
 		COMPONENT_TYPE componentType, COMPONENT_ID componentID, COMPONENT_ORDER globalorderID, COMPONENT_ORDER grouporderID,
 		uint32 intaddr, uint16 intport, uint32 extaddr, uint16 extport, std::string& extaddrEx);
 
-	/** 网络接口
-		请求创建账号
+	/** Network interface
+		Request to create an account
 	*/
 	void reqCreateAccount(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		一个新用户登录， 需要检查合法性
+	/** Network interface
+		A new user is logging in and needs to be validated
 	*/
 	void onAccountLogin(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		请求擦除客户端请求任务
+	/** Network interface
+		Request to erase the client request task
 	*/
 	void eraseClientReq(Network::Channel* pChannel, std::string& logkey);
 
-	/** 网络接口
-		请求充值
+	/** Network interface
+		Request a recharge (top-up)
 	*/
 	void charge(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** Python回调接口
-	    充值响应
+	/** Python callback interface
+	    Recharge response
 	*/
 	void chargeResponse(std::string orderID, std::string extraDatas, KBEngine::SERVER_ERROR_CODE errorCode);
 	static PyObject* __py_chargeResponse(PyObject* self, PyObject* args);
 
-	/** Python回调接口
-	    请求登录账号的响应
+	/** Python callback interface
+	    Response to a login request
 	*/
 	void accountLoginResponse(std::string commitName, std::string realAccountName,
 		std::string extraDatas, KBEngine::SERVER_ERROR_CODE errorCode);
 	static PyObject* __py_accountLoginResponse(PyObject* self, PyObject* args);
 
-	/** Python回调接口
-	    请求创建账号的响应
+	/** Python callback interface
+	    Response to a create-account request
 	*/
 	void createAccountResponse(std::string commitName, std::string realAccountName,
 		std::string extraDatas, KBEngine::SERVER_ERROR_CODE errorCode);
@@ -117,7 +117,7 @@ public:
 	bool hasOrders(std::string ordersid);
 
 	/**
-		向dbmgr请求执行一个数据库命令
+		Ask the dbmgr to execute a database command
 	*/
 	static PyObject* __py_executeRawDatabaseCommand(PyObject* self, PyObject* args);
 	void executeRawDatabaseCommand(const char* datas, uint32 size, PyObject* pycallback, ENTITY_ID eid, const std::string& dbInterfaceName);
@@ -128,10 +128,10 @@ public:
 protected:
 	TimerHandle																mainProcessTimer_;
 
-	// 订单
+	// Orders
 	ORDERS																	orders_;
 
-	// 所有的请求记录， 避免某类重复性请求。
+	// Records of all requests, to avoid duplicate requests of the same kind.
 	REQCREATE_MAP															reqCreateAccount_requests_;
 	REQLOGIN_MAP															reqAccountLogin_requests_;
 

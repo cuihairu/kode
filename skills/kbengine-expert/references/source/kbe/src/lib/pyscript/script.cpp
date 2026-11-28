@@ -135,7 +135,7 @@ bool Script::install(const wchar_t* pythonHomeDir, std::wstring pyPaths,
 {
 	APPEND_PYSYSPATH(pyPaths);
 
-	// 先设置python的环境变量
+	// Set the python environment variables first
 	Py_SetPythonHome(const_cast<wchar_t*>(pythonHomeDir));								
 
 #if KBE_PLATFORM != PLATFORM_WIN32
@@ -157,7 +157,7 @@ bool Script::install(const wchar_t* pythonHomeDir, std::wstring pyPaths,
 
 	Py_SetPath(pyPaths.c_str());
 
-	// python解释器的初始化  
+	// Initialize the python interpreter  
 	Py_Initialize();
     if (!Py_IsInitialized())
     {
@@ -170,7 +170,7 @@ bool Script::install(const wchar_t* pythonHomeDir, std::wstring pyPaths,
 	PySys_SetArgvEx(0, NULL, 0);
 	PyObject *m = PyImport_AddModule("__main__");
 
-	// 添加一个脚本基础模块
+	// Add a script base module
 	module_ = PyImport_AddModule(moduleName);
 	if (module_ == NULL)
 		return false;
@@ -185,23 +185,23 @@ bool Script::install(const wchar_t* pythonHomeDir, std::wstring pyPaths,
 	
 	PyEval_InitThreads();
 
-	// 注册产生uuid方法到py
+	// Register the UUID generation method with py
 	APPEND_SCRIPT_MODULE_METHOD(module_,		genUUID64,			__py_genUUID64,					METH_VARARGS,			0);
 
-	// 安装py重定向模块
+	// Install the py redirect module
 	ScriptStdOut::installScript(NULL);
 	ScriptStdErr::installScript(NULL);
 
-	// 将模块对象加入main
+	// Add the module object to main
 	PyObject_SetAttrString(m, moduleName, module_);
 	PyObject* pyDoc = PyUnicode_FromString("This module is created by KBEngine!");
 	PyObject_SetAttrString(module_, "__doc__", pyDoc);
 	Py_DECREF(pyDoc);
 
-	// 重定向python输出
+	// Redirect python output
 	pyStdouterr_ = new ScriptStdOutErr();
 	
-	// 安装py重定向脚本模块
+	// Install the py redirect script module
 	if(!pyStdouterr_->install()){
 		ERROR_MSG("Script::install::pyStdouterr_->install() is failed!\n");
 		delete pyStdouterr_;
@@ -257,7 +257,7 @@ bool Script::uninstall()
 		sysInitModules_ = NULL;
 	}
 
-	// 卸载python解释器
+	// Unload the python interpreter
 	Py_Finalize();
 
 	INFO_MSG("Script::uninstall(): is successfully!\n");
@@ -269,12 +269,12 @@ bool Script::installExtraModule(const char* moduleName)
 {
 	PyObject *m = PyImport_AddModule("__main__");
 
-	// 添加一个脚本扩展模块
+	// Add a script extension module
 	extraModule_ = PyImport_AddModule(moduleName);
 	if (extraModule_ == NULL)
 		return false;
 
-	// 将扩展模块对象加入main
+	// Add the extension module object to main
 	PyObject_SetAttrString(m, moduleName, extraModule_);
 
 	INFO_MSG(fmt::format("Script::install(): {} is successfully!\n", moduleName));

@@ -25,10 +25,10 @@
 namespace KBEngine{
 
 /**
-	Logger所有消息接口在此定义
+	All Logger message interfaces are defined here
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(LoggerInterface)
-	// 某app注册自己的接口地址到本app
+	// An app registers its interface address with this app
 	LOGGER_MESSAGE_DECLARE_ARGS11(onRegisterNewApp,							NETWORK_VARIABLE_MESSAGE,
 									int32,									uid, 
 									std::string,							username,
@@ -42,39 +42,39 @@ NETWORK_INTERFACE_DECLARE_BEGIN(LoggerInterface)
 									uint16,									extport,
 									std::string,							extAddrEx)
 
-	// 某app主动请求look。
+	// An app actively requests a look.
 	LOGGER_MESSAGE_DECLARE_ARGS0(lookApp,									NETWORK_FIXED_MESSAGE)
 
-	// 某个app请求查看该app负载状态。
+	// An app requests to view that app's load status.
 	LOGGER_MESSAGE_DECLARE_ARGS0(queryLoad,									NETWORK_FIXED_MESSAGE)
 
-	// 某个app向本app告知处于活动状态。
+	// An app tells this app that it is alive.
 	LOGGER_MESSAGE_DECLARE_ARGS2(onAppActiveTick,							NETWORK_FIXED_MESSAGE,
 									COMPONENT_TYPE,							componentType, 
 									COMPONENT_ID,							componentID)
 
-	// 远程写日志
+	// Write logs remotely
 	LOGGER_MESSAGE_DECLARE_STREAM(writeLog,									NETWORK_VARIABLE_MESSAGE)
 
-	// 注册log监听者
+	// Register a log listener
 	LOGGER_MESSAGE_DECLARE_STREAM(registerLogWatcher,						NETWORK_VARIABLE_MESSAGE)
 
-	// 注销log监听者
+	// Unregister a log listener
 	LOGGER_MESSAGE_DECLARE_STREAM(deregisterLogWatcher,						NETWORK_VARIABLE_MESSAGE)
 
-	// log监听者更新自己的设置
+	// A log listener updates its own settings
 	LOGGER_MESSAGE_DECLARE_STREAM(updateLogWatcherSetting,					NETWORK_VARIABLE_MESSAGE)
 
-	// 请求关闭服务器
+	// Request to shut down the server
 	LOGGER_MESSAGE_DECLARE_STREAM(reqCloseServer,							NETWORK_VARIABLE_MESSAGE)
 
-	// 请求查询watcher数据
+	// Request to query watcher data
 	LOGGER_MESSAGE_DECLARE_STREAM(queryWatcher,								NETWORK_VARIABLE_MESSAGE)
 
-	// 开始profile
+	// Start profiling
 	LOGGER_MESSAGE_DECLARE_STREAM(startProfile,								NETWORK_VARIABLE_MESSAGE)
 
-	// 请求强制杀死当前app
+	// Request to force-kill the current app
 	LOGGER_MESSAGE_DECLARE_STREAM(reqKillServer,							NETWORK_VARIABLE_MESSAGE)
 
 NETWORK_INTERFACE_DECLARE_END()

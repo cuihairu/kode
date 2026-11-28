@@ -20,7 +20,7 @@
 namespace KBEngine{
 
 /**
-	Logger消息宏，  参数为流， 需要自己解开
+	Logger message macro, the argument is a stream and must be unpacked manually
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_STREAM
@@ -61,7 +61,7 @@ namespace KBEngine{
 																				\
 
 /**
-	Logger消息宏，  只有零个参数的消息
+	Logger message macro, a message with zero parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS0
@@ -103,7 +103,7 @@ namespace KBEngine{
 
 
 /**
-	Logger消息宏，  只有一个参数的消息
+	Logger message macro, a message with one parameter
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS1
@@ -146,7 +146,7 @@ namespace KBEngine{
 																				\
 
 /**
-	Logger消息宏，  只有二个参数的消息
+	Logger message macro, a message with two parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS2
@@ -198,7 +198,7 @@ namespace KBEngine{
 
 
 /**
-	Logger消息宏，  只有三个参数的消息
+	Logger message macro, a message with three parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS3
@@ -259,7 +259,7 @@ namespace KBEngine{
 
 
 /**
-	Logger消息宏，  只有四个参数的消息
+	Logger message macro, a message with four parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS4
@@ -327,7 +327,7 @@ namespace KBEngine{
 											ARG_TYPE4, ARG_NAME4)				\
 
 /**
-	Logger消息宏，  只有五个参数的消息
+	Logger message macro, a message with five parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS5
@@ -404,7 +404,7 @@ namespace KBEngine{
 
 
 /**
-	Logger消息宏，  只有六个参数的消息
+	Logger message macro, a message with six parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS6
@@ -488,7 +488,7 @@ namespace KBEngine{
 											ARG_TYPE6, ARG_NAME6)				\
 
 /**
-	Logger消息宏，  只有八个参数的消息
+	Logger message macro, a message with eight parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS8
@@ -590,7 +590,7 @@ namespace KBEngine{
 
 
 /**
-	Logger消息宏，  只有九个参数的消息
+	Logger message macro, a message with nine parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS9
@@ -699,7 +699,7 @@ namespace KBEngine{
 											ARG_TYPE9, ARG_NAME9)				\
 
 /**
-	Logger消息宏，  只有十个参数的消息
+	Logger message macro, a message with ten parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS10
@@ -818,7 +818,7 @@ namespace KBEngine{
 
 
 /**
-	Logger消息宏，  只有十一个参数的消息
+	Logger message macro, a message with eleven parameters
 */
 #if defined(NETWORK_INTERFACE_DECLARE_BEGIN)
 	#undef LOGGER_MESSAGE_HANDLER_ARGS11

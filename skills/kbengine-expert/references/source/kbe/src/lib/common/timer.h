@@ -35,8 +35,8 @@ inline bool operator==( TimerHandle h1, TimerHandle h2 )
 
 
 /**
- *	必须继承这个接口
- *	来接收timer->handleTimeout事件
+ *	You must inherit this interface
+ *	to receive timer->handleTimeout events
  */
 class TimerHandler
 {

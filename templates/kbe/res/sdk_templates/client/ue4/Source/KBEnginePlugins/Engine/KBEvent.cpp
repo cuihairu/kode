@@ -61,7 +61,7 @@ bool KBEvent::deregister(void* objPtr, const FString& eventName, const FString& 
 		return false;
 	}
 
-	// 从后往前遍历，以避免中途删除的问题
+	// Iterate backwards to avoid problems with mid-iteration deletion
 	for (int i = (*eo_array_find).Num() - 1; i >= 0; --i)
 	{
 		EventObj& item = (*eo_array_find)[i];

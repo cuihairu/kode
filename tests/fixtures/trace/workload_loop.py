@@ -1,5 +1,5 @@
-"""FLOW-029 开销测量负载:固定量函数调用(默认 2000 次),供采集开销
-预算实测(N 环境变量可调;main 断言全量执行,失败非零退出)。"""
+"""FLOW-029 overhead measurement workload: a fixed number of function calls (2000 by default) for
+measuring profiler overhead against budget (N is tunable via environment variable; main asserts all calls ran and exits non-zero on failure)."""
 
 
 def leaf(value):

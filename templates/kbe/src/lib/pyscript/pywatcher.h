@@ -12,7 +12,7 @@ namespace KBEngine{ namespace script{
 class Script;
 
 /*
-	使watcher能够监视到py脚本中的数据
+	Enables the watcher to monitor data in python scripts
 */
 template <class T>
 class PyWatcherObject : public WatcherObject

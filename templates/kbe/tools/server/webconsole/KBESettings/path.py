@@ -7,7 +7,7 @@ import os, sys
 
 def initExtraRootPath():
 	"""
-	初始化扩展的目录，以加载其它的脚本
+	Initialize the extension directory so other scripts can be loaded
 	"""
 	parentDir = os.path.dirname( os.path.abspath( __file__ ) )
 	parentDir = os.path.dirname( parentDir )

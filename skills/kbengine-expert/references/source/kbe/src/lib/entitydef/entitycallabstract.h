@@ -27,7 +27,7 @@ class Bundle;
 
 class EntityCallAbstract : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass to fill Python operations into the derived class */
 	INSTANCE_SCRIPT_HREADER(EntityCallAbstract, ScriptObject)
 public:
 	EntityCallAbstract(PyTypeObject* scriptType, 
@@ -49,14 +49,14 @@ public:
 	};
 
 	/**
-		设置entityCall的__findChannelFunc函数地址
+		Set the address of the entityCall __findChannelFunc function
 	*/
 	static void setFindChannelFunc(FindChannelFunc func) {
 		__findChannelFunc = func;
 	};
 
 	/**
-		设置entityCall的__hookCallFunc函数地址
+		Set the address of the entityCall __hookCallFunc function
 	*/
 	static void setEntityCallCallHookFunc(EntityCallCallHookFunc* pFunc) {
 		__hookCallFuncPtr = pFunc;
@@ -72,7 +72,7 @@ public:
 	}
 
 	/** 
-		获取entityID 
+		Get the entityID 
 	*/
 	INLINE ENTITY_ID id() const;
 
@@ -81,27 +81,27 @@ public:
 	DECLARE_PY_GET_MOTHOD(pyGetID);
 
 	/** 
-		获得组件ID 
+		Get the component ID 
 	*/
 	INLINE COMPONENT_ID componentID(void) const;
 
 	/** 
-		设置组件的ID 
+		Set the component ID 
 	*/
 	INLINE void componentID(COMPONENT_ID cid);
 
 	/** 
-		获得utype 
+		Get utype 
 	*/
 	INLINE ENTITY_SCRIPT_UID utype(void) const;
 
 	/** 
-		获得type 
+		Get type 
 	*/
 	INLINE ENTITYCALL_TYPE type(void) const;
 
 	/** 
-		支持pickler 方法 
+		Support the pickler methods 
 	*/
 	static PyObject* __py_reduce_ex__(PyObject* self, PyObject* protocol);
 	
@@ -126,11 +126,11 @@ public:
 	ScriptDefModule* pScriptDefModule();
 
 protected:
-	COMPONENT_ID							componentID_;			// 远端机器组件的ID
-	Network::Address						addr_;					// 频道地址
-	ENTITYCALL_TYPE							type_;					// 该entityCall的类型
+	COMPONENT_ID							componentID_;			// ID of the remote machine's component
+	Network::Address						addr_;					// Channel address
+	ENTITYCALL_TYPE							type_;					// The type of this entityCall
 	ENTITY_ID								id_;					// entityID
-	ENTITY_SCRIPT_UID						utype_;					// entity的utype按照entities.xml中的定义顺序
+	ENTITY_SCRIPT_UID						utype_;					// The entity's utype, in the definition order from entities.xml
 
 	static EntityCallCallHookFunc*			__hookCallFuncPtr;
 	static FindChannelFunc					__findChannelFunc;

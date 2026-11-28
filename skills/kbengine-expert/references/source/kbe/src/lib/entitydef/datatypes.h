@@ -54,7 +54,7 @@ protected:
 	static DATATYPE_MAP dataTypesLowerName_;
 	static UID_DATATYPE_MAP uid_dataTypes_;
 
-	// 类型定义的先后顺序，用于代码生成， c++等语言需要先后顺序依赖
+	// The order of type definitions, used for code generation; languages like c++ need dependency ordering
 	static DATATYPE_ORDERS dataTypesOrders_;
 };
 

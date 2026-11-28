@@ -12,7 +12,7 @@ from . import Define, MessageStream, ServerApp
 
 CONSOLE_PROFILECB_MSGID = 65503
 
-# ComponentStatus数据类型定义
+# ComponentStatus data type definitions
 ComponentStatus_VALUE_TYPE_UNKNOWN			= 0
 ComponentStatus_VALUE_TYPE_UINT8			= 1
 ComponentStatus_VALUE_TYPE_UINT16			= 2

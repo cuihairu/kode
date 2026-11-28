@@ -100,7 +100,7 @@ namespace Network
 
 #endif
 
-// 定义接口域名称
+// Define the interface domain name
 #ifndef DEFINE_IN_INTERFACE
 #define NETWORK_INTERFACE_DECLARE_BEGIN(INAME) 						\
 	namespace INAME													\
@@ -118,7 +118,7 @@ namespace Network
 #define NETWORK_INTERFACE_DECLARE_END() }
 
 /**---------------------------------------------------------------------
-/		流消息 接收消息的接口参数为memorystream, 自己处理
+/		Stream message: the message-receiving interface takes a Memorystream and handles it itself
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_STREAM(NAME)
@@ -155,7 +155,7 @@ namespace Network
 	MESSAGE_STREAM(NAME)											\
 
 /**---------------------------------------------------------------------
-/		零个参数的消息
+/		zero-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS0(NAME)
@@ -193,7 +193,7 @@ namespace Network
 	MESSAGE_ARGS0(NAME)												\
 
 /**---------------------------------------------------------------------
-/		一个参数的消息
+/		one-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS1(NAME, ARG_TYPE1, ARG_NAME1)
@@ -245,7 +245,7 @@ namespace Network
 	MESSAGE_ARGS1(NAME, ARG_TYPE1, ARG_NAME1)						\
 
 /**---------------------------------------------------------------------
-/		二个参数的消息
+/		two-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS2(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -318,7 +318,7 @@ namespace Network
 						ARG_TYPE2, ARG_NAME2)						\
 
 /**---------------------------------------------------------------------
-/		三个参数的消息
+/		three-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS3(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -408,7 +408,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		四个参数的消息
+/		four-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS4(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -514,7 +514,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		伍个参数的消息
+/		five-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS5(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -635,7 +635,7 @@ namespace Network
 						ARG_TYPE5, ARG_NAME5)						\
 
 /**---------------------------------------------------------------------
-/		六个参数的消息
+/		six-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS6(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -772,7 +772,7 @@ namespace Network
 							ARG_TYPE6, ARG_NAME6)					\
 
 /**---------------------------------------------------------------------
-/		七个参数的消息
+/		seven-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS7(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -925,7 +925,7 @@ namespace Network
 							ARG_TYPE7, ARG_NAME7)					\
 
 /**---------------------------------------------------------------------
-/		八个参数的消息
+/		eight-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS8(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -1095,7 +1095,7 @@ namespace Network
 							ARG_TYPE8, ARG_NAME8)					\
 
 /**---------------------------------------------------------------------
-/		九个参数的消息
+/		nine-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS9(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -1281,7 +1281,7 @@ namespace Network
 							ARG_TYPE9, ARG_NAME9)					\
 
 /**---------------------------------------------------------------------
-/		十个参数的消息
+/		ten-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS10(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -1485,7 +1485,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		十一个参数的消息
+/		eleven-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS11(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -1705,7 +1705,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		十二个参数的消息
+/		twelve-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS12(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -1940,7 +1940,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		十三个参数的消息
+/		thirteen-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS13(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -2193,7 +2193,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		十四个参数的消息
+/		fourteen-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS14(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -2459,7 +2459,7 @@ namespace Network
 							ARG_TYPE14, ARG_NAME14)					\
 
 /**---------------------------------------------------------------------
-/		十五个参数的消息
+/		fifteen-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS15(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -2742,7 +2742,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		十六个参数的消息
+/		sixteen-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS16(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -3041,7 +3041,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		十七个参数的消息
+/		seventeen-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS17(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -3356,7 +3356,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		十八个参数的消息
+/		eighteen-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS18(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -3687,7 +3687,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		十九个参数的消息
+/		nineteen-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS19(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -4034,7 +4034,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		二十个参数的消息
+/		twenty-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS20(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -4398,7 +4398,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		二十一个参数的消息
+/		twenty-one-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS21(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -4778,7 +4778,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		二十二个参数的消息
+/		twenty-two-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS22(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -5174,7 +5174,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		二十三个参数的消息
+/		twenty-three-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS23(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -5585,7 +5585,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		二十四个参数的消息
+/		twenty-four-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS24(NAME, ARG_TYPE1, ARG_NAME1, 					\
@@ -6012,7 +6012,7 @@ namespace Network
 
 
 /**---------------------------------------------------------------------
-/		二十五个参数的消息
+/		twenty-five-parameter message
 -----------------------------------------------------------------------*/
 #ifdef DEFINE_IN_INTERFACE
 #define MESSAGE_ARGS25(NAME, ARG_TYPE1, ARG_NAME1, 					\

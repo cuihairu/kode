@@ -25,14 +25,14 @@
 namespace KBEngine{
 
 /**
-	Interfaces消息宏，  参数为流， 需要自己解开
+	Interfaces message macro. The argument is a stream, which must be unpacked manually
 */
 
 /**
-	Interfaces所有消息接口在此定义
+	All Interfaces message interfaces are defined here
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(InterfacesInterface)
-	// 某app注册自己的接口地址到本app
+	// An app registers its interface address with this app
 	INTERFACES_MESSAGE_DECLARE_ARGS11(onRegisterNewApp,						NETWORK_VARIABLE_MESSAGE,
 									int32,									uid, 
 									std::string,							username,
@@ -46,40 +46,40 @@ NETWORK_INTERFACE_DECLARE_BEGIN(InterfacesInterface)
 									uint16,									extport,
 									std::string,							extaddrEx)
 
-	// 请求创建账号。
+	// Request to create an account.
 	INTERFACES_MESSAGE_DECLARE_STREAM(reqCreateAccount,						NETWORK_VARIABLE_MESSAGE)
 
-	// 登陆账号。
+	// Log in to an account.
 	INTERFACES_MESSAGE_DECLARE_STREAM(onAccountLogin,						NETWORK_VARIABLE_MESSAGE)
 
-	// 充值请求
+	// Charge request
 	INTERFACES_MESSAGE_DECLARE_STREAM(charge,								NETWORK_VARIABLE_MESSAGE)
 
-	// 某app主动请求look。
+	// An app actively requests a look.
 	INTERFACES_MESSAGE_DECLARE_ARGS0(lookApp,								NETWORK_FIXED_MESSAGE)
 
-	// 某个app向本app告知处于活动状态。
+	// An app tells this app that it is active.
 	INTERFACES_MESSAGE_DECLARE_ARGS2(onAppActiveTick,						NETWORK_FIXED_MESSAGE,
 										COMPONENT_TYPE,						componentType, 
 										COMPONENT_ID,						componentID)
 
-	// 请求关闭服务器
+	// Request to shut down the server
 	INTERFACES_MESSAGE_DECLARE_STREAM(reqCloseServer,						NETWORK_VARIABLE_MESSAGE)
 
-	// 请求查询watcher数据
+	// Request to query watcher data
 	INTERFACES_MESSAGE_DECLARE_STREAM(queryWatcher,							NETWORK_VARIABLE_MESSAGE)
 
-	// 请求擦除客户端请求任务。
+	// Request to erase the client request task.
 	INTERFACES_MESSAGE_DECLARE_ARGS1(eraseClientReq,						NETWORK_VARIABLE_MESSAGE,
 										std::string,						logkey)
 
-	// 开始profile
+	// Start profiling
 	INTERFACES_MESSAGE_DECLARE_STREAM(startProfile,							NETWORK_VARIABLE_MESSAGE)
 
-	// 请求强制杀死当前app
+	// Request to forcibly kill the current app
 	INTERFACES_MESSAGE_DECLARE_STREAM(reqKillServer,						NETWORK_VARIABLE_MESSAGE)
 
-	// executeRawDatabaseCommand从dbmgr的回调
+	// Callback from dbmgr for executeRawDatabaseCommand
 	INTERFACES_MESSAGE_DECLARE_STREAM(onExecuteRawDatabaseCommandCB,		NETWORK_VARIABLE_MESSAGE)
 
 NETWORK_INTERFACE_DECLARE_END()

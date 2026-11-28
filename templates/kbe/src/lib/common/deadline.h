@@ -9,7 +9,7 @@ namespace KBEngine
 {
 
 /**
- *	期限
+ *	Deadline
  */
 class Deadline
 {

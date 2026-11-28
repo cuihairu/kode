@@ -555,7 +555,7 @@ bool ThreadPool::addTask(TPTask* tptask)
 	{
 		bool threadStartsImmediately = i > 0;
 
-		// 设定5分钟未使用则退出的线程
+		// Threads exit after 5 minutes of disuse
 		TPThread* tptd = createThread(ThreadPool::timeout, threadStartsImmediately);
 		if(!tptd)
 		{
@@ -567,12 +567,12 @@ bool ThreadPool::addTask(TPTask* tptask)
 #endif				
 		}
 		
-		// 所有的线程列表
+		// List of all threads
 		allThreadList_.push_back(tptd);	
 		
 		if (threadStartsImmediately)
 		{
-			// 闲置的线程列表
+			// List of idle threads
 			freeThreadList_.push_back(tptd);
 			++currentFreeThreadCount_;
 		}
@@ -674,7 +674,7 @@ void* TPThread::threadFunc(void* arg)
 			tptd->processTask(task);
 			tptd->onProcessTaskEnd(task);
 			
-			// 尝试继续从任务队列里取出一个繁忙的未处理的任务
+			// Try to take another busy unprocessed task from the task queue
 			TPTask * task1 = tptd->tryGetTask();
 
 			if(!task1)
@@ -733,8 +733,8 @@ bool TPThread::onWaitCondSignal(void)
 		DWORD ret = WaitForSingleObject(cond_, threadWaitSecond_ * 1000);
 		ResetEvent(cond_);
 
-		// 如果是因为超时了， 说明这个线程很久没有被用到， 我们应该注销这个线程。
-		// 通知ThreadPool注销自己
+		// If this was a timeout, the thread has been unused for a long time and should be deregistered.
+		// Notify the ThreadPool to deregister itself
 		if (ret == WAIT_TIMEOUT)
 		{
 			threadPool_->removeHangThread(this);
@@ -767,10 +767,10 @@ bool TPThread::onWaitCondSignal(void)
 		int ret = pthread_cond_timedwait(&cond_, &mutex_, &timeout);
 		unlock();
 		
-		// 如果是因为超时了， 说明这个线程很久没有被用到， 我们应该注销这个线程。
+		// If this was a timeout, the thread has been unused for a long time and should be deregistered.
 		if (ret == ETIMEDOUT)
 		{
-			// 通知ThreadPool注销自己
+			// Notify the ThreadPool to deregister itself
 			threadPool_->removeHangThread(this);
 			return false;
 		}

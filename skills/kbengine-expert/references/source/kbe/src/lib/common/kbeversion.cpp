@@ -8,7 +8,7 @@ namespace KBEVersion
 std::string g_versionString;
 
 /**
-	½Å±¾²ã°æ±¾
+	Script-layer version
 */
 std::string g_scriptVersion = "0.0.0";
 

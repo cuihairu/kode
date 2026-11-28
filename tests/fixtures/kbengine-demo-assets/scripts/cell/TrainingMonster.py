@@ -23,9 +23,9 @@ class TrainingMonster(
     def tick(self, candidates):
         return self.brain_turn(candidates)  # nav: monster-brain
 
-    # 跨天调度:同 TrainingAvatar——Monster 根上的链序同为
-    # HealthMixin → HistoryMixin → InventoryMixin(MRO 由基类声明序决定,
-    # 与根类无关的同名钩子按各自根的 MRO 独立推导)。
+    # Cross-day scheduling: same as TrainingAvatar — the chain order on the Monster root is likewise
+    # HealthMixin -> HistoryMixin -> InventoryMixin (MRO follows base-class declaration order,
+    # Same-named hooks unrelated to the root class are resolved independently via their own root's MRO).
     def onCrossDay(self):
         effects = []
         for cls in type(self).__mro__[1:]:

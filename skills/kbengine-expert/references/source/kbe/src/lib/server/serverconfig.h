@@ -98,22 +98,22 @@ struct DBInterfaceInfo
 	}
 
 	int index;
-	bool isPure;											// 是否为纯净库（没有引擎创建的实体表）
-	char name[MAX_BUF];										// 数据库的接口名称
-	char db_type[MAX_BUF];									// 数据库的类别
-	uint32 db_port;											// 数据库的端口
-	char db_ip[MAX_BUF];									// 数据库的ip地址
-	char db_username[MAX_NAME];								// 数据库的用户名
-	char db_password[MAX_BUF * 10];							// 数据库的密码
-	bool db_passwordEncrypt;								// db密码是否是加密的
-	char db_name[MAX_NAME];									// 数据库名
-	uint16 db_numConnections;								// 数据库最大连接
-	char db_autoIncrementInit[MAX_BUF];							// 自增索引起始
-	std::string db_unicodeString_characterSet;				// 设置数据库字符集
+	bool isPure;											// Whether this is a clean database (no engine-created entity tables)
+	char name[MAX_BUF];										// Database interface name
+	char db_type[MAX_BUF];									// type of database
+	uint32 db_port;											// database port
+	char db_ip[MAX_BUF];									// database IP address
+	char db_username[MAX_NAME];								// database username
+	char db_password[MAX_BUF * 10];							// database password
+	bool db_passwordEncrypt;								// Whether the db password is encrypted
+	char db_name[MAX_NAME];									// database name
+	uint16 db_numConnections;								// maximum database connections
+	char db_autoIncrementInit[MAX_BUF];							// Auto-increment index starting value
+	std::string db_unicodeString_characterSet;				// Database character set to use
 	std::string db_unicodeString_collation;
 };
 
-// 引擎组件信息结构体
+// Engine component info structure
 typedef struct EngineComponentInfo
 {
 	EngineComponentInfo()
@@ -136,104 +136,105 @@ typedef struct EngineComponentInfo
 	{
 	}
 
-	uint32 port;											// 组件的运行后监听的端口
-	char ip[MAX_BUF];										// 组件的运行期ip地址
+	uint32 port;											// Port the component listens on at runtime
+	char ip[MAX_BUF];										// Runtime IP address of the component
 
-	std::vector< std::string > machine_addresses;			// 配置中给出的所有的machine的地址
+	std::vector< std::string > machine_addresses;			// All machine addresses given in the config
 	
-	char entryScriptFile[MAX_NAME];							// 组件的入口脚本文件
-	char dbAccountEntityScriptType[MAX_NAME];				// 数据库帐号脚本类别
-	float defaultViewRadius;								// 配置在cellapp节点中的player的view半径大小
-	float defaultViewHysteresisArea;						// 配置在cellapp节点中的player的view的滞后范围
-	uint16 witness_timeout;									// 观察者默认超时时间(秒)
-	const Network::Address* externalTcpAddr;				// 外部地址
-	const Network::Address* externalUdpAddr;				// 外部地址
-	const Network::Address* internalTcpAddr;				// 内部地址
+	char entryScriptFile[MAX_NAME];							// Entry script file of the component
+	char dbAccountEntityScriptType[MAX_NAME];				// Database account script type
+	float defaultViewRadius;								// Player view radius configured on the cellapp node
+	float defaultViewHysteresisArea;						// Player view hysteresis area configured on the cellapp node
+	uint16 witness_timeout;									// Default witness timeout (seconds)
+	const Network::Address* externalTcpAddr;				// External address
+	const Network::Address* externalUdpAddr;				// External address
+	const Network::Address* internalTcpAddr;				// Internal address
 	COMPONENT_ID componentID;
 
-	float ghostDistance;									// ghost区域距离
-	uint16 ghostingMaxPerCheck;								// 每秒检查ghost次数
-	uint16 ghostUpdateHertz;								// ghost更新hz
+	float ghostDistance;									// Ghost region distance
+	uint16 ghostingMaxPerCheck;								// Number of ghost checks per second
+	uint16 ghostUpdateHertz;								// Ghost update hz
 	
-	bool use_coordinate_system;								// 是否使用坐标系统 如果为false, view, trap, move等功能将不再维护
-	bool coordinateSystem_hasY;								// 范围管理器是管理Y轴， 注：有y轴则view、trap等功能有了高度， 但y轴的管理会带来一定的消耗
-	uint16 entity_posdir_additional_updates;				// 实体位置停止发生改变后，引擎继续向客户端更新tick次的位置信息，为0则总是更新。
-	uint16 entity_posdir_updates_type;						// 实体位置更新方式，0：非优化高精度同步, 1:优化同步, 2:智能选择模式
-	uint16 entity_posdir_updates_smart_threshold;			// 实体位置更新智能模式下的同屏人数阈值
+	bool use_coordinate_system;								// Whether to use the coordinate system; if false, view, trap, move etc. are no longer maintained
+	bool coordinateSystem_hasY;								// Whether the range manager manages the Y axis. Note: with a Y axis, view/trap etc. gain a height dimension, but managing Y adds some overhead
+	uint16 entity_posdir_additional_updates;				// After an entity stops changing position, the engine keeps sending position updates to the client for this many ticks; 0 means always update
+	uint16 entity_posdir_updates_type;						// Entity position update mode: 0: unoptimized high-precision sync, 1: optimized sync, 2: smart selection mode
+	uint16 entity_posdir_updates_smart_threshold;			// On-screen entity count threshold in smart position update mode
 
-	bool aliasEntityID;										// 优化EntityID，view范围内小于255个EntityID, 传输到client时使用1字节伪ID 
-	bool entitydefAliasID;									// 优化entity属性和方法广播时占用的带宽，entity客户端属性或者客户端不超过255个时， 方法uid和属性uid传输到client时使用1字节别名ID
+	bool aliasEntityID;										// EntityID optimization: when fewer than 255 EntityIDs are in view, a 1-byte pseudo-ID is used toward the client
+	bool entitydefAliasID;									// Bandwidth optimization for entity attribute/method broadcasts: when entity client attributes or client methods stay under 255, method uid and attribute uid use a 1-byte alias ID toward the client
 
-	char internalInterface[MAX_NAME];						// 内部网卡接口名称
-	char externalInterface[MAX_NAME];						// 外部网卡接口名称
-	char externalAddress[MAX_NAME];							// 外部IP地址
+	char internalInterface[MAX_NAME];						// Internal network interface name
+	char externalInterface[MAX_NAME];						// External network interface name
+	char externalAddress[MAX_NAME];							// External IP address
 
-	int32 externalTcpPorts_min;								// 对外socket TCP端口使用指定范围
+	int32 externalTcpPorts_min;								// Use a specified range for external socket TCP ports
 	int32 externalTcpPorts_max;
 
-	int32 externalUdpPorts_min;								// 对外socket UDP端口使用指定范围
+	int32 externalUdpPorts_min;								// Use a specified range for external socket UDP ports
 	int32 externalUdpPorts_max;
 
-	std::vector<DBInterfaceInfo> dbInterfaceInfos;			// 数据库接口
-	bool notFoundAccountAutoCreate;							// 登录合法时游戏数据库找不到游戏账号则自动创建
-	bool allowEmptyDigest;									// 是否检查defs-MD5
-	bool account_registration_enable;						// 是否开放注册
-	bool account_reset_password_enable;						// 是否开放重设密码功能
-	bool isShareDB;											// 是否共享数据库
+	std::vector<DBInterfaceInfo> dbInterfaceInfos;			// Database interfaces
+	bool notFoundAccountAutoCreate;							// Auto-create an account when a valid login finds no matching account in the game database
+	bool allowEmptyDigest;									// Whether to check defs-MD5
+	bool account_registration_enable;						// Whether registration is enabled
+	bool account_reset_password_enable;						// Whether password reset is enabled
+	bool isShareDB;											// Whether the database is shared
 
-	float archivePeriod;									// entity存储数据库周期
-	float backupPeriod;										// entity备份周期
-	bool backUpUndefinedProperties;							// entity是否备份未定义属性
-	uint16 entityRestoreSize;								// entity restore每tick数量 
+	float archivePeriod;									// Entity database archive period
+	float backupPeriod;										// Entity backup period
+	bool backUpUndefinedProperties;							// Whether to back up undefined entity properties
+	uint16 entityRestoreSize;								// Number of entity restores per tick
 
-	float loadSmoothingBias;								// baseapp负载滤平衡调整值， 
-	uint32 login_port;										// 服务器登录端口 目前bots在用
-	uint32 login_port_min;									// 服务器登录端口使用指定范围 目前bots在用
+	float loadSmoothingBias;								// baseapp load smoothing adjustment value
+	uint32 login_port;										// Server login port, currently used by bots
+	uint32 login_port_min;									// Use a specified range for server login ports, currently used by bots
 	uint32 login_port_max;
-	char login_ip[MAX_BUF];									// 服务器登录ip地址
+	char login_ip[MAX_BUF];									// Server login IP address
 
-	ENTITY_ID ids_criticallyLowSize;						// id剩余这么多个时向dbmgr申请新的id资源
-	ENTITY_ID ids_increasing_range;							// 申请ID时id每次递增范围
+	ENTITY_ID ids_criticallyLowSize;						// Request a new id resource range from dbmgr when this many ids remain
+	ENTITY_ID ids_increasing_range;							// ID increment range for each allocation request
 
-	uint32 downloadBitsPerSecondTotal;						// 所有客户端每秒下载带宽总上限
-	uint32 downloadBitsPerSecondPerClient;					// 每个客户端每秒的下载带宽
+	uint32 downloadBitsPerSecondTotal;						// Total download bandwidth cap for all clients per second
+	uint32 downloadBitsPerSecondPerClient;					// Download bandwidth per client per second
 
 	Profiles_Config profiles;
 
-	uint32 defaultAddBots_totalCount;						// 默认启动进程后自动添加这么多个bots 添加总数量
-	float defaultAddBots_tickTime;							// 默认启动进程后自动添加这么多个bots 每次添加所用时间(s)
-	uint32 defaultAddBots_tickCount;						// 默认启动进程后自动添加这么多个bots 每次添加数量
+	uint32 defaultAddBots_totalCount;						// Total number of bots to add automatically after process startup
+	float defaultAddBots_tickTime;							// Total number of bots to add automatically after process startup
+// Time taken per automatic bot batch after process startup (s)
+	uint32 defaultAddBots_tickCount;						// Number of bots added per batch after process startup
 
-	bool forceInternalLogin;								// 对应baseapp的externalAddress的解决方案，当externalAddress强制下发公网IP提供登陆时，
-															// 如果局域网内部使用机器人测试也走公网IP和流量可能会不合适，此时可以设置为true，登陆时强制直接使用内网环境
+	bool forceInternalLogin;								// Solution for baseapp externalAddress: when externalAddress is forced to a public IP for login,
+															// running bots inside the LAN may make public-IP routing and traffic undesirable; set this to true to force use of the internal network at login
 
-	std::string bots_account_name_prefix;					// 机器人账号名称的前缀
-	uint32 bots_account_name_suffix_inc;					// 机器人账号名称的后缀递增, 0使用随机数递增， 否则按照baseNum填写的数递增
-	std::string bots_account_passwd;						// 机器人账号的密码
+	std::string bots_account_name_prefix;					// Bot account name prefix
+	uint32 bots_account_name_suffix_inc;					// Bot account name suffix increment: 0 uses a random increment, otherwise increment by the configured baseNum
+	std::string bots_account_passwd;						// Bot account password
 
-	uint32 tcp_SOMAXCONN;									// listen监听队列最大值
+	uint32 tcp_SOMAXCONN;									// Maximum listen backlog
 
-	int8 encrypt_login;										// 加密登录信息
+	int8 encrypt_login;										// Encrypt login information
 
 	uint32 telnet_port;
 	std::string telnet_passwd;
 	std::string telnet_deflayer;
 
-	uint32 perSecsDestroyEntitySize;						// 每秒销毁entity数量
+	uint32 perSecsDestroyEntitySize;						// Number of entities destroyed per second
 
 	uint64 respool_timeout;
 	uint32 respool_buffersize;
 
-	uint8 account_type;										// 1: 普通账号, 2: email账号(需要激活), 3: 智能账号(自动识别email， 普通号码等) 
-	uint32 accountDefaultFlags;								// 新账号默认标记(ACCOUNT_FLAGS可叠加， 填写时按十进制格式) 
-	uint64 accountDefaultDeadline;							// 新账号默认过期时间(秒, 引擎会加上当前时间)
+	uint8 account_type;										// 1: normal account, 2: email account (requires activation), 3: smart account (auto-detects email, plain number, etc.)
+	uint32 accountDefaultFlags;								// Default flags for new accounts (ACCOUNT_FLAGS are combinable; enter values in decimal format)
+	uint64 accountDefaultDeadline;							// Default expiry time for new accounts (seconds; the engine adds the current time)
 	
 	std::string http_cbhost;
-	uint16 http_cbport;										// 用户http回调接口，处理认证、密码重置等
+	uint16 http_cbport;										// User HTTP callback interface for authentication, password reset, etc.
 
-	bool debugDBMgr;										// debug模式下可输出读写操作信息
+	bool debugDBMgr;										// In debug mode, read/write operation details can be logged
 
-	bool isOnInitCallPropertysSetMethods;					// 机器人(bots)专用：在Entity初始化时是否触发属性的set_*事件
+	bool isOnInitCallPropertysSetMethods;					// Bots only: whether to trigger set_* property events during Entity initialization
 } ENGINE_COMPONENT_INFO;
 
 class ServerConfig : public Singleton<ServerConfig>
@@ -309,7 +310,7 @@ public:
 
 	ChannelCommon channelCommon_;
 
-	// 每个客户端每秒占用的最大带宽
+	// Maximum bandwidth per client per second
 	uint32 bitsPerSecondToClient_;		
 
 	std::string interfacesAddress_;
@@ -321,8 +322,8 @@ public:
 	float shutdown_time_;
 	float shutdown_waitTickTime_;
 
-	float callback_timeout_;										// callback默认超时时间(秒)
-	float thread_timeout_;											// 默认超时时间(秒)
+	float callback_timeout_;										// Default callback timeout (seconds)
+	float thread_timeout_;											// Default timeout (seconds)
 
 	uint32 thread_init_create_, thread_pre_create_, thread_max_create_;
 	

@@ -52,7 +52,7 @@ bool KBEEntityLogTableMysql::syncToDB(DBInterface* pdbi)
 	if (!pdbi->query(sqlstr.c_str(), sqlstr.size(), true))
 		return false;
 
-	// 清除过期的日志
+	// Clear expired logs
 	std::vector<COMPONENT_ID> cids;
 
 	{
@@ -84,10 +84,10 @@ bool KBEEntityLogTableMysql::syncToDB(DBInterface* pdbi)
 			return false;
 	}
 
-	// 获得所有服务器
+	// Get all servers
 	cids = serverLogTable.queryServers(pdbi);
 
-	// 查询所有entitylog筛选出在serverlog中找不到记录的log并清理这些无效记录
+	// Query all entitylog entries, filter out logs with no matching record in serverlog, and clean up those invalid records
 	{
 		sqlstr = fmt::format("select distinct(serverGroupID) from " KBE_TABLE_PERFIX "_entitylog");
 
@@ -105,7 +105,7 @@ bool KBEEntityLogTableMysql::syncToDB(DBInterface* pdbi)
 				COMPONENT_ID serverGroupID = 0;
 				KBEngine::StringConv::str2value(serverGroupID, arow[0]);
 
-				// 如果找不到服务器log就添加到删除列表
+				// If no server log is found, add it to the removal list
 				if (std::find(cids.begin(), cids.end(), serverGroupID) == cids.end())
 					erases_ids.push_back(serverGroupID);
 			}
@@ -618,7 +618,7 @@ bool KBEAccountTableMysql::setFlagsDeadline(DBInterface * pdbi, const std::strin
 
 	SAFE_RELEASE_ARRAY(tbuf);
 
-	// 如果查询失败则返回存在， 避免可能产生的错误
+	// If the query fails, return exists to avoid possible errors
 	if(pdbi->query(sqlstr.c_str(), sqlstr.size(), false))
 		return true;
 
@@ -641,7 +641,7 @@ bool KBEAccountTableMysql::queryAccount(DBInterface * pdbi, const std::string& n
 	sqlstr += "\" LIMIT 1";
 	SAFE_RELEASE_ARRAY(tbuf);
 
-	// 如果查询失败则返回存在， 避免可能产生的错误
+	// If the query fails, return exists to avoid possible errors
 	if(!pdbi->query(sqlstr.c_str(), sqlstr.size(), false))
 		return true;
 
@@ -686,7 +686,7 @@ bool KBEAccountTableMysql::queryAccountAllInfos(DBInterface * pdbi, const std::s
 	sqlstr += "\" LIMIT 1";
 	SAFE_RELEASE_ARRAY(tbuf);
 
-	// 如果查询失败则返回存在， 避免可能产生的错误
+	// If the query fails, return exists to avoid possible errors
 	if(!pdbi->query(sqlstr.c_str(), sqlstr.size(), false))
 		return true;
 
@@ -714,7 +714,7 @@ bool KBEAccountTableMysql::queryAccountAllInfos(DBInterface * pdbi, const std::s
 //-------------------------------------------------------------------------------------
 bool KBEAccountTableMysql::updateCount(DBInterface * pdbi, const std::string& name, DBID dbid)
 {
-	// 如果查询失败则返回存在， 避免可能产生的错误
+	// If the query fails, return exists to avoid possible errors
 	if(!pdbi->query(fmt::format("update " KBE_TABLE_PERFIX "_accountinfos set lasttime={}, numlogin=numlogin+1 where entityDBID={}",
 		time(NULL), dbid), false))
 		return false;
@@ -734,7 +734,7 @@ bool KBEAccountTableMysql::updatePassword(DBInterface * pdbi, const std::string&
 	mysql_real_escape_string(static_cast<DBInterfaceMysql*>(pdbi)->mysql(), 
 		tbuf1, name.c_str(), name.size());
 
-	// 如果查询失败则返回存在， 避免可能产生的错误
+	// If the query fails, return exists to avoid possible errors
 	if(!pdbi->query(fmt::format("update " KBE_TABLE_PERFIX "_accountinfos set password=\"{}\" where accountName like \"{}\"", 
 		password, tbuf1), false))
 	{
@@ -805,7 +805,7 @@ bool KBEAccountTableMysql::logAccount(DBInterface * pdbi, ACCOUNT_INFOS& info)
 
 	SAFE_RELEASE_ARRAY(tbuf);
 
-	// 如果查询失败则返回存在， 避免可能产生的错误
+	// If the query fails, return exists to avoid possible errors
 	if(!pdbi->query(sqlstr.c_str(), sqlstr.size(), false))
 	{
 		ERROR_MSG(fmt::format("KBEAccountTableMysql::logAccount({}): sql({}) is failed({})!\n", 
@@ -984,7 +984,7 @@ bool KBEEmailVerificationTableMysql::activateAccount(DBInterface * pdbi, const s
 	
 	std::string password = info.password;
 
-	// 寻找dblog是否有此账号
+	// Check whether dblog has this account
 	KBEAccountTable* pTable = static_cast<KBEAccountTable*>(EntityTables::findByInterfaceName(pdbi->name()).findKBETable(KBE_TABLE_PERFIX "_accountinfos"));
 	KBE_ASSERT(pTable);
 	
@@ -1023,7 +1023,7 @@ bool KBEEmailVerificationTableMysql::activateAccount(DBInterface * pdbi, const s
 
 	ScriptDefModule* pModule = EntityDef::findScriptModule(DBUtil::accountScriptName());
 
-	// 防止多线程问题， 这里做一个拷贝。
+	// Make a copy here to avoid multithreading issues
 	MemoryStream copyAccountDefMemoryStream(pTable->accountDefMemoryStream());
 
 	info.dbid = EntityTables::findByInterfaceName(pdbi->name()).writeEntity(pdbi, 0, -1,
@@ -1031,7 +1031,7 @@ bool KBEEmailVerificationTableMysql::activateAccount(DBInterface * pdbi, const s
 
 	KBE_ASSERT(info.dbid > 0);
 
-	// 如果查询失败则返回存在， 避免可能产生的错误
+	// If the query fails, return exists to avoid possible errors
 	tbuf = new char[MAX_BUF * 3];
 
 	mysql_real_escape_string(static_cast<DBInterfaceMysql*>(pdbi)->mysql(), 
@@ -1234,7 +1234,7 @@ bool KBEEmailVerificationTableMysql::resetpassword(DBInterface * pdbi, const std
 		return false;
 	}
 
-	// 寻找dblog是否有此账号
+	// Check whether dblog has this account
 	KBEAccountTable* pTable = static_cast<KBEAccountTable*>(EntityTables::findByInterfaceName(pdbi->name()).findKBETable(KBE_TABLE_PERFIX "_accountinfos"));
 	KBE_ASSERT(pTable);
 
@@ -1304,7 +1304,7 @@ bool KBEEmailVerificationTableMysql::syncToDB(DBInterface* pdbi)
 	ret = pdbi->query(sqlstr.c_str(), sqlstr.size(), true);
 	KBE_ASSERT(ret);
 
-	// 删除xx小时之前的记录
+	// Delete records older than xx hours
 	sqlstr = fmt::format("delete from " KBE_TABLE_PERFIX "_email_verification where logtime<{} and type={}", 
 		KBEngine::StringConv::val2str(time(NULL) - g_kbeSrvConfig.emailAtivationInfo_.deadline), 
 		((int)KBEEmailVerificationTable::V_TYPE_CREATEACCOUNT));

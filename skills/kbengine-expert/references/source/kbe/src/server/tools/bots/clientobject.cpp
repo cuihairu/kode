@@ -181,7 +181,7 @@ bool ClientObject::initCreate()
 	pTCPPacketReceiverEx_ = new Network::TCPPacketReceiverEx(*pEndpoint, this->networkInterface_, this);
 	Bots::getSingleton().networkInterface().dispatcher().registerReadFileDescriptor((*pEndpoint), pTCPPacketReceiverEx_);
 	
-	//不在这里注册
+	//Not registered here
 	//Bots::getSingleton().networkInterface().dispatcher().registerWriteFileDescriptor((*pEndpoint), pTCPPacketSenderEx_);
 	pServerChannel_->pPacketSender(pTCPPacketSenderEx_);
 
@@ -233,7 +233,7 @@ bool ClientObject::initLoginBaseapp()
 	connectedBaseapp_ = false;
 	pServerChannel_->id(0);
 
-	// 首先尝试用udp交互
+	// First try communicating over UDP
 	if (udp_port_ > 0)
 	{
 		Network::EndPoint* pUdpEndpoint = Network::EndPoint::createPoolObject(OBJECTPOOL_POINT);
@@ -255,7 +255,7 @@ bool ClientObject::initLoginBaseapp()
 
 		if (pUdpEndpoint->sendto((void*)Network::UDP_HELLO, strlen(Network::UDP_HELLO)) != -1)
 		{
-			// 等待接收返回包
+			// Wait for the response packet
 			Network::UDPPacket* pHelloAckUDPPacket = Network::UDPPacket::createPoolObject(OBJECTPOOL_POINT);
 
 			bool ret = Network::kbe_poll(int(*pUdpEndpoint));
@@ -343,7 +343,7 @@ bool ClientObject::initLoginBaseapp()
 		}
 	}
 
-	// 如果udp可以通讯则不再启用tcp交互
+	// If UDP works, do not enable TCP communication
 	if (!connectedBaseapp_ && tcp_port_ > 0)
 	{
 		Network::EndPoint* pTcpEndpoint = Network::EndPoint::createPoolObject(OBJECTPOOL_POINT);
@@ -381,7 +381,7 @@ bool ClientObject::initLoginBaseapp()
 		pTCPPacketReceiverEx_ = new Network::TCPPacketReceiverEx(*pTcpEndpoint, this->networkInterface_, this);
 		Bots::getSingleton().networkInterface().dispatcher().registerReadFileDescriptor((*pTcpEndpoint), pTCPPacketReceiverEx_);
 
-		//不在这里注册
+		//Not registered here
 		//Bots::getSingleton().networkInterface().dispatcher().registerWriteFileDescriptor((*pEndpoint), pTCPPacketSenderEx_);
 		pServerChannel_->pPacketSender(pTCPPacketSenderEx_);
 
@@ -530,7 +530,7 @@ void ClientObject::onCreateAccountResult(Network::Channel * pChannel, MemoryStre
 	{
 		//error_ = C_ERROR_CREATE_FAILED;
 
-		// 继续尝试登录
+		// Keep trying to log in
 		state_ = C_STATE_LOGIN;
 		
 		INFO_MSG(fmt::format("ClientObject::onCreateAccountResult: {} create is failed! code={}.\n", 
@@ -573,7 +573,7 @@ void ClientObject::onLoginFailed(Network::Channel * pChannel, MemoryStream& s)
 
 	// error_ = C_ERROR_LOGIN_FAILED;
 
-	// 继续尝试登录
+	// Keep trying to log in
 	state_ = C_STATE_LOGIN;
 }
 

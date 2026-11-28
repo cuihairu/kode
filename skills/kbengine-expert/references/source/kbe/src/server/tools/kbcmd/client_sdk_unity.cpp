@@ -797,8 +797,8 @@ bool ClientSDKUnity::createArrayChildClass(DataType* pRootDataType, DataType* pD
 		sourcefileBody_ += fmt::format("{}\tprivate DATATYPE_{} itemType = new DATATYPE_{}();\n\n",
 			tabs, pDataType->aliasName(), pDataType->aliasName());
 
-		// 如果是非匿名的数组，则第一层解析应该直接设置为有名字的类别
-		// 否则设置为系统List类别
+		// For a named array, the first-layer parse should directly set the named type
+		// Otherwise set the system List type
 		if (numLayer == 1)
 		{
 			if (strlen(pRootDataType->aliasName()) == 0 || pRootDataType->aliasName()[0] == '_')
@@ -855,8 +855,8 @@ bool ClientSDKUnity::createArrayChildClass(DataType* pRootDataType, DataType* pD
 
 		std::string classNameStr = typeName;
 
-		// 如果是非匿名的数组，则第一层解析应该直接设置为有名字的类别
-		// 否则设置为系统List类别
+		// For a named array, the first-layer parse should directly set the named type
+		// Otherwise set the system List type
 		if (numLayer == 1)
 		{
 			if (strlen(pRootDataType->aliasName()) == 0 || pRootDataType->aliasName()[0] == '_')
@@ -984,7 +984,7 @@ bool ClientSDKUnity::writeCustomDataType(const DataType* pDataType)
 
 		FixedDictType* dictdatatype = const_cast<FixedDictType*>(static_cast<const FixedDictType*>(pDataType));
 
-		// 先创建属性
+		// Create the attribute first
 		{
 			FixedDictType::FIXEDDICT_KEYTYPE_MAP& keys = dictdatatype->getKeyTypes();
 			FixedDictType::FIXEDDICT_KEYTYPE_MAP::const_iterator keyiter = keys.begin();
@@ -1027,7 +1027,7 @@ bool ClientSDKUnity::writeCustomDataType(const DataType* pDataType)
 			}
 		}
 
-		// 创建createFromStreamEx方法
+		// Create the createFromStreamEx method
 		{
 			sourcefileBody_ += fmt::format("\t\tpublic {} createFromStreamEx(MemoryStream stream)\n\t\t{{\n", typeName);
 
@@ -1061,7 +1061,7 @@ bool ClientSDKUnity::writeCustomDataType(const DataType* pDataType)
 			sourcefileBody_ += fmt::format("\t\t}}\n\n");
 		}
 
-		// 创建addToStreamEx方法
+		// Create the addToStreamEx method
 		{
 			sourcefileBody_ += fmt::format("\t\tpublic void addToStreamEx(Bundle stream, {} v)\n\t\t{{\n", typeName);
 
@@ -1247,7 +1247,7 @@ bool ClientSDKUnity::writeEntityDefsModuleInitScript_ScriptModule(ScriptDefModul
 //-------------------------------------------------------------------------------------
 bool ClientSDKUnity::writeEntityDefsModuleInitScript_MethodDescr(ScriptDefModule* pScriptDefModule, MethodDescription* pDescr, COMPONENT_TYPE componentType)
 {
-	// 如果pDescr为None，并且是客户端方法，那么需要强制设定useMethodDescrAlias为true，否则默认为false将会出现问题
+	// When pDescr is None and this is a client method, useMethodDescrAlias must be forced to true; the default false would cause problems
 	if (!pDescr && componentType == CLIENT_TYPE)
 	{
 		sourcefileBody_ += fmt::format("\t\t\tp{}Module.useMethodDescrAlias = true;\n", pScriptDefModule->getName());
@@ -1758,7 +1758,7 @@ bool ClientSDKUnity::writeEntityModuleBegin(ScriptDefModule* pEntityScriptDefMod
 	{
 		sourcefileBody_ += fmt::format("\tpublic abstract class {} : EntityComponent\n\t{{\n", newModuleName);
 
-		// 写entityCall属性
+		// Write the entityCall attribute
 		sourcefileBody_ += fmt::format("\t\tpublic EntityBaseEntityCall_{} baseEntityCall = null;\n", newModuleName);
 		sourcefileBody_ += fmt::format("\t\tpublic EntityCellEntityCall_{} cellEntityCall = null;\n\n", newModuleName);
 	}
@@ -1767,7 +1767,7 @@ bool ClientSDKUnity::writeEntityModuleBegin(ScriptDefModule* pEntityScriptDefMod
 		sourcefileBody_ += fmt::format("\t// Please inherit and implement \"class {} : {}\"\n", pEntityScriptDefModule->getName(), newModuleName);
 		sourcefileBody_ += fmt::format("\tpublic abstract class {} : Entity\n\t{{\n", newModuleName);
 
-		// 写entityCall属性
+		// Write the entityCall attribute
 		sourcefileBody_ += fmt::format("\t\tpublic EntityBaseEntityCall_{} baseEntityCall = null;\n", newModuleName);
 		sourcefileBody_ += fmt::format("\t\tpublic EntityCellEntityCall_{} cellEntityCall = null;\n\n", newModuleName);
 	}
@@ -1789,7 +1789,7 @@ bool ClientSDKUnity::getArrayType(DataType* pDataType, std::string& outstr)
 	{
 		FixedArrayType* pFixedArrayType = static_cast<FixedArrayType*>(pDataType);
 
-		// 如果元素又是数组
+		// If the element is again an array
 		if (pFixedArrayType->getDataType()->type() == DATA_TYPE_FIXEDARRAY)
 		{
 			if (outstr.size() > 0)
@@ -1986,7 +1986,7 @@ bool ClientSDKUnity::writeEntityProcessMessagesMethod(ScriptDefModule* pEntitySc
 		sourcefileBody_ += "\t\t}\n";
 	}
 
-	// attach/detach组件
+	// attach/detach components
 	if (!pEntityScriptDefModule->isComponentModule())
 	{
 		sourcefileBody_ += fmt::format("\n\t\tpublic override void attachComponents()\n\t\t{{\n");
@@ -2026,7 +2026,7 @@ bool ClientSDKUnity::writeEntityProcessMessagesMethod(ScriptDefModule* pEntitySc
 		sourcefileBody_ += "\t\t}\n";
 	}
 
-	// 处理方法
+	// Handle methods
 	if (!pEntityScriptDefModule->isComponentModule())
 		sourcefileBody_ += fmt::format("\n\t\tpublic override void onRemoteMethodCall(MemoryStream stream)\n\t\t{{\n");
 	else
@@ -2227,7 +2227,7 @@ bool ClientSDKUnity::writeEntityProcessMessagesMethod(ScriptDefModule* pEntitySc
 	sourcefileBody_ += fmt::format("\t\t\t}};\n");
 	sourcefileBody_ += "\t\t}\n";
 
-	// 处理属性
+	// Handle attributes
 	ENTITY_PROPERTY_UID posuid = 0;
 	if (posuid == 0)
 	{
@@ -2461,7 +2461,7 @@ bool ClientSDKUnity::writeEntityProcessMessagesMethod(ScriptDefModule* pEntitySc
 	sourcefileBody_ += fmt::format("\t\t\t}}\n");
 	sourcefileBody_ += "\t\t}\n";
 
-	// 处理属性callPropertysSetMethods
+	// Handle attribute callPropertysSetMethods
 	sourcefileBody_ += fmt::format("\n\t\tpublic override void callPropertysSetMethods()\n\t\t{{\n");
 	sourcefileBody_ += fmt::format("\t\t\tScriptModule sm = EntityDef.moduledefs[\"{}\"];\n", pEntityScriptDefModule->getName());
 	sourcefileBody_ += fmt::format("\t\t\tDictionary<UInt16, Property> pdatas = sm.idpropertys;\n\n");
@@ -2874,7 +2874,7 @@ bool ClientSDKUnity::writeEntityMethod(ScriptDefModule* pEntityScriptDefModule,
 //-------------------------------------------------------------------------------------
 bool ClientSDKUnity::writeEntityMethodArgs_ARRAY(FixedArrayType* pFixedArrayType, std::string& stackArgsTypeBody, const std::string& childItemName)
 {
-	// 对于匿名数组需要解析，否则直接填类型名称
+	// Anonymous arrays need parsing; otherwise fill in the type name directly
 	if (childItemName.size() == 0 || childItemName[0] == '_')
 	{
 		std::string typeStr;

@@ -399,8 +399,8 @@ bool DefContext::addChildContext(DefContext& defContext)
 	{
 		if ((*iter).attrName == defContext.attrName)
 		{
-			// 当多次assemblyContexts时可能会发生这样的情况
-			// 不做操作即可
+			// This can happen when assemblyContexts runs multiple times
+			// Just do nothing
 			if (moduleName != defContext.moduleName || (*iter).pyObjectSourceFile == defContext.pyObjectSourceFile)
 				return true;
 
@@ -461,7 +461,7 @@ static bool assemblyContexts(bool notfoundModuleError = false)
 		DefContext::allScriptDefContextMaps.erase((*diter));
 	}
 
-	// 尝试将父类信息填充到派生类
+	// Try to fill derived-class information in from the parent class
 	iter = DefContext::allScriptDefContextMaps.begin();
 	for (; iter != DefContext::allScriptDefContextMaps.end(); ++iter)
 	{
@@ -525,7 +525,7 @@ static bool registerDefContext(DefContext& defContext)
 			return false;
 		}
 
-		// 检查作用域是否属于该进程
+		// Check whether the scope belongs to this process
 		bool flagsGood = true;
 
 		if (defContext.componentType == BASEAPP_TYPE)
@@ -579,12 +579,12 @@ static bool registerDefContext(DefContext& defContext)
 			return false;
 		}
 
-		// 由于可能出现客户端方法的声明名称与服务器方法一致的情况，这里需要将客户端方法临时做个别名
+		// A client method may be declared under the same name as a server method, so client methods temporarily get an alias here
 		name += ".#client#." + defContext.attrName;
 	}
 	else if (defContext.type == DefContext::DC_TYPE_FIXED_ITEM)
 	{
-		// 字典里面的字段放开关键字限制，例如允许定义名称为id的字段
+		// Lift the keyword restriction on dict fields, e.g. allow a field named id
 		//if (!EntityDef::validDefPropertyName(defContext.attrName))
 		//{
 		//	PyErr_Format(PyExc_AssertionError, "EntityDef.%s: '%s.%s' is limited!\n\n",
@@ -613,7 +613,7 @@ static bool registerDefContext(DefContext& defContext)
 	{
 		if (iter->second.pyObjectSourceFile != defContext.pyObjectSourceFile)
 		{
-			// 如果是不同进程的脚本部分，那么需要进行合并注册
+			// Script parts from different processes must be merged and registered
 			if (iter->second.componentType != defContext.componentType && DefContext::allScriptDefContextLineMaps.find(defContext.pyObjectSourceFile) != DefContext::allScriptDefContextLineMaps.end() &&
 				(defContext.type == DefContext::DC_TYPE_ENTITY || defContext.type == DefContext::DC_TYPE_COMPONENT || defContext.type == DefContext::DC_TYPE_INTERFACE) && 
 				iter->second.type == defContext.type)
@@ -636,7 +636,7 @@ static bool registerDefContext(DefContext& defContext)
 						iter->second.hasClient = true;
 				}
 
-				// 脚本对象强制设置为当前进程的对象
+				// Force the script object to be the current process's object
 				if (g_componentType == defContext.componentType)
 				{
 					iter->second.pyObjectPtr = defContext.pyObjectPtr;
@@ -806,7 +806,7 @@ static bool isRefEntityDefModule(PyObject *pyObj)
 		}	\
 		else	\
 		{	\
-			/* 防止不同系统造成的路径不一致，剔除系统相关路径 */		\
+			/* Strip system-specific paths so paths do not differ across systems */		\
 			OUT = PyUnicode_AsUTF8AndSize(pyFile, NULL);	\
 			strutil::kbe_replace(OUT, "\\\\", "/");	\
 			strutil::kbe_replace(OUT, "\\", "/");	\
@@ -849,7 +849,7 @@ static bool isRefEntityDefModule(PyObject *pyObj)
 		}	\
 		else	\
 		{	\
-			/* 加上行号，避免同文件中多次定义 */		\
+			/* Add the line number to avoid multiple definitions within one file */		\
 			OUT += fmt::format("#{}",  PyLong_AsLong(pyLine));	\
 			Py_DECREF(pyLine);	\
 		}	\
@@ -1064,8 +1064,8 @@ static PyObject* __py_def_parse(PyObject *self, PyObject* args)
 				PY_RETURN_ERROR;
 			}
 
-			// 如果是数据类型定义，默认应该是存储的
-			// fixed_item只有定义fixed_dict时会用到
+			// For data type definitions the default is to be stored
+			// fixed_item is only used when defining a fixed_dict
 			defContext.persistent = true;
 
 			if (pyPersistent)
@@ -1075,7 +1075,7 @@ static PyObject* __py_def_parse(PyObject *self, PyObject* args)
 				defContext.databaseLength = (int)PyLong_AsLong(pyDatabaseLength);
 		}
 
-		// 对于属性， 我们需要获得返回值作为默认值
+		// For properties we need the return value as the default value
 		PyObject* pyRet = PyObject_CallFunction(pyFunc,
 			const_cast<char*>("(O)"), Py_None);
 
@@ -1148,7 +1148,7 @@ static PyObject* __py_def_parse(PyObject *self, PyObject* args)
 				PY_RETURN_ERROR;
 			}
 
-			// 如果是组件属性，默认应该是不存储的
+			// For component properties the default is not to store
 			defContext.persistent = false;
 
 			if (pyPersistent)
@@ -1327,7 +1327,7 @@ static PyObject* __py_def_parse(PyObject *self, PyObject* args)
 
 					std::string svalue = "";
 
-					// 如果是EntityDef.Array则此处可能是一个tuple，参考__py_array
+					// For EntityDef.Array this may be a tuple; see __py_array
 					if (PyTuple_Check(value) && PyTuple_Size(value) == 2)
 					{
 						PyObject *entitydefModule = PyImport_AddModule(pyDefModuleName.c_str());
@@ -1472,7 +1472,7 @@ static PyObject* __py_def_parse(PyObject *self, PyObject* args)
 	}
 	else if (defContext.optionName == "property")
 	{
-		// 验证这个字符串是否可以还原成对象
+		// Verify whether this string can be restored into an object
 		if (defContext.propertyDefaultVal.size() > 0)
 		{
 			PyObject* module = PyImport_AddModule("__main__");
@@ -1520,20 +1520,20 @@ static PyObject* __py_def_parse(PyObject *self, PyObject* args)
 	}
 	else if (defContext.optionName == "anonymous_fixed_array")
 	{
-		// 创建一个新数组
+		// Create a new array
 		DefContext arrayType;
 		arrayType = defContext;
 		arrayType.moduleName += ".anonymous_fixed_array";
 
-		// 防止2个源文件行数一致，底层认为重复添加
+		// Prevent the layer below from treating it as a duplicate add when two source files have the same line count
 		arrayType.pyObjectSourceFile += "(array)";
 
-		// 增加一个item类别
+		// Add an item category
 		DefContext itemType;
 		itemType = arrayType;
 		itemType.optionName = "fixed_item";
 
-		// 防止2个源文件行数一致，底层认为重复添加
+		// Prevent the layer below from treating it as a duplicate add when two source files have the same line count
 		itemType.pyObjectSourceFile += "(array_item)";
 
 		noerror = onDefFixedItem(itemType);
@@ -1584,7 +1584,7 @@ static PyObject* __py_def_rename(PyObject* self, PyObject* args, PyObject* kwarg
 	cc.pyKwargs = kwargs ? PyObjectPtr(Copy::deepcopy(kwargs), PyObjectPtr::STEAL_REF) : PyObjectPtr(NULL);
 	cc.optionName = "rename";
 
-	// 类似这种定义方式 EntityDef.rename(ENTITY_ID=EntityDef.INT32)
+	// A definition like EntityDef.rename(ENTITY_ID=EntityDef.INT32)
 	if (kwargs)
 	{
 		PyObject *key, *value;
@@ -1680,7 +1680,7 @@ static PyObject* __py_def_fixed_array(PyObject* self, PyObject* args, PyObject* 
 	cc.pyKwargs = kwargs ? PyObjectPtr(Copy::deepcopy(kwargs), PyObjectPtr::STEAL_REF) : PyObjectPtr(NULL);
 	cc.optionName = "fixed_array";
 
-	// 类似这种定义方式 EntityDef.fixed_array(XXArray=EntityDef.INT32)
+	// A definition like EntityDef.fixed_array(XXArray=EntityDef.INT32)
 	if (kwargs)
 	{
 		PyObject *key, *value;
@@ -1885,7 +1885,7 @@ static bool loadAllScriptForComponentType(COMPONENT_TYPE loadComponentType)
 	std::vector<std::wstring> results;
 	Resmgr::getSingleton().listPathRes(wpath, L"py|pyc", results);
 
-	// 优先执行入口脚本
+	// Run the entry script first
 	std::vector<std::wstring>::iterator iter = results.begin();
 	for (; iter != results.end(); )
 	{
@@ -2032,10 +2032,10 @@ static bool execPython(COMPONENT_TYPE componentType)
 		}
 	}
 
-	// 重定向python输出
+	// Redirect python output
 	ScriptStdOutErr* pyStdouterr = new ScriptStdOutErr();
 
-	// 安装py重定向脚本模块
+	// Install the py output redirection script module
 	if (!pyStdouterr->install()) 
 	{
 		ERROR_MSG("PyEntityDef::execPython(): pyStdouterr->install() is failed!\n");
@@ -2046,7 +2046,7 @@ static bool execPython(COMPONENT_TYPE componentType)
 
 	PyObject *m = PyImport_AddModule("__main__");
 
-	// 添加一个脚本基础模块
+	// Add a script base module
 	PyObject* kbeModule = PyImport_AddModule("KBEngine");
 	KBE_ASSERT(kbeModule);
 
@@ -2068,7 +2068,7 @@ static bool execPython(COMPONENT_TYPE componentType)
 
 	APPEND_SCRIPT_MODULE_METHOD(kbeModule, publish, __py_getAppPublish, METH_VARARGS, 0);
 
-	// 将模块对象加入main
+	// Add the module object into main
 	PyObject_SetAttrString(m, "KBEngine", kbeModule);
 
 	if (pNewInterpreter != PyThreadState_Swap(pCurInterpreter))
@@ -2103,7 +2103,7 @@ static bool execPython(COMPONENT_TYPE componentType)
 		return false;
 	}
 
-	// 此处不能使用Py_EndInterpreter，会导致Math、Def等模块析构
+	// Py_EndInterpreter cannot be used here; it would destruct modules such as Math and Def
 	PyInterpreterState_Clear(pNewInterpreter->interp);
 	PyInterpreterState_Delete(pNewInterpreter->interp);
 	return otherPartSuccess;
@@ -2221,7 +2221,7 @@ static bool registerDefTypes()
 	std::vector< DefContext* > defContexts;
 
 	{
-		// 由于注册的类型有先后依赖关系，这里对他们做个排序再后续处理
+		// Registered types depend on each other in order, so sort them before further processing
 		DefContext::DEF_CONTEXT_MAP::iterator iter = DefContext::allScriptDefContextMaps.begin();
 		for (; iter != DefContext::allScriptDefContextMaps.end(); ++iter)
 		{
@@ -2329,13 +2329,13 @@ static bool registerDefMethods(ScriptDefModule* pScriptModule, DefContext& defCo
 
 		size_t argIdx = 0;
 
-		// 检查第一个参数是否是Exposed callerID
+		// Check whether the first argument is the Exposed callerID
 		if (defMethodContext.argsvecs.size() > 0)
 		{
 			std::string argName = defMethodContext.argsvecs[0];
 			std::string argType = defMethodContext.annotationsMaps[argName];
 
-			// 如果是exposed方法的callerID参数就忽略
+			// Ignore it when it is the callerID argument of an exposed method
 			if (argType == "CALLER_ID")
 			{
 				if (!defMethodContext.exposed)
@@ -2373,7 +2373,7 @@ static bool registerDefMethods(ScriptDefModule* pScriptModule, DefContext& defCo
 			std::string argName = defMethodContext.argsvecs[argIdx];
 			std::string argType = defMethodContext.annotationsMaps[argName];
 
-			// 如果是exposed方法的callerID参数就忽略
+			// Ignore it when it is the callerID argument of an exposed method
 			if (argType == "CALLER_ID")
 			{
 				ERROR_MSG(fmt::format("PyEntityDef::registerDefMethods: Def.CallerID must be the first parameter! is {}.{}(arg={}), file: \"{}\"!\n",
@@ -2441,7 +2441,7 @@ static bool registerDefMethods(ScriptDefModule* pScriptModule, DefContext& defCo
 		}
 	}
 
-	// 除了这几个进程以外，其他进程不需要根据方法检测脚本的正确性
+	// Apart from these processes no other process needs to validate scripts against methods
 	if (g_componentType == BASEAPP_TYPE || g_componentType == CELLAPP_TYPE || g_componentType == BOTS_TYPE || g_componentType == CLIENT_TYPE)
 	{
 		if (!EntityDef::checkDefMethod(pScriptModule, defContext.pyObjectPtr.get(), defContext.moduleName))
@@ -2473,8 +2473,8 @@ static bool registerDefPropertys(ScriptDefModule* pScriptModule, DefContext& def
 		int32						hasClientFlags = 0;
 		DataType*					dataType = NULL;
 		bool						isPersistent = (defPropContext.persistent != 0);
-		bool						isIdentifier = false;									// 是否是一个索引键
-		uint32						databaseLength = defPropContext.databaseLength;			// 这个属性在数据库中的长度
+		bool						isIdentifier = false;									// Whether it is an index key
+		uint32						databaseLength = defPropContext.databaseLength;			// the length of this property in the database
 		std::string					indexType = defPropContext.propertyIndex;
 		DETAIL_TYPE					detailLevel = DETAIL_LEVEL_FAR;
 		std::string					name = defPropContext.attrName;
@@ -2532,7 +2532,7 @@ static bool registerDefPropertys(ScriptDefModule* pScriptModule, DefContext& def
 				return false;
 			}
 
-			// 组件放到组件函数中处理
+			// Components are handled in the component function
 			if (pDefPropTypeContext->type == DefContext::DC_TYPE_COMPONENT)
 				continue;
 
@@ -2558,7 +2558,7 @@ static bool registerDefPropertys(ScriptDefModule* pScriptModule, DefContext& def
 			return false;
 		}
 
-		// 产生一个属性描述实例
+		// Creates a property description instance
 		PropertyDescription* propertyDescription = PropertyDescription::createDescription(futype, defPropContext.returnType,
 			name, flags, isPersistent,
 			dataType, isIdentifier, indexType,
@@ -2567,7 +2567,7 @@ static bool registerDefPropertys(ScriptDefModule* pScriptModule, DefContext& def
 
 		bool ret = true;
 
-		// 添加到模块中
+		// Adds to the module
 		if (hasCellFlags > 0)
 			ret = pScriptModule->addPropertyDescription(name.c_str(),
 				propertyDescription, CELLAPP_TYPE);
@@ -2619,10 +2619,10 @@ static bool registerDefComponents(ScriptDefModule* pScriptModule, DefContext& de
 		if (!EntityDef::calcDefPropertyUType(pScriptModule->getName(), componentName, defPropContext.utype > 0 ? defPropContext.utype : -1, pScriptModule, futype))
 			return false;
 
-		// 产生一个属性描述实例
+		// Creates a property description instance
 		uint32						flags = ED_FLAG_BASE | ED_FLAG_CELL_PUBLIC | ENTITY_CLIENT_DATA_FLAGS;
-		bool						isIdentifier = false;		// 是否是一个索引键
-		uint32						databaseLength = 0;			// 这个属性在数据库中的长度
+		bool						isIdentifier = false;		// Whether it is an index key
+		uint32						databaseLength = 0;			// the length of this property in the database
 		std::string					indexType = "";
 		DETAIL_TYPE					detailLevel = DETAIL_LEVEL_FAR;
 		std::string					detailLevelStr = "";
@@ -2637,7 +2637,7 @@ static bool registerDefComponents(ScriptDefModule* pScriptModule, DefContext& de
 			return false;
 		}
 
-		// 查找是否有这个模块，如果有说明已经加载过相关描述，这里无需再次加载
+		// Checks whether this module has already been loaded; if so, the relevant descriptions were already loaded and there is no need to load again
 		ScriptDefModule* pCompScriptDefModule = EntityDef::findScriptModule(componentTypeName.c_str(), false);
 
 		if (!pCompScriptDefModule)
@@ -2673,11 +2673,11 @@ static bool registerDefComponents(ScriptDefModule* pScriptModule, DefContext& de
 
 		autosetHasClient(*pDefPropTypeContext);
 
-		// 除了这几个进程以外，其他进程不需要访问脚本
+		// Apart from these processes no other process needs script access
 		if (g_componentType == BASEAPP_TYPE || g_componentType == CELLAPP_TYPE || g_componentType == BOTS_TYPE || g_componentType == CLIENT_TYPE)
 		{
-			// 如果是bots类型，需要将脚本类设置为程序环境的类
-			// 注意：如果是CLIENT_TYPE使用def文件模式或者将定义放在一个common的py中，因为该模式相关定义都在服务器代码上，而客户端环境没有服务器代码
+			// For bots the script class must be set to the program environment's class
+			// Note: for CLIENT_TYPE use the def file mode or put the definitions in a common py, because in that mode the definitions live in server code, which the client environment does not have
 			if ((g_componentType == BOTS_TYPE || g_componentType == CLIENT_TYPE) && pDefPropTypeContext->hasClient)
 			{
 				if (!updateScript(*pDefPropTypeContext))
@@ -2703,7 +2703,7 @@ static bool registerDefComponents(ScriptDefModule* pScriptModule, DefContext& de
 			}
 		}
 
-		// 注册属性描述
+		// Register the property descriptions
 		if (!registerDefPropertys(pCompScriptDefModule, *pDefPropTypeContext))
 		{
 			ERROR_MSG(fmt::format("PyEntityDef::registerDefComponents: failed to registerDefPropertys(), entity:{}\n",
@@ -2712,7 +2712,7 @@ static bool registerDefComponents(ScriptDefModule* pScriptModule, DefContext& de
 			return false;
 		}
 
-		// 注册方法描述
+		// Register the method descriptions
 		if(!registerDefMethods(pCompScriptDefModule, *pDefPropTypeContext))
 		{
 			ERROR_MSG(fmt::format("PyEntityDef::registerDefComponents: failed to registerDefMethods(), entity:{}\n",
@@ -2721,7 +2721,7 @@ static bool registerDefComponents(ScriptDefModule* pScriptModule, DefContext& de
 			return false;
 		}
 
-		// 尝试加载detailLevelInfo数据
+		// Try to load the detailLevelInfo data
 		if (!registerDetailLevelInfo(pCompScriptDefModule, *pDefPropTypeContext))
 		{
 			ERROR_MSG(fmt::format("PyEntityDef::registerDefComponents: failed to register component:{} detailLevelInfo.\n",
@@ -2761,7 +2761,7 @@ static bool registerDefComponents(ScriptDefModule* pScriptModule, DefContext& de
 //-------------------------------------------------------------------------------------
 static bool registerEntityDef(ScriptDefModule* pScriptModule, DefContext& defContext)
 {
-	// 注册属性描述
+	// Register the property descriptions
 	if (!registerDefPropertys(pScriptModule, defContext))
 	{
 		ERROR_MSG(fmt::format("PyEntityDef::registerEntityDef: failed to registerDefPropertys(), entity:{}\n",
@@ -2770,7 +2770,7 @@ static bool registerEntityDef(ScriptDefModule* pScriptModule, DefContext& defCon
 		return false;
 	}
 
-	// 注册方法描述
+	// Register the method descriptions
 	if (!registerDefMethods(pScriptModule, defContext))
 	{
 		ERROR_MSG(fmt::format("PyEntityDef::registerDefComponents: failed to registerDefMethods(), entity:{}\n",
@@ -2779,7 +2779,7 @@ static bool registerEntityDef(ScriptDefModule* pScriptModule, DefContext& defCon
 		return false;
 	}
 
-	// 注册组件描述， 并将他们的方法和属性加入到模块中
+	// Register the component descriptions and add their methods and properties to the module
 	if (!registerDefComponents(pScriptModule, defContext))
 	{
 		ERROR_MSG(fmt::format("PyEntityDef::registerEntityDef: failed to registerDefComponents(), component:{}\n",
@@ -2788,7 +2788,7 @@ static bool registerEntityDef(ScriptDefModule* pScriptModule, DefContext& defCon
 		return false;
 	}
 
-	// 尝试注册detailLevelInfo数据
+	// Try to register the detailLevelInfo data
 	if (!registerDetailLevelInfo(pScriptModule, defContext))
 	{
 		ERROR_MSG(fmt::format("PyEntityDef::registerEntityDef: failed to register entity:{} detailLevelInfo.\n",
@@ -2797,7 +2797,7 @@ static bool registerEntityDef(ScriptDefModule* pScriptModule, DefContext& defCon
 		return false;
 	}
 
-	// 尝试注册volatileInfo数据
+	// Try to register the volatileInfo data
 	if (!registerVolatileInfo(pScriptModule, defContext))
 	{
 		ERROR_MSG(fmt::format("PyEntityDef::registerEntityDef: failed to register entity:{} volatileInfo.\n",
@@ -2806,7 +2806,7 @@ static bool registerEntityDef(ScriptDefModule* pScriptModule, DefContext& defCon
 		return false;
 	}
 
-	// 除了这几个进程以外，其他进程不需要访问脚本
+	// Apart from these processes no other process needs script access
 	if (g_componentType == BASEAPP_TYPE || g_componentType == CELLAPP_TYPE || g_componentType == BOTS_TYPE || g_componentType == CLIENT_TYPE)
 	{
 		if (defContext.pyObjectSourceFileComponentType == g_componentType)
@@ -2846,12 +2846,12 @@ static bool registerEntityDefs()
 		if (defContext.type != DefContext::DC_TYPE_ENTITY)
 			continue;
 
-		// 根据是否包含客户端属性或者方法决定是否这个实体拥有客户端部分
-		// hasClient=True也可以强制指定拥有客户端部分
+		// Decide from the presence of client properties or methods whether this entity has a client part
+		// hasClient=True can also force an entity to have a client part
 		// autosetHasClient(defContext);
 
-		// 如果是bots类型，需要将脚本类设置为程序环境的类
-		// 注意：如果是CLIENT_TYPE使用def文件模式或者将定义放在一个common的py中，因为该模式相关定义都在服务器代码上，而客户端环境没有服务器代码
+		// For bots the script class must be set to the program environment's class
+		// Note: for CLIENT_TYPE use the def file mode or put the definitions in a common py, because in that mode the definitions live in server code, which the client environment does not have
 		if ((g_componentType == BOTS_TYPE || g_componentType == CLIENT_TYPE) && defContext.hasClient)
 		{
 			if (!updateScript(defContext))

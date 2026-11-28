@@ -1,7 +1,7 @@
 // Copyright 2008-2018 Yolo Technologies, Inc. All Rights Reserved. https://www.comblockengine.com
 
 /*
-	资源管理器。
+	Resource manager.
 */
 #ifndef KBE_RESMGR_H
 #define KBE_RESMGR_H
@@ -24,7 +24,7 @@ namespace KBEngine{
 class Resmgr : public Singleton<Resmgr>, public TimerHandler
 {
 public:
-	// 引擎环境变量
+	// Engine environment variables
 	struct KBEEnv
 	{
 		std::string root_path;
@@ -48,7 +48,7 @@ public:
 	const Resmgr::KBEEnv& getEnv() { return kb_env_; }
 
 	/*
-		从资源路径中(环境变量中指定的)匹配到完整的资源地址
+		Match a complete resource path from the resource paths (the ones named in environment variables)
 	*/
 	std::string matchRes(const std::string& res);
 	std::string matchRes(const char* res);
@@ -58,12 +58,12 @@ public:
 	FILE* openRes(std::string res, const char* mode = "r");
 
 	/*
-		列出目录下所有的资源文件
+		List all resource files under a directory
 	*/
 	bool listPathRes(std::wstring path, const std::wstring& extendName, std::vector<std::wstring>& results);
 
 	/*
-		从资源路径中(环境变量中指定的)匹配到目录
+		Match a directory from the resource paths (the ones named in environment variables)
 	*/
 	std::string matchPath(const std::string& path);
 	std::string matchPath(const char* path);
@@ -79,31 +79,31 @@ public:
 	}
 
 	/**
-		获得引擎系统级资源目录
+		Get the engine system-level resource directory
 		kbe\\res\\*
 	*/
 	std::string getPySysResPath();
 
 	/**
-		获得用户级资源目录
+		Get the user-level resource directory
 		assets\\res\\*
 	*/
 	std::string getPyUserResPath();
 
 	/**
-		获得用户级脚本目录
+		Get the user-level scripts directory
 		assets\\scripts\\*
 	*/
 	std::string getPyUserScriptsPath();
 
 	/**
-		获得用户级进程脚本目录
-		assets\\scripts\\cell、base、client
+		Get the user-level process scripts directory
+		assets\\scripts\\cell, base, client
 	*/
 	std::string getPyUserComponentScriptsPath(COMPONENT_TYPE componentType = UNKNOWN_COMPONENT_TYPE);
 
 	/**
-		获得用户级库目录
+		Get the user-level library directory
 		assets\\*
 	*/
 	std::string getPyUserAssetsPath();

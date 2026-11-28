@@ -38,17 +38,17 @@ bool EntityDef::__entitydefAliasID = false;
 
 EntityDef::Context EntityDef::__context;
 
-// 方法产生时自动产生utype用的
+// Automatically generates the utype when a method is created
 ENTITY_METHOD_UID g_methodUtypeAuto = 1;
 std::vector<ENTITY_METHOD_UID> g_methodCusUtypes;																									
 
 ENTITY_PROPERTY_UID g_propertyUtypeAuto = 1;
 std::vector<ENTITY_PROPERTY_UID> g_propertyUtypes;
 
-// 产生新的脚本模块时自动产生utype
+// Automatically generates the utype when a new script module is created
 ENTITY_SCRIPT_UID g_scriptUtype = 1;
 
-// 获得某个entity的函数地址
+// Gets the function address of the given entity
 EntityDef::GetEntityFunc EntityDef::__getEntityFunc;
 
 static std::map<std::string, std::vector<PropertyDescription*> > g_logComponentPropertys;
@@ -176,25 +176,25 @@ bool EntityDef::initialize(std::vector<PyTypeObject*>& scriptBaseTypes,
 	std::string entitiesFile = __entitiesPath + "entities.xml";
 	std::string defFilePath = __entitiesPath + "entity_defs/";
 	
-	// 初始化数据类别
+	// Initializes the data types
 	// assets/scripts/entity_defs/types.xml
 	if(!DataTypes::initialize(defFilePath + "types.xml"))
 		return false;
 
-	// 打开这个entities.xml文件
-	// 允许纯脚本定义，则可能没有这个文件
+	// Opens the entities.xml file
+	// Pure-script definitions are allowed, so this file may not exist
 	if (access(entitiesFile.c_str(), 0) == 0)
 	{
 		SmartPointer<XML> xml(new XML());
 		if (!xml->openSection(entitiesFile.c_str()))
 			return false;
 
-		// 获得entities.xml根节点, 如果没有定义一个entity那么直接返回true
+		// Gets the entities.xml root node; if no entity is defined, returns true directly
 		TiXmlNode* node = xml->getRootNode();
 		if (node == NULL)
 			return true;
 
-		// 开始遍历所有的entity节点
+		// Starts iterating over all entity nodes
 		XML_FOR_BEGIN(node)
 		{
 			std::string moduleName = xml.get()->getKey(node);
@@ -210,11 +210,11 @@ bool EntityDef::initialize(std::vector<PyTypeObject*>& scriptBaseTypes,
 			TiXmlNode* defNode = defxml->getRootNode();
 			if (defNode == NULL)
 			{
-				// root节点下没有子节点了
+				// The root node has no child nodes
 				continue;
 			}
 
-			// 加载def文件中的定义
+			// Loads the definitions from the def file
 			if (!loadDefInfo(defFilePath, moduleName, defxml.get(), defNode, pScriptModule))
 			{
 				ERROR_MSG(fmt::format("EntityDef::initialize: failed to load entity({}) module!\n",
@@ -223,7 +223,7 @@ bool EntityDef::initialize(std::vector<PyTypeObject*>& scriptBaseTypes,
 				return false;
 			}
 
-			// 尝试在主entity文件中加载detailLevel数据
+			// Tries to load detailLevel data from the main entity file
 			if (!loadDetailLevelInfo(defFilePath, moduleName, defxml.get(), defNode, pScriptModule))
 			{
 				ERROR_MSG(fmt::format("EntityDef::initialize: failed to load entity({}) DetailLevelInfo!\n",
@@ -270,7 +270,7 @@ MethodDescription* EntityDef::createMethodDescription(ScriptDefModule* pScriptMo
 	if(utype > 0)
 		g_methodCusUtypes.push_back(utype);
 
-	// 如果配置中没有设置过utype, 则产生
+	// If utype was not set in the config, generates one
 	if (utype == 0)
 	{
 		ENTITY_METHOD_UID muid = 0;
@@ -291,7 +291,7 @@ MethodDescription* EntityDef::createMethodDescription(ScriptDefModule* pScriptMo
 	}
 	else
 	{
-		// 检查是否有重复的Utype
+		// Checks for duplicate Utypes
 		ENTITY_METHOD_UID muid = utype;
 		std::vector<ENTITY_METHOD_UID>::iterator iter =
 			std::find(g_methodCusUtypes.begin(), g_methodCusUtypes.end(), muid);
@@ -350,7 +350,7 @@ bool EntityDef::loadDefInfo(const std::string& defFilePath,
 		return false;
 	}
 	
-	// 遍历所有的interface， 并将他们的方法和属性加入到模块中
+	// Iterates over all interfaces and adds their methods and properties to the module
 	if(!loadInterfaces(defFilePath, moduleName, defxml, defNode, pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadDefInfo: failed to load entity:{} interface.\n",
@@ -359,7 +359,7 @@ bool EntityDef::loadDefInfo(const std::string& defFilePath,
 		return false;
 	}
 	
-	// 遍历所有的component， 并将组件属性加入到模块中
+	// Iterates over all components and adds their properties to the module
 	if (!loadComponents(defFilePath, moduleName, defxml, defNode, pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadDefInfo: failed to load entity:{} component.\n",
@@ -368,7 +368,7 @@ bool EntityDef::loadDefInfo(const std::string& defFilePath,
 		return false;
 	}
 
-	// 加载父类所有的内容
+	// Loads all content from the parent class
 	if(!loadParentClass(defFilePath, moduleName, defxml, defNode, pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadDefInfo: failed to load entity:{} parentClass.\n",
@@ -377,7 +377,7 @@ bool EntityDef::loadDefInfo(const std::string& defFilePath,
 		return false;
 	}
 
-	// 尝试加载detailLevel数据
+	// Tries to load detailLevel data
 	if(!loadDetailLevelInfo(defFilePath, moduleName, defxml, defNode, pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadDefInfo: failed to load entity:{} DetailLevelInfo.\n",
@@ -386,7 +386,7 @@ bool EntityDef::loadDefInfo(const std::string& defFilePath,
 		return false;
 	}
 
-	// 尝试加载VolatileInfo数据
+	// Tries to load VolatileInfo data
 	if(!loadVolatileInfo(defFilePath, moduleName, defxml, defNode, pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadDefInfo: failed to load entity:{} VolatileInfo.\n",
@@ -591,7 +591,7 @@ bool EntityDef::loadInterfaces(const std::string& defFilePath,
 		TiXmlNode* interfaceRootNode = interfaceXml->getRootNode();
 		if(interfaceRootNode == NULL)
 		{
-			// root节点下没有子节点了
+			// The root node has no child nodes
 			return true;
 		}
 
@@ -603,7 +603,7 @@ bool EntityDef::loadInterfaces(const std::string& defFilePath,
 			return false;
 		}
 
-		// 尝试加载detailLevel数据
+		// Tries to load detailLevel data
 		if(!loadDetailLevelInfo(defFilePath, moduleName, interfaceXml.get(), interfaceRootNode, pScriptModule))
 		{
 			ERROR_MSG(fmt::format("EntityDef::loadInterfaces: failed to load entity:{} DetailLevelInfo.\n",
@@ -612,7 +612,7 @@ bool EntityDef::loadInterfaces(const std::string& defFilePath,
 			return false;
 		}
 
-		// 遍历所有的interface， 并将他们的方法和属性加入到模块中
+		// Iterates over all interfaces and adds their methods and properties to the module
 		if (!ignoreComponents)
 		{
 			if (!loadComponents(defFilePath, moduleName, interfaceXml.get(), interfaceRootNode, pScriptModule))
@@ -624,7 +624,7 @@ bool EntityDef::loadInterfaces(const std::string& defFilePath,
 			}
 		}
 
-		// 遍历所有的interface， 并将他们的方法和属性加入到模块中
+		// Iterates over all interfaces and adds their methods and properties to the module
 		if(!loadInterfaces(defFilePath, moduleName, interfaceXml.get(), interfaceRootNode, pScriptModule))
 		{
 			ERROR_MSG(fmt::format("EntityDef::loadInterfaces: failed to load entity:{} interface.\n",
@@ -683,12 +683,12 @@ bool EntityDef::loadComponents(const std::string& defFilePath,
 		if (!componentXml.get()->openSection(componentfile.c_str()))
 			return false;
 
-		// 产生一个属性描述实例
+		// Creates a property description instance
 		ENTITY_PROPERTY_UID			futype = 0;
 		uint32						flags = ED_FLAG_BASE | ED_FLAG_CELL_PUBLIC | ENTITY_CLIENT_DATA_FLAGS;
 		bool						isPersistent = true;
-		bool						isIdentifier = false;		// 是否是一个索引键
-		uint32						databaseLength = 0;			// 这个属性在数据库中的长度
+		bool						isIdentifier = false;		// Whether it is an index key
+		uint32						databaseLength = 0;			// the length of this property in the database
 		std::string					indexType = "";
 		DETAIL_TYPE					detailLevel = DETAIL_LEVEL_FAR;
 		std::string					detailLevelStr = "";
@@ -712,7 +712,7 @@ bool EntityDef::loadComponents(const std::string& defFilePath,
 				isPersistent = false;
 		}
 
-		// 查找是否有这个模块，如果有说明已经加载过相关描述，这里无需再次加载
+		// Checks whether this module has already been loaded; if so, the relevant descriptions were already loaded and there is no need to load again
 		ScriptDefModule* pCompScriptDefModule = findScriptModule(componentTypeName.c_str(), false);
 
 		if (!pCompScriptDefModule)
@@ -749,7 +749,7 @@ bool EntityDef::loadComponents(const std::string& defFilePath,
 		TiXmlNode* componentRootNode = componentXml->getRootNode();
 		if (componentRootNode == NULL)
 		{
-			// root节点下没有子节点了
+			// The root node has no child nodes
 			return true;
 		}
 
@@ -761,7 +761,7 @@ bool EntityDef::loadComponents(const std::string& defFilePath,
 			return false;
 		}
 
-		// 遍历所有的interface， 并将他们的方法和属性加入到模块中
+		// Iterates over all interfaces and adds their methods and properties to the module
 		if (!loadInterfaces(defFilePath, componentTypeName, componentXml.get(), componentRootNode, pCompScriptDefModule, true))
 		{
 			ERROR_MSG(fmt::format("EntityDef::loadComponents: failed to load component:{} interface.\n",
@@ -770,7 +770,7 @@ bool EntityDef::loadComponents(const std::string& defFilePath,
 			return false;
 		}
 		
-		// 加载父类所有的内容
+		// Loads all content from the parent class
 		if (!loadParentClass(defFilePath + "components/", componentTypeName, componentXml.get(), componentRootNode, pCompScriptDefModule))
 		{
 			ERROR_MSG(fmt::format("EntityDef::loadComponents: failed to load component:{} parentClass.\n",
@@ -779,7 +779,7 @@ bool EntityDef::loadComponents(const std::string& defFilePath,
 			return false;
 		}
 
-		// 尝试加载detailLevel数据
+		// Tries to load detailLevel data
 		if (!loadDetailLevelInfo(defFilePath, componentTypeName, componentXml.get(), componentRootNode, pCompScriptDefModule))
 		{
 			ERROR_MSG(fmt::format("EntityDef::loadComponents: failed to load component:{} DetailLevelInfo.\n",
@@ -860,7 +860,7 @@ PropertyDescription* EntityDef::addComponentProperty(ENTITY_PROPERTY_UID utype,
 	if (hasClientFlags > 0)
 		pScriptModule->setClient(true);
 
-	// 添加到模块中
+	// Adds to the module
 	if (hasCellFlags > 0)
 		ret = pScriptModule->addPropertyDescription(componentName.c_str(),
 			propertyDescription, CELLAPP_TYPE);
@@ -907,11 +907,11 @@ bool EntityDef::loadParentClass(const std::string& defFilePath,
 	TiXmlNode* parentClassdefNode = parentClassXml->getRootNode();
 	if(parentClassdefNode == NULL)
 	{
-		// root节点下没有子节点了
+		// The root node has no child nodes
 		return true;
 	}
 
-	// 加载def文件中的定义
+	// Loads the definitions from the def file
 	if(!loadDefInfo(defFilePath, parentClassName, parentClassXml.get(), parentClassdefNode, pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadParentClass: failed to load entity:{} parentClass.\n",
@@ -929,11 +929,11 @@ bool EntityDef::loadAllDefDescriptions(const std::string& moduleName,
 									  TiXmlNode* defNode, 
 									  ScriptDefModule* pScriptModule)
 {
-	// 加载属性描述
+	// Loads the property descriptions
 	if(!loadDefPropertys(moduleName, defxml, defxml->enterNode(defNode, "Properties"), pScriptModule))
 		return false;
 	
-	// 加载cell方法描述
+	// Loads the cell method descriptions
 	if(!loadDefCellMethods(moduleName, defxml, defxml->enterNode(defNode, "CellMethods"), pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadAllDefDescription:loadDefCellMethods[{}] is failed!\n",
@@ -942,7 +942,7 @@ bool EntityDef::loadAllDefDescriptions(const std::string& moduleName,
 		return false;
 	}
 
-	// 加载base方法描述
+	// Loads the base method descriptions
 	if(!loadDefBaseMethods(moduleName, defxml, defxml->enterNode(defNode, "BaseMethods"), pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadAllDefDescription:loadDefBaseMethods[{}] is failed!\n",
@@ -951,7 +951,7 @@ bool EntityDef::loadAllDefDescriptions(const std::string& moduleName,
 		return false;
 	}
 
-	// 加载client方法描述
+	// Loads the client method descriptions
 	if(!loadDefClientMethods(moduleName, defxml, defxml->enterNode(defNode, "ClientMethods"), pScriptModule))
 	{
 		ERROR_MSG(fmt::format("EntityDef::loadAllDefDescription:loadDefClientMethods[{}] is failed!\n",
@@ -1033,7 +1033,7 @@ bool EntityDef::calcDefPropertyUType(const std::string& moduleName,
 			return false;
 		}
 
-		// 检查是否有重复的Utype
+		// Checks for duplicate Utypes
 		std::vector<ENTITY_PROPERTY_UID>::iterator iter =
 			std::find(g_propertyUtypes.begin(), g_propertyUtypes.end(), futype);
 
@@ -1110,8 +1110,8 @@ bool EntityDef::loadDefPropertys(const std::string& moduleName,
 			int32						hasClientFlags = 0;
 			DataType*					dataType = NULL;
 			bool						isPersistent = false;
-			bool						isIdentifier = false;		// 是否是一个索引键
-			uint32						databaseLength = 0;			// 这个属性在数据库中的长度
+			bool						isIdentifier = false;		// Whether it is an index key
+			uint32						databaseLength = 0;			// the length of this property in the database
 			std::string					indexType;
 			DETAIL_TYPE					detailLevel = DETAIL_LEVEL_FAR;
 			std::string					detailLevelStr = "";
@@ -1274,7 +1274,7 @@ bool EntityDef::loadDefPropertys(const std::string& moduleName,
 			if (!calcDefPropertyUType(moduleName, name, (utypeValNode ? xml->getValInt(utypeValNode) : -1), pScriptModule, futype))
 				return false;
 
-			// 产生一个属性描述实例
+			// Creates a property description instance
 			PropertyDescription* propertyDescription = PropertyDescription::createDescription(futype, strType, 
 															name, flags, isPersistent, 
 															dataType, isIdentifier, indexType,
@@ -1283,7 +1283,7 @@ bool EntityDef::loadDefPropertys(const std::string& moduleName,
 
 			bool ret = true;
 
-			// 添加到模块中
+			// Adds to the module
 			if(hasCellFlags > 0)
 				ret = pScriptModule->addPropertyDescription(name.c_str(),
 						propertyDescription, CELLAPP_TYPE);
@@ -1324,7 +1324,7 @@ bool EntityDef::loadDefCellMethods(const std::string& moduleName,
 			MethodDescription* methodDescription = new MethodDescription(0, CELLAPP_TYPE, name);
 			TiXmlNode* argNode = defMethodNode->FirstChild();
 			
-			// 可能没有参数
+			// May have no parameters
 			if(argNode)
 			{
 				XML_FOR_BEGIN(argNode)
@@ -1384,7 +1384,7 @@ bool EntityDef::loadDefCellMethods(const std::string& moduleName,
 				XML_FOR_END(argNode);		
 			}
 
-			// 如果配置中没有设置过utype, 则产生
+			// If utype was not set in the config, generates one
 			if(methodDescription->getUType() <= 0)
 			{
 				ENTITY_METHOD_UID muid = 0;
@@ -1405,7 +1405,7 @@ bool EntityDef::loadDefCellMethods(const std::string& moduleName,
 			}
 			else
 			{
-				// 检查是否有重复的Utype
+				// Checks for duplicate Utypes
 				ENTITY_METHOD_UID muid = methodDescription->getUType();
 				std::vector<ENTITY_METHOD_UID>::iterator iter =
 					std::find(g_methodCusUtypes.begin(), g_methodCusUtypes.end(), muid);
@@ -1467,7 +1467,7 @@ bool EntityDef::loadDefBaseMethods(const std::string& moduleName, XML* xml,
 			MethodDescription* methodDescription = new MethodDescription(0, BASEAPP_TYPE, name);
 			TiXmlNode* argNode = defMethodNode->FirstChild();
 
-			// 可能没有参数
+			// May have no parameters
 			if(argNode)
 			{
 				XML_FOR_BEGIN(argNode)
@@ -1527,7 +1527,7 @@ bool EntityDef::loadDefBaseMethods(const std::string& moduleName, XML* xml,
 				XML_FOR_END(argNode);		
 			}
 
-			// 如果配置中没有设置过utype, 则产生
+			// If utype was not set in the config, generates one
 			if(methodDescription->getUType() <= 0)
 			{
 				ENTITY_METHOD_UID muid = 0;
@@ -1548,7 +1548,7 @@ bool EntityDef::loadDefBaseMethods(const std::string& moduleName, XML* xml,
 			}
 			else
 			{
-				// 检查是否有重复的Utype
+				// Checks for duplicate Utypes
 				ENTITY_METHOD_UID muid = methodDescription->getUType();
 				std::vector<ENTITY_METHOD_UID>::iterator iter =
 					std::find(g_methodCusUtypes.begin(), g_methodCusUtypes.end(), muid);
@@ -1610,7 +1610,7 @@ bool EntityDef::loadDefClientMethods(const std::string& moduleName, XML* xml,
 			MethodDescription* methodDescription = new MethodDescription(0, CLIENT_TYPE, name);
 			TiXmlNode* argNode = defMethodNode->FirstChild();
 
-			// 可能没有参数
+			// May have no parameters
 			if(argNode)
 			{
 				XML_FOR_BEGIN(argNode)
@@ -1666,7 +1666,7 @@ bool EntityDef::loadDefClientMethods(const std::string& moduleName, XML* xml,
 				XML_FOR_END(argNode);		
 			}
 
-			// 如果配置中没有设置过utype, 则产生
+			// If utype was not set in the config, generates one
 			if(methodDescription->getUType() <= 0)
 			{
 				ENTITY_METHOD_UID muid = 0;
@@ -1687,7 +1687,7 @@ bool EntityDef::loadDefClientMethods(const std::string& moduleName, XML* xml,
 			}
 			else
 			{
-				// 检查是否有重复的Utype
+				// Checks for duplicate Utypes
 				ENTITY_METHOD_UID muid = methodDescription->getUType();
 				std::vector<ENTITY_METHOD_UID>::iterator iter =
 					std::find(g_methodCusUtypes.begin(), g_methodCusUtypes.end(), muid);
@@ -1834,7 +1834,7 @@ bool EntityDef::checkDefMethod(ScriptDefModule* pScriptModule,
 		{
 			if (pyGetfullargspec)
 			{
-				// def方法中的参数个数
+				// The number of parameters in the def method
 				size_t methodArgsSize = iter->second->getArgSize();
 
 				PyObject* pyGetMethodArgs = PyObject_CallFunction(pyGetfullargspec,
@@ -1857,17 +1857,17 @@ bool EntityDef::checkDefMethod(ScriptDefModule* pScriptModule,
 					{
 						size_t argsSize = (size_t)PyObject_Size(pyGetMethodArgsResult);
 
-						// 减去self这个参数
+						// Subtracts the self parameter
 						KBE_ASSERT(argsSize > 0);
 						argsSize -= 1;
 
 						Py_DECREF(pyGetMethodArgsResult);
 
-						// 检查参数的个数是否匹配
+						// Checks whether the parameter counts match
 						if (methodArgsSize != argsSize)
 						{
-							// 如果不匹配， 并且是一个exposed方法，参数多了一个，可以理解为显示的加入了第一个参数callerID用于脚本检查调用者
-							// 如果不是这种情况，一律视为参数不正确
+							// If they do not match and this is an exposed method with one extra parameter, it can be interpreted as explicitly adding callerID as the first parameter so the script can check the caller
+							// Otherwise, the parameters are always treated as incorrect
 							if (iter->second->isExposed() && methodArgsSize + 1 == argsSize)
 							{
 								iter->second->setExposed(MethodDescription::EXPOSED_AND_CALLER_CHECK);
@@ -1949,7 +1949,7 @@ PyObject* EntityDef::loadScriptModule(std::string moduleName)
 	if (g_isReload && pyModule)
 		pyModule = PyImport_ReloadModule(pyModule);
 
-	// 检查该模块路径是否是KBE脚本目录下的，防止因用户取名与python模块名称冲突而误导入了系统模块
+	// Checks that the module path is under the KBE script directory, to avoid accidentally importing a system module because a user-chosen name conflicts with a python module name
 	if (pyModule)
 	{
 		std::string userScriptsPath = Resmgr::getSingleton().getPyUserScriptsPath();
@@ -1985,8 +1985,8 @@ bool EntityDef::loadAllComponentScriptModules(std::string entitiesPath, std::vec
 {
 	std::string entitiesFile = entitiesPath + "entities.xml";
 
-	// 打开这个entities.xml文件
-	// 允许纯脚本定义，则可能没有这个文件
+	// Opens the entities.xml file
+	// Pure-script definitions are allowed, so this file may not exist
 	if (access(entitiesFile.c_str(), 0) != 0)
 	{
 		return true;
@@ -2000,7 +2000,7 @@ bool EntityDef::loadAllComponentScriptModules(std::string entitiesPath, std::vec
 	if (node == NULL)
 		return true;
 
-	// 所有需要加载脚本的组件类别名称
+	// The names of all component categories whose scripts need to be loaded
 	std::set<std::string> componentTypes;
 
 	XML_FOR_BEGIN(node)
@@ -2017,7 +2017,7 @@ bool EntityDef::loadAllComponentScriptModules(std::string entitiesPath, std::vec
 	}
 	XML_FOR_END(node);
 
-	// 加载实体组件的脚本
+	// Loads the entity component scripts
 	std::set<std::string>::iterator comp_iter = componentTypes.begin();
 	for (; comp_iter != componentTypes.end(); ++comp_iter)
 	{
@@ -2027,7 +2027,7 @@ bool EntityDef::loadAllComponentScriptModules(std::string entitiesPath, std::vec
 
 		if (pyModule == NULL)
 		{
-			// 如果当前是工具，如kbcmd， 那么无法加载脚本，如果某个模块没有客户端则删除它
+			// If the current process is a tool such as kbcmd, scripts cannot be loaded; if a module has no client, delete it
 			if (g_componentType == TOOL_TYPE)
 			{
 				if (!pScriptModule->hasClient())
@@ -2041,7 +2041,7 @@ bool EntityDef::loadAllComponentScriptModules(std::string entitiesPath, std::vec
 				}
 			}
 
-			// 是否加载这个模块 （取决于是否在def文件中定义了与当前组件相关的方法或者属性）
+			// Whether to load this module (depends on whether the def file defines methods or properties related to the current component)
 			if (isLoadScriptModule(pScriptModule))
 			{
 				ERROR_MSG(fmt::format("EntityDef::initialize: Could not load EntityComponentModule[{}]\n",
@@ -2095,7 +2095,7 @@ ERASE_PROPERTYS:
 
 			PyErr_Clear();
 
-			// 必须在这里才设置， 在这之前设置会导致isLoadScriptModule失效，从而没有错误输出
+			// Must be set here; setting it earlier makes isLoadScriptModule ineffective, resulting in no error output
 			setScriptModuleHasComponentEntity(pScriptModule, false);
 			continue;
 		}
@@ -2257,7 +2257,7 @@ bool EntityDef::loadAllEntityScriptModules(std::string entitiesPath,
 {
 	std::string entitiesFile = entitiesPath + "entities.xml";
 
-	// 允许纯脚本定义，则可能没有这个文件
+	// Pure-script definitions are allowed, so this file may not exist
 	if (access(entitiesFile.c_str(), 0) != 0)
 		return true;
 
@@ -2272,7 +2272,7 @@ bool EntityDef::loadAllEntityScriptModules(std::string entitiesPath,
 	if(node == NULL)
 		return true;
 
-	// 所有需要加载脚本的组件类别名称
+	// The names of all component categories whose scripts need to be loaded
 	std::set<std::string> checkedComponentTypes;
 
 	XML_FOR_BEGIN(node)
@@ -2283,7 +2283,7 @@ bool EntityDef::loadAllEntityScriptModules(std::string entitiesPath,
 		PyObject* pyModule = loadScriptModule(moduleName);
 		if (pyModule == NULL)
 		{
-			// 是否加载这个模块 （取决于是否在def文件中定义了与当前组件相关的方法或者属性）
+			// Whether to load this module (depends on whether the def file defines methods or properties related to the current component)
 			if(isLoadScriptModule(pScriptModule))
 			{
 				ERROR_MSG(fmt::format("EntityDef::initialize: Could not load EntityModule[{}]\n", 
@@ -2295,7 +2295,7 @@ bool EntityDef::loadAllEntityScriptModules(std::string entitiesPath,
 
 			PyErr_Clear();
 
-			// 必须在这里才设置， 在这之前设置会导致isLoadScriptModule失效，从而没有错误输出
+			// Must be set here; setting it earlier makes isLoadScriptModule ineffective, resulting in no error output
 			setScriptModuleHasComponentEntity(pScriptModule, false);
 			continue;
 		}
@@ -2347,7 +2347,7 @@ bool EntityDef::loadAllEntityScriptModules(std::string entitiesPath,
 		pScriptModule->setScriptType((PyTypeObject *)pyClass);
 		S_RELEASE(pyModule);
 
-		// 查找实体在该进程上是否有相对应需要实现的实体组件，如果没有则提示错误
+		// Checks whether the entity has a corresponding entity component to implement on this process; if not, reports an error
 		const ScriptDefModule::COMPONENTDESCRIPTION_MAP& componentDescrs = pScriptModule->getComponentDescrs();
 		ScriptDefModule::COMPONENTDESCRIPTION_MAP::const_iterator comp_iter = componentDescrs.begin();
 		for (; comp_iter != componentDescrs.end(); ++comp_iter)
@@ -2360,7 +2360,7 @@ bool EntityDef::loadAllEntityScriptModules(std::string entitiesPath,
 
 			ScriptDefModule* pComponentScriptModule = findScriptModule(componentScriptName.c_str());
 
-			// 是否加载这个模块，如果需要加载且当前没有模块则提示错误
+			// Whether to load this module; if it should be loaded but there is no module, reports an error
 			if (!pComponentScriptModule->getScriptType() && isLoadScriptModule(pComponentScriptModule))
 			{
 				ERROR_MSG(fmt::format("EntityDef::initialize: Could not load ComponentModule[{}]\n",
@@ -2381,7 +2381,7 @@ bool EntityDef::loadAllEntityScriptModules(std::string entitiesPath,
 //-------------------------------------------------------------------------------------
 ScriptDefModule* EntityDef::findScriptModule(ENTITY_SCRIPT_UID utype, bool notFoundOutErr)
 {
-	// utype 最小为1
+	// The utype minimum is 1
 	if (utype == 0 || utype >= __scriptModules.size() + 1)
 	{
 		if (notFoundOutErr)

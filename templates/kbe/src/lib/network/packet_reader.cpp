@@ -51,7 +51,7 @@ void PacketReader::processMessages(KBEngine::Network::MessageHandlers* pMsgHandl
 	{
 		if(fragmentDatasFlag_ == FRAGMENT_DATA_UNKNOW)
 		{
-			// 如果没有ID信息，先获取ID
+			// No ID yet: fetch the ID first
 			if(currMsgID_ == 0)
 			{
 				if(NETWORK_MESSAGE_ID_SIZE > 1 && pPacket->length() < NETWORK_MESSAGE_ID_SIZE)
@@ -71,7 +71,7 @@ void PacketReader::processMessages(KBEngine::Network::MessageHandlers* pMsgHandl
 				MemoryStream* pPacket1 = pFragmentStream_ != NULL ? pFragmentStream_ : pPacket;
 				TRACE_MESSAGE_PACKET(true, pPacket1, pMsgHandler, pPacket1->length(), pChannel_->c_str(), false);
 				
-				// 用作调试时比对
+				// Used for comparison during debugging
 				uint32 rpos = pPacket1->rpos();
 				pPacket1->rpos(0);
 				TRACE_MESSAGE_PACKET(true, pPacket1, pMsgHandler, pPacket1->length(), pChannel_->c_str(), false);
@@ -86,18 +86,18 @@ void PacketReader::processMessages(KBEngine::Network::MessageHandlers* pMsgHandl
 				break;
 			}
 
-			// 如果没有可操作的数据了则退出等待下一个包处理。
-			// 可能是一个无参数数据包
+			// No more operable data: exit and wait for the next packet.
+			// Possibly a packet with no arguments
 			//if(pPacket->opsize() == 0)	
 			//	break;
 			
-			// 如果长度信息没有获得，则等待获取长度信息
+			// Length not yet obtained: wait to acquire the length information
 			if(currMsgLen_ == 0)
 			{
-				// 如果长度信息是可变的或者配置了永远包含长度信息选项时，从流中分析长度数据
+				// When the length is variable or the always-include-length option is configured, parse the length from the stream
 				if(pMsgHandler->msgLen == NETWORK_VARIABLE_MESSAGE)
 				{
-					// 如果长度信息不完整，则等待下一个包处理
+					// Length information incomplete: wait for the next packet
 					if(pPacket->length() < NETWORK_MESSAGE_LENGTH_SIZE)
 					{
 						writeFragmentMessage(FRAGMENT_DATA_MESSAGE_LENGTH, pPacket, NETWORK_MESSAGE_LENGTH_SIZE);
@@ -105,7 +105,7 @@ void PacketReader::processMessages(KBEngine::Network::MessageHandlers* pMsgHandl
 					}
 					else
 					{
-						// 此处获得了长度信息
+						// Length information obtained here
 						Network::MessageLength currlen;
 						(*pPacket) >> currlen;
 						currMsgLen_ = currlen;
@@ -126,18 +126,18 @@ void PacketReader::processMessages(KBEngine::Network::MessageHandlers* pMsgHandl
 				}
 			}
 
-			// 如果长度占满说明使用了扩展长度，我们还需要等待扩展长度信息
+			// Length field full means extended length is used; still waiting for the extended length
 			if (currMsgLen_ == NETWORK_MESSAGE_MAX_SIZE1)
 			{
 				if (pPacket->length() < NETWORK_MESSAGE_LENGTH1_SIZE)
 				{
-					// 如果长度信息不完整，则等待下一个包处理
+					// Length information incomplete: wait for the next packet
 					writeFragmentMessage(FRAGMENT_DATA_MESSAGE_LENGTH1, pPacket, NETWORK_MESSAGE_LENGTH1_SIZE);
 					break;
 				}
 				else
 				{
-					// 此处获得了扩展长度信息
+					// Extended length information obtained here
 					(*pPacket) >> currMsgLen_;
 
 					NetworkStats::getSingleton().trackMessage(NetworkStats::RECV, *pMsgHandler,
@@ -171,7 +171,7 @@ void PacketReader::processMessages(KBEngine::Network::MessageHandlers* pMsgHandl
 				MemoryStream* pPacket1 = pFragmentStream_ != NULL ? pFragmentStream_ : pPacket;
 				TRACE_MESSAGE_PACKET(true, pPacket1, pMsgHandler, pPacket1->length(), pChannel_->c_str(), false);
 
-				// 用作调试时比对
+				// Used for comparison during debugging
 				uint32 rpos = pPacket1->rpos();
 				pPacket1->rpos(0);
 				TRACE_MESSAGE_PACKET(true, pPacket1, pMsgHandler, pPacket1->length(), pChannel_->c_str(), false);
@@ -200,7 +200,7 @@ void PacketReader::processMessages(KBEngine::Network::MessageHandlers* pMsgHandl
 					break;
 				}
 
-				// 临时设置有效读取位， 防止接口中溢出操作
+				// Temporarily set the valid read position to prevent overflow inside the interface
 				size_t wpos = pPacket->wpos();
 				// size_t rpos = pPacket->rpos();
 				size_t frpos = pPacket->rpos() + currMsgLen_;
@@ -209,7 +209,7 @@ void PacketReader::processMessages(KBEngine::Network::MessageHandlers* pMsgHandl
 				TRACE_MESSAGE_PACKET(true, pPacket, pMsgHandler, currMsgLen_, pChannel_->c_str(), true);
 				pMsgHandler->handle(pChannel_, *pPacket);
 
-				// 如果handler没有处理完数据则输出一个警告
+				// Warn if the handler did not consume all data
 				if(currMsgLen_ > 0)
 				{
 					if(frpos != pPacket->rpos())
@@ -272,23 +272,23 @@ void PacketReader::mergeFragmentMessage(Packet* pPacket)
 
 		switch(fragmentDatasFlag_)
 		{
-		case FRAGMENT_DATA_MESSAGE_ID:			// 消息ID信息不全
+		case FRAGMENT_DATA_MESSAGE_ID:			// Message ID information incomplete
 			memcpy(&currMsgID_, pFragmentDatas_, NETWORK_MESSAGE_ID_SIZE);
 			break;
 
-		case FRAGMENT_DATA_MESSAGE_LENGTH:		// 消息长度信息不全
+		case FRAGMENT_DATA_MESSAGE_LENGTH:		// Message length information incomplete
 			memcpy(&currMsgLen_, pFragmentDatas_, NETWORK_MESSAGE_LENGTH_SIZE);
 			if (currMsgLen_ == NETWORK_MESSAGE_MAX_SIZE) 
 				currMsgLen_ = NETWORK_MESSAGE_MAX_SIZE1;
 			break;
 
-		case FRAGMENT_DATA_MESSAGE_LENGTH1:		// 消息长度信息不全
+		case FRAGMENT_DATA_MESSAGE_LENGTH1:		// Message length information incomplete
 			memcpy(&currMsgLen_, pFragmentDatas_, NETWORK_MESSAGE_LENGTH1_SIZE);
 			if (currMsgLen_ == NETWORK_MESSAGE_MAX_SIZE1) 
 				pChannel_->condemn("PacketReader::mergeFragmentMessage: msglen1 exceeds the limit!");
 			break;
 
-		case FRAGMENT_DATA_MESSAGE_BODY:		// 消息内容信息不全
+		case FRAGMENT_DATA_MESSAGE_BODY:		// Message content information incomplete
 			pFragmentStream_ = MemoryStream::createPoolObject(OBJECTPOOL_POINT);
 			pFragmentStream_->append(pFragmentDatas_, currMsgLen_);
 			break;
@@ -306,7 +306,7 @@ void PacketReader::mergeFragmentMessage(Packet* pPacket)
 	}
 	else
 	{
-		// 拷贝时须从当前读位置开始，否则会把已消费的头部字节一并拷入。
+		// Copying must start at the current read position, otherwise already-consumed header bytes are copied too.
 		memcpy(pFragmentDatas_ + pFragmentDatasWpos_, pPacket->data() + pPacket->rpos(), opsize);
 		pFragmentDatasRemain_ -= opsize;
 		pFragmentDatasWpos_ += opsize;

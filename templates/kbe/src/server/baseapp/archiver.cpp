@@ -31,10 +31,10 @@ void Archiver::tick()
 		this->createArchiveTable();
 	}
 
-	// 算法如下:
-	// baseEntity的数量 * idx / tick周期 = 每次在vector中移动的一个区段
-	// 这个区段在每个gametick进行处理, 刚好平滑的在periodInTicks中处理完任务
-	// 如果archiveIndex_ >= periodInTicks则重新产生一次随机序列
+	// Algorithm:
+	// number of base entities * idx / tick period = one segment moved in the vector per tick
+	// This segment is processed each gametick, smoothing the work across periodInTicks
+	// If archiveIndex_ >= periodInTicks, generate a new random sequence
 	size_t size = arEntityIDs_.size();
 	size_t startIndex = size * (size_t)archiveIndex_ / (size_t)periodInTicks;
 
@@ -80,7 +80,7 @@ void Archiver::createArchiveTable()
 		}
 	}
 
-	// 随机一下序列
+	// Randomize the sequence
 	std::shuffle(arEntityIDs_.begin(), arEntityIDs_.end(), std::mt19937(std::random_device{}()));
 }
 

@@ -211,8 +211,8 @@ void Entity::onDestroy(bool callScript)
 			CALL_ENTITY_AND_COMPONENTS_METHOD(this, SCRIPT_OBJECT_CALL_ARGS0(pyTempObj, const_cast<char*>("onDestroy"), GETERR));
 		}
 
-		// 如果不通知脚本， 那么也不会产生这个回调
-		// 通常销毁一个entity不通知脚本可能是迁移或者传送造成的
+		// If the script is not notified, this callback will not be produced either
+		// Destroying an entity without notifying the script is usually caused by migration or teleport
 		if(baseEntityCall_ != NULL)
 		{
 			this->backupCellData();
@@ -226,7 +226,7 @@ void Entity::onDestroy(bool callScript)
 
 	stopMove();
 
-	// 解除控制者的引用
+	// Release the controller's reference
 	S_RELEASE(controlledBy_);
 
 	if(pWitness_)
@@ -236,7 +236,7 @@ void Entity::onDestroy(bool callScript)
 		pWitness_ = NULL;
 	}
 
-	// 将entity从场景中剔除
+	// Remove the entity from the scene
 	SpaceMemory* space = SpaceMemorys::findSpace(this->spaceID());
 	if(space)
 	{
@@ -248,10 +248,10 @@ void Entity::onDestroy(bool callScript)
 			this->scriptName(), this->id(), spaceID()));
 	}
 
-	// 在进程强制关闭时这里可能不为0
+	// This may be nonzero when the process is being shut down forcibly
 	//KBE_ASSERT(spaceID() == 0);
 
-	// 此时不应该还有witnesses，否则为View BUG
+	// There should be no witnesses left here; otherwise it is a View bug
 	if (witnesses_count_ > 0)
 	{
 		ERROR_MSG(fmt::format("{}::onDestroy(): id={}, witnesses_count({}/{}) != 0, isReal={}, spaceID={}, position=({},{},{})\n",
@@ -442,7 +442,7 @@ int Entity::pySetControlledBy(PyObject *value)
 
 		entityCall = static_cast<EntityCall *>(value);
 
-		// 如果看不见我，就不要控制我
+		// If it cannot see me, do not let it control me
 		if (!entityInWitnessed(entityCall->id()) && entityCall->id() != id())
 		{
 			PyErr_Format(PyExc_AssertionError, "%s: entity '%d' can't witnessed me!\n",
@@ -469,7 +469,7 @@ bool Entity::setControlledBy(EntityCall* controllerBaseEntityCall)
 {
 	EntityCall *oldEntityCall = controlledBy();
 
-	//  如果新旧的entityCall是同一个人，则不做任何更改
+	//  If the old and new entityCalls are the same entity, make no changes
 	if (oldEntityCall != NULL && controllerBaseEntityCall != NULL &&
 		oldEntityCall->id() == controllerBaseEntityCall->id())
 	{
@@ -479,13 +479,13 @@ bool Entity::setControlledBy(EntityCall* controllerBaseEntityCall)
 
 	if (oldEntityCall != NULL)
 	{
-		// 如果旧的控制者是我自己的客户端，
-		// 那就需要通知自己的客户端：你不能再控制你自己了，也就是你被其它人控制了
+		// If the old controller was my own client,
+		// then my client must be told: you can no longer control yourself, because someone else now controls you
 		if (oldEntityCall->id() == id())
 			sendControlledByStatusMessage(oldEntityCall, 1);
 
-		// 如果旧的控制者也是我的观察者之一，那就表示它的客户端能看到我，
-		// 所以，需要通知旧的客户端：你不能再控制某人的位移了
+		// If the old controller was also one of my observers, its client can see me,
+		// so the old client must be told: you can no longer control someone's movement
 		else if (entityInWitnessed(oldEntityCall->id()))
 			sendControlledByStatusMessage(oldEntityCall, 0);
 
@@ -493,23 +493,23 @@ bool Entity::setControlledBy(EntityCall* controllerBaseEntityCall)
 		{
 			controlledBy(controllerBaseEntityCall);
 
-			// 如果是恢复自我控制，那么需要通知我的客户端：没有人控制你了
+			// If self-control is being restored, my client must be told: nobody is controlling you
 			if (controllerBaseEntityCall->id() == id())
 			{
 				KBE_ASSERT(clientEntityCall_);
 				sendControlledByStatusMessage(controllerBaseEntityCall, 0);
 			}
 
-			// 如果是别人接手了控制，那么只需要通知接手者即可，
-			//     ——因为之前自己还是被别人控制着的，所以不需要另行通知，
-			// 所以，通知接手的控制者：你控制了谁
+			// If someone else took over control, only the new controller needs to be notified,
+			//     — because I was already under someone else's control, no separate notice is needed,
+			// so notify the new controller: whom you now control
 			else
 			{
 				sendControlledByStatusMessage(controllerBaseEntityCall, 1);
 			}
 
 		}
-		else  // NULL表示交由系统控制，所以不需要通知其他人
+		else  // NULL means control is handed to the system, so nobody else needs a notification
 		{
 			controlledBy(NULL);
 		}
@@ -518,19 +518,19 @@ bool Entity::setControlledBy(EntityCall* controllerBaseEntityCall)
 	{
 		controlledBy(controllerBaseEntityCall);
 
-		// 既然有新的控制者了，系统的移动行为也就必须停止了
+		// Now that there is a new controller, the system's movement behaviour must stop
 		stopMove();
 
-		// 如果是恢复自我控制，那么需要通知我的客户端：没有人控制你了
+		// If self-control is being restored, my client must be told: nobody is controlling you
 		if (controllerBaseEntityCall->id() == id())
 		{
 			KBE_ASSERT(clientEntityCall_);
 			sendControlledByStatusMessage(controllerBaseEntityCall, 0);
 		}
 
-		// 如果是别人接手了控制，那么只需要通知接手者即可，
-		//     ——因为之前自己还是被别人控制着的，所以不需要另行通知，
-		// 所以，通知接手的控制者：你控制了谁
+		// If someone else took over control, only the new controller needs to be notified,
+		//     — because I was already under someone else's control, no separate notice is needed,
+		// so notify the new controller: whom you now control
 		else
 		{
 			sendControlledByStatusMessage(controllerBaseEntityCall, 1);
@@ -639,7 +639,7 @@ PyObject* Entity::onScriptGetAttribute(PyObject* attr)
 {
 	DEBUG_OP_ATTRIBUTE("get", attr)
 
-	// 如果是ghost调用def方法则需要rpc调用。
+	// If a ghost calls a def method, an RPC call is required.
 	if(!isReal())
 	{
 		const char* ccattr = PyUnicode_AsUTF8AndSize(attr, NULL);
@@ -660,7 +660,7 @@ PyObject* Entity::onScriptGetAttribute(PyObject* attr)
 //-------------------------------------------------------------------------------------
 void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyDescription* propertyDescription, PyObject* pyData)
 {
-	// 如果不是一个realEntity或者在初始化则不理会
+	// Ignore when not a realEntity or during initialisation
 	if(!isReal() || initing())
 		return;
 
@@ -678,14 +678,14 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 
 	uint32 flags = propertyDescription->getFlags();
 
-	// 首先创建一个需要广播的模板流
+	// First create the template stream to be broadcast
 	MemoryStream* mstream = MemoryStream::createPoolObject(OBJECTPOOL_POINT);
 
 	EntityDef::context().currComponentType = CLIENT_TYPE;
 	propertyDescription->getDataType()->addToStream(mstream, pyData);
 
-	// 判断是否需要广播给其他的cellapp, 这还需一个前提是entity必须拥有ghost实体
-	// 只有在cell边界一定范围内的entity才拥有ghost实体, 或者在跳转space时也会短暂的置为ghost状态
+	// Check whether this needs broadcasting to other cellapps; this requires the entity to have a ghost entity
+	// Only entities within a certain range of a cell boundary have ghosts, or the entity may be briefly set to ghost state when jumping between spaces
 	if((flags & ENTITY_BROADCAST_CELL_FLAGS) > 0 && hasGhost())
 	{
 		GhostManager* gm = Cellapp::getSingleton().pGhostManager();
@@ -697,7 +697,7 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 			(*pForwardBundle) << componentPropertyUID;
 			(*pForwardBundle) << propertyDescription->getUType();
 
-			// 如果是组件属性，则需要将组件内部的服务器相关可广播属性打包
+			// For component properties, pack the component's server-side broadcastable properties
 			if (propertyDescription->getDataType()->type() == DATA_TYPE_ENTITY_COMPONENT)
 			{
 				MemoryStream* server_mstream = MemoryStream::createPoolObject(OBJECTPOOL_POINT);
@@ -711,7 +711,7 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 				pForwardBundle->append(*mstream);
 			}
 
-			// 记录这个事件产生的数据量大小
+			// Record the amount of data produced by this event
 			g_publicCellEventHistoryStats.trackEvent(scriptName(),
 				propertyDescription->getName(),
 				pForwardBundle->currMsgLength());
@@ -740,8 +740,8 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 			if(pChannel == NULL)
 				continue;
 
-			// 这个可能性是存在的，例如数据来源于createWitnessFromStream()
-			// 又如自己的entity还未在目标客户端上创建
+			// This can happen, for example when data comes from createWitnessFromStream()
+			// or when self's entity has not yet been created on the target client
 			if(!pEntity->pWitness()->entityInView(id()))
 				continue;
 
@@ -783,7 +783,7 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 
 				pSendBundle->append(*mstream);
 
-				// 记录这个事件产生的数据量大小
+				// Record the amount of data produced by this event
 				g_publicClientEventHistoryStats.trackEvent(scriptName(),
 					propertyDescription->getName(),
 					pSendBundle->currMsgLength());
@@ -796,7 +796,7 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 	}
 
 	/*
-	// 判断这个属性是否还需要广播给其他客户端
+	// Check whether this property still needs broadcasting to other clients
 	if((flags & ENTITY_BROADCAST_OTHER_CLIENT_FLAGS) > 0)
 	{
 		int8 detailLevel = propertyDescription->getDetailLevel();
@@ -817,9 +817,9 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 			}
 		}
 
-		// 这个属性已经更新过， 将这些信息添加到曾经进入过这个级别的entity， 但现在可能走远了一点， 在他回来重新进入这个detaillevel
-		// 时如果重新将所有的属性都更新到他的客户端可能不合适， 我们记录这个属性的改变， 下次他重新进入我们只需要将所有期间有过改变的
-		// 数据发送到他的客户端更新
+		// This property has been updated; record that info for entities that once entered this detail level but may have moved away, so that when they re-enter the detail level
+		// resending every property to their client may be inappropriate. Instead we record this property's change; on re-entry we only need to send whatever
+		// data changed during the interval to update their client
 		for(int8 i=detailLevel; i<=DETAIL_LEVEL_FAR; ++i)
 		{
 			std::map<ENTITY_ID, Entity*>::iterator iter = witnessEntities_[i].begin();
@@ -839,7 +839,7 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 					}
 				}
 
-				// 记录这个事件产生的数据量大小
+				// Record the amount of data produced by this event
 				std::string event_name = this->scriptName();
 				event_name += ".";
 				event_name += propertyDescription->getName();
@@ -850,7 +850,7 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 	}
 	*/
 
-	// 判断这个属性是否还需要广播给自己的客户端
+	// Check whether this property still needs broadcasting to my own client
 	if((flags & ENTITY_BROADCAST_OWN_CLIENT_FLAGS) > 0 && clientEntityCall_ != NULL && pWitness_)
 	{
 		Network::Bundle* pSendBundle = NULL;
@@ -879,7 +879,7 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 
 		pSendBundle->append(*mstream);
 
-		// 记录这个事件产生的数据量大小
+		// Record the amount of data produced by this event
 		if((flags & ENTITY_BROADCAST_OTHER_CLIENT_FLAGS) <= 0)
 		{
 			g_privateClientEventHistoryStats.trackEvent(scriptName(),
@@ -1079,7 +1079,7 @@ void Entity::addCellDataToStream(COMPONENT_TYPE sendTo, uint32 flags, MemoryStre
 		PropertyDescription* propertyDescription = iter->second;
 		if((flags & propertyDescription->getFlags()) > 0)
 		{
-			// 由于存在一种情况， 组件def中没有内容， 但有cell脚本，此时baseapp上无法判断他是否有cell属性，所以写celldata时没有数据写入
+			// There is a case where a component def has no content but a cell script exists; baseapp then cannot tell whether it has cell properties, so nothing is written to celldata
 			if (propertyDescription->getDataType()->type() == DATA_TYPE_ENTITY_COMPONENT)
 			{
 				EntityComponentType* pEntityComponentType = (EntityComponentType*)propertyDescription->getDataType();
@@ -1158,7 +1158,7 @@ void Entity::backupCellData()
 
 		bool dataDirty = memcmp((void*)&persistentDigest_[0], (void*)&digest[0], sizeof(persistentDigest_)) != 0;
 
-		// 检查数据是否有变化，有变化则将数据备份并且记录数据hash
+		// Check whether the data changed; if so, back it up and record its data hash
 		if (!dataDirty)
 		{
 			MemoryStream::reclaimPoolObject(s);
@@ -1168,7 +1168,7 @@ void Entity::backupCellData()
 			setDirty((uint32*)&digest[0]);
 		}
 
-		// 将当前的cell部分数据打包一起发送给base部分备份
+		// Pack the current cell-side data and send it to the base side for backup
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		(*pBundle).newMessage(BaseappInterface::onBackupEntityCellData);
 		(*pBundle) << id_;
@@ -1310,7 +1310,7 @@ bool Entity::bufferOrExeCallback(const char * funcName, PyObject * funcArgs, boo
 			PyErr_PrintEx(0);
 		}
 
-		// 通知所有组件
+		// Notify all components
 		ScriptDefModule::COMPONENTDESCRIPTION_MAP& componentDescrs = pScriptModule_->getComponentDescrs();
 		ScriptDefModule::COMPONENTDESCRIPTION_MAP::iterator comps_iter = componentDescrs.begin();
 		for (; comps_iter != componentDescrs.end(); ++comps_iter)
@@ -1371,8 +1371,8 @@ void Entity::bufferCallback(bool enable)
 	{
 		if (_scriptCallbacksBufferCount - 1 == 0)
 		{
-			// 既然将要取消缓存了，那么执行所有callback，但需要注意在执行过程中可能又产生了callback缓存
-			// 那么需要加入到队列后面
+			// Since buffering is being cancelled, run all callbacks; note that new buffered callbacks may be produced during execution
+			// so they need to be appended to the queue
 			while (_scriptCallbacksBufferNum > 0)
 			{
 				BufferedScriptCall* pBufferedScriptCall = (*_scriptCallbacksBuffer.begin());
@@ -1390,7 +1390,7 @@ void Entity::bufferCallback(bool enable)
 					PyErr_PrintEx(0);
 				}
 
-				// 通知所有组件
+				// Notify all components
 				ScriptDefModule::COMPONENTDESCRIPTION_MAP& componentDescrs = pBufferedScriptCall->entityPtr->pScriptModule()->getComponentDescrs();
 				ScriptDefModule::COMPONENTDESCRIPTION_MAP::iterator comps_iter = componentDescrs.begin();
 				for (; comps_iter != componentDescrs.end(); ++comps_iter)
@@ -1439,7 +1439,7 @@ void Entity::bufferCallback(bool enable)
 			}
 		}
 
-		// 最后再执行减操作，防止执行callback期间又请求缓存callback
+		// Do the decrement last, to prevent callbacks requesting buffering during callback execution
 		--_scriptCallbacksBufferCount;
 		KBE_ASSERT(_scriptCallbacksBufferCount >= 0);
 	}
@@ -1514,7 +1514,7 @@ void Entity::delWitnessed(Entity* entity)
 			const_cast<char*>("i"), entity->id(), GETERR));
 	}
 
-	// 延时执行
+	// Deferred execution
 	// onDelWitnessed();
 
 	if(Cellapp::getSingleton().pWitnessedTimeoutHandler())
@@ -1595,7 +1595,7 @@ uint32 Entity::addProximity(float range_xz, float range_y, int32 userarg)
 		return 0;
 	}
 
-	// 在space中投放一个陷阱
+	// Drop a trap into the space
 	KBEShared_ptr<Controller> p( new ProximityController(this, range_xz, range_y, userarg, pControllers_->freeID()) );
 
 	bool ret = pControllers_->add(p);
@@ -1737,7 +1737,7 @@ PyObject* Entity::__py_pyCancelController(PyObject* self, PyObject* args)
 		id = PyLong_AsLong(pyargobj);
 	}
 
-	// 只要是属于移动控制器的范畴，就应该走stopMove()，以避免多种方式的存在引发调用上的歧议
+	// Anything in the movement-controller category should go through stopMove(), to avoid ambiguous call semantics from multiple approaches
 	if ((pobj->pMoveController_ && pobj->pMoveController_->id() == id) ||
 		(pobj->pTurnController_ && pobj->pTurnController_->id() == id))
 	{
@@ -2075,7 +2075,7 @@ void Entity::onGetWitnessFromBase(Network::Channel* pChannel)
 {
 	if (!isReal())
 	{
-		// 需要做中转
+		// Needs relaying
 		GhostManager* gm = Cellapp::getSingleton().pGhostManager();
 		if (gm)
 		{
@@ -2098,19 +2098,19 @@ void Entity::onGetWitness(bool fromBase)
 
 	if(fromBase)
 	{
-		// proxy的giveClientTo功能或者reloginBaseapp， 如果一个entity已经创建了cell， 并将控制权绑定
-		// 到该entity时是一定没有clientEntityCall的。
+		// The proxy's giveClientTo or reloginBaseapp: once an entity has created its cell and bound control
+		// to that entity, there is definitely no clientEntityCall.
 		if(clientEntityCall() == NULL)
 		{
 			PyObject* clientMB = PyObject_GetAttrString(baseEntityCall(), "client");
 			KBE_ASSERT(clientMB != Py_None);
 
 			EntityCall* client = static_cast<EntityCall*>(clientMB);
-			// Py_INCREF(clientEntityCall); 这里不需要增加引用， 因为每次都会产生一个新的对象
+			// Py_INCREF(clientEntityCall); no refcount bump needed here because a new object is produced each time
 			clientEntityCall(client);
 		}
 
-		// 如果一个实体已经有cell的情况下giveToClient，那么需要将最新的客户端属性值更新到客户端
+		// If giveToClient happens while an entity already has a cell, the latest client property values must be pushed to the client
 		Network::Bundle* pSendBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		NETWORK_ENTITY_MESSAGE_FORWARD_CLIENT_BEGIN(id(), (*pSendBundle));
 
@@ -2150,20 +2150,20 @@ void Entity::onGetWitness(bool fromBase)
 		else
 		{
 			/*
-				重新绑定，通常是客户端重登陆或者重连或者一个账号挤掉
-				另一个客户端登陆的客户端, 而Entity还在内存中并且已经
-				绑定了witness(这种情况也可能是服务端还未侦查到客户端断线)
+				Rebinding, usually because a client relogged in, reconnected, or one account kicked out
+				another client's login, while the Entity is still in memory and already
+				bound to a witness (this can also happen when the server has not yet detected the client disconnect)
 
-				这种情况我们仍然需要做一些事情保证客户端的正确性， 例如发送enterworld
+				In this case we still need to do some work to keep the client correct, for example sending enterworld
 			*/
 			pWitness_->onAttach(this);
 
-			// View中的实体也需要重置，重新同步给客户端
+			// Entities in the View also need resetting and re-syncing to the client
 			pWitness_->resetViewEntities();
 		}
 	}
 
-	// 防止自己在一些脚本回调中被销毁，这里对自己做一次引用
+	// To prevent self from being destroyed inside a script callback, take a local reference to self
 	Py_INCREF(this);
 
 	SpaceMemory* space = SpaceMemorys::findSpace(this->spaceID());
@@ -2172,7 +2172,7 @@ void Entity::onGetWitness(bool fromBase)
 		space->onEntityAttachWitness(this);
 	}
 
-	// 最后，设置controlledBy为自己的base
+	// Finally, set controlledBy to self's base
 	controlledBy(baseEntityCall());
 
 	{
@@ -2191,7 +2191,7 @@ void Entity::onLoseWitness(Network::Channel* pChannel)
 
 	if (!isReal())
 	{
-		// 需要做中转
+		// Needs relaying
 		GhostManager* gm = Cellapp::getSingleton().pGhostManager();
 		if (gm)
 		{
@@ -2315,7 +2315,7 @@ bool Entity::checkMoveForTopSpeed(const Position3D& position)
 	Position3D movment = position - this->position();
 	bool move = true;
 
-	// 检查移动
+	// Check movement
 	if(topSpeedY_ > 0.01f && movment.y > topSpeedY_)
 	{
 		move = false;
@@ -2384,8 +2384,8 @@ void Entity::onUpdateDataFromClient(KBEngine::MemoryStream& s)
 
 		// this->position(currpos);
 
-		// 如果我已经被控制，那么，数据的来源则是控制者的客户端，
-		// 所以，我们需要做的是通知来源客户端，而不仅仅是自己的客户端。
+		// If I am controlled, the data source is the controller's client,
+		// so we must notify the source client, not just my own client.
 		Witness* pW = NULL;
 		KBEngine::ENTITY_ID targetID = 0;
 
@@ -2405,10 +2405,10 @@ void Entity::onUpdateDataFromClient(KBEngine::MemoryStream& s)
 				pW = this->pWitness();
 		}
 
-		// 在跨进程teleport时，极端情况（ghost）在某种状态下witness此时可能为None
+		// During cross-process teleport, in the extreme (ghost) case witness may be None in some state
 		if(pW)
 		{
-			// 通知重置
+			// Notify reset
 			Network::Bundle* pSendBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 			NETWORK_ENTITY_MESSAGE_FORWARD_CLIENT_BEGIN(targetID, (*pSendBundle));
 
@@ -2487,8 +2487,8 @@ PyObject* Entity::pyGetWitnesses()
 		if (pChannel == NULL)
 			continue;
 
-		// 这个可能性是存在的，例如数据来源于createWitnessFromStream()
-		// 又如自己的entity还未在目标客户端上创建
+		// This can happen, for example when data comes from createWitnessFromStream()
+		// or when self's entity has not yet been created on the target client
 		if (!pEntity->pWitness()->entityInView(id()))
 			continue;
 
@@ -2614,7 +2614,7 @@ bool Entity::navigatePathPoints( std::vector<Position3D>& outPaths, const Positi
 		break;
 	}
 
-	// 第一个坐标点是当前位置，因此可以过滤掉
+	// The first coordinate point is the current position, so it can be filtered out
 	if (iter != outPaths.begin())
 	{
 		outPaths.erase(outPaths.begin(), iter);
@@ -2642,7 +2642,7 @@ PyObject* Entity::pyNavigatePathPoints(PyObject_ptr pyDestination, float maxSear
 		return 0;
 	}
 
-	// 将坐标信息提取出来
+	// Extract the coordinate data
 	script::ScriptVector3::convertPyObjectToVector3(destination, pyDestination);
 
 	std::vector<Position3D> outPaths;
@@ -2725,7 +2725,7 @@ PyObject* Entity::pyNavigate(PyObject_ptr pyDestination, float velocity, float d
 		return 0;
 	}
 
-	// 将坐标信息提取出来
+	// Extract the coordinate data
 	script::ScriptVector3::convertPyObjectToVector3(destination, pyDestination);
 
 	return PyLong_FromLong(navigate(destination, velocity, distance, maxMoveDistance,
@@ -2776,7 +2776,7 @@ PyObject* Entity::pyGetRandomPoints(PyObject_ptr pyCenterPos, float maxRadius, u
 		return 0;
 	}
 
-	// 将坐标信息提取出来
+	// Extract the coordinate data
 	script::ScriptVector3::convertPyObjectToVector3(centerPos, pyCenterPos);
 
 	std::vector<Position3D> outPoints;
@@ -2851,7 +2851,7 @@ PyObject* Entity::pyMoveToPoint(PyObject_ptr pyDestination, float velocity, floa
 		return 0;
 	}
 
-	// 将坐标信息提取出来
+	// Extract the coordinate data
 	script::ScriptVector3::convertPyObjectToVector3(destination, pyDestination);
 
 	return PyLong_FromLong(moveToPoint(destination, velocity, distance, userData, faceMovement > 0, moveVertically > 0));
@@ -2928,7 +2928,7 @@ PyObject* Entity::__py_pyMoveToEntity(PyObject* self, PyObject* args)
 	Position3D offsetPos;
 	if (pyOffset && pyOffset != Py_None)
 	{
-		// 将坐标信息提取出来
+		// Extract the coordinate data
 		script::ScriptVector3::convertPyObjectToVector3(offsetPos, pyOffset);
 	}
 
@@ -3255,7 +3255,7 @@ PyObject* Entity::__py_pyEntitiesInRange(PyObject* self, PyObject* args)
 	PyObject* pyPosition = NULL, *pyEntityType = NULL;
 	float radius = 0.f;
 
-	if (pobj->isDestroyed() && !pobj->hasFlags(ENTITY_FLAGS_DESTROYING) /* 允许在销毁期间调用 */)
+	if (pobj->isDestroyed() && !pobj->hasFlags(ENTITY_FLAGS_DESTROYING) /* Allowed to be called during destruction */)
 	{
 		PyErr_Format(PyExc_TypeError, "%s::entitiesInRange: entity(%d) is destroyed!",
 			pobj->scriptName(), pobj->id());
@@ -3329,7 +3329,7 @@ PyObject* Entity::__py_pyEntitiesInRange(PyObject* self, PyObject* args)
 	const char* pEntityType = NULL;
 	Position3D originpos;
 
-	// 将坐标信息提取出来
+	// Extract the coordinate data
 	if (pyPosition && pyPosition != Py_None)
 	{
 		script::ScriptVector3::convertPyObjectToVector3(originpos, pyPosition);
@@ -3359,7 +3359,7 @@ PyObject* Entity::__py_pyEntitiesInRange(PyObject* self, PyObject* args)
 
 	std::vector<Entity*> findentities;
 
-	// 用户总是期望在entity附近搜寻， 因此我们从身边搜索
+	// Users always expect to search near the entity, so we start searching nearby
 	EntityCoordinateNode::entitiesInRange(findentities, pobj->pEntityCoordinateNode(), originpos, radius, entityUType);
 
 	PyObject* pyList = PyList_New(findentities.size());
@@ -3477,7 +3477,7 @@ void Entity::teleportRefEntity(Entity* entity, Position3D& pos, Direction3D& dir
 
 	SPACE_ID lastSpaceID = this->spaceID();
 
-	/* 即使entity已经销毁， 但内存未释放时spaceID应该是正确的， 所以理论可以找到space
+	/* Even if the entity is destroyed but its memory is not yet freed, spaceID should still be valid, so in theory the space can be found
 	if(entity->isDestroyed())
 	{
 		ERROR_MSG("Entity::teleport: nearbyMBRef is destroyed!\n");
@@ -3486,7 +3486,7 @@ void Entity::teleportRefEntity(Entity* entity, Position3D& pos, Direction3D& dir
 	}
 	*/
 
-	/* 即使是ghost， 但space肯定是在当前cell上， 直接操作应该不会有问题
+	/* Even for a ghost, the space is definitely on the current cell, so direct operation should be fine
 	if(!entity->isReal())
 	{
 		ERROR_MSG("Entity::teleport: nearbyMBRef is ghost!\n");
@@ -3497,18 +3497,18 @@ void Entity::teleportRefEntity(Entity* entity, Position3D& pos, Direction3D& dir
 
 	SPACE_ID spaceID = entity->spaceID();
 
-	// 如果是相同space则为本地跳转
+	// If it is the same space, this is a local jump
 	if(spaceID == this->spaceID())
 	{
 		teleportLocal(entity, pos, dir);
 	}
 	else
 	{
-		// 否则为当前cellapp上的space， 那么我们也能够直接执行操作
+		// Otherwise it is a space on this cellapp, and we can operate directly
 		SpaceMemory* currspace = SpaceMemorys::findSpace(this->spaceID());
 		SpaceMemory* space = SpaceMemorys::findSpace(spaceID);
 
-		// 如果要跳转的space不存在或者引用的entity是这个space的创建者且已经销毁， 那么都应该是跳转失败
+		// If the target space does not exist, or the referenced entity is that space's creator and has been destroyed, the jump should fail
 		if(space == NULL || !space->isGood() || entity->isDestroyed())
 		{
 			if (entity->isDestroyed())
@@ -3561,25 +3561,25 @@ void Entity::teleportRefEntityCall(EntityCall* nearbyMBRef, Position3D& pos, Dir
 		return;
 	}
 
-	// 如果这个entity有base部分， 假如是本进程级别的传送，那么相关操作按照正常的执行
-	// 如果是跨cellapp的传送， 那么我们可以先设置entity为ghost并立即序列化entity发往目的cellapp
-	// 如果期间有base的消息发送过来， entity的ghost机制能够转到real上去， 因此传送之前不需要对base
-	// 做一些设置，传送成功后先设置base的关系base在被改变关系后仍然有0.1秒的时间收到包继续发往ghost，
-	// 如果一直有包则一直刷新时间直到没有任何包需要广播并且超时0.1秒之后的包才会直接发往real）, 这样做的好处是传送并不需要非常谨慎的与base耦合
-	// 传送过程中有任何错误也不会影响到base部分，base部分的包也能够按照秩序送往real。
+	// If the entity has a base part: for a local (same-process) teleport, the operations proceed normally
+	// For a cross-cellapp teleport, we can first set the entity to ghost and immediately serialise it to the destination cellapp
+	// If base messages arrive in the meantime, the ghost mechanism can forward them to the real, so no base setup is needed before teleport
+	// After a successful teleport the base relation is set first; the base keeps forwarding packets to the ghost for 0.1s after the relation changes,
+	// refreshing the window whenever packets keep arriving, until no broadcast packets remain and packets arriving after the 0.1s timeout go straight to the real). This keeps teleport from being tightly coupled to base
+	// Any error during teleport will not affect the base part, and base packets still reach the real in order.
 	if(this->baseEntityCall() != NULL)
 	{
-		// 如果有base部分, 我们还需要调用一下备份功能。
-		// 由于ghost功能会addCellDataToStream一次数据流，并且在传送失败时能重用该实体
-		// 因此这里不需要进行备份
+		// If there is a base part, we also need to invoke the backup function.
+		// Because the ghost mechanism already calls addCellDataToStream once and can reuse the entity on teleport failure
+		// no extra backup is needed here
 		// this->backupCellData();
 
 		Network::Channel* pBaseChannel = baseEntityCall()->getChannel();
 		if(pBaseChannel)
 		{
-			// 同时需要通知base暂存发往cellapp的消息，因为后面如果跳转成功需要切换cellEntityCall映射关系到新的cellapp
-			// 为了避免在切换的一瞬间消息次序发生混乱(旧的cellapp消息也会转到新的cellapp上)， 因此需要在传送前进行
-			// 暂存， 传送成功后通知旧的cellapp销毁entity之后同时通知baseapp改变映射关系。
+			// At the same time, tell base to temporarily buffer messages to the cellapp, since a successful jump requires switching the cellEntityCall mapping to the new cellapp
+			// To avoid message-order chaos at the moment of the switch (old cellapp messages would also go to the new cellapp), buffering must happen before teleport
+			// After teleport succeeds, notify the old cellapp to destroy the entity and tell baseapp to change the mapping.
 			Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 			(*pBundle).newMessage(BaseappInterface::onMigrationCellappStart);
 			(*pBundle) << id();
@@ -3602,7 +3602,7 @@ void Entity::teleportRefEntityCall(EntityCall* nearbyMBRef, Position3D& pos, Dir
 //-------------------------------------------------------------------------------------
 void Entity::onTeleportRefEntityCall(EntityCall* nearbyMBRef, Position3D& pos, Direction3D& dir)
 {
-	// 我们需要将entity打包发往目的cellapp
+	// We need to pack the entity and send it to the destination cellapp
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 	(*pBundle).newMessage(CellappInterface::reqTeleportToCellApp);
 	(*pBundle) << id();
@@ -3632,33 +3632,33 @@ void Entity::onTeleportRefEntityCall(EntityCall* nearbyMBRef, Position3D& pos, D
 	(*pBundle).append(s);
 	MemoryStream::reclaimPoolObject(s);
 
-	// 暂时不销毁这个entity, 等那边成功创建之后再回来销毁
-	// 此期间的消息可以通过ghost转发给real
-	// 如果未能正确传输过去则可以从当前cell继续恢复entity.
+	// Do not destroy this entity yet; come back to destroy it once the far side has created it successfully
+	// Messages in the meantime can be forwarded to the real through the ghost
+	// If the transfer fails, the entity can be restored from the current cell.
 	// Cellapp::getSingleton().destroyEntity(id(), false);
 
 	nearbyMBRef->sendCall(pBundle);
 
-	// 序列化后将entity先停止移动， 如果传送失败了则可以根据序列化的内容进行恢复
+	// After serialisation, stop the entity's movement first; if teleport fails, it can be restored from the serialised content
 	stopMove();
 }
 
 //-------------------------------------------------------------------------------------
 void Entity::teleportLocal(PyObject_ptr nearbyMBRef, Position3D& pos, Direction3D& dir)
 {
-	// 本地跳转在未来需要考虑space被分割为多cell的情况， 当前直接操作
+	// Local jumps should account for spaces split across multiple cells in the future; currently we operate directly
 	SPACE_ID lastSpaceID = this->spaceID();
 
-	// 先要从CoordinateSystem中删除entity节点
+	// First remove the entity node from the CoordinateSystem
 	SpaceMemory* currspace = SpaceMemorys::findSpace(this->spaceID());
 	this->uninstallCoordinateNodes(currspace->pCoordinateSystem());
 
-	// 此时不会扰动ranglist
+	// The range list is not perturbed at this point
 	this->setPositionAndDirection(pos, dir);
 
 	if(this->pWitness())
 	{
-		// 通知位置强制改变
+		// Notify of a forced position change
 		Network::Bundle* pSendBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		NETWORK_ENTITY_MESSAGE_FORWARD_CLIENT_BEGIN(id(), (*pSendBundle));
 
@@ -3688,12 +3688,12 @@ void Entity::teleportLocal(PyObject_ptr nearbyMBRef, Position3D& pos, Direction3
 		if (pChannel == NULL)
 			continue;
 
-		// 这个可能性是存在的，例如数据来源于createWitnessFromStream()
-		// 又如自己的entity还未在目标客户端上创建
+		// This can happen, for example when data comes from createWitnessFromStream()
+		// or when self's entity has not yet been created on the target client
 		if (!pEntity->pWitness()->entityInView(id()))
 			continue;
 
-		// 通知位置强制改变
+		// Notify of a forced position change
 		Network::Bundle* pSendBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		NETWORK_ENTITY_MESSAGE_FORWARD_CLIENT_BEGIN(pEntity->id(), (*pSendBundle));
 
@@ -3713,42 +3713,42 @@ void Entity::teleportLocal(PyObject_ptr nearbyMBRef, Position3D& pos, Direction3
 void Entity::teleport(PyObject_ptr nearbyMBRef, Position3D& pos, Direction3D& dir)
 {
 	/*
-		1: 任何形式的teleport都被认为是瞬间移动的（可突破空间限制进入到任何空间）， 哪怕是在当前位置只移动了0.1米, 这就造成如果当前entity
-			刚好在某个trap中， teleport向前移动0.1米但是没有出trap， 因为这是瞬间移动的特性我们目前认为
-			entity会先离开trap并且触发相关回调, 然后瞬时出现在了另一个点， 那么因为该点也是在当前trap中所以又会抛出进入trap回调.
+		1: any form of teleport counts as instantaneous movement (it can break spatial limits to enter any space), even a 0.1m move from the current position. So if the entity
+			happens to be inside a trap, teleporting 0.1m forward may still leave it inside; because instantaneous movement behaves this way we currently assume
+			the entity first leaves the trap and fires the leave callback, then appears instantly at another point; if that point is also within the same trap, an enter-trap callback fires as well.
 
-		2: 如果是当前space上跳转则立即进行移动操作
+		2: if the jump is within the current space, perform the movement immediately
 
-		3: 如果是跳转到其他space上, 但是那个space也在当前cellapp上的情况时， 立即执行跳转操作(因为不需要进行任何其他关系的维护， 直接切换就好了)。
+		3: if jumping to another space that is also on this cellapp, perform the jump immediately (no other relations need maintenance, just switch).
 
-		4: 如果要跳转的目标space在另一个cellapp上：
-			4.1: 当前entity没有base部分， 不考虑维护base部分的关系， 但是还是要考虑意外情况导致跳转失败， 那么此时应该返回跳转失败回调并且继续
-			正常存在于当前space上。
+		4: if the target space is on another cellapp:
+			4.1: the entity has no base part, so no base relations need maintaining, but an unexpected jump failure must still be handled: return the jump-failure callback and continue
+			existing normally in the current space.
 
-			4.2: 当前entity有base部分， 那么我们需要改变base所映射的cell部分(并且在未正式切换关系时baseapp上所有送达cell的消息都应该不被丢失)， 为了安全我们需要做一些工作
+			4.2: the entity has a base part, so we must change the cell part the base maps to (and no cell-bound message on baseapp may be lost before the relation is formally switched); for safety we do some work
 	*/
 
 	Py_INCREF(this);
 
-	// 如果为None则是entity自己想在本space上跳转到某位置
+	// If None, the entity itself wants to jump to a position within this space
 	if(nearbyMBRef == Py_None)
 	{
-		// 直接执行操作
+		// Perform the operation directly
 		teleportLocal(nearbyMBRef, pos, dir);
 	}
 	else
 	{
 		//EntityCall* mb = NULL;
 
-		// 如果是entity则一定是在本cellapp上， 可以直接进行操作
+		// If it is an entity, it must be on this cellapp, so we can operate directly
 		if(PyObject_TypeCheck(nearbyMBRef, Entity::getScriptType()))
 		{
 			teleportRefEntity(static_cast<Entity*>(nearbyMBRef), pos, dir);
 		}
 		else
 		{
-			// 如果是entityCall, 先检查本cell上是否能够通过这个entityCall的ID找到entity
-			// 如果能找到则也是在本cellapp上可直接进行操作
+			// If it is an entityCall, first check whether this cell can find the entity by that entityCall's ID
+			// If found, it is also on this cellapp and can be operated on directly
 			if(PyObject_TypeCheck(nearbyMBRef, EntityCall::getScriptType()))
 			{
 				EntityCall* mb = static_cast<EntityCall*>(nearbyMBRef);
@@ -3765,7 +3765,7 @@ void Entity::teleport(PyObject_ptr nearbyMBRef, Position3D& pos, Direction3D& di
 			}
 			else
 			{
-				// 如果不是entity， 也不是entityCall同时也不是None? 那肯定是输入错误
+				// If it is not an entity, not an entityCall, and not None either, the input must be wrong
 				PyErr_Format(PyExc_Exception, "%s::teleport: %d, nearbyRef error!\n", scriptName(), id());
 				PyErr_PrintEx(0);
 
@@ -3780,7 +3780,7 @@ void Entity::teleport(PyObject_ptr nearbyMBRef, Position3D& pos, Direction3D& di
 //-------------------------------------------------------------------------------------
 void Entity::onTeleport()
 {
-	// 这个方法仅在base.teleport跳转之前被调用， cell.teleport是不会被调用的。
+	// This method is only called before base.teleport jumps; cell.teleport never invokes it.
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
 	bufferOrExeCallback(const_cast<char*>("onTeleport"), NULL);
@@ -3806,7 +3806,7 @@ void Entity::onTeleportSuccess(PyObject* nearbyEntity, SPACE_ID lastSpaceID)
 		_sendBaseTeleportResult(this->id(), mb->componentID(), this->spaceID(), lastSpaceID, true);
 	}
 
-	// 如果身上有trap等触发器还得重新添加进去
+	// Triggers such as traps on it must be re-added
 	restoreProximitys();
 
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
@@ -3963,11 +3963,11 @@ void Entity::onUpdateGhostVolatileData(KBEngine::MemoryStream& s)
 //-------------------------------------------------------------------------------------
 void Entity::changeToGhost(COMPONENT_ID realCell, KBEngine::MemoryStream& s)
 {
-	// 一个entity要转变为ghost
-	// 首先需要设置自身的realCell
-	// 将所有def数据添加进流
-	// 序列化controller并停止所有的controller(timer, navigate, trap,...)
-	// 卸载witness， 并且序列化
+	// An entity is converting to ghost
+	// First set self's realCell
+	// Add all def data to the stream
+	// Serialise controllers and stop all controllers (timer, navigate, trap, ...)
+	// Uninstall the witness and serialise it
 	KBE_ASSERT(isReal() == true && "Entity::changeToGhost(): not is real.\n");
 	KBE_ASSERT(realCell_ != g_componentID);
 
@@ -3983,7 +3983,7 @@ void Entity::changeToGhost(COMPONENT_ID realCell, KBEngine::MemoryStream& s)
 	DEBUG_MSG(fmt::format("{}::changeToGhost(): {}, realCell={}, spaceID={}, position=({},{},{}).\n",
 		scriptName(), id(), realCell_, spaceID_, position().x, position().y, position().z));
 
-	// 必须放在前面
+	// Must be placed first
 	addToStream(s);
 
 	//witnesses_.clear();
@@ -4009,11 +4009,11 @@ void Entity::changeToGhost(COMPONENT_ID realCell, KBEngine::MemoryStream& s)
 //-------------------------------------------------------------------------------------
 void Entity::changeToReal(COMPONENT_ID ghostCell, KBEngine::MemoryStream& s)
 {
-	// 一个entity要转变为real
-	// 首先需要设置自身的ghostCell
-	// 将所有def数据添加进流
-	// 反序列化controller并恢复所有的controller(timer, navigate, trap,...)
-	// 反序列化安装witness
+	// An entity is converting to real
+	// First set self's ghostCell
+	// Add all def data to the stream
+	// Deserialise controllers and restore all controllers (timer, navigate, trap, ...)
+	// Deserialise and install the witness
 	KBE_ASSERT(isReal() == false && "Entity::changeToReal(): not is ghost.\n");
 
 	ghostCell_ = ghostCell;
@@ -4024,7 +4024,7 @@ void Entity::changeToReal(COMPONENT_ID ghostCell, KBEngine::MemoryStream& s)
 
 	if (!createFromStream(s))
 	{
-		// 反序列化失败（如非法 move type），中止转 real。
+		// Deserialisation failure (e.g. illegal move type): abort conversion to real.
 		ERROR_MSG(fmt::format("{}::changeToReal(): {} deserialization failed!\n",
 			scriptName(), id()));
 	}
@@ -4083,8 +4083,8 @@ bool Entity::createFromStream(KBEngine::MemoryStream& s)
 		pCustomVolatileinfo_->createFromStream(s);
 	}
 
-	// 此时强制设置为不在地面，无法判定其是否在地面，角色需要客户端上报是否在地面
-	// 而服务端的NPC则与移动后是否在地面来判定。
+	// At this point it is forced to not-on-ground; whether it is on the ground cannot be determined, so the avatar needs the client to report ground state
+	// For server-side NPCs it is decided by whether they are on the ground after moving.
 	isOnGround_ = false;
 
 	this->pScriptModule_ = EntityDef::findScriptModule(scriptUType);
@@ -4093,19 +4093,19 @@ bool Entity::createFromStream(KBEngine::MemoryStream& s)
 	{
 		ERROR_MSG(fmt::format("Entity::createFromStream({}): unknown scriptUType({})! entity={}\n",
 			id_, scriptUType, id_));
-		// 标记为已销毁，避免调用方随后 destroy(false) 再次进入销毁流程
-		// 并因 pScriptModule_ 为空在 EntityComponent::onEntityDestroy 解引用空模块。
+		// Mark as destroyed so a later destroy(false) by the caller does not re-enter the destruction flow
+		// and dereference a null module in EntityComponent::onEntityDestroy because pScriptModule_ is empty.
 		isDestroyed_ = true;
 		this->onDestroy(true);
 		return false;
 	}
 
-	// 设置entity的baseEntityCall
+	// Set the entity's baseEntityCall
 	if(baseEntityCallComponentID > 0)
 		baseEntityCall(new EntityCall(pScriptModule(), NULL, baseEntityCallComponentID, id_, ENTITYCALL_TYPE_BASE));
 
-	// 如果传送前的控制者是系统或自己的客户端，则继续保持
-	// 如果是其它客户端在控制，则尝试恢复控制关系，如果无法恢复，则重置
+	// If the pre-teleport controller was the system or self's own client, keep it
+	// If another client was controlling it, try to restore the control relation; reset it if restoration fails
 	if (controlledByID == id())
 		controlledBy(baseEntityCall());
 	else if (controlledByID == 0)
@@ -4128,7 +4128,7 @@ bool Entity::createFromStream(KBEngine::MemoryStream& s)
 
 	if (!createMovementHandlerFromStream(s))
 	{
-		// 非法 move type：中止该实体的反序列化，由调用方处理（不重新加入场景）。
+		// Illegal move type: abort this entity's deserialisation; the caller handles it (do not re-add to the scene).
 		return false;
 	}
 	createControllersFromStream(s);
@@ -4147,7 +4147,7 @@ void Entity::addControllersToStream(KBEngine::MemoryStream& s)
 	{
 		s << true;
 
-		// 必须先清理移动相关的Controllers
+		// Must clear movement-related controllers first
 		stopMove();
 
 		pControllers_->addToStream(s);
@@ -4275,7 +4275,7 @@ void Entity::createWitnessFromStream(KBEngine::MemoryStream& s)
 		EntityCall* client = static_cast<EntityCall*>(clientMB);
 		clientEntityCall(client);
 
-		// 不要使用setWitness，因为此时不需要走onAttach流程，客户端不需要重新enterworld。
+		// Do not use setWitness, because the onAttach flow is unnecessary here and the client does not need another enterworld.
 		// setWitness(Witness::createPoolObject());
 		pWitness_ = Witness::createPoolObject(OBJECTPOOL_POINT);
 		pWitness_->pEntity(this);
@@ -4326,7 +4326,7 @@ bool Entity::createMovementHandlerFromStream(KBEngine::MemoryStream& s)
 		pMove->createFromStream(s);
 		if (pMove->invalidType())
 		{
-			// 非法 move type：未消费流，中止后续反序列化，避免读取错位。
+			// Illegal move type: stream not consumed; abort further deserialisation to avoid misaligned reads.
 			ERROR_MSG(fmt::format("Entity::createMovementHandlerFromStream({}): invalid move type, abort deserialization!\n", id()));
 			return false;
 		}

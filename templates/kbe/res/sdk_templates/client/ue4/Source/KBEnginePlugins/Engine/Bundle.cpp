@@ -104,11 +104,11 @@ void Bundle::send(NetworkInterfaceBase* pNetworkInterface)
 		ERROR_MSG("Bundle::send(): networkInterface invalid!");
 	}
 
-	// 我们认为，发送完成，就视为这个bundle不再使用了，
-	// 所以我们会把它放回对象池，以减少垃圾回收带来的消耗，
-	// 如果需要继续使用，应该重新Bundle.createObject()，
-	// 如果外面不重新createObject()而直接使用，就可能会出现莫名的问题，
-	// 仅以此备注，警示使用者。
+	// Once sending completes we consider this bundle no longer in use,
+	// so we return it to the object pool to reduce garbage-collection overhead.
+	// To keep using it, call Bundle.createObject() again;
+	// using it without a fresh createObject() may cause mysterious issues,
+	// this note serves as a warning to users.
 	Bundle::reclaimObject(this);
 }
 
@@ -143,7 +143,7 @@ void Bundle::checkStream(uint32 v)
 
 void Bundle::clear()
 {
-	// 把不用的MemoryStream放回缓冲池，以减少垃圾回收的消耗
+	// Return an unused MemoryStream to the pool to reduce garbage-collection overhead
 	for (int i = 0; i < streams_.Num(); ++i)
 	{
 		if(pCurrPacket_ != streams_[i])
@@ -244,7 +244,7 @@ Bundle &Bundle::operator<<(const FString &value)
 {
 	uint32 len = value.Len();
 
-	// +1为字符串尾部的0位置
+	// +1 accounts for the trailing NUL of the string
 	checkStream(len + 1);
 	(*pCurrPacket_) << value;
 	return *this;
@@ -252,7 +252,7 @@ Bundle &Bundle::operator<<(const FString &value)
 
 Bundle &Bundle::operator<<(const char *str)
 {
-	// +1为字符串尾部的0位置
+	// +1 accounts for the trailing NUL of the string
 	uint32 len = (uint32)strlen(str) + 1; 
 
 	checkStream(len);

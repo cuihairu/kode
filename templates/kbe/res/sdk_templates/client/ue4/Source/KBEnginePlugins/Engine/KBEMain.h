@@ -11,8 +11,8 @@
 #include "KBEMain.generated.h"
 
 /*
-可以理解为插件的入口模块
-在这个入口中安装了需要监听的事件(installEvents)，同时初始化KBEngine(initKBEngine)
+Can be understood as the plugin's entry module
+This entry installs the events to listen for (installEvents) and initializes KBEngine (initKBEngine)
 */
 class KBEngineApp;
 
@@ -79,13 +79,13 @@ public:
 	static FString getServerScriptVersion();
 
 	/*
-		客户端属于KBE框架中的一个功能组件，这里获取将固定返回client
+		client is a functional component of the KBE framework; retrieving it here always returns client
 	*/
 	UFUNCTION(BlueprintCallable, Category = "KBEngine")
 	static FString getComponentName();
 
 	/**
-		在程序关闭时需要主动调用, 彻底销毁KBEngine
+		Must be called explicitly on program shutdown to fully destroy KBEngine
 	*/
 	UFUNCTION(BlueprintCallable, Category = "KBEngine")
 	bool destroyKBEngine();
@@ -94,7 +94,7 @@ public:
 	bool login(FString username, FString password, TArray<uint8> datas);
 
 	/*
-		创建账号
+		Create an account
 	*/
 	UFUNCTION(BlueprintCallable, Category = "KBEngine")
 	bool createAccount(FString username, FString password, const TArray<uint8>& datas);

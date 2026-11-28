@@ -29,19 +29,19 @@ public:
 	INLINE void origin(CoordinateNode* pCoordinateNode);
 
 	/**
-		更新范围数据
+		Update range data
 	*/
 	virtual void update(float xz, float y);
 
 	/**
-		某个节点进入或者离开了rangeTrigger
+		A node entered or left a rangeTrigger
 	*/
 	virtual void onEnter(CoordinateNode * pNode) = 0;
 	virtual void onLeave(CoordinateNode * pNode) = 0;
 
 	/**
-		某个节点变动经过了本节点
-		@isfront: 向前移动还是向后移动
+		A node change passed through this node
+		@isfront: move forward or backward
 	*/
 	virtual void onNodePassX(RangeTriggerNode* pRangeTriggerNode, CoordinateNode* pNode, bool isfront);
 	virtual void onNodePassY(RangeTriggerNode* pRangeTriggerNode, CoordinateNode* pNode, bool isfront);

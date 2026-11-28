@@ -4,10 +4,10 @@ import cultivation
 from KBEDebug import *
 
 
-# Formation 阵法(DEMO-GAME-018)cell 面:静态法阵心跳。
-# gather(聚灵阵):每 tick 给圈内修士回血(数值=FORMATION_TYPES[1]);
-# bind(缚灵阵):被动法阵,减速因子由 Monster think 扫描消费(此处不动)。
-# 治疗不设上限:attrs 是 BASE 面(maxHp 在基座),cell 侧只做小口回血。
+# Formation (DEMO-GAME-018) cell side: static formation heartbeat.
+# gather (spirit-gathering formation): heals cultivators inside the ring each tick (value = FORMATION_TYPES[1]);
+# bind (spirit-binding formation): passive formation; its slow factor is consumed by Monster think scanning (not touched here).
+# Healing has no cap here: attrs lives on the BASE side (maxHp on the base), cell only applies small heals.
 TIMER_RING = 1
 
 
@@ -18,7 +18,7 @@ class Formation(KBEngine.Entity):
 
 	def onTimer(self, timerID, userArg):
 		"""
-		KBEngine method.(法阵心跳:gather 回血环)
+		KBEngine method. (formation heartbeat: gather healing ring)
 		"""
 		if userArg != TIMER_RING:
 			return
@@ -28,8 +28,8 @@ class Formation(KBEngine.Entity):
 			return
 		radius, heal = spec
 		healed = []
-		# entitiesInRange 按 utype 匹配:Monster 经 <Parent> Avatar 同族命中,
-		# 必须 className 过滤(真机判例:同族互拾自相残杀)。
+		# entitiesInRange matches by utype: Monster hits same-family entities via <Parent> Avatar,
+		# so className filtering is mandatory (real-device case: same-family entities picking each other and killing one another).
 		for e in self.entitiesInRange(radius, "Avatar"):
 			if getattr(e, "className", "") != "Avatar":
 				continue

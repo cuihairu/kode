@@ -4,5 +4,5 @@ class InventoryMixin:
         return self.coins
 
     def onCrossDay(self):
-        # 跨天钩子(MRO 遍历调度):每日签到补给
+        # Cross-day hook (dispatched via MRO traversal): daily check-in supply
         return self.add_coins(100)

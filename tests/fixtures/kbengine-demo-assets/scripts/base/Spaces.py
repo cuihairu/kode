@@ -4,8 +4,8 @@ import KodeHotReload
 from KBEDebug import *
 
 
-# 空间注册表(模块级):baseapp 内 Account.reqCreateAvatar 据此取 Space 基实体。
-# 同一 baseapp 进程的实体共享本模块,进程存活期间有效。
+# Space registry (module level): inside the baseapp, Account.reqCreateAvatar uses it to fetch the Space base entity.
+# Entities in the same baseapp process share this module; it lives as long as the process.
 spaceByIndex = {}
 __reload_preserve__ = ("spaceByIndex",)
 
@@ -16,25 +16,25 @@ class Spaces(KBEngine.Entity):
 		INFO_MSG("Spaces[%i] created, building demo spaces..." % self.id)
 		msg = "Spaces[%i] created (baseapp)" % self.id
 		evidenceLog(msg)
-		# 迷你 ARPG:单一世界空间(索引 1);多空间扩展时往这里加号即可。
-		# DEMO-GAME-020 副本扩展位:宗门地图按 spaceIndex=1000+sectDbid
-		# (SECT_SPACE_INDEX_BASE)惰性开辟,常驻世界空间不预建。
+		# Mini ARPG: a single world space (index 1); add more indexes here when extending to multiple spaces.
+		# DEMO-GAME-020 instance slot: sect maps are keyed by spaceIndex=1000+sectDbid
+		# (SECT_SPACE_INDEX_BASE), created lazily; the persistent world space is not pre-built.
 		self.createSpace(1)
-		# 热更接收器心跳:空闲 baseapp 主循环握 GIL,HTTP 守护线程会饿死;
-		# 常驻实体计时器给主循环周期性 Python 窗口(契约见 KodeHotReload)
+		# Hot-reload receiver heartbeat: an idle baseapp main loop holds the GIL and starves the HTTP daemon thread;
+		# a persistent entity timer gives the main loop a periodic Python window (contract in KodeHotReload)
 		KodeHotReload.ensure_heartbeat(self)
 
 	def onTimer(self, timerID, userArg):
 		"""
-		KBEngine method.(热更接收器心跳委托,见 KodeHotReload.ensure_heartbeat)
+		KBEngine method. (hot-reload receiver heartbeat delegate, see KodeHotReload.ensure_heartbeat)
 		"""
 		KodeHotReload.on_entity_timer(self, timerID, userArg)
 
 	def createSpace(self, spaceIndex):
 		"""
 		KBEngine method.
-		创建空间:本地建 Space 基实体,其 __init__ 内 createCellEntityInNewSpace
-		在 cellapp 上开辟新空间;空间就绪后登记进模块注册表。
+		Create a space: build the Space base entity locally; its __init__ calls createCellEntityInNewSpace
+		to open a new space on a cellapp; once the space is ready it is registered in the module registry.
 		"""
 		space = KBEngine.createEntityLocally("Space", {"spaceIndex": spaceIndex})
 		if space is None:

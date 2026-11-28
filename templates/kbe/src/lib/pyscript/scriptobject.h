@@ -13,7 +13,7 @@
 
 namespace KBEngine{ namespace script{
 
-// python的默认空返回值
+// Python's default empty return value.
 #define S_Return { Py_INCREF(Py_None); return Py_None; }			
 #define S_RETURN S_Return	
 #define PY_RETURN S_Return	
@@ -28,14 +28,14 @@ namespace KBEngine{ namespace script{
 		Py_DECREF(pyObj);																	\
 	}																						\
 
-// python的对象释放
+// Python object deallocation.
 #define S_RELEASE(pyObj)																	\
 	if(pyObj){																				\
 		Py_DECREF(pyObj);																	\
 		pyObj = NULL;																		\
 	}																						\
 
-/// 输出当前脚本产生的错误信息	
+/// Output error information produced by the current script.	
 #define SCRIPT_ERROR_CHECK()																\
 {																							\
  	if (PyErr_Occurred())																	\
@@ -44,20 +44,20 @@ namespace KBEngine{ namespace script{
 	}																						\
 }
 
-// 脚本对象头 （通常是python默认分配对象方式产生的对象 ）
+// Script object header (usually an object created via Python's default allocation).
 #define SCRIPT_OBJECT_HREADER(CLASS, SUPERCLASS)											\
 	SCRIPT_HREADER_BASE(CLASS, SUPERCLASS);													\
-	/** python创建的对象则对象从python中释放
+	/** An object created by python is released from python.
 	*/																						\
 	static void _tp_dealloc(PyObject* self)													\
 	{																						\
 		CLASS::_scriptType.tp_free(self);													\
 	}																						\
 
-// 基础脚本对象头 （这个模块通常是提供给python脚本中进行继承的一个基础类 ）
+// Base script object header (this module is usually a base class for python scripts to inherit).
 #define BASE_SCRIPT_HREADER(CLASS, SUPERCLASS)												\
 	SCRIPT_HREADER_BASE(CLASS, SUPERCLASS);													\
-	/** python创建的对象则对象从python中释放
+	/** An object created by python is released from python.
 	*/																						\
 	static void _tp_dealloc(PyObject* self)													\
 	{																						\
@@ -65,10 +65,10 @@ namespace KBEngine{ namespace script{
 		CLASS::_scriptType.tp_free(self);													\
 	}																						\
 
-// 实例脚本对象头 （这个脚本对象是由c++中进行new产生的 ）
+// Instance script object header (this script object is allocated with new in C++).
 #define INSTANCE_SCRIPT_HREADER(CLASS, SUPERCLASS)											\
 	SCRIPT_HREADER_BASE(CLASS, SUPERCLASS);													\
-	/** c++new创建的对象则进行delete操作
+	/** An object created with C++ new is deleted.
 	*/																						\
 	static void _tp_dealloc(PyObject* self)													\
 	{																						\
@@ -77,7 +77,7 @@ namespace KBEngine{ namespace script{
 
 																							
 #define SCRIPT_HREADER_BASE(CLASS, SUPERCLASS)												\
-	/* 当前脚本模块的类别 */																	\
+	/* The current script module's type. */																	\
 	static PyTypeObject _scriptType;														\
 	typedef CLASS ThisClass;																\
 																							\
@@ -91,21 +91,21 @@ namespace KBEngine{ namespace script{
 		return static_cast<CLASS*>(self)->tp_str();											\
 	}																						\
 																							\
-	/** 脚本模块对象从python中创建
+	/** The script module object is created from python.
 	*/																						\
 	static PyObject* _tp_new(PyTypeObject* type, PyObject* args, PyObject* kwds)			\
 	{																						\
 		return CLASS::tp_new(type, args, kwds);												\
 	}																						\
 																							\
-	/** python 请求获取本模块的属性或者方法
+	/** Python requests an attribute or method of this module.
 	*/																						\
 	static PyObject* _tp_getattro(PyObject* self, PyObject* name)							\
 	{																						\
 		return static_cast<CLASS*>(self)->onScriptGetAttribute(name);						\
 	}																						\
 																							\
-	/** python 请求设置本模块的属性或者方法
+	/** Python sets an attribute or method of this module.
 	*/																						\
 	static int _tp_setattro(PyObject* self, PyObject* name, PyObject* value)				\
 	{																						\
@@ -114,7 +114,7 @@ namespace KBEngine{ namespace script{
 				static_cast<CLASS*>(self)->onScriptDelAttribute(name);						\
 	}																						\
 																							\
-	/** python 请求初始化本模块对象
+	/** Python requests initialization of this module object.
 	*/																						\
 	static int _tp_init(PyObject* self, PyObject *args, PyObject* kwds)						\
 	{																						\
@@ -122,18 +122,18 @@ namespace KBEngine{ namespace script{
 	}																						\
 																							\
 public:																						\
-	/* 最终将要被安装到脚本模块中的方法和成员存放列表*/											\
+	/* Lists holding the methods and members to be installed into the script module. */											\
 	static PyMethodDef* _##CLASS##_lpScriptmethods;											\
 	static PyMemberDef* _##CLASS##_lpScriptmembers;											\
 	static PyGetSetDef* _##CLASS##_lpgetseters;												\
-	/* 本模块所要暴漏给脚本的方法和成员， 最终会被导入到上面的2个指针列表中 */					\
+	/* Methods and members exposed to scripts by this module; ultimately imported into the two pointer lists above. */					\
 	static PyMethodDef _##CLASS##_scriptMethods[];											\
 	static PyMemberDef _##CLASS##_scriptMembers[];											\
 	static PyGetSetDef _##CLASS##_scriptGetSeters[];										\
 																							\
 	static bool _##CLASS##_py_installed;													\
 																							\
-	/** getset的只读属性
+	/** Read-only getset property.
 	*/																						\
 	static int __py_readonly_descr(PyObject* self, PyObject* value, void* closure)			\
 	{																						\
@@ -144,7 +144,7 @@ public:																						\
 		return 0;																			\
 	}																						\
 																							\
-	/** getset的只写属性
+	/** Write-only getset property.
 	*/																						\
 	static int __py_writeonly_descr(PyObject* self, PyObject* value, void* closure)			\
 	{																						\
@@ -155,7 +155,7 @@ public:																						\
 		return 0;																			\
 	}																						\
 																							\
-	/** 这个接口可以获得当前模块的脚本类别 
+	/** This interface returns the script type of the current module.
 	*/																						\
 	static PyTypeObject* getScriptType(void)												\
 	{																						\
@@ -175,7 +175,7 @@ public:																						\
 		return 0;																			\
 	}																						\
 																							\
-	/** 计算所有继承模块的暴露方法个数 
+	/** Count the exposed methods of all inherited modules.
 	*/																						\
 	static int calcTotalMethodCount(void)													\
 	{																						\
@@ -193,7 +193,7 @@ public:																						\
 		return SUPERCLASS::calcTotalMethodCount() + nlen;									\
 	}																						\
 																							\
-	/** 计算所有继承模块的暴露成员个数 
+	/** Count the exposed members of all inherited modules.
 	*/																						\
 	static int calcTotalMemberCount(void)													\
 	{																						\
@@ -211,7 +211,7 @@ public:																						\
 		return SUPERCLASS::calcTotalMemberCount() + nlen;									\
 	}																						\
 																							\
-	/** 计算所有继承模块的暴露getset个数 
+	/** Count the exposed getsets of all inherited modules.
 	*/																						\
 	static int calcTotalGetSetCount(void)													\
 	{																						\
@@ -229,7 +229,7 @@ public:																						\
 		return SUPERCLASS::calcTotalGetSetCount() + nlen;									\
 	}																						\
 																							\
-	/** 将所有父类以及当前模块的暴露成员和方法安装到最终要导入脚本的列表中 
+	/** Install the exposed members and methods of all parent classes and the current module into the lists to be imported into the script.
 	*/																						\
 	static void setupScriptMethodAndAttribute(PyMethodDef* lppmf, PyMemberDef* lppmd,		\
 	PyGetSetDef* lppgs)																		\
@@ -275,8 +275,8 @@ public:																						\
 		SUPERCLASS::setupScriptMethodAndAttribute(lppmf, lppmd, lppgs);						\
 	}																						\
 																							\
-	/** 注册脚本模块
-		@param mod: 所要导入的主模块
+	/** Register the script module.
+		@param mod: the main module to be imported.
 	*/																						\
 	static void registerScript(PyObject* mod, const char* name = #CLASS)					\
 	{																						\
@@ -315,8 +315,8 @@ public:																						\
 		_##CLASS##_py_installed = true;														\
 	}																						\
 																							\
-	/** 安装当前脚本模块 
-		@param mod: 所要导入的主模块
+	/** Install the current script module.
+		@param mod: the main module to be imported.
 	*/																						\
 	static void installScript(PyObject* mod, const char* name = #CLASS)						\
 	{																						\
@@ -326,7 +326,7 @@ public:																						\
 		ScriptObject::scriptObjectTypes[name] = &_scriptType;								\
 	}																						\
 																							\
-	/** 注销脚本模块
+	/** Deregister the script module.
 	*/																						\
 	static void unregisterScript(void)														\
 	{																						\
@@ -338,7 +338,7 @@ public:																						\
 			Py_DECREF(&_scriptType);														\
 	}																						\
 																							\
-	/** 卸载当前脚本模块 
+	/** Uninstall the current script module.
 	*/																						\
 	static void uninstallScript(void)														\
 	{																						\
@@ -349,7 +349,7 @@ public:																						\
 
 
 
-/** 这个宏正式的初始化一个脚本模块， 将一些必要的信息填充到python的type对象中
+/** This macro formally initializes a script module, filling necessary information into python's type object.
 */
 #define SCRIPT_INIT(CLASS, CALL, SEQ, MAP, ITER, ITERNEXT)									\
 		TEMPLATE_SCRIPT_INIT(;,CLASS, CLASS, CALL, SEQ, MAP, ITER, ITERNEXT)				\
@@ -405,7 +405,7 @@ public:																						\
 		PyObject_GC_Del,										/* tp_free            */	\
 	};																						\
 
-// BASE_SCRIPT_HREADER基础类脚本初始化, 该类由脚本继承
+// BASE_SCRIPT_HREADER initializes a base-class script, inherited by scripts.
 #define BASE_SCRIPT_INIT(CLASS, CALL, SEQ, MAP, ITER, ITERNEXT)								\
 	PyMethodDef* CLASS::_##CLASS##_lpScriptmethods = NULL;									\
 	PyMemberDef* CLASS::_##CLASS##_lpScriptmembers = NULL;									\
@@ -465,20 +465,20 @@ public:																						\
 class ScriptObject: public PyObject
 {
 	/** 
-		子类化 将一些py操作填充进派生类 
+		Subclassing: fill some py operations into the derived class.
 	*/
 	SCRIPT_OBJECT_HREADER(ScriptObject, ScriptObject)							
 public:	
 	ScriptObject(PyTypeObject* pyType, bool isInitialised = false);
 	~ScriptObject();
 
-	// 所有的kbe脚本类别
+	// All kbe script types.
 	typedef KBEUnordered_map<std::string, PyTypeObject*> SCRIPTOBJECT_TYPES;
 	static SCRIPTOBJECT_TYPES scriptObjectTypes;
 	static PyTypeObject* getScriptObjectType(const std::string& name);
 
 	/** 
-		脚本对象引用计数 
+		Script object reference count.
 	*/
 	void incRef() const				{ Py_INCREF((PyObject*)this); }
 	void decRef() const				{ Py_DECREF((PyObject*)this); }
@@ -486,7 +486,7 @@ public:
 	int refCount() const			{ return int(((PyObject*)this)->ob_refcnt); }
 	
 	/** 
-		获得对象的描述 
+		Get a description of the object.
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();
@@ -496,44 +496,44 @@ public:
 	DECLARE_PY_GET_MOTHOD(py__name__);
 
 	/** 
-		脚本请求创建一个该对象 
+		A script requests creation of this object.
 	*/
 	static PyObject* tp_new(PyTypeObject* type, PyObject* args, 
 		PyObject* kwds);
 
 	/** 
-		脚本请求获取属性或者方法 
+		A script requests an attribute or method.
 	*/
 	PyObject* onScriptGetAttribute(PyObject* attr);						
 
 	/** 
-		脚本请求设置属性或者方法 
+		A script sets an attribute or method.
 	*/
 	int onScriptSetAttribute(PyObject* attr, PyObject* value);			
 
 	/** 
-		脚本请求删除一个属性 
+		A script deletes an attribute.
 	*/
 	int onScriptDelAttribute(PyObject* attr);
 
 	/** 
-		脚本请求初始化 
+		A script requests initialization.
 	*/
 	int onScriptInit(PyObject* self, PyObject *args, 
 		PyObject* kwds);
 
 	/** 
-		获取对象类别名称
+		Get the object's type name.
 	*/
 	const char* scriptName() const { return ob_type->tp_name; }
 
 	/** 
-		脚本被安装时被调用 
+		Called when the script is installed.
 	*/
 	static void onInstallScript(PyObject* mod) {}
 
 	/** 
-		脚本被卸载时被调用 
+		Called when the script is uninstalled.
 	*/
 	static void onUninstallScript() {}
 } ;

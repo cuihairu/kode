@@ -35,7 +35,7 @@ public:
 		Position3D position;
 		Direction3D direction;
 
-		// 更新序列号， 所有实体都更新完毕则序列号+1， 在某些时候量比较大的情况每次迭代一部分实体更新
+		// Update sequence number; increment once all entities have updated. When the volume is large, update a subset per iteration
 		int updateVersion;
 	};
 
@@ -53,7 +53,7 @@ public:
 	}
 
 protected:
-	// 改变了查看space的cell
+	// Changed the cell of the viewed space
 	void onChangedSpaceOrCell();
 	void resetViewer();
 
@@ -62,7 +62,7 @@ protected:
 
 	Network::Address addr_;
 
-	// 当前所查看的space和cell
+	// Currently viewed space and cell
 	SPACE_ID spaceID_;
 	CELL_ID cellID_;
 
@@ -70,7 +70,7 @@ protected:
 
 	int updateType_;
 
-	// 更新序列号， 所有实体都更新完毕则序列号+1， 在某些时候量比较大的情况每次迭代一部分实体更新
+	// Update sequence number; increment once all entities have updated. When the volume is large, update a subset per iteration
 	int lastUpdateVersion_;
 };
 

@@ -40,40 +40,40 @@ public:
 	void handleTimeout(TimerHandle handle, void * arg);
 	void handleGameTick();
 
-	/* 初始化相关接口 */
+	/* Initialization-related interfaces */
 	bool initializeBegin();
 	bool inInitialize();
 	bool initializeEnd();
 	void finalise();
 
-	/** 找出一个最空闲的cellapp */
+	/** Find the idlest cellapp */
 	COMPONENT_ID findFreeCellapp(void);
 	void updateBestCellapp();
 
-	/** 网络接口
-		baseEntity请求创建在一个新的space中
+	/** Network interface
+		baseEntity requests creation in a new space
 	*/
 	void reqCreateCellEntityInNewSpace(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		baseEntity请求创建在一个新的space中
+	/** Network interface
+		baseEntity requests creation in a new space
 	*/
 	void reqRestoreSpaceInCell(Network::Channel* pChannel, MemoryStream& s);
 	
-	/** 网络接口
-		消息转发， 由某个app想通过本app将消息转发给某个app。
+	/** Network interface
+		Message forwarding: an app wants to forward a message through this app to another app.
 	*/
 	void forwardMessage(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-		更新cellapp情况。
+	/** Network interface
+		Update the cellapp status.
 	*/
 	void updateCellapp(Network::Channel* pChannel, COMPONENT_ID componentID, ENTITY_ID numEntities, float load, uint32 flags);
 
-	/** 网络接口
-		cellapp同步自己的初始化信息
-		startGlobalOrder: 全局启动顺序 包括各种不同组件
-		startGroupOrder: 组内启动顺序， 比如在所有baseapp中第几个启动。
+	/** Network interface
+		A cellapp syncs its own initialization info
+		startGlobalOrder: global startup order, covering all the different component types
+		startGroupOrder: startup order within a group, e.g. which baseapp is the first to start among all baseapps.
 	*/
 	void onCellappInitProgress(Network::Channel* pChannel, COMPONENT_ID cid, float progress, 
 		COMPONENT_ORDER componentGlobalOrder, COMPONENT_ORDER componentGroupOrder);
@@ -87,30 +87,30 @@ public:
 
 	uint32 numLoadBalancingApp();
 
-	/* 以groupOrderID为排序基准，
-	   増加一个cellapp component id到cellapp_cids_列表中
+	/* Using groupOrderID as the sort key,
+	   append a cellapp component id to the cellapp_cids_ list
 	*/
 	void addCellappComponentID(COMPONENT_ID cid);
 
-	/** 网络接口
-	查询所有相关进程负载信息
+	/** Network interface
+		Query load information of all related processes
 	*/
 	void queryAppsLoads(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-	查询所有相关进程space信息
+	/** Network interface
+	Query space information of all related processes
 	*/
 	void querySpaces(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-	更新相关进程space信息，注意：此spaceData并非API文档中描述的spaceData
-	是指space的一些信息
+	/** Network interface
+	Update space information of related processes. Note: this spaceData is not the spaceData described in the API docs;
+	it refers to some information about the space
 	*/
 	void updateSpaceData(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 网络接口
-	工具请求改变space查看器（含添加和删除功能）
-	如果是请求更新并且服务器上不存在该地址的查看器则自动创建，如果是删除则明确给出删除要求
+	/** Network interface
+	Tool requests changing the space viewer (including add and remove)
+	If it is an update request and no viewer for that address exists on the server, create one automatically; for removal the request must state it explicitly
 	*/
 	void setSpaceViewer(Network::Channel* pChannel, MemoryStream& s);
 
@@ -124,7 +124,7 @@ protected:
 	std::map< COMPONENT_ID, Cellapp >	cellapps_;
 	std::vector<COMPONENT_ID>			cellapp_cids_;
 
-	// 通过工具查看space
+	// Inspect spaces via tools
 	SpaceViewers						spaceViewers_;
 };
 

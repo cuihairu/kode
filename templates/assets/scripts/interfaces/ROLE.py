@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# 接口 ROLE 的默认实现脚本(接口 def 的方法实现落 scripts/interfaces/<名>.py)。
+# Default implementation script for the ROLE interface (interface def methods are implemented in scripts/interfaces/<name>.py).
 
 
 class ROLE(object):
@@ -7,5 +7,5 @@ class ROLE(object):
 		pass
 
 	def requestAggro(self, entityId):
-		"""测试模型补充(组合根验收):接口默认实现回调实体自身方法(onAggro 声明在 Monster.def,实现在 cell/Monster.py)。"""
+		"""Test model supplement (composition-root acceptance): interface default implementation calls the entity's own method (onAggro declared in Monster.def, implemented in cell/Monster.py)."""
 		self.onAggro(entityId)

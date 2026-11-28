@@ -172,7 +172,7 @@ PyObject* AllClients::onScriptGetAttribute(PyObject* attr)
 	}
 	else
 	{
-		// 是否是组件方法调用
+		// Whether this is a component method call
 		PropertyDescription* pComponentPropertyDescription = const_cast<ScriptDefModule*>(pScriptModule_)->findComponentPropertyDescription(ccattr);
 		if (pComponentPropertyDescription)
 		{

@@ -5,7 +5,7 @@ import traceback
 try:
 	import json
 except:
-	# 如果没有json模块，则尝试导入simplejson模块（例如py2.5）
+	# If the json module is missing, try importing simplejson instead (e.g. py2.5)
 	import simplejson as json
 
 from django.shortcuts import render
@@ -21,7 +21,7 @@ from .auth import login_check
 @login_check
 def show_components( request ):
 	"""
-	控制台可连接的组件显示页面
+	Console page listing the components that can be connected to
 	"""
 	VALID_CT = set( [
 		Define.CELLAPPMGR_TYPE,

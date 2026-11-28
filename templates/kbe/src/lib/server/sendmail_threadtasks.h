@@ -56,7 +56,7 @@ protected:
 };
 
 /*
-	账号激活邮件发送线程任务
+	Thread task for sending account-activation email
 */
 
 class SendActivateEMailTask : public SendEMailTask
@@ -78,7 +78,7 @@ protected:
 };
 
 /*
-	忘记密码邮件发送线程任务
+	Thread task for sending password-recovery email
 */
 
 class SendResetPasswordEMailTask : public SendEMailTask
@@ -100,7 +100,7 @@ protected:
 };
 
 /*
-	账号绑定邮箱邮件发送线程任务
+	Thread task for sending account-email-binding email
 */
 
 class SendBindEMailTask : public SendEMailTask

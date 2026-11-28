@@ -23,12 +23,12 @@ public:
 	}
 	
 	/**
-		同步entity表到数据库中
+		Synchronize the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi) = 0;
 	
 	/**
-		初始化
+		Initialize
 	*/
 	virtual bool initialize(ScriptDefModule* sm, std::string name) { return true; };
 	
@@ -39,7 +39,7 @@ protected:
 };
 
 /*
-	kbe系统表
+	kbe system table
 */
 class KBEEntityLogTable : public KBETable
 {
@@ -59,7 +59,7 @@ public:
 		uint16 port;
 		COMPONENT_ID componentID;
 
-		// 由谁记录
+		// Recorded by
 		COMPONENT_ID serverGroupID;
 	};
 
@@ -86,7 +86,7 @@ protected:
 };
 
 /*
-	kbe系统表
+	kbe system table
 */
 class KBEServerLogTable : public KBETable
 {
@@ -97,7 +97,7 @@ public:
 	{
 		uint64 heartbeatTime;
 
-		// 由谁记录
+		// Recorded by
 		COMPONENT_ID serverGroupID;
 
 		uint8 isShareDB;

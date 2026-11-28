@@ -15,7 +15,7 @@
 namespace KBEngine{ 
 
 /*
-	数据库线程任务buffer
+	Database thread task buffer
 */
 class TPThread;
 

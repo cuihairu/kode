@@ -18,48 +18,48 @@ public:
 	static uint32 DEBUG_LEAK;
 	
 	/** 
-		初始化pickler 
+		Initialize the pickler 
 	*/
 	static bool initialize(void);
 	static void finalise(void);
 	
 	/** 
-		强制回收垃圾
+		Force a garbage collection
 	*/
 	static void collect(int8 generations = -1);
 
 	/** 
-		设置调试标志
+		Set the debug flag
 	*/
 	static void set_debug(uint32 flags);
 	
 	/**
-		增加计数
+		Increment the counter
 	*/
 	static void incTracing(std::string name);
 
 	/**
-		减少计数
+		Decrement the counter
 	*/
 	static void decTracing(std::string name);
 
 	/**
-		debug追踪kbe封装的py对象计数
+		Debug-trace the count of KBE-wrapped py objects
 	*/
 	static void debugTracing(bool shuttingdown = true);
 
 	/**
-		脚本调用
+		Called from script
 	*/
 	static PyObject* __py_debugTracing(PyObject* self, PyObject* args);
 
 private:
-	static PyObject* collectMethod_;							// cPicket.dumps方法指针
-	static PyObject* set_debugMethod_;							// cPicket.loads方法指针
+	static PyObject* collectMethod_;							// Pointer to the cPicket.dumps method
+	static PyObject* set_debugMethod_;							// Pointer to the cPicket.loads method
 
-	static bool	isInit;											// 是否已经被初始化
+	static bool	isInit;											// Whether it has already been initialized
 
-	static KBEUnordered_map<std::string, int> tracingCountMap_;	// 追踪特定的对象计数器
+	static KBEUnordered_map<std::string, int> tracingCountMap_;	// Trackers for specific object counters
 } ;
 
 }

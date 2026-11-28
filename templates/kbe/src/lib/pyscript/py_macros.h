@@ -86,7 +86,7 @@ namespace KBEngine{ namespace script{
 #define PY_METHOD_ARG_ENTITY_ID_PYARGTYPE				"i"
 
 //-----------------------------------------------------------------------------------------------------------
-/** 定义暴露给脚本的方法宏
+/** Macros defining methods exposed to scripts
 */
 #define SCRIPT_METHOD_DECLARE_BEGIN(CLASS)													bool CLASS::_##CLASS##_py_installed = false; PyMethodDef CLASS::_##CLASS##_scriptMethods[] = {
 #define TEMPLATE_SCRIPT_METHOD_DECLARE_BEGIN(TEMPLATE_HEADER, TEMPLATE_CLASS, CLASSNAME)	TEMPLATE_HEADER bool TEMPLATE_CLASS::_##CLASSNAME##_py_installed = false;  TEMPLATE_HEADER PyMethodDef TEMPLATE_CLASS::_##CLASSNAME##_scriptMethods[] = {
@@ -94,7 +94,7 @@ namespace KBEngine{ namespace script{
 #define SCRIPT_DIRECT_METHOD_DECLARE(METHOD_NAME, METHOD_FUNC, FLAGS, DOC)					{METHOD_NAME, (PyCFunction)&METHOD_FUNC, FLAGS, DOC},
 #define SCRIPT_METHOD_DECLARE_END()															{0, 0, 0, 0}};
 
-// 向模块追加方法
+// Append a method to a module
 #define APPEND_SCRIPT_MODULE_METHOD(MODULE, NAME, FUNC, FLAGS, SELF)						\
 	static PyMethodDef __pymethod_##NAME = {#NAME, (PyCFunction) FUNC, FLAGS, NULL};		\
 	if(PyModule_AddObject(MODULE, #NAME, PyCFunction_New(&__pymethod_##NAME, SELF)) != 0)	\
@@ -103,14 +103,14 @@ namespace KBEngine{ namespace script{
 		ERROR_MSG("append " #NAME " to pyscript error!\n");									\
 	}																						\
 	
-/** 定义暴露给脚本的属性宏
+/** Macros defining attributes exposed to scripts
 */
 #define SCRIPT_MEMBER_DECLARE_BEGIN(CLASS)													PyMemberDef CLASS::_##CLASS##_scriptMembers[] =	{
 #define TEMPLATE_SCRIPT_MEMBER_DECLARE_BEGIN(TEMPLATE_HEADER, TEMPLATE_CLASS, CLASSNAME)	TEMPLATE_HEADER PyMemberDef TEMPLATE_CLASS::_##CLASSNAME##_scriptMembers[] =	{
 #define SCRIPT_MEMBER_DECLARE(MEMBER_NAME, MEMBER_REF, MEMBER_TYPE, FLAGS, DOC)				{const_cast<char*>(MEMBER_NAME), MEMBER_TYPE, offsetof(ThisClass, MEMBER_REF), FLAGS, DOC},
 #define SCRIPT_MEMBER_DECLARE_END()															{0, 0, 0, 0, 0}};
 
-/** 定义暴露给脚本的getset属性宏
+/** Macros defining getset attributes exposed to scripts
 */
 #define SCRIPT_GETSET_DECLARE_BEGIN(CLASS)													PyGetSetDef CLASS::_##CLASS##_scriptGetSeters[] =	{
 #define TEMPLATE_SCRIPT_GETSET_DECLARE_BEGIN(TEMPLATE_HEADER, TEMPLATE_CLASS, CLASSNAME)	TEMPLATE_HEADER PyGetSetDef TEMPLATE_CLASS::_##CLASSNAME##_scriptGetSeters[] =	{
@@ -120,7 +120,7 @@ namespace KBEngine{ namespace script{
 #define SCRIPT_GETSET_DECLARE_END()															{0, 0, 0, 0, 0}};
 
 //-----------------------------------------------------------------------------------------------------------
-/* 声明一个脚本get方法 */
+/* Declare a script get method */
 #define DECLARE_PY_GET_MOTHOD(MNAME)												\
 	PyObject* MNAME();																\
 	static PyObject* __pyget_##MNAME(PyObject *self, void *closure)					\
@@ -129,7 +129,7 @@ namespace KBEngine{ namespace script{
 	}																				\
 
 
-/* 声明一个脚本set方法 */
+/* Declare a script set method */
 #define DECLARE_PY_SET_MOTHOD(MNAME)												\
 	int MNAME(PyObject *value);														\
 	static int __pyset_##MNAME(PyObject *self,										\
@@ -138,7 +138,7 @@ namespace KBEngine{ namespace script{
 		return static_cast<ThisClass*>(self)->MNAME(value);							\
 	}																				\
 
-/* 声明一个脚本getset方法 */
+/* Declare a script getset method */
 #define DECLARE_PY_GETSET_MOTHOD(GETNAME, SETNAME)									\
 	DECLARE_PY_GET_MOTHOD(GETNAME)													\
 	DECLARE_PY_SET_MOTHOD(SETNAME)													\
@@ -652,7 +652,7 @@ namespace KBEngine{ namespace script{
 
 
 //-----------------------------------------------------------------------------------------------------------
-/** 定义宏用于安全的调用一个对象的方法
+/** Macro for safely calling an object's method
 */
 #define SCRIPT_OBJECT_CALL_ARGS0(OBJ, METHOT_NAME, GETERROR)											\
 {																										\

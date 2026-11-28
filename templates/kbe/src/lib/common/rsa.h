@@ -10,7 +10,7 @@ namespace KBEngine
 
 
 /**
- *	openssl rsa的封装
+ *	openssl rsa wrapper
  */
 class KBE_RSA
 {

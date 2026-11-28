@@ -2,7 +2,7 @@
 import sys, os, getpass
 
 
-# 服务器组件类型定义
+# Server component type definitions
 UNKNOWN_COMPONENT_TYPE	= 0
 DBMGR_TYPE				= 1
 LOGINAPP_TYPE			= 2

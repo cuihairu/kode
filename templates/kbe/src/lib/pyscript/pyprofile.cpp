@@ -195,7 +195,7 @@ void PyProfile::addToStream(std::string profile, MemoryStream* s)
 //-------------------------------------------------------------------------------------
 bool PyProfile::dump(std::string profile, std::string fileName)
 {
-	/* 加载结果
+	/* Profiling results:
 		import pstats
 		p = pstats.Stats("*.prof")
 		p.sort_stats("time").print_stats()

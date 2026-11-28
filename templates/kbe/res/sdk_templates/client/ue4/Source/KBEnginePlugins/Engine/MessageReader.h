@@ -10,8 +10,8 @@ namespace KBEngine
 class MemoryStream;
 
 /*
-	消息阅读模块
-	从数据包流中分析出所有的消息包并将其交给对应的消息处理函数
+	Message reader module
+	Parse all message packets out of the packet stream and hand them to the corresponding handlers
 */
 class KBENGINEPLUGINS_API MessageReader
 {
@@ -21,17 +21,17 @@ public:
 
 	enum READ_STATE
 	{
-		// 消息ID
+		// Message ID
 		READ_STATE_MSGID = 0,
 
-		// 消息的长度65535以内
+		// Message length within 65535
 		READ_STATE_MSGLEN = 1,
 
-		// 当上面的消息长度都无法到达要求时使用扩展长度
+		// Use extended length when none of the above length encodings suffices
 		// uint32
 		READ_STATE_MSGLEN_EX = 2,
 
-		// 消息的内容
+		// Message content
 		READ_STATE_BODY = 3
 	};
 

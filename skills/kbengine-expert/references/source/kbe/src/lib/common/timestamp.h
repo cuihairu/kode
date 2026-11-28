@@ -7,9 +7,9 @@
 
 namespace KBEngine {
 
-// 指示是否可以通过调用RDTSC（时间戳计数器）
-// 计算时间戳。使用此的好处是，它能快速和精确的返回实际的时钟滴答
-// 。不足之处是，这并不使用SpeedStep技术来改变他们的时钟速度的CPU。
+// Indicates whether RDTSC (the time-stamp counter) can be called
+// Compute the timestamp. Its advantage is fast, precise return of the actual clock ticks
+// . Its drawback is that it does not account for CPUs using SpeedStep to change their clock speed.
 #if KBE_PLATFORM == PLATFORM_UNIX
 	//#define KBE_USE_RDTSC
 #else // unix
@@ -18,7 +18,7 @@ namespace KBEngine {
 
 	enum KBETimingMethod
 	{
-		RDTSC_TIMING_METHOD, // 自CPU上电以来所经过的时钟周期数,达到纳秒级的计时精度
+		RDTSC_TIMING_METHOD, // Number of clock cycles since the CPU powered on, with nanosecond-level timing precision
 		GET_TIME_OF_DAY_TIMING_METHOD,
 		GET_TIME_TIMING_METHOD,
 		NO_TIMING_METHOD,
@@ -41,10 +41,10 @@ namespace KBEngine {
 		return uint64(rethi) << 32 | retlo;
 	}
 
-	// 使用 gettimeofday. 测试大概比RDTSC20倍-600倍。
-	// 此外，有一个问题
-	// 2.4内核下，连续两次调用gettimeofday的可能
-	// 返回一个结果是倒着走。
+	// Uses gettimeofday. Tests show it is roughly 20x to 600x slower than RDTSC.
+	// In addition, there is a problem
+	// Under the 2.4 kernel, two consecutive calls to gettimeofday may
+	// return a result that goes backwards.
 #include <sys/time.h>
 
 	inline uint64 timestamp_gettimeofday()

@@ -77,7 +77,7 @@ ShutdownHandler::CAN_SHUTDOWN_STATE Dbmgr::canShutdown()
 {
 	if (getEntryScript().get() && PyObject_HasAttrString(getEntryScript().get(), "onReadyForShutDown") > 0)
 	{
-		// 所有脚本都加载完毕
+		// All scripts have finished loading
 		PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 			const_cast<char*>("onReadyForShutDown"),
 			const_cast<char*>(""));
@@ -151,7 +151,7 @@ void Dbmgr::onShutdownBegin()
 {
 	PythonApp::onShutdownBegin();
 
-	// 通知脚本
+	// Notify the script
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	SCRIPT_OBJECT_CALL_ARGS0(getEntryScript().get(), const_cast<char*>("onDBMgrShutDown"), false);
 }
@@ -224,7 +224,7 @@ void Dbmgr::handleMainTick()
 //-------------------------------------------------------------------------------------
 void Dbmgr::handleCheckStatusTick()
 {
-	// 检查丢失的组件进程，如果在一段时间之内仍然无法发现，需要清理数据库中entitylog
+	// Check for lost component processes; if they still cannot be found after a period of time, the entitylog must be cleaned from the database
 	if (loseBaseappts_.size() > 0)
 	{
 		std::map<COMPONENT_ID, uint64>::iterator iter = loseBaseappts_.begin();
@@ -266,7 +266,7 @@ bool Dbmgr::initializeBegin()
 //-------------------------------------------------------------------------------------
 bool Dbmgr::inInitialize()
 {
-	// 初始化所有扩展模块
+	// Initialize all extension modules
 	// assets/scripts/
 	if (!PythonApp::inInitialize())
 		return false;
@@ -284,14 +284,14 @@ bool Dbmgr::initializeEnd()
 {
 	PythonApp::initializeEnd();
 
-	// 添加一个timer， 每秒检查一些状态
+	// Add a timer that checks some state every second
 	loopCheckTimerHandle_ = this->dispatcher().addTimer(1000000, this,
 							reinterpret_cast<void *>(TIMEOUT_CHECK_STATUS));
 
 	mainProcessTimer_ = this->dispatcher().addTimer(1000000 / 50, this,
 							reinterpret_cast<void *>(TIMEOUT_TICK));
 
-	// 添加globalData, baseAppData, cellAppData支持
+	// Add globalData, baseAppData, cellAppData support
 	pGlobalData_ = new GlobalDataServer(GlobalDataServer::GLOBAL_DATA);
 	pBaseAppData_ = new GlobalDataServer(GlobalDataServer::BASEAPP_DATA);
 	pCellAppData_ = new GlobalDataServer(GlobalDataServer::CELLAPP_DATA);
@@ -305,7 +305,7 @@ bool Dbmgr::initializeEnd()
 	
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 
-	// 所有脚本都加载完毕
+	// All scripts have finished loading
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(), 
 										const_cast<char*>("onDBMgrReady"), 
 										const_cast<char*>(""));
@@ -504,7 +504,7 @@ void Dbmgr::onReqAllocEntityID(Network::Channel* pChannel, COMPONENT_ORDER compo
 {
 	KBEngine::COMPONENT_TYPE ct = static_cast<KBEngine::COMPONENT_TYPE>(componentType);
 
-	// 获取一个id段 并传输给IDClient
+	// Get an id range and transmit it to the IDClient
 	std::pair<ENTITY_ID, ENTITY_ID> idRange = idServer_.allocRange();
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 
@@ -543,9 +543,9 @@ void Dbmgr::onRegisterNewApp(Network::Channel* pChannel, int32 uid, std::string&
 	if(pSyncAppDatasHandler_ == NULL)
 		pSyncAppDatasHandler_ = new SyncAppDatasHandler(this->networkInterface());
 
-	// 下一步:
-	// 如果是连接到dbmgr则需要等待接收app初始信息
-	// 例如：初始会分配entityID段以及这个app启动的顺序信息（是否第一个baseapp启动）
+	// Next steps:
+	// If connecting to the dbmgr, we need to wait to receive the app initialization information
+	// For example: the initial entityID range allocation and the startup order information of this app (whether it is the first baseapp to start)
 	if(tcomponentType == BASEAPP_TYPE || 
 		tcomponentType == CELLAPP_TYPE || 
 		tcomponentType == LOGINAPP_TYPE)
@@ -576,7 +576,7 @@ void Dbmgr::onRegisterNewApp(Network::Channel* pChannel, int32 uid, std::string&
 
 	pSyncAppDatasHandler_->pushApp(componentID, startGroupOrder, startGlobalOrder);
 
-	// 如果是baseapp或者cellapp则将自己注册到所有其他baseapp和cellapp
+	// If it is a baseapp or cellapp, register itself with all other baseapps and cellapps
 	if(tcomponentType == BASEAPP_TYPE || 
 		tcomponentType == CELLAPP_TYPE)
 	{
@@ -1237,7 +1237,7 @@ std::string Dbmgr::selectAccountDBInterfaceName(const std::string& name)
 {
 	std::string dbInterfaceName = "default";
 
-	// 把请求交由脚本处理
+	// Hand the request to the script for processing
 	SCOPED_PROFILE(SCRIPTCALL_PROFILE);
 	PyObject* pyResult = PyObject_CallMethod(getEntryScript().get(),
 		const_cast<char*>("onSelectAccountDBInterface"),
@@ -1266,7 +1266,7 @@ std::string Dbmgr::selectAccountDBInterfaceName(const std::string& name)
 //-------------------------------------------------------------------------------------
 void Dbmgr::onChannelDeregister(Network::Channel * pChannel)
 {
-	// 如果是app死亡了
+	// If the app died
 	if (pChannel->isInternal())
 	{
 		Components::ComponentInfos* cinfo = Components::getSingleton().findComponent(pChannel);

@@ -274,7 +274,7 @@ void CConnectRemoteMachineWindow::saveIpMapping()
 	{
 		for (std::multimap<CString, CString>::iterator iter = m_ipMapping.begin(); iter != m_ipMapping.end();)
 		{
-			// 如果已经存在这个host的记录则清空
+			// If a record for this host already exists, clear it
 			if (iter->first == host)
 				iter = m_ipMapping.erase(iter);
 			else

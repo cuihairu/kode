@@ -20,7 +20,7 @@ class Address;
 class NetworkInterface;
 }
 
-// ComponentInfos.flags标志
+// ComponentInfos.flags flag
 #define COMPONENT_FLAG_NORMAL 0x00000000
 #define COMPONENT_FLAG_SHUTTINGDOWN 0x00000001
 
@@ -54,8 +54,8 @@ public:
 			appFlags = APP_FLAGS_NONE;
 		}
 
-		KBEShared_ptr<Network::Address> pIntAddr, pExtAddr;		// 内部和外部地址
-		char externalAddressEx[MAX_NAME + 1];					// 强制暴露给外部的公网地址, 详见配置中的externalAddressEx
+		KBEShared_ptr<Network::Address> pIntAddr, pExtAddr;		// Internal and external addresses
+		char externalAddressEx[MAX_NAME + 1];					// The public address forcibly exposed externally; see externalAddressEx in the configuration
 
 		int32 uid;
 		COMPONENT_ID cid;
@@ -66,7 +66,7 @@ public:
 		COMPONENT_TYPE componentType;
 		uint32 flags;
 
-		// 进程状态
+		// Process state
 		COMPONENT_STATE state;
 
 		float cpu;
@@ -80,7 +80,7 @@ public:
 
 	typedef std::vector<ComponentInfos> COMPONENTS;
 
-	/** 组件添加删除handler */
+	/** Component add/remove handler */
 	class ComponentsNotificationHandler
 	{
 	public:
@@ -117,18 +117,14 @@ public:
 
 	Components::COMPONENTS& getComponents(COMPONENT_TYPE componentType);
 
-	/** 
-		查找组件
-	*/
+	/** Find a component */
 	Components::ComponentInfos* findComponent(COMPONENT_TYPE componentType, int32 uid, COMPONENT_ID componentID);
 	Components::ComponentInfos* findComponent(COMPONENT_TYPE componentType, COMPONENT_ID componentID);
 	Components::ComponentInfos* findComponent(COMPONENT_ID componentID);
 	Components::ComponentInfos* findComponent(Network::Channel * pChannel);
 	Components::ComponentInfos* findComponent(Network::Address* pAddress);
 
-	/** 
-		通过进程id寻找本地组件
-	*/
+	/** Find a local component by process ID */
 	Components::ComponentInfos* findLocalComponent(uint32 pid);
 
 	int connectComponent(COMPONENT_TYPE componentType, int32 uid, COMPONENT_ID componentID, bool printlog = true);
@@ -139,29 +135,19 @@ public:
 	ORDER_LOG& getCellappGroupOrderLog(){ return _cellappGrouplOrderLog; }
 	ORDER_LOG& getLoginappGroupOrderLog(){ return _loginappGrouplOrderLog; }
 	
-	/** 
-		检查所有的组件， 防止有重复的uuid， 此时应该报错.
-	*/
+	/** Check all components to prevent duplicate UUIDs; an error should be reported in that case. */
 	bool checkComponents(int32 uid, COMPONENT_ID componentID, uint32 pid);
 
-	/** 
-		设置用于接收组件通知的处理器实例
-	*/
+	/** Set the handler instance used to receive component notifications */
 	void pHandler(ComponentsNotificationHandler* ph){ _pHandler = ph; };
 
-	/** 
-		检查某个组件端口是否有效.
-	*/
+	/** Check whether a component port is valid. */
 	bool updateComponentInfos(const Components::ComponentInfos* info);
 
-	/** 
-		是否是本地组件.
-	*/
+	/** Whether this is a local component. */
 	bool isLocalComponent(const Components::ComponentInfos* info);
 
-	/** 
-		是否本地组件是否在运行中.
-	*/
+	/** Whether the local component is running. */
 	const Components::ComponentInfos* lookupLocalComponentRunning(uint32 pid);
 
 	Components::ComponentInfos* getBaseappmgr();
@@ -175,14 +161,10 @@ public:
 	Network::Channel* getDbmgrChannel();
 	Network::Channel* getLoggerChannel();
 
-	/**
-		统计某个UID下的所有组件数量
-	*/
+	/** Count all components under a given UID */
 	size_t getGameSrvComponentsSize(int32 uid);
 
-	/** 
-		获取游戏服务端必要组件的注册数量。
-	*/
+	/** Get the number of registered components that a game server requires. */
 	size_t getGameSrvComponentsSize();
 
 	void componentID(COMPONENT_ID id){ componentID_ = id; }
@@ -224,8 +206,8 @@ private:
 
 	Network::NetworkInterface*				_pNetworkInterface;
 	
-	// 组件的全局启动次序log和组(相同的组件为一组， 如：所有baseapp为一个组)启动次序log
-	// 注意:中途有死掉的app组件这里log并不去做减操作, 从使用意图来看也没有必要做这个匹配。
+	// Global startup order log of components and groups (components of the same kind form a group, e.g. all baseapps form one group)
+	// Note: if an app component dies midway, this log is not decremented; judging by the intended use, such matching is unnecessary.
 	ORDER_LOG								_globalOrderLog;
 	ORDER_LOG								_baseappGrouplOrderLog;
 	ORDER_LOG								_cellappGrouplOrderLog;
@@ -233,10 +215,10 @@ private:
 
 	ComponentsNotificationHandler*			_pHandler;
 
-	// 本组件的类别
+	// This component's type
 	COMPONENT_TYPE							componentType_;
 
-	// 本组件的ID
+	// This component's ID
 	COMPONENT_ID							componentID_;	
 
 	uint8									state_;

@@ -15,7 +15,7 @@ namespace KBEConcurrency
 {
 
 /**
-	主线程处于空闲时触发
+	Triggered when the main thread becomes idle
 */
 inline void onStartMainThreadIdling()
 {
@@ -24,7 +24,7 @@ inline void onStartMainThreadIdling()
 }
 
 /**
-	主线程结束空闲开始繁忙时触发
+	Triggered when the main thread leaves idle and becomes busy
 */
 inline void onEndMainThreadIdling()
 {
@@ -33,8 +33,8 @@ inline void onEndMainThreadIdling()
 }
 
 /**
-	设置回调函数
-	当回调触发时通知他们
+	Set the callback function
+	Notify them when the callback fires
 */
 inline void setMainThreadIdleCallbacks(void (*pStartCallback)(), void (*pEndCallback)())
 {

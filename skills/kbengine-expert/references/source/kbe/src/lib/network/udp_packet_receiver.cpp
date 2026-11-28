@@ -146,7 +146,7 @@ bool UDPPacketReceiver::processRecv(UDPPacket* pReceiveWindow)
 //-------------------------------------------------------------------------------------
 Reason UDPPacketReceiver::processFilteredPacket(Channel* pChannel, Packet * pPacket)
 {
-	// 如果为None， 则可能是被过滤器过滤掉了(过滤器正在按照自己的规则组包解密)
+	// If it is None, it may have been filtered out by a filter (the filter is assembling and decrypting packets according to its own rules)
 	if(pPacket)
 	{
 		pChannel->addReceiveWindow(pPacket);
@@ -200,7 +200,7 @@ PacketReceiver::RecvState UDPPacketReceiver::checkSocketErrors(int len, bool exp
 			// exceptions is built into BaseApp::onClientNoSuchPort().
 			if (errno == ECONNREFUSED)
 			{
-				// 未实现
+				// Not implemented
 			}
 
 			this->dispatcher().errorReporter().reportException(

@@ -121,7 +121,7 @@ bool DBInterfaceRedis::attach(const char* databaseName)
 	
 	redisReply* pRedisReply = NULL;
 	
-	// 密码验证
+	// Password authentication
 	if(!ping(c))
 	{
 		pRedisReply = (redisReply*)redisCommand(c, fmt::format("auth {}", db_password_).c_str());  
@@ -152,7 +152,7 @@ bool DBInterfaceRedis::attach(const char* databaseName)
 		pRedisReply = NULL;
 	}
 	
-	// 选择数据库
+	// Select database
 	int db_index = atoi(db_name_);
 	if(db_index <= 0)
 	{
@@ -446,7 +446,7 @@ void DBInterfaceRedis::write_query_result_element(redisReply* pRedisReply, Memor
 {
 	if(pRedisReply->type == REDIS_REPLY_ARRAY)
 	{
-		// 不支持元素中包含数组
+		// Arrays inside elements are not supported
 		KBE_ASSERT(false);
 	}
 	else if(pRedisReply->type == REDIS_REPLY_INTEGER)

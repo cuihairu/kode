@@ -8,8 +8,8 @@ import sys
 
 class ExcelTool:
     """
-    简单的封装excel各种操作
-    系统要求， windows系统， 安装python2.6以及pywin32-214.win32-py2.6.exe, 以及ms office
+    Simple wrapper over various excel operations
+    System requirements: Windows, with python2.6 plus pywin32-214.win32-py2.6.exe and ms office installed
     """
     def __init__(self, fileName):
         #try:
@@ -40,7 +40,7 @@ class ExcelTool:
 
     def close(self, saveChanges = False):
         """
-        关闭excel应用
+        Close the excel application
         """
         
         if saveChanges:
@@ -50,19 +50,19 @@ class ExcelTool:
 
     def getSheetCount(self):
         """
-        获得工作表个数
+        Get the number of worksheets
         """
         return len(self.__workbook.worksheets)
 
     def getSheetNameByIndex(self, index):
         """
-        获得excel上指定索引位置上的表名称
+        Get the name of the sheet at the given index in the excel file
         """
         return self.__workbook.worksheets[index].title
 
     def getSheetByIndex(self, index):
         """
-        获得excel上指定索引位置上的表
+        Get the sheet at the given index in the excel file
         """
         try:
             return self.__workbook.worksheets[index]
@@ -81,7 +81,7 @@ class ExcelTool:
 
     def getRowCount(self, sheetIndex):
         """
-        获得一排有多少元素
+        Get how many elements a row has
         """
         ws = self.__workbook.worksheets[sheetIndex]
         return self.__getRowCountOnSheet(ws)
@@ -98,50 +98,50 @@ class ExcelTool:
 
     def getColCount(self, sheetIndex):
         """
-        获得一列有多少元素
+        Get how many elements a column has
         """
         return self.__workbook.worksheets[sheetIndex].max_row
         
     def getValue(self, sheet, row, col):
         """
-        获得某个工作表的某个位置上的值
+        Get the value at a position on a worksheet
         """
         return sheet.cell(row, col).value
 
     def getText(self, sheet, row, col):
         """
-        获得某个工作表的某个位置上的值
+        Get the value at a position on a worksheet
         """
         return str(sheet.cell(row, col).value)
 
     def getRowValues(self, sheet, row):
         """
-        整排
+        The whole row
         """
         cc = self.__getRowCountOnSheet(sheet)
         return [sheet.cell(row+1, i).value for i in range(1, cc + 1)]
 
     def getSheetRowIters(self, sheet, row):
         """
-        行迭代器
+        Row iterator
         """
         return sheet.Cells(1).CurrentRegion.Rows
 
     def getSheetColIters(self, sheet, col):
         """
-        列迭代器
+        Column iterator
         """
         return sheet.Cells(1).CurrentRegion.Columns
 
     def getColValues(self, sheet, col):
         """
-        整列
+        The whole column
         """
         rc = sheet.max_row
         return [sheet.cell(i, col+1).value for i in range(1, rc+1)]
 
 #---------------------------------------------------------------------
-#   使用例子
+#   usage example
 #---------------------------------------------------------------------
 def main():
     xbook = ExcelTool("test.xlsx")

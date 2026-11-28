@@ -32,7 +32,9 @@ class Channel;
 
 class Entity : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** 
+		Subclassing: fill some py operations into the derived class.
+	*/
 	BASE_SCRIPT_HREADER(Entity, ScriptObject)
 	ENTITY_HEADER(Entity)
 public:
@@ -40,34 +42,34 @@ public:
 		PyTypeObject* pyType = getScriptType(), bool isInitialised = true);
 	~Entity();
 
-	/** 
-		是否存储数据库 
+	/**
+		Whether it is stored in the database.
 	*/
 	INLINE bool hasDB() const;
 	INLINE void hasDB(bool has);
 
-	/** 
-		数据库关联ID
+	/**
+		Associated database ID.
 	*/
 	INLINE DBID dbid() const;
 	INLINE void dbid(uint16 dbInterfaceIndex, DBID id);
 	DECLARE_PY_GET_MOTHOD(pyGetDBID);
 
 	/**
-	数据库关联名称
+		Associated database name.
 	*/
 	INLINE uint16 dbInterfaceIndex() const;
 	DECLARE_PY_GET_MOTHOD(pyGetDBInterfaceName);
 
-	/** 
-		销毁cell部分的实体 
+	/**
+		Destroy the cell part of the entity.
 	*/
 	bool destroyCellEntity(void);
 
 	DECLARE_PY_MOTHOD_ARG0(pyDestroyCellEntity);
 	
-	/** 
-		脚本获取entityCall 
+	/**
+		Script obtains the entityCall
 	*/
 	DECLARE_PY_GET_MOTHOD(pyGetCellEntityCall);
 
@@ -75,8 +77,8 @@ public:
 
 	void cellEntityCall(EntityCall* entityCall);
 	
-	/** 
-		脚本获取entityCall 
+	/**
+		Script obtains the entityCall
 	*/
 	DECLARE_PY_GET_MOTHOD(pyGetClientEntityCall);
 
@@ -85,12 +87,12 @@ public:
 	void clientEntityCall(EntityCall* entityCall);
 
 	/**
-		是否创建过space
+		Whether a space has been created.
 	*/
 	INLINE bool isCreatedSpace();
 
-	/** 
-		cellData部分 
+	/**
+		The cellData part.
 	*/
 	bool installCellDataAttr(PyObject* dictData = NULL, bool installpy = true);
 
@@ -107,209 +109,209 @@ public:
 	INLINE bool creatingCell(void) const;
 
 	/**
-		请求cell部分将entity的celldata更新一份过来
+		Ask the cell part to send over an updated copy of the entity's celldata.
 	*/
 	void reqBackupCellData();
 	
-	/** 
-		写备份信息到流
+	/**
+		Write backup data to the stream.
 	*/
 	void writeBackupData(MemoryStream* s);
 	void onBackup();
 
-	/** 
-		写存档信息到流
+	/**
+		Write archive data to the stream.
 	*/
 	void writeArchiveData(MemoryStream* s);
 
-	/** 
-		将要保存到数据库之前的通知 
+	/**
+		Notification before saving to the database.
 	*/
 	void onWriteToDB();
 	void onCellWriteToDBCompleted(CALLBACK_ID callbackID, int8 shouldAutoLoad, int dbInterfaceIndex);
 	void onWriteToDBCallback(ENTITY_ID eid, DBID entityDBID, uint16 dbInterfaceIndex,
 		CALLBACK_ID callbackID, int8 shouldAutoLoad, bool success);
 
-	/** 网络接口
-		entity第一次写数据库由dbmgr返回的dbid
+	/** Network interface.
+		the dbid returned by dbmgr when the entity first writes to the database.
 	*/
 	void onGetDBID(Network::Channel* pChannel, DBID dbid);
 
-	/** 
-		创建cell失败回调 
+	/**
+		Callback for cell creation failure.
 	*/
 	void onCreateCellFailure(void);
 
-	/** 
-		创建cell成功回调 
+	/**
+		Callback for cell creation success.
 	*/
 	void onGetCell(Network::Channel* pChannel, COMPONENT_ID componentID);
 
-	/** 
-		丢失cell了的通知 
+	/**
+		Notification that the cell was lost.
 	*/
 	void onLoseCell(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 
-		当cellapp意外终止后， baseapp如果能找到合适的cellapp则将其恢复后
-		会调用此方法
+	/**
+		If a cellapp terminates unexpectedly, this method is called after baseapp
+		finds a suitable cellapp and restores the entity there.
 	*/
 	void onRestore();
 
-	/** 
-		备份cell数据
+	/**
+		Back up cell data.
 	*/
 	void onBackupCellData(Network::Channel* pChannel, MemoryStream& s);
 
-	/** 
-		客户端丢失 
+	/**
+		Client is lost.
 	*/
 	void onClientDeath();
 
-	/** 网络接口
-		远程呼叫本entity的方法 
+	/** Network interface.
+		Remotely call a method on this entity.
 	*/
 	void onRemoteMethodCall(Network::Channel* pChannel, MemoryStream& s);
 
 	/** 
-		销毁这个entity 
+		Destroy this entity
 	*/
 	void onDestroy(bool callScript);
 
 	/**
-		销毁base内部通知
+		Internal notification of base destruction.
 	*/
 	void onDestroyEntity(bool deleteFromDB, bool writeToDB);
 
-	/** 
-		为一个baseEntity在指定的cell上创建一个cellEntity 
+	/**
+		Create a cellEntity for a baseEntity on the given cell
 	*/
 	DECLARE_PY_MOTHOD_ARG1(createCellEntity, PyObject_ptr);
 	
-	/** 
-		为一个baseEntity在指定的cell上还原一个cellEntity 
+	/**
+		Restore a cellEntity for a baseEntity on the specified cell.
 	*/
 	void restoreCell(EntityCallAbstract* cellEntityCall);
 	INLINE bool inRestore();
 
-	/** 
-		创建一个cellEntity在一个新的space上 
+	/**
+		Create a cellEntity in a new space.
 	*/
 	DECLARE_PY_MOTHOD_ARG1(createCellEntityInNewSpace, PyObject_ptr);
 
-	/** 网络接口
-		客户端直接发送消息给cell实体
+	/** Network interface.
+		A client sends a message directly to the cell entity.
 	*/
 	void forwardEntityMessageToCellappFromClient(Network::Channel* pChannel, MemoryStream& s);
 	
 	/**
-		发送消息到cellapp上
+		Send a message to the cellapp.
 	*/
 	void sendToCellapp(Network::Bundle* pBundle);
 	void sendToCellapp(Network::Channel* pChannel, Network::Bundle* pBundle);
 
 	/**
-		传送回调
+		Teleport callbacks.
 	*/
 	void onTeleportCB(Network::Channel* pChannel, SPACE_ID spaceID, bool fromCellTeleport);  
 	void onTeleportFailure();  
 	void onTeleportSuccess(SPACE_ID spaceID);
 
-	/** 网络接口
-		entity请求迁移到另一个cellapp上的过程开始和结束。
+	/** Network interface.
+		Start and end of an entity's migration to another cellapp.
 	*/
 	void onMigrationCellappStart(Network::Channel* pChannel, COMPONENT_ID sourceCellAppID, COMPONENT_ID targetCellAppID);
 	void onMigrationCellappEnd(Network::Channel* pChannel, COMPONENT_ID sourceCellAppID, COMPONENT_ID targetCellAppID);
 	void onMigrationCellappOver(COMPONENT_ID targetCellAppID);
 	
 	/**
-		设置获取是否自动存档
+		Get or set whether auto-archiving is enabled.
 	*/
 	INLINE int8 shouldAutoArchive() const;
 	INLINE void shouldAutoArchive(int8 v);
 	DECLARE_PY_GETSET_MOTHOD(pyGetShouldAutoArchive, pySetShouldAutoArchive);
 
 	/**
-		设置获取是否自动备份
+		Get or set whether auto-backup is enabled.
 	*/
 	INLINE int8 shouldAutoBackup() const;
 	INLINE void shouldAutoBackup(int8 v);
 	DECLARE_PY_GETSET_MOTHOD(pyGetShouldAutoBackup, pySetShouldAutoBackup);
 
 	/**
-		cellapp宕了
+		The cellapp crashed.
 	*/
 	void onCellAppDeath();
 
-	/** 
-		转发消息完成 
+	/**
+		Forwarded messages are complete.
 	*/
 	void onBufferedForwardToCellappMessagesOver();
 	void onBufferedForwardToClientMessagesOver();
 	
 	INLINE BaseMessagesForwardClientHandler* pBufferedSendToClientMessages();
 	
-	/** 
-		设置实体持久化数据是否已脏，脏了会自动存档 
+	/**
+		Mark whether the entity's persistent data is dirty; if dirty, it is auto-archived.
 	*/
 	INLINE void setDirty(uint32* digest = NULL);
 	INLINE bool isDirty() const;
 	
 protected:
 	/** 
-		定义属性数据被改变了 
+		Called when defined property data has changed
 	*/
 	void onDefDataChanged(EntityComponent* pEntityComponent, const PropertyDescription* propertyDescription,
 			PyObject* pyData);
 
 	/**
-		从db擦除在线log
+		Erase the online log from the database.
 	*/
 	void eraseEntityLog();
 
 protected:
-	// 这个entity的客户端entityCall cellapp entityCall
+	// This entity's client entityCall and cellapp entityCall.
 	EntityCall*								clientEntityCall_;
 	EntityCall*								cellEntityCall_;
 
-	// entity创建后，在cell部分未创建时，将一些cell属性数据保存在这里
+	// After the entity is created but before the cell part exists, some cell property data is kept here.
 	PyObject*								cellDataDict_;
 
-	// 是否是存储到数据库中的entity
+	// Whether this entity is stored in the database.
 	bool									hasDB_;
 	DBID									DBID_;
 
-	// 是否正在获取celldata中
+	// Whether celldata is currently being fetched.
 	bool									isGetingCellData_;
 
-	// 是否正在存档中
+	// Whether archiving is currently in progress.
 	bool									isArchiveing_;
 
-	// 是否进行自动存档 <= 0为false, 1为true, KBE_NEXT_ONLY为执行一次后自动为false
+	// Whether to auto-archive: <= 0 is false, 1 is true, KBE_NEXT_ONLY runs once then reverts to false.
 	int8									shouldAutoArchive_;
 	
-	// 是否进行自动备份 <= 0为false, 1为true, KBE_NEXT_ONLY为执行一次后自动为false
+	// Whether to auto-back up: <= 0 is false, 1 is true, KBE_NEXT_ONLY runs once then reverts to false.
 	int8									shouldAutoBackup_;
 
-	// 是否正在创建cell中
+	// Whether a cell is currently being created.
 	bool									creatingCell_;
 
-	// 是否已经创建了一个space
+	// Whether a space has already been created.
 	bool									createdSpace_;
 
-	// 是否正在恢复
+	// Whether restoration is currently in progress.
 	bool									inRestore_;
 	
-	// 如果此时实体还没有被设置为ENTITY_FLAGS_TELEPORT_START,  说明onMigrationCellappArrived包优先于
-	// onMigrationCellappStart到达(某些压力所致的情况下会导致实体跨进程跳转时（由cell1跳转到cell2），
-	// 跳转前所产生的包会比cell2的enterSpace包慢到达)，因此发生这种情况时需要将cell2的包先缓存
-	// 等cell1的包到达后执行完毕再执行cell2的包
+	// If the entity has not yet been marked ENTITY_FLAGS_TELEPORT_START, the onMigrationCellappArrived packet
+	// arrived before onMigrationCellappStart (under some load, when the entity hops across processes from cell1 to cell2,
+	// a packet produced before the hop can arrive later than cell2's enterSpace packet). In this case, buffer cell2's
+	// packet first and only process it after cell1's packet has arrived and been handled.
 	BaseMessagesForwardClientHandler*		pBufferedSendToClientMessages_;
 	
-	// 需要持久化的数据是否变脏（内存sha1），如果没有变脏不需要持久化
+	// Whether the data to persist is dirty (in-memory sha1); if not dirty, persistence is unnecessary.
 	uint32									persistentDigest_[5];
 
-	// 如果这个实体已经写到数据库，那么这个属性就是对应的数据库接口的索引
+	// If this entity has already been written to the database, this attribute is the index of the corresponding database interface.
 	uint16									dbInterfaceIndex_;
 };
 

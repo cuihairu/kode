@@ -18,7 +18,7 @@ public:
 	virtual ~ScriptStdOutErr();
 
 	/** 
-		安装和卸载这个模块 
+		Install and uninstall this module 
 	*/
 	bool install(void);
 	bool uninstall(void);

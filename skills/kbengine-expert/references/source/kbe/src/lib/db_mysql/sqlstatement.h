@@ -38,7 +38,7 @@ public:
 
 	virtual bool query(DBInterface* pdbi = NULL)
 	{
-		// 没有数据更新
+		// No data update
 		if(sqlstr_ == "")
 			return true;
 
@@ -127,7 +127,7 @@ public:
 
 	virtual bool query(DBInterface* pdbi = NULL)
 	{
-		// 没有数据更新
+		// No data update
 		if(sqlstr_ == "")
 			return true;
 
@@ -210,7 +210,7 @@ public:
 
 		// select id,xxx from tbl_SpawnPoint where id=123;
 		sqlstr_ = "select id,";
-		// 无论哪种情况都查询出ID字段
+		// Query the ID field in either case
 		sqlstr1_ += " from " ENTITY_TABLE_PERFIX "_";
 		sqlstr1_ += tableName;
 		

@@ -40,7 +40,7 @@ class PropertyDescription;
 
 class ClientEntityComponent : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass to fill in some Python operations in the derived class */
 	INSTANCE_SCRIPT_HREADER(ClientEntityComponent, ScriptObject)
 public:
 	ClientEntityComponent(PropertyDescription* pComponentPropertyDescription, ClientEntity* pClientEntity);
@@ -50,12 +50,12 @@ public:
 	ScriptDefModule* pComponentScriptDefModule();
 
 	/**
-		脚本请求获取属性或者方法
+		Script requests an attribute or method
 	*/
 	PyObject* onScriptGetAttribute(PyObject* attr);
 
 	/**
-		获得对象的描述
+		Get the object's description
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();
@@ -70,20 +70,20 @@ protected:
 
 class ClientEntity : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass to fill in some Python operations in the derived class */
 	INSTANCE_SCRIPT_HREADER(ClientEntity, ScriptObject)
 public:
 	ClientEntity(ENTITY_ID srcEntityID, ENTITY_ID clientEntityID);
 	
 	~ClientEntity();
 	
-	/** 
-		脚本请求获取属性或者方法 
+	/**
+		Script requests an attribute or method
 	*/
 	PyObject* onScriptGetAttribute(PyObject* attr);						
 			
-	/** 
-		获得对象的描述 
+	/**
+		Get the object's description
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();

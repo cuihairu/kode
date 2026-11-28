@@ -9,7 +9,7 @@
 
 namespace KBEngine{ namespace script{
 
-/** python map操作所需要的方法表 */
+/** Method table required for python map operations */
 PyMappingMethods Map::mappingMethods =
 {
 	(lenfunc)Map::mp_length,					// mp_length
@@ -17,7 +17,7 @@ PyMappingMethods Map::mappingMethods =
 	(objobjargproc)Map::mp_ass_subscript		// mp_ass_subscript
 };
 
-// 参考 objects/dictobject.c
+// See objects/dictobject.c
 // Hack to implement "key in dict"
 PySequenceMethods Map::mappingSequenceMethods = 
 {

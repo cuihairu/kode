@@ -16,7 +16,7 @@ class PyUrl
 {						
 public:	
 	/** 
-		初始化
+		Initialize
 	*/
 	static bool initialize(Script* pScript);
 	static void finalise(void);
@@ -26,7 +26,7 @@ public:
 	static void onHttpCallback(bool success, const Network::Http::Request& pRequest, const std::string& data);
 
 private:
-	static bool	isInit; // 是否已经被初始化
+	static bool	isInit; // Whether it has already been initialized
 	static std::map<PyObject*, PyObjectPtr> pyCallbacks;
 
 };

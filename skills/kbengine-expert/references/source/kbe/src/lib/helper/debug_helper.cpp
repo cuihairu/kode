@@ -503,10 +503,10 @@ void DebugHelper::sync()
 		return;
 	}
 
-	// 将子线程日志放入bufferedLogPackets_
+	// Put the child-thread logs into bufferedLogPackets_
 	while (childThreadBufferedLogPackets_.size() > 0)
 	{
-		// 从主对象池取出一个对象，将子线程中对象vector内存交换进去
+		// Take an object from the main object pool and swap the child thread's object vector memory into it
 		MemoryStream* pMemoryStream = childThreadBufferedLogPackets_.front();
 		childThreadBufferedLogPackets_.pop();
 
@@ -517,17 +517,17 @@ void DebugHelper::sync()
 		pBundle->finiCurrPacket();
 		pBundle->newPacket();
 
-		// 将他们的内存交换进去
+		// Swap their memory in
 		pBundle->pCurrPacket()->swap(*pMemoryStream);
 		pBundle->currMsgLength(pBundle->currMsgLength() + pBundle->pCurrPacket()->length());
 
-		// 将所有对象交还给对象池
+		// Return all objects to the object pool
 		memoryStreamPool_.reclaimObject(pMemoryStream);
 	}
 
 	if (Network::Address::NONE == loggerAddr_)
 	{
-		// 如果超过300秒没有找到logger，那么强制清理内存
+		// If no logger is found within 300 seconds, force a memory cleanup
 		if (timestamp() - loseLoggerTime_ > uint64(300 * stampsPerSecond()))
 		{
 			clearBufferedLog();
@@ -605,7 +605,7 @@ void DebugHelper::sync()
 		--hasBufferedLogPackets_;
 	}
 
-	// 这里需要延时发送，否则在发送过程中产生错误，导致日志输出会出现死锁
+	// Sending must be deferred here; otherwise errors during sending deadlock the log output
 	if(bundles.size() > 0 && !pLoggerChannel->sending())
 		pLoggerChannel->delayedSend();
 
@@ -778,10 +778,10 @@ void DebugHelper::printBufferedLogs()
 	KBE_LOG4CXX_PRINT(g_logger, std::string("The following logs sent to logger failed:\n"));
 #endif
 
-	// 将子线程日志放入bufferedLogPackets_
+	// Put the child-thread logs into bufferedLogPackets_
 	while (childThreadBufferedLogPackets_.size() > 0)
 	{
-		// 从主对象池取出一个对象，将子线程中对象vector内存交换进去
+		// Take an object from the main object pool and swap the child thread's object vector memory into it
 		MemoryStream* pMemoryStream = childThreadBufferedLogPackets_.front();
 		childThreadBufferedLogPackets_.pop();
 
@@ -792,11 +792,11 @@ void DebugHelper::printBufferedLogs()
 		pBundle->finiCurrPacket();
 		pBundle->newPacket();
 
-		// 将他们的内存交换进去
+		// Swap their memory in
 		pBundle->pCurrPacket()->swap(*pMemoryStream);
 		pBundle->currMsgLength(pBundle->currMsgLength() + pBundle->pCurrPacket()->length());
 
-		// 将所有对象交还给对象池
+		// Return all objects to the object pool
 		memoryStreamPool_.reclaimObject(pMemoryStream);
 	}
 
@@ -996,7 +996,7 @@ void DebugHelper::script_info_msg(const std::string& s)
 
 	onMessage(KBELOG_TYPE_MAPPING(scriptMsgType_), s.c_str(), (uint32)s.size());
 
-	// 如果是用户手动设置的也输出为错误信息
+	// User-set values are printed as error messages too
 	if(log4cxx::ScriptLevel::SCRIPT_ERR == scriptMsgType_)
 	{
 		set_errorcolor();

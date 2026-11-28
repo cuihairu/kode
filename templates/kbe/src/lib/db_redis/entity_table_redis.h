@@ -15,7 +15,7 @@ class ScriptDefModule;
 class EntityTableRedis;
 
 /*
-	维护entity在数据库表中的一个字段
+	Maintains one field of the entity's database table
 */
 class EntityTableItemRedisBase : public EntityTableItem
 {
@@ -33,33 +33,33 @@ public:
 	uint8 type() const{ return TABLE_ITEM_TYPE_UNKONWN; }
 
 	/**
-		初始化
+		Initializes
 	*/
 	virtual bool initialize(const PropertyDescription* pPropertyDescription, 
 		const DataType* pDataType, std::string name);
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL) = 0;
 
 	/**
-		更新数据
+		Updates data
 	*/
 	virtual bool writeItem(DBInterface* pdbi, DBID dbid, MemoryStream* s, ScriptDefModule* pModule){ return true; }
 
 	/**
-		查询表
+		Queries the table
 	*/
 	virtual bool queryTable(DBInterface* pdbi, DBID dbid, MemoryStream* s, ScriptDefModule* pModule){ return true; }
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	virtual void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID){};
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context) = 0;
 	virtual void getReadSqlItem(redis::DBContext& context) = 0;
@@ -87,17 +87,17 @@ public:
 	uint8 type() const{ return TABLE_ITEM_TYPE_DIGIT; }
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -119,17 +119,17 @@ public:
 	uint8 type() const{ return TABLE_ITEM_TYPE_STRING; }
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -149,17 +149,17 @@ public:
 	uint8 type() const{ return TABLE_ITEM_TYPE_UNICODE; }
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -179,17 +179,17 @@ public:
 	uint8 type() const{ return TABLE_ITEM_TYPE_PYTHON; }
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -209,17 +209,17 @@ public:
 	uint8 type() const{ return TABLE_ITEM_TYPE_BLOB; }
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -241,17 +241,17 @@ public:
 	virtual bool isSameKey(std::string key);
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -282,17 +282,17 @@ public:
 	virtual bool isSameKey(std::string key);
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -323,17 +323,17 @@ public:
 	virtual bool isSameKey(std::string key);
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -362,17 +362,17 @@ public:
 	uint8 type() const{ return TABLE_ITEM_TYPE_ENTITYCALL; }
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -393,7 +393,7 @@ public:
 	virtual bool isSameKey(std::string key);
 
 	/**
-		初始化
+		Initializes
 	*/
 	virtual bool initialize(const PropertyDescription* pPropertyDescription, 
 		const DataType* pDataType, std::string name);
@@ -401,17 +401,17 @@ public:
 	uint8 type() const{ return TABLE_ITEM_TYPE_FIXEDARRAY; }
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -440,23 +440,23 @@ public:
 	virtual bool isSameKey(std::string key);
 
 	/**
-		初始化
+		Initializes
 	*/
 	virtual bool initialize(const PropertyDescription* pPropertyDescription, 
 		const DataType* pDataType, std::string name);
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi, void* pData = NULL);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);
@@ -464,12 +464,12 @@ public:
 	virtual void init_db_item_name(const char* exstrFlag = "");
 
 protected:
-	EntityTableItemRedis_FIXED_DICT::FIXEDDICT_KEYTYPES			keyTypes_;		// 这个固定字典里的各个key的类型
+	EntityTableItemRedis_FIXED_DICT::FIXEDDICT_KEYTYPES			keyTypes_;		// The type of each key in this fixed dictionary
 };
 
 
 /*
-	维护entity在数据库中的表
+	Maintains the entity's table in the database
 */
 class EntityTableRedis : public EntityTable
 {
@@ -478,55 +478,55 @@ public:
 	virtual ~EntityTableRedis();
 	
 	/**
-		初始化
+		Initializes
 	*/
 	virtual bool initialize(ScriptDefModule* sm, std::string name);
 
 	/**
-		同步entity表到数据库中
+		Synchronizes the entity table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 
 	/**
-		同步表索引
+		Synchronizes the table indexes
 	*/
 	virtual bool syncIndexToDB(DBInterface* pdbi);
 
 	/** 
-		创建一个表item
+		Creates a table item
 	*/
 	virtual EntityTableItem* createItem(std::string type, std::string defaultVal);
 
 	DBID writeTable(DBInterface* pdbi, DBID dbid, int8 shouldAutoLoad, MemoryStream* s, ScriptDefModule* pModule);
 
 	/**
-		从数据库删除entity
+		Deletes an entity from the database
 	*/
 	bool removeEntity(DBInterface* pdbi, DBID dbid, ScriptDefModule* pModule);
 
 	/**
-		获取所有的数据放到流中
+		Gets all data into a stream
 	*/
 	virtual bool queryTable(DBInterface* pdbi, DBID dbid, MemoryStream* s, ScriptDefModule* pModule);
 
 	/**
-		设置是否自动加载
+		Sets whether to auto-load
 	*/
 	virtual void entityShouldAutoLoad(DBInterface* pdbi, DBID dbid, bool shouldAutoLoad);
 
 	/**
-		查询自动加载的实体
+		Queries auto-loaded entities
 	*/
 	virtual void queryAutoLoadEntities(DBInterface* pdbi, ScriptDefModule* pModule, 
 		ENTITY_ID start, ENTITY_ID end, std::vector<DBID>& outs);
 
 	/**
-		获取某个表所有的数据放到流中
+		Gets all data from a table into a stream
 	*/
 	void addToStream(MemoryStream* s, redis::DBContext& context, DBID resultDBID);
 
 	/**
-		获取需要存储的表名， 字段名和转换为sql存储时的字符串值
+		Gets the table name, field names, and the string values to use when converting for SQL storage
 	*/
 	virtual void getWriteSqlItem(DBInterface* pdbi, MemoryStream* s, redis::DBContext& context);
 	virtual void getReadSqlItem(redis::DBContext& context);

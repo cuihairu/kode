@@ -2,9 +2,7 @@
 #
 import xlsxtool
 def funcPos2D(mapDict, dctData, chilidDict, data):
-	"""
-	返回int数据
-	"""
+	""" Returns int data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ()
 
@@ -13,9 +11,7 @@ def funcPos2D(mapDict, dctData, chilidDict, data):
 	return (int(data.split(",")[0]), 0, int(data.split(",")[1]))
 
 def funcInt(mapDict, dctData, chilidDict, data):
-	"""
-	返回int数据
-	"""
+	""" Returns int data """
 	try:
 		v = eval(data)
 	except:
@@ -29,18 +25,14 @@ def funcInt(mapDict, dctData, chilidDict, data):
 	return v
 
 def funcFloat(mapDict, dctData, chilidDict, data):
-	"""
-	返回float数据
-	"""
+	""" Returns float data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return 0.0
 
 	return float(data)
 
 def funcStr(mapDict, dctData, chilidDict, data):
-	"""
-	返回字符串数据
-	"""
+	""" Returns string data """
 	if data is None:
 		return ""
 
@@ -52,17 +44,13 @@ def funcStr(mapDict, dctData, chilidDict, data):
 		return str(data)
 
 def funcEval(mapDict, dctData, chilidDict, data):
-	"""
-	返回eval数据
-	"""
+	""" Returns eval data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ""
 	return eval(data)
 
 def funcTupleInt(mapDict, dctData, chilidDict, data):
-	"""
-	返回tuple数据
-	"""
+	""" Returns tuple data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ()
 
@@ -71,9 +59,7 @@ def funcTupleInt(mapDict, dctData, chilidDict, data):
 	return tuple([int(e) for e in data.split(",") if len(e) > 0])
 
 def funcTupleFloat(mapDict, dctData, chilidDict, data):
-	"""
-	返回tuple数据
-	"""
+	""" Returns tuple data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ()
 
@@ -82,10 +68,7 @@ def funcTupleFloat(mapDict, dctData, chilidDict, data):
 	return tuple([float(e) for e in data.split(",") if len(e) > 0])
 	
 def funcDict(mapDict, dctData, chilidDict, data):
-	"""
-	返回dict数据
-	"xx:1'2'3;fff:2'3'4"
-	"""
+	""" Returns dict data "xx:1'2'3;fff:2'3'4" """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ''
 	
@@ -102,9 +85,7 @@ def funcDict(mapDict, dctData, chilidDict, data):
 	return dict1
 
 def funcTupleStr(mapDict, dctData, chilidDict, data):
-	"""
-	返回tuple数据
-	"""
+	""" Returns tuple data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ()
 
@@ -112,9 +93,7 @@ def funcTupleStr(mapDict, dctData, chilidDict, data):
 	return tuple([e for e in data.split(",") if len(e) > 0])
 
 def funcTupleEval(mapDict, dctData, chilidDict, data):
-	"""
-	返回tuple数据
-	"""
+	""" Returns tuple data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ()
 
@@ -122,9 +101,7 @@ def funcTupleEval(mapDict, dctData, chilidDict, data):
 	return tuple([eval(e) for e in data.split(",") if len(e) > 0])
 
 def funcTupleEvalMD(mapDict, dctData, chilidDict, data):
-	"""
-	返回tuple数据 使用代对表
-	"""
+	""" Returns tuple data using a mapping table """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ()
 	
@@ -136,10 +113,7 @@ def funcTupleEvalMD(mapDict, dctData, chilidDict, data):
 		return ()
 	
 def funcTupleEval1(mapDict, dctData, chilidDict, data):
-	"""
-	返回tuple数据
-	1'100/2'100/3'54
-	"""
+	""" Returns tuple data 1'100/2'100/3'54 """
 	if data is None or (type(data) == str and len(data) == 0):
 		return ()
 
@@ -155,51 +129,40 @@ def funcTupleEval1(mapDict, dctData, chilidDict, data):
 	return tuple(ret)
 	
 def funcBool(mapDict, dctData, chilidDict, data):
-	"""
-	返回布尔值
-	"""
+	""" Returns a boolean """
 	if data is None or (type(data) == str and len(data) == 0):
 		return False
 	return int(data) > 0
 
 def funcNotBool(mapDict, dctData, chilidDict, data):
-	"""
-	返回取反的布尔值
-	"""
+	""" Returns the inverted boolean """
 	return not funcBool(mapDict, dctData, chilidDict, data)
 
 def funcNull(mapDict, dctData, chilidDict, data):
-	"""
-	什么也不做 直接返回
-	"""
+	""" Do nothing, return as-is """
 	return data
 
 def funcZipFloat(mapDict, dctData, chilidDict, data):
-	"""
-	返回float数据
-	"""
+	""" Returns float data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return 0
 
 	return int(float(data) * 10000)
 
 def funcUNZipFloat(mapDict, dctData, chilidDict, data):
-	"""
-	返回float数据
-	"""
+	""" Returns float data """
 	if data is None or (type(data) == str and len(data) == 0):
 		return 0.0
 
 	return int(data) / 10000.0
 	
 def funcFlags(mapDict, dctData, chilidDict, data):
-	"""
-	返回标记组合数据
-	比如： 想在excel上配置标记组合
-	近程攻击:0x00000001
-	远程攻击:0x00000002
-	暴击:0x00000004
-	用此函数可以输出多个标记组成一个uint32的数字
+	""" Returns combined flag data
+	For example: to configure flag combinations in excel:
+	Melee attack:0x00000001
+	Ranged attack:0x00000002
+	Critical hit:0x00000004
+	This function combines multiple flags into one uint32 number
 	"""
 	val = 0
 	for x in data.split(","):

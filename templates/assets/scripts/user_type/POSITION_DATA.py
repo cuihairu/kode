@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# types.xml <implementedBy>POSITION_DATA.position_inst</implementedBy> 的实现模块。
+# Implementation module for types.xml <implementedBy>POSITION_DATA.position_inst</implementedBy>.
 from KBEDebug import *
 
 
@@ -14,7 +14,7 @@ class position(object):
 		for axis in value:
 			stream.writeFloat32(axis)
 
-	# 引擎 FIXED_DICT implementedBy 契约(datatype.cpp:2383-2397),同 SKILL_SLOT。
+	# Engine FIXED_DICT implementedBy contract (datatype.cpp:2383-2397), same as SKILL_SLOT.
 	def createObjFromDict(self, dictData):
 		inst = position()
 		inst._dict = {"x": dictData.get("x", 0.0), "y": dictData.get("y", 0.0), "z": dictData.get("z", 0.0)}

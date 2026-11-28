@@ -22,75 +22,75 @@ char _g_state_str[][256] = {
 };
 
 /*
-	格式: echo "\033[字背景颜色;字体颜色m字符串\033[0m" 
+	Format: echo "\033[background color; foreground color m string\033[0m" 
 
-	例如: 
+	For example: 
 	echo "\033[41;36m something here \033[0m"  
 
-	其中41的位置代表底色, 36的位置是代表字的颜色 
+	Here 41 is the background color and 36 is the text color 
 
 
-	那些ascii code 是对颜色调用的始末.  
-	\033[ ; m …… \033[0m  
+	Those ascii codes delimit a color call.  
+	\033[ ; m ...... \033[0m  
 
 
 
-	字背景颜色范围:40----49 
-	40:黑 
-	41:深红 
-	42:绿 
-	43:黄色 
-	44:蓝色 
-	45:紫色 
-	46:深绿 
-	47:白色 
+	Background color range: 40----49 
+	40: black 
+	41: dark red 
+	42: green 
+	43: yellow 
+	44: blue 
+	45: purple 
+	46: dark green 
+	47: white 
 
-	字颜色:30-----------39 
-	30:黑 
-	31:红 
-	32:绿 
-	33:黄 
-	34:蓝色 
-	35:紫色 
-	36:深绿 
-	37:白色 
+	Text color: 30-----------39 
+	30: black 
+	31: red 
+	32: green 
+	33: yellow 
+	34: blue 
+	35: purple 
+	36: dark green 
+	37: white 
 
-	\33[0m 关闭所有属性  
-	\33[1m 设置高亮度  
-	\33[4m 下划线  
-	\33[5m 闪烁  
-	\33[7m 反显  
-	\33[8m 消隐  
-	\33[30m -- \33[37m 设置前景色  
-	\33[40m -- \33[47m 设置背景色  
-	\33[nA 光标上移n行  
-	\33[nB 光标下移n行  
-	\33[nC 光标右移n行  
-	\33[nD 光标左移n行  
-	\33[y;xH设置光标位置  
-	\33[2J 清屏  
-	\33[K 清除从光标到行尾的内容  
-	\33[s 保存光标位置  
-	\33[u 恢复光标位置  
-	\33[?25l 隐藏光标  
-	\33[?25h 显示光标  
+	\33[0m turn off all attributes  
+	\33[1m set high intensity  
+	\33[4m underline  
+	\33[5m blink  
+	\33[7m reverse video  
+	\33[8m conceal  
+	\33[30m -- \33[37m set foreground color  
+	\33[40m -- \33[47m set background color  
+	\33[nA move cursor up n lines  
+	\33[nB move cursor down n lines  
+	\33[nC move cursor right n columns  
+	\33[nD move cursor left n columns  
+	\33[y;xH set cursor position  
+	\33[2J clear screen  
+	\33[K clear from cursor to end of line  
+	\33[s save cursor position  
+	\33[u restore cursor position  
+	\33[?25l hide cursor  
+	\33[?25h show cursor  
 
-	使用格式能更复杂： 
+	The format can be more complex: 
 	^[[..m;..m;..m;..m
-	例如： \033[2;7;1m高亮\033[2;7;0m
+	For example: \033[2;7;1mhighlight\033[2;7;0m
 */
 
-#define TELNET_CMD_LEFT							"\033[D"			// 左
-#define TELNET_CMD_RIGHT						"\033[C"			// 右
-#define TELNET_CMD_UP							"\033[A"			// 上
-#define TELNET_CMD_DOWN							"\033[B"			// 下
-#define TELNET_CMD_HOME							"\033[1~"			// 移到行首
-#define TELNET_CMD_END							"\033[4~"			// 移到行尾
+#define TELNET_CMD_LEFT							"\033[D"			// Left
+#define TELNET_CMD_RIGHT						"\033[C"			// Right
+#define TELNET_CMD_UP							"\033[A"			// Up
+#define TELNET_CMD_DOWN							"\033[B"			// Down
+#define TELNET_CMD_HOME							"\033[1~"			// Move to start of line
+#define TELNET_CMD_END							"\033[4~"			// Move to end of line
 
-#define TELNET_CMD_DEL							"\033[K"			// 删除字符
-#define TELNET_CMD_NEWLINE						"\r\n"				// 新行
-#define TELNET_CMD_MOVE_FOCUS_LEFT_MAX			"\33[9999999999D"	// 左移光标到最前面
-#define TELNET_CMD_MOVE_FOCUS_RIGHT_MAX			"\33[9999999999C"	// 右移光标到最后面
+#define TELNET_CMD_DEL							"\033[K"			// Delete character
+#define TELNET_CMD_NEWLINE						"\r\n"				// New line
+#define TELNET_CMD_MOVE_FOCUS_LEFT_MAX			"\33[9999999999D"	// Move the cursor to the very front
+#define TELNET_CMD_MOVE_FOCUS_RIGHT_MAX			"\33[9999999999C"	// Move the cursor to the very end
 
 #define IAC_TERMIAL_TYPE_ANSI					"ANSI"
 #define IAC_TERMIAL_TYPE_VT100					"VT100"
@@ -102,17 +102,17 @@ const int TERMINAL_ANSI							= 1;
 const int TERMINAL_VT100						= 2;
 const int TERMINAL_XTERM						= 3;
 
-//telnet协议
-const unsigned char IAC							= 255;					//数据字节255
-const unsigned char DONT						= 254;					//选项协商，发送方想让接收端去禁止选项
-const unsigned char DO							= 253;					//选项协商,发送方想叫接收端激活选项
-const unsigned char WONT						= 252;					//选项协商,发送方本身想禁止选项
-const unsigned char WILL						= 251;					//选项协商,发送方本身将激活选项
-const unsigned char SB							= 250;					//子选项开始
-const unsigned char SE							= 240;					//子选项结束
-const unsigned char ECHO						= 1;					//回显
-const unsigned char SUPPRESS_GO_AHEAD			= 3;					//抑制继续进行
-const unsigned char TT							= 24;					//终端类型
+//telnet protocol
+const unsigned char IAC							= 255;					//data byte 255
+const unsigned char DONT						= 254;					//Option negotiation: the sender wants the receiver to disable an option
+const unsigned char DO							= 253;					//Option negotiation: the sender asks the receiver to enable an option
+const unsigned char WONT						= 252;					//Option negotiation: the sender itself wants to disable an option
+const unsigned char WILL						= 251;					//Option negotiation: the sender itself will enable an option
+const unsigned char SB							= 250;					//Sub-option start
+const unsigned char SE							= 240;					//Sub-option end
+const unsigned char ECHO						= 1;					//Echo
+const unsigned char SUPPRESS_GO_AHEAD			= 3;					//Suppress continue
+const unsigned char TT							= 24;					//Terminal type
 
 //-------------------------------------------------------------------------------------
 TelnetHandler::TelnetHandler(Network::EndPoint* pEndPoint, TelnetServer* pTelnetServer, Network::NetworkInterface* pNetworkInterface, TELNET_STATE defstate):
@@ -318,13 +318,13 @@ void TelnetHandler::onRecvInput(const char *buffer, int size)
 
 			break;
 		}
-		case 8:		// 退格
+		case 8:		// Backspace
 		case 0x7f: // delete
 		{
 			processBackSpace();
 			break;
 		}
-		case 27:	// vt100命令码: 0x1b
+		case 27:	// vt100 command code: 0x1b
 		{
 			std::string s = "";
 			std::string vt100cmd(s + c);
@@ -339,22 +339,22 @@ void TelnetHandler::onRecvInput(const char *buffer, int size)
 				vt100cmd.append(s + c);
 				switch (c)
 				{
-				case 'A': // 光标上移n行
-				case 'B': // 光标下移n行
-				case 'C': // 光标右移n列
-				case 'D': // 光标左移n列
-				case '~': // home、end等
+				case 'A': // Move cursor up n lines
+				case 'B': // Move cursor down n lines
+				case 'C': // Move cursor right n columns
+				case 'D': // Move cursor left n columns
+				case '~': // home, end, etc.
 					shouldBeContinue = false;
 					break;
 
-				case 'm': // 颜色等属性或命令
-				case 'J': // 清屏
-				case 'K': // 清除从光标到行尾的内容
-				case 's': // 保存光标位置
-				case 'u': // 恢复光标位置
-				case 'l': // 隐藏光标
-				case 'h': // 显示光标
-				case 'H': // 设置光标位置
+				case 'm': // Color and other attributes or commands
+				case 'J': // Clear screen
+				case 'K': // Clear from cursor to end of line
+				case 's': // Save cursor position
+				case 'u': // Restore cursor position
+				case 'l': // Hide cursor
+				case 'h': // Show cursor
+				case 'H': // Set cursor position
 				default:
 					break;
 				}
@@ -362,8 +362,8 @@ void TelnetHandler::onRecvInput(const char *buffer, int size)
 
 			if (!checkUDLR(vt100cmd))
 			{
-				// 把不认识的命令原样输出,但会把命令符改成“^”
-				// 以避免客户端触发命令操作
+				// Echo unknown commands as-is, but replace the command character with "^"
+				// to keep the client from triggering command operations
 				vt100cmd[0] = '^';
 				command_.insert(currPos_, vt100cmd);
 				currPos_ += vt100cmd.length();
@@ -381,7 +381,7 @@ void TelnetHandler::onRecvInput(const char *buffer, int size)
 			}
 			break;
 		}
-		case -1: //iac命令,telnet协议
+		case -1: //iac command, telnet protocol
 		{
 			std::string iaccmd(1, c);
 			while (idx < size)
@@ -398,7 +398,7 @@ void TelnetHandler::onRecvInput(const char *buffer, int size)
 				std::string s = "";
 				s += c;
 
-				//作回显
+				//Used as echo
 				if (state_ != TELNET_STATE_PASSWD)
 				{
 					pEndPoint_->send(s.c_str(), s.size());
@@ -428,7 +428,7 @@ void TelnetHandler::checkAfterStr()
 //-------------------------------------------------------------------------------------
 bool TelnetHandler::checkUDLR(const std::string &cmd)
 {
-	if (cmd.find(TELNET_CMD_UP) != std::string::npos)		// 上 
+	if (cmd.find(TELNET_CMD_UP) != std::string::npos)		// Up
 	{
 		pEndPoint_->send(TELNET_CMD_MOVE_FOCUS_LEFT_MAX, strlen(TELNET_CMD_MOVE_FOCUS_LEFT_MAX));
 		sendDelChar();
@@ -448,7 +448,7 @@ bool TelnetHandler::checkUDLR(const std::string &cmd)
 		currPos_ = s.size();
 		return true;
 	}
-	else if (cmd.find(TELNET_CMD_DOWN) != std::string::npos)	// 下
+	else if (cmd.find(TELNET_CMD_DOWN) != std::string::npos)	// Down
 	{
 		pEndPoint_->send(TELNET_CMD_MOVE_FOCUS_LEFT_MAX, strlen(TELNET_CMD_MOVE_FOCUS_LEFT_MAX));
 		sendDelChar();
@@ -468,7 +468,7 @@ bool TelnetHandler::checkUDLR(const std::string &cmd)
 		currPos_ = s.size();
 		return true;
 	}
-	else if (cmd.find(TELNET_CMD_RIGHT) != std::string::npos)	// 右
+	else if (cmd.find(TELNET_CMD_RIGHT) != std::string::npos)	// Right
 	{
 		int cmdlen = strlen(TELNET_CMD_RIGHT);
 		if(currPos_ < (int)command_.size())
@@ -478,7 +478,7 @@ bool TelnetHandler::checkUDLR(const std::string &cmd)
 		}
 		return true;
 	}
-	else if (cmd.find(TELNET_CMD_LEFT) != std::string::npos)	// 左 
+	else if (cmd.find(TELNET_CMD_LEFT) != std::string::npos)	// Left
 	{
 		int cmdlen = strlen(TELNET_CMD_LEFT);
 		if(currPos_ > 0)
@@ -488,7 +488,7 @@ bool TelnetHandler::checkUDLR(const std::string &cmd)
 		}
 		return true;
 	}
-	else if (cmd.find(TELNET_CMD_HOME) != std::string::npos)	// 移动到行首
+	else if (cmd.find(TELNET_CMD_HOME) != std::string::npos)	// Move to start of line
 	{
 		if (currPos_ > 0)
 		{
@@ -498,7 +498,7 @@ bool TelnetHandler::checkUDLR(const std::string &cmd)
 		}
 		return true;
 	}
-	else if (cmd.find(TELNET_CMD_END) != std::string::npos)	    // 移动到行尾
+	else if (cmd.find(TELNET_CMD_END) != std::string::npos)	    // Move to end of line
 	{
 		if (currPos_ != (int32)command_.length())
 		{
@@ -813,7 +813,7 @@ void TelnetHandler::processPythonCommand(std::string command)
 
 	pTelnetServer_->pScript()->run_simpleString(PyBytes_AsString(pycmd1), &retbuf);
 
-	// 把返回值中的'\n'替換成'\r\n'，以解决在vt100终端中显示不正确的问题
+	// Replace '\n' in the return value with '\r\n' to fix incorrect display on vt100 terminals
 	std::string::size_type pos = 0;
 	while ((pos = retbuf.find('\n', pos)) != std::string::npos)
 	{
@@ -827,7 +827,7 @@ void TelnetHandler::processPythonCommand(std::string command)
 	
 	if(retbuf.size() > 0)
 	{
-		// 将结果返回给客户端
+		// Return the result to the client
 		retbuf.insert(0, "\r\n");
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 		(*pBundle) << retbuf;
@@ -970,7 +970,7 @@ void TelnetPyProfileHandler::sendStream(MemoryStream* s)
 	std::string datas;
 	(*s) >> datas;
 
-	// 把返回值中的'\n'替換成'\r\n'，以解决在vt100终端中显示不正确的问题
+	// Replace '\n' in the return value with '\r\n' to fix incorrect display on vt100 terminals
 	std::string::size_type pos = 0;
 	while ((pos = datas.find('\n', pos)) != std::string::npos)
 	{
@@ -994,7 +994,7 @@ void TelnetPyTickProfileHandler::sendStream(MemoryStream* s)
 	std::string datas;
 	(*s) >> datas;
 
-	// 把返回值中的'\n'替換成'\r\n'，以解决在vt100终端中显示不正确的问题
+	// Replace '\n' in the return value with '\r\n' to fix incorrect display on vt100 terminals
 	std::string::size_type pos = 0;
 	while ((pos = datas.find('\n', pos)) != std::string::npos)
 	{

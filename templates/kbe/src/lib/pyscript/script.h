@@ -12,7 +12,7 @@
 
 namespace KBEngine{ namespace script{
 
-/** 脚本系统路径 */
+/** Script system path */
 #ifdef _LP64
 #define SCRIPT_PATH													\
 					L"../../res/scripts;"							\
@@ -91,7 +91,7 @@ public:
 	virtual ~Script();
 	
 	/** 
-		安装和卸载脚本模块 
+		Install and uninstall script modules 
 	*/
 	virtual bool install(const wchar_t* pythonHomeDir, std::wstring pyPaths, 
 		const char* moduleName, COMPONENT_TYPE componentType);
@@ -101,27 +101,27 @@ public:
 	bool installExtraModule(const char* moduleName);
 
 	/** 
-		添加一个扩展接口到引擎扩展模块 
+		Add an extension interface to the engine extension module 
 	*/
 	bool registerExtraMethod(const char* attrName, PyMethodDef* pyFunc);
 
 	/** 
-		添加一个扩展属性到引擎扩展模块 
+		Add an extension property to the engine extension module 
 	*/
 	bool registerExtraObject(const char* attrName, PyObject* pyObj);
 
 	/** 
-		获取脚本基础模块 
+		Get the script base module 
 	*/
 	INLINE PyObject* getModule(void) const;
 
 	/** 
-		获取脚本扩展模块 
+		Get the script extension module 
 	*/
 	INLINE PyObject* getExtraModule(void) const;
 
 	/**
-		获取脚本初始化时导入模块
+		Get the modules imported at script initialization
 	*/
 	INLINE PyObject* getSysInitModules(void) const;
 
@@ -139,8 +139,8 @@ public:
 
 protected:
 	PyObject* 					module_;
-	PyObject*					extraModule_;		// 扩展脚本模块
-	PyObject*					sysInitModules_;	// 初始时sys加载的模块
+	PyObject*					extraModule_;		// Extension script module
+	PyObject*					sysInitModules_;	// Modules sys loaded at startup
 
 	ScriptStdOutErr*			pyStdouterr_;
 } ;

@@ -46,7 +46,7 @@ DBID EntityTable::writeTable(DBInterface* pdbi, DBID dbid, int8 shouldAutoLoad, 
 
 		if(!pTableItem->writeItem(pdbi, dbid, s, pModule))
 		{
-			// 设置实体是否自动加载
+			// Set whether the entity auto-loads
 			if(shouldAutoLoad > -1)
 				entityShouldAutoLoad(pdbi, dbid, shouldAutoLoad > 0);
 
@@ -54,7 +54,7 @@ DBID EntityTable::writeTable(DBInterface* pdbi, DBID dbid, int8 shouldAutoLoad, 
 		}
 	};
 
-	// 设置实体是否自动加载
+	// Set whether the entity auto-loads
 	if(shouldAutoLoad > -1)
 		entityShouldAutoLoad(pdbi, dbid, shouldAutoLoad > 0);
 
@@ -174,7 +174,7 @@ bool EntityTables::syncToDB(DBInterface* pdbi)
 	int num = 0;
 	try
 	{
-		// 开始同步所有表
+		// Start syncing all tables
 		EntityTables::TABLES_MAP::iterator kiter = kbe_tables_.begin();
 		for(; kiter != kbe_tables_.end(); ++kiter)
 		{
@@ -208,7 +208,7 @@ bool EntityTables::syncToDB(DBInterface* pdbi)
 		std::vector<std::string> dbTableNames;
 		pdbi->getTableNames(dbTableNames, "");
 
-		// 检查是否有需要删除的表
+		// Check for tables that need to be deleted
 		std::vector<std::string>::iterator iter0 = dbTableNames.begin();
 		for(; iter0 != dbTableNames.end(); ++iter0)
 		{

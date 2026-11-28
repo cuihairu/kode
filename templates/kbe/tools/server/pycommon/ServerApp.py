@@ -14,7 +14,7 @@ class ServerApp:
 		"""
 		"""
 		self.socket_ = None
-		self.buffer_ = "".encode() # py25兼容
+		self.buffer_ = "".encode() # py25 compatibility
 		self.msgProcesser_ = {} # { msgID : func, ... }
 		
 	def connect(self, host, port):

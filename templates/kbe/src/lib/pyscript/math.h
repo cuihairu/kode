@@ -11,7 +11,7 @@
 
 namespace KBEngine{ namespace script{ namespace math {
 	
-/** 安装数学模块 */
+/** Install the math module */
 bool installModule(const char* moduleName);
 bool uninstallModule();
 

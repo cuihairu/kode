@@ -12,14 +12,14 @@ from .models import AuthUser
 def login_check(func):
 	"""
 	decorator.
-	检查是否已登录
+	Check whether the user is logged in
 	"""
 	@functools.wraps(func)
 	def wrapper(request, *args, **kws):
 		if not request.session.get( "logined", False ):
 			return HttpResponseRedirect( "/wc/login" )
 		
-		# 管理者想进普通用户页面就必须先登出
+		# An admin must log out first before entering a normal user page
 		if request.session.get( "auth_is_admin" ):
 			return HttpResponseRedirect( "/wc/logout" )
 		return func( request, *args, **kws )
@@ -29,14 +29,14 @@ def login_check(func):
 def admin_check(func):
 	"""
 	decorator.
-	检查是否已登录
+	Check whether the user is logged in
 	"""
 	@functools.wraps(func)
 	def wrapper(request, *args, **kws):
 		if not request.session.get( "logined", False ):
 			return HttpResponseRedirect( "/wc/login" )
 		
-		# 普通用户想进用户管理页面就必须先登出
+		# A normal user must log out first before entering the user management page
 		if not request.session.get( "auth_is_admin" ):
 			return HttpResponseRedirect( "/wc/logout" )
 		return func( request, *args, **kws )
@@ -46,7 +46,7 @@ def admin_check(func):
 
 def login(request):
 	"""
-	账号登录页面
+	Account login page
 	"""
 	if request.session.get( "logined", False ):
 			return HttpResponseRedirect( "/wc/index" )
@@ -65,7 +65,7 @@ def login(request):
 	try:
 		user = AuthUser.objects.get(name = name)
 	except ObjectDoesNotExist:
-		# 如果找不到特定的账号，并且账号密码都是默认值，则进入管理页面
+		# If the specific account is not found and both account and password are the defaults, enter the admin page
 		if name == "Admin" and password == "123456":
 			pwd = make_password( "123456" )
 			user = AuthUser( name = name, show_name = name, password = pwd, sys_user = "UNKNOWN", sys_uid = -1 )
@@ -97,7 +97,7 @@ def login(request):
 
 def logout(request):
 	"""
-	账号登出页面
+	Account logout page
 	"""
 	request.session.clear()
 	
@@ -106,7 +106,7 @@ def logout(request):
 @admin_check
 def user_manage( request ):
 	"""
-	账号管理
+	Account management
 	"""
 	users = AuthUser.objects.all()
 	
@@ -116,7 +116,7 @@ def user_manage( request ):
 @admin_check
 def user_add( request ):
 	"""
-	増加新用户
+	Add a new user
 	"""
 	html_template = "User/new_user.html"
 	POST = request.POST
@@ -177,7 +177,7 @@ def user_add( request ):
 @admin_check
 def user_delete( request ):
 	"""
-	删除用户
+	Delete a user
 	"""
 	try:
 		id = int( request.GET.get( "id", "0" ) )
@@ -190,7 +190,7 @@ def user_delete( request ):
 @admin_check
 def change_pwd( request ):
 	"""
-	修改账号密码
+	Change the account password
 	"""
 	html_template = "User/change_pwd.html"
 	

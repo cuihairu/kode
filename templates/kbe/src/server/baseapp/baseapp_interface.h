@@ -28,30 +28,30 @@
 namespace KBEngine{
 
 /**
-	BASEAPP所有消息接口在此定义
+	All BASEAPP message interfaces are defined here
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
-	// 客户端请求导入协议。
+	// Client requests to import the protocol.
 	BASEAPP_MESSAGE_EXPOSED(importClientMessages)
 	BASEAPP_MESSAGE_DECLARE_ARGS0(importClientMessages,								NETWORK_FIXED_MESSAGE)
 
-	// 客户端entitydef导出。
+	// Client entitydef export.
 	BASEAPP_MESSAGE_EXPOSED(importClientEntityDef)
 	BASEAPP_MESSAGE_DECLARE_ARGS0(importClientEntityDef,							NETWORK_FIXED_MESSAGE)
 
-	// 某app主动请求断线。
+	// An app actively requests a disconnect.
 	BASEAPP_MESSAGE_DECLARE_ARGS0(reqClose,											NETWORK_FIXED_MESSAGE)
 
-	// 某app主动请求look。
+	// An app actively requests a look.
 	BASEAPP_MESSAGE_DECLARE_ARGS0(lookApp,											NETWORK_FIXED_MESSAGE)
 
-	// 某个app请求查看该app负载状态。
+	// An app requests the load status of this app.
 	BASEAPP_MESSAGE_DECLARE_ARGS0(queryLoad,										NETWORK_FIXED_MESSAGE)
 
-	// console远程执行python语句。
+	// Remotely executes python statements from the console.
 	BASEAPP_MESSAGE_DECLARE_STREAM(onExecScriptCommand,								NETWORK_VARIABLE_MESSAGE)
 
-	// 某app注册自己的接口地址到本app
+	// An app registers its interface address with this app
 	BASEAPP_MESSAGE_DECLARE_ARGS11(onRegisterNewApp,								NETWORK_VARIABLE_MESSAGE,
 									int32,											uid,
 									std::string,									username,
@@ -65,8 +65,8 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									uint16,											extport,
 									std::string,									extaddrEx)
 
-	// dbmgr告知已经启动的其他baseapp或者cellapp的地址
-	// 当前app需要主动的去与他们建立连接
+	// dbmgr informs about the addresses of other baseapps or cellapps that have started
+	// This app must actively establish connections with them
 	BASEAPP_MESSAGE_DECLARE_ARGS11(onGetEntityAppFromDbmgr,							NETWORK_VARIABLE_MESSAGE,
 									int32,											uid,
 									std::string,									username,
@@ -80,13 +80,13 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									uint16,											extport,
 									std::string,									extaddrEx)
 
-	// 某app请求获取一个entityID段的回调
+	// Callback for an app requesting a range of entityIDs
 	BASEAPP_MESSAGE_DECLARE_ARGS2(onReqAllocEntityID,								NETWORK_FIXED_MESSAGE,
 									ENTITY_ID,										startID,
 									ENTITY_ID,										endID)
 
 
-	// 某app请求获取一个entityID段的回调
+	// Callback for an app requesting a range of entityIDs
 	BASEAPP_MESSAGE_DECLARE_ARGS6(onDbmgrInitCompleted,								NETWORK_VARIABLE_MESSAGE,
 									GAME_TIME,										gametime,
 									ENTITY_ID,										startID,
@@ -95,64 +95,64 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									COMPONENT_ORDER,								startGroupOrder,
 									std::string,									digest)
 
-	// hello握手。
+	// Hello handshake.
 	BASEAPP_MESSAGE_EXPOSED(hello)
 	BASEAPP_MESSAGE_DECLARE_STREAM(hello,											NETWORK_VARIABLE_MESSAGE)
 
-	// global数据改变
+	// Global data changed
 	BASEAPP_MESSAGE_DECLARE_STREAM(onBroadcastGlobalDataChanged,					NETWORK_VARIABLE_MESSAGE)
 	BASEAPP_MESSAGE_DECLARE_STREAM(onBroadcastBaseAppDataChanged,					NETWORK_VARIABLE_MESSAGE)
 
-	// 某个app向本app告知处于活动状态。
+	// An app tells this app that it is active.
 	BASEAPP_MESSAGE_DECLARE_ARGS2(onAppActiveTick,									NETWORK_FIXED_MESSAGE,
 									COMPONENT_TYPE,									componentType,
 									COMPONENT_ID,									componentID)
 
-	// 某个app向本app告知处于活动状态。
+	// An app tells this app that it is active.
 	BASEAPP_MESSAGE_EXPOSED(onClientActiveTick)
 	BASEAPP_MESSAGE_DECLARE_ARGS0(onClientActiveTick,								NETWORK_FIXED_MESSAGE)
 
-	// 收到baseappmgr决定将某个baseapp要求createEntityAnywhere的请求在本baseapp上执行
+	// Received baseappmgr's decision to run a baseapp's createEntityAnywhere request on this baseapp
 	BASEAPP_MESSAGE_DECLARE_STREAM(onCreateEntityAnywhere,							NETWORK_VARIABLE_MESSAGE)
 
-	// createEntityAnywhere成功之后回调消息到发起层createEntityAnywhere的baseapp的entity。
+	// After createEntityAnywhere succeeds, the message callbacks to the entity of the baseapp that initiated createEntityAnywhere.
 	BASEAPP_MESSAGE_DECLARE_STREAM(onCreateEntityAnywhereCallback,					NETWORK_FIXED_MESSAGE)
 
-	// createEntityRemotely成功之后回调消息到发起层createEntityRemotely的baseapp的entity。
+	// After createEntityRemotely succeeds, the message callbacks to the entity of the baseapp that initiated createEntityRemotely.
 	BASEAPP_MESSAGE_DECLARE_STREAM(onCreateEntityRemotely,							NETWORK_FIXED_MESSAGE)
 
-	// createEntityRemotely成功之后回调消息到发起层createEntityRemotely的baseapp的entity。
+	// After createEntityRemotely succeeds, the message callbacks to the entity of the baseapp that initiated createEntityRemotely.
 	BASEAPP_MESSAGE_DECLARE_STREAM(onCreateEntityRemotelyCallback,					 NETWORK_FIXED_MESSAGE)
 
-	// createCellEntity的cell实体创建成功回调。
+	// Callback for successful creation of the cell entity by createCellEntity.
 	BASEAPP_MESSAGE_DECLARE_ARGS3(onEntityGetCell,									NETWORK_FIXED_MESSAGE,
 									ENTITY_ID,										id,
 									COMPONENT_ID,									componentID,
 									SPACE_ID,										spaceID)
 
-	// createCellEntity的cell实体创建成功回调。
+	// Callback for successful creation of the cell entity by createCellEntity.
 	BASEAPP_MESSAGE_DECLARE_ARGS1(onCreateCellFailure,								NETWORK_FIXED_MESSAGE,
 									ENTITY_ID,										entityID)
 
-	// loginapp向自己注册一个将要登录的账号, 由baseappmgr转发。
+	// loginapp registers an account that is about to log in with this app, forwarded by baseappmgr.
 	BASEAPP_MESSAGE_DECLARE_STREAM(registerPendingLogin,							NETWORK_VARIABLE_MESSAGE)
 
-	// 数据库中查询的自动entity加载信息返回
+	// Return of the auto entity load information queried from the database
 	BASEAPP_MESSAGE_DECLARE_STREAM(onEntityAutoLoadCBFromDBMgr,						NETWORK_VARIABLE_MESSAGE)
 
-	// 前端请求登录到网关上。
+	// The client requests to log in to the gateway.
 	BASEAPP_MESSAGE_EXPOSED(loginBaseapp)
 	BASEAPP_MESSAGE_DECLARE_ARGS2(loginBaseapp,										NETWORK_VARIABLE_MESSAGE,
 									std::string,									accountName,
 									std::string,									password)
 
-	// 前端请求从网关登出。
+	// The client requests to log out of the gateway.
 	BASEAPP_MESSAGE_EXPOSED(logoutBaseapp)
 	BASEAPP_MESSAGE_DECLARE_ARGS2(logoutBaseapp,									NETWORK_FIXED_MESSAGE,
 									uint64,											key,
 									ENTITY_ID,										entityID)
 
-	// 前端请求重新登录到网关上。
+	// The client requests to re-log in to the gateway.
 	BASEAPP_MESSAGE_EXPOSED(reloginBaseapp)
 	BASEAPP_MESSAGE_DECLARE_ARGS4(reloginBaseapp,									NETWORK_VARIABLE_MESSAGE,
 									std::string,									accountName,
@@ -160,44 +160,44 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									uint64,											key,
 									ENTITY_ID,										entityID)
 
-	// 从dbmgr获取到账号Entity信息
+	// Account entity information received from dbmgr
 	BASEAPP_MESSAGE_DECLARE_STREAM(onQueryAccountCBFromDbmgr,						NETWORK_VARIABLE_MESSAGE)
 
-	// entity收到远程call请求, 由某个app上的entitycall发起
+	// Entity receives a remote call request, initiated by an entitycall on some app
 	BASEAPP_MESSAGE_DECLARE_STREAM(onEntityCall,									NETWORK_VARIABLE_MESSAGE)
 
-	// client访问entity的cell方法
+	// Client accesses an entity's cell method
 	BASEAPP_MESSAGE_EXPOSED(onRemoteCallCellMethodFromClient)
 	BASEAPP_MESSAGE_DECLARE_STREAM(onRemoteCallCellMethodFromClient,				NETWORK_VARIABLE_MESSAGE)
 
-	// client更新数据
+	// Client updates data
 	BASEAPP_MESSAGE_EXPOSED(onUpdateDataFromClient)
 	BASEAPP_MESSAGE_DECLARE_STREAM(onUpdateDataFromClient,							NETWORK_VARIABLE_MESSAGE)
 	BASEAPP_MESSAGE_EXPOSED(onUpdateDataFromClientForControlledEntity)
 	BASEAPP_MESSAGE_DECLARE_STREAM(onUpdateDataFromClientForControlledEntity,		NETWORK_VARIABLE_MESSAGE)
 
-	// executeRawDatabaseCommand从dbmgr的回调
+	// Callback for executeRawDatabaseCommand from dbmgr
 	BASEAPP_MESSAGE_DECLARE_STREAM(onExecuteRawDatabaseCommandCB,					NETWORK_VARIABLE_MESSAGE)
 
-	// cellapp备份entity的cell数据
+	// cellapp backs up an entity's cell data
 	BASEAPP_MESSAGE_DECLARE_STREAM(onBackupEntityCellData,							NETWORK_VARIABLE_MESSAGE)
 
-	// cellapp writeToDB完成
+	// cellapp writeToDB completed
 	BASEAPP_MESSAGE_DECLARE_STREAM(onCellWriteToDBCompleted,						NETWORK_VARIABLE_MESSAGE)
 
-	// cellapp转发entity消息给client
+	// cellapp forwards an entity message to the client
 	BASEAPP_MESSAGE_DECLARE_STREAM(forwardMessageToClientFromCellapp,				NETWORK_VARIABLE_MESSAGE)
 
-	// cellapp转发entity消息给某个baseEntity的cellEntity
+	// cellapp forwards an entity message to a baseEntity's cellEntity
 	BASEAPP_MESSAGE_DECLARE_STREAM(forwardMessageToCellappFromCellapp,				NETWORK_VARIABLE_MESSAGE)
 
-	// 请求关闭服务器
+	// Request to shut down the server
 	BASEAPP_MESSAGE_DECLARE_STREAM(reqCloseServer,									NETWORK_VARIABLE_MESSAGE)
 
-	// 请求设置flags
+	// Request to set flags
 	BASEAPP_MESSAGE_DECLARE_STREAM(reqSetFlags,										NETWORK_VARIABLE_MESSAGE)
 
-	// 写entity到db回调。
+	// Callback for writing an entity to the database.
 	BASEAPP_MESSAGE_DECLARE_ARGS5(onWriteToDBCallback,								NETWORK_FIXED_MESSAGE,
 									ENTITY_ID,										eid,
 									DBID,											entityDBID,
@@ -205,19 +205,19 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									CALLBACK_ID,									callbackID,
 									bool,											success)
 
-	// createEntityFromDBID的回调
+	// Callback for createEntityFromDBID
 	BASEAPP_MESSAGE_DECLARE_STREAM(onCreateEntityFromDBIDCallback,					NETWORK_FIXED_MESSAGE)
 
-	// createEntityAnywhereFromDBID的回调
+	// Callback for createEntityAnywhereFromDBID
 	BASEAPP_MESSAGE_DECLARE_STREAM(onGetCreateEntityAnywhereFromDBIDBestBaseappID,	NETWORK_FIXED_MESSAGE)
 
-	// createEntityAnywhereFromDBID的回调
+	// Callback for createEntityAnywhereFromDBID
 	BASEAPP_MESSAGE_DECLARE_STREAM(onCreateEntityAnywhereFromDBIDCallback,			NETWORK_FIXED_MESSAGE)
 
-	// createEntityAnywhereFromDBID的回调
+	// Callback for createEntityAnywhereFromDBID
 	BASEAPP_MESSAGE_DECLARE_STREAM(createEntityAnywhereFromDBIDOtherBaseapp,		NETWORK_FIXED_MESSAGE)
 
-	// createEntityAnywhereFromDBID的回调
+	// Callback for createEntityAnywhereFromDBID
 	BASEAPP_MESSAGE_DECLARE_ARGS5(onCreateEntityAnywhereFromDBIDOtherBaseappCallback,NETWORK_VARIABLE_MESSAGE,
 									COMPONENT_ID,									createByBaseappID,
 									std::string,									entityType,
@@ -225,13 +225,13 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									CALLBACK_ID,									callbackID,
 									DBID,											dbid)
 
-	// createEntityRemotelyFromDBID的回调
+	// Callback for createEntityRemotelyFromDBID
 	BASEAPP_MESSAGE_DECLARE_STREAM(onCreateEntityRemotelyFromDBIDCallback,			NETWORK_FIXED_MESSAGE)
 
-	// createEntityRemotelyFromDBID的回调
+	// Callback for createEntityRemotelyFromDBID
 	BASEAPP_MESSAGE_DECLARE_STREAM(createEntityRemotelyFromDBIDOtherBaseapp,		NETWORK_FIXED_MESSAGE)
 
-	// createEntityRemotelyFromDBID的回调
+	// Callback for createEntityRemotelyFromDBID
 	BASEAPP_MESSAGE_DECLARE_ARGS5(onCreateEntityRemotelyFromDBIDOtherBaseappCallback,NETWORK_VARIABLE_MESSAGE,
 									COMPONENT_ID,									createByBaseappID,
 									std::string,									entityType,
@@ -239,35 +239,35 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									CALLBACK_ID,									callbackID,
 									DBID,											dbid)
 
-	// 请求查询watcher数据
+	// Request to query watcher data
 	BASEAPP_MESSAGE_DECLARE_STREAM(queryWatcher,									NETWORK_VARIABLE_MESSAGE)
 
-	// 充值回调
+	// Charge callback
 	BASEAPP_MESSAGE_DECLARE_STREAM(onChargeCB,										NETWORK_VARIABLE_MESSAGE)
 
-	// 开始profile
+	// Start profiling
 	BASEAPP_MESSAGE_DECLARE_STREAM(startProfile,									NETWORK_VARIABLE_MESSAGE)
 
-	// 请求从数据库删除实体
+	// Request to delete an entity from the database
 	BASEAPP_MESSAGE_DECLARE_STREAM(deleteEntityByDBIDCB,							NETWORK_VARIABLE_MESSAGE)
 
-	// lookUpEntityByDBID的回调
+	// Callback for lookUpEntityByDBID
 	BASEAPP_MESSAGE_DECLARE_STREAM(lookUpEntityByDBIDCB,							NETWORK_VARIABLE_MESSAGE)
 
-	// 某个baseapp上的space恢复了cell， 判断当前baseapp是否有相关entity需要恢复cell
+	// A space on another baseapp restored its cell; check whether the current baseapp has related entities that need to restore their cell
 	BASEAPP_MESSAGE_DECLARE_STREAM(onRestoreSpaceCellFromOtherBaseapp,				NETWORK_VARIABLE_MESSAGE)
 
-	// 请求在其他APP灾难恢复返回结果。
+	// Request result returned from disaster recovery on another app.
 	BASEAPP_MESSAGE_DECLARE_STREAM(onRequestRestoreCB,								NETWORK_VARIABLE_MESSAGE)
 
-	// 请求绑定email
+	// Request to bind an email
 	BASEAPP_MESSAGE_EXPOSED(reqAccountBindEmail)
 	BASEAPP_MESSAGE_DECLARE_ARGS3(reqAccountBindEmail,								NETWORK_VARIABLE_MESSAGE,
 									ENTITY_ID,										entityID,
 									std::string,									password,
 									std::string,									email)
 
-	// 请求绑定email申请的回调
+	// Callback for an email binding request
 	BASEAPP_MESSAGE_DECLARE_ARGS5(onReqAccountBindEmailCBFromDBMgr,					NETWORK_VARIABLE_MESSAGE,
 									ENTITY_ID,										entityID,
 									std::string,									accountName,
@@ -275,7 +275,7 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									SERVER_ERROR_CODE,								failedcode,
 									std::string,									code)
 
-	// baseapp请求绑定email（返回时需要找到loginapp的地址）
+	// baseapp requests email binding (the loginapp address must be found when returning)
 	BASEAPP_MESSAGE_DECLARE_ARGS7(onReqAccountBindEmailCBFromBaseappmgr,			NETWORK_VARIABLE_MESSAGE,
 									ENTITY_ID,										entityID,
 									std::string,									accountName,
@@ -285,56 +285,56 @@ NETWORK_INTERFACE_DECLARE_BEGIN(BaseappInterface)
 									std::string,									loginappCBHost,
 									uint16,											loginappCBPort)
 
-	// 请求修改密码
+	// Request to change a password
 	BASEAPP_MESSAGE_EXPOSED(reqAccountNewPassword)
 	BASEAPP_MESSAGE_DECLARE_ARGS3(reqAccountNewPassword,							NETWORK_VARIABLE_MESSAGE,
 									ENTITY_ID,										entityID,
 									std::string,									oldpassword,
 									std::string,									newpassword)
 
-	// 请求修改密码的回调
+	// Callback for a password change request
 	BASEAPP_MESSAGE_DECLARE_ARGS3(onReqAccountNewPasswordCB,						NETWORK_VARIABLE_MESSAGE,
 									ENTITY_ID,										entityID,
 									std::string,									accountName,
 									SERVER_ERROR_CODE,								failedcode)
 
-	// 请求强制杀死当前app
+	// Request to forcibly kill the current app
 	BASEAPP_MESSAGE_DECLARE_STREAM(reqKillServer,									NETWORK_VARIABLE_MESSAGE)
 
 	//--------------------------------------------Entity----------------------------------------------------------
-	// 远程呼叫entity方法
+	// Remotely calls an entity method
 	ENTITY_MESSAGE_EXPOSED(onRemoteMethodCall)
 	ENTITY_MESSAGE_DECLARE_STREAM(onRemoteMethodCall,								NETWORK_VARIABLE_MESSAGE)
 
-	// cellapp通报该entity的cell部分销毁或者丢失
+	// cellapp reports that the entity's cell part was destroyed or lost
 	ENTITY_MESSAGE_DECLARE_STREAM(onLoseCell,										NETWORK_VARIABLE_MESSAGE)
 
-	// 客户端直接发送消息给cell实体
+	// Client sends a message directly to a cell entity
 	ENTITY_MESSAGE_EXPOSED(forwardEntityMessageToCellappFromClient)
 	ENTITY_MESSAGE_DECLARE_STREAM(forwardEntityMessageToCellappFromClient,			NETWORK_VARIABLE_MESSAGE)
 
-	// 某个entity请求teleport后的回调结果
+	// Callback result after an entity requests a teleport
 	ENTITY_MESSAGE_DECLARE_ARGS2(onTeleportCB,										NETWORK_FIXED_MESSAGE,
 								SPACE_ID,											spaceID,
 								bool,												fromCellTeleport)
 
-	// 某个entity请求teleport后的回调结果
+	// Callback result after an entity requests a teleport
 	ENTITY_MESSAGE_DECLARE_ARGS1(onGetDBID,											NETWORK_FIXED_MESSAGE,
 								DBID,												dbid)
 
-	// entity请求迁移到另一个cellapp上的space过程开始
+	// The process of an entity migrating to a space on another cellapp begins
 	ENTITY_MESSAGE_DECLARE_ARGS2(onMigrationCellappStart,							NETWORK_FIXED_MESSAGE,
 								COMPONENT_ID,										sourceCellAppID,
 								COMPONENT_ID,										targetCellAppID)
 
-	// entity请求迁移到另一个cellapp上的space过程结束
+	// The process of an entity migrating to a space on another cellapp ends
 	ENTITY_MESSAGE_DECLARE_ARGS2(onMigrationCellappEnd,								NETWORK_FIXED_MESSAGE,
 								COMPONENT_ID,										sourceCellAppID,
 								COMPONENT_ID,										targetCellAppID)
 
 	//--------------------------------------------Proxy---------------------------------------------------------
 	/**
-		远程呼叫entity方法
+		Remotely calls an entity method
 	*/
 	//PROXY_MESSAGE_EXPOSED(onClientGetCell)
 	//PROXY_MESSAGE_DECLARE_ARGS0(onClientGetCell,									NETWORK_FIXED_MESSAGE)

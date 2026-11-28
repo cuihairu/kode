@@ -21,78 +21,78 @@
 namespace KBEngine{
 
 /**
-	CLIENT所有消息接口在此定义
+	All CLIENT message interfaces are defined here
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(ClientInterface)
-	// 服务端hello返回。
+	// Server hello response.
 	CLIENT_MESSAGE_DECLARE_STREAM(onHelloCB,								NETWORK_VARIABLE_MESSAGE)
 
-	// 和服务端的版本不匹配
+	// Version mismatch with the server
 	CLIENT_MESSAGE_DECLARE_STREAM(onVersionNotMatch,						NETWORK_VARIABLE_MESSAGE)
 
-	// 和服务端的脚本层版本不匹配
+	// Script-layer version mismatch with the server
 	CLIENT_MESSAGE_DECLARE_STREAM(onScriptVersionNotMatch,					NETWORK_VARIABLE_MESSAGE)
 
-	// 创建账号失败。
+	// Account creation failed.
 	CLIENT_MESSAGE_DECLARE_STREAM(onCreateAccountResult,					NETWORK_VARIABLE_MESSAGE)
 
-	// 登录成功。
+	// Login success.
 	CLIENT_MESSAGE_DECLARE_STREAM(onLoginSuccessfully,						NETWORK_VARIABLE_MESSAGE)
 
-	// 登录失败。
+	// Login failed.
 	CLIENT_MESSAGE_DECLARE_STREAM(onLoginFailed,							NETWORK_VARIABLE_MESSAGE)
 
-	// 服务器端已经创建了一个与客户端关联的代理Entity || 登录网关成功。
+	// Server has created a proxy Entity associated with the client || Gateway login success.
 	CLIENT_MESSAGE_DECLARE_ARGS3(onCreatedProxies,							NETWORK_VARIABLE_MESSAGE,
 								uint64,										rndUUID,
 								ENTITY_ID,									eid,
 								std::string,								entityType)
 
-	// 登录网关失败。
+	// Gateway login failed.
 	CLIENT_MESSAGE_DECLARE_ARGS1(onLoginBaseappFailed,						NETWORK_FIXED_MESSAGE,
 								SERVER_ERROR_CODE,							failedcode)
 
-	// 登录网关失败。
+	// Gateway login failed.
 	CLIENT_MESSAGE_DECLARE_ARGS1(onReloginBaseappFailed,					NETWORK_FIXED_MESSAGE,
 								SERVER_ERROR_CODE,							failedcode)
 
-	// 服务器上的entity已经进入游戏世界了。
+	// Entity on the server has entered the game world.
 	CLIENT_MESSAGE_DECLARE_STREAM(onEntityEnterWorld,						NETWORK_VARIABLE_MESSAGE)
 
-	// 服务器上的entity已经离开游戏世界了。
+	// Entity on the server has left the game world.
 	CLIENT_MESSAGE_DECLARE_ARGS1(onEntityLeaveWorld,						NETWORK_FIXED_MESSAGE,
 								ENTITY_ID,									eid)
 
-	// 服务器上的entity已经离开游戏世界了。
+	// Entity on the server has left the game world.
 	CLIENT_MESSAGE_DECLARE_STREAM(onEntityLeaveWorldOptimized,				NETWORK_VARIABLE_MESSAGE)
 
-	// 告诉客户端某个entity销毁了， 此类entity通常是还未onEntityEnterWorld。
+	// Tells the client an entity was destroyed; such entities typically have not yet onEntityEnterWorld.
 	CLIENT_MESSAGE_DECLARE_ARGS1(onEntityDestroyed,							NETWORK_FIXED_MESSAGE,
 								ENTITY_ID,									eid)
 
-	// 服务器上的entity已经进入space了。
+	// Entity on the server has entered a space.
 	CLIENT_MESSAGE_DECLARE_STREAM(onEntityEnterSpace,						NETWORK_VARIABLE_MESSAGE)
 
-	// 服务器上的entity已经离开space了。
+	// Entity on the server has left a space.
 	CLIENT_MESSAGE_DECLARE_ARGS1(onEntityLeaveSpace,						NETWORK_FIXED_MESSAGE,
 								ENTITY_ID,									eid)
 
-	// 远程呼叫entity方法
+	// Remote call of an entity method
 	CLIENT_MESSAGE_DECLARE_STREAM(onRemoteMethodCall,						NETWORK_VARIABLE_MESSAGE)
 	CLIENT_MESSAGE_DECLARE_STREAM(onRemoteMethodCallOptimized,				NETWORK_VARIABLE_MESSAGE)
 
-	// 被踢出服务器
+	// Kicked from server
 	CLIENT_MESSAGE_DECLARE_ARGS1(onKicked,									NETWORK_FIXED_MESSAGE,
 								SERVER_ERROR_CODE,							failedcode)
 
-	// 服务器更新entity属性
+	// Server updates entity properties
 	CLIENT_MESSAGE_DECLARE_STREAM(onUpdatePropertys,						NETWORK_VARIABLE_MESSAGE)
 	CLIENT_MESSAGE_DECLARE_STREAM(onUpdatePropertysOptimized,				NETWORK_VARIABLE_MESSAGE)
 
-	// 服务器强制设置entity的位置与朝向
+	// Server forces setting of entity position and direction
 	CLIENT_MESSAGE_DECLARE_STREAM(onSetEntityPosAndDir,						NETWORK_VARIABLE_MESSAGE)
 
-	// 服务器更新包
+	// Server update packet
 	CLIENT_MESSAGE_DECLARE_ARGS3(onUpdateBasePos,							NETWORK_FIXED_MESSAGE,
 								float,										x,
 								float,										y,
@@ -157,66 +157,66 @@ NETWORK_INTERFACE_DECLARE_BEGIN(ClientInterface)
 	CLIENT_MESSAGE_DECLARE_STREAM(onUpdateData_xyz_p_optimized,				NETWORK_VARIABLE_MESSAGE)
 	CLIENT_MESSAGE_DECLARE_STREAM(onUpdateData_xyz_r_optimized,				NETWORK_VARIABLE_MESSAGE)
 
-	// download stream开始了 
+	// download stream started 
 	CLIENT_MESSAGE_DECLARE_ARGS3(onStreamDataStarted,						NETWORK_VARIABLE_MESSAGE,
 								int16,										id,
 								uint32,										datasize,
 								std::string,								descr)
 
-	// 接收到streamData
+	// streamData received
 	CLIENT_MESSAGE_DECLARE_STREAM(onStreamDataRecv,							NETWORK_VARIABLE_MESSAGE)
 
-	// download stream完成了 
+	// download stream completed 
 	CLIENT_MESSAGE_DECLARE_ARGS1(onStreamDataCompleted,						NETWORK_FIXED_MESSAGE,
 								int16,										id)
 
-	// 导入协议
+	// Import protocols
 	CLIENT_MESSAGE_DECLARE_STREAM(onImportClientMessages,					NETWORK_VARIABLE_MESSAGE)
 	
-	// 导入entitydef
+	// Import entitydef
 	CLIENT_MESSAGE_DECLARE_STREAM(onImportClientEntityDef,					NETWORK_VARIABLE_MESSAGE)
 
-	// 错误码描述导出
+	// Export error-code descriptions
 	CLIENT_MESSAGE_DECLARE_STREAM(onImportServerErrorsDescr,				NETWORK_VARIABLE_MESSAGE)
 
-	// 接收导入sdk消息
+	// Receive imported sdk message
 	CLIENT_MESSAGE_DECLARE_STREAM(onImportClientSDK,						NETWORK_VARIABLE_MESSAGE)
 
-	// 服务端初始化spacedata
+	// Server initializes spacedata
 	CLIENT_MESSAGE_DECLARE_STREAM(initSpaceData,							NETWORK_VARIABLE_MESSAGE)
 
-	// 服务端设置了spacedata
+	// Server set spacedata
 	CLIENT_MESSAGE_DECLARE_ARGS3(setSpaceData,								NETWORK_VARIABLE_MESSAGE,
 								SPACE_ID,									spaceID,
 								std::string,								key,
 								std::string,								val)
 
-	// 服务端删除了spacedata
+	// Server deleted spacedata
 	CLIENT_MESSAGE_DECLARE_ARGS2(delSpaceData,								NETWORK_VARIABLE_MESSAGE,
 								SPACE_ID,									spaceID,
 								std::string,								key)
 
-	// 重置账号密码请求返回
+	// Reset account password request response
 	CLIENT_MESSAGE_DECLARE_ARGS1(onReqAccountResetPasswordCB,				NETWORK_FIXED_MESSAGE,
 								SERVER_ERROR_CODE,							failedcode)
 
-	// 重置账号密码请求返回
+	// Reset account password request response
 	CLIENT_MESSAGE_DECLARE_ARGS1(onReqAccountBindEmailCB,					NETWORK_FIXED_MESSAGE,
 								SERVER_ERROR_CODE,							failedcode)
 
-	// 重置账号密码请求返回
+	// Reset account password request response
 	CLIENT_MESSAGE_DECLARE_ARGS1(onReqAccountNewPasswordCB,					NETWORK_FIXED_MESSAGE,
 								SERVER_ERROR_CODE,							failedcode)
 
-	// 重登陆网关成功 
+	// Re-login to gateway success 
 	CLIENT_MESSAGE_DECLARE_STREAM(onReloginBaseappSuccessfully,				NETWORK_VARIABLE_MESSAGE)
 									
-	// 告诉客户端：你当前负责（或取消）控制谁的位移同步
+	// Tells the client: whose position sync you are currently in charge of (or released from) controlling
 	CLIENT_MESSAGE_DECLARE_ARGS2(onControlEntity,							NETWORK_FIXED_MESSAGE,
 									ENTITY_ID,								eid,
 									int8,									isControlled)
 
-	// 服务器心跳回调
+	// Server heartbeat callback
 	CLIENT_MESSAGE_DECLARE_ARGS0(onAppActiveTickCB,							NETWORK_FIXED_MESSAGE)
 
 	NETWORK_INTERFACE_DECLARE_END()

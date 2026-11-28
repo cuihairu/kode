@@ -5,11 +5,11 @@ from KBEDebug import *
 from Spaces import spaceByIndex
 
 
-# 迷你 ARPG:角色出生配置(单世界空间)
+# Mini ARPG: character spawn configuration (single world space).
 DEMO_SPACE_INDEX = 1
 
 
-# 迷你 ARPG 战斗常数:见 common/DemoConsts.py(base/cell 共用)
+# Mini ARPG combat constants: see common/DemoConsts.py (shared by base/cell).
 from DemoConsts import DEMO_BAG_CAPACITY, DEMO_LEVEL_UP_STEP, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
 from Spaces import spaceByIndex
@@ -32,9 +32,11 @@ class Avatar(KBEngine.Proxy):
 
 	def reqPractice(self):
 		"""
-		Exposed.(Avatar.def BaseMethods,修仙战役 DEMO-GAME-011)
-		修炼:经验 +PRACTICE_EXP_GAIN,过阈值即境界突破(realm+1)并 writeToDB
-		落真表;境界规则全在 cultivation 纯函数核(单测钉死),本层只采集与执行。
+		Exposed. (Avatar.def BaseMethods, cultivation campaign DEMO-GAME-011)
+		Practice: experience +PRACTICE_EXP_GAIN; past the threshold the realm breaks
+		through (realm+1) and writeToDB persists the truth table. Realm rules live in
+		the cultivation pure-function core (pinned by unit tests); this layer only
+		collects and executes.
 		"""
 		before = self.realm
 		self.experience += cultivation.PRACTICE_EXP_GAIN
@@ -55,20 +57,24 @@ class Avatar(KBEngine.Proxy):
 	def enterSpace(self, spaceIndex):
 		"""
 		KBEngine method.
-		加入空间:把本实体的 cell 创建到目标空间(参数为空间基实体的 cellEntityCall,
-		引擎要求 EntityCall 类型为 CELL)。
+		Join a space: create this entity's cell in the target space (the argument is the
+		spatial base entity's cellEntityCall; the engine requires an EntityCall of
+		type CELL).
 		"""
 		space = spaceByIndex.get(spaceIndex)
 		if space is None or space.cell is None:
 			ERROR_MSG("Avatar[%i].enterSpace: space(%i) not ready" % (self.id, spaceIndex))
 			return
-		# 五行战斗(DEMO-GAME-012):spiritRoots 是 BASE_AND_CLIENT,cell 面不可见;
-		# 主灵根换算成 UINT8 桥属性,createCellEntity 前落 base 侧即随 cellData
-		# 进 cell(引擎建 cellData 收 cell 可见面初值)。
+		# Five-element combat (DEMO-GAME-012): spiritRoots is BASE_AND_CLIENT, invisible
+		# on the cell face; the dominant root converts to a UINT8 bridge property, set
+		# on the base side before createCellEntity so it rides cellData into the cell
+		# (the engine collects cell-visible initial values when building cellData).
 		self.dominantRoot = cultivation.dominant_root(self.spiritRoots)
-		# 023 真机判例:CELL_PUBLIC 属性在 base 侧直赋值=Python 平属性,
-		# 引擎 descriptor 不在、永不入 cellData 流(022 root=0 vs 0 同源);
-		# 唯一真通道=实体 cellData dict(createCellData 构造期装配)。
+		# 023 live-machine ruling: assigning a CELL_PUBLIC property directly on the base
+		# side yields a flat Python attribute with no engine descriptor, so it never
+		# enters the cellData stream (022: root=0 vs 0 came from the same source);
+		# the only real channel is the entity's cellData dict (assembled at
+		# createCellData construction time).
 		self.cellData["dominantRoot"] = self.dominantRoot
 		msg = "Avatar[%i] enterSpace dominantRoot=%i (%s)" % (
 			self.id, self.dominantRoot,
@@ -79,9 +85,10 @@ class Avatar(KBEngine.Proxy):
 
 	def onAvatarDead(self):
 		"""
-		KBEngine method.(Avatar.def BaseMethods,cell 侧死亡结算回调)
-		销 cell(destroyCellEntity 是基座面 API,cellapp 脚本无此方法) +
-		排重生计时:DEMO_RESPAWN_DELAY 后 enterSpace 回出生点满血回归
+		KBEngine method. (Avatar.def BaseMethods, cell-side death settlement callback)
+		Destroy the cell (destroyCellEntity is a base-face API; cellapp scripts have
+		no such method) + schedule the respawn timer: after DEMO_RESPAWN_DELAY,
+		enterSpace returns to the spawn point at full HP.
 		"""
 		if self.cell is not None:
 			self.destroyCellEntity()
@@ -91,7 +98,7 @@ class Avatar(KBEngine.Proxy):
 
 	def onTimer(self, timerID, userArg):
 		"""
-		KBEngine method.(基座计时器:重生回调)
+		KBEngine method. (base timer: respawn callback)
 		"""
 		if userArg == TIMER_FORMATION_PLACE:
 			self._flushPendingFormations()
@@ -106,9 +113,10 @@ class Avatar(KBEngine.Proxy):
 		self.enterSpace(DEMO_SPACE_INDEX)
 
 	def _flushPendingFormations(self):
-		"""Deferred placement queue (Space spawn convention: cell creation
-		never nested inside a creation flow). 023 真机判例:kind 是
-		CELL_PUBLIC 面,base 侧无 descriptor,读数走本地队列元组。"""
+		"""Deferred placement queue (Space spawn convention: cell creation is never
+		nested inside a creation flow). 023 live-machine ruling: kind is a
+		CELL_PUBLIC face, so the base side has no descriptor and reads go through
+		the local queue tuples."""
 		pending, self._pendingFormations = self._pendingFormations, []
 		space = spaceByIndex.get(DEMO_SPACE_INDEX)
 		for f, kind in pending:
@@ -131,8 +139,9 @@ class Avatar(KBEngine.Proxy):
 		Exposed.(DEMO-GAME-018: place a formation ring at the caster's feet;
 		gather heals, bind slows) Spawn position rides cellData["position"]
 		(BASEAPP streams cell position from cellData, entity_macro.h).
-		023 真机判例:base 侧无 self.position(位置在 cell 分身),
-		施法点由客户端随调用传入(镜像位置)。
+		023 live-machine ruling: the base side has no self.position (position lives on
+		the cell avatar); the cast point is passed in by the client with the call
+		(mirrored position).
 		"""
 		if kind not in cultivation.FORMATION_TYPES:
 			kind = "gather"
@@ -145,7 +154,8 @@ class Avatar(KBEngine.Proxy):
 			ERROR_MSG("Avatar[%i].reqPlaceFormation: create Formation failed" % self.id)
 			return
 		f.cellData["position"] = (x, 0.0, z)
-		# kind 乘 cellData 通道进 cell(Monster 减速/圈治疗读取面)。
+		# kind rides the cellData channel into the cell (the read face for Monster
+		# slow / ring heal).
 		f.cellData["kind"] = kind
 		self._pendingFormations.append((f, kind))
 		self.addTimer(0.1, 0, TIMER_FORMATION_PLACE)
@@ -166,8 +176,10 @@ class Avatar(KBEngine.Proxy):
 
 	def reqCreateSect(self, name):
 		"""
-		Exposed.(DEMO-GAME-019 建宗:宗名唯一→建 Sect 实体→写库→名册登记)
-		建宗金币闸(SECT_CREATE_COST_GOLD)随经济批收口,demo 先零费。
+		Exposed. (DEMO-GAME-019 found a sect: unique sect name -> create a Sect entity
+		-> write to DB -> register in the roster). The sect-creation gold gate
+		(SECT_CREATE_COST_GOLD) closes out with the economy batch; the demo charges
+		zero for now.
 		"""
 		name = (name or "").strip()
 		if not name:
@@ -217,7 +229,8 @@ class Avatar(KBEngine.Proxy):
 
 	def reqJoinSect(self, sectDbid):
 		"""
-		Exposed.(DEMO-GAME-019 入宗:按 dbid,本机已载复用,否则 createEntityFromDB)
+		Exposed. (DEMO-GAME-019 join a sect: by dbid, reuse the locally loaded entity,
+		otherwise createEntityFromDB).
 		"""
 		if getattr(self, "sectId", 0):
 			DEBUG_MSG("Avatar[%i].reqJoinSect: already in sect %i" % (self.id, self.sectId))
@@ -249,8 +262,9 @@ class Avatar(KBEngine.Proxy):
 
 	def reqJoinSectByName(self, name):
 		"""
-		Exposed.(DEMO-GAME-023 按名入宗:globalData sectname 注册表→dbid)
-		建宗写库异步,后登录者可能先于注册键到达;未命中走基座计时器短重试。
+		Exposed. (DEMO-GAME-023 join a sect by name: globalData sectname registry ->
+		dbid). Sect writes are async, so a later login may arrive before the registry
+		key; on a miss, fall back to a short base-timer retry.
 		"""
 		name = (name or "").strip()
 		if not name:
@@ -267,7 +281,8 @@ class Avatar(KBEngine.Proxy):
 		self.addTimer(2.0, 0, TIMER_JOIN_SECT_BY_NAME)
 
 	def _retryJoinSectByName(self):
-		"""TIMER_JOIN_SECT_BY_NAME 回调:注册键已到即入宗,未到再等一轮。"""
+		"""TIMER_JOIN_SECT_BY_NAME callback: join once the registry key has arrived,
+		otherwise wait another round."""
 		name = self._pendingJoinSectName
 		if name is None:
 			return
@@ -280,9 +295,11 @@ class Avatar(KBEngine.Proxy):
 		if self._joinSectRetries <= 3:
 			self.addTimer(2.0, 0, TIMER_JOIN_SECT_BY_NAME)
 			return
-		# join-or-found(023 真机判例:bot 名带动态客户端 id,固定名 founder
-		# 判据恒假):注册键始终未现即自行建宗,unique-name+globalData 闸
-		# 保证首个到达者独赢,后来者走常规注册键入宗。
+		# join-or-found (023 live-machine ruling: bot names carry a dynamic client id,
+		# so the fixed-name founder check is always false): if the registry key never
+		# shows up, found the sect ourselves. The unique-name + globalData gate
+		# guarantees the first arriver wins outright; later arrivals join through the
+		# normal registry key.
 		msg = "Avatar[%i] JOIN SECT BY NAME gave up=%s -> found" % (self.id, name)
 		evidenceLog(msg)
 		self._pendingJoinSectName = None
@@ -290,7 +307,8 @@ class Avatar(KBEngine.Proxy):
 
 	def reqLeaveSect(self):
 		"""
-		Exposed.(DEMO-GAME-019 离宗:盟主离宗让位;空宗解散删档)
+		Exposed. (DEMO-GAME-019 leave a sect: the leader stepping out passes leadership;
+		an empty sect disbands and its record is deleted).
 		"""
 		sectDbid = getattr(self, "sectId", 0)
 		if not sectDbid:
@@ -327,7 +345,8 @@ class Avatar(KBEngine.Proxy):
 
 	def reqSectChat(self, text):
 		"""
-		Exposed.(DEMO-GAME-019 宗门频道:经 Sect 基座广播给全体已载成员)
+		Exposed. (DEMO-GAME-019 sect channel: broadcast through the Sect base face to
+		all loaded members).
 		"""
 		sectDbid = getattr(self, "sectId", 0)
 		if not sectDbid:
@@ -339,9 +358,10 @@ class Avatar(KBEngine.Proxy):
 
 	def cellAddExperience(self, xp):
 		"""
-		KBEngine method.(Avatar.def BaseMethods,cell 击杀结算回调)
-		经验累加与升级判定(基座持有 experience/level,cell 死亡销毁不丢);
-		跨过 DEMO_LEVEL_UP_STEP 整数倍即升 1 级并 onLevelUp 通知客户端。
+		KBEngine method. (Avatar.def BaseMethods, cell-side kill settlement callback)
+		Accumulate experience and check level-up (the base holds experience/level, so
+		cell death and destruction lose nothing); crossing a multiple of
+		DEMO_LEVEL_UP_STEP raises the level by 1 and notifies the client via onLevelUp.
 		"""
 		self.experience += xp
 		newLevel = self.experience // DEMO_LEVEL_UP_STEP + 1
@@ -355,14 +375,15 @@ class Avatar(KBEngine.Proxy):
 	def onGetCell(self):
 		"""
 		KBEngine method.
-		cell 部分创建成功
+		The cell part was created successfully.
 		"""
 		DEBUG_MSG("Avatar[%i].onGetCell" % self.id)
 
 	def onLoseCell(self):
 		"""
 		KBEngine method.
-		cell 部分丢失:客户端已不在则销毁本体(onClientDeath 只销 cell 的收尾)
+		The cell part was lost: if the client is gone, destroy the entity itself
+		(onClientDeath destroys only the cell, then finishes here).
 		"""
 		DEBUG_MSG("Avatar[%i].onLoseCell" % self.id)
 		if self.client is None:
@@ -371,7 +392,7 @@ class Avatar(KBEngine.Proxy):
 	def onClientEnabled(self):
 		"""
 		KBEngine method.
-		客户端已交接到本实体(Account.giveClientTo 之后)
+		The client has been handed over to this entity (after Account.giveClientTo).
 		"""
 		INFO_MSG("Avatar[%i].onClientEnabled: client=%s" % (self.id, self.client))
 		msg = "Avatar[%i].onClientEnabled: client handed over (giveClientTo done)" % self.id
@@ -379,9 +400,10 @@ class Avatar(KBEngine.Proxy):
 
 	def onRadarPush(self, x, z, attackerId):
 		"""
-		Cell method.(Avatar.def BaseMethods,cell 雷达推送中继:
-		cell 侧 self.client 依赖 witness 链、bots 真机恒 None,故受击时
-		攻击者位置经本基座转发客户端 onMonsterNear,bots 据此走位接敌)
+		Cell method. (Avatar.def BaseMethods, cell radar push relay: the cell-side
+		self.client depends on the witness chain and is always None on real bot runs,
+		so when hit, the attacker's position is forwarded by this base face to the
+		client's onMonsterNear; bots use it to path toward the enemy)
 		"""
 		msg = "Avatar[%i].onRadarPush attacker=%i client=%s" % (
 			self.id, attackerId, "set" if self.client is not None else "NONE",
@@ -393,8 +415,10 @@ class Avatar(KBEngine.Proxy):
 	def onClientDeath(self):
 		"""
 		KBEngine method.
-		客户端断开:角色仍持有 cell 时先销毁 cell(引擎要求 destroy 前无 cell,
-		否则 "has cell, please destroyCellEntity() first"),onLoseCell 里再销毁本体。
+		Client disconnected: while the character still holds a cell, destroy the cell
+		first (the engine requires no cell before destroy, otherwise
+		"has cell, please destroyCellEntity() first"), then destroy the entity itself
+		in onLoseCell.
 		"""
 		if self.cell is not None:
 			self.destroyCellEntity()
@@ -404,16 +428,18 @@ class Avatar(KBEngine.Proxy):
 	def reqCastSkill(self, skillId):
 		"""
 		exposed.
-		客户端请求施放技能
+		The client requests to cast a skill.
 		"""
 		DEBUG_MSG("Avatar[%i].reqCastSkill: %i" % (self.id, skillId))
 
 	def reqDepotDeposit(self, itemId, count):
 		"""
-		Exposed.(DEMO-GAME-014/060 装备库存入)
-		背包堆叠→库:remove_stack 从袋里扣量,建 Item 实体(base-only 第四种
-		实体形态)承载,writeToDB 落 tbl_Item;dbid 由 dbmgr 在写库注册期分配,
-		故名册条目在写库回调里回填(回调签名 success, entity)。
+		Exposed. (DEMO-GAME-014/060 deposit equipment into storage).
+		Bag stack -> storage: remove_stack deducts the amount from the bag and an Item
+		entity (the fourth base-only entity form) carries it; writeToDB lands in
+		tbl_Item. dbid is assigned by dbmgr during the write registration phase, so the
+		roster entry is filled in inside the write callback (callback signature:
+		success, entity).
 		"""
 		merged, removed = cultivation.remove_stack(list(self.bag.items), itemId, count)
 		if removed <= 0:
@@ -447,9 +473,10 @@ class Avatar(KBEngine.Proxy):
 
 	def reqDepotWithdraw(self, itemDbid):
 		"""
-		Exposed.(DEMO-GAME-014/060 装备库取出)
-		名册条目→找本机 Item 实体(demo 规模线性扫)→袋容量够则堆叠回袋,
-		deleteFromDB+destroy 销实体,名册摘条目。
+		Exposed. (DEMO-GAME-014/060 withdraw equipment from storage).
+		Roster entry -> find the local Item entity (linear scan, fine at demo scale)
+		-> if the bag has room, merge the stack back into the bag;
+		deleteFromDB + destroy tears down the entity and the roster drops the entry.
 		"""
 		idx = next((i for i, slot in enumerate(self.equipDepot)
 			if slot.get("dbid") == itemDbid), None)
@@ -476,7 +503,8 @@ class Avatar(KBEngine.Proxy):
 		evidenceLog(msg)
 
 	def _findOwnedEquip(self, equipDbid):
-		"""本机找归属装备实体(demo 规模线性扫,同 reqDepotWithdraw)。"""
+		"""Find the locally owned equipment entity (linear scan, fine at demo scale; same
+		approach as reqDepotWithdraw)."""
 		return next((e for e in KBEngine.entities.values()
 			if getattr(e, "databaseID", 0) == equipDbid
 			and getattr(e, "ownerDbid", 0) == self.databaseID
@@ -484,8 +512,10 @@ class Avatar(KBEngine.Proxy):
 
 	def _recomputeAttrs(self, why):
 		"""
-		attrs 合成(DEMO-GAME-015/048):基础 catalog bonus+强化等+宝石和,
-		遍历穿戴位实体本地重算;真机锚打前后差值(015 锚=穿前后变化)。
+		attrs synthesis (DEMO-GAME-015/048): base catalog bonus + strengthen level +
+		gem sums; recompute locally by walking the equipped-slot entities; the
+		live-machine anchor measures the before/after delta (015 anchor = change from
+		unequipped to equipped).
 		"""
 		before = dict(self.attrs)
 		total = cultivation.empty_bonus()
@@ -505,9 +535,10 @@ class Avatar(KBEngine.Proxy):
 
 	def reqForgeEquip(self, itemId, slot):
 		"""
-		Exposed.(DEMO-GAME-015 锻造:catalog 表→Equipment 实体→装备库名册)
-		itemId 走 cultivation.EQUIP_CATALOG;写库回调回填 dbid 入名册
-		(同 reqDepotDeposit 时序判例)。
+		Exposed. (DEMO-GAME-015 forge: catalog table -> Equipment entity -> equipment
+		storage roster). itemId comes from cultivation.EQUIP_CATALOG; the write
+		callback backfills the dbid into the roster (same timing ruling as
+		reqDepotDeposit).
 		"""
 		entry = cultivation.EQUIP_CATALOG.get(itemId)
 		if entry is None or entry["slot"] != slot:
@@ -537,7 +568,8 @@ class Avatar(KBEngine.Proxy):
 
 	def reqEquipWear(self, equipDbid, slot):
 		"""
-		Exposed.(DEMO-GAME-015 穿戴:名册→穿戴位,slot+境界闸 can_equip)
+		Exposed. (DEMO-GAME-015 wear: roster -> equipped slot, slot plus the realm gate
+		can_equip).
 		"""
 		idx = next((i for i, s0 in enumerate(self.equipDepot)
 			if s0.get("dbid") == equipDbid), None)
@@ -552,7 +584,7 @@ class Avatar(KBEngine.Proxy):
 		if not ok:
 			DEBUG_MSG("Avatar[%i].reqEquipWear: refused (%s)" % (self.id, reason))
 			return
-		# 同位替换:旧件回库名册
+		# Same-slot replacement: the old piece goes back to the storage roster.
 		cur = next((s0 for s0 in self.equipSlots
 			if self._findOwnedEquip(s0.get("dbid", 0)) is not None
 			and self._findOwnedEquip(s0.get("dbid", 0)).slot == slot), None)
@@ -569,7 +601,7 @@ class Avatar(KBEngine.Proxy):
 
 	def reqEquipUnwear(self, slot):
 		"""
-		Exposed.(DEMO-GAME-015 脱卸:穿戴位→名册)
+		Exposed. (DEMO-GAME-015 unwear: equipped slot -> roster).
 		"""
 		target = None
 		for s0 in self.equipSlots:
@@ -586,7 +618,8 @@ class Avatar(KBEngine.Proxy):
 
 	def reqSocketGem(self, equipDbid, gemItemId):
 		"""
-		Exposed.(DEMO-GAME-048 嵌宝石:袋扣一颗宝石→装备孔位)
+		Exposed. (DEMO-GAME-048 socket a gem: deduct one gem from the bag -> equipment
+		gem socket).
 		"""
 		entry = cultivation.GEM_CATALOG.get(gemItemId)
 		if entry is None:
@@ -612,7 +645,7 @@ class Avatar(KBEngine.Proxy):
 
 	def reqUnsocketGem(self, equipDbid, gemIndex):
 		"""
-		Exposed.(DEMO-GAME-048 卸宝石)
+		Exposed. (DEMO-GAME-048 unsocket a gem).
 		"""
 		equip = self._findOwnedEquip(equipDbid)
 		if equip is None:
@@ -621,7 +654,8 @@ class Avatar(KBEngine.Proxy):
 		self._recomputeAttrs("unsocket gem idx=%i" % gemIndex)
 
 	def _findOwnedItem(self, itemDbid, className):
-		"""本机找归属 Item 系实体(Equipment/Talisman 共用,线性扫)。"""
+		"""Find the locally owned Item-family entity (shared by Equipment/Talisman; linear
+		scan)."""
 		return next((e for e in KBEngine.entities.values()
 			if getattr(e, "databaseID", 0) == itemDbid
 			and getattr(e, "ownerDbid", 0) == self.databaseID
@@ -629,10 +663,12 @@ class Avatar(KBEngine.Proxy):
 
 	def reqUseTalisman(self, talismanDbid):
 		"""
-		Exposed.(DEMO-GAME-016 用符:基座消耗次数→cell AOE)
-		consume_talisman 纯函数判耗尽;耗尽走 deleteFromDB+destroy 自毁
-		(016 行裁明 writeToDB 后 deleteFromDB 位);否则次数-1 并把
-		radius+power 转发 cell useTalismanBlast(范围妖兽过 receiveDamage)。
+		Exposed. (DEMO-GAME-016 use a talisman: base consumes charges -> cell AOE).
+		The consume_talisman pure function decides depletion; when depleted,
+		deleteFromDB + destroy self-destructs (the 016 line ruling places
+		deleteFromDB after writeToDB); otherwise charges -1 and radius+power are
+		forwarded to the cell's useTalismanBlast (area monsters take it via
+		receiveDamage).
 		"""
 		talisman = self._findOwnedItem(talismanDbid, "Talisman")
 		if talisman is None:
@@ -656,9 +692,10 @@ class Avatar(KBEngine.Proxy):
 
 	def reqForgeTalisman(self):
 		"""
-		Exposed.(DEMO-GAME-023 炼符:建 Talisman 实体+写库,dbid 回推客户端)
-		dbid 异步回填判例(017 同款):客户端经 onTalismanGained(dbid)
-		接续 reqUseTalisman,bots 回路面即用此链。
+		Exposed. (DEMO-GAME-023 forge a talisman: create a Talisman entity + write to
+		DB, push the dbid back to the client). Async dbid backfill ruling (same as
+		017): the client continues with reqUseTalisman via onTalismanGained(dbid);
+		bots use exactly this chain for their closed loop.
 		"""
 		talisman = KBEngine.createEntityLocally("Talisman", {
 			"itemId": DEMO_TALISMAN_ITEM_ID,
@@ -687,8 +724,9 @@ class Avatar(KBEngine.Proxy):
 
 	def reqAdoptPet(self, name):
 		"""
-		Exposed.(DEMO-GAME-017 收养:建 Pet 实体+写库+名册登记)
-		dbid 回调回填入册(同 Equipment/Item 时序判例)。
+		Exposed. (DEMO-GAME-017 adopt: create a Pet entity + write to DB + roster
+		registration). The dbid callback backfills the roster entry (same timing
+		ruling as Equipment/Item).
 		"""
 		def onSaved(success, pet):
 			if not success or pet is None:
@@ -712,7 +750,8 @@ class Avatar(KBEngine.Proxy):
 
 	def reqSummonPet(self, petDbid):
 		"""
-		Exposed.(DEMO-GAME-017 召唤:createEntityFromDB→cell 落身边)
+		Exposed. (DEMO-GAME-017 summon: createEntityFromDB -> cell lands beside the
+		owner).
 		"""
 		if next((p for p in self.petList if p.get("dbid") == petDbid), None) is None:
 			DEBUG_MSG("Avatar[%i].reqSummonPet: dbid=%i not in roster" % (self.id, petDbid))
@@ -723,10 +762,11 @@ class Avatar(KBEngine.Proxy):
 			return
 
 		def summon(pet):
-			# ownerEntityId 是 CELL_PUBLIC:createCellEntity 前落 base 侧
-			# 即随 cellData 进 cell(dominantRoot 同款判例)。
-			# CELL_PUBLIC 直赋值是 Python 平属性死通道(023 判例),
-			# ownerEntityId 走 cellData dict 才进 cell(Pet._owner 读)。
+			# ownerEntityId is CELL_PUBLIC: set it on the base side before createCellEntity
+			# so it rides cellData into the cell (same ruling as dominantRoot).
+			# A direct CELL_PUBLIC assignment is the dead flat-Python-attribute channel
+			# (023 ruling); ownerEntityId reaches the cell only through the cellData
+			# dict (read by Pet._owner).
 			pet.cellData["ownerEntityId"] = self.id
 			pet.createCellEntity(space.cell)
 			msg = "Avatar[%i] SUMMON PET dbid=%i name=%s -> cell space=%i" % (
@@ -748,7 +788,8 @@ class Avatar(KBEngine.Proxy):
 
 	def reqRecallPet(self):
 		"""
-		Exposed.(DEMO-GAME-017 收回:cell 销毁,base 留存待再召)
+		Exposed. (DEMO-GAME-017 recall: destroy the cell; the base persists awaiting
+		the next summon).
 		"""
 		pet = next((e for e in KBEngine.entities.values()
 			if getattr(e, "ownerEntityId", 0) == self.id

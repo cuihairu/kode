@@ -44,7 +44,7 @@ PropertyDescription::PropertyDescription(ENTITY_PROPERTY_UID utype,
 {
 	dataType_->incRef();
 
-	// entityCall 无法保存
+	// entityCall cannot be persisted
 	if(isPersistent && strcmp(dataType_->getName(), "ENTITYCALL") == 0)
 	{
 		isPersistent_ = false;
@@ -111,7 +111,7 @@ PyObject* PropertyDescription::parseDefaultStr(const std::string& defaultVal)
 //-------------------------------------------------------------------------------------
 void PropertyDescription::addPersistentToStream(MemoryStream* mstream, PyObject* pyValue)
 {
-	// 允许使用默认值来创建一个流
+	// Allow creating a stream with default values
 	if(pyValue == NULL)
 	{
 		pyValue = newDefaultVal();
@@ -270,7 +270,7 @@ PyObject* FixedDictDescription::onSetValue(PyObject* parentObj, PyObject* value)
 //-------------------------------------------------------------------------------------
 void FixedDictDescription::addPersistentToStream(MemoryStream* mstream, PyObject* pyValue)
 {
-	// 允许使用默认值来创建一个流
+	// Allow creating a stream with default values
 	if(pyValue == NULL)
 	{
 		pyValue = newDefaultVal();
@@ -329,7 +329,7 @@ PyObject* ArrayDescription::onSetValue(PyObject* parentObj, PyObject* value)
 //-------------------------------------------------------------------------------------
 void ArrayDescription::addPersistentToStream(MemoryStream* mstream, PyObject* pyValue)
 {
-	// 允许使用默认值来创建一个流
+	// Allow creating a stream with default values
 	if(pyValue == NULL)
 	{
 		pyValue = newDefaultVal();
@@ -483,7 +483,7 @@ bool EntityComponentDescription::isSamePersistentType(PyObject* pyValue)
 //-------------------------------------------------------------------------------------
 void EntityComponentDescription::addPersistentToStream(MemoryStream* mstream, PyObject* pyValue)
 {
-	// 允许使用默认值来创建一个流
+	// Allow creating a stream with default values
 	if (pyValue == NULL)
 	{
 		pyValue = newDefaultVal();

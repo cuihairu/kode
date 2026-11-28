@@ -189,7 +189,7 @@ void NetworkInterfaceBase::tickConnecting()
 	}
 	else
 	{
-		// 如果连接超时则回调失败
+		// Invoke the failure callback if the connection times out
 		double currTime = getTimeSeconds();
 		if (state == SCS_ConnectionError || currTime - startTime_ > 30)
 		{

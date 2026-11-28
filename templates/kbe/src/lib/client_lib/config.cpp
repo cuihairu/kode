@@ -65,7 +65,7 @@ bool Config::loadConfig(std::string fileName)
 	tinyxml2::XMLElement* root = document.RootElement();
 	if(root == NULL || root->FirstChildElement() == NULL)
 	{
-		// root鑺傜偣涓嬫病鏈夊瓙鑺傜偣浜?
+		// The root node has no child nodes
 		return true;
 	}
 
@@ -100,7 +100,7 @@ bool Config::loadConfig(std::string fileName)
 				{
 					Network::g_trace_packet_disables.push_back(c);
 
-					// 涓峝ebug鍔犲瘑鍖?
+					// Suppress debug-encrypted packets
 					if(c == "Encrypted::packets")
 						Network::g_trace_encrypted_packet = false;
 				}

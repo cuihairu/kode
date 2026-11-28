@@ -12,13 +12,13 @@ class Avatar(KBEngine.Entity):
 	def __init__(self):
 		KBEngine.Entity.__init__(self)
 		self.lastAttackAt = 0.0
-		# 无头玩家自动战斗心跳:冷却转好即拾射程内最近存活 Monster 出手
-		# (bots 进程客户端实体无 addTimer,bots 侧只在 onHPChanged 反击)
+		# Headless player auto-combat heartbeat: when cooldown is ready, pick the nearest living Monster in range and attack
+		# (bots-process client entities have no addTimer; the bots side only counterattacks in onHPChanged)
 		self.addTimer(DEMO_ATTACK_COOLDOWN, DEMO_ATTACK_COOLDOWN, self.TIMER_AUTOATTACK)
 
 	def onTimer(self, timerID, userArg):
 		"""
-		KBEngine method.(自动战斗心跳)
+		KBEngine method.(auto-combat heartbeat)
 		"""
 		if userArg != self.TIMER_AUTOATTACK:
 			return
@@ -35,13 +35,13 @@ class Avatar(KBEngine.Entity):
 			self._attack(best)
 
 	def _attack(self, target):
-		"""共攻击路径:冷却校验 + 五行乘数(012)+ 锚点日志 + 目标 receiveDamage。"""
+		"""Shared attack path: cooldown check + five-element multiplier (012) + anchor log + target receiveDamage."""
 		now = time.time()
 		if now - self.lastAttackAt < DEMO_ATTACK_COOLDOWN:
 			return
 		self.lastAttackAt = now
-		# 五行亲和(DEMO-GAME-012):攻守主灵根过 cultivation.affinity 纯函数
-		# (相克 1.5/相生 1.1/被克 0.8/中性 1.0);无灵根方(怪物缺省 0)走中性。
+		# Five-element affinity (DEMO-GAME-012): attacker/defender dominant roots pass through the pure cultivation.affinity function
+		# (controlling 1.5 / generating 1.1 / controlled 0.8 / neutral 1.0); a side with no root (monster default 0) uses neutral.
 		mult = cultivation.affinity(
 			getattr(self, "dominantRoot", cultivation.ROOT_NONE),
 			getattr(target, "dominantRoot", cultivation.ROOT_NONE),
@@ -57,8 +57,8 @@ class Avatar(KBEngine.Entity):
 
 	def reqAttack(self, targetId):
 		"""
-		KBEngine method.(Avatar.def CellMethods,Exposed:bots 无头玩家入口)
-		近身攻击:目标存活 + 攻击距离内 → 复用 _attack(内部再校冷却)
+		KBEngine method.(Avatar.def CellMethods, Exposed: bots headless player entry)
+		Melee attack: target alive + within attack range -> reuse _attack (rechecks cooldown internally)
 		"""
 		target = KBEngine.entities.get(targetId)
 		if target is None or target is self or getattr(target, "hp", 0) <= 0:
@@ -74,27 +74,27 @@ class Avatar(KBEngine.Entity):
 	def respawn(self):
 		"""
 		KBEngine method.
-		重生
+		Respawn
 		"""
 		DEBUG_MSG("Avatar[%i].respawn" % self.id)
 
 	def onEnterSpace(self):
 		"""
 		KBEngine method.
-		进入空间(cell 侧钩子,无参):角色正式进世界
+		Enter space (cell-side hook, no args): the character officially enters the world
 		"""
 		INFO_MSG("Avatar[%i].onEnterSpace: spaceID=%s, position=%s" % (self.id, self.spaceID, self.position))
 		msg = "Avatar[%i].onEnterSpace: ENTERED WORLD spaceID=%s pos=%s" % (self.id, self.spaceID, self.position)
 		evidenceLog(msg)
-		# 入场首推雷达:登录序为 onClientEnabled(基座先接客户端)→ 本钩子,
-		# 此时 cell 与基座客户端俱备;bots 无索敌面,无头玩家进世界即有目标走位。
+		# First radar push on entry: the login order is onClientEnabled (base attaches the client first) -> this hook,
+		# at this point both the cell and the base client are available; bots has no target-seeking face, so the headless player can move toward a target as soon as it enters the world.
 		self.reqRadarPing()
 
 	def reqRadarPing(self):
 		"""
-		Base method.(Avatar.def CellMethods,入场首推雷达:bots 无实体索敌面,
-		基座 onClientEnabled 后 ping 一次最近存活 Monster,无头玩家据此走位接敌。
-		Monster 继承本类但不该入场 ping(无基座可中继,只会自指)——头部拦掉)
+		Base method.(Avatar.def CellMethods, first radar push on entry: bots has no entity target-seeking face,
+		after the base onClientEnabled, ping the nearest living Monster once, so the headless player can move to engage.
+		Monster inherits this class but must not ping on entry (no base to relay through, it would only point at itself) -- blocked at the head)
 		"""
 		if getattr(self, "className", "") != "Avatar":
 			return
@@ -134,9 +134,9 @@ class Avatar(KBEngine.Entity):
 
 	def useTalismanBlast(self, radius, power):
 		"""
-		KBEngine method.(Avatar.def CellMethods,DEMO-GAME-016 符箓 AOE)
-		以自身为心 radius 内存活 Monster 过 receiveDamage(同一伤害路径,
-		无五行乘数——符箓是外物,不吃灵根亲和)。
+		KBEngine method.(Avatar.def CellMethods, DEMO-GAME-016 talisman AOE)
+		Living Monsters within radius centered on self go through receiveDamage (the same damage path,
+		with no five-element multiplier -- the talisman is an external object and does not use root affinity).
 		"""
 		hits = 0
 		for e in self.entitiesInRange(radius, "Monster"):
@@ -153,9 +153,9 @@ class Avatar(KBEngine.Entity):
 
 	def receiveDamage(self, damage, attackerId):
 		"""
-		KBEngine method.(Avatar.def CellMethods,Monster 近身攻击入口)
-		扣血;hp 到 0 即倒地:基座销 cell(destroyCellEntity 是基座面 API)+
-		排重生计时,DEMO_RESPAWN_DELAY 后回出生点满血回归。
+		KBEngine method.(Avatar.def CellMethods, Monster melee attack entry)
+		Deduct HP; at hp 0 the entity falls: the base destroys the cell (destroyCellEntity is a base-face API) +
+		schedules the respawn timer; after DEMO_RESPAWN_DELAY it returns to the spawn point at full health.
 		"""
 		if self.hp <= 0:
 			return
@@ -170,19 +170,19 @@ class Avatar(KBEngine.Entity):
 				" -> respawn pending" if hasattr(self, "base") and self.base is not None else "",
 			)
 			evidenceLog(msg)
-			# 死亡结算:基座销 cell(destroyCellEntity 是基座面 API)+排重生计时。
-			# Monster(纯 cell 实体)继承本实现,无 base——它的死亡奖励/自毁在其
-			# receiveDamage 覆写里做,这里只在 Proxy 场景(base 非 None)走重生。
+			# Death settlement: the base destroys the cell (destroyCellEntity is a base-face API) + schedules the respawn timer.
+			# Monster (a pure cell entity) inherits this implementation and has no base -- its death rewards/self-destruction are done in its
+			# receiveDamage override; here respawn only runs in the Proxy case (base is not None).
 			base = getattr(self, "base", None)
 			if base is not None:
 				base.onAvatarDead()
 		else:
-			# 雷达面:把攻击者位置推给客户端(bots 无 KBEngine.entities 模块面,
-			# 无法自行索敌;无头玩家靠此走位接敌,同 MMO 雷达/目标标记模式)。
-			# 引擎取证(cellapp/entity.cpp pyGetClientEntityCall):cell 侧 self.client
-			# 依赖 witness 链建立,bots 真机实测恒 None(client=NONE 证据)——
-			# cell→client 直推不可用,改走基座中继:onRadarPush(BaseMethods)
-			# → base 侧 self.client.onMonsterNear(giveClientTo 后必可达)。
+			# Radar face: push the attacker position to the client (bots has no KBEngine.entities module face,
+			# so it cannot seek targets on its own; the headless player uses this to move and engage, as in an MMO radar/target-marker scheme).
+			# Engine evidence (cellapp/entity.cpp pyGetClientEntityCall): the cell-side self.client
+			# depends on the witness chain being established; bots hardware tests show it is always None (client=NONE evidence) --
+			# direct cell->client pushing is unusable, so relay via the base: onRadarPush (BaseMethods)
+			# -> base-side self.client.onMonsterNear (always reachable after giveClientTo).
 			attacker = KBEngine.entities.get(attackerId)
 			if attacker is not None and getattr(attacker, "hp", 0) > 0:
 				self.aiTargetId = attackerId
@@ -199,27 +199,27 @@ class Avatar(KBEngine.Entity):
 	def onLeaveSpace(self):
 		"""
 		KBEngine method.
-		离开空间(cell 侧钩子,无参)
+		Leave space (cell-side hook, no args)
 		"""
 		DEBUG_MSG("Avatar[%i].onLeaveSpace" % self.id)
 
 	def onMove(self, position, userData=None):
 		"""
 		interface ROLE.
-		移动回调(接口方法声明在 interfaces/ROLE.def,双参口径):
-		引擎移动控制器逐 tick 回调同名 onMove(controllerId, userData)
-		(entity.cpp:2936),checkDefMethod 要求脚本参数个数与 def 一致,
-		故 def 与脚本统一双参——一份签名同时兼容接口形态与引擎回调形态。
+		Movement callback (interface method declared in interfaces/ROLE.def, two-arg contract):
+		the engine movement controller calls the same onMove(controllerId, userData) each tick
+		(entity.cpp:2936), and checkDefMethod requires the script argument count to match the def,
+		so both def and script use two args -- one signature stays compatible with both the interface form and the engine callback form.
 		"""
 		DEBUG_MSG("Avatar[%i].onMove: %s" % (self.id, (position, userData)))
 
 	def reqGoto(self):
 		"""
-		Exposed.(Avatar.def CellMethods,bots 无头玩家点地走位入口:
-		client_lib moveToPoint 的 ScriptCallbacks 计时器在 bots 进程不泵,
-		客户端位移面真机死路(调用后无 onMoveOver/onMoveFailure 回调);
-		改服务端权威走位——客户端发令,cell 走向雷达目标(aiTargetId,
-		reqRadarPing/受击雷达面登记),moveToPoint 移动并经视图同步回推)
+		Exposed.(Avatar.def CellMethods, bots headless player click-to-move entry:
+		the client_lib moveToPoint ScriptCallbacks timer is not pumped in the bots process,
+		the client-side movement path is a dead end on real hardware (no onMoveOver/onMoveFailure callback after calling);
+		switch to server-authoritative movement -- the client issues commands, the cell walks toward the radar target (aiTargetId,
+		registered by reqRadarPing/the hit-radar face), moves via moveToPoint and is pushed back through view sync)
 		"""
 		target = KBEngine.entities.get(getattr(self, "aiTargetId", 0))
 		if target is None:
@@ -236,20 +236,20 @@ class Avatar(KBEngine.Entity):
 
 	def onMoveOver(self, controllerId, userarg):
 		"""
-		KBEngine method.(引擎 moveToPoint 到点回调,entity.cpp:2948)
+		KBEngine method.(engine moveToPoint arrival callback, entity.cpp:2948)
 		"""
 		msg = "Avatar[%i] arrived at (%.1f,%.1f)" % (self.id, self.position.x, self.position.z)
 		evidenceLog(msg)
 
 	def onMoveFailure(self, controllerId, userarg):
 		"""
-		KBEngine method.(引擎移动失败回调:目标丢失等)
+		KBEngine method.(engine movement failure callback: target lost, etc.)
 		"""
 		msg = "Avatar[%i] move FAILED at (%.1f,%.1f)" % (self.id, self.position.x, self.position.z)
 		evidenceLog(msg)
 
 	def notifyMove(self):
-		"""测试模型补充(组合根验收):实体调用其接口 ROLE 的回调(默认实现在 interfaces/ROLE.py)。"""
+		"""Test-model supplement (composition-root acceptance): the entity calls its interface ROLE callback (default implementation in interfaces/ROLE.py)."""
 		self.onMove(None, None)
 
 	def reqDaoProposal(self, a1):

@@ -19,14 +19,14 @@ class EventDispatcher;
 }
 
 /*
-	如果在app上没有找到任何cellapp或者baseapp这个模块将一些消息缓存起来， 
-	等待有新的cellapp或者baseapp加入则开始将指令转发。
+	If no cellapp or baseapp is found on the app, this module caches messages,
+	Wait for a new cellapp or baseapp to join, then start forwarding commands.
 */
 
 
 /*
-	当一个消息被成功转寄则调用这个handler处理剩余的事情
-	需要重写process
+	Called when a message has been successfully forwarded, to handle the remaining work
+	process must be overridden
 */
 class ForwardMessageOverHandler
 {
@@ -57,7 +57,7 @@ public:
 };
 
 /*
-	转发缓存消息到指定组件上
+	Forward cached messages to a specified component
 */
 class ForwardComponent_MessageBuffer : public Task, 
 						public Singleton<ForwardComponent_MessageBuffer>
@@ -85,7 +85,7 @@ private:
 };
 
 /*
-	转发缓存消息到同类型任意组件上
+	Forward cached messages to any component of the same type
 */
 class ForwardAnywhere_MessageBuffer : public Task, 
 						public Singleton<ForwardAnywhere_MessageBuffer>

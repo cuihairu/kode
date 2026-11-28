@@ -12,7 +12,7 @@ class TrapTrigger;
 class CoordinateNode;
 
 /*
-	管理trap。
+	Manages traps.
 */
 class ProximityController : public Controller
 {

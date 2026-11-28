@@ -30,7 +30,7 @@ namespace KBEngine{
 
 class Space : public Entity
 {
-	/** 子类化将一些py操作填充进派生类 */
+	/** Subclass: fills some py operations into the derived class */
 	BASE_SCRIPT_HREADER(Space, Entity)
 
 public:

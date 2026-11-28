@@ -1,34 +1,34 @@
 #!/usr/bin/env python3
-"""EXEC-008 引擎内上下文 一键取证探针(自包含,纯 stdlib)。
+"""EXEC-008 one-shot evidence probe for in-engine context (self-contained, pure stdlib).
 
-用途:在目标引擎机(嵌入 Python 3.7.3 的 KBEngine)上,对已经
-``debugpy.listen(("127.0.0.1", PORT))`` + ``debugpy.wait_for_client()`` 的目标
-脚本进程,完成完整 DAP 链并逐步骤留证:
+Purpose: on the target engine machine (KBEngine with embedded Python 3.7.3), for already
+Target of ``debugpy.listen(("127.0.0.1", PORT))`` + ``debugpy.wait_for_client()``
+script process, complete the full DAP chain and leave evidence at each step:
 
-    initialize → attach → (等 initialized) → setBreakpoints(断点行)
+    initialize -> attach -> (wait for initialized) -> setBreakpoints (breakpoint line)
     → setExceptionBreakpoints → configurationDone → (stopped reason=breakpoint)
-    → threads/stackTrace(顶帧=onEnterWorld,断点行) → scopes/evaluate(a=期望值;
-    b 未定义=NameError 前态正确) → variables(Locals) → next(单步)
-    → (stopped reason=step,单步行) → evaluate(b=期望值) → disconnect(断连)
+    -> threads/stackTrace (top frame = onEnterWorld, breakpoint line) -> scopes/evaluate (a=expected value;
+    b undefined = NameError, pre-state correct) -> variables(Locals) -> next (single step)
+    -> (stopped reason=step, single step) -> evaluate(b=expected value) -> disconnect
 
-与真机套件 ``src/test/electron/suite/exec008Live.test.ts`` 互补:套件走
-vscode.debug API(需真机 VS Code+固定扩展),本探针走裸 DAP(仅需目标侧
-debugpy,适合「引擎内 listen/断点」臂——引擎机不必装 VS Code)。DAP 协议要点
-(排障实测定,详见 docs/acceptance-evidence/EXEC-008.md §3):attach 响应延后到
-configurationDone 之后,目标在 configurationDone 后自行恢复运行到断点——
-断点必须在 initialized 窗口下发,绝不能等 attach 响应后再 setBreakpoints/
-continue(对已运行目标 1.7.0 不回 stopped)。
+Complements the real-machine suite ``src/test/electron/suite/exec008Live.test.ts``: the suite uses
+vscode.debug API (requires real VS Code + fixed extensions); this probe uses raw DAP (only needs the target side
+debugpy, suitable for the "in-engine listen/breakpoint" arm — the engine machine need not have VS Code). DAP protocol key points
+(Measured during troubleshooting, see docs/acceptance-evidence/EXEC-008.md §3): the attach response is delayed until
+After configurationDone, the target resumes on its own to the breakpoint —
+Breakpoints must be set during the initialized window; never wait for the attach response before calling setBreakpoints/
+continue (for an already running target, 1.7.0 does not return stopped).
 
-用法:
+Usage:
     python3 scripts/exec008-engine-probe.py \
         [--port 5678] [--source entity_debug.py] \
         [--breakpoint-line 9] [--step-line 10] \
         [--expect-a 21] [--expect-b 2] [--timeout 60] \
-        [--out <证据文件>]
+        [--out <evidence file>]
 
-退出码:0=全链断言通过并留证;1=任一步失败/超时;2=参数错误。证据(逐行时间戳)
-追加到 --out(缺省 docs/acceptance-evidence/evidence/EXEC-008-real-machine-probe.log,
-目录自动建)。
+Exit codes: 0 = all assertions passed with evidence; 1 = a step failed or timed out; 2 = argument error. Evidence (timestamped line by line)
+Appended to --out (default docs/acceptance-evidence/evidence/EXEC-008-real-machine-probe.log,
+The directory is created automatically).
 """
 
 import argparse
@@ -40,7 +40,7 @@ import time
 
 
 class Dap:
-    """最小 Content-Length 帧 DAP 客户端(与目标侧 debugpy 1.7.0 对表)。"""
+    """Minimal Content-Length framed DAP client (aligned with debugpy 1.7.0 on the target)."""
 
     def __init__(self, sock):
         self.sock = sock
@@ -77,7 +77,7 @@ class Dap:
         return None
 
     def wait_event(self, name, timeout=60):
-        """读帧直到收到指定事件;返回其 body(dict 或 None)。"""
+        """Read frames until the given event arrives; return its body (dict or None)."""
         deadline = time.time() + timeout
         while time.time() < deadline:
             m = self.read(timeout=10)
@@ -88,7 +88,7 @@ class Dap:
         return None
 
     def wait_response(self, command, timeout=10):
-        """读帧直到收到指定请求的响应(中间事件帧被跳过)。"""
+        """Read frames until the response to the given request arrives (intermediate event frames are skipped)."""
         deadline = time.time() + timeout
         while time.time() < deadline:
             m = self.read(timeout=10)

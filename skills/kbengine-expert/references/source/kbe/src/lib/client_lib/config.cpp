@@ -53,7 +53,7 @@ bool Config::loadConfig(std::string fileName)
 	
 	if(xml->getRootNode() == NULL)
 	{
-		// root节点下没有子节点了
+		// The root node has no child nodes
 		return true;
 	}
 
@@ -89,7 +89,7 @@ bool Config::loadConfig(std::string fileName)
 					{
 						Network::g_trace_packet_disables.push_back(c);
 
-						// 不debug加密包
+						// Suppress debug-encrypted packets
 						if(c == "Encrypted::packets")
 							Network::g_trace_encrypted_packet = false;
 					}

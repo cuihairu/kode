@@ -5,8 +5,8 @@
 #include "KBECommon.h"
 
 /*
-	实体的EntityCall
-	关于EntityCall请参考API手册中对它的描述
+	The entity's EntityCall
+	For EntityCall, see its description in the API manual
 	https://github.com/kbengine/kbengine/tree/master/docs/api
 */
 namespace KBEngine
@@ -38,13 +38,13 @@ public:
 	}
 
 	/*
-		创建新的call
+		Create a new call
 	*/
 	Bundle* newCall();
 	Bundle* newCall(const FString& methodName, uint16 entitycomponentPropertyID = 0);
 
 	/*
-		向服务端发送这个call
+		Send this call to the server
 	*/
 	void sendCall(Bundle* inBundle);
 

@@ -135,7 +135,7 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 
 		if(packetLen_ <= 0)
 		{
-			// 如果满足一个最小包则尝试解包, 否则缓存这个包待与下一个包合并然后解包
+			// If a minimum packet is satisfied, try to unpack it; otherwise cache this packet to be merged with the next one and then unpacked
 			if(pPacket->length() >= (PACKET_LENGTH_SIZE + 1 + BLOCK_SIZE))
 			{
 				(*pPacket) >> packetLen_;
@@ -143,7 +143,7 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 				
 				packetLen_ -= 1;
 
-				// 如果包是完整的下面流程会解密， 如果有多余的内容需要将其剪裁出来待与下一个包合并
+				// If the packet is complete, the flow below decrypts it; if there is extra content it must be trimmed off and kept for merging with the next packet
 				if(pPacket->length() > packetLen_)
 				{
 					MALLOC_PACKET(pPacket_, pPacket->isTCPPacket());
@@ -174,8 +174,8 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 		}
 		else
 		{
-			// 如果上一次有做过解包行为但包还没有完整则继续处理
-			// 如果包是完整的下面流程会解密， 如果有多余的内容需要将其剪裁出来待与下一个包合并
+			// If an unpacking pass was done previously but the packet is still incomplete, keep processing
+			// If the packet is complete, the flow below decrypts it; if there is extra content it must be trimmed off and kept for merging with the next packet
 			if(pPacket->length() > packetLen_)
 			{
 				MALLOC_PACKET(pPacket_, pPacket->isTCPPacket());
@@ -228,9 +228,9 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 				"invalid encrypted packet. encryptedLen={}, padSize={}\n",
 				pChannel->c_str(), packetLen_, (int)padSize_));
 
-			// 无论在独立包还是残留分片场景，解密失败都必须回收在途包；
-			// 若 pPacket_ 持有此前被剪裁出的残留加密字节，也一并回收，避免池对象泄漏。
-			// 残留分片场景下两者指向同一对象，必须先摘除别名再回收。
+			// Whether in the standalone-packet or leftover-fragment case, a failed decryption must reclaim the in-flight packet;
+			// if pPacket_ holds previously trimmed leftover encrypted bytes, reclaim those too, to avoid leaking pool objects.
+			// In the leftover-fragment case both point to the same object, so the alias must be detached before reclaiming.
 			if(pPacket_ == pPacket)
 				pPacket_ = NULL;
 
@@ -246,8 +246,8 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 			return REASON_CORRUPTED_PACKET;
 		}
 
-		// 上面的流程能保证wpos之后不会有多余的包
-		// 如果有多余的包数据会放在pPacket_
+		// The flow above guarantees that no extra packet data follows wpos
+		// If there is extra packet data it is kept in pPacket_
 		pPacket->wpos((int)(pPacket->wpos() - padSize_));
 
 		packetLen_ = 0;
@@ -274,19 +274,19 @@ Reason BlowfishFilter::recv(Channel * pChannel, PacketReceiver & receiver, Packe
 //-------------------------------------------------------------------------------------
 void BlowfishFilter::encrypt(Packet * pInPacket, Packet * pOutPacket)
 {
-	// BlowFish 每次只能加密和解密8字节数据
-	// 不足8字节则填充0
+	// BlowFish can only encrypt and decrypt 8 bytes of data at a time
+	// If there are fewer than 8 bytes, pad with 0
 	uint8 padSize = 0;
 
 	if (pInPacket->length() % BLOCK_SIZE != 0)
 	{
-		// 得到不足大小
+		// Compute how much is missing
 		padSize = BLOCK_SIZE - (pInPacket->length() % BLOCK_SIZE);
 
-		// 向pPacket中填充这么多
+		// Fill this much into pPacket
 		pInPacket->data_resize(pInPacket->size() + padSize);
 
-		// 填充0
+		// Pad with 0
 		memset(pInPacket->data() + pInPacket->wpos(), 0, padSize);
 
 		pInPacket->wpos((int)(pInPacket->wpos() + padSize));

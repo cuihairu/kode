@@ -1,11 +1,11 @@
 # -*- coding: gb2312 -*-
 """
-配置文件
+Configuration file
 """
 
 
 #PY_MODULE_PATH = r'res\entities\datum'
-######生成数据的表头设置##########
+######header settings for generated data##########
 EXPORT_DATA_CODING = "utf-8"
 
 
@@ -14,9 +14,9 @@ EXPORT_DATA_HEAD = "# -*- coding: %s -*-\n\n"%(EXPORT_DATA_CODING,)
 
 
 ###############################
-#常量
+#constants
 ###############################
-#导出sheet前缀
+#export sheet prefix
 EXPORT_PREFIX_CHAR = '@'
 EXPORT_DEFINE_ROW = 1
 
@@ -25,14 +25,14 @@ EXPORT_KEY_NUMS = 1
 MAP_DEFINE_ROW = 1
 MAP_DATA_ROW = 3
 
-#代对表的名字
+#name of the mapping table
 EXPORT_MAP_SHEET = '代对表='
 
-#文件编码，导出文件的编码设为UTF-8
+#file coding: exported files are encoded as UTF-8
 FILE_CODE = "GB2312"
 
 ############################
-#命令相关				   #
+#command related				   #
 ############################
 EXPORT_SIGN_DOT = '.'
 EXPORT_SIGN_DOLLAR = '$'
@@ -49,7 +49,7 @@ EXPORT_SIGN= {
 
 EXPORT_ALL_SIGNS = [e for e in EXPORT_SIGN.keys()]
 
-####################error字典##########################
+####################error dictionary##########################
 EXPORT_ERROR_NOSHEET = 1
 EXPORT_ERROR_NOMAP = 2
 EXPORT_ERROR_HEADER = 3
@@ -59,12 +59,12 @@ EXPORT_ERROR_REPKEY = 6
 EXPORT_ERROR_NUMKEY = 7
 EXPORT_ERROR_NOKEY = 8
 EXPORT_ERROR_NOFUNC = 9
-#数据检测错误
+#data validation errors
 EXPORT_ERROR_DATAINV  = 20
 EXPORT_ERROR_NOSIGN = 21
 EXPORT_ERROR_NOTMAP = 22
 EXPORT_ERROR_FUNC	= 23
-#文件IO操作
+#file IO operations
 EXPORT_ERROR_CPATH = 30
 EXPORT_ERROR_FILEOPENED = 31
 EXPORT_ERROR_NOEXISTFILE = 32

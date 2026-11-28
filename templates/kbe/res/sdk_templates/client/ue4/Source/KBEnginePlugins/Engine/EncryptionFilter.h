@@ -46,16 +46,16 @@ public:
 class BlowfishFilter : public EncryptionFilter
 {
 public:
-	// 每块大小
+	// Size of each chunk
 	static const uint32 BLOCK_SIZE = 64 / 8;
 	static const uint32 MIN_PACKET_SIZE = (sizeof(MessageLength) + 1 + BLOCK_SIZE);
 
 
-	// key的最小和最大大小
+	// Minimum and maximum key sizes
 	static const int MIN_KEY_SIZE = 32 / 8;
 	static const int MAX_KEY_SIZE = 448 / 8;
 
-	// 默认key的大小
+	// Default key size
 	static const int DEFAULT_KEY_SIZE = 128 / 8;
 
 	BlowfishFilter(const FString & key);

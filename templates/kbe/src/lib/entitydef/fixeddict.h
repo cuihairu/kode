@@ -14,7 +14,7 @@ namespace KBEngine{
 
 class FixedDict : public script::Map
 {		
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclassing: fill some py operations into the derived class */
 	INSTANCE_SCRIPT_HREADER(FixedDict, Map)
 public:	
 	static PyMappingMethods mappingMethods;
@@ -28,22 +28,22 @@ public:
 	DataType* getDataType(void){ return _dataType; }
 
 	/** 
-		支持pickler 方法 
+		Support the pickler methods 
 	*/
 	static PyObject* __py_reduce_ex__(PyObject* self, PyObject* protocol);
 
 	/** 
-		unpickle方法 
+		unpickle methods 
 	*/
 	static PyObject* __unpickle__(PyObject* self, PyObject* args);
 	
 	/** 
-		脚本被安装时被调用 
+		Called when the script is installed 
 	*/
 	static void onInstallScript(PyObject* mod);
 	
 	/** 
-		map操作函数相关 
+		Map operation functions 
 	*/
 	static PyObject* mp_subscript(PyObject* self, PyObject* key);
 
@@ -53,26 +53,26 @@ public:
 	static int mp_length(PyObject* self);
 
 	/** 
-		初始化固定字典
+		Initialize the fixed dict
 	*/
 	void initialize(std::string strDictInitData);
 	void initialize(PyObject* pyDictInitData);
 	void initialize(MemoryStream* streamInitData, bool isPersistentsStream);
 
 	/** 
-		检查数据改变 
+		Check for data changes 
 	*/
 	bool checkDataChanged(const char* keyName, 
 		PyObject* value,
 		bool isDelete = false);
 	
 	/**
-		更新字典数据到自己的数据中 
+		Update the dict data into our own data 
 	*/
 	PyObject* update(PyObject* args);
 
 	/** 
-		获得对象的描述 
+		Get the object's description 
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();

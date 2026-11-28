@@ -1,22 +1,27 @@
 #!/usr/bin/env python3
-"""kode 配置开关效果动图流水线（todo C-24，移植 oddsmaker/wingman 的 config-switch-gifs 模式）。
+"""Pipeline for kode config-switch effect GIFs (todo C-24, porting the config-switch-gifs
+pattern from oddsmaker/wingman).
 
-对每个开关：Xvfb 内起真实 VS Code（装 kode 扩展）+ KBEngine demo 资产工作区，
-按 off/on 两态写工作区 .vscode/settings.json 后分别重启扩展宿主，摆出该开关
-效果可见的界面姿态（打开文件/悬停/命令面板），抓取真实窗口截图，ffmpeg 缝合
-off→on 动态 GIF。每张演示真实界面差异，不是假图；无头跑不通的项在 switches.json
-里 capture:false，文档页留手动清单。
+For each switch: launch a real VS Code (with the kode extension installed) under Xvfb with a
+KBEngine demo asset workspace, write the workspace .vscode/settings.json in the off/on states,
+restart the extension host for each state, and stage the UI so the switch's effect is visible
+(open a file / hover / command palette), capture real window screenshots, and stitch an
+off->on animated GIF with ffmpeg. Each GIF demonstrates a real UI difference, not a mock-up;
+items that cannot run headless are marked capture:false in switches.json and left as a manual
+checklist on the docs page.
 
-非破坏性：截图目标工作区在 /tmp 临时目录，仓库只产出 docs/public/config-switch-gifs/
-下的 png/gif 与 manifest，不触碰工作区文件。
+Non-destructive: the screenshot target workspace lives in a /tmp temp directory; the repo only
+produces png/gif and the manifest under docs/public/config-switch-gifs/ and never touches
+workspace files.
 
-用法:
+Usage:
     python3 scripts/config-switch-gifs/generate.py --list
     python3 scripts/config-switch-gifs/generate.py --all
     python3 scripts/config-switch-gifs/generate.py --switch hover-show-tag-docs
 
-前置: xvfb / xdotool / ImageMagick(import) / ffmpeg / VS Code(code CLI)，
-扩展 vsix 由 --vsix 指定（缺省先在 /tmp/kode-gif 从 HEAD 干净构建，见 README）。
+Prerequisites: xvfb / xdotool / ImageMagick(import) / ffmpeg / VS Code (code CLI).
+The extension vsix is given via --vsix (by default it is first built clean from HEAD in
+/tmp/kode-gif, see README).
 """
 import argparse
 import json
@@ -104,8 +109,8 @@ PROFILE_SETTINGS = {
 
 
 def ensure_profile_settings():
-    """把 application/window 作用域固定项写进截图 profile 的用户级 settings.json
-    (install_vsix 后调用一次;幂等)。"""
+    """Write the application/window scoped fixed items into the screenshot profile's user-level
+settings.json (call once after install_vsix; idempotent)."""
     user_dir = VSCODE_USER / "User"
     user_dir.mkdir(parents=True, exist_ok=True)
     target = user_dir / "settings.json"
@@ -244,10 +249,14 @@ def text_crop(png, out_png, region=TEXT_CROP):
 
 
 def screenshot(path, win, region=TEXT_CROP):
-    """截窗；软件渲染下内容可能晚画，等「编辑器文字区」非空白（像素标准差阈值）。
-    超时视为失败抛出——绝不把空白帧当成功（此前版本超时落盘，假阳性溜进 manifest）。
-    region：渲染就绪判定区，默认标准文字区；短文件（如 6 行 defaults.xml）文字
-    几乎全在 y<170，须传加高区（HOVER_CROP）否则就绪判定永不通过。"""
+    """Capture a window; under software rendering the content may be painted late, so wait until
+    the "editor text area" is non-blank (pixel standard-deviation threshold).
+    A timeout is treated as a failure and raised -- never accept a blank frame as success
+    (an earlier version wrote the frame to disk on timeout, and a false positive slipped into
+    the manifest).
+    region: the area used for the render-ready check, defaults to the standard text area;
+    short files (e.g. a 6-line defaults.xml) have almost all text above y<170, so a taller
+    region (HOVER_CROP) must be passed or the readiness check never passes."""
     deadline = time.time() + 60
     probe = str(path) + ".probe.png"
     check = str(path) + ".check.png"
@@ -268,8 +277,9 @@ def screenshot(path, win, region=TEXT_CROP):
 
 
 def frames_differ(a, b, threshold=0.004, region=TEXT_CROP):
-    """off/on 两帧文字区必须有可见差异（RMSE 归一值）——开关效果没生效/没画出来，
-    两帧近乎相同即判失败。这一步让流水线兼作「开关有效性」回归检查。"""
+    """The off/on frames must show a visible difference in the text area (normalized RMSE) --
+    if the switch had no effect / was not painted, the two frames are nearly identical and we
+    fail. This step doubles the pipeline as a regression check for switch effectiveness."""
     ca, cb = Path(str(a) + ".ta.png"), Path(str(b) + ".tb.png")
     text_crop(a, ca, region)
     text_crop(b, cb, region)
@@ -287,7 +297,7 @@ def frames_differ(a, b, threshold=0.004, region=TEXT_CROP):
 
 
 def command_palette(title_substr, enter=True):
-    """Ctrl+Shift+P 输入命令并回车（取第一个匹配项）。"""
+    """Type a command into the Ctrl+Shift+P palette and press Enter (takes the first match)."""
     key("ctrl+shift+p")
     time.sleep(0.8)
     subprocess.run(["xdotool", "type", "--delay", "70", title_substr],
@@ -298,8 +308,10 @@ def command_palette(title_substr, enter=True):
 
 
 def close_auxiliary():
-    """关闭右侧 Chat 副栏，保持编辑器画面干净。走命令面板比 ctrl+alt+b 可靠
-    （快捷键随版本/配置漂移，2026-11-07 假阳性截图里副栏就没关掉）。"""
+    """Close the Chat secondary sidebar on the right to keep the editor frame clean.
+    Going through the command palette is more reliable than ctrl+alt+b
+    (the shortcut drifts across versions/configs; in the 2026-11-07 false-positive screenshots
+    the sidebar had not been closed)."""
     try:
         command_palette("View: Close Auxiliary Bar")
         time.sleep(1.0)
@@ -317,9 +329,10 @@ def write_settings(ws, extra):
 
 
 def stage_workspace(name, extra_files=None):
-    """从 demo 资产树复制一份干净工作区（/tmp，非破坏性）。
-    资产树内容直接落在工作区根（res/server/kbengine.xml + scripts/ 必须在根，
-    否则扩展识别不了 KBEngine 资产、不激活）。"""
+    """Copy a clean workspace from the demo asset tree (/tmp, non-destructive).
+    The asset tree content lands directly at the workspace root (res/server/kbengine.xml and
+    scripts/ must be at the root, otherwise the extension does not recognize the KBEngine
+    assets and never activates)."""
     ws = CAP / name
     if ws.exists():
         shutil.rmtree(ws)
@@ -421,12 +434,14 @@ POSE_SETTLE = 2.5
 
 
 def goto_line(line, win=None):
-    """显式定位到行(编辑器最终布局下居中)。两条实测教训:
-    1) -g file:N 的 reveal 在文档刚打开、字体/布局未定时,两次启动能差出一行,
-       off/on 视口错行会让帧差断言被滚动差淹没;
-    2) ctrl+g 是编辑器快捷键——窗口刚激活时焦点常在侧栏,实测光标被甩到
-       文件末尾(Ln 234)。改走命令面板 Go to Line/Column(窗口级命令,任何
-       焦点下都可用),先点一下编辑器区保证落点。"""
+    """Explicitly jump to a line (centered in the editor's final layout). Two measured lessons:
+    1) The reveal from -g file:N, while the document has just opened and fonts/layout are not
+       settled, can differ by one line between two launches; an off/on viewport line mismatch
+       lets scroll noise drown out the frame-difference assertion.
+    2) ctrl+g is an editor shortcut -- right after the window is activated the focus is usually
+       in the sidebar, and in practice the cursor got thrown to the end of the file (Ln 234).
+       Instead go through the command palette's Go to Line/Column (a window-level command,
+       usable with any focus), and click the editor area first to guarantee the landing spot."""
     if win:
         # Click the middle of the editor using window-relative coordinates (the center
         # of the 890x600 text area calibrated at +389+170)
@@ -442,10 +457,12 @@ def goto_line(line, win=None):
 
 
 def goto_line_col(line, col, win=None):
-    """定位到 行:列(Go to Line/Column 输入框接受 line:col)。同 goto_line 的
-    教训:先点编辑器区,走窗口级命令面板;列定位让「键盘悬停」能精确落在
-    目标 token 上,彻底摆脱像素标定(2026-11-07:窗口在 Xvfb 内有偏移,
-    mouse() 屏幕坐标对不上窗口像素,逐次试坐标既慢又脆)。"""
+    """Jump to line:column (the Go to Line/Column input accepts line:col). Same lessons as
+    goto_line: click the editor area first and go through the window-level command palette;
+    column positioning lets the "keyboard hover" land precisely on the target token, fully
+    removing the need for pixel calibration (2026-11-07: the window is offset inside Xvfb, so
+    mouse() screen coordinates do not line up with window pixels; probing coordinates one by
+    one is both slow and brittle)."""
     if win:
         subprocess.run(["xdotool", "mousemove", f"window:{win}", "834", "470", "click", "1"],
                        capture_output=True, env=env())
@@ -459,8 +476,8 @@ def goto_line_col(line, col, win=None):
 
 
 def hover_at(win, line, col, settle=POSE_SETTLE):
-    """键盘悬停:光标定位到 (line,col) 后触发 editor.action.showHover。
-    无鼠标、无像素标定,卡片一定出现在目标 token 上。"""
+    """Keyboard hover: move the cursor to (line,col) then trigger editor.action.showHover.
+    No mouse, no pixel calibration, and the card is guaranteed to appear on the target token."""
     goto_line_col(line, col, win)
     time.sleep(1.0)
     command_palette("Show Hover")
@@ -469,7 +486,8 @@ def hover_at(win, line, col, settle=POSE_SETTLE):
 
 def pose_file(win, ws, rel, line=None, problems=False, hover=None, settle=POSE_SETTLE,
               hover_col=None):
-    """打开 demo 文件（可选定位行列），可选开问题面板/悬停。"""
+    """Open a demo file (optionally jumping to a line/column), optionally opening the problems
+    panel or a hover."""
     target = ws / rel
     launch_path = f"{target}:{line}:1" if line else str(target)
     win = launch_code(ws, launch_path)
@@ -499,9 +517,9 @@ def pose_file(win, ws, rel, line=None, problems=False, hover=None, settle=POSE_S
 
 
 def pose_command(win, ws, rel, cmd_substr, cursor_line=None, settle=6, pick=False):
-    """打开文件、光标定位后经命令面板执行命令。pick=True 时命令后跟一个
-    Return(命令弹 quick-pick 选单时选中第一项,如 Show Call Chain 的
-    「Select an entity method」)。"""
+    """Open a file, position the cursor, then run a command via the command palette. With
+    pick=True an extra Return follows the command (when the command pops a quick-pick menu,
+    select the first item, e.g. Show Call Chain's "Select an entity method")."""
     target = ws / rel
     launch_path = f"{target}:{cursor_line}:1" if cursor_line else str(target)
     win = launch_code(ws, launch_path)
@@ -698,7 +716,8 @@ FINAL_CONFIG_FILES = {
 
 
 def generate_switch(switch, vsix, single_state=None):
-    """single_state: 'off'/'on' 只捕单态（调试姿态用），跳过帧差断言。"""
+    """single_state: 'off'/'on' captures only a single state (for staging/debugging) and skips
+    the frame-difference assertion."""
     k = switch["key"]
     extra = FINAL_CONFIG_FILES if k == "show-final-config-on-open" else None
     ws = stage_workspace(k, extra)

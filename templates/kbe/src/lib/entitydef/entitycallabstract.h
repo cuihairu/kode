@@ -27,7 +27,7 @@ class Bundle;
 
 class EntityCallAbstract : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclassing: fills in some py operations in the derived class */
 	INSTANCE_SCRIPT_HREADER(EntityCallAbstract, ScriptObject)
 public:
 	EntityCallAbstract(PyTypeObject* scriptType, 
@@ -49,14 +49,14 @@ public:
 	};
 
 	/**
-		设置entityCall的__findChannelFunc函数地址
+		Sets the __findChannelFunc function address on entityCall
 	*/
 	static void setFindChannelFunc(FindChannelFunc func) {
 		__findChannelFunc = func;
 	};
 
 	/**
-		设置entityCall的__hookCallFunc函数地址
+		Sets the __hookCallFunc function address on entityCall
 	*/
 	static void setEntityCallCallHookFunc(EntityCallCallHookFunc* pFunc) {
 		__hookCallFuncPtr = pFunc;
@@ -71,8 +71,8 @@ public:
 		return ENTITYCALL_CLASS_ENTITY;
 	}
 
-	/** 
-		获取entityID 
+	/**
+		Gets the entityID
 	*/
 	INLINE ENTITY_ID id() const;
 
@@ -80,28 +80,28 @@ public:
 
 	DECLARE_PY_GET_MOTHOD(pyGetID);
 
-	/** 
-		获得组件ID 
+	/**
+		Gets the component ID
 	*/
 	INLINE COMPONENT_ID componentID(void) const;
 
-	/** 
-		设置组件的ID 
+	/**
+		Sets the component ID
 	*/
 	INLINE void componentID(COMPONENT_ID cid);
 
-	/** 
-		获得utype 
+	/**
+		Gets the utype
 	*/
 	INLINE ENTITY_SCRIPT_UID utype(void) const;
 
-	/** 
-		获得type 
+	/**
+		Gets the type
 	*/
 	INLINE ENTITYCALL_TYPE type(void) const;
 
-	/** 
-		支持pickler 方法 
+	/**
+		Supports the pickler method
 	*/
 	static PyObject* __py_reduce_ex__(PyObject* self, PyObject* protocol);
 	
@@ -126,11 +126,11 @@ public:
 	ScriptDefModule* pScriptDefModule();
 
 protected:
-	COMPONENT_ID							componentID_;			// 远端机器组件的ID
-	Network::Address						addr_;					// 频道地址
-	ENTITYCALL_TYPE							type_;					// 该entityCall的类型
+	COMPONENT_ID							componentID_;			// ID of the component on the remote machine
+	Network::Address						addr_;					// channel address
+	ENTITYCALL_TYPE							type_;					// the type of this entityCall
 	ENTITY_ID								id_;					// entityID
-	ENTITY_SCRIPT_UID						utype_;					// entity的utype按照entities.xml中的定义顺序
+	ENTITY_SCRIPT_UID						utype_;					// the entity's utype, following the declaration order in entities.xml
 
 	static EntityCallCallHookFunc*			__hookCallFuncPtr;
 	static FindChannelFunc					__findChannelFunc;

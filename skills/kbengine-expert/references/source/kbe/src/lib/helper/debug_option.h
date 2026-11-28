@@ -11,23 +11,23 @@ namespace Network
 {
 
 /** 
-	这个开关设置数据包是否总是携带长度信息， 这样在某些前端进行耦合时提供一些便利
-	 如果为false则一些固定长度的数据包不携带长度信息， 由对端自行解析
+	This switch sets whether packets always carry length information, which is convenient when coupling with certain frontends
+	 If false, some fixed-length packets carry no length information and the peer parses them itself
 */
 extern bool g_packetAlwaysContainLength;
 
 /**
-是否需要将任何接收和发送的包以文本输出到log中提供调试
+Whether to output all received and sent packets as text to the log for debugging
 		g_trace_packet:
-			0: 不输出
-			1: 16进制输出
-			2: 字符流输出
-			3: 10进制输出
+			0: no output
+			1: hexadecimal output
+			2: character stream output
+			3: decimal output
 		use_logfile:
-			是否独立一个log文件来记录包内容，文件名通常为
+			Whether to use a separate log file for packet contents; the filename is usually
 			appname_packetlogs.log
 		g_trace_packet_disables:
-			关闭某些包的输出
+			Disable output for certain packets
 */
 extern uint8 g_trace_packet;
 extern bool g_trace_encrypted_packet;
@@ -37,12 +37,12 @@ extern bool g_trace_packet_use_logfile;
 }
 
 /**
-	是否输出entity的创建， 脚本获取属性， 初始化属性等调试信息。
+	Whether to output debug info for entity creation, script property retrieval, property initialization, etc.
 */
 extern bool g_debugEntity;
 
 /**
-	apps发布状态, 可在脚本中获取该值
+	apps publish state, readable from scripts
 		0 : debug
 		1 : release
 */

@@ -124,11 +124,11 @@ bool RestoreEntityHandler::process()
 
 	int count = 0;
 
-	// 首先需要找到这个cell上的space
+	// First find the space on this cell
 	// KBE_ASSERT(restoreSpaces_.size() > 0);
-	// 如果spaceEntity不在这个baseapp上创建则继续等待
-	// 当spaceEntity的cell创建好了之后会广播给所有的baseapp， 每个baseapp
-	// 去判断是否有需要恢复的entity
+	// If the spaceEntity is not created on this baseapp, keep waiting
+	// Once the spaceEntity's cell is ready it is broadcast to every baseapp, each of which
+	// checks whether it has entities to restore
 	if(restoreSpaces_.size() > 0)
 	{
 		if(timestamp() - tickReport_ > uint64( 3 * stampsPerSecond() ))
@@ -140,7 +140,7 @@ bool RestoreEntityHandler::process()
 
 		int spaceCellCount = 0;
 
-		// 必须等待space恢复
+		// Must wait for the space to be restored
 		std::vector<RestoreData>::iterator restoreSpacesIter = restoreSpaces_.begin();
 		for(; restoreSpacesIter != restoreSpaces_.end(); ++restoreSpacesIter)
 		{
@@ -184,7 +184,7 @@ bool RestoreEntityHandler::process()
 		if(spaceCellCount != (int)restoreSpaces_.size())
 			return true;
 
-		// 通知其他baseapp， space恢复了cell
+		// Notify other baseapps that the space has restored its cell
 		if(!broadcastOtherBaseapps_)
 		{
 			broadcastOtherBaseapps_ = true;
@@ -244,7 +244,7 @@ bool RestoreEntityHandler::process()
 		return true;
 	}
 
-	// 恢复其他entity
+	// Restore other entities
 	std::vector<RestoreData>::iterator iter = entities_.begin();
 	for(; iter != entities_.end(); )
 	{

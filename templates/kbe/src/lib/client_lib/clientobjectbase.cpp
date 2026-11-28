@@ -182,7 +182,7 @@ void ClientObjectBase::tickSend()
 		return;
 	}
 
-	// 向服务器发送tick
+	// Send a tick to the server
 	uint64 check = uint64( Network::g_channelExternalTimeout * stampsPerSecond() ) / 2;
 	if (timestamp() - lastSentActiveTickTime_ > check)
 	{
@@ -346,10 +346,10 @@ client::Entity* ClientObjectBase::createEntity(const char* entityType, PyObject*
 	if(initProperty)
 		entity->initProperty();
 
-	// 将entity加入entities
+	// Add the entity to entities
 	pEntities_->add(eid, entity); 
 
-	// 初始化脚本
+	// Initialize the script
 	if(isInitializeScript)
 		entity->initializeEntity(params);
 
@@ -415,9 +415,9 @@ ENTITY_ID ClientObjectBase::getViewEntityIDFromStream(MemoryStream& s)
 		uint8 aliasID = 0;
 		s >> aliasID;
 
-		// 如果为0且客户端上一步是重登陆或者重连操作并且服务端entity在断线期间一直处于在线状态
-		// 则可以忽略这个错误, 因为cellapp可能一直在向baseapp发送同步消息， 当客户端重连上时未等
-		// 服务端初始化步骤开始则收到同步信息, 此时这里就会出错。
+		// If it is 0 and the client's previous step was a re-login or reconnect while the server entity stayed online during the disconnection
+		// the error can be ignored: cellapp may have kept sending sync messages to baseapp, and on reconnect the client may receive
+		// sync information before the server-side initialization steps start, which makes this fail here.
 		if (pEntityIDAliasIDList_.size() <= aliasID)
 			return 0;
 
@@ -448,7 +448,7 @@ bool ClientObjectBase::deregisterEventHandle(EventHandle* pEventHandle)
 //-------------------------------------------------------------------------------------
 bool ClientObjectBase::createAccount()
 {
-	// 创建账号
+	// Create an account
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 	(*pBundle).newMessage(LoginappInterface::reqCreateAccount);
 	(*pBundle) << name_;
@@ -605,7 +605,7 @@ bool ClientObjectBase::login()
 {
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 
-	// 提交账号密码请求登录
+	// Submit account and password to request login
 	(*pBundle).newMessage(LoginappInterface::login);
 	(*pBundle) << typeClient_;
 	(*pBundle).appendBlob(clientDatas_);
@@ -640,7 +640,7 @@ void ClientObjectBase::onLogin(Network::Bundle* pBundle)
 //-------------------------------------------------------------------------------------
 bool ClientObjectBase::loginBaseapp()
 {
-	// 请求登录网关, 能走到这里来一定是连接了网关
+	// Request gateway login; reaching this point means the gateway is connected
 	connectedBaseapp_ = true;
 
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
@@ -654,7 +654,7 @@ bool ClientObjectBase::loginBaseapp()
 //-------------------------------------------------------------------------------------
 bool ClientObjectBase::reloginBaseapp()
 {
-	// 请求重登陆网关, 通常是掉线了之后执行
+	// Request gateway re-login; usually executed after a disconnection
 	connectedBaseapp_ = true;
 
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
@@ -727,7 +727,7 @@ void ClientObjectBase::onLoginBaseappFailed(Network::Channel * pChannel, SERVER_
 {
 	INFO_MSG(fmt::format("ClientObjectBase::onLoginBaseappFailed: {} failedcode={}!\n", name_, failedcode));
 
-	// 能走到这里来一定是连接了网关
+	// Reaching this point means the gateway is connected
 	connectedBaseapp_ = true;
 
 	EventData_LoginBaseappFailed eventdata;
@@ -741,7 +741,7 @@ void ClientObjectBase::onReloginBaseappFailed(Network::Channel * pChannel, SERVE
 {
 	INFO_MSG(fmt::format("ClientObjectBase::onReloginBaseappFailed: {} failedcode={}!\n", name_, failedcode));
 
-	// 能走到这里来一定是连接了网关
+	// Reaching this point means the gateway is connected
 	connectedBaseapp_ = true;
 
 	EventData_LoginBaseappFailed eventdata;
@@ -769,7 +769,7 @@ void ClientObjectBase::onCreatedProxies(Network::Channel * pChannel, uint64 rndU
 	entityID_ = eid;
 	rndUUID_ = rndUUID;
 	
-	// 能走到这里来一定是连接了网关
+	// Reaching this point means the gateway is connected
 	connectedBaseapp_ = true;
 		
 	BUFFEREDMESSAGE::iterator iter = bufferedCreateEntityMessage_.find(eid);
@@ -782,7 +782,7 @@ void ClientObjectBase::onCreatedProxies(Network::Channel * pChannel, uint64 rndU
 		INFO_MSG(fmt::format("ClientObject::onCreatedProxies({}): rndUUID={} eid={} entityType={}!\n",
 			name_, rndUUID, eid, entityType));
 
-		// 设置entity的baseEntityCall
+		// Set the entity's baseEntityCall
 		EntityCall* entityCall = new EntityCall(EntityDef::findScriptModule(entityType.c_str()), 
 			NULL, appID(), eid, ENTITYCALL_TYPE_BASE);
 
@@ -791,7 +791,7 @@ void ClientObjectBase::onCreatedProxies(Network::Channel * pChannel, uint64 rndU
 
 		if(hasBufferedMessage)
 		{
-			// 先更新属性再初始化脚本
+			// Update properties first, then initialize the script
 			this->onUpdatePropertys(pChannel, *iter->second.get());
 			bufferedCreateEntityMessage_.erase(iter);
 			pEntity->initializeEntity(NULL);
@@ -811,7 +811,7 @@ void ClientObjectBase::onCreatedProxies(Network::Channel * pChannel, uint64 rndU
 	{
 		if(hasBufferedMessage)
 		{
-			// 先更新属性再初始化脚本
+			// Update properties first, then initialize the script
 			this->onUpdatePropertys(pChannel, *iter->second.get());
 			bufferedCreateEntityMessage_.erase(iter);
 			entity->initializeEntity(NULL);
@@ -855,14 +855,14 @@ void ClientObjectBase::onEntityEnterWorld(Network::Channel * pChannel, MemoryStr
 			ScriptDefModule* sm = EntityDef::findScriptModule(scriptType);
 			KBE_ASSERT(sm);
 			
-			// 设置entity的cellEntityCall
+			// Set the entity's cellEntityCall
 			EntityCall* entityCall = new EntityCall(EntityDef::findScriptModule(sm->getName()), 
 				NULL, appID(), eid, ENTITYCALL_TYPE_CELL);
 
 			entity = createEntity(sm->getName(), NULL, false, eid, true, NULL, entityCall);
 			KBE_ASSERT(entity != NULL);
 
-			// 先更新属性再初始化脚本
+			// Update properties first, then initialize the script
 			this->onUpdatePropertys(pChannel, *iter->second.get());
 			bufferedCreateEntityMessage_.erase(iter);
 			entity->isOnGround(isOnGround > 0);
@@ -890,7 +890,7 @@ void ClientObjectBase::onEntityEnterWorld(Network::Channel * pChannel, MemoryStr
 			entity->clientPos(entity->position());
 			entity->clientDir(entity->direction());
 
-			// 初始化一下服务端当前的位置
+			// Initialize the current server-side position
 			entity->serverPosition(entity->position());
 
 			DEBUG_MSG(fmt::format("ClientObjectBase::onPlayerEnterWorld: {}({}), isOnGround({}), appID({}).\n",
@@ -898,15 +898,15 @@ void ClientObjectBase::onEntityEnterWorld(Network::Channel * pChannel, MemoryStr
 
 			KBE_ASSERT(entity->cellEntityCall() == NULL);
 
-			// 设置entity的cellEntityCall
+			// Set the entity's cellEntityCall
 			EntityCall* entityCall = new EntityCall(entity->pScriptModule(), 
 				NULL, appID(), eid, ENTITYCALL_TYPE_CELL);
 
 			entity->cellEntityCall(entityCall);
 
-			// 安全起见， 这里清空一下
-			// 如果服务端上使用giveClientTo切换控制权
-			// 之前的实体已经进入世界， 切换后的实体也进入世界， 这里可能会残留之前那个实体进入世界的信息
+			// For safety, clear this here
+			// If the server used giveClientTo to switch control
+			// the previous entity already entered the world and the switched-to entity also enters the world; information about the earlier entity entering the world may be left over here
 			pEntityIDAliasIDList_.clear();
 			std::vector<ENTITY_ID> excludes;
 			excludes.push_back(entityID_);
@@ -973,7 +973,7 @@ void ClientObjectBase::onEntityLeaveWorld(Network::Channel * pChannel, ENTITY_ID
 
 	eventHandler_.fire(&eventdata);
 
-	// 如果不是玩家
+	// If not the player
 	if(entityID_ != eid)
 	{
 		destroyEntity(eid, false);
@@ -1015,7 +1015,7 @@ void ClientObjectBase::onEntityEnterSpace(Network::Channel * pChannel, MemoryStr
 	entity->clientPos(entity->position());
 	entity->clientDir(entity->direction());
 
-	// 初始化一下服务端当前的位置
+	// Initialize the current server-side position
 	entity->serverPosition(entity->position());
 
 	EventData_EnterSpace eventdata;
@@ -1237,7 +1237,7 @@ void ClientObjectBase::updatePlayerToServer()
         pServerChannel_->send(pBundle);
     }
 
-    // 同步所有controlled entity的位置与朝向
+    // Sync the position and direction of all controlled entities
     std::list<client::Entity *>::iterator itr = controlledEntities_.begin();
     for (; itr != controlledEntities_.end(); itr++)
     {
@@ -2146,9 +2146,9 @@ void ClientObjectBase::_updateVolatileData(ENTITY_ID entityID, float x, float y,
 	client::Entity* entity = pEntities_->find(entityID);
 	if(entity == NULL)
 	{
-		// 如果为0且客户端上一步是重登陆或者重连操作并且服务端entity在断线期间一直处于在线状态
-		// 则可以忽略这个错误, 因为cellapp可能一直在向baseapp发送同步消息， 当客户端重连上时未等
-		// 服务端初始化步骤开始则收到同步信息, 此时这里就会出错。
+		// If it is 0 and the client's previous step was a re-login or reconnect while the server entity stayed online during the disconnection
+		// the error can be ignored: cellapp may have kept sending sync messages to baseapp, and on reconnect the client may receive
+		// sync information before the server-side initialization steps start, which makes this fail here.
 		ERROR_MSG(fmt::format("ClientObjectBase::onUpdateData_xz_yp: not found entity({}).\n", entityID));
 		return;
 	}
@@ -2160,7 +2160,7 @@ void ClientObjectBase::_updateVolatileData(ENTITY_ID entityID, float x, float y,
 		return;
 	}
 
-	// 小于0不设置
+	// Do not set when below 0
 	if(isOnGround >= 0)
 		entity->isOnGround(isOnGround > 0);
 

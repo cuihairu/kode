@@ -20,10 +20,10 @@ namespace KBEngine{
 #define OBJECT_POOL_INIT_SIZE			16
 #define OBJECT_POOL_INIT_MAX_SIZE		OBJECT_POOL_INIT_SIZE * 1024
 
-// 每5分钟检查一次瘦身
+// Slimming is checked every 5 minutes
 #define OBJECT_POOL_REDUCING_TIME_OUT	300 * stampsPerSecondD()
 
-// 追踪对象分配处
+// Track where objects were allocated
 #define OBJECTPOOL_POINT fmt::format("{}#{}", __FUNCTION__, __LINE__).c_str() 
 
 template< typename T >
@@ -42,9 +42,10 @@ public:
 };
 
 /*
-	一些对象会非常频繁的被创建， 例如：MemoryStream, Bundle, TCPPacket等等
-	这个对象池对通过服务端峰值有效的预估提前创建出一些对象缓存起来，在用到的时候直接从对象池中
-	获取一个未被使用的对象即可。
+	Some objects are created extremely frequently, e.g. MemoryStream, Bundle, TCPPacket, etc.
+	Based on an estimate of the server's peak load, this object pool pre-creates a set of
+	objects and caches them, so an unused object can be taken straight from the pool when
+	needed.
 */
 template< typename T, typename THREADMUTEX = KBEngine::thread::ThreadMutexNull >
 class ObjectPool
@@ -134,8 +135,8 @@ public:
 	}
 
 	/** 
-		创建一个对象。 如果缓冲里已经创建则返回现有的，否则
-		创建一个新的。
+		Create an object. If one is already buffered, return the existing one; otherwise
+		create a new one.
 	*/
 	T* createObject(const std::string& logPoint)
 	{
@@ -165,7 +166,7 @@ public:
 	}
 
 	/**
-		回收一个对象
+		Reclaim an object
 	*/
 	void reclaimObject(T* obj)
 	{
@@ -175,7 +176,7 @@ public:
 	}
 
 	/**
-		回收一个对象容器
+		Reclaim a container of objects
 	*/
 	void reclaimObject(std::list<T*>& objs)
 	{
@@ -193,7 +194,7 @@ public:
 	}
 
 	/**
-		回收一个对象容器
+		Reclaim a container of objects
 	*/
 	void reclaimObject(std::vector< T* >& objs)
 	{
@@ -211,7 +212,7 @@ public:
 	}
 
 	/**
-		回收一个对象容器
+		Reclaim a container of objects
 	*/
 	void reclaimObject(std::queue<T*>& objs)
 	{
@@ -264,7 +265,7 @@ public:
 
 protected:
 	/**
-		回收一个对象
+		Reclaim an object
 	*/
 	void reclaimObject_(T* obj)
 	{
@@ -272,7 +273,7 @@ protected:
 		{
 			decLogPoint(obj->poolObjectCreatePoint());
 
-			// 先重置状态
+			// Reset the state first
 			obj->onReclaimObject();
 			obj->isEnabledPoolObject(false);
 			obj->poolObjectCreatePoint("");
@@ -293,12 +294,12 @@ protected:
 
 		if (obj_count_ <= OBJECT_POOL_INIT_SIZE)
 		{
-			// 小于等于则刷新检查时间
+			// When less than or equal, refresh the check time
 			lastReducingCheckTime_ = now_timestamp;
 		}
 		else if (now_timestamp - lastReducingCheckTime_ > OBJECT_POOL_REDUCING_TIME_OUT)
 		{
-			// 长时间大于OBJECT_POOL_INIT_SIZE未使用的对象则开始做清理工作
+			// When unused objects stay above OBJECT_POOL_INIT_SIZE for a long time, cleanup begins
 			size_t reducing = std::min(objects_.size(), std::min((size_t)OBJECT_POOL_INIT_SIZE, (size_t)(obj_count_ - OBJECT_POOL_INIT_SIZE)));
 			
 			//printf("ObjectPool::reclaimObject_(): start reducing..., name=%s, currsize=%d, OBJECT_POOL_INIT_SIZE=%d\n", 
@@ -327,28 +328,28 @@ protected:
 
 	bool isDestroyed_;
 
-	// 一些原因导致锁还是有必要的
-	// 例如：dbmgr任务线程中输出log，cellapp中加载navmesh后的线程回调导致的log输出
+	// For various reasons the lock is still necessary
+	// e.g. logging from the dbmgr task thread, or log output from thread callbacks after a navmesh load in cellapp
 	THREADMUTEX* pMutex_;
 
 	std::string name_;
 
 	size_t total_allocs_;
 
-	// Linux环境中，list.size()使用的是std::distance(begin(), end())方式来获得
-	// 会对性能有影响，这里我们自己对size做一个记录
+	// On Linux, list.size() is computed via std::distance(begin(), end())
+	// which hurts performance, so we track the size ourselves here
 	size_t obj_count_;
 
-	// 最后一次瘦身检查时间
-	// 如果长达OBJECT_POOL_REDUCING_TIME_OUT大于OBJECT_POOL_INIT_SIZE，则最多瘦身OBJECT_POOL_INIT_SIZE个
+	// Time of the last slimming check
+	// If the pool stays above OBJECT_POOL_INIT_SIZE for OBJECT_POOL_REDUCING_TIME_OUT, slim at most OBJECT_POOL_INIT_SIZE objects
 	uint64 lastReducingCheckTime_;
 
-	// 记录的创建位置信息，用于追踪泄露点
+	// Recorded creation location info, used to trace leaks
 	std::map<std::string, ObjectPoolLogPoint> logPoints_;
 };
 
 /*
-	池对象， 所有使用池的对象必须实现回收功能。
+	Pool object; every object using the pool must implement the reclaim function.
 */
 class PoolObject
 {
@@ -370,8 +371,8 @@ public:
 	}
 
 	/**
-		池对象被析构前的通知
-		某些对象可以在此做一些工作
+		Notification before a pool object is destroyed
+		Certain objects can do some work here
 	*/
 	virtual bool destructorPoolObject()
 	{
@@ -400,10 +401,10 @@ public:
 
 protected:
 
-	// 池对象是否处于激活（从池中已经取出）状态
+	// Whether the pool object is active (already taken out of the pool)
 	bool isEnabledPoolObject_;
 
-	// 记录对象创建的位置
+	// Record where the object was created
 	std::string poolObjectCreatePoint_;
 };
 

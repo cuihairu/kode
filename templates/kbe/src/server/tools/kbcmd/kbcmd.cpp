@@ -115,7 +115,7 @@ bool KBCMD::initializeBegin()
 bool KBCMD::inInitialize()
 {
 	PythonApp::inInitialize();
-	// 广播自己的地址给网上上的所有kbemachine
+	// Broadcast our address to all kbemachines on the network
 	Components::getSingleton().pHandler(this);
 	return true;
 }
@@ -172,7 +172,7 @@ int KBCMD::creatDir(const char *pDir)
 	pszDir = strdup(pDir);
 	iLen = strlen(pszDir);
 
-	// 创建中间目录
+	// Create intermediate directories
 	for (i = 0; i < iLen; i++)
 	{
 		if (pszDir[i] == '\\' || pszDir[i] == '/')
@@ -182,7 +182,7 @@ int KBCMD::creatDir(const char *pDir)
 
 			pszDir[i] = '\0';
 
-			//如果不存在,创建
+			// Create if it does not exist
 			iRet = KBE_ACCESS(pszDir, 0);
 			if (iRet != 0)
 			{
@@ -197,7 +197,7 @@ int KBCMD::creatDir(const char *pDir)
 				}
 			}
 
-			//支持linux,将所有\换成/
+			// Linux support: replace all \ with /
 			pszDir[i] = '/';
 		}
 	}

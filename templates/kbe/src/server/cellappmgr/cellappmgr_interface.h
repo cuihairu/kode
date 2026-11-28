@@ -24,10 +24,10 @@
 namespace KBEngine{
 
 /**
-	BASEAPPMGR所有消息接口在此定义
+	All BASEAPPMGR message interfaces are defined here
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(CellappmgrInterface)
-	// 某app注册自己的接口地址到本app
+	// An app registers its interface address with this app
 	CELLAPPMGR_MESSAGE_DECLARE_ARGS11(onRegisterNewApp,						NETWORK_VARIABLE_MESSAGE,
 									int32,									uid,
 									std::string,							username,
@@ -41,63 +41,63 @@ NETWORK_INTERFACE_DECLARE_BEGIN(CellappmgrInterface)
 									uint16,									extport,
 									std::string,							extaddrEx)
 
-	// 某app主动请求look。
+	// An app actively requests look.
 	CELLAPPMGR_MESSAGE_DECLARE_ARGS0(lookApp,								NETWORK_FIXED_MESSAGE)
 
-	// 某个app请求查看该app负载状态。
+	// An app requests this app's load status.
 	CELLAPPMGR_MESSAGE_DECLARE_ARGS0(queryLoad,								NETWORK_FIXED_MESSAGE)
 
-	// 某个app向本app告知处于活动状态。
+	// An app tells this app that it is active.
 	CELLAPPMGR_MESSAGE_DECLARE_ARGS2(onAppActiveTick,						NETWORK_FIXED_MESSAGE,
 									COMPONENT_TYPE,							componentType,
 									COMPONENT_ID,							componentID)
 
-	// baseEntity请求创建在一个新的space中。
+	// A baseEntity requests creation in a new space.
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(reqCreateCellEntityInNewSpace,		NETWORK_VARIABLE_MESSAGE)
 
-	// baseEntity请求恢复在一个新的space中。
+	// A baseEntity requests restoration in a new space.
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(reqRestoreSpaceInCell,				NETWORK_VARIABLE_MESSAGE)
 
-	// 消息转发， 由某个app想通过本app将消息转发给某个app。
+	// Message forwarding: an app wants to forward a message to another app through this app.
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(forwardMessage,						NETWORK_VARIABLE_MESSAGE)
 
-	// 请求关闭服务器
+	// Request server shutdown
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(reqCloseServer,						NETWORK_VARIABLE_MESSAGE)
 
-	// 请求查询watcher数据
+	// Request watcher data query
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(queryWatcher,							NETWORK_VARIABLE_MESSAGE)
 
-	// 更新cellapp信息。
+	// Update cellapp information.
 	CELLAPPMGR_MESSAGE_DECLARE_ARGS4(updateCellapp,							NETWORK_FIXED_MESSAGE,
 									COMPONENT_ID,							componentID,
 									ENTITY_ID,								numEntities,
 									float,									load,
 									uint32,									flags)
 
-	// 开始profile
+	// Start profiling
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(startProfile,							NETWORK_VARIABLE_MESSAGE)
 
-	// 请求强制杀死当前app
+	// Request to force-kill the current app
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(reqKillServer,						NETWORK_VARIABLE_MESSAGE)
 
-	// cellapp同步自己的初始化信息
+	// A cellapp syncs its initialization information
 	CELLAPPMGR_MESSAGE_DECLARE_ARGS4(onCellappInitProgress,					NETWORK_FIXED_MESSAGE,
 									COMPONENT_ID,							cid,
 									float,									progress,
 									COMPONENT_ORDER,						componentGlobalOrder,
 									COMPONENT_ORDER,						componentGroupOrder)
 
-	// 查询所有相关进程负载信息
+	// Query load information of all related processes
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(queryAppsLoads,						NETWORK_VARIABLE_MESSAGE)
 
-	// 查询所有相关进程space信息
+	// Query space information of all related processes
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(querySpaces,							NETWORK_VARIABLE_MESSAGE)
 
-	// 更新相关进程space信息，注意：此spaceData并非API文档中描述的spaceData
-	// 是指space的一些信息
+	// Update related process space information; note: this spaceData is not the spaceData described in the API docs
+	// It refers to some information about the space
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(updateSpaceData,						NETWORK_VARIABLE_MESSAGE)
 
-	// 工具请求改变space查看器（含添加和删除功能）
+	// Tools request a space viewer change (including add and remove)
 	CELLAPPMGR_MESSAGE_DECLARE_STREAM(setSpaceViewer,						NETWORK_VARIABLE_MESSAGE)
 
 NETWORK_INTERFACE_DECLARE_END()

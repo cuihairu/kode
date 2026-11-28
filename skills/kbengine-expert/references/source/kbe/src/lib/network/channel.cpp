@@ -211,10 +211,10 @@ bool Channel::initialize(NetworkInterface & networkInterface,
 
 		KBE_ASSERT(pPacketReceiver_->type() == PacketReceiver::TCP_PACKET_RECEIVER);
 
-		// UDP不需要注册描述符
+		// UDP needs no registered descriptor
 		pNetworkInterface_->dispatcher().registerReadFileDescriptor(*pEndPoint_, pPacketReceiver_);
 
-		// 需要发送数据时再注册
+		// Register only when there is data to send
 		// pPacketSender_ = new TCPPacketSender(*pEndPoint_, *pNetworkInterface_);
 		// pNetworkInterface_->dispatcher().registerWriteFileDescriptor(*pEndPoint_, pPacketSender_);
 
@@ -304,7 +304,7 @@ bool Channel::finalise()
 uint32 Channel::getRTT()
 {
 	if (protocolSubtype_ == SUB_PROTOCOL_KCP && pKCP_)
-		return (uint32)(pKCP_->rx_srtt/* BSD标准，毫秒 */) * 1000;
+		return (uint32)(pKCP_->rx_srtt/* BSD standard, milliseconds */) * 1000;
 
 	if (!pEndPoint())
 		return 0;
@@ -335,7 +335,7 @@ bool Channel::init_kcp()
 {
 	static IUINT32 convID = 1;
 
-	// 防止溢出，理论上正常使用不会用完
+	// Guard against overflow; in normal use this will not run out
 	KBE_ASSERT(convID != 0);
 
 	if(id_ == 0)
@@ -344,15 +344,15 @@ bool Channel::init_kcp()
 	pKCP_ = ikcp_create((IUINT32)id_, (void*)this);
 	pKCP_->output = &Channel::kcp_output;
 
-	// 配置窗口大小：平均延迟200ms，每20ms发送一个包，
-	// 而考虑到丢包重发，设置最大收发窗口为128
+	// Configure the window size: average delay 200ms, one packet every 20ms,
+	// and allow for packet loss and retransmission, so set the max send/recv window to 128
 	int sndwnd = this->isExternal() ? Network::g_rudp_extWritePacketsQueueSize : Network::g_rudp_intWritePacketsQueueSize;
 	int rcvwnd = this->isExternal() ? Network::g_rudp_extReadPacketsQueueSize : Network::g_rudp_intReadPacketsQueueSize;
 
-	// nodelay-启用以后若干常规加速将启动
-	// interval为内部处理时钟，默认设置为 10ms
-	// resend为快速重传指标，设置为2
-	// nc为是否禁用常规流控，这里禁止
+	// nodelay - once enabled, several conventional accelerations will kick in
+	// interval is the internal processing clock, default 10ms
+	// resend is the fast-retransmission metric, set to 2
+	// nc controls whether conventional flow control is disabled; disabled here
 	int nodelay = Network::g_rudp_nodelay ? 1 : 0;
 	int interval = Network::g_rudp_tickInterval;
 	int resend = Network::g_rudp_missAcksResend;
@@ -427,7 +427,7 @@ void Channel::addKcpUpdate(int64 microseconds)
 
 	if (microseconds <= 1)
 	{
-		// 避免send等操作导致多次添加和取消timer
+		// Avoid adding and removing the timer repeatedly for operations such as send
 		if (!hasSetNextKcpUpdate_)
 			hasSetNextKcpUpdate_ = true;
 		else
@@ -486,7 +486,7 @@ void Channel::startInactivityDetection( float period, float checkPeriod )
 {
 	stopInactivityDetection();
 
-	// 如果周期为负数则不检查
+	// A negative period disables the check
 	if (period > 0.1f)
 	{
 		checkPeriod = std::max(1.f, checkPeriod);
@@ -568,7 +568,7 @@ void Channel::clearState( bool warnOnDiscard /*=false*/ )
 		}
 	}
 
-	// 这里只清空状态，不释放
+	// Only clear state here, do not release
 	//SAFE_RELEASE(pPacketReader_);
 	//SAFE_RELEASE(pPacketSender_);
 
@@ -585,7 +585,7 @@ void Channel::clearState( bool warnOnDiscard /*=false*/ )
 
 	stopInactivityDetection();
 
-	// 由于pEndPoint通常由外部给入，必须释放，频道重新激活时会重新赋值
+	// pEndPoint is normally supplied from outside and must be released; it is reassigned when the channel is reactivated
 	if(pEndPoint_)
 	{
 		pEndPoint_->destroySSL();
@@ -806,7 +806,7 @@ void Channel::send(Bundle* pBundle)
 
 		pPacketSender_->processSend(this, 0);
 
-		// 如果不能立即发送到系统缓冲区，那么交给poller处理
+		// If it cannot be sent to the system buffer immediately, hand it to the poller
 		if (bundles_.size() > 0 && condemn() == 0 && !isDestroyed())
 		{
 			flags_ |= FLAG_SENDING;
@@ -1048,7 +1048,7 @@ bool Channel::handshake(Packet* pPacket)
 			int sslVersion = KB_SSL::isSSLProtocal(pPacket);
 			if (sslVersion != -1)
 			{
-				// 无论成功和失败都返回true，让外部回收数据包并继续等待握手
+				// Return true on success or failure so the caller can reclaim the packet and keep waiting for the handshake
 				pEndPoint_->setupSSL(sslVersion, pPacket);
 
 				if (pPacket->length() == 0)
@@ -1057,14 +1057,14 @@ bool Channel::handshake(Packet* pPacket)
 		}
 		else
 		{
-			// 如果开启了ssl通讯，因目前只支持wss，所以必须等待websocket握手成功才算通过
+			// With SSL enabled, only WSS is supported, so the WebSocket handshake must succeed first
 			if (!websocket::WebSocketProtocol::isWebSocketProtocol(pPacket))
 				return true;
 		}
 
 		flags_ |= FLAG_HANDSHAKE;
 
-		// 此处判定是否为websocket或者其他协议的握手
+		// Determine here whether this is a WebSocket or another protocol's handshake
 		if (websocket::WebSocketProtocol::isWebSocketProtocol(pPacket))
 		{
 			channelType_ = CHANNEL_WEB;
@@ -1079,7 +1079,7 @@ bool Channel::handshake(Packet* pPacket)
 				pFilter_ = new WebSocketPacketFilter(this);
 				DEBUG_MSG(fmt::format("Channel::handshake: websocket({}) successfully!\n", this->c_str()));
 
-				// 无论如何都返回true，直到握手成功
+				// Always return true until the handshake succeeds
 				return true;
 			}
 			else
@@ -1098,7 +1098,7 @@ bool Channel::handshake(Packet* pPacket)
 
 			if (hello != UDP_HELLO)
 			{
-				// 这里不做处理，防止客户端在断线感应期间可能会发送一些包， 导致新的连接被握手失败从而再也无法通讯
+				// Do nothing here: during disconnect detection the client may send packets, which would fail the handshake of a new connection and leave it unable to communicate
 				//DEBUG_MSG(fmt::format("Channel::handshake: kcp({}) error!\n", this->c_str()));
 				//this->condemn();
 			}
@@ -1119,7 +1119,7 @@ bool Channel::handshake(Packet* pPacket)
 				flags_ |= FLAG_HANDSHAKE;
 			}
 
-			// 无论如何都返回true，直到握手成功
+			// Always return true until the handshake succeeds
 			return true;
 		}
 	}
@@ -1217,12 +1217,12 @@ Bundle* Channel::createSendBundle()
 		Bundle* pBundle = bundles_.back();
 		Bundle::Packets& packets = pBundle->packets();
 
-		// pBundle和packets[0]都必须是没有被对象池回收的对象
-		// 必须是未经过加密的包，如果已经加密了就不要再重复拿出来用了，否则外部容易向其中添加未加密数据 
+		// Both pBundle and packets[0] must be objects not reclaimed by the pool
+		// Must be an unencrypted packet. If already encrypted, do not take it again, otherwise callers may append unencrypted data to it 
 		if (pBundle->packetHaveSpace() &&
 			!packets[0]->encrypted())
 		{
-			// 先从队列删除
+			// Remove from the queue first
 			bundles_.pop_back();
 			pBundle->pChannel(this);
 			pBundle->pCurrMsgHandler(NULL);

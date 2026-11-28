@@ -10,7 +10,7 @@ namespace KBEngine
 {
 
 /**
- *	ÈÎÎñÈİÆ÷
+ *	Task container
  */
 class Tasks
 {

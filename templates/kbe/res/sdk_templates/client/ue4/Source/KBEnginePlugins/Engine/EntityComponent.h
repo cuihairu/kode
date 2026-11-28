@@ -41,32 +41,32 @@ public:
 
 	virtual void onGetBase()
 	{
-		// 动态生成
+		// Generated dynamically
 	}
 
 	virtual void onGetCell()
 	{
-		// 动态生成
+		// Generated dynamically
 	}
 
 	virtual void onLoseCell()
 	{
-		// 动态生成
+		// Generated dynamically
 	}
 
 	virtual void onRemoteMethodCall(uint16 methodUtype, MemoryStream& stream)
 	{
-		// 动态生成
+		// Generated dynamically
 	}
 
 	virtual void onUpdatePropertys(uint16 propUtype, MemoryStream& stream, int maxCount)
 	{
-		// 动态生成
+		// Generated dynamically
 	}
 
 	virtual void callPropertysSetMethods()
 	{
-		// 动态生成
+		// Generated dynamically
 	}
 
 	virtual void createFromStream(MemoryStream& stream);

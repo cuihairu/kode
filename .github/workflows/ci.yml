@@ -141,6 +141,10 @@ jobs:
       run: pnpm exec vitest run
 
 
+    - name: Check no CJK comments
+      timeout-minutes: 5
+      run: python3 scripts/ci/check_no_cjk_comments.py
+
     - name: 运行代码检查
       timeout-minutes: 5
       run: pnpm run lint

@@ -1,40 +1,43 @@
 // Copyright 2008-2018 Yolo Technologies, Inc. All Rights Reserved. https://www.comblockengine.com
 
 /*
-	IDAllocate(分配器)
-		用来分配一个本分配器所管理的唯一id。 使用这个分配器必须自己保证， 一个应用只能使用
-		同一个id分配器来获取id才是唯一的。
+	IDAllocate(allocator)
+		Used to allocate a unique id managed by this allocator. When using it you must
+		guarantee yourself that an application only ever uses the same id allocator to
+		obtain ids; only then are they unique.
 
-		如果是一个 unsigned int类型， 这个分配器会一直向上分配， 当达到类型的最大值之后会
-		从转头又从0开始向上累加分配， 它会从list中寻找， 如果当前要分配的ID没有在list中找到
-		那么这个id将被分配。
+		For an unsigned int type this allocator keeps counting upward, and after reaching
+		the type's maximum value it wraps around and starts accumulating from 0 again. It
+		looks in the list; if the id about to be allocated is not found in the list, that
+		id is handed out.
 
-		用法:
+		Usage:
 		IDAllocate<ENTITY_ID>* m_IDAllocPtr = new IDAllocate<ENTITY_ID>;
-		// 分配一个id
+		// allocate an id
 		m_IDAllocPtr->alloc()
-		// 回收一个id
+		// reclaim an id
 		m_IDAllocPtr->reclaim()
 
-	IDServer(服务器)
-		这个主要是提供整个服务器组之间的entityID的分配， 他主要被baseappmgr使用， 每个IDserver
-		请求获取ID的时候， 这个服务器就会分配一个唯一id段给客户端， 那么客户端就可以根据这个段
-		产生所有的唯一id并进行自由的分派。
+	IDServer(server)
+		This mainly provides entity id allocation across the whole server group; it is
+		mainly used by baseappmgr. Whenever an IDServer asks this server for ids, a unique
+		id range is handed to the client, and the client can then derive all unique ids
+		from that range and dispatch them freely.
 
-		用法:
+		Usage:
 		IDServer<ENTITY_ID>* m_idServer = new IDServer<ENTITY_ID>(1, 400);
-		// 获取一个id段 并传输给IDClient
+		// fetch an id range and transfer it to the IDClient
 		std::pair< unsigned int, unsigned int > idRange = m_idServer->allocRange();
 		g_socketStreamIDClient->send(idRange.first, idRange.second);
 
-	IDClient(客户端)
-		这个模块是配合IDServer进行id申请和接收的， 。
+	IDClient(client)
+		This module cooperates with IDServer to request and receive ids.
 
-		用法:
+		Usage:
 		IDClient<ENTITY_ID>* m_idClient = new IDClient<ENTITY_ID>;
-		// 添加IDServer发送过来的id段
+		// add an id range sent over by the IDServer
 		m_idClient->onAddRange(id_begin, id_end);
-		// 分配一个id
+		// allocate an id
 		m_idClient->alloc()
 */
 #ifndef KBE_IDALLOCATE_H
@@ -54,8 +57,8 @@ namespace KBEngine{
 
 class ServerApp;
 
-// 直接使用一个迭代数， 如果数溢出了类型大小就归零所以需要使用无符号类型
-// 适用于临时分配id， 并且很快归还， 这样才不会ID冲突
+// Uses an iteration counter directly; it wraps to zero on overflow of the type, so an unsigned type is required
+// Suitable for temporary id allocation that is returned quickly, so ids do not collide
 template<typename T>
 class IDAllocate
 {
@@ -69,7 +72,7 @@ public:
 	}
 
 	/**
-		分配一个id
+		Allocate an id
 	*/
 	T alloc(void)
 	{
@@ -81,7 +84,7 @@ public:
 	}
 
 	/**
-		回收一个id
+		Reclaim an id
 	*/
 	virtual void reclaim(T id)
 	{
@@ -91,11 +94,11 @@ public:
 	void lastID(T v){ last_id_ = v; }
 
 protected:
-	// 最后一次申请到的ID
+	// The last id that was requested
 	T last_id_;
 };
 
-// 分配的id用完会存储在列表中， 下次使用会从中获取
+// ids freed after use are stored in the list and taken from there on the next use
 template< typename T >
 class IDAllocateFromList : public IDAllocate<T>
 {
@@ -109,7 +112,7 @@ public:
 	}
 
 	/**
-		分配一个id
+		Allocate an id
 	*/
 	T alloc(void)
 	{
@@ -128,7 +131,7 @@ public:
 	}
 
 	/**
-		回收一个id
+		Reclaim an id
 	*/
 	void reclaim(T id)
 	{
@@ -136,7 +139,7 @@ public:
 	}
 
 protected:
-	// id列表， 所有ID都存在这个列表里
+	// id list; all ids are stored in this list
 	typename std::queue< T > id_list_;
 };
 
@@ -156,7 +159,7 @@ public:
 	}
 
 	/**
-		分配一个id段
+		Allocate an id range
 	*/
 	std::pair< T, T > allocRange(void)
 	{
@@ -173,10 +176,10 @@ public:
 	}
 
 protected:
-	// 最后一次申请到的ID段的起始位置
+	// Start position of the last requested id range
 	T last_id_range_begin_;
 
-	// id段的一个段长度
+	// Length of an id range
 	T range_step_;
 };
 
@@ -192,7 +195,7 @@ public:
 	}
 
 	/**
-		析构时不会通知IDServer进行回收， 请使用者自己进行这方面的维护
+		Destruction does not notify the IDServer to reclaim anything; that maintenance is up to the user
 	*/
 	virtual ~IDClient()
 	{
@@ -211,7 +214,7 @@ public:
 		size_t nCount = last_id_range_end_ - last_id_range_begin_;
 		if(nCount <= 0)
 		{
-			// 看看是否有缓存的ID段（会在id快用尽时向服务器申请缓存到这里）
+			// Check whether a cached id range exists (one is requested from the server and cached here when ids are about to run out)
 			if(id_list_.size() > 0)
 			{
 				std::pair< T, T > n = id_list_.front();
@@ -226,14 +229,14 @@ public:
 	}
 
 	/**
-		检查entityID是否够用
-		注意：一个tick内使用ID数量不要超过ID_ENOUGH_LIMIT
+		Check whether entity ids are sufficient
+		Note: do not use more than ID_ENOUGH_LIMIT ids within one tick
 	*/
 	virtual void onAlloc(void) {
 	};
 
 	/**
-		idserver 分配过来的一个id段
+		An id range handed over by the idserver
 	*/
 	void onAddRange(T id_begin, T id_end)
 	{
@@ -250,7 +253,7 @@ public:
 	}
 
 	/**
-		分配一个id
+		Allocate an id
 	*/
 	T alloc(void)
 	{
@@ -265,7 +268,7 @@ public:
 
 		if(last_id_range_begin_ > last_id_range_end_)
 		{
-			// 看看是否有缓存的ID段（会在id快用尽时向服务器申请缓存到这里）
+			// Check whether a cached id range exists (one is requested from the server and cached here when ids are about to run out)
 			if(id_list_.size() > 0)
 			{
 				std::pair< T, T > n = id_list_.front();
@@ -284,21 +287,21 @@ public:
 	}
 
 	/**
-		回收一个id
+		Reclaim an id
 	*/
 	void onReclaim(T id)
 	{
 	}
 
 protected:
-	// id列表， 所有ID段都存在这个列表里
+	// id list; all id ranges are stored in this list
 	typename std::queue< std::pair< T, T > > id_list_;
 
-	// 最后一次申请到的ID段的起始位置
+	// Start position of the last requested id range
 	T last_id_range_begin_;
 	T last_id_range_end_;
 
-	// 是否已经请求ID服务端分配ID
+	// Whether the id server has already been asked to allocate ids
 	bool requested_idserver_alloc_;
 };
 

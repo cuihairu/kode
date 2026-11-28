@@ -27,7 +27,7 @@ void createMiniDump(EXCEPTION_POINTERS* pep)
 		}		
 	}
 	
-	// 每次都尝试创建一个存放CrashDump目录
+	// Try to create the CrashDump directory every time
 	CreateDirectory(L"CrashDumps", 0);
 
 	// Open the file 

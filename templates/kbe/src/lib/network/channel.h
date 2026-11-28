@@ -53,20 +53,20 @@ public:
 	
 	enum ChannelTypes
 	{
-		/// 普通通道
+		/// Normal channel
 		CHANNEL_NORMAL = 0,
 
-		// 浏览器web通道
+		// Browser web channel
 		CHANNEL_WEB = 1,
 	};
 
 	enum Flags
 	{
-		FLAG_SENDING					= 0x00000001,	// 发送信息中
-		FLAG_DESTROYED					= 0x00000002,	// 通道已经销毁
-		FLAG_HANDSHAKE					= 0x00000004,	// 已经握手过
-		FLAG_CONDEMN_AND_WAIT_DESTROY	= 0x00000008,	// 该频道已经变得不合法，即将在数据发送完毕后关闭
-		FLAG_CONDEMN_AND_DESTROY		= 0x00000010,	// 该频道已经变得不合法，即将关闭
+		FLAG_SENDING					= 0x00000001,	// A message is being sent
+		FLAG_DESTROYED					= 0x00000002,	// The channel has been destroyed
+		FLAG_HANDSHAKE					= 0x00000004,	// The handshake has already been done
+		FLAG_CONDEMN_AND_WAIT_DESTROY	= 0x00000008,	// This channel has become invalid and will be closed once all pending data has been sent
+		FLAG_CONDEMN_AND_DESTROY		= 0x00000010,	// This channel has become invalid and is about to be closed
 		FLAG_CONDEMN					= FLAG_CONDEMN_AND_WAIT_DESTROY | FLAG_CONDEMN_AND_DESTROY,
 	};
 
@@ -113,8 +113,8 @@ public:
 	const Bundles & bundles() const;
 
 	/**
-		创建发送bundle，该bundle可能是从send放入发送队列中获取的，如果队列为空
-		则创建一个新的
+		Create a bundle for sending. It may be one taken from the send queue by send();
+		if the queue is empty a new one is created
 	*/
 	Bundle* createSendBundle();
 	void clearBundle();
@@ -289,18 +289,18 @@ private:
 	PacketReceiver*				pPacketReceiver_;
 	PacketSender*				pPacketSender_;
 
-	// 如果是外部通道且代理了一个前端则会绑定前端代理ID
+	// For an external channel that proxies a frontend, the frontend proxy ID is bound
 	ENTITY_ID					proxyID_;
 
-	// 扩展用
+	// For extension use
 	std::string					strextra_;
 
-	// 通道类别
+	// Channel category
 	ChannelTypes				channelType_;
 
 	COMPONENT_ID				componentID_;
 
-	// 支持指定某个通道使用某个消息handlers
+	// Supports binding a specific set of message handlers to a specific channel
 	KBEngine::Network::MessageHandlers* pMsgHandlers_;
 
 	uint32						flags_;

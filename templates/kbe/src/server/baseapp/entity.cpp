@@ -67,7 +67,7 @@ dbInterfaceIndex_(0)
 	script::PyGC::incTracing("Entity");
 	ENTITY_INIT_PROPERTYS(Entity);
 
-	// 创建并初始化cellData
+	// Create and initialize cellData
 	createCellData();
 }
 
@@ -128,7 +128,7 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 	if((flags & ED_FLAG_BASE_AND_CLIENT) <= 0 || clientEntityCall_ == NULL)
 		return;
 
-	// 创建一个需要广播的模板流
+	// Create a template stream that needs to be broadcast
 	MemoryStream* mstream = MemoryStream::createPoolObject(OBJECTPOOL_POINT);
 
 	propertyDescription->getDataType()->addToStream(mstream, pyData);
@@ -154,8 +154,8 @@ void Entity::onDefDataChanged(EntityComponent* pEntityComponent, const PropertyD
 		propertyDescription->getName(),
 		pBundle->currMsgLength());
 
-	// 按照当前的设计来说，有clientEntityCall_必定是proxy
-	// 至于为何跑到baseEntity里来和python本身是C语言实现有关
+	// Under the current design, having clientEntityCall_ implies a proxy
+	// The reason this ends up in baseEntity has to do with Python itself being implemented in C
 	static_cast<Proxy*>(this)->sendToClient(ClientInterface::onUpdatePropertys, pBundle);
 	MemoryStream::reclaimPoolObject(mstream);
 }
@@ -176,8 +176,8 @@ void Entity::onDestroy(bool callScript)
 
 	eraseEntityLog();
 
-	// 按照当前的设计来说，有clientEntityCall_必定是proxy
-	// 至于为何跑到baseEntity里来和python本身是C语言实现有关
+	// Under the current design, having clientEntityCall_ implies a proxy
+	// The reason this ends up in baseEntity has to do with Python itself being implemented in C
 	if(clientEntityCall_)
 		static_cast<Proxy*>(this)->kick();
 }
@@ -185,9 +185,9 @@ void Entity::onDestroy(bool callScript)
 //-------------------------------------------------------------------------------------
 void Entity::eraseEntityLog()
 {
-	// 这里没有使用hasDB()来进行判断
-	// 用户可能destroy( writeToDB = False ), 这个操作会导致hasDB为false， 因此这里
-	// 需要判断dbid是否大于0， 如果大于0则应该要去擦除在线等记录情况.
+	// hasDB() is not used for the check here
+	// The user may call destroy( writeToDB = False ), which makes hasDB false, so here
+	// we need to check whether dbid is greater than 0; if it is, online and similar records should be erased.
 	if(this->dbid() > 0)
 	{
 		Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
@@ -293,7 +293,7 @@ void Entity::createCellData(void)
 		SCRIPT_ERROR_CHECK();
 	}
 
-	// 初始化cellEntity的位置和方向变量
+	// Initialize the position and direction variables of cellEntity
 	PyObject* position = PyTuple_New(3);
 	PyTuple_SET_ITEM(position, 0, PyFloat_FromDouble(0.0));
 	PyTuple_SET_ITEM(position, 1, PyFloat_FromDouble(0.0));
@@ -338,7 +338,7 @@ void Entity::addCellDataToStream(COMPONENT_TYPE sendTo, uint32 flags, MemoryStre
 
 			if (propertyDescription->getDataType()->type() == DATA_TYPE_ENTITY_COMPONENT)
 			{
-				// 由于存在一种情况， 组件def中没有内容， 但有cell脚本，此时baseapp上无法判断他是否有cell属性，所以写celldata时没有数据写入
+				// There is a case where the component def has no content but a cell script exists; baseapp cannot tell whether it has cell properties, so nothing is written when writing celldata
 				EntityComponentType* pEntityComponentType = (EntityComponentType*)propertyDescription->getDataType();
 				if (pEntityComponentType->pScriptDefModule()->getCellPropertyDescriptions().size() == 0)
 					continue;
@@ -399,10 +399,10 @@ void Entity::addPersistentsDataToStream(uint32 flags, MemoryStream* s)
 {
 	std::vector<ENTITY_PROPERTY_UID> log;
 
-	// 再将base中存储属性取出
+	// then take the stored properties from base
 	PyObject* pydict = PyObject_GetAttrString(this, "__dict__");
 
-	// 先将celldata中的存储属性取出
+	// first take the stored properties from celldata
 	ScriptDefModule::PROPERTYDESCRIPTION_MAP& propertyDescrs = pScriptModule_->getPersistentPropertyDescriptions();
 	ScriptDefModule::PROPERTYDESCRIPTION_MAP::const_iterator iter = propertyDescrs.begin();
 
@@ -427,7 +427,7 @@ void Entity::addPersistentsDataToStream(uint32 flags, MemoryStream* s)
 
 			PyObject *key = PyUnicode_FromString(attrname);
 
-			if(!isComponent /* 如果是组件类型，应该先从实体自身找到这个组件属性 */
+			if(!isComponent /* If it is a component type, the component property should first be found on the entity itself */
 				&& cellDataDict_ != NULL && PyDict_Contains(cellDataDict_, key) > 0)
 			{
 				PyObject* pyVal = PyDict_GetItemString(cellDataDict_, attrname);
@@ -473,10 +473,10 @@ void Entity::addPersistentsDataToStream(uint32 flags, MemoryStream* s)
 				}
 				else
 				{
-					// 一些实体没有cell部分， 因此cell属性忽略
+					// Some entities have no cell part, so cell properties are ignored
 					if (cellDataDict_)
 					{
-						// 一些组件可能没有cell属性
+						// Some components may have no cell properties
 						EntityComponentType* pEntityComponentType = (EntityComponentType*)propertyDescription->getDataType();
 						if (pEntityComponentType->pScriptDefModule()->getCellPropertyDescriptions().size() == 0)
 							continue;
@@ -559,7 +559,7 @@ void Entity::sendToCellapp(Network::Channel* pChannel, Network::Bundle* pBundle)
 //-------------------------------------------------------------------------------------
 void Entity::destroyCellData(void)
 {
-	// cellDataDict_ 继续保留， 以供备份时使用， 这里仅仅让脚步层无法访问到即可
+	// cellDataDict_ is kept for backup use; here we only need to make it inaccessible to the script layer
 	// S_RELEASE(cellDataDict_);
 	if(PyObject_DelAttrString(this, "cellData") == -1)
 	{
@@ -675,8 +675,8 @@ PyObject* Entity::__py_pyDestroyEntity(PyObject* self, PyObject* args, PyObject 
 
 	if(deleteFromDB || writeToDB)
 	{
-		// 有可能已经请求了writeToDB但还未返回写入的dbid
-		// 这种情况需要返回给用户一个错误， 用户可以继续尝试这个操作
+		// writeToDB may already have been requested but the written dbid has not returned
+		// In this case an error should be returned to the user, who can retry the operation
 		if(pobj->hasDB() && pobj->dbid() == 0)
 		{
 			PyErr_Format(PyExc_AssertionError, "%s::destroy: id:%i has db, current dbid is 0. "
@@ -727,7 +727,7 @@ void Entity::onDestroyEntity(bool deleteFromDB, bool writeToDB)
 
 	if(writeToDB)
 	{
-		// 这个行为默认会处理
+		// This behavior is handled by default
 		// this->writeToDB(NULL);
 	}
 	else
@@ -940,7 +940,7 @@ void Entity::onRemoteMethodCall(Network::Channel* pChannel, MemoryStream& s)
 		return;
 	}
 
-	// 如果是外部通道调用则判断来源性
+	// If called from an external channel, check the source
 	if (pChannel->isExternal())
 	{
 		ENTITY_ID srcEntityID = pChannel->proxyID();
@@ -1020,10 +1020,10 @@ void Entity::onGetCell(Network::Channel* pChannel, COMPONENT_ID componentID)
 
 	creatingCell_ = false;
 
-	// 删除cellData属性
+	// Delete the cellData property
 	destroyCellData();
 
-	// 回调给脚本，获得了cell
+	// Callback to the script: obtained a cell
 	if(cellEntityCall_ == NULL)
 		cellEntityCall_ = new EntityCall(pScriptModule_, NULL, componentID, id_, ENTITYCALL_TYPE_CELL);
 
@@ -1143,7 +1143,7 @@ void Entity::writeToDB(void* data, void* extra1, void* extra2)
 	PyObject* pyCallback = NULL;
 	int8 shouldAutoLoad = dbid() <= 0 ? 0 : -1;
 
-	// data 是有可能会NULL的， 比如定时存档是不需要回调函数的
+	// data may be NULL, for example a timed save does not need a callback
 	if(data != NULL)
 		pyCallback = static_cast<PyObject*>(data);
 
@@ -1187,7 +1187,7 @@ void Entity::writeToDB(void* data, void* extra1, void* extra2)
 
 	if(isArchiveing_)
 	{
-		// __py_pyWriteToDB没有增加引用
+		// __py_pyWriteToDB did not increase the reference count
 		//if(pyCallback != NULL)
 		//	Py_DECREF(pyCallback);
 
@@ -1201,7 +1201,7 @@ void Entity::writeToDB(void* data, void* extra1, void* extra2)
 
 	if(isDestroyed())
 	{
-		// __py_pyWriteToDB没有增加引用
+		// __py_pyWriteToDB did not increase the reference count
 		//if(pyCallback != NULL)
 		//	Py_DECREF(pyCallback);
 
@@ -1217,9 +1217,9 @@ void Entity::writeToDB(void* data, void* extra1, void* extra2)
 		callbackID = callbackMgr().save(pyCallback);
 	}
 
-	// creatingCell_ 此时可能正在创建cell
-	// 不过我们在此假设在cell未创建完成的时候base这个接口被调用
-	// 写入数据库的是该entity的初始值， 并不影响
+	// creatingCell_ may mean a cell is currently being created
+	// However, here we assume this base interface is called before the cell is fully created
+	// What is written to the database is the initial value of the entity, so it does not matter
 	if(this->cellEntityCall() == NULL)
 	{
 		onCellWriteToDBCompleted(callbackID, shouldAutoLoad, -1);
@@ -1304,7 +1304,7 @@ void Entity::onCellWriteToDBCompleted(CALLBACK_ID callbackID, int8 shouldAutoLoa
 
 	onWriteToDB();
 
-	// 如果在数据库中已经存在该entity则允许应用层多次调用写库进行数据及时覆盖需求
+	// If the entity already exists in the database, the application layer is allowed to call write-to-DB multiple times for timely data overwrite
 	if(this->DBID_ > 0)
 		isArchiveing_ = false;
 
@@ -1349,7 +1349,7 @@ void Entity::onCellWriteToDBCompleted(CALLBACK_ID callbackID, int8 shouldAutoLoa
 	sha.Input(s->data(), s->length());
 	sha.Result(digest);
 
-	// 检查数据是否有变化，有变化则将数据备份并且记录数据hash，没变化什么也不做
+	// Check whether data changed; if so, back it up and record the data hash, otherwise do nothing
 	if (memcmp((void*)&persistentDigest_[0], (void*)&digest[0], sizeof(persistentDigest_)) == 0)
 	{
 		MemoryStream::reclaimPoolObject(s);
@@ -1371,7 +1371,7 @@ void Entity::onCellWriteToDBCompleted(CALLBACK_ID callbackID, int8 shouldAutoLoa
 	(*pBundle) << callbackID;
 	(*pBundle) << shouldAutoLoad;
 
-	// 记录登录地址
+	// Record the login address
 	if(this->dbid() == 0)
 	{
 		uint32 ip = 0;
@@ -1523,8 +1523,8 @@ void Entity::forwardEntityMessageToCellappFromClient(Network::Channel* pChannel,
 	if(mb == NULL)
 		return;
 
-	// 将这个消息再打包转寄给cellapp， cellapp会对这个包中的每个消息进行判断
-	// 检查是否是entity消息， 否则不合法.
+	// Repackage and forward this message to cellapp; cellapp will inspect every message in the packet
+	// Check whether it is an entity message; otherwise it is invalid.
 	Network::Bundle* pBundle = Network::Bundle::createPoolObject(OBJECTPOOL_POINT);
 	(*pBundle).newMessage(CellappInterface::forwardEntityMessageToCellappFromClient);
 	(*pBundle) << this->id();
@@ -1600,8 +1600,8 @@ void Entity::onMigrationCellappEnd(Network::Channel* pChannel, COMPONENT_ID sour
 
 	KBE_ASSERT(!pBufferedSendToClientMessages_);
 
-	// 某些极端情况下可能onMigrationCellappStart会慢于onMigrationCellappEnd触发，此时必须设置标记
-	// 等待onMigrationCellappEnd触发后做清理
+	// In some extreme cases onMigrationCellappStart may fire later than onMigrationCellappEnd; a flag must be set in that case
+	// Wait for onMigrationCellappEnd to fire before cleaning up
 	if (!hasFlags(ENTITY_FLAGS_TELEPORT_START))
 	{
 		addFlags(ENTITY_FLAGS_TELEPORT_STOP);
@@ -1630,7 +1630,7 @@ void Entity::onMigrationCellappOver(COMPONENT_ID targetCellAppID)
 		pInfos->pChannel->send(pBundle);
 	}
 
-	// 改变cell的指向到新的cellapp
+	// Change the cell reference to the new cellapp
 	if(this->cellEntityCall())
 		this->cellEntityCall()->componentID(targetCellAppID);
 }

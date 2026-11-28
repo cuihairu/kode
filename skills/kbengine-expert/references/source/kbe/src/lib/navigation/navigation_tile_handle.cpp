@@ -277,9 +277,9 @@ int NavTileHandle::findRandomPointAroundCircle(int layer, const Position3D& cent
 	for (uint32 i = 0; i < max_points; i++)
 	{
 		float rnd = frand();
-		float a = maxRadius * rnd;						// 半径在maxRadius米内
-		float b = 360.0f * rnd;							// 随机一个角度
-		currpos.x = centerPos.x + (a * cos(b)); 		// 半径 * 正余玄
+		float a = maxRadius * rnd;						// Radius within maxRadius meters
+		float b = 360.0f * rnd;							// Pick a random angle
+		currpos.x = centerPos.x + (a * cos(b)); 		// Radius * sine/cosine
 		currpos.z = centerPos.z + (a * sin(b));
 		points.push_back(currpos);
 	}
@@ -513,7 +513,7 @@ bool NavTileHandle::MapSearchNode::GetSuccessors(AStarSearch<MapSearchNode> *ast
 		astarsearch->AddSuccessor( NewNode );
 	}	
 
-	// 如果是8方向移动
+	// If movement is 8-directional
 	if(NavTileHandle::pCurrNavTileHandle->direction8())
 	{
 		if( (NavTileHandle::pCurrNavTileHandle->getMap( x + 1, y + 1 ) < TILE_STATE_CLOSED) 
@@ -559,20 +559,20 @@ bool NavTileHandle::MapSearchNode::GetSuccessors(AStarSearch<MapSearchNode> *ast
 float NavTileHandle::MapSearchNode::GetCost( MapSearchNode &successor )
 {
 	/*
-		一个tile寻路的性价比
-		每个tile都可以定义从0~5的性价比值， 值越大性价比越低
-		比如： 前方虽然能够通过但是前方是泥巴路， 行走起来非常费力， 
-		或者是前方为高速公路， 行走非常快。
+		The cost rating of pathing on a tile
+		Each tile can define a cost rating from 0~5; the higher the value, the worse the cost-effectiveness
+		For example: the area ahead is passable but is a muddy road that is very tiring to walk, 
+		or the area ahead is a highway that is very fast to walk.
 	*/
 	
 	/*
-		计算代价：
-		通常用公式表示为：f = g + h.
-		g就是从起点到当前点的代价.
-		h是当前点到终点的估计代价，是通过估价函数计算出来的.
+		Cost calculation:
+		Usually expressed with the formula: f = g + h.
+		g is the cost from the start point to the current point.
+		h is the estimated cost from the current point to the goal, computed by an estimation function.
 
-		对于一个不再边上的节点，他周围会有8个节点，可以看成他到周围8个点的代价都是1。
-		精确点，到上下左右4个点的代价是1，到左上左下右上右下的1.414就是“根号2”，这个值就是前面说的g.
+		For a node not on the edge, it has 8 surrounding nodes; the cost to each of the 8 neighbors can be treated as 1.
+		More precisely, the cost to the 4 orthogonal neighbors is 1, and to the 4 diagonal neighbors it is 1.414, i.e. "square root of 2"; this is the g mentioned above.
 		2.8  2.4  2  2.4  2.8
 		2.4  1.4  1  1.4  2.4
 		2    1    0    1    2
@@ -582,7 +582,7 @@ float NavTileHandle::MapSearchNode::GetCost( MapSearchNode &successor )
 	if(NavTileHandle::pCurrNavTileHandle->direction8())
 	{
 		if (x != successor.x && y != successor.y) {
-			return (float) (NavTileHandle::pCurrNavTileHandle->getMap( x, y ) + 0.41421356/* 本身有至少1的值 */); //sqrt(2)
+			return (float) (NavTileHandle::pCurrNavTileHandle->getMap( x, y ) + 0.41421356/* Has a value of at least 1 itself */); //sqrt(2)
 		}
 	}
 

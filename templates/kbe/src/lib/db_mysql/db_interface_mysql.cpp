@@ -249,7 +249,7 @@ __RECONNECT:
 			return false;
 		}
 
-		// 不需要关闭自动提交，底层会START TRANSACTION之后再COMMIT
+		// No need to disable autocommit; the lower layer issues START TRANSACTION before COMMIT
 		// mysql_autocommit(mysql(), 0);
 
 		std::string characterset_sql = "ALTER DATABASE CHARACTER SET ";

@@ -4,10 +4,10 @@ import cultivation
 from KBEDebug import *
 
 
-# Formation 阵法(DEMO-GAME-018)基座面:时长到期自毁。cell 放置由
-# Avatar 基座延迟驱动(TIMER_FORMATION_PLACE,Space 建坑位惯例)。
-# 023 真机判例:带 cell 实体 destroy() 会被引擎拒("has a cell, please
-# destroyCellEntity() first"),须先销 cell 再延迟一拍销 base 分身。
+# Formation (DEMO-GAME-018) base side: self-destructs when its duration expires. Cell placement is driven by
+# the Avatar base with a delay (TIMER_FORMATION_PLACE, following the Space slot-creation convention).
+# 023 real-device case: destroy() on an entity with a cell is rejected by the engine ("has a cell, please
+# destroyCellEntity() first"); destroy the cell first, then delay one tick before destroying the base half.
 TIMER_ID_EXPIRE = 1
 TIMER_ID_DESTROY = 2
 
@@ -19,10 +19,10 @@ class Formation(KBEngine.Entity):
 
 	def onTimer(self, timerID, userArg):
 		"""
-		KBEngine method.(法阵到期:规则核 cultivation.formation_expired)
+		KBEngine method. (formation expiry: rule core cultivation.formation_expired)
 		"""
 		if userArg == TIMER_ID_EXPIRE:
-			# kind 走 cellData 通道(CELL_PUBLIC 属性 base 侧无 descriptor)。
+			# kind travels over the cellData channel (CELL_PUBLIC attributes have no base-side descriptor).
 			kind = "?"
 			try:
 				kind = self.cellData.get("kind", "?")

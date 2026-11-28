@@ -111,7 +111,7 @@ void Entity::enterSpace()
 	pEventData->res = TEXT("");
 	KBENGINE_EVENT_FIRE(KBEventTypes::onEnterSpace, pEventData);
 	
-	// 要立即刷新表现层对象的位置
+	// Immediately refresh the presentation-layer object's position
 	UKBEventData_set_position* pPosEventData = NewObject<UKBEventData_set_position>();
 	KBPos2UE4Pos(pPosEventData->position, position);
 	pPosEventData->entityID = id();

@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 # types.xml <implementedBy>SKILL_SLOT_DATA.weapon_skill_slot_list_inst</implementedBy>
-# 的实现模块:引擎按「模块路径.实现对象」装载,本文件即模块 SKILL_SLOT_DATA,
-# weapon_skill_slot_list_inst 为实现对象(实例赋值形态)。
+# implementation module: the engine loads it by 'module path.implementation object'; this file is module SKILL_SLOT_DATA,
+# and weapon_skill_slot_list_inst is the implementation object (instance-assignment form).
 from KBEDebug import *
 
 
 class serializer_base(object):
-	"""测试模型补充(组合根验收):user_type 序列化器共享基类(模板方法形态)。"""
+	"""Test-model addition (composition-root acceptance): shared base class for user_type serializers (template-method pattern)."""
 
 	def bootstrap(self):
 		self.reindex()
@@ -18,11 +18,11 @@ class weapon_skill_slot_list(serializer_base):
 		self._count = 0
 
 	def reindex(self):
-		"""测试模型补充(组合根验收):模板方法的具体实现(组合根 weapon_skill_slot_list 的落点)。"""
+		"""Test-model addition (composition-root acceptance): concrete implementation of the template method (landing point of composition root weapon_skill_slot_list)."""
 		return 0
 
 	def start(self):
-		"""测试模型补充(放弃收窄验收):调用 mixin 基类 serializer_base(不在任何 .def)的方法。"""
+		"""Test-model addition (abandoned narrow-scope acceptance): calls a method of the mixin base serializer_base (not in any .def)."""
 		self.bootstrap()
 
 	def createFromStream(self, stream):
@@ -34,9 +34,9 @@ class weapon_skill_slot_list(serializer_base):
 		for item in value:
 			stream.writeUint32(item)
 
-	# 引擎 FIXED_DICT implementedBy 契约(datatype.cpp:2383-2397):实现对象必须
-	# 暴露 createObjFromDict/getDictFromObj/isSameType,缺任一即
-	# DataTypes::loadTypes parse FIXED_DICT error 拒载(真引擎起服验证发现)。
+	# Engine FIXED_DICT implementedBy contract (datatype.cpp:2383-2397): the implementation object must
+	# expose createObjFromDict/getDictFromObj/isSameType; missing any one means
+	# DataTypes::loadTypes rejects it with parse FIXED_DICT error (found during real-engine startup verification).
 	def createObjFromDict(self, dictData):
 		inst = weapon_skill_slot_list()
 		inst._slots = list(dictData.get("slot_list", []))

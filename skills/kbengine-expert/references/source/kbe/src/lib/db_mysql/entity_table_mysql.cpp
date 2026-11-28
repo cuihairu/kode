@@ -18,7 +18,7 @@
 
 namespace KBEngine { 
 
-// 同步成功时回调
+// Called back when synchronization succeeds
 typedef void (*onSyncItemToDBSuccessPtr)(DBInterface*, const char*, const char*);
 
 bool sync_item_to_db(DBInterface* pdbi, 
@@ -39,7 +39,7 @@ bool sync_item_to_db(DBInterface* pdbi,
 			MYSQL_TABLE_FIELD& tf = iter->second;
 			if (tf.type == sqlitemtype && ((tf.flags & ALL_MYSQL_SET_FLAGS) == itemflags))
 			{
-				if ((length == 0) || (sqlitemtype == FIELD_TYPE_VAR_STRING ? (int32)length == tf.length / SYSTEM_CHARSET_MBMAXLEN/*Mysql将length放大了N倍*/ : 
+				if ((length == 0) || (sqlitemtype == FIELD_TYPE_VAR_STRING ? (int32)length == tf.length / SYSTEM_CHARSET_MBMAXLEN/*Mysql multiplied the length by N*/ : 
 					(int32)length == tf.length))
 					return true;
 			}
@@ -101,7 +101,7 @@ bool sync_item_to_db(DBInterface* pdbi,
 
 void sync_autoload_item_index(DBInterface* pdbi, const char* tableName, const char* itemName)
 {
-	// 创建sm_autoLoad的索引
+	// Create the sm_autoLoad index
 	std::string sql = fmt::format("ALTER TABLE " ENTITY_TABLE_PERFIX "_{} ADD INDEX ({})", tableName, itemName);
 
 	try
@@ -127,10 +127,10 @@ EntityTableMysql::~EntityTableMysql()
 //-------------------------------------------------------------------------------------
 bool EntityTableMysql::initialize(ScriptDefModule* sm, std::string name)
 {
-	// 获取表名
+	// Get the table name
 	tableName(name);
 
-	// 找到所有存储属性并且创建出所有的字段
+	// Find all stored properties and create all fields
 	ScriptDefModule::PROPERTYDESCRIPTION_MAP& pdescrsMap = sm->getPersistentPropertyDescriptions();
 	ScriptDefModule::PROPERTYDESCRIPTION_MAP::const_iterator iter = pdescrsMap.begin();
 
@@ -138,7 +138,7 @@ bool EntityTableMysql::initialize(ScriptDefModule* sm, std::string name)
 	{
 		PropertyDescription* pdescrs = iter->second;
 
-		// 如果某个实体没有cell部分， 而组件属性没有base部分则忽略
+		// If an entity has no cell part and its component properties have no base part, skip them
 		if (!sm->hasCell())
 		{
 			if (pdescrs->getDataType()->type() == DATA_TYPE_ENTITY_COMPONENT && !pdescrs->hasBase())
@@ -162,7 +162,7 @@ bool EntityTableMysql::initialize(ScriptDefModule* sm, std::string name)
 		addItem(pETItem);
 	}
 
-	// 特殊处理， 数据库保存方向和位置
+	// Special handling: the database stores direction and position
 	if(sm->hasCell())
 	{
 		ENTITY_PROPERTY_UID posuid = ENTITY_BASE_PROPERTY_UTYPE_POSITION_XYZ;
@@ -209,7 +209,7 @@ void EntityTableMysql::init_db_item_name()
 	EntityTable::TABLEITEM_MAP::iterator iter = tableItems_.begin();
 	for(; iter != tableItems_.end(); ++iter)
 	{
-		// 处理fixedDict字段名称的特例情况
+		// Handle special cases of fixedDict field names
 		std::string exstrFlag = "";
 		if(iter->second->type() == TABLE_ITEM_TYPE_FIXEDDICT)
 		{
@@ -293,7 +293,8 @@ bool EntityTableMysql::syncIndexToDB(DBInterface* pdbi)
 		{
 			bool deleteIndex = fiter->second != (*iiter)->indexType();
 			
-			// 删除已经处理的，剩下的就是要从数据库删除的index
+			// Drop the already-handled ones; the remainder are the indexes to delete
+// from the database
 			currDBKeys.erase(fiter);
 			
 			if(deleteIndex)
@@ -330,7 +331,7 @@ bool EntityTableMysql::syncIndexToDB(DBInterface* pdbi)
 		done = true;
 	}
 
-	// 剩下的就是要从数据库删除的index
+	// The remainder are the indexes to delete from the database
 	KBEUnordered_map<std::string, std::string>::iterator dbkey_iter = currDBKeys.begin();
 	for(; dbkey_iter != currDBKeys.end(); ++dbkey_iter)
 	{
@@ -338,7 +339,7 @@ bool EntityTableMysql::syncIndexToDB(DBInterface* pdbi)
 		done = true;		
 	}
 	
-	// 没有需要修改或者添加的
+	// Nothing needs modifying or adding
 	if(!done)
 		return true;
 	
@@ -424,7 +425,7 @@ bool EntityTableMysql::syncToDB(DBInterface* pdbi)
 
 	pdbi->getTableItemNames(ttablename.c_str(), dbTableItemNames);
 
-	// 检查是否有需要删除的表字段
+	// Check for table fields that need deletion
 	std::vector<std::string>::iterator iter0 = dbTableItemNames.begin();
 	for(; iter0 != dbTableItemNames.end(); ++iter0)
 	{
@@ -456,7 +457,7 @@ bool EntityTableMysql::syncToDB(DBInterface* pdbi)
 		}
 	}
 
-	// 同步表索引
+	// Synchronize table indexes
 	if(!syncIndexToDB(pdbi))
 		return false;
 
@@ -799,11 +800,11 @@ DBID EntityTableMysql::writeTable(DBInterface* pdbi, DBID dbid, int8 shouldAutoL
 
 	dbid = context.dbid;
 
-	// 如果dbid为0则存储失败返回
+	// If dbid is 0 the write failed, so return
 	if(dbid <= 0)
 		return dbid;
 
-	// 设置实体是否自动加载
+	// Set whether the entity auto-loads
 	if(shouldAutoLoad > -1)
 		entityShouldAutoLoad(pdbi, dbid, shouldAutoLoad > 0);
 
@@ -1215,7 +1216,7 @@ bool EntityTableItemMysql_ARRAY::initialize(const PropertyDescription* pProperty
 	if(!ret)
 		return false;
 
-	// 创建子表
+	// Create the child table
 	EntityTableMysql* pTable = new EntityTableMysql(this->pParentTable()->pEntityTables());
 
 	std::string tname = this->pParentTable()->tableName();
@@ -1284,7 +1285,8 @@ bool EntityTableItemMysql_ARRAY::initialize(const PropertyDescription* pProperty
 //-------------------------------------------------------------------------------------
 bool EntityTableItemMysql_ARRAY::syncToDB(DBInterface* pdbi, void* pData)
 {
-	// 所有的表都会在bool EntityTables::syncToDB(DBInterface* pdbi)中被同步（包括子表），因此无需再做一次同步
+	// All tables (child tables included) are synchronized in
+// bool EntityTables::syncToDB(DBInterface* pdbi), so no need to sync again here
 	//if(pChildTable_)
 	//	return pChildTable_->syncToDB(pdbi);
 
@@ -1555,7 +1557,8 @@ bool EntityTableItemMysql_Component::initialize(const PropertyDescription* pProp
 //-------------------------------------------------------------------------------------
 bool EntityTableItemMysql_Component::syncToDB(DBInterface* pdbi, void* pData)
 {
-	// 所有的表都会在bool EntityTables::syncToDB(DBInterface* pdbi)中被同步（包括子表），因此无需再做一次同步
+	// All tables (child tables included) are synchronized in
+// bool EntityTables::syncToDB(DBInterface* pdbi), so no need to sync again here
 	//if(pChildTable_)
 	//	return pChildTable_->syncToDB(pdbi);
 	return true;
@@ -1573,14 +1576,17 @@ void EntityTableItemMysql_Component::addToStream(MemoryStream* s, mysql::DBConte
 			{
 				std::vector<DBID>& dbids = iter->second->dbids[resultDBID];
 
-				// 如果一个实体已经存档，开发中又对实体加入了组件，那么数据库中此时是没有数据的，加载实体时需要对这样的情况做一些判断
-				// 例如：实体加载时重新写入组件默认数据值
+				// If an entity was already archived and a component was added to it during
+// development, the database has no data for it yet; loading the entity needs
+// some handling for that case
+				// For example: rewrite the component's default data values while loading
+// the entity
 				bool foundData = dbids.size() > 0;
 				(*s) << foundData;
 
 				if (foundData)
 				{
-					// 理论上一定是不会大于1个的
+					// In theory there can never be more than 1
 					KBE_ASSERT(dbids.size() == 1);
 					static_cast<EntityTableMysql*>(pChildTable_)->addToStream(s, *iter->second.get(), dbids[0]);
 				}
@@ -1817,7 +1823,7 @@ bool EntityTableItemMysql_STRING::syncToDB(DBInterface* pdbi, void* pData)
 	uint32 length = pPropertyDescription_->getDatabaseLength();
 	char sql_str[SQL_BUF];
 
-	// 如果父表Item是个固定字典，那么需要判断当前item有无在固定字典中设置DatabaseLength
+	// If the parent table Item is a fixed dict, check whether the current item
 	if (this->pParentTableItem() && this->pParentTableItem()->type() == TABLE_ITEM_TYPE_FIXEDDICT)
 	{
 		length = static_cast<KBEngine::EntityTableItemMysql_FIXED_DICT*>(pParentTableItem())->getItemDatabaseLength(this->itemName());
@@ -1825,7 +1831,7 @@ bool EntityTableItemMysql_STRING::syncToDB(DBInterface* pdbi, void* pData)
 
 	if (length <= 0)
 	{
-		// 默认长度255
+		// Default length 255
 		length = 255;
 	}
 
@@ -1889,7 +1895,7 @@ bool EntityTableItemMysql_UNICODE::syncToDB(DBInterface* pdbi, void* pData)
 	uint32 length = pPropertyDescription_->getDatabaseLength();
 	char sql_str[SQL_BUF];
 
-	// 如果父表Item是个固定字典，那么需要判断当前item有无在固定字典中设置DatabaseLength
+	// If the parent table Item is a fixed dict, check whether the current item
 	if (this->pParentTableItem() && this->pParentTableItem()->type() == TABLE_ITEM_TYPE_FIXEDDICT)
 	{
 		length = static_cast<KBEngine::EntityTableItemMysql_FIXED_DICT*>(pParentTableItem())->getItemDatabaseLength(this->itemName());
@@ -1897,7 +1903,7 @@ bool EntityTableItemMysql_UNICODE::syncToDB(DBInterface* pdbi, void* pData)
 
 	if (length <= 0)
 	{
-		// 默认长度255
+		// Default length 255
 		length = 255;
 	}
 

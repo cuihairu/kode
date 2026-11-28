@@ -48,9 +48,9 @@ def ERROR_MSG(*args):
 	printMsg(args, True)
 
 def evidenceLog(msg):
-	"""迷你 ARPG 真机验收锚:把关键事件追加写入 $KBE_DEMO_EVIDENCE 指向的文件。
-	引擎未编译 log4cxx 时脚本层 INFO 只进 logger 转发面(stdout 看不到),
-	环境变量未设则本函数为空操作,不影响正常演示。"""
+	"""Mini ARPG on-device acceptance anchor: appends key events to the file pointed to by $KBE_DEMO_EVIDENCE.
+	When the engine is built without log4cxx, script-level INFO goes only to the logger relay (invisible on stdout);
+	if the environment variable is not set this function is a no-op and does not affect the normal demo."""
 	import os
 	path = os.environ.get("KBE_DEMO_EVIDENCE")
 	if not path:

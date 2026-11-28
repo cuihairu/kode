@@ -6,7 +6,7 @@
 
 
 /*
-初始化KBEngine的参数类
+Parameter class for initializing KBEngine
 */
 namespace KBEngine
 {
@@ -27,7 +27,7 @@ public:
 	FString ip;
 	int port;
 
-	// 客户端类型
+	// Client type
 	// Reference: http://www.kbengine.org/docs/programming/clientsdkprogramming.html, client types
 	EKCLIENT_TYPE clientType;
 	NETWORK_ENCRYPT_TYPE  networkEncryptType;
@@ -36,17 +36,17 @@ public:
 	bool useAliasEntityID;
 	bool isOnInitCallPropertysSetMethods;
 
-	// 强制禁用UDP通讯
+	// Force-disable UDP communication
 	bool forceDisableUDP;
 
-	// 心跳频率（tick数）
+	// Heartbeat frequency (in ticks)
 	int serverHeartbeatTick;
 
-	// 发送缓冲大小
+	// Send buffer size
 	MessageLengthEx TCP_SEND_BUFFER_MAX;
 	MessageLengthEx UDP_SEND_BUFFER_MAX;
 
-	// 接收缓冲区大小
+	// Receive buffer size
 	MessageLengthEx TCP_RECV_BUFFER_MAX;
 	MessageLengthEx UDP_RECV_BUFFER_MAX;
 

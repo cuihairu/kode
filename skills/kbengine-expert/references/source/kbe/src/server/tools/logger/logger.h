@@ -72,7 +72,7 @@ public:
 	void handleTimeout(TimerHandle handle, void * arg);
 	void handleTick();
 
-	/* 初始化相关接口 */
+	/* Initialization-related interfaces */
 	bool initializeBegin();
 	bool inInitialize();
 	bool initializeEnd();
@@ -86,23 +86,23 @@ public:
 		return (uint32)buffered_logs_.size();
 	}
 
-	/** 网络接口
-		写日志
+	/** Network interface
+		Write a log entry
 	*/
 	void writeLog(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		注册log监听者
+	/** Network interface
+		Register a log listener
 	*/
 	void registerLogWatcher(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		注销log监听者
+	/** Network interface
+		Unregister a log listener
 	*/
 	void deregisterLogWatcher(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 
-	/** 网络接口
-		log监听者更新自己的设置
+	/** Network interface
+		Log listeners update their own settings
 	*/
 	void updateLogWatcherSetting(Network::Channel* pChannel, KBEngine::MemoryStream& s);
 

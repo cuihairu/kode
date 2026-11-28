@@ -26,14 +26,14 @@
 namespace KBEngine{
 
 /**
-	Dbmgr消息宏，  参数为流， 需要自己解开
+	Dbmgr message macro; the argument is a stream that must be unpacked manually
 */
 
 /**
-	DBMGR所有消息接口在此定义
+	All DBMGR message interfaces are defined here
 */
 NETWORK_INTERFACE_DECLARE_BEGIN(DbmgrInterface)
-	// 某app注册自己的接口地址到本app
+	// An app registers its interface address with this app
 	DBMGR_MESSAGE_DECLARE_ARGS11(onRegisterNewApp,					NETWORK_VARIABLE_MESSAGE,
 									int32,							uid, 
 									std::string,					username,
@@ -47,34 +47,34 @@ NETWORK_INTERFACE_DECLARE_BEGIN(DbmgrInterface)
 									uint16,							extport,
 									std::string,					extaddrEx)
 
-	// 某app主动请求look。
+	// An app actively requests a look.
 	DBMGR_MESSAGE_DECLARE_ARGS0(lookApp,							NETWORK_FIXED_MESSAGE)
 
-	// 某个app请求查看该app负载状态。
+	// An app requests the load status of this app.
 	DBMGR_MESSAGE_DECLARE_ARGS0(queryLoad,							NETWORK_FIXED_MESSAGE)
 
-	// 某app请求获取一个entityID段 
+	// An app requests an entityID range
 	DBMGR_MESSAGE_DECLARE_ARGS2(onReqAllocEntityID,					NETWORK_FIXED_MESSAGE,
 								COMPONENT_TYPE,						componentType,
 								COMPONENT_ID,						componentID)
 
-	// global数据改变
+	// Global data changed
 	DBMGR_MESSAGE_DECLARE_STREAM(onBroadcastGlobalDataChanged,		NETWORK_VARIABLE_MESSAGE)
 
-	// 某个app向本app告知处于活动状态。
+	// An app tells this app that it is active.
 	DBMGR_MESSAGE_DECLARE_ARGS2(onAppActiveTick,					NETWORK_FIXED_MESSAGE,
 									COMPONENT_TYPE,					componentType, 
 									COMPONENT_ID,					componentID)
 
-	// loginapp请求创建账号。
+	// loginapp requests account creation.
 	DBMGR_MESSAGE_DECLARE_STREAM(reqCreateAccount,					NETWORK_VARIABLE_MESSAGE)
 	DBMGR_MESSAGE_DECLARE_STREAM(onCreateAccountCBFromInterfaces,	NETWORK_VARIABLE_MESSAGE)
 
-	// 登陆账号。
+	// Account login.
 	DBMGR_MESSAGE_DECLARE_STREAM(onAccountLogin,					NETWORK_VARIABLE_MESSAGE)
 	DBMGR_MESSAGE_DECLARE_STREAM(onLoginAccountCBBFromInterfaces,	NETWORK_VARIABLE_MESSAGE)
 
-	// baseapp查询账号信息。
+	// baseapp queries account information.
 	DBMGR_MESSAGE_DECLARE_ARGS8(queryAccount,						NETWORK_VARIABLE_MESSAGE,
 									std::string,					accountName,
 									std::string,					password,
@@ -85,41 +85,41 @@ NETWORK_INTERFACE_DECLARE_BEGIN(DbmgrInterface)
 									uint32,							ip,
 									uint16,							port)
 
-	// baseapp上账号上线。
+	// Account comes online on baseapp.
 	DBMGR_MESSAGE_DECLARE_ARGS3(onAccountOnline,					NETWORK_VARIABLE_MESSAGE,
 									std::string,					accountName,
 									COMPONENT_ID,					componentID,
 									ENTITY_ID,						entityID)
 		
-	// baseapp上entity下线。
+	// Entity goes offline on baseapp.
 	DBMGR_MESSAGE_DECLARE_ARGS3(onEntityOffline,					NETWORK_FIXED_MESSAGE,
 									DBID,							dbid,
 									uint16,							sid,
 									uint16,							dbInterfaceIndex)
 
-	// 请求擦除客户端请求任务。
+	// Request to erase a client request task.
 	DBMGR_MESSAGE_DECLARE_ARGS1(eraseClientReq,						NETWORK_VARIABLE_MESSAGE,
 									std::string,					logkey)
 
-	// 数据库查询
+	// Database query
 	DBMGR_MESSAGE_DECLARE_STREAM(executeRawDatabaseCommand,			NETWORK_VARIABLE_MESSAGE)
 
-	// 某个entity存档
+	// Save an entity
 	DBMGR_MESSAGE_DECLARE_STREAM(writeEntity,						NETWORK_VARIABLE_MESSAGE)
 
-	// 删除某个entity的存档
+	// Delete an entity's save data
 	DBMGR_MESSAGE_DECLARE_STREAM(removeEntity,						NETWORK_VARIABLE_MESSAGE)
 
-	// 请求从数据库删除实体
+	// Request to delete an entity from the database
 	DBMGR_MESSAGE_DECLARE_STREAM(deleteEntityByDBID,				NETWORK_VARIABLE_MESSAGE)
 
-	// 通过dbid查询一个实体是否从数据库检出
+	// Query by dbid whether an entity was checked out from the database
 	DBMGR_MESSAGE_DECLARE_STREAM(lookUpEntityByDBID,				NETWORK_VARIABLE_MESSAGE)
 
-	// 请求关闭服务器
+	// Request to shut down the server
 	DBMGR_MESSAGE_DECLARE_STREAM(reqCloseServer,					NETWORK_VARIABLE_MESSAGE)
 
-	// 某个app向本app告知处于活动状态。
+	// An app tells this app that it is active.
 	DBMGR_MESSAGE_DECLARE_ARGS7(queryEntity,						NETWORK_VARIABLE_MESSAGE, 
 									uint16,							dbInterfaceIndex,
 									COMPONENT_ID,					componentID,
@@ -129,58 +129,58 @@ NETWORK_INTERFACE_DECLARE_BEGIN(DbmgrInterface)
 									CALLBACK_ID,					callbackID,
 									ENTITY_ID,						entityID)
 
-	// 实体自动加载功能
+	// Entity auto-load feature
 	DBMGR_MESSAGE_DECLARE_STREAM(entityAutoLoad,					NETWORK_VARIABLE_MESSAGE)
 
-	// 同步entity流模板
+	// Sync the entity stream template
 	DBMGR_MESSAGE_DECLARE_STREAM(syncEntityStreamTemplate,			NETWORK_VARIABLE_MESSAGE)
 
-	// 请求查询watcher数据
+	// Request to query watcher data
 	DBMGR_MESSAGE_DECLARE_STREAM(queryWatcher,						NETWORK_VARIABLE_MESSAGE)
 
-	// 充值请求
+	// Charge request
 	DBMGR_MESSAGE_DECLARE_STREAM(charge,							NETWORK_VARIABLE_MESSAGE)
 
-	// 充值回调
+	// Charge callback
 	DBMGR_MESSAGE_DECLARE_STREAM(onChargeCB,						NETWORK_VARIABLE_MESSAGE)
 
-	// 激活回调。
+	// Activation callback.
 	DBMGR_MESSAGE_DECLARE_ARGS1(accountActivate,					NETWORK_VARIABLE_MESSAGE,
 									std::string,					scode)
 
-	// 账号请求重置密码。
+	// Account requests password reset.
 	DBMGR_MESSAGE_DECLARE_ARGS1(accountReqResetPassword,			NETWORK_VARIABLE_MESSAGE,
 									std::string,					accountName)
 
-	// 账号完成重置密码。
+	// Account completes password reset.
 	DBMGR_MESSAGE_DECLARE_ARGS3(accountResetPassword,				NETWORK_VARIABLE_MESSAGE,
 									std::string,					accountName,
 									std::string,					newpassword,
 									std::string,					code)
 
-	// 账号请求绑定邮箱。
+	// Account requests binding an email.
 	DBMGR_MESSAGE_DECLARE_ARGS4(accountReqBindMail,					NETWORK_VARIABLE_MESSAGE,
 									ENTITY_ID,						entityID,
 									std::string,					accountName,
 									std::string,					password,
 									std::string,					email)
 
-	// 账号完成绑定邮箱。
+	// Account completes binding an email.
 	DBMGR_MESSAGE_DECLARE_ARGS2(accountBindMail,					NETWORK_VARIABLE_MESSAGE,
 									std::string,					username,
 									std::string,					code)
 
-	// 账号修改密码。
+	// Account changes password.
 	DBMGR_MESSAGE_DECLARE_ARGS4(accountNewPassword,					NETWORK_VARIABLE_MESSAGE,
 									ENTITY_ID,						entityID,
 									std::string,					accountName,
 									std::string,					password,
 									std::string,					newpassword)
 
-	// 开始profile
+	// Start profiling
 	DBMGR_MESSAGE_DECLARE_STREAM(startProfile,						NETWORK_VARIABLE_MESSAGE)
 
-	// 请求强制杀死当前app
+	// Request to forcibly kill the current app
 	DBMGR_MESSAGE_DECLARE_STREAM(reqKillServer,						NETWORK_VARIABLE_MESSAGE)
 
 NETWORK_INTERFACE_DECLARE_END()

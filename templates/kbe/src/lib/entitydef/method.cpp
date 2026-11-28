@@ -98,7 +98,7 @@ bool MethodDescription::checkArgs(PyObject* args)
 	}	
 	
 	
-	// 检查是否是一个exposed方法
+	// Check whether this is an exposed method
 	if(offset > 0)
 	{
 		PyObject* pyExposed = PyTuple_GetItem(args, 0);
@@ -148,9 +148,9 @@ void MethodDescription::addToStream(MemoryStream* mstream, PyObject* args)
 	uint8 argsSize = argTypes_.size();
 	int offset = 0;
 
-	// 将utype放进去，方便对端识别这个方法
-	// 这里如果aliasID_大于0则采用一个优化的办法， 使用1字节传输
-	// 注意：在加载def时指定了客户端方法才设置aliasID，因此服务器内部不使用aliasID
+	// Put the utype in so the peer can identify the method
+	// Here, if aliasID_ > 0, use an optimization and transmit in one byte
+	// Note: aliasID is set only for methods declared as client methods when loading defs; server-internal calls do not use it
 	if(aliasID_ <= 0)
 	{
 		(*mstream) << utype_;
@@ -161,13 +161,13 @@ void MethodDescription::addToStream(MemoryStream* mstream, PyObject* args)
 		(*mstream) << utype;
 	}
 
-	// 如果是exposed方法则先将entityID打包进去
+	// For exposed methods, pack the entityID in first
 	if(isExposed() == EXPOSED_AND_CALLER_CHECK && g_componentType == CELLAPP_TYPE && isCell())
 	{
 		offset = 1;
 	}
 
-	// 将每一个参数添加到流中
+	// Add each argument to the stream
 	for(uint8 i=0; i <argsSize; ++i)
 	{
 		PyObject* pyArg = PyTuple_GetItem(args, i + offset);
@@ -187,7 +187,7 @@ PyObject* MethodDescription::createFromStream(MemoryStream* mstream)
 		offset = 1;
 		pyArgsTuple = PyTuple_New(argSize + offset);
 
-		// 设置一个调用者ID提供给脚本判断来源是否正确
+		// Set a caller ID so the script can verify the source
 		KBE_ASSERT(EntityDef::context().currEntityID > 0);
 		PyTuple_SET_ITEM(pyArgsTuple, 0, PyLong_FromLong(EntityDef::context().currEntityID));
 	}
@@ -203,7 +203,7 @@ PyObject* MethodDescription::createFromStream(MemoryStream* mstream)
 			WARNING_MSG(fmt::format("MethodDescription::createFromStream: {} arg[{}][{}] is NULL.\n",
 				this->getName(), index, argTypes_[index]->getName()));
 
-			// 失败的参数置为 None，避免把 NULL 存入 tuple 导致后续 PyObject_CallObject/checkArgs 解引用崩溃
+			// Set failed arguments to None, avoiding NULL in the tuple that could cause a later PyObject_CallObject/checkArgs dereference crash
 			pyitem = Py_None;
 			Py_INCREF(Py_None);
 		}

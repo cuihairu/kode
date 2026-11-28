@@ -17,10 +17,10 @@ class MemoryStream;
 class EncryptionFilter;
 
 /*
-	这是KBEngine插件的核心模块
-	包括网络创建、持久化协议、entities的管理、以及引起对外可调用接口。
+	This is the core module of the KBEngine plugin
+	It includes network creation, persistent protocols, entity management, and the externally callable interfaces.
 
-	一些可以参考的地方:
+	Some useful references:
 	http://www.kbengine.org/docs/programming/clientsdkprogramming.html
 	http://www.kbengine.org/docs/programming/kbe_message_format.html
 */
@@ -74,7 +74,7 @@ public:
 	static bool validEmail(const FString& strEmail);
 
 	/*
-		通过错误id得到错误描述
+		Gets an error description by error id
 	*/
 	FString serverErr(uint16 id);
 
@@ -82,64 +82,64 @@ public:
 	Entity* findEntity(int32 entityID);
 
 	/*
-		服务端错误描述导入了
+		Server error descriptions imported
 	*/
 	void Client_onImportServerErrorsDescr(MemoryStream& stream)
 	{
-		// 无需实现，已由插件生成静态代码
+		// No implementation needed; the plugin generates static code
 	}
 
 	/*
-		从服务端返回的二进制流导入客户端消息协议
+		Imports the client message protocol from the binary stream returned by the server
 	*/
 	void Client_onImportClientMessages(MemoryStream& stream)
 	{
-		// 无需实现，已由插件生成静态代码
+		// No implementation needed; the plugin generates static code
 	}
 
 	/*
-		从服务端返回的二进制流导入客户端消息协议
+		Imports the client message protocol from the binary stream returned by the server
 	*/
 	void Client_onImportClientEntityDef(MemoryStream& stream)
 	{
-		// 无需实现，已由插件生成静态代码
+		// No implementation needed; the plugin generates static code
 	}
 
 	void Client_onImportClientSDK(MemoryStream& stream);
 
 	/**
-		插件的主循环处理函数
+		The plugin's main loop handler
 	*/
 	void process();
 
 	/*
-		向服务端发送心跳以及同步角色信息到服务端
+		Sends heartbeats to the server and synchronizes character information to it
 	*/
 	void sendTick();
 
 	/**
-		登录到服务端，必须登录完成loginapp与网关(baseapp)，登录流程才算完毕
+		Log in to the server; the login flow is complete only after both loginapp and the gateway (baseapp) are logged in
 	*/
 	bool login(const FString& username, const FString& password, const TArray<uint8>& datas);
 	virtual void onConnectCallback(FString ip, uint16 port, bool success, int userdata) override;
 
 	/**
-		登录出baseapp
+		Log out of baseapp
 	*/
 	bool logout();
 
 	/*
-		账号创建返回结果
+		Account creation result
 	*/
 	void Client_onCreateAccountResult(MemoryStream& stream);
 
 	/*
-		创建账号
+		Creates an account
 	*/
 	bool createAccount(const FString& username, const FString& password, const TArray<uint8>& datas);
 
 	/*
-		重置密码, 通过loginapp
+		Resets a password, via loginapp
 	*/
 	void resetPassword(const FString& username);
 	void onOpenLoginapp_resetpassword();
@@ -147,46 +147,46 @@ public:
 	void Client_onReqAccountResetPasswordCB(uint16 failcode);
 
 	/*
-		绑定Email，通过baseapp
+		Binds an email, via baseapp
 	*/
 	void bindAccountEmail(const FString& emailAddress);
 	void Client_onReqAccountBindEmailCB(uint16 failcode);
 
 	/*
-		设置新密码，通过baseapp， 必须玩家登录在线操作所以是baseapp。
+		Sets a new password, via baseapp; the player must be logged in online to perform this, hence baseapp.
 	*/
 	void newPassword(const FString& old_password, const FString& new_password);
 	void Client_onReqAccountNewPasswordCB(uint16 failcode);
 
 	/*
-	重登录到网关(baseapp)
-	一些移动类应用容易掉线，可以使用该功能快速的重新与服务端建立通信
+	Re-login to the gateway (baseapp)
+	Some mobile apps disconnect easily; this feature lets you quickly re-establish communication with the server
 	*/
 	void reloginBaseapp();
 	void onReloginTo_baseapp_callback(FString ip, uint16 port, bool success);
 
 	/*
-		登录loginapp失败了
+		Login to loginapp failed
 	*/
 	void Client_onLoginFailed(MemoryStream& stream);
 
 	/*
-		登录loginapp成功了
+		Login to loginapp succeeded
 	*/
 	void Client_onLoginSuccessfully(MemoryStream& stream);
 
 	/*
-		登录baseapp失败了
+		Login to baseapp failed
 	*/
 	void Client_onLoginBaseappFailed(uint16 failedcode);
 
 	/*
-		重登录baseapp失败了
+		Re-login to baseapp failed
 	*/
 	void Client_onReloginBaseappFailed(uint16 failedcode);
 
 	/*
-		登录baseapp成功了
+		Login to baseapp succeeded
 	*/
 	void Client_onReloginBaseappSuccessfully(MemoryStream& stream);
 
@@ -197,101 +197,101 @@ public:
 	void Client_onScriptVersionNotMatch(MemoryStream& stream);
 
 	/*
-		被服务端踢出
+		Kicked out by the server
 	*/
 	void Client_onKicked(uint16 failedcode);
 
 	/*
-		服务器心跳回调
+		Server heartbeat callback
 	*/
 	void Client_onAppActiveTickCB();
 
 	/*
-		服务端通知创建一个角色
+		Server notifies creation of a character
 	*/
 	void Client_onCreatedProxies(uint64 rndUUID, int32 eid, FString& entityType);
 
 	/*
-		服务端通知强制销毁一个实体
+		Server notifies forced destruction of an entity
 	*/
 	void Client_onEntityDestroyed(int32 eid);
 
 	/*
-		服务端使用优化的方式更新实体属性数据
+		Server updates entity property data using an optimized method
 	*/
 	void Client_onUpdatePropertysOptimized(MemoryStream& stream);
 
 	/*
-		服务端更新实体属性数据
+		Server updates entity property data
 	*/
 	void Client_onUpdatePropertys(MemoryStream& stream);
 
 	/*
-		服务端使用优化的方式调用实体方法
+		Server calls an entity method using an optimized method
 	*/
 	void Client_onRemoteMethodCallOptimized(MemoryStream& stream);
 
 	/*
-		服务端调用实体方法
+		Server calls an entity method
 	*/
 	void Client_onRemoteMethodCall(MemoryStream& stream);
 
 	/*
-		告诉客户端：你当前负责（或取消）控制谁的位移同步
+		Tells the client which entity's movement sync it is currently responsible for controlling (or no longer controls)
 	*/
 	void Client_onControlEntity(ENTITY_ID eid, int8 isControlled);
 
 	/*
-		服务端初始化客户端的spacedata， spacedata请参考API
+		Server initializes the client's spacedata; see the API manual for spacedata
 	*/
 	void Client_initSpaceData(MemoryStream& stream);
 	FString getSpaceData(const FString& key);
 
 	/*
-		服务端初始化客户端的spacedata， spacedata请参考API
+		Server initializes the client's spacedata; see the API manual for spacedata
 	*/
 	void Client_setSpaceData(uint32 spaceID, const FString& key, const FString& value);
 
 	/*
-		服务端删除客户端的spacedata， spacedata请参考API
+		Server deletes the client's spacedata; see the API manual for spacedata
 	*/
 	void Client_delSpaceData(uint32 spaceID, const FString& key);
 
 	/*
-		服务端通知流数据下载开始
-		请参考API手册关于onStreamDataStarted
+		Server notifies that stream data download has started
+		See the API manual for onStreamDataStarted
 	*/
 	void Client_onStreamDataStarted(int16 id, uint32 datasize, FString descr);
 	void Client_onStreamDataRecv(MemoryStream& stream);
 	void Client_onStreamDataCompleted(int16 id);
 
 	/*
-		服务端通知一个实体进入了世界(如果实体是当前玩家则玩家第一次在一个space中创建了， 如果是其他实体则是其他实体进入了玩家的View)
+		Server notifies that an entity has entered the world (if the entity is the current player, the player was created in a space for the first time; if it is another entity, that entity entered the player's View)
 	*/
 	void Client_onEntityEnterWorld(MemoryStream& stream);
 
 	/*
-		服务端使用优化的方式通知一个实体离开了世界(如果实体是当前玩家则玩家离开了space， 如果是其他实体则是其他实体离开了玩家的View)
+		Server notifies in an optimized way that an entity has left the world (if the entity is the current player, the player left the space; if it is another entity, that entity left the player's View)
 	*/
 	void Client_onEntityLeaveWorldOptimized(MemoryStream& stream);
 
 	/*
-		服务端通知一个实体离开了世界(如果实体是当前玩家则玩家离开了space， 如果是其他实体则是其他实体离开了玩家的View)
+		Server notifies that an entity has left the world (if the entity is the current player, the player left the space; if it is another entity, that entity left the player's View)
 	*/
 	void Client_onEntityLeaveWorld(ENTITY_ID eid);
 
 	/*
-		服务端通知当前玩家进入了一个新的space
+		Server notifies that the current player has entered a new space
 	*/
 	void Client_onEntityEnterSpace(MemoryStream& stream);
 
 	/*
-		服务端通知当前玩家离开了space
+		Server notifies that the current player has left the space
 	*/
 	void Client_onEntityLeaveSpace(ENTITY_ID eid);
 
 	/*
-		服务端更新玩家的基础位置， 客户端以这个基础位置加上便宜值计算出玩家周围实体的坐标
+		Server updates the player's base position; the client adds an offset to this base position to compute the coordinates of entities around the player
 	*/
 	void Client_onUpdateBasePos(float x, float y, float z);
 	void Client_onUpdateBasePosXZ(float x, float z);
@@ -299,8 +299,8 @@ public:
 	void Client_onUpdateData(MemoryStream& stream);
 
 	/*
-		服务端强制设置了玩家的坐标
-		例如：在服务端使用avatar.position=(0,0,0), 或者玩家位置与速度异常时会强制拉回到一个位置
+		Server forcibly set the player's coordinates
+		For example, setting avatar.position=(0,0,0) on the server, or forcibly pulling the player back to a position when their position or velocity is abnormal
 	*/
 	void Client_onSetEntityPosAndDir(MemoryStream& stream);
 
@@ -383,12 +383,12 @@ private:
 	void onConnectTo_loginapp_create_callback(FString ip, uint16 port, bool success);
 
 	/*
-		通过流数据获得View实体的ID
+		Gets the ID of a View entity from stream data
 	*/
 	ENTITY_ID getViewEntityIDFromStream(MemoryStream& stream);
 
 	/*
-	服务端更新实体属性数据
+	Server updates entity property data
 	*/
 	void onUpdatePropertys_(ENTITY_ID eid, MemoryStream& stream);
 
@@ -451,24 +451,24 @@ protected:
 	FString username_;
 	FString password_;
 
-	// 服务端分配的baseapp地址
+	// baseapp address assigned by the server
 	FString baseappIP_;
 	uint16 baseappTcpPort_;
 	uint16 baseappUdpPort_;
 
-	// 当前状态
+	// Current state
 	FString currserver_;
 	FString currstate_;
 
-	// 服务端下行以及客户端上行用于登录时处理的账号绑定的二进制信息
-	// 该信息由用户自己进行扩展
+	// Binary information for account binding handled during login, both server-down and client-up
+	// This information is extended by the user
 	TArray<uint8> serverdatas_;
 	TArray<uint8> clientdatas_;
 
-	// 通信协议加密，blowfish协议
+	// Communication protocol encryption, blowfish protocol
 	TArray<uint8> encryptedKey_;
 
-	// 服务端与客户端的版本号以及协议MD5
+	// Server and client version numbers and protocol MD5
 	FString serverVersion_;
 	FString clientVersion_;
 	FString serverScriptVersion_;
@@ -476,44 +476,44 @@ protected:
 	FString serverProtocolMD5_;
 	FString serverEntitydefMD5_;
 
-	// 当前玩家的实体id与实体类别
+	// Current player's entity id and entity type
 	uint64 entity_uuid_;
 	ENTITY_ID entity_id_;
 	FString entity_type_;
 	
-	// 这个参数的选择必须与kbengine_defs.xml::cellapp/aliasEntityID的参数保持一致
+	// This parameter must be consistent with kbengine_defs.xml::cellapp/aliasEntityID
 	bool useAliasEntityID_;
 
 	TArray<Entity*> controlledEntities_;
 
-	// 当前服务端最后一次同步过来的玩家位置
+	// The player position last synced by the server
 	FVector entityServerPos_;
 
-	// space的数据，具体看API手册关于spaceData
+	// space data; see the API manual for spaceData
 	// https://github.com/kbengine/kbengine/tree/master/docs/api
 	TMap<FString, FString> spacedatas_;
 	
-	// 所有实体都保存于这里， 请参看API手册关于entities部分
+	// All entities are stored here; see the API manual for the entities section
 	// https://github.com/kbengine/kbengine/tree/master/docs/api
 	ENTITIES_MAP entities_;
 
-	// 在玩家View范围小于256个实体时我们可以通过一字节索引来找到entity
+	// When fewer than 256 entities are in the player's View, a one-byte index can be used to find an entity
 	TArray<ENTITY_ID> entityIDAliasIDList_;
 	TMap<ENTITY_ID, MemoryStream*> bufferedCreateEntityMessages_;
 
-	// 所有服务端错误码对应的错误描述
+	// Error descriptions for all server error codes
 	static ServerErrorDescrs serverErrs_;
 
 	double lastTickTime_;
 	double lastTickCBTime_;
 	double lastUpdateToServerTime_;
 
-	// 玩家当前所在空间的id， 以及空间对应的资源
+	// The id of the space the player is currently in, and the resources associated with that space
 	SPACE_ID spaceID_;
 	FString spaceResPath_;
 	bool isLoadedGeometry_;
 
-	// 按照标准，每个客户端部分都应该包含这个属性
+	// By convention, every client part should contain this attribute
 	FString component_;
 
 	EncryptionFilter *pFilter_;

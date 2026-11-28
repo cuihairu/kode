@@ -38,7 +38,7 @@ PyObject* EntityComponent::onScriptGetAttribute(PyObject* attr)
 
 		if (pOwner)
 		{
-			// 如果是ghost调用def方法则需要rpc调用。
+			// If a ghost calls a def method, an RPC is required.
 			if (!pOwner->isReal())
 			{
 				MethodDescription* pMethodDescription = const_cast<ScriptDefModule*>(pComponentDescrs_)->findCellMethodDescription(ccattr);

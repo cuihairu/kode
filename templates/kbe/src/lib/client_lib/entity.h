@@ -33,7 +33,7 @@ namespace client
 
 class Entity : public script::ScriptObject
 {
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclass; fills some py operations into the derived class */
 	BASE_SCRIPT_HREADER(Entity, ScriptObject)	
 	ENTITY_HEADER(Entity)
 		
@@ -42,7 +42,7 @@ public:
 	~Entity();
 	
 	/** 
-		定义属性数据被改变了 
+		Called when defined property data has changed
 	*/
 	void onDefDataChanged(EntityComponent* pEntityComponent, const PropertyDescription* propertyDescription,
 			PyObject* pyData);
@@ -59,7 +59,7 @@ public:
 	INLINE void cellEntityCall(EntityCall* entityCall);
 
 	/** 
-		脚本获取和设置entity的position 
+		The script gets and sets the entity's position
 	*/
 	INLINE Position3D& position();
 	INLINE Position3D& serverPosition();
@@ -69,7 +69,7 @@ public:
 	DECLARE_PY_GETSET_MOTHOD(pyGetPosition, pySetPosition);
 
 	/** 
-		脚本获取和设置entity的方向 
+		The script gets and sets the entity's direction
 	*/
 	INLINE Direction3D& direction();
 	INLINE void direction(const Direction3D& dir);
@@ -77,7 +77,7 @@ public:
 	DECLARE_PY_GETSET_MOTHOD(pyGetDirection, pySetDirection);
 	
 	/**
-		实体客户端的位置和朝向
+		The entity's client-side position and orientation
 	*/
 	INLINE Position3D& clientPos();
 	INLINE void clientPos(const Position3D& pos);
@@ -88,7 +88,7 @@ public:
 	INLINE void clientDir(float roll, float pitch, float yaw);
 
 	/**
-		移动速度
+		Movement speed
 	*/
 	INLINE void moveSpeed(float speed);
 	INLINE float moveSpeed() const;
@@ -105,7 +105,7 @@ public:
 	const EntityAspect* getAspect() const{ return &aspect_; }
 
 	/** 
-		entity移动到某个点 
+		The entity moves to a point
 	*/
 	uint32 moveToPoint(const Position3D& destination, float velocity, float distance,
 			PyObject* userData, bool faceMovement, bool moveVertically);
@@ -113,33 +113,33 @@ public:
 	DECLARE_PY_MOTHOD_ARG6(pyMoveToPoint, PyObject_ptr, float, float, PyObject_ptr, int32, int32);
 
 	/** 
-		停止任何移动行为
+		Stop any movement behavior
 	*/
 	bool stopMove();
 
 	/** 
-		entity的一次移动完成 
+		One movement of the entity completed
 	*/
 	void onMove(uint32 controllerId, int layer, const Position3D& oldPos, PyObject* userarg);
 
 	/** 
-		entity的移动完成 
+		The entity's movement completed
 	*/
 	void onMoveOver(uint32 controllerId, int layer, const Position3D& oldPos, PyObject* userarg);
 
 	/** 
-		entity移动失败
+		The entity's movement failed
 	*/
 	void onMoveFailure(uint32 controllerId, PyObject* userarg);
 
 	/** 
-		删除一个控制器  
+		Delete a controller
 	*/
 	void cancelController(uint32 id);
 	static PyObject* __py_pyCancelController(PyObject* self, PyObject* args);
 
 	/** 
-		销毁这个entity 
+		Destroy this entity
 	*/
 	void onDestroy(bool callScript){};
 
@@ -150,17 +150,18 @@ public:
 	void onLeaveSpace();
 
 	/**
-		远程呼叫本entity的方法 
+		Call a method of this entity remotely
 	*/
 	void onRemoteMethodCall(Network::Channel* pChannel, MemoryStream& s);
 
 	/**
-		服务器更新entity属性
+		The server updates entity properties
 	*/
 	void onUpdatePropertys(MemoryStream& s);
 	
 	/**
-	    用于Entity的数据第一次设置时，决定是否要回调脚本层的set_*方法
+	    Called on first assignment of an Entity property, to decide whether
+	    to invoke the script-layer set_* methods
 	*/
 	void callPropertysSetMethods();
 
@@ -182,14 +183,14 @@ public:
 	DECLARE_PY_MOTHOD_ARG0(pyIsPlayer);
 
 protected:
-	EntityCall*								cellEntityCall_;					// 这个entity的cell-entityCall
-	EntityCall*								baseEntityCall_;					// 这个entity的base-entityCall
+	EntityCall*								cellEntityCall_;					// This entity's cell-entityCall
+	EntityCall*								baseEntityCall_;					// This entity's base-entityCall
 
-	Position3D								position_, serverPosition_;			// entity的当前位置
-	Direction3D								direction_;							// entity的当前方向
+	Position3D								position_, serverPosition_;			// The entity's current position
+	Direction3D								direction_;							// The entity's current direction
 
-	Position3D								clientPos_;							// 客户端位置，如果实体被客户端控制用于向服务器同步位置
-	Direction3D								clientDir_;							// 客户端朝向，如果实体被客户端控制用于向服务器同步朝向
+	Position3D								clientPos_;							// Client position; if the entity is client-controlled, used to sync the position to the server
+	Direction3D								clientDir_;							// Client orientation; if the entity is client-controlled, used to sync the orientation to the server
 
 	ClientObjectBase*						pClientApp_;
 
@@ -197,15 +198,15 @@ protected:
 
 	float									velocity_;
 
-	bool									enterworld_;						// 是否已经enterworld了， restore时有用
+	bool									enterworld_;						// Whether it has entered the world; useful on restore
 	
 	bool									isOnGround_;
 
 	ScriptID								pMoveHandlerID_;
 	
-	bool									inited_;							// __init__调用之后设置为true
+	bool									inited_;							// Set to true after __init__ is called
 
-    bool                                    isControlled_;                      // 是否被控制
+    bool                                    isControlled_;                      // Whether it is controlled
 };																										
 
 }

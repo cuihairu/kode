@@ -326,8 +326,8 @@ public:
    */
     static Quat unitRandom();
 
-	/*
-	* 绕u = (x, y, z)轴旋转q角度
+	/*
+	* Rotate by angle q about axis u = (x, y, z)
 	*/
 	static Quat rotateQuaternion(float x, float y, float z, float q){
 		float w_ = cos(q / 2);
@@ -337,8 +337,8 @@ public:
 		return Quat(x_, y_, z_, w_);
 	}
 
-	/*
-	* 四元数转换成欧拉角，此公式必须定义旋转顺序，旋转顺序是Z、X、Y
+	/*
+	* Quaternion to Euler angles: this formula requires a defined rotation order, here Z, X, Y
 	*/
 	static Vector3 quatToEuler(Quat temp){
 		float z = float( aTan2(2 * (temp.w*temp.z + temp.x*temp.y), 1 - 2 * (temp.z*temp.z + temp.x*temp.x)) );
@@ -347,12 +347,12 @@ public:
 		return Vector3(x, y, z);
 	}
 
-	/*
-	* 欧拉角转换成四元数，此公式必须定义旋转顺序，旋转顺序是Z、X、Y
-	* 不同的旋转顺序方向，通过q=qy*qx*qz，就可以推演出下面的公式(w,x,y,z)，当然
-	* qx = ['cos(X/2)','sin(X/2)','0','0']      绕坐标(1,0,0)顺时针X度
-	* qz = ['cos(Z/2)','0','0','sin(Z/2)']	  绕坐标(0,0,1)顺时针Z度
-	* qy = ['cos(Y/2)', '0','sin(Y/2)', '0']	  绕坐标(0,1,0)顺时针Y度
+	/*
+	* Euler angles to quaternion: this formula requires a defined rotation order, here Z, X, Y
+	* With a different rotation order, the formulas below (w,x,y,z) follow from q=qy*qx*qz; of course
+	* qx = ['cos(X/2)','sin(X/2)','0','0']      clockwise X degrees about axis (1,0,0)
+	* qz = ['cos(Z/2)','0','0','sin(Z/2)']	  clockwise Z degrees about axis (0,0,1)
+	* qy = ['cos(Y/2)', '0','sin(Y/2)', '0']	  clockwise Y degrees about axis (0,1,0)
 	*/
 	static Quat eulerToQuat(Vector3 euler){
 		float w = cos(euler.y / 2)*cos(euler.x / 2)*cos(euler.z / 2) + sin(euler.y / 2)*sin(euler.x / 2)*sin(euler.z / 2);

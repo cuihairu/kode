@@ -36,7 +36,7 @@ g_poller = Poller()
 def onInterfaceAppReady():
 	"""
 	KBEngine method.
-	interfaces已经准备好了
+	The interfaces are ready
 	"""
 	INFO_MSG('onInterfaceAppReady: bootstrapGroupIndex=%s, bootstrapGlobalIndex=%s' % \
 	 (os.getenv("KBE_BOOTIDX_GROUP"), os.getenv("KBE_BOOTIDX_GLOBAL")))
@@ -52,7 +52,7 @@ def onTick(timerID):
 def onInterfaceAppShutDown():
 	"""
 	KBEngine method.
-	这个interfaces被关闭前的回调函数
+	Callback fired before this interfaces is shut down
 	"""
 	INFO_MSG('onInterfaceAppShutDown()')
 	g_poller.stop()
@@ -60,77 +60,77 @@ def onInterfaceAppShutDown():
 def onRequestCreateAccount(registerName, password, datas):
 	"""
 	KBEngine method.
-	请求创建账号回调
-	@param registerName: 客户端请求时所提交的名称
+	Callback for an account-creation request
+	@param registerName: name submitted by the client
 	@type  registerName: string
 	
-	@param password: 密码
+	@param password: password
 	@type  password: string
 	
-	@param datas: 客户端请求时所附带的数据，可将数据转发第三方平台
+	@param datas: data attached by the client; it may be forwarded to a third-party platform
 	@type  datas: bytes
 	"""
 	INFO_MSG('onRequestCreateAccount: registerName=%s' % (registerName))
 	
 	commitName = registerName
 	
-	# 默认账号名就是提交时的名
+	# The default account name is the submitted name
 	realAccountName = commitName 
 	
-	# 此处可通过http等手段将请求提交至第三方平台，平台返回的数据也可放入datas
-	# datas将会回调至客户端
-	# 如果使用http访问，因为interfaces是单线程的，同步http访问容易卡住主线程，建议使用
-	# KBEngine.urlopen("https://www.baidu.com",onHttpCallback)异步访问。也可以结合异步socket的方式与平台交互（参考Poller.py)。
+	# Here the request can be submitted to a third-party platform via http or similar means; returned data can go into datas
+	# datas is sent back to the client through a callback
+	# interfaces is single-threaded, so synchronous http calls tend to block the main thread; prefer
+	# KBEngine.urlopen("https://www.baidu.com",onHttpCallback) for async access. Async sockets also work for platform interaction (see Poller.py).
 	
 	KBEngine.createAccountResponse(commitName, realAccountName, datas, KBEngine.SERVER_SUCCESS)
 	
 def onRequestAccountLogin(loginName, password, datas):
 	"""
 	KBEngine method.
-	请求登陆账号回调
-	@param loginName: 客户端请求时所提交的名称
+	Callback for a login request
+	@param loginName: name submitted by the client
 	@type  loginName: string
 	
-	@param password: 密码
+	@param password: password
 	@type  password: string
 	
-	@param datas: 客户端请求时所附带的数据，可将数据转发第三方平台
+	@param datas: data attached by the client; it may be forwarded to a third-party platform
 	@type  datas: bytes
 	"""
 	INFO_MSG('onRequestAccountLogin: registerName=%s' % (loginName))
 	
 	commitName = loginName
 	
-	# 默认账号名就是提交时的名
+	# The default account name is the submitted name
 	realAccountName = commitName 
 	
-	# 此处可通过http等手段将请求提交至第三方平台，平台返回的数据也可放入datas
-	# datas将会回调至客户端
-	# 如果使用http访问，因为interfaces是单线程的，同步http访问容易卡住主线程，建议使用
-	# KBEngine.urlopen("https://www.baidu.com",onHttpCallback)异步访问。也可以结合异步socket的方式与平台交互（参考Poller.py)。
+	# Here the request can be submitted to a third-party platform via http or similar means; returned data can go into datas
+	# datas is sent back to the client through a callback
+	# interfaces is single-threaded, so synchronous http calls tend to block the main thread; prefer
+	# KBEngine.urlopen("https://www.baidu.com",onHttpCallback) for async access. Async sockets also work for platform interaction (see Poller.py).
 	
-	# 如果返回码为KBEngine.SERVER_ERR_LOCAL_PROCESSING则表示验证登陆成功，但dbmgr需要检查账号密码，KBEngine.SERVER_SUCCESS则无需再检查密码
+	# KBEngine.SERVER_ERR_LOCAL_PROCESSING means login verification succeeded but dbmgr still checks the account password; KBEngine.SERVER_SUCCESS skips that password check
 	KBEngine.accountLoginResponse(commitName, realAccountName, datas, KBEngine.SERVER_ERR_LOCAL_PROCESSING)
 	
 def onRequestCharge(ordersID, entityDBID, datas):
 	"""
 	KBEngine method.
-	请求计费回调
-	@param ordersID: 订单的ID
+	Callback for a billing request
+	@param ordersID: ID of the order
 	@type  ordersID: uint64
 	
-	@param entityDBID: 提交订单的实体DBID
+	@param entityDBID: DBID of the entity that submitted the order
 	@type  entityDBID: uint64
 	
-	@param datas: 客户端请求时所附带的数据，可将数据转发第三方平台
+	@param datas: data attached by the client; it may be forwarded to a third-party platform
 	@type  datas: bytes
 	"""
 	INFO_MSG('onRequestCharge: entityDBID=%s, entityDBID=%s' % (ordersID, entityDBID))
 	
-	# 此处可通过http等手段将请求提交至第三方平台，平台返回的数据也可放入datas
-	# datas将会回调至baseapp的订单回调中，具体参考API手册charge
-	# 如果使用http访问，因为interfaces是单线程的，同步http访问容易卡住主线程，建议使用
-	# KBEngine.urlopen("https://www.baidu.com",onHttpCallback)异步访问。也可以结合异步socket的方式与平台交互（参考Poller.py)。
+	# Here the request can be submitted to a third-party platform via http or similar means; returned data can go into datas
+	# datas is passed to the baseapp order callback; see the charge entry in the API manual
+	# interfaces is single-threaded, so synchronous http calls tend to block the main thread; prefer
+	# KBEngine.urlopen("https://www.baidu.com",onHttpCallback) for async access. Async sockets also work for platform interaction (see Poller.py).
 	
 	KBEngine.chargeResponse(ordersID, datas, KBEngine.SERVER_SUCCESS)
 

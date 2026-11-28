@@ -10,9 +10,9 @@ namespace KBEngine
 class DATATYPE_BASE;
 
 /*
-	实体定义的方法模块
-	抽象出一个def文件中定义的方法，改模块类提供了该方法的相关描述信息
-	例如：方法的参数、方法的id、方法对应脚本的handler
+	Entity-defined method module.
+	Abstracts a method defined in a def file; the classes here provide descriptive information about it,
+	such as the method's arguments, its id, and the handler in the corresponding script.
 */
 class KBENGINEPLUGINS_API Method
 {

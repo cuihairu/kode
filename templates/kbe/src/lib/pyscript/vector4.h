@@ -11,7 +11,7 @@ namespace KBEngine{ namespace script{
 	
 class ScriptVector4 : public ScriptObject
 {		
-	/** 子类化 将一些py操作填充进派生类 */
+	/** Subclassing: fill some py operations into the derived class */
 	INSTANCE_SCRIPT_HREADER(ScriptVector4, ScriptObject)
 public:	
 	static PySequenceMethods seqMethods;
@@ -23,18 +23,18 @@ public:
 	virtual ~ScriptVector4();
 
 	/** 
-		获得对象的描述 
+		Get the object's description 
 	*/
 	PyObject* tp_repr();
 	PyObject* tp_str();
 
 	/** 
-		脚本模块对象从python中创建 
+		Create the script module object from python 
 	*/
 	static PyObject* tp_new(PyTypeObject* type, PyObject* args, PyObject* kwds);
 
 	/** 
-		seq相关操作 
+		Sequence-related operations 
 	*/
 	static Py_ssize_t seq_length(PyObject* self);
 	static PyObject* seq_item(PyObject* self, Py_ssize_t index);
@@ -42,7 +42,7 @@ public:
 	static int seq_ass_item(PyObject* self, Py_ssize_t index, PyObject* value);
 	
 	/** 
-		加减乘除相关操作 
+		Arithmetic operations (add, subtract, multiply, divide) 
 	*/
 	static PyObject* py_add(PyObject *a, PyObject *b);
 	static PyObject* py_subtract(PyObject *a, PyObject *b);
@@ -60,7 +60,7 @@ public:
 	static PyObject* py_inplace_divide(PyObject *self, PyObject *b);
 	
 	/** 
-		暴漏一些方法 
+		Expose some methods 
 	*/
 	static PyObject* __py_pyDistTo(PyObject* self, PyObject* args);
 	static PyObject* __py_pyDistSqrTo(PyObject* self, PyObject* args);
@@ -80,17 +80,17 @@ public:
 	DECLARE_PY_GETSET_MOTHOD(pyGetW, pySetW);
 	
 	/** 
-		支持pickler 方法 
+		Support the pickler methods 
 	*/
 	static PyObject* __reduce_ex__(PyObject* self, PyObject* protocol);
 
 	/** 
-		unpickle方法 
+		unpickle methods 
 	*/
 	static PyObject* __unpickle__(PyObject* self, PyObject* args);
 
 	/** 
-		脚本被安装时被调用 
+		Called when the script is installed 
 	*/
 	static void onInstallScript(PyObject* mod);
 	
@@ -99,12 +99,12 @@ public:
 	void setVector(const Vector4& v){ *val_ = v; }
 	
 	/** 
-		检查某个python对象是否可以转换为本类型 
+		Check whether a python object can be converted to this type 
 	*/
 	static bool check(PyObject* value, bool isPrintErr = true);
 	
 	/** 
-		将某个经过check检查过的python对象转换为vector4 
+		Convert a python object that has already passed the check to a vector4 
 	*/
 	static bool convertPyObjectToVector4(Vector4& v, PyObject* obj);
 

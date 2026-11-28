@@ -61,7 +61,7 @@ PyObject* RealEntityMethod::callmethod(PyObject* args, PyObject* kwds)
 	{
 		MemoryStream* mstream = MemoryStream::createPoolObject(OBJECTPOOL_POINT);
 
-		// 如果是给组件的消息
+		// If the message is for a component
 		if (pComponentPropertyDescription_)
 		{
 			(*mstream) << pComponentPropertyDescription_->getUType();
@@ -117,7 +117,7 @@ PyObject* RealEntityMethod::callmethod(PyObject* args, PyObject* kwds)
 				DebugHelper::getSingleton().changeLogger(COMPONENT_NAME_EX(g_componentType));
 		}
 
-		// 记录这个事件产生的数据量大小
+		// Record the amount of data produced by this event
 		g_publicCellEventHistoryStats.trackEvent(scriptName_,
 			methodDescription->getName(),
 			pForwardBundle->currMsgLength(),

@@ -12,7 +12,7 @@
 namespace KBEngine
 {
 /*
-	µº∫Ω¿‡
+	Navigation class
 */
 class Navigation : public Singleton<Navigation>
 {

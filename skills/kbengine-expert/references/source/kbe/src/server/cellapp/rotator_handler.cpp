@@ -67,7 +67,7 @@ bool RotatorHandler::requestTurnOver()
 		if (pController_->pEntity())
 			pController_->pEntity()->onTurn(pController_->id(), pyuserarg_);
 
-		// 如果在onTurn中调用cancelController（id）会导致Controller析构导致pController_为NULL
+		// Calling cancelController(id) inside onTurn destroys the Controller and leaves pController_ NULL
 		if (pController_)
 			pController_->destroy();
 	}
@@ -96,11 +96,11 @@ bool RotatorHandler::update()
 	const Direction3D& dstDir = destDir();
 	Direction3D currDir = pEntity->direction();
 
-	// 得到差值
+	// Get the difference
 	float deltaYaw = dstDir.yaw() - currDir.yaw();
 
 	if (deltaYaw > KBE_PI)
-		deltaYaw = (float)((double)deltaYaw - KBE_2PI/* 由于我们的弧度表示范围在-PI ~ PI，此处防止溢出 */);
+		deltaYaw = (float)((double)deltaYaw - KBE_2PI/* Our radians are in [-PI, PI]; guard against overflow here */);
 	else if (deltaYaw < -KBE_PI)
 		deltaYaw = (float)((double)deltaYaw + KBE_2PI);
 
@@ -120,11 +120,11 @@ bool RotatorHandler::update()
 	else if (currDir.yaw() < -KBE_PI)
 		currDir.yaw((float((double)currDir.yaw() + KBE_2PI)));
 
-	// 设置entity的新位置和面向
+	// Set the entity's new position and facing
 	if (pController_)
 		pEntity->setPositionAndDirection(pEntity->position(), currDir);
 
-	// 如果达到目的地则返回true
+	// Return true once the destination is reached
 	if (fabs(deltaYaw) < 0.0001f && requestTurnOver())
 	{
 		Py_DECREF(pEntity);

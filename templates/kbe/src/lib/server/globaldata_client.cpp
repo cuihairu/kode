@@ -48,7 +48,7 @@ bool GlobalDataClient::write(PyObject* pyKey, PyObject* pyValue)
 		{
 			ret = true;
 
-			// 此处不能减引用，因为需要被pyDict_引用
+			// Cannot decref here because pyDict_ still holds a reference
 			// Py_XDECREF(pyKey);
 			// Py_XDECREF(pyValue);
 		}
@@ -82,7 +82,7 @@ bool GlobalDataClient::del(PyObject* pyKey)
 			ret = true;
 		}
 
-		// PyDict_GetItem为弱引用
+		// PyDict_GetItem returns a weak reference
 		// Py_XDECREF(pyVal);
 	}
 	else

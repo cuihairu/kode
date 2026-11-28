@@ -57,7 +57,7 @@ EntityCall::~EntityCall()
 	KBE_ASSERT(atIdx_ < EntityCall::entityCalls.size());
 	KBE_ASSERT(EntityCall::entityCalls[ atIdx_ ] == this);
 
-	// 如果有2个或以上的EntityCall则将最后一个EntityCall移至删除的这个EntityCall所在位置
+	// If there are two or more EntityCalls, move the last one into the slot of the deleted EntityCall
 	EntityCall* pBack = EntityCall::entityCalls.back();
 	pBack->_setATIdx(atIdx_);
 	EntityCall::entityCalls[atIdx_] = pBack;
@@ -124,7 +124,7 @@ PyObject* EntityCall::onScriptGetAttribute(PyObject* attr)
 	}
 	else
 	{
-		// 是否是组件方法调用
+		// Whether this is a component method call
 		PropertyDescription* pComponentPropertyDescription = pScriptModule_->findComponentPropertyDescription(ccattr);
 		if (pComponentPropertyDescription)
 		{
@@ -132,7 +132,7 @@ PyObject* EntityCall::onScriptGetAttribute(PyObject* attr)
 		}
 	}
 
-	// 首先要求名称不能为自己  比如：自身是一个cell， 不能使用cell.cell
+	// First, the name must not be self - e.g. a cell cannot use cell.cell
 	if(strcmp(ccattr, ENTITYCALL_TYPE_TO_NAME_TABLE[type_]) != 0)
 	{
 		int8 mbtype = -1;

@@ -20,7 +20,7 @@ class Buffered_DBTasks;
 struct ACCOUNT_INFOS;
 
 /*
-	数据库线程任务基础类
+	Base class for database thread tasks
 */
 
 class DBTask : public DBTaskBase
@@ -98,7 +98,7 @@ private:
 };
 
 /**
-	执行一条sql语句
+	Execute a SQL statement
 */
 class DBTaskExecuteRawDatabaseCommand : public DBTask
 {
@@ -123,7 +123,7 @@ protected:
 
 
 /**
-	执行一条sql语句
+	Execute a SQL statement
 */
 class DBTaskExecuteRawDatabaseCommandByEntity : public EntityDBTask
 {
@@ -147,7 +147,7 @@ protected:
 };
 
 /**
-	向数据库写entity， 备份entity时也是这个机制
+	Write an entity to the database; entity backups use the same mechanism
 */
 class DBTaskWriteEntity : public EntityDBTask
 {
@@ -174,7 +174,7 @@ protected:
 };
 
 /**
-	从数据库中删除entity
+	Remove an entity from the database
 */
 class DBTaskRemoveEntity : public EntityDBTask
 {
@@ -198,7 +198,7 @@ protected:
 };
 
 /**
-	从数据库中删除entity
+	Remove an entity from the database
 */
 class DBTaskDeleteEntityByDBID : public DBTask
 {
@@ -225,7 +225,7 @@ protected:
 };
 
 /**
-	从数据库中自动加载实体
+	Automatically load entities from the database
 */
 class DBTaskEntityAutoLoad : public DBTask
 {
@@ -250,7 +250,7 @@ protected:
 };
 
 /**
-	通过dbid查询一个实体是否从数据库检出
+	Query by dbid whether an entity has been checked out from the database
 */
 class DBTaskLookUpEntityByDBID : public DBTask
 {
@@ -278,7 +278,7 @@ protected:
 };
 
 /**
-	创建一个账号到数据库
+	Create an account in the database
 */
 class DBTaskCreateAccount : public DBTask
 {
@@ -306,7 +306,7 @@ protected:
 };
 
 /**
-	创建一个email账号
+	Create an email account
 */
 class DBTaskCreateMailAccount : public DBTask
 {
@@ -331,7 +331,7 @@ protected:
 };
 
 /**
-	创建一个email账号
+	Create an email account
 */
 class DBTaskActivateAccount : public DBTask
 {
@@ -352,7 +352,7 @@ protected:
 };
 
 /**
-	请求重置账号
+	Request an account reset
 */
 class DBTaskReqAccountResetPassword : public DBTask
 {
@@ -375,7 +375,7 @@ protected:
 };
 
 /**
-	完成重置账号
+	Finish resetting an account
 */
 class DBTaskAccountResetPassword : public DBTask
 {
@@ -399,7 +399,7 @@ protected:
 };
 
 /**
-	请求绑定email
+	Request an email binding
 */
 class DBTaskReqAccountBindEmail : public DBTask
 {
@@ -425,7 +425,7 @@ protected:
 };
 
 /**
-	完成绑定email
+	Finish binding an email
 */
 class DBTaskAccountBindEmail : public DBTask
 {
@@ -447,7 +447,7 @@ protected:
 };
 
 /**
-	设置新密码
+	Set the new password
 */
 class DBTaskAccountNewPassword : public DBTask
 {
@@ -470,7 +470,7 @@ protected:
 };
 
 /**
-	baseapp请求查询account信息
+	baseapp requests an account info lookup
 */
 class DBTaskQueryAccount : public EntityDBTask
 {
@@ -505,7 +505,7 @@ protected:
 };
 
 /**
-	账号上线
+	Account comes online
 */
 class DBTaskAccountOnline : public EntityDBTask
 {
@@ -527,7 +527,7 @@ protected:
 
 
 /**
-	entity下线
+	Entity goes offline
 */
 class DBTaskEntityOffline : public EntityDBTask
 {
@@ -547,7 +547,7 @@ protected:
 
 
 /**
-	一个新用户登录， 需要检查合法性
+	A new user logged in; validity must be checked
 */
 class DBTaskAccountLogin : public DBTask
 {
@@ -580,7 +580,7 @@ protected:
 };
 
 /**
-	baseapp请求查询entity信息
+	baseapp requests an entity info lookup
 */
 class DBTaskQueryEntity : public EntityDBTask
 {
@@ -606,7 +606,7 @@ protected:
 	MemoryStream* s_;
 	ENTITY_ID entityID_;
 
-	// 如果实体已经激活，则这个属性指向实体所在app
+	// If the entity is already activated, this property points to the app hosting the entity
 	bool wasActive_;
 	COMPONENT_ID wasActiveCID_;
 	ENTITY_ID wasActiveEntityID_;
@@ -615,7 +615,7 @@ protected:
 };
 
 /**
-	写服务器日志
+	Write a server log
 */
 class DBTaskServerLog : public DBTask
 {
@@ -633,7 +633,7 @@ protected:
 };
 
 /**
-	擦除某个baseapp记录的entitylog
+	Erase the entity log recorded by a given baseapp
 */
 class DBTaskEraseBaseappEntityLog : public DBTask
 {

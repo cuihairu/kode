@@ -12,7 +12,7 @@
 namespace KBEngine{ namespace thread{
 
 /*
-	线程池的线程基类
+	Base class for thread-pool threads
 */
 
 class TPTask : public Task
@@ -20,18 +20,18 @@ class TPTask : public Task
 public:
 	enum TPTaskState
 	{
-		/// 一个任务已经完成
+		/// A task has completed
 		TPTASK_STATE_COMPLETED = 0,
 
-		/// 继续在主线程执行
+		/// Continue execution on the main thread
 		TPTASK_STATE_CONTINUE_MAINTHREAD = 1,
 
-		// 继续在子线程执行
+		// Continue execution on the worker thread
 		TPTASK_STATE_CONTINUE_CHILDTHREAD = 2,
 	};
 
 	/**
-		返回值： thread::TPTask::TPTaskState， 请参看TPTaskState
+		Return value: thread::TPTask::TPTaskState, see TPTaskState
 	*/
 	virtual thread::TPTask::TPTaskState presentMainThread(){ 
 		return thread::TPTask::TPTASK_STATE_COMPLETED; 

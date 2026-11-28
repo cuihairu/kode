@@ -12,9 +12,9 @@ class NetworkInterfaceBase;
 class Message;
 
 /*
-	这个模块将多个数据包打捆在一起
-	由于每个数据包都有最大上限， 向Bundle中写入大量数据将会在内部产生多个MemoryStream
-	在send时会全部发送出去
+	This module bundles multiple packets together.
+	Because each packet has a maximum size, writing a large amount of data into a Bundle creates multiple MemoryStreams internally,
+	which are all sent when send() is called.
 */
 class KBENGINEPLUGINS_API Bundle
 {

@@ -2,14 +2,14 @@
 
 
 /*
-	引用计数实现类
+	Reference-counting implementation class
 
-	使用方法:
+	Usage:
 		class AA:public RefCountable
 		{
 		public:
 			AA(){}
-			~AA(){ printf("析构"); }
+			~AA(){ printf("destructor"); }
 		};
 		
 		--------------------------------------------
@@ -22,8 +22,8 @@
 		delete s;
 		delete s1;
 		
-		执行结果:
-			析构
+		Execution result:
+			Destructor
 */
 #ifndef KBE_REFCOUNTABLE_H
 #define KBE_REFCOUNTABLE_H
@@ -46,7 +46,7 @@ public:
 		int currRef = --refCount_;
 		assert(currRef >= 0 && "RefCountable:currRef maybe a error!");
 		if (0 >= currRef)
-			onRefOver();											// 引用结束了
+			onRefOver();											// Reference finished
 	}
 
 	virtual void onRefOver(void) const
@@ -93,7 +93,7 @@ public:
 		long currRef =::InterlockedDecrement(&refCount_);
 		assert(currRef >= 0 && "RefCountable:currRef maybe a error!");
 		if (0 >= currRef)
-			onRefOver();											// 引用结束了
+			onRefOver();											// Reference finished
 	}
 
 	virtual void onRefOver(void) const
@@ -139,7 +139,7 @@ public:
 		long currRef = intDecRef();
 		assert(currRef >= 0 && "RefCountable:currRef maybe a error!");
 		if (0 >= currRef)
-			onRefOver();											// 引用结束了
+			onRefOver();											// Reference finished
 	}
 
 	virtual void onRefOver(void) const

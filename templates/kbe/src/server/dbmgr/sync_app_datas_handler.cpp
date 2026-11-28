@@ -96,8 +96,8 @@ bool SyncAppDatasHandler::process()
 
 	std::string digest = EntityDef::md5().getDigestStr();
 
-	// 如果是连接到dbmgr则需要等待接收app初始信息
-	// 例如：初始会分配entityID段以及这个app启动的顺序信息（是否第一个baseapp启动）
+	// When connected to the dbmgr we must wait to receive the app's initial info
+	// For example: initially an entityID range is allocated along with this app's start order (whether it is the first baseapp to start)
 	iter = apps_.begin();
 	for(; iter != apps_.end(); ++iter)
 	{

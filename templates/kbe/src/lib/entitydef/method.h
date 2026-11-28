@@ -23,16 +23,16 @@ namespace KBEngine{
 class MethodDescription
 {
 public:
-	// 暴露方法的类型
+	// The type of exposed method
 	enum EXPOSED_TYPE
 	{
-		// 默认，非暴露方法
+		// Default, non-exposed method
 		NO_EXPOSED = 0,
 
-		// 默认，脚本方法可以不加调用者参数
+		// Default, the script method may omit the caller argument
 		EXPOSED = 1,
 
-		// 脚本方法第一个参数为调用者ID，提供脚本检查调用者合法性
+		// The script method's first argument is the caller ID, letting the script check whether the caller is legitimate
 		EXPOSED_AND_CALLER_CHECK = 2
 	};
 
@@ -61,26 +61,27 @@ public:
 
 	size_t getArgSize(void);
 	
-	/** 
-		检查一个call是否合法 
+	/**
+		Checks whether a call is valid
 	*/
-	bool checkArgs(PyObject* args);		
-	
-	/** 
-		将每个参数打包添加到流， 
-		这个流里包含的信息是这个方法在脚本被调用时里传入的参数 
+	bool checkArgs(PyObject* args);
+
+	/**
+		Packs each argument and adds it to the stream.
+		The information contained in this stream is the arguments passed in
+		when the method is called from the script
 	*/
 	void addToStream(MemoryStream* mstream, PyObject* args);
 
-	/** 
-		将一个call流解包 并返回一个PyObject类型的args 
+	/**
+		Unpacks a call stream and returns args as a PyObject
 	*/
 	PyObject* createFromStream(MemoryStream* mstream);
-	
-	/** 
-		呼叫一个方法 
+
+	/**
+		Calls a method
 	*/
-	PyObject* call(PyObject* func, PyObject* args);	
+	PyObject* call(PyObject* func, PyObject* args);
 
 	INLINE COMPONENT_ID domain() const;
 
@@ -88,27 +89,27 @@ public:
 	INLINE bool isCell() const;
 	INLINE bool isBase() const;
 
-	/** 
-		别名id， 当暴露的方法或者广播的属性总个数小于255时
-		我们不使用utype而使用1字节的aliasID来传输
+	/**
+		Alias id: when the total number of exposed methods or broadcast properties is less than 255,
+		we transmit a 1-byte aliasID instead of the utype
 	*/
 	INLINE int16 aliasID() const;
 	INLINE uint8 aliasIDAsUint8() const;
 	INLINE void aliasID(int16 v);
 	
 protected:
-	static uint32							methodDescriptionCount_;					// 所有的属性描述的数量
+	static uint32							methodDescriptionCount_;					// the number of all property descriptions
 
 	COMPONENT_ID							methodDomain_;
 
-	std::string								name_;										// 这个方法的名称
-	ENTITY_METHOD_UID						utype_;										// 这个方法的数字类别， 用于网络上传输识别
+	std::string								name_;										// the name of this method
+	ENTITY_METHOD_UID						utype_;										// the numeric type of this method, used for identification during network transmission
 
-	std::vector<DataType*>					argTypes_;									// 这个属性的参数类别列表
+	std::vector<DataType*>					argTypes_;									// the list of argument types of this property
 
-	EXPOSED_TYPE							exposedType_;								// 是否是一个暴露方法
+	EXPOSED_TYPE							exposedType_;								// whether this is an exposed method
 
-	int16									aliasID_;									// 别名id， 当暴露的方法或者广播的属性总个数小于255时， 我们不使用utype而使用1字节的aliasID来传输
+	int16									aliasID_;									// alias id: when the total number of exposed methods or broadcast properties is less than 255, we transmit a 1-byte aliasID instead of the utype
 };
 
 }

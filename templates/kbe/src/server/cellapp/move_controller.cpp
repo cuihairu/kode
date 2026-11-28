@@ -35,8 +35,8 @@ void MoveController::addToStream(KBEngine::MemoryStream& s)
 
 	if (pMoveToPointHandler_ == NULL)
 	{
-		// 非法 move type 已由 createFromStream 拒绝（该实体不会被序列化回传），
-		// 此处防御性返回，避免解引用空指针。
+		// Invalid move types are already rejected by createFromStream (the entity is not serialized back),
+		// Defensive return here to avoid dereferencing a null pointer.
 		ERROR_MSG("MoveController::addToStream: no move handler, skip serialization!\n");
 		return;
 	}
@@ -66,8 +66,8 @@ void MoveController::createFromStream(KBEngine::MemoryStream& s)
 	{
 		ERROR_MSG(fmt::format("MoveController::createFromStream: invalid move type({})!\n",
 			(int)utype));
-		// 非法类型：不初始化 handler 并置标记，Entity::createMovementHandlerFromStream
-		// 将中止该实体的反序列化，避免后续流读取错位。
+		// Invalid type: do not initialize a handler and set the flag; Entity::createMovementHandlerFromStream
+		// Abort this entity's deserialization to avoid misaligning later stream reads.
 		invalidType_ = true;
 		return;
 	}
@@ -80,7 +80,7 @@ void MoveController::destroy()
 {
 	Controller::destroy();
 
-	// 既然自己要销毁了，那么与自己相联的updatable也应该停止了
+	// Since we are being destroyed, associated updatables should stop too
 	if (pMoveToPointHandler_)
 	{
 		pMoveToPointHandler_->destroy();

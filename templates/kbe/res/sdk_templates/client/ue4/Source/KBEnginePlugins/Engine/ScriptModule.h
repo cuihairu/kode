@@ -12,8 +12,8 @@ class Method;
 class Entity;
 
 /*
-	一个entitydef中定义的脚本模块的描述类
-	包含了某个entity定义的属性与方法以及该entity脚本模块的名称与模块ID
+	Descriptor class for a script module defined in an entitydef.
+	Contains the properties and methods defined by an entity, plus the name and module id of that entity's script module.
 */
 class KBENGINEPLUGINS_API ScriptModule
 {

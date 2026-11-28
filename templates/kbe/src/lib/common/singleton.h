@@ -2,11 +2,11 @@
 
 
 /*
-	用法:
+	Usage:
 		class A:public Singleton<A>
 		{
 		};
-		在cpp文件中:
+		In the cpp file:
 		template<> A* Singleton<A>::singleton_ = 0;
 */
 #ifndef KBE_SINGLETON_H

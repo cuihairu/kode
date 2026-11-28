@@ -13,8 +13,8 @@
 
 
 /*
-	网络模块
-	处理连接、收发数据
+	Network module
+	Handles connections and sending/receiving data
 */
 namespace KBEngine
 {

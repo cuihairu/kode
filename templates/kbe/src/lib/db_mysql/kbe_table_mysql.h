@@ -13,7 +13,7 @@
 namespace KBEngine { 
 
 /*
-	kbe系统表
+	kbe system table
 */
 class KBEEntityLogTableMysql : public KBEEntityLogTable
 {
@@ -22,7 +22,7 @@ public:
 	virtual ~KBEEntityLogTableMysql(){}
 	
 	/**
-		同步表到数据库中
+		Sync the table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 	virtual bool syncIndexToDB(DBInterface* pdbi){ return true; }
@@ -46,7 +46,7 @@ public:
 	virtual ~KBEServerLogTableMysql(){}
 	
 	/**
-		同步表到数据库中
+		Sync the table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 	virtual bool syncIndexToDB(DBInterface* pdbi){ return true; }
@@ -75,7 +75,7 @@ public:
 	virtual ~KBEAccountTableMysql(){}
 	
 	/**
-		同步表到数据库中
+		Sync the table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 	virtual bool syncIndexToDB(DBInterface* pdbi){ return true; }
@@ -97,7 +97,7 @@ public:
 	virtual ~KBEEmailVerificationTableMysql();
 
 	/**
-		同步表到数据库中
+		Sync the table to the database
 	*/
 	virtual bool syncToDB(DBInterface* pdbi);
 	virtual bool syncIndexToDB(DBInterface* pdbi){ return true; }

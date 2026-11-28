@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
-"""迷你 ARPG 怪物 AI 决策(纯函数,零 KBEngine import)。
+"""Mini ARPG monster AI decisions (pure functions, zero KBEngine import).
 
-DEMO-GAME-002:状态机决策面与执行面分离——本模块只做"给定态势 → 下一状态+动作",
-可被 python3 单测直跑(vitest spawn),Monster(cell)只做态势采集与动作执行。
-状态迁移表:
-    IDLE   --看见 Avatar--> CHASE/ATTACK(IDLE 也兜底转 WANDER 游走)
-    WANDER --看见 Avatar--> CHASE/ATTACK;否则保持游走
-    CHASE  --目标丢失/出追击视野/越 leash--> RETURN;进入攻击距离 --> ATTACK
-    ATTACK --目标丢失/越 leash--> RETURN;目标拉开 --> CHASE;冷却转好 --> 出手
-    RETURN --重见 Avatar--> CHASE/ATTACK;到家 --> IDLE
+DEMO-GAME-002: decision plane and execution plane separated -- this module only does "given a situation -> next state + action",
+and can be run directly by python3 unit tests (vitest spawn); Monster(cell) only collects situation and executes actions.
+State transition table:
+    IDLE   --see Avatar--> CHASE/ATTACK (IDLE also falls back to WANDER roaming)
+    WANDER --see Avatar--> CHASE/ATTACK; otherwise keep roaming
+    CHASE  --target lost / out of chase view / beyond leash--> RETURN; enter attack range --> ATTACK
+    ATTACK --target lost / beyond leash--> RETURN; target pulls away --> CHASE; cooldown ready --> strike
+    RETURN --see Avatar again--> CHASE/ATTACK; at home --> IDLE
 """
 import math
 
-# aiState 编码(Monster.def aiState UINT8,CELL_PUBLIC 供客户端观测)
+# aiState encoding (Monster.def aiState UINT8, CELL_PUBLIC for client observation)
 AI_IDLE = 0
 AI_WANDER = 1
 AI_CHASE = 2
@@ -27,31 +27,31 @@ AI_STATE_NAMES = {
     AI_RETURN: "RETURN",
 }
 
-# 态势阈值(格=引擎单位与出生点偏移同尺度)
-AGGRO_RANGE = 12.0       # 仇恨拾取半径(entitiesInRange 精确 Avatar utype)
-ATTACK_RANGE = 2.0       # 进入近身攻击的距离
-ATTACK_DROP_RANGE = ATTACK_RANGE * 1.5   # 攻击态目标拉开即回落追击(滞回)
-LEASH_RANGE = 30.0       # 离巢超过此距离强制脱战回巢
-HOME_EPSILON = 0.5       # 回巢到位判定
-WANDER_RADIUS = 8.0      # 巢点周围游走半径
+# Situation thresholds (grid = engine units, same scale as spawn-point offsets)
+AGGRO_RANGE = 12.0       # Aggro pickup radius (entitiesInRange precisely matches Avatar utype)
+ATTACK_RANGE = 2.0       # Distance for entering melee attack
+ATTACK_DROP_RANGE = ATTACK_RANGE * 1.5   # In attack state, target pulling away drops back to chase (hysteresis)
+LEASH_RANGE = 30.0       # Beyond this distance from home, forced disengage and return
+HOME_EPSILON = 0.5       # Home arrival tolerance
+WANDER_RADIUS = 8.0      # Roaming radius around home point
 
-MOVE_VELOCITY = 3.0       # 游走/回巢速度
-CHASE_VELOCITY = 5.0      # 追击速度
-ATTACK_PERIOD = 2.0       # 近身攻击冷却(秒)
-DEMO_DAMAGE = 25          # 单次近身伤害(Avatar hp 100 → 4 击倒地,死亡重生可见)
+MOVE_VELOCITY = 3.0       # Roaming/return speed
+CHASE_VELOCITY = 5.0      # Chase speed
+ATTACK_PERIOD = 2.0       # Melee attack cooldown (seconds)
+DEMO_DAMAGE = 25          # Single melee damage (Avatar hp 100 -> 4 hits to down, death/respawn visible)
 
 ACTIONS = ("idle", "wander", "chase", "attack", "return", "hold")
 
 
 def dist(a, b):
-    """两点欧氏距离(a/b 为 (x,y,z) 三元组)。"""
+    """Euclidean distance between two points (a/b are (x,y,z) triples)."""
     return math.sqrt(
         (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2
     )
 
 
 def choose_wander_point(home, radius, rng):
-    """巢点周围半径 radius 内随机游走点(XZ 平面,高度沿用巢点)。rng=random 实例。"""
+    """Random roaming point within radius around home (XZ plane, height inherited from home). rng=random instance."""
     angle = rng.uniform(0.0, math.pi * 2.0)
     r = rng.uniform(radius * 0.3, radius)
     return (
@@ -62,20 +62,20 @@ def choose_wander_point(home, radius, rng):
 
 
 def _engage(target_dist):
-    """看见目标:进入攻击距离直接 ATTACK,否则 CHASE。"""
+    """See target: within attack range -> ATTACK directly, otherwise CHASE."""
     if target_dist <= ATTACK_RANGE:
         return (AI_ATTACK, "attack")
     return (AI_CHASE, "chase")
 
 
 def decide(state, target_dist, dist_home, since_attack):
-    """纯决策:当前态 + 态势 → (下一状态, 动作)。
+    """Pure decision: current state + situation -> (next state, action).
 
-    state: AI_* 常量;target_dist: 最近存活 Avatar 距离(无目标 None);
-    dist_home: 距巢距离;since_attack: 距上次出手秒数。
-    动作 ∈ ACTIONS,由执行面(Monster.think)落地。
+    state: AI_* constant; target_dist: distance to nearest living Avatar (None when no target);
+    dist_home: distance to home; since_attack: seconds since last strike.
+    action is in ACTIONS and is executed by the execution plane (Monster.think).
     """
-    # 越 leash 一票否决:任何状态看见巢超界都回家
+    # Leash veto: in any state, seeing home out of bounds returns home
     if dist_home > LEASH_RANGE and state != AI_RETURN:
         return (AI_RETURN, "return")
 
@@ -118,5 +118,5 @@ def decide(state, target_dist, dist_home, since_attack):
             return (AI_IDLE, "idle")
         return (AI_RETURN, "return")
 
-    # 未知状态兜底回 IDLE
+    # Unknown state backstop: return to IDLE
     return (AI_IDLE, "idle")

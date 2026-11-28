@@ -64,11 +64,11 @@ private:
 };
 
 /*
-	将常用数据类型二进制序列化与反序列化
-	注意：端与端之间传输可能涉及大小端问题，可以通过如下进行转换进行转换:
-	具体看 MemoryStreamConverter.h
+	Binary-serializes and deserializes common data types
+	Note: transfers between peers may involve endianness issues, which can be converted as follows:
+	See MemoryStreamConverter.h for details
 
-	使用方法:
+	Usage:
 			MemoryStream stream; 
 			stream << (int64)100000000;
 			stream << (uint8)1;
@@ -82,7 +82,7 @@ private:
 			stream >> n;
 			stream >> n1;
 			stream >> a;
-			printf("还原: %lld, %d, %d, %s", x, n, n1, a.c_str());
+			printf("restored: %lld, %d, %d, %s", x, n, n1, a.c_str());
 */
 class MemoryStream : public PoolObject
 {
@@ -471,14 +471,14 @@ public:
 		(*this) >> tv;
 		data |= tv;
 
-		// 复制指数和尾数
+		// Copy the exponent and mantissa
 		xPackData.uv |= (data & 0x7ff000) << 3;
 		zPackData.uv |= (data & 0x0007ff) << 15;
 
 		xPackData.fv -= 2.0f;
 		zPackData.fv -= 2.0f;
 
-		// 设置标记位
+		// Set the flag bit
 		xPackData.uv |= (data & 0x800000) << 8;
 		zPackData.uv |= (data & 0x000800) << 20;
 	}
@@ -499,19 +499,19 @@ public:
     uint8 *data() { return &data_[0]; }
 	const uint8 *data() const { return &data_[0]; }
 	
-	// vector的大小
+	// Size of the vector
     virtual size_t size() const { return data_.size(); }
 
-	// vector是否为空
+	// Whether the vector is empty
     virtual bool empty() const { return data_.empty(); }
 
-	// 读索引到与写索引之间的长度
+	// Length between the read index and the write index
 	virtual size_t length() const { return rpos() >= wpos() ? 0 : wpos() - rpos(); }
 
-	// 剩余可填充的大小
+	// Remaining fillable space
 	virtual size_t space() const { return wpos() >= size() ? 0 : size() - wpos(); }
 
-	// 将读索引强制设置到写索引，表示操作结束
+	// Force the read index to the write index, marking the end of the operation
 	void done(){ read_skip(length()); }
 
     void resize(size_t newsize)
@@ -632,8 +632,8 @@ public:
 		y -= minf / 2.f;
 		z -= minf;
 
-		// 最大值不要超过-256~256
-		// y 不要超过-128~128
+		// Maximum must not exceed -256~256
+		// y must not exceed -128~128
         uint32 packed = 0;
         packed |= ((int)(x / 0.25f) & 0x7FF);
         packed |= ((int)(z / 0.25f) & 0x7FF) << 11;
@@ -649,11 +649,11 @@ public:
 		PackFloatXType zPackData; 
 		zPackData.fv = z;
 		
-		// 0-7位存放尾数, 8-10位存放指数, 11位存放标志
-		// 由于使用了24位来存储2个float， 并且要求能够达到-512~512之间的数
-		// 8位尾数只能放最大值256, 指数只有3位(决定浮点数最大值为2^(2^3)=256) 
-		// 我们舍去第一位使范围达到(-512~-2), (2~512)之间
-		// 因此这里我们保证最小数为-2.f或者2.f
+		// Bits 0-7 hold the mantissa, bits 8-10 the exponent, bit 11 the flag
+		// Since 24 bits store 2 floats and values up to -512~512 must be reachable
+		// An 8-bit mantissa holds at most 256, and the exponent has only 3 bits (which caps the float at 2^(2^3)=256)
+		// We drop the first bit so the range becomes (-512~-2) and (2~512)
+		// Therefore we guarantee the minimum value here is -2.f or 2.f
 		xPackData.fv += xPackData.iv < 0 ? -2.f : 2.f;
 		zPackData.fv += zPackData.iv < 0 ? -2.f : 2.f;
 
@@ -664,26 +664,26 @@ public:
 		const uint32 xCeilingValues[] = { 0, 0x7ff000 };
 		const uint32 zCeilingValues[] = { 0, 0x0007ff };
 
-		// 这里如果这个浮点数溢出了则设置浮点数为最大数
-		// 这里检查了指数高4位和标记位， 如果高四位不为0则肯定溢出， 如果低4位和8位尾数不为0则溢出
+		// If this float overflows, set it to the maximum value
+		// This checks the top 4 exponent bits and the flag bit: non-zero top 4 bits surely means overflow, as do non-zero low 4 bits with a non-zero 8-bit mantissa
 		// 0x7c000000 = 1111100000000000000000000000000
 		// 0x40000000 = 1000000000000000000000000000000
 		// 0x3ffc000  = 0000011111111111100000000000000
 		data |= xCeilingValues[((xPackData.uv & 0x7c000000) != 0x40000000) || ((xPackData.uv & 0x3ffc000) == 0x3ffc000)];
 		data |= zCeilingValues[((zPackData.uv & 0x7c000000) != 0x40000000) || ((zPackData.uv & 0x3ffc000) == 0x3ffc000)];
 		
-		// 复制8位尾数和3位指数， 如果浮点数剩余尾数最高位是1则+1四舍五入, 并且存放到data中
+		// Copy the 8-bit mantissa and 3-bit exponent; round up by +1 if the top bit of the float's remaining mantissa is 1, and store into data
 		// 0x7ff000 = 11111111111000000000000
 		// 0x0007ff = 00000000000011111111111
 		// 0x4000	= 00000000100000000000000
 		data |= ((xPackData.uv >>  3) & 0x7ff000) + ((xPackData.uv & 0x4000) >> 2);
 		data |= ((zPackData.uv >> 15) & 0x0007ff) + ((zPackData.uv & 0x4000) >> 14);
 		
-		// 确保值在范围内
+		// Ensure the value is within range
 		// 0x7ff7ff = 11111111111011111111111
 		data &= 0x7ff7ff;
 
-		// 复制标记位
+		// Copy the flag bit
 		// 0x800000 = 100000000000000000000000
 		// 0x000800 = 000000000000100000000000
 		data |=  (xPackData.uv >>  8) & 0x800000;
@@ -724,7 +724,7 @@ public:
         memcpy(&data_[pos], src, cnt);
     }
 
-	/** 输出流数据 */
+	/** Print the stream data */
     void print_storage() const
     {
 		char buf[1024];
@@ -746,7 +746,7 @@ public:
 		rpos_ = trpos;
     }
 
-	/** 输出流数据字符串 */
+	/** Print the stream data as a string */
     void textlike() const
     {
 		char buf[1024];
@@ -941,7 +941,7 @@ inline void MemoryStream::read_skip<std::string>()
     read_skip<char*>();
 }
 
-// 从对象池中创建与回收 
+// Create and recycle from the object pool
 #define NEW_MEMORY_STREAM() MemoryStream::createPoolObject(OBJECTPOOL_POINT)
 #define DELETE_MEMORY_STREAM(obj) { MemoryStream::reclaimPoolObject(obj); obj = NULL; }
 

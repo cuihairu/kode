@@ -73,8 +73,8 @@ bool BlowfishFilter::init()
 
 void BlowfishFilter::encrypt(MemoryStream *pMemoryStream)
 {
-	// BlowFish 每次只能加密和解密8字节数据
-	// 不足8字节则填充0
+	// BlowFish encrypts and decrypts 8 bytes of data at a time
+	// Pad with zeros when shorter than 8 bytes
 	uint8 padSize = 0;
 
 	if (pMemoryStream->length() % BLOCK_SIZE != 0)

@@ -258,7 +258,7 @@ void Entity::onRemoteMethodCall(Network::Channel* pChannel, MemoryStream& s)
 //-------------------------------------------------------------------------------------
 void Entity::onUpdatePropertys(MemoryStream& s)
 {
-	// 由于在属性更新过程中可能产生新的组件属性，需要在此设置
+	// New component properties can appear during property updates, so they must be set here
 	EntityDef::context().currClientappID = pClientApp_->appID();
 	EntityDef::context().currEntityID = id();
 	EntityDef::context().currComponentType = CLIENT_TYPE;
@@ -302,7 +302,7 @@ void Entity::onUpdatePropertys(MemoryStream& s)
 
 		if(pScriptModule_->usePropertyDescrAlias())
 		{
-			// 父属性ID
+			// Parent property ID
 			s >> aliasID;
 			s >> child_aliasID;
 			uid = aliasID;
@@ -310,12 +310,12 @@ void Entity::onUpdatePropertys(MemoryStream& s)
 		}
 		else
 		{
-			// 父属性ID
+			// Parent property ID
 			s >> uid;
 			s >> child_uid;
 		}
 
-		// 如果是位置或者朝向信息则
+		// For position or direction info
 		if (uid == 0)
 		{
 			if (child_uid == posuid)
@@ -374,7 +374,7 @@ void Entity::onUpdatePropertys(MemoryStream& s)
 		}
 		else
 		{
-			// 先得到父属性找到属性名称
+			// First get the parent property to find the property name
 			if (pScriptModule_->usePropertyDescrAlias())
 				pPropertyDescription = pScriptModule()->findAliasPropertyDescription(aliasID);
 			else
@@ -386,7 +386,7 @@ void Entity::onUpdatePropertys(MemoryStream& s)
 				return;
 			}
 
-			// 然后得到组件属性，再从其中找到子属性
+			// Then get the component property and locate the child property within it
 			EntityComponent* pEntityComponent = static_cast<EntityComponent*>(PyObject_GetAttrString(this, pPropertyDescription->getName()));
 			if (!pEntityComponent)
 			{
@@ -626,7 +626,7 @@ void Entity::onBecomePlayer()
 
 		if(pyClass == NULL)
 		{
-			// 不在强制需要实现Player**类
+			// No longer strictly required to implement a Player** class
 			PyErr_Clear();
 		}
 		else
@@ -716,7 +716,7 @@ PyObject* Entity::pyMoveToPoint(PyObject_ptr pyDestination, float velocity, floa
 		return 0;
 	}
 
-	// 将坐标信息提取出来
+	// Extract the coordinate information
 	script::ScriptVector3::convertPyObjectToVector3(destination, pyDestination);
 	Py_INCREF(userData);
 
@@ -768,7 +768,7 @@ void Entity::cancelController(uint32 id)
 		return;
 	}
 
-	// 暂时只有回调, 主要是因为用在了移动中，当前可能不是非常合适
+	// Callback only for now, mainly because it is used while moving, which may not be ideal at the moment
 	if(id == (uint32)pMoveHandlerID_)
 		this->stopMove();
 }
