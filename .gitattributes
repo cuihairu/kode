@@ -7,3 +7,8 @@ tests/fixtures/** text eol=lf
 crates/**/tests/golden/** text eol=lf
 tests/fixtures/kbengine-demo-assets/scripts/interface/kbemain.py -text
 tests/fixtures/kbengine-tpl-scripts/interface/kbemain.py -text
+# Demo template parity (2026-11-29): templates/assets mirrors the fixture set
+# byte-for-byte, so both trees must carry the same EOL. Fixture blobs were
+# normalized to LF by the rule above, while template blobs kept upstream CRLF
+# and only CI (plain checkout, no autocrlf) saw the mismatch. LF here too.
+templates/assets/** text eol=lf
