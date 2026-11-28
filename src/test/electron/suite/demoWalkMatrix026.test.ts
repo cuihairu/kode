@@ -52,11 +52,10 @@ const SLEEP_MS = 500;
 const WARMUP_MS = 90_000;
 const DIAG_MS = 90_000;
 const MRO_COMMAND = 'kbengine.python.mroChain';
-// DEMO-GAME-026-GAP-B guard: py-side create-params diagnostics are unreachable
-// in production until the TS bridge starts pulling Rust diagnostics for python
-// documents (todo.md row DEMO-GAME-026-GAP-B). Face 10 flips to active when it
-// closes; the probe body below is the acceptance pin for that fix.
-const GAP_B_PY_CREATE_PARAMS_UNRESOLVED = true;
+// DEMO-GAME-026-GAP-B guard, kept as a kill switch: face 10 ran pending while
+// the py pull face was gated off; the fix landed (Rust .py pull arm + bridge
+// python gate + python publish leg), so the probe below runs live.
+const GAP_B_PY_CREATE_PARAMS_UNRESOLVED = false;
 
 function evidence(face: string, data: unknown): void {
   fs.appendFileSync(EVIDENCE_PATH, `${JSON.stringify({ face, data })}\n`);
@@ -371,13 +370,10 @@ describe('DEMO-GAME-026 feature walkthrough matrix (real machine)', function () 
   });
 
   it('face 10: createEntity("Pet") with an unknown key raises a create-params diagnostic', async function () {
-    // Registered product gap (todo.md DEMO-GAME-026-GAP-B): the Rust server
-    // already implements the .py create-params analysis chain
-    // (server.rs analyze_create_params_calls), but the TS bridge gates the
-    // textDocument/diagnostic pull on .def documents (kodeCoreShadowFaces.ts
-    // isDefDocument), so py-side diagnostics are unreachable in production.
-    // Flip the guard when the gap closes; the probe body below stays as the
-    // acceptance钉 for that fix.
+    // GAP-B acceptance pin (todo.md row closed 2026-11-29): the py pull face
+    // now runs the create-params arm end to end (Rust diagnostics dispatch,
+    // bridge python gate, python publish leg). The probe file's unknown key
+    // must surface as a create-params diagnostic on the real machine.
     if (GAP_B_PY_CREATE_PARAMS_UNRESOLVED) { this.skip(); }
     const probePath = path.join(DEMO_ROOT!, 'scripts', 'base', 'paramsProbe026.py');
     fs.writeFileSync(probePath, [

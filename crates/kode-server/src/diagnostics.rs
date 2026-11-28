@@ -25,6 +25,7 @@ use kode_parser::xml::{self, Document};
 
 use crate::definition::{byte_offset_to_position, LspRange};
 use crate::hover::HoverEngine;
+use kode_vfs::store::RootId;
 
 /// LSP severity (Error=1/Warning=2/Information=3; TS DiagnosticSeverity has the same values).
 pub const SEVERITY_ERROR: u32 = 1;
@@ -62,6 +63,16 @@ const KNOWN_FLAGS: &[&str] = &[
 
 /// The three loadDetailLevelInfo tiers.
 const DETAIL_LEVELS: &[&str] = &["NEAR", "MEDIUM", "FAR"];
+
+/// Lint Finding severity string -> LSP severity code (unknown strings fall to
+/// Information, same lenient tail as the TS toDiagnosticSeverity).
+fn severity_code(severity: &str) -> u32 {
+    match severity {
+        "error" => SEVERITY_ERROR,
+        "warning" => SEVERITY_WARNING,
+        _ => SEVERITY_INFORMATION,
+    }
+}
 
 /// Flag -> data-scope set (same table as TS ENTITY_*_DATA_FLAGS; judged after alias normalization,
 /// order base/cell/client; misses are dropped).
@@ -238,9 +249,15 @@ impl HoverEngine {
         out
     }
 
-    /// Dispatch by document type (non-.def is currently an empty face; .entities/.types/.alias dedicated diagnostics
-    /// belong to later tickets).
-    pub fn diagnostics(&self, key_uri_path: &str, text: &str) -> Vec<DiagnosticFace> {
+    /// Dispatch by document type: .def → the validateDocument subset face;
+    /// .py → the CREATE-05 creation-API params face (the same dispatch as the
+    /// server.rs dirty-flush push pipeline; DEMO-GAME-026-GAP-B closes the
+    /// pull face here). The rest stays an empty face (entities/types/alias
+    /// dedicated diagnostics belong to later tickets).
+    pub fn diagnostics(&self, root: RootId, key_uri_path: &str, text: &str) -> Vec<DiagnosticFace> {
+        if key_uri_path.ends_with(".py") {
+            return self.python_diagnostics(root, text);
+        }
         let kind = kode_parser::dep::file_kind_of_uri(&kode_vfs::uri::CanonicalUri::from_path(
             key_uri_path,
         ));
@@ -248,6 +265,36 @@ impl HoverEngine {
             FileKind::Def => self.def_diagnostics(text),
             _ => Vec::new(),
         }
+    }
+
+    /// The .py pull face: the creation-API params verdicts as LSP-shaped
+    /// items. The push pipeline publishes raw Findings (offset/length, layer
+    /// routed); this face converts to DiagnosticFace with byte-accurate
+    /// ranges so the pull contract stays identical for both document kinds.
+    fn python_diagnostics(&self, root: RootId, text: &str) -> Vec<DiagnosticFace> {
+        // Field catalog from the def corpus (same root as the .py document;
+        // same closure as the server.rs push dispatch). Entities absent from
+        // the corpus stay silent inside check_params (IndexMissing; never
+        // "def does not declare").
+        let catalog = |entity: &str| -> Option<crate::lint::create_params_calls::EntityFieldSet> {
+            self.def_by_name
+                .get(&(root, entity.to_string()))
+                .and_then(|paths| paths.iter().find_map(|path| self.def_file(path)))
+                .map(|def| {
+                    crate::lint::create_params_calls::EntityFieldSet::from_def(&def.properties)
+                })
+        };
+        crate::lint::create_params_calls::analyze_create_params_calls(text, &catalog)
+            .iter()
+            .map(|finding| DiagnosticFace {
+                range: LspRange {
+                    start: byte_offset_to_position(text, finding.offset),
+                    end: byte_offset_to_position(text, finding.offset + finding.length),
+                },
+                severity: severity_code(finding.severity),
+                message: finding.message.clone(),
+            })
+            .collect()
     }
 }
 

@@ -131,7 +131,7 @@ import { getKodeCoreShadowGate } from '../backend/kodeCoreShadowFaces';
 import { getWorkspaceRootForDocument, findDefinitionFileByCategory, findDefinitionTextByCategory, getEntityCustomTypesSnapshot } from '../definitionWorkspace';
 import { getDefinitionWorkspaceLayout, listDefinitionFiles } from '../definitionWorkspace';
 import { readSharedFileSnapshot, readSharedFileSnapshotAsync } from '../sharedFileSnapshot';
-import { isPythonMroJumpEnabled, validateAliasXmlDocument, validateDocument, validateEntitiesXmlDocument, validateTypesXmlDocument, wireDiagnosticsPush } from '../languageProviders';
+import { isPythonMroJumpEnabled, serveRustPythonDiagnosticsFace, validateAliasXmlDocument, validateDocument, validateEntitiesXmlDocument, validateTypesXmlDocument, wireDiagnosticsPush } from '../languageProviders';
 import { DiagnosticScheduler, getDiagnosticScheduler } from '../backend/diagnosticScheduler';
 import { validateProcessTopologyInRust } from '../backend/processTopologyRust';
 import { mapFindingsToDiagnostics, type ProcessTopologyDiagnosticSpec } from '../backend/processTopologyDiagnostics';
@@ -555,6 +555,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           diagnostic.code = item.code;
           return diagnostic;
         }));
+        // DEMO-GAME-026-GAP-B:py 侧 create-params 拉取腿(服务轨道异步
+        // 到达后按 message 键归并,与 .def 腿同幂等;fire-and-forget)。
+        serveRustPythonDiagnosticsFace(document, diagnostics);
       }
     };
     if (channel === 'queued') {

@@ -378,6 +378,12 @@ const isDefDocument = (document: DocumentLike): boolean =>
   document.languageId === 'kbengine-def' ||
   document.uri.fsPath.toLowerCase().endsWith('.def');
 
+/** Python documents (.py): the diagnostics pull face serves the CREATE-05
+ * create-params verdicts for them (DEMO-GAME-026-GAP-B). */
+const isPythonDocument = (document: DocumentLike): boolean =>
+  document.languageId === 'python' ||
+  document.uri.fsPath.toLowerCase().endsWith('.py');
+
 /** Corpus XML suffixes (same policy as kode-server file_kind_of_uri; decides the Rust parse view) */
 const CORPUS_XML_SUFFIXES = ['entities.xml', 'types.xml', 'alias.xml'];
 
@@ -595,8 +601,8 @@ export async function serveHoverFromRust(
  * validateDocument subset reproducible from the corpus (the three scalar codes
  * + structural duplicate/missing field; the missingPythonFile on-disk probe
  * branch is not in the face); the entities/types/alias dedicated diagnostics
- * are also not in this slice -- non-.def passes straight through to null and
- * the TS-produced face is retained. A malformed response invalidates the whole
+ * are also not in this slice -- non-.def/.py documents pass straight through
+ * to null and the TS-produced face is retained. A malformed response invalidates the whole
  * face (any item missing a range/severity/message) and returns null, with no
  * partial adoption -- the caller keeps its TS set. A non-serve track or an
  * unwired gate is zero overhead.
@@ -608,7 +614,10 @@ export async function serveDiagnosticsFromRust(
   if (!gate || !gate.serveFromRust()) {
     return null;
   }
-  if (!isDefDocument(document)) {
+  // DEMO-GAME-026-GAP-B: python documents reach the pull face too (the .py
+  // create-params arm in the Rust dispatch); only the corpus-XML kinds stay
+  // excluded (their dedicated diagnostics are later tickets).
+  if (!isDefDocument(document) && !isPythonDocument(document)) {
     return null;
   }
   const uri = document.uri.fsPath;

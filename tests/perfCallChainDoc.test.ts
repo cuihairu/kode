@@ -574,7 +574,9 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-11-28(CREATE-05 re-probe): the create params checks wiring inserted
   // +3 lines above the function, validateEntitiesXmlDocument re-probed
   // 329->332; provenance follows the baseline lockstep.
-  ['src/languageProviders/validation.ts', 332, 'validateEntitiesXmlDocument'],
+  // 2026-11-29(GAP-B): the py diagnostics leg (serveRustPythonDiagnosticsFace)
+  // inserted +27 lines above, validateEntitiesXmlDocument re-probed 332->359.
+  ['src/languageProviders/validation.ts', 359, 'validateEntitiesXmlDocument'],
   // 2026-11-06(十六):IDE-DB-001 持久字段容量说明——languageProviders.ts
   // describeTypeStorageShape 各形态分支附容量行,2776 后 +11;其后锚点
   // 随之 +11(真位重探 4741/5162/5268/7112;2005 前不受影响;出处随 baseline

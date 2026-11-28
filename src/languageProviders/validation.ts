@@ -140,6 +140,33 @@ export function serveRustDiagnosticsFace(
     .catch(() => undefined);
 }
 
+/**
+ * Python-side rust diagnostics leg (DEMO-GAME-026-GAP-B): the create-params
+ * face has no TS parallel (unlike the .def face, whose mirror gate keeps the
+ * def feature switches coupled), so the leg gates only on the serve track
+ * and merges by the same message-key formula. Fired from the python publish
+ * arm; version guard identical to the .def leg.
+ */
+export function serveRustPythonDiagnosticsFace(
+  document: vscode.TextDocument,
+  diagnostics: vscode.DiagnosticCollection
+): void {
+  const gate = getKodeCoreShadowGate();
+  if (!gate || !gate.serveFromRust()) {
+    return;
+  }
+  const version = document.version;
+  void serveDiagnosticsFromRust(document)
+    .then(report => {
+      if (!report || document.version !== version) {
+        return;
+      }
+      const existing = diagnostics.get(document.uri) ?? [];
+      diagnostics.set(document.uri, mergeRustDiagnosticsFace(existing, report));
+    })
+    .catch(() => undefined);
+}
+
 // Rust lint 注册表消费腿(validateDocument 侧):把 `$/kode/lint/analyzeDef`
 // 的分析建议并集进诊断 collection。只并集 validateDocument 未覆盖的分析
 // 建议码(phantom-type / duplicate-type-tag / heavy-sync-broadcast /

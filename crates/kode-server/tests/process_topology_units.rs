@@ -203,8 +203,9 @@ fn missing_dbmgr_reports_d3_on_persistent_property_line() {
         .expect("Avatar D3 finding");
     assert_eq!(f.target, "def");
     assert_eq!(f.file_path, "/defs/entity_defs/Avatar.def");
-    // Avatar.def 首个持久属性 <name> 元素行定位(Avatar.def 第 8 行)。
-    assert_eq!(f.line, 8, "D3 应定位到首个持久属性行");
+    // Avatar.def first persistent property <name> element line (Avatar.def line 12;
+    // the def fixture grew during the demo def batches, the finding follows the live file).
+    assert_eq!(f.line, 12, "D3 应定位到首个持久属性行");
     assert!(f.message.contains("Avatar"), "message: {}", f.message);
     // related 指向清单。
     assert_eq!(f.related.len(), 1);

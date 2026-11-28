@@ -1501,7 +1501,10 @@ fn handle_diagnostic(state: &mut ServerState, request: Request) -> Response {
         );
     };
     let text = buffer.text().to_string();
-    let items: Vec<DiagnosticFace> = state.hover.borrow().diagnostics(key.uri.as_path(), &text);
+    let items: Vec<DiagnosticFace> = state
+        .hover
+        .borrow()
+        .diagnostics(root, key.uri.as_path(), &text);
     Response::success(
         request.id,
         serde_json::json!({ "kind": "full", "items": items }),

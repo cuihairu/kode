@@ -257,7 +257,11 @@ fn malformed_xml_yields_no_diagnostics_like_ts_null_ast() {
 fn non_def_documents_get_empty_face() {
     let engine = engine_with(&[]);
     assert!(engine
-        .diagnostics("/w/scripts/entities.xml", "<root>\n\t<A/>\n</root>\n")
+        .diagnostics(
+            kode_vfs::store::RootId::UNROOTED,
+            "/w/scripts/entities.xml",
+            "<root>\n\t<A/>\n</root>\n"
+        )
         .is_empty());
 }
 

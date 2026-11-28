@@ -7,8 +7,10 @@ import {
   lspSeverityToVscode,
   mergeRustDiagnosticsFace,
   rustDiagnosticsFaceGateOpen,
-  serveRustDiagnosticsFace
+  serveRustDiagnosticsFace,
+  serveRustPythonDiagnosticsFace
 } from '../src/languageProviders/validation';
+import { serveDiagnosticsFromRust } from '../src/backend/kodeCoreShadowFaces';
 import { getLanguageFeatureConfig } from '../src/languageProviders/shared';
 import {
   setKodeCoreShadowGate,
@@ -332,5 +334,101 @@ describe('serveRustDiagnosticsFace 服务腿', () => {
       '未知的 KBEngine Flags 值: NOT_A_FLAG。KBEngine 源码按单个映射值解析 <Flags>，不支持此写法。',
       '属性区块中存在重复定义: dup (Base)'
     ]);
+  });
+});
+
+describe('serveRustPythonDiagnosticsFace py 侧腿(GAP-B)', () => {
+  /** 服务轨道替身(与 .def 腿同形;report 可编程) */
+  const servingGate = (
+    serve: () => Promise<unknown>,
+    calls: string[] = []
+  ): KodeCoreGate =>
+    ({
+      mode: 'rust',
+      serveFromRust: () => true,
+      mirrorDocument: async () => {
+        calls.push('mirror');
+      },
+      serveInRust: async (method: string) => {
+        calls.push(method);
+        return serve();
+      },
+      runInRust: async () => ({ ok: false, reason: 'stub' }),
+      compare: async () => undefined
+    }) as unknown as KodeCoreGate;
+
+  const pyDoc = (text: string): MinimalTextDocument =>
+    makeTextDocument(text, { fileName: '/tmp/ws/scripts/base/paramsProbe.py', languageId: 'python' });
+
+  it('py 文档:mirror + pull,create-params 码归并进 collection(Information 级)', async () => {
+    const calls: string[] = [];
+    setKodeCoreShadowGate(servingGate(async () => ({
+      kind: 'full',
+      items: [{
+        range: { start: { line: 3, character: 32 }, end: { line: 3, character: 47 } },
+        severity: 3,
+        message: '属性 "noSuchParam026" 未在实体 Pet 的 def 中声明。引擎会经 PyObject_SetAttr 动态创建实例属性,不拦截(entity_macro.h:486-502);如非刻意,请核对键名或补 def 声明。'
+      }]
+    }), calls));
+    const collection = new DiagnosticCollection();
+    const doc = pyDoc('import KBEngine\n\nKBEngine.createEntity("Pet", {"noSuchParam026": 1})\n');
+    doc.version = 1;
+
+    serveRustPythonDiagnosticsFace(doc as never, collection);
+    await flush();
+
+    expect(calls).toEqual(['mirror', 'textDocument/diagnostic']);
+    const merged = collection.get(doc.uri);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].message).toContain('noSuchParam026');
+    expect(merged[0].severity).toBe(DiagnosticSeverity.Information);
+  });
+
+  it('py 腿与 def 细分开关解耦:五开关全关仍拉取', async () => {
+    const calls: string[] = [];
+    setKodeCoreShadowGate(servingGate(async () => ({ kind: 'full', items: [] }), calls));
+    const collection = new DiagnosticCollection();
+    const doc = pyDoc('import KBEngine\n');
+    doc.version = 1;
+
+    serveRustPythonDiagnosticsFace(doc as never, collection);
+    await flush();
+
+    expect(calls).toEqual(['mirror', 'textDocument/diagnostic']);
+    expect(collection.get(doc.uri)).toEqual([]);
+  });
+});
+
+describe('serveDiagnosticsFromRust 文档种类闸(GAP-B 桥面)', () => {
+  const servingGate = (calls: string[]): KodeCoreGate =>
+    ({
+      mode: 'rust',
+      serveFromRust: () => true,
+      mirrorDocument: async () => {
+        calls.push('mirror');
+      },
+      serveInRust: async (method: string) => {
+        calls.push(method);
+        return { kind: 'full', items: [] };
+      },
+      runInRust: async () => ({ ok: false, reason: 'stub' }),
+      compare: async () => undefined
+    }) as unknown as KodeCoreGate;
+
+  it('py 文档过闸(mirror + pull)', async () => {
+    const calls: string[] = [];
+    setKodeCoreShadowGate(servingGate(calls));
+    const doc = makeTextDocument('x = 1\n', { fileName: '/tmp/ws/scripts/base/A.py', languageId: 'python' });
+    const face = await serveDiagnosticsFromRust(doc as never);
+    expect(face).toEqual({ kind: 'full', items: [] });
+    expect(calls).toEqual(['mirror', 'textDocument/diagnostic']);
+  });
+
+  it('非 def/py 文档直接 null(不 mirror 不 serve)', async () => {
+    const calls: string[] = [];
+    setKodeCoreShadowGate(servingGate(calls));
+    const doc = makeTextDocument('hello', { fileName: '/tmp/ws/notes.txt', languageId: 'plaintext' });
+    await expect(serveDiagnosticsFromRust(doc as never)).resolves.toBeNull();
+    expect(calls).toEqual([]);
   });
 });

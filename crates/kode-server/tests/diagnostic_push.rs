@@ -334,3 +334,80 @@ fn plain_python_without_creation_calls_publishes_nothing() {
     did_open(&mut state, CREATE_PARAMS_PY_URI, 1, py);
     assert!(publishes(&flush(&mut state)).is_empty(), "无调用点零发射");
 }
+
+// ---- DEMO-GAME-026-GAP-B: the pull face (textDocument/diagnostic) serves
+// the .py create-params verdicts too, not just the push pipeline ----------
+
+/// The result payload of the single response in `out` (pull-face tests).
+fn response_of(out: &[Outgoing]) -> &serde_json::Value {
+    match &out[0] {
+        Outgoing::Response(response) => response.result.as_ref().unwrap(),
+        Outgoing::Notification(_) => panic!("expected response"),
+    }
+}
+
+#[test]
+fn pull_face_serves_python_create_params_with_lsp_ranges() {
+    let mut state = ServerState::new();
+    handle_message(&mut state, initialize_message(1));
+    let def_uri = "file:///workspace/demo/entities/Monster.def";
+    open_def_with_corpus_ready(&mut state, def_uri, CREATE_PARAMS_DEF);
+
+    did_open(&mut state, CREATE_PARAMS_PY_URI, 1, CREATE_PARAMS_PY);
+    let out = handle_message(
+        &mut state,
+        request(
+            20,
+            "textDocument/diagnostic",
+            json!({"textDocument": {"uri": CREATE_PARAMS_PY_URI}}),
+        ),
+    );
+    let items = response_of(&out)["items"].as_array().expect("items");
+    assert!(
+        !items.is_empty(),
+        "py pull face must not be empty: {}",
+        serde_json::to_string(&response_of(&out)).unwrap_or_default()
+    );
+    // The undeclared key (catalog-dependent) and the cellData error are both
+    // on the face; every item is LSP-shaped (range + numeric severity).
+    let messages: Vec<&str> = items
+        .iter()
+        .map(|item| item["message"].as_str().expect("message"))
+        .collect();
+    assert!(
+        messages.iter().any(|m| m.contains("extra")),
+        "undeclared-key message missing: {messages:?}"
+    );
+    assert!(
+        messages.iter().any(|m| m.contains("cellData")),
+        "cellData-not-dict message missing: {messages:?}"
+    );
+    for item in items {
+        assert!(item["severity"].is_u64(), "severity numeric: {item:?}");
+        assert!(item["range"]["start"]["line"].is_u64(), "range: {item:?}");
+        assert!(
+            item["range"]["end"]["character"].is_u64(),
+            "range end: {item:?}"
+        );
+    }
+}
+
+#[test]
+fn pull_face_python_without_corpus_stays_silent_on_catalog_keys() {
+    // Same discipline as the push arm: no def corpus -> catalog-dependent
+    // hints stay quiet (IndexMissing), never a bogus "def does not declare".
+    let mut state = ServerState::new();
+    handle_message(&mut state, initialize_message(1));
+    let py = "import KBEngine\nKBEngine.createEntity(\"Monster\", {\"extra\": 1, \"hp\": \"no\"})\n";
+    did_open(&mut state, CREATE_PARAMS_PY_URI, 1, py);
+    let out = handle_message(
+        &mut state,
+        request(
+            21,
+            "textDocument/diagnostic",
+            json!({"textDocument": {"uri": CREATE_PARAMS_PY_URI}}),
+        ),
+    );
+    let items = response_of(&out)["items"].as_array().expect("items");
+    assert!(items.is_empty(), "无目录零产出: {items:?}");
+}
