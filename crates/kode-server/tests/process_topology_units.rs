@@ -231,9 +231,9 @@ fn missing_cellapp_reports_d1_on_cell_line() {
         .expect("Monster D1 finding");
     assert_eq!(f.target, "def");
     assert_eq!(f.file_path, "/defs/entity_defs/Monster.def");
-    // Monster.def 最早 cell 内容 = 首个 cell 域属性 <aiState>(CELL_PUBLIC,第 8 行;
-    // CellMethods <onAggro> 在 15 行,note_line 取最小行)。
-    assert_eq!(f.line, 8, "D1 应定位到最早 cell 内容行");
+    // Monster.def 最早 cell 内容 = 首个 cell 域属性 <aiState> 元素行(DEMO-GAME-029
+    // 在其上加了 6 行注释块,元素行 8 -> 14;note_line 取最小行)。
+    assert_eq!(f.line, 14, "D1 应定位到最早 cell 内容行");
 }
 
 #[test]

@@ -16,7 +16,8 @@ This is the cultivation-themed KBEngine demo asset tree. Engine fork lives in
   (entitydef.cpp loadInterfaces,同名成员拒绝重复声明)
 - `scripts/base/` `scripts/cell/` 基座/cell 双面脚本;`scripts/common/` 纯函数核
   (`cultivation.py` 境界/五行/堆叠/阵法规则 + pytest 钉死:`tests/python/`)
-- `scripts/bots/` 无头玩家回路;`scripts/client/` 客户端桩
+- `scripts/bots/` 无头玩家回路(bots 组件从 `scripts/bots/` 解析客户端面实体模块,
+  客户端面实体须在此有同名类);`scripts/client/` 客户端桩
 - `res/server/kbengine.xml` 服务端配置;`res/server/log4cxx_properties/` 日志配置
 - `res/spaces/` `scripts/data/` `scripts/server_common/` 占位目录(sdk 模板惯例,按需填充)
 
@@ -80,7 +81,27 @@ HP/境界/经验/五灵根/宠物名册/宗门信息,绑 `avatar_props_changed` 
 yet)"。验收 `scripts/panel_runner.gd` 头less 真机全锚绿:面板行文本与
 `format_rows(实时属性)` 逐行对拍,reqPractice 往返经验 0→20 触发信号刷新
 (evidence `docs/acceptance-evidence/evidence/DEMO-GAME-028-panel.json`)。
-AOI 对象视图仍是 DEMO-GAME-029。
+
+DEMO-GAME-029 AOI 对象视图已落:`scripts/kb/object_view.gd` 展示视野内
+实体清单(Avatar/Monster,Monster 行带 aiState 标签)+ 2D 俯视坐标标记
+(世界 x→右、z→下,±80 覆盖视野半径,越界即验收红,不裁剪);AOI 进出
+视野走优化流(506/509,别名表镜像增删)。实体行/标记格式为静态单源,
+runner 从实体表重算同 dict 逐项对拍。验收 `scripts/object_view_runner.gd`
+真机全锚绿(登录→建视图→邻居/怪物入表→行列与标记对拍→AOI 进/出均见→
+space 解析),AOI 出视野由 runner 经 id 205 客户端→cell 通道
+(Baseapp_onRemoteCallCellMethodFromClient)驱动 reqGoto/reqAttack 打死
+视野内怪物触发;evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-029-view.json`。引擎侧配套:
+选角三路统一「先 giveClientTo 后 enterSpace」(cell-create 消息按发送时
+clientEntityCall 定 hasClient,晚绑定补偿救不了已发出的 create——见
+base/Avatar.py 头注)、出生保护 10 秒(怪物刷新环贴脸,过保护期免伤防
+进门即被围殴)、Monster 补客户端面(entities.xml hasClient + aiState
+CELL_AND_OTHER_CLIENTS,无客户端面的模块不进 AOI 视野流)。
+
+已知残留:baseapp 心跳回包里有一条 wire id 4 定长消息(负载 2 字节,
+与 id 11 tick 回包成对),客户端表按 loginapp 腿导出误标为变长→偶发
+帧错位(流自恢复);修复挂在 per-leg 消息表派发批。优化位置流(55/60)
+解码未接(位置仍走 511 快照),挂位置族解码批。
 
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
@@ -101,8 +122,40 @@ wire data source yet and say so honestly. The `scripts/panel_runner.gd`
 acceptance passes headless on the live engine — every row is compared
 against `format_rows(live props)`, and a reqPractice round trip advances
 exp 0 -> 20 through the push (evidence
-`docs/acceptance-evidence/evidence/DEMO-GAME-028-panel.json`). The AOI
-object view remains DEMO-GAME-029.
+`docs/acceptance-evidence/evidence/DEMO-GAME-028-panel.json`).
+
+DEMO-GAME-029 adds the AOI object view: `scripts/kb/object_view.gd` shows
+the in-view entity list (Avatar/Monster, monster rows tagged with their
+streamed aiState) plus a 2D top-down marker map (world x -> right, z ->
+down, +-80 spans the view radius; out-of-span marks fail acceptance
+instead of being clamped). AOI enter/leave rides the optimized stream
+(506/509) with a client-side alias mirror. Entity rows and markers have a
+single static formatting source; the acceptance runner recomputes the
+same dicts from the live entity table and compares item by item. The
+`scripts/object_view_runner.gd` probe passes headless on the live engine
+(login -> view build -> neighbors/monsters tabulated -> rows and markers
+compared -> AOI enter and leave both observed -> space face parsed); the
+leave is triggered deterministically by the probe driving reqGoto/reqAttack
+over the id-205 client->cell channel
+(Baseapp_onRemoteCallCellMethodFromClient) to kill an in-view monster
+(evidence `docs/acceptance-evidence/evidence/DEMO-GAME-029-view.json`).
+Engine-side changes in the same batch: all three avatar-acquisition paths
+now hand the client over BEFORE creating the cell (the cell-create message
+carries hasClient as of send time; the late-bind compensation cannot rescue
+a create already in flight — see base/Avatar.py), a 10-second spawn-protection
+window (the monster spawn ring starts next to the origin, so a fresh spawn
+was getting farmed down before the client saw its own enter-world push),
+and Monster gained its client face (entities.xml hasClient + aiState
+CELL_AND_OTHER_CLIENTS — a module without a client face is never streamed
+into client views).
+
+Known leftovers: one periodic baseapp->client wire id 4 message (fixed
+2-byte payload, paired with the id-11 tick reply) is mislabeled variable by
+the loginapp-leg table entry, causing occasional frame mis-splits (the
+stream self-recovers); the fix rides the per-leg message-table dispatch
+batch. Optimized position updates (55/60) are not decoded yet (positions
+still arrive via the 511 snapshot); that rides the position-family decode
+batch.
 
 ## kode 走查入口 / Walking the tree with kode
 

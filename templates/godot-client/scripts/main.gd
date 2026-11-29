@@ -5,6 +5,7 @@ extends Control
 
 const ClientApp = preload("res://scripts/kb/client_app.gd")
 const StatsPanel = preload("res://scripts/kb/stats_panel.gd")
+const ObjectView = preload("res://scripts/kb/object_view.gd")
 
 const DEFAULT_IP := "127.0.0.1"
 const DEFAULT_PORT := 20013
@@ -51,6 +52,9 @@ func _on_world_entered(entity) -> void:
 	# DEMO-GAME-028 stats panel, live-bound to the property sync.
 	var panel := StatsPanel.new(app)
 	add_child(panel)
+	# DEMO-GAME-029 object view: AOI entity list + top-down marker map.
+	var view := ObjectView.new(app)
+	add_child(view)
 
 func _on_failed(reason: String) -> void:
 	status_label.text = "FAILED: %s" % reason

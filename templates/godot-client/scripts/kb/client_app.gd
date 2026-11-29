@@ -25,6 +25,7 @@ const Entity = preload("res://scripts/kb/entity.gd")
 signal stage(stage_name: String, info: Dictionary)
 signal log_line(text: String)
 signal entity_entered(entity: Entity)
+signal entity_left_world(entity: Entity)
 signal world_entered(entity: Entity)
 signal avatar_props_changed(props: Dictionary)
 signal failed(reason: String)
@@ -63,8 +64,10 @@ const HANDLERS := {
 	"Client_onRemoteMethodCallOptimized": "_on_remote_method_call_optimized",
 	"Client_onEntityEnterWorld": "_on_entity_enter_world",
 	"Client_onEntityLeaveWorld": "_on_entity_leave_world",
+	"Client_onEntityLeaveWorldOptimized": "_on_entity_leave_world_optimized",
 	"Client_onEntityEnterSpace": "_on_entity_enter_space",
 	"Client_onEntityLeaveSpace": "_on_entity_leave_space",
+	"Client_initSpaceData": "_on_init_space_data",
 	"Client_onUpdatePropertys": "_on_update_propertys",
 	"Client_onUpdatePropertysOptimized": "_on_update_propertys_optimized",
 	"Client_onEntityDestroyed": "_on_entity_destroyed",
@@ -82,6 +85,7 @@ var messages := {}        # 518 result: {by_name, by_id} (legs merged)
 var module_table := {}    # 519 result
 var entities := {}        # eid -> Entity
 var entity_id_alias_list := []  # optimized eid decode (JS entityIDAliasIDList)
+var wire_hexdump := false       # runner opt-in: log raw bytes for wire ids < 100
 var entity_uuid := 0
 var own_entity_id := 0    # proxy id from onCreatedProxies
 var account_proxy: Entity
@@ -105,10 +109,17 @@ func _init() -> void:
 	socket.connected.connect(_on_socket_connected)
 	socket.message.connect(_on_socket_message)
 	socket.disconnected.connect(_on_socket_disconnected)
+	socket.frame_hex.connect(func(msg_id: int, body_len: int, hex: String) -> void:
+		_log("wire id=%d len=%d %s" % [msg_id, body_len, hex]))
 
 func start(p_username: String, p_password: String, login_ip: String, login_port: int) -> void:
 	username = p_username
 	password = p_password
+	# Wire diagnosis (runner opt-in): dump low ids -- the unexported
+	# app-internal ids are exactly where framing surprises live.
+	if wire_hexdump:
+		for msg_id in range(1, 100):
+			socket.hexdump_ids[msg_id] = true
 	_set_state(STATE_CONNECT_LOGINAPP, {"addr": "%s:%d" % [login_ip, login_port]})
 	socket.connect_to(login_ip, login_port)
 
@@ -343,15 +354,49 @@ func _on_entity_leave_world(r: RefCounted) -> void:
 	if entity != null:
 		entity.in_world = false
 		entity.cell_id = 0
+		entity_left_world.emit(entity)
+	_forget_alias(eid)
+
+# witness.cpp:813 flushes LEAVE_CLIENT_PENDING refs as the optimized variant
+# (onEntityLeaveWorldOptimized, alias u8 through _addViewEntityIDToBundle),
+# then updateEntitiesAliasID renumbers the remaining NORMAL refs -- drop the
+# entity from the mirror list so every later alias index shifts the same way.
+func _on_entity_leave_world_optimized(r: RefCounted) -> void:
+	var eid: int = _read_entity_id(r)
+	if eid == 0:
+		return
+	var entity: Entity = entities.get(eid)
+	if entity != null:
+		entity.in_world = false
+		entity.cell_id = 0
+		entity_left_world.emit(entity)
+	_forget_alias(eid)
+
+func _forget_alias(eid: int) -> void:
+	var idx: int = entity_id_alias_list.find(eid)
+	if idx >= 0:
+		entity_id_alias_list.remove_at(idx)
 
 func _on_entity_enter_space(r: RefCounted) -> void:
-	space_id = r.u32()
+	# witness.cpp: [i32 entityID][u32 spaceID][i8 isOnGround when not on ground]
 	var eid: int = r.i32()
+	space_id = r.u32()
 	_log("enter space %d entity %d" % [space_id, eid])
 
 func _on_entity_leave_space(r: RefCounted) -> void:
-	r.u32()
+	# witness.cpp: leave-space carries just the entity id, no space id.
 	r.i32()
+
+# spacememory.cpp: [u32 spaceID] then key/value cstring pairs (empty on the
+# demo space, but the loop keeps the parser honest if data is ever attached).
+func _on_init_space_data(r: RefCounted) -> void:
+	space_id = r.u32()
+	var datas := {}
+	while r.remaining() > 0:
+		var key: String = r.cstring()
+		var value: String = r.cstring()
+		datas[key] = value
+	stage.emit("init_space_data", {"space_id": space_id, "datas": datas})
 
 func _on_update_propertys(r: RefCounted) -> void:
 	var eid: int = r.i32()
@@ -486,6 +531,28 @@ func _send_base_method(entity, method_name: String, write_args: Callable = Calla
 	if write_args.is_valid():
 		write_args.call(w)
 	_send_by_name("Entity_onRemoteMethodCall", w.to_bytes())
+	return true
+
+# Fire an exposed cell method on an owned entity. Same body layout as the
+# base call, but on the dedicated pipe (EntityCallAbstract::newCall_ routes
+# ENTITYCALL_TYPE_CELL to BaseappInterface::onRemoteCallCellMethodFromClient);
+# the baseapp reads nothing but the channel proxy and appends the whole
+# payload to CellappInterface::onRemoteCallMethodFromClient, whose reader is
+# [i32 targetID][u16 componentPropertyUID][u16 methodID][args...] (the i32
+# eid MUST stay: the baseapp forwards it verbatim, the cellapp consumes it).
+func _send_cell_method(entity, method_name: String, write_args: Callable = Callable()) -> bool:
+	var mod: Dictionary = module_table["by_name"].get(entity.entity_type, {})
+	var method: Dictionary = mod.get("cell_methods_by_name", {}).get(method_name, {})
+	if method.is_empty():
+		failed.emit("%s missing from %s def" % [method_name, entity.entity_type])
+		return false
+	var w := PacketWriter.new()
+	w.i32(entity.id)
+	w.u16(0) # component property uid, 0 = plain entity method
+	w.u16(method["utype"])
+	if write_args.is_valid():
+		write_args.call(w)
+	_send_by_name("Baseapp_onRemoteCallCellMethodFromClient", w.to_bytes())
 	return true
 
 # DEMO-GAME-028: ask the server to advance practice; the exp property push

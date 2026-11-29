@@ -10,6 +10,14 @@ DEMO_LEVEL_UP_STEP = 50      # Level up every 50 experience points
 # Avatar death respawn
 DEMO_RESPAWN_DELAY = 5.0     # Delay before respawning at full health at the spawn point after falling (seconds)
 
+# Spawn protection (DEMO-GAME-029): the monster spawn ring starts 10 units from
+# the origin, so a fresh (or just respawned, still AFK) Avatar is inside several
+# monsters' aggro radius and gets farmed to death before the client even sees
+# its own enter-world push. Grant DEMO_SPAWN_PROTECT_SECONDS of damage
+# immunity after each cell entry; the guard expires on the timestamp so bots
+# that walk out to fight are unaffected.
+DEMO_SPAWN_PROTECT_SECONDS = 10.0
+
 # Kill reward (Monster dies -> killer)
 DEMO_GOLD_PER_KILL = 10      # Gold (Inventory component gold)
 DEMO_XP_PER_KILL = 30        # Experience (base entity experience)

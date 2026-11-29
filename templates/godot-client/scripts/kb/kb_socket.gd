@@ -12,6 +12,11 @@ extends RefCounted
 # absorbed by _rxbuf; frames are only decoded once fully arrived.
 
 signal message(msg_id: int, payload: PackedByteArray)
+# Wire-level diagnosis: when hexdump_ids is non-empty, every frame whose id
+# is a key also emits frame_hex with the raw header+body leading bytes, so a
+# mis-split can be decoded off-line against the message table.
+signal frame_hex(msg_id: int, body_len: int, hex: String)
+var hexdump_ids := {}
 signal connected
 signal disconnected(reason: String)
 
@@ -116,5 +121,11 @@ func _decode_frames() -> void:
 		if _rxbuf.size() < header_len + body_len:
 			return
 		var payload := _rxbuf.slice(header_len, header_len + body_len)
+		if hexdump_ids.has(msg_id):
+			var n: int = mini(32, header_len + body_len)
+			var hex := ""
+			for _i in range(n):
+				hex += "%02x " % _rxbuf[_i]
+			frame_hex.emit(msg_id, body_len, hex)
 		_rxbuf = _rxbuf.slice(header_len + body_len)
 		message.emit(msg_id, payload)

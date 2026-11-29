@@ -10,7 +10,9 @@
 	<Spaces hasBase="true"></Spaces>
 	<Space hasBase="true" hasCell="true"></Space>
 	<Avatar hasBase="true" hasCell="true" hasClient="true"></Avatar>
-	<Monster hasCell="true"></Monster>
+	<!-- Monster (DEMO-GAME-029): hasClient = 519 export + AOI view gate
+	     (entities.xml face declaration is authoritative at finalise). -->
+	<Monster hasCell="true" hasClient="true"></Monster>
 	<TrainingAvatar hasBase="true" hasCell="true" hasClient="true"></TrainingAvatar>
 	<TrainingMonster hasCell="true"></TrainingMonster>
 	<EliteMonster hasCell="true"></EliteMonster>

@@ -5,9 +5,15 @@
 	<Parent> Avatar </Parent>
 
 	<Properties>
+		<!-- CELL_AND_OTHER_CLIENTS (DEMO-GAME-029): the view gate is
+		     ScriptDefModule::hasClient (view_trigger.cpp ViewTrigger::onEnter);
+		     a module with no client face and no client-flagged property is
+		     never streamed into client views. CELL_PUBLIC alone did not
+		     count, so monsters never reached clients; OTHER_CLIENTS both
+		     opens the view gate and lets the object view show AI state. -->
 		<aiState>
 			<Type> UINT8 </Type>
-			<Flags> CELL_PUBLIC </Flags>
+			<Flags> CELL_AND_OTHER_CLIENTS </Flags>
 		</aiState>
 		<!-- dominantRoot (DEMO-GAME-012) is inherited from Avatar via the
 		     <Parent> chain; re-declaring it here crashes dbmgr at load

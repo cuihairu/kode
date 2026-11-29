@@ -26,9 +26,20 @@ class Avatar(KBEngine.Proxy):
 		self._pendingFormations = []
 		self._pendingJoinSectName = None
 		INFO_MSG("Avatar[%i] created, name=%s" % (self.id, self.name))
-		msg = "Avatar[%i] created, name=%s -> enterSpace(%i)" % (self.id, self.name, DEMO_SPACE_INDEX)
+		# DEMO-GAME-029 engine ruling: the cell must be created AFTER the client
+		# is handed over (Account.giveClientTo). The cell-create message carries
+		# hasClient = (clientEntityCall != NULL) at send time (baseapp.cpp
+		# createCellEntity), and the cellapp only attaches the witness when that
+		# flag is true (cellapp.cpp onCreateCellEntityFromBaseapp). The engine's
+		# late-bind compensation (Proxy::onGiveClientTo -> onGetWitness) cannot
+		# rescue a create already in flight: the base-side cellEntityCall is only
+		# assigned when onGetCell returns, so the compensation no-ops. A cell
+		# created here would enter the world forever invisible to the client
+		# (no 507/509/initSpaceData/AOI) until a respawn recreated it. So
+		# __init__ only records state; the caller hands the client over and then
+		# calls enterSpace().
+		msg = "Avatar[%i] created, name=%s (cell deferred until client handover)" % (self.id, self.name)
 		evidenceLog(msg)
-		self.enterSpace(DEMO_SPACE_INDEX)
 
 	def reqPractice(self):
 		"""

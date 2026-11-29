@@ -118,21 +118,24 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       // useTalismanBlast (after reqRadarPing) and the reqDaoProposal/
       // reqSeizeBody/reqTradeInvite trio at file tail; anchors re-dumped from
       // parsePythonMethodBlocks (canned calls: 0-based line + self column).
+      // 2026-11-29 re-anchor 2: DEMO-GAME-029 spawn guard inserted 4 lines in
+      // onEnterSpace and 6 in receiveDamage; call anchors after each insertion
+      // shift by +4/+10 (method bounds re-derived from the fixture text).
       sym('__init__', 11, 1, 17, [['addTimer', 16, 2]]),
       sym('onTimer', 18, 1, 35, [['entitiesInRange', 25, 11], ['_attack', 34, 3]]),
       sym('_attack', 36, 1, 56),
       sym('reqAttack', 57, 1, 72, [['_attack', 71, 2]]),
       sym('respawn', 73, 1, 79),
-      sym('onEnterSpace', 80, 1, 91, [['reqRadarPing', 90, 2]]),
+      sym('onEnterSpace', 80, 1, 91, [['reqRadarPing', 94, 2]]),
       sym('reqRadarPing', 92, 1, 133),
-      sym('useTalismanBlast', 134, 1, 152, [['entitiesInRange', 141, 11]]),
+      sym('useTalismanBlast', 134, 1, 152, [['entitiesInRange', 145, 11]]),
       sym('receiveDamage', 153, 1, 197),
       sym('onLeaveSpace', 198, 1, 204),
       sym('onMove', 205, 1, 214),
-      sym('reqGoto', 215, 1, 235, [['moveToPoint', 231, 2]]),
+      sym('reqGoto', 215, 1, 235, [['moveToPoint', 241, 2]]),
       sym('onMoveOver', 236, 1, 242),
       sym('onMoveFailure', 243, 1, 249),
-      sym('notifyMove', 250, 1, 253, [['onMove', 252, 2]]),
+      sym('notifyMove', 250, 1, 253, [['onMove', 262, 2]]),
       sym('reqDaoProposal', 254, 1, 259),
       sym('reqSeizeBody', 260, 1, 265),
       sym('reqTradeInvite', 266, 1, 271)

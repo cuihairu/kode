@@ -11,7 +11,13 @@
 	<Spaces hasBase="true"></Spaces>
 	<Space hasBase="true" hasCell="true"></Space>
 	<Avatar hasBase="true" hasCell="true" hasClient="true"></Avatar>
-	<Monster hasCell="true"></Monster>
+	<!-- Monster (DEMO-GAME-029): hasClient declares the client face the 519
+	     export and the AOI view gate both require (ScriptDefModule faces are
+	     finalized from entities.xml / scripts/client/<Type>.py; a client-flag
+	     property alone is clobbered back to hasClient=false for types without
+	     either). Without it monsters never stream into client views and the
+	     client cannot decode their 507 utype. -->
+	<Monster hasCell="true" hasClient="true"></Monster>
 	<!-- Social / trade / mall / party (DEMO-GAME-046/047/049):
 	     transient base-only session + catalog entities. -->
 	<!-- Item (DEMO-GAME-014): persistent base-only item carrier

@@ -258,7 +258,9 @@ describe('分层跳转(对象级放弃收窄)', () => {
       const objectHit = await manager.resolveMethodDefinitionForClass('Monster', 'onAggro');
       expect(objectHit, '对象级应命中').not.toBeNull();
       expect(normalize(objectHit!.defFile)).toContain('entity_defs/Monster.def');
-      expect(objectHit!.line).toBe(19);
+      // DEMO-GAME-029 added a 6-line comment block over <aiState>, shifting
+      // the <CellMethods> body down (onAggro 19 -> 25).
+      expect(objectHit!.line).toBe(25);
       // 对象级属性:Avatar 的 skillSlots <Properties> — module split
       // (2026-11-29) moved the declaration into interfaces/Combat.def,
       // which merges into Avatar (engine loadInterfaces); the object-level

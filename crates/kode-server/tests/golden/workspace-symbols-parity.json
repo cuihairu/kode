@@ -1861,7 +1861,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 8
+          "line": 14
         },
         {
           "symbolName": "appearance",
@@ -2104,7 +2104,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 19
+          "line": 25
         },
         {
           "symbolName": "onAvatarDead",
@@ -2185,7 +2185,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 22
+          "line": 28
         },
         {
           "symbolName": "onDaoPartnerReply",
@@ -4089,7 +4089,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 8
+          "line": 14
         }
       ]
     },
@@ -4103,7 +4103,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 8
+          "line": 14
         }
       ]
     },
@@ -6559,7 +6559,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 19
+          "line": 25
         },
         {
           "symbolName": "onAvatarDead",
@@ -6640,7 +6640,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 22
+          "line": 28
         },
         {
           "symbolName": "onDaoPartnerReply",
@@ -6987,7 +6987,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 19
+          "line": 25
         }
       ]
     },
@@ -7199,7 +7199,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "line": 22
+          "line": 28
         }
       ]
     },

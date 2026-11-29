@@ -52,6 +52,15 @@ const KNOWN_FLAGS = [
   'OWN_CLIENT',
   'OTHER_CLIENTS'
 ];
+// Legacy alias spellings (entitydef.cpp:161-164), same table as the Rust
+// model.rs ALIASES: the engine maps each combined token onto its canonical
+// face (CELL_AND_OTHER_CLIENTS lands on ED_FLAG_OTHER_CLIENTS).
+const KNOWN_FLAG_ALIASES: Record<string, string> = {
+  CELL: 'CELL_PUBLIC',
+  CELL_AND_CLIENT: 'CELL_PUBLIC_AND_OWN',
+  CELL_AND_CLIENTS: 'ALL_CLIENTS',
+  CELL_AND_OTHER_CLIENTS: 'OTHER_CLIENTS'
+};
 const normalizeFlagTokens = (raw: string): string[] => {
   const out: string[] = [];
   for (const token of raw.split('|')) {
@@ -60,8 +69,8 @@ const normalizeFlagTokens = (raw: string): string[] => {
       continue;
     }
     let canonical: string;
-    if (upper === 'CELL') {
-      canonical = 'CELL_PUBLIC';
+    if (KNOWN_FLAG_ALIASES[upper] !== undefined) {
+      canonical = KNOWN_FLAG_ALIASES[upper];
     } else if (KNOWN_FLAGS.includes(upper)) {
       canonical = upper;
     } else {

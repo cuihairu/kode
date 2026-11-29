@@ -1,5 +1,5 @@
 {
-  "corpusCount": 104,
+  "corpusCount": 106,
   "doclass": [
     {
       "class": "other",
@@ -83,6 +83,10 @@
     },
     {
       "class": "other",
+      "path": "scripts/bots/Monster.py"
+    },
+    {
+      "class": "other",
       "path": "scripts/bots/TrainingAvatar.py"
     },
     {
@@ -140,6 +144,10 @@
     {
       "class": "python-entity/client",
       "path": "scripts/client/Avatar.py"
+    },
+    {
+      "class": "python-entity/client",
+      "path": "scripts/client/Monster.py"
     },
     {
       "class": "python-entity/client",
@@ -434,7 +442,7 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 165,
+          "class_end_line": 177,
           "class_line": 8,
           "facet": "base",
           "file": "scripts/base/Account.py"
@@ -471,7 +479,7 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 1023,
+          "class_end_line": 1034,
           "class_line": 21,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
@@ -480,7 +488,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 270,
+          "class_end_line": 280,
           "class_line": 8,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
@@ -566,7 +574,7 @@
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 16
+        "line": 18
       }
     },
     {
@@ -702,7 +710,8 @@
     },
     {
       "def_facets": [
-        "cell"
+        "cell",
+        "client"
       ],
       "def_file": "scripts/entity_defs/Monster.def",
       "entity": "Monster",
@@ -724,6 +733,15 @@
           "class_line": 17,
           "facet": "cell",
           "file": "scripts/cell/Monster.py"
+        },
+        {
+          "bases": [
+            "Avatar"
+          ],
+          "class_end_line": 10,
+          "class_line": 9,
+          "facet": "client",
+          "file": "scripts/client/Monster.py"
         }
       ],
       "registration": {
@@ -731,10 +749,14 @@
           [
             "hasCell",
             "true"
+          ],
+          [
+            "hasClient",
+            "true"
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 13
+        "line": 15
       }
     },
     {
@@ -1037,7 +1059,7 @@
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 14
+        "line": 16
       }
     },
     {
@@ -1071,7 +1093,7 @@
           ]
         ],
         "file": "scripts/entities.xml",
-        "line": 15
+        "line": 17
       }
     }
   ],
@@ -1090,6 +1112,10 @@
     },
     {
       "path": "scripts/bots/Avatar.py",
+      "reason": "not-script-layout"
+    },
+    {
+      "path": "scripts/bots/Monster.py",
       "reason": "not-script-layout"
     },
     {
@@ -1343,6 +1369,11 @@
       "path": "scripts/bots/Avatar.py"
     },
     {
+      "name": "Monster",
+      "owner": "unknown",
+      "path": "scripts/bots/Monster.py"
+    },
+    {
       "name": "TrainingAvatar",
       "owner": "unknown",
       "path": "scripts/bots/TrainingAvatar.py"
@@ -1416,6 +1447,11 @@
       "name": "Avatar",
       "owner": "user-code",
       "path": "scripts/client/Avatar.py"
+    },
+    {
+      "name": "Monster",
+      "owner": "user-code",
+      "path": "scripts/client/Monster.py"
     },
     {
       "name": "TrainingAvatar",

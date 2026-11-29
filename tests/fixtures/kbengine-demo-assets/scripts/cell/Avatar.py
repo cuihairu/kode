@@ -3,7 +3,7 @@ import KBEngine
 import time
 import cultivation
 from KBEDebug import *
-from DemoConsts import DEMO_ATTACK_RANGE, DEMO_AVATAR_DAMAGE, DEMO_ATTACK_COOLDOWN, DEMO_BOTS_MOVE_VELOCITY
+from DemoConsts import DEMO_ATTACK_RANGE, DEMO_AVATAR_DAMAGE, DEMO_ATTACK_COOLDOWN, DEMO_BOTS_MOVE_VELOCITY, DEMO_SPAWN_PROTECT_SECONDS
 
 
 class Avatar(KBEngine.Entity):
@@ -84,6 +84,10 @@ class Avatar(KBEngine.Entity):
 		Enter space (cell-side hook, no args): the character officially enters the world
 		"""
 		INFO_MSG("Avatar[%i].onEnterSpace: spaceID=%s, position=%s" % (self.id, self.spaceID, self.position))
+		# Spawn protection (DEMO-GAME-029): stamp the guard deadline at every cell
+		# entry, including respawns, so an AFK fresh spawn survives until the
+		# client-side witness chain settles; bots walking out to fight expire it.
+		self.spawnGuardUntil = time.time() + DEMO_SPAWN_PROTECT_SECONDS
 		msg = "Avatar[%i].onEnterSpace: ENTERED WORLD spaceID=%s pos=%s" % (self.id, self.spaceID, self.position)
 		evidenceLog(msg)
 		# First radar push on entry: the login order is onClientEnabled (base attaches the client first) -> this hook,
@@ -158,6 +162,12 @@ class Avatar(KBEngine.Entity):
 		schedules the respawn timer; after DEMO_RESPAWN_DELAY it returns to the spawn point at full health.
 		"""
 		if self.hp <= 0:
+			return
+		# Spawn protection: fresh/just-respawned entities take no damage until
+		# the guard expires (see onEnterSpace); Monster overrides receiveDamage
+		# entirely, so this only shields Avatar faces.
+		if time.time() < getattr(self, "spawnGuardUntil", 0.0):
+			evidenceLog("Avatar[%i].receiveDamage ignored by spawn guard attacker=%i" % (self.id, attackerId))
 			return
 		self.hp = max(0, self.hp - damage)
 		msg = "Avatar[%i].receiveDamage dmg=%i attacker=%i hp=%i" % (

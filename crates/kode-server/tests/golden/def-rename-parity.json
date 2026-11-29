@@ -8045,7 +8045,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -8309,7 +8314,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -8385,7 +8390,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -25857,423 +25862,423 @@
         },
         {
           "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "probeCount": 733,
+          "probeCount": 1159,
           "symbolHits": [
             {
-              "offset": 231,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 231,
-              "wordEnd": 238
-            },
-            {
-              "offset": 232,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 231,
-              "wordEnd": 238
-            },
-            {
-              "offset": 233,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 231,
-              "wordEnd": 238
-            },
-            {
-              "offset": 234,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 231,
-              "wordEnd": 238
-            },
-            {
-              "offset": 235,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 231,
-              "wordEnd": 238
-            },
-            {
-              "offset": 236,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 231,
-              "wordEnd": 238
-            },
-            {
-              "offset": 237,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 231,
-              "wordEnd": 238
-            },
-            {
-              "offset": 238,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 231,
-              "wordEnd": 238
-            },
-            {
-              "offset": 300,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 300,
-              "wordEnd": 307
-            },
-            {
-              "offset": 301,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 300,
-              "wordEnd": 307
-            },
-            {
-              "offset": 302,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 300,
-              "wordEnd": 307
-            },
-            {
-              "offset": 303,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 300,
-              "wordEnd": 307
-            },
-            {
-              "offset": 304,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 300,
-              "wordEnd": 307
-            },
-            {
-              "offset": 305,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 300,
-              "wordEnd": 307
-            },
-            {
-              "offset": 306,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 300,
-              "wordEnd": 307
-            },
-            {
-              "offset": 307,
-              "kind": "property",
-              "section": null,
-              "name": "aiState",
-              "wordStart": 300,
-              "wordEnd": 307
-            },
-            {
-              "offset": 610,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
-              "wordStart": 610,
-              "wordEnd": 617
-            },
-            {
-              "offset": 611,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
-              "wordStart": 610,
-              "wordEnd": 617
-            },
-            {
-              "offset": 612,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
-              "wordStart": 610,
-              "wordEnd": 617
-            },
-            {
-              "offset": 613,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
-              "wordStart": 610,
-              "wordEnd": 617
-            },
-            {
-              "offset": 614,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
-              "wordStart": 610,
-              "wordEnd": 617
-            },
-            {
-              "offset": 615,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
-              "wordStart": 610,
-              "wordEnd": 617
-            },
-            {
-              "offset": 616,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
-              "wordStart": 610,
-              "wordEnd": 617
-            },
-            {
-              "offset": 617,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
-              "wordStart": 610,
-              "wordEnd": 617
-            },
-            {
               "offset": 646,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
               "wordStart": 646,
               "wordEnd": 653
             },
             {
               "offset": 647,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
               "wordStart": 646,
               "wordEnd": 653
             },
             {
               "offset": 648,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
               "wordStart": 646,
               "wordEnd": 653
             },
             {
               "offset": 649,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
               "wordStart": 646,
               "wordEnd": 653
             },
             {
               "offset": 650,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
               "wordStart": 646,
               "wordEnd": 653
             },
             {
               "offset": 651,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
               "wordStart": 646,
               "wordEnd": 653
             },
             {
               "offset": 652,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
               "wordStart": 646,
               "wordEnd": 653
             },
             {
               "offset": 653,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onAggro",
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
               "wordStart": 646,
               "wordEnd": 653
             },
             {
-              "offset": 658,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "offset": 726,
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
+              "wordStart": 726,
+              "wordEnd": 733
             },
             {
-              "offset": 659,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "offset": 727,
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
+              "wordStart": 726,
+              "wordEnd": 733
             },
             {
-              "offset": 660,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "offset": 728,
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
+              "wordStart": 726,
+              "wordEnd": 733
             },
             {
-              "offset": 661,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "offset": 729,
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
+              "wordStart": 726,
+              "wordEnd": 733
             },
             {
-              "offset": 662,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "offset": 730,
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
+              "wordStart": 726,
+              "wordEnd": 733
             },
             {
-              "offset": 663,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "offset": 731,
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
+              "wordStart": 726,
+              "wordEnd": 733
             },
             {
-              "offset": 664,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "offset": 732,
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
+              "wordStart": 726,
+              "wordEnd": 733
             },
             {
-              "offset": 665,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "offset": 733,
+              "kind": "property",
+              "section": null,
+              "name": "aiState",
+              "wordStart": 726,
+              "wordEnd": 733
             },
             {
-              "offset": 666,
+              "offset": 1036,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "name": "onAggro",
+              "wordStart": 1036,
+              "wordEnd": 1043
             },
             {
-              "offset": 667,
+              "offset": 1037,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 658,
-              "wordEnd": 667
+              "name": "onAggro",
+              "wordStart": 1036,
+              "wordEnd": 1043
             },
             {
-              "offset": 696,
+              "offset": 1038,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1036,
+              "wordEnd": 1043
             },
             {
-              "offset": 697,
+              "offset": 1039,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1036,
+              "wordEnd": 1043
             },
             {
-              "offset": 698,
+              "offset": 1040,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1036,
+              "wordEnd": 1043
             },
             {
-              "offset": 699,
+              "offset": 1041,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1036,
+              "wordEnd": 1043
             },
             {
-              "offset": 700,
+              "offset": 1042,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1036,
+              "wordEnd": 1043
             },
             {
-              "offset": 701,
+              "offset": 1043,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1036,
+              "wordEnd": 1043
             },
             {
-              "offset": 702,
+              "offset": 1072,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1072,
+              "wordEnd": 1079
             },
             {
-              "offset": 703,
+              "offset": 1073,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1072,
+              "wordEnd": 1079
             },
             {
-              "offset": 704,
+              "offset": 1074,
               "kind": "method",
               "section": "CellMethods",
-              "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "name": "onAggro",
+              "wordStart": 1072,
+              "wordEnd": 1079
             },
             {
-              "offset": 705,
+              "offset": 1075,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onAggro",
+              "wordStart": 1072,
+              "wordEnd": 1079
+            },
+            {
+              "offset": 1076,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onAggro",
+              "wordStart": 1072,
+              "wordEnd": 1079
+            },
+            {
+              "offset": 1077,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onAggro",
+              "wordStart": 1072,
+              "wordEnd": 1079
+            },
+            {
+              "offset": 1078,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onAggro",
+              "wordStart": 1072,
+              "wordEnd": 1079
+            },
+            {
+              "offset": 1079,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onAggro",
+              "wordStart": 1072,
+              "wordEnd": 1079
+            },
+            {
+              "offset": 1084,
               "kind": "method",
               "section": "CellMethods",
               "name": "onDamaged",
-              "wordStart": 696,
-              "wordEnd": 705
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1085,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1086,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1087,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1088,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1089,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1090,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1091,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1092,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1093,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1084,
+              "wordEnd": 1093
+            },
+            {
+              "offset": 1122,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1123,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1124,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1125,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1126,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1127,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1128,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1129,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1130,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
+            },
+            {
+              "offset": 1131,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "onDamaged",
+              "wordStart": 1122,
+              "wordEnd": 1131
             }
           ],
           "analyses": [
@@ -26304,12 +26309,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
                   "ranges": [
                     [
-                      231,
-                      238
+                      646,
+                      653
                     ],
                     [
-                      300,
-                      307
+                      726,
+                      733
                     ]
                   ]
                 }
@@ -26317,7 +26322,12 @@
               "closureChecks": [
                 {
                   "newName": "acceptedBountyId",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "acceptedBountyId",
+                    "line": 11,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/BountyHunter.def"
+                  }
                 },
                 {
                   "newName": "acceptorDbid",
@@ -26371,7 +26381,12 @@
                 },
                 {
                   "newName": "bodyLevel",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "bodyLevel",
+                    "line": 36,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
                 },
                 {
                   "newName": "bonus",
@@ -26413,7 +26428,12 @@
                 },
                 {
                   "newName": "curTitle",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "curTitle",
+                    "line": 28,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def"
+                  }
                 },
                 {
                   "newName": "dominantRoot",
@@ -26434,11 +26454,21 @@
                 },
                 {
                   "newName": "equipSlots",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "equipSlots",
+                    "line": 9,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def"
+                  }
                 },
                 {
                   "newName": "experience",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "experience",
+                    "line": 18,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def"
+                  }
                 },
                 {
                   "newName": "firstRechargeDone",
@@ -26455,7 +26485,12 @@
                 },
                 {
                   "newName": "friendList",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "friendList",
+                    "line": 10,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def"
+                  }
                 },
                 {
                   "newName": "gems",
@@ -26471,7 +26506,12 @@
                 },
                 {
                   "newName": "hiredMercId",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "hiredMercId",
+                    "line": 15,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MercCaptain.def"
+                  }
                 },
                 {
                   "newName": "hp",
@@ -26524,7 +26564,12 @@
                 },
                 {
                   "newName": "level",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "level",
+                    "line": 8,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def"
+                  }
                 },
                 {
                   "newName": "lootMode",
@@ -26553,7 +26598,12 @@
                 },
                 {
                   "newName": "name",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "name",
+                    "line": 39,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
+                  }
                 },
                 {
                   "newName": "onAvatarDead",
@@ -26895,11 +26945,21 @@
                 },
                 {
                   "newName": "partnerDbid",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "partnerDbid",
+                    "line": 37,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def"
+                  }
                 },
                 {
                   "newName": "partnerName",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "partnerName",
+                    "line": 43,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def"
+                  }
                 },
                 {
                   "newName": "partyId",
@@ -26907,7 +26967,12 @@
                 },
                 {
                   "newName": "path",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "path",
+                    "line": 30,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
                 },
                 {
                   "newName": "pendingProposerDbid",
@@ -26919,7 +26984,12 @@
                 },
                 {
                   "newName": "petList",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "petList",
+                    "line": 8,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def"
+                  }
                 },
                 {
                   "newName": "potions",
@@ -26931,15 +27001,30 @@
                 },
                 {
                   "newName": "race",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "race",
+                    "line": 73,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
                 },
                 {
                   "newName": "rankPoints",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "rankPoints",
+                    "line": 49,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def"
+                  }
                 },
                 {
                   "newName": "realm",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "realm",
+                    "line": 10,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
                 },
                 {
                   "newName": "realmReq",
@@ -26956,7 +27041,12 @@
                 },
                 {
                   "newName": "reincarnations",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "reincarnations",
+                    "line": 46,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
                 },
                 {
                   "newName": "reqAcceptBounty",
@@ -27564,19 +27654,39 @@
                 },
                 {
                   "newName": "ridingId",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "ridingId",
+                    "line": 15,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Ride.def"
+                  }
                 },
                 {
                   "newName": "sectId",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "sectId",
+                    "line": 8,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def"
+                  }
                 },
                 {
                   "newName": "sectName",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "sectName",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def"
+                  }
                 },
                 {
                   "newName": "seizedByDbid",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "seizedByDbid",
+                    "line": 56,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
                 },
                 {
                   "newName": "sight",
@@ -27605,7 +27715,12 @@
                 },
                 {
                   "newName": "spiritRoots",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "spiritRoots",
+                    "line": 16,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
                 },
                 {
                   "newName": "state",
@@ -27634,7 +27749,12 @@
                 },
                 {
                   "newName": "vipLevel",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "vipLevel",
+                    "line": 24,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def"
+                  }
                 },
                 {
                   "newName": "zzRenameProbeNew",
@@ -27660,7 +27780,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": null
                   }
                 },
@@ -27674,12 +27794,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
                   "ranges": [
                     [
-                      610,
-                      617
+                      1036,
+                      1043
                     ],
                     [
-                      646,
-                      653
+                      1072,
+                      1079
                     ]
                   ]
                 }
@@ -28756,7 +28876,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": null
                   }
                 },
@@ -28774,12 +28894,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
                   "ranges": [
                     [
-                      658,
-                      667
+                      1084,
+                      1093
                     ],
                     [
-                      696,
-                      705
+                      1122,
+                      1131
                     ]
                   ]
                 }
@@ -74337,7 +74457,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -74530,7 +74655,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -74563,7 +74688,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -75205,7 +75330,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -76065,7 +76190,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -76930,7 +77055,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -77795,7 +77920,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -78660,7 +78785,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -83625,7 +83750,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -83810,7 +83940,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -83847,7 +83977,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -84525,7 +84655,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -84712,7 +84842,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -84749,7 +84879,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -85424,7 +85554,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -85609,7 +85744,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -85646,7 +85781,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -86324,7 +86459,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -86506,7 +86641,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -86543,7 +86678,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -87403,7 +87538,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -87440,7 +87575,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -88115,7 +88250,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -88300,7 +88440,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -88337,7 +88477,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -89005,7 +89145,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -89887,7 +90027,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -90769,7 +90909,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -91651,7 +91791,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -92543,7 +92683,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -93435,7 +93575,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -94327,7 +94467,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -95219,7 +95359,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -96111,7 +96251,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -97003,7 +97143,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -97890,7 +98030,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -98077,7 +98217,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -98114,7 +98254,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -98787,7 +98927,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -98974,7 +99114,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -99011,7 +99151,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -99684,7 +99824,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -99871,7 +100011,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -99908,7 +100048,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -100581,7 +100721,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -100768,7 +100908,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -100805,7 +100945,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -101478,7 +101618,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -101665,7 +101805,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -101702,7 +101842,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -105732,7 +105872,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -105913,7 +106058,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -105950,7 +106095,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -106636,7 +106781,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -106817,7 +106967,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -106854,7 +107004,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -107721,7 +107871,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -107758,7 +107908,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -108444,7 +108594,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -108625,7 +108780,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -108662,7 +108817,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -109348,7 +109503,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -109529,7 +109689,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -109566,7 +109726,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -110252,7 +110412,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -110433,7 +110598,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -110470,7 +110635,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -111156,7 +111321,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -111337,7 +111507,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -111374,7 +111544,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -112063,7 +112233,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -112241,7 +112411,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -112278,7 +112448,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -112964,7 +113134,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -113145,7 +113320,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -113182,7 +113357,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -113846,7 +114021,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -114720,7 +114895,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -115594,7 +115769,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -116468,7 +116643,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -117342,7 +117517,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -118216,7 +118391,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -119090,7 +119265,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -119964,7 +120139,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -120823,7 +120998,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -121006,7 +121181,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -121043,7 +121218,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -124282,7 +124457,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -124467,7 +124647,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -124508,7 +124688,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -125332,7 +125512,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -125373,7 +125553,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -126010,7 +126190,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -126900,7 +127080,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -127790,7 +127970,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -128680,7 +128860,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -129570,7 +129750,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -130460,7 +130640,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -131350,7 +131530,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -132240,7 +132420,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -133130,7 +133310,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -135295,7 +135475,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -135478,7 +135658,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -135515,7 +135695,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -136348,7 +136528,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -136385,7 +136565,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -137040,7 +137220,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -137223,7 +137403,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -137260,7 +137440,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -137905,7 +138085,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -138765,7 +138945,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -139625,7 +139805,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -141048,7 +141228,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -141903,7 +142083,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -143957,7 +144137,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -143998,7 +144178,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -144637,7 +144817,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -144822,7 +145007,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -144863,7 +145048,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -145510,7 +145695,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -146375,7 +146560,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -147240,7 +147425,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -149931,7 +150116,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -149972,7 +150157,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -150619,7 +150804,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -150806,7 +150991,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -150847,7 +151032,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -151491,7 +151676,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -151676,7 +151866,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -151717,7 +151907,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -152364,7 +152554,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -153229,7 +153419,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -154094,7 +154284,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -157648,7 +157838,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -158518,7 +158708,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -159388,7 +159578,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -160258,7 +160448,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -161143,7 +161333,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -162028,7 +162218,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -162913,7 +163103,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -163798,7 +163988,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -164683,7 +164873,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -165568,7 +165758,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -166453,7 +166643,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -168233,7 +168423,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -168426,7 +168621,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -168467,7 +168662,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -169096,7 +169291,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -169961,7 +170156,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -170826,7 +171021,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -171691,7 +171886,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -172650,7 +172845,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -172845,7 +173040,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -172886,7 +173081,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -174455,7 +174650,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -174496,7 +174691,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -175136,7 +175331,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -175325,7 +175525,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -175366,7 +175566,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -176009,7 +176209,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -176195,7 +176395,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -176236,7 +176436,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -176874,7 +177074,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -177734,7 +177934,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -180147,7 +180347,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -180340,7 +180545,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -180381,7 +180586,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -181012,7 +181217,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -181205,7 +181415,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -181246,7 +181456,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -181875,7 +182085,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -182750,7 +182960,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -183625,7 +183835,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -184500,7 +184710,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -185375,7 +185585,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -186250,7 +186460,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -187473,7 +187683,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -188328,7 +188538,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -193150,7 +193360,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -193335,7 +193550,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -193372,7 +193587,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -194225,7 +194440,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -194262,7 +194477,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -194930,7 +195145,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -195115,7 +195335,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -195152,7 +195372,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -195820,7 +196040,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -196005,7 +196230,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -196042,7 +196267,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -196710,7 +196935,12 @@
                 },
                 {
                   "newName": "aiState",
-                  "conflict": null
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
                 },
                 {
                   "newName": "appearance",
@@ -196895,7 +197125,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -196932,7 +197162,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -197785,7 +198015,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -197822,7 +198052,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -198675,7 +198905,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -198712,7 +198942,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -199368,7 +199598,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -200238,7 +200468,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -201108,7 +201338,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -201978,7 +202208,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -202853,7 +203083,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -203728,7 +203958,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -204603,7 +204833,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -205478,7 +205708,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -206353,7 +206583,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -207208,7 +207438,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -207395,7 +207625,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -207432,7 +207662,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -218330,7 +218560,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -219190,7 +219420,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -220050,7 +220280,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -220905,7 +221135,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -221100,7 +221330,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -221141,7 +221371,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -223671,7 +223901,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -224531,7 +224761,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -225406,7 +225636,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -226281,7 +226511,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -227156,7 +227386,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -228031,7 +228261,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -228906,7 +229136,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -229761,7 +229991,7 @@
                   "conflict": {
                     "surface": "Properties",
                     "name": "aiState",
-                    "line": 8,
+                    "line": 14,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -229956,7 +230186,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onAggro",
-                    "line": 19,
+                    "line": 25,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },
@@ -229997,7 +230227,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "onDamaged",
-                    "line": 22,
+                    "line": 28,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
                   }
                 },

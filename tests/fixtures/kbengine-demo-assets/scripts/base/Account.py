@@ -64,7 +64,13 @@ class Account(KBEngine.Proxy):
 		if avatar is None:
 			ERROR_MSG(f"Account[{self.id}].reqCreateAvatar: create avatar failed")
 			return
+		# DEMO-GAME-029 ordering: hand the client over BEFORE the cell exists,
+		# so the cell-create message carries hasClient=true and the cellapp
+		# attaches the witness (507/509/initSpaceData/AOI stream). Avatar
+		# __init__ deliberately no longer enters the space.
 		self.giveClientTo(avatar)
+		if not avatar.isDestroyed:
+			avatar.enterSpace(DEMO_SPACE_INDEX)
 		# DEMO-GAME-024: persist the avatar row now (databaseID is only
 		# assigned after the async write completes), register it on the
 		# account roster for in-boot re-select, and mark the row
@@ -121,19 +127,20 @@ class Account(KBEngine.Proxy):
 				if getattr(e, "className", "") == "Avatar" and e.client is None]
 			if len(restored) > 0:
 				avatar = restored[0]
-				# Autoloaded avatars get their __init__ during baseapp boot,
-				# before onBaseAppReady creates the Spaces manager, so their
-				# enterSpace soft-fails ("space not ready") and they sit
-				# cell-less; create the cell now (bots log in long after the
-				# Spaces manager is up).
-				if avatar.cell is None:
+				# DEMO-GAME-029 ordering: client handover first, cell second —
+				# the cellapp attaches the witness only when the cell-create
+				# message carries hasClient=true. Autoloaded avatars sit
+				# cell-less until selected (their boot-time __init__ no longer
+				# enters the space), so the cell is created here, after the
+				# handover.
+				self.giveClientTo(avatar)
+				if avatar.cell is None and not avatar.isDestroyed:
 					avatar.enterSpace(DEMO_SPACE_INDEX)
 				msg = (f"Account[{self.id}] REBOUND RESTORED AVATAR id={avatar.id} "
 					f"name={avatar.name} realm={avatar.realm} exp={avatar.experience} "
 					f"sectId={avatar.sectId}")
 				evidenceLog(msg)
 				INFO_MSG(f"Account[{self.id}] rebind restored avatar {avatar.name}")
-				self.giveClientTo(avatar)
 				return
 			if not name:
 				name = f"bot{self.id}"
@@ -163,4 +170,9 @@ class Account(KBEngine.Proxy):
 			f"realm={baseRef.realm} exp={baseRef.experience} sectId={baseRef.sectId}")
 		evidenceLog(msg)
 		INFO_MSG(f"Account[{self.id}] avatar read from DB: {baseRef.name} (dbid={dbid})")
+		# DEMO-GAME-029 ordering: hand the client over first, then create the
+		# cell (createEntityFromDBID restored the base entity cell-less; the
+		# witness attaches only for hasClient=true cell creations).
 		self.giveClientTo(baseRef)
+		if baseRef.cell is None and not baseRef.isDestroyed:
+			baseRef.enterSpace(DEMO_SPACE_INDEX)

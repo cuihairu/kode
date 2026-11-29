@@ -1,8 +1,8 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 87,
-  "probeCount": 213444,
-  "hitCount": 10790,
+  "fileCount": 89,
+  "probeCount": 217327,
+  "hitCount": 10812,
   "resolvedCount": 655,
   "files": [
     {
@@ -49,8 +49,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Account.py",
-      "probeCount": 6780,
-      "hitCount": 254,
+      "probeCount": 7495,
+      "hitCount": 290,
       "entries": [
         {
           "line": 30,
@@ -83,7 +83,7 @@
           ]
         },
         {
-          "line": 143,
+          "line": 150,
           "call": {
             "methodName": "reqCreateAvatar",
             "section": null
@@ -154,11 +154,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 37496,
-      "hitCount": 1654,
+      "probeCount": 38291,
+      "hitCount": 1636,
       "entries": [
         {
-          "line": 52,
+          "line": 63,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -235,7 +235,7 @@
           ]
         },
         {
-          "line": 135,
+          "line": 146,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -318,7 +318,7 @@
           ]
         },
         {
-          "line": 274,
+          "line": 285,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -370,7 +370,7 @@
           ]
         },
         {
-          "line": 292,
+          "line": 303,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -422,7 +422,7 @@
           ]
         },
         {
-          "line": 306,
+          "line": 317,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -474,7 +474,7 @@
           ]
         },
         {
-          "line": 373,
+          "line": 384,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -546,7 +546,7 @@
           ]
         },
         {
-          "line": 413,
+          "line": 424,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -660,7 +660,7 @@
           ]
         },
         {
-          "line": 691,
+          "line": 702,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -853,7 +853,7 @@
           ]
         },
         {
-          "line": 720,
+          "line": 731,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -980,7 +980,7 @@
           ]
         },
         {
-          "line": 740,
+          "line": 751,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -2665,6 +2665,12 @@
       ]
     },
     {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Monster.py",
+      "probeCount": 773,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/TrainingAvatar.py",
       "probeCount": 471,
       "hitCount": 6,
@@ -2678,8 +2684,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Avatar.py",
-      "probeCount": 11108,
-      "hitCount": 329,
+      "probeCount": 11793,
+      "hitCount": 333,
       "entries": [
         {
           "line": 56,
@@ -2790,7 +2796,7 @@
           ]
         },
         {
-          "line": 91,
+          "line": 95,
           "call": {
             "methodName": "reqRadarPing",
             "section": null
@@ -2820,7 +2826,7 @@
           ]
         },
         {
-          "line": 130,
+          "line": 134,
           "call": {
             "methodName": "onRadarPush",
             "section": null
@@ -3059,7 +3065,7 @@
           ]
         },
         {
-          "line": 147,
+          "line": 151,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -3162,7 +3168,7 @@
           ]
         },
         {
-          "line": 178,
+          "line": 188,
           "call": {
             "methodName": "onAvatarDead",
             "section": null
@@ -3192,7 +3198,7 @@
           ]
         },
         {
-          "line": 185,
+          "line": 195,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -3401,7 +3407,7 @@
           ]
         },
         {
-          "line": 195,
+          "line": 205,
           "call": {
             "methodName": "onRadarPush",
             "section": null
@@ -3435,7 +3441,7 @@
           ]
         },
         {
-          "line": 253,
+          "line": 263,
           "call": {
             "methodName": "onMove",
             "section": null
@@ -3556,7 +3562,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-              "line": 22,
+              "line": 28,
               "section": "CellMethods",
               "exposed": false
             }
@@ -4349,6 +4355,12 @@
       "entries": []
     },
     {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Monster.py",
+      "probeCount": 452,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/client/TrainingAvatar.py",
       "probeCount": 112,
       "hitCount": 0,
@@ -4356,7 +4368,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/DemoConsts.py",
-      "probeCount": 3410,
+      "probeCount": 3873,
       "hitCount": 0,
       "entries": []
     },

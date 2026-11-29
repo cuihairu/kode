@@ -1,0 +1,82 @@
+{
+ "task": "DEMO-GAME-029",
+ "date": "2026-11-29",
+ "probe": "godot --headless object_view_runner.gd (live engine, combat-driven)",
+ "account": "godotv008",
+ "result": "PASS",
+ "anchors": {
+  "aoi_enter_seen": true,
+  "aoi_leave_seen": true,
+  "login_ok": true,
+  "markers_in_bounds": true,
+  "monster_seen": true,
+  "neighbors_seen": true,
+  "on_login_ok": true,
+  "proxies_created": true,
+  "req_select_avatar_sent": true,
+  "rows_match": true,
+  "space_parse_ok": true,
+  "view_built": true,
+  "world_entered": true
+ },
+ "anchor_details": {
+  "aoi_enter_seen": {
+   "enters": 19
+  },
+  "aoi_leave_seen": {
+   "combat_attacks": 70,
+   "leaves": 2
+  },
+  "init_space_data": {
+   "datas": {},
+   "space_id": 1
+  },
+  "login_ok": {
+   "account": "godotv008",
+   "baseapp": "192.168.5.188:20015",
+   "datas": 0,
+   "udp_port": 20005
+  },
+  "markers_in_bounds": {
+   "markers": 17,
+   "outside": []
+  },
+  "monster_seen": {
+   "monsters": 7
+  },
+  "neighbors_seen": {
+   "neighbors": 16
+  },
+  "on_login_ok": {
+   "eid": 2034
+  },
+  "proxies_created": {
+   "eid": 2035,
+   "entity_type": "Avatar",
+   "uuid": 7713452000201342977
+  },
+  "req_select_avatar_sent": {
+   "eid": 2034
+  },
+  "rows_match": {
+   "mismatches": [],
+   "rows": 17
+  },
+  "space_parse_ok": {
+   "space_id": 1
+  },
+  "view_built": {
+   "rows": 1
+  },
+  "world_entered": {
+   "eid": 2035,
+   "entity_type": "Avatar"
+  }
+ },
+ "notes": [
+  "AOI enter/leave both observed on optimized stream; leave fired by monster deaths driven via client->cell reqGoto/reqAttack (wire id 205 onRemoteCallCellMethodFromClient).",
+  "bots component fixed: client-face entity modules load from scripts/bots/ only; scripts/bots/Monster.py added.",
+  "known issue: baseapp periodic wire id 4 (fixed 2-byte payload 05 01/05 02, pairs with tick CB id 11) is mislabeled variable by the loginapp-leg table entry -> transient frame desync that self-recovers; fix rides the per-leg message-table dispatch follow-up.",
+  "optimized xyz updates (id 55, 6 bytes = alias + packed pos) arrive but have no handler yet (position decode follow-up)."
+ ]
+}
