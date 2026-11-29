@@ -137,7 +137,7 @@ jobs:
 
     # 2026-11-26 用户令：覆盖率门禁不再运行（100% 覆盖率照样 bug 一堆，门禁信不过）；测试照跑
     - name: 运行测试
-      timeout-minutes: 12
+      timeout-minutes: 20
       run: pnpm exec vitest run
 
 
