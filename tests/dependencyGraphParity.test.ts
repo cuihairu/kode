@@ -360,7 +360,8 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
 
       // Rust 引擎规范形态超集:is-a + has-a(Avatar→Inventory)。Module split
       // (2026-11-29): Avatar now mixes 17 interfaces (ROLE + 16 game-module
-      // faces), so the engine is-a projection carries all 17 edges.
+      // faces; DEMO-GAME-034 added QuestTaker, so the engine is-a
+      // projection carries all 18 edges.
       const rustIsA = rust.edges.filter(e => e.kind === 'is-a').map(e => `${e.from}->${e.to}`).sort();
       expect(rustIsA).toEqual([
         'def:Avatar->interface:BountyHunter',
@@ -373,6 +374,7 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
         'def:Avatar->interface:OpsVip',
         'def:Avatar->interface:Partier',
         'def:Avatar->interface:PetKeeper',
+        'def:Avatar->interface:QuestTaker',
         'def:Avatar->interface:ROLE',
         'def:Avatar->interface:Ride',
         'def:Avatar->interface:SectMember',

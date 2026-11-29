@@ -1,5 +1,5 @@
 {
-  "corpusCount": 106,
+  "corpusCount": 110,
   "doclass": [
     {
       "class": "other",
@@ -60,6 +60,10 @@
     {
       "class": "python-entity/base",
       "path": "scripts/base/Talisman.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Task.py"
     },
     {
       "class": "python-entity/base",
@@ -172,6 +176,10 @@
     {
       "class": "other",
       "path": "scripts/common/cultivation.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/common/quests.py"
     },
     {
       "class": "other",
@@ -311,6 +319,10 @@
     },
     {
       "class": "def/entity",
+      "path": "scripts/entity_defs/Task.def"
+    },
+    {
+      "class": "def/entity",
       "path": "scripts/entity_defs/Trade.def"
     },
     {
@@ -364,6 +376,10 @@
     {
       "class": "def/interface",
       "path": "scripts/entity_defs/interfaces/PetKeeper.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/QuestTaker.def"
     },
     {
       "class": "def/interface",
@@ -479,8 +495,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 1157,
-          "class_line": 22,
+          "class_end_line": 1422,
+          "class_line": 30,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -488,14 +504,14 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 280,
+          "class_end_line": 296,
           "class_line": 8,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
         },
         {
           "bases": [],
-          "class_end_line": 152,
+          "class_end_line": 168,
           "class_line": 3,
           "facet": "client",
           "file": "scripts/client/Avatar.py"
@@ -729,7 +745,7 @@
           "bases": [
             "Avatar"
           ],
-          "class_end_line": 215,
+          "class_end_line": 218,
           "class_line": 17,
           "facet": "cell",
           "file": "scripts/cell/Monster.py"
@@ -825,6 +841,13 @@
     },
     {
       "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/QuestTaker.def",
+      "entity": "QuestTaker",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
       "def_file": "scripts/entity_defs/interfaces/ROLE.def",
       "entity": "ROLE",
       "python": [],
@@ -846,8 +869,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 209,
-          "class_line": 13,
+          "class_end_line": 257,
+          "class_line": 16,
           "facet": "base",
           "file": "scripts/base/Sect.py"
         }
@@ -974,6 +997,23 @@
       "def_file": "scripts/entity_defs/interfaces/TalismanUser.def",
       "entity": "TalismanUser",
       "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Task.def",
+      "entity": "Task",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 55,
+          "class_line": 9,
+          "facet": "base",
+          "file": "scripts/base/Task.py"
+        }
+      ],
       "registration": null
     },
     {
@@ -1152,6 +1192,10 @@
     },
     {
       "path": "scripts/common/cultivation.py",
+      "reason": "not-script-layout"
+    },
+    {
+      "path": "scripts/common/quests.py",
       "reason": "not-script-layout"
     },
     {
@@ -1344,6 +1388,11 @@
       "path": "scripts/base/Talisman.py"
     },
     {
+      "name": "Task",
+      "owner": "user-code",
+      "path": "scripts/base/Task.py"
+    },
+    {
       "name": "Trade",
       "owner": "user-code",
       "path": "scripts/base/Trade.py"
@@ -1482,6 +1531,11 @@
       "name": "cultivation",
       "owner": "unknown",
       "path": "scripts/common/cultivation.py"
+    },
+    {
+      "name": "quests",
+      "owner": "unknown",
+      "path": "scripts/common/quests.py"
     },
     {
       "name": "__init__",

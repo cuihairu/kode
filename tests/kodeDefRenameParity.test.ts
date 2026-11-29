@@ -219,7 +219,10 @@ describe('kode2 Phase2 def 重命名对拍(Rust golden ↔ 生产函数复算)',
     }
   });
 
-  it('逐文件复算深等(符号解析/同文件冲突/工作区编辑/闭包冲突全集)', { timeout: 900_000 }, async () => {
+  // DEMO-GAME-034 grew the corpus (Task/QuestTaker faces); the closure
+  // recompute is CPU-bound and now brushes the old 15-min cap (known-slow
+  // since the 2026-11-29 13-min note).
+  it('逐文件复算深等(符号解析/同文件冲突/工作区编辑/闭包冲突全集)', { timeout: 1_500_000 }, async () => {
     // 工作区分组(与 golden 同规则)。
     const groups = new Map<string | null, DefFile[]>();
     for (const entry of corpus) {

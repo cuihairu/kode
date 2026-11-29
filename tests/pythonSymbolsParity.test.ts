@@ -81,25 +81,27 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       // formation probe inside onTimer, shifting every later def (dumped fresh
       // from parsePythonMethodBlocks; canned calls keep the Rust shape:
       // 0-based line + self-column character).
+      // 2026-11-29 re-anchor 3: DEMO-GAME-034 inserted the kill-hook call in
+      // receiveDamage (+3); every def after it shifts, dumped fresh again.
       sym('__init__', 18, 1, 29, [['addTimer', 28, 2]]),
       sym('onAggro', 30, 1, 36),
       sym('onDamaged', 37, 1, 45),
       sym('onMove', 46, 1, 55),
       sym('onMoveOver', 56, 1, 61),
       sym('onMoveFailure', 62, 1, 68),
-      sym('receiveDamage', 69, 1, 91, [['onDamaged', 75, 2], ['destroy', 90, 3]]),
-      sym('think', 92, 1, 95, [['respawn', 94, 2]]),
-      sym('_pickTarget', 96, 1, 122, [['entitiesInRange', 110, 11]]),
-      sym('_bindScale', 123, 1, 136, [['entitiesInRange', 128, 11]]),
-      sym('_setState', 137, 1, 148),
-      sym('_moveToPoint', 149, 1, 152, [['moveToPoint', 151, 2]]),
-      sym('onTimer', 153, 1, 217, [
-        ['_bindScale', 161, 10],
-        ['_pickTarget', 166, 11],
-        ['_setState', 181, 2],
-        ['_moveToPoint', 185, 4],
-        ['moveToEntity', 192, 4],
-        ['_moveToPoint', 215, 4]
+      sym('receiveDamage', 69, 1, 94, [['onDamaged', 75, 2], ['destroy', 93, 3]]),
+      sym('think', 95, 1, 98, [['respawn', 97, 2]]),
+      sym('_pickTarget', 99, 1, 125, [['entitiesInRange', 113, 11]]),
+      sym('_bindScale', 126, 1, 139, [['entitiesInRange', 131, 11]]),
+      sym('_setState', 140, 1, 151),
+      sym('_moveToPoint', 152, 1, 155, [['moveToPoint', 154, 2]]),
+      sym('onTimer', 156, 1, 220, [
+        ['_bindScale', 164, 10],
+        ['_pickTarget', 169, 11],
+        ['_setState', 184, 2],
+        ['_moveToPoint', 188, 4],
+        ['moveToEntity', 195, 4],
+        ['_moveToPoint', 218, 4]
       ])
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
@@ -121,24 +123,27 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       // 2026-11-29 re-anchor 2: DEMO-GAME-029 spawn guard inserted 4 lines in
       // onEnterSpace and 6 in receiveDamage; call anchors after each insertion
       // shift by +4/+10 (method bounds re-derived from the fixture text).
+      // 2026-11-29 re-anchor 3: DEMO-GAME-034 inserted onQuestDeliver before
+      // useTalismanBlast (+16); every def after it shifts, dumped fresh again.
       sym('__init__', 11, 1, 17, [['addTimer', 16, 2]]),
       sym('onTimer', 18, 1, 35, [['entitiesInRange', 25, 11], ['_attack', 34, 3]]),
       sym('_attack', 36, 1, 56),
       sym('reqAttack', 57, 1, 72, [['_attack', 71, 2]]),
       sym('respawn', 73, 1, 79),
-      sym('onEnterSpace', 80, 1, 91, [['reqRadarPing', 94, 2]]),
-      sym('reqRadarPing', 92, 1, 133),
-      sym('useTalismanBlast', 134, 1, 152, [['entitiesInRange', 145, 11]]),
-      sym('receiveDamage', 153, 1, 197),
-      sym('onLeaveSpace', 198, 1, 204),
-      sym('onMove', 205, 1, 214),
-      sym('reqGoto', 215, 1, 235, [['moveToPoint', 241, 2]]),
-      sym('onMoveOver', 236, 1, 242),
-      sym('onMoveFailure', 243, 1, 249),
-      sym('notifyMove', 250, 1, 253, [['onMove', 262, 2]]),
-      sym('reqDaoProposal', 254, 1, 259),
-      sym('reqSeizeBody', 260, 1, 265),
-      sym('reqTradeInvite', 266, 1, 271)
+      sym('onEnterSpace', 80, 1, 95, [['reqRadarPing', 94, 2]]),
+      sym('reqRadarPing', 96, 1, 137),
+      sym('onQuestDeliver', 138, 1, 153),
+      sym('useTalismanBlast', 154, 1, 172, [['entitiesInRange', 161, 11]]),
+      sym('receiveDamage', 173, 1, 223),
+      sym('onLeaveSpace', 224, 1, 230),
+      sym('onMove', 231, 1, 240),
+      sym('reqGoto', 241, 1, 261, [['moveToPoint', 257, 2]]),
+      sym('onMoveOver', 262, 1, 268),
+      sym('onMoveFailure', 269, 1, 275),
+      sym('notifyMove', 276, 1, 279, [['onMove', 278, 2]]),
+      sym('reqDaoProposal', 280, 1, 285),
+      sym('reqSeizeBody', 286, 1, 291),
+      sym('reqTradeInvite', 292, 1, 297)
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));
