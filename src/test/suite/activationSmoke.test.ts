@@ -56,8 +56,13 @@ describe('compiled extension activation smoke', () => {
   });
 
   it('registers the tree views declared by the manifest', () => {
-    const declaredViews = (Object.values(manifest.contributes.views) as Array<Array<{ id: string }>>)
+    // Only tree-typed views belong on this face: webview views
+    // (kbengine.memoryMonitorView / kbengine.callChainView, 181e64700) are
+    // registered through registerWebviewViewProvider, a different API the
+    // tree-registration stub does not track.
+    const declaredViews = (Object.values(manifest.contributes.views) as Array<Array<{ id: string; type?: string }>>)
       .flat()
+      .filter(item => item.type !== 'webview')
       .map(item => item.id);
 
     // 视图先行占位(startupViewPlaceholders,75f766b1):activate 最前为全部侧栏
