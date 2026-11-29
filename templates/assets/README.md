@@ -74,6 +74,14 @@ timeout 100 godot --headless --path templates/godot-client \
 两修复)会在登录面收到 code=19,骨架无法通过——必须用含修复的
 kbengine master 重新构建的产物。
 
+DEMO-GAME-028 数值面板已落:`scripts/kb/stats_panel.gd` 用 Label 行展示
+HP/境界/经验/五灵根/宠物名册/宗门信息,绑 `avatar_props_changed` 信号
+随属性推送刷新;灵石与背包暂无线上数据源,行内如实标注 "(no data source
+yet)"。验收 `scripts/panel_runner.gd` 头less 真机全锚绿:面板行文本与
+`format_rows(实时属性)` 逐行对拍,reqPractice 往返经验 0→20 触发信号刷新
+(evidence `docs/acceptance-evidence/evidence/DEMO-GAME-028-panel.json`)。
+AOI 对象视图仍是 DEMO-GAME-029。
+
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
 (loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
@@ -84,8 +92,17 @@ method streams. The 13-anchor acceptance runner passes on the live engine
 (kbengine master with the PY_SSIZE_T_CLEAN and loginapp login fall-through
 fixes); exit code 0 = all anchors green, evidence file is JSONL. Older
 engine binaries fail the login face with code 19 — rebuild from fixed
-kbengine master. Visual gameplay (panels, AOI view) is tracked as
-DEMO-GAME-028/029 in the repo todo.
+kbengine master.
+
+DEMO-GAME-028 adds the stats panel: `scripts/kb/stats_panel.gd` renders
+HP / realm / exp / spirit roots / pet roster / sect info as Label rows
+bound to the `avatar_props_changed` signal; spirit stones and bag have no
+wire data source yet and say so honestly. The `scripts/panel_runner.gd`
+acceptance passes headless on the live engine — every row is compared
+against `format_rows(live props)`, and a reqPractice round trip advances
+exp 0 -> 20 through the push (evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-028-panel.json`). The AOI
+object view remains DEMO-GAME-029.
 
 ## kode 走查入口 / Walking the tree with kode
 

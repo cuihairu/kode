@@ -26,6 +26,7 @@ signal stage(stage_name: String, info: Dictionary)
 signal log_line(text: String)
 signal entity_entered(entity: Entity)
 signal world_entered(entity: Entity)
+signal avatar_props_changed(props: Dictionary)
 signal failed(reason: String)
 
 # Server KBEVersion::versionString() at the pinned demo engine (2.5.10);
@@ -249,8 +250,14 @@ func _on_created_proxies(r: RefCounted) -> void:
 	var eid: int = r.i32()
 	var entity_type: String = r.cstring()
 	own_entity_id = eid
-	account_proxy = _create_entity(eid, entity_type)
-	account_proxy.base_id = eid
+	# Two proxies arrive per session: the Account at login, then the selected
+	# Avatar after reqSelectAvatar. account_proxy stays the Account; the
+	# Avatar proxy is bound later in _on_entity_enter_world.
+	if account_proxy == null:
+		account_proxy = _create_entity(eid, entity_type)
+		account_proxy.base_id = eid
+	elif entities.get(eid) == null:
+		_create_entity(eid, entity_type)
 	stage.emit("proxies_created", {"eid": eid, "entity_type": entity_type, "uuid": entity_uuid})
 	_replay_buffered_props(eid)
 
@@ -321,7 +328,11 @@ func _on_entity_enter_world(r: RefCounted) -> void:
 	_replay_buffered_props(eid)
 	_log("enter world %s is_on_ground=%s" % [entity.describe(), str(is_on_ground)])
 	entity_entered.emit(entity)
-	if entity_type == "Avatar":
+	# Bind the OWN avatar only: other players' avatars stream into the AOI
+	# with the same entity_type, and binding them clobbers every downstream
+	# consumer (panel, method sends) — the server then condemns the channel
+	# for a proxy-id mismatch on the next entity call.
+	if entity_type == "Avatar" and eid == own_entity_id:
 		avatar = entity
 		world_entered.emit(entity)
 
@@ -376,6 +387,8 @@ func _apply_property_stream(eid: int, r: RefCounted) -> void:
 			return
 		var value: Variant = datatypes.read(prop["dtype"], r)
 		entity.props[prop["name"]] = value
+	if entity == avatar:
+		avatar_props_changed.emit(entity.props)
 
 func _on_entity_destroyed(r: RefCounted) -> void:
 	var eid: int = r.i32()
@@ -452,22 +465,36 @@ func _send_login_baseapp() -> void:
 
 func _send_req_select_avatar() -> void:
 	var entity := account_proxy
+	if _send_base_method(entity, "reqSelectAvatar", func(w: PacketWriter) -> void:
+		w.string("")): # empty = let the server pick first roster entry / create
+		stage.emit("req_select_avatar_sent", {"eid": entity.id})
+
+# Fire an exposed no/low-arg base method on an owned entity. Body layout:
+# [i32 eid][u16 componentPropertyUID][u16 methodID][args...] (see
+# Entity::onRemoteMethodCall in baseapp entity.cpp — it reads the component
+# id then the utype itself, args follow in the method's own arg types).
+func _send_base_method(entity, method_name: String, write_args: Callable = Callable()) -> bool:
 	var mod: Dictionary = module_table["by_name"].get(entity.entity_type, {})
-	var method: Dictionary = mod.get("base_methods_by_name", {}).get("reqSelectAvatar", {})
+	var method: Dictionary = mod.get("base_methods_by_name", {}).get(method_name, {})
 	if method.is_empty():
-		failed.emit("reqSelectAvatar missing from %s def" % entity.entity_type)
-		return
-	# Entity_onRemoteMethodCall (ENTITY_MESSAGE_DECLARE_STREAM in
-	# baseapp_interface.h): stream body = [i32 eid][u16 componentPropertyUID]
-	# [u16 methodID][args...] — args parsed by the method's own arg types
-	# (Entity::onRemoteMethodCall reads component id then utype itself).
+		failed.emit("%s missing from %s def" % [method_name, entity.entity_type])
+		return false
 	var w := PacketWriter.new()
 	w.i32(entity.id)
 	w.u16(0) # component property uid, 0 = plain entity method
 	w.u16(method["utype"])
-	w.string("") # empty = let the server pick first roster entry / create
+	if write_args.is_valid():
+		write_args.call(w)
 	_send_by_name("Entity_onRemoteMethodCall", w.to_bytes())
-	stage.emit("req_select_avatar_sent", {"eid": entity.id})
+	return true
+
+# DEMO-GAME-028: ask the server to advance practice; the exp property push
+# that comes back is the deterministic panel-refresh trigger.
+func send_practice() -> bool:
+	if avatar == null:
+		failed.emit("practice before own avatar entered the world")
+		return false
+	return _send_base_method(avatar, "reqPractice")
 
 func _send_heartbeat() -> void:
 	var name := "Loginapp_onClientActiveTick"

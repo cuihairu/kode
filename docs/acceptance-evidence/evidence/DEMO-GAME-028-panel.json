@@ -1,0 +1,47 @@
+{"elapsed":0,"line":"state -> connect_loginapp { \"addr\": \"127.0.0.1:20013\" }"}
+{"elapsed":0,"line":"stage connect_loginapp { \"addr\": \"127.0.0.1:20013\" }"}
+{"elapsed":0,"line":"stage loginapp_connected {  }"}
+{"elapsed":0,"line":"state -> loginapp_auth { \"leg\": \"import\" }"}
+{"elapsed":0,"line":"stage loginapp_auth { \"leg\": \"import\" }"}
+{"elapsed":0.07,"line":"stage messages_imported { \"leg\": \"loginapp\", \"count\": 96 }"}
+{"elapsed":0.071,"line":"stage hello_cb { \"server_version\": \"2.5.10\", \"script_version\": \"0.1.0\", \"messages_digest\": \"239F452098F61ED5C433142FE87F5CA1\", \"entity_def_digest\": \"F940837537844709538B78F1245FABB9\", \"component_type\": 2 }"}
+{"elapsed":0.071,"line":"no handler for Client_onImportServerErrorsDescr (63), 2459 bytes"}
+{"elapsed":0.09,"line":"stage login_ok { \"account\": \"godotp003\", \"baseapp\": \"192.168.5.188:20015\", \"udp_port\": 20005, \"datas\": 0 }"}
+{"elapsed":0.09,"line":"socket disconnected: loginapp done"}
+{"elapsed":0.09,"line":"state -> connect_baseapp { \"addr\": \"192.168.5.188:20015\" }"}
+{"elapsed":0.09,"line":"stage connect_baseapp { \"addr\": \"192.168.5.188:20015\" }"}
+{"elapsed":0.096,"line":"stage baseapp_connected {  }"}
+{"elapsed":0.096,"line":"state -> baseapp_boot { \"leg\": \"import\" }"}
+{"elapsed":0.096,"line":"stage baseapp_boot { \"leg\": \"import\" }"}
+{"elapsed":0.101,"line":"stage messages_imported { \"leg\": \"baseapp\", \"count\": 14 }"}
+{"elapsed":0.107,"line":"stage hello_cb { \"server_version\": \"2.5.10\", \"script_version\": \"0.1.0\", \"messages_digest\": \"AAC91D17F52BCAF7AED4B27EFE060D69\", \"entity_def_digest\": \"F940837537844709538B78F1245FABB9\", \"component_type\": 6 }"}
+{"elapsed":0.107,"line":"stage entity_defs_imported { \"modules\": 3 }"}
+{"elapsed":0.107,"line":"stage login_baseapp_sent {  }"}
+{"elapsed":0.22,"line":"stage proxies_created { \"eid\": 2037, \"entity_type\": \"Account\", \"uuid\": 7713426196037828608 }"}
+{"elapsed":0.22,"line":"method Account.onLoginOK([])"}
+{"elapsed":0.22,"line":"stage on_login_ok { \"eid\": 2037 }"}
+{"elapsed":0.22,"line":"stage req_select_avatar_sent { \"eid\": 2037 }"}
+{"elapsed":0.32,"line":"stage proxies_created { \"eid\": 2038, \"entity_type\": \"Avatar\", \"uuid\": 7713426196037828609 }"}
+{"elapsed":0.32,"line":"method Avatar.onMonsterNear([10.6382751464844, 5.90789604187012, 390])"}
+{"elapsed":4.623,"line":"method Avatar.onMonsterNear([-1.40363085269928, 1.1268630027771, 407])"}
+{"elapsed":6.127,"line":"method Avatar.onMonsterNear([-1.72558128833771, -0.83516877889633, 409])"}
+{"elapsed":6.624,"line":"method Avatar.onMonsterNear([-1.40363085269928, 1.1268630027771, 407])"}
+{"elapsed":12.451,"line":"enter world Avatar(id=2038) is_on_ground=false"}
+{"elapsed":12.451,"line":"panel built rows=[\"title\", \"hp\", \"realm\", \"exp\", \"roots\", \"pets\", \"sect\", \"stones\", \"bag\"]"}
+{"elapsed":12.451,"line":"method Avatar.onMonsterNear([-12.24733543396, 1.70494019985199, 411])"}
+{"elapsed":12.451,"line":"no handler for Client_initSpaceData (65), 4 bytes"}
+{"elapsed":12.451,"line":"ignore non-client msg Loginapp_reqAccountResetPassword (12), 28 bytes"}
+{"elapsed":12.451,"line":"enter space 2038 entity 1"}
+{"elapsed":12.541,"line":"no handler for Client_onUpdateBasePosXZ (15), 8 bytes"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2018) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2017) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2016) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2020) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2014) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2015) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2022) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2021) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2019) is_on_ground=false"}
+{"elapsed":12.541,"line":"enter world Avatar(id=2013) is_on_ground=false"}
+{"elapsed":13.458,"line":"practice sent ok=true exp_before=0"}
+{"anchor_details":{"exp_advanced":{"after":20,"before":0},"login_ok":{"account":"godotp003","baseapp":"192.168.5.188:20015","datas":0,"udp_port":20005},"on_login_ok":{"eid":2037},"panel_built":{"rows":["title","hp","realm","exp","roots","pets","sect","stones","bag"]},"panel_rows_match":{"mismatches":[]},"props_signal_seen":{"experience":20},"proxies_created":{"eid":2038,"entity_type":"Avatar","uuid":7713426196037828609},"req_select_avatar_sent":{"eid":2037},"world_entered":{"eid":2038,"entity_type":"Avatar"}},"anchors":{"exp_advanced":true,"login_ok":true,"on_login_ok":true,"panel_built":true,"panel_no_source_honest":true,"panel_rows_match":true,"practice_sent":true,"props_signal_seen":true,"proxies_created":true,"req_select_avatar_sent":true,"world_entered":true},"elapsed":21.457,"result":"PASS"}
