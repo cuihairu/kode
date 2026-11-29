@@ -95,6 +95,20 @@ QUESTS = {
         "rewardItemId": 1,
         "rewardItemCount": 3,
     },
+    # DEMO-GAME-035: published by the sect quest-hall NPC (the hall
+    # office slot on the board, posterDbid=0).
+    "sq-hall-beasts": {
+        "title": "hall beasts bounty",
+        "category": QUEST_SECT,
+        "kind": KIND_DAILY,
+        "goalType": GOAL_KILL,
+        "goalParam": 0,
+        "goalCount": 2,
+        "rewardGold": 25,
+        "rewardExp": 50,
+        "rewardItemId": 1,
+        "rewardItemCount": 1,
+    },
 }
 
 

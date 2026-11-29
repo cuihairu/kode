@@ -23,6 +23,7 @@
 		<interface> TalismanUser </interface>
 		<interface> SectMember </interface>
 		<interface> QuestTaker </interface>
+		<interface> NpcTalker </interface>
 		<interface> Trader </interface>
 		<interface> Partier </interface>
 		<interface> Shopper </interface>

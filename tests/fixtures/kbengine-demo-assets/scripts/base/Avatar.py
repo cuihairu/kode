@@ -14,6 +14,7 @@ DEMO_SPACE_INDEX = 1
 from DemoConsts import DEMO_BAG_CAPACITY, DEMO_LEVEL_UP_STEP, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
 from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
+import npcs
 from Spaces import spaceByIndex
 
 TIMER_RESPAWN = 1
@@ -21,11 +22,17 @@ TIMER_FORMATION_PLACE = 2
 TIMER_JOIN_SECT_BY_NAME = 3
 TIMER_RANK_DRILL = 4
 TIMER_QUEST_DRILL = 5
+TIMER_NPC_DRILL = 6
 
 # The bots drill takes the sect leg from the board; the leader posts this
 # catalog definition first (see _runQuestDrill).
 DRILL_NORMAL_QUEST = "q-daily-slaughter"
 DRILL_SECT_QUEST = "sq-blood-pact"
+# NPC drill legs (DEMO-GAME-035): the world guide offers the side quest
+# straight off its catalog; the hall official publishes the hall bounty
+# onto the sect board (posterDbid=0).
+DRILL_NPC_WORLD_QUEST = "q-side-breakthrough"
+DRILL_NPC_HALL_QUEST = "sq-hall-beasts"
 
 
 class Avatar(KBEngine.Proxy):
@@ -133,6 +140,9 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_QUEST_DRILL:
 			self._questDrillPoll()
+			return
+		if userArg == TIMER_NPC_DRILL:
+			self._npcDrillPoll()
 			return
 		if userArg != TIMER_RESPAWN:
 			return
@@ -753,6 +763,156 @@ class Avatar(KBEngine.Proxy):
 		self._questDrillGaveUp = True
 		msg = (f"Avatar[{self.id}] QUEST DRILL GAVE UP "
 			f"normal={self._questNormalDone} sect={self._questSectDone}")
+		evidenceLog(msg)
+
+	# ---- NPC interaction relays + drill (NpcTalker.def, DEMO-GAME-035) ----
+
+	def onNpcSeen(self, npcId, kind):
+		"""Base method (NpcTalker.def): first-entry scan relay from the
+		cell. Registers the NPC roster (base has no cellapp enumeration)
+		and mirrors the push to the client -- bots fire the exposed talk
+		face once per seen NPC."""
+		if not hasattr(self, "_npcIds"):
+			self._npcIds = {}
+		self._npcIds[kind] = npcId
+		msg = f"Avatar[{self.id}] NPC SEEN npc={npcId} kind={kind}"
+		evidenceLog(msg)
+		if self.client is not None:
+			self.client.onNpcSeen(npcId, kind)
+
+	def onNpcTalk(self, npcId, text):
+		"""Base method (NpcTalker.def): dialogue relay from the cell;
+		evidence line + client push. The reply carries only the NPC cell
+		id, so the drill talk flags match it back against the roster."""
+		msg = f"Avatar[{self.id}] NPC TALK npc={npcId} text={text}"
+		evidenceLog(msg)
+		ids = getattr(self, "_npcIds", {})
+		if ids.get(npcs.NPC_WORLD) == npcId:
+			self._npcTalkWorld = True
+		if ids.get(npcs.NPC_HALL) == npcId:
+			self._npcTalkHall = True
+		if self.client is not None:
+			self.client.onNpcTalk(npcId, text)
+
+	def onNpcOffer(self, npcId, defId, ok, reason):
+		"""Base method (NpcTalker.def): offer settlement relay. World
+		offers accept straight off the catalog (the NPC face is the
+		assigner); hall offers publish onto the own sect board as the
+		hall office (posterDbid=0), then members take the quest from the
+		board through the existing reqAcceptSectQuest face."""
+		if not ok:
+			msg = f"Avatar[{self.id}] NPC OFFER DENY def={defId} reason={reason}"
+			evidenceLog(msg)
+			return
+		entry = quests.quest_def(defId)
+		if entry is None:
+			msg = f"Avatar[{self.id}] NPC OFFER DENY def={defId} reason=unknown-quest"
+			evidenceLog(msg)
+			return
+		if entry["category"] == quests.QUEST_SECT:
+			sect = self._sectForRankAction()
+			if sect is None:
+				msg = f"Avatar[{self.id}] NPC OFFER DENY def={defId} reason=no-sect"
+				evidenceLog(msg)
+				return
+			self._npcHallOffered = True
+			sect.postNpcQuest(defId)
+			return
+		msg = f"Avatar[{self.id}] NPC OFFER ACCEPT def={defId} npc={npcId}"
+		evidenceLog(msg)
+		self._npcWorldOffered = True
+		self._acceptQuest(defId, quests.QUEST_NORMAL, npcId, 0)
+
+	def reqNpcDrill(self):
+		"""Exposed (NpcTalker.def). NPC drill over the real loops (bots
+		level-cadence trigger, same shape as the 034 quest drill): talk
+		both NPCs, take the world offer (realm-goal delivery rides the
+		poll), post + take + deliver the hall bounty. One-shot per
+		completed run; GAVE UP restarts on the next trigger."""
+		if getattr(self, "_npcDrillStarted", False):
+			if not getattr(self, "_npcDrillDone", False):
+				return  # still in flight
+			if not getattr(self, "_npcDrillGaveUp", False):
+				return  # completed run stays closed
+			msg = f"Avatar[{self.id}] NPC DRILL RETRY (after gave up)"
+			evidenceLog(msg)
+		self._npcDrillStarted = True
+		self._npcDrillDone = False
+		self._npcDrillGaveUp = False
+		self._npcDrillTries = 0
+		self._npcTalkWorld = False
+		self._npcTalkHall = False
+		self._npcWorldOffered = False
+		self._npcHallOffered = False
+		self._npcWorldDone = False
+		self._npcHallDone = False
+		msg = f"Avatar[{self.id}] NPC DRILL START"
+		evidenceLog(msg)
+		self._npcDrillStep()
+
+	def _npcCellId(self, kind):
+		"""NPC cell entity id by catalog kind (from the onNpcSeen relay)."""
+		ids = getattr(self, "_npcIds", {})
+		return ids.get(kind, 0)
+
+	def _npcDrillPoll(self):
+		"""TIMER_NPC_DRILL: drive the legs one more tick."""
+		self._npcDrillStep()
+
+	def _npcDrillStep(self):
+		"""One poll tick: talk -> offer -> board -> accept -> deliver;
+		re-arm until both legs land or the tries run out (honest GAVE
+		UP, the 034 cadence judgment)."""
+		if not self._npcTalkWorld and self.cell is not None:
+			npcId = self._npcCellId(npcs.NPC_WORLD)
+			if npcId:
+				self.cell.reqTalkNpc(npcId)
+		if not self._npcTalkHall and self.cell is not None:
+			npcId = self._npcCellId(npcs.NPC_HALL)
+			if npcId:
+				self.cell.reqTalkNpc(npcId)
+		# talk replies set the flags from the relay kind: the relay knows
+		# only the NPC cell id, so match it back against the roster.
+		if not self._npcWorldDone:
+			task = self._activeTaskByDef(DRILL_NPC_WORLD_QUEST)
+			if task is None:
+				if self._npcTalkWorld and not self._npcWorldOffered and self.cell is not None:
+					npcId = self._npcCellId(npcs.NPC_WORLD)
+					if npcId:
+						self._npcWorldOffered = True  # one-shot fire; reply settles the accept
+						self.cell.reqTakeNpcOffer(npcId, DRILL_NPC_WORLD_QUEST)
+			elif task.state == quests.STATE_READY:
+				self._deliverTask(task)
+				self._npcWorldDone = True
+		if not self._npcHallDone:
+			task = self._activeTaskByDef(DRILL_NPC_HALL_QUEST)
+			if task is None:
+				if self._npcTalkHall and not self._npcHallOffered and self.cell is not None:
+					npcId = self._npcCellId(npcs.NPC_HALL)
+					if npcId:
+						self._npcHallOffered = True
+						self.cell.reqTakeNpcOffer(npcId, DRILL_NPC_HALL_QUEST)
+				# the NPC offer only posts the bounty to the board; the
+				# member still takes it through the normal board face
+				# (post lands async: deny until then, retry next tick —
+				# same cadence as the 034 sect leg)
+				self.reqAcceptSectQuest(DRILL_NPC_HALL_QUEST)
+			elif task.state == quests.STATE_READY:
+				self._deliverTask(task)
+				self._npcHallDone = True
+		if self._npcWorldDone and self._npcHallDone:
+			self._npcDrillDone = True
+			msg = f"Avatar[{self.id}] NPC DRILL DONE world=ok hall=ok"
+			evidenceLog(msg)
+			return
+		self._npcDrillTries += 1
+		if self._npcDrillTries <= QUEST_DRILL_TRIES:
+			self.addTimer(QUEST_DRILL_POLL_SECS, 0, TIMER_NPC_DRILL)
+			return
+		self._npcDrillDone = True
+		self._npcDrillGaveUp = True
+		msg = (f"Avatar[{self.id}] NPC DRILL GAVE UP "
+			f"world={self._npcWorldDone} hall={self._npcHallDone}")
 		evidenceLog(msg)
 
 	def cellAddExperience(self, xp):

@@ -210,6 +210,30 @@ class Sect(KBEngine.Entity):
 		evidenceLog(msg)
 		self._broadcastBoard()
 
+	def postNpcQuest(self, defId):
+		"""Hall-official posting (DEMO-GAME-035): the sect quest-hall NPC
+		publishes its catalog quest onto the board. No roster face on
+		purpose -- the NPC is the quest hall office itself, and
+		posterDbid=0 marks the official slot (member posts keep their
+		dbid). Guards mirror postQuest: known sect-class definition,
+		board capacity, one slot per defId."""
+		entry = quests.quest_def(defId)
+		if entry is None or entry["category"] != quests.QUEST_SECT:
+			self._deny("NPC-QUEST-POST", 0, None, "unknown-quest")
+			return
+		if next((e for e in self.questBoard if e.get("defId") == defId), None) is not None:
+			self._deny("NPC-QUEST-POST", 0, None, "already-posted")
+			return
+		if len(self.questBoard) >= SECT_BOARD_MAX:
+			self._deny("NPC-QUEST-POST", 0, None, "board-full")
+			return
+		self.questBoard = self.questBoard + [{"defId": defId, "posterDbid": 0}]
+		self.writeToDB()
+		msg = (f"Sect[{self.databaseID}] NPC QUEST POST def={defId} "
+			f"poster=hall-official board={len(self.questBoard)}")
+		evidenceLog(msg)
+		self._broadcastBoard()
+
 	def _broadcastBoard(self):
 		"""Board-change push to every loaded member client (same relay
 		shape as the sect chat channel)."""

@@ -1,0 +1,89 @@
+<root>
+	<!-- NPC interaction module face (DEMO-GAME-035): the client-driven
+	     exposed talk/offer face on the own cell (bots has no remote
+	     entity enumeration, so interaction carries the NPC entity id as
+	     the argument -- the same shape as reqAttack), the NPC reply
+	     cells, and the base relays that reach the client (cell -> base
+	     -> client: the bots-process push chain). Split out of Avatar.def
+	     by the module split; merged back by the engine (entitydef.cpp
+	     loadInterfaces). -->
+	<ClientMethods>
+		<!-- NPC presence push (first entry scan relay): bots fire the
+		     exposed talk face once per seen NPC. -->
+		<onNpcSeen>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onNpcSeen>
+		<!-- Dialogue push: the catalog text body. -->
+		<onNpcTalk>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onNpcTalk>
+	</ClientMethods>
+
+	<CellMethods>
+		<!-- First-entry NPC roster scan (called from onEnterSpace, the
+		     same slot as reqRadarPing): relays every Npc in the cellapp
+		     to the base. Monster inherits this class via the
+		     <Parent> chain -- blocked at the head by the className
+		     check, the reqRadarPing precedent. -->
+		<reqNpcScan>
+		</reqNpcScan>
+		<!-- Client-driven talk (exposed): NPC alive + in talk range ->
+		     forward to Npc.onTalk; out of range -> server-side walk
+		     toward the NPC and retry on the next radar/drill tick. -->
+		<reqTalkNpc>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqTalkNpc>
+		<!-- Client-driven offer take (exposed): the NPC validates the
+		     catalog (common/npcs.py offer_check) and replies. -->
+		<reqTakeNpcOffer>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</reqTakeNpcOffer>
+		<!-- Server-authoritative walk toward the NPC (bots has no
+		     client-side movement; same moveToPoint face as the monster
+		     chase). -->
+		<reqWalkToNpc>
+			<Arg> UINT32 </Arg>
+		</reqWalkToNpc>
+		<!-- NPC replies (direct same-process cell calls from Npc). -->
+		<onNpcTalkReply>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onNpcTalkReply>
+		<onNpcOfferReply>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+		</onNpcOfferReply>
+	</CellMethods>
+
+	<BaseMethods>
+		<!-- Cell -> base relays (the bots-process push chain: cell-side
+		     self.client is always None, so every client push goes
+		     through the base). -->
+		<onNpcSeen>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onNpcSeen>
+		<onNpcTalk>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onNpcTalk>
+		<onNpcOffer>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+		</onNpcOffer>
+		<!-- NPC drill (bots level-cadence trigger): talk -> world offer
+		     accept -> hall board post -> board accept -> delivery. -->
+		<reqNpcDrill>
+			<Exposed> true </Exposed>
+		</reqNpcDrill>
+	</BaseMethods>
+</root>

@@ -2,8 +2,10 @@
 import KBEngine
 import time
 import cultivation
+import npcs
 from KBEDebug import *
 from DemoConsts import DEMO_ATTACK_RANGE, DEMO_AVATAR_DAMAGE, DEMO_ATTACK_COOLDOWN, DEMO_BOTS_MOVE_VELOCITY, DEMO_SPAWN_PROTECT_SECONDS
+from DemoConsts import NPC_TALK_RANGE, NPC_WALK_SPEED
 
 
 class Avatar(KBEngine.Entity):
@@ -93,6 +95,9 @@ class Avatar(KBEngine.Entity):
 		# First radar push on entry: the login order is onClientEnabled (base attaches the client first) -> this hook,
 		# at this point both the cell and the base client are available; bots has no target-seeking face, so the headless player can move toward a target as soon as it enters the world.
 		self.reqRadarPing()
+		# DEMO-GAME-035: same slot, NPC roster scan (relays every static
+		# Npc presence to the base -> client, the bots discovery face).
+		self.reqNpcScan()
 
 	def reqRadarPing(self):
 		"""
@@ -135,6 +140,127 @@ class Avatar(KBEngine.Entity):
 		except Exception as ex:
 			msg = "Avatar[%i] reqRadarPing EXC %r" % (self.id, ex)
 			evidenceLog(msg)
+
+	# ---- NPC interaction (NpcTalker.def, DEMO-GAME-035) ----
+
+	def reqNpcScan(self):
+		"""
+		KBEngine method.(NpcTalker.def CellMethods, first-entry NPC roster
+		scan) Relay every Npc presence in the cellapp to the base (the
+		kind string rides along); the base registers the roster and mirrors
+		the push to the client. Monster inherits this class via the
+		<Parent> chain -- blocked at the head, the reqRadarPing precedent.
+		"""
+		if getattr(self, "className", "") != "Avatar":
+			return
+		base = getattr(self, "base", None)
+		if base is None:
+			return
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") != "Npc":
+				continue
+			# relay the catalog KIND (world/hall), not the raw npcKind
+			# catalog id: the drill roster and the talk-flag match look
+			# up by class (npcs.NPC_WORLD / NPC_HALL).
+			catalogId = getattr(e, "npcKind", "")
+			entry = npcs.npc_def(catalogId)
+			kind = entry["kind"] if entry is not None else catalogId
+			base.onNpcSeen(e.id, kind)
+		msg = "Avatar[%i] NPC SCAN done (npcs=%i)" % (
+			self.id, sum(1 for e in KBEngine.entities.values()
+				if getattr(e, "className", "") == "Npc"),
+		)
+		evidenceLog(msg)
+
+	def _npcTarget(self, npcId):
+		"""Shared lookup: alive Npc entity in the same cellapp."""
+		npc = KBEngine.entities.get(npcId)
+		if npc is None or getattr(npc, "className", "") != "Npc":
+			return None
+		return npc
+
+	def _npcInRange(self, npc):
+		dx = self.position.x - npc.position.x
+		dy = self.position.y - npc.position.y
+		dz = self.position.z - npc.position.z
+		return (dx * dx + dy * dy + dz * dz) ** 0.5 <= NPC_TALK_RANGE
+
+	def reqTalkNpc(self, npcId):
+		"""
+		Exposed.(NpcTalker.def CellMethods, client-driven dialogue face;
+		bots carries the NPC entity id as the argument -- the reqAttack
+		shape, since the client cannot enumerate remote entities) NPC in
+		talk range -> forward to Npc.onTalk; out of range -> server-side
+		walk toward the NPC (retry lands on the next radar/drill tick).
+		"""
+		npc = self._npcTarget(npcId)
+		if npc is None:
+			return
+		if not self._npcInRange(npc):
+			msg = "Avatar[%i] NPC TALK npc=%i out-of-range -> walk (%.1f)" % (
+				self.id, npcId, NPC_TALK_RANGE,
+			)
+			evidenceLog(msg)
+			self.reqWalkToNpc(npcId)
+			return
+		npc.onTalk(self.id)
+
+	def reqTakeNpcOffer(self, npcId, defId):
+		"""
+		Exposed.(NpcTalker.def CellMethods, client-driven quest offer face)
+		Forward to Npc.onOfferRequest; the NPC judges the catalog and
+		replies onto onNpcOfferReply. Out of range walks first, same as
+		reqTalkNpc.
+		"""
+		npc = self._npcTarget(npcId)
+		if npc is None:
+			return
+		if not self._npcInRange(npc):
+			self.reqWalkToNpc(npcId)
+			return
+		npc.onOfferRequest(self.id, defId)
+
+	def reqWalkToNpc(self, npcId):
+		"""
+		KBEngine method.(NpcTalker.def CellMethods) Server-authoritative
+		walk toward the NPC (bots has no client-side movement -- the
+		client_lib timer face is dead in the bots process; same
+		moveToPoint face as the monster chase).
+		"""
+		npc = self._npcTarget(npcId)
+		if npc is None:
+			return
+		self.aiMoving = True
+		self.moveToPoint(
+			(npc.position.x, npc.position.y, npc.position.z),
+			NPC_WALK_SPEED, 0.0, None, True, False,
+		)
+		msg = "Avatar[%i] NPC WALK npc=%i to (%.1f,%.1f)" % (
+			self.id, npcId, npc.position.x, npc.position.z,
+		)
+		evidenceLog(msg)
+
+	def onNpcTalkReply(self, npcId, text):
+		"""
+		KBEngine method.(NpcTalker.def CellMethods, direct same-process
+		reply from Npc.onTalk) Relay through the base (cell-side
+		self.client is always None in the bots process -- the push chain
+		is cell -> base -> client).
+		"""
+		base = getattr(self, "base", None)
+		if base is not None:
+			base.onNpcTalk(npcId, text)
+
+	def onNpcOfferReply(self, npcId, defId, ok, reason):
+		"""
+		KBEngine method.(NpcTalker.def CellMethods, direct same-process
+		reply from Npc.onOfferRequest) Relay through the base; the base
+		settles world offers (direct accept) and hall offers (sect board
+		post).
+		"""
+		base = getattr(self, "base", None)
+		if base is not None:
+			base.onNpcOffer(npcId, defId, ok, reason)
 
 	def onQuestDeliver(self, gold, itemId, itemCount):
 		"""

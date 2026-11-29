@@ -18,6 +18,10 @@
 	     either). Without it monsters never stream into client views and the
 	     client cannot decode their 507 utype. -->
 	<Monster hasCell="true" hasClient="true"></Monster>
+	<!-- Npc (DEMO-GAME-035): cell-only static presence (dialogue +
+	     quest offers via the exposed cell face; spawned from the
+	     space spawn table). -->
+	<Npc hasCell="true" hasClient="true"></Npc>
 	<!-- Social / trade / mall / party (DEMO-GAME-046/047/049):
 	     transient base-only session + catalog entities. -->
 	<!-- Item (DEMO-GAME-014): persistent base-only item carrier

@@ -138,6 +138,14 @@ class Avatar(object):
 		"""Quest push (DEMO-GAME-034, QuestTaker.def): sect board change."""
 		pass
 
+	def onNpcSeen(self, a1, a2):
+		"""NPC presence push (DEMO-GAME-035, NpcTalker.def): entry scan relay."""
+		pass
+
+	def onNpcTalk(self, a1, a2):
+		"""NPC dialogue push (DEMO-GAME-035, NpcTalker.def): catalog text body."""
+		pass
+
 	def onSeizeResult(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs

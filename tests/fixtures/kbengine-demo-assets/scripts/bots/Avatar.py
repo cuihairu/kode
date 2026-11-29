@@ -137,6 +137,9 @@ class Avatar(KBEngine.Entity):
 			self.base.reqPractice()
 			if newLevel % 5 == 0:
 				self.base.reqQuestDrill()
+				# DEMO-GAME-035: same cadence, the NPC drill (talk ->
+				# world offer -> hall board post -> delivery).
+				self.base.reqNpcDrill()
 
 	def onRealmUp(self, realm):
 		"""
@@ -247,6 +250,23 @@ class Avatar(KBEngine.Entity):
 	def onQuestBoardUpdated(self, count):
 		"""Quest push (DEMO-GAME-034): sect board change broadcast."""
 		msg = f"bots Avatar[{self.id}] QUEST BOARD updated postings={count}"
+		evidenceLog(msg)
+
+	def onNpcSeen(self, npcId, kind):
+		"""NPC presence push (DEMO-GAME-035, NpcTalker face): fire the
+		exposed talk face once per seen NPC -- bots has no remote-entity
+		enumeration, so the base-side scan relay is the discovery face
+		and the own-cell exposed call (NPC id as the argument, the
+		reqAttack shape) is the interaction face."""
+		msg = f"bots Avatar[{self.id}] NPC SEEN npc={npcId} kind={kind}"
+		evidenceLog(msg)
+		if self.cell is not None:
+			self.cell.reqTalkNpc(npcId)
+
+	def onNpcTalk(self, npcId, text):
+		"""NPC dialogue push (DEMO-GAME-035): the catalog text body
+		relayed through the Avatar base (cell -> base -> client)."""
+		msg = f"bots Avatar[{self.id}] NPC TALK npc={npcId} text={text}"
 		evidenceLog(msg)
 
 	def onBodySeized(self, a1, a2):

@@ -23,6 +23,15 @@ TIMER_ID_SPAWN = 1
 TIMER_ID_TOPUP = 2
 SPAWN_TOPUP_SECS = 15.0
 
+# DEMO-GAME-035: static NPC presences (catalog key + spawn point). NPCs
+# are never destroyed, so they need no top-up slot -- one deferred spawn
+# pass alongside the monster table.
+NPC_SPAWNS = (
+    ("n-world-guide", (6.0, 0.0, 0.0)),
+    ("n-sect-hall", (-6.0, 0.0, 0.0)),
+)
+TIMER_ID_NPC_SPAWN = 3
+
 
 class Space(KBEngine.Entity):
 	def __init__(self):
@@ -32,8 +41,10 @@ class Space(KBEngine.Entity):
 		# → initializeScript → __init__), calling KBEngine.createEntity directly segfaults
 		# the cellapp (the EntityDef context state is corrupted by the nested creation); so spawning is deferred to onTimer.
 		self.monsterIds = []
+		self.npcIds = []
 		self.addTimer(0.1, 0, TIMER_ID_SPAWN)
 		self.addTimer(SPAWN_TOPUP_SECS, SPAWN_TOPUP_SECS, TIMER_ID_TOPUP)
+		self.addTimer(0.1, 0, TIMER_ID_NPC_SPAWN)
 		# Hot-reload receiver heartbeat: once all monsters are dead the cellapp has no Python activity and the main loop holds the GIL,
 		# starving the HTTP daemon thread; the persistent Space entity provides a periodic window (KodeHotReload contract)
 		KodeHotReload.ensure_heartbeat(self)
@@ -48,6 +59,9 @@ class Space(KBEngine.Entity):
 		if userArg == TIMER_ID_TOPUP:
 			self._topupMonsters()
 			return
+		if userArg == TIMER_ID_NPC_SPAWN:
+			self._spawnNpcs()
+			return
 		if userArg != TIMER_ID_SPAWN:
 			return
 		spawned = []
@@ -57,6 +71,21 @@ class Space(KBEngine.Entity):
 		self.monsterIds = spawned
 		INFO_MSG("Space cell[%i] spawn done: %s" % (self.id, spawned))
 		msg = "Space cell[%i] spawn done: %s (spaceID=%i)" % (self.id, spawned, self.spaceID)
+		evidenceLog(msg)
+
+	def _spawnNpcs(self):
+		"""Static NPC presences (DEMO-GAME-035): one deferred pass, npcKind
+		rides the cellData init dict (the createEntity property face)."""
+		spawned = []
+		for npcKind, offset in NPC_SPAWNS:
+			n = KBEngine.createEntity("Npc", self.spaceID, offset, (0.0, 0.0, 0.0),
+				{"npcKind": npcKind})
+			if n is not None:
+				spawned.append(n.id)
+			self.npcIds.append(n.id if n is not None else 0)
+		msg = "Space cell[%i] npc spawn done: %s (spaceID=%i)" % (
+			self.id, spawned, self.spaceID,
+		)
 		evidenceLog(msg)
 
 	def _topupMonsters(self):

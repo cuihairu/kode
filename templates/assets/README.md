@@ -140,6 +140,21 @@ base 实体没有独立 deleteFromDB 方法,真机第三轮抓到)。bots 在
 纯面钉死骑物品目标批)(evidence
 `docs/acceptance-evidence/evidence/DEMO-GAME-034-quests.json`)。
 
+DEMO-GAME-035 NPC 已落:`Npc` 实体(cell-only 静态驻留,不主动
+攻击、无定时器;`npcKind` STRING 目录键,Space 孵出
+n-world-guide/n-sect-hall 两尊)+ `NpcTalker` 接口(Avatar 第 19 个
+接口)。交互走 Exposed 方法面:客户端对远端 NPC 不可直呼(bots
+进程 cell 侧 client 恒 None),以自身 cell Exposed 方法带目标 id 为参
+(reqNpcScan 进场扫一遍、reqTalkNpc 对话、reqTakeNpcOffer 领赏、
+reqWalkToNpc 距离 5 外走近,速度 2)。纯规则面 `common/npcs.py`
+(目录/对话文本/领赏闸:unknown-npc→not-offered→unknown-quest→
+wrong-class 四级拒绝,由 `tests/python/test_npc_rules.py` 钉死)。
+世界任务直发(走普通 reqAcceptQuest 面,支线 q-side-breakthrough
+破境目标 2 次);宗门悬赏由堂官员贴榜(postNpcQuest,posterDbid=0
+表 NPC 代发,榜容/防重闸复用),成员照常从榜接——bots 5 级倍数
+触发 NPC 演练(reqNpcDrill:对话→领赏→接→做→交两腿各一遍)
+(evidence `docs/acceptance-evidence/evidence/DEMO-GAME-035-npc.json`)。
+
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
 (loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
@@ -239,6 +254,26 @@ three). Bots fire the acceptance drill at every level-5 multiple
 deliver); collect-goal delivery is not wired yet (denied
 collect-goal-not-wired, pure face pinned, rides the item-goal batch)
 (evidence `docs/acceptance-evidence/evidence/DEMO-GAME-034-quests.json`).
+
+DEMO-GAME-035 adds NPCs: the `Npc` entity (cell-only static presence,
+never attacks, no timers; STRING `npcKind` as the catalog key; the space
+spawns two — n-world-guide and n-sect-hall) plus the `NpcTalker`
+interface (Avatar's 19th). Interaction rides the Exposed method face: a
+bots client cannot call a remote entity directly (the cell-side client is
+always None in the bots process), so every interaction is an own-cell
+Exposed method carrying the target id as its argument (reqNpcScan sweeps
+the roster on space entry, reqTalkNpc talks, reqTakeNpcOffer takes a
+quest offer, reqWalkToNpc closes in from beyond range 5 at speed 2).
+The pure rule module `common/npcs.py` (catalog, dialogue text, offer
+gates in denial order unknown-npc → not-offered → unknown-quest →
+wrong-class, pinned by `tests/python/test_npc_rules.py`). World offers go
+straight to the normal accept face (side quest q-side-breakthrough,
+realm goal ×2); the hall official posts its bounty to the board
+(postNpcQuest, posterDbid=0 marks an NPC posting, board cap/dupe gates
+reused) and members take it from the board as usual — bots fire the NPC
+drill at every level-5 multiple (reqNpcDrill: talk → offer → accept →
+do → deliver on both legs)
+(evidence `docs/acceptance-evidence/evidence/DEMO-GAME-035-npc.json`).
 
 ## kode 走查入口 / Walking the tree with kode
 

@@ -1,0 +1,33 @@
+<root>
+	<!-- Npc (DEMO-GAME-035): cell-only static presence entity, spawned
+	     from the space spawn table, never attacks (no AI timers, no
+	     combat face). Interaction rides the exposed cell methods
+	     declared here; the quest/dialogue logic lives in
+	     common/npcs.py (pure rules) and replies onto the caller's
+	     Avatar cell (NpcTalker.def), which relays through the Avatar
+	     base to the client. -->
+	<Properties>
+		<!-- kind doubles as the common/npcs.py catalog key; CELL_AND_OTHER_CLIENTS
+		     is the 029 view-gate ruling (a client face alone does not open
+		     the view, and without it the entity never streams into client
+		     AOI views). -->
+		<npcKind>
+			<Type> STRING </Type>
+			<Flags> CELL_AND_OTHER_CLIENTS </Flags>
+		</npcKind>
+	</Properties>
+
+	<CellMethods>
+		<!-- callerId is the Avatar cell entity id (the cellapp scan face
+		     passes it in; replies go back via direct same-process cell
+		     calls, the established receiveDamage pattern). -->
+		<onTalk>
+			<Arg> UINT32 </Arg>
+		</onTalk>
+		<onOfferRequest>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onOfferRequest>
+	</CellMethods>
+
+</root>
