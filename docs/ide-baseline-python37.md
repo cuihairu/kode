@@ -75,6 +75,53 @@ need VS Code APIs newer than 1.82 must not be used unguarded — raising
 If a feature truly requires a newer API, gate it at runtime (`vscode.version`
 / API presence check) instead of moving the manifest floor.
 
+## Feature surface above the 1.82 floor
+
+Verified 2026-11-29. "First stable version" = first appearance of the symbol in
+`@types/vscode` type definitions (npm d.ts sweep 1.83→1.106), cross-checked
+against the local 1.82 baseline (`node_modules/@types/vscode`); a symbol
+already present in 1.82 is excluded. Pure host-UI milestones (Copilot UI and
+similar) are intentionally not listed — no first-release evidence was checked
+for them.
+
+### Extension APIs above the floor
+
+| API (stable) | First stable | Our face | Our status |
+| --- | --- | --- | --- |
+| `window.createChatParticipant` (chat participants) | 1.90 | none | not wired; gate same way when needed |
+| `lm.selectChatModels` (Language Model chat) | 1.90 | `src/ai/aiClient.ts` | **feature-detect in place** (`listLanguageModels` returns `[]` on old hosts, aiClient.ts:88-99) |
+| `TestCoverage` / `FileCoverage` (Test Explorer coverage) | 1.92 | test/coverage faces | not wired |
+| Terminal `shellIntegration` API | 1.93 | console / REPL faces (python-ext Smart Send 2024.4+ depends on the host's shell integration) | not wired |
+| `lm.registerTool` (Language Model Tools) | 1.95 | AI tool faces | not wired |
+| `lm.registerMcpServerDefinitionProvider` + `McpStdioServerDefinition` (native MCP) | 1.101 | `src/kodeMcpHost.ts` | **feature-detect in place** (local minimal type shape + `typeof` probe, kodeMcpHost.ts:16-46; old hosts silently keep the built-in MCP toggle) |
+| secondary sidebar view container (manifest face) | 1.106 | `src/diagnosticsSidebar.ts` | **`vscode.version` gate in place** (diagnosticsSidebar.ts:8-13) |
+| `workspace.findFiles2` | still proposed through 1.101 | file scanning | stable surface unusable at any floor we support — stay on `workspace.findFiles` |
+
+Pattern for every future face above 1.82: local minimal type shape + runtime
+`typeof`/`vscode.version` probe + honest fallback on old hosts (the three
+wired examples above are the templates). Never move `engines.vscode` for a
+feature — that would exclude the pinned 3.7 acceptance baseline.
+
+### What the pinned plugin stack does not get
+
+- ms-python.python >2023.16: the 3.7 drop itself (2023.18), isort removal
+  (2023.20), REPL Smart Shift+Enter (2023.20), create-env inside
+  select-interpreter (2024.0), Smart Send GA + Hatch/`.python-version` support
+  (2024.4), the debugpy extension split (2024.3+; ms-python.debugpy is off the
+  3.7 face anyway), and later environment-manager work (pixi/conda/hatch).
+  Interpreter-path picking covers most of the env-manager delta manually.
+- ms-python.vscode-pylance >2023.10.20: ongoing analysis improvements and
+  Copilot-context integration. Soft loss: pylance's analysis target is
+  independent of the interpreter pin. On VS Code ≥1.107 a modern pylance can
+  be floated (its engine floor is `^1.107`; `extensionDependencies` on
+  ms-python.python is unversioned, so it does not drag the pinned python-ext
+  forward). The pylance pin only binds on the 1.82 acceptance baseline, where
+  the python-ext `extensionPack` pulls the last pylance whose engine accepts
+  1.82.
+- debugpy (library) >1.7.0: the 1.8.x line is actively maintained (1.8.22,
+  2026-09; newer interpreter and architecture support, PEP 768 remote attach)
+  but cannot target Python 3.7 by design.
+
 ## Verified scope (honest boundary)
 
 - Verified: extension engine ranges (from VSIX manifests), 3.7 support drop
