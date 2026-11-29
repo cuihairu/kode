@@ -24,6 +24,7 @@
 		<interface> SectMember </interface>
 		<interface> QuestTaker </interface>
 		<interface> NpcTalker </interface>
+		<interface> ArenaGoer </interface>
 		<interface> Trader </interface>
 		<interface> Partier </interface>
 		<interface> Shopper </interface>
@@ -45,6 +46,24 @@
 			<Index> INDEX </Index>
 			<DatabaseLength> 64 </DatabaseLength>
 		</name>
+		<!-- DEMO-GAME-036 cross-server custody mailbox (tbl_Avatar
+		     sm_arenaState): the arena group picks PENDING rows up via
+		     createEntityFromDBID, the home account reloads only
+		     RETURNED rows; values pinned in common/arena.py. -->
+		<arenaState>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</arenaState>
+		<!-- Arena round wins (BASE_AND_CLIENT so the home reload push
+		     carries the result to the client face). -->
+		<arenaWins>
+			<Type> UINT32 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</arenaWins>
 	</Properties>
 
 	<!-- Component declarations: the engine loadComponents mounts these

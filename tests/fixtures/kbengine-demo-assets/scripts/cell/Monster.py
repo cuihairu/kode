@@ -85,6 +85,9 @@ class Monster(Avatar):
 				# DEMO-GAME-034 quest hook: kill-goal Task instances on the
 				# base side advance by one per kill.
 				killer.base.questAddKill()
+				# DEMO-GAME-036 arena hook: settles a custodied entrant's
+				# round (arenaState gate inside; no-op otherwise).
+				killer.base.onArenaKill()
 				msg = "Monster[%i] KILLED by Avatar[%i] reward gold+=%i exp+=%i" % (
 					self.id, attackerId, DEMO_GOLD_PER_KILL, DEMO_XP_PER_KILL,
 				)

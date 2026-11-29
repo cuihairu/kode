@@ -19,6 +19,13 @@ class Space(KBEngine.Entity):
 		INFO_MSG("Space[%i].onGetCell: space established (index=%s)" % (self.id, getattr(self, "spaceIndex", 0)))
 		msg = "Space[%i].onGetCell: space established (index=%s)" % (self.id, getattr(self, "spaceIndex", 0))
 		evidenceLog(msg)
+		# DEMO-GAME-036: arena spaces (spaceKind=2) swap the world spawn
+		# roster for the boss table. The call must land before the cell's
+		# deferred spawn timer (0.1s) reads the flag.
+		if getattr(self, "spaceKind", 0) == 2 and self.cell is not None:
+			self.cell.setupArena()
+			msg = f"Space[{self.id}].onGetCell: arena kind -> cell setupArena"
+			evidenceLog(msg)
 
 	def onLoseCell(self):
 		"""

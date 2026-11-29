@@ -1,0 +1,19 @@
+<root>
+	<!-- ArenaMgr (DEMO-GAME-036): the arena service group's referee.
+	     Base-only, created by kbemain.onBaseAppReady ONLY on the arena
+	     group (KBE_DEMO_GROUP=arena). Polls tbl_Avatar for PENDING
+	     entrants through executeRawDatabaseCommand, loads them via
+	     createEntityFromDBID (the engine kbe_entitylog serverGroupID
+	     arbitration is the actual cross-server lock), drops them into
+	     the arena space against the boss, and force-returns stragglers
+	     after the failsafe deadline. -->
+	<Properties>
+		<!-- live entrants currently in the arena round (BASE bookkeeping;
+		     the truth table is tbl_Avatar.sm_arenaState). -->
+		<liveEntrants>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+		</liveEntrants>
+	</Properties>
+</root>

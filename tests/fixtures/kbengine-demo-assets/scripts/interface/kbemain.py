@@ -42,7 +42,10 @@ def onInterfaceAppReady():
 	 (os.getenv("KBE_BOOTIDX_GROUP"), os.getenv("KBE_BOOTIDX_GLOBAL")))
 
 	#KBEngine.addTimer(0.01, 1.0, onTick)
-	g_poller.start("localhost", 30040)
+	# Poller port is env-tunable (DEMO-GAME-036): two service groups on
+	# one host each run an interfaces process, so the arena group shifts
+	# its poll port out of the home group's way.
+	g_poller.start("localhost", int(os.environ.get("KBE_DEMO_INTERFACES_POLL_PORT", "30040")))
 
 def onTick(timerID):
 	"""

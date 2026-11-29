@@ -15,6 +15,7 @@ from DemoConsts import DEMO_BAG_CAPACITY, DEMO_LEVEL_UP_STEP, DEMO_RESPAWN_DELAY
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
 from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
 import npcs
+import arena
 from Spaces import spaceByIndex
 
 TIMER_RESPAWN = 1
@@ -146,9 +147,13 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg != TIMER_RESPAWN:
 			return
-		msg = "Avatar[%i] RESPAWN -> enterSpace(%i) (fresh cell, full hp)" % (self.id, DEMO_SPACE_INDEX)
+		# DEMO-GAME-036: arena entrants respawn inside the arena space --
+		# respawning into the home world space would leak the custodied
+		# avatar out of the round (its base lives on the arena group now).
+		target = arena.ARENA_SPACE_INDEX if self.arenaState == arena.ARENA_STATE_ACTIVE else DEMO_SPACE_INDEX
+		msg = "Avatar[%i] RESPAWN -> enterSpace(%i) (fresh cell, full hp)" % (self.id, target)
 		evidenceLog(msg)
-		self.enterSpace(DEMO_SPACE_INDEX)
+		self.enterSpace(target)
 
 	def _flushPendingFormations(self):
 		"""Deferred placement queue (Space spawn convention: cell creation is never
@@ -915,6 +920,122 @@ class Avatar(KBEngine.Proxy):
 			f"world={self._npcWorldDone} hall={self._npcHallDone}")
 		evidenceLog(msg)
 
+	# ---- cross-server arena (ArenaGoer.def, DEMO-GAME-036) ----
+
+	def reqArenaEnter(self):
+		"""
+		Exposed. (ArenaGoer.def BaseMethods, DEMO-GAME-036 cross-server round)
+		Gate (common/arena.can_enter) -> persist arenaState=PENDING ->
+		destroy the base: the tbl_Avatar row stays (custody free) with the
+		mailbox set; the arena service group's referee picks the row up and
+		loads this avatar via createEntityFromDBID (the engine
+		kbe_entitylog serverGroupID arbitration is the actual cross-server
+		lock). The home account custodian reloads the avatar once the
+		round lands RETURNED.
+		"""
+		if not arena.can_enter(self.level, self.arenaState):
+			msg = (f"Avatar[{self.id}] reqArenaEnter DENY level={self.level} "
+				   f"state={self.arenaState}")
+			evidenceLog(msg)
+			return
+		# The client entity would die together with this base entity at
+		# destroy (and Account.onClientDeath would then destroy the
+		# custodian account itself, killing the homecoming poll). Park
+		# the client on the owner account instead: the login session
+		# survives the custody transfer and the homecoming re-attaches it
+		# (engine-native cross-server shape: the client rides its own
+		# group's account while the avatar fights on the other group).
+		acct = self._findOwnerAccount()
+		if acct is not None and self.client is not None:
+			self.giveClientTo(acct)
+			msg = (f"Avatar[{self.id}] ARENA CLIENT PARKED -> Account[{acct.id}] "
+				   f"(session survives the custody transfer)")
+			evidenceLog(msg)
+		self.arenaState = arena.ARENA_STATE_PENDING
+		msg = (f"Avatar[{self.id}] ARENA ENTER dbid={self.databaseID} "
+			   f"-> state=PENDING, persist then destroy (custody released "
+			   f"for the arena group)")
+		evidenceLog(msg)
+		self.writeToDB(self._onArenaPersisted)
+
+	def _onArenaCustodyPersisted(self, success, entityRef):
+		"""
+		writeToDB completion for the custody lock write (ArenaMgr persists
+		the entrant ACTIVE with shouldAutoLoad=1): a shouldAutoLoad write
+		carries writeEntityLog on the dbmgr side, so it (re-)registers the
+		kbe_entitylog row under THIS group's uid -- that row is exactly
+		the engine arbitration lock the home custodian's probe must hit.
+		"""
+		msg = (f"Avatar[{self.id}] ARENA CUSTODY LOCK persisted "
+			   f"success={success} state={self.arenaState}")
+		evidenceLog(msg)
+
+	def _findOwnerAccount(self):
+		"""The Account proxy owning this avatar (roster dbid match)."""
+		dbid = self.databaseID
+		for e in KBEngine.entities.values():
+			if (getattr(e, "className", "") == "Account"
+					and not e.isDestroyed
+					and any(entry.get("dbid") == dbid
+							for entry in getattr(e, "avatars", []))):
+				return e
+		return None
+
+	def _onArenaPersisted(self, success, entityRef):
+		"""
+		writeToDB completion (engine marshals (success, entity),
+		baseapp/entity.cpp onWriteToDBCallback). Destroy only after the
+		write lands so the mailbox row is guaranteed on disk before the
+		custody frees.
+		"""
+		if not success:
+			ERROR_MSG(f"Avatar[{self.id}] arena persist FAILED: staying alive")
+			return
+		msg = (f"Avatar[{self.id}] ARENA PERSISTED state={self.arenaState} "
+			   f"-> destroy (offline; arena group may load the dbid)")
+		evidenceLog(msg)
+		# The engine refuses a base destroy while the cell lives ("has
+		# cell, please destroyCellEntity() first") -- drop the cell and
+		# let onLoseCell finish the entity (client is already parked on
+		# the account, so onLoseCell destroys unconditionally here).
+		self._arenaDestroyPending = True
+		if self.cell is not None:
+			self.destroyCellEntity()
+			return
+		self.destroy()
+
+	def onArenaKill(self):
+		"""
+		KBEngine method. (ArenaGoer.def BaseMethods; cell/Monster.py kill
+		settlement calls killer.base.onArenaKill on every Avatar kill)
+		While the entrant is custodied in the arena space this settles the
+		round: wins+1 / RETURNED / persist / destroy; the home account
+		custodian then reloads the avatar. Kills outside the arena round
+		(state gate) are honest no-ops.
+		"""
+		if self.arenaState != arena.ARENA_STATE_ACTIVE:
+			return
+		if not getattr(self, "_arenaInArena", False):
+			return
+		self.arenaWins += 1
+		self.arenaState = arena.ARENA_STATE_RETURNED
+		self._arenaInArena = False
+		mgr = self._findArenaMgr()
+		if mgr is not None:
+			mgr.entrantReturned(self.databaseID)
+		msg = (f"Avatar[{self.id}] ARENA ROUND WON wins={self.arenaWins} "
+			   f"-> RETURNED, persist then destroy (home custodian reloads)")
+		evidenceLog(msg)
+		self.writeToDB(self._onArenaPersisted)
+
+	def _findArenaMgr(self):
+		"""Base entities of this baseapp process are enumerable; the
+		referee is a singleton created by kbemain.onBaseAppReady."""
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") == "ArenaMgr":
+				return e
+		return None
+
 	def cellAddExperience(self, xp):
 		"""
 		KBEngine method. (Avatar.def BaseMethods, cell-side kill settlement callback)
@@ -930,6 +1051,12 @@ class Avatar(KBEngine.Proxy):
 			evidenceLog(msg)
 			if self.client is not None:
 				self.client.onLevelUp(newLevel)
+			# DEMO-GAME-036: single-shot cross-server arena drill, fired
+			# base-side (no client dependency). The round tears the avatar
+			# down -- custody moves to the arena group -- so it must fire
+			# after the client notification and only from the gate.
+			if arena.can_enter(self.level, self.arenaState):
+				self.reqArenaEnter()
 
 	def onGetCell(self):
 		"""
@@ -942,10 +1069,13 @@ class Avatar(KBEngine.Proxy):
 		"""
 		KBEngine method.
 		The cell part was lost: if the client is gone, destroy the entity itself
-		(onClientDeath destroys only the cell, then finishes here).
+		(onClientDeath destroys only the cell, then finishes here). The
+		arena persist path (DEMO-GAME-036) sets _arenaDestroyPending and
+		ends here even with a client still attached (defensive; the
+		client is normally parked on the account before this fires).
 		"""
 		DEBUG_MSG("Avatar[%i].onLoseCell" % self.id)
-		if self.client is None:
+		if self.client is None or getattr(self, "_arenaDestroyPending", False):
 			self.destroy()
 
 	def onClientEnabled(self):
@@ -970,6 +1100,17 @@ class Avatar(KBEngine.Proxy):
 		evidenceLog(msg)
 		if self.client is not None:
 			self.client.onMonsterNear(x, z, attackerId)
+		# DEMO-GAME-036: an arena entrant has no client here (it stayed on
+		# the home group), so the base drives the boss fight itself: walk
+		# toward the boss and swing -- reqAttack re-checks range and
+		# cooldown, out-of-range swings are honest no-ops, the next radar
+		# sweep retries closer.
+		if self.arenaState == arena.ARENA_STATE_ACTIVE and getattr(self, "_arenaInArena", False):
+			if self.cell is not None:
+				# reqGoto is zero-arg: reqRadarPing just stamped aiTargetId,
+				# the cell walks toward it server-authoritatively.
+				self.cell.reqGoto()
+				self.cell.reqAttack(attackerId)
 
 	def onClientDeath(self):
 		"""

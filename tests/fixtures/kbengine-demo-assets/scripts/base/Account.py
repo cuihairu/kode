@@ -3,12 +3,20 @@ import random
 
 import KBEngine
 import cultivation
+import arena
 from KBEDebug import *
 from Avatar import DEMO_SPACE_INDEX
+
+# DEMO-GAME-036: home-side arena custodian poll timer slot
+TIMER_ARENA = 1
 
 class Account(KBEngine.Proxy):
 	def __init__(self):
 		KBEngine.Proxy.__init__(self)
+		# arena custodian bookkeeping (see armArenaCustodian)
+		self._arenaDbid = 0
+		self._arenaProbed = False
+		self._arenaTimer = None
 
 	def onTimer(self, id, userArg):
 		"""
@@ -17,6 +25,9 @@ class Account(KBEngine.Proxy):
 		@param id      : the id returned by addTimer
 		@param userArg : the user data passed to addTimer
 		"""
+		if userArg == TIMER_ARENA:
+			self._arenaPoll()
+			return
 		DEBUG_MSG(id, userArg)
 
 	def onClientEnabled(self):
@@ -43,6 +54,15 @@ class Account(KBEngine.Proxy):
 		The client-side counterpart entity was destroyed.
 		"""
 		DEBUG_MSG(f"Account[{self.id}].onClientDeath:")
+		# DEMO-GAME-036: while an arena round is in flight this account
+		# is the home-side custodian -- it must survive client loss and
+		# keep polling so the avatar can come home (the client normally
+		# parks here through the round; this covers abnormal loss).
+		if self._arenaDbid:
+			msg = (f"Account[{self.id}] client lost while arena round in "
+				   f"flight (dbid={self._arenaDbid}) -- custodian stays armed")
+			evidenceLog(msg)
+			return
 		self.destroy()
 
 	def reqCreateAvatar(self, name, race):
@@ -91,6 +111,101 @@ class Account(KBEngine.Proxy):
 		self.writeToDB()
 		msg = f"Account[{self.id}] AVATAR ROSTER REGISTERED name={avatar.name} dbid={avatar.databaseID}"
 		evidenceLog(msg)
+		self.armArenaCustodian(avatar.databaseID)
+
+	# ---- arena custodian (DEMO-GAME-036, ArenaGoer round trip) ----
+
+	def armArenaCustodian(self, dbid):
+		"""Watch the avatar row while the cross-server round is in
+		flight. The poll no-ops while the avatar entity lives here; once
+		it departs (arena custody), a one-shot probe load records the
+		engine arbitration DENY, and on RETURNED the avatar is reloaded
+		home with the round result."""
+		if not dbid or self._arenaDbid == dbid:
+			return
+		self._arenaDbid = dbid
+		self._arenaProbed = False
+		if self._arenaTimer is None:
+			self._arenaTimer = self.addTimer(arena.ARENA_POLL_SECS, arena.ARENA_POLL_SECS, TIMER_ARENA)
+		msg = f"Account[{self.id}] ARENA CUSTODIAN armed dbid={dbid}"
+		evidenceLog(msg)
+
+	def _arenaPoll(self):
+		if not self._arenaDbid:
+			return
+		# local presence wins: while the avatar entity lives here the
+		# round has not started (pre-arena session).
+		for e in KBEngine.entities.values():
+			if (getattr(e, "className", "") == "Avatar"
+					and not e.isDestroyed and e.databaseID == self._arenaDbid):
+				return
+		sql = "SELECT sm_arenaState FROM tbl_Avatar WHERE id=%i" % self._arenaDbid
+		KBEngine.executeRawDatabaseCommand(sql, self._onArenaStateRow)
+
+	def _onArenaStateRow(self, result, affectedRows, insertId, errorMsg):
+		"""executeRawDatabaseCommand callback (baseapp.cpp:3470 marshals
+		(result, affectedRows, insertId, errorMsg)); cells are bytes."""
+		if self._arenaDbid == 0 or result is None or not result:
+			return
+		state = int(result[0][0] or 0)
+		if state == arena.ARENA_STATE_ACTIVE and not self._arenaProbed:
+			# one-shot arbitration probe: the arena group holds the dbid,
+			# the engine must refuse this home load (kbe_entitylog
+			# serverGroupID check, dbmgr/dbtasks.cpp DBTaskLookUpEntityByDBID).
+			self._arenaProbed = True
+			msg = (f"Account[{self.id}] ARENA PROBE dbid={self._arenaDbid} "
+				   f"state=ACTIVE -> expect arbitration DENY")
+			evidenceLog(msg)
+			KBEngine.createEntityFromDBID("Avatar", self._arenaDbid, self._onArenaProbe)
+			return
+		if arena.home_may_load(state):
+			msg = (f"Account[{self.id}] ARENA RETURN dbid={self._arenaDbid} "
+				   f"state=RETURNED -> reload home")
+			evidenceLog(msg)
+			KBEngine.createEntityFromDBID("Avatar", self._arenaDbid, self._onArenaReload)
+
+	def _onArenaProbe(self, baseRef, dbid, wasActive):
+		if baseRef is None:
+			msg = (f"Account[{self.id}] ARENA CUSTODY DENIED dbid={dbid} "
+				   f"(online at another server group -- entitylog arbitration)")
+			evidenceLog(msg)
+			return
+		# ACTIVE implies custody elsewhere, so a successful probe is an
+		# anomaly (arena group died mid-round without settling): close the
+		# round here -- RETURNED + persist -- so the row cannot wedge the
+		# single-shot gate on later boots, then hand the avatar over.
+		msg = f"Account[{self.id}] ARENA PROBE unexpectedly loaded dbid={dbid} -> close as RETURNED"
+		evidenceLog(msg)
+		baseRef.arenaState = arena.ARENA_STATE_RETURNED
+		baseRef._arenaInArena = False
+		baseRef.writeToDB()
+		self._handoverHome(baseRef)
+		self._arenaDbid = 0
+		if self._arenaTimer is not None:
+			self.delTimer(self._arenaTimer)
+			self._arenaTimer = None
+
+	def _onArenaReload(self, baseRef, dbid, wasActive):
+		if baseRef is None:
+			ERROR_MSG(f"Account[{self.id}] arena reload failed dbid={dbid}")
+			msg = f"Account[{self.id}] ARENA RELOAD dbid={dbid} FAILED"
+			evidenceLog(msg)
+			return
+		msg = (f"Account[{self.id}] ARENA HOMECOMING dbid={dbid} "
+			   f"name={baseRef.name} wins={baseRef.arenaWins} "
+			   f"state={baseRef.arenaState}")
+		evidenceLog(msg)
+		self._handoverHome(baseRef)
+		self._arenaDbid = 0
+		if self._arenaTimer is not None:
+			self.delTimer(self._arenaTimer)
+			self._arenaTimer = None
+
+	def _handoverHome(self, avatar):
+		"""DEMO-GAME-029 ordering: client first, cell second."""
+		self.giveClientTo(avatar)
+		if avatar.cell is None and not avatar.isDestroyed:
+			avatar.enterSpace(DEMO_SPACE_INDEX)
 
 	def reqSelectAvatar(self, name):
 		"""

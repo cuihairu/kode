@@ -16,6 +16,14 @@ def onBaseAppReady(isBootstrap):
 	# Mini ARPG: create the space manager as soon as the baseapp is ready (it creates a Space per space index)
 	KBEngine.createEntityLocally("Spaces", {})
 
+	# DEMO-GAME-036: the cross-server arena referee lives only on the
+	# arena service group (run-demo-engine.sh exports KBE_DEMO_GROUP=2
+	# there, "arena" accepted as the mnemonic alias); home groups never
+	# spawn it.
+	if os.environ.get("KBE_DEMO_GROUP") in ("arena", "2"):
+		KBEngine.createEntityLocally("ArenaMgr", {})
+		INFO_MSG("onBaseAppReady: arena group -> ArenaMgr created")
+
 def onReadyForLogin(isBootstrap):
 	"""
 	KBEngine method.

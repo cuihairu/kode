@@ -1,0 +1,24 @@
+<root>
+	<!-- Arena module face (DEMO-GAME-036): the cross-server round trip.
+	     reqArenaEnter persists arenaState=PENDING then destroys the base
+	     (custody released; the row stays) so the arena service group can
+	     load the avatar through createEntityFromDBID -- the engine
+	     kbe_entitylog serverGroupID arbitration keeps the same dbid
+	     online on exactly one group. onArenaKill is the cell kill hook
+	     (cell/Monster.py) that settles the round: wins++ / RETURNED /
+	     persist / destroy, after which the home account's custodian poll
+	     reloads the avatar. Split out of Avatar.def by the module split;
+	     merged back by the engine (entitydef.cpp loadInterfaces). -->
+	<BaseMethods>
+		<!-- Entry (exposed: the honest game face; the bots drill fires it
+		     base-side from the level-up hook). Gated by
+		     common/arena.can_enter, then persist + destroy. -->
+		<reqArenaEnter>
+			<Exposed> true </Exposed>
+		</reqArenaEnter>
+		<!-- Cell kill hook: the arena (or any) Monster death settlement
+		     calls killer.base.onArenaKill; the arenaState gate decides
+		     whether this settles an arena round. -->
+		<onArenaKill/>
+	</BaseMethods>
+</root>

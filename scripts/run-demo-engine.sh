@@ -1,5 +1,5 @@
 #!/bin/sh
-# 迷你 ARPG demo 真引擎起服验证(DEMO-GAME-001..005)。
+# Mini ARPG demo real-engine acceptance (DEMO-GAME-001..005, 036 dual service groups).
 #
 # 纪律:不直跑仓库夹具——先把 tests/fixtures/kbengine-demo-assets 复制到独立运行
 # 目录,再对 res/server/kbengine.xml 做数据库/网卡覆盖,引擎从运行目录起服。
@@ -10,16 +10,26 @@
 #   scripts/run-demo-engine.sh stop               # 杀掉本脚本起的全部引擎进程
 #   scripts/run-demo-engine.sh clean              # stop + 删运行目录
 #
+# Cross-server arena (DEMO-GAME-036): KBE_DEMO_GROUP=2 starts the second group.
+#   1) scripts/run-demo-engine.sh start            # group 1 (home) first, creates DB/tables
+#   2) scripts/run-demo-engine.sh bots
+#   3) KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh start   # group 2 (arena), shared DB, no reset
+#   4) KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh bots
+#   group 2: uid=UUID=1002; cid remapped into the 9-space (disjoint from group 1);
+#   -arena run dir; client ports shifted by +100; no second machine (per-host singleton);
+#   no DB reset (shared kode_demo; only group 1 stop+reset clears it).
+#
 # 环境变量:
 #   KBE_ROOT        引擎仓根(默认 ~/workspaces/kbengine;二进制在 kbe/bin/server)
 #   KBE_DEMO_ASSETS 资产源目录(默认仓库夹具;DEMO-GAME-006 起可指
 #                   templates/assets 验证脚手架模板,布局同构)
-#   KBE_DEMO_RUN    运行目录(默认 ~/.cache/kode-demo-engine-run)
+#   KBE_DEMO_RUN    run dir (default ~/.cache/kode-demo-engine-run; group 2 adds -arena)
 #   KBE_DEMO_DB     MySQL host (default 127.0.0.1:3306, db kode_demo)
 #   KBE_DEMO_NIC    engine internalInterface (default: first global LAN address, or set explicitly)
-#   KBE_DEMO_DB_RESET  start 前重建干净库(默认 1;=0 跳过,诊断脏库残留用)
+#   KBE_DEMO_DB_RESET  rebuild a clean DB before start (default 1; =0 skips; group 2 always skips)
 #   KBE_DEMO_MYSQL_BIN mysql 客户端(默认 mysql)
 #   KBE_DEMO_DB_USER  数据库账号(默认 root;本地库用 kbe 时设 kbe)
+#   KBE_DEMO_GROUP  service group (default 1=home; 2=cross-server arena)
 #
 # 验收锚(起服后 grep 运行目录 logs/):
 #   "Spaces[?] created"                Spaces 空间管理器建立
@@ -27,12 +37,15 @@
 #   "Space cell[?].onGetCell" 或 "space established"  cell 空间就绪
 #   "spawn done: [id, id, id]"         刷怪表生成 3 只 Monster
 #   "Avatar[?].onEnterSpace"           角色进世界(bots 登录建角后)
+#   group 2 anchors: "ArenaMgr[?] created" / "setupArena" / "PICKUP dbid=" / "ENTRANT"
 set -eu
 
 REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 FIXTURE=${KBE_DEMO_ASSETS:-"$REPO_ROOT/tests/fixtures/kbengine-demo-assets"}
 KBE_ROOT=${KBE_ROOT:-"$HOME/workspaces/kbengine"}
+GROUP=${KBE_DEMO_GROUP:-1}
 RUN_DIR=${KBE_DEMO_RUN:-"$HOME/.cache/kode-demo-engine-run"}
+[ "$GROUP" = "2" ] && RUN_DIR="$RUN_DIR-arena"
 DB_HOST_PORT=${KBE_DEMO_DB:-127.0.0.1:3306}
 DB_NAME=kode_demo
 DB_USER=${KBE_DEMO_DB_USER:-root}
@@ -40,6 +53,17 @@ DB_PASS=${KBE_DEMO_DB_PASS:-kbengine_root_pw_2026}
 
 DB_HOST=${DB_HOST_PORT%%:*}
 DB_PORT=${DB_HOST_PORT##*:}
+
+# group2 (arena) component-id transform. group1 cids differ per component
+# type ONLY in the first digit (1..8) with a uniform "1" in second place;
+# swapping the first digit to a bare 9 would collapse every type onto one
+# id. Keep the type digit: "9" + <type digit> + tail (drop the uniform
+# second char to stay 19 digits) -> every id distinct within group2 and
+# disjoint from group1 (which never starts with 9).
+cid_arena() {
+	c=$1
+	printf '9%s%s\n' "${c%"${c#?}"}" "${c#??}"
+}
 
 detect_nic() {
 	if [ -n "${KBE_DEMO_NIC:-}" ]; then printf '%s\n' "$KBE_DEMO_NIC"; return; fi
@@ -53,6 +77,22 @@ detect_nic() {
 
 write_kbengine_xml() {
 	nic=$1
+	# group2 client-port shift: the two groups share the host, so the
+	# arena side moves every client-facing port +100 to stay bindable.
+	# Empty for group1; injected right after each </internalInterface>
+	# (inside the app element, never inside internalInterface itself).
+	LOGINAPP_PORTS=""
+	BASEAPP_PORTS=""
+	CELL_TELNET_PORT=33301
+	BASE_TELNET_PORT=33300
+	INTERFACES_PORTS=""
+	if [ "$GROUP" = "2" ]; then
+		LOGINAPP_PORTS='<externalTcpPorts_min> 20113 </externalTcpPorts_min><externalTcpPorts_max> 0 </externalTcpPorts_max><http_cbport> 21113 </http_cbport>'
+		BASEAPP_PORTS='<externalTcpPorts_min> 20115 </externalTcpPorts_min><externalTcpPorts_max> 20119 </externalTcpPorts_max><externalUdpPorts_min> 20105 </externalUdpPorts_min><externalUdpPorts_max> 20109 </externalUdpPorts_max>'
+		CELL_TELNET_PORT=33401
+		BASE_TELNET_PORT=33400
+		INTERFACES_PORTS='<port_min> 30198 </port_min><port_max> 30199 </port_max>'
+	fi
 	cat > "$RUN_DIR/res/server/kbengine.xml" <<EOF
 <root>
 	<trace_packet><debug_type> 0 </debug_type></trace_packet>
@@ -72,24 +112,29 @@ write_kbengine_xml() {
 				<databaseName> $DB_NAME </databaseName>
 			</default>
 		</databaseInterfaces>
+		<!-- DEMO-GAME-036: both groups set shareDB so the cross-group
+		     entity custody arbitration (kbe_serverlog/kbe_entitylog +
+		     serverGroupID) is active; the boot gate refuses a mixed
+		     setting, so this face must always stay symmetric. -->
+		<shareDB> true </shareDB>
 	</dbmgr>
 	<machine><internalInterface> $nic </internalInterface></machine>
 	<logger><internalInterface> $nic </internalInterface></logger>
-	<interfaces><internalInterface> $nic </internalInterface></interfaces>
+	<interfaces><internalInterface> $nic </internalInterface>$INTERFACES_PORTS</interfaces>
 	<baseappmgr><internalInterface> $nic </internalInterface></baseappmgr>
 	<cellappmgr><internalInterface> $nic </internalInterface></cellappmgr>
 	<cellapp><internalInterface> $nic </internalInterface>
 		<telnet_service>
-			<port> 33301 </port>
+			<port> $CELL_TELNET_PORT </port>
 			<password> kbe-demo-cell </password>
 			<default_layer> python </default_layer>
 		</telnet_service>
 	</cellapp>
-	<loginapp><internalInterface> $nic </internalInterface></loginapp>
+	<loginapp><internalInterface> $nic </internalInterface>$LOGINAPP_PORTS</loginapp>
 	<bots><internalInterface> $nic </internalInterface></bots>
-	<baseapp><backupPeriod> 500 </backupPeriod><internalInterface> $nic </internalInterface>
+	<baseapp><backupPeriod> 500 </backupPeriod><internalInterface> $nic </internalInterface>$BASEAPP_PORTS
 		<telnet_service>
-			<port> 33300 </port>
+			<port> $BASE_TELNET_PORT </port>
 			<password> kbe-demo-base </password>
 			<default_layer> python </default_layer>
 		</telnet_service>
@@ -102,6 +147,10 @@ reset_database() {
 	# dbmgr 拒绝复用上一次跑过的库(残留表/账号会让 app::initialize 失败,
 	# 引擎各端口全部不监听):start 前先重建干净库。本库为本脚手架专用,
 	# KBE_DEMO_DB_RESET=0 可跳过(诊断脏库残留时用)。
+	if [ "$GROUP" = "2" ]; then
+		echo "db reset skipped (group2 shares the home database; reset only from group1)"
+		return
+	fi
 	if [ "${KBE_DEMO_DB_RESET:-1}" != "1" ]; then
 		echo "db reset skipped (KBE_DEMO_DB_RESET=0)"
 		return
@@ -115,7 +164,7 @@ reset_database() {
 DROP DATABASE IF EXISTS $DB_NAME;
 CREATE DATABASE $DB_NAME;
 SQL
-	echo "database $DB_NAME reset on $DB_HOST:$DB_PORT"
+	echo "database $DB_NAME reset on $DB_HOST:$DB_PORT/$DB_NAME"
 }
 
 prepare_run_dir() {
@@ -126,7 +175,7 @@ prepare_run_dir() {
 	# 清掉仓库夹具里的 IDE 配置残影,保持运行目录纯净
 	rm -rf "$RUN_DIR/.vscode"
 	write_kbengine_xml "$nic"
-	echo "run dir: $RUN_DIR (nic=$nic db=$DB_HOST:$DB_PORT/$DB_NAME)"
+	echo "run dir: $RUN_DIR (group=$GROUP nic=$nic db=$DB_HOST:$DB_PORT/$DB_NAME)"
 }
 
 engine_env() {
@@ -136,14 +185,33 @@ KBE_RES_PATH='$KBE_ROOT/kbe/res/:$RUN_DIR:$RUN_DIR/res:$RUN_DIR/scripts/'
 KBE_BIN_PATH='$KBE_ROOT/kbe/bin/server/'
 KBE_DEMO_LOG_DIR='$RUN_DIR/logs-proc'
 KBE_DEMO_EVIDENCE='$RUN_DIR/evidence.log'
+KBE_DEMO_GROUP='$GROUP'
 EOF
+	# group2 engine uid: getUserUID() reads env UUID first (platform.h);
+	# UID cannot be used here because bash keeps UID readonly. A distinct
+	# uid is what makes the machine register both groups side by side.
+	# The hot-reload HTTP ports must also shift (+100): both groups host
+	# a baseapp/cellapp pair on this host and the defaults (8090/8091)
+	# can only be bound once.
+	if [ "$GROUP" = "2" ]; then
+		echo "UUID='1002'"
+		echo "KODE_HOT_RELOAD_BASE_PORT='8190'"
+		echo "KODE_HOT_RELOAD_CELL_PORT='8191'"
+		echo "KBE_DEMO_INTERFACES_POLL_PORT='31040'"
+	fi
 }
 
 do_start() {
 	prepare_run_dir
 	reset_database
 	eval "$(engine_env)"
-	export KBE_ROOT KBE_RES_PATH KBE_BIN_PATH KBE_DEMO_LOG_DIR KBE_DEMO_EVIDENCE
+	export KBE_ROOT KBE_RES_PATH KBE_BIN_PATH KBE_DEMO_LOG_DIR KBE_DEMO_EVIDENCE KBE_DEMO_GROUP
+	# group2-only env (UUID / hot-reload ports) is emitted by engine_env
+	# but export needs the conditional form: an exported-but-empty UUID
+	# would parse as uid 0 and poison the engine identity.
+	if [ "$GROUP" = "2" ]; then
+		export UUID=1002 KODE_HOT_RELOAD_BASE_PORT=8190 KODE_HOT_RELOAD_CELL_PORT=8191 KBE_DEMO_INTERFACES_POLL_PORT=31040
+	fi
 	mkdir -p "$KBE_DEMO_LOG_DIR"
 	cd "$RUN_DIR"
 	# log4cxx 的 DailyRollingFileAppender 不会创建父目录:logs/ 必须先于进程存在,
@@ -152,6 +220,20 @@ do_start() {
 	# stdbuf 行缓冲:引擎嵌入的 Python 输出/日志写 stdout 是块缓冲,重定向文件时
 	# 进程活着期间看不到任何行;行缓冲后验收锚(Spaces/Space/进世界)实时可见。
 	RUN() { stdbuf -oL -eL "$@"; }
+	if [ "$GROUP" = "2" ]; then
+		# Arena group: no machine (per-host singleton, group1's machine
+		# registers both uids), every cid remapped into the 9-space.
+		RUN "$KBE_BIN_PATH/logger" --cid=$(cid_arena 1129653375331859700) --gus=2 >"$KBE_DEMO_LOG_DIR/logger.out" 2>&1 &
+		RUN "$KBE_BIN_PATH/interfaces" --cid=$(cid_arena 1129652375332859700) --gus=3 >"$KBE_DEMO_LOG_DIR/interfaces.out" 2>&1 &
+		RUN "$KBE_BIN_PATH/dbmgr" --cid=$(cid_arena 3129652375332859700) --gus=4 >"$KBE_DEMO_LOG_DIR/dbmgr.out" 2>&1 &
+		RUN "$KBE_BIN_PATH/baseappmgr" --cid=$(cid_arena 4129652375332859700) --gus=5 >"$KBE_DEMO_LOG_DIR/baseappmgr.out" 2>&1 &
+		RUN "$KBE_BIN_PATH/cellappmgr" --cid=$(cid_arena 5129652375332859700) --gus=6 >"$KBE_DEMO_LOG_DIR/cellappmgr.out" 2>&1 &
+		RUN "$KBE_BIN_PATH/baseapp" --cid=$(cid_arena 6129652375332859700) --gus=7 >"$KBE_DEMO_LOG_DIR/baseapp.out" 2>&1 &
+		RUN "$KBE_BIN_PATH/cellapp" --cid=$(cid_arena 7129652375332859700) --gus=8 >"$KBE_DEMO_LOG_DIR/cellapp.out" 2>&1 &
+		RUN "$KBE_BIN_PATH/loginapp" --cid=$(cid_arena 8129652375332859700) --gus=9 >"$KBE_DEMO_LOG_DIR/loginapp.out" 2>&1 &
+		echo "8 processes starting (group2 arena, uid=1002); logs: $KBE_DEMO_LOG_DIR/"
+		return
+	fi
 	RUN "$KBE_BIN_PATH/machine" --cid=2129652375332859700 --gus=1 >"$KBE_DEMO_LOG_DIR/machine.out" 2>&1 &
 	RUN "$KBE_BIN_PATH/logger" --cid=1129653375331859700 --gus=2 >"$KBE_DEMO_LOG_DIR/logger.out" 2>&1 &
 	RUN "$KBE_BIN_PATH/interfaces" --cid=1129652375332859700 --gus=3 >"$KBE_DEMO_LOG_DIR/interfaces.out" 2>&1 &
@@ -166,19 +248,30 @@ do_start() {
 
 do_bots() {
 	eval "$(engine_env)"
-	export KBE_ROOT KBE_RES_PATH KBE_BIN_PATH KBE_DEMO_LOG_DIR KBE_DEMO_EVIDENCE
+	export KBE_ROOT KBE_RES_PATH KBE_BIN_PATH KBE_DEMO_LOG_DIR KBE_DEMO_EVIDENCE KBE_DEMO_GROUP
+	if [ "$GROUP" = "2" ]; then
+		export UUID=1002 KODE_HOT_RELOAD_BASE_PORT=8190 KODE_HOT_RELOAD_CELL_PORT=8191 KBE_DEMO_INTERFACES_POLL_PORT=31040
+	fi
 	cd "$RUN_DIR"
 	# DEMO-GAME-024: fixed --cid pins the bots account names
 	# (bot_<cid>_<n>, create_and_login_handler.cpp) so re-boots log into
 	# the SAME accounts and the DB round-trip (reqSelectAvatar ->
 	# createEntityFromDBID) actually replays persisted avatars.
-	stdbuf -oL -eL "$KBE_BIN_PATH/bots" --cid=8129652375332859701 >"$KBE_DEMO_LOG_DIR/bots.out" 2>&1 &
-	echo "bots started (headless players; see $RUN_DIR/logs/ for onEnterSpace)"
+	bots_cid=8129652375332859701
+	[ "$GROUP" = "2" ] && bots_cid=$(cid_arena "$bots_cid")
+	stdbuf -oL -eL "$KBE_BIN_PATH/bots" --cid="$bots_cid" >"$KBE_DEMO_LOG_DIR/bots.out" 2>&1 &
+	echo "bots started (group=$GROUP headless players; see $RUN_DIR/logs/ for onEnterSpace)"
 }
 
 do_stop() {
-	pkill -f "$KBE_ROOT/kbe/bin/server/" 2>/dev/null || true
-	echo "engine processes stopped"
+	# group-scoped kill: match the cid prefix baked into the command
+	# lines so stopping one group leaves the other group alive.
+	if [ "$GROUP" = "2" ]; then
+		pkill -f "cid=9[0-9]2965" 2>/dev/null || true
+	else
+		pkill -f "cid=[1-8]12965" 2>/dev/null || true
+	fi
+	echo "engine processes stopped (group=$GROUP)"
 }
 
 case "${1:-}" in
@@ -186,5 +279,5 @@ case "${1:-}" in
 	bots) do_bots ;;
 	stop) do_stop ;;
 	clean) do_stop; rm -rf "$RUN_DIR"; echo "cleaned $RUN_DIR" ;;
-	*) sed -n '2,20p' "$0"; exit 2 ;;
+	*) sed -n '2,44p' "$0"; exit 2 ;;
 esac

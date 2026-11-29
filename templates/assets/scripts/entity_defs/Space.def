@@ -21,4 +21,13 @@
 			<Default> 0 </Default>
 		</partyId>
 	</Properties>
+
+	<CellMethods>
+		<!-- DEMO-GAME-036: the base tells the cell this is an arena space
+		     (spaceKind=2) before the deferred spawn timer fires; the cell
+		     swaps the world roster for the arena boss table. Base->cell
+		     calls go through the engine EntityCall, so the method must be
+		     declared here (checkDefMethod). -->
+		<setupArena/>
+	</CellMethods>
 </root>
