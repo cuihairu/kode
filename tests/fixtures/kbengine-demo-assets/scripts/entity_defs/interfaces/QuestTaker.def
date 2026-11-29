@@ -1,0 +1,93 @@
+<root>
+	<!-- Quest module face (DEMO-GAME-034): accept (normal catalog + Sect
+	     board), deliver, the kill/realm progress hooks, and the client
+	     pushes. Split out of Avatar.def by the module split; merged back
+	     by the engine (entitydef.cpp loadInterfaces). Task instances are
+	     base-only entities (Task.def); the client sees only these pushes. -->
+	<Properties>
+		<!-- Personal task list: dbids of live Task instances (delivered
+		     tasks leave the list; tasks auto-load on boot so the list
+		     stays true across restarts). -->
+		<tasks>
+			<Type> ARRAY <of> UINT64 </of> </Type>
+			<Flags> BASE </Flags>
+			<Default> [] </Default>
+			<Persistent> true </Persistent>
+		</tasks>
+	</Properties>
+
+	<ClientMethods>
+		<!-- Quest pushes (DEMO-GAME-034): accept receipt (defId lets the
+		     client map the title), progress/ready heartbeat, delivery
+		     summary (the reward-to-account anchor). -->
+		<onTaskAccepted>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+		</onTaskAccepted>
+		<onTaskProgress>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+		</onTaskProgress>
+		<onTaskDelivered>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+		</onTaskDelivered>
+		<!-- Sect board broadcast: fire after a board posting lands. -->
+		<onQuestBoardUpdated>
+			<Arg> UINT32 </Arg>
+		</onQuestBoardUpdated>
+	</ClientMethods>
+
+	<CellMethods>
+		<!-- Reward grant (DEMO-GAME-034): gold and the item stack live on
+		     the CELL-side Inventory component (CELL_PUBLIC flags carry no
+		     base-side descriptor — the 023 flat-attribute ruling), so the
+		     base delivery path forwards the reward here where the live
+		     bag actually is. Experience stays on the base
+		     (cellAddExperience). -->
+		<onQuestDeliver>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+		</onQuestDeliver>
+	</CellMethods>
+
+	<BaseMethods>
+		<!-- Accept from the normal catalog (main/daily/side share the face;
+		     DEMO-GAME-034). -->
+		<reqAcceptQuest>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqAcceptQuest>
+		<!-- Accept from the own sect's quest board (must be posted). -->
+		<reqAcceptSectQuest>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqAcceptSectQuest>
+		<!-- Deliver a ready task: exp lands on the base, gold/item grant
+		     forwards to the cell, the Task row is removed. -->
+		<reqDeliverTask>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqDeliverTask>
+		<!-- Post a catalog definition onto the sect board (elder+,
+		     PERM_ASSIGN_QUEST; 033 matrix already carries the permission). -->
+		<reqSectPostQuest>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqSectPostQuest>
+		<!-- Acceptance drill (one-shot per Avatar, level-cadence trigger
+		     from the bots face): normal leg + sect leg over the real
+		     loops. -->
+		<reqQuestDrill>
+			<Exposed> true </Exposed>
+		</reqQuestDrill>
+		<!-- Kill hook (cell Monster kill settlement -> Avatar base). -->
+		<questAddKill>
+		</questAddKill>
+	</BaseMethods>
+</root>

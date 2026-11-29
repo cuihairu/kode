@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 import KBEngine
 import cultivation
+import quests
 from KBEDebug import *
-from DemoConsts import SECT_MAX_MEMBERS
+from DemoConsts import SECT_MAX_MEMBERS, SECT_BOARD_MAX
 
 
 # Sect (DEMO-GAME-019) base side: roster carrier + sect channel broadcast slot.
@@ -11,6 +12,8 @@ from DemoConsts import SECT_MAX_MEMBERS
 # DEMO-GAME-033 adds the rank face: promote/demote/kick/invite/setDept all
 # judged by the cultivation permission matrix (pure functions, unit-pinned);
 # the roster's MEMBER_INFO.rank/dept fields are the ledger this class edits.
+# DEMO-GAME-034 adds the quest board: elder+ postings (PERM_ASSIGN_QUEST,
+# already in the 033 matrix), members accept into their own Task instances.
 class Sect(KBEngine.Entity):
 	def full(self):
 		return len(self.members) >= SECT_MAX_MEMBERS
@@ -177,6 +180,51 @@ class Sect(KBEngine.Entity):
 			self.databaseID, actorDbid, targetDbid,
 			cultivation.DEPT_NAMES.get(dept, "none"), "yes" if deptHead else "no")
 		evidenceLog(msg)
+
+	# ---- Quest board (DEMO-GAME-034) ----
+
+	def postQuest(self, actorDbid, defId):
+		"""Post a catalog definition onto the board: elder+ by the 033
+		matrix (PERM_ASSIGN_QUEST), known definition, board capacity gate.
+		Posting is idempotent per definition (one slot per defId)."""
+		actor = self._findMember(actorDbid)
+		if actor is None:
+			self._deny("QUEST-POST", actorDbid, None, "actor-not-in-roster")
+			return
+		if quests.quest_def(defId) is None:
+			self._deny("QUEST-POST", actorDbid, None, "unknown-quest")
+			return
+		if not cultivation.sect_has_permission(actor.get("rank"), cultivation.PERM_ASSIGN_QUEST):
+			self._deny("QUEST-POST", actorDbid, None, "denied")
+			return
+		if next((e for e in self.questBoard if e.get("defId") == defId), None) is not None:
+			self._deny("QUEST-POST", actorDbid, None, "already-posted")
+			return
+		if len(self.questBoard) >= SECT_BOARD_MAX:
+			self._deny("QUEST-POST", actorDbid, None, "board-full")
+			return
+		self.questBoard = self.questBoard + [{"defId": defId, "posterDbid": actorDbid}]
+		self.writeToDB()
+		msg = (f"Sect[{self.databaseID}] QUEST POST actor={actorDbid} def={defId} "
+			f"board={len(self.questBoard)}")
+		evidenceLog(msg)
+		self._broadcastBoard()
+
+	def _broadcastBoard(self):
+		"""Board-change push to every loaded member client (same relay
+		shape as the sect chat channel)."""
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") != "Avatar":
+				continue
+			if getattr(e, "sectId", 0) != self.databaseID:
+				continue
+			client = getattr(e, "client", None)
+			if client is None:
+				continue
+			client.onQuestBoardUpdated(len(self.questBoard))
+
+	def board_def_ids(self):
+		return [e.get("defId") for e in self.questBoard]
 
 	def broadcast(self, senderName, text):
 		"""

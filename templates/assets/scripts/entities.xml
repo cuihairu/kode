@@ -34,6 +34,10 @@
 	<Formation hasBase="true" hasCell="true"></Formation>
 	<!-- Sect (DEMO-GAME-019): base-only persistent roster entity. -->
 	<Sect hasBase="true"></Sect>
+	<!-- Task (DEMO-GAME-034): base-only persistent quest instance
+	     (one live task per accepted definition; delivered tasks tear
+	     down). -->
+	<Task hasBase="true"></Task>
 	<Trade hasBase="true"></Trade>
 	<Mall hasBase="true"></Mall>
 	<Party hasBase="true"></Party>

@@ -136,6 +136,22 @@ class Avatar(KBEngine.Entity):
 			msg = "Avatar[%i] reqRadarPing EXC %r" % (self.id, ex)
 			evidenceLog(msg)
 
+	def onQuestDeliver(self, gold, itemId, itemCount):
+		"""
+		KBEngine method.(QuestTaker.def CellMethods, DEMO-GAME-034 quest
+		reward grant) The base delivery path forwards gold + the item stack
+		here: the bag component flags are CELL_PUBLIC (no base-side
+		descriptor), so rewards land through the same live-bag channel the
+		monster loot flow uses.
+		"""
+		self.bag.gold += gold
+		if itemCount > 0:
+			self.bag.addItem(itemId, itemCount)
+		msg = "Avatar[%i] QUEST GRANT gold+=%i item=%ix%i bagGold=%i" % (
+			self.id, gold, itemId, itemCount, self.bag.gold,
+		)
+		evidenceLog(msg)
+
 	def useTalismanBlast(self, radius, power):
 		"""
 		KBEngine method.(Avatar.def CellMethods, DEMO-GAME-016 talisman AOE)

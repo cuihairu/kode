@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import KBEngine
 import cultivation
+import quests
 from KBEDebug import *
 from Spaces import spaceByIndex
 
@@ -12,12 +13,19 @@ DEMO_SPACE_INDEX = 1
 # Mini ARPG combat constants: see common/DemoConsts.py (shared by base/cell).
 from DemoConsts import DEMO_BAG_CAPACITY, DEMO_LEVEL_UP_STEP, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
+from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
 from Spaces import spaceByIndex
 
 TIMER_RESPAWN = 1
 TIMER_FORMATION_PLACE = 2
 TIMER_JOIN_SECT_BY_NAME = 3
 TIMER_RANK_DRILL = 4
+TIMER_QUEST_DRILL = 5
+
+# The bots drill takes the sect leg from the board; the leader posts this
+# catalog definition first (see _runQuestDrill).
+DRILL_NORMAL_QUEST = "q-daily-slaughter"
+DRILL_SECT_QUEST = "sq-blood-pact"
 
 
 class Avatar(KBEngine.Proxy):
@@ -60,6 +68,8 @@ class Avatar(KBEngine.Proxy):
 				self.id, cultivation.REALM_NAMES[before], cultivation.REALM_NAMES[new_realm], self.experience,
 			)
 			evidenceLog(msg)
+			# DEMO-GAME-034: realm-goal quests snapshot the new realm
+			self.questAddRealm(new_realm)
 			if self.client is not None:
 				self.client.onRealmUp(new_realm)
 		else:
@@ -120,6 +130,9 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_RANK_DRILL:
 			self._rankDrillPoll()
+			return
+		if userArg == TIMER_QUEST_DRILL:
+			self._questDrillPoll()
 			return
 		if userArg != TIMER_RESPAWN:
 			return
@@ -489,6 +502,258 @@ class Avatar(KBEngine.Proxy):
 		# target check rejects; deterministic without a sect-less bystander.
 		sect.invite(leaderDbid, leaderDbid)
 		evidenceLog("Avatar[%i] RANK DRILL DONE sect=%i" % (self.id, sect.databaseID))
+
+	# ---- Quests (DEMO-GAME-034) ----
+	# Both quest classes share this face: normal quests accept straight
+	# from the catalog (quests.QUESTS, main/daily/side kinds), sect quests
+	# accept from the own sect's board (Sect.postQuest, PERM_ASSIGN_QUEST
+	# gate). Live state lives on Task entities; this face gates, relays
+	# progress and settles delivery (rewards -> bag gold / experience /
+	# bag stack).
+
+	def _ownTasks(self):
+		"""Live Task instances owned by this Avatar (linear scan, demo scale)."""
+		return [e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Task"
+			and e.ownerDbid == self.databaseID
+			and e.state != quests.STATE_DELIVERED]
+
+	def _findTask(self, taskDbid):
+		return next((e for e in self._ownTasks() if e.databaseID == taskDbid), None)
+
+	def _activeTaskByDef(self, defId):
+		return next((e for e in self._ownTasks() if e.defId == defId), None)
+
+	def _acceptQuest(self, defId, category, assignerDbid, posterDbid):
+		"""Shared accept path (catalog + board): duplicate guard -> Task
+		entity -> writeToDB (shouldAutoLoad so active tasks restore on
+		boot) -> roster backfill + client push. Realm-goal quests snapshot
+		the current realm right after the write registers."""
+		entry = quests.quest_def(defId)
+		ok, reason = quests.can_accept(self._activeQuestDefs(), defId)
+		if not ok:
+			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason={reason}"
+			evidenceLog(msg)
+			return
+		init_progress = self.realm if entry["goalType"] == quests.GOAL_REALM else 0
+		task = KBEngine.createEntityLocally("Task", {
+			"defId": defId,
+			"category": category,
+			"kind": entry["kind"],
+			"goalType": entry["goalType"],
+			"goalParam": entry["goalParam"],
+			"goalCount": entry["goalCount"],
+			"progress": init_progress,
+			"state": quests.STATE_ACCEPTED,
+			"ownerDbid": self.databaseID,
+			"assignerDbid": assignerDbid,
+			"posterDbid": posterDbid,
+			"rewardGold": entry["rewardGold"],
+			"rewardExp": entry["rewardExp"],
+			"rewardItemId": entry["rewardItemId"],
+			"rewardItemCount": entry["rewardItemCount"],
+		})
+		if task is None:
+			ERROR_MSG(f"Avatar[{self.id}].reqAcceptQuest: create Task failed def={defId}")
+			return
+
+		def onSaved(success, _task):
+			if not success:
+				ERROR_MSG(f"Avatar[{self.id}].reqAcceptQuest: writeToDB failed def={defId}")
+				return
+			self.tasks = list(self.tasks) + [task.databaseID]
+			msg = (f"Avatar[{self.id}] QUEST ACCEPT task={task.databaseID} def={defId} "
+				f"category={category} active={len(self.tasks)}")
+			evidenceLog(msg)
+			if self.client is not None:
+				self.client.onTaskAccepted(task.databaseID, defId)
+			# realm-goal quests may already satisfy their gate at accept
+			task.setProgress(self.realm)
+		task.writeToDB(onSaved, 1)
+
+	def _activeQuestDefs(self):
+		return [e.defId for e in self._ownTasks()]
+
+	def reqAcceptQuest(self, defId):
+		"""Exposed (QuestTaker.def). Accept a normal quest from the catalog."""
+		entry = quests.quest_def(defId)
+		if entry is None or entry["category"] != quests.QUEST_NORMAL:
+			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=unknown-quest"
+			evidenceLog(msg)
+			return
+		self._acceptQuest(defId, quests.QUEST_NORMAL, 0, 0)
+
+	def reqAcceptSectQuest(self, defId):
+		"""Exposed (QuestTaker.def). Accept a sect quest from the own
+		sect's board; the posting must exist."""
+		sectDbid = getattr(self, "sectId", 0)
+		if not sectDbid:
+			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=no-sect"
+			evidenceLog(msg)
+			return
+		sect = self._sectForRankAction()
+		if sect is None:
+			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=sect-not-loaded"
+			evidenceLog(msg)
+			return
+		entry = quests.quest_def(defId)
+		board = next((e for e in sect.questBoard if e.get("defId") == defId), None)
+		if entry is None or entry["category"] != quests.QUEST_SECT or board is None:
+			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=not-on-board"
+			evidenceLog(msg)
+			return
+		self._acceptQuest(defId, quests.QUEST_SECT, sect.databaseID, board.get("posterDbid", 0))
+
+	def reqSectPostQuest(self, defId):
+		"""Exposed (QuestTaker.def). Post a catalog definition onto the
+		sect board (Sect.postQuest judges the permission)."""
+		sect = self._sectForRankAction()
+		if sect is None:
+			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=no-sect"
+			evidenceLog(msg)
+			return
+		sect.postQuest(self.databaseID, defId)
+
+	def reqDeliverTask(self, taskDbid):
+		"""Exposed (QuestTaker.def). Deliver a ready task: the summary
+		push carries the reward numbers (the reward-to-account anchor)."""
+		task = self._findTask(taskDbid)
+		if task is None:
+			msg = f"Avatar[{self.id}] QUEST DENY task={taskDbid} reason=not-found"
+			evidenceLog(msg)
+			return
+		if task.state != quests.STATE_READY:
+			msg = (f"Avatar[{self.id}] QUEST DENY task={task.databaseID} def={task.defId} "
+				f"reason=not-ready progress={task.progress}/{task.goalCount}")
+			evidenceLog(msg)
+			return
+		self._deliverTask(task)
+
+	def _deliverTask(self, task):
+		"""Delivery settlement (ready kill/realm goals): experience lands
+		on the base (cellAddExperience), gold + the item stack forward to
+		the cell (the bag flags are CELL_PUBLIC — no base-side descriptor,
+		023 ruling), the Task row is removed and the summary reaches the
+		client. Collect-goal tasks never reach READY (deliver_check stays
+		the pytest-pinned pure face for the item-goal batch)."""
+		if task.goalType == quests.GOAL_COLLECT:
+			msg = (f"Avatar[{self.id}] QUEST DENY task={task.databaseID} def={task.defId} "
+				f"reason=collect-goal-not-wired")
+			evidenceLog(msg)
+			return
+		taskDbid = task.databaseID
+		defId = task.defId
+		rewardGold, rewardExp = task.rewardGold, task.rewardExp
+		rewardItemId, rewardItemCount = task.rewardItemId, task.rewardItemCount
+		if task.rewardExp > 0:
+			self.cellAddExperience(task.rewardExp)
+		if self.cell is not None:
+			self.cell.onQuestDeliver(rewardGold, rewardItemId, rewardItemCount)
+		else:
+			msg = (f"Avatar[{self.id}] QUEST GRANT SKIP (no cell) gold={rewardGold} "
+				f"item={rewardItemId}x{rewardItemCount}")
+			evidenceLog(msg)
+		task.markDelivered()
+		self.tasks = [t for t in self.tasks if t != taskDbid]
+		msg = (f"Avatar[{self.id}] QUEST DELIVERED task={taskDbid} def={defId} "
+			f"gold+={rewardGold} exp+={rewardExp} item={rewardItemId}x{rewardItemCount} "
+			f"active={len(self.tasks)}")
+		evidenceLog(msg)
+		if self.client is not None:
+			self.client.onTaskDelivered(taskDbid, rewardGold, rewardExp, rewardItemId, rewardItemCount)
+
+	def questAddKill(self):
+		"""KBEngine BaseMethod (QuestTaker.def). Kill hook from the cell
+		settlement (Monster.receiveDamage): every own kill-goal task gets
+		+1 and the client sees the progress heartbeat."""
+		for task in self._ownTasks():
+			if quests.progress_on_kill(task.goalType) <= 0:
+				continue
+			if task.state != quests.STATE_ACCEPTED:
+				continue
+			task.addProgress(1)
+			if self.client is not None:
+				self.client.onTaskProgress(task.databaseID, task.progress, task.goalCount)
+
+	def questAddRealm(self, realm):
+		"""Realm hook (reqPractice breakthrough): realm-goal tasks snapshot
+		the new realm."""
+		for task in self._ownTasks():
+			if task.goalType != quests.GOAL_REALM:
+				continue
+			task.setProgress(realm)
+			if self.client is not None:
+				self.client.onTaskProgress(task.databaseID, task.progress, task.goalCount)
+
+	def reqQuestDrill(self):
+		"""
+		Exposed (QuestTaker.def). Acceptance drill over the real loops
+		(bots trigger it on the level-up cadence): the normal leg takes
+		the catalog daily quest, the sect leg posts (leader side,
+		idempotent DENY once posted) and takes the board quest; kills flow
+		in from the live combat loop and delivery settles on the poll
+		timer. A finished run is one-shot; a GAVE UP run restarts on the
+		next trigger (kill cadence is the slow path — 034 real-machine
+		judgment: 120 s starved the legs, kills land every 15-30 s).
+		"""
+		if getattr(self, "_questDrillStarted", False):
+			if not getattr(self, "_questDrillDone", False):
+				return  # still in flight
+			if not getattr(self, "_questDrillGaveUp", False):
+				return  # completed run stays closed
+			msg = f"Avatar[{self.id}] QUEST DRILL RETRY (after gave up)"
+			evidenceLog(msg)
+		self._questDrillStarted = True
+		self._questDrillDone = False
+		self._questDrillGaveUp = False
+		self._questDrillTries = 0
+		self._questNormalDone = False
+		self._questSectDone = False
+		sected = "yes" if getattr(self, "sectId", 0) else "no"
+		msg = f"Avatar[{self.id}] QUEST DRILL START sect={sected}"
+		evidenceLog(msg)
+		# leader side of the sect leg: put the board quest up (every bot
+		# runs the same line; non-elders get the DENY evidence instead)
+		sect = self._sectForRankAction()
+		if sect is not None:
+			sect.postQuest(self.databaseID, DRILL_SECT_QUEST)
+		self._questDrillStep()
+
+	def _questDrillPoll(self):
+		"""TIMER_QUEST_DRILL: drive both legs one more tick."""
+		self._questDrillStep()
+
+	def _questDrillStep(self):
+		"""One poll tick: accept/deliver each leg; re-arm the timer until
+		both legs land or the tries run out (honest GAVE UP)."""
+		if not self._questNormalDone:
+			task = self._activeTaskByDef(DRILL_NORMAL_QUEST)
+			if task is None:
+				self.reqAcceptQuest(DRILL_NORMAL_QUEST)
+			elif task.state == quests.STATE_READY:
+				self._deliverTask(task)
+				self._questNormalDone = True
+		if not self._questSectDone:
+			task = self._activeTaskByDef(DRILL_SECT_QUEST)
+			if task is None:
+				self.reqAcceptSectQuest(DRILL_SECT_QUEST)
+			elif task.state == quests.STATE_READY:
+				self._deliverTask(task)
+				self._questSectDone = True
+		if self._questNormalDone and self._questSectDone:
+			self._questDrillDone = True
+			msg = f"Avatar[{self.id}] QUEST DRILL DONE normal=ok sect=ok"
+			evidenceLog(msg)
+			return
+		self._questDrillTries += 1
+		if self._questDrillTries <= QUEST_DRILL_TRIES:
+			self.addTimer(QUEST_DRILL_POLL_SECS, 0, TIMER_QUEST_DRILL)
+			return
+		self._questDrillDone = True
+		self._questDrillGaveUp = True
+		msg = (f"Avatar[{self.id}] QUEST DRILL GAVE UP "
+			f"normal={self._questNormalDone} sect={self._questSectDone}")
+		evidenceLog(msg)
 
 	def cellAddExperience(self, xp):
 		"""

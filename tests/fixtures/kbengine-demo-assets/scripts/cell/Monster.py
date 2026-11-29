@@ -82,6 +82,9 @@ class Monster(Avatar):
 			if killer is not None and getattr(killer, "className", "") == "Avatar":
 				killer.bag.gold += DEMO_GOLD_PER_KILL
 				killer.base.cellAddExperience(DEMO_XP_PER_KILL)
+				# DEMO-GAME-034 quest hook: kill-goal Task instances on the
+				# base side advance by one per kill.
+				killer.base.questAddKill()
 				msg = "Monster[%i] KILLED by Avatar[%i] reward gold+=%i exp+=%i" % (
 					self.id, attackerId, DEMO_GOLD_PER_KILL, DEMO_XP_PER_KILL,
 				)

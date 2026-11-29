@@ -122,6 +122,22 @@ class Avatar(object):
 		the name and signature to exist)."""
 		pass
 
+	def onTaskAccepted(self, a1, a2):
+		"""Quest push (DEMO-GAME-034, QuestTaker.def): accept receipt."""
+		pass
+
+	def onTaskProgress(self, a1, a2, a3):
+		"""Quest push (DEMO-GAME-034, QuestTaker.def): progress/ready heartbeat."""
+		pass
+
+	def onTaskDelivered(self, a1, a2, a3, a4, a5):
+		"""Quest push (DEMO-GAME-034, QuestTaker.def): delivery summary."""
+		pass
+
+	def onQuestBoardUpdated(self, a1):
+		"""Quest push (DEMO-GAME-034, QuestTaker.def): sect board change."""
+		pass
+
 	def onSeizeResult(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs

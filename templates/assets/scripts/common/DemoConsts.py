@@ -53,6 +53,13 @@ SECT_MAX_MEMBERS = 100             # roster cap of one sect
 SECT_CREATE_COST_GOLD = 500        # gold required to found a sect
 SECT_DONATE_EXP_RATIO = 0.1        # ratio of donated experience kept as sect funds
 
+# Sect quest board (DEMO-GAME-034)
+SECT_BOARD_MAX = 10                # posted-definition cap of one board
+
+# Quest acceptance drill (DEMO-GAME-034): base-side poll cadence
+QUEST_DRILL_POLL_SECS = 2.0        # poll tick while legs are in flight
+QUEST_DRILL_TRIES = 300            # cap before the honest GAVE UP line
+
 # Bag stacking / monster drops (DEMO-GAME-013)
 DEMO_BAG_CAPACITY = 20             # slot cap of the Inventory bag
 DEMO_DROP_ITEM_ID = 1              # item dropped per monster kill (monster material)

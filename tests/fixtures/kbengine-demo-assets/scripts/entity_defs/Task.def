@@ -1,0 +1,103 @@
+<root>
+	<!-- Task (DEMO-GAME-034): base-only persistent quest instance. One live
+	     task per accepted quest definition; the definition table lives in
+	     common/quests.py (pure module, pytest-pinned), this entity carries
+	     the state: accept -> progress -> ready -> deliver -> reward. Both
+	     quest classes (normal catalog + Sect board) instantiate the same
+	     entity. Progress writes ride the baseapp (shouldAutoLoad so active
+	     tasks restore on boot); delivery deletes the row (a delivered task
+	     is history, its summary reaches the client via onTaskDelivered). -->
+	<Properties>
+		<defId>
+			<Type> STRING </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<DatabaseLength> 64 </DatabaseLength>
+		</defId>
+		<category>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</category>
+		<kind>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</kind>
+		<goalType>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</goalType>
+		<goalParam>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</goalParam>
+		<goalCount>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</goalCount>
+		<progress>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</progress>
+		<state>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</state>
+		<ownerDbid>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</ownerDbid>
+		<assignerDbid>
+			<!-- 0 = system catalog; Sect dbid for board quests. -->
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</assignerDbid>
+		<posterDbid>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</posterDbid>
+		<rewardGold>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</rewardGold>
+		<rewardExp>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</rewardExp>
+		<rewardItemId>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</rewardItemId>
+		<rewardItemCount>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</rewardItemCount>
+	</Properties>
+
+	<BaseMethods>
+		<!-- Kill-hook increment (Avatar base -> Task). -->
+		<addProgress>
+			<Arg> UINT32 </Arg>
+		</addProgress>
+		<!-- Absolute snapshot (realm quests: progress = current realm). -->
+		<setProgress>
+			<Arg> UINT32 </Arg>
+		</setProgress>
+		<!-- Delivery settlement (Avatar base -> Task). -->
+		<markDelivered>
+		</markDelivered>
+	</BaseMethods>
+</root>

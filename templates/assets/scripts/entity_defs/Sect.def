@@ -21,5 +21,12 @@
 			<Flags> BASE </Flags>
 			<Persistent> true </Persistent>
 		</members>
+		<!-- Quest board (DEMO-GAME-034): elder+ postings (PERM_ASSIGN_QUEST),
+		     members accept from here into their own Task instances. -->
+		<questBoard>
+			<Type> ARRAY <of> QUEST_ENTRY </of> </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</questBoard>
 	</Properties>
 </root>

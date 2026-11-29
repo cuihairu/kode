@@ -122,6 +122,24 @@ rank 4 带 dept 1、被踢 dbid 不在册(evidence
 启动——脚本默认指向夹具,那是训练语料变体,entities.xml 没有 demo
 名册。
 
+DEMO-GAME-034 任务系统已落:纯规则面 `common/quests.py`(任务目录
+4 条:主线 q-main-beasts、日常 q-daily-slaughter、支线
+q-side-breakthrough、宗门 sq-blood-pact;接取闸/击杀进度/就绪判定/
+交付校验/奖励摘要,由 `tests/python/test_quest_rules.py` 18 例钉死)
++ `Task` 实体(base 侧持久,16 字段全落库,`writeToDB(None, 1)` 置
+autoload 开机自动恢复)+ `QuestTaker` 接口(Avatar 第 18 个接口)。
+普通任务与宗门任务同一 Task 面:宗门榜(QUEST_ENTRY 数组,长老+
+PERM_ASSIGN_QUEST 可发,榜容 10)挂在 `Sect.questBoard`,成员
+reqAcceptSectQuest 从榜接。交付结算:经验在 base 侧
+(cellAddExperience),金币/物品经 cell 面 onQuestDeliver 入包——
+背包组件旗标是 CELL_PUBLIC,base 侧无描述符(023 判例);行删除走
+引擎删除面 `destroy(deleteFromDB=True)`(baseapp/entity.cpp:625,
+base 实体没有独立 deleteFromDB 方法,真机第三轮抓到)。bots 在
+5 级倍数触发接取演练(reqQuestDrill:普通腿+宗门腿各走一遍
+接→做→交),收集类目标交付未接线(deny collect-goal-not-wired,
+纯面钉死骑物品目标批)(evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-034-quests.json`)。
+
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
 (loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
@@ -198,6 +216,29 @@ kicked dbid absent (evidence
 Cluster note: the demo-game bots leg must boot with
 `KBE_DEMO_ASSETS=templates/assets` — the fixture default is the
 training-corpus variant whose entities.xml lacks the demo roster.
+
+DEMO-GAME-034 adds the quest system: a pure rule module
+`common/quests.py` (catalog of 4 quests: main q-main-beasts, daily
+q-daily-slaughter, side q-side-breakthrough, sect sq-blood-pact;
+accept gate, kill progress, ready check, deliver check, reward summary,
+pinned by `tests/python/test_quest_rules.py`, 18 cases) plus the `Task`
+entity (base-side persisted, 16 fields all in the DB,
+`writeToDB(None, 1)` sets autoload so live tasks restore on boot) and
+the `QuestTaker` interface (Avatar's 18th). Normal and sect quests share
+one Task face: the sect board (QUEST_ENTRY array, elder+ via
+PERM_ASSIGN_QUEST posts, cap 10) hangs off `Sect.questBoard` and members
+accept from it through reqAcceptSectQuest. Delivery settlement:
+experience on the base (cellAddExperience), gold/item grant forwarded to
+the cell face onQuestDeliver into the live bag — the bag component flags
+are CELL_PUBLIC so the base side has no descriptor (023 ruling); row
+removal goes through the engine delete face
+`destroy(deleteFromDB=True)` (baseapp/entity.cpp:625 — base entities
+have no standalone deleteFromDB method; caught on real-machine round
+three). Bots fire the acceptance drill at every level-5 multiple
+(reqQuestDrill: a normal leg plus a sect leg each walking accept→do→
+deliver); collect-goal delivery is not wired yet (denied
+collect-goal-not-wired, pure face pinned, rides the item-goal batch)
+(evidence `docs/acceptance-evidence/evidence/DEMO-GAME-034-quests.json`).
 
 ## kode 走查入口 / Walking the tree with kode
 

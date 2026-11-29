@@ -152,6 +152,19 @@
 		</Properties>
 	</MEMBER_INFO>
 
+	<!-- QUEST_ENTRY (DEMO-GAME-034): one posting on a Sect quest board. -->
+	<QUEST_ENTRY>
+		FIXED_DICT
+		<Properties>
+			<defId>
+				<Type> STRING </Type>
+			</defId>
+			<posterDbid>
+				<Type> UINT64 </Type>
+			</posterDbid>
+		</Properties>
+	</QUEST_ENTRY>
+
 	<!-- DEMO-GAME-024: character roster entry persisted on Account so a
 	     re-login can select an existing avatar by name and load it back
 	     from the DB via createEntityFromDBID (round-trip acceptance). -->

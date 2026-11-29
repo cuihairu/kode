@@ -128,11 +128,15 @@ class Avatar(KBEngine.Entity):
 		"""
 		Client method.(Avatar.def ClientMethods)
 		DEMO-GAME-023: kill cadence doubles as a practice pump beat.
+		DEMO-GAME-034: every fifth level fires the quest drill trigger
+		(one-shot on the base side; the poll timer drives the legs).
 		"""
 		msg = f"bots Avatar[{self.id}] onLevelUp level={newLevel}"
 		evidenceLog(msg)
 		if self.base is not None:
 			self.base.reqPractice()
+			if newLevel % 5 == 0:
+				self.base.reqQuestDrill()
 
 	def onRealmUp(self, realm):
 		"""
@@ -219,6 +223,30 @@ class Avatar(KBEngine.Entity):
 		"""Sect channel push (DEMO-GAME-019/023): real implementation for the
 		stub declared above; anchor proves cross-entity roster broadcast."""
 		msg = f"bots Avatar[{self.id}] SECT CHAT from={sender} text={text}"
+		evidenceLog(msg)
+
+	def onTaskAccepted(self, taskDbid, defId):
+		"""Quest push (DEMO-GAME-034): accept receipt."""
+		msg = f"bots Avatar[{self.id}] TASK ACCEPTED task={taskDbid} def={defId}"
+		evidenceLog(msg)
+
+	def onTaskProgress(self, taskDbid, progress, goal):
+		"""Quest push (DEMO-GAME-034): progress heartbeat; progress==goal
+		marks the task ready for delivery."""
+		msg = (f"bots Avatar[{self.id}] TASK PROGRESS task={taskDbid} "
+			f"progress={progress}/{goal}{' READY' if progress >= goal else ''}")
+		evidenceLog(msg)
+
+	def onTaskDelivered(self, taskDbid, gold, exp, itemId, itemCount):
+		"""Quest push (DEMO-GAME-034): delivery summary (the reward
+		numbers are the reward-to-account anchor)."""
+		msg = (f"bots Avatar[{self.id}] TASK DELIVERED task={taskDbid} "
+			f"reward gold={gold} exp={exp} item={itemId}x{itemCount}")
+		evidenceLog(msg)
+
+	def onQuestBoardUpdated(self, count):
+		"""Quest push (DEMO-GAME-034): sect board change broadcast."""
+		msg = f"bots Avatar[{self.id}] QUEST BOARD updated postings={count}"
 		evidenceLog(msg)
 
 	def onBodySeized(self, a1, a2):
