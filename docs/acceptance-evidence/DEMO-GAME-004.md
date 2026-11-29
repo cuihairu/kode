@@ -1,13 +1,13 @@
 # DEMO-GAME-004 验收证据:bots 无头玩家完整玩法回路(登录→建角→走位→攻击→击杀→升级→死亡重生)
 
 - 日期:2026-11-07
-- 环境:Linux 本机,引擎仓 `~/workspaces/kbengine-build`,数据库 `192.168.5.5:3306/kode_demo`
+- 环境:Linux 本机,引擎仓 `~/workspaces/kbengine-build`,数据库 `192.168.5.x:3306/kode_demo`
 - 命令链:`KBE_ROOT=$HOME/workspaces/kbengine-build sh scripts/run-demo-engine.sh start` → sleep 45 → `bots` → sleep 150
 - 阵容:10 bots Avatar(出生 0,0,0)vs 8 Monster(刷怪表);bots 客户端零索敌面,入场/受击雷达由服务端推送、走位经 exposed `reqGoto` 服务端权威移动
 
 ## 0. Windows 真机复验(imac,同一回路从源码构建到跑通一局)
 
-- 日期:2026-11-07;主机 imac(192.168.5.117,Windows,i9-10900K 20 线程);数据库同 `192.168.5.5:3306/kode_demo`
+- 日期:2026-11-07;主机 imac(192.168.5.x,Windows,i9-10900K 20 线程);数据库同 `192.168.5.x:3306/kode_demo`
 - 引擎:kbengine 仓 `855a06d` + 分支 `win-msvc-fix`(三处 Windows 构建修复,已推 GitHub cuihairu/kbengine),MSVC(VS 18 Enterprise,工具集 14.51)+ CMake Ninja + vcpkg 全量从源码构建,产物 9 服务端 exe + `bots`(420 target 全绿)
 - 起服:`C:\tools\kbe-run.ps1`(夹具复制→kbengine.xml DB/网卡覆盖→schtasks 启 9 进程;SSH 直启会被 sshd 会话回收杀树,必须 schtask 落盘)+ `bots` 阶段;监听锚:loginapp 20013/baseapp 20015/machine 20099
 - 引擎横幅(证据原文):`machine Version: 2.5.10. ScriptVersion: 0.1.0. Pythoncore: 3.12.13. Config: Release X64. Built: 10:57:26 Nov 7 2026`

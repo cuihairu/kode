@@ -15,8 +15,8 @@
 #   KBE_DEMO_ASSETS 资产源目录(默认仓库夹具;DEMO-GAME-006 起可指
 #                   templates/assets 验证脚手架模板,布局同构)
 #   KBE_DEMO_RUN    运行目录(默认 ~/.cache/kode-demo-engine-run)
-#   KBE_DEMO_DB     MySQL 主机(默认 192.168.5.5:3306,库 kode_demo)
-#   KBE_DEMO_NIC    引擎 internalInterface(默认本机 192.168.5.x 首地址)
+#   KBE_DEMO_DB     MySQL host (default 127.0.0.1:3306, db kode_demo)
+#   KBE_DEMO_NIC    engine internalInterface (default: first global LAN address, or set explicitly)
 #   KBE_DEMO_DB_RESET  start 前重建干净库(默认 1;=0 跳过,诊断脏库残留用)
 #   KBE_DEMO_MYSQL_BIN mysql 客户端(默认 mysql)
 #   KBE_DEMO_DB_USER  数据库账号(默认 root;本地库用 kbe 时设 kbe)
@@ -33,7 +33,7 @@ REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 FIXTURE=${KBE_DEMO_ASSETS:-"$REPO_ROOT/tests/fixtures/kbengine-demo-assets"}
 KBE_ROOT=${KBE_ROOT:-"$HOME/workspaces/kbengine"}
 RUN_DIR=${KBE_DEMO_RUN:-"$HOME/.cache/kode-demo-engine-run"}
-DB_HOST_PORT=${KBE_DEMO_DB:-192.168.5.5:3306}
+DB_HOST_PORT=${KBE_DEMO_DB:-127.0.0.1:3306}
 DB_NAME=kode_demo
 DB_USER=${KBE_DEMO_DB_USER:-root}
 DB_PASS=${KBE_DEMO_DB_PASS:-kbengine_root_pw_2026}
@@ -43,7 +43,8 @@ DB_PORT=${DB_HOST_PORT##*:}
 
 detect_nic() {
 	if [ -n "${KBE_DEMO_NIC:-}" ]; then printf '%s\n' "$KBE_DEMO_NIC"; return; fi
-	# 192.168.x 段优先(与既有验证环境一致),回落 lo 不可用时报错退出
+	# prefer a 192.168.x global address (LAN engine discovery), fall
+	# back to the first global address; no address -> set KBE_DEMO_NIC
 	addr=$(ip -4 -o addr show scope global 2>/dev/null | awk '$4 ~ /^192\.168\./ {print $4; exit}' | cut -d/ -f1)
 	[ -n "$addr" ] || addr=$(ip -4 -o addr show scope global 2>/dev/null | awk 'NR==1{print $4; exit}' | cut -d/ -f1)
 	[ -n "$addr" ] || { echo "run-demo-engine: 未找到可用网卡地址,请设 KBE_DEMO_NIC" >&2; exit 1; }

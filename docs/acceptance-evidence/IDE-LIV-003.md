@@ -1,14 +1,14 @@
 # IDE-LIV-003 验收证据:真实 watcher 路径查询(面板口径 ↔ 引擎控制台逐路径一致)
 
 - 日期:2026-11-07
-- 引擎真机:imac(192.168.5.117)WSL2 Ubuntu 24.04,引擎源码树 `~/kbe-src-tree` 源码构建(ninja RC=0,内嵌 Python 3.7.17),二进制部署 `~/kbengine/kbe/bin/server/`,运行目录 `C:\work\liv-run`(WSL 视角 `/mnt/c/work/liv-run`,资产源自仓库夹具 `tests/fixtures/kbengine-demo-assets` 经 `scripts/run-demo-engine.sh` 复制覆盖)
+- 引擎真机:imac(192.168.5.x)WSL2 Ubuntu 24.04,引擎源码树 `~/kbe-src-tree` 源码构建(ninja RC=0,内嵌 Python 3.7.17),二进制部署 `~/kbengine/kbe/bin/server/`,运行目录 `C:\work\liv-run`(WSL 视角 `/mnt/c/work/liv-run`,资产源自仓库夹具 `tests/fixtures/kbengine-demo-assets` 经 `scripts/run-demo-engine.sh` 复制覆盖)
 - 进程面:10 个服务端组件 + bots 全部存活(machine/logger/interfaces/dbmgr/baseappmgr/cellappmgr/baseapp/cellapp×2/loginapp,etime 16 分钟+),MySQL 127.0.0.1:3306/kode_demo(Windows 宿主 MySQL 8.0.46,WSL mirrored 网络回环)
-- 套件:`src/test/electron/suite/liveObservation.test.ts --live`(真机套件),运行机 192.168.5.188,跨机广播发现 `KODE_LIV_DISCOVERY_HOST=255.255.255.255`
+- 套件:`src/test/electron/suite/liveObservation.test.ts --live`(真机套件),运行机 192.168.5.x,跨机广播发现 `KODE_LIV_DISCOVERY_HOST=255.255.255.255`
 - 完整原始证据(逐路径面板行/原始帧/参考侧帧):同目录 `IDE-LIV-observation-run-2026-11-07.txt`
 
 ## 1. 查询身份与路径
 
-- 目标:cellapp1(type=5/cellapp, id=7129652375332859700, pid=491, addr=192.168.5.117:48383)
+- 目标:cellapp1(type=5/cellapp, id=7129652375332859700, pid=491, addr=192.168.5.x:48383)
 - 查询路径:`/root`(真实引擎 watcher 值目录;实测叶子直查返回空,见 §4)
 - 面板口径 = `runLiveWatcherPathVerification`(与 runtimeQueryWebView 同一 queryWatcherPath 实现);参考侧 = 独立 raw socket 直接对引擎 console 通道发 queryWatcher(41002),两条实现链路分离
 

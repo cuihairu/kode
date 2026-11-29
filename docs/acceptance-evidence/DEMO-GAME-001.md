@@ -1,7 +1,7 @@
 # DEMO-GAME-001 验收证据:真引擎起服/刷怪/bots 进世界/MySQL 建表
 
 - 日期:2026-11-07
-- 环境:Linux 本机,引擎仓 `~/workspaces/kbengine-build`(已构建二进制),数据库 `192.168.5.5:3306/kode_demo`
+- 环境:Linux 本机,引擎仓 `~/workspaces/kbengine-build`(已构建二进制),数据库 `192.168.5.x:3306/kode_demo`
 - 命令链:`KBE_ROOT=$HOME/workspaces/kbengine-build sh scripts/run-demo-engine.sh start` → sleep 35 → `... run-demo-engine.sh bots` → sleep 30
 - 验收锚落文件:脚本经 env `KBE_DEMO_EVIDENCE` 把 `[demo-evidence]` 锚行追加写入运行目录 `evidence.log`(引擎未编 log4cxx 时脚本层 INFO 只进 logger 转发面,stdout 看不到,故必须走落文件链;夹具锚点全部补齐 `evidenceLog()` 调用)
 
@@ -55,7 +55,7 @@
 
 ## 4. MySQL 自动建表
 
-`mysql --skip-ssl -h 192.168.5.5 -P 3306 -uroot -p*** -e "use kode_demo; show tables;"`:
+`mysql --skip-ssl -h 192.168.5.x -P 3306 -uroot -p*** -e "use kode_demo; show tables;"`:
 
 ```
 kbe_accountinfos

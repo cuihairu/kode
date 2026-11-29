@@ -25,11 +25,11 @@ This is the cultivation-themed KBEngine demo asset tree. Engine fork lives in
 
 引擎需要 MySQL。默认约定(与 `scripts/run-demo-engine.sh` 的 `KBE_DEMO_DB` 一致):
 
-- 主机:`192.168.5.5:3306`(可用 `KBE_DEMO_DB` 覆盖)
+- 主机:`127.0.0.1:3306`(可用 `KBE_DEMO_DB` 覆盖)
 - 库名:`kode_demo`(起服前先建库;`KBE_DEMO_DB_RESET=1` 时脚本会重建干净库)
 - 账号/密码在 `res/server/kbengine.xml` 的 `<databaseInterfaces>` 节配置
 
-The engine expects MySQL. Defaults: host `192.168.5.5:3306`, database
+The engine expects MySQL. Defaults: host `127.0.0.1:3306`, database
 `kode_demo` (create it before the first start); credentials live in
 `res/server/kbengine.xml`.
 

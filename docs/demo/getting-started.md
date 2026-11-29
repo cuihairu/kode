@@ -7,7 +7,7 @@ and start the real engine there, so the repo tree stays clean.
 ## Prerequisites
 
 - **MySQL**. Defaults (matching `scripts/run-demo-engine.sh`):
-  host `192.168.5.5:3306`, database `kode_demo` (created for you when
+  host `127.0.0.1:3306`, database `kode_demo` (created for you when
   `KBE_DEMO_DB_RESET=1`); override with `KBE_DEMO_DB`,
   `KBE_DEMO_DB_USER`, `KBE_DEMO_DB_PASS`. Credentials also live in
   `templates/assets/res/server/kbengine.xml`.

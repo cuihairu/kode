@@ -1,6 +1,6 @@
 # KB-GC-001 验收证据:guiconsole console 链期一(实时日志 tail + 组件状态面板)
 
-- 日期:2026-11-07;设计依据 `docs/design/kbengine-guiconsole-integration.md`(源码取证完成,引擎树 `/home/cui/workspaces/kbengine` @ `3082ab5`);环境与命令链同 `IDE-LIV-003.md`(imac 192.168.5.117 WSL2 Ubuntu 24.04 真引擎 + 运行机 192.168.5.188 扩展宿主,跨机广播发现 `KODE_LIV_DISCOVERY_HOST=255.255.255.255`)
+- 日期:2026-11-07;设计依据 `docs/design/kbengine-guiconsole-integration.md`(源码取证完成,引擎树 `/home/cui/workspaces/kbengine` @ `3082ab5`);环境与命令链同 `IDE-LIV-003.md`(imac 192.168.5.x WSL2 Ubuntu 24.04 真引擎 + 运行机 192.168.5.x 扩展宿主,跨机广播发现 `KODE_LIV_DISCOVERY_HOST=255.255.255.255`)
 - 实现面:3 命令 + 6 配置键 + 协议常量/帧构造/解析 + 共享发现 hub + 日志 tail 控制器 + 组件状态面板(全量明细见下)
 
 ## 1. 实现面(文件:行)
@@ -34,7 +34,7 @@
 
 ## 3. 真机证据
 
-- **发现面**(live run `[GC-1]`):10 组件全发现(machine/logger/interfaces/dbmgr/baseappmgr/cellappmgr/baseapp/cellapp×2... 实际 10 行含 bots),machined=reachable,logger=logger 192.168.5.117:47667;每组件 pid/cpu/mem/usedmem/state/uid 逐字段落地
+- **发现面**(live run `[GC-1]`):10 组件全发现(machine/logger/interfaces/dbmgr/baseappmgr/cellappmgr/baseapp/cellapp×2... 实际 10 行含 bots),machined=reachable,logger=logger 192.168.5.x:47667;每组件 pid/cpu/mem/usedmem/state/uid 逐字段落地
 - **tail 面**(`[GC-2]`):controller state=connected,收到 70 行真引擎推流;**12/12 行**带 logstream 结构化形状(`时间戳 [级别] 组件实例: 消息`);真引擎行如 `Monster[2008].onMove: (57, None)`、`[demo-evidence] Avatar[13].reqAttack hit Monster[2006] dmg=15`(引擎实时运行产物,非伪造)
 - **面板面**(`[GC-3]`):10 行渲染、0 异常标记(真机全部 normal,含 machine/bots 报 INIT state=0 的正常态——面板按 0=INIT/1=RUN 为常态口径,见配置说明)
 - **UI 取证**(`[GC-4]`):生产扩展面 —— `kbengine.consoleLogTail.show` 打开真实 tail Output 通道、`kbengine.componentStatus.focus` 聚焦真实 componentStatus 侧栏视图;截图 `evidence/KB-GC-001-r1-output-tail.png`(Output 通道真引擎日志)、`evidence/KB-GC-001-r2-tail-stream.png`(推流行结构化)、`evidence/KB-GC-001-r3-component-status.png`(面板行 pid/cpu/mem)、`evidence/KB-GC-001-r4-panel-focused.png`(视图聚焦)

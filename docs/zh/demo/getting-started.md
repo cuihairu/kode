@@ -6,9 +6,9 @@
 ## 前置条件
 
 - **MySQL**。默认值(与 `scripts/run-demo-engine.sh` 一致):主机
-  `192.168.5.5:3306`,库 `kode_demo`(`KBE_DEMO_DB_RESET=1` 时自动
+  `127.0.0.1:3306`,库 `kode_demo`(`KBE_DEMO_DB_RESET=1` 时自动
   建库);用 `KBE_DEMO_DB`、`KBE_DEMO_DB_USER`、`KBE_DEMO_DB_PASS`
-  覆盖。凭据同时写在 `templates/assets/res/server/kbengine.xml`。
+  覆盖;引擎进程实际读的是脚本起服时生成到运行目录的 `kbengine.xml`(仓库内 `templates/assets/res/server/kbengine.xml` 只留上游注释示例,不带真实凭据)。
 - **引擎二进制**。要么用 fork Releases 上的预编译资产
   (<https://github.com/cuihairu/kbengine/releases>,0.1.2:linux64
   tar.gz、win32 zip、SHA256SUMS),要么本地构建 fork master(早于

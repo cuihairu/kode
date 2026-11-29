@@ -314,7 +314,7 @@
   - `cargo test --workspace --exclude kode-scheduler`：**退出 0**；87 结果块 **525 passed、0 failed、0 ignored**（`/tmp/r8-cargo-full.log`）。
   - `eslint src --ext ts`：**退出 0** 干净（`/tmp/r8-eslint2.log`）；`tsc -p tsconfig.json --noEmit`：**退出 0** 干净（`/tmp/r8-tsc2.log`）。
   - vitest 全量：第 1 轮 **2 failed | 6379 passed | 20 skipped（6401）**——两失败均为预算/真跑型（`globalDataIndex` 切片扫描预算 2891ms、`pythonTestRunner` 真 pytest 5042ms，满载抖动）；**第 2 轮全绿：退出 0，514 文件 passed | 4 skipped，6381 passed | 20 skipped（6401）**（`/tmp/r8-local-vitest.log`、`/tmp/r8-local-vitest2.log`）。失败文件隔离复跑：`globalDataIndex` **3/3 过**、`serverGroupLaunch` **3/3 过**；`pythonTestRunner` 在本机极端负载（load 291）下 1/3 过、idle 机器 3/3 过（见 imac 行），判定负载依赖。
-- imac（192.168.5.117）：
+- imac（192.168.5.x）：
   - 原生 Windows 口径全量：**69 failed | 6291 passed | 34 skipped（6394），38 文件失败**——全部为平台性差异（路径分隔符 `scripts\` vs `scripts/`、Windows 大小写折叠、`getuid` 等），非本仓门禁口径，弃用（`/tmp/r8-imac-vitest.log`）。
   - **WSL2 Ubuntu（20C/62G，Linux 口径=门禁口径）**：node v24.21.0 + pnpm 12.10.1 + pytest 9.2.0，`pnpm install --frozen-lockfile`。全量复跑：pytest 补齐后 8 轮中前 7 轮每轮 **2–5 failed**、失败集逐轮变化且全为时机型——根因是 **WSL2 墙钟跳变**：0.1s 采样实测 `CLOCK_REALTIME` 每 ~5s 跳 ±33s（max_fwd **+33.084s** / max_bwd **−33.084s**；Windows 宿主同期 max_delta 0.48s 稳定），`until()` 的 `Date.now` 截止被假超时（失败用例报出时长远小于自身 5s deadline，如 1170ms/256ms）；root 下 mask `systemd-timesyncd` 后 60s 采样 **0 次跳变**，**mask 前循环第 8 轮 + mask 后连续 4 轮（x1–x4）共 5 轮全绿：退出 0，513 文件 passed | 5 skipped，6373 passed | 28 skipped（6401），0 failed**（`/tmp/r8-wsl-loop.log`、`/tmp/r8-wsl-xrounds.log`）。
   - 失败文件隔离复跑 ×3（取真）：mask 后 `serverGroupLaunch`、`serverReadiness`、`logHub`、`serverManagerRunner`、`pythonTestRunner`、`serverManagerProcesses`、`autoDebugpy` 全部 **3/3 通过**；`covExtensionCommands`（原失败为环境缺 pytest，补装后）**3/3 通过**。与本机全绿轮共同证明残余失败为环境时钟/依赖问题而非代码问题。

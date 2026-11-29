@@ -127,7 +127,7 @@ dissector → `-Y kbengine` **两模式均 6/6 命中** → `sudo rm` 干净移�
 
 ### Windows 实机加载验证（2026-11-10，imac）
 
-**宿主**：Windows 10.0.26300（imac，LAN 192.168.5.117）。**Wireshark**：
+**宿主**：Windows 10.0.26300（imac，LAN 192.168.5.x）。**Wireshark**：
 4.6.4 portable（`WiresharkPortable64_4.6.4.paf.exe`，7z 解到
 `C:\Users\cui\pa006\ws\App\Wireshark\`，含 libwireshark.dll + tshark.exe）。
 

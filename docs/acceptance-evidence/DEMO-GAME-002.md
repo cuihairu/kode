@@ -1,7 +1,7 @@
 # DEMO-GAME-002 验收证据:怪物 AI 状态机真引擎跑通(游走/仇恨/追击/近身攻击/脱战回巢 + 伤害)
 
 - 日期:2026-11-07
-- 环境:Linux 本机,引擎仓 `~/workspaces/kbengine-build`,数据库 `192.168.5.5:3306/kode_demo`
+- 环境:Linux 本机,引擎仓 `~/workspaces/kbengine-build`,数据库 `192.168.5.x:3306/kode_demo`
 - 命令链:`KBE_ROOT=$HOME/workspaces/kbengine-build sh scripts/run-demo-engine.sh start` → sleep 35 → `bots` → sleep 75(+60 观察脱战回巢)
 - 验收锚:同 001 的 `KBE_DEMO_EVIDENCE`→`evidence.log` 落文件链;AI 迁移/出手/伤害全部走锚
 

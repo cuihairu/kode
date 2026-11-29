@@ -3,7 +3,7 @@
 平台包(TS+Rust,kode-0.2.0-win32-x64.vsix)在 **Windows 真机**(imac peer,
 ssh 可达)从安装包执行首用走查。场景=scripts/ux-walkthrough-scenarios.sh
 确定性装配(2-valid-project=107 文件 12 def;5-server-reachable 带真实引擎
-telnet 192.168.5.188:31000)。分阶段报告(全文)在 ~/pa007-evidence/
+telnet 192.168.5.x:31000)。分阶段报告(全文)在 ~/pa007-evidence/
 009b-stage{A,A2,B,C}-report.md,截图 sA_*/sA2_*/sB_*/sC_* 同目录。
 
 **执行方式如实声明**:hermes peer 派发 agent 任务;UI 交互走 PowerShell/UIA

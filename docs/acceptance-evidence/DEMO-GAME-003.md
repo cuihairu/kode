@@ -1,7 +1,7 @@
 # DEMO-GAME-003 验收证据:无头完整一局(杀怪得金币经验/升级通知/可死亡重生)
 
 - 日期:2026-11-07
-- 环境:Linux 本机,引擎仓 `~/workspaces/kbengine-build`,数据库 `192.168.5.5:3306/kode_demo`
+- 环境:Linux 本机,引擎仓 `~/workspaces/kbengine-build`,数据库 `192.168.5.x:3306/kode_demo`
 - 命令链:`KBE_ROOT=$HOME/workspaces/kbengine-build sh scripts/run-demo-engine.sh start` → sleep 35 → `bots` → sleep 150
 - 阵容:10 bots Avatar(出生点 0,0,0)vs 8 Monster(刷怪表扩容,出生半径 14~20);Avatar 攻击 15 伤害/1.5s 冷却,Monster 25 伤害/2s 冷却(cell 自动战斗心跳拾射程内最近存活怪,bots 受击反击走 exposed `cell.reqAttack`)
 

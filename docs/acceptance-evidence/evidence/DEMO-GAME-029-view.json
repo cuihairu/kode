@@ -33,7 +33,7 @@
   },
   "login_ok": {
    "account": "godotv008",
-   "baseapp": "192.168.5.188:20015",
+   "baseapp": "192.168.5.x:20015",
    "datas": 0,
    "udp_port": 20005
   },
