@@ -1,0 +1,34 @@
+# KBEngine 覆盖矩阵
+
+demo 在真引擎上实际压到的面,逐区列出。每行背后至少有一个已验收批
+和一份证据文件(见[验收证据](./acceptance))。
+
+## 已压到的引擎面
+
+| 引擎面 | demo 怎么压 | 哪里证明 |
+| --- | --- | --- |
+| 登录链 | loginapp 鉴权 → MySQL 账号行(首登自动建)→ baseapp 重定向 → 角色清单 → 选角/建角 → `giveClientTo` → `enterSpace` | bots 循环、Godot runner(022/023/027) |
+| 实体生命周期 | `createCellEntity`、按发送时点携带 `hasClient` 的 cell-create 消息、进 cell 盖出生保护、死亡/重生 | 对象视图(029) |
+| AOI / witness | 进/离视野带别名重编号,双段式离场(pending 旗标 → 周期 flush),优化位置流 | 对象视图(029):17 标记、19 进场、2 离场 |
+| 属性同步 | def 旗标含组合别名(`CELL_AND_OTHER_CLIENTS` → `OTHER_CLIENTS`),流向客户端与 Godot 属性面板 | 面板(028):`reqPractice` 驱动经验 0→20 |
+| 远程调用 | client→cell 方法管道(wire id 205:`[i32 eid][u16 compUID][u16 utype][args]`)、base↔cell 回调、cell→client 推送 | 对象视图经 `reqGoto`/`reqAttack` 完成击杀(029) |
+| MySQL 持久化 | 账号行、重登 DBID 重绑、物品/宗门表、`onWriteToDB` 签名、启动自动加载恢复(`EntityAutoLoader`) | DB 往返(024)、导出链(025) |
+| 空间管理 | 世界图进场、宗门副本图(`spaceIndex = 1000 + sectDbid`)、重生位置 | bots 循环(023)、宗门批 |
+| bots 组件 | 无头玩家 AI,客户端面只从 `scripts/bots/` 解析;登录→战斗→拾取→入宗全闭环 | bots(023) |
+| wire 协议 | 包帧、组件握手(511/506/518)、分组件消息表、baseapp 周期 tick(id 11 / id 4) | godot 骨架(027)、对象视图(029) |
+| 导出链 | 缺表探针、从活 def 导 schema | 导出链(025) |
+
+## 已知引擎残留(已挂账,骑命名后续批)
+
+- **wire id 4**:baseapp 周期性客户端通道消息,定长 2 字节负载,与
+  id-11 tick 回包成对。loginapp 腿消息表把它误标成变长,偶发帧错位
+  (流自愈)。修复 = 分腿消息表派发批。
+- **优化位置流**:id 55/60(打包 xyz / xyz+y)Godot 客户端只计数未
+  解码。修复 = 位置族解码批。
+- **entities.xml 分化**:测试夹具保留训练语料变体(`Training*` 类型)
+  属设计内;模板与夹具在此处有意不同。
+
+## 尚未压到的面
+
+计划批(见 `todo.md`)将补真机覆盖:宗门职位/部门、任务系统、NPC、
+跨服玩法、邮件、容器物品。这些**未交付**,不计入上表。

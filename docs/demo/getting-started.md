@@ -1,0 +1,84 @@
+# Getting started with the demo
+
+Everything below runs from the repository root. The cluster scripts copy
+the asset tree to a scratch directory (`~/.cache/kode-demo-engine-run`)
+and start the real engine there, so the repo tree stays clean.
+
+## Prerequisites
+
+- **MySQL**. Defaults (matching `scripts/run-demo-engine.sh`):
+  host `192.168.5.5:3306`, database `kode_demo` (created for you when
+  `KBE_DEMO_DB_RESET=1`); override with `KBE_DEMO_DB`,
+  `KBE_DEMO_DB_USER`, `KBE_DEMO_DB_PASS`. Credentials also live in
+  `templates/assets/res/server/kbengine.xml`.
+- **Engine binaries**. Either the prebuilt release assets from
+  <https://github.com/cuihairu/kbengine/releases> (0.1.2: linux64 tar.gz,
+  win32 zip, SHA256SUMS) or a local build of the fork's master (binaries
+  older than the `PY_SSIZE_T_CLEAN` + login fall-through fixes fail the
+  login face with code 19).
+
+## Start the cluster
+
+```sh
+scripts/run-demo-engine.sh start    # start the 9-process cluster
+scripts/run-demo-engine.sh stop     # stop it
+scripts/run-demo-engine.sh clean    # stop + remove the run directory
+```
+
+After `start`, the loginapp listens on port 20013 and the baseapp on
+20015 (the Godot runners connect to 20013 and follow the redirect).
+Script-level lifecycle and gameplay evidence goes through the scripts'
+`evidenceLog()` lines.
+
+## Run the headless bots
+
+```sh
+scripts/run-demo-engine.sh bots
+```
+
+Bots log in, select/create avatars, walk to monsters, fight, collect
+kills and rewards, and join sects — the full gameplay loop without a
+display. Bot process output lands in `logs-proc/bots.out`.
+
+## Run the Godot headless client
+
+Three acceptance runners exist under `templates/godot-client/scripts/`.
+Each exits 0 only when all its anchors pass and writes a JSONL/JSON
+evidence file:
+
+```sh
+# 13-anchor login/protocol chain
+godot --headless --path templates/godot-client \
+  --script res://scripts/acceptance_runner.gd -- \
+  --account=godot001 --password=pwd123456 \
+  --ip=127.0.0.1 --port=20013 --timeout=60 \
+  --evidence=/tmp/godot-acceptance.log
+
+# stats panel bound to the property sync (reqPractice drives exp 0 -> 20)
+godot --headless --path templates/godot-client \
+  --script res://scripts/panel_runner.gd -- \
+  --account=godot002 --password=pwd123456 \
+  --ip=127.0.0.1 --port=20013 --timeout=60 \
+  --evidence=/tmp/godot-panel.log
+
+# AOI object view: entity list + top-down markers; drives reqGoto/reqAttack
+# over the client->cell pipe to kill an in-view monster
+godot --headless --path templates/godot-client \
+  --script res://scripts/object_view_runner.gd -- \
+  --account=godot003 --password=pwd123456 \
+  --ip=127.0.0.1 --port=20013 --timeout=80 \
+  --evidence=/tmp/godot-view.log
+```
+
+Use a fresh `--account` per run; unknown accounts are created on first
+login. `--wire=1` on the object-view runner additionally hexdumps low
+wire message ids for diagnosis.
+
+## Edit and re-verify
+
+`templates/assets` is the source of truth. The cluster runs from a copy,
+so after editing scripts/defs under `templates/assets` you must restart
+the cluster (the copy is refreshed from the repo on `start`). The mirror
+tree `tests/fixtures/kbengine-demo-assets` must stay byte-identical for
+the scripts the extension's test corpus covers — the test gates enforce
+this.

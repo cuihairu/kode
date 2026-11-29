@@ -1,0 +1,38 @@
+# 验收证据
+
+每个已验收的 demo 批都会在
+`docs/acceptance-evidence/evidence/` 留一份机器写就的证据文件。本站
+任何"功能可用"的说法背后都必须有一份这样的证据。
+
+## demo 游戏证据文件
+
+| 文件 | 批 | 证明什么 |
+| --- | --- | --- |
+| `DEMO-GAME-022-evidence.log` | 022 | 首次真机验收:引擎在 demo 资产上启动,登录链通,evidenceLog 通道 |
+| `DEMO-GAME-023-evidence.log` | 023 | 无头 bots 跑通完整玩法闭环(登录→战斗→拾取→宗门) |
+| `DEMO-GAME-024-evidence.log` | 024 | DB 往返:MySQL 持久化、重登 DBID 重绑、自动加载恢复 |
+| `DEMO-GAME-025-evidence.log` | 025 | 后端导出链(活体 schema 导出、缺表探针) |
+| `DEMO-GAME-026-walk.jsonl` | 026(+GAP-B/C) | 11 面编辑器走查矩阵全绿(见[走查](./walkthrough)) |
+| `DEMO-GAME-027-godot.json` | 027 | Godot 客户端骨架过真登录链(协议握手、组件字节线格式) |
+| `DEMO-GAME-028-panel.json` | 028 | 绑定属性同步的属性面板(`reqPractice` 驱动经验 0→20,13 锚) |
+| `DEMO-GAME-029-view.json` | 029 | AOI 对象视图:13 锚——16 邻居、7 怪物、17 标记、19 进场、2 离场、70 次战斗攻击、一次经 client→cell 管道的视野内击杀 |
+
+同目录其他证据文件(`KB-GC-*`、`RW-REFS-*`、`SWITCH-DEGRADE-*`、
+`COREDISCOVER-*`、`DEMO-GAME-004`)属于扩展侧战役,不是 demo 游戏
+批的证据。
+
+## 一批要拿出什么才算数
+
+- 功能跑在**真引擎集群**上(不是 mock):起集群、跑对应 runner 或
+  bot 面、留 JSONL/JSON/log 输出。
+- 锚点是断言出来的,不是肉眼看的:每个 runner 只有全部锚点通过才
+  退出 0,证据文件逐锚列出。
+- 仓库测试门保持绿(vitest、mocha、语料触面 crate 的 cargo、
+  clippy)后才 commit+push。
+
+## 再生证据
+
+Runner 默认写到 `/tmp`(命令见[上手](./getting-started));验收通过
+的副本提交在 `docs/acceptance-evidence/evidence/`。同名账号重跑
+runner 只覆盖 `/tmp` 输出——已提交的证据保持不动,直到新的验收
+运行有意替换它。

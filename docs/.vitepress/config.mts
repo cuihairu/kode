@@ -38,10 +38,24 @@ export default withMermaid(defineConfig({
         nav: [
           { text: 'Guide', link: '/guide/' },
           { text: 'Knowledge', link: '/knowledge/' },
+          { text: 'Demo game', link: '/demo/' },
           { text: 'Configuration', link: '/guide/configuration' },
           { text: 'Features', link: '/guide/features' },
         ],
         sidebar: {
+          '/demo/': [
+            {
+              text: 'Demo game',
+              items: [
+                { text: 'Overview', link: '/demo/' },
+                { text: 'Getting started', link: '/demo/getting-started' },
+                { text: 'Entity model', link: '/demo/entities' },
+                { text: 'KBEngine coverage matrix', link: '/demo/engine-coverage' },
+                { text: 'kode walkthrough matrix', link: '/demo/walkthrough' },
+                { text: 'Acceptance evidence', link: '/demo/acceptance' }
+              ]
+            }
+          ],
           '/knowledge/': [
             {
               text: 'Engine basics',
@@ -151,10 +165,24 @@ export default withMermaid(defineConfig({
         nav: [
           { text: '指南', link: '/zh/guide/' },
           { text: '知识库', link: '/zh/knowledge/' },
+          { text: 'demo 游戏', link: '/zh/demo/' },
           { text: '配置', link: '/zh/guide/configuration' },
           { text: '功能', link: '/zh/guide/features' },
         ],
         sidebar: {
+          '/zh/demo/': [
+            {
+              text: 'demo 游戏',
+              items: [
+                { text: '总览', link: '/zh/demo/' },
+                { text: '上手', link: '/zh/demo/getting-started' },
+                { text: '实体模型', link: '/zh/demo/entities' },
+                { text: 'KBEngine 覆盖矩阵', link: '/zh/demo/engine-coverage' },
+                { text: 'kode 走查矩阵', link: '/zh/demo/walkthrough' },
+                { text: '验收证据', link: '/zh/demo/acceptance' }
+              ]
+            }
+          ],
           '/zh/knowledge/': [
             {
               text: '引擎基础',

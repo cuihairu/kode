@@ -1,0 +1,41 @@
+# KBEngine coverage matrix
+
+What the demo actually exercises on the real engine, area by area.
+Each row has at least one accepted batch and an evidence file behind it
+(see [Acceptance evidence](./acceptance)).
+
+## Engine faces exercised today
+
+| Engine face | How the demo exercises it | Where proven |
+| --- | --- | --- |
+| Login chain | loginapp auth → MySQL account row (created on first login) → baseapp redirect → avatar list → select/create avatar → `giveClientTo` → `enterSpace` | bots loop, Godot runners (022/023/027) |
+| Entity lifecycle | `createCellEntity`, cell create message carrying `hasClient` at send time, spawn guard stamped on cell entry, death/respawn | object view (029) |
+| AOI / witness | Enter/leave view with alias renumbering, two-phase leave (pending flag → periodic flush), optimized position stream | object view (029): 17 markers, 19 enters, 2 leaves |
+| Property sync | Def flags incl. combined aliases (`CELL_AND_OTHER_CLIENTS` → `OTHER_CLIENTS`), streamed to clients and to the Godot stats panel | panel (028): exp 0→20 via `reqPractice` |
+| Remote calls | client→cell method pipe (wire id 205: `[i32 eid][u16 compUID][u16 utype][args]`), base↔cell callbacks, cell→client pushes | object view kill via `reqGoto`/`reqAttack` (029) |
+| MySQL persistence | Account rows, avatar DBID rebind on re-login, item/sect tables, `onWriteToDB` signatures, autoload restore on boot (`EntityAutoLoader`) | DB roundtrip (024), export chain (025) |
+| Space management | World space entry, sect instanced maps (`spaceIndex = 1000 + sectDbid`), respawn position | bots loop (023), sect batch |
+| Bots component | Headless player AI resolving client faces from `scripts/bots/` only; full login→fight→loot→sect loop | bots (023) |
+| Wire protocol | Packet framing, component handshakes (511/506/518), per-component message tables, baseapp periodic tick (id 11 / id 4) | godot skeleton (027), object view (029) |
+| Export chain | Missing-table probe, schema export from live defs | export chain (025) |
+
+## Known engine leftovers (documented, riding named follow-ups)
+
+- **wire id 4**: baseapp periodic client-channel message with a fixed
+  2-byte payload, paired with the id-11 tick reply. The loginapp-leg
+  message table mislabels it as variable-length, causing occasional
+  frame mis-splits that self-recover. Fix = per-leg message-table
+  dispatch batch.
+- **optimized position stream**: ids 55/60 (packed xyz / xyz+y) are
+  counted but not decoded by the Godot client. Fix = position family
+  decode batch.
+- **entities.xml divergence**: the test fixture keeps a training-corpus
+  variant (`Training*` types) by design; templates and fixture diverge
+  there intentionally.
+
+## What is *not* exercised yet
+
+Planned batches (see `todo.md`) will add real-machine coverage for:
+sect ranks/departments, the quest system, NPCs, cross-server play, mail,
+and container items. These are **not** shipped and not counted in the
+matrix above.

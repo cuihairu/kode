@@ -1,0 +1,77 @@
+# demo 上手
+
+以下命令全部从仓库根目录执行。集群脚本会把资产树复制到临时目录
+(`~/.cache/kode-demo-engine-run`)并在那里启动真引擎,仓库树保持干净。
+
+## 前置条件
+
+- **MySQL**。默认值(与 `scripts/run-demo-engine.sh` 一致):主机
+  `192.168.5.5:3306`,库 `kode_demo`(`KBE_DEMO_DB_RESET=1` 时自动
+  建库);用 `KBE_DEMO_DB`、`KBE_DEMO_DB_USER`、`KBE_DEMO_DB_PASS`
+  覆盖。凭据同时写在 `templates/assets/res/server/kbengine.xml`。
+- **引擎二进制**。要么用 fork Releases 上的预编译资产
+  (<https://github.com/cuihairu/kbengine/releases>,0.1.2:linux64
+  tar.gz、win32 zip、SHA256SUMS),要么本地构建 fork master(早于
+  `PY_SSIZE_T_CLEAN` + 登录兜底修复的旧二进制过不了登录面,报
+  code 19)。
+
+## 启动集群
+
+```sh
+scripts/run-demo-engine.sh start    # 起 9 进程集群
+scripts/run-demo-engine.sh stop     # 停
+scripts/run-demo-engine.sh clean    # 停 + 删运行目录
+```
+
+`start` 之后,loginapp 监听 20013 端口,baseapp 监听 20015(Godot
+runner 连 20013,跟随重定向)。脚本级生命周期与玩法证据走 scripts
+的 `evidenceLog()` 行。
+
+## 跑无头 bots
+
+```sh
+scripts/run-demo-engine.sh bots
+```
+
+Bots 登录、选角/建角、走向怪物、战斗、结算击杀与奖励、入宗——
+完整玩法闭环,无需显示。bot 进程输出落在 `logs-proc/bots.out`。
+
+## 跑 Godot 无头客户端
+
+`templates/godot-client/scripts/` 下有三个验收 runner。每个只有在
+全部锚点通过时才退出 0,并写 JSONL/JSON 证据文件:
+
+```sh
+# 登录/协议链 13 锚
+godot --headless --path templates/godot-client \
+  --script res://scripts/acceptance_runner.gd -- \
+  --account=godot001 --password=pwd123456 \
+  --ip=127.0.0.1 --port=20013 --timeout=60 \
+  --evidence=/tmp/godot-acceptance.log
+
+# 绑定属性同步的属性面板(reqPractice 驱动经验 0 -> 20)
+godot --headless --path templates/godot-client \
+  --script res://scripts/panel_runner.gd -- \
+  --account=godot002 --password=pwd123456 \
+  --ip=127.0.0.1 --port=20013 --timeout=60 \
+  --evidence=/tmp/godot-panel.log
+
+# AOI 对象视图:实体清单 + 俯视标记;经 client->cell 管道发
+# reqGoto/reqAttack,打死一只视野内怪物
+godot --headless --path templates/godot-client \
+  --script res://scripts/object_view_runner.gd -- \
+  --account=godot003 --password=pwd123456 \
+  --ip=127.0.0.1 --port=20013 --timeout=80 \
+  --evidence=/tmp/godot-view.log
+```
+
+每次运行用新的 `--account`;未知账号首次登录自动创建。对象视图
+runner 加 `--wire=1` 会额外十六进制转储低号 wire 消息,便于诊断。
+
+## 改完再验
+
+`templates/assets` 是唯一真源。集群跑的是副本,所以改了
+`templates/assets` 下的 scripts/defs 之后必须重启集群(`start`
+时会从仓库重新复制)。镜像树
+`tests/fixtures/kbengine-demo-assets` 中被扩展测试语料覆盖的脚本
+必须与模板逐字节一致——测试门禁强制这一点。
