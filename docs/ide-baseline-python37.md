@@ -80,9 +80,12 @@ If a feature truly requires a newer API, gate it at runtime (`vscode.version`
 Verified 2026-11-29. "First stable version" = first appearance of the symbol in
 `@types/vscode` type definitions (npm d.ts sweep 1.83→1.106), cross-checked
 against the local 1.82 baseline (`node_modules/@types/vscode`); a symbol
-already present in 1.82 is excluded. Pure host-UI milestones (Copilot UI and
-similar) are intentionally not listed — no first-release evidence was checked
-for them.
+already present in 1.82 is excluded. Symbols that look new but are already in
+1.82 (verified, so do not appear above): `TreeItem.checkboxState` /
+`TreeItemCheckboxState`, `registerInlineCompletionItemProvider`,
+`createTelemetryLogger`, `registerDocumentDropEditProvider` / `DataTransfer`,
+QuickPick item buttons. Pure host-UI milestones (Copilot UI and similar) are
+intentionally not listed — no first-release evidence was checked for them.
 
 ### Extension APIs above the floor
 
