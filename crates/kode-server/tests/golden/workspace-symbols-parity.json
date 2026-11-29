@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
-  "rootCount": 27,
-  "symbolCount": 268,
-  "probeCount": 333,
-  "hitCount": 1568,
-  "universeCount": 520,
+  "rootCount": 28,
+  "symbolCount": 286,
+  "probeCount": 351,
+  "hitCount": 1659,
+  "universeCount": 549,
   "probes": [
     {
       "prefix": "",
@@ -169,7 +169,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 53
+          "line": 54
         },
         {
           "symbolName": "arenaWins",
@@ -178,7 +178,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 61
+          "line": 62
         },
         {
           "symbolName": "attrs",
@@ -370,6 +370,15 @@
           "line": 8
         },
         {
+          "symbolName": "mailGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 79
+        },
+        {
           "symbolName": "mercList",
           "kind": "property",
           "section": null,
@@ -394,7 +403,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 42
+          "line": 43
         },
         {
           "symbolName": "onArenaKill",
@@ -539,6 +548,42 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 61
+        },
+        {
+          "symbolName": "onMailHeader",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onMailItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 70
+        },
+        {
+          "symbolName": "onMailList",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 22
+        },
+        {
+          "symbolName": "onMailResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 30
         },
         {
           "symbolName": "onMonsterNear",
@@ -1045,6 +1090,15 @@
           "line": 36
         },
         {
+          "symbolName": "reqClaimMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 54
+        },
+        {
           "symbolName": "reqClaimVipReward",
           "kind": "method",
           "section": "BaseMethods",
@@ -1097,6 +1151,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 96
+        },
+        {
+          "symbolName": "reqDeleteMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 58
         },
         {
           "symbolName": "reqDeliverTask",
@@ -1232,6 +1295,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
           "line": 45
+        },
+        {
+          "symbolName": "reqMailDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqMailFetch",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 51
         },
         {
           "symbolName": "reqNpcDrill",
@@ -1457,6 +1538,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 130
+        },
+        {
+          "symbolName": "reqSendMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 41
         },
         {
           "symbolName": "reqSetAppearance",
@@ -2134,6 +2224,87 @@
           "line": 24
         },
         {
+          "symbolName": "attachments",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 50
+        },
+        {
+          "symbolName": "body",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 44
+        },
+        {
+          "symbolName": "mailState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 55
+        },
+        {
+          "symbolName": "recipientDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 26
+        },
+        {
+          "symbolName": "recipientName",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 32
+        },
+        {
+          "symbolName": "senderDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 11
+        },
+        {
+          "symbolName": "senderName",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 17
+        },
+        {
+          "symbolName": "title",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 38
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 50
+        },
+        {
           "symbolName": "goodsRevision",
           "kind": "property",
           "section": null,
@@ -2203,7 +2374,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 53
+          "line": 54
         },
         {
           "symbolName": "arenaWins",
@@ -2212,7 +2383,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 61
+          "line": 62
         },
         {
           "symbolName": "attrs",
@@ -2413,6 +2584,15 @@
           "line": 8
         },
         {
+          "symbolName": "mailGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 79
+        },
+        {
           "symbolName": "mercList",
           "kind": "property",
           "section": null,
@@ -2437,7 +2617,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 42
+          "line": 43
         },
         {
           "symbolName": "onAggro",
@@ -2600,6 +2780,42 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 61
+        },
+        {
+          "symbolName": "onMailHeader",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onMailItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 70
+        },
+        {
+          "symbolName": "onMailList",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 22
+        },
+        {
+          "symbolName": "onMailResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 30
         },
         {
           "symbolName": "onMonsterNear",
@@ -3115,6 +3331,15 @@
           "line": 36
         },
         {
+          "symbolName": "reqClaimMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 54
+        },
+        {
           "symbolName": "reqClaimVipReward",
           "kind": "method",
           "section": "BaseMethods",
@@ -3167,6 +3392,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 96
+        },
+        {
+          "symbolName": "reqDeleteMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 58
         },
         {
           "symbolName": "reqDeliverTask",
@@ -3302,6 +3536,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
           "line": 45
+        },
+        {
+          "symbolName": "reqMailDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqMailFetch",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 51
         },
         {
           "symbolName": "reqNpcDrill",
@@ -3527,6 +3779,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 130
+        },
+        {
+          "symbolName": "reqSendMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 41
         },
         {
           "symbolName": "reqSetAppearance",
@@ -5050,7 +5311,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 53
+          "line": 54
         },
         {
           "symbolName": "arenaWins",
@@ -5059,7 +5320,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 61
+          "line": 62
         },
         {
           "symbolName": "arenaState",
@@ -5068,7 +5329,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 53
+          "line": 54
         },
         {
           "symbolName": "arenaWins",
@@ -5077,7 +5338,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 61
+          "line": 62
         }
       ]
     },
@@ -5091,7 +5352,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 53
+          "line": 54
         },
         {
           "symbolName": "arenaState",
@@ -5100,7 +5361,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 53
+          "line": 54
         }
       ]
     },
@@ -5114,7 +5375,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 61
+          "line": 62
         },
         {
           "symbolName": "arenaWins",
@@ -5123,7 +5384,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 61
+          "line": 62
         }
       ]
     },
@@ -5177,6 +5438,15 @@
           "line": 5
         },
         {
+          "symbolName": "attachments",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 50
+        },
+        {
           "symbolName": "attrs",
           "kind": "property",
           "section": null,
@@ -5202,6 +5472,20 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/TrainingMonster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TRAINING_ACTOR.def",
           "line": 5
+        }
+      ]
+    },
+    {
+      "prefix": "attachments",
+      "hits": [
+        {
+          "symbolName": "attachments",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 50
         }
       ]
     },
@@ -5354,6 +5638,47 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
           "line": 29
+        },
+        {
+          "symbolName": "body",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 44
+        },
+        {
+          "symbolName": "bodyLevel",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "prefix": "body",
+      "hits": [
+        {
+          "symbolName": "bodyLevel",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 36
+        },
+        {
+          "symbolName": "body",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 44
         },
         {
           "symbolName": "bodyLevel",
@@ -7087,6 +7412,15 @@
       "prefix": "ma",
       "hits": [
         {
+          "symbolName": "mailGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 79
+        },
+        {
           "symbolName": "maxHp",
           "kind": "property",
           "section": null,
@@ -7094,6 +7428,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/EliteMonster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TRAINING_ACTOR.def",
           "line": 4
+        },
+        {
+          "symbolName": "mailState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 55
+        },
+        {
+          "symbolName": "mailGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 79
         },
         {
           "symbolName": "markDelivered",
@@ -7121,6 +7473,43 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/TrainingMonster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TRAINING_ACTOR.def",
           "line": 4
+        }
+      ]
+    },
+    {
+      "prefix": "mailGrantItems",
+      "hits": [
+        {
+          "symbolName": "mailGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 79
+        },
+        {
+          "symbolName": "mailGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 79
+        }
+      ]
+    },
+    {
+      "prefix": "mailState",
+      "hits": [
+        {
+          "symbolName": "mailState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 55
         }
       ]
     },
@@ -7313,7 +7702,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 42
+          "line": 43
         },
         {
           "symbolName": "name",
@@ -7322,7 +7711,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 42
+          "line": 43
         },
         {
           "symbolName": "name",
@@ -7354,7 +7743,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 42
+          "line": 43
         },
         {
           "symbolName": "name",
@@ -7363,7 +7752,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 42
+          "line": 43
         },
         {
           "symbolName": "name",
@@ -7595,6 +7984,42 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 61
+        },
+        {
+          "symbolName": "onMailHeader",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onMailItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 70
+        },
+        {
+          "symbolName": "onMailList",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 22
+        },
+        {
+          "symbolName": "onMailResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 30
         },
         {
           "symbolName": "onMonsterNear",
@@ -8054,6 +8479,42 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 61
+        },
+        {
+          "symbolName": "onMailHeader",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onMailItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 70
+        },
+        {
+          "symbolName": "onMailList",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 22
+        },
+        {
+          "symbolName": "onMailResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 30
         },
         {
           "symbolName": "onMonsterNear",
@@ -8902,6 +9363,98 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Party.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Party.def",
           "line": 53
+        }
+      ]
+    },
+    {
+      "prefix": "onMailHeader",
+      "hits": [
+        {
+          "symbolName": "onMailHeader",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onMailHeader",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "prefix": "onMailItemsGranted",
+      "hits": [
+        {
+          "symbolName": "onMailItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 70
+        },
+        {
+          "symbolName": "onMailItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 70
+        }
+      ]
+    },
+    {
+      "prefix": "onMailList",
+      "hits": [
+        {
+          "symbolName": "onMailList",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 22
+        },
+        {
+          "symbolName": "onMailList",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 22
+        }
+      ]
+    },
+    {
+      "prefix": "onMailResult",
+      "hits": [
+        {
+          "symbolName": "onMailResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 30
+        },
+        {
+          "symbolName": "onMailResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 30
         }
       ]
     },
@@ -10779,6 +11332,15 @@
           "line": 36
         },
         {
+          "symbolName": "reqClaimMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 54
+        },
+        {
           "symbolName": "reqClaimVipReward",
           "kind": "method",
           "section": "BaseMethods",
@@ -10831,6 +11393,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 96
+        },
+        {
+          "symbolName": "reqDeleteMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 58
         },
         {
           "symbolName": "reqDeliverTask",
@@ -10966,6 +11537,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
           "line": 45
+        },
+        {
+          "symbolName": "reqMailDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqMailFetch",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 51
         },
         {
           "symbolName": "reqNpcDrill",
@@ -11191,6 +11780,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 130
+        },
+        {
+          "symbolName": "reqSendMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 41
         },
         {
           "symbolName": "reqSetAppearance",
@@ -11427,6 +12025,24 @@
           "line": 21
         },
         {
+          "symbolName": "recipientDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 26
+        },
+        {
+          "symbolName": "recipientName",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 32
+        },
+        {
           "symbolName": "realm",
           "kind": "property",
           "section": null,
@@ -11571,6 +12187,15 @@
           "line": 36
         },
         {
+          "symbolName": "reqClaimMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 54
+        },
+        {
           "symbolName": "reqClaimVipReward",
           "kind": "method",
           "section": "BaseMethods",
@@ -11623,6 +12248,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 96
+        },
+        {
+          "symbolName": "reqDeleteMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 58
         },
         {
           "symbolName": "reqDeliverTask",
@@ -11758,6 +12392,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
           "line": 45
+        },
+        {
+          "symbolName": "reqMailDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqMailFetch",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 51
         },
         {
           "symbolName": "reqNpcDrill",
@@ -11983,6 +12635,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 130
+        },
+        {
+          "symbolName": "reqSendMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 41
         },
         {
           "symbolName": "reqSetAppearance",
@@ -12380,6 +13041,34 @@
       ]
     },
     {
+      "prefix": "recipientDbid",
+      "hits": [
+        {
+          "symbolName": "recipientDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 26
+        }
+      ]
+    },
+    {
+      "prefix": "recipientName",
+      "hits": [
+        {
+          "symbolName": "recipientName",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 32
+        }
+      ]
+    },
+    {
       "prefix": "reincarnations",
       "hits": [
         {
@@ -12711,6 +13400,29 @@
       ]
     },
     {
+      "prefix": "reqClaimMail",
+      "hits": [
+        {
+          "symbolName": "reqClaimMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 54
+        },
+        {
+          "symbolName": "reqClaimMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 54
+        }
+      ]
+    },
+    {
       "prefix": "reqClaimVipReward",
       "hits": [
         {
@@ -12859,6 +13571,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 96
+        }
+      ]
+    },
+    {
+      "prefix": "reqDeleteMail",
+      "hits": [
+        {
+          "symbolName": "reqDeleteMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 58
+        },
+        {
+          "symbolName": "reqDeleteMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 58
         }
       ]
     },
@@ -13268,6 +14003,52 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
           "line": 45
+        }
+      ]
+    },
+    {
+      "prefix": "reqMailDrill",
+      "hits": [
+        {
+          "symbolName": "reqMailDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqMailDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 65
+        }
+      ]
+    },
+    {
+      "prefix": "reqMailFetch",
+      "hits": [
+        {
+          "symbolName": "reqMailFetch",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 51
+        },
+        {
+          "symbolName": "reqMailFetch",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 51
         }
       ]
     },
@@ -13875,6 +14656,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
           "line": 37
+        }
+      ]
+    },
+    {
+      "prefix": "reqSendMail",
+      "hits": [
+        {
+          "symbolName": "reqSendMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 41
+        },
+        {
+          "symbolName": "reqSendMail",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+          "line": 41
         }
       ]
     },
@@ -14622,6 +15426,24 @@
           "line": 56
         },
         {
+          "symbolName": "senderDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 11
+        },
+        {
+          "symbolName": "senderName",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 17
+        },
+        {
           "symbolName": "sectId",
           "kind": "property",
           "section": null,
@@ -14734,6 +15556,34 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 56
+        }
+      ]
+    },
+    {
+      "prefix": "senderDbid",
+      "hits": [
+        {
+          "symbolName": "senderDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "prefix": "senderName",
+      "hits": [
+        {
+          "symbolName": "senderName",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 17
         }
       ]
     },
@@ -15182,6 +16032,47 @@
           "line": 20
         },
         {
+          "symbolName": "title",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 38
+        },
+        {
+          "symbolName": "titleList",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 20
+        }
+      ]
+    },
+    {
+      "prefix": "title",
+      "hits": [
+        {
+          "symbolName": "titleList",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 20
+        },
+        {
+          "symbolName": "title",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 38
+        },
+        {
           "symbolName": "titleList",
           "kind": "property",
           "section": null,
@@ -15404,6 +16295,15 @@
           "symbolName": "value",
           "kind": "property",
           "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 50
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
@@ -15620,6 +16520,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
           "line": 35
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mail",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+          "line": 50
         },
         {
           "symbolName": "value",

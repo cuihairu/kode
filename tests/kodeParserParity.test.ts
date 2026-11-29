@@ -485,7 +485,7 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
       'ROLE', 'Cultivation', 'Combat', 'Equip', 'Ride', 'Fashion', 'Social',
       'PetKeeper', 'TalismanUser', 'SectMember', 'QuestTaker', 'NpcTalker',
       'ArenaGoer', 'Trader', 'Partier', 'Shopper', 'BountyHunter',
-      'MercCaptain', 'OpsVip', 'FormationCaster',
+      'MercCaptain', 'OpsVip', 'FormationCaster', 'MailUser',
     ]);
     // The moved members keep their semantics verbatim in interfaces/Combat.def
     // (moved losslessly out of Avatar.def by the split).

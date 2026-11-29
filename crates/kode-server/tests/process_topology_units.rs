@@ -205,9 +205,9 @@ fn missing_dbmgr_reports_d3_on_persistent_property_line() {
     assert_eq!(f.file_path, "/defs/entity_defs/Avatar.def");
     // Avatar.def first persistent property <name> element line (line 42 since
     // the interfaces split moved the Properties section down, DEMO-GAME-035
-    // added the NpcTalker interface ref and DEMO-GAME-036 added ArenaGoer;
-    // the finding follows the live file).
-    assert_eq!(f.line, 42, "D3 应定位到首个持久属性行");
+    // added the NpcTalker interface ref, DEMO-GAME-036 added ArenaGoer and
+    // DEMO-GAME-037 added MailUser; the finding follows the live file).
+    assert_eq!(f.line, 43, "D3 应定位到首个持久属性行");
     assert!(f.message.contains("Avatar"), "message: {}", f.message);
     // related 指向清单。
     assert_eq!(f.related.len(), 1);

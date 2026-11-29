@@ -1,5 +1,5 @@
 {
-  "corpusCount": 120,
+  "corpusCount": 124,
   "doclass": [
     {
       "class": "other",
@@ -32,6 +32,10 @@
     {
       "class": "python-entity/base",
       "path": "scripts/base/Item.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Mail.py"
     },
     {
       "class": "python-entity/base",
@@ -199,6 +203,10 @@
     },
     {
       "class": "other",
+      "path": "scripts/common/mail.py"
+    },
+    {
+      "class": "other",
       "path": "scripts/common/npcs.py"
     },
     {
@@ -315,6 +323,10 @@
     },
     {
       "class": "def/entity",
+      "path": "scripts/entity_defs/Mail.def"
+    },
+    {
+      "class": "def/entity",
       "path": "scripts/entity_defs/Mall.def"
     },
     {
@@ -396,6 +408,10 @@
     {
       "class": "def/interface",
       "path": "scripts/entity_defs/interfaces/FormationCaster.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/MailUser.def"
     },
     {
       "class": "def/interface",
@@ -559,8 +575,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 1723,
-          "class_line": 38,
+          "class_end_line": 2083,
+          "class_line": 43,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -568,14 +584,14 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 422,
+          "class_end_line": 434,
           "class_line": 10,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
         },
         {
           "bases": [],
-          "class_end_line": 176,
+          "class_end_line": 191,
           "class_line": 3,
           "facet": "client",
           "file": "scripts/client/Avatar.py"
@@ -762,6 +778,30 @@
           "file": "scripts/base/Item.py"
         }
       ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Mail.def",
+      "entity": "Mail",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 25,
+          "class_line": 5,
+          "facet": "base",
+          "file": "scripts/base/Mail.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/MailUser.def",
+      "entity": "MailUser",
+      "python": [],
       "registration": null
     },
     {
@@ -1298,6 +1338,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/common/mail.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/common/npcs.py",
       "reason": "not-script-layout"
     },
@@ -1458,6 +1502,11 @@
       "name": "Item",
       "owner": "user-code",
       "path": "scripts/base/Item.py"
+    },
+    {
+      "name": "Mail",
+      "owner": "user-code",
+      "path": "scripts/base/Mail.py"
     },
     {
       "name": "Mall",
@@ -1663,6 +1712,11 @@
       "name": "cultivation",
       "owner": "unknown",
       "path": "scripts/common/cultivation.py"
+    },
+    {
+      "name": "mail",
+      "owner": "unknown",
+      "path": "scripts/common/mail.py"
     },
     {
       "name": "npcs",

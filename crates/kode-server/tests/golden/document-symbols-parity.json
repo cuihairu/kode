@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
-  "fileCount": 53,
-  "symbolCount": 399,
+  "fileCount": 55,
+  "symbolCount": 421,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -907,21 +907,21 @@
           "kind": "Struct",
           "range": {
             "start": {
-              "line": 36,
+              "line": 37,
               "character": 1
             },
             "end": {
-              "line": 66,
+              "line": 67,
               "character": 14
             }
           },
           "selectionRange": {
             "start": {
-              "line": 36,
+              "line": 37,
               "character": 1
             },
             "end": {
-              "line": 36,
+              "line": 37,
               "character": 13
             }
           },
@@ -932,21 +932,21 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 41,
+                  "line": 42,
                   "character": 2
                 },
                 "end": {
-                  "line": 47,
+                  "line": 48,
                   "character": 9
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 41,
+                  "line": 42,
                   "character": 2
                 },
                 "end": {
-                  "line": 41,
+                  "line": 42,
                   "character": 8
                 }
               },
@@ -958,21 +958,21 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 52,
+                  "line": 53,
                   "character": 2
                 },
                 "end": {
-                  "line": 57,
+                  "line": 58,
                   "character": 15
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 52,
+                  "line": 53,
                   "character": 2
                 },
                 "end": {
-                  "line": 52,
+                  "line": 53,
                   "character": 14
                 }
               },
@@ -984,21 +984,21 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 60,
+                  "line": 61,
                   "character": 2
                 },
                 "end": {
-                  "line": 65,
+                  "line": 66,
                   "character": 14
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 60,
+                  "line": 61,
                   "character": 2
                 },
                 "end": {
-                  "line": 60,
+                  "line": 61,
                   "character": 13
                 }
               },
@@ -1553,6 +1553,247 @@
                 },
                 "end": {
                   "line": 23,
+                  "character": 13
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
+      "kind": "def",
+      "symbols": [
+        {
+          "name": "Properties",
+          "detail": "",
+          "kind": "Struct",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 60,
+              "character": 14
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 9,
+              "character": 13
+            }
+          },
+          "children": [
+            {
+              "name": "senderDbid",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 10,
+                  "character": 2
+                },
+                "end": {
+                  "line": 15,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 10,
+                  "character": 2
+                },
+                "end": {
+                  "line": 10,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "senderName",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 16,
+                  "character": 2
+                },
+                "end": {
+                  "line": 21,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 16,
+                  "character": 2
+                },
+                "end": {
+                  "line": 16,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "recipientDbid",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 25,
+                  "character": 2
+                },
+                "end": {
+                  "line": 30,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 25,
+                  "character": 2
+                },
+                "end": {
+                  "line": 25,
+                  "character": 17
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "recipientName",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 31,
+                  "character": 2
+                },
+                "end": {
+                  "line": 36,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 31,
+                  "character": 2
+                },
+                "end": {
+                  "line": 31,
+                  "character": 17
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "title",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 37,
+                  "character": 2
+                },
+                "end": {
+                  "line": 42,
+                  "character": 10
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 37,
+                  "character": 2
+                },
+                "end": {
+                  "line": 37,
+                  "character": 9
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "body",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 43,
+                  "character": 2
+                },
+                "end": {
+                  "line": 48,
+                  "character": 9
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 43,
+                  "character": 2
+                },
+                "end": {
+                  "line": 43,
+                  "character": 8
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "attachments",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 49,
+                  "character": 2
+                },
+                "end": {
+                  "line": 53,
+                  "character": 16
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 49,
+                  "character": 2
+                },
+                "end": {
+                  "line": 49,
+                  "character": 15
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "mailState",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 54,
+                  "character": 2
+                },
+                "end": {
+                  "line": 59,
+                  "character": 14
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 54,
+                  "character": 2
+                },
+                "end": {
+                  "line": 54,
                   "character": 13
                 }
               },
@@ -6269,6 +6510,353 @@
                 "end": {
                   "line": 15,
                   "character": 21
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+      "kind": "def",
+      "symbols": [
+        {
+          "name": "ClientMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 35,
+              "character": 17
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 9,
+              "character": 16
+            }
+          },
+          "children": [
+            {
+              "name": "onMailHeader",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 13,
+                  "character": 2
+                },
+                "end": {
+                  "line": 19,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 13,
+                  "character": 2
+                },
+                "end": {
+                  "line": 13,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onMailList",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 21,
+                  "character": 2
+                },
+                "end": {
+                  "line": 24,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 21,
+                  "character": 2
+                },
+                "end": {
+                  "line": 21,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onMailResult",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 29,
+                  "character": 2
+                },
+                "end": {
+                  "line": 34,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 29,
+                  "character": 2
+                },
+                "end": {
+                  "line": 29,
+                  "character": 16
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "BaseMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 37,
+              "character": 1
+            },
+            "end": {
+              "line": 72,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 37,
+              "character": 1
+            },
+            "end": {
+              "line": 37,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "reqSendMail",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 40,
+                  "character": 2
+                },
+                "end": {
+                  "line": 47,
+                  "character": 16
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 40,
+                  "character": 2
+                },
+                "end": {
+                  "line": 40,
+                  "character": 15
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqMailFetch",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 50,
+                  "character": 2
+                },
+                "end": {
+                  "line": 52,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 50,
+                  "character": 2
+                },
+                "end": {
+                  "line": 50,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqClaimMail",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 53,
+                  "character": 2
+                },
+                "end": {
+                  "line": 56,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 53,
+                  "character": 2
+                },
+                "end": {
+                  "line": 53,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqDeleteMail",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 57,
+                  "character": 2
+                },
+                "end": {
+                  "line": 60,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 57,
+                  "character": 2
+                },
+                "end": {
+                  "line": 57,
+                  "character": 17
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqMailDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 64,
+                  "character": 2
+                },
+                "end": {
+                  "line": 66,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 64,
+                  "character": 2
+                },
+                "end": {
+                  "line": 64,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onMailItemsGranted",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 69,
+                  "character": 2
+                },
+                "end": {
+                  "line": 71,
+                  "character": 23
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 69,
+                  "character": 2
+                },
+                "end": {
+                  "line": 69,
+                  "character": 22
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "CellMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 74,
+              "character": 1
+            },
+            "end": {
+              "line": 82,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 74,
+              "character": 1
+            },
+            "end": {
+              "line": 74,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "mailGrantItems",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 78,
+                  "character": 2
+                },
+                "end": {
+                  "line": 81,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 78,
+                  "character": 2
+                },
+                "end": {
+                  "line": 78,
+                  "character": 18
                 }
               },
               "children": []

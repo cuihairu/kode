@@ -153,7 +153,10 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       sym('notifyMove', 402, 1, 405, [['onMove', 404, 2]]),
       sym('reqDaoProposal', 406, 1, 411),
       sym('reqSeizeBody', 412, 1, 417),
-      sym('reqTradeInvite', 418, 1, 423)
+      sym('reqTradeInvite', 418, 1, 423),
+      // 2026-11-30 re-anchor 6: DEMO-GAME-037 appended the mailGrantItems
+      // cell face at file tail (no other def moved; dumped fresh again).
+      sym('mailGrantItems', 424, 1, 435)
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));
