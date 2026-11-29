@@ -1134,6 +1134,9 @@ impl HoverEngine {
             }
         }
 
+        // Parent-chain walk first: it also collects the interface name list
+        // (collect() runs per chain node).
+        let mut parent_members: Vec<MemberSummary> = Vec::new();
         let mut current: Option<(String, &DefFile)> = Some((path.to_string(), entry));
         while let Some((cpath, cdef)) = current {
             let category = category_of(&defs_root, &cpath);
@@ -1172,7 +1175,7 @@ impl HoverEngine {
             // reading files per path); treat unfiled as a missing file, never fabricating.
             match self.def_files.get(&parent_path) {
                 Some(pdef) => {
-                    face.members.push(MemberSummary {
+                    parent_members.push(MemberSummary {
                         entity: parent.clone(),
                         exists: true,
                         properties: pdef
@@ -1188,7 +1191,7 @@ impl HoverEngine {
                     current = Some((parent_path.clone(), pdef));
                 }
                 _ => {
-                    face.members.push(MemberSummary {
+                    parent_members.push(MemberSummary {
                         entity: parent.clone(),
                         exists,
                         properties: Vec::new(),
@@ -1198,6 +1201,34 @@ impl HoverEngine {
                 }
             }
         }
+        // Interface members merge into the same engine module (entitydef.cpp
+        // loadInterfaces:351->616, the same ScriptDefModule), so the member
+        // expansion order is own -> interfaces -> parent (the same fold order
+        // workspace_symbols uses). A missing interface file stays a name-only
+        // ChainNodeInfo and expands nothing; never fabricate. Nested interface
+        // recursion is out of scope here (the demo corpus is flat; the
+        // name-only entry still reports the interface faithfully).
+        let mut interface_members: Vec<MemberSummary> = Vec::new();
+        for node in &face.interfaces {
+            let def_path = format!("{defs_root}/interfaces/{}.def", node.name);
+            if let Some(idef) = self.def_files.get(&def_path) {
+                interface_members.push(MemberSummary {
+                    entity: node.name.clone(),
+                    exists: true,
+                    properties: idef
+                        .properties
+                        .iter()
+                        .map(|p| MemberProperty {
+                            name: p.name.clone(),
+                            r#type: p.type_name.clone(),
+                        })
+                        .collect(),
+                    methods: facet_methods(idef),
+                });
+            }
+        }
+        interface_members.extend(parent_members);
+        face.members = interface_members;
         face
     }
 

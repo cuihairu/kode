@@ -17,14 +17,18 @@ import type { FlowCallResolverResult } from '../src/backend/flowCallResolver';
 //     giveClientTo 是引擎 API,不是静态 RPC 边——不虚构远端执行帧);
 //     入场续 onEnterSpace→reqRadarPing 本地可达,基座中继经 getattr 局部
 //     变量接收者不可静态证明(如实 unknown-receiver,无发送步);
-//     雷达中继基座腿 onRadarPush→client.onMonsterNear 发送面连接,但客户端
-//     实现缺口(client/Avatar.py 无 onMonsterNear)如实不虚构执行帧;
+//     雷达中继基座腿 onRadarPush→client.onMonsterNear 发送面连接;客户端
+//     实现已补齐(bots 批,client/Avatar.py onMonsterNear),全链三步;
+//     def 注册表推导随 <Interfaces> 折叠(2026-11-29 模块拆分:ClientMethods
+//     声明在 interfaces/Combat.def,引擎 loadInterfaces 并回同一实体模块);
 //   - S3 战斗:cell 侧本地结算帧可达(覆写 onDamaged);两条跨进程腿如实
 //     未连——超类调用 Avatar.receiveDamage(跨文件导入类)与击杀奖励
 //     killer.base.cellAddExperience(entities.get 引擎引用,落点不可静态
 //     绑定,FLOW-007 口径)各带 unknown-receiver;战斗结算的基座腿
-//     cellAddExperience→client.onLevelUp 全链三步(含 def 父链:Monster 的
-//     cellAddExperience 经 <Parent> Avatar 落 Avatar.def)。
+//     cellAddExperience→client.onLevelUp 全链三步(def 模块链:Monster 的
+//     cellAddExperience 经 <Parent> Avatar 折叠 <Interfaces> 落
+//     interfaces/Combat.def,Avatar.def 本体仅存 name/Components/DetailLevels/
+//     Volatile)。
 
 const ASSETS = path.join(__dirname, 'fixtures', 'kbengine-demo-assets');
 const SCRIPTS = path.join(ASSETS, 'scripts');
@@ -64,7 +68,8 @@ const lineOf = (face: string, entity: string, needle: string): number => {
   return index;
 };
 
-/** def <Parent> 链(Monster→Avatar);无 Parent=空 */
+/** def <Parent> 链(Monster→Avatar);无 Parent=空。实现注册表专用:Python
+ *  类继承镜像 <Parent>,接口不走 Python 继承(实现叶在实体脚本本类)。 */
 const parentOf = (entity: string): string | null =>
   readDef(entity).match(/<Parent>\s*([A-Za-z_][A-Za-z0-9_]*)\s*<\/Parent>/)?.[1] ?? null;
 const defChain = (entity: string): string[] => {
@@ -77,15 +82,64 @@ const defChain = (entity: string): string[] => {
   return chain;
 };
 
-/** 运行时推导 def 注册表:实体+段+方法 → def 声明位置(真实行号) */
+/** 运行时推导 def 模块合并链(引擎 loadDefInfo 序:本体 → loadInterfaces →
+ *  父类,同名首见者胜 —— entitydef.cpp 并回同一 ScriptDefModule)。2026-11-29
+ *  模块拆分后 ClientMethods 的 onMonsterNear/onLevelUp 等声明移入
+ *  interfaces/Combat.def,def 注册表推导必须随 <Interfaces> 折叠才与引擎
+ *  合并语义一致。接口文件不递归 <Interfaces>、不沿 <Parent> 下探(demo 语料
+ *  平面接口);接口名无文件时如实跳过(引擎缺文件同样不虚构)。 */
+interface DefModuleOwner {
+  name: string;
+  file: string;
+  text: string;
+}
+const interfaceFileOf = (name: string): string =>
+  path.join(SCRIPTS, 'entity_defs', 'interfaces', `${name}.def`);
+const defModuleChain = (entity: string): DefModuleOwner[] => {
+  const chain: DefModuleOwner[] = [];
+  const seen = new Set<string>();
+  const pushOwner = (name: string, file: string): void => {
+    if (seen.has(name)) {
+      return;
+    }
+    let text: string;
+    try {
+      text = readFileSync(file, 'utf8');
+    } catch {
+      return; // 接口名无文件:如实跳过(引擎缺文件同样不虚构)
+    }
+    seen.add(name);
+    chain.push({ name, file, text });
+  };
+  const appendModule = (name: string): void => {
+    pushOwner(name, defFileOf(name));
+    const owner = chain.find(candidate => candidate.name === name);
+    if (!owner) {
+      return; // 本体文件缺失:如实空(与引擎缺文件不虚构一致)
+    }
+    const block = owner.text.match(/<Interfaces>([\s\S]*?)<\/Interfaces>/)?.[1] ?? '';
+    for (const entry of block.matchAll(/<interface>\s*([A-Za-z_][A-Za-z0-9_]*)\s*<\/interface>/g)) {
+      pushOwner(entry[1], interfaceFileOf(entry[1]));
+    }
+  };
+  appendModule(entity);
+  let cursor = entity;
+  while (parentOf(cursor)) {
+    cursor = parentOf(cursor) as string;
+    appendModule(cursor);
+  }
+  return chain;
+};
+
+/** 运行时推导 def 注册表:实体+段+方法 → def 声明位置(真实行号)。
+ *  沿 defModuleChain(本体→接口→父类)折叠,first-wins 与引擎同序。 */
 const resolveDefMethod = (
   entity: string,
   section: Section,
   methodName: string
 ): { defFile: string; line: number } | null => {
-  for (const owner of defChain(entity)) {
-    const text = readDef(owner);
-    const sectionMatch = text.match(new RegExp(`<${section}>([\\s\\S]*?)</${section}>`));
+  for (const owner of defModuleChain(entity)) {
+    const sectionMatch = owner.text.match(new RegExp(`<${section}>([\\s\\S]*?)</${section}>`));
     if (!sectionMatch) {
       continue;
     }
@@ -93,12 +147,12 @@ const resolveDefMethod = (
     if (!methodMatch || methodMatch.index === undefined) {
       continue;
     }
-    const sectionStart = text.indexOf(sectionMatch[0]);
+    const sectionStart = owner.text.indexOf(sectionMatch[0]);
     const line =
-      text.slice(0, sectionStart).split('\n').length +
+      owner.text.slice(0, sectionStart).split('\n').length +
       sectionMatch[1].slice(0, methodMatch.index).split('\n').length -
       1;
-    return { defFile: defFileOf(owner), line };
+    return { defFile: owner.file, line };
   }
   return null;
 };
@@ -239,9 +293,10 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
     expect(result.steps[1].role).toBe('client');
     expect(result.steps[1].label).toContain('onMonsterNear');
     expect(readScript('client', 'Avatar').includes('def onMonsterNear')).toBe(true);
-    // def 侧声明真实存在(Avatar.def ClientMethods)
+    // def 侧声明真实存在(2026-11-29 模块拆分:ClientMethods 声明在
+    // interfaces/Combat.def,引擎 loadInterfaces 并回同一实体模块)
     const defDecl = resolveDefMethod('Avatar', 'ClientMethods', 'onMonsterNear');
-    expect(defDecl?.defFile.endsWith('Avatar.def')).toBe(true);
+    expect(defDecl?.defFile.endsWith(path.join('entity_defs', 'interfaces', 'Combat.def'))).toBe(true);
     expect(defDecl?.line).toBeGreaterThan(0);
     // 受众前有分支护栏(if self.client is not None)→ 候选如实记录
     expect(
@@ -291,9 +346,11 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
     const impl = resolveImplementation('Avatar', 'ClientMethods', 'onLevelUp');
     expect(impl?.filePath).toBe(scriptPath('client', 'Avatar'));
     expect(impl?.inheritedFrom ?? null).toBeNull();
-    // def 父链:Monster 的 cellAddExperience 经 <Parent> Avatar 落 Avatar.def
+    // def 模块链:Monster 的 cellAddExperience 经 <Parent> Avatar 折叠
+    // <Interfaces> 落 interfaces/Combat.def(模块拆分后 Avatar.def 本体仅存
+    // name/Components/DetailLevels/Volatile,BaseMethods 全体在接口分件)
     const def = resolveDefMethod('Monster', 'BaseMethods', 'cellAddExperience');
-    expect(def?.defFile.endsWith('Avatar.def')).toBe(true);
+    expect(def?.defFile.endsWith(path.join('entity_defs', 'interfaces', 'Combat.def'))).toBe(true);
     expect(def?.line).toBeGreaterThan(0);
     // 实现父链:Monster 在 base 面无脚本 → 沿父链落 base/Avatar.py(inheritedFrom)
     const implInherited = resolveImplementation('Monster', 'BaseMethods', 'cellAddExperience');

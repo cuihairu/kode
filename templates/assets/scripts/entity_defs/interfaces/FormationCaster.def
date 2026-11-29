@@ -1,0 +1,27 @@
+<root>
+	<!-- Formation module face (DEMO-GAME-018): place a formation ring.
+	     Split out of Avatar.def by the module split; merged back by the
+	     engine (entitydef.cpp loadInterfaces). -->
+	<ClientMethods>
+		<!-- Formation (DEMO-GAME-018): placement ack (kind + formation id). -->
+		<onFormationPlaced>
+			<Arg> STRING </Arg>
+			<Arg> UINT32 </Arg>
+		</onFormationPlaced>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Formation (DEMO-GAME-018): place a ring at the caster's feet;
+		     kind is validated against cultivation.FORMATION_TYPES. -->
+		<reqPlaceFormation>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+			<!-- Casting position rides the call (023 real-machine
+			     precedent: the base entity has no self.position, it
+			     lives on the cell part; the client sends its mirrored
+			     position). -->
+			<Arg> FLOAT </Arg>
+			<Arg> FLOAT </Arg>
+		</reqPlaceFormation>
+	</BaseMethods>
+</root>

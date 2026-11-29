@@ -11,8 +11,10 @@ const p = (...parts: string[]) => path.join(ASSETS, ...parts);
 const read = (...parts: string[]) => fs.readFileSync(p(...parts), 'utf8');
 
 describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
-  it('Avatar.def:攻击/奖励/通知三面齐备', () => {
-    const def = read('scripts', 'entity_defs', 'Avatar.def');
+  it('interfaces/Combat.def:攻击/奖励/通知三面齐备(模块拆分后战斗面载体)', () => {
+    // Module split (2026-11-29): the combat faces moved from Avatar.def to
+    // interfaces/Combat.def; the engine merges them back (loadInterfaces).
+    const def = read('scripts', 'entity_defs', 'interfaces', 'Combat.def');
     // 攻击入口:cell exposed,bots 无头玩家可调
     expect(def).toMatch(/<reqAttack>\s*<Exposed>\s*true\s*<\/Exposed>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/reqAttack>/);
     // 经验基座持有:cell 死亡销毁不丢(def 内含注释,逐项断言)
@@ -82,7 +84,8 @@ describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
     expect(read('scripts', 'client', 'Avatar.py')).toMatch(/def\s+onLevelUp\(self,\s*newLevel\)/);
     // 服务端雷达面:cell 侧 self.client 依赖 witness 链(bots 真机恒 None),
     // 受击推送走基座中继:onRadarPush(BaseMethods)→ base.client.onMonsterNear
-    const def = read('scripts', 'entity_defs', 'Avatar.def');
+    // (module split 2026-11-29: radar faces live in interfaces/Combat.def)
+    const def = read('scripts', 'entity_defs', 'interfaces', 'Combat.def');
     expect(def).toMatch(/<onMonsterNear>\s*<Arg>\s*FLOAT\s*<\/Arg>\s*<Arg>\s*FLOAT\s*<\/Arg>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/onMonsterNear>/);
     expect(def).toMatch(/<onRadarPush>\s*<Arg>\s*FLOAT\s*<\/Arg>\s*<Arg>\s*FLOAT\s*<\/Arg>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/onRadarPush>/);
     const cell = read('scripts', 'cell', 'Avatar.py');

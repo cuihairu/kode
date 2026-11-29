@@ -50,8 +50,9 @@ describe('DEMO-GAME-002 怪物 AI(夹具内容契约)', () => {
     expect(src).toMatch(/def\s+onDamaged\(/);
   });
 
-  it('伤害面:Avatar.def receiveDamage(CellMethods) ↔ cell/Avatar.py 实现', () => {
-    const def = read('scripts', 'entity_defs', 'Avatar.def');
+  it('伤害面:interfaces/Combat.def receiveDamage(CellMethods) ↔ cell/Avatar.py 实现', () => {
+    // Module split (2026-11-29): the damage face moved to interfaces/Combat.def.
+    const def = read('scripts', 'entity_defs', 'interfaces', 'Combat.def');
     expect(def).toMatch(/<receiveDamage>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/receiveDamage>/);
     const cell = read('scripts', 'cell', 'Avatar.py');
     expect(cell).toMatch(/def\s+receiveDamage\(self,\s*damage,\s*attackerId\)/);

@@ -157,24 +157,32 @@ const wordPosition = (content: string, marker: string, symbol: string): Position
   }, 60_000);
 
   it('④ Properties 属性词 → py 类声明层,不落 def 注册行(1ab8239c 坏面形状)', async () => {
+    // 2026-11-29 module split re-anchor: combat props (level/hp) moved to
+    // interfaces/Combat.def; Avatar.def keeps `name` as its own property,
+    // so the no-registry-line guard stays on an entity def declaration.
     await probeLanding(
-      'scripts/entity_defs/Avatar.def', '<level>', 'level',
+      'scripts/entity_defs/Avatar.def', '<name>', 'name',
       'scripts/base/Avatar.py', 'class Avatar');
   }, 60_000);
 
   it('⑤ types.xml 声明词 → 语料首个消费站点(RUST-137 批 4 反边,of 值位)', async () => {
-    // 2026-11-28 re-anchor: the demo corpus reshuffle moved the first
-    // ITEM_ID consumption site to Avatar.def (depot <Arg> position); the
-    // Inventory component no longer consumes it at an <of> position.
+    // 2026-11-29 module split re-anchor: the Avatar.def depot <Arg> moved to
+    // interfaces/Equip.def; in path-sorted corpus order Item.def (whose
+    // property consumes ITEM_ID at a <Type> value position) now precedes
+    // components/Inventory.def and interfaces/Equip.def, so it is the first
+    // consumption site.
     await probeLanding(
       'scripts/entity_defs/types.xml', '<ITEM_ID>', 'ITEM_ID',
-      'scripts/entity_defs/Avatar.def', '<Arg> ITEM_ID');
+      'scripts/entity_defs/Item.def', '<Type> ITEM_ID');
   }, 60_000);
 
-  it('⑥ FIXED_DICT 声明词 → 消费站点 of 值位(Inventory.def Arg 位次之不选)', async () => {
+  it('⑥ FIXED_DICT 声明词 → 消费站点 of 值位(split: Combat.def skillSlots)', async () => {
+    // 2026-11-29 module split re-anchor: the ARRAY<of SKILL_SLOT> site moved
+    // from Avatar.def to interfaces/Combat.def (skillSlots); Inventory.def's
+    // Arg position stays a non-choice.
     await probeLanding(
       'scripts/entity_defs/types.xml', '<SKILL_SLOT>', 'SKILL_SLOT',
-      'scripts/entity_defs/Avatar.def', '<of> SKILL_SLOT');
+      'scripts/entity_defs/interfaces/Combat.def', '<of> SKILL_SLOT');
   }, 60_000);
 
   it('⑦ 语料无消费的声明词回落声明行(反边回落臂,不再自跳后才回落)', async () => {

@@ -40,21 +40,74 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
       version: 1,
       getText: () => text
     };
-    // 第 57 行(0 基 56)`<DetailLevel> MEDIUM </DetailLevel>`(DEMO-GAME-011
-    // 修士属性面在 experience 后插三属性,行号整体下移):词 MEDIUM 起点
-    // 字符偏移 = 3 tab + `<DetailLevel> `(13) = 16,取中 18。
-    const position = { line: 61, character: 18 };
-
+    // The face contract is same-file (rust detail_level_landing, same
+    // discipline as TS findDetailLevelDefinitionInDef): a <DetailLevel> value
+    // lands on the <DetailLevels> declaration in the SAME document. The
+    // module split (2026-11-29) moved the sight property to
+    // interfaces/Combat.def while the <DetailLevels> block stayed on
+    // Avatar.def, so no corpus file pairs value+declaration anymore. The
+    // face proof therefore runs on a synthetic doc that pairs both blocks
+    // (same mechanics as the synthetic completion case below); the split
+    // corpus truth is pinned separately: Combat.def has the value without a
+    // same-file DetailLevels block, so its MEDIUM hover is an honest miss.
+    const syntheticUri = '/tmp/kode-e2e-synthetic-detaillevel.def';
+    const syntheticText = [
+      '<root>',
+      '\t<Properties>',
+      '\t\t<sight>',
+      '\t\t\t<Type> UINT16 </Type>',
+      '\t\t\t<Flags> CELL_PUBLIC </Flags>',
+      '\t\t\t<DetailLevel> MEDIUM </DetailLevel>',
+      '\t\t</sight>',
+      '\t</Properties>',
+      '\t<DetailLevels>',
+      '\t\t<NEAR>',
+      '\t\t\t<radius> 10 </radius>',
+      '\t\t</NEAR>',
+      '\t\t<MEDIUM>',
+      '\t\t\t<radius> 20 </radius>',
+      '\t\t</MEDIUM>',
+      '\t</DetailLevels>',
+      '</root>',
+      ''
+    ].join('\n');
+    const valueLine = syntheticText.split('\n').findIndex(l => l.includes('<DetailLevel> MEDIUM </DetailLevel>'));
+    expect(valueLine).toBeGreaterThanOrEqual(0);
     const location = await serveDefinitionFromRust(
-      document as never,
-      position as never
+      {
+        uri: { fsPath: syntheticUri },
+        languageId: 'kbengine-def',
+        version: 1,
+        getText: () => syntheticText
+      } as never,
+      { line: valueLine, character: syntheticText.split('\n')[valueLine].indexOf('MEDIUM') + 2 } as never
     );
 
     expect(location).not.toBeNull();
-    expect(location!.uri).toBe(DEF);
-    // 落点应在 <DetailLevels><MEDIUM>(DEMO-GAME-011 后文件第 82 行,0 基 81)附近
-    expect(location!.range.start.line).toBeGreaterThanOrEqual(335);
-    expect(location!.range.start.line).toBeLessThanOrEqual(340);
+    expect(location!.uri).toBe(syntheticUri);
+    // The landing is the MEDIUM declaration line inside the DetailLevels block.
+    const levelsLine = syntheticText.split('\n').findIndex(l => l.trim() === '<MEDIUM>');
+    expect(levelsLine).toBeGreaterThanOrEqual(0);
+    expect(location!.range.start.line).toBe(levelsLine);
+
+    // Split corpus truth: the value now lives in interfaces/Combat.def,
+    // whose file has no same-file DetailLevels block -> honest null (the
+    // declaration itself stays on Avatar.def).
+    const combatPath = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
+    const combatText = readFileSync(combatPath, 'utf8');
+    const combatLevelLine = combatText.split('\n').findIndex(l => l.includes('<DetailLevel> MEDIUM </DetailLevel>'));
+    expect(combatLevelLine).toBeGreaterThanOrEqual(0);
+    expect(
+      await serveDefinitionFromRust(
+        {
+          uri: { fsPath: combatPath },
+          languageId: 'kbengine-def',
+          version: 1,
+          getText: () => combatText
+        } as never,
+        { line: combatLevelLine, character: combatText.split('\n')[combatLevelLine].indexOf('MEDIUM') + 2 } as never
+      )
+    ).toBeNull();
   }, 20_000);
 
   it('rust 轨道:非语料文档(schema)零请求直通 null', async () => {
@@ -278,10 +331,14 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
   }, 20_000);
 
   it('rust 轨道:Avatar.def 属性词 hover 出 markdown 内容(真实二进制)', async () => {
-    // 复用 gate(真实进程已拉起,Avatar.def 已随定义面用例镜像);hover 腿
-    // 自带镜像(同版本幂等)。`<name>` 声明在 1 基第 8 行(0 基 7),词 name
-    // 起点列 3,取中 4。
+    // Reuse the gate (already started); the hover leg mirrors on demand.
+    // Module split (2026-11-29): Avatar.def retains only `name` in
+    // <Properties>; find its declaration line by content instead of a
+    // hard-coded line number.
     const text = readFileSync(DEF, 'utf8');
+    const lines = text.split('\n');
+    const nameLine = lines.findIndex(l => l.trim() === '<name>');
+    expect(nameLine).toBeGreaterThanOrEqual(0);
     const document = {
       uri: { fsPath: DEF },
       languageId: 'kbengine-def',
@@ -290,7 +347,7 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
     };
     const value = await serveHoverFromRust(
       document as never,
-      { line: 11, character: 4 } as never
+      { line: nameLine, character: 4 } as never
     );
     expect(value).not.toBeNull();
     expect(value!).toContain('**name**');
@@ -333,6 +390,14 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
     const avatarPyPath = join(scripts, 'base', 'Avatar.py');
     await gate!.mirrorDocument(entitiesPath, 'xml', 1, readFileSync(entitiesPath, 'utf8'));
     await gate!.mirrorDocument(avatarDefPath, 'kbengine-def', 1, readFileSync(avatarDefPath, 'utf8'));
+    // Module split (2026-11-29): the entity's combat properties now live in
+    // interfaces/Combat.def and merge back through <Interfaces>; mirror it
+    // so the Rust self-member chain can see them (engine loadInterfaces).
+    const interfacesDir = join(scripts, 'entity_defs', 'interfaces');
+    for (const face of ['Combat', 'Cultivation', 'Equip', 'Social']) {
+      const ifacePath = join(interfacesDir, `${face}.def`);
+      await gate!.mirrorDocument(ifacePath, 'kbengine-def', 1, readFileSync(ifacePath, 'utf8'));
+    }
     const pyText = 'import KBEngine\n\n\nclass Avatar:\n\tdef onTick(self):\n\t\tself.\n';
     const pyDocument = {
       uri: { fsPath: avatarPyPath },
@@ -374,6 +439,8 @@ suite('kode 定义面 rust 服务 e2e(真实二进制)', () => {
     const doc = resolved!.documentation?.value ?? '';
     expect(doc).toContain('**hp**');
     expect(doc).toContain('`UINT32`');
-    expect(doc).toContain('entity_defs/Avatar.def');
+    // hp moved to interfaces/Combat.def in the module split: the resolve
+    // doc must cite the new source file.
+    expect(doc).toContain('entity_defs/interfaces/Combat.def');
   }, 20_000);
 });

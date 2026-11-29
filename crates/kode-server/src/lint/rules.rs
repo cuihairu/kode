@@ -773,12 +773,29 @@ impl Rule for DuplicateDefinitionRule {
                 continue;
             };
             let is_properties = section_data.name == "Properties";
+            // <Interfaces> children are references, not declarations: every
+            // entry shares the literal tag <interface> and the identity is the
+            // text value. Keyed by tag name this false-flags canonical
+            // multi-interface defs (Avatar mixes 17 modules since the
+            // 2026-11-29 module split), so the Interfaces scan dedupes by
+            // text instead.
+            let is_interfaces = section_data.name == "Interfaces";
             let mut seen_symbols: BTreeMap<String, kode_parser::diag::Span> = BTreeMap::new();
             let mut seen_scopes: BTreeMap<String, BTreeMap<String, kode_parser::diag::Span>> =
                 BTreeMap::new();
             for symbol in doc.child_elements(section) {
                 let symbol_data = doc.element(symbol);
                 let symbol_range = node_span(symbol_data);
+                let ident = if is_interfaces {
+                    let text = node_value(doc, symbol);
+                    let trimmed = text.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    trimmed.to_string()
+                } else {
+                    symbol_data.name.clone()
+                };
                 if is_properties {
                     let scopes = flag_scopes(&property_flags(doc, symbol));
                     if !scopes.is_empty() {
@@ -821,25 +838,25 @@ impl Rule for DuplicateDefinitionRule {
                             entry.entry(scope.clone()).or_insert(symbol_range);
                         }
                     }
-                } else if let Some(existing) = seen_symbols.get(&symbol_data.name) {
+                } else if let Some(existing) = seen_symbols.get(&ident) {
                     out.push(make_finding(
                         "duplicate-definition",
                         "warning",
                         symbol_range,
-                        Some(symbol_data.name.clone()),
-                        format!("{label}中存在重复定义: {}", symbol_data.name),
+                        Some(ident.clone()),
+                        format!("{label}中存在重复定义: {ident}"),
                         ctx,
                     ));
                     out.push(make_finding(
                         "duplicate-definition",
                         "info",
                         *existing,
-                        Some(symbol_data.name.clone()),
-                        format!("{} 在 {label} 中已定义", symbol_data.name),
+                        Some(ident.clone()),
+                        format!("{ident} 在 {label} 中已定义"),
                         ctx,
                     ));
                 } else {
-                    seen_symbols.insert(symbol_data.name.clone(), symbol_range);
+                    seen_symbols.insert(ident, symbol_range);
                 }
             }
         }

@@ -1,0 +1,37 @@
+<root>
+	<!-- Mercenary module face (DEMO-GAME-062): hired fighters roster,
+	     hire/dismiss/summon entries. Split out of Avatar.def by the
+	     module split; merged back by the engine (entitydef.cpp
+	     loadInterfaces). -->
+	<Properties>
+		<!-- Mercenaries (DEMO-GAME-062): hired fighters roster;
+		     hiredMercId = the one currently summoned (0 = none),
+		     summon flow mirrors pet summon. -->
+		<mercList>
+			<Type> MERCS </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</mercList>
+		<hiredMercId>
+			<Type> UINT16 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+		</hiredMercId>
+	</Properties>
+
+	<BaseMethods>
+		<!-- Mercenaries (DEMO-GAME-062): hire (cost escrow on base),
+		     dismiss, summon the hired one to fight alongside. -->
+		<reqHireMerc>
+			<Exposed> true </Exposed>
+			<Arg> UINT16 </Arg>
+		</reqHireMerc>
+		<reqDismissMerc>
+			<Exposed> true </Exposed>
+			<Arg> UINT16 </Arg>
+		</reqDismissMerc>
+		<reqSummonMerc>
+			<Exposed> true </Exposed>
+		</reqSummonMerc>
+	</BaseMethods>
+</root>

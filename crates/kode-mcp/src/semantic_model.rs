@@ -873,14 +873,15 @@ mod tests {
         let k = kb();
         let root = root();
         let out = find_symbol(&k, &root, "level", 20).expect("answer");
-        // 夹具 Avatar.def 有 level 属性(UINT32)→ 实体属性命中,int 已确定。
+        // Module split (2026-11-29): level is declared in interfaces/Combat.def,
+        // so the match attributes to the defining def, not Avatar.
         let m = out["matches"]
             .as_array()
             .unwrap()
             .iter()
             .find(|m| m["kind"] == "entity-property")
             .expect("property");
-        assert_eq!(m["entity"], "Avatar");
+        assert_eq!(m["entity"], "Combat");
         assert_eq!(m["pyType"], "int");
         assert_eq!(m["confidence"], "determined");
     }
@@ -937,7 +938,9 @@ mod tests {
         assert!(e["propertyCount"].as_u64().unwrap() >= 1);
 
         // entity.<Name>.Properties.<prop>:属性(带解析后 Python 类型)。
-        let p = query_xml(&k, &root(), "entity.Avatar.Properties.level").expect("property");
+        // Module split (2026-11-29): level lives in interfaces/Combat.def, so
+        // the def-keyed path addresses Combat, not Avatar.
+        let p = query_xml(&k, &root(), "entity.Combat.Properties.level").expect("property");
         assert_eq!(p["name"], "level");
         assert_eq!(p["declaredType"], "UINT32");
         assert_eq!(p["pyType"], "int");
@@ -987,11 +990,12 @@ mod tests {
         let k = kb();
         let root = root();
         let py = collect_symbols(&root);
-        // Avatar.skillSlots = `<Type>ARRAY<of>SKILL_SLOT</of></Type>`:type_name
-        // 是 "ARRAY",元素在 type_refs[0] = SKILL_SLOT(其自身 implementedBy)。
+        // interfaces/Combat.def skillSlots = `<Type>ARRAY<of>SKILL_SLOT</of></Type>`
+        // (moved out of Avatar.def by the 2026-11-29 module split): type_name is
+        // "ARRAY", the element sits in type_refs[0] = SKILL_SLOT(its own implementedBy)。
         let prop = k
             .defs
-            .get("Avatar")
+            .get("Combat")
             .unwrap()
             .model
             .properties
@@ -1036,7 +1040,7 @@ mod tests {
     #[test]
     fn query_xml_property_resolves_implemented_by_consistently() {
         let k = kb();
-        let p = query_xml(&k, &root(), "entity.Avatar.Properties.skillSlots").expect("prop");
+        let p = query_xml(&k, &root(), "entity.Combat.Properties.skillSlots").expect("prop");
         // 同一套解析:内联 ARRAY of SKILL_SLOT → list[实现类],而非裸 "ARRAY"。
         assert_eq!(p["pyType"], "list[weapon_skill_slot_list]");
         assert_eq!(p["confidence"], "inferred");
@@ -1350,7 +1354,7 @@ mod tests {
         let k = kb();
         let root = root();
         let py = collect_symbols(&root);
-        let mut prop = k.defs["Avatar"]
+        let mut prop = k.defs["Combat"]
             .model
             .properties
             .iter()
@@ -1370,7 +1374,7 @@ mod tests {
         let k = kb();
         let root = root();
         let py = collect_symbols(&root);
-        let mut prop = k.defs["Avatar"]
+        let mut prop = k.defs["Combat"]
             .model
             .properties
             .iter()

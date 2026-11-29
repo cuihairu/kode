@@ -259,10 +259,13 @@ describe('分层跳转(对象级放弃收窄)', () => {
       expect(objectHit, '对象级应命中').not.toBeNull();
       expect(normalize(objectHit!.defFile)).toContain('entity_defs/Monster.def');
       expect(objectHit!.line).toBe(19);
-      // 对象级属性:Avatar 的 skillSlots <Properties>
+      // 对象级属性:Avatar 的 skillSlots <Properties> — module split
+      // (2026-11-29) moved the declaration into interfaces/Combat.def,
+      // which merges into Avatar (engine loadInterfaces); the object-level
+      // probe answers with the declaring file of the merge group.
       const propertyHit = await manager.resolvePropertyDefinitionForClass('Avatar', 'skillSlots', 'skillSlots');
       expect(propertyHit, '对象级属性应命中').not.toBeNull();
-      expect(normalize(propertyHit!.defFile)).toContain('entity_defs/Avatar.def');
+      expect(normalize(propertyHit!.defFile)).toContain('interfaces/Combat.def');
       // 文件级:非 owner 文件同一目标落空 —— 证明两维度判定不同,不再因文件
       // 没匹配上 owner 就整批放弃
       const fileMiss = await manager.resolveMethodDefinition(

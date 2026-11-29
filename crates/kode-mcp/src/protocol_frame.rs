@@ -242,14 +242,18 @@ mod tests {
     #[test]
     fn method_frame_resolves_args_with_offsets() {
         let k = kb();
-        // Account.reqCreateAvatar 单参 STRING(长度前缀动态)。
+        // Account.reqCreateAvatar 两参(DEMO-GAME-069 种族选择):STRING(长度前缀动态)+ UINT8。
         let out = protocol_frame(&k, None, Some("Account"), Some("reqCreateAvatar"), None)
             .expect("frame");
         assert_eq!(out["frame"], "Account.reqCreateAvatar");
-        assert_eq!(out["argCount"], 1);
+        assert_eq!(out["argCount"], 2);
         assert_eq!(out["fields"][0]["name"], "STRING");
         assert_eq!(out["fields"][0]["offset"], 0);
         assert_eq!(out["fields"][0]["size"], Value::Null); // STRING 动态
+        assert_eq!(out["fields"][1]["name"], "UINT8");
+        // 前驱是变长 STRING:偏移不可算(绝不伪精确),定长大小 1 字节。
+        assert_eq!(out["fields"][1]["offset"], Value::Null);
+        assert_eq!(out["fields"][1]["size"], 1);
     }
 
     #[test]

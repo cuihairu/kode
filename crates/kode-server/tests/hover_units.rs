@@ -267,19 +267,25 @@ fn def_entity_hover_carries_chain_and_members() {
     let components: Vec<&str> = chain.components.iter().map(|n| n.name.as_str()).collect();
     assert_eq!(components, vec!["Inventory"]);
     assert!(!chain.cycle_truncated);
-    // 成员展开:Monster(rage)+ Avatar(hp),方法带分面。
-    assert_eq!(chain.members.len(), 2);
-    assert_eq!(chain.members[0].entity, "Monster");
-    assert_eq!(chain.members[0].properties[0].name, "ferocity");
-    assert_eq!(chain.members[1].entity, "Avatar");
-    assert_eq!(chain.members[1].properties[0].name, "hp");
-    let avatar_methods: Vec<&str> = chain.members[1]
+    // 成员展开(own → interfaces → parent,引擎 loadInterfaces 把接口成员
+    // 并进同一 ScriptDefModule):ROLE(接口,0 属性 + onMove)→ Monster(rage)
+    // → Avatar(hp),方法带分面。
+    assert_eq!(chain.members.len(), 3);
+    assert_eq!(chain.members[0].entity, "ROLE");
+    assert_eq!(chain.members[0].properties.len(), 0);
+    assert_eq!(chain.members[0].methods[0].name, "onMove");
+    assert_eq!(chain.members[0].methods[0].facet, "cell");
+    assert_eq!(chain.members[1].entity, "Monster");
+    assert_eq!(chain.members[1].properties[0].name, "ferocity");
+    assert_eq!(chain.members[2].entity, "Avatar");
+    assert_eq!(chain.members[2].properties[0].name, "hp");
+    let avatar_methods: Vec<&str> = chain.members[2]
         .methods
         .iter()
         .map(|m| m.name.as_str())
         .collect();
     assert_eq!(avatar_methods, vec!["onRpc", "onHint"]);
-    assert_eq!(chain.members[1].methods[0].facet, "base");
+    assert_eq!(chain.members[2].methods[0].facet, "base");
     // 签名面带 Parent。
     assert_eq!(hover.signature.parent.as_deref(), Some("Monster"));
 }

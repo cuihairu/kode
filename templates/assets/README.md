@@ -9,7 +9,11 @@ This is the cultivation-themed KBEngine demo asset tree. Engine fork lives in
 
 ## 目录速览 / Layout
 
-- `scripts/entity_defs/` 实体定义(Avatar/Monster/Pet/Item/Equipment/Talisman/Formation/Sect …)
+- `scripts/entity_defs/` 实体定义(Avatar/Monster/Pet/Item/Equipment/Talisman/Formation/Sect …);
+  Avatar 的按模块游戏面拆在 `scripts/entity_defs/interfaces/`(Cultivation/Combat/Equip/Ride/
+  Fashion/Social/PetKeeper/TalismanUser/SectMember/Trader/Partier/Shopper/BountyHunter/
+  MercCaptain/OpsVip/FormationCaster),引擎经 `<Interfaces>` 合并回宿主
+  (entitydef.cpp loadInterfaces,同名成员拒绝重复声明)
 - `scripts/base/` `scripts/cell/` 基座/cell 双面脚本;`scripts/common/` 纯函数核
   (`cultivation.py` 境界/五行/堆叠/阵法规则 + pytest 钉死:`tests/python/`)
 - `scripts/bots/` 无头玩家回路;`scripts/client/` 客户端桩

@@ -252,6 +252,46 @@ fn duplicate_definition_fires_warning_info_pair_and_not_on_distinct_scopes() {
 }
 
 #[test]
+fn duplicate_definition_interfaces_are_references_deduped_by_text() {
+    // <Interfaces> children share the literal <interface> tag; identity is the
+    // text value. Distinct references (canonical multi-interface def since the
+    // 2026-11-29 module split) must not fire; the same interface twice must.
+    let distinct = "<root>\n\
+\t<Interfaces>\n\
+\t\t<interface> ROLE </interface>\n\
+\t\t<interface> Combat </interface>\n\
+\t\t<interface> Cultivation </interface>\n\
+\t</Interfaces>\n\
+</root>\n";
+    assert!(
+        !checks(distinct).contains(&"duplicate-definition".to_string()),
+        "不同接口引用不算重复"
+    );
+
+    let dup = "<root>\n\
+\t<Interfaces>\n\
+\t\t<interface> ROLE </interface>\n\
+\t\t<interface> ROLE </interface>\n\
+\t</Interfaces>\n\
+</root>\n";
+    let findings = analyze_def(dup, &Default::default(), &[]).expect("analyze_def ok");
+    let dup_count = findings
+        .iter()
+        .filter(|f| f.check == "duplicate-definition")
+        .count();
+    assert_eq!(dup_count, 2, "Warning+Info 成对: {findings:?}");
+    let names: Vec<&str> = findings
+        .iter()
+        .filter(|f| f.check == "duplicate-definition")
+        .map(|f| f.name.as_deref().unwrap_or(""))
+        .collect();
+    assert!(
+        names.iter().all(|n| *n == "ROLE"),
+        "identity is the interface text: {findings:?}"
+    );
+}
+
+#[test]
 fn missing_flags_fires_without_flags_and_not_with_flags() {
     let no_flags = prop("hp", "\t\t\t<Type>UINT32</Type>\n");
     assert!(checks(&no_flags).contains(&"missing-flags".to_string()));

@@ -359,7 +359,8 @@ async fn call_tools_return_real_data() {
             .expect("call protocol_frame"),
     );
     assert_eq!(payload["frame"], "Account.reqCreateAvatar");
-    assert_eq!(payload["argCount"], 1);
+    // DEMO-GAME-069 added the race arg (STRING + UINT8).
+    assert_eq!(payload["argCount"], 2);
 
     // find_symbol(KODE-MCP-KB-002 P1):语义模型统一符号查找真数据(属性带 pyType)。
     let payload = payload_of(
@@ -377,7 +378,8 @@ async fn call_tools_return_real_data() {
         .iter()
         .find(|m| m["kind"] == "entity-property")
         .expect("entity property");
-    assert_eq!(prop["entity"], "Avatar");
+    // Module split (2026-11-29): level is declared in interfaces/Combat.def.
+    assert_eq!(prop["entity"], "Combat");
     assert_eq!(prop["pyType"], "int");
     assert_eq!(prop["confidence"], "determined");
 
@@ -413,7 +415,8 @@ async fn call_tools_return_real_data() {
         client
             .call_tool(call_params(
                 "query_xml",
-                serde_json::json!({"path": "entity.Avatar.Properties.level"}),
+                // Module split (2026-11-29): level lives in interfaces/Combat.def.
+                serde_json::json!({"path": "entity.Combat.Properties.level"}),
             ))
             .await
             .expect("call query_xml"),

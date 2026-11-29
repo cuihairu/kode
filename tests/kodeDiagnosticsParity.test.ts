@@ -318,20 +318,30 @@ const recomputeDiagnostics = (file: CorpusFile, env: CorpusEnv): Face[] => {
           }
           seenScopes.set(symbol.name, known);
         }
-      } else if (seenSymbols.has(symbol.name)) {
-        const existing = seenSymbols.get(symbol.name)!;
-        out.push({
-          range: symbolRange,
-          severity: 2,
-          message: `${label}中存在重复定义: ${symbol.name}`
-        });
-        out.push({
-          range: existing,
-          severity: 3,
-          message: `${symbol.name} 在 ${label} 中已定义`
-        });
       } else {
-        seenSymbols.set(symbol.name, symbolRange);
+        // Interfaces entries are text-shaped (`<interface>Name</interface>`):
+        // identity is the node value (interface name), not the tag name — the
+        // same tag with a different interface is a legal shape (an entity can
+        // mix in many interfaces); keying on the tag name would flag the
+        // second interface as a duplicate (mirrors validation.ts:702).
+        const symbolIdentity = section.name === 'Interfaces'
+          ? getElementText(symbol).trim()
+          : symbol.name;
+        if (seenSymbols.has(symbolIdentity)) {
+          const existing = seenSymbols.get(symbolIdentity)!;
+          out.push({
+            range: symbolRange,
+            severity: 2,
+            message: `${label}中存在重复定义: ${symbolIdentity}`
+          });
+          out.push({
+            range: existing,
+            severity: 3,
+            message: `${symbolIdentity} 在 ${label} 中已定义`
+          });
+        } else {
+          seenSymbols.set(symbolIdentity, symbolRange);
+        }
       }
       if (isProperties) {
         if (!getDirectChildElement(symbol, 'Type')) {

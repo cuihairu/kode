@@ -50,8 +50,23 @@ fn dump_symbols_binary_with_explicit_repo_root() {
     let expected = kode_index::golden::dump_symbols(&root);
     assert_eq!(stdout, expected, "CLI stdout 必须与库内 dump_symbols 一致");
     assert!(json_shape_ok(stdout), "JSON 形状不符合 golden 契约");
-    // The corpus is fixed at 30 files (matching the committed golden's fileCount).
-    assert!(stdout.contains("\"fileCount\":30"), "语料文件数必须为 30");
+    // The corpus size must match the committed golden's fileCount (55 since the
+    // 2026-11-29 module split grew the fixture tree; read it back instead of a
+    // magic number so the pin tracks the golden, not a stale literal).
+    let golden_path = root.join("crates/kode-index/tests/golden/symbol-parity.json");
+    let golden_text = std::fs::read_to_string(&golden_path).expect("read golden");
+    let file_count_field = |text: &str| -> String {
+        let key = "\"fileCount\":";
+        let start = text.find(key).expect("fileCount field") + key.len();
+        let digits: String = text[start..].chars().take_while(|c| c.is_ascii_digit()).collect();
+        digits
+    };
+    let golden_count = file_count_field(&golden_text);
+    assert!(!golden_count.is_empty(), "golden fileCount 可解析");
+    assert!(
+        stdout.contains(&format!("\"fileCount\":{golden_count}")),
+        "语料文件数必须与 golden 一致({golden_count})"
+    );
 }
 
 #[test]

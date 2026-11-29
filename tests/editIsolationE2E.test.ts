@@ -24,7 +24,10 @@ import { Position, makeTextDocument } from './helpers/vscodeStub';
 
 const repoRoot = join(__dirname, '..');
 const serverBinary = join(repoRoot, 'target', 'debug', 'kode-server');
-const DEFA = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'Avatar.def');
+// Anchor file note (2026-11-29 module split): Avatar.def was split into
+// interfaces/<Module>.def; the hp property now lives in interfaces/Combat.def
+// (its first <Default> 100 is hp's own, so withDefault still targets hp).
+const DEFA = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
 const DEFB = join(repoRoot, 'tests', 'fixtures', 'editIsolation-rootB', 'scripts', 'entity_defs', 'Avatar.def');
 
 const suite = existsSync(serverBinary) ? describe : describe.skip;
@@ -33,9 +36,12 @@ const defDoc = (uri: string, text: string, version = 1) =>
   makeTextDocument(text, { fileName: uri, languageId: 'kbengine-def', version });
 
 const hpPos = (text: string): { line: number; character: number } => {
+  // Anchor on the property declaration line only: since the module split the
+  // interface header comments also mention hp, and hovering a comment word
+  // honestly nulls on every face (no symbol record on comment lines).
   const lines = text.split('\n');
-  const i = lines.findIndex(l => /\bhp\b/.test(l) && !/<Type>|<Flags>|<Default>|<Persistent>/.test(l));
-  expect(i, 'def 应含 hp 属性词').toBeGreaterThanOrEqual(0);
+  const i = lines.findIndex(l => l.trim().startsWith('<hp>'));
+  expect(i, 'def 应含 hp 属性声明行').toBeGreaterThanOrEqual(0);
   return { line: i, character: lines[i].indexOf('hp') + 1 };
 };
 

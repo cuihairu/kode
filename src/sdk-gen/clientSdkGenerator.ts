@@ -416,6 +416,10 @@ async function generateClientSdkInRust(
 
   const typesXml = readTypesXmlText(root);
   const componentDefs = collectClientSdkComponentDefs(root, entitySources);
+  // KR-AUD-73: the engine merges Interfaces/Parent into the entity module, so
+  // the Rust face needs the same interface/parent closure the TS face merges
+  // from; without it the Rust path silently drops every moved member.
+  const relatedDefs = collectClientSdkRelatedDefs(root, entitySources);
   const files: ClientSdkGeneratedFile[] = [];
 
   for (const language of options.languages) {
@@ -423,6 +427,7 @@ async function generateClientSdkInRust(
       language,
       entities: entitySources,
       defs: componentDefs,
+      relatedDefs,
       typesXml,
       generatedAt,
       engineTrace: options.engineTrace,

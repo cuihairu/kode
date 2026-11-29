@@ -1,0 +1,123 @@
+<root>
+	<!-- Social module face (DEMO-GAME-044/045/051/052): chat channels,
+	     friends roster, titles and the dao companion. Split out of
+	     Avatar.def by the module split; merged back by the engine
+	     (entitydef.cpp loadInterfaces). -->
+	<Properties>
+		<!-- Friends roster (DEMO-GAME-045): BASE_AND_CLIENT so the client
+		     reads the roster through property sync; persistent across
+		     restarts. -->
+		<friendList>
+			<Type>
+				ARRAY
+				<of> FRIEND_INFO </of>
+			</Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Persistent> true </Persistent>
+		</friendList>
+		<!-- Titles (DEMO-GAME-051): earned ids (names resolve client-side
+		     from the DemoConsts table); curTitle = displayed one (0 = none). -->
+		<titleList>
+			<Type>
+				ARRAY
+				<of> UINT16 </of>
+			</Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</titleList>
+		<curTitle>
+			<Type> UINT16 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</curTitle>
+		<!-- Dao companion (DEMO-GAME-052): partner persisted; pending
+		     proposal state is base-only and NOT persisted (a proposal
+		     dies with the process). -->
+		<partnerDbid>
+			<Type> UINT64 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</partnerDbid>
+		<partnerName>
+			<Type> STRING </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> </Default>
+			<Persistent> true </Persistent>
+			<DatabaseLength> 64 </DatabaseLength>
+		</partnerName>
+		<pendingProposerDbid>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+		</pendingProposerDbid>
+		<pendingProposerName>
+			<Type> STRING </Type>
+			<Flags> BASE </Flags>
+			<Default> </Default>
+			<DatabaseLength> 64 </DatabaseLength>
+		</pendingProposerName>
+	</Properties>
+
+	<ClientMethods>
+		<onChatMessage>
+			<Arg> CHAT_MSG </Arg>
+		</onChatMessage>
+		<!-- Titles (DEMO-GAME-051): server push when a new title is
+		     earned; wearing state itself syncs via curTitle updates. -->
+		<onTitleGained>
+			<Arg> UINT16 </Arg>
+		</onTitleGained>
+		<!-- Dao companion (DEMO-GAME-052): incoming proposal push; the
+		     proposer learns the outcome through onDaoPartnerReply. -->
+		<onDaoProposal>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+		</onDaoProposal>
+		<onDaoPartnerReply>
+			<Arg> UINT8 </Arg>
+		</onDaoPartnerReply>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Chat (DEMO-GAME-044): channel 0=world 1=sect 2=private.
+		     Routing to sect members / private target happens on base. -->
+		<reqChatMessage>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+		</reqChatMessage>
+		<!-- Friends (DEMO-GAME-045): demo-scale roster addressed by name. -->
+		<reqAddFriend>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqAddFriend>
+		<reqDelFriend>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqDelFriend>
+		<!-- Titles (DEMO-GAME-051): wear one from titleList (0 = none);
+		     gaining happens server-side (realm milestones, achievements). -->
+		<reqWearTitle>
+			<Exposed> true </Exposed>
+			<Arg> UINT16 </Arg>
+		</reqWearTitle>
+		<!-- Dao companion (DEMO-GAME-052): reply to a pending proposal
+		     (pendingProposerDbid); 1 = accept, 0 = decline. -->
+		<reqDaoPartnerReply>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+		</reqDaoPartnerReply>
+	</BaseMethods>
+
+	<CellMethods>
+		<!-- Dao companion proposal (DEMO-GAME-052): distance gate lives
+		     HERE on the cell face (entitiesInRange), same as trade
+		     invite; target = in-view entity id, relay goes base to base. -->
+		<reqDaoProposal>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqDaoProposal>
+	</CellMethods>
+</root>

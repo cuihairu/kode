@@ -1,0 +1,54 @@
+<root>
+	<!-- Face-to-face trade module face (DEMO-GAME-046): invite (cell
+	     distance gate), reply, offers, lock, confirm, cancel. Split out
+	     of Avatar.def by the module split; merged back by the engine
+	     (entitydef.cpp loadInterfaces). -->
+	<ClientMethods>
+		<onTradeInvite>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT32 </Arg>
+		</onTradeInvite>
+		<onTradeEvent>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+		</onTradeEvent>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Face-to-face trade (DEMO-GAME-046): tradeId = Trade entity id.
+		     Distance was gated at invite time on the cell face. -->
+		<reqTradeReply>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+		</reqTradeReply>
+		<reqTradeSetOffer>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+			<Arg> TRADE_OFFERS </Arg>
+		</reqTradeSetOffer>
+		<reqTradeLock>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqTradeLock>
+		<reqTradeConfirm>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqTradeConfirm>
+		<reqTradeCancel>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqTradeCancel>
+	</BaseMethods>
+
+	<CellMethods>
+		<!-- Face-to-face trade invite (DEMO-GAME-046): the distance gate
+		     lives HERE on the cell face (entitiesInRange); target = in-view
+		     entity id. -->
+		<reqTradeInvite>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqTradeInvite>
+	</CellMethods>
+</root>

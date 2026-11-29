@@ -170,8 +170,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 347,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "line": 82,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -248,8 +248,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 455,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/FormationCaster.def",
+              "line": 7,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -330,8 +330,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 754,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "line": 39,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -382,8 +382,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 754,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "line": 39,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -434,8 +434,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 750,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "line": 35,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -486,8 +486,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 353,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 61,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -560,8 +560,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 356,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 64,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -673,8 +673,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 819,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
+              "line": 32,
               "section": "CellMethods",
               "exposed": false
             }
@@ -865,8 +865,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 472,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
+              "line": 9,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -992,8 +992,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 467,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
+              "line": 21,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -1238,8 +1238,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 478,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "line": 104,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -1270,8 +1270,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 791,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 114,
               "section": "CellMethods",
               "exposed": true
             }
@@ -1345,8 +1345,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 784,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 107,
               "section": "CellMethods",
               "exposed": true
             }
@@ -1375,8 +1375,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 478,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "line": 104,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -1407,8 +1407,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 791,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 114,
               "section": "CellMethods",
               "exposed": true
             }
@@ -1522,8 +1522,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 478,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "line": 104,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -1556,8 +1556,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 737,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/FormationCaster.def",
+              "line": 16,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -1798,8 +1798,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 761,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "line": 46,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2025,8 +2025,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 684,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
+              "line": 30,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2250,8 +2250,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 767,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
+              "line": 23,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2282,8 +2282,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 773,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "line": 53,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2369,8 +2369,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 688,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
+              "line": 34,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2436,8 +2436,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 677,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
+              "line": 17,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2526,8 +2526,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 478,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "line": 104,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2558,8 +2558,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 791,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 114,
               "section": "CellMethods",
               "exposed": true
             }
@@ -2695,8 +2695,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 787,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 110,
               "section": "CellMethods",
               "exposed": false
             }
@@ -2800,8 +2800,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 782,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 105,
               "section": "CellMethods",
               "exposed": false
             }
@@ -2834,8 +2834,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 490,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 86,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -3072,8 +3072,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 787,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 110,
               "section": "CellMethods",
               "exposed": false
             }
@@ -3172,8 +3172,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 488,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 84,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -3206,8 +3206,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 356,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 64,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -3415,8 +3415,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 490,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 86,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -3638,8 +3638,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 787,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 110,
               "section": "CellMethods",
               "exposed": false
             }
@@ -3790,8 +3790,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 485,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 81,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -4128,8 +4128,8 @@
             "parameters": [],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 780,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 103,
               "section": "CellMethods",
               "exposed": false
             }
@@ -4161,8 +4161,8 @@
             ],
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-              "line": 787,
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 110,
               "section": "CellMethods",
               "exposed": false
             }

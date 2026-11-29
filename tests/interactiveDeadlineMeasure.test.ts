@@ -28,7 +28,10 @@ import { Position, makeTextDocument } from './helpers/vscodeStub';
 const repoRoot = join(__dirname, '..');
 const serverBinary = join(repoRoot, 'target', 'debug', 'kode-server');
 const deadServerHelper = join(__dirname, 'helpers', 'kodeDeadServer.cjs');
-const DEFA = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'Avatar.def');
+// Anchor file note (2026-11-29 module split): Avatar.def was split into
+// interfaces/<Module>.def; the hp property now lives in interfaces/Combat.def,
+// so the hover timing sample anchors there.
+const DEFA = join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
 const SAMPLES = 40;
 const INTERACTIVE_BUDGET_MS = 2000;
 
@@ -37,9 +40,12 @@ const suite = existsSync(serverBinary) ? describe : describe.skip;
 const defText = () => readFileSync(DEFA, 'utf8');
 
 const hpPos = (text: string): { line: number; character: number } => {
+  // Anchor on the property declaration line only: since the module split the
+  // interface header comments also mention hp, and hovering a comment word
+  // honestly nulls on every face (no symbol record on comment lines).
   const lines = text.split('\n');
-  const i = lines.findIndex(l => /\bhp\b/.test(l) && !/<Type>|<Flags>|<Default>|<Persistent>/.test(l));
-  expect(i, 'def 应含 hp 属性词').toBeGreaterThanOrEqual(0);
+  const i = lines.findIndex(l => l.trim().startsWith('<hp>'));
+  expect(i, 'def 应含 hp 属性声明行').toBeGreaterThanOrEqual(0);
   return { line: i, character: lines[i].indexOf('hp') + 1 };
 };
 

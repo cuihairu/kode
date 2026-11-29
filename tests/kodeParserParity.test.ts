@@ -462,23 +462,26 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
   it('语料语义抽查:Avatar 属性/Monster 父链与既有 TS 测试认知一致', () => {
     const avatar = corpus.find(f => f.file.endsWith('kbengine-demo-assets/scripts/entity_defs/Avatar.def'));
     expect(avatar).toBeDefined();
-    const record = avatar!.record as { properties: Array<{ name: string; type: string | null; flags: string[]; detailLevel: string | null }>; clientMethods: unknown[]; baseMethods: Array<{ name: string; exposed: boolean }> };
-    // DEMO-GAME-011 修士属性面:realm/spiritRoots/attrs 插在 experience 之后;
-    // DEMO-GAME-044..057 社交/玩法面按用户令依次追加(见 templates Avatar.def)。
-    expect(record.properties.map(p => p.name)).toEqual([
-      'name', 'level', 'hp', 'experience', 'realm', 'spiritRoots', 'attrs',
-      'sight', 'skillSlots', 'friendList', 'rides', 'ridingId', 'flySpeed',
-      'titleList', 'curTitle', 'partnerDbid', 'partnerName',
-      'pendingProposerDbid', 'pendingProposerName', 'appearance',
-      'costumeList', 'curCostume', 'path', 'bodyLevel', 'reincarnations',
-      'seizedByDbid', 'rankPoints', 'equipDepot',
-      'acceptedBountyId', 'mercList', 'hiredMercId', 'dominantRoot',
-      'firstRechargeDone', 'monthlyCardUntil', 'vipLevel', 'race',
-      'equipSlots', 'petList', 'sectId', 'sectName',
+    const record = avatar!.record as { properties: Array<{ name: string; type: string | null; flags: string[]; detailLevel: string | null }>; interfaces: string[]; clientMethods: unknown[]; baseMethods: Array<{ name: string; exposed: boolean }> };
+    // Module split (2026-11-29 user order): Avatar.def keeps only its own
+    // face (name + components/detail/volatile) and every game module face
+    // moved to interfaces/<Module>.def, merged back by the engine
+    // (entitydef.cpp loadInterfaces). The parser stays per-file, so the
+    // record here is the own-file view plus the interface ref list.
+    expect(record.properties.map(p => p.name)).toEqual(['name']);
+    expect(record.interfaces).toEqual([
+      'ROLE', 'Cultivation', 'Combat', 'Equip', 'Ride', 'Fashion', 'Social',
+      'PetKeeper', 'TalismanUser', 'SectMember', 'Trader', 'Partier',
+      'Shopper', 'BountyHunter', 'MercCaptain', 'OpsVip', 'FormationCaster',
     ]);
-    expect(record.properties.find(p => p.name === 'sight')!.detailLevel).toBe('MEDIUM');
-    expect(record.properties.find(p => p.name === 'hp')!.flags).toEqual(['ALL_CLIENTS']);
-    expect(record.baseMethods.find(m => m.name === 'reqCastSkill')!.exposed).toBe(true);
+    // The moved members keep their semantics verbatim in interfaces/Combat.def
+    // (moved losslessly out of Avatar.def by the split).
+    const combat = corpus.find(f => f.file.endsWith('kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def'));
+    expect(combat).toBeDefined();
+    const combatRecord = combat!.record as { properties: Array<{ name: string; detailLevel: string | null; flags: string[] }>; baseMethods: Array<{ name: string; exposed: boolean }> };
+    expect(combatRecord.properties.find(p => p.name === 'sight')!.detailLevel).toBe('MEDIUM');
+    expect(combatRecord.properties.find(p => p.name === 'hp')!.flags).toEqual(['ALL_CLIENTS']);
+    expect(combatRecord.baseMethods.find(m => m.name === 'reqCastSkill')!.exposed).toBe(true);
     const monster = corpus.find(f => f.file.endsWith('kbengine-demo-assets/scripts/entity_defs/Monster.def'));
     expect((monster!.record as { parent: string | null }).parent).toBe('Avatar');
   });

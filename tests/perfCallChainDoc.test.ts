@@ -558,7 +558,11 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-11-28 (dict-face restore): typesXmlPathForDocument helper +8 lines
   // above the entry, provideHover re-probed 321->329.
   ['src/languageProviders/hover.ts', 329, 'provideHover('],
-  ['src/languageProviders/navigation.ts', 48, 'shadowCompareDefinition'],
+  // 2026-11-29 (def module-split batch): interface def collection in the
+  // python class index and the pushDefChain extraction in navigation.ts
+  // added +1 line above the shared entry, shadowCompareDefinition call
+  // re-probed 48->49; provenance follows the baseline lockstep.
+  ['src/languageProviders/navigation.ts', 49, 'shadowCompareDefinition'],
   // 2026-11-09(flags 别名归一批):validation.ts 顶部加 FLAG_DOMAIN_ALIAS
   // import(+1 行),其后 validation.ts 三锚点真位重探 13→14/37→38/255→256,
   // 出处随 baseline 锁步。
@@ -705,11 +709,17 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-11-26(COM-EN 注释翻译批):全文件注释翻译非均匀位移,逐符号真位重探:
   // 832→924、1583→1800。出处随 baseline 锁步。
   ['src/backend/pythonClassIndex.ts', 924, 'ensureCompositionRoots'],
-  ['src/backend/pythonClassIndex.ts', 1800, 'resolveClassBase'],
+  // 2026-11-29 (def module-split batch): interface def files now feed the
+  // derivation (group.interfaceDefs collection block, +7 lines above the
+  // entry), resolveClassBase re-probed 1800->1807; provenance follows the
+  // baseline lockstep.
+  ['src/backend/pythonClassIndex.ts', 1807, 'resolveClassBase'],
   // 2026-11-07:DEMO-GAME-001 夹具扩容——pythonClassIndex.ts 组合根缓存注释块
   // +8 行(1345 前锚点),1376→1384(出处随 baseline 锁步)
   // 2026-11-26(COM-EN):①② 注释已译英文,真位 1707→1939,锚文本随真位更新。
-  ['src/backend/pythonClassIndex.ts', 1939, '①② two-pass query'],
+  // 2026-11-29 (def module-split batch): interface-def collection block +7
+  // lines above the entry, re-probed 1939->1946.
+  ['src/backend/pythonClassIndex.ts', 1946, '①② two-pass query'],
   // 2026-11-19(KODE-RESP-002):pythonClassIndex.ts 发现移出调度执行位——
   // 单飞字段块 +7、ensureDiscovered 重写 +22、零失败清表改覆盖式 +4(非均匀):
   // 767→774(+7)、1448→1481(+33)、1572→1605(+33)。出处随 baseline 锁步。

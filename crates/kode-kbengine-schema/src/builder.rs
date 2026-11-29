@@ -79,9 +79,27 @@ pub fn build_schema_from_project(
     let registered = layout::entity_registered(&entities_xml);
 
     let mut load_def = |name: &str| -> Option<kode_parser::model::DefFile> {
-        let path = defs_dir.join(format!("{name}.def"));
-        let text = read(&path, &mut diagnostics)?;
-        Some(kode_parser::model::parse_def(&text))
+        // The engine loads interface defs from entity_defs/interfaces/
+        // (entitydef.cpp loadInterfaces) and merged members are part of the
+        // entity's wire face, so both locations are candidates. Probe
+        // existence first: a candidate miss must not spam diagnostics.
+        let candidates = [
+            defs_dir.join(format!("{name}.def")),
+            defs_dir.join("interfaces").join(format!("{name}.def")),
+        ];
+        for path in &candidates {
+            if path.is_file() {
+                let text = read(path, &mut diagnostics)?;
+                return Some(kode_parser::model::parse_def(&text));
+            }
+        }
+        let shown = defs_dir.strip_prefix(project_root).unwrap_or(&defs_dir);
+        diagnostics.push(format!(
+            "{}/{}.def: not found (top level or interfaces/)",
+            shown.display(),
+            name
+        ));
+        None
     };
 
     let mut entities = std::collections::BTreeMap::new();

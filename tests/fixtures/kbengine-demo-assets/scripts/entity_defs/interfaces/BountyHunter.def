@@ -1,0 +1,51 @@
+<root>
+	<!-- Bounty board module face (DEMO-GAME-061): accepted bounty
+	     state, post/accept/turn-in entries. Split out of Avatar.def by
+	     the module split; merged back by the engine (entitydef.cpp
+	     loadInterfaces). -->
+	<Properties>
+		<!-- Bounty board (DEMO-GAME-061): the bounty this avatar has
+		     accepted (0 = none); the board itself lives on Bounty
+		     entities (def lands with the implementation batch, same
+		     as Mall). -->
+		<acceptedBountyId>
+			<Type> UINT32 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+		</acceptedBountyId>
+	</Properties>
+
+	<ClientMethods>
+		<!-- Bounty board (DEMO-GAME-061): a new bounty was posted
+		     (bountyId, posterName, desc, reward); result pushes
+		     (1 = success) for post/accept/turn-in entries. -->
+		<onBountyPosted>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT32 </Arg>
+		</onBountyPosted>
+		<onBountyResult>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+		</onBountyResult>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Bounty board (DEMO-GAME-061): post (desc + reward escrow on
+		     base), accept, turn in for the reward. -->
+		<reqPostBounty>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+			<Arg> UINT32 </Arg>
+		</reqPostBounty>
+		<reqAcceptBounty>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqAcceptBounty>
+		<reqTurnInBounty>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqTurnInBounty>
+	</BaseMethods>
+</root>

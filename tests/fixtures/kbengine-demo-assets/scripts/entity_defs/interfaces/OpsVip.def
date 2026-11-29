@@ -1,0 +1,46 @@
+<root>
+	<!-- Operations activities module face (DEMO-GAME-067): first
+	     recharge, monthly card, VIP rewards. Split out of Avatar.def by
+	     the module split; merged back by the engine (entitydef.cpp
+	     loadInterfaces). -->
+	<Properties>
+		<!-- Operations activities (DEMO-GAME-067): first-recharge claim
+		     flag, monthly-card expiry day (0 = none), VIP tier. Task-type
+		     activities ride the Task face, not properties. -->
+		<firstRechargeDone>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</firstRechargeDone>
+		<!-- DEMO-GAME-020 OWN_CLIENT face: card expiry is private to the
+		     owner's client (own-UI only). -->
+		<monthlyCardUntil>
+			<Type> UINT32 </Type>
+			<Flags> OWN_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</monthlyCardUntil>
+		<vipLevel>
+			<Type> UINT8 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</vipLevel>
+	</Properties>
+
+	<BaseMethods>
+		<!-- Operations activities (DEMO-GAME-067): one-time first
+		     recharge claim, monthly-card purchase (extends expiry by
+		     30 days), VIP reward claim (daily gift per tier). -->
+		<reqClaimFirstRecharge>
+			<Exposed> true </Exposed>
+		</reqClaimFirstRecharge>
+		<reqBuyMonthlyCard>
+			<Exposed> true </Exposed>
+		</reqBuyMonthlyCard>
+		<reqClaimVipReward>
+			<Exposed> true </Exposed>
+		</reqClaimVipReward>
+	</BaseMethods>
+</root>

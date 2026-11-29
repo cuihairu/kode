@@ -1070,7 +1070,7 @@ pub(super) fn generate(params: &SdkGenerateParams) -> Result<Vec<GeneratedFile>,
     let entities: Vec<SdkEntity> = params
         .entities
         .iter()
-        .filter_map(|input| parse_entity(&input.def_text, &input.name, &params.component_defs))
+        .filter_map(|input| parse_entity(&input.def_text, &input.name, &params.component_defs, &params.related_defs))
         .collect();
 
     // IDE-AUD-062: pre-check for duplicate names between the helper fixed members and business members before generating; reject on conflict, never silently overwrite.

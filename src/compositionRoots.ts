@@ -215,6 +215,15 @@ export interface CompositionRootDerivationInput {
   entitiesXmlContents: string[];
   /** 实体 .def(路径含 components/、interfaces/ 的不在此列) */
   entityDefs: Array<{ entity: string; content: string }>;
+  /**
+   * Interface def files (entity_defs/interfaces/). The engine merges their
+   * members into every entity that declares them (entitydef.cpp
+   * loadInterfaces -> loadAllDefDescriptions), so their field types and
+   * components feed the entity's roots, and the interface names join the
+   * entity's defMixins. Interface defs themselves are not roots, and they
+   * do not follow Parent; nested interface declarations recurse.
+   */
+  interfaceDefs?: Array<{ name: string; content: string }>;
   /** 全部 types.xml 内容(按序合并,先出现者优先) */
   typesXmlContents: string[];
 }
@@ -268,24 +277,71 @@ export function deriveCompositionRoots(input: CompositionRootDerivationInput): C
     defMixins.set(root, current);
   };
 
+  // Interface defs merge into the entities that declare them (engine
+  // loadInterfaces); an interface may itself declare nested interfaces.
+  // Parse each interface def once, then expand per-entity closures below.
+  const interfaceCompositions = new Map<string, DefComposition>();
+  for (const { name, content } of input.interfaceDefs ?? []) {
+    const composition = parseDefComposition(content);
+    if (composition) {
+      interfaceCompositions.set(name, composition);
+    }
+  }
+  // BFS over declared interface names (cycle-safe). Interfaces do not
+  // follow Parent (engine loadInterfaces reads no Parent). Names without
+  // a def file contribute nothing beyond the raw mixin name.
+  const expandInterfaceClosure = (
+    declared: string[]
+  ): { names: string[]; fieldTypes: string[]; components: string[] } => {
+    const seen = new Set<string>();
+    const names: string[] = [];
+    const fieldTypes: string[] = [];
+    const components: string[] = [];
+    const queue = [...declared];
+    while (queue.length > 0) {
+      const name = queue.shift() as string;
+      if (seen.has(name)) {
+        continue;
+      }
+      seen.add(name);
+      const composition = interfaceCompositions.get(name);
+      if (!composition) {
+        continue;
+      }
+      names.push(name);
+      fieldTypes.push(...composition.fieldTypes);
+      components.push(...composition.components);
+      queue.push(...composition.interfaces);
+    }
+    return { names, fieldTypes, components };
+  };
+
   for (const { entity, content } of input.entityDefs) {
     const composition = parseDefComposition(content);
     if (!composition) {
       continue;
     }
+    // Interface members land on this entity's face (engine loadInterfaces),
+    // so their field objects / components become roots of it too.
+    const closure = expandInterfaceClosure(composition.interfaces);
     // 字段对象类 = 组合根(用户点名:字段对应的对象都可能是 mixin 的)
-    for (const symbol of resolveFieldClassSymbols(composition.fieldTypes, typeTable)) {
+    for (const symbol of resolveFieldClassSymbols(
+      [...composition.fieldTypes, ...closure.fieldTypes],
+      typeTable
+    )) {
       pushRoot(symbol);
     }
     // 组件实例随实体组合(明细组件)
-    for (const component of composition.components) {
+    for (const component of [...composition.components, ...closure.components]) {
       pushRoot(component);
     }
     // def 声明的 mixin 归到该实体根
     appendMixins(entity, [
       ...(composition.parent ? [composition.parent] : []),
       ...composition.interfaces,
-      ...composition.components
+      ...closure.names,
+      ...composition.components,
+      ...closure.components
     ]);
   }
 

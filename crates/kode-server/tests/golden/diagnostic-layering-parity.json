@@ -1,6 +1,6 @@
 {
   "generator": "kode-server dump-diagnostic-layering-golden",
-  "fileCount": 7,
+  "fileCount": 8,
   "findingCount": 9,
   "checkCounts": {
     "heavy-sync-broadcast": 1,
@@ -117,21 +117,13 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-      "findingCount": 2,
+      "findingCount": 1,
       "findings": [
-        {
-          "check": "redundant-detail-level",
-          "severity": "info",
-          "line": 59,
-          "offset": 1775,
-          "length": 5,
-          "message": "属性 sight 的 Flags 无客户端可见性,配置 <DetailLevel> 不产生任何效果(冗余字段)"
-        },
         {
           "check": "unknown-type-reference",
           "severity": "error",
-          "line": 326,
-          "offset": 10184,
+          "line": 52,
+          "offset": 2051,
           "length": 9,
           "message": "自定义类型 Inventory 未在 types.xml 中注册，请先在 types.xml 注册后再引用"
         }
@@ -148,6 +140,20 @@
           "offset": 288,
           "length": 13,
           "message": "属性 kind(STRING)以 ALL_CLIENTS 对全体客户端同步,大字段建议收窄旗标或改用 tag/DetailLevel 降低同步粒度"
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+      "findingCount": 1,
+      "findings": [
+        {
+          "check": "redundant-detail-level",
+          "severity": "info",
+          "line": 33,
+          "offset": 1235,
+          "length": 5,
+          "message": "属性 sight 的 Flags 无客户端可见性,配置 <DetailLevel> 不产生任何效果(冗余字段)"
         }
       ]
     },

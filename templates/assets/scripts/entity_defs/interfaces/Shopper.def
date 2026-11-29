@@ -1,0 +1,19 @@
+<root>
+	<!-- Mall shopping module face (DEMO-GAME-047): buy goods from the
+	     Mall catalog. Split out of Avatar.def by the module split;
+	     merged back by the engine (entitydef.cpp loadInterfaces). -->
+	<ClientMethods>
+		<onBuyResult>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+		</onBuyResult>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Mall (DEMO-GAME-047): goodsId indexes the Mall catalog. -->
+		<reqBuyGoods>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqBuyGoods>
+	</BaseMethods>
+</root>

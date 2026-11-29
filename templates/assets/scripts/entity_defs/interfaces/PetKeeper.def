@@ -1,0 +1,42 @@
+<root>
+	<!-- Pet module face (DEMO-GAME-017): roster, adopt, summon, recall.
+	     Split out of Avatar.def by the module split; merged back by the
+	     engine (entitydef.cpp loadInterfaces). -->
+	<Properties>
+		<!-- Pet roster (DEMO-GAME-017): PET_INFO{dbid,name,realm};
+		     dbid = Pet entity dbid for summon-from-DB. -->
+		<petList>
+			<Type>
+				ARRAY
+				<of> PET_INFO </of>
+			</Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Persistent> true </Persistent>
+		</petList>
+	</Properties>
+
+	<ClientMethods>
+		<!-- Pet roster (DEMO-GAME-023 bot loop): dbid of the freshly
+		     adopted pet, so the client can chain reqSummonPet. -->
+		<onPetAdopted>
+			<Arg> UINT64 </Arg>
+		</onPetAdopted>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Pet (DEMO-GAME-017): adopt creates+persists a Pet, summon
+		     loads it from DB and drops its cell next to the avatar,
+		     recall removes the cell (base stays). -->
+		<reqAdoptPet>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqAdoptPet>
+		<reqSummonPet>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqSummonPet>
+		<reqRecallPet>
+			<Exposed> true </Exposed>
+		</reqRecallPet>
+	</BaseMethods>
+</root>

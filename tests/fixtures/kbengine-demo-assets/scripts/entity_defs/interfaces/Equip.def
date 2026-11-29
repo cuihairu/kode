@@ -1,0 +1,90 @@
+<root>
+	<!-- Equipment module face (DEMO-GAME-015/048/058/060): worn slots,
+	     depot storage, forging, strengthen and gem socketing. Split out
+	     of Avatar.def by the module split; merged back by the engine
+	     (entitydef.cpp loadInterfaces). -->
+	<Properties>
+		<!-- Worn equipment (DEMO-GAME-015): EQUIP_SLOT.dbid = Equipment
+		     entity dbid, strengthen mirrors the entity for client sync. -->
+		<equipSlots>
+			<Type>
+				ARRAY
+				<of> EQUIP_SLOT </of>
+			</Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Persistent> true </Persistent>
+		</equipSlots>
+		<!-- Equipment depot (DEMO-GAME-060): extra equipment storage
+		     beyond the bag. EQUIPMENT ONLY — flying craft, skills,
+		     wings, pets, codices and ranking boards are out of scope
+		     (2026-11-28 user order). -->
+		<equipDepot>
+			<Type>
+				ARRAY
+				<of> EQUIP_SLOT </of>
+			</Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</equipDepot>
+	</Properties>
+
+	<ClientMethods>
+		<!-- Strengthening (DEMO-GAME-058): result push (1 = success,
+		     0 = failed) for the equipment the entry targeted; the new
+		     level syncs through the equip slots roster. -->
+		<onStrengthenResult>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT64 </Arg>
+		</onStrengthenResult>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Equipment strengthening (DEMO-GAME-058): equipDbid targets a
+		     worn/owned equipment; cost + success roll on base, the
+		     EQUIP_SLOT.strengthen field grows on success. -->
+		<reqStrengthenEquip>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqStrengthenEquip>
+		<!-- Equipment depot (DEMO-GAME-060): deposit/withdraw by
+		     equipment dbid; capacity check on base. -->
+		<reqDepotDeposit>
+			<Exposed> true </Exposed>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</reqDepotDeposit>
+		<reqDepotWithdraw>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqDepotWithdraw>
+		<!-- Equipment (DEMO-GAME-015): forge from the catalog into the
+		     depot roster, wear from roster (slot + realm gate), unwear
+		     back to the depot roster. -->
+		<reqForgeEquip>
+			<Exposed> true </Exposed>
+			<Arg> UINT16 </Arg>
+			<Arg> STRING </Arg>
+		</reqForgeEquip>
+		<reqEquipWear>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+		</reqEquipWear>
+		<reqEquipUnwear>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqEquipUnwear>
+		<!-- Gems (DEMO-GAME-048): socket consumes one bag gem item;
+		     unsocket frees the socket (gem voided at demo scale). -->
+		<reqSocketGem>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT16 </Arg>
+		</reqSocketGem>
+		<reqUnsocketGem>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</reqUnsocketGem>
+	</BaseMethods>
+</root>

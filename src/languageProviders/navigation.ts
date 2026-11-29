@@ -1,7 +1,8 @@
 // KODE-ARCH-001 pure-move split from src/languageProviders.ts (zero behavior change).
+import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { DefElementNode, findAncestorElement, getDirectChildElement, getDirectChildElements, getLineNumberAt } from '../backend/defParser';
+import { DefElementNode, findAncestorElement, getDirectChildElement, getDirectChildElements, getLineNumberAt, parseDefDocument } from '../backend/defParser';
 import { EntityMappingManager, EntityMethodSection, type DefinitionSymbolIdentity } from '../entityMapping';
 import {
   getKodeCoreShadowGate,
@@ -917,47 +918,87 @@ export function collectMethodCandidateScripts(
     }
   };
 
-  let defPath: string | null = document.fileName;
-  // 当前文档用缓冲区文本(未保存改动也参与解析);上游 def 走磁盘。
-  let defContent: string = document.getText();
-  let defName = path.basename(document.fileName, '.def');
+  const isInterfaceDefPath = (defPath: string): boolean =>
+    /(^|[\\/])interfaces[\\/][^\\/]*$/.test(defPath);
 
-  while (defPath && defContent) {
-    // 环防护由下方 parentDefPath 的 seen 判定承担(入队前拦截),
-    // 循环顶不再重复检查:进入循环体的 defPath 恒为未见过的路径。
-    seenDefs.add(defPath);
+  // One def's candidate scripts: own role script, declared interfaces'
+  // scripts, declared components' scripts, then the <Parent> chain upward
+  // (entity defs only — interface defs do not follow Parent, engine
+  // loadInterfaces reads no Parent).
+  const pushDefChain = (startDefPath: string, startDefContent: string): void => {
+    let defPath: string | null = startDefPath;
+    // 当前文档用缓冲区文本(未保存改动也参与解析);上游 def 走磁盘。
+    let defContent: string = startDefContent;
 
-    const isInterfaceDef = /(^|[\\/])interfaces[\\/][^\\/]*$/.test(defPath);
-    const semantics = parseDefFileSemantics(defContent);
-    if (isInterfaceDef) {
-      // 接口 def 的实现脚本在 scripts/interfaces/<接口名>.py(引擎 loadInterfaces
-      // 的装载口径),不在 scripts/<role>/;接口 def 不跟随 Parent。
-      pushScript(findInterfaceScriptFile(defName, document, role));
-    }
-    pushScript(findEntityScriptFile(defName, role, document));
-    if (semantics) {
-      // 接口与组件脚本均按段角色配对解析(2026-10-12 用户令:BaseApp
-      // 的 def 跳 base、CellApp 跳 cell):接口查 scripts/<role>/interfaces/
-      // 及 Interface_<名>.py 变体,组件查 scripts/<role>/components/。
-      for (const interfaceName of semantics.interfaceNames) {
-        pushScript(findInterfaceScriptFile(interfaceName, document, role));
+    while (defPath && defContent) {
+      // 环防护由下方 parentDefPath 的 seen 判定承担(入队前拦截),
+      // 循环顶不再重复检查:进入循环体的 defPath 恒为未见过的路径。
+      seenDefs.add(defPath);
+
+      const isInterfaceDef = isInterfaceDefPath(defPath);
+      const semantics = parseDefFileSemantics(defContent);
+      const defName = path.basename(defPath, '.def');
+      if (isInterfaceDef) {
+        // 接口 def 的实现脚本在 scripts/interfaces/<接口名>.py(引擎 loadInterfaces
+        // 的装载口径),不在 scripts/<role>/;接口 def 不跟随 Parent。
+        pushScript(findInterfaceScriptFile(defName, document, role));
       }
-      for (const componentType of semantics.componentTypeNames) {
-        pushScript(findComponentScriptFile(componentType, role, document));
+      pushScript(findEntityScriptFile(defName, role, document));
+      if (semantics) {
+        // 接口与组件脚本均按段角色配对解析(2026-10-12 用户令:BaseApp
+        // 的 def 跳 base、CellApp 跳 cell):接口查 scripts/<role>/interfaces/
+        // 及 Interface_<名>.py 变体,组件查 scripts/<role>/components/。
+        for (const interfaceName of semantics.interfaceNames) {
+          pushScript(findInterfaceScriptFile(interfaceName, document, role));
+        }
+        for (const componentType of semantics.componentTypeNames) {
+          pushScript(findComponentScriptFile(componentType, role, document));
+        }
       }
-    }
 
-    if (isInterfaceDef || !semantics?.parentName) {
-      break;
-    }
+      if (isInterfaceDef || !semantics?.parentName) {
+        return;
+      }
 
-    const parentDefPath = findParentDefPath(defPath, semantics.parentName, document);
-    if (!parentDefPath || seenDefs.has(parentDefPath)) {
-      break;
+      const parentDefPath = findParentDefPath(defPath, semantics.parentName, document);
+      if (!parentDefPath || seenDefs.has(parentDefPath)) {
+        return;
+      }
+      defPath = parentDefPath;
+      defContent = readWorkspaceTextFile(parentDefPath);
     }
-    defPath = parentDefPath;
-    defName = semantics.parentName;
-    defContent = readWorkspaceTextFile(parentDefPath);
+  };
+
+  pushDefChain(document.fileName, document.getText());
+
+  // Module-split face (2026-11-29): an interface def may carry no dedicated
+  // script — its members merge into every declaring entity (engine
+  // loadInterfaces), so those entities' role scripts (each with its own
+  // interface/parent chain) are the real landing zone. Scan the defs dir
+  // for entity defs whose <Interfaces> declare this interface.
+  if (isInterfaceDefPath(document.fileName)) {
+    const selfName = path.basename(document.fileName, '.def');
+    const defsDir = findEntityDefsDirForDefFile(document.fileName);
+    let entityDefNames: string[] = [];
+    try {
+      entityDefNames = defsDir
+        ? fs.readdirSync(defsDir).filter(name => name.endsWith('.def'))
+        : [];
+    } catch {
+      entityDefNames = [];
+    }
+    for (const entityDefName of entityDefNames) {
+      const declaringPath = path.join(defsDir as string, entityDefName);
+      const declaringContent = readWorkspaceTextFile(declaringPath);
+      if (!declaringContent) {
+        continue;
+      }
+      const declaringSemantics = parseDefFileSemantics(declaringContent);
+      if (!declaringSemantics?.interfaceNames.includes(selfName)) {
+        continue;
+      }
+      pushDefChain(declaringPath, declaringContent);
+    }
   }
 
   return candidates;
@@ -1023,8 +1064,12 @@ export function findMethodScriptLocationInDef(
   return null;
 }
 
-// 批111 用户令:DetailLevel 值(NEAR/MEDIUM/FAR)引用同文件 <DetailLevels>
-// 下的档位声明节点,点击值跳到档位声明行;无该段或档位缺失返回 null。
+// 批111 用户令:DetailLevel 值(NEAR/MEDIUM/FAR)引用 <DetailLevels> 下的
+// 档位声明节点,点击值跳到档位声明行;无该段或档位缺失返回 null。
+// 模块拆分面(2026-11-29):段与值可分居合并组两个文件——引擎对接口文件
+// 同样跑 loadDetailLevelInfo(entitydef.cpp loadInterfaces),DetailLevels 段
+// 落在实体 def、DetailLevel 值落在接口 def 是合法形态;同文件面先行,
+// 落空后接口 def 反查声明它的实体 def。
 export function findDetailLevelDefinitionInDef(
   document: vscode.TextDocument,
   position: vscode.Position,
@@ -1046,16 +1091,80 @@ export function findDetailLevelDefinitionInDef(
   /* istanbul ignore stop */
 
   const detailLevels = getDirectChildElement(root, 'DetailLevels');
+  if (detailLevels) {
+    for (const level of getDirectChildElements(detailLevels)) {
+      if (level.name === word) {
+        return new vscode.Location(
+          document.uri,
+          new vscode.Position(getLineNumberAt(ast, level.tagStart) - 1, 0)
+        );
+      }
+    }
+  }
+
+  const mergeGroupHit = findDetailLevelsEntryInDeclaringEntityDefs(document, word);
+  if (mergeGroupHit) {
+    return mergeGroupHit;
+  }
+
+  return null;
+}
+
+/** <DetailLevels> 下名为 word 的档位声明行(0 基)——纯内容面,无 section 时 null。 */
+function detailLevelsEntryLineInContent(content: string, word: string): number | null {
+  const parsed = parseDefDocument(content);
+  const detailLevels = parsed.root ? getDirectChildElement(parsed.root, 'DetailLevels') : null;
   if (!detailLevels) {
     return null;
   }
+  const tier = getDirectChildElements(detailLevels).find(level => level.name === word);
+  if (!tier) {
+    return null;
+  }
+  return content.slice(0, tier.tagStart).split('\n').length - 1;
+}
 
-  for (const level of getDirectChildElements(detailLevels)) {
-    if (level.name === word) {
-      return new vscode.Location(
-        document.uri,
-        new vscode.Position(getLineNumberAt(ast, level.tagStart) - 1, 0)
-      );
+/**
+ * Interface-def fallback: the DetailLevel value sits in an interface def
+ * while the entity keeps the <DetailLevels> tiers (engine loadInterfaces
+ * merges the two files, so the value must resolve across the merge group).
+ * Scans the defs dir for entity defs whose <Interfaces> declare this
+ * interface; the first matching tier wins. Entity-def documents keep the
+ * same-file face above (no corpus carries the reverse split).
+ */
+function findDetailLevelsEntryInDeclaringEntityDefs(
+  document: vscode.TextDocument,
+  word: string
+): vscode.Location | null {
+  if (!/(^|[\\/])interfaces[\\/][^\\/]*$/.test(document.fileName)) {
+    return null;
+  }
+  const defsDir = findEntityDefsDirForDefFile(document.fileName);
+  if (!defsDir) {
+    return null;
+  }
+  const selfName = path.basename(document.fileName, '.def');
+
+  let entityDefNames: string[] = [];
+  try {
+    entityDefNames = fs.readdirSync(defsDir).filter(name => name.endsWith('.def'));
+  } catch {
+    return null;
+  }
+  for (const defName of entityDefNames) {
+    const candidate = path.join(defsDir, defName);
+    const content = readWorkspaceTextFile(candidate);
+    if (!content) {
+      continue;
+    }
+    const semantics = parseDefFileSemantics(content);
+    if (!semantics?.interfaceNames.includes(selfName)) {
+      continue;
+    }
+    const line = detailLevelsEntryLineInContent(content, word);
+    if (line !== null) {
+      logNavigation(`DetailLevels 合并组命中 ${candidate}:${line}`);
+      return new vscode.Location(vscode.Uri.file(candidate), new vscode.Position(line, 0));
     }
   }
 

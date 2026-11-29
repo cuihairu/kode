@@ -1,0 +1,37 @@
+<root>
+	<!-- Talisman module face (DEMO-GAME-016/023): forge, use and the
+	     cell-side AOE blast. Split out of Avatar.def by the module
+	     split; merged back by the engine (entitydef.cpp
+	     loadInterfaces). -->
+	<ClientMethods>
+		<!-- Talisman forge ack (DEMO-GAME-023): dbid of the new talisman,
+		     so the client can chain reqUseTalisman. -->
+		<onTalismanGained>
+			<Arg> UINT64 </Arg>
+		</onTalismanGained>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Talisman (DEMO-GAME-016): use one charge, cell-side AOE;
+		     last use destroys the entity. -->
+		<reqUseTalisman>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqUseTalisman>
+		<!-- Forge a demo talisman (DEMO-GAME-023 bot loop): create +
+		     persist, then push onTalismanGained(dbid). -->
+		<reqForgeTalisman>
+			<Exposed> true </Exposed>
+		</reqForgeTalisman>
+	</BaseMethods>
+
+	<CellMethods>
+		<!-- Talisman AOE (DEMO-GAME-016): base relays radius + power
+		     after consuming a charge; damages monsters in range via
+		     the receiveDamage path. -->
+		<useTalismanBlast>
+			<Arg> UINT16 </Arg>
+			<Arg> UINT32 </Arg>
+		</useTalismanBlast>
+	</CellMethods>
+</root>

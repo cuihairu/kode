@@ -1026,18 +1026,25 @@ export class PythonClassIndex {
         const groups = new Map<string, {
           entitiesXmlContents: string[]; typesXmlContents: string[];
           entityDefs: Array<{ entity: string; content: string }>;
+          interfaceDefs: Array<{ name: string; content: string }>;
         }>();
         const readGroup = async (uri: vscode.Uri, kind: 'entities' | 'types' | 'def'): Promise<void> => {
           try {
             const scope = scopeFor(uri.fsPath);
-            const group = groups.get(scope) ?? { entitiesXmlContents: [], typesXmlContents: [], entityDefs: [] };
+            const group = groups.get(scope)
+              ?? { entitiesXmlContents: [], typesXmlContents: [], entityDefs: [], interfaceDefs: [] };
             groups.set(scope, group);
             const content = await readText(uri);
             compositionMetrics.countFileRead(1);
             compositionMetrics.countFileParse(1);
             if (kind === 'entities') { group.entitiesXmlContents.push(content); }
             else if (kind === 'types') { group.typesXmlContents.push(content); }
-            else if (!/[\\/](components|interfaces)[\\/]/i.test(uri.fsPath)) {
+            else if (/[\\/]interfaces[\\/]/i.test(uri.fsPath)) {
+              // Interface defs merge into their declaring entities
+              // (entitydef.cpp loadInterfaces); they are not roots
+              // themselves, so they ride a separate roster.
+              group.interfaceDefs.push({ name: path.basename(uri.fsPath, '.def'), content });
+            } else if (!/[\\/]components[\\/]/i.test(uri.fsPath)) {
               group.entityDefs.push({ entity: path.basename(uri.fsPath, '.def'), content });
             }
           } catch {

@@ -62,12 +62,56 @@ const hoverTextOf = (hover: unknown): string => {
 
 const defText = readFileSync(DEF, 'utf8');
 const pyText = readFileSync(PY, 'utf8');
+// Module split (2026-11-29): Avatar.def keeps only `name`; the hp property
+// lives in interfaces/Combat.def now, so the hp faces anchor there.
+const DEFC = join(demoRoot, 'scripts', 'entity_defs', 'interfaces', 'Combat.def');
+const combatText = readFileSync(DEFC, 'utf8');
 
-/** Avatar.def 里 hp 属性词位置(0 基行/列;列取词中,避锚漂移) */
+/** DetailLevel 值→同文件 DetailLevels 声明(same-file 面合同):split 后语料
+ * 无单文件成对(值在 Combat.def,DetailLevels 块在 Avatar.def),面证明走
+ * 合成文档,split 语料真相由 kodeCoreServingE2E 的 Combat.def 诚实 miss 钉。 */
+const detailLevelCase = (() => {
+  const text = [
+    '<root>',
+    '\t<Properties>',
+    '\t\t<sight>',
+    '\t\t\t<Type> UINT16 </Type>',
+    '\t\t\t<Flags> CELL_PUBLIC </Flags>',
+    '\t\t\t<DetailLevel> MEDIUM </DetailLevel>',
+    '\t\t</sight>',
+    '\t</Properties>',
+    '\t<DetailLevels>',
+    '\t\t<NEAR>',
+    '\t\t\t<radius> 10 </radius>',
+    '\t\t</NEAR>',
+    '\t\t<MEDIUM>',
+    '\t\t\t<radius> 20 </radius>',
+    '\t\t</MEDIUM>',
+    '\t</DetailLevels>',
+    '</root>',
+    ''
+  ].join('\n');
+  const lines = text.split('\n');
+  const valueLine = lines.findIndex(l => l.includes('<DetailLevel> MEDIUM </DetailLevel>'));
+  const declLine = lines.findIndex(l => l.trim() === '<MEDIUM>');
+  return {
+    text,
+    valuePosition: { line: valueLine, character: lines[valueLine].indexOf('MEDIUM') + 2 },
+    declLine
+  };
+})();
+const detailLevelDocument = () =>
+  makeTextDocument(detailLevelCase.text, { fileName: '/tmp/kode-qa002-synthetic-detaillevel.def', languageId: 'kbengine-def', version: 1 });
+
+/** interfaces/Combat.def 里 hp 属性声明行位置(0 基行/列;列取词中)。
+ * Module split (2026-11-29): Avatar.def keeps only `name`, hp lives in
+ * interfaces/Combat.def. Only the declaration line counts — the interface
+ * header comments also mention hp, and a comment word honestly misses on
+ * every face. */
 function hpToken(): { line: number; character: number } {
-  const lines = defText.split('\n');
-  const line = lines.findIndex(l => /\bhp\b/.test(l) && !/<Type>|<Flags>|<Default>|<Persistent>/.test(l));
-  expect(line, 'Avatar.def 应含 hp 属性词').toBeGreaterThanOrEqual(0);
+  const lines = combatText.split('\n');
+  const line = lines.findIndex(l => l.trim() === '<hp>');
+  expect(line, 'Combat.def 应含 hp 属性声明行').toBeGreaterThanOrEqual(0);
   const character = lines[line].indexOf('hp') + 1;
   return { line, character };
 }
@@ -82,6 +126,17 @@ function selfDotPosition(): { line: number; character: number } {
 
 const defDocument = () =>
   makeTextDocument(defText, { fileName: DEF, languageId: 'kbengine-def', version: 1 });
+const combatDocument = () =>
+  makeTextDocument(combatText, { fileName: DEFC, languageId: 'kbengine-def', version: 1 });
+/** Avatar.def <Interfaces> 清单 → interfaces/<名>.def 全路径(语料镜像用) */
+function interfaceDefPaths(): string[] {
+  return defText
+    .split('\n')
+    .filter(l => l.trim().startsWith('<interface>'))
+    .map(l => l.replace(/^[^>]*>\s*/, '').replace(/\s*<[^>]*>$/, '').trim())
+    .filter(name => name.length > 0)
+    .map(name => join(demoRoot, 'scripts', 'entity_defs', 'interfaces', `${name}.def`));
+}
 const pyDocument = () =>
   makeTextDocument(pyText, { fileName: PY, languageId: 'python', version: 1 });
 
@@ -107,7 +162,7 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     setKodeCoreShadowGate(gate);
     const { line, character } = hpToken();
     const hover = await new KBEngineHoverProvider().provideHoverTimed(
-      defDocument(),
+      combatDocument(),
       new Position(line, character)
     );
     const text = hoverTextOf(hover);
@@ -120,16 +175,18 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     const { gate } = realGate();
     gates.push(gate);
     setKodeCoreShadowGate(gate);
+    // Same-file value->declaration face on the paired synthetic doc (the
+    // split corpus no longer pairs value+DetailLevels in one file; see the
+    // helper note).
     const location = await new KBEngineDefinitionProvider().provideDefinition(
-      defDocument(),
-      new Position(61, 18)
+      detailLevelDocument(),
+      new Position(detailLevelCase.valuePosition.line, detailLevelCase.valuePosition.character)
     );
     expect(location).not.toBeNull();
     const loc = Array.isArray(location) ? location[0] : location;
-    expect((loc as { uri: { fsPath: string } }).uri.fsPath).toBe(DEF);
+    expect((loc as { uri: { fsPath: string } }).uri.fsPath).toBe('/tmp/kode-qa002-synthetic-detaillevel.def');
     const startLine = (loc as { range: { start: { line: number } } }).range.start.line;
-    expect(startLine).toBeGreaterThanOrEqual(335);
-    expect(startLine).toBeLessThanOrEqual(340);
+    expect(startLine).toBe(detailLevelCase.declLine);
   }, 30_000);
 
   it('Avatar.def:诊断归并腿经真二进制出未知 Flags 错误(虚拟破档)', async () => {
@@ -171,9 +228,18 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     gates.push(gate);
     setKodeCoreShadowGate(gate);
     // 冷客户端预热(kodeCoreServingE2E 判例:首 it 拉起进程后同 gate 复用):
-    // def 悬停建立语料环境+拉起进程,py 面直调一次让镜像落位 —— 否则
-    // provider 首请求落在 2000ms 交互预算外/语料环境未建立,null 回 TS。
-    await serveHoverFromRust(defDocument(), hpToken() as never);
+    // 语料环境 = entities.xml(defs_root 探锚)+ Avatar.def(实体模型)+
+    // interfaces/*.def(成员经 loadInterfaces 并回实体模块),悬停镜像落位
+    // 后 py 面直调一次 —— 否则 provider 首请求落在 2000ms 交互预算外/
+    // 语料环境未建立,null 回 TS。
+    const entitiesPath = join(demoRoot, 'scripts', 'entities.xml');
+    for (const uri of [entitiesPath, DEF, ...interfaceDefPaths()]) {
+      await serveHoverFromRust(
+        makeTextDocument(readFileSync(uri, 'utf8'), { fileName: uri, languageId: 'kbengine-def', version: 1 }),
+        { line: 0, character: 1 } as never
+      );
+    }
+    await serveHoverFromRust(combatDocument(), hpToken() as never);
     const { line, character } = selfDotPosition();
     const warmDoc = pyDocument();
     await serveCompletionFromRust(warmDoc, { line, character } as never);
@@ -205,18 +271,18 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     setKodeCoreShadowGate(null);
     const { line, character } = hpToken();
     const hover = await new KBEngineHoverProvider().provideHoverTimed(
-      defDocument(),
+      combatDocument(),
       new Position(line, character)
     );
     expect(hoverTextOf(hover)).toContain('hp');
 
     const location = await new KBEngineDefinitionProvider().provideDefinition(
-      defDocument(),
-      new Position(61, 18)
+      detailLevelDocument(),
+      new Position(detailLevelCase.valuePosition.line, detailLevelCase.valuePosition.character)
     );
     expect(location).not.toBeNull();
     const loc = Array.isArray(location) ? location[0] : location;
-    expect((loc as { uri: { fsPath: string } }).uri.fsPath).toBe(DEF);
+    expect((loc as { uri: { fsPath: string } }).uri.fsPath).toBe('/tmp/kode-qa002-synthetic-detaillevel.def');
 
     const { line: pyLine, character: pyChar } = selfDotPosition();
     const items = (await new KBEngineCompletionProvider().provideCompletionItems(
@@ -232,18 +298,18 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     setKodeCoreShadowGate(gate);
     const { line, character } = hpToken();
     const hover = await new KBEngineHoverProvider().provideHoverTimed(
-      defDocument(),
+      combatDocument(),
       new Position(line, character)
     );
     expect(hoverTextOf(hover)).toContain('hp');
 
     const location = await new KBEngineDefinitionProvider().provideDefinition(
-      defDocument(),
-      new Position(61, 18)
+      detailLevelDocument(),
+      new Position(detailLevelCase.valuePosition.line, detailLevelCase.valuePosition.character)
     );
     expect(location).not.toBeNull();
     const loc = Array.isArray(location) ? location[0] : location;
-    expect((loc as { uri: { fsPath: string } }).uri.fsPath).toBe(DEF);
+    expect((loc as { uri: { fsPath: string } }).uri.fsPath).toBe('/tmp/kode-qa002-synthetic-detaillevel.def');
   }, 30_000);
 
   it('降级臂③旧二进制(kode-mcp 不识 LSP 方法):交互预算内回落 TS', async () => {
@@ -255,7 +321,7 @@ suite('kode Provider 端到端(真实二进制):同一文件五面+降级三臂(
     setKodeCoreShadowGate(gate);
     const { line, character } = hpToken();
     const hover = await new KBEngineHoverProvider().provideHoverTimed(
-      defDocument(),
+      combatDocument(),
       new Position(line, character)
     );
     expect(hoverTextOf(hover)).toContain('hp');

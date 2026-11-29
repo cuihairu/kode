@@ -1,0 +1,58 @@
+<root>
+	<!-- Sect module face (DEMO-GAME-019/023): membership, found/join/
+	     leave and the sect chat channel. Split out of Avatar.def by the
+	     module split; merged back by the engine (entitydef.cpp
+	     loadInterfaces). -->
+	<Properties>
+		<!-- Sect membership (DEMO-GAME-019): 0/"" = no sect. -->
+		<sectId>
+			<Type> UINT64 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</sectId>
+		<sectName>
+			<Type> STRING </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Persistent> true </Persistent>
+			<DatabaseLength> 64 </DatabaseLength>
+		</sectName>
+	</Properties>
+
+	<ClientMethods>
+		<!-- Sect channel (DEMO-GAME-019): relayed by the Sect base entity
+		     to every loaded member's client. -->
+		<onSectChat>
+			<Arg> STRING </Arg>
+			<Arg> STRING </Arg>
+		</onSectChat>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Sect (DEMO-GAME-019): found (unique name + gold escrow), join
+		     by sect dbid, leave (leader transfer / disband on empty), and
+		     the sect channel. Rank/dept management lands with 033. -->
+		<reqCreateSect>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqCreateSect>
+		<reqJoinSect>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqJoinSect>
+		<reqLeaveSect>
+			<Exposed> true </Exposed>
+		</reqLeaveSect>
+		<reqSectChat>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqSectChat>
+		<!-- Join a sect by name (DEMO-GAME-023): looks up the globalData
+		     sectname registry, short server-side retry while the founder's
+		     writeToDB is still in flight. -->
+		<reqJoinSectByName>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqJoinSectByName>
+	</BaseMethods>
+</root>

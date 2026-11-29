@@ -159,6 +159,14 @@ struct SdkProperty {
     flags: String,
     /// The three domain bits (base/cell/client).
     domains: Vec<&'static str>,
+    /// Def the member was merged from (KR-AUD-73 interface/parent merge); None = declared in the entity's own file.
+    /// Read by the unit pins and by the TS model twin; the Rust renderer is flat today,
+    /// so the compile face alone does not consume it.
+    #[allow(dead_code)]
+    inherited_from: Option<String>,
+    /// True when the merge path went through a Parent chain (the TS extends face skips these).
+    #[allow(dead_code)]
+    inherited_via_parent: bool,
 }
 
 impl SdkProperty {
@@ -170,6 +178,13 @@ impl SdkProperty {
 struct SdkMethod {
     name: String,
     arg_types: Vec<String>,
+    /// Def the member was merged from (KR-AUD-73); None = own file. Mirrors the TS
+    /// model twin; the Rust renderer is flat today, so only tests read it.
+    #[allow(dead_code)]
+    inherited_from: Option<String>,
+    /// True when merged via a Parent chain (TS extends face skips these).
+    #[allow(dead_code)]
+    inherited_via_parent: bool,
 }
 
 /// Component slot SDK face: the slot member + the component type class (client-visible properties).
@@ -229,6 +244,9 @@ struct SdkGenerateParams {
     language: String,
     entities: Vec<SdkEntityInput>,
     component_defs: ComponentDefs,
+    /// Interface/parent closure table (KR-AUD-73); falls back to `component_defs`
+    /// when the caller predates the field.
+    related_defs: ComponentDefs,
     types_xml: Option<String>,
     generated_at: String,
     engine_trace: Option<EngineTrace>,
@@ -294,11 +312,14 @@ fn read_def_type_node(doc: &Document, type_idx: Option<usize>) -> (String, Optio
 }
 
 /// TS readDefMethods: one method section (optionally Exposed only); Arg carries a type and no name.
+/// `inherited_from`/`via_parent` stamp KR-AUD-73 merge provenance (own-file callers pass None/false).
 fn read_def_methods(
     doc: &Document,
     root: usize,
     section: &str,
     only_exposed: bool,
+    inherited_from: Option<String>,
+    inherited_via_parent: bool,
 ) -> Vec<SdkMethod> {
     let mut methods = Vec::new();
     let Some(section_idx) = doc.child_element(root, section) else {
@@ -315,7 +336,12 @@ fn read_def_methods(
             .map(|arg| doc.element(arg).text(doc).trim().to_string())
             .filter(|arg| !arg.is_empty())
             .collect();
-        methods.push(SdkMethod { name, arg_types });
+        methods.push(SdkMethod {
+            name,
+            arg_types,
+            inherited_from: inherited_from.clone(),
+            inherited_via_parent,
+        });
     }
     methods
 }
@@ -373,6 +399,8 @@ fn parse_component_properties(
                     element_type,
                     flags,
                     domains,
+                    inherited_from: None,
+                    inherited_via_parent: false,
                 });
             }
         }
@@ -409,7 +437,17 @@ fn parse_component_properties(
 }
 
 /// TS parseClientSdkEntity: def content -> entity model; a structural error returns None (skip).
-fn parse_entity(def_text: &str, name: &str, component_defs: &ComponentDefs) -> Option<SdkEntity> {
+/// `related_defs` is the interface/parent closure table (KR-AUD-73): the engine merges
+/// Interfaces then Parent into the entity module (entitydef.cpp loadInterfaces →
+/// loadParentClass), so the SDK model mirrors that merge — own members first, interfaces
+/// before the parent chain, same-name dedupe keeping the first, interface defs recursing
+/// their own Interfaces but not their Parent (KR-AUD-72).
+fn parse_entity(
+    def_text: &str,
+    name: &str,
+    component_defs: &ComponentDefs,
+    related_defs: &ComponentDefs,
+) -> Option<SdkEntity> {
     let doc = xml::parse(def_text, false);
     if is_structural_error(&doc) {
         return None;
@@ -436,6 +474,8 @@ fn parse_entity(def_text: &str, name: &str, component_defs: &ComponentDefs) -> O
                 element_type,
                 flags,
                 domains,
+                inherited_from: None,
+                inherited_via_parent: false,
             });
         }
     }
@@ -465,14 +505,254 @@ fn parse_entity(def_text: &str, name: &str, component_defs: &ComponentDefs) -> O
         }
     }
 
+    let mut client_methods = read_def_methods(&doc, root, "ClientMethods", false, None, false);
+    let mut exposed_base_methods =
+        read_def_methods(&doc, root, "BaseMethods", true, None, false);
+    let mut exposed_cell_methods =
+        read_def_methods(&doc, root, "CellMethods", true, None, false);
+
+    // KR-AUD-73 merge face (mirrors TS mergeFrom exactly).
+    let mut seen_properties: HashSet<String> =
+        properties.iter().map(|p| p.name.clone()).collect();
+    let mut seen_client_methods: HashSet<String> =
+        client_methods.iter().map(|m| m.name.clone()).collect();
+    let mut seen_base_methods: HashSet<String> = exposed_base_methods
+        .iter()
+        .map(|m| m.name.clone())
+        .collect();
+    let mut seen_cell_methods: HashSet<String> = exposed_cell_methods
+        .iter()
+        .map(|m| m.name.clone())
+        .collect();
+    let mut visited: HashSet<String> = HashSet::new();
+    visited.insert(name.to_string());
+
+    fn merge_property(
+        doc: &Document,
+        property: usize,
+        def_name: &str,
+        via_parent: bool,
+        out: &mut Vec<SdkProperty>,
+        seen: &mut HashSet<String>,
+    ) {
+        let element = doc.element(property);
+        if seen.contains(&element.name) {
+            return;
+        }
+        seen.insert(element.name.clone());
+        let (type_name, element_type) =
+            read_def_type_node(doc, doc.child_element(property, "Type"));
+        let flags = doc
+            .scalar_child_value(property, "Flags")
+            .unwrap_or_default();
+        let domains = flag_domains(&normalize_flag_tokens(&flags));
+        out.push(SdkProperty {
+            name: element.name.clone(),
+            type_name,
+            element_type,
+            flags,
+            domains,
+            inherited_from: Some(def_name.to_string()),
+            inherited_via_parent: via_parent,
+        });
+    }
+
+    fn merge_methods(
+        doc: &Document,
+        root: usize,
+        section: &str,
+        only_exposed: bool,
+        def_name: &str,
+        via_parent: bool,
+        bucket: &mut Vec<SdkMethod>,
+        seen: &mut HashSet<String>,
+    ) {
+        for method in read_def_methods(doc, root, section, only_exposed, Some(def_name.to_string()), via_parent) {
+            if seen.contains(&method.name) {
+                continue;
+            }
+            seen.insert(method.name.clone());
+            bucket.push(method);
+        }
+    }
+
+    // Plain-data closure walk needs shared mutable state; a local fn keeps the borrow shapes flat.
+    fn merge_from(
+        def_name: &str,
+        allow_parent: bool,
+        via_parent: bool,
+        related_defs: &ComponentDefs,
+        visited: &mut HashSet<String>,
+        properties: &mut Vec<SdkProperty>,
+        seen_properties: &mut HashSet<String>,
+        client_methods: &mut Vec<SdkMethod>,
+        seen_client_methods: &mut HashSet<String>,
+        exposed_base_methods: &mut Vec<SdkMethod>,
+        seen_base_methods: &mut HashSet<String>,
+        exposed_cell_methods: &mut Vec<SdkMethod>,
+        seen_cell_methods: &mut HashSet<String>,
+    ) {
+        if visited.contains(def_name) {
+            return;
+        }
+        visited.insert(def_name.to_string());
+        let Some(def_text) = related_defs.get(def_name) else {
+            return;
+        };
+        let doc = xml::parse(def_text, false);
+        if is_structural_error(&doc) {
+            return;
+        }
+        let Some(root) = doc.root() else {
+            return;
+        };
+
+        if let Some(properties_node) = doc.child_element(root, "Properties") {
+            let merged: Vec<usize> = doc.child_elements(properties_node).into_iter().collect();
+            for property in merged {
+                merge_property(
+                    &doc,
+                    property,
+                    def_name,
+                    via_parent,
+                    properties,
+                    seen_properties,
+                );
+            }
+        }
+        merge_methods(
+            &doc,
+            root,
+            "ClientMethods",
+            false,
+            def_name,
+            via_parent,
+            client_methods,
+            seen_client_methods,
+        );
+        merge_methods(
+            &doc,
+            root,
+            "BaseMethods",
+            true,
+            def_name,
+            via_parent,
+            exposed_base_methods,
+            seen_base_methods,
+        );
+        merge_methods(
+            &doc,
+            root,
+            "CellMethods",
+            true,
+            def_name,
+            via_parent,
+            exposed_cell_methods,
+            seen_cell_methods,
+        );
+
+        // An interface def recurses its own Interfaces but not its Parent
+        // (KR-AUD-72: the engine never calls loadParentClass on interface defs).
+        if let Some(ifaces) = doc.child_element(root, "Interfaces") {
+            let refs: Vec<String> = doc
+                .child_elements(ifaces)
+                .into_iter()
+                .map(|iface| reference_target_name(&doc, iface))
+                .filter(|name| !name.is_empty())
+                .collect();
+            for ref_name in refs {
+                merge_from(
+                    &ref_name,
+                    false,
+                    via_parent,
+                    related_defs,
+                    visited,
+                    properties,
+                    seen_properties,
+                    client_methods,
+                    seen_client_methods,
+                    exposed_base_methods,
+                    seen_base_methods,
+                    exposed_cell_methods,
+                    seen_cell_methods,
+                );
+            }
+        }
+        if allow_parent {
+            if let Some(parent_node) = doc.child_element(root, "Parent") {
+                let parent_ref = reference_target_name(&doc, parent_node);
+                if !parent_ref.is_empty() {
+                    merge_from(
+                        &parent_ref,
+                        true,
+                        true,
+                        related_defs,
+                        visited,
+                        properties,
+                        seen_properties,
+                        client_methods,
+                        seen_client_methods,
+                        exposed_base_methods,
+                        seen_base_methods,
+                        exposed_cell_methods,
+                        seen_cell_methods,
+                    );
+                }
+            }
+        }
+    }
+
+    if let Some(ifaces) = doc.child_element(root, "Interfaces") {
+        let refs: Vec<String> = doc
+            .child_elements(ifaces)
+            .into_iter()
+            .map(|iface| reference_target_name(&doc, iface))
+            .filter(|name| !name.is_empty())
+            .collect();
+        for ref_name in refs {
+            merge_from(
+                &ref_name,
+                false,
+                false,
+                related_defs,
+                &mut visited,
+                &mut properties,
+                &mut seen_properties,
+                &mut client_methods,
+                &mut seen_client_methods,
+                &mut exposed_base_methods,
+                &mut seen_base_methods,
+                &mut exposed_cell_methods,
+                &mut seen_cell_methods,
+            );
+        }
+    }
+    if let Some(parent) = &parent {
+        merge_from(
+            parent,
+            true,
+            true,
+            related_defs,
+            &mut visited,
+            &mut properties,
+            &mut seen_properties,
+            &mut client_methods,
+            &mut seen_client_methods,
+            &mut exposed_base_methods,
+            &mut seen_base_methods,
+            &mut exposed_cell_methods,
+            &mut seen_cell_methods,
+        );
+    }
+
     Some(SdkEntity {
         name: name.to_string(),
         parent,
         properties,
         components,
-        client_methods: read_def_methods(&doc, root, "ClientMethods", false),
-        exposed_base_methods: read_def_methods(&doc, root, "BaseMethods", true),
-        exposed_cell_methods: read_def_methods(&doc, root, "CellMethods", true),
+        client_methods,
+        exposed_base_methods,
+        exposed_cell_methods,
     })
 }
 
@@ -634,6 +914,17 @@ fn parse_params(params: Value) -> Result<SdkGenerateParams, String> {
                 .collect::<ComponentDefs>()
         })
         .unwrap_or_default();
+    // KR-AUD-73 interface/parent closure; callers predating the field fall back
+    // to the component table (same map shape, same bare-name keys).
+    let related_defs = params
+        .get("relatedDefs")
+        .and_then(|v| v.as_object())
+        .map(|obj| {
+            obj.iter()
+                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+                .collect::<ComponentDefs>()
+        })
+        .unwrap_or_else(|| component_defs.clone());
     let generated_at = params
         .get("generatedAt")
         .and_then(|v| v.as_str())
@@ -663,6 +954,7 @@ fn parse_params(params: Value) -> Result<SdkGenerateParams, String> {
         language,
         entities,
         component_defs,
+        related_defs,
         types_xml,
         generated_at,
         engine_trace,
@@ -879,6 +1171,59 @@ pub fn generate_sdk_headless(req: &ClientSdkCliRequest) -> Result<Vec<ClientSdkC
         }
     }
 
+    // Interface/parent closure (KR-AUD-73): seed each registered entity's own
+    // def, then follow Interfaces/Parent refs. Lookup order mirrors the TS
+    // readDefFor: top-level entity_defs, then interfaces/, then components/.
+    let mut related_defs: ComponentDefs = HashMap::new();
+    let mut rel_queue: Vec<String> = Vec::new();
+    let mut rel_enqueued = HashSet::new();
+    for entity in &entities {
+        related_defs.insert(entity.name.clone(), entity.def_text.clone());
+        let leads = parse_def_closure_leads(&entity.def_text);
+        for iface in leads.interface_names {
+            if !iface.is_empty() && rel_enqueued.insert(iface.clone()) {
+                rel_queue.push(iface);
+            }
+        }
+        if let Some(parent) = leads.parent_name {
+            if !parent.is_empty() && rel_enqueued.insert(parent.clone()) {
+                rel_queue.push(parent);
+            }
+        }
+    }
+    while let Some(name) = rel_queue.pop() {
+        if related_defs.contains_key(&name) {
+            continue;
+        }
+        let candidates = [
+            entity_defs_root.join(format!("{name}.def")),
+            entity_defs_root.join("interfaces").join(format!("{name}.def")),
+            entity_defs_root.join("components").join(format!("{name}.def")),
+        ];
+        let Some(def_path) = candidates.iter().find(|p| p.is_file()) else {
+            continue;
+        };
+        let Ok(def_text) = std::fs::read_to_string(def_path) else {
+            continue;
+        };
+        let leads = parse_def_closure_leads(&def_text);
+        related_defs.insert(name.clone(), def_text);
+        for iface in leads.interface_names {
+            if !iface.is_empty() && rel_enqueued.insert(iface.clone()) {
+                rel_queue.push(iface);
+            }
+        }
+        // Interface defs do not follow their Parent (KR-AUD-72), but the seed
+        // recursion cannot tell which table entry came from an interface; the
+        // merge face itself enforces that rule, so collecting the extra text is
+        // harmless.
+        if let Some(parent) = leads.parent_name {
+            if !parent.is_empty() && rel_enqueued.insert(parent.clone()) {
+                rel_queue.push(parent);
+            }
+        }
+    }
+
     let types_xml = std::fs::read_to_string(entity_defs_root.join("types.xml")).ok();
     let engine_trace = match (&req.engine_version, &req.engine_commit) {
         (Some(v), Some(c)) => Some(EngineTrace {
@@ -895,6 +1240,7 @@ pub fn generate_sdk_headless(req: &ClientSdkCliRequest) -> Result<Vec<ClientSdkC
         language: req.language.clone(),
         entities,
         component_defs,
+        related_defs,
         types_xml,
         generated_at: req.generated_at.clone().unwrap_or_default(),
         engine_trace,
@@ -1069,11 +1415,54 @@ mod tests {
             "<root><Components><bag></bag></Components></root>",
             "Empty",
             &ComponentDefs::new(),
+            &ComponentDefs::new(),
         )
         .unwrap();
         assert_eq!(entity.name, "Empty");
         assert!(entity.properties.is_empty());
         assert!(entity.components.is_empty());
+    }
+
+    /// KR-AUD-73: entity Interfaces merge into the model — moved properties and
+    /// exposed base methods carry inherited_from stamps, own members win on name
+    /// collisions, and interface defs recurse their own Interfaces.
+    #[test]
+    fn parse_entity_merges_interfaces_with_inherited_stamp_and_own_priority() {
+        let mut related = ComponentDefs::new();
+        related.insert(
+            "Combat".into(),
+            r#"<root>
+              <Properties><hp><Type>UINT32</Type><Flags>ALL_CLIENTS</Flags></hp></Properties>
+              <BaseMethods><reqCastSkill><Exposed>true</Exposed></reqCastSkill></BaseMethods>
+              <Interfaces><iface><Inner/></iface></Interfaces>
+            </root>"#
+                .into(),
+        );
+        related.insert(
+            "Inner".into(),
+            r#"<root><Properties><deep><Type>STRING</Type><Flags>OWN_CLIENT</Flags></deep></Properties></root>"#
+                .into(),
+        );
+        let entity = parse_entity(
+            "<root><Interfaces><interface> Combat </interface></Interfaces>\
+             <Properties><hp><Type>UINT8</Type><Flags>BASE</Flags></hp></Properties></root>",
+            "Avatar",
+            &ComponentDefs::new(),
+            &related,
+        )
+        .unwrap();
+        let hp = entity.properties.iter().find(|p| p.name == "hp").unwrap();
+        assert_eq!(hp.type_name, "UINT8", "own member wins over interface");
+        assert_eq!(hp.inherited_from, None);
+        let deep = entity.properties.iter().find(|p| p.name == "deep").unwrap();
+        assert_eq!(deep.inherited_from.as_deref(), Some("Inner"), "nested interface recursed");
+        let cast = entity
+            .exposed_base_methods
+            .iter()
+            .find(|m| m.name == "reqCastSkill")
+            .unwrap();
+        assert_eq!(cast.inherited_from.as_deref(), Some("Combat"));
+        assert!(!cast.inherited_via_parent);
     }
 
     /// A slot whose `<Type>` direct text is empty but has element children -> the element name is the component type; the component's client properties enter the slot.
@@ -1085,6 +1474,7 @@ mod tests {
             "<root><Components><bag><Type><Inventory/></Type></bag></Components></root>",
             "E",
             &defs,
+            &ComponentDefs::new(),
         )
         .unwrap();
         assert_eq!(entity.components.len(), 1);

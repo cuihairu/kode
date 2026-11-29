@@ -1,0 +1,55 @@
+<root>
+	<!-- Party + dungeon module face (DEMO-GAME-049): create, invite,
+	     reply, leave, start vote, loot mode. Split out of Avatar.def by
+	     the module split; merged back by the engine (entitydef.cpp
+	     loadInterfaces). -->
+	<ClientMethods>
+		<onPartyInvite>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT32 </Arg>
+		</onPartyInvite>
+		<onPartyRoster>
+			<Arg> PARTY_INFOS </Arg>
+		</onPartyRoster>
+		<onPartyStartVote>
+			<Arg> UINT32 </Arg>
+		</onPartyStartVote>
+		<onDungeonReady>
+			<Arg> UINT32 </Arg>
+		</onDungeonReady>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Party + dungeon (DEMO-GAME-049): partyId = Party entity id. -->
+		<reqCreateParty>
+			<Exposed> true </Exposed>
+		</reqCreateParty>
+		<reqPartyInvite>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqPartyInvite>
+		<reqPartyReply>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+		</reqPartyReply>
+		<reqPartyLeave>
+			<Exposed> true </Exposed>
+		</reqPartyLeave>
+		<!-- leader only: kicks off the per-member consent vote -->
+		<reqPartyStart>
+			<Exposed> true </Exposed>
+		</reqPartyStart>
+		<reqPartyStartReply>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+		</reqPartyStartReply>
+		<!-- leader only: 0=round robin, 1=leader assign, 2=free for all -->
+		<reqSetLootMode>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+		</reqSetLootMode>
+	</BaseMethods>
+</root>

@@ -173,12 +173,14 @@ describe('定义导航:实体/类型/接口/DetailLevel/方法/属性', () => {
   });
 
   it('Properties 内 Type 值 → types.xml 自定义类型节点行', async () => {
-    const def = fs.readFileSync(p('scripts/entity_defs/Avatar.def'), 'utf8');
+    // Module split (2026-11-29): skillSlots lives in interfaces/Combat.def;
+    // the types.xml face is file-independent, the anchor rides the declaring file.
+    const def = fs.readFileSync(p('scripts/entity_defs/interfaces/Combat.def'), 'utf8');
     // 数组元素类型写在 <Type> 内的 <of> 文本里(引擎 FixedArrayType::initialize
     // 从 Type 节点找 <of>),光标落在元素别名上同样应导航回 types.xml 声明行
     const { document, position } = docAt(
       def.replace('<of> SKILL_SLOT </of>', '<of> SK|ILL_SLOT </of>'),
-      'scripts/entity_defs/Avatar.def'
+      'scripts/entity_defs/interfaces/Combat.def'
     );
     const typesXml = fs.readFileSync(p('scripts/entity_defs/types.xml'), 'utf8');
     const loc = (await provider.provideDefinition(document, position)) as unknown as LocationLike | null;
@@ -199,20 +201,27 @@ describe('定义导航:实体/类型/接口/DetailLevel/方法/属性', () => {
     expect(loc?.uri.fsPath).toBe(p('scripts/entity_defs/interfaces/ROLE.def'));
   });
 
-  it('DetailLevel 值 → 同文件 DetailLevels 档位行', async () => {
-    const def = fs.readFileSync(p('scripts/entity_defs/Avatar.def'), 'utf8');
+  it('DetailLevel 值 → DetailLevels 档位行(值在接口 def,段在实体 def)', async () => {
+    // Module split (2026-11-29): the sight property (with its DetailLevel
+    // value) lives in interfaces/Combat.def while the DetailLevels tiers
+    // stay in Avatar.def — engine-legal (entitydef.cpp loadInterfaces runs
+    // loadDetailLevelInfo on interface files too), so the jump crosses files.
+    const def = fs.readFileSync(p('scripts/entity_defs/interfaces/Combat.def'), 'utf8');
+    const avatarDef = fs.readFileSync(p('scripts/entity_defs/Avatar.def'), 'utf8');
     const { document, position } = docAt(
       def.replace('<DetailLevel> MEDIUM </DetailLevel>', '<DetailLevel> MED|IUM </DetailLevel>'),
-      'scripts/entity_defs/Avatar.def'
+      'scripts/entity_defs/interfaces/Combat.def'
     );
     const loc = (await provider.provideDefinition(document, position)) as unknown as LocationLike | null;
     expect(loc?.uri.fsPath).toBe(p('scripts/entity_defs/Avatar.def'));
-    expect(loc!.range.start.line).toBe(lineOf(def, '<MEDIUM>'));
+    expect(loc!.range.start.line).toBe(lineOf(avatarDef, '<MEDIUM>'));
   });
 
-  it('BaseMethods 方法 → base 脚本 def 行', async () => {
-    const def = fs.readFileSync(p('scripts/entity_defs/Avatar.def'), 'utf8');
-    const { document, position } = docAt(def.replace('<reqCastSkill>', '<reqCast|Skill>'), 'scripts/entity_defs/Avatar.def');
+  it('BaseMethods 方法 → base 脚本 def 行(接口 def 声明,实体脚本实现)', async () => {
+    // Module split (2026-11-29): reqCastSkill is declared in
+    // interfaces/Combat.def and implemented in the entity script.
+    const def = fs.readFileSync(p('scripts/entity_defs/interfaces/Combat.def'), 'utf8');
+    const { document, position } = docAt(def.replace('<reqCastSkill>', '<reqCast|Skill>'), 'scripts/entity_defs/interfaces/Combat.def');
     const loc = (await provider.provideDefinition(document, position)) as unknown as LocationLike | null;
     expect(loc?.uri.fsPath).toBe(p('scripts/base/Avatar.py'));
     expect(loc!.range.start.line).toBe(
@@ -220,9 +229,9 @@ describe('定义导航:实体/类型/接口/DetailLevel/方法/属性', () => {
     );
   });
 
-  it('CellMethods 方法 → cell 脚本 def 行', async () => {
-    const def = fs.readFileSync(p('scripts/entity_defs/Avatar.def'), 'utf8');
-    const { document, position } = docAt(def.replace('<respawn>', '<resp|awn>'), 'scripts/entity_defs/Avatar.def');
+  it('CellMethods 方法 → cell 脚本 def 行(接口 def 声明,实体脚本实现)', async () => {
+    const def = fs.readFileSync(p('scripts/entity_defs/interfaces/Combat.def'), 'utf8');
+    const { document, position } = docAt(def.replace('<respawn>', '<resp|awn>'), 'scripts/entity_defs/interfaces/Combat.def');
     const loc = (await provider.provideDefinition(document, position)) as unknown as LocationLike | null;
     expect(loc?.uri.fsPath).toBe(p('scripts/cell/Avatar.py'));
     expect(loc!.range.start.line).toBe(
@@ -230,9 +239,9 @@ describe('定义导航:实体/类型/接口/DetailLevel/方法/属性', () => {
     );
   });
 
-  it('ClientMethods 方法 → client 脚本 def 行', async () => {
-    const def = fs.readFileSync(p('scripts/entity_defs/Avatar.def'), 'utf8');
-    const { document, position } = docAt(def.replace('<onHPChanged>', '<onHP|Changed>'), 'scripts/entity_defs/Avatar.def');
+  it('ClientMethods 方法 → client 脚本 def 行(接口 def 声明,实体脚本实现)', async () => {
+    const def = fs.readFileSync(p('scripts/entity_defs/interfaces/Combat.def'), 'utf8');
+    const { document, position } = docAt(def.replace('<onHPChanged>', '<onHP|Changed>'), 'scripts/entity_defs/interfaces/Combat.def');
     const loc = (await provider.provideDefinition(document, position)) as unknown as LocationLike | null;
     expect(loc?.uri.fsPath).toBe(p('scripts/client/Avatar.py'));
     expect(loc!.range.start.line).toBe(

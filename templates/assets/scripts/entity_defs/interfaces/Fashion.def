@@ -1,0 +1,55 @@
+<root>
+	<!-- Fashion module face (DEMO-GAME-053/054): character appearance
+	     and costume wardrobe. Split out of Avatar.def by the module
+	     split; merged back by the engine (entitydef.cpp
+	     loadInterfaces). -->
+	<Properties>
+		<!-- Character appearance (DEMO-GAME-053): face/hair/eye slots set
+		     at creation (or salon re-set); ALL_CLIENTS so nearby players
+		     see the customized face, persistent across restarts. -->
+		<appearance>
+			<Type> APPEARANCE </Type>
+			<Flags> ALL_CLIENTS </Flags>
+			<Persistent> true </Persistent>
+		</appearance>
+		<!-- Fashion / costumes (DEMO-GAME-054): owned ids persisted;
+		     curCostume = worn one (0 = none), ALL_CLIENTS so nearby
+		     players see it too. -->
+		<costumeList>
+			<Type>
+				ARRAY
+				<of> UINT16 </of>
+			</Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</costumeList>
+		<curCostume>
+			<Type> UINT16 </Type>
+			<Flags> ALL_CLIENTS </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</curCostume>
+	</Properties>
+
+	<ClientMethods>
+		<!-- Fashion (DEMO-GAME-054): server push when a costume is
+		     gained; wearing state syncs via curCostume updates. -->
+		<onCostumeGained>
+			<Arg> UINT16 </Arg>
+		</onCostumeGained>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Fashion (DEMO-GAME-054): wear one from costumeList (0 = none). -->
+		<reqWearCostume>
+			<Exposed> true </Exposed>
+			<Arg> UINT16 </Arg>
+		</reqWearCostume>
+		<!-- Appearance (DEMO-GAME-053): creation-time face customization;
+		     salon re-set goes through the same entry. -->
+		<reqSetAppearance>
+			<Exposed> true </Exposed>
+			<Arg> APPEARANCE </Arg>
+		</reqSetAppearance>
+	</BaseMethods>
+</root>

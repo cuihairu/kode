@@ -358,18 +358,40 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
       // TS 旧视图在此 fixture 上只看到继承(规范 <of>/Interfaces/Components 全丢)
       expect(tsGraph.edges.filter(e => e.type !== 'inheritance')).toEqual([]);
 
-      // Rust 引擎规范形态超集:is-a(Avatar→ROLE 等)+ has-a(Avatar→Inventory)
+      // Rust 引擎规范形态超集:is-a + has-a(Avatar→Inventory)。Module split
+      // (2026-11-29): Avatar now mixes 17 interfaces (ROLE + 16 game-module
+      // faces), so the engine is-a projection carries all 17 edges.
       const rustIsA = rust.edges.filter(e => e.kind === 'is-a').map(e => `${e.from}->${e.to}`).sort();
       expect(rustIsA).toEqual([
+        'def:Avatar->interface:BountyHunter',
+        'def:Avatar->interface:Combat',
+        'def:Avatar->interface:Cultivation',
+        'def:Avatar->interface:Equip',
+        'def:Avatar->interface:Fashion',
+        'def:Avatar->interface:FormationCaster',
+        'def:Avatar->interface:MercCaptain',
+        'def:Avatar->interface:OpsVip',
+        'def:Avatar->interface:Partier',
+        'def:Avatar->interface:PetKeeper',
         'def:Avatar->interface:ROLE',
+        'def:Avatar->interface:Ride',
+        'def:Avatar->interface:SectMember',
+        'def:Avatar->interface:Shopper',
+        'def:Avatar->interface:Social',
+        'def:Avatar->interface:TalismanUser',
+        'def:Avatar->interface:Trader',
         'def:TrainingAvatar->interface:TRAINING_ACTOR',
         'def:TrainingMonster->interface:TRAINING_ACTOR'
       ]);
       expect(rust.edges.some(e => e.kind === 'has-a' && e.from === 'def:Avatar' && e.to === 'component:Inventory')).toBe(true);
 
       // 文本形态对象类端到端:skillSlots ARRAY <of> SKILL_SLOT → type:SKILL_SLOT
-      // (2026-11-09 修 object_class_names 双形态并集后,真实 fixture 不再丢 type 面)
-      expect(rust.edges.some(e => e.kind === 'property-type' && e.from === 'def:Avatar' && e.to === 'type:SKILL_SLOT')).toBe(true);
+      // (2026-11-09 修 object_class_names 双形态并集后,真实 fixture 不再丢 type 面)。
+      // Module split (2026-11-29): skillSlots lives in interfaces/Combat.def, so
+      // the projection walks the interface node; assert the full chain
+      // Avatar -is-a-> Combat -property-type-> type:SKILL_SLOT end to end.
+      expect(rust.edges.some(e => e.kind === 'is-a' && e.from === 'def:Avatar' && e.to === 'interface:Combat')).toBe(true);
+      expect(rust.edges.some(e => e.kind === 'property-type' && e.from === 'interface:Combat' && e.to === 'type:SKILL_SLOT')).toBe(true);
     });
   }, 30000);
 });

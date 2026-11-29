@@ -1,0 +1,135 @@
+<root>
+	<!-- Cultivation module face (DEMO-GAME-011/012/055/056/057): realm,
+	     five spirit roots, personal attrs, cultivation path, body
+	     tempering, reincarnation (samsara flow) and body seizing.
+	     Split out of Avatar.def by the module split; the engine merges
+	     it back (entitydef.cpp loadInterfaces: entity's own
+	     descriptions first, then interfaces, then components/parent,
+	     DetailLevels last). -->
+	<Properties>
+		<realm>
+			<Type> UINT8 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</realm>
+		<spiritRoots>
+			<Type> SPIRIT_ROOTS </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Persistent> true </Persistent>
+		</spiritRoots>
+		<attrs>
+			<Type> ATTRS </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</attrs>
+		<!-- Cultivation paths (DEMO-GAME-055): 1=sword 2=body 3=demonic
+		     4=formation master 5=beast tamer (0 = none chosen). Per-path
+		     trait table lives on the pure-function face; bodyLevel =
+		     flesh tempering stage (body path core mechanic). -->
+		<path>
+			<Type> UINT8 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</path>
+		<bodyLevel>
+			<Type> UINT8 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</bodyLevel>
+		<!-- Reincarnation (DEMO-GAME-056): being killed ends this body —
+		     death sends the cultivator into the samsara flow (client
+		     picks up via onReincarnateStart); the run counter persists,
+		     keep/lose settlement happens on the base face. -->
+		<reincarnations>
+			<Type> UINT32 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</reincarnations>
+		<!-- Body seizing (DEMO-GAME-057): another soul can seize this
+		     body (duo she); seizedByDbid marks the occupying soul
+		     (0 = own soul). Not persisted: a seizure ends with the
+		     process or when the victim reincarnates. -->
+		<seizedByDbid>
+			<Type> UINT64 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+		</seizedByDbid>
+		<!-- Dominant spirit root (DEMO-GAME-012): cell-face bridge for
+		     the five-element damage multiplier; the base derives it from
+		     spiritRoots (BASE_AND_CLIENT, invisible on the cell face)
+		     and injects it through cellData right before
+		     createCellEntity. 0 = neutral (no root). -->
+		<dominantRoot>
+			<Type> UINT8 </Type>
+			<Flags> CELL_PUBLIC </Flags>
+			<Default> 0 </Default>
+		</dominantRoot>
+		<!-- Race (DEMO-GAME-069): 1 = human, 2 = yao; chosen at avatar
+		     creation, open races gated by cultivation.RACES. -->
+		<race>
+			<Type> UINT8 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 1 </Default>
+			<Persistent> true </Persistent>
+		</race>
+	</Properties>
+
+	<ClientMethods>
+		<onRealmUp>
+			<Arg> UINT8 </Arg>
+		</onRealmUp>
+		<!-- Reincarnation (DEMO-GAME-056): death pushes the client into
+		     the samsara flow; arg = upcoming run number (1 = first
+		     reincarnation). Settlement lands as property updates. -->
+		<onReincarnateStart>
+			<Arg> UINT32 </Arg>
+		</onReincarnateStart>
+		<!-- Body seizing (DEMO-GAME-057): victim is told whose soul
+		     took over (dbid + name); attacker gets onSeizeResult
+		     (1 = success, 0 = refused). -->
+		<onBodySeized>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+		</onBodySeized>
+		<onSeizeResult>
+			<Arg> UINT8 </Arg>
+		</onSeizeResult>
+	</ClientMethods>
+
+	<BaseMethods>
+		<reqPractice>
+			<Exposed> true </Exposed>
+		</reqPractice>
+		<!-- Paths (DEMO-GAME-055): choose a cultivation path; per-path
+		     trait application is implementation face. -->
+		<reqChoosePath>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+		</reqChoosePath>
+		<!-- Body tempering (DEMO-GAME-055): flesh strengthening entry;
+		     cost + success roll on base, bodyLevel grows on success. -->
+		<reqTemperBody>
+			<Exposed> true </Exposed>
+		</reqTemperBody>
+		<!-- Reincarnation (DEMO-GAME-056): client consent step of the
+		     samsara flow; applies the keep/lose settlement, bumps
+		     reincarnations, then respawns the body. -->
+		<reqReincarnate>
+			<Exposed> true </Exposed>
+		</reqReincarnate>
+	</BaseMethods>
+
+	<CellMethods>
+		<!-- Body seize (DEMO-GAME-057): distance + realm gate lives on
+		     the cell face; target = in-view entity id. Success migrates
+		     the attacker soul in and kills the attacker old body. -->
+		<reqSeizeBody>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqSeizeBody>
+	</CellMethods>
+</root>

@@ -1,5 +1,5 @@
 {
-  "corpusCount": 66,
+  "corpusCount": 104,
   "doclass": [
     {
       "class": "other",
@@ -15,11 +15,55 @@
     },
     {
       "class": "python-entity/base",
+      "path": "scripts/base/Equipment.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Formation.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Inventory.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Item.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Mall.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Monster.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Party.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Pet.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Sect.py"
+    },
+    {
+      "class": "python-entity/base",
       "path": "scripts/base/Space.py"
     },
     {
       "class": "python-entity/base",
       "path": "scripts/base/Spaces.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Talisman.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Trade.py"
     },
     {
       "class": "python-entity/base",
@@ -55,11 +99,19 @@
     },
     {
       "class": "python-entity/cell",
+      "path": "scripts/cell/Formation.py"
+    },
+    {
+      "class": "python-entity/cell",
       "path": "scripts/cell/Inventory.py"
     },
     {
       "class": "python-entity/cell",
       "path": "scripts/cell/Monster.py"
+    },
+    {
+      "class": "python-entity/cell",
+      "path": "scripts/cell/Pet.py"
     },
     {
       "class": "python-entity/cell",
@@ -207,7 +259,35 @@
     },
     {
       "class": "def/entity",
+      "path": "scripts/entity_defs/Equipment.def"
+    },
+    {
+      "class": "def/entity",
+      "path": "scripts/entity_defs/Formation.def"
+    },
+    {
+      "class": "def/entity",
+      "path": "scripts/entity_defs/Item.def"
+    },
+    {
+      "class": "def/entity",
+      "path": "scripts/entity_defs/Mall.def"
+    },
+    {
+      "class": "def/entity",
       "path": "scripts/entity_defs/Monster.def"
+    },
+    {
+      "class": "def/entity",
+      "path": "scripts/entity_defs/Party.def"
+    },
+    {
+      "class": "def/entity",
+      "path": "scripts/entity_defs/Pet.def"
+    },
+    {
+      "class": "def/entity",
+      "path": "scripts/entity_defs/Sect.def"
     },
     {
       "class": "def/entity",
@@ -216,6 +296,14 @@
     {
       "class": "def/entity",
       "path": "scripts/entity_defs/Spaces.def"
+    },
+    {
+      "class": "def/entity",
+      "path": "scripts/entity_defs/Talisman.def"
+    },
+    {
+      "class": "def/entity",
+      "path": "scripts/entity_defs/Trade.def"
     },
     {
       "class": "def/entity",
@@ -231,11 +319,75 @@
     },
     {
       "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/BountyHunter.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Combat.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Cultivation.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Equip.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Fashion.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/FormationCaster.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/MercCaptain.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/OpsVip.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Partier.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/PetKeeper.def"
+    },
+    {
+      "class": "def/interface",
       "path": "scripts/entity_defs/interfaces/ROLE.def"
     },
     {
       "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Ride.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/SectMember.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Shopper.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Social.def"
+    },
+    {
+      "class": "def/interface",
       "path": "scripts/entity_defs/interfaces/TRAINING_ACTOR.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/TalismanUser.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/Trader.def"
     },
     {
       "class": "other",
@@ -282,8 +434,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 62,
-          "class_line": 7,
+          "class_end_line": 165,
+          "class_line": 8,
           "facet": "base",
           "file": "scripts/base/Account.py"
         },
@@ -319,8 +471,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 158,
-          "class_line": 17,
+          "class_end_line": 1023,
+          "class_line": 21,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -328,14 +480,14 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 234,
-          "class_line": 7,
+          "class_end_line": 270,
+          "class_line": 8,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
         },
         {
           "bases": [],
-          "class_end_line": 14,
+          "class_end_line": 152,
           "class_line": 3,
           "facet": "client",
           "file": "scripts/client/Avatar.py"
@@ -362,8 +514,29 @@
     },
     {
       "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/BountyHunter.def",
+      "entity": "BountyHunter",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Combat.def",
+      "entity": "Combat",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
       "def_file": "scripts/entity_defs/Critical.def",
       "entity": "Critical",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Cultivation.def",
+      "entity": "Cultivation",
       "python": [],
       "registration": null
     },
@@ -398,6 +571,70 @@
     },
     {
       "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Equip.def",
+      "entity": "Equip",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Equipment.def",
+      "entity": "Equipment",
+      "python": [
+        {
+          "bases": [
+            "Item"
+          ],
+          "class_end_line": 43,
+          "class_line": 11,
+          "facet": "base",
+          "file": "scripts/base/Equipment.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Fashion.def",
+      "entity": "Fashion",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Formation.def",
+      "entity": "Formation",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 49,
+          "class_line": 14,
+          "facet": "base",
+          "file": "scripts/base/Formation.py"
+        },
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 43,
+          "class_line": 13,
+          "facet": "cell",
+          "file": "scripts/cell/Formation.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/FormationCaster.def",
+      "entity": "FormationCaster",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
       "def_file": "scripts/entity_defs/components/Inventory.def",
       "entity": "Inventory",
       "python": [
@@ -406,11 +643,61 @@
             "KBEngine.EntityComponent"
           ],
           "class_end_line": 15,
-          "class_line": 10,
+          "class_line": 13,
+          "facet": "base",
+          "file": "scripts/base/Inventory.py"
+        },
+        {
+          "bases": [
+            "KBEngine.EntityComponent"
+          ],
+          "class_end_line": 37,
+          "class_line": 12,
           "facet": "cell",
           "file": "scripts/cell/Inventory.py"
         }
       ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Item.def",
+      "entity": "Item",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 20,
+          "class_line": 9,
+          "facet": "base",
+          "file": "scripts/base/Item.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Mall.def",
+      "entity": "Mall",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 13,
+          "class_line": 9,
+          "facet": "base",
+          "file": "scripts/base/Mall.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/MercCaptain.def",
+      "entity": "MercCaptain",
+      "python": [],
       "registration": null
     },
     {
@@ -424,8 +711,17 @@
           "bases": [
             "Avatar"
           ],
-          "class_end_line": 186,
-          "class_line": 16,
+          "class_end_line": 13,
+          "class_line": 12,
+          "facet": "base",
+          "file": "scripts/base/Monster.py"
+        },
+        {
+          "bases": [
+            "Avatar"
+          ],
+          "class_end_line": 215,
+          "class_line": 17,
           "facet": "cell",
           "file": "scripts/cell/Monster.py"
         }
@@ -443,8 +739,117 @@
     },
     {
       "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/OpsVip.def",
+      "entity": "OpsVip",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Partier.def",
+      "entity": "Partier",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Party.def",
+      "entity": "Party",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 31,
+          "class_line": 8,
+          "facet": "base",
+          "file": "scripts/base/Party.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Pet.def",
+      "entity": "Pet",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 19,
+          "class_line": 8,
+          "facet": "base",
+          "file": "scripts/base/Pet.py"
+        },
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 63,
+          "class_line": 18,
+          "facet": "cell",
+          "file": "scripts/cell/Pet.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/PetKeeper.def",
+      "entity": "PetKeeper",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
       "def_file": "scripts/entity_defs/interfaces/ROLE.def",
       "entity": "ROLE",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Ride.def",
+      "entity": "Ride",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Sect.def",
+      "entity": "Sect",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 51,
+          "class_line": 9,
+          "facet": "base",
+          "file": "scripts/base/Sect.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/SectMember.def",
+      "entity": "SectMember",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Shopper.def",
+      "entity": "Shopper",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Social.def",
+      "entity": "Social",
       "python": [],
       "registration": null
     },
@@ -460,7 +865,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 34,
+          "class_end_line": 33,
           "class_line": 5,
           "facet": "base",
           "file": "scripts/base/Space.py"
@@ -469,8 +874,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 63,
-          "class_line": 21,
+          "class_end_line": 90,
+          "class_line": 26,
           "facet": "cell",
           "file": "scripts/cell/Space.py"
         }
@@ -501,7 +906,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 51,
+          "class_end_line": 52,
           "class_line": 12,
           "facet": "base",
           "file": "scripts/base/Spaces.py"
@@ -522,6 +927,54 @@
       "def_facets": [],
       "def_file": "scripts/entity_defs/interfaces/TRAINING_ACTOR.def",
       "entity": "TRAINING_ACTOR",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Talisman.def",
+      "entity": "Talisman",
+      "python": [
+        {
+          "bases": [
+            "Item"
+          ],
+          "class_end_line": 11,
+          "class_line": 9,
+          "facet": "base",
+          "file": "scripts/base/Talisman.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/TalismanUser.def",
+      "entity": "TalismanUser",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/Trade.def",
+      "entity": "Trade",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 36,
+          "class_line": 8,
+          "facet": "base",
+          "file": "scripts/base/Trade.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/Trader.def",
+      "entity": "Trader",
       "python": [],
       "registration": null
     },
@@ -805,6 +1258,51 @@
       "probe": "builtin-api"
     },
     {
+      "name": "Equipment",
+      "owner": "user-code",
+      "path": "scripts/base/Equipment.py"
+    },
+    {
+      "name": "Formation",
+      "owner": "user-code",
+      "path": "scripts/base/Formation.py"
+    },
+    {
+      "name": "Inventory",
+      "owner": "user-code",
+      "path": "scripts/base/Inventory.py"
+    },
+    {
+      "name": "Item",
+      "owner": "user-code",
+      "path": "scripts/base/Item.py"
+    },
+    {
+      "name": "Mall",
+      "owner": "user-code",
+      "path": "scripts/base/Mall.py"
+    },
+    {
+      "name": "Monster",
+      "owner": "user-code",
+      "path": "scripts/base/Monster.py"
+    },
+    {
+      "name": "Party",
+      "owner": "user-code",
+      "path": "scripts/base/Party.py"
+    },
+    {
+      "name": "Pet",
+      "owner": "user-code",
+      "path": "scripts/base/Pet.py"
+    },
+    {
+      "name": "Sect",
+      "owner": "user-code",
+      "path": "scripts/base/Sect.py"
+    },
+    {
       "name": "Space",
       "owner": "user-code",
       "path": "scripts/base/Space.py"
@@ -813,6 +1311,16 @@
       "name": "Spaces",
       "owner": "user-code",
       "path": "scripts/base/Spaces.py"
+    },
+    {
+      "name": "Talisman",
+      "owner": "user-code",
+      "path": "scripts/base/Talisman.py"
+    },
+    {
+      "name": "Trade",
+      "owner": "user-code",
+      "path": "scripts/base/Trade.py"
     },
     {
       "name": "TrainingAvatar",
@@ -855,6 +1363,11 @@
       "path": "scripts/cell/EliteMonster.py"
     },
     {
+      "name": "Formation",
+      "owner": "user-code",
+      "path": "scripts/cell/Formation.py"
+    },
+    {
       "name": "Inventory",
       "owner": "user-code",
       "path": "scripts/cell/Inventory.py"
@@ -863,6 +1376,11 @@
       "name": "Monster",
       "owner": "user-code",
       "path": "scripts/cell/Monster.py"
+    },
+    {
+      "name": "Pet",
+      "owner": "user-code",
+      "path": "scripts/cell/Pet.py"
     },
     {
       "name": "Space",

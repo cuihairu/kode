@@ -264,7 +264,9 @@ const inheritedFaceOf = (absPath: string): InheritedFace => {
     name: node.name,
     exists: node.defPath !== null
   });
-  const members: MemberFace[] = info.parentChain.map(node => {
+  // Member expansion for one chain node: read its def and collect properties
+  // plus facet methods (base/cell/client).
+  const memberOf = (node: { name: string; defPath: string | null }): MemberFace => {
     if (!node.defPath) {
       return { entity: node.name, exists: false, properties: [], methods: [] };
     }
@@ -297,7 +299,16 @@ const inheritedFaceOf = (absPath: string): InheritedFace => {
       }
     }
     return { entity: node.name, exists: true, properties, methods };
-  });
+  };
+  // Interface members merge into the same engine module (entitydef.cpp
+  // loadInterfaces), so the expansion order is interfaces first (declaration
+  // order, only filed interfaces expand; a missing file stays name-only),
+  // then the parent chain (mirrors hover.rs fold order).
+  const interfaceMembers = info.interfaces
+    .filter(node => node.defPath !== null)
+    .map(memberOf);
+  const parentMembers = info.parentChain.map(memberOf);
+  const members: MemberFace[] = [...interfaceMembers, ...parentMembers];
   return {
     parentChain: info.parentChain.map(toNode),
     interfaces: info.interfaces.map(toNode),

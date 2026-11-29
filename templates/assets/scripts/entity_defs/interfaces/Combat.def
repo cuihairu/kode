@@ -1,0 +1,119 @@
+<root>
+	<!-- Combat module face: core combat stats (level/hp/experience),
+	     vision, skill slots, ranked PvP ladder (DEMO-GAME-059) and the
+	     cell-side combat verbs (attack/damage/radar/travel). Split out
+	     of Avatar.def by the module split; merged back by the engine
+	     (entitydef.cpp loadInterfaces). -->
+	<Properties>
+		<level>
+			<Type> UINT32 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Persistent> true </Persistent>
+		</level>
+		<hp>
+			<Type> UINT32 </Type>
+			<Flags> ALL_CLIENTS </Flags>
+			<Default> 100 </Default>
+		</hp>
+		<experience>
+			<!-- Held on the base (BASE_AND_CLIENT): experience survives
+			     cell death destruction; respawn returns at full hp.
+			     Cultivation campaign (DEMO-GAME-011) made it
+			     persistent: writeToDB lands a real tbl_Avatar column. -->
+			<Type> UINT32 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</experience>
+		<!-- Engine reserved words: cell entities carry position/direction
+		     natively (engine-owned columns); declaring position in a def
+		     is rejected by EntityDef::loadDefPropertys "position is
+		     limited" — found by real-engine boot and removed
+		     (DEMO-GAME-001). -->
+		<sight>
+			<Type> UINT16 </Type>
+			<Flags> CELL_PUBLIC </Flags>
+			<DetailLevel> MEDIUM </DetailLevel>
+		</sight>
+		<skillSlots>
+			<Type>
+				ARRAY
+				<of> SKILL_SLOT </of>
+			</Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</skillSlots>
+		<!-- Ranked PvP ladder (DEMO-GAME-059): points accumulate per
+		     match result; tier derives from points on the pure-function
+		     face; matches run in a ranked arena space (spaceKind = 2). -->
+		<rankPoints>
+			<Type> UINT32 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</rankPoints>
+	</Properties>
+
+	<ClientMethods>
+		<onHPChanged>
+			<Arg> UINT32 </Arg>
+		</onHPChanged>
+		<onLevelUp>
+			<Arg> UINT32 </Arg>
+		</onLevelUp>
+		<onMonsterNear>
+			<Arg> FLOAT </Arg>
+			<Arg> FLOAT </Arg>
+			<Arg> UINT32 </Arg>
+		</onMonsterNear>
+		<!-- Ranked ladder (DEMO-GAME-059): match found — fight in the
+		     ranked arena space (spaceKind = 2); arg = arena space id. -->
+		<onRankedMatchFound>
+			<Arg> UINT32 </Arg>
+		</onRankedMatchFound>
+	</ClientMethods>
+
+	<BaseMethods>
+		<reqCastSkill>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqCastSkill>
+		<cellAddExperience>
+			<Arg> UINT32 </Arg>
+		</cellAddExperience>
+		<onAvatarDead>
+		</onAvatarDead>
+		<onRadarPush>
+			<Arg> FLOAT </Arg>
+			<Arg> FLOAT </Arg>
+			<Arg> UINT32 </Arg>
+		</onRadarPush>
+		<!-- Ranked ladder (DEMO-GAME-059): join/leave matchmaking queue;
+		     pairing runs on the manager face (049 Party/Space kit
+		     provides the arena instance). -->
+		<reqJoinRankedQueue>
+			<Exposed> true </Exposed>
+		</reqJoinRankedQueue>
+		<reqLeaveRankedQueue>
+			<Exposed> true </Exposed>
+		</reqLeaveRankedQueue>
+	</BaseMethods>
+
+	<CellMethods>
+		<respawn>
+		</respawn>
+		<reqRadarPing>
+		</reqRadarPing>
+		<reqGoto>
+			<Exposed> true </Exposed>
+		</reqGoto>
+		<receiveDamage>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+		</receiveDamage>
+		<reqAttack>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqAttack>
+	</CellMethods>
+</root>

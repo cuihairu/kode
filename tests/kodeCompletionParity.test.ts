@@ -271,7 +271,12 @@ const collectInherited = (
 ): ItemFace[] => {
   const items: ItemFace[] = [];
   const info = buildDefChain(path.join(REPO_ROOT, relFile));
-  for (const node of info.parentChain) {
+  // Interface members merge into the same engine module (entitydef.cpp
+  // loadInterfaces), so inherited completion walks interfaces first
+  // (declaration order; an unfiled interface contributes nothing) and then
+  // the parent chain (mirrors the Rust completion fold order).
+  const sources = [...info.interfaces, ...info.parentChain];
+  for (const node of sources) {
     if (!node.defPath) {
       continue; // 缺父如实空,绝不虚构
     }
