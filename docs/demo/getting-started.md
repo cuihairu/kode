@@ -63,6 +63,19 @@ match the group's component-id prefix and leave the other group running.
 The real-machine run and its anchors are recorded in the
 [acceptance evidence](./acceptance).
 
+## Mailbox
+
+The mailbox needs nothing beyond the plain single-group start above:
+bots fire the mail drill on their own login pull (the one stable
+callback window a bots session owns). A mail is one `tbl_Mail` row written by a short-lived
+`Mail` entity at send time; the recipient fetches unread headers on
+login (and on `reqMailFetch`), claims an attachment through the real
+cell bag (`Inventory.addItem`, the monster-drop channel), and deletes
+the row (child attachment rows go with it). One drill mail is claimed
+and deleted; a plain letter stays in the box as the durable
+`tbl_Mail` / `tbl_Mail_attachments` row and replays as an unread
+header on the next boot's login pull.
+
 ## Run the Godot headless client
 
 Three acceptance runners exist under `templates/godot-client/scripts/`.

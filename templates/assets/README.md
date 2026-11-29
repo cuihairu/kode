@@ -174,6 +174,24 @@ base 钩子 reqGoto+reqAttack)→ 击杀记 `arenaWins`、行置 RETURNED、
 `docs/acceptance-evidence/evidence/DEMO-GAME-036-arena.json`:10 拾取
 →10 归属锁→10 仲裁拒→5 boss 击杀/5 回合收口→5 回家)。
 
+DEMO-GAME-037 邮箱已落:`Mail` 是仅 base 持久实体,只当 schema
+写入器——发信时 `createEntityLocally` + `writeToDB`(显式回调,引擎
+无默认 onDBWrite 钩子)落一行 `tbl_Mail` + 每个附件一行
+`tbl_Mail_attachments` 子行(引擎嵌套 ARRAY 子表形状,035 已真机
+验证),回调里 `destroy()`(deleteFromDB 缺省 False,行比实体活得
+久)——邮箱就是数据库本身。收件方从不加载该实体:登录(及
+`reqMailFetch`)拉未读头走 `executeRawDatabaseCommand` 行检查;领取
+把附件经真实 cell 背包入袋(`Inventory.addItem`,怪物掉落同通道),
+cell 回 base `onMailItemsGranted` 后 UPDATE 翻 `sm_mailState=1`;
+删除连主行带子行一起清(引擎不级联手工 DELETE)。收件人以
+`tbl_Avatar.sm_name` 解析。bots 演练(每次会话一次,在登录拉取回调里触发——那是 bots 会话
+唯一稳定的回调窗口,037 真机判例:等级时刻会与 036 演武场收容
+碰撞,62 次 Illegal access):伪领取拒绝锚 → 自寄带附件信 → 拉头
+→ 领取(背包 addItem 证据)→ 删除(主行+子行同清);另留一封普通
+信件耐久存放,下次开机登录拉取时以未读头重放。纯规则面 `common/mail.py`(校验上限、
+领取/删除闸、字节行解码),由 `tests/python/test_mail_rules.py`
+钉死(evidence `docs/acceptance-evidence/evidence/DEMO-GAME-037-mail.json`)。
+
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
 (loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
@@ -320,6 +338,31 @@ client back (HOMECOMING with the win count). Pure rules live in
 `docs/acceptance-evidence/evidence/DEMO-GAME-036-arena.json`: 10 pickups
 → 10 custody locks → 10 arbitration denials → 5 boss kills/5 round
 closes → 5 homecomings).
+
+DEMO-GAME-037 adds a mailbox: `Mail` is a base-only persistent entity
+used purely as the schema writer — at send time `createEntityLocally` +
+`writeToDB` (explicit callback; the engine has no default onDBWrite
+hook) lands one `tbl_Mail` row plus one `tbl_Mail_attachments` child
+row per attachment (the engine nested ARRAY child-table shape proven
+live in 035), and the callback destroys the entity (deleteFromDB
+defaults to False, the row outlives it) — the mailbox is the database
+itself. Recipients never load the entity: login (and `reqMailFetch`)
+pulls unread headers through `executeRawDatabaseCommand` row checks;
+claiming pushes the attachment through the real cell bag
+(`Inventory.addItem`, the monster-drop channel) and the cell calls back
+`onMailItemsGranted` for the `sm_mailState=1` UPDATE; delete clears the
+main row and the child rows together (the engine does not cascade
+manual DELETEs). The recipient is resolved by `tbl_Avatar.sm_name`.
+The bots drill (one-shot per session, fired from the login-pull
+callback -- the one stable callback window a bots session owns; the
+037 real-machine finding is that level-up moments collide with the 036
+arena teardown, 62 Illegal-access rejections): bogus-claim deny anchor
+→ send self-mail with attachment → fetch headers → claim (bag addItem
+evidence) → delete (main + child rows gone); one plain letter stays
+durable and replays as an unread header on the next boot's login pull. Pure rules live in `common/mail.py`
+(validation caps, claim/delete gates, bytes row decoders), pinned by
+`tests/python/test_mail_rules.py` (evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-037-mail.json`).
 
 ## kode 走查入口 / Walking the tree with kode
 

@@ -19,6 +19,7 @@
 | `DEMO-GAME-034-quests.json` | 034 | 任务系统:普通(主线/日常/支线)与宗门榜任务各走一遍接→做→交,奖励进活体 cell 背包(`bagGold` 到账、经验在 base),已交付行从 `tbl_Task` 删除 |
 | `DEMO-GAME-035-npc.json` | 035 | NPC:cell-only 静态驻留,经自身 cell Exposed 面对话与领赏;世界领赏按普通任务交付,宗门领赏由堂官员贴榜(`posterDbid=0`)、成员从榜接 |
 | `DEMO-GAME-036-arena.json` | 036 | 跨服演武场:两个服务组(家服 uid 1000 / 演武场 uid 1002)共享一个 MySQL 库;演武场持有角色时归属仲裁拒绝家服加载(`kbe_entitylog.serverGroupID`),击杀 boss 记一胜,角色带持久结算结果回家服 |
+| `DEMO-GAME-037-mail.json` | 037 | 邮箱:bots 演练自寄一封带附件的信(`writeToDB` 落 `tbl_Mail` + `tbl_Mail_attachments` 行),登录拉取推未读头,伪领取被拒,领取经真实 cell 背包(`Inventory.addItem`)入袋并翻 `sm_mailState`,删除连主行带子行同清;留一封普通信件耐久存放供下次开机未读重放 |
 
 同目录其他证据文件(`KB-GC-*`、`RW-REFS-*`、`SWITCH-DEGRADE-*`、
 `COREDISCOVER-*`、`DEMO-GAME-004`)属于扩展侧战役,不是 demo 游戏

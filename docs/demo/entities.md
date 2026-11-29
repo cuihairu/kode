@@ -18,6 +18,7 @@ and split into per-face scripts under `scripts/base/`, `scripts/cell/`,
 | Task | base | Live quest instance (16 persisted fields: goal/progress/state/rewards); `writeToDB(None, 1)` sets autoload so live rows restore on boot; delivered rows removed via `destroy(deleteFromDB=True)` |
 | Npc | cell | Static presence (`npcKind` catalog key): answers talk and offer requests from any avatar in range (5), replies straight to the caller's cell (`onNpcTalkReply` / `onNpcOfferReply`) |
 | ArenaMgr | base | Arena referee in service group 2: sweeps PENDING avatar rows from the shared DB, loads entrants, writes ACTIVE custody locks, drives the radar-driven boss fight and force-returns stuck entrants |
+| Mail | base | Persistent mail row carrier: the entity lands one `tbl_Mail` row at send time (`writeToDB` then `destroy()` — `deleteFromDB` defaults to False, the row outlives the entity), attachments ride the engine nested child table `tbl_Mail_attachments`; recipients act on rows through `executeRawDatabaseCommand`, never loading the entity |
 | Item | base | Persistent item carrier (bag stacks, depot, mail-attachment slot shape) |
 | Equipment | base (Parent=Item) | Wearable gear: slot, strengthen level, attribute bonuses |
 | Talisman | base (Parent=Item) | Charged AOE consumable (power 20, 30s, charges) |
@@ -26,10 +27,11 @@ and split into per-face scripts under `scripts/base/`, `scripts/cell/`,
 
 ## Interfaces
 
-`scripts/entity_defs/interfaces/` holds 20 interface defs (ROLE,
+`scripts/entity_defs/interfaces/` holds 21 interface defs (ROLE,
 Cultivation, Combat, Equip, Ride, Fashion, Social, PetKeeper,
-TalismanUser, SectMember, QuestTaker, NpcTalker, ArenaGoer, Trader,
-Partier, Shopper, BountyHunter, MercCaptain, OpsVip, FormationCaster). The engine
+TalismanUser, SectMember, QuestTaker, NpcTalker, ArenaGoer, MailUser,
+Trader, Partier, Shopper, BountyHunter, MercCaptain, OpsVip,
+FormationCaster). The engine
 merges them into host modules at load (`entitydef.cpp loadInterfaces`;
 duplicate member names are rejected). Avatar's gameplay faces are split
 across these files — e.g. `reqAttack`/`reqGoto`/`reqRadarPing` live in
@@ -38,7 +40,11 @@ declaring interface file. `NpcTalker` carries the NPC interaction face
 (scan/talk/walk-to/take-offer on the cell, seen/talk relays on the base).
 `ArenaGoer` carries the cross-server arena entry face (`reqArenaEnter`
 exposed on the base, `onArenaKill` from the cell) alongside Avatar's
-persisted `arenaState` / `arenaWins` mailbox properties.
+persisted `arenaState` / `arenaWins` mailbox properties. `MailUser` carries the mailbox face
+(`reqSendMail` / `reqMailFetch` / `reqClaimMail` / `reqDeleteMail`
+exposed on the base, `onMailHeader` / `onMailList` / `onMailResult`
+client pushes, and the base->cell `mailGrantItems` grant whose
+settlement hook `onMailItemsGranted` flips the row state).
 
 ## Script faces
 

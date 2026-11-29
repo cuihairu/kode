@@ -33,11 +33,12 @@ marked done.
 | Quests | Task entities (base persisted, autoload restore) for main/daily/side quests plus a sect quest board (elder+ posts, members accept); kill/realm progress hooks, delivery pays exp on the base and gold/items through the live cell bag |
 | NPCs | Static cell-only presences (world guide + sect hall official) that talk, offer quests through the exposed method face (scan / talk / walk-to / take-offer), and hand out world quests directly or post sect bounties to the board (`posterDbid=0`) |
 | Cross-server arena | A second service group (separate uid, one shared MySQL database) hosts a boss arena; a home-side custodian watches the persisted arena state, engine custody arbitration denies home loads while the arena holds the avatar, and the avatar returns home with its win count |
+| Mail | Persistent mail rows in `tbl_Mail` (+ the `tbl_Mail_attachments` child table): send by recipient name, login pull of unread headers, claim moves attachments into the live bag through the real drop channel, delete removes row + child rows; the mailbox is the database itself |
 | Persistence | MySQL tables for accounts, avatars, items, sects and more; autoload on boot; rebind on re-login |
 | Clients | Headless bots loop, Godot protocol skeleton with stats panel and AOI object view |
 | Engine dist | Linux + Windows binaries on the fork's GitHub releases (0.1.2) |
 
-Features still on the plan (not in the tree yet): mail, container
+Features still on the plan (not in the tree yet): container
 items — see the repository `todo.md`
 for the live list.
 

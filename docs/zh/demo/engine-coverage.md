@@ -18,6 +18,7 @@ demo 在真引擎上实际压到的面,逐区列出。每行背后至少有一�
 | 宗门职位 | 五级职位梯+权限矩阵在 base 侧判权;每次拒绝都落证据;名册 rank/dept 持久到 `tbl_Sect_members` 子表 | bots 职位演练(033):无权晋升被拒、记名→长老三升三降、dept=combat 且堂主=yes、踢人 10→9、邀请负例 |
 | 任务系统 | `Task` base 实体持久化+开机 autoload 自动恢复;普通(主线/日常/支线)与宗门榜任务同一 Task 面;击杀/破境进度钩子;交付:经验在 base,金币/物品转 cell 侧背包入账,行删除走 `destroy(deleteFromDB=True)` | bots 接取演练(034):两类任务各走一遍接→做→交、宗门发榜+成员接榜、奖励 `bagGold` 到账、已交付行从 `tbl_Task` 消失 |
 | NPC / Exposed 交互 | cell-only 静态驻留,由空间定时器孵出;交互走自身 cell 的 Exposed 面(`reqTalkNpc`/`reqTakeNpcOffer` 以目标 id 为参,bots 客户端无法直呼远端实体);应答 cell→cell 直回;NPC 领赏把世界任务交回普通接取面,或把宗门悬赏贴上任务榜(`posterDbid=0`) | bots NPC 演练(035):NPC SEEN 中继、对话文本推送、世界任务领赏接→交、宗门悬赏发榜+接榜+交付 |
+| 邮箱 / 离线邮件 | `Mail` 仅 base 持久实体定义 schema;发信 = `createEntityLocally` + `writeToDB`(显式回调,引擎无默认 onDBWrite 钩子)落一行 `tbl_Mail` + `tbl_Mail_attachments` 子行,随后 `destroy()`(deleteFromDB 缺省 False,行比实体活得久);收件方从不加载该实体——取件/领取/删除全走 `executeRawDatabaseCommand` 行检查;领取奖励走真实 cell 背包(`Inventory.addItem`,怪物掉落同通道),`onMailItemsGranted` 回调翻 `sm_mailState` | 邮件演练 via bots(037):伪领取拒绝 → 自寄带附件信 → 登录拉头 → 领取(背包 addItem + 状态翻转)→ 删除(主行+子行同清),留一封普通信件耐久存放供下次开机未读重放 |
 | bots 组件 | 无头玩家 AI,客户端面只从 `scripts/bots/` 解析;登录→战斗→拾取→入宗全闭环 | bots(023) |
 | wire 协议 | 包帧、组件握手(511/506/518)、分组件消息表、baseapp 周期 tick(id 11 / id 4) | godot 骨架(027)、对象视图(029) |
 | 导出链 | 缺表探针、从活 def 导 schema | 导出链(025) |

@@ -18,6 +18,7 @@
 | Task | base | 活体任务实例(16 持久字段:目标/进度/状态/奖励);`writeToDB(None, 1)` 置 autoload 开机恢复活行;已交付行走 `destroy(deleteFromDB=True)` 删行 |
 | Npc | cell | 静态驻留(`npcKind` 目录键):对范围内(5)任意角色应答对话与领赏请求,应答直回调用者 cell(`onNpcTalkReply` / `onNpcOfferReply`) |
 | ArenaMgr | base | 服务组2 的演武裁判:从共享库扫 PENDING 角色行,载入参赛者、写 ACTIVE 归属锁,驱动雷达战斗,超时强制送回 |
+| Mail | base | 持久化邮件行载体:实体只在发信时落一行 `tbl_Mail`(`writeToDB` 后 `destroy()`——`deleteFromDB` 默认 False,行比实体长寿),附件走引擎嵌套子表 `tbl_Mail_attachments`;收件方全程 `executeRawDatabaseCommand` 行面操作,从不加载该实体 |
 | Item | base | 持久物品载体(背包堆叠、仓库、邮件附件槽形状) |
 | Equipment | base(Parent=Item) | 可穿戴:槽位、强化等级、属性加成 |
 | Talisman | base(Parent=Item) | 充能 AOE 消耗品(威力 20、30s、次数) |
@@ -26,17 +27,22 @@
 
 ## 接口
 
-`scripts/entity_defs/interfaces/` 有 20 个接口 def(ROLE、
+`scripts/entity_defs/interfaces/` 有 21 个接口 def(ROLE、
 Cultivation、Combat、Equip、Ride、Fashion、Social、PetKeeper、
-TalismanUser、SectMember、QuestTaker、NpcTalker、ArenaGoer、Trader、Partier、
-Shopper、BountyHunter、MercCaptain、OpsVip、FormationCaster)。引擎加载时把它们合并进宿主
+TalismanUser、SectMember、QuestTaker、NpcTalker、ArenaGoer、MailUser、
+Trader、Partier、Shopper、BountyHunter、MercCaptain、OpsVip、
+FormationCaster)。引擎加载时把它们合并进宿主
 模块(`entitydef.cpp` loadInterfaces;同名成员引擎拒收)。Avatar 的
 玩法面拆在这些文件里——例如 `reqAttack`/`reqGoto`/`reqRadarPing` 在
 `Combat.def`,从调用点做的对象级跳转会落在声明接口文件上。
 `NpcTalker` 承载 NPC 交互面(cell 侧扫描/对话/走近/领赏,base 侧
 seen/talk 中继)。`ArenaGoer` 承载跨服演武进场面(base 侧暴露
 `reqArenaEnter`,cell 侧回报 `onArenaKill`),并带 Avatar 持久化的
-`arenaState` / `arenaWins` 信箱属性。
+`arenaState` / `arenaWins` 信箱属性。 `MailUser` 承载邮箱面
+(base 侧暴露 `reqSendMail` / `reqMailFetch` / `reqClaimMail` /
+`reqDeleteMail`,客户端推送 `onMailHeader` / `onMailList` /
+`onMailResult`,base→cell 的 `mailGrantItems` 发放及其结算钩子
+`onMailItemsGranted` 翻转行状态)。
 
 ## 脚本面
 

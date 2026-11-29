@@ -19,6 +19,7 @@ feature works without one of these behind it.
 | `DEMO-GAME-034-quests.json` | 034 | Quest system: accept→progress→deliver on normal (main/daily/side) and sect-board quests, rewards into the live cell bag (`bagGold` moves, exp on base), delivered rows removed from `tbl_Task` |
 | `DEMO-GAME-035-npc.json` | 035 | NPCs: cell-only static presences talked to and quest-offered through the own-cell Exposed face; world offer delivered as a normal quest, hall offer posted to the sect board (`posterDbid=0`) and taken by a member through the board |
 | `DEMO-GAME-036-arena.json` | 036 | Cross-server arena: two service groups (uid 1000 home / 1002 arena) sharing one MySQL database; custody arbitration denies home loads while the arena group holds the avatar (`kbe_entitylog.serverGroupID`), boss kill grants a win, avatar returns home with the persisted result |
+| `DEMO-GAME-037-mail.json` | 037 | Mailbox: bots drill sends a self-mail with attachment (`tbl_Mail` + `tbl_Mail_attachments` rows via `writeToDB`), login fetch pushes unread headers, bogus claim denied, claim grants through the real cell bag (`Inventory.addItem`) and flips `sm_mailState`, delete clears main + child rows; one plain letter stays durable for the next boot's unread replay |
 
 Other evidence files in the same directory (`KB-GC-*`, `RW-REFS-*`,
 `SWITCH-DEGRADE-*`, `COREDISCOVER-*`, `DEMO-GAME-004`) belong to

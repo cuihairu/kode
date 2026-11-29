@@ -1,0 +1,70 @@
+{
+  "task": "DEMO-GAME-037 mailbox (send / login fetch / claim-attachment / delete over tbl_Mail + tbl_Mail_attachments)",
+  "date": "2026-11-30",
+  "probe": "scripts/run-demo-engine.sh single-group start (9 processes, db reset) + bots; the drill fires from the bots login-pull callback (onMailList -> reqMailDrill): the one stable callback window a bots session owns (023: no bots timers), immune to the 036 arena teardown that collides with level-up moments (62 Illegal-access rejections observed before the trigger moved); a second bots-only restart (no db reset) proves the durable letter replays as an unread header on the next login pull",
+  "design_verdicts": {
+    "mail_entity_is_schema_writer_only": "true: createEntityLocally('Mail') + writeToDB lands the row, then destroy() with deleteFromDB defaulting False -- the row outlives the entity and the mailbox is the database itself",
+    "no_default_onDBWrite_hook": "true: the engine has no default onDBWrite hook (fork baseapp sources grepped) -- the sender passes its callback explicitly (reqCreateSect shape)",
+    "nested_array_child_table": "true: tbl_Mail_attachments(id, parentID, sm_itemId, sm_count), the engine nested ARRAY child-table shape proven live in DEMO-GAME-035",
+    "engine_cascades_no_manual_delete": "true: delete clears tbl_Mail + tbl_Mail_attachments explicitly (both DELETEs in the face); child rows of deleted mails are absent",
+    "claim_grant_rides_real_cell_bag": "true: base -> cell mailGrantItems -> Inventory.addItem per attachment (the monster-drop channel) -> base onMailItemsGranted flips sm_mailState=1",
+    "dbmgr_precreates_mail_tables_at_boot": "true: tbl_Mail + tbl_Mail_attachments exist before any write (defs loaded at boot)"
+  },
+  "result": "PASS",
+  "anchors": {
+    "bogus_claim_denied_not_found": true,
+    "send_lands_tbl_mail_row_and_child_rows": true,
+    "login_fetch_pushes_headers_and_summary": true,
+    "claim_grants_through_cell_bag": true,
+    "state_flip_persisted": true,
+    "delete_clears_main_and_child_rows": true,
+    "drill_verify_box_left_with_letter": true,
+    "durable_letter_replays_on_next_boot": true,
+    "recipient_resolved_by_sm_name": true
+  },
+  "counts": {
+    "drill_runs": 20,
+    "drill_runs_session1": 10,
+    "drill_runs_session2": 10,
+    "bogus_claim_denies": 20,
+    "mails_sent": 40,
+    "claim_grants": 20,
+    "claimed_flips": 20,
+    "deletes": 20,
+    "drill_done": 20,
+    "login_pull_replays_after_restart": 10,
+    "db_letter_rows_final": 20,
+    "db_attachment_child_rows_final": 20,
+    "drill_rows_left_in_db": 0
+  },
+  "anchor_details": {
+    "bogus_claim_denied_not_found": [
+      "[demo-evidence] Avatar[16] MAIL CLAIM DENY dbid=4242424242 reason=not-found",
+      "[demo-evidence] bots Avatar[16] MAIL RESULT op=2 dbid=4242424242 ok=0 reason=not-found"
+    ],
+    "send_lands_tbl_mail_row_and_child_rows": [
+      "[demo-evidence] Avatar[16] MAIL SENT dbid=1 to=bot9 attach=[{'itemId': 1, 'count': 1}]",
+      "[demo-evidence] Avatar[16] MAIL SENT dbid=2 to=bot9 attach=[{'itemId': 1, 'count': 1}]"
+    ],
+    "claim_grants_through_cell_bag": [
+      "[demo-evidence] Avatar[16] MAIL GRANT dbid=1 items=[(1, 1)]",
+      "[demo-evidence] Avatar[16] MAIL CLAIMED dbid=1 (bag grant landed)"
+    ],
+    "delete_clears_main_and_child_rows": [
+      "[demo-evidence] Avatar[16] MAIL DELETED dbid=1 rows=1",
+      "mysql tbl_Mail after the run: only even-id letter rows remain; tbl_Mail_attachments holds exactly their child rows (sm_itemId=1 sm_count=1)"
+    ],
+    "drill_verify_box_left_with_letter": [
+      "[demo-evidence] Avatar[16] MAIL DRILL DONE send/fetch/claim/delete/verify all landed (box left: 2:letter-bot9)"
+    ],
+    "durable_letter_replays_on_next_boot": [
+      "[demo-evidence] Avatar[16] MAIL FETCH total=1 unread=1 (bots-only restart, db kept)"
+    ]
+  },
+  "evidence_log": "~/.cache/kode-demo-engine-run/evidence.log (run of 2026-11-30)",
+  "notes": [
+    "trigger history (real-machine findings, all three fixed in this batch): (1) the realm-4 trigger cannot complete in a demo window (2700 exp); (2) level-up triggers collide with the 036 arena teardown on fresh avatars -- the drill call races the park/destroy and the baseapp rejects it (62 'Illegal access to entityID' errors); (3) hot combat batches exp so exact %5 level landings never fire on the base side. The login-pull callback is the stable window and needs no level at all.",
+    "bots-only restart (no db reset) leaves arena-stranded avatars out of the picture: every avatar in this run re-logged with arenaState=PERSISTED PENDING (single-group runs have no arena referee), so can_enter stays false and the mailbox drill owns the run.",
+    "the drill is one-shot per bots session: each restart sends one more drill pair per bot and leaves one more durable letter (tbl_Mail grew 10 -> 20 rows across the two sessions)."
+  ]
+}

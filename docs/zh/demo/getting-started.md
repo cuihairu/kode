@@ -57,6 +57,16 @@ KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh bots    # 演武场侧 bots
 id 前缀,停一组不影响另一组。真机运行与全部锚点见
 [验收证据](./acceptance)。
 
+## 邮箱
+
+邮箱不需要任何额外步骤:单组起服后 bots 在自己的登录拉取时触发邮件
+演练(那是 bots 会话唯一稳定的回调窗口)。一封邮件就是发信时刻一个短命 `Mail`
+实体写下的一行 `tbl_Mail`;收件方登录时(以及 `reqMailFetch`)拉取
+未读头,领取把附件经真实 cell 背包(`Inventory.addItem`,怪物掉落
+同通道)入袋,删除连行带附件子行一起清。演练邮件会被领取并删除;
+另一封普通信件留在邮箱里,作为耐久的 `tbl_Mail` /
+`tbl_Mail_attachments` 行,下次开机登录拉取时以未读头重放。
+
 ## 跑 Godot 无头客户端
 
 `templates/godot-client/scripts/` 下有三个验收 runner。每个只有在
