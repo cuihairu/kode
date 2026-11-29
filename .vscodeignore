@@ -81,3 +81,6 @@ plugins/
 
 # Engine source tree (templates/kbe) is repo-internal; never ship in the VSIX
 templates/kbe/
+# Godot client skeleton (DEMO-GAME-027) is a standalone Godot project, not an
+# editor extension asset; never ship in the VSIX
+templates/godot-client/

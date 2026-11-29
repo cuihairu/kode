@@ -1,0 +1,15 @@
+; Godot 4.3 project — KBE demo client skeleton (DEMO-GAME-027).
+; Deliberately outside the VSIX (.vscodeignore); this is a standalone
+; Godot project, not an editor extension asset.
+config_version=5
+
+[application]
+
+config/name="KBE Demo Godot Client"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.3")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
