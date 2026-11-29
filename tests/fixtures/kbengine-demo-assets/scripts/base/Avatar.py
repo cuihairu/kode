@@ -13,9 +13,13 @@ DEMO_SPACE_INDEX = 1
 # Mini ARPG combat constants: see common/DemoConsts.py (shared by base/cell).
 from DemoConsts import DEMO_BAG_CAPACITY, DEMO_LEVEL_UP_STEP, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
+from DemoConsts import DEMO_DROP_ITEM_ID
 from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
 import npcs
 import arena
+import mail
+from mail import DRILL_MAIL_POLL_SECS, DRILL_MAIL_TRIES
+from mail import MAIL_OP_SENT, MAIL_OP_CLAIMED, MAIL_OP_DELETED
 from Spaces import spaceByIndex
 
 TIMER_RESPAWN = 1
@@ -24,6 +28,7 @@ TIMER_JOIN_SECT_BY_NAME = 3
 TIMER_RANK_DRILL = 4
 TIMER_QUEST_DRILL = 5
 TIMER_NPC_DRILL = 6
+TIMER_MAIL_DRILL = 7
 
 # The bots drill takes the sect leg from the board; the leader posts this
 # catalog definition first (see _runQuestDrill).
@@ -144,6 +149,9 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_NPC_DRILL:
 			self._npcDrillPoll()
+			return
+		if userArg == TIMER_MAIL_DRILL:
+			self._mailDrillPoll()
 			return
 		if userArg != TIMER_RESPAWN:
 			return
@@ -922,6 +930,354 @@ class Avatar(KBEngine.Proxy):
 
 	# ---- cross-server arena (ArenaGoer.def, DEMO-GAME-036) ----
 
+	# ---- Mailbox (MailUser.def, DEMO-GAME-037) ----
+	# The mailbox is the database itself: a mail is a Mail entity whose
+	# only job is landing one tbl_Mail row (writeToDB then destroy --
+	# deleteFromDB defaults to False, the row outlives the entity). The
+	# recipient never loads a Mail entity; every face below is a thin
+	# base over executeRawDatabaseCommand row checks, and the claim
+	# grant rides the real cell bag (Inventory.addItem, the
+	# monster-drop channel).
+
+	def _pushMailResult(self, op, mailDbid, ok, reason):
+		if self.client is not None:
+			self.client.onMailResult(op, mailDbid, 1 if ok else 0, reason)
+
+	def reqSendMail(self, recipientName, title, body, attachItemId, attachCount):
+		"""
+		Exposed. (MailUser.def, DEMO-GAME-037) Validate through
+		common/mail.validate_send, resolve the recipient dbid by avatar
+		name (tbl_Avatar.sm_name -- the 034 DB-roster anchor), then land
+		the Mail row (createEntityLocally -> writeToDB -> destroy-keep-row).
+		attachItemId=0 sends a plain letter.
+		"""
+		atts = [(attachItemId, attachCount)] if attachItemId else []
+		ok, reason = mail.validate_send(title, body, atts)
+		if not ok:
+			msg = f"Avatar[{self.id}] MAIL SEND DENY reason={reason}"
+			evidenceLog(msg)
+			self._pushMailResult(MAIL_OP_SENT, 0, False, reason)
+			return
+		outbox = getattr(self, "_mailOutbox", None)
+		if outbox is None:
+			outbox = self._mailOutbox = []
+		outbox.append({
+			"recipientName": (recipientName or "").strip(),
+			"title": title.strip(),
+			"body": body.strip(),
+			"attachments": atts,
+		})
+		sql = ("SELECT id FROM tbl_Avatar WHERE sm_name='%s' LIMIT 1"
+			   % outbox[-1]["recipientName"])
+		KBEngine.executeRawDatabaseCommand(sql, self._onMailRecipientRow)
+
+	def _onMailRecipientRow(self, result, affectedRows, insertId, errorMsg):
+		# FIFO pairing: the resolution queries are issued in send order
+		# (the dbmgr works commands one at a time), so the callback pops
+		# the payload it was queued for.
+		outbox = getattr(self, "_mailOutbox", [])
+		payload = outbox.pop(0) if outbox else None
+		if result is None:
+			ERROR_MSG(f"Avatar[{self.id}] mail recipient query failed: {errorMsg}")
+			self._pushMailResult(MAIL_OP_SENT, 0, False, "no-recipient")
+			return
+		if not result:
+			msg = (f"Avatar[{self.id}] MAIL SEND DENY reason=no-recipient "
+				   f"name={payload['recipientName']}")
+			evidenceLog(msg)
+			self._pushMailResult(MAIL_OP_SENT, 0, False, "no-recipient")
+			return
+		recipientDbid = int(result[0][0])
+		props = {
+			"senderDbid": self.databaseID,
+			"senderName": self.name,
+			"recipientDbid": recipientDbid,
+			"recipientName": payload["recipientName"],
+			"title": payload["title"],
+			"body": payload["body"],
+			"attachments": [
+				{"itemId": itemId, "count": count}
+				for itemId, count in payload["attachments"]
+			],
+			"mailState": mail.MAIL_STATE_UNREAD,
+		}
+		m = KBEngine.createEntityLocally("Mail", props)
+		if m is None:
+			ERROR_MSG(f"Avatar[{self.id}] Mail create failed")
+			self._pushMailResult(MAIL_OP_SENT, 0, False, "send-failed")
+			return
+		m.writeToDB(self._onMailSaved)
+
+	def _onMailSaved(self, success, m):
+		"""writeToDB completion: the row is durable (destroy keeps it --
+		deleteFromDB defaults to False)."""
+		if not success or m is None:
+			ERROR_MSG(f"Avatar[{self.id}] mail writeToDB FAILED")
+			self._pushMailResult(MAIL_OP_SENT, 0, False, "send-failed")
+			return
+		msg = (f"Avatar[{self.id}] MAIL SENT dbid={m.databaseID} "
+			   f"to={m.recipientName} attach={list(m.attachments)}")
+		evidenceLog(msg)
+		self._pushMailResult(MAIL_OP_SENT, m.databaseID, True, "sent")
+		self._mailSavedCount = getattr(self, "_mailSavedCount", 0) + 1
+		m.destroy()
+		self._mailDrillStep()
+
+	def reqMailFetch(self):
+		"""
+		Exposed. (MailUser.def) Login pull / drill poll: dump every own
+		mail row as headers + the summary count.
+		"""
+		sql = ("SELECT id, sm_senderName, sm_title, sm_mailState FROM tbl_Mail "
+			   "WHERE sm_recipientDbid=%i ORDER BY id" % self.databaseID)
+		KBEngine.executeRawDatabaseCommand(sql, self._onMailRows)
+
+	def _onMailRows(self, result, affectedRows, insertId, errorMsg):
+		if result is None:
+			ERROR_MSG(f"Avatar[{self.id}] mail fetch failed: {errorMsg}")
+			return
+		headers = [h for h in (mail.header_of_row(r) for r in result) if h]
+		self._mailRows = headers
+		self._mailAttachIds = set()
+		if headers:
+			ids = ",".join(str(h[0]) for h in headers)
+			sql = ("SELECT DISTINCT parentID FROM tbl_Mail_attachments "
+				   f"WHERE parentID IN ({ids})")
+			KBEngine.executeRawDatabaseCommand(sql, self._onMailAttachRows)
+			return
+		self._pushMailHeaders()
+
+	def _onMailAttachRows(self, result, affectedRows, insertId, errorMsg):
+		if result:
+			self._mailAttachIds = {int(r[0]) for r in result}
+		self._pushMailHeaders()
+
+	def _pushMailHeaders(self):
+		headers = getattr(self, "_mailRows", [])
+		attachIds = getattr(self, "_mailAttachIds", set())
+		unread = sum(1 for h in headers if h[3] == mail.MAIL_STATE_UNREAD)
+		for mailDbid, sender, title, state in headers:
+			if self.client is not None:
+				self.client.onMailHeader(mailDbid, sender, title, state,
+					1 if mailDbid in attachIds else 0)
+		msg = f"Avatar[{self.id}] MAIL FETCH total={len(headers)} unread={unread}"
+		evidenceLog(msg)
+		if self.client is not None:
+			self.client.onMailList(len(headers), unread)
+		self._mailDrillStep()
+
+	def reqClaimMail(self, mailDbid):
+		"""
+		Exposed. (MailUser.def) Owner + state gate over the row check,
+		then the attachments go in through the real cell bag; the cell
+		settlement callback flips the row state.
+		"""
+		self._claimTarget = mailDbid
+		sql = ("SELECT sm_recipientDbid, sm_mailState FROM tbl_Mail "
+			   f"WHERE id={mailDbid} LIMIT 1")
+		KBEngine.executeRawDatabaseCommand(sql, self._onClaimRow)
+
+	def _onClaimRow(self, result, affectedRows, insertId, errorMsg):
+		mailDbid = getattr(self, "_claimTarget", 0)
+		if result is None or not result:
+			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=not-found"
+			evidenceLog(msg)
+			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "not-found")
+			return
+		owner, state = int(result[0][0]), int(result[0][1])
+		ok, reason = mail.can_claim(state, owner, self.databaseID)
+		if not ok:
+			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason={reason}"
+			evidenceLog(msg)
+			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, reason)
+			return
+		if self.cell is None:
+			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=no-cell"
+			evidenceLog(msg)
+			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "no-cell")
+			return
+		sql = f"SELECT sm_itemId, sm_count FROM tbl_Mail_attachments WHERE parentID={mailDbid}"
+		KBEngine.executeRawDatabaseCommand(sql, self._onClaimAttRows)
+
+	def _onClaimAttRows(self, result, affectedRows, insertId, errorMsg):
+		mailDbid = getattr(self, "_claimTarget", 0)
+		atts = mail.attachments_of_rows(result)
+		if not atts:
+			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=bad-attach"
+			evidenceLog(msg)
+			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "bad-attach")
+			return
+		props = [{"itemId": itemId, "count": count} for itemId, count in atts]
+		msg = f"Avatar[{self.id}] MAIL CLAIM dbid={mailDbid} -> cell grant {props}"
+		evidenceLog(msg)
+		self.cell.mailGrantItems(mailDbid, props)
+
+	def onMailItemsGranted(self, mailDbid):
+		"""
+		KBEngine method. (MailUser.def BaseMethods; cell/Avatar.py calls
+		it after every bag grant landed) Flip the row state to claimed.
+		"""
+		msg = f"Avatar[{self.id}] MAIL CLAIMED dbid={mailDbid} (bag grant landed)"
+		evidenceLog(msg)
+		sql = ("UPDATE tbl_Mail SET sm_mailState=%i "
+			   "WHERE id=%i AND sm_recipientDbid=%i"
+			   % (mail.MAIL_STATE_CLAIMED, mailDbid, self.databaseID))
+		KBEngine.executeRawDatabaseCommand(sql, self._onClaimPersisted)
+
+	def _onClaimPersisted(self, result, affectedRows, insertId, errorMsg):
+		mailDbid = getattr(self, "_claimTarget", 0)
+		msg = f"Avatar[{self.id}] MAIL CLAIM PERSISTED dbid={mailDbid} rows={affectedRows}"
+		evidenceLog(msg)
+		self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, True, "claimed")
+		self._mailClaimed = True
+		self._mailDrillStep()
+
+	def reqDeleteMail(self, mailDbid):
+		"""
+		Exposed. (MailUser.def) Owner-gated row removal: the mail row and
+		its attachment child rows go together (the engine does not
+		cascade manual deletes).
+		"""
+		self._deleteTarget = mailDbid
+		sql = f"SELECT sm_recipientDbid FROM tbl_Mail WHERE id={mailDbid} LIMIT 1"
+		KBEngine.executeRawDatabaseCommand(sql, self._onDeleteRow)
+
+	def _onDeleteRow(self, result, affectedRows, insertId, errorMsg):
+		mailDbid = getattr(self, "_deleteTarget", 0)
+		if result is None or not result:
+			msg = f"Avatar[{self.id}] MAIL DELETE DENY dbid={mailDbid} reason=not-found"
+			evidenceLog(msg)
+			self._pushMailResult(MAIL_OP_DELETED, mailDbid, False, "not-found")
+			return
+		ok, reason = mail.can_delete(int(result[0][0]), self.databaseID)
+		if not ok:
+			msg = f"Avatar[{self.id}] MAIL DELETE DENY dbid={mailDbid} reason={reason}"
+			evidenceLog(msg)
+			self._pushMailResult(MAIL_OP_DELETED, mailDbid, False, reason)
+			return
+		sql = (f"DELETE FROM tbl_Mail WHERE id={mailDbid} "
+			   f"AND sm_recipientDbid={self.databaseID}")
+		KBEngine.executeRawDatabaseCommand(sql, self._onMailDeleted)
+
+	def _onMailDeleted(self, result, affectedRows, insertId, errorMsg):
+		mailDbid = getattr(self, "_deleteTarget", 0)
+		sql = f"DELETE FROM tbl_Mail_attachments WHERE parentID={mailDbid}"
+		KBEngine.executeRawDatabaseCommand(sql, self._onMailDeletedChildren)
+		msg = f"Avatar[{self.id}] MAIL DELETED dbid={mailDbid} rows={affectedRows}"
+		evidenceLog(msg)
+		self._pushMailResult(MAIL_OP_DELETED, mailDbid, True, "deleted")
+		self._mailDeleted = True
+		self._mailDrillStep()
+
+	def _onMailDeletedChildren(self, result, affectedRows, insertId, errorMsg):
+		mailDbid = getattr(self, "_deleteTarget", 0)
+		msg = f"Avatar[{self.id}] MAIL ATTACH ROWS CLEARED dbid={mailDbid} rows={affectedRows}"
+		evidenceLog(msg)
+
+	def reqMailDrill(self):
+		"""
+		Exposed. (MailUser.def) Mailbox acceptance drill (bots trigger;
+		one-shot like the 034/035 drills): bogus-claim deny anchor ->
+		send self-mail with one attachment -> fetch (unread capture) ->
+		claim (real bag grant) -> delete -> verify the row is gone.
+		A finished run stays closed; a GAVE UP run restarts on the next
+		trigger.
+		"""
+		if getattr(self, "_mailDrillStarted", False):
+			if not getattr(self, "_mailDrillDone", False):
+				return  # still in flight
+			if not getattr(self, "_mailDrillGaveUp", False):
+				return  # completed run stays closed
+			msg = f"Avatar[{self.id}] MAIL DRILL RETRY (after gave up)"
+			evidenceLog(msg)
+		self._mailDrillStarted = True
+		self._mailDrillDone = False
+		self._mailDrillGaveUp = False
+		self._mailDrillTries = 0
+		self._mailDrillStage = "send"
+		self._mailSavedCount = 0
+		self._mailClaimed = False
+		self._mailDeleted = False
+		self._mailDrillDbid = 0
+		msg = f"Avatar[{self.id}] MAIL DRILL START self={self.name}"
+		evidenceLog(msg)
+		# honest-deny anchor: a row that never exists must come back
+		# not-found (claim-face gate proof, free with the drill)
+		self.reqClaimMail(4242424242)
+		# mail A: the drill target -- claimed then deleted (the row goes
+		# away, proving the delete face on the real table)
+		self.reqSendMail(self.name, f"drill-{self.name}", "mail drill body",
+			DEMO_DROP_ITEM_ID, 1)
+		# mail B: the plain letter that STAYS -- the durable tbl_Mail +
+		# tbl_Mail_attachments rows the acceptance queries after the run,
+			# and the unread header the next boot's login pull replays.
+		self.reqSendMail(self.name, f"letter-{self.name}", "letter stays in the box",
+			DEMO_DROP_ITEM_ID, 1)
+		self._mailDrillStep()
+
+	def _mailDrillStep(self):
+		"""Poll tick + async receipt advance: walk the staged legs,
+		re-arm the timer while a leg is still in flight, honest GAVE UP
+		after the tries run out."""
+		if not getattr(self, "_mailDrillStarted", False) or self._mailDrillDone:
+			return
+		advanced = False
+		stage = self._mailDrillStage
+		if stage == "send" and self._mailSavedCount >= 2:
+			self._mailDrillStage = "fetch"
+			self.reqMailFetch()
+			advanced = True
+		elif stage == "fetch":
+			for dbid, _sender, _title, state in getattr(self, "_mailRows", []):
+				if state == mail.MAIL_STATE_UNREAD:
+					self._mailDrillDbid = dbid
+					self._mailDrillStage = "claim"
+					msg = f"Avatar[{self.id}] MAIL DRILL target dbid={dbid}"
+					evidenceLog(msg)
+					self.reqClaimMail(dbid)
+					advanced = True
+					break
+			if not advanced and getattr(self, "_mailRows", None):
+				# rows visible but all claimed: state-write lag, refetch
+				self.reqMailFetch()
+				advanced = True
+		elif stage == "claim" and self._mailClaimed:
+			self._mailDrillStage = "delete"
+			self.reqDeleteMail(self._mailDrillDbid)
+			advanced = True
+		elif stage == "delete" and self._mailDeleted:
+			self._mailDrillStage = "verify"
+			self._mailRows = []
+			self.reqMailFetch()
+			advanced = True
+		elif stage == "verify":
+			rows = getattr(self, "_mailRows", [])
+			if all(h[0] != self._mailDrillDbid for h in rows):
+				self._mailDrillDone = True
+				left = ", ".join(f"{h[0]}:{h[2]}" for h in rows)
+				msg = (f"Avatar[{self.id}] MAIL DRILL DONE "
+					   f"send/fetch/claim/delete/verify all landed "
+					   f"(box left: {left or 'empty'})")
+				evidenceLog(msg)
+				return
+			# claim-state write may lag one tick: refetch
+			self.reqMailFetch()
+			advanced = True
+		if advanced:
+			return
+		self._mailDrillTries += 1
+		if self._mailDrillTries <= DRILL_MAIL_TRIES:
+			self.addTimer(DRILL_MAIL_POLL_SECS, 0, TIMER_MAIL_DRILL)
+			return
+		self._mailDrillDone = True
+		self._mailDrillGaveUp = True
+		msg = f"Avatar[{self.id}] MAIL DRILL GAVE UP stage={self._mailDrillStage}"
+		evidenceLog(msg)
+
+	def _mailDrillPoll(self):
+		"""TIMER_MAIL_DRILL: one more staged tick."""
+		self._mailDrillStep()
+
 	def reqArenaEnter(self):
 		"""
 		Exposed. (ArenaGoer.def BaseMethods, DEMO-GAME-036 cross-server round)
@@ -1086,6 +1442,10 @@ class Avatar(KBEngine.Proxy):
 		INFO_MSG("Avatar[%i].onClientEnabled: client=%s" % (self.id, self.client))
 		msg = "Avatar[%i].onClientEnabled: client handed over (giveClientTo done)" % self.id
 		evidenceLog(msg)
+		# DEMO-GAME-037 login pull: unread mail headers ride every
+		# client handover (the mailbox is the database; the base is
+		# the reader -- no live Mail entity is ever loaded).
+		self.reqMailFetch()
 
 	def onRadarPush(self, x, z, attackerId):
 		"""

@@ -1,0 +1,84 @@
+<root>
+	<!-- Mailbox module face (DEMO-GAME-037): send / login fetch /
+	     claim-attachment / delete. The mail row lives in tbl_Mail (the
+	     Mail base-only persistent entity defines it); the exposed faces
+	     are thin bases over executeRawDatabaseCommand row checks, the
+	     claim grant rides the real cell bag (Inventory.addItem, the
+	     monster-drop channel), and onMailItemsGranted is the cell -> base
+	     settlement hook. Split out of Avatar.def by the module split;
+	     merged back by the engine (entitydef.cpp loadInterfaces). -->
+	<ClientMethods>
+		<!-- One header per fetched mail row (login pull and drill poll
+		     share the same face). hasAttach flags the attachments
+		     sub-table so the client can show the claim button. -->
+		<onMailHeader>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+		</onMailHeader>
+		<!-- Fetch summary after the header batch (total rows / unread). -->
+		<onMailList>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+		</onMailList>
+		<!-- Settlement receipt: op (1=sent 2=claimed 3=deleted), mail dbid,
+		     ok, deny reason ("not-owner" / "already-claimed" / "not-found"
+		     / "bad-title" / "bad-body" / "bad-attach" / "too-many-attach"
+		     / "no-recipient" / "no-cell"). -->
+		<onMailResult>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+		</onMailResult>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Send: recipient by avatar NAME (tbl_Avatar.sm_name lookup);
+		     attachItemId=0 sends a plain letter. -->
+		<reqSendMail>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+			<Arg> STRING </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT16 </Arg>
+		</reqSendMail>
+		<!-- Login pull face (also the drill poll): headers of every own
+		     mail row + the summary count. -->
+		<reqMailFetch>
+			<Exposed> true </Exposed>
+		</reqMailFetch>
+		<reqClaimMail>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqClaimMail>
+		<reqDeleteMail>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqDeleteMail>
+		<!-- Acceptance drill (bots trigger): bogus-claim deny anchor ->
+		     send self-mail -> fetch -> claim -> delete -> verify empty,
+		     poll-driven one-shot like the 034/035 drills. -->
+		<reqMailDrill>
+			<Exposed> true </Exposed>
+		</reqMailDrill>
+		<!-- Cell settlement hook (cell/Avatar.py mailGrantItems calls it
+		     after the bag grants land): flips tbl_Mail.sm_mailState. -->
+		<onMailItemsGranted>
+			<Arg> UINT64 </Arg>
+		</onMailItemsGranted>
+	</BaseMethods>
+
+	<CellMethods>
+		<!-- Base -> cell grant: attachments go into the real bag
+		     (Inventory.addItem, the monster-drop channel); the cell calls
+		     back base.onMailItemsGranted when every item landed. -->
+		<mailGrantItems>
+			<Arg> UINT64 </Arg>
+			<Arg> ARRAY <of> ITEM_INFO </of> </Arg>
+		</mailGrantItems>
+	</CellMethods>
+</root>

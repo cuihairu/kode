@@ -421,3 +421,15 @@ class Avatar(KBEngine.Entity):
 		with its own DEMO-GAME batch (engine checkDefMethod needs
 		the name and signature to exist)."""
 		pass
+
+	def mailGrantItems(self, mailDbid, attachments):
+		"""Avatar cell Cell face (MailUser.def, DEMO-GAME-037): the base
+		claim face hands the attachments over; every item goes into the
+		real bag (Inventory.addItem -- the monster-drop channel), then
+		the settlement hook flips the row state base-side."""
+		for item in attachments:
+			self.bag.addItem(item["itemId"], item["count"])
+		msg = (f"Avatar[{self.id}] MAIL GRANT dbid={mailDbid} "
+			f"items={[(i['itemId'], i['count']) for i in attachments]}")
+		evidenceLog(msg)
+		self.base.onMailItemsGranted(mailDbid)

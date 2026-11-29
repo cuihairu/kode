@@ -146,6 +146,21 @@ class Avatar(object):
 		"""NPC dialogue push (DEMO-GAME-035, NpcTalker.def): catalog text body."""
 		pass
 
+	def onMailHeader(self, mailDbid, sender, title, state, hasAttach):
+		"""Mailbox header push (DEMO-GAME-037, MailUser.def): one row per
+		fetched mail."""
+		print(f"Avatar.onMailHeader: {mailDbid} from={sender} title={title} state={state}")
+
+	def onMailList(self, total, unread):
+		"""Mailbox summary push (DEMO-GAME-037, MailUser.def): login pull
+		+ drill poll beat."""
+		print(f"Avatar.onMailList: total={total} unread={unread}")
+
+	def onMailResult(self, op, mailDbid, ok, reason):
+		"""Mailbox settlement push (DEMO-GAME-037, MailUser.def): sent /
+		claimed / deleted receipts and honest DENY reasons."""
+		print(f"Avatar.onMailResult: op={op} dbid={mailDbid} ok={ok} reason={reason}")
+
 	def onSeizeResult(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs

@@ -32,6 +32,7 @@
 		<interface> MercCaptain </interface>
 		<interface> OpsVip </interface>
 		<interface> FormationCaster </interface>
+		<interface> MailUser </interface>
 	</Interfaces>
 
 	<Properties>

@@ -1,0 +1,62 @@
+<root>
+	<!-- Mail (DEMO-GAME-037): base-only persistent mail row. The entity
+	     exists only to define the schema and land the row: created at
+	     send time, writeToDB, then destroy() (deleteFromDB defaults to
+	     False, so the row outlives the entity). The mailbox is the
+	     database itself -- recipients fetch/claim/delete through
+	     executeRawDatabaseCommand; attachments go to the engine nested
+	     child table tbl_Mail_attachments (id/parentID/sm_itemId/sm_count,
+	     the tbl_Sect_questBoard shape proven in DEMO-GAME-035). -->
+	<Properties>
+		<senderDbid>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</senderDbid>
+		<senderName>
+			<Type> STRING </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> "" </Default>
+		</senderName>
+		<!-- Recipient resolution: the exposed send face takes the
+		     recipient avatar NAME and the base resolves the dbid through
+		     tbl_Avatar.sm_name (the 034 DB-roster anchor). -->
+		<recipientDbid>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</recipientDbid>
+		<recipientName>
+			<Type> STRING </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> "" </Default>
+		</recipientName>
+		<title>
+			<Type> STRING </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> "" </Default>
+		</title>
+		<body>
+			<Type> STRING </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> "" </Default>
+		</body>
+		<attachments>
+			<Type> ARRAY <of> ITEM_INFO </of> </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</attachments>
+		<mailState>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</mailState>
+	</Properties>
+</root>

@@ -165,6 +165,11 @@ class Avatar(KBEngine.Entity):
 			# real roster; non-leaders get the DENY evidence line instead.
 			if self.base is not None:
 				self.base.reqSectRankDrill()
+		elif self.realmUpCount == 4:
+			# DEMO-GAME-037 mail drill: no sect dependency, fires on the
+			# pure cultivation cadence (one-shot per completed run).
+			if self.base is not None:
+				self.base.reqMailDrill()
 
 	def onFormationPlaced(self, kind, formationId):
 		"""
@@ -267,6 +272,35 @@ class Avatar(KBEngine.Entity):
 		"""NPC dialogue push (DEMO-GAME-035): the catalog text body
 		relayed through the Avatar base (cell -> base -> client)."""
 		msg = f"bots Avatar[{self.id}] NPC TALK npc={npcId} text={text}"
+		evidenceLog(msg)
+
+	def onMailHeader(self, mailDbid, sender, title, state, hasAttach):
+		"""Mailbox header push (DEMO-GAME-037, MailUser.def): one row per
+		fetched mail; the unread row drives the drill claim leg."""
+		msg = (f"bots Avatar[{self.id}] MAIL HEADER dbid={mailDbid} "
+			f"from={sender} title={title} state={state} attach={hasAttach}")
+		evidenceLog(msg)
+
+	def onMailList(self, total, unread):
+		"""Mailbox summary push (DEMO-GAME-037, MailUser.def): login pull
+		+ drill poll beat. The login pull is the one stable callback
+		window a bots session owns (023: no bots timers, callback-driven
+		only), so the mailbox drill fires right here: the avatar is
+		alive, the channel is quiet (no combat burst), and client->base
+		calls on one channel are processed in order -- the drill cannot
+		collide with the 036 arena teardown the way level-up moments do
+		(037 real-machine finding: 62 Illegal-access rejections)."""
+		msg = f"bots Avatar[{self.id}] MAIL LIST total={total} unread={unread}"
+		evidenceLog(msg)
+		if self.base is not None and not getattr(self, "_mailDrillFired", False):
+			self._mailDrillFired = True
+			self.base.reqMailDrill()
+
+	def onMailResult(self, op, mailDbid, ok, reason):
+		"""Mailbox settlement push (DEMO-GAME-037, MailUser.def): sent /
+		claimed / deleted receipts and honest DENY reasons."""
+		msg = (f"bots Avatar[{self.id}] MAIL RESULT op={op} dbid={mailDbid} "
+			f"ok={ok} reason={reason}")
 		evidenceLog(msg)
 
 	def onBodySeized(self, a1, a2):

@@ -160,10 +160,18 @@ reset_database() {
 		echo "run-demo-engine: mysql client not found (set KBE_DEMO_MYSQL_BIN)" >&2
 		exit 1
 	}
-	MYSQL_PWD="$DB_PASS" "$MYSQL_BIN" -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" <<SQL
+	# reset failure must abort the start: a silent fall-through boots the
+	# engine on a STALE database (037 live finding: a failed reset still
+	# started the stack on the previous run's rows, colliding with any
+	# other group still sharing the database).
+	if ! MYSQL_PWD="$DB_PASS" "$MYSQL_BIN" -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" <<SQL
 DROP DATABASE IF EXISTS $DB_NAME;
 CREATE DATABASE $DB_NAME;
 SQL
+	then
+		echo "run-demo-engine: database reset FAILED, aborting start (stale DB would poison the run)" >&2
+		exit 1
+	fi
 	echo "database $DB_NAME reset on $DB_HOST:$DB_PORT/$DB_NAME"
 }
 
