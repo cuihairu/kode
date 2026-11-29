@@ -15,6 +15,7 @@ Each row has at least one accepted batch and an evidence file behind it
 | Remote calls | client→cell method pipe (wire id 205: `[i32 eid][u16 compUID][u16 utype][args]`), base↔cell callbacks, cell→client pushes | object view kill via `reqGoto`/`reqAttack` (029) |
 | MySQL persistence | Account rows, avatar DBID rebind on re-login, item/sect tables, `onWriteToDB` signatures, autoload restore on boot (`EntityAutoLoader`) | DB roundtrip (024), export chain (025) |
 | Space management | World space entry, sect instanced maps (`spaceIndex = 1000 + sectDbid`), respawn position | bots loop (023), sect batch |
+| Multi-service-group / cross-server | Two service groups on one host (uid from env `UUID`, no second machine), all client-facing ports shifted, and one shared MySQL database with `<shareDB>true</shareDB>` on both sides; entity custody is decided by the engine's `kbe_entitylog` row (`serverGroupID` vs the loading group's uid): the home-side custodian one-shot probe is denied while the arena group holds the avatar; `shouldAutoLoad=1` write (custody lock) is what registers the lock row | cross-server arena drill (036): 10 PICKUP → 10 custody locks → 10 arbitration denials → 5 boss kills/round closes → 5 homecomings |
 | Sect ranks | Five-rank ladder + permission matrix enforced on the base side; every denial logged; roster rank/dept persisted to the `tbl_Sect_members` sub-table | rank drill via bots (033): unauthorized promote denied, probation→elder ladder and back, dept=combat with hall-head=yes, kick 10→9, invite negative |
 | Quest system | `Task` base entities persisted with autoload restore on boot; one face for normal (main/daily/side) and sect-board quests; kill/realm progress hooks; delivery: exp on the base, gold/item grant forwarded to the cell bag, row removed via `destroy(deleteFromDB=True)` | quest drill via bots (034): accept→progress→deliver on both classes, board post + member accepts, reward `bagGold` moves, delivered rows gone from `tbl_Task` |
 | NPCs / exposed interaction | Cell-only static presences spawned from the space timer; interaction rides the own-cell Exposed face (`reqTalkNpc`/`reqTakeNpcOffer` with the target id as argument) since a bots client cannot call remote entities directly; replies go cell→cell straight back; NPC offers hand world quests to the normal accept face or post sect bounties to the board (`posterDbid=0`) | npc drill via bots (035): NPC SEEN relay, talk text push, world offer accept→deliver, hall bounty board post + accept + delivery |
@@ -42,5 +43,5 @@ Each row has at least one accepted batch and an evidence file behind it
 ## What is *not* exercised yet
 
 Planned batches (see `todo.md`) will add real-machine coverage for:
-cross-server play, mail, and container items.
+mail and container items.
 These are **not** shipped and not counted in the matrix above.

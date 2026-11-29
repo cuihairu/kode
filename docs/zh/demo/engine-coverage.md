@@ -14,6 +14,7 @@ demo 在真引擎上实际压到的面,逐区列出。每行背后至少有一�
 | 远程调用 | client→cell 方法管道(wire id 205:`[i32 eid][u16 compUID][u16 utype][args]`)、base↔cell 回调、cell→client 推送 | 对象视图经 `reqGoto`/`reqAttack` 完成击杀(029) |
 | MySQL 持久化 | 账号行、重登 DBID 重绑、物品/宗门表、`onWriteToDB` 签名、启动自动加载恢复(`EntityAutoLoader`) | DB 往返(024)、导出链(025) |
 | 空间管理 | 世界图进场、宗门副本图(`spaceIndex = 1000 + sectDbid`)、重生位置 | bots 循环(023)、宗门批 |
+| 多服务组 / 跨服 | 同机双服务组(uid 取 env `UUID`,不启第二台 machine),全部客户端端口平移,共享同一 MySQL 库(双侧 `<shareDB>true</shareDB>`);实体归属由引擎 `kbe_entitylog` 行裁决(`serverGroupID` 对比加载方 uid):演武场持有角色期间,家服 custodian 的一次性探针加载被拒;落锁靠 `shouldAutoLoad=1` 的写(custody lock)注册 entitylog 行 | 跨服演武演练(036):10 PICKUP → 10 归属锁 → 10 仲裁拒绝 → 5 次 boss 击杀/回合收口 → 5 次回家 |
 | 宗门职位 | 五级职位梯+权限矩阵在 base 侧判权;每次拒绝都落证据;名册 rank/dept 持久到 `tbl_Sect_members` 子表 | bots 职位演练(033):无权晋升被拒、记名→长老三升三降、dept=combat 且堂主=yes、踢人 10→9、邀请负例 |
 | 任务系统 | `Task` base 实体持久化+开机 autoload 自动恢复;普通(主线/日常/支线)与宗门榜任务同一 Task 面;击杀/破境进度钩子;交付:经验在 base,金币/物品转 cell 侧背包入账,行删除走 `destroy(deleteFromDB=True)` | bots 接取演练(034):两类任务各走一遍接→做→交、宗门发榜+成员接榜、奖励 `bagGold` 到账、已交付行从 `tbl_Task` 消失 |
 | NPC / Exposed 交互 | cell-only 静态驻留,由空间定时器孵出;交互走自身 cell 的 Exposed 面(`reqTalkNpc`/`reqTakeNpcOffer` 以目标 id 为参,bots 客户端无法直呼远端实体);应答 cell→cell 直回;NPC 领赏把世界任务交回普通接取面,或把宗门悬赏贴上任务榜(`posterDbid=0`) | bots NPC 演练(035):NPC SEEN 中继、对话文本推送、世界任务领赏接→交、宗门悬赏发榜+接榜+交付 |
@@ -36,5 +37,5 @@ demo 在真引擎上实际压到的面,逐区列出。每行背后至少有一�
 
 ## 尚未压到的面
 
-计划批(见 `todo.md`)将补真机覆盖:跨服玩法、邮件、
-容器物品。这些**未交付**,不计入上表。
+计划批(见 `todo.md`)将补真机覆盖:邮件、容器物品。
+这些**未交付**,不计入上表。

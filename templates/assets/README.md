@@ -155,6 +155,25 @@ wrong-class 四级拒绝,由 `tests/python/test_npc_rules.py` 钉死)。
 触发 NPC 演练(reqNpcDrill:对话→领赏→接→做→交两腿各一遍)
 (evidence `docs/acceptance-evidence/evidence/DEMO-GAME-035-npc.json`)。
 
+DEMO-GAME-036 跨服演武场已落:同机双服务组(uid 取引擎 env `UUID`,
+shell 的 `UID` 只读;组2=1002 且不启 machine——每宿主单例,组1 的
+machine 注册双 uid)、共享同一 MySQL 库(双侧 `<shareDB>true</shareDB>`,
+syncToDB 闸拒混合配置)、客户端端口/组件 id/热重载端口整体错开。
+归属仲裁走引擎 `kbe_entitylog` 行(主键 dbid+type,带 serverGroupID):
+`createEntityFromDBID` 在他组持有时拒载(`DBTaskLookUpEntityByDBID`,
+dbmgr/dbtasks.cpp),锁行靠 `shouldAutoLoad=1` 的 writeToDB 注册。
+玩法闭环:Avatar 5 级触发 `reqArenaEnter` → 客户端寄存回 Account、
+行置 PENDING 后自毁(释放归属)→ ArenaMgr(组2 裁判)扫 PENDING 行
+拾人,载入后写 ACTIVE+归属锁 → 家服 custodian 一次性探针被仲裁拒
+(DENY 证据)→ 演武场雷达驱动打 boss(每 2s 复 ping 重盖 aiTargetId,
+base 钩子 reqGoto+reqAttack)→ 击杀记 `arenaWins`、行置 RETURNED、
+自毁释放归属 → 家服轮询发现 RETURNED 重载回家(HOMECOMING 带胜场)。
+纯规则面 `common/arena.py`(状态 NONE/PENDING/ACTIVE/RETURNED、
+进场闸、home_may_load 只认 RETURNED),由
+`tests/python/test_arena_rules.py` 钉死(evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-036-arena.json`:10 拾取
+→10 归属锁→10 仲裁拒→5 boss 击杀/5 回合收口→5 回家)。
+
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
 (loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
@@ -274,6 +293,33 @@ reused) and members take it from the board as usual — bots fire the NPC
 drill at every level-5 multiple (reqNpcDrill: talk → offer → accept →
 do → deliver on both legs)
 (evidence `docs/acceptance-evidence/evidence/DEMO-GAME-035-npc.json`).
+
+DEMO-GAME-036 adds a cross-server arena: two service groups on one host
+(uid from the engine's `UUID` env, shell `UID` is read-only; group 2 uses
+1002 and skips `machine`, which is a per-host singleton registered by
+group 1) share one MySQL database (`<shareDB>true</shareDB>` on both
+sides; the syncToDB gate rejects mixed settings). Client ports, component
+ids and hot-reload ports are shifted so the two clusters do not collide.
+Custody is arbitrated by the engine's `kbe_entitylog` row (key dbid+type,
+carrying `serverGroupID`): `createEntityFromDBID` refuses a dbid held by
+the other group (`DBTaskLookUpEntityByDBID`, dbmgr/dbtasks.cpp), and the
+lock row is registered by a `writeToDB(..., 1)` (shouldAutoLoad) call.
+Round trip: an avatar at level 5 calls `reqArenaEnter` → the client is
+parked back on the Account, the row is set PENDING and the avatar
+destroys itself (releasing custody) → ArenaMgr (group-2 referee) sweeps
+PENDING rows, loads each entrant, writes ACTIVE plus the custody lock →
+the home custodian's one-shot probe is denied by arbitration (DENY
+anchor) → the referee re-pings each entrant every 2s to re-stamp
+aiTargetId and drive the base hook (reqGoto + reqAttack) against the boss
+→ a kill increments `arenaWins`, sets the row RETURNED and destroys the
+entrant → the home poll sees RETURNED, reloads the avatar and hands the
+client back (HOMECOMING with the win count). Pure rules live in
+`common/arena.py` (state NONE/PENDING/ACTIVE/RETURNED, entry gate,
+`home_may_load` only accepts RETURNED), pinned by
+`tests/python/test_arena_rules.py` (evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-036-arena.json`: 10 pickups
+→ 10 custody locks → 10 arbitration denials → 5 boss kills/5 round
+closes → 5 homecomings).
 
 ## kode 走查入口 / Walking the tree with kode
 

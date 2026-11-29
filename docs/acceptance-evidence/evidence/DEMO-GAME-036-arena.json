@@ -1,0 +1,86 @@
+{
+  "task": "DEMO-GAME-036 cross-server arena (two service groups, shared MySQL, entity custody arbitration)",
+  "date": "2026-11-29",
+  "probe": "scripts/run-demo-engine.sh group1 (9 processes, uid=1000, db reset) + group2 (8 processes, uid=1002 via UUID env, cid 9-prefix+type digit, -arena run dir, shareDB=true both groups, no machine, client ports +100, hot-reload ports +100, interfaces poll port +10000); bots on both groups; fresh DB; level-5 drill fires reqArenaEnter once per avatar",
+  "engine_verdicts": {
+    "multi_group": "true: uid=env UUID (bash UID readonly), machine is per-host singleton and registers both uids, machine find filter uses localuids_",
+    "space_cross_group": "false: cellappmgr spaceID counter + local cellapp map",
+    "globalData_cross_group": "false (per-dbmgr broadcast); boot-order global data may still arrive via shareDB tables, not a game channel",
+    "shared_db": "true: <shareDB>true</shareDB> both groups; syncToDB gate rejects mixed settings; kbe_entitylog row (PK dbid+type, serverGroupID) is the live custody lock; entitylog erase on offline/lose-cell frees it"
+  },
+  "result": "PASS",
+  "anchors": {
+    "group1_boot_spaces": true,
+    "group2_referee_only_on_arena_group": true,
+    "arena_space_with_boss_roster": true,
+    "client_parked_on_home_account": true,
+    "pending_persisted_then_destroy": true,
+    "arena_group_pickup_via_createEntityFromDBID": true,
+    "shouldAutoLoad_custody_lock_written": true,
+    "home_probe_denied_by_entitylog_arbitration": true,
+    "boss_killed_by_entrant": true,
+    "round_closed_returned_persisted": true,
+    "home_reload_after_returned": true,
+    "homecoming_with_wins": true,
+    "zero_tracebacks_both_groups": true
+  },
+  "counts": {
+    "pickup": 10,
+    "entrant_loaded": 10,
+    "rounds_closed": 5,
+    "arbitration_denials": 10,
+    "homecomings": 5,
+    "client_parks": 10,
+    "db_state_active_rows": 5,
+    "db_state_returned_rows": 5,
+    "db_total_arena_wins": 5
+  },
+  "anchor_details": {
+    "group1_boot_spaces": [
+      "[demo-evidence] Spaces[2001] created (baseapp)"
+    ],
+    "group2_referee": [
+      "[demo-evidence] ArenaMgr[2013] created (arena group referee)"
+    ],
+    "arena_space_boss": [
+      "[demo-evidence] Space[2014].onGetCell: arena kind -> cell setupArena",
+      "[demo-evidence] Space cell[2014] setupArena: boss roster armed (spaceID=2)"
+    ],
+    "client_parked": [
+      "[demo-evidence] Avatar[2013] ARENA CLIENT PARKED -> Account[2007] (session survives the custody transfer)",
+      "[demo-evidence] Avatar[2022] ARENA CLIENT PARKED -> Account[2012] (session survives the custody transfer)"
+    ],
+    "pending_persisted": [
+      "[demo-evidence] Avatar[2013] ARENA ENTER dbid=1 -> state=PENDING, persist then destroy (custody released for the arena group)",
+      "[demo-evidence] Avatar[2022] ARENA ENTER dbid=10 -> state=PENDING, persist then destroy (custody released for the arena group)"
+    ],
+    "pickup": [
+      "[demo-evidence] ArenaMgr[2013] PICKUP dbid=1 -> createEntityFromDBID",
+      "[demo-evidence] ArenaMgr[2013] PICKUP dbid=10 -> createEntityFromDBID"
+    ],
+    "custody_lock": [
+      "[demo-evidence] Avatar[2015] ARENA CUSTODY LOCK persisted success=True state=2",
+      "[demo-evidence] Avatar[2016] ARENA CUSTODY LOCK persisted success=True state=2"
+    ],
+    "custody_denied": [
+      "[demo-evidence] Account[2007] ARENA CUSTODY DENIED dbid=1 (online at another server group -- entitylog arbitration)",
+      "[demo-evidence] Account[2012] ARENA CUSTODY DENIED dbid=10 (online at another server group -- entitylog arbitration)"
+    ],
+    "boss_kill": [
+      "[demo-evidence] Monster[11] KILLED by Avatar[2017] reward gold+=10 exp+=30",
+      "[demo-evidence] Monster[12] KILLED by Avatar[2019] reward gold+=10 exp+=30"
+    ],
+    "round_closed": [
+      "[demo-evidence] ArenaMgr[2013] ROUND CLOSED dbid=5",
+      "[demo-evidence] ArenaMgr[2013] ROUND CLOSED dbid=4"
+    ],
+    "returned_reload": [
+      "[demo-evidence] Account[2004] ARENA RETURN dbid=5 state=RETURNED -> reload home",
+      "[demo-evidence] Account[2003] ARENA RETURN dbid=4 state=RETURNED -> reload home"
+    ],
+    "homecoming": [
+      "[demo-evidence] Account[2004] ARENA HOMECOMING dbid=5 name=bot2004 wins=1 state=3",
+      "[demo-evidence] Account[2003] ARENA HOMECOMING dbid=4 name=bot2003 wins=1 state=3"
+    ]
+  }
+}

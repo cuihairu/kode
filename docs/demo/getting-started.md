@@ -40,6 +40,29 @@ Bots log in, select/create avatars, walk to monsters, fight, collect
 kills and rewards, and join sects — the full gameplay loop without a
 display. Bot process output lands in `logs-proc/bots.out`.
 
+## Cross-server arena (two service groups)
+
+The 036 cross-server drill runs two groups on the same host against one
+shared database. Group 1 (home) starts first and is the only group that
+resets the database; group 2 (arena) skips `machine` (a per-host singleton)
+and shifts every client-facing port, its component ids, and its hot-reload
+ports so the two clusters do not collide. `shareDB` is enabled on both.
+
+```sh
+scripts/run-demo-engine.sh start                  # group 1, 9 processes, DB reset
+scripts/run-demo-engine.sh bots                   # home players, level-5 drill
+KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh start  # arena group, 8 processes
+KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh bots   # arena-side bots
+```
+
+`KBE_DEMO_GROUP=2` sets uid 1002 via the engine's `UUID` environment
+variable (shell `UID` is read-only), uses a `-arena` run directory, and
+never resets the shared database. Stop each group with the same variable
+(`KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh stop`); group-scoped stops
+match the group's component-id prefix and leave the other group running.
+The real-machine run and its anchors are recorded in the
+[acceptance evidence](./acceptance).
+
 ## Run the Godot headless client
 
 Three acceptance runners exist under `templates/godot-client/scripts/`.

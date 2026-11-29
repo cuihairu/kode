@@ -36,6 +36,27 @@ scripts/run-demo-engine.sh bots
 Bots 登录、选角/建角、走向怪物、战斗、结算击杀与奖励、入宗——
 完整玩法闭环,无需显示。bot 进程输出落在 `logs-proc/bots.out`。
 
+## 跨服演武场(双服务组)
+
+036 跨服演练在同机跑两个服务组,共享同一个数据库。组1(家服)先起,
+且只有它会重建库;组2(演武场)不启 `machine`(每宿主单例),并把
+所有客户端端口、组件 id、热重载端口整体错开,避免两套集群抢绑定。
+两侧都开 `shareDB`。
+
+```sh
+scripts/run-demo-engine.sh start                   # 组1,9 进程,重建库
+scripts/run-demo-engine.sh bots                    # 家服玩家,5 级触发演练
+KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh start   # 演武场,8 进程
+KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh bots    # 演武场侧 bots
+```
+
+`KBE_DEMO_GROUP=2` 通过引擎的 `UUID` 环境变量把 uid 设为 1002
+(shell 的 `UID` 是只读的),运行目录加 `-arena` 后缀,并且绝不重建
+共享库。停服也带同一个变量
+(`KBE_DEMO_GROUP=2 scripts/run-demo-engine.sh stop`);按组匹配组件
+id 前缀,停一组不影响另一组。真机运行与全部锚点见
+[验收证据](./acceptance)。
+
 ## 跑 Godot 无头客户端
 
 `templates/godot-client/scripts/` 下有三个验收 runner。每个只有在
