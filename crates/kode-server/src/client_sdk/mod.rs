@@ -557,6 +557,9 @@ fn parse_entity(
         });
     }
 
+    // Merge walker carries one bucket + seen-set per method surface; a
+    // params struct would only relocate the flatness.
+    #[allow(clippy::too_many_arguments)]
     fn merge_methods(
         doc: &Document,
         root: usize,
@@ -577,6 +580,7 @@ fn parse_entity(
     }
 
     // Plain-data closure walk needs shared mutable state; a local fn keeps the borrow shapes flat.
+    #[allow(clippy::too_many_arguments)]
     fn merge_from(
         def_name: &str,
         allow_parent: bool,
