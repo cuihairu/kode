@@ -192,6 +192,30 @@ cell 回 base `onMailItemsGranted` 后 UPDATE 翻 `sm_mailState=1`;
 领取/删除闸、字节行解码),由 `tests/python/test_mail_rules.py`
 钉死(evidence `docs/acceptance-evidence/evidence/DEMO-GAME-037-mail.json`)。
 
+DEMO-GAME-038 容器物品族已落:三档 `Parent=Item` 实体——
+`SpatialRing`(收纳戒,4 格)/`StorageBag`(储物袋,12 格)/
+`StorageSpace`(储物空间,40 格),每档 BASE+Persistent 的
+`capacity` + `contents ARRAY<ITEM_INFO>`,dbmgr 开机即预建各自主表
++ 嵌套 `*_contents` 子表。Avatar 侧容器栏 `containerBar
+ARRAY<UINT64>`(子表 `tbl_Avatar_containerBar`)只是摘要面:归属
+解析走 ownerDbid+className 实体扫描(`_findContainer`),每档子表
+各自编号,同一 avatar 三档的数值 dbid 可以重复,栏上一档一条。
+存入:base 先过 `can_store` 闸(容量/合并预演,部分装得下也整单
+拒绝、绝不截断),再 cell `containerTakeFromBag` →
+`Inventory.takeItem`(`take_stacks`)→ 回 base 合并写行;取出:
+base 过 `can_take` 闸 → cell `containerGrantItems` →
+`Inventory.addItem`(怪物掉落同通道)→ 回 base 拆槽写行。bots 演练
+(同登录拉取窗口触发):种子自足(`containerSeedItems` 走真实
+addItem 通道,全新开机 bots 没有野怪击杀、邮件领取只给一份而
+space 存入一次就要两份)→ 收纳戒超总量计数在 base 闸 `bad-count`
+拒、同一计数过储物袋闸落到诚实的 `no-bag` cell 拒(两档上限差异,
+背包从未被碰)→ space+ring 存入、ring 取出空转 → 第二次开机(不重
+置库)EntityAutoLoader 零重建恢复全部行,并在本次存入之前重放上次
+的 space 堆叠(`slots=1, rows from previous boots`)。纯规则面
+`common/containers.py`(档位目录、存/取闸、合并/拆槽),由
+`tests/python/test_container_rules.py` 钉死(evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-038-containers.json`)。
+
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
 (loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
@@ -363,6 +387,37 @@ durable and replays as an unread header on the next boot's login pull. Pure rule
 (validation caps, claim/delete gates, bytes row decoders), pinned by
 `tests/python/test_mail_rules.py` (evidence
 `docs/acceptance-evidence/evidence/DEMO-GAME-037-mail.json`).
+
+DEMO-GAME-038 adds the container item family: three `Parent=Item`
+tiers — `SpatialRing` (4 slots) / `StorageBag` (12) / `StorageSpace`
+(40) — each a BASE+Persistent entity with `capacity` +
+`contents ARRAY<ITEM_INFO>`; dbmgr pre-creates each tier's main table
+plus its nested `*_contents` child table at boot. The avatar-side
+container bar (`containerBar ARRAY<UINT64>`, child table
+`tbl_Avatar_containerBar`) is a summary face: ownership resolves
+through the ownerDbid+className entity scan (`_findContainer`), and
+since each tier table numbers its own rows the three tiers of one
+avatar can share a numeric dbid — the bar keeps one entry per owned
+tier. Storing gates `can_store` base-side first (capacity / merge
+preview; a partial fit is refused whole, never truncated), then the
+cell takes the stacks out of the real bag (`Inventory.takeItem`,
+`take_stacks`) and the base merges + writes the row; taking gates the
+contents, grants back through `Inventory.addItem` (the monster-drop
+channel), and splits the slot off the row. The bots drill (same
+login-pull window) seeds its own store legs through that same bag
+channel (`containerSeedItems` — bots have no kills on a fresh boot and
+the mail claim grants one stack while the space put alone asks for
+two), anchors the capacity caps (a count over the ring total denies
+`bad-count` at the base gate while the same count passes the bag gate
+to the honest `no-bag` cell deny — the bag is never touched), stores
+into space + ring, round-trips the ring to empty, and on the second
+boot (no database reset) the EntityAutoLoader restores every row with
+zero re-creates and replays the previous session's space stack
+(`slots=1, rows from previous boots`) before storing anything new.
+Pure rules live in `common/containers.py` (tier catalog, store/take
+gates, merge/split), pinned by `tests/python/test_container_rules.py`
+(evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-038-containers.json`).
 
 ## kode 走查入口 / Walking the tree with kode
 

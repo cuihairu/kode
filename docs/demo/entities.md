@@ -22,16 +22,17 @@ and split into per-face scripts under `scripts/base/`, `scripts/cell/`,
 | Item | base | Persistent item carrier (bag stacks, depot, mail-attachment slot shape) |
 | Equipment | base (Parent=Item) | Wearable gear: slot, strengthen level, attribute bonuses |
 | Talisman | base (Parent=Item) | Charged AOE consumable (power 20, 30s, charges) |
+| StorageBag / SpatialRing / StorageSpace | base (Parent=Item) | Container item tiers (12/4/40 slots): `capacity` + `contents ARRAY<ITEM_INFO>` persisted to a per-tier table plus nested `*_contents` child rows; owned via the avatar bar dbids, resolved by ownerDbid+className scan, autoload-restored on boot |
 | Trade / Mall / Party | base | Session faces for trading, shop catalog, parties |
 | Spaces / Space | base (+cell for Space) | World/instance management; sect maps at spaceIndex = 1000 + sectDbid |
 
 ## Interfaces
 
-`scripts/entity_defs/interfaces/` holds 21 interface defs (ROLE,
+`scripts/entity_defs/interfaces/` holds 22 interface defs (ROLE,
 Cultivation, Combat, Equip, Ride, Fashion, Social, PetKeeper,
 TalismanUser, SectMember, QuestTaker, NpcTalker, ArenaGoer, MailUser,
-Trader, Partier, Shopper, BountyHunter, MercCaptain, OpsVip,
-FormationCaster). The engine
+ContainerKeeper, Trader, Partier, Shopper, BountyHunter, MercCaptain,
+OpsVip, FormationCaster). The engine
 merges them into host modules at load (`entitydef.cpp loadInterfaces`;
 duplicate member names are rejected). Avatar's gameplay faces are split
 across these files — e.g. `reqAttack`/`reqGoto`/`reqRadarPing` live in
@@ -45,6 +46,12 @@ persisted `arenaState` / `arenaWins` mailbox properties. `MailUser` carries the 
 exposed on the base, `onMailHeader` / `onMailList` / `onMailResult`
 client pushes, and the base->cell `mailGrantItems` grant whose
 settlement hook `onMailItemsGranted` flips the row state).
+`ContainerKeeper` carries the container face (`reqContainerOpen` /
+`reqContainerList` / `reqContainerPut` / `reqContainerTake` exposed on
+the base, `onContainerOpened` / `onContainerResult` client pushes, the
+base->cell `containerTakeFromBag` / `containerGrantItems` pair, and the
+`containerSeedItems` drill seed), alongside Avatar's persisted
+`containerBar` property.
 
 ## Script faces
 

@@ -76,6 +76,23 @@ and deleted; a plain letter stays in the box as the durable
 `tbl_Mail` / `tbl_Mail_attachments` row and replays as an unread
 header on the next boot's login pull.
 
+## Containers
+
+The container family also needs nothing beyond the plain single-group
+start: bots fire the container drill from the same login-pull window.
+Three `Parent=Item` tiers exist — `SpatialRing` (4 slots),
+`StorageBag` (12) and `StorageSpace` (40) — each with a `contents`
+stack list persisted to its own table plus a nested `*_contents` child
+table. Storing gates the container base-side, then takes the stacks
+out of the real cell bag (`Inventory.takeItem`); taking grants them
+back (`Inventory.addItem`). The drill funds its own store legs through
+that same bag channel, anchors the capacity caps (a count over the ring
+total denies `bad-count` at the base gate while the same count passes
+the bag gate), round-trips the ring to empty, and leaves a durable
+stack in the space tier: restart without the database reset and the
+drill replays it (`space replay slots=1, rows from previous boots`)
+before storing anything new.
+
 ## Run the Godot headless client
 
 Three acceptance runners exist under `templates/godot-client/scripts/`.

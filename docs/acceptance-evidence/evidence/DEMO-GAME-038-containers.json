@@ -1,0 +1,35 @@
+{
+ "task": "DEMO-GAME-038 container item family (StorageBag / SpatialRing / StorageSpace as Parent=Item entities; capacity + contents ARRAY<ITEM_INFO> nested child tables; store/take through the live cell bag; avatar container bar; restart replay)",
+ "date": "2026-11-30",
+ "probe": "scripts/run-demo-engine.sh single-group start (9 processes, db reset) + bots; the drill fires from the bots login-pull window (onMailList -> reqContainerDrill, the 037 ruling: one stable one-shot window per session). Session 1 boots on a reset database (fresh creates, CONTAINER NEW receipts); session 2 restarts with KBE_DEMO_DB_RESET=0 (no reset) so the EntityAutoLoader restores the tier rows and the space stack stored in session 1 must already be there before session 2's own put. The drill funds its store legs through containerSeedItems -> Inventory.addItem (the monster-drop channel): bots have no kills on a fresh boot and the mail claim grants only one stack while the space put alone asks for two.",
+ "design_verdicts": {
+  "three_tiers_are_item_family_entities": "true: StorageBag/SpatialRing/StorageSpace.def all declare Parent=Item with BASE+Persistent capacity (12/4/40) + contents ARRAY<ITEM_INFO>; entities.xml hasBase registers them; entities print sm_itemType=1 on their rows",
+  "per_tier_tables_with_nested_contents": "true: tbl_StorageBag/_contents, tbl_SpatialRing/_contents, tbl_StorageSpace/_contents all pre-created by dbmgr at boot (defs loaded before any write); contents rows are (id, parentID, sm_itemId, sm_count)",
+  "gate_before_bag_touch": "true: the base gates can_store first (capacity/merge preview), so the cap anchors deny with bad-count before the cell bag is ever touched -- both denies land while the bots bags are empty",
+  "capacity_cap_difference_proven_both_sides": "true: one count over the ring total (4 x 99 + 1) denies bad-count at the ring gate; the SAME count passes the bag gate (12 x 99 total) and lands the honest no-bag cell deny -- the tiers differ without needing a rich bag",
+  "store_rides_real_cell_bag": "true: cell containerTakeFromBag -> Inventory.takeItem (cultivation.take_stacks) -> base onBagItemsTaken -> store_merge -> writeToDB; partial coverage is refused and granted back (count=0 settlement marks the no-bag deny)",
+  "take_grants_back_through_the_same_channel": "true: base can_take -> cell containerGrantItems -> Inventory.addItem -> onContainerItemsGranted -> take_split -> writeToDB; the ring round-trips to empty",
+  "partial_fit_denied_not_truncated": "true: can_store refuses the whole store when stacks only partly fit (a truncated merge would silently drop items)",
+  "restart_replay_via_autoload": "true: writeToDB(cb, 1) marks sm_autoLoad=1; session 2 resolves all rows through the EntityAutoLoader with ZERO CONTAINER NEW receipts and replays session 1's stack (slots=1, 'rows from previous boots') before its own put; after session 2 the merged stack is itemId=1 x4",
+  "container_bar_is_summary_face": "true: containerBar ARRAY<UINT64> persists as the tbl_Avatar_containerBar child table (30 rows / 10 avatars after the fix); ownership resolution is the ownerDbid+className entity scan (_findContainer), not the bar -- each tier table numbers its own rows so ring/bag/space of one avatar can share a numeric dbid and the bar keeps one entry per owned tier",
+  "drill_bar_rebuild_beats_read_modify_write": "true (live bug): three near-simultaneous onSaved callbacks raced the bar append (list(self.containerBar) + [dbid] read-modify-write) and collapsed it to one element (7 rows / 7 avatars in the first session); fix = _syncContainerBar rebuilds the bar from the live rows at every onSaved; after the fix 30 rows / 10 avatars and stable across the restart"
+ },
+ "result": "PASS",
+ "anchors": {
+  "session1_fresh_creates": "CONTAINER NEW x30 (10 avatars x 3 tiers, capacities 4/12/40, sm_autoLoad=1)",
+  "session1_cap_anchors": "ring cap deny anchored x10 (bad-count over ring total) + bag cap probe x10 (bag gate passed, honest no-bag cell deny)",
+  "session1_round_trip": "STORED x20 (space x2 then ring x1 per avatar) + TAKEN x10 + DONE x10: 'ring cap=4 bag cap=12 space cap=40 ring empty after round trip (space holds: 0:1 x2)'",
+  "session1_replay_honest_empty": "space replay slots=0 (first boot: nothing to replay yet) x10 -- the drill states the honest zero instead of skipping the anchor",
+  "session2_no_recreates": "CONTAINER NEW = 0 across all 10 bots: the EntityAutoLoader restored every tier row",
+  "session2_restart_replay": "space replay slots=1 (rows from previous boots) x10 -- session 1's stack visible before session 2's put",
+  "session2_round_trip_still_green": "STORED x20 + TAKEN x10 + DONE x10 with the stack merged to itemId=1 x4; GAVE UP = 0 in both sessions",
+  "db_after_session2": "tbl_StorageBag 10 rows (sm_capacity=12) / tbl_SpatialRing 10 (4) / tbl_StorageSpace 10 (40), all sm_ownerDbid-linked; ring+bag *_contents = 0 (round-tripped empty), space contents = 10 rows (itemId=1 count=4); tbl_Avatar_containerBar 30 rows / 10 parents",
+  "unit_pins": "tests/python/test_container_rules.py 27 pins green (tier catalog, store gates, take gates, take_stacks, round trip, ITEM_INFO wire shape)"
+ },
+ "live_bugs_found_and_fixed": {
+  "drill_poll_timer_never_armed": "the staged machine's tail did 'if advanced: return' BEFORE re-arming, so the START-invoked first tick (which fires the ensures with advanced=True) never armed the poll timer: all 10 avatars froze after the CONTAINER NEW receipts with no bar-ready and no GAVE-UP; fix = every tick re-arms while the drill is unfinished (an advancing leg still needs the next tick to observe its receipt)",
+  "container_bar_race": "see design_verdicts.drill_bar_rebuild_beats_read_modify_write",
+  "bag_starved_store_legs": "the store legs waited passively on an empty-bag economy (mail claim grants 1 stack, space put asks 2); fix = the containerSeedItems seed leg through the real addItem channel, seeded once after bar-ready with a deferred retry at the space stage"
+ },
+ "commits": "see todo.md DEMO-GAME-038 line (feat + test + docs + todo split)"
+}
