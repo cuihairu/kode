@@ -1,0 +1,65 @@
+{
+  "task": "DEMO-GAME-034 quest system (normal main/daily/side + sect board, one Task face)",
+  "date": "2026-11-29",
+  "probe": "bots leg (scripts/run-demo-engine.sh, KBE_DEMO_ASSETS=templates/assets); bots fire reqQuestDrill at every level-5 multiple; normal leg q-daily-slaughter, sect leg sq-blood-pact; poll cap 300 ticks x 2s with restart-on-gave-up",
+  "account": "bot_<cid>_<n> fixed accounts (dbmgr pin), sect=sect-demo dbid=1",
+  "result": "PASS",
+  "anchors": {
+    "accept_normal_quest": true,
+    "accept_sect_quest_from_board": true,
+    "deny_no_sect": true,
+    "deny_not_on_board": true,
+    "board_post_by_member_through_sect_guard": true,
+    "board_broadcast_to_members": true,
+    "kill_progress_persisted": true,
+    "ready_state_reached": true,
+    "deliver_normal_quest": true,
+    "deliver_sect_quest": true,
+    "reward_gold_item_via_cell_bag": true,
+    "reward_exp_on_base": true,
+    "client_push_delivered": true,
+    "drill_done_both_legs": true,
+    "db_delivered_rows_removed": true,
+    "db_live_rows_and_board_persisted": true
+  },
+  "anchor_details": {
+    "accept_normal_quest": {
+      "create": "Task[53] CREATE def=sq-blood-pact category=1 owner=9 assigner=1 goal=killx4 progress=0 state=0",
+      "normal": "Avatar[13] QUEST ACCEPT task=1 def=q-daily-slaughter category=0 active=1"
+    },
+    "accept_sect_quest_from_board": [
+      "Avatar[21] QUEST ACCEPT task=2 def=sq-blood-pact category=1 active=2",
+      "Avatar[13] QUEST ACCEPT task=4 def=sq-blood-pact category=1 active=2"
+    ],
+    "deny_no_sect": "Avatar[13] QUEST DENY def=sq-blood-pact reason=no-sect",
+    "deny_not_on_board": "Avatar[13] QUEST DENY def=sq-blood-pact reason=not-on-board (retried until the posting landed, then accepted)",
+    "board_post_by_member_through_sect_guard": "Sect[1] QUEST POST actor=9 def=sq-blood-pact board=1 (elder+ PERM_ASSIGN_QUEST from the 033 matrix)",
+    "board_broadcast_to_members": "bots Avatar[13] QUEST BOARD updated postings=1",
+    "kill_progress_persisted": [
+      "Task[39] PROGRESS def=q-daily-slaughter owner=1 progress=1/3 state=0",
+      "Task[59] PROGRESS def=sq-blood-pact owner=10 progress=1/4 state=0"
+    ],
+    "ready_state_reached": "Task[59] PROGRESS def=sq-blood-pact owner=10 progress=4/4 state=1 (READY via quest_ready)",
+    "deliver_normal_quest": [
+      "Task[58] DELIVERED def=q-daily-slaughter owner=10 progress=3/3",
+      "Avatar[22] QUEST DELIVERED task=5 def=q-daily-slaughter gold+=30 exp+=60 item=1x2 active=1"
+    ],
+    "deliver_sect_quest": [
+      "Avatar[20] QUEST DELIVERED task=13 def=sq-blood-pact gold+=40 exp+=80 item=1x3 active=0",
+      "Avatar[13] QUEST DELIVERED task=4 def=sq-blood-pact gold+=40 exp+=80 item=1x3 active=0"
+    ],
+    "reward_gold_item_via_cell_bag": "Avatar[22] QUEST GRANT gold+=30 item=1x2 bagGold=80 then QUEST GRANT gold+=40 item=1x3 bagGold=130 (cumulative bag on the live cell side; bag flags CELL_PUBLIC carry no base-side descriptor, 023 ruling)",
+    "reward_exp_on_base": "exp+=60/exp+=80 in the QUEST DELIVERED lines (cellAddExperience on the base)",
+    "client_push_delivered": "bots Avatar[22] TASK DELIVERED task=5 reward gold=30 exp=60 item=1x2",
+    "drill_done_both_legs": "Avatar[22] QUEST DRILL DONE normal=ok sect=ok (final: 20 accepts -> 19 delivered -> 19 grants, 9 avatars done, 0 gave-up, 0 tracebacks)",
+    "db_delivered_rows_removed": "tbl_Task after the run: only sm_state=0 rows remain (5 in-progress); delivered rows removed by destroy(deleteFromDB=True) — the engine delete face is the destroy keyword (baseapp/entity.cpp:625), caught on real-machine round three",
+    "db_live_rows_and_board_persisted": "tbl_Task 5 live rows with progress, tbl_Avatar_tasks 6 rows, tbl_Sect_questBoard 1 posting"
+  },
+  "notes": [
+    "Quest judgment (accept gate, progress, ready, deliver check, rewards) lives in common/quests.py pure functions, pinned by tests/python/test_quest_rules.py (18 cases).",
+    "Two engine faces re-learned on real hardware this batch: (1) destroy(deleteFromDB=True) is the only row-removal face — there is no standalone deleteFromDB method on base entities; (2) the deliver drill needed QUEST_DRILL_TRIES=300 plus restart-on-gave-up because kill cadence (~15-30s) starved the original 60x2s cap, and level crossings can be skipped by the exp math so bots re-trigger at every level-5 multiple.",
+    "Collect-goal quests never reach READY and their delivery is denied collect-goal-not-wired; the pure deliver_check face stays pytest-pinned for the item-goal batch.",
+    "Golden regen: 17 corpus-driven goldens re-dumped and installed (completion/definition/document-symbols/hover/python-call-at/signature-help/workspace-symbols/references/references-semantic/diagnostics/diagnostic-layering/def-md5/semantics/def-rename + parser def-parity + index symbol-parity + types type-parity), kode-kbengine-schema golden blessed; all diffs classified as corpus increments + line shifts from the four new corpus files (base/Task.py, common/quests.py, entity_defs/Task.def, interfaces/QuestTaker.def).",
+    "TS canned-anchor re-anchor 3: tests/pythonSymbolsParity.test.ts Monster/Avatar cell fixture symbol partitions re-dumped after the onQuestDeliver (+16) and questAddKill (+3) insertions."
+  ]
+}

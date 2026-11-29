@@ -16,6 +16,7 @@
 | `DEMO-GAME-027-godot.json` | 027 | Godot 客户端骨架过真登录链(协议握手、组件字节线格式) |
 | `DEMO-GAME-028-panel.json` | 028 | 绑定属性同步的属性面板(`reqPractice` 驱动经验 0→20,13 锚) |
 | `DEMO-GAME-029-view.json` | 029 | AOI 对象视图:13 锚——16 邻居、7 怪物、17 标记、19 进场、2 离场、70 次战斗攻击、一次经 client→cell 管道的视野内击杀 |
+| `DEMO-GAME-034-quests.json` | 034 | 任务系统:普通(主线/日常/支线)与宗门榜任务各走一遍接→做→交,奖励进活体 cell 背包(`bagGold` 到账、经验在 base),已交付行从 `tbl_Task` 删除 |
 
 同目录其他证据文件(`KB-GC-*`、`RW-REFS-*`、`SWITCH-DEGRADE-*`、
 `COREDISCOVER-*`、`DEMO-GAME-004`)属于扩展侧战役,不是 demo 游戏

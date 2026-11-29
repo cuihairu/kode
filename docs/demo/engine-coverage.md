@@ -16,6 +16,7 @@ Each row has at least one accepted batch and an evidence file behind it
 | MySQL persistence | Account rows, avatar DBID rebind on re-login, item/sect tables, `onWriteToDB` signatures, autoload restore on boot (`EntityAutoLoader`) | DB roundtrip (024), export chain (025) |
 | Space management | World space entry, sect instanced maps (`spaceIndex = 1000 + sectDbid`), respawn position | bots loop (023), sect batch |
 | Sect ranks | Five-rank ladder + permission matrix enforced on the base side; every denial logged; roster rank/dept persisted to the `tbl_Sect_members` sub-table | rank drill via bots (033): unauthorized promote denied, probation→elder ladder and back, dept=combat with hall-head=yes, kick 10→9, invite negative |
+| Quest system | `Task` base entities persisted with autoload restore on boot; one face for normal (main/daily/side) and sect-board quests; kill/realm progress hooks; delivery: exp on the base, gold/item grant forwarded to the cell bag, row removed via `destroy(deleteFromDB=True)` | quest drill via bots (034): accept→progress→deliver on both classes, board post + member accepts, reward `bagGold` moves, delivered rows gone from `tbl_Task` |
 | Bots component | Headless player AI resolving client faces from `scripts/bots/` only; full login→fight→loot→sect loop | bots (023) |
 | Wire protocol | Packet framing, component handshakes (511/506/518), per-component message tables, baseapp periodic tick (id 11 / id 4) | godot skeleton (027), object view (029) |
 | Export chain | Missing-table probe, schema export from live defs | export chain (025) |
@@ -33,9 +34,12 @@ Each row has at least one accepted batch and an evidence file behind it
 - **entities.xml divergence**: the test fixture keeps a training-corpus
   variant (`Training*` types) by design; templates and fixture diverge
   there intentionally.
+- **collect-goal quest delivery**: tasks with a collect goal are denied
+  at deliver (`collect-goal-not-wired`); the pure deliver-check face is
+  pytest-pinned. Fix rides the item-goal batch.
 
 ## What is *not* exercised yet
 
 Planned batches (see `todo.md`) will add real-machine coverage for:
-the quest system, NPCs, cross-server play, mail, and container items.
+NPCs, cross-server play, mail, and container items.
 These are **not** shipped and not counted in the matrix above.

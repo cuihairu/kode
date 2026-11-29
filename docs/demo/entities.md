@@ -14,7 +14,8 @@ and split into per-face scripts under `scripts/base/`, `scripts/cell/`,
 | Monster | cell + client | Demon beast with the AI state machine; streamed `aiState` reaches client views |
 | Pet | base + cell | Companion; follows the owner (5) and teleports beyond 20 |
 | Formation | base + cell | Up to 5 members within radius 10; +10% damage per member |
-| Sect | base | Persistent roster (100 cap) with rank ladder and departments, funds, instanced sect maps |
+| Sect | base | Persistent roster (100 cap) with rank ladder and departments, funds, instanced sect maps, quest board (QUEST_ENTRY array) |
+| Task | base | Live quest instance (16 persisted fields: goal/progress/state/rewards); `writeToDB(None, 1)` sets autoload so live rows restore on boot; delivered rows removed via `destroy(deleteFromDB=True)` |
 | Item | base | Persistent item carrier (bag stacks, depot, mail-attachment slot shape) |
 | Equipment | base (Parent=Item) | Wearable gear: slot, strengthen level, attribute bonuses |
 | Talisman | base (Parent=Item) | Charged AOE consumable (power 20, 30s, charges) |
@@ -23,10 +24,10 @@ and split into per-face scripts under `scripts/base/`, `scripts/cell/`,
 
 ## Interfaces
 
-`scripts/entity_defs/interfaces/` holds 17 interface defs (ROLE,
+`scripts/entity_defs/interfaces/` holds 18 interface defs (ROLE,
 Cultivation, Combat, Equip, Ride, Fashion, Social, PetKeeper,
-TalismanUser, SectMember, Trader, Partier, Shopper, BountyHunter,
-MercCaptain, OpsVip, FormationCaster). The engine merges them into host
+TalismanUser, SectMember, QuestTaker, Trader, Partier, Shopper,
+BountyHunter, MercCaptain, OpsVip, FormationCaster). The engine merges them into host
 modules at load (`entitydef.cpp loadInterfaces`; duplicate member names
 are rejected). Avatar's gameplay faces are split across these files —
 e.g. `reqAttack`/`reqGoto`/`reqRadarPing` live in `Combat.def`, and the

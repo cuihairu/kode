@@ -16,6 +16,7 @@ feature works without one of these behind it.
 | `DEMO-GAME-027-godot.json` | 027 | Godot client skeleton through the real login chain (protocol handshakes, component byte wire formats) |
 | `DEMO-GAME-028-panel.json` | 028 | Stats panel bound to the property sync (`reqPractice` drives exp 0→20, 13 anchors) |
 | `DEMO-GAME-029-view.json` | 029 | AOI object view: 13 anchors — 16 neighbors, 7 monsters, 17 markers, 19 enters, 2 leaves, 70 combat attacks, one in-view kill through the client→cell pipe |
+| `DEMO-GAME-034-quests.json` | 034 | Quest system: accept→progress→deliver on normal (main/daily/side) and sect-board quests, rewards into the live cell bag (`bagGold` moves, exp on base), delivered rows removed from `tbl_Task` |
 
 Other evidence files in the same directory (`KB-GC-*`, `RW-REFS-*`,
 `SWITCH-DEGRADE-*`, `COREDISCOVER-*`, `DEMO-GAME-004`) belong to
