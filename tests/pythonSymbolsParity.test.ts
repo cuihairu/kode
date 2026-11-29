@@ -156,7 +156,13 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       sym('reqTradeInvite', 418, 1, 423),
       // 2026-11-30 re-anchor 6: DEMO-GAME-037 appended the mailGrantItems
       // cell face at file tail (no other def moved; dumped fresh again).
-      sym('mailGrantItems', 424, 1, 435)
+      sym('mailGrantItems', 424, 1, 435),
+      // 2026-11-30 re-anchor 7: DEMO-GAME-038 appended the container cell
+      // faces at file tail (take/grant/seed; all calls ride self.bag /
+      // self.base receivers, so no self-calls; dumped fresh again).
+      sym('containerTakeFromBag', 436, 1, 457),
+      sym('containerGrantItems', 458, 1, 468),
+      sym('containerSeedItems', 469, 1, 479)
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));

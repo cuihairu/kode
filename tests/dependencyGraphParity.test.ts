@@ -352,6 +352,10 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
         'EliteMonster->TrainingMonster',
         'Equipment->Item',
         'Monster->Avatar',
+        // DEMO-GAME-038: the three container tiers are Parent=Item entities
+        'SpatialRing->Item',
+        'StorageBag->Item',
+        'StorageSpace->Item',
         'Talisman->Item'
       ]);
 
@@ -363,11 +367,13 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
       // faces; DEMO-GAME-035 added NpcTalker, so the engine is-a
       // projection carries all 19 edges).
       // DEMO-GAME-037 added MailUser -> 22 is-a edges.
+      // DEMO-GAME-038 added ContainerKeeper -> 23 is-a edges.
       const rustIsA = rust.edges.filter(e => e.kind === 'is-a').map(e => `${e.from}->${e.to}`).sort();
       expect(rustIsA).toEqual([
         'def:Avatar->interface:ArenaGoer',
       'def:Avatar->interface:BountyHunter',
         'def:Avatar->interface:Combat',
+        'def:Avatar->interface:ContainerKeeper',
         'def:Avatar->interface:Cultivation',
         'def:Avatar->interface:Equip',
         'def:Avatar->interface:Fashion',

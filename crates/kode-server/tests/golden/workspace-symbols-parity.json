@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
-  "rootCount": 28,
-  "symbolCount": 286,
-  "probeCount": 351,
-  "hitCount": 1659,
-  "universeCount": 549,
+  "rootCount": 31,
+  "symbolCount": 301,
+  "probeCount": 366,
+  "hitCount": 1806,
+  "universeCount": 598,
   "probes": [
     {
       "prefix": "",
@@ -169,7 +169,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 54
+          "line": 55
         },
         {
           "symbolName": "arenaWins",
@@ -178,7 +178,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 62
+          "line": 63
         },
         {
           "symbolName": "attrs",
@@ -215,6 +215,42 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 81
+        },
+        {
+          "symbolName": "containerBar",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "containerGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 91
+        },
+        {
+          "symbolName": "containerSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 100
+        },
+        {
+          "symbolName": "containerTakeFromBag",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 85
         },
         {
           "symbolName": "costumeList",
@@ -403,7 +439,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 43
+          "line": 44
         },
         {
           "symbolName": "onArenaKill",
@@ -422,6 +458,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 84
+        },
+        {
+          "symbolName": "onBagItemsTaken",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 70
         },
         {
           "symbolName": "onBodySeized",
@@ -476,6 +521,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 64
+        },
+        {
+          "symbolName": "onContainerItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 75
+        },
+        {
+          "symbolName": "onContainerOpened",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onContainerResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 24
         },
         {
           "symbolName": "onCostumeGained",
@@ -1106,6 +1178,51 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
           "line": 42
+        },
+        {
+          "symbolName": "reqContainerDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 66
+        },
+        {
+          "symbolName": "reqContainerList",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "reqContainerOpen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqContainerPut",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 45
+        },
+        {
+          "symbolName": "reqContainerTake",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 55
         },
         {
           "symbolName": "reqCreateParty",
@@ -1945,6 +2062,15 @@
           "line": 38
         },
         {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
           "symbolName": "vipLevel",
           "kind": "property",
           "section": null,
@@ -2374,7 +2500,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 54
+          "line": 55
         },
         {
           "symbolName": "arenaWins",
@@ -2383,7 +2509,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 62
+          "line": 63
         },
         {
           "symbolName": "attrs",
@@ -2420,6 +2546,42 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 81
+        },
+        {
+          "symbolName": "containerBar",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "containerGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 91
+        },
+        {
+          "symbolName": "containerSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 100
+        },
+        {
+          "symbolName": "containerTakeFromBag",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 85
         },
         {
           "symbolName": "costumeList",
@@ -2617,7 +2779,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 43
+          "line": 44
         },
         {
           "symbolName": "onAggro",
@@ -2645,6 +2807,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 84
+        },
+        {
+          "symbolName": "onBagItemsTaken",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 70
         },
         {
           "symbolName": "onBodySeized",
@@ -2699,6 +2870,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 64
+        },
+        {
+          "symbolName": "onContainerItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 75
+        },
+        {
+          "symbolName": "onContainerOpened",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onContainerResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 24
         },
         {
           "symbolName": "onCostumeGained",
@@ -3349,6 +3547,51 @@
           "line": 42
         },
         {
+          "symbolName": "reqContainerDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 66
+        },
+        {
+          "symbolName": "reqContainerList",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "reqContainerOpen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqContainerPut",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 45
+        },
+        {
+          "symbolName": "reqContainerTake",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 55
+        },
+        {
           "symbolName": "reqCreateParty",
           "kind": "method",
           "section": "BaseMethods",
@@ -4186,6 +4429,15 @@
           "line": 38
         },
         {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
           "symbolName": "vipLevel",
           "kind": "property",
           "section": null,
@@ -4436,6 +4688,195 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
           "line": 12
+        },
+        {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 10
+        },
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 16
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 16
+        },
+        {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 13
+        },
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 19
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 19
+        },
+        {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 10
+        },
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 16
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 16
         },
         {
           "symbolName": "charges",
@@ -5311,7 +5752,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 54
+          "line": 55
         },
         {
           "symbolName": "arenaWins",
@@ -5320,7 +5761,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 62
+          "line": 63
         },
         {
           "symbolName": "arenaState",
@@ -5329,7 +5770,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 54
+          "line": 55
         },
         {
           "symbolName": "arenaWins",
@@ -5338,7 +5779,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 62
+          "line": 63
         }
       ]
     },
@@ -5352,7 +5793,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 54
+          "line": 55
         },
         {
           "symbolName": "arenaState",
@@ -5361,7 +5802,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 54
+          "line": 55
         }
       ]
     },
@@ -5375,7 +5816,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 62
+          "line": 63
         },
         {
           "symbolName": "arenaWins",
@@ -5384,7 +5825,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 62
+          "line": 63
         }
       ]
     },
@@ -5760,6 +6201,33 @@
       "prefix": "ca",
       "hits": [
         {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 10
+        },
+        {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 13
+        },
+        {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 10
+        },
+        {
           "symbolName": "category",
           "kind": "property",
           "section": null,
@@ -5767,6 +6235,38 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Task.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Task.def",
           "line": 17
+        }
+      ]
+    },
+    {
+      "prefix": "capacity",
+      "hits": [
+        {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 10
+        },
+        {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 13
+        },
+        {
+          "symbolName": "capacity",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 10
         }
       ]
     },
@@ -5862,6 +6362,42 @@
       "prefix": "co",
       "hits": [
         {
+          "symbolName": "containerBar",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "containerGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 91
+        },
+        {
+          "symbolName": "containerSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 100
+        },
+        {
+          "symbolName": "containerTakeFromBag",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 85
+        },
+        {
           "symbolName": "costumeList",
           "kind": "property",
           "section": null,
@@ -5898,6 +6434,42 @@
           "line": 17
         },
         {
+          "symbolName": "containerBar",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "containerGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 91
+        },
+        {
+          "symbolName": "containerSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 100
+        },
+        {
+          "symbolName": "containerTakeFromBag",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 85
+        },
+        {
           "symbolName": "costumeList",
           "kind": "property",
           "section": null,
@@ -5905,6 +6477,60 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
           "line": 18
+        },
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 16
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
+        },
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 19
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
+        },
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 16
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
         },
         {
           "symbolName": "count",
@@ -5968,6 +6594,130 @@
       ]
     },
     {
+      "prefix": "containerBar",
+      "hits": [
+        {
+          "symbolName": "containerBar",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "containerBar",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        }
+      ]
+    },
+    {
+      "prefix": "containerGrantItems",
+      "hits": [
+        {
+          "symbolName": "containerGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 91
+        },
+        {
+          "symbolName": "containerGrantItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 91
+        }
+      ]
+    },
+    {
+      "prefix": "containerSeedItems",
+      "hits": [
+        {
+          "symbolName": "containerSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 100
+        },
+        {
+          "symbolName": "containerSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 100
+        }
+      ]
+    },
+    {
+      "prefix": "containerTakeFromBag",
+      "hits": [
+        {
+          "symbolName": "containerTakeFromBag",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 85
+        },
+        {
+          "symbolName": "containerTakeFromBag",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 85
+        }
+      ]
+    },
+    {
+      "prefix": "contents",
+      "hits": [
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 16
+        },
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 19
+        },
+        {
+          "symbolName": "contents",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 16
+        }
+      ]
+    },
+    {
       "prefix": "costumeList",
       "hits": [
         {
@@ -6008,6 +6758,33 @@
           "section": null,
           "rootName": "Item",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 17
+        },
+        {
+          "symbolName": "count",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
           "line": 17
         },
@@ -7029,6 +7806,60 @@
           "symbolName": "itemId",
           "kind": "property",
           "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
           "rootName": "Talisman",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Talisman.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
@@ -7070,6 +7901,33 @@
           "symbolName": "itemId",
           "kind": "property",
           "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 6
+        },
+        {
+          "symbolName": "itemId",
+          "kind": "property",
+          "section": null,
           "rootName": "Talisman",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Talisman.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
@@ -7095,6 +7953,33 @@
           "section": null,
           "rootName": "Item",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 11
+        },
+        {
+          "symbolName": "itemType",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
           "line": 11
         },
@@ -7702,7 +8587,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 43
+          "line": 44
         },
         {
           "symbolName": "name",
@@ -7711,7 +8596,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 43
+          "line": 44
         },
         {
           "symbolName": "name",
@@ -7743,7 +8628,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 43
+          "line": 44
         },
         {
           "symbolName": "name",
@@ -7752,7 +8637,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 43
+          "line": 44
         },
         {
           "symbolName": "name",
@@ -7860,6 +8745,15 @@
           "line": 84
         },
         {
+          "symbolName": "onBagItemsTaken",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 70
+        },
+        {
           "symbolName": "onBodySeized",
           "kind": "method",
           "section": "ClientMethods",
@@ -7912,6 +8806,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 64
+        },
+        {
+          "symbolName": "onContainerItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 75
+        },
+        {
+          "symbolName": "onContainerOpened",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onContainerResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 24
         },
         {
           "symbolName": "onCostumeGained",
@@ -8346,6 +9267,15 @@
           "line": 84
         },
         {
+          "symbolName": "onBagItemsTaken",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 70
+        },
+        {
           "symbolName": "onBodySeized",
           "kind": "method",
           "section": "ClientMethods",
@@ -8398,6 +9328,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 64
+        },
+        {
+          "symbolName": "onContainerItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 75
+        },
+        {
+          "symbolName": "onContainerOpened",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onContainerResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 24
         },
         {
           "symbolName": "onCostumeGained",
@@ -8975,6 +9932,29 @@
       ]
     },
     {
+      "prefix": "onBagItemsTaken",
+      "hits": [
+        {
+          "symbolName": "onBagItemsTaken",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 70
+        },
+        {
+          "symbolName": "onBagItemsTaken",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 70
+        }
+      ]
+    },
+    {
       "prefix": "onBattleResult",
       "hits": [
         {
@@ -9123,6 +10103,75 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 64
+        }
+      ]
+    },
+    {
+      "prefix": "onContainerItemsGranted",
+      "hits": [
+        {
+          "symbolName": "onContainerItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 75
+        },
+        {
+          "symbolName": "onContainerItemsGranted",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 75
+        }
+      ]
+    },
+    {
+      "prefix": "onContainerOpened",
+      "hits": [
+        {
+          "symbolName": "onContainerOpened",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onContainerOpened",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "prefix": "onContainerResult",
+      "hits": [
+        {
+          "symbolName": "onContainerResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 24
+        },
+        {
+          "symbolName": "onContainerResult",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 24
         }
       ]
     },
@@ -10486,6 +11535,33 @@
           "symbolName": "ownerDbid",
           "kind": "property",
           "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
           "rootName": "Talisman",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Talisman.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
@@ -10531,6 +11607,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Pet.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Pet.def",
           "line": 18
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
+        },
+        {
+          "symbolName": "ownerDbid",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Item.def",
+          "line": 24
         },
         {
           "symbolName": "ownerDbid",
@@ -11348,6 +12451,51 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
           "line": 42
+        },
+        {
+          "symbolName": "reqContainerDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 66
+        },
+        {
+          "symbolName": "reqContainerList",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "reqContainerOpen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqContainerPut",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 45
+        },
+        {
+          "symbolName": "reqContainerTake",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 55
         },
         {
           "symbolName": "reqCreateParty",
@@ -12203,6 +13351,51 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
           "line": 42
+        },
+        {
+          "symbolName": "reqContainerDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 66
+        },
+        {
+          "symbolName": "reqContainerList",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "reqContainerOpen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqContainerPut",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 45
+        },
+        {
+          "symbolName": "reqContainerTake",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 55
         },
         {
           "symbolName": "reqCreateParty",
@@ -13442,6 +14635,121 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
           "line": 42
+        }
+      ]
+    },
+    {
+      "prefix": "reqContainerDrill",
+      "hits": [
+        {
+          "symbolName": "reqContainerDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 66
+        },
+        {
+          "symbolName": "reqContainerDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 66
+        }
+      ]
+    },
+    {
+      "prefix": "reqContainerList",
+      "hits": [
+        {
+          "symbolName": "reqContainerList",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "reqContainerList",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "prefix": "reqContainerOpen",
+      "hits": [
+        {
+          "symbolName": "reqContainerOpen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqContainerOpen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 35
+        }
+      ]
+    },
+    {
+      "prefix": "reqContainerPut",
+      "hits": [
+        {
+          "symbolName": "reqContainerPut",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 45
+        },
+        {
+          "symbolName": "reqContainerPut",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 45
+        }
+      ]
+    },
+    {
+      "prefix": "reqContainerTake",
+      "hits": [
+        {
+          "symbolName": "reqContainerTake",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 55
+        },
+        {
+          "symbolName": "reqContainerTake",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ContainerKeeper.def",
+          "line": 55
         }
       ]
     },
@@ -16286,6 +17594,15 @@
           "symbolName": "value",
           "kind": "property",
           "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
           "rootName": "Equipment",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
@@ -16394,6 +17711,15 @@
           "symbolName": "value",
           "kind": "property",
           "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
           "rootName": "Sect",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
@@ -16407,6 +17733,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "line": 26
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 16
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 19
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 16
         }
       ]
     },
@@ -16516,6 +17869,15 @@
           "symbolName": "value",
           "kind": "property",
           "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
           "rootName": "Equipment",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
@@ -16624,6 +17986,15 @@
           "symbolName": "value",
           "kind": "property",
           "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 73
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
           "rootName": "Sect",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
@@ -16637,6 +18008,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "line": 26
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "SpatialRing",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/SpatialRing.def",
+          "line": 16
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageBag",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageBag.def",
+          "line": 19
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "StorageSpace",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/StorageSpace.def",
+          "line": 16
         }
       ]
     },
