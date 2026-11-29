@@ -100,10 +100,47 @@ intentionally not listed — no first-release evidence was checked for them.
 | secondary sidebar view container (manifest face) | 1.106 | `src/diagnosticsSidebar.ts` | **`vscode.version` gate in place** (diagnosticsSidebar.ts:8-13) |
 | `workspace.findFiles2` | still proposed through 1.101 | file scanning | stable surface unusable at any floor we support — stay on `workspace.findFiles` |
 
-Pattern for every future face above 1.82: local minimal type shape + runtime
-`typeof`/`vscode.version` probe + honest fallback on old hosts (the three
-wired examples above are the templates). Never move `engines.vscode` for a
-feature — that would exclude the pinned 3.7 acceptance baseline.
+### Gating pattern (decided 2026-11-29, mandatory)
+
+Detect capability first; compare version numbers only when there is nothing to
+probe.
+
+1. **Probe the API, not the version** — if the surface is a callable, presence
+   is the question and a `typeof` probe covers every host build:
+
+   ```ts
+   // src/ai/aiClient.ts:90 — probe the function
+   if (!lm || typeof lm.selectChatModels !== 'function') return [];
+   // src/kodeMcpHost.ts:43 — probe class + function pair
+   typeof lm?.registerMcpServerDefinitionProvider === 'function'
+     && typeof ctor === 'function';
+   ```
+
+2. **Compare versions only for manifest faces** — contribution points
+   (containers, views) have nothing callable to probe; parse
+   `vscode.version` (src/diagnosticsSidebar.ts:10).
+
+Every gated face needs a designed fallback, decided before the feature is
+built ("what does this face degrade to on 1.82?" must have an answer). The
+three in-repo tiers:
+
+| Tier | Precedent | Old-host behavior |
+| --- | --- | --- |
+| Equivalent self-built face | native MCP (1.101) | skip the native registration; the built-in MCP host + status-bar toggle keep working |
+| Empty set / honest absence | Language Model chat (1.90) | `listLanguageModels()` returns `[]`; the AI face reports the host has no models instead of failing |
+| Container ignored by old hosts | secondary sidebar (1.106) | unknown container is ignored by the host; we skip provider registration; the existing main-sidebar face stays |
+
+Red lines:
+
+- never raise `engines.vscode` to unlock a feature — it excludes the pinned
+  3.7 acceptance baseline;
+- never ship a proposed API (e.g. `findFiles2` was still proposed at 1.101);
+- never bypass the @types 1.82 wall with a cast and no runtime probe — that
+  crashes activation on old hosts.
+
+The three existing gates are inline on purpose (standing ruling: collect
+remnants, do not build abstractions); revisit a shared gate helper only when
+more gates appear and start drifting.
 
 ### What the pinned plugin stack does not get
 
