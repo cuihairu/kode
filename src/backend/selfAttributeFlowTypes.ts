@@ -232,6 +232,36 @@ function stripTrailingComment(rhs: string): string {
 }
 
 /**
+ * Top-level shape flags of the inside of a `{...}` literal/comprehension:
+ * whether a `:` element separator and a `for` keyword exist at bracket depth 0
+ * (strings and nested `()[]{}` are skipped, so `{r[0] for r in rows}` has no
+ * top-level colon and `{'k': 'v'}` does).
+ */
+function braceElementShape(inner: string): { hasColon: boolean; hasFor: boolean } {
+  let hasColon = false;
+  let hasFor = false;
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) { quote = null; }
+      continue;
+    }
+    if (ch === '\'' || ch === '"') { quote = ch; continue; }
+    if (ch === '(' || ch === '[' || ch === '{') { depth += 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { depth -= 1; continue; }
+    if (depth !== 0) { continue; }
+    if (ch === ':') { hasColon = true; continue; }
+    if (inner.startsWith('for', i) && (i === 0 || !/\w/.test(inner[i - 1])) && !/\w/.test(inner[i + 3] ?? '')) {
+      hasFor = true;
+    }
+  }
+  return { hasColon, hasFor };
+}
+
+/**
  * Expression type (atomic set): literals (list/dict/set/tuple/str/int/float/
  * bool/None), call shapes (return annotation via callback), bare names (via
  * callback), `self.Y` (recursing into this engine). Uninferrable → the empty
@@ -266,7 +296,21 @@ function typeOfExpr(expr: string, options?: SelfAttributeFlowOptions): Set<strin
     return new Set(['list']);
   }
   if (text.startsWith('{') && text.endsWith('}')) {
-    return new Set(['dict']);
+    // Bracket shape, not blanket dict (026-GAP-C parity with the Rust
+    // derivator): dict literal / dict comprehension -> dict, set literal ->
+    // set, set comprehension / the colon-less generator lookalike stay
+    // honestly empty. Depth-aware scan: a colon inside `[]` (subscript) or a
+    // string is not the element separator.
+    const inner = text.slice(1, -1);
+    // Python rule: bare `{}` is an empty dict (a set literal needs elements).
+    if (inner.trim() === '') {
+      return new Set(['dict']);
+    }
+    const shape = braceElementShape(inner);
+    if (shape.hasFor) {
+      return shape.hasColon ? new Set(['dict']) : new Set();
+    }
+    return new Set([shape.hasColon ? 'dict' : 'set']);
   }
   if (text.startsWith('(') && text.endsWith(')')) {
     return new Set(['tuple']);
