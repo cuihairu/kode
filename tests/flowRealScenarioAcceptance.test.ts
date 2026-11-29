@@ -271,18 +271,24 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
     expect(frameEdges.some(edge => edge.unresolvedReason?.code === 'missing-declaration')).toBe(true);
   });
 
-  it('S2 入场续:onEnterSpace → reqRadarPing 本地可达;getattr 基座中继不可静态证明', () => {
+  it('S2 入场续:onEnterSpace → reqRadarPing/reqNpcScan 本地可达;getattr 基座中继不可静态证明', () => {
     const result = walk('cell', 'Avatar', 'onEnterSpace');
-    expect(result.steps.map(step => step.kind)).toEqual(['local-frame', 'local-frame']);
-    expect(result.steps.map(step => step.role)).toEqual(['cell', 'cell']);
-    expect(result.steps.map(step => step.depth)).toEqual([0, 1]);
+    // DEMO-GAME-035 added the reqNpcScan sweep after reqRadarPing (+1
+    // local frame, same depth-1 callee shape).
+    expect(result.steps.map(step => step.kind)).toEqual(['local-frame', 'local-frame', 'local-frame']);
+    expect(result.steps.map(step => step.role)).toEqual(['cell', 'cell', 'cell']);
+    expect(result.steps.map(step => step.depth)).toEqual([0, 1, 1]);
     expect(result.steps[0].label).toContain('Avatar.onEnterSpace');
     expect(result.steps[1].label).toContain('reqRadarPing');
+    expect(result.steps[2].label).toContain('reqNpcScan');
     // 基座中继经局部变量(base = getattr(self, 'base', None))接收者不可证:
     // 无发送步、无 remote-exec;解析面留 unknown-receiver 诚实痕迹
     const radarEdges = edgesFrom('cell', 'Avatar', 'reqRadarPing');
     expect(radarEdges.every(edge => edge.syncAsync !== 'async-send')).toBe(true);
     expect(radarEdges.some(edge => edge.unresolvedReason?.code === 'unknown-receiver')).toBe(true);
+    const npcEdges = edgesFrom('cell', 'Avatar', 'reqNpcScan');
+    expect(npcEdges.every(edge => edge.syncAsync !== 'async-send')).toBe(true);
+    expect(npcEdges.some(edge => edge.unresolvedReason?.code === 'unknown-receiver')).toBe(true);
   });
 
   it('S2 雷达中继基座腿:onRadarPush → client.onMonsterNear 发送面连接', () => {

@@ -1,5 +1,5 @@
 {
-  "corpusCount": 110,
+  "corpusCount": 116,
   "doclass": [
     {
       "class": "other",
@@ -91,6 +91,10 @@
     },
     {
       "class": "other",
+      "path": "scripts/bots/Npc.py"
+    },
+    {
+      "class": "other",
       "path": "scripts/bots/TrainingAvatar.py"
     },
     {
@@ -116,6 +120,10 @@
     {
       "class": "python-entity/cell",
       "path": "scripts/cell/Monster.py"
+    },
+    {
+      "class": "python-entity/cell",
+      "path": "scripts/cell/Npc.py"
     },
     {
       "class": "python-entity/cell",
@@ -155,6 +163,10 @@
     },
     {
       "class": "python-entity/client",
+      "path": "scripts/client/Npc.py"
+    },
+    {
+      "class": "python-entity/client",
       "path": "scripts/client/TrainingAvatar.py"
     },
     {
@@ -176,6 +188,10 @@
     {
       "class": "other",
       "path": "scripts/common/cultivation.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/common/npcs.py"
     },
     {
       "class": "other",
@@ -295,6 +311,10 @@
     },
     {
       "class": "def/entity",
+      "path": "scripts/entity_defs/Npc.def"
+    },
+    {
+      "class": "def/entity",
       "path": "scripts/entity_defs/Party.def"
     },
     {
@@ -364,6 +384,10 @@
     {
       "class": "def/interface",
       "path": "scripts/entity_defs/interfaces/MercCaptain.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/NpcTalker.def"
     },
     {
       "class": "def/interface",
@@ -495,8 +519,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 1422,
-          "class_line": 30,
+          "class_end_line": 1582,
+          "class_line": 37,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -504,14 +528,14 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 296,
-          "class_line": 8,
+          "class_end_line": 422,
+          "class_line": 10,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
         },
         {
           "bases": [],
-          "class_end_line": 168,
+          "class_end_line": 176,
           "class_line": 3,
           "facet": "client",
           "file": "scripts/client/Avatar.py"
@@ -777,6 +801,37 @@
     },
     {
       "def_facets": [],
+      "def_file": "scripts/entity_defs/Npc.def",
+      "entity": "Npc",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 54,
+          "class_line": 12,
+          "facet": "cell",
+          "file": "scripts/cell/Npc.py"
+        },
+        {
+          "bases": [],
+          "class_end_line": 5,
+          "class_line": 3,
+          "facet": "client",
+          "file": "scripts/client/Npc.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/NpcTalker.def",
+      "entity": "NpcTalker",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
       "def_file": "scripts/entity_defs/interfaces/OpsVip.def",
       "entity": "OpsVip",
       "python": [],
@@ -869,7 +924,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 257,
+          "class_end_line": 281,
           "class_line": 16,
           "facet": "base",
           "file": "scripts/base/Sect.py"
@@ -919,8 +974,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 90,
-          "class_line": 26,
+          "class_end_line": 119,
+          "class_line": 35,
           "facet": "cell",
           "file": "scripts/cell/Space.py"
         }
@@ -1159,6 +1214,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/bots/Npc.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/bots/TrainingAvatar.py",
       "reason": "not-script-layout"
     },
@@ -1192,6 +1251,10 @@
     },
     {
       "path": "scripts/common/cultivation.py",
+      "reason": "not-script-layout"
+    },
+    {
+      "path": "scripts/common/npcs.py",
       "reason": "not-script-layout"
     },
     {
@@ -1423,6 +1486,11 @@
       "path": "scripts/bots/Monster.py"
     },
     {
+      "name": "Npc",
+      "owner": "unknown",
+      "path": "scripts/bots/Npc.py"
+    },
+    {
       "name": "TrainingAvatar",
       "owner": "unknown",
       "path": "scripts/bots/TrainingAvatar.py"
@@ -1456,6 +1524,11 @@
       "name": "Monster",
       "owner": "user-code",
       "path": "scripts/cell/Monster.py"
+    },
+    {
+      "name": "Npc",
+      "owner": "user-code",
+      "path": "scripts/cell/Npc.py"
     },
     {
       "name": "Pet",
@@ -1503,6 +1576,11 @@
       "path": "scripts/client/Monster.py"
     },
     {
+      "name": "Npc",
+      "owner": "user-code",
+      "path": "scripts/client/Npc.py"
+    },
+    {
       "name": "TrainingAvatar",
       "owner": "user-code",
       "path": "scripts/client/TrainingAvatar.py"
@@ -1531,6 +1609,11 @@
       "name": "cultivation",
       "owner": "unknown",
       "path": "scripts/common/cultivation.py"
+    },
+    {
+      "name": "npcs",
+      "owner": "unknown",
+      "path": "scripts/common/npcs.py"
     },
     {
       "name": "quests",

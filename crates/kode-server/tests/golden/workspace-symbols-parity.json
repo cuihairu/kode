@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
-  "rootCount": 25,
-  "symbolCount": 249,
-  "probeCount": 311,
-  "hitCount": 1453,
-  "universeCount": 483,
+  "rootCount": 26,
+  "symbolCount": 262,
+  "probeCount": 325,
+  "hitCount": 1538,
+  "universeCount": 510,
   "probes": [
     {
       "prefix": "",
@@ -367,7 +367,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 40
+          "line": 41
         },
         {
           "symbolName": "onAvatarDead",
@@ -521,6 +521,69 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ROLE.def",
           "line": 3
+        },
+        {
+          "symbolName": "onNpcOffer",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 77
+        },
+        {
+          "symbolName": "onNpcOfferReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 57
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 69
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 18
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 73
+        },
+        {
+          "symbolName": "onNpcTalkReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 53
         },
         {
           "symbolName": "onPartyInvite",
@@ -1126,6 +1189,24 @@
           "line": 45
         },
         {
+          "symbolName": "reqNpcDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 85
+        },
+        {
+          "symbolName": "reqNpcScan",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 30
+        },
+        {
           "symbolName": "reqPartyInvite",
           "kind": "method",
           "section": "BaseMethods",
@@ -1387,6 +1468,24 @@
           "line": 34
         },
         {
+          "symbolName": "reqTakeNpcOffer",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 41
+        },
+        {
+          "symbolName": "reqTalkNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 35
+        },
+        {
           "symbolName": "reqTemperBody",
           "kind": "method",
           "section": "BaseMethods",
@@ -1475,6 +1574,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 17
+        },
+        {
+          "symbolName": "reqWalkToNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 49
         },
         {
           "symbolName": "reqWearCostume",
@@ -2266,7 +2374,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 40
+          "line": 41
         },
         {
           "symbolName": "onAggro",
@@ -2438,6 +2546,69 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ROLE.def",
           "line": 3
+        },
+        {
+          "symbolName": "onNpcOffer",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 77
+        },
+        {
+          "symbolName": "onNpcOfferReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 57
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 69
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 18
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 73
+        },
+        {
+          "symbolName": "onNpcTalkReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 53
         },
         {
           "symbolName": "onPartyInvite",
@@ -3052,6 +3223,24 @@
           "line": 45
         },
         {
+          "symbolName": "reqNpcDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 85
+        },
+        {
+          "symbolName": "reqNpcScan",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 30
+        },
+        {
           "symbolName": "reqPartyInvite",
           "kind": "method",
           "section": "BaseMethods",
@@ -3313,6 +3502,24 @@
           "line": 34
         },
         {
+          "symbolName": "reqTakeNpcOffer",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 41
+        },
+        {
+          "symbolName": "reqTalkNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 35
+        },
+        {
           "symbolName": "reqTemperBody",
           "kind": "method",
           "section": "BaseMethods",
@@ -3401,6 +3608,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 17
+        },
+        {
+          "symbolName": "reqWalkToNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 49
         },
         {
           "symbolName": "reqWearCostume",
@@ -3634,6 +3850,33 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
+          "line": 24
+        },
+        {
+          "symbolName": "npcKind",
+          "kind": "property",
+          "section": null,
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "line": 14
+        },
+        {
+          "symbolName": "onOfferRequest",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "line": 27
+        },
+        {
+          "symbolName": "onTalk",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
           "line": 24
         },
         {
@@ -6865,7 +7108,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 40
+          "line": 41
         },
         {
           "symbolName": "name",
@@ -6874,7 +7117,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 40
+          "line": 41
         },
         {
           "symbolName": "name",
@@ -6906,7 +7149,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 40
+          "line": 41
         },
         {
           "symbolName": "name",
@@ -6915,7 +7158,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 40
+          "line": 41
         },
         {
           "symbolName": "name",
@@ -6934,6 +7177,34 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "line": 8
+        }
+      ]
+    },
+    {
+      "prefix": "np",
+      "hits": [
+        {
+          "symbolName": "npcKind",
+          "kind": "property",
+          "section": null,
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "line": 14
+        }
+      ]
+    },
+    {
+      "prefix": "npcKind",
+      "hits": [
+        {
+          "symbolName": "npcKind",
+          "kind": "property",
+          "section": null,
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "line": 14
         }
       ]
     },
@@ -7128,6 +7399,69 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ROLE.def",
           "line": 3
+        },
+        {
+          "symbolName": "onNpcOffer",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 77
+        },
+        {
+          "symbolName": "onNpcOfferReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 57
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 69
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 18
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 73
+        },
+        {
+          "symbolName": "onNpcTalkReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 53
         },
         {
           "symbolName": "onPartyInvite",
@@ -7517,6 +7851,69 @@
           "line": 3
         },
         {
+          "symbolName": "onNpcOffer",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 77
+        },
+        {
+          "symbolName": "onNpcOfferReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 57
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 69
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 18
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 73
+        },
+        {
+          "symbolName": "onNpcTalkReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 53
+        },
+        {
           "symbolName": "onPartyInvite",
           "kind": "method",
           "section": "ClientMethods",
@@ -7722,6 +8119,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Trader.def",
           "line": 7
+        },
+        {
+          "symbolName": "onOfferRequest",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "line": 27
+        },
+        {
+          "symbolName": "onTalk",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "line": 24
         },
         {
           "symbolName": "onLootModeSet",
@@ -8291,6 +8706,207 @@
       ]
     },
     {
+      "prefix": "onNpcOffer",
+      "hits": [
+        {
+          "symbolName": "onNpcOffer",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 77
+        },
+        {
+          "symbolName": "onNpcOfferReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 57
+        },
+        {
+          "symbolName": "onNpcOffer",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 77
+        },
+        {
+          "symbolName": "onNpcOfferReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "prefix": "onNpcOfferReply",
+      "hits": [
+        {
+          "symbolName": "onNpcOfferReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 57
+        },
+        {
+          "symbolName": "onNpcOfferReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 57
+        }
+      ]
+    },
+    {
+      "prefix": "onNpcSeen",
+      "hits": [
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 69
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onNpcSeen",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 69
+        }
+      ]
+    },
+    {
+      "prefix": "onNpcTalk",
+      "hits": [
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 18
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 73
+        },
+        {
+          "symbolName": "onNpcTalkReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 53
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 18
+        },
+        {
+          "symbolName": "onNpcTalk",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 73
+        },
+        {
+          "symbolName": "onNpcTalkReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 53
+        }
+      ]
+    },
+    {
+      "prefix": "onNpcTalkReply",
+      "hits": [
+        {
+          "symbolName": "onNpcTalkReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 53
+        },
+        {
+          "symbolName": "onNpcTalkReply",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 53
+        }
+      ]
+    },
+    {
+      "prefix": "onOfferRequest",
+      "hits": [
+        {
+          "symbolName": "onOfferRequest",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "line": 27
+        }
+      ]
+    },
+    {
       "prefix": "onPartyInvite",
       "hits": [
         {
@@ -8757,6 +9373,20 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 9
+        }
+      ]
+    },
+    {
+      "prefix": "onTalk",
+      "hits": [
+        {
+          "symbolName": "onTalk",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Npc",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+          "line": 24
         }
       ]
     },
@@ -10083,6 +10713,24 @@
           "line": 45
         },
         {
+          "symbolName": "reqNpcDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 85
+        },
+        {
+          "symbolName": "reqNpcScan",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 30
+        },
+        {
           "symbolName": "reqPartyInvite",
           "kind": "method",
           "section": "BaseMethods",
@@ -10344,6 +10992,24 @@
           "line": 34
         },
         {
+          "symbolName": "reqTakeNpcOffer",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 41
+        },
+        {
+          "symbolName": "reqTalkNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 35
+        },
+        {
           "symbolName": "reqTemperBody",
           "kind": "method",
           "section": "BaseMethods",
@@ -10432,6 +11098,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 17
+        },
+        {
+          "symbolName": "reqWalkToNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 49
         },
         {
           "symbolName": "reqWearCostume",
@@ -10821,6 +11496,24 @@
           "line": 45
         },
         {
+          "symbolName": "reqNpcDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 85
+        },
+        {
+          "symbolName": "reqNpcScan",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 30
+        },
+        {
           "symbolName": "reqPartyInvite",
           "kind": "method",
           "section": "BaseMethods",
@@ -11082,6 +11775,24 @@
           "line": 34
         },
         {
+          "symbolName": "reqTakeNpcOffer",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 41
+        },
+        {
+          "symbolName": "reqTalkNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 35
+        },
+        {
           "symbolName": "reqTemperBody",
           "kind": "method",
           "section": "BaseMethods",
@@ -11170,6 +11881,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 17
+        },
+        {
+          "symbolName": "reqWalkToNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 49
         },
         {
           "symbolName": "reqWearCostume",
@@ -12265,6 +12985,52 @@
       ]
     },
     {
+      "prefix": "reqNpcDrill",
+      "hits": [
+        {
+          "symbolName": "reqNpcDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 85
+        },
+        {
+          "symbolName": "reqNpcDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 85
+        }
+      ]
+    },
+    {
+      "prefix": "reqNpcScan",
+      "hits": [
+        {
+          "symbolName": "reqNpcScan",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 30
+        },
+        {
+          "symbolName": "reqNpcScan",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 30
+        }
+      ]
+    },
+    {
       "prefix": "reqPartyInvite",
       "hits": [
         {
@@ -12964,6 +13730,52 @@
       ]
     },
     {
+      "prefix": "reqTakeNpcOffer",
+      "hits": [
+        {
+          "symbolName": "reqTakeNpcOffer",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 41
+        },
+        {
+          "symbolName": "reqTakeNpcOffer",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 41
+        }
+      ]
+    },
+    {
+      "prefix": "reqTalkNpc",
+      "hits": [
+        {
+          "symbolName": "reqTalkNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqTalkNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 35
+        }
+      ]
+    },
+    {
       "prefix": "reqTemperBody",
       "hits": [
         {
@@ -13190,6 +14002,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 17
+        }
+      ]
+    },
+    {
+      "prefix": "reqWalkToNpc",
+      "hits": [
+        {
+          "symbolName": "reqWalkToNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 49
+        },
+        {
+          "symbolName": "reqWalkToNpc",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+          "line": 49
         }
       ]
     },

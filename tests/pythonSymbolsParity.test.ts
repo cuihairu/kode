@@ -125,25 +125,40 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       // shift by +4/+10 (method bounds re-derived from the fixture text).
       // 2026-11-29 re-anchor 3: DEMO-GAME-034 inserted onQuestDeliver before
       // useTalismanBlast (+16); every def after it shifts, dumped fresh again.
-      sym('__init__', 11, 1, 17, [['addTimer', 16, 2]]),
-      sym('onTimer', 18, 1, 35, [['entitiesInRange', 25, 11], ['_attack', 34, 3]]),
-      sym('_attack', 36, 1, 56),
-      sym('reqAttack', 57, 1, 72, [['_attack', 71, 2]]),
-      sym('respawn', 73, 1, 79),
-      sym('onEnterSpace', 80, 1, 95, [['reqRadarPing', 94, 2]]),
-      sym('reqRadarPing', 96, 1, 137),
-      sym('onQuestDeliver', 138, 1, 153),
-      sym('useTalismanBlast', 154, 1, 172, [['entitiesInRange', 161, 11]]),
-      sym('receiveDamage', 173, 1, 223),
-      sym('onLeaveSpace', 224, 1, 230),
-      sym('onMove', 231, 1, 240),
-      sym('reqGoto', 241, 1, 261, [['moveToPoint', 257, 2]]),
-      sym('onMoveOver', 262, 1, 268),
-      sym('onMoveFailure', 269, 1, 275),
-      sym('notifyMove', 276, 1, 279, [['onMove', 278, 2]]),
-      sym('reqDaoProposal', 280, 1, 285),
-      sym('reqSeizeBody', 286, 1, 291),
-      sym('reqTradeInvite', 292, 1, 297)
+      // 2026-11-29 re-anchor 4: DEMO-GAME-035 added the NpcTalker cell face
+      // (reqNpcScan/_npcTarget/_npcInRange/reqTalkNpc/reqTakeNpcOffer/
+      // reqWalkToNpc/onNpcTalkReply/onNpcOfferReply before onQuestDeliver,
+      // +3 lines in onEnterSpace, +1 import); dumped fresh again.
+      // 2026-11-29 re-anchor 5: reqNpcScan now relays the catalog KIND
+      // (world/hall, not the raw npcKind id) +5 lines; every def after
+      // the import and reqNpcScan shifts, dumped fresh again.
+      sym('__init__', 13, 1, 19, [['addTimer', 18, 2]]),
+      sym('onTimer', 20, 1, 37, [['entitiesInRange', 27, 11], ['_attack', 36, 3]]),
+      sym('_attack', 38, 1, 58),
+      sym('reqAttack', 59, 1, 74, [['_attack', 73, 2]]),
+      sym('respawn', 75, 1, 81),
+      sym('onEnterSpace', 82, 1, 100, [['reqRadarPing', 96, 2], ['reqNpcScan', 99, 2]]),
+      sym('reqRadarPing', 101, 1, 142),
+      sym('reqNpcScan', 145, 1, 173),
+      sym('_npcTarget', 174, 1, 180),
+      sym('_npcInRange', 181, 1, 186),
+      sym('reqTalkNpc', 187, 1, 206, [['_npcTarget', 195, 8], ['_npcInRange', 198, 9], ['reqWalkToNpc', 203, 3]]),
+      sym('reqTakeNpcOffer', 207, 1, 221, [['_npcTarget', 214, 8], ['_npcInRange', 217, 9], ['reqWalkToNpc', 218, 3]]),
+      sym('reqWalkToNpc', 222, 1, 241, [['_npcTarget', 229, 8], ['moveToPoint', 233, 2]]),
+      sym('onNpcTalkReply', 242, 1, 252),
+      sym('onNpcOfferReply', 253, 1, 263),
+      sym('onQuestDeliver', 264, 1, 279),
+      sym('useTalismanBlast', 280, 1, 298, [['entitiesInRange', 287, 11]]),
+      sym('receiveDamage', 299, 1, 349),
+      sym('onLeaveSpace', 350, 1, 356),
+      sym('onMove', 357, 1, 366),
+      sym('reqGoto', 367, 1, 387, [['moveToPoint', 383, 2]]),
+      sym('onMoveOver', 388, 1, 394),
+      sym('onMoveFailure', 395, 1, 401),
+      sym('notifyMove', 402, 1, 405, [['onMove', 404, 2]]),
+      sym('reqDaoProposal', 406, 1, 411),
+      sym('reqSeizeBody', 412, 1, 417),
+      sym('reqTradeInvite', 418, 1, 423)
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));

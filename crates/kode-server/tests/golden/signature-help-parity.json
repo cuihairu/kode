@@ -1,9 +1,9 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 91,
-  "probeCount": 254436,
-  "hitCount": 14137,
-  "resolvedCount": 961,
+  "fileCount": 95,
+  "probeCount": 274474,
+  "hitCount": 15125,
+  "resolvedCount": 1158,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
@@ -154,11 +154,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 53725,
-      "hitCount": 2939,
+      "probeCount": 59902,
+      "hitCount": 3322,
       "entries": [
         {
-          "line": 74,
+          "line": 81,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -235,7 +235,7 @@
           ]
         },
         {
-          "line": 163,
+          "line": 173,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -318,7 +318,7 @@
           ]
         },
         {
-          "line": 305,
+          "line": 315,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -370,7 +370,7 @@
           ]
         },
         {
-          "line": 323,
+          "line": 333,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -422,7 +422,7 @@
           ]
         },
         {
-          "line": 337,
+          "line": 347,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -474,7 +474,7 @@
           ]
         },
         {
-          "line": 569,
+          "line": 579,
           "call": {
             "methodName": "onTaskAccepted",
             "section": "ClientMethods"
@@ -617,7 +617,7 @@
           ]
         },
         {
-          "line": 649,
+          "line": 659,
           "call": {
             "methodName": "cellAddExperience",
             "section": null
@@ -719,7 +719,7 @@
           ]
         },
         {
-          "line": 651,
+          "line": 661,
           "call": {
             "methodName": "onQuestDeliver",
             "section": "CellMethods"
@@ -958,7 +958,7 @@
           ]
         },
         {
-          "line": 663,
+          "line": 673,
           "call": {
             "methodName": "onTaskDelivered",
             "section": "ClientMethods"
@@ -1304,270 +1304,6 @@
           ]
         },
         {
-          "line": 676,
-          "call": {
-            "methodName": "onTaskProgress",
-            "section": "ClientMethods"
-          },
-          "help": {
-            "label": "def onTaskProgress(self, arg1: int, arg2: int, arg3: int)",
-            "parameters": [
-              "arg1: int",
-              "arg2: int",
-              "arg3: int"
-            ],
-            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
-            "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
-              "line": 27,
-              "section": "ClientMethods",
-              "exposed": false
-            }
-          },
-          "activations": [
-            {
-              "character": 30,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 31,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 32,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 33,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 34,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 35,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 36,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 37,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 38,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 39,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 40,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 41,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 42,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 43,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 44,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 45,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 46,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 47,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 48,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 49,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 50,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 51,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 52,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 53,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 54,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 55,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 56,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 57,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 58,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 59,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 60,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 61,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 62,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 63,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 64,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 65,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 66,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 67,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 68,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 69,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 70,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 71,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 72,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 73,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 74,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 75,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 76,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 77,
-              "activeArgument": 2,
-              "activeParameter": 2
-            }
-          ]
-        },
-        {
           "line": 686,
           "call": {
             "methodName": "onTaskProgress",
@@ -1832,7 +1568,271 @@
           ]
         },
         {
-          "line": 732,
+          "line": 696,
+          "call": {
+            "methodName": "onTaskProgress",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onTaskProgress(self, arg1: int, arg2: int, arg3: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "line": 27,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 53,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 54,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 55,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 56,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 57,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 58,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 59,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 60,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 61,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 62,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 63,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 64,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 65,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 66,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 67,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 68,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 69,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 70,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 71,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 72,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 73,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 74,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 75,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 76,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 77,
+              "activeArgument": 2,
+              "activeParameter": 2
+            }
+          ]
+        },
+        {
+          "line": 742,
           "call": {
             "methodName": "reqAcceptQuest",
             "section": null
@@ -1954,7 +1954,7 @@
           ]
         },
         {
-          "line": 739,
+          "line": 749,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2066,7 +2066,770 @@
           ]
         },
         {
-          "line": 772,
+          "line": 781,
+          "call": {
+            "methodName": "onNpcSeen",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onNpcSeen(self, arg1: int, arg2: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 13,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 36,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 795,
+          "call": {
+            "methodName": "onNpcTalk",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onNpcTalk(self, arg1: int, arg2: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 18,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 36,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 869,
+          "call": {
+            "methodName": "reqTalkNpc",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def reqTalkNpc(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 35,
+              "section": "CellMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 873,
+          "call": {
+            "methodName": "reqTalkNpc",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def reqTalkNpc(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 35,
+              "section": "CellMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 883,
+          "call": {
+            "methodName": "reqTakeNpcOffer",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def reqTakeNpcOffer(self, arg1: int, arg2: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 41,
+              "section": "CellMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 39,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 40,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 41,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 53,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 54,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 55,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 56,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 57,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 58,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 59,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 60,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 894,
+          "call": {
+            "methodName": "reqTakeNpcOffer",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def reqTakeNpcOffer(self, arg1: int, arg2: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 41,
+              "section": "CellMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 39,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 40,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 41,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 53,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 54,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 55,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 56,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 57,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 58,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 59,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 899,
+          "call": {
+            "methodName": "reqAcceptSectQuest",
+            "section": null
+          },
+          "help": {
+            "label": "def reqAcceptSectQuest(self, arg1: str)",
+            "parameters": [
+              "arg1: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "line": 67,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 932,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -2138,7 +2901,7 @@
           ]
         },
         {
-          "line": 812,
+          "line": 972,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -2252,7 +3015,7 @@
           ]
         },
         {
-          "line": 1090,
+          "line": 1250,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -2445,7 +3208,7 @@
           ]
         },
         {
-          "line": 1119,
+          "line": 1279,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -2572,7 +3335,7 @@
           ]
         },
         {
-          "line": 1139,
+          "line": 1299,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -2725,8 +3488,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Sect.py",
-      "probeCount": 9889,
-      "hitCount": 1814,
+      "probeCount": 10967,
+      "hitCount": 1964,
       "entries": []
     },
     {
@@ -2822,8 +3585,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Avatar.py",
-      "probeCount": 14885,
-      "hitCount": 250,
+      "probeCount": 15755,
+      "hitCount": 259,
       "entries": [
         {
           "line": 66,
@@ -3170,7 +3933,37 @@
           ]
         },
         {
-          "line": 152,
+          "line": 142,
+          "call": {
+            "methodName": "reqNpcDrill",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def reqNpcDrill(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 85,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 155,
           "call": {
             "methodName": "reqPlaceFormation",
             "section": "BaseMethods"
@@ -3414,7 +4207,7 @@
           ]
         },
         {
-          "line": 158,
+          "line": 161,
           "call": {
             "methodName": "reqSectChat",
             "section": "BaseMethods"
@@ -3641,7 +4434,7 @@
           ]
         },
         {
-          "line": 164,
+          "line": 167,
           "call": {
             "methodName": "reqSectRankDrill",
             "section": "BaseMethods"
@@ -3671,7 +4464,7 @@
           ]
         },
         {
-          "line": 176,
+          "line": 179,
           "call": {
             "methodName": "reqAdoptPet",
             "section": "BaseMethods"
@@ -3898,7 +4691,7 @@
           ]
         },
         {
-          "line": 177,
+          "line": 180,
           "call": {
             "methodName": "reqForgeTalisman",
             "section": "BaseMethods"
@@ -3928,7 +4721,7 @@
           ]
         },
         {
-          "line": 185,
+          "line": 188,
           "call": {
             "methodName": "reqJoinSectByName",
             "section": "BaseMethods"
@@ -4015,7 +4808,7 @@
           ]
         },
         {
-          "line": 196,
+          "line": 199,
           "call": {
             "methodName": "reqSummonPet",
             "section": "BaseMethods"
@@ -4082,7 +4875,7 @@
           ]
         },
         {
-          "line": 207,
+          "line": 210,
           "call": {
             "methodName": "reqUseTalisman",
             "section": "BaseMethods"
@@ -4174,7 +4967,7 @@
           ]
         },
         {
-          "line": 217,
+          "line": 220,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -4204,7 +4997,7 @@
           ]
         },
         {
-          "line": 220,
+          "line": 223,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -4319,6 +5112,63 @@
               "activeParameter": 0
             }
           ]
+        },
+        {
+          "line": 264,
+          "call": {
+            "methodName": "reqTalkNpc",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def reqTalkNpc(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 35,
+              "section": "CellMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
         }
       ]
     },
@@ -4326,6 +5176,12 @@
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Monster.py",
       "probeCount": 773,
       "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Npc.py",
+      "probeCount": 743,
+      "hitCount": 6,
       "entries": []
     },
     {
@@ -4342,11 +5198,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Avatar.py",
-      "probeCount": 12378,
-      "hitCount": 352,
+      "probeCount": 16636,
+      "hitCount": 499,
       "entries": [
         {
-          "line": 56,
+          "line": 58,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -4454,7 +5310,7 @@
           ]
         },
         {
-          "line": 95,
+          "line": 97,
           "call": {
             "methodName": "reqRadarPing",
             "section": null
@@ -4484,7 +5340,37 @@
           ]
         },
         {
-          "line": 134,
+          "line": 100,
+          "call": {
+            "methodName": "reqNpcScan",
+            "section": null
+          },
+          "help": {
+            "label": "def reqNpcScan(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 30,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 17,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 18,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 139,
           "call": {
             "methodName": "onRadarPush",
             "section": null
@@ -4723,7 +5609,447 @@
           ]
         },
         {
-          "line": 149,
+          "line": 168,
+          "call": {
+            "methodName": "onNpcSeen",
+            "section": null
+          },
+          "help": {
+            "label": "def onNpcSeen(self, arg1: int, arg2: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 13,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 17,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 18,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 19,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 24,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 25,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 26,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 27,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 28,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 204,
+          "call": {
+            "methodName": "reqWalkToNpc",
+            "section": null
+          },
+          "help": {
+            "label": "def reqWalkToNpc(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 49,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 219,
+          "call": {
+            "methodName": "reqWalkToNpc",
+            "section": null
+          },
+          "help": {
+            "label": "def reqWalkToNpc(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 49,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 252,
+          "call": {
+            "methodName": "onNpcTalk",
+            "section": null
+          },
+          "help": {
+            "label": "def onNpcTalk(self, arg1: int, arg2: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 18,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 17,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 18,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 19,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 25,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 26,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 27,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 28,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 29,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 263,
+          "call": {
+            "methodName": "onNpcOffer",
+            "section": null
+          },
+          "help": {
+            "label": "def onNpcOffer(self, arg1: int, arg2: str, arg3: int, arg4: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str",
+              "arg3: int",
+              "arg4: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+              "line": 77,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 18,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 19,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 26,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 27,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 28,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 29,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 30,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 33,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 34,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 35,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 36,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 37,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 38,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 39,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 40,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 41,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 42,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 43,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 275,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -4841,7 +6167,7 @@
           ]
         },
         {
-          "line": 167,
+          "line": 293,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -4944,7 +6270,7 @@
           ]
         },
         {
-          "line": 204,
+          "line": 330,
           "call": {
             "methodName": "onAvatarDead",
             "section": null
@@ -4974,7 +6300,7 @@
           ]
         },
         {
-          "line": 211,
+          "line": 337,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -5183,7 +6509,7 @@
           ]
         },
         {
-          "line": 221,
+          "line": 347,
           "call": {
             "methodName": "onRadarPush",
             "section": null
@@ -5217,7 +6543,7 @@
           ]
         },
         {
-          "line": 279,
+          "line": 405,
           "call": {
             "methodName": "onMove",
             "section": null
@@ -6070,6 +7396,12 @@
       ]
     },
     {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Npc.py",
+      "probeCount": 2234,
+      "hitCount": 148,
+      "entries": []
+    },
+    {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Pet.py",
       "probeCount": 2123,
       "hitCount": 213,
@@ -6077,8 +7409,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Space.py",
-      "probeCount": 3509,
-      "hitCount": 268,
+      "probeCount": 4472,
+      "hitCount": 381,
       "entries": []
     },
     {
@@ -6156,13 +7488,19 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Avatar.py",
-      "probeCount": 5894,
+      "probeCount": 6123,
       "hitCount": 0,
       "entries": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Monster.py",
       "probeCount": 452,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Npc.py",
+      "probeCount": 241,
       "hitCount": 0,
       "entries": []
     },
@@ -6174,7 +7512,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/DemoConsts.py",
-      "probeCount": 4191,
+      "probeCount": 4387,
       "hitCount": 0,
       "entries": []
     },
@@ -6203,8 +7541,14 @@
       "entries": []
     },
     {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/npcs.py",
+      "probeCount": 2617,
+      "hitCount": 32,
+      "entries": []
+    },
+    {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/quests.py",
-      "probeCount": 5072,
+      "probeCount": 5504,
       "hitCount": 77,
       "entries": []
     },

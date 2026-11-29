@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
-  "fileCount": 49,
-  "symbolCount": 370,
+  "fileCount": 51,
+  "symbolCount": 390,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -848,21 +848,21 @@
           "kind": "Struct",
           "range": {
             "start": {
-              "line": 34,
+              "line": 35,
               "character": 1
             },
             "end": {
-              "line": 46,
+              "line": 47,
               "character": 14
             }
           },
           "selectionRange": {
             "start": {
-              "line": 34,
+              "line": 35,
               "character": 1
             },
             "end": {
-              "line": 34,
+              "line": 35,
               "character": 13
             }
           },
@@ -873,21 +873,21 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 39,
+                  "line": 40,
                   "character": 2
                 },
                 "end": {
-                  "line": 45,
+                  "line": 46,
                   "character": 9
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 39,
+                  "line": 40,
                   "character": 2
                 },
                 "end": {
-                  "line": 39,
+                  "line": 40,
                   "character": 8
                 }
               },
@@ -1640,6 +1640,144 @@
                 "end": {
                   "line": 27,
                   "character": 13
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Npc.def",
+      "kind": "def",
+      "symbols": [
+        {
+          "name": "Properties",
+          "detail": "",
+          "kind": "Struct",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 1
+            },
+            "end": {
+              "line": 17,
+              "character": 14
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 1
+            },
+            "end": {
+              "line": 8,
+              "character": 13
+            }
+          },
+          "children": [
+            {
+              "name": "npcKind",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 13,
+                  "character": 2
+                },
+                "end": {
+                  "line": 16,
+                  "character": 12
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 13,
+                  "character": 2
+                },
+                "end": {
+                  "line": 13,
+                  "character": 11
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "CellMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 19,
+              "character": 1
+            },
+            "end": {
+              "line": 30,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 19,
+              "character": 1
+            },
+            "end": {
+              "line": 19,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "onTalk",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 23,
+                  "character": 2
+                },
+                "end": {
+                  "line": 25,
+                  "character": 11
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 23,
+                  "character": 2
+                },
+                "end": {
+                  "line": 23,
+                  "character": 10
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onOfferRequest",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 26,
+                  "character": 2
+                },
+                "end": {
+                  "line": 29,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 26,
+                  "character": 2
+                },
+                "end": {
+                  "line": 26,
+                  "character": 18
                 }
               },
               "children": []
@@ -6072,6 +6210,405 @@
                 "end": {
                   "line": 32,
                   "character": 17
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
+      "kind": "def",
+      "symbols": [
+        {
+          "name": "ClientMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 21,
+              "character": 17
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 9,
+              "character": 16
+            }
+          },
+          "children": [
+            {
+              "name": "onNpcSeen",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 12,
+                  "character": 2
+                },
+                "end": {
+                  "line": 15,
+                  "character": 14
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 12,
+                  "character": 2
+                },
+                "end": {
+                  "line": 12,
+                  "character": 13
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onNpcTalk",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 17,
+                  "character": 2
+                },
+                "end": {
+                  "line": 20,
+                  "character": 14
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 17,
+                  "character": 2
+                },
+                "end": {
+                  "line": 17,
+                  "character": 13
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "CellMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 23,
+              "character": 1
+            },
+            "end": {
+              "line": 62,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 23,
+              "character": 1
+            },
+            "end": {
+              "line": 23,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "reqNpcScan",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 29,
+                  "character": 2
+                },
+                "end": {
+                  "line": 30,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 29,
+                  "character": 2
+                },
+                "end": {
+                  "line": 29,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqTalkNpc",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 34,
+                  "character": 2
+                },
+                "end": {
+                  "line": 37,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 34,
+                  "character": 2
+                },
+                "end": {
+                  "line": 34,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqTakeNpcOffer",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 40,
+                  "character": 2
+                },
+                "end": {
+                  "line": 44,
+                  "character": 20
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 40,
+                  "character": 2
+                },
+                "end": {
+                  "line": 40,
+                  "character": 19
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqWalkToNpc",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 48,
+                  "character": 2
+                },
+                "end": {
+                  "line": 50,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 48,
+                  "character": 2
+                },
+                "end": {
+                  "line": 48,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onNpcTalkReply",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 52,
+                  "character": 2
+                },
+                "end": {
+                  "line": 55,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 52,
+                  "character": 2
+                },
+                "end": {
+                  "line": 52,
+                  "character": 18
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onNpcOfferReply",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 56,
+                  "character": 2
+                },
+                "end": {
+                  "line": 61,
+                  "character": 20
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 56,
+                  "character": 2
+                },
+                "end": {
+                  "line": 56,
+                  "character": 19
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "BaseMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 64,
+              "character": 1
+            },
+            "end": {
+              "line": 87,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 64,
+              "character": 1
+            },
+            "end": {
+              "line": 64,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "onNpcSeen",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 68,
+                  "character": 2
+                },
+                "end": {
+                  "line": 71,
+                  "character": 14
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 68,
+                  "character": 2
+                },
+                "end": {
+                  "line": 68,
+                  "character": 13
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onNpcTalk",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 72,
+                  "character": 2
+                },
+                "end": {
+                  "line": 75,
+                  "character": 14
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 72,
+                  "character": 2
+                },
+                "end": {
+                  "line": 72,
+                  "character": 13
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onNpcOffer",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 76,
+                  "character": 2
+                },
+                "end": {
+                  "line": 81,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 76,
+                  "character": 2
+                },
+                "end": {
+                  "line": 76,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqNpcDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 84,
+                  "character": 2
+                },
+                "end": {
+                  "line": 86,
+                  "character": 16
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 84,
+                  "character": 2
+                },
+                "end": {
+                  "line": 84,
+                  "character": 15
                 }
               },
               "children": []

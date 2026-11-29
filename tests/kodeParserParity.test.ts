@@ -480,8 +480,8 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
     expect(record.properties.map(p => p.name)).toEqual(['name']);
     expect(record.interfaces).toEqual([
       'ROLE', 'Cultivation', 'Combat', 'Equip', 'Ride', 'Fashion', 'Social',
-      'PetKeeper', 'TalismanUser', 'SectMember', 'QuestTaker', 'Trader',
-      'Partier', 'Shopper', 'BountyHunter', 'MercCaptain', 'OpsVip',
+      'PetKeeper', 'TalismanUser', 'SectMember', 'QuestTaker', 'NpcTalker',
+      'Trader', 'Partier', 'Shopper', 'BountyHunter', 'MercCaptain', 'OpsVip',
       'FormationCaster',
     ]);
     // The moved members keep their semantics verbatim in interfaces/Combat.def
