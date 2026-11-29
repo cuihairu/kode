@@ -29,7 +29,7 @@ VS Code 上对着真语料跑一遍,运行落地
 
 ## 为什么用这套语料
 
-demo 资产里全是 kode 必须理解的构造:17 个接口、组合 cell/client
+demo 资产里全是 kode 必须理解的构造:19 个接口、组合 cell/client
 旗标、内联 FIXED_DICT、dict 键写点、`Parent=` 继承、entities.xml
 注册——走查全绿就是端到端证明:语言功能面扛得住真游戏代码的接触,
 不只是合成测试文件。

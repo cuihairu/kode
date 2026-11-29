@@ -33,7 +33,7 @@ first, by design.
 ## Why this corpus
 
 The demo assets contain the exact constructs kode must understand:
-17 interfaces, combined cell/client flags, inline FIXED_DICTs, dict
+19 interfaces, combined cell/client flags, inline FIXED_DICTs, dict
 key writes, `Parent=` def inheritance, entities.xml registration — so
 a green walkthrough run is end-to-end proof that the language faces
 survive contact with real game code, not just synthetic test files.

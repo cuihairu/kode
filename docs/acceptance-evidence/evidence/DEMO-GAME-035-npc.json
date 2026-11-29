@@ -1,0 +1,113 @@
+{
+  "task": "DEMO-GAME-035 NPC (cell-only static presences, Exposed-face interaction, world offer + hall board post)",
+  "date": "2026-11-29",
+  "probe": "bots leg (scripts/run-demo-engine.sh, KBE_DEMO_ASSETS=templates/assets, fresh DB reset); Space spawns n-world-guide(6,0,0)/n-sect-hall(-6,0,0); bots fire reqNpcDrill at every level-5 multiple; world leg q-side-breakthrough (realm goal x2), hall leg sq-hall-beasts via board (poll cap 300 ticks x 2s)",
+  "account": "bot_<cid>_<n> fixed accounts (dbmgr pin), sect=sect-demo dbid=1",
+  "result": "PASS",
+  "anchors": {
+    "npc_spawn_two_presences": true,
+    "scan_relay_kind_world_hall": true,
+    "range_gate_walk_to_npc": true,
+    "client_driven_talk_via_exposed_face": true,
+    "talk_text_relay_cell_base_client": true,
+    "world_offer_accept_direct": true,
+    "hall_offer_deny_no_sect_honest": true,
+    "hall_bounty_posted_poster_dbid_0": true,
+    "board_broadcast_to_members": true,
+    "accept_retry_until_on_board": true,
+    "world_quest_delivered_realm_goal_2_2": true,
+    "hall_quest_delivered_kill_goal_2_2": true,
+    "reward_gold_item_via_cell_bag": true,
+    "delivered_rows_removed_from_tbl_task": true,
+    "board_row_poster_dbid_0_in_db": true,
+    "drill_done_both_legs": true,
+    "drill_zero_gave_up": true,
+    "zero_tracebacks_all_processes": true
+  },
+  "anchor_details": {
+    "npc_spawn_two_presences": [
+      "[demo-evidence] Npc[2009] created kind=n-world-guide pos=(6.0,0.0,0.0)",
+      "[demo-evidence] Npc[2010] created kind=n-sect-hall pos=(-6.0,0.0,0.0)",
+      "[demo-evidence] Space cell[2] npc spawn done: [2009, 2010] (spaceID=1)"
+    ],
+    "scan_relay_kind_world_hall": [
+      "[demo-evidence] Avatar[13] NPC SCAN done (npcs=2)",
+      "[demo-evidence] Avatar[13] NPC SEEN npc=2010 kind=hall",
+      "[demo-evidence] Avatar[13] NPC SEEN npc=2009 kind=world",
+      "[demo-evidence] bots Avatar[13] NPC SEEN npc=2009 kind=world"
+    ],
+    "range_gate_walk_to_npc": [
+      "[demo-evidence] Avatar[20] NPC TALK npc=2009 out-of-range -> walk (5.0)",
+      "[demo-evidence] Avatar[20] NPC TALK npc=2010 out-of-range -> walk (5.0)"
+    ],
+    "client_driven_talk_via_exposed_face": [
+      "[demo-evidence] Npc[2009] TALK caller=Avatar[13] kind=n-world-guide"
+    ],
+    "talk_text_relay_cell_base_client": [
+      "[demo-evidence] Avatar[13] NPC TALK npc=2009 text=traveler, the beast tide thins beyond the east ring",
+      "[demo-evidence] bots Avatar[13] NPC TALK npc=2009 text=traveler, the beast tide thins beyond the east ring"
+    ],
+    "world_offer_accept_direct": [
+      "[demo-evidence] Avatar[18] NPC OFFER ACCEPT def=q-side-breakthrough npc=2009",
+      "[demo-evidence] Avatar[18] QUEST ACCEPT task=5 def=q-side-breakthrough category=0 active=3",
+      "[demo-evidence] bots Avatar[18] TASK ACCEPTED task=5 def=q-side-breakthrough"
+    ],
+    "hall_offer_deny_no_sect_honest": [
+      "[demo-evidence] Avatar[15] NPC OFFER DENY def=sq-hall-beasts reason=no-sect"
+    ],
+    "hall_bounty_posted_poster_dbid_0": [
+      "[demo-evidence] Sect[1] NPC QUEST POST def=sq-hall-beasts poster=hall-official board=1"
+    ],
+    "board_broadcast_to_members": [
+      "[demo-evidence] bots Avatar[13] QUEST BOARD updated postings=1",
+      "[demo-evidence] bots Avatar[18] QUEST BOARD updated postings=1"
+    ],
+    "accept_retry_until_on_board": [
+      "[demo-evidence] Avatar[18] QUEST DENY def=sq-hall-beasts reason=not-on-board (146 honest retries before the post landed, then accepted)"
+    ],
+    "world_quest_delivered_realm_goal_2_2": [
+      "[demo-evidence] Task[43] DELIVERED def=q-side-breakthrough owner=7 progress=2/2",
+      "[demo-evidence] Avatar[18] QUEST DELIVERED task=5 def=q-side-breakthrough gold+=20 exp+=80 item=0x0 active=2"
+    ],
+    "hall_quest_delivered_kill_goal_2_2": [
+      "[demo-evidence] Task[42] DELIVERED def=sq-hall-beasts owner=2 progress=2/2",
+      "[demo-evidence] Avatar[14] QUEST DELIVERED task=4 def=sq-hall-beasts gold+=25 exp+=50 item=1x1 active=1"
+    ],
+    "reward_gold_item_via_cell_bag": [
+      "[demo-evidence] Avatar[18] QUEST GRANT gold+=25 item=1x1 bagGold=95",
+      "[demo-evidence] Avatar[14] QUEST GRANT gold+=25 item=1x1 bagGold=75"
+    ],
+    "drill_done_both_legs": [
+      "[demo-evidence] Avatar[18] NPC DRILL DONE world=ok hall=ok (6 avatars completed, 10 triggers fired)"
+    ]
+  },
+  "counts": {
+    "npc_scan_done": 20,
+    "seen_base_relay": 80,
+    "seen_bots_push": 40,
+    "talk_text_pushes": 48,
+    "bots_talk_pushes": 24,
+    "out_of_range_walks": 72,
+    "world_offer_accepts": 9,
+    "offer_denies_total": 286,
+    "deny_no_sect": 285,
+    "deny_not_on_board": 146,
+    "npc_board_posts": 1,
+    "board_broadcasts": 5,
+    "world_quest_deliveries": 9,
+    "hall_quest_deliveries": 7,
+    "drill_done": 6,
+    "drill_gave_up": 0,
+    "tracebacks": 0
+  },
+  "db_checks": {
+    "tbl_Sect_questBoard": "row id=1 parentID=1 sm_defId=sq-hall-beasts sm_posterDbid=0 (NPC posting); row id=2 sm_defId=sq-blood-pact sm_posterDbid=8 (member posting, 034 face)",
+    "tbl_Task": "delivered ids 40/42/43/53 -> zero rows (destroy(deleteFromDB=True)); 11 active rows remain (state=0) incl. sq-hall-beasts instances taken from the NPC posting"
+  },
+  "notes": [
+    "Live-machine catch 1: the scan relay originally carried the raw npcKind catalog id (n-world-guide) while the drill roster and talk-flag match look up by catalog class (world/hall) -> _npcCellId returned 0 and the drill gave up with zero talk attempts. Fix: reqNpcScan maps npcKind -> npcs catalog kind before the relay.",
+    "Live-machine catch 2 (found by desk re-read before the run): the hall leg fired reqTakeNpcOffer once but never accepted from the board, so the hall task could never exist. Fix: per-tick reqAcceptSectQuest retry once the offer is fired (same cadence as the 034 sect leg); deny evidence (not-on-board) stays honest until the post lands.",
+    "The 285 no-sect denies are the drill retry cadence on non-member avatars (honest gate noise, not errors); the 146 not-on-board denies are accept retries before the NPC post lands.",
+    "Interaction rides the own-cell Exposed face because a bots client cannot call a remote entity directly (bots-process cell-side client is always None); replies go cell->cell straight back (single cellapp), pushes relay cell->base->client."
+  ]
+}

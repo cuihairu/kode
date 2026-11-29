@@ -17,6 +17,7 @@ feature works without one of these behind it.
 | `DEMO-GAME-028-panel.json` | 028 | Stats panel bound to the property sync (`reqPractice` drives exp 0→20, 13 anchors) |
 | `DEMO-GAME-029-view.json` | 029 | AOI object view: 13 anchors — 16 neighbors, 7 monsters, 17 markers, 19 enters, 2 leaves, 70 combat attacks, one in-view kill through the client→cell pipe |
 | `DEMO-GAME-034-quests.json` | 034 | Quest system: accept→progress→deliver on normal (main/daily/side) and sect-board quests, rewards into the live cell bag (`bagGold` moves, exp on base), delivered rows removed from `tbl_Task` |
+| `DEMO-GAME-035-npc.json` | 035 | NPCs: cell-only static presences talked to and quest-offered through the own-cell Exposed face; world offer delivered as a normal quest, hall offer posted to the sect board (`posterDbid=0`) and taken by a member through the board |
 
 Other evidence files in the same directory (`KB-GC-*`, `RW-REFS-*`,
 `SWITCH-DEGRADE-*`, `COREDISCOVER-*`, `DEMO-GAME-004`) belong to

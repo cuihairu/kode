@@ -16,6 +16,7 @@
 | Formation | base + cell | 锚点 10 半径内至多 5 人;每人 +10% 伤害 |
 | Sect | base | 持久名册(上限 100)带职位梯与部门、宗门资金、宗门副本图、任务榜(QUEST_ENTRY 数组) |
 | Task | base | 活体任务实例(16 持久字段:目标/进度/状态/奖励);`writeToDB(None, 1)` 置 autoload 开机恢复活行;已交付行走 `destroy(deleteFromDB=True)` 删行 |
+| Npc | cell | 静态驻留(`npcKind` 目录键):对范围内(5)任意角色应答对话与领赏请求,应答直回调用者 cell(`onNpcTalkReply` / `onNpcOfferReply`) |
 | Item | base | 持久物品载体(背包堆叠、仓库、邮件附件槽形状) |
 | Equipment | base(Parent=Item) | 可穿戴:槽位、强化等级、属性加成 |
 | Talisman | base(Parent=Item) | 充能 AOE 消耗品(威力 20、30s、次数) |
@@ -24,13 +25,15 @@
 
 ## 接口
 
-`scripts/entity_defs/interfaces/` 有 18 个接口 def(ROLE、
+`scripts/entity_defs/interfaces/` 有 19 个接口 def(ROLE、
 Cultivation、Combat、Equip、Ride、Fashion、Social、PetKeeper、
-TalismanUser、SectMember、QuestTaker、Trader、Partier、Shopper、
-BountyHunter、MercCaptain、OpsVip、FormationCaster)。引擎加载时把它们合并进宿主
+TalismanUser、SectMember、QuestTaker、NpcTalker、Trader、Partier、
+Shopper、BountyHunter、MercCaptain、OpsVip、FormationCaster)。引擎加载时把它们合并进宿主
 模块(`entitydef.cpp` loadInterfaces;同名成员引擎拒收)。Avatar 的
 玩法面拆在这些文件里——例如 `reqAttack`/`reqGoto`/`reqRadarPing` 在
 `Combat.def`,从调用点做的对象级跳转会落在声明接口文件上。
+`NpcTalker` 承载 NPC 交互面(cell 侧扫描/对话/走近/领赏,base 侧
+seen/talk 中继)。
 
 ## 脚本面
 
