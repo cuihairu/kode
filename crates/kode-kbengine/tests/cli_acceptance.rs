@@ -243,9 +243,16 @@ fn schema_diff_self_is_compatible_and_drift_is_flagged() {
     let _ = std::fs::remove_dir_all(&mutated);
     copy_dir_recursive(&demo_assets(), &mutated);
     let def_dir = mutated.join("scripts/entity_defs");
-    let mut patched = false;
+    let mut patched = 0usize;
     let mut entries: Vec<PathBuf> = Vec::new();
     collect_files(&def_dir, &mut entries);
+    // Sort before walking: read_dir order is filesystem-dependent, so a
+    // corpus reshuffle (the module split) must not decide which file the
+    // patch lands in. Patch every UINT8 wire type so at least one
+    // persistent property drifts; cell-only properties (e.g. Monster
+    // aiState) are invisible to the DB schema face, so patching only the
+    // first hit can honestly produce a compatible diff.
+    entries.sort();
     for f in entries {
         let text = match std::fs::read_to_string(&f) {
             Ok(t) => t,
@@ -255,12 +262,11 @@ fn schema_diff_self_is_compatible_and_drift_is_flagged() {
             let patched_text = text.replace("<Type> UINT8 </Type>", "<Type> UINT64 </Type>");
             if patched_text != text {
                 std::fs::write(&f, patched_text).unwrap();
-                patched = true;
-                break;
+                patched += 1;
             }
         }
     }
-    assert!(patched, "expected a UINT8 property in fixture .def files");
+    assert!(patched > 0, "expected UINT8 properties in fixture .def files");
     run_cli(&[
         "schema",
         "build",
