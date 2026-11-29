@@ -295,11 +295,29 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_mailDrillFired", False):
 			self._mailDrillFired = True
 			self.base.reqMailDrill()
+		if self.base is not None and not getattr(self, "_containerDrillFired", False):
+			self._containerDrillFired = True
+			self.base.reqContainerDrill()
 
 	def onMailResult(self, op, mailDbid, ok, reason):
 		"""Mailbox settlement push (DEMO-GAME-037, MailUser.def): sent /
 		claimed / deleted receipts and honest DENY reasons."""
 		msg = (f"bots Avatar[{self.id}] MAIL RESULT op={op} dbid={mailDbid} "
+			f"ok={ok} reason={reason}")
+		evidenceLog(msg)
+
+	def onContainerOpened(self, tier, capacity, slots, summary):
+		"""Container open push (DEMO-GAME-038, ContainerKeeper.def): the
+		bots anchors read the tier, slot count and summary straight off
+		this receipt (open/replay faces)."""
+		msg = (f"bots Avatar[{self.id}] CONTAINER OPENED tier={tier} "
+			f"capacity={capacity} slots={slots} [{summary}]")
+		evidenceLog(msg)
+
+	def onContainerResult(self, op, tier, ok, reason):
+		"""Container settlement push (DEMO-GAME-038, ContainerKeeper.def):
+		opened / stored / taken receipts and honest DENY reasons."""
+		msg = (f"bots Avatar[{self.id}] CONTAINER RESULT op={op} tier={tier} "
 			f"ok={ok} reason={reason}")
 		evidenceLog(msg)
 

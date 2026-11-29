@@ -164,6 +164,28 @@ def merge_stack(stacks, item_id, count, capacity):
     return (result, added)
 
 
+def take_stacks(stacks, item_id, count):
+    """Remove up to count of item_id from a stack list; returns (stacks,
+    removed).
+
+    The inverse of merge_stack (DEMO-GAME-038 container store channel):
+    fills from the first matching stack onward, empty stacks disappear,
+    later slots are kept as-is once the ask is covered."""
+    removed = 0
+    result = []
+    for slot in stacks:
+        have = slot.get("itemId")
+        if have == item_id and removed < count:
+            take = min(count - removed, slot.get("count", 0))
+            left = slot.get("count", 0) - take
+            removed += take
+            if left > 0:
+                result.append({"itemId": item_id, "count": left})
+        else:
+            result.append(dict(slot))
+    return (result, removed)
+
+
 # ---- Equip rules ----
 
 EQUIP_SLOTS = ("weapon", "armor", "accessory")

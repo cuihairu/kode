@@ -1,0 +1,105 @@
+<root>
+	<!-- Container module face (DEMO-GAME-038): the three container tiers
+	     (StorageBag / SpatialRing / StorageSpace, def Parent=Item) hang
+	     off the avatar's container bar (containerBar, dbids). Store takes
+	     stacks out of the live cell bag first (the bag flags are
+	     CELL_PUBLIC, 023 ruling: the base side has no descriptor), the
+	     cell reports back, and the base settles the container row +
+	     writeToDB. Take grants back through the same bag channel.
+	     Split out of Avatar.def by the module split; merged back by the
+	     engine (entitydef.cpp loadInterfaces). -->
+	<ClientMethods>
+		<!-- Open receipt: tier, capacity in slots, live slot count, and a
+		     compact "slot:itemId x count" summary for the bots anchors. -->
+		<onContainerOpened>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+		</onContainerOpened>
+		<!-- Settlement receipt: op (1=opened 2=stored 3=taken 4=denied),
+		     tier, ok, deny reason ("unknown-tier" / "bad-item" /
+		     "bad-count" / "capacity-full" / "bad-slot" / "not-enough" /
+		     "no-container" / "no-bag" / "no-cell"). -->
+		<onContainerResult>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+		</onContainerResult>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Open/list: resolve (or lazily create) the tier's container and
+		     push its contents summary. -->
+		<reqContainerOpen>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+		</reqContainerOpen>
+		<reqContainerList>
+			<Exposed> true </Exposed>
+		</reqContainerList>
+		<!-- Store: the base gates the container side first (capacity,
+		     merge preview), then the cell face takes the stacks out of
+		     the live bag; onBagItemsTaken settles the row. -->
+		<reqContainerPut>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</reqContainerPut>
+		<!-- Take: the base gates the container contents, the cell grants
+		     into the real bag (Inventory.addItem, the monster-drop
+		     channel); onContainerItemsGranted then removes the stack
+		     from the row. -->
+		<reqContainerTake>
+			<Exposed> true </Exposed>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT16 </Arg>
+		</reqContainerTake>
+		<!-- Acceptance drill (bots trigger, one-shot per session from the
+		     login-pull window, 037 ruling): acquire all three tiers ->
+		     store/take round trip -> capacity cap difference anchor
+		     (ring total deny vs bag pass-through) -> durable space stack
+		     replays on the next boot. -->
+		<reqContainerDrill>
+			<Exposed> true </Exposed>
+		</reqContainerDrill>
+		<!-- Cell settlement hooks (cell -> base). -->
+		<onBagItemsTaken>
+			<Arg> STRING </Arg>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</onBagItemsTaken>
+		<onContainerItemsGranted>
+			<Arg> STRING </Arg>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</onContainerItemsGranted>
+	</BaseMethods>
+
+	<CellMethods>
+		<!-- Base -> cell: remove stacks from the live bag for a store op
+		     (denies "no-bag" when the bag cannot cover the request). -->
+		<containerTakeFromBag>
+			<Arg> STRING </Arg>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</containerTakeFromBag>
+		<!-- Base -> cell grant (take op): back into the real bag. -->
+		<containerGrantItems>
+			<Arg> STRING </Arg>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</containerGrantItems>
+		<!-- Base -> cell drill seed: the acceptance drill funds its own
+		     store legs through the same live-bag addItem channel the
+		     monster-drop/quest economy uses (bots have no kills on a
+		     fresh boot). -->
+		<containerSeedItems>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</containerSeedItems>
+	</CellMethods>
+</root>

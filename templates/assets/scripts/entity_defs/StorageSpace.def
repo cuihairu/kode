@@ -1,0 +1,22 @@
+<root>
+	<!-- StorageSpace (DEMO-GAME-038): container tier "space", 40 slots --
+	     the large tier. Same shape as StorageBag (Parent=Item, capacity
+	     + contents ARRAY<ITEM_INFO>); persists to tbl_StorageSpace +
+	     tbl_StorageSpace_contents child rows. The drill leaves a durable
+	     stack here so the next boot's reopen proves the restart replay. -->
+	<Parent> Item </Parent>
+
+	<Properties>
+		<capacity>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 40 </Default>
+			<Persistent> true </Persistent>
+		</capacity>
+		<contents>
+			<Type> ARRAY <of> ITEM_INFO </of> </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</contents>
+	</Properties>
+</root>

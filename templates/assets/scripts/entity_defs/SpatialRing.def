@@ -1,0 +1,22 @@
+<root>
+	<!-- SpatialRing (DEMO-GAME-038): container tier "ring", 4 slots --
+	     the small tier, the drill's capacity-deny anchor. Same shape as
+	     StorageBag (Parent=Item, capacity + contents ARRAY<ITEM_INFO>);
+	     persists to tbl_SpatialRing + tbl_SpatialRing_contents child
+	     rows. -->
+	<Parent> Item </Parent>
+
+	<Properties>
+		<capacity>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 4 </Default>
+			<Persistent> true </Persistent>
+		</capacity>
+		<contents>
+			<Type> ARRAY <of> ITEM_INFO </of> </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</contents>
+	</Properties>
+</root>

@@ -36,3 +36,18 @@ class Inventory(KBEngine.EntityComponent):
 		evidenceLog(msg)
 		self.onItemGained({"itemId": itemId, "count": added})
 		return added
+
+	def takeItem(self, itemId, count):
+		"""Cell method (Avatar.def component surface, DEMO-GAME-038):
+		Remove up to count of itemId from the bag (the container store
+		channel, the inverse of addItem). Returns the removed count; the
+		Avatar cell face reports the settlement back to the base."""
+		merged, removed = cultivation.take_stacks(list(self.items), itemId, count)
+		if removed <= 0:
+			return 0
+		self.items = merged
+		msg = "Inventory takeItem itemId=%i asked=%i removed=%i slots=%i" % (
+			itemId, count, removed, len(self.items),
+		)
+		evidenceLog(msg)
+		return removed

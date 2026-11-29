@@ -1,0 +1,25 @@
+<root>
+	<!-- StorageBag (DEMO-GAME-038): container tier "bag", 12 slots.
+	     Parent=Item: a container IS an item with storage capacity ("a
+	     bag is an item with space"). Contents is the nested
+	     ARRAY<ITEM_INFO> face -- one tbl_StorageBag row plus one
+	     tbl_StorageBag_contents child row per stack, persisted by the
+	     engine writeToDB face (shouldAutoLoad restores the row at
+	     boot). Store/take ride the cell bag channel; the rules live in
+	     common/containers.py. -->
+	<Parent> Item </Parent>
+
+	<Properties>
+		<capacity>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 12 </Default>
+			<Persistent> true </Persistent>
+		</capacity>
+		<contents>
+			<Type> ARRAY <of> ITEM_INFO </of> </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</contents>
+	</Properties>
+</root>

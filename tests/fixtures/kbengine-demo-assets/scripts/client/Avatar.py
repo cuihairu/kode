@@ -161,6 +161,16 @@ class Avatar(object):
 		claimed / deleted receipts and honest DENY reasons."""
 		print(f"Avatar.onMailResult: op={op} dbid={mailDbid} ok={ok} reason={reason}")
 
+	def onContainerOpened(self, tier, capacity, slots, summary):
+		"""Container open push (DEMO-GAME-038, ContainerKeeper.def): tier
+		capacity + live slot count + compact per-slot summary."""
+		print(f"Avatar.onContainerOpened: tier={tier} capacity={capacity} slots={slots} [{summary}]")
+
+	def onContainerResult(self, op, tier, ok, reason):
+		"""Container settlement push (DEMO-GAME-038, ContainerKeeper.def):
+		opened / stored / taken receipts and honest DENY reasons."""
+		print(f"Avatar.onContainerResult: op={op} tier={tier} ok={ok} reason={reason}")
+
 	def onSeizeResult(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs

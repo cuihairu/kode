@@ -18,6 +18,13 @@ from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
 import npcs
 import arena
 import mail
+import containers
+from containers import (
+	CONTAINER_OP_OPENED, CONTAINER_OP_STORED, CONTAINER_OP_TAKEN,
+)
+from containers import DRILL_POLL_SECS as CONTAINER_DRILL_POLL_SECS
+from containers import DRILL_TRIES as CONTAINER_DRILL_TRIES
+from containers import DRILL_SEED_COUNT as CONTAINER_DRILL_SEED_COUNT
 from mail import DRILL_MAIL_POLL_SECS, DRILL_MAIL_TRIES
 from mail import MAIL_OP_SENT, MAIL_OP_CLAIMED, MAIL_OP_DELETED
 from Spaces import spaceByIndex
@@ -29,6 +36,7 @@ TIMER_RANK_DRILL = 4
 TIMER_QUEST_DRILL = 5
 TIMER_NPC_DRILL = 6
 TIMER_MAIL_DRILL = 7
+TIMER_CONTAINER_DRILL = 8
 
 # The bots drill takes the sect leg from the board; the leader posts this
 # catalog definition first (see _runQuestDrill).
@@ -152,6 +160,8 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_MAIL_DRILL:
 			self._mailDrillPoll()
+		if userArg == TIMER_CONTAINER_DRILL:
+			self._containerDrillStep()
 			return
 		if userArg != TIMER_RESPAWN:
 			return
@@ -1277,6 +1287,441 @@ class Avatar(KBEngine.Proxy):
 	def _mailDrillPoll(self):
 		"""TIMER_MAIL_DRILL: one more staged tick."""
 		self._mailDrillStep()
+
+	# ------------------------------------------------------------------
+	# Containers (DEMO-GAME-038, ContainerKeeper.def): three item-family
+	# tiers hang off the container bar (containerBar dbids, Avatar.def).
+	# The base gates the container side over the shared rules
+	# (common/containers.py), the cell leg moves the stacks between the
+	# live bag and the container row (the bag flags are CELL_PUBLIC,
+	# 023 ruling: the base side has no descriptor), and every settlement
+	# writeToDBs the row (shouldAutoLoad restores it at boot -- the
+	# restart replay face).
+	# ------------------------------------------------------------------
+
+	def _findContainer(self, tier):
+		"""Live scan for the tier's container row (the same shape the
+		034 task roster uses: EntityAutoLoader-restored entities carry
+		className + ownerDbid)."""
+		entityName = containers.TIER_ENTITY.get(tier, "")
+		if not entityName:
+			return None
+		for e in KBEngine.entities.values():
+			if (getattr(e, "className", "") == entityName
+					and e.ownerDbid == self.databaseID):
+				return e
+		return None
+
+	def _ensureContainer(self, tier, callback):
+		"""Resolve the tier's container row, creating it on first use:
+		createEntityLocally -> writeToDB(onSaved, 1) registers the
+		shouldAutoLoad row AND backfills databaseID in the callback (028
+		ruling: dbid comes back with the write callback); the bar keeps
+		the dbid so the next boot resolves the same row."""
+		box = self._findContainer(tier)
+		if box is not None:
+			callback(box)
+			return
+		if tier not in containers.TIER_ENTITY:
+			callback(None)
+			return
+		box = KBEngine.createEntityLocally(containers.TIER_ENTITY[tier], {
+			"ownerDbid": self.databaseID,
+			"capacity": containers.tier_capacity(tier),
+			"contents": [],
+		})
+		if box is None:
+			ERROR_MSG(f"Avatar[{self.id}]._ensureContainer: create failed tier={tier}")
+			callback(None)
+			return
+
+		def onSaved(success, saved):
+			if not success:
+				ERROR_MSG(f"Avatar[{self.id}]._ensureContainer: writeToDB failed tier={tier}")
+				callback(None)
+				return
+			self._syncContainerBar()
+			msg = (f"Avatar[{self.id}] CONTAINER NEW tier={tier} "
+				f"dbid={saved.databaseID} capacity={saved.capacity}")
+			evidenceLog(msg)
+			if getattr(self, "_containerDrillStarted", False) and not self._containerDrillDone:
+				self._containerNewCount += 1
+			callback(saved)
+		box.writeToDB(onSaved, 1)
+
+	def _syncContainerBar(self):
+		"""Rebuild the bar from the live container rows (the ownership
+		resolution truth is the ownerDbid+className scan, not the bar).
+		Rebuilt at every onSaved: the three near-simultaneous create
+		callbacks cannot race a read-modify-write append (038 live
+		finding: last-write-wins collapsed the bar to one element).
+		Duplicate dbids are kept on purpose -- each tier table numbers
+		its own rows, so ring/bag/space of one avatar can share a numeric
+		dbid and the bar lists one entry per owned tier."""
+		dbids = []
+		for tier in containers.CONTAINER_TIERS:
+			box = self._findContainer(tier)
+			if box is not None and box.databaseID:
+				dbids.append(box.databaseID)
+		if list(self.containerBar) != dbids:
+			self.containerBar = dbids
+
+	def _containerDeny(self, op, tier, reason):
+		"""One deny path: evidence line + client receipt + the drill's
+		last-reason tracker."""
+		self._containerLastDeny = (op, tier, reason)
+		msg = (f"Avatar[{self.id}] CONTAINER DENY op={op} tier={tier} "
+			f"reason={reason}")
+		evidenceLog(msg)
+		if self.client is not None:
+			self.client.onContainerResult(op, tier, 0, reason)
+
+	def _containerSeed(self):
+		"""Fund the drill's store legs once (idempotent): cell side adds
+		the stacks to the real bag through the addItem channel. Retried
+		from the store stages while the cell has not settled yet."""
+		if getattr(self, "_containerSeeded", False):
+			return True
+		if getattr(self, "cell", None) is None:
+			return False
+		self._containerSeeded = True
+		self.cell.containerSeedItems(DEMO_DROP_ITEM_ID, CONTAINER_DRILL_SEED_COUNT)
+		return True
+
+	def _containerSummary(self, box):
+		"""Compact per-slot summary for the open push (and the drill
+		evidence): "0:itemId x count" per slot."""
+		return ", ".join(
+			f"{i}:{s.get('itemId')} x{s.get('count')}"
+			for i, s in enumerate(box.contents))
+
+	def reqContainerList(self):
+		"""Exposed. (ContainerKeeper.def) Summarize the bar: one receipt
+		per owned tier container (missing tiers report none honestly)."""
+		for tier in containers.CONTAINER_TIERS:
+			box = self._findContainer(tier)
+			if box is None:
+				self._containerDeny(CONTAINER_OP_OPENED, tier, "no-container")
+				continue
+			msg = (f"Avatar[{self.id}] CONTAINER BAR tier={tier} "
+				f"dbid={box.databaseID} slots={len(box.contents)}/{box.capacity} "
+				f"[{self._containerSummary(box)}]")
+			evidenceLog(msg)
+			if self.client is not None:
+				self.client.onContainerOpened(
+					tier, box.capacity, len(box.contents),
+					self._containerSummary(box))
+
+	def reqContainerOpen(self, tier):
+		"""Exposed. (ContainerKeeper.def) Open a tier container: resolve
+		(or lazily create) the row and push its contents summary."""
+		self._ensureContainer(tier, lambda box: self._pushContainerOpen(tier, box))
+
+	def _pushContainerOpen(self, tier, box):
+		if box is None:
+			self._containerDeny(CONTAINER_OP_OPENED, tier, "unknown-tier")
+			return
+		msg = (f"Avatar[{self.id}] CONTAINER OPEN tier={tier} "
+			f"dbid={box.databaseID} capacity={box.capacity} "
+			f"slots={len(box.contents)}/{box.capacity} "
+			f"[{self._containerSummary(box)}]")
+		evidenceLog(msg)
+		if (tier == "space" and getattr(self, "_containerDrillStarted", False)
+				and not self._containerDrillDone
+				and self._containerDrillStage == "replay"):
+			# the drill's replay snapshot: slots seen BEFORE this
+			# session's put (autoload restored them from the row)
+			self._containerReplaySlots = len(box.contents)
+		if self.client is not None:
+			self.client.onContainerOpened(
+				tier, box.capacity, len(box.contents),
+				self._containerSummary(box))
+
+	def reqContainerPut(self, tier, itemId, count):
+		"""Exposed. (ContainerKeeper.def) Store bag stacks into a tier
+		container. The base gates the container side first (can_store:
+		unknown-tier / bad-item / bad-count / capacity-full), then the
+		cell leg takes the stacks out of the live bag -- the gate runs
+		BEFORE the bag touch so a container-side deny never has to give
+		stacks back."""
+		box = self._findContainer(tier)
+		if box is None:
+			self._containerDeny(CONTAINER_OP_STORED, tier, "no-container")
+			return
+		ok, reason = containers.can_store(tier, list(box.contents), itemId, count)
+		if not ok:
+			self._containerDeny(CONTAINER_OP_STORED, tier, reason)
+			return
+		if getattr(self, "cell", None) is None:
+			self._containerDeny(CONTAINER_OP_STORED, tier, "no-cell")
+			return
+		self.cell.containerTakeFromBag(tier, itemId, count)
+
+	def onBagItemsTaken(self, tier, itemId, count):
+		"""(ContainerKeeper.def BaseMethods) Cell settlement after the bag
+		take: count=0 marks the no-bag deny (nothing left the bag);
+		otherwise merge into the row and writeToDB it."""
+		if count <= 0:
+			self._containerDeny(CONTAINER_OP_STORED, tier, "no-bag")
+			return
+		box = self._findContainer(tier)
+		if box is None:
+			self._containerDeny(CONTAINER_OP_STORED, tier, "no-container")
+			return
+		box.contents = containers.store_merge(
+			tier, list(box.contents), itemId, count)
+
+		def onSaved(success, saved):
+			if not success:
+				ERROR_MSG(f"Avatar[{self.id}].onBagItemsTaken: writeToDB failed tier={tier}")
+				return
+			msg = (f"Avatar[{self.id}] CONTAINER STORED tier={tier} "
+				f"itemId={itemId} count={count} "
+				f"slots={len(saved.contents)}/{saved.capacity} "
+				f"dbid={saved.databaseID}")
+			evidenceLog(msg)
+			if getattr(self, "_containerDrillStarted", False) and not self._containerDrillDone:
+				self._containerStoredCount += 1
+			if self.client is not None:
+				self.client.onContainerResult(CONTAINER_OP_STORED, tier, 1, "")
+		box.writeToDB(onSaved, 1)
+
+	def reqContainerTake(self, tier, slot, count):
+		"""Exposed. (ContainerKeeper.def) Take stacks back out of a tier
+		container. The base gates the contents face (can_take), then the
+		grant rides the real cell bag (Inventory.addItem, the monster-
+		drop channel); onContainerItemsGranted removes the stack from
+		the row afterwards."""
+		box = self._findContainer(tier)
+		if box is None:
+			self._containerDeny(CONTAINER_OP_TAKEN, tier, "no-container")
+			return
+		ok, reason = containers.can_take(tier, list(box.contents), slot, count)
+		if not ok:
+			self._containerDeny(CONTAINER_OP_TAKEN, tier, reason)
+			return
+		if getattr(self, "cell", None) is None:
+			self._containerDeny(CONTAINER_OP_TAKEN, tier, "no-cell")
+			return
+		stack = box.contents[slot]
+		self.cell.containerGrantItems(tier, stack.get("itemId", 0), count)
+
+	def onContainerItemsGranted(self, tier, itemId, count):
+		"""(ContainerKeeper.def BaseMethods) Cell settlement after the bag
+		grant: find the slot that covered the take, split it off the row,
+		writeToDB it."""
+		box = self._findContainer(tier)
+		if box is None:
+			self._containerDeny(CONTAINER_OP_TAKEN, tier, "no-container")
+			return
+		slot = next((i for i, s in enumerate(box.contents)
+			if s.get("itemId") == itemId and s.get("count", 0) >= count), None)
+		if slot is None:
+			self._containerDeny(CONTAINER_OP_TAKEN, tier, "not-enough")
+			return
+		box.contents, removed = containers.take_split(box.contents, slot, count)
+
+		def onSaved(success, saved):
+			if not success:
+				ERROR_MSG(f"Avatar[{self.id}].onContainerItemsGranted: writeToDB failed tier={tier}")
+				return
+			msg = (f"Avatar[{self.id}] CONTAINER TAKEN tier={tier} "
+				f"itemId={itemId} count={removed} "
+				f"slots={len(saved.contents)}/{saved.capacity} "
+				f"dbid={saved.databaseID}")
+			evidenceLog(msg)
+			if getattr(self, "_containerDrillStarted", False) and not self._containerDrillDone:
+				self._containerTakenCount += 1
+			if self.client is not None:
+				self.client.onContainerResult(CONTAINER_OP_TAKEN, tier, 1, "")
+		box.writeToDB(onSaved, 1)
+
+	def reqContainerDrill(self):
+		"""
+		Exposed. (ContainerKeeper.def) Container acceptance drill (bots
+		trigger, one-shot per session from the login-pull window, 037
+		ruling): acquire all three tiers -> capacity cap difference
+		anchor (a count over the ring total denies bad-count at the base
+		gate while the same count passes the bag gate to the honest
+		no-bag cell deny) -> store/take round trip on the ring -> open
+		the space for the restart replay (the stack stored last session
+		must be there before this session's put).
+		A finished run stays closed; a GAVE UP run restarts on the next
+		trigger.
+		"""
+		if getattr(self, "_containerDrillStarted", False):
+			if not getattr(self, "_containerDrillDone", False):
+				return  # still in flight
+			if not getattr(self, "_containerDrillGaveUp", False):
+				return  # completed run stays closed
+			msg = f"Avatar[{self.id}] CONTAINER DRILL RETRY (after gave up)"
+			evidenceLog(msg)
+		self._containerDrillStarted = True
+		self._containerDrillDone = False
+		self._containerDrillGaveUp = False
+		self._containerDrillTries = 0
+		self._containerDrillStage = "ensure"
+		self._containerEnsured = 0
+		self._containerEnsuredFired = False
+		self._containerNewCount = 0
+		self._containerStoredCount = 0
+		self._containerTakenCount = 0
+		self._containerLastDeny = None
+		self._containerSeeded = False
+		self._containerRingCapAnchored = False
+		self._containerBagCapProbed = False
+		self._containerReplaySlots = -1
+		msg = f"Avatar[{self.id}] CONTAINER DRILL START self={self.name}"
+		evidenceLog(msg)
+		self._containerDrillStep()
+
+	def _containerDrillStep(self):
+		"""Poll tick + async receipt advance: walk the staged legs,
+		re-arm the timer while a leg is still in flight, honest GAVE UP
+		after the tries run out."""
+		if not getattr(self, "_containerDrillStarted", False) or self._containerDrillDone:
+			return
+		advanced = False
+		stage = self._containerDrillStage
+		if stage == "ensure" and not self._containerEnsuredFired:
+			# fire each tier's ensure ONCE: first session creates the rows
+			# (CONTAINER NEW receipts), later sessions resolve the
+			# autoload-restored rows without one -- so the drill counts
+			# resolve callbacks, not creations
+			self._containerEnsuredFired = True
+
+			def counted(box):
+				if box is not None:
+					self._containerEnsured += 1
+			self._ensureContainer("ring", counted)
+			self._ensureContainer("bag", counted)
+			self._ensureContainer("space", counted)
+			advanced = True
+		elif stage == "ensure" and self._containerEnsured >= 3:
+			# all three tiers resolved; the bar has their dbids
+			self._containerDrillStage = "ringcap"
+			msg = (f"Avatar[{self.id}] CONTAINER DRILL bar ready "
+				f"dbids={list(self.containerBar)}")
+			evidenceLog(msg)
+			# fund the store legs through the real bag channel (bots have
+			# no kills on a fresh boot; the mail claim grants only one
+			# stack and the space put alone asks for two)
+			self._containerSeed()
+			# capacity cap difference anchor, ring side: one count over
+			# the ring total (4 slots x STACK_MAX) must die at the base
+			# gate with bad-count -- before the bag is ever touched
+			over = containers.tier_capacity("ring") * 99 + 1
+			self.reqContainerPut("ring", DEMO_DROP_ITEM_ID, over)
+			advanced = True
+		elif stage == "ringcap" and not self._containerRingCapAnchored:
+			# ring side of the cap anchor: the over-total put must die at
+			# the base gate with bad-count (before the bag is ever touched)
+			deny = self._containerLastDeny
+			self._containerLastDeny = None
+			if deny and deny[0] == CONTAINER_OP_STORED and deny[1] == "ring" \
+					and deny[2] == "bad-count":
+				self._containerRingCapAnchored = True
+				msg = (f"Avatar[{self.id}] CONTAINER DRILL ring cap deny "
+					f"anchored (bad-count over ring total)")
+				evidenceLog(msg)
+				# the same count through the bag gate: it must pass the
+				# base gate (bag total is 12 x STACK_MAX) and land the
+				# honest no-bag cell deny -- proving the caps differ
+				# without needing a rich bag
+				over = containers.tier_capacity("ring") * 99 + 1
+				self.reqContainerPut("bag", DEMO_DROP_ITEM_ID, over)
+				advanced = True
+			else:
+				# probe still in flight or an unexpected deny (e.g.
+				# no-cell while the avatar is still settling): re-probe
+				over = containers.tier_capacity("ring") * 99 + 1
+				self.reqContainerPut("ring", DEMO_DROP_ITEM_ID, over)
+				advanced = True
+		elif stage == "ringcap" and self._containerRingCapAnchored:
+			# bag side of the cap anchor: the deny must come back with
+			# tier=bag (the base gate PASSED the same count) and the
+			# honest no-bag cell deny
+			deny = self._containerLastDeny
+			if deny and deny[0] == CONTAINER_OP_STORED and deny[1] == "bag":
+				self._containerLastDeny = None
+				self._containerBagCapProbed = True
+				msg = (f"Avatar[{self.id}] CONTAINER DRILL bag cap probe "
+					f"deny={deny[2]} (bag gate passed the base face)")
+				evidenceLog(msg)
+				self._containerDrillStage = "replay"
+				# the restart replay face: open the space BEFORE this
+				# session's put -- the stack stored last session must
+				# already be there (session one honestly replays empty)
+				self.reqContainerOpen("space")
+				advanced = True
+			else:
+				# the probe is still in flight (the cell leg has not
+				# answered yet): re-arm the poll
+				advanced = False
+		elif stage == "replay" and self._containerReplaySlots >= 0:
+			replayed = self._containerReplaySlots
+			msg = (f"Avatar[{self.id}] CONTAINER DRILL space replay "
+				f"slots={replayed} (rows from previous boots)"
+				if replayed > 0 else
+				f"Avatar[{self.id}] CONTAINER DRILL space replay "
+				"slots=0 (first boot: nothing to replay yet)")
+			evidenceLog(msg)
+			self._containerDrillStage = "space"
+			self.reqContainerPut("space", DEMO_DROP_ITEM_ID, 2)
+			advanced = True
+		elif stage == "space" and self._containerStoredCount >= 1:
+			self._containerStoredCount = 0
+			self._containerDrillStage = "ringstore"
+			self.reqContainerPut("ring", DEMO_DROP_ITEM_ID, 1)
+			advanced = True
+		elif stage == "space" and not self._containerSeeded:
+			# the bar-ready seed found no cell yet: retry here and re-fire
+			# the put (the first one died on the empty-bag deny)
+			if self._containerSeed():
+				self.reqContainerPut("space", DEMO_DROP_ITEM_ID, 2)
+				advanced = True
+		elif stage == "ringstore" and self._containerStoredCount >= 1:
+			self._containerDrillStage = "ringtake"
+			self.reqContainerTake("ring", 0, 1)
+			advanced = True
+		elif stage == "ringtake" and self._containerTakenCount >= 1:
+			self._containerDrillStage = "verify"
+			self.reqContainerOpen("ring")
+			advanced = True
+		elif stage == "verify":
+			box = self._findContainer("ring")
+			if box is not None and len(box.contents) == 0:
+				space = self._findContainer("space")
+				msg = (f"Avatar[{self.id}] CONTAINER DRILL DONE "
+					f"ring cap={containers.tier_capacity('ring')} "
+					f"bag cap={containers.tier_capacity('bag')} "
+					f"space cap={containers.tier_capacity('space')} "
+					f"ring empty after round trip "
+					f"(space holds: "
+					f"{self._containerSummary(space) if space else '?'})")
+				evidenceLog(msg)
+				self._containerDrillDone = True
+				return
+			# the open push may lag one tick: reopen
+			self.reqContainerOpen("ring")
+			advanced = True
+		# every tick re-arms while the drill is unfinished: an advancing
+		# leg still needs the next tick to observe its receipt (the first
+		# tick is the START call itself, so the arm must happen here too)
+		self._containerDrillTries += 1
+		if self._containerDrillTries <= CONTAINER_DRILL_TRIES:
+			self.addTimer(CONTAINER_DRILL_POLL_SECS, 0, TIMER_CONTAINER_DRILL)
+			return
+		self._containerDrillDone = True
+		self._containerDrillGaveUp = True
+		msg = (f"Avatar[{self.id}] CONTAINER DRILL GAVE UP "
+			f"stage={self._containerDrillStage} "
+			f"lastDeny={self._containerLastDeny}")
+		evidenceLog(msg)
+
+	def _containerDrillPoll(self):
+		"""TIMER_CONTAINER_DRILL: one more staged tick."""
+		self._containerDrillStep()
 
 	def reqArenaEnter(self):
 		"""

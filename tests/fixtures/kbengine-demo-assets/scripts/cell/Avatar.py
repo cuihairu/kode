@@ -433,3 +433,47 @@ class Avatar(KBEngine.Entity):
 			f"items={[(i['itemId'], i['count']) for i in attachments]}")
 		evidenceLog(msg)
 		self.base.onMailItemsGranted(mailDbid)
+
+	def containerTakeFromBag(self, tier, itemId, count):
+		"""Avatar cell Cell face (ContainerKeeper.def, DEMO-GAME-038): the
+		base store face already gated the container side (capacity); this
+		leg takes the stacks out of the live bag (Inventory.takeItem, the
+		store counterpart of addItem). Partial coverage is refused -- put
+		nothing, take nothing -- and the count=0 settlement marks the
+		no-bag deny base-side."""
+		removed = self.bag.takeItem(itemId, count)
+		if removed < count:
+			if removed > 0:
+				self.bag.addItem(itemId, removed)
+			msg = (f"Avatar[{self.id}] CONTAINER PUT DENY tier={tier} "
+				f"itemId={itemId} asked={count} bag-has={removed} "
+				f"reason=no-bag")
+			evidenceLog(msg)
+			self.base.onBagItemsTaken(tier, itemId, 0)
+			return
+		msg = (f"Avatar[{self.id}] CONTAINER BAG TAKE tier={tier} "
+			f"itemId={itemId} count={count}")
+		evidenceLog(msg)
+		self.base.onBagItemsTaken(tier, itemId, count)
+
+	def containerGrantItems(self, tier, itemId, count):
+		"""Avatar cell Cell face (ContainerKeeper.def, DEMO-GAME-038): the
+		base take face hands the stack over; it goes back into the real
+		bag (Inventory.addItem, the monster-drop channel), then the
+		settlement hook removes it from the container row base-side."""
+		self.bag.addItem(itemId, count)
+		msg = (f"Avatar[{self.id}] CONTAINER GRANT tier={tier} "
+			f"itemId={itemId} count={count}")
+		evidenceLog(msg)
+		self.base.onContainerItemsGranted(tier, itemId, count)
+
+	def containerSeedItems(self, itemId, count):
+		"""Avatar cell Cell face (ContainerKeeper.def, DEMO-GAME-038 drill
+		seed): the acceptance drill funds its own store legs through the
+		same live-bag addItem channel the monster-drop/quest economy uses
+		(bots have no kills on a fresh boot, and the mail claim grants
+		only one stack -- the space put alone asks for two)."""
+		self.bag.addItem(itemId, count)
+		msg = (f"Avatar[{self.id}] CONTAINER SEED itemId={itemId} "
+			f"count={count} slots={len(self.bag.items)}")
+		evidenceLog(msg)

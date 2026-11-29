@@ -51,6 +51,14 @@
 	     destroys keeping the row; recipients act on rows via
 	     executeRawDatabaseCommand). -->
 	<Mail hasBase="true"></Mail>
+	<!-- StorageBag / SpatialRing / StorageSpace (DEMO-GAME-038):
+	     container tiers, each an item-family entity (def Parent=Item)
+	     with capacity + contents ARRAY<ITEM_INFO>. The avatar container
+	     bar holds their dbids; rows persist via writeToDB
+	     (shouldAutoLoad) and restore at boot. -->
+	<StorageBag hasBase="true"></StorageBag>
+	<SpatialRing hasBase="true"></SpatialRing>
+	<StorageSpace hasBase="true"></StorageSpace>
 	<Trade hasBase="true"></Trade>
 	<Mall hasBase="true"></Mall>
 	<Party hasBase="true"></Party>
