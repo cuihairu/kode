@@ -152,6 +152,12 @@ class Avatar(KBEngine.Entity):
 			# already in a sect, the broadcast reaches every member client.
 			if self.base is not None:
 				self.base.reqSectChat("sect-demo is open, fellow cultivators")
+		elif self.realmUpCount == 3 and getattr(self, "sectId", 0):
+			# DEMO-GAME-033 rank drill: every bot asks, the founder's one-shot
+			# runs the canned promote/dept/demote/kick/invite sequence over the
+			# real roster; non-leaders get the DENY evidence line instead.
+			if self.base is not None:
+				self.base.reqSectRankDrill()
 
 	def onFormationPlaced(self, kind, formationId):
 		"""

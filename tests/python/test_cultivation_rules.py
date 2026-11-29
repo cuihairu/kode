@@ -254,5 +254,103 @@ class DemoConstsTests(unittest.TestCase):
         self.assertGreater(self.DC.SECT_DONATE_EXP_RATIO, 0)
 
 
+class SectRankTests(unittest.TestCase):
+    """DEMO-GAME-033: rank ladder + permission matrix + departments."""
+
+    def test_ladder_order(self):
+        self.assertEqual(XX.RANK_LEADER, 0)
+        self.assertEqual(XX.RANK_ELDER, 1)
+        self.assertEqual(XX.RANK_INNER, 2)
+        self.assertEqual(XX.RANK_OUTER, 3)
+        self.assertEqual(XX.RANK_PROBATION, 4)
+        self.assertEqual(len(XX.RANK_NAMES), 5)
+
+    def test_normalize_rank(self):
+        self.assertEqual(XX.normalize_rank(XX.RANK_ELDER), XX.RANK_ELDER)
+        # Unknown values fall to the ladder bottom (safest).
+        self.assertEqual(XX.normalize_rank(99), XX.RANK_PROBATION)
+        self.assertEqual(XX.normalize_rank(-1), XX.RANK_PROBATION)
+
+    def test_normalize_dept(self):
+        self.assertEqual(XX.normalize_dept(XX.DEPT_COMBAT), XX.DEPT_COMBAT)
+        self.assertEqual(XX.normalize_dept(99), XX.DEPT_NONE)
+
+    def test_permission_matrix(self):
+        # Leader holds all five permissions.
+        for perm in (XX.PERM_INVITE, XX.PERM_KICK, XX.PERM_PROMOTE,
+                     XX.PERM_ASSIGN_QUEST, XX.PERM_OPEN_MAP):
+            self.assertTrue(XX.sect_has_permission(XX.RANK_LEADER, perm))
+        # Elder: everything but promote.
+        self.assertTrue(XX.sect_has_permission(XX.RANK_ELDER, XX.PERM_INVITE))
+        self.assertTrue(XX.sect_has_permission(XX.RANK_ELDER, XX.PERM_KICK))
+        self.assertTrue(XX.sect_has_permission(XX.RANK_ELDER, XX.PERM_ASSIGN_QUEST))
+        self.assertTrue(XX.sect_has_permission(XX.RANK_ELDER, XX.PERM_OPEN_MAP))
+        self.assertFalse(XX.sect_has_permission(XX.RANK_ELDER, XX.PERM_PROMOTE))
+        # Inner may invite, outer/probation may not.
+        self.assertTrue(XX.sect_has_permission(XX.RANK_INNER, XX.PERM_INVITE))
+        self.assertFalse(XX.sect_has_permission(XX.RANK_OUTER, XX.PERM_INVITE))
+        # Probation holds nothing.
+        self.assertFalse(XX.sect_has_permission(XX.RANK_PROBATION, XX.PERM_OPEN_MAP))
+        # Unknown rank holds nothing.
+        self.assertFalse(XX.sect_has_permission(99, XX.PERM_KICK))
+
+    def test_promote_ladder(self):
+        # Probation -> outer -> inner -> elder, elder is the promote ceiling.
+        self.assertEqual(XX.sect_promote_target(XX.RANK_PROBATION), XX.RANK_OUTER)
+        self.assertEqual(XX.sect_promote_target(XX.RANK_OUTER), XX.RANK_INNER)
+        self.assertEqual(XX.sect_promote_target(XX.RANK_INNER), XX.RANK_ELDER)
+        self.assertIsNone(XX.sect_promote_target(XX.RANK_ELDER))
+        self.assertIsNone(XX.sect_promote_target(XX.RANK_LEADER))
+
+    def test_demote_ladder(self):
+        # Elder -> inner -> outer -> probation, probation is the floor.
+        self.assertEqual(XX.sect_demote_target(XX.RANK_ELDER), XX.RANK_INNER)
+        self.assertEqual(XX.sect_demote_target(XX.RANK_INNER), XX.RANK_OUTER)
+        self.assertEqual(XX.sect_demote_target(XX.RANK_OUTER), XX.RANK_PROBATION)
+        self.assertIsNone(XX.sect_demote_target(XX.RANK_PROBATION))
+
+    def test_kick_gate(self):
+        # Elder kicks strictly lower ranks.
+        ok, reason = XX.sect_can_kick(XX.RANK_ELDER, XX.RANK_INNER)
+        self.assertTrue(ok)
+        self.assertEqual(reason, "")
+        # Elder cannot kick an elder or the leader.
+        ok, reason = XX.sect_can_kick(XX.RANK_ELDER, XX.RANK_ELDER)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "rank-too-high")
+        ok, reason = XX.sect_can_kick(XX.RANK_ELDER, XX.RANK_LEADER)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "rank-too-high")
+        # Inner/probation lack the kick permission.
+        ok, reason = XX.sect_can_kick(XX.RANK_INNER, XX.RANK_PROBATION)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "denied")
+        ok, reason = XX.sect_can_kick(XX.RANK_PROBATION, XX.RANK_PROBATION)
+        self.assertFalse(ok)
+
+    def test_assign_dept_gate(self):
+        ok, _ = XX.sect_can_assign_dept(XX.RANK_ELDER, XX.RANK_OUTER)
+        self.assertTrue(ok)
+        ok, reason = XX.sect_can_assign_dept(XX.RANK_ELDER, XX.RANK_ELDER)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "rank-too-high")
+        ok, reason = XX.sect_can_assign_dept(XX.RANK_INNER, XX.RANK_OUTER)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "denied")
+
+    def test_dept_leader_is_elder_with_dept(self):
+        # Hall head = elder concurrently holding the dept (033 ruling).
+        self.assertTrue(XX.sect_is_dept_leader(
+            {"rank": XX.RANK_ELDER, "dept": XX.DEPT_COMBAT}))
+        # A non-elder with a dept is not a hall head.
+        self.assertFalse(XX.sect_is_dept_leader(
+            {"rank": XX.RANK_INNER, "dept": XX.DEPT_COMBAT}))
+        # An elder without a dept is not a hall head.
+        self.assertFalse(XX.sect_is_dept_leader(
+            {"rank": XX.RANK_ELDER, "dept": XX.DEPT_NONE}))
+        self.assertFalse(XX.sect_is_dept_leader(
+            {"rank": XX.RANK_ELDER}))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -17,6 +17,7 @@ from Spaces import spaceByIndex
 TIMER_RESPAWN = 1
 TIMER_FORMATION_PLACE = 2
 TIMER_JOIN_SECT_BY_NAME = 3
+TIMER_RANK_DRILL = 4
 
 
 class Avatar(KBEngine.Proxy):
@@ -117,6 +118,9 @@ class Avatar(KBEngine.Proxy):
 		if userArg == TIMER_JOIN_SECT_BY_NAME:
 			self._retryJoinSectByName()
 			return
+		if userArg == TIMER_RANK_DRILL:
+			self._rankDrillPoll()
+			return
 		if userArg != TIMER_RESPAWN:
 			return
 		msg = "Avatar[%i] RESPAWN -> enterSpace(%i) (fresh cell, full hp)" % (self.id, DEMO_SPACE_INDEX)
@@ -176,13 +180,16 @@ class Avatar(KBEngine.Proxy):
 		return next((e for e in KBEngine.entities.values()
 			if getattr(e, "className", "") == "Sect" and e.databaseID == sectDbid), None)
 
-	def _memberInfo(self):
+	def _memberInfo(self, rank=cultivation.RANK_PROBATION, dept=cultivation.DEPT_NONE):
+		# MEMBER_INFO shape (types.xml). Rank defaults to probation: only the
+		# founder enters as leader (reqCreateSect), everyone else joins at the
+		# ladder bottom (033).
 		return {
 			"dbid": self.databaseID,
 			"name": self.name,
 			"realm": self.realm,
-			"rank": 0,
-			"dept": 0,
+			"rank": rank,
+			"dept": dept,
 		}
 
 	def reqCreateSect(self, name):
@@ -213,7 +220,7 @@ class Avatar(KBEngine.Proxy):
 			if not success or sect is None:
 				ERROR_MSG("Avatar[%i].reqCreateSect: writeToDB failed name=%s" % (self.id, name))
 				return
-			sect.members = [self._memberInfo()]
+			sect.members = [self._memberInfo(rank=cultivation.RANK_LEADER)]
 			self.sectId = sect.databaseID
 			self.sectName = sect.name
 			# DEMO-GAME-023: publish the unique-name registry key the
@@ -254,7 +261,7 @@ class Avatar(KBEngine.Proxy):
 			if sect.full() or sect.hasMember(self.databaseID):
 				DEBUG_MSG("Avatar[%i].reqJoinSect: sect full or already member" % self.id)
 				return
-			sect.addMember(self._memberInfo())
+			sect.addMember(self._memberInfo(rank=cultivation.RANK_PROBATION))
 			self.sectId = sect.databaseID
 			self.sectName = sect.name
 			sect.writeToDB()
@@ -366,6 +373,122 @@ class Avatar(KBEngine.Proxy):
 		if sect is None:
 			return
 		sect.broadcast(self.name, text)
+
+	# ---- Sect rank management (DEMO-GAME-033) ----
+	# Thin wrappers: locate the sect, delegate to the guarded Sect methods
+	# (all judgment lives in the cultivation permission matrix + the Sect
+	# guards; DENY and SUCCESS both land in the evidence log).
+
+	def _sectForRankAction(self):
+		sectDbid = getattr(self, "sectId", 0)
+		if not sectDbid:
+			return None
+		return self._findSect(sectDbid)
+
+	def reqSectPromote(self, targetDbid):
+		"""Exposed. Promote a roster member one step (leader-only on the guard)."""
+		sect = self._sectForRankAction()
+		if sect is not None:
+			sect.promote(self.databaseID, targetDbid)
+
+	def reqSectDemote(self, targetDbid):
+		"""Exposed. Demote a roster member one step (leader-only on the guard)."""
+		sect = self._sectForRankAction()
+		if sect is not None:
+			sect.demote(self.databaseID, targetDbid)
+
+	def reqSectKick(self, targetDbid):
+		"""Exposed. Kick a roster member (elder+, strictly lower rank)."""
+		sect = self._sectForRankAction()
+		if sect is not None:
+			sect.kick(self.databaseID, targetDbid)
+
+	def reqSectInvite(self, targetDbid):
+		"""Exposed. Invite an online Avatar into the sect (elder+)."""
+		sect = self._sectForRankAction()
+		if sect is not None:
+			sect.invite(self.databaseID, targetDbid)
+
+	def reqSectSetDept(self, targetDbid, dept):
+		"""Exposed. Assign a department to a roster member (elder+, lower rank)."""
+		sect = self._sectForRankAction()
+		if sect is not None:
+			sect.setDept(self.databaseID, targetDbid, dept)
+
+	def reqSectRankDrill(self):
+		"""
+		Exposed. (DEMO-GAME-033 acceptance drill) Founder-only canned sequence
+		over the real roster: unauthorized promote attempts must be rejected,
+		the authorized promote/dept/demote ladder must land, kick removes a
+		probation member. Waits for a second member to join (poll timer), one
+		shot per Avatar. Non-leaders are rejected right here.
+		"""
+		if getattr(self, "_rankDrillDone", False):
+			return
+		sect = self._sectForRankAction()
+		if sect is None:
+			return
+		actor = sect._findMember(self.databaseID)
+		if actor is None or actor.get("rank") != cultivation.RANK_LEADER:
+			msg = "Avatar[%i] RANK DRILL DENY (not leader) dbid=%i" % (
+				self.id, self.databaseID)
+			evidenceLog(msg)
+			return
+		self._rankDrillDone = True
+		self._rankDrillTries = 0
+		msg = "Avatar[%i] RANK DRILL START sect=%i" % (self.id, sect.databaseID)
+		evidenceLog(msg)
+		self.addTimer(2.0, 0, TIMER_RANK_DRILL)
+
+	def _rankDrillPoll(self):
+		"""TIMER_RANK_DRILL: wait for a second roster member, then run."""
+		sect = self._sectForRankAction()
+		if sect is None:
+			return
+		if len(sect.members) < 2:
+			self._rankDrillTries += 1
+			if self._rankDrillTries <= 10:
+				self.addTimer(2.0, 0, TIMER_RANK_DRILL)
+				return
+			msg = "Avatar[%i] RANK DRILL GAVE UP (roster stayed single)" % self.id
+			evidenceLog(msg)
+			return
+		self._runRankDrill(sect)
+
+	def _runRankDrill(self, sect):
+		"""The canned 033 sequence; every step goes through the guarded Sect
+		methods so the evidence lines come from the production guard path."""
+		leaderDbid = self.databaseID
+		member = next((m for m in sect.members if m.get("dbid") != leaderDbid), None)
+		if member is None:
+			evidenceLog("Avatar[%i] RANK DRILL SKIP (no member)" % self.id)
+			return
+		mDbid = member.get("dbid")
+		# Leg 1: the unauthorized attempts (the 033 anchor) -- a probation
+		# member may not promote anyone, not even themselves.
+		sect.promote(mDbid, leaderDbid)
+		sect.promote(mDbid, mDbid)
+		# Leg 2: the authorized ladder, probation -> elder (3 promotes).
+		sect.promote(leaderDbid, mDbid)
+		sect.promote(leaderDbid, mDbid)
+		sect.promote(leaderDbid, mDbid)
+		# Leg 3: dept assignment -- elder + dept = hall head (deptLeader=yes).
+		sect.setDept(leaderDbid, mDbid, cultivation.DEPT_COMBAT)
+		# Leg 4: demote back down the ladder (elder -> probation, 3 demotes).
+		sect.demote(leaderDbid, mDbid)
+		sect.demote(leaderDbid, mDbid)
+		sect.demote(leaderDbid, mDbid)
+		# Leg 5: kick a different probation member when one exists.
+		kickDbid = next((m.get("dbid") for m in sect.members
+			if m.get("dbid") not in (leaderDbid, mDbid)), None)
+		if kickDbid is not None:
+			sect.kick(leaderDbid, kickDbid)
+		else:
+			evidenceLog("Avatar[%i] RANK DRILL SKIP KICK (no third member)" % self.id)
+		# Leg 6: invite of an already-sected target (the leader) -- perm passes,
+		# target check rejects; deterministic without a sect-less bystander.
+		sect.invite(leaderDbid, leaderDbid)
+		evidenceLog("Avatar[%i] RANK DRILL DONE sect=%i" % (self.id, sect.databaseID))
 
 	def cellAddExperience(self, xp):
 		"""

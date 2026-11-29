@@ -1,0 +1,59 @@
+{
+  "task": "DEMO-GAME-033 sect ranks / permissions / departments",
+  "date": "2026-11-29",
+  "probe": "bots leg (scripts/run-demo-engine.sh, KBE_DEMO_ASSETS=templates/assets, bot window ~14 min)",
+  "account": "bot_<cid>_<n> fixed accounts (dbmgr pin), sect=sect-demo dbid=1",
+  "result": "PASS",
+  "anchors": {
+    "sect_chain_alive": true,
+    "drill_founder_start_done": true,
+    "drill_nonleader_denied": true,
+    "unauthorized_promote_denied": true,
+    "self_promote_denied": true,
+    "promote_ladder_three_steps": true,
+    "dept_assigned_hall_head_is_elder": true,
+    "demote_ladder_three_steps": true,
+    "kick_removed_member": true,
+    "invite_matrix_negative": true,
+    "db_roster_rank_dept_persisted": true
+  },
+  "anchor_details": {
+    "sect_chain_alive": {
+      "founded": "Avatar[2018] SECT FOUNDED dbid=1 name=sect-demo leader=7",
+      "joined": ["Avatar[2016] SECT JOIN members=2", "Avatar[2013] SECT JOIN members=3", "10 join/found lines total"]
+    },
+    "drill_nonleader_denied": {
+      "count": 7,
+      "sample": "Avatar[2015] RANK DRILL DENY (not leader) dbid=3"
+    },
+    "drill_founder_start_done": "Avatar[2018] RANK DRILL START sect=1 / RANK DRILL DONE sect=1",
+    "unauthorized_promote_denied": "Sect[1] PROMOTE DENY actor=4 target=7 reason=denied (probation member promoting the leader)",
+    "self_promote_denied": "Sect[1] PROMOTE DENY actor=4 target=4 reason=self",
+    "promote_ladder_three_steps": [
+      "Sect[1] PROMOTE actor=7 target=4 rank=probation->outer",
+      "Sect[1] PROMOTE actor=7 target=4 rank=outer->inner",
+      "Sect[1] PROMOTE actor=7 target=4 rank=inner->elder"
+    ],
+    "dept_assigned_hall_head_is_elder": "Sect[1] SET-DEPT actor=7 target=4 dept=combat deptLeader=yes (elder + dept = hall head, 033 ruling)",
+    "demote_ladder_three_steps": [
+      "Sect[1] DEMOTE actor=7 target=4 rank=elder->inner",
+      "Sect[1] DEMOTE actor=7 target=4 rank=inner->outer",
+      "Sect[1] DEMOTE actor=7 target=4 rank=outer->probation"
+    ],
+    "kick_removed_member": "Sect[1] KICK actor=7 target=1 members=9 (roster 10 -> 9)",
+    "invite_matrix_negative": "Sect[1] INVITE DENY actor=7 target=7 reason=target-in-sect",
+    "db_roster_rank_dept_persisted": {
+      "table": "tbl_Sect_members (kode_demo)",
+      "rows": 9,
+      "leader": "sm_dbid=7 bot2003 sm_rank=0 (leader)",
+      "drill_member": "sm_dbid=4 bot2009 sm_rank=4 (back to probation after +3/-3 ladder) sm_dept=1 (combat, persisted)",
+      "kicked": "sm_dbid=1 absent from the roster"
+    }
+  },
+  "notes": [
+    "Drill driver: bots fire reqSectRankDrill at their third realm-up; non-leaders get the DENY line, the founder's one-shot polls until a second member joins, then runs the canned sequence through the guarded Sect methods (all judgment in cultivation.py pure functions, pinned by tests/python/test_cultivation_rules.py SectRankTests).",
+    "Cluster must boot from KBE_DEMO_ASSETS=templates/assets: the fixture default (tests/fixtures/kbengine-demo-assets) is the training-corpus variant without the demo roster in entities.xml (TrainingAvatar/TrainingMonster/EliteMonster instead of Item/Pet/Formation/Sect/...); booting it fails at createEntityLocally('Formation') (findScriptModule not found) and the bots sect chain never starts. Same boot face as 022/023 evidence headers.",
+    "MEMBER_INFO.rank/dept were already declared (types.xml FIXED_DICT + tbl_Sect_members sm_rank/sm_dept columns); 033 only wires the semantics. Joiners now enter at probation (rank 4) instead of the old placeholder rank 0; only the founder enters as leader.",
+    "Known leftovers: the kicked Avatar's own sectId column clears on its next writeToDB (roster removal is immediate and DB-proven); sect-create gold gate (SECT_CREATE_COST_GOLD) still rides the economy batch."
+  ]
+}

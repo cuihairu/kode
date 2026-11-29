@@ -15,6 +15,7 @@ Each row has at least one accepted batch and an evidence file behind it
 | Remote calls | client→cell method pipe (wire id 205: `[i32 eid][u16 compUID][u16 utype][args]`), base↔cell callbacks, cell→client pushes | object view kill via `reqGoto`/`reqAttack` (029) |
 | MySQL persistence | Account rows, avatar DBID rebind on re-login, item/sect tables, `onWriteToDB` signatures, autoload restore on boot (`EntityAutoLoader`) | DB roundtrip (024), export chain (025) |
 | Space management | World space entry, sect instanced maps (`spaceIndex = 1000 + sectDbid`), respawn position | bots loop (023), sect batch |
+| Sect ranks | Five-rank ladder + permission matrix enforced on the base side; every denial logged; roster rank/dept persisted to the `tbl_Sect_members` sub-table | rank drill via bots (033): unauthorized promote denied, probation→elder ladder and back, dept=combat with hall-head=yes, kick 10→9, invite negative |
 | Bots component | Headless player AI resolving client faces from `scripts/bots/` only; full login→fight→loot→sect loop | bots (023) |
 | Wire protocol | Packet framing, component handshakes (511/506/518), per-component message tables, baseapp periodic tick (id 11 / id 4) | godot skeleton (027), object view (029) |
 | Export chain | Missing-table probe, schema export from live defs | export chain (025) |
@@ -36,6 +37,5 @@ Each row has at least one accepted batch and an evidence file behind it
 ## What is *not* exercised yet
 
 Planned batches (see `todo.md`) will add real-machine coverage for:
-sect ranks/departments, the quest system, NPCs, cross-server play, mail,
-and container items. These are **not** shipped and not counted in the
-matrix above.
+the quest system, NPCs, cross-server play, mail, and container items.
+These are **not** shipped and not counted in the matrix above.

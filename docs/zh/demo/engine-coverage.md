@@ -14,6 +14,7 @@ demo 在真引擎上实际压到的面,逐区列出。每行背后至少有一�
 | 远程调用 | client→cell 方法管道(wire id 205:`[i32 eid][u16 compUID][u16 utype][args]`)、base↔cell 回调、cell→client 推送 | 对象视图经 `reqGoto`/`reqAttack` 完成击杀(029) |
 | MySQL 持久化 | 账号行、重登 DBID 重绑、物品/宗门表、`onWriteToDB` 签名、启动自动加载恢复(`EntityAutoLoader`) | DB 往返(024)、导出链(025) |
 | 空间管理 | 世界图进场、宗门副本图(`spaceIndex = 1000 + sectDbid`)、重生位置 | bots 循环(023)、宗门批 |
+| 宗门职位 | 五级职位梯+权限矩阵在 base 侧判权;每次拒绝都落证据;名册 rank/dept 持久到 `tbl_Sect_members` 子表 | bots 职位演练(033):无权晋升被拒、记名→长老三升三降、dept=combat 且堂主=yes、踢人 10→9、邀请负例 |
 | bots 组件 | 无头玩家 AI,客户端面只从 `scripts/bots/` 解析;登录→战斗→拾取→入宗全闭环 | bots(023) |
 | wire 协议 | 包帧、组件握手(511/506/518)、分组件消息表、baseapp 周期 tick(id 11 / id 4) | godot 骨架(027)、对象视图(029) |
 | 导出链 | 缺表探针、从活 def 导 schema | 导出链(025) |
@@ -30,5 +31,5 @@ demo 在真引擎上实际压到的面,逐区列出。每行背后至少有一�
 
 ## 尚未压到的面
 
-计划批(见 `todo.md`)将补真机覆盖:宗门职位/部门、任务系统、NPC、
-跨服玩法、邮件、容器物品。这些**未交付**,不计入上表。
+计划批(见 `todo.md`)将补真机覆盖:任务系统、NPC、跨服玩法、邮件、
+容器物品。这些**未交付**,不计入上表。

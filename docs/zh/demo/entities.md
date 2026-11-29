@@ -14,7 +14,7 @@
 | Monster | cell + client | 妖兽,AI 状态机;流式 `aiState` 进客户端视野 |
 | Pet | base + cell | 随行宠;跟随主人(5),超 20 传送 |
 | Formation | base + cell | 锚点 10 半径内至多 5 人;每人 +10% 伤害 |
-| Sect | base | 持久名册(上限 100)、宗门资金、宗门副本图 |
+| Sect | base | 持久名册(上限 100)带职位梯与部门、宗门资金、宗门副本图 |
 | Item | base | 持久物品载体(背包堆叠、仓库、邮件附件槽形状) |
 | Equipment | base(Parent=Item) | 可穿戴:槽位、强化等级、属性加成 |
 | Talisman | base(Parent=Item) | 充能 AOE 消耗品(威力 20、30s、次数) |

@@ -31,7 +31,9 @@
 	<BaseMethods>
 		<!-- Sect (DEMO-GAME-019): found (unique name + gold escrow), join
 		     by sect dbid, leave (leader transfer / disband on empty), and
-		     the sect channel. Rank/dept management lands with 033. -->
+		     the sect channel. Rank/dept management landed with 033 (the
+		     judgment lives in the cultivation permission matrix; the Sect
+		     guards deny and log every unauthorized attempt). -->
 		<reqCreateSect>
 			<Exposed> true </Exposed>
 			<Arg> STRING </Arg>
@@ -54,5 +56,33 @@
 			<Exposed> true </Exposed>
 			<Arg> STRING </Arg>
 		</reqJoinSectByName>
+		<!-- Rank face (DEMO-GAME-033): promote/demote (leader only),
+		     kick (elder+, strictly lower), invite (elder+), dept
+		     assignment (elder+, strictly lower), plus the founder-only
+		     acceptance drill over the real roster. -->
+		<reqSectPromote>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqSectPromote>
+		<reqSectDemote>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqSectDemote>
+		<reqSectKick>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqSectKick>
+		<reqSectInvite>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+		</reqSectInvite>
+		<reqSectSetDept>
+			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</reqSectSetDept>
+		<reqSectRankDrill>
+			<Exposed> true </Exposed>
+		</reqSectRankDrill>
 	</BaseMethods>
 </root>

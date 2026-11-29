@@ -103,6 +103,25 @@ CELL_AND_OTHER_CLIENTS,无客户端面的模块不进 AOI 视野流)。
 帧错位(流自恢复);修复挂在 per-leg 消息表派发批。优化位置流(55/60)
 解码未接(位置仍走 511 快照),挂位置族解码批。
 
+DEMO-GAME-033 宗门职位/权限/部门已落:MEMBER_INFO.rank/dept(019 起已
+声明)接上真语义——五级职位梯(宗主/长老/内门/外门/记名,创宗者入
+宗主,加入者记名起步)+ 三部门(战斗堂/丹药堂/任务堂,堂主=持堂的
+长老兼任)。判权全在 `common/cultivation.py` 纯函数(职位梯、权限矩阵
+邀请/踢人/晋升/发任务/开宗门图、踢人/派堂闸、堂主判定;由
+`tests/python/test_cultivation_rules.py` SectRankTests 钉死);
+`base/Sect.py` 的 promote/demote/kick/invite/setDept 全走守卫方法,
+每次拒绝都落证据;`base/Avatar.py` 暴露 reqSectPromote/Demote/Kick/
+Invite/SetDept 加创始人专属验收演练(reqSectRankDrill:无权尝试必须
+被拒,授权梯与派堂必须落地,踢人移除一名记名成员)。真机:bots 在
+第三次破境时发演练——无权晋升被拒、记名→长老三升再三降、
+dept=combat 且 deptLeader=yes、踢出记名成员(名册 10→9)、对已在宗
+目标的邀请被拒;tbl_Sect_members 保留宗主 rank 0、演练成员回到
+rank 4 带 dept 1、被踢 dbid 不在册(evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-033-sect-ranks.json`)。
+集群注意:demo 游戏 bots 腿必须以 `KBE_DEMO_ASSETS=templates/assets`
+启动——脚本默认指向夹具,那是训练语料变体,entities.xml 没有 demo
+名册。
+
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
 (loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
@@ -156,6 +175,29 @@ stream self-recovers); the fix rides the per-leg message-table dispatch
 batch. Optimized position updates (55/60) are not decoded yet (positions
 still arrive via the 511 snapshot); that rides the position-family decode
 batch.
+
+DEMO-GAME-033 adds the sect rank face: MEMBER_INFO.rank/dept (declared
+since 019) now carry real semantics — a five-rank ladder (leader / elder /
+inner / outer / probation, founder enters as leader, joiners at probation)
+plus three departments (combat / pill / quest, hall head = elder holding
+the dept). All judgment lives in `common/cultivation.py` pure functions
+(rank ladder, permission matrix invite/kick/promote/assign-quest/open-map,
+kick/dept gates, hall-head check; pinned by `tests/python/
+test_cultivation_rules.py`); `base/Sect.py` enforces promote/demote/kick/
+invite/setDept through guarded methods that log every denial, and
+`base/Avatar.py` exposes reqSectPromote/Demote/Kick/Invite/SetDept plus a
+founder-only acceptance drill (reqSectRankDrill: unauthorized attempts must
+be rejected, the authorized ladder and dept assignment must land, kick
+removes a probation member). Real-machine run: bots fire the drill at their
+third realm-up — unauthorized promotes denied, the probation→elder ladder
+and back, dept=combat with deptLeader=yes, a probation member kicked
+(roster 10→9), invite of an already-sected target rejected; tbl_Sect_members
+keeps leader rank 0, the drill member back at rank 4 with dept 1, and the
+kicked dbid absent (evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-033-sect-ranks.json`).
+Cluster note: the demo-game bots leg must boot with
+`KBE_DEMO_ASSETS=templates/assets` — the fixture default is the
+training-corpus variant whose entities.xml lacks the demo roster.
 
 ## kode 走查入口 / Walking the tree with kode
 

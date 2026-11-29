@@ -321,3 +321,107 @@ def synthesize_bonus(base_bonus, strengthen, gems=()):
     # Final ATTRS = catalog bonus + strengthen step + gem sum (015/048).
     return add_bonus(add_bonus(dict(base_bonus), strengthen_bonus(strengthen)),
                      gem_bonus(gems))
+
+
+# ---- Sect ranks / permissions / departments (DEMO-GAME-033) ----
+
+RANK_LEADER = 0     # zong zhu (sect master)
+RANK_ELDER = 1      # zhang lao (elder)
+RANK_INNER = 2      # nei men (inner disciple)
+RANK_OUTER = 3      # wai men (outer disciple)
+RANK_PROBATION = 4  # ji ming (probationary/name-only member)
+RANK_NAMES = {
+    RANK_LEADER: "leader",
+    RANK_ELDER: "elder",
+    RANK_INNER: "inner",
+    RANK_OUTER: "outer",
+    RANK_PROBATION: "probation",
+}
+
+DEPT_NONE = 0
+DEPT_COMBAT = 1     # zhan dou tang (combat hall)
+DEPT_PILL = 2       # dan yao tang (pill hall)
+DEPT_QUEST = 3      # ren wu tang (quest hall)
+DEPT_NAMES = {
+    DEPT_COMBAT: "combat",
+    DEPT_PILL: "pill",
+    DEPT_QUEST: "quest",
+}
+
+# Permissions judged by rank (033 permission matrix). The leader seat is
+# reached by leader transfer only (reqLeaveSect), never by promote.
+PERM_INVITE = "invite"
+PERM_KICK = "kick"
+PERM_PROMOTE = "promote"
+PERM_ASSIGN_QUEST = "assign-quest"
+PERM_OPEN_MAP = "open-map"
+
+PERMISSIONS = {
+    RANK_LEADER: frozenset((PERM_INVITE, PERM_KICK, PERM_PROMOTE,
+                            PERM_ASSIGN_QUEST, PERM_OPEN_MAP)),
+    RANK_ELDER: frozenset((PERM_INVITE, PERM_KICK,
+                           PERM_ASSIGN_QUEST, PERM_OPEN_MAP)),
+    RANK_INNER: frozenset((PERM_INVITE, PERM_OPEN_MAP)),
+    RANK_OUTER: frozenset((PERM_OPEN_MAP,)),
+    RANK_PROBATION: frozenset(),
+}
+
+
+def normalize_rank(rank):
+    """Clamp an unknown rank value onto the ladder (bottom is safest)."""
+    return rank if rank in RANK_NAMES else RANK_PROBATION
+
+
+def normalize_dept(dept):
+    """Clamp an unknown dept value to DEPT_NONE."""
+    return dept if dept in DEPT_NAMES else DEPT_NONE
+
+
+def sect_has_permission(rank, perm):
+    """Permission-matrix lookup (the single guard used by every Sect action)."""
+    return perm in PERMISSIONS.get(normalize_rank(rank), frozenset())
+
+
+def sect_promote_target(target_rank):
+    """Rank after a promote, or None when blocked.
+
+    One step up the ladder; elder is the promote ceiling because the leader
+    seat transfers only via reqLeaveSect.
+    """
+    target_rank = normalize_rank(target_rank)
+    if target_rank <= RANK_ELDER:
+        return None
+    return target_rank - 1
+
+
+def sect_demote_target(target_rank):
+    """Rank after a demote, or None when blocked (probation is the floor)."""
+    target_rank = normalize_rank(target_rank)
+    if target_rank >= RANK_PROBATION:
+        return None
+    return target_rank + 1
+
+
+def sect_can_kick(actor_rank, target_rank):
+    """Kick gate: perm + strictly-lower target (elders stop at their own rank)."""
+    if not sect_has_permission(actor_rank, PERM_KICK):
+        return (False, "denied")
+    if normalize_rank(target_rank) <= normalize_rank(actor_rank):
+        return (False, "rank-too-high")
+    return (True, "")
+
+
+def sect_can_assign_dept(actor_rank, target_rank):
+    """Dept-assignment gate: same shape as the kick gate (elder+ onto lower)."""
+    if not sect_has_permission(actor_rank, PERM_ASSIGN_QUEST):
+        return (False, "denied")
+    if normalize_rank(target_rank) <= normalize_rank(actor_rank):
+        return (False, "rank-too-high")
+    return (True, "")
+
+
+def sect_is_dept_leader(member):
+    """Hall-leader check: dept heads are elders holding the dept (tang zhu =
+    elder concurrently, 033 ruling). Members dict is a MEMBER_INFO shape."""
+    return (member.get("rank") == RANK_ELDER
+            and member.get("dept", DEPT_NONE) != DEPT_NONE)

@@ -1,9 +1,9 @@
 {
   "generator": "kode-server dump-signature-help-golden",
   "fileCount": 89,
-  "probeCount": 217327,
-  "hitCount": 10812,
-  "resolvedCount": 655,
+  "probeCount": 232066,
+  "hitCount": 12865,
+  "resolvedCount": 657,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
@@ -154,11 +154,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 38291,
-      "hitCount": 1636,
+      "probeCount": 43183,
+      "hitCount": 2224,
       "entries": [
         {
-          "line": 63,
+          "line": 64,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -235,7 +235,7 @@
           ]
         },
         {
-          "line": 146,
+          "line": 150,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -318,7 +318,7 @@
           ]
         },
         {
-          "line": 285,
+          "line": 292,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -331,7 +331,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
-              "line": 39,
+              "line": 41,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -370,7 +370,7 @@
           ]
         },
         {
-          "line": 303,
+          "line": 310,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -383,7 +383,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
-              "line": 39,
+              "line": 41,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -422,7 +422,7 @@
           ]
         },
         {
-          "line": 317,
+          "line": 324,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -435,7 +435,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
-              "line": 35,
+              "line": 37,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -474,7 +474,7 @@
           ]
         },
         {
-          "line": 384,
+          "line": 507,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -546,7 +546,7 @@
           ]
         },
         {
-          "line": 424,
+          "line": 547,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -660,7 +660,7 @@
           ]
         },
         {
-          "line": 702,
+          "line": 825,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -853,7 +853,7 @@
           ]
         },
         {
-          "line": 731,
+          "line": 854,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -980,7 +980,7 @@
           ]
         },
         {
-          "line": 751,
+          "line": 874,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -1133,8 +1133,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Sect.py",
-      "probeCount": 1935,
-      "hitCount": 62,
+      "probeCount": 7995,
+      "hitCount": 1463,
       "entries": []
     },
     {
@@ -1224,8 +1224,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Avatar.py",
-      "probeCount": 13338,
-      "hitCount": 246,
+      "probeCount": 13669,
+      "hitCount": 248,
       "entries": [
         {
           "line": 66,
@@ -1799,7 +1799,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
-              "line": 46,
+              "line": 48,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2013,7 +2013,37 @@
           ]
         },
         {
-          "line": 166,
+          "line": 160,
+          "call": {
+            "methodName": "reqSectRankDrill",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def reqSectRankDrill(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
+              "line": 84,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 172,
           "call": {
             "methodName": "reqAdoptPet",
             "section": "BaseMethods"
@@ -2240,7 +2270,7 @@
           ]
         },
         {
-          "line": 167,
+          "line": 173,
           "call": {
             "methodName": "reqForgeTalisman",
             "section": "BaseMethods"
@@ -2270,7 +2300,7 @@
           ]
         },
         {
-          "line": 175,
+          "line": 181,
           "call": {
             "methodName": "reqJoinSectByName",
             "section": "BaseMethods"
@@ -2283,7 +2313,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/SectMember.def",
-              "line": 53,
+              "line": 55,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -2357,7 +2387,7 @@
           ]
         },
         {
-          "line": 186,
+          "line": 192,
           "call": {
             "methodName": "reqSummonPet",
             "section": "BaseMethods"
@@ -2424,7 +2454,7 @@
           ]
         },
         {
-          "line": 197,
+          "line": 203,
           "call": {
             "methodName": "reqUseTalisman",
             "section": "BaseMethods"
@@ -2516,7 +2546,7 @@
           ]
         },
         {
-          "line": 207,
+          "line": 213,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -2546,7 +2576,7 @@
           ]
         },
         {
-          "line": 210,
+          "line": 216,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -4392,8 +4422,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/cultivation.py",
-      "probeCount": 10590,
-      "hitCount": 334,
+      "probeCount": 14046,
+      "hitCount": 396,
       "entries": []
     },
     {

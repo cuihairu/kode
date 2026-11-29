@@ -14,7 +14,7 @@ and split into per-face scripts under `scripts/base/`, `scripts/cell/`,
 | Monster | cell + client | Demon beast with the AI state machine; streamed `aiState` reaches client views |
 | Pet | base + cell | Companion; follows the owner (5) and teleports beyond 20 |
 | Formation | base + cell | Up to 5 members within radius 10; +10% damage per member |
-| Sect | base | Persistent roster (100 cap), funds, instanced sect maps |
+| Sect | base | Persistent roster (100 cap) with rank ladder and departments, funds, instanced sect maps |
 | Item | base | Persistent item carrier (bag stacks, depot, mail-attachment slot shape) |
 | Equipment | base (Parent=Item) | Wearable gear: slot, strengthen level, attribute bonuses |
 | Talisman | base (Parent=Item) | Charged AOE consumable (power 20, 30s, charges) |
