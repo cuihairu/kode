@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
-  "fileCount": 51,
-  "symbolCount": 390,
+  "fileCount": 53,
+  "symbolCount": 399,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -839,6 +839,65 @@
       ]
     },
     {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/ArenaMgr.def",
+      "kind": "def",
+      "symbols": [
+        {
+          "name": "Properties",
+          "detail": "",
+          "kind": "Struct",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 17,
+              "character": 14
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 9,
+              "character": 13
+            }
+          },
+          "children": [
+            {
+              "name": "liveEntrants",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 12,
+                  "character": 2
+                },
+                "end": {
+                  "line": 16,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 12,
+                  "character": 2
+                },
+                "end": {
+                  "line": 12,
+                  "character": 16
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
       "kind": "def",
       "symbols": [
@@ -848,21 +907,21 @@
           "kind": "Struct",
           "range": {
             "start": {
-              "line": 35,
+              "line": 36,
               "character": 1
             },
             "end": {
-              "line": 47,
+              "line": 66,
               "character": 14
             }
           },
           "selectionRange": {
             "start": {
-              "line": 35,
+              "line": 36,
               "character": 1
             },
             "end": {
-              "line": 35,
+              "line": 36,
               "character": 13
             }
           },
@@ -873,22 +932,74 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 40,
+                  "line": 41,
                   "character": 2
                 },
                 "end": {
-                  "line": 46,
+                  "line": 47,
                   "character": 9
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 40,
+                  "line": 41,
                   "character": 2
                 },
                 "end": {
-                  "line": 40,
+                  "line": 41,
                   "character": 8
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "arenaState",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 52,
+                  "character": 2
+                },
+                "end": {
+                  "line": 57,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 52,
+                  "character": 2
+                },
+                "end": {
+                  "line": 52,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "arenaWins",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 60,
+                  "character": 2
+                },
+                "end": {
+                  "line": 65,
+                  "character": 14
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 60,
+                  "character": 2
+                },
+                "end": {
+                  "line": 60,
+                  "character": 13
                 }
               },
               "children": []
@@ -2488,6 +2599,59 @@
               "children": []
             }
           ]
+        },
+        {
+          "name": "CellMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 24,
+              "character": 1
+            },
+            "end": {
+              "line": 31,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 24,
+              "character": 1
+            },
+            "end": {
+              "line": 24,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "setupArena",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 30,
+                  "character": 2
+                },
+                "end": {
+                  "line": 30,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 30,
+                  "character": 2
+                },
+                "end": {
+                  "line": 30,
+                  "character": 15
+                }
+              },
+              "children": []
+            }
+          ]
         }
       ]
     },
@@ -3807,6 +3971,91 @@
                 "end": {
                   "line": 25,
                   "character": 11
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+      "kind": "def",
+      "symbols": [
+        {
+          "name": "BaseMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 11,
+              "character": 1
+            },
+            "end": {
+              "line": 22,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 11,
+              "character": 1
+            },
+            "end": {
+              "line": 11,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "reqArenaEnter",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 15,
+                  "character": 2
+                },
+                "end": {
+                  "line": 17,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 15,
+                  "character": 2
+                },
+                "end": {
+                  "line": 15,
+                  "character": 17
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onArenaKill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 21,
+                  "character": 2
+                },
+                "end": {
+                  "line": 21,
+                  "character": 16
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 21,
+                  "character": 2
+                },
+                "end": {
+                  "line": 21,
+                  "character": 16
                 }
               },
               "children": []

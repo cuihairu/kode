@@ -19,6 +19,7 @@ import { KodeCoreClient } from '../src/backend/kodeCoreClient';
 import type { KodeCoreGate } from '../src/backend/kodeCoreGate';
 import { setKodeCoreShadowGate } from '../src/backend/kodeCoreShadowFaces';
 import { inferSelfAttributeFlowFromRust } from '../src/backend/selfAttributeFlowRust';
+import { inferSelfAttributeFlow } from '../src/backend/selfAttributeFlowTypes';
 
 const repoRoot = join(__dirname, '..');
 const binaryPath = join(repoRoot, 'target', 'debug', 'kode-server');
@@ -255,6 +256,47 @@ suite('demo-asset:Space.py 裸名 list 写链(真实夹具)', () => {
       // 读点(0 基行 65,`mid = self.monsterIds[idx] ...`)→ 基线仍 list
       const readFace = await inferSelfAttributeFlowFromRust(lines, 65, 'monsterIds', 'precision:demo-monsterids');
       expect(readFace?.types).toEqual(['list']);
+    });
+  });
+});
+
+// 2026-11-29:DEMO-GAME-036 跨服演武 custodian 计时器信箱(Account.py)。
+// `self._arenaTimer` 初始化 None,delTimer 前经 `if self._arenaTimer is
+// not None:` 读。TS 引擎在条件使用位收窄(narrowed=true 空集),Rust 的
+// not_none_guard 仍要求 `self` 与 `.` 间留白(self_flow.rs 已钉 COV-1
+// 分歧,修复属独立批)——对拍深等面豁免(见
+// selfAttributeFlowRustParity.test.ts PRECISION_MOVED_FIXTURE_USAGES),
+// 两侧真面在此逐位钉死,夹具位移即红(重探后改行)。
+suite('demo-asset:Account.py 演武 custodian 计时器 None 收窄位(真实夹具)', () => {
+  it('条件使用位:TS 收窄空集 vs Rust 基线 None 面,分支内两侧同为 None 基线', async () => {
+    const text = readFileSync(
+      join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'base', 'Account.py'),
+      'utf8'
+    );
+    const lines = text.split('\n');
+    await withRustGate(async () => {
+      // Rust 条件使用位(0 基行 184,`if self._arenaTimer is not None:`,
+      // probe 解除武装分支;reload 分支 0 基行 200 同形)
+      // → 未收窄基线:None 型 + None 注解(__init__ 初始化)
+      const condFace = await inferSelfAttributeFlowFromRust(lines, 184, '_arenaTimer', 'precision:demo-arenatimer');
+      expect(condFace, 'rust cond@184').not.toBeNull();
+      expect(condFace?.types).toEqual(['None']);
+      expect(condFace?.annotation).toBe('None');
+      expect(condFace?.narrowed).toBe(false);
+      // TS 同位:收窄空集(narrowed=true,正型集空)
+      const tsCond = inferSelfAttributeFlow(lines, 184, '_arenaTimer', undefined, 'precision:demo-arenatimer');
+      expect(tsCond?.types).toEqual([]);
+      expect(tsCond?.annotation).toBeNull();
+      expect(tsCond?.narrowed).toBe(true);
+      // 分支内读点(0 基行 185,`self.delTimer(self._arenaTimer)`)两侧一致
+      const rustIn = await inferSelfAttributeFlowFromRust(lines, 185, '_arenaTimer', 'precision:demo-arenatimer');
+      const tsIn = inferSelfAttributeFlow(lines, 185, '_arenaTimer', undefined, 'precision:demo-arenatimer');
+      expect(rustIn?.types).toEqual(['None']);
+      expect(rustIn?.annotation).toBe('None');
+      expect(rustIn?.narrowed).toBe(false);
+      expect(tsIn?.types).toEqual(['None']);
+      expect(tsIn?.annotation).toBe('None');
+      expect(tsIn?.narrowed).toBe(false);
     });
   });
 });

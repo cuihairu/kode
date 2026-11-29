@@ -97,9 +97,11 @@ describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
     expect(base).toMatch(/self\.client\.onMonsterNear\(/);
   });
 
-  it('Space 刷怪表扩容(8 怪 waves 一局)', () => {
+  it('Space 刷怪表扩容(世界 8 怪 + 演武场 boss 一局)', () => {
     const space = read('scripts', 'cell', 'Space.py');
+    // DEMO-GAME-036: the arena roster adds one boss spawn on top of the
+    // eight-monster world table.
     const matches = space.match(/\("Monster",\s*\(/g) ?? [];
-    expect(matches.length).toBe(8);
+    expect(matches.length).toBe(9);
   });
 });

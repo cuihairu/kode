@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
-  "rootCount": 26,
-  "symbolCount": 262,
-  "probeCount": 325,
-  "hitCount": 1538,
-  "universeCount": 510,
+  "rootCount": 27,
+  "symbolCount": 268,
+  "probeCount": 333,
+  "hitCount": 1568,
+  "universeCount": 520,
   "probes": [
     {
       "prefix": "",
@@ -118,6 +118,15 @@
           "line": 16
         },
         {
+          "symbolName": "liveEntrants",
+          "kind": "property",
+          "section": null,
+          "rootName": "ArenaMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/ArenaMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/ArenaMgr.def",
+          "line": 13
+        },
+        {
           "symbolName": "acceptedBountyId",
           "kind": "property",
           "section": null,
@@ -152,6 +161,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
           "line": 10
+        },
+        {
+          "symbolName": "arenaState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 53
+        },
+        {
+          "symbolName": "arenaWins",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 61
         },
         {
           "symbolName": "attrs",
@@ -367,7 +394,16 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 41
+          "line": 42
+        },
+        {
+          "symbolName": "onArenaKill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 22
         },
         {
           "symbolName": "onAvatarDead",
@@ -935,6 +971,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
           "line": 30
+        },
+        {
+          "symbolName": "reqArenaEnter",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 16
         },
         {
           "symbolName": "reqAttack",
@@ -2152,6 +2197,24 @@
           "line": 10
         },
         {
+          "symbolName": "arenaState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 53
+        },
+        {
+          "symbolName": "arenaWins",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 61
+        },
+        {
           "symbolName": "attrs",
           "kind": "property",
           "section": null,
@@ -2374,7 +2437,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 41
+          "line": 42
         },
         {
           "symbolName": "onAggro",
@@ -2384,6 +2447,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "line": 25
+        },
+        {
+          "symbolName": "onArenaKill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 22
         },
         {
           "symbolName": "onAvatarDead",
@@ -2969,6 +3041,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
           "line": 30
+        },
+        {
+          "symbolName": "reqArenaEnter",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 16
         },
         {
           "symbolName": "reqAttack",
@@ -4069,6 +4150,15 @@
           "line": 18
         },
         {
+          "symbolName": "setupArena",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Space",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "line": 31
+        },
+        {
           "symbolName": "spaceIndex",
           "kind": "property",
           "section": null,
@@ -4947,6 +5037,93 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
           "line": 10
+        }
+      ]
+    },
+    {
+      "prefix": "ar",
+      "hits": [
+        {
+          "symbolName": "arenaState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 53
+        },
+        {
+          "symbolName": "arenaWins",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 61
+        },
+        {
+          "symbolName": "arenaState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 53
+        },
+        {
+          "symbolName": "arenaWins",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 61
+        }
+      ]
+    },
+    {
+      "prefix": "arenaState",
+      "hits": [
+        {
+          "symbolName": "arenaState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 53
+        },
+        {
+          "symbolName": "arenaState",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 53
+        }
+      ]
+    },
+    {
+      "prefix": "arenaWins",
+      "hits": [
+        {
+          "symbolName": "arenaWins",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 61
+        },
+        {
+          "symbolName": "arenaWins",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 61
         }
       ]
     },
@@ -6851,6 +7028,34 @@
       ]
     },
     {
+      "prefix": "li",
+      "hits": [
+        {
+          "symbolName": "liveEntrants",
+          "kind": "property",
+          "section": null,
+          "rootName": "ArenaMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/ArenaMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/ArenaMgr.def",
+          "line": 13
+        }
+      ]
+    },
+    {
+      "prefix": "liveEntrants",
+      "hits": [
+        {
+          "symbolName": "liveEntrants",
+          "kind": "property",
+          "section": null,
+          "rootName": "ArenaMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/ArenaMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/ArenaMgr.def",
+          "line": 13
+        }
+      ]
+    },
+    {
       "prefix": "lo",
       "hits": [
         {
@@ -7108,7 +7313,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 41
+          "line": 42
         },
         {
           "symbolName": "name",
@@ -7117,7 +7322,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 41
+          "line": 42
         },
         {
           "symbolName": "name",
@@ -7149,7 +7354,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 41
+          "line": 42
         },
         {
           "symbolName": "name",
@@ -7158,7 +7363,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 41
+          "line": 42
         },
         {
           "symbolName": "name",
@@ -7246,6 +7451,15 @@
           "rootDefFile": "tests/fixtures/electron-ws/entity_defs/Account.def",
           "defFile": "tests/fixtures/electron-ws/entity_defs/Account.def",
           "line": 17
+        },
+        {
+          "symbolName": "onArenaKill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 22
         },
         {
           "symbolName": "onAvatarDead",
@@ -7687,6 +7901,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "line": 25
+        },
+        {
+          "symbolName": "onArenaKill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 22
         },
         {
           "symbolName": "onAvatarDead",
@@ -8241,6 +8464,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "line": 25
+        }
+      ]
+    },
+    {
+      "prefix": "onArenaKill",
+      "hits": [
+        {
+          "symbolName": "onArenaKill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 22
+        },
+        {
+          "symbolName": "onArenaKill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 22
         }
       ]
     },
@@ -10461,6 +10707,15 @@
           "line": 30
         },
         {
+          "symbolName": "reqArenaEnter",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 16
+        },
+        {
           "symbolName": "reqAttack",
           "kind": "method",
           "section": "CellMethods",
@@ -11242,6 +11497,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
           "line": 30
+        },
+        {
+          "symbolName": "reqArenaEnter",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 16
         },
         {
           "symbolName": "reqAttack",
@@ -12250,6 +12514,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
           "line": 30
+        }
+      ]
+    },
+    {
+      "prefix": "reqArenaEnter",
+      "hits": [
+        {
+          "symbolName": "reqArenaEnter",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 16
+        },
+        {
+          "symbolName": "reqArenaEnter",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+          "line": 16
         }
       ]
     },
@@ -14362,6 +14649,15 @@
           "line": 56
         },
         {
+          "symbolName": "setupArena",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Space",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "line": 31
+        },
+        {
           "symbolName": "setProgress",
           "kind": "method",
           "section": "BaseMethods",
@@ -14452,6 +14748,20 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Task.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Task.def",
           "line": 96
+        }
+      ]
+    },
+    {
+      "prefix": "setupArena",
+      "hits": [
+        {
+          "symbolName": "setupArena",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Space",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "line": 31
         }
       ]
     },

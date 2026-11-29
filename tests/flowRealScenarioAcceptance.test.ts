@@ -295,9 +295,32 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
     const result = walk('base', 'Avatar', 'onRadarPush');
     // 2026-11-28: the demo client now declares onMonsterNear (bots batch), so
     // the flow gains a third remote-exec step on the client side.
-    expect(result.steps.map(step => step.kind)).toEqual(['local-frame', 'cross-process-send', 'remote-exec']);
+    // DEMO-GAME-036: an arena entrant has no client on the arena side (the
+    // session stays on the home group), so the base also drives the boss
+    // fight server-side — two more base→cell sends (reqGoto/reqAttack),
+    // and reqAttack's first candidate frame is the cell _attack helper.
+    expect(result.steps.map(step => step.kind)).toEqual([
+      'local-frame',
+      'cross-process-send',
+      'remote-exec',
+      'cross-process-send',
+      'remote-exec',
+      'cross-process-send',
+      'remote-exec',
+      'local-frame'
+    ]);
+    expect(result.steps.map(step => step.role)).toEqual([
+      'base', 'client', 'client', 'cell', 'cell', 'cell', 'cell', 'cell'
+    ]);
+    expect(result.steps.map(step => step.depth)).toEqual([0, 0, 1, 0, 1, 0, 1, 2]);
     expect(result.steps[1].role).toBe('client');
     expect(result.steps[1].label).toContain('onMonsterNear');
+    expect(result.steps[2].label).toContain('Avatar.onMonsterNear');
+    expect(result.steps[3].label).toContain('reqGoto');
+    expect(result.steps[4].label).toContain('Avatar.reqGoto');
+    expect(result.steps[5].label).toContain('reqAttack');
+    expect(result.steps[6].label).toContain('Avatar.reqAttack');
+    expect(result.steps[7].label).toContain('_attack');
     expect(readScript('client', 'Avatar').includes('def onMonsterNear')).toBe(true);
     // def 侧声明真实存在(2026-11-29 模块拆分:ClientMethods 声明在
     // interfaces/Combat.def,引擎 loadInterfaces 并回同一实体模块)
@@ -335,18 +358,31 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
 
   it('S3 战斗结算基座腿:cellAddExperience → client.onLevelUp 全链(def 父链推导)', () => {
     const result = walk('base', 'Avatar', 'cellAddExperience');
+    // DEMO-GAME-036: after the level-up push the settlement now fires the
+    // one-shot arena drill (arena.can_enter gate -> reqArenaEnter), whose
+    // first candidate frame is the _findOwnerAccount scan.
     expect(result.steps.map(step => step.kind)).toEqual([
       'local-frame',
       'cross-process-send',
-      'remote-exec'
+      'remote-exec',
+      'local-frame',
+      'local-frame'
     ]);
-    expect(result.steps.map(step => step.role)).toEqual(['base', 'client', 'client']);
-    expect(result.steps.map(step => step.depth)).toEqual([0, 0, 1]);
+    expect(result.steps.map(step => step.role)).toEqual([
+      'base', 'client', 'client', 'base', 'base'
+    ]);
+    expect(result.steps.map(step => step.depth)).toEqual([0, 0, 1, 1, 2]);
     expect(result.steps[1].label).toContain('onLevelUp');
     expect(result.steps[2].label).toContain('Avatar.onLevelUp');
+    expect(result.steps[3].label).toContain('reqArenaEnter');
+    expect(result.steps[4].label).toContain('_findOwnerAccount');
     // 结算前有分支护栏(if self.client is not None)→ 候选如实记录
     expect(
       result.branchCandidates.some(candidate => candidate.text.includes('self.client is not None'))
+    ).toBe(true);
+    // 演武入场闸同样如实入候选(can_enter 分支)
+    expect(
+      result.branchCandidates.some(candidate => candidate.text.includes('arena.can_enter'))
     ).toBe(true);
     // 实现叶真实存在:client/Avatar.onLevelUp(非继承,本类实现)
     const impl = resolveImplementation('Avatar', 'ClientMethods', 'onLevelUp');

@@ -364,7 +364,8 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
       // projection carries all 19 edges.
       const rustIsA = rust.edges.filter(e => e.kind === 'is-a').map(e => `${e.from}->${e.to}`).sort();
       expect(rustIsA).toEqual([
-        'def:Avatar->interface:BountyHunter',
+        'def:Avatar->interface:ArenaGoer',
+      'def:Avatar->interface:BountyHunter',
         'def:Avatar->interface:Combat',
         'def:Avatar->interface:Cultivation',
         'def:Avatar->interface:Equip',

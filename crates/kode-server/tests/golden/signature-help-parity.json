@@ -1,9 +1,9 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 95,
-  "probeCount": 274474,
-  "hitCount": 15125,
-  "resolvedCount": 1158,
+  "fileCount": 97,
+  "probeCount": 295174,
+  "hitCount": 16080,
+  "resolvedCount": 1178,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
@@ -49,11 +49,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Account.py",
-      "probeCount": 7495,
-      "hitCount": 290,
+      "probeCount": 12166,
+      "hitCount": 584,
       "entries": [
         {
-          "line": 30,
+          "line": 41,
           "call": {
             "methodName": "onLoginOK",
             "section": "ClientMethods"
@@ -83,7 +83,7 @@
           ]
         },
         {
-          "line": 150,
+          "line": 265,
           "call": {
             "methodName": "reqCreateAvatar",
             "section": null
@@ -153,12 +153,18 @@
       ]
     },
     {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/base/ArenaMgr.py",
+      "probeCount": 5384,
+      "hitCount": 337,
+      "entries": []
+    },
+    {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 59902,
-      "hitCount": 3322,
+      "probeCount": 66105,
+      "hitCount": 3477,
       "entries": [
         {
-          "line": 81,
+          "line": 82,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -235,7 +241,7 @@
           ]
         },
         {
-          "line": 173,
+          "line": 178,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -318,7 +324,7 @@
           ]
         },
         {
-          "line": 315,
+          "line": 320,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -370,7 +376,7 @@
           ]
         },
         {
-          "line": 333,
+          "line": 338,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -422,7 +428,7 @@
           ]
         },
         {
-          "line": 347,
+          "line": 352,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -474,7 +480,7 @@
           ]
         },
         {
-          "line": 579,
+          "line": 584,
           "call": {
             "methodName": "onTaskAccepted",
             "section": "ClientMethods"
@@ -617,7 +623,7 @@
           ]
         },
         {
-          "line": 659,
+          "line": 664,
           "call": {
             "methodName": "cellAddExperience",
             "section": null
@@ -719,7 +725,7 @@
           ]
         },
         {
-          "line": 661,
+          "line": 666,
           "call": {
             "methodName": "onQuestDeliver",
             "section": "CellMethods"
@@ -958,7 +964,7 @@
           ]
         },
         {
-          "line": 673,
+          "line": 678,
           "call": {
             "methodName": "onTaskDelivered",
             "section": "ClientMethods"
@@ -1304,7 +1310,7 @@
           ]
         },
         {
-          "line": 686,
+          "line": 691,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -1568,7 +1574,7 @@
           ]
         },
         {
-          "line": 696,
+          "line": 701,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -1832,7 +1838,7 @@
           ]
         },
         {
-          "line": 742,
+          "line": 747,
           "call": {
             "methodName": "reqAcceptQuest",
             "section": null
@@ -1954,7 +1960,7 @@
           ]
         },
         {
-          "line": 749,
+          "line": 754,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2066,7 +2072,7 @@
           ]
         },
         {
-          "line": 781,
+          "line": 786,
           "call": {
             "methodName": "onNpcSeen",
             "section": "ClientMethods"
@@ -2154,7 +2160,7 @@
           ]
         },
         {
-          "line": 795,
+          "line": 800,
           "call": {
             "methodName": "onNpcTalk",
             "section": "ClientMethods"
@@ -2242,7 +2248,7 @@
           ]
         },
         {
-          "line": 869,
+          "line": 874,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -2299,7 +2305,7 @@
           ]
         },
         {
-          "line": 873,
+          "line": 878,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -2356,7 +2362,7 @@
           ]
         },
         {
-          "line": 883,
+          "line": 888,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -2529,7 +2535,7 @@
           ]
         },
         {
-          "line": 894,
+          "line": 899,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -2697,7 +2703,7 @@
           ]
         },
         {
-          "line": 899,
+          "line": 904,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2829,7 +2835,7 @@
           ]
         },
         {
-          "line": 932,
+          "line": 1053,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -2901,7 +2907,37 @@
           ]
         },
         {
-          "line": 972,
+          "line": 1059,
+          "call": {
+            "methodName": "reqArenaEnter",
+            "section": null
+          },
+          "help": {
+            "label": "def reqArenaEnter(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+              "line": 16,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 1102,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -3015,7 +3051,119 @@
           ]
         },
         {
-          "line": 1250,
+          "line": 1112,
+          "call": {
+            "methodName": "reqGoto",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def reqGoto(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 107,
+              "section": "CellMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 1113,
+          "call": {
+            "methodName": "reqAttack",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def reqAttack(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 114,
+              "section": "CellMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 1391,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -3208,7 +3356,7 @@
           ]
         },
         {
-          "line": 1279,
+          "line": 1420,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -3335,7 +3483,7 @@
           ]
         },
         {
-          "line": 1299,
+          "line": 1440,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -3494,14 +3642,45 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Space.py",
-      "probeCount": 1012,
-      "hitCount": 9,
-      "entries": []
+      "probeCount": 1378,
+      "hitCount": 11,
+      "entries": [
+        {
+          "line": 26,
+          "call": {
+            "methodName": "setupArena",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def setupArena(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+              "line": 31,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        }
+      ]
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Spaces.py",
-      "probeCount": 2113,
-      "hitCount": 84,
+      "probeCount": 2286,
+      "hitCount": 108,
       "entries": []
     },
     {
@@ -3530,8 +3709,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/kbemain.py",
-      "probeCount": 3111,
-      "hitCount": 102,
+      "probeCount": 3494,
+      "hitCount": 136,
       "entries": []
     },
     {
@@ -6647,8 +6826,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Monster.py",
-      "probeCount": 8377,
-      "hitCount": 498,
+      "probeCount": 8524,
+      "hitCount": 500,
       "entries": [
         {
           "line": 76,
@@ -7028,7 +7207,37 @@
           ]
         },
         {
-          "line": 93,
+          "line": 90,
+          "call": {
+            "methodName": "onArenaKill",
+            "section": null
+          },
+          "help": {
+            "label": "def onArenaKill(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ArenaGoer.def",
+              "line": 22,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 96,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -7256,7 +7465,7 @@
           ]
         },
         {
-          "line": 98,
+          "line": 101,
           "call": {
             "methodName": "respawn",
             "section": null
@@ -7286,7 +7495,7 @@
           ]
         },
         {
-          "line": 210,
+          "line": 213,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -7409,7 +7618,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Space.py",
-      "probeCount": 4472,
+      "probeCount": 5413,
       "hitCount": 381,
       "entries": []
     },
@@ -7532,6 +7741,12 @@
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/KodeHotReload.py",
       "probeCount": 18685,
       "hitCount": 1934,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/arena.py",
+      "probeCount": 2191,
+      "hitCount": 51,
       "entries": []
     },
     {
@@ -7668,8 +7883,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/interface/kbemain.py",
-      "probeCount": 5175,
-      "hitCount": 387,
+      "probeCount": 5416,
+      "hitCount": 443,
       "entries": []
     },
     {

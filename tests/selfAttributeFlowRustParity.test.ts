@@ -277,7 +277,16 @@ const PRECISION_MOVED_FIXTURE_USAGES = new Set([
   'KodeHotReload.py@106:http',
   'KodeHotReload.py@109:http',
   'KodeHotReload.py@110:http',
-  'KodeHotReload.py@199:last'
+  'KodeHotReload.py@199:last',
+  // DEMO-GAME-036: Account._arenaTimer is initialized to None and read
+  // inside `if self._arenaTimer is not None:` before delTimer. TS narrows
+  // the baseline away there; Rust's not_none_guard still requires a space
+  // between `self` and `.` (known COV-1 divergence pinned in
+  // crates/kode-python/src/self_flow.rs). Both faces are pinned in
+  // selfAttributeFlowPrecision.test.ts instead of deep-equality here.
+  // Both guard sites (probe disarm + reload disarm) carry the same shape.
+  'Account.py@184:_arenaTimer',
+  'Account.py@200:_arenaTimer'
 ]);
 
 suite('selfAttributeFlow Rust↔TS 引擎对拍(真实 kode-server)', () => {

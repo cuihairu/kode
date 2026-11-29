@@ -1,5 +1,5 @@
 {
-  "corpusCount": 116,
+  "corpusCount": 120,
   "doclass": [
     {
       "class": "other",
@@ -8,6 +8,10 @@
     {
       "class": "python-entity/base",
       "path": "scripts/base/Account.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/ArenaMgr.py"
     },
     {
       "class": "python-entity/base",
@@ -187,6 +191,10 @@
     },
     {
       "class": "other",
+      "path": "scripts/common/arena.py"
+    },
+    {
+      "class": "other",
       "path": "scripts/common/cultivation.py"
     },
     {
@@ -279,6 +287,10 @@
     },
     {
       "class": "def/entity",
+      "path": "scripts/entity_defs/ArenaMgr.def"
+    },
+    {
+      "class": "def/entity",
       "path": "scripts/entity_defs/Avatar.def"
     },
     {
@@ -356,6 +368,10 @@
     {
       "class": "def/component",
       "path": "scripts/entity_defs/components/Inventory.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/ArenaGoer.def"
     },
     {
       "class": "def/interface",
@@ -482,8 +498,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 177,
-          "class_line": 8,
+          "class_end_line": 292,
+          "class_line": 12,
           "facet": "base",
           "file": "scripts/base/Account.py"
         },
@@ -507,6 +523,30 @@
       }
     },
     {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/ArenaGoer.def",
+      "entity": "ArenaGoer",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/ArenaMgr.def",
+      "entity": "ArenaMgr",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 146,
+          "class_line": 19,
+          "facet": "base",
+          "file": "scripts/base/ArenaMgr.py"
+        }
+      ],
+      "registration": null
+    },
+    {
       "def_facets": [
         "base",
         "cell",
@@ -519,8 +559,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 1582,
-          "class_line": 37,
+          "class_end_line": 1723,
+          "class_line": 38,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -769,7 +809,7 @@
           "bases": [
             "Avatar"
           ],
-          "class_end_line": 218,
+          "class_end_line": 221,
           "class_line": 17,
           "facet": "cell",
           "file": "scripts/cell/Monster.py"
@@ -965,7 +1005,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 33,
+          "class_end_line": 40,
           "class_line": 5,
           "facet": "base",
           "file": "scripts/base/Space.py"
@@ -974,8 +1014,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 119,
-          "class_line": 35,
+          "class_end_line": 143,
+          "class_line": 45,
           "facet": "cell",
           "file": "scripts/cell/Space.py"
         }
@@ -1006,7 +1046,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 52,
+          "class_end_line": 54,
           "class_line": 12,
           "facet": "base",
           "file": "scripts/base/Spaces.py"
@@ -1250,6 +1290,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/common/arena.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/common/cultivation.py",
       "reason": "not-script-layout"
     },
@@ -1378,6 +1422,11 @@
       "name": "Account",
       "owner": "user-code",
       "path": "scripts/base/Account.py"
+    },
+    {
+      "name": "ArenaMgr",
+      "owner": "user-code",
+      "path": "scripts/base/ArenaMgr.py"
     },
     {
       "name": "Avatar",
@@ -1604,6 +1653,11 @@
       "name": "KodeHotReload",
       "owner": "unknown",
       "path": "scripts/common/KodeHotReload.py"
+    },
+    {
+      "name": "arena",
+      "owner": "unknown",
+      "path": "scripts/common/arena.py"
     },
     {
       "name": "cultivation",

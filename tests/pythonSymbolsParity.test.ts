@@ -83,26 +83,21 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       // 0-based line + self-column character).
       // 2026-11-29 re-anchor 3: DEMO-GAME-034 inserted the kill-hook call in
       // receiveDamage (+3); every def after it shifts, dumped fresh again.
+      // 2026-11-29 re-anchor 4: DEMO-GAME-036 added the arena kill hook in
+      // receiveDamage (+3); every later def shifts, dumped fresh again.
       sym('__init__', 18, 1, 29, [['addTimer', 28, 2]]),
       sym('onAggro', 30, 1, 36),
       sym('onDamaged', 37, 1, 45),
       sym('onMove', 46, 1, 55),
       sym('onMoveOver', 56, 1, 61),
       sym('onMoveFailure', 62, 1, 68),
-      sym('receiveDamage', 69, 1, 94, [['onDamaged', 75, 2], ['destroy', 93, 3]]),
-      sym('think', 95, 1, 98, [['respawn', 97, 2]]),
-      sym('_pickTarget', 99, 1, 125, [['entitiesInRange', 113, 11]]),
-      sym('_bindScale', 126, 1, 139, [['entitiesInRange', 131, 11]]),
-      sym('_setState', 140, 1, 151),
-      sym('_moveToPoint', 152, 1, 155, [['moveToPoint', 154, 2]]),
-      sym('onTimer', 156, 1, 220, [
-        ['_bindScale', 164, 10],
-        ['_pickTarget', 169, 11],
-        ['_setState', 184, 2],
-        ['_moveToPoint', 188, 4],
-        ['moveToEntity', 195, 4],
-        ['_moveToPoint', 218, 4]
-      ])
+      sym('receiveDamage', 69, 1, 97, [['onDamaged', 75, 2], ['destroy', 96, 3]]),
+      sym('think', 98, 1, 101, [['respawn', 100, 2]]),
+      sym('_pickTarget', 102, 1, 128, [['entitiesInRange', 116, 11]]),
+      sym('_bindScale', 129, 1, 142, [['entitiesInRange', 134, 11]]),
+      sym('_setState', 143, 1, 154),
+      sym('_moveToPoint', 155, 1, 158, [['moveToPoint', 157, 2]]),
+      sym('onTimer', 159, 1, 223, [['_bindScale', 167, 10], ['_pickTarget', 172, 11], ['_setState', 187, 2], ['_moveToPoint', 191, 4], ['moveToEntity', 198, 4], ['_moveToPoint', 221, 4]]),
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));

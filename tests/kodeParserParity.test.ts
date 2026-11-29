@@ -477,12 +477,15 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
     // moved to interfaces/<Module>.def, merged back by the engine
     // (entitydef.cpp loadInterfaces). The parser stays per-file, so the
     // record here is the own-file view plus the interface ref list.
-    expect(record.properties.map(p => p.name)).toEqual(['name']);
+    // DEMO-GAME-036 added the ArenaGoer interface face plus the arena
+    // custody mailbox properties (arenaState persistent BASE, arenaWins
+    // persistent BASE_AND_CLIENT).
+    expect(record.properties.map(p => p.name)).toEqual(['name', 'arenaState', 'arenaWins']);
     expect(record.interfaces).toEqual([
       'ROLE', 'Cultivation', 'Combat', 'Equip', 'Ride', 'Fashion', 'Social',
       'PetKeeper', 'TalismanUser', 'SectMember', 'QuestTaker', 'NpcTalker',
-      'Trader', 'Partier', 'Shopper', 'BountyHunter', 'MercCaptain', 'OpsVip',
-      'FormationCaster',
+      'ArenaGoer', 'Trader', 'Partier', 'Shopper', 'BountyHunter',
+      'MercCaptain', 'OpsVip', 'FormationCaster',
     ]);
     // The moved members keep their semantics verbatim in interfaces/Combat.def
     // (moved losslessly out of Avatar.def by the split).
