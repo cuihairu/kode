@@ -1,0 +1,36 @@
+{"elapsed":0,"line":"state -> connect_loginapp { \"addr\": \"127.0.0.1:20013\" }"}
+{"elapsed":0,"line":"stage connect_loginapp { \"addr\": \"127.0.0.1:20013\" }"}
+{"elapsed":0,"line":"stage loginapp_connected {  }"}
+{"elapsed":0,"line":"state -> loginapp_auth { \"leg\": \"import\" }"}
+{"elapsed":0,"line":"stage loginapp_auth { \"leg\": \"import\" }"}
+{"elapsed":0.057,"line":"stage messages_imported { \"leg\": \"loginapp\", \"count\": 96 }"}
+{"elapsed":0.058,"line":"stage hello_cb { \"server_version\": \"2.5.10\", \"script_version\": \"0.1.0\", \"messages_digest\": \"239F452098F61ED5C433142FE87F5CA1\", \"entity_def_digest\": \"F940837537844709538B78F1245FABB9\", \"component_type\": 2 }"}
+{"elapsed":0.058,"line":"no handler for Client_onImportServerErrorsDescr (63), 2459 bytes"}
+{"elapsed":0.059,"line":"stage login_ok { \"account\": \"godotfix10\", \"baseapp\": \"192.168.5.188:20015\", \"udp_port\": 20005, \"datas\": 0 }"}
+{"elapsed":0.059,"line":"socket disconnected: loginapp done"}
+{"elapsed":0.059,"line":"state -> connect_baseapp { \"addr\": \"192.168.5.188:20015\" }"}
+{"elapsed":0.059,"line":"stage connect_baseapp { \"addr\": \"192.168.5.188:20015\" }"}
+{"elapsed":0.067,"line":"stage baseapp_connected {  }"}
+{"elapsed":0.067,"line":"state -> baseapp_boot { \"leg\": \"import\" }"}
+{"elapsed":0.067,"line":"stage baseapp_boot { \"leg\": \"import\" }"}
+{"elapsed":0.067,"line":"stage messages_imported { \"leg\": \"baseapp\", \"count\": 14 }"}
+{"elapsed":0.074,"line":"stage hello_cb { \"server_version\": \"2.5.10\", \"script_version\": \"0.1.0\", \"messages_digest\": \"AAC91D17F52BCAF7AED4B27EFE060D69\", \"entity_def_digest\": \"F940837537844709538B78F1245FABB9\", \"component_type\": 6 }"}
+{"elapsed":0.074,"line":"stage entity_defs_imported { \"modules\": 3 }"}
+{"elapsed":0.074,"line":"stage login_baseapp_sent {  }"}
+{"elapsed":0.21,"line":"stage proxies_created { \"eid\": 2031, \"entity_type\": \"Account\", \"uuid\": 7713419491593879552 }"}
+{"elapsed":0.21,"line":"method Account.onLoginOK([])"}
+{"elapsed":0.21,"line":"stage on_login_ok { \"eid\": 2031 }"}
+{"elapsed":0.21,"line":"stage req_select_avatar_sent { \"eid\": 2031 }"}
+{"elapsed":0.313,"line":"stage proxies_created { \"eid\": 2032, \"entity_type\": \"Avatar\", \"uuid\": 7713419491593879553 }"}
+{"elapsed":0.313,"line":"method Avatar.onMonsterNear([-9.82512187957764, 5.10592412948608, 180])"}
+{"elapsed":2.41,"line":"method Avatar.onMonsterNear([-1.59719896316528, 0.83003342151642, 180])"}
+{"elapsed":3.907,"line":"method Avatar.onMonsterNear([-1.75919079780579, 0.3811137676239, 187])"}
+{"elapsed":4.907,"line":"method Avatar.onMonsterNear([-1.59719896316528, 0.83003342151642, 180])"}
+{"elapsed":9.79,"line":"enter world Avatar(id=2032) is_on_ground=false"}
+{"elapsed":9.79,"line":"WORLD ENTERED Avatar(id=2032) props={ \"acceptedBountyId\": 0, \"bodyLevel\": 0, \"curTitle\": 0, \"equipSlots\": [], \"experience\": 0, \"friendList\": [], \"hiredMercId\": 0, \"level\": 0, \"name\": \"bot2031\", \"partnerDbid\": 0, \"partnerName\": \"\", \"path\": 0, \"petList\": [], \"race\": 1, \"rankPoints\": 0, \"realm\": 0, \"reincarnations\": 0, \"ridingId\": 0, \"sectId\": 0, \"sectName\": \"\", \"seizedByDbid\": 0, \"spiritRoots\": { \"metal\": 12, \"wood\": 52, \"water\": 12, \"fire\": 12, \"earth\": 12 }, \"vipLevel\": 0, \"spaceID\": 1, \"position\": (0, 0, 0), \"direction\": (0, 0, 0), \"appearance\": { \"faceId\": 0, \"hairId\": 0, \"hairColorId\": 0, \"eyeColorId\": 0, \"bodyId\": 0 }, \"curCostume\": 0, \"hp\": 0, \"monthlyCardUntil\": 0 }"}
+{"elapsed":9.79,"line":"socket disconnected: app finish"}
+{"elapsed":9.79,"line":"method Avatar.onMonsterNear([-10, 10, 180])"}
+{"elapsed":9.79,"line":"no handler for Client_initSpaceData (65), 4 bytes"}
+{"elapsed":9.79,"line":"ignore non-client msg Loginapp_reqAccountResetPassword (12), 28 bytes"}
+{"elapsed":9.79,"line":"enter space 2032 entity 1"}
+{"anchor_details":{"avatar_enter_world":{"eid":2032,"entity_type":"Avatar"},"avatar_props":{"acceptedBountyId":0,"appearance":{"bodyId":0,"eyeColorId":0,"faceId":0,"hairColorId":0,"hairId":0},"bodyLevel":0,"curCostume":0,"curTitle":0,"direction":"(0, 0, 0)","equipSlots":[],"experience":0,"friendList":[],"hiredMercId":0,"hp":0,"level":0,"monthlyCardUntil":0,"name":"bot2031","partnerDbid":0,"partnerName":"","path":0,"petList":[],"position":"(0, 0, 0)","race":1,"rankPoints":0,"realm":0,"reincarnations":0,"ridingId":0,"sectId":0,"sectName":"","seizedByDbid":0,"spaceID":1,"spiritRoots":{"earth":12,"fire":12,"metal":12,"water":12,"wood":52},"vipLevel":0},"baseapp_connected":{},"entity_defs_imported":{"modules":3},"hello_cb":{"component_type":6,"entity_def_digest":"F940837537844709538B78F1245FABB9","messages_digest":"AAC91D17F52BCAF7AED4B27EFE060D69","script_version":"0.1.0","server_version":"2.5.10"},"login_baseapp_sent":{},"login_ok":{"account":"godotfix10","baseapp":"192.168.5.188:20015","datas":0,"udp_port":20005},"loginapp_connected":{},"messages_imported_baseapp":{"count":14,"leg":"baseapp"},"messages_imported_loginapp":{"count":96,"leg":"loginapp"},"on_login_ok":{"eid":2031},"proxies_created":{"eid":2032,"entity_type":"Avatar","uuid":7713419491593879553},"req_select_avatar_sent":{"eid":2031}},"anchors":{"avatar_enter_world":true,"avatar_props":true,"baseapp_connected":true,"entity_defs_imported":true,"hello_cb":true,"login_baseapp_sent":true,"login_ok":true,"loginapp_connected":true,"messages_imported_baseapp":true,"messages_imported_loginapp":true,"on_login_ok":true,"proxies_created":true,"req_select_avatar_sent":true},"elapsed":9.797,"result":"PASS"}

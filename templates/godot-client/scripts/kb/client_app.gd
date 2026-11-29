@@ -166,7 +166,17 @@ func _on_socket_message(msg_id: int, payload: PackedByteArray) -> void:
 
 func _on_import_messages(r: RefCounted) -> void:
 	var table := ProtocolImport.parse_message_table(r.whole_payload())
-	messages = table
+	# Merge legs (by_id/by_name, later leg wins): the baseapp table only
+	# carries Baseapp-interface ids, while the fixed Client_* ids (519 entity
+	# def import, 521 hello cb, 72 tick cb) live in the loginapp table and
+	# must survive the merge or baseapp-leg dispatch loses its handlers.
+	var merged := {
+		"by_id": messages.get("by_id", {}),
+		"by_name": messages.get("by_name", {}),
+	}
+	merged["by_id"].merge(table["by_id"], true)
+	merged["by_name"].merge(table["by_name"], true)
+	messages = merged
 	for msg_id in table["by_id"]:
 		socket.fixed_sizes[msg_id] = table["by_id"][msg_id]["len"]
 	stage.emit("messages_imported", {"leg": _current_leg(), "count": table["by_name"].size()})
@@ -251,7 +261,15 @@ func _on_remote_method_call(r: RefCounted) -> void:
 		_log("remote method call for unknown entity %d" % eid)
 		return
 	var mod: Dictionary = module_table["by_name"].get(entity.entity_type, {})
-	var utype: int = r.u16() if not mod.get("use_method_alias", false) else r.u8()
+	# Same leading component id (0 = none) as property streams, same width as
+	# the method id (pcap of the live engine: 506 body = eid, 00, alias, args).
+	var utype: int
+	if mod.get("use_method_alias", false):
+		r.u8() # component id
+		utype = r.u8()
+	else:
+		r.u16() # component id
+		utype = r.u16()
 	var method: Dictionary = mod.get("client_methods_by_utype", {}).get(utype, {})
 	if method.is_empty():
 		_log("unknown client method utype=%d on %s" % [utype, entity.entity_type])
@@ -342,7 +360,16 @@ func _apply_property_stream(eid: int, r: RefCounted) -> void:
 	var mod: Dictionary = module_table["by_name"].get(entity.entity_type, {})
 	var props_by_utype: Dictionary = mod.get("props_by_utype", {})
 	while r.remaining() > 0:
-		var key: int = r.u16() if not mod.get("use_property_alias", false) else r.u8()
+		# Every property entry carries a leading component id (0 = none)
+		# before the key, with the same width as the key itself
+		# (entity_macro.h addClientDataToStream / proxy.cpp initClientCellPropertys).
+		var key: int
+		if mod.get("use_property_alias", false):
+			r.u8() # component id
+			key = r.u8()
+		else:
+			r.u16() # component id
+			key = r.u16()
 		var prop: Dictionary = props_by_utype.get(key, {})
 		if prop.is_empty():
 			_log("unknown property key %d on %s" % [key, entity.entity_type])
@@ -430,12 +457,15 @@ func _send_req_select_avatar() -> void:
 	if method.is_empty():
 		failed.emit("reqSelectAvatar missing from %s def" % entity.entity_type)
 		return
-	var inner := PacketWriter.new()
-	inner.u16(method["utype"])
-	inner.string("") # empty = let the server pick first roster entry / create
+	# Entity_onRemoteMethodCall (ENTITY_MESSAGE_DECLARE_STREAM in
+	# baseapp_interface.h): stream body = [i32 eid][u16 componentPropertyUID]
+	# [u16 methodID][args...] — args parsed by the method's own arg types
+	# (Entity::onRemoteMethodCall reads component id then utype itself).
 	var w := PacketWriter.new()
 	w.i32(entity.id)
-	w.blob(inner.to_bytes())
+	w.u16(0) # component property uid, 0 = plain entity method
+	w.u16(method["utype"])
+	w.string("") # empty = let the server pick first roster entry / create
 	_send_by_name("Entity_onRemoteMethodCall", w.to_bytes())
 	stage.emit("req_select_avatar_sent", {"eid": entity.id})
 

@@ -53,10 +53,39 @@ scripts/run-demo-engine.sh clean    # stop + 删运行目录
 
 ## Godot 客户端 / Godot client
 
-规划中,尚未实现(见仓库 todo.md DEMO-GAME-027)。当前无 Godot 工程交付,
-请勿把本节理解为已有客户端。
+`templates/godot-client` 现有一个 **无头协议骨架**(非可视客户端):
+GDScript TCP 直连引擎,登录链 loginapp→518→hello/login→onLoginSuccessfully→
+baseapp→519 entity def 导入→loginBaseapp→onCreatedProxies→onLoginOK→
+reqSelectAvatar→Avatar onEntityEnterWorld + 属性流,全部按线上字节序解包
+(含属性/方法流的组件字节前缀)。13 锚点验收 runner 已在真机引擎
+(kbengine master,含 PY_SSIZE_T_CLEAN 与 loginapp 登录 fall-through 两处
+修复)上全绿:
 
-Planned (repo todo DEMO-GAME-027); no Godot project exists yet.
+```bash
+scripts/run-demo-engine.sh start   # 起服
+timeout 100 godot --headless --path templates/godot-client \
+  --script res://scripts/acceptance_runner.gd -- \
+  --account=godot001 --password=pwd123456 \
+  --ip=127.0.0.1 --port=20013 --timeout=60 \
+  --evidence=/tmp/godot-acceptance.log
+```
+
+退出码 0 = 全锚点绿;evidence 为 JSONL。**注意**:旧引擎二进制(无上述
+两修复)会在登录面收到 code=19,骨架无法通过——必须用含修复的
+kbengine master 重新构建的产物。
+
+`templates/godot-client` now holds a **headless protocol skeleton** (not a
+visual client): a GDScript TCP client that walks the real login chain
+(loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
+entity def import -> loginBaseapp -> onCreatedProxies -> onLoginOK ->
+reqSelectAvatar -> Avatar onEntityEnterWorld + property stream), decoding
+the wire byte-for-byte including the component-byte prefix on property and
+method streams. The 13-anchor acceptance runner passes on the live engine
+(kbengine master with the PY_SSIZE_T_CLEAN and loginapp login fall-through
+fixes); exit code 0 = all anchors green, evidence file is JSONL. Older
+engine binaries fail the login face with code 19 — rebuild from fixed
+kbengine master. Visual gameplay (panels, AOI view) is tracked as
+DEMO-GAME-028/029 in the repo todo.
 
 ## kode 走查入口 / Walking the tree with kode
 

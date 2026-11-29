@@ -34,6 +34,11 @@ func connect_to(ip: String, port: int) -> int:
 func close(reason := "client close") -> void:
 	if tcp.get_status() != StreamPeerTCP.STATUS_NONE:
 		tcp.disconnect_from_host()
+	# Reset the connected gate here, not only in poll()'s NONE/ERROR branch:
+	# the loginapp->baseapp handoff closes and reconnects in the same frame,
+	# so poll never observes STATUS_NONE and the stale gate would swallow the
+	# second connected signal.
+	_connected_emitted = false
 	disconnected.emit(reason)
 
 # Named to avoid Object.is_connected (signal membership), which it would

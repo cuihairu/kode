@@ -32,8 +32,9 @@ const ANCHOR_STAGES := {
 	"proxies_created": "proxies_created",
 	"on_login_ok": "on_login_ok",
 	"req_select_avatar_sent": "req_select_avatar_sent",
-	"avatar_enter_world": "world_entered",
-	"avatar_props": "_props_probe",
+	# avatar_enter_world / avatar_props are not stage signals: the client
+	# emits the world_entered SIGNAL when the Avatar entity enters the world,
+	# and both anchors flip in _on_world_entered below.
 }
 
 var app
@@ -105,14 +106,15 @@ func _on_stage(stage_name: String, info: Dictionary) -> void:
 		if ANCHOR_STAGES[key] == stage_name:
 			anchors[key] = true
 			anchor_details[key] = info
-	if stage_name == "world_entered":
-		anchors["avatar_props"] = _props_probe_ok()
-		anchor_details["avatar_props"] = app.avatar.props.duplicate()
-		app.finish()
-		finished = true
 
 func _on_world_entered(entity) -> void:
 	_on_log("WORLD ENTERED %s props=%s" % [entity.describe(), entity.props])
+	anchors["avatar_enter_world"] = true
+	anchor_details["avatar_enter_world"] = {"eid": entity.id, "entity_type": entity.entity_type}
+	anchors["avatar_props"] = _props_probe_ok()
+	anchor_details["avatar_props"] = app.avatar.props.duplicate()
+	app.finish()
+	finished = true
 
 func _on_failed(reason: String) -> void:
 	_on_log("FAILED: %s" % reason)
