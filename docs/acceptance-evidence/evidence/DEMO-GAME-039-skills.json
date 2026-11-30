@@ -1,0 +1,32 @@
+{
+ "task": "DEMO-GAME-039 skill system (four-skill table in common/skills.py: active single / active aoe / active self-buff / passive; mana resource; learn via skillSlots SKILL_SLOT consumption face; cast gates split base learned / cell cooldown+mana; five-element damage rides the cultivation affinity table; bots drill anchors: skill hit damage + cooldown interception + mana deduction; restart persistence leg)",
+ "date": "2026-11-30",
+ "probe": "scripts/run-demo-engine.sh single-group start (9 processes) + bots; the drill fires from the bots login-pull window (onMailList -> reqSkillDrill, the 037 ruling: one stable one-shot window per session, own one-shot guard so it runs beside the 038 container drill). Session 1 boots on a reset database (fresh creates, LEARN receipts); session 2 restarts with KBE_DEMO_DB_RESET=0 (no reset) so the skillSlots learned in session 1 must already be there at load -- the START receipt prints slots=len plus the element shapes, making the restore state observable per bot.",
+ "design_verdicts": {
+  "skill_slot_storage_is_impl_instance_only": "engine-source ruled then machine-proven: onScriptSetAttribute gates through SKILL_SLOT's implementedBy isSameType, so self.skillSlots = raw list fails the whole assignment ('can't set Avatar.skillSlots to list' / 'must be set to a DICT type'); a raw dict passes the gate but the persist path calls impl_getDictFromObj on it (AttributeError) and silently persists the def default; only SKILL_SLOT_DATA.weapon_skill_slot_list_inst.createObjFromDict(...) instances round-trip set + persist + restore. skills.slot_of() builds exactly that (lazy import; scripts/user_type is on the engine sys.path, entitydef/common.cpp:91)",
+  "four_skill_table_with_five_element_damage": "true: flame lance 1 (single, fire, 25pow/10mp/8cd), frost novae 2 (aoe, water, 18pow/14mp/12cd), stone guard 3 (self buff, earth, 8mp/20cd), qi mantle 4 (passive, metal); damage = max(1, int(power x affinity(skill.element, defender_root))) on the same affinity table the 012 melee path uses",
+  "mana_is_cell_face_non_persistent": "true: <mana> UINT32 OWN_CLIENT Default 30 in Combat.def next to hp; respawn refills from the def default; OWN_CLIENT keeps it private to the owner",
+  "gate_split_base_vs_cell": "true: the base face gates learned (can_cast_base over the skillSlots face) and only then relays to the cell, where the cooldown (per-skill lastCastAt) and mana gates live with the mana property; denies carry honest reasons, cooldown payload = seconds+1",
+  "effects_and_relay": "true: single = nearest living Monster in DEMO_SKILL_RANGE=8.0, aoe = entitiesInRange(DEMO_SKILL_AOE_RADIUS=5.0), buff = stoneGuardUntil (receiveDamage halves damage while active), passive = qi mantle flat -5 granted at learn time; every settlement relays cell -> base via onSkillEvent(UINT8 kind, UINT32 skillId, UINT32 payload), SKILL_EV_HIT/AOE/BUFF/DENY/MANA = 1..5"
+ },
+ "result": "PASS",
+ "anchors": {
+  "session1_learn = LEARN x20": "SKILL LEARN skill=1 name=flame lance slots=1 x10 then skill=3 name=stone guard slots=2 x10; 0 slots=0 receipts in session 1",
+  "session1_mana_deduction": "SKILL MANA skill=1 cost=10 mana=20 then mana=12 x10 (30 -> 20 -> 12; the mana anchors are the required 灵力扣减)",
+  "session1_hit_damage": "SKILL HIT skill=1 target=Monster[20xx] dmg=25 element=4 vs root=0 x10 (fire 25 vs neutral root 0, mult 1.0; the 技能掉血 anchor) with Monster.onDamaged counter-aggro following",
+  "session1_cooldown_interception": "SKILL DENY skill=1 reason=cooldown payload=5 (then 6) x10 -- recast at 1.5s poll against an 8s cd; the 冷却拦截 anchor",
+  "session1_buff": "SKILL BUFF skill=3 duration=15.0 divisor=2 x10 (stone guard armed on the cell)",
+  "session1_done": "SKILL DRILL DONE hit=1 cooldown=1 mana=2 buff=1 slots=2 x10, GAVE UP = 0",
+  "session2_restore_slots": "SKILL DRILL START slots=2 shapes=['weapon_skill_slot_list','weapon_skill_slot_list'] x10 -- the login load repopulated skillSlots from tbl_Avatar_skillSlots + tbl_Avatar_skillSlots_slot_list as real implementedBy instances; LEARN = 0 across session 2 (learn legs advanced on the slot-face truth)",
+  "session2_anchors_still_green": "SKILL HIT x10 + cooldown deny x10 + SKILL MANA x20 + SKILL BUFF x10 + DONE x10 with slots=2, GAVE UP = 0 -- the restored slots cast, pay mana and hit cooldown again",
+  "db_after_session1": "tbl_Avatar_skillSlots 20 rows (10 avatars x 2 slots) + tbl_Avatar_skillSlots_slot_list 20 grandchild rows (sm_value=1 for flame lance parents, sm_value=3 for stone guard parents) -- the child-table write path lands both levels",
+  "unit_pins": "tests/python/test_skill_rules.py 18 pins green (table shape, per-skill profiles, five-element damage incl. floor 1, slot_of impl object identity, storage-shape readers, learn/cast gates, event kind codes, effect constants)"
+ },
+ "live_bugs_found_and_fixed": {
+  "reqSkillDrill_missing_from_def": "cycle 1: the drill trigger was only a python method -- the engine rejected client->base calls with EntityCall AttributeError until <reqSkillDrill><Exposed> landed in Combat.def BaseMethods (checkDefMethod needs the def face first)",
+  "skill_slots_storage_contract": "cycle 2: LEARN receipts slots=0 -> not-learned deny loops -> GAVE UP; engine-source dive (entity_macro.h set gate, datatype.cpp FixedDictType isSameType/addToStreamEx/impl paths, fixeddict.h Map face, entitydef/common.cpp user_type sys.path) produced the impl-instance-only ruling; skills.slot_of() fixed it, cycle 3 fully green",
+  "restart_leg_requires_explicit_env": "boot-3 ran scripts/run-demo-engine.sh without KBE_DEMO_ASSETS=templates/assets: the default fixture assets drop the demo roster (Formation/Mail unregistered, tbl_Mail synced away) AND start resets the database by default (KBE_DEMO_DB_RESET=1) -- a 'stop + start, no clean' restart is NOT a persistence test unless the reset is skipped explicitly; boot-5 (KBE_DEMO_ASSETS=templates/assets + KBE_DEMO_DB_RESET=0) is the valid restart leg and closed the restore verdict. The boot-2 'restore empty' anomaly was this reset default all along: its re-learns were legitimate fresh avatars",
+  "drill_reboot_advance": "learn legs advance on the slot face (skills.is_learned) OR a fresh LEARN receipt, so a restored avatar proceeds to cast legs without re-learning -- proven live in session 2 (LEARN x0, DONE x10)"
+ },
+ "commits": "see todo.md DEMO-GAME-039 line (feat + test + docs + todo split)"
+}

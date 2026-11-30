@@ -51,7 +51,11 @@ settlement hook `onMailItemsGranted` flips the row state).
 the base, `onContainerOpened` / `onContainerResult` client pushes, the
 base->cell `containerTakeFromBag` / `containerGrantItems` pair, and the
 `containerSeedItems` drill seed), alongside Avatar's persisted
-`containerBar` property.
+`containerBar` property. `Combat` also carries the skill face
+(`reqLearnSkill` / `reqCastSkill` exposed on the base, the base->cell
+`castSkill` / `applyPassiveSkill` pair, the `onSkillEvent` settlement
+relay, and the `mana` resource next to the `skillSlots ARRAY<SKILL_SLOT>`
+consumption face).
 
 ## Script faces
 

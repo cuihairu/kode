@@ -216,6 +216,23 @@ space 存入一次就要两份)→ 收纳戒超总量计数在 base 闸 `bad-cou
 `tests/python/test_container_rules.py` 钉死(evidence
 `docs/acceptance-evidence/evidence/DEMO-GAME-038-containers.json`)。
 
+DEMO-GAME-039 技能系统已落:`common/skills.py` 四技能表——炎枪
+(单体,火,25力/10灵力/8秒冷)/霜华(AOE,水,18力/14灵力/12秒冷)/
+石盾(自身增益,土,8灵力/20秒冷)/气罡(被动,金)。学习走
+`skillSlots ARRAY<SKILL_SLOT>` 消费面(每技能一条 implementedBy 实现
+对象;引擎 set 闸实测:裸 list 整体拒绝、裸 dict 静默落 def 默认——
+只有 `SKILL_SLOT_DATA` 实例能 set+落库+恢复,engine 源码裁定后真机
+三连证)。施放闸分两面:base 先过已学闸(`can_cast_base`),cell 面
+过灵力(`mana` UINT32 OWN_CLIENT,重生按 def 默认回满)+逐技能冷却
+(`lastCastAt`,拒绝载荷=剩余秒+1)。伤害 = `int(power ×
+五行亲和)`,与 012 近战同一亲和表;结算 `onSkillEvent`(HIT/AOE/
+BUFF/DENY/MANA)cell→base 中继。石盾期间受击减半,气罡常驻减 5。
+bots 演练(同登录拉取窗口):学两技能 → 施放掉血 `dmg=25` + 灵力
+`30→20→12` → 立即重施吃冷却拒 → 石盾 arm → 第二次开机(不重置库)
+`skillSlots` 以实现对象原样恢复(`START slots=2` ×10,零重学)并
+重跑全部锚。纯规则面由 `tests/python/test_skill_rules.py` 钉死
+(evidence `docs/acceptance-evidence/evidence/DEMO-GAME-039-skills.json`)。
+
 `templates/godot-client` now holds a **headless protocol skeleton** (not a
 visual client): a GDScript TCP client that walks the real login chain
 (loginapp -> 518 -> hello/login -> onLoginSuccessfully -> baseapp -> 519
@@ -418,6 +435,30 @@ Pure rules live in `common/containers.py` (tier catalog, store/take
 gates, merge/split), pinned by `tests/python/test_container_rules.py`
 (evidence
 `docs/acceptance-evidence/evidence/DEMO-GAME-038-containers.json`).
+
+DEMO-GAME-039 adds the skill system: a four-skill table in
+`common/skills.py` — flame lance (single target, fire, 25 power / 10
+mana / 8s cooldown), frost novae (aoe, water, 18 / 14 / 12s), stone
+guard (self shield, earth, 8 mana / 20s) and qi mantle (passive,
+metal). Learning rides the `skillSlots ARRAY<SKILL_SLOT>` consumption
+face (one implementedBy instance per skill; the engine set-gate
+rejects a raw list outright and a raw dict silently persists the def
+default — only `SKILL_SLOT_DATA` instances round-trip set + persist +
+restore, ruled from the engine source then machine-proven). Casting
+gates split across faces: the base checks the learned side
+(`can_cast_base`), the cell checks `mana` (UINT32 OWN_CLIENT, respawn
+refills from the def default) and per-skill cooldowns (`lastCastAt`,
+deny payload = seconds+1). Damage is `int(power × affinity)` on the
+same five-element table the melee path uses; settlements relay
+cell → base via `onSkillEvent` (HIT/AOE/BUFF/DENY/MANA). Stone guard
+halves incoming damage while armed; qi mantle is a flat −5. The bots
+drill (same login-pull window) learns two skills, casts a hit with the
+mana deduction (`30→20→12`), recasts into the cooldown deny, arms the
+shield, and on the second boot (no database reset) restores `skillSlots`
+as impl instances (`START slots=2` ×10, zero re-learns) before
+re-running every anchor. Pure rules are pinned by
+`tests/python/test_skill_rules.py` (evidence
+`docs/acceptance-evidence/evidence/DEMO-GAME-039-skills.json`).
 
 ## kode 走查入口 / Walking the tree with kode
 

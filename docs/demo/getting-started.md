@@ -93,6 +93,23 @@ stack in the space tier: restart without the database reset and the
 drill replays it (`space replay slots=1, rows from previous boots`)
 before storing anything new.
 
+## Skills
+
+The skill system also rides the plain single-group start: bots fire the
+skill drill from the same login-pull window. Four skills live in
+`scripts/common/skills.py` — flame lance (single target, fire),
+frost novae (aoe, water), stone guard (self shield, earth) and qi
+mantle (passive, metal). Learning appends one `SKILL_SLOT` entry per
+skill to the avatar's `skillSlots` (a persisted base property, one
+child-table row per slot); casting first checks the learned face
+base-side, then the cell-side gates (mana, per-skill cooldown). Damage
+multiplies the skill's element against the defender's dominant root on
+the same five-element table the melee path uses. The drill learns two
+skills, casts a hit with the mana deduction (`30→20→12`), recasts into
+the cooldown deny, arms the shield, and — on a restart without the
+database reset — replays the learned slots (`slots=2` at drill start,
+zero re-learns) before running the cast anchors again.
+
 ## Run the Godot headless client
 
 Three acceptance runners exist under `templates/godot-client/scripts/`.
