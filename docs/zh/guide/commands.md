@@ -900,12 +900,12 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 
 - 标题：`打开内存监控面板`
 - 打开方式：右侧「Kode 工具」→「内存监控」，或在命令面板搜索「打开内存监控面板」。VS Code 1.105 及更早版本使用并排编辑器面板。
-- 作用：经 Telnet 采样各进程的 RSS、实体数和 `debugTracing` 对象计数，展示 60 秒趋势。
+- 作用：从 machine 广播 + watcher 共享数据面（不经 telnet）展示各进程 RSS、实体数曲线与 cellapp 对象池计数，含 60 秒趋势。
 - 行为：
-  - 顶栏按钮切换采样进程；目标从与 telnet 面同一条派生链展开（端口/密码同源；同名实例 #2/#3），各带状态点（绿=采样中，黄=进程在但指数退避重连 1s→30s，红=发现面无此进程）
-  - 切换即断开旧 telnet 会话、连接新目标并清空数据窗口；暂停停采样保留曲线；清空清数据
-  - 任一泄漏计数类型连续 3 个采样周期非零弹一次 VS Code 警告（回零前不重复）；非零 chip 带红框
-  - 采样频率跟随 `kbengine.memoryMonitor.sampleHz`，每拍现读；telnet 未开启时面板无可采样目标
+  - 顶栏按钮切换绘制的实例；配置的组件类型（`kbengine.memoryMonitor.defaultTargets`，默认 baseapp+cellapp）按发现的实例展开，各带状态点（绿=有采样且 watcher 已响应，黄=仅 machine 可见，红=扫描无此实例）
+  - 所有配置实例并行累积：切换不清曲线；暂停停采样保留曲线；清空清当前曲线
+  - 对象池计数 chip 来自 cellapp watcher；watcher 无返回时 chip 如实隐藏（本面板不弹 VS Code 警告）
+  - 采样频率跟随 `kbengine.memoryMonitor.sampleHz`，每拍现读；machine discovery 未发现组件时面板如实提示
 
 ### `kbengine.bots.add`
 

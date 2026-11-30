@@ -845,7 +845,6 @@
   "inherited from `{className}`": "inherited from `{className}`",
   "{count} implementations on the chain, showing the nearest": "{count} implementations on the chain, showing the nearest",
   "Inheritance chain": "Inheritance chain",
-  "KBEngine memory monitor: {type} leak count stayed nonzero for 3 samples (now {count}); possible object leak.": "KBEngine memory monitor: {type} leak count stayed nonzero for 3 samples (now {count}); possible object leak.",
   "kbengine.core.backend is configured as rust/shadow but no kode-server binary was found (kbengine.core.serverPath is unset and auto-discovery came up empty); the extension is actually running the TS track. Click this item to switch tracks. If the extension was just installed or updated, run Developer: Reload Window to let the activation chain discover the binary again.": "kbengine.core.backend is configured as rust/shadow but no kode-server binary was found (kbengine.core.serverPath is unset and auto-discovery came up empty); the extension is actually running the TS track. Click this item to switch tracks.",
   "If the extension was just installed or updated, run Developer: Reload Window to let the activation chain discover the binary again.": "If the extension was just installed or updated, run Developer: Reload Window to let the activation chain discover the binary again.",
   "WRITE": "WRITE",

@@ -1,18 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  buildMonitorTargets,
-  defaultMonitorSessionFactory,
+  computeYRange,
+  expandTargets,
   MemoryMonitorController,
+  MEMORY_WINDOW_CAPACITY,
+  MemorySampleWindow,
   type MemoryMonitorDeps,
   type MemoryMonitorTarget,
-  type MonitorTelnetSession
+  type MetricsSourceLike
 } from '../src/memoryMonitorPanel';
+import type { ComponentSample, ComponentScan } from '../src/backend/componentMetricsSource';
 
-// Memory monitor controller state machine: target derivation, select
-// (drop-old/connect-new), sampling beats, backoff reconnect (no resurrection
-// of a torn-down session), pause/clear, leak warning gate, postMessage
-// contract. The vscode webview shell is not exercised here (DOM contract,
-// per task spec webview DOM is not unit-tested).
+// Memory monitor controller state machine (MEMMON-002 shared data face):
+// target expansion (configured types x discovered instances), 500ms sample
+// beats gated by fresh sampleHz, parallel per-instance windows (select never
+// clears), dot semantics (ok=watcher / warn=machine-only / err=absent),
+// pool-chip honesty (hidden when the watcher is silent), pause/clear,
+// unavailable face. The vscode webview shell is not exercised here (DOM
+// contract, per task spec webview DOM is not unit-tested).
 
 // ---------------------------------------------------------------------------
 // Harnesses
@@ -43,12 +48,12 @@ class TimerHarness {
     }
   }
 
-  /** most recently armed timer handle (sample timer / reconnect timer) */
+  /** most recently armed timer handle */
   lastHandle(): number {
     return this.next - 1;
   }
 
-  /** latest live handle armed with exactly this interval ms (500 = sample beat, 5000 = status refresh) */
+  /** latest live handle armed with exactly this interval ms (500 = sample beat) */
   handleWithMs(ms: number): number {
     let found: number | null = null;
     for (const [id, entry] of [...this.entries]) {
@@ -64,45 +69,56 @@ class TimerHarness {
   }
 }
 
-class FakeSession implements MonitorTelnetSession {
-  sent: string[] = [];
-  connectCount = 0;
-  disconnectCount = 0;
-  ready = false;
-  private dataListener?: (text: string) => void;
-  private closeListener?: (hadError: boolean) => void;
+/** Manual source double: scan/error fan-out under test control */
+class FakeSource implements MetricsSourceLike {
+  refreshCount = 0;
+  disposed = false;
+  inFlight = false;
+  private readonly scanListeners: Array<(scan: ComponentScan) => void> = [];
+  private readonly errorListeners: Array<(error: Error) => void> = [];
 
-  connect(): void {
-    this.connectCount += 1;
+  async refreshOnce(): Promise<ComponentScan | null> {
+    this.refreshCount += 1;
+    if (this.inFlight) {
+      return null;
+    }
+    return null;
   }
 
-  disconnect(): void {
-    this.disconnectCount += 1;
+  addScanListener(listener: (scan: ComponentScan) => void): () => void {
+    this.scanListeners.push(listener);
+    return () => {
+      const index = this.scanListeners.indexOf(listener);
+      if (index >= 0) {
+        this.scanListeners.splice(index, 1);
+      }
+    };
   }
 
-  isReady(): boolean {
-    return this.ready;
+  addErrorListener(listener: (error: Error) => void): () => void {
+    this.errorListeners.push(listener);
+    return () => {
+      const index = this.errorListeners.indexOf(listener);
+      if (index >= 0) {
+        this.errorListeners.splice(index, 1);
+      }
+    };
   }
 
-  sendCommand(command: string): boolean {
-    this.sent.push(command);
-    return true;
+  emitScan(scan: ComponentScan): void {
+    for (const listener of [...this.scanListeners]) {
+      listener(scan);
+    }
   }
 
-  onData(listener: (text: string) => void): void {
-    this.dataListener = listener;
+  emitError(error: Error): void {
+    for (const listener of [...this.errorListeners]) {
+      listener(error);
+    }
   }
 
-  onClose(listener: (hadError: boolean) => void): void {
-    this.closeListener = listener;
-  }
-
-  emit(text: string): void {
-    this.dataListener?.(text);
-  }
-
-  emitClose(): void {
-    this.closeListener?.(false);
+  dispose(): void {
+    this.disposed = true;
   }
 }
 
@@ -115,71 +131,105 @@ const flush = async (): Promise<void> => {
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const TARGET_A: MemoryMonitorTarget = {
-  key: 'k1',
-  component: 'cellapp',
-  label: 'cellapp',
-  host: '127.0.0.1',
-  port: 50000,
-  password: ''
+let sampleSeq = 0;
+const makeSample = (overrides: Partial<ComponentSample> = {}): ComponentSample => {
+  sampleSeq += 1;
+  return {
+    component: 'cellapp1',
+    componentType: 5,
+    componentTypeName: 'cellapp',
+    componentID: sampleSeq,
+    pid: 1000 + sampleSeq,
+    internalAddress: '127.0.0.1:20010',
+    cpu: 1.5,
+    rssKb: 51200,
+    memPercent: 3.2,
+    load: 0.4,
+    entityCount: 7,
+    connections: 0,
+    uptime: 120,
+    messagesPerSecond: 30,
+    objectPools: [
+      { type: 'Witness', size: 2, memoryBytes: 2048 },
+      { type: 'EntityRef', size: 5, memoryBytes: 5120 }
+    ],
+    poolsAvailable: true,
+    watcherResponded: true,
+    rootValues: {},
+    statsValues: {},
+    witnessPoolValues: { size: 2, memory: 2048 },
+    entityRefPoolValues: { size: 5, memory: 5120 },
+    info: {
+      uid: 0,
+      username: 'demo',
+      componentType: 5,
+      componentID: BigInt(sampleSeq),
+      componentIDEx: 0n,
+      globalOrderID: 1,
+      groupOrderID: 1,
+      genuuidSections: 0,
+      intaddr: '127.0.0.1',
+      intport: 20010,
+      extaddr: '',
+      extport: 0,
+      extaddrEx: '',
+      pid: 1000 + sampleSeq,
+      cpu: 1.5,
+      mem: 3.2,
+      usedmem: 52428800,
+      state: 1,
+      machineID: 0,
+      extradata: 7n,
+      extradata1: 0n,
+      extradata2: 0n,
+      extradata3: 0n,
+      backaddr: 0,
+      backport: 0,
+      componentName: 'cellapp',
+      fullName: 'cellapp1'
+    },
+    ...overrides
+  };
 };
-const TARGET_B: MemoryMonitorTarget = {
-  key: 'k2',
-  component: 'baseapp',
-  label: 'baseapp',
-  host: '127.0.0.1',
-  port: 40000,
-  password: ''
-};
-
-const sampleLine = (rss: number, peak: number, entities: number): string =>
-  `KODE_MEM:${JSON.stringify({ rss, peak, entities })}`;
-
-const traceLines = (entries: Array<[string, number]>): string =>
-  entries.map(([type, count]) => `PyGC::debugTracing(): ${type} : ${count}`).join('\n');
 
 interface Rig {
   controller: MemoryMonitorController;
   timers: TimerHarness;
-  sessions: FakeSession[];
+  source: FakeSource;
   posts: Array<Record<string, unknown>>;
-  warnings: string[];
-  setAlive(alive: string[]): void;
-  lastSession(): FakeSession;
+  setScan(samples: ComponentSample[]): void;
+  scanError(error: Error): void;
   sampleTimerHandle(): unknown;
 }
 
-const makeRig = (overrides: Partial<MemoryMonitorDeps> = {}, hz = 1): Rig => {
+const makeRig = (
+  overrides: Partial<MemoryMonitorDeps> = {},
+  hz = 1,
+  configured = ['baseapp', 'cellapp']
+): Rig => {
   const timers = new TimerHarness();
-  const sessions: FakeSession[] = [];
+  const source = new FakeSource();
   const posts: Array<Record<string, unknown>> = [];
-  const warnings: string[] = [];
-  let alive = new Set<string>(['cellapp', 'baseapp']);
   const controller = new MemoryMonitorController({
-    resolveTargets: () => [TARGET_A, TARGET_B],
-    discoverAlive: () => Promise.resolve(new Set(alive)),
+    resolveTargets: () => configured,
     getSampleHz: () => hz,
     post: message => posts.push(message as Record<string, unknown>),
-    notifyWarning: message => warnings.push(message),
-    createSession: () => {
-      const session = new FakeSession();
-      sessions.push(session);
-      return session;
-    },
-    formatLeakWarning: (type, count) => `LEAK:${type}:${count}`,
+    createSource: () => source,
+    formatUnavailable: error =>
+      error !== null ? `UNAVAILABLE:${error.message}` : 'UNAVAILABLE:none',
     timers,
     ...overrides
   });
+  const pushScan = (samples: ComponentSample[]): void => {
+    source.emitScan({ samples, discoveredCount: samples.length });
+  };
   return {
     controller,
     timers,
-    sessions,
+    source,
     posts,
-    warnings,
-    setAlive: names => {
-      alive = new Set(names);
-    },
-    lastSession: () => sessions[sessions.length - 1],
+    setScan: pushScan,
+    scanError: error => source.emitError(error),
     sampleTimerHandle: () => timers.handleWithMs(500)
   };
 };
@@ -187,340 +237,393 @@ const makeRig = (overrides: Partial<MemoryMonitorDeps> = {}, hz = 1): Rig => {
 const commandsOf = (posts: Array<Record<string, unknown>>): string[] =>
   posts.map(post => String(post.command));
 
+const lastOf = (
+  posts: Array<Record<string, unknown>>,
+  command: string
+): Record<string, unknown> | undefined =>
+  posts.filter(post => post.command === command).pop();
+
 // ---------------------------------------------------------------------------
-// Tests
+// Pure core: window + range
 // ---------------------------------------------------------------------------
 
-describe('buildMonitorTargets', () => {
-  it('passes through single instances and numbers same-named ones #2/#3', () => {
-    const targets = buildMonitorTargets([
-      { key: 'a', component: 'cellapp', host: 'h', port: 1, password: '' },
-      { key: 'b', component: 'baseapp', host: 'h', port: 2, password: '' },
-      { key: 'c', component: 'cellapp', host: 'h', port: 3, password: '' }
+describe('MemorySampleWindow', () => {
+  it('slides oldest points out at capacity and reports the window peak', () => {
+    const window = new MemorySampleWindow(3);
+    for (const [rss, entities] of [[100, 1], [200, 2], [300, 3], [150, 4]] as const) {
+      window.push({ rssKb: rss, entities });
+    }
+    expect(window.length).toBe(3);
+    expect(window.rss()).toEqual([200, 300, 150]);
+    expect(window.entitiesSeries()).toEqual([2, 3, 4]);
+    expect(window.windowPeakKb()).toBe(300);
+  });
+
+  it('default capacity is 60 points; clear empties everything', () => {
+    expect(MEMORY_WINDOW_CAPACITY).toBe(60);
+    const window = new MemorySampleWindow();
+    for (let i = 0; i < 70; i++) {
+      window.push({ rssKb: i, entities: i });
+    }
+    expect(window.length).toBe(60);
+    expect(window.rss()[0]).toBe(10);
+    window.clear();
+    expect(window.length).toBe(0);
+    expect(window.windowPeakKb()).toBeNull();
+  });
+});
+
+describe('computeYRange', () => {
+  it('empty data yields null (no invented axis)', () => {
+    expect(computeYRange([], 6)).toBeNull();
+  });
+
+  it('tidy steps, padded bounds, lo clamps at zero only near it', () => {
+    // data far from zero: range follows the window, never anchored at 0
+    const range = computeYRange([1000, 1100], 6);
+    expect(range).not.toBeNull();
+    expect(range!.lo).toBeGreaterThan(0);
+    expect(range!.lo).toBeLessThanOrEqual(1000);
+    expect(range!.hi).toBeGreaterThanOrEqual(1100);
+    expect(range!.step).toBeGreaterThan(0);
+    // tiny data near zero: lo clamps at 0 (memory has no negatives)
+    const nearZero = computeYRange([2, 8], 6);
+    expect(nearZero!.lo).toBe(0);
+    expect(nearZero!.hi).toBeGreaterThanOrEqual(8);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Target expansion
+// ---------------------------------------------------------------------------
+
+describe('expandTargets', () => {
+  it('expands configured types into instance buttons keyed by fullName', () => {
+    const samples = [
+      makeSample({ component: 'baseapp1', componentTypeName: 'baseapp' }),
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' }),
+      makeSample({ component: 'cellapp2', componentTypeName: 'cellapp' })
+    ];
+    const targets = expandTargets(['baseapp', 'cellapp'], samples);
+    expect(targets.map(target => target.key)).toEqual(['baseapp1', 'cellapp1', 'cellapp2']);
+    expect(targets.map(target => target.label)).toEqual(['baseapp1', 'cellapp1', 'cellapp2']);
+  });
+
+  it('a type with no live instance keeps a #down placeholder button', () => {
+    const targets = expandTargets(['baseapp', 'cellapp'], [
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })
     ]);
-    expect(targets.map(target => target.label)).toEqual(['cellapp', 'baseapp', 'cellapp#2']);
-    expect(targets.map(target => target.key)).toEqual(['a', 'b', 'c']);
+    expect(targets).toHaveLength(2);
+    expect(targets[0]).toMatchObject({ key: 'baseapp#down', label: 'baseapp' } as Partial<MemoryMonitorTarget>);
+    expect(targets[1]).toMatchObject({ key: 'cellapp1' });
   });
 
-  it('empty telnet table yields no buttons', () => {
-    expect(buildMonitorTargets([])).toEqual([]);
+  it('no scan yet: one placeholder per configured type', () => {
+    const targets = expandTargets(['baseapp', 'cellapp'], []);
+    expect(targets.map(target => target.key)).toEqual(['baseapp#down', 'cellapp#down']);
+  });
+
+  it('instances outside the configured list never get buttons', () => {
+    const targets = expandTargets(['cellapp'], [
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' }),
+      makeSample({ component: 'logger1', componentTypeName: 'logger' }),
+      makeSample({ component: 'baseapp1', componentTypeName: 'baseapp' })
+    ]);
+    expect(targets.map(target => target.key)).toEqual(['cellapp1']);
   });
 });
 
-describe('defaultMonitorSessionFactory', () => {
-  it('wraps a telnet client: not ready before connect, refuses to send', () => {
-    const session = defaultMonitorSessionFactory(TARGET_A);
-    expect(session.isReady()).toBe(false);
-    expect(session.sendCommand('x')).toBe(false);
-    expect(() => session.onData(() => {})).not.toThrow();
-    expect(() => session.onClose(() => {})).not.toThrow();
-    session.disconnect();
-  });
-});
+// ---------------------------------------------------------------------------
+// Controller lifecycle
+// ---------------------------------------------------------------------------
 
 describe('MemoryMonitorController.start', () => {
-  it('posts init, default-selects the first target and opens its session', async () => {
+  it('posts init with placeholder buttons and starts the beat timer only', async () => {
     const rig = makeRig();
     rig.controller.start();
-    await flush();
-    const inits = rig.posts.filter(post => post.command === 'init');
-    expect(inits.length).toBeGreaterThanOrEqual(1);
-    expect(inits[0]).toMatchObject({ paused: false, selected: null, hz: 1 });
-    const lastInit = inits[inits.length - 1];
-    expect(lastInit).toMatchObject({ selected: 'k1' });
-    expect(rig.sessions).toHaveLength(1);
-    expect(rig.sessions[0].connectCount).toBe(1);
+    const init = lastOf(rig.posts, 'init');
+    expect(init).toMatchObject({ paused: false, selected: null, hz: 1, unavailable: null });
+    expect((init?.targets as Array<{ key: string }>).map(target => target.key)).toEqual([
+      'baseapp#down',
+      'cellapp#down'
+    ]);
+    expect(rig.timers.handleWithMs(500)).toBeGreaterThan(0);
+    // no side timers: the scan face IS the discovery face
+    expect(rig.timers.activeCount()).toBe(1);
+    // nothing posts until a scan lands
+    expect(commandsOf(rig.posts)).not.toContain('window');
   });
 
-  it('empty target table: init carries no targets and no session is created', async () => {
-    const rig = makeRig({ resolveTargets: () => [] });
-    rig.controller.start();
-    await flush();
-    expect(rig.sessions).toHaveLength(0);
-    const lastInit = rig.posts.filter(post => post.command === 'init').pop();
-    expect((lastInit?.targets as unknown[]).length).toBe(0);
-  });
-
-  it('status dots: ok session wins, alive-but-down warns, dead process errs', async () => {
+  it('first scan selects the first live instance and posts window+pools+status', async () => {
     const rig = makeRig();
     rig.controller.start();
+    rig.setScan([
+      makeSample({
+        component: 'baseapp1',
+        componentTypeName: 'baseapp',
+        watcherResponded: false,
+        poolsAvailable: false
+      }),
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })
+    ]);
     await flush();
-    // pre-data refresh ran before the session existed → cellapp warn (alive,
-    // connecting), baseapp warn (alive), and after first data cellapp flips ok
-    rig.lastSession().ready = true;
-    rig.lastSession().emit(`${sampleLine(100, 120, 5)}\n`);
-    await flush();
-    const status = rig.posts.filter(post => post.command === 'status').pop();
-    expect(status?.states).toMatchObject({ k1: 'ok', k2: 'warn' });
-    rig.setAlive([]);
-    await rig.controller.refreshAlive();
-    const status2 = rig.posts.filter(post => post.command === 'status').pop();
-    expect(status2?.states).toMatchObject({ k1: 'ok', k2: 'err' });
-  });
-});
-
-describe('MemoryMonitorController.select', () => {
-  it('switching tears the old session down and connects the new one', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    rig.controller.select('k2');
-    expect(rig.sessions).toHaveLength(2);
-    expect(rig.sessions[0].disconnectCount).toBe(1);
-    expect(rig.sessions[1].connectCount).toBe(1);
-    const lastInit = rig.posts.filter(post => post.command === 'init').pop();
-    expect(lastInit).toMatchObject({ selected: 'k2' });
-    // window cleared on switch (fresh process, fresh data)
-    expect(commandsOf(rig.posts)).toContain('clear');
+    const init = lastOf(rig.posts, 'init');
+    expect(init).toMatchObject({ selected: 'baseapp1', unavailable: null });
+    expect((init?.targets as Array<{ key: string }>).map(target => target.key)).toEqual([
+      'baseapp1',
+      'cellapp1'
+    ]);
+    const window = lastOf(rig.posts, 'window');
+    expect(window).toMatchObject({ rssKb: [51200], entities: [7] });
+    expect(window?.rssRange).toMatchObject({ lo: expect.any(Number), hi: expect.any(Number) });
+    const pools = lastOf(rig.posts, 'pools');
+    // baseapp has no pool face: honest unavailable chips, never invented counters
+    expect(pools).toMatchObject({ available: false, counters: [] });
+    const status = lastOf(rig.posts, 'status');
+    expect(status?.states).toMatchObject({ baseapp1: 'warn', cellapp1: 'ok' });
+    expect(commandsOf(rig.posts)).not.toContain('unavailable');
   });
 
-  it('unknown key is ignored (no session churn)', () => {
+  it('empty scan: unavailable face carries the no-components wording', async () => {
     const rig = makeRig();
     rig.controller.start();
-    const before = rig.sessions.length;
-    rig.controller.select('nope');
-    expect(rig.sessions.length).toBe(before);
+    rig.setScan([]);
+    await flush();
+    expect(lastOf(rig.posts, 'unavailable')).toMatchObject({ reason: 'UNAVAILABLE:none' });
+    const init = lastOf(rig.posts, 'init');
+    expect(init).toMatchObject({ unavailable: 'UNAVAILABLE:none' });
+    expect((init?.targets as Array<{ key: string }>).map(target => target.key)).toEqual([
+      'baseapp#down',
+      'cellapp#down'
+    ]);
+  });
+
+  it('discovery error: unavailable face carries the error message, dots err', async () => {
+    const rig = makeRig();
+    rig.controller.start();
+    rig.scanError(new Error('machine :20086 timeout'));
+    await flush();
+    expect(lastOf(rig.posts, 'unavailable')).toMatchObject({
+      reason: 'UNAVAILABLE:machine :20086 timeout'
+    });
+    const status = lastOf(rig.posts, 'status');
+    expect(status?.states).toMatchObject({ 'baseapp#down': 'err', 'cellapp#down': 'err' });
+  });
+
+  it('recovery: a later good scan clears the unavailable face', async () => {
+    const rig = makeRig();
+    rig.controller.start();
+    rig.scanError(new Error('down'));
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })]);
+    await flush();
+    expect(lastOf(rig.posts, 'unavailable')).toMatchObject({ reason: null });
   });
 });
 
 describe('sampling beats', () => {
-  it('1Hz samples on every 2nd 500ms beat, command is the exec sample', () => {
+  it('1Hz scans on every 2nd 500ms beat via the shared source', () => {
     const rig = makeRig();
     rig.controller.start();
     const handle = rig.sampleTimerHandle();
-    rig.lastSession().ready = true;
     rig.timers.fire(handle);
-    expect(rig.lastSession().sent).toHaveLength(0);
+    expect(rig.source.refreshCount).toBe(0);
     rig.timers.fire(handle);
-    expect(rig.lastSession().sent).toHaveLength(1);
-    expect(rig.lastSession().sent[0]).toContain('exec(');
-    expect(rig.lastSession().sent[0]).toContain('KODE_MEM:');
+    expect(rig.source.refreshCount).toBe(1);
+    rig.timers.fire(handle);
+    expect(rig.source.refreshCount).toBe(1);
+    rig.timers.fire(handle);
+    expect(rig.source.refreshCount).toBe(2);
   });
 
-  it('unready session never sends', () => {
-    const rig = makeRig();
+  it('Hz read fresh every beat: config change takes effect on the next beat pair', () => {
+    let hz = 1;
+    const rig = makeRig({ getSampleHz: () => hz });
     rig.controller.start();
     const handle = rig.sampleTimerHandle();
     rig.timers.fire(handle);
     rig.timers.fire(handle);
+    expect(rig.source.refreshCount).toBe(1);
+    hz = 2;
+    // 2Hz scans every beat now
     rig.timers.fire(handle);
+    expect(rig.source.refreshCount).toBe(2);
     rig.timers.fire(handle);
-    expect(rig.lastSession().sent).toHaveLength(0);
+    expect(rig.source.refreshCount).toBe(3);
   });
 
-  it('pause stops sends without dropping the timer; resume re-fires', () => {
+  it('pause stops scans without dropping the timer; resume re-fires', () => {
     const rig = makeRig();
     rig.controller.start();
     const handle = rig.sampleTimerHandle();
-    rig.lastSession().ready = true;
     rig.timers.fire(handle);
     rig.timers.fire(handle);
-    expect(rig.lastSession().sent).toHaveLength(1);
+    expect(rig.source.refreshCount).toBe(1);
     rig.controller.setPaused(true);
     for (let i = 0; i < 8; i++) {
       rig.timers.fire(handle);
     }
-    expect(rig.lastSession().sent).toHaveLength(1);
+    expect(rig.source.refreshCount).toBe(1);
     rig.controller.setPaused(false);
     rig.timers.fire(handle);
     rig.timers.fire(handle);
-    rig.timers.fire(handle);
-    rig.timers.fire(handle);
-    expect(rig.lastSession().sent.length).toBeGreaterThan(1);
+    expect(rig.source.refreshCount).toBe(2);
   });
 
   it('pause state is posted back so the badge survives reloads', () => {
     const rig = makeRig();
     rig.controller.start();
     rig.controller.setPaused(true);
-    const lastInit = rig.posts.filter(post => post.command === 'init').pop();
-    expect(lastInit).toMatchObject({ paused: true });
+    expect(lastOf(rig.posts, 'init')).toMatchObject({ paused: true });
   });
 });
 
-describe('sample consumption', () => {
-  it('parses the marker line and posts window + leaks with Y ranges', async () => {
+describe('select and windows', () => {
+  const twoInstances = (): ComponentSample[] => [
+    makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 }),
+    makeSample({ component: 'cellapp2', componentTypeName: 'cellapp', rssKb: 2000, entityCount: 6 })
+  ];
+
+  it('select switches the drawn window without clearing either', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan(twoInstances());
+    await flush();
+    expect(rig.controller.getSelectedKey()).toBe('cellapp1');
+    rig.controller.select('cellapp2');
+    expect(lastOf(rig.posts, 'init')).toMatchObject({ selected: 'cellapp2' });
+    const window = lastOf(rig.posts, 'window');
+    expect(window).toMatchObject({ rssKb: [2000], entities: [6] });
+    // switch back: the first window kept accumulating in parallel
+    rig.controller.select('cellapp1');
+    expect(lastOf(rig.posts, 'window')).toMatchObject({ rssKb: [1000], entities: [5] });
+    expect(commandsOf(rig.posts.filter(post => post.command === 'select' || post.command === 'clear'))).toHaveLength(0);
+  });
+
+  it('subsequent scans extend every instance window in parallel', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan(twoInstances());
+    rig.setScan(twoInstances());
+    await flush();
+    rig.controller.select('cellapp2');
+    const window = lastOf(rig.posts, 'window');
+    expect(window?.rssKb).toEqual([2000, 2000]);
+    expect(window?.entities).toEqual([6, 6]);
+  });
+
+  it('window capacity holds at 60 points per instance', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    for (let i = 0; i < 70; i++) {
+      rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: i, entityCount: i })]);
+    }
+    await flush();
+    rig.controller.select('cellapp1');
+    const window = lastOf(rig.posts, 'window');
+    expect((window?.rssKb as number[])).toHaveLength(60);
+    expect((window?.rssKb as number[])[0]).toBe(10);
+  });
+
+  it('selecting a placeholder (#down) draws an empty face and hides chips', async () => {
+    const rig = makeRig({}, 1, ['baseapp', 'cellapp']);
+    rig.controller.start();
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })]);
+    await flush();
+    rig.controller.select('baseapp#down');
+    const window = lastOf(rig.posts, 'window');
+    expect(window).toMatchObject({ rssKb: [], entities: [] });
+    expect(window?.rssRange).toBeNull();
+    expect(lastOf(rig.posts, 'pools')).toMatchObject({ available: false });
+  });
+
+  it('unknown key is ignored', () => {
     const rig = makeRig();
     rig.controller.start();
+    const before = rig.posts.length;
+    rig.controller.select('nope');
+    expect(rig.posts.length).toBe(before);
+  });
+
+  it('selection survives only while the instance lives; falls back to the first button', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan(twoInstances());
+    rig.controller.select('cellapp2');
+    // cellapp2 dies
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 })]);
     await flush();
-    rig.lastSession().emit(`${sampleLine(1024, 2048, 7)}\n${traceLines([['FixedArray', 3]])}\n`);
+    expect(rig.controller.getSelectedKey()).toBe('cellapp1');
+    expect(lastOf(rig.posts, 'init')).toMatchObject({ selected: 'cellapp1' });
+  });
+});
+
+describe('pool chips', () => {
+  it('watcher pools surface as size+memory chips for a responding cellapp', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })]);
     await flush();
-    const window = rig.posts.filter(post => post.command === 'window').pop();
-    expect(window).toMatchObject({
-      rssKb: [1024],
-      peakKb: [2048],
-      entities: [7]
+    expect(lastOf(rig.posts, 'pools')).toMatchObject({
+      available: true,
+      counters: [
+        { type: 'Witness', size: 2, memoryBytes: 2048 },
+        { type: 'EntityRef', size: 5, memoryBytes: 5120 }
+      ]
     });
-    expect(window?.rssRange).toMatchObject({ lo: expect.any(Number), hi: expect.any(Number), step: expect.any(Number) });
-    const leaks = rig.posts.filter(post => post.command === 'leaks').pop();
-    expect(leaks?.counters).toEqual([{ type: 'FixedArray', count: 3 }]);
   });
 
-  it('chunked arrival accumulates until the marker completes, then consumes', async () => {
-    const rig = makeRig();
+  it('silent watcher: chips hide (available=false), never invented', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
     rig.controller.start();
+    rig.setScan([
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', watcherResponded: false, poolsAvailable: false })
+    ]);
     await flush();
-    const full = `${sampleLine(10, 12, 1)}\n`;
-    rig.lastSession().emit(full.slice(0, 8));
-    rig.lastSession().emit(full.slice(8));
-    await flush();
-    const windows = rig.posts.filter(post => post.command === 'window');
-    expect(windows).toHaveLength(1);
-    expect(windows[0]).toMatchObject({ rssKb: [10] });
-  });
-
-  it('bad marker payload keeps the buffer (next good data still parses)', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    await flush();
-    rig.lastSession().emit('KODE_MEM:{"rss":\n');
-    rig.lastSession().emit(`${sampleLine(20, 24, 2)}\n`);
-    await flush();
-    const windows = rig.posts.filter(post => post.command === 'window');
-    expect(windows).toHaveLength(1);
-    expect(windows[0]).toMatchObject({ rssKb: [20] });
-  });
-
-  it('data from a non-selected session is ignored', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    rig.controller.select('k2');
-    await flush();
-    const stale = rig.sessions[0];
-    stale.emit(`${sampleLine(999, 999, 999)}\n`);
-    await flush();
-    const windows = rig.posts.filter(post => post.command === 'window');
-    expect(windows.filter(post => (post.rssKb as number[])[0] === 999)).toHaveLength(0);
-  });
-});
-
-describe('disconnect and backoff reconnect', () => {
-  it('close arms a backoff timer (1s first) and reconnects only the live session', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    const first = rig.lastSession();
-    first.emitClose();
-    await flush();
-    expect(commandsOf(rig.posts)).toContain('session');
-    const sessionPost = rig.posts.filter(post => post.command === 'session').pop();
-    expect(sessionPost).toMatchObject({ key: 'k1', state: 'backoff' });
-    // reconnect scheduled at 1s (attempt 0)
-    const armed = rig.timers.setInterval.mock.calls.at(-1);
-    expect(armed?.[1]).toBe(1000);
-    rig.timers.fire(rig.timers.lastHandle());
-    expect(rig.sessions).toHaveLength(2);
-    expect(rig.sessions[1].connectCount).toBe(1);
-    expect(first.disconnectCount).toBeGreaterThanOrEqual(1);
-  });
-
-  it('backoff doubles per consecutive failure and caps at 30s', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    // fail three rounds in a row: 1s → 2s → 4s
-    for (const expected of [1000, 2000, 4000]) {
-      rig.lastSession().emitClose();
-      await flush();
-      const armed = rig.timers.setInterval.mock.calls.at(-1);
-      expect(armed?.[1]).toBe(expected);
-      rig.timers.fire(rig.timers.lastHandle());
-    }
-    expect(rig.sessions).toHaveLength(4);
-  });
-
-  it('a session torn down by select never resurrects through its pending timer', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    rig.lastSession().emitClose();
-    await flush();
-    const pendingHandle = rig.timers.lastHandle();
-    // switch away and back before the timer fires: teardown cleared it
-    rig.controller.select('k2');
-    rig.controller.select('k1');
-    const sessionsBeforeFire = rig.sessions.length;
-    rig.timers.fire(pendingHandle);
-    expect(rig.sessions.length).toBe(sessionsBeforeFire);
-  });
-
-  it('successful data resets the backoff attempt counter', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    rig.lastSession().emitClose();
-    await flush();
-    rig.timers.fire(rig.timers.lastHandle());
-    rig.lastSession().ready = true;
-    rig.lastSession().emit(`${sampleLine(1, 1, 1)}\n`);
-    // next close must restart the ladder at 1s, not continue from 2s
-    rig.lastSession().emitClose();
-    await flush();
-    const armed = rig.timers.setInterval.mock.calls.at(-1);
-    expect(armed?.[1]).toBe(1000);
-  });
-});
-
-describe('leak warning gate through the controller', () => {
-  const emitWithCounter = (rig: Rig, count: number): void => {
-    rig.lastSession().ready = true;
-    rig.lastSession().emit(`${sampleLine(1, 1, 1)}\n${traceLines([['FixedArray', count]])}\n`);
-  };
-
-  it('fires one warning on the 3rd consecutive nonzero sample, dedup after', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    await flush();
-    emitWithCounter(rig, 1);
-    emitWithCounter(rig, 2);
-    expect(rig.warnings).toHaveLength(0);
-    emitWithCounter(rig, 3);
-    expect(rig.warnings).toEqual(['LEAK:FixedArray:3']);
-    emitWithCounter(rig, 4);
-    expect(rig.warnings).toHaveLength(1);
-  });
-
-  it('back to zero re-arms through the controller too', async () => {
-    const rig = makeRig();
-    rig.controller.start();
-    await flush();
-    for (const n of [1, 2, 3]) {
-      emitWithCounter(rig, n);
-    }
-    expect(rig.warnings).toHaveLength(1);
-    emitWithCounter(rig, 0);
-    emitWithCounter(rig, 1);
-    emitWithCounter(rig, 2);
-    emitWithCounter(rig, 3);
-    expect(rig.warnings).toHaveLength(2);
-    expect(rig.warnings[1]).toBe('LEAK:FixedArray:3');
+    expect(lastOf(rig.posts, 'pools')).toMatchObject({ available: false, counters: [] });
   });
 });
 
 describe('clear and dispose', () => {
-  it('clearWindow posts clear and resets the data window', async () => {
-    const rig = makeRig();
+  it('clearWindow drops only the selected curve and reposts it', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
     rig.controller.start();
+    rig.setScan(twoInstancesLocal());
     await flush();
-    rig.lastSession().ready = true;
-    rig.lastSession().emit(`${sampleLine(1, 1, 1)}\n`);
+    rig.controller.select('cellapp2');
     rig.controller.clearWindow();
-    expect(commandsOf(rig.posts).at(-1)).toBe('clear');
-    rig.lastSession().emit(`${sampleLine(2, 2, 2)}\n`);
-    const windows = rig.posts.filter(post => post.command === 'window');
-    expect(windows).toHaveLength(2);
-    expect(windows[1]).toMatchObject({ rssKb: [2] });
+    expect(commandsOf(rig.posts).filter(command => command === 'clear')).toHaveLength(1);
+    // cellapp2 emptied, cellapp1 untouched
+    rig.setScan(twoInstancesLocal());
+    await flush();
+    rig.controller.select('cellapp1');
+    const window = lastOf(rig.posts, 'window');
+    expect(window?.rssKb).toEqual([1000, 1000]);
+    rig.controller.select('cellapp2');
+    const window2 = lastOf(rig.posts, 'window');
+    expect(window2?.rssKb).toEqual([2000]);
+
+    function twoInstancesLocal(): ComponentSample[] {
+      return [
+        makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 }),
+        makeSample({ component: 'cellapp2', componentTypeName: 'cellapp', rssKb: 2000, entityCount: 6 })
+      ];
+    }
   });
 
-  it('dispose disconnects everything, clears timers and freezes the controller', async () => {
+  it('dispose stops the timer, detaches listeners and disposes the source', async () => {
     const rig = makeRig();
     rig.controller.start();
     const handle = rig.sampleTimerHandle();
-    const first = rig.lastSession();
     rig.controller.dispose();
-    expect(first.disconnectCount).toBe(1);
     expect(rig.timers.activeCount()).toBe(0);
-    // post-dispose select and data are no-ops
-    rig.controller.select('k2');
-    expect(rig.sessions).toHaveLength(1);
-    first.emit(`${sampleLine(5, 5, 5)}\n`);
-    const windows = rig.posts.filter(post => post.command === 'window');
-    expect(windows).toHaveLength(0);
+    expect(rig.source.disposed).toBe(true);
     void handle;
+    // post-dispose scans and selects are no-ops
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })]);
+    rig.controller.select('cellapp1');
+    const after = rig.posts.length;
+    await flush();
+    expect(rig.posts.length).toBe(after);
+    expect(rig.controller.getSelectedKey()).toBeNull();
   });
 });

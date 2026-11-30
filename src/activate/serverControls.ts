@@ -745,7 +745,8 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
   updateTelnetStatusBar(telnetService, telnetStatusBarItem);
 
   // Memory monitor panel (right-column webview): per-process RSS / entity
-  // count / debugTracing counters sampled over the existing telnet face
+  // count / object-pool counters sampled over the shared machine+watcher
+  // data face (same pipeline as Server Monitoring)
   const memoryMonitorPanel = new MemoryMonitorPanel();
   const dockMemoryMonitor = supportsDiagnosticsSidebar();
   if (dockMemoryMonitor) {

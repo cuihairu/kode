@@ -384,11 +384,12 @@ telnet 的展示面(独立树视图、状态灯、面板)只在配置显式开 t
 
 ### 内存监控
 
-内存监控面板(`kbengine.memoryMonitor.show`,右栏 webview)经既有 telnet 通道采样各 KBEngine 进程(cellapp/baseapp/loginapp/dbmgr/machine…),不新造通道:每个采样周期发一条 exec,打印当前 RSS(`/proc/self/statm`)、峰值 RSS(`ru_maxrss`)与实体数,并调 `KBEngine.debugTracing()` 出对象计数。面板展示数字卡(当前 RSS / 窗口峰值 / 实体总数 / 采样频率,各带环比 delta)、60 秒 canvas 折线图(青色 RSS 主线 + 紫色虚线实体数右轴 + 灰色虚线峰值线)与泄漏计数 chip(非零红框;任一类型连续 3 个采样周期非零弹一次 VS Code 警告,回零前不重复)。顶栏按钮切换采样进程(绿点=采样中,黄点=进程在但退避重连 1s→30s,红点=发现面无此进程);暂停停采样保留曲线,清空清数据。目标取自与 telnet 面同一条派生链(端口/密码同源),telnet 未开启时面板无可采样目标。
+内存监控面板(`kbengine.memoryMonitor.show`,右栏 webview)与服务器监控共用同一条数据面(MEMMON-002):machine UDP 广播本就持续采样各组件(CPU / RSS(`usedmem`)/ 实体数(`extradata`)),watcher TCP 查询补充组件明细——不再建 telnet 会话,无需密码/端口配置,也没有自造采样器。面板展示数字卡(当前 RSS / 窗口峰值 / 实体总数 / 采样频率,各带环比 delta)、60 秒 canvas 折线图(青色 RSS 主线 + 紫色虚线实体数右轴 + 灰色虚线窗口峰值线)与 cellapp watcher 的对象池计数 chip(`objectPools/Witness` + `objectPools/EntityRef`;watcher 无返回时 chip 如实隐藏,绝不编造)。顶栏按钮切换绘制的实例,每个配置的组件类型按发现的实例展开(绿点=有采样且 watcher 已响应,黄点=仅 machine 可见,红点=扫描无此实例);所有配置实例并行累积,切换不清曲线;暂停停采样保留曲线,清空清当前曲线。machine discovery 未发现组件时面板如实提示(machine :20086 不可达)。
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `kbengine.memoryMonitor.sampleHz` | number | `1` | 采样频率(Hz);`0.5` = 每 2 秒一次,`2` = 每秒两次。改动从下一个采样周期生效 |
+| `kbengine.memoryMonitor.defaultTargets` | string[] | `["baseapp", "cellapp"]` | 面板展示按钮的组件类型,按 machine discovery 发现的实例展开 |
 
 ### HTTP 快捷请求
 

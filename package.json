@@ -2962,6 +2962,17 @@
               "%kbengine.config.memoryMonitor.sampleHz.enum.1%",
               "%kbengine.config.memoryMonitor.sampleHz.enum.2%"
             ]
+          },
+          "kbengine.memoryMonitor.defaultTargets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              "baseapp",
+              "cellapp"
+            ],
+            "markdownDescription": "%kbengine.config.memoryMonitor.defaultTargets.description%"
           }
         }
       }

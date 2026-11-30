@@ -1001,12 +1001,12 @@ The flow graph panel supports:
 - Open **Memory Monitor** under Kode Tools or run **Show Memory Monitor** from the Command Palette. VS Code 1.105 and earlier use a side-by-side editor panel.
 
 - Title: `Show Memory Monitor`
-- Purpose: sample per-process RSS, entity counts, and `debugTracing` object counters over Telnet and show a 60-second history.
+- Purpose: show per-process RSS and entity-count curves plus cellapp object-pool counters from the shared machine + watcher data face (no telnet involved), with a 60-second history.
 - Behavior:
-  - Top-bar buttons switch the sampled process; targets expand from the same telnet target derivation chain as the telnet panel (port/password same source; same-named instances #2/#3), each with a status dot (green = sampling, yellow = process alive but reconnecting with exponential backoff 1s→30s, red = the discovery face reports no such process)
-  - Switching drops the old telnet session, connects the new target and clears the data window; pause stops sampling and keeps the curves; clear drops the data
-  - Any leak counter type staying nonzero for 3 consecutive samples fires one VS Code warning (deduplicated until it returns to zero); nonzero chips carry a red border
-  - Sampling frequency follows `kbengine.memoryMonitor.sampleHz`, read fresh every beat; with telnet off the panel has nothing to sample
+  - Top-bar buttons switch the drawn instance; configured component types (`kbengine.memoryMonitor.defaultTargets`, default baseapp+cellapp) expand into discovered instances, each with a status dot (green = sample present and watcher responded, yellow = machine-only, red = absent from the scan)
+  - All configured instances accumulate in parallel: switching never clears curves; pause stops scanning and keeps the curves; clear drops the selected curve
+  - Pool counter chips come from the cellapp watcher; when the watcher gives no response the chips hide honestly (no VS Code warnings are fired from this panel)
+  - Sampling frequency follows `kbengine.memoryMonitor.sampleHz`, read fresh every beat; when machine discovery finds no components the panel says so explicitly
 
 ### `kbengine.bots.add`
 

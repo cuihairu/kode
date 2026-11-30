@@ -1,178 +1,201 @@
 /**
  * KBEngine process memory monitor panel (right-column webview): dynamic
- * charts of per-process memory usage over time. Data rides the existing
- * telnet face (no new channel): selecting a component opens a persistent
- * session; each sample period (kbengine.memoryMonitor.sampleHz, 0.5/1/2)
- * sends one exec sampling command; the extension side parses RSS/entity
- * count/debugTracing counters before posting to the panel — the panel only
- * draws (canvas must not use CSS variables — var(--xx) silently fails in
- * 2D contexts, literal colors only).
+ * charts of per-process memory usage over time. Data rides the shared
+ * component metrics face (MEMMON-002) — the same machine UDP discovery +
+ * watcher TCP pipeline Server Monitoring uses; there is no telnet session
+ * and no hand-rolled sampler (the engine already samples RSS via machine
+ * broadcasts; the old telnet exec face was Linux-only and died on
+ * Windows). RSS comes from the machine `usedmem` bytes field, the entity
+ * count from `extradata`, pool counters from watcher `objectPools/*` —
+ * nothing is invented when the watcher stays silent (chips hide instead).
+ * The panel only draws (canvas must not use CSS variables — var(--xx)
+ * silently fails in 2D contexts, literal colors only).
  *
- * - Process switching: drop the old telnet, connect the new (targets =
- *   telnet target table keyed by component name; port/password share the
- *   same derivation chain as the telnet face); the data window clears and
- *   resampling starts;
- * - Disconnect: exponential-backoff reconnect (1s start, x2, capped 30s),
- *   the status dot reports honestly, no error-dialog bombardment;
- * - Leak counters: debugTracing counter chips get a red border when
- *   nonzero; any type nonzero for 3 consecutive sample periods fires one
- *   VS Code warning (deduplicated, re-armed after returning to zero);
- * - Pause: stop sampling, keep curves; Clear: drop the data.
+ * - Buttons: one per configured component type (kbengine.memoryMonitor.
+ *   defaultTargets, default baseapp+cellapp) expanded into discovered
+ *   instances (fullName cellapp1/baseapp1...); a type with no live
+ *   instance keeps a red-dot placeholder button;
+ * - All selected-type instances accumulate in parallel: switching buttons
+ *   never clears curves, only changes which window is drawn;
+ * - Sample beats: fixed 500ms base beat, one scan every N beats by
+ *   kbengine.memoryMonitor.sampleHz (0.5/1/2) — Hz is read fresh every
+ *   beat so a config change takes effect on the next sample;
+ * - Status dot: green = sample present and watcher responded, yellow =
+ *   machine-only (alive, watcher silent), red = absent from the scan;
+ * - Pause: stop scanning, keep curves; Clear: drop the selected curve.
  */
 
 import * as vscode from 'vscode';
-import { discoverLocalComponents } from './backend/kbengineProtocol';
-import { l10nText } from './nlsRuntime';
-import { KBEngineTelnetClient } from './backend/telnetClient';
 import {
-  buildMemorySampleCommand,
-  computeYRange,
-  LeakAlertGate,
-  MemorySampleWindow,
-  nextBackoffMs,
-  parseLeakCounters,
-  parseMemorySample
-} from './backend/memorySampler';
+  ComponentMetricsSource,
+  ComponentSample,
+  ComponentScan
+} from './backend/componentMetricsSource';
 import { randomNonce, toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings, type WebviewLocale } from './webviewStrings';
-import { readTelnetTargetsFromSettings } from './telnetService';
 
 export const MEMORY_MONITOR_COMMAND = 'kbengine.memoryMonitor.show';
 
-/** One top-bar button's target (= a telnet target-table row; same-named components expand as #2/#3) */
+/** One top-bar button (= one discovered instance of a configured type; absent type = placeholder row) */
 export interface MemoryMonitorTarget {
+  /** Draw key: instance fullName (cellapp1) or `<type>#down` placeholder */
   key: string;
-  /** Component type name (cellapp/baseapp/loginapp/dbmgr/...) */
+  /** Configured component type name (cellapp/baseapp/...) */
   component: string;
-  /** Button label (same-named instances append #2/#3) */
+  /** Button label (instance fullName, or the type name when absent) */
   label: string;
-  host: string;
-  port: number;
-  password: string;
 }
 
-/** Top-bar status dot: green=sampling / yellow=process alive but session down (backoff) / red=discovery face has no such process */
+/** Top-bar status dot: green=sample+watcher / yellow=machine-only (watcher silent) / red=no such instance in the scan */
 export type MonitorDotState = 'ok' | 'warn' | 'err';
 
-/** Minimal telnet session surface (real = KBEngineTelnetClient adapter; tests inject a fake) */
-export interface MonitorTelnetSession {
-  connect(): void;
-  disconnect(): void;
-  isReady(): boolean;
-  sendCommand(command: string): boolean;
-  onData(listener: (text: string) => void): void;
-  onClose(listener: (hadError: boolean) => void): void;
+/** Minimal source surface (real = ComponentMetricsSource; tests inject a fake) */
+export interface MetricsSourceLike {
+  refreshOnce(): Promise<ComponentScan | null>;
+  addScanListener(listener: (scan: ComponentScan) => void): () => void;
+  addErrorListener(listener: (error: Error) => void): () => void;
+  dispose(): void;
 }
 
 export interface MemoryMonitorDeps {
-  /** Telnet target table (same derivation chain as the telnet face; port/password same source) */
-  resolveTargets(): MemoryMonitorTarget[];
-  /** Machine discovery face: set of alive component type names */
-  discoverAlive(): Promise<Set<string>>;
+  /** Configured component type names (kbengine.memoryMonitor.defaultTargets) */
+  resolveTargets(): string[];
   /** Sample frequency Hz (read fresh every beat; config change takes effect next sample; 0.5/1/2) */
   getSampleHz(): number;
   /** Webview outlet (parsed data only reaches the panel) */
   post(message: unknown): void;
-  /** Leak alert outlet (vscode.window.showWarningMessage; tests collect) */
-  notifyWarning(message: string): void;
-  /** Session factory (production = KBEngineTelnetClient adapter; tests inject a fake) */
-  createSession(target: MemoryMonitorTarget): MonitorTelnetSession;
-  /** Leak warning wording (production = l10nText; tests inject) */
-  formatLeakWarning(type: string, count: number): string;
+  /** Shared data face factory (production = ComponentMetricsSource; tests inject a fake) */
+  createSource(): MetricsSourceLike;
+  /** Unavailable-face wording: null = no components found, Error = discovery failure */
+  formatUnavailable(error: Error | null): string;
   timers?: {
     setInterval(callback: () => void, ms: number): unknown;
     clearInterval(handle: unknown): void;
   };
 }
 
-/** Default session: wrap one KBEngineTelnetClient (same construction shape as the hot-reload channel connector) */
-export const defaultMonitorSessionFactory = (target: MemoryMonitorTarget): MonitorTelnetSession => {
-  let dataListener: ((text: string) => void) | undefined;
-  let closeListener: ((hadError: boolean) => void) | undefined;
-  const client = new KBEngineTelnetClient({
-    host: target.host,
-    port: target.port,
-    ...(target.password ? { password: target.password } : {}),
-    events: {
-      onData: text => dataListener?.(text),
-      onClose: hadError => closeListener?.(hadError)
+/** 60-point sample window (60s @ 1Hz; fixed capacity, oldest slides out on overflow) */
+export const MEMORY_WINDOW_CAPACITY = 60;
+
+/** Per-instance sliding window of RSS + entity samples */
+export class MemorySampleWindow {
+  private readonly rssKb: number[] = [];
+  private readonly entities: number[] = [];
+
+  constructor(private readonly capacity: number = MEMORY_WINDOW_CAPACITY) {}
+
+  push(sample: { rssKb: number; entities: number }): void {
+    this.rssKb.push(sample.rssKb);
+    this.entities.push(sample.entities);
+    const overflow = this.rssKb.length - this.capacity;
+    if (overflow > 0) {
+      this.rssKb.splice(0, overflow);
+      this.entities.splice(0, overflow);
     }
-  });
-  return {
-    connect: () => client.connect(),
-    disconnect: () => client.disconnect(),
-    isReady: () => client.state === 'ready',
-    sendCommand: command => client.sendCommand(command),
-    onData: listener => {
-      dataListener = listener;
-    },
-    onClose: listener => {
-      closeListener = listener;
+  }
+
+  get length(): number {
+    return this.rssKb.length;
+  }
+
+  rss(): number[] {
+    return [...this.rssKb];
+  }
+
+  entitiesSeries(): number[] {
+    return [...this.entities];
+  }
+
+  /** Window maximum of the RSS series (same source for the peak line and peak card) */
+  windowPeakKb(): number | null {
+    return this.rssKb.length > 0 ? Math.max(...this.rssKb) : null;
+  }
+
+  clear(): void {
+    this.rssKb.length = 0;
+    this.entities.length = 0;
+  }
+}
+
+export interface YRange {
+  lo: number;
+  hi: number;
+  step: number;
+}
+
+/**
+ * Auto Y range: never anchored at 0 (follows the data window); tick steps
+ * take tidy 1/2/2.5/5x10^n values (same algorithm as prototype panel.html;
+ * minSpan pads tiny data; lo clamps at 0 — memory has no negatives).
+ * Empty data returns null (caller draws no axis, invents nothing).
+ */
+export function computeYRange(values: readonly number[], minSpan: number): YRange | null {
+  if (values.length === 0) {
+    return null;
+  }
+  const dataMin = Math.min(...values);
+  const dataMax = Math.max(...values, dataMin + minSpan);
+  const rawRange = dataMax - dataMin;
+  const padded = rawRange * 1.25;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(padded / 3)));
+  let step = magnitude * 10;
+  for (const candidate of [1, 2, 2.5, 5, 10]) {
+    if (magnitude * candidate >= padded / 3) {
+      step = magnitude * candidate;
+      break;
     }
-  };
-};
-
-/** Response buffer cap: a bad stream (never producing a marker line) gets tail-truncated, memory bounded */
-const SAMPLE_BUFFER_CAP = 64 * 1024;
-
-/** Discovery face low-frequency refresh interval: dots follow process birth/death, never competes with the sampling beat */
-const ALIVE_REFRESH_MS = 5000;
-
-interface ActiveSession {
-  target: MemoryMonitorTarget;
-  session: MonitorTelnetSession;
-  /** Accumulated downstream (marker lines and debugTracing lines all surface here) */
-  buffer: string;
-  reconnectTimer: unknown;
-  state: 'connecting' | 'ok' | 'backoff';
+  }
+  const lo = Math.max(0, Math.floor((dataMin - rawRange * 0.08) / step) * step);
+  const hi = Math.ceil((dataMax + rawRange * 0.12) / step) * step;
+  return { lo, hi, step };
 }
 
 export class MemoryMonitorController {
   private targets: MemoryMonitorTarget[] = [];
-  private readonly sessions = new Map<string, ActiveSession>();
-  /** Backoff attempt counter per target key — survives reconnect rounds (a new session resets to zero, the ladder must not) */
-  private readonly backoffAttempts = new Map<string, number>();
   private selectedKey: string | null = null;
-  private readonly window = new MemorySampleWindow();
-  private readonly leakGate = new LeakAlertGate();
+  /** Per-instance windows: every configured instance accumulates in parallel */
+  private readonly windows = new Map<string, MemorySampleWindow>();
+  /** Latest sample per instance (dots + pool chips read this) */
+  private readonly latest = new Map<string, ComponentSample>();
+  private unavailable: string | null = null;
+  private postedUnavailable: string | null = null;
   private paused = false;
   private sampleTimer: unknown = null;
-  private statusTimer: unknown = null;
   private disposed = false;
   private readonly timers: NonNullable<MemoryMonitorDeps['timers']>;
+  private readonly offScan: () => void;
+  private readonly offError: () => void;
 
   constructor(private readonly deps: MemoryMonitorDeps) {
     this.timers = deps.timers ?? {
       setInterval: (callback, ms) => setInterval(callback, ms),
       clearInterval: handle => clearInterval(handle as NodeJS.Timeout)
     };
+    const source = deps.createSource();
+    this.source = source;
+    this.offScan = source.addScanListener(scan => this.handleScan(scan));
+    this.offError = source.addErrorListener(error => this.handleError(error));
   }
 
-  /** Panel open: first lookup targets + status dots + default-select the first target and start the sampling loop */
+  private readonly source: MetricsSourceLike;
+
+  /** Panel open: placeholder buttons + first scan + sampling beats */
   start(): void {
     if (this.disposed) {
       return;
     }
-    this.targets = this.deps.resolveTargets();
+    this.targets = expandTargets(this.deps.resolveTargets(), []);
     this.postInit();
-    void this.refreshAlive();
-    if (this.targets.length > 0) {
-      this.select(this.targets[0].key);
-    }
-    this.statusTimer = this.timers.setInterval(() => void this.refreshAlive(), ALIVE_REFRESH_MS);
+    this.startSamplingTimer();
   }
 
   dispose(): void {
     this.disposed = true;
     this.stopSamplingTimer();
-    if (this.statusTimer !== null) {
-      this.timers.clearInterval(this.statusTimer);
-      this.statusTimer = null;
-    }
-    for (const key of [...this.sessions.keys()]) {
-      this.teardownSession(key);
-    }
+    this.offScan();
+    this.offError();
+    this.source.dispose();
   }
 
   getTargets(): MemoryMonitorTarget[] {
@@ -187,174 +210,133 @@ export class MemoryMonitorController {
     return this.paused;
   }
 
-  /** Panel→extension: select a component (switch = drop old, connect new, window cleared) */
+  /** Panel→extension: select a button (windows keep accumulating, only the drawn one changes) */
   select(key: string): void {
     if (this.disposed || !this.targets.some(target => target.key === key)) {
       return;
     }
-    if (this.selectedKey !== null) {
-      this.teardownSession(this.selectedKey);
-    }
     this.selectedKey = key;
-    this.window.clear();
-    this.leakGate.reset();
-    this.backoffAttempts.delete(key);
-    this.deps.post({ command: 'clear' });
-    this.ensureSession(key);
     this.postInit();
-    this.startSamplingTimer();
+    this.postSelected();
   }
 
-  /** Panel→extension: pause/resume (stop sampling, keep curves) */
+  /** Panel→extension: pause/resume (stop scanning, keep curves) */
   setPaused(value: boolean): void {
     this.paused = value;
     this.postInit();
   }
 
-  /** Panel→extension: clear the data window */
+  /** Panel→extension: clear the selected data window */
   clearWindow(): void {
-    this.window.clear();
-    this.leakGate.reset();
+    const key = this.selectedKey;
+    if (key !== null) {
+      this.windows.get(key)?.clear();
+    }
     this.deps.post({ command: 'clear' });
+    this.postSelected();
   }
 
-  /** Status dots: ok=session sampling / warn=process alive but session down / err=discovery face has no such process */
-  async refreshAlive(): Promise<void> {
+  /** Panel→extension: one scan on demand */
+  refreshOnce(): void {
+    void this.source.refreshOnce();
+  }
+
+  // ------------------------------------------------------------------
+  // Scan consumption
+  // ------------------------------------------------------------------
+
+  private handleScan(scan: ComponentScan): void {
     if (this.disposed) {
       return;
     }
-    let alive: Set<string>;
-    try {
-      alive = await this.deps.discoverAlive();
-    } catch {
-      alive = new Set();
+    if (scan.samples.length === 0) {
+      this.unavailable = this.deps.formatUnavailable(null);
+    } else {
+      this.unavailable = null;
     }
+    this.postUnavailable();
+    this.latest.clear();
+    for (const sample of scan.samples) {
+      this.latest.set(sample.component, sample);
+      let window = this.windows.get(sample.component);
+      if (!window) {
+        window = new MemorySampleWindow();
+        this.windows.set(sample.component, window);
+      }
+      window.push({ rssKb: sample.rssKb, entities: sample.entityCount });
+    }
+    // Rebuild buttons from the configured types x discovered instances;
+    // keep the selection when its instance is still alive.
+    const previousSelection = this.selectedKey;
+    this.targets = expandTargets(this.deps.resolveTargets(), scan.samples);
+    if (previousSelection === null || !this.targets.some(target => target.key === previousSelection)) {
+      this.selectedKey = this.targets.length > 0 ? this.targets[0].key : null;
+    }
+    this.postInit();
+    this.postStatus();
+    this.postSelected();
+  }
+
+  private handleError(error: Error): void {
+    if (this.disposed) {
+      return;
+    }
+    this.unavailable = this.deps.formatUnavailable(error);
+    this.postUnavailable();
+    this.postStatus();
+  }
+
+  /** Unavailable face rides to the panel only when the wording changes (no per-beat chatter). */
+  private postUnavailable(): void {
+    if (this.unavailable === this.postedUnavailable) {
+      return;
+    }
+    this.postedUnavailable = this.unavailable;
+    this.deps.post({ command: 'unavailable', reason: this.unavailable });
+  }
+
+  /** Status dots: ok=sample+watcher / warn=machine-only / err=absent from the scan */
+  private postStatus(): void {
     const states: Record<string, MonitorDotState> = {};
     for (const target of this.targets) {
-      const session = this.sessions.get(target.key);
-      if (session?.state === 'ok') {
-        states[target.key] = 'ok';
-      } else if (alive.has(target.component)) {
-        states[target.key] = 'warn';
-      } else {
+      const sample = this.latest.get(target.key);
+      if (!sample) {
         states[target.key] = 'err';
+      } else {
+        states[target.key] = sample.watcherResponded ? 'ok' : 'warn';
       }
     }
     this.deps.post({ command: 'status', states });
   }
 
-  // ------------------------------------------------------------------
-  // Session and sampling
-  // ------------------------------------------------------------------
-
-  private ensureSession(key: string): void {
-    const target = this.targets.find(item => item.key === key);
-    if (!target || this.disposed) {
-      return;
-    }
-    this.teardownSession(key);
-    const session = this.deps.createSession(target);
-    const active: ActiveSession = {
-      target,
-      session,
-      buffer: '',
-      reconnectTimer: null,
-      state: 'connecting'
-    };
-    this.sessions.set(key, active);
-    session.onData(text => this.handleData(key, text));
-    session.onClose(() => this.handleClose(key));
-    session.connect();
-  }
-
-  /** Drop only our own session (a late close from a reconnect must never delete the newer session) */
-  private teardownSession(key: string): void {
-    const active = this.sessions.get(key);
-    if (!active) {
-      return;
-    }
-    this.sessions.delete(key);
-    if (active.reconnectTimer !== null) {
-      this.timers.clearInterval(active.reconnectTimer);
-    }
-    active.session.disconnect();
-  }
-
-  private handleClose(key: string): void {
-    const active = this.sessions.get(key);
-    if (!active || this.disposed) {
-      return;
-    }
-    const attempt = this.backoffAttempts.get(key) ?? 0;
-    this.backoffAttempts.set(key, attempt + 1);
-    active.state = 'backoff';
-    this.deps.post({ command: 'session', key, state: 'backoff' });
-    void this.refreshAlive();
-    active.reconnectTimer = this.scheduleReconnect(key, active, nextBackoffMs(attempt));
-  }
-
-  private scheduleReconnect(
-    key: string,
-    active: ActiveSession,
-    delayMs: number
-  ): unknown {
-    // one-shot timer rides setInterval/clone and self-disposes (deps keep
-    // the two-handle shape of existing code)
-    const handle = this.timers.setInterval(() => {
-      this.timers.clearInterval(handle);
-      active.reconnectTimer = null;
-      // only reconnect sessions still in place (a select teardown must not resurrect)
-      if (!this.disposed && this.sessions.get(key) === active) {
-        this.ensureSession(key);
-      }
-    }, delayMs);
-    return handle;
-  }
-
-  private handleData(key: string, text: string): void {
-    const active = this.sessions.get(key);
-    if (!active || key !== this.selectedKey) {
-      return;
-    }
-    if (active.state !== 'ok') {
-      active.state = 'ok';
-      this.backoffAttempts.set(key, 0);
-      this.deps.post({ command: 'session', key, state: 'ok' });
-      void this.refreshAlive();
-    }
-    active.buffer += text;
-    if (active.buffer.length > SAMPLE_BUFFER_CAP) {
-      // bad-stream defense: tail-truncate, keep the freshest half window
-      active.buffer = active.buffer.slice(-SAMPLE_BUFFER_CAP / 2);
-    }
-    if (!active.buffer.includes('KODE_MEM:')) {
-      return;
-    }
-    this.consumeSample(active);
-  }
-
-  private consumeSample(active: ActiveSession): void {
-    const sample = parseMemorySample(active.buffer);
-    const leaks = parseLeakCounters(active.buffer);
-    if (sample === null) {
-      return;
-    }
-    active.buffer = '';
-    this.window.push(sample);
-    const rssRange = computeYRange(this.window.rss(), 6);
-    const entRange = computeYRange(this.window.entitiesSeries(), 4);
+  /** Draw the selected button's window + pool chips (placeholder buttons draw empty faces) */
+  private postSelected(): void {
+    const key = this.selectedKey;
+    const sample = key !== null ? this.latest.get(key) : undefined;
+    const window = key !== null ? this.windows.get(key) : undefined;
+    const rss = window ? window.rss() : [];
+    const entities = window ? window.entitiesSeries() : [];
     this.deps.post({
       command: 'window',
-      rssKb: this.window.rss(),
-      peakKb: this.window.peaks(),
-      entities: this.window.entitiesSeries(),
-      rssRange,
-      entRange
+      rssKb: rss,
+      entities,
+      rssRange: computeYRange(rss, 6),
+      entRange: computeYRange(entities, 4)
     });
-    this.deps.post({ command: 'leaks', counters: leaks });
-    for (const type of this.leakGate.feed(leaks)) {
-      const count = leaks.find(counter => counter.type === type)?.count ?? 0;
-      this.deps.notifyWarning(this.deps.formatLeakWarning(type, count));
+    // Pool counters come only from a responding watcher (cellapp); never
+    // invented for silent watchers or non-cellapp instances.
+    if (sample?.poolsAvailable) {
+      this.deps.post({
+        command: 'pools',
+        available: true,
+        counters: sample.objectPools.map(pool => ({
+          type: pool.type,
+          size: pool.size,
+          memoryBytes: pool.memoryBytes
+        }))
+      });
+    } else {
+      this.deps.post({ command: 'pools', available: false, counters: [] });
     }
   }
 
@@ -362,7 +344,7 @@ export class MemoryMonitorController {
     if (this.sampleTimer !== null) {
       return;
     }
-    // Fixed 500ms base beat, sample every N beats by frequency (0.5Hz=4,
+    // Fixed 500ms base beat, one scan every N beats by frequency (0.5Hz=4,
     // 1Hz=2, 2Hz=1): frequency is read fresh every beat so a config change
     // takes effect on the next sample, no activation-time snapshot
     let beat = 0;
@@ -376,17 +358,8 @@ export class MemoryMonitorController {
       if (beat % beatsPerSample !== 0) {
         return;
       }
-      this.sampleOnce();
+      void this.source.refreshOnce();
     }, 500);
-  }
-
-  private sampleOnce(): void {
-    const key = this.selectedKey;
-    const active = key !== null ? this.sessions.get(key) : undefined;
-    if (!active || !active.session.isReady()) {
-      return;
-    }
-    active.session.sendCommand(buildMemorySampleCommand());
   }
 
   private stopSamplingTimer(): void {
@@ -402,7 +375,8 @@ export class MemoryMonitorController {
       paused: this.paused,
       targets: this.targets.map(({ key, label }) => ({ key, label })),
       selected: this.selectedKey,
-      hz: clampHz(this.deps.getSampleHz())
+      hz: clampHz(this.deps.getSampleHz()),
+      unavailable: this.unavailable
     });
   }
 }
@@ -412,26 +386,26 @@ function clampHz(hz: number): number {
 }
 
 /**
- * Target derivation: expand the telnet table into buttons keyed by
- * component name; same-named instances become #2/#3 (every process has
- * its own telnet port, each gets a button).
+ * Target derivation: configured component types expanded by the latest
+ * scan into instance buttons keyed by fullName; a type with no live
+ * instance keeps one placeholder button (`<type>#down`, red dot).
  */
-export function buildMonitorTargets(
-  telnetTargets: ReadonlyArray<{ key: string; component: string; host: string; port: number; password: string }>
+export function expandTargets(
+  configured: ReadonlyArray<string>,
+  samples: ReadonlyArray<ComponentSample>
 ): MemoryMonitorTarget[] {
-  const seen = new Map<string, number>();
-  return telnetTargets.map(target => {
-    const count = (seen.get(target.component) ?? 0) + 1;
-    seen.set(target.component, count);
-    return {
-      key: target.key,
-      component: target.component,
-      label: count > 1 ? `${target.component}#${count}` : target.component,
-      host: target.host,
-      port: target.port,
-      password: target.password
-    };
-  });
+  const targets: MemoryMonitorTarget[] = [];
+  for (const component of configured) {
+    const instances = samples.filter(sample => sample.componentTypeName === component);
+    if (instances.length === 0) {
+      targets.push({ key: `${component}#down`, component, label: component });
+      continue;
+    }
+    for (const instance of instances) {
+      targets.push({ key: instance.component, component, label: instance.component });
+    }
+  }
+  return targets;
 }
 
 // ---------------------------------------------------------------------------
@@ -470,25 +444,18 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
   private attach(view: vscode.WebviewView | vscode.WebviewPanel): void {
     const locale = resolvePanelLocale();
     const controller = new MemoryMonitorController({
-      resolveTargets: () => buildMonitorTargets(readTelnetTargetsFromSettings()),
-      discoverAlive: async () => {
-        const components = await discoverLocalComponents({ timeoutMs: 1500 });
-        return new Set(components.map(component => component.componentName));
-      },
+      resolveTargets: () =>
+        vscode.workspace
+          .getConfiguration('kbengine')
+          .get<string[]>('memoryMonitor.defaultTargets', ['baseapp', 'cellapp']),
       getSampleHz: () =>
         vscode.workspace.getConfiguration('kbengine').get<number>('memoryMonitor.sampleHz', 1),
       post: message => {
         void view.webview.postMessage(message);
       },
-      notifyWarning: message => {
-        void vscode.window.showWarningMessage(message);
-      },
-      createSession: defaultMonitorSessionFactory,
-      formatLeakWarning: (type, count) =>
-        l10nText(
-          'KBEngine memory monitor: {type} leak count stayed nonzero for 3 samples (now {count}); possible object leak.',
-          { type, count }
-        )
+      createSource: () => new ComponentMetricsSource(),
+      formatUnavailable: error =>
+        error !== null ? error.message : strings(locale).memoryMonitor.noTargets
     });
     this.controller = controller;
     let started = false;
@@ -538,7 +505,7 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
       return;
     }
     if (message.command === 'refresh') {
-      void controller.refreshAlive();
+      controller.refreshOnce();
     }
   }
 }
@@ -558,8 +525,9 @@ function renderPanelHtml(locale: WebviewLocale): string {
     pause: t.pause,
     resume: t.resume,
     statusConnected: t.statusConnected,
-    statusBackoff: t.statusBackoff,
-    statusNoProcess: t.statusNoProcess
+    statusMachineOnly: t.statusMachineOnly,
+    statusNoProcess: t.statusNoProcess,
+    poolsUnavailable: t.poolsUnavailable
   };
   return `<!DOCTYPE html>
 <html lang="${htmlLang(locale)}">
@@ -624,7 +592,7 @@ function renderPanelHtml(locale: WebviewLocale): string {
     position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
     color: var(--kode-fg-3); font-size: 12px;
   }
-  /* Bottom: object counters (leak tracking) */
+  /* Bottom: object pool counters (watcher face) */
   .counters {
     background: var(--kode-surface); border: 1px solid var(--kode-border);
     border-radius: 6px; padding: 12px 16px; margin-top: 12px; flex: none;
@@ -638,9 +606,7 @@ function renderPanelHtml(locale: WebviewLocale): string {
   }
   .counter-chip .name { color: var(--kode-fg-3); }
   .counter-chip .num { color: var(--kode-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
-  /* Nonzero leak red border (canvas-adjacent literal shares #f14c4c family) */
-  .counter-chip.leaked { border-color: #f14c4c; }
-  .counter-chip.leaked .num { color: #f14c4c; }
+  .counters .unavailable { color: var(--kode-fg-3); font-size: 12px; }
   @media (max-width: 480px), (max-height: 480px) {
     body { height: auto; min-height: 100vh; overflow: auto; padding: 8px; }
     .chart-area { min-height: 180px; padding: 8px; }
@@ -657,7 +623,7 @@ function renderPanelHtml(locale: WebviewLocale): string {
   <span class="paused-badge" id="pausedBadge">${t.pausedBadge}</span>
   <button class="comp-btn" id="pauseBtn">${t.pause}</button>
   <button class="comp-btn" id="clearBtn">${t.clear}</button>
-  <span class="muted" id="noTargets" style="display:none;color:var(--kode-fg-3);font-size:11px;max-width:420px">${t.noTargets}</span>
+  <span class="muted" id="noTargets" style="display:none;color:var(--kode-fg-3);font-size:11px;max-width:420px"></span>
 </div>
 <div class="cards">
   <div class="card">
@@ -678,7 +644,7 @@ function renderPanelHtml(locale: WebviewLocale): string {
   <div class="card">
     <div class="label">${t.cardHz}</div>
     <div class="value" id="cardHz">1.0<span class="unit">Hz</span></div>
-    <div class="delta delta-flat">telnet</div>
+    <div class="delta delta-flat">machine</div>
   </div>
 </div>
 <div class="chart-area">
@@ -696,7 +662,7 @@ function renderPanelHtml(locale: WebviewLocale): string {
   </div>
 </div>
 <div class="counters">
-  <div class="label">${t.leaksTitle}</div>
+  <div class="label">${t.poolsTitle}</div>
   <div class="counter-row" id="counters"></div>
 </div>
 <script nonce="${nonce}">
@@ -707,7 +673,7 @@ function renderPanelHtml(locale: WebviewLocale): string {
   const emptyEl = document.getElementById('chartEmpty');
   let paused = false;
   // Data window (extension-side sliding window, 60 points; panel only draws)
-  let rssKb = [], peakKb = [], ent = [];
+  let rssKb = [], ent = [];
   let rssRange = null, entRange = null;
   let dotStates = {};
   let lastTargets = [], lastSelected = null;
@@ -757,8 +723,8 @@ function renderPanelHtml(locale: WebviewLocale): string {
     const n = rssKb.length;
     const xOf = i => pad.l + cw * (n > 1 ? i / (n - 1) : 0);
     const yOf = v => pad.t + ch * (1 - (v - lo) / (hi - lo || 1));
-    // Peak line (window max, gray dashed)
-    const peak = Math.max(...peakKb.slice(0, n));
+    // Window peak line (max of the drawn RSS window, gray dashed)
+    const peak = Math.max(...rssKb);
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(pad.l, yOf(peak)); ctx.lineTo(W - pad.r, yOf(peak)); ctx.stroke();
@@ -807,7 +773,7 @@ function renderPanelHtml(locale: WebviewLocale): string {
     const mb = Math.round(dRss / 1024 * 10) / 10;
     dRssEl.textContent = ui.deltaLabel + ': ' + (dRss >= 0 ? '+' : '') + mb + 'MB';
     dRssEl.className = 'delta ' + (dRss > 512 ? 'delta-up' : dRss < -512 ? 'delta-down' : 'delta-flat');
-    const peak = Math.max(...peakKb.slice(0, rssKb.length));
+    const peak = Math.max(...rssKb);
     document.getElementById('cardPeak').innerHTML =
       fmtKb(peak) + '<span class="unit">' + fmtKbUnit(peak) + '</span>';
     const lastEnt = ent[ent.length - 1];
@@ -819,18 +785,25 @@ function renderPanelHtml(locale: WebviewLocale): string {
     dEntEl.className = 'delta ' + (dEnt > 0 ? 'delta-up' : dEnt < 0 ? 'delta-down' : 'delta-flat');
   }
 
-  function renderCounters(counters) {
+  function renderCounters(message) {
     const row = document.getElementById('counters');
     row.innerHTML = '';
-    for (const entry of counters) {
+    if (!message.available) {
+      const note = document.createElement('span');
+      note.className = 'unavailable';
+      note.textContent = ui.poolsUnavailable;
+      row.appendChild(note);
+      return;
+    }
+    for (const entry of message.counters || []) {
       const chip = document.createElement('span');
-      chip.className = 'counter-chip' + (entry.count > 0 ? ' leaked' : '');
+      chip.className = 'counter-chip';
       const name = document.createElement('span');
       name.className = 'name';
       name.textContent = entry.type;
       const num = document.createElement('span');
       num.className = 'num';
-      num.textContent = String(entry.count);
+      num.textContent = entry.size + ' / ' + fmtKb(entry.memoryBytes) + fmtKbUnit(entry.memoryBytes);
       chip.appendChild(name);
       chip.appendChild(num);
       row.appendChild(chip);
@@ -851,13 +824,23 @@ function renderPanelHtml(locale: WebviewLocale): string {
       const dot = document.createElement('span');
       const state = dotStates[target.key] || 'err';
       dot.className = 'dot dot-' + state;
-      dot.title = state === 'ok' ? ui.statusConnected : state === 'warn' ? ui.statusBackoff : ui.statusNoProcess;
+      dot.title = state === 'ok' ? ui.statusConnected : state === 'warn' ? ui.statusMachineOnly : ui.statusNoProcess;
       btn.appendChild(dot);
       btn.appendChild(document.createTextNode(target.label));
       btn.addEventListener('click', () => {
         vscode.postMessage({ command: 'select', key: target.key });
       });
       holder.appendChild(btn);
+    }
+  }
+
+  function setUnavailable(reason) {
+    const el = document.getElementById('noTargets');
+    if (reason) {
+      el.textContent = reason;
+      el.style.display = 'inline';
+    } else {
+      el.style.display = 'none';
     }
   }
 
@@ -879,21 +862,24 @@ function renderPanelHtml(locale: WebviewLocale): string {
     if (message.command === 'init') {
       setPausedUi(message.paused === true);
       renderButtons(message.targets || [], message.selected);
+      setUnavailable(message.unavailable || null);
       if (typeof message.hz === 'number') {
         document.getElementById('cardHz').innerHTML =
           message.hz.toFixed(1) + '<span class="unit">Hz</span>';
       }
       return;
     }
+    if (message.command === 'unavailable') {
+      setUnavailable(message.reason || null);
+      return;
+    }
     if (message.command === 'clear') {
-      rssKb = []; peakKb = []; ent = [];
-      renderCounters([]);
+      rssKb = []; ent = [];
       draw();
       return;
     }
     if (message.command === 'window') {
       rssKb = message.rssKb || [];
-      peakKb = message.peakKb || [];
       ent = message.entities || [];
       rssRange = message.rssRange || null;
       entRange = message.entRange || null;
@@ -901,17 +887,13 @@ function renderPanelHtml(locale: WebviewLocale): string {
       draw();
       return;
     }
-    if (message.command === 'leaks') {
-      renderCounters(message.counters || []);
+    if (message.command === 'pools') {
+      renderCounters(message);
       return;
     }
     if (message.command === 'status') {
       dotStates = message.states || {};
       renderButtons();
-      return;
-    }
-    if (message.command === 'session') {
-      // session-state changes ride on the status refresh (kept for extension growth)
       return;
     }
   });
