@@ -365,17 +365,17 @@
         {
           "id": "kbengine-diagnostics",
           "title": "%kbengine.viewContainer.diagnostics%",
-          "icon": "$(tools)"
+          "icon": "resources/icons/tools.svg"
         },
         {
           "id": "kbengine-memory",
           "title": "%kbengine.viewContainer.memoryMonitor%",
-          "icon": "$(graph)"
+          "icon": "resources/icons/graph.svg"
         },
         {
           "id": "kbengine-call-chain",
           "title": "%kbengine.viewContainer.callChain%",
-          "icon": "$(type-hierarchy)"
+          "icon": "resources/icons/type-hierarchy.svg"
         }
       ],
       "activitybar": [
