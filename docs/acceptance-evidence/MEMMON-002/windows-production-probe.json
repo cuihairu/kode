@@ -1,0 +1,23 @@
+{
+  "probe": "collectComponentScan({host:'127.0.0.1', port:20086}) from src/backend/componentMetricsSource.ts, esbuild-bundled, run on cuihaitao (Windows 10.0.26300) with VS Code's node (ELECTRON_RUN_AS_NODE=1)",
+  "engine": "kbengine fork (9 components) inside WSL2 mirrored-mode distro kode-demo (Ubuntu 26.04, glibc 2.43), all components bound to 127.0.0.1; demo assets templates/assets (Activity corpus)",
+  "captured": "2026-11-30 22:34 CST",
+  "result": {
+    "discoveredCount": 8,
+    "samples": [
+      {"component": "baseapp1", "type": "baseapp", "pid": 1548, "rssKb": 49788, "memPercent": 0.3055972456932068, "entityCount": 4, "connections": 0, "watcherResponded": true, "poolsAvailable": false, "objectPools": [{"type": "Witness", "size": 0, "memoryBytes": 0}, {"type": "EntityRef", "size": 0, "memoryBytes": 0}]},
+      {"component": "baseappmgr", "type": "baseappmgr", "pid": 1544, "rssKb": 14592, "memPercent": 0.08956525474786758, "entityCount": 0, "connections": 0, "watcherResponded": true, "poolsAvailable": false, "objectPools": [{"type": "Witness", "size": 0, "memoryBytes": 0}, {"type": "EntityRef", "size": 0, "memoryBytes": 0}]},
+      {"component": "cellapp1", "type": "cellapp", "pid": 1550, "rssKb": 50944, "memPercent": 0.3126927316188812, "entityCount": 11, "connections": 0, "watcherResponded": true, "poolsAvailable": true, "objectPools": [{"type": "Witness", "size": 0, "memoryBytes": 0}, {"type": "EntityRef", "size": 0, "memoryBytes": 0}]},
+      {"component": "cellappmgr", "type": "cellappmgr", "pid": 1546, "rssKb": 14720, "memPercent": 0.0903509184718132, "entityCount": 0, "connections": 0, "watcherResponded": true, "poolsAvailable": false, "objectPools": [{"type": "Witness", "size": 0, "memoryBytes": 0}, {"type": "EntityRef", "size": 0, "memoryBytes": 0}]},
+      {"component": "dbmgr", "type": "dbmgr", "pid": 1543, "rssKb": 58308, "memPercent": 0.3578927516937256, "entityCount": 0, "connections": 0, "watcherResponded": false, "poolsAvailable": false, "objectPools": [{"type": "Witness", "size": 0, "memoryBytes": 0}, {"type": "EntityRef", "size": 0, "memoryBytes": 0}]},
+      {"component": "interfaces", "type": "interfaces", "pid": 1540, "rssKb": 27264, "memPercent": 0.16734561324119568, "entityCount": 0, "connections": 0, "watcherResponded": false, "poolsAvailable": false, "objectPools": [{"type": "Witness", "size": 0, "memoryBytes": 0}, {"type": "EntityRef", "size": 0, "memoryBytes": 0}]},
+      {"component": "logger", "type": "logger", "pid": 1539, "rssKb": 24448, "memPercent": 0.15006108582019806, "entityCount": 0, "connections": 0, "watcherResponded": true, "poolsAvailable": false, "objectPools": [{"type": "Witness", "size": 0, "memoryBytes": 0}, {"type": "EntityRef", "size": 0, "memoryBytes": 0}]},
+      {"component": "loginapp", "type": "loginapp", "pid": 1551, "rssKb": 27008, "memPercent": 0.16577428579330444, "entityCount": 0, "connections": 0, "watcherResponded": true, "poolsAvailable": false, "objectPools": [{"type": "Witness", "size": 0, "memoryBytes": 0}, {"type": "EntityRef", "size": 0, "memoryBytes": 0}]}
+    ]
+  },
+  "notes": [
+    "rssKb = machine broadcast usedmem/1024; entityCount = extradata (baseapp 4, cellapp 11: base spaces + spawned monsters, nonzero as required)",
+    "watcherResponded true on 127.0.0.1-bound components; dbmgr/interfaces have no watcher lane by design",
+    "watcher value maps ('' / stats / objectPools/*) come back empty on this engine build in BOTH the WSL leg and the local Linux engine (same probe, 2026-11-30) -- pre-existing queryWatcherPath behavior, not a MEMMON-002 regression; pool counters therefore honestly read 0"
+  ]
+}
