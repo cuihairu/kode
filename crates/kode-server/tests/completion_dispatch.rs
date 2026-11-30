@@ -286,7 +286,11 @@ fn did_close_keeps_disk_types_in_corpus() {
     // 文件必须回落磁盘真相继续喂补全。此前 hover.remove 连带逐出语料视图,
     // 消费文件补全静默空 —— 盘上类型凭空消失(用户可见正确性缺陷)。
     // 盘上无文件的关闭仍逐出(did_close_drops_completion 钉)。
-    let tmp = std::env::temp_dir().join(format!("kode-close-corpus-{}", std::process::id()));
+    // Temp root is test-name-tagged in addition to the pid: sequential cargo test
+    // binaries can recycle a pid, and a stale sibling directory from a previous run
+    // must never collide with this test's fixture (CI flake hardening alongside the
+    // zero-progress pump fix in index_queue).
+    let tmp = std::env::temp_dir().join(format!("kode-close-corpus-keeps-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("mkdir");
     let types_body = "<root>\n\t<MYTYPE> UINT32 </MYTYPE>\n</root>\n";

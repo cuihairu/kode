@@ -510,7 +510,20 @@ impl IndexQueue {
         let mut ran = 0;
         loop {
             self.poll_reads();
-            if ran >= max_tasks || Instant::now() >= deadline {
+            // The clock never guards the FIRST task of a slice. The budget is checked between
+            // tasks, so a pre-slice stall (thread preemption on an oversubscribed CI runner)
+            // can already exceed the wall budget before the first clock read; the old
+            // `now >= deadline -> break` then produced a zero-progress slice and answered the
+            // request from a corpus whose pending refreshes never executed. That is exactly
+            // how `did_close_keeps_disk_types_in_corpus` flaked: same commit, rust-coverage
+            // red while the nightly's full gate and 90+ local runs were green. RESP-001's
+            // sanctioned worst case is already one task's parse duration (a running task
+            // cannot be preempted), so guaranteeing one catch-up task per slice stays inside
+            // that documented bound while closing the zero-progress wrong-answer window --
+            // an empty-corpus answer is strictly worse than one task's latency. Subsequent
+            // tasks remain clock-guarded.
+            let first_task = ran == 0;
+            if ran >= max_tasks || (!first_task && Instant::now() >= deadline) {
                 break;
             }
             match self.sched.pump_once() {
@@ -852,6 +865,22 @@ mod tests {
         assert_eq!(q.pump_budgeted(2), 2);
         assert_eq!(q.pump_budgeted(2), 1);
         assert_eq!(q.snapshot().queued, 0);
+    }
+
+    #[test]
+    fn deadline_past_slice_still_runs_the_first_task() {
+        // A pre-slice stall must not produce a zero-progress slice: when the wall budget
+        // is already spent before the first clock read, the slice still runs exactly one
+        // catch-up task (RESP-001's sanctioned worst case = one task's parse duration).
+        // The old between-task clock check broke before running anything and answered
+        // requests from a corpus whose pending refreshes never executed -- the
+        // completion_dispatch did_close CI flake. A missing file "ingests" as a true
+        // eviction, which still counts as executed.
+        let mut q = test_queue();
+        q.request_open(&key(1, "/w/A.def"), 1);
+        let past = Instant::now() - Duration::from_secs(10);
+        assert_eq!(q.pump_budgeted_until(4, past), 1);
+        assert_eq!(q.snapshot().executed, 1);
     }
 
     #[test]
