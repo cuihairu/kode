@@ -33,6 +33,7 @@
 | 10 | 本金标(semantics-facts.json) | KSEM 纯库面快照 | 无逐面对应 TS 老逻辑(各面裁决见 #1-#6) | 快照锁(本账载体;后续重放差异按四档入账) | 本批 |
 | 11 | 语料夹具行号位移(MRO-CHAIN demo 扩展:TrainingAvatar/TrainingMonster 尾追加 onCrossDay 遍历调度器) | `doclass` 两处 `class_end_line` 46→58 / 23→34,零语义事实增删(方法级事实不在采集面) | 无涉(纯夹具变更) | 夹具扩展快照锁步——裁决=预期位移,再生成合法 | 4ee6aae3(载体)/本批 MRO-CHAIN |
 | 12 | 语料夹具快照位移三源(demo def 批系列新增 24 语料文件 + i18n py 注释英译移动 46 个 py 文件行位 + Avatar.def interfaces 拆分新增 16 个 interfaces/*.def) | corpusCount 66→104;python-entity facets 增(Equipment/Mall/Pet/Sect/Trade/Talisman/Formation 等 base/cell);def/interface 增 16 条;既有条目仅 `class_line`/`class_end_line` 成对位移,零语义事实删改(逐行 diff 核过) | 无涉(纯夹具变更) | 夹具扩展快照锁步——裁决=预期位移,再生成合法(金标自 718a26710 后未随 demo def 批与 i18n 批锁步,属补账非吞差异) | 718a26710..HEAD 19 commit(1ed50bd1a..7b906c7cf 等)+本批 interfaces 拆分载体 |
+| 13 | 语料夹具行号位移(MEMMON-002 真机腿资产修补:`scripts/base/Activity.py` 尾追加 `reqActivityDrill` 诚实桩 7 行;`scripts/common/KodeHotReload.py` 第 19 行同行补 `INFO_MSG` 导入,零位移) | `doclass` 一处 `class_end_line` 114→121(base facet Activity);零语义事实增删(逐行 diff 核过:全文件仅此一键) | 无涉(纯夹具变更) | 夹具修补快照锁步——裁决=预期位移,再生成合法(8113c0777 先把本金标钉到不含该桩的提交语料,本行随桩落地补锁步;同批锁步 python-call-at / signature-help 两份对拍金标,差异同样只落这两个文件的 probeCount) | 本批 MEMMON-002 载体(与本行同 commit) |
 
 账内规则:后续任何重放/对拍发现的新差异,**先入本表补行并给裁决档+证据,再谈合并**;「真分歧待修」档的修复必须有独立账行驱动,不允许借再生成静默对齐。
 

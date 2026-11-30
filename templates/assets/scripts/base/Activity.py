@@ -113,3 +113,10 @@ class Activity(KBEngine.Entity):
 		only the activity id, so this avatar-relayed stub joins nobody;
 		the real participant hook is Avatar.reqActivityJoin."""
 		INFO_MSG(f"Activity[{self.id}] JOIN DENY id={activity_id} reason=no-caller")
+
+	def reqActivityDrill(self):
+		"""Exposed face without caller identity: the acceptance drill
+		stage machine (open/kill/close off the kill receipts, 040 scope)
+		lives with its own batch; this stub keeps the def contract
+		satisfiable so the engine def check boots the app honestly."""
+		INFO_MSG(f"Activity[{self.id}] DRILL PENDING reason=no-stage-machine")

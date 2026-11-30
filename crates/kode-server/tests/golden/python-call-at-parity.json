@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-python-call-at-golden",
   "fileCount": 108,
-  "probeCount": 380169,
+  "probeCount": 380560,
   "hitCount": 20682,
   "files": [
     {
@@ -17608,7 +17608,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Activity.py",
-      "probeCount": 4569,
+      "probeCount": 4929,
       "hits": [
         {
           "line": 15,
@@ -125175,7 +125175,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/KodeHotReload.py",
-      "probeCount": 18519,
+      "probeCount": 18550,
       "hits": [
         {
           "line": 30,

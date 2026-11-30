@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 
 import KBEngine
-from xreload import xreload
+from KBEDebug import INFO_MSG; from xreload import xreload
 
 _STATE = "_kode_demo_hot_reload"
 MAX_BODY = 1024 * 1024
