@@ -1,0 +1,2 @@
+{"conclusion":"success","jobs":[{"conclusion":"success","name":"rust-coverage"},{"conclusion":"success","name":"perf-gate"},{"conclusion":"success","name":"cargo-deny"},{"conclusion":"success","name":"build (24.x)"},{"conclusion":"success","name":"scheduler-stress"}]}
+{"created":"2026-11-30T03:49:07Z","sha":"6972ef94dffa0fbf4cb815172bfef560625dda3a"}

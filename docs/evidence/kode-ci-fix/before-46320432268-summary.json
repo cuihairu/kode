@@ -1,0 +1,1 @@
+{"conclusion":"failure","jobs":[{"conclusion":"success","name":"scheduler-stress","steps":[]},{"conclusion":"failure","name":"rust-coverage","steps":["运行 Rust 测试并生成覆盖率（全 workspace，唯一执行点）"]},{"conclusion":"failure","name":"build (24.x)","steps":["运行测试"]},{"conclusion":"success","name":"cargo-deny","steps":[]},{"conclusion":"success","name":"perf-gate","steps":[]}]}
