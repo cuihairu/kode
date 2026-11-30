@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
-  "rootCount": 31,
-  "symbolCount": 307,
-  "probeCount": 372,
-  "hitCount": 1842,
-  "universeCount": 610,
+  "rootCount": 32,
+  "symbolCount": 319,
+  "probeCount": 385,
+  "hitCount": 1914,
+  "universeCount": 634,
   "probes": [
     {
       "prefix": "",
@@ -118,6 +118,96 @@
           "line": 16
         },
         {
+          "symbolName": "activityId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 11
+        },
+        {
+          "symbolName": "bannerText",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 44
+        },
+        {
+          "symbolName": "endAt",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 28
+        },
+        {
+          "symbolName": "participants",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 34
+        },
+        {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 59
+        },
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 53
+        },
+        {
+          "symbolName": "startAt",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 22
+        },
+        {
+          "symbolName": "state",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 16
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 34
+        },
+        {
           "symbolName": "liveEntrants",
           "kind": "property",
           "section": null,
@@ -134,6 +224,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/BountyHunter.def",
           "line": 11
+        },
+        {
+          "symbolName": "activityMultChanged",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 48
         },
         {
           "symbolName": "add",
@@ -467,6 +566,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "line": 45
+        },
+        {
+          "symbolName": "onActivityAnnouncement",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 11
+        },
+        {
+          "symbolName": "onActivityDrop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 40
+        },
+        {
+          "symbolName": "onActivityReward",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 16
         },
         {
           "symbolName": "onArenaKill",
@@ -1106,6 +1232,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
           "line": 67
+        },
+        {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 36
+        },
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 30
+        },
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
         },
         {
           "symbolName": "reqAddFriend",
@@ -2512,6 +2665,15 @@
           "line": 11
         },
         {
+          "symbolName": "activityMultChanged",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 48
+        },
+        {
           "symbolName": "add",
           "kind": "method",
           "section": "BaseMethods",
@@ -2861,6 +3023,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "line": 45
+        },
+        {
+          "symbolName": "onActivityAnnouncement",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 11
+        },
+        {
+          "symbolName": "onActivityDrop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 40
+        },
+        {
+          "symbolName": "onActivityReward",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 16
         },
         {
           "symbolName": "onAggro",
@@ -3527,6 +3716,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
           "line": 67
+        },
+        {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 36
+        },
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 30
+        },
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
         },
         {
           "symbolName": "reqAddFriend",
@@ -5514,6 +5730,15 @@
           "line": 3
         },
         {
+          "symbolName": "activityId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 11
+        },
+        {
           "symbolName": "acceptedBountyId",
           "kind": "property",
           "section": null,
@@ -5523,6 +5748,15 @@
           "line": 11
         },
         {
+          "symbolName": "activityMultChanged",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 48
+        },
+        {
           "symbolName": "acceptedBountyId",
           "kind": "property",
           "section": null,
@@ -5530,6 +5764,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/BountyHunter.def",
           "line": 11
+        },
+        {
+          "symbolName": "activityMultChanged",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 48
         },
         {
           "symbolName": "acceptorDbid",
@@ -5636,6 +5879,43 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
           "line": 3
+        }
+      ]
+    },
+    {
+      "prefix": "activityId",
+      "hits": [
+        {
+          "symbolName": "activityId",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "prefix": "activityMultChanged",
+      "hits": [
+        {
+          "symbolName": "activityMultChanged",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 48
+        },
+        {
+          "symbolName": "activityMultChanged",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 48
         }
       ]
     },
@@ -6166,6 +6446,15 @@
       "prefix": "ba",
       "hits": [
         {
+          "symbolName": "bannerText",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 44
+        },
+        {
           "symbolName": "bag",
           "kind": "property",
           "section": null,
@@ -6205,6 +6494,20 @@
           "rootDefFile": "tests/fixtures/parity-project/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/parity-project/scripts/entity_defs/Avatar.def",
           "line": 13
+        }
+      ]
+    },
+    {
+      "prefix": "bannerText",
+      "hits": [
+        {
+          "symbolName": "bannerText",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 44
         }
       ]
     },
@@ -7216,6 +7519,34 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Party.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Party.def",
           "line": 34
+        }
+      ]
+    },
+    {
+      "prefix": "en",
+      "hits": [
+        {
+          "symbolName": "endAt",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 28
+        }
+      ]
+    },
+    {
+      "prefix": "endAt",
+      "hits": [
+        {
+          "symbolName": "endAt",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 28
         }
       ]
     },
@@ -8958,6 +9289,33 @@
           "line": 17
         },
         {
+          "symbolName": "onActivityAnnouncement",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 11
+        },
+        {
+          "symbolName": "onActivityDrop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 40
+        },
+        {
+          "symbolName": "onActivityReward",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 16
+        },
+        {
           "symbolName": "onArenaKill",
           "kind": "method",
           "section": "BaseMethods",
@@ -9478,6 +9836,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Equipment.def",
           "line": 51
+        },
+        {
+          "symbolName": "onActivityAnnouncement",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 11
+        },
+        {
+          "symbolName": "onActivityDrop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 40
+        },
+        {
+          "symbolName": "onActivityReward",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 16
         },
         {
           "symbolName": "onAggro",
@@ -10117,6 +10502,75 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/TrainingAvatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/TrainingAvatar.def",
           "line": 5
+        }
+      ]
+    },
+    {
+      "prefix": "onActivityAnnouncement",
+      "hits": [
+        {
+          "symbolName": "onActivityAnnouncement",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 11
+        },
+        {
+          "symbolName": "onActivityAnnouncement",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "prefix": "onActivityDrop",
+      "hits": [
+        {
+          "symbolName": "onActivityDrop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 40
+        },
+        {
+          "symbolName": "onActivityDrop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 40
+        }
+      ]
+    },
+    {
+      "prefix": "onActivityReward",
+      "hits": [
+        {
+          "symbolName": "onActivityReward",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 16
+        },
+        {
+          "symbolName": "onActivityReward",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 16
         }
       ]
     },
@@ -11968,6 +12422,15 @@
       "prefix": "pa",
       "hits": [
         {
+          "symbolName": "participants",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 34
+        },
+        {
           "symbolName": "partnerDbid",
           "kind": "property",
           "section": null,
@@ -12029,6 +12492,20 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
           "line": 18
+        }
+      ]
+    },
+    {
+      "prefix": "participants",
+      "hits": [
+        {
+          "symbolName": "participants",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 34
         }
       ]
     },
@@ -12563,6 +13040,33 @@
           "line": 37
         },
         {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 59
+        },
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 53
+        },
+        {
           "symbolName": "realm",
           "kind": "property",
           "section": null,
@@ -12615,6 +13119,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
           "line": 67
+        },
+        {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 36
+        },
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 30
+        },
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
         },
         {
           "symbolName": "reqAddFriend",
@@ -13533,6 +14064,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
           "line": 67
+        },
+        {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 36
+        },
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 30
+        },
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
         },
         {
           "symbolName": "reqAddFriend",
@@ -14658,6 +15216,102 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
           "line": 67
+        }
+      ]
+    },
+    {
+      "prefix": "reqActivityDrill",
+      "hits": [
+        {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 65
+        },
+        {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 36
+        },
+        {
+          "symbolName": "reqActivityDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 36
+        }
+      ]
+    },
+    {
+      "prefix": "reqActivityJoin",
+      "hits": [
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 59
+        },
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 30
+        },
+        {
+          "symbolName": "reqActivityJoin",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 30
+        }
+      ]
+    },
+    {
+      "prefix": "reqActivitySet",
+      "hits": [
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 53
+        },
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
+        },
+        {
+          "symbolName": "reqActivitySet",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
         }
       ]
     },
@@ -17552,6 +18206,24 @@
       "prefix": "st",
       "hits": [
         {
+          "symbolName": "startAt",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 22
+        },
+        {
+          "symbolName": "state",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 16
+        },
+        {
           "symbolName": "strengthen",
           "kind": "property",
           "section": null,
@@ -17590,8 +18262,31 @@
       ]
     },
     {
+      "prefix": "startAt",
+      "hits": [
+        {
+          "symbolName": "startAt",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 22
+        }
+      ]
+    },
+    {
       "prefix": "state",
       "hits": [
+        {
+          "symbolName": "state",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 16
+        },
         {
           "symbolName": "state",
           "kind": "property",
@@ -17853,6 +18548,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
           "line": 16
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 34
         },
         {
           "symbolName": "value",
@@ -18128,6 +18832,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Account.def",
           "line": 16
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Activity",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+          "line": 34
         },
         {
           "symbolName": "value",

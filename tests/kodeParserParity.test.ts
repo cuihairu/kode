@@ -482,12 +482,14 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
     // persistent BASE_AND_CLIENT).
     // DEMO-GAME-038 added the ContainerKeeper interface face and the
     // containerBar persistent property after arenaWins.
+    // DEMO-GAME-040 added the ActivityGoer interface face.
     expect(record.properties.map(p => p.name)).toEqual(['name', 'arenaState', 'arenaWins', 'containerBar']);
     expect(record.interfaces).toEqual([
       'ROLE', 'Cultivation', 'Combat', 'Equip', 'Ride', 'Fashion', 'Social',
       'PetKeeper', 'TalismanUser', 'SectMember', 'QuestTaker', 'NpcTalker',
       'ArenaGoer', 'Trader', 'Partier', 'Shopper', 'BountyHunter',
       'MercCaptain', 'OpsVip', 'FormationCaster', 'MailUser', 'ContainerKeeper',
+      'ActivityGoer',
     ]);
     // The moved members keep their semantics verbatim in interfaces/Combat.def
     // (moved losslessly out of Avatar.def by the split).

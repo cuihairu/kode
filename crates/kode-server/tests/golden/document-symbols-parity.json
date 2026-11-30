@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
-  "fileCount": 59,
-  "symbolCount": 452,
+  "fileCount": 61,
+  "symbolCount": 473,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -835,6 +835,300 @@
             }
           },
           "children": []
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+      "kind": "def",
+      "symbols": [
+        {
+          "name": "Properties",
+          "detail": "",
+          "kind": "Struct",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 48,
+              "character": 14
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 9,
+              "character": 13
+            }
+          },
+          "children": [
+            {
+              "name": "activityId",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 10,
+                  "character": 2
+                },
+                "end": {
+                  "line": 14,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 10,
+                  "character": 2
+                },
+                "end": {
+                  "line": 10,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "state",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 15,
+                  "character": 2
+                },
+                "end": {
+                  "line": 20,
+                  "character": 10
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 15,
+                  "character": 2
+                },
+                "end": {
+                  "line": 15,
+                  "character": 9
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "startAt",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 21,
+                  "character": 2
+                },
+                "end": {
+                  "line": 26,
+                  "character": 12
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 21,
+                  "character": 2
+                },
+                "end": {
+                  "line": 21,
+                  "character": 11
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "endAt",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 27,
+                  "character": 2
+                },
+                "end": {
+                  "line": 32,
+                  "character": 10
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 27,
+                  "character": 2
+                },
+                "end": {
+                  "line": 27,
+                  "character": 9
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "participants",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 33,
+                  "character": 2
+                },
+                "end": {
+                  "line": 37,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 33,
+                  "character": 2
+                },
+                "end": {
+                  "line": 33,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "bannerText",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 43,
+                  "character": 2
+                },
+                "end": {
+                  "line": 47,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 43,
+                  "character": 2
+                },
+                "end": {
+                  "line": 43,
+                  "character": 14
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "BaseMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 50,
+              "character": 1
+            },
+            "end": {
+              "line": 67,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 50,
+              "character": 1
+            },
+            "end": {
+              "line": 50,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "reqActivitySet",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 52,
+                  "character": 2
+                },
+                "end": {
+                  "line": 56,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 52,
+                  "character": 2
+                },
+                "end": {
+                  "line": 52,
+                  "character": 18
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqActivityJoin",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 58,
+                  "character": 2
+                },
+                "end": {
+                  "line": 61,
+                  "character": 20
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 58,
+                  "character": 2
+                },
+                "end": {
+                  "line": 58,
+                  "character": 19
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqActivityDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 64,
+                  "character": 2
+                },
+                "end": {
+                  "line": 66,
+                  "character": 21
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 64,
+                  "character": 2
+                },
+                "end": {
+                  "line": 64,
+                  "character": 20
+                }
+              },
+              "children": []
+            }
+          ]
         }
       ]
     },
@@ -4493,6 +4787,275 @@
                 "end": {
                   "line": 25,
                   "character": 11
+                }
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+      "kind": "def",
+      "symbols": [
+        {
+          "name": "ClientMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 1
+            },
+            "end": {
+              "line": 19,
+              "character": 17
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 1
+            },
+            "end": {
+              "line": 8,
+              "character": 16
+            }
+          },
+          "children": [
+            {
+              "name": "onActivityAnnouncement",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 10,
+                  "character": 2
+                },
+                "end": {
+                  "line": 13,
+                  "character": 27
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 10,
+                  "character": 2
+                },
+                "end": {
+                  "line": 10,
+                  "character": 26
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onActivityReward",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 15,
+                  "character": 2
+                },
+                "end": {
+                  "line": 18,
+                  "character": 21
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 15,
+                  "character": 2
+                },
+                "end": {
+                  "line": 15,
+                  "character": 20
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "BaseMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 21,
+              "character": 1
+            },
+            "end": {
+              "line": 43,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 21,
+              "character": 1
+            },
+            "end": {
+              "line": 21,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "reqActivitySet",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 24,
+                  "character": 2
+                },
+                "end": {
+                  "line": 28,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 24,
+                  "character": 2
+                },
+                "end": {
+                  "line": 24,
+                  "character": 18
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqActivityJoin",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 29,
+                  "character": 2
+                },
+                "end": {
+                  "line": 32,
+                  "character": 20
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 29,
+                  "character": 2
+                },
+                "end": {
+                  "line": 29,
+                  "character": 19
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqActivityDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 35,
+                  "character": 2
+                },
+                "end": {
+                  "line": 37,
+                  "character": 21
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 35,
+                  "character": 2
+                },
+                "end": {
+                  "line": 35,
+                  "character": 20
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onActivityDrop",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 39,
+                  "character": 2
+                },
+                "end": {
+                  "line": 42,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 39,
+                  "character": 2
+                },
+                "end": {
+                  "line": 39,
+                  "character": 18
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "CellMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 45,
+              "character": 1
+            },
+            "end": {
+              "line": 51,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 45,
+              "character": 1
+            },
+            "end": {
+              "line": 45,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "activityMultChanged",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 47,
+                  "character": 2
+                },
+                "end": {
+                  "line": 50,
+                  "character": 24
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 47,
+                  "character": 2
+                },
+                "end": {
+                  "line": 47,
+                  "character": 23
                 }
               },
               "children": []
