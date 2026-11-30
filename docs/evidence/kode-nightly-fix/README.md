@@ -41,5 +41,17 @@ new SVG assets changed.
 
 ## After
 
-`gh workflow run "Daily Build (nightly)"` — run id recorded after the nightly
-completed with seven packages green: see nightly-run-id below.
+`gh workflow run "Daily Build (nightly)"` on commit f8d63c27a →
+**run 46352789625: success — all 13 jobs green (2026-11-30)**:
+
+- Seven platform packages all green: Verify linux-x64 / linux-arm64 /
+  darwin-x64 / darwin-arm64 / win32-x64 / win32-arm64 / universal pure TS.
+- Wireshark plugin (linux-x64 + windows-x64) green.
+- `Publish nightly after all seven packages pass` green (publish step ran only
+  because every package verify passed).
+- `Verify no version tags` green (release red line respected: nightly tag only,
+  no version tags created).
+- `Existing full correctness gate` green.
+
+This closes KODE-NIGHTLY-008: the packaged vsix now contains the real
+viewsContainers SVG icons and passes the asset assertions on every platform.

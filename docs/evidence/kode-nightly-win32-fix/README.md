@@ -49,4 +49,15 @@ No assertion skipped or deleted; id=1/id=2 checks unchanged (dump-verified).
 
 ## After
 
-Nightly triggered post-push; run id + job results appended below.
+Nightly on commit f8d63c27a (fix included) →
+**run 46352789625: success (2026-11-30)**:
+
+- `Native platform packages / Verify win32-x64`: success (previously red, job
+  141608911304 of run 46345021185).
+- `Native platform packages / Verify win32-arm64`: success (previously red).
+- No regressions: linux-x64 / linux-arm64 / darwin-x64 / darwin-arm64 /
+  universal TS / wireshark x2 all green; publish step green.
+
+This closes KODE-NIGHTLY-009: the definition probe now compares normalized
+URIs (drive-letter, slash, scheme tolerant) instead of raw string equality,
+so the Windows reply shape `/D:/...` matches the probed path.
