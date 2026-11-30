@@ -1,15 +1,15 @@
 {
   "generator": "kode-server dump-diagnostic-layering-golden",
-  "fileCount": 8,
-  "findingCount": 9,
+  "fileCount": 9,
+  "findingCount": 10,
   "checkCounts": {
-    "heavy-sync-broadcast": 1,
+    "heavy-sync-broadcast": 2,
     "missing-flags": 4,
     "redundant-detail-level": 1,
     "unknown-type-reference": 3
   },
   "layerCounts": {
-    "localSyntax": 6,
+    "localSyntax": 7,
     "semantic": 3
   },
   "layerForCheck": {
@@ -27,8 +27,8 @@
   "replayStats": [
     {
       "layer": "localSyntax",
-      "requested": 6,
-      "published": 6,
+      "requested": 7,
+      "published": 7,
       "skippedCurrentVersion": 0
     },
     {
@@ -116,14 +116,28 @@
       ]
     },
     {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Activity.def",
+      "findingCount": 1,
+      "findings": [
+        {
+          "check": "heavy-sync-broadcast",
+          "severity": "warning",
+          "line": 46,
+          "offset": 1616,
+          "length": 13,
+          "message": "属性 bannerText(STRING)以 ALL_CLIENTS 对全体客户端同步,大字段建议收窄旗标或改用 tag/DetailLevel 降低同步粒度"
+        }
+      ]
+    },
+    {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
       "findingCount": 1,
       "findings": [
         {
           "check": "unknown-type-reference",
           "severity": "error",
-          "line": 84,
-          "offset": 3291,
+          "line": 85,
+          "offset": 3331,
           "length": 9,
           "message": "自定义类型 Inventory 未在 types.xml 中注册，请先在 types.xml 注册后再引用"
         }
