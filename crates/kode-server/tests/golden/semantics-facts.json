@@ -1,5 +1,5 @@
 {
-  "corpusCount": 133,
+  "corpusCount": 139,
   "doclass": [
     {
       "class": "other",
@@ -8,6 +8,10 @@
     {
       "class": "python-entity/base",
       "path": "scripts/base/Account.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/Activity.py"
     },
     {
       "class": "python-entity/base",
@@ -103,6 +107,10 @@
     },
     {
       "class": "other",
+      "path": "scripts/bots/Activity.py"
+    },
+    {
+      "class": "other",
       "path": "scripts/bots/Avatar.py"
     },
     {
@@ -175,6 +183,10 @@
     },
     {
       "class": "python-entity/client",
+      "path": "scripts/client/Activity.py"
+    },
+    {
+      "class": "python-entity/client",
       "path": "scripts/client/Avatar.py"
     },
     {
@@ -204,6 +216,10 @@
     {
       "class": "other",
       "path": "scripts/common/KodeHotReload.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/common/activities.py"
     },
     {
       "class": "other",
@@ -315,6 +331,10 @@
     },
     {
       "class": "def/entity",
+      "path": "scripts/entity_defs/Activity.def"
+    },
+    {
+      "class": "def/entity",
       "path": "scripts/entity_defs/ArenaMgr.def"
     },
     {
@@ -412,6 +432,10 @@
     {
       "class": "def/component",
       "path": "scripts/entity_defs/components/Inventory.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/ActivityGoer.def"
     },
     {
       "class": "def/interface",
@@ -576,6 +600,37 @@
     },
     {
       "def_facets": [],
+      "def_file": "scripts/entity_defs/Activity.def",
+      "entity": "Activity",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 121,
+          "class_line": 12,
+          "facet": "base",
+          "file": "scripts/base/Activity.py"
+        },
+        {
+          "bases": [],
+          "class_end_line": 8,
+          "class_line": 4,
+          "facet": "client",
+          "file": "scripts/client/Activity.py"
+        }
+      ],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/ActivityGoer.def",
+      "entity": "ActivityGoer",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
       "def_file": "scripts/entity_defs/interfaces/ArenaGoer.def",
       "entity": "ArenaGoer",
       "python": [],
@@ -611,8 +666,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 2690,
-          "class_line": 55,
+          "class_end_line": 2840,
+          "class_line": 61,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -620,14 +675,14 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 595,
+          "class_end_line": 610,
           "class_line": 11,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
         },
         {
           "bases": [],
-          "class_end_line": 201,
+          "class_end_line": 209,
           "class_line": 3,
           "facet": "client",
           "file": "scripts/client/Avatar.py"
@@ -892,7 +947,7 @@
           "bases": [
             "Avatar"
           ],
-          "class_end_line": 221,
+          "class_end_line": 232,
           "class_line": 17,
           "facet": "cell",
           "file": "scripts/cell/Monster.py"
@@ -1380,6 +1435,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/bots/Activity.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/bots/Avatar.py",
       "reason": "not-script-layout"
     },
@@ -1421,6 +1480,10 @@
     },
     {
       "path": "scripts/common/KodeHotReload.py",
+      "reason": "not-script-layout"
+    },
+    {
+      "path": "scripts/common/activities.py",
       "reason": "not-script-layout"
     },
     {
@@ -1570,6 +1633,11 @@
       "path": "scripts/base/Account.py"
     },
     {
+      "name": "Activity",
+      "owner": "user-code",
+      "path": "scripts/base/Activity.py"
+    },
+    {
       "name": "ArenaMgr",
       "owner": "user-code",
       "path": "scripts/base/ArenaMgr.py"
@@ -1691,6 +1759,11 @@
       "path": "scripts/bots/Account.py"
     },
     {
+      "name": "Activity",
+      "owner": "unknown",
+      "path": "scripts/bots/Activity.py"
+    },
+    {
       "name": "Avatar",
       "owner": "unknown",
       "path": "scripts/bots/Avatar.py"
@@ -1781,6 +1854,11 @@
       "path": "scripts/client/Account.py"
     },
     {
+      "name": "Activity",
+      "owner": "user-code",
+      "path": "scripts/client/Activity.py"
+    },
+    {
       "name": "Avatar",
       "owner": "user-code",
       "path": "scripts/client/Avatar.py"
@@ -1819,6 +1897,11 @@
       "name": "KodeHotReload",
       "owner": "unknown",
       "path": "scripts/common/KodeHotReload.py"
+    },
+    {
+      "name": "activities",
+      "owner": "unknown",
+      "path": "scripts/common/activities.py"
     },
     {
       "name": "arena",
