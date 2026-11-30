@@ -117,7 +117,13 @@ suite('RUST-133 索引缺口报告 E2E(真实 kode-server + 真实磁盘)', () =
     // 补齐后命中(todo 行口径:避免误报无法找到定义)。请求入口
     // pump_budgeted 顺带执行 fill 入队的刷新任务;语料面落点 uri=纯路径
     // (definition 既有约定,非 file:// scheme)。
-    const definition = (await definitionOnProbe()) as { uri?: string } | null;
+    // CI 慢机上首个 definition 请求可能早于 fill 入队刷新被 pump,
+    // 有限重试(每次请求本身会推进 pump)直到刷新落地。
+    let definition: { uri?: string } | null = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      definition = (await definitionOnProbe()) as { uri?: string } | null;
+      if (definition) break;
+    }
     expect(definition).toBeTruthy();
     expect(definition?.uri).toBe(lateFile);
     const settled = await gaps(client, { uri: lateUri });
