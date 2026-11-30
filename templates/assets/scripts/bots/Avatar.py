@@ -298,6 +298,12 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_containerDrillFired", False):
 			self._containerDrillFired = True
 			self.base.reqContainerDrill()
+		# DEMO-GAME-039 skill drill: same login-pull window, own one-shot
+		# guard -- learn/cast/capacity anchors run on the base stage
+		# machine independently of the container drill.
+		if self.base is not None and not getattr(self, "_skillDrillFired", False):
+			self._skillDrillFired = True
+			self.base.reqSkillDrill()
 
 	def onMailResult(self, op, mailDbid, ok, reason):
 		"""Mailbox settlement push (DEMO-GAME-037, MailUser.def): sent /

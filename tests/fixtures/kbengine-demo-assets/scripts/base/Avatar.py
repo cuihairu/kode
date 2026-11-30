@@ -19,6 +19,7 @@ import npcs
 import arena
 import mail
 import containers
+import skills
 from containers import (
 	CONTAINER_OP_OPENED, CONTAINER_OP_STORED, CONTAINER_OP_TAKEN,
 )
@@ -27,6 +28,8 @@ from containers import DRILL_TRIES as CONTAINER_DRILL_TRIES
 from containers import DRILL_SEED_COUNT as CONTAINER_DRILL_SEED_COUNT
 from mail import DRILL_MAIL_POLL_SECS, DRILL_MAIL_TRIES
 from mail import MAIL_OP_SENT, MAIL_OP_CLAIMED, MAIL_OP_DELETED
+from skills import DRILL_POLL_SECS as SKILL_DRILL_POLL_SECS
+from skills import DRILL_TRIES as SKILL_DRILL_TRIES
 from Spaces import spaceByIndex
 
 TIMER_RESPAWN = 1
@@ -37,6 +40,7 @@ TIMER_QUEST_DRILL = 5
 TIMER_NPC_DRILL = 6
 TIMER_MAIL_DRILL = 7
 TIMER_CONTAINER_DRILL = 8
+TIMER_SKILL_DRILL = 9
 
 # The bots drill takes the sect leg from the board; the leader posts this
 # catalog definition first (see _runQuestDrill).
@@ -160,8 +164,12 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_MAIL_DRILL:
 			self._mailDrillPoll()
+			return
 		if userArg == TIMER_CONTAINER_DRILL:
 			self._containerDrillStep()
+			return
+		if userArg == TIMER_SKILL_DRILL:
+			self._skillDrillStep()
 			return
 		if userArg != TIMER_RESPAWN:
 			return
@@ -1932,10 +1940,164 @@ class Avatar(KBEngine.Proxy):
 
 	def reqCastSkill(self, skillId):
 		"""
-		exposed.
-		The client requests to cast a skill.
+		Exposed. (Combat.def, DEMO-GAME-039) The learned gate lives here
+		(skillSlots is a BASE property); the mana/cooldown gates live on
+		the cell face where the mana property lives (castSkill).
 		"""
-		DEBUG_MSG("Avatar[%i].reqCastSkill: %i" % (self.id, skillId))
+		ok, reason = skills.can_cast_base(self.skillSlots, skillId)
+		if not ok:
+			msg = (f"Avatar[{self.id}] SKILL DENY skill={skillId} "
+				f"reason={reason}")
+			evidenceLog(msg)
+			return
+		if getattr(self, "cell", None) is None:
+			msg = f"Avatar[{self.id}] SKILL DENY skill={skillId} reason=no-cell"
+			evidenceLog(msg)
+			return
+		self.cell.castSkill(skillId)
+
+	def reqLearnSkill(self, skillId):
+		"""
+		Exposed. (Combat.def, DEMO-GAME-039) Learn gate = in table / not
+		yet learned / slot room (pure can_learn); one skill occupies one
+		skillSlots entry (persisted via writeToDB -- the SKILL_SLOT
+		serializer streams each entry as len + uint32 items). The passive
+		grants its effect at learn time on the cell face.
+		"""
+		ok, reason = skills.can_learn(self.skillSlots, skillId)
+		if not ok:
+			msg = (f"Avatar[{self.id}] SKILL LEARN DENY skill={skillId} "
+				f"reason={reason}")
+			evidenceLog(msg)
+			return
+		skill = skills.get_skill(skillId)
+		updated = list(self.skillSlots) + [skills.slot_of(skillId)]
+		self.skillSlots = updated
+
+		def onSaved(success, saved):
+			if not success:
+				ERROR_MSG(f"Avatar[{self.id}].reqLearnSkill: writeToDB failed skill={skillId}")
+				self.skillSlots = list(self.skillSlots)[:-1]
+				return
+			msg = (f"Avatar[{self.id}] SKILL LEARN skill={skillId} "
+				f"name={skill['name']} slots={len(saved.skillSlots)}")
+			evidenceLog(msg)
+			if getattr(self, "_skillDrillStarted", False) and not self._skillDrillDone:
+				self._skillLearnCount += 1
+		self.writeToDB(onSaved)
+		if not skill["active"] and getattr(self, "cell", None) is not None:
+			self.cell.applyPassiveSkill(skillId)
+
+	def onSkillEvent(self, kind, skillId, payload):
+		"""(Combat.def BaseMethods) Cell settlement relay for casts
+		(DEMO-GAME-039): hit / aoe / buff / deny / mana receipts drive
+		the acceptance drill counters."""
+		if not getattr(self, "_skillDrillStarted", False) or self._skillDrillDone:
+			return
+		if kind == skills.SKILL_EV_HIT or kind == skills.SKILL_EV_AOE:
+			self._skillHitSeen = True
+		elif kind == skills.SKILL_EV_BUFF:
+			self._skillBuffSeen = True
+		elif kind == skills.SKILL_EV_MANA:
+			self._skillManaCount += 1
+		elif kind == skills.SKILL_EV_DENY:
+			if payload > 0:
+				self._skillCooldownSeen = True
+			else:
+				self._skillLastDeny = f"skill={skillId} payload={payload}"
+
+	def reqSkillDrill(self):
+		"""Exposed. (Combat.def) Skill acceptance drill (bots trigger,
+		one-shot per session from the login-pull window, 037 ruling):
+		learn flame lance -> cast it at a closing monster (hit + mana
+		deduction anchors) -> immediate recast (cooldown interception
+		anchor) -> learn stone guard -> cast it (buff anchor).
+		A finished run stays closed; a GAVE UP run restarts on the next
+		trigger."""
+		if getattr(self, "_skillDrillStarted", False):
+			if not getattr(self, "_skillDrillDone", False):
+				return  # still in flight
+			if not getattr(self, "_skillDrillGaveUp", False):
+				return  # completed run stays closed
+			msg = f"Avatar[{self.id}] SKILL DRILL RETRY (after gave up)"
+			evidenceLog(msg)
+		self._skillDrillStarted = True
+		self._skillDrillDone = False
+		self._skillDrillGaveUp = False
+		self._skillDrillTries = 0
+		self._skillDrillStage = "learn1"
+		self._skillLearnCount = 0
+		self._skillHitSeen = False
+		self._skillCooldownSeen = False
+		self._skillManaCount = 0
+		self._skillBuffSeen = False
+		self._skillLastDeny = None
+		# Restore forensics (DEMO-GAME-039 reboot leg): the length plus the
+		# element shape of skillSlots at drill start -- empty means the
+		# login read did not repopulate the array from its child table.
+		shapes = [type(s).__name__ for s in self.skillSlots]
+		msg = (f"Avatar[{self.id}] SKILL DRILL START self={self.name} "
+			f"slots={len(self.skillSlots)} shapes={shapes}")
+		evidenceLog(msg)
+		# The first tick is the START call itself (038 drill tail rule).
+		self._skillDrillStep()
+
+	def _skillDrillStep(self):
+		"""Stage machine for the skill drill (see reqSkillDrill); every
+		tick re-arms while unfinished -- an advancing leg still needs the
+		next tick to observe its receipt (038 ruling)."""
+		if not getattr(self, "_skillDrillStarted", False) or self._skillDrillDone:
+			return
+		stage = self._skillDrillStage
+		if stage == "learn1":
+			# the slot face is the truth: a reboot restores skillSlots and
+			# the leg advances without a fresh LEARN receipt (the replay
+			# DONE is itself the persistence anchor)
+			if self._skillLearnCount >= 1 or skills.is_learned(self.skillSlots, 1):
+				self._skillDrillStage = "cast1"
+			else:
+				self.reqLearnSkill(1)
+		elif stage == "cast1":
+			if self._skillHitSeen:
+				self._skillDrillStage = "recast"
+			else:
+				self.reqCastSkill(1)
+		elif stage == "recast":
+			if self._skillCooldownSeen:
+				self._skillDrillStage = "learn3"
+			else:
+				# flame lance cooldown is 8 s and the poll beats at 1.5 s,
+				# so this recast lands inside the interception window (a
+				# cast that slips past it just restarts the 8 s clock and
+				# the next beat denies).
+				self.reqCastSkill(1)
+		elif stage == "learn3":
+			if self._skillLearnCount >= 2 or skills.is_learned(self.skillSlots, 3):
+				self._skillDrillStage = "cast3"
+			else:
+				self.reqLearnSkill(3)
+		elif stage == "cast3":
+			if self._skillBuffSeen:
+				self._skillDrillDone = True
+				msg = (f"Avatar[{self.id}] SKILL DRILL DONE "
+					f"hit={int(self._skillHitSeen)} "
+					f"cooldown={int(self._skillCooldownSeen)} "
+					f"mana={self._skillManaCount} "
+					f"buff={int(self._skillBuffSeen)} "
+					f"slots={len(self.skillSlots)}")
+				evidenceLog(msg)
+				return
+			self.reqCastSkill(3)
+		# Re-arm while unfinished (038 drill tail rule: the START call is
+		# the first tick, so the arm must happen here too).
+		self._skillDrillTries += 1
+		if self._skillDrillTries <= SKILL_DRILL_TRIES:
+			self.addTimer(SKILL_DRILL_POLL_SECS, 0, TIMER_SKILL_DRILL)
+			return
+		self._skillDrillGaveUp = True
+		msg = (f"Avatar[{self.id}] SKILL DRILL GAVE UP stage={stage} "
+			f"tries={self._skillDrillTries} lastDeny={self._skillLastDeny}")
+		evidenceLog(msg)
 
 	def reqDepotDeposit(self, itemId, count):
 		"""

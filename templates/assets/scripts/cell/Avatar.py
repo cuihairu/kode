@@ -3,6 +3,7 @@ import KBEngine
 import time
 import cultivation
 import npcs
+import skills
 from KBEDebug import *
 from DemoConsts import DEMO_ATTACK_RANGE, DEMO_AVATAR_DAMAGE, DEMO_ATTACK_COOLDOWN, DEMO_BOTS_MOVE_VELOCITY, DEMO_SPAWN_PROTECT_SECONDS
 from DemoConsts import NPC_TALK_RANGE, NPC_WALK_SPEED
@@ -14,6 +15,11 @@ class Avatar(KBEngine.Entity):
 	def __init__(self):
 		KBEngine.Entity.__init__(self)
 		self.lastAttackAt = 0.0
+		# Skill cast state (DEMO-GAME-039): per-skill last cast stamp,
+		# the stone guard buff deadline, the passive grant flag.
+		self.lastCastAt = {}
+		self.stoneGuardUntil = 0.0
+		self.qiMantleActive = False
 		# Headless player auto-combat heartbeat: when cooldown is ready, pick the nearest living Monster in range and attack
 		# (bots-process client entities have no addTimer; the bots side only counterattacks in onHPChanged)
 		self.addTimer(DEMO_ATTACK_COOLDOWN, DEMO_ATTACK_COOLDOWN, self.TIMER_AUTOATTACK)
@@ -311,6 +317,14 @@ class Avatar(KBEngine.Entity):
 		if time.time() < getattr(self, "spawnGuardUntil", 0.0):
 			evidenceLog("Avatar[%i].receiveDamage ignored by spawn guard attacker=%i" % (self.id, attackerId))
 			return
+		# Stone guard buff (DEMO-GAME-039): halves incoming damage while
+		# active; qi mantle (passive) then takes its flat reduction.
+		if time.time() < getattr(self, "stoneGuardUntil", 0.0):
+			damage = max(1, damage // skills.DEMO_SKILL_BUFF_DIVISOR)
+			evidenceLog(f"Avatar[{self.id}] SKILL GUARD halved dmg={damage} attacker={attackerId}")
+		if getattr(self, "qiMantleActive", False):
+			damage = max(1, damage - skills.DEMO_SKILL_PASSIVE_REDUCTION)
+			evidenceLog(f"Avatar[{self.id}] SKILL MANTLE reduced dmg={damage} attacker={attackerId}")
 		self.hp = max(0, self.hp - damage)
 		msg = "Avatar[%i].receiveDamage dmg=%i attacker=%i hp=%i" % (
 			self.id, damage, attackerId, self.hp,
@@ -477,3 +491,106 @@ class Avatar(KBEngine.Entity):
 		msg = (f"Avatar[{self.id}] CONTAINER SEED itemId={itemId} "
 			f"count={count} slots={len(self.bag.items)}")
 		evidenceLog(msg)
+
+	def castSkill(self, skillId):
+		"""Avatar cell Cell face (Combat.def, DEMO-GAME-039): the mana
+		and cooldown gates live here (the mana property is a cell face);
+		passing both deducts the cost and runs the target effect --
+		single / aoe ride receiveDamage with the skill's own five-element
+		affinity, self arms the stone guard buff."""
+		skill = skills.get_skill(skillId)
+		if skill is None:
+			self._skillDeny(skillId, 0, "unknown-skill")
+			return
+		if not skill["active"]:
+			self._skillDeny(skillId, 0, "passive-skill")
+			return
+		now = time.time()
+		ready_at = self.lastCastAt.get(skillId, 0.0)
+		if now - ready_at < skill["cooldown"]:
+			wait = int(skill["cooldown"] - (now - ready_at)) + 1
+			self._skillDeny(skillId, wait, "cooldown")
+			return
+		if self.mana < skill["mpCost"]:
+			self._skillDeny(skillId, 0, "no-mana")
+			return
+		target_kind = skill["target"]
+		if target_kind == "single":
+			targets = [e for e in self.entitiesInRange(skills.DEMO_SKILL_RANGE, "Monster")
+				if getattr(e, "className", "") == "Monster" and getattr(e, "hp", 0) > 0]
+			if not targets:
+				self._skillDeny(skillId, 0, "no-target")
+				return
+			target = min(targets,
+				key=lambda e: (e.position - self.position).length)
+		elif target_kind == "aoe":
+			targets = [e for e in self.entitiesInRange(skills.DEMO_SKILL_AOE_RADIUS, "Monster")
+				if getattr(e, "className", "") == "Monster" and getattr(e, "hp", 0) > 0]
+			if not targets:
+				self._skillDeny(skillId, 0, "no-target")
+				return
+		else:
+			targets = []
+		# Both gates pass and a target is lined up: arm the cooldown,
+		# deduct the mana, then apply.
+		self.lastCastAt[skillId] = now
+		self.mana -= skill["mpCost"]
+		msg = (f"Avatar[{self.id}] SKILL MANA skill={skillId} "
+			f"cost={skill['mpCost']} mana={self.mana}")
+		evidenceLog(msg)
+		self._skillRelay(skills.SKILL_EV_MANA, skillId, self.mana)
+		if target_kind == "single":
+			damage = skills.skill_damage(
+				skill, getattr(target, "dominantRoot", cultivation.ROOT_NONE))
+			msg = (f"Avatar[{self.id}] SKILL HIT skill={skillId} "
+				f"target={target.id} dmg={damage} "
+				f"element={skill['element']} vs root={getattr(target, 'dominantRoot', 0)}")
+			evidenceLog(msg)
+			target.receiveDamage(damage, self.id)
+			self._skillRelay(skills.SKILL_EV_HIT, skillId, target.id)
+		elif target_kind == "aoe":
+			hits = 0
+			for e in targets:
+				damage = skills.skill_damage(
+					skill, getattr(e, "dominantRoot", cultivation.ROOT_NONE))
+				e.receiveDamage(damage, self.id)
+				hits += 1
+			msg = (f"Avatar[{self.id}] SKILL AOE skill={skillId} "
+				f"radius={skills.DEMO_SKILL_AOE_RADIUS} hits={hits}")
+			evidenceLog(msg)
+			self._skillRelay(skills.SKILL_EV_AOE, skillId, hits)
+		else:
+			self.stoneGuardUntil = now + skills.DEMO_SKILL_BUFF_SECONDS
+			msg = (f"Avatar[{self.id}] SKILL BUFF skill={skillId} "
+				f"duration={skills.DEMO_SKILL_BUFF_SECONDS} "
+				f"divisor={skills.DEMO_SKILL_BUFF_DIVISOR}")
+			evidenceLog(msg)
+			self._skillRelay(skills.SKILL_EV_BUFF, skillId,
+				int(skills.DEMO_SKILL_BUFF_SECONDS))
+
+	def applyPassiveSkill(self, skillId):
+		"""Avatar cell Cell face (Combat.def, DEMO-GAME-039): the passive
+		grant lands here at learn time (qi mantle flat damage reduction,
+		see the receiveDamage hook)."""
+		skill = skills.get_skill(skillId)
+		if skill is None or skill["active"]:
+			return
+		self.qiMantleActive = True
+		msg = (f"Avatar[{self.id}] SKILL PASSIVE skill={skillId} "
+			f"reduction={skills.DEMO_SKILL_PASSIVE_REDUCTION}")
+		evidenceLog(msg)
+
+	def _skillDeny(self, skillId, payload, reason):
+		"""Cast deny: honest reason in the log, relay to the base drill
+		counters (payload 0 = retryable, else the cooldown seconds)."""
+		msg = (f"Avatar[{self.id}] SKILL DENY skill={skillId} "
+			f"reason={reason} payload={payload}")
+		evidenceLog(msg)
+		self._skillRelay(skills.SKILL_EV_DENY, skillId, payload)
+
+	def _skillRelay(self, kind, skillId, payload):
+		"""Cell -> base settlement relay (onSkillEvent); the drill
+		counters live on the base face."""
+		base = getattr(self, "base", None)
+		if base is not None:
+			base.onSkillEvent(kind, skillId, payload)

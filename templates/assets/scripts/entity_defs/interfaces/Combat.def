@@ -35,6 +35,14 @@
 			<Flags> CELL_PUBLIC </Flags>
 			<DetailLevel> MEDIUM </DetailLevel>
 		</sight>
+		<mana>
+			<!-- Skill resource (DEMO-GAME-039): a cell face like hp --
+			     respawn refills it from the def default; OWN_CLIENT
+			     keeps it private to the owner. -->
+			<Type> UINT32 </Type>
+			<Flags> OWN_CLIENT </Flags>
+			<Default> 30 </Default>
+		</mana>
 		<skillSlots>
 			<Type>
 				ARRAY
@@ -97,6 +105,26 @@
 		<reqLeaveRankedQueue>
 			<Exposed> true </Exposed>
 		</reqLeaveRankedQueue>
+		<!-- Skill learning (DEMO-GAME-039): the learned/slot gates live
+		     on the base face (skillSlots is a BASE property). -->
+		<reqLearnSkill>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqLearnSkill>
+		<!-- Cell settlement relay for casts (DEMO-GAME-039): kind =
+		     SKILL_EV_* (hit/aoe/buff/deny/mana), payload = hits, buff
+		     marker, deny detail (0 = no-target, else cooldown seconds)
+		     or the mana left after the deduction. -->
+		<onSkillEvent>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+		</onSkillEvent>
+		<!-- Acceptance drill trigger (bots, one-shot per session from the
+		     login-pull window). -->
+		<reqSkillDrill>
+			<Exposed> true </Exposed>
+		</reqSkillDrill>
 	</BaseMethods>
 
 	<CellMethods>
@@ -115,5 +143,16 @@
 			<Exposed> true </Exposed>
 			<Arg> UINT32 </Arg>
 		</reqAttack>
+		<!-- Skill cast (DEMO-GAME-039): the mana/cooldown gates live on
+		     the cell face where the mana property lives; the base face
+		     gates the learned side first. -->
+		<castSkill>
+			<Arg> UINT32 </Arg>
+		</castSkill>
+		<!-- Passive grant at learn time (DEMO-GAME-039): qi mantle's
+		     flat damage reduction is a cell-face state. -->
+		<applyPassiveSkill>
+			<Arg> UINT32 </Arg>
+		</applyPassiveSkill>
 	</CellMethods>
 </root>
