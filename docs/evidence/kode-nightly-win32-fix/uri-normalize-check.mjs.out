@@ -1,0 +1,5 @@
+OK   "/home/x/a.def" -> "/home/x/a.def" (want "/home/x/a.def")
+OK   "D:\\a\\kode\\a.def" -> "D:/a/kode/a.def" (want "D:/a/kode/a.def")
+OK   "/D:/a/kode/a.def" -> "D:/a/kode/a.def" (want "D:/a/kode/a.def")
+OK   "file:///D:/a/kode/a.def" -> "D:/a/kode/a.def" (want "D:/a/kode/a.def")
+OK   "file:///home/x/a.def" -> "/home/x/a.def" (want "/home/x/a.def")

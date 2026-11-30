@@ -1,0 +1,10 @@
+2026-11-30T03:37:49.4013928Z Error: LSP lifecycle smoke failed: Content-Length: 438
+2026-11-30T03:37:49.4014217Z 
+2026-11-30T03:37:49.4015721Z {"jsonrpc":"2.0","id":1,"result":{"capabilities":{"codeActionProvider":true,"completionProvider":{"resolveProvider":true,"triggerCharacters":["<"]},"definitionProvider":true,"documentSymbolProvider":true,"hoverProvider":true,"referencesProvider":true,"renameProvider":true,"signatureHelpProvider":true,"textDocumentSync":{"change":1,"openClose":true},"workspaceSymbolProvider":true},"serverInfo":{"name":"kode-server","version":"0.2.0"}}}Content-Length: 201
+2026-11-30T03:37:49.4017002Z 
+2026-11-30T03:37:49.4017668Z {"jsonrpc":"2.0","id":3,"result":{"range":{"end":{"character":0,"line":53},"start":{"character":0,"line":53}},"uri":"/D:/a/kode/kode/tests/fixtures/process-topology/ws/scripts/entity_defs/Avatar.def"}}Content-Length: 38
+2026-11-30T03:37:49.4018209Z 
+2026-11-30T03:37:49.4018342Z {"jsonrpc":"2.0","id":2,"result":null}
+--- observed id=3 uri: /D:/a/kode/kode/tests/fixtures/process-topology/ws/scripts/entity_defs/Avatar.def
+--- expected (old code): D:/a/kode/kode/tests/fixtures/process-topology/ws/scripts/entity_defs/Avatar.def
+--- root cause: leading slash before drive letter; no file: scheme (task-book hypothesis corrected by this dump)

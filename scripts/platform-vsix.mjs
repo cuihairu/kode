@@ -71,12 +71,26 @@ export function smokeBinaries(directory, target) {
     replies.push(JSON.parse(bytes.subarray(0, size).toString('utf8')));
     output = bytes.subarray(size).toString('utf8');
   }
+  // The server answers definition probes with the target file as a canonical
+  // bare path, but the exact shape differs per platform: Linux "/home/...",
+  // Windows "/D:/..." (a leading slash before the drive letter, observed in
+  // nightly run 46345021185 job 141608911304), and a file:// URI if the
+  // canonicalization ever changes. Normalize both sides: strip the scheme,
+  // unify slashes, drop the leading slash before a drive letter, and compare
+  // case-insensitively when a drive letter is present (Windows path
+  // semantics); Linux paths stay case-sensitive.
+  const normalizeUri = uri => {
+    let value = String(uri);
+    if (value.startsWith('file://')) { value = new URL(value).pathname; }
+    value = value.replaceAll('\\', '/');
+    if (/^\/[A-Za-z]:\//.test(value)) { value = value.slice(1); }
+    return /^[A-Za-z]:\//.test(value) ? value.toLowerCase() : value;
+  };
   if (!replies.some(reply => reply.id === 1 && reply.result?.capabilities)
       || !replies.some(reply => reply.id === 2 && reply.result === null)
-      // The server canonicalizes Windows drive paths to forward slashes;
-      // compare in that normal form on every platform.
       || !replies.some(reply => reply.id === 3
-        && reply.result?.uri === probed.replaceAll('\\', '/')
+        && typeof reply.result?.uri === 'string'
+        && normalizeUri(reply.result.uri) === normalizeUri(probed)
         && reply.result?.range?.start?.line === declarationLine)
       || replies.some(reply => reply.error)) {
     throw new Error(`LSP lifecycle smoke failed: ${server.stdout}\n${server.stderr}`);
