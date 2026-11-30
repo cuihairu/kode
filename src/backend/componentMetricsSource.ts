@@ -1,0 +1,276 @@
+/**
+ * Shared component metrics data face (MEMMON-002): one pipeline for every
+ * metrics consumer — machine UDP discovery supplies the process vitals the
+ * engine already samples (cpu / usedmem / extradata), watcher TCP queries
+ * supplement the per-component detail counters. Server Monitoring and the
+ * Memory Monitor panel both subscribe here; there is no second sampling
+ * path (the old telnet exec sampler was Linux-only and died on Windows).
+ *
+ * Units (engine ground truth, kbe/src/lib/server/components.cpp:741 and
+ * lib/helper/sys_info.cpp getMemUsedByPID):
+ * - usedmem  = resident set in BYTES (Linux stat rss * page size, Windows
+ *   WorkingSetSize, Apple pti_resident_size);
+ * - mem      = usedmem / totalmem * 100 (percent of total system RAM);
+ * - extradata  = entity count for cellapp/baseapp;
+ * - extradata1 = client connection count for baseapp.
+ */
+
+import {
+  discoverLocalComponents,
+  KBEngineComponentInfo,
+  MachineDiscoveryOptions,
+  queryWatcherPath
+} from './kbengineProtocol';
+
+/** Component type codes that carry monitorable vitals (Server Monitoring set). */
+export const MONITORABLE_COMPONENT_TYPES = [1, 2, 3, 4, 5, 6, 10, 11, 13];
+
+export type WatcherValueMap = Record<string, string | number | boolean>;
+
+export interface ObjectPoolCounter {
+  type: string;
+  /** Pooled object count (watcher `size`). */
+  size: number;
+  /** Pool memory footprint in bytes (watcher `memory`), 0 when absent. */
+  memoryBytes: number;
+}
+
+export interface ComponentSample {
+  /** Discovery fullName (cellapp/baseapp append groupOrder to dedup instances). */
+  component: string;
+  /** Raw component type code (5=cellapp, 6=baseapp, ...). */
+  componentType: number;
+  /** Component type name ("cellapp"); button labels number same-named #2/#3. */
+  componentTypeName: string;
+  componentID: number;
+  pid: number;
+  internalAddress: string;
+  cpu: number;
+  /** Resident memory in KB (from the machine usedmem bytes field). */
+  rssKb: number;
+  /** Percent of total system RAM (machine mem field, engine-computed). */
+  memPercent: number;
+  load: number;
+  entityCount: number;
+  connections: number;
+  uptime: number;
+  messagesPerSecond: number;
+  /** Witness + EntityRef pool counters; only cellapp exposes them. */
+  objectPools: ObjectPoolCounter[];
+  /** False when the watcher never answered: pools must not be invented. */
+  poolsAvailable: boolean;
+  /** True when root/stats watcher queries returned anything. */
+  watcherResponded: boolean;
+  /** Raw watcher maps (presentation layers build their own detail rows). */
+  rootValues: WatcherValueMap;
+  statsValues: WatcherValueMap;
+  witnessPoolValues: WatcherValueMap;
+  entityRefPoolValues: WatcherValueMap;
+  /** The discovery record (uid / globalOrder / groupOrder for detail rows). */
+  info: KBEngineComponentInfo;
+}
+
+export interface ComponentScan {
+  samples: ComponentSample[];
+  /** Monitorable component count before any consumer-side filtering. */
+  discoveredCount: number;
+}
+
+export function toSafeNumber(value: bigint): number {
+  return value > BigInt(Number.MAX_SAFE_INTEGER)
+    ? Number.MAX_SAFE_INTEGER
+    : Number(value);
+}
+
+export function resolveWatcherNumber(value: string | number | boolean | undefined): number | undefined {
+  if (typeof value === 'number') {
+    return value;
+  }
+  if (typeof value === 'boolean') {
+    return value ? 1 : 0;
+  }
+  if (typeof value === 'string' && value.length > 0) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+async function queryWatcherValues(
+  component: KBEngineComponentInfo,
+  path: string
+): Promise<{ values: WatcherValueMap; responded: boolean }> {
+  try {
+    const responses = await queryWatcherPath(component, path);
+    const valuesMessage = responses.find(response => response.type === 0);
+    return {
+      values: valuesMessage?.values || {},
+      responded: responses.length > 0
+    };
+  } catch {
+    return {
+      values: {},
+      responded: false
+    };
+  }
+}
+
+/** One machine discovery + watcher pass; throws when discovery itself fails. */
+export async function collectComponentScan(
+  options: MachineDiscoveryOptions = {}
+): Promise<ComponentScan> {
+  const components = await discoverLocalComponents(options);
+  const monitorable = components.filter(component =>
+    MONITORABLE_COMPONENT_TYPES.includes(component.componentType)
+  );
+  const samples = await Promise.all(monitorable.map(component => collectComponentSample(component)));
+  samples.sort((left, right) => left.component.localeCompare(right.component));
+  return { samples, discoveredCount: monitorable.length };
+}
+
+export async function collectComponentSample(
+  component: KBEngineComponentInfo
+): Promise<ComponentSample> {
+  const [rootResult, statsResult, witnessPoolResult, entityRefPoolResult] = await Promise.all([
+    queryWatcherValues(component, ''),
+    queryWatcherValues(component, 'stats'),
+    component.componentType === 5
+      ? queryWatcherValues(component, 'objectPools/Witness')
+      : Promise.resolve({ values: {}, responded: false }),
+    component.componentType === 5
+      ? queryWatcherValues(component, 'objectPools/EntityRef')
+      : Promise.resolve({ values: {}, responded: false })
+  ]);
+  const rootValues = rootResult.values;
+  const statsValues = statsResult.values;
+  const witnessPoolValues = witnessPoolResult.values;
+  const entityRefPoolValues = entityRefPoolResult.values;
+
+  const uptime = resolveWatcherNumber(statsValues.runningTime) ?? 0;
+  const messagesPerSecond = component.componentType === 10
+    ? resolveWatcherNumber(statsValues.secsNumlogs) ?? 0
+    : resolveWatcherNumber(statsValues.messagesPerSecond) ?? 0;
+  const witnessSize = resolveWatcherNumber(witnessPoolValues.size) ?? 0;
+  const entityRefSize = resolveWatcherNumber(entityRefPoolValues.size) ?? 0;
+  const poolsAvailable = witnessPoolResult.responded || entityRefPoolResult.responded;
+
+  return {
+    component: component.fullName,
+    componentType: component.componentType,
+    componentTypeName: component.componentName,
+    componentID: toSafeNumber(component.componentID),
+    pid: component.pid,
+    internalAddress: `${component.intaddr}:${component.intport}`,
+    cpu: component.cpu,
+    rssKb: Math.round(component.usedmem / 1024),
+    memPercent: component.mem,
+    load: resolveWatcherNumber(rootValues.load) ?? 0,
+    entityCount: component.componentType === 5 || component.componentType === 6
+      ? toSafeNumber(component.extradata)
+      : 0,
+    connections: component.componentType === 6
+      ? toSafeNumber(component.extradata1)
+      : 0,
+    uptime,
+    messagesPerSecond,
+    objectPools: [
+      { type: 'Witness', size: witnessSize, memoryBytes: resolveWatcherNumber(witnessPoolValues.memory) ?? 0 },
+      { type: 'EntityRef', size: entityRefSize, memoryBytes: resolveWatcherNumber(entityRefPoolValues.memory) ?? 0 }
+    ],
+    poolsAvailable,
+    watcherResponded: rootResult.responded || statsResult.responded,
+    rootValues,
+    statsValues,
+    witnessPoolValues,
+    entityRefPoolValues,
+    info: component
+  };
+}
+
+export type SampleListener = (scan: ComponentScan) => void;
+export type ScanErrorListener = (error: Error) => void;
+
+/**
+ * Periodic scan pump over the shared face. `subscribe` polls collectComponentScan
+ * on a fixed period and fans the scan out to every listener; discovery errors
+ * go to the optional error listener (an empty scan is data, not an error).
+ */
+export class ComponentMetricsSource {
+  private timer: NodeJS.Timeout | null = null;
+  private inFlight = false;
+  private readonly listeners = new Set<SampleListener>();
+  private readonly errorListeners = new Set<ScanErrorListener>();
+
+  constructor(private readonly options: MachineDiscoveryOptions = {}) {}
+
+  subscribe(periodMs: number, onSamples: SampleListener, onError?: ScanErrorListener): () => void {
+    const offScan = this.addScanListener(onSamples);
+    const offError = onError ? this.addErrorListener(onError) : null;
+    if (this.timer === null) {
+      this.timer = setInterval(() => {
+        void this.refreshOnce();
+      }, periodMs);
+      void this.refreshOnce();
+    }
+    return () => {
+      offScan();
+      offError?.();
+      if (this.listeners.size === 0 && this.timer !== null) {
+        clearInterval(this.timer);
+        this.timer = null;
+      }
+    };
+  }
+
+  /** Register a scan listener without starting the polling timer (beat-driven consumers). */
+  addScanListener(listener: SampleListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /** Register a discovery-error listener without starting the polling timer. */
+  addErrorListener(listener: ScanErrorListener): () => void {
+    this.errorListeners.add(listener);
+    return () => {
+      this.errorListeners.delete(listener);
+    };
+  }
+
+  /** One scan on demand; returns null while a scan is already in flight. */
+  async refreshOnce(): Promise<ComponentScan | null> {
+    if (this.inFlight) {
+      return null;
+    }
+    this.inFlight = true;
+    try {
+      const scan = await collectComponentScan(this.options);
+      for (const listener of [...this.listeners]) {
+        listener(scan);
+      }
+      return scan;
+    } catch (error) {
+      const normalized = error instanceof Error ? error : new Error(String(error));
+      for (const listener of [...this.errorListeners]) {
+        listener(normalized);
+      }
+      return null;
+    } finally {
+      this.inFlight = false;
+    }
+  }
+
+  isPolling(): boolean {
+    return this.timer !== null;
+  }
+
+  dispose(): void {
+    if (this.timer !== null) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+    this.listeners.clear();
+    this.errorListeners.clear();
+  }
+}

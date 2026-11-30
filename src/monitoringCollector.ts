@@ -1,9 +1,11 @@
 import * as vscode from 'vscode';
 import {
-  discoverLocalComponents,
+  collectComponentScan,
+  ComponentSample
+} from './backend/componentMetricsSource';
+import {
   KBEngineComponentInfo,
-  MachineDiscoveryOptions,
-  queryWatcherPath
+  MachineDiscoveryOptions
 } from './backend/kbengineProtocol';
 
 export interface ComponentMetrics {
@@ -188,12 +190,11 @@ export class MonitoringCollector {
 
     try {
       const diagnostics: MonitoringDiagnostic[] = [];
-      const components = await discoverLocalComponents(this.discoveryOptions);
-      const monitorable = components.filter(component =>
-        [1, 2, 3, 4, 5, 6, 10, 11, 13].includes(component.componentType)
-      );
+      // Shared data face (MEMMON-002): machine discovery + watcher in one
+      // pipeline, the Memory Monitor panel consumes the same scans.
+      const scan = await collectComponentScan(this.discoveryOptions);
 
-      if (monitorable.length === 0) {
+      if (scan.samples.length === 0) {
         this.metrics.length = 0;
         this.diagnostics = [
           {
@@ -213,14 +214,13 @@ export class MonitoringCollector {
         timestamp: new Date(),
         severity: 'info',
         source: 'machine',
-        message: `machine discovery 返回 ${monitorable.length} 个可监控组件。`
+        message: `machine discovery 返回 ${scan.discoveredCount} 个可监控组件。`
       });
 
-      const nextMetrics = await Promise.all(
-        monitorable.map(component => this.collectComponentMetrics(component, diagnostics))
+      const nextMetrics = scan.samples.map(sample =>
+        this.toComponentMetrics(sample, diagnostics)
       );
 
-      nextMetrics.sort((left, right) => left.component.localeCompare(right.component));
       this.metrics.splice(0, this.metrics.length, ...nextMetrics);
       this.diagnostics = diagnostics;
 
@@ -257,43 +257,17 @@ export class MonitoringCollector {
     }
   }
 
-  private async collectComponentMetrics(
-    component: KBEngineComponentInfo,
+  /** Presentation mapping: shared sample -> Server Monitoring metric row. */
+  private toComponentMetrics(
+    sample: ComponentSample,
     diagnostics: MonitoringDiagnostic[]
-  ): Promise<ComponentMetrics> {
-    const [rootResult, statsResult, witnessPoolResult, entityRefPoolResult] = await Promise.all([
-      this.queryWatcherValues(component, ''),
-      this.queryWatcherValues(component, 'stats'),
-      component.componentType === 5
-        ? this.queryWatcherValues(component, 'objectPools/Witness')
-        : Promise.resolve({ values: {}, responded: false }),
-      component.componentType === 5
-        ? this.queryWatcherValues(component, 'objectPools/EntityRef')
-        : Promise.resolve({ values: {}, responded: false })
-    ]);
-    const rootValues = rootResult.values;
-    const statsValues = statsResult.values;
-    const witnessPoolValues = witnessPoolResult.values;
-    const entityRefPoolValues = entityRefPoolResult.values;
-
-    const componentName = component.fullName;
-    const entityCount = this.resolveEntityCount(component, rootValues);
-    const connections = this.resolveConnections(component, rootValues);
-    const uptime = this.resolveNumber(statsValues.runningTime) ?? 0;
-    const messagesPerSecond = this.resolveMessagesPerSecond(component, statsValues);
-    const load = this.resolveNumber(rootValues.load) ?? 0;
-    const objectPoolMemory = this.resolveObjectPoolMemory(witnessPoolValues, entityRefPoolValues);
-    const objectPoolSize = this.resolveObjectPoolSize(witnessPoolValues, entityRefPoolValues);
-    const watcherResponded = rootResult.responded || statsResult.responded;
-    const status = watcherResponded ? 'watcher 已响应' : '仅 machine 可见，watcher 无返回';
-    const statusLevel = watcherResponded ? 'info' : 'warning';
-
-    if (!watcherResponded) {
+  ): ComponentMetrics {
+    if (!sample.watcherResponded) {
       diagnostics.push({
         timestamp: new Date(),
         severity: 'warning',
         source: 'watcher',
-        component: componentName,
+        component: sample.component,
         message: 'TCP 连接已发现组件，但 root/stats watcher 查询没有返回值。'
       });
     } else {
@@ -301,56 +275,43 @@ export class MonitoringCollector {
         timestamp: new Date(),
         severity: 'info',
         source: 'watcher',
-        component: componentName,
-        message: `watcher 已返回 root=${Object.keys(rootValues).length} 项, stats=${Object.keys(statsValues).length} 项。`
+        component: sample.component,
+        message: `watcher 已返回 root=${Object.keys(sample.rootValues).length} 项, stats=${Object.keys(sample.statsValues).length} 项。`
       });
     }
 
     return {
-      component: componentName,
-      componentID: this.toSafeNumber(component.componentID),
-      componentType: component.componentName,
-      pid: component.pid,
-      internalAddress: `${component.intaddr}:${component.intport}`,
-      cpuUsage: component.cpu,
-      memoryUsage: component.mem,
-      load,
-      connections,
-      entityCount,
-      messagesPerSecond,
-      objectPoolMemory,
-      objectPoolSize,
-      uptime,
-      status,
-      statusLevel,
+      component: sample.component,
+      componentID: sample.componentID,
+      componentType: sample.componentTypeName,
+      pid: sample.pid,
+      internalAddress: sample.internalAddress,
+      cpuUsage: sample.cpu,
+      memoryUsage: sample.memPercent,
+      load: sample.load,
+      connections: sample.connections,
+      entityCount: sample.entityCount,
+      messagesPerSecond: sample.messagesPerSecond,
+      objectPoolMemory: this.resolveObjectPoolMemory(
+        sample.witnessPoolValues,
+        sample.entityRefPoolValues
+      ),
+      objectPoolSize: this.resolveObjectPoolSize(
+        sample.witnessPoolValues,
+        sample.entityRefPoolValues
+      ),
+      uptime: sample.uptime,
+      status: sample.watcherResponded ? 'watcher 已响应' : '仅 machine 可见，watcher 无返回',
+      statusLevel: sample.watcherResponded ? 'info' : 'warning',
       details: this.buildDetails(
-        component,
-        rootValues,
-        statsValues,
-        witnessPoolValues,
-        entityRefPoolValues
+        sample.info,
+        sample.rootValues,
+        sample.statsValues,
+        sample.witnessPoolValues,
+        sample.entityRefPoolValues
       ),
       lastUpdate: new Date()
     };
-  }
-
-  private async queryWatcherValues(
-    component: KBEngineComponentInfo,
-    path: string
-  ): Promise<{ values: WatcherValueMap; responded: boolean }> {
-    try {
-      const responses = await queryWatcherPath(component, path);
-      const valuesMessage = responses.find(response => response.type === 0);
-      return {
-        values: valuesMessage?.values || {},
-        responded: responses.length > 0
-      };
-    } catch {
-      return {
-        values: {},
-        responded: false
-      };
-    }
   }
 
   private buildDetails(
@@ -431,41 +392,6 @@ export class MonitoringCollector {
       (this.resolveNumber(witnessPoolValues.size) ?? 0) +
       (this.resolveNumber(entityRefPoolValues.size) ?? 0)
     );
-  }
-
-  private resolveEntityCount(
-    component: KBEngineComponentInfo,
-    rootValues: WatcherValueMap
-  ): number {
-    if (component.componentType === 5 || component.componentType === 6) {
-      return this.toSafeNumber(component.extradata);
-    }
-
-    void rootValues;
-    return 0;
-  }
-
-  private resolveConnections(
-    component: KBEngineComponentInfo,
-    rootValues: WatcherValueMap
-  ): number {
-    if (component.componentType === 6) {
-      return this.toSafeNumber(component.extradata1);
-    }
-
-    void rootValues;
-    return 0;
-  }
-
-  private resolveMessagesPerSecond(
-    component: KBEngineComponentInfo,
-    statsValues: WatcherValueMap
-  ): number {
-    if (component.componentType === 10) {
-      return this.resolveNumber(statsValues.secsNumlogs) ?? 0;
-    }
-
-    return this.resolveNumber(statsValues.messagesPerSecond) ?? 0;
   }
 
   private resolveNumber(value: string | number | boolean | undefined): number | undefined {
