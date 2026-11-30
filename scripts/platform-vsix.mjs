@@ -34,6 +34,10 @@ export function smokeBinaries(directory, target) {
   // nightlies. The process-topology fixture is stable data, and both ends are
   // located at runtime so edits to it cannot rot the probe either.
   const probed = path.resolve('tests/fixtures/process-topology/ws/scripts/entity_defs/Avatar.def');
+  // The server reports the URI path form: POSIX absolute paths stay
+  // as-is, Windows drive paths gain a leading slash (file:///D:/... ->
+  // /D:/...); normalize the probed path into that form for comparison.
+  const probedUriPath = probed.replaceAll('\\', '/').replace(/^([A-Za-z]:)/, '/$1');
   const probedText = fs.readFileSync(probed, 'utf8');
   const probedLines = probedText.split('\n');
   const usageLine = probedLines.findIndex(line => /<DetailLevel>\s*MEDIUM\s*<\/DetailLevel>/.test(line));

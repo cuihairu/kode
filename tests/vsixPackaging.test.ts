@@ -54,4 +54,12 @@ describe('VSIX worker 产物结构守卫(IDE-REL-003)', () => {
     const lines = readRepoFile(path.join('scripts', 'vsix-staging.mjs')).split('\n').map(line => line.trim());
     expect(lines.some(line => line.includes("'typings'"))).toBe(true);
   });
+
+  it('LSP smoke:definition 回包按服务器 URI path 形态比对(win32 盘符带前导斜杠)', () => {
+    // 2026-11-30 nightly win32 双腿红:服务器回 uri=/D:/a/...(URI path),
+    // 期望值若仍是裸 D:/... 则 smoke 恒红;守卫锁死前导斜杠归一化。
+    const source = readRepoFile(path.join('scripts', 'platform-vsix.mjs'));
+    expect(source).toContain("replace(/^([A-Za-z]:)/, '/$1')");
+    expect(source).toContain('reply.result?.uri === probedUriPath');
+  });
 });

@@ -44,8 +44,8 @@ describe('DEMO-GAME-002 怪物 AI(夹具内容契约)', () => {
     // 到点/失败回调清 moving(entity.cpp:2948/2966 回调)
     expect(src).toMatch(/def\s+onMoveOver\(/);
     expect(src).toMatch(/def\s+onMoveFailure\(/);
-    // 状态迁移与出手都走 evidenceLog 落文件锚
-    expect(src).toMatch(/def\s+_setState[\s\S]*evidenceLog\(msg\)/);
+    // 状态迁移与出手都走 INFO_MSG 引擎日志(AI 决策/伤害链指纹)
+    expect(src).toMatch(/def\s+_setState[\s\S]*INFO_MSG\(msg\)/);
     expect(src).toMatch(/ATTACK hit Avatar/);
     expect(src).toMatch(/def\s+onDamaged\(/);
   });
@@ -56,7 +56,7 @@ describe('DEMO-GAME-002 怪物 AI(夹具内容契约)', () => {
     expect(def).toMatch(/<receiveDamage>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/receiveDamage>/);
     const cell = read('scripts', 'cell', 'Avatar.py');
     expect(cell).toMatch(/def\s+receiveDamage\(self,\s*damage,\s*attackerId\)/);
-    expect(cell).toMatch(/receiveDamage[\s\S]*evidenceLog\(msg\)/);
+    expect(cell).toMatch(/receiveDamage[\s\S]*INFO_MSG\(msg\)/);
     // Monster.def onDamaged 反击入口
     const mdef = read('scripts', 'entity_defs', 'Monster.def');
     expect(mdef).toMatch(/<onDamaged>\s*<Arg>\s*UINT32\s*<\/Arg>\s*<\/onDamaged>/);

@@ -171,6 +171,14 @@ class Avatar(object):
 		opened / stored / taken receipts and honest DENY reasons."""
 		print(f"Avatar.onContainerResult: op={op} tier={tier} ok={ok} reason={reason}")
 
+	def onActivityAnnouncement(self, activityId, text):
+		"""Activity banner relay (DEMO-GAME-040, ActivityGoer.def)."""
+		print(f"Avatar.onActivityAnnouncement: id={activityId} {text}")
+
+	def onActivityReward(self, activityId, gold):
+		"""Activity close-time reward receipt (DEMO-GAME-040)."""
+		print(f"Avatar.onActivityReward: id={activityId} gold={gold}")
+
 	def onSeizeResult(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs

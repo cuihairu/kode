@@ -65,7 +65,7 @@ describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
     expect(monster).toMatch(/self\.onDamaged\(attackerId\)/);
     expect(monster).toMatch(/Avatar\.receiveDamage\(self,\s*damage,\s*attackerId\)/);
     expect(monster).toMatch(/killer\.bag\.gold\s*\+=\s*DEMO_GOLD_PER_KILL/);
-    expect(monster).toMatch(/killer\.base\.cellAddExperience\(DEMO_XP_PER_KILL\)/);
+    expect(monster).toMatch(/killer\.base\.cellAddExperience\(DEMO_XP_PER_KILL(?:\s*\*\s*exp_mult)?\)/);
     expect(monster).toMatch(/self\.destroy\(\)/);
   });
 

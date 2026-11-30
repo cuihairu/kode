@@ -368,4 +368,24 @@
 		<of> MERC_INFO </of>
 	</MERCS>
 
+	<!-- Activity participant ledger row (DEMO-GAME-040): dbid of the
+	     avatar that joined while the window was live; ARRAY lands the
+	     tbl_Activity_participants child table. -->
+	<ACTIVITY_MEMBER>
+		FIXED_DICT
+		<Properties>
+			<dbid>
+				<Type> UINT64 </Type>
+			</dbid>
+			<name>
+				<Type> STRING </Type>
+			</name>
+		</Properties>
+	</ACTIVITY_MEMBER>
+
+	<ACTIVITY_MEMBERS>
+		ARRAY
+		<of> ACTIVITY_MEMBER </of>
+	</ACTIVITY_MEMBERS>
+
 </root>

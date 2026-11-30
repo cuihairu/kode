@@ -34,6 +34,7 @@
 		<interface> FormationCaster </interface>
 		<interface> MailUser </interface>
 		<interface> ContainerKeeper </interface>
+		<interface> ActivityGoer </interface>
 	</Interfaces>
 
 	<Properties>
