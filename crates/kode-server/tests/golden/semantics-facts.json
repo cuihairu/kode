@@ -1,5 +1,5 @@
 {
-  "corpusCount": 132,
+  "corpusCount": 133,
   "doclass": [
     {
       "class": "other",
@@ -228,6 +228,10 @@
     {
       "class": "other",
       "path": "scripts/common/quests.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/common/skills.py"
     },
     {
       "class": "other",
@@ -607,8 +611,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 2528,
-          "class_line": 51,
+          "class_end_line": 2690,
+          "class_line": 55,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -616,8 +620,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 478,
-          "class_line": 10,
+          "class_end_line": 595,
+          "class_line": 11,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
         },
@@ -1444,6 +1448,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/common/skills.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/common/training/__init__.py",
       "reason": "not-script-layout"
     },
@@ -1841,6 +1849,11 @@
       "name": "quests",
       "owner": "unknown",
       "path": "scripts/common/quests.py"
+    },
+    {
+      "name": "skills",
+      "owner": "unknown",
+      "path": "scripts/common/skills.py"
     },
     {
       "name": "__init__",

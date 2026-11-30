@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 31,
-  "symbolCount": 301,
-  "probeCount": 366,
-  "hitCount": 1806,
-  "universeCount": 598,
+  "symbolCount": 307,
+  "probeCount": 372,
+  "hitCount": 1842,
+  "universeCount": 610,
   "probes": [
     {
       "prefix": "",
@@ -163,6 +163,15 @@
           "line": 10
         },
         {
+          "symbolName": "applyPassiveSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 154
+        },
+        {
           "symbolName": "arenaState",
           "kind": "property",
           "section": null,
@@ -208,13 +217,22 @@
           "line": 36
         },
         {
+          "symbolName": "castSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 149
+        },
+        {
           "symbolName": "cellAddExperience",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 81
+          "line": 89
         },
         {
           "symbolName": "containerBar",
@@ -415,6 +433,15 @@
           "line": 79
         },
         {
+          "symbolName": "mana",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 38
+        },
+        {
           "symbolName": "mercList",
           "kind": "property",
           "section": null,
@@ -457,7 +484,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 84
+          "line": 92
         },
         {
           "symbolName": "onBagItemsTaken",
@@ -601,7 +628,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 58
+          "line": 66
         },
         {
           "symbolName": "onItemGained",
@@ -619,7 +646,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 61
+          "line": 69
         },
         {
           "symbolName": "onMailHeader",
@@ -664,7 +691,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 64
+          "line": 72
         },
         {
           "symbolName": "onMove",
@@ -799,7 +826,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 86
+          "line": 94
         },
         {
           "symbolName": "onRankedMatchFound",
@@ -808,7 +835,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 71
+          "line": 79
         },
         {
           "symbolName": "onRealmUp",
@@ -854,6 +881,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 98
+        },
+        {
+          "symbolName": "onSkillEvent",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 118
         },
         {
           "symbolName": "onSlotsChanged",
@@ -1015,7 +1051,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 49
+          "line": 57
         },
         {
           "symbolName": "realm",
@@ -1033,7 +1069,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 110
+          "line": 138
         },
         {
           "symbolName": "reincarnations",
@@ -1105,7 +1141,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 114
+          "line": 142
         },
         {
           "symbolName": "reqBuyGoods",
@@ -1132,7 +1168,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 77
+          "line": 85
         },
         {
           "symbolName": "reqChatMessage",
@@ -1357,7 +1393,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 107
+          "line": 135
         },
         {
           "symbolName": "reqHireMerc",
@@ -1375,7 +1411,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 94
+          "line": 102
         },
         {
           "symbolName": "reqJoinSect",
@@ -1396,13 +1432,22 @@
           "line": 55
         },
         {
+          "symbolName": "reqLearnSkill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 110
+        },
+        {
           "symbolName": "reqLeaveRankedQueue",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 97
+          "line": 105
         },
         {
           "symbolName": "reqLeaveSect",
@@ -1537,7 +1582,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 105
+          "line": 133
         },
         {
           "symbolName": "reqRecallPet",
@@ -1682,6 +1727,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 50
+        },
+        {
+          "symbolName": "reqSkillDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 125
         },
         {
           "symbolName": "reqSocketGem",
@@ -1861,7 +1915,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 103
+          "line": 131
         },
         {
           "symbolName": "rides",
@@ -1924,7 +1978,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "slots",
@@ -2059,7 +2113,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "value",
@@ -2494,6 +2548,15 @@
           "line": 10
         },
         {
+          "symbolName": "applyPassiveSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 154
+        },
+        {
           "symbolName": "arenaState",
           "kind": "property",
           "section": null,
@@ -2539,13 +2602,22 @@
           "line": 36
         },
         {
+          "symbolName": "castSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 149
+        },
+        {
           "symbolName": "cellAddExperience",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 81
+          "line": 89
         },
         {
           "symbolName": "containerBar",
@@ -2755,6 +2827,15 @@
           "line": 79
         },
         {
+          "symbolName": "mana",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 38
+        },
+        {
           "symbolName": "mercList",
           "kind": "property",
           "section": null,
@@ -2806,7 +2887,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 84
+          "line": 92
         },
         {
           "symbolName": "onBagItemsTaken",
@@ -2959,7 +3040,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 58
+          "line": 66
         },
         {
           "symbolName": "onItemGained",
@@ -2977,7 +3058,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 61
+          "line": 69
         },
         {
           "symbolName": "onMailHeader",
@@ -3022,7 +3103,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 64
+          "line": 72
         },
         {
           "symbolName": "onMove",
@@ -3157,7 +3238,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 86
+          "line": 94
         },
         {
           "symbolName": "onRankedMatchFound",
@@ -3166,7 +3247,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 71
+          "line": 79
         },
         {
           "symbolName": "onRealmUp",
@@ -3212,6 +3293,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 98
+        },
+        {
+          "symbolName": "onSkillEvent",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 118
         },
         {
           "symbolName": "onSlotsChanged",
@@ -3382,7 +3472,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 49
+          "line": 57
         },
         {
           "symbolName": "realm",
@@ -3400,7 +3490,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 110
+          "line": 138
         },
         {
           "symbolName": "reincarnations",
@@ -3472,7 +3562,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 114
+          "line": 142
         },
         {
           "symbolName": "reqBuyGoods",
@@ -3499,7 +3589,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 77
+          "line": 85
         },
         {
           "symbolName": "reqChatMessage",
@@ -3724,7 +3814,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 107
+          "line": 135
         },
         {
           "symbolName": "reqHireMerc",
@@ -3742,7 +3832,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 94
+          "line": 102
         },
         {
           "symbolName": "reqJoinSect",
@@ -3763,13 +3853,22 @@
           "line": 55
         },
         {
+          "symbolName": "reqLearnSkill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 110
+        },
+        {
           "symbolName": "reqLeaveRankedQueue",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 97
+          "line": 105
         },
         {
           "symbolName": "reqLeaveSect",
@@ -3904,7 +4003,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 105
+          "line": 133
         },
         {
           "symbolName": "reqRecallPet",
@@ -4049,6 +4148,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 50
+        },
+        {
+          "symbolName": "reqSkillDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 125
         },
         {
           "symbolName": "reqSocketGem",
@@ -4228,7 +4336,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 103
+          "line": 131
         },
         {
           "symbolName": "rides",
@@ -4291,7 +4399,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "slots",
@@ -4426,7 +4534,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "value",
@@ -5709,6 +5817,15 @@
           "line": 10
         },
         {
+          "symbolName": "applyPassiveSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 154
+        },
+        {
           "symbolName": "appearance",
           "kind": "property",
           "section": null,
@@ -5716,6 +5833,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
           "line": 10
+        },
+        {
+          "symbolName": "applyPassiveSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 154
         }
       ]
     },
@@ -5739,6 +5865,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
           "line": 10
+        }
+      ]
+    },
+    {
+      "prefix": "applyPassiveSkill",
+      "hits": [
+        {
+          "symbolName": "applyPassiveSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 154
+        },
+        {
+          "symbolName": "applyPassiveSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 154
         }
       ]
     },
@@ -6201,6 +6350,24 @@
       "prefix": "ca",
       "hits": [
         {
+          "symbolName": "castSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 149
+        },
+        {
+          "symbolName": "castSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 149
+        },
+        {
           "symbolName": "capacity",
           "kind": "property",
           "section": null,
@@ -6271,6 +6438,29 @@
       ]
     },
     {
+      "prefix": "castSkill",
+      "hits": [
+        {
+          "symbolName": "castSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 149
+        },
+        {
+          "symbolName": "castSkill",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 149
+        }
+      ]
+    },
+    {
       "prefix": "category",
       "hits": [
         {
@@ -6294,7 +6484,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 81
+          "line": 89
         },
         {
           "symbolName": "cellAddExperience",
@@ -6303,7 +6493,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 81
+          "line": 89
         }
       ]
     },
@@ -6317,7 +6507,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 81
+          "line": 89
         },
         {
           "symbolName": "cellAddExperience",
@@ -6326,7 +6516,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 81
+          "line": 89
         }
       ]
     },
@@ -8306,6 +8496,15 @@
           "line": 79
         },
         {
+          "symbolName": "mana",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 38
+        },
+        {
           "symbolName": "maxHp",
           "kind": "property",
           "section": null,
@@ -8331,6 +8530,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 79
+        },
+        {
+          "symbolName": "mana",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 38
         },
         {
           "symbolName": "markDelivered",
@@ -8395,6 +8603,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
           "line": 55
+        }
+      ]
+    },
+    {
+      "prefix": "mana",
+      "hits": [
+        {
+          "symbolName": "mana",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 38
+        },
+        {
+          "symbolName": "mana",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 38
         }
       ]
     },
@@ -8742,7 +8973,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 84
+          "line": 92
         },
         {
           "symbolName": "onBagItemsTaken",
@@ -8886,7 +9117,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 58
+          "line": 66
         },
         {
           "symbolName": "onItemGained",
@@ -8904,7 +9135,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 61
+          "line": 69
         },
         {
           "symbolName": "onMailHeader",
@@ -8949,7 +9180,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 64
+          "line": 72
         },
         {
           "symbolName": "onMove",
@@ -9084,7 +9315,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 86
+          "line": 94
         },
         {
           "symbolName": "onRankedMatchFound",
@@ -9093,7 +9324,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 71
+          "line": 79
         },
         {
           "symbolName": "onRealmUp",
@@ -9139,6 +9370,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 98
+        },
+        {
+          "symbolName": "onSkillEvent",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 118
         },
         {
           "symbolName": "onSlotsChanged",
@@ -9264,7 +9504,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 84
+          "line": 92
         },
         {
           "symbolName": "onBagItemsTaken",
@@ -9417,7 +9657,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 58
+          "line": 66
         },
         {
           "symbolName": "onItemGained",
@@ -9435,7 +9675,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 61
+          "line": 69
         },
         {
           "symbolName": "onMailHeader",
@@ -9480,7 +9720,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 64
+          "line": 72
         },
         {
           "symbolName": "onMove",
@@ -9615,7 +9855,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 86
+          "line": 94
         },
         {
           "symbolName": "onRankedMatchFound",
@@ -9624,7 +9864,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 71
+          "line": 79
         },
         {
           "symbolName": "onRealmUp",
@@ -9670,6 +9910,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 98
+        },
+        {
+          "symbolName": "onSkillEvent",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 118
         },
         {
           "symbolName": "onSlotsChanged",
@@ -9918,7 +10167,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 84
+          "line": 92
         },
         {
           "symbolName": "onAvatarDead",
@@ -9927,7 +10176,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 84
+          "line": 92
         }
       ]
     },
@@ -10314,7 +10563,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 58
+          "line": 66
         },
         {
           "symbolName": "onHPChanged",
@@ -10323,7 +10572,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 58
+          "line": 66
         }
       ]
     },
@@ -10374,7 +10623,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 61
+          "line": 69
         },
         {
           "symbolName": "onLevelUp",
@@ -10383,7 +10632,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 61
+          "line": 69
         }
       ]
     },
@@ -10517,7 +10766,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 64
+          "line": 72
         },
         {
           "symbolName": "onMonsterNear",
@@ -10526,7 +10775,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 64
+          "line": 72
         }
       ]
     },
@@ -10953,7 +11202,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 86
+          "line": 94
         },
         {
           "symbolName": "onRadarPush",
@@ -10962,7 +11211,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 86
+          "line": 94
         }
       ]
     },
@@ -10976,7 +11225,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 71
+          "line": 79
         },
         {
           "symbolName": "onRankedMatchFound",
@@ -10985,7 +11234,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 71
+          "line": 79
         }
       ]
     },
@@ -11101,6 +11350,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 98
+        }
+      ]
+    },
+    {
+      "prefix": "onSkillEvent",
+      "hits": [
+        {
+          "symbolName": "onSkillEvent",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 118
+        },
+        {
+          "symbolName": "onSkillEvent",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 118
         }
       ]
     },
@@ -12201,7 +12473,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 49
+          "line": 57
         },
         {
           "symbolName": "race",
@@ -12219,7 +12491,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 49
+          "line": 57
         }
       ]
     },
@@ -12256,7 +12528,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 49
+          "line": 57
         },
         {
           "symbolName": "rankPoints",
@@ -12265,7 +12537,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 49
+          "line": 57
         }
       ]
     },
@@ -12306,7 +12578,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 110
+          "line": 138
         },
         {
           "symbolName": "reincarnations",
@@ -12378,7 +12650,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 114
+          "line": 142
         },
         {
           "symbolName": "reqBuyGoods",
@@ -12405,7 +12677,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 77
+          "line": 85
         },
         {
           "symbolName": "reqChatMessage",
@@ -12630,7 +12902,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 107
+          "line": 135
         },
         {
           "symbolName": "reqHireMerc",
@@ -12648,7 +12920,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 94
+          "line": 102
         },
         {
           "symbolName": "reqJoinSect",
@@ -12669,13 +12941,22 @@
           "line": 55
         },
         {
+          "symbolName": "reqLearnSkill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 110
+        },
+        {
           "symbolName": "reqLeaveRankedQueue",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 97
+          "line": 105
         },
         {
           "symbolName": "reqLeaveSect",
@@ -12810,7 +13091,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 105
+          "line": 133
         },
         {
           "symbolName": "reqRecallPet",
@@ -12955,6 +13236,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 50
+        },
+        {
+          "symbolName": "reqSkillDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 125
         },
         {
           "symbolName": "reqSocketGem",
@@ -13134,7 +13424,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 103
+          "line": 131
         },
         {
           "symbolName": "reqHeal",
@@ -13206,7 +13496,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 110
+          "line": 138
         },
         {
           "symbolName": "reincarnations",
@@ -13278,7 +13568,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 114
+          "line": 142
         },
         {
           "symbolName": "reqBuyGoods",
@@ -13305,7 +13595,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 77
+          "line": 85
         },
         {
           "symbolName": "reqChatMessage",
@@ -13530,7 +13820,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 107
+          "line": 135
         },
         {
           "symbolName": "reqHireMerc",
@@ -13548,7 +13838,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 94
+          "line": 102
         },
         {
           "symbolName": "reqJoinSect",
@@ -13569,13 +13859,22 @@
           "line": 55
         },
         {
+          "symbolName": "reqLearnSkill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 110
+        },
+        {
           "symbolName": "reqLeaveRankedQueue",
           "kind": "method",
           "section": "BaseMethods",
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 97
+          "line": 105
         },
         {
           "symbolName": "reqLeaveSect",
@@ -13710,7 +14009,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 105
+          "line": 133
         },
         {
           "symbolName": "reqRecallPet",
@@ -13855,6 +14154,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 50
+        },
+        {
+          "symbolName": "reqSkillDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 125
         },
         {
           "symbolName": "reqSocketGem",
@@ -14034,7 +14342,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 103
+          "line": 131
         },
         {
           "symbolName": "realm",
@@ -14220,7 +14528,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 110
+          "line": 138
         },
         {
           "symbolName": "receiveDamage",
@@ -14229,7 +14537,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 110
+          "line": 138
         }
       ]
     },
@@ -14432,7 +14740,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 114
+          "line": 142
         },
         {
           "symbolName": "reqAttack",
@@ -14441,7 +14749,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 114
+          "line": 142
         },
         {
           "symbolName": "reqAttack",
@@ -14510,7 +14818,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 77
+          "line": 85
         },
         {
           "symbolName": "reqCastSkill",
@@ -14519,7 +14827,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 77
+          "line": 85
         }
       ]
     },
@@ -15113,7 +15421,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 107
+          "line": 135
         },
         {
           "symbolName": "reqGoto",
@@ -15122,7 +15430,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 107
+          "line": 135
         }
       ]
     },
@@ -15191,7 +15499,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 94
+          "line": 102
         },
         {
           "symbolName": "reqJoinRankedQueue",
@@ -15200,7 +15508,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 94
+          "line": 102
         }
       ]
     },
@@ -15269,6 +15577,29 @@
       ]
     },
     {
+      "prefix": "reqLearnSkill",
+      "hits": [
+        {
+          "symbolName": "reqLearnSkill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 110
+        },
+        {
+          "symbolName": "reqLearnSkill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 110
+        }
+      ]
+    },
+    {
       "prefix": "reqLeaveRankedQueue",
       "hits": [
         {
@@ -15278,7 +15609,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 97
+          "line": 105
         },
         {
           "symbolName": "reqLeaveRankedQueue",
@@ -15287,7 +15618,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 97
+          "line": 105
         }
       ]
     },
@@ -15641,7 +15972,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 105
+          "line": 133
         },
         {
           "symbolName": "reqRadarPing",
@@ -15650,7 +15981,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 105
+          "line": 133
         }
       ]
     },
@@ -16033,6 +16364,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 50
+        }
+      ]
+    },
+    {
+      "prefix": "reqSkillDrill",
+      "hits": [
+        {
+          "symbolName": "reqSkillDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 125
+        },
+        {
+          "symbolName": "reqSkillDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+          "line": 125
         }
       ]
     },
@@ -16483,7 +16837,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 103
+          "line": 131
         },
         {
           "symbolName": "respawn",
@@ -16492,7 +16846,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 103
+          "line": 131
         }
       ]
     },
@@ -16979,7 +17333,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "skillSlots",
@@ -16988,7 +17342,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         }
       ]
     },
@@ -17002,7 +17356,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "skillSlots",
@@ -17011,7 +17365,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         }
       ]
     },
@@ -17588,7 +17942,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "value",
@@ -17705,7 +18059,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "value",
@@ -17863,7 +18217,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "value",
@@ -17980,7 +18334,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-          "line": 38
+          "line": 46
         },
         {
           "symbolName": "value",

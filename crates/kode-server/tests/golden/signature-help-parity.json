@@ -1,9 +1,9 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 103,
-  "probeCount": 347369,
-  "hitCount": 19306,
-  "resolvedCount": 2018,
+  "fileCount": 104,
+  "probeCount": 364766,
+  "hitCount": 20130,
+  "resolvedCount": 2111,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
@@ -160,11 +160,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 98787,
-      "hitCount": 6252,
+      "probeCount": 105125,
+      "hitCount": 6453,
       "entries": [
         {
-          "line": 95,
+          "line": 99,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -241,7 +241,7 @@
           ]
         },
         {
-          "line": 196,
+          "line": 204,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -324,7 +324,7 @@
           ]
         },
         {
-          "line": 338,
+          "line": 346,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -376,7 +376,7 @@
           ]
         },
         {
-          "line": 356,
+          "line": 364,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -428,7 +428,7 @@
           ]
         },
         {
-          "line": 370,
+          "line": 378,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -480,7 +480,7 @@
           ]
         },
         {
-          "line": 602,
+          "line": 610,
           "call": {
             "methodName": "onTaskAccepted",
             "section": "ClientMethods"
@@ -623,7 +623,7 @@
           ]
         },
         {
-          "line": 682,
+          "line": 690,
           "call": {
             "methodName": "cellAddExperience",
             "section": null
@@ -636,7 +636,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 81,
+              "line": 89,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -725,7 +725,7 @@
           ]
         },
         {
-          "line": 684,
+          "line": 692,
           "call": {
             "methodName": "onQuestDeliver",
             "section": "CellMethods"
@@ -964,7 +964,7 @@
           ]
         },
         {
-          "line": 696,
+          "line": 704,
           "call": {
             "methodName": "onTaskDelivered",
             "section": "ClientMethods"
@@ -1310,7 +1310,7 @@
           ]
         },
         {
-          "line": 709,
+          "line": 717,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -1574,7 +1574,7 @@
           ]
         },
         {
-          "line": 719,
+          "line": 727,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -1838,7 +1838,7 @@
           ]
         },
         {
-          "line": 765,
+          "line": 773,
           "call": {
             "methodName": "reqAcceptQuest",
             "section": null
@@ -1960,7 +1960,7 @@
           ]
         },
         {
-          "line": 772,
+          "line": 780,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2072,7 +2072,7 @@
           ]
         },
         {
-          "line": 804,
+          "line": 812,
           "call": {
             "methodName": "onNpcSeen",
             "section": "ClientMethods"
@@ -2160,7 +2160,7 @@
           ]
         },
         {
-          "line": 818,
+          "line": 826,
           "call": {
             "methodName": "onNpcTalk",
             "section": "ClientMethods"
@@ -2248,7 +2248,7 @@
           ]
         },
         {
-          "line": 892,
+          "line": 900,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -2305,7 +2305,7 @@
           ]
         },
         {
-          "line": 896,
+          "line": 904,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -2362,7 +2362,7 @@
           ]
         },
         {
-          "line": 906,
+          "line": 914,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -2535,7 +2535,7 @@
           ]
         },
         {
-          "line": 917,
+          "line": 925,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -2703,7 +2703,7 @@
           ]
         },
         {
-          "line": 922,
+          "line": 930,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2835,7 +2835,7 @@
           ]
         },
         {
-          "line": 954,
+          "line": 962,
           "call": {
             "methodName": "onMailResult",
             "section": "ClientMethods"
@@ -3050,7 +3050,7 @@
           ]
         },
         {
-          "line": 1071,
+          "line": 1079,
           "call": {
             "methodName": "onMailHeader",
             "section": "ClientMethods"
@@ -3241,7 +3241,7 @@
           ]
         },
         {
-          "line": 1076,
+          "line": 1084,
           "call": {
             "methodName": "onMailList",
             "section": "ClientMethods"
@@ -3374,7 +3374,7 @@
           ]
         },
         {
-          "line": 1123,
+          "line": 1131,
           "call": {
             "methodName": "mailGrantItems",
             "section": "CellMethods"
@@ -3482,7 +3482,7 @@
           ]
         },
         {
-          "line": 1216,
+          "line": 1224,
           "call": {
             "methodName": "reqClaimMail",
             "section": null
@@ -3564,7 +3564,7 @@
           ]
         },
         {
-          "line": 1219,
+          "line": 1227,
           "call": {
             "methodName": "reqSendMail",
             "section": null
@@ -3855,7 +3855,7 @@
           ]
         },
         {
-          "line": 1224,
+          "line": 1232,
           "call": {
             "methodName": "reqSendMail",
             "section": null
@@ -4191,7 +4191,7 @@
           ]
         },
         {
-          "line": 1238,
+          "line": 1246,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4221,7 +4221,7 @@
           ]
         },
         {
-          "line": 1247,
+          "line": 1255,
           "call": {
             "methodName": "reqClaimMail",
             "section": null
@@ -4273,7 +4273,7 @@
           ]
         },
         {
-          "line": 1252,
+          "line": 1260,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4303,7 +4303,7 @@
           ]
         },
         {
-          "line": 1256,
+          "line": 1264,
           "call": {
             "methodName": "reqDeleteMail",
             "section": null
@@ -4430,7 +4430,7 @@
           ]
         },
         {
-          "line": 1261,
+          "line": 1269,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4460,7 +4460,7 @@
           ]
         },
         {
-          "line": 1274,
+          "line": 1282,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4490,7 +4490,7 @@
           ]
         },
         {
-          "line": 1377,
+          "line": 1385,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -4620,7 +4620,7 @@
           ]
         },
         {
-          "line": 1388,
+          "line": 1396,
           "call": {
             "methodName": "containerSeedItems",
             "section": "CellMethods"
@@ -4878,7 +4878,7 @@
           ]
         },
         {
-          "line": 1411,
+          "line": 1419,
           "call": {
             "methodName": "onContainerOpened",
             "section": "ClientMethods"
@@ -4913,7 +4913,7 @@
           ]
         },
         {
-          "line": 1436,
+          "line": 1444,
           "call": {
             "methodName": "onContainerOpened",
             "section": "ClientMethods"
@@ -4948,7 +4948,7 @@
           ]
         },
         {
-          "line": 1458,
+          "line": 1466,
           "call": {
             "methodName": "containerTakeFromBag",
             "section": "CellMethods"
@@ -5077,7 +5077,7 @@
           ]
         },
         {
-          "line": 1486,
+          "line": 1494,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -5272,7 +5272,7 @@
           ]
         },
         {
-          "line": 1507,
+          "line": 1515,
           "call": {
             "methodName": "containerGrantItems",
             "section": "CellMethods"
@@ -5416,7 +5416,7 @@
           ]
         },
         {
-          "line": 1536,
+          "line": 1544,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -5606,7 +5606,7 @@
           ]
         },
         {
-          "line": 1614,
+          "line": 1622,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -5795,7 +5795,7 @@
           ]
         },
         {
-          "line": 1632,
+          "line": 1640,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -5979,7 +5979,7 @@
           ]
         },
         {
-          "line": 1638,
+          "line": 1646,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6168,7 +6168,7 @@
           ]
         },
         {
-          "line": 1655,
+          "line": 1663,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -6235,7 +6235,7 @@
           ]
         },
         {
-          "line": 1670,
+          "line": 1678,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6414,7 +6414,7 @@
           ]
         },
         {
-          "line": 1675,
+          "line": 1683,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6588,7 +6588,7 @@
           ]
         },
         {
-          "line": 1681,
+          "line": 1689,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6767,7 +6767,7 @@
           ]
         },
         {
-          "line": 1685,
+          "line": 1693,
           "call": {
             "methodName": "reqContainerTake",
             "section": null
@@ -6861,7 +6861,7 @@
           ]
         },
         {
-          "line": 1689,
+          "line": 1697,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -6923,7 +6923,7 @@
           ]
         },
         {
-          "line": 1706,
+          "line": 1714,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -6985,7 +6985,7 @@
           ]
         },
         {
-          "line": 1854,
+          "line": 1862,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -6998,7 +6998,7 @@
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 61,
+              "line": 69,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -7057,7 +7057,7 @@
           ]
         },
         {
-          "line": 1860,
+          "line": 1868,
           "call": {
             "methodName": "reqArenaEnter",
             "section": null
@@ -7087,7 +7087,7 @@
           ]
         },
         {
-          "line": 1893,
+          "line": 1901,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -7117,7 +7117,7 @@
           ]
         },
         {
-          "line": 1907,
+          "line": 1915,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -7132,7 +7132,7 @@
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 64,
+              "line": 72,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -7231,7 +7231,7 @@
           ]
         },
         {
-          "line": 1917,
+          "line": 1925,
           "call": {
             "methodName": "reqGoto",
             "section": "CellMethods"
@@ -7242,7 +7242,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 107,
+              "line": 135,
               "section": "CellMethods",
               "exposed": true
             }
@@ -7261,7 +7261,7 @@
           ]
         },
         {
-          "line": 1918,
+          "line": 1926,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -7274,7 +7274,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 114,
+              "line": 142,
               "section": "CellMethods",
               "exposed": true
             }
@@ -7343,7 +7343,326 @@
           ]
         },
         {
-          "line": 2196,
+          "line": 1957,
+          "call": {
+            "methodName": "castSkill",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def castSkill(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 149,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 1989,
+          "call": {
+            "methodName": "applyPassiveSkill",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def applyPassiveSkill(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 154,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 2059,
+          "call": {
+            "methodName": "reqLearnSkill",
+            "section": null
+          },
+          "help": {
+            "label": "def reqLearnSkill(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 110,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 2064,
+          "call": {
+            "methodName": "reqCastSkill",
+            "section": null
+          },
+          "help": {
+            "label": "def reqCastSkill(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 85,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 2073,
+          "call": {
+            "methodName": "reqCastSkill",
+            "section": null
+          },
+          "help": {
+            "label": "def reqCastSkill(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 85,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 2078,
+          "call": {
+            "methodName": "reqLearnSkill",
+            "section": null
+          },
+          "help": {
+            "label": "def reqLearnSkill(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 110,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 2090,
+          "call": {
+            "methodName": "reqCastSkill",
+            "section": null
+          },
+          "help": {
+            "label": "def reqCastSkill(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 85,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 2358,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -7536,7 +7855,7 @@
           ]
         },
         {
-          "line": 2225,
+          "line": 2387,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -7663,7 +7982,7 @@
           ]
         },
         {
-          "line": 2245,
+          "line": 2407,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -7968,8 +8287,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Avatar.py",
-      "probeCount": 18234,
-      "hitCount": 265,
+      "probeCount": 18553,
+      "hitCount": 267,
       "entries": [
         {
           "line": 66,
@@ -8015,7 +8334,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 114,
+              "line": 142,
               "section": "CellMethods",
               "exposed": true
             }
@@ -8090,7 +8409,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 107,
+              "line": 135,
               "section": "CellMethods",
               "exposed": true
             }
@@ -8152,7 +8471,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 114,
+              "line": 142,
               "section": "CellMethods",
               "exposed": true
             }
@@ -9423,7 +9742,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 114,
+              "line": 142,
               "section": "CellMethods",
               "exposed": true
             }
@@ -9642,6 +9961,36 @@
               "activeParameter": 0
             }
           ]
+        },
+        {
+          "line": 306,
+          "call": {
+            "methodName": "reqSkillDrill",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def reqSkillDrill(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 125,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
         }
       ]
     },
@@ -9671,11 +10020,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Avatar.py",
-      "probeCount": 19190,
-      "hitCount": 661,
+      "probeCount": 24054,
+      "hitCount": 1185,
       "entries": [
         {
-          "line": 58,
+          "line": 64,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -9689,7 +10038,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 110,
+              "line": 138,
               "section": "CellMethods",
               "exposed": false
             }
@@ -9783,7 +10132,7 @@
           ]
         },
         {
-          "line": 97,
+          "line": 103,
           "call": {
             "methodName": "reqRadarPing",
             "section": null
@@ -9794,7 +10143,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 105,
+              "line": 133,
               "section": "CellMethods",
               "exposed": false
             }
@@ -9813,7 +10162,7 @@
           ]
         },
         {
-          "line": 100,
+          "line": 106,
           "call": {
             "methodName": "reqNpcScan",
             "section": null
@@ -9843,7 +10192,7 @@
           ]
         },
         {
-          "line": 139,
+          "line": 145,
           "call": {
             "methodName": "onRadarPush",
             "section": null
@@ -9858,7 +10207,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 86,
+              "line": 94,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -10082,7 +10431,7 @@
           ]
         },
         {
-          "line": 168,
+          "line": 174,
           "call": {
             "methodName": "onNpcSeen",
             "section": null
@@ -10165,7 +10514,7 @@
           ]
         },
         {
-          "line": 204,
+          "line": 210,
           "call": {
             "methodName": "reqWalkToNpc",
             "section": null
@@ -10222,7 +10571,7 @@
           ]
         },
         {
-          "line": 219,
+          "line": 225,
           "call": {
             "methodName": "reqWalkToNpc",
             "section": null
@@ -10279,7 +10628,7 @@
           ]
         },
         {
-          "line": 252,
+          "line": 258,
           "call": {
             "methodName": "onNpcTalk",
             "section": null
@@ -10367,7 +10716,7 @@
           ]
         },
         {
-          "line": 263,
+          "line": 269,
           "call": {
             "methodName": "onNpcOffer",
             "section": null
@@ -10522,7 +10871,7 @@
           ]
         },
         {
-          "line": 275,
+          "line": 281,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -10640,7 +10989,7 @@
           ]
         },
         {
-          "line": 293,
+          "line": 299,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -10654,7 +11003,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 110,
+              "line": 138,
               "section": "CellMethods",
               "exposed": false
             }
@@ -10743,7 +11092,7 @@
           ]
         },
         {
-          "line": 330,
+          "line": 344,
           "call": {
             "methodName": "onAvatarDead",
             "section": null
@@ -10754,7 +11103,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 84,
+              "line": 92,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -10773,7 +11122,7 @@
           ]
         },
         {
-          "line": 337,
+          "line": 351,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -10788,7 +11137,7 @@
             "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 64,
+              "line": 72,
               "section": "ClientMethods",
               "exposed": false
             }
@@ -10982,7 +11331,7 @@
           ]
         },
         {
-          "line": 347,
+          "line": 361,
           "call": {
             "methodName": "onRadarPush",
             "section": null
@@ -10997,7 +11346,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 86,
+              "line": 94,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -11016,7 +11365,7 @@
           ]
         },
         {
-          "line": 405,
+          "line": 419,
           "call": {
             "methodName": "onMove",
             "section": null
@@ -11099,7 +11448,7 @@
           ]
         },
         {
-          "line": 431,
+          "line": 445,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -11277,7 +11626,7 @@
           ]
         },
         {
-          "line": 435,
+          "line": 449,
           "call": {
             "methodName": "onMailItemsGranted",
             "section": "BaseMethods"
@@ -11349,7 +11698,7 @@
           ]
         },
         {
-          "line": 447,
+          "line": 461,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -11457,7 +11806,7 @@
           ]
         },
         {
-          "line": 452,
+          "line": 466,
           "call": {
             "methodName": "onBagItemsTaken",
             "section": "BaseMethods"
@@ -11566,7 +11915,7 @@
           ]
         },
         {
-          "line": 457,
+          "line": 471,
           "call": {
             "methodName": "onBagItemsTaken",
             "section": "BaseMethods"
@@ -11695,7 +12044,7 @@
           ]
         },
         {
-          "line": 464,
+          "line": 478,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -11793,7 +12142,7 @@
           ]
         },
         {
-          "line": 468,
+          "line": 482,
           "call": {
             "methodName": "onContainerItemsGranted",
             "section": "BaseMethods"
@@ -11922,7 +12271,7 @@
           ]
         },
         {
-          "line": 476,
+          "line": 490,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -12016,6 +12365,366 @@
               "character": 32,
               "activeArgument": 1,
               "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 549,
+          "call": {
+            "methodName": "receiveDamage",
+            "section": null
+          },
+          "help": {
+            "label": "def receiveDamage(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 138,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 36,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 37,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 38,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 39,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 556,
+          "call": {
+            "methodName": "receiveDamage",
+            "section": null
+          },
+          "help": {
+            "label": "def receiveDamage(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 138,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 19,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 28,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 29,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 30,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 596,
+          "call": {
+            "methodName": "onSkillEvent",
+            "section": null
+          },
+          "help": {
+            "label": "def onSkillEvent(self, arg1: int, arg2: int, arg3: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
+              "line": 118,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 27,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 28,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 29,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 30,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 36,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 37,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 38,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 39,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 40,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 41,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 42,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 43,
+              "activeArgument": 2,
+              "activeParameter": 2
             }
           ]
         }
@@ -12141,7 +12850,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 110,
+              "line": 138,
               "section": "CellMethods",
               "exposed": false
             }
@@ -12293,7 +13002,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 81,
+              "line": 89,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -12691,7 +13400,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 103,
+              "line": 131,
               "section": "CellMethods",
               "exposed": false
             }
@@ -12724,7 +13433,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
-              "line": 110,
+              "line": 138,
               "section": "CellMethods",
               "exposed": false
             }
@@ -12992,6 +13701,12 @@
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/quests.py",
       "probeCount": 5504,
       "hitCount": 77,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/skills.py",
+      "probeCount": 5876,
+      "hitCount": 97,
       "entries": []
     },
     {

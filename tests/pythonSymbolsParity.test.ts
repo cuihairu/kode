@@ -127,42 +127,45 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       // 2026-11-29 re-anchor 5: reqNpcScan now relays the catalog KIND
       // (world/hall, not the raw npcKind id) +5 lines; every def after
       // the import and reqNpcScan shifts, dumped fresh again.
-      sym('__init__', 13, 1, 19, [['addTimer', 18, 2]]),
-      sym('onTimer', 20, 1, 37, [['entitiesInRange', 27, 11], ['_attack', 36, 3]]),
-      sym('_attack', 38, 1, 58),
-      sym('reqAttack', 59, 1, 74, [['_attack', 73, 2]]),
-      sym('respawn', 75, 1, 81),
-      sym('onEnterSpace', 82, 1, 100, [['reqRadarPing', 96, 2], ['reqNpcScan', 99, 2]]),
-      sym('reqRadarPing', 101, 1, 142),
-      sym('reqNpcScan', 145, 1, 173),
-      sym('_npcTarget', 174, 1, 180),
-      sym('_npcInRange', 181, 1, 186),
-      sym('reqTalkNpc', 187, 1, 206, [['_npcTarget', 195, 8], ['_npcInRange', 198, 9], ['reqWalkToNpc', 203, 3]]),
-      sym('reqTakeNpcOffer', 207, 1, 221, [['_npcTarget', 214, 8], ['_npcInRange', 217, 9], ['reqWalkToNpc', 218, 3]]),
-      sym('reqWalkToNpc', 222, 1, 241, [['_npcTarget', 229, 8], ['moveToPoint', 233, 2]]),
-      sym('onNpcTalkReply', 242, 1, 252),
-      sym('onNpcOfferReply', 253, 1, 263),
-      sym('onQuestDeliver', 264, 1, 279),
-      sym('useTalismanBlast', 280, 1, 298, [['entitiesInRange', 287, 11]]),
-      sym('receiveDamage', 299, 1, 349),
-      sym('onLeaveSpace', 350, 1, 356),
-      sym('onMove', 357, 1, 366),
-      sym('reqGoto', 367, 1, 387, [['moveToPoint', 383, 2]]),
-      sym('onMoveOver', 388, 1, 394),
-      sym('onMoveFailure', 395, 1, 401),
-      sym('notifyMove', 402, 1, 405, [['onMove', 404, 2]]),
-      sym('reqDaoProposal', 406, 1, 411),
-      sym('reqSeizeBody', 412, 1, 417),
-      sym('reqTradeInvite', 418, 1, 423),
-      // 2026-11-30 re-anchor 6: DEMO-GAME-037 appended the mailGrantItems
-      // cell face at file tail (no other def moved; dumped fresh again).
-      sym('mailGrantItems', 424, 1, 435),
-      // 2026-11-30 re-anchor 7: DEMO-GAME-038 appended the container cell
-      // faces at file tail (take/grant/seed; all calls ride self.bag /
-      // self.base receivers, so no self-calls; dumped fresh again).
-      sym('containerTakeFromBag', 436, 1, 457),
-      sym('containerGrantItems', 458, 1, 468),
-      sym('containerSeedItems', 469, 1, 479)
+      // 2026-11-30 re-anchor 6: DEMO-GAME-039 grew __init__ (+3 skill state
+      // fields), receiveDamage (+6 stone guard / qi mantle blocks, +1 import)
+      // and appended the skill cell faces at file tail (castSkill/
+      // applyPassiveSkill/_skillDeny/_skillRelay); dumped fresh again.
+      sym('__init__', 14, 1, 25, [['addTimer', 24, 2]]),
+      sym('onTimer', 26, 1, 43, [['entitiesInRange', 33, 11], ['_attack', 42, 3]]),
+      sym('_attack', 44, 1, 64),
+      sym('reqAttack', 65, 1, 80, [['_attack', 79, 2]]),
+      sym('respawn', 81, 1, 87),
+      sym('onEnterSpace', 88, 1, 106, [['reqRadarPing', 102, 2], ['reqNpcScan', 105, 2]]),
+      sym('reqRadarPing', 107, 1, 148),
+      sym('reqNpcScan', 151, 1, 179),
+      sym('_npcTarget', 180, 1, 186),
+      sym('_npcInRange', 187, 1, 192),
+      sym('reqTalkNpc', 193, 1, 212, [['_npcTarget', 201, 8], ['_npcInRange', 204, 9], ['reqWalkToNpc', 209, 3]]),
+      sym('reqTakeNpcOffer', 213, 1, 227, [['_npcTarget', 220, 8], ['_npcInRange', 223, 9], ['reqWalkToNpc', 224, 3]]),
+      sym('reqWalkToNpc', 228, 1, 247, [['_npcTarget', 235, 8], ['moveToPoint', 239, 2]]),
+      sym('onNpcTalkReply', 248, 1, 258),
+      sym('onNpcOfferReply', 259, 1, 269),
+      sym('onQuestDeliver', 270, 1, 285),
+      sym('useTalismanBlast', 286, 1, 304, [['entitiesInRange', 293, 11]]),
+      sym('receiveDamage', 305, 1, 363),
+      sym('onLeaveSpace', 364, 1, 370),
+      sym('onMove', 371, 1, 380),
+      sym('reqGoto', 381, 1, 401, [['moveToPoint', 397, 2]]),
+      sym('onMoveOver', 402, 1, 408),
+      sym('onMoveFailure', 409, 1, 415),
+      sym('notifyMove', 416, 1, 419, [['onMove', 418, 2]]),
+      sym('reqDaoProposal', 420, 1, 425),
+      sym('reqSeizeBody', 426, 1, 431),
+      sym('reqTradeInvite', 432, 1, 437),
+      sym('mailGrantItems', 438, 1, 449),
+      sym('containerTakeFromBag', 450, 1, 471),
+      sym('containerGrantItems', 472, 1, 482),
+      sym('containerSeedItems', 483, 1, 493),
+      sym('castSkill', 494, 1, 569, [['_skillDeny', 502, 3], ['_skillDeny', 505, 3], ['_skillDeny', 511, 3], ['_skillDeny', 514, 3], ['entitiesInRange', 518, 25], ['_skillDeny', 521, 4], ['entitiesInRange', 526, 25], ['_skillDeny', 529, 4], ['_skillRelay', 540, 2], ['_skillRelay', 549, 3], ['_skillRelay', 560, 3], ['_skillRelay', 567, 3]]),
+      sym('applyPassiveSkill', 570, 1, 581),
+      sym('_skillDeny', 582, 1, 589, [['_skillRelay', 588, 2]]),
+      sym('_skillRelay', 590, 1, 596)
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));
