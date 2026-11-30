@@ -607,7 +607,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 121,
+          "class_end_line": 114,
           "class_line": 12,
           "facet": "base",
           "file": "scripts/base/Activity.py"
