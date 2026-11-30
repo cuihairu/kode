@@ -1,0 +1,69 @@
+<root>
+	<!-- Activity (DEMO-GAME-040): base-only persistent activity carrier.
+	     One row per sample activity (double drop / double exp), created
+	     once on boot by kbemain.onBaseAppReady and restored on restart via
+	     the shouldAutoLoad write. The entity holds the switch, the time
+	     window and the participant ledger; all judgment lives in
+	     common/activities.py (pytest-pinned). Announcements ride the
+	     ALL_CLIENTS property face: every client with a view of an
+	     activity-bearing entity receives the banner text. -->
+	<Properties>
+		<activityId>
+			<Type> UINT8 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Persistent> true </Persistent>
+		</activityId>
+		<state>
+			<Type> UINT8 </Type>
+			<Flags> BASE_AND_CLIENT </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</state>
+		<startAt>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</startAt>
+		<endAt>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</endAt>
+		<participants>
+			<Type> ARRAY <of> ACTIVITY_MEMBER </of> </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</participants>
+		<!-- ALL_CLIENTS banner: a base entity has no client of its own;
+		     the ALL_CLIENTS property replicates to every client that
+		     has a view of this entity (engine flag ED_FLAG_ALL_CLIENTS,
+		     entitydef.cpp g_entityFlagMapping). For the bots face the
+		     base relays the same banner through Avatar.client. -->
+		<bannerText>
+			<Type> STRING </Type>
+			<Flags> ALL_CLIENTS </Flags>
+			<Default> "" </Default>
+		</bannerText>
+	</Properties>
+
+	<BaseMethods>
+		<!-- Switch + window (ops face; exposed for the bots drill). -->
+		<reqActivitySet>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+		</reqActivitySet>
+		<!-- Participant join; records the caller dbid while the window is live. -->
+		<reqActivityJoin>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+		</reqActivityJoin>
+		<!-- Acceptance drill (bots trigger, one-shot per session from the
+		     login-pull window, same shape as the skill/mail drills). -->
+		<reqActivityDrill>
+			<Exposed> true </Exposed>
+		</reqActivityDrill>
+	</BaseMethods>
+</root>

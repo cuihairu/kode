@@ -94,7 +94,7 @@ export function smokeBinaries(directory, target) {
       || !replies.some(reply => reply.id === 2 && reply.result === null)
       || !replies.some(reply => reply.id === 3
         && typeof reply.result?.uri === 'string'
-        && normalizeUri(reply.result.uri) === normalizeUri(probed)
+        && reply.result?.uri === probedUriPath
         && reply.result?.range?.start?.line === declarationLine)
       || replies.some(reply => reply.error)) {
     throw new Error(`LSP lifecycle smoke failed: ${server.stdout}\n${server.stderr}`);

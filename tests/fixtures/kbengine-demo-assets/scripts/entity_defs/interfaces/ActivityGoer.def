@@ -1,0 +1,53 @@
+<root>
+	<!-- Activity module face (DEMO-GAME-040): a base avatar joins the
+	     resident Activity rows and relays their live multipliers to its
+	     cell self. The Monster death settlement reads the cell-side
+	     multipliers for double drop / double exp and reports the payout
+	     back through onActivityDrop for the bots anchors. Split out of
+	     Avatar.def by the module split; merged back by the engine
+	     (entitydef.cpp loadInterfaces). -->
+	<ClientMethods>
+		<!-- ALL_CLIENTS banner relayed by Activity._banner: id + text. -->
+		<onActivityAnnouncement>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+		</onActivityAnnouncement>
+		<!-- Close-time reward receipt (id + gold per participant). -->
+		<onActivityReward>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+		</onActivityReward>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Exposed ops / join faces; the bots drill triggers the base
+		     stage machine, which in turn calls these on the avatar. -->
+		<reqActivitySet>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+		</reqActivitySet>
+		<reqActivityJoin>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+		</reqActivityJoin>
+		<!-- Acceptance drill trigger (bots trigger, one-shot per session
+		     from the login-pull window, same shape as 037/038/039). -->
+		<reqActivityDrill>
+			<Exposed> true </Exposed>
+		</reqActivityDrill>
+		<!-- Cell kill receipt: drop multiplier + actual drop count. -->
+		<onActivityDrop>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT16 </Arg>
+		</onActivityDrop>
+	</BaseMethods>
+
+	<CellMethods>
+		<!-- Base -> cell live multipliers (drop / exp). -->
+		<activityMultChanged>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+		</activityMultChanged>
+	</CellMethods>
+</root>

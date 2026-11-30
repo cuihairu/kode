@@ -907,21 +907,21 @@
           "kind": "Struct",
           "range": {
             "start": {
-              "line": 38,
+              "line": 39,
               "character": 1
             },
             "end": {
-              "line": 77,
+              "line": 78,
               "character": 14
             }
           },
           "selectionRange": {
             "start": {
-              "line": 38,
+              "line": 39,
               "character": 1
             },
             "end": {
-              "line": 38,
+              "line": 39,
               "character": 13
             }
           },
@@ -932,21 +932,21 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 43,
+                  "line": 44,
                   "character": 2
                 },
                 "end": {
-                  "line": 49,
+                  "line": 50,
                   "character": 9
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 43,
+                  "line": 44,
                   "character": 2
                 },
                 "end": {
-                  "line": 43,
+                  "line": 44,
                   "character": 8
                 }
               },
@@ -958,21 +958,21 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 54,
+                  "line": 55,
                   "character": 2
                 },
                 "end": {
-                  "line": 59,
+                  "line": 60,
                   "character": 15
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 54,
+                  "line": 55,
                   "character": 2
                 },
                 "end": {
-                  "line": 54,
+                  "line": 55,
                   "character": 14
                 }
               },
@@ -984,21 +984,21 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 62,
+                  "line": 63,
                   "character": 2
                 },
                 "end": {
-                  "line": 67,
+                  "line": 68,
                   "character": 14
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 62,
+                  "line": 63,
                   "character": 2
                 },
                 "end": {
-                  "line": 62,
+                  "line": 63,
                   "character": 13
                 }
               },
@@ -1010,21 +1010,21 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 72,
+                  "line": 73,
                   "character": 2
                 },
                 "end": {
-                  "line": 76,
+                  "line": 77,
                   "character": 17
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 72,
+                  "line": 73,
                   "character": 2
                 },
                 "end": {
-                  "line": 72,
+                  "line": 73,
                   "character": 16
                 }
               },
