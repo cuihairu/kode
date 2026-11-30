@@ -26,17 +26,31 @@ export function smokeBinaries(directory, target) {
     const body = JSON.stringify(message);
     return `Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`;
   };
+  // Definition probe: a DetailLevel value -> its same-file DetailLevels
+  // declaration. Positions are computed from the file text, never hardcoded:
+  // the demo corpus rewrites Avatar.def with every batch, which silently
+  // moved the old fixed probe onto an interface name (a cross-file jump that
+  // needs the corpus index -- null in this single-file smoke) and broke four
+  // nightlies. The process-topology fixture is stable data, and both ends are
+  // located at runtime so edits to it cannot rot the probe either.
+  const probed = path.resolve('tests/fixtures/process-topology/ws/scripts/entity_defs/Avatar.def');
+  const probedText = fs.readFileSync(probed, 'utf8');
+  const probedLines = probedText.split('\n');
+  const usageLine = probedLines.findIndex(line => /<DetailLevel>\s*MEDIUM\s*<\/DetailLevel>/.test(line));
+  const usageCharacter = usageLine >= 0 ? probedLines[usageLine].indexOf('MEDIUM') : -1;
+  const declarationLine = probedLines.findIndex(line => /^\s*<MEDIUM>\s*$/.test(line));
+  if (usageLine < 0 || usageCharacter < 0 || declarationLine < 0) {
+    throw new Error(`DetailLevel probe anchors missing from ${probed}`);
+  }
   const input = [
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: { capabilities: {} } },
     { jsonrpc: '2.0', method: 'initialized', params: {} },
     { jsonrpc: '2.0', method: 'textDocument/didOpen', params: { textDocument: {
-      uri: path.resolve('tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def'),
-      languageId: 'kbengine-def', version: 1,
-      text: fs.readFileSync('tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def', 'utf8'),
+      uri: probed, languageId: 'kbengine-def', version: 1, text: probedText,
     } } },
     { jsonrpc: '2.0', id: 3, method: 'textDocument/definition', params: {
-      textDocument: { uri: path.resolve('tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def') },
-      position: { line: 35, character: 18 },
+      textDocument: { uri: probed },
+      position: { line: usageLine, character: usageCharacter },
     } },
     { jsonrpc: '2.0', id: 2, method: 'shutdown', params: null },
     { jsonrpc: '2.0', method: 'exit' },
@@ -59,8 +73,11 @@ export function smokeBinaries(directory, target) {
   }
   if (!replies.some(reply => reply.id === 1 && reply.result?.capabilities)
       || !replies.some(reply => reply.id === 2 && reply.result === null)
-      || !replies.some(reply => reply.id === 3 && reply.result?.range?.start?.line >= 60
-        && reply.result?.range?.start?.line <= 62)
+      // The server canonicalizes Windows drive paths to forward slashes;
+      // compare in that normal form on every platform.
+      || !replies.some(reply => reply.id === 3
+        && reply.result?.uri === probed.replaceAll('\\', '/')
+        && reply.result?.range?.start?.line === declarationLine)
       || replies.some(reply => reply.error)) {
     throw new Error(`LSP lifecycle smoke failed: ${server.stdout}\n${server.stderr}`);
   }

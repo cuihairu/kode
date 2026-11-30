@@ -10,7 +10,11 @@ export function assertRuntimeAssets(manifest, entries) {
     ...(manifest.contributes?.languages ?? []).map(item => item.configuration),
     ...['grammars', 'snippets', 'themes', 'iconThemes', 'productIconThemes']
       .flatMap(key => (manifest.contributes?.[key] ?? []).map(item => item.path)),
-    ...Object.values(manifest.contributes?.viewsContainers ?? {}).flatMap(items => items.map(item => item.icon)),
+    // Codicon references ("$(tools)") are rendered by VS Code, not packaged:
+    // they name no file and must not be asserted (nightly 46335724673).
+    ...Object.values(manifest.contributes?.viewsContainers ?? {})
+      .flatMap(items => items.map(item => item.icon))
+      .filter(icon => icon && !icon.startsWith('$(')),
   ];
   for (const item of paths.filter(Boolean)) {
     const name = `extension/${item.replace(/^\.\//, '')}`;
