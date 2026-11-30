@@ -70,8 +70,11 @@ untouched apart from the temp-dir name.
   independent CI/CD runs:
   - Run 46358464936 — all 5 jobs success (cargo-deny, scheduler-stress,
     build (24.x), rust-coverage, perf-gate).
+    rust-coverage job: https://github.com/cuihairu/kode/actions/runs/46358464936/job/141647950671
   - Run 46361721865 (dispatched separately) — all 5 jobs success, including
-    rust-coverage. Both runs' headSha = 6065c55dfa59ffea47198888c979664436cb83ed.
+    rust-coverage.
+    rust-coverage job: https://github.com/cuihairu/kode/actions/runs/46361721865/job/141658156131
+  - Both runs' headSha = 6065c55dfa59ffea47198888c979664436cb83ed.
 
 ## Red-line compliance
 
