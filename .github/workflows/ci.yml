@@ -136,9 +136,14 @@ jobs:
         /usr/bin/python3 -m pytest --version
 
     # 2026-11-26 用户令：覆盖率门禁不再运行（100% 覆盖率照样 bug 一堆，门禁信不过）；测试照跑
+    # Slow-lane split (2026-11-30): the kodeDefRenameParity deep-equal recompute
+    # is CPU-bound and outgrew this step cap (18.2 min in run 46301922414;
+    # ~40 min after DEMO-GAME-038 grew the closure corpus 76k -> 86k). Exclude
+    # it from the push lane; the nightly full gate runs it uncapped with
+    # --maxWorkers=1 and no step timeout.
     - name: 运行测试
       timeout-minutes: 20
-      run: pnpm exec vitest run
+      run: pnpm exec vitest run --exclude tests/kodeDefRenameParity.test.ts
 
 
     - name: Check no CJK comments
