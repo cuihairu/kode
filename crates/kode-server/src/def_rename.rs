@@ -303,27 +303,50 @@ fn method_section_of(name: &str) -> Option<&'static str> {
 /// resolveRenameSymbolAtOffset). Requires the cursor word to land inside the
 /// open/close tag name range of a symbol element (top-level Properties /
 /// direct children of method sections); otherwise None.
-pub fn resolve_rename_symbol_at_offset(text: &str, offset: usize) -> Option<DefRenameSymbol> {
-    let units: Vec<u16> = text.encode_utf16().collect();
-    let map = Utf16Map::new(text);
-    let word = find_identifier_at_offset(&units, offset)?;
-    let doc = xml::parse(text, true);
-    let root = doc.root()?;
-    let word_str = String::from_utf16_lossy(&units[word.0..word.1]);
+/// Per-file parse context shared across the golden dump's per-offset probes.
+/// Parsing the XML and building the UTF-16 view once per file turns the dump
+/// from O(offsets x fileSize) re-parses into O(fileSize) per file -- the
+/// DEMO-GAME-040 corpus growth (Avatar.py at 111k UTF-16 units) pushed the
+/// old shape past CI's 25-minute guard (def_rename_golden ran >60s per test
+/// and was killed; the kode5 seat saw the same 1h42m stall).
+struct PreparedRenameDoc {
+    units: Vec<u16>,
+    map: Utf16Map,
+    doc: XmlDoc,
+}
 
-    for section in doc.child_elements(root) {
-        let section_el = doc.element(section);
+impl PreparedRenameDoc {
+    fn new(text: &str) -> Self {
+        Self {
+            units: text.encode_utf16().collect(),
+            map: Utf16Map::new(text),
+            doc: xml::parse(text, true),
+        }
+    }
+}
+
+/// Core of [`resolve_rename_symbol_at_offset`] against a prepared doc.
+fn resolve_symbol_prepared(
+    prepared: &PreparedRenameDoc,
+    word: (usize, usize),
+    word_str: &str,
+) -> Option<DefRenameSymbol> {
+    let root = prepared.doc.root()?;
+    for section in prepared.doc.child_elements(root) {
+        let section_el = prepared.doc.element(section);
         let is_property_section = section_el.name == "Properties";
         let is_method_section = method_section_of(&section_el.name).is_some();
         if !is_property_section && !is_method_section {
             continue;
         }
-        for child in doc.child_elements(section) {
-            if doc.element(child).name != word_str {
+        for child in prepared.doc.child_elements(section) {
+            if prepared.doc.element(child).name != word_str {
                 continue;
             }
             for part in [TagPart::Open, TagPart::Close] {
-                let Some(name_range) = get_tag_name_range(&doc, &units, &map, child, part) else {
+                let Some(name_range) =
+                    get_tag_name_range(&prepared.doc, &prepared.units, &prepared.map, child, part)
+                else {
                     continue;
                 };
                 if contains_range(name_range, word) {
@@ -333,7 +356,7 @@ pub fn resolve_rename_symbol_at_offset(text: &str, offset: usize) -> Option<DefR
                         } else {
                             "method"
                         },
-                        name: word_str.clone(),
+                        name: word_str.to_string(),
                         section: if is_property_section {
                             None
                         } else {
@@ -347,6 +370,13 @@ pub fn resolve_rename_symbol_at_offset(text: &str, offset: usize) -> Option<DefR
         }
     }
     None
+}
+
+pub fn resolve_rename_symbol_at_offset(text: &str, offset: usize) -> Option<DefRenameSymbol> {
+    let prepared = PreparedRenameDoc::new(text);
+    let word = find_identifier_at_offset(&prepared.units, offset)?;
+    let word_str = String::from_utf16_lossy(&prepared.units[word.0..word.1]);
+    resolve_symbol_prepared(&prepared, word, &word_str)
 }
 
 // ---------------------------------------------------------------------------
@@ -992,6 +1022,116 @@ pub fn find_def_rename_conflict_in_closure(
     None
 }
 
+
+/// Batch form of [`find_def_rename_conflict_in_closure`] for the golden dump:
+/// identical semantics, but the ancestor/descendant closures and per-file
+/// parses are computed once per (target file, symbol) instead of once per
+/// candidate name. With the DEMO-GAME-040 corpus the per-candidate shape
+/// re-walked the workspace 97k+ times and blew CI's 25-minute guard.
+#[allow(clippy::too_many_arguments)]
+fn closure_conflicts_batch(
+    target_file_path: &Path,
+    target_text: &str,
+    symbol: &DefRenameSymbol,
+    candidates: &BTreeSet<String>,
+    read_cross_file_content: CrossFileReader,
+) -> BTreeMap<String, Option<DefRenameConflict>> {
+    let resolved_target =
+        std::fs::canonicalize(target_file_path).unwrap_or_else(|_| target_file_path.to_path_buf());
+    let Some(defs_root) = find_entity_defs_root_from_file(&resolved_target) else {
+        return candidates.iter().map(|c| (c.clone(), None)).collect();
+    };
+    let target_doc = xml::parse(target_text, true);
+    let Some(target_root) = target_doc.root() else {
+        return candidates.iter().map(|c| (c.clone(), None)).collect();
+    };
+    let Some(target_decl) = resolve_target_rename_decl(&target_doc, target_root, symbol) else {
+        return candidates.iter().map(|c| (c.clone(), None)).collect();
+    };
+
+    let files = list_def_files_recursive(&defs_root);
+    let mut file_index = BTreeMap::new();
+    for entry in files {
+        file_index.insert(entry.file_path.clone(), entry);
+    }
+
+    let target_entry = classify_def_file(&defs_root, &resolved_target);
+    let ancestor_closure = collect_owner_closure(
+        &target_entry,
+        &defs_root,
+        &file_index,
+        read_cross_file_content,
+    );
+
+    // Descendant test per file, computed once (was once per candidate).
+    let mut is_related: BTreeMap<PathBuf, bool> = BTreeMap::new();
+    for entry in file_index.values() {
+        if entry.file_path == resolved_target {
+            continue;
+        }
+        let is_ancestor = ancestor_closure.contains(&entry.file_path);
+        let is_descendant = collect_owner_closure(
+            entry,
+            &defs_root,
+            &file_index,
+            read_cross_file_content,
+        )
+        .contains(&resolved_target);
+        is_related.insert(entry.file_path.clone(), is_ancestor || is_descendant);
+    }
+
+    let mut out: BTreeMap<String, Option<DefRenameConflict>> = BTreeMap::new();
+    for candidate in candidates {
+        if !is_def_identifier(candidate) || *candidate == symbol.name {
+            out.insert(candidate.clone(), None);
+            continue;
+        }
+        let mut conflict = None;
+        for entry in file_index.values() {
+            if entry.file_path == resolved_target {
+                continue;
+            }
+            if !*is_related.get(&entry.file_path).unwrap_or(&false) {
+                continue;
+            }
+            let Some(content) = read_cross_file_content(&entry.file_path) else {
+                continue;
+            };
+            let doc = xml::parse(&content, true);
+            let Some(root) = doc.root() else {
+                continue;
+            };
+            let units: Vec<u16> = content.encode_utf16().collect();
+            let map = Utf16Map::new(&content);
+            for decl in collect_own_member_decls(&doc, &units, &map, root) {
+                if decl.name != *candidate {
+                    continue;
+                }
+                if member_conflicts(&decl, &target_decl) {
+                    conflict = Some(DefRenameConflict {
+                        surface: decl.section.map(str::to_string).unwrap_or_else(|| {
+                            if decl.kind == "property" {
+                                "Properties".to_string()
+                            } else {
+                                "Components".to_string()
+                            }
+                        }),
+                        name: candidate.clone(),
+                        line: decl.line,
+                        file_path: Some(entry.file_path.to_string_lossy().into_owned()),
+                    });
+                    break;
+                }
+            }
+            if conflict.is_some() {
+                break;
+            }
+        }
+        out.insert(candidate.clone(), conflict);
+    }
+    out
+}
+
 // ---------------------------------------------------------------------------
 // golden (vitest imports the production defRenamer functions directly to recompute for comparison)
 // ---------------------------------------------------------------------------
@@ -1187,14 +1327,21 @@ pub fn dump_def_rename_golden(repo_root: &Path) -> String {
         let mut golden_files = Vec::new();
         for rel in files {
             let text = &corpus[rel];
-            let units: Vec<u16> = text.encode_utf16().collect();
+            let prepared = PreparedRenameDoc::new(text);
+            let units = prepared.units.clone();
             let abs = repo_root.join(rel);
 
-            // Per-offset probe of symbol resolution.
+            // Per-offset probe of symbol resolution (prepared doc: one parse
+            // per file instead of one per offset).
             let mut hits = Vec::new();
             let mut analysis_keys: Vec<(&'static str, Option<&'static str>, String)> = Vec::new();
             for offset in 0..=units.len() {
-                if let Some(symbol) = resolve_rename_symbol_at_offset(text, offset) {
+                let Some(word) = find_identifier_at_offset(&prepared.units, offset) else {
+                    continue;
+                };
+                let word_str =
+                    String::from_utf16_lossy(&prepared.units[word.0..word.1]);
+                if let Some(symbol) = resolve_symbol_prepared(&prepared, word, &word_str) {
                     let key = (symbol.kind, symbol.section, symbol.name.clone());
                     if !analysis_keys.contains(&key) {
                         analysis_keys.push(key.clone());
@@ -1255,15 +1402,21 @@ pub fn dump_def_rename_golden(repo_root: &Path) -> String {
                     .collect();
 
                 // Closure conflict × member names declared in other files ∪ probe name.
+                // Batched: closures + per-file parses are shared across candidates.
                 let mut closure_candidates = other_names.clone();
                 closure_candidates.insert(PROBE_NEW_NAME.to_string());
+                dump.closure_check_count += closure_candidates.len();
+                let closure_results = closure_conflicts_batch(
+                    &abs,
+                    text,
+                    &symbol,
+                    &closure_candidates,
+                    &reader,
+                );
                 let closure_checks: Vec<GoldenCheck> = closure_candidates
                     .into_iter()
                     .map(|candidate| {
-                        let conflict = find_def_rename_conflict_in_closure(
-                            &abs, text, &symbol, &candidate, &reader,
-                        );
-                        dump.closure_check_count += 1;
+                        let conflict = closure_results.get(&candidate).cloned().flatten();
                         GoldenCheck {
                             new_name: candidate.clone(),
                             conflict: conflict.map(|c| GoldenConflict {
