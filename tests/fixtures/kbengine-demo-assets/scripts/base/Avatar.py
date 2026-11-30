@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import time
+
 import KBEngine
 import cultivation
 import quests
@@ -13,13 +15,14 @@ DEMO_SPACE_INDEX = 1
 # Mini ARPG combat constants: see common/DemoConsts.py (shared by base/cell).
 from DemoConsts import DEMO_BAG_CAPACITY, DEMO_LEVEL_UP_STEP, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
-from DemoConsts import DEMO_DROP_ITEM_ID
+from DemoConsts import DEMO_DROP_ITEM_ID, DEMO_XP_PER_KILL
 from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
 import npcs
 import arena
 import mail
 import containers
 import skills
+import activities
 from containers import (
 	CONTAINER_OP_OPENED, CONTAINER_OP_STORED, CONTAINER_OP_TAKEN,
 )
@@ -30,6 +33,8 @@ from mail import DRILL_MAIL_POLL_SECS, DRILL_MAIL_TRIES
 from mail import MAIL_OP_SENT, MAIL_OP_CLAIMED, MAIL_OP_DELETED
 from skills import DRILL_POLL_SECS as SKILL_DRILL_POLL_SECS
 from skills import DRILL_TRIES as SKILL_DRILL_TRIES
+from activities import DRILL_POLL_SECS as ACTIVITY_DRILL_POLL_SECS
+from activities import DRILL_TRIES as ACTIVITY_DRILL_TRIES
 from Spaces import spaceByIndex
 
 TIMER_RESPAWN = 1
@@ -41,6 +46,7 @@ TIMER_NPC_DRILL = 6
 TIMER_MAIL_DRILL = 7
 TIMER_CONTAINER_DRILL = 8
 TIMER_SKILL_DRILL = 9
+TIMER_ACTIVITY_DRILL = 10
 
 # The bots drill takes the sect leg from the board; the leader posts this
 # catalog definition first (see _runQuestDrill).
@@ -73,7 +79,7 @@ class Avatar(KBEngine.Proxy):
 		# __init__ only records state; the caller hands the client over and then
 		# calls enterSpace().
 		msg = "Avatar[%i] created, name=%s (cell deferred until client handover)" % (self.id, self.name)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def reqPractice(self):
 		"""
@@ -92,7 +98,7 @@ class Avatar(KBEngine.Proxy):
 			msg = "Avatar[%i] REALM UP %s->%s exp=%i (writeToDB)" % (
 				self.id, cultivation.REALM_NAMES[before], cultivation.REALM_NAMES[new_realm], self.experience,
 			)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			# DEMO-GAME-034: realm-goal quests snapshot the new realm
 			self.questAddRealm(new_realm)
 			if self.client is not None:
@@ -127,7 +133,7 @@ class Avatar(KBEngine.Proxy):
 			self.id, self.dominantRoot,
 			cultivation.ROOT_KEYS[self.dominantRoot - 1] if self.dominantRoot else "none",
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.createCellEntity(space.cell)
 
 	def onAvatarDead(self):
@@ -140,7 +146,7 @@ class Avatar(KBEngine.Proxy):
 		if self.cell is not None:
 			self.destroyCellEntity()
 		msg = "Avatar[%i] base respawn scheduled in %.1fs" % (self.id, DEMO_RESPAWN_DELAY)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.addTimer(DEMO_RESPAWN_DELAY, 0, TIMER_RESPAWN)
 
 	def onTimer(self, timerID, userArg):
@@ -171,6 +177,9 @@ class Avatar(KBEngine.Proxy):
 		if userArg == TIMER_SKILL_DRILL:
 			self._skillDrillStep()
 			return
+		if userArg == TIMER_ACTIVITY_DRILL:
+			self._activityDrillStep()
+			return
 		if userArg != TIMER_RESPAWN:
 			return
 		# DEMO-GAME-036: arena entrants respawn inside the arena space --
@@ -178,7 +187,7 @@ class Avatar(KBEngine.Proxy):
 		# avatar out of the round (its base lives on the arena group now).
 		target = arena.ARENA_SPACE_INDEX if self.arenaState == arena.ARENA_STATE_ACTIVE else DEMO_SPACE_INDEX
 		msg = "Avatar[%i] RESPAWN -> enterSpace(%i) (fresh cell, full hp)" % (self.id, target)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.enterSpace(target)
 
 	def _flushPendingFormations(self):
@@ -199,7 +208,7 @@ class Avatar(KBEngine.Proxy):
 				self.id, kind, f.id, self.databaseID,
 				f.cellData["position"][0], f.cellData["position"][2],
 			)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if self.client is not None:
 				self.client.onFormationPlaced(kind, f.id)
 
@@ -283,7 +292,7 @@ class Avatar(KBEngine.Proxy):
 			KBEngine.globalData["sectname:" + name] = sect.databaseID
 			msg = "Avatar[%i] SECT FOUNDED dbid=%i name=%s leader=%i" % (
 				self.id, sect.databaseID, sect.name, self.databaseID)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			sect.writeToDB()
 		sect = KBEngine.createEntityLocally("Sect", {
 			"name": name,
@@ -321,7 +330,7 @@ class Avatar(KBEngine.Proxy):
 			sect.writeToDB()
 			msg = "Avatar[%i] SECT JOIN dbid=%i name=%s members=%i" % (
 				self.id, sect.databaseID, sect.name, len(sect.members))
-			evidenceLog(msg)
+			INFO_MSG(msg)
 
 		sect = self._findSect(sectDbid)
 		if sect is not None:
@@ -349,7 +358,7 @@ class Avatar(KBEngine.Proxy):
 			return
 		self._pendingJoinSectName = name
 		msg = "Avatar[%i] JOIN SECT BY NAME wait registry=%s" % (self.id, name)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.addTimer(2.0, 0, TIMER_JOIN_SECT_BY_NAME)
 
 	def _retryJoinSectByName(self):
@@ -373,7 +382,7 @@ class Avatar(KBEngine.Proxy):
 		# guarantees the first arriver wins outright; later arrivals join through the
 		# normal registry key.
 		msg = "Avatar[%i] JOIN SECT BY NAME gave up=%s -> found" % (self.id, name)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._pendingJoinSectName = None
 		self.reqCreateSect(name)
 
@@ -399,21 +408,21 @@ class Avatar(KBEngine.Proxy):
 			if KBEngine.globalData.get(sectKey) is not None:
 				del KBEngine.globalData[sectKey]
 				msg = "Avatar[%i] SECT GLOBALDATA RELEASE %s" % (self.id, sectKey)
-				evidenceLog(msg)
+				INFO_MSG(msg)
 			sect.deleteFromDB()
 			sect.destroy()
 			msg = "Avatar[%i] SECT DISBAND dbid=%i name=%s (empty)" % (
 				self.id, sectDbid, sectName)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		if sect.leaderDbid == self.databaseID:
 			sect.leaderDbid = sect.members[0]["dbid"]
 			msg = "Sect[%i] LEADER TRANSFER -> %i" % (sectDbid, sect.leaderDbid)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		sect.writeToDB()
 		msg = "Avatar[%i] SECT LEAVE dbid=%i members=%i" % (
 			self.id, sectDbid, len(sect.members))
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def reqSectChat(self, text):
 		"""
@@ -486,12 +495,12 @@ class Avatar(KBEngine.Proxy):
 		if actor is None or actor.get("rank") != cultivation.RANK_LEADER:
 			msg = "Avatar[%i] RANK DRILL DENY (not leader) dbid=%i" % (
 				self.id, self.databaseID)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self._rankDrillDone = True
 		self._rankDrillTries = 0
 		msg = "Avatar[%i] RANK DRILL START sect=%i" % (self.id, sect.databaseID)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.addTimer(2.0, 0, TIMER_RANK_DRILL)
 
 	def _rankDrillPoll(self):
@@ -505,7 +514,7 @@ class Avatar(KBEngine.Proxy):
 				self.addTimer(2.0, 0, TIMER_RANK_DRILL)
 				return
 			msg = "Avatar[%i] RANK DRILL GAVE UP (roster stayed single)" % self.id
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self._runRankDrill(sect)
 
@@ -515,7 +524,7 @@ class Avatar(KBEngine.Proxy):
 		leaderDbid = self.databaseID
 		member = next((m for m in sect.members if m.get("dbid") != leaderDbid), None)
 		if member is None:
-			evidenceLog("Avatar[%i] RANK DRILL SKIP (no member)" % self.id)
+			INFO_MSG("Avatar[%i] RANK DRILL SKIP (no member)" % self.id)
 			return
 		mDbid = member.get("dbid")
 		# Leg 1: the unauthorized attempts (the 033 anchor) -- a probation
@@ -538,11 +547,11 @@ class Avatar(KBEngine.Proxy):
 		if kickDbid is not None:
 			sect.kick(leaderDbid, kickDbid)
 		else:
-			evidenceLog("Avatar[%i] RANK DRILL SKIP KICK (no third member)" % self.id)
+			INFO_MSG("Avatar[%i] RANK DRILL SKIP KICK (no third member)" % self.id)
 		# Leg 6: invite of an already-sected target (the leader) -- perm passes,
 		# target check rejects; deterministic without a sect-less bystander.
 		sect.invite(leaderDbid, leaderDbid)
-		evidenceLog("Avatar[%i] RANK DRILL DONE sect=%i" % (self.id, sect.databaseID))
+		INFO_MSG("Avatar[%i] RANK DRILL DONE sect=%i" % (self.id, sect.databaseID))
 
 	# ---- Quests (DEMO-GAME-034) ----
 	# Both quest classes share this face: normal quests accept straight
@@ -574,7 +583,7 @@ class Avatar(KBEngine.Proxy):
 		ok, reason = quests.can_accept(self._activeQuestDefs(), defId)
 		if not ok:
 			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason={reason}"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		init_progress = self.realm if entry["goalType"] == quests.GOAL_REALM else 0
 		task = KBEngine.createEntityLocally("Task", {
@@ -605,7 +614,7 @@ class Avatar(KBEngine.Proxy):
 			self.tasks = list(self.tasks) + [task.databaseID]
 			msg = (f"Avatar[{self.id}] QUEST ACCEPT task={task.databaseID} def={defId} "
 				f"category={category} active={len(self.tasks)}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if self.client is not None:
 				self.client.onTaskAccepted(task.databaseID, defId)
 			# realm-goal quests may already satisfy their gate at accept
@@ -620,7 +629,7 @@ class Avatar(KBEngine.Proxy):
 		entry = quests.quest_def(defId)
 		if entry is None or entry["category"] != quests.QUEST_NORMAL:
 			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=unknown-quest"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self._acceptQuest(defId, quests.QUEST_NORMAL, 0, 0)
 
@@ -630,18 +639,18 @@ class Avatar(KBEngine.Proxy):
 		sectDbid = getattr(self, "sectId", 0)
 		if not sectDbid:
 			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=no-sect"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		sect = self._sectForRankAction()
 		if sect is None:
 			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=sect-not-loaded"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		entry = quests.quest_def(defId)
 		board = next((e for e in sect.questBoard if e.get("defId") == defId), None)
 		if entry is None or entry["category"] != quests.QUEST_SECT or board is None:
 			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=not-on-board"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self._acceptQuest(defId, quests.QUEST_SECT, sect.databaseID, board.get("posterDbid", 0))
 
@@ -651,7 +660,7 @@ class Avatar(KBEngine.Proxy):
 		sect = self._sectForRankAction()
 		if sect is None:
 			msg = f"Avatar[{self.id}] QUEST DENY def={defId} reason=no-sect"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		sect.postQuest(self.databaseID, defId)
 
@@ -661,12 +670,12 @@ class Avatar(KBEngine.Proxy):
 		task = self._findTask(taskDbid)
 		if task is None:
 			msg = f"Avatar[{self.id}] QUEST DENY task={taskDbid} reason=not-found"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		if task.state != quests.STATE_READY:
 			msg = (f"Avatar[{self.id}] QUEST DENY task={task.databaseID} def={task.defId} "
 				f"reason=not-ready progress={task.progress}/{task.goalCount}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self._deliverTask(task)
 
@@ -680,7 +689,7 @@ class Avatar(KBEngine.Proxy):
 		if task.goalType == quests.GOAL_COLLECT:
 			msg = (f"Avatar[{self.id}] QUEST DENY task={task.databaseID} def={task.defId} "
 				f"reason=collect-goal-not-wired")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		taskDbid = task.databaseID
 		defId = task.defId
@@ -693,13 +702,13 @@ class Avatar(KBEngine.Proxy):
 		else:
 			msg = (f"Avatar[{self.id}] QUEST GRANT SKIP (no cell) gold={rewardGold} "
 				f"item={rewardItemId}x{rewardItemCount}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		task.markDelivered()
 		self.tasks = [t for t in self.tasks if t != taskDbid]
 		msg = (f"Avatar[{self.id}] QUEST DELIVERED task={taskDbid} def={defId} "
 			f"gold+={rewardGold} exp+={rewardExp} item={rewardItemId}x{rewardItemCount} "
 			f"active={len(self.tasks)}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.client is not None:
 			self.client.onTaskDelivered(taskDbid, rewardGold, rewardExp, rewardItemId, rewardItemCount)
 
@@ -743,7 +752,7 @@ class Avatar(KBEngine.Proxy):
 			if not getattr(self, "_questDrillGaveUp", False):
 				return  # completed run stays closed
 			msg = f"Avatar[{self.id}] QUEST DRILL RETRY (after gave up)"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		self._questDrillStarted = True
 		self._questDrillDone = False
 		self._questDrillGaveUp = False
@@ -752,7 +761,7 @@ class Avatar(KBEngine.Proxy):
 		self._questSectDone = False
 		sected = "yes" if getattr(self, "sectId", 0) else "no"
 		msg = f"Avatar[{self.id}] QUEST DRILL START sect={sected}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# leader side of the sect leg: put the board quest up (every bot
 		# runs the same line; non-elders get the DENY evidence instead)
 		sect = self._sectForRankAction()
@@ -784,7 +793,7 @@ class Avatar(KBEngine.Proxy):
 		if self._questNormalDone and self._questSectDone:
 			self._questDrillDone = True
 			msg = f"Avatar[{self.id}] QUEST DRILL DONE normal=ok sect=ok"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self._questDrillTries += 1
 		if self._questDrillTries <= QUEST_DRILL_TRIES:
@@ -794,7 +803,7 @@ class Avatar(KBEngine.Proxy):
 		self._questDrillGaveUp = True
 		msg = (f"Avatar[{self.id}] QUEST DRILL GAVE UP "
 			f"normal={self._questNormalDone} sect={self._questSectDone}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	# ---- NPC interaction relays + drill (NpcTalker.def, DEMO-GAME-035) ----
 
@@ -807,7 +816,7 @@ class Avatar(KBEngine.Proxy):
 			self._npcIds = {}
 		self._npcIds[kind] = npcId
 		msg = f"Avatar[{self.id}] NPC SEEN npc={npcId} kind={kind}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.client is not None:
 			self.client.onNpcSeen(npcId, kind)
 
@@ -816,7 +825,7 @@ class Avatar(KBEngine.Proxy):
 		evidence line + client push. The reply carries only the NPC cell
 		id, so the drill talk flags match it back against the roster."""
 		msg = f"Avatar[{self.id}] NPC TALK npc={npcId} text={text}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		ids = getattr(self, "_npcIds", {})
 		if ids.get(npcs.NPC_WORLD) == npcId:
 			self._npcTalkWorld = True
@@ -833,24 +842,24 @@ class Avatar(KBEngine.Proxy):
 		board through the existing reqAcceptSectQuest face."""
 		if not ok:
 			msg = f"Avatar[{self.id}] NPC OFFER DENY def={defId} reason={reason}"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		entry = quests.quest_def(defId)
 		if entry is None:
 			msg = f"Avatar[{self.id}] NPC OFFER DENY def={defId} reason=unknown-quest"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		if entry["category"] == quests.QUEST_SECT:
 			sect = self._sectForRankAction()
 			if sect is None:
 				msg = f"Avatar[{self.id}] NPC OFFER DENY def={defId} reason=no-sect"
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				return
 			self._npcHallOffered = True
 			sect.postNpcQuest(defId)
 			return
 		msg = f"Avatar[{self.id}] NPC OFFER ACCEPT def={defId} npc={npcId}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._npcWorldOffered = True
 		self._acceptQuest(defId, quests.QUEST_NORMAL, npcId, 0)
 
@@ -866,7 +875,7 @@ class Avatar(KBEngine.Proxy):
 			if not getattr(self, "_npcDrillGaveUp", False):
 				return  # completed run stays closed
 			msg = f"Avatar[{self.id}] NPC DRILL RETRY (after gave up)"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		self._npcDrillStarted = True
 		self._npcDrillDone = False
 		self._npcDrillGaveUp = False
@@ -878,7 +887,7 @@ class Avatar(KBEngine.Proxy):
 		self._npcWorldDone = False
 		self._npcHallDone = False
 		msg = f"Avatar[{self.id}] NPC DRILL START"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._npcDrillStep()
 
 	def _npcCellId(self, kind):
@@ -934,7 +943,7 @@ class Avatar(KBEngine.Proxy):
 		if self._npcWorldDone and self._npcHallDone:
 			self._npcDrillDone = True
 			msg = f"Avatar[{self.id}] NPC DRILL DONE world=ok hall=ok"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self._npcDrillTries += 1
 		if self._npcDrillTries <= QUEST_DRILL_TRIES:
@@ -944,7 +953,7 @@ class Avatar(KBEngine.Proxy):
 		self._npcDrillGaveUp = True
 		msg = (f"Avatar[{self.id}] NPC DRILL GAVE UP "
 			f"world={self._npcWorldDone} hall={self._npcHallDone}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	# ---- cross-server arena (ArenaGoer.def, DEMO-GAME-036) ----
 
@@ -973,7 +982,7 @@ class Avatar(KBEngine.Proxy):
 		ok, reason = mail.validate_send(title, body, atts)
 		if not ok:
 			msg = f"Avatar[{self.id}] MAIL SEND DENY reason={reason}"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_SENT, 0, False, reason)
 			return
 		outbox = getattr(self, "_mailOutbox", None)
@@ -1002,7 +1011,7 @@ class Avatar(KBEngine.Proxy):
 		if not result:
 			msg = (f"Avatar[{self.id}] MAIL SEND DENY reason=no-recipient "
 				   f"name={payload['recipientName']}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_SENT, 0, False, "no-recipient")
 			return
 		recipientDbid = int(result[0][0])
@@ -1035,7 +1044,7 @@ class Avatar(KBEngine.Proxy):
 			return
 		msg = (f"Avatar[{self.id}] MAIL SENT dbid={m.databaseID} "
 			   f"to={m.recipientName} attach={list(m.attachments)}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._pushMailResult(MAIL_OP_SENT, m.databaseID, True, "sent")
 		self._mailSavedCount = getattr(self, "_mailSavedCount", 0) + 1
 		m.destroy()
@@ -1079,7 +1088,7 @@ class Avatar(KBEngine.Proxy):
 				self.client.onMailHeader(mailDbid, sender, title, state,
 					1 if mailDbid in attachIds else 0)
 		msg = f"Avatar[{self.id}] MAIL FETCH total={len(headers)} unread={unread}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.client is not None:
 			self.client.onMailList(len(headers), unread)
 		self._mailDrillStep()
@@ -1099,19 +1108,19 @@ class Avatar(KBEngine.Proxy):
 		mailDbid = getattr(self, "_claimTarget", 0)
 		if result is None or not result:
 			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=not-found"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "not-found")
 			return
 		owner, state = int(result[0][0]), int(result[0][1])
 		ok, reason = mail.can_claim(state, owner, self.databaseID)
 		if not ok:
 			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason={reason}"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, reason)
 			return
 		if self.cell is None:
 			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=no-cell"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "no-cell")
 			return
 		sql = f"SELECT sm_itemId, sm_count FROM tbl_Mail_attachments WHERE parentID={mailDbid}"
@@ -1122,12 +1131,12 @@ class Avatar(KBEngine.Proxy):
 		atts = mail.attachments_of_rows(result)
 		if not atts:
 			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=bad-attach"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "bad-attach")
 			return
 		props = [{"itemId": itemId, "count": count} for itemId, count in atts]
 		msg = f"Avatar[{self.id}] MAIL CLAIM dbid={mailDbid} -> cell grant {props}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.cell.mailGrantItems(mailDbid, props)
 
 	def onMailItemsGranted(self, mailDbid):
@@ -1136,7 +1145,7 @@ class Avatar(KBEngine.Proxy):
 		it after every bag grant landed) Flip the row state to claimed.
 		"""
 		msg = f"Avatar[{self.id}] MAIL CLAIMED dbid={mailDbid} (bag grant landed)"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		sql = ("UPDATE tbl_Mail SET sm_mailState=%i "
 			   "WHERE id=%i AND sm_recipientDbid=%i"
 			   % (mail.MAIL_STATE_CLAIMED, mailDbid, self.databaseID))
@@ -1145,7 +1154,7 @@ class Avatar(KBEngine.Proxy):
 	def _onClaimPersisted(self, result, affectedRows, insertId, errorMsg):
 		mailDbid = getattr(self, "_claimTarget", 0)
 		msg = f"Avatar[{self.id}] MAIL CLAIM PERSISTED dbid={mailDbid} rows={affectedRows}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, True, "claimed")
 		self._mailClaimed = True
 		self._mailDrillStep()
@@ -1164,13 +1173,13 @@ class Avatar(KBEngine.Proxy):
 		mailDbid = getattr(self, "_deleteTarget", 0)
 		if result is None or not result:
 			msg = f"Avatar[{self.id}] MAIL DELETE DENY dbid={mailDbid} reason=not-found"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_DELETED, mailDbid, False, "not-found")
 			return
 		ok, reason = mail.can_delete(int(result[0][0]), self.databaseID)
 		if not ok:
 			msg = f"Avatar[{self.id}] MAIL DELETE DENY dbid={mailDbid} reason={reason}"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_DELETED, mailDbid, False, reason)
 			return
 		sql = (f"DELETE FROM tbl_Mail WHERE id={mailDbid} "
@@ -1182,7 +1191,7 @@ class Avatar(KBEngine.Proxy):
 		sql = f"DELETE FROM tbl_Mail_attachments WHERE parentID={mailDbid}"
 		KBEngine.executeRawDatabaseCommand(sql, self._onMailDeletedChildren)
 		msg = f"Avatar[{self.id}] MAIL DELETED dbid={mailDbid} rows={affectedRows}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._pushMailResult(MAIL_OP_DELETED, mailDbid, True, "deleted")
 		self._mailDeleted = True
 		self._mailDrillStep()
@@ -1190,7 +1199,7 @@ class Avatar(KBEngine.Proxy):
 	def _onMailDeletedChildren(self, result, affectedRows, insertId, errorMsg):
 		mailDbid = getattr(self, "_deleteTarget", 0)
 		msg = f"Avatar[{self.id}] MAIL ATTACH ROWS CLEARED dbid={mailDbid} rows={affectedRows}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def reqMailDrill(self):
 		"""
@@ -1207,7 +1216,7 @@ class Avatar(KBEngine.Proxy):
 			if not getattr(self, "_mailDrillGaveUp", False):
 				return  # completed run stays closed
 			msg = f"Avatar[{self.id}] MAIL DRILL RETRY (after gave up)"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		self._mailDrillStarted = True
 		self._mailDrillDone = False
 		self._mailDrillGaveUp = False
@@ -1218,7 +1227,7 @@ class Avatar(KBEngine.Proxy):
 		self._mailDeleted = False
 		self._mailDrillDbid = 0
 		msg = f"Avatar[{self.id}] MAIL DRILL START self={self.name}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# honest-deny anchor: a row that never exists must come back
 		# not-found (claim-face gate proof, free with the drill)
 		self.reqClaimMail(4242424242)
@@ -1251,7 +1260,7 @@ class Avatar(KBEngine.Proxy):
 					self._mailDrillDbid = dbid
 					self._mailDrillStage = "claim"
 					msg = f"Avatar[{self.id}] MAIL DRILL target dbid={dbid}"
-					evidenceLog(msg)
+					INFO_MSG(msg)
 					self.reqClaimMail(dbid)
 					advanced = True
 					break
@@ -1276,7 +1285,7 @@ class Avatar(KBEngine.Proxy):
 				msg = (f"Avatar[{self.id}] MAIL DRILL DONE "
 					   f"send/fetch/claim/delete/verify all landed "
 					   f"(box left: {left or 'empty'})")
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				return
 			# claim-state write may lag one tick: refetch
 			self.reqMailFetch()
@@ -1290,7 +1299,7 @@ class Avatar(KBEngine.Proxy):
 		self._mailDrillDone = True
 		self._mailDrillGaveUp = True
 		msg = f"Avatar[{self.id}] MAIL DRILL GAVE UP stage={self._mailDrillStage}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _mailDrillPoll(self):
 		"""TIMER_MAIL_DRILL: one more staged tick."""
@@ -1351,7 +1360,7 @@ class Avatar(KBEngine.Proxy):
 			self._syncContainerBar()
 			msg = (f"Avatar[{self.id}] CONTAINER NEW tier={tier} "
 				f"dbid={saved.databaseID} capacity={saved.capacity}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if getattr(self, "_containerDrillStarted", False) and not self._containerDrillDone:
 				self._containerNewCount += 1
 			callback(saved)
@@ -1380,7 +1389,7 @@ class Avatar(KBEngine.Proxy):
 		self._containerLastDeny = (op, tier, reason)
 		msg = (f"Avatar[{self.id}] CONTAINER DENY op={op} tier={tier} "
 			f"reason={reason}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.client is not None:
 			self.client.onContainerResult(op, tier, 0, reason)
 
@@ -1414,7 +1423,7 @@ class Avatar(KBEngine.Proxy):
 			msg = (f"Avatar[{self.id}] CONTAINER BAR tier={tier} "
 				f"dbid={box.databaseID} slots={len(box.contents)}/{box.capacity} "
 				f"[{self._containerSummary(box)}]")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if self.client is not None:
 				self.client.onContainerOpened(
 					tier, box.capacity, len(box.contents),
@@ -1433,7 +1442,7 @@ class Avatar(KBEngine.Proxy):
 			f"dbid={box.databaseID} capacity={box.capacity} "
 			f"slots={len(box.contents)}/{box.capacity} "
 			f"[{self._containerSummary(box)}]")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if (tier == "space" and getattr(self, "_containerDrillStarted", False)
 				and not self._containerDrillDone
 				and self._containerDrillStage == "replay"):
@@ -1487,7 +1496,7 @@ class Avatar(KBEngine.Proxy):
 				f"itemId={itemId} count={count} "
 				f"slots={len(saved.contents)}/{saved.capacity} "
 				f"dbid={saved.databaseID}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if getattr(self, "_containerDrillStarted", False) and not self._containerDrillDone:
 				self._containerStoredCount += 1
 			if self.client is not None:
@@ -1537,7 +1546,7 @@ class Avatar(KBEngine.Proxy):
 				f"itemId={itemId} count={removed} "
 				f"slots={len(saved.contents)}/{saved.capacity} "
 				f"dbid={saved.databaseID}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if getattr(self, "_containerDrillStarted", False) and not self._containerDrillDone:
 				self._containerTakenCount += 1
 			if self.client is not None:
@@ -1563,7 +1572,7 @@ class Avatar(KBEngine.Proxy):
 			if not getattr(self, "_containerDrillGaveUp", False):
 				return  # completed run stays closed
 			msg = f"Avatar[{self.id}] CONTAINER DRILL RETRY (after gave up)"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		self._containerDrillStarted = True
 		self._containerDrillDone = False
 		self._containerDrillGaveUp = False
@@ -1580,7 +1589,7 @@ class Avatar(KBEngine.Proxy):
 		self._containerBagCapProbed = False
 		self._containerReplaySlots = -1
 		msg = f"Avatar[{self.id}] CONTAINER DRILL START self={self.name}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._containerDrillStep()
 
 	def _containerDrillStep(self):
@@ -1610,7 +1619,7 @@ class Avatar(KBEngine.Proxy):
 			self._containerDrillStage = "ringcap"
 			msg = (f"Avatar[{self.id}] CONTAINER DRILL bar ready "
 				f"dbids={list(self.containerBar)}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			# fund the store legs through the real bag channel (bots have
 			# no kills on a fresh boot; the mail claim grants only one
 			# stack and the space put alone asks for two)
@@ -1631,7 +1640,7 @@ class Avatar(KBEngine.Proxy):
 				self._containerRingCapAnchored = True
 				msg = (f"Avatar[{self.id}] CONTAINER DRILL ring cap deny "
 					f"anchored (bad-count over ring total)")
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				# the same count through the bag gate: it must pass the
 				# base gate (bag total is 12 x STACK_MAX) and land the
 				# honest no-bag cell deny -- proving the caps differ
@@ -1655,7 +1664,7 @@ class Avatar(KBEngine.Proxy):
 				self._containerBagCapProbed = True
 				msg = (f"Avatar[{self.id}] CONTAINER DRILL bag cap probe "
 					f"deny={deny[2]} (bag gate passed the base face)")
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				self._containerDrillStage = "replay"
 				# the restart replay face: open the space BEFORE this
 				# session's put -- the stack stored last session must
@@ -1673,7 +1682,7 @@ class Avatar(KBEngine.Proxy):
 				if replayed > 0 else
 				f"Avatar[{self.id}] CONTAINER DRILL space replay "
 				"slots=0 (first boot: nothing to replay yet)")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._containerDrillStage = "space"
 			self.reqContainerPut("space", DEMO_DROP_ITEM_ID, 2)
 			advanced = True
@@ -1707,7 +1716,7 @@ class Avatar(KBEngine.Proxy):
 					f"ring empty after round trip "
 					f"(space holds: "
 					f"{self._containerSummary(space) if space else '?'})")
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				self._containerDrillDone = True
 				return
 			# the open push may lag one tick: reopen
@@ -1725,7 +1734,7 @@ class Avatar(KBEngine.Proxy):
 		msg = (f"Avatar[{self.id}] CONTAINER DRILL GAVE UP "
 			f"stage={self._containerDrillStage} "
 			f"lastDeny={self._containerLastDeny}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _containerDrillPoll(self):
 		"""TIMER_CONTAINER_DRILL: one more staged tick."""
@@ -1745,7 +1754,7 @@ class Avatar(KBEngine.Proxy):
 		if not arena.can_enter(self.level, self.arenaState):
 			msg = (f"Avatar[{self.id}] reqArenaEnter DENY level={self.level} "
 				   f"state={self.arenaState}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		# The client entity would die together with this base entity at
 		# destroy (and Account.onClientDeath would then destroy the
@@ -1759,12 +1768,12 @@ class Avatar(KBEngine.Proxy):
 			self.giveClientTo(acct)
 			msg = (f"Avatar[{self.id}] ARENA CLIENT PARKED -> Account[{acct.id}] "
 				   f"(session survives the custody transfer)")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		self.arenaState = arena.ARENA_STATE_PENDING
 		msg = (f"Avatar[{self.id}] ARENA ENTER dbid={self.databaseID} "
 			   f"-> state=PENDING, persist then destroy (custody released "
 			   f"for the arena group)")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.writeToDB(self._onArenaPersisted)
 
 	def _onArenaCustodyPersisted(self, success, entityRef):
@@ -1777,7 +1786,7 @@ class Avatar(KBEngine.Proxy):
 		"""
 		msg = (f"Avatar[{self.id}] ARENA CUSTODY LOCK persisted "
 			   f"success={success} state={self.arenaState}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _findOwnerAccount(self):
 		"""The Account proxy owning this avatar (roster dbid match)."""
@@ -1802,7 +1811,7 @@ class Avatar(KBEngine.Proxy):
 			return
 		msg = (f"Avatar[{self.id}] ARENA PERSISTED state={self.arenaState} "
 			   f"-> destroy (offline; arena group may load the dbid)")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# The engine refuses a base destroy while the cell lives ("has
 		# cell, please destroyCellEntity() first") -- drop the cell and
 		# let onLoseCell finish the entity (client is already parked on
@@ -1834,7 +1843,7 @@ class Avatar(KBEngine.Proxy):
 			mgr.entrantReturned(self.databaseID)
 		msg = (f"Avatar[{self.id}] ARENA ROUND WON wins={self.arenaWins} "
 			   f"-> RETURNED, persist then destroy (home custodian reloads)")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.writeToDB(self._onArenaPersisted)
 
 	def _findArenaMgr(self):
@@ -1851,13 +1860,19 @@ class Avatar(KBEngine.Proxy):
 		Accumulate experience and check level-up (the base holds experience/level, so
 		cell death and destruction lose nothing); crossing a multiple of
 		DEMO_LEVEL_UP_STEP raises the level by 1 and notifies the client via onLevelUp.
+		DEMO-GAME-040: a doubled payout while the double-exp window is live
+		marks the drill's exp anchor (the Monster settlement already
+		multiplied the amount on the cell side).
 		"""
+		if getattr(self, "_activityDrillStarted", False) and not getattr(self, "_activityDrillDone", False):
+			if xp > DEMO_XP_PER_KILL:
+				self._activityExpReceiptSeen = True
 		self.experience += xp
 		newLevel = self.experience // DEMO_LEVEL_UP_STEP + 1
 		if newLevel != self.level:
 			self.level = newLevel
 			msg = "Avatar[%i] LEVEL UP -> %i (experience=%i)" % (self.id, newLevel, self.experience)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if self.client is not None:
 				self.client.onLevelUp(newLevel)
 			# DEMO-GAME-036: single-shot cross-server arena drill, fired
@@ -1873,6 +1888,9 @@ class Avatar(KBEngine.Proxy):
 		The cell part was created successfully.
 		"""
 		DEBUG_MSG("Avatar[%i].onGetCell" % self.id)
+		# DEMO-GAME-040: a freshly created cell must learn the live
+		# activity multipliers before its first kill settles.
+		self._pushActivityMult()
 
 	def onLoseCell(self):
 		"""
@@ -1894,7 +1912,7 @@ class Avatar(KBEngine.Proxy):
 		"""
 		INFO_MSG("Avatar[%i].onClientEnabled: client=%s" % (self.id, self.client))
 		msg = "Avatar[%i].onClientEnabled: client handed over (giveClientTo done)" % self.id
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# DEMO-GAME-037 login pull: unread mail headers ride every
 		# client handover (the mailbox is the database; the base is
 		# the reader -- no live Mail entity is ever loaded).
@@ -1910,7 +1928,7 @@ class Avatar(KBEngine.Proxy):
 		msg = "Avatar[%i].onRadarPush attacker=%i client=%s" % (
 			self.id, attackerId, "set" if self.client is not None else "NONE",
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.client is not None:
 			self.client.onMonsterNear(x, z, attackerId)
 		# DEMO-GAME-036: an arena entrant has no client here (it stayed on
@@ -1948,11 +1966,11 @@ class Avatar(KBEngine.Proxy):
 		if not ok:
 			msg = (f"Avatar[{self.id}] SKILL DENY skill={skillId} "
 				f"reason={reason}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		if getattr(self, "cell", None) is None:
 			msg = f"Avatar[{self.id}] SKILL DENY skill={skillId} reason=no-cell"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self.cell.castSkill(skillId)
 
@@ -1968,7 +1986,7 @@ class Avatar(KBEngine.Proxy):
 		if not ok:
 			msg = (f"Avatar[{self.id}] SKILL LEARN DENY skill={skillId} "
 				f"reason={reason}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		skill = skills.get_skill(skillId)
 		updated = list(self.skillSlots) + [skills.slot_of(skillId)]
@@ -1981,7 +1999,7 @@ class Avatar(KBEngine.Proxy):
 				return
 			msg = (f"Avatar[{self.id}] SKILL LEARN skill={skillId} "
 				f"name={skill['name']} slots={len(saved.skillSlots)}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if getattr(self, "_skillDrillStarted", False) and not self._skillDrillDone:
 				self._skillLearnCount += 1
 		self.writeToDB(onSaved)
@@ -2020,7 +2038,7 @@ class Avatar(KBEngine.Proxy):
 			if not getattr(self, "_skillDrillGaveUp", False):
 				return  # completed run stays closed
 			msg = f"Avatar[{self.id}] SKILL DRILL RETRY (after gave up)"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		self._skillDrillStarted = True
 		self._skillDrillDone = False
 		self._skillDrillGaveUp = False
@@ -2038,7 +2056,7 @@ class Avatar(KBEngine.Proxy):
 		shapes = [type(s).__name__ for s in self.skillSlots]
 		msg = (f"Avatar[{self.id}] SKILL DRILL START self={self.name} "
 			f"slots={len(self.skillSlots)} shapes={shapes}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# The first tick is the START call itself (038 drill tail rule).
 		self._skillDrillStep()
 
@@ -2085,7 +2103,7 @@ class Avatar(KBEngine.Proxy):
 					f"mana={self._skillManaCount} "
 					f"buff={int(self._skillBuffSeen)} "
 					f"slots={len(self.skillSlots)}")
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				return
 			self.reqCastSkill(3)
 		# Re-arm while unfinished (038 drill tail rule: the START call is
@@ -2097,7 +2115,139 @@ class Avatar(KBEngine.Proxy):
 		self._skillDrillGaveUp = True
 		msg = (f"Avatar[{self.id}] SKILL DRILL GAVE UP stage={stage} "
 			f"tries={self._skillDrillTries} lastDeny={self._skillLastDeny}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
+
+	# ---- Activity system (DEMO-GAME-040) ----
+
+	def _findActivity(self, activity_id):
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") == "Activity" and e.activityId == activity_id:
+				return e
+		return None
+
+	def _pushActivityMult(self):
+		"""Send the live multipliers to the cell avatar (the Monster
+		death settlement reads them there); the relay is idempotent."""
+		cell = getattr(self, "cell", None)
+		if cell is None:
+			return
+		drop_entity = self._findActivity(activities.ACT_DOUBLE_DROP)
+		exp_entity = self._findActivity(activities.ACT_DOUBLE_EXP)
+		now = time.time()
+		drop_mult = activities.multiplier(
+			activities.ACT_DOUBLE_DROP,
+			drop_entity.state if drop_entity else activities.ACT_STATE_OFF,
+			drop_entity.startAt if drop_entity else 0,
+			drop_entity.endAt if drop_entity else 0, now) if drop_entity else 1
+		exp_mult = activities.multiplier(
+			activities.ACT_DOUBLE_EXP,
+			exp_entity.state if exp_entity else activities.ACT_STATE_OFF,
+			exp_entity.startAt if exp_entity else 0,
+			exp_entity.endAt if exp_entity else 0, now) if exp_entity else 1
+		cell.activityMultChanged(drop_mult, exp_mult)
+
+	def onActivityDrop(self, drop_mult, drop_count):
+		"""KBEngine method.(ActivityGoer.def BaseMethods) Cell kill receipt;
+		drives the acceptance drill's doubled-drop anchor."""
+		if not getattr(self, "_activityDrillStarted", False) or self._activityDrillDone:
+			return
+		msg = (f"Avatar[{self.id}] ACTIVITY DROP RECEIPT mult={drop_mult} "
+		       f"count={drop_count}")
+		INFO_MSG(msg)
+		if drop_mult > 1:
+			self._activityDoubleDropSeen = True
+		else:
+			self._activityBaselineDropSeen = True
+
+	def reqActivitySet(self, activity_id, on):
+		"""Exposed ops face: route to the resident row, then push the new
+		live multipliers to this avatar's cell self."""
+		row = self._findActivity(activity_id)
+		if row is None:
+			INFO_MSG(f"Avatar[{self.id}] ACTIVITY SET DENY id={activity_id} reason=no-row")
+			return
+		row.setWindow(bool(on))
+		self._pushActivityMult()
+
+	def reqActivityJoin(self, activity_id):
+		"""Exposed participant hook: record this avatar in the ledger."""
+		row = self._findActivity(activity_id)
+		if row is None:
+			return
+		row.join(self.databaseID, self.name)
+
+	def reqActivityDrill(self):
+		"""Exposed acceptance drill (bots trigger, one-shot per session from
+		the login-pull window, same shape as the 037/038/039 drills):
+		open the double-drop window -> kill a monster (doubled drop) ->
+		close it -> baseline kill -> open double exp -> kill -> close ->
+		baseline kill. Every leg is asserted through receipts, not timers."""
+		if getattr(self, "_activityDrillStarted", False):
+			if not getattr(self, "_activityDrillDone", False):
+				return  # still in flight
+			if not getattr(self, "_activityDrillGaveUp", False):
+				return  # completed run stays closed
+			msg = f"Avatar[{self.id}] ACTIVITY DRILL RETRY (after gave up)"
+			INFO_MSG(msg)
+		self._activityDrillStarted = True
+		self._activityDrillDone = False
+		self._activityDrillGaveUp = False
+		self._activityDrillTries = 0
+		self._activityDrillStage = activities.STAGE_DROP_ON
+		self._activityDoubleDropSeen = False
+		self._activityBaselineDropSeen = False
+		self._activityExpReceiptSeen = False
+		self._activityLastDeny = None
+		msg = f"Avatar[{self.id}] ACTIVITY DRILL START self={self.name}"
+		INFO_MSG(msg)
+		# The first tick is the START call itself (038 drill tail rule).
+		self._activityDrillStep()
+
+	def _activityDrillStep(self):
+		"""Stage machine for the activity drill (see reqActivityDrill);
+		every tick re-arms while unfinished (038 ruling: an advancing leg
+		needs the next tick to observe its receipt)."""
+		if not getattr(self, "_activityDrillStarted", False) or self._activityDrillDone:
+			return
+		stage = self._activityDrillStage
+		if stage == activities.STAGE_DROP_ON:
+			if self._activityDoubleDropSeen:
+				self._activityDrillStage = activities.STAGE_DROP_OFF
+			else:
+				self.reqActivitySet(activities.ACT_DOUBLE_DROP, 1)
+				self.reqActivityJoin(activities.ACT_DOUBLE_DROP)
+		elif stage == activities.STAGE_DROP_OFF:
+			self.reqActivitySet(activities.ACT_DOUBLE_DROP, 0)
+			self._activityDrillStage = activities.STAGE_DROP_BASELINE
+		elif stage == activities.STAGE_DROP_BASELINE:
+			if self._activityBaselineDropSeen:
+				self._activityDrillStage = activities.STAGE_EXP_ON
+		elif stage == activities.STAGE_EXP_ON:
+			if self._activityExpReceiptSeen:
+				self._activityDrillStage = activities.STAGE_EXP_OFF
+			else:
+				self.reqActivitySet(activities.ACT_DOUBLE_EXP, 1)
+				self.reqActivityJoin(activities.ACT_DOUBLE_EXP)
+		elif stage == activities.STAGE_EXP_OFF:
+			self.reqActivitySet(activities.ACT_DOUBLE_EXP, 0)
+			self._activityDrillStage = activities.STAGE_EXP_BASELINE
+		elif stage == activities.STAGE_EXP_BASELINE:
+			self._activityDrillDone = True
+			msg = (f"Avatar[{self.id}] ACTIVITY DRILL DONE "
+			       f"double_drop={int(self._activityDoubleDropSeen)} "
+			       f"baseline={int(self._activityBaselineDropSeen)} "
+			       f"exp_on={int(self._activityExpReceiptSeen)}")
+			INFO_MSG(msg)
+			return
+		# Re-arm while unfinished (038 drill tail rule).
+		self._activityDrillTries += 1
+		if self._activityDrillTries <= ACTIVITY_DRILL_TRIES:
+			self.addTimer(ACTIVITY_DRILL_POLL_SECS, 0, TIMER_ACTIVITY_DRILL)
+			return
+		self._activityDrillGaveUp = True
+		msg = (f"Avatar[{self.id}] ACTIVITY DRILL GAVE UP stage={stage} "
+		       f"tries={self._activityDrillTries}")
+		INFO_MSG(msg)
 
 	def reqDepotDeposit(self, itemId, count):
 		"""
@@ -2125,7 +2275,7 @@ class Avatar(KBEngine.Proxy):
 			self.equipDepot.append({"dbid": item.databaseID, "strengthen": 0})
 			msg = "Avatar[%i] DEPOSIT itemId=%i count=%i -> Item dbid=%i depot=%i" % (
 				self.id, itemId, removed, item.databaseID, len(self.equipDepot))
-			evidenceLog(msg)
+			INFO_MSG(msg)
 
 		item = KBEngine.createEntityLocally("Item", {
 			"itemId": itemId,
@@ -2167,7 +2317,7 @@ class Avatar(KBEngine.Proxy):
 		item.destroy()
 		msg = "Avatar[%i] WITHDRAW Item dbid=%i itemId=%i count=%i -> bag (depot=%i)" % (
 			self.id, itemDbid, item.itemId, item.count, len(self.equipDepot))
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _findOwnedEquip(self, equipDbid):
 		"""Find the locally owned equipment entity (linear scan, fine at demo scale; same
@@ -2198,7 +2348,7 @@ class Avatar(KBEngine.Proxy):
 			before.get("maxHp", 0), total["maxHp"], before.get("attack", 0), total["attack"],
 			before.get("defense", 0), total["defense"], before.get("qi", 0), total["qi"],
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def reqForgeEquip(self, itemId, slot):
 		"""
@@ -2218,7 +2368,7 @@ class Avatar(KBEngine.Proxy):
 			self.equipDepot.append({"dbid": equip.databaseID, "strengthen": 0})
 			msg = "Avatar[%i] FORGE Equipment dbid=%i itemId=%i slot=%s -> depot=%i" % (
 				self.id, equip.databaseID, itemId, slot, len(self.equipDepot))
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		equip = KBEngine.createEntityLocally("Equipment", {
 			"itemId": itemId,
 			"itemType": 2,
@@ -2346,14 +2496,14 @@ class Avatar(KBEngine.Proxy):
 			talisman.deleteFromDB()
 			talisman.destroy()
 			msg = "Avatar[%i] TALISMAN dbid=%i DEPLETED -> destroyed" % (self.id, talismanDbid)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			power = 0
 		else:
 			talisman.charges = remaining
 			power = talisman.power
 			msg = "Avatar[%i] TALISMAN dbid=%i use -> charges=%i power=%i" % (
 				self.id, talismanDbid, remaining, power)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 		if self.cell is not None and power > 0:
 			self.cell.useTalismanBlast(int(DEMO_TALISMAN_RADIUS), power)
 
@@ -2382,7 +2532,7 @@ class Avatar(KBEngine.Proxy):
 				return
 			msg = "Avatar[%i] FORGE TALISMAN dbid=%i charges=%i power=%i" % (
 				self.id, talisman.databaseID, talisman.charges, talisman.power)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if self.client is not None:
 				self.client.onTalismanGained(talisman.databaseID)
 		talisman.writeToDB(onSaved)
@@ -2402,7 +2552,7 @@ class Avatar(KBEngine.Proxy):
 			self.petList.append({"dbid": pet.databaseID, "name": name, "realm": pet.realm})
 			msg = "Avatar[%i] ADOPT PET dbid=%i name=%s roster=%i" % (
 				self.id, pet.databaseID, name, len(self.petList))
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if self.client is not None:
 				self.client.onPetAdopted(pet.databaseID)
 		pet = KBEngine.createEntityLocally("Pet", {
@@ -2438,7 +2588,7 @@ class Avatar(KBEngine.Proxy):
 			pet.createCellEntity(space.cell)
 			msg = "Avatar[%i] SUMMON PET dbid=%i name=%s -> cell space=%i" % (
 				self.id, petDbid, pet.name, DEMO_SPACE_INDEX)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 
 		loaded = next((e for e in KBEngine.entities.values()
 			if getattr(e, "className", "") == "Pet" and e.databaseID == petDbid), None)
@@ -2466,7 +2616,7 @@ class Avatar(KBEngine.Proxy):
 			return
 		pet.destroyCellEntity()
 		msg = "Avatar[%i] RECALL PET dbid=%i name=%s" % (self.id, pet.databaseID, pet.name)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def reqAcceptBounty(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands

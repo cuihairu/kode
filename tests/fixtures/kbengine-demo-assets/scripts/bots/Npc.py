@@ -14,4 +14,4 @@ class Npc(KBEngine.Entity):
 	def __init__(self):
 		KBEngine.Entity.__init__(self)
 		msg = f"bots Npc[{self.id}] client entity created kind={getattr(self, 'npcKind', '')}"
-		evidenceLog(msg)
+		INFO_MSG(msg)

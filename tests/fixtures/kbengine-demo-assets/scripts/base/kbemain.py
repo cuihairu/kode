@@ -16,6 +16,13 @@ def onBaseAppReady(isBootstrap):
 	# Mini ARPG: create the space manager as soon as the baseapp is ready (it creates a Space per space index)
 	KBEngine.createEntityLocally("Spaces", {})
 
+	# DEMO-GAME-040: two resident activity rows (double drop / double
+	# exp). Their writeToDB calls register them for autoload, so on a
+	# restart the rows come back from the database without duplicating.
+	for _activityId in (1, 2):
+		KBEngine.createEntityLocally("Activity", {"activityId": _activityId})
+		INFO_MSG("onBaseAppReady: Activity[%i] created" % _activityId)
+
 	# DEMO-GAME-036: the cross-server arena referee lives only on the
 	# arena service group (run-demo-engine.sh exports KBE_DEMO_GROUP=2
 	# there, "arena" accepted as the mnemonic alias); home groups never

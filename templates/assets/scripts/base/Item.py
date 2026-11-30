@@ -18,4 +18,4 @@ class Item(KBEngine.Entity):
 		msg = "Item[%i] SAVED dbid=%i itemId=%i count=%i owner=%i" % (
 			self.id, self.databaseID, self.itemId, self.count, self.ownerDbid,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)

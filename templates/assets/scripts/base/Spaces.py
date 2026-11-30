@@ -15,7 +15,7 @@ class Spaces(KBEngine.Entity):
 		KBEngine.Entity.__init__(self)
 		INFO_MSG("Spaces[%i] created, building demo spaces..." % self.id)
 		msg = "Spaces[%i] created (baseapp)" % self.id
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# Mini ARPG: a single world space (index 1); add more indexes here when extending to multiple spaces.
 		# DEMO-GAME-020 instance slot: sect maps are keyed by spaceIndex=1000+sectDbid
 		# (SECT_SPACE_INDEX_BASE), created lazily; the persistent world space is not pre-built.

@@ -61,7 +61,7 @@ class Account(KBEngine.Proxy):
 		if self._arenaDbid:
 			msg = (f"Account[{self.id}] client lost while arena round in "
 				   f"flight (dbid={self._arenaDbid}) -- custodian stays armed")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		self.destroy()
 
@@ -79,7 +79,7 @@ class Account(KBEngine.Proxy):
 		props["race"] = cultivation.normalize_race(race)
 		INFO_MSG(f"Account[{self.id}].reqCreateAvatar: {name} race={props['race']} spiritRoots={props['spiritRoots']}")
 		msg = f"Account[{self.id}].reqCreateAvatar: {name} race={props['race']} spiritRoots={props['spiritRoots']}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		avatar = KBEngine.createEntityLocally("Avatar", props)
 		if avatar is None:
 			ERROR_MSG(f"Account[{self.id}].reqCreateAvatar: create avatar failed")
@@ -110,7 +110,7 @@ class Account(KBEngine.Proxy):
 		self.avatars.append({"name": avatar.name, "dbid": avatar.databaseID})
 		self.writeToDB()
 		msg = f"Account[{self.id}] AVATAR ROSTER REGISTERED name={avatar.name} dbid={avatar.databaseID}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.armArenaCustodian(avatar.databaseID)
 
 	# ---- arena custodian (DEMO-GAME-036, ArenaGoer round trip) ----
@@ -128,7 +128,7 @@ class Account(KBEngine.Proxy):
 		if self._arenaTimer is None:
 			self._arenaTimer = self.addTimer(arena.ARENA_POLL_SECS, arena.ARENA_POLL_SECS, TIMER_ARENA)
 		msg = f"Account[{self.id}] ARENA CUSTODIAN armed dbid={dbid}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _arenaPoll(self):
 		if not self._arenaDbid:
@@ -155,27 +155,27 @@ class Account(KBEngine.Proxy):
 			self._arenaProbed = True
 			msg = (f"Account[{self.id}] ARENA PROBE dbid={self._arenaDbid} "
 				   f"state=ACTIVE -> expect arbitration DENY")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			KBEngine.createEntityFromDBID("Avatar", self._arenaDbid, self._onArenaProbe)
 			return
 		if arena.home_may_load(state):
 			msg = (f"Account[{self.id}] ARENA RETURN dbid={self._arenaDbid} "
 				   f"state=RETURNED -> reload home")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			KBEngine.createEntityFromDBID("Avatar", self._arenaDbid, self._onArenaReload)
 
 	def _onArenaProbe(self, baseRef, dbid, wasActive):
 		if baseRef is None:
 			msg = (f"Account[{self.id}] ARENA CUSTODY DENIED dbid={dbid} "
 				   f"(online at another server group -- entitylog arbitration)")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		# ACTIVE implies custody elsewhere, so a successful probe is an
 		# anomaly (arena group died mid-round without settling): close the
 		# round here -- RETURNED + persist -- so the row cannot wedge the
 		# single-shot gate on later boots, then hand the avatar over.
 		msg = f"Account[{self.id}] ARENA PROBE unexpectedly loaded dbid={dbid} -> close as RETURNED"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		baseRef.arenaState = arena.ARENA_STATE_RETURNED
 		baseRef._arenaInArena = False
 		baseRef.writeToDB()
@@ -189,12 +189,12 @@ class Account(KBEngine.Proxy):
 		if baseRef is None:
 			ERROR_MSG(f"Account[{self.id}] arena reload failed dbid={dbid}")
 			msg = f"Account[{self.id}] ARENA RELOAD dbid={dbid} FAILED"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		msg = (f"Account[{self.id}] ARENA HOMECOMING dbid={dbid} "
 			   f"name={baseRef.name} wins={baseRef.arenaWins} "
 			   f"state={baseRef.arenaState}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._handoverHome(baseRef)
 		self._arenaDbid = 0
 		if self._arenaTimer is not None:
@@ -254,18 +254,18 @@ class Account(KBEngine.Proxy):
 				msg = (f"Account[{self.id}] REBOUND RESTORED AVATAR id={avatar.id} "
 					f"name={avatar.name} realm={avatar.realm} exp={avatar.experience} "
 					f"sectId={avatar.sectId}")
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				INFO_MSG(f"Account[{self.id}] rebind restored avatar {avatar.name}")
 				return
 			if not name:
 				name = f"bot{self.id}"
 			INFO_MSG(f"Account[{self.id}].reqSelectAvatar: {name} not in roster, create")
 			msg = f"Account[{self.id}] SELECT AVATAR {name}: not in roster -> create"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self.reqCreateAvatar(name, 1)
 			return
 		msg = f"Account[{self.id}] SELECT AVATAR {name}: roster dbid={dbid} -> readFromDB"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		KBEngine.createEntityFromDBID("Avatar", dbid, self._onAvatarLoaded)
 
 	def _onAvatarLoaded(self, baseRef, dbid, wasActive):
@@ -279,11 +279,11 @@ class Account(KBEngine.Proxy):
 		if baseRef is None:
 			ERROR_MSG(f"Account[{self.id}] avatar dbid={dbid} load failed")
 			msg = f"Account[{self.id}] AVATAR READ FROM DB dbid={dbid} FAILED"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		msg = (f"Account[{self.id}] AVATAR READ FROM DB dbid={dbid} name={baseRef.name} "
 			f"realm={baseRef.realm} exp={baseRef.experience} sectId={baseRef.sectId}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		INFO_MSG(f"Account[{self.id}] avatar read from DB: {baseRef.name} (dbid={dbid})")
 		# DEMO-GAME-029 ordering: hand the client over first, then create the
 		# cell (createEntityFromDBID restored the base entity cell-less; the

@@ -17,4 +17,4 @@ class Pet(KBEngine.Entity):
 		msg = "Pet[%i] SAVED dbid=%i name=%s owner=%i" % (
 			self.id, self.databaseID, self.name, self.ownerDbid,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)

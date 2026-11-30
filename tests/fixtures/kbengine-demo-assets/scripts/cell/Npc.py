@@ -17,7 +17,7 @@ class Npc(KBEngine.Entity):
 			self.id, getattr(self, "npcKind", ""),
 			self.position.x, self.position.y, self.position.z,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onTalk(self, callerId):
 		"""
@@ -32,7 +32,7 @@ class Npc(KBEngine.Entity):
 			DEBUG_MSG("Npc[%i].onTalk: unknown kind or caller gone (%i)" % (self.id, callerId))
 			return
 		msg = "Npc[%i] TALK caller=Avatar[%i] kind=%s" % (self.id, callerId, self.npcKind)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		caller.onNpcTalkReply(self.id, text)
 
 	def onOfferRequest(self, callerId, defId):
@@ -51,5 +51,5 @@ class Npc(KBEngine.Entity):
 		msg = "Npc[%i] OFFER caller=Avatar[%i] def=%s ok=%i reason=%s" % (
 			self.id, callerId, defId, 1 if ok else 0, reason,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		caller.onNpcOfferReply(self.id, defId, 1 if ok else 0, reason)

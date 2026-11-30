@@ -33,7 +33,7 @@ class Inventory(KBEngine.EntityComponent):
 		msg = "Inventory addItem itemId=%i asked=%i added=%i slots=%i" % (
 			itemId, count, added, len(self.items),
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.onItemGained({"itemId": itemId, "count": added})
 		return added
 
@@ -49,5 +49,5 @@ class Inventory(KBEngine.EntityComponent):
 		msg = "Inventory takeItem itemId=%i asked=%i removed=%i slots=%i" % (
 			itemId, count, removed, len(self.items),
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		return removed

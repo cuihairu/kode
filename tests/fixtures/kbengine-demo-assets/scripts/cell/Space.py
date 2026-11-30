@@ -66,7 +66,7 @@ class Space(KBEngine.Entity):
 		Lands before TIMER_ID_SPAWN (0.1s), so the swap is race-free."""
 		self.isArena = True
 		msg = f"Space cell[{self.id}] setupArena: boss roster armed (spaceID={self.spaceID})"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onTimer(self, timerID, userArg):
 		"""
@@ -94,7 +94,7 @@ class Space(KBEngine.Entity):
 		self.monsterIds = spawned
 		INFO_MSG("Space cell[%i] spawn done: %s" % (self.id, spawned))
 		msg = f"Space cell[{self.id}] spawn done: {spawned} ({tag}) (spaceID={self.spaceID})"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _spawnNpcs(self):
 		"""Static NPC presences (DEMO-GAME-035): one deferred pass, npcKind
@@ -109,7 +109,7 @@ class Space(KBEngine.Entity):
 		msg = "Space cell[%i] npc spawn done: %s (spaceID=%i)" % (
 			self.id, spawned, self.spaceID,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _topupMonsters(self):
 		"""Spawn from the spawn-table diff: a slot whose entity has been destroyed respawns at its origin point (023 combat-loop keep-alive)."""
@@ -127,7 +127,7 @@ class Space(KBEngine.Entity):
 			self.monsterIds[idx] = m.id if m is not None else 0
 		if respawned:
 			msg = "Space cell[%i] monsters respawned: %s" % (self.id, respawned)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 
 	def onEnterSpace(self):
 		"""

@@ -41,7 +41,7 @@ class Monster(Avatar):
 		Hit counter: set the attacker as aggro target (not limited by AGGRO_RANGE, chased on the next tick)
 		"""
 		msg = "Monster[%i].onDamaged attacker=Avatar[%i] -> counter-aggro" % (self.id, attackerId)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.aiTargetId = attackerId
 
 	def onMove(self, position, userData=None):
@@ -80,20 +80,31 @@ class Monster(Avatar):
 			# Unconditional self-destroy -- a reward-branch failure must not swallow destroy, otherwise hp=0 corpses linger on the field.
 			killer = KBEngine.entities.get(attackerId)
 			if killer is not None and getattr(killer, "className", "") == "Avatar":
+				# DEMO-GAME-040 activity multiplier: the drop count and the
+				# experience payout double while the matching window is live;
+				# the cell avatar carries the base-pushed live value.
+				drop_mult = max(1, int(getattr(killer, "activityDropMult", 1)))
+				exp_mult = max(1, int(getattr(killer, "activityExpMult", 1)))
+				drop_count = DEMO_DROP_ITEM_COUNT * drop_mult
 				killer.bag.gold += DEMO_GOLD_PER_KILL
-				killer.base.cellAddExperience(DEMO_XP_PER_KILL)
+				killer.base.cellAddExperience(DEMO_XP_PER_KILL * exp_mult)
 				# DEMO-GAME-034 quest hook: kill-goal Task instances on the
 				# base side advance by one per kill.
 				killer.base.questAddKill()
 				# DEMO-GAME-036 arena hook: settles a custodied entrant's
 				# round (arenaState gate inside; no-op otherwise).
 				killer.base.onArenaKill()
-				msg = "Monster[%i] KILLED by Avatar[%i] reward gold+=%i exp+=%i" % (
-					self.id, attackerId, DEMO_GOLD_PER_KILL, DEMO_XP_PER_KILL,
-				)
-				evidenceLog(msg)
+				msg = (f"Monster[{self.id}] KILLED by Avatar[{attackerId}] "
+				       f"reward gold+={DEMO_GOLD_PER_KILL} "
+				       f"exp+={DEMO_XP_PER_KILL * exp_mult} "
+				       f"drop={drop_count} mult={drop_mult}")
+				INFO_MSG(msg)
 				# Drop into bag (DEMO-GAME-013): stacking merge uses the bag.addItem pure-function core.
-				killer.bag.addItem(DEMO_DROP_ITEM_ID, DEMO_DROP_ITEM_COUNT)
+				killer.bag.addItem(DEMO_DROP_ITEM_ID, drop_count)
+				# DEMO-GAME-040 cell -> base receipt: the base drill counts the
+				# live multiplier and the drop count to anchor "double on /
+				# back to 1 off" rather than inferring it from the bag.
+				killer.base.onActivityDrop(drop_mult, drop_count)
 			self.destroy()
 
 	def think(self):
@@ -150,7 +161,7 @@ class Monster(Avatar):
 			monster_ai.AI_STATE_NAMES.get(newState, str(newState)),
 			self.position.x, self.position.y, self.position.z,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.aiState = newState
 
 	def _moveToPoint(self, point, velocity):
@@ -168,7 +179,7 @@ class Monster(Avatar):
 		scale = self._bindScale()
 		if scale != self.aiSpeedScale:
 			msg = "Monster[%i] BIND speed x%.1f (formation ring)" % (self.id, scale)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self.aiSpeedScale = scale
 		target = self._pickTarget()
 		if target is not None:
@@ -216,7 +227,7 @@ class Monster(Avatar):
 					getattr(self, "dominantRoot", cultivation.ROOT_NONE),
 					getattr(target, "dominantRoot", cultivation.ROOT_NONE), mult, target.hp,
 				)
-				evidenceLog(msg)
+				INFO_MSG(msg)
 		elif action == "return":
 			if not self.aiMoving:
 				self._moveToPoint(self.aiHomePos, monster_ai.MOVE_VELOCITY * self.aiSpeedScale)

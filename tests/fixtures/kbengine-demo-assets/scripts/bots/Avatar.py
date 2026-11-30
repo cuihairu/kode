@@ -42,14 +42,14 @@ class Avatar(KBEngine.Entity):
 		self.realmUpCount = 0
 		INFO_MSG(f"bots Avatar[{self.id}] client entity created, pos={getattr(self, 'position', None)}")
 		msg = f"bots Avatar[{self.id}] client entity created (entity sync), pos={getattr(self, 'position', None)}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _fightAt(self, monsterId, x, z):
 		"""Radar target: reqAttack once in range (exposed cell method),
 		reqGoto for server-authoritative walking when far."""
 		if monsterId != self.lastTargetId:
 			msg = f"bots Avatar[{self.id}] target Monster[{monsterId}] radar=({x:.1f},{z:.1f})"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self.lastTargetId = monsterId
 			# Retarget resets walking: cell-face calls fired inside the login sync
 			# window are dropped by the engine (real machine: the reqGoto sent
@@ -74,7 +74,7 @@ class Avatar(KBEngine.Entity):
 			self.aiMoving = True
 			msg = (f"bots Avatar[{self.id}] move toward Monster[{monsterId}] "
 				f"from ({self.position.x:.1f},{self.position.z:.1f}) dist={dist:.1f}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			# Engine evidence: client_lib moveToPoint is driven by a 0.1s
 			# ScriptCallbacks timer that never pumps in the bots process (real
 			# machine: no onMoveOver/onMoveFailure after the call); client-side
@@ -96,7 +96,7 @@ class Avatar(KBEngine.Entity):
 		KBEngine method.(client entity entered the world: gameplay loop start)
 		"""
 		msg = f"bots Avatar[{self.id}] onEnterWorld pos=({self.position.x:.1f},{self.position.z:.1f})"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# DEMO-GAME-023 bot loop kick-off: cultivation starts with the first
 		# practice call; onHPChanged keeps pumping per damage tick so the
 		# realm threshold is reached inside the run window.
@@ -111,7 +111,7 @@ class Avatar(KBEngine.Entity):
 		"""
 		self.aiMoving = False
 		msg = f"bots Avatar[{self.id}] arrived ({self.position.x:.1f},{self.position.z:.1f})"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.lastTargetId and self.cell is not None:
 			self.cell.reqAttack(self.lastTargetId)
 
@@ -122,7 +122,7 @@ class Avatar(KBEngine.Entity):
 		self.aiMoving = False
 		msg = (f"bots Avatar[{self.id}] move FAILED "
 			f"(pos={self.position.x:.1f},{self.position.z:.1f})")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onLevelUp(self, newLevel):
 		"""
@@ -132,7 +132,7 @@ class Avatar(KBEngine.Entity):
 		(one-shot on the base side; the poll timer drives the legs).
 		"""
 		msg = f"bots Avatar[{self.id}] onLevelUp level={newLevel}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.base is not None:
 			self.base.reqPractice()
 			if newLevel % 5 == 0:
@@ -149,7 +149,7 @@ class Avatar(KBEngine.Entity):
 		"""
 		self.realmUpCount += 1
 		msg = f"bots Avatar[{self.id}] onRealmUp realm={realm} count={self.realmUpCount}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.realmUpCount == 1:
 			if self.base is not None:
 				self.base.reqPlaceFormation("gather", self.position.x, self.position.z)
@@ -178,7 +178,7 @@ class Avatar(KBEngine.Entity):
 		(join-or-found, see the sect branch comment below).
 		"""
 		msg = f"bots Avatar[{self.id}] onFormationPlaced kind={kind} fid={formationId}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.base is None:
 			return
 		self.base.reqAdoptPet(f"pet-{getattr(self, 'name', self.id)}")
@@ -196,10 +196,10 @@ class Avatar(KBEngine.Entity):
 		"""
 		Client method.(Avatar.def ClientMethods, DEMO-GAME-023 chain)
 		Adopt receipt -> summon beside (the assist anchor is the cell-side
-		Pet ASSIST evidenceLog).
+		Pet ASSIST INFO_MSG).
 		"""
 		msg = f"bots Avatar[{self.id}] onPetAdopted dbid={petDbid} -> summon"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.base is not None:
 			self.base.reqSummonPet(petDbid)
 
@@ -210,7 +210,7 @@ class Avatar(KBEngine.Entity):
 		useTalismanBlast).
 		"""
 		msg = f"bots Avatar[{self.id}] onTalismanGained dbid={talismanDbid} -> use"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.base is not None:
 			self.base.reqUseTalisman(talismanDbid)
 
@@ -231,31 +231,31 @@ class Avatar(KBEngine.Entity):
 		"""Sect channel push (DEMO-GAME-019/023): real implementation for the
 		stub declared above; anchor proves cross-entity roster broadcast."""
 		msg = f"bots Avatar[{self.id}] SECT CHAT from={sender} text={text}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onTaskAccepted(self, taskDbid, defId):
 		"""Quest push (DEMO-GAME-034): accept receipt."""
 		msg = f"bots Avatar[{self.id}] TASK ACCEPTED task={taskDbid} def={defId}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onTaskProgress(self, taskDbid, progress, goal):
 		"""Quest push (DEMO-GAME-034): progress heartbeat; progress==goal
 		marks the task ready for delivery."""
 		msg = (f"bots Avatar[{self.id}] TASK PROGRESS task={taskDbid} "
 			f"progress={progress}/{goal}{' READY' if progress >= goal else ''}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onTaskDelivered(self, taskDbid, gold, exp, itemId, itemCount):
 		"""Quest push (DEMO-GAME-034): delivery summary (the reward
 		numbers are the reward-to-account anchor)."""
 		msg = (f"bots Avatar[{self.id}] TASK DELIVERED task={taskDbid} "
 			f"reward gold={gold} exp={exp} item={itemId}x{itemCount}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onQuestBoardUpdated(self, count):
 		"""Quest push (DEMO-GAME-034): sect board change broadcast."""
 		msg = f"bots Avatar[{self.id}] QUEST BOARD updated postings={count}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onNpcSeen(self, npcId, kind):
 		"""NPC presence push (DEMO-GAME-035, NpcTalker face): fire the
@@ -264,7 +264,7 @@ class Avatar(KBEngine.Entity):
 		and the own-cell exposed call (NPC id as the argument, the
 		reqAttack shape) is the interaction face."""
 		msg = f"bots Avatar[{self.id}] NPC SEEN npc={npcId} kind={kind}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.cell is not None:
 			self.cell.reqTalkNpc(npcId)
 
@@ -272,14 +272,14 @@ class Avatar(KBEngine.Entity):
 		"""NPC dialogue push (DEMO-GAME-035): the catalog text body
 		relayed through the Avatar base (cell -> base -> client)."""
 		msg = f"bots Avatar[{self.id}] NPC TALK npc={npcId} text={text}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onMailHeader(self, mailDbid, sender, title, state, hasAttach):
 		"""Mailbox header push (DEMO-GAME-037, MailUser.def): one row per
 		fetched mail; the unread row drives the drill claim leg."""
 		msg = (f"bots Avatar[{self.id}] MAIL HEADER dbid={mailDbid} "
 			f"from={sender} title={title} state={state} attach={hasAttach}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onMailList(self, total, unread):
 		"""Mailbox summary push (DEMO-GAME-037, MailUser.def): login pull
@@ -291,7 +291,7 @@ class Avatar(KBEngine.Entity):
 		collide with the 036 arena teardown the way level-up moments do
 		(037 real-machine finding: 62 Illegal-access rejections)."""
 		msg = f"bots Avatar[{self.id}] MAIL LIST total={total} unread={unread}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.base is not None and not getattr(self, "_mailDrillFired", False):
 			self._mailDrillFired = True
 			self.base.reqMailDrill()
@@ -304,13 +304,19 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_skillDrillFired", False):
 			self._skillDrillFired = True
 			self.base.reqSkillDrill()
+		# DEMO-GAME-040 activity drill: same login-pull window, own
+		# one-shot guard -- open/kill/close/baseline anchors run on the
+		# base stage machine off the kill receipts.
+		if self.base is not None and not getattr(self, "_activityDrillFired", False):
+			self._activityDrillFired = True
+			self.base.reqActivityDrill()
 
 	def onMailResult(self, op, mailDbid, ok, reason):
 		"""Mailbox settlement push (DEMO-GAME-037, MailUser.def): sent /
 		claimed / deleted receipts and honest DENY reasons."""
 		msg = (f"bots Avatar[{self.id}] MAIL RESULT op={op} dbid={mailDbid} "
 			f"ok={ok} reason={reason}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onContainerOpened(self, tier, capacity, slots, summary):
 		"""Container open push (DEMO-GAME-038, ContainerKeeper.def): the
@@ -318,14 +324,26 @@ class Avatar(KBEngine.Entity):
 		this receipt (open/replay faces)."""
 		msg = (f"bots Avatar[{self.id}] CONTAINER OPENED tier={tier} "
 			f"capacity={capacity} slots={slots} [{summary}]")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onContainerResult(self, op, tier, ok, reason):
 		"""Container settlement push (DEMO-GAME-038, ContainerKeeper.def):
 		opened / stored / taken receipts and honest DENY reasons."""
 		msg = (f"bots Avatar[{self.id}] CONTAINER RESULT op={op} tier={tier} "
 			f"ok={ok} reason={reason}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
+
+	def onActivityAnnouncement(self, activityId, text):
+		"""Activity banner relay (DEMO-GAME-040, ActivityGoer.def)."""
+		msg = (f"bots Avatar[{self.id}] ACTIVITY ANNOUNCEMENT "
+		       f"id={activityId} text={text}")
+		INFO_MSG(msg)
+
+	def onActivityReward(self, activityId, gold):
+		"""Activity close-time reward receipt (DEMO-GAME-040)."""
+		msg = (f"bots Avatar[{self.id}] ACTIVITY REWARD "
+		       f"id={activityId} gold={gold}")
+		INFO_MSG(msg)
 
 	def onBodySeized(self, a1, a2):
 		"""Avatar bots-client Client face declared in Avatar.def; implementation lands

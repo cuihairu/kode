@@ -36,7 +36,7 @@ class Sect(KBEngine.Entity):
 		msg = "Sect[%i] %s DENY actor=%i target=%s reason=%s" % (
 			self.databaseID, action, actorDbid,
 			"none" if targetDbid is None else str(targetDbid), reason)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _guard(self, action, actorDbid, targetDbid=None):
 		"""Common guard head: actor on the roster + target resolvable.
@@ -78,7 +78,7 @@ class Sect(KBEngine.Entity):
 			self.databaseID, actorDbid, targetDbid,
 			cultivation.RANK_NAMES.get(oldRank, "?"),
 			cultivation.RANK_NAMES.get(newRank, "?"))
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def demote(self, actorDbid, targetDbid):
 		"""Leader-only, one step down (probation floor)."""
@@ -102,7 +102,7 @@ class Sect(KBEngine.Entity):
 			self.databaseID, actorDbid, targetDbid,
 			cultivation.RANK_NAMES.get(oldRank, "?"),
 			cultivation.RANK_NAMES.get(newRank, "?"))
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def kick(self, actorDbid, targetDbid):
 		"""Kick by matrix: elder+ and strictly lower target; the leader cannot
@@ -126,7 +126,7 @@ class Sect(KBEngine.Entity):
 		self.writeToDB()
 		msg = "Sect[%i] KICK actor=%i target=%i members=%i" % (
 			self.databaseID, actorDbid, targetDbid, len(self.members))
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def invite(self, actorDbid, targetDbid):
 		"""Invite by matrix (elder+): enroll an online sect-less Avatar as a
@@ -158,7 +158,7 @@ class Sect(KBEngine.Entity):
 		self.writeToDB()
 		msg = "Sect[%i] INVITE actor=%i target=%i members=%i" % (
 			self.databaseID, actorDbid, targetDbid, len(self.members))
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def setDept(self, actorDbid, targetDbid, dept):
 		"""Assign a department (elder+ onto strictly lower members)."""
@@ -179,7 +179,7 @@ class Sect(KBEngine.Entity):
 		msg = "Sect[%i] SET-DEPT actor=%i target=%i dept=%s deptLeader=%s" % (
 			self.databaseID, actorDbid, targetDbid,
 			cultivation.DEPT_NAMES.get(dept, "none"), "yes" if deptHead else "no")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	# ---- Quest board (DEMO-GAME-034) ----
 
@@ -207,7 +207,7 @@ class Sect(KBEngine.Entity):
 		self.writeToDB()
 		msg = (f"Sect[{self.databaseID}] QUEST POST actor={actorDbid} def={defId} "
 			f"board={len(self.questBoard)}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._broadcastBoard()
 
 	def postNpcQuest(self, defId):
@@ -231,7 +231,7 @@ class Sect(KBEngine.Entity):
 		self.writeToDB()
 		msg = (f"Sect[{self.databaseID}] NPC QUEST POST def={defId} "
 			f"poster=hall-official board={len(self.questBoard)}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._broadcastBoard()
 
 	def _broadcastBoard(self):
@@ -269,7 +269,7 @@ class Sect(KBEngine.Entity):
 		msg = "Sect[%i] CHAT from=%s len=%i members=%i" % (
 			self.databaseID, senderName, len(text), len(self.members),
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onWriteToDB(self, *args):
 		"""
@@ -279,4 +279,4 @@ class Sect(KBEngine.Entity):
 		msg = "Sect[%i] SAVED dbid=%i name=%s leader=%i members=%i" % (
 			self.id, self.databaseID, self.name, self.leaderDbid, len(self.members),
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)

@@ -20,9 +20,24 @@ class Avatar(KBEngine.Entity):
 		self.lastCastAt = {}
 		self.stoneGuardUntil = 0.0
 		self.qiMantleActive = False
+		# Activity multipliers (DEMO-GAME-040): the base pushes the live
+		# drop/exp values through activityMultChanged (base -> cell,
+		# ActivityGoer.def CellMethods); 1 keeps kills honest by default.
+		self.activityDropMult = 1
+		self.activityExpMult = 1
 		# Headless player auto-combat heartbeat: when cooldown is ready, pick the nearest living Monster in range and attack
 		# (bots-process client entities have no addTimer; the bots side only counterattacks in onHPChanged)
 		self.addTimer(DEMO_ATTACK_COOLDOWN, DEMO_ATTACK_COOLDOWN, self.TIMER_AUTOATTACK)
+
+	def activityMultChanged(self, dropMult, expMult):
+		"""KBEngine method.(ActivityGoer.def CellMethods, base -> cell relay
+		for DEMO-GAME-040) The Monster death settlement reads the live
+		multipliers off the killer avatar."""
+		self.activityDropMult = int(dropMult)
+		self.activityExpMult = int(expMult)
+		msg = ("Avatar[%i] ACTIVITY MULT -> drop=%i exp=%i" % (
+			self.id, self.activityDropMult, self.activityExpMult))
+		INFO_MSG(msg)
 
 	def onTimer(self, timerID, userArg):
 		"""
@@ -60,7 +75,7 @@ class Avatar(KBEngine.Entity):
 			getattr(self, "dominantRoot", cultivation.ROOT_NONE),
 			getattr(target, "dominantRoot", cultivation.ROOT_NONE), mult,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		target.receiveDamage(damage, self.id)
 
 	def reqAttack(self, targetId):
@@ -97,7 +112,7 @@ class Avatar(KBEngine.Entity):
 		# client-side witness chain settles; bots walking out to fight expire it.
 		self.spawnGuardUntil = time.time() + DEMO_SPAWN_PROTECT_SECONDS
 		msg = "Avatar[%i].onEnterSpace: ENTERED WORLD spaceID=%s pos=%s" % (self.id, self.spaceID, self.position)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# First radar push on entry: the login order is onClientEnabled (base attaches the client first) -> this hook,
 		# at this point both the cell and the base client are available; bots has no target-seeking face, so the headless player can move toward a target as soon as it enters the world.
 		self.reqRadarPing()
@@ -132,20 +147,20 @@ class Avatar(KBEngine.Entity):
 				msg = "Avatar[%i] radar ping: NO live monster (entities=%i monsters=%i)" % (
 					self.id, scanTotal, scanMonsters,
 				)
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				return
 			if True:
 				self.aiTargetId = best.id
 				msg = "Avatar[%i] radar ping nearest Monster[%i] dist=%.1f" % (
 					self.id, best.id, bestDist if bestDist is not None else -1,
 				)
-				evidenceLog(msg)
+				INFO_MSG(msg)
 				base = getattr(self, "base", None)
 				if base is not None:
 					base.onRadarPush(best.position.x, best.position.z, best.id)
 		except Exception as ex:
 			msg = "Avatar[%i] reqRadarPing EXC %r" % (self.id, ex)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 
 	# ---- NPC interaction (NpcTalker.def, DEMO-GAME-035) ----
 
@@ -176,7 +191,7 @@ class Avatar(KBEngine.Entity):
 			self.id, sum(1 for e in KBEngine.entities.values()
 				if getattr(e, "className", "") == "Npc"),
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _npcTarget(self, npcId):
 		"""Shared lookup: alive Npc entity in the same cellapp."""
@@ -206,7 +221,7 @@ class Avatar(KBEngine.Entity):
 			msg = "Avatar[%i] NPC TALK npc=%i out-of-range -> walk (%.1f)" % (
 				self.id, npcId, NPC_TALK_RANGE,
 			)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self.reqWalkToNpc(npcId)
 			return
 		npc.onTalk(self.id)
@@ -244,7 +259,7 @@ class Avatar(KBEngine.Entity):
 		msg = "Avatar[%i] NPC WALK npc=%i to (%.1f,%.1f)" % (
 			self.id, npcId, npc.position.x, npc.position.z,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onNpcTalkReply(self, npcId, text):
 		"""
@@ -282,7 +297,7 @@ class Avatar(KBEngine.Entity):
 		msg = "Avatar[%i] QUEST GRANT gold+=%i item=%ix%i bagGold=%i" % (
 			self.id, gold, itemId, itemCount, self.bag.gold,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def useTalismanBlast(self, radius, power):
 		"""
@@ -301,7 +316,7 @@ class Avatar(KBEngine.Entity):
 		msg = "Avatar[%i] TALISMAN BLAST radius=%.1f power=%i hits=%i" % (
 			self.id, radius, power, hits,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def receiveDamage(self, damage, attackerId):
 		"""
@@ -315,27 +330,27 @@ class Avatar(KBEngine.Entity):
 		# the guard expires (see onEnterSpace); Monster overrides receiveDamage
 		# entirely, so this only shields Avatar faces.
 		if time.time() < getattr(self, "spawnGuardUntil", 0.0):
-			evidenceLog("Avatar[%i].receiveDamage ignored by spawn guard attacker=%i" % (self.id, attackerId))
+			INFO_MSG("Avatar[%i].receiveDamage ignored by spawn guard attacker=%i" % (self.id, attackerId))
 			return
 		# Stone guard buff (DEMO-GAME-039): halves incoming damage while
 		# active; qi mantle (passive) then takes its flat reduction.
 		if time.time() < getattr(self, "stoneGuardUntil", 0.0):
 			damage = max(1, damage // skills.DEMO_SKILL_BUFF_DIVISOR)
-			evidenceLog(f"Avatar[{self.id}] SKILL GUARD halved dmg={damage} attacker={attackerId}")
+			INFO_MSG(f"Avatar[{self.id}] SKILL GUARD halved dmg={damage} attacker={attackerId}")
 		if getattr(self, "qiMantleActive", False):
 			damage = max(1, damage - skills.DEMO_SKILL_PASSIVE_REDUCTION)
-			evidenceLog(f"Avatar[{self.id}] SKILL MANTLE reduced dmg={damage} attacker={attackerId}")
+			INFO_MSG(f"Avatar[{self.id}] SKILL MANTLE reduced dmg={damage} attacker={attackerId}")
 		self.hp = max(0, self.hp - damage)
 		msg = "Avatar[%i].receiveDamage dmg=%i attacker=%i hp=%i" % (
 			self.id, damage, attackerId, self.hp,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		if self.hp == 0:
 			msg = "%s[%i] DIED (killer=%i)%s" % (
 				getattr(self, "className", "Avatar"), self.id, attackerId,
 				" -> respawn pending" if hasattr(self, "base") and self.base is not None else "",
 			)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			# Death settlement: the base destroys the cell (destroyCellEntity is a base-face API) + schedules the respawn timer.
 			# Monster (a pure cell entity) inherits this implementation and has no base -- its death rewards/self-destruction are done in its
 			# receiveDamage override; here respawn only runs in the Proxy case (base is not None).
@@ -357,7 +372,7 @@ class Avatar(KBEngine.Entity):
 					msg = "Avatar[%i] radar push attacker=%s[%i] via base" % (
 						self.id, getattr(attacker, "className", "?"), attackerId,
 					)
-					evidenceLog(msg)
+					INFO_MSG(msg)
 					base.onRadarPush(
 						attacker.position.x, attacker.position.z, attackerId,
 					)
@@ -394,7 +409,7 @@ class Avatar(KBEngine.Entity):
 			self.id, getattr(target, "className", "?"), target.id,
 			target.position.x, target.position.z,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.moveToPoint(
 			(target.position.x, self.position.y, target.position.z),
 			DEMO_BOTS_MOVE_VELOCITY, 0.0, None, False, False,
@@ -405,14 +420,14 @@ class Avatar(KBEngine.Entity):
 		KBEngine method.(engine moveToPoint arrival callback, entity.cpp:2948)
 		"""
 		msg = "Avatar[%i] arrived at (%.1f,%.1f)" % (self.id, self.position.x, self.position.z)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onMoveFailure(self, controllerId, userarg):
 		"""
 		KBEngine method.(engine movement failure callback: target lost, etc.)
 		"""
 		msg = "Avatar[%i] move FAILED at (%.1f,%.1f)" % (self.id, self.position.x, self.position.z)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def notifyMove(self):
 		"""Test-model supplement (composition-root acceptance): the entity calls its interface ROLE callback (default implementation in interfaces/ROLE.py)."""
@@ -445,7 +460,7 @@ class Avatar(KBEngine.Entity):
 			self.bag.addItem(item["itemId"], item["count"])
 		msg = (f"Avatar[{self.id}] MAIL GRANT dbid={mailDbid} "
 			f"items={[(i['itemId'], i['count']) for i in attachments]}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.base.onMailItemsGranted(mailDbid)
 
 	def containerTakeFromBag(self, tier, itemId, count):
@@ -462,12 +477,12 @@ class Avatar(KBEngine.Entity):
 			msg = (f"Avatar[{self.id}] CONTAINER PUT DENY tier={tier} "
 				f"itemId={itemId} asked={count} bag-has={removed} "
 				f"reason=no-bag")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self.base.onBagItemsTaken(tier, itemId, 0)
 			return
 		msg = (f"Avatar[{self.id}] CONTAINER BAG TAKE tier={tier} "
 			f"itemId={itemId} count={count}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.base.onBagItemsTaken(tier, itemId, count)
 
 	def containerGrantItems(self, tier, itemId, count):
@@ -478,7 +493,7 @@ class Avatar(KBEngine.Entity):
 		self.bag.addItem(itemId, count)
 		msg = (f"Avatar[{self.id}] CONTAINER GRANT tier={tier} "
 			f"itemId={itemId} count={count}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.base.onContainerItemsGranted(tier, itemId, count)
 
 	def containerSeedItems(self, itemId, count):
@@ -490,7 +505,7 @@ class Avatar(KBEngine.Entity):
 		self.bag.addItem(itemId, count)
 		msg = (f"Avatar[{self.id}] CONTAINER SEED itemId={itemId} "
 			f"count={count} slots={len(self.bag.items)}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def castSkill(self, skillId):
 		"""Avatar cell Cell face (Combat.def, DEMO-GAME-039): the mana
@@ -537,7 +552,7 @@ class Avatar(KBEngine.Entity):
 		self.mana -= skill["mpCost"]
 		msg = (f"Avatar[{self.id}] SKILL MANA skill={skillId} "
 			f"cost={skill['mpCost']} mana={self.mana}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._skillRelay(skills.SKILL_EV_MANA, skillId, self.mana)
 		if target_kind == "single":
 			damage = skills.skill_damage(
@@ -545,7 +560,7 @@ class Avatar(KBEngine.Entity):
 			msg = (f"Avatar[{self.id}] SKILL HIT skill={skillId} "
 				f"target={target.id} dmg={damage} "
 				f"element={skill['element']} vs root={getattr(target, 'dominantRoot', 0)}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			target.receiveDamage(damage, self.id)
 			self._skillRelay(skills.SKILL_EV_HIT, skillId, target.id)
 		elif target_kind == "aoe":
@@ -557,14 +572,14 @@ class Avatar(KBEngine.Entity):
 				hits += 1
 			msg = (f"Avatar[{self.id}] SKILL AOE skill={skillId} "
 				f"radius={skills.DEMO_SKILL_AOE_RADIUS} hits={hits}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._skillRelay(skills.SKILL_EV_AOE, skillId, hits)
 		else:
 			self.stoneGuardUntil = now + skills.DEMO_SKILL_BUFF_SECONDS
 			msg = (f"Avatar[{self.id}] SKILL BUFF skill={skillId} "
 				f"duration={skills.DEMO_SKILL_BUFF_SECONDS} "
 				f"divisor={skills.DEMO_SKILL_BUFF_DIVISOR}")
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			self._skillRelay(skills.SKILL_EV_BUFF, skillId,
 				int(skills.DEMO_SKILL_BUFF_SECONDS))
 
@@ -578,14 +593,14 @@ class Avatar(KBEngine.Entity):
 		self.qiMantleActive = True
 		msg = (f"Avatar[{self.id}] SKILL PASSIVE skill={skillId} "
 			f"reduction={skills.DEMO_SKILL_PASSIVE_REDUCTION}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _skillDeny(self, skillId, payload, reason):
 		"""Cast deny: honest reason in the log, relay to the base drill
 		counters (payload 0 = retryable, else the cooldown seconds)."""
 		msg = (f"Avatar[{self.id}] SKILL DENY skill={skillId} "
 			f"reason={reason} payload={payload}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self._skillRelay(skills.SKILL_EV_DENY, skillId, payload)
 
 	def _skillRelay(self, kind, skillId, payload):

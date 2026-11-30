@@ -23,5 +23,5 @@ class Account(KBEngine.Entity):
 		"""
 		INFO_MSG(f"bots Account[{self.id}].onLoginOK: reqSelectAvatar")
 		msg = f"bots Account[{self.id}].onLoginOK: reqSelectAvatar"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.base.reqSelectAvatar("")

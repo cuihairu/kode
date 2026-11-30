@@ -13,7 +13,7 @@ class Task(KBEngine.Entity):
 		msg = (f"Task[{self.id}] CREATE def={self.defId} category={self.category} "
 			f"owner={self.ownerDbid} assigner={self.assignerDbid} goal={quests.GOAL_NAMES.get(self.goalType, '?')}"
 			f"x{self.goalCount} progress={self.progress} state={self.state}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def addProgress(self, delta):
 		"""Increment hook (kill goals). Progress past goalCount clamps."""
@@ -40,7 +40,7 @@ class Task(KBEngine.Entity):
 		self.writeToDB(None, 1)
 		msg = (f"Task[{self.id}] PROGRESS def={self.defId} owner={self.ownerDbid} "
 			f"progress={self.progress}/{self.goalCount} state={self.state}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def markDelivered(self):
 		"""Delivery settlement: row removed (history lives in the evidence
@@ -52,5 +52,5 @@ class Task(KBEngine.Entity):
 		self.state = quests.STATE_DELIVERED
 		msg = (f"Task[{self.id}] DELIVERED def={self.defId} owner={self.ownerDbid} "
 			f"progress={self.progress}/{self.goalCount}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		self.destroy(True)

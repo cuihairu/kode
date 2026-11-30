@@ -32,7 +32,7 @@ class Formation(KBEngine.Entity):
 				self.id, kind, getattr(self, "ownerId", 0),
 				cultivation.FORMATION_DURATION,
 			)
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			if self.cell is not None:
 				self.destroyCellEntity()
 				self.addTimer(0.5, 0, TIMER_ID_DESTROY)

@@ -22,7 +22,7 @@ class ArenaMgr(KBEngine.Entity):
 		KBEngine.Entity.__init__(self)
 		INFO_MSG("ArenaMgr[%i] created: cross-server referee online" % self.id)
 		msg = "ArenaMgr[%i] created (arena group referee)" % self.id
-		evidenceLog(msg)
+		INFO_MSG(msg)
 		# Boss arena space, created once at referee boot so the first
 		# entrant never races the space setup (registration is shared
 		# with Spaces via the module registry).
@@ -46,7 +46,7 @@ class ArenaMgr(KBEngine.Entity):
 		msg = "ArenaMgr[%i] arena space requested (index=%i kind=%i)" % (
 			self.id, ARENA_SPACE_INDEX, arena.ARENA_SPACE_KIND,
 		)
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onTimer(self, timerID, userArg):
 		"""KBEngine method. (pickup sweep + failsafe sweep)"""
@@ -75,7 +75,7 @@ class ArenaMgr(KBEngine.Entity):
 			if dbid in self._entrants:
 				continue
 			msg = f"ArenaMgr[{self.id}] PICKUP dbid={dbid} -> createEntityFromDBID"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			KBEngine.createEntityFromDBID("Avatar", dbid, self._onEntrantLoaded)
 
 	def _onEntrantLoaded(self, baseRef, dbid, wasActive):
@@ -85,7 +85,7 @@ class ArenaMgr(KBEngine.Entity):
 		online) -- honest evidence, retried on the next sweep."""
 		if baseRef is None:
 			msg = f"ArenaMgr[{self.id}] PICKUP dbid={dbid} DENIED (custody held elsewhere)"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			return
 		baseRef.arenaState = ARENA_STATE_ACTIVE
 		baseRef._arenaInArena = True
@@ -99,7 +99,7 @@ class ArenaMgr(KBEngine.Entity):
 		baseRef.enterSpace(ARENA_SPACE_INDEX)
 		msg = (f"ArenaMgr[{self.id}] ENTRANT dbid={dbid} name={baseRef.name} "
 			   f"loaded -> arena space {ARENA_SPACE_INDEX} (custody held here)")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def entrantReturned(self, dbid):
 		"""Called by Avatar.onArenaKill after the round settles: the
@@ -107,7 +107,7 @@ class ArenaMgr(KBEngine.Entity):
 		self._entrants.pop(dbid, None)
 		self._deadlines.pop(dbid, None)
 		msg = f"ArenaMgr[{self.id}] ROUND CLOSED dbid={dbid}"
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def _failsafeSweep(self):
 		"""Fight drive + force-return sweep.
@@ -127,7 +127,7 @@ class ArenaMgr(KBEngine.Entity):
 					ref.cell.reqRadarPing()
 				except Exception as ex:
 					msg = f"ArenaMgr[{self.id}] radar drive dbid={dbid} EXC {ex!r}"
-					evidenceLog(msg)
+					INFO_MSG(msg)
 			self._deadlines[dbid] -= 1
 			ref = self._entrants.get(dbid)
 			if ref is None or ref.isDestroyed:
@@ -137,7 +137,7 @@ class ArenaMgr(KBEngine.Entity):
 			if self._deadlines[dbid] > 0:
 				continue
 			msg = f"ArenaMgr[{self.id}] FAILSAFE force-return dbid={dbid}"
-			evidenceLog(msg)
+			INFO_MSG(msg)
 			ref.arenaState = ARENA_STATE_RETURNED
 			ref._arenaInArena = False
 			ref.writeToDB(ref._onArenaPersisted)

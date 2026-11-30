@@ -345,16 +345,12 @@ def on_entity_timer(entity, timer_id, user_arg):
     state = getattr(KBEngine, _HEARTBEAT_STATE, None)
     if not state or state[0] is not entity:
         return False
-    import os
     import time
     ticks = getattr(KBEngine, _HEARTBEAT_TICKS, 0) + 1
     setattr(KBEngine, _HEARTBEAT_TICKS, ticks)
     if ticks == 1 or ticks % 300 == 0:
         # First tick and every ~60s: prove the wakeup loop stays alive.
-        path = os.environ.get("KBE_DEMO_EVIDENCE")
-        if path:
-            with open(path, "a", encoding="utf-8") as fh:
-                fh.write("[demo-evidence] hot-reload heartbeat tick %i (main loop GIL window)\n" % ticks)
+        INFO_MSG("hot-reload heartbeat tick %i (main loop GIL window)" % ticks)
     time.sleep(HEARTBEAT_WINDOW)
     return True
 

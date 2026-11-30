@@ -41,4 +41,4 @@ class Formation(KBEngine.Entity):
 			msg = "Formation[%i] GATHER ring heal hp+%i targets=%s radius=%.1f" % (
 				self.id, heal, healed, radius,
 			)
-			evidenceLog(msg)
+			INFO_MSG(msg)

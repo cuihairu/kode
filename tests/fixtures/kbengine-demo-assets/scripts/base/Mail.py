@@ -20,7 +20,7 @@ class Mail(KBEngine.Entity):
 		msg = (f"Mail[{self.id}] created sender={self.senderName}({self.senderDbid}) "
 			   f"recipient={self.recipientName}({self.recipientDbid}) "
 			   f"attachments={list(self.attachments)}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onDestroy(self):
 		DEBUG_MSG(f"Mail[{self.id}].onDestroy dbid={self.databaseID}")

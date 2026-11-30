@@ -20,7 +20,7 @@ class StorageSpace(KBEngine.Entity):
 			self.capacity = containers.tier_capacity("space")
 		msg = (f"StorageSpace[{self.id}] created owner={self.ownerDbid} "
 			   f"capacity={self.capacity} contents={len(self.contents)}")
-		evidenceLog(msg)
+		INFO_MSG(msg)
 
 	def onDestroy(self):
 		DEBUG_MSG(f"StorageSpace[{self.id}].onDestroy dbid={self.databaseID}")
