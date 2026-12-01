@@ -3,7 +3,7 @@
 CJK comment spans, apply English replacements, re-check.
 
     i18n_batch.py plan <batch-dir> [--max-files N] [--max-occ N]
-                               [--include GLOB ...] [--exclude GLOB ...]
+                               [--include GLOB,GLOB] [--exclude GLOB,GLOB]
                                [--min-occ N] [--dirty-skip]
         Pick tracked files that still carry CJK comment text (fewest
         occurrences first, path as tie-break), honouring fnmatch globs
@@ -82,9 +82,9 @@ def cmd_plan(batch_dir: str, argv: list[str]) -> int:
         elif a == "--min-occ":
             min_occ = int(next(it))
         elif a == "--include":
-            include.append(next(it))
+            include.extend(g.strip() for g in next(it).split(",") if g.strip())
         elif a == "--exclude":
-            exclude.append(next(it))
+            exclude.extend(g.strip() for g in next(it).split(",") if g.strip())
         elif a == "--dirty-skip":
             skip_dirty = True
     dirty = set(_git("status", "--porcelain").splitlines())
@@ -180,7 +180,7 @@ def cmd_apply(batch_dir: str, translations: str) -> int:
     for s in spans:
         if not _valid_replacement(s["text"], tr[s["id"]]):
             bad += 1
-            print(f"apply: bad replacement for #{s['id']} {s['path']}: {new[:80]!r}")
+            print(f"apply: bad replacement for #{s['id']} {s['path']}: {tr[s['id']][:80]!r}")
     if bad:
         return 1
 
