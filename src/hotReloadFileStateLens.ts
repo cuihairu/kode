@@ -1,8 +1,9 @@
 /**
- * 文件顶部状态点呈现(IDE-HOT-100 §3.4):在文件顶部(首个实体定义上方,
- * 简化为首行)挂 CodeLens 状态点 + 当前基线 hash 前 12 位 + 最近一次投递
- * detail。跨目标取最重态呈现(worst wins),与文件树角标同口径。点击命令
- * 打开「KBEngine 热更新」通道落完整状态报告(经注入 view,测试用假体)。
+ * File-top status dot rendering (IDE-HOT-100 section 3.4): mount a CodeLens status dot + the first 12
+ * characters of the current baseline hash + the latest delivery detail at the top of the file
+ * (above the first entity definition, simplified to the first line). Across targets the worst state
+ * is shown (worst wins), same criteria as the file tree badge. The click command opens the
+ * "KBEngine hot reload" channel with the full status report (through an injected view; tests use a fake).
  */
 
 import * as vscode from 'vscode';
@@ -23,16 +24,16 @@ export interface HotReloadFileStateLensDeps {
   readonly ledger: HotReloadTargetStateStore;
   resolveRootId(file: string): string | null;
   targetsForRoot(rootId: string): string[] | Promise<string[]>;
-  /** 盘上 mtime 注入(provider 传真 fs.stat,测试注入假体;缺省=不带修改段) */
+  /** On-disk mtime injection (the provider passes the real fs.stat, tests inject a fake; default = no modification segment) */
   stat?: StatMtimeMs;
-  /** 时钟注入(测试定钟;缺省=Date.now) */
+  /** Clock injection (tests pin the clock; default = Date.now) */
   now?: () => number;
 }
 
 /**
- * 状态点文字(状态 + 基线 hash 前 12 位 + 最近投递时间 + 最近 detail);
- * 纯函数便于直测。时间放 detail 前:先定位「哪一次、什么时候」再看详情,
- * 与台账 OUTPUT 报告行的顺序同口径。
+ * Status dot text (state + first 12 characters of the baseline hash + latest delivery time + latest detail);
+ * pure function for direct testing. Time comes before detail: first locate "which one, when", then look
+ * at the details -- same order as the ledger OUTPUT report line.
  */
 export function formatHotReloadStateLens(view: HotReloadFileStateView): string {
   const parts: string[] = [`$(circle-filled) 热更: ${view.state}`];
@@ -50,8 +51,9 @@ export function formatHotReloadStateLens(view: HotReloadFileStateView): string {
 }
 
 /**
- * CodeLens provider:文档顶部挂最重态的状态点,command 点击落完整报告。
- * 无目标/无文档内容(空文档)=无 lens。读取文档现内容派生,编辑中即反映。
+ * CodeLens provider: mounts the worst-state status dot at the top of the document; the command click lands the
+ * full report. No targets / no document content (empty document) = no lens. Derived from the document's
+ * current content, so it reflects edits as they happen.
  */
 export class HotReloadFileStateCodeLensProvider implements vscode.CodeLensProvider {
   private readonly emitter = new vscode.EventEmitter<void>();
@@ -87,9 +89,9 @@ export class HotReloadFileStateCodeLensProvider implements vscode.CodeLensProvid
       command: HOT_RELOAD_SHOW_FILE_STATE_COMMAND,
       arguments: [file]
     });
-    // 修改时间段(FILE-TIME-001 并入,2026-11-25 用户裁定首行只留一条完整
-    // 热更信息):盘上 mtime 一次 stat,失败=只出热更段不编造时间。保存后
-    // mtime 变化由 onDidSaveTextDocument → refresh 重询体现。
+    // modification time segment (FILE-TIME-001 merged in; 2026-11-25 user ruling: the first line keeps only one complete
+    // hot-reload info line): one stat of the on-disk mtime; on failure only the hot-reload segment is emitted, no time is
+    // fabricated. After a save the mtime change shows through onDidSaveTextDocument -> refresh re-querying.
     if (this.deps.stat) {
       try {
         const { mtimeMs } = await this.deps.stat(file);
@@ -103,7 +105,7 @@ export class HotReloadFileStateCodeLensProvider implements vscode.CodeLensProvid
           return [merged];
         }
       } catch {
-        // stat 失败(删除/不可及)=热更段照出,修改段不出
+        // stat failed (deleted / unreachable) = the hot-reload segment still shows, the modification segment does not
       }
     }
     return [lens];

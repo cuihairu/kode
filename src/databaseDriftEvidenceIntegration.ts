@@ -1,10 +1,12 @@
 /**
- * 漂移校验证据接线(IDE-REV-020):把 databaseDriftEvidence 的记录/分类
- * 接到真实 drift 报告——只有真实执行(checked=true,确实查询过库)才落
- * 证据;未校验不落(无可信查询面,模拟面单独存在也不冒充联调结果)。
- * 引擎版本经注入探测(null=探不到,记 'unknown'——分类面按
- * unknown-version 悬置结论,不宣称兼容)。重查面按版本渲染已存证据,
- * 结论一律走 classifyDriftEvidence,渲染层不另判。
+ * Drift check evidence wiring (IDE-REV-020): connects databaseDriftEvidence's recording/classification
+ * to the real drift report -- evidence is recorded only for real executions (checked=true, the
+ * database was actually queried); nothing is recorded when unchecked (no trustworthy query face;
+ * the simulated face exists on its own and never passes as an integration result). The engine
+ * version comes in through injected detection (null = not detectable, recorded as 'unknown' --
+ * the classification side suspends the conclusion for unknown-version and never claims
+ * compatibility). The recheck face renders stored evidence per version; the conclusion always
+ * goes through classifyDriftEvidence, the rendering layer never decides on its own.
  */
 
 import {
@@ -14,19 +16,20 @@ import {
 } from './backend/databaseDriftEvidence';
 import type { DriftReport } from './backend/databaseDrift';
 
-/** workspaceState 持久化键(与 DATABASE_CONNECTIONS_STATE_KEY 同形) */
+/** workspaceState persistence key (same shape as DATABASE_CONNECTIONS_STATE_KEY) */
 export const DRIFT_EVIDENCE_STATE_KEY = 'kbengine.databaseDriftEvidence.v1';
 
 export interface DriftEvidenceRecordingDeps {
-  /** 引擎版本探测(null=探不到);口径与 engineCompatibility 的版本宏读取一致 */
+  /** Engine version detection (null = not detectable); same criteria as engineCompatibility's version macro read */
   resolveEngineVersion(): string | null;
   now(): number;
 }
 
 /**
- * 真实执行 → 证据记录:queried 面写实查摘要,simulated 面明示 def 推导
- * 基准(非实测)。未校验(checked=false,连不上/读表失败)返回 null——
- * 无可信查询面就不落证据,不拿纯模拟面冒充联调结果。
+ * Real execution -> evidence record: the queried face records the real query summary, the simulated face
+ * states clearly that the baseline is def-derived (not measured). Unchecked (checked=false, cannot
+ * connect / table read failed) returns null -- without a trustworthy query face no evidence is
+ * recorded, and a pure simulation never passes as an integration result.
  */
 export function recordDriftEvidenceFromReport(
   report: DriftReport,
@@ -54,7 +57,7 @@ export function recordDriftEvidenceFromReport(
   };
 }
 
-/** 重查渲染:每版本一条,结论经 classifyDriftEvidence(不另判) */
+/** Recheck rendering: one entry per version, conclusion via classifyDriftEvidence (no separate judgement) */
 export function renderDriftEvidenceRecords(records: readonly DriftEvidenceRecord[]): string {
   if (records.length === 0) {
     return [
@@ -75,7 +78,7 @@ export function renderDriftEvidenceRecords(records: readonly DriftEvidenceRecord
   return lines.join('\n').trimEnd();
 }
 
-/** 真实执行落证据后的通道尾行:带结论与重查入口 */
+/** Channel tail line after real execution records evidence: carries the conclusion and a recheck entry point */
 export function formatDriftEvidenceSaveLine(
   record: DriftEvidenceRecord,
   verdict: DriftEvidenceVerdict
@@ -83,7 +86,7 @@ export function formatDriftEvidenceSaveLine(
   return `证据已按引擎版本 ${record.engineVersion} 保存:${verdict.verdict}(${verdict.detail});kbengine.database.showDriftEvidence 可重新查看`;
 }
 
-/** 未校验的通道尾行:如实说明不落证据的原因 */
+/** Channel tail line when unchecked: honestly explains why no evidence is recorded */
 export function formatDriftEvidenceSkipLine(reason: string): string {
   return `本次未校验(${reason}),不落证据——未查询过库,模拟面单独存在也不冒充联调结果`;
 }
@@ -94,7 +97,7 @@ export interface ShowDriftEvidenceDeps {
   showInformationMessage(message: string): unknown;
 }
 
-/** 重查命令:已存证据按版本渲染进漂移通道;无证据如实说无,不虚构 */
+/** Recheck command: stored evidence is rendered per version into the drift channel; no evidence honestly says so, nothing is fabricated */
 export function runShowDriftEvidenceCommand(deps: ShowDriftEvidenceDeps): void {
   const records = deps.loadRecords();
   deps.channel.clear();

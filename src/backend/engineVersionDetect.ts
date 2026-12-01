@@ -1,32 +1,34 @@
 /**
- * KB-VER-004 版本自动探测：从引擎安装目录读版本标记(version.h 单宏 legacy
- * | kbeversion.h 2.5.10+ 三宏)并对用户建议 kbengine.engineVersion 值。
+ * KB-VER-004 version auto-detect: read the version marker from the engine install directory
+ * (version.h single macro legacy | kbeversion.h three macros 2.5.10+) and suggest a
+ * kbengine.engineVersion value to the user.
  *
- * 只建议、绝不自动改用户设置(用户点「设置」才写)。探测面与
- * engineCompatibility/extension 漂移校验同源(findEngineRoot +
- * readEngineVersionMarker)；fork 树实测 kbeversion.h 报 2.5.10,仓库内
- * 无 res/version 文件,故版本宏是权威标记面。任何标记缺失/畸形→null,
- * 绝不编造版本值。
+ * Suggest only, never modify user settings automatically (written only when the user clicks
+ * "Settings"). The detection face shares its source with the engineCompatibility/extension
+ * drift check (findEngineRoot + readEngineVersionMarker); measured on the fork tree,
+ * kbeversion.h reports 2.5.10 and the repo has no res/version file, so the version macros are
+ * the authoritative marker face. Any missing/malformed marker -> null; a version value is
+ * never invented.
  */
 import { normalizeEngineVersion } from '../engineVersion';
 
-/** 探测依赖注入面(纯函数,fs 由装配方注入便于单测)。 */
+/** Detection dependency injection face (pure function; fs is injected by the wiring layer for unit tests). */
 export interface EngineVersionDetectorDeps {
-  /** 从起始目录向上找引擎根(与 engineCompatibility.findEngineRoot 同口径)。 */
+  /** Walk up from the starting directory to find the engine root (same criteria as engineCompatibility.findEngineRoot). */
   findRoot(startDirectory: string, explicitRoot?: string): string | null;
-  /** 读引擎根的版本宏(与 readEngineVersionMarker 同口径),null=未知。 */
+  /** Read the version macros of the engine root (same criteria as readEngineVersionMarker); null = unknown. */
   readMarker(engineRoot: string): string | null;
 }
 
-/** 一次成功的探测:版本标记 + 命中引擎根(根供后续诊断/跳转用)。 */
+/** One successful detection: version marker + matched engine root (the root serves later diagnostics/navigation). */
 export interface EngineVersionDetection {
   version: string;
   engineRoot: string;
 }
 
 /**
- * 依 workspace 根序列探测引擎版本标记。explicitRoot 优先(设置/profile
- * 显式根),多根时首个命中即返回;全 miss → null。
+ * Detect the engine version marker over the workspace root sequence. explicitRoot wins first
+ * (settings/profile explicit root); with multiple roots the first hit returns; all miss -> null.
  */
 export function detectEngineVersionMarker(
   workspaceRoots: string[],
@@ -42,15 +44,17 @@ export function detectEngineVersionMarker(
   return null;
 }
 
-/** 建议决策:是否值得弹提示(以及弹什么值)。 */
+/** Suggestion decision: whether a prompt is worthwhile (and what value to show). */
 export type EngineVersionSuggestion =
   | { kind: 'none'; reason: 'no-marker' | 'matches' | 'dismissed' }
   | { kind: 'suggest'; version: string };
 
 /**
- * 只在「探测到标记 且 标记≠当前设置 且 未对该标记值忽略过」时建议。
- * 当前设置经 normalize 归一(容错:非串/trim 空串回落默认),与已忽略值
- * 同版本比——忽略按「探测到的版本值」记,版本变了可再建议。
+ * Suggest only when "a marker was detected AND marker != current setting AND this marker value
+ * has not been ignored". The current setting is normalized (fault tolerant: non-string / empty
+ * after trim falls back to the default) and compared against the ignored value as the same
+ * version -- the ignore is recorded per "detected version value", so a changed version can be
+ * suggested again.
  */
 export function engineVersionSuggestion(
   currentSetting: string,

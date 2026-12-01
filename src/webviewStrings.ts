@@ -1,12 +1,13 @@
 /**
- * webview 字符串表:全套 i18n(zh 默认 + en 全量)。
+ * webview string table: full i18n (zh default + complete en).
  *
- * 语言策略(诊断 §四 + 派单要求):
- * - 默认跟随 vscode.env.language:zh-cn/zh-tw → 中文,其余 → 英文;
- * - kbengine.webviewLocale(auto/zh/en)显式覆盖 auto。
- * 9 个 webview 面板的全部文案从 strings(locale) 取,面板内不再散落硬编码
- * 中英文。telnet 状态词与 TelnetProbeState 现有枚举一一对应(仅翻译,不
- * 改语义)。tests/webviewStrings.test.ts 强制 zh/en 键集合一致。
+ * Language policy (diagnostics section 4 + dispatch requirements):
+ * - default follows vscode.env.language: zh-cn/zh-tw -> Chinese, everything else -> English;
+ * - kbengine.webviewLocale (auto/zh/en) explicitly overrides auto.
+ * All copy of the 9 webview panels is taken from strings(locale); no scattered hard-coded
+ * Chinese/English remains inside the panels. The telnet status words map one-to-one onto the existing
+ * TelnetProbeState enum (translation only, semantics unchanged). tests/webviewStrings.test.ts enforces
+ * identical zh/en key sets.
  */
 import * as vscode from 'vscode';
 
@@ -338,8 +339,8 @@ const zh = {
     noSearchHits: '无匹配键',
     valueTruncated: (chars: number) => `…(共 ${chars} 字符,详情区可见完整值)`
   },
-  // RUST-384 批B:热更配置面板(RUST-378)文案——沿用既有 webview 字符串表机制
-  // (zh/en 全量,key 面逐字段;校验错误经 field 参数拼装,标签本身也取自本表)。
+  // RUST-384 batch B: hot-reload configuration panel (RUST-378) copy -- follows the existing webview string table mechanism
+  // (complete zh/en, keys per field; validation errors are assembled through the field parameter, the labels themselves also come from this table).
   hotReloadSettings: {
     title: '热更配置',
     enabled: '启用自动更新',
@@ -367,8 +368,8 @@ const zh = {
     errTriggerMode: (field: string) => `${field}须为 onSave 或 onDiskChange`,
     errNotify: (field: string) => `${field}须为 silent、errors 或 summary`
   },
-  // RUST-384 批B:热更历史面板/树(RUST-381/HR-PR-06)文案——面板体走本表,
-  // 树组标签/通知等宿主面字符串走 nlsRuntime(l10nText),见 hotReloadHistoryView。
+  // RUST-384 batch B: hot-reload history panel/tree (RUST-381/HR-PR-06) copy -- the panel body goes through this table,
+  // tree group labels/notifications and other host-face strings go through nlsRuntime (l10nText), see hotReloadHistoryView.
   hotReloadHistory: {
     title: '热更历史',
     headerStatus: (watchMode: string, target: string, shown: number, total: number) =>
@@ -417,7 +418,7 @@ const zh = {
     filterGroupLabel: '历史筛选',
     tableLabel: '热更历史表'
   },
-  // 内存监控面板:数字卡/图例/按钮/状态点文案(canvas 内不用这些,只用字面色)
+  // memory monitor panel: number cards/legends/buttons/status dot copy (not used inside canvas, only the glyph face colour)
   memoryMonitor: {
     title: '内存监控',
     cardRss: '当前 RSS',
@@ -879,14 +880,14 @@ export function strings(locale: WebviewLocale): WebviewStrings {
   return TABLES[locale];
 }
 
-/** auto 规则:zh-cn/zh-tw → 中文,其余 → 英文;显式设置优先 */
+/** auto rule: zh-cn/zh-tw -> Chinese, everything else -> English; explicit settings win */
 export function resolveLocale(setting: string, vscodeLanguage: string): WebviewLocale {
   if (setting === 'zh') return 'zh';
   if (setting === 'en') return 'en';
   return /^zh(-|_|$)/i.test(vscodeLanguage.trim()) ? 'zh' : 'en';
 }
 
-/** 面板侧便捷读取:kbengine.webviewLocale(auto/zh/en,默认 auto)+ env.language */
+/** Panel-side convenience read: kbengine.webviewLocale (auto/zh/en, default auto) + env.language */
 export function resolvePanelLocale(): WebviewLocale {
   const setting = vscode.workspace
     .getConfiguration('kbengine')
@@ -894,7 +895,7 @@ export function resolvePanelLocale(): WebviewLocale {
   return resolveLocale(setting, vscode.env.language ?? 'en');
 }
 
-/** telnet 六态状态词:与 TelnetProbeState 枚举一一对应(仅翻译) */
+/** telnet six-state status words: map one-to-one onto the TelnetProbeState enum (translation only) */
 export function telnetStateLabels(locale: WebviewLocale): Record<string, string> {
   return locale === 'zh'
     ? {
@@ -915,7 +916,7 @@ export function telnetStateLabels(locale: WebviewLocale): Record<string, string>
       };
 }
 
-/** webview <html lang> 属性值 */
+/** webview <html lang> attribute value */
 export function htmlLang(locale: WebviewLocale): string {
   return locale === 'zh' ? 'zh-CN' : 'en';
 }

@@ -1,12 +1,15 @@
 /**
- * types.xml 落库索引的全仓 watcher 装配线(IDE-ARC-005 自 languageProviders
- * 的 TypesXmlCodeLensProvider 抽出):def/types.xml/entities.xml 任一改动都
- * 会改变引用与落点并触发重取。此前 provider 在构造器里私建这三枚全仓
- * watcher(且其 dispose 从未被装配层调用=泄漏);现在 provider 只做镜渲染,
- * 全仓 watch 归本装配线模块,Disposable 交 extension 的 context.subscriptions
- * 统一释放。def 变更仍走 IDE-SCH-008 按实体增量替换(只重建该实体贡献的
- * usage 记录),types.xml/entities.xml 仍整表置空(别名与实体清单影响全体
- * 消费方)。
+ * Whole-repo watcher wiring for the types.xml storage index (IDE-ARC-005, extracted
+ * from TypesXmlCodeLensProvider in languageProviders): any change to def/types.xml/
+ * entities.xml changes references and landing positions and triggers a refetch.
+ * Previously the provider privately built these three whole-repo watchers in its
+ * constructor (and their dispose was never called by the wiring layer = leak); now
+ * the provider only renders mirrors, whole-repo watching belongs to this wiring
+ * module, and the Disposable is released uniformly through the extension's
+ * context.subscriptions. def changes still go through IDE-SCH-008 per-entity
+ * incremental replacement (only the usage records contributed by that entity are
+ * rebuilt); types.xml/entities.xml still clear the whole table (aliases and the
+ * entity list affect every consumer).
  */
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -19,16 +22,17 @@ import {
 } from './databaseSchema';
 import { isTypeRegistryFile } from './backend/semanticIndex';
 
-/** 建三枚全仓 watcher 并接失效策略;onUsageIndexChanged 在失效后回调(装配层
- * 用它驱动受影响 provider 的镜刷新)。返回的 Disposable 拆掉全部 watcher。 */
+/** Build the three whole-repo watchers and wire the invalidation policy; onUsageIndexChanged
+ * is called back after invalidation (the wiring layer uses it to drive the mirror refresh of
+ * affected providers). The returned Disposable tears down all watchers. */
 export function registerTypeStorageIndexWatchers(onUsageIndexChanged: () => void): vscode.Disposable {
   const watchers: vscode.FileSystemWatcher[] = [];
   for (const pattern of ['**/*.def', '**/types.xml', '**/entities.xml']) {
     const watcher = vscode.workspace.createFileSystemWatcher(pattern);
     const invalidate = (uri?: vscode.Uri): void => {
       invalidateTypeStorageUsageIndex();
-      // IDE-REV-011:schema 缓存热命中不再懒重读输入文件(失效在事件面)——
-      // 带路径按清单/别名摘除,无 uri 兜底整表让位
+      // IDE-REV-011: a hot schema cache hit no longer lazily rereads the input file (invalidation lives on the event side) --
+      // with a path, drop by manifest/alias; without a uri, fall back to clearing the whole table
       if (uri) {
         if (isTypeRegistryFile(uri.fsPath)) {
           invalidateDatabaseSchemaCacheForTypeRegistry(uri.fsPath);
@@ -42,11 +46,11 @@ export function registerTypeStorageIndexWatchers(onUsageIndexChanged: () => void
     };
     const replaceEntity = (uri?: vscode.Uri): void => {
       if (!uri) {
-        invalidate(); // 无 uri 的事件面兜底:退回整表置空
+        invalidate(); // event-side fallback without a uri: fall back to clearing the whole table
         return;
       }
-      // IDE-REV-011:def 变更同步摘除消费过该文件的 schema 缓存条目
-      // (依赖实体经 inputVersions 清单匹配连带重建)
+      // IDE-REV-011: a def change synchronously drops the schema cache entries that consumed that file
+      // (dependent entities are rebuilt along the way via inputVersions manifest matching)
       invalidateDatabaseSchemaCacheForFiles([uri.fsPath]);
       const folder = vscode.workspace.workspaceFolders?.find(item =>
         uri.fsPath === item.uri.fsPath

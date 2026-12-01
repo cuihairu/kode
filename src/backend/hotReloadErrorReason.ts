@@ -1,18 +1,22 @@
 /**
- * HR-STATE-010 错误原因七类可操作分类(纯核,零 vscode 零 IO):
- * - 输入=落到台账 record.detail / FAILED reason 的自由文本(发送失败、
- *   语法闸拦下、模块身份诊断、回执核验、def 结构变更等既有各面产出),
- *   输出=七类原因定性 + 中文标签 + 动作建议;
- * - 分类只做定性,绝不吞原文——格式面 = `[标签] 原文(建议:...)`,未知
- *   分类如实原样透传(不猜类别,不凭空加标签);
- * - 与 hotReloadTransportErrors(RUST-419)分工:transport 侧已输出
- *   「定性+动作建议」的消息,这里在其上叠「七类标签」并给其余各面补
- *   动作建议——transport 类目的消息已自带动作,不再叠建议;
- * - 匹配次序有语义:模块冲突/需重启/回执不可信先于配置(具体先于泛化),
- *   HTTP 状态(服务端拒绝)先于传输(请求未达)。
+ * HR-STATE-010 error reason, seven actionable classes (pure core, zero vscode, zero IO):
+ * - input = the free text landing in ledger record.detail / FAILED reason (produced by the existing
+ *   faces: send failure, syntax gate rejection, module identity diagnostics, receipt verification,
+ *   def structure change, etc.); output = seven-class reason qualification + Chinese label + action
+ *   suggestion;
+ * - classification only qualifies and never swallows the original text -- format face =
+ *   `[label] original (suggestion: ...)`; an unknown classification is passed through as is (no
+ *   guessing the class, no label invented out of thin air);
+ * - division of labour with hotReloadTransportErrors (RUST-419): the transport side already emits
+ *   "qualification + action suggestion" messages; this layers the "seven-class label" on top and adds
+ *   action suggestions for the remaining faces -- messages of the transport class already carry the
+ *   action, so no suggestion is layered on;
+ * - the match order is semantic: module conflict / restart required / untrusted receipt come before
+ *   configuration (specific before generic); HTTP status (server refused) comes before transport
+ *   (request never arrived).
  */
 
-/** 七类可操作原因 + 未知(如实不猜) */
+/** Seven actionable reasons + unknown (honest, no guessing) */
 export type HotReloadErrorReason =
   | 'config-error'
   | 'module-conflict'
@@ -23,14 +27,14 @@ export type HotReloadErrorReason =
   | 'restart-required'
   | 'unknown';
 
-/** 分类结果:定性 + 中文标签 + 动作建议(已内嵌建议的消息返回空串) */
+/** Classification result: qualification + Chinese label + action suggestion (a message with an embedded suggestion returns an empty string) */
 export interface HotReloadErrorReasonInfo {
   readonly category: HotReloadErrorReason;
   readonly label: string;
   readonly hint: string;
 }
 
-/** 七类中文标签(只述已核实事实;unknown=其他,不猜名) */
+/** Chinese labels for the seven classes (only verified facts; unknown = other, no name invented) */
 export const HOT_RELOAD_ERROR_REASON_LABELS: Record<HotReloadErrorReason, string> = {
   'config-error': '配置错误',
   'module-conflict': '模块冲突',
@@ -42,7 +46,7 @@ export const HOT_RELOAD_ERROR_REASON_LABELS: Record<HotReloadErrorReason, string
   unknown: '其他'
 };
 
-/** 各面真实产出信号(源串,随各面语义演进保持逐字可辨;改面须同步测试语料) */
+/** Real output signals of each face (source strings, kept verbatim-recognisable as the face semantics evolve; changing a face requires syncing the test corpus) */
 const MODULE_CONFLICT_ERROR = /多个脚本资源根|命中多个脚本|歧义|ambiguous/i;
 const RESTART_REQUIRED_ERROR = /需重启|结构性 def 变更|保守按结构性处理/i;
 const RECEIPT_UNTRUSTED_ERROR = /回执不可信|不升格|无可信|可疑回执|基准缺失|digest.*不符|digest 缺失/i;
@@ -54,8 +58,9 @@ const TARGET_UNREACHABLE_ERROR =
 const APPLY_FAILED_ERROR = /HTTP 状态 \d+:非 2xx|应用失败|拒绝应用|服务器.*(拒绝|失败)|apply.*失败/i;
 
 /**
- * 自由文本 → 七类定性(未知如实 unknown,不猜)。只匹配各面真实产出
- * 的逐字信号,匹配次序具体先于泛化;定性绝不吞原文(原文由调用方保留)。
+ * Free text -> seven-class qualification (unknown is honestly unknown, no guessing). Only matches the
+ * verbatim signals each face really produces; specific matches come before generic ones; the
+ * qualification never swallows the original text (the caller keeps it).
  */
 export function classifyHotReloadErrorReason(raw: string): HotReloadErrorReasonInfo {
   const text = raw ?? '';
@@ -70,7 +75,7 @@ export function classifyHotReloadErrorReason(raw: string): HotReloadErrorReasonI
     return {
       category: 'restart-required',
       label: HOT_RELOAD_ERROR_REASON_LABELS['restart-required'],
-      hint: '' // 消息已含「需重启进程后再应用」,不再叠建议
+      hint: '' // the message already contains "restart the process before applying"; no suggestion layered on
     };
   }
   if (RECEIPT_UNTRUSTED_ERROR.test(text)) {
@@ -98,7 +103,7 @@ export function classifyHotReloadErrorReason(raw: string): HotReloadErrorReasonI
     return {
       category: 'target-unreachable',
       label: HOT_RELOAD_ERROR_REASON_LABELS['target-unreachable'],
-      hint: '' // 消息已含「检查地址/端口/重试」等动作,不再叠建议
+      hint: '' // the message already contains actions such as "check address/port/retry"; no suggestion layered on
     };
   }
   if (APPLY_FAILED_ERROR.test(text)) {
@@ -116,8 +121,9 @@ export function classifyHotReloadErrorReason(raw: string): HotReloadErrorReasonI
 }
 
 /**
- * 可操作格式面:已知类别 → `[标签] 原文(建议:...)`;未知 → 原文原样
- * (不猜类别,不改用户可见文本)。建议仅当该面消息未内嵌动作时叠加。
+ * Actionable format face: known class -> `[label] original (suggestion: ...)`; unknown -> original as is
+ * (no class guessed, no change to user-visible text). The suggestion is layered on only when that
+ * face's message has no embedded action.
  */
 export function formatHotReloadErrorReason(raw: string): string {
   const info = classifyHotReloadErrorReason(raw);

@@ -1,19 +1,22 @@
 /**
- * KFLOW 调用图数据装配(FLOW-015,G2 泳道面板的数据适配核)。
+ * KFLOW call graph data assembly (FLOW-015, the data adaptation core of the G2 swimlane panel).
  *
- * 验收:Client/Base/Cell 和已涉及其他进程按角色分泳道;静态角色不冒充
- * 运行中实例,运行实例带组件 ID。
+ * Acceptance: Client/Base/Cell and any other involved processes are split into swimlanes by role;
+ * static roles never pass as running instances; running instances carry the component ID.
  *
- * 口径:
- *   - 装配两段:先解析收集真正需要的跨进程三元组(实体×段×方法,只解析
- *     实际发送的方法,不为全 def 方法表预解析);宿主解析 def 声明与实现
- *     (entityMappingManager,异步)后按同步注册表喂 FLOW-012/007 装配核;
- *   - 泳道分组是 flowReviewSample 的角色首现序(client/base/cell/桥接等
- *     已涉及角色各一条泳道);泳道标注「静态角色」——静态分析没有运行中
- *     实例,不冒充(运行实例属 G3/TRACE 泳道,届时带组件 ID);
- *   - def 未声明/实现缺失按 FLOW-007 口径:发送边保留、不连线,如实;
- *   - 本核零 vscode 依赖:宿主面(文件收集/读取/实体归属/def/实现解析)
- *     全部注入,测试用替身。
+ * Criteria:
+ *   - assembly in two stages: first parse and collect the cross-process triples actually needed
+ *     (entity x segment x method; only methods actually sent are parsed, the full def method table is
+ *     not pre-parsed); after the host resolves def declarations and implementations
+ *     (entityMappingManager, async), the FLOW-012/007 assembly core is fed via the synchronous registry;
+ *   - swimlane grouping follows the role first-appearance order of flowReviewSample (one swimlane for each
+ *     involved role such as client/base/cell/bridge); swimlanes are labelled "static role" -- static
+ *     analysis has no running instances and never fakes them (running instances belong to the G3/TRACE
+ *     swimlane, which will carry component IDs);
+ *   - def not declared / implementation missing follows the FLOW-007 criteria: the send edge is kept,
+ *     not connected, honestly;
+ *   - this core has zero vscode dependency: the host faces (file collection/reading/entity
+ *     attribution/def/implementation resolution) are all injected, tests use stand-ins.
  */
 
 import { resolveFlowCallSites } from './backend/flowCallResolver';
@@ -30,10 +33,10 @@ const ROLE_TO_SECTION: Partial<Record<string, FlowRpcSection>> = {
 
 export interface FlowCallGraphSource {
   rootKey: string;
-  /** 有界脚本文件清单(宿主按多根收集;截断策略由宿主声明) */
+  /** Bounded script file list (collected by the host across multiple roots; truncation policy declared by the host) */
   listScriptFiles(): Promise<string[]>;
   readFile(filePath: string): Promise<string | null>;
-  /** 文件静态归属实体;null=无实体(不属于任何实体脚本) */
+  /** Static owning entity of a file; null = no entity (not part of any entity script) */
   entityForFile(filePath: string): Promise<string | null>;
   resolveDefMethod(
     entity: string,
@@ -42,9 +45,9 @@ export interface FlowCallGraphSource {
   ): Promise<{
     defFile: string;
     line: number;
-    /** def 声明的 <Arg> 类型序列;缺省/空=未声明(如实,不猜) */
+    /** <Arg> type sequence declared in def; default / empty = not declared (honest, no guessing) */
     declaredArgs?: readonly string[];
-    /** def 声明的 <ReturnType>;null/缺=未声明 */
+    /** <ReturnType> declared in def; null / missing = not declared */
     declaredReturnType?: string | null;
   } | null>;
   resolveImplementation(
@@ -71,9 +74,10 @@ const tripleKey = (entity: string, section: string, methodName: string): string 
   `${entity}\u001f${section}\u001f${methodName}`;
 
 /**
- * pass-1:逐文件解析,收集实际发生的跨进程发送三元组(去重)。
- * 发起实体取发送边 fromNodeId 节点文件归属(DFS 前真实发起文件);
- * 段取 rpc 声明节点角色(base/cell/client→三段;其他角色无段不收)。
+ * pass-1: parse file by file and collect the cross-process send triples that actually occur (deduplicated).
+ * The originating entity is taken from the owning file of the send edge's fromNodeId (the real
+ * originating file before DFS); the segment is taken from the rpc declaration node's role
+ * (base/cell/client -> three segments; other roles have no segment and are not collected).
  */
 export async function collectNeededRpcTriples(
   texts: ReadonlyMap<string, string>,
@@ -86,7 +90,7 @@ export async function collectNeededRpcTriples(
     try {
       result = resolveFlowCallSites({ text, filePath, rootKey });
     } catch {
-      continue; // 单文件解析失败不拖垮装配(该文件边缺失如实)
+      continue; // a single-file parse failure does not sink the assembly (that file's edges are honestly missing)
     }
     const nodesById = new Map(result.nodes.map(node => [node.id, node]));
     for (const edge of result.edges) {
@@ -119,15 +123,17 @@ export async function collectNeededRpcTriples(
 export interface AssembleOptions {
   maxDepth?: number;
   /**
-   * FLOW-019 取消令牌(宿主 withProgress token 的最小形状):各异步阶段间
-   * 检查,已取消即抛错停止后台扩展;纯核不引入 vscode 依赖。
+   * FLOW-019 cancellation token (minimal shape of the host's withProgress token): checked between
+   * asynchronous stages; once cancelled it throws and stops the background expansion; the pure core
+   * does not import a vscode dependency.
    */
   cancellationToken?: { isCancellationRequested: boolean };
 }
 
 /**
- * 装配:pass-1 三元组 → 宿主解析 def/实现 → pass-2 buildFlowReviewSample。
- * 解析失败的文件跳过(该文件面缺失如实);def/实现 null=未连接发送(FLOW-007)。
+ * Assembly: pass-1 triples -> host resolves def/implementation -> pass-2 buildFlowReviewSample.
+ * Files whose parsing failed are skipped (that file's face is honestly missing); def/implementation
+ * null = unconnected send (FLOW-007).
  */
 export async function assembleFlowCallGraph(
   source: FlowCallGraphSource,

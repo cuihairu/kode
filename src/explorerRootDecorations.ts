@@ -1,12 +1,13 @@
 /**
- * 活动 profile 双根 Explorer 角标(2026-11-24 用户需求):已识别的
- * engineRoot / assetsRoot 目录在文件树获得 FileDecoration(badge + 主题色
- * + tooltip),给「这两个目录在哪」一个恒在的可见锚。与 FOLDER-COLOR-001
- * 互补:那面只装饰「文件」(目录零输出),本面只装饰两根目录本身,且无
- * 开关门——双根是档案记录的事实,不是装饰偏好。来源=活动 profile 字段
- * 优先,空轴回退 kbengine.* 同名设置;根不在盘上=不标(幽灵路径如实不
- * 装饰)。读取/判定经注入面,测试用假体同形(对齐 folderColorDecorations
- * 先例)。
+ * Explorer badges for the active profile's two roots (2026-11-24 user request): the recognised
+ * engineRoot / assetsRoot directories get a FileDecoration in the file tree (badge + theme colour
+ * + tooltip), giving a permanent visible anchor for "where these two directories are". Complements
+ * FOLDER-COLOR-001: that face only decorates "files" (directories get zero output); this face only
+ * decorates the two root directories themselves and has no switch -- the two roots are facts
+ * recorded in the profile, not a decoration preference. Source = active profile fields first, an
+ * empty axis falls back to the same-named kbengine.* setting; a root not on disk = not marked (a
+ * ghost path is honestly not decorated). Reads/decisions go through injected faces; tests use fakes
+ * of the same shape (aligned with the folderColorDecorations precedent).
  */
 
 import * as fs from 'fs';
@@ -16,11 +17,11 @@ import { resolveActiveProfile } from './activeProfile';
 import { l10nText } from './nlsRuntime';
 
 export interface ExplorerRootDecorationDeps {
-  /** engineRoot 现值(profile 优先,空轴回退设置;''=未识别) */
+  /** Current engineRoot value (profile first, empty axis falls back to settings; '' = not recognised) */
   engineRoot(): string;
-  /** assetsRoot 现值(同上) */
+  /** Current assetsRoot value (same as above) */
   assetsRoot(): string;
-  /** 目录在盘判定(根不存在不标;异常=不在盘) */
+  /** Whether the directory is on disk (a missing root is not marked; exception = not on disk) */
   exists(fsPath: string): boolean;
 }
 
@@ -31,8 +32,9 @@ export interface ExplorerRootFace {
 }
 
 /**
- * 路径同一判定:分隔符与尾分隔符归一后整串比较;win32 再整路小写
- * (盘符大小写等差异不误分);空串永不相等(未识别轴不标)。
+ * Path identity check: whole-string comparison after normalising separators and trailing separators; on win32 the whole
+ * path is also lower-cased (differences such as drive letter case do not mis-split); empty strings are never equal
+ * (unrecognised axes are not marked).
  */
 export function sameExplorerRootPath(
   left: string,
@@ -47,7 +49,7 @@ export function sameExplorerRootPath(
   return a.length > 0 && a === normalize(right);
 }
 
-/** 轴标签(tooltip 用;走 l10n 调用期求值,语言切换即时生效) */
+/** Axis label (for tooltips; goes through l10n call-time evaluation, so a language switch takes effect immediately) */
 function explorerRootLabelOf(axis: 'engine' | 'assets'): string {
   return axis === 'engine'
     ? l10nText('KBEngine engine root')
@@ -55,8 +57,8 @@ function explorerRootLabelOf(axis: 'engine' | 'assets'): string {
 }
 
 /**
- * 双根面孔解析(纯核):engine=K/蓝,assets=A/橙,同目录=KA/蓝;
- * 两轴都未识别/根不在盘/路径不命中=undefined(零装饰输出)。
+ * Two-root face resolution (pure core): engine = K/blue, assets = A/orange, same directory = KA/blue;
+ * both axes unrecognised / root not on disk / path not hit = undefined (zero decoration output).
  */
 export function resolveExplorerRootFace(
   fsPath: string,
@@ -83,7 +85,7 @@ export function resolveExplorerRootFace(
     : { badge: 'A', colorId: 'charts.orange', tooltip: explorerRootLabelOf('assets') };
 }
 
-/** 文件树角标 provider:只装饰双根目录本身,其余路径零输出 */
+/** File tree badge provider: only decorates the two root directories themselves, zero output for other paths */
 export class ExplorerRootDecorationProvider implements vscode.FileDecorationProvider {
   private readonly emitter = new vscode.EventEmitter<vscode.Uri | undefined>();
   readonly onDidChangeFileDecorations = this.emitter.event;
@@ -101,7 +103,7 @@ export class ExplorerRootDecorationProvider implements vscode.FileDecorationProv
     return new vscode.FileDecoration(face.badge, face.tooltip, new vscode.ThemeColor(face.colorId));
   }
 
-  /** profile 切换/根设置变更通知(VS Code 重渲染角标) */
+  /** Profile switch / root setting change notification (VS Code re-renders the badges) */
   refresh(): void {
     this.emitter.fire(undefined);
   }
@@ -111,7 +113,7 @@ export class ExplorerRootDecorationProvider implements vscode.FileDecorationProv
   }
 }
 
-/** 生产装配面:profile 字段优先,空轴回退 kbengine.* 同名设置 */
+/** Production wiring face: profile fields first, empty axis falls back to the same-named kbengine.* setting */
 export function explorerRootDecorationDeps(
   context: vscode.ExtensionContext
 ): ExplorerRootDecorationDeps {

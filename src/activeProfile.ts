@@ -1,9 +1,12 @@
 /**
- * 活动 profile 选择(IDE-PRJ-010):项目模型的活动面。选择按稳定 ID 持久
- * 化(workspaceState 键 kbengine.activeProfileId.v1)——显示名只是可变字段,
- * 改名不丢选择;每次真实切换(新 ID ≠ 旧 ID)恰发一次事件,重选同条不算
- * 切换不发;未知 ID 拒绝(不落盘不发事件);读路径经 store 按 ID 解析,
- * 选择对应的记录已被删除时如实 null(陈旧选择不伪装成有效)。
+ * Active profile selection (IDE-PRJ-010): the active face of the project model. The
+ * selection is persisted by stable ID (workspaceState key kbengine.activeProfileId.v1)
+ * -- the display name is only a mutable field, so renaming does not lose the selection;
+ * every real switch (new ID != old ID) fires exactly one event, re-selecting the same
+ * entry does not count as a switch and fires nothing; unknown IDs are rejected (nothing
+ * persisted, no event); the read path resolves by ID through the store, and honestly
+ * returns null when the record for the selection has been deleted (a stale selection is
+ * never disguised as valid).
  */
 
 import * as vscode from 'vscode';
@@ -14,18 +17,18 @@ export const ACTIVE_PROFILE_STATE_KEY = 'kbengine.activeProfileId.v1';
 
 const activeProfileChangeEmitter = new vscode.EventEmitter<string>();
 
-/** 订阅活动 profile 切换(每次真实切换恰一次,载荷为新的稳定 ID) */
+/** Subscribe to active profile switches (exactly once per real switch, payload is the new stable ID) */
 export const onDidChangeActiveProfile = activeProfileChangeEmitter.event;
 
-/** 真实切换累计数(IDE-PRJ-013):长交互面(生成预览)用它检测打开期间的选择变化 */
+/** Real switch count (IDE-PRJ-013): long-running interaction faces such as generation preview use it to detect selection changes while open */
 let activeProfileSwitchCountValue = 0;
 
-/** 当前真实切换累计数(重选同条/拒绝写入不计) */
+/** Current real switch count (re-selecting the same entry / rejected writes are not counted) */
 export function activeProfileSwitchCount(): number {
   return activeProfileSwitchCountValue;
 }
 
-/** 当前选择的稳定 ID(极简装配无 workspaceState:无选择) */
+/** Stable ID of the current selection (minimal wiring without workspaceState: no selection) */
 export function readActiveProfileId(memento?: vscode.Memento): string | null {
   if (!memento) {
     return null;
@@ -34,7 +37,7 @@ export function readActiveProfileId(memento?: vscode.Memento): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
-/** 按稳定 ID 解析当前活动 profile;记录已删/无选择如实 null */
+/** Resolve the current active profile by stable ID; honestly null when the record was deleted / nothing selected */
 export function resolveActiveProfile(memento?: vscode.Memento): ProjectProfile | null {
   const id = readActiveProfileId(memento);
   if (!id) {
@@ -44,8 +47,9 @@ export function resolveActiveProfile(memento?: vscode.Memento): ProjectProfile |
 }
 
 /**
- * 写入选择:未知 ID 返 null(不落盘不发事件);新 ID = 旧 ID 不算切换
- * (直接返回,不发事件);真实切换先持久化再恰发一次事件。
+ * Write the selection: unknown ID returns null (nothing persisted, no event); new ID == old ID
+ * is not a switch (return directly, no event); a real switch persists first, then fires exactly
+ * one event.
  */
 export async function setActiveProfile(
   memento: vscode.Memento | undefined,
@@ -68,9 +72,9 @@ export async function setActiveProfile(
 }
 
 /**
- * 选择命令体:QuickPick 列出全部 profile(显示名 + 稳定 ID 各就各位),
- * 选中走 setActiveProfile(持久化 + 切换事件);Esc 零写入。没有 profile
- * 时如实说明并跳过选择器,不打扰。
+ * Selection command body: a QuickPick lists every profile (display name + stable ID each in
+ * their place), picking one goes through setActiveProfile (persist + switch event); Esc writes
+ * nothing. When there are no profiles, say so honestly and skip the picker without nagging.
  */
 export async function selectActiveProfile(context: {
   workspaceState?: vscode.Memento;

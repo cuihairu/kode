@@ -1,51 +1,53 @@
 /**
- * IDE-GIT 泳道(文件修改历史,类似 TortoiseGit)的功能开关与命令门。
+ * Feature switch and command gate of the IDE-GIT swimlane (file modification history, similar to TortoiseGit).
  *
- * IDE-GIT-001:声明默认开启的历史功能开关 `kbengine.gitHistory.enabled`。
- * 用户约束(2026-10-29):默认开启、按需查询——开启只提供入口,绝不在激活、
- * 打开文件、移动光标或选区变化时运行 Git,不预取历史、不挂历史专用监听、
- * 不新增常驻轮询;用户打开历史面板才启动查询;关闭功能时不启动 Git 子进程
- * 或历史任务。本模块只承载开关读取与命令门,不接任何 Git 子进程。
+ * IDE-GIT-001: declare the history feature switch `kbengine.gitHistory.enabled`, on by default.
+ * User constraints (2026-10-29): on by default, queried on demand -- being on only provides the entry
+ * point; Git is never run on activation, file open, cursor movement or selection changes; no history
+ * prefetch, no history-specific listeners, no new resident polling; the query starts only when the user
+ * opens the history panel; when the feature is off no Git subprocess or history task is started. This
+ * module only carries the switch read and the command gate and never touches a Git subprocess itself.
  */
 
-/** 历史功能开关设置键(完整,含 kbengine. 前缀;onDidChangeConfiguration.affectsConfiguration 用)。 */
+/** History feature switch setting key (full, with the kbengine. prefix; for onDidChangeConfiguration.affectsConfiguration). */
 export const GIT_HISTORY_ENABLED_SETTING = 'kbengine.gitHistory.enabled';
-/** 设置键(getConfiguration('kbengine') 段内相对键,不带 kbengine. 前缀;读取用)。 */
+/** Setting key (relative key inside the getConfiguration('kbengine') section, without the kbengine. prefix; for reading). */
 export const GIT_HISTORY_ENABLED_KEY = 'gitHistory.enabled';
 
-/** 历史视图/命令可见性上下文键(经 vscode setContext 驱动 `when` 子句)。 */
+/** Context key for history view/command visibility (drives `when` clauses through vscode setContext). */
 export const GIT_HISTORY_CONTEXT_KEY = 'kode.gitHistoryEnabled';
 
-/** 命令 ID:查看文件历史(资源管理器/编辑器/命令面板)。 */
+/** Command ID: view file history (explorer/editor/command palette). */
 export const GIT_HISTORY_SHOW_COMMAND = 'kbengine.git.showHistory';
 
-/** 命令 ID:查看选中范围历史(编辑器选区/命令面板)。 */
+/** Command ID: view history of the selected range (editor selection/command palette). */
 export const GIT_HISTORY_SHOW_RANGE_COMMAND = 'kbengine.git.showRangeHistory';
 
-/** 配置读取注入面(与其余设置读取链同口径)。 */
+/** Configuration read injection face (same criteria as the rest of the settings read chain). */
 export interface GitHistoryConfigReader {
   get<T>(key: string, defaultValue: T): T;
 }
 
-/** 读开关:缺省(未配置)→true(默认开启);显式 true/false 照读。
- * 读取用段内相对键(装配层传 getConfiguration('kbengine') 的段作用域读取器,
- * 与 engineVersion/managedDir 同口径);完整键只用于 affectsConfiguration 判定。 */
+/** Read the switch: default (unconfigured) -> true (on by default); explicit true/false read as is.
+ * Reading uses the section-relative key (the wiring layer passes the section-scoped reader of getConfiguration('kbengine'),
+ * same criteria as engineVersion/managedDir); the full key is only used for the affectsConfiguration check. */
 export function readGitHistoryEnabled(reader: GitHistoryConfigReader): boolean {
   return reader.get<boolean>(GIT_HISTORY_ENABLED_KEY, true) === true;
 }
 
 /**
- * 命令门:只在开关开启时执行 body。开关关闭时直接命令调用也不运行 Git
- * (body 是唯一可能触达 Git 的执行面,门关闭即不触达)。
+ * Command gate: run body only when the switch is on. When the switch is off, even a direct command call runs no Git
+ * (body is the only execution face that could touch Git; gate closed = not touched).
  */
 export function runGitHistoryWhenEnabled(enabled: boolean, body: () => void): void {
   if (enabled) body();
 }
 
 /**
- * 选中范围历史前的未保存内容守卫(审核发现:未保存的插入/删除会让磁盘
- * diff 与编辑器缓冲不一致,按磁盘内容映射选区会查错 HEAD 行)。
- * 返回 null=可查询;否则返回用户可见的拒绝原因。
+ * Unsaved-content guard before range history (review finding: unsaved insertions/deletions make the disk
+ * diff inconsistent with the editor buffer, and mapping the selection against disk content would look up the
+ * wrong HEAD lines).
+ * Returns null = safe to query; otherwise returns the user-visible rejection reason.
  */
 export function rangeHistoryDirtyGuard(isDirty: boolean): string | null {
   if (!isDirty) return null;

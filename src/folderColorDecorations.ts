@@ -1,10 +1,11 @@
 /**
- * 工作区目录着色·文件树角标呈现(FOLDER-COLOR-001):把纯核解析出的路径
- * 语义面孔映射成 FileDecoration(badge 单字母 + ThemeColor + tooltip)。
- * 能力边界如实:VS Code 无原生 Explorer 文件夹底色 API,本面只装饰
- * 「文件」——目录本身零输出(钉子:目录不误报);双条件门(开关+Kode
- * 主题族)关=零装饰输出。读取/判定经注入面,测试用假体同形
- * (对齐 hotReloadFileDecorations 先例)。
+ * Workspace directory colouring, file tree badge rendering (FOLDER-COLOR-001): maps the path
+ * semantic face resolved by the pure core into FileDecoration (badge single letter + ThemeColor +
+ * tooltip). Capability boundary stated honestly: VS Code has no native Explorer folder
+ * background colour API, so this face only decorates "files" -- directories themselves get zero
+ * output (pin: directories are never misreported); with the dual-condition gate (switch + Kode
+ * theme family) off there is zero decoration output. Reads/decisions go through injected faces;
+ * tests use fakes of the same shape (aligned with the hotReloadFileDecorations precedent).
  */
 
 import * as vscode from 'vscode';
@@ -13,15 +14,15 @@ import type { FolderColorFace, FolderColorSemantic } from './backend/folderColor
 import { l10nText } from './nlsRuntime';
 
 export interface FolderColorDecorationDeps {
-  /** 双条件门(开关开启+Kode 主题族,用户令终版口径);每次呈现时求值 */
+  /** Dual-condition gate (switch on + Kode theme family, user order final wording); evaluated on every render */
   isActive(): boolean;
-  /** 路径语义解析(纯核注入;null=无规则命中,不装饰)。目录也可传入(目录自身着色) */
+  /** Path semantic resolution (pure core injection; null = no rule hit, no decoration). Directories may be passed too (a directory's own colouring) */
   resolveFace(fsPath: string, isDirectory: boolean): FolderColorFace | null;
-  /** 目录判定(只装饰文件,目录本身零输出——无文件夹底色 API,如实不装) */
+  /** Directory check (only files are decorated, directories themselves get zero output -- no folder background colour API, honestly not faked) */
   isDirectory(fsPath: string): boolean | Promise<boolean>;
 }
 
-/** 语义→展示名(tooltip 用;走 l10n 调用期求值,语言切换即时生效) */
+/** Semantic -> display name (for tooltips; goes through l10n call-time evaluation, so a language switch takes effect immediately) */
 function semanticLabelOf(semantic: FolderColorSemantic): string {
   switch (semantic) {
     case 'assets':
@@ -39,13 +40,13 @@ function semanticLabelOf(semantic: FolderColorSemantic): string {
   }
 }
 
-/** tooltip:语义名(+process 面孔附进程名) */
+/** tooltip: semantic name (+ process face with the process name attached) */
 export function folderColorTooltipOf(face: FolderColorFace): string {
   const label = semanticLabelOf(face.semantic);
   return face.process ? `${label} · ${face.process}` : label;
 }
 
-/** 文件树角标 provider:门关/目录/无命中=undefined;命中=badge+色+tooltip */
+/** File tree badge provider: gate off / directory / no hit = undefined; hit = badge + colour + tooltip */
 export class FolderColorDecorationProvider implements vscode.FileDecorationProvider {
   private readonly emitter = new vscode.EventEmitter<vscode.Uri | undefined>();
   readonly onDidChangeFileDecorations = this.emitter.event;
@@ -67,7 +68,7 @@ export class FolderColorDecorationProvider implements vscode.FileDecorationProvi
     return new vscode.FileDecoration(face.badge, folderColorTooltipOf(face), new vscode.ThemeColor(face.colorId));
   }
 
-  /** 门/规则/主题变更通知(VS Code 重渲染角标) */
+  /** Gate/rule/theme change notification (VS Code re-renders the badges) */
   refresh(): void {
     this.emitter.fire(undefined);
   }

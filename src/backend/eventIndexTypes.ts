@@ -1,49 +1,51 @@
 /**
- * 事件索引的纯数据类型(IDE-ARC-002 抽离):本模块不依赖 vscode。
- * 事件语法分析(eventApi)与索引实现(workspaceIndex)通过小接口
- * EventCallIndex 互用——provider 只消费本接口成员,
- * 不再 import 整个索引实现。
+ * Pure data types of the event index (IDE-ARC-002 extraction): this module does not depend on vscode.
+ * Event syntax analysis (eventApi) and the index implementation (workspaceIndex) talk to each other
+ * through the small EventCallIndex interface -- providers only consume members of this interface
+ * and no longer import the whole index implementation.
  *
- * RUST-004-W3:就绪/取消语义贯穿接口面——标注查询带预算竞速与取消
- * (未就绪时已蓄调用照流 partial-real,ready 只做标注),就绪通知让
- * 消费端在初扫完成后自动刷新(不能只加标注方法而不改调用者)。
+ * RUST-004-W3: readiness/cancellation semantics run through the interface face -- decorated queries
+ * carry the budget race and cancellation (calls already accumulated while not ready still flow as
+ * partial-real; ready is only an annotation), and the readiness notification lets consumers refresh
+ * automatically once the initial scan completes (one cannot just add an annotation method without
+ * changing the callers).
  */
 import type { ColdIndexToken } from '../coldIndexReadiness';
 
-/** 单条事件调用(语法分析产物;偏移落在事件名末段上) */
+/** A single event call (syntax analysis product; the offset lands on the last segment of the event name) */
 export type EventCall = { api: 'addEvent' | 'registerEvent' | 'emitEvent' | 'removeEvent' | 'deregisterEvent'; event: string; eventOffset: number; callback?: string; callbackOffset?: number }
 
-/** 索引侧的事件调用:带上文件与所在行,消费端不再读盘换算 */
+/** Event call on the index side: carries the file and its line, consumers no longer read the disk to convert */
 export interface IndexedEventCall {
   readonly file: string;
   readonly call: EventCall;
-  /** eventOffset 所在行(建索引时算好,消费端不再读盘换算) */
+  /** Line of eventOffset (computed at index build time, consumers no longer read the disk to convert) */
   readonly line: number;
 }
 
-/** 标注查询结果:calls 恒真实流出(未就绪时事件驱动面已蓄调用照流,
- * partial-real——强制空族丢真实内容),ready 只做标注(未建≠空结果)。 */
+/** Decorated query result: calls always flow for real (when not ready, calls already accumulated by the event-driven face
+ * still flow, partial-real -- forcing an empty family would drop real content); ready is only an annotation (not built != empty result). */
 export interface EventCallsMarkedQuery {
   readonly calls: readonly IndexedEventCall[];
   readonly ready: boolean;
 }
 
-/** 就绪通知订阅句柄(dispose 解订阅) */
+/** Readiness notification subscription handle (dispose unsubscribes) */
 export interface EventIndexReadySubscription {
   dispose(): void;
 }
 
-/** 事件索引消费面(IDE-EVT-012 共享索引):实现由注入方给,provider 不自持实例 */
+/** Event index consumption face (IDE-EVT-012 shared index): the implementation is provided by the injector, providers do not own an instance */
 export interface EventCallIndex {
-  /** 全量事件调用(离线程序化语义:硬 await 初扫完成) */
+  /** All event calls (offline programmatic semantics: hard-await the initial scan to complete) */
   allEventCalls(): Promise<readonly IndexedEventCall[]>;
   /**
-   * 标注查询(RUST-004-W3):带 token 走冷索引预算竞速——取消 → null;
-   * 预算耗尽 → 已蓄部分真实调用 + ready:false(初扫继续后台预热);
-   * 就绪 → 全量 + ready:true。无 token 等全量(离线语义)。初扫失败
-   * 原样抛出,不吞错装空。
+   * Decorated query (RUST-004-W3): with a token it goes through the cold-index budget race -- cancelled -> null;
+   * budget exhausted -> the accumulated partial real calls + ready:false (the initial scan keeps warming up in the background);
+   * ready -> the full set + ready:true. Without a token it waits for the full set (offline semantics). An initial scan failure
+   * is thrown as is, not swallowed into an empty result.
    */
   allEventCallsMarked(token?: ColdIndexToken, budgetMs?: number): Promise<EventCallsMarkedQuery | null>;
-  /** 就绪通知:初扫完成(未就绪→就绪)或索引弃置时回调;消费端据此重渲染(完成后能刷新)。 */
+  /** Readiness notification: called back when the initial scan completes (not ready -> ready) or the index is discarded; consumers re-render on it (can refresh once complete). */
   onReady(listener: () => void): EventIndexReadySubscription;
 }

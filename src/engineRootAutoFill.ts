@@ -1,24 +1,28 @@
 /**
- * 活动 profile 引擎根自动补录(2026-11-18 用户亲报 P0:
- * 「kode 扫描之后提示缺引擎 未记录引擎根」)。
+ * Engine root auto-fill for the active profile (2026-11-18 P0 reported by the user in person:
+ * "after kode scans it says engine missing, engine root not recorded").
  *
- * 病根:profile 记录的 engineRoot 为空串时,profileHealth 恒报
- * engine-missing「未记录引擎根(engine 面未识别)」,而探测能力
- * (引擎根探测,双 marker)与持久化接口(saveRoots)本就现成,
- * 只是没人把它们接起来。
+ * Root cause: when the profile's recorded engineRoot is an empty string, profileHealth always reports
+ * engine-missing "engine root not recorded (engine face not recognised)", while the detection capability
+ * (engine root detection, dual marker) and the persistence interface (saveRoots) already existed --
+ * nobody had wired them together.
  *
- * 纪律(巡检单故障 A):
- * - 只在启动做一次,低频幂等,不挂文件监听(引擎树不在工作区高频变动);
- * - 已记录非空 → 不重探(不覆盖用户手填);
- * - 显式配置 kbengine.engineRoot 优先于自动探测;
- * - 探测不中 → **不写**(如实保持缺失,不伪造路径),engine-missing 仍照报。
+ * Discipline (inspection sheet fault A):
+ * - done once at startup only, low-frequency and idempotent, no file watchers (the engine tree does not
+ *   change frequently in the workspace);
+ * - a non-empty recorded value -> no re-detection (user-entered values are not overwritten);
+ * - the explicit configuration kbengine.engineRoot takes precedence over auto-detection;
+ * - detection miss -> **do not write** (honestly stays missing, no fabricated path), engine-missing is still
+ *   reported as usual.
  *
- * 语义迁移(2026-11-24 用户令):engineRoot 语义从「kbe 的仓库根」改为
- * 「kbe 目录本身(引擎安装根)」,身份锚 = <根>/res/server/kbengine_defaults.xml。
- * 旧语义记下的仓库根在新锚下必然验不过——只此一种情况放行迁移:记录值验
- * 身份锚不过,且其一**唯一**一层孩子验过 → 下移写入;零命中/多命中(歧义)
- * 都不写,保持原值由健康面/版本面如实降级。这不是重探(不碰合法记录值),
- * 是字段语义变更下保用户原意的一次性下移。
+ * Semantics migration (2026-11-24 user order): the engineRoot semantics changed from "the repository root
+ * of kbe" to "the kbe directory itself (engine install root)"; identity anchor = <root>/res/server/kbengine_defaults.xml.
+ * Repository roots recorded under the old semantics necessarily fail the new anchor -- only this one
+ * case is allowed to migrate: the recorded value fails the identity anchor and exactly one of its
+ * **unique** first-level children passes -> step down and write; zero hits / multiple hits (ambiguity)
+ * write nothing, keep the original value and let the health/version faces degrade honestly. This is not
+ * re-detection (legitimate recorded values are untouched); it is a one-time step-down that preserves the
+ * user's intent under a field semantics change.
  */
 
 import * as fs from 'fs';
@@ -30,21 +34,21 @@ import { findEngineRootInDefaultPlaces } from './backend/engineCompatibility';
 import { hasEngineTreeMarker } from './backend/engineApiMetadata';
 
 export interface EngineRootAutoFillResult {
-  /** 活动 profile 是否仍缺引擎根(false=本次补录成功或本已记录) */
+  /** Whether the active profile still lacks an engine root (false = filled successfully this time or already recorded) */
   readonly stillMissing: boolean;
-  /** 本次写入的引擎根;未写入 → null */
+  /** The engine root written this time; not written -> null */
   readonly recorded: string | null;
 }
 
-/** 显式 > 自动探测:已记录的引擎根原样不动(幂等,不覆盖用户手填) */
+/** Explicit > auto-detection: an already recorded engine root is left as is (idempotent, user-entered values not overwritten) */
 function keepExisting(root: string): string | null {
   return root.trim() ? root : null;
 }
 
 /**
- * 旧语义记录值迁移(2026-11-24 语义改版,见文件头):记录值验身份锚不过时,
- * 唯一一层结构孩子验过才下移;已合规返回 null(无需迁移),零/多命中返回
- * null(缺失如实、歧义不猜)。
+ * Migration of old-semantics recorded values (2026-11-24 semantics revision, see the file header): when the recorded value fails
+ * the identity anchor, step down only if exactly one first-level structural child passes; returns null when already
+ * compliant (no migration needed), and null on zero/multiple hits (missing is honest, ambiguity is not guessed).
  */
 export function migrateLegacyEngineRoot(root: string): string | null {
   const trimmed = root.trim();
@@ -69,10 +73,11 @@ export function migrateLegacyEngineRoot(root: string): string | null {
 }
 
 /**
- * 兄弟目录名扫描已废止(2026-11-23 用户令:引擎根默认只找两处——当前目录
- * 下有 kbe 引擎树或上一层目录下有,都没有就提示用户配置)。探测统一走
- * findEngineRootInDefaultPlaces(与向导/配置链同一两处口径),不再向上多级
- * 递归、不再按目录名猜兄弟;未命中如实保持缺失,engine-missing 照报。
+ * Sibling directory name scanning has been abolished (2026-11-23 user order: the engine root is looked for by default in only two
+ * places -- a kbe engine tree under the current directory or under the parent directory; if neither, prompt the user to
+ * configure). Detection uniformly goes through findEngineRootInDefaultPlaces (the same two-place criteria as the
+ * wizard/configuration chain), with no more multi-level upward recursion and no more guessing siblings by directory name;
+ * a miss honestly stays missing and engine-missing is still reported.
  */
 function probeEngineRoot(
   assetsRoot: string,
@@ -87,16 +92,15 @@ function probeEngineRoot(
 }
 
 /**
- * 活动 profile 引擎根为空 → 探测默认两处(当前目录/上一层目录下有 kbe
- * 引擎树,2026-11-23 用户令);命中即 saveRoots 持久化并刷新
- * resolveActiveProfile 读到的快照,未命中不写。无活动 profile / 无
- * assetsRoot → 如实返回 stillMissing。
+ * Active profile engine root empty -> detect the default two places (a kbe engine tree under the current directory / the parent
+ * directory, 2026-11-23 user order); on a hit, persist through saveRoots and refresh the snapshot that resolveActiveProfile
+ * reads; on a miss, write nothing. No active profile / no assetsRoot -> honestly returns stillMissing.
  */
 export async function ensureActiveProfileEngineRoot(
   memento: vscode.Memento | undefined,
   deps: {
     readonly probeEngineRootFn?: (assetsRoot: string, explicitRoot?: string) => string | null;
-    /** 显式配置的引擎根(kbengine.engineRoot);读不到 → '' */
+    /** Explicitly configured engine root (kbengine.engineRoot); unreadable -> '' */
     readonly explicitEngineRoot?: () => string;
   } = {}
 ): Promise<EngineRootAutoFillResult> {
@@ -111,7 +115,7 @@ export async function ensureActiveProfileEngineRoot(
   }
   const kept = keepExisting(profile.engineRoot);
   if (kept) {
-    // 语义迁移:旧语义记录值在新身份锚下验不过且唯一结构孩子在 → 下移写入
+    // semantics migration: an old-semantics recorded value fails the new identity anchor and the unique structural child exists -> step down and write
     const migrated = migrateLegacyEngineRoot(kept);
     if (!migrated) {
       return { stillMissing: false, recorded: null };
@@ -120,7 +124,7 @@ export async function ensureActiveProfileEngineRoot(
     return moved ? { stillMissing: false, recorded: migrated } : { stillMissing: true, recorded: null };
   }
   if (!profile.assetsRoot) {
-    // 空基底 join 出相对路径会拿进程 cwd 误探(ensureDefaultProfile 同口径)
+    // joining onto an empty base yields a relative path and would misprobe with the process cwd (same criteria as ensureDefaultProfile)
     return { stillMissing: true, recorded: null };
   }
   const explicit = explicitOf().trim();

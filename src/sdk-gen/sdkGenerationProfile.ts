@@ -1,33 +1,34 @@
 /**
- * SDK 生成绑定目标 profile(IDE-SDK-003):SDK 生成的输入面(实体注册
- * 清单与类型数据)全部取自所选 profile 根——注册顺序=该根 entities.xml
- * 的登记序(解析复用 definitionWorkspace.getRegisteredEntities,含分节
- * 与首条保留口径),类型原文=该根 types.xml;其他根的同名实体绝不覆盖
- * 所选根(逐个点名拒收),其他根独有的实体也不混入注册。IO 全注入,装
- * 配在 extension.ts。
+ * SDK generation bound to the target profile (IDE-SDK-003): the input faces of SDK generation (the
+ * entity registration manifest and the type data) are all taken from the selected profile root --
+ * registration order = the registration order in that root's entities.xml (parsing reuses
+ * definitionWorkspace.getRegisteredEntities, including the section and first-entry-retained
+ * criteria), type source = that root's types.xml; same-named entities from other roots never
+ * override the selected root (rejected one by one, named), and entities unique to other roots are
+ * not mixed into the registration either. IO is fully injected; wiring lives in extension.ts.
  */
 
-/** 单实体注册:名字+在所选根 entities.xml 中的登记序(0 起) */
+/** Single entity registration: name + registration order in the selected root's entities.xml (0-based) */
 export interface EntityRegistration {
   name: string;
   order: number;
 }
 
 export interface SdkGenerationBinding {
-  /** 注册清单:只来自所选根,按 entities.xml 登记序 */
+  /** Registration manifest: only from the selected root, in entities.xml registration order */
   registrations: EntityRegistration[];
-  /** 所选根 types.xml 原文;null=该根缺 types.xml(如实,不猜) */
+  /** Raw text of the selected root's types.xml; null = that root lacks types.xml (honest, no guessing) */
   typesXml: string | null;
-  /** 其他根与所选根同名的实体名(拒收不覆盖,逐个点名);字典序 */
+  /** Entity names in other roots that collide with the selected root (rejected, not overridden, named one by one); lexicographic order */
   skippedSameNameFromOtherRoots: string[];
 }
 
 export interface SdkGenerationProfileDeps {
-  /** 所选根 entities.xml 的登记序(装配=getRegisteredEntities,缺文件=[]) */
+  /** Registration order of the selected root's entities.xml (wiring = getRegisteredEntities, missing file = []) */
   listRegistrations(profileRoot: string): Array<{ name: string }>;
-  /** 读所选根 types.xml 原文;null=缺失 */
+  /** Read the raw text of the selected root's types.xml; null = missing */
   readTypesXml(profileRoot: string): string | null;
-  /** 其他根登记的实体名(用于同名覆盖检测) */
+  /** Entity names registered by other roots (used for same-name override detection) */
   listOtherRootEntityNames(profileRoot: string): string[];
 }
 

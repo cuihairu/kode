@@ -1,11 +1,12 @@
 /**
- * 按目标聚合热更投递结果(IDE-HOT-006):跨目标归并批次状态——两个目标
- * 一成一败显示 partial,各目标原因可查。目标级归并=名下任一文件记录
- * failed 即该目标 failed,否则任一 sent-unverified 即 sent-unverified,
- * 再否则任一 accepted 即 accepted,全 applied 才 applied(最差面胜出,
- * 不拿同目标的绿灯文件盖掉红灯文件)。批次=全部 failed→all-failed/有
- * 败有成→partial/无败→all-succeeded/无记录→no-targets。成功=发出面
- * 口径(HOT-002),sent-unverified 不冒充 applied——明细逐文件如实。
+ * Hot-reload delivery results aggregated per target (IDE-HOT-006): merge batch status across targets --
+ * one target succeeded and one failed shows partial, each target's reason is inspectable. Target-level
+ * merge = any failed file record under the target makes the target failed, otherwise any
+ * sent-unverified makes it sent-unverified, otherwise any accepted makes it accepted, and only all
+ * applied makes it applied (worst face wins; green files of the same target never cover up red
+ * files). Batch = all failed -> all-failed / some failed some succeeded -> partial / none failed ->
+ * all-succeeded / no records -> no-targets. Success follows the send-side criteria (HOT-002);
+ * sent-unverified never passes as applied -- the per-file details are honest.
  */
 
 import {
@@ -18,7 +19,7 @@ import {
 export type HotReloadBatchStatus = 'no-targets' | 'all-succeeded' | 'partial' | 'all-failed';
 
 export interface HotReloadTargetFileView {
-  /** 绝对路径 */
+  /** Absolute path */
   file: string;
   outcome: HotReloadDeliveryOutcome;
   detail?: string;
@@ -26,22 +27,22 @@ export interface HotReloadTargetFileView {
 
 export interface HotReloadTargetSummary {
   key: HotReloadTargetKey;
-  /** 稳定串形(rootId::targetId,展示直用) */
+  /** Stable string form (rootId::targetId, used directly for display) */
   keyId: string;
-  /** 目标级归并(名下最差面) */
+  /** Target-level merge (worst face under it) */
   outcome: HotReloadDeliveryOutcome;
-  /** 逐文件 `file → outcome(detail)` 换行串,各自原因可查 */
+  /** Per-file `file -> outcome(detail)` lines joined with newlines, each reason inspectable */
   reason: string;
   files: HotReloadTargetFileView[];
 }
 
 export interface HotReloadBatchSummary {
   status: HotReloadBatchStatus;
-  /** 按 rootId、targetId 字典序稳定 */
+  /** Stable by rootId then targetId lexicographic order */
   targets: HotReloadTargetSummary[];
 }
 
-/** 最差面胜出:failed > sent-unverified > accepted > applied */
+/** Worst face wins: failed > sent-unverified > accepted > applied */
 const OUTCOME_RANK: Record<HotReloadDeliveryOutcome, number> = {
   failed: 3,
   'sent-unverified': 2,
@@ -53,8 +54,8 @@ const fileLine = (view: HotReloadTargetFileView): string =>
   `${view.file} → ${view.outcome}${view.detail !== undefined ? `(${view.detail})` : ''}`;
 
 /**
- * 聚合台账记录:keys 缺省=台账全部目标;点名目标无记录(如已
- * clearTarget)不进聚合。
+ * Aggregate ledger records: keys default = all targets in the ledger; a named target without records
+ * (e.g. after clearTarget) is not aggregated.
  */
 export function summarizeHotReloadBatch(
   store: HotReloadTargetStateStore,
@@ -104,7 +105,7 @@ export function summarizeHotReloadBatch(
   return { status, targets };
 }
 
-/** 批次标注文案:partial 点名失败目标与原因;all-succeeded 提示看明细(不冒充 applied) */
+/** Batch annotation copy: partial names the failed targets and reasons; all-succeeded points to the details (never passes as applied) */
 export function batchHotReloadDetail(summary: HotReloadBatchSummary): string {
   if (summary.status === 'no-targets') {
     return '无投递记录';

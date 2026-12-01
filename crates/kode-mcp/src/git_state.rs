@@ -43,8 +43,8 @@ pub fn has_git_dir(root: &Path) -> bool {
     false
 }
 
-/// 批量探测的墙钟上限:git 卡死/挂起时到点 kill+wait 并降级,探测永不
-/// 无限阻塞知识索引(2 万路径量级的真实批次在秒级完成,30s 是极端余量)。
+/// Wall-clock cap of the batch probe: when git hangs/stalls it is killed+waited at the deadline and degraded; the probe never
+/// blocks the knowledge index indefinitely (a real batch on the order of 20k paths finishes in seconds; 30s is an extreme margin).
 const PROBE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Batch `git check-ignore --stdin -z` over `candidates` (relative paths).
@@ -74,11 +74,11 @@ pub fn probe(root: &Path, candidates: &[PathBuf]) -> GitState {
         Ok(child) => child,
         Err(_) => return GitState::disabled(),
     };
-    // KODE-FULL-003:写 stdin 与排空 stdout 必须并发。git check-ignore 一边
-    // 读路径一边回吐忽略名单——任一方塞满管道就会停读对方,旧的「先
-    // write_all 全部候选、写完才 wait_with_output」在候选量超过管道容量
-    // (~64KB)时双方互等死锁,知识索引永不结束。写线程闭包结束 drop 掉
-    // stdin(EOF),git 才会收尾;broken pipe(git 提前退出)只忽略写入误差。
+    // KODE-FULL-003: writing stdin and draining stdout must be concurrent. git check-ignore reads paths on one side
+    // while emitting the ignore list on the other -- whichever side fills the pipe stops reading the other; the old
+    // "write_all all candidates first, wait_with_output after writing" deadlocked both sides once the candidate count
+    // exceeded the pipe capacity (~64KB), and the knowledge index never finished. The writer thread closure ending
+    // drops stdin (EOF), which is what lets git finish; a broken pipe (git exited early) only ignores the write error.
     let stdin = child.stdin.take();
     let writer = std::thread::spawn(move || {
         use std::io::Write;
@@ -96,7 +96,7 @@ pub fn probe(root: &Path, candidates: &[PathBuf]) -> GitState {
         };
         let _ = tx.send(result);
     });
-    // 有界排空 stdout:到点 kill+wait,绝无遗留进程,如实降级。
+    // bounded drain of stdout: kill+wait at the deadline, never a leftover process, honest degradation.
     let drained = match rx.recv_timeout(PROBE_DEADLINE) {
         Ok(Ok(bytes)) => Some(bytes),
         Ok(Err(_)) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => None,
@@ -106,7 +106,7 @@ pub fn probe(root: &Path, candidates: &[PathBuf]) -> GitState {
             None
         }
     };
-    // 写线程必能返回:要么写完,要么管道破裂出误差(已忽略)。
+    // the writer thread can always return: either it finishes writing, or the pipe breaks and yields an error (already ignored).
     let _ = writer.join();
     let _ = reader.join();
     let Some(stdout_bytes) = drained else {
@@ -229,8 +229,8 @@ mod tests {
         std::fs::remove_dir_all(&repo).ok();
     }
 
-    /// `.git/HEAD` 存在(has_git_dir 过)但内容非法:git check-ignore 以
-    /// 128 fatal 退出 → 降级 disabled,索引绝不因 git 卡死。
+    /// `.git/HEAD` exists (has_git_dir passed) but its content is invalid: git check-ignore exits with
+    /// 128 fatal -> degrade to disabled; the index never hangs because of git.
     #[test]
     fn probe_disabled_when_git_fatals_on_broken_head() {
         let root =

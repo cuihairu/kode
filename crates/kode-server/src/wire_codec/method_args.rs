@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// 方法调用参数(client_lib/entity.cpp:155-248;entitydef/method.cpp:146-176)
+// Method call arguments (client_lib/entity.cpp:155-248; entitydef/method.cpp:146-176)
 // ---------------------------------------------------------------------------
 
 use serde::{Deserialize, Serialize};
@@ -12,28 +12,28 @@ use super::types::{WireLayout, WireValue};
 use super::values::{decode_value, encode_value};
 
 // ---------------------------------------------------------------------------
-// 方法调用参数(client_lib/entity.cpp:155-248;entitydef/method.cpp:146-176)
+// Method call arguments (client_lib/entity.cpp:155-248; entitydef/method.cpp:146-176)
 // ---------------------------------------------------------------------------
 
-/// 方法 id 编码:别名=u8;utype=u16。
+/// Method id encoding: alias = u8; utype = u16.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MethodRef {
     Alias(u8),
     Utype(u16),
 }
 
-/// 调用方法体(实体 id 由调用方读,本帧 = [componentAliasID?]+methodID+实参)。
+/// Call method body (the entity id is read by the caller; this frame = [componentAliasID?] + methodID + actual args).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MethodCall {
-    /// 别名模式:u8 componentPropertyAliasID(>0=组件方法);utype 模式不读(恒 0)。
+    /// Alias mode: u8 componentPropertyAliasID (>0 = component method); not read in utype mode (always 0).
     pub component_alias: Option<u8>,
     pub method: MethodRef,
     pub args: Vec<WireValue>,
     pub arg_layouts: Vec<WireLayout>,
 }
 
-/// 编码方法调用实参帧:别名=u8 componentAliasID+u8 methodAliasID+args;
-/// utype=u16 methodUtype+args(component uid 不写)。
+/// Encode a method call argument frame: alias = u8 componentAliasID + u8 methodAliasID + args;
+/// utype = u16 methodUtype + args (the component uid is not written).
 pub fn encode_method_args(
     call: &MethodCall,
     mode: PropertyMode,
@@ -74,8 +74,8 @@ pub fn encode_method_args(
     Ok(())
 }
 
-/// 解码方法调用实参帧:别名=u8 componentAliasID(0=本实体)+u8 methodAliasID+args;
-/// utype=u16 methodUtype+args。args 布局经闭包按 method id 解析。
+/// Decode a method call argument frame: alias = u8 componentAliasID (0 = this entity) + u8 methodAliasID + args;
+/// utype = u16 methodUtype + args. The args layout is resolved per method id through the closure.
 pub fn decode_method_args<F>(
     data: &[u8],
     mode: PropertyMode,

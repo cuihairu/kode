@@ -16,19 +16,20 @@ export class GeneratedSourceCodeLensProvider implements vscode.CodeLensProvider 
     private readonly fileName: string,
     private readonly pythonEntries: readonly PythonTypeStubEntry[],
     private entityEntries: readonly EntityTypeStubEntry[],
-    // KR-AUD-78:渲染期记录的真实行映射;缺映射(未渲染)时不出镜,
-    // 禁止硬编码生成行号
+    // KR-AUD-78: real line mapping recorded at render time; without a mapping (not rendered) no lens,
+    // hard-coded generated line numbers are forbidden
     private readonly pythonLines: PythonTypeStubLineMap | null = null,
     private entityLines: EntityTypeStubLineMap | null = null,
-    // RUST-160:实体名 → .def 文件路径;def 来源镜按它解析跳转目标,
-    // 缺映射不出镜(绝不把 .def 行号跳到 types.xml——旧行为的真缺陷)。
+    // RUST-160: entity name -> .def file path; the def-source lens resolves jump targets through it,
+    // without a mapping no lens (never jump a .def line number to types.xml -- the real defect of the old behaviour).
     private readonly entityDefFiles: ReadonlyMap<string, string> = new Map()
   ) {}
 
   /**
-   * C-22 交付①补:def 再生后刷新实体面计划。激活期冻结的旧条目/行映射
-   * 会指向重写后桩文件的旧行;更新后 fire 让已打开的 entity_types.pyi
-   * 立即重询镜。python 面(types.xml 来源)暂无事件源,不动。
+   * C-22 delivery (1) follow-up: plan for refreshing the entity face after def regeneration. Old entries/line mappings frozen at
+   * activation time would point at old lines of the rewritten stub files; the update fires so that already-open
+   * entity_types.pyi re-query the lenses immediately. The python face (types.xml source) has no event source
+   * yet, untouched.
    */
   updateEntityPlan(
     entityEntries: readonly EntityTypeStubEntry[],
@@ -44,7 +45,7 @@ export class GeneratedSourceCodeLensProvider implements vscode.CodeLensProvider 
   }
 
   provideCodeLenses(document: vscode.TextDocument, token?: vscode.CancellationToken): vscode.CodeLens[] {
-    // RUST-149 批 3:同步 provider 同样吃取消令牌(入口即停)
+    // RUST-149 batch 3: the synchronous provider honours the cancellation token too (stops at entry)
     if (!!token?.isCancellationRequested || document.isClosed) {
       return [];
     }
@@ -55,8 +56,8 @@ export class GeneratedSourceCodeLensProvider implements vscode.CodeLensProvider 
     if (!workspaceRoot) {
       return [];
     }
-    // RUST-160:types.xml 注册表不再是总闸——纯 def 来源工作区(无自定义
-    // 类型)的实体镜照样出;types.xml 目标逐镜时解析,缺注册表不出该镜。
+    // RUST-160: the types.xml registry is no longer the master gate -- a pure def-source workspace (no custom
+    // types) still gets its entity lenses; types.xml targets are resolved per lens, a missing registry yields no such lens.
     const typesXmlPath = getCustomTypeInfos(workspaceRoot)[0]?.filePath;
     const lenses: vscode.CodeLens[] = [];
     for (let line = 0; line < document.lineCount; line += 1) {
@@ -65,8 +66,8 @@ export class GeneratedSourceCodeLensProvider implements vscode.CodeLensProvider 
       if (!source) {
         continue;
       }
-      // RUST-160:按来源族分目标——types.xml 镜走注册表文件;def 镜走实体
-      // 注册表 defFile(逐实体解析,缺映射不出镜不造错误跳转)。
+      // RUST-160: targets split by source family -- types.xml lenses go through the registry file; def lenses go through the
+      // entity registry defFile (resolved per entity; no mapping -> no lens, no erroneous jumps fabricated).
       let targetUri: vscode.Uri;
       let label: string;
       if (source.sourceKind === 'def') {

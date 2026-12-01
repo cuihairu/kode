@@ -1,37 +1,42 @@
 /**
- * RUST-400(HR-HASH-013)①:`.def` 编辑器 CodeLens——根元素行显示文件指纹
- * (sha256 原始字节 hash + 规范化语义指纹短 hash),点击开既有 Hash Inspector。
+ * RUST-400 (HR-HASH-013) (1): `.def` editor CodeLens -- the root element line shows the file fingerprint
+ * (sha256 raw byte hash + normalised semantic fingerprint short hash); clicking opens the existing
+ * Hash Inspector.
  *
- * 口径:
- * - 懒加载(巨大工程):CodeLens 只在 `.def` 文档可见(编辑器按活动文档触发
- *   provideCodeLenses)时按需计算指纹,绝不对全项目扫描/预计算;指纹读面
- *   复用 VFS 字节(与 Inspector 同一 DefFingerprintDeps),不为显示重读磁盘。
- * - 语义指纹 scope 如实标注(file-only):行内只显示短 hash;完整详情、算法
- *   档案、三路判定在 Inspector 面板呈现(不重复实现,点击即开)。
- * - 需重启态不在此重复呈现:文件生命周期态(含 RESTART_REQUIRED)已有
- *   HotReloadFileStateCodeLensProvider 在文档顶部挂状态点,职责不叠。
- * - 读不到内容 = 不挂指纹枚举(如实缺,不冒充)。
+ * Criteria:
+ * - lazy loading (huge projects): the fingerprint is computed on demand only when a `.def` document
+ *   is visible (the editor triggers provideCodeLenses per active document); the whole project is
+ *   never scanned/precomputed; the fingerprint read face reuses VFS bytes (same DefFingerprintDeps
+ *   as the Inspector) and does not reread the disk for display.
+ * - the semantic fingerprint scope is honestly labelled (file-only): the line only shows the short
+ *   hash; full details, the algorithm profile and the three-way verdict are shown in the Inspector
+ *   panel (not implemented twice, one click opens it).
+ * - the restart-required state is not duplicated here: the file lifecycle state (including
+ *   RESTART_REQUIRED) already has HotReloadFileStateCodeLensProvider mounting a status dot at the
+ *   top of the document; responsibilities do not overlap.
+ * - content unreadable = no fingerprint enumeration mounted (honestly missing, never faked).
  *
- * 纯逻辑与宿主解耦:provider 只吃注入依赖(compute),测试给内存替身;
- * 宿主装配在 activate/infrastructure.ts(Inspector 同处,deps 同源)。
+ * Pure logic decoupled from the host: the provider only takes injected dependencies (compute), tests
+ * provide in-memory stand-ins; host wiring lives in activate/infrastructure.ts (same place as the
+ * Inspector, deps from the same source).
  */
 
 import * as vscode from 'vscode';
 import { DEF_FINGERPRINT_INSPECTOR_COMMAND, type DefFingerprintDeps, computeDefFingerprintSnapshot } from './defFingerprintInspector';
 import type { DefFingerprintSnapshot } from './backend/hotReloadDefFingerprintLedger';
 
-/** `.def` 文档 languageId(package.json kbengine-def) */
+/** languageId of `.def` documents (kbengine-def in package.json) */
 export const DEF_FINGERPRINT_CODE_LENS_LANGUAGE = 'kbengine-def';
 
-/** 指纹短 hash 展示长度(完整 hash 在 Inspector 面板,行内只给可对位前缀) */
+/** Display length of the fingerprint short hash (full hash in the Inspector panel; the line only gives a matchable prefix) */
 const SHORT_HASH = 12;
 
 export interface DefFingerprintCodeLensDeps {
-  /** 按需计算该文件指纹(读不到=null,行内不显示指纹枚举,不冒充) */
+  /** Compute this file's fingerprint on demand (unreadable = null, no fingerprint enumeration shown on the line, never faked) */
   compute: (fsPath: string) => DefFingerprintSnapshot | null;
 }
 
-/** 缺省依赖:复用 Inspector 的读面(VFS 字节),与面板同源 */
+/** Default dependencies: reuse the Inspector's read face (VFS bytes), same source as the panel */
 export function defaultDefFingerprintCodeLensDeps(
   fingerprintDeps: DefFingerprintDeps
 ): DefFingerprintCodeLensDeps {
@@ -41,8 +46,8 @@ export function defaultDefFingerprintCodeLensDeps(
 }
 
 /**
- * `.def` 根元素起始行:首条以 `<` 开头的非 prolog/非注释/非空白行;
- * 全无 = 第 0 行(占位,不把 CodeLens 挂空)。纯函数便于单测。
+ * `.def` root element start line: the first non-prolog / non-comment / non-blank line starting with `<`;
+ * none at all = line 0 (placeholder, the CodeLens is never left dangling). Pure function for unit tests.
  */
 export function findDefRootLine(text: string): number {
   const lines = text.split('\n');
@@ -61,7 +66,7 @@ export class DefFingerprintCodeLensProvider implements vscode.CodeLensProvider {
 
   constructor(private readonly deps: DefFingerprintCodeLensDeps) {}
 
-  /** 内容变化后手动刷(保存事件驱动;CodeLens 变化即自动重取) */
+  /** Manual refresh after content changes (driven by save events; a CodeLens change triggers an automatic refetch) */
   refresh(): void {
     this._onDidChange.fire();
   }
@@ -71,7 +76,7 @@ export class DefFingerprintCodeLensProvider implements vscode.CodeLensProvider {
       return [];
     }
     const fsPath = document.uri.fsPath;
-    // 懒加载:指纹只对当前可见文档按需算;算不出(读不到)就不挂枚举
+    // lazy loading: the fingerprint is computed on demand only for the currently visible document; when it cannot be computed (unreadable) no enumeration is mounted
     const snapshot = this.deps.compute(fsPath);
     if (snapshot === null) {
       return [];
@@ -88,7 +93,7 @@ export class DefFingerprintCodeLensProvider implements vscode.CodeLensProvider {
   }
 }
 
-/** 装配:注册 CodeLens provider(生命周期随 context 拆) */
+/** Wiring: register the CodeLens provider (lifetime torn down with the context) */
 export function setupDefFingerprintCodeLens(
   context: vscode.ExtensionContext,
   deps: DefFingerprintCodeLensDeps

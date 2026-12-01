@@ -1,12 +1,13 @@
 /**
- * Redis 键空间只读预览命令(KODE-REDIS-UI-001 ②④):枚举 `kbe_*` 键 →
- * 选一个键 → HGETALL 哈希预览 → 输出通道展示,零编辑。
+ * Redis keyspace read-only preview command (KODE-REDIS-UI-001 (2)(4)): enumerate `kbe_*` keys ->
+ * pick one key -> HGETALL hash preview -> shown in the output channel, zero editing.
  *
- * 口径:仅当派生档案 dbType='redis' 时走本面;连接要素与引擎 dbInterface
- * 同源(密码仅经 resolveDatabaseInterfaceConfig 就地读取,绝不回显)。
- * 无 redis / 连接失败 / 键空间为空 → 如实降级消息(graceful 空态,不崩溃)。
+ * Criteria: this face is used only when the derived profile has dbType='redis'; connection elements
+ * share their source with the engine dbInterface (the password is only read in place through
+ * resolveDatabaseInterfaceConfig and never echoed). No redis / connection failure / empty keyspace ->
+ * honest degraded message (graceful empty state, no crash).
  *
- * 测试面:openSession 与 showQuickPick 注入,单测不发真实网络包。
+ * Test face: openSession and showQuickPick are injected; unit tests send no real network packets.
  */
 
 import * as vscode from 'vscode';
@@ -16,10 +17,10 @@ import { resolveDatabaseInterfaceConfig } from './serverConfigMerge';
 import { openRedisSession, type RedisConnectionConfig, type RedisSession } from './backend/redisDrift';
 import { buildRedisKeyTree, formatRedisHashPreview } from './backend/redisKeySpace';
 
-/** 只读输出通道名(与 mysql 预览同风格,展示面不可编辑)。 */
+/** Read-only output channel name (same style as the mysql preview; the display face is not editable). */
 export const REDIS_KEYSPACE_CHANNEL_NAME = 'KBEngine Redis 键空间(只读)';
 
-/** SCAN 单页上限;枚举页数上限(防失控大键空间,截断如实标记)。 */
+/** SCAN page cap; cap on the number of enumerated pages (guards against a runaway large keyspace; truncation honestly marked). */
 export const REDIS_SCAN_PAGE_LIMIT = 1000;
 
 export interface RedisKeyspaceOutput {
@@ -28,9 +29,9 @@ export interface RedisKeyspaceOutput {
 }
 
 export interface RedisKeyspaceDeps {
-  /** 会话打开(注入以测;缺省走真实 openRedisSession)。 */
+  /** Session opening (injected for tests; default goes through the real openRedisSession). */
   openSession?: (config: RedisConnectionConfig) => Promise<RedisSession>;
-  /** 键选择(注入以测;缺省 vscode quickPick)。 */
+  /** Key selection (injected for tests; default vscode quickPick). */
   showQuickPick?: (items: string[], options: { placeHolder: string }) => Promise<string | undefined>;
   createOutputChannel?: (name: string) => RedisKeyspaceOutput;
 }
@@ -43,7 +44,7 @@ const defaultCreateOutput = (name: string): RedisKeyspaceOutput => {
   };
 };
 
-/** 派生档案 → redis 连接配置(密码仅就地读取,不落展示)。 */
+/** Derived profile -> redis connection configuration (password only read in place, never lands in the display). */
 export function buildRedisConnectionConfig(): {
   config: RedisConnectionConfig;
   passwordUnavailable: boolean;
@@ -66,8 +67,8 @@ export function buildRedisConnectionConfig(): {
 }
 
 /**
- * 枚举全部 `kbe_*` 键(SCAN 循环,页上限截断如实标记)。
- * 失败抛;空键空间返回空数组(调用方决定空态文案)。
+ * Enumerate all `kbe_*` keys (SCAN loop, page-cap truncation honestly marked).
+ * Failures throw; an empty keyspace returns an empty array (the caller decides the empty-state copy).
  */
 export async function enumerateRedisKeys(
   session: RedisSession,
@@ -88,7 +89,7 @@ export async function enumerateRedisKeys(
   return { keys, truncated: false };
 }
 
-/** 键空间树文本(供输出通道;空键空间如实说明,不伪造表结构)。 */
+/** Keyspace tree text (for the output channel; an empty keyspace is honestly stated, no fabricated table structure). */
 export function renderRedisKeyTreeText(keys: string[], truncated: boolean): string {
   if (keys.length === 0) {
     return '(键空间为空:无 kbe_* 键——引擎未写入或后端无数据;只读枚举,不模拟 mysql 表结构)';
@@ -107,8 +108,8 @@ export function renderRedisKeyTreeText(keys: string[], truncated: boolean): stri
 }
 
 /**
- * 命令主体:打开 redis 会话 → 枚举键 → 树选键 → HGETALL 预览 → 输出通道。
- * 返回面向用户的结论串(成功/降级原因);绝不抛出。
+ * Command body: open redis session -> enumerate keys -> tree key selection -> HGETALL preview -> output channel.
+ * Returns the user-facing conclusion string (success / degradation reason); never throws.
  */
 export async function runRedisKeyspacePreviewCommand(deps: RedisKeyspaceDeps = {}): Promise<string> {
   const openSession = deps.openSession ?? openRedisSession;

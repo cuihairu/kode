@@ -2,11 +2,12 @@
 import * as vscode from 'vscode';
 import { EntityMappingManager } from '../entityMapping';
 /**
- * 批159(用户令 2026-10-26「点击 codelens 跳 def 后 alt+← 后退,再点没反应」):
- * 镜链不再用内置 vscode.open —— 它对「已打开且已定位」的目标常跳过 reveal,
- * 退回原文件后再点就毫无反应。自建打开链:showTextDocument 带 selection 后,
- * 再对活动编辑器显式 revealRange(若命中),后退后再点也强制滚回。
- * 命令参数与旧 arguments 完全同形(uri, { selection }),测试/调用点零迁移成本。
+ * Batch 159 (user order 2026-10-26 "after clicking a codelens to jump to def, alt+left goes back, clicking again does nothing"):
+ * the mirror chain no longer uses the built-in vscode.open -- for a target that is "already open and already
+ * positioned" it often skips reveal, so after going back to the original file a click does nothing at all.
+ * Own open chain: showTextDocument with selection, then an explicit revealRange on the active editor (if hit),
+ * so a click after going back also forces the scroll back. Command arguments are exactly the same shape as
+ * the old arguments (uri, { selection }); zero migration cost for tests/call sites.
  */
 
 export interface KbengineSourceRevealArgs {
@@ -24,16 +25,16 @@ export async function revealSourceCommand(
   const document = await vscode.workspace.openTextDocument(uriArg);
   const selection = options?.selection;
   const editor = await vscode.window.showTextDocument(document, selection ? { selection } : undefined);
-  // revealRange 的时机:编辑器必须在返回的这一帧完成 layout。后退(alt+←)后焦点
-  // 落回原位、tab 尚未真正激活/渲染完时,同一 tick 里的 revealRange 被忽略——
-  // 表现为「点一次没反应,得点两次」(2026-11-23 用户报 MRO 链跳转即此形)。
-  // 因此:首帧 reveal 一次,再在编辑器切换落定(onDidChangeActiveTextEditor)与
-  // 下一微任务各补一次,保证滚显真正生效;三次都在同一命令内,不引入延迟感。
+  // revealRange timing: the editor must finish layout in the frame it returns. After going back (alt+left) the focus
+  // lands back at the original position while the tab is not yet really activated/rendered, and a revealRange in the same tick is ignored --
+  // showing up as "one click does nothing, has to be clicked twice" (the MRO chain jump the user reported on 2026-11-23 is this shape).
+  // So: reveal once on the first frame, then once more when the editor switch settles (onDidChangeActiveTextEditor) and
+  // once more in the next microtask, so the scroll-into-view really takes effect; all three happen within the same command, no perceived delay.
   const reveal = (editor: unknown): void => {
     if (!selection || !editor || typeof (editor as vscode.TextEditor).revealRange !== 'function') {
       return;
     }
-    // TextEditorRevealType 缺失(fake 环境/枚举未就绪)时退 0(Default),不炸
+    // when TextEditorRevealType is missing (fake environment / enum not ready) fall back to 0 (Default), do not blow up
     const revealDefault =
       (vscode as unknown as { TextEditorRevealType?: { Default?: number } }).TextEditorRevealType?.Default ?? 0;
     (editor as vscode.TextEditor).revealRange(selection, revealDefault);
@@ -43,7 +44,7 @@ export async function revealSourceCommand(
   revealOnNextMicrotask(reveal);
 }
 
-/** 等编辑器切换落定后再滚显一次;落定即退订,不残留监听。 */
+/** Wait for the editor switch to settle, then scroll into view once more; unsubscribes once settled, no leftover listener. */
 function revealOnActiveEditorChange(reveal: (editor: unknown) => void): void {
   if (!vscode.window?.onDidChangeActiveTextEditor) {
     return;
@@ -59,7 +60,7 @@ function revealOnActiveEditorChange(reveal: (editor: unknown) => void): void {
   });
 }
 
-/** 下一微任务再滚显一次:layout 晚于命令返回的常规情形。 */
+/** Scroll into view once more in the next microtask: the common case where layout is later than the command's return. */
 function revealOnNextMicrotask(reveal: (editor: unknown) => void): void {
   const active = (): unknown => (vscode.window?.activeTextEditor as unknown) ?? null;
   Promise.resolve().then(() => {
@@ -68,9 +69,9 @@ function revealOnNextMicrotask(reveal: (editor: unknown) => void): void {
   });
 }
 
-/** 开档预热(批159):开 Python 档即触发对应实体 .def 的定向首解析,首次
- * hover/CodeLens 不再吃冷启动等待。索引未就绪时后台补,失败静默(预热是
- * 优化不是功能,不准失败上浮)。 */
+/** Open-time warm-up (batch 159): opening a Python file triggers the targeted first parse of the corresponding entity's .def, so the
+ * first hover/CodeLens no longer eats the cold-start wait. Backfilled in the background when the index is not ready; failures
+ * are silent (warm-up is an optimisation, not a feature, and must not surface failures). */
 export function prewarmKbengineIndex(
   manager: EntityMappingManager,
   document: vscode.TextDocument

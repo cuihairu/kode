@@ -1,11 +1,12 @@
 /**
- * 真实空间列表查询联验执行面(IDE-LIV-004):对运行中的 cellappmgr 发起
- * 一次 Cellappmgr::querySpaces(50003),把空间快照与组件身份固化成证据;
- * 对账面=每个快照的 cellappID 必须能在广播发现的 cellapp 组件身份里找
- * 到(对得上/对不上都点名),geomappingPath / scriptModuleName / cells
- * 缺失时如实标「未知」,绝不猜邻居值。引擎依据:请求号 50003 出自
- * messages_fixed_defaults.xml <Cellappmgr::querySpaces><id>50003,回包
- * 走 CONSOLE_PROFILE_CB 通道(65503)。
+ * Live space list query, cross-verification execution face (IDE-LIV-004): issues one
+ * Cellappmgr::querySpaces (50003) against the running cellappmgr and freezes the space snapshot and
+ * component identities into evidence; the reconciliation face = every snapshot's cellappID must be
+ * found among the broadcast-discovered cellapp component identities (named whether it matches or
+ * not); geomappingPath / scriptModuleName / cells are honestly marked "unknown" when missing, and
+ * neighbour values are never guessed. Engine basis: request number 50003 comes from
+ * messages_fixed_defaults.xml <Cellappmgr::querySpaces><id>50003, the reply goes through the
+ * CONSOLE_PROFILE_CB channel (65503).
  */
 
 import { CELLAPPMGR_QUERY_SPACES_MSG_ID, COMPONENT_NAMES, type KBEngineComponentInfo, type SpaceQueryResult } from './backend/kbengineProtocol';
@@ -13,7 +14,7 @@ import type { RuntimeQueryProtocol } from './runtimeQueryWebView';
 import { liveVerificationIdentity, type LiveVerificationIdentity } from './liveWatcherVerification';
 import { WATCHER_PROTOCOL_AUDIT_VERSION } from './watcherProtocolAudit';
 
-/** 缺失字段的统一标记:显式「未知」,不是空串也不是猜测值 */
+/** Unified marker for missing fields: an explicit "unknown", neither an empty string nor a guessed value */
 export const SPACES_UNKNOWN_FIELD = '未知';
 
 export interface LiveSpaceSnapshotRecord {
@@ -22,18 +23,18 @@ export interface LiveSpaceSnapshotRecord {
   geomappingPath: string;
   scriptModuleName: string;
   cells: string;
-  /** 组件身份对账结果:cellappID 在发现的 cellapp 组件里=matched,否则 unknown-cellapp */
+  /** Component identity reconciliation result: cellappID found among the discovered cellapp components = matched, otherwise unknown-cellapp */
   cellappVerdict: 'matched' | 'unknown-cellapp';
-  /** matched 时填对账到的 cellapp 身份(fullName@addr);未对上时不填不猜 */
+  /** When matched, the reconciled cellapp identity (fullName@addr); not filled in and not guessed when unmatched */
   matchedCellapp?: string;
 }
 
 export interface LiveSpacesVerificationRecord {
   kind: 'spaces';
-  /** cellappmgr 自身身份(查询目标) */
+  /** The cellappmgr's own identity (query target) */
   manager: LiveVerificationIdentity;
   snapshots: LiveSpaceSnapshotRecord[];
-  /** 原始查询结果(解析层产物,保线序) */
+  /** Raw query result (parser-layer product, wire order preserved) */
   raw: SpaceQueryResult;
   queriedAt: string;
   ok: boolean;
@@ -42,13 +43,14 @@ export interface LiveSpacesVerificationRecord {
 }
 
 export function spacesProtocolSource(): string {
-  // 请求号直引 kbengineProtocol 的已核对常量(50003),不在本模块重抄
+  // the request number directly references the verified constant in kbengineProtocol (50003); not re-copied in this module
   return `kbe/res/server/messages_fixed_defaults.xml <Cellappmgr::querySpaces><id>${CELLAPPMGR_QUERY_SPACES_MSG_ID};回包 65503 kbe/src/lib/helper/console_helper.h;引擎 ${WATCHER_PROTOCOL_AUDIT_VERSION.repoUrl}@${WATCHER_PROTOCOL_AUDIT_VERSION.commit}`;
 }
 
 /**
- * 执行一次真实空间列表查询并固化证据。discoveredComponents=同轮广播
- * 发现的全部组件(对账用);查询抛错如实记 ok=false,不伪造快照。
+ * Execute one real space list query and freeze the evidence. discoveredComponents = all components
+ * discovered by the same-round broadcast (for reconciliation); a query that throws is honestly recorded
+ * as ok=false, no fabricated snapshot.
  */
 export async function runLiveSpacesVerification(
   protocol: Pick<RuntimeQueryProtocol, 'querySpaces'>,
@@ -102,7 +104,7 @@ export async function runLiveSpacesVerification(
   }
 }
 
-/** 证据文本(逐行可入档;缺失字段显式「未知」) */
+/** Evidence text (line by line archivable; missing fields explicitly "unknown") */
 export function formatLiveSpacesEvidence(record: LiveSpacesVerificationRecord): string {
   const lines: string[] = [];
   lines.push(`[LIV-004] 空间列表联验 ${record.queriedAt}`);

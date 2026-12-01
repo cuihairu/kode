@@ -1,20 +1,22 @@
 /**
- * 空工程脚手架提示(DEMO-GAME-006):用户打开一个空目录时主动提出
- * 「从 demo 游戏模板创建第一个 KBEngine 项目」。
+ * Empty-project scaffold prompt (DEMO-GAME-006): when the user opens an empty directory, proactively
+ * offer to "create the first KBEngine project from the demo game template".
  *
- * 触发条件从严:恰好一个工作区文件夹,且根下没有任何非点入口(只剩
- * .git/.vscode 之类视为空)——已有内容的工作区绝不打扰。提示面失败
- * (窗口 API 异常)静默吞掉,不扰动激活。
+ * Trigger conditions are strict: exactly one workspace folder and no non-dot entry at the root
+ * (only things like .git/.vscode count as empty) -- a workspace that already has content is never
+ * disturbed. A failure of the prompt face (window API exception) is swallowed silently and does not
+ * disturb activation.
  *
- * 为覆盖「打开空目录」这一时机,扩展需要 onStartupFinished 激活事件
- * (workspaceContains 表达不了"空");判定本身只做一次 readdir,空工程
- * 下索引/扫描面本来就无事可做,常驻激活的额外成本可忽略。
+ * To cover the "open an empty directory" moment the extension needs the onStartupFinished activation
+ * event (workspaceContains cannot express "empty"); the decision itself is one readdir, and in an
+ * empty project the index/scan faces have nothing to do anyway, so the extra cost of a resident
+ * activation is negligible.
  */
 
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 
-/** 判定依赖(注入以便测试;产品面走真实 fs) */
+/** Decision dependencies (injected for tests; the product face uses the real fs) */
 export interface EmptyWorkspaceCheckDeps {
   readdirSync: (dirPath: string) => string[];
 }
@@ -23,7 +25,7 @@ const realDeps: EmptyWorkspaceCheckDeps = {
   readdirSync: dirPath => fs.readdirSync(dirPath)
 };
 
-/** 单根是否"空":读不到(权限/不存在)视为不空,不打扰 */
+/** Whether a single root is "empty": unreadable (permissions / missing) counts as non-empty, no nagging */
 export function isEmptyWorkspaceRoot(root: string | undefined, deps: EmptyWorkspaceCheckDeps = realDeps): boolean {
   if (!root) {
     return false;
@@ -37,7 +39,7 @@ export function isEmptyWorkspaceRoot(root: string | undefined, deps: EmptyWorksp
   return names.every(name => name.startsWith('.'));
 }
 
-/** 提示条件:恰好一个工作区文件夹,且该根为空 */
+/** Prompt condition: exactly one workspace folder, and that root is empty */
 export function shouldOfferDemoGameScaffold(
   workspaceFolders: readonly { uri: { fsPath: string } }[] | undefined,
   deps: EmptyWorkspaceCheckDeps = realDeps
@@ -48,7 +50,7 @@ export function shouldOfferDemoGameScaffold(
   return isEmptyWorkspaceRoot(workspaceFolders[0].uri.fsPath, deps);
 }
 
-/** 提示面依赖(注入以便测试;产品面走 vscode) */
+/** Prompt face dependencies (injected for tests; the product face uses vscode) */
 export interface ScaffoldPromptDeps extends EmptyWorkspaceCheckDeps {
   workspaceFolders: readonly { uri: { fsPath: string } }[] | undefined;
   showInformationMessage: (message: string, ...items: string[]) => Thenable<string | undefined>;
@@ -58,8 +60,8 @@ export interface ScaffoldPromptDeps extends EmptyWorkspaceCheckDeps {
 const DEMO_GAME_SCAFFOLD_BUTTON = '创建 demo 游戏';
 
 /**
- * 激活期接线(extension.ts):条件满足时弹一次提示,点按钮即走
- * kbengine.project.createDemoGame(与命令面板同一条保护流)。
+ * Activation-time wiring (extension.ts): when the condition holds, show the prompt once; clicking the button goes
+ * through kbengine.project.createDemoGame (the same guarded flow as the command palette).
  */
 export async function maybeOfferDemoGameScaffold(deps: ScaffoldPromptDeps): Promise<void> {
   try {
@@ -74,18 +76,19 @@ export async function maybeOfferDemoGameScaffold(deps: ScaffoldPromptDeps): Prom
       await deps.executeCommand('kbengine.project.createDemoGame');
     }
   } catch {
-    // 提示面失败不扰动激活
+    // a prompt-face failure must not disturb activation
   }
 }
 
 /**
- * 提示延迟(毫秒):激活完成后稍候再弹——真窗口里等首帧渲染安定,测试
- * 面(fake activate + 空临时工作区)的同步断言先走完,不被提示打搅
- * (延迟回调落在恢复后的替身上时由 maybeOffer 内部 catch 吞掉)。
+ * Prompt delay (ms): wait a little after activation completes before showing -- in a real window this lets
+ * the first frame settle, while in the test face (fake activate + empty temporary workspace) the
+ * synchronous assertions finish first, undisturbed by the prompt (a delayed callback landing on the
+ * restored stand-in is swallowed by the internal catch in maybeOffer).
  */
 export const SCAFFOLD_PROMPT_DELAY_MS = 2000;
 
-/** 产品面装配(从 vscode 取工作区/窗口/命令;延迟见 SCAFFOLD_PROMPT_DELAY_MS) */
+/** Product-face wiring (workspace/window/commands from vscode; delay see SCAFFOLD_PROMPT_DELAY_MS) */
 export function offerDemoGameScaffoldFromVscode(): void {
   const deps = {
     readdirSync: (dirPath: string) => fs.readdirSync(dirPath),

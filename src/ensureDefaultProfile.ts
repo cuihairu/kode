@@ -1,13 +1,17 @@
 /**
- * 默认部署 profile(用户令 2026-11-10「创建默认的」收口):零 profile 时,
- * 热更通道切换/配置面不再挡人——自动创建并激活一条默认 profile。种子取
- * workspace 发现链:assetsRoot = 选定根/配置/自动发现(resolveAssetsRootForWorkspace,
- * 判不出如实空串),engineRoot = identifyProjectLayout 判定(判不出空串;
- * assetsRoot 为空时短路不调——firstExistingPath 以空基底 join 出相对路径,
- * 会拿进程 cwd 误探),解释器按 profile 解释器解析(缺失如实记录)。已有
- * 任何 profile 时不创建(返回 null,交给既有「选择/激活」流——自动建只兜
- * 「一条都没有」的真空白,不替用户在多 profile 之间做主)。创建成功即激活
- * (经 setActiveProfile,持久化 + 恰发一次切换事件,通道灯等订阅面自行跟刷)。
+ * Default deployment profile (user order 2026-11-10 "create a default one", closed out): when there
+ * are zero profiles, the hot-reload channel switch / configuration face no longer blocks people --
+ * a default profile is created and activated automatically. The seed takes the workspace discovery
+ * chain: assetsRoot = selected root / configuration / auto-discovery (resolveAssetsRootForWorkspace,
+ * honestly empty string when undecidable), engineRoot = identifyProjectLayout decision (empty
+ * string when undecidable; short-circuited without calling when assetsRoot is empty --
+ * firstExistingPath joins a relative path onto an empty base and would misprobe with the process
+ * cwd), interpreter resolved per profile interpreter (missing is honestly recorded). When any
+ * profile already exists nothing is created (returns null, leaving it to the existing
+ * "select/activate" flow -- auto-creation only covers the true blank of "not a single one", it
+ * never decides for the user between multiple profiles). A successful creation is activated
+ * immediately (via setActiveProfile, persist + exactly one switch event; channel lights and other
+ * subscribers refresh on their own).
  */
 
 import { ProjectProfileStore, type ProjectProfile } from './projectProfiles';
@@ -17,15 +21,15 @@ import { resolveAssetsRootForWorkspace } from './scanRoots';
 
 export interface EnsureDefaultDeploymentProfileDeps {
   readonly store: ProjectProfileStore;
-  /** 激活面:注入 setActiveProfile(memento, id) 的包装 */
+  /** Activation face: injected wrapper around setActiveProfile(memento, id) */
   readonly activateProfile: (profileId: string) => Promise<string | null>;
-  /** 当前工作区根;null(无文件夹)时种子如实落空(assetsRoot/engineRoot='') */
+  /** Current workspace root; when null (no folder) the seed honestly falls empty (assetsRoot/engineRoot='') */
   readonly workspaceRoot: string | null;
-  /** 缺省 resolveAssetsRootForWorkspace(发现链:选定根→配置→自动发现) */
+  /** Default resolveAssetsRootForWorkspace (discovery chain: selected root -> configuration -> auto-discovery) */
   readonly resolveAssetsRoot?: (workspaceRoot: string) => string;
-  /** 缺省 identifyProjectLayout(engineRoot 判定) */
+  /** Default identifyProjectLayout (engineRoot decision) */
   readonly identifyLayout?: (assetsRoot: string) => { engineRoot?: string | null };
-  /** 缺省 resolveProfileInterpreter */
+  /** Default resolveProfileInterpreter */
   readonly resolveInterpreter?: (workspaceRoot?: string) => {
     interpreterPath: string | null;
     interpreterSource: string;
@@ -33,8 +37,9 @@ export interface EnsureDefaultDeploymentProfileDeps {
 }
 
 /**
- * 零 profile 时创建并激活默认 profile,返回新档;已有 profile 返回 null
- * (不创建)。创建/激活一路如实:判不出的字段落空串/缺失,不发明。
+ * When there are zero profiles, create and activate a default profile and return the new record; when
+ * profiles already exist return null (nothing created). Creation/activation is honest throughout:
+ * undecidable fields land as empty string / missing, nothing is invented.
  */
 export async function ensureDefaultDeploymentProfile(
   deps: EnsureDefaultDeploymentProfileDeps
@@ -45,7 +50,7 @@ export async function ensureDefaultDeploymentProfile(
   const assetsRoot = deps.workspaceRoot
     ? (deps.resolveAssetsRoot ?? resolveAssetsRootForWorkspace)(deps.workspaceRoot)
     : '';
-  // assetsRoot 为空时短路:空基底 join 出相对路径,会拿 cwd 误探(见头注)
+  // short-circuit when assetsRoot is empty: joining onto an empty base yields a relative path and would misprobe with cwd (see header)
   const identification = assetsRoot
     ? (deps.identifyLayout ?? identifyProjectLayout)(assetsRoot)
     : null;

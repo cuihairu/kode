@@ -1,15 +1,15 @@
-// RUST-055:协议 schema 单一真源 —— TS 类型生成器(写盘入口)。
+// RUST-055: protocol schema single source of truth -- TS type generator (disk-writing entry point).
 //
-// 输入 = crates/kode-protocol/protocol.schema.json(由 Rust 侧
-// `cargo run -q -p kode-protocol --bin dump-protocol-schema` 导出),
-// 输出 = src/generated/protocolTypes.ts(入库,勿手改)。
+// Input = crates/kode-protocol/protocol.schema.json (exported by the Rust side via
+// `cargo run -q -p kode-protocol --bin dump-protocol-schema`),
+// output = src/generated/protocolTypes.ts (committed, do not edit by hand).
 //
-// 三锁链:Rust 类型 → schema → TS 类型;tests/protocolSchema.test.ts
-// 逐级字节对账(恒跑臂:TS 从 schema 再生 diff 入库件;cargo 臂:Rust 再生
-// schema diff 入库件),任一侧漂移即红。渲染选项的唯一实现见
-// protocol-schema-codegen.mjs(本脚本与测试共用)。
+// Three-way lock chain: Rust types -> schema -> TS types; tests/protocolSchema.test.ts
+// reconciles byte-for-byte level by level (always-run arm: TS regenerates from schema and diffs the committed
+// file; cargo arm: Rust regenerates schema and diffs the committed file); any drift on either side turns red.
+// The only implementation of the rendering options lives in protocol-schema-codegen.mjs (shared by this script and the tests).
 //
-// 用法:pnpm gen:protocol
+// Usage: pnpm gen:protocol
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

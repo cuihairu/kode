@@ -1,8 +1,8 @@
-//! parser 级 TS↔Rust head-to-head 基准(ARCH-012 解禁后对照口径,docs/perf/2026-parser-head2head.md)。
+//! Parser-level TS vs Rust head-to-head benchmark (comparison criteria after ARCH-012 was unblocked, docs/perf/2026-parser-head2head.md).
 //!
-//! 与 scripts/parser-head2head-ts.mjs 同语料同口径(全量/单文件/增量三口径 + VmHWM):
-//! 运行:`cargo run -p kode-parser --release --example head2head -- <corpus_dir> [<corpus_dir>...]"
-//! 语料收集规则与 json::collect_corpus 一致(*.def + entities/types/alias.xml,排序遍历)。
+//! Same corpus and criteria as scripts/parser-head2head-ts.mjs (full / single-file / incremental criteria + VmHWM):
+//! Run: `cargo run -p kode-parser --release --example head2head -- <corpus_dir> [<corpus_dir>...]"
+//! Corpus collection rules are identical to json::collect_corpus (*.def + entities/types/alias.xml, sorted traversal).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -35,7 +35,7 @@ fn kind_of(name: &str) -> Option<Kind> {
     }
 }
 
-/// 与 kode_parser::json::collect_corpus 同规则:排序遍历、种类按文件名、读为 UTF-8 文本。
+/// Same rules as kode_parser::json::collect_corpus: sorted traversal, kind by file name, read as UTF-8 text.
 fn collect(dir: &Path, rel_prefix: &str, out: &mut BTreeMap<String, (Kind, String)>) {
     let mut entries: Vec<PathBuf> = match std::fs::read_dir(dir) {
         Ok(rd) => rd.filter_map(|e| e.ok()).map(|e| e.path()).collect(),
@@ -131,7 +131,7 @@ fn main() {
         std::process::exit(2);
     }
 
-    // ① 全量口径:整册逐文件解析,20 轮(前 2 轮预热不计),吞吐取中位轮。
+    // (1) Full criteria: parse the whole corpus file by file, 20 rounds (first 2 warm-up rounds not counted), throughput = median round.
     let full_rounds_ms: Vec<f64> = {
         let mut rounds = Vec::new();
         for round in 0..20 {
@@ -157,7 +157,7 @@ fn main() {
         total_bytes as f64 / 1024.0 / 1024.0 * 1000.0 / median,
     );
 
-    // 语义面校验:两侧同一 .def 语料必须数出同样的 props/methods(防「少干活所以快」)。
+    // Semantic-face check: both sides must count the same props/methods on the same .def corpus (guards against "fast because it does less work").
     let mut nprops = 0usize;
     let mut nmethods = 0usize;
     for (kind, text) in files.values() {
@@ -169,7 +169,7 @@ fn main() {
     }
     println!("SURFACE props={nprops} methods={nmethods}");
 
-    // ② 单文件口径:30 轮(前 3 轮预热),全部逐文件样本进分布;另留每文件最小值。
+    // (2) Single-file criteria: 30 rounds (first 3 warm-up), all per-file samples go into the distribution; the per-file minimum is also kept.
     let mut all: Vec<u128> = Vec::new();
     let mut per_file_median: BTreeMap<String, u128> = BTreeMap::new();
     for round in 0..30 {
@@ -198,8 +198,8 @@ fn main() {
         println!("SLOWEST min_us={v} file={p}");
     }
 
-    // ③ 增量口径:ParseRegistry 两扫 × 5 次重复(每次新注册表),首扫全 rebuild,二扫零重建;
-    //    fp_only 只跑内容指纹(不解析),用于把指纹成本与解析成本拆开。
+    // (3) Incremental criteria: ParseRegistry two scans x 5 repetitions (a fresh registry each time); first scan full rebuild,
+    //    second scan zero rebuilds; fp_only only runs the content fingerprint (no parsing), used to separate fingerprint cost from parsing cost.
     let keys: Vec<(String, _)> = files
         .keys()
         .map(|rel| (rel.clone(), key_for(RootId(7), &format!("/h2h/{rel}"))))

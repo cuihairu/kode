@@ -1,26 +1,27 @@
 /**
- * KSEM-CFG-01 配置读取路径登记册(纯核心,零 vscode 依赖)。
+ * KSEM-CFG-01 configuration read path registry (pure core, zero vscode dependency).
  *
- * 验收口径(todo.md SEM-031,旧 KSEM-CFG-01):登记引擎 defaults/custom/
- * 覆盖层、项目 XML/JSON/JSONC/Python 配置对象及真实读取函数;区分 schema
- * 已有和只存在文档目录。
+ * Acceptance criteria (todo.md SEM-031, formerly KSEM-CFG-01): register the engine defaults/custom
+ * override layers, project XML/JSON/JSONC/Python configuration objects and the real read functions;
+ * distinguish what the schema already has from what only exists in the docs directory.
  *
- * 每条 lane 登记四件事:
- *  - layers:引擎加载层序(defaults→custom 覆盖)+ 加载点锚;
- *  - readers:真实读取函数锚(引擎 C++ / Rust 纯核 / TS 面 / 声明);
- *  - schemaFaces:扩展已有解析与消费面(可点真位);
- *  - docsOnlyFaces:只存在文档目录、无代码接线的设计面。
+ * Each lane registers four things:
+ *  - layers: the engine load layer order (defaults -> custom override) + load-point anchors;
+ *  - readers: real read function anchors (engine C++ / Rust pure core / TS face / declaration);
+ *  - schemaFaces: parse and consumption faces the extension already has (clickable real positions);
+ *  - docsOnlyFaces: design faces that only exist in the docs directory, with no code wiring.
  *
- * status 判据(与测试锁死):
- *  - 'schema-covered'   引擎读取有对应扩展解析+消费面(rustCore/tsCore
- *    reader 齐且 schemaFaces 非空);
- *  - 'parser-core-only' 纯解析核在、文件发现/读取接线只存在于文档;
- *  - 'docs-only'        仅文档设计,无任何代码;
- *  - 'not-covered'      引擎读取但扩展无读取/解析面。
+ * status criteria (locked with the tests):
+ *  - 'schema-covered'   the engine read has a corresponding extension parse + consumption face (rustCore/tsCore
+ *    readers present and schemaFaces non-empty);
+ *  - 'parser-core-only' the pure parsing core exists, file discovery/read wiring only exists in docs;
+ *  - 'docs-only'        docs design only, no code at all;
+ *  - 'not-covered'      the engine reads it but the extension has no read/parse face.
  *
- * 引擎 C++ 锚点出处=仓库知识库与 registry 文档(C++ 源码本地未检出,
- * 行号以已核对的知识库条目为准,见各锚点括注);仓库锚点=path:line
- * 真位可点,测试用 fs 校验文件存在,杜绝虚构读取器。
+ * The engine C++ anchors come from the repo knowledge base and registry docs (the C++ source is not
+ * checked out locally; line numbers follow the verified knowledge base entries, see the parenthetical
+ * notes on each anchor); repo anchors = path:line real clickable positions; tests use fs to verify the
+ * file exists, so fabricated readers are ruled out.
  */
 
 export type ConfigLaneStatus =
@@ -32,19 +33,19 @@ export type ConfigLaneStatus =
 export type ConfigReaderRole = 'engine' | 'rustCore' | 'tsCore' | 'declaration';
 
 export interface ConfigLoadLayer {
-  /** 层名:defaults / custom / 单层 */
+  /** Layer name: defaults / custom / single layer */
   name: string;
-  /** 引擎按此资源路径调用 loadConfig(客户端/服务端同前缀 'server/') */
+  /** The engine calls loadConfig with this resource path (client/server share the prefix 'server/') */
   file: string;
-  /** defaults 层恒在;custom 层缺失容忍面见 notes(不硬造引擎行为) */
+  /** the defaults layer is always present; the tolerance face for a missing custom layer is in notes (engine behaviour is not invented) */
   required: boolean;
-  /** 真实加载锚:引擎行号(知识库出处)或 registry 文档 */
+  /** Real load anchor: engine line number (knowledge base source) or registry docs */
   loadAnchor: string;
 }
 
 export interface ConfigReaderAnchor {
   role: ConfigReaderRole;
-  /** 仓库锚 'path:line 说明' 或引擎锚 'file:line(知识库出处)' */
+  /** repo anchor 'path:line description' or engine anchor 'file:line (knowledge base source)' */
   anchor: string;
 }
 
@@ -53,7 +54,7 @@ export interface ConfigReadPathEntry {
   title: string;
   layers: readonly ConfigLoadLayer[];
   readers: readonly ConfigReaderAnchor[];
-  /** 覆盖层/覆写面(引擎二文件覆盖之外的解析期覆写) */
+  /** Override layer / override face (parse-time overrides beyond the engine's two-file override) */
   overlays?: readonly string[];
   schemaFaces: readonly string[];
   docsOnlyFaces: readonly string[];
@@ -263,7 +264,7 @@ const PYTHON_RESOURCE_IO_ENTRY: ConfigReadPathEntry = {
   status: 'not-covered',
 };
 
-/** 登记册全量(顺序=lane 逻辑分组:引擎配置→消息→客户端→defs→扩展→JSON→Python)。 */
+/** The full registry (order = logical lane grouping: engine config -> messages -> client -> defs -> extension -> JSON -> Python). */
 export const CONFIG_READ_PATH_ENTRIES: readonly ConfigReadPathEntry[] = [
   SERVER_CONFIG_ENTRY,
   FIXED_MESSAGES_ENTRY,
@@ -285,7 +286,7 @@ export interface ConfigReadPathStatusSummary {
   notCovered: number;
 }
 
-/** 状态计数(诊断/登记视图消费;测试锁死口径)。 */
+/** Status counts (consumed by diagnostics/registry views; criteria locked by tests). */
 export function configReadPathStatusSummary(
   entries: readonly ConfigReadPathEntry[] = CONFIG_READ_PATH_ENTRIES,
 ): ConfigReadPathStatusSummary {
@@ -317,10 +318,10 @@ export function configReadPathStatusSummary(
 const REPO_ANCHOR_ROOTS = ['src/', 'crates/', 'scripts/', 'tests/'];
 
 /**
- * 仓库锚点文件存在性核验用的路径提取:
- * 'src/x.ts:307 说明' / 'crates/.../config.rs:131 说明' / 'package.json:195 ...'
- * → 去掉行号尾巴,仅保留仓库相对路径。引擎锚(kbe/...、client_lib/...、
- * 无路径、docs/ 知识库、engine API 名)一律返回 null——它们不由仓库 fs 核验。
+ * Path extraction for verifying repo anchor file existence:
+ * 'src/x.ts:307 description' / 'crates/.../config.rs:131 description' / 'package.json:195 ...'
+ * -> strip the line-number tail, keep only the repo-relative path. Engine anchors (kbe/..., client_lib/...,
+ * no path, docs/ knowledge base, engine API names) all return null -- they are not verified against the repo fs.
  */
 export function repoPathFromAnchor(anchor: string): string | null {
   const head = anchor.split(/\s/, 1)[0];

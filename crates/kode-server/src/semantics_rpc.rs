@@ -1,13 +1,13 @@
-//! 语义引擎 RPC 接线(KSEM-CELL-04 键补全面):把 [`crate::semantics`] 的
-//! 纯库查询接到 `$/kode/rpc` 注册表(无状态 handler:TS 每请求供 def 宇宙,
-//! 与 `$/kode/lint/analyzeDef` 同口径——def 数据流 TS→Rust 按请求供给,
-//! 引擎不扫盘不缓存)。消费边界协议见 [`crate::semantics::query`]。
+//! Semantics engine RPC wiring (KSEM-CELL-04 key completion face): connects the pure library queries of [`crate::semantics`]
+//! to the `$/kode/rpc` registry (stateless handler: TS supplies the def universe per request,
+//! same criteria as `$/kode/lint/analyzeDef` -- the def data flow TS -> Rust is supplied per request,
+//! the engine neither scans the disk nor caches). See [`crate::semantics::query`] for the consumption boundary protocol.
 //!
 //! `$/kode/semantics/cellDataKeys` {entity, defs:[{name,text}]} →
 //! {entity, status, keys:[{key,kind,typeLabel,sourceFile,sourceLine}]}:
-//! - entity 不可解析(defs 里没有该实体)→ keys 空,不造;
-//! - defs 不含父/接口/组件类型 → 对应贡献缺席(诚实,TS 负责闭包完整性);
-//! - 脚本宇宙未供 → status=script-unknown(键集与脚本面无关)。
+//! - entity unresolvable (the entity is not in defs) -> empty keys, nothing fabricated;
+//! - defs lack the parent/interface/component types -> the corresponding contribution is absent (honest; TS owns closure completeness);
+//! - script universe not supplied -> status=script-unknown (the key set is unrelated to the script face).
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -67,7 +67,7 @@ fn handle_cell_data_keys(params: Value) -> Result<Value, String> {
         crate::semantics::snapshot::ReferenceKind::Entity,
         &p.entity,
     ) else {
-        // 实体 def 不在供给宇宙:keys 空,不造(响应级状态,非 CellDataStatus)。
+        // the entity def is not in the supplied universe: keys empty, nothing fabricated (response-level state, not CellDataStatus).
         return serde_json::to_value(CellDataKeysResponse {
             entity: p.entity,
             status: "entity-missing",
@@ -119,7 +119,7 @@ mod tests {
             kinds.contains(&("weapon", "componentSlot")),
             "组件槽面: {kinds:?}"
         );
-        // 组件槽类型标签 = 组件类型名。
+        // component slot type label = component type name.
         let weapon = keys.iter().find(|k| k["key"] == "weapon").unwrap();
         assert_eq!(weapon["typeLabel"], "Weapon");
     }
@@ -133,7 +133,7 @@ mod tests {
                 {"name": "Weapon", "text": "<root><Properties><ammo><Type>UINT32</Type><Flags>CELL_PRIVATE</Flags></ammo><skin><Type>STRING</Type><Flags>BASE</Flags></skin></Properties></root>"}
             ]
         });
-        // 组件槽下字段不在顶层键宇宙(嵌套面),顶层只有槽名。
+        // fields under a component slot are not in the top-level key universe (nested face); the top level only has the slot name.
         let v = handle_cell_data_keys(params).unwrap();
         let keys: Vec<&str> = v["keys"]
             .as_array()

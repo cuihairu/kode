@@ -1,10 +1,12 @@
 /**
- * 按引擎版本保存 drift 联验证据(IDE-DB-006):记录把「实际查询面」
- * (真实 MySQL 查询所得)与「模拟 schema 面」(虚拟表结构推导)分开
- * 存,结论分类不冒充——引擎版本 unknown 只给 unknown-version(不宣
- * 称兼容);没有实际查询(queried=null)只给 unverified;实测无漂移
- * 才 compatible-verified;有漂移如实 drift-found。按版本保存,同版
- * 本重录覆盖为最新一次;持久化经注入 load/save(workspaceState 形)。
+ * Drift cross-check evidence saved per engine version (IDE-DB-006): the record keeps the "actual
+ * query face" (obtained from real MySQL queries) and the "simulated schema face" (derived from the
+ * virtual table structure) apart, and the conclusion classification never passes one off as the
+ * other -- an unknown engine version only yields unknown-version (compatibility is never claimed);
+ * without an actual query (queried=null) only unverified; a measured no-drift yields
+ * compatible-verified; a real drift is honestly drift-found. Saved per version; re-recording the
+ * same version overwrites with the latest; persistence goes through injected load/save
+ * (workspaceState shape).
  */
 
 export interface DriftEvidenceFace {
@@ -12,13 +14,13 @@ export interface DriftEvidenceFace {
 }
 
 export interface DriftEvidenceRecord {
-  /** 引擎版本标识;探测不到记 'unknown' */
+  /** Engine version identifier; recorded as 'unknown' when it cannot be detected */
   engineVersion: string;
-  /** 实际查询面:真实 MySQL 查询所得摘要;未连接未查询为 null */
+  /** Actual query face: summary obtained from real MySQL queries; null when not connected / not queried */
   queried: DriftEvidenceFace | null;
-  /** 模拟 schema 面:虚拟表结构推导摘要(始终有——drift 对比的基准侧) */
+  /** Simulated schema face: virtual table structure derivation summary (always present -- the baseline side of the drift comparison) */
   simulated: DriftEvidenceFace;
-  /** 漂移结论摘要;空串=未发现漂移 */
+  /** Drift conclusion summary; empty string = no drift found */
   driftSummary: string;
   recordedAt: number;
 }
@@ -29,7 +31,7 @@ export type DriftEvidenceVerdict =
   | { verdict: 'unknown-version'; detail: string }
   | { verdict: 'drift-found'; detail: string };
 
-/** 结论分类:版本未知不宣称兼容,纯模拟面不冒充实测 */
+/** Conclusion classification: unknown version never claims compatibility, a pure simulation never passes as measured */
 export function classifyDriftEvidence(recorded: DriftEvidenceRecord): DriftEvidenceVerdict {
   if (recorded.engineVersion === 'unknown' || recorded.engineVersion.trim().length === 0) {
     return { verdict: 'unknown-version', detail: `引擎版本 unknown:不宣称兼容(证据与哪个版本对不上,结论悬置)` };
@@ -68,7 +70,7 @@ const isRecordShape = (value: unknown): value is DriftEvidenceRecord => {
   );
 };
 
-/** 按版本保存:同版本覆盖为最新一次;持久化注入 */
+/** Saved per version: the same version is overwritten with the latest; persistence injected */
 export class DriftEvidenceStore {
   private readonly now: () => number;
   private readonly persist?: (data: unknown) => void;
@@ -97,12 +99,12 @@ export class DriftEvidenceStore {
     return entry;
   }
 
-  /** 各版本最新一条(按 recordedAt 降序) */
+  /** Latest entry per version (sorted by recordedAt descending) */
   byVersion(): DriftEvidenceRecord[] {
     return [...this.byVersionMap.values()].sort((a, b) => b.recordedAt - a.recordedAt);
   }
 
-  /** 全部版本里最新的一条;无记录 undefined */
+  /** The latest entry across all versions; undefined when there are no records */
   latest(): DriftEvidenceRecord | undefined {
     return this.byVersion()[0];
   }

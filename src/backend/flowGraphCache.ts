@@ -1,20 +1,23 @@
 /**
- * KFLOW 图增量失效(FLOW-013,G2 的增量失效核)。
+ * KFLOW graph incremental invalidation (FLOW-013, the incremental invalidation core of G2).
  *
- * 验收:改实现/def/角色映射只更新相关节点和调用方;删除、重命名、未保存
- * 文本及跨根隔离有验证。
+ * Acceptance: changing an implementation/def/role mapping only updates the related nodes and callers;
+ * deletion, renaming, unsaved text and cross-root isolation are verified.
  *
- * 口径:
- *   - 解析缓存按 (rootKey, filePath, versionKey) 键控——versionKey 走宿主
- *     文档身份协议(不透明键;未保存文本=宿主编辑即换键,不存在脏读);
- *   - 「只更新相关」:文件换版只重解析该文件;装配(链接/场景)按依赖文件
- *     集合登记反向依赖,依赖集不含该文件的装配不失效;
- *   - 「调用方」=反向依赖:改实现文件 → 引用它的装配 stale(下次构建重建),
- *     其它装配原样复用;
- *   - 删除=解析丢弃+依赖装配全部 stale;重命名=旧路径删除+新路径解析
- *     (旧路径依赖 stale,不假装继承);
- *   - 跨根隔离:键含 rootKey,同路径异根互不影响;
- *   - 本核不管证(证据在 FLOW-004/007 面),只管「什么该重算」的账。
+ * Criteria:
+ *   - the parse cache is keyed by (rootKey, filePath, versionKey) -- versionKey follows the host's
+ *     document identity protocol (opaque key; unsaved text = the key changes as soon as the host edits,
+ *     so no stale reads);
+ *   - "only update the related": a file version change only re-parses that file; assemblies (links/scenes)
+ *     register reverse dependencies by their dependency file set, and assemblies whose dependency set
+ *     does not contain the file are not invalidated;
+ *   - "callers" = reverse dependencies: changing an implementation file -> assemblies referencing it go stale
+ *     (rebuilt on the next build), other assemblies are reused as is;
+ *   - delete = parse dropped + all dependent assemblies stale; rename = old path deleted + new path parsed
+ *     (dependents of the old path go stale, inheritance is not pretended);
+ *   - cross-root isolation: the key contains rootKey, the same path in different roots never interferes;
+ *   - this core does not manage evidence (evidence lives on the FLOW-004/007 faces), only the ledger of
+ *     "what should be recomputed".
  */
 
 import type { FlowCallResolverResult } from './flowCallResolver';
@@ -33,7 +36,7 @@ export interface FlowAssemblyDep {
 }
 
 export interface FlowIncrementalIndexInput {
-  /** 宿主解析装配(面推导/组件槽等由宿主按根配置注入);null=不可解析 */
+  /** Host parse assembly (face derivation/component slots etc. injected by the host per root configuration); null = not parsable */
   parse: (request: FlowParseRequest) => FlowCallResolverResult | null;
 }
 
@@ -43,17 +46,17 @@ interface ParseEntry {
 }
 
 interface AssemblyEntry {
-  /** depKey(rootKey,filePath) → 构建时 versionKey 快照 */
+  /** depKey(rootKey,filePath) -> versionKey snapshot at build time */
   deps: Map<string, string>;
   value: unknown;
 }
 
 export interface FlowIncrementalIndex {
-  /** 更新/确保一个文件的解析;同键复用,换键重解析 */
+  /** Update/ensure the parse of one file; same key reused, changed key re-parsed */
   updateFile(request: FlowParseRequest): { action: 'parsed' | 'reused' };
-  /** 删除:解析丢弃,返回受影响装配 key(调用方) */
+  /** Delete: parse dropped, returns the affected assembly keys (callers) */
   removeFile(rootKey: string, filePath: string): string[];
-  /** 重命名:旧路径删除+新路径解析;返回旧路径受影响装配 key */
+  /** Rename: old path deleted + new path parsed; returns the assembly keys affected by the old path */
   renameFile(
     rootKey: string,
     fromPath: string,
@@ -61,13 +64,13 @@ export interface FlowIncrementalIndex {
     versionKey: string,
     text: string
   ): string[];
-  /** 装配构建:依赖登记反向依赖;依赖版本未变复用,变了重建 */
+  /** Assembly build: dependencies register reverse dependencies; reused when dependency versions are unchanged, rebuilt when changed */
   buildAssembly<T>(
     key: string,
     deps: ReadonlyArray<FlowAssemblyDep>,
     build: (resolve: (rootKey: string, filePath: string) => FlowCallResolverResult | null) => T
   ): { value: T; reused: boolean };
-  /** 查询:哪些装配受这些文件变化影响(调用方面) */
+  /** Query: which assemblies are affected by changes to these files (caller face) */
   staleAssemblies(
     changedFiles: ReadonlyArray<{ rootKey: string; filePath: string }>
   ): string[];
@@ -135,8 +138,8 @@ export function createFlowIncrementalIndex(input: FlowIncrementalIndexInput): Fl
         let unchanged = true;
         for (const dep of deps) {
           const dKey = depKey(dep.rootKey, dep.filePath);
-          // 与「构建时快照」对比,不与调用方现在声明的键对比——
-          // 文件自构建后换过版,无论调用方传什么键都必须重建
+          // compared against the "build-time snapshot", not against the key the caller declares now --
+          // a file that changed version since the build must be rebuilt no matter what key the caller passes
           const snapshot = existing.deps.get(dKey);
           const current = parses.get(dKey);
           if (snapshot === undefined || !current || current.versionKey !== snapshot) {
