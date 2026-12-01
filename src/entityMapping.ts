@@ -310,11 +310,50 @@ export class EntityMappingManager {
    */
   // 引用面(属性访问/receiver 调用)结果缓存:键 = 文件身份(version/mtime)
   // + 扫描参数;身份漂移即 miss,结构性正确(同 defParseCache 口径)。
+  // LRU 有界:键里带着每个 owner 文件的版本/mtime,每次编辑都换新键,
+  // 旧键永不复用——不淘汰则只增不减(长会话逐编辑泄漏)。
+  private static readonly PYTHON_REF_CACHE_CAPACITY = 2048;
   private pythonRefCache = new Map<
     string,
     Array<{ filePath: string; line: number; character: number }>
   >();
   private pythonRefCacheHits = 0;
+  private pythonRefCacheEvictions = 0;
+
+  /** LRU get:命中即挪到队尾(Map 插入序=最近使用序),空数组结果也算命中。 */
+  private pythonRefCacheGet(cacheKey: string): Array<{ filePath: string; line: number; character: number }> | undefined {
+    const cached = this.pythonRefCache.get(cacheKey);
+    if (cached === undefined) {
+      return undefined;
+    }
+    this.pythonRefCache.delete(cacheKey);
+    this.pythonRefCache.set(cacheKey, cached);
+    this.pythonRefCacheHits++;
+    return cached;
+  }
+
+  /** LRU set:满员先淘汰最久未命中的队首条目。 */
+  private pythonRefCacheSet(cacheKey: string, value: Array<{ filePath: string; line: number; character: number }>): void {
+    if (this.pythonRefCache.size >= EntityMappingManager.PYTHON_REF_CACHE_CAPACITY && !this.pythonRefCache.has(cacheKey)) {
+      const oldest = this.pythonRefCache.keys().next().value;
+      if (oldest !== undefined) {
+        this.pythonRefCache.delete(oldest);
+        this.pythonRefCacheEvictions++;
+      }
+    }
+    this.pythonRefCache.delete(cacheKey);
+    this.pythonRefCache.set(cacheKey, value);
+  }
+
+  /** 引用面缓存观测面(容量/条目/命中/淘汰;面板与测试用) */
+  getPythonRefCacheStats(): { entries: number; hits: number; evictions: number; capacity: number } {
+    return {
+      entries: this.pythonRefCache.size,
+      hits: this.pythonRefCacheHits,
+      evictions: this.pythonRefCacheEvictions,
+      capacity: EntityMappingManager.PYTHON_REF_CACHE_CAPACITY
+    };
+  }
   private defParseCache = new Map<
     string,
     { mtimeMs: number; size: number; index: EntityMappingIndex }
@@ -2840,9 +2879,8 @@ export class EntityMappingManager {
     }
     identities.sort();
     const cacheKey = 'prop\u0000' + normalizeLookupPath(defFile) + '\u0000' + propertyName + '\u0000' + identities.join('|');
-    const cached = this.pythonRefCache.get(cacheKey);
-    if (cached) {
-      this.pythonRefCacheHits++;
+    const cached = this.pythonRefCacheGet(cacheKey);
+    if (cached !== undefined) {
       return cached;
     }
     const scannedFiles = new Set<string>();
@@ -2872,7 +2910,7 @@ export class EntityMappingManager {
         }
       }
     }
-    this.pythonRefCache.set(cacheKey, accesses);
+    this.pythonRefCacheSet(cacheKey, accesses);
     return accesses;
   }
 
@@ -2909,9 +2947,8 @@ export class EntityMappingManager {
     }
     identities.sort();
     const cacheKey = 'recv\u0000' + normalizeLookupPath(defFile) + '\u0000' + methodName + '\u0000' + receiver + '\u0000' + identities.join('|');
-    const cached = this.pythonRefCache.get(cacheKey);
-    if (cached) {
-      this.pythonRefCacheHits++;
+    const cached = this.pythonRefCacheGet(cacheKey);
+    if (cached !== undefined) {
       return cached;
     }
     const scannedFiles = new Set<string>();
@@ -2940,7 +2977,7 @@ export class EntityMappingManager {
       }
       }
     }
-    this.pythonRefCache.set(cacheKey, calls);
+    this.pythonRefCacheSet(cacheKey, calls);
     return calls;
   }
 
