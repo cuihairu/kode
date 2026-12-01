@@ -35,7 +35,9 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
     // 缩进层级(字面前缀集合);首个非空白缩进定 tab/space 基调
     let mut levels: Vec<String> = Vec::new();
     let mut indent_char: Option<char> = None;
-    let mut in_triple_string = false;
+    // Some(q) = inside a triple-quoted string opened by quote byte q; the
+    // closing triple must use the same quote char (the other one is content).
+    let mut triple_quote: Option<u8> = None;
     let mut physical_line = 0usize;
     let mut lines_iter = text.split('\n');
     let mut pending: Option<String> = None; // 续行缓冲(行尾反斜杠)
@@ -49,20 +51,20 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
         let line_no = physical_line;
 
         // 三引号串体内:只找收尾引号(缩进/括号一律不判)
-        if in_triple_string {
-            if let Some(close_col) = find_close_triple(&line) {
-                in_triple_string = false;
+        if let Some(quote) = triple_quote {
+            if let Some(close_col) = find_close_triple(&line, quote) {
                 // 串后同行还有内容——按普通段扫过;串后又开新三引号则回三引号态
-                if scan_segment(&line[close_col + 3..], line_no, &mut brackets, &mut reasons) {
-                    in_triple_string = true;
-                }
+                triple_quote =
+                    scan_segment(&line[close_col + 3..], line_no, &mut brackets, &mut reasons);
             }
             continue;
         }
 
         // 续行(行尾反斜杠):先并再扫——本物理行不判定,并入下一物理行;
         // 否则 `'abc \` 这类反斜杠续字符串会被误判 unterminated。
-        if line.ends_with('\\') {
+        // 注释行尾的反斜杠不是续行(Python 规则):并了会把下一行的括号
+        // 一起藏进注释(`# path C:\dir\` + `foo = (` → 冤判 unclosed)。
+        if line.ends_with('\\') && comment_start(&line).is_none() {
             pending = Some(line[..line.len() - 1].to_string());
             continue;
         }
@@ -115,13 +117,11 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
         if !is_blank && !is_comment {
             // 行体扫描(括号/引号;引号开三引号串则置态)——括号未闭/续行
             // 只是不判缩进,行体照扫(括号跨行配平)。
-            if scan_segment(rest, line_no, &mut brackets, &mut reasons) {
-                in_triple_string = true;
-            }
+            triple_quote = scan_segment(rest, line_no, &mut brackets, &mut reasons);
         }
     }
 
-    if in_triple_string {
+    if triple_quote.is_some() {
         reasons.push("unterminated-string at EOF".to_string());
     }
     for (open, line_no) in brackets {
@@ -136,27 +136,35 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
 
 /// 段扫描:只做括号配平与未闭合字符串定位(缩进判定不在此面)。
 /// 字节下标推进(ASCII 引号/括号/反斜杠语义按字节处理即可)。
-/// 返回 `true` = 段内开了未闭的三引号串(调用方须置三引号态)。
+/// 返回 `Some(quote)` = 段内开了未闭的三引号串(开引号字节;调用方须置三引号态)。
+/// 三引号串在段内开又在本行闭合(同引号字符收尾)时不算开串:扫过收尾
+/// 引号继续——单行 docstring(`"""Doc."""`)是最常见的合法形态,旧逻辑一律
+/// 当「开串」会在 EOF 冤判 unterminated(假 NO = 索引饿死)。
 fn scan_segment(
     segment: &str,
     line_no: usize,
     brackets: &mut Vec<(char, usize)>,
     reasons: &mut Vec<String>,
-) -> bool {
+) -> Option<u8> {
     let bytes = segment.as_bytes();
     let mut i = 0usize;
     while i < bytes.len() {
         let b = bytes[i];
         match b {
-            b'#' => return false,
+            b'#' => return None,
             b'\\' => {
                 i += 2;
             }
             b'\'' | b'"' => {
                 let triple = bytes.get(i + 1) == Some(&b) && bytes.get(i + 2) == Some(&b);
                 if triple {
-                    // 三引号串在段中途开:收尾判定交由外层三引号态,此处停止
-                    return true;
+                    // Same-line close (same quote char, escapes honored) ends
+                    // the string here; only an unclosed one stays open.
+                    match find_close_triple_from(bytes, i + 3, b) {
+                        Some(close) => i = close + 3,
+                        None => return Some(b),
+                    }
+                    continue;
                 }
                 let mut probe = i + 1;
                 let mut closed = false;
@@ -173,7 +181,7 @@ fn scan_segment(
                 }
                 if !closed {
                     reasons.push(format!("unterminated-string at line {line_no}"));
-                    return false;
+                    return None;
                 }
                 i = probe + 1;
             }
@@ -213,27 +221,66 @@ fn scan_segment(
             }
         }
     }
-    false
+    None
 }
 
-/// 在行内找三引号收尾(`'''` 或 `"""` 尊重转义);返回起始字节位。
-fn find_close_triple(line: &str) -> Option<usize> {
-    let bytes = line.as_bytes();
-    let mut i = 0usize;
+/// 在行内找 `quote` 开的三引号串收尾(同引号字符 `'''`/`"""`,尊重转义);
+/// 返回起始字节位。另一种引号的三连是串体内容,不收尾。
+fn find_close_triple(line: &str, quote: u8) -> Option<usize> {
+    find_close_triple_from(line.as_bytes(), 0, quote)
+}
+
+/// 从 `from` 起在 `bytes` 内找 `quote` 三连(尊重反斜杠转义);返回起始字节位。
+fn find_close_triple_from(bytes: &[u8], from: usize, quote: u8) -> Option<usize> {
+    let mut i = from;
     while i < bytes.len() {
         if bytes[i] == b'\\' {
             i += 2;
             continue;
         }
-        let is_single = bytes[i] == b'\''
-            && bytes.get(i + 1) == Some(&b'\'')
-            && bytes.get(i + 2) == Some(&b'\'');
-        let is_double =
-            bytes[i] == b'"' && bytes.get(i + 1) == Some(&b'"') && bytes.get(i + 2) == Some(&b'"');
-        if is_single || is_double {
+        if bytes[i] == quote && bytes.get(i + 1) == Some(&quote) && bytes.get(i + 2) == Some(&quote)
+        {
             return Some(i);
         }
         i += 1;
+    }
+    None
+}
+
+/// 行内首个「串外」`#` 的字节位(字符串内的 `#` 不算);无则 `None`。
+/// 行内开了未闭的串(含三引号)→ `None`:串体内容不判注释。
+fn comment_start(line: &str) -> Option<usize> {
+    let bytes = line.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        let b = bytes[i];
+        match b {
+            b'\\' => i += 2,
+            b'#' => return Some(i),
+            b'\'' | b'"' => {
+                let triple = bytes.get(i + 1) == Some(&b) && bytes.get(i + 2) == Some(&b);
+                let end = if triple {
+                    find_close_triple_from(bytes, i + 3, b).map(|close| close + 3)
+                } else {
+                    let mut probe = i + 1;
+                    let mut end = None;
+                    while probe < bytes.len() {
+                        if bytes[probe] == b'\\' {
+                            probe += 2;
+                            continue;
+                        }
+                        if bytes[probe] == b {
+                            end = Some(probe + 1);
+                            break;
+                        }
+                        probe += 1;
+                    }
+                    end
+                };
+                i = end?;
+            }
+            _ => i += 1,
+        }
     }
     None
 }
@@ -402,5 +449,61 @@ mod tests {
         // 三引号体内转义对被跳过后才认收尾引号。
         let body_esc = syntax_gate("a = \"\"\"\nsay(\\\"hi\\\")\n\"\"\"\n");
         assert!(body_esc.ok, "reasons={:?}", body_esc.reasons);
+    }
+
+    #[test]
+    fn accepts_single_line_triple_quoted_strings() {
+        // Docstrings are the most common legal form; an opening triple that
+        // closes on the same line is a balanced string, not an open one.
+        let docstrings = syntax_gate(
+            "\"\"\"Module doc.\"\"\"\nimport base\n\nclass Avatar(object):\n    \"\"\"Class doc.\"\"\"\n\n    def f(self):\n        \"\"\"Doc with ( bracket and ' quote.\"\"\"\n        return 1\n",
+        );
+        assert!(docstrings.ok, "reasons={:?}", docstrings.reasons);
+        // Code after a same-line close is still scanned: an unclosed bracket
+        // behind the string is reported, a balanced one is not.
+        let unclosed = syntax_gate("x = \"\"\"a\"\"\" + (\n");
+        assert!(!unclosed.ok);
+        assert!(unclosed
+            .reasons
+            .iter()
+            .any(|r| r.contains("unclosed-bracket")));
+        assert!(syntax_gate("x = \"\"\"a\"\"\" + (1, 2)\n").ok);
+        // Concatenation and the other quote char.
+        assert!(syntax_gate("x = '''a''' \"\"\"b\"\"\"\n").ok);
+        // Six quotes = empty string; seven = body quote then a dangling quote
+        // (Python rejects both four and seven; six is legal).
+        assert!(syntax_gate("x = \"\"\"\"\"\"\n").ok, "empty triple string");
+        let seven = syntax_gate("x = \"\"\"\"\"\"\"\n");
+        assert!(!seven.ok, "reasons={:?}", seven.reasons);
+    }
+
+    #[test]
+    fn triple_body_only_closes_on_own_quote_char() {
+        // The other quote char's triple is body content, never a closer.
+        let multi_line = syntax_gate("x = \"\"\"\n''' still body\n\"\"\"\n");
+        assert!(multi_line.ok, "reasons={:?}", multi_line.reasons);
+        assert!(syntax_gate("x = \"\"\"'''\"\"\"\n").ok);
+        assert!(syntax_gate("x = '''\"\"\"'''\n").ok);
+        // Raw string: a backslash still defers the closer (Python: unterminated).
+        let raw = syntax_gate("x = r\"\"\"a\\\"\"\"\n");
+        assert!(!raw.ok, "reasons={:?}", raw.reasons);
+        // Four quotes: body starts with a quote char and the string stays open.
+        let four = syntax_gate("x = \"\"\"\"\n");
+        assert!(!four.ok, "reasons={:?}", four.reasons);
+    }
+
+    #[test]
+    fn trailing_backslash_in_comment_is_not_a_continuation() {
+        // Python: a backslash ending a comment does not join the next line.
+        // Joining it would hide the next line's brackets inside the comment.
+        let src = "# path C:\\dir\\\nfoo = (\n    1,\n)\n";
+        let result = syntax_gate(src);
+        assert!(result.ok, "reasons={:?}", result.reasons);
+        // A `#` inside a string is content, so the backslash there is still a
+        // continuation (merged before scanning, string stays balanced).
+        let in_string = syntax_gate("value = '# not a comment \\\n    tail'\n");
+        assert!(in_string.ok, "reasons={:?}", in_string.reasons);
+        // Code backslash continuation keeps working.
+        assert!(syntax_gate("total = (1 + \\\n    2)\n").ok);
     }
 }

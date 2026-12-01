@@ -81,6 +81,47 @@ describe('syntaxGateCheck 镜像核(与 Rust syntax_gate 内联用例同语料)'
     expect(verdict.reasons).toContain('unterminated-string at EOF');
   });
 
+  it('single-line triple-quoted strings (docstrings) are balanced in place, not open strings', () => {
+    // Mirrors Rust accepts_single_line_triple_quoted_strings: a triple that
+    // opens and closes on the same line is the most common legal form.
+    const source = [
+      '"""Module doc."""',
+      'import base',
+      '',
+      'class Avatar(object):',
+      '    """Class doc."""',
+      '',
+      '    def f(self):',
+      '        """Doc with ( bracket and \' quote."""',
+      '        return 1',
+      ''
+    ].join('\n');
+    expect(syntaxGateCheck(source)).toEqual({ ok: true, reasons: [] });
+    // Code after a same-line close is still scanned.
+    expect(syntaxGateCheck('x = """a""" + (\n').reasons.some(r => r.includes("unclosed-bracket '('"))).toBe(true);
+    expect(syntaxGateCheck('x = """a""" + (1, 2)\n').ok).toBe(true);
+    expect(syntaxGateCheck("x = '''a''' \"\"\"b\"\"\"\n").ok).toBe(true);
+    // Six quotes = empty string; seven = a body quote plus a dangling quote.
+    expect(syntaxGateCheck('x = """"""\n').ok).toBe(true);
+    expect(syntaxGateCheck('x = """""""\n').ok).toBe(false);
+  });
+
+  it('a triple body only closes on its own quote char; a raw-string backslash still defers the closer', () => {
+    // Mirrors Rust triple_body_only_closes_on_own_quote_char.
+    expect(syntaxGateCheck('x = """\n\'\'\' still body\n"""\n').ok).toBe(true);
+    expect(syntaxGateCheck('x = """\'\'\'"""\n').ok).toBe(true);
+    expect(syntaxGateCheck("x = '''\"\"\"'''\n").ok).toBe(true);
+    expect(syntaxGateCheck('x = r"""a\\"""\n').ok).toBe(false);
+    expect(syntaxGateCheck('x = """"\n').ok).toBe(false);
+  });
+
+  it('a backslash ending a comment is not a continuation; in code and inside strings it still is', () => {
+    // Mirrors Rust trailing_backslash_in_comment_is_not_a_continuation.
+    expect(syntaxGateCheck('# path C:\\dir\\\nfoo = (\n    1,\n)\n').ok).toBe(true);
+    expect(syntaxGateCheck("value = '# not a comment \\\n    tail'\n").ok).toBe(true);
+    expect(syntaxGateCheck('total = (1 + \\\n    2)\n').ok).toBe(true);
+  });
+
   it('mixed tabs and spaces in indentation are rejected', () => {
     const verdict = syntaxGateCheck('class A:\n\tdef m(self):\n        pass\n');
     expect(verdict.ok).toBe(false);
@@ -199,6 +240,20 @@ describe('onFileChanged 语法门收口(烂文件不入索引)', () => {
     const repaired = await index.findClassesByName('Gate');
     expect(repaired).toHaveLength(1);
     expect(repaired[0].methods.has('tock')).toBe(true);
+  });
+
+  it('a file whose only peculiarity is single-line docstrings is indexed (no false gate reject)', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-syngate-doc-'));
+    temporaryDirectories.push(root);
+    const file = path.join(root, 'doc.py');
+    const withDoc = '"""Module doc."""\n\n\nclass Gate:\n    """Class doc."""\n\n    def tick(self):\n        """Doc."""\n        return 1\n';
+    fs.writeFileSync(file, withDoc, 'utf8');
+    const index = new PythonClassIndex();
+    await index.onFileChanged(file);
+    expect(index.getSyntaxGateSkippedCount()).toBe(0);
+    const classes = await index.findClassesByName('Gate');
+    expect(classes).toHaveLength(1);
+    expect(classes[0].methods.has('tick')).toBe(true);
   });
 
   it('open dirty buffer text is what gets gated (open document preferred over disk)', async () => {

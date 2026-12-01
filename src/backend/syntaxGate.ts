@@ -28,21 +28,29 @@ export interface SyntaxGateResult {
   reasons: string[];
 }
 
-/** Segment scan: bracket balancing plus unterminated-string location (indentation judging is not on this face). */
+/** Segment scan: bracket balancing plus unterminated-string location (indentation judging is not on this face).
+ * Returns the quote char of a triple-quoted string left open by the segment, null when none. */
 function scanSegment(
   segment: string,
   lineNo: number,
   brackets: Array<{ open: string; line: number }>,
   reasons: string[]
-): boolean {
+): string | null {
   let i = 0;
   while (i < segment.length) {
     const b = segment[i];
-    if (b === '#') { return false; }
+    if (b === '#') { return null; }
     if (b === '\\') { i += 2; continue; }
     if (b === "'" || b === '"') {
       const triple = segment[i + 1] === b && segment[i + 2] === b;
-      if (triple) { return true; }
+      if (triple) {
+        // Same-line close (same quote char, escapes honored) ends the string
+        // here; only an unclosed one stays open. Docstrings are the common case.
+        const close = findCloseTripleFrom(segment, i + 3, b);
+        if (close === null) { return b; }
+        i = close + 3;
+        continue;
+      }
       let probe = i + 1;
       let closed = false;
       while (probe < segment.length) {
@@ -52,7 +60,7 @@ function scanSegment(
       }
       if (!closed) {
         reasons.push(`unterminated-string at line ${lineNo}`);
-        return false;
+        return null;
       }
       i = probe + 1;
       continue;
@@ -79,16 +87,52 @@ function scanSegment(
     }
     i += 1;
   }
-  return false;
+  return null;
 }
 
-/** Find the closing triple quote within a line (honoring escapes); returns the start index, null = no closer on this line. */
-function findCloseTriple(line: string): number | null {
-  let i = 0;
+/** Find the closing triple of a string opened by `quote` within a line (honoring escapes); returns the start index, null = no closer on this line. */
+function findCloseTriple(line: string, quote: string): number | null {
+  return findCloseTripleFrom(line, 0, quote);
+}
+
+/** Find `quote` x3 from `from` (honoring escapes); the other quote char's triple is body content, not a closer. */
+function findCloseTripleFrom(line: string, from: number, quote: string): number | null {
+  let i = from;
   while (i < line.length) {
     if (line[i] === '\\') { i += 2; continue; }
-    if (line[i] === "'" && line[i + 1] === "'" && line[i + 2] === "'") { return i; }
-    if (line[i] === '"' && line[i + 1] === '"' && line[i + 2] === '"') { return i; }
+    if (line[i] === quote && line[i + 1] === quote && line[i + 2] === quote) { return i; }
+    i += 1;
+  }
+  return null;
+}
+
+/** Index of the first `#` outside any string on the line (a `#` inside a string is content); null when none.
+ * An unclosed string (triple included) on the line yields null: its body is not judged for comments. */
+function commentStart(line: string): number | null {
+  let i = 0;
+  while (i < line.length) {
+    const b = line[i];
+    if (b === '\\') { i += 2; continue; }
+    if (b === '#') { return i; }
+    if (b === "'" || b === '"') {
+      const triple = line[i + 1] === b && line[i + 2] === b;
+      let end: number | null;
+      if (triple) {
+        const close = findCloseTripleFrom(line, i + 3, b);
+        end = close === null ? null : close + 3;
+      } else {
+        let probe = i + 1;
+        end = null;
+        while (probe < line.length) {
+          if (line[probe] === '\\') { probe += 2; continue; }
+          if (line[probe] === b) { end = probe + 1; break; }
+          probe += 1;
+        }
+      }
+      if (end === null) { return null; }
+      i = end;
+      continue;
+    }
     i += 1;
   }
   return null;
@@ -107,7 +151,7 @@ export function syntaxGateCheck(text: string): SyntaxGateResult {
   const brackets: Array<{ open: string; line: number }> = [];
   const levels: string[] = [];
   let indentChar: string | null = null;
-  let inTripleString = false;
+  let tripleQuote: string | null = null;
   let physicalLine = 0;
   let pending: string | null = null;
 
@@ -118,19 +162,17 @@ export function syntaxGateCheck(text: string): SyntaxGateResult {
     const lineNo = physicalLine;
 
     // Inside a triple-quoted string body: only look for the closing quotes (indentation/brackets are never judged)
-    if (inTripleString) {
-      const closeCol = findCloseTriple(line);
+    if (tripleQuote !== null) {
+      const closeCol = findCloseTriple(line, tripleQuote);
       if (closeCol !== null) {
-        inTripleString = false;
-        if (scanSegment(line.slice(closeCol + 3), lineNo, brackets, reasons)) {
-          inTripleString = true;
-        }
+        tripleQuote = scanSegment(line.slice(closeCol + 3), lineNo, brackets, reasons);
       }
       continue;
     }
 
     // Continuation line (trailing backslash): merge first, then scan — otherwise a continuing string such as `'abc \ would be misjudged.
-    if (line.endsWith('\\')) {
+    // A backslash ending a comment is not a continuation (Python rule): merging it would hide the next line's brackets inside the comment.
+    if (line.endsWith('\\') && commentStart(line) === null) {
       pending = line.slice(0, -1);
       continue;
     }
@@ -170,13 +212,11 @@ export function syntaxGateCheck(text: string): SyntaxGateResult {
       levels.length = 0;
     }
     if (!isBlank && !isComment) {
-      if (scanSegment(rest, lineNo, brackets, reasons)) {
-        inTripleString = true;
-      }
+      tripleQuote = scanSegment(rest, lineNo, brackets, reasons);
     }
   }
 
-  if (inTripleString) {
+  if (tripleQuote !== null) {
     reasons.push('unterminated-string at EOF');
   }
   for (const bracket of brackets) {
