@@ -8,6 +8,48 @@
 
 > **2026-10-24 用户令**: kode-v02 此后只在 `main` 开发，phase2 已合并（`377950f`，`--no-ff` 保留合并记录），不再开长期 feature 分支。
 
+## 2026-12-01 全仓对抗审查修复批(用户令「现在进行一次全代码的对抗审查」;20 只读切片 R1-R9/T1-T9/P1/G1 → CRITICAL/HIGH 逐项主会话复核 → 用户选「修复后复审」;基线 main@1c4515c64,tsc/clippy 干净,全量 vitest/cargo test 未跑)
+
+判例:**审查员报的 HIGH 必须自己复核**——本批 4 项被主会话降级(reqAttack=PvP 设计→LOW/validate_defs 任意读→MEDIUM/collect_defs 符号链接→LOW/linearizeC3 崩宿主→MEDIUM,provider 边界有包裹),多项靠仓内「分歧钉板」注释+自钉测试定性;动态探针比读码可信(栈溢出/扇出都是用现有二进制跑出来的)。修复车道:A=demo Python+Godot,B=Rust 崩溃类+mcp 脱敏,C=Rust 队列/管线/receiver_none,主会话=TS 面;全量门绿后才 commit+push,再复审。
+
+收口(2026-12-01 实跑):**22 项全修**,载体 9a562a003..68eb681c2(18 笔代码/配置 + 本勾账 1 笔,同批推 main)。门禁:cargo test --workspace --all-targets 225 套 3251 绿 / clippy -D warnings 绿(触面 crate 强制重编复核) / tsc+eslint(src) 绿 / 全量 vitest 1037 文件 13295 绿(2555s) / mocha 12 绿 / pytest 227 绿。真机(demo 引擎,`KBE_DEMO_ASSETS=templates/assets`):重置腿 `10 mail/10 att/0 drill-left/10 avatars`;回放腿(`KBE_DEMO_DB_RESET=0`,runner 钉 `<account_name_suffix_inc> 1` 后同账号二登、名册/角色表恒 10) `20/20/0/10`;两腿 S_ERROR/SCRIPT ERROR 均 0。崩溃探针(release `bin/kode-server` 重建后):Python 35+ 形状 10 万层 ALIVE;6 万层 .def 经 LSP+schema build 均有界不崩;FIXED_DICT 扇出深 22 由 132s/7.7GB→0.26s 语义失败 exit 1。**待用户裁定**:ADVREV-06 口令轮换与 git 历史重写(实值仍在历史提交中;历史重写=共享仓破坏性操作,未执行);ADVREV-23/24 如下。**残留(建议级)**:TS `receiverNoneDiagnostics.ts:542` else 分支假阴性;INFO_MSG/WARNING_MSG 锚在默认 `KBE_USE_LOG4CXX=OFF` 引擎构建下一行不打印(Python ERROR_MSG 以 `[S_ERROR]` 打印)——验收已改走 DB 状态+S_ERROR 计数,引擎/构建层归用户;KCP condemn/overflow 噪音仅高负载腿出现;`python-call-at` 对注释内 `X.py (…)` 形态给出调用命中(HEAD 已有,demo Avatar.py 注释行 21 探针)。判例沉淀:`~/.claude/kb/kode/lessons/advrev-mail-drill-real-machine.md`(五坑:INFO 不可见+stderr flush 怪癖/多行并发落库 id 乱序→按业务键锁定/忙守卫逐行/bots 账号 suffix_inc/括号深度≠AST 深度)。
+
+安全/经济(demo 服务端,车道 A):
+- [x] ADVREV-01 [P0] 邮件附件凭空铸造(CRITICAL):`templates/assets/scripts/base/Avatar.py:973-1036` reqSendMail `createEntityLocally("Mail", props)` 直接携带附件,发送方背包从不扣减→无限复制;修法=cell 权威扣包(bag=CELL_PUBLIC 基侧不物化,同 DEMO-GAME-073 判例)成功后再建 Mail,不足/无 cell 拒绝;验收=发送后背包减少+不足被拒锚。 (已修,载体 9a562a003)
+- [x] ADVREV-02 [P0] 收件人查询 SQL 注入:同函数 `"… WHERE sm_name='%s'" % name` 字符串拼 SQL;修法=建角名规则校验+字面转义双防线,不合法不落库;验收=注入形名被拒单测。 (已修,载体 9a562a003)
+- [x] ADVREV-03 [P0] 邮件双领竞态:`base/Avatar.py:1096-1160` `_claimTarget` 先 SELECT 后经 `cell/Avatar.py:454-464` 发附件,UPDATE 到 CLAIMED 在发放之后→并发 reqClaimMail 双倍发放;修法=同步 busy 守卫+条件 UPDATE(affected rows 先于发放,发放失败回滚状态);验收=并发双领只到一份。 (已修,载体 9a562a003;per-row guard + title-targeted drill; real-machine 2 legs 10/10 mail, 0 drill-left)
+- [x] ADVREV-04 [P0] 跨账号角色劫持:`base/Account.py:210-269` reqSelectAvatar roster miss 时接管 `restored[0]`(任意 client 为 None 的 Avatar)无归属校验;修法=仅交给可证明归属本账号的 Avatar,否则走失败回调;验收=他人 Avatar 被拒锚。 (已修,载体 9a562a003;024 replay leg exercised roster ownership on real machine)
+- [x] ADVREV-05 [P0] kode-mcp 明文回密码:`crates/kode-mcp/src/config_qa.rs` redact_node 只用于 final_config,`why_setting`/`list_config_settings` 走未脱敏 node_value(`server.rs:368` 描述声称永不返回);修法=所有返值路径统一脱敏+两工具单测(车道 B)。 (已修,载体 23073b485)
+- [x] ADVREV-06 [P0] 仓库内提交真实形态 telnet 口令:`tests/configContractDiagnostics.test.ts:36-39,333`+`docs/analysis/intranet-env-audit.md:14,40`;修法=夹具换占位值+文档脱敏(本批做),**口令轮换与历史重写由用户裁定**(历史重写=共享仓破坏性操作,不自行执行)。 (已修,载体 68eb681c2)
+
+进程崩溃(语言服务整体下线,车道 B):
+- [x] ADVREV-07 [P0] 深嵌套 Python 打死 kode-server(已动态复现):`bin/kode-server`(release)打开 2 万层括号 .py(40KB)→`thread 'main' has overflowed its stack` SIGABRT,debug 二进制 3000 层即死;根因=`kode-python` callgraph.rs:165/294、symbols.rs:210/288、dataflow.rs:174 递归无深度上限+ruff parse_unchecked_source 递归,Cargo.lock 无 stacker;修法=解析入口非递归预扫(括号/缩进深度上限)超限走诚实报错 AST 不解析;验收=深度 10 万返回错误不崩、深度 200 正常。 (已修,载体 728b193f7;probe matrix 35+ shapes ALIVE at 100k on release bin/kode-server)
+- [x] ADVREV-08 [P0] 深嵌套 .def 栈溢出(已动态复现):6 万层 `<Properties>`(2.5MB)→`kode-kbengine schema build` stack overflow abort;根因=`kode-parser/src/model.rs:252-257` extract_property↔extract_properties_list 互递归无上限(xml.rs 本体迭代式);修法=深度参数+上限(≈32)+超限诊断;验收=10 万层不崩且报诊断。 (已修,载体 6c4962d04;60k-deep def via LSP + schema build: bounded, kp-nesting-too-deep)
+- [x] ADVREV-09 [P0] types.xml FIXED_DICT 指数展开(已动态复现):`kode-kbengine-schema/src/layout.rs:172-229` resolve_ref 无 memo 无节点预算,扇出 2 链深度 16/18/20/22→2.1s/125MB、8.3s/488MB、33s/1.9GB、**132s/7.7GB**(每 +2 深 ×4);修法=别名 memo+总节点预算(如 10 万)超限语义失败 exit 1,正常工程输出字节不变;验收=深度 30 快速报错+templates/assets 输出对拍一致。 (已修,载体 6c4962d04;fan-out depth 22 refused in 0.26s (was 132s/7.7GB))
+- [x] ADVREV-10 [P0] wire_codec 别名链递归:`crates/kode-server/src/wire_codec/schema.rs:68-111` resolve_inner 的 visiting 只防同名环,异名长链无深度上限;修法=深度/跳数预算返 WireError;验收=10 万别名链程序化构造不崩。 (已修,载体 bded532a8)
+- [x] ADVREV-11 [P0] text_in_range UTF-16 当字节用:`crates/kode-server/src/code_action_assembly.rs:120-136` `line.len()`(字节)+`range.start_char`(UTF-16)直接切片→CJK def 行乱码或 `&str` panic(codeAction 在 server.rs 内联派发,无 catch_unwind);修法=UTF-16→字节正确换算(代理对)+越界返 None;验收=`<Arg name="技能释放效果说明" Type="TYPX"/>` 抽出恰为 TYPX。 (已修,载体 bded532a8)
+
+功能正确性(TS+Rust,车道 C/主会话):
+- [x] ADVREV-12 [P0] 单行三引号串假拒→索引饿死:`syntax_gate.rs:45-62,155-159`+`src/backend/syntaxGate.ts:44-45` 见 `"""` 即 return true 不找同行收尾→`pythonClassIndex.ts:733-737` 硬丢弃,含行内 docstring 文件保存后索引永不更新(本仓 150 个 .py 中 113 处此形态);修法=同行开同行收视为已闭合继续扫,双侧镜像+反例测试。 (已修,载体 353ff234f)
+- [x] ADVREV-13 [P0] hotReloadHistoryView 无 CSP+脚本注入:`src/hotReloadHistoryView.ts:257-259,417` `const DATA = ${JSON.stringify(rows)}` 裸嵌(>200 行虚拟模式),errorSummary=引擎回执原文(`hotReloadErrorReason.ts:122-129` unknown 原样返回)→`</script>` 注入;修法=nonce CSP+`toJsonForScript`+内联 onkeydown 改 addEventListener;验收=webviewSecurity 钉子补该面板。 (已修,载体 00e02321c)
+- [x] ADVREV-14 [P0] 无文件夹窗口零诊断:`src/extension.ts:402-766` 365 行文档生命周期监听全包在 `if (workspaceFolders)` 内,`onDidChangeWorkspaceFolders`(:507)也在闸内→后加文件夹不恢复;修法=文档级监听无条件注册,根相关 watcher 按文件夹出现/变更重估;验收=无文件夹窗口打开 .py 仍出诊断的测试。 (已修,载体 1aa815903)
+- [x] ADVREV-15 [P0] bin 迟到不补镜像→假「无引用」:`src/kodeCoreGateWiring.ts:50-55` rerediscoverCore 只 setConfig 不调 mirrorCorpusToRust,激活时镜像因 `!serveFromRust()` 空跑(`kodeCoreCorpusMirror.ts:148`);叠加 `kodeCoreShadowFaces.ts:829-835` 空集带权威→Rust 空库答「无引用」;修法=rediscovery 后服务轨道生效即补镜像;验收=单测钉 rediscovery 触发镜像。 (已修,载体 19cf47002)
+- [x] ADVREV-16 [P0] 泵空转绕过墙钟:`crates/kode-server/src/index_queue.rs:509-548` `ran==0` 时跳过 deadline 检查,读在途即 1ms sleep 自旋(RESP-001 护栏失效);修法=空闲等待受 deadline 约束;验收=读在途超 deadline 仍按时返回(车道 C)。 (已修,载体 f7f5f82ad)
+- [x] ADVREV-17 [P0] 诊断发布 sink 只增不减:`diagnostic_pipeline.rs:315,375,600` Vec 只 push 不清,`server.rs:1436-1442` 每次 flush 全量 merged_publish→无界增长+O(历史)/flush;修法=有界结构保持 merged 语义,金标字节不变;验收=1 万轮发布后有界(车道 C)。 (已修,载体 f7f5f82ad)
+- [x] ADVREV-18 [P0] receiver_none 惯用三元守卫假阳性:`receiver_none.rs:935-1001` subject 后有空白即不识别 `is not None`→Rust 主路对 `x if c is not None else y` 报假警告,测试 1693-1711 把假阳性钉成现状(注释「登记不修」);修法=吃空白对齐 TS 正则+改钉正语义+parity 金标按需再生(车道 C)。 (已修,载体 3b8fd09af)
+- [x] ADVREV-19 [P0] 代理 def Parent 指向自身:`src/generatorForms.ts:232-251` 生成 `<Name>Proxy.def` 且 `<Parent><Name>Proxy/></Parent>`;修法=Parent=被代理实体,产物注明须落 entity_defs/ 才被引擎装载(引擎 loadParentClass 只读 entity_defs/,递归装载部分审查员主张未复核);验收=generatorFormsFiles 测试改钉。 (已修,载体 30a5e2ca8)
+- [x] ADVREV-20 [P0] pythonRefCache 永不淘汰:`src/entityMapping.ts:313-317` 全文件只 get/set(2843/2875/2912/2943),键含文件 version→长会话无界增长;修法=LRU/容量上限;验收=淘汰单测。 (已修,载体 956cdc73d)
+- [x] ADVREV-21 [P0] 畸形 def 抛错穿 provider:`src/backend/defParser.ts:648` 对 fxp 可容忍的畸形 XML(`</hpX>`/未闭合)throw,T6 统计约 16 处调用方无包裹(defSymbolReferences/typesXmlReferences/compositionRoots/hotReload*Impact/databaseSchema*/navigation/codeLens);抛点已核、调用方清单未逐一复核;修法=安全包装返 null 各点诚实降级;验收=畸形 def 下 references/hover 返空不抛。 (已修,载体 94d570bc1)
+- [x] ADVREV-22 [P0] Godot 验收假 PASS:`templates/godot-client/scripts/acceptance_runner.gd:66-67,134-146` `avatar_enter_world`/`avatar_props` 未预注册为 false→超时/失败路径 9 阶段到齐即 PASS;修法=全部必需锚点开跑前置 false;验收=缺锚必 FAIL(车道 A)。 (已修,载体 48018f8f8)
+
+同车道顺修的 MEDIUM(已复核):Godot `kb/kb_socket.gd` close() 不清 `_rxbuf`(loginapp 残字节被当帧)/`datatypes.gd` ARRAY u32 count 无界(后者审查员主张);热更信任闸未撤去重指纹(`src/hotReload.ts:738-743` 未信任分支 return 不 forgetSentFailed,emitBatch 已 markSent→信任后同内容重存永不发送)。
+
+待用户裁定(不自行动手):
+- [ ] ADVREV-23 [P1] npm 发布链死:六份 `packages/kode-mcp/mcp-*/package.json` 仍 `"private": true`、版本 0.2.0 vs 根 0.2.1;`npm.yml` 从不跑 `npm-package.mjs prepare`(:312 唯一删 private 处),verify 今日即红——**版本漂移归用户定**(版本冻结令),本批只登记。
+
+建议项(MEDIUM/LOW,未纳入本批必改;主会话已复核者标 ✓):ci.yml/nightly.yml 顶层 `contents: write` ✓/`pnpm/action-setup@v6.1.0` 钉 tag 非 SHA ✓/cargo-deny `curl|tar` 无校验;`flowCallResolver.ts:162-171` CRLF 逐行漂移 ✓/`receiverNoneDiagnostics.ts:542-546` else 假值分支当已守卫 ✓/`trap_lints.rs:147` 字节列喂 UTF-16 Range ✓;`hover.rs:479-488` def 注释原文进 MarkdownString ✓/`hover.rs:727-742` remove 不重算 entities_dirs ✓/`db_clone.rs:359-385` redaction 每表覆盖少报 ✓;`databaseDrift.ts:325` 表名内插(只读会话封顶)✓/`logWebView.ts:303-308` filter 消息不校验 ✓/`entityCreateCommands.ts:38` 不排关键字→追加 `def class(self):` ✓;桩生成原样发射名字(`hp-max: int` 整文件 SyntaxError)/`*args/**kwargs` 计数/interface def 变更注册幽灵实体/socket data 监听内抛错/cellData 缺席内建属性表/types.xml 声明词 F12 双轨分歧(以上审查员主张);`aiStubSuggest.ts:47` 未转义 RegExp/根外文档回落首根/nightly 上传缺 `if: always()`/141 个 perf 文件被跟踪/`coverage-gate.py` 死代码/`reqActivitySet/Join` 全服活动窗开关(Exposed 标记未核)。
+- [ ] ADVREV-24 [P2] 新规后仍存中文注释 18 行:`src/languageProviders/navigation.ts`(14 行)/`crates/kode-mcp/src/protocol_frame.rs`(2 行)/`src/activate/diagnostics.ts`(2 行)——随 I18N-DRAIN 下一批清零。
+
 ## 2026-11-25 全仓复审修复批(用户令:「分析完成需要把发现的问题一一修复掉」;五 agent 审计 → 逐锚回原文复核后修复)
 
 已修(载体 **ba4cda18**,TS 门=全量 vitest 13061 绿+定向门+tsc+eslint;Rust 门=protocol 74+kode-server 全量单线程绿+clippy -D warnings+fmt):
