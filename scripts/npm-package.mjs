@@ -154,7 +154,11 @@ function verify() {
   } else {
     const check = spawnSync(process.execPath, ['--check', launcher], { stdio: 'pipe', encoding: 'utf8' });
     if (check.status !== 0) problems.push(`launcher fails node --check: ${check.stderr}`);
-    if (!(fs.statSync(launcher).mode & 0o111)) problems.push('launcher is not executable');
+    if (process.platform !== 'win32' && !(fs.statSync(launcher).mode & 0o111)) {
+      // Windows checkouts do not carry the POSIX exec bit; npm rewrites it on
+      // install, so the check only has meaning on POSIX hosts.
+      problems.push('launcher is not executable');
+    }
   }
 
   const main = readJson(mainManifest);

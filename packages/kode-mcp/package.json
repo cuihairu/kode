@@ -1,6 +1,6 @@
 {
   "name": "@cuihairu/kode-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server that exposes a KBEngine asset tree (entity defs, XML, config, protocol and project knowledge) to AI agents. The Rust binary ships in a platform package; this package only carries the launcher.",
   "license": "Apache-2.0",
   "keywords": [

@@ -1,6 +1,6 @@
 {
   "name": "@cuihairu/mcp-linux-x64",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Prebuilt kode-mcp binary for linux x64 (musl).",
   "license": "Apache-2.0",
