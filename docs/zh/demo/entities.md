@@ -41,8 +41,9 @@ seen/talk 中继)。`ArenaGoer` 承载跨服演武进场面(base 侧暴露
 `arenaState` / `arenaWins` 信箱属性。 `MailUser` 承载邮箱面
 (base 侧暴露 `reqSendMail` / `reqMailFetch` / `reqClaimMail` /
 `reqDeleteMail`,客户端推送 `onMailHeader` / `onMailList` /
-`onMailResult`,base→cell 的 `mailGrantItems` 发放及其结算钩子
-`onMailItemsGranted` 翻转行状态)。
+`onMailResult`,base→cell 的 `mailGrantItems` 发放——先在背包副本上预演、
+全有或全无——及其结算钩子 `onMailItemsGranted(dbid, ok)`:ok=1 报成功,
+ok=0 把已认领的行退回未读,邮件仍可领取)。
 
 ## 脚本面
 

@@ -67,10 +67,14 @@
 			<Exposed> true </Exposed>
 		</reqMailDrill>
 		<!-- Cell settlement hook (cell/Avatar.py mailGrantItems calls it
-		     after the bag grants land): the claim row was already flipped
-		     CLAIMED by the conditional reserve, this face only reports it. -->
+		     after the bag grant): ok=1 -- every attachment landed, the
+		     claim row was already flipped CLAIMED by the conditional
+		     reserve, this face only reports it; ok=0 -- the cell refused
+		     the grant whole (bag full / bad entry, bag untouched), the
+		     reservation reverts to UNREAD and the no-bag deny is pushed. -->
 		<onMailItemsGranted>
 			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
 		</onMailItemsGranted>
 		<!-- Cell settlement hook for the OUTGOING take (cell/Avatar.py
 		     mailTakeItems calls it): token pairs the receipt with the
@@ -84,8 +88,10 @@
 
 	<CellMethods>
 		<!-- Base -> cell grant: attachments go into the real bag
-		     (Inventory.addItem, the monster-drop channel); the cell calls
-		     back base.onMailItemsGranted when every item landed. -->
+		     (Inventory.addItem, the monster-drop channel) all-or-nothing
+		     (replayed on a copy first; a bag without room for the whole
+		     grant keeps everything); the cell calls back
+		     base.onMailItemsGranted(dbid, ok). -->
 		<mailGrantItems>
 			<Arg> UINT64 </Arg>
 			<Arg> ARRAY <of> ITEM_INFO </of> </Arg>

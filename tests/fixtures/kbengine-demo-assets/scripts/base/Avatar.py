@@ -1322,19 +1322,32 @@ class Avatar(KBEngine.Proxy):
 				self._onClaimReleased)
 		reserved.clear()
 
-	def onMailItemsGranted(self, mailDbid):
+	def onMailItemsGranted(self, mailDbid, ok):
 		"""
 		KBEngine method. (MailUser.def BaseMethods; cell/Avatar.py calls
-		it after every bag grant landed) Receipt of the claim grant: the
-		row was already flipped CLAIMED by the conditional reserve, so
-		this face only reports the success. A dbid with no reservation is
-		not a claim (the send-failure refund rides the same grant face
-		with dbid=0) and is ignored. The granted dbid is remembered so
-		the drill deletes the row it actually claimed.
+		it after the bag grant) Receipt of the claim grant: ok=1 means
+		every attachment landed in the bag -- the row was already flipped
+		CLAIMED by the conditional reserve, so this face only reports the
+		success. ok=0 means the cell refused the grant whole (bag full /
+		bad entry, the bag was not touched): the reservation reverts to
+		UNREAD through _releaseClaim so the mail stays claimable, and the
+		no-bag deny reaches the client. A dbid with no reservation is not
+		a claim (the send-failure refund rides the same grant face with
+		dbid=0) and is ignored; a refused refund is only warned about (the
+		bag is cell-side, nothing base can put back). The granted dbid is
+		remembered so the drill deletes the row it actually claimed.
 		"""
 		if mailDbid not in self._claimReserved():
-			msg = f"Avatar[{self.id}] MAIL GRANT receipt dbid={mailDbid} (no claim in flight, ignored)"
-			INFO_MSG(msg)
+			if not ok:
+				msg = (f"Avatar[{self.id}] MAIL GRANT REFUSED dbid={mailDbid} "
+					   f"(no claim in flight, stacks lost)")
+				WARNING_MSG(msg)
+			else:
+				msg = f"Avatar[{self.id}] MAIL GRANT receipt dbid={mailDbid} (no claim in flight, ignored)"
+				INFO_MSG(msg)
+			return
+		if not ok:
+			self._releaseClaim(mailDbid, "no-bag")
 			return
 		self._claimReserved().discard(mailDbid)
 		msg = f"Avatar[{self.id}] MAIL CLAIMED dbid={mailDbid} (bag grant landed, row reserved CLAIMED)"

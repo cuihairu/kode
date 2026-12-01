@@ -44,8 +44,10 @@ exposed on the base, `onArenaKill` from the cell) alongside Avatar's
 persisted `arenaState` / `arenaWins` mailbox properties. `MailUser` carries the mailbox face
 (`reqSendMail` / `reqMailFetch` / `reqClaimMail` / `reqDeleteMail`
 exposed on the base, `onMailHeader` / `onMailList` / `onMailResult`
-client pushes, and the base->cell `mailGrantItems` grant whose
-settlement hook `onMailItemsGranted` flips the row state).
+client pushes, and the base->cell `mailGrantItems` grant -- all-or-nothing,
+replayed on a bag copy first -- whose settlement hook
+`onMailItemsGranted(dbid, ok)` reports the grant or, on ok=0, reverts the
+claimed row so the mail stays claimable).
 `ContainerKeeper` carries the container face (`reqContainerOpen` /
 `reqContainerList` / `reqContainerPut` / `reqContainerTake` exposed on
 the base, `onContainerOpened` / `onContainerResult` client pushes, the

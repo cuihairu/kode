@@ -181,8 +181,10 @@ DEMO-GAME-037 邮箱已落:`Mail` 是仅 base 持久实体,只当 schema
 验证),回调里 `destroy()`(deleteFromDB 缺省 False,行比实体活得
 久)——邮箱就是数据库本身。收件方从不加载该实体:登录(及
 `reqMailFetch`)拉未读头走 `executeRawDatabaseCommand` 行检查;领取
-把附件经真实 cell 背包入袋(`Inventory.addItem`,怪物掉落同通道),
-cell 回 base `onMailItemsGranted` 后 UPDATE 翻 `sm_mailState=1`;
+把附件经真实 cell 背包入袋(`Inventory.addItem`,怪物掉落同通道;先在
+背包副本上预演,装不下整份即整体拒发、背包不动),cell 回 base
+`onMailItemsGranted(dbid, ok)`:ok=1 只报成功(行已由条件 UPDATE 翻成
+`sm_mailState=1`),ok=0 把行退回未读并推 `no-bag`;
 删除连主行带子行一起清(引擎不级联手工 DELETE)。收件人以
 `tbl_Avatar.sm_name` 解析。bots 演练(每次会话一次,在登录拉取回调里触发——那是 bots 会话
 唯一稳定的回调窗口,037 真机判例:等级时刻会与 036 演武场收容
@@ -390,8 +392,11 @@ defaults to False, the row outlives it) — the mailbox is the database
 itself. Recipients never load the entity: login (and `reqMailFetch`)
 pulls unread headers through `executeRawDatabaseCommand` row checks;
 claiming pushes the attachment through the real cell bag
-(`Inventory.addItem`, the monster-drop channel) and the cell calls back
-`onMailItemsGranted` for the `sm_mailState=1` UPDATE; delete clears the
+(`Inventory.addItem`, the monster-drop channel; replayed on a bag copy
+first, a bag without room for the whole grant refuses it and keeps its
+stacks) and the cell calls back `onMailItemsGranted(dbid, ok)` -- ok=1
+reports the grant (the conditional reserve already flipped the row),
+ok=0 reverts the row to unread and pushes `no-bag`; delete clears the
 main row and the child rows together (the engine does not cascade
 manual DELETEs). The recipient is resolved by `tbl_Avatar.sm_name`.
 The bots drill (one-shot per session, fired from the login-pull

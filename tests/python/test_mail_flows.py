@@ -16,6 +16,10 @@ reproduced:
     affected rows are checked BEFORE the grant, one claim at a time PER
     ROW (a claim of another row is never behind it), and the reservation
     reverts when the grant cannot land;
+  * the grant is all-or-nothing (cell.mailGrantItems replays it on a bag
+    copy first): a bag without room for the WHOLE grant refuses it, the
+    bag keeps its stacks, the row goes back to UNREAD and the client
+    hears no-bag -- nothing is dropped on the floor anymore;
   * Account.reqSelectAvatar hands over only an Avatar provably owned.
 
 Run: python3 -m pytest tests/python/test_mail_flows.py
@@ -37,7 +41,7 @@ if COMMON not in sys.path:
     sys.path.insert(0, COMMON)
 
 import mail  # noqa: E402
-from DemoConsts import DEMO_DROP_ITEM_ID  # noqa: E402
+from DemoConsts import DEMO_BAG_CAPACITY, DEMO_DROP_ITEM_ID  # noqa: E402
 
 ITEM = DEMO_DROP_ITEM_ID
 OTHER_ITEM = DEMO_DROP_ITEM_ID + 1
@@ -335,8 +339,8 @@ class ReceiptBase(object):
     def onMailItemsTaken(self, token, ok):
         self.receipts.append(("taken", token, ok))
 
-    def onMailItemsGranted(self, mailDbid):
-        self.receipts.append(("granted", mailDbid))
+    def onMailItemsGranted(self, mailDbid, ok):
+        self.receipts.append(("granted", mailDbid, ok))
 
 
 class RecordingClient(object):
@@ -624,6 +628,36 @@ class MailSendFlowTests(HarnessTestCase):
         self.assertEqual(h.bagCount(ITEM), 0)
         self.assertEqual(h.bagCount(OTHER_ITEM), 0)
 
+    def test_cell_grant_is_all_or_nothing(self):
+        """2026-12-01 review fix: the claim grant used to loop addItem,
+        whose overflow is dropped, while the row was already CLAIMED --
+        a full bag lost the attachments for good. The grant is replayed
+        on a copy first: any entry without room refuses the whole grant
+        (ok=0, bag untouched); a fitting grant lands whole."""
+        h = self.harness()
+        h.cell.base = ReceiptBase()
+        full = [{"itemId": OTHER_ITEM, "count": 99} for _ in range(DEMO_BAG_CAPACITY)]
+        h.cell.bag.items = list(full)
+        h.cell.mailGrantItems(1, [{"itemId": ITEM, "count": 1}])
+        self.assertEqual(h.cell.base.receipts, [("granted", 1, 0)])
+        self.assertEqual(h.cell.bag.items, full)  # untouched
+        # room for the first entry only: still refused whole
+        h.cell.bag.items = full[:-1] + [{"itemId": ITEM, "count": 98}]
+        h.cell.mailGrantItems(2, [{"itemId": ITEM, "count": 1}, {"itemId": ITEM, "count": 5}])
+        self.assertEqual(h.cell.base.receipts[-1], ("granted", 2, 0))
+        self.assertEqual(h.bagCount(ITEM), 98)
+        # bad entries refuse before the bag is consulted
+        h.cell.mailGrantItems(3, [{"itemId": ITEM, "count": 0}])
+        h.cell.mailGrantItems(4, [{"itemId": 0, "count": 1}])
+        self.assertEqual(h.cell.base.receipts[2:], [("granted", 3, 0), ("granted", 4, 0)])
+        # a fitting multi-slot grant lands whole
+        h.cell.bag.items = []
+        h.cell.mailGrantItems(5, [{"itemId": ITEM, "count": 150}, {"itemId": OTHER_ITEM, "count": 2}])
+        self.assertEqual(h.cell.base.receipts[-1], ("granted", 5, 1))
+        self.assertEqual(h.bagCount(ITEM), 150)
+        self.assertEqual(h.bagCount(OTHER_ITEM), 2)
+        self.assertEqual(len(h.cell.bag.items), 3)
+
 
 class MailClaimFlowTests(HarnessTestCase):
     def setUp(self):
@@ -740,7 +774,7 @@ class MailClaimFlowTests(HarnessTestCase):
         self.assertEqual(h.db.log[-1], mail.claim_release_sql(77, AVATAR_DBID))  # released ONCE
         self.assertEqual(h.db.mails[77]["state"], mail.MAIL_STATE_UNREAD)
         self.assertEqual(h.cellProxy.calls, [])
-        h.base.onMailItemsGranted(77)  # a grant that never happened
+        h.base.onMailItemsGranted(77, 1)  # a grant that never happened
         self.assertEqual(len(h.client.results), 1)
         self.assertEqual(h.bagCount(ITEM), 0)
         self.assertFalse(h.base._claimHeld(77))
@@ -776,8 +810,9 @@ class MailClaimFlowTests(HarnessTestCase):
 
     def test_stray_grant_receipts_are_not_claims(self):
         h = self.h
-        h.base.onMailItemsGranted(0)  # the send-failure refund rides this face
-        h.base.onMailItemsGranted(77)
+        h.base.onMailItemsGranted(0, 1)  # the send-failure refund rides this face
+        h.base.onMailItemsGranted(77, 1)
+        h.base.onMailItemsGranted(78, 0)  # a refused refund with nothing in flight
         self.assertEqual(h.client.results, [])
         self.assertFalse(h.base._claimHeld(0) or h.base._claimHeld(77))  # nothing armed
 
@@ -793,6 +828,30 @@ class MailClaimFlowTests(HarnessTestCase):
         self.assertEqual([s for s in h.db.log if s.startswith("UPDATE")], [])
         self.assertEqual(h.cellProxy.calls, [])
         self.assertEqual(h.bagCount(ITEM), 0)
+
+    def test_full_bag_refuses_the_claim_and_the_mail_stays_claimable(self):
+        """2026-12-01 review fix: the grant used to drop overflow while
+        the row was already CLAIMED -- a full bag ate the mail. Now the
+        cell refuses the grant whole (ok=0), the base reverts the row to
+        UNREAD and the deny says no-bag; with room the same mail claims."""
+        h = self.h
+        full = [{"itemId": OTHER_ITEM, "count": 99} for _ in range(DEMO_BAG_CAPACITY)]
+        h.cell.bag.items = list(full)
+        h.base.reqClaimMail(77)
+        h.engine.drain()
+        self.assertEqual(h.client.results, [(mail.MAIL_OP_CLAIMED, 77, 0, "no-bag")])
+        self.assertEqual([c[0] for c in h.cellProxy.calls], ["mailGrantItems"])
+        self.assertEqual(h.cell.bag.items, full)  # nothing dropped in, nothing lost
+        self.assertEqual(h.db.mails[77]["state"], mail.MAIL_STATE_UNREAD)  # claimable again
+        self.assertEqual(h.db.log[-1], mail.claim_release_sql(77, AVATAR_DBID))
+        self.assertFalse(h.base._claimHeld(77))
+        # room again: the same mail claims normally
+        h.cell.bag.items = full[:-1]
+        h.base.reqClaimMail(77)
+        h.engine.drain()
+        self.assertEqual(h.client.results[-1], (mail.MAIL_OP_CLAIMED, 77, 1, "claimed"))
+        self.assertEqual(h.bagCount(ITEM), 2)
+        self.assertEqual(h.db.mails[77]["state"], mail.MAIL_STATE_CLAIMED)
 
 
 class MailDrillFlowTests(HarnessTestCase):

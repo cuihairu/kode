@@ -6,7 +6,7 @@ import npcs
 import skills
 from KBEDebug import *
 from DemoConsts import DEMO_ATTACK_RANGE, DEMO_AVATAR_DAMAGE, DEMO_ATTACK_COOLDOWN, DEMO_BOTS_MOVE_VELOCITY, DEMO_SPAWN_PROTECT_SECONDS
-from DemoConsts import NPC_TALK_RANGE, NPC_WALK_SPEED
+from DemoConsts import DEMO_BAG_CAPACITY, NPC_TALK_RANGE, NPC_WALK_SPEED
 
 
 class Avatar(KBEngine.Entity):
@@ -455,13 +455,44 @@ class Avatar(KBEngine.Entity):
 		"""Avatar cell Cell face (MailUser.def, DEMO-GAME-037): the base
 		claim face hands the attachments over; every item goes into the
 		real bag (Inventory.addItem -- the monster-drop channel), then
-		the settlement hook flips the row state base-side."""
+		the settlement hook flips the row state base-side.
+		All-or-nothing (2026-12-01 review fix): the grant is replayed
+		first on a copy of the bag through the pure cultivation.merge_stack
+		core; an entry that cannot land whole (bad entry, or no room for
+		it, earlier entries included) refuses the whole grant with ok=0
+		and the bag is not touched. Inventory.addItem drops overflow on
+		the floor and the row was already CLAIMED, so a partial grant used
+		to lose the rest of the attachments for good. ok=0 makes the base
+		side revert the row (the mail stays claimable)."""
+		plan = []
 		for item in attachments:
-			self.bag.addItem(item["itemId"], item["count"])
+			itemId, count = int(item["itemId"]), int(item["count"])
+			if itemId <= 0 or count <= 0:
+				msg = (f"Avatar[{self.id}] MAIL GRANT DENY dbid={mailDbid} "
+					f"itemId={itemId} count={count} reason=bad-attach")
+				INFO_MSG(msg)
+				self.base.onMailItemsGranted(mailDbid, 0)
+				return
+			plan.append((itemId, count))
+		simulated = list(self.bag.items)
+		for itemId, count in plan:
+			simulated, room = cultivation.merge_stack(
+				simulated, itemId, count, DEMO_BAG_CAPACITY
+			)
+			if room < count:
+				msg = (f"Avatar[{self.id}] MAIL GRANT DENY dbid={mailDbid} "
+					f"itemId={itemId} asked={count} room={room} reason=no-bag")
+				INFO_MSG(msg)
+				self.base.onMailItemsGranted(mailDbid, 0)
+				return
+		# the replay proved every entry lands whole; addItem runs the same
+		# core for real (onItemGained hook + log included)
+		for itemId, count in plan:
+			self.bag.addItem(itemId, count)
 		msg = (f"Avatar[{self.id}] MAIL GRANT dbid={mailDbid} "
 			f"items={[(i['itemId'], i['count']) for i in attachments]}")
 		INFO_MSG(msg)
-		self.base.onMailItemsGranted(mailDbid)
+		self.base.onMailItemsGranted(mailDbid, 1)
 
 	def mailTakeItems(self, token, attachments):
 		"""Avatar cell Cell face (MailUser.def, 2026-12-01 review fix):

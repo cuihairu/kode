@@ -529,7 +529,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 89
+          "line": 95
         },
         {
           "symbolName": "mailTakeItems",
@@ -538,7 +538,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 98
+          "line": 104
         },
         {
           "symbolName": "mana",
@@ -799,7 +799,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 72
+          "line": 75
         },
         {
           "symbolName": "onMailItemsTaken",
@@ -808,7 +808,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 79
+          "line": 83
         },
         {
           "symbolName": "onMailList",
@@ -3004,7 +3004,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 89
+          "line": 95
         },
         {
           "symbolName": "mailTakeItems",
@@ -3013,7 +3013,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 98
+          "line": 104
         },
         {
           "symbolName": "mana",
@@ -3292,7 +3292,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 72
+          "line": 75
         },
         {
           "symbolName": "onMailItemsTaken",
@@ -3301,7 +3301,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 79
+          "line": 83
         },
         {
           "symbolName": "onMailList",
@@ -8860,7 +8860,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 89
+          "line": 95
         },
         {
           "symbolName": "mailTakeItems",
@@ -8869,7 +8869,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 98
+          "line": 104
         },
         {
           "symbolName": "mana",
@@ -8905,7 +8905,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 89
+          "line": 95
         },
         {
           "symbolName": "mailTakeItems",
@@ -8914,7 +8914,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 98
+          "line": 104
         },
         {
           "symbolName": "mana",
@@ -8964,7 +8964,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 89
+          "line": 95
         },
         {
           "symbolName": "mailGrantItems",
@@ -8973,7 +8973,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 89
+          "line": 95
         }
       ]
     },
@@ -9001,7 +9001,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 98
+          "line": 104
         },
         {
           "symbolName": "mailTakeItems",
@@ -9010,7 +9010,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 98
+          "line": 104
         }
       ]
     },
@@ -9588,7 +9588,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 72
+          "line": 75
         },
         {
           "symbolName": "onMailItemsTaken",
@@ -9597,7 +9597,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 79
+          "line": 83
         },
         {
           "symbolName": "onMailList",
@@ -10164,7 +10164,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 72
+          "line": 75
         },
         {
           "symbolName": "onMailItemsTaken",
@@ -10173,7 +10173,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 79
+          "line": 83
         },
         {
           "symbolName": "onMailList",
@@ -11246,7 +11246,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 72
+          "line": 75
         },
         {
           "symbolName": "onMailItemsGranted",
@@ -11255,7 +11255,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 72
+          "line": 75
         }
       ]
     },
@@ -11269,7 +11269,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 79
+          "line": 83
         },
         {
           "symbolName": "onMailItemsTaken",
@@ -11278,7 +11278,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-          "line": 79
+          "line": 83
         }
       ]
     },
