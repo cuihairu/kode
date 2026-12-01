@@ -399,371 +399,368 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(receiverNoneGuardCodeActionProvider);
 
   // 监听文档变化，实时检查
-  if (vscode.workspace.workspaceFolders) {
-    // PR2 快照接入:文档开/改先喂 documentStore(内存优先,快照与缓冲区同版本);
-    // 关文档释放快照(内存不泄漏)。磁盘旧内容没有路径能进快照。
-    context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => {
-      updateDocumentSnapshot(document);
-      // E-1:语料镜像腿独立于诊断开关(不走 validateDocument 的提前返回)
-      shadowMirrorCorpusDocument(document);
-      // GEN-DEF-1e:打开 impl 文件即排 user_type 契约诊断(未打开时无诊断面)
-      scheduleUserTypeContractDiagnostics(document, 'immediate');
-      // GEN-DEF-1e ④:打开 python 文件即排方向违规诊断(属性面)
-      schedulePropertyDirectionDiagnostics(document, 'immediate');
-      // IDE-LINT-007:打开 python 文件即排只读写入诊断
-      scheduleReadOnlyWriteDiagnostics(document, 'immediate');
-      // IDE-LINT-009:打开 python 文件即排角色错用诊断
-      scheduleRoleMisuseDiagnostics(document, 'immediate');
-      // IDE-LINT-010:打开 python 文件即排销毁后访问诊断
-      schedulePostDestroyDiagnostics(document, 'immediate');
-      // QA-001a:打开 python 文件即排实体脚本基类面诊断(类名一致性+基类合法性)
-      scheduleEntityScriptBaseClassDiagnostics(document, 'immediate');
-      // QA-001b:打开 python 文件即排 Proxy 会话语义两分歧臂诊断
-      scheduleProxySessionDiagnostics(document, 'immediate');
-      // KSEM-CELL-08:打开 python 文件即排 cellData 写入类型诊断
-      scheduleCellDataWriteDiagnostics(document, 'immediate');
-      // KSEM-STRUCT-04:打开 python 文件即排 FIXED_DICT 构造点诊断
-      scheduleFixedDictConstructDiagnostics(document, 'immediate');
-      // KSEM-STRUCT-05:打开 python 文件即排 def 属性标量赋值诊断
-      scheduleScalarAssignDiagnostics(document, 'immediate');
-      // KSEM-CELL-10:打开 python 文档即错键诊断(immediate)
-      scheduleCellDataWrongKeyDiagnostics(document, 'immediate');
-      // KSEM-CELL-12:打开 python 文档即回调入口访问诊断(immediate)
-      scheduleCellDataCallbackDiagnostics(document, 'immediate');
-      // KSEM-DATA-06:打开 python 文档即 spaceData 保护键写入诊断(immediate)
-      scheduleSpaceDataProtectedKeyDiagnostics(document, 'immediate');
-    }));
-    // RUST-149 批 2:文档终局状态摘除,close 与 workspace folder 移除共用——
-    // 逐族诊断+调度器、Rust 镜像 overlay/版本账、注解桶、schema 缓存,口径
-    // 与关闭一致(各面摘除后可由编辑/重开既有链重建,幂等安全)。
-    const teardownDocumentState = (document: vscode.TextDocument): void => {
-      releaseDocument(document);
-      diagnosticScheduler.releaseDocument(document);
-      // C-19:关闭文档同步摘除本规则的诊断与一致性调度器状态(随文档生命周期)
-      defMethodConsistencyDiagnostics.delete(document.uri);
-      defMethodConsistencyScheduler.releaseDocument(document);
-      // C-17:进程拓扑集合/调度器随文档生命周期(清单或 def 关闭即摘除)。
-      processTopologyDiagnostics.delete(document.uri);
-      processTopologyScheduler.releaseDocument(document);
-      // GEN-DEF-1e:user_type 契约诊断随文档生命周期(impl 文件关闭即摘除)。
-      userTypeContractDiagnostics.delete(document.uri);
-      userTypeContractScheduler.releaseDocument(document);
-      // GEN-DEF-1e ④:方向违规诊断随文档生命周期(关闭即摘除)。
-      propertyDirectionDiagnostics.delete(document.uri);
-      propertyDirectionScheduler.releaseDocument(document);
-      // IDE-LINT-007:只读写入诊断随文档生命周期(关闭即摘除)。
-      readOnlyWriteDiagnostics.delete(document.uri);
-      readOnlyWriteScheduler.releaseDocument(document);
-      // IDE-LINT-009:角色错用诊断随文档生命周期(关闭即摘除)。
-      roleMisuseDiagnostics.delete(document.uri);
-      roleMisuseScheduler.releaseDocument(document);
-      // IDE-LINT-010:销毁后访问诊断随文档生命周期(关闭即摘除)。
-      postDestroyDiagnostics.delete(document.uri);
-      postDestroyScheduler.releaseDocument(document);
-      // KSEM-CELL-08:cellData 写入类型诊断随文档生命周期(关闭即摘除)。
-      cellDataWriteDiagnostics.delete(document.uri);
-      cellDataWriteScheduler.releaseDocument(document);
-      // KSEM-CELL-10:cellData 错键诊断随文档生命周期(关闭即摘除)。
-      cellDataWrongKeyDiagnostics.delete(document.uri);
-      cellDataWrongKeyScheduler.releaseDocument(document);
-      // KSEM-CELL-12:回调入口访问诊断同生命周期。
-      cellDataCallbackDiagnostics.delete(document.uri);
-      cellDataCallbackScheduler.releaseDocument(document);
-      // KSEM-DATA-06:spaceData 保护键诊断随文档生命周期(关闭即摘除)。
-      spaceDataProtectedKeyDiagnostics.delete(document.uri);
-      spaceDataProtectedKeyScheduler.releaseDocument(document);
-      // KSEM-STRUCT-04:FIXED_DICT 构造点诊断随文档生命周期(关闭即摘除;与
-      // 同 close 面各族对齐,此前面板遗留已关文档的过期诊断)。
-      fixedDictConstructDiagnostics.delete(document.uri);
-      fixedDictConstructScheduler.releaseDocument(document);
-      // KSEM-STRUCT-05:def 属性标量赋值诊断随文档生命周期(关闭即摘除)。
-      scalarAssignDiagnostics.delete(document.uri);
-      scalarAssignScheduler.releaseDocument(document);
-      // E-4:撤 Rust 侧镜像 overlay 与版本账(连续开合不积累)
-      shadowReleaseCorpusDocument(document);
-      // IDE-HOV-011:弃当前文件注解桶(未保存修改随关闭消失,回磁盘口径)
-      if (isPythonDocument(document)) {
-        releaseDocumentReturnAnnotations(
-          getWorkspaceRootForDocument(document),
-          document.uri.toString()
-        );
-      }
-      // IDE-REV-011:schema 缓存热命中不再懒重读输入文件(失效在事件面)——
-      // 脏 def/types/alias 文档关闭 = document 域输入消失(磁盘内容与缓冲
-      // 未必一致),同步摘除消费过该文件的缓存条目
-      if (isDefDocument(document) || isTypeRegistryFile(document.uri.fsPath)) {
-        invalidateDatabaseSchemaCacheForFiles([document.uri.fsPath]);
-      }
-    };
-    const closeWatcher = vscode.workspace.onDidCloseTextDocument(document => {
-      teardownDocumentState(document);
-    });
-    context.subscriptions.push(closeWatcher);
-    // RUST-149 批 2:根移除扇出诊断终局化——VSCode 不随根移除关 tab,
-    // languageServices 同事件面已拆映射链(entityMapping/classIndex/共享
-    // 索引/documentStore 快照);仍开着的文档其已发布诊断与调度器状态是
-    // 过期语义(后续编辑重算时映射空=零产出,但滞留窗口内是误导),与
-    // close 同口径摘除。
-    const rootRemovalWatcher = vscode.workspace.onDidChangeWorkspaceFolders(event => {
-      for (const folder of event.removed) {
-        const rootPath = folder.uri.fsPath;
-        for (const document of vscode.workspace.textDocuments) {
-          const fsPath = document.uri.scheme === 'file' ? document.uri.fsPath : '';
-          if (fsPath === rootPath || fsPath.startsWith(rootPath + path.sep)) {
-            teardownDocumentState(document);
-          }
+  // Document lifecycle listeners register unconditionally (no-folder windows
+  // included): a single-file window still gets diagnostics on open/edit, and a
+  // folder added later gets the activation-time pass for its open documents
+  // (see rootRemovalWatcher below). Root-dependent work resolves the root per
+  // document and simply yields nothing when there is none.
+  // PR2 快照接入:文档开/改先喂 documentStore(内存优先,快照与缓冲区同版本);
+  // 关文档释放快照(内存不泄漏)。磁盘旧内容没有路径能进快照。
+  context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => {
+    updateDocumentSnapshot(document);
+    // E-1:语料镜像腿独立于诊断开关(不走 validateDocument 的提前返回)
+    shadowMirrorCorpusDocument(document);
+    // GEN-DEF-1e:打开 impl 文件即排 user_type 契约诊断(未打开时无诊断面)
+    scheduleUserTypeContractDiagnostics(document, 'immediate');
+    // GEN-DEF-1e ④:打开 python 文件即排方向违规诊断(属性面)
+    schedulePropertyDirectionDiagnostics(document, 'immediate');
+    // IDE-LINT-007:打开 python 文件即排只读写入诊断
+    scheduleReadOnlyWriteDiagnostics(document, 'immediate');
+    // IDE-LINT-009:打开 python 文件即排角色错用诊断
+    scheduleRoleMisuseDiagnostics(document, 'immediate');
+    // IDE-LINT-010:打开 python 文件即排销毁后访问诊断
+    schedulePostDestroyDiagnostics(document, 'immediate');
+    // QA-001a:打开 python 文件即排实体脚本基类面诊断(类名一致性+基类合法性)
+    scheduleEntityScriptBaseClassDiagnostics(document, 'immediate');
+    // QA-001b:打开 python 文件即排 Proxy 会话语义两分歧臂诊断
+    scheduleProxySessionDiagnostics(document, 'immediate');
+    // KSEM-CELL-08:打开 python 文件即排 cellData 写入类型诊断
+    scheduleCellDataWriteDiagnostics(document, 'immediate');
+    // KSEM-STRUCT-04:打开 python 文件即排 FIXED_DICT 构造点诊断
+    scheduleFixedDictConstructDiagnostics(document, 'immediate');
+    // KSEM-STRUCT-05:打开 python 文件即排 def 属性标量赋值诊断
+    scheduleScalarAssignDiagnostics(document, 'immediate');
+    // KSEM-CELL-10:打开 python 文档即错键诊断(immediate)
+    scheduleCellDataWrongKeyDiagnostics(document, 'immediate');
+    // KSEM-CELL-12:打开 python 文档即回调入口访问诊断(immediate)
+    scheduleCellDataCallbackDiagnostics(document, 'immediate');
+    // KSEM-DATA-06:打开 python 文档即 spaceData 保护键写入诊断(immediate)
+    scheduleSpaceDataProtectedKeyDiagnostics(document, 'immediate');
+  }));
+  // RUST-149 批 2:文档终局状态摘除,close 与 workspace folder 移除共用——
+  // 逐族诊断+调度器、Rust 镜像 overlay/版本账、注解桶、schema 缓存,口径
+  // 与关闭一致(各面摘除后可由编辑/重开既有链重建,幂等安全)。
+  const teardownDocumentState = (document: vscode.TextDocument): void => {
+    releaseDocument(document);
+    diagnosticScheduler.releaseDocument(document);
+    // C-19:关闭文档同步摘除本规则的诊断与一致性调度器状态(随文档生命周期)
+    defMethodConsistencyDiagnostics.delete(document.uri);
+    defMethodConsistencyScheduler.releaseDocument(document);
+    // C-17:进程拓扑集合/调度器随文档生命周期(清单或 def 关闭即摘除)。
+    processTopologyDiagnostics.delete(document.uri);
+    processTopologyScheduler.releaseDocument(document);
+    // GEN-DEF-1e:user_type 契约诊断随文档生命周期(impl 文件关闭即摘除)。
+    userTypeContractDiagnostics.delete(document.uri);
+    userTypeContractScheduler.releaseDocument(document);
+    // GEN-DEF-1e ④:方向违规诊断随文档生命周期(关闭即摘除)。
+    propertyDirectionDiagnostics.delete(document.uri);
+    propertyDirectionScheduler.releaseDocument(document);
+    // IDE-LINT-007:只读写入诊断随文档生命周期(关闭即摘除)。
+    readOnlyWriteDiagnostics.delete(document.uri);
+    readOnlyWriteScheduler.releaseDocument(document);
+    // IDE-LINT-009:角色错用诊断随文档生命周期(关闭即摘除)。
+    roleMisuseDiagnostics.delete(document.uri);
+    roleMisuseScheduler.releaseDocument(document);
+    // IDE-LINT-010:销毁后访问诊断随文档生命周期(关闭即摘除)。
+    postDestroyDiagnostics.delete(document.uri);
+    postDestroyScheduler.releaseDocument(document);
+    // KSEM-CELL-08:cellData 写入类型诊断随文档生命周期(关闭即摘除)。
+    cellDataWriteDiagnostics.delete(document.uri);
+    cellDataWriteScheduler.releaseDocument(document);
+    // KSEM-CELL-10:cellData 错键诊断随文档生命周期(关闭即摘除)。
+    cellDataWrongKeyDiagnostics.delete(document.uri);
+    cellDataWrongKeyScheduler.releaseDocument(document);
+    // KSEM-CELL-12:回调入口访问诊断同生命周期。
+    cellDataCallbackDiagnostics.delete(document.uri);
+    cellDataCallbackScheduler.releaseDocument(document);
+    // KSEM-DATA-06:spaceData 保护键诊断随文档生命周期(关闭即摘除)。
+    spaceDataProtectedKeyDiagnostics.delete(document.uri);
+    spaceDataProtectedKeyScheduler.releaseDocument(document);
+    // KSEM-STRUCT-04:FIXED_DICT 构造点诊断随文档生命周期(关闭即摘除;与
+    // 同 close 面各族对齐,此前面板遗留已关文档的过期诊断)。
+    fixedDictConstructDiagnostics.delete(document.uri);
+    fixedDictConstructScheduler.releaseDocument(document);
+    // KSEM-STRUCT-05:def 属性标量赋值诊断随文档生命周期(关闭即摘除)。
+    scalarAssignDiagnostics.delete(document.uri);
+    scalarAssignScheduler.releaseDocument(document);
+    // E-4:撤 Rust 侧镜像 overlay 与版本账(连续开合不积累)
+    shadowReleaseCorpusDocument(document);
+    // IDE-HOV-011:弃当前文件注解桶(未保存修改随关闭消失,回磁盘口径)
+    if (isPythonDocument(document)) {
+      releaseDocumentReturnAnnotations(
+        getWorkspaceRootForDocument(document),
+        document.uri.toString()
+      );
+    }
+    // IDE-REV-011:schema 缓存热命中不再懒重读输入文件(失效在事件面)——
+    // 脏 def/types/alias 文档关闭 = document 域输入消失(磁盘内容与缓冲
+    // 未必一致),同步摘除消费过该文件的缓存条目
+    if (isDefDocument(document) || isTypeRegistryFile(document.uri.fsPath)) {
+      invalidateDatabaseSchemaCacheForFiles([document.uri.fsPath]);
+    }
+  };
+  const closeWatcher = vscode.workspace.onDidCloseTextDocument(document => {
+    teardownDocumentState(document);
+  });
+  context.subscriptions.push(closeWatcher);
+  // 开档即发布(立即通道:开档/激活期/根后加同一入口,三处同构不散拷)
+  const runOpenDocumentDiagnostics = (document: vscode.TextDocument): void => {
+    if (isDefDocument(document)) {
+      scheduleDefDiagnostics(document, 'immediate');
+      scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
+      // C-17:def 打开 → 拓扑校验(该 def 是全局输入之一)。
+      scheduleProcessTopologyDiagnostics(document, 'immediate');
+    } else if (isEntitiesXmlDocument(document)) {
+      scheduleEntitiesDiagnostics(document, 'immediate');
+      scheduleProcessTopologyDiagnostics(document, 'immediate');
+    } else if (isTypesXmlDocument(document)) {
+      // RUST-177:打开 types.xml 即发布结构完整性诊断(立即通道)
+      scheduleTypesDiagnostics(document, 'immediate');
+    } else if (isAliasXmlDocument(document)) {
+      // KODE-SYN-003:打开 alias.xml 即发布结构完整性诊断(立即通道)
+      scheduleAliasDiagnostics(document, 'immediate');
+    } else if (isProcessTopologyManifestDocument(document)) {
+      // C-17:清单打开 → 全量重排(拓扑是全局输入)。
+      scheduleProcessTopologyDiagnostics(document, 'immediate');
+    } else if (isPythonDocument(document)) {
+      scheduleReceiverNoneDiagnostics(document, 'immediate');
+      scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
+    } else if (isStartupScriptDocument(document)) {
+      // KBEXP-1:开启动脚本档即发布启动参数诊断(立即通道)。
+      scheduleStartupScriptDiagnostics(document, 'immediate');
+    }
+    // 批159:开 Python 档即预热实体 def 定向首解析,首次 hover/CodeLens/
+    // 签名帮助不再吃冷启动等待(失败静默,预热是优化不是功能)。
+    prewarmKbengineIndex(entityMappingManager, document);
+  };
+  // RUST-149 批 2:根移除扇出诊断终局化——VSCode 不随根移除关 tab,
+  // languageServices 同事件面已拆映射链(entityMapping/classIndex/共享
+  // 索引/documentStore 快照);仍开着的文档其已发布诊断与调度器状态是
+  // 过期语义(后续编辑重算时映射空=零产出,但滞留窗口内是误导),与
+  // close 同口径摘除。
+  const rootRemovalWatcher = vscode.workspace.onDidChangeWorkspaceFolders(event => {
+    for (const folder of event.removed) {
+      const rootPath = folder.uri.fsPath;
+      for (const document of vscode.workspace.textDocuments) {
+        const fsPath = document.uri.scheme === 'file' ? document.uri.fsPath : '';
+        if (fsPath === rootPath || fsPath.startsWith(rootPath + path.sep)) {
+          teardownDocumentState(document);
         }
       }
-    });
-    context.subscriptions.push(rootRemovalWatcher);
-    const watcher = vscode.workspace.onDidChangeTextDocument(event => {
-      updateDocumentSnapshot(event.document);
-      shadowMirrorCorpusDocument(event.document);
-      // IDE-HOV-011:未保存的返回注解变化按文档版本进入该文件桶。
-      // 2026-10-28 审核整改:整文件注解提取移出编辑同步路径(同文件合并到
-      // 最新版本,宏任务冲刷时让出式异步提取,不再在编辑事件里同步 120ms)。
-      if (isPythonDocument(event.document)) {
-        queueDocumentReturnAnnotations(getWorkspaceRootForDocument(event.document), {
-          fileKey: event.document.uri.toString(),
-          version: event.document.version,
-          source: () => event.document.getText()
-        });
+    }
+    // A folder added after activation (empty window -> Add Folder to Workspace):
+    // its already-open documents never fired onDidOpen under a root, so they
+    // get the same activation-time pass (mirror + immediate diagnostics).
+    for (const folder of event.added) {
+      const rootPath = folder.uri.fsPath;
+      for (const document of vscode.workspace.textDocuments) {
+        const fsPath = document.uri.scheme === 'file' ? document.uri.fsPath : '';
+        if (fsPath === rootPath || fsPath.startsWith(rootPath + path.sep)) {
+          shadowMirrorCorpusDocument(document);
+          runOpenDocumentDiagnostics(document);
+        }
       }
-      // PR6 A6-1:连续编辑走排队通道——同 URI 只保留最新版本任务,旧版本
-      // 任务出队合并(coalescedStale),宏任务边界冲刷时发布前复核版本令牌,
-      // 过期结果绝不落 collection。首次发布语义不变(计算面仍是同步
-      // validateDocument/validateEntitiesXmlDocument,仅发布时点推迟一拍)。
+    }
+  });
+  context.subscriptions.push(rootRemovalWatcher);
+  const watcher = vscode.workspace.onDidChangeTextDocument(event => {
+    updateDocumentSnapshot(event.document);
+    shadowMirrorCorpusDocument(event.document);
+    // IDE-HOV-011:未保存的返回注解变化按文档版本进入该文件桶。
+    // 2026-10-28 审核整改:整文件注解提取移出编辑同步路径(同文件合并到
+    // 最新版本,宏任务冲刷时让出式异步提取,不再在编辑事件里同步 120ms)。
+    if (isPythonDocument(event.document)) {
+      queueDocumentReturnAnnotations(getWorkspaceRootForDocument(event.document), {
+        fileKey: event.document.uri.toString(),
+        version: event.document.version,
+        source: () => event.document.getText()
+      });
+    }
+    // PR6 A6-1:连续编辑走排队通道——同 URI 只保留最新版本任务,旧版本
+    // 任务出队合并(coalescedStale),宏任务边界冲刷时发布前复核版本令牌,
+    // 过期结果绝不落 collection。首次发布语义不变(计算面仍是同步
+    // validateDocument/validateEntitiesXmlDocument,仅发布时点推迟一拍)。
+    if (isDefDocument(event.document)) {
+      scheduleDefDiagnostics(event.document, 'queued');
+      scheduleDefMethodConsistencyDiagnostics(event.document, 'queued');
+      // C-17:def 变更 → 拓扑校验(该 def 是全局输入之一)。
+      scheduleProcessTopologyDiagnostics(event.document, 'queued');
+      // KSEM-CELL-15:def 缓冲变更(含未保存编辑)→ 重排同根实体脚本的
+      // cellData 三诊断(键宇宙输入变了,已发布诊断随之刷新)。
+      retriggerCellDataDiagnosticsForDefChange(event.document);
+    } else if (isEntitiesXmlDocument(event.document)) {
+      scheduleEntitiesDiagnostics(event.document, 'queued');
+      // C-17:entities.xml 变更 → 拓扑校验(实体注册信息是输入)。
+      scheduleProcessTopologyDiagnostics(event.document, 'queued');
+    } else if (isTypesXmlDocument(event.document)) {
+      // RUST-177:types.xml 结构完整性诊断(装载序敏/ARRAY/FIXED_DICT 面)
+      scheduleTypesDiagnostics(event.document, 'queued');
+    } else if (isAliasXmlDocument(event.document)) {
+      // KODE-SYN-003:alias.xml 结构完整性诊断(types.xml 预载语境)
+      scheduleAliasDiagnostics(event.document, 'queued');
+    } else if (isProcessTopologyManifestDocument(event.document)) {
+      // C-17:清单变更 → 拓扑校验(全量重排,拓扑是全局输入)。
+      scheduleProcessTopologyDiagnostics(event.document, 'queued');
+    } else if (isPythonDocument(event.document)) {
+      scheduleReceiverNoneDiagnostics(event.document, 'queued');
+      // C-19:Python 改动联动两路——反向诊断(Python 有 def 无)与正向重算
+      // (属主 def 文档的缺实现,手动补实现即消除;索引不可用静默跳过)
+      scheduleDefMethodConsistencyDiagnostics(event.document, 'queued');
+      // GEN-DEF-1e:impl 文件改动 → 重排本文件的 user_type 契约诊断
+      // (缺方法即补即消,无需等 types.xml 变更)。
+      scheduleUserTypeContractDiagnostics(event.document, 'queued');
+      // GEN-DEF-1e ④:python 改动 → 重排本文件的方向违规诊断(属性面)
+      schedulePropertyDirectionDiagnostics(event.document, 'queued');
+      // IDE-LINT-007:python 改动 → 重排本文件的只读写入诊断
+      scheduleReadOnlyWriteDiagnostics(event.document, 'queued');
+      // IDE-LINT-009:python 改动 → 重排本文件的角色错用诊断
+      scheduleRoleMisuseDiagnostics(event.document, 'queued');
+      // IDE-LINT-010:python 改动 → 重排本文件的销毁后访问诊断
+      schedulePostDestroyDiagnostics(event.document, 'queued');
+      // QA-001a:python 改动 → 重排本文件的实体脚本基类面诊断
+      scheduleEntityScriptBaseClassDiagnostics(event.document, 'queued');
+      // QA-001b:python 改动 → 重排本文件的 Proxy 会话语义诊断
+      scheduleProxySessionDiagnostics(event.document, 'queued');
+      // KSEM-CELL-08:python 改动 → 重排本文件的 cellData 写入类型诊断
+      scheduleCellDataWriteDiagnostics(event.document, 'queued');
+      // KSEM-STRUCT-04:python 改动 → 重排本文件的 FIXED_DICT 构造点诊断
+      scheduleFixedDictConstructDiagnostics(event.document, 'queued');
+      // KSEM-STRUCT-05:python 改动 → 重排本文件的 def 属性标量赋值诊断
+      scheduleScalarAssignDiagnostics(event.document, 'queued');
+      // KSEM-CELL-10:编辑排队重算(queued)
+      scheduleCellDataWrongKeyDiagnostics(event.document, 'queued');
+      // KSEM-CELL-12:编辑排队重算(queued)
+      scheduleCellDataCallbackDiagnostics(event.document, 'queued');
+      // KSEM-DATA-06:python 改动 → 重排本文件的 spaceData 保护键诊断
+      scheduleSpaceDataProtectedKeyDiagnostics(event.document, 'queued');
+      const owningDefFile = entityMappingManager.getDefFileForPythonFile(
+        event.document.uri.fsPath
+      );
+      if (owningDefFile) {
+        const owningDefDoc = vscode.workspace.textDocuments.find(
+          candidate => candidate.uri.fsPath === owningDefFile
+        );
+        if (owningDefDoc && isDefDocument(owningDefDoc)) {
+          scheduleDefMethodConsistencyDiagnostics(owningDefDoc, 'queued');
+        }
+      }
+    } else if (isTypeRegistryFile(event.document.uri.fsPath)) {
+      // GEN-DEF-1e:types.xml/alias.xml 变更 = user_type 契约输入变,
+      // 重排全部已打开 impl 文件的契约诊断。
+      rescheduleUserTypeContractForRegistryChange();
+      // KSEM-STRUCT-04:types.xml 字段集变 → FD 构造点诊断重排
+      rescheduleFixedDictConstructForRegistryChange();
+      // KSEM-STRUCT-05:types.xml 注册表变 → 标量赋值诊断重排
+      rescheduleScalarAssignForRegistryChange();
+      // RUST-177:types.xml 注册表变 → def 属性 Persistent×ENTITYCALL 面
+      // 重排(别名链末端解析输入变,全部已打开 def 文档)
+      rescheduleDefForTypesRegistryChange();
+    } else if (isStartupScriptDocument(event.document)) {
+      // KBEXP-1:启动脚本改动 → 重排本文件启动参数诊断(行级纯文本扫描)。
+      scheduleStartupScriptDiagnostics(event.document, 'queued');
+    }
+    // IDE-REV-011:schema 缓存热命中不再懒重读输入文件(失效在事件面)——
+    // 脏 def/types/alias 文档编辑同步摘除消费条目(磁盘域变更已由
+    // entityMapping watcher 覆盖,这里补 document 域)
+    if ((event.contentChanges?.length ?? 0) > 0) {
+      const editedFsPath = event.document.uri.fsPath;
       if (isDefDocument(event.document)) {
-        scheduleDefDiagnostics(event.document, 'queued');
-        scheduleDefMethodConsistencyDiagnostics(event.document, 'queued');
-        // C-17:def 变更 → 拓扑校验(该 def 是全局输入之一)。
-        scheduleProcessTopologyDiagnostics(event.document, 'queued');
-        // KSEM-CELL-15:def 缓冲变更(含未保存编辑)→ 重排同根实体脚本的
-        // cellData 三诊断(键宇宙输入变了,已发布诊断随之刷新)。
-        retriggerCellDataDiagnosticsForDefChange(event.document);
-      } else if (isEntitiesXmlDocument(event.document)) {
-        scheduleEntitiesDiagnostics(event.document, 'queued');
-        // C-17:entities.xml 变更 → 拓扑校验(实体注册信息是输入)。
-        scheduleProcessTopologyDiagnostics(event.document, 'queued');
-      } else if (isTypesXmlDocument(event.document)) {
-        // RUST-177:types.xml 结构完整性诊断(装载序敏/ARRAY/FIXED_DICT 面)
-        scheduleTypesDiagnostics(event.document, 'queued');
-      } else if (isAliasXmlDocument(event.document)) {
-        // KODE-SYN-003:alias.xml 结构完整性诊断(types.xml 预载语境)
-        scheduleAliasDiagnostics(event.document, 'queued');
-      } else if (isProcessTopologyManifestDocument(event.document)) {
-        // C-17:清单变更 → 拓扑校验(全量重排,拓扑是全局输入)。
-        scheduleProcessTopologyDiagnostics(event.document, 'queued');
-      } else if (isPythonDocument(event.document)) {
-        scheduleReceiverNoneDiagnostics(event.document, 'queued');
-        // C-19:Python 改动联动两路——反向诊断(Python 有 def 无)与正向重算
-        // (属主 def 文档的缺实现,手动补实现即消除;索引不可用静默跳过)
-        scheduleDefMethodConsistencyDiagnostics(event.document, 'queued');
-        // GEN-DEF-1e:impl 文件改动 → 重排本文件的 user_type 契约诊断
-        // (缺方法即补即消,无需等 types.xml 变更)。
-        scheduleUserTypeContractDiagnostics(event.document, 'queued');
-        // GEN-DEF-1e ④:python 改动 → 重排本文件的方向违规诊断(属性面)
-        schedulePropertyDirectionDiagnostics(event.document, 'queued');
-        // IDE-LINT-007:python 改动 → 重排本文件的只读写入诊断
-        scheduleReadOnlyWriteDiagnostics(event.document, 'queued');
-        // IDE-LINT-009:python 改动 → 重排本文件的角色错用诊断
-        scheduleRoleMisuseDiagnostics(event.document, 'queued');
-        // IDE-LINT-010:python 改动 → 重排本文件的销毁后访问诊断
-        schedulePostDestroyDiagnostics(event.document, 'queued');
-        // QA-001a:python 改动 → 重排本文件的实体脚本基类面诊断
-        scheduleEntityScriptBaseClassDiagnostics(event.document, 'queued');
-        // QA-001b:python 改动 → 重排本文件的 Proxy 会话语义诊断
-        scheduleProxySessionDiagnostics(event.document, 'queued');
-        // KSEM-CELL-08:python 改动 → 重排本文件的 cellData 写入类型诊断
-        scheduleCellDataWriteDiagnostics(event.document, 'queued');
-        // KSEM-STRUCT-04:python 改动 → 重排本文件的 FIXED_DICT 构造点诊断
-        scheduleFixedDictConstructDiagnostics(event.document, 'queued');
-        // KSEM-STRUCT-05:python 改动 → 重排本文件的 def 属性标量赋值诊断
-        scheduleScalarAssignDiagnostics(event.document, 'queued');
-        // KSEM-CELL-10:编辑排队重算(queued)
-        scheduleCellDataWrongKeyDiagnostics(event.document, 'queued');
-        // KSEM-CELL-12:编辑排队重算(queued)
-        scheduleCellDataCallbackDiagnostics(event.document, 'queued');
-        // KSEM-DATA-06:python 改动 → 重排本文件的 spaceData 保护键诊断
-        scheduleSpaceDataProtectedKeyDiagnostics(event.document, 'queued');
-        const owningDefFile = entityMappingManager.getDefFileForPythonFile(
-          event.document.uri.fsPath
+        invalidateDatabaseSchemaCacheForFiles([editedFsPath]);
+      } else if (isTypeRegistryFile(editedFsPath)) {
+        invalidateDatabaseSchemaCacheForTypeRegistry(editedFsPath);
+      }
+    }
+    if (diagnosticFlushTimer === undefined) {
+      diagnosticFlushTimer = setTimeout(() => {
+        diagnosticFlushTimer = undefined;
+        // IDE-DIA-006:flush 单轮时间片化(重批量让出宿主续批),不 await——
+        // 编辑事件面不等诊断收尾,发布节拍与版本守卫全在调度器内
+        void diagnosticScheduler.flushQueued();
+        // C-19 一致性管线独立调度器,同节拍冲刷(守卫语义同上)
+        void defMethodConsistencyScheduler.flushQueued();
+        // GEN-DEF-1e:user_type 契约调度器同节拍冲刷(守卫语义同上)
+        void userTypeContractScheduler.flushQueued();
+        // GEN-DEF-1e ④:方向违规调度器同节拍冲刷(守卫语义同上)
+        void propertyDirectionScheduler.flushQueued();
+        // IDE-LINT-007:只读写入调度器同节拍冲刷(守卫语义同上)
+        void readOnlyWriteScheduler.flushQueued();
+        // IDE-LINT-009:角色错用调度器同节拍冲刷(守卫语义同上)
+        void roleMisuseScheduler.flushQueued();
+        // IDE-LINT-010:销毁后访问调度器同节拍冲刷(守卫语义同上)
+        void postDestroyScheduler.flushQueued();
+        // KODE-AUD-001:进程拓扑诊断调度器同节拍冲刷——此前编辑事件面只
+        // requestQueued 不冲刷,queued 任务滞留不发布致编辑期诊断不更新
+        void processTopologyScheduler.flushQueued();
+        // KSEM-CELL-15:cellData 三调度器同节拍冲刷——python 编辑重排与
+        // def 变更重排都只 requestQueued,滞留不发布致编辑期/def 变更期
+        // 三诊断(写入类型/错键/回调入口)不刷新(同 AUD-001 形)。
+        void cellDataWriteScheduler.flushQueued();
+        void cellDataWrongKeyScheduler.flushQueued();
+        void cellDataCallbackScheduler.flushQueued();
+        // KSEM-STRUCT-04:FD 构造点调度器同节拍冲刷——python 编辑重排与
+        // def/types.xml 变更重排都只 requestQueued,滞留不发布致编辑期
+        // 构造点诊断不刷新(同 CELL-15/AUD-001 形)。
+        void fixedDictConstructScheduler.flushQueued();
+        // KSEM-STRUCT-05:标量赋值调度器同节拍冲刷(同 CELL-15/AUD-001 形)
+        void scalarAssignScheduler.flushQueued();
+      }, 0);
+    }
+    // Python 类索引输入纪律(INDEX-DISCIPLINE-001 ②只认落盘):编辑事件
+    // 只登记文档身份(供查询面按需解析识别缓冲),零重索引——重索引统一
+    // 保存/外部写盘面(合并器在 languageServices);层2 关闭时索引不参与
+    // 跳转,登记纯属后台空转,一并跳过。
+    if (isPythonMroJumpEnabled() && event.document.languageId === 'python' &&
+        (event.contentChanges?.length ?? 0) > 0) {
+      void pythonClassIndex.onDocumentChanged(event.document);
+    }
+  });
+  context.subscriptions.push(watcher);
+  // IDE-HOV-012:保存只替换该文件注解桶(取文档文本纯内存换桶,不重读其他文件)
+  const annotationSaveWatcher = vscode.workspace.onDidSaveTextDocument(document => {
+    if (isPythonDocument(document)) {
+      applySavedFileAnnotations(
+        getWorkspaceRootForDocument(document),
+        document.fileName,
+        document.getText()
+      );
+    }
+  });
+  context.subscriptions.push(annotationSaveWatcher);
+  // IDE-HOV-014:删除文件移除该文件注解桶(纯内存弃桶+重合并,零文件读取)
+  const annotationDeleteWatcher = vscode.workspace.onDidDeleteFiles(event => {
+    for (const uri of event.files) {
+      if (uri.fsPath.endsWith('.py')) {
+        removeSavedFileAnnotations(getWorkspaceRootForDocument({ fileName: uri.fsPath }), uri.fsPath);
+      }
+    }
+  });
+  context.subscriptions.push(annotationDeleteWatcher);
+  // IDE-HOV-015:重命名迁移注解来源(旧键原位换新键;.py 改非 .py 视为移除)
+  const annotationRenameWatcher = vscode.workspace.onDidRenameFiles(event => {
+    for (const { oldUri, newUri } of event.files) {
+      const wasPython = oldUri.fsPath.endsWith('.py');
+      if (!wasPython) { continue; }
+      if (newUri.fsPath.endsWith('.py')) {
+        renameSavedFileAnnotations(
+          getWorkspaceRootForDocument({ fileName: oldUri.fsPath }),
+          oldUri.fsPath,
+          newUri.fsPath
         );
-        if (owningDefFile) {
-          const owningDefDoc = vscode.workspace.textDocuments.find(
-            candidate => candidate.uri.fsPath === owningDefFile
-          );
-          if (owningDefDoc && isDefDocument(owningDefDoc)) {
-            scheduleDefMethodConsistencyDiagnostics(owningDefDoc, 'queued');
-          }
-        }
-      } else if (isTypeRegistryFile(event.document.uri.fsPath)) {
-        // GEN-DEF-1e:types.xml/alias.xml 变更 = user_type 契约输入变,
-        // 重排全部已打开 impl 文件的契约诊断。
-        rescheduleUserTypeContractForRegistryChange();
-        // KSEM-STRUCT-04:types.xml 字段集变 → FD 构造点诊断重排
-        rescheduleFixedDictConstructForRegistryChange();
-        // KSEM-STRUCT-05:types.xml 注册表变 → 标量赋值诊断重排
-        rescheduleScalarAssignForRegistryChange();
-        // RUST-177:types.xml 注册表变 → def 属性 Persistent×ENTITYCALL 面
-        // 重排(别名链末端解析输入变,全部已打开 def 文档)
-        rescheduleDefForTypesRegistryChange();
-      } else if (isStartupScriptDocument(event.document)) {
-        // KBEXP-1:启动脚本改动 → 重排本文件启动参数诊断(行级纯文本扫描)。
-        scheduleStartupScriptDiagnostics(event.document, 'queued');
+      } else {
+        removeSavedFileAnnotations(getWorkspaceRootForDocument({ fileName: oldUri.fsPath }), oldUri.fsPath);
       }
-      // IDE-REV-011:schema 缓存热命中不再懒重读输入文件(失效在事件面)——
-      // 脏 def/types/alias 文档编辑同步摘除消费条目(磁盘域变更已由
-      // entityMapping watcher 覆盖,这里补 document 域)
-      if ((event.contentChanges?.length ?? 0) > 0) {
-        const editedFsPath = event.document.uri.fsPath;
-        if (isDefDocument(event.document)) {
-          invalidateDatabaseSchemaCacheForFiles([editedFsPath]);
-        } else if (isTypeRegistryFile(editedFsPath)) {
-          invalidateDatabaseSchemaCacheForTypeRegistry(editedFsPath);
-        }
-      }
-      if (diagnosticFlushTimer === undefined) {
-        diagnosticFlushTimer = setTimeout(() => {
-          diagnosticFlushTimer = undefined;
-          // IDE-DIA-006:flush 单轮时间片化(重批量让出宿主续批),不 await——
-          // 编辑事件面不等诊断收尾,发布节拍与版本守卫全在调度器内
-          void diagnosticScheduler.flushQueued();
-          // C-19 一致性管线独立调度器,同节拍冲刷(守卫语义同上)
-          void defMethodConsistencyScheduler.flushQueued();
-          // GEN-DEF-1e:user_type 契约调度器同节拍冲刷(守卫语义同上)
-          void userTypeContractScheduler.flushQueued();
-          // GEN-DEF-1e ④:方向违规调度器同节拍冲刷(守卫语义同上)
-          void propertyDirectionScheduler.flushQueued();
-          // IDE-LINT-007:只读写入调度器同节拍冲刷(守卫语义同上)
-          void readOnlyWriteScheduler.flushQueued();
-          // IDE-LINT-009:角色错用调度器同节拍冲刷(守卫语义同上)
-          void roleMisuseScheduler.flushQueued();
-          // IDE-LINT-010:销毁后访问调度器同节拍冲刷(守卫语义同上)
-          void postDestroyScheduler.flushQueued();
-          // KODE-AUD-001:进程拓扑诊断调度器同节拍冲刷——此前编辑事件面只
-          // requestQueued 不冲刷,queued 任务滞留不发布致编辑期诊断不更新
-          void processTopologyScheduler.flushQueued();
-          // KSEM-CELL-15:cellData 三调度器同节拍冲刷——python 编辑重排与
-          // def 变更重排都只 requestQueued,滞留不发布致编辑期/def 变更期
-          // 三诊断(写入类型/错键/回调入口)不刷新(同 AUD-001 形)。
-          void cellDataWriteScheduler.flushQueued();
-          void cellDataWrongKeyScheduler.flushQueued();
-          void cellDataCallbackScheduler.flushQueued();
-          // KSEM-STRUCT-04:FD 构造点调度器同节拍冲刷——python 编辑重排与
-          // def/types.xml 变更重排都只 requestQueued,滞留不发布致编辑期
-          // 构造点诊断不刷新(同 CELL-15/AUD-001 形)。
-          void fixedDictConstructScheduler.flushQueued();
-          // KSEM-STRUCT-05:标量赋值调度器同节拍冲刷(同 CELL-15/AUD-001 形)
-          void scalarAssignScheduler.flushQueued();
-        }, 0);
-      }
-      // Python 类索引输入纪律(INDEX-DISCIPLINE-001 ②只认落盘):编辑事件
-      // 只登记文档身份(供查询面按需解析识别缓冲),零重索引——重索引统一
-      // 保存/外部写盘面(合并器在 languageServices);层2 关闭时索引不参与
-      // 跳转,登记纯属后台空转,一并跳过。
-      if (isPythonMroJumpEnabled() && event.document.languageId === 'python' &&
-          (event.contentChanges?.length ?? 0) > 0) {
-        void pythonClassIndex.onDocumentChanged(event.document);
-      }
-    });
-    context.subscriptions.push(watcher);
-    // IDE-HOV-012:保存只替换该文件注解桶(取文档文本纯内存换桶,不重读其他文件)
-    const annotationSaveWatcher = vscode.workspace.onDidSaveTextDocument(document => {
-      if (isPythonDocument(document)) {
-        applySavedFileAnnotations(
-          getWorkspaceRootForDocument(document),
-          document.fileName,
-          document.getText()
-        );
-      }
-    });
-    context.subscriptions.push(annotationSaveWatcher);
-    // IDE-HOV-014:删除文件移除该文件注解桶(纯内存弃桶+重合并,零文件读取)
-    const annotationDeleteWatcher = vscode.workspace.onDidDeleteFiles(event => {
-      for (const uri of event.files) {
-        if (uri.fsPath.endsWith('.py')) {
-          removeSavedFileAnnotations(getWorkspaceRootForDocument({ fileName: uri.fsPath }), uri.fsPath);
-        }
-      }
-    });
-    context.subscriptions.push(annotationDeleteWatcher);
-    // IDE-HOV-015:重命名迁移注解来源(旧键原位换新键;.py 改非 .py 视为移除)
-    const annotationRenameWatcher = vscode.workspace.onDidRenameFiles(event => {
-      for (const { oldUri, newUri } of event.files) {
-        const wasPython = oldUri.fsPath.endsWith('.py');
-        if (!wasPython) { continue; }
-        if (newUri.fsPath.endsWith('.py')) {
-          renameSavedFileAnnotations(
-            getWorkspaceRootForDocument({ fileName: oldUri.fsPath }),
-            oldUri.fsPath,
-            newUri.fsPath
-          );
-        } else {
-          removeSavedFileAnnotations(getWorkspaceRootForDocument({ fileName: oldUri.fsPath }), oldUri.fsPath);
-        }
-      }
-    });
-    context.subscriptions.push(annotationRenameWatcher);
+    }
+  });
+  context.subscriptions.push(annotationRenameWatcher);
 
-    // 初始检查所有 .def 文件(立即通道:开档/激活期发布保持同步时点)
-    const openWatcher = vscode.workspace.onDidOpenTextDocument(document => {
-      if (isDefDocument(document)) {
-        scheduleDefDiagnostics(document, 'immediate');
-        scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
-        // C-17:def 打开 → 拓扑校验(该 def 是全局输入之一)。
-        scheduleProcessTopologyDiagnostics(document, 'immediate');
-      } else if (isEntitiesXmlDocument(document)) {
-        scheduleEntitiesDiagnostics(document, 'immediate');
-        scheduleProcessTopologyDiagnostics(document, 'immediate');
-      } else if (isTypesXmlDocument(document)) {
-        // RUST-177:打开 types.xml 即发布结构完整性诊断(立即通道)
-        scheduleTypesDiagnostics(document, 'immediate');
-      } else if (isAliasXmlDocument(document)) {
-        // KODE-SYN-003:打开 alias.xml 即发布结构完整性诊断(立即通道)
-        scheduleAliasDiagnostics(document, 'immediate');
-      } else if (isProcessTopologyManifestDocument(document)) {
-        // C-17:清单打开 → 全量重排(拓扑是全局输入)。
-        scheduleProcessTopologyDiagnostics(document, 'immediate');
-      } else if (isPythonDocument(document)) {
-        scheduleReceiverNoneDiagnostics(document, 'immediate');
-        scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
-      } else if (isStartupScriptDocument(document)) {
-        // KBEXP-1:开启动脚本档即发布启动参数诊断(立即通道)。
-        scheduleStartupScriptDiagnostics(document, 'immediate');
-      }
-      // 批159:开 Python 档即预热实体 def 定向首解析,首次 hover/CodeLens/
-      // 签名帮助不再吃冷启动等待(失败静默,预热是优化不是功能)。
-      prewarmKbengineIndex(entityMappingManager, document);
-    });
-    context.subscriptions.push(openWatcher);
+  // 初始检查所有 .def 文件(立即通道:开档/激活期发布保持同步时点)
+  const openWatcher = vscode.workspace.onDidOpenTextDocument(runOpenDocumentDiagnostics);
+  context.subscriptions.push(openWatcher);
 
-    vscode.workspace.textDocuments.forEach(document => {
-      shadowMirrorCorpusDocument(document);
-      if (isDefDocument(document)) {
-        scheduleDefDiagnostics(document, 'immediate');
-        scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
-        scheduleProcessTopologyDiagnostics(document, 'immediate');
-      } else if (isEntitiesXmlDocument(document)) {
-        scheduleEntitiesDiagnostics(document, 'immediate');
-        scheduleProcessTopologyDiagnostics(document, 'immediate');
-      } else if (isTypesXmlDocument(document)) {
-        // RUST-177:已开 types.xml 档(激活期补发)结构完整性诊断。
-        scheduleTypesDiagnostics(document, 'immediate');
-      } else if (isAliasXmlDocument(document)) {
-        // KODE-SYN-003:已开 alias.xml 档(激活期补发)结构完整性诊断。
-        scheduleAliasDiagnostics(document, 'immediate');
-      } else if (isProcessTopologyManifestDocument(document)) {
-        scheduleProcessTopologyDiagnostics(document, 'immediate');
-      } else if (isPythonDocument(document)) {
-        scheduleReceiverNoneDiagnostics(document, 'immediate');
-        scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
-      } else if (isStartupScriptDocument(document)) {
-        // KBEXP-1:已开启动脚本档(激活期补发)即发布启动参数诊断。
-        scheduleStartupScriptDiagnostics(document, 'immediate');
-      }
-    });
-  }
+  vscode.workspace.textDocuments.forEach(document => {
+    shadowMirrorCorpusDocument(document);
+    runOpenDocumentDiagnostics(document);
+  });
 
   const configWatcher = vscode.workspace.onDidChangeConfiguration(event => {
     if (!event.affectsConfiguration('kbengine')) {

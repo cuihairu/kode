@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { activate, deactivate } from '../src/extension';
 import { patternGlob } from './helpers/findPattern';
 import { isPythonMroJumpEnabled } from '../src/languageProviders';
@@ -1379,28 +1379,38 @@ describe('extension activate 装配', () => {
     }
   }, 30000);
 
-  it('无工作区时激活不注册文档事件监听', () => {
+  it('无工作区时激活仍注册文档事件监听(单文件窗口开档即出诊断)', async () => {
     // 真实 vscode 在未打开文件夹时 workspaceFolders === undefined——
-    // 空数组也是 truthy,置 [] 会误入"有工作区"分支,这里显式置 undefined
+    // 空数组也是 truthy,置 [] 会误入"有工作区"分支,这里显式置 undefined。
+    // ADVREV-14 整改前文档级监听整段包在 workspaceFolders 闸内:单文件
+    // 窗口零诊断。现在开档即走立即通道——以一致性集合的 set() 可观测
+    // (空结果也发布);细粒度用例见 extensionNoFolderLifecycle.test.ts
+    const previousFolders = workspace.workspaceFolders;
     workspace.workspaceFolders = undefined;
     const context = makeContext();
     activate(context);
-    const collection = languagesRegistry.diagnosticCollections[0].collection;
-
-    // 激活跳过 onDidChangeTextDocument/onDidOpenTextDocument 的注册:
-    // fire 后不产生任何诊断
-    const doc = makeTextDocument(BAD_DEF);
-    workspaceEvents.documentChanged.fire({ document: doc });
-    workspaceEvents.documentOpened.fire(doc);
-    expect(collection.get(doc.uri)).toHaveLength(0);
-
-    // 配置监听无条件注册:影响 kbengine 段时重扫 textDocuments(此处为空,
-    // 不产生诊断但链路可达)
-    workspaceEvents.configurationChanged.fire({
-      affectsConfiguration: (section: string) => section === 'kbengine'
-    });
-
-    disposeAll(context);
+    const entry = languagesRegistry.diagnosticCollections.find(
+      candidate => candidate.name === 'kbengine-def-method-consistency'
+    );
+    expect(entry).toBeDefined();
+    const spy = vi.spyOn(entry!.collection, 'set');
+    try {
+      const doc = makeTextDocument('value = 1\n', {
+        fileName: '/loose-root/scripts/loose.py',
+        languageId: 'python'
+      });
+      workspaceEvents.documentOpened.fire(doc);
+      await until(() => spy.mock.calls.some(call => call[0].toString() === doc.uri.toString()));
+    } finally {
+      spy.mockRestore();
+      // 配置监听无条件注册:影响 kbengine 段时重扫 textDocuments(此处为空,
+      // 不产生诊断但链路可达)
+      workspaceEvents.configurationChanged.fire({
+        affectsConfiguration: (section: string) => section === 'kbengine'
+      });
+      disposeAll(context);
+      workspace.workspaceFolders = previousFolders;
+    }
   });
 
   it('python 编辑注解桶走队列:不占编辑同步路径,冲刷后入桶(IDE-HOV-011 整改)', async () => {
