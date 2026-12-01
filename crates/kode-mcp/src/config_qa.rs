@@ -216,6 +216,11 @@ fn leaf_text(node: &ConfigNode, name: &str) -> Option<String> {
 /// leaves in the synthesized tree likewise never leak; structure/source
 /// comments are kept so consumers can still see "a password is configured
 /// here").
+///
+/// Every value face of this module reads nodes through
+/// [`redacted_node_value`], so the rule holds for `why_setting` /
+/// `list_config_settings` (a direct `why_setting telnet_service.password` used
+/// to answer the plaintext) as well as for the trees of `final_config`.
 fn redact_node(node: &ConfigNode) -> ConfigNode {
     let mut out = node.clone();
     if out.name == "password" && !out.text.trim().is_empty() {
@@ -223,6 +228,12 @@ fn redact_node(node: &ConfigNode) -> ConfigNode {
     }
     out.children = out.children.iter().map(redact_node).collect();
     out
+}
+
+/// [`node_value`] over a redacted copy of the node: the one way the config
+/// Q&A tools turn a tree node into an answered value.
+fn redacted_node_value(node: &ConfigNode) -> Value {
+    node_value(&redact_node(node))
 }
 
 /// `get_final_config`: parses the component config (+ optional same-tree
@@ -425,7 +436,8 @@ fn node_value(node: &ConfigNode) -> Value {
 /// plus the parsed tree node's sourceComments (original bilingual comments) as
 /// cross-corroboration. Key not in the catalog → found:false honestly (the value
 /// is still parsed; meaning/origin left empty, nothing fabricated). Key in the
-/// tree but not a leaf → the value lists child key names.
+/// tree but not a leaf → the value lists child key names. Password nodes answer
+/// the `[redacted]` placeholder (see [`redact_node`]), never the plaintext.
 pub fn why_setting(root: &Path, key: &str) -> Result<Value, String> {
     let key = key.trim();
     if key.is_empty() {
@@ -442,7 +454,10 @@ pub fn why_setting(root: &Path, key: &str) -> Result<Value, String> {
     let doc = crate::config_catalog::find_doc(key);
     let mut out = Map::new();
     out.insert("key".into(), Value::String(key.to_string()));
-    out.insert("value".into(), node.map(node_value).unwrap_or(Value::Null));
+    out.insert(
+        "value".into(),
+        node.map(redacted_node_value).unwrap_or(Value::Null),
+    );
     out.insert(
         "sourceComments".into(),
         Value::Array(
@@ -491,7 +506,8 @@ pub fn why_setting(root: &Path, key: &str) -> Result<Value, String> {
 ///
 /// Effective value (resolved from the resolve_config effective tree, null when
 /// absent). Answers "what each XML config option means". Unknown group name →
-/// empty set honestly (with the available groups listed), no error.
+/// empty set honestly (with the available groups listed), no error. Password
+/// entries carry the `[redacted]` placeholder, never the plaintext.
 pub fn list_config_settings(root: &Path, group: Option<&str>, prefix: Option<&str>) -> Value {
     let custom_path = custom_config_path(root);
     let defaults_path = defaults_config_path(root);
@@ -525,7 +541,9 @@ pub fn list_config_settings(root: &Path, group: Option<&str>, prefix: Option<&st
         }
         settings.push(json!({
             "key": key,
-            "value": node_at(tree, key).map(node_value).unwrap_or(Value::Null),
+            "value": node_at(tree, key)
+                .map(redacted_node_value)
+                .unwrap_or(Value::Null),
             "meaningZh": doc.zh,
             "meaningEn": doc.en,
             "origin": doc.source,
@@ -895,6 +913,94 @@ mod tests {
         // the db password lives in customTree and has been redacted (covered by the
         // !contains assertions above).
         assert!(payload["dbInterface"].is_null());
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// Password-bearing config in the real catalog shape (component sections
+    /// under `<root>`), so the dotted catalog keys resolve against it.
+    fn password_fixture_root(tag: &str) -> PathBuf {
+        let root =
+            std::env::temp_dir().join(format!("kode-mcp-redact-{tag}-{}", std::process::id()));
+        write_config(
+            &root,
+            "kbengine.xml",
+            "<root>\n<baseapp>\n<telnet_service>\n<port> 32000 </port>\n\
+             <password> s3cret-telnet </password>\n</telnet_service>\n</baseapp>\n\
+             <dbmgr>\n<databaseInterfaces>\n<default>\n<host> localhost </host>\n\
+             <encrypt> false </encrypt>\n<password> s3cret-db </password>\n\
+             <auth>\n<password> s3cret-auth </password>\n</auth>\n</default>\n\
+             </databaseInterfaces>\n</dbmgr>\n</root>\n",
+        );
+        root
+    }
+
+    #[test]
+    fn why_setting_redacts_password_leaves() {
+        let _iso = config_env_isolation();
+        let root = password_fixture_root("why");
+        for (key, leaf) in [
+            ("baseapp.telnet_service.password", "s3cret-telnet"),
+            ("dbmgr.databaseInterfaces.default.password", "s3cret-db"),
+            (
+                "dbmgr.databaseInterfaces.default.auth.password",
+                "s3cret-auth",
+            ),
+        ] {
+            let out = why_setting(&root, key).expect("answer");
+            assert_eq!(out["key"], key);
+            assert_eq!(out["value"], "[redacted]", "leaf {leaf} leaked for {key}");
+            assert!(
+                !out.to_string().contains(leaf),
+                "plaintext {leaf} leaked from why_setting({key}): {out}"
+            );
+        }
+        // Non-password leaves on the same path still answer their real value.
+        let port = why_setting(&root, "baseapp.telnet_service.port").expect("answer");
+        assert_eq!(port["value"], "32000");
+        // A container above a password leaf lists child names only; the child
+        // name itself is structure, not the secret.
+        let section = why_setting(&root, "baseapp.telnet_service").expect("answer");
+        assert!(!section.to_string().contains("s3cret-telnet"));
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    #[test]
+    fn list_config_settings_redacts_password_values() {
+        let _iso = config_env_isolation();
+        let root = password_fixture_root("list");
+        let payload = list_config_settings(&root, None, None);
+        let text = payload.to_string();
+        assert!(
+            !text.contains("s3cret-"),
+            "password leaked through list_config_settings: {text}"
+        );
+        // The catalog really carries password keys, and every one of them that
+        // resolves in the tree answers the placeholder rather than null (a
+        // redacted value must not be mistaken for "not configured").
+        let settings = payload["settings"].as_array().expect("settings");
+        let passwords: Vec<&Value> = settings
+            .iter()
+            .filter(|s| s["key"].as_str().is_some_and(|k| k.ends_with("password")))
+            .collect();
+        assert!(passwords.len() >= 2, "catalog lost its password keys");
+        for setting in &passwords {
+            if setting["value"] == "[redacted]" {
+                continue;
+            }
+            // Not configured in this fixture: must be an honest null, never text.
+            assert!(
+                setting["value"].is_null(),
+                "password key {} answered {:?}",
+                setting["key"],
+                setting["value"]
+            );
+        }
+        assert!(
+            passwords.iter().any(
+                |s| s["key"] == "baseapp.telnet_service.password" && s["value"] == "[redacted]"
+            ),
+            "configured telnet password not answered as [redacted]"
+        );
         std::fs::remove_dir_all(&root).ok();
     }
 

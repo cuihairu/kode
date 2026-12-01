@@ -385,7 +385,7 @@ impl ServerHandler for KodeMcpServer {
                 ),
                 Self::tool(
                     "why_setting",
-                    "Why a server config key: its effective value (resolved from {root}/res/server/kbengine.xml merged with a vendored kbengine_defaults.xml), the curated Chinese and English meaning, and the authoritative file:line origin (e.g. kbe/res/server/kbengine_defaults.xml:618) plus the raw source comments on the resolved node. Unknown key returns found:false (value still resolved when present in the tree).",
+                    "Why a server config key: its effective value (resolved from {root}/res/server/kbengine.xml merged with a vendored kbengine_defaults.xml), the curated Chinese and English meaning, and the authoritative file:line origin (e.g. kbe/res/server/kbengine_defaults.xml:618) plus the raw source comments on the resolved node. Unknown key returns found:false (value still resolved when present in the tree). Password values are always answered as the `[redacted]` placeholder.",
                     schema_of(
                         serde_json::json!({
                             "key": {"type": "string", "description": "dotted config key path (root/process sections stripped), e.g. baseapp.archivePeriod"}
@@ -395,7 +395,7 @@ impl ServerHandler for KodeMcpServer {
                 ),
                 Self::tool(
                     "list_config_settings",
-                    "Every server config option with its curated Chinese and English meaning and authoritative file:line origin (the engine defaults copy library). Optional group/prefix filter; each entry carries the effective value resolved from the config (null when absent). Answers 'what does each XML config option mean'.",
+                    "Every server config option with its curated Chinese and English meaning and authoritative file:line origin (the engine defaults copy library). Optional group/prefix filter; each entry carries the effective value resolved from the config (null when absent). Answers 'what does each XML config option mean'. Password values are always answered as the `[redacted]` placeholder.",
                     schema_of(
                         serde_json::json!({
                             "group": {"type": "string", "description": "optional functional group filter (process/net/db/account/telnet/log/view/backup/perf/test/general/custom)"},
