@@ -396,11 +396,6 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
       }
     }).catch(() => undefined);
   };
-  void shouldStartKbEngineIndexing().then(gated => {
-    if (gated) {
-      startKbEngineIndexing();
-    }
-  });
   const pythonDefinitionImpl = new PythonDefinitionProvider(
     entityMappingManager,
     pythonClassIndex,
@@ -507,6 +502,19 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   // IDE-SNP-009:统一移除根通知——根移除事件一次广播,各消费索引订阅后
   // 定向摘除(实体/语义走 removeRoot(IDX-015 路径),Python 索引走 removeRoot
   // 定向摘文件),不再整库失效等重扫自愈
+  // Activation gate pass flag (ADVREV-R2): the activation-time gate is
+  // evaluated once and a no-folder window always fails it; a folder added
+  // later gets one re-evaluation against the new folder set (never re-run
+  // after a pass; the new folder itself is re-armed by
+  // entityMappingManager.addRoot).
+  let indexingGatePassed = false;
+  const startIndexingIfGated = (): void => {
+    void shouldStartKbEngineIndexing().then(gated => {
+      if (!gated) { return; }
+      indexingGatePassed = true;
+      startKbEngineIndexing();
+    });
+  };
   const rootRemovals = createRootRemovalNotifier();
   context.subscriptions.push(
     { dispose: () => rootRemovals.dispose() },
@@ -536,9 +544,28 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
       if (removedFolders.length > 0 || addedFolders.length > 0) {
         bumpRootConfigGeneration('workspace-folders');
       }
+      // ADVREV-R2: a folder added later re-arms the entity mapping chain
+      // (watchers, negative caches, .def rescan, python def index feed).
+      // ensureStartup is a one-shot latch; without this a folder opened
+      // after a no-folder startup is never indexed. Kept after the
+      // generation bump so the rescan reads the new generation and its
+      // batches are not dropped by the generation gate.
+      for (const folder of addedFolders) {
+        void entityMappingManager.addRoot(folder.uri.fsPath);
+      }
+      // The gate never passed (typical: activation in a no-folder window)
+      // and the new folder may carry the KBEngine signal: evaluate it once
+      // more against the new folder set; a pass takes the same startup
+      // chain as activation.
+      if (addedFolders.length > 0 && !indexingGatePassed) {
+        startIndexingIfGated();
+      }
       watchPythonIndex();
     })
   );
+  // Activation-time gate evaluation (PR-002): a pass starts the indexing
+  // machinery; the late-folder re-evaluation lives in the folder handler above.
+  startIndexingIfGated();
 
   // RPC 方法标记(批126 用户令:Python 侧函数看不出哪些是 def 声明的
   // RPC):在实现脚本里命中 def 方法声明的声明行上方出一行可点 CodeLens

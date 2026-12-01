@@ -353,11 +353,16 @@ const ANCHORS: Array<[string, number, string]> = [
   // -> 242/315/414/157, python-context completion probe 973 -> 977.
   ['src/activate/languageServices.ts', 242, "startLanguageServiceOperation('hover'"],
   ['src/activate/languageServices.ts', 315, "startLanguageServiceOperation('definition'"],
-  ['src/activate/languageServices.ts', 414, "startLanguageServiceOperation('definition'"],
+  // 2026-12-01 (ADVREV-R2 late folder re-arm): the activation-time gate
+  // call moved below the folder handler (5 lines removed at the old spot,
+  // +13 for the gate flag/helper and +19 in the folder handler): definition
+  // probe 414 -> 409, python-context completion probe 977 -> 1004
+  // (re-probed at the real position).
+  ['src/activate/languageServices.ts', 409, "startLanguageServiceOperation('definition'"],
   ['src/activate/languageServices.ts', 157, "startLanguageServiceOperation('completion'"],
   // 2026-11-27(index-ready inlay 刷新):装配区 +9 行(typeInlayHintsProviderInstance
   // 变量与 onIndexReady().finally fire 块)→ completion 打点锚 964→973(真位重探)。
-  ['src/activate/languageServices.ts', 977, "startLanguageServiceOperation('completion'"],
+  ['src/activate/languageServices.ts', 1004, "startLanguageServiceOperation('completion'"],
   // 2026-11-10(SPN-R1):diagnostics.ts spaceNav 臂 Rust-first 接线顶部 import
   // +1 行 → 两处诊断打点锚点 +1(117/130 → 118/131,真位重探)。
   // 2026-11-10(RN-R1):diagnostics.ts receiverNone 臂 Rust-first 接线顶部 import

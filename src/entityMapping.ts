@@ -272,6 +272,17 @@ export class EntityMappingManager {
   /** 已移除根(IDE-IDX-016):在途解析结果落在这些根下时不回写任何登记面 */
   private readonly removedRootKeys = new Set<string>();
   /**
+   * ADVREV-R2: folder roots (normalized keys) that already carry the
+   * workspace watcher triple. ensureStartup attaches the triple once for
+   * the folder set of that moment; a folder added later gets it from
+   * addRoot. Keys are never removed: dropping a folder keeps its watcher
+   * (a RelativePattern watcher is harmless, the merger dedupes its events)
+   * so re-adding the same folder does not attach a second triple.
+   */
+  private readonly watchedRootKeys = new Set<string>();
+  /** ADVREV-R2: set by addRoot, consumed by the next scan that really starts (see performScanEntityMappings). */
+  private rootAddsPendingRescan = false;
+  /**
    * 负缓存:已确认「不在任何 .def 的 pythonOwnerFiles 里」的文件。
    * 没有它,非 owner 的 .py 每次跳转都会在 property/method 两处各触发一次
    * 全量 .def 枚举与逐个解析,是「加载很久」第二来源。
@@ -450,6 +461,9 @@ export class EntityMappingManager {
     this.watchTypeRegistryFiles();
     this.watchDefFiles();
     this.watchPythonFiles();
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      this.watchedRootKeys.add(normalizeLookupPath(folder.uri.fsPath));
+    }
     // 外部资产根三件套(IDE-IDX-014):随工作区 watcher 之后挂,创建序仍以
     // python watcher 收尾(外部根存在时最后一个是外部 python watcher)
     this.refreshExternalRootWatchers();
@@ -458,6 +472,49 @@ export class EntityMappingManager {
     this.context.subscriptions.push({ dispose: this.fileEventMerger.subscribe(event => {
       this.handleSharedFileEvent(event);
     }) });
+  }
+
+  /**
+   * ADVREV-R2: a workspace folder added after startup re-arms the entity
+   * mapping chain. ensureStartup is a one-shot latch: it attaches the
+   * watchers and runs the first scan for the folder set of that moment.
+   * When a folder is opened or added after a no-folder (empty window)
+   * startup, nothing routes through this entry, so until a window reload
+   * the new folder's .def/.py/types.xml events never arrive, the
+   * "no owner" negative caches stay stale, and neither the entity index
+   * nor the semantic index contains it.
+   *
+   * Four steps: (1) attach the watcher triple under the new folder (same
+   * creation order as ensureStartup, python watcher last); (2) clear both
+   * negative caches; (3) rerun the .def scan (scan roots are computed from
+   * the current folder set, so the new folder's root registers with the
+   * semantic index as well); (4) feed the .py files under the new folder's
+   * scan roots into the already-built python def inverted index (when no
+   * index exists yet the first build covers them naturally). Deduped
+   * against an in-flight scan: when addRoot lands inside a scan that
+   * already started (its file discovery may predate the folder add), one
+   * more scan runs after it finishes.
+   * Returns at once when startup has not happened yet (gated activation
+   * path): ensureStartup then mounts the folder set of that moment, which
+   * already includes the new folder.
+   */
+  async addRoot(rootPath: string): Promise<void> {
+    if (!this.startupStarted) { return; }
+    const rootKey = normalizeLookupPath(rootPath);
+    if (!this.watchedRootKeys.has(rootKey)) {
+      this.watchedRootKeys.add(rootKey);
+      this.attachTypeRegistryWatcher(new vscode.RelativePattern(rootPath, '**/{types,alias}.xml'));
+      this.attachDefWatcher(new vscode.RelativePattern(rootPath, '**/*.def'));
+      this.attachPythonWatcher(new vscode.RelativePattern(rootPath, '**/*.py'));
+    }
+    this.missingOwnerPaths.clear();
+    this.missingClassNames.clear();
+    this.rootAddsPendingRescan = true;
+    await this.scanEntityMappings().catch(() => undefined);
+    if (this.rootAddsPendingRescan) {
+      await this.scanEntityMappings().catch(() => undefined);
+    }
+    this.feedPythonDefIndex(rootPath);
   }
 
   /**
@@ -528,6 +585,12 @@ export class EntityMappingManager {
     // 不再误触发。与 ensureConfigDerivedScanRoot 同一装配法。
     await ensureAnchorScanRoot().catch(() => null);
     const scanRoots = getIndexScanRoots();
+    // ADVREV-R2: the scan roots are fixed from the current folder set, so
+    // the rescan request parked by addRoot is consumed by this start (the
+    // empty-roots early return included, no dangling request). A folder
+    // added after this point sets the flag again and is picked up by the
+    // follow-up scan at the end of addRoot.
+    this.rootAddsPendingRescan = false;
     if (scanRoots.length === 0) {
       return;
     }
@@ -2486,6 +2549,82 @@ export class EntityMappingManager {
       await walk(root);
     }
     return index;
+  }
+
+  /**
+   * ADVREV-R2: feed the .py files of a folder added later into the already
+   * built python def inverted index. The index is built on the first method
+   * name query by walking the scan roots of that moment; when no index
+   * exists yet there is nothing to feed (the first build walks the current
+   * roots and covers the new folder). The feed shares the chain with file
+   * events (queued after the build/events in flight; queries issued later
+   * wait for it) and goes file by file through refreshPythonDefFile
+   * (replace semantics, idempotent when roots overlap). The per-method hit
+   * cache is invalidated synchronously: it caches by index content and
+   * must not keep an answer that lacks the new folder; a query issued while
+   * the feed runs misses the cache, awaits the feed chain and gets the
+   * index that already contains the new folder.
+   */
+  private feedPythonDefIndex(rootPath: string): void {
+    const build = this.pythonDefIndexBuild;
+    if (!build) { return; }
+    this.allPythonMethodHits.clear();
+    const rootKey = normalizeLookupPath(rootPath);
+    const roots = getIndexScanRoots().filter(root => {
+      const key = normalizeLookupPath(root);
+      return key === rootKey || key.startsWith(rootKey.endsWith('/') ? rootKey : `${rootKey}/`);
+    });
+    const fed = build.then(async index => {
+      await this.feedPythonDefRoots(index, roots);
+      return index;
+    }).catch(error => {
+      jumpLog('debug', () => `python def index feed failed: ${error instanceof Error ? error.message : String(error)}`);
+      // A failed feed invalidates the handle: the next query rebuilds from
+      // the current roots (new folder included), no partial index remains.
+      if (this.pythonDefIndexBuild === fed) { this.pythonDefIndexBuild = null; }
+      return new Map<string, Array<{ filePath: string; line: number; character: number }>>();
+    });
+    this.pythonDefIndexBuild = fed;
+  }
+
+  /** Walk body of feedPythonDefIndex: same rules as performBuildPythonDefIndex (excluded dirs, cooperative yields). */
+  private async feedPythonDefRoots(
+    index: Map<string, Array<{ filePath: string; line: number; character: number }>>,
+    roots: string[]
+  ): Promise<void> {
+    let filesSinceYield = 0;
+    let chunkStartedAt = Date.now();
+    const walk = async (dir: string): Promise<void> => {
+      let entries: fs.Dirent[];
+      try {
+        entries = await fs.promises.readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        if (Date.now() - chunkStartedAt >= 16) {
+          filesSinceYield = 0;
+          chunkStartedAt = Date.now();
+          await new Promise<void>(resolve => setImmediate(resolve));
+        }
+        if (entry.isDirectory()) {
+          if (!PY_SCAN_EXCLUDED_DIRS.has(entry.name)) {
+            await walk(path.join(dir, entry.name));
+          }
+          continue;
+        }
+        if (!entry.name.endsWith('.py')) { continue; }
+        await this.refreshPythonDefFile(index, path.join(dir, entry.name));
+        if (++filesSinceYield >= 25 || Date.now() - chunkStartedAt >= 16) {
+          filesSinceYield = 0;
+          chunkStartedAt = Date.now();
+          await new Promise<void>(resolve => setImmediate(resolve));
+        }
+      }
+    };
+    for (const root of roots) {
+      await walk(root);
+    }
   }
 
   private async collectAllPythonMethodHits(

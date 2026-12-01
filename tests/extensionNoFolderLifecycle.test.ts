@@ -18,8 +18,8 @@ import { activate, deactivate } from '../src/extension';
 import { commandRegistry } from './fake-vscode/commandRegistry';
 import { languagesRegistry } from './fake-vscode/languages';
 import { windowState } from './fake-vscode/windowState';
-import { configurationOverrides, workspace, workspaceEvents } from './fake-vscode/workspaceState';
-import { makeTextDocument, Uri, type DiagnosticCollection, type ExtensionContext } from './fake-vscode/core';
+import { allFileSystemWatchers, configurationOverrides, workspace, workspaceEvents } from './fake-vscode/workspaceState';
+import { makeTextDocument, RelativePattern, Uri, type DiagnosticCollection, type ExtensionContext } from './fake-vscode/core';
 import { tests as testsRegistry } from './fake-vscode/core';
 
 const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
@@ -135,6 +135,43 @@ describe('extension document lifecycle: no-folder window and late folder add', (
       expect(publishedFor(spy, outsideDoc.uri)).toBe(false);
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  // ADVREV-R2: the entity mapping chain is latched at startup for the folder
+  // set of that moment. A no-folder window never passes the activation gate
+  // (no roots = not a KBEngine workspace), and a started manager never saw the
+  // late folder either. The folder-added event must arm it either way: the
+  // gate is re-evaluated for the new folder set, and a started manager gets
+  // its watcher triple for the late root. A fresh root keeps this case
+  // independent of the previous one (whose watchers stay attached).
+  it('a KBEngine folder added after a no-folder startup arms the entity mapping watchers under it', async () => {
+    const previousFindFiles = workspace.findFiles;
+    const root = '/late-root-2';
+    const watcherCountBefore = allFileSystemWatchers.length;
+    try {
+      // Host flow: the folder is already in workspaceFolders when the event
+      // fires, and the feature signal glob finds a .def under it.
+      workspace.workspaceFolders = [{ uri: Uri.file(root), name: 'late2', index: 0 }];
+      workspace.findFiles = (async (include?: unknown): Promise<Uri[]> =>
+        String(include).startsWith('{')
+          ? [Uri.file(`${root}/scripts/entity_defs/Hero.def`)]
+          : []) as typeof workspace.findFiles;
+      workspaceEvents.foldersChanged.fire({
+        added: [{ uri: { fsPath: root }, name: 'late2', index: 0 }],
+        removed: []
+      });
+      await wait(300);
+      const patterns = allFileSystemWatchers.slice(watcherCountBefore)
+        .filter(watcher => {
+          const pattern = watcher.pattern;
+          return pattern instanceof RelativePattern && String(pattern.base) === root;
+        })
+        .map(watcher => (watcher.pattern as RelativePattern).pattern);
+      expect(patterns).toEqual(['**/{types,alias}.xml', '**/*.def', '**/*.py']);
+    } finally {
+      workspace.findFiles = previousFindFiles;
+      (workspace as { workspaceFolders: unknown }).workspaceFolders = undefined;
     }
   });
 });
