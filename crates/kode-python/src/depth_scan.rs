@@ -5,21 +5,45 @@
 //! consumers all descend one stack frame per nesting level. A source with tens
 //! of thousands of nested brackets or compound-statement levels overflowed the
 //! thread stack and aborted the process (the release `kode-server` at 20k
-//! nested parens, the debug build at 3k). CPython refuses such sources before
-//! building an AST (`too many nested parentheses`, MAXLEVEL=200; `too many
-//! levels of indentation`, MAXINDENT=100), so the same limits are applied here
-//! as a linear byte scan run before the parser: a source past a cap becomes a
-//! syntax error instead of being parsed.
+//! nested parens, the debug build at 3k). CPython's tokenizer refuses deep
+//! bracket (`too many nested parentheses`, MAXLEVEL=200) and indentation
+//! (MAXINDENT=100) nesting before building an AST, so the same limits are
+//! applied here as a linear byte scan run before the parser: a source past a
+//! cap becomes a syntax error instead of being parsed. (CPython's PEG parser
+//! does NOT refuse long operator chains: 3.14 compiles a 1,611-term sum, so
+//! the expression caps below are this crate's own, sized from measured stack
+//! thresholds, not borrowed from CPython.)
 //!
 //! Brackets alone do not bound the AST: `a.b.c`, `a + b + c`, `a[b][c]`,
 //! `f(x)(y)`, `not not x` and `x if c else y` nest one AST level per link while
 //! no bracket stays open (a 100k-term `1 + 1 + ...` killed the server the same
-//! way), so the scan also counts expression links per element
-//! ([`MAX_EXPRESSION_DEPTH`]). Sibling boundaries (`,` `;` `:` `=` and a
-//! comprehension `for`) and every new statement line restart that count: a long
-//! list of short elements is flat in the AST and must pass. The same holds for
-//! `lambda` nesting (bodies `lambda: lambda:`, defaults `lambda a=lambda b:`)
-//! and for `if a: if b:` chains on one line ([`MAX_COMPOUND_DEPTH`]).
+//! way), so the scan also counts expression links per element, by precedence
+//! level, in two classes with separately measured stack costs (release build,
+//! 2 MiB thread, the std::thread default the kode-server pool workers get):
+//!
+//! - [`MAX_PREFIX_DEPTH`] (1,000): links the parser itself recurses on:
+//!   `not` / `await`, unary `- + ~ *` in operand position (~2,781 levels to
+//!   overflow) and `**` chains (right-associative, ~4,093). No legitimate
+//!   file nests prefix operators past a few dozen.
+//! - [`MAX_EXPRESSION_DEPTH`] (2,500): the whole chain: binary operators
+//!   (~5,968), calls / subscripts (~5,968), attributes and ternaries
+//!   (>16,000).
+//!
+//! Links are counted per precedence level because that is how the AST nests:
+//! a lower-precedence operator completes the higher-precedence chain of its
+//! left operand (`t1 + t2 + ...` nests one level per term whatever the terms
+//! contain), so each operator restarts the counters above its own level and
+//! the estimate is the sum over levels. A byte count would refuse sympy's
+//! polynomial tables (~500 terms of `c*a**2*b*c**3` per statement, ~5,000
+//! operator bytes but ~550 AST levels); they must pass. Each bracket group
+//! carries the chain of the levels enclosing it, so `(...)` inside a chain
+//! adds up instead of starting over.
+//!
+//! Sibling boundaries (`,` `;` `:` `=` and a comprehension `for`) and every
+//! new statement line restart the counts: a long list of short elements is
+//! flat in the AST and must pass. The same holds for `lambda` nesting
+//! (bodies `lambda: lambda:`, defaults `lambda a=lambda b:`) and for
+//! `if a: if b:` chains on one line ([`MAX_COMPOUND_DEPTH`]).
 //!
 //! The scan only counts structure; it never decides validity. Strings,
 //! comments and line continuations are skipped so their contents are not
@@ -42,10 +66,21 @@ pub const MAX_INDENT_DEPTH: usize = 100;
 /// [`MAX_INDENT_DEPTH`]; inline `if a: if b: ...` and `lambda: lambda: ...`
 /// chains bypass the indentation limit, so they get their own.
 pub const MAX_COMPOUND_DEPTH: usize = 100;
-/// Expression links (operators, attribute / subscript / call links, prefix
-/// and conditional keywords, one per bracket group or f-string field) stacked
-/// on one path inside one element.
-pub const MAX_EXPRESSION_DEPTH: usize = 500;
+/// Expression links (binary operators, attribute / subscript / call links,
+/// conditional keywords, one per bracket group or f-string field) stacked on
+/// one path inside one element, counted per precedence level (see
+/// [`Level`]). Measured walker overflow on a 2 MiB thread: ~5,968 (`+` /
+/// call / subscript chains); machine-generated sympy polynomial tables reach
+/// ~550 (`+` / `*` mixed) or ~1,600 (pure `+`) and must pass.
+pub const MAX_EXPRESSION_DEPTH: usize = 2_500;
+/// Prefix links the parser itself recurses on: `not` / `await`, unary
+/// `- + ~ *` in operand position, and `**` (right-associative; the separate
+/// `s**2` factors of a polynomial do not accumulate, a chain `a**b**c`
+/// does). Measured parser overflow on a 2 MiB thread: ~2,781 (`not` / unary
+/// minus / tilde). The scanner's operand-position tracking can misread at
+/// most the first link of a chain, so a mixed chain still trips this cap one
+/// link late at worst.
+pub const MAX_PREFIX_DEPTH: usize = 1_000;
 
 /// Nesting past a cap; `offset` is the byte offset of the offending opener,
 /// keyword, operator or line start, `depth` the level at which the scan
@@ -56,6 +91,7 @@ pub enum DepthViolation {
     Indent { offset: usize, depth: usize },
     Compound { offset: usize, depth: usize },
     Expression { offset: usize, depth: usize },
+    Prefix { offset: usize, depth: usize },
 }
 
 impl DepthViolation {
@@ -65,7 +101,8 @@ impl DepthViolation {
             DepthViolation::Brackets { offset, .. }
             | DepthViolation::Indent { offset, .. }
             | DepthViolation::Compound { offset, .. }
-            | DepthViolation::Expression { offset, .. } => *offset,
+            | DepthViolation::Expression { offset, .. }
+            | DepthViolation::Prefix { offset, .. } => *offset,
         }
     }
 }
@@ -89,6 +126,10 @@ impl fmt::Display for DepthViolation {
                 f,
                 "too deeply nested expression (depth {depth} exceeds {MAX_EXPRESSION_DEPTH})"
             ),
+            DepthViolation::Prefix { depth, .. } => write!(
+                f,
+                "too deeply nested prefix expression (depth {depth} exceeds {MAX_PREFIX_DEPTH})"
+            ),
         }
     }
 }
@@ -98,6 +139,7 @@ pub fn scan(source: &str) -> Result<(), DepthViolation> {
     let mut scanner = Scanner {
         bytes: source.as_bytes(),
         pos: 0,
+        expect_operand: true,
         brackets: Vec::new(),
         levels: vec![Level::ZERO],
         statements: 0,
@@ -111,11 +153,37 @@ pub fn scan(source: &str) -> Result<(), DepthViolation> {
     scanner.run()
 }
 
+/// Precedence levels of the links the scanner counts, lowest first. A link
+/// at level `p` closes the chains counted at every level above `p` (the
+/// left operand is complete) and adds to its own level; the nesting estimate
+/// is the sum over levels, which is how deep the AST really is.
+const L_TERNARY: usize = 0; // `if` / `else`, `:=`
+const L_OR: usize = 1; // `or`, `yield`
+const L_AND: usize = 2; // `and`
+const L_NOT: usize = 3; // `not` (prefix)
+const L_CMP: usize = 4; // `<` `>` `<=` `>=` `==` `!=` `in` `is`
+const L_BOR: usize = 5; // `|`
+const L_BXOR: usize = 6; // `^`
+const L_BAND: usize = 7; // `&`
+const L_SHIFT: usize = 8; // `<<` `>>`
+const L_ADD: usize = 9; // binary `+` `-`
+const L_MUL: usize = 10; // `*` `/` `//` `%` `@`
+const L_UNARY: usize = 11; // unary `+` `-` `~` `*` (prefix)
+const L_POW: usize = 12; // `**` (right-associative; prefix class)
+const L_AWAIT: usize = 13; // `await` (prefix)
+const L_POSTFIX: usize = 14; // `.` `[` `(` `{`, one per f-string field
+const LEVELS: usize = 15;
+/// The levels the parser itself recurses on ([`MAX_PREFIX_DEPTH`]).
+const PREFIX_LEVELS: [usize; 4] = [L_NOT, L_UNARY, L_POW, L_AWAIT];
+
 /// State of one bracket level; index 0 is the statement level.
 #[derive(Debug, Clone, Copy)]
 struct Level {
-    /// Expression links counted since the last sibling boundary at this level.
-    links: usize,
+    /// Links per precedence level since the last sibling boundary here.
+    counts: [usize; LEVELS],
+    /// The nesting estimate of the enclosing levels when this one opened (the
+    /// chain the group sits in); the estimate here is `spine + sum(counts)`.
+    spine: usize,
     /// Lambdas nested since the last element boundary at this level (a body
     /// chain `lambda: lambda:`, or a default `lambda a=lambda b: ...`).
     lambdas: usize,
@@ -128,11 +196,22 @@ struct Level {
 
 impl Level {
     const ZERO: Level = Level {
-        links: 0,
+        counts: [0; LEVELS],
+        spine: 0,
         lambdas: 0,
         inherited: 0,
         lambda_params: 0,
     };
+
+    /// Nesting estimate: the enclosing chain plus every level counted here.
+    fn estimate(&self) -> usize {
+        self.spine + self.counts.iter().sum::<usize>()
+    }
+
+    /// Links in the prefix class counted here.
+    fn prefix_links(&self) -> usize {
+        PREFIX_LEVELS.iter().map(|&p| self.counts[p]).sum()
+    }
 }
 
 /// Bracket-stack entry for the `{` of an f-string replacement field (never a
@@ -162,6 +241,10 @@ enum LiteralStop {
 struct Scanner<'a> {
     bytes: &'a [u8],
     pos: usize,
+    /// Whether the next token is in operand position: after an operator, a
+    /// separator, an opening bracket or a line start a `- + ~ *` is a prefix
+    /// operator ([`MAX_PREFIX_DEPTH`]); after a value it is binary.
+    expect_operand: bool,
     /// Open `(` / `[` / `{` and [`FSTRING_BRACE`]; the stack length is the
     /// bracket depth.
     brackets: Vec<u8>,
@@ -198,6 +281,7 @@ impl Scanner<'_> {
                     // and lambdas never span statements (implicit line joining
                     // only happens inside brackets).
                     self.levels[0] = Level::ZERO;
+                    self.expect_operand = true;
                     self.consume_line_indentation()?;
                 }
                 self.continued = false;
@@ -230,6 +314,7 @@ impl Scanner<'_> {
                 b'(' | b'[' | b'{' => self.push_bracket(b)?,
                 b')' | b']' | b'}' => {
                     self.pos += 1;
+                    self.expect_operand = false;
                     if self.pop_bracket() == Some(FSTRING_BRACE) {
                         // Replacement fields are siblings in one element list.
                         self.reset_siblings();
@@ -242,47 +327,128 @@ impl Scanner<'_> {
                     self.count_keyword(start)?;
                     self.count_expression_word(start)?;
                 }
-                // Every operator byte is one link: `-`, `+`, `~` and `*` also
-                // nest as prefix operators, and `-----x` is five levels.
-                b'.' | b'+' | b'-' | b'*' | b'/' | b'%' | b'<' | b'>' | b'@' | b'~' => {
+                // `**` is one right-associative power link. Otherwise
+                // `- + ~ *` in operand position are prefix operators (the
+                // parser recurses on each) and after a value binary links at
+                // their precedence level.
+                b'*' if self.peek(1) == Some(b'*') => {
+                    self.pos += 2;
+                    self.charge_power(self.pos - 2)?;
+                    self.expect_operand = true;
+                }
+                b'+' | b'-' => {
                     self.pos += 1;
-                    self.charge_expression(self.pos - 1)?;
+                    let offset = self.pos - 1;
+                    if self.expect_operand {
+                        self.charge_prefix(L_UNARY, offset)?;
+                    } else {
+                        self.charge_binary(L_ADD, offset)?;
+                    }
+                    self.expect_operand = true;
+                }
+                b'*' | b'/' | b'%' | b'@' => {
+                    let offset = self.pos;
+                    self.pos += if b == b'/' && self.peek(1) == Some(b'/') {
+                        2
+                    } else {
+                        1
+                    };
+                    if self.expect_operand {
+                        // `*args`: a Starred operand, recursed on like unary.
+                        self.charge_prefix(L_UNARY, offset)?;
+                    } else {
+                        self.charge_binary(L_MUL, offset)?;
+                    }
+                    self.expect_operand = true;
+                }
+                b'~' => {
+                    self.pos += 1;
+                    self.charge_prefix(L_UNARY, self.pos - 1)?;
+                    self.expect_operand = true;
+                }
+                b'<' | b'>' => {
+                    // Shift, augmented comparison or comparison; `<=` / `>=`
+                    // must be one token or the `=` would end the element.
+                    let offset = self.pos;
+                    let second = self.peek(1);
+                    self.pos += if matches!(second, Some(b'<') | Some(b'>') | Some(b'=')) {
+                        2
+                    } else {
+                        1
+                    };
+                    let level = if matches!(second, Some(b'<') | Some(b'>')) {
+                        L_SHIFT
+                    } else {
+                        L_CMP
+                    };
+                    self.charge_binary(level, offset)?;
+                    self.expect_operand = true;
+                }
+                b'.' => {
+                    self.pos += 1;
+                    self.charge_postfix(self.pos - 1)?;
+                    self.expect_operand = true;
                 }
                 // Bitwise operators double as set / dict / matrix operators;
                 // `&` `|` `^` are only binary, one link either way.
-                b'&' | b'|' | b'^' | b'!' => {
+                b'&' => {
                     self.pos += 1;
-                    self.charge_expression(self.pos - 1)?;
+                    self.charge_binary(L_BAND, self.pos - 1)?;
+                    self.expect_operand = true;
+                }
+                b'^' => {
+                    self.pos += 1;
+                    self.charge_binary(L_BXOR, self.pos - 1)?;
+                    self.expect_operand = true;
+                }
+                b'|' => {
+                    self.pos += 1;
+                    self.charge_binary(L_BOR, self.pos - 1)?;
+                    self.expect_operand = true;
+                }
+                b'!' => {
+                    self.pos += if self.peek(1) == Some(b'=') { 2 } else { 1 };
+                    self.charge_binary(L_CMP, self.pos - 1)?;
+                    self.expect_operand = true;
                 }
                 b'=' => {
                     if self.peek(1) == Some(b'=') {
                         self.pos += 2;
-                        self.charge_expression(self.pos - 2)?;
+                        self.charge_binary(L_CMP, self.pos - 2)?;
                     } else {
                         // Assignment / keyword / default: the value is a child,
                         // not a link on the current path.
                         self.pos += 1;
                         self.reset_siblings();
                     }
+                    self.expect_operand = true;
                 }
                 b':' => {
                     if self.peek(1) == Some(b'=') {
                         self.pos += 2;
-                        self.charge_expression(self.pos - 2)?;
+                        self.charge_binary(L_TERNARY, self.pos - 2)?;
                     } else {
                         self.pos += 1;
                         self.read_colon();
                         self.reset_siblings();
                     }
+                    self.expect_operand = true;
                 }
                 b',' | b';' => {
                     self.pos += 1;
                     self.reset_siblings();
+                    self.expect_operand = true;
                     // Elements / statements are siblings; a comma inside a
                     // lambda parameter list separates parameters only.
                     if self.top().lambda_params == 0 {
                         self.top_mut().lambdas = 0;
                     }
+                }
+                // Digits and non-ASCII bytes end a value (numbers,
+                // identifiers); whitespace leaves the position unchanged.
+                b'0'..=b'9' | 0x80..=0xff => {
+                    self.pos += 1;
+                    self.expect_operand = false;
                 }
                 _ => self.pos += 1,
             }
@@ -321,38 +487,93 @@ impl Scanner<'_> {
         self.bytes.get(at).copied()
     }
 
-    /// Count one expression link on the current bracket level; refuse past
-    /// the cap, anchored at `offset`.
-    fn charge_expression(&mut self, offset: usize) -> Result<(), DepthViolation> {
+    /// A binary (left-associative) link at `level`: it sits on top of the
+    /// completed left operand, whose higher-precedence chain it closes (the
+    /// chain of the right operand starts fresh). Refuse when the operator
+    /// would land past the cap, anchored at `offset`.
+    fn charge_binary(&mut self, level: usize, offset: usize) -> Result<(), DepthViolation> {
         let top = self.top_mut();
-        top.links += 1;
-        if top.links > MAX_EXPRESSION_DEPTH {
+        let before = top.estimate() + 1;
+        if before > MAX_EXPRESSION_DEPTH {
             return Err(DepthViolation::Expression {
                 offset,
-                depth: top.links,
+                depth: before,
+            });
+        }
+        top.counts[level + 1..].fill(0);
+        top.counts[level] += 1;
+        self.check_estimate(offset)
+    }
+
+    /// A prefix link at `level` (`not`, unary, `await`): its operand is what
+    /// follows, so the higher-precedence links already counted lie inside it
+    /// and are folded into it; the prefix cap applies to the prefix levels.
+    fn charge_prefix(&mut self, level: usize, offset: usize) -> Result<(), DepthViolation> {
+        let top = self.top_mut();
+        let folded: usize = top.counts[level + 1..].iter().sum();
+        top.counts[level] += 1 + folded;
+        top.counts[level + 1..].fill(0);
+        self.check_estimate(offset)
+    }
+
+    /// `**`: right-associative, so it keeps every chain except `await`
+    /// (`await a ** b` binds as `(await a) ** b`).
+    fn charge_power(&mut self, offset: usize) -> Result<(), DepthViolation> {
+        let top = self.top_mut();
+        top.counts[L_AWAIT] = 0;
+        top.counts[L_POW] += 1;
+        self.check_estimate(offset)
+    }
+
+    /// `.` `[` `(` `{`: the tightest links, nothing above them to close.
+    fn charge_postfix(&mut self, offset: usize) -> Result<(), DepthViolation> {
+        self.top_mut().counts[L_POSTFIX] += 1;
+        self.check_estimate(offset)
+    }
+
+    /// Refuse past the prefix cap first (the parser overflows there
+    /// earliest), then past the whole-chain cap.
+    fn check_estimate(&mut self, offset: usize) -> Result<(), DepthViolation> {
+        let top = self.top();
+        let prefix = top.prefix_links();
+        if prefix > MAX_PREFIX_DEPTH {
+            return Err(DepthViolation::Prefix {
+                offset,
+                depth: prefix,
+            });
+        }
+        let estimate = top.estimate();
+        if estimate > MAX_EXPRESSION_DEPTH {
+            return Err(DepthViolation::Expression {
+                offset,
+                depth: estimate,
             });
         }
         Ok(())
     }
 
     /// `,` `;` `:` `=` (and a comprehension `for`): what follows is a sibling
-    /// of what precedes, the link count starts over.
+    /// of what precedes, the link counts start over.
     fn reset_siblings(&mut self) {
-        self.top_mut().links = 0;
+        self.top_mut().counts = [0; LEVELS];
     }
 
     /// Push `kind` at `self.pos`: a call / subscript / group / display /
     /// replacement field is one link on the current level and opens a new one
-    /// that inherits the lambdas still open around it.
+    /// that carries the chain of the enclosing levels and inherits the
+    /// lambdas still open around it.
     fn push_bracket(&mut self, kind: u8) -> Result<(), DepthViolation> {
-        self.charge_expression(self.pos)?;
+        self.charge_postfix(self.pos)?;
+        let spine = self.top().estimate();
         let inherited = self.lambda_depth();
         self.brackets.push(kind);
         self.levels.push(Level {
+            spine,
             inherited,
             ..Level::ZERO
         });
         self.pos += 1;
+        self.expect_operand = true;
         if self.brackets.len() > MAX_BRACKET_DEPTH {
             return Err(DepthViolation::Brackets {
                 offset: self.pos - 1,
@@ -395,10 +616,16 @@ impl Scanner<'_> {
             self.pos + 1
         };
         match self.scan_literal(literal, body)? {
-            LiteralStop::Closed(end) => self.pos = end,
+            // A closed string is a value; replacement-field code starts in
+            // operand position.
+            LiteralStop::Closed(end) => {
+                self.pos = end;
+                self.expect_operand = false;
+            }
             LiteralStop::Expression(after_brace) => {
                 self.literals.push(literal);
                 self.pos = after_brace;
+                self.expect_operand = true;
             }
         }
         Ok(())
@@ -417,8 +644,12 @@ impl Scanner<'_> {
             LiteralStop::Closed(end) => {
                 self.literals.pop();
                 self.pos = end;
+                self.expect_operand = false;
             }
-            LiteralStop::Expression(after_brace) => self.pos = after_brace,
+            LiteralStop::Expression(after_brace) => {
+                self.pos = after_brace;
+                self.expect_operand = true;
+            }
         }
         Ok(())
     }
@@ -558,21 +789,39 @@ impl Scanner<'_> {
         Ok(())
     }
 
-    /// Expression keywords are links (`not x`, `await x`, `x if c else y`,
-    /// binary `and` / `or` / `in` / `is`); a comprehension `for` starts the
-    /// next clause instead.
+    /// Expression keywords are links: `not` / `await` are prefix operators
+    /// (the parser recurses per link), `if` / `else` / `or` / `and` / `in` /
+    /// `is` / `yield` are binary ones at their precedence; a comprehension
+    /// `for` starts the next clause instead. Any other word is a value or a
+    /// keyword whose argument is not an expression link, so the next
+    /// `- + ~ *` after it reads as binary, so at worst the first link of a
+    /// prefix chain is charged to the loose cap, which still refuses past
+    /// [`MAX_EXPRESSION_DEPTH`].
     fn count_expression_word(&mut self, start: usize) -> Result<(), DepthViolation> {
         let word = &self.bytes[start..self.pos];
         if word == b"for" && !self.brackets.is_empty() {
             self.reset_siblings();
+            self.expect_operand = true;
             return Ok(());
         }
-        if matches!(
-            word,
-            b"not" | b"in" | b"is" | b"and" | b"or" | b"await" | b"yield" | b"if" | b"else"
-        ) {
-            return self.charge_expression(start);
+        if matches!(word, b"not" | b"await") {
+            let level = if word == b"not" { L_NOT } else { L_AWAIT };
+            self.charge_prefix(level, start)?;
+            self.expect_operand = true;
+            return Ok(());
         }
+        let level = match word {
+            b"if" | b"else" => L_TERNARY,
+            b"or" | b"yield" => L_OR,
+            b"and" => L_AND,
+            b"in" | b"is" => L_CMP,
+            _ => {
+                self.expect_operand = false;
+                return Ok(());
+            }
+        };
+        self.charge_binary(level, start)?;
+        self.expect_operand = true;
         Ok(())
     }
 
@@ -735,26 +984,35 @@ mod tests {
 
     #[test]
     fn fstring_field_code_counts_like_code_and_fields_are_siblings() {
-        // Links inside a replacement field (attribute / prefix chains,
-        // nested f-strings) are AST depth like anywhere else.
+        // Links inside a replacement field (attribute chains, nested
+        // f-strings) are AST depth like anywhere else; a field carries its
+        // opener plus the `+` links before it on its spine (1, 2, 3 here).
         let attrs = |n: usize| {
             format!(
-                "x = f\"{{a{}}}\" + f\"{{{}}}\" + f\"{{f'{{a{}}}'}}\"\n",
+                "x = f\"{{a{}}}\" + f\"{{a{}}}\" + f\"{{f'{{a{}}}'}}\"\n",
                 ".b".repeat(n),
-                "not ".repeat(n),
+                ".c".repeat(n),
                 ".b".repeat(n)
             )
         };
-        assert_eq!(scan(&attrs(MAX_EXPRESSION_DEPTH)), Ok(()));
+        assert_eq!(scan(&attrs(MAX_EXPRESSION_DEPTH - 3)), Ok(()));
         // The first field to exceed is the first one; each field is its own
         // level, so no offset is shared between them.
         assert!(matches!(
-            scan(&attrs(MAX_EXPRESSION_DEPTH + 1)),
+            scan(&attrs(MAX_EXPRESSION_DEPTH)),
             Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
         ));
+        // Prefix operators inside a field hit the prefix cap.
+        let prefix = |n: usize| format!("x = f\"{{{}}}\"\n", "not ".repeat(n));
+        assert_eq!(scan(&prefix(MAX_PREFIX_DEPTH)), Ok(()));
+        assert!(matches!(
+            scan(&prefix(MAX_PREFIX_DEPTH + 1)),
+            Err(DepthViolation::Prefix { depth, .. }) if depth == MAX_PREFIX_DEPTH + 1
+        ));
+        // Two nested fields carry two openers on the spine.
         let nested = format!(
             "x = f\"{{f'{{a{}}}'}}\"\n",
-            ".b".repeat(MAX_EXPRESSION_DEPTH + 1)
+            ".b".repeat(MAX_EXPRESSION_DEPTH - 1)
         );
         let last = nested.rfind(".b").unwrap();
         assert_eq!(
@@ -991,14 +1249,6 @@ mod tests {
                 Box::new(|n| format!("x = (a\n{} )\n", ".b\n".repeat(n))),
             ),
             (
-                "unary_not",
-                Box::new(|n| format!("x = {}1\n", "not ".repeat(n))),
-            ),
-            (
-                "unary_minus",
-                Box::new(|n| format!("x = {}1\n", "-".repeat(n))),
-            ),
-            (
                 "subscript",
                 Box::new(|n| format!("x = a{}\n", "[b]".repeat(n))),
             ),
@@ -1007,12 +1257,22 @@ mod tests {
                 Box::new(|n| format!("x = f(g){}\n", "(g)".repeat(n))),
             ),
             (
-                "await",
-                Box::new(|n| format!("async def f():\n    return {}x\n", "await ".repeat(n))),
-            ),
-            (
                 "ternary",
                 Box::new(|n| format!("x = [{}1]\n", "1 if c else ".repeat(n))),
+            ),
+            // Multi-byte comparison tokens are one link; the `=` of `<=`
+            // must not end the element.
+            (
+                "compare",
+                Box::new(|n| format!("x = a{}\n", " <= b".repeat(n))),
+            ),
+            (
+                "not_equal",
+                Box::new(|n| format!("x = a{}\n", " != b".repeat(n))),
+            ),
+            (
+                "shift",
+                Box::new(|n| format!("x = a{}\n", " << b".repeat(n))),
             ),
         ];
         for (name, shape) in &shapes {
@@ -1028,6 +1288,29 @@ mod tests {
                 "{name} at 100k must be refused"
             );
         }
+        // Machine-generated tables legitimately chain ~1,600 binary
+        // operators in one statement (sympy polynomials): they must pass.
+        let polynomial = format!("x = 1{}\n", " + 1".repeat(2_000));
+        assert_eq!(scan(&polynomial), Ok(()));
+        // A mixed-precedence polynomial (sympy `resolvent_lookup.py`: ~500
+        // terms of `c*s1**2*s3*s4**3*s5*s6`, ~8 operator bytes per term but
+        // one `+` level per term) counts per precedence level and passes; a
+        // byte count (~5,000) would refuse it.
+        let mixed: String = (0..600)
+            .map(|i| format!("{}s1**2*s3*s4**3*s5*s6", 3 * i + 1))
+            .collect::<Vec<_>>()
+            .join(" + ");
+        assert_eq!(scan(&format!("x = {mixed}\n")), Ok(()));
+        // One term's `*` chain still adds to the `+` spine: 2,500 terms with
+        // five `*` each is past the cap (2,499 `+` and 5 `*` on one path).
+        let deep: String = (0..2_500)
+            .map(|i| format!("{}*s1*s2*s3*s4*s5", i))
+            .collect::<Vec<_>>()
+            .join(" + ");
+        assert!(matches!(
+            scan(&format!("x = {deep}\n")),
+            Err(DepthViolation::Expression { .. })
+        ));
         // A ternary's `if`/`else` count two links per level: half the chain
         // is enough to hit the cap.
         let ternary = format!(
@@ -1036,6 +1319,60 @@ mod tests {
         );
         assert!(matches!(
             scan(&ternary),
+            Err(DepthViolation::Expression { .. })
+        ));
+    }
+
+    /// Prefix operators (`not` / `await`, unary `- + ~ *` in operand
+    /// position) recurse in the parser itself and get the tighter cap.
+    #[test]
+    fn prefix_links_are_capped_tighter() {
+        let shapes: [(&str, Shape); 6] = [
+            ("not", Box::new(|n| format!("x = {}1\n", "not ".repeat(n)))),
+            ("minus", Box::new(|n| format!("x = {}1\n", "-".repeat(n)))),
+            ("plus", Box::new(|n| format!("x = {}1\n", "+".repeat(n)))),
+            ("tilde", Box::new(|n| format!("x = {}1\n", "~".repeat(n)))),
+            ("spaced", Box::new(|n| format!("x = {}1\n", "- ".repeat(n)))),
+            (
+                "await",
+                Box::new(|n| format!("async def f():\n    return {}x\n", "await ".repeat(n))),
+            ),
+        ];
+        for (name, shape) in &shapes {
+            assert_eq!(scan(&shape(MAX_PREFIX_DEPTH)), Ok(()), "{name} at cap");
+            let err = scan(&shape(MAX_PREFIX_DEPTH + 1)).expect_err(name);
+            assert!(
+                matches!(err, DepthViolation::Prefix { depth, .. } if depth == MAX_PREFIX_DEPTH + 1),
+                "{name}: {err:?}"
+            );
+            assert!(
+                scan(&shape(100_000)).is_err(),
+                "{name} at 100k must be refused"
+            );
+        }
+        // After a keyword the first `-` reads as binary (the position tracker
+        // does not model statement keywords), the rest stay prefix: the chain
+        // trips the prefix cap one link late at worst.
+        let after_return = format!(
+            "def f():\n    return {}x\n",
+            "-".repeat(MAX_PREFIX_DEPTH + 2)
+        );
+        assert!(matches!(
+            scan(&after_return),
+            Err(DepthViolation::Prefix { .. })
+        ));
+        // `1 - -1`: the first `-` is binary, the second prefix.
+        assert_eq!(scan("x = 1 - -1\n"), Ok(()));
+        // `**` chains recurse in the parser too; each `**` is one prefix
+        // link, so the chain is refused far below the measured ~4,093
+        // overflow, while the separate `s**2` factors of a polynomial (closed
+        // by the next `*`) never accumulate: they count as `*` links only.
+        let power = format!("x = a{}\n", "**a".repeat(MAX_PREFIX_DEPTH + 1));
+        assert!(matches!(scan(&power), Err(DepthViolation::Prefix { .. })));
+        let factors = |n: usize| format!("x = a{}\n", "**2*b".repeat(n));
+        assert_eq!(scan(&factors(MAX_PREFIX_DEPTH + 1)), Ok(()));
+        assert!(matches!(
+            scan(&factors(MAX_EXPRESSION_DEPTH + 1)),
             Err(DepthViolation::Expression { .. })
         ));
     }
