@@ -1,16 +1,16 @@
-//! PA-007 第三增量:一键开 PCAP(Wireshark GUI)与跑 TShark(kode-kbengine
-//! capture analyze,tshark 零 ABI 面)(todo PA-007)。
+//! PA-007 third increment: one-click open PCAP (Wireshark GUI) and run TShark (kode-kbengine
+//! capture analyze, tshark zero ABI face) (todo PA-007).
 //!
-//! 与检测面(protocolTooling defaultRunBinary 5s 超时)的分工:GUI 打开不能
-//! 套 5s 超时(超时会杀掉刚拉起的 GUI),抓包分析在大 pcap 上 5s 也不够——
-//! 本模块自带 runner 工厂(open 面无超时、analyze 面长超时),检测面语义不动。
+//! Division of labour with the detection face (protocolTooling defaultRunBinary 5s timeout): GUI opening cannot
+//! wear the 5s timeout (the timeout would kill the just-started GUI), and 5s is not enough for capture analysis on a large pcap --
+//! this module brings its own runner factory (no timeout on the open face, long timeout on the analyze face); detection-face semantics untouched.
 //!
-//! 诚实边界:
-//! - 对话框取消 = 什么都不做(不起进程不出通知);
-//! - Wireshark GUI 未检出/启动失败如实警告(GUI 可见本身就是成功反馈,成功
-//!   不刷通知);启动记录落「KBEngine Protocol Tooling」通道;
-//! - CLI 未检出/探测失败/分析失败如实警告并归因(stderr→stdout→退出码),
-//!   报告原文落通道——不摘要不美化,CLI 报什么用户看什么。
+//! Honest boundary:
+//! - dialog cancelled = nothing happens (no process started, no notification);
+//! - Wireshark GUI not detected / start failure honestly warned (a visible GUI is itself the success feedback, success
+//!   sends no notification); the start record lands on the "KBEngine Protocol Tooling" channel;
+//! - CLI not detected / probe failure / analysis failure honestly warned and attributed (stderr -> stdout -> exit code),
+//!   the report's raw text lands on the channel -- no summary, no beautification; whatever the CLI reports is what the user sees.
 
 import { execFile } from 'child_process';
 import * as vscode from 'vscode';
@@ -24,14 +24,14 @@ import {
 
 export const OPEN_PCAP_COMMAND = 'kbengine.protocol.openPcap';
 export const ANALYZE_PCAP_COMMAND = 'kbengine.protocol.analyzePcap';
-/** 抓包文件对话框过滤(pcap/pcapng/cap;Wireshark 读面三者通用)。 */
+/** Capture file dialog filter (pcap/pcapng/cap; all three readable by Wireshark). */
 const PCAP_FILE_FILTER = { 'Packet capture': ['pcap', 'pcapng', 'cap'] };
-/** 分析面长超时 ms(用户显式发起,大 pcap + tshark 两跳;检测面 5s 不适用)。 */
+/** Long timeout of the analysis face in ms (explicitly user-initiated, large pcap + tshark two hops; the detection face's 5s does not apply). */
 const ANALYZE_TIMEOUT_MS = 120_000;
 
 /**
- * runner 工厂:与 defaultRunBinary 同收敛语义(退出码>ENOENT=-1>其它=1),
- * 超时可调;timeoutMs 缺省 = 不传 timeout(GUI 打开不能被超时杀)。
+ * runner factory: same convergence semantics as defaultRunBinary (exit code > ENOENT = -1 > others = 1),
+ * timeout adjustable; timeoutMs default = no timeout passed (GUI opening must not be killed by a timeout).
  */
 export function createPcapRunBinary(timeoutMs?: number): RunBinary {
   return (file, args) =>
@@ -58,7 +58,7 @@ export function createPcapRunBinary(timeoutMs?: number): RunBinary {
     });
 }
 
-/** 文件选取(注入点;默认打开对话框,单选抓包文件)。 */
+/** File selection (injection point; default opens the dialog, single capture file). */
 export type PickPcap = () => Thenable<readonly vscode.Uri[] | undefined>;
 
 const defaultPickPcap: PickPcap = () =>
@@ -68,8 +68,8 @@ const defaultPickPcap: PickPcap = () =>
     filters: PCAP_FILE_FILTER
   });
 
-/** 一键开 PCAP:对话框 → Wireshark GUI 拉起(无超时)。启动失败(未检出/
- * 非零)如实警告;GUI 正常打开不刷通知(可见即反馈),启动记录落通道。 */
+/** One-click open PCAP: dialog -> Wireshark GUI started (no timeout). Start failure (not detected /
+ * non-zero) honestly warned; a GUI opening normally sends no notification (visible = feedback), the start record lands on the channel. */
 export async function runOpenPcap(
   deps: ProtocolToolingDeps,
   pickFiles: PickPcap,
@@ -79,7 +79,7 @@ export async function runOpenPcap(
   const picked = await pickFiles();
   const file = picked?.[0]?.fsPath;
   if (!file) {
-    return; // 取消:零动作,不起进程不出通知
+    return; // cancelled: zero action, no process started, no notification
   }
   log(`[pcap] launching ${deps.wiresharkPath} ${file}`);
   void run(deps.wiresharkPath, [file]).then((outcome) => {
@@ -94,8 +94,8 @@ export async function runOpenPcap(
   });
 }
 
-/** 跑 TShark(CLI 同源):对话框 → kode-kbengine capture analyze(--tshark
- * 用配置面路径)→ 报告原文落通道。CLI 未检出/失败如实警告并归因。 */
+/** Run TShark (same CLI source): dialog -> kode-kbengine capture analyze (--tshark
+ * uses the configured path) -> the report's raw text lands on the channel. CLI not detected / failure honestly warned and attributed. */
 export async function runAnalyzePcap(
   deps: ProtocolToolingDeps,
   pickFiles: PickPcap,
@@ -105,7 +105,7 @@ export async function runAnalyzePcap(
   const picked = await pickFiles();
   const file = picked?.[0]?.fsPath;
   if (!file) {
-    return; // 取消:零动作,不起进程不出通知
+    return; // cancelled: zero action, no process started, no notification
   }
   const cli = await resolveCliPath(deps);
   if (cli.path === '') {
@@ -144,9 +144,9 @@ export async function runAnalyzePcap(
   void vscode.window.showErrorMessage(`KBEngine 协议分析失败:${reason}`);
 }
 
-/** 装配入口:两条命令入 context.subscriptions;通道懒取(命令触发面才建,
- * 激活零开销面与 showStatus 同款)。run 二进制由工厂给(open 无超时/analyze
- * 长超时),测试注入 pickFiles 驱动对话框面。 */
+/** Assembly entry: both commands into context.subscriptions; the channel fetched lazily (built only on the command trigger face,
+ * the same zero-cost activation face as showStatus). The run binary comes from the factory (no timeout for open / long timeout for
+ * analyze), tests inject pickFiles to drive the dialog face. */
 export function setupProtocolPcapActions(
   context: vscode.ExtensionContext,
   opts: { pickFiles?: PickPcap; analyzeTimeoutMs?: number } = {}

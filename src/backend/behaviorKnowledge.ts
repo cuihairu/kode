@@ -1,50 +1,50 @@
 /**
- * C-23 交付①:KB-001 知识条目结构化(坑→lint/code action/hover 流水线的
- * 单一事实源)。每条知识带 appliesTo(适用属性类型/API)/detection(可静态
- * 检测的代码模式;detection 非空的条目自动成为 lint 规则候选)/fix(正确
- * 姿势);中英双语文案供 hover 注记(交付③)按「双语」口径一次渲染。
+ * C-23 delivery (1): KB-001 knowledge entry structuring (the single source of truth of the
+ * trap -> lint/code action/hover pipeline). Each entry carries appliesTo (applicable property types/APIs) / detection (statically
+ * detectable code patterns; entries with non-empty detection automatically become lint rule candidates) / fix (the correct
+ * posture); Chinese/English copy feeds the hover note (delivery (3)) rendered once under the "bilingual" criteria.
  *
- * 条目与 docs/knowledge/traps-index.md(en)/docs/zh/knowledge/traps-index.md
- * (zh)的数据行一一对应(trapZh/trapEn 即表格 Trap 列原文),tests/
- * behaviorKnowledge.test.ts 逐行锁步——本模块加条目必须同笔改两树索引页,
- * 反之亦然;索引页永不引入本模块没有的论断(KB-001 桶④纪律的机器可读面)。
+ * Entries correspond one to one to the data rows of docs/knowledge/traps-index.md (en) / docs/zh/knowledge/traps-index.md
+ * (zh) (trapZh/trapEn are the original text of the table's Trap column), locked line by line by tests/
+ * behaviorKnowledge.test.ts -- adding an entry to this module must change both tree index pages in the same stroke,
+ * and vice versa; the index pages never introduce claims this module lacks (the machine-readable face of the KB-001 bucket (4) discipline).
  *
- * detection 非空 ⟺ 存在静态检测面(src/behaviorLints.ts 按稳定 code 对账);
- * 检测语义一律以 KB 文章 grounding 为准,与知识冲突的形态绝不报(零误导)。
+ * detection non-empty <-> a static detection face exists (src/behaviorLints.ts reconciles by stable code);
+ * detection semantics are always governed by the KB article grounding; shapes conflicting with the knowledge are never reported (zero misleading).
  */
 
-/** 静态检测描述:detection 非空的条目自动成为 lint 规则候选 */
+/** Static detection description: entries with non-empty detection automatically become lint rule candidates */
 export interface BehaviorDetection {
-  /** 诊断稳定 code(与 behaviorLints.ts 常量同源,测试对账) */
+  /** Stable diagnostic code (same source as the behaviorLints.ts constants, reconciled by tests) */
   code: string;
 }
 
-/** 结构化行为知识条目(KB-001 陷阱索引行的机器可读形态) */
+/** Structured behaviour knowledge entry (machine-readable form of a KB-001 trap index row) */
 export interface BehaviorKnowledgeEntry {
-  /** 稳定 id(kebab-case;测试与诊断消息引用) */
+  /** Stable id (kebab-case; referenced by tests and diagnostic messages) */
   id: string;
-  /** 索引页 Trap 列原文(zh 树;锁步对账面) */
+  /** Original text of the index page's Trap column (zh tree; lock-step reconciliation face) */
   trapZh: string;
-  /** 索引页 Trap 列原文(en 树;锁步对账面) */
+  /** Original text of the index page's Trap column (en tree; lock-step reconciliation face) */
   trapEn: string;
-  /** 适用面:属性类型/API/回调名(中文描述) */
+  /** Applicability: property type/API/callback name (Chinese description) */
   appliesToZh: string;
   appliesToEn: string;
-  /** hover 注记可挂靠的词法符号(方法/属性名;空=不按词挂靠) */
+  /** Lexical symbol the hover note can attach to (method/attribute name; empty = no symbol-based attachment) */
   symbols: readonly string[];
-  /** 现象(中文)=hover 注记正文 */
+  /** Symptom (Chinese) = body of the hover note */
   symptomZh: string;
   symptomEn: string;
-  /** 正确姿势(中文)=hover 注记修复段 */
+  /** Correct posture (Chinese) = fix section of the hover note */
   fixZh: string;
   fixEn: string;
-  /** 静态检测面;null=该条不可静态检测(只有 hover/文档通道) */
+  /** Static detection face; null = the entry is not statically detectable (hover/doc channel only) */
   detection: BehaviorDetection | null;
-  /** 依据:引擎源码锚点或 KB 文章引用 */
+  /** Basis: engine source anchor or KB article citation */
   sources: readonly string[];
 }
 
-/** C-23 交付②三条规则的稳定诊断 code(behaviorLints.ts 同源对账) */
+/** Stable diagnostic codes of the C-23 delivery (2) three rules (same source as behaviorLints.ts, reconciled) */
 export const FIXED_DICT_NESTED_MUTATION_CODE = 'kbengine.fixedDictNestedMutation';
 export const DESTROYED_ENTITY_REFERENCE_CODE = 'kbengine.destroyedEntityReference';
 export const TIMER_LEAK_ON_DESTROY_CODE = 'kbengine.timerLeakOnDestroy';
@@ -388,23 +388,23 @@ export const BEHAVIOR_KNOWLEDGE_ENTRIES: readonly BehaviorKnowledgeEntry[] = [
   }
 ];
 
-/** detection 非空的条目(detection 非空自动成为 lint 规则候选) */
+/** Entries with non-empty detection (non-empty detection automatically makes lint rule candidates) */
 export const DETECTABLE_BEHAVIOR_ENTRIES: readonly BehaviorKnowledgeEntry[] =
   BEHAVIOR_KNOWLEDGE_ENTRIES.filter(entry => entry.detection !== null);
 
-/** 检测 code → 条目(behaviorLints 消息文案按此取,单一事实源) */
+/** detection code -> entry (behaviorLints message copy fetched from here, single source of truth) */
 export function behaviorEntryByCode(code: string): BehaviorKnowledgeEntry | undefined {
   return BEHAVIOR_KNOWLEDGE_ENTRIES.find(entry => entry.detection?.code === code);
 }
 
-/** 词法符号 → 注记条目(一个符号可挂多条,如 addTimer 挂两条:实体级安全/模块级泄漏) */
+/** Lexical symbol -> note entries (one symbol may carry several, e.g. addTimer carries two: entity-level safety / module-level leak) */
 export function behaviorEntriesForSymbol(word: string): readonly BehaviorKnowledgeEntry[] {
   return BEHAVIOR_KNOWLEDGE_ENTRIES.filter(entry => entry.symbols.includes(word));
 }
 
 /**
- * hover 行为注记段(C-23 交付③,双语):中英并排一次渲染,与环境语言无关
- * (验收口径「hover 注记双语」)。挂在既有 hover 尾部(`---` 分隔)。
+ * hover behaviour note section (C-23 delivery (3), bilingual): Chinese and English side by side, rendered once, independent of the
+ * environment language (acceptance criteria "bilingual hover note"). Attached to the existing hover tail (`---` separated).
  */
 export function behaviorNoteMarkdown(entry: BehaviorKnowledgeEntry): string {
   return `\n\n---\n\n⚠ 行为注记:${entry.symptomZh}\n\nBehavior note: ${entry.symptomEn}`
@@ -412,13 +412,13 @@ export function behaviorNoteMarkdown(entry: BehaviorKnowledgeEntry): string {
     + `\n\n依据/Evidence: ${entry.sources.join('; ')}`;
 }
 
-/** FIXED_DICT 属性 hover 注记(自属性 defTypeName===FIXED_DICT 时挂) */
+/** FIXED_DICT property hover note (attached when the owning property's defTypeName === FIXED_DICT) */
 export function fixedDictBehaviorNoteMarkdown(): string {
   const entry = behaviorEntryByCode(FIXED_DICT_NESTED_MUTATION_CODE);
   return entry ? behaviorNoteMarkdown(entry) : '';
 }
 
-/** 多条注记合并(同符号多条按序拼接) */
+/** Several notes merged (several notes on the same symbol concatenated in order) */
 export function behaviorNotesMarkdown(entries: readonly BehaviorKnowledgeEntry[]): string {
   return entries.map(behaviorNoteMarkdown).join('');
 }

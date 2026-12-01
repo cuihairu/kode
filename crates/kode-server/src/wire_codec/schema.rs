@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Schema(types.xml/alias.xml 结构重解析 → 名→布局)
+// Schema (structural re-parse of types.xml/alias.xml -> name -> layout)
 // ---------------------------------------------------------------------------
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -26,26 +26,26 @@ pub const MAX_TYPE_DEPTH: usize = 64;
 pub const MAX_EXPANDED_NODES: usize = 100_000;
 
 // ---------------------------------------------------------------------------
-// Schema(types.xml/alias.xml 结构重解析 → 名→布局)
+// Schema (structural re-parse of types.xml/alias.xml -> name -> layout)
 // ---------------------------------------------------------------------------
 
-/// 结构重解析得到的类型表达式(保留字段名/声明序,环在 resolve 检测)。
+/// Type expression obtained by structural re-parse (field names/declaration order kept; cycles detected in resolve).
 #[derive(Debug, Clone, PartialEq)]
 enum RawType {
-    /// 内建标量(UINT32/STRING/VECTOR3/...)。
+    /// Builtin scalar (UINT32/STRING/VECTOR3/...).
     Builtin(String),
-    /// 指向另一命名类型(types.xml 别名 directive / alias.xml 目标 / 自定义名)。
+    /// Reference to another named type (types.xml alias directive / alias.xml target / custom name).
     Named(String),
-    /// ARRAY <of> 元素表达式。
+    /// ARRAY <of> element expression.
     Array(Box<RawType>),
-    /// FIXED_DICT 字段(名 + 表达式),声明序。
+    /// FIXED_DICT field (name + expression), declaration order.
     FixedDict(Vec<(String, RawType)>),
-    /// XML 嵌套超过 [`MAX_TYPE_DEPTH`]:`from_sources` 停止下探的占位,resolve 报 TypeTooDeep。
+    /// XML nesting deeper than [`MAX_TYPE_DEPTH`]: the placeholder where `from_sources` stops descending; resolve reports TypeTooDeep.
     TooDeep,
 }
 
-/// def 类型 schema:`types.xml` + `alias.xml` → 可解析类型名 → [`WireLayout`]。
-/// 自足(结构重解析),不依赖 TypeGraph——graph 的 `field_refs` 丢名折平 <of>。
+/// def type schema: `types.xml` + `alias.xml` -> resolvable type names -> [`WireLayout`].
+/// Self-contained (structural re-parse), does not depend on TypeGraph -- the graph's `field_refs` drops names and flattens <of>.
 #[derive(Debug)]
 pub struct WireSchema {
     types: BTreeMap<String, RawType>,
@@ -91,7 +91,7 @@ impl ResolveBudget {
 }
 
 impl WireSchema {
-    /// 从 `types.xml` + `alias.xml` 文本构建(结构重解析,镜像 extract_types)。
+    /// Build from `types.xml` + `alias.xml` text (structural re-parse, mirroring extract_types).
     pub fn from_sources(types_xml: &str, alias_xml: &str) -> Self {
         let mut types = BTreeMap::new();
         if !types_xml.is_empty() {
@@ -120,8 +120,8 @@ impl WireSchema {
         WireSchema { types }
     }
 
-    /// 按名取布局(递归;环→[`WireError::Cycle`],未注册→[`WireError::UnknownType`],
-    /// 深度/展开预算→[`WireError::TypeTooDeep`]/[`WireError::ExpansionTooLarge`])。
+    /// Look up a layout by name (recursive; cycle -> [`WireError::Cycle`], unregistered -> [`WireError::UnknownType`],
+    /// depth/expansion budget -> [`WireError::TypeTooDeep`]/[`WireError::ExpansionTooLarge`]).
     pub fn resolve(&self, name: &str) -> Result<WireLayout, WireError> {
         let mut visiting = BTreeSet::new();
         let mut budget = ResolveBudget::default();
@@ -189,7 +189,7 @@ impl WireSchema {
     }
 }
 
-/// 内建标量 → 布局(builtin.rs BUILTIN_TYPES 全 21 项;VECTOR 是内建容器标量)。
+/// Builtin scalar -> layout (all 21 entries of builtin.rs BUILTIN_TYPES; VECTOR is a builtin container scalar).
 fn builtin_layout(name: &str) -> Option<WireLayout> {
     Some(match name {
         "UINT8" => WireLayout::U8,
@@ -218,7 +218,7 @@ fn builtin_layout(name: &str) -> Option<WireLayout> {
     })
 }
 
-/// 从 `<Type>` 元素(或顶层 `<NAME>` 元素)重解析出结构类型表达式。
+/// Re-parse a structural type expression from a `<Type>` element (or a top-level `<NAME>` element).
 ///
 /// `depth` is the XML nesting level below the top-level declaration; past
 /// [`MAX_TYPE_DEPTH`] the element is recorded as [`RawType::TooDeep`] and the
@@ -256,7 +256,7 @@ fn raw_type_from_element(doc: &kode_parser::xml::Document, idx: usize, depth: us
     }
 }
 
-/// 类型表达式指引:元素文本首个 token;空则回落 `type` 属性值(extract_types 同款)。
+/// Type expression directive: the first token of the element text; falls back to the `type` attribute value when empty (same as extract_types).
 fn directive_of(doc: &kode_parser::xml::Document, idx: usize) -> String {
     let e = doc.element(idx);
     if let Some(t) = e.first_text_token(doc) {
@@ -272,7 +272,7 @@ fn directive_of(doc: &kode_parser::xml::Document, idx: usize) -> String {
         .unwrap_or_default()
 }
 
-/// alias.xml 条目的目标名:Type 子元素文本 / 首个非 Type 子元素标签名 / 自身文本。
+/// Target name of an alias.xml entry: Type child element text / first non-Type child element tag name / own text.
 fn alias_target_of(doc: &kode_parser::xml::Document, idx: usize) -> String {
     let e = doc.element(idx);
     if let Some(t) = doc.child_element(idx, "Type") {

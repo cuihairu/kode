@@ -1,22 +1,22 @@
 /**
- * KFLOW 节点反查(FLOW-018,G2 选中节点的上游/下游工作区级反查纯核)。
+ * KFLOW node reverse lookup (FLOW-018, the pure core of G2 workspace-level upstream/downstream lookup for the selected node).
  *
- * 验收:选择节点反查上游/下游,保留导航历史(面板职责);未知和歧义
- * 结果可查看。
+ * Acceptance: look up upstream/downstream of the selected node, navigation history kept (panel responsibility); unknown and ambiguous
+ * results viewable.
  *
- * 口径:
- *   - 上游=全工作区扫描:逐文件解析调用边,两类匹配——①本地/导入调用:
- *     toNodeId 的 fn 段恰等于 `目标文件#函数名`(节点身份精确匹配,不猜);
- *     ②跨进程发送:toNodeId 是 rpc-declaration(解析层 fn 带 pending-def
- *     标记,无实体段)且其角色段=目标文件面推导角色、fn 名恰等——同名
- *     方法可能属他实体,如实标注「实体待证」候选(歧义可查看,不裁定);
- *   - 下游=目标函数自身文件的解析边:已解析边入下游面;带未解析原因码的
- *     边单列未解析面(code+detail+调用点,未知可查看);
- *   - 「打开图」链接只给可渲染目标:目标函数在其所属文件解析面有函数
- *     节点(场景入口可找到);pending-def 声明节点无真实文件,不给链接
- *     (实现落点归 def 契约接线,不在此反查);
- *   - 行号:callSite.line 0 基(解析层口径),展示 +1,跳转 0 基原样;
- *   - 零 vscode 依赖;词汇红线 R1(候选帧/上游/下游,无栈词汇)。
+ * Criteria:
+ *   - upstream = whole-workspace scan: parse call edges file by file, two kinds of matches -- (1) local/imported call:
+ *     the fn segment of toNodeId equals exactly `target file#function name` (exact node identity match, no guessing);
+ *     (2) cross-process send: toNodeId is an rpc-declaration (the parse-layer fn carries a pending-def
+ *     mark, no entity segment) and its role segment = the role derived from the target file face, fn name exactly equal -- a same-named
+ *     method may belong to another entity, honestly annotated "entity pending" candidate (ambiguity viewable, not adjudicated);
+ *   - downstream = the parse edges of the target function's own file: resolved edges enter the downstream face; edges carrying an
+ *     unresolved reason code are listed separately on the unresolved face (code + detail + call site, the unknown viewable);
+ *   - the "open graph" link is given only for renderable targets: the target function has a function
+ *     node on its own file's parse face (the scene entry can be found); pending-def declaration nodes have no real file, no link
+ *     (implementation landing belongs to the def contract wiring, not to this lookup);
+ *   - line numbers: callSite.line is 0-based (parse-layer criteria), display +1, jump 0-based as is;
+ *   - zero vscode dependency; vocabulary red line R1 (candidate frame/upstream/downstream, no stack vocabulary).
  */
 
 import { resolveFlowCallSites } from './flowCallResolver';
@@ -25,25 +25,25 @@ import type { FlowGraphEdge, FlowGraphNode } from './flowGraphModel';
 export interface FlowNodeInspectInput {
   rootKey: string;
   target: { filePath: string; functionName: string };
-  /** 工作区脚本文本(宿主有界收集;目标文件必须在内) */
+  /** Workspace script text (bounded collection by the host; the target file must be inside) */
   files: ReadonlyMap<string, string>;
-  /** 文件静态归属实体;null=无实体 */
+  /** Static owning entity of the file; null = no entity */
   entityForFile: (filePath: string) => string | null;
-  /** 面板有上一视图(导航历史非空)时显示返回链接 */
+  /** The panel shows a back link when it has a previous view (navigation history non-empty) */
   canGoBack: boolean;
 }
 
-/** 反查条目(上游调用者/下游被调者共形) */
+/** Lookup entry (same shape for upstream callers / downstream callees) */
 export interface FlowInspectItem {
-  /** 调用者/被调者文件(pending-def 声明节点为 null) */
+  /** Caller/callee file (null for pending-def declaration nodes) */
   file: string | null;
   functionName: string | null;
   label: string;
-  /** 调用点(0 基;声明契约段/未解析无调用点=null) */
+  /** Call site (0-based; declaration contract segment / unresolved without call site = null) */
   callSiteLine0: number | null;
-  /** local=本地/导入调用;cross-process=跨进程发送候选(实体待证) */
+  /** local = local/imported call; cross-process = cross-process send candidate (entity pending) */
   match: 'local' | 'cross-process';
-  /** 打开图链接(目标函数可渲染为场景入口) */
+  /** Open-graph link (the target function renderable as a scene entry) */
   openable: boolean;
   note: string | null;
 }
@@ -52,7 +52,7 @@ export interface FlowNodeInspectResult {
   target: { filePath: string; functionName: string; entity: string | null };
   upstream: FlowInspectItem[];
   downstream: FlowInspectItem[];
-  /** 未解析面:原因码+细节+调用点(未知可查看) */
+  /** Unresolved face: reason code + detail + call site (the unknown viewable) */
   unresolved: Array<{ code: string; detail: string; callSiteLine0: number | null }>;
   html: string;
 }
@@ -60,7 +60,7 @@ export interface FlowNodeInspectResult {
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** 文件面推导角色(解析层同源:scripts/<face>/ 目录;无匹配=null) */
+/** Role derived from the file face (same source as the parse layer: scripts/<face>/ directory; no match = null) */
 const faceRoleOf = (filePath: string): string | null => {
   const match = filePath.match(/[/\\]scripts[/\\](base|cell|client)[/\\]/);
   return match ? match[1] : null;
@@ -85,7 +85,7 @@ export function buildFlowNodeInspect(input: FlowNodeInspectInput): FlowNodeInspe
   const entity = entityForFile(target.filePath);
   const targetRole = faceRoleOf(target.filePath);
 
-  // 目标文件解析面的函数节点名集合(打开图链接的可渲染判据)
+  // set of function node names on the target file's parse face (renderability criterion for the open-graph link)
   const renderableByFile = new Map<string, Set<string>>();
   const noteRenderable = (filePath: string, nodes: FlowGraphNode[]): void => {
     const names = renderableByFile.get(filePath) ?? new Set<string>();
@@ -103,7 +103,7 @@ export function buildFlowNodeInspect(input: FlowNodeInspectInput): FlowNodeInspe
   const unresolved: Array<{ code: string; detail: string; callSiteLine0: number | null }> = [];
   const seenUpstream = new Set<string>();
 
-  /** 上游匹配(两类):本地/导入调用=节点身份精确匹配;跨进程发送=角色+方法名(实体待证) */
+  /** Upstream matches (two kinds): local/imported call = exact node identity match; cross-process send = role + method name (entity pending) */
   const matchUpstreamEdge = (
     edge: FlowGraphEdge,
     nodesById: ReadonlyMap<string, FlowGraphNode>
@@ -158,16 +158,16 @@ export function buildFlowNodeInspect(input: FlowNodeInspectInput): FlowNodeInspe
     try {
       result = resolveFlowCallSites({ text: fileText, filePath, rootKey });
     } catch {
-      continue; // 单文件解析失败不拖垮反查(该文件面缺失如实)
+      continue; // a single-file parse failure does not drag down the lookup (that file face reported missing, honestly)
     }
     noteRenderable(filePath, result.nodes);
     const nodesById = new Map(result.nodes.map(node => [node.id, node]));
 
-    // 自身文件:上游面(入边,同文件调用者)+下游面(出边)
+    // own file: upstream face (in-edges, same-file callers) + downstream face (out-edges)
     if (filePath === target.filePath) {
       for (const edge of result.edges) {
         if (edge.fromNodeId === fnNode.id) {
-          continue; // 下游面单独处理(见下)
+          continue; // the downstream face handled separately (see below)
         }
         const item = matchUpstreamEdge(edge, nodesById);
         if (item) {
@@ -206,7 +206,7 @@ export function buildFlowNodeInspect(input: FlowNodeInspectInput): FlowNodeInspe
       continue;
     }
 
-    // 上游面:其他文件的调用边反查
+    // upstream face: reverse lookup over other files' call edges
     for (const edge of result.edges) {
       const item = matchUpstreamEdge(edge, nodesById);
       if (item) {
@@ -230,7 +230,7 @@ export function buildFlowNodeInspect(input: FlowNodeInspectInput): FlowNodeInspe
   };
 }
 
-/** 反查视图 HTML(自包含零脚本;jump/open/back 面板内经 nonce 桥激活) */
+/** Reverse-lookup view HTML (self-contained, zero scripts; jump/open/back activated inside the panel through the nonce bridge) */
 const renderInspectHtml = (face: {
   target: { filePath: string; functionName: string; entity: string | null };
   upstream: FlowInspectItem[];

@@ -1,30 +1,30 @@
 /**
- * IDE-GIT-003:可取消且有界的只读 Git 执行器。
- * 用户约束(2026-10-29):默认开启、按需查询——本执行器只在被启用门控的调用面
- * 进入时启动 Git 子进程,绝不轮询/预取;历史泳道(004 分页日志、006 版本 diff、
- * 007 重命名追踪)统一经此出口,保证:
- * - 参数数组 + 无 shell:空格/中文/引号等特殊文件名逐字传递,不会变成命令;
- * - 只读白名单:写子命令(commit/push/reset…)与外联执行选项(--ext-diff/
- *   --textconv/--upload-pack…)在任何进程启动前就拒绝;
- * - 明确 cwd 与路径边界:cwd 必填,`--` 之后的路径参数解析后必须仍在 cwd 内
- *   (`..` 越界、cwd 外绝对路径都拒绝);
- * - 有界:超时、取消、输出超限都以 SIGKILL 终止当前子进程、清除定时器并
- *   只结算一次(迟到的 close 不覆盖结果),资源即释放;
- * - 无阻塞:只用异步 spawn,禁同步式进程调用(源码锁测试钉住)。
- * 全部外部依赖(spawn/定时器)注入,测试用假子进程即可覆盖全部失败路径。
+ * IDE-GIT-003: cancellable, bounded, read-only Git runner.
+ * User constraints (2026-10-29): on by default, queried on demand -- this runner starts a Git subprocess only when a
+ * enable-gated caller face is entered, never polls/prefetches; the history swimlanes (004 paged log, 006 version diff,
+ * 007 rename tracking) all go through this single exit, guaranteeing:
+ * - argument array + no shell: special file names (spaces/CJK/quotes) pass verbatim, never become commands;
+ * - read-only whitelist: write subcommands (commit/push/reset...) and options that execute externally (--ext-diff/
+ *   --textconv/--upload-pack...) are refused before any process starts;
+ * - explicit cwd and path boundary: cwd required, path arguments after `--` must still resolve inside cwd
+ *   (`..` escapes and absolute paths outside cwd both refused);
+ * - bounded: timeout, cancellation and output overflow all SIGKILL the current subprocess, clear the timers and
+ *   settle exactly once (a late close never overrides the result), resources released;
+ * - non-blocking: async spawn only, synchronous process calls forbidden (pinned by source-lock tests).
+ * All external dependencies (spawn/timers) injected; tests cover every failure path with fake subprocesses.
  */
 
 import { pathApiFor } from './workspacePath';
 import { spawnProcess } from './processManager';
 
-/** 取消令牌(结构兼容 vscode.CancellationToken;缺省回调时仅结算点轮询)。 */
+/** Cancellation token (structurally compatible with vscode.CancellationToken; without a callback, polled at settlement points only). */
 export interface GitCancellationToken {
   readonly isCancellationRequested: boolean;
-  /** 取消时回调(注册返回解除函数);用于运行中即时终止子进程。 */
+  /** Cancellation callback (registration returns a dispose function); used to kill the subprocess immediately while running. */
   onRequestCancel?(cb: () => void): { dispose(): void };
 }
 
-/** 执行器所需的子进程最小面(真实 ChildProcess 结构兼容)。 */
+/** Minimal subprocess face the runner needs (structurally compatible with a real ChildProcess). */
 export interface GitChildProcess {
   stdout: { on(event: 'data', listener: (chunk: Buffer | string) => void): void };
   stderr: { on(event: 'data', listener: (chunk: Buffer | string) => void): void };
@@ -33,7 +33,7 @@ export interface GitChildProcess {
   on(event: 'error', listener: (err: Error) => void): void;
 }
 
-/** 执行器依赖注入面(默认实现包一层 nodeSpawn + 原生定时器)。 */
+/** Runner dependency-injection face (default implementation wraps nodeSpawn + native timers). */
 export interface GitExecutorDeps {
   spawn(command: string, args: readonly string[], options: { cwd: string }): GitChildProcess;
   setTimeout(handler: () => void, timeoutMs: number): unknown;
@@ -50,10 +50,10 @@ export function defaultGitExecutorDeps(): GitExecutorDeps {
 }
 
 /**
- * 只读子命令白名单——写操作(提交/推送/重置/检出/分支…)一律不在表内,
- * 在任何进程启动前拒绝。覆盖历史泳道所需:004 分页 log/rev-list、006 版本
- * show/diff/cat-file、007 重命名追踪(log --follow / diff-tree)、定位
- * rev-parse/ls-files/status/blame/merge-base 等。
+ * Read-only subcommand whitelist -- write operations (commit/push/reset/checkout/branch...) are never in the table,
+ * refused before any process starts. Covers the history swimlanes: 004 paged log/rev-list, 006 version
+ * show/diff/cat-file, 007 rename tracking (log --follow / diff-tree), locating
+ * rev-parse/ls-files/status/blame/merge-base etc.
  */
 export const READONLY_GIT_SUBCOMMANDS: ReadonlySet<string> = new Set([
   'log',
@@ -76,10 +76,10 @@ export const READONLY_GIT_SUBCOMMANDS: ReadonlySet<string> = new Set([
   'version',
 ]);
 
-/** 会外联执行/注入执行的选项——即使在只读子命令下也禁止。 */
+/** Options that execute externally / inject execution -- forbidden even under read-only subcommands. */
 const FORBIDDEN_OPTION_PATTERN = /^--(ext-diff|textconv|upload-pack|receive-pack|exec)(=.*)?$/;
 
-/** 参数校验:通过返回 null,否则给出结构化拒绝原因(进程绝不启动)。 */
+/** Argument validation: null when passing, otherwise a structured refusal reason (the process never starts). */
 export function validateGitArgs(args: readonly string[], cwd: string): { reason: string } | null {
   if (!Array.isArray(args) || args.length === 0) {
     return { reason: 'args 为空:需要至少一个只读子命令' };
@@ -106,8 +106,8 @@ export function validateGitArgs(args: readonly string[], cwd: string): { reason:
     if (p === '') {
       return { reason: '路径参数为空' };
     }
-    // WIN-3:按 cwd 风格解析——POSIX cwd 走 posix,否则 win32 会把 /repo
-    // 锚到当前盘,cwd 内的合法路径反而判成越界。
+    // WIN-3: resolve by cwd style -- a POSIX cwd goes through posix, otherwise win32 would anchor /repo
+    // to the current drive and judge legitimate in-cwd paths as out of bounds.
     const P = pathApiFor(cwd);
     const abs = P.resolve(cwd, p);
     if (abs !== cwd && !abs.startsWith(cwd + P.sep)) {
@@ -117,7 +117,7 @@ export function validateGitArgs(args: readonly string[], cwd: string): { reason:
   return null;
 }
 
-/** 单次执行结果:成功数据,或结构化失败(调用面据此映射用户文案)。 */
+/** Single execution result: success data, or a structured failure (the caller maps the user copy from it). */
 export type GitRunOutcome =
   | { kind: 'ok'; stdout: string; stderr: string }
   | { kind: 'exit'; exitCode: number | null; stderr: string }
@@ -127,7 +127,7 @@ export type GitRunOutcome =
   | { kind: 'spawn'; message: string }
   | { kind: 'invalid-args'; reason: string };
 
-/** 回显进错误信息里的 stderr 上限(避免巨量输出进文案)。 */
+/** Upper bound of stderr echoed into the error message (keeps huge output out of the copy). */
 const STDERR_MESSAGE_CAP = 2000;
 
 function truncateForMessage(s: string): string {
@@ -135,21 +135,21 @@ function truncateForMessage(s: string): string {
 }
 
 export interface GitRunOptions {
-  /** 明确的工作目录(必填;路径边界的基准)。 */
+  /** Explicit working directory (required; the base of the path boundary). */
   cwd: string;
-  /** 超时毫秒数(>0;到点 SIGKILL 子进程)。 */
+  /** Timeout in milliseconds (>0; SIGKILL the subprocess when reached). */
   timeoutMs: number;
-  /** 单流输出字节上限(>0;stdout 或 stderr 超限即终止)。 */
+  /** Per-stream output byte limit (>0; terminated once stdout or stderr exceeds it). */
   maxOutputBytes: number;
-  /** 取消令牌(预取消短路不启动;运行中取消即终止)。 */
+  /** Cancellation token (pre-cancelled short-circuits without starting; cancelled while running = terminated). */
   token?: GitCancellationToken;
 }
 
 /**
- * 以参数数组运行一条只读 Git 命令。
- * 校验失败/预取消不启动进程;超时、运行中取消、输出超限都以 SIGKILL 终止
- * 当前子进程、清除定时器并只结算一次;启动失败(如 git 不在 PATH)返回
- * 结构化 spawn 结果,由调用面映射可操作提示。
+ * Run one read-only Git command with an argument array.
+ * Validation failure / pre-cancellation starts no process; timeout, cancellation while running, output overflow all SIGKILL the
+ * current subprocess, clear the timers and settle exactly once; a start failure (git not on PATH etc.) returns a
+ * structured spawn result, mapped by the caller into an actionable hint.
  */
 export function runGitReadOnly(
   args: readonly string[],
@@ -173,7 +173,7 @@ export function runGitReadOnly(
 
   return new Promise<GitRunOutcome>((resolve) => {
     let settled = false;
-    // 定时器句柄经持有对象写回(finish 闭包在赋值前定义,const 句柄即可)
+    // the timer handle is written back through a holder object (the finish closure is defined before the assignment, so a const handle works)
     const timer: { handle: unknown } = { handle: undefined };
     const stdoutChunks: Buffer[] = [];
     const stderrChunks: Buffer[] = [];
@@ -215,7 +215,7 @@ export function runGitReadOnly(
     collect(child.stderr, stderrChunks, false);
 
     child.on('close', (code: number | null, _signal: string | null) => {
-      if (settled) return; // 超时/取消/超限已结算,迟到的 close 不覆盖
+      if (settled) return; // timeout/cancellation/overflow already settled, a late close does not override
       settled = true;
       deps.clearTimeout(timer.handle);
       if (code === 0) {

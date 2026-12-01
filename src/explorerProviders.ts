@@ -44,10 +44,10 @@ import type {
   DefinitionHierarchyStats
 } from './explorerProvidersModel';
 
-/** 面板分类/分组标题走 vscode.l10n:调用期求值(语言切换即时生效),默认英文源串 */
-// l10nText 自 ./nlsRuntime 共享实现导入(KODE-I18N-002):六面共用公共取词入口
+/** Panel category/group titles go through vscode.l10n: evaluated at call time (language switch takes effect immediately), default English source strings */
+// l10nText imported from the shared implementation in ./nlsRuntime (KODE-I18N-002): one common lookup entry for six faces
 
-/** 根分组计数快照(UX-REVIEW-011③:视图标题徽章数据源) */
+/** Root group count snapshot (UX-REVIEW-011 (3): data source of the view title badge) */
 export interface EntityExplorerRootCounts {
   types: number;
   entities: number;
@@ -56,9 +56,9 @@ export interface EntityExplorerRootCounts {
 }
 
 /**
- * UX-REVIEW-011③:视图标题徽章(合计>0 才挂——空项目挂 0 是噪音;
- * tooltip=四组明细,侧栏压缩态下仍外露「里面有东西」)。纯函数便于对账,
- * 宿主(views.ts)只做赋值。
+ * UX-REVIEW-011 (3): view title badge (attached only when the total > 0 -- a 0 badge on an empty project is noise;
+ * tooltip = the four-group breakdown; "there is something inside" still shows in the collapsed sidebar). Pure function for easy
+ * reconciliation; the host (views.ts) only assigns.
  */
 export function entityExplorerBadgeOf(
   counts: EntityExplorerRootCounts
@@ -81,14 +81,14 @@ export class EntityExplorerProvider implements vscode.TreeDataProvider<EntityTre
   readonly onDidChangeTreeData = this._onDidChangeTreeData.event;
 
   /**
-   * UX-REVIEW-011③:根分组每次实际渲染时回调计数快照;宿主(views.ts)
-   * 据此设 TreeView.badge,侧栏压缩态下标题徽章仍外露「里面有东西」。
-   * 计数只在 getRootGroups 真正执行时产生,不做急切扫描,零额外开销。
+   * UX-REVIEW-011 (3): callback with the count snapshot every time the root groups are really rendered; the host (views.ts)
+   * sets TreeView.badge from it, so the title badge still shows "there is something inside" in the collapsed sidebar.
+   * Counts are produced only when getRootGroups really runs, no eager scanning, zero extra cost.
    */
   constructor(
     private readonly onRootCounts?: (counts: EntityExplorerRootCounts) => void,
-    /** 目录着色批(FOLDER-COLOR-001):根分组图标解析器(渲染期求值;门关/
-     * 未注入=undefined 走默认 ThemeIcon,钉子:双条件缺一零装饰) */
+    /** Directory colouring batch (FOLDER-COLOR-001): root group icon resolver (evaluated at render time; gate off /
+     * not injected = undefined -> default ThemeIcon; pinned: either condition missing = zero decoration) */
     private readonly groupIcons?: (category: DefinitionCategory) => TreeIconPathOverride | undefined
   ) {}
 
@@ -139,10 +139,10 @@ export class EntityExplorerProvider implements vscode.TreeDataProvider<EntityTre
         return element.section.groups.map(group => new DefinitionGroupItem(group));
       }
 
-      // 不可达(批72 定性):所有 DefinitionSectionDescriptor 构造点(buildDefinitionViewModel
-// 与 buildDatabaseViewModel)均显式提供 items 数组(或 groups),从不留空。
-// 故 element.section.items 恒为数组,`|| []` 兜底右臂无触发路径。
-// 真臂行为由既有 explorerProvidersBranches.test.ts 子项展开用例锁定。
+      // unreachable (batch 72 classification): every DefinitionSectionDescriptor construction site (buildDefinitionViewModel
+// and buildDatabaseViewModel) explicitly provides the items array (or groups), never leaving it empty.
+// So element.section.items is always an array, the `|| []` fallback right arm has no triggering path.
+// The real-arm behaviour is locked by the existing explorerProvidersBranches.test.ts child expansion cases.
 /* istanbul ignore start */
       return (element.section.items || []).map(item => new DefinitionLeafItem(item));
 /* istanbul ignore stop */
@@ -175,7 +175,7 @@ export class EntityExplorerProvider implements vscode.TreeDataProvider<EntityTre
     ];
   }
 
-  /** 计数快照外发(构造期注入的宿主回调;无注入时为空操作) */
+  /** Count snapshot outbound (host callback injected at construction; no-op when not injected) */
   private publishRootCounts(counts: EntityExplorerRootCounts): void {
     this.onRootCounts?.(counts);
   }
@@ -608,7 +608,7 @@ export class EntityExplorerProvider implements vscode.TreeDataProvider<EntityTre
         command: {
           command: 'kbengine.database.open',
           title: 'Open Database Schema',
-          // AUD-055:根身份随命令入参贯穿,A/B 同名实体各开各根
+          // AUD-055: root identity carried through with the command arguments, A/B same-named entities each open their own root
           arguments: [entry.name, table.name, field.name, workspaceRoot]
         }
       }))
@@ -685,8 +685,8 @@ export class EntityExplorerProvider implements vscode.TreeDataProvider<EntityTre
     }
     groups.push(...inheritedGroups);
 
-    // 不可达(批62 定性):上方 `inheritedGroups.length === 0` 已早退,走到这里
-    // groups 至少含一个继承组,长度不可能为 0。
+    // unreachable (batch 62 classification): `inheritedGroups.length === 0` above returned early, so reaching here
+    // groups contains at least one inherited group, its length cannot be 0.
     /* istanbul ignore start */
     if (groups.length === 0) {
       return null;
@@ -1062,8 +1062,8 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
     const components = this.serverManager.getAllServers();
     const runningServers = this.serverManager.getRunningServers();
 
-    // 批112 用户令:telnet 状态灯移出本树(独立视图 kbengine.telnetStatus,
-    // 见 src/telnetTree.ts),本树只列 server 进程
+    // batch 112 user order: the telnet status lamp moved out of this tree (own view kbengine.telnetStatus,
+    // see src/telnetTree.ts); this tree lists server processes only
     return components.map(component => {
       const runningServer = runningServers.get(component.name);
       const status = runningServer?.status || ServerStatus.Stopped;

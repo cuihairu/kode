@@ -1,20 +1,20 @@
-//! 流敏感 `self.<attr>` 类型 RPC 面(RUST-MIGRATION-AUDIT-006 B1 车道批 1,
-//! LANG-NAR-1):`$/kode/python/selfAttributeFlow` 薄注册,引擎本体在
+//! Flow-sensitive `self.<attr>` type RPC face (RUST-MIGRATION-AUDIT-006 B1 lane batch 1,
+//! LANG-NAR-1): thin registration of `$/kode/python/selfAttributeFlow`; the engine body is
 //! [`kode_python::self_flow`](kode_python::self_flow)(TS
-//! selfAttributeFlowTypes.ts 逐字移植)。本文件只做参数/响应形状。
+//! a verbatim port of selfAttributeFlowTypes.ts). This file only shapes parameters/responses.
 //!
-//! 契约(与 TS 纯函数同形):
-//! - 入参 `{lines: string[], queryLine, attr, versionKey?}`:lines = 调用方
-//!   行数组原样(inlay 路传 `getText().split(/\r?\n/)` 产物,诊断路传掩码行;
-//!   Rust 不二次掩码/不切行),queryLine/行号 0 基,attr 为属性名,
-//!   versionKey = TS flowVersionKeyForDocument 产物的不透明缓存键(缺省 =
-//!   现解析不缓存);
-//! - 出参 `{flow: null | {types: string[], annotation: string|null,
-//!   hasNone, narrowed}}`:types 升序去重;annotation 为 ` | ` 联接或 null
-//!   (types 空);非法入参(attr 空/查询行越界/queryLine 负)→ flow:null,
-//!   与 TS inferSelfAttributeFlow 返回 null 逐字对齐;
-//! - 本面取代「流证据留 TS 单一来源」旧口径(attribute_none.rs 头注同步),
-//!   TS 引擎保留为兜底(kbengine.core.backend=ts 杀开关语义不变)。
+//! Contract (same shape as the TS pure function):
+//! - input `{lines: string[], queryLine, attr, versionKey?}`: lines = the caller's
+//!   line array as is (the inlay path passes the product of `getText().split(/\r?\n/)`, the diagnostics path passes masked lines;
+//!   Rust neither masks again nor splits lines), queryLine/line numbers 0-based, attr is the attribute name,
+//!   versionKey = the opaque cache key produced by TS flowVersionKeyForDocument (default =
+//!   parse now, no cache);
+//! - output `{flow: null | {types: string[], annotation: string|null,
+//!   hasNone, narrowed}}`: types sorted ascending, deduplicated; annotation joined with ` | ` or null
+//!   (types empty); illegal input (attr empty / query line out of range / queryLine negative) -> flow:null,
+//!   aligned verbatim with TS inferSelfAttributeFlow returning null;
+//! - this face replaces the old "flow evidence stays TS single-source" criteria (attribute_none.rs header updated in sync);
+//!   the TS engine is kept as fallback (kbengine.core.backend=ts kill-switch semantics unchanged).
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -30,13 +30,13 @@ pub fn register(reg: &mut RpcRegistry) {
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 struct SelfAttributeFlowParams {
-    /// 调用方行数组原样(不掩码/不切行)
+    /// The caller's line array as is (no masking / no splitting)
     lines: Vec<String>,
-    /// 0 基查询行(负值非法 → flow null)
+    /// 0-based query line (negative is illegal -> flow null)
     query_line: i64,
-    /// 属性名(空 → flow null)
+    /// Attribute name (empty -> flow null)
     attr: String,
-    /// LRU 解析缓存键(不透明字符串;缺省不缓存)
+    /// LRU parse cache key (opaque string; no cache by default)
     version_key: Option<String>,
 }
 
@@ -60,7 +60,7 @@ fn self_attribute_flow(params: Value) -> Result<Value, String> {
             .iter()
             .map(|line| line.encode_utf16().collect())
             .collect();
-        // RUST-072:取消(Err)经 worker 结算按取消表裁定 -32800,在此透传。
+        // RUST-072: cancellation (Err) is settled by the worker as -32800 per the cancellation table, passed through here.
         infer_self_attribute_flow(
             &lines,
             params.query_line as usize,

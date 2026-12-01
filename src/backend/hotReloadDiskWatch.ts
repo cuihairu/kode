@@ -1,29 +1,29 @@
 /**
- * 热更磁盘监视装配核(HR-PR-05,书 §19.4 disk-watch):
- * - 零 vscode 导入:FileSystemWatcher 以工厂注入(真装配传
- *   vscode.createFileSystemWatcher 的薄适配;测试传内存 watcher 总线);
- * - HR-WATCH-003 磁盘事件进流水线:change/create 事件经 isWatchableScriptFile
- *   过滤后以 source='disk-change' offer;与 save 事件的重叠去重在流水线纯核
- *   (同 pending 归并记 disk-save-overlap,不双发);delete 事件不 offer
- *   (已删除文件由流水线稳定等待如实丢弃,此处直接不理,记诊断);
- * - HR-WATCH-004 只监已声明根:每根派生递归 glob(根下全部 .py),根外
- *   事件天然到不了(watcher 模式匹配),过滤面再拦排除目录/备份名;
- * - HR-WATCH-005 生命周期:dispose 全清;rebuild = 旧 watcher 全 dispose
- *   +按新根重建(配置/根变更),armed 状态跨 rebuild 保持(重建不重开
- *   基线窗,真 watcher 重建不会对既有文件补发事件);
- * - HR-WATCH-015 基线不是变更:arm() 之前到达的磁盘事件一律丢弃并记
- *   诊断——激活期先建 watcher 后 arm,启动绝不把既有文件当变更发送;
- * - Git 批量变更(分支切换/checkout):本核只保证逐事件不吞不放大,爆发
- *   由流水线三层兜住=波次归集(同窗一批)+同内容去重(checkout 还原同字节
- *   不重发)+批量预览阈值(超阈只预览不自动发,HR-WATCH-016);
- * - 远端形态(WSL //wsl$、UNC、Remote SSH):路径一律先经
- *   canonicalizeScriptFilePath 规范化再过滤/offer,与发送面同键。
+ * Hot-reload disk-watch assembly core (HR-PR-05, book section 19.4 disk-watch):
+ * - zero vscode imports: FileSystemWatcher injected through a factory (real assembly passes a
+ *   thin adapter of vscode.createFileSystemWatcher; tests pass an in-memory watcher bus);
+ * - HR-WATCH-003 disk events enter the pipeline: change/create events filtered by isWatchableScriptFile
+ *   and offered with source='disk-change'; overlap with save events is deduplicated in the pipeline's pure core
+ *   (same pending merged, recorded as disk-save-overlap, no double send); delete events are not offered
+ *   (a deleted file is honestly dropped by the pipeline's stable wait; simply ignored here, a diagnostic recorded);
+ * - HR-WATCH-004 only declared roots watched: a recursive glob derived per root (all .py under the root); events outside
+ *   roots never arrive (watcher pattern matching); the filter face additionally blocks excluded directories/backup names;
+ * - HR-WATCH-005 lifecycle: dispose clears everything; rebuild = all old watchers disposed
+ *   + rebuilt on the new roots (config/root change); the armed state persists across rebuilds (rebuild does not reopen
+ *   the baseline window, a real rebuilt watcher never replays events for existing files);
+ * - HR-WATCH-015 baseline is not a change: disk events arriving before arm() are dropped with a
+ *   diagnostic -- at activation watchers are built first then armed, startup never sends existing files as changes;
+ * - Git bulk changes (branch switch/checkout): this core only guarantees per-event handling without swallowing or amplifying; a burst
+ *   is absorbed by the pipeline's three layers = wave collection (one batch per window) + same-content dedupe (checkout restoring
+ *   identical bytes is not resent) + bulk preview threshold (above the threshold preview only, no auto send, HR-WATCH-016);
+ * - remote shapes (WSL //wsl$, UNC, Remote SSH): paths always go through
+ *   canonicalizeScriptFilePath before filtering/offering, same key as the send face.
  */
 
 import { canonicalizeScriptFilePath } from './hotReloadModuleIdentity';
 import { isWatchableScriptFile, type HotReloadEventSource, type WatchableFileOptions } from './hotReloadSavePipeline';
 
-/** watcher 最小面(真装配适配 vscode.FileSystemWatcher 的 create/change/delete) */
+/** Minimal watcher face (real assembly adapts vscode.FileSystemWatcher's create/change/delete) */
 export interface DiskWatcherHandle {
   readonly pattern: string;
   readonly onDidChange: (cb: (uri: string) => void) => void;
@@ -32,10 +32,10 @@ export interface DiskWatcherHandle {
   readonly dispose: () => void;
 }
 
-/** watcher 工厂:真装配=vscode.createFileSystemWatcher 薄适配;测试=内存总线 */
+/** Watcher factory: real assembly = thin adapter of vscode.createFileSystemWatcher; tests = in-memory bus */
 export type DiskWatcherFactory = (pattern: string) => DiskWatcherHandle;
 
-/** 磁盘监视诊断型(装配面可审查;HR-WATCH-017 同思路,本核子集) */
+/** Disk-watch diagnostic type (reviewable on the assembly face; same idea as HR-WATCH-017, a subset of it in this core) */
 export type DiskWatchDiagnosticType =
   | 'watch-created'
   | 'dropped-before-arm'
@@ -49,17 +49,17 @@ export interface DiskWatchDiagnostic {
 }
 
 export interface HotReloadDiskWatchOptions {
-  /** 事件管线入口(流水线纯核的 offer;去抖/归并/去重/波次都在那头) */
+  /** Event pipeline entry (the pure pipeline core's offer; debounce/merge/dedupe/waves all live there) */
   readonly offer: (file: string, source: HotReloadEventSource) => void;
-  /** watcher 工厂(注入) */
+  /** Watcher factory (injected) */
   readonly createWatcher: DiskWatcherFactory;
-  /** 过滤选项(HR-WATCH-004;缺省 .py + 默认排除表) */
+  /** Filter options (HR-WATCH-004; default .py + the default exclusion table) */
   readonly filterOptions?: WatchableFileOptions;
-  /** 诊断出口(可缺省) */
+  /** Diagnostic exit (optional) */
   readonly onDiagnostic?: (diagnostic: DiskWatchDiagnostic) => void;
 }
 
-/** 磁盘监视控制器(HR-PR-05):按根建 watcher,事件过滤后喂流水线 */
+/** Disk-watch controller (HR-PR-05): builds watchers per root, filters events and feeds the pipeline */
 export class HotReloadDiskWatchController {
   private readonly offer: (file: string, source: HotReloadEventSource) => void;
   private readonly createWatcher: DiskWatcherFactory;
@@ -67,7 +67,7 @@ export class HotReloadDiskWatchController {
   private readonly onDiagnostic?: (diagnostic: DiskWatchDiagnostic) => void;
 
   private readonly watchers: DiskWatcherHandle[] = [];
-  /** HR-WATCH-015:基线窗未关(未 arm)前,磁盘事件一律丢弃 */
+  /** HR-WATCH-015: before the baseline window closes (not armed), disk events are dropped */
   private armed = false;
   private disposed = false;
 
@@ -78,19 +78,19 @@ export class HotReloadDiskWatchController {
     this.onDiagnostic = options.onDiagnostic;
   }
 
-  /** 自省:当前 watcher 模式集合(测试/装配面核查) */
+  /** Introspection: the current set of watcher patterns (tests/assembly face check) */
   watchedPatterns(): string[] {
     return this.watchers.map(watcher => watcher.pattern);
   }
 
-  /** 自省:基线窗状态(HR-WATCH-015) */
+  /** Introspection: baseline window state (HR-WATCH-015) */
   isArmed(): boolean {
     return this.armed;
   }
 
   /**
-   * HR-WATCH-004 只监已声明根:每根派生递归 glob(根下全部 .py)。
-   * 根先规范化(与流水线/发送面同键),空规范化根如实跳过不建 watcher。
+   * HR-WATCH-004 only declared roots watched: a recursive glob derived per root (all .py under the root).
+   * Roots are canonicalised first (same key as the pipeline/send face); an empty canonical root is honestly skipped, no watcher built.
    */
   watchRoots(roots: readonly string[]): void {
     if (this.disposed) {
@@ -111,7 +111,7 @@ export class HotReloadDiskWatchController {
     }
   }
 
-  /** HR-WATCH-015:基线窗关闭,此后磁盘事件才视为变更 */
+  /** HR-WATCH-015: the baseline window closes; only afterwards are disk events treated as changes */
   arm(): void {
     if (this.disposed) {
       return;
@@ -120,9 +120,9 @@ export class HotReloadDiskWatchController {
   }
 
   /**
-   * HR-WATCH-005 生命周期:按新根重建(配置/根/模式变更)。
-   * 旧 watcher 全 dispose;armed 保持不变——重建不重开基线窗(真 watcher
-   * 重建不会对既有文件补发事件,重开反而制造启动全仓发送风险)。
+   * HR-WATCH-005 lifecycle: rebuild on the new roots (config/root/pattern change).
+   * All old watchers disposed; armed unchanged -- rebuild does not reopen the baseline window (a real watcher
+   * rebuild never replays events for existing files; reopening would create the risk of a whole-repo send at startup).
    */
   rebuild(roots: readonly string[]): void {
     if (this.disposed) {
@@ -135,7 +135,7 @@ export class HotReloadDiskWatchController {
     this.watchRoots(roots);
   }
 
-  /** HR-WATCH-005:停用全清(含 dispose 全部 watcher),后续事件不再受理 */
+  /** HR-WATCH-005: disable clears everything (including disposing all watchers); later events are no longer accepted */
   dispose(): void {
     if (this.disposed) {
       return;
@@ -149,7 +149,7 @@ export class HotReloadDiskWatchController {
     this.onDiagnostic?.({ type: 'disposed', detail: 'disk watch disposed' });
   }
 
-  /** 磁盘事件统一入口:基线窗 → 过滤 → offer(disk-change) */
+  /** Unified disk event entry: baseline window -> filter -> offer (disk-change) */
   private handleDiskEvent(rawUri: string): void {
     if (this.disposed) {
       return;
@@ -170,7 +170,7 @@ export class HotReloadDiskWatchController {
     this.offer(canonical, 'disk-change');
   }
 
-  /** 删除事件不进流水线(已删除由稳定等待如实丢弃);记诊断如实可审查 */
+  /** Delete events do not enter the pipeline (deletion is honestly dropped by the stable wait); a diagnostic is recorded for review */
   private handleDelete(rawUri: string): void {
     if (this.disposed) {
       return;
@@ -179,7 +179,7 @@ export class HotReloadDiskWatchController {
   }
 }
 
-/** 派生 glob(装配面复用:vscode.RelativePattern 的 pattern 段) */
+/** Derived glob (reused by the assembly face: the pattern segment of vscode.RelativePattern) */
 export function deriveWatchGlob(root: string): string {
   const canonical = canonicalizeScriptFilePath(root);
   return canonical.length > 0 ? `${canonical}/**/*.py` : '';

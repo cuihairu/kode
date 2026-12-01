@@ -9,37 +9,37 @@ import { KBENGINE_TYPES } from '../backend/kbengineMetadata';
 import { getEntityCustomTypesSnapshot, getWorkspaceRootForDocument, type CustomTypeInfo } from '../definitionWorkspace';
 
 /**
- * alias.xml 直接编辑能力(KODE-SYN-003):条目目标位的补全与跳转。
+ * alias.xml direct editing capability (KODE-SYN-003): completion and jump at the entry target position.
  *
- * 引擎装载语境(datatypes.cpp loadTypes 单遍):alias.xml 在 types.xml 之后
- * 装载,条目目标只可解内建名、types.xml 已注册名与本文件**先于本条**声明的
- * 别名名(前向引用/循环引擎报错中止)。两个 provider 只按这条可解域供货:
- * 补全不供后文名,跳转只落可解声明位,不猜文档身份。
+ * Engine loading context (datatypes.cpp loadTypes single pass): alias.xml is loaded after types.xml; an entry target
+ * may only resolve to builtin names, names already registered in types.xml and alias names declared **earlier in this
+ * file** (forward references/cycles abort with an engine error). The two provider supply only within this resolvable domain:
+ * completion never offers later names, jump lands only on resolvable declaration positions, document identity never guessed.
  *
- * 纯 vscode provider 薄壳:注册表统一走 getEntityCustomTypesSnapshot
- * (语义索引快照,types.xml 未保存编辑经 open-version 前进即时生效);
- * 本文件未保存条目按缓冲文本解析,与诊断面 validateAliasXmlDocument
- * 同一装载语境。
+ * Thin pure vscode provider shell: the registry goes uniformly through getEntityCustomTypesSnapshot
+ * (semantic index snapshot; unsaved types.xml edits take effect immediately through the open-version advance);
+ * unsaved entries in this file are parsed from the buffer text, same loading context as the
+ * diagnostics face validateAliasXmlDocument.
  */
 
-/** alias.xml 顶层条目(根的直接子元素)目标位语境 */
+/** Target-position context of a top-level alias.xml entry (direct child of the root) */
 interface AliasEntryContext {
-  /** 光标所在顶层条目 */
+  /** Top-level entry under the cursor */
   entry: DefElementNode;
-  /** 条目名(别名名) */
+  /** Entry name (alias name) */
   entryName: string;
 }
 
-/** 可解域条目(补全/跳转共用):本文件先于光标的条目或 types.xml 注册面 */
+/** Resolvable-domain entries (shared by completion/jump): entries of this file before the cursor, or the types.xml registry face */
 interface ResolvableEntry {
   name: string;
-  /** 本文件条目:同文档区间;types.xml 条目:文件+行 */
+  /** This file's entries: same-document range; types.xml entries: file + line */
   location:
     | { kind: 'document'; entry: DefElementNode }
     | { kind: 'registry'; info: CustomTypeInfo };
 }
 
-/** 词边界取词(与 typesXmlReferences wordAt 同口径:标识符字符) */
+/** Word at the word boundary (same criteria as typesXmlReferences wordAt: identifier characters) */
 function wordAt(content: string, offset: number): string {
   const isWordChar = (ch: string) => /[A-Za-z0-9_]/.test(ch);
   let start = offset;
@@ -53,7 +53,7 @@ function wordAt(content: string, offset: number): string {
   return content.slice(start, end);
 }
 
-/** 解析 alias.xml 文档(畸形返回 null,与诊断面零发现口径一致) */
+/** Parse the alias.xml document (malformed returns null, same zero-finding criteria as the diagnostics face) */
 function parseAliasDocument(content: string): DefDocument | null {
   try {
     const document = parseDefDocument(content);
@@ -64,8 +64,8 @@ function parseAliasDocument(content: string): DefDocument | null {
 }
 
 /**
- * 光标是否在某顶层条目内,并给出条目语境。目标位=条目体内(开标签之后);
- * 光标在条目名/闭标签上不属于目标位(那是别名声明本身,不在本模块供货域)。
+ * Whether the cursor is inside a top-level entry, giving the entry context. Target position = inside the entry body (after the opening tag);
+ * cursor on the entry name / closing tag is not a target position (that is the alias declaration itself, not in this module's supply domain).
  */
 function aliasEntryContextAt(document: DefDocument, offset: number): AliasEntryContext | null {
   if (!document.root) {
@@ -73,7 +73,7 @@ function aliasEntryContextAt(document: DefDocument, offset: number): AliasEntryC
   }
   for (const entry of getDirectChildElements(document.root)) {
     if (offset >= entry.tagStart && offset <= entry.closeTagEnd) {
-      // 条目名段(开标签内)不是目标位
+      // the entry-name segment (inside the opening tag) is not a target position
       if (offset < entry.contentStart) {
         return null;
       }
@@ -83,7 +83,7 @@ function aliasEntryContextAt(document: DefDocument, offset: number): AliasEntryC
   return null;
 }
 
-/** 光标处的目标词:目标位上有词才供货;ARRAY/FIXED_DICT 是声明关键字非引用名 */
+/** Target word at the cursor: supplied only when there is a word at the target position; ARRAY/FIXED_DICT are declaration keywords, not reference names */
 function targetWordAt(content: string, document: DefDocument, offset: number): string | null {
   const context = aliasEntryContextAt(document, offset);
   if (!context) {
@@ -97,11 +97,11 @@ function targetWordAt(content: string, document: DefDocument, offset: number): s
 }
 
 /**
- * 可解域三源(引擎单遍装载序):
- * ① 本文件先于光标的条目(含未保存缓冲条目;`excludeName`=光标所在条目自身
- *   ——引擎读指引时本条尚未注册,自引用与前向引用同口径);
- * ② types.xml 注册面(快照,过滤 alias.xml 来源——alias 条目只认本文件序)。
- * 内建名单独由 BUILTIN 集合承载,不入此列。
+ * Three sources of the resolvable domain (engine single-pass loading order):
+ * (1) entries of this file before the cursor (including unsaved buffer entries; `excludeName` = the entry the cursor is in
+ *   -- the engine has not registered this entry when reading the directive, self-reference and forward reference share the criteria);
+ * (2) the types.xml registry face (snapshot, alias.xml sources filtered out -- alias entries only honour this file's order).
+ * The builtin list is carried separately by the BUILTIN set, not listed here.
  */
 function resolvableEntriesBefore(
   document: DefDocument,
@@ -142,7 +142,7 @@ function resolvableEntriesBefore(
   return entries;
 }
 
-/** 内建类型名集合(补全供货 + 跳转负判:内建名无文件落点,返回空) */
+/** Builtin type name set (completion supply + jump negative check: builtin names have no file landing spot, returns empty) */
 const BUILTIN_NAMES: ReadonlySet<string> = new Set(KBENGINE_TYPES.map(item => item.name));
 
 export async function provideAliasXmlCompletionItems(
@@ -155,7 +155,7 @@ export async function provideAliasXmlCompletionItems(
     return [];
   }
   const offset = document.offsetAt(position);
-  // 目标位语境:光标须在某顶层条目体内(开标签后),否则零供货
+  // target-position context: the cursor must be inside a top-level entry body (after the opening tag), otherwise zero supply
   if (!aliasEntryContextAt(parsed, offset)) {
     return [];
   }
@@ -164,7 +164,7 @@ export async function provideAliasXmlCompletionItems(
   const enclosing = aliasEntryContextAt(parsed, offset);
   const items: vscode.CompletionItem[] = [];
 
-  // 声明关键字(引擎指引分支:FIXED_DICT/ARRAY 复合结构入口)
+  // declaration keywords (engine directive branches: FIXED_DICT/ARRAY composite structure entry)
   for (const keyword of ['ARRAY', 'FIXED_DICT'] as const) {
     const item = new vscode.CompletionItem(
       keyword,
@@ -173,7 +173,7 @@ export async function provideAliasXmlCompletionItems(
     item.detail = '复合类型声明关键字';
     items.push(item);
   }
-  // 内建类型
+  // builtin types
   for (const builtin of KBENGINE_TYPES) {
     const item = new vscode.CompletionItem(
       builtin.name,
@@ -182,8 +182,8 @@ export async function provideAliasXmlCompletionItems(
     item.detail = 'KBEngine 内建类型';
     items.push(item);
   }
-  // 可解域自定义名(本文件先于光标条目 + types.xml 注册面;去重已内置,
-  // 光标所在条目自身排除=自引用同引擎「读指引时本条未注册」口径)
+  // resolvable-domain custom names (this file's entries before the cursor + the types.xml registry face; dedupe built in,
+  // the entry the cursor is in excluded = self-reference under the same engine criteria "not yet registered when reading the directive")
   for (const entry of resolvableEntriesBefore(parsed, offset, registry, enclosing?.entryName)) {
     const item = new vscode.CompletionItem(entry.name, vscode.CompletionItemKind.Class);
     item.detail =
@@ -209,7 +209,7 @@ export async function provideAliasXmlDefinition(
   if (!word) {
     return null;
   }
-  // 内建名无声明落点(引擎内建表非文档实体)
+  // builtin names have no declaration landing spot (the engine builtin table is not a document entity)
   if (BUILTIN_NAMES.has(word)) {
     return [];
   }

@@ -1,8 +1,8 @@
-// SRC-002(阶段 1):entityMapping.ts 尾部独立解析/身份辅助函数
-// (2988..3296)迁出。纯移动:区域原文零改动,manager 上方对私有辅助的引用
-// 经本模块导入回注,公开导出在 entityMapping.ts 经 re-export 保持既有导入
-// 路径不变(消费者零改动)。区域自包含(无 manager 引用),仅依赖 vscode
-// 运行时与若干类型导入。
+// SRC-002 (stage 1): standalone parse/identity helper functions moved out of the tail of entityMapping.ts
+// (lines 2988..3296). Pure move: the region's text unchanged, the references to the private helpers above the manager
+// are injected back through imports from this module; public exports keep the existing import
+// paths via re-export in entityMapping.ts (zero consumer changes). The region is self-contained (no manager references), depending only on the vscode
+// runtime and a few type imports.
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 import * as path from 'path';
@@ -18,9 +18,9 @@ import { buildPythonSymbolsInRust } from './backend/pythonCallGraphRust';
 import type { PythonSymbolCall, PythonSymbolsRustResult } from './backend/pythonCallGraphRust';
 import type { DefinitionSemanticCategory } from './backend/definitionSemantics';
 import { normalizeLookupPath } from './backend/definitionSemantics';
-// RUST-145 批 1:方法块解析/区块推断/调用层次 resolve 决策核迁入
-// backend 纯库(Rust python_method_calls.rs golden 对拍同源),此处导入
-// 回注+re-export 保持既有导入路径不变(消费者零改动)。
+// RUST-145 batch 1: method-block parse/section inference/call hierarchy resolve decision core moved in
+// backend pure library (same source as the Rust python_method_calls.rs golden parity); imported here,
+// re-injected + re-exported to keep the existing import paths unchanged (zero consumer changes).
 import {
   inferMethodSectionFromPythonFile,
   parsePythonMethodBlocks
@@ -36,9 +36,9 @@ function buildFallbackPythonPath(entityName: string): string {
 }
 
 /**
- * 接收者段过滤(用户令 2026-10-21):self.cell./self.base./self.client. 调用的
- * 候选闸——receiverSection 在场时只留段相符的 def 声明(段不符一律剔除,不是
- * 降权),过滤发生在形参闸与打分之前;无前缀(section 缺省)原样通过。
+ * Receiver section filter (user order 2026-10-21): candidate gate for self.cell./self.base./self.client. calls --
+ * when receiverSection is present only def declarations of the matching section are kept (mismatching sections are all removed, not
+ * down-weighted); the filter runs before the parameter gate and the scoring; without a prefix (section default) everything passes as is.
  */
 export function filterMethodDefinitionsBySection<
   T extends { section: EntityMethodSection }
@@ -115,10 +115,10 @@ export function escapeRegExp(value: string): string {
 }
 
 /**
- * C-19 诊断面缓冲区感知判存:readSharedFileSnapshot 打开缓冲区优先,未打开
- * 回磁盘;命中 `def <name>(`(可选 async)即视为已实现。与 findPythonMethodLine
- * 同 regex 形态(逐行匹配,不越行),供 collectDefMethodImplementationGaps
- * 在索引判存落空后兜底——覆盖「CodeAction 已生成但未保存」的即时消除。
+ * C-19 diagnostics face buffer-aware existence check: readSharedFileSnapshot prefers an open buffer, falls back to
+ * disk when not open; a hit on `def <name>(` (optionally async) counts as implemented. Same regex shape as findPythonMethodLine
+ * (line-by-line match, never across lines), used by collectDefMethodImplementationGaps
+ * as the fallback after the index existence check misses -- covers the immediate removal of "CodeAction generated but not yet saved".
  */
 function hasMethodImplementationInSnapshot(filePath: string, methodName: string): boolean {
   const snapshot = readSharedFileSnapshot(filePath);
@@ -146,18 +146,17 @@ function normalizePropertyLookupPath(value: string): string {
 }
 
 /**
- * C-20:Rust 符号表 → C-19 方法定位(IndexedPythonMethodLocation)。
+ * C-20: Rust symbol table -> C-19 method location (IndexedPythonMethodLocation).
  *
- * 口径对齐(与 parsePythonMethodBlocks 逐字段一致,tests/pythonSymbolsParity
- * 锁死):
- * - Rust line/character 是 def 语句起点(装饰器行/def 关键字列),TS 口径是
- *   def 行(1-based)与方法名列——故 line/character/endLine 从原文按 TS 同
- *   一算法派生(def 块从 Rust 提示行起扫,装饰器形态天然对齐;endLine 为缩
- *   进边界扫描,含 TS 的「跳过空行到下一条语句」语义)。
- * - 调用点行号 Rust 0-based → +1;列 Rust 为调用式起点(self 列),TS 口径
- *   为 self. 后方法名列 → +『self.』宽。`self(...)`(无方法名链)TS 正则
- *   本就不记,过滤对齐。
- * - 模块级函数无 calls(Rust 只按 (类,方法) 归集),空数组对齐。
+ * Criteria aligned (field by field with parsePythonMethodBlocks, locked by tests/pythonSymbolsParity):
+ * - Rust line/character is the start of the def statement (decorator line / def keyword column), the TS criteria are the
+ *   def line (1-based) and the method-name column -- so line/character/endLine are derived from the raw text with the same
+ *   algorithm as TS (the def block scanned from Rust's hint line, decorator shapes align naturally; endLine is the
+ *   indentation-boundary scan, including TS's "skip blank lines to the next statement" semantics).
+ * - call-site line numbers Rust 0-based -> +1; the column in Rust is the start of the call expression (self column), the TS criteria
+ *   are the method-name column after self. -> + the width of 'self.'. `self(...)` (no method-name chain) is never
+ *   recorded by the TS regex either, filtered for alignment.
+ * - module-level functions have no calls (Rust only groups by (class, method)), empty arrays aligned.
  */
 export function rustSymbolsToIndexedMethodLocations(
   files: Array<{ path: string; text: string }>,
@@ -205,10 +204,10 @@ export function rustSymbolsToIndexedMethodLocations(
 }
 
 /**
- * 在原文行集内定位 `def name` 块,返回 TS 口径的 1-based line / 方法名列 /
- * 缩进边界 endLine(算法与 parsePythonMethodBlocks 逐字相同)。hintLine 为
- * Rust 报的 def 语句起点(0-based,装饰器形态早于 def 行)——从它起扫而非
- * 全文扫,同名方法多块时各归其位。
+ * Locate the `def name` block inside the raw line set, returning the TS-criteria 1-based line / method-name column /
+ * indentation-boundary endLine (algorithm verbatim identical to parsePythonMethodBlocks). hintLine is the
+ * def statement start reported by Rust (0-based; with decorators earlier than the def line) -- scanning starts from it instead of
+ * the whole text, so multiple blocks of the same method name each land in place.
  */
 function locatePythonDefBlock(
   sourceLines: string[],
@@ -248,11 +247,11 @@ function locatePythonDefBlock(
 export { buildFallbackPythonPath, inferOwnerNameFromPythonFile, hasMethodImplementationInSnapshot, normalizePropertyLookupPath };
 
 // ---------------------------------------------------------------------------
-// SRC-002(阶段 2):Python 方法索引构建协作者——manager 上
-// collectPythonMethods/bindPythonMethods 迁出(方法体原文零改动,仅去一级类缩进;
-// 二者无 this 引用:索引构建=纯输入输出,Rust 符号表主路径+TS 正则回退+属主绑
-// 定),manager 经导入回注调用。索引态(hits 缓存/失效流程)仍归 manager,
-// 按分析留待后续。
+// SRC-002 (stage 2): Python method index building collaborator -- moved out of the manager:
+// collectPythonMethods/bindPythonMethods (method bodies unchanged, only one level of class indentation removed;
+// neither references this: index building = pure input/output, Rust symbol table main path + TS regex fallback + owner
+// binding); the manager calls them through injected imports. The index state (hits cache/invalidation flow) still belongs to the manager,
+// left for later by analysis.
 // ---------------------------------------------------------------------------
 
 export async function collectPythonMethods(ownerFiles: PythonOwnerFile[]): Promise<IndexedPythonMethodLocation[]> {
@@ -264,8 +263,8 @@ export async function collectPythonMethods(ownerFiles: PythonOwnerFile[]): Promi
     readableFiles.push({ path: ownerFile.filePath, text: readFileSyncUtf8Recorded(ownerFile.filePath) });
   }
 
-  // C-20:Rust 符号表主路径(AST 权威——方法枚举与自身调用点不含注释/字符串
-  // 误报);Rust 不可用(无门/失败/形状不合规)回退 TS 正则自建,行为不变。
+  // C-20: Rust symbol table main path (AST authoritative -- method enumeration and own call sites carry no comment/string
+  // false positives); Rust unavailable (no gate/failure/shape violation) falls back to the TS regex build, behaviour unchanged.
   if (readableFiles.length > 0) {
     const rustSymbols = await buildPythonSymbolsInRust(readableFiles);
     if (rustSymbols) {

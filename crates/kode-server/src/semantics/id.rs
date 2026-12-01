@@ -1,17 +1,17 @@
-//! BAS-03 语义身份。
+//! BAS-03 semantic identity.
 //!
-//! 稳定身份 = 资源根 × 种类 × 名字 × 分面,四元组结构相等:
-//! - 同名跨工程(不同资源根)→ 不相等(隔离);
-//! - 同一实体 Base 方法面与 Cell 方法面 → 不相等(角色不串联);
-//! - 同一工程内同名不同 kind(实体/类型/别名)→ 不相等。
+//! Stable identity = resource root x kind x name x facet, a 4-tuple with structural equality:
+//! - same name across projects (different resource roots) -> not equal (isolation);
+//! - the Base method facet and the Cell method facet of the same entity -> not equal (roles are not chained);
+//! - same name with different kind inside one project (entity/type/alias) -> not equal.
 //!
-//! 资源根复用 [`kode_vfs::store::RootId`](kode_vfs::RootId)(workspace 根
-//! 的身份,由 vfs 分配),不另造工程身份。运行实例与静态声明的区分不在
-//! 本 ID(静态声明),见 [`Facet`] 与 snapshot 的运行实例标注。
+//! The resource root reuses [`kode_vfs::store::RootId`](kode_vfs::RootId) (the identity of a workspace
+//! root, allocated by the vfs); no separate project identity is invented. The distinction between runtime instances
+//! and static declarations is not part of this ID (static declaration), see [`Facet`] and the snapshot's runtime instance marks.
 
 use kode_vfs::store::RootId;
 
-/// 语义声明种类。
+/// Semantic declaration kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SemKind {
     Entity,
@@ -35,7 +35,7 @@ impl SemKind {
     }
 }
 
-/// 角色分面(方法表归属;实体属性/类型无分面 = None)。
+/// Role facet (method table ownership; entity properties/types have no facet = None).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Facet {
     Base,
@@ -53,13 +53,13 @@ impl Facet {
     }
 }
 
-/// 稳定语义 ID(四元组;结构相等即身份相等)。
+/// Stable semantic ID (4-tuple; structural equality = identity equality).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SemId {
     pub root: RootId,
     pub kind: SemKind,
     pub name: String,
-    /// None = 无分面(实体/类型/别名);Some = Base/Cell/Client 方法面。
+    /// None = no facet (entity/type/alias); Some = Base/Cell/Client method facet.
     pub facet: Option<Facet>,
 }
 
@@ -81,7 +81,7 @@ impl SemId {
         Self::new(root, SemKind::Method, name, Some(facet))
     }
 
-    /// 人类可读描述(诊断/证据用;非身份键)。
+    /// Human-readable description (for diagnostics/evidence; not an identity key).
     pub fn display(&self) -> String {
         match self.facet {
             Some(f) => format!("{}/{}.{}", self.kind.as_str(), f.as_str(), self.name),
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn root_id_compatible_with_vfs_key() {
-        // RootId 来自 kode_vfs,DocumentKey 含 root——同身份面可比较。
+        // RootId comes from kode_vfs, DocumentKey contains the root -- comparable on the identity face.
         let r = RootId(3);
         let uri = kode_vfs::uri::CanonicalUri::from_path("defs/avatar.def");
         let _k = DocumentKey::new(r, uri);
@@ -146,11 +146,11 @@ mod tests {
         assert_eq!(id.kind, SemKind::Entity);
     }
 
-    /// display 面:全部 kind × 分面有无两形,as_str 全臂直证。
+    /// display face: all kinds x the two facet shapes, every as_str arm proven directly.
     #[test]
     fn display_renders_kind_and_facet_for_all_kinds() {
         let r = root(1);
-        // 无分面:实体/属性/类型/别名/组件。
+        // no facet: entity/property/type/alias/component.
         assert_eq!(SemId::entity(r, "Avatar").display(), "entity/Avatar");
         assert_eq!(
             SemId::new(r, SemKind::Property, "hp", None).display(),
@@ -165,7 +165,7 @@ mod tests {
             SemId::new(r, SemKind::Component, "C", None).display(),
             "component/C"
         );
-        // 有分面:Base/Cell/Client 三面。
+        // with facet: the three Base/Cell/Client facets.
         assert_eq!(
             SemId::new(r, SemKind::Method, "m", Some(Facet::Base)).display(),
             "method/base.m"

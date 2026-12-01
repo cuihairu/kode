@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// 属性更新流(client_lib/entity.cpp:259-442;entity_macro.h:69-137)
+// property update stream (client_lib/entity.cpp:259-442; entity_macro.h:69-137)
 // ---------------------------------------------------------------------------
 
 use serde::{Deserialize, Serialize};
@@ -11,18 +11,18 @@ use super::types::{WireLayout, WireValue};
 use super::values::{decode_value, encode_value};
 
 // ---------------------------------------------------------------------------
-// 属性更新流(client_lib/entity.cpp:259-442;entity_macro.h:69-137)
+// property update stream (client_lib/entity.cpp:259-442; entity_macro.h:69-137)
 // ---------------------------------------------------------------------------
 
-/// 实体 id 编码:Full=i32(非别名/视图>255/entityAliasID 关);Alias=u8 视图别名。
+/// Entity id encoding: Full = i32 (non-alias / views > 255 / entityAliasID off); Alias = u8 view alias.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EntityRef {
     Full(i32),
     Alias(u8),
 }
 
-/// 实体 id 编码格式(与属性 id 模式**正交**;引擎由 `entityAliasID()` +
-/// 视图大小决定,clientobjectbase.cpp:399-432)。
+/// Entity id encoding format (**orthogonal** to the property id mode; decided by the engine from `entityAliasID()` +
+/// the view size, clientobjectbase.cpp:399-432).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EntityRefKind {
     Full,
@@ -38,19 +38,19 @@ impl EntityRefKind {
     }
 }
 
-/// 属性 id 编码模式。
+/// Property id encoding mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PropertyMode {
-    /// alias: parent/child 各 u8。
+    /// alias: parent/child each u8.
     Alias,
-    /// utype: parent/child 各 u16。
+    /// utype: parent/child each u16.
     Utype,
 }
 
-/// 特殊基础属性 **utype 模式** id(alias 模式恒 1/2/3,本结构被忽略)。
-/// 默认值来自 `messages_fixed_defaults.xml:387-402`(Property::position/
-/// direction/spaceID → 40000/40001/40002);引擎经
-/// `FixedMessages::isFixed("Property::...")` 读取(entity_macro.h:1503-1520)。
+/// Special base property **utype-mode** ids (always 1/2/3 in alias mode, this structure ignored there).
+/// Defaults come from `messages_fixed_defaults.xml:387-402` (Property::position/
+/// direction/spaceID -> 40000/40001/40002); read by the engine through
+/// `FixedMessages::isFixed("Property::...")` (entity_macro.h:1503-1520).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BasePropUtype {
     pub position: u16,
@@ -68,7 +68,7 @@ impl Default for BasePropUtype {
     }
 }
 
-/// 特殊基础属性 id 三元组(alias 模式固定 1/2/3 忽略 base;utype 模式用 base)。
+/// Special base property id triple (fixed 1/2/3 in alias mode ignoring base; base used in utype mode).
 fn special_ids(mode: PropertyMode, base: &BasePropUtype) -> (u16, u16, u16) {
     match mode {
         // ENTITY_BASE_PROPERTY_ALIASID_POSITION_XYZ/DIRECTION/SPACEID(common.h:118-120)。
@@ -77,7 +77,7 @@ fn special_ids(mode: PropertyMode, base: &BasePropUtype) -> (u16, u16, u16) {
     }
 }
 
-/// 属性更新条目的载荷。
+/// Payload of a property update entry.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum PropKind {
     /// POSITION(x,y,z 3×f32)。
@@ -86,14 +86,14 @@ pub enum PropKind {
     Direction { roll: f32, pitch: f32, yaw: f32 },
     /// SPACEID(u32)。
     SpaceId(u32),
-    /// 普通属性(布局 + 值)。
+    /// Ordinary property (layout + value).
     Regular {
         layout: WireLayout,
         value: WireValue,
     },
 }
 
-/// 属性更新条目(parent/child id + 载荷)。
+/// Property update entry (parent/child id + payload).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PropertyEntry {
     pub parent: u16,
@@ -101,8 +101,8 @@ pub struct PropertyEntry {
     pub kind: PropKind,
 }
 
-/// 编码属性更新流:ENTITY_ID + 各条目。条目的 parent/child id 与特殊属性载荷
-/// 由调用方给出(special 条目须 parent==0 且 child=对应特殊 id)。
+/// Encode a property update stream: ENTITY_ID + entries. The parent/child ids and special property payloads of the entries
+/// are given by the caller (special entries must have parent==0 and child = the corresponding special id).
 pub fn encode_property_stream(
     entity: EntityRef,
     mode: PropertyMode,
@@ -133,8 +133,8 @@ pub fn encode_property_stream(
     Ok(())
 }
 
-/// 解码属性更新流:ENTITY_ID + 各条目(parent==0&&child 特殊 → 隐式布局)。
-/// 实体 id 格式由 [`EntityRefKind`] 独立给出(与属性 id 模式正交)。
+/// Decode a property update stream: ENTITY_ID + entries (parent==0 && child special -> implicit layout).
+/// The entity id format is given independently by [`EntityRefKind`] (orthogonal to the property id mode).
 pub fn decode_property_stream<F>(
     data: &[u8],
     entity_kind: EntityRefKind,
@@ -174,7 +174,7 @@ where
                 }
             }
         } else {
-            // 组件子属性(parent≠0):子属性 id → 布局由调用方经闭包映射。
+            // component sub-property (parent != 0): sub-property id -> layout mapped by the caller through a closure.
             let layout = layout_of_child(parent, child)?;
             let value = decode_value(&layout, &mut cur)?;
             PropKind::Regular { layout, value }

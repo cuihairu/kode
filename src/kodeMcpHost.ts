@@ -1,19 +1,19 @@
-// KODE-MCP-HOST:内置 MCP 服务器定义装配(vscode 面;2026-11-13 用户令
-// 「内置 mcp,点击开启,默认开启」)。
+// KODE-MCP-HOST: built-in MCP server definition assembly (vscode face; 2026-11-13 user order
+// "built-in mcp, click to enable, enabled by default").
 //
-// - 经 VS Code 原生 MCP 扩展 API 注册 definition provider:MCP 服务器列表
-//   随扩展内建出现,默认开启(kbengine.mcp.enabled 默认 true);
-// - 运行时 feature-detect(vscode.lm.registerMcpServerDefinitionProvider /
-//   vscode.McpStdioServerDefinition,VS Code ≥1.101 引入,引擎基线 1.82 的
-//   @types 无此 API → 本地最小类型面 + 探测,老宿主静默不注册回落现状);
-// - 状态栏 MCP 项点击 = kbengine.mcp.toggle(翻转 enabled);配置变化经
-//   onDidChangeMcpServerDefinitions 通知宿主刷新列表。
+// - registers the definition provider through VS Code's native MCP extension API: the MCP server list
+//   appears built into the extension, on by default (kbengine.mcp.enabled default true);
+// - runtime feature-detect (vscode.lm.registerMcpServerDefinitionProvider /
+//   vscode.McpStdioServerDefinition, introduced in VS Code >= 1.101; the engine baseline 1.82
+//   @types lacks the API -> local minimal type face + probing, old hosts silently do not register and fall back to the status quo);
+// - status bar MCP item click = kbengine.mcp.toggle (flips enabled); configuration changes
+//   notify the host to refresh the list via onDidChangeMcpServerDefinitions.
 
 import * as vscode from 'vscode';
 import { buildKodeMcpServerSpecs } from './backend/kodeMcpDefinitions';
 import { resolveAssetsRootForWorkspace } from './scanRoots';
 
-/** 原生 MCP API 最小类型面(@types/vscode 1.82 尚无;形状按官方 sample 钉)。 */
+/** Minimal type face of the native MCP API (not yet in @types/vscode 1.82; shape pinned after the official sample). */
 interface McpLmApi {
   registerMcpServerDefinitionProvider?: (
     id: string,
@@ -33,11 +33,11 @@ export const KODE_MCP_TOGGLE_COMMAND = 'kbengine.mcp.toggle';
 export const KODE_MCP_ENABLED_SETTING = 'kbengine.mcp.enabled';
 
 export interface KodeMcpHostDeps {
-  /** kode-mcp 二进制路径;'' = 未构建/未发现 */
+  /** kode-mcp binary path; '' = not built / not found */
   probeMcpBinary: () => string;
 }
 
-/** 原生 MCP API 是否可用(feature-detect;引擎基线 1.82 的宿主无 lm 面)。 */
+/** Whether the native MCP API is available (feature-detect; hosts on the engine baseline 1.82 have no lm face). */
 export function nativeMcpApiAvailable(): boolean {
   const lm = (vscode as unknown as { lm?: McpLmApi }).lm;
   const ctor = (vscode as unknown as { McpStdioServerDefinition?: McpStdioCtor })
@@ -50,7 +50,7 @@ export function setupKodeMcpHost(
   deps: KodeMcpHostDeps
 ): void {
   if (!nativeMcpApiAvailable()) {
-    // 老宿主:无原生 MCP API,不注册(状态栏回落二进制在位探测口径)。
+    // old hosts: no native MCP API, no registration (the status bar falls back to the binary-in-place probing criteria).
     return;
   }
   const lm = (vscode as unknown as { lm: McpLmApi }).lm;
@@ -75,7 +75,7 @@ export function setupKodeMcpHost(
       buildSpecs().map(spec => new stdioCtor(spec.label, spec.command, spec.args))
   });
 
-  // enabled 翻转(状态栏点击/设置页)→ 宿主刷新服务器列表。
+  // enabled flipped (status bar click / settings page) -> the host refreshes the server list.
   const configListener = vscode.workspace.onDidChangeConfiguration(event => {
     if (event.affectsConfiguration(KODE_MCP_ENABLED_SETTING)) {
       didChange.fire();
@@ -84,11 +84,11 @@ export function setupKodeMcpHost(
   context.subscriptions.push(registration, didChange, configListener);
 }
 
-/** 翻转 kbengine.mcp.enabled(全局;默认开启,点击即关/再开)。 */
+/** Flip kbengine.mcp.enabled (global; on by default, click to off / click again to on). */
 export async function toggleKodeMcpEnabled(): Promise<void> {
   const config = vscode.workspace.getConfiguration('kbengine');
   const current = config.get<boolean>('mcp.enabled', true);
-  // update 键相对 section:传全限定名会写出 kbengine.kbengine.mcp.enabled
-  // (未注册配置,VS Code 拒写);全限定名只用于 affectsConfiguration。
+  // update keys are relative to the section: passing the fully qualified name would write kbengine.kbengine.mcp.enabled
+  // (an unregistered configuration, VS Code refuses the write); the fully qualified name is used for affectsConfiguration only.
   await config.update('mcp.enabled', !current, vscode.ConfigurationTarget.Global);
 }

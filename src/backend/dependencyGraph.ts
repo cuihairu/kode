@@ -1,14 +1,14 @@
 import { normalizeLookupPath } from './definitionSemantics';
 
-// 语义依赖失效图(PR4 A4-2):entities.xml / .def / types.xml / alias.xml /
-// Python 声明 的真实依赖边 + 定向失效计划。铁律:任何变更都不得推导出全仓
-// 重建——InvalidationPlan.fullRebuild 恒 false,失效集合只含变更文件自身与
-// 记录在案的依赖者(闭包)。
+// Semantic dependency invalidation graph (PR4 A4-2): the real dependency edges of entities.xml / .def / types.xml / alias.xml /
+// Python declarations + targeted invalidation plans. Iron rule: no change may ever derive a whole-repo
+// rebuild -- InvalidationPlan.fullRebuild is always false, the invalidation set contains only the changed file itself and
+// the dependents on record (closure).
 //
-// 依赖方向:「派生物 dependsOn 来源」。.def 解析要读父链/接口/组件 .def 与
-// types.xml/alias.xml → 子 .def 记 dependsOn 父 .def;类型注册表快照记
-// dependsOn types.xml/alias.xml;Python owner 绑定记 dependsOn .def。
-// 变更传播 = dependents 反向闭包(只沿已记录边,不猜全仓)。
+// Dependency direction: "derived dependsOn source". Parsing a .def reads the parent chain/interfaces/component .def and
+// types.xml/alias.xml -> the child .def records dependsOn the parent .def; the type registry snapshot records
+// dependsOn types.xml/alias.xml; a Python owner binding records dependsOn the .def.
+// Change propagation = reverse closure over dependents (only along recorded edges, no whole-repo guessing).
 
 export type SemanticFileKind =
   | 'entities-xml'
@@ -32,8 +32,8 @@ export function classifySemanticFile(filePath: string): SemanticFileKind {
     return 'alias-xml';
   }
   if (normalized === 'entities.xml' || normalized.endsWith('/entities.xml')) {
-    // KR-AUD-31:与 types.xml/alias.xml 同口径加 `/` 段锚(或裸文件名),
-    // `xxxentities.xml` 不再误判为实体注册表。
+    // KR-AUD-31: same criteria as types.xml/alias.xml, add the `/` segment anchor (or a bare file name),
+    // `xxxentities.xml` is no longer misjudged as the entity registry.
     return 'entities-xml';
   }
   if (normalized.endsWith('.py')) {
@@ -42,29 +42,29 @@ export function classifySemanticFile(filePath: string): SemanticFileKind {
   return 'other';
 }
 
-/** 定向失效计划:全仓重建被禁止,fullRebuild 恒 false(测试锁定) */
+/** Targeted invalidation plan: whole-repo rebuild forbidden, fullRebuild always false (locked by tests) */
 export interface InvalidationPlan {
   readonly changedFile: string;
   readonly changedKind: SemanticFileKind;
   readonly changeKind: SemanticChangeKind;
-  /** 需重算的派生物(规范化路径,含变更文件自身) */
+  /** Derived artefacts to recompute (normalised paths, including the changed file itself) */
   readonly invalidateFiles: readonly string[];
-  /** 类型注册表快照是否受影响(types.xml/alias.xml 变更) */
+  /** Whether the type registry snapshot is affected (types.xml/alias.xml change) */
   readonly typeRegistryInvalidation: boolean;
   readonly fullRebuild: false;
 }
 
 interface DependencyRecord {
-  /** 该文件的派生状态依赖的来源文件(规范化) */
+  /** Source files this file's derived state depends on (normalised) */
   readonly dependsOn: Set<string>;
-  /** 反向边:依赖该文件的派生物(规范化) */
+  /** Reverse edges: derived artefacts depending on this file (normalised) */
   readonly dependents: Set<string>;
 }
 
 export class SemanticDependencyGraph {
   private readonly records = new Map<string, DependencyRecord>();
 
-  /** 记录依赖边(file 的派生状态依赖 deps;幂等,全量替换该文件出边) */
+  /** Record dependency edges (file's derived state depends on deps; idempotent, replaces all out-edges of this file) */
   recordDependencies(file: string, deps: Iterable<string>): void {
     const normalizedFile = normalizeLookupPath(file);
     const nextDeps = new Set<string>();
@@ -101,7 +101,7 @@ export class SemanticDependencyGraph {
     }
   }
 
-  /** 文件离场(删除/索引移除):摘除其全部边 */
+  /** File leaving (deleted / removed from the index): detach all its edges */
   removeFile(file: string): void {
     const normalized = normalizeLookupPath(file);
     const record = this.records.get(normalized);
@@ -126,11 +126,11 @@ export class SemanticDependencyGraph {
   }
 
   /**
-   * 变更 → 定向失效计划。规则:
-   * - 变更集 = {变更文件} ∪ 依赖者反向闭包(仅沿已记录边);
-   * - types.xml/alias.xml:另置 typeRegistryInvalidation(类型注册表快照作废);
-   * - create:尚无派生物记录,只失效文件自身;
-   * - 恒不推导全仓重建(fullRebuild 恒 false)。
+   * Change -> targeted invalidation plan. Rules:
+   * - change set = {changed file} U reverse closure of dependents (recorded edges only);
+   * - types.xml/alias.xml: additionally set typeRegistryInvalidation (type registry snapshot invalidated);
+   * - create: no derived artefact record yet, only the file itself is invalidated;
+   * - never derives a whole-repo rebuild (fullRebuild always false).
    */
   planInvalidation(changedFile: string, changeKind: SemanticChangeKind): InvalidationPlan {
     const normalized = normalizeLookupPath(changedFile);

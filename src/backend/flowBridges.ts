@@ -1,21 +1,20 @@
 /**
- * KFLOW 其他进程桥接契约(FLOW-009,G2 的 loginapp/dbmgr/interfaces/logger
- * 引擎↔脚本桥登记核)。
+ * KFLOW other-process bridge contracts (FLOW-009, the engine <-> script bridge registration core of G2 for loginapp/dbmgr/interfaces/logger).
  *
- * 验收:逐条登记 loginapp/dbmgr/interfaces 等 API 请求/回调桥;machine/logger
- * 等只在有真实业务边时出现,禁止拓扑全连接。
+ * Acceptance: register the API request/callback bridges of loginapp/dbmgr/interfaces etc. item by item; machine/logger
+ * etc. appear only when there are real business edges; a fully connected topology is forbidden.
  *
- * 口径:
- *   - 契约出处=仓库知识库(docs/knowledge/api-loginapp-dbmgr-logger.md、
- *     api-interfaces.md;fork 源锚在 trigger 文本里),逐条登记,不凭印象;
- *   - 引擎回调分发在进程**入口模块**(kbengine_defaults.xml entryScriptFile
- *     指向的 module)顶层函数上——类方法/未定义都不满足契约;入口模块未提供
- *     → 该进程无任何边(静默进程如实列出,零伪造拓扑);
- *   - machine 不在本注册表:它不是 PythonApp,无脚本面,不存在可登记桥——
- *     图上永远不会为 machine 造边(拓扑全连接禁止=构造性成立);
- *   - 同名 def 重复:Python 名字绑定取最后一个 def(后者覆盖前者);
- *   - 请求↔续段契约(pairsWith/db 回程/scriptResponse)只登记元数据,请求与
- *     回调的连线归 FLOW-010(协议:async-callback/engine-callback 单列)。
+ * Criteria:
+ *   - contract source = the repository knowledge base (docs/knowledge/api-loginapp-dbmgr-logger.md,
+ *     api-interfaces.md; fork source anchors are in the trigger text), registered item by item, never from memory;
+ *   - engine callback dispatch is on top-level functions of the process's **entry module** (the module kbengine_defaults.xml entryScriptFile
+ *     points to) -- class methods / undefined do not satisfy the contract; entry module not provided
+ *     -> that process has no edges at all (silent processes listed honestly, zero fabricated topology);
+ *   - machine is not in this registry: it is not a PythonApp, has no script face, no registrable bridge exists --
+ *     the graph never invents edges for machine (the fully-connected topology ban holds by construction);
+ *   - duplicate same-named defs: Python name binding takes the last def (the latter overrides the former);
+ *   - request <-> continuation contracts (pairsWith/db return trip/scriptResponse) register metadata only; the connection between request
+ *     and callback belongs to FLOW-010 (protocol: async-callback/engine-callback listed separately).
  */
 
 import {
@@ -28,10 +27,10 @@ import {
 
 export type FlowBridgeProcess = 'loginapp' | 'dbmgr' | 'interfaces' | 'logger';
 
-/** 请求→续段的契约形态(db 回程回调 / 脚本侧 *Response API) */
+/** Contract shape of request -> continuation (db return-trip callback / script-side *Response API) */
 export interface FlowBridgeContinuation {
   kind: 'db-roundtrip' | 'script-response';
-  /** 续段名:入口模块回调名(interfaces 为 KBEngine 模块 API 名) */
+  /** Continuation name: entry-module callback name (KBEngine module API name for interfaces) */
   continuation: string;
 }
 
@@ -39,21 +38,21 @@ export interface FlowBridgeCallbackContract {
   process: FlowBridgeProcess;
   callbackName: string;
   params: string[];
-  /** 已验证触发点(知识库锚;如实引用,不凭印象) */
+  /** Verified trigger points (knowledge base anchors; cited honestly, never from memory) */
   trigger: string;
-  /** 引擎仅在入口脚本定义了该回调时才调用(如 onReadyForShutDown 轮询门、
-   *  onInterfaceAppShutDown 的 HasAttrString 静默跳过) */
+  /** The engine calls it only when the entry script defines the callback (e.g. the onReadyForShutDown polling gate,
+   *  the silent skip of onInterfaceAppShutDown's HasAttrString) */
   definedGated?: boolean;
-  /** 请求↔续段契约(只登记元数据;连线归 FLOW-010) */
+  /** request <-> continuation contract (metadata only; the connection belongs to FLOW-010) */
   pairsWith?: FlowBridgeContinuation;
 }
 
-/** 脚本→引擎 API 桥(跨进程请求面;回调多为匿名函数,由宿主侧接线) */
+/** script -> engine API bridge (cross-process request face; callbacks are mostly anonymous functions, wired on the host side) */
 export interface FlowBridgeApiContract {
   process: FlowBridgeProcess;
   apiName: string;
   params: string[];
-  /** 回调参数形态(空=无回调) */
+  /** Callback parameter shape (empty = no callback) */
   callbackParams: string[];
   trigger: string;
 }
@@ -135,7 +134,7 @@ const INTERFACES_APIS: FlowBridgeApiContract[] = [
   { process: 'interfaces', apiName: 'chargeResponse', params: ['orderID', 'extraDatas', 'errorCode'], callbackParams: [], trigger: 'api-interfaces.md §2(完成订单 pending 记录)' }
 ];
 
-/** 全量桥契约登记册(loginapp 6/dbmgr 4/logger 4/interfaces 5;machine 无契约) */
+/** Full bridge contract register (loginapp 6/dbmgr 4/logger 4/interfaces 5; machine has no contracts) */
 export const BRIDGE_CALLBACK_CONTRACTS: readonly FlowBridgeCallbackContract[] = [
   ...LOGINAPP_CALLBACKS,
   ...DBMGR_CALLBACKS,
@@ -143,7 +142,7 @@ export const BRIDGE_CALLBACK_CONTRACTS: readonly FlowBridgeCallbackContract[] = 
   ...INTERFACES_CALLBACKS
 ];
 
-/** 脚本→引擎 API 桥(dbmgr 1/interfaces 3) */
+/** script -> engine API bridges (dbmgr 1/interfaces 3) */
 export const BRIDGE_API_CONTRACTS: readonly FlowBridgeApiContract[] = [
   ...DBMGR_APIS,
   ...INTERFACES_APIS
@@ -165,39 +164,39 @@ export interface FlowBridgeEntryModule {
 
 export interface FlowBridgeScanInput {
   rootKey: string;
-  /** 部署侧提供的入口模块(fork 仓库不带 login/db/logger 入口脚本——缺位=
-   *  该进程无任何边,不伪造拓扑) */
+  /** Entry modules provided by the deployment side (the fork repository carries no login/db/logger entry scripts -- missing =
+   *  that process has no edges at all, no fabricated topology) */
   entryModules?: Partial<Record<FlowBridgeProcess, FlowBridgeEntryModule>>;
 }
 
-/** 已定义回调的引擎→脚本入口绑定(两段:external-entry → 脚本回调帧) */
+/** Entry-module binding of defined callbacks (engine -> script, two segments: external-entry -> script callback frame) */
 export interface FlowBridgeBinding {
   process: FlowBridgeProcess;
   callbackName: string;
   contract: FlowBridgeCallbackContract;
-  /** external-entry 节点(无 fn——引擎侧不是 Python 函数) */
+  /** external-entry node (no fn -- the engine side is not a Python function) */
   entryNode: FlowGraphNode;
-  /** 脚本回调帧(入口模块顶层 def,fn 真实) */
+  /** Script callback frame (entry-module top-level def, fn real) */
   handlerNode: FlowGraphNode;
-  /** 引擎→脚本边(messageKind engine-callback;异步对=async-callback) */
+  /** engine -> script edge (messageKind engine-callback; async pairs = async-callback) */
   entryEdge: FlowGraphEdge;
 }
 
 export interface FlowBridgeScanResult {
   bindings: FlowBridgeBinding[];
-  /** 契约存在但入口模块未定义(如实列出,零边) */
+  /** Contract exists but the entry module does not define it (listed honestly, zero edges) */
   undefinedCallbacks: Array<{
     process: FlowBridgeProcess;
     callbackName: string;
     reason: string;
   }>;
-  /** 提供了入口模块的进程(仅这些进程可能出现) */
+  /** Processes whose entry module is provided (only these processes can appear) */
   activeProcesses: FlowBridgeProcess[];
-  /** 有契约但未提供入口模块的进程(零边,如实列出) */
+  /** Processes with contracts but no entry module provided (zero edges, listed honestly) */
   silentProcesses: FlowBridgeProcess[];
 }
 
-/** 入口模块顶层 def 行(1 基);同名重复取最后一个 def(Python 名字绑定) */
+/** Entry-module top-level def line (1-based); duplicate names take the last def (Python name binding) */
 const moduleLevelDefLines = (text: string, name: string): number[] => {
   const lines = text.split('\n');
   const found: number[] = [];
@@ -237,7 +236,7 @@ export function scanBridgeContracts(input: FlowBridgeScanInput): FlowBridgeScanR
         });
         continue;
       }
-      const defLine = defLines[defLines.length - 1]; // Python 名字绑定:后者覆盖
+      const defLine = defLines[defLines.length - 1]; // Python name binding: the latter overrides
       const defText = module.text.split('\n')[defLine - 1].trim();
       const entryNode = flowGraphNode({
         rootKey: input.rootKey,

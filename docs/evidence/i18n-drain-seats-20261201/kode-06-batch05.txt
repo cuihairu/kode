@@ -1,0 +1,25 @@
+kode I18N-DRAIN-SEATS batch 5 (2026-12-01) — 40 files / 734 comment spans
+ ==========================================================================
+ Scope : same selection as batches 1-4 (fewest occurrences first; src/*, crates/*, scripts/*; generated files, tests and the other seat's dirty files excluded).
+         Last batch of this job's "first 3-5 batches" delivery; the remainder is carried by todo.md I18N-DRAIN-002.
+ Result:
+   before : 39936 CJK comment occurrence(s) in 1496 file(s)
+   after  : 39202 CJK comment occurrence(s) in 1456 file(s)   (-734 / -40)
+   comment-only check: OK — 40 changed source files, code+strings identical
+   gate: i18n gate: OK (no new CJK in comments) (39202 grandfathered occurrence(s) in 1456 baseline file(s) still to drain); baseline pruned 1496 -> 1456
+   tests (worktree, on top of 127db863c): cargo check -p kode-server --tests exit 0; cargo check -p kode-server -p kode-parser --examples exit 0;
+         pnpm run compile exit 0; pnpm exec vitest run --exclude tests/kodeDefRenameParity.test.ts
+         Test Files 1037 passed | 2 skipped (1039) / Tests 13296 passed | 8 skipped (13304)  exit 0
+ Files (40):
+   crates/kode-server (6) : self_attribute_flow.rs, semantics/id.rs, user_type_contract.rs, wire_codec/property_stream.rs, wire_codec/schema.rs, wire_codec/types.rs
+   src/backend (18)       : behaviorKnowledge.ts, configCompletion.ts, configSourceFace.ts, defFullType.ts, dependencyGraph.ts, engineSourceBinding.ts,
+                           entityCreateWizard.ts, entityRelationsBrowser.ts, fileReadMetrics.ts, flowBridges.ts, flowCallExpansion.ts, flowNodeInspect.ts,
+                           frameWriter.ts, gitRunner.ts, hostVitals.ts, hotReloadDiskWatch.ts, hotReloadEntitiesImpact.ts, hoverBudget.ts
+   src (15)               : configValueDiagnosticsWiring.ts, databaseQueryLifecycleIntegration.ts, databaseSchemaPresentation.ts, engineVersion.ts,
+                           entityMappingHelpers.ts, explorerProviders.ts, jsoncAssociation.ts, kodeMcpHealthProbe.ts, kodeMcpHost.ts,
+                           protocolPcapActions.ts, startupViewPlaceholders.ts, telnetDeriveTargets.ts, telnetWebView.ts, typesXmlReferences.ts,
+                           workspaceGate.ts
+   src/languageProviders (1): aliasAssist.ts
+   plus scripts/ci/cjk_comment_baseline.txt (ratchet 1496 -> 1456).
+ Chinese string literals (user-facing copy, l10n templates, log text, '(none)' placeholders) are untouched.
+ Job total (batches 1-5, lexer count): 41131 -> 39202 occurrences (-1929), 1656 -> 1456 files (-200), all green on the ratchet gate.

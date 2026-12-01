@@ -1,50 +1,50 @@
 /**
- * KSEM-CFG-04 配置键与枚举补全(纯核心,零 vscode 依赖)。
+ * KSEM-CFG-04 config key and enum completion (pure core, zero vscode dependency).
  *
- * 验收口径(todo.md SEM-034,旧 KSEM-CFG-04):父路径限定可用 key,value
- * 按确定枚举/类型补全;已有 provider 复用,不重复注册冲突项。
+ * Acceptance (todo.md SEM-034, formerly KSEM-CFG-04): available keys limited by parent path, values
+ * completed by definite enums/types; existing providers reused, no conflicting duplicate registrations.
  *
- * 三条来源(CFG-02/CFG-03 之上):
- *  - 键补全:CFG-03 字段身份扫描(scanConfigFieldIdentities)取父路径下
- *    恰一层子字段(fixed 与 dynamic-extension 都可建议——项目在已知段下
- *    加叶子是合法实践;详情挂 CFG-02 契约证据);
- *  - 值补全:**只按确定证据**——CFG-02 枚举块(默认 XML 注释)给逐值建议;
- *    `Type: Boolean` 注解给 true/false(布尔注解下仅此二值,安全);其余
- *    类型一律不给值建议(不回填默认值、不猜);
- *  - 上下文解析:纯文本栈扫描(注释掩码保持偏移,标签栈压弹),三种态:
- *    标签名补全('<xx')/元素文本内取值/属性区(无建议,诚实返回空)。
+ * Three sources (on top of CFG-02/CFG-03):
+ *  - key completion: the CFG-03 field identity scan (scanConfigFieldIdentities) takes the child fields exactly one level
+ *    below the parent path (both fixed and dynamic-extension may be suggested -- adding leaves under a known section is
+ *    legitimate practice in projects; details carry the CFG-02 contract evidence);
+ *  - value completion: **only by definite evidence** -- the CFG-02 enum block (default XML comments) gives per-value suggestions;
+ *    a `Type: Boolean` annotation gives true/false (only these two values under a boolean annotation, safe); all other
+ *    types never get value suggestions (no default backfill, no guessing);
+ *  - context parsing: pure text stack scan (comment mask keeps offsets, tag stack push/pop), three states:
+ *    tag-name completion ('<xx') / value inside element text / attribute region (no suggestions, honestly empty).
  *
- * provider 壳(src/configCompletionProvider.ts)只做开关读取+document→
- * 文本/偏移转换+CompletionItem 映射;注册面=配置 XML 文档选择器
- * (kbengine*.xml / messages_fixed*.xml),与既有 def/python/shell 补全
- * 选择器零交集,不重复注册冲突项。
+ * The provider shell (src/configCompletionProvider.ts) only reads the switch + document ->
+ * text/offset conversion + CompletionItem mapping; registration face = the config XML document selector
+ * (kbengine*.xml / messages_fixed*.xml), zero intersection with the existing def/python/shell completion
+ * selectors, no conflicting duplicate registrations.
  */
 import type { ConfigContractExtraction, ConfigContractRecord } from './configContract';
 import { contractRecordByPath } from './configContract';
 import type { ConfigFieldIdentityScan } from './configFieldIdentity';
 
 export interface ConfigCompletionContext {
-  /** 光标所在元素的点分路径(''=根层) */
+  /** Dotted path of the element under the cursor ('' = root level) */
   parentPath: string;
-  /** 标签名补全态:已键入的部分标签名('<xx' 形);否则 null */
+  /** Tag-name completion state: the partially typed tag name ('<xx' shape); otherwise null */
   tagPrefix: string | null;
-  /** 取值态:所在元素的完整路径;否则 null */
+  /** Value state: the complete path of the containing element; otherwise null */
   valuePath: string | null;
-  /** 当前词前缀(标签名或取值词;空串=光标前无词) */
+  /** Current word prefix (tag name or value word; empty string = no word before the cursor) */
   prefix: string;
 }
 
 export interface ConfigCompletionItem {
   label: string;
   kind: 'key' | 'enum-value' | 'boolean-value';
-  /** 证据/语义详情(纯文本,映射到 CompletionItem.detail) */
+  /** Evidence/semantic detail (plain text, mapped to CompletionItem.detail) */
   detail: string;
 }
 
 /**
- * 上下文解析:注释掩码(等长空格替换,偏移不失真)→ 标签栈扫描。
- * 属性区上下文('xx="yy"' 内)返回属性态——键值建议都不适用,由调用方
- * 落空(诚实无建议)。
+ * Context parsing: comment mask (same-length space replacement, offsets undistorted) -> tag stack scan.
+ * An attribute-region context (inside 'xx="yy"') returns the attribute state -- neither key nor value suggestions
+ * apply, the caller yields nothing (honest no-suggestion).
  */
 export function parseConfigCompletionContext(
   text: string,
@@ -61,16 +61,16 @@ export function parseConfigCompletionContext(
     const [, closing, name, , selfClose] = tagMatch;
     const tagEnd = tagMatch.index + tagMatch[0].length;
     if (tagEnd > bounded) {
-      // 光标在该标签内部:不压/不弹,交给尾部残段解析(标签名补全态)
+      // cursor inside this tag: no push/pop, left to the trailing fragment parse (tag-name completion state)
       break;
     }
     if (name === 'root' && stack.length === 0) {
-      // <root> 是配置根包裹段,不入路径(catalog/契约同口径)
+      // <root> is the config root wrapper, not part of the path (same criteria as catalog/contract)
       lastTagEnd = tagEnd;
       continue;
     }
     if (closing) {
-      // 弹栈到同名开标签(良构配置精确命中;容忍错配多弹一层)
+      // pop to the same-named opening tag (exact hit on well-formed config; tolerates a mismatch by popping one extra level)
       const topIndex = stack.lastIndexOf(name);
       if (topIndex >= 0) {
         stack.length = topIndex;
@@ -81,7 +81,7 @@ export function parseConfigCompletionContext(
     lastTagEnd = tagEnd;
   }
 
-  // 光标与最后完整标签之间的残留:可能是不完整标签或元素文本
+  // fragment between the cursor and the last complete tag: possibly an incomplete tag or element text
   const tail = masked.slice(lastTagEnd, bounded);
   const openBracket = tail.lastIndexOf('<');
   const closeBracket = tail.lastIndexOf('>');
@@ -91,7 +91,7 @@ export function parseConfigCompletionContext(
   let prefix = '';
 
   if (openBracket > closeBracket) {
-    // '<' 之后:标签名补全态;若已进属性区(出现空格/=)则无建议
+    // after '<': tag-name completion state; no suggestions once inside the attribute region (space/= seen)
     const partial = tail.slice(openBracket + 1);
     if (/^[A-Za-z_][\w.-]*$/.test(partial)) {
       tagPrefix = partial;
@@ -100,7 +100,7 @@ export function parseConfigCompletionContext(
       return { parentPath: stack.join('.'), tagPrefix: null, valuePath: null, prefix: '' };
     }
   } else {
-    // 元素文本内:取值态(栈非空才有元素;前缀=尾部词字符)
+    // inside element text: value state (an element exists only with a non-empty stack; prefix = trailing word characters)
     const wordMatch = tail.match(/[A-Za-z_][\w.-]*$/);
     prefix = wordMatch ? wordMatch[0] : '';
     if (stack.length > 0) {
@@ -116,7 +116,7 @@ export function parseConfigCompletionContext(
   };
 }
 
-/** 注释掩码:<!-- --> 段等长替换为空格(偏移与文本其余部分保持稳定) */
+/** Comment mask: <!-- --> sections replaced by same-length spaces (offsets stay stable relative to the rest of the text) */
 function maskComments(text: string): string {
   const chars = text.split('');
   const commentPattern = /<!--[\s\S]*?-->/g;
@@ -143,7 +143,7 @@ function recordDetail(record: ConfigContractRecord): string {
   return parts.join(' · ');
 }
 
-/** 父路径限定键补全:CFG-03 扫描取恰一层子字段,CFG-02 记录挂详情,去重。 */
+/** Parent-path-limited key completion: CFG-03 scan takes child fields exactly one level down, CFG-02 records attach details, deduplicated. */
 export function suggestConfigKeys(
   scan: ConfigFieldIdentityScan,
   extraction: ConfigContractExtraction,
@@ -179,8 +179,8 @@ export function suggestConfigKeys(
 }
 
 /**
- * 值补全:只按确定证据——枚举块逐值;`Type: Boolean` 注解 true/false;
- * 其余类型空(不回填默认值,不猜)。
+ * Value completion: only by definite evidence -- enum block per value; `Type: Boolean` annotation true/false;
+ * empty for other types (no default backfill, no guessing).
  */
 export function suggestConfigValues(
   extraction: ConfigContractExtraction,
@@ -211,7 +211,7 @@ export function suggestConfigValues(
     : items;
 }
 
-/** 入口(对齐 provideStartupScriptCompletions 形):文本+偏移→补全项。 */
+/** Entry (shaped like provideStartupScriptCompletions): text + offset -> completion items. */
 export function provideConfigCompletions(
   text: string,
   offset: number,

@@ -1,7 +1,7 @@
 /**
- * schema 虚拟文档发布面(IDE-ARC-004 抽离):kbengine-db-schema 虚拟文档
- * provider 与 uri 装配。只做装配展示——快照/渲染/定位全部委托
- * databaseSchema(适配面),本模块不含任何表/列推导。
+ * schema virtual document publishing face (IDE-ARC-004 extraction): kbengine-db-schema virtual document
+ * provider and uri assembly. Assembly and display only -- snapshot/rendering/location all delegated to
+ * databaseSchema (adapter face); this module contains no table/column derivation.
  */
 import * as vscode from 'vscode';
 import {
@@ -16,11 +16,11 @@ export const KBENGINE_DATABASE_SCHEMA_SCHEME = 'kbengine-db-schema';
 export class KBEngineDatabaseSchemaProvider implements vscode.TextDocumentContentProvider {
   private readonly onDidChangeEmitter = new vscode.EventEmitter<vscode.Uri>();
   readonly onDidChange = this.onDidChangeEmitter.event;
-  // IDE-SCH-010:每个 uri 记「屏上这一代」渲染(快照+行),反向跳转定位
-  // 只对已发布代取行号——展示与跳转同源,中途 def/配置变更不撕裂
+  // IDE-SCH-010: each uri remembers "the generation on screen" rendering (snapshot + rows); reverse-jump location
+  // takes line numbers only from the published generation -- display and jump share the source, no tearing on mid-way def/config changes
   private readonly publishedRenders = new Map<string, { snapshot: DatabaseSchemaSnapshot | null; lines: string[] }>();
-  // AUD-056:关闭 schema 文档即释放该 URI 的已发布代(第二层强引用缓存
-  // 不再无界持有);仍打开文档不受影响,保持同代定位
+  // AUD-056: closing a schema document releases the published generation of that URI (the second-level strong-reference cache
+  // no longer holds without bound); still-open documents unaffected, same-generation location kept
   private readonly closeSubscription: { dispose(): void };
 
   constructor() {
@@ -31,23 +31,23 @@ export class KBEngineDatabaseSchemaProvider implements vscode.TextDocumentConten
     });
   }
 
-  /** AUD-056:关闭文档即删除该 URI 的已发布渲染(行数组+快照) */
+  /** AUD-056: closing the document deletes the published rendering of that URI (row array + snapshot) */
   closeDocument(uri: vscode.Uri): void {
     this.publishedRenders.delete(uri.toString());
   }
 
   provideTextDocumentContent(uri: vscode.Uri): string {
     const entityName = decodeURIComponent(uri.path.replace(/^\/+/, '').replace(/\.schema$/, ''));
-    // AUD-055:根身份从 URI query 取回——A/B 同名实体两份 URI 各带各根,
-    // 快照必须按该根解析,不能串根
+    // AUD-055: root identity taken back from the URI query -- two URIs of the same-named entity A/B each carry their own root;
+    // the snapshot must resolve by that root, roots never mixed
     const snapshot = getDatabaseSchemaSnapshot(entityName, parseDatabaseSchemaRoot(uri) ?? undefined);
     const lines = renderDatabaseSchema(snapshot).split('\n');
     this.publishedRenders.set(uri.toString(), { snapshot, lines });
     return lines.join('\n');
   }
 
-  /** IDE-SCH-010:对已发布的渲染定位表/字段行;未发布过(尚未展示)返回 null,
-   * 调用侧退回独立快照口径(locateDatabaseSchemaLine) */
+  /** IDE-SCH-010: locate a table/field line on the published rendering; never published (not yet shown) returns null,
+    the caller falls back to the standalone snapshot criteria (locateDatabaseSchemaLine) */
   locateInPublishedContent(uri: vscode.Uri, tableName: string, fieldName?: string): number | null {
     const published = this.publishedRenders.get(uri.toString());
     if (!published) {
@@ -56,19 +56,19 @@ export class KBEngineDatabaseSchemaProvider implements vscode.TextDocumentConten
     return locateDatabaseSchemaLineInLines(published.lines, tableName, fieldName);
   }
 
-  /** IDE-SCH-010:已发布代的快照(表名缺省解析用),与屏上文本同代 */
+  /** IDE-SCH-010: snapshot of the published generation (for default table-name resolution), same generation as the on-screen text */
   getPublishedSnapshot(uri: vscode.Uri): DatabaseSchemaSnapshot | null | undefined {
     return this.publishedRenders.get(uri.toString())?.snapshot;
   }
 
   refresh(entityName?: string, workspaceRoot?: string | null): void {
     if (entityName) {
-      // AUD-055:带根刷新——只动该根下的同名实体文档,不误刷另一根的同类文档
+      // AUD-055: root-scoped refresh -- only touches the same-named entity documents under that root, never mis-refreshes another root's kind
       this.onDidChangeEmitter.fire(createDatabaseSchemaUri(entityName, workspaceRoot));
       return;
     }
-    // IDE-SCH-005:无参 = 全部打开中的 .schema 文档重取(表前缀/连接配置切换
-    // 即刻换新表名,不等文件保存;快照面由 tablePrefix/generation 轴判过期)
+    // IDE-SCH-005: no argument = re-fetch every open .schema document (table prefix/connection config switch
+    // swaps in new table names immediately, no file save awaited; the snapshot face judged stale by the tablePrefix/generation axes)
     for (const document of vscode.workspace.textDocuments) {
       if (document.uri.scheme === KBENGINE_DATABASE_SCHEMA_SCHEME) {
         this.onDidChangeEmitter.fire(document.uri);
@@ -77,25 +77,25 @@ export class KBEngineDatabaseSchemaProvider implements vscode.TextDocumentConten
   }
 
   dispose(): void {
-    // AUD-057:释放 schema provider 时清空发布记录并断事件订阅;多次
-    // dispose 幂等(清空/释放二次调用无副作用),不触碰正常关闭前定位
+    // AUD-057: releasing the schema provider clears the publish records and unsubscribes events; repeated
+    // dispose is idempotent (second clear/release calls have no side effects), location before a normal close untouched
     this.closeSubscription.dispose();
     this.publishedRenders.clear();
     this.onDidChangeEmitter.dispose();
   }
 }
 
-/** AUD-055:从 schema URI 取回根身份(query root 参数);无根返回 null */
+/** AUD-055: root identity taken back from the schema URI (query root parameter); no root returns null */
 export function parseDatabaseSchemaRoot(uri: vscode.Uri): string | null {
-  // URLSearchParams.get 已解一次 percent 编码(建 uri 时 encodeURIComponent),
-  // 不再二次解码以免含 % 的路径被吃
+  // URLSearchParams.get already decodes percent-encoding once (encodeURIComponent at uri build time),
+  // no second decoding so paths containing % are not eaten
   return new URLSearchParams(uri.query).get('root');
 }
 
 export function createDatabaseSchemaUri(entityName: string, workspaceRoot?: string | null): vscode.Uri {
   const base = `${KBENGINE_DATABASE_SCHEMA_SCHEME}:/${encodeURIComponent(entityName)}.schema`;
-  // AUD-055:根身份编进 query——A/B 同名实体两份不同 URI,文档身份按全
-  // URI(含 query)区分;无根(旧路径/测试)保持无 query 原形态
+  // AUD-055: root identity encoded into the query -- two different URIs for the same-named entity A/B, document identity distinguished by the full
+  // URI (query included); no root (legacy path/tests) keeps the no-query original shape
   return workspaceRoot ? vscode.Uri.parse(`${base}?root=${encodeURIComponent(workspaceRoot)}`) : vscode.Uri.parse(base);
 }
 

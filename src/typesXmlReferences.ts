@@ -1,23 +1,23 @@
 /**
- * IDE-NAV-017:types.xml 符号引用查询(Shift+F12)。
+ * IDE-NAV-017: types.xml symbol reference lookup (Shift+F12).
  *
- * 现状缺口:KBEngineReferencesProvider 只挂 defDocumentSelector 且对非 .def
- * 提前返回 null——types.xml 符号(自定义类型/别名)无引用面。本模块补上:
+ * Current gap: KBEngineReferencesProvider only attaches to defDocumentSelector and returns null early for non-.def --
+ * types.xml symbols (custom types/aliases) have no reference face. This module fills it:
  *
- * 1. 符号识别 `resolveTypesXmlSymbolName`:光标落在 types.xml 的
- *    - 顶层类型声明名(`<Foo>…</Foo>` 的元素名),或
- *    - `<Type>`/`<Arg>`/`<of>` 值内的类型名引用
- *    上时,返回该类型名;容器字面(ARRAY/FIXED_DICT)与 implementedBy
- *    (Python 符号,非类型引用)不当作类型符号。
- * 2. 引用扫描 `scanTypeReferencesInXml`:遍历解析树,对 `<Type>` 值文本
- *    (剔除容器字面)+其 `<of>` 子节点文本、`<Arg>` 值文本、游离 `<of>`
- *    值文本,凡 token 等于目标类型名即记一个引用位(逐 token 定位,
- *    与 collectTypeReferences 同口径)。
+ * 1. symbol recognition `resolveTypesXmlSymbolName`: when the cursor lands on a
+ *    - top-level type declaration name (the element name of `<Foo>...</Foo>`), or
+ *    - a type name reference inside a `<Type>`/`<Arg>`/`<of>` value
+ *    return that type name; container literals (ARRAY/FIXED_DICT) and implementedBy
+ *    (a Python symbol, not a type reference) are not treated as type symbols.
+ * 2. reference scan `scanTypeReferencesInXml`: traverses the parse tree, and for `<Type>` value text
+ *    (container literals removed) + its `<of>` child text, `<Arg>` value text, free `<of>`
+ *    value text, records a reference position for every token equal to the target type name (token-by-token location,
+ *    same criteria as collectTypeReferences).
  *
- * 引用位与定义侧(findTypeValueDefinitionReference 同名解析链)对账:
- * 定义侧按名解析到 types.xml 声明,引用侧按名收全部使用处,双向一致。
- * includeDeclaration 语义与 def 面一致(忽略该标志,只回引用位);
- * 空结果如实 null 不虚构(调用方约定)。
+ * Reference positions reconcile with the definition side (findTypeValueDefinitionReference's same-name resolution chain):
+ * the definition side resolves by name to the types.xml declaration, the reference side collects all usages by name, consistent both ways.
+ * includeDeclaration semantics same as the def face (the flag ignored, reference positions only);
+ * an empty result is honestly null, never fabricated (caller convention).
  */
 
 import * as vscode from 'vscode';
@@ -35,28 +35,28 @@ import { findCustomTypeInfo, getWorkspaceRootForDocument } from './definitionWor
 import { FIXED_DICT_TYPE_NAME } from './backend/kbengineMetadata';
 
 export interface TypesXmlRefSite {
-  /** 引用所在文件绝对路径 */
+  /** Absolute path of the file containing the reference */
   file: string;
-  /** 0 基行号 */
+  /** 0-based line number */
   line: number;
-  /** 行内字符偏移(名字起点) */
+  /** In-line character offset (name start) */
   start: number;
-  /** 行内字符偏移(名字终点,开区间) */
+  /** In-line character offset (name end, half-open) */
   end: number;
 }
 
-/** 容器字面不是类型引用(collectTypeReferences 同口径) */
+/** Container literals are not type references (same criteria as collectTypeReferences) */
 const CONTAINER_LITERALS = new Set(['ARRAY', FIXED_DICT_TYPE_NAME]);
 
-/** 绝对 offset → 行内字符偏移(lineStarts 二分为线号,再回推列) */
+/** absolute offset -> in-line character offset (binary search on lineStarts for the line, then derive the column back) */
 function charOffsetFor(document: DefDocument, offset: number): number {
   const line0 = getLineNumberAt(document, offset) - 1;
   return offset - document.lineStarts[line0];
 }
 
 /**
- * 把 [startOffset,endOffset) 值区间的空白分隔 token 逐个定位,
- * 等于 target 的记引用位;excludeContainers 时 ARRAY/FIXED_DICT 不记。
+ * Locate the whitespace-separated tokens of the [startOffset,endOffset) value range one by one;
+ * tokens equal to target are recorded as reference positions; with excludeContainers ARRAY/FIXED_DICT are not recorded.
  */
 function collectTokenSites(
   document: DefDocument,
@@ -99,9 +99,9 @@ function walkElements(node: DefElementNode, visit: (el: DefElementNode) => void)
 }
 
 /**
- * 扫描一段 .def / types.xml 内容中对 target 类型名的引用位。
- * `<Type>` 值文本(剔除容器字面)+其 `<of>` 子节点、`<Arg>` 值文本、
- * 非 `<Type>` 子级的游离 `<of>` 值文本均收录。
+ * Scan a .def / types.xml content for reference positions of the target type name.
+ * `<Type>` value text (container literals removed) + its `<of>` children, `<Arg>` value text and
+ * free `<of>` value text not under a `<Type>` child are all included.
  */
 export function scanTypeReferencesInXml(
   content: string,
@@ -138,7 +138,7 @@ export function scanTypeReferencesInXml(
   return sites;
 }
 
-/** offset 处 word(与 vscode 的 getWordRangeAtPosition /\w+/ 同规则) */
+/** word at offset (same rule as vscode's getWordRangeAtPosition /\w+/) */
 function wordAt(content: string, offset: number): string {
   let start = offset;
   let end = offset;
@@ -152,8 +152,8 @@ function wordAt(content: string, offset: number): string {
 }
 
 /**
- * 识别 types.xml 光标处符号的类型名:顶层类型声明名,或 `<Type>/<Arg>/<of>`
- * 值内的类型名引用。不是类型上下文(容器字面/implementedBy/其他标签)返回 null。
+ * Recognise the type name of the symbol at the types.xml cursor: a top-level type declaration name, or a type name reference inside a
+ * `<Type>/<Arg>/<of>` value. Returns null when not a type context (container literal/implementedBy/other tags).
  */
 export function resolveTypesXmlSymbolName(content: string, offset: number): string | null {
   const document = tryParseDefDocument(content);
@@ -169,11 +169,11 @@ export function resolveTypesXmlSymbolName(content: string, offset: number): stri
   if (!word || CONTAINER_LITERALS.has(word)) {
     return null;
   }
-  // 顶层类型声明名:光标在开标签上,父为 root,名字即 word
+  // top-level type declaration name: cursor on the opening tag, parent is root, the name is the word
   if (element.parent?.name === 'root' && element.name === word && offset < element.contentStart) {
     return word;
   }
-  // Type/Arg/of 值内引用:光标在对应标签的值区间
+  // reference inside a Type/Arg/of value: cursor inside the corresponding tag's value range
   if (
     (element.name === 'Type' || element.name === 'Arg' || element.name === 'of') &&
     offset >= element.contentStart &&
@@ -185,20 +185,20 @@ export function resolveTypesXmlSymbolName(content: string, offset: number): stri
 }
 
 /**
- * 读取文件内容,优先开着的文档缓冲(与导航落点 readScriptLinesForNavigation
- * 同口径:未保存编辑里的引用也按缓冲计入)。
+ * Read the file content, preferring the open document buffer (same criteria as the navigation landing readScriptLinesForNavigation:
+ * references in unsaved edits count by the buffer too).
  */
 function readFileContentForScan(filePath: string): string {
   const openDocument = vscode.workspace.textDocuments.find(doc => doc.fileName === filePath);
-  // 磁盘腿走共享原文缓存记账入口(2026-11-24 缓存收口批):未打开文件的
-  // 全量引用扫描与 hover/定义链共享同一份缓存原文,读盘不再逐面重复。
+  // the disk leg goes through the shared raw-text cache booking entry (2026-11-24 cache close-out batch): the full reference scan of
+  // unopened files shares the same cached raw text with the hover/definition chain, disk reads no longer repeat per face.
   return openDocument ? openDocument.getText() : readFileSyncUtf8Recorded(filePath);
 }
 
 /**
- * 工作区级 types.xml 符号引用查询:枚举工作区(+外部根)全部 .def 与
- * types.xml,逐文件扫描 target 的引用位;取消令牌置位即返回 null。
- * 空结果返回 null(调用方约定,不虚构)。
+ * Workspace-level types.xml symbol reference lookup: enumerates all .def and
+ * types.xml in the workspace (+ external roots), scans target's reference positions file by file; returns null once the cancellation token is set.
+ * An empty result returns null (caller convention, never fabricated).
  */
 export async function provideTypesXmlReferences(
   document: vscode.TextDocument,
@@ -216,8 +216,8 @@ export async function provideTypesXmlReferences(
   if (!workspaceRoot) {
     return null;
   }
-  // 只对 types.xml 已声明的自定义类型/别名出引用;内建类型(UINT32 等)
-  // 不是 types.xml 符号,无引用面(避免全仓同名内建使用处的大噪声)。
+  // references only for custom types/aliases already declared in types.xml; builtin types (UINT32 etc.)
+  // are not types.xml symbols, no reference face (avoids the huge noise of same-named builtin usages across the repo).
   if (!findCustomTypeInfo(name, document)) {
     return null;
   }
@@ -234,7 +234,7 @@ export async function provideTypesXmlReferences(
     try {
       sites.push(...scanTypeReferencesInXml(readFileContentForScan(file), file, name));
     } catch {
-      // 单文件读取失败不拖垮整次引用查询(其余文件照常收录)
+      // a single-file read failure does not drag down the whole reference lookup (the other files collected as usual)
     }
   }
   if (token?.isCancellationRequested) {

@@ -1,15 +1,15 @@
-// KSEM-CFG-05 配置值校验接线层:kbengine.xml 值面诊断发布。
-// 纯逻辑在 src/backend/configValueValidation.ts(证据分级:类型面 error /
-// 枚举面 warning / 未知键面 information;范围/必填无证据源零产出)。
-// 本模块只做:
-//   - 独立诊断集合 kbengine-config-value(与既有规则各自独立集合同模式,
-//     extension.test 注册面按创建序对账);
-//   - 自持事件监听(激活首扫 + 配置 XML 打开/保存即扫 + FileSystemWatcher
-//     变更即重算,与 configContractDiagnostics 同款,不进主调度链);
-//   - 分析产物复用 prepareConfigAnalysis(与配置补全 provider 同一份
-//     defaultsTree 身份 WeakMap 缓存)。
-// 开关(默认开,关即清空零产出):kbengine.configValueDiagnostics。
-// custom 树缺失(工作区无 kbengine.xml)即静默零产出,不猜。
+// KSEM-CFG-05 config value validation wiring layer: kbengine.xml value-face diagnostics publishing.
+// Pure logic lives in src/backend/configValueValidation.ts (evidence grading: type face error /
+// enum face warning / unknown-key face information; range/required have no evidence source, zero output).
+// This module only does:
+//   - an independent diagnostic collection kbengine-config-value (same pattern as the existing rules, each in its own collection,
+//     reconciled in creation order by the extension.test registration face);
+//   - self-owned event listening (activation first scan + scan on config XML open/save + recompute on
+//     FileSystemWatcher change, same style as configContractDiagnostics, not on the main scheduling chain);
+//   - analysis artefact reuse of prepareConfigAnalysis (the same identity WeakMap cache of
+//     defaultsTree as the config completion provider).
+// Switch (on by default; off = cleared, zero output): kbengine.configValueDiagnostics.
+// missing custom tree (no kbengine.xml in the workspace) = silent zero output, no guessing.
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -24,12 +24,12 @@ import {
 } from './backend/configValueValidation';
 import { l10nText } from './nlsRuntime';
 
-/** 独立诊断集合名(extension.test 注册面对账) */
+/** Independent diagnostic collection name (reconciled by the extension.test registration face) */
 export const CONFIG_VALUE_DIAGNOSTIC_COLLECTION = 'kbengine-config-value';
 
 export const CONFIG_VALUE_DIAGNOSTICS_ENABLED_DEFAULT = true;
 
-/** 配置值诊断目标文件名(与配置补全选择器的 custom 面同源) */
+/** Config value diagnostic target file name (same source as the custom face of the config completion selector) */
 const TARGET_BASENAMES = new Set(['kbengine.xml', 'kbengine_defaults.xml']);
 
 export function wireConfigValueDiagnostics(context: vscode.ExtensionContext): void {
@@ -74,7 +74,7 @@ export function wireConfigValueDiagnostics(context: vscode.ExtensionContext): vo
       scan,
     });
     if (seq !== scanSeq) {
-      return; // 更新代已接管,丢弃旧代产物
+      return; // a newer generation has taken over, drop this generation's output
     }
     if (findings.length === 0) {
       clearPublished();
@@ -105,8 +105,8 @@ export function wireConfigValueDiagnostics(context: vscode.ExtensionContext): vo
   const watcher = vscode.workspace.createFileSystemWatcher('**/kbengine.xml');
   context.subscriptions.push(watcher);
   const onChange = (): void => {
-    // 外部改 kbengine.xml:resolve 缓存由 serverConfigMerge 自己的监听失效,
-    // 这里延一拍重算(先失效后重算的次序由事件序保证)
+    // kbengine.xml changed externally: the resolve cache is invalidated by serverConfigMerge's own listener,
+    // recompute one tick later here (invalidate-then-recompute order guaranteed by the event order)
     scanOnce();
   };
   watcher.onDidChange(onChange);
@@ -129,6 +129,6 @@ function toDiagnostic(text: string, finding: ConfigValueFinding): vscode.Diagnos
   return diagnostic;
 }
 
-// 模板面被 l10nText 动态取词(字面量扫描抓不到),此处引用即对账锚点:
-// tests/categoryI18n.test.ts dynamicKeys() 点名 CONFIG_VALUE_MESSAGE_TEMPLATES。
+// the template face is fetched dynamically by l10nText (literal scanning cannot see it); this reference is the reconciliation anchor:
+// tests/categoryI18n.test.ts dynamicKeys() names CONFIG_VALUE_MESSAGE_TEMPLATES.
 void CONFIG_VALUE_MESSAGE_TEMPLATES;

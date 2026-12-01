@@ -12,14 +12,14 @@
 // definitionWorkspaceXml.ts).
 import type { CustomTypeInfo, CustomTypeStructureNode } from '../definitionWorkspace';
 
-/** 展开深度护栏:≥3 按原文 token(防环/防爆炸;与 Rust 同常数) */
+/** Expansion depth guard: >= 3 levels keep the raw token (cycle/explosion guard; same constant as Rust) */
 export const FULL_TYPE_MAX_DEPTH = 3;
 
 export interface DefFullTypeField {
   name: string;
-  /** <Type> 直接文本首 token(Rust type_name/directive 同口径) */
+  /** First token of the <Type> direct text (same criteria as Rust type_name/directive) */
   directive: string;
-  /** <Type> 的 <of> 元素类型(Rust of_ref) */
+  /** <of> element type of <Type> (Rust of_ref) */
   ofRef: string | null;
 }
 
@@ -34,7 +34,7 @@ const firstToken = (value: string | null | undefined): string | null => {
   return head || null;
 };
 
-/** 结构树内联子元素取首 token(<of> 元素型);无该子元素为 null */
+/** First token of the inlined child element of the structure tree (<of> element type); null without that child */
 const structureChildToken = (
   structure: CustomTypeStructureNode | undefined,
   tag: string
@@ -46,8 +46,8 @@ const structureChildToken = (
   return firstToken(child.value.rawValue) ?? firstToken(child.value.name);
 };
 
-/** 声明条目 → 展开表项;FIXED_DICT 字段按原文行号还原文档序
- * (快照 parseCustomTypeProperties 按名 localeCompare 排序,与 Rust 文档序分歧) */
+/** Declaration entry -> expansion table entry; FIXED_DICT fields restored to document order by raw line number
+ * (the snapshot's parseCustomTypeProperties sorts by name with localeCompare, diverging from Rust document order) */
 const toFullTypeDecl = (info: CustomTypeInfo): DefFullTypeDecl => {
   const directive = firstToken(info.structure.name) ?? firstToken(info.aliasType) ?? '';
   if (directive === 'FIXED_DICT') {
@@ -65,9 +65,9 @@ const toFullTypeDecl = (info: CustomTypeInfo): DefFullTypeDecl => {
     };
   }
   if (directive === 'ARRAY') {
-    // 余=属性式 <of> 回落:Rust parse_types 在缺 <of> 元素时落回 `of` 属性,
-    // 快照 rawValue 只并文本与渲染子元素,属性不入值 → 属性式 ARRAY 在本面
-    // 展开为原文 token(不渲染 Full Type 行),如实不猜。
+    // remainder = attribute-style <of> fallback: Rust parse_types falls back to the `of` attribute when the <of> element is missing,
+    // while the snapshot rawValue merges only text and rendered children, attributes do not enter the value -> an attribute-style ARRAY
+    // expands to the raw token on this face (no Full Type line rendered), honest, no guessing.
     return {
       kind: 'array',
       fields: [],
@@ -77,8 +77,8 @@ const toFullTypeDecl = (info: CustomTypeInfo): DefFullTypeDecl => {
   return { kind: 'builtin', fields: [], element: null };
 };
 
-/** 根内 types.xml 声明表:alias.xml 条目不入表(Rust root_types_table 只吃
- * types_files),同名首见保留(与 BTreeMap entry/or_insert 同口径) */
+/** types.xml declaration table inside the root: alias.xml entries are not included (Rust root_types_table reads only
+ * types_files); the first same-named entry wins (same criteria as BTreeMap entry/or_insert) */
 export function buildDefFullTypeTable(entries: readonly CustomTypeInfo[]): Map<string, DefFullTypeDecl> {
   const table = new Map<string, DefFullTypeDecl>();
   for (const info of entries) {
@@ -93,10 +93,10 @@ export function buildDefFullTypeTable(entries: readonly CustomTypeInfo[]): Map<s
   return table;
 }
 
-/** FD 键字段展示:ARRAY 字段走 <of> 元素展开(无 of = `ARRAY`),
- * 其余 token 直展开(深度沿用调用方已 +1 的层)。
- * 余=对拍镜像 tests/kodeHoverParity.test.ts 的字段展开按本层 depth(Rust 为
- * depth+1),护栏层(≥3 层嵌套)前两者同值;本模块以 Rust 生产口径为准 */
+/** FD key field display: ARRAY fields go through <of> element expansion (no of = `ARRAY`),
+ * other tokens expand directly (depth reuses the caller's already +1 level).
+ * remainder = the parity mirror tests/kodeHoverParity.test.ts expands fields at this level's depth (Rust uses
+ * depth+1); the two agree before the guard level (>= 3 levels of nesting); this module follows the Rust production criteria */
 function expandDefTypeField(
   table: Map<string, DefFullTypeDecl>,
   field: DefFullTypeField,
@@ -110,8 +110,8 @@ function expandDefTypeField(
   return expandDefTypeToken(table, field.directive, depth);
 }
 
-/** token 经声明表递归展开:FD → `FIXED_DICT { 名: 展示, … }`,ARRAY →
- * `ARRAY<展开>`;内建/缺席/空 FIXED_DICT/ARRAY 无 of/深度 ≥ 护栏 → 原 token */
+/** Token expanded recursively through the declaration table: FD -> `FIXED_DICT { name: display, ... }`, ARRAY ->
+ * `ARRAY<expanded>`; builtin / absent / empty FIXED_DICT / ARRAY without of / depth >= guard -> raw token */
 export function expandDefTypeToken(
   table: Map<string, DefFullTypeDecl>,
   token: string,
@@ -139,7 +139,7 @@ export function expandDefTypeToken(
   return `FIXED_DICT { ${inner} }`;
 }
 
-/** def 属性面:ARRAY 指引走 <of> 展开;展开=原文 → null(不渲染该行) */
+/** def property face: ARRAY directives go through <of> expansion; expansion = raw -> null (line not rendered) */
 export function fullTypeOfDefProperty(
   table: Map<string, DefFullTypeDecl>,
   token: string | null | undefined,
@@ -159,7 +159,7 @@ export function fullTypeOfDefProperty(
   return expanded !== null && expanded !== head ? expanded : null;
 }
 
-/** 类型声明本体面(types.xml 声明行):展开=原名 → null */
+/** Type declaration body face (types.xml declaration line): expansion = original name -> null */
 export function fullTypeOfDefDeclaration(
   table: Map<string, DefFullTypeDecl>,
   name: string
@@ -168,7 +168,7 @@ export function fullTypeOfDefDeclaration(
   return expanded === name ? null : expanded;
 }
 
-// ---- 根键控缓存:快照 entries 引用同址即复用表(悬停逐次调用不重算) ----
+// ---- root-keyed cache: same entries reference of the snapshot = table reused (hover calls do not recompute) ----
 
 const EMPTY_TABLE: Map<string, DefFullTypeDecl> = Object.freeze(new Map());
 
@@ -179,7 +179,7 @@ interface TableSlot {
 
 const tableSlots = new Map<string, TableSlot>();
 
-/** 按工作区根取展开表;entries 引用换代(快照重建)即重算 */
+/** Expansion table per workspace root; recomputed when the entries reference changes generation (snapshot rebuilt) */
 export function defFullTypeTable(
   workspaceRoot: string,
   entries: readonly CustomTypeInfo[]
@@ -196,7 +196,7 @@ export function defFullTypeTable(
   return table;
 }
 
-/** 测试收尾:清根键控表缓存(防跨用例引用残留) */
+/** Test teardown: clear the root-keyed table cache (no cross-case reference residue) */
 export function resetDefFullTypeTables(): void {
   tableSlots.clear();
 }

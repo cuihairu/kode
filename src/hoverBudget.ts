@@ -1,14 +1,14 @@
 import type { LogHubLike } from './backend/logHub';
 import type * as vscode from 'vscode';
 
-// 悬停/异步层预算闸(2026-10-22 用户令「hover 永转 loading 不出结果」):
-// 异步链套总预算 race,超时 resolve null(不无限转圈),超时路径记
-// LogHub(层名+耗时)便于定位真凶层。
+// hover/async layer budget gate (2026-10-22 user order "hover spins loading forever without a result"):
+// the async chain races an overall budget, timeout resolves null (never spinning forever), the timeout path records
+// to LogHub (layer name + elapsed) to locate the guilty layer.
 
-/** 悬停异步链默认总预算(ms);配置键 kbengine.hover.asyncBudgetMs */
+/** Default overall budget of the hover async chain (ms); config key kbengine.hover.asyncBudgetMs */
 export const HOVER_ASYNC_BUDGET_MS_DEFAULT = 2500;
 
-/** waitForInitialScan 调用点统一超时(ms),大树首扫可秒级+,不能拖死调用面 */
+/** Unified timeout of waitForInitialScan call sites (ms); the first scan of a large tree can take seconds+, must not hang the caller */
 export const INITIAL_SCAN_TIMEOUT_MS = 5000;
 
 /** Cold navigation may wait briefly for shared indexes; later requests reuse them. */
@@ -25,12 +25,12 @@ const RECENT_LIMIT = 100;
 const recentTimeouts: HoverTimeoutRecord[] = [];
 let logHub: LogHubLike | null = null;
 
-/** LogHub 注入点:extension 激活时接线(serverManager.logHub);测试置 null 复位 */
+/** LogHub injection point: wired at extension activation (serverManager.logHub); tests reset to null */
 export function setHoverBudgetLogHub(hub: LogHubLike | null): void {
   logHub = hub;
 }
 
-/** 最近超时记录环形缓冲(测试/取证,与 getRecentJumpLogs 同款口径) */
+/** Ring buffer of recent timeout records (tests/evidence, same criteria as getRecentJumpLogs) */
 export function getRecentHoverTimeouts(): readonly HoverTimeoutRecord[] {
   return recentTimeouts;
 }
@@ -52,9 +52,9 @@ function reportTimeout(layer: string, elapsedMs: number, budgetMs: number): void
 }
 
 /**
- * 总预算 race:budgetMs<=0 时不设闸(既有行为原样透传);超时 resolve null
- * 并记 LogHub(层名+耗时)。底层 promise 胜出时清掉定时器,不挂事件循环;
- * 预算先到时底层稍后仍可能 reject,统一吞掉避免 unhandled rejection。
+ * Overall budget race: budgetMs<=0 sets no gate (existing behaviour passed through as is); timeout resolves null
+ * and records to LogHub (layer name + elapsed). When the underlying promise wins the timer is cleared, nothing left on the event loop;
+ * when the budget wins the underlying may still reject later, swallowed uniformly to avoid unhandled rejections.
  */
 export function raceWithBudget<T>(
   layer: string,
@@ -95,30 +95,30 @@ export function raceWithBudget<T>(
 }
 
 /**
- * IDE-BUD-001:hover 请求统一截止时间上下文。一次请求一个 deadline:绝对
- * 时刻 + 链接 token(父取消即取消),全分支共享——各层用 remainingMs() 作
- * 本层预算(而非各起满额预算窗),deadline 语义唯一;预算由层闸强制(层
- * 计时器到点记账),本体不自动取消 token(取消传播进请求独占工作是
- * IDE-BUD-002 的面)。同步路径只在段口协作检查(isExpired/token),不得被
- * 宣称已可抢占。
+ * IDE-BUD-001: unified deadline context for hover requests. One deadline per request: absolute
+ * time + a linked token (parent cancellation cancels), shared by all branches -- each layer uses remainingMs() as
+ * its own layer budget (rather than each opening a full budget window), deadline semantics unique; the budget is enforced by the layer gate (the layer
+ * timer books the timeout), the body does not auto-cancel the token (cancellation propagation into request-exclusive work is
+ * the IDE-BUD-002 face). Synchronous paths cooperate with checks at segment boundaries (isExpired/token) and must not be
+ * claimed preemptible.
  */
 export interface HoverRequestDeadline {
-  /** 链接 token:父 token 取消即取消(预算到期不自动取消,见上) */
+  /** Linked token: cancelled when the parent token is cancelled (budget expiry does not auto-cancel, see above) */
   readonly token: vscode.CancellationToken;
   readonly startedAt: number;
   readonly budgetMs: number;
-  /** 剩余预算(ms);budgetMs<=0(关闸)恒 0,与 raceWithBudget 不设闸口径一致 */
+  /** Remaining budget (ms); budgetMs<=0 (gate off) is always 0, consistent with raceWithBudget's no-gate criteria */
   remainingMs(): number;
-  /** 是否已到期;budgetMs<=0(关闸)恒 false */
+  /** Whether the deadline has passed; budgetMs<=0 (gate off) always false */
   isExpired(): boolean;
   /**
-   * R2-F18:显式取消链接 token(预算到期传播面)。到期本身不自动取消
-   * (见上),由层闸在预算耗尽时调用——取消传播进请求独占工作(若为
-   * 等待者并集的唯一剩余,共享计算随之取消;他人仍在等则不取消)。
-   * 幂等;已取消/已 dispose 再调安全。
+   * R2-F18: explicit cancellation of the linked token (budget expiry propagation face). Expiry itself does not auto-cancel
+   * (see above); called by the layer gate when the budget runs out -- cancellation propagates into request-exclusive work (if this waiter
+   * is the only remainder of the waiter union, the shared computation is cancelled too; others still waiting = no cancellation).
+   * Idempotent; safe to call again when already cancelled / already disposed.
    */
   cancel(): void;
-  /** 请求落定即释放:清父监听(不取消 token 本身) */
+  /** Released once the request settles: clears the parent listener (does not cancel the token itself) */
   dispose(): void;
 }
 
@@ -148,14 +148,14 @@ export function createHoverRequestDeadline(
 }
 
 /**
- * IDE-BUD-008:等待者并集 token——同点合并请求(共享计算)的取消隔离。
- * 共享 token 只在「全部在册等待者都已取消」时取消:取消一个等待者不取消
- * 别人还在等的共享计算;注销(拿到结果离开)后的等待者取消不波及联合。
- * 零在册等待者不取消(计算创建与登记之间的窗口安全)。
+ * IDE-BUD-008: waiter union token -- cancellation isolation for coalesced requests (shared computation).
+ * The shared token is cancelled only when "every registered waiter has cancelled": cancelling one waiter does not cancel the
+ * shared computation others still wait for; cancelling a waiter after unregistering (left with a result) does not affect the union.
+ * Zero registered waiters = no cancellation (safe for the window between computation creation and registration).
  */
 export interface WaiterUnionToken {
   readonly token: vscode.CancellationToken;
-  /** 登记一个等待者(返回注销函数);全部在册等待者取消 → 联合 token 取消 */
+  /** Register a waiter (returns an unregister function); all registered waiters cancelled -> union token cancelled */
   addWaiter(waiterToken: vscode.CancellationToken | undefined): () => void;
   dispose(): void;
 }
@@ -232,7 +232,7 @@ export function createLinkedCancellationToken(parent: vscode.CancellationToken |
   return { token, cancel, dispose: () => { parentListener?.dispose(); listeners.clear(); } };
 }
 
-/** waitForInitialScan 调用点统一包装:5s(默认)超时,超时放行(null)并记 LogHub */
+/** Unified wrapper for waitForInitialScan call sites: 5s (default) timeout, timeout lets through (null) and records to LogHub */
 export async function withInitialScanTimeout(
   scan: Promise<void>,
   timeoutMs: number = INITIAL_SCAN_TIMEOUT_MS,
@@ -242,11 +242,11 @@ export async function withInitialScanTimeout(
 }
 
 /**
- * 首扫兜底等待(2026-11-18 P0 故障 C:「扫描期间索引全不可用」):查询面先查
- * 增量索引,命中即用;未命中才走这里兜底等待——交互预算(1s,可被 token
- * 取消)内首扫完成 → true(调用方重查一次);超时 → false 放行(不阻塞应答,
- * 记 LogHub)。返回 true 表示「值得重查」,false 表示「预算内没等到,按 miss 收口」。
- * 与 withInitialScanTimeout 的区别:那是全量完成闸(5s 常态),这是兜底最后一跳。
+ * First-scan fallback wait (2026-11-18 P0 fault C: "index entirely unavailable during the scan"): the query face queries the
+ * incremental index first and uses a hit directly; only a miss comes here for the fallback wait -- first scan completes within the
+ * interaction budget (1s, cancellable by token) -> true (the caller re-queries once); timeout -> false, let through (does not block the response,
+ * records to LogHub). true means "worth re-querying", false means "not obtained within the budget, close as a miss".
+ * Difference from withInitialScanTimeout: that one is the full-completion gate (5s normally), this is the last-resort fallback hop.
  */
 export async function withInteractiveScanBudget(
   scan: Promise<unknown>,
@@ -261,7 +261,7 @@ export async function withInteractiveScanBudget(
   return ready === true;
 }
 
-/** 各层耗时记账(LogHub info):与超时记录同通道,真机对时间线定位慢层 */
+/** Per-layer elapsed bookkeeping (LogHub info): same channel as the timeout records, locate slow layers on the real-machine timeline */
 export function logLayerTiming(layer: string, elapsedMs: number, detail = ''): void {
   logHub?.info({
     source: 'collector',

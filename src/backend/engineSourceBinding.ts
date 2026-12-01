@@ -1,21 +1,21 @@
-// RUST-174 API metadata 与真实 engine source 绑定:把策展 KBE 符号解析到
-// 真实引擎检出上的定义锚(Python=引擎 typings .pyi 的声明行,与
-// tests/kbeModuleIndex.test.ts 引擎源码条件用例同一验收口径;C++=按
-// cppClassName 在 src/lib 头文件里有界扫描 `class X` 声明行)。
-// 锚点漂移只给文件不给假行,引擎缺席/扫描未见/无锚名各自如实分型,
-// 绝不编造位置。version constraints 复用 engineApiVersionAnnotation。
-// 纯模块,不 import vscode;fs 由 deps 注入。
+// RUST-174 bind API metadata to the real engine source: resolve curated KBE symbols to
+// definition anchors on the real engine checkout (Python = the declaration line in the engine typings .pyi, the same acceptance
+// criteria as the engine-source conditional cases in tests/kbeModuleIndex.test.ts; C++ = bounded scan for the `class X`
+// declaration line by cppClassName in the src/lib headers).
+// anchor drift gives only the file, never a fake line; engine absent / scan saw nothing / no anchor name each typed honestly,
+// never a fabricated location. Version constraints reuse engineApiVersionAnnotation.
+// pure module, does not import vscode; fs injected via deps.
 
 import * as path from 'path';
 import { engineApiVersionAnnotation, type KbeSymbolEntry } from '../kbeModuleIndex';
 
 /**
- * 引擎 typings 锚点候选(sourceFile 相对路径如 typings/_KBEngine_common.pyi):
- * typings 是**用户自己的引擎 stub 包**(2026-11-24 用户令),fork 里位于
- * 仓库根(引擎安装根的兄弟位),不在安装根内。engineRoot 语义 = kbe 目录
- * 本身,故候选两处:安装根内 typings/ 优先,退仓库根(安装根父目录)的
- * typings/。纯路径函数不做盘探测——首命中由调用面按 deps.existsSync 选,
- * 皆不存在时落首候选形态(existsSync 判 engine-absent,不编造存在)。
+ * Engine typings anchor candidates (sourceFile relative path such as typings/_KBEngine_common.pyi):
+ * typings is **the user's own engine stub package** (2026-11-24 user order), located in the fork at the
+ * repository root (sibling of the engine install root), not inside the install root. engineRoot semantics = the kbe directory
+ * itself, hence two candidates: typings/ inside the install root first, falling back to the typings/ of the repository root
+ * (parent of the install root). The pure path function does no disk probing -- the first hit is chosen by the caller via deps.existsSync;
+ * when none exists it lands on the first-candidate shape (existsSync judges engine-absent, existence never fabricated).
  */
 export function resolveEngineTypingsCandidates(engineRoot: string, relativePath: string): string[] {
   const direct = path.join(engineRoot, relativePath);
@@ -26,7 +26,7 @@ export function resolveEngineTypingsCandidates(engineRoot: string, relativePath:
   return sibling === direct ? [direct] : [direct, sibling];
 }
 
-/** Python 定义解析:三种诚实形态,无一伪造。 */
+/** Python definition resolution: three honest shapes, none fabricated. */
 export type EnginePythonDefinition =
   | { kind: 'engine-typings'; file: string; line: number }
   | { kind: 'engine-typings-drifted'; file: string }
@@ -37,14 +37,14 @@ export interface EngineSourceFsDeps {
   readFileSync(candidate: string): string;
 }
 
-/** 锚点声明名:Vector2/3/4 的暴露名≠C++ 类名,回退链与测试用例一致。 */
+/** Anchor declaration name: the exposed names of Vector2/3/4 != the C++ class names; the fallback chain agrees with the test cases. */
 const declarationName = (entry: Pick<KbeSymbolEntry, 'name' | 'cppClassName' | 'aliasOf'>): string =>
   entry.cppClassName ?? entry.aliasOf ?? entry.name;
 
 /**
- * 解析符号到真实引擎 typings 的声明行。验收与引擎源码条件用例同一口径:
- * 声明行应以 `class|def <declName>` 开头。文件在而锚点行漂移 → 只给文件
- * (行不声称);引擎缺席 → engine-absent。
+ * Resolve a symbol to the declaration line in the real engine typings. Same acceptance criteria as the engine-source conditional cases:
+ * the declaration line should start with `class|def <declName>`. File present but anchor line drifted -> file only
+ * (line not claimed); engine absent -> engine-absent.
  */
 export function resolveEnginePythonDefinition(
   entry: Pick<KbeSymbolEntry, 'name' | 'kind' | 'sourceFile' | 'sourceLine' | 'cppClassName' | 'aliasOf'>,
@@ -68,19 +68,19 @@ export function resolveEnginePythonDefinition(
       return { kind: 'engine-typings', file, line: entry.sourceLine };
     }
   } catch {
-    // 读取失败按漂移处理:文件在,行不声称
+    // read failure treated as drift: file present, line not claimed
   }
   return { kind: 'engine-typings-drifted', file };
 }
 
-/** C++ 定义解析:有锚名才扫,扫描未见如实 not-found,无锚名不猜。 */
+/** C++ definition resolution: scan only with an anchor name, scan saw nothing -> honest not-found, no anchor name -> no guessing. */
 export type EngineCppDefinition =
   | { kind: 'engine-cpp'; file: string; line: number }
   | { kind: 'cpp-not-found' }
   | { kind: 'no-cpp-anchor' }
   | { kind: 'engine-absent' };
 
-/** 有界扫描上限(与 workspaceDiscovery 深扫描同量级:深度 7/文件 20000)。 */
+/** Bounded scan limits (same order of magnitude as the workspaceDiscovery deep scan: depth 7 / 20000 files). */
 const CPP_SCAN_MAX_DEPTH = 7;
 const CPP_SCAN_MAX_FILES = 20000;
 
@@ -89,9 +89,9 @@ export interface EngineSourceScanDeps extends EngineSourceFsDeps {
 }
 
 /**
- * 按锚名在 `<engineRoot>/kbe/src/lib` 头文件里找 `class <name>` 声明行。
- * 目录序确定性遍历(排序),深度/文件数有界;首命中即返回,超限未见如实
- * cpp-not-found(宁缺勿猜)。
+ * Find the `class <name>` declaration line for an anchor name in the `<engineRoot>/kbe/src/lib` headers.
+ * Deterministic directory traversal (sorted), depth/file count bounded; returns on the first hit, honestly
+ * cpp-not-found beyond the limits without a hit (rather nothing than a guess).
  */
 export function resolveEngineCppDefinition(
   entry: Pick<KbeSymbolEntry, 'cppClassName'>,
@@ -140,7 +140,7 @@ export function resolveEngineCppDefinition(
           }
         }
       } catch {
-        // 单文件读取失败跳过,继续扫描
+        // single-file read failure skipped, scanning continues
       }
     }
     return { kind: 'cpp-not-found' };
@@ -148,12 +148,12 @@ export function resolveEngineCppDefinition(
   return visit(searchRoot, 0);
 }
 
-/** version constraints 面:分层 + 当前设置下的标注态(复用 KB-VER-002 口径)。 */
+/** version constraints face: layered + the annotation state under the current settings (reuses the KB-VER-002 criteria). */
 export interface EngineApiConstraintInfo {
   layer: 'baseline' | 'fork' | 'pending';
-  /** 当前设置下该符号是否带「需 fork」提示(fork 语境=false) */
+  /** Whether the symbol carries a "fork required" hint under the current settings (fork context = false) */
   annotated: boolean;
-  /** 标注文案(双语由 engineApiVersionAnnotation 承担);baseline 通常 null */
+  /** Annotation copy (bilingual handled by engineApiVersionAnnotation); baseline usually null */
   annotation: string | null;
 }
 

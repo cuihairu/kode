@@ -5,10 +5,10 @@ import {
 import type { DefDocument, DefElementNode } from './defParser';
 import { parsePythonFile } from './pythonParser';
 
-// RUST-179:创建向导纯核——往既有 def/types.xml/python 追加 RPC 方法、
-// 组件槽与类型别名的插入计算。全部返回「插入点 + 文本」形状(零 vscode),
-// 由命令层经 WorkspaceEdit 应用(尊重打开缓冲、可 Ctrl+Z);冲突一律拒绝
-// 不改写(同名方法/槽/别名存在、解析失败、无类),绝不静默装成功。
+// RUST-179: creation wizard pure core -- appending RPC methods, component slots and type aliases
+// to existing def/types.xml/python. Everything returns an "insertion point + text" shape (zero vscode),
+// applied by the command layer through WorkspaceEdit (respects open buffers, Ctrl+Z-able); conflicts are always refused
+// without rewriting (same-named method/slot/alias exists, parse failure, no class), never silently faking success.
 
 export type EntityMethodSection = 'BaseMethods' | 'CellMethods' | 'ClientMethods';
 
@@ -18,7 +18,7 @@ export const ENTITY_METHOD_SECTIONS: readonly EntityMethodSection[] = [
   'ClientMethods'
 ];
 
-/** 插入点形状:offset 处替换 length(恒 0)字节为 text,供 WorkspaceEdit 使用 */
+/** Insertion-point shape: replace length (always 0) bytes at offset with text, for WorkspaceEdit */
 export interface TextInsertion {
   offset: number;
   length: 0;
@@ -35,9 +35,9 @@ export type DefInsertionFailure =
 export interface DefInsertionSuccess {
   ok: true;
   insertion: TextInsertion;
-  /** 目标段原本不存在,本次插入同时创建了该段 */
+  /** The target section did not exist before; this insertion creates it */
   createdSection: boolean;
-  /** 本次插入内容里出现的名字(方法名/槽名/别名),预览展示用 */
+  /** Names appearing in this insertion (method name/slot name/alias), for the preview display */
   name: string;
 }
 
@@ -53,9 +53,9 @@ function parseDefOrUndefined(text: string): DefDocument | undefined {
 }
 
 /**
- * 关闭标签行首偏移:插入点必须落在行首——closeTagStart 指向 `</段>` 的
- * `<`,直接插会让新行吃掉关闭标签自己的缩进前缀(整档缩进漂移);
- * 无关闭标签(截断/自闭合残缺)返回 null,拒绝计算绝不硬插。
+ * Line-start offset of the closing tag: the insertion point must land at a line start -- closeTagStart points at the `<` of `</section>`;
+ * inserting directly would make the new line swallow the closing tag's own indentation prefix (whole-document indentation drift);
+ * no closing tag (truncated / self-closing remnant) returns null, the computation is refused, never forced.
  */
 function closeInsertionOffset(sourceText: string, closeTagStart: number): number | null {
   if (closeTagStart < 0) {
@@ -64,7 +64,7 @@ function closeInsertionOffset(sourceText: string, closeTagStart: number): number
   return sourceText.lastIndexOf('\n', closeTagStart) + 1;
 }
 
-/** 元素首子元素的行首缩进(无子元素回退 fallback) */
+/** Line-start indentation of the element's first child (falls back to fallback when there are no children) */
 function firstChildIndent(element: DefElementNode, sourceText: string, fallback: string): string {
   for (const child of getDirectChildElements(element)) {
     const lineStart = sourceText.lastIndexOf('\n', child.tagStart) + 1;
@@ -114,8 +114,8 @@ function sectionMemberNames(root: DefElementNode, sections: readonly string[]): 
 }
 
 /**
- * RPC 方法 def 插入:往指定段(缺段则创建)关闭标签前追加方法声明;
- * 三个方法段任意一段已有同名方法即拒绝(引擎方法名全局唯一于实体)。
+ * RPC method def insertion: append the method declaration before the closing tag of the given section (section created when missing);
+ * refused when any of the three method sections already has a same-named method (engine method names are unique per entity globally).
  */
 export function buildRpcMethodDefInsertion(
   defText: string,
@@ -157,7 +157,7 @@ export function buildRpcMethodDefInsertion(
     };
   }
 
-  // 缺段:段块整体插到 root 关闭标签行首(成员缩进比段缩进深一档)
+  // missing section: the whole section block inserted at the line start of root's closing tag (member indentation one level deeper than the section)
   const offset = closeInsertionOffset(defText, root.closeTagStart);
   if (offset === null) {
     return { ok: false, reason: 'parse-failed' };
@@ -179,7 +179,7 @@ export function buildRpcMethodDefInsertion(
   };
 }
 
-/** 组件 def 骨架(entity_defs/components/<Name>.def,真形态对齐 demo Inventory.def) */
+/** Component def skeleton (entity_defs/components/<Name>.def, shape aligned with the demo Inventory.def) */
 export function buildComponentDefContent(componentName: string): string {
   return [
     '<root>',
@@ -193,9 +193,9 @@ export function buildComponentDefContent(componentName: string): string {
 }
 
 /**
- * 组件槽插入:往宿主实体 def 的 <Components> 段(缺段则创建)追加槽,
- * 形态对齐真资产 `<bag><Type> Inventory </Type><Persistent> true </Persistent></bag>`;
- * 已有同名槽(同段内同名元素)拒绝。
+ * Component slot insertion: append a slot to the <Components> section of the host entity def (section created when missing),
+ * shape aligned with the real asset `<bag><Type> Inventory </Type><Persistent> true </Persistent></bag>`;
+ * refused when a same-named slot exists (same-named element inside the section).
  */
 export function buildComponentSlotInsertion(
   defText: string,
@@ -254,8 +254,8 @@ export function buildComponentSlotInsertion(
 }
 
 /**
- * types.xml 类型别名插入:`<NAME> TYPE </NAME>` 单行形态(真资产 ITEM_ID 口径),
- * 插到 root 关闭标签前;已有同名条目拒绝。
+ * types.xml type alias insertion: `<NAME> TYPE </NAME>` single-line shape (real asset ITEM_ID criteria),
+ * inserted before root's closing tag; refused when a same-named entry exists.
  */
 export function buildTypeAliasInsertion(
   typesXmlText: string,
@@ -274,7 +274,7 @@ export function buildTypeAliasInsertion(
   if (offset === null) {
     return { ok: false, reason: 'parse-failed' };
   }
-  // 缩进取既有条目行首(空表回退单 tab)
+  // indentation taken from an existing entry's line start (empty table falls back to a single tab)
   const indent = '\t';
   for (const child of getDirectChildElements(root)) {
     const candidate = sourceLineIndent(typesXmlText, child.tagStart, indent);
@@ -315,9 +315,9 @@ export interface PythonInsertionSuccess {
 }
 
 /**
- * RPC 方法 Python 实现插入:往实体脚本首个类体末追加方法骨架
- * (KBEngine 方法靠 def 声明绑定,py 侧只要求同名成员存在);
- * 已有同名方法拒绝,文件无类拒绝(实体脚本必有实体类,缺失=不是可注入目标)。
+ * RPC method Python implementation insertion: append a method skeleton at the end of the entity script's first class body
+ * (KBEngine methods bind through the def declaration; the py side only needs a same-named member to exist);
+ * refused when a same-named method exists, refused when the file has no class (an entity script must have the entity class; missing = not an injectable target).
  */
 export function buildRpcMethodPythonInsertion(
   pyText: string,
@@ -340,14 +340,14 @@ export function buildRpcMethodPythonInsertion(
   }
 
   const lines = pyText.split(/\r?\n/);
-  // 类体最后一行(0 基):endLine 不含,故最后一行 = endLine - 1
+  // last line of the class body (0-based): endLine exclusive, so the last line = endLine - 1
   let bodyLastLine = Math.min(target.endLine - 1, lines.length - 1);
-  // 跳过类尾空行/纯注释缩进行,贴住最后一个实质行
+  // skip blank lines / pure-comment indented lines at the class tail, stick to the last substantive line
   while (bodyLastLine > target.startLine && lines[bodyLastLine]?.trim() === '') {
     bodyLastLine -= 1;
   }
-  // 插入点 = bodyLastLine 行的行尾(含换行符);逐行按原始 \n 位置推进,
-  // 对 \n 与 \r\n 两种行尾都精确
+  // insertion point = end of the bodyLastLine line (newline included); advancing line by line at the raw \n positions is
+  // exact for both \n and \r\n line endings
   let insertionOffset = 0;
   for (let line = 0; line <= bodyLastLine; line += 1) {
     const newline = pyText.indexOf('\n', insertionOffset);

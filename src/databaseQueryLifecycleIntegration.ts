@@ -1,9 +1,9 @@
 /**
- * 查询生命周期接线(IDE-REV-017):把 databaseQueryLifecycle 的超时/取消
- * 落到真实数据库入口——建连与每条只读查询都走同一套轮询探针。命令层经
- * withProgress 拿用户取消令牌、经 kbengine.databaseQueryTimeoutMs 拿单条
- * 时限;超时/取消立即以带原因的异常返回,连接等底层结算(有上限)后
- * close/destroy 恰一次;建连在命令退出后才落地也兜底关掉,不漏连接。
+ * Query lifecycle wiring (IDE-REV-017): lands databaseQueryLifecycle's timeout/cancellation
+ * on the real database entry -- connection setup and every read-only query go through the same polling probe. The command layer
+ * gets the user cancellation token via withProgress and the per-query time limit via kbengine.databaseQueryTimeoutMs;
+ * timeout/cancellation immediately returns with a reason-carrying exception, the connection is closed/destroyed exactly
+ * once after the underlying settlement (bounded); a connection landing after the command exited is closed by the fallback too, no leaked connection.
  */
 
 import {
@@ -12,9 +12,9 @@ import {
 } from './backend/databaseQueryLifecycle';
 import type { ConnectionAbortHooks, DriftConnectionFactory, DriftQueryExecutor } from './backend/databaseDrift';
 
-/** 单条查询/建连超时:命令层据此展示「超时并已释放」的原因 */
+/** Single query / connection setup timeout: the command layer shows the "timed out and released" reason from it */
 export class QueryTimeoutError extends Error {
-  /** 结构面终态标记:命令层不导入本模块也能识别(连接已在释放) */
+  /** Structural-face terminal-state marker: recognisable by the command layer without importing this module (connection already being released) */
   readonly lifecycleTerminal = true as const;
   constructor(
     public readonly what: string,
@@ -25,7 +25,7 @@ export class QueryTimeoutError extends Error {
   }
 }
 
-/** 用户取消:命令层据此展示「已取消并已释放」的原因 */
+/** User cancellation: the command layer shows the "cancelled and released" reason from it */
 export class QueryCancelledError extends Error {
   readonly lifecycleTerminal = true as const;
   constructor(
@@ -36,7 +36,7 @@ export class QueryCancelledError extends Error {
   }
 }
 
-/** 命令层注入的守卫面:时限 + 取消探针(生产 = withProgress 的令牌) */
+/** Guard face injected by the command layer: time limit + cancellation probe (production = withProgress's token) */
 export interface QueryGuard {
   timeoutMs: number;
   isCancelled(): boolean;
@@ -59,17 +59,17 @@ const lifecycleOptions = (guard: QueryGuard): QueryLifecycleOptions => ({
 });
 
 /**
- * 查询面守卫:每条 runQuery 过生命周期轮询;completed/failed 原样透传
- * (连接留给下一条/命令收尾),timeout/cancelled 立即抛带原因异常并把
- * 释放挂到后台——等底层结算(超限走 destroy 强制销毁)后 close 恰一次;
- * 终态后面不再收新查询,close() 会先等在途释放完成。
+ * Query-face guard: every runQuery goes through the lifecycle polling; completed/failed passed through as is
+ * (the connection left for the next query/command wrap-up), timeout/cancelled immediately throws a reason-carrying exception and
+ * puts the release in the background -- close exactly once after the underlying settlement (destroy forced beyond the limit);
+ * after the terminal state no new query is accepted, close() first waits for the in-flight release to complete.
  */
 export function guardExecutorWithQueryLifecycle(
   executor: DriftQueryExecutor,
   guard: QueryGuard
 ): DriftQueryExecutor {
-  let dead = false; // 终态标记:超时/取消后不再收新查询
-  let releasedDone = false; // close/destroy 恰一次
+  let dead = false; // terminal-state marker: no new queries after timeout/cancellation
+  let releasedDone = false; // close/destroy exactly once
   let releaseTail: Promise<void> | null = null;
   const closeOnce = async (): Promise<void> => {
     if (releasedDone) {
@@ -106,8 +106,8 @@ export function guardExecutorWithQueryLifecycle(
         throw outcome.error;
       }
       dead = true;
-      // 释放走后台:released 等底层结算(永不结算到 releaseDeadlineMs 走
-      // destroyOnce),结算了再补 closeOnce——两条路径合计恰一次
+      // release goes to the background: released waits for the underlying settlement (destroyOnce
+      // when it never settles before releaseDeadlineMs), then closeOnce -- the two paths total exactly once
       releaseTail = outcome.released.then(() => closeOnce(), () => closeOnce());
       throw outcome.kind === 'timeout'
         ? new QueryTimeoutError(sql, outcome.elapsedMs, guard.timeoutMs)
@@ -124,8 +124,8 @@ export function guardExecutorWithQueryLifecycle(
 }
 
 /**
- * 连接工厂守卫:建连本身也过生命周期(挂住的握手同样到点返回);超时/
- * 取消立即抛带原因异常,建连稍后才落地时由在途 promise 兜底关掉,不漏。
+ * Connection factory guard: connection setup itself goes through the lifecycle (a hung handshake also returns on time); timeout/
+ * cancellation immediately throws a reason-carrying exception, a connection landing later is closed by the in-flight promise fallback, no leak.
  */
 export function guardConnectionFactoryWithQueryLifecycle(
   inner: DriftConnectionFactory,
@@ -134,15 +134,15 @@ export function guardConnectionFactoryWithQueryLifecycle(
   return async database => {
     let landed: DriftQueryExecutor | null = null;
     let wantClose = false;
-    // IDE-AUD-010:内层工厂建连成功即经此登记在途强杀面;初始化(SET READ
-    // ONLY)挂死时,生命周期释放上限到点走 destroy 把在途连接撕掉不泄漏
+    // IDE-AUD-010: once the inner factory's connection succeeds it registers here as the in-flight force-kill face; when the initialisation (SET READ
+    // ONLY) hangs, the lifecycle release limit destroys and tears off the in-flight connection on time, no leak
     let inFlightDestroy: (() => Promise<void>) | null = null;
     const abortHooks: ConnectionAbortHooks = {
       registerInFlight: destroy => {
         inFlightDestroy = destroy;
       }
     };
-    // 命令已退出而建连刚落地:关掉刚拿到的连接(恰一次,置空防重复)
+    // the command already exited and the connection just landed: close the just-obtained connection (exactly once, nulled to prevent repeats)
     const closeIfAsked = async (): Promise<void> => {
       if (!wantClose || !landed) {
         return;
@@ -151,8 +151,8 @@ export function guardConnectionFactoryWithQueryLifecycle(
       landed = null;
       await executor.close();
     };
-    // IDE-AUD-009:内层建连惰性——只在生命周期真发起时才调 inner;
-    // 预取消时 inner 零调用(连接根本不建,不白开 socket)
+    // IDE-AUD-009: inner connection setup is lazy -- inner is called only when the lifecycle really starts;
+    // with pre-cancellation inner gets zero calls (the connection is never built, no socket opened for nothing)
     const outcome = await runReadOnlyQueryLifecycle(
       async () => {
         landed = await inner(database, abortHooks);
@@ -161,8 +161,8 @@ export function guardConnectionFactoryWithQueryLifecycle(
       () => undefined,
       {
         ...lifecycleOptions(guard),
-        // IDE-AUD-010:建连永不结算时释放上限到点撕在途连接(未登记=noop,
-        // 建连本身都没成;登记了=SET READ ONLY 挂死的连接被销毁)
+        // IDE-AUD-010: when connection setup never settles the release limit tears off the in-flight connection on time (not registered = noop,
+        // the connection never even succeeded; registered = the connection hung on SET READ ONLY is destroyed)
         destroy: async () => {
           await inFlightDestroy?.();
         }
@@ -174,8 +174,8 @@ export function guardConnectionFactoryWithQueryLifecycle(
     if (outcome.kind === 'failed') {
       throw outcome.error;
     }
-    // 超时/取消:已落地的立刻关;还在途的等一段(有上限)再兜一次,
-    // 更晚落地的由 connecting 自己的 closeIfAsked 收尾
+    // timeout/cancellation: one already landed is closed immediately; one still in flight waits a bit (bounded) and tries once more,
+    // one landing even later is finished by connecting's own closeIfAsked
     wantClose = true;
     await closeIfAsked();
     await outcome.released;

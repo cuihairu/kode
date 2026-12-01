@@ -1,41 +1,41 @@
 /**
- * 引擎版本感知面(todo.md「版本感知」KB-VER-001):kode 需要知道当前集成的
- * KBEngine 版本——魔改 fork 各异,不同版本支持的特性不同,知识库/诊断按此做
- * 版本门控(KB-VER-002 分层标注 / KB-VER-003 越界提示都是本设置的消费方)。
+ * Engine version awareness face (todo.md "version awareness" KB-VER-001): kode needs to know the currently integrated
+ * KBEngine version -- modified forks differ, different versions support different features, the knowledge base/diagnostics
+ * gate on it (KB-VER-002 layered annotation / KB-VER-003 out-of-range hints are both consumers of this setting).
  *
- * 设置键 `kbengine.engineVersion`,默认 "3.7.3"(官方最新稳定基线);魔改
- * fork 填自定义版本号(fork-3.12 之类自由串)。读取走仓内既有容错口径
- * (readHotReloadSettings 同款 ConfigReader 注入):非字符串/空串回落默认,
- * 配置写坏不拖垮装配。变更联动仿 kodeCoreGateWiring 的
- * onDidChangeConfiguration + affectsConfiguration(精确键)模式,命中即向
- * 内部事件播报新值,消费方按需订阅。
+ * Setting key `kbengine.engineVersion`, default "3.7.3" (the official latest stable baseline); a modified
+ * fork fills in a custom version string (free text such as fork-3.12). Reading follows the repo's existing fault-tolerant criteria
+ * (ConfigReader injection, same as readHotReloadSettings): non-string/empty string falls back to the default,
+ * a broken configuration does not break assembly. Change wiring imitates kodeCoreGateWiring's
+ * onDidChangeConfiguration + affectsConfiguration (exact key) pattern; a hit broadcasts the new value on the
+ * internal event, consumers subscribe as needed.
  */
 
 import * as vscode from 'vscode';
 
-/** 设置键(package.json contributes.configuration 同名) */
+/** Setting key (same name in package.json contributes.configuration) */
 export const ENGINE_VERSION_SETTING = 'kbengine.engineVersion';
-/** 缺省版本:官方 3.7.3 基线 */
+/** Default version: the official 3.7.3 baseline */
 export const DEFAULT_ENGINE_VERSION = '3.7.3';
 
-/** 配置读取口:与 vscode.ConfigurationShape 同形,测试用内存替身驱动 */
+/** Config read port: same shape as vscode.ConfigurationShape, tests drive it with an in-memory stand-in */
 export interface ConfigReader {
   get: <T>(key: string, defaultValue: T) => T;
 }
 
-/** 常见预设条目(未来 quick pick 直接喂 label/detail;本任务不建 UI) */
+/** Common preset entries (a future quick pick feeds on label/detail directly; this task builds no UI) */
 export interface EngineVersionPreset {
-  /** 写入设置的值(自由串,fork 条目带 fork- 前缀口径) */
+  /** Value written into the setting (free text; fork entries carry the fork- prefix convention) */
   readonly value: string;
-  /** quick pick 主行 */
+  /** quick pick main line */
   readonly label: string;
-  /** quick pick 详情行 */
+  /** quick pick detail line */
   readonly detail: string;
 }
 
 /**
- * 常见预设常量表:官方稳定线 + 常见魔改 fork 示例。仅供选择面板与
- * isKnownEnginePreset 提示用,设置本身是自由串,不在表内不报错。
+ * Common preset constant table: the official stable line + common modified-fork examples. For the pick panel and the
+ * isKnownEnginePreset hint only; the setting itself is free text, not being in the table is not an error.
  */
 export const ENGINE_VERSION_PRESETS: readonly EngineVersionPreset[] = [
   {
@@ -65,7 +65,7 @@ export const ENGINE_VERSION_PRESETS: readonly EngineVersionPreset[] = [
   }
 ];
 
-/** 容错归一:非字符串剥掉,trim 后空串回落默认;合法值原样回显 */
+/** Fault-tolerant normalisation: non-strings stripped, empty after trim falls back to the default; legal values echoed as is */
 export function normalizeEngineVersion(raw: unknown): string {
   if (typeof raw !== 'string') {
     return DEFAULT_ENGINE_VERSION;
@@ -74,30 +74,30 @@ export function normalizeEngineVersion(raw: unknown): string {
   return trimmed.length > 0 ? trimmed : DEFAULT_ENGINE_VERSION;
 }
 
-// getConfiguration('kbengine') 段内的键名(不带 kbengine. 前缀)
+// key name inside the getConfiguration('kbengine') section (without the kbengine. prefix)
 const ENGINE_VERSION_SETTING_KEY = 'engineVersion';
 
-/** 容错读取:注入 ConfigReader(装配层=vscode.workspace.getConfiguration('kbengine')) */
+/** Fault-tolerant read: ConfigReader injected (assembly layer = vscode.workspace.getConfiguration('kbengine')) */
 export function readEngineVersion(reader: ConfigReader): string {
   return normalizeEngineVersion(reader.get<string>(ENGINE_VERSION_SETTING_KEY, DEFAULT_ENGINE_VERSION));
 }
 
-/** 真装配读取口:每次现读,不做缓存失效(kodeCoreGateWiring 同款口径) */
+/** Real assembly read port: read fresh every time, no cache invalidation (same criteria as kodeCoreGateWiring) */
 export function getEngineVersion(): string {
   return readEngineVersion(vscode.workspace.getConfiguration('kbengine'));
 }
 
-/** 是否命中常见预设(不在表内的自由串合法,调用方自行决定是否提示) */
+/** Whether it hits a common preset (free text outside the table is legal; the caller decides whether to hint) */
 export function isKnownEnginePreset(version: string): boolean {
   return ENGINE_VERSION_PRESETS.some(preset => preset.value === version);
 }
 
-/** 内部变更事件监听器:收到归一后的当前版本值 */
+/** Internal change event listener: receives the normalised current version value */
 export type EngineVersionListener = (version: string) => void;
 
 const engineVersionListeners = new Set<EngineVersionListener>();
 
-/** 订阅内部变更事件(仓内 diffLog.subscribe 同款返回可 dispose 句柄) */
+/** Subscribe to the internal change event (returns a disposable handle, same as the repo's diffLog.subscribe) */
 export function onEngineVersionChanged(listener: EngineVersionListener): { dispose(): void } {
   engineVersionListeners.add(listener);
   return {
@@ -114,9 +114,9 @@ function fireEngineVersionChanged(version: string): void {
 }
 
 /**
- * 变更联动装配:精确监听 kbengine.engineVersion,命中即现读新值向内部
- * 事件播报。句柄入 context.subscriptions;dispose 同时撤 vscode 订阅与
- * 内部监听器,重复装配不留脏监听。
+ * Change wiring assembly: listen on the exact key kbengine.engineVersion; a hit reads the new value and broadcasts it on the
+ * internal event. The handle goes into context.subscriptions; dispose withdraws both the vscode subscription and the
+ * internal listeners, repeated assembly leaves no dirty listeners.
  */
 export function watchEngineVersion(subscriptions: { push(disposable: unknown): void }): void {
   const configWatcher = vscode.workspace.onDidChangeConfiguration(event => {

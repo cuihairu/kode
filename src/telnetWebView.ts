@@ -1,15 +1,15 @@
 /**
- * KBEngine telnet 控制面板 WebView(工单:telnet 探测+联动):
- * - 目标列表状态灯:未配置/未开启/已开启/端口开·未配密码/密码被拒/已连接;
- * - 已开启目标可建立持久会话(自动握手登录),面板活化:白名单命令输入、
- *   内置只读快捷命令钮、输出流回显;
- * - 未开启目标如实提示 + 附 kbengine.xml <telnet_service> 开启配置片段,
- *   不空转;
- * - 运行中断线:状态翻转提示,面板保留可重连,不崩;
- * - 输出与状态灯走 postMessage 原地增量更新,不整页重渲——整页重渲会
- *   连输入框一起重建,连接后一有下行输出,正在输入的命令与焦点全丢
- *   (工单:telnet 连接后无法输入的 UI 侧根因);
- * - Ctrl+] / Ctrl+D 断开会话(telnet 标准转义),面板内任意处生效。
+ * KBEngine telnet control panel WebView (ticket: telnet probing + linkage):
+ * - target list status lamp: not configured / not enabled / enabled / port open, no password / password rejected / connected;
+ * - an enabled target can establish a persistent session (automatic handshake login), panel activation: whitelist command input,
+ *   built-in read-only quick command buttons, output stream echo;
+ * - a not-enabled target gets an honest hint + the kbengine.xml <telnet_service> enabling config snippet,
+ *   no idle spinning;
+ * - disconnect while running: status flip hint, the panel stays and can reconnect, no crash;
+ * - output and status lamp go through postMessage in-place incremental updates, no whole-page re-render -- a whole-page re-render
+ *   rebuilds the input box with everything else, so once connected the first downstream output loses the command being typed and the
+ *   focus (ticket: UI-side root cause of "cannot type after telnet connects");
+ * - Ctrl+] / Ctrl+D disconnects the session (standard telnet escapes), effective anywhere inside the panel.
  */
 
 import * as vscode from 'vscode';
@@ -19,8 +19,8 @@ import { randomNonce, webviewScriptCsp } from './webviewSecurity';
 import { KODE_STATUS_COLORS, WEBVIEW_THEME_CSS, type KodeStatusLevel } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings, telnetStateLabels, type WebviewLocale } from './webviewStrings';
 
-/** 六态 → 统一状态色板(诊断 §四:telnet closed/auth-rejected 重新赋值 err,
- *  已随重设计批准呈报;Bootstrap 5cb85c/d9534f/f0ad4e 退场) */
+/** Six states -> unified status palette (diagnostics section 4: telnet closed/auth-rejected reassigned to err,
+ *  reported with the redesign approval; Bootstrap 5cb85c/d9534f/f0ad4e retired) */
 const STATE_STATUS_LEVEL: Record<TelnetProbeState, KodeStatusLevel> = {
   unconfigured: 'neutral',
   closed: 'err',
@@ -55,8 +55,8 @@ interface TelnetPanelMessage {
 export class TelnetWebView {
   private panel: vscode.WebviewPanel | null = null;
   private selectedKey: string | null = null;
-  /** 最近一次整页渲染时的目标键序与选中目标状态/控制台模式:服务驱动的
-   *  状态变化只在这些真变了的时候才值得整页重渲,其余走轻量状态灯补丁 */
+  /** Target key order and selected target state/console mode at the last whole-page render: service-driven
+ *  state changes are worth a whole-page re-render only when these really change, everything else goes through the light status-lamp patch */
   private renderedTargetKeys = '';
   private renderedSelectedState: TelnetProbeState | null = null;
   private renderedSelectedMode: 'whitelist' | 'python' | null = null;
@@ -135,8 +135,8 @@ export class TelnetWebView {
       return;
     }
     if (message.command === 'set-mode') {
-      // 模式切换(TELNET-EZ-001):非法值由服务层忽略;模式变化经
-      // onDidChange 驱动 refreshWebView 重渲会话区
+      // mode switch (TELNET-EZ-001): illegal values ignored by the service layer; mode changes drive
+      // refreshWebView via onDidChange to re-render the session area
       if (message.mode) {
         this.service.setConsoleMode?.(key, message.mode);
       }
@@ -148,7 +148,7 @@ export class TelnetWebView {
         return;
       }
       if (!this.service.sendCommand(key, command)) {
-        // 未过白名单或会话不在:面板输出区如实提示,不静默吞
+        // not whitelisted or no session: the panel output area says so honestly, no silent swallow
         this.panel?.webview.postMessage({
           command: 'rejected',
           key,
@@ -156,16 +156,16 @@ export class TelnetWebView {
         });
         return;
       }
-      // 命令回显与响应经 onOutput 追加,这里不重渲:重渲会重建输入框,
-      // 刚输入的命令虽已发出,焦点却丢了,连发第二条就要重新点输入框。
-      // 回显不用面板本地补:引擎 onRecvInput 的 default 分支逐字回显
-      // (telnet_handler.cpp L396-411),本地再补一行会与服务端回显重复
+      // command echo and responses are appended via onOutput, no re-render here: a re-render rebuilds the input box,
+      // the command just sent went out but the focus is lost, a second command needs another click on the input box.
+      // the echo is not patched locally: the engine's onRecvInput default branch echoes verbatim
+      // (telnet_handler.cpp L396-411), another local line would duplicate the server echo
     }
   }
 
-  /** Python 控制台浅入口(TELNET-EZ-001 ②):选中所给目标并打开面板;
-   *  端口已开(open)即建会话,已连接沿用,auth-required 只开面板让密码
-   *  指引接管(不硬连)。 */
+  /** Python console light entry (TELNET-EZ-001 (2)): select the given target and open the panel;
+   *  port already open -> session established, already connected reused, auth-required only opens the panel and lets the password
+   *  guide take over (no forced connect). */
   openPythonConsoleTarget(key: string): void {
     const targets = this.service.getTargets();
     if (!targets.some(target => target.key === key)) {
@@ -180,8 +180,8 @@ export class TelnetWebView {
     this.updateWebView();
   }
 
-  /** 断开当前会话:优先面板选中目标,否则取首个已连接目标;没有则如实提示。
-   *  顶部入口(命令面板/telnet 树标题栏按钮)与本命令共用 */
+  /** Disconnect the current session: the panel's selected target first, otherwise the first connected target; honest hint when there is none.
+   *  Shared by the top entries (command palette / telnet tree title bar button) and this command */
   disconnectActive(): void {
     const connected = this.service
       .getTargets()
@@ -197,8 +197,8 @@ export class TelnetWebView {
     this.updateWebView();
   }
 
-  /** 面板当前展示的目标:显式选中优先,否则第一个目标(与 getHtml 同一口径,
-   *  否则未显式选中时展示的目标状态变了不会重渲,面板停在过期指引上) */
+  /** The target the panel currently shows: explicit selection first, otherwise the first target (same criteria as getHtml,
+   *  otherwise a status change of the shown target without explicit selection would not re-render and the panel stays on stale guidance) */
   private effectiveSelectedKey(): string | null {
     const targets = this.service.getTargets();
     return targets.some(target => target.key === this.selectedKey)
@@ -206,8 +206,8 @@ export class TelnetWebView {
       : targets[0]?.key ?? null;
   }
 
-  /** 服务驱动刷新:目标列表或展示目标状态变了才整页重渲,其余仅给面板
-   *  发状态灯补丁——别的目标状态翻转不该打断正在输入的会话 */
+  /** Service-driven refresh: whole-page re-render only when the target list or the shown target's state changed, otherwise only a status-lamp
+   *  patch to the panel -- another target's status flip must not interrupt the session being typed */
   private refreshWebView(): void {
     if (!this.panel) {
       this.renderedTargetKeys = '';
@@ -238,8 +238,8 @@ export class TelnetWebView {
     });
   }
 
-  /** 输出追加走 postMessage,面板脚本原地插行;整页重渲会重建输入框,
-   *  下行输出一流过,正在输入的命令与焦点全丢 */
+  /** Output appended via postMessage, the panel script inserts rows in place; a whole-page re-render rebuilds the input box,
+   *  the first downstream output flowing by loses the command being typed and the focus */
   private appendOutput(text: string): void {
     const lines = text.split(/\r?\n/).filter(line => line.trim().length > 0);
     if (lines.length === 0 || !this.panel) {
@@ -312,7 +312,7 @@ export class TelnetWebView {
       ].join('\n');
     }
     const sessionState = this.service.getSessionState(target.key);
-    // 会话控制台模式(TELNET-EZ-001):白名单 ↔ 自由 Python 并存可切
+    // session console mode (TELNET-EZ-001): whitelist <-> free Python coexist and are switchable
     const consoleMode = this.service.getConsoleMode?.(target.key) ?? 'whitelist';
     const pythonMode = consoleMode === 'python';
     const modeButton = pythonMode
@@ -355,7 +355,7 @@ export class TelnetWebView {
     const t = strings(locale).telnet;
     const labels = telnetStateLabels(locale);
     const targets = this.service.getTargets();
-    // 未显式选中时默认看第一个目标:打开面板即见状态与指引,不留空面板
+    // without explicit selection the first target is shown by default: the panel shows status and guidance immediately on open, never empty
     const selected =
       targets.find(target => target.key === this.selectedKey) ?? targets[0] ?? null;
     const sessionHtml = selected ? this.renderSession(selected, locale) : '';

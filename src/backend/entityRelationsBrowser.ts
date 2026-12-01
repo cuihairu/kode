@@ -1,45 +1,45 @@
 import type { RenderEdge, RenderGraph, RenderNode, RenderNodeKind } from '../entityDependencyGraphView';
 
 /**
- * 实体关系浏览器(RUST-178/KBE-008)纯核,零 vscode:
- * 在既有依赖全图(RenderGraph,Rust 核心或 TS 兜底源归一后的同一形状)之上
- * 提供「聚焦实体 → 双向邻接 → 按需展开」的懒加载视图模型。双向 = 展开一个
- * 节点时同时收集以它为起点的边(组件/属性类型/实现)与指向它的边(继承/
- * 注册/被引用);懒加载 = 初始只显示焦点与其直接邻接,深层节点点击后逐层
- * 展开,全图数据驻留宿主内存,面板只渲染已可见子图。
+ * Entity relations browser (RUST-178/KBE-008) pure core, zero vscode:
+ * a lazily loaded view model "focus entity -> bidirectional adjacency -> expand on demand" on top of the existing
+ * full dependency graph (RenderGraph, the same shape after normalising the Rust core or the TS fallback source). Bidirectional = expanding a
+ * node collects both the edges starting from it (component/property type/implementation) and the edges pointing to it (inheritance/
+ * registration/referenced-by); lazy = initially only the focus and its direct adjacency are shown, deeper nodes expand level by
+ * level on click, the full graph data lives in host memory, the panel renders only the visible subgraph.
  *
- * 渲染复用面:relationsToRenderGraph 把视图模型投影回 RenderGraph 形状
- * (source/paths 原样保留,stats 按子图重算,legacyStats 不带出——子图统计
- * 决不冒充全图口径),供面板 generateMermaidGraph 走各自 source 的既有渲染
- * 分支。relations mermaid 的点击语义由 renderRelationsMermaid 的指令行
- * 区分:已展开节点发 openFilePath(点击开文件),未展开节点发
- * relationsExpand(点击展开)——HTML 委托按两种指令各自解析,面板无需
- * 额外状态注入。
+ * Rendering reuse face: relationsToRenderGraph projects the view model back into the RenderGraph shape
+ * (source/paths kept as is, stats recomputed for the subgraph, legacyStats not carried over -- subgraph statistics
+ * never pass as full-graph figures), so the panel's generateMermaidGraph goes through each source's existing rendering
+ * branch. The click semantics of the relations mermaid are distinguished by renderRelationsMermaid's directive line:
+ * expanded nodes send openFilePath (click opens the file), unexpanded nodes send
+ * relationsExpand (click expands) -- the HTML delegation resolves each directive separately, the panel needs no
+ * extra state injection.
  *
- * 诚实边界:焦点 id 不在图内 → ok:false + 候选清单(决不猜测相近名);
- * 幂等展开(重复点击/未知节点)如实返回 expanded:false 零增量;边按
- * (from,to,kind) 去重防全图重复边在子图里翻倍。
+ * Honest boundary: focus id not in the graph -> ok:false + candidate list (never guessing a similar name);
+ * idempotent expansion (repeated click / unknown node) honestly returns expanded:false with zero increments; edges
+ * deduplicated by (from,to,kind) so full-graph duplicate edges do not double in the subgraph.
  */
 
-/** 视图节点:全图邻接数是懒加载徽标(「还可展开 N」),与展开态独立。 */
+/** View node: the full-graph adjacency count is the lazy-loading badge ("N more to expand"), independent of the expanded state. */
 export interface RelationsViewNode {
   readonly id: string;
   readonly name: string;
   readonly kind: RenderNodeKind;
   readonly filePath: string;
-  /** 全图直接邻接数(出+入去重),含已可见邻接 */
+  /** Direct adjacency count in the full graph (out + in, deduplicated), including visible adjacency */
   readonly neighborCount: number;
   readonly expanded: boolean;
-  /** 距焦点的展开层数(焦点=0,每跳 +1;先见者保留先见深度) */
+  /** Expansion levels from the focus (focus = 0, +1 per hop; first-seen keeps its first-seen depth) */
   readonly depth: number;
 }
 
 export interface RelationsViewModel {
   readonly focusId: string;
   readonly nodes: readonly RelationsViewNode[];
-  /** 可见边(两端点均已可见),按 (from,to,kind) 去重 */
+  /** Visible edges (both endpoints visible), deduplicated by (from,to,kind) */
   readonly edges: readonly RenderEdge[];
-  /** 已展开节点 id(含焦点;决定渲染指令行与点击语义) */
+  /** Expanded node ids (focus included; decides the rendering directive line and the click semantics) */
   readonly expandedIds: readonly string[];
 }
 
@@ -49,13 +49,13 @@ export type EntityRelationsViewResult =
 
 export interface EntityRelationsExpansion {
   readonly model: RelationsViewModel;
-  /** 本次是否真的展开了新节点(幂等重放/未知节点 = false 零增量) */
+  /** Whether this call really expanded new nodes (idempotent replay / unknown node = false, zero increments) */
   readonly expanded: boolean;
   readonly addedNodes: number;
   readonly addedEdges: number;
 }
 
-/** 节点直接邻接表(出+入统一;id → 邻接 id 集) */
+/** Direct node adjacency table (out + in unified; id -> set of adjacent ids) */
 function buildAdjacency(edges: readonly RenderEdge[]): Map<string, Set<string>> {
   const adjacency = new Map<string, Set<string>>();
   const touch = (id: string): Set<string> => {
@@ -73,7 +73,7 @@ function buildAdjacency(edges: readonly RenderEdge[]): Map<string, Set<string>> 
   return adjacency;
 }
 
-/** 可见边收集:两端点可见才收,按 (from,to,kind) 去重防重复边翻倍 */
+/** Visible-edge collection: collected only when both endpoints are visible, deduplicated by (from,to,kind) so duplicate edges do not double */
 function visibleEdges(edges: readonly RenderEdge[], visible: ReadonlySet<string>): RenderEdge[] {
   const result: RenderEdge[] = [];
   const seen = new Set<string>();
@@ -91,7 +91,7 @@ function visibleEdges(edges: readonly RenderEdge[], visible: ReadonlySet<string>
   return result;
 }
 
-/** 视图节点生产(全图邻接数独立于可见性,供懒加载徽标;深度按 depthById) */
+/** View node production (full-graph adjacency count independent of visibility, for the lazy-loading badge; depth from depthById) */
 function buildViewNodes(
   graph: RenderGraph,
   visible: ReadonlySet<string>,
@@ -118,8 +118,8 @@ function buildViewNodes(
 }
 
 /**
- * 创建视图:焦点 + 双向直接邻接立即可见(第一层免费),焦点记为已展开,
- * 邻接节点待点击展开(懒加载从第二层起)。
+ * Create the view: focus + bidirectional direct adjacency visible immediately (the first level is free), the focus marked expanded,
+ * adjacent nodes await a click to expand (lazy loading from the second level on).
  */
 export function createEntityRelationsViewModel(
   graph: RenderGraph,
@@ -149,8 +149,8 @@ export function createEntityRelationsViewModel(
 }
 
 /**
- * 懒展开:把 nodeId 的全图邻接并入可见集(双向),重算可见边。
- * 幂等:节点不可见/已展开/全图无此节点 → expanded:false 原模型返回。
+ * Lazy expansion: merge nodeId's full-graph adjacency into the visible set (bidirectional), recompute the visible edges.
+ * Idempotent: node not visible / already expanded / not in the full graph -> expanded:false, the original model returned.
  */
 export function expandEntityRelations(
   model: RelationsViewModel,
@@ -189,8 +189,8 @@ export function expandEntityRelations(
 }
 
 /**
- * 视图模型 → RenderGraph 子图投影(source/paths 原样保留;stats 按子图
- * 重算;legacyStats 不带出——那是全图口径,子图统计不冒充)。
+ * View model -> RenderGraph subgraph projection (source/paths kept as is; stats recomputed for the subgraph;
+ * legacyStats not carried over -- that is the full-graph figure, subgraph statistics never pass as it).
  */
 export function relationsToRenderGraph(model: RelationsViewModel, source: RenderGraph): RenderGraph {
   const byId = new Map(source.nodes.map(node => [node.id, node]));
@@ -198,9 +198,9 @@ export function relationsToRenderGraph(model: RelationsViewModel, source: Render
     .map(node => byId.get(node.id))
     .filter((node): node is RenderNode => node !== undefined);
   const countBy = (kind: RenderNodeKind): number => nodes.filter(node => node.kind === kind).length;
-  // ts 兜底源的统计卡走 legacyStats 分支(模板按 source 分叉):这里按
-  // **当前子图**口径如实重算(实体数/types 三面/可见深度/可见边最热节点),
-  // 决不带出全图 legacyStats 冒充
+  // the stats card of the ts fallback source goes through the legacyStats branch (the template forks by source): here recomputed honestly
+  // for the **current subgraph** (entity count / three types faces / visible depth / hottest node of the visible edges),
+  // never carrying the full-graph legacyStats over
   const incident = new Map<string, number>();
   for (const edge of model.edges) {
     incident.set(edge.from, (incident.get(edge.from) ?? 0) + 1);
@@ -244,8 +244,8 @@ export function relationsToRenderGraph(model: RelationsViewModel, source: Render
 }
 
 /**
- * 焦点解析:id 精确命中优先;否则按名字命中(实体 kind 优先,再取首个
- * 声明序命中)。活跃编辑器 .def/.py 文件基名可直接作 focus 传入。
+ * Focus resolution: exact id hit first; otherwise hit by name (entity kind first, then the first hit in
+ * declaration order). The basename of an active editor's .def/.py file can be passed directly as focus.
  */
 export function resolveRelationsFocusId(graph: RenderGraph, focus: string): string | null {
   if (focus.length === 0) {
@@ -262,7 +262,7 @@ export function resolveRelationsFocusId(graph: RenderGraph, focus: string): stri
   return (entity ?? byName[0]).id;
 }
 
-/** 候选清单:实体优先(名字序),其余 kind 随后(名字序);id 去重。 */
+/** Candidate list: entities first (name order), other kinds after (name order); ids deduplicated. */
 export function relationFocusCandidates(graph: RenderGraph): string[] {
   const entities = graph.nodes
     .filter(node => node.kind === 'entity')
@@ -298,20 +298,20 @@ const RELATIONS_KIND_STYLE: Record<RenderNodeKind, string> = {
 
 const RELATIONS_FOCUS_STYLE = 'fill:#4b2e83,stroke:#d7a4ff,stroke-width:3px;';
 
-/** mermaid 指令行的字符串引号转义(与既有 clickLine 同口径) */
+/** String-quote escaping of the mermaid directive line (same criteria as the existing clickLine) */
 function escapeDirectiveValue(value: string): string {
   return value.replace(/"/g, '\\"');
 }
 
 /**
- * 关系子图 mermaid 渲染。与全图渲染的关键差异在指令行:
- * - 已展开节点(含焦点)带文件路径 → `click <id> openFilePath "<path>"`,
- *   点击行为 = 打开文件(与全图一致);
- * - 未展开节点 → `click <id> relationsExpand "<id>"`,HTML 委托解析后发
- *   expand 消息;节点标签尾缀 `＋N`(全图邻接数)露出懒加载可供性。
- * 箭头与 classDef 按图 source 分支:rust 源按边 kind 分箭头/按 kind 出
- * classDef;ts 兜底源一律实线箭头 + Base/Cell/Client 类型 class(与全图
- * 两分支口径一一对应)。焦点节点追加 focusNode class 高亮。
+ * Relations subgraph mermaid rendering. The key difference from full-graph rendering is the directive line:
+ * - expanded nodes (focus included) with a file path -> `click <id> openFilePath "<path>"`,
+ *   click behaviour = open the file (same as the full graph);
+ * - unexpanded nodes -> `click <id> relationsExpand "<id>"`, the HTML delegation parses it and sends the
+ *   expand message; the node label suffix `+N` (full-graph adjacency count) exposes the lazy-loading affordance.
+ * Arrows and classDef fork by graph source: the rust source forks arrows by edge kind and emits classDef per
+ * kind; the ts fallback source always uses solid arrows + Base/Cell/Client type classes (one-to-one with the two
+ * full-graph branches). The focus node gets the focusNode class appended for highlighting.
  */
 export function renderRelationsMermaid(model: RelationsViewModel, source: RenderGraph): string {
   const byId = new Map(source.nodes.map(node => [node.id, node]));

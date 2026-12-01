@@ -1,25 +1,25 @@
-// kode-mcp 活性探针(2026-11-24 MCP 活性灯批,MCP 面「已构建」≠「能拉起
-// 能应答」):真 spawn kode-mcp --probe,换行分隔 JSON-RPC 握手(initialize
-// → initialized → tools/list),拿到 tools/list 应答即判活通过并收掉子进程。
-// Rust --probe 模式跳过语料装载(空库直服务握手面),毫秒级应答(crates/
-// kode-mcp/tests/probe_mode.rs 钉合同);探针整体与预算竞速,预算臂 reason
-// 缺省=未决(疑似挂死),与 Core probeHealth 同约定。探针只观测不托管:
-// VS Code 原生 MCP 的真实服务进程生命周期仍归宿主,本探针自拉自收不留进程。
-// 纯 node 模块(零 vscode 依赖),单测直接导入。
+// kode-mcp liveness probe (2026-11-24 MCP liveness lamp batch; on the MCP face "built" != "can be started
+// and answer"): really spawn kode-mcp --probe, newline-delimited JSON-RPC handshake (initialize
+// -> initialized -> tools/list), once the tools/list answer arrives liveness passes and the subprocess is taken down.
+// The Rust --probe mode skips corpus loading (serves the handshake face on an empty database), answering in milliseconds (crates/
+// kode-mcp/tests/probe_mode.rs pins the contract); the probe as a whole races the budget, the budget arm's reason
+// defaults to pending (suspected hang), same convention as Core probeHealth. The probe only observes, never hosts:
+// the lifecycle of the real service process of native VS Code MCP still belongs to the host; this probe spawns and reaps its own, leaving no process behind.
+// pure node module (zero vscode dependency), imported directly by unit tests.
 
 import { spawn } from 'child_process';
 
 export const KODE_MCP_PROBE_BUDGET_MS = 3_000;
 
-/** 探针结果:reason=快速失败臂原错误词(spawn 失败/进程提前退出);缺省=
- * 预算臂未决(疑似挂死)。与 CoreHealthProbeResult 同形状 */
+/** Probe result: reason = the raw error word of the fast-fail arm (spawn failure / early process exit); default =
+ * budget arm pending (suspected hang). Same shape as CoreHealthProbeResult */
 export interface KodeMcpProbeResult {
   ok: boolean;
   latencyMs: number;
   reason?: string;
 }
 
-/** 子进程最小面(真 ChildProcess 结构兼容;测试注脚本化假进程) */
+/** Minimal subprocess face (structurally compatible with a real ChildProcess; tests inject a scripted fake process) */
 export interface KodeMcpProbeProcess {
   stdin: { write(chunk: string): void; end(): void };
   stdout: { on(event: 'data', listener: (chunk: Buffer | string) => void): void };
@@ -30,9 +30,9 @@ export interface KodeMcpProbeProcess {
 
 export interface KodeMcpProbeDeps {
   spawn(command: string, args: readonly string[]): KodeMcpProbeProcess;
-  /** 探针总预算毫秒(缺省 3s;测试注小值) */
+  /** Overall probe budget in ms (default 3s; tests inject small values) */
   readonly budgetMs?: number;
-  /** 时间源(测试注固定值) */
+  /** Time source (tests inject fixed values) */
   readonly now?: () => number;
 }
 
@@ -57,7 +57,7 @@ const toolsListRequest = JSON.stringify({
   params: {}
 });
 
-/** 真依赖:stderr 直弃(stdio ignore,防服务端日志写满管道壁反咬探针) */
+/** Real dependency: stderr discarded outright (stdio ignore, so server logs filling the pipe cannot bite back at the probe) */
 export function realKodeMcpProbeDeps(): KodeMcpProbeDeps {
   return {
     spawn: (command, args) =>
@@ -66,9 +66,9 @@ export function realKodeMcpProbeDeps(): KodeMcpProbeDeps {
 }
 
 /**
- * 单轮探活。整轮(含 spawn)与预算竞速:预算先到=未决臂(reason 缺省);
- * 握手完成=通过;spawn 失败/进程提前退出=快速失败臂(带原错误词)。
- * 收尾无条件 kill 子进程(通过/失败/预算三臂都不留进程)。
+ * One liveness round. The whole round (spawn included) races the budget: budget first = pending arm (reason default);
+ * handshake complete = pass; spawn failure / early process exit = fast-fail arm (with the raw error word).
+ * Unconditionally kills the subprocess at the end (pass/fail/budget arms all leave no process behind).
  */
 export async function probeKodeMcpHealth(
   deps: KodeMcpProbeDeps,
@@ -83,7 +83,7 @@ export async function probeKodeMcpHealth(
     timer = setTimeout(() => resolve({ ok: false, latencyMs: now() - started }), budgetMs);
   });
 
-  // holder 结构(直存 let 变量跨闭包会被 TS 收窄成 never——属性访问不被跟踪)
+  // holder structure (a plain let across closures would be narrowed to never by TS -- property access is not tracked)
   const holder: { proc: KodeMcpProbeProcess | null } = { proc: null };
   const outcome = (async (): Promise<KodeMcpProbeResult> => {
     const proc = deps.spawn(binaryPath, ['--probe', assetsRoot]);
@@ -109,8 +109,8 @@ export async function probeKodeMcpHealth(
             continue;
           }
           if (message.id === 1) {
-            // initialize 应答到手才发 initialized + tools/list(MCP 规矩:
-            // initialized 通知必须在 initialize 应答之后)
+            // initialized + tools/list are sent only once the initialize answer arrives (MCP rule:
+            // the initialized notification must come after the initialize answer)
             proc.stdin.write(`${initializedNotification}\n`);
             proc.stdin.write(`${toolsListRequest}\n`);
           } else if (message.id === 2) {
@@ -142,8 +142,8 @@ export async function probeKodeMcpHealth(
     if (timer !== undefined) {
       clearTimeout(timer);
     }
-    // 三臂统一收尾:通过臂(应答即收)/失败臂/预算臂(在途 promise 自行了
-    // 结,进程在这里收,绝不留孤儿)。
+    // unified teardown for the three arms: pass arm (reaped on answer) / fail arm / budget arm (the in-flight promise settles
+    // on its own, the process is reaped here, never an orphan left).
     holder.proc?.kill();
     void outcome.catch(() => undefined);
   }

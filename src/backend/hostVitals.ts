@@ -1,34 +1,34 @@
-// IDE-MET-005:扩展宿主事件循环延迟采集,统一为毫秒。验收口径:输出写明
-// 原始单位与采样窗口——perf_hooks.monitorEventLoopDelay 的直方图原生单位
-// 是纳秒,任何报告面都必须显式声明「raw unit: nanoseconds」并把 ms 值按
-// 1e6 换算后另行列出,纳秒数字绝不直接贴上 ms 标签。渲染是纯函数
-// (renderEventLoopDelayReport),真实监视器只负责启停与窗口记账。
+// IDE-MET-005: extension host event loop delay collection, unified in milliseconds. Acceptance: the output states
+// the raw unit and the sampling window explicitly -- the native unit of the perf_hooks.monitorEventLoopDelay histogram
+// is nanoseconds; any reporting face must state "raw unit: nanoseconds" explicitly and list the ms values separately
+// after the 1e6 conversion, a nanosecond figure never gets an ms label pasted on it. Rendering is a pure function
+// (renderEventLoopDelayReport); the real monitor only does start/stop and window bookkeeping.
 //
-// IDE-MET-006:同一进程窗口内 CPU 与 RSS。process.cpuUsage 原生单位就是
-// 微秒——增量直接是微秒差,不再乘任何换算系数;RSS 分「窗口采样峰值」与
-// 「监视期高水位」两列(高水位跨报告窗口保留,峰值随窗口重置)。
+// IDE-MET-006: CPU and RSS within the same process window. The native unit of process.cpuUsage is already
+// microseconds -- the delta is directly the microsecond difference, no conversion factor multiplied any more; RSS splits into the two columns
+// "window sample peak" and "monitor-period high water" (the high water persists across report windows, the peak resets with the window).
 
 import { monitorEventLoopDelay, performance } from 'perf_hooks';
 
 type EventLoopDelayMonitor = ReturnType<typeof monitorEventLoopDelay>;
 
-/** 测试灌注面:perf_hooks 直方图的形状子集 */
+/** Test injection face: shape subset of the perf_hooks histogram */
 export interface EventLoopDelayHistogramLike {
   mean: number;
   min: number;
   max: number;
-  /** 部分 @types/node 的 IntervalHistogram 未声明 stdDev;运行时恒在 */
+  /** IntervalHistogram of some @types/node builds does not declare stdDev; always present at runtime */
   stdDev?: number;
   count: number;
   percentile(percentile: number): number;
 }
 
-/** 直方图原生单位是纳秒;换算到毫秒只做一次除法,不叠加任何魔法数 */
+/** The histogram's native unit is nanoseconds; converting to milliseconds is a single division, no magic numbers stacked */
 const NS_PER_MS = 1e6;
 
 const round1 = (value: number): number => Math.round(value * 10) / 10;
 
-/** 渲染延迟报告:窗口/分辨率/样本数在前,ms 换算值与原始纳秒值并列可对账 */
+/** Render the delay report: window/resolution/sample count first, ms converted values and raw nanosecond values side by side for reconciliation */
 export function renderEventLoopDelayReport(
   histogram: EventLoopDelayHistogramLike | null,
   windowMs: number,
@@ -53,7 +53,7 @@ const RESOLUTION_MS = 10;
 let monitor: EventLoopDelayMonitor | null = null;
 let windowStartPerfMs = 0;
 
-/** 幂等启动:已在采样时重复调用不重置窗口(窗口长度即报告对账基线) */
+/** Idempotent start: repeated calls while sampling do not reset the window (the window length is the report reconciliation baseline) */
 export function startEventLoopDelayMonitor(): void {
   if (monitor) {
     return;
@@ -68,7 +68,7 @@ export function stopEventLoopDelayMonitor(): void {
   monitor = null;
 }
 
-/** 当前窗口报告;未启动如实输出 not started */
+/** Current window report; honestly outputs "not started" when not started */
 export function getEventLoopDelayReport(): string {
   if (!monitor) {
     return renderEventLoopDelayReport(null, 0, RESOLUTION_MS);
@@ -76,7 +76,7 @@ export function getEventLoopDelayReport(): string {
   return renderEventLoopDelayReport(monitor, performance.now() - windowStartPerfMs, RESOLUTION_MS);
 }
 
-/** 一窗宿主资源快照:CPU 增量(微秒)与 RSS 三列(当前/窗口峰值/高水位) */
+/** One window of host resource snapshot: CPU delta (microseconds) and the three RSS columns (current/window peak/high water) */
 export interface HostVitalsWindow {
   windowMs: number;
   samples: number;
@@ -91,7 +91,7 @@ const BYTES_PER_MB = 1024 * 1024;
 
 const mb = (bytes: number): string => (bytes / BYTES_PER_MB).toFixed(1);
 
-/** 渲染宿主资源报告:微秒原值在账,ms/单核占比为派生行,峰值与高水位分列 */
+/** Render the host resource report: microsecond raw values on record, ms/single-core share as derived rows, peak and high water in separate columns */
 export function renderHostVitalsReport(window: HostVitalsWindow): string {
   const cpuTotalMs = (window.cpuUserUs + window.cpuSystemUs) / 1000;
   const corePercent = window.windowMs > 0 ? (cpuTotalMs / window.windowMs) * 100 : 0;
@@ -116,7 +116,7 @@ let vitalsWindowPeakBytes = 0;
 let vitalsHighWaterBytes = 0;
 let vitalsInterval: ReturnType<typeof setInterval> | null = null;
 
-/** 幂等启动:基线 cpuUsage 立即落账,1s 周期采样(unref,不钉死进程生命周期) */
+/** Idempotent start: the baseline cpuUsage booked immediately, 1s period sampling (unref, does not pin the process lifetime) */
 export function startHostVitalsMonitor(): void {
   if (vitalsActive) {
     return;
@@ -140,7 +140,7 @@ export function stopHostVitalsMonitor(): void {
   vitalsActive = false;
 }
 
-/** 测试面:清全部窗口与高水位状态 */
+/** Test face: clear all window and high-water state */
 export function resetHostVitalsMonitor(): void {
   vitalsSamples = 0;
   vitalsUserUs = 0;
@@ -150,7 +150,7 @@ export function resetHostVitalsMonitor(): void {
   lastCpu = null;
 }
 
-/** 采一次:CPU 增量自上次采样累加,RSS 更新当前/峰值/高水位 */
+/** Take one sample: CPU delta accumulated since the last sample, RSS updates current/peak/high water */
 export function sampleHostVitals(): void {
   if (!vitalsActive || !lastCpu) {
     return;
@@ -166,7 +166,7 @@ export function sampleHostVitals(): void {
   vitalsSamples += 1;
 }
 
-/** 报告即消费:窗口(峰值/增量/样本数)随报告重置,高水位跨窗口保留 */
+/** Reporting consumes: the window (peak/delta/sample count) resets with the report, the high water persists across windows */
 export function getHostVitalsReport(): string {
   if (!vitalsActive) {
     return 'host vitals: not started\n';

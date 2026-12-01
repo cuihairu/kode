@@ -1,14 +1,14 @@
-//! user_type 三契约探测/收集 RPC 面(RUST-MIGRATION-AUDIT-006 B1 车道批 4):
-//! `$/kode/python/userTypeContract`。注册表半(types.xml/alias.xml 解析、
-//! impl 行定位、文件读取=definitionWorkspace 宿主绑定)留 TS;本面接收
-//! TS 组装好的 {file, sources, statuses} 快照,探测核
-//! kode_python::user_type_contract::impl_file_has_contract_method 从原文
-//! 逐字探测(原始行正则,无词法掩码,与 TS 同判),收集核
-//! collect_user_type_contract_missing 出缺方法记录;by_impl_file 聚合
-//! (恒等路径比较 + `implLine ?? 1` 贴行)=TS collectUserTypeContractMissingByImplFile
-//! 默认 pathResolve 口径逐字对齐。出参 {items, probes}:items=诊断项同构
-//! (camelCase);probes=逐源探测面(probes 直验批 4 移植保真,生产不消费)。
-//! 消息/工作区机械不出 Rust。
+//! user_type three-contract probing/collection RPC face (RUST-MIGRATION-AUDIT-006 B1 lane batch 4):
+//! `$/kode/python/userTypeContract`. The registry half (types.xml/alias.xml parsing,
+//! impl line location, file reading = definitionWorkspace host binding) stays in TS; this face receives the
+//! {file, sources, statuses} snapshot assembled by TS; the probing core
+//! kode_python::user_type_contract::impl_file_has_contract_method probes from the raw text
+//! verbatim (raw-line regex, no lexical mask, same judgement as TS); the collection core
+//! collect_user_type_contract_missing emits the missing-method records; the by_impl_file aggregation
+//! (identity path comparison + `implLine ?? 1` line pinning) = TS collectUserTypeContractMissingByImplFile
+//! default pathResolve criteria aligned verbatim. Output {items, probes}: items = same structure as the diagnostics
+//! (camelCase); probes = per-source probing face (probes directly verify the batch 4 port's fidelity, not consumed in production).
+//! Message/workspace mechanics never leave Rust.
 
 use std::collections::HashMap;
 
@@ -28,12 +28,12 @@ pub fn register(reg: &mut RpcRegistry) {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UserTypeContractParams {
-    /// 目标 impl 文件(TS 传入 document.uri.fsPath;恒等比较)
+    /// Target impl file (TS passes document.uri.fsPath; identity comparison)
     file: String,
-    /// impl 文件原文快照(键=implFile 路径;TS 读文件后下发)
+    /// impl file raw-text snapshot (key = implFile path; read by TS and sent down)
     #[serde(default)]
     sources: HashMap<String, String>,
-    /// 注册表快照(methods 不下发——探测在 Rust 从 sources 原文重做)
+    /// Registry snapshot (methods not sent -- probing is redone in Rust from the sources' raw text)
     #[serde(default)]
     statuses: Vec<ContractStatusIn>,
 }
@@ -58,7 +58,7 @@ fn user_type_contract(params: Value) -> Result<Value, String> {
         .iter()
         .map(|(file, text)| (file.clone(), text.encode_utf16().collect()))
         .collect();
-    // 探测面:逐源三方法(probes 对拍直验;生产 TS 不消费)
+    // probing face: three methods per source (probes directly verify the parity; production TS does not consume)
     let mut probes = Map::new();
     for (file, units) in &sources {
         let mut methods = Map::new();
@@ -70,7 +70,7 @@ fn user_type_contract(params: Value) -> Result<Value, String> {
         }
         probes.insert(file.clone(), Value::Object(methods));
     }
-    // 收集面:by_impl_file 聚合(恒等比较 + implLine ?? 1 贴行)
+    // collection face: by_impl_file aggregation (identity comparison + implLine ?? 1 line pinning)
     let mut items = Vec::new();
     for status in &params.statuses {
         let Some(impl_file) = status.impl_file.as_deref().filter(|f| !f.is_empty()) else {
@@ -108,7 +108,7 @@ fn user_type_contract(params: Value) -> Result<Value, String> {
     Ok(json!({ "items": items, "probes": Value::Object(probes) }))
 }
 
-// ---- 单测 -----------------------------------------------------------------
+// ---- unit tests -----------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
@@ -204,7 +204,7 @@ mod tests {
 
     #[test]
     fn source_missing_from_map_probes_all_false() {
-        // TS 组装恒下发全量 sources;防御形态=缺失按空源探测(全 false)
+        // TS assembly always sends the full sources; defensive shape = a missing one probed as an empty source (all false)
         let out = run(json!({
             "file": "/w/impl.py",
             "sources": {},
