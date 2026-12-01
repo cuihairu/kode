@@ -1,20 +1,22 @@
 /**
- * 文件顶部修改时间纯核(FILE-TIME-001,用户令 2026-11-17):「在文件顶部
- * 显示修改的时间,热更新时间」。热更时间由既有 IDE-HOT-100 状态点承担
- * (hotReloadFileStateLens.ts 已含「上次 <时间>」投递时间),本核只补
- * 修改时间半边——盘上 mtime 一次 stat,编辑未保存时显式注记,不把缓冲区
- * 内容冒充盘上事实。零 vscode 零 IO:时间与时钟由调用方注入。
+ * Pure core of the file-top modification time (FILE-TIME-001, user order
+ * 2026-11-17): "show the modification time, the hot-reload time, at the top
+ * of the file". The hot-reload time is carried by the existing IDE-HOT-100
+ * status lens (hotReloadFileStateLens.ts already includes the "last <time>"
+ * delivery time); this core only adds the modification-time half — one stat
+ * of the on-disk mtime, an explicit note when the edit is unsaved, never
+ * passing buffer content off as the on-disk fact. Zero vscode, zero IO: time
+ * and clock are injected by the caller.
  */
 
-/** 本地时间 HH:MM:SS(hotReloadStatus.formatHotReloadTime 同式,纯核自持
- * 不 import vscode 面文件) */
+/** Local time HH:MM:SS (same formula as hotReloadStatus.formatHotReloadTime; the pure core keeps it to itself and does not import vscode-side files) */
 export const formatLocalClock = (epochMs: number): string => {
   const date = new Date(epochMs);
   const pad = (value: number): string => `${value < 10 ? '0' : ''}${value}`;
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 };
 
-/** 同日只出钟点,跨日补月-日(比照对最近一次落盘时间,同天读起来最短) */
+/** Same day shows only the clock time, another day adds month-day (compared against the most recent on-disk time; same-day reads shortest) */
 export const formatModifiedStamp = (mtimeMs: number, nowMs: number): string => {
   const modified = new Date(mtimeMs);
   const now = new Date(nowMs);
@@ -29,13 +31,14 @@ export const formatModifiedStamp = (mtimeMs: number, nowMs: number): string => {
   return `${pad(modified.getMonth() + 1)}-${pad(modified.getDate())} ${formatLocalClock(mtimeMs)}`;
 };
 
-/** stat 注入口(provider 传真 fs.promises.stat,测试注入假体) */
+/** stat injection point (the provider passes the real fs.promises.stat; tests inject a fake) */
 export type StatMtimeMs = (file: string) => Promise<{ mtimeMs: number }>;
 
 /**
- * 镜文字:`$(clock) 修改 <时间>`,未保存追加「(未保存)」——mtime 是盘上
- * 事实,缓冲区改动未落盘不能改写它,只注记差异不重排时间。
- * mtime 缺失(stat 失败)→ null,调用方不出镜(不编造时间)。
+ * Lens text: `$(clock) modified <time>`, unsaved appends "(unsaved)" — mtime is
+ * an on-disk fact; buffer changes not yet written cannot rewrite it, so only
+ * the difference is noted, the time is not rearranged. mtime missing (stat
+ * failed) -> null, the caller shows no lens (no invented time).
  */
 export function formatModifiedTimeLens(
   mtimeMs: number | undefined,

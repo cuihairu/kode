@@ -123,11 +123,11 @@ export async function parseDefDocumentResponsive(
   if (text.length < DEF_PARSE_WORKER_MIN_BYTES || !fs.existsSync(workerFile)) {
     return parseDefDocument(text);
   }
-  // KODE-FULL-015:预算拒绝分两类可恢复语义——
-  // - overload:在途任务数或字节预算满,调用方可等待重试(排干后可恢复);
-  // - too-large:单件自身超字节上限。too-large 且当前无任何在途任务时放行
-  //   单飞(worker 本就是隔离边界,宿主绝不因超大输入回落同步解析——
-  //   那正是把最大输入拉回 Extension Host 冻结 UI 的旧病灶)。
+  // KODE-FULL-015: budget rejections come in two recoverable semantics —
+  // - overload: in-flight task count or byte budget is full; the caller may wait and retry (recovers once drained);
+  // - too-large: a single item by itself exceeds the byte cap. When too-large and no task is in flight, let it
+  //   through solo (the worker is the isolation boundary anyway; the host never falls back to synchronous parsing for
+  //   huge inputs — that was exactly the old defect that dragged the largest input back into the Extension Host and froze the UI).
   if (posted.size >= MAX_POSTED_PARSE_JOBS) {
     throw new DefParserBudgetError(
       'overload',

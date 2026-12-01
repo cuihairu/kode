@@ -1,15 +1,20 @@
 /**
- * KSEM-CFG-06 配置来源跳转 provider(vscode 适配层)。
+ * KSEM-CFG-06 config source jump provider (vscode adapter layer).
  *
- * 纯核心在 src/backend/configSourceFace.ts(路径解析/行定位);本壳把配置
- * XML 文档里的配置 key 跳转到两处:
- *  - schema/默认声明:kbengine_defaults.xml 里该路径的首现开标签行;
- *  - 生效值:最终配置虚拟文档(kbengine-config:/kbengine-final.xml,defaults
- *    与元件 kbengine.xml 合成)里该路径的行。
+ * The pure core is src/backend/configSourceFace.ts (path resolution / line
+ * location); this shell jumps a config key in a config XML document to one of
+ * two places:
+ *  - schema/default declaration: the first opening-tag line of that path in
+ *    kbengine_defaults.xml;
+ *  - effective value: the line of that path in the final config virtual
+ *    document (kbengine-config:/kbengine-final.xml, synthesized from defaults
+ *    and the component kbengine.xml).
  *
- * 选择器与配置补全/悬停同源(kbengine*.xml,含虚拟文档);纯读,无开关
- * (跟随 kbengine.hover.serverConfig 的文档面语义,不新增设置)。当前文档
- * 即目标时不重复给自身位置。
+ * The selector shares its source with config completion/hover (kbengine*.xml,
+ * including the virtual document); read-only, no switch (it follows the
+ * document-side semantics of kbengine.hover.serverConfig, no new setting).
+ * When the current document is the target, its own position is not offered
+ * again.
  */
 import * as fs from 'fs';
 import * as vscode from 'vscode';
@@ -31,7 +36,7 @@ export class ConfigDefinitionProvider implements vscode.DefinitionProvider {
     const locations: vscode.Location[] = [];
     const pair = buildConfigTreePair();
 
-    // schema/默认声明:defaults 原文行(找不到/读不到则不给,不猜)
+    // schema/default declaration: the verbatim line in defaults (not offered when not found/unreadable, no guessing)
     if (pair.defaultsPath !== null) {
       try {
         const defaultsText = fs.readFileSync(pair.defaultsPath, 'utf8');
@@ -43,11 +48,11 @@ export class ConfigDefinitionProvider implements vscode.DefinitionProvider {
           }
         }
       } catch {
-        // defaults 读不到:跳过该目标
+        // defaults unreadable: skip that target
       }
     }
 
-    // 生效值:最终配置虚拟文档行(合成渲染文)
+    // effective value: the line in the final config virtual document (the synthesized rendered document)
     const finalText = buildFinalServerConfig().text;
     if (finalText.length > 0 && document.uri.toString() !== FINAL_CONFIG_URI.toString()) {
       const line = configDeclarationLine(finalText, path);
@@ -60,5 +65,5 @@ export class ConfigDefinitionProvider implements vscode.DefinitionProvider {
   }
 }
 
-/** 注册选择器(与补全同源的配置 XML 文档面) */
+/** Registration selector (the config XML document side, same source as completion) */
 export const CONFIG_DEFINITION_SELECTORS = CONFIG_COMPLETION_SELECTORS;

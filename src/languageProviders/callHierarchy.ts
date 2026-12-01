@@ -34,10 +34,10 @@ export class KBEngineCallHierarchyProvider implements vscode.CallHierarchyProvid
         return null;
       }
 
-      // 不可达(批62 定性):symbolInfo 非空说明上一次 parseDefAst 已取到 AST
-      // (getDefNodeAtWord→getDefNodeAtPosition 在 ast 为空时必然返回 null),
-      // 且本分支的 languageId/文件名条件已满足 parseDefAst 的白名单;同一 document
-      // 的同步重复解析不可能改判为空。
+      // Unreachable (batch 62 verdict): a non-empty symbolInfo means the previous parseDefAst already got the AST
+      // (getDefNodeAtWord->getDefNodeAtPosition necessarily returns null when ast is empty),
+      // and this branch's languageId/file-name conditions already satisfy the parseDefAst whitelist; a synchronous repeat parse
+      // of the same document cannot flip the verdict to empty.
       const ast = parseDefAst(document);
       /* istanbul ignore start */
       if (!ast) {
@@ -52,9 +52,9 @@ export class KBEngineCallHierarchyProvider implements vscode.CallHierarchyProvid
         symbolInfo.section as EntityMethodSection
       );
 
-      // IDE-NAV-015:与 F12 同链(resolveDefMethodPythonTarget:identity
-      // 绑定/属主+全局唯一 → 约定链),相同 RPC/mixin 方法两入口同目标;
-      // 空臂如实 null(F12 的提示+注册回落不是 python 目标,层次不借)。
+      // IDE-NAV-015: same chain as F12 (resolveDefMethodPythonTarget: identity
+      // binding/owner + globally unique -> convention chain); the same RPC/mixin method gives the same target through both entries;
+      // the empty arm is honestly null (F12's hint + registration fallback is not a python target, hierarchy does not borrow it).
       const target = await resolveDefMethodPythonTarget(
         document,
         symbolInfo.symbolNode.name,

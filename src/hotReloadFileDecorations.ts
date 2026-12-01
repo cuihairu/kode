@@ -1,9 +1,12 @@
 /**
- * 文件树角标呈现(IDE-HOT-100 §3.4):按状态给文件名角标/颜色——DIRTY 橙/
- * SENT 蓝/APPLIED 绿/FAILED 红/RESTART_REQUIRED 紫,CLEAN 无角标。文件可
- * 属多个目标(跨目标同文件各自状态),角标取最重一个呈现(worst wins),
- * 不混叫、不与 FAILED 混用。状态机是派生视图,本面只把它映射成
- * FileDecoration;读取/目标集经注入面,测试用假体同形。
+ * File tree badge rendering (IDE-HOT-100 §3.4): badge/colour the file name by
+ * state — DIRTY orange / SENT blue / APPLIED green / FAILED red /
+ * RESTART_REQUIRED purple, CLEAN no badge. A file may belong to several
+ * targets (the same file across targets keeps its own state); the badge shows
+ * the heaviest one (worst wins), no mixed naming, never mixed with FAILED.
+ * The state machine is a derived view; this side only maps it into a
+ * FileDecoration; reads/target sets go through the injection side, tests use
+ * a fake of the same shape.
  */
 
 import * as vscode from 'vscode';
@@ -19,18 +22,19 @@ import {
 export interface HotReloadFileDecorationDeps {
   readonly stateMachine: HotReloadFileStateMachine;
   readonly ledger: HotReloadTargetStateStore;
-  /** 文件 → 归属扫描根(解不到=null,该文件不呈现) */
+  /** File -> owning scan root (unresolved = null, the file is not rendered) */
   resolveRootId(file: string): string | null;
-  /** 某 rootId 下的目标集(部署已知;含无记录目标以便首见即注册基线) */
+  /** Target set under a rootId (known to deployment; includes targets without records so the baseline is registered on first sight) */
   targetsForRoot(rootId: string): string[] | Promise<string[]>;
-  /** 文件当前内容读取(读不到=undefined,派生按不可读分支走) */
+  /** Read the current content of a file (unreadable = undefined; derivation takes the unreadable branch) */
   readFileContent(file: string): string | undefined | Promise<string | undefined>;
 }
 
 /**
- * 文件树角标 provider:VS Code 对可见文件逐 URI 调 provideFileDecoration,
- * 本面解析 rootId → 目标集 → 逐目标派生 → worst wins → 角标/颜色/tooltip。
- * 无目标或无状态(全 CLEAN)=无角标(undefined)。
+ * File tree badge provider: VS Code calls provideFileDecoration per visible
+ * URI; this side resolves rootId -> target set -> per-target derivation ->
+ * worst wins -> badge/colour/tooltip. No target or no state (all CLEAN) = no
+ * badge (undefined).
  */
 export class HotReloadFileDecorationProvider implements vscode.FileDecorationProvider {
   private readonly emitter = new vscode.EventEmitter<vscode.Uri | undefined>();
@@ -59,7 +63,7 @@ export class HotReloadFileDecorationProvider implements vscode.FileDecorationPro
     return this.toDecoration(views);
   }
 
-  /** 角标映射:worst wins;全 CLEAN=无角标;结构性拦下与 FAILED 各有着色不混用 */
+  /** Badge mapping: worst wins; all CLEAN = no badge; structural blocks and FAILED each have their own colour and are never mixed */
   private toDecoration(views: HotReloadFileStateView[]): vscode.FileDecoration | undefined {
     if (views.length === 0) {
       return undefined;
@@ -72,7 +76,7 @@ export class HotReloadFileDecorationProvider implements vscode.FileDecorationPro
     return new vscode.FileDecoration(face.badge, face.tooltip, new vscode.ThemeColor(face.color));
   }
 
-  /** 状态变更通知(文件保存/发送/回执后调,VS Code 重渲染角标) */
+  /** State change notification (called after file save/send/receipt; VS Code re-renders the badges) */
   refresh(): void {
     this.emitter.fire(undefined);
   }

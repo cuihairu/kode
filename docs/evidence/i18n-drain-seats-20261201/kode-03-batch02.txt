@@ -1,0 +1,22 @@
+kode I18N-DRAIN-SEATS batch 2 (2026-12-01) — 40 files / 232 comment spans
+==========================================================================
+Scope : same selection as batch 1 (fewest occurrences first; src/*, crates/*,
+        scripts/*; generated files, tests and the other seat's dirty files
+        excluded).
+Result:
+  before : 41049 CJK comment occurrence(s) in 1616 file(s)
+  after  : 40817 CJK comment occurrence(s) in 1576 file(s)   (-232 / -40)
+  comment-only check: OK — 40 changed source files, code+strings identical
+  gate: i18n gate: OK (no new CJK in comments); baseline pruned 1616 -> 1576
+  tests (worktree, on top of origin/main 0c29fc923):
+        pnpm run compile                                            exit 0
+        cargo check -p kode-mcp -p kode-server -p kode-parser --examples   exit 0
+        pnpm exec vitest run --exclude tests/kodeDefRenameParity.test.ts
+             Test Files  1037 passed | 2 skipped (1039)
+             Tests       13296 passed | 8 skipped (13304)              exit 0
+Files (40): 6 crates (kode-mcp extract.rs; kode-parser examples/bench_parse.rs;
+        kode-server def_md5/mod.rs, wire_codec/{message_frame,cursor,values}.rs),
+        3 scripts (build-kode-core.mjs, derive-kbengine-stub-typings.mjs,
+        hot-reload-receiver/roundtripProbe.mjs), 31 src/*.ts.
+Chinese string literals (UI copy, l10n bundles, test fixtures such as the
+"网络"/"数据库" headings in extract.rs) are untouched.

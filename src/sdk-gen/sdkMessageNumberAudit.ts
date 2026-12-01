@@ -1,22 +1,26 @@
 /**
- * 对拍一个真实引擎版本的消息编号(IDE-SDK-005):以 kbengine@f85ad81 的
- * DataTypes::initialize 真实装载序(kbe/src/lib/entitydef/datatypes.cpp
- * addDataType 调用序;utype 由 DataType 构造函数 _g_dataTypeUID++ 分配,
- * 初值 1,datatype.cpp L87-92)核对 kode 两侧——消息表的基元 utype 产出
- * (buildMessageTable types 面 kind='primitive' 条目)与 SDK 生成器的内置
- * 类型映射覆盖面。差异逐条点名;SDK 未映射的基元如实点名保留边界,不
- * 假装支持。与 LIV-002 watcherProtocolAudit 同模式:审计表钉源码,生产
- * 面漂移测试即红。
+ * Cross-check the message numbers of a real engine version (IDE-SDK-005):
+ * verify both kode sides against the real DataTypes::initialize load order at
+ * kbengine@f85ad81 (the addDataType call order in
+ * kbe/src/lib/entitydef/datatypes.cpp; utype is assigned by the DataType
+ * constructor's _g_dataTypeUID++, initial value 1, datatype.cpp L87-92) — the
+ * primitive utype output of the message table (the kind='primitive' entries
+ * of the buildMessageTable types side) and the built-in type mapping coverage
+ * of the SDK generator. Every difference is named; primitives the SDK does
+ * not map are named honestly and the boundary kept, never pretending
+ * support. Same pattern as the LIV-002 watcherProtocolAudit: the audit table
+ * is pinned to the source, and a drift of the production side turns the test
+ * red.
  */
 
-/** 对拍所用目标版本(引擎仓与文件,登记面 LIV-001 的 engineVersion 对齐) */
+/** Target version of the cross-check (aligned with engineVersion on the LIV-001 registration side: engine repo and file) */
 export const SDK_MESSAGE_NUMBER_AUDIT_VERSION = {
   repoUrl: 'https://github.com/kbengine/kbengine',
   commit: 'f85ad81',
   source: 'kbe/src/lib/entitydef/datatypes.cpp DataTypes::initialize(addDataType 调用序)'
 };
 
-/** f85ad81 实读装载序:21 条 [类型名, utype](utype=装载位置,1 起) */
+/** Load order actually read at f85ad81: 21 entries [type name, utype] (utype = load position, 1-based) */
 export const AUDITED_PRIMITIVE_LOAD_ORDER: ReadonlyArray<readonly [string, number]> = [
   ['UINT8', 1],
   ['UINT16', 2],
@@ -46,7 +50,7 @@ export interface SdkMessageNumberVerifyVerdict {
   mismatches: string[];
 }
 
-/** 消息表基元产出 ↔ 审计装载序逐条咬合:缺名/多名/错号都点名 */
+/** Message-table primitive output <-> audit load order, entry by entry: missing names / extra names / wrong numbers are all named */
 export function verifyPrimitiveUtypeOrderAgainstAudit(
   actualPrimitives: ReadonlyArray<{ name: string; utype: number }>
 ): SdkMessageNumberVerifyVerdict {
@@ -68,7 +72,7 @@ export function verifyPrimitiveUtypeOrderAgainstAudit(
   return { ok: mismatches.length === 0, mismatches };
 }
 
-/** 装载序中 SDK 映射未覆盖的基元名(按审计序):边界如实保留,非失败 */
+/** Primitive names in the load order not covered by the SDK mapping (in audit order): the boundary kept honestly, not a failure */
 export function listPrimitivesMissingFromSdk(
   auditedOrder: ReadonlyArray<readonly [string, number]>,
   sdkMappedNames: ReadonlyArray<string>

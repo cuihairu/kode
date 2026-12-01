@@ -1,32 +1,39 @@
 /**
- * KODE-DBG-001 方案②一键注入命令(docs/design/debugpy-attach.md 提案的
- * 首选项「Console injection command」):一条命令完成「telnet :python 层
- * 发 debugpy.listen + debugpy connect 附加」,不改引擎、零文件改动。
+ * KODE-DBG-001 plan (2) one-click injection command (the preferred option
+ * "Console injection command" proposed in docs/design/debugpy-attach.md): one
+ * command does "telnet :python layer sends debugpy.listen + debugpy connect
+ * attach", no engine change, zero file modifications.
  *
- * 编排只复用既有面,不起第二条注入通路(与 IDE-AUD/复用约束同口径):
- * - 起监听 = extension.ts 的 startDebugpyListenerNow(同步资产树 debugpy 包
- *   + 等 telnet 就绪 + injectDebugpyListen,即 autoDebugpy 注入本体的单发形态,
- *   也是 IDE-PDBG-002 端口模式「起监听并附加」下一步控件同一条路);
- * - 附加 = DebugConfigManager.attachViaDebugpyPort(探端口→connect,含隧道/分诊)。
- * - 端口 = DEBUGPY_PORT_TABLE 逐组件表,表外回落 5678(与 IDE-PDBG-001
- *   端口模式回落同口径)。
+ * The orchestration only reuses existing faces and starts no second injection
+ * channel (same rule as the IDE-AUD/reuse constraint):
+ * - Start listening = startDebugpyListenerNow in extension.ts (sync the asset
+ *   tree debugpy package + wait for telnet readiness + injectDebugpyListen,
+ *   i.e. the single-shot form of the autoDebugpy injection itself, also the
+ *   same path as the next-step control of the IDE-PDBG-002 port mode "start
+ *   listening and attach");
+ * - Attach = DebugConfigManager.attachViaDebugpyPort (probe the port ->
+ *   connect, tunnels/triage included).
+ * - Port = the DEBUGPY_PORT_TABLE per-component table; components outside the
+ *   table fall back to 5678 (same fallback as the IDE-PDBG-001 port mode).
  *
- * 开关 kbengine.debug.debugpyInject(缺省 true,KODE-DBG-001 批次口径):
- * 关闭时命令只提示不动作——注入是显式用户行为,闸的意义是给不想要该命令
- * 的工作区一个干净的关闭位。早期启动期断点(方案①)由
- * kbengine.debug.waitAtStartup 覆盖,不在本命令职责内。
+ * Switch kbengine.debug.debugpyInject (default true, KODE-DBG-001 batch
+ * rule): when off the command only shows a notice and does nothing —
+ * injection is an explicit user action, and the point of the gate is to give
+ * workspaces that do not want the command a clean off position. Early
+ * start-up breakpoints (plan (1)) are covered by
+ * kbengine.debug.waitAtStartup and are not this command's responsibility.
  */
 
 import * as vscode from 'vscode';
 import { debugpyPortFor } from './autoDebugpy';
 
-/** 命令 id(package.json contributes 同名锁定) */
+/** Command id (locked to the same name in package.json contributes) */
 export const DEBUGPY_INJECT_COMMAND = 'kbengine.debug.debugpyInject';
 
-/** 开关缺省值(KODE-DBG-001:默认开启) */
+/** Default of the switch (KODE-DBG-001: on by default) */
 export const DEBUGPY_INJECT_ENABLED_DEFAULT = true;
 
-/** 表外组件回落口(与 debugConfig 端口模式回落同口径) */
+/** Fallback port for components outside the table (same fallback as the debugConfig port mode) */
 export const DEFAULT_DEBUGPY_INJECT_PORT = 5678;
 
 export function debugpyInjectEnabled(): boolean {
@@ -94,7 +101,7 @@ export async function runDebugpyInjectCommand(deps: DebugpyInjectCommandDeps): P
   }
 }
 
-/** extension.ts 装配面:真 vscode 输入面 + 注入/附加闭包注入 */
+/** extension.ts wiring side: the real vscode input side + injected inject/attach closures */
 export interface DebugpyInjectWiringDeps {
   listRunningComponents(): DebugpyInjectChoice[];
   ensureListener(component: string, port: number): Promise<DebugpyInjectListenerResult>;

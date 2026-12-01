@@ -1,8 +1,8 @@
-//! 解析基准(SYNTAX-006:release 实测,禁止 debug 结论)。
+//! Parse benchmark (SYNTAX-006: release measurements, debug conclusions forbidden).
 //!
-//! 运行:`cargo run -p kode-parser --release --example bench_parse`
-//! 三块:①fixture 语料逐文件延迟(P50/P95/max);②合成大样本吞吐
-//! (2k 文件 + 5MB 巨型 def);③增量注册表零重建验证(同内容二扫)。
+//! Run: `cargo run -p kode-parser --release --example bench_parse`
+//! Three blocks: (1) per-file latency over the fixture corpus (P50/P95/max); (2) synthetic large-sample throughput
+//! (2k files + a 5MB giant def); (3) incremental registry zero-rebuild check (a second scan of identical content).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -50,7 +50,7 @@ fn main() {
         total_bytes
     );
 
-    // ① 逐文件延迟(50 轮取稳态)
+    // (1) Per-file latency (50 rounds, steady state)
     let mut per_file: BTreeMap<String, u128> = BTreeMap::new();
     let mut all: Vec<u128> = Vec::new();
     for round in 0..50 {
@@ -80,7 +80,7 @@ fn main() {
         println!("  最慢: {v}us {p}");
     }
 
-    // ② 合成大样本:2000 文件 × 64 属性 + 单个 2 万属性巨型 def
+    // (2) Synthetic large sample: 2000 files x 64 properties + a single giant def with 20k properties
     let mut big = String::new();
     for i in 0..2000 {
         big.push_str(&gen_def(&format!("E{i}"), 64));
@@ -106,7 +106,7 @@ fn main() {
         big_bytes as f64 / 1024.0 / 1024.0 / dt.as_secs_f64()
     );
 
-    // ③ 增量注册表:全语料两遍,第二遍必须零重建
+    // (3) Incremental registry: the whole corpus twice, the second pass must rebuild nothing
     let mut reg = ParseRegistry::new();
     let t0 = Instant::now();
     for i in 0..2 {

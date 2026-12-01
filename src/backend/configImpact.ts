@@ -153,9 +153,9 @@ export function computeKeyImpact(opts: {
       affectedFiles: []
     };
   }
-  // project-json:读取点=注册表该具体路径的路径级读取点(CFG-08 pathReads,
-  // 两 loader 合并;不用 entries 的 glob 聚合 readers——改一个 json 文件的
-  // 影响只列读它的点,不夸大到同 glob 全体)
+  // project-json: the read point = the path-level read point of that concrete path in the registry (CFG-08 pathReads,
+  // both loaders merged; not the glob-aggregated readers from entries — changing one json file
+  // lists only the points that read it, not everyone under the same glob)
   const structure = opts.structure ?? null;
   const readers: ConfigImpactReader[] = [];
   if (structure !== null) {
@@ -183,8 +183,9 @@ export function computeKeyImpact(opts: {
 }
 
 /**
- * serialization.json 一个类型的改动影响面。schema=null → null(零声称,
- * 不猜绑定);绑定空数组 = 没有任何 glob 绑此类型(改它=零影响,诚实结论)。
+ * Impact of changing one serialization.json type. schema=null -> null (zero
+ * claims, no binding guessed); an empty binding array = no glob binds this
+ * type at all (changing it = zero impact, the honest conclusion).
  */
 export function computeTypeImpact(
   typeId: string,
@@ -242,9 +243,11 @@ export function computeTypeImpact(
 }
 
 /**
- * 悬停影响块文案(纯格式化,双语言;敏感回退值只出现脱敏形态)。
- * engine-xml 面:模块/回退/读取点三行;project-json 面:读取点/受影响
- * 文件两行(无进程段与引擎默认面,不硬造)。
+ * Hover impact block copy (pure formatting, bilingual; sensitive fallback
+ * values appear only in masked form).
+ * engine-xml side: module/fallback/read-point lines; project-json side:
+ * read-point/affected-file lines (no process section or engine default side,
+ * none fabricated).
  */
 export function renderImpactBlock(
   impact: ConfigKeyImpact,
@@ -289,7 +292,7 @@ export function renderImpactBlock(
     }
     return lines.join('\n');
   }
-  // project-json 面
+  // project-json side
   if (language === 'en') {
     lines.push('**Modification impact** (if this key is changed):');
     if (!impact.readersKnown) {

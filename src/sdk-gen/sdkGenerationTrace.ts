@@ -1,20 +1,23 @@
 /**
- * SDK 生成物引擎溯源(IDE-SDK-004):生成文件头部记录输入引擎的版本与
- * git 提交,生成物可追溯到输入版本;探测不到时写 unknown 字面量,不猜
- * 不空缺。探测面复用 engineApiMetadata.readEngineApiMetadata(版本宏
- * +git rev-parse,已有 unknown 兜底),本模块只做 trace 归一与头部行
- * 格式化;装配在 extension.ts(有 profile 面,引擎根取 profile 记录)。
+ * SDK artifact engine provenance (IDE-SDK-004): the generated file header
+ * records the version and git commit of the input engine, so the artifact
+ * traces back to the input version; when probing fails the unknown literal is
+ * written — no guessing, no blanks. The probe side reuses
+ * engineApiMetadata.readEngineApiMetadata (version macros + git rev-parse,
+ * already with an unknown fallback); this module only normalizes the trace
+ * and formats the header lines; wiring lives in extension.ts (which has the
+ * profile side; the engine root comes from the profile record).
  */
 
 export const SDK_ENGINE_TRACE_UNKNOWN = 'unknown';
 
-/** SDK 生成物的引擎溯源:版本与提交,探测不到=unknown 字面量 */
+/** Engine provenance of the SDK artifact: version and commit; unprobed = unknown literal */
 export interface SdkEngineTrace {
   engineVersion: string;
   engineCommit: string;
 }
 
-/** 引擎 metadata(探测面返回)归一为 trace:空/缺字段逐字段写 unknown */
+/** Normalize engine metadata (returned by the probe side) into a trace: empty/missing fields become unknown field by field */
 export function makeSdkEngineTrace(
   metadata: { version: string; commit: string } | null | undefined
 ): SdkEngineTrace {
@@ -26,7 +29,7 @@ export function makeSdkEngineTrace(
   };
 }
 
-/** 生成物头部的引擎溯源两行(版本/提交各一行,注释前缀) */
+/** The two engine-provenance header lines of the artifact (version/commit, one line each, with the comment prefix) */
 export function formatSdkEngineTraceLines(trace: SdkEngineTrace): string[] {
   return [`// 引擎版本: ${trace.engineVersion}`, `// 引擎提交: ${trace.engineCommit}`];
 }

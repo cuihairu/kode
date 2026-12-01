@@ -32,7 +32,7 @@ export class QuickActionTreeItem extends vscode.TreeItem {
       return;
     }
     if (entry && 'group' in entry) {
-      // 分类分组标题走 vscode.l10n:调用期求值,默认英文源串,zh-cn bundle 出中文
+      // Category group titles go through vscode.l10n: evaluated at call time, English source strings by default, Chinese from the zh-cn bundle
       const groupName = entry.group === 'registered'
         ? vscode.l10n.t('Registered')
         : entry.group === 'scripts'
@@ -45,9 +45,9 @@ export class QuickActionTreeItem extends vscode.TreeItem {
     if (!entry) {
       super(l10nText('Scan workspace scripts'), vscode.TreeItemCollapsibleState.None);
       this.description = l10nText('Choose scripts to add as quick actions');
-      // UX-REVIEW-003c:tooltip 必须与实际行为一致——此条目在工作区已开但
-      // 无脚本时同样出现,不能谎称「要先打开工作区」;点击即跑扫描,无工作区
-      // 时由 scanScriptsAndRefresh 给出打开指引。
+      // UX-REVIEW-003c: the tooltip must match the actual behaviour — this entry also appears
+      // when the workspace is open but has no scripts, so it must not claim "open a workspace first"; clicking runs the scan, and without a workspace
+      // scanScriptsAndRefresh gives the opening guidance.
       this.tooltip = l10nText('Runs the script scan; you will be guided to open a workspace when none is open');
       this.command = { command: 'kbengine.quickActions.scanScripts', title: l10nText('Rescan scripts') };
       this.contextValue = 'quickActionEmpty';
@@ -61,9 +61,9 @@ export class QuickActionTreeItem extends vscode.TreeItem {
       ? `${entry.target.slice(0, Math.max(12, 120 - baseNameOf(entry.target).length - 5))}...${baseNameOf(entry.target)}`
       : entry.target;
     this.description = scriptTarget;
-    // UX-REVIEW-003c:配置来源行——registered 动作(非 runDirect 直达面)
-    // 来自 .kbengine/debug.json,与 HTTP 行同键同口径点名;扫描直达脚本的
-    // 来源就是自身路径(description/tooltip 已示),不再重复标注。
+    // UX-REVIEW-003c: config source row — registered actions (not the runDirect direct side)
+    // come from .kbengine/debug.json, named with the same key and rule as the HTTP row; the source of a direct-scan script
+    // is its own path (already shown in description/tooltip), not labelled again.
     const source = entry.type === 'http'
       ? (entry.requestSource === 'settings' ? 'kbengine.httpRequests' : '.kbengine/debug.json')
       : entry.runDirect

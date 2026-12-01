@@ -1,15 +1,21 @@
 /**
- * KODE-CFG-016 ②配置 schema hover(薄 provider 层):配置类/绑定名 hover 出
- * 直读类型文本(collectConfigSchema 字面量 schema,key→value 类型已确定,
- * 非推断)。schema 缓存由装配层在意外写扫描时同步刷新(KODE-CFG-016 ①同一
- * 扫描管线),provider 零自有 IO/watcher(ARC-005 副作用白名单第 4 项:自身
- * 无 emitter,配置变更经装配层重扫自然更新)。
+ * KODE-CFG-016 (2) config schema hover (thin provider layer): hovering a
+ * config class / binding name shows the directly-read type text (the literal
+ * schema from collectConfigSchema, key->value type already determined, not
+ * inferred). The schema cache is refreshed synchronously by the wiring layer
+ * during the accidental-write scan (KODE-CFG-016 (1), the same scan pipeline);
+ * the provider has zero IO/watchers of its own (ARC-005 side-effect whitelist
+ * item 4: no emitter of its own; config changes update naturally through the
+ * wiring layer's rescan).
  *
- * CFG-HOVER-FIX-002 ①命中面放宽:全等词匹配之外补成员链直读——
- * `Config.MOBILES[0].hp` 悬停 hp、`TABLE['k'].hp` 悬停键名,顺
- * configSchemaChain 走链解析成员类型;模块级别名(`TBL = MOBILES`)一跳
- * 归一。②空 schema 引导:开关开但 schema 为空、悬停词形似配置类时出一
- * 次 notice(当前 dirGlobs/classPatterns 可见,引导配置),其余词零噪声。
+ * CFG-HOVER-FIX-002 (1) widened hit surface: besides exact-word matching, a
+ * member-chain direct read was added — hovering hp in `Config.MOBILES[0].hp`
+ * or the key name in `TABLE['k'].hp` resolves the member type along
+ * configSchemaChain; a module-level alias (`TBL = MOBILES`) is normalized in
+ * one hop. (2) Empty-schema guidance: when the switch is on but the schema is
+ * empty and the hovered word looks like a config class, one notice appears
+ * (the current dirGlobs/classPatterns are shown, guiding configuration);
+ * every other word stays silent.
  */
 import * as vscode from 'vscode';
 import { type ConfigSchemaEntry, type ConfigDataSettings, CONFIG_DATA_SETTINGS_DEFAULT, nameMatchesPattern } from './configDataMutation';
@@ -39,7 +45,7 @@ export class ConfigSchemaHoverProvider implements vscode.HoverProvider {
       md.appendMarkdown(`\n\n${entry.file}:${entry.line + 1}`);
       return new vscode.Hover(md, wordRange);
     }
-    // 成员链直读:悬停词处于 `root.steps.` / `root.steps['` 前缀之后
+    // Member-chain direct read: the hovered word sits after a `root.steps.` / `root.steps['` prefix
     const line = document.lineAt(position.line).text;
     const query = extractMemberChainQuery(line, wordRange.start.character, word);
     if (query) {
@@ -55,7 +61,7 @@ export class ConfigSchemaHoverProvider implements vscode.HoverProvider {
     return this.emptySchemaNotice(word, schema);
   }
 
-  /** 模块级别名一跳(`TBL = MOBILES`);无别名/别名指向自身返回 null */
+  /** Module-level alias, one hop (`TBL = MOBILES`); no alias / alias pointing at itself returns null */
   private resolveAlias(text: string, name: string): string | null {
     const m = new RegExp(`^${name}\\s*=\\s*([A-Za-z_]\\w*)\\s*$`, 'm').exec(text);
     if (!m || m[1] === name) {
@@ -64,7 +70,7 @@ export class ConfigSchemaHoverProvider implements vscode.HoverProvider {
     return m[1];
   }
 
-  /** 空 schema 引导:开关开+零条目+词形似配置类才出(其余词零噪声) */
+  /** Empty-schema guidance: only when the switch is on + zero entries + the word looks like a config class (every other word stays silent) */
   private emptySchemaNotice(word: string, schema: readonly ConfigSchemaEntry[]): vscode.Hover | undefined {
     const settings = this.getSettings();
     if (!settings.enabled || schema.length > 0) {
@@ -81,6 +87,6 @@ export class ConfigSchemaHoverProvider implements vscode.HoverProvider {
   }
 
   dispose(): void {
-    // 薄 provider:无自有资源,dispose 为空实现(注册面统一入 subscriptions)
+    // Thin provider: no resources of its own, dispose is an empty implementation (registration side goes into subscriptions uniformly)
   }
 }

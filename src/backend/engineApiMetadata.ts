@@ -8,15 +8,17 @@ import { KBE_SYMBOLS, type KbeSymbolEntry } from '../kbeModuleIndex';
 const execFileAsync = promisify(execFile);
 
 /**
- * 引擎根身份锚(2026-11-24 用户令):kbengine.engineRoot / profile
- * engineRoot 的语义 = 引擎安装根(kbe 目录本身,res/bin/src/tools 的直接
- * 父目录,与 kbemain.h 的 KBE_ROOT「引擎装载 res 的根」同语义)。身份判定
- * 看结构特征不看目录名——用户把 kbe 改名(如 engine-2.5.10)照样认。
+ * Engine root identity anchor (user order 2026-11-24): kbengine.engineRoot /
+ * profile engineRoot means the engine installation root (the kbe directory
+ * itself, the direct parent of res/bin/src/tools — same semantics as KBE_ROOT
+ * in kbemain.h, "the root the engine loads res from"). Identity is decided by
+ * structural features, not by directory name — a renamed kbe (e.g.
+ * engine-2.5.10) is still recognized.
  */
 export const ENGINE_IDENTITY_MARKER = ['res', 'server', 'kbengine_defaults.xml'] as const;
 
 /**
- * 版本标记面(C-14,V-06·d;相对引擎安装根):KBEngine 2.5.10 trees ship
+ * Version marker side (C-14, V-06·d; relative to the engine installation root): KBEngine 2.5.10 trees ship
  * the version as three numeric macros in kbeversion.h and have no version.h
  * at all (cuihairu/kbengine 0bc93d5 proves it never existed in this fork),
  * so probing version.h alone reports unknown on real trees. Both files are
@@ -25,7 +27,7 @@ export const ENGINE_IDENTITY_MARKER = ['res', 'server', 'kbengine_defaults.xml']
 export const ENGINE_VERSION_FILE_LEGACY = ['src', 'lib', 'common', 'version.h'] as const;
 export const ENGINE_VERSION_FILE_KBEVERSION = ['src', 'lib', 'common', 'kbeversion.h'] as const;
 
-/** 身份验收:引擎安装根下有 res/server/kbengine_defaults.xml(主锚)。 */
+/** Identity acceptance: res/server/kbengine_defaults.xml exists under the engine installation root (main anchor). */
 export function hasEngineTreeMarker(
   root: string,
   exists: (candidate: string) => boolean
@@ -100,8 +102,8 @@ function findEngineRoot(
   explicitRoot: string | undefined,
   pathModule: typeof path
 ): string | null {
-  // 兄弟仓布局:仓库根(../kbengine)是用户 typings stub 所在层,引擎安装
-  // 根是其 kbe/ 孩子(2026-11-24 语义:身份锚在安装根,不在仓库根)。
+  // Sibling-repo layout: the repo root (../kbengine) is the layer holding the user typings stub; the engine installation
+  // root is its kbe/ child (2026-11-24 semantics: the identity anchor is at the installation root, not the repo root).
   const sibling = pathModule.resolve(workspaceRoot, '..', 'kbengine');
   const candidates = [
     explicitRoot,

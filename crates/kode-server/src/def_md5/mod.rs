@@ -521,7 +521,7 @@ impl Replayer {
             let type_name = doc.element(key_el).name.clone();
             let type_el = match child_el(doc, key_el, "Type") {
                 Some(t) => t,
-                None => continue, // 无 Type 键被忽略(datatype.cpp:2161-2165)
+                None => continue, // No Type key is ignored (datatype.cpp:2161-2165)
             };
             let str_type = first_text(doc, type_el);
             let mut persistent = true;
@@ -547,7 +547,7 @@ impl Replayer {
                 if self.types.is_entitycall(element) {
                     persistent = false;
                 }
-                let _ = parent_name; // childName 不入流(datatype.cpp:2093)
+                let _ = parent_name; // childName does not enter the stream (datatype.cpp:2093)
                 self.stream
                     .append_u16("dict-key-uid", "datatype.cpp:2096-2097", array_id);
                 self.stream
@@ -756,7 +756,7 @@ impl Replayer {
                 Some(d) => match first_text(doc, d).as_str() {
                     "NEAR" => 0,
                     "MEDIUM" => 1,
-                    _ => 2, // FAR 及未知缺省(entitydef.cpp:1116/1261-1268)
+                    _ => 2, // FAR and unknown default (entitydef.cpp:1116/1261-1268)
                 },
                 None => 2,
             };
@@ -779,7 +779,7 @@ impl Replayer {
             self.stream
                 .append_u32("property-flags", "property.cpp:57", flags);
             if is_persistent && self.types.is_entitycall(data_type) {
-                is_persistent = false; // property.cpp:48-51 ENTITYCALL 覆盖
+                is_persistent = false; // property.cpp:48-51 ENTITYCALL override
             }
             self.stream
                 .append_bool("property-persistent", "property.cpp:58", is_persistent);
@@ -817,7 +817,7 @@ impl Replayer {
             if let Some(info) = self.types.info.get_mut(&id) {
                 info.element = Some(element);
             }
-            let _ = (module_name, member_name); // childName 不入流
+            let _ = (module_name, member_name); // childName does not enter the stream
             Ok(id)
         } else {
             self.types.lookup(str_type).ok_or_else(|| {
@@ -904,7 +904,7 @@ impl Replayer {
                         self.stream
                             .append_i32("method-arg-exposed", "method.cpp:67", exposed);
                     }
-                    _ => {} // Utype 等无字节
+                    _ => {} // Utype etc. carry no bytes
                 }
             }
             // addMethodDescription does not enter the stream; neither does the

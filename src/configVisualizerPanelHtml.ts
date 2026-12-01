@@ -1,13 +1,18 @@
 /**
- * 配置合并可视化 WebView 的 HTML 模板半边(SRC-012,docs/design/
- * config-visualization.md §10):纯字符串生产,不触 vscode API。
+ * HTML template half of the config merge visualization WebView (SRC-012,
+ * docs/design/config-visualization.md §10): pure string production, touches
+ * no vscode API.
  *
- * 安全纪律(§11):
- * - 壳内零键名/零键值——配置数据只经 postMessage 达前端;
- * - 整页 nonce CSP(webviewScriptCsp,零外联资源,无 CDN/无本地媒体);
- * - 文案经 webviewStrings 一次注入(toJsonForScript,内联 JSON 唯一合法
- *   通道;函数形文案先反推成 `{n}` 占位模板,JSON 不带函数);
- * - 前端对 resolve 数据一律 createElement/textContent,绝不拼 HTML。
+ * Security rules (§11):
+ * - Zero key names / zero key values in the shell — config data reaches the
+ *   front end only through postMessage;
+ * - Whole-page nonce CSP (webviewScriptCsp, zero external resources, no CDN /
+ *   no local media);
+ * - Copy is injected once via webviewStrings (toJsonForScript, the only legal
+ *   channel for inline JSON; function-shaped copy is first reduced to a `{n}`
+ *   placeholder template, JSON carries no functions);
+ * - The front end always uses createElement/textContent for resolve data and
+ *   never concatenates HTML.
  */
 
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
@@ -15,9 +20,9 @@ import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
 import { toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 
 export interface ConfigVisualizerWebviewOptions {
-  /** 面板标题(webviewStrings configVisualizer.title) */
+  /** Panel title (webviewStrings configVisualizer.title) */
   title: string;
-  /** 本次渲染 nonce(整页 CSP 脚本许可) */
+  /** Nonce of this render (whole-page CSP script permission) */
   nonce: string;
 }
 
@@ -30,8 +35,9 @@ function escapeHtml(text: string): string {
 }
 
 /**
- * 函数形文案 → 客户端 `{n}` 占位模板(sentinel 探针反推占位位置;JSON 通道
- * 不带函数,webviewStrings 仍是唯一文案源)。
+ * Function-shaped copy -> client-side `{n}` placeholder templates (a sentinel
+ * probe reverses the placeholder positions; the JSON channel carries no
+ * functions, webviewStrings remains the only copy source).
  */
 function toTemplate(fn: (...args: never[]) => string, arity: number): string {
   const sentinels = Array.from({ length: arity }, (_, i) => `\u0000${i}\u0000`);
@@ -46,7 +52,7 @@ export function renderConfigVisualizerWebview(options: ConfigVisualizerWebviewOp
   const t = strings(resolvePanelLocale()).configVisualizer;
   const nonce = options.nonce;
   const title = escapeHtml(options.title);
-  // JSON 通道:函数形键换模板字符串(客户端 fmt 还原),纯文本键原样
+  // JSON channel: function-shaped keys are swapped for template strings (the client fmt restores them); plain-text keys as is
   const clientStrings = {
     ...t,
     sectionMeta: toTemplate(t.sectionMeta, 3),

@@ -1,16 +1,19 @@
 /**
- * Debug Targets 树视图(IDE-DBG-008):状态板(debugStatusBoard)的工作
- * 台面——逐目标一行,四态在描述与图标上各自可辨,点击带 serverKey 走
- * kbengine.debug.focusTarget 定位命令(已附加=打开 Run and Debug 视图
- * 定位会话;监听/失败/未注入=如实提示)。行数据由装配层注入(getRows
- * 每次拉新),注入回报/会话起止/进程变化三面都踢 refresh。
+ * Debug Targets tree view (IDE-DBG-008): the workbench side of the status
+ * board (debugStatusBoard) — one row per target, the four states are each
+ * distinguishable in the description and the icon; a click carries serverKey
+ * into the kbengine.debug.focusTarget locate command (attached = open the Run
+ * and Debug view and reveal the session; listening/failed/not injected =
+ * honest notice). Row data is injected by the wiring layer (getRows pulls
+ * fresh every time); injection reports, session start/stop and process
+ * changes all kick refresh.
  */
 
 import * as vscode from 'vscode';
 import { l10nText } from '../nlsRuntime';
 import type { DebugStatusRow, TargetDebugPhase } from './debugStatusBoard';
 
-/** 四态标签英文源串(调用期经 l10nText 取词,树描述与定位命令共用) */
+/** English source strings of the four state labels (words fetched via l10nText at call time; shared by the tree description and the locate command) */
 const DEBUG_PHASE_KEYS: Readonly<Record<TargetDebugPhase, string>> = {
   'not-injected': 'Not injected',
   listening: 'Listening',
@@ -19,14 +22,15 @@ const DEBUG_PHASE_KEYS: Readonly<Record<TargetDebugPhase, string>> = {
 };
 
 /**
- * 四态标签(树描述/定位命令/通知面共用):调用期取词——默认英文 locale
- * 出英文源串,zh-cn bundle 出中文,缺 key 回落英文源串。
+ * Four state labels (shared by the tree description / locate command / notification side): words are fetched at call time — the default English locale
+ * yields the English source strings, the zh-cn bundle yields Chinese, a
+ * missing key falls back to the English source string.
  */
 export function debugPhaseLabel(phase: TargetDebugPhase): string {
   return l10nText(DEBUG_PHASE_KEYS[phase]);
 }
 
-/** 四态图标(ThemeIcon 内建 id) */
+/** Four state icons (ThemeIcon built-in ids) */
 const PHASE_ICONS: Readonly<Record<TargetDebugPhase, string>> = {
   'not-injected': 'circle-outline',
   listening: 'plug',
@@ -66,7 +70,7 @@ export class DebugTargetTreeItem extends vscode.TreeItem {
 }
 
 export interface DebugTargetTreeDeps {
-  /** 每次拉新的状态板(装配层:进程×注入×会话合板) */
+  /** Status board pulled fresh every time (wiring layer: process x injection x session merged board) */
   getRows(): DebugStatusRow[];
 }
 

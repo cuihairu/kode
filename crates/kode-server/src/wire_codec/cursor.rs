@@ -1,14 +1,14 @@
 // ---------------------------------------------------------------------------
-// 游标(全小端)
+// Cursor (all little-endian)
 // ---------------------------------------------------------------------------
 
 use super::errors::WireError;
 
 // ---------------------------------------------------------------------------
-// 游标(全小端)
+// Cursor (all little-endian)
 // ---------------------------------------------------------------------------
 
-/// 只读游标:全小端,截断即 [`WireError::Truncated`]。编码写入裸 `Vec<u8>`。
+/// Read-only cursor: all little-endian, truncation yields [`WireError::Truncated`]. Encoding writes into a bare `Vec<u8>`.
 #[derive(Debug)]
 pub struct WireCursor<'a> {
     data: &'a [u8],
@@ -20,7 +20,7 @@ impl<'a> WireCursor<'a> {
         WireCursor { data, pos: 0 }
     }
 
-    /// 剩余字节数。
+    /// Number of bytes remaining.
     pub fn remaining(&self) -> usize {
         self.data.len() - self.pos
     }
@@ -86,7 +86,7 @@ impl<'a> WireCursor<'a> {
         ))
     }
 
-    /// STRING(NUL 结尾无前缀;遇 NUL 或**非 ASCII** 字节即停,终止字节被消费)。
+    /// STRING (NUL-terminated without prefix; stops at a NUL or a **non-ASCII** byte, the terminating byte is consumed).
     pub fn read_cstring(&mut self) -> Result<String, WireError> {
         let mut out: Vec<u8> = Vec::new();
         while self.remaining() > 0 {
@@ -99,7 +99,7 @@ impl<'a> WireCursor<'a> {
         String::from_utf8(out).map_err(|_| WireError::NonAsciiString)
     }
 
-    /// uint32 长度前缀 + 字节(readBlob memorystream.h:425-440;长度超剩余→LengthOverflow)。
+    /// uint32 length prefix + bytes (readBlob memorystream.h:425-440; length beyond the remainder -> LengthOverflow).
     pub fn read_len_prefixed(&mut self) -> Result<Vec<u8>, WireError> {
         let len = self.read_u32()? as usize;
         if len > self.remaining() {

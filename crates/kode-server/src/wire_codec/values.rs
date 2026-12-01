@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// 值编解码(写入/读取裸字节,全小端)
+// Value encode/decode (write/read bare bytes, all little-endian)
 // ---------------------------------------------------------------------------
 
 use super::bytes::{push_blob, push_le_u16, push_le_u32};
@@ -30,8 +30,8 @@ pub fn encode_value(
             if !s.is_ascii() {
                 return Err(WireError::NonAsciiString);
             }
-            // 内嵌 NUL 是线上终止符:写出后解码在首 NUL 截断,往返静默
-            // 损坏("a\0b"→"a")——宁可拒绝编码,不做静默截断(KODE-AUD-010)。
+            // An embedded NUL is the wire terminator: once written, decoding truncates at the first NUL and the round trip is silently
+            // corrupted ("a\0b" -> "a") — rather refuse to encode than truncate silently (KODE-AUD-010).
             if s.contains('\0') {
                 return Err(WireError::EmbeddedNulString);
             }
@@ -95,10 +95,10 @@ pub fn encode_value(
 }
 
 // ---------------------------------------------------------------------------
-// 解码
+// Decode
 // ---------------------------------------------------------------------------
 
-/// 按布局解码值(ARRAY 流尽早停:剩余耗尽即截断返回部分,datatype.cpp:1876-1884)。
+/// Decode a value by layout (ARRAY streams stop early: once the remainder is exhausted a truncated partial is returned, datatype.cpp:1876-1884).
 pub fn decode_value(layout: &WireLayout, cur: &mut WireCursor) -> Result<WireValue, WireError> {
     Ok(match layout {
         WireLayout::U8 => WireValue::U8(cur.read_u8()?),
@@ -141,7 +141,7 @@ pub fn decode_value(layout: &WireLayout, cur: &mut WireCursor) -> Result<WireVal
             let mut items = Vec::with_capacity(size.min(64) as usize);
             for _ in 0..size {
                 if cur.remaining() == 0 {
-                    break; // 流尽早停,部分数组 OK(datatype.cpp:1876-1884)
+                    break; // Stop early, partial arrays OK (datatype.cpp:1876-1884)
                 }
                 items.push(decode_value(elem, cur)?);
             }
@@ -158,7 +158,7 @@ pub fn decode_value(layout: &WireLayout, cur: &mut WireCursor) -> Result<WireVal
 }
 
 // ---------------------------------------------------------------------------
-// 描述(错误用)
+// Description (for errors)
 // ---------------------------------------------------------------------------
 
 fn layout_kind(l: &WireLayout) -> &'static str {

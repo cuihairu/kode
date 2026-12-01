@@ -1,16 +1,21 @@
 /**
- * KFLOW 回放实例级流转面板(FLOW-028 的 vscode 控制器,薄壳):导入 trace
- * 会话 JSON → 串联面(buildTraceCorrelations)→ 回放模型(buildTraceReplayModel)
- * → 零脚本静态页(renderTraceReplayHtml)入 webview。
+ * KFLOW replay instance-level flow panel (FLOW-028, the vscode controller,
+ * a thin shell): import the trace session JSON -> correlation side
+ * (buildTraceCorrelations) -> replay model (buildTraceReplayModel) -> a
+ * zero-script static page (renderTraceReplayHtml) into a webview.
  *
- * 口径:
- *   - 入口=文件打开对话框选 trace 会话 .json(RawMonitoringSession 形,
- *     FLOW-024/025 采集产物同形);取消=不开面板;
- *   - 数据面全在纯核(backend/traceImport/traceCorrelation/traceReplayModel/
- *     traceReplayHtml),本文件只管 vscode 生命周期;
- *   - 零脚本硬纪律:enableScripts=false——回放页无跳转桥,展示即全量
- *     (候选解释/缺失标记都是静态文本,无交互语义可丢);
- *   - 失败诚实:导入/串联/装配抛错 → showErrorMessage 原样报,不开空面板。
+ * Rules:
+ *   - Entry = a file-open dialog picking the trace session .json (the
+ *     RawMonitoringSession shape, same as the FLOW-024/025 capture output);
+ *     cancel = no panel;
+ *   - The data side lives entirely in the pure core (backend/traceImport/
+ *     traceCorrelation/traceReplayModel/traceReplayHtml); this file only
+ *     manages the vscode lifecycle;
+ *   - Zero-script hard rule: enableScripts=false — the replay page has no
+ *     jump bridge, what is shown is everything (candidate explanations and
+ *     missing markers are static text, no interactive semantics to lose);
+ *   - Honest failures: import/correlation/assembly throws -> showErrorMessage
+ *     reports it verbatim, no empty panel is opened.
  */
 
 import * as vscode from 'vscode';
@@ -21,11 +26,11 @@ import { buildTraceReplayModel } from './backend/traceReplayModel';
 import { renderTraceReplayHtml } from './backend/traceReplayHtml';
 
 export interface TraceReplayPanelDeps {
-  /** 注入口:默认 vscode.window.showOpenDialog */
+  /** Injection point: defaults to vscode.window.showOpenDialog */
   showOpenDialog?: typeof vscode.window.showOpenDialog;
-  /** 注入口:默认 vscode.workspace.fs.readFile */
+  /** Injection point: defaults to vscode.workspace.fs.readFile */
   readFile?: (uri: vscode.Uri) => Thenable<Uint8Array>;
-  /** 注入口:默认 vscode.window.createWebviewPanel */
+  /** Injection point: defaults to vscode.window.createWebviewPanel */
   createWebviewPanel?: typeof vscode.window.createWebviewPanel;
 }
 

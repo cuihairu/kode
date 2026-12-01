@@ -1,32 +1,37 @@
 /**
- * Core 轨道切换写回(2026-11-24 用户令「core 的位置如果降级了就展示降级」+
- * 点击灯切换):把 `kbengine.core.backend` 写回配置面(不是内存开关),既有
- * onDidChangeConfiguration → gate.setConfig 链即时重装配轨道,不必重载窗口。
+ * Core track switch write-back (user order 2026-11-24 "show the downgrade if
+ * the core's position was downgraded" + click the light to switch): write
+ * `kbengine.core.backend` back to the configuration side (not an in-memory
+ * switch); the existing onDidChangeConfiguration -> gate.setConfig chain
+ * re-assembles the track at once, no window reload needed.
  *
- * 读写口径与 readHotReloadEnabled/writeHotReloadEnabled 同源:段内嵌套读、
- * 作用域按「有工作区文件夹写工作区级,否则用户级」选(单文件夹工作区按
- * workspaceFile 选会误写用户级,被工作区覆盖压住后开关看着成功实际没生效)。
+ * Read/write rule shared with readHotReloadEnabled/writeHotReloadEnabled:
+ * nested read inside the section, scope chosen by "with a workspace folder
+ * write the workspace level, otherwise the user level" (in a single-folder
+ * workspace, selecting by workspaceFile would write the user level by
+ * mistake; once shadowed by the workspace override the switch looks
+ * successful but has no effect).
  */
 
 import * as vscode from 'vscode';
 
-/** 配置键(相对 kbengine 段) */
+/** Config key (relative to the kbengine section) */
 export const CORE_BACKEND_SETTING = 'core.backend';
 
 export type CoreBackendMode = 'ts' | 'rust' | 'shadow';
 
-/** 合法轨道值(package.json 声明的 enum;缺省 rust) */
+/** Legal track values (the enum declared in package.json; default rust) */
 export const CORE_BACKEND_MODES: readonly CoreBackendMode[] = ['ts', 'rust', 'shadow'];
 
 export const CORE_BACKEND_DEFAULT_MODE: CoreBackendMode = 'rust';
 
-/** 读回当前轨道:raw 是配置原文(可能非法),effective 是实际生效值 */
+/** Read back the current track: raw is the config text (possibly illegal), effective is what actually applies */
 export interface CoreBackendRead {
   raw: string;
   effective: CoreBackendMode;
 }
 
-/** 读当前配置值并归一到合法轨道(非法值诚实归缺省,与 gate 同判据) */
+/** Read the current config value and normalize it to a legal track (an illegal value honestly falls back to the default, same criterion as the gate) */
 export function readCoreBackendMode(): CoreBackendRead {
   const raw =
     vscode.workspace
@@ -39,7 +44,7 @@ export function readCoreBackendMode(): CoreBackendRead {
 }
 
 /**
- * 写回轨道并核对生效值:被别的作用域覆盖压住时不谎报成功,如实抛错由调用方上报。
+ * Write the track back and verify the effective value: when shadowed by another scope, do not report a fake success — throw honestly and let the caller report it.
  */
 export async function writeCoreBackendMode(mode: CoreBackendMode): Promise<void> {
   if (!(CORE_BACKEND_MODES as readonly string[]).includes(mode)) {

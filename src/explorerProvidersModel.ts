@@ -143,8 +143,8 @@ export function parseDefinitionStructure(content: string): DefinitionStats {
   };
 }
 
-/** TreeItem.iconPath 自定义图标形态(vscode 命名空间无 IconPath 导出类型,按
- * 官方属性形状取并集;本批只用 Uri 面) */
+/** TreeItem.iconPath custom icon shape (the vscode namespace exports no IconPath type; the union is taken
+ * by the official property shape; this batch only uses the Uri side) */
 export type TreeIconPathOverride = vscode.Uri | { light: vscode.Uri; dark: vscode.Uri };
 
 export class ExplorerGroupItem extends vscode.TreeItem {
@@ -152,7 +152,7 @@ export class ExplorerGroupItem extends vscode.TreeItem {
     public readonly label: string,
     public readonly category: DefinitionCategory,
     count: number,
-    /** 目录着色批(FOLDER-COLOR-001)分组图标覆盖;未提供=默认 ThemeIcon */
+    /** Group icon override of the folder colouring batch (FOLDER-COLOR-001); not provided = default ThemeIcon */
     iconPathOverride?: TreeIconPathOverride
   ) {
     super(label, vscode.TreeItemCollapsibleState.Expanded);
@@ -183,10 +183,10 @@ export class DefinitionSectionItem extends vscode.TreeItem {
     public readonly section: DefinitionSectionDescriptor
   ) {
     super(section.label, vscode.TreeItemCollapsibleState.Collapsed);
-    // 不可达(批72 定性):所有 DefinitionSectionDescriptor 构造点均显式提供
-// items 数组(或 groups),从不两者皆空。故 section.items?.length 恒为数字,
-// 末级 `?? 0` 兜底右臂无触发路径。真臂行为由既有
-// explorerProvidersBranches.test.ts 描述行渲染用例锁定。
+    // Unreachable (batch 72 verdict): every DefinitionSectionDescriptor construction site explicitly provides
+// an items array (or groups), never both empty. So section.items?.length is always a number and
+// the right arm of the final `?? 0` fallback has no trigger path. The real-arm behaviour is locked by the
+// description-row rendering case of the existing explorerProvidersBranches.test.ts.
 /* istanbul ignore start */
     this.description = String(section.groups?.length ?? section.items?.length ?? 0);
 /* istanbul ignore stop */

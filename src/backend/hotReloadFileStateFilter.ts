@@ -1,8 +1,10 @@
 /**
- * 按状态过滤命令(IDE-HOT-100 §3.4):「看哪些改了还没重载」= DIRTY ∪ SENT
- * 的过滤视图。遍历已知键(台账有记录 ∪ 会话基线册 ∪ 被拦集),逐键经
- * filesByState 只筛注意力集,报告落「KBEngine 热更新」通道。FAILED/
- * RESTART_REQUIRED 各有专项面,不混进这个过滤。
+ * Filter-by-state command (IDE-HOT-100 §3.4): "see what changed but is not
+ * reloaded yet" = a filtered view of DIRTY ∪ SENT. Walks the known keys
+ * (ledger records ∪ session baseline register ∪ blocked set), filters each
+ * key to the attention set through filesByState, and reports to the
+ * "KBEngine hot reload" channel. FAILED / RESTART_REQUIRED each have their
+ * own dedicated side and are not mixed into this filter.
  */
 
 import type { HotReloadTargetStateStore } from './hotReloadTargetState';
@@ -13,7 +15,7 @@ import {
 } from './hotReloadFileState';
 import { formatHotReloadTime } from '../hotReloadStatus';
 
-/** 注意力报告渲染:头部计数 + 逐文件 状态/基线前 12 位/明细;空=如实无 */
+/** Attention report rendering: header counts + per file state / first 12 chars of the baseline / details; empty = honestly none */
 export function renderHotReloadAttentionReport(views: HotReloadFileStateView[]): string {
   if (views.length === 0) {
     return '无「已修改未重载/已发送待回执」文件(全部已生效或未跟踪)';
@@ -36,7 +38,7 @@ export function renderHotReloadAttentionReport(views: HotReloadFileStateView[]):
   return lines.join('\n');
 }
 
-/** 展示面注入:落日志块 + 打开通道;测试用假体同形 */
+/** Display side injection: log block + open channel; tests use a fake of the same shape */
 export interface HotReloadFileStateFilterView {
   logBlock(text: string): void;
   show(): void;
@@ -45,11 +47,11 @@ export interface HotReloadFileStateFilterView {
 export interface HotReloadFileStateFilterDeps {
   readonly stateMachine: HotReloadFileStateMachine;
   readonly ledger: HotReloadTargetStateStore;
-  /** 文件当前内容读取(读不到=undefined) */
+  /** Read the current content of a file (unreadable = undefined) */
   readFileContent(file: string): string | undefined | Promise<string | undefined>;
 }
 
-/** 命令体:遍历已知键筛注意力集,报告落通道;无已知键如实无待处理 */
+/** Command body: walk the known keys, filter the attention set, report to the channel; no known keys = honestly nothing pending */
 export async function runHotReloadFileStateFilterCommand(
   deps: HotReloadFileStateFilterDeps,
   view: HotReloadFileStateFilterView
@@ -69,7 +71,7 @@ export async function runHotReloadFileStateFilterCommand(
   view.show();
 }
 
-/** 单文件状态明细渲染:逐目标一行(跨目标同文件各自状态,不合并);无目标如实无 */
+/** Per-file state detail rendering: one line per target (the same file across targets keeps its own state, not merged); no target = honestly none */
 export function renderHotReloadFileStateDetail(file: string, views: HotReloadFileStateView[]): string {
   if (views.length === 0) {
     return `文件无热更状态(无目标关联): ${file}`;
@@ -95,7 +97,7 @@ export function renderHotReloadFileStateDetail(file: string, views: HotReloadFil
   return lines.join('\n');
 }
 
-/** 状态点点击:落单文件跨目标状态明细;文件不在工作区根/无目标如实说明 */
+/** Status lens click: writes the cross-target state detail of one file; file outside the workspace root / no target = honest explanation */
 export async function runShowHotReloadFileStateCommand(
   deps: HotReloadFileStateFilterDeps & {
     resolveRootId(file: string): string | null;

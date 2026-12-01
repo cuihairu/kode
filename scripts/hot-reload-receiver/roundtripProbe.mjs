@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * IDE-AUD-007 证据探针:拉起参考接收端(referenceReceiver.mjs)做真实回环
- * 联调,把「请求、响应与所应用 digest」的原始样本落盘——协议证据不再只是
- * 模拟 JSON 字符串喂解析器。解析/升格行为本身由
- * tests/hotReloadReceiverRoundtrip.test.ts 钉住;本脚本负责采集 wire 样本。
+ * IDE-AUD-007 evidence probe: starts the reference receiver
+ * (referenceReceiver.mjs) for a real loopback integration run and writes the
+ * raw samples of "request, response and applied digest" to disk — protocol
+ * evidence is no longer just simulated JSON strings fed to the parser. The
+ * parse/promotion behaviour itself is pinned by
+ * tests/hotReloadReceiverRoundtrip.test.ts; this script collects wire samples.
  *
- * 用法: node scripts/hot-reload-receiver/roundtripProbe.mjs [输出文件]
- * 输出: 逐场景 raw request line+body、raw response status+body、digest 对照。
+ * Usage: node scripts/hot-reload-receiver/roundtripProbe.mjs [output file]
+ * Output: per scenario raw request line+body, raw response status+body, digest comparison.
  */
 
 import { spawn, execFileSync } from 'child_process';
@@ -77,16 +79,16 @@ const scenarioRun = async (mode, scenario, content, label) => {
   try {
     const probe = await httpRequest(receiver.port, 'GET', '/probe');
     log(`GET /probe -> HTTP ${probe.status} "${probe.body}"(连通性探测面)`);
-    // F3 七轮:发送侧校验——sender 只发接收端暂存根(--root)内路径。根外
-    // 路径接收端已按整批拒绝(七轮:根内外命名空间碰撞消除),发送侧先行
-    // 拦截,正常发送不产生拒绝回执。
+    // F3 round 7: sender-side check — the sender only sends paths inside the receiver's staging root (--root). Paths
+    // outside the root are already rejected by the receiver as a whole batch (round 7: the inside/outside namespace collision is gone); the
+    // sender side intercepts first, so a normal send produces no rejection receipt.
     const pyFile = path.join(root, 'Avatar.py');
     const relative = path.relative(root, pyFile);
     if (relative === '' || relative.startsWith(`..${path.sep}`) || relative === '..' || path.isAbsolute(relative)) {
       throw new Error(`发送侧校验失败:所发文件不在接收端暂存根内 ${pyFile} ∉ ${root}(F3 七轮:sender 只发 root 内路径)`);
     }
     writeFileSync(pyFile, content, 'utf8');
-    // F3 三轮:请求报文带 sender_digests(发送方冻结 digest 随报文下发)
+    // F3 round 3: the request message carries sender_digests (the sender's frozen digests travel with the message)
     const body = JSON.stringify({
       files: [pyFile],
       sender_digests: { [pyFile]: sha256Hex(content) }
@@ -126,8 +128,8 @@ const main = async () => {
   log('      该契约的真实服务端与真实 wire 样本。解析/升格行为由 tests/hotReloadReceiverRoundtrip.test.ts 钉住。');
 
   const content = 'class Avatar:\n    HP_BASE = 100\n';
-  // F3 七轮:所发文件由 scenarioRun 写进各自接收端暂存根(--root)内——
-  // 发送侧只发根内路径,不再用独立的暂存外工作目录。
+  // F3 round 7: the files sent are written by scenarioRun into each receiver's staging root (--root) —
+  // the sender only sends in-root paths and no longer uses a separate staging-external working directory.
 
   const gitRev = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: path.join(here, '..', '..') }).toString().trim();
   log(`基线: feat/kode-rev @ ${gitRev}`);

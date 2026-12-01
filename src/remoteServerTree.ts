@@ -1,7 +1,9 @@
 /**
- * 远程服务器管理视图(IDE-PDBG-004):列 ~/.ssh/config 主机 + 手动添加项,
- * 「本地」恒为第一项且默认选中——debug 与 py-spy 按所选主机分派(远程 =
- * ssh 前缀跑命令 / 隧道转发)。选择落 workspaceState,视图即时刷新。
+ * Remote server management view (IDE-PDBG-004): lists ~/.ssh/config hosts +
+ * manually added entries; "local" is always the first entry and selected by
+ * default — debug and py-spy dispatch by the selected host (remote = run the
+ * command with an ssh prefix / tunnel forwarding). The selection lands in
+ * workspaceState, the view refreshes at once.
  */
 
 import * as vscode from 'vscode';
@@ -12,7 +14,7 @@ import type { SshHostsSnapshot } from './backend/remoteConnection';
 export const REMOTE_SERVERS_MANUAL_KEY = 'kbengine.remoteServers.manual.v1';
 export const REMOTE_SERVERS_SELECTED_KEY = 'kbengine.remoteServers.selected.v1';
 
-/** 本地节点 id(= 默认选择) */
+/** Local node id (= the default selection) */
 export const LOCAL_SERVER_ID = 'local';
 
 export type RemoteServerKind = 'local' | 'ssh-config' | 'manual';
@@ -20,15 +22,16 @@ export type RemoteServerKind = 'local' | 'ssh-config' | 'manual';
 export interface RemoteServerNode {
   id: string;
   kind: RemoteServerKind;
-  /** ssh-config 项的完整参数(跳板/端口/用户);手动项只有裸主机 */
+  /** Full parameters of an ssh-config entry (jump host/port/user); manual entries have only the bare host */
   entry?: SshHostEntry;
   selected: boolean;
 }
 
 /**
- * 组树:本地恒第一(默认),ssh/config 项按别名序,手动项随后;选中项
- * 标 ✓。手动项与 config 项同名时手动项不重复列(config 里的优先,删手
- * 动项不误删 config 事实)。
+ * Build the tree: local always first (default), ssh/config entries in alias
+ * order, manual entries after; the selected entry is marked ✓. A manual entry
+ * with the same name as a config entry is not listed twice (the config one
+ * wins, so deleting the manual entry never deletes a config fact).
  */
 export function buildRemoteServerNodes(
   snapshot: Pick<SshHostsSnapshot, 'hosts'>,
@@ -45,7 +48,7 @@ export function buildRemoteServerNodes(
   }
   for (const host of manualHosts) {
     if (configIds.has(host)) {
-      continue; // config 已列:手动项不重复
+      continue; // Already listed from config: manual entry not repeated
     }
     nodes.push({ id: host, kind: 'manual', entry: { host }, selected: selected === host });
   }

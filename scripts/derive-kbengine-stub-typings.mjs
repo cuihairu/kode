@@ -1,8 +1,8 @@
-// KBEngine stub typings derivation (批 ③,用户令 2026-11-11):
-// cuihairu/kbengine typings(钉点 commit)-> kode 顶层 typings/ 模板。
+// KBEngine stub typings derivation (batch 3, user order 2026-11-11):
+// cuihairu/kbengine typings (pinned commit) -> kode top-level typings/ template.
 // Static template derivation: fork typings -> kode top-level typings/.
 //
-// Shipped shape / 最终形态 (lib/process-stubs.py refines the split inputs):
+// Shipped shape / final shape (lib/process-stubs.py refines the split inputs):
 //   typings/{base,cell,bots,...}/KBEngine/__init__.pyi
 //   typings/<role>/KBEngine/<Class>.pyi — one class per file
 //   typings/shared/_kbengine_shared/ — one implementation of shared classes
@@ -10,7 +10,7 @@
 //   typings/process-api.json — shared TS / Rust process symbol catalog
 //
 // Run: node scripts/derive-kbengine-stub-typings.mjs --typings ../kbengine/typings --out typings [--pin 28d2117]
-// 产物入库;fork typings 演进后重跑 / emitted files are committed; rerun after
+// Output is committed; rerun after the fork typings evolve / emitted files are committed; rerun after
 // the fork typings evolve.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -34,7 +34,7 @@ if (!existsSync(join(typingsDir, '_KBEngine_common.pyi'))) {
   console.error(`[derive] no _KBEngine_common.pyi under ${typingsDir}`);
   process.exit(1);
 }
-// 钉点=最后一笔动过 typings/ 的提交(不是仓库 HEAD;仓库 HEAD 会随无关提交漂移)
+// Pin = the last commit that touched typings/ (not the repo HEAD; the repo HEAD drifts with unrelated commits)
 // pin = last commit touching typings/, not the repo HEAD.
 const typingsHead = (dir) =>
   execSync('git log -1 --format=%h -- .', { cwd: dir, encoding: 'utf8' }).trim();
@@ -202,7 +202,7 @@ const emitClassFile = (className) => {
       );
     }
   }
-  // 内部属性 markers (user directive 2026-11-11): Proxy injected account attrs.
+  // Internal attribute markers (user directive 2026-11-11): Proxy injected account attrs.
   if (className === 'Proxy') {
     const head = body.findIndex(line => /^class Proxy\(/.test(line));
     if (head >= 0) {

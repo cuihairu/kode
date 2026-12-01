@@ -1,14 +1,16 @@
 /**
- * KODE webview 统一设计系统(KODE MONITOR DESIGN SYSTEM v1)。
+ * KODE webview unified design system (KODE MONITOR DESIGN SYSTEM v1).
  *
- * 用户已批准的重设计原型(kode-webviews-redesign.html)把 8 个面板的视觉
- * 收敛为单一 token 来源:VS Code Dark+ 原生语境、唯一四档状态色板
- * (替代旧 Material/Bootstrap 两族混用)、工作台蓝唯一强调色、5 档字阶、
- * 4 基准间距。所有 webview 面板的 <style> 必须以 WEBVIEW_THEME_CSS 为底,
- * 非.CSS 场景(Chart.js/mermaid/内联 style)用 statusColor/statusVar 取色。
+ * The user-approved redesign prototype (kode-webviews-redesign.html) converged
+ * the visuals of 8 panels into a single token source: the native VS Code
+ * Dark+ context, the only four-level status palette (replacing the old
+ * Material/Bootstrap mix), workbench blue as the only accent, a 5-step type
+ * scale, 4 base spacing steps. The <style> of every webview panel must be
+ * based on WEBVIEW_THEME_CSS; non-CSS scenes (Chart.js/mermaid/inline style)
+ * take colours through statusColor/statusVar.
  */
 
-/** 四档语义状态 + neutral(诊断 §四:唯一状态色板,全 8 面板共用) */
+/** Four semantic levels + neutral (diagnosis §4: the only status palette, shared by all 8 panels) */
 export type KodeStatusLevel = 'ok' | 'warn' | 'err' | 'info' | 'neutral';
 
 export const KODE_STATUS_COLORS: Record<KodeStatusLevel, string> = {
@@ -19,20 +21,22 @@ export const KODE_STATUS_COLORS: Record<KodeStatusLevel, string> = {
   neutral: '#808080'
 };
 
-/** CSS 自定义属性引用(面板样式表内使用) */
+/** CSS custom property references (used inside panel style sheets) */
 export function statusVar(level: KodeStatusLevel): string {
   return `var(--kode-${level})`;
 }
 
-/** 原始色值(Chart.js 边框色、mermaid classDef 等非 CSS-var 场景) */
+/** Raw colour values (Chart.js border colours, mermaid classDef and other non-CSS-var scenes) */
 export function statusColor(level: KodeStatusLevel): string {
   return KODE_STATUS_COLORS[level];
 }
 
 /**
- * 共享主题:token 块(:root)+ 面板壳/组件类。token 名统一 --kode-* 前缀,
- * 值钉死为原型批准的 VS Code Dark+ 色值(单点真相;面板局部样式只引用
- * var(--kode-*) 与 .kode-* 组件类,不再自带色值)。
+ * Shared theme: token block (:root) + panel shell/component classes. Token
+ * names use the unified --kode-* prefix, values are pinned to the
+ * prototype-approved VS Code Dark+ colours (single point of truth; panel-local
+ * styles only reference var(--kode-*) and .kode-* component classes and carry
+ * no colours of their own).
  */
 export const WEBVIEW_THEME_CSS = `
 :root {

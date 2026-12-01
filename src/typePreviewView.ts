@@ -1,9 +1,11 @@
 /**
- * RUST-167 类型预览视图适配层:纯核 typePreviewModel 的 TreeView 外衣。
- * 数据不缓存——每次 getChildren 经 deps.getModel 现算(导出/注册表变动后
- * 视图自然跟上,不挂任何事件链);跳转走内部命令,行号 1 起→编辑器 0 基。
- * 受限宿主(fake-vscode 无 createTreeView)退化为 registerTreeDataProvider
- * (与 hotReloadHistoryView 同口径)。
+ * RUST-167 type preview view adapter layer: the TreeView shell around the
+ * pure-core typePreviewModel. Data is not cached — every getChildren computes
+ * fresh through deps.getModel (the view follows export/registry changes
+ * naturally, no event chain attached); jumps go through internal commands,
+ * line numbers 1-based -> editor 0-based. A restricted host (fake-vscode has
+ * no createTreeView) degrades to registerTreeDataProvider (same rule as
+ * hotReloadHistoryView).
  */
 
 import * as vscode from 'vscode';
@@ -18,12 +20,12 @@ export const TYPE_PREVIEW_JUMP_COMMAND = 'kbengine.typePreview.jump';
 export const TYPE_PREVIEW_REFRESH_COMMAND = 'kbengine.typePreview.refresh';
 
 export interface TypePreviewViewDeps {
-  /** 生产传 vscode.window.registerTreeDataProvider;测试注入记录替身 */
+  /** Production passes vscode.window.registerTreeDataProvider; tests inject a recording stand-in */
   registerTreeDataProvider: (viewId: string, provider: vscode.TreeDataProvider<TypePreviewNode>) => unknown;
   registerCommand: (id: string, callback: (...args: never[]) => unknown) => unknown;
-  /** 来源跳转执行面:生产=openTextDocument+showTextDocument(reveal 行);测试注入记录替身 */
+  /** Source jump execution side: production = openTextDocument+showTextDocument (reveal the line); tests inject a recording stand-in */
   openSource: (jump: TypePreviewJump) => void | Promise<void>;
-  /** 模型供给面(现算):装配层从 managers/自定义类型注册表现场构造 */
+  /** Model supply side (computed fresh): the wiring layer builds it from the managers / custom type registry on the spot */
   getModel: () => TypePreviewModel;
 }
 
@@ -87,7 +89,7 @@ export function registerTypePreviewView(deps: TypePreviewViewDeps): TypePreviewV
   };
 }
 
-/** 装配层默认跳转执行面:打开真实源文件并 reveal 到 1 基行(编辑器 0 基) */
+/** Default jump execution side of the wiring layer: open the real source file and reveal the 1-based line (editor 0-based) */
 export async function openTypePreviewSource(jump: TypePreviewJump): Promise<void> {
   const document = await vscode.workspace.openTextDocument(vscode.Uri.file(jump.uri));
   const editor = await vscode.window.showTextDocument(document);
@@ -98,6 +100,6 @@ export async function openTypePreviewSource(jump: TypePreviewJump): Promise<void
   );
 }
 
-/** 纯核再出口:装配层(buildTypePreviewInputFromManagers)与测试共用一个进口 */
+/** Pure-core re-export: the wiring layer (buildTypePreviewInputFromManagers) and the tests share one entry */
 export { buildTypePreviewModel } from './backend/typePreviewModel';
 export type { TypePreviewModel, TypePreviewNode, TypePreviewInput, TypePreviewCoverage, TypePreviewJump } from './backend/typePreviewModel';

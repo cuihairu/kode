@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// kode2 PR-003:kode-server 二进制构建/打包入口(BUILD-003 配套)。
-// 用法:
-//   node scripts/build-kode-core.mjs            # debug 构建(开发/e2e)
-//   node scripts/build-kode-core.mjs --release  # release 构建(打包用)
-// 输出:二进制绝对路径(供扩展配置 kbengine.coreServerPath 指向)。
+// kode2 PR-003: build/package entry for the kode-server binary (BUILD-003 companion).
+// Usage:
+//   node scripts/build-kode-core.mjs            # debug build (dev/e2e)
+//   node scripts/build-kode-core.mjs --release  # release build (packaging)
+// Output: absolute path of the binary (for the extension setting kbengine.coreServerPath to point at).
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

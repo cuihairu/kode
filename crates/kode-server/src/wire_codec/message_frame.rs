@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// 消息帧(network/bundle.cpp:273-395;common.h:88-92)
+// Message frame (network/bundle.cpp:273-395;common.h:88-92)
 // ---------------------------------------------------------------------------
 
 use super::bytes::{push_le_u16, push_le_u32};
@@ -7,10 +7,10 @@ use super::cursor::WireCursor;
 use super::errors::WireError;
 
 // ---------------------------------------------------------------------------
-// 消息帧(network/bundle.cpp:273-395;common.h:88-92)
+// Message frame (network/bundle.cpp:273-395;common.h:88-92)
 // ---------------------------------------------------------------------------
 
-/// 消息帧:msgid + 变长长度(载荷不含 4 头字节;≥65535→长度=65535+u32 扩展)。
+/// Message frame: msgid + variable-length length (payload excludes the 4 header bytes; >=65535 -> length = 65535 + u32 extension).
 pub fn encode_message_frame(
     msg_id: u16,
     body: &[u8],
@@ -27,7 +27,7 @@ pub fn encode_message_frame(
         return Err(WireError::MessageTooLarge { size: payload });
     }
     if payload >= 65535 {
-        // 长度字段=65535 + 后插 u32 扩展长(bundle.cpp:358-371)。
+        // Length field = 65535 + a u32 extended length inserted after it (bundle.cpp:358-371).
         push_le_u16(out, 65535);
         push_le_u32(out, payload as u32);
     } else {
@@ -37,7 +37,7 @@ pub fn encode_message_frame(
     Ok(())
 }
 
-/// 解码消息帧:定长=读固定 body;变长=读 u16 长度(==65535 则再读 u32 扩展)。
+/// Decode a message frame: fixed length = read the fixed body; variable length = read the u16 length (== 65535, then read the u32 extension too).
 pub fn decode_message_frame(
     cur: &mut WireCursor,
     variable_length: bool,

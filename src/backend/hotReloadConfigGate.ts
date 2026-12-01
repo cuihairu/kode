@@ -1,25 +1,32 @@
 /**
- * 热更配置文件闸(RUST-336 / 旧 HR-WATCH-012 配置检查半面):批内 KBEngine
- * 配置文件在发送前做内容校验——types.xml 值域/一致性复用 RUST-177 引擎
- * 真源结构检查(computeTypesXmlStructureFindings),其余配置 XML(entity_defs
- * 实体定义/kbengine.xml)至少过良构。致命发现即整批拦下,不默认发送半成品
- * 配置(与语法闸「有错误时标 blocked」同语义,闸位在火线路径,与 def 结构
- * 闸 IDE-REV-024 邻位);零发现放行走普通通道(与 def 非结构批同哲学:
- * 证明不了的风险拦,证明得了的放)。
+ * Hot-reload config file gate (RUST-336 / the config-check half of the old
+ * HR-WATCH-012): KBEngine config files in a batch get a content check before
+ * sending — types.xml value domain/consistency reuses the RUST-177 engine
+ * true-source structure check (computeTypesXmlStructureFindings); the other
+ * config XML (entity_defs entity definitions / kbengine.xml) at least gets a
+ * well-formedness check. A fatal finding stops the whole batch; half-finished
+ * config is never sent by default (same semantics as the syntax gate's
+ * "blocked when there are errors"; the gate sits on the live-fire path,
+ * next to the def structure gate IDE-REV-024); zero findings pass through the
+ * normal channel (same philosophy as non-structure def batches: risks that
+ * cannot be proven are stopped, risks that can be proven pass).
  *
- * 保守边界与 def 闸同口径:内容读不到/无读取通道 = 证明不了无风险,如实
- * 拦下并点名原因,不猜;引擎非致命级(别名重定义等 Warning)不拦,与引擎
- * 「打日志但装载继续」的行为一致。纯核零 vscode,读取通道由装配注入。
+ * Conservative boundary, same rule as the def gate: content unreadable / no
+ * read channel = risk cannot be proven absent, so it is honestly stopped with
+ * the reason named, no guessing; engine non-fatal levels (alias redefinition
+ * and other Warnings) are not stopped, matching the engine's "log but keep
+ * loading" behaviour. Pure core, zero vscode; the read channel is injected by
+ * the wiring.
  */
 
 import { parseDefDocument } from './defParser';
 import { computeTypesXmlStructureFindings } from './typesXmlStructureCheck';
 
-/** 所发文件内容读取口(与 HotReloadTargetStateWiring.readFileContent 同形) */
+/** Read port for the content of the files being sent (same shape as HotReloadTargetStateWiring.readFileContent) */
 export type ConfigContentReader = (file: string) => Promise<string | null> | string | null;
 
 export interface ConfigGateVerdict {
-  /** 拦下理由列表(空数组=放行) */
+  /** List of stop reasons (empty array = pass) */
   readonly reasons: readonly string[];
 }
 
@@ -29,10 +36,11 @@ const basename = (file: string): string => {
 };
 
 /**
- * 热更配置文件判定:types.xml(KBEngine 类型表)、entities.xml(实体注册表,
- * RUST-399)、kbengine.xml/kbengine_defaults.xml(引擎全局配置)任意目录,
- * 以及 entity_defs/ 下的实体定义 XML。判定只看路径形状,不猜项目布局之外
- * 的文件。
+ * Hot-reload config file classification: types.xml (the KBEngine type table),
+ * entities.xml (the entity registry, RUST-399), kbengine.xml /
+ * kbengine_defaults.xml (engine global config) in any directory, plus the
+ * entity definition XML under entity_defs/. The classification only looks at
+ * the path shape and never guesses files beyond the project layout.
  */
 export function isHotReloadConfigFile(file: string): boolean {
   const norm = file.replace(/\\/g, '/').toLowerCase();
@@ -49,10 +57,13 @@ export function isHotReloadConfigFile(file: string): boolean {
 }
 
 /**
- * 对一批待发送文件里的配置文件做校验,返回拦下理由(空=放行)。
- * 非配置文件不读不判(纯 Python 批零额外 IO);配置文件逐个:
- * 读不到=保守拦;畸形 XML=良构拦;types.xml 另跑引擎真源结构检查,
- * 只拦 error 级(Warning 与引擎「打日志但继续」同行为,不拦)。
+ * Check the config files in a batch of files about to be sent; returns the
+ * stop reasons (empty = pass). Non-config files are neither read nor judged
+ * (zero extra IO for pure Python batches); config files one by one:
+ * unreadable = conservatively stopped; malformed XML = stopped by
+ * well-formedness; types.xml additionally runs the engine true-source
+ * structure check, stopping only at error level (Warning behaves like the
+ * engine's "log but continue" and is not stopped).
  */
 export async function checkHotReloadConfigFiles(
   files: readonly string[],
@@ -75,8 +86,8 @@ export async function checkHotReloadConfigFiles(
       reasons.push(`${file}: 内容不可读,证明不了无风险(保守拦)`);
       continue;
     }
-    // 良构:畸形 XML 解析器抛异常(defParser 定位失败);空文档(无根元素)
-    // 如实放行,交由 types.xml 面的零发现口径
+    // Well-formedness: a malformed XML makes the parser throw (defParser location fails); an empty document (no root element)
+    // passes honestly and is left to the zero-finding rule of the types.xml side
     try {
       parseDefDocument(content);
     } catch (error) {

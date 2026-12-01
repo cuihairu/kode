@@ -1,28 +1,34 @@
 /**
- * demo 游戏模板装载(DEMO-GAME-006):把 templates/assets 目录(夹具
- * tests/fixtures/kbengine-demo-assets 的游戏子集,Training/Elite 导航测试
- * 资产裁掉,entities.xml 收敛为游戏实体注册表)读成项目创建清单
- * (projectTemplate.ProjectTemplateEntry)。
+ * demo game template loading (DEMO-GAME-006): reads the templates/assets
+ * directory (the game subset of the fixture tests/fixtures/
+ * kbengine-demo-assets, with the Training/Elite navigation test assets cut
+ * and entities.xml converged into the game entity registry) into a project
+ * creation manifest (projectTemplate.ProjectTemplateEntry).
  *
- * 模板住在扩展安装目录(vsce 打包面;.vscodeignore 不排除 templates/),
- * 不在代码里内嵌几十个文件的内容——单一真源是磁盘文件,与夹具的逐字节
- * 对拍契约由 tests/demoGameTemplate.test.ts 锁定(模板文件除
- * scripts/entities.xml 裁剪外必须与夹具同名文件完全一致)。
+ * The template lives in the extension install directory (the vsce packaging
+ * side; .vscodeignore does not exclude templates/), and the contents of
+ * dozens of files are not embedded in code — the single source of truth is
+ * the on-disk file, and the byte-for-byte comparison contract with the
+ * fixture is locked by tests/demoGameTemplate.test.ts (apart from the
+ * scripts/entities.xml cut, template files must be identical to the
+ * same-named fixture files).
  *
- * 清单与最小模板同形:目录条目(父先于子)在前、其下文件跟随,落盘侧
- * 既有路径(directory 条目 mkdir recursive、文件原子写)原样复用;冲突
- * 预检面对目录与文件同样生效(已存在的 scripts/ 目录即冲突,整次拒绝,
- * 不写半套——与最小项目同一语义)。
+ * The manifest has the same shape as the minimal template: directory entries
+ * (parent before child) first, the files under them following; the existing
+ * on-disk paths (directory entries mkdir recursive, files written atomically)
+ * are reused as is; the conflict pre-check side applies to directories and
+ * files alike (an existing scripts/ directory is a conflict, the whole run is
+ * refused, no half-set written — same semantics as the minimal project).
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 import type { ProjectTemplateEntry } from './backend/projectTemplate';
 
-/** 模板在扩展安装目录内的相对根(测试/产品同路径形态) */
+/** Relative root of the template inside the extension install directory (same path shape in tests and production) */
 export const DEMO_GAME_TEMPLATE_RELATIVE_ROOT = 'templates/assets';
 
-/** 装载依赖(注入以便测试;产品面走真实 fs) */
+/** Loading dependencies (injected for tests; production uses the real fs) */
 export interface DemoGameTemplateFs {
   readdirSync(dirPath: string, options: { withFileTypes: true }): readonly fs.Dirent[];
   readFileSync(filePath: string): Buffer;
@@ -34,9 +40,11 @@ const realFs: DemoGameTemplateFs = {
 };
 
 /**
- * 递归走读模板目录 → 清单(相对路径 POSIX 形态;目录条目父先于子,
- * 同级按名排序保证计划与预览顺序确定)。模板根不存在时如实抛错——
- * 命令面把它当创建失败走回收/报错,不静默落半套。
+ * Walk the template directory recursively -> manifest (relative paths in POSIX
+ * form; directory entries parent before child, siblings sorted by name so the
+ * plan and preview order are deterministic). A missing template root throws
+ * honestly — the command side treats it as a creation failure and runs the
+ * rollback/error path, never silently writing half a set.
  */
 export function loadDemoGameTemplateEntries(
   templateRoot: string,
@@ -58,17 +66,17 @@ export function loadDemoGameTemplateEntries(
           content: deps.readFileSync(path.join(dirPath, dirent.name)).toString('utf8')
         });
       }
-      // 符号链接等其他形态不产出:清单只认真实文件/目录,防止模板被链接逃逸
+      // Symlinks and other shapes produce nothing: the manifest only recognizes real files/directories, so the template cannot escape through links
     }
   };
   walk(templateRoot, '');
   return entries;
 }
 
-/** 模板根解析:扩展安装目录 + 相对根(extension.ts 接线用) */
+/** Template root resolution: extension install directory + relative root (for the extension.ts wiring) */
 export function resolveDemoGameTemplateRoot(extensionPath: string): string {
   return path.join(extensionPath, DEMO_GAME_TEMPLATE_RELATIVE_ROOT);
 }
 
-/** 清单类型收窄帮助(计划面接受的条目联合形态) */
+/** Manifest type-narrowing helper (the entry union shape accepted by the plan side) */
 export type DemoGameTemplateEntries = readonly ProjectTemplateEntry[];

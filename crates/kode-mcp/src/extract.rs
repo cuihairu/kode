@@ -1202,7 +1202,7 @@ mod tests {
             .iter()
             .find(|n| n.kind == NodeKind::Section && n.name == "网络")
             .expect("网络 section");
-        // "## 网络" is line 3; section runs to just before "## 数据库" (line 7).
+        // "## Network" is line 3; the section runs to just before "## Database" (line 7) — both headings are Chinese in the fixture.
         assert_eq!(net.location, SourceLocation::Lines { start: 3, end: 6 });
         assert!(net.content.contains("客户端登录流程说明"));
         assert!(
@@ -1911,7 +1911,7 @@ mod tests {
 
     #[test]
     fn tmx_deep_group_nesting_is_capped() {
-        // 34 层 group:depth>32 的组不再展开,底层 layer 不产节点
+        // 34-layer group: groups with depth>32 are no longer expanded, the lower layers produce no nodes
         let mut text = String::from("<map>\n");
         for _ in 0..34 {
             text.push_str("<group>\n");
@@ -1931,7 +1931,7 @@ mod tests {
 
     #[test]
     fn tmx_xml_diagnostics_note_in_map_summary() {
-        // map 未闭合:容错解析记 UnclosedElement 诊断,根仍是 map,注记入摘要
+        // Unclosed map: tolerant parsing records an UnclosedElement diagnostic, the root is still a map, the note goes into the summary
         let text = "<map version=\"1.10\">\n<layer id=\"1\" name=\"x\"/>\n";
         let nodes = tmx_nodes(project(), "res/maps/unclosed.tmx", text).unwrap();
         let map = nodes
@@ -1947,10 +1947,10 @@ mod tests {
 
     #[test]
     fn excel_row_cap_reports_indexed_over_total_honestly() {
-        // 205 条数据行 > 行帽 200:只索引前 200,sheet 摘要如实带
-        // "rows indexed 200/205, capped at 200" 注记,不静默装完整。
-        // (excel 面的 records 不含表头行,total 只数据行——与 csv 面
-        // 表头计入 total 的口径不同,各自如实。)
+        // 205 data rows > the row cap 200: only the first 200 are indexed, the sheet summary honestly carries
+        // the "rows indexed 200/205, capped at 200" note, never silently posing as complete.
+        // (The excel-side records exclude the header row, total counts data rows only — unlike the csv side
+        // where the header counts toward total; each is honest in its own way.)
         let xlsx = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kb/wide_rows.xlsx");
         let nodes = excel_nodes(project(), "tables/wide_rows.xlsx", &xlsx).unwrap();
         let sheet = nodes

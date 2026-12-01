@@ -1,12 +1,12 @@
 import { parentPort } from 'worker_threads';
 import { parseDefDocument, type DefDocument } from './backend/defParser';
 
-// IDE-REV-039:def XML 解析 worker 入口——宿主线程之外解析单文件大 def
-// (vendor fast-xml-parser 整块 opaque 不可内部 yield,≥12k 行实测 95-185ms)。
-// worker 独立 bundle 持有自己的 parsedDocumentCache 实例(module-level,
-// defParser.ts:32),宿主导出缓存不参与;回传的 DefDocument 是纯 plain object
-// 图(parent/document 回引成环),structured clone 支持环与共享引用,内部同一性
-// (node.document === document)克隆后保持。
+// IDE-REV-039: def XML parse worker entry — parse a single large def off the host thread
+// (the vendored fast-xml-parser is one opaque block and cannot yield internally; measured 95-185ms at >=12k lines).
+// The worker's standalone bundle holds its own parsedDocumentCache instance (module-level,
+// defParser.ts:32); the host-side exported cache does not participate; the returned DefDocument is a pure plain-object
+// graph (parent/document back-references form cycles; structured clone supports cycles and shared references, internal identity
+// (node.document === document) survives the clone).
 
 interface ParseRequest {
   id: number;

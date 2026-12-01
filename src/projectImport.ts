@@ -1,10 +1,14 @@
 /**
- * 现有 KBEngine 项目导入(IDE-PRJ-003):选择资产根后按约定链识别
- * entities/defs/scripts/engine 四面,预览识别结果(缺失如实显示未识别),
- * 确认后建立项目 profile(IDE-PRJ-001 的稳定身份存储);Esc 取消零写入。
- * 识别只做存在性探测不改盘;entities/defs/scripts 四面全空(不像
- * KBEngine 资产根)时拒绝导入,宁缺勿猜。约定链与
- * workspaceDiscovery.DISCOVERY_CONVENTIONS 同源,不另立第二套约定。
+ * Existing KBEngine project import (IDE-PRJ-003): after choosing the asset
+ * root, recognize the entities/defs/scripts/engine sides along the
+ * convention chain, preview the recognition result (missing sides honestly
+ * shown as unrecognized), and after confirmation create the project profile
+ * (the stable identity storage of IDE-PRJ-001); Esc cancels with zero
+ * writes. Recognition only probes existence and never changes disk; when
+ * entities/defs/scripts are all empty (unlike a KBEngine asset root) the
+ * import is refused — rather missing than guessed. The convention chain
+ * shares its source with workspaceDiscovery.DISCOVERY_CONVENTIONS, no second
+ * convention set.
  */
 
 import * as fs from 'fs';
@@ -19,7 +23,7 @@ import {
   type InterpreterResolution
 } from './profileInterpreter';
 
-/** 一次导入识别的结果:四面各报准确路径,null=未识别(如实预览) */
+/** Result of one import recognition: each side reports its exact path, null = unrecognized (honest preview) */
 export interface ProjectLayoutIdentification {
   assetsRoot: string;
   entitiesXml: string | null;
@@ -39,9 +43,11 @@ function firstExistingPath(base: string, relatives: readonly string[]): string |
 }
 
 /**
- * 引擎源码根:资产根、父目录、祖父目录下的 kbe 锚点文件——引擎仓通常是
- * 资产根的兄弟(如 <repo>/kbe + <repo>/demo/assets)。锚点文件都在 kbe/
- * 段下,命中即引擎根 = <base>/kbe;全 miss 为 null(纯资产目录常态)。
+ * Engine source root: the kbe anchor files under the asset root, the parent
+ * directory and the grandparent directory — the engine repo is usually a
+ * sibling of the asset root (e.g. <repo>/kbe + <repo>/demo/assets). The
+ * anchor files all sit under the kbe/ segment; a hit means engine root =
+ * <base>/kbe; all miss = null (the normal case of a pure asset directory).
  */
 function identifyEngineRoot(assetsRoot: string): string | null {
   const bases = [assetsRoot, path.dirname(assetsRoot), path.dirname(path.dirname(assetsRoot))];
@@ -57,9 +63,11 @@ function identifyEngineRoot(assetsRoot: string): string | null {
 }
 
 /**
- * 从所选资产根识别四面:entities.xml/entity_defs 走约定链;scripts 取
- * entities.xml 所在目录(entities.xml 在根上时 scripts 即根本身,未命中
- * entities.xml 时回落 <root>/scripts 存在性);engine 走兄弟仓锚点。
+ * Recognize the four sides from the chosen asset root: entities.xml/
+ * entity_defs follow the convention chain; scripts takes the directory of
+ * entities.xml (when entities.xml is at the root, scripts is the root
+ * itself; when entities.xml is not hit, fall back to the existence of
+ * <root>/scripts); engine goes through the sibling-repo anchors.
  */
 export function identifyProjectLayout(assetsRoot: string): ProjectLayoutIdentification {
   const entitiesXml = firstExistingPath(assetsRoot, DISCOVERY_CONVENTIONS.entitiesXml);
@@ -74,7 +82,7 @@ export function identifyProjectLayout(assetsRoot: string): ProjectLayoutIdentifi
   };
 }
 
-/** 预览项:四面各一行,description 为准确路径或未识别 */
+/** Preview item: one row per side, description is the exact path or unrecognized */
 export interface ImportPreviewItem {
   label: string;
   description: string;
@@ -94,10 +102,13 @@ export function buildImportPreviewItems(identification: ProjectLayoutIdentificat
 }
 
 /**
- * 导入命令体:选资产根 → 识别四面 → 预览确认 → 建立项目 profile
- * (含 Python 解释器解析与来源记录,IDE-PRJ-004:设置优先→PATH→缺失)。
- * 任一步取消(Esc/关闭对话框)即零写入;四面全空直接拒绝不出预览。
- * deps.resolveInterpreter 为测试注入面,产品面走真实解析链。
+ * Import command body: choose the asset root -> recognize the four sides ->
+ * preview and confirm -> create the project profile (including the Python
+ * interpreter resolution and source record, IDE-PRJ-004: settings first ->
+ * PATH -> missing). Cancelling any step (Esc / closing the dialog) means zero
+ * writes; all four sides empty refuses directly without a preview.
+ * deps.resolveInterpreter is the test injection side; production goes through
+ * the real resolution chain.
  */
 export async function importExistingProject(
   context: {
@@ -126,7 +137,7 @@ export async function importExistingProject(
     return;
   }
 
-  // 010d 同约定:确认项标签与比较共用同一调用期 l10n 值,两种语言判定都不漂
+  // Same convention as 010d: the confirmation item label and the comparison share the same call-time l10n value, so the judgement does not drift in either language
   const importLabel = l10nText('Import');
   const picked = await vscode.window.showQuickPick(
     [
