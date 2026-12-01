@@ -78,6 +78,8 @@ pub enum DiagCode {
     SkippedGarbage,
     /// Cycle in the inheritance/alias chain (semantic layer).
     InheritanceCycle,
+    /// Element (or property-container) nesting past the depth cap; the over-deep part was skipped.
+    NestingTooDeep,
 }
 
 impl DiagCode {
@@ -97,6 +99,7 @@ impl DiagCode {
             DiagCode::UnexpectedLt => "kp-unexpected-lt",
             DiagCode::SkippedGarbage => "kp-skipped-garbage",
             DiagCode::InheritanceCycle => "kp-inheritance-cycle",
+            DiagCode::NestingTooDeep => "kp-nesting-too-deep",
         }
     }
 }

@@ -197,7 +197,7 @@ fn layout_collect_types_directive_variants() {
 </root>
 "#;
     let raw = collect_raw_types(xml, None);
-    let map = resolve_alias_map(&raw);
+    let map = resolve_alias_map(&raw).expect("alias table within budget");
 
     assert_eq!(map["ITEM_ID"], WireType::UInt16);
     assert_eq!(map["VIA_ATTR"], WireType::UInt32);
@@ -272,7 +272,7 @@ fn layout_alias_xml_all_target_paths() {
 </root>
 "#;
     let raw = collect_raw_types(types, Some(alias));
-    let map = resolve_alias_map(&raw);
+    let map = resolve_alias_map(&raw).expect("alias table within budget");
     assert_eq!(map["ALIAS_TYPE"], WireType::UInt32);
     // Type empty → fall back to the **name** of the first non-Type child element (UINT16 is the reference)
     assert_eq!(map["ALIAS_EMPTY_TYPE"], WireType::UInt16);
@@ -286,10 +286,10 @@ fn layout_alias_xml_all_target_paths() {
 
     // No root (an empty string) → no panic, an empty table
     let raw = collect_raw_types("", Some(""));
-    assert!(resolve_alias_map(&raw).is_empty());
+    assert!(resolve_alias_map(&raw).expect("alias table").is_empty());
     // The root missing text → no panic
     let raw = collect_raw_types("\u{0}not xml", None);
-    assert!(resolve_alias_map(&raw).is_empty());
+    assert!(resolve_alias_map(&raw).expect("alias table").is_empty());
 }
 
 #[test]
@@ -297,7 +297,7 @@ fn layout_resolve_ref_paths_and_cycle() {
     // A cycle: A → B → A; the depth limit → renamed "alias cycle"
     let xml = "<root><A> B </A><B> A </B></root>";
     let raw = collect_raw_types(xml, None);
-    let map = resolve_alias_map(&raw);
+    let map = resolve_alias_map(&raw).expect("alias table within budget");
     match &map["A"] {
         WireType::Unresolved(msg) => assert!(msg.contains("alias cycle"), "{msg}"),
         other => panic!("expected Unresolved cycle, got {other:?}"),
@@ -338,7 +338,7 @@ fn layout_fixed_dict_field_missing_type_is_unresolved() {
 </root>
 "#;
     let raw = collect_raw_types(xml, None);
-    let map = resolve_alias_map(&raw);
+    let map = resolve_alias_map(&raw).expect("alias table within budget");
     match &map["FD"] {
         WireType::FixedDict { fields, .. } => {
             assert_eq!(fields.len(), 2);
@@ -407,7 +407,9 @@ fn layout_entity_wire_info_merges_parent_interface_own() {
             _ => return None,
         }))
     };
-    let info = entity_wire_info("Avatar", &mut load, &raw).expect("Avatar wire info");
+    let info = entity_wire_info("Avatar", &mut load, &raw)
+        .expect("within budget")
+        .expect("Avatar wire info");
     assert_eq!(info.name, "Avatar");
     assert_eq!(info.parent.as_deref(), Some("Base"));
     assert_eq!(info.interfaces, vec!["ROLE".to_string()]);
@@ -440,7 +442,9 @@ fn layout_entity_wire_info_merges_parent_interface_own() {
 
     // A missing .def → None (the caller books it under missing_entities)
     let mut load_none = |_: &str| -> Option<kode_parser::model::DefFile> { None };
-    assert!(entity_wire_info("Ghost", &mut load_none, &raw).is_none());
+    assert!(entity_wire_info("Ghost", &mut load_none, &raw)
+        .expect("within budget")
+        .is_none());
     // The own .def exists but the parent is missing → still returns the own part
     let mut load_partial = |name: &str| -> Option<kode_parser::model::DefFile> {
         if name == "Avatar" {
@@ -449,7 +453,9 @@ fn layout_entity_wire_info_merges_parent_interface_own() {
             None
         }
     };
-    let info = entity_wire_info("Avatar", &mut load_partial, &raw).expect("partial");
+    let info = entity_wire_info("Avatar", &mut load_partial, &raw)
+        .expect("within budget")
+        .expect("partial");
     assert_eq!(info.properties.len(), 2);
 }
 
@@ -464,7 +470,9 @@ fn layout_entity_property_without_type_is_unresolved() {
 "#;
     let raw = collect_raw_types("<root></root>", None);
     let mut load = |_: &str| Some(kode_parser::model::parse_def(def));
-    let info = entity_wire_info("E", &mut load, &raw).expect("E");
+    let info = entity_wire_info("E", &mut load, &raw)
+        .expect("within budget")
+        .expect("E");
     assert_eq!(info.properties.len(), 1);
     assert!(matches!(
         &info.properties[0].ty,
@@ -1233,4 +1241,120 @@ fn builder_demo_project_full_assembly() {
     assert_eq!(schema.messages.find("Loginapp::login").unwrap().id, 3);
     // resolve_alias for an unknown name → None
     assert_eq!(schema.resolve_alias("NOPE"), None);
+}
+
+// ---------------------------------------------------------------------------
+// Expansion budget: a FIXED_DICT whose two fields reference the next type doubles per
+// level (depth 22 reached 7.7 GB / 132 s before the budget; the depth cap never trips).
+// ---------------------------------------------------------------------------
+
+/// types.xml with `depth` chained types, each a FIXED_DICT with two fields of the next type.
+fn fanout_types_xml(depth: usize) -> String {
+    let mut xml = String::from("<root>\n");
+    for i in 0..depth {
+        xml.push_str(&format!(
+            "  <T{i}>\n    FIXED_DICT\n    <Properties>\n      <a><Type> T{} </Type></a>\n      <b><Type> T{} </Type></b>\n    </Properties>\n  </T{i}>\n",
+            i + 1,
+            i + 1
+        ));
+    }
+    xml.push_str(&format!("  <T{depth}> UINT8 </T{depth}>\n</root>\n"));
+    xml
+}
+
+fn count_nodes(ty: &WireType) -> usize {
+    match ty {
+        WireType::Array { of } => 1 + count_nodes(of),
+        WireType::FixedDict { fields, .. } => {
+            1 + fields.iter().map(|f| count_nodes(&f.ty)).sum::<usize>()
+        }
+        _ => 1,
+    }
+}
+
+#[test]
+fn layout_fanout_bomb_trips_expansion_budget_fast() {
+    // Depth 30 would be 2^31 nodes: the budget stops after MAX_EXPANDED_NODES + 1.
+    let raw = collect_raw_types(&fanout_types_xml(30), None);
+    let started = std::time::Instant::now();
+    let err = resolve_alias_map(&raw).expect_err("fan-out bomb must fail");
+    assert!(
+        started.elapsed().as_secs() < 5,
+        "budget must trip early, took {:?}",
+        started.elapsed()
+    );
+    assert_eq!(err.nodes, kode_kbengine_schema::MAX_EXPANDED_NODES + 1);
+    assert!(!err.name.is_empty(), "{err}");
+    assert!(err.to_string().contains("exceeds"), "{err}");
+    // The per-reference entry point degrades to Unresolved instead of failing.
+    match resolve_ref(&raw, "T0", 0) {
+        WireType::Unresolved(msg) => assert!(msg.contains("exceeds"), "{msg}"),
+        other => panic!("expected Unresolved, got {other:?}"),
+    }
+    // A depth that fits (10 -> 2^11 - 1 nodes) evaluates exactly.
+    let raw = collect_raw_types(&fanout_types_xml(10), None);
+    let map = resolve_alias_map(&raw).expect("depth 10 within budget");
+    assert_eq!(count_nodes(&map["T0"]), (1 << 11) - 1);
+}
+
+#[test]
+fn layout_entity_property_fanout_bomb_fails_the_entity() {
+    let raw = collect_raw_types(&fanout_types_xml(30), None);
+    let def = "<root>\n  <Properties>\n    <bomb><Type> T0 </Type><Flags> BASE </Flags></bomb>\n  </Properties>\n</root>\n";
+    let mut load = |_: &str| Some(kode_parser::model::parse_def(def));
+    let err = entity_wire_info("Avatar", &mut load, &raw).expect_err("entity bomb must fail");
+    assert!(err.to_string().contains("exceeds"), "{err}");
+    // A missing .def is still Ok(None) (booked under missing_entities by the builder).
+    let mut load_none = |_: &str| None;
+    assert!(entity_wire_info("Ghost", &mut load_none, &raw)
+        .expect("missing def is Ok(None)")
+        .is_none());
+}
+
+#[test]
+fn builder_fanout_bomb_types_xml_is_a_build_error() {
+    let dir = tmp_project("fanout-bomb");
+    write(
+        &dir.join("scripts/entities.xml"),
+        "<root>\n  <Avatar> </Avatar>\n</root>\n",
+    );
+    write(
+        &dir.join("scripts/entity_defs/types.xml"),
+        &fanout_types_xml(30),
+    );
+    write(
+        &dir.join("scripts/entity_defs/Avatar.def"),
+        "<root>\n  <Properties>\n    <hp><Type> T0 </Type><Flags> BASE </Flags></hp>\n  </Properties>\n</root>\n",
+    );
+    let started = std::time::Instant::now();
+    let err = build_schema_from_project(&dir, None, &BuildOptions::default())
+        .expect_err("bomb project must fail the build");
+    assert!(
+        started.elapsed().as_secs() < 5,
+        "budget must trip early, took {:?}",
+        started.elapsed()
+    );
+    let msg = err.to_string();
+    assert!(
+        msg.contains("types.xml") && msg.contains("exceeds"),
+        "{msg}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn builder_real_project_alias_table_fits_the_budget() {
+    // The real demo project builds under the budget with its alias table intact.
+    let root = repo_root().join("templates/assets");
+    let schema =
+        build_schema_from_project(&root, None, &BuildOptions::default()).expect("templates/assets");
+    let nodes: usize = schema.aliases.values().map(count_nodes).sum();
+    assert!(
+        nodes > 100,
+        "expected a real alias table, got {nodes} nodes"
+    );
+    assert!(
+        nodes < kode_kbengine_schema::MAX_EXPANDED_NODES / 10,
+        "real project unexpectedly large: {nodes}"
+    );
 }

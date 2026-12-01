@@ -26,6 +26,7 @@ pub mod wire;
 
 pub use builder::{build_schema_from_project, BuildError, BuildOptions};
 pub use compat::{check, Change, CompatReport};
+pub use layout::{ExpansionError, MAX_EXPANDED_NODES};
 pub use messages::{MessageEntry, MessageLength, MessageTable};
 pub use schema::{EntityMethodWire, EntityPropertyWire, EntityWireInfo, Schema};
 pub use wire::{DictField, WireType};

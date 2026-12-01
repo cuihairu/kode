@@ -8,8 +8,14 @@
 //!   精确名匹配结果一致(对拍覆盖)。
 //! - 未知子标签/未知段落**保留**在 `extra_*`,不因未知标签失败(SYNTAX-005)。
 
-use crate::diag::{Diagnostic, LineMap, Span};
+use crate::diag::{DiagCode, Diagnostic, LineMap, Severity, Span};
 use crate::xml::{Document, NodeData};
+
+/// Nesting cap for property containers (`<Properties>` under `<Type>` / inside a property):
+/// past it the property keeps the children it already has and a `kp-nesting-too-deep`
+/// diagnostic is recorded (the extraction walks are recursive; the document itself is bounded
+/// by [`crate::xml::MAX_XML_DEPTH`]).
+pub const MAX_PROPERTY_NESTING: usize = 32;
 
 // ---------------------------------------------------------------------------
 // .def
@@ -162,6 +168,8 @@ pub fn extract_def(doc: &Document, raw_text: &str) -> DefFile {
         Some(r) => r,
         None => return out,
     };
+    // Nesting diagnostics surfaced by the property extraction (appended after the parse ones).
+    let mut nesting: Vec<Diagnostic> = Vec::new();
     out.root_tag = Some(doc.element(root).name.clone());
     for child in doc.child_elements(root) {
         let e = doc.element(child);
@@ -217,7 +225,7 @@ pub fn extract_def(doc: &Document, raw_text: &str) -> DefFile {
                 // 多 `<Properties>` 段并列(每属性一段的合成形态)逐段追加,
                 // 不可整段覆盖(后段吞前段)。
                 out.properties
-                    .extend(extract_properties_list(doc, child, &lines));
+                    .extend(extract_properties_list(doc, child, &lines, 0, &mut nesting));
             }
             "components" => {
                 for comp in doc.child_elements(child) {
@@ -245,18 +253,56 @@ pub fn extract_def(doc: &Document, raw_text: &str) -> DefFile {
             _ => out.extra_sections.push((e.name.clone(), e.name_span)),
         }
     }
+    out.diagnostics.extend(nesting);
     out
 }
 
-/// 段/嵌套共用的属性列表提取(`Properties` 容器元素 → 逐属性)。
-fn extract_properties_list(doc: &Document, section: usize, lines: &LineMap) -> Vec<PropertyDef> {
+/// 段/嵌套共用的属性列表提取(`Properties` 容器元素 → 逐属性;`depth` = the container
+/// nesting level, bounded by [`MAX_PROPERTY_NESTING`] through [`nested_properties`]).
+fn extract_properties_list(
+    doc: &Document,
+    section: usize,
+    lines: &LineMap,
+    depth: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Vec<PropertyDef> {
     doc.child_elements(section)
         .into_iter()
-        .map(|prop| extract_property(doc, prop, lines))
+        .map(|prop| extract_property(doc, prop, lines, depth, diagnostics))
         .collect()
 }
 
-fn extract_property(doc: &Document, idx: usize, lines: &LineMap) -> PropertyDef {
+/// Descend into one nested property container, or past [`MAX_PROPERTY_NESTING`] record a
+/// diagnostic and leave the property without children.
+fn nested_properties(
+    doc: &Document,
+    section: usize,
+    lines: &LineMap,
+    depth: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Vec<PropertyDef> {
+    if depth >= MAX_PROPERTY_NESTING {
+        let e = doc.element(section);
+        diagnostics.push(Diagnostic::new(
+            DiagCode::NestingTooDeep,
+            Severity::Error,
+            e.name_span,
+            format!(
+                "<Properties> nesting exceeds {MAX_PROPERTY_NESTING} levels; nested properties are skipped"
+            ),
+        ));
+        return Vec::new();
+    }
+    extract_properties_list(doc, section, lines, depth + 1, diagnostics)
+}
+
+fn extract_property(
+    doc: &Document,
+    idx: usize,
+    lines: &LineMap,
+    depth: usize,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> PropertyDef {
     let e = doc.element(idx);
     let mut prop = PropertyDef {
         name: e.name.clone(),
@@ -295,13 +341,13 @@ fn extract_property(doc: &Document, idx: usize, lines: &LineMap) -> PropertyDef 
                     }
                 }
                 if let Some(props) = doc.child_element(child, "Properties") {
-                    array_children = Some(extract_properties_list(doc, props, lines));
+                    array_children = Some(nested_properties(doc, props, lines, depth, diagnostics));
                 }
                 prop.type_refs = refs;
             }
             "properties" => {
                 // FIXED_DICT 子属性(TS parseProperties 嵌套 `<Properties>` 递归同构)。
-                prop.children = extract_properties_list(doc, child, lines);
+                prop.children = nested_properties(doc, child, lines, depth, diagnostics);
             }
             "flags" | "clientflags" => {
                 let raw = ce.text(doc).trim().to_string();

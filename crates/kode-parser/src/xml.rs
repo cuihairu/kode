@@ -8,8 +8,17 @@
 //! - `.def` 伪注释:引擎历史格式允许 `#` 开头行(如 `# <原本 80 列>` 截断头),
 //!   [`mask_def_pseudo_comments`] 把这类行整行替换为空格——字节长度不变,
 //!   因此 span 对原始文件依然精确。
+//! - Nesting cap: the parser itself is an iterative state machine, but every walker over
+//!   `Document` (model / def_format / config / schema) recurses; elements nested past
+//!   [`MAX_XML_DEPTH`] are dropped together with their subtree and reported as
+//!   `kp-nesting-too-deep` (a 60k-level .def used to overflow the downstream stacks).
 
 use crate::diag::{DiagCode, Diagnostic, Span};
+
+/// Element nesting cap for one document. Past it the over-deep element and its whole subtree
+/// are dropped (one `kp-nesting-too-deep` diagnostic each); the shallow part of the tree is
+/// unchanged. Real def/config/types files nest under 15 levels.
+pub const MAX_XML_DEPTH: usize = 256;
 
 /// 解析树节点(arena 下标引用,父指针避免递归所有权)。
 #[derive(Debug, Clone)]
@@ -497,6 +506,22 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_open_tag(&mut self) {
+        if self.stack.len() >= MAX_XML_DEPTH {
+            // Over-deep: consume the open tag and its whole subtree without building nodes;
+            // the enclosing element stays open and closes normally.
+            let tag_start = self.pos;
+            let self_closing = self.skip_tag();
+            if !self_closing {
+                self.skip_subtree();
+            }
+            self.diagnostics.push(Diagnostic::new(
+                DiagCode::NestingTooDeep,
+                crate::diag::Severity::Error,
+                Span::new(tag_start, self.pos),
+                format!("element nesting exceeds {MAX_XML_DEPTH} levels; the subtree is skipped"),
+            ));
+            return;
+        }
         let tag_start = self.pos;
         self.pos += 1; // '<'
         let name_start = self.pos;
@@ -588,6 +613,79 @@ impl<'a> Parser<'a> {
     fn skip_ws(&mut self) {
         while self.pos < self.b.len() && self.b[self.pos].is_ascii_whitespace() {
             self.pos += 1;
+        }
+    }
+
+    /// Consume the tag starting at `self.pos` (`<`) up to and including its `>`, honouring
+    /// quoted attribute values; returns whether it was self-closing. EOF inside the tag leaves
+    /// `self.pos` at the end (treated as an open element).
+    fn skip_tag(&mut self) -> bool {
+        let mut quote = 0u8;
+        while self.pos < self.b.len() {
+            let c = self.b[self.pos];
+            if quote != 0 {
+                if c == quote {
+                    quote = 0;
+                }
+                self.pos += 1;
+                continue;
+            }
+            match c {
+                b'"' | b'\'' => {
+                    quote = c;
+                    self.pos += 1;
+                }
+                b'/' if self.b.get(self.pos + 1) == Some(&b'>') => {
+                    self.pos += 2;
+                    return true;
+                }
+                b'>' => {
+                    self.pos += 1;
+                    return false;
+                }
+                _ => self.pos += 1,
+            }
+        }
+        false
+    }
+
+    /// Skip the subtree under an open tag already consumed: nested open/close tags are counted
+    /// to the matching close (comments, CDATA and `<!`/`<?` constructs skipped whole).
+    fn skip_subtree(&mut self) {
+        let mut depth = 1usize;
+        while depth > 0 && self.pos < self.b.len() {
+            if self.b[self.pos] != b'<' {
+                self.pos += 1;
+                continue;
+            }
+            if self.starts_with(b"<!--") || self.starts_with(b"<![CDATA[") {
+                let closer = if self.b[self.pos + 1] == b'!' && self.starts_with(b"<!--") {
+                    b"-->"
+                } else {
+                    b"]]>"
+                };
+                self.pos += if closer == b"-->" { 4 } else { 9 };
+                while self.pos < self.b.len() && !self.starts_with(closer) {
+                    self.pos += 1;
+                }
+                self.pos = (self.pos + 3).min(self.b.len());
+                continue;
+            }
+            match self.peek_after_lt() {
+                b'/' => {
+                    self.skip_tag();
+                    depth -= 1;
+                }
+                b'?' | b'!' => {
+                    self.skip_tag();
+                }
+                _ if self.pos + 1 < self.b.len() && is_name_start(self.b[self.pos + 1]) => {
+                    if !self.skip_tag() {
+                        depth += 1;
+                    }
+                }
+                _ => self.pos += 1,
+            }
         }
     }
 

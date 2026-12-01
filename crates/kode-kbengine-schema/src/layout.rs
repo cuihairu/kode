@@ -166,58 +166,142 @@ fn collect_alias_xml(text: &str, out: &mut RawTypes) {
     }
 }
 
+/// Total number of wire-type nodes one evaluation (the whole alias table, or one entity) may
+/// materialize. A FIXED_DICT whose fields reference the next type expands to 2^depth nodes
+/// (depth 22 reached 7.7 GB / 132 s before the budget; the depth cap of 64 never trips on such
+/// chains). Past the budget the evaluation fails with [`ExpansionError`] instead of exhausting
+/// time and memory. Real projects evaluate in the low hundreds of nodes.
+pub const MAX_EXPANDED_NODES: usize = 100_000;
+
+/// A type expansion past [`MAX_EXPANDED_NODES`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpansionError {
+    /// The reference whose expansion exhausted the budget.
+    pub name: String,
+    /// Nodes materialized when the budget tripped.
+    pub nodes: usize,
+}
+
+impl std::fmt::Display for ExpansionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "type expansion of {} exceeds {MAX_EXPANDED_NODES} wire-type nodes (stopped at {}): \
+             FIXED_DICT fan-out in types.xml is too deep",
+            self.name, self.nodes
+        )
+    }
+}
+impl std::error::Error for ExpansionError {}
+
+/// Node accounting for one evaluation (see [`MAX_EXPANDED_NODES`]). Every materialized
+/// [`WireType`] node is charged; the result trees are owned (no sharing), so memoizing a
+/// sub-expression would still clone it per reference and cannot replace the budget.
+#[derive(Debug, Default)]
+pub struct NodeBudget {
+    used: usize,
+}
+
+impl NodeBudget {
+    pub fn new() -> NodeBudget {
+        NodeBudget { used: 0 }
+    }
+
+    /// Charge one materialized node for the reference `at`; `Err` once past the budget.
+    fn charge(&mut self, at: &str) -> Result<(), ExpansionError> {
+        self.used += 1;
+        if self.used > MAX_EXPANDED_NODES {
+            return Err(ExpansionError {
+                name: at.to_string(),
+                nodes: self.used,
+            });
+        }
+        Ok(())
+    }
+}
+
 /// Recursive evaluation: reference name → wire type. Builtin names map directly; custom names
 /// look up the declaration table; cycles/missing → Unresolved (depth cap [`MAX_TYPE_DEPTH`], never
-/// infinite recursion).
+/// infinite recursion). One call gets one fresh [`NodeBudget`]; a fan-out past
+/// [`MAX_EXPANDED_NODES`] degrades to `Unresolved` like the depth cap does (callers that must
+/// see the budget error use [`resolve_ref_within`]).
 pub fn resolve_ref(raw: &RawTypes, ref_name: &str, depth: usize) -> WireType {
+    let mut budget = NodeBudget::new();
+    match resolve_ref_within(raw, ref_name, depth, &mut budget) {
+        Ok(ty) => ty,
+        Err(e) => WireType::Unresolved(format!("{ref_name} ({e})")),
+    }
+}
+
+/// [`resolve_ref`] with the caller's node accounting.
+fn resolve_ref_within(
+    raw: &RawTypes,
+    ref_name: &str,
+    depth: usize,
+    budget: &mut NodeBudget,
+) -> Result<WireType, ExpansionError> {
     if depth > MAX_TYPE_DEPTH {
-        return WireType::Unresolved(format!("{ref_name} (depth limit)"));
+        return Ok(WireType::Unresolved(format!("{ref_name} (depth limit)")));
     }
     let trimmed = ref_name.trim();
     if let Some(b) = builtin_wire_type(trimmed) {
-        return b;
+        budget.charge(trimmed)?;
+        return Ok(b);
     }
     match raw.directives.get(trimmed) {
-        None => WireType::Unresolved(trimmed.to_string()),
+        None => {
+            budget.charge(trimmed)?;
+            Ok(WireType::Unresolved(trimmed.to_string()))
+        }
         Some(decl) => match decl.directive.as_str() {
             "ARRAY" => {
-                let of = decl
-                    .of
-                    .as_deref()
-                    .map(|o| resolve_ref(raw, o, depth + 1))
-                    .unwrap_or_else(|| WireType::Unresolved("ARRAY <of> missing".into()));
-                WireType::Array { of: Box::new(of) }
+                budget.charge(trimmed)?;
+                let of = match decl.of.as_deref() {
+                    Some(o) => resolve_ref_within(raw, o, depth + 1, budget)?,
+                    None => {
+                        budget.charge(trimmed)?;
+                        WireType::Unresolved("ARRAY <of> missing".into())
+                    }
+                };
+                Ok(WireType::Array { of: Box::new(of) })
             }
             "FIXED_DICT" => {
-                let fields = decl
-                    .dict_fields
-                    .iter()
-                    .map(|(name, ty_ref)| DictField {
+                budget.charge(trimmed)?;
+                let mut fields = Vec::with_capacity(decl.dict_fields.len());
+                for (name, ty_ref) in &decl.dict_fields {
+                    let ty = match ty_ref {
+                        Some(r) => resolve_ref_within(raw, r, depth + 1, budget)?,
+                        None => {
+                            budget.charge(name)?;
+                            WireType::Unresolved(format!("{name} <Type> missing"))
+                        }
+                    };
+                    fields.push(DictField {
                         name: name.clone(),
-                        ty: Box::new(match ty_ref {
-                            Some(r) => resolve_ref(raw, r, depth + 1),
-                            None => WireType::Unresolved(format!("{name} <Type> missing")),
-                        }),
-                    })
-                    .collect();
-                WireType::FixedDict {
+                        ty: Box::new(ty),
+                    });
+                }
+                Ok(WireType::FixedDict {
                     module: decl.implemented_by.clone(),
                     fields,
-                }
+                })
             }
             // Alias chains (ITEM_ID → UINT16 / custom → custom): keep recursing; cycles fall
             // back to Unresolved via the depth cap.
-            other => resolve_ref(raw, other, depth + 1),
+            other => resolve_ref_within(raw, other, depth + 1, budget),
         },
     }
 }
 
 /// Whole-table evaluation (order = declaration order; diagnostics: cycles/missing land one by one
-/// as `Unresolved`, no failure).
-pub fn resolve_alias_map(raw: &RawTypes) -> AliasMap {
+/// as `Unresolved`, no failure). Every entry shares one [`NodeBudget`]: a fan-out bomb in any
+/// entry fails the whole table with [`ExpansionError`] (the caller turns that into a build
+/// failure rather than an exit-0 JSON with half the aliases missing).
+pub fn resolve_alias_map(raw: &RawTypes) -> Result<AliasMap, ExpansionError> {
     let mut out = AliasMap::new();
+    let mut budget = NodeBudget::new();
     for name in raw.directives.keys() {
-        let mut ty = resolve_ref(raw, name, 0);
+        let mut ty = resolve_ref_within(raw, name, 0, &mut budget)?;
         if let WireType::Unresolved(msg) = &ty {
             if msg.contains("depth limit") {
                 ty = WireType::Unresolved(format!("{name} (alias cycle)"));
@@ -225,7 +309,7 @@ pub fn resolve_alias_map(raw: &RawTypes) -> AliasMap {
         }
         out.insert(name.clone(), ty);
     }
-    out
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------
@@ -284,49 +368,61 @@ fn merged_def(
 }
 
 /// One .def semantic view → the entity wire-format entry (properties/method arguments all
-/// recursively evaluated to wire types).
+/// recursively evaluated to wire types). The entity gets one fresh [`NodeBudget`]: a property
+/// type whose expansion exceeds [`MAX_EXPANDED_NODES`] fails with [`ExpansionError`] instead of
+/// producing an entry with silently unresolved properties.
 pub fn entity_wire_info(
     entity_name: &str,
     load_def: &mut dyn FnMut(&str) -> Option<DefFile>,
     raw: &RawTypes,
-) -> Option<EntityWireInfo> {
-    let def = merged_def(entity_name, load_def)?;
-    let ty = |ref_name: &str| resolve_ref(raw, ref_name, 0);
+) -> Result<Option<EntityWireInfo>, ExpansionError> {
+    let Some(def) = merged_def(entity_name, load_def) else {
+        return Ok(None);
+    };
+    let mut budget = NodeBudget::new();
+    let mut ty = |ref_name: &str| resolve_ref_within(raw, ref_name, 0, &mut budget);
 
-    let properties = def
-        .properties
-        .iter()
-        .map(|p| EntityPropertyWire {
+    let mut properties = Vec::with_capacity(def.properties.len());
+    for p in &def.properties {
+        let ty = match p.type_refs.first() {
+            Some(r) => ty(r)?,
+            None => WireType::Unresolved(format!("{} <Type> missing", p.name)),
+        };
+        properties.push(EntityPropertyWire {
             name: p.name.clone(),
-            ty: p
-                .type_refs
-                .first()
-                .map(|r| ty(r))
-                .unwrap_or_else(|| WireType::Unresolved(format!("{} <Type> missing", p.name))),
+            ty,
             flags: p.flags.clone(),
-        })
-        .collect();
+        });
+    }
 
-    let conv = |ms: &[MethodDef]| -> Vec<EntityMethodWire> {
-        ms.iter()
-            .map(|m| EntityMethodWire {
+    let conv = |ms: &[MethodDef],
+                ty: &mut dyn FnMut(&str) -> Result<WireType, ExpansionError>|
+     -> Result<Vec<EntityMethodWire>, ExpansionError> {
+        let mut out = Vec::with_capacity(ms.len());
+        for m in ms {
+            let mut args = Vec::with_capacity(m.args.len());
+            for a in &m.args {
+                args.push(ty(a)?);
+            }
+            out.push(EntityMethodWire {
                 name: m.name.clone(),
                 exposed: m.exposed,
-                args: m.args.iter().map(|a| ty(a)).collect(),
-            })
-            .collect()
+                args,
+            });
+        }
+        Ok(out)
     };
 
-    Some(EntityWireInfo {
+    Ok(Some(EntityWireInfo {
         name: entity_name.to_string(),
         parent: def.parent.clone(),
         interfaces: def.interfaces.clone(),
         volatile: def.volatile,
         properties,
-        base_methods: conv(&def.base_methods),
-        cell_methods: conv(&def.cell_methods),
-        client_methods: conv(&def.client_methods),
-    })
+        base_methods: conv(&def.base_methods, &mut ty)?,
+        cell_methods: conv(&def.cell_methods, &mut ty)?,
+        client_methods: conv(&def.client_methods, &mut ty)?,
+    }))
 }
 
 /// Helper for loading .def semantics: file name (without directory, without suffix) → the

@@ -71,7 +71,10 @@ pub fn build_schema_from_project(
         types_xml.as_deref().unwrap_or("<root></root>"),
         alias_xml.as_deref(),
     );
-    let aliases: AliasMap = layout::resolve_alias_map(&raw);
+    // A fan-out bomb in types.xml fails the build (exit 1 through BuildError) rather than
+    // yielding an exit-0 JSON with silently unresolved aliases.
+    let aliases: AliasMap = layout::resolve_alias_map(&raw)
+        .map_err(|e| BuildError(format!("scripts/entity_defs/types.xml: {e}")))?;
 
     // ---- entities.xml + *.def → the entity wire formats ----
     let entities_xml = read(&scripts.join("entities.xml"), &mut diagnostics)
@@ -106,10 +109,11 @@ pub fn build_schema_from_project(
     let mut missing_entities: Vec<String> = Vec::new();
     for (name, _attrs) in &registered {
         match layout::entity_wire_info(name, &mut load_def, &raw) {
-            Some(info) => {
+            Ok(Some(info)) => {
                 entities.insert(name.clone(), info);
             }
-            None => missing_entities.push(name.clone()),
+            Ok(None) => missing_entities.push(name.clone()),
+            Err(e) => return Err(BuildError(format!("scripts/entity_defs/{name}.def: {e}"))),
         }
     }
 
