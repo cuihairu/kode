@@ -67,13 +67,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/action-setup@v6.1.0
+      # No cache: pnpm here — this workflow never runs pnpm install, so the
+      # declared store path never exists; setup-node's post step then fails
+      # with a Path Validation Error on runners whose image lacks the folder
+      # (windows-11-arm). setup-node v7 also enables package-manager-cache by
+      # default, adding a second cache post step with the same problem.
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-          cache: pnpm
-      - uses: actions/setup-node@v7.1.0
-        with:
-          node-version: 24
+          package-manager-cache: false
       - name: Install pinned Rust toolchain and target
         run: |
           rustup show active-toolchain
