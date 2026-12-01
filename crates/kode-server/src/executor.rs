@@ -60,6 +60,15 @@ const IO_TASK_METHODS: &[&str] = &[
     "$/kode/workspace/scanAnchors",
 ];
 
+/// Stack of one pool worker thread. The recursive Python AST walkers run on
+/// these threads, and the pre-parse nesting caps in `kode_python::depth_scan`
+/// are sized against the release frames measured on a 2 MiB thread; a debug
+/// build's frames are ~4x larger and overflow a 2 MiB thread below the cap
+/// (~1,350 chain links), so the workers get a stack that keeps the cap safe
+/// in both profiles. Reserved virtual memory only; pages are committed on
+/// use.
+const WORKER_STACK_BYTES: usize = 16 * 1024 * 1024;
+
 /// Single classification source: the `$/kode/rpc` inner method -> (pool lane, LaneGate category).
 /// Faces in the IO table -> Background+Io (slow IO never takes an interactive reservation seat); everything else -> Interactive
 /// +Cpu. Beyond cpu_max/io_max, an interactive request is always admitted through WorkerPoolGate's interactive reservation
@@ -282,6 +291,7 @@ impl PoolExecutor {
                 let shared = Arc::clone(&shared);
                 std::thread::Builder::new()
                     .name("kode-pool".to_string())
+                    .stack_size(WORKER_STACK_BYTES)
                     .spawn(move || worker_loop(Arc::clone(&shared)))
                     .expect("spawn pool worker thread")
             })

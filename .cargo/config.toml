@@ -1,0 +1,9 @@
+# Thread stack for every process cargo spawns here (test binaries included).
+# The recursive Python AST walkers are bounded before parsing by the nesting
+# caps in crates/kode-python/src/depth_scan.rs, sized against release frames
+# measured on a 2 MiB thread; a debug build's frames are ~4x larger and a
+# 2 MiB test thread overflows below the cap (~1,350 chain links), which
+# aborts the harness instead of failing an assertion. The kode-server pool
+# workers get their own explicit stack (executor.rs WORKER_STACK_BYTES).
+[env]
+RUST_MIN_STACK = "16777216"

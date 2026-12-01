@@ -18,8 +18,9 @@
 //! `f(x)(y)`, `not not x` and `x if c else y` nest one AST level per link while
 //! no bracket stays open (a 100k-term `1 + 1 + ...` killed the server the same
 //! way), so the scan also counts expression links per element, by precedence
-//! level, in two classes with separately measured stack costs (release build,
-//! 2 MiB thread, the std::thread default the kode-server pool workers get):
+//! level, in two classes with separately measured stack costs (release build
+//! on a 2 MiB thread; the kode-server pool workers get a 16 MiB stack, and a
+//! debug build's frames are ~4x larger than release, which that margin covers):
 //!
 //! - [`MAX_PREFIX_DEPTH`] (1,000): links the parser itself recurses on:
 //!   `not` / `await`, unary `- + ~ *` in operand position (~2,781 levels to
@@ -30,14 +31,24 @@
 //!   (>16,000).
 //!
 //! Links are counted per precedence level because that is how the AST nests:
-//! a lower-precedence operator completes the higher-precedence chain of its
-//! left operand (`t1 + t2 + ...` nests one level per term whatever the terms
-//! contain), so each operator restarts the counters above its own level and
-//! the estimate is the sum over levels. A byte count would refuse sympy's
-//! polynomial tables (~500 terms of `c*a**2*b*c**3` per statement, ~5,000
-//! operator bytes but ~550 AST levels); they must pass. Each bracket group
-//! carries the chain of the levels enclosing it, so `(...)` inside a chain
-//! adds up instead of starting over.
+//! a lower-precedence operator sits on top of the chain of its left operand
+//! (`t1 + t2 + ...` nests one level per term whatever the terms contain), so
+//! each operator closes the higher-precedence chains counted so far and adds
+//! to its own level. The estimate follows the deepest path through the chains
+//! being read: the links accumulate going up the levels (each chain is the
+//! right operand of the one below it) and the operand heights sit under that
+//! many links. A closed chain is not forgotten (`a*a*... + a + a + ...` nests
+//! as deep as its `*` and `+` chains added up): it becomes an operand height
+//! of the level below, and so does a closed bracket (`(a*a*...) + a + a + ...`
+//! nests the bracket's chain under the `+` chain, so what the bracket's level
+//! reached past its spine is kept as the operand height of the link that
+//! opened it). A byte count would refuse sympy's polynomial tables (~500
+//! terms of `c*a**2*b*c**3` per statement, ~5,000 operator bytes but ~550 AST
+//! levels); they must pass. A group's content hangs under the binary / prefix
+//! links around the group and the group's own link, so `(...)` inside a chain
+//! adds up instead of starting over, but not under the postfix chain read
+//! before it: `a.b(c)` makes that chain the func of the call, a sibling of
+//! the argument, so only the deeper of the two counts.
 //!
 //! Sibling boundaries (`,` `;` `:` `=` and a comprehension `for`) and every
 //! new statement line restart the counts: a long list of short elements is
@@ -48,7 +59,9 @@
 //! The scan only counts structure; it never decides validity. Strings,
 //! comments and line continuations are skipped so their contents are not
 //! mistaken for code, while the code inside f-string replacement fields is
-//! scanned like any other code (nested f-strings included). It is
+//! scanned like any other code (nested f-strings included): the f-string is
+//! one link, each field is a bracket level carrying the chain it sits in,
+//! and fields are siblings whose own chains never add up. It is
 //! deliberately conservative: over-counting would refuse a legitimate file,
 //! under-counting only leaves ruff's own limits in charge. Bytes are scanned
 //! directly; UTF-8 continuation bytes never collide with the ASCII bytes that
@@ -67,11 +80,14 @@ pub const MAX_INDENT_DEPTH: usize = 100;
 /// chains bypass the indentation limit, so they get their own.
 pub const MAX_COMPOUND_DEPTH: usize = 100;
 /// Expression links (binary operators, attribute / subscript / call links,
-/// conditional keywords, one per bracket group or f-string field) stacked on
+/// conditional keywords, one per bracket group or f-string) stacked on
 /// one path inside one element, counted per precedence level (see
-/// [`Level`]). Measured walker overflow on a 2 MiB thread: ~5,968 (`+` /
-/// call / subscript chains); machine-generated sympy polynomial tables reach
-/// ~550 (`+` / `*` mixed) or ~1,600 (pure `+`) and must pass.
+/// [`Level`]); a closed bracket keeps what its own level reached as the
+/// operand height of the link that opened it, so a chain left of a deep
+/// bracket group is refused the same as a chain inside it. Measured walker
+/// overflow on a 2 MiB thread: ~5,968 (`+` / call / subscript chains);
+/// machine-generated sympy polynomial tables reach ~550 (`+` / `*` mixed)
+/// or ~1,600 (pure `+`) and must pass.
 pub const MAX_EXPRESSION_DEPTH: usize = 2_500;
 /// Prefix links the parser itself recurses on: `not` / `await`, unary
 /// `- + ~ *` in operand position, and `**` (right-associative; the separate
@@ -156,12 +172,13 @@ pub fn scan(source: &str) -> Result<(), DepthViolation> {
 /// Precedence levels of the links the scanner counts, lowest first. A link
 /// at level `p` closes the chains counted at every level above `p` (the
 /// left operand is complete) and adds to its own level; the nesting estimate
-/// is the sum over levels, which is how deep the AST really is.
+/// is the deepest path through the levels' chains and operand heights (see
+/// [`Level::estimate`]), which bounds how deep the AST really is.
 const L_TERNARY: usize = 0; // `if` / `else`, `:=`
 const L_OR: usize = 1; // `or`, `yield`
 const L_AND: usize = 2; // `and`
 const L_NOT: usize = 3; // `not` (prefix)
-const L_CMP: usize = 4; // `<` `>` `<=` `>=` `==` `!=` `in` `is`
+const L_CMP: usize = 4; // `<` `>` `<=` `>=` `==` `!=` `in` `is` `not in` `is not`
 const L_BOR: usize = 5; // `|`
 const L_BXOR: usize = 6; // `^`
 const L_BAND: usize = 7; // `&`
@@ -171,7 +188,7 @@ const L_MUL: usize = 10; // `*` `/` `//` `%` `@`
 const L_UNARY: usize = 11; // unary `+` `-` `~` `*` (prefix)
 const L_POW: usize = 12; // `**` (right-associative; prefix class)
 const L_AWAIT: usize = 13; // `await` (prefix)
-const L_POSTFIX: usize = 14; // `.` `[` `(` `{`, one per f-string field
+const L_POSTFIX: usize = 14; // `.` `[` `(` `{`, one per f-string
 const LEVELS: usize = 15;
 /// The levels the parser itself recurses on ([`MAX_PREFIX_DEPTH`]).
 const PREFIX_LEVELS: [usize; 4] = [L_NOT, L_UNARY, L_POW, L_AWAIT];
@@ -179,11 +196,24 @@ const PREFIX_LEVELS: [usize; 4] = [L_NOT, L_UNARY, L_POW, L_AWAIT];
 /// State of one bracket level; index 0 is the statement level.
 #[derive(Debug, Clone, Copy)]
 struct Level {
-    /// Links per precedence level since the last sibling boundary here.
+    /// Links per precedence level in the chain being read here (since the
+    /// last sibling boundary).
     counts: [usize; LEVELS],
-    /// The nesting estimate of the enclosing levels when this one opened (the
-    /// chain the group sits in); the estimate here is `spine + sum(counts)`.
+    /// The height of the tallest operand under the chain being read at each
+    /// level: a closed bracket's content (what its level reached past its
+    /// spine), or a completed higher-precedence chain folded in when it
+    /// closed. A left-associative chain is `counts + heights` deep: every
+    /// link charged later sits above the operand, so its height must stay
+    /// counted for the rest of the sibling.
+    heights: [usize; LEVELS],
+    /// The depth of the path this level's content hangs under, fixed when the
+    /// level opened: the enclosing levels' spines, the non-postfix links of
+    /// the chain the group opened in and the group's own link. The estimate
+    /// here adds its own chains under it.
     spine: usize,
+    /// The largest estimate reached at this level (handed back as the
+    /// operand height when the bracket closes).
+    peak: usize,
     /// Lambdas nested since the last element boundary at this level (a body
     /// chain `lambda: lambda:`, or a default `lambda a=lambda b: ...`).
     lambdas: usize,
@@ -197,20 +227,70 @@ struct Level {
 impl Level {
     const ZERO: Level = Level {
         counts: [0; LEVELS],
+        heights: [0; LEVELS],
         spine: 0,
+        peak: 0,
         lambdas: 0,
         inherited: 0,
         lambda_params: 0,
     };
 
-    /// Nesting estimate: the enclosing chain plus every level counted here.
+    /// Nesting estimate: the enclosing chain plus the deepest path through
+    /// the chains being read. Chains at a lower-precedence level hold the
+    /// higher ones as their right operand, so the links accumulate going up
+    /// and each level's operand heights sit under that many links.
     fn estimate(&self) -> usize {
-        self.spine + self.counts.iter().sum::<usize>()
+        let mut links = 0;
+        let mut deepest = 0;
+        for level in 0..LEVELS {
+            links += self.counts[level];
+            deepest = deepest.max(links + self.heights[level]);
+        }
+        self.spine + deepest
     }
 
-    /// Links in the prefix class counted here.
+    /// Links in the prefix class in the chains being read (the parser's own
+    /// recursion: a completed chain no longer holds parser frames).
     fn prefix_links(&self) -> usize {
         PREFIX_LEVELS.iter().map(|&p| self.counts[p]).sum()
+    }
+
+    /// Close the chains counted above `level` (the left operand is
+    /// complete): from the top down, each becomes an operand of the chain
+    /// one level below, so its links and its operand heights move there.
+    fn close_above(&mut self, level: usize) {
+        for i in (level + 1..LEVELS).rev() {
+            let folded = self.counts[i] + self.heights[i];
+            self.heights[i - 1] = self.heights[i - 1].max(folded);
+            self.counts[i] = 0;
+            self.heights[i] = 0;
+        }
+    }
+
+    /// A closed bracket whose level reached `peak` past its spine is an
+    /// operand of the postfix link that opened it.
+    fn take_operand(&mut self, height: usize) {
+        self.heights[L_POSTFIX] = self.heights[L_POSTFIX].max(height);
+    }
+
+    /// The path a bracket group opened here hangs its content under: this
+    /// level's spine, the binary / prefix links of the chain being read (they
+    /// enclose whatever comes next) and the group's own link. The postfix
+    /// links read before the group are its func / value, a sibling subtree of
+    /// the content, and the operand heights sit in completed left operands:
+    /// neither is on that path.
+    fn content_spine(&self) -> usize {
+        self.spine + self.counts[..L_POSTFIX].iter().sum::<usize>() + 1
+    }
+
+    /// A bracket group about to open: the postfix chain read so far is its
+    /// func / value, so it becomes an operand height instead of staying a
+    /// chain the content would be counted under (the estimate is unchanged:
+    /// `links + heights` either way).
+    fn fold_postfix(&mut self) {
+        let folded = self.counts[L_POSTFIX] + self.heights[L_POSTFIX];
+        self.heights[L_POSTFIX] = folded;
+        self.counts[L_POSTFIX] = 0;
     }
 }
 
@@ -295,6 +375,13 @@ impl Scanner<'_> {
                     self.pos += 1;
                     self.line_start = true;
                 }
+                // A lone `\r` ends a line for CPython too (classic Mac line
+                // endings); `\r\n` is handled by its `\n` so a continuation
+                // before it stays one.
+                b'\r' if self.peek(1) != Some(b'\n') => {
+                    self.pos += 1;
+                    self.line_start = true;
+                }
                 b'\\' if self.peek(1) == Some(b'\n') => {
                     self.pos += 2;
                     self.continued = true;
@@ -306,18 +393,22 @@ impl Scanner<'_> {
                     self.line_start = true;
                 }
                 b'#' => {
-                    while self.pos < self.bytes.len() && self.bytes[self.pos] != b'\n' {
+                    while self.pos < self.bytes.len()
+                        && !matches!(self.bytes[self.pos], b'\n' | b'\r')
+                    {
                         self.pos += 1;
                     }
                 }
                 b'\'' | b'"' => self.start_literal()?,
                 b'(' | b'[' | b'{' => self.push_bracket(b)?,
                 b')' | b']' | b'}' => {
+                    let offset = self.pos;
                     self.pos += 1;
                     self.expect_operand = false;
-                    if self.pop_bracket() == Some(FSTRING_BRACE) {
-                        // Replacement fields are siblings in one element list.
-                        self.reset_siblings();
+                    if self.pop_bracket(offset)? == Some(FSTRING_BRACE) {
+                        // The field's counters left with its level (what it
+                        // reached is now the f-string's operand height); the
+                        // chain around the f-string keeps counting.
                         self.resume_literal()?;
                     }
                 }
@@ -384,10 +475,18 @@ impl Scanner<'_> {
                     self.charge_binary(level, offset)?;
                     self.expect_operand = true;
                 }
+                // `.` is an attribute link only before a name (possibly on
+                // the next line): `...` and a trailing-dot float (`5.`) end
+                // a value instead.
                 b'.' => {
+                    let link = self.attribute_link_follows(self.pos);
                     self.pos += 1;
-                    self.charge_postfix(self.pos - 1)?;
-                    self.expect_operand = true;
+                    if link {
+                        self.charge_postfix(self.pos - 1)?;
+                        self.expect_operand = true;
+                    } else {
+                        self.expect_operand = false;
+                    }
                 }
                 // Bitwise operators double as set / dict / matrix operators;
                 // `&` `|` `^` are only binary, one link either way.
@@ -487,10 +586,24 @@ impl Scanner<'_> {
         self.bytes.get(at).copied()
     }
 
+    /// Whether the `.` at `dot` is followed by a name (whitespace and line
+    /// breaks in between included), which makes it an attribute link.
+    fn attribute_link_follows(&self, dot: usize) -> bool {
+        let mut i = dot + 1;
+        while matches!(
+            self.bytes.get(i),
+            Some(b' ' | b'\t' | b'\n' | b'\r' | b'\\')
+        ) {
+            i += 1;
+        }
+        matches!(self.bytes.get(i), Some(b'a'..=b'z' | b'A'..=b'Z' | b'_'))
+    }
+
     /// A binary (left-associative) link at `level`: it sits on top of the
-    /// completed left operand, whose higher-precedence chain it closes (the
-    /// chain of the right operand starts fresh). Refuse when the operator
-    /// would land past the cap, anchored at `offset`.
+    /// completed left operand, whose higher-precedence chains it closes (the
+    /// chain of the right operand starts fresh; the closed ones become the
+    /// operand heights of this level). Refuse when the operator would land
+    /// past the cap, anchored at `offset`.
     fn charge_binary(&mut self, level: usize, offset: usize) -> Result<(), DepthViolation> {
         let top = self.top_mut();
         let before = top.estimate() + 1;
@@ -500,27 +613,33 @@ impl Scanner<'_> {
                 depth: before,
             });
         }
-        top.counts[level + 1..].fill(0);
+        top.close_above(level);
         top.counts[level] += 1;
         self.check_estimate(offset)
     }
 
     /// A prefix link at `level` (`not`, unary, `await`): its operand is what
     /// follows, so the higher-precedence links already counted lie inside it
-    /// and are folded into it; the prefix cap applies to the prefix levels.
+    /// and are folded into it (their operand heights too); the prefix cap
+    /// applies to the prefix levels.
     fn charge_prefix(&mut self, level: usize, offset: usize) -> Result<(), DepthViolation> {
         let top = self.top_mut();
         let folded: usize = top.counts[level + 1..].iter().sum();
+        let tallest = top.heights[level + 1..].iter().copied().max().unwrap_or(0);
         top.counts[level] += 1 + folded;
         top.counts[level + 1..].fill(0);
+        top.heights[level] = top.heights[level].max(tallest);
+        top.heights[level + 1..].fill(0);
         self.check_estimate(offset)
     }
 
-    /// `**`: right-associative, so it keeps every chain except `await`
-    /// (`await a ** b` binds as `(await a) ** b`).
+    /// `**`: right-associative, so it keeps every chain at or below its own
+    /// level (`await a ** b` binds as `(await a) ** b`, the `await` chain is
+    /// live across it) and closes the attribute chains of its operands like
+    /// any binary link (they stay counted as operand heights).
     fn charge_power(&mut self, offset: usize) -> Result<(), DepthViolation> {
         let top = self.top_mut();
-        top.counts[L_AWAIT] = 0;
+        top.close_above(L_AWAIT);
         top.counts[L_POW] += 1;
         self.check_estimate(offset)
     }
@@ -532,17 +651,19 @@ impl Scanner<'_> {
     }
 
     /// Refuse past the prefix cap first (the parser overflows there
-    /// earliest), then past the whole-chain cap.
+    /// earliest), then past the whole-chain cap. Records the estimate as the
+    /// level's peak first: a closing bracket hands it back as operand height.
     fn check_estimate(&mut self, offset: usize) -> Result<(), DepthViolation> {
-        let top = self.top();
+        let top = self.top_mut();
         let prefix = top.prefix_links();
+        let estimate = top.estimate();
+        top.peak = top.peak.max(estimate);
         if prefix > MAX_PREFIX_DEPTH {
             return Err(DepthViolation::Prefix {
                 offset,
                 depth: prefix,
             });
         }
-        let estimate = top.estimate();
         if estimate > MAX_EXPRESSION_DEPTH {
             return Err(DepthViolation::Expression {
                 offset,
@@ -555,20 +676,30 @@ impl Scanner<'_> {
     /// `,` `;` `:` `=` (and a comprehension `for`): what follows is a sibling
     /// of what precedes, the link counts start over.
     fn reset_siblings(&mut self) {
-        self.top_mut().counts = [0; LEVELS];
+        let top = self.top_mut();
+        top.counts = [0; LEVELS];
+        top.heights = [0; LEVELS];
     }
 
-    /// Push `kind` at `self.pos`: a call / subscript / group / display /
-    /// replacement field is one link on the current level and opens a new one
-    /// that carries the chain of the enclosing levels and inherits the
-    /// lambdas still open around it.
+    /// Push `kind` at `self.pos`: a call / subscript / group / display is
+    /// one link on the current level and opens a new one whose content hangs
+    /// under the chain around the group (not under the group's own func /
+    /// value) and inherits the lambdas still open around it.
     fn push_bracket(&mut self, kind: u8) -> Result<(), DepthViolation> {
+        self.top_mut().fold_postfix();
         self.charge_postfix(self.pos)?;
-        let spine = self.top().estimate();
+        self.open_level(kind)
+    }
+
+    /// Open `kind` at `self.pos` without a link of its own (an f-string
+    /// replacement field: the f-string itself was charged).
+    fn open_level(&mut self, kind: u8) -> Result<(), DepthViolation> {
+        let spine = self.top().content_spine();
         let inherited = self.lambda_depth();
         self.brackets.push(kind);
         self.levels.push(Level {
             spine,
+            peak: spine,
             inherited,
             ..Level::ZERO
         });
@@ -584,13 +715,20 @@ impl Scanner<'_> {
     }
 
     /// Pop the innermost bracket (a closer with nothing open is left to the
-    /// tokenizer) and drop its counters; returns the kind popped.
-    fn pop_bracket(&mut self) -> Option<u8> {
+    /// tokenizer): what its level reached past its spine becomes the operand
+    /// height of the link that opened it, so a later link charged above it
+    /// is refused when the path through it would pass the cap. Returns the
+    /// kind popped.
+    fn pop_bracket(&mut self, offset: usize) -> Result<Option<u8>, DepthViolation> {
         if self.brackets.is_empty() {
-            return None;
+            return Ok(None);
         }
-        self.levels.pop();
-        self.brackets.pop()
+        let inner = self.levels.pop().unwrap_or(Level::ZERO);
+        let kind = self.brackets.pop();
+        self.top_mut()
+            .take_operand(inner.peak.saturating_sub(inner.spine));
+        self.check_estimate(offset)?;
+        Ok(kind)
     }
 
     /// Lambda nesting at the current position (open bodies outside this level
@@ -602,7 +740,8 @@ impl Scanner<'_> {
 
     /// Read the literal whose first quote byte is at `self.pos` (any prefix
     /// ends right before it). An f-string that opens a replacement field
-    /// stays on [`Self::literals`] until its `}` closes.
+    /// stays on [`Self::literals`] until its `}` closes; its first field
+    /// charges the f-string as one link on the level it sits in.
     fn start_literal(&mut self) -> Result<(), DepthViolation> {
         let quote = self.bytes[self.pos];
         let literal = Literal {
@@ -615,7 +754,7 @@ impl Scanner<'_> {
         } else {
             self.pos + 1
         };
-        match self.scan_literal(literal, body)? {
+        match self.scan_literal(literal, body, true)? {
             // A closed string is a value; replacement-field code starts in
             // operand position.
             LiteralStop::Closed(end) => {
@@ -640,7 +779,7 @@ impl Scanner<'_> {
         let Some(&literal) = self.literals.last() else {
             return Ok(());
         };
-        match self.scan_literal(literal, self.pos)? {
+        match self.scan_literal(literal, self.pos, false)? {
             LiteralStop::Closed(end) => {
                 self.literals.pop();
                 self.pos = end;
@@ -656,11 +795,15 @@ impl Scanner<'_> {
 
     /// Skip the literal body starting at `pos`. Quotes, escapes and doubled
     /// braces are handled here; replacement-field code is handed back to
-    /// [`Self::run`] so it is counted like any other code.
+    /// [`Self::run`] so it is counted like any other code. `first_field`
+    /// says whether a replacement field found here would be the literal's
+    /// first (the f-string is charged once, not per field: fields are
+    /// siblings in the AST).
     fn scan_literal(
         &mut self,
         literal: Literal,
         mut pos: usize,
+        first_field: bool,
     ) -> Result<LiteralStop, DepthViolation> {
         let Literal {
             quote,
@@ -686,7 +829,10 @@ impl Scanner<'_> {
                     continue;
                 }
                 self.pos = pos;
-                self.push_bracket(FSTRING_BRACE)?;
+                if first_field {
+                    self.charge_postfix(pos)?;
+                }
+                self.open_level(FSTRING_BRACE)?;
                 return Ok(LiteralStop::Expression(self.pos));
             }
             if fstring && b == b'}' && self.peek_at(pos + 1) == Some(b'}') {
@@ -703,7 +849,7 @@ impl Scanner<'_> {
                 pos += 1;
                 continue;
             }
-            if b == b'\n' && !triple {
+            if matches!(b, b'\n' | b'\r') && !triple {
                 // Unterminated single-quoted literal: the tokenizer ends it at
                 // the newline (ruff reports it); the line end stays for `run`.
                 return Ok(LiteralStop::Closed(pos));
@@ -792,11 +938,14 @@ impl Scanner<'_> {
     /// Expression keywords are links: `not` / `await` are prefix operators
     /// (the parser recurses per link), `if` / `else` / `or` / `and` / `in` /
     /// `is` / `yield` are binary ones at their precedence; a comprehension
-    /// `for` starts the next clause instead. Any other word is a value or a
-    /// keyword whose argument is not an expression link, so the next
-    /// `- + ~ *` after it reads as binary, so at worst the first link of a
-    /// prefix chain is charged to the loose cap, which still refuses past
-    /// [`MAX_EXPRESSION_DEPTH`].
+    /// `for` starts the next clause instead. `not in` and `is not` are one
+    /// comparison link each (the tokenizer reads them as one operator and
+    /// the AST holds them in one flat comparison), so the `not` of `not in`
+    /// and the `not` after `is` are consumed with their partner. Any other
+    /// word is a value or a keyword whose argument is not an expression link,
+    /// so the next `- + ~ *` after it reads as binary, so at worst the first
+    /// link of a prefix chain is charged to the loose cap, which still
+    /// refuses past [`MAX_EXPRESSION_DEPTH`].
     fn count_expression_word(&mut self, start: usize) -> Result<(), DepthViolation> {
         let word = &self.bytes[start..self.pos];
         if word == b"for" && !self.brackets.is_empty() {
@@ -804,9 +953,18 @@ impl Scanner<'_> {
             self.expect_operand = true;
             return Ok(());
         }
-        if matches!(word, b"not" | b"await") {
-            let level = if word == b"not" { L_NOT } else { L_AWAIT };
-            self.charge_prefix(level, start)?;
+        if word == b"not" {
+            if let Some(end) = self.next_word_end(b"in") {
+                self.pos = end;
+                self.charge_binary(L_CMP, start)?;
+            } else {
+                self.charge_prefix(L_NOT, start)?;
+            }
+            self.expect_operand = true;
+            return Ok(());
+        }
+        if word == b"await" {
+            self.charge_prefix(L_AWAIT, start)?;
             self.expect_operand = true;
             return Ok(());
         }
@@ -814,7 +972,13 @@ impl Scanner<'_> {
             b"if" | b"else" => L_TERNARY,
             b"or" | b"yield" => L_OR,
             b"and" => L_AND,
-            b"in" | b"is" => L_CMP,
+            b"in" => L_CMP,
+            b"is" => {
+                if let Some(end) = self.next_word_end(b"not") {
+                    self.pos = end;
+                }
+                L_CMP
+            }
             _ => {
                 self.expect_operand = false;
                 return Ok(());
@@ -823,6 +987,30 @@ impl Scanner<'_> {
         self.charge_binary(level, start)?;
         self.expect_operand = true;
         Ok(())
+    }
+
+    /// Offset just past `word` when the next token after the word that ends
+    /// at `self.pos` (whitespace and line breaks in between) is exactly that
+    /// word.
+    fn next_word_end(&self, word: &[u8]) -> Option<usize> {
+        let mut i = self.pos;
+        while matches!(
+            self.bytes.get(i),
+            Some(b' ' | b'\t' | b'\n' | b'\r' | b'\\')
+        ) {
+            i += 1;
+        }
+        let after = i + word.len();
+        if self.bytes.get(i..after) == Some(word)
+            && !matches!(
+                self.bytes.get(after),
+                Some(b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_')
+            )
+        {
+            Some(after)
+        } else {
+            None
+        }
     }
 
     /// Offset of the first non-whitespace byte before `start` (whitespace
@@ -985,8 +1173,9 @@ mod tests {
     #[test]
     fn fstring_field_code_counts_like_code_and_fields_are_siblings() {
         // Links inside a replacement field (attribute chains, nested
-        // f-strings) are AST depth like anywhere else; a field carries its
-        // opener plus the `+` links before it on its spine (1, 2, 3 here).
+        // f-strings) are AST depth like anywhere else; a field carries the
+        // chain it sits in -- the `+` links before it and the f-string's own
+        // link (spines 1, 2, 3 here, 4 for the nested field).
         let attrs = |n: usize| {
             format!(
                 "x = f\"{{a{}}}\" + f\"{{a{}}}\" + f\"{{f'{{a{}}}'}}\"\n",
@@ -995,12 +1184,31 @@ mod tests {
                 ".b".repeat(n)
             )
         };
-        assert_eq!(scan(&attrs(MAX_EXPRESSION_DEPTH - 3)), Ok(()));
+        assert_eq!(scan(&attrs(MAX_EXPRESSION_DEPTH - 4)), Ok(()));
         // The first field to exceed is the first one; each field is its own
         // level, so no offset is shared between them.
         assert!(matches!(
-            scan(&attrs(MAX_EXPRESSION_DEPTH)),
+            scan(&attrs(MAX_EXPRESSION_DEPTH - 3)),
             Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
+        ));
+        // The chain around an f-string keeps counting across its fields: a
+        // `+` chain threaded through f-strings is a `+` chain still (closing
+        // a field used to restart the enclosing level, which let any length
+        // of such a chain pass).
+        let threaded = |n: usize| format!("x = 1{}\n", " + f\"{d}\" + 1".repeat(n));
+        assert_eq!(scan(&threaded(1_200)), Ok(()));
+        assert!(matches!(
+            scan(&threaded(1_300)),
+            Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
+        ));
+        let after_attrs = format!(
+            "x = a{}{}\n",
+            ".b".repeat(2_000),
+            " + f\"{d}\" + e".repeat(300)
+        );
+        assert!(matches!(
+            scan(&after_attrs),
+            Err(DepthViolation::Expression { .. })
         ));
         // Prefix operators inside a field hit the prefix cap.
         let prefix = |n: usize| format!("x = f\"{{{}}}\"\n", "not ".repeat(n));
@@ -1231,53 +1439,78 @@ mod tests {
     fn expression_links_are_capped_whatever_the_line_shape() {
         // Every shape below nests one AST level per link without keeping a
         // bracket open; each was a process abort at 100k before the cap.
-        let shapes: [(&str, Shape); 10] = [
+        // `base` is the links before the first repeat, `per` the links each
+        // repeat adds: the estimate is `base + per * n`.
+        let shapes: [(&str, Shape, usize, usize); 10] = [
             (
                 "binop",
                 Box::new(|n| format!("x = 1{}\n", " + 1".repeat(n))),
+                0,
+                1,
             ),
             (
                 "binop_lines",
                 Box::new(|n| format!("x = (1\n{} )\n", " + 1\n".repeat(n))),
+                1,
+                1,
             ),
             (
                 "attribute",
                 Box::new(|n| format!("x = a{}\n", ".b".repeat(n))),
+                0,
+                1,
             ),
             (
                 "attribute_lines",
                 Box::new(|n| format!("x = (a\n{} )\n", ".b\n".repeat(n))),
+                1,
+                1,
             ),
             (
                 "subscript",
                 Box::new(|n| format!("x = a{}\n", "[b]".repeat(n))),
+                0,
+                1,
             ),
             (
                 "call",
                 Box::new(|n| format!("x = f(g){}\n", "(g)".repeat(n))),
+                1,
+                1,
             ),
             (
                 "ternary",
                 Box::new(|n| format!("x = [{}1]\n", "1 if c else ".repeat(n))),
+                1,
+                2,
             ),
             // Multi-byte comparison tokens are one link; the `=` of `<=`
             // must not end the element.
             (
                 "compare",
                 Box::new(|n| format!("x = a{}\n", " <= b".repeat(n))),
+                0,
+                1,
             ),
             (
                 "not_equal",
                 Box::new(|n| format!("x = a{}\n", " != b".repeat(n))),
+                0,
+                1,
             ),
             (
                 "shift",
                 Box::new(|n| format!("x = a{}\n", " << b".repeat(n))),
+                0,
+                1,
             ),
         ];
-        for (name, shape) in &shapes {
+        for (name, shape, base, per) in &shapes {
             assert!(scan(&shape(200)).is_ok(), "{name} at 200 links must pass");
-            let src = shape(MAX_EXPRESSION_DEPTH + 1);
+            // Exactly at the cap passes (the boundary is `> cap`, never `>=`).
+            let at_cap = (MAX_EXPRESSION_DEPTH - base) / per;
+            assert_eq!(scan(&shape(at_cap)), Ok(()), "{name} at the cap");
+            let src = shape(at_cap + 1);
             let err = scan(&src).expect_err(name);
             assert!(
                 matches!(err, DepthViolation::Expression { depth, .. } if depth == MAX_EXPRESSION_DEPTH + 1),
@@ -1301,6 +1534,14 @@ mod tests {
             .collect::<Vec<_>>()
             .join(" + ");
         assert_eq!(scan(&format!("x = {mixed}\n")), Ok(()));
+        // A sum of products is as deep as its `+` chain plus one `*` link:
+        // the `*` chains of separate terms are siblings, only the longest
+        // one counts (summing them would refuse this at 2,599).
+        let products: String = (0..1_300)
+            .map(|i| format!("{}*s1", i))
+            .collect::<Vec<_>>()
+            .join(" + ");
+        assert_eq!(scan(&format!("x = {products}\n")), Ok(()));
         // One term's `*` chain still adds to the `+` spine: 2,500 terms with
         // five `*` each is past the cap (2,499 `+` and 5 `*` on one path).
         let deep: String = (0..2_500)
@@ -1311,6 +1552,30 @@ mod tests {
             scan(&format!("x = {deep}\n")),
             Err(DepthViolation::Expression { .. })
         ));
+        // Chains in completed left operands are still on the left spine: a
+        // `*` chain, then `+`, then `<<` nest as deep as their sum. Restarting
+        // the counters per level let this shape hide 7,500 real levels behind
+        // a 2,500 estimate.
+        let stacked = |n: usize| {
+            format!(
+                "x = a{}{}{}\n",
+                " * a".repeat(n),
+                " + a".repeat(n),
+                " << a".repeat(n)
+            )
+        };
+        assert_eq!(scan(&stacked(833)), Ok(()));
+        assert!(matches!(
+            scan(&stacked(834)),
+            Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
+        ));
+        let extreme = format!(
+            "x = a{}{}{}\n",
+            " * a".repeat(2_499),
+            " + a".repeat(2_499),
+            " << a".repeat(2_500)
+        );
+        assert!(scan(&extreme).is_err());
         // A ternary's `if`/`else` count two links per level: half the chain
         // is enough to hit the cap.
         let ternary = format!(
@@ -1320,6 +1585,83 @@ mod tests {
         assert!(matches!(
             scan(&ternary),
             Err(DepthViolation::Expression { .. })
+        ));
+    }
+
+    #[test]
+    fn closed_groups_stay_on_the_left_spine_and_not_under_their_func() {
+        // What a closed group reached stays with the link that opened it: the
+        // AST has the group's chain directly under the links charged later
+        // (parentheses are transparent), so they add up. A per-level estimate
+        // that forgot completed groups let this shape hide 2,400 real levels
+        // behind every 100 new ones.
+        let chain = |n: usize| " + a".repeat(n);
+        let wrapped =
+            |inner: usize, outer: usize| format!("x = (a{}){}\n", chain(inner), chain(outer));
+        assert_eq!(scan(&wrapped(2_400, 99)), Ok(()));
+        assert!(matches!(
+            scan(&wrapped(2_400, 100)),
+            Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
+        ));
+        // Two groups deep: the inner chain is under the outer group's link
+        // and the outer chain, so the outer chain gets fewer links, and the
+        // outer group's result is again an operand of the statement chain.
+        let nested = |inner: usize, mid: usize, outer: usize| {
+            format!("x = ((a{}){}){}\n", chain(inner), chain(mid), chain(outer))
+        };
+        assert_eq!(scan(&nested(2_400, 98, 0)), Ok(()));
+        assert!(matches!(
+            scan(&nested(2_400, 98, 1)),
+            Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
+        ));
+        assert!(scan(&nested(2_400, 99, 0)).is_err());
+        // The same inside an f-string replacement field.
+        let field = format!("x = f\"{{(a{}{})}}\"\n", chain(2_400), chain(98));
+        assert_eq!(scan(&field), Ok(()));
+        let field_over = format!("x = f\"{{(a{}{})}}\"\n", chain(2_400), chain(99));
+        assert!(matches!(
+            scan(&field_over),
+            Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
+        ));
+        // The func / value chain of a group is a sibling subtree of its
+        // content (the call node holds both): only the deeper one counts, so
+        // a long attribute chain called with a long argument passes. An
+        // estimate that hung the content under the chain refused this.
+        let func = format!("x = a{}(a{})\n", ".b".repeat(1_300), ".c".repeat(1_200));
+        assert_eq!(scan(&func), Ok(()));
+        let func_over = format!("x = a{}(a{})\n", ".b".repeat(1_300), ".c".repeat(1_201));
+        assert_eq!(scan(&func_over), Ok(()));
+        // ... while a link charged after the group sits above both.
+        let after = format!(
+            "x = a{}(a{}).d{}\n",
+            ".b".repeat(1_300),
+            ".c".repeat(1_199),
+            ".d".repeat(1_200)
+        );
+        assert!(matches!(
+            scan(&after),
+            Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
+        ));
+        // Sibling operands never add: two deep groups around one `+`, or two
+        // deep f-strings around one `+`, are as deep as the deeper one.
+        let groups = format!("x = (a{}) + (a{})\n", chain(2_400), chain(2_400));
+        assert_eq!(scan(&groups), Ok(()));
+        let fstrings = format!(
+            "x = f\"{{a{}}}\" + f\"{{a{}}}\"\n",
+            ".b".repeat(2_400),
+            ".c".repeat(2_400)
+        );
+        assert_eq!(scan(&fstrings), Ok(()));
+        // ... and a postfix chain charged after a group or an f-string sits
+        // above what it reached.
+        let dotted = format!(
+            "x = f\"{{a{}}}\".d{}\n",
+            ".b".repeat(2_400),
+            ".d".repeat(100)
+        );
+        assert!(matches!(
+            scan(&dotted),
+            Err(DepthViolation::Expression { depth, .. }) if depth == MAX_EXPRESSION_DEPTH + 1
         ));
     }
 
@@ -1426,6 +1768,61 @@ mod tests {
         );
         assert_eq!(scan("m = a[1 + 1:2 + 2, 3 + 3:4 + 4]\n"), Ok(()));
         assert_eq!(scan("match p:\n    case {'a': [1, 2], 'b': x}:\n        pass\n    case 1 | 2 | 3:\n        pass\n"), Ok(()));
+    }
+
+    /// `not in` / `is not` are one comparison link (flat in the AST), a lone
+    /// `\r` ends a line like `\n`, and `...` / a trailing-dot float end a
+    /// value instead of opening an attribute link.
+    #[test]
+    fn compound_comparison_words_lone_cr_and_dots_are_read_right() {
+        let not_in = |n: usize| format!("x = a{}\n", " not in b".repeat(n));
+        assert_eq!(scan(&not_in(1_000)), Ok(()));
+        let is_not = |n: usize| format!("x = a{}\n", " is not b".repeat(n));
+        assert_eq!(scan(&is_not(1_000)), Ok(()));
+        // `not` alone is still a prefix link; names starting with the words
+        // are names.
+        assert!(matches!(
+            scan(&format!("x = {}1\n", "not ".repeat(MAX_PREFIX_DEPTH + 1))),
+            Err(DepthViolation::Prefix { .. })
+        ));
+        assert_eq!(scan("y = a not_b in_x\n"), Ok(()));
+        assert_eq!(scan("y = [i for i in r if i not in s is not t]\n"), Ok(()));
+        // Lone `\r` line endings: every statement restarts the counts, a
+        // comment ends at the `\r`, and `\` before `\r\n` still continues.
+        let cr_lines = format!("{}\r", "self.foo.bar()\r".repeat(3_000));
+        assert_eq!(scan(&cr_lines), Ok(()));
+        let cr_comment = format!("# note\rx = 1{}\r", " + 1".repeat(MAX_EXPRESSION_DEPTH + 1));
+        assert!(matches!(
+            scan(&cr_comment),
+            Err(DepthViolation::Expression { .. })
+        ));
+        assert_eq!(scan("x = 1 + \\\r\n  2\r\n"), Ok(()));
+        let cr_continued = format!(
+            "x = 1 + \\\r\n{} 1\r\n",
+            " 1 + \\\r\n".repeat(MAX_EXPRESSION_DEPTH)
+        );
+        assert!(matches!(
+            scan(&cr_continued),
+            Err(DepthViolation::Expression { .. })
+        ));
+        // `...` and `5.` end a value: the following `-` is a binary link.
+        let ellipsis = format!("x = ...{}\n", " - ...".repeat(300));
+        assert_eq!(scan(&ellipsis), Ok(()));
+        let floats = format!("x = 5.{}\n", " - 5.".repeat(600));
+        assert_eq!(scan(&floats), Ok(()));
+        assert!(matches!(
+            scan(&format!(
+                "x = 5.{}\n",
+                " - 5.".repeat(MAX_EXPRESSION_DEPTH + 1)
+            )),
+            Err(DepthViolation::Expression { .. })
+        ));
+        // An attribute link may wrap after the dot.
+        let wrapped = format!("x = (a{} b)\n", ".\nb".repeat(MAX_EXPRESSION_DEPTH));
+        assert!(matches!(
+            scan(&wrapped),
+            Err(DepthViolation::Expression { .. })
+        ));
     }
 
     #[test]
