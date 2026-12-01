@@ -3,7 +3,9 @@
 //! Responsibilities (kode2 C-20; the delivery surface is in
 //! docs/kode2/KODE_2_COMPLETE_TODO.md):
 //! - [`parse`] Python source -> ruff AST (ruff_python_parser, no reinventing the wheel) +
-//!   line locations;
+//!   line locations, gated by [`depth_scan`] (linear nesting pre-scan: sources past the
+//!   bracket / indentation / inline-compound / expression-link caps become a syntax error
+//!   instead of overflowing the recursive parser and walkers);
 //! - [`symbols`] AST -> symbol tables (four tables: classes / methods / attributes / imports,
 //!   degradable to [`kode_corpus::PythonModule`] for C-19 consistency checks and wt/parity reuse);
 //! - [`callgraph`] method-level call graph + KBEngine-specialized edges (allClients/baseClients
@@ -22,6 +24,7 @@
 pub mod callgraph;
 pub mod cancel;
 pub mod dataflow;
+pub mod depth_scan;
 pub mod graph;
 pub mod local_return;
 pub mod model;
