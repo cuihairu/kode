@@ -11,7 +11,13 @@
  * - 生成物是骨架,不是成品:属性/方法段照形态给出最小可装载样例,业务字段
  *   留给使用者填。
  * - 代理的方法段(`BaseMethods` / `CellMethods`)由命令内选择,不替引擎断言
- *   版本差异;`Parent` 恒为 `<实体名>Proxy`。
+ *   版本差异。
+ * - The proxy form's `<Parent>` names the proxied entity. The engine resolves a
+ *   Parent tag as `entity_defs/<Parent>.def` and recurses into it
+ *   (entitydef.cpp loadParentClass), so a Parent naming the proxy file itself
+ *   would recurse without end; the engine also reads defs from `entity_defs/`
+ *   only, so the file has to move there (and into entities.xml) before it is
+ *   loaded. The generated header and the outcome notes both say so.
  * - 组件挂载走实体 def 的 `<Properties>` 里加一条 `<Type> COMPONENT </Type>`
  *   属性,实体没有 `<Properties>` 段时如实报告不硬插。
  */
@@ -51,6 +57,21 @@ export type GeneratorFormKind = (typeof GENERATOR_FORM_KINDS)[number];
 /** 代理方法段:引擎按版本装载面不同,由使用者在命令内选,生成器不替引擎断言 */
 export const PROXY_METHOD_SECTIONS = ['BaseMethods', 'CellMethods'] as const;
 export type ProxyMethodSection = typeof PROXY_METHOD_SECTIONS[number];
+
+/**
+ * The one directory the engine reads entity defs from (entitydef.cpp
+ * EntityDef::initialize hardcodes `<entities>/entity_defs/`); the proxy form
+ * lands in `scripts/proxy_defs/` as a staging spot, so the artifact has to
+ * move into this directory and into entities.xml before the engine loads it.
+ */
+export const PROXY_LOAD_DIRECTORY = 'entity_defs';
+
+/** Outcome note for the proxy form: where the engine will and will not load it from */
+export function buildProxyLoadNote(entityName: string): string {
+  return `引擎只装载 ${PROXY_LOAD_DIRECTORY}/ 下并在 entities.xml 登记的 def:`
+    + `${entityName}Proxy.def 须移入 ${PROXY_LOAD_DIRECTORY}/ 并登记后才会被装载`
+    + `(Parent <${entityName}/> 解析为 ${PROXY_LOAD_DIRECTORY}/${entityName}.def)`;
+}
 
 export interface GeneratorFormPropertyInput {
   name: string;
@@ -118,7 +139,7 @@ export const GENERATOR_FORM_LABELS: Record<GeneratorFormKind, string> = {
 export const GENERATOR_FORM_CHOICES: ReadonlyArray<GeneratorFormPickItem> = [
   {
     label: 'Proxy Entity (proxy)',
-    description: 'scripts/proxy_defs/<name>Proxy.def, Parent points at the same-named Proxy',
+    description: 'scripts/proxy_defs/<name>Proxy.def, Parent = <name>; the engine loads defs only from entity_defs/',
     value: 'proxy'
   },
   {
@@ -177,7 +198,12 @@ const IMPLEMENTED_BY_VALIDATOR = (value: string): string | null =>
     ? null
     : '实现符号需形如 MODULE.symbol(引擎按「模块路径.实现对象」装载)';
 
-function headerLines(title: string, description: string | undefined, generatedAt: string): string[] {
+function headerLines(
+  title: string,
+  description: string | undefined,
+  generatedAt: string,
+  remarks: string[] = []
+): string[] {
   const lines = [
     '<!DOCTYPE entity>',
     '<!--',
@@ -187,6 +213,7 @@ function headerLines(title: string, description: string | undefined, generatedAt
   if (description) {
     lines.push(`  描述: ${description}`);
   }
+  lines.push(...remarks);
 
   lines.push(`  生成时间: ${generatedAt}`, '-->', '');
   return lines;
@@ -227,17 +254,26 @@ function parseMethodNames(raw: string | undefined): string[] {
     .filter(item => item.length > 0);
 }
 
-/** 代理 def:Parent 恒为 `<实体名>Proxy`;方法段按选择落 BaseMethods/CellMethods */
+/**
+ * Proxy def: `<Parent>` names the proxied entity (never the proxy file itself —
+ * the engine would recurse into its own def without end); the method section
+ * lands wherever the command chose. The header carries the loading remark
+ * because the staging spot is not on the engine's load path.
+ */
 export function buildProxyDefContent(input: ProxyFormInput, generatedAt = new Date().toISOString()): string {
   const proxyName = `${input.entityName}Proxy`;
   const lines = headerLines(
     `代理: ${proxyName}`,
     input.description,
-    generatedAt
+    generatedAt,
+    [
+      `  装载说明: 引擎只装载 ${PROXY_LOAD_DIRECTORY}/ 下并在 entities.xml 登记的 def,`,
+      `  本文件须移入 ${PROXY_LOAD_DIRECTORY}/ 并登记后才会被装载(Parent <${input.entityName}/> 解析为 ${PROXY_LOAD_DIRECTORY}/${input.entityName}.def)`
+    ]
   );
 
   lines.push('<root>', '');
-  lines.push('  <Parent>', `    <${proxyName}/>`, '  </Parent>', '');
+  lines.push('  <Parent>', `    <${input.entityName}/>`, '  </Parent>', '');
 
   if (input.methodNames.length > 0) {
     lines.push(`  <${input.methodSection}>`);
@@ -827,6 +863,22 @@ export async function generateGeneratorForm(
 
     if (input.kind === 'space') {
       await registerSpaceEntity(input.value.name, layout, notes, touchedFiles, ledger);
+    }
+
+    if (input.kind === 'proxy') {
+      notes.push(buildProxyLoadNote(input.value.entityName));
+      // The engine resolves the Parent tag as entity_defs/<Parent>.def and
+      // fails its start when that file is missing: report it instead of
+      // leaving a def whose parent cannot be resolved.
+      const parentDefPath = layout.entityDefsRoot
+        ? joinWorkspacePath(layout.entityDefsRoot, `${input.value.entityName}.def`)
+        : null;
+      if (parentDefPath === null || !fs.existsSync(parentDefPath)) {
+        notes.push(
+          `未找到实体 ${input.value.entityName} 的 .def,Parent <${input.value.entityName}/> 无法解析`
+          + `(引擎按 ${PROXY_LOAD_DIRECTORY}/<Parent>.def 装载父类)`
+        );
+      }
     }
 
     if (input.kind === 'component') {

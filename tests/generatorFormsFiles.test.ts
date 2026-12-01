@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  buildProxyLoadNote,
   generateGeneratorForm,
   runGeneratorFormWizard,
   type GeneratorFormInput
@@ -158,16 +159,38 @@ const fixedDictInput: GeneratorFormInput = {
 };
 
 describe('generateGeneratorForm 落盘', () => {
-  it('代理落 scripts/proxy_defs/<实体名>Proxy.def', async () => {
+  it('代理落 scripts/proxy_defs/<实体名>Proxy.def:Parent = 被代理实体,附带装载口径说明', async () => {
     const outcome = await generateGeneratorForm(proxyInput, root, { generatedAt: 'TS', layout: layout() });
 
     expect(outcome.filePath).toBe(path.join(root, 'scripts', 'proxy_defs', 'AvatarProxy.def'));
     expect(outcome.written).toBe(true);
-    expect(outcome.notes).toEqual([]);
+    // 落点不在引擎装载路径上(引擎只读 entity_defs/),说明必须随产物给出
+    expect(outcome.notes).toEqual([buildProxyLoadNote('Avatar')]);
     expect(outcome.touchedFiles).toEqual([]);
     const content = fs.readFileSync(outcome.filePath as string, 'utf8');
-    expect(content).toContain('<AvatarProxy/>');
+    // 引擎把 Parent 解析为 entity_defs/<Parent>.def 并递归装载:指向自身即无限递归
+    expect(content).toContain('  <Parent>\n    <Avatar/>\n  </Parent>');
+    expect(content).not.toContain('<AvatarProxy/>');
     expect(content).toContain('<onTargetChanged>');
+  });
+
+  it('被代理实体的 def 不存在时追加说明(Parent 无法解析,引擎启动会失败)', async () => {
+    const missing = await generateGeneratorForm(
+      { kind: 'proxy', value: { entityName: 'Ghost', methodSection: 'BaseMethods', methodNames: [] } },
+      root,
+      { generatedAt: 'TS', layout: layout() }
+    );
+    expect(missing.written).toBe(true);
+    expect(missing.notes).toEqual([
+      buildProxyLoadNote('Ghost'),
+      '未找到实体 Ghost 的 .def,Parent <Ghost/> 无法解析(引擎按 entity_defs/<Parent>.def 装载父类)'
+    ]);
+
+    // 实体定义目录都定位不到时同样如实说明
+    const noDefsRoot = await generateGeneratorForm(proxyInput, root, { generatedAt: 'TS', layout: layout({ entityDefsRoot: null }) });
+    expect(noDefsRoot.written).toBe(true);
+    expect(noDefsRoot.notes).toHaveLength(2);
+    expect(noDefsRoot.notes[1]).toContain('未找到实体 Avatar 的 .def');
   });
 
   it('空间落 def 并在 entities.xml 登记 hasBase + hasCell', async () => {
@@ -426,7 +449,8 @@ describe('runGeneratorFormWizard', () => {
     expect(content).toContain('<onTargetChanged>');
     expect(content).toContain('<syncState>');
     expect(ui.infos.some(info => info.includes('已生成代理实体'))).toBe(true);
-    expect(messages.warning).toEqual([]);
+    // The staging spot is off the engine's load path: the loading note is broadcast
+    expect(messages.warning).toEqual([buildProxyLoadNote('Avatar')]);
   });
 
   it('代理无方法名时不问方法段;取消方法段选择则中止', async () => {

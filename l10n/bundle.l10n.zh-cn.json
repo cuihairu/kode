@@ -201,7 +201,7 @@
   "Yes": "是",
   "entity_defs/<name>.def, parent Space, registered in entities.xml": "entity_defs/<名称>.def,父类 Space,并登记进 entities.xml",
   "entity_defs/components/<name>.def, mountable as a COMPONENT property on an entity": "entity_defs/components/<名称>.def,可挂载为实体的 COMPONENT 属性",
-  "scripts/proxy_defs/<name>Proxy.def, Parent points at the same-named Proxy": "scripts/proxy_defs/<实体名>Proxy.def,Parent 指向同名 Proxy",
+  "scripts/proxy_defs/<name>Proxy.def, Parent = <name>; the engine loads defs only from entity_defs/": "scripts/proxy_defs/<实体名>Proxy.def,Parent = <实体名>;引擎只装载 entity_defs/ 下的 def",
   "Arguments rejected: {reason}": "参数被拒:{reason}",
   "Auth rejected": "密码被拒",
   "Author date: {date}": "作者时间:{date}",

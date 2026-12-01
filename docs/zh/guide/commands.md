@@ -702,7 +702,7 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 标题：`Create Def Form from Wizard`
 - 作用：生成实体向导之外的定义形态，一次一种（代理 / 空间 / 组件 / 固定字典类型）
 - 各形态落点与附带改写：
-  - 代理：`scripts/proxy_defs/<实体名>Proxy.def`，`<Parent>` 指向 `<实体名>Proxy`；方法名按逗号分隔填写，方法声明在 `BaseMethods` 还是 `CellMethods` 由命令内选（引擎按版本装载面不同，生成器不替引擎断言）
+  - 代理：`scripts/proxy_defs/<实体名>Proxy.def`，`<Parent>` 指向被代理的 `<实体名>`（引擎把 Parent 标签解析为 `entity_defs/<Parent>.def` 并递归装载，指向代理自身文件会无限递归）；引擎只从 `entity_defs/` 装载 def，所以生成文件头与结果说明都注明该文件须移入 `entity_defs/` 并在 `entities.xml` 登记后才会被装载，找不到 `entity_defs/<实体名>.def` 时如实报告父类无法解析。方法名按逗号分隔填写，方法声明在 `BaseMethods` 还是 `CellMethods` 由命令内选（引擎按版本装载面不同，生成器不替引擎断言）
   - 空间：`entity_defs/<名称>.def`（父类 `Space` + 进出空间回调），并在 `entities.xml` 插一行 `hasBase="true" hasCell="true"`
   - 组件：`entity_defs/components/<名称>.def`，可选挂载——在所选实体的 `<Properties>` 段末插一条 `<Type>COMPONENT</Type>` 属性
   - 固定字典：`types.xml` 里插一个 `FIXED_DICT` 类型块（含 `<Properties>` 字段，可选 `implementedBy`）

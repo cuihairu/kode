@@ -45,7 +45,7 @@ describe('GENERATOR_FORM_CHOICES', () => {
 });
 
 describe('buildProxyDefContent', () => {
-  it('Parent 指向同名 Proxy,方法按所选段落 BaseMethods', () => {
+  it('Parent 指向被代理实体(绝不指向代理自身的 def 文件),方法按所选段落 BaseMethods', () => {
     const content = buildProxyDefContent(
       { entityName: 'Avatar', methodSection: 'BaseMethods', methodNames: ['onTargetChanged', 'syncState'] },
       TS
@@ -53,9 +53,22 @@ describe('buildProxyDefContent', () => {
 
     expect(content).toContain('  代理: AvatarProxy');
     expect(content).toContain('  生成时间: 2026-10-16T00:00:00.000Z');
-    expect(content).toContain('  <Parent>\n    <AvatarProxy/>\n  </Parent>');
+    // 引擎把 Parent 解析为 entity_defs/<Parent>.def 并递归装载(entitydef.cpp
+    // loadParentClass):指向自身即无限递归,所以标签名只能是被代理实体
+    expect(content).toContain('  <Parent>\n    <Avatar/>\n  </Parent>');
+    expect(content).not.toContain('<AvatarProxy/>');
     expect(content).toContain('  <BaseMethods>\n    <onTargetChanged>\n    </onTargetChanged>\n    <syncState>\n    </syncState>\n  </BaseMethods>');
     expect(content).not.toContain('CellMethods');
+  });
+
+  it('文件头注明装载口径:引擎只装载 entity_defs/ 下并登记的 def', () => {
+    const content = buildProxyDefContent({ entityName: 'Avatar', methodSection: 'BaseMethods', methodNames: [] }, TS);
+
+    // 落点是 scripts/proxy_defs/,不在引擎装载路径上——文件头必须说清
+    expect(content).toContain('  装载说明: 引擎只装载 entity_defs/ 下并在 entities.xml 登记的 def,');
+    expect(content).toContain('本文件须移入 entity_defs/ 并登记后才会被装载(Parent <Avatar/> 解析为 entity_defs/Avatar.def)');
+    // 说明行在注释块内,不破坏 XML
+    expect(content).toMatch(/^<!DOCTYPE entity>\n<!--\n[\s\S]*\n-->\n\n<root>/);
   });
 
   it('方法段选 CellMethods 时落到 CellMethods,描述进文件头', () => {
@@ -65,6 +78,7 @@ describe('buildProxyDefContent', () => {
     );
 
     expect(content).toContain('  描述: 怪物代理');
+    expect(content).toContain('  <Parent>\n    <Monster/>\n  </Parent>');
     expect(content).toContain('  <CellMethods>');
     expect(content).not.toContain('<BaseMethods>');
   });
@@ -72,7 +86,7 @@ describe('buildProxyDefContent', () => {
   it('无方法名时不出方法段', () => {
     const content = buildProxyDefContent({ entityName: 'Avatar', methodSection: 'BaseMethods', methodNames: [] }, TS);
 
-    expect(content).toContain('  <Parent>\n    <AvatarProxy/>\n  </Parent>\n');
+    expect(content).toContain('  <Parent>\n    <Avatar/>\n  </Parent>\n');
     expect(content).not.toContain('Methods>');
     expect(content.trimEnd().endsWith('</root>')).toBe(true);
   });

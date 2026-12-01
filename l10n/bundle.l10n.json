@@ -201,7 +201,7 @@
   "Yes": "Yes",
   "entity_defs/<name>.def, parent Space, registered in entities.xml": "entity_defs/<name>.def, parent Space, registered in entities.xml",
   "entity_defs/components/<name>.def, mountable as a COMPONENT property on an entity": "entity_defs/components/<name>.def, mountable as a COMPONENT property on an entity",
-  "scripts/proxy_defs/<name>Proxy.def, Parent points at the same-named Proxy": "scripts/proxy_defs/<name>Proxy.def, Parent points at the same-named Proxy",
+  "scripts/proxy_defs/<name>Proxy.def, Parent = <name>; the engine loads defs only from entity_defs/": "scripts/proxy_defs/<name>Proxy.def, Parent = <name>; the engine loads defs only from entity_defs/",
   "Arguments rejected: {reason}": "Arguments rejected: {reason}",
   "Auth rejected": "Auth rejected",
   "Author date: {date}": "Author date: {date}",
