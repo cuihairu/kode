@@ -22,8 +22,9 @@ CJK comment spans, apply English replacements, re-check.
             ### <id>
             <replacement text>
 
-        The replacement must be a comment of the same shape (`//...` for a
-        line comment, `/* ... */` for a block) and must contain no CJK.
+        The replacement must be a comment of the same shape (`//...` or `#...`
+        for a line comment, `/* ... */` for a block, a triple-quoted string
+        for a docstring) and must contain no CJK.
         Spans are rewritten back to front so earlier offsets stay valid;
         every file is re-lexed afterwards and must have the same number of
         comment spans as before.  Then run check_no_cjk_comments.py and
@@ -144,9 +145,18 @@ def cmd_plan(batch_dir: str, argv: list[str]) -> int:
 
 
 def _valid_replacement(old: str, new: str) -> bool:
-    """Same comment shape as the original, non-empty, no CJK left."""
+    """Same comment shape as the original, non-empty, no CJK left.
+
+    Shapes: ``//`` line, ``/* */`` block, ``#`` line (python/shell) and
+    triple-quoted docstrings (kept as strings of the same quote style).
+    """
     if not new or has_cjk(new):
         return False
+    if old[:3] in ('"""', "'''"):
+        stripped = new.rstrip()
+        return stripped.startswith(old[:3]) and stripped.endswith(old[:3]) and len(stripped) >= 6
+    if old.startswith("#"):
+        return new.startswith("#") and "\n" not in new
     if old.startswith("/*"):
         return new.startswith("/*") and new.rstrip().endswith("*/")
     return new.startswith("//") and "\n" not in new
