@@ -48,7 +48,19 @@ export function resetCoreRediscoveryRefreshersForTests(): void {
 }
 
 export function rerediscoverCore(gate: KodeCoreGate, extensionRoot: string): void {
+  const before = gate.state;
   gate.setConfig(readCoreGateConfig(extensionRoot));
+  const after = gate.state;
+  // A late-landing or replaced binary flips the serving track, or restarts the
+  // client on an empty corpus (setConfig stops the old client on a path change).
+  // Until the corpus is mirrored again the Rust face answers "no references"
+  // with full authority, so re-mirror on exactly those transitions.
+  if (before.serverPath !== after.serverPath) {
+    cancelCorpusMirrorRuns();
+  }
+  if (before.servingMode !== after.servingMode || before.serverPath !== after.serverPath) {
+    void mirrorCorpusToRust(gate);
+  }
   for (const refresh of rediscoveryRefreshers) {
     refresh();
   }
