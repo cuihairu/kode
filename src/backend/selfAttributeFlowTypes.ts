@@ -169,9 +169,16 @@ const indentOf = (line: string): number => {
 const COMMENT_ONLY = /^\s*(#.*)?$/;
 const BLANK = /^\s*$/;
 
-/** `self.<attr> = <expr>` (exact attr match; assignment shape, not `==`) */
+/**
+ * Further plain-name targets of a chained assignment around `self.<attr>`
+ * (`a = self.x = expr`, `self.x = a = expr`): Python hands the rightmost
+ * expression to every target, so `self.x` receives the trailing expression.
+ */
+const CHAIN_TARGETS = String.raw`(?:[A-Za-z_]\w*\s*=\s*(?!=))*`;
+
+/** `self.<attr> = <expr>` (exact attr match; assignment shape, not `==`; chained targets allowed on both sides) */
 const selfAssignment = (attr: string): RegExp =>
-  new RegExp(`^\\s*self\\.${escapeRegExp(attr)}\\s*=\\s*(?!=)(.+)$`);
+  new RegExp(`^\\s*${CHAIN_TARGETS}self\\.${escapeRegExp(attr)}\\s*=\\s*(?!=)(.+)$`);
 
 /** `if self.<attr> is None:` (a positive None-guard) */
 const noneGuard = (attr: string): RegExp =>
@@ -205,7 +212,10 @@ function assignmentRhs(text: string, attr: string): string | null {
   if (!match) {
     return null;
   }
-  return stripTrailingComment(match[1]);
+  // `self.x = a = expr`: the targets behind `self.x` go too, the rightmost
+  // expression is what `self.x` receives
+  const rhs = match[1].replace(new RegExp(`^${CHAIN_TARGETS}`), '');
+  return stripTrailingComment(rhs);
 }
 
 function stripTrailingComment(rhs: string): string {

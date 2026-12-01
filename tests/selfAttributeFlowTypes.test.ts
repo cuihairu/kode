@@ -589,3 +589,46 @@ describe('流类型原子面与扫描臂(覆盖补测)', () => {
     expect(inferSelfAttributeFlow(bareAnnotated, 3, 'x', {})!.types).toEqual(['list']);
   });
 });
+
+describe('链式赋值写点(2026-12-01 全仓对抗审查:对拍红 Avatar.py `sends = self._mailSends = {}`)', () => {
+  it('a = self.x = {}: 写点与其后读点取最右表达式类型(与 Rust 真域一致)', () => {
+    const lines = [
+      'class Foo:',
+      '    def m(self):',
+      '        sends = getattr(self, "_mailSends", None)',
+      '        if sends is None:',
+      '            sends = self._mailSends = {}',
+      '        sends[1] = 2',
+      '        x = self._mailSends'
+    ];
+    // 查询位 = 写点行 4 与读点行 6:Python 把最右表达式赋给每个目标
+    expect(inferSelfAttributeFlow(lines, 4, '_mailSends', {})?.annotation).toBe('dict');
+    expect(inferSelfAttributeFlow(lines, 6, '_mailSends', {})?.annotation).toBe('dict');
+  });
+
+  it('self.x = a = {}: 后置目标同样剥掉,取最右表达式', () => {
+    const lines = [
+      'class Foo:',
+      '    def m(self):',
+      '        self._x = a = []',
+      '        b = self._x'
+    ];
+    expect(inferSelfAttributeFlow(lines, 2, '_x', {})?.annotation).toBe('list');
+    expect(inferSelfAttributeFlow(lines, 3, '_x', {})?.annotation).toBe('list');
+  });
+
+  it('比较符不是赋值:self.x == a / a = self.x == b 不当写点', () => {
+    const lines = [
+      'class Foo:',
+      '    def __init__(self):',
+      '        self._x = None',
+      '    def m(self):',
+      '        if self._x == {}:',
+      '            pass',
+      '        a = self._x == {}',
+      '        b = self._x'
+    ];
+    const flow = inferSelfAttributeFlow(lines, 7, '_x', {});
+    expect(flow?.hasNone).toBe(true);
+  });
+});
