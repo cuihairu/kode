@@ -963,9 +963,10 @@ fn same_line_ternary(line: &[u16], subject: &[u16]) -> bool {
         {
             return true;
         }
-        // 可选组 `is\s+not\s+None`(仅可能起于空白游程终点)
-        if starts_with(line, k, "is") {
-            let mut m = k + 2;
+        // Optional group `is\s+not\s+None`: TS `\s*(is\s+not\s+None)?` skips any whitespace run before the group, so the
+        // group can only start at the end of that run (`run`; zero-width when the subject is directly followed by `is`).
+        if starts_with(line, run, "is") {
+            let mut m = run + 2;
             let ws = m;
             while m < line.len() && is_js_space(line[m]) {
                 m += 1;
@@ -1536,20 +1537,38 @@ mod tests {
         assert!(!is_not_prefixed(&u("nothing")));
         // same_line_ternary 双形与拒绝
         assert!(same_line_ternary(&u("v = x if cell else y"), &u("cell")));
-        // 分歧钉板:TS \s*(is\s+not\s+None)?\s+else 吃空白后组可匹配(带空格全形
-        // TS=true);Rust starts_with(k,"is") 要求 subject 后零空白 → 带空格恒 false。
-        // 登记不修:修复属源码逻辑变更,归独立批拍板。
-        assert!(!same_line_ternary(
+        // Spaced full form (the idiomatic shape): TS `\s*(is\s+not\s+None)?` skips the whitespace before the group,
+        // so the Rust arm must too -- it used to require the subject to be directly followed by `is`, which left this
+        // shape unsuppressed and reported a false positive on the production lane.
+        assert!(same_line_ternary(
             &u("v = x if cell is not None else y"),
             &u("cell")
         ));
-        // 零空白形 subject 后紧接 is → Rust 臂唯一真值形态(TS 同真)
+        // Zero-whitespace form: subject directly followed by `is` (TS is true as well: no `\b` before the group).
         assert!(same_line_ternary(
             &u("v = x if cellis not None else y"),
             &u("cell")
         ));
         assert!(!same_line_ternary(&u("x = y iffy cell else z"), &u("cell")));
         assert!(!same_line_ternary(&u("x = y if other else z"), &u("cell")));
+        // Whitespace inside the group and the `else` word boundary are still required (TS `\s+` / `\b`).
+        assert!(!same_line_ternary(
+            &u("v = x if cell isnot None else y"),
+            &u("cell")
+        ));
+        assert!(!same_line_ternary(
+            &u("v = x if cell is not Noneelse y"),
+            &u("cell")
+        ));
+        assert!(!same_line_ternary(
+            &u("v = x if cell is not None elsey"),
+            &u("cell")
+        ));
+        // Whitespace run before `else` may be several spaces or a tab (TS `\s+`).
+        assert!(same_line_ternary(
+            &u("v = x if cell   is  not\tNone  else y"),
+            &u("cell")
+        ));
         // has_alias_hint 边界
         assert!(has_alias_hint(&u("q = self.base")));
         assert!(has_alias_hint(&u("q=self.cell"))); // 无空白形
@@ -1691,17 +1710,25 @@ mod tests {
     }
 
     #[test]
-    fn cov_ternary_full_form_current_semantics() {
-        // 带空格全形:Rust same_line_ternary 可选组臂零空白才真(TS 吃 \s* 后可
-        // 匹配,分歧登记)→ 现状不压制,如实钉 1 条
+    fn cov_ternary_full_form_suppresses_spaced_and_zero_ws() {
+        // Spaced full form (the idiomatic `x if c is not None else y`): the TS regex matches it, so the Rust arm
+        // suppresses the finding too -- the production lane must not report a false positive here.
         let spaced = concat!(
             "class A:\n",                                                    // 0
             "    def f(self):\n",                                            // 1
             "        v = self.cell.foo() if self.cell is not None else 0\n", // 2
         );
-        let found = run_with(spaced, vec![class(0, 3, &[1])], HashMap::new());
+        assert!(run_with(spaced, vec![class(0, 3, &[1])], HashMap::new()).is_empty());
+        // A broken full form is still reported: `None` must be followed by whitespace before `else` (TS `\s+else\b`).
+        let glued = concat!(
+            "class A:\n",                                                   // 0
+            "    def f(self):\n",                                           // 1
+            "        v = self.cell.foo() if self.cell is not Noneelse 0\n", // 2
+        );
+        let found = run_with(glued, vec![class(0, 3, &[1])], HashMap::new());
         assert_eq!(found.len(), 1);
-        // 零空白形:subject 紧接 is → 深臂真值 → 压制
+        assert_eq!(found[0].kind, "receiverNone");
+        // Zero-whitespace form: subject directly followed by `is` -> deep arm true -> suppressed
         let zero_ws = concat!(
             "class A:\n",                                                   // 0
             "    def f(self):\n",                                           // 1

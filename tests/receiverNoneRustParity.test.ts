@@ -138,6 +138,17 @@ const SYNTHETIC_SAMPLES: Array<{
     text: 'class Avatar:\n    def onSay(self):\n        v = self.cell.doAttack() if self.cell else 0\n'
   },
   {
+    // Spaced full form: TS `\s*(is\s+not\s+None)?\s+else` matches it; the Rust arm used to require zero whitespace
+    // before `is` and reported a false positive here.
+    label: 'same-line-ternary-full-form',
+    text: 'class Avatar:\n    def onSay(self):\n        v = self.cell.doAttack() if self.cell is not None else 0\n'
+  },
+  {
+    // `None` glued to `else` is not a ternary for either lane (TS `\s+else\b`) -> still reported on both.
+    label: 'same-line-ternary-glued-else-reports',
+    text: 'class Avatar:\n    def onSay(self):\n        v = self.cell.doAttack() if self.cell is not Noneelse 0\n'
+  },
+  {
     label: 'mask-comment-string',
     text: 'class Avatar:\n    def onSay(self):\n        # self.cell.doAttack()\n        s = "self.cell.doAttack()"\n'
   },
