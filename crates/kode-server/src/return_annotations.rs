@@ -1,12 +1,12 @@
-//! 返回注解逐文件提取 RPC 面(RUST-MIGRATION-AUDIT-006 B1 车道批 3):
-//! `$/kode/python/returnAnnotations`,薄面承载三事实——注解事实
-//! (kode-python::return_annotations::collect_file_annotation_facts,首定义
-//! 优先,`->` 缺记 null 遮蔽磁盘)、导入绑定(extract_file_imports,from/bare
-//! 分列)、逐行单跳赋值调用(parse_local_assignment_call × 行,**输入=
-//! python_lexical_mask 全文掩码后按 '\n' 切分**——与 TS matchingAssignments
-//! KR-AUD-64 口径逐字对齐:全文掩跨行三引号体,split('\n') 保留行内孤立 \r)。
-//! 前两事实收 TS 原文(提取核内单行掩码 maskCodeLine 自带,同 TS 逐字)。
-//! 出参键 camelCase;消息/工作区机械不出 Rust,桶装配与查询级联留 TS。
+//! Per-file return annotation extraction RPC face (RUST-MIGRATION-AUDIT-006 B1 lane batch 3):
+//! `$/kode/python/returnAnnotations`, a thin face carrying three facts -- annotation facts
+//! (kode-python::return_annotations::collect_file_annotation_facts, first definition
+//! wins, a missing `->` records null shadowing the disk), import bindings (extract_file_imports, from/bare
+//! listed separately), per-line single-hop assignment calls (parse_local_assignment_call x lines, **input =
+//! the full-text mask from python_lexical_mask split on '\n'** -- verbatim aligned with the TS matchingAssignments
+//! KR-AUD-64 criteria: the full-text mask covers multi-line triple-quoted bodies, split('\n') keeps an isolated \r inside a line).
+//! The first two facts take the TS raw text (the extraction core carries its own single-line mask maskCodeLine, verbatim same as TS).
+//! Output keys are camelCase; messages/workspace mechanics never leave Rust, bucket assembly and query cascading stay in TS.
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -20,7 +20,7 @@ pub fn register(reg: &mut RpcRegistry) {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ReturnAnnotationsParams {
-    /// python 文件原文(提取核内自带单行掩码;逐行调用面另做全文掩码)
+    /// python file raw text (the extraction core carries its own single-line mask; the per-line call face does a full-text mask separately)
     text: String,
 }
 
@@ -58,9 +58,9 @@ fn return_annotations(params: Value) -> Result<Value, String> {
             }))
             .collect::<Vec<_>>(),
     });
-    // 逐行单跳调用:全文掩码(python_lexical_mask 单一来源)后 '\n' 切分——
-    // 与 TS matchingAssignments 的 maskPythonNonCode(lines.join('\n')).split('\n')
-    // 同法(非 split_crlf:行内孤立 \r 保留在行内,parse 面 `(.+)$` 同判失配)
+    // per-line single-hop calls: full-text mask (python_lexical_mask single source) then split on '\n' --
+    // same method as the TS matchingAssignments' maskPythonNonCode(lines.join('\n')).split('\n')
+    // (not split_crlf: an isolated \r inside a line stays in the line; the parse face `(.+)$` fails to match the same way)
     let masked = crate::python_lexical_mask::mask_python_non_code(&params.text);
     let mut local_assignment_calls: Vec<Value> = Vec::new();
     let mut line_start = 0usize;
@@ -92,7 +92,7 @@ fn return_annotations(params: Value) -> Result<Value, String> {
     }))
 }
 
-// ---- 单测 -----------------------------------------------------------------
+// ---- unit tests -----------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
@@ -135,7 +135,7 @@ mod tests {
 
     #[test]
     fn calls_triple_quote_body_masked_out() {
-        // 全文掩码跨行三引号体:体内 `x = f()` 形行不再成调用(词法掩码职责)
+        // full-text mask over a multi-line triple-quoted body: `x = f()`-shaped lines inside the body no longer become calls (lexical mask's job)
         let text = "s = \"\"\"\ninner = fake()\n\"\"\"\nok = real()\n";
         let out = run(text);
         let calls = out["localAssignmentCalls"].as_array().unwrap();

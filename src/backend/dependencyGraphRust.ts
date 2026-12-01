@@ -1,13 +1,14 @@
 /**
- * IDE-RUST-007:def 依赖图 Rust 核心接线。
+ * IDE-RUST-007: def dependency graph Rust core wiring.
  *
- * 图拓扑推导在 Rust(`$/kode/dependency/graph`);本模块只做输入收集
- * (entities.xml/types.xml/全部 def 原文+路径+分类、python 实现文件路径、
- * user_type 实现路径)与结果形状校验。Rust 不可用(无 gate/调用失败/形状
- * 不符)返回 null,由调用方回落到现有 TS EntityDependencyAnalyzer(降级视图)。
+ * Graph topology derivation lives in Rust (`$/kode/dependency/graph`); this module only does input collection
+ * (entities.xml/types.xml/all def raw text + paths + classification, python implementation file paths,
+ * user_type implementation paths) and result shape validation. When Rust is unavailable (no gate / call
+ * failure / shape mismatch) it returns null and the caller falls back to the existing TS EntityDependencyAnalyzer
+ * (degraded view).
  *
- * python 文件路径解析保留 TS(脚本目录约定 + ImplementedBy 模块解析,配置/
- * 文件系统感知,与 entityMapping/definitionWorkspace 同源);图拓扑推导归 Rust。
+ * python file path resolution stays in TS (script directory convention + ImplementedBy module resolution, config/
+ * file-system aware, same source as entityMapping/definitionWorkspace); graph topology derivation belongs to Rust.
  */
 
 import * as fs from 'fs';
@@ -22,7 +23,7 @@ import {
 import { getKodeCoreShadowGate } from './kodeCoreShadowFaces';
 import { findFilesAcrossRoots } from '../scanRoots';
 
-/** Rust 依赖图节点(kind 六员;entity 带 types,type 带 implFile 视有无)。 */
+/** Rust dependency graph node (kind has six members; entity carries types, type carries implFile depending on presence). */
 export interface DependencyGraphRustNode {
   readonly id: string;
   readonly kind: 'entity' | 'def' | 'interface' | 'component' | 'type' | 'python';
@@ -32,8 +33,8 @@ export interface DependencyGraphRustNode {
   readonly implFile?: string;
 }
 
-/** Rust 依赖图边(kind 七员:registration/inheritance/is-a/has-a/property-type/
- * implements/method-impl;has-a/property-type 带 label)。 */
+/** Rust dependency graph edge (kind has seven members: registration/inheritance/is-a/has-a/property-type/
+ * implements/method-impl; has-a/property-type carry a label). */
 export interface DependencyGraphRustEdge {
   readonly from: string;
   readonly to: string;
@@ -52,7 +53,7 @@ export interface DependencyGraphRustStats {
   readonly pythonCount: number;
 }
 
-/** Rust `$/kode/dependency/graph` 完整结果。 */
+/** Full result of Rust `$/kode/dependency/graph`. */
 export interface DependencyGraphRust {
   readonly nodes: DependencyGraphRustNode[];
   readonly edges: DependencyGraphRustEdge[];
@@ -63,7 +64,7 @@ export interface DependencyGraphRust {
 
 const KIND_SET = new Set(['entity', 'def', 'interface', 'component', 'type', 'python']);
 
-/** 结果形状校验:不合规返回 false,调用方回落 TS 兜底。 */
+/** Result shape validation: returns false when non-compliant, the caller falls back to the TS fallback. */
 function shapeCheckDependencyGraph(value: unknown): value is DependencyGraphRust {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -92,7 +93,7 @@ function shapeCheckDependencyGraph(value: unknown): value is DependencyGraphRust
   return true;
 }
 
-/** def 目录分类:按与 entityDefsRoot/interfacesRoot/componentsRoot 的前缀关系。 */
+/** def directory classification: by prefix relation to entityDefsRoot/interfacesRoot/componentsRoot. */
 function classifyDefPath(layout: ReturnType<typeof getDefinitionWorkspaceLayout>, filePath: string): string {
   const under = (root: string | null): boolean =>
     root !== null && (filePath === root || filePath.startsWith(`${root}${path.sep}`));
@@ -108,7 +109,7 @@ function classifyDefPath(layout: ReturnType<typeof getDefinitionWorkspaceLayout>
   return 'def';
 }
 
-/** 收集全部 .def 原文 + 路径 + 分类(实体/接口/组件/其他)。 */
+/** Collect all .def raw text + paths + classification (entity/interface/component/other). */
 async function collectDependencyDefs(
   root: string
 ): Promise<{ defs: Record<string, string>; paths: Record<string, string>; categories: Record<string, string> }> {
@@ -131,9 +132,9 @@ async function collectDependencyDefs(
 }
 
 /**
- * python 实现文件候选(仅返回存在的文件):与 entityMapping 的脚本目录约定
- * 同源(脚本根四形态 + 角色目录 + 接口单/复数 + Interface_ 变体 + 组件
- * components/ 嵌套),按 def 分类跨 base/cell/client 取并集。
+ * python implementation file candidates (only existing files returned): same source as entityMapping's script
+ * directory convention (four script root shapes + role directory + interface singular/plural + Interface_ variants +
+ * components/ nesting), unioned across base/cell/client per def classification.
  */
 function collectPythonFilesForDefs(
   root: string,
@@ -151,8 +152,8 @@ function collectPythonFilesForDefs(
 
   for (const entry of entries) {
     const roots = [...baseRoots];
-    // 资产根不在工作区根本身(<repo>/<xxx>_assets 布局)时,按 def 所在
-    // entity_defs 父目录反推 scripts 根(与 entityMapping getPythonScriptRoots 同)。
+    // when the asset root is not the workspace root itself (the <repo>/<xxx>_assets layout), derive the scripts root from the
+    // entity_defs parent directory where the def lives (same as entityMapping getPythonScriptRoots).
     const defsDir = findEntityDefsDirForDefFile(entry.filePath);
     if (defsDir) {
       const parent = path.dirname(defsDir);
@@ -197,7 +198,7 @@ function collectPythonFilesForDefs(
   return result;
 }
 
-/** user_type 实现路径:getCustomTypeInfos 已解析 implementedBy → pythonFilePath。 */
+/** user_type implementation path: getCustomTypeInfos-resolved implementedBy -> pythonFilePath. */
 function collectTypeImpls(root: string): Record<string, string> {
   const impls: Record<string, string> = {};
   for (const info of getCustomTypeInfos(root)) {
@@ -209,8 +210,8 @@ function collectTypeImpls(root: string): Record<string, string> {
 }
 
 /**
- * 主路径:Rust 核心推导依赖图。Rust 不可用或结果不合规返回 null,
- * 由调用方回落到 TS EntityDependencyAnalyzer(降级 entity→entity 图)。
+ * Main path: the Rust core derives the dependency graph. When Rust is unavailable or the result is non-compliant it returns null,
+ * and the caller falls back to the TS EntityDependencyAnalyzer (degraded entity->entity graph).
  */
 export async function buildDependencyGraphInRust(root: string): Promise<DependencyGraphRust | null> {
   const gate = getKodeCoreShadowGate();

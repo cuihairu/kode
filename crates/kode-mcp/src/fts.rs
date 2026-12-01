@@ -487,8 +487,8 @@ mod tests {
 
     #[test]
     fn open_on_a_file_path_is_an_honest_error() {
-        // open 的首个动作是 create_dir_all:路径被同名文件占住时必须报错
-        // (错误携带路径)而不是 panic/静默——MCP 启动面依赖这个诚实错误。
+        // the first action of open is create_dir_all: when the path is occupied by a same-named file it must error
+        // (the error carries the path) rather than panic/stay silent -- the MCP startup face relies on this honest error.
         let base =
             std::env::temp_dir().join(format!("kode-mcp-fts-open-err-{}", std::process::id()));
         std::fs::create_dir_all(&base).unwrap();
@@ -513,19 +513,19 @@ mod tests {
             ],
         )
         .unwrap();
-        // limit 0 按契约收敛为至少搜 1 条(limit.max(1)):不报错、不挂起。
+        // limit 0 converges to at least 1 hit per the contract (limit.max(1)): no error, no hang.
         let hits = fts.search("sigma", 0).unwrap();
         assert_eq!(hits.len(), 1, "limit 0 answers exactly one hit");
         assert_eq!(fts.search("sigma", 1).unwrap().len(), 1);
-        // 超出语料规模的 limit 如实返回全量,不是错误。
+        // a limit beyond the corpus size honestly returns everything; not an error.
         assert_eq!(fts.search("sigma", 100).unwrap().len(), 2);
     }
 
     #[test]
     fn name_match_outranks_content_only_match() {
         let fts = FtsIndex::open_in_memory().unwrap();
-        // 同词频(各 1 次)同语料规模:name 命中(name 字段 3.0 boost)必须排在
-        // 仅正文命中的前面——字段加权是搜索排序的设计决策,锁死。
+        // same term frequency (1 each) and same corpus size: a name hit (name field 3.0 boost) must rank before
+        // body-only hits -- field weighting is a design decision of search ranking, locked.
         fts.replace_file(
             "a.md",
             &[node("s:a", "a.md", "Gateway", "other words here")],
@@ -542,8 +542,8 @@ mod tests {
         assert!(hits[0].1 > hits[1].1);
     }
 
-    /// 未闭合引号触发严格解析失败 → 降级为 default 分词的合取查询;
-    /// 纯标点引号体走「不可合取词」兜底(NUL term)诚实返回空。
+    /// An unclosed quote triggers a strict parse failure -> degrade to a conjunctive query over default tokenisation;
+    /// a pure-punctuation quoted body goes through the "non-conjunctable term" fallback (NUL term) and honestly returns empty.
     #[test]
     fn unbalanced_quote_falls_back_to_term_conjunction() {
         let fts = FtsIndex::open_in_memory().unwrap();
@@ -556,14 +556,14 @@ mod tests {
             "fallback conjunction must still find the term"
         );
         assert_eq!(hits[0].0, "s:a");
-        // 未闭合的纯标点短语:解析失败 + 分词零词元 → 不可合取兜底,空集。
+        // unclosed pure-punctuation phrase: parse failure + zero tokens -> non-conjunctable fallback, empty set.
         assert!(fts.search("\"!!!", 10).unwrap().is_empty());
     }
 
-    /// 底层 tantivy 目录只读后,replace_file 的 commit 失败必须如实上抛
-    /// (e_string 映射),绝不 panic。chmod 500 而非 rm -rf/占位文件:
-    /// 删除/顶替都与 tantivy 后台线程竞态(CI 盘上目录被重建或残留),
-    /// 权限位由内核保证 commit 新建段文件必 EACCES,跨环境确定。
+    /// After the underlying tantivy directory is made read-only, a replace_file commit failure must be honestly propagated
+    /// (e_string mapping), never panic. chmod 500 rather than rm -rf/placeholder file:
+    /// deleting/replacing races with tantivy background threads (the directory gets rebuilt or left behind on CI disks),
+    /// permission bits are guaranteed by the kernel: commit creating new segment files must hit EACCES, deterministic across environments.
     #[test]
     #[cfg(unix)]
     fn replace_file_after_backing_dir_locked_is_honest_error() {
@@ -575,7 +575,7 @@ mod tests {
         let err = fts
             .replace_file("a.md", &[node("s:a", "a.md", "T", "content words")])
             .expect_err("commit against a read-only backing dir must error");
-        // 先恢复权限再断言,保证清理可用。
+        // restore permissions first, then assert, so cleanup stays possible.
         std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
         assert!(!err.is_empty(), "error carries the tantivy failure");
         std::fs::remove_dir_all(&dir).ok();

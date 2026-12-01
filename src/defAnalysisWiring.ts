@@ -1,5 +1,5 @@
-// KODE-ARCH-002:extension.ts 装配模块——.def 静态分析(性能分析建议)。
-// 纯移动:命令体/输出通道/诊断集合逐行迁出 activate,装配顺序由调用方保持。
+// KODE-ARCH-002: extension.ts wiring module -- .def static analysis (performance analysis suggestions).
+// Pure move: the command body / output channel / diagnostics collection were migrated out of activate line by line; the wiring order is kept by the caller.
 import * as path from 'path';
 import { l10nText } from './nlsRuntime';
 import * as vscode from 'vscode';
@@ -14,8 +14,8 @@ export interface DefAnalysisWiring {
 }
 
 export function wireDefAnalysis(): DefAnalysisWiring {
-  // .def 静态分析建议(性能分析):扫描工作区全部 .def,报告写入输出面板
-  // 并以诊断形式落到问题列表
+  // .def static analysis suggestions (performance analysis): scan all .def files in the workspace, write the report to the output panel
+  // and land it in the problems list as diagnostics
   const defAnalysisOutputChannel = vscode.window.createOutputChannel(l10nText('KBEngine Def Analysis'));
   const defAnalysisDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-def-analysis'
@@ -31,7 +31,7 @@ export function wireDefAnalysis(): DefAnalysisWiring {
 
       defAnalysisOutputChannel.clear();
       defAnalysisDiagnostics.clear();
-      // 每个 .def 只打开一次:文本缓存供单文件检查与继承链闭包(collectInheritedNames)共用
+      // each .def is opened only once: the text cache is shared by the single-file check and the inheritance chain closure (collectInheritedNames)
       const sortedUris = defUris.sort((a, b) => a.fsPath.localeCompare(b.fsPath));
       const openedDocuments = new Map<string, vscode.TextDocument>();
       const defTexts = new Map<string, string>();
@@ -43,9 +43,9 @@ export function wireDefAnalysis(): DefAnalysisWiring {
       const readDefText = (filePath: string): string | null =>
         defTexts.get(path.resolve(filePath)) ?? null;
 
-      // Rust lint 注册表 unknown-type-reference 的类型语料:跨工作区根并集
-      // (types.xml 自定义类型 + 已注册实体名;内建类型由 Rust 侧自带)。
-      // 计算失败退化为空语料(只查内建),不阻塞分析命令。
+      // Type corpus for the Rust lint registry's unknown-type-reference rule: union across workspace roots
+      // (types.xml custom types + registered entity names; builtin types come with the Rust side).
+      // A computation failure degrades to an empty corpus (builtins only), never blocking the analysis command.
       const knownTypes = collectKnownTypesForAnalysis();
       let totalFindings = 0;
       for (const uri of sortedUris) {
@@ -86,9 +86,9 @@ export function wireDefAnalysis(): DefAnalysisWiring {
       );
     }
   );
-  // 分析命令的类型语料:types.xml 自定义类型 + 已注册实体名(unknown-type-
-  // reference 规则用;Rust 侧以 builtin ∪ 语料判已知)。空根/读取失败退化为
-  // 空集(只查内建),不虚构语料也不抛错。
+  // Type corpus for the analysis command: types.xml custom types + registered entity names (for the unknown-type-
+  // reference rule; the Rust side treats builtin union corpus as known). An empty root / read failure degrades to
+  // the empty set (builtins only), no fabricated corpus and no throw.
   function collectKnownTypesForAnalysis(): string[] {
     try {
       const names = new Set<string>();

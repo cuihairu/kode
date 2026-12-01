@@ -1,11 +1,11 @@
 /**
- * 核对一个目标版本的 watcher 协议号(IDE-LIV-002):逐条核对记录,把
- * 生产映射(src/kbengineProtocol.ts WATCHER_QUERY_MSG_IDS 与回包常量)
- * 钉到具体引擎版本源码——目标版本 kbengine@f85ad81(本机仓核对),
- * 请求号出自 kbe/res/server/messages_fixed_defaults.xml 的
- * <组件::queryWatcher> 段,回包号 65502 出自 kbe/src/lib/helper/
- * console_helper.h 的 CONSOLE_WATCHERCB_MSGID。verify 函数把审计表与
- * 生产映射逐条咬合:任何一侧漂移测试即红,不沿用未验证常量。
+ * Verify the watcher protocol numbers of a target version (IDE-LIV-002): record verified item by item, pinning the
+ * production mapping (src/kbengineProtocol.ts WATCHER_QUERY_MSG_IDS and the reply constants) to the source of a
+ * concrete engine version -- target version kbengine@f85ad81 (verified in the local repo); the request numbers
+ * come from the <component::queryWatcher> sections of kbe/res/server/messages_fixed_defaults.xml, the reply
+ * number 65502 comes from CONSOLE_WATCHERCB_MSGID in kbe/src/lib/helper/console_helper.h. The verify function
+ * meshes the audit table with the production mapping item by item: any drift on either side turns the test red;
+ * unverified constants are not carried over.
  */
 
 import {
@@ -16,7 +16,7 @@ import {
   LOGGER_REGISTER_LOG_WATCHER_MSG_ID
 } from './backend/kbengineProtocol';
 
-/** 核对所用目标版本(引擎仓与文件,登记面 LIV-001 的 engineVersion 对齐) */
+/** Target version used for verification (engine repo and file; aligned with engineVersion on the LIV-001 registry face) */
 export const WATCHER_PROTOCOL_AUDIT_VERSION = {
   repoUrl: 'https://github.com/kbengine/kbengine',
   commit: 'f85ad81',
@@ -24,15 +24,15 @@ export const WATCHER_PROTOCOL_AUDIT_VERSION = {
 };
 
 export interface WatcherMessageProtocolAuditEntry {
-  /** COMPONENT_TYPE 枚举值(common.h) */
+  /** COMPONENT_TYPE enum values (common.h) */
   componentType: number;
   componentName: string;
   requestMsgId: number;
-  /** 引擎源码依据:文件 + xml 段名(段名带号,逐条可指) */
+  /** Engine source basis: file + xml section name (section name carries the number, each item pointable) */
   requestSource: string;
 }
 
-/** 请求号逐条引据(f85ad81 核对所得) */
+/** Request number citations item by item (obtained from verifying f85ad81) */
 export const WATCHER_MESSAGE_PROTOCOL_AUDIT: WatcherMessageProtocolAuditEntry[] = [
   { componentType: 1, componentName: 'dbmgr', requestMsgId: 41006, requestSource: 'kbe/res/server/messages_fixed_defaults.xml <Dbmgr::queryWatcher><id>41006' },
   { componentType: 2, componentName: 'loginapp', requestMsgId: 41003, requestSource: 'kbe/res/server/messages_fixed_defaults.xml <Loginapp::queryWatcher><id>41003' },
@@ -44,7 +44,7 @@ export const WATCHER_MESSAGE_PROTOCOL_AUDIT: WatcherMessageProtocolAuditEntry[] 
   { componentType: 13, componentName: 'interfaces', requestMsgId: 41007, requestSource: 'kbe/res/server/messages_fixed_defaults.xml <Interfaces::queryWatcher><id>41007' }
 ];
 
-/** 回包号引据:watcher 数据回包走 console 通道 */
+/** Reply number citation: watcher data replies go through the console channel */
 export const WATCHER_CB_PROTOCOL_AUDIT = {
   msgId: 65502,
   source: 'kbe/src/lib/helper/console_helper.h:11 CONSOLE_WATCHERCB_MSGID = 65502'
@@ -55,7 +55,7 @@ export interface WatcherProtocolVerifyVerdict {
   mismatches: string[];
 }
 
-/** 生产映射 ↔ 审计表逐条咬合:缺键/多键/错号都点名 */
+/** Production mapping <-> audit table meshed item by item: missing keys / extra keys / wrong numbers all named */
 export function verifyWatcherProtocolAgainstAudit(
   actual: Record<number, number>
 ): WatcherProtocolVerifyVerdict {
@@ -79,9 +79,9 @@ export function verifyWatcherProtocolAgainstAudit(
 }
 
 // ---------------------------------------------------------------------------
-// guiconsole console 链路(KB-GC-001)审计锁:日志 tail 面的请求/回执号逐条
-// 引据,生产常量(src/kbengineProtocol.ts LOGGER_* / CONSOLE_LOG_MSG_ID)与
-// 本表逐条咬合,漂移即红(IDE-LIV-002 同一机制)。
+// guiconsole console chain (KB-GC-001) audit lock: request/receipt numbers of the log tail face cited item by
+// item; the production constants (src/kbengineProtocol.ts LOGGER_* / CONSOLE_LOG_MSG_ID) and this table are
+// meshed item by item, drift turns red (same mechanism as IDE-LIV-002).
 export const CONSOLE_PROTOCOL_AUDIT_VERSION = {
   repoUrl: 'https://github.com/kbengine/kbengine',
   commit: '3082ab5',
@@ -121,7 +121,7 @@ export const CONSOLE_PROTOCOL_AUDIT: {
   }
 };
 
-/** console 链生产常量 ↔ 审计表咬合;actual 缺省=当前生产常量(测试传伪造表测漂移) */
+/** console chain production constants <-> audit table meshing; actual defaults to the current production constants (tests pass a forged table to test drift detection) */
 export function verifyConsoleProtocolAgainstAudit(
   actual: {
     appActiveTick: number;

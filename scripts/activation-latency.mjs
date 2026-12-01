@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// RUST-022 extension activation 段实测(RUST-022 余项,此前 PERF-005 记 Untested)。
+// RUST-022 measured extension activation segment (RUST-022 remainder, previously recorded as Untested by PERF-005).
 //
-// 做法:同一份已编译产物连开 N 次真实 VS Code(xvfb),每次用**全新 user-data**
-// 冷启(无缓存、无热态),读宿主自带的 exthost.log,解析出激活分段时刻。
-// 度量全部来自宿主日志时间戳(宿主侧证据),不引入扩展内埋点。
+// Method: open a real VS Code N times in a row on the same compiled output (xvfb), each time with a **fresh user-data**
+// cold start (no cache, no warm state), read the host's own exthost.log and parse out the activation segment timestamps.
+// All measurements come from host log timestamps (host-side evidence); no in-extension instrumentation is introduced.
 //
-// 用法:
+// Usage:
 //   node scripts/activation-latency.mjs [--runs 5] [--out docs/perf/activation-run.txt]
-// 依赖 out/ 已编译(`pnpm run compile && tsc -p tsconfig.mocha.json`),
-// 无显示环境用 xvfb-run -a 包住本脚本。
+// Requires out/ to be compiled (`pnpm run compile && tsc -p tsconfig.mocha.json`),
+// wrap this script with xvfb-run -a when there is no display environment.
 //
-// 诚实边界:宿主日志无 activate() 返回时刻,得出的 activateToEager 是
-// 「激活入口 → 启动期激活全量完成」口径(宿主可证下界),非扩展同步体精确耗时。
+// Honest boundary: the host log has no activate() return timestamp, so the derived activateToEager is the
+// "activation entry -> startup activation fully complete" measure (a host-provable lower bound), not the exact cost of the extension's synchronous body.
 
 import { execFileSync } from 'child_process';
 import {
@@ -35,7 +35,7 @@ const argValue = (name, fallback) => {
 const runs = Number(argValue('--runs', '5'));
 const outFile = argValue('--out', 'docs/perf/activation-run.txt');
 
-// 惰性加载解析核(out/ 编译产物;脚本顶层静态 import 会在未编译时直接失败)
+// lazily load the parsing core (compiled output in out/; a static top-level import in the script would fail outright when not compiled)
 const loadParser = async () => import(join(process.cwd(), 'out', 'backend', 'activationTiming.js'));
 
 const buffer = [];
@@ -51,7 +51,7 @@ const percentile = (samples, rank) => {
   return Math.round(sorted[index] * 100) / 100;
 };
 
-// user-data/logs/<时间戳>/window1/exthost/exthost.log
+// user-data/logs/<timestamp>/window1/exthost/exthost.log
 const findExthostLog = (userDataDir) => {
   const logsRoot = join(userDataDir, 'logs');
   if (!existsSync(logsRoot)) { return null; }

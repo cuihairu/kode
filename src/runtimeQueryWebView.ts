@@ -28,10 +28,10 @@ export interface RuntimeQueryProtocol {
 }
 
 /**
- * 空间查询结果过 webview 边界前的 JSON 安全形态。`SpaceQueryResult` 里有三处
- * bigint(componentID / snapshot.componentID / cellappID),而 `postMessage`
- * 与 webview 侧 `JSON.stringify` 都吃不下 bigint——不转换的话整个 state 消息
- * 直接抛 "Do not know how to serialize a BigInt",面板静默空掉。
+ * JSON-safe shape of the space query result before it crosses the webview boundary. `SpaceQueryResult` has three
+ * bigints (componentID / snapshot.componentID / cellappID), and neither `postMessage`
+ * nor the webview-side `JSON.stringify` can take a bigint -- without conversion the whole state message
+ * throws "Do not know how to serialize a BigInt" and the panel silently goes blank.
  */
 export interface SpaceSnapshotView {
   componentType: number;
@@ -66,13 +66,13 @@ export function toSpaceView(spaces: SpaceQueryResult[] = []): SpaceQueryView[] {
 }
 
 /**
- * watcher 结果表格的一行(C-2)。两种来源对应引擎 `Watcher.py:73-137` 的两种
- * 回执形态:
- * - `type === 0` 是叶子读数段,给出的是父路径 + `values` 里的叶子名,
- *   全路径按引擎 `Watcher.py:82` 的 fullpath 口径拼(`path + '/' + name`,
- *   父路径为空时只有 name);
- * - `type !== 0` 是目录清单段,`keys` 里直接是子路径全名。
- * 值统一转字符串:解析层已经按线型解出 number/boolean/string,表格不再区分类型列。
+ * One row of the watcher result table (C-2). The two sources correspond to the two receipt
+ * shapes of the engine `Watcher.py:73-137`:
+ * - `type === 0` is the leaf reading segment, giving the parent path + the leaf name in `values`;
+ *   the full path is assembled by the engine `Watcher.py:82` fullpath criteria (`path + '/' + name`,
+ *   only name when the parent path is empty);
+ * - `type !== 0` is the directory listing segment, where `keys` directly holds the child path full names.
+ * Values are uniformly converted to strings: the parse layer already decoded number/boolean/string by wire type, the table no longer distinguishes type columns.
  */
 export interface WatcherResultRow {
   path: string;
@@ -80,15 +80,15 @@ export interface WatcherResultRow {
   value: string;
 }
 
-/** 引擎 `Watcher.py:82` 的 fullpath 口径:父路径非空才补斜杠 */
+/** The engine `Watcher.py:82` fullpath criteria: the slash is added only when the parent path is non-empty */
 export function joinWatcherPath(parent: string, name: string): string {
   return parent ? `${parent}/${name}` : name;
 }
 
 /**
- * watcher 查询结果 → 表格行。纯函数、保序(不重排引擎给出的线序),
- * 空输入返回空数组而不是伪造占位行。抽成导出函数是为了让表格口径有
- * 单测执行面——webview 内联脚本只是一层渲染,不再自己推导行。
+ * watcher query result -> table rows. Pure function, order-preserving (keeps the wire order given by the engine, no reordering),
+ * empty input returns an empty array rather than fabricated placeholder rows. Extracted into an exported function so the table criteria has
+ * a unit-test execution face -- the webview inline script is only a rendering layer and no longer derives rows itself.
  */
 export function watcherResultRows(watchers: WatcherQueryResult[] = []): WatcherResultRow[] {
   const rows: WatcherResultRow[] = [];
@@ -117,8 +117,8 @@ export const defaultRuntimeQueryProtocol: RuntimeQueryProtocol = {
 };
 
 /**
- * 操作面开关读取器(C-3)。默认直接读 `kbengine.runtimeQuery.*` 配置;测试注入
- * 固定值,不依赖假 vscode 的配置段覆写。
+ * Operation-face switch reader (C-3). Default reads the `kbengine.runtimeQuery.*` configuration directly; tests inject
+ * fixed values and do not depend on the fake vscode overriding configuration sections.
  */
 export interface RuntimeQueryOptions {
   enabled?: () => boolean;
@@ -150,7 +150,7 @@ type RuntimeQueryError =
   | { kind: 'watcher'; componentKey: string; message: string }
   | { kind: 'watchList'; message: string };
 
-/** 流式轮询的新鲜度状态(面板展示;过期=断连后旧值,恢复以真实成功为准) */
+/** Freshness state of streaming polling (panel display; stale = old value after disconnect, recovery judged by real success) */
 export interface RuntimeFreshnessState {
   state: ObservationFreshnessState;
   targetKey: string;
@@ -208,9 +208,9 @@ export class RuntimeQueryWebView {
       return;
     }
 
-    // 增删 watcher 是面板侧的查询目标清单管理——引擎的 addWatcher/delWatcher
-    // 是进程内脚本 API(pywatcher.cpp),不在控制台协议上,面板无法远程增删引擎
-    // watcher(见设计文档 §5/§8);因此这两个操作不依赖已选组件
+    // adding/removing watchers is panel-side management of the query target list -- the engine's addWatcher/delWatcher
+    // are in-process script APIs (pywatcher.cpp), not on the console protocol; the panel cannot remotely add/remove engine
+    // watchers (see design doc sections 5/8); therefore these two operations do not depend on a selected component
     if (message.command === 'removeWatcher') {
       this.watchPaths = this.watchPaths.filter(
         existing => existing !== (typeof message.path === 'string' ? message.path.trim() : '')
@@ -276,7 +276,7 @@ export class RuntimeQueryWebView {
         return;
       }
       this.startStream(component);
-      // 先回灌一次 streaming 状态,轮询轮次稍后才带结果回来
+      // backfill the streaming state once first; the polling round brings results back a little later
       this.postState();
       return;
     }
@@ -311,7 +311,7 @@ export class RuntimeQueryWebView {
       clearInterval(this.streamTimer);
       this.streamTimer = null;
     }
-    // 主动停流不是断连:清掉新鲜度痕迹,下次开流从干净状态起步
+    // actively stopping the stream is not a disconnect: clear the freshness traces so the next stream start begins from a clean state
     if (this.streamComponent) {
       this.freshnessTracker.reset(observationTargetFor(this.streamComponent).targetKey);
     }
@@ -329,14 +329,14 @@ export class RuntimeQueryWebView {
       const frames = await Promise.all(
         paths.map(path => this.protocol.queryWatcherPath(component, path, 1200))
       );
-      if (!this.streaming) return; // 面板已关/已停则不回灌过期状态
-      // 真实成功一轮才恢复实时(LIV-006)
+      if (!this.streaming) return; // panel closed/stopped: do not backfill stale state
+      // only a real successful round restores live (LIV-006)
       this.freshnessTracker.recordRound(target, true);
       this.error = null;
       this.postState({ watcherRows: watcherResultRows(frames.flat()) });
     } catch (error) {
       if (!this.streaming) return;
-      // 断连:旧值保留但标过期,重连成功前不转实时(LIV-006)
+      // disconnect: old values kept but marked stale, not live again until reconnection succeeds (LIV-006)
       this.freshnessTracker.recordRound(target, false);
       this.error = { kind: 'watchList', message: errorMessage(error) };
       this.postState();
@@ -390,7 +390,7 @@ export class RuntimeQueryWebView {
     });
   }
 
-  /** 流式目标的新鲜度视图(过期=旧值仍显示但明确标记,恢复以真实成功为准) */
+  /** Freshness view of the streaming target (stale = old values still shown but clearly marked; recovery judged by real success) */
   private freshnessView(): RuntimeFreshnessState | null {
     if (!this.streamComponent) return null;
     const target = observationTargetFor(this.streamComponent);

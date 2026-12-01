@@ -1,13 +1,13 @@
 /**
- * 配置合并可视化面板控制器(SRC-012,docs/design/config-visualization.md
- * §10):只管 vscode 生命周期、消息派发与 `$/kode/config/resolve` 送达。
- * 三树投影在 configVisualizerModel.ts(纯函数),壳 HTML 在
- * configVisualizerPanelHtml.ts(纯字符串)——本文件不拼 HTML、不碰树形。
+ * Configuration merge visualiser panel controller (SRC-012, docs/design/config-visualization.md
+ * section 10): only owns the vscode lifecycle, message dispatch and `$/kode/config/resolve` delivery.
+ * The three-tree projection lives in configVisualizerModel.ts (pure functions), the shell HTML in
+ * configVisualizerPanelHtml.ts (pure strings) -- this file assembles no HTML and touches no tree shape.
  *
- * ok/降级分流(AUDIT-007 后口径):resolve 失败经 TS 回落臂出 ok=true
- * (configVisualizerModel 照常投影回落产物),error 态只剩门未接线瞬态;
- * 仅「无工作区 / 无 defaults 文件」两个空态由控制器判定(errorKind),
- * 数据面真值一律出自 core 回包或回落核。
+ * ok/degraded split (criteria after AUDIT-007): a resolve failure comes out through the TS fallback arm as ok=true
+ * (configVisualizerModel projects the fallback product as usual); the error state is only the transient while the gate is
+ * not wired; only the two empty states "no workspace / no defaults file" are decided by the controller (errorKind);
+ * data-face truth values always come from the core reply or the fallback core.
  */
 
 import * as vscode from 'vscode';
@@ -28,12 +28,12 @@ import { randomNonce } from './webviewSecurity';
 import { resolvePanelLocale, strings } from './webviewStrings';
 import { l10nText } from './nlsRuntime';
 
-/** §6 回包信封;errorKind 缺省 = 解析失败(非空态,进 §8 error) */
+/** Section 6 reply envelope; errorKind default = resolution failure (not an empty state, goes to section 8 error) */
 type ConfigVizResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string; errorKind?: 'no-workspace' | 'no-config' };
 
-/** webview → 控制器消息(§6 入站:ready/refresh/selectKey/copyFragment/openSource) */
+/** webview -> controller messages (section 6 inbound: ready/refresh/selectKey/copyFragment/openSource) */
 interface ConfigVizWebviewMessage {
   command: string;
   sectionId?: string;
@@ -43,19 +43,19 @@ interface ConfigVizWebviewMessage {
 
 export class ConfigVisualizerPanel {
   private panel: vscode.WebviewPanel | null = null;
-  /** 最终配置解析日志:resolve 成功时打印找到的两个配置文件路径(可观测性,用户令) */
+  /** Final configuration resolution log: prints the two configuration file paths found on resolve success (observability, user order) */
   private readonly logChannel = vscode.window.createOutputChannel(
     l10nText('KBEngine Final Config')
   );
-  /** 画代(§5.5):每次 resolve 请求自增;await 返回后代不齐即弃写 */
+  /** Draw generation (section 5.5): incremented per resolve request; a stale generation after await discards the write */
   private refreshSeq = 0;
-  /** 最近一次送达的 resolve 态(keyDetail/copy/openSource 的数据源) */
+  /** The most recently delivered resolve state (data source for keyDetail/copy/openSource) */
   private lastState: ConfigResolvedState | null = null;
   private lastSummary: ConfigVizSummary | null = null;
 
   /**
-   * openTextView:面板「文本视图」按钮回调(最终配置文本合成视图,装配侧
-   * 传 openFinalConfig(false));缺省 = 按钮静默无操作(独立使用面)。
+   * openTextView: callback of the panel's "text view" button (the final configuration text composite view; the wiring side
+   * passes openFinalConfig(false)); default = the button is a silent no-op (standalone use face).
    */
   constructor(private readonly openTextView?: () => void) {}
 
@@ -115,7 +115,7 @@ export class ConfigVisualizerPanel {
     }
   }
 
-  /** 画代守卫(§5.5):面板仍在 + 代未换代;旧代回包静默弃置,客户端另有 generation >= 单调闸双保险(§6.1-2) */
+  /** Draw-generation guard (section 5.5): panel still there + generation not changed; a stale-generation reply is silently discarded; the client has another generation >= monotonic gate as double insurance (section 6.1-2) */
   private canWrite(seq: number): boolean {
     return this.panel !== null && seq === this.refreshSeq;
   }
@@ -135,9 +135,9 @@ export class ConfigVisualizerPanel {
   }
 
   /**
-   * resolve → 六态分流(§8)→ resolveState 送达。force=true(刷新按钮)
-   * 先失效缓存再重取,否则同代同指纹下 ensureConfigResolved 直接回落缓存,
-   * 刷新成为空操作。
+   * resolve -> six-state split (section 8) -> resolveState delivery. force=true (refresh button)
+   * invalidates the cache before re-fetching; otherwise with the same generation and fingerprint ensureConfigResolved falls back to the cache directly,
+   * making refresh a no-op.
    */
   private async resolveAndSend(force: boolean): Promise<void> {
     const seq = ++this.refreshSeq;
@@ -170,13 +170,13 @@ export class ConfigVisualizerPanel {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
     this.lastState = state;
-    // 找到的两个配置文件 + 各自键数打印到 OUTPUT,便于核对最终配置来源
+    // print the two found configuration files + their key counts to OUTPUT, to make verifying the final configuration source easy
     this.logChannel.appendLine(l10nText('Final config resolved: defaults={defaults}, custom={custom}', {
       defaults: state.defaultsPath ?? l10nText('(not found)'),
       custom: state.customPath ?? l10nText('(not found)')
     }));
     if (!state.ok) {
-      // AUDIT-007 后此分支只剩门未接线瞬态(RPC 失败已由回落臂出 ok=true)
+      // after AUDIT-007 this branch only holds the transient while the gate is not wired (RPC failure already comes out ok=true via the fallback arm)
       this.lastSummary = null;
       return { ok: false, error: state.reason ?? t.errorState };
     }
@@ -184,7 +184,7 @@ export class ConfigVisualizerPanel {
       truncateNote: chars => t.valueTruncated(chars)
     });
     if (!summary) {
-      // core ok 但树缺失(理论上不可达;防御性如实空态,不伪造三态)
+      // core ok but the tree is missing (theoretically unreachable; defensively an honest empty state, no fabricated three states)
       this.lastSummary = null;
       return { ok: false, errorKind: 'no-config', error: t.emptyNoConfig };
     }
@@ -192,7 +192,7 @@ export class ConfigVisualizerPanel {
     return { ok: true, data: summary };
   }
 
-  /** 键详情懒取(§6):不换代号,客户端按 exact-match 代闸弃过期 */
+  /** Key detail lazy fetch (section 6): no generation change; the client discards stale results via the exact-match generation gate */
   private sendKeyDetail(sectionId: string, path: string): void {
     const seq = this.refreshSeq;
     const t = strings(resolvePanelLocale()).configVisualizer;

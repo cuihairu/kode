@@ -1,30 +1,30 @@
-// IDE-MET-001:活动扩展身份报告。验收口径:报告区分「安装目录存在」与
-// 「当前窗口已激活」两个正交事实(装了未激活、激活中目录已消失都要如实
-// 分列),并列出远程/本地宿主位置与扩展宿主侧(workspace/ui)。本模块是
-// 纯函数渲染面;采集(vscode.extensions.all、fs.existsSync)在
-// extension.ts 接线,测试零桩锁定契约。
+// IDE-MET-001: active extension identity report. Acceptance criteria: the report distinguishes "install directory exists" from
+// "activated in the current window", two orthogonal facts (installed but not activated, activated but the directory is gone -- both honestly
+// listed in separate columns), and lists the remote/local host location and the extension host side (workspace/ui). This module is a
+// pure rendering face; collection (vscode.extensions.all, fs.existsSync) is wired in
+// extension.ts; tests lock the contract with zero stubs.
 
 export interface ExtensionIdentityEntry {
-  /** 扩展完整 ID(publisher.name) */
+  /** Full extension ID (publisher.name) */
   id: string;
   version: string;
-  /** 安装目录(呈现用;存在性由 installExists 单独表达) */
+  /** Install directory (for display; existence is expressed separately by installExists) */
   extensionPath: string;
-  /** 安装目录当前是否存在于文件系统 */
+  /** Whether the install directory currently exists on the file system */
   installExists: boolean;
-  /** 当前扩展宿主窗口中是否已激活 */
+  /** Whether it is activated in the current extension host window */
   isActive: boolean;
-  /** 宿主侧:ui=本地渲染端,workspace=远程工作区端 */
+  /** Host side: ui = local renderer end, workspace = remote workspace end */
   extensionKind: string;
 }
 
 export interface ExtensionHostContext {
-  /** vscode.env.remoteName(undefined=本地窗口) */
+  /** vscode.env.remoteName (undefined = local window) */
   remoteName: string | undefined;
   appName: string;
 }
 
-/** 宿主位置:远程窗口 remote(名),本地窗口 local */
+/** Host location: remote window remote (name), local window local */
 export function hostLabel(host: ExtensionHostContext): string {
   return host.remoteName ? `remote(${host.remoteName})` : 'local';
 }
@@ -35,9 +35,9 @@ export function sideLabel(extensionKind: string): string {
   return extensionKind;
 }
 
-/** 渲染身份报告:每个匹配安装四行(ID/installed/active/side);报告头列
- *  构建提交(IDE-MET-002,读不到=unknown 也如实呈现),读者能把源码 SHA
- *  与 package version 分开对账。 */
+/** Render the identity report: four lines per matching install (ID/installed/active/side); the report header lists
+ *  the build commit (IDE-MET-002, honestly shown as unknown when unreadable) so the reader can reconcile the source SHA
+ *  and the package version separately. */
 export function renderExtensionIdentityReport(
   entries: ExtensionIdentityEntry[],
   host: ExtensionHostContext,

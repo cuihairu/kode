@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// parser 级 head-to-head 的「大文件/吞吐」语料生成器(docs/perf/2026-parser-head2head.md)。
+// "Large file / throughput" corpus generator for the parser-level head-to-head (docs/perf/2026-parser-head2head.md).
 //
-// 与 docs/kode2/pr-005.md §bench 的合成大样本同构(同 gen_def 文本形状,便于与
-// PR-005 的 2001 文件 / 10.5MB / 19.9MB/s 口径对账):
-//   N 个 Def*.def(每文件 P 个属性)+ 1 个 MEGA.def(M 个属性)
+// Isomorphic to the synthetic large sample in docs/kode2/pr-005.md section bench (same gen_def text shape, to reconcile
+// against PR-005's 2001 files / 10.5MB / 19.9MB/s figures):
+//   N Def*.def files (P properties each) + 1 MEGA.def (M properties)
 //
-// 运行:node scripts/gen-parser-h2h-corpus.mjs --out /tmp/kode-h2h/synth [--files 2000] [--props 64] [--mega 20000]
-// 输出确定性(文件名/内容固定),同参数任意机器可复现同 bytes 数。
+// Run: node scripts/gen-parser-h2h-corpus.mjs --out /tmp/kode-h2h/synth [--files 2000] [--props 64] [--mega 20000]
+// Output is deterministic (file names/content fixed); the same arguments reproduce the same byte count on any machine.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,10 +22,10 @@ const fileCount = Number(argValue('files', '2000'));
 const propCount = Number(argValue('props', '64'));
 const megaProps = Number(argValue('mega', '20000'));
 
-// 模式二:--unique-copy <src> 复制既有语料,给每份 .def/alias.xml 追加一行唯一头注释。
-// 用途:真实资产集里存在成百份逐字节相同的 .def,会让 TS 侧 parseDefDocument 的全文文本缓存
-// (src/backend/defParser.ts:69)整份命中,FULL/单文件口径测到的就不是解析成本。唯一化只改注释,
-// 不改变解析面(props/methods 计数不变,由 SURFACE 行两侧对拍)。
+// Mode two: --unique-copy <src> copies an existing corpus, appending one unique header comment line to every .def/alias.xml.
+// Purpose: real asset sets contain hundreds of byte-identical .def files, which make the TS side's parseDefDocument full-text cache
+// (src/backend/defParser.ts:69) hit entirely, so the FULL/single-file measure no longer measures parsing cost. Uniquification only changes comments,
+// not the parsed face (props/methods counts unchanged, checked on both sides by the SURFACE line).
 if (copyFrom) {
   const src = path.resolve(copyFrom);
   const walk = (dir, rel) => {
@@ -48,10 +48,10 @@ if (copyFrom) {
   process.exit(0);
 }
 
-// 与 crates/kode-parser/examples/bench_parse.rs::gen_def 逐字节同形状,但每文件加一行唯一
-// 头注释:TS 侧 parseDefDocument 有「按全文文本」键的 8 条文档缓存(src/backend/defParser.ts:69),
-// 内容完全相同的 N 个文件会让 TS 侧退化成缓存命中,测不到解析成本。真实 DEF 每份都不同,
-// 头注释(真实 DEF 也常有)只是让语料具备这一点。
+// byte-identical in shape to crates/kode-parser/examples/bench_parse.rs::gen_def, but each file gets one unique
+// header comment: the TS parseDefDocument has an 8-entry document cache keyed by "full text" (src/backend/defParser.ts:69),
+// and N files with exactly identical content would degrade the TS side to cache hits, not measuring parsing cost. Real DEFs are all different;
+// the header comment (real DEFs often have one too) only gives the corpus this property.
 function genDef(props, id) {
   let s = `<!-- Def${id} -->\n<root>\n\t<Properties>\n`;
   for (let i = 0; i < props; i += 1) {

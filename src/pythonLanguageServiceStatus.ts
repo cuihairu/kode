@@ -1,11 +1,11 @@
 /**
- * Python 语言服务可用性三态(IDE-PRJ-005):未安装/未启用/已激活。
- * 判定只看扩展事实——注册(vscode.extensions.all)/激活(isActive)/安装
- * 目录(磁盘证据,被禁用的扩展不进 extensions.all,靠目录探测兜住);
- * extraPaths 是否写入永不参与可用判定,只在显示面附警示
- * (python.analysis.extraPaths 写了不等于 Pylance 在跑)。
- * 判定与渲染是纯面;事实采集 collectPythonServiceFacts 供状态命令与
- * profile 健康汇总(IDE-PRJ-009)共用同一份输入。
+ * Python language service availability, three states (IDE-PRJ-005): not installed / not enabled / activated.
+ * The decision only looks at extension facts -- registration (vscode.extensions.all) / activation (isActive) / install
+ * directory (disk evidence; a disabled extension is not in extensions.all, directory probing covers that);
+ * whether extraPaths is written never takes part in the availability decision, it only adds a warning on the display face
+ * (python.analysis.extraPaths being written does not mean Pylance is running).
+ * Decision and rendering are pure faces; fact collection collectPythonServiceFacts provides the same input for the status command
+ * and the profile health summary (IDE-PRJ-009).
  */
 
 import * as fs from 'fs';
@@ -13,17 +13,17 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 
-/** 语言服务扩展(Pylance):python.analysis.* 设置的属主 */
+/** The language service extension (Pylance): owner of the python.analysis.* settings */
 export const PYLANCE_EXTENSION_ID = 'ms-python.vscode-pylance';
 
 export interface PythonServiceFacts {
-  /** 出现在 vscode.extensions.all(被禁用的扩展不在其中) */
+  /** Present in vscode.extensions.all (a disabled extension is not in it) */
   registered: boolean;
-  /** 当前扩展宿主中已激活 */
+  /** Activated in the current extension host */
   isActive: boolean;
-  /** 用户扩展目录里存在 <id>-<version> 安装目录(磁盘证据) */
+  /** An <id>-<version> install directory exists in the user extensions directory (disk evidence) */
   installDirExists: boolean;
-  /** python.analysis.extraPaths 已有值(与可用无关,只触发警示) */
+  /** python.analysis.extraPaths already has a value (unrelated to availability, only triggers a warning) */
   extraPathsWritten: boolean;
 }
 
@@ -31,16 +31,16 @@ export type PythonServiceState = 'active' | 'not-enabled' | 'not-installed';
 
 export interface PythonServiceStatus {
   state: PythonServiceState;
-  /** 显示标签:已激活/未启用/未安装 */
+  /** Display label: activated / not enabled / not installed */
   label: string;
-  /** 一行说明(判定依据) */
+  /** One-line explanation (decision basis) */
   detail: string;
 }
 
 /**
- * 三态判定:已激活 > 已安装未启用(注册或磁盘证据任一,但本窗口未激活,
- * 覆盖被禁用与按需未激活) > 未安装(既未注册也无磁盘证据)。
- * extraPathsWritten 不参与判定。
+ * Three-state decision: activated > installed but not enabled (registered or disk evidence, but not activated in this
+ * window, covering both disabled and on-demand-not-yet-activated) > not installed (neither registered nor disk evidence).
+ * extraPathsWritten takes no part in the decision.
  */
 export function classifyPythonService(facts: PythonServiceFacts): PythonServiceStatus {
   if (facts.isActive) {
@@ -65,8 +65,8 @@ export function classifyPythonService(facts: PythonServiceFacts): PythonServiceS
 }
 
 /**
- * 显示面:状态一行 + 判定依据;extraPathsWritten 时附警示——写入
- * extraPaths 只是配置面,不等于语言服务可用(IDE-PRJ-005 验收口径)。
+ * Display face: one status line + decision basis; when extraPathsWritten, a warning is attached -- writing
+ * extraPaths is only a configuration face and does not mean the language service is available (IDE-PRJ-005 acceptance criteria).
  */
 export function renderPythonServiceMessage(status: PythonServiceStatus, facts: PythonServiceFacts): string {
   const caveat = facts.extraPathsWritten
@@ -76,9 +76,9 @@ export function renderPythonServiceMessage(status: PythonServiceStatus, facts: P
 }
 
 /**
- * 用户扩展目录探测:目录里存在 <id>-<version> 形态的安装目录即算已安装
- * (extensions.all 不含被禁用扩展,这是磁盘兜底证据)。目录不存在/不可读
- * 如实 false,不炸。
+ * User extensions directory probe: an install directory of the <id>-<version> shape present in the directory counts as installed
+ * (extensions.all lacks disabled extensions; this is the disk fallback evidence). A missing/unreadable directory
+ * is honestly false, no blow-up.
  */
 export function pylanceInstallExists(extensionsDir: string): boolean {
   try {
@@ -90,9 +90,9 @@ export function pylanceInstallExists(extensionsDir: string): boolean {
 }
 
 /**
- * 事实采集(自 extension.ts 状态命令抽取,单一来源):注册与激活读
- * vscode.extensions.all,磁盘证据探 ~/.vscode/extensions,extraPaths 是否
- * 已写入只作警示输入。状态命令与 profile 健康汇总共用。
+ * Fact collection (extracted from the extension.ts status command, single source): registration and activation read
+ * vscode.extensions.all, disk evidence probes ~/.vscode/extensions, whether extraPaths is
+ * already written serves only as warning input. Shared by the status command and the profile health summary.
  */
 export function collectPythonServiceFacts(): PythonServiceFacts {
   const pylance = vscode.extensions.all.filter(extension => extension.id === PYLANCE_EXTENSION_ID);

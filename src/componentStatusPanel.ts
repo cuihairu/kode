@@ -1,10 +1,11 @@
 /**
- * KB-GC-001 guiconsole 期一·组件状态面板:kbengine-explorer 容器新视图。
+ * KB-GC-001 guiconsole phase one: component status panel, a new view in the kbengine-explorer container.
  *
- * 数据源 = ConsoleHub 组件台账(machine 发现回包即携带 uid/type/id/pid/cpu/
- * mem/usedmem/state 负载快照,machine.cpp:219-228;guiconsole StatusWindow
- * 直消费同一广播,设计文档 §1.1)——面板不另起查询链。异常态(进程消失/
- * state≠RUN/CPU 或内存超阈)红色标记;刷新间隔可配,手动刷新走同一轮询。
+ * Data source = the ConsoleHub component ledger (the machine discovery reply already carries uid/type/id/pid/cpu/
+ * mem/usedmem/state load snapshots, machine.cpp:219-228; the guiconsole StatusWindow
+ * consumes the same broadcast directly, design doc section 1.1) -- the panel starts no query chain of its own.
+ * Abnormal states (process vanished / state != RUN / CPU or memory over threshold) are marked red;
+ * the refresh interval is configurable; manual refresh goes through the same polling round.
  */
 
 import * as vscode from 'vscode';
@@ -17,8 +18,8 @@ export interface PanelThresholds {
   memMb: number;
 }
 
-/** COMPONENT_STATE(common.h:53-70):0=INIT、1=RUN 是常态运行值(真机实测
- * machine/bots 恒为 INIT);2/3/4=关停中/正在关停/已停止 才是异常态 */
+/** COMPONENT_STATE (common.h:53-70): 0=INIT and 1=RUN are normal running values (measured live:
+ *  machine/bots are always INIT); 2/3/4 = shutting down / being shut down / stopped are the abnormal states */
 const COMPONENT_STATES_NORMAL = new Set([0, 1]);
 const DEFAULT_CPU_THRESHOLD = 90;
 const DEFAULT_MEM_THRESHOLD_MB = 1024;
@@ -40,11 +41,11 @@ export interface ComponentRow {
   description: string;
   abnormal: boolean;
   reasons: string[];
-  /** 进程消失墓碑行:上一轮可见、本轮缺席 */
+  /** Tombstone row for a vanished process: visible last round, absent this round */
   vanished: boolean;
 }
 
-/** usedmem 广播字段单位 MB(引擎 webconsole/StatusWindow 同口径展示) */
+/** The usedmem broadcast field is in MB (shown with the same criteria as the engine webconsole/StatusWindow) */
 export function describeComponentRow(
   component: KBEngineComponentInfo,
   thresholds: PanelThresholds
@@ -59,7 +60,7 @@ export function describeComponentRow(
       threshold: thresholds.cpuPercent
     }));
   }
-  // usedmem 广播字段实为字节数(真机实测 machine≈14.5MB/dbmgr≈32.8MB,KB-GC-001)
+  // the usedmem broadcast field is actually a byte count (measured live machine~14.5MB/dbmgr~32.8MB, KB-GC-001)
   const usedmemMb = component.usedmem / 1024 / 1024;
   if (usedmemMb > thresholds.memMb) {
     reasons.push(l10nText('memory {value}MB over threshold {threshold}MB', {
@@ -106,8 +107,8 @@ export class ComponentStatusTreeProvider implements vscode.TreeDataProvider<Comp
   }
 
   /**
-   * 上一轮可见、本轮缺席的进程 → 墓碑行(红色「进程消失」),保留到它重新
-   * 出现或下一轮仍缺席为止——机器发现回包缺席 = machined 已看不到该进程。
+   * A process visible last round and absent this round -> a tombstone row (red "process vanished"), kept until it
+   * reappears or is still absent in the next round -- absent from the machine discovery reply = machined can no longer see the process.
    */
   private reconcileVanished(): void {
     const current = this.hub.getComponents();
@@ -130,16 +131,16 @@ export class ComponentStatusTreeProvider implements vscode.TreeDataProvider<Comp
     const thresholds = this.getThresholds();
     const current = this.hub.getComponents();
     const unreachable = this.hub.getMachinedState() === 'unreachable';
-    // 本轮快照入账:下一次 hub 变更时对账缺席(consume-only 的树读也入账)
+    // book this round's snapshot: reconcile absences on the next hub change (consume-only tree reads are booked too)
     this.lastSeen = new Map(
       current.map(c => [`${c.componentType}:${c.componentID.toString()}:${c.pid}`, c])
     );
     const rows = current.map(component => describeComponentRow(component, thresholds));
-    // machined 不可达:发现回包无应答,台账保留上一轮快照——如实标注为
-    // 「快照过期」而非冒充实时(面板顶部插一条不可达说明行,逐行加过期标记)
+    // machined unreachable: no reply to discovery, the ledger keeps the previous round's snapshot -- honestly marked
+    // "stale snapshot" rather than passing as live (an unreachable note line is inserted at the top of the panel; each line gets a stale marker)
     if (unreachable) {
-      // 说明行不冒充真实组件:type/id/pid 全 -1 作哨兵;类型断言而非构造完整
-      // 回包(该行永不参与台账对账,vanished 键按 sentinel 自身唯一)
+      // the note line does not pass as a real component: type/id/pid all -1 as a sentinel; a type assertion rather than constructing a full
+      // reply (this row never takes part in ledger reconciliation; the vanished key is unique to the sentinel itself)
       rows.unshift({
         component: {
           uid: 0,
@@ -206,12 +207,12 @@ export class ComponentStatusTreeProvider implements vscode.TreeDataProvider<Comp
     return item;
   }
 
-  /** 手动刷新:与自动轮询同一轮(不另起链);hub 完成轮询即经 onDidChange 通知树 */
+  /** Manual refresh: same round as automatic polling (no separate chain); the hub notifies the tree via onDidChange once polling completes */
   async refresh(): Promise<void> {
     await this.hub.pollOnce();
   }
 
-  /** 自动刷新:注入式定时面(生产=setInterval,测试记录间隔);间隔生产传配置值 */
+  /** Automatic refresh: injected timer face (production = setInterval, tests record the interval); the production interval is the configured value */
   startAutoRefresh(registrar: AutoRefreshRegistrar, intervalMs = 2000): () => void {
     return registrar(intervalMs, () => {
       void this.refresh();

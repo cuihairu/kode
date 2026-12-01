@@ -91,15 +91,15 @@ interface Link {
 
 const METHOD_SECTIONS = new Set(['BaseMethods', 'CellMethods', 'ClientMethods']);
 
-// RUST-001:def 语料读走有界并发(8 路,同 defMd5Check/globalDataIndex 口径),
-// 解析段逐文件让出宿主——全 defs 根的读+解析不再压成宿主同步段。
+// RUST-001: def corpus reads go through bounded concurrency (8 lanes, same criteria as defMd5Check/globalDataIndex),
+// the parsing segment yields to the host per file -- read+parse over the whole defs root is no longer squeezed into one host-synchronous segment.
 const DEF_CORPUS_READ_CONCURRENCY = 8;
 
 const yieldToHost = (): Promise<void> => new Promise<void>(resolve => setImmediate(resolve));
 
 async function readFile(filePath: string): Promise<string | null> {
   try {
-    // 共享原文缓存记账入口(2026-11-24 缓存收口批):引用图构建与定义/引用链共享缓存原文
+    // bookkeeping entry of the shared raw-text cache (2026-11-24 cache close-out batch): reference graph building shares the cached raw text with the definition/reference chain
     return await readFileUtf8Recorded(filePath);
   } catch {
     return null;
@@ -178,11 +178,11 @@ async function buildFileIndex(defsRoot: string): Promise<FileEntry[] | null> {
     }
   );
   await Promise.all(workers);
-  // 枚举序已确定性排序;并发读完成序随 IO 翻动,按路径重排恢复确定序。
+  // enumeration order is already deterministically sorted; concurrent read completion order varies with IO, reorder by path to restore the deterministic order.
   contents.sort((left, right) => left.filePath.localeCompare(right.filePath));
   const entries: FileEntry[] = [];
   for (const item of contents) {
-    // RUST-001:解析让位——逐文件间让出宿主宏任务,不再是整段阻塞。
+    // RUST-001: parsing yields -- yields the host macrotask between files, no longer blocking as a whole segment.
     await yieldToHost();
     const document = parseDef(item.content);
     if (!document?.root) continue;
@@ -212,9 +212,9 @@ function resolveLinks(entries: FileEntry[], defsRoot: string): { links: Link[]; 
       category: FileEntry['category'];
     }> = [];
     if (source.semantics.parentName && source.category !== 'interface') {
-      // KR-AUD-71:引擎 Parent 装载目录随条目类别——实体在 defs 根
-      // (entitydef.cpp:372),组件 def 带 components/ 前缀(:774);接口 def
-      // 只走 loadAllDefDescriptions(:611-638),从不调 loadParentClass,图侧忽略。
+      // KR-AUD-71: the engine Parent loading directory follows the entry category -- entities in the defs root
+      // (entitydef.cpp:372), component defs with the components/ prefix (:774); interface defs
+      // only go through loadAllDefDescriptions (:611-638), never call loadParentClass, ignored on the graph side.
       candidates.push({
         target: source.semantics.parentName,
         relation: 'inherit',
@@ -285,9 +285,9 @@ function connectedComponents(links: Link[]): Array<Set<string>> {
 }
 
 function collectDuplicateIssues(definitions: DefSymbolDeclaration[]): DefSemanticIssue[] {
-  // AUD-058:重复按「声明节点」计数,不按 rename 编辑次数——单个正常开闭
-  // 标签只有 1 个声明节点,rename 却产出开+闭 2 个编辑位置,曾把它误当 2 份
-  // 声明。同文件同段同 kind 同名出现 >1 个声明节点才是真重复。
+  // AUD-058: duplicates counted by "declaration node", not by rename edit count -- a single normal open/close
+  // tag has only 1 declaration node, yet rename produces open+close 2 edit positions, once miscounted as 2
+  // declarations. More than 1 declaration node of the same file/segment/kind/name is a real duplicate.
   const nodesByKey = new Map<string, DefSymbolDeclaration[]>();
   for (const declaration of definitions) {
     const key = `${declaration.filePath}\u0000${declaration.section}\u0000${declaration.kind}\u0000${declaration.name}`;
@@ -415,9 +415,9 @@ export async function buildDefReferenceGraphFromFile(filePath: string): Promise<
   }
 
   const reachableFiles = new Set(connectedComponents(links).flatMap(component => [...component]));
-  // AUD-059:保留无链接的当前实体(seed)——只留链接端点会丢掉用户选中的
-  // Solo.def(checkedFiles/definitions 归 0);无关孤立实体仍不纳入(它们不在
-  // 任何连通分量里,只有 seed 被显式保留)
+  // AUD-059: keep the current entity (seed) even without links -- keeping only link endpoints would drop the user's selected
+  // Solo.def (checkedFiles/definitions go to 0); unrelated isolated entities are still not included (they are in no
+  // connected component; only the seed is explicitly kept)
   reachableFiles.add(resolved);
   const reachableDefinitions = definitions.filter(definition => reachableFiles.has(definition.filePath));
   const duplicateIssues = collectDuplicateIssues(reachableDefinitions);

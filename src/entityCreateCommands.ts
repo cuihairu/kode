@@ -1,9 +1,10 @@
 /**
- * 创建向导命令层(RUST-179):RPC 方法/组件/类型别名三类追加创建。
- * 插入计算全部在 backend/entityCreateWizard 纯核(零 vscode);本层只做
- * 交互编排与落盘应用——写入走共享快照口径(打开文档走缓冲 WorkspaceEdit
- * 可 Ctrl+Z,未打开才原子写盘),事务账本交 generator 登记/回滚,
- * 与既有生成面同一套撤销与预检纪律:预览确认前不写任何字节。
+ * Creation wizard command layer (RUST-179): append-create for three kinds -- RPC method / component / type alias.
+ * All insertion computation lives in the backend/entityCreateWizard pure core (zero vscode); this layer only
+ * does interaction orchestration and on-disk application -- writes follow the shared snapshot criteria (open
+ * documents go through a buffered WorkspaceEdit so Ctrl+Z works; unopened files are written atomically), the
+ * transaction ledger is registered/rolled back by the generator, the same undo and precheck discipline as the
+ * existing generation faces: not a single byte is written before preview confirmation.
  */
 
 import * as vscode from 'vscode';
@@ -28,7 +29,7 @@ import {
 } from './backend/entityCreateWizard';
 import type { GenerationRollbackLedger, KBEngineCodeGenerator } from './codeGenerator';
 
-/** 方法段 → 脚本目录(KBEngine 口径:base/cell/client 三面同名实体脚本) */
+/** Method segment -> script directory (KBEngine criteria: same-named entity scripts on the base/cell/client faces) */
 const SECTION_SCRIPT_DIR: Record<EntityMethodSection, string> = {
   BaseMethods: 'base',
   CellMethods: 'cell',
@@ -37,7 +38,7 @@ const SECTION_SCRIPT_DIR: Record<EntityMethodSection, string> = {
 
 const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** KBEngine 内建类型清单(类型别名目标;ARRAY/FIXED_DICT 需手写结构故不列) */
+/** KBEngine builtin type list (type alias targets; ARRAY/FIXED_DICT need hand-written structure, so not listed) */
 const BUILTIN_ALIAS_TARGETS: readonly string[] = [
   'UINT8', 'UINT16', 'UINT32', 'UINT64',
   'INT8', 'INT16', 'INT32', 'INT64',
@@ -60,9 +61,9 @@ function identifierValidator(hint: string): (value: string) => string | undefine
 }
 
 /**
- * 单点插入落盘(与 registerInEntitiesXml/appendFixedDictTypeToTypesXml 同一口径):
- * 打开文档走缓冲 WorkspaceEdit(登记 bufferEdits,可 Ctrl+Z、按「恰好含该插入」
- * 守卫撤回),未打开文件原子写盘(登记 overwrittenFiles 前值)。
+ * Single-point insertion to disk (same criteria as registerInEntitiesXml/appendFixedDictTypeToTypesXml):
+ * open documents go through a buffered WorkspaceEdit (bufferEdits registered, Ctrl+Z-able, rolled back under the
+ * "exactly contains this insertion" guard); unopened files are written atomically (overwrittenFiles registered with the previous value).
  */
 async function applyTextInsertion(
   targetPath: string,
@@ -79,7 +80,7 @@ async function applyTextInsertion(
       ledger.bufferEdits.push({ filePath: targetPath, uri: doc.uri, offset: insertion.offset, text: insertion.text });
       return;
     }
-    // 快照时在位、应用时已关闭:按快照内容走盘写分支(前值仍准确)
+    // open at snapshot time, closed by apply time: take the disk-write branch per the snapshot content (the previous value is still accurate)
   }
   const base = snapshot ? snapshot.content : '';
   const updated = base.slice(0, insertion.offset) + insertion.text + base.slice(insertion.offset + insertion.length);
@@ -117,7 +118,7 @@ function pythonFailureMessage(failure: { reason: PythonInsertionFailure['reason'
   }
 }
 
-/** def 文件清单(defRoot 优先展示;相对路径作 label) */
+/** def file list (defRoot shown first; relative path as label) */
 async function pickDefFile(workspaceRoot: string, placeHolder: string): Promise<string | undefined> {
   const defFiles = await findFilesAcrossRoots('**/*.def', null);
   const items = defFiles
@@ -128,15 +129,15 @@ async function pickDefFile(workspaceRoot: string, placeHolder: string): Promise<
   return picked?.fsPath;
 }
 
-/** 实体脚本落点:pythonRoot/<face>/<实体名>.py(def 同名) */
+/** Entity script landing spot: pythonRoot/<face>/<entity>.py (same name as the def) */
 function resolveEntityScriptPath(pythonRoot: string, section: EntityMethodSection, entityName: string): string {
   return joinWorkspacePath(pythonRoot, SECTION_SCRIPT_DIR[section], `${entityName}.py`);
 }
 
 /**
- * RPC 方法追加:选 def → 选方法段 → 方法名/参数 → Exposed → 纯核计算
- * def+py 两处插入 → 计划预览确认 → 落盘登记账本。py 文件缺失时如实提供
- * 「仅改 def」选项(声明无实现),绝不静默新建脚本面。
+ * RPC method append: pick def -> pick method segment -> method name/params -> Exposed -> pure core computes
+ * the def+py insertions -> plan preview confirmation -> to disk with ledger registration. When the py file is
+ * missing, honestly offer the "def only" option (declaration without implementation); never silently create a script face.
  */
 export async function runAddRpcWizard(generator: KBEngineCodeGenerator): Promise<void> {
   let paths;
@@ -271,9 +272,9 @@ export async function runAddRpcWizard(generator: KBEngineCodeGenerator): Promise
 }
 
 /**
- * 组件创建:组件 def 落 entity_defs/components/(不覆盖已存在),可选挂载
- * 宿主实体 def 的 <Components> 槽(缺段自动创建),形态对齐真资产
- * bag/Inventory 槽结构。
+ * Component creation: the component def lands in entity_defs/components/ (does not overwrite an existing one);
+ * optionally mount into the host entity def's <Components> slot (the section is created automatically when
+ * missing), shaped after the real asset bag/Inventory slot structure.
  */
 export async function runNewComponentWizard(generator: KBEngineCodeGenerator): Promise<void> {
   let paths;
@@ -365,8 +366,8 @@ export async function runNewComponentWizard(generator: KBEngineCodeGenerator): P
 }
 
 /**
- * 类型别名创建:types.xml 追加 `<别名> 类型 </别名>` 单行条目(真资产
- * ITEM_ID 口径),不覆盖同名条目;目标类型从内建类型清单选择。
+ * Type alias creation: append a single-line `<alias> type </alias>` entry to types.xml (real asset ITEM_ID
+ * criteria), never overwriting a same-named entry; the target type is chosen from the builtin type list.
  */
 export async function runNewTypeAliasWizard(generator: KBEngineCodeGenerator): Promise<void> {
   let paths;
@@ -429,7 +430,7 @@ function createLedger(): GenerationRollbackLedger {
   return { createdFiles: [], overwrittenFiles: [], bufferEdits: [] };
 }
 
-/** 注册四命令(RUST-179):三类创建向导 + 撤销最近一次生成 */
+/** Register the four commands (RUST-179): three creation wizards + undo the last generation */
 export function registerEntityCreateCommands(
   context: vscode.ExtensionContext,
   generator: KBEngineCodeGenerator

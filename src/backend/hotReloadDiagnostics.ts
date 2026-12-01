@@ -1,17 +1,17 @@
-// RUST-341:热更保存流水线诊断呈现面(HR-WATCH-017 的用户可审查出口)。
-// 八型诊断事件(trigger/filtered/debounced/deduped/blocked/scheduled/
-// preview/flushed)由纯核如实注入,这里只做格式化与通道落账——零 IO、
-// 零 vscode 导入,通道与时钟由装配注入(与 hotReloadSavePipeline 同边界)。
-// 「KBEngine 热更诊断」通道一行一事件,不聚合不筛除:呈现即全量,用户按
-// 时间线复查每次保存的完整判定链(触发→去抖/滤除→闸门→排窗→发出);
-// kbengine.hotReload.showDiagnostics 命令打开通道,是唯一交互面。
+// RUST-341: hot-reload save pipeline diagnostics presentation face (the user-reviewable exit of HR-WATCH-017).
+// Eight diagnostic event types (trigger/filtered/debounced/deduped/blocked/scheduled/
+// preview/flushed) are honestly injected by the pure core; here only formatting and channel bookkeeping -- zero IO,
+// zero vscode imports; the channel and the clock are injected by the wiring (same boundary as hotReloadSavePipeline).
+// The "KBEngine hot-reload diagnostics" channel gets one line per event, no aggregation, no filtering: what is shown is everything; the user
+// reviews the complete decision chain of every save on the timeline (trigger -> debounce/filter -> gate -> scheduling -> send);
+// the kbengine.hotReload.showDiagnostics command opens the channel and is the only interaction face.
 
 import type { SavePipelineDiagnostic, SavePipelineDiagnosticType } from './hotReloadSavePipeline';
 
 export const HOT_RELOAD_DIAGNOSTICS_CHANNEL_NAME = 'KBEngine 热更诊断';
 export const HOT_RELOAD_SHOW_DIAGNOSTICS_COMMAND = 'kbengine.hotReload.showDiagnostics';
 
-/** 八型诊断的用户脸面标签(与 SavePipelineDiagnosticType 一一对应) */
+/** User-facing labels for the eight diagnostic types (one-to-one with SavePipelineDiagnosticType) */
 export const SAVE_PIPELINE_DIAGNOSTIC_LABELS: Record<SavePipelineDiagnosticType, string> = {
   trigger: '触发',
   filtered: '滤除',
@@ -23,7 +23,7 @@ export const SAVE_PIPELINE_DIAGNOSTIC_LABELS: Record<SavePipelineDiagnosticType,
   flushed: '成批发出'
 };
 
-/** 最小通道面(vscode.OutputChannel 的结构子集,测试替身同形) */
+/** Minimal channel face (structural subset of vscode.OutputChannel, test stand-ins of the same shape) */
 export interface HotReloadDiagnosticsChannelFace {
   appendLine(line: string): void;
   show(): void;
@@ -31,9 +31,9 @@ export interface HotReloadDiagnosticsChannelFace {
 }
 
 /**
- * 一条诊断 → 一行可审查文本:`[时间] 标签 文件: 明细`。
- * 文件/明细缺省如实省略,不猜不补;标签取自全量标签表,任何新增诊断型
- * 缺标签会在构造 Record 时被 TS 卡住( exhaustiveness 由类型保证)。
+ * One diagnostic -> one reviewable text line: `[time] label file: detail`.
+ * A missing file/detail is honestly omitted, no guessing or padding; the label comes from the full label table, and any new
+ * diagnostic type lacking a label is caught by TS when constructing the Record (exhaustiveness is guaranteed by the types).
  */
 export function formatHotReloadDiagnosticLine(
   diagnostic: SavePipelineDiagnostic,
@@ -45,7 +45,7 @@ export function formatHotReloadDiagnosticLine(
   return `[${formatTime(diagnostic.time)}] ${label}${uri}${detail}`;
 }
 
-/** 诊断面板:push 全量落通道;show 打开通道(命令入口);dispose 随装配释放 */
+/** Diagnostics panel: push records everything to the channel; show opens the channel (command entry); dispose releases with the wiring */
 export class HotReloadDiagnosticsPanel {
   private readonly channel: HotReloadDiagnosticsChannelFace;
   private readonly formatTime: (ms: number) => string;
@@ -60,7 +60,7 @@ export class HotReloadDiagnosticsPanel {
     return this.disposedFlag;
   }
 
-  /** 全量落账:不筛除、不聚合——被闸门拦下的事件同样要在面板可见 */
+  /** Full bookkeeping: no filtering, no aggregation -- events blocked by the gate must be visible in the panel too */
   push(diagnostic: SavePipelineDiagnostic): void {
     if (this.disposedFlag) {
       return;
@@ -68,7 +68,7 @@ export class HotReloadDiagnosticsPanel {
     this.channel.appendLine(formatHotReloadDiagnosticLine(diagnostic, this.formatTime));
   }
 
-  /** 打开通道(kbengine.hotReload.showDiagnostics 命令体) */
+  /** Open the channel (kbengine.hotReload.showDiagnostics command body) */
   show(): void {
     this.channel.show();
   }

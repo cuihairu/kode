@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// 校准 src/hooks.ts 的 hook sourceLocation 锚点到本地引擎源码真实调用行。
+// Recalibrate the hook sourceLocation anchors in src/hooks.ts to the real call lines in the local engine source.
 //
-// 背景:KBEngine 引擎源(entity.cpp 等)改动会位移回调调用行,导致
-// tests/hooks.test.ts「KBEngine hooks vs engine source」本地红——
-// 这不是 kode 缺陷,是锚点相对引擎树漂移。本脚本按「每 ref 文件分组 →
-// 取该文件含 "hookname" 的真调用行 → 旧行配最近未用真行」重算并写回。
-// 幂等:已校准时第二次运行零改动。
+// Background: changes to the KBEngine engine source (entity.cpp etc.) shift the callback call lines, making
+// tests/hooks.test.ts "KBEngine hooks vs engine source" red locally --
+// this is not a kode defect, it is anchor drift relative to the engine tree. This script recomputes and writes back by
+// "group per ref file -> take the real call lines in that file containing "hookname" -> match old lines to the nearest unused real line".
+// Idempotent: a second run when already calibrated makes zero changes.
 //
-// 引擎根解析与 tests/helpers/engineRoot.ts 一致:
-//   KBENGINE_ROOT 环境变量,否则仓库同级 ../kbengine 检出;
-//   KBENGINE_ROOT=off 显式禁用(本脚本无引擎可校,直接退出)。
+// Engine root resolution is the same as tests/helpers/engineRoot.ts:
+//   the KBENGINE_ROOT environment variable, otherwise the sibling ../kbengine checkout;
+//   KBENGINE_ROOT=off explicitly disables (nothing to calibrate without an engine, exit directly).
 //
-// 用法:node scripts/recalibrate-hook-anchors.mjs
+// Usage: node scripts/recalibrate-hook-anchors.mjs
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
 
-// ---- 引擎根解析 ----
+// ---- engine root resolution ----
 function resolveEngineRoot() {
   if (process.env.KBENGINE_ROOT === 'off') {
     return null;
@@ -42,7 +42,7 @@ if (!engineRoot) {
   process.exit(0);
 }
 
-// ---- 读 hooks.ts ----
+// ---- read hooks.ts ----
 const hooksPath = path.join(repoRoot, 'src', 'hooks.ts');
 let src = fs.readFileSync(hooksPath, 'utf8');
 

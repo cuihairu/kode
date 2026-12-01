@@ -1,53 +1,54 @@
 /**
- * 最终验收延迟判定(IDE-AUD-020):hoverPass 与 definitionPass 各自独立
- * 判定,预登记采样口径——2026-10-30 深审 F17 反例:旧套件把算出的 pass
- * 只写日志,末尾只断言命中次数,延迟越界不会导致失败;「三轮最优 P95」
- * 事后择优冒充总体 P95。
+ * Final acceptance latency verdict (IDE-AUD-020): hoverPass and definitionPass are judged independently,
+ * with a pre-registered sampling protocol -- 2026-10-30 deep review F17 counter-example: the old suite only
+ * logged the computed pass, asserted only the hit count at the end, so a latency overrun did not fail; the
+ * "best P95 of three rounds" was cherry-picked after the fact to pass as the overall P95.
  *
- * 预登记口径(不是事后可调旋钮):
- * 1. 争用闸:每个突发在开始时采样宿主 1 分钟负载(startLoad1),超过
- *    loadLimit(预登记,按宿主核数定)的突发不入池化——排除必须留痕
- *    (excluded 数组),不是静默丢弃;
- * 2. P95=纳入突发的样本池化分位(总体口径),不是每轮最优;
- * 3. 判定:命中必须全满,池化 P95 ≤ 门槛;无可用突发(全被闸排除)=
- *    not-assessed(未测),失败/未测保留开放,不冒充通过;
- * 4. hover 与 definition 两指标完全独立,任一失败即整体失败,不互相兜底。
+ * Pre-registered protocol (not a tunable knob after the fact):
+ * 1. Contention gate: each burst samples the host 1-minute load at start (startLoad1); bursts above
+ *    loadLimit (pre-registered, set by host core count) do not enter pooling -- exclusions must leave a trace
+ *    (the excluded array), not be silently dropped;
+ * 2. P95 = the pooled percentile over the included bursts (overall measure), not the best round;
+ * 3. Verdict: hits must be full and the pooled P95 <= threshold; no usable burst (all gated out) =
+ *    not-assessed (not measured); failed / not measured stay open, never passing as passed;
+ * 4. The hover and definition metrics are fully independent; either failing fails the whole thing, no mutual fallback.
  *
- * 纯函数零依赖,单测可注入任意延迟序列证明独立失败(真机套件喂真实采样)。
+ * Pure functions with zero dependencies; unit tests can inject arbitrary latency sequences to prove independent failure
+ * (the live suite feeds real samples).
  */
 
 export interface BurstRun {
-  /** 本突发原始延迟样本(ms,池化用) */
+  /** Raw latency samples of this burst (ms, for pooling) */
   samples: number[];
-  /** 本突发 P95(=samples 的 95 分位,证据行直接引用) */
+  /** P95 of this burst (= 95th percentile of samples, quoted directly by the evidence line) */
   p95Ms: number;
-  /** 本突发 P50(证据行用,判定不读它) */
+  /** P50 of this burst (for the evidence line; not read by the verdict) */
   p50Ms?: number;
-  /** 本突发最大延迟(证据行用,判定不读它) */
+  /** Max latency of this burst (for the evidence line; not read by the verdict) */
   maxMs?: number;
-  /** 命中次数 */
+  /** Hit count */
   hits: number;
-  /** 突发请求数 */
+  /** Burst request count */
   reps: number;
-  /** 突发开始时宿主 1 分钟负载(争用闸采样点) */
+  /** Host 1-minute load at burst start (contention gate sampling point) */
   startLoad1: number;
 }
 
 export interface FinalMarksPolicy {
   hoverBoundMs: number;
   definitionBoundMs: number;
-  /** 争用闸:突发开始 1 分钟负载超过它则该突发不入池化(预登记) */
+  /** Contention gate: a burst whose 1-minute load at start exceeds it does not enter pooling (pre-registered) */
   loadLimit: number;
 }
 
 export interface MetricVerdict {
   verdict: 'assessed' | 'not-assessed';
   pass: boolean;
-  /** 失败原因(pass=true 时空串) */
+  /** Failure reason (empty string when pass=true) */
   reason: string;
-  /** 纳入池化的 P95(总体口径;not-assessed 时 null) */
+  /** P95 of the pooled set (overall measure; null when not-assessed) */
   pooledP95Ms: number | null;
-  /** 被争用闸排除的突发(留痕,不静默丢) */
+  /** Bursts excluded by the contention gate (trace kept, not silently dropped) */
   excluded: BurstRun[];
   hitsOk: boolean;
 }

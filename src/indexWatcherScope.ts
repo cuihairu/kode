@@ -2,18 +2,18 @@ import * as vscode from 'vscode';
 
 import { PY_SCAN_EXCLUDED_DIRS } from './backend/pythonScanRules';
 
-// KODE-PERF 重复扫描抑制:watchPythonIndex 在 workspace folders 变化与
-// assetsRoot/enableMroJump 配置变化两处被整组拆除重建。两类事件都可能重复
-// 触发(同配置的重复通知、无实质变化的 folders 事件),每次重建都伴随
-// invalidate + 全量后台重扫——用户侧观感即「一直在扫描一直在加载」。
-// 两条抑制面:
-// ① 签名守卫:patterns(工作区 glob + 外部根 RelativePattern 集)未变化时
-//    跳过整组重建——watcher 集是 patterns 的纯函数,同签名重建是空转;
-// ② 排除目录出口过滤:node_modules/.git/out/dist 等 PY_SCAN_EXCLUDED_DIRS
-//    命中的路径事件在 watcher 出口即丢弃,不再进合并器/消费索引(消费面
-//    各自内部早有同口径过滤,这里是把空转挡在最上游)。
+// KODE-PERF duplicate scan suppression: watchPythonIndex is torn down and rebuilt as a whole group in two places --
+// workspace folders changes and assetsRoot/enableMroJump configuration changes. Both kinds of events may fire repeatedly
+// (repeated notifications of the same configuration, folders events with no substantive change), and every rebuild comes with
+// invalidate + a full background rescan -- what the user sees is "scanning and loading all the time".
+// Two suppression faces:
+// 1) Signature guard: when patterns (workspace glob + external root RelativePattern set) are unchanged,
+//    skip the whole-group rebuild -- the watcher set is a pure function of patterns, rebuilding with the same signature is idle work;
+// 2) Excluded-directory egress filter: path events hitting PY_SCAN_EXCLUDED_DIRS such as node_modules/.git/out/dist
+//    are dropped right at the watcher egress, never reaching the merger/consuming index (the consuming faces
+//    each already had the same-criteria filter internally; this blocks the idle work at the most upstream point).
 
-/** patterns 签名:字符串 glob 原样,RelativePattern 用 base::pattern 拼接 */
+/** patterns signature: string globs as is, RelativePattern joined with base::pattern */
 export function watcherPatternSignature(
   patterns: ReadonlyArray<vscode.GlobPattern>
 ): string {
@@ -28,7 +28,7 @@ export function watcherPatternSignature(
     .join('|');
 }
 
-/** 路径任一段命中扫描排除目录(node_modules/.git/out/dist 等同口径) */
+/** Whether any path segment hits a scan-excluded directory (node_modules/.git/out/dist etc., same criteria) */
 export function isExcludedScanPath(fsPath: string): boolean {
   return fsPath
     .split(/[\\/]/)

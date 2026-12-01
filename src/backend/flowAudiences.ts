@@ -1,20 +1,20 @@
 /**
- * KFLOW 受众分类与组件槽装配(FLOW-008,G2 的广播/组件调用分类核)。
+ * KFLOW audience classification and component slot assembly (FLOW-008, the broadcast/component call classification core of G2).
  *
- * 验收:展示单目标/多目标/AOI 受众及组件槽;广播不虚构一个固定接收实例。
+ * Acceptance: show single-target/multi-target/AOI audiences and component slots; broadcast never fabricates a fixed receiving instance.
  *
- * 口径:
- *   - 单目标=self.<role>.X / self.<slot>.X(rpc 发送边,接收实例经邮箱/组件
- *     槽可证);多目标=self.allClients.X(AOI 范围全部持有客户端);AOI 受众
- *     同源(allClients 就是 AOI 受众);otherClients=AOI 内除指定实体外;
- *   - 广播目标节点 instanceCandidates 恒空(FLOW-004 解析面已立;此处校验
- *     不变式——受众是运行期动态集合,静态图不得虚构固定接收实例);
- *   - 组件槽:解析层按注册表产组件调用边(带 component-slot 候选);本核把
- *     槽身份与 def 注册位置对账(槽/实体/def 位置一致才算已装配);
- *   - 未注册槽的 self.<name>.X:如实归 unknownSlotCalls(可能是普通属性链,
- *     不猜组件语义);
- *   - 分类结果面向 UI 泳道(FLOW-014+):audience 字段描述受众形态,边本身
- *     仍是解析层语法锚边(证据不变)。
+ * Criteria:
+ *   - single target = self.<role>.X / self.<slot>.X (rpc send edges; the receiving instance is provable via mailbox/component
+ *     slot); multi-target = self.allClients.X (all clients held in the AOI range); AOI audience
+ *     same-source (allClients is the AOI audience); otherClients = inside the AOI except the given entity;
+ *   - broadcast target node instanceCandidates is always empty (established by the FLOW-004 parse face; the
+ *     invariant is checked here -- the audience is a runtime dynamic set; a static graph must not fabricate a fixed receiving instance);
+ *   - component slots: the parse layer produces component call edges per the registry (carrying component-slot candidates); this core
+ *     reconciles the slot identity with the def registration location (assembled only when slot/entity/def location agree);
+ *   - self.<name>.X on an unregistered slot: honestly classified into unknownSlotCalls (possibly a plain attribute chain,
+ *     no component semantics guessed);
+ *   - the classification result faces the UI swimlanes (FLOW-014+): the audience field describes the audience shape; the edge itself
+ *     is still the parse-layer syntax-anchored edge (evidence unchanged).
  */
 
 import type {
@@ -26,7 +26,7 @@ import type { FlowGraphEdge } from './flowGraphModel';
 export interface FlowAudienceInput {
   files: string[];
   resolveFile: (filePath: string) => FlowCallResolverResult | null;
-  /** 组件槽注册表(与解析层同一份;对账用) */
+  /** Component slot registry (same copy as the parse layer; for reconciliation) */
   componentSlots?: ReadonlyMap<string, FlowComponentSlot>;
 }
 
@@ -39,12 +39,12 @@ export type FlowAudienceKind =
 export interface FlowAudienceRecord {
   audience: FlowAudienceKind;
   methodName: string;
-  /** 调用点语法锚边(解析层原边) */
+  /** Syntax-anchored edge of the call site (the parse layer's original edge) */
   callEdge: FlowGraphEdge;
   callerLabel: string;
-  /** 声明节点 id(rpc 声明;广播目标候选集恒空) */
+  /** Declaration node id (rpc declaration; the broadcast target candidate set is always empty) */
   declarationNodeId: string;
-  /** 广播目标候选集为空的不变式校验结果(true=未虚构接收实例) */
+  /** Result of the invariant check that the broadcast target candidate set is empty (true = no fabricated receiving instance) */
   noFabricatedReceiver: boolean;
 }
 
@@ -55,21 +55,21 @@ export interface FlowComponentCallRecord {
   callEdge: FlowGraphEdge;
   callerLabel: string;
   declarationNodeId: string;
-  /** 槽对账:def 注册位置与注册表一致 */
+  /** Slot reconciliation: def registration location agrees with the registry */
   defLocationMatchesRegistry: boolean;
 }
 
 export interface FlowAudienceResult {
-  /** 按(调用者,方法)粒度的受众记录(边级,同方法多调用点多记录) */
+  /** Audience record at (caller, method) granularity (edge level; multiple call sites of the same method give multiple records) */
   audiences: FlowAudienceRecord[];
   componentCalls: FlowComponentCallRecord[];
-  /** 未注册槽的 self.<name>.X(不猜组件语义,如实列出) */
+  /** self.<name>.X on unregistered slots (no component semantics guessed, honestly listed) */
   unknownSlotCalls: Array<{
     slot: string;
     methodName: string;
     callerLabel: string;
   }>;
-  /** 汇总:单目标/多目标/AOI/组件槽 计数(UI 泳道直接消费) */
+  /** Summary: single-target/multi-target/AOI/component-slot counts (consumed directly by the UI swimlanes) */
   summary: {
     singleMailbox: number;
     singleComponentSlot: number;
@@ -103,7 +103,7 @@ export function classifyAudiences(input: FlowAudienceInput): FlowAudienceResult 
       const caller = nodesById.get(edge.fromNodeId);
       const callerLabel = caller?.label ?? edge.fromNodeId;
 
-      // 广播边(allClients/otherClients,解析层已立)
+      // broadcast edge (allClients/otherClients, established by the parse layer)
       if (edge.messageKind === 'broadcast') {
         const isAll = edge.evidence.type === 'syntax-anchor' &&
           edge.evidence.detail.includes('allClients:');
@@ -125,7 +125,7 @@ export function classifyAudiences(input: FlowAudienceInput): FlowAudienceResult 
         continue;
       }
 
-      // 组件槽边(解析层按注册表产出;target 带 component-slot 候选)
+      // component slot edge (produced by the parse layer per the registry; target carries component-slot candidates)
       const slotCandidate = target.instanceCandidates.find(
         candidate => candidate.kind === 'component-slot'
       );
@@ -153,7 +153,7 @@ export function classifyAudiences(input: FlowAudienceInput): FlowAudienceResult 
         continue;
       }
 
-      // 单目标邮箱发送(self.<role>.X,rpc 语法锚边)
+      // single-target mailbox send (self.<role>.X, rpc syntax-anchored edge)
       if (
         edge.messageKind === 'rpc' &&
         edge.syncAsync === 'async-send' &&
@@ -173,9 +173,9 @@ export function classifyAudiences(input: FlowAudienceInput): FlowAudienceResult 
         continue;
       }
 
-      // 未注册槽:仅 unknown-receiver 两段链(evidence 形如 self.<slot>.<callee>;
-      // face-invalid 等其他未解析码不是槽面——base 面 allClients 是非法广播
-      // 尝试,不冒充实知槽位);三段及以上中段属性链不归槽,如实留未知
+      // unregistered slot: only the unknown-receiver two-segment chain (evidence of the form self.<slot>.<callee>;
+      // other unresolved codes such as face-invalid are not the slot face -- allClients on the base face is an illegal broadcast
+      // attempt, not passing as a known slot); mid-segment attribute chains of three or more segments are not slots, honestly left unknown
       if (
         edge.messageKind === 'unresolved' &&
         edge.unresolvedReason?.code === 'unknown-receiver' &&

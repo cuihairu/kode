@@ -1,14 +1,14 @@
-// KODE-CFG-006:entryScriptFile 自动断点。
+// KODE-CFG-006: automatic breakpoint on entryScriptFile.
 //
-// attach/端口模式调试目标启动时,按配置派生(CFG-004 推导链,经
-// configDerive 缓存)的 entryScriptFile 模块文件预填初始断点——调试目标
-// 自动生成带该断点,免去手点。入口文件不存在 → 不预填并如实出诊断
-// (派生 debug.reasons 已含「entry script missing」),绝不崩、绝不假填。
+// When an attach/port-mode debug target starts, prefill the initial breakpoint on the entryScriptFile module file derived
+// per configuration (the CFG-004 derivation chain, through the configDerive cache) -- the debug target
+// is generated with that breakpoint, no manual clicking. Entry file missing -> no prefill and an honest diagnostic
+// (the derived debug.reasons already contains "entry script missing"); never crashes, never fakes a fill.
 //
-// 派生真源在 Rust core(CFG-004 `$/kode/config/derive`);本模块只消费
-// configDerive 的缓存状态,不重推推导、不碰 launch 参数——断点是派生
-// 目标,不是启动命令参数。预填只在派生结果可用(ok)时进行;RPC 失败/
-// 未刷新 → 如实不预填(状态 unavailable),消费端无副作用。
+// The derivation source of truth is the Rust core (CFG-004 `$/kode/config/derive`); this module only consumes
+// the cached state of configDerive, does not re-derive, does not touch launch arguments -- the breakpoint is a derivation
+// target, not a launch command argument. Prefill only happens when the derivation result is available (ok); RPC failure /
+// not refreshed -> honestly no prefill (status unavailable), no side effects for consumers.
 import * as vscode from 'vscode';
 import { getConfigDerivedScanRootState } from './configDerive';
 
@@ -16,23 +16,23 @@ export type EntryScriptPrefillStatus = 'prefilled' | 'missing' | 'unavailable';
 
 export interface EntryScriptPrefillResult {
   status: EntryScriptPrefillStatus;
-  /** 预填断点的入口脚本路径(仅 prefilled 非空) */
+  /** Entry script path of the prefilled breakpoint (only when prefilled is non-empty) */
   path: string | null;
-  /** 未预填原因(缺失/不可用),供诊断面读 */
+  /** Reason for no prefill (missing/unavailable), for the diagnostics face to read */
   reason: string | null;
 }
 
-/** 入口缺失时的诊断出口(测试可注入记录器,生产走 warning 消息) */
+/** Diagnostic exit for a missing entry (tests can inject a recorder; production goes through a warning message) */
 export function defaultReportMissing(reason: string): void {
   void vscode.window.showWarningMessage(`入口脚本缺失,未预填初始断点:${reason}`);
 }
 
 /**
- * 按配置派生结果预填入口脚本断点(幂等:读缓存状态,不触发 RPC)。
+ * Prefill the entry script breakpoint per the configuration derivation result (idempotent: reads the cached state, triggers no RPC).
  *
- * - 派生结果可用且入口脚本存在 → 在该文件第 0 行加断点,返回 prefilled。
- * - 入口脚本不存在 → 零断点 + 出诊断(reportMissing),返回 missing。
- * - 派生未就绪/RPC 失败 → 零断点,返回 unavailable(消费端无副作用)。
+ * - derivation result available and entry script present -> add a breakpoint on line 0 of that file, return prefilled.
+ * - entry script missing -> zero breakpoints + emit a diagnostic (reportMissing), return missing.
+ * - derivation not ready / RPC failure -> zero breakpoints, return unavailable (no side effects for consumers).
  */
 export function prefillEntryScriptBreakpoints(
   onMissing: (reason: string) => void = defaultReportMissing
@@ -54,7 +54,7 @@ export function prefillEntryScriptBreakpoints(
     ]);
     return { status: 'prefilled', path: target.path, reason: null };
   }
-  // 入口脚本缺失:派生 debug.reasons 已含「entry script missing: p/m」。
+  // entry script missing: the derived debug.reasons already contains "entry script missing: p/m".
   const reason =
     state.debug.reasons.find(r => r.startsWith('entry script missing')) ??
     'entry script not resolved';

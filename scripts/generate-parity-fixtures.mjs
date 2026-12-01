@@ -1,21 +1,21 @@
 #!/usr/bin/env node
-// PH0-02 parity fixture 生成器(docs/kode2/ph0-gate.md 门 2:正确性 fixture)。
+// PH0-02 parity fixture generator (docs/kode2/ph0-gate.md gate 2: correctness fixtures).
 //
-// 用法:
-//   node scripts/generate-parity-fixtures.mjs            # 生成/重写 parity 项目
-//   node scripts/generate-parity-fixtures.mjs --check    # 只校验内容一致(CI 防漂移)
+// Usage:
+//   node scripts/generate-parity-fixtures.mjs            # generate/rewrite the parity project
+//   node scripts/generate-parity-fixtures.mjs --check    # verify content only (CI anti-drift)
 //
-// 设计(docs/kode2/legacy-todo-audit.md §AUDIT-014 / docs/kode2/ph0-gate.md):
-//   确定性小资产树(hover/definition/completion/diagnostics 四主请求的
-//   golden 输入),风格与 scripts/generate-perf-assets.mjs 的 small 场景一致,
-//   输出目录已存在时先删后建,同参数重复生成结果逐字节一致。
-//   golden 输出由 tests/parityGolden.test.ts 对真实 provider 采集:
+// Design (docs/kode2/legacy-todo-audit.md section AUDIT-014 / docs/kode2/ph0-gate.md):
+//   a deterministic small asset tree (golden input for the four main requests
+//   hover/definition/completion/diagnostics), styled consistently with the small scenario of scripts/generate-perf-assets.mjs,
+//   the output directory is deleted then recreated when it already exists; repeated generation with the same arguments is byte-identical.
+//   golden output is collected by tests/parityGolden.test.ts against the real providers:
 //   KODE_PARITY_UPDATE=1 npx vitest run tests/parityGolden.test.ts
 //
-// 覆盖面:实体继承(Monster→Avatar)、组件(Inventory)、同名实体无、
-// Base/Cell 分面方法、Exposed、<Arg> 形参闸、types.xml/alias.xml 自定义类型、
-// Python 类跨文件定义跳转、self. 属性/方法补全、.def Type 补全、
-// 未知 Flags 诊断、entities.xml 重复条目诊断。
+// Coverage: entity inheritance (Monster->Avatar), components (Inventory), no same-named entities,
+// Base/Cell faceted methods, Exposed, <Arg> parameter gate, types.xml/alias.xml custom types,
+// cross-file Python class definition jumps, self. attribute/method completion, .def Type completion,
+// unknown Flags diagnostics, duplicate entities.xml entry diagnostics.
 
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -204,7 +204,7 @@ function main() {
     report.push(`written  ${relative} (${fileSha256(content)})`);
   }
   if (!checkOnly) {
-    // 项目目录只承载生成物;逐字节核对无多余文件
+    // the project directory only carries generated output; byte-for-byte check for no extra files
     const walk = dir => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);

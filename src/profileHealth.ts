@@ -1,13 +1,14 @@
 /**
- * profile 健康状态汇总(IDE-PRJ-009):活动 profile(经 PRJ-010 稳定 ID
- * 解析)的六类健康问题——缺引擎仓路径/缺解释器/缺语言服务/根歧义/索引停滞/索引
- * 开关禁用——各自带具体定位入口(命令 id 或设置键),汇总命令逐条列出,
- * 选中即跳入口,Esc 只看不跳。判定复用既有单一来源:引擎/解释器/根只做
- * 存在性与记录事实检查,语言服务走 PRJ-005 三态判定(collectPythonServiceFacts
- * 同源采集),索引状态走 IndexScheduler.getStatus 同源计数(RUST-187),
- * 索引开关禁用=RUST-229 用户主动关掉键扫描,相关结果部分不可用如实登记。
- * 没有
- * 活动 profile 如实说明;全部健康不打扰。
+ * Profile health summary (IDE-PRJ-009): six kinds of health problems of the active profile (resolved via the
+ * PRJ-010 stable ID) -- missing engine repo path / missing interpreter / missing language service / root ambiguity /
+ * index stalled / index switch disabled -- each with a concrete navigation entry (command id or setting key); the
+ * summary command lists them one by one, selecting jumps to the entry, Esc only looks without jumping. Judgement
+ * reuses the existing single sources: engine/interpreter/root only check existence and recorded facts, the
+ * language service goes through the PRJ-005 three-state decision (collectPythonServiceFacts same-source
+ * collection), the index state goes through IndexScheduler.getStatus same-source counting (RUST-187),
+ * index switch disabled = the user turned off key scanning (RUST-229), related results partially unavailable
+ * honestly registered. Without an
+ * active profile it says so honestly; all healthy means no nagging.
  */
 
 import * as fs from 'fs';
@@ -39,12 +40,12 @@ export const PROFILE_HEALTH_ISSUE_LABELS: Record<ProfileHealthIssueKind, string>
   'index-disabled': '索引开关已禁用'
 };
 
-/** 索引格式行(ENGINE-WORDING-006):kode 索引数据兼容键的正式展示位。
- *  措辞纪律:KBEngine=引擎仓/引擎版本;kode 索引兼容=索引格式 schema,两词永不混用。 */
+/** Index format row (ENGINE-WORDING-006): the official display slot for the kode index data compatibility key.
+ *  Wording discipline: KBEngine = engine repo / engine version; kode index compatibility = index format schema; the two terms never mix. */
 export const INDEX_FORMAT_SCHEMA_LINE =
   `索引格式 schema=${INDEX_CACHE_SCHEMA_VERSION}(kode 索引数据兼容键,与 KBEngine 引擎版本无关)`;
 
-/** 定位入口:命令(executeCommand)或设置键(openSettings) */
+/** Navigation entry: command (executeCommand) or setting key (openSettings) */
 export interface ProfileHealthEntry {
   kind: 'command' | 'setting';
   target: string;
@@ -59,9 +60,9 @@ export interface ProfileHealthIssue {
 
 export interface ProfileHealthDeps {
   exists: (path: string) => boolean;
-  /** 索引调度状态同源探针(IndexScheduler.getStatus);缺省/返回 null=面不可用,不冒充判定 */
+  /** Same-source probe of the index scheduling state (IndexScheduler.getStatus); default / null return = face unavailable, never passing as a verdict */
   indexStatus?: () => Pick<SchedulerStatus, 'failed' | 'queued' | 'running'> | null;
-  /** RUST-229 键索引开关探针(数据字典/空间数据);缺省/返回 null=面不可用,不冒充判定 */
+  /** RUST-229 key-index switch probe (data dictionary / space data); default / null return = face unavailable, never passing as a verdict */
   indexToggles?: () => { dataDict: boolean; spaceData: boolean } | null;
 }
 
@@ -72,13 +73,13 @@ const IMPORT_ENTRY: ProfileHealthEntry = {
 };
 
 /**
- * 收集五类健康问题(顺序固定:根歧义→缺引擎仓路径→缺解释器→缺语言服务→索引停滞):
- * 根歧义 = assetsRoot 不在盘上(profile 的根定位失效);缺引擎仓路径 =
- * KBEngine 引擎仓根(engineRoot)未记录或不在盘上——只影响引擎 API/版本探测,
- * 不影响 kode 索引兼容(索引兼容=索引格式 schema,两词分立);缺解释器 = 来源缺失或路径不在盘上;
- * 缺语言服务 = PRJ-005 判定非已激活(未启用/未安装都算不可用);
- * 索引停滞 = 调度器有终态失败任务(failed>0;排队/运行中属正常推进,
- * 不打扰;探针缺省或返回 null = 面不可用,如实不判定)。
+ * Collect the five kinds of health problems (fixed order: root ambiguity -> missing engine repo path -> missing interpreter -> missing language service -> index stalled):
+ * root ambiguity = assetsRoot not on disk (the profile's root location is void); missing engine repo path =
+ * the KBEngine engine repo root (engineRoot) not recorded or not on disk -- only affects engine API/version detection,
+ * not kode index compatibility (index compatibility = index format schema; the two terms are separate); missing interpreter = source missing or path not on disk;
+ * missing language service = PRJ-005 decision not activated (not enabled / not installed both count as unavailable);
+ * index stalled = the scheduler has a terminally failed task (failed>0; queued/running is normal progress,
+ * no nagging; probe default or null return = face unavailable, honestly not judged).
  */
 export function collectProfileHealth(
   profile: ProjectProfile,
@@ -152,8 +153,8 @@ export function collectProfileHealth(
       }
     });
   }
-  // RUST-229:键索引开关禁用=用户主动关掉键扫描,相关结果部分不可用——
-  // 逐开关如实登记(修复入口直指设置键);探针缺省/返回 null 不判定
+  // RUST-229: key-index switch disabled = the user turned off key scanning, related results partially unavailable --
+  // registered honestly per switch (the fix entry points straight at the setting key); probe default / null return is not judged
   const indexToggles = deps.indexToggles?.() ?? null;
   if (indexToggles) {
     if (!indexToggles.dataDict) {
@@ -182,21 +183,21 @@ export function collectProfileHealth(
   return issues;
 }
 
-/** 汇总命令体的注入面(产品面走真实 fs 与默认导航) */
+/** Injection face of the summary command body (the product face uses the real fs and default navigation) */
 export interface ProfileHealthSummaryDeps {
   exists?: (path: string) => boolean;
   resolveServiceFacts?: () => PythonServiceFacts;
   navigate?: (entry: ProfileHealthEntry) => Promise<void>;
   indexStatus?: () => Pick<SchedulerStatus, 'failed' | 'queued' | 'running'> | null;
-  /** RUST-229 缺省走真实配置读取;测试注入覆盖 */
+  /** RUST-229 defaults to the real configuration read; tests inject an override */
   indexToggles?: () => { dataDict: boolean; spaceData: boolean } | null;
 }
 
 /**
- * 汇总命令体:解析活动 profile → 无选择如实说明(入口指向选择命令);
- * 收集问题 → 空则报健康零打扰;非空警告计数后 QuickPick 逐条列出
- * (标签=问题类别,description=判定事实,detail=定位入口),选中跳入口
- * (命令 executeCommand/设置 openSettings),Esc 只看不跳。
+ * Summary command body: resolve the active profile -> no selection honestly stated (the entry points at the selection command);
+ * collect problems -> empty reports healthy with zero nagging; non-empty warns with the count, then a QuickPick lists them
+ * (label = problem category, description = judged facts, detail = navigation entry), selecting jumps to the entry
+ * (command executeCommand / setting openSettings), Esc only looks without jumping.
  */
 export async function showProfileHealthSummary(
   context: {
@@ -213,7 +214,7 @@ export async function showProfileHealthSummary(
   }
 
   const serviceFacts = (deps.resolveServiceFacts ?? collectPythonServiceFacts)();
-  // RUST-229 缺省探针:现读两个键索引开关(与 hover/补全/定义引用同源口径)
+  // RUST-229 default probes: read the two key-index switches live (same-source criteria as hover/completion/definition references)
   const indexToggles =
     deps.indexToggles ??
     ((): { dataDict: boolean; spaceData: boolean } => ({

@@ -1,11 +1,11 @@
 /**
- * 单表只读预览命令编排(IDE-REV-016):经 IDE-REV-015 的 profile 连接台账
- * 取真实连接 → SHOW TABLES 列表选表(列表拿不到退手输,标识符同口径)→
- * databaseTablePreview 白名单语句执行限量预览 → 输出通道渲染。取消选表
- * 不发预览查询;连不上/查询失败如实报错,不假造结果。
+ * Single-table read-only preview command orchestration (IDE-REV-016): take the real connection via the IDE-REV-015 profile
+ * connection ledger -> SHOW TABLES list to pick a table (fall back to manual input when the list is unavailable, same identifier criteria) ->
+ * databaseTablePreview whitelisted statement executes the limited preview -> render in the output channel. Cancelling the table
+ * selection sends no preview query; connection failure/query failure reports honestly, no fabricated results.
  *
- * IDE-REV-017:查询/建连的超时与取消是命令级终态(连接已在释放),按
- * 原因如实报错返回,不退手输面。
+ * IDE-REV-017: timeout and cancellation of query/connection are command-level terminal states (the connection is already being released),
+ * reported honestly by reason and returned, not falling back to the manual input face.
  */
 
 import type { QueryResult } from './backend/databaseDrift';
@@ -21,11 +21,11 @@ export interface TablePreviewConnection {
   close(): Promise<void>;
 }
 
-/** UI/连接注入面(vscode 窗口面返回 Thenable,统一 unknown 收) */
+/** UI/connection injection face (the vscode window face returns Thenable, uniformly received as unknown) */
 export interface TablePreviewCommandDeps {
   /**
-   * 当前连接解析(IDE-AUD-011):assetsRoot=活动 profile 的资产根,列来源
-   * 反查按它限定作用域(两项目同名表只看当前连接项目;无根如实未知)。
+   * Current connection resolution (IDE-AUD-011): assetsRoot = the active profile's asset root; the column-source
+   * reverse lookup is scoped by it (same-named tables in two projects: only the current connection's project counts; honestly unknown without a root).
    */
   resolveConnection(): {
     profileId: string;
@@ -41,11 +41,11 @@ export interface TablePreviewCommandDeps {
   showInformationMessage(message: string): unknown;
   showErrorMessage(message: string): unknown;
   channel: { appendLine(line: string): void; show(preserveFocus?: boolean): void };
-  /** IDE-REV-018:预览表名 → 虚拟 schema 描述符(列来源反查面) */
+  /** IDE-REV-018: previewed table name -> virtual schema descriptor (column-source reverse lookup face) */
   resolveColumnSourceTable: ColumnSourceTableResolver;
 }
 
-/** 表清单:SHOW TABLES(白名单允许的只读语句),首列即表名 */
+/** Table list: SHOW TABLES (a whitelisted read-only statement); the first column is the table name */
 export async function listPreviewTables(
   runQuery: (sql: string) => Promise<QueryResult>
 ): Promise<{ ok: true; tables: string[] } | { ok: false; reason: string }> {
@@ -79,7 +79,7 @@ const renderCell = (value: unknown): string => {
   return text.length > CELL_WIDTH_CAP ? `${text.slice(0, CELL_WIDTH_CAP - 1)}…` : text;
 };
 
-/** 预览渲染:表头对齐 + 行数据 + 尾注(行数/上限/是否截断/实际执行语句) */
+/** Preview rendering: aligned table headers + row data + footer (row count/cap/truncated or not/actual executed statement) */
 export function formatTablePreview(preview: Extract<TablePreviewResult, { kind: 'preview' }>, table: string): string {
   const widths = preview.columns.map(column =>
     Math.min(
@@ -116,9 +116,9 @@ export async function runTablePreviewCommand(deps: TablePreviewCommandDeps): Pro
     return;
   }
   try {
-    // IDE-REV-017:超时/取消是命令级终态(连接已在释放),不走「清单拿不
-    // 到退手输」——手输也无法在一条释放中的连接上重试;结构面识别,不引
-    // 具体错误类
+    // IDE-REV-017: timeout/cancellation is a command-level terminal state (the connection is already being released), not taking the
+    // "list unavailable, fall back to manual input" path -- manual input cannot retry on a connection being released either; recognised
+    // structurally, no concrete error class imported
     let lifecycleTerminal: string | undefined;
     const listing = await listPreviewTables(async sql => {
       try {
@@ -140,13 +140,13 @@ export async function runTablePreviewCommand(deps: TablePreviewCommandDeps): Pro
     }
     let table: string | undefined;
     if (listing.ok && listing.tables.length > 0) {
-      // 有表清单:选择器(取消=undefined,不发预览查询)
+      // table list available: picker (cancel = undefined, no preview query sent)
       const picked = (await deps.showQuickPick(listing.tables, {
         placeHolder: '选择要预览的表(只读 SELECT *,限量 100 行)'
       })) as string | undefined;
       table = typeof picked === 'string' && picked.length > 0 ? picked : undefined;
     } else {
-      // 清单拿不到(权限/协议/空库):手输表名,标识符与预览语句同口径校验
+      // list unavailable (permissions/protocol/empty database): manual table name input, identifiers validated with the same criteria as the preview statement
       const typed = (await deps.showInputBox({
         prompt: listing.ok
           ? '数据库里没有表,输入要预览的表名(只读 SELECT *,限量 100 行)'
@@ -157,7 +157,7 @@ export async function runTablePreviewCommand(deps: TablePreviewCommandDeps): Pro
       table = typeof typed === 'string' && typed.trim().length > 0 ? typed.trim() : undefined;
     }
     if (table === undefined) {
-      return; // 取消选择:不发预览查询
+      return; // selection cancelled: no preview query sent
     }
     const preview = await previewTableData(table, { runQuery: connection.runQuery });
     if (preview.kind === 'error') {
@@ -165,9 +165,9 @@ export async function runTablePreviewCommand(deps: TablePreviewCommandDeps): Pro
       return;
     }
     deps.channel.appendLine(formatTablePreview(preview, table));
-    // IDE-REV-018:表尾追加列来源段——derived 行带声明处 filePath:line
-    // (输出面板点击定位),合成/未知列如实说明不带跳转面
-    // IDE-AUD-011:反查按当前连接资产根限定作用域,不跨 workspace 首命中
+    // IDE-REV-018: append a column-source section at the table footer -- derived rows carry the declaration location filePath:line
+    // (clickable in the output panel to navigate); synthetic/unknown columns honestly stated without a jump face
+    // IDE-AUD-011: the reverse lookup is scoped to the current connection's asset root, not the first hit across the workspace
     for (const line of renderColumnSourceSection(
       preview.columns,
       table,

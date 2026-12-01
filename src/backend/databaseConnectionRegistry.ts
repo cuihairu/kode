@@ -1,17 +1,17 @@
 /**
- * 按 profile 选择只读数据库连接(IDE-DB-001):连接配置与查询结果缓
- * 存都以 profileId 为主键隔离——切换项目后新 profile 读自己的配置,
- * 绝不沿用另一 profile 的连接配置(未选择过=如实 null 不回退邻居);
- * 结果缓存同 SQL 各 profile 各存各的,过期/清缓存都只影响目标
- * profile。连接配置经注入 load/save 持久化(workspaceState 面,重启
- * 按 profile 独立读回);结果缓存是会话级(不落盘,陈旧结果不冒充新
- * 查询)。实际建连与只读白名单走 databaseDrift 既有面,本模块只管
- * 「哪个 profile 用哪份配置/缓存」的隔离。
+ * Read-only database connection selection per profile (IDE-DB-001): connection configuration and query result
+ * caches are both isolated with profileId as the primary key -- after switching projects the new profile reads its own
+ * configuration and never reuses another profile's connection configuration (never selected = honestly null, no fallback to a
+ * neighbour); the result cache stores each profile's results for the same SQL separately, and expiry/cache clearing
+ * only affect the target profile. Connection configuration persists through injected load/save (workspaceState face, read back
+ * per profile after restart); the result cache is session-level (not on disk, stale results never pass as new
+ * queries). The actual connection and the read-only whitelist go through the existing databaseDrift face; this module only
+ * owns the isolation of "which profile uses which configuration/cache".
  */
 
 export interface DatabaseConnectionRegistryDeps {
   now(): number;
-  /** 持久层读(workspaceState 型);无则纯会话 */
+  /** Persistence read (workspaceState-like); without it, pure session */
   load?(): unknown;
   save?(data: unknown): void;
 }
@@ -22,13 +22,13 @@ export interface DatabaseConnectionConfigSnapshot {
   user?: string;
   database?: string;
   /**
-   * 后端种类(KODE-REDIS-UI-001):缺省按既有 mysql 口径;redis 时 database
-   * 语义为 SELECT 索引(引擎 <databaseName>,缺省 "0"),auth 为 AUTH 口令。
+   * Backend kind (KODE-REDIS-UI-001): default follows the existing mysql criteria; for redis the database
+   * field means the SELECT index (engine <databaseName>, default "0") and auth is the AUTH password.
    */
   backend?: 'mysql' | 'redis';
-  /** redis AUTH 口令(引擎 <auth.password>;只作连接要素,绝不回显)。 */
+  /** redis AUTH password (engine <auth.password>; connection element only, never echoed). */
   auth?: string;
-  /** redis 库索引(引擎 <databaseName> 解析为数字;缺省 0)。 */
+  /** redis database index (engine <databaseName> parsed as a number; default 0). */
   dbIndex?: number;
 }
 
@@ -44,7 +44,7 @@ const isConfigSnapshot = (value: unknown): value is DatabaseConnectionConfigSnap
   return typeof candidate.host === 'string' && typeof candidate.port === 'number';
 };
 
-/** 连接配置台账:profileId → 该 profile 自己的配置快照 */
+/** Connection configuration ledger: profileId -> that profile's own configuration snapshot */
 export class DatabaseConnectionRegistry {
   private readonly now: () => number;
   private readonly load?: () => unknown;
@@ -69,9 +69,9 @@ export class DatabaseConnectionRegistry {
   }
 
   /**
-   * 为 profileId 选择连接配置:以 resolveConfig 的结果为该 profile 的
-   * 当前配置(重新选择=覆盖,引擎配置变更生效);解析失败如实 null 并
-   * 记该 profile 无配置(不回退邻居)。
+   * Select the connection configuration for a profileId: the resolveConfig result becomes that profile's
+   * current configuration (re-selecting = overwrite, engine configuration changes take effect); a resolution failure is honestly null and
+   * records that the profile has no configuration (no fallback to a neighbour).
    */
   select(
     profileId: string,
@@ -87,7 +87,7 @@ export class DatabaseConnectionRegistry {
     return this.getActive(profileId);
   }
 
-  /** 该 profile 的配置;未选择过/解析失败过 = null(绝不给邻居的) */
+  /** That profile's configuration; never selected / resolution failed before = null (never a neighbour's) */
   getActive(profileId: string): DatabaseConnectionConfigSnapshot | null {
     return this.connections.get(profileId) ?? null;
   }
@@ -95,8 +95,8 @@ export class DatabaseConnectionRegistry {
 
 export interface CachedQueryResult {
   /**
-   * 列信息:判读字段(nullable/defaultValue/key)可选保留——IDE-REV-015
-   * 起缓存随真实查询往返,丢这些字段会让二次判读与首查不一致,故带上。
+   * Column info: the interpretation fields (nullable/defaultValue/key) are optionally kept -- since IDE-REV-015
+   * the cache travels with real query round trips; dropping these fields would make the second interpretation inconsistent with the first query, so they are carried.
    */
   columns: Array<{
     name: string;
@@ -113,17 +113,18 @@ interface CacheEntry {
   expiresAt: number;
 }
 
-/** 查询结果默认 TTL(ms):过期不再命中,陈旧结果不冒充新查询 */
+/** Default TTL of query results (ms): expired results no longer hit; stale results never pass as new queries */
 export const DEFAULT_QUERY_RESULT_TTL_MS = 30_000;
 
 /**
- * 结果缓存:profileId → 连接身份 → SQL → 结果,会话级(TTL 过期不再命中)。
+ * Result cache: profileId -> connection identity -> SQL -> result, session-level (expired TTL no longer hits).
  *
- * IDE-AUD-008 两维加固(F10):
- * - 键含连接身份(host/port/user/database)——同 profile 配置有效身份变化后,
- *   同 SQL 不再命中旧连接的缓存(旧结果不冒充新连接);
- * - 代际守卫——失效面(clearProfile/invalidateProfile)推进该 profile 代际并清桶,
- *   查询发起时捕获代际,回写时代际不符(旧连接在失效后晚到)即拒绝,不重新污染新代。
+ * IDE-AUD-008 two-dimensional hardening (F10):
+ * - the key contains the connection identity (host/port/user/database) -- after the effective identity of the same profile's configuration changes,
+ *   the same SQL no longer hits the old connection's cache (old results do not pass as the new connection);
+ * - generation guard -- the invalidation face (clearProfile/invalidateProfile) advances that profile's generation and clears the buckets;
+ *   a query captures the generation at start, and a mismatched generation at write-back time (an old connection arriving late after invalidation) is rejected,
+ *   not re-polluting the new generation.
  */
 export class DatabaseQueryResultCache {
   private readonly now: () => number;
@@ -147,8 +148,8 @@ export class DatabaseQueryResultCache {
   }
 
   /**
-   * 写入;返回 false = 被拒(带 generation 且与当前代际不符——旧连接晚到回写)。
-   * 不带 generation 的写入(未接代际的调用方)照常落桶。
+   * Write; returning false = rejected (generation carried and does not match the current one -- an old connection arriving late).
+   * Writes without a generation (callers not wired to generations) land in the bucket as usual.
    */
   set(
     profileId: string,
@@ -173,21 +174,21 @@ export class DatabaseQueryResultCache {
     return true;
   }
 
-  /** 某 profile 的当前代际(查询发起时捕获,回写时比对;失效面推进) */
+  /** A profile's current generation (captured at query start, compared at write-back; advanced by the invalidation face) */
   generationOf(profileId: string): number {
     return this.generations.get(profileId) ?? 0;
   }
 
   /**
-   * 使某 profile 的缓存失效:推进代际 + 清该 profile 全部身份桶。晚到旧代
-   * 回写(set 带旧 generation)被拒,不重新污染新代。邻居 profile 原样。
+   * Invalidate a profile's cache: advance the generation + clear all of that profile's identity buckets. A late old-generation
+   * write-back (set carrying an old generation) is rejected, not re-polluting the new generation. Neighbour profiles untouched.
    */
   invalidateProfile(profileId: string): void {
     this.generations.set(profileId, (this.generations.get(profileId) ?? 0) + 1);
     this.byProfile.delete(profileId);
   }
 
-  /** 只清目标 profile 的缓存,邻居原样(失效面,推进代际) */
+  /** Clear only the target profile's cache, neighbours untouched (invalidation face, advances the generation) */
   clearProfile(profileId: string): void {
     this.invalidateProfile(profileId);
   }

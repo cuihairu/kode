@@ -1,10 +1,11 @@
 /**
- * 真实 watcher 路径查询联验执行面(IDE-LIV-003):对可启动的真实引擎
- * 组件发起一次 watcher 路径查询,把原始回包帧、组件身份、请求时刻与
- * 协议引据(审计表 LIV-002 的引擎 commit+源码文件行)固化成证据记录;
- * reconcileWatcherEvidence 把面板口径行(watcherResultRows)与引擎控制台
- * 侧参考值逐路径对账——一致/不一致都点名,不吻合绝不写成一致。本模块
- * 只做执行与记录:发现组件仍走 discoverLocalComponents,渲染仍在面板。
+ * Live watcher path query, cross-verification execution face (IDE-LIV-003): issue one watcher path query
+ * against a startable real engine component and freeze the raw reply frame, the component identity, the request
+ * time and the protocol citation (engine commit + source file line from the LIV-002 audit table) into an evidence
+ * record; reconcileWatcherEvidence reconciles the panel-side rows (watcherResultRows) against the
+ * engine-console-side reference values path by path -- consistent or not, every path is named; a mismatch is
+ * never written as consistent. This module only executes and records: component discovery still goes through
+ * discoverLocalComponents, rendering stays in the panel.
  */
 
 import {
@@ -15,7 +16,7 @@ import type { RuntimeQueryProtocol, WatcherResultRow } from './runtimeQueryWebVi
 import { watcherResultRows } from './runtimeQueryWebView';
 import { COMPONENT_NAMES, type KBEngineComponentInfo, type WatcherQueryResult } from './backend/kbengineProtocol';
 
-/** 联验证据里的组件身份段(全部来自广播发现的真实值,不猜) */
+/** Component identity segment in the cross-verification evidence (all real values from broadcast discovery, no guessing) */
 export interface LiveVerificationIdentity {
   componentType: number;
   componentName: string;
@@ -29,18 +30,18 @@ export interface LiveWatcherVerificationRecord {
   kind: 'watcher';
   identity: LiveVerificationIdentity;
   path: string;
-  /** 原始回包帧(解析层产物,保线序不重排)——联验证据的原始面 */
+  /** Raw reply frame (parser-layer product, wire order preserved, not reordered) -- the raw face of the cross-verification evidence */
   frames: WatcherQueryResult[];
-  /** 面板口径行(与 runtimeQueryWebView 表格同源) */
+  /** Panel-side rows (same source as the runtimeQueryWebView table) */
   rows: WatcherResultRow[];
   queriedAt: string;
   ok: boolean;
   error?: string;
-  /** 协议引据:请求号/回包号的引擎源码出处(LIV-002 审计表) */
+  /** Protocol citation: engine source of the request/reply numbers (LIV-002 audit table) */
   protocolSource: string;
 }
 
-/** 组件身份只取发现结果的真实字段,不合成 */
+/** Component identity takes only the real fields of the discovery result, nothing synthesised */
 export function liveVerificationIdentity(component: KBEngineComponentInfo): LiveVerificationIdentity {
   return {
     componentType: component.componentType,
@@ -52,7 +53,7 @@ export function liveVerificationIdentity(component: KBEngineComponentInfo): Live
   };
 }
 
-/** 请求号引据(LIV-002 审计表),组件类型不在审计表时如实说明 */
+/** Request number citation (LIV-002 audit table); honestly stated when the component type is not in the audit table */
 export function watcherProtocolSourceFor(componentType: number): string {
   const entry = WATCHER_MESSAGE_PROTOCOL_AUDIT.find(candidate => candidate.componentType === componentType);
   if (!entry) {
@@ -62,9 +63,9 @@ export function watcherProtocolSourceFor(componentType: number): string {
 }
 
 /**
- * 执行一次真实 watcher 路径查询并固化证据。protocol 注入(测试传仿真,
- * 真机联验传 defaultRuntimeQueryProtocol);查询抛错如实记 ok=false,
- * 绝不伪造帧。
+ * Execute one real watcher path query and freeze the evidence. protocol is injected (tests pass a simulation,
+ * live cross-verification passes defaultRuntimeQueryProtocol); a query that throws is honestly recorded as ok=false,
+ * never a fabricated frame.
  */
 export async function runLiveWatcherPathVerification(
   protocol: Pick<RuntimeQueryProtocol, 'queryWatcherPath'>,
@@ -101,7 +102,7 @@ export async function runLiveWatcherPathVerification(
   }
 }
 
-/** 单路径对账结果:一致/不一致/缺参考,三种都如实点名 */
+/** Single-path reconciliation result: consistent / inconsistent / missing reference -- all three honestly named */
 export interface WatcherReconciliationLine {
   path: string;
   panelValue: string;
@@ -115,9 +116,9 @@ export interface WatcherReconciliation {
 }
 
 /**
- * 面板口径行 ↔ 引擎控制台侧参考值逐路径对账。reference 键=全路径,
- * 值=引擎侧同路径读数(控制台/第二实现采集);面板行里 kind!=='value'
- * (目录项)没有读数,不参与对账。
+ * Panel-side rows <-> engine-console-side reference values, reconciled path by path. reference key = full path,
+ * value = the engine-side reading of the same path (console / second implementation collection); panel rows with
+ * kind!=='value' (directory entries) have no reading and do not take part in the reconciliation.
  */
 export function reconcileWatcherEvidence(
   record: LiveWatcherVerificationRecord,
@@ -143,7 +144,7 @@ export function reconcileWatcherEvidence(
   return { ok: lines.every(line => line.verdict === 'match'), lines };
 }
 
-/** 证据文本(逐行可入档 docs/evidence;原始帧值全保留) */
+/** Evidence text (archivable line by line under docs/evidence; raw frame values all preserved) */
 export function formatLiveWatcherEvidence(
   record: LiveWatcherVerificationRecord,
   reconciliation?: WatcherReconciliation

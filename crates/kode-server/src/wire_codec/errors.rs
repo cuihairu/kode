@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// 错误(手动 Display + std::error::Error;不引入 thiserror 依赖)
+// Errors (hand-written Display + std::error::Error; no thiserror dependency)
 // ---------------------------------------------------------------------------
 
 use std::fmt;
@@ -7,15 +7,15 @@ use std::fmt;
 use super::schema::{MAX_EXPANDED_NODES, MAX_TYPE_DEPTH};
 
 // ---------------------------------------------------------------------------
-// 错误(手动 Display + std::error::Error;不引入 thiserror 依赖)
+// Errors (hand-written Display + std::error::Error; no thiserror dependency)
 // ---------------------------------------------------------------------------
 
-/// 编解码错误(畸形流一律返回本类型,绝不 panic)。
+/// Encode/decode error (malformed streams always return this type, never panic).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WireError {
-    /// 类型名未在 schema/内建表注册。
+    /// Type name not registered in the schema/builtin table.
     UnknownType(String),
-    /// 解析期类型环。
+    /// Type cycle at parse time.
     Cycle(String),
     /// Type resolution descended past `MAX_TYPE_DEPTH` (alias chain or
     /// ARRAY/FIXED_DICT nesting); `name` is the type refused (empty for an
@@ -24,30 +24,30 @@ pub enum WireError {
     /// One resolution materialized more than `MAX_EXPANDED_NODES` layout
     /// nodes (fan-out FIXED_DICT expansion).
     ExpansionTooLarge { nodes: usize },
-    /// 值变体与布局不符。
+    /// Value variant does not match the layout.
     TypeMismatch {
         expected: &'static str,
         found: &'static str,
     },
-    /// 流截断(需 need 字节,实有 have)。
+    /// Stream truncated (needs `need` bytes, only `have` available).
     Truncated { need: usize, have: usize },
-    /// 长度前缀超剩余字节(readBlob memorystream.h:425-440 同款)。
+    /// Length prefix exceeds the remaining bytes (same as readBlob memorystream.h:425-440).
     LengthOverflow { length: u32, remaining: usize },
-    /// ARRAY 声明/读出元素数超上界。
+    /// ARRAY declared/read element count exceeds the upper bound.
     ArraySizeTooLarge { size: u32 },
-    /// 别名模式要求 ≤255 的 id 溢出。
+    /// Alias mode requires an id <= 255, overflow.
     AliasIdOverflow(u16),
     /// Method argument count does not match its schema.
     ArgumentCountMismatch { expected: usize, actual: usize },
     /// A method identifier belongs to a different encoding mode.
     MethodModeMismatch,
-    /// STRING 值含非 ASCII 字节(线上 STRING 遇非 ASCII 即停)。
+    /// STRING value contains a non-ASCII byte (the wire STRING stops at non-ASCII).
     NonAsciiString,
-    /// STRING 值含内嵌 NUL(NUL 是线上终止符,写进流解码即截断,静默损坏→拒绝)。
+    /// STRING value contains an embedded NUL (NUL is the wire terminator; written into the stream it truncates on decode, silent corruption -> reject).
     EmbeddedNulString,
-    /// hex 字符串非法。
+    /// Invalid hex string.
     InvalidHex(String),
-    /// 消息帧扩展长度超 u32。
+    /// Message frame extended length exceeds u32.
     MessageTooLarge { size: usize },
 }
 

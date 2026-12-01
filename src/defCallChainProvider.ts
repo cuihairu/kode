@@ -23,7 +23,7 @@ export interface CallChainPickItem extends vscode.QuickPickItem {
   methodName: string;
 }
 
-/** 装配面注入(extension.ts 传真实 context;测试传替身/缺省) */
+/** Wiring face injection (extension.ts passes the real context; tests pass a stand-in/default) */
 export interface CallChainControllerContext {
   extensionUri?: vscode.Uri;
   workspaceState?: vscode.Memento;
@@ -95,7 +95,7 @@ export class CallChainController implements vscode.WebviewViewProvider {
       .get<boolean>('callChainHints', true);
   }
 
-  /** kbengine.python.callChainView:graph(默认)|text */
+  /** kbengine.python.callChainView: graph (default) | text */
   private configuredView(): string {
     return vscode.workspace.getConfiguration('kbengine.python')
       .get<string>('callChainView', 'graph');
@@ -106,8 +106,8 @@ export class CallChainController implements vscode.WebviewViewProvider {
   }
 
   async provideCodeLenses(document: vscode.TextDocument, token?: vscode.CancellationToken): Promise<vscode.CodeLens[]> {
-    // RUST-149 批 3:取消令牌贯穿——逐方法 def 反查是 await 面;取消/关文档即
-    // 停,不继续解析后续方法(与 rpc/property/mroChain CodeLens 同口径)
+    // RUST-149 batch 3: cancellation token throughout -- per-method def reverse lookup is an await face; cancel/close document
+    // stops it, no further parsing of subsequent methods (same criteria as the rpc/property/mroChain CodeLens)
     const cancelled = () => !!token?.isCancellationRequested || document.isClosed;
     if (cancelled() || !this.enabled() || document.languageId !== 'python') {
       return [];
@@ -192,9 +192,9 @@ export class CallChainController implements vscode.WebviewViewProvider {
 
     let index = this.entityMappingManager.getIndexForPythonFile(uri.fsPath);
     if (!index) {
-      // 故障 C(2026-11-18 P0):先查已有索引(增量命中即用)——命中不进这里。
-      // 未命中才走兜底等待:交互预算(1s)内首扫完成则重查一次,超时即放行
-      // 按 miss 收口。旧版在此干等首扫 5s,大树首扫秒级+时命令应答常态卡死。
+      // Fault C (2026-11-18 P0): query the existing index first (an incremental hit is used directly) -- hits do not enter here.
+      // Only a miss goes through the fallback wait: if the initial scan completes within the interaction budget (1s) re-query once; on timeout let it
+      // through as a miss. The old version waited a flat 5s for the initial scan here; on large trees the initial scan takes seconds and command responses routinely hung.
       const ready = await withInteractiveScanBudget(this.entityMappingManager.waitForInitialScan());
       if (ready) {
         index = this.entityMappingManager.getIndexForPythonFile(uri.fsPath);
@@ -212,10 +212,10 @@ export class CallChainController implements vscode.WebviewViewProvider {
     }
 
     const chain = buildDefCallChain(index, { filePath: uri.fsPath, line, methodName });
-    // 重复守卫无触发输入——buildDefCallChain 内部先用同一 key 重跑
-    // findDefMethodByStart,其上一步(startDefinition)已非空,且两处调用间无
-    // await,索引不变,chain 恒非空;tests/cov-defcallchain.test.ts 以「索引有
-    // 但起点未登记」用例锁死上一守卫。
+    // The duplicate guard has no triggering input -- buildDefCallChain internally re-runs with the same key first
+    // findDefMethodByStart, whose previous step (startDefinition) was already non-empty, and between the two calls there is no
+    // await, the index is unchanged, the chain is always non-empty; tests/cov-defcallchain.test.ts uses the "index has it
+    // but the start is not registered" case to lock the previous guard.
     /* istanbul ignore start */
     if (!chain) {
       vscode.window.showInformationMessage(`${methodName} is not an indexed entity def method`);
@@ -384,7 +384,7 @@ export class CallChainController implements vscode.WebviewViewProvider {
 
   private panelOptions(): vscode.WebviewPanelOptions & vscode.WebviewOptions {
     if (this.context.extensionUri) {
-      // webview 脚本(media/defCallChainViewer.js,mermaid 已打包)只从扩展自带媒体目录加载
+      // the webview script (media/defCallChainViewer.js, mermaid already bundled) loads only from the extension's own media directory
       return {
         enableScripts: true,
         localResourceRoots: [vscode.Uri.joinPath(this.context.extensionUri, 'media')]
@@ -430,7 +430,7 @@ export class CallChainController implements vscode.WebviewViewProvider {
       `<html lang="${htmlLang(resolvePanelLocale())}">`,
       '<head>',
       '<meta charset="utf-8">',
-      // CSP:脚本只认扩展自带 bundle(nonce),不加载任何外部/CDN 资源
+      // CSP: scripts accept only the extension's own bundle (nonce); no external/CDN resources are loaded
       `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: ${cspSource}; style-src 'unsafe-inline'; script-src ${cspSource} 'nonce-${nonce}';">`,
       `<title>${t.title}</title>`,
       '<style>',

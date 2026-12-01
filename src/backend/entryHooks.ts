@@ -1,29 +1,29 @@
 /**
- * KBEngine 入口脚本（kbemain）模块级 SPI 回调数据
+ * KBEngine entry script (kbemain) module-level SPI callback data
  *
- * 与 src/hooks.ts 的实体回调（带 self 的 entity method）分离：
- * 入口 SPI 由引擎经 getEntryScript() 调用，是模块级函数，不带 self。
- * 数据源：docs/knowledge/entry-script-spi-methods.md（宏签名/格式/file:line）。
- * sourceLocation 指向引擎调用该回调的确切行；未在源码中出现的回调一律不收录。
- * 当前收录范围：cellapp 空间/导航三件套（SP-1）；其余组件 SPI 后续按需追加。
+ * Separate from the entity callbacks in src/hooks.ts (entity methods with self):
+ * entry SPIs are called by the engine through getEntryScript(), are module-level functions and carry no self.
+ * Data source: docs/knowledge/entry-script-spi-methods.md (macro signatures / formats / file:line).
+ * sourceLocation points at the exact line where the engine calls the callback; callbacks that never appear in the source are never included.
+ * Current scope: the cellapp space/navigation trio (SP-1); other component SPIs are added on demand later.
  */
 
 export interface KBEngineEntryHook {
-  /** 回调名称 */
+  /** Callback name */
   name: string;
-  /** 所属入口脚本组件（决定出现在哪个 kbemain.py） */
+  /** Owning entry script component (decides which kbemain.py it appears in) */
   component: 'cellapp';
-  /** 简短描述 */
+  /** Short description */
   description: string;
-  /** 详细说明 */
+  /** Detailed description */
   documentation: string;
-  /** 模块级函数签名（无 self） */
+  /** Module-level function signature (no self) */
   signature: string;
-  /** 调用时机 */
+  /** When it is called */
   timing: string;
-  /** 使用示例 */
+  /** Usage example */
   example?: string;
-  /** 引擎源码调用位置（文件:行号，多个用 ; 分隔） */
+  /** Engine source call location (file:line, several separated by ;) */
   sourceLocation: string;
 }
 
@@ -76,25 +76,25 @@ export const KBENGINE_ENTRY_HOOKS: KBEngineEntryHook[] = [
   }
 ];
 
-/** 入口脚本组件 → 路径段（scripts/<seg>/kbemain.py） */
+/** Entry script component -> path segment (scripts/<seg>/kbemain.py) */
 const COMPONENT_PATH_SEGMENT: Record<KBEngineEntryHook['component'], string> = {
   cellapp: 'cell'
 };
 
-/** 判断文件是否为入口脚本 kbemain.py（默认 entryScriptFile 名；不解析自定义配置名） */
+/** Whether the file is the entry script kbemain.py (the default entryScriptFile name; custom configuration names are not resolved) */
 export function isEntryScriptFile(fileName: string): boolean {
   const normalized = fileName.replace(/\\/g, '/');
   return normalized.endsWith('/kbemain.py') || normalized === 'kbemain.py';
 }
 
-/** 判断文件是否为指定组件的入口脚本（路径含 /cell/kbemain.py 等） */
+/** Whether the file is the entry script of the given component (path contains /cell/kbemain.py etc.) */
 export function isComponentEntryScriptFile(fileName: string, component: KBEngineEntryHook['component']): boolean {
   const normalized = fileName.replace(/\\/g, '/');
   const segment = COMPONENT_PATH_SEGMENT[component];
   return isEntryScriptFile(normalized) && normalized.includes(`/${segment}/kbemain.py`);
 }
 
-/** 根据名称查找入口 SPI 回调；未收录返回 undefined */
+/** Look up an entry SPI callback by name; undefined when not included */
 export function getEntryHookByName(name: string): KBEngineEntryHook | undefined {
   return KBENGINE_ENTRY_HOOKS.find(hook => hook.name === name);
 }

@@ -1,16 +1,16 @@
 /**
- * 调试前解释器 debugpy 预检(IDE-DBG-003;DBG-COMPAT-03 重铸 2026-11-12):
- * autoDebugpy 注入消费的 debugpy 包由「所选解释器」同步而来
- * (syncDebugpyPackage)。注入联动发起前先在该解释器上探 debugpy——缺
- * 解释器/缺包各给一行可操作状态。版本判定不再拿全局常量(旧
- * EMBEDDED_PYTHON_VERSION '3.12.13' + MIN 1.8.0 对所有引擎一刀切,
- * 3.7 工程被误导装 1.8.x=引擎里直接崩),改按「引擎目标 Python 版本」
- * 的兼容策略(pythonTarget.ts,DBG-COMPAT-01/02)裁定:3.7 严格锁
- * 1.7.0,3.8/3.9 按支持线,3.10+ 下限 1.8.0,目标未知 = target-unknown
- * 诚实态(只报装没装,不判兼容,不给盲装建议)。放行判定
- * (debugpyPreflightAllowsInjection)对资产树包从「查存在」升级为
- * 「读 __init__.__version__ 核对策略」(DBG-COMPAT-04:存在 ≠ 兼容,
- * 1.8.0 的资产树包不许给 3.7 工程放行)。
+ * Interpreter debugpy preflight before debugging (IDE-DBG-003; DBG-COMPAT-03 recast 2026-11-12):
+ * the debugpy package consumed by autoDebugpy injection is synced from the "selected interpreter"
+ * (syncDebugpyPackage). Before the injection linkage starts, probe debugpy on that interpreter first -- a missing
+ * interpreter / missing package each yields one actionable status line. Version judgement no longer uses global constants
+ * (the old EMBEDDED_PYTHON_VERSION '3.12.13' + MIN 1.8.0 applied one-size-fits-all to every engine;
+ * 3.7 projects were misled into installing 1.8.x = crash inside the engine); instead the compatibility policy for the
+ * "engine target Python version" (pythonTarget.ts, DBG-COMPAT-01/02) decides: 3.7 strictly locked to
+ * 1.7.0, 3.8/3.9 by the support line, 3.10+ lower bound 1.8.0, unknown target = the target-unknown
+ * honest state (only reports installed or not, no compatibility judgement, no blind install suggestion). The allow decision
+ * (debugpyPreflightAllowsInjection) was upgraded for asset-tree packages from "check existence" to
+ * "read __init__.__version__ and verify against the policy" (DBG-COMPAT-04: exists != compatible;
+ * a 1.8.0 asset-tree package is not allowed to pass a 3.7 project).
  */
 
 import * as fs from 'fs';
@@ -35,22 +35,22 @@ export type DebugpyPreflightKind =
 
 export interface DebugpyPreflightStatus {
   kind: DebugpyPreflightKind;
-  /** 探测的解释器路径;interpreter-missing 为 null */
+  /** Probed interpreter path; null for interpreter-missing */
   interpreterPath: string | null;
-  /** 探到的 debugpy 版本;缺包/缺解释器为 null */
+  /** Probed debugpy version; null for missing package/missing interpreter */
   version: string | null;
-  /** 探到的源解释器 Python 三段版本(ABI 核对面);缺包/缺解释器 null */
+  /** Probed source interpreter Python three-part version (ABI check face); null for missing package/missing interpreter */
   python: string | null;
-  /** 预检消费的引擎目标(未知态原样带,detail 说明缺什么) */
+  /** Engine target consumed by the preflight (unknown state carried as is, detail says what is missing) */
   target: PythonTarget;
-  /** 目标策略的 pip 安装参数(null=目标未知/无策略,不给盲装建议) */
+  /** pip install arguments of the target policy (null = unknown target/no policy, no blind install suggestion) */
   installSpec: string[] | null;
-  /** 一行可操作文案(注入联动直接进 LogHub) */
+  /** One-line actionable copy (the injection linkage sends it straight to LogHub) */
   message: string;
 }
 
-/** 探测代码:先打印源解释器 Python 三段版本,再打印 debugpy 版本;
- * 缺包时 import 即失败(非零退出) */
+/** Probe code: print the source interpreter Python three-part version first, then the debugpy version;
+ * when the package is missing the import fails (non-zero exit) */
 const VERSION_PROBE_CODE =
   'import sys\n' +
   'import debugpy\n' +
@@ -59,14 +59,14 @@ const VERSION_PROBE_CODE =
 
 export interface DebugpyPreflightDeps {
   resolveInterpreter(): InterpreterResolution;
-  /** 在解释器上跑一段代码拿 stdout(注入面);异常/失败按非零退出 */
+  /** Run a piece of code on the interpreter and take stdout (injection face); exception/failure counts as non-zero exit */
   runInterpreterCode(
     interpreterPath: string,
     code: string
   ): Promise<{ stdout: string; exitCode: number | null }>;
 }
 
-/** 缺包文案的安装建议:有策略给精确命令;目标未知不盲装,给设置键 */
+/** Install suggestion for the missing-package copy: with a policy, the exact command; unknown target, no blind install, give the setting key */
 const installHint = (pythonTarget: PythonTarget): string => {
   const spec = debugpyInstallSpecFor(pythonTarget.version);
   if (spec === null) {
@@ -77,10 +77,10 @@ const installHint = (pythonTarget: PythonTarget): string => {
 };
 
 /**
- * 预检本体:解析链(设置→PATH,PRJ-004 同一链)拿解释器,跑版本探测
- * (源 Python 行 + debugpy 版本),按引擎目标策略(DBG-COMPAT-01/02)
- * 裁定兼容性——同一闸三处共用(同步 syncDebugpyPolicyFor / 预检本函数 /
- * 资产树核对 debugpyVersionSatisfiesPolicy),永不各说各话。
+ * Preflight body: take the interpreter via the resolution chain (settings -> PATH, the same PRJ-004 chain), run the version probe
+ * (source Python line + debugpy version), and decide compatibility by the engine target policy (DBG-COMPAT-01/02)
+ * -- the same gate shared in three places (sync syncDebugpyPolicyFor / this preflight function /
+ * asset-tree check debugpyVersionSatisfiesPolicy), never disagreeing with each other.
  */
 export async function checkInterpreterDebugpy(
   deps: DebugpyPreflightDeps,
@@ -153,9 +153,9 @@ export async function checkInterpreterDebugpy(
 }
 
 /**
- * 资产树 debugpy 包实测版本(读 <assets>/scripts/common/debugpy/__init__.py
- * 的 __version__);目录不在/不是 debugpy 布局/读不了 → null。放行判定的
- * 核对料——「目录存在」不再当「包兼容」(DBG-COMPAT-04)。
+ * Measured version of the asset-tree debugpy package (reads __version__ from <assets>/scripts/common/debugpy/__init__.py);
+ * directory missing / not a debugpy layout / unreadable -> null. The verification material of the allow decision --
+ * "directory exists" no longer counts as "package compatible" (DBG-COMPAT-04).
  */
 export function readAssetsDebugpyVersion(assetsRoot: string): string | null {
   if (!assetsRoot) {
@@ -173,13 +173,13 @@ export function readAssetsDebugpyVersion(assetsRoot: string): string | null {
 }
 
 /**
- * 放行判定(DBG-COMPAT-04 重铸):预检 ok → 放行;预检不过时引擎导入的
- * 是资产树包,包「存在」不够——读出版本并与目标策略核对:
- * - 目标已知且有策略:资产树版本可读且满足策略才放行(1.8.0 的资产树包
- *   不许给 3.7 工程放行;读不出版本=不可核对,拦下如实说明);
- * - 目标未知:无策略可判,资产树包可读即放行(兼容性不背书,状态面如实
- *   说 target-unknown);
- * - 已知版本但无支持线(如 3.6):资产树包也不放行(拦下,不赌引擎)。
+ * Allow decision (DBG-COMPAT-04 recast): preflight ok -> allow; when the preflight fails, what the engine imports
+ * is the asset-tree package, and the package "existing" is not enough -- read the version and verify against the target policy:
+ * - target known and a policy exists: allow only when the asset-tree version is readable and satisfies the policy (a 1.8.0 asset-tree package
+ *   is not allowed to pass a 3.7 project; unreadable version = unverifiable, blocked with an honest explanation);
+ * - unknown target: no policy to judge by, a readable asset-tree package is allowed (compatibility not endorsed, the status face honestly
+ *   says target-unknown);
+ * - known version but no support line (e.g. 3.6): the asset-tree package is not allowed either (blocked, not gambling on the engine).
  */
 export function debugpyPreflightAllowsInjection(
   status: Pick<DebugpyPreflightStatus, 'kind'>,
@@ -199,7 +199,7 @@ export function debugpyPreflightAllowsInjection(
   return assetsPackageVersion !== null && debugpyVersionSatisfiesPolicy(assetsPackageVersion, policy);
 }
 
-/** 真实探测:spawn 解释器跑 -c 代码;起不来/超时按非零退出,永不抛 */
+/** Real probe: spawn the interpreter to run the -c code; failure to start/timeout counts as non-zero exit, never throws */
 const runInterpreterCodeDefault = (
   interpreterPath: string,
   code: string
@@ -230,7 +230,7 @@ const runInterpreterCodeDefault = (
     }
   });
 
-/** 产品入口依赖(PRJ-004 解析链 + 真实 spawn) */
+/** Product entry dependencies (PRJ-004 resolution chain + real spawn) */
 export function debugpyPreflightDeps(workspaceRoot?: string): DebugpyPreflightDeps {
   return {
     resolveInterpreter: () => resolveProfileInterpreter(workspaceRoot),

@@ -1,13 +1,13 @@
 /**
- * 核验单目标 applied 状态(IDE-HOT-004):已记录协议的 applied 回执=
- * JSON {"status":"applied","file":"<与所发文件逐字一致的回显>",
- * "digest":"<所发内容的 sha256 hex>"}——digest 用现成原语(node:crypto
- * sha256,与 hotReloadDefHash 同源)对所发内容重算比对,对得上才标
- * applied(可信 digest+已验证回执双证);digest 缺失/不符/回执不合规
- * (非 JSON/状态非 applied/回显不一致)一律不升格,台账原样保留。
- * 超时结算(settleAppliedStatus):仍未确认的保持未确认
- * (unconfirmed-timeout),不冒充失败也不冒充 applied;revision 证据
- * 标签语义是 HOT-008 的面,本级只认 digest。
+ * Verify the applied state of a single target (IDE-HOT-004): the applied receipt of the recorded protocol =
+ * JSON {"status":"applied","file":"<echo verbatim identical to the sent file>",
+ * "digest":"<sha256 hex of the sent content>"} -- the digest is recomputed over the sent content with
+ * the existing primitive (node:crypto sha256, same source as hotReloadDefHash) and compared; only a
+ * match is marked applied (trustworthy digest + verified receipt, two proofs); a missing/mismatched digest
+ * or a non-compliant receipt (non-JSON / status not applied / inconsistent echo) is never promoted, the
+ * ledger is kept as is. Timeout settlement (settleAppliedStatus): still-unconfirmed stays unconfirmed
+ * (unconfirmed-timeout), neither passing as failed nor as applied; the revision evidence
+ * label semantics belong to the HOT-008 face, this level only trusts the digest.
  */
 
 import { createHash } from 'crypto';
@@ -15,8 +15,9 @@ import { createHash } from 'crypto';
 import type { HotReloadDeliveryRecord, HotReloadTargetKey, HotReloadTargetStateStore } from './hotReloadTargetState';
 
 /**
- * applied 核验窗口(IDE-REV-023):到点仍未确认只注解超时,不冒充任何终态。
- * 常量落在本模块(结算语义的归属地),hotReload/通道发送/重试路径共用同一值。
+ * applied verification window (IDE-REV-023): when the deadline passes still unconfirmed, only annotate the timeout;
+ * never pass as any terminal state. The constant lives in this module (the home of the settlement semantics);
+ * hotReload / channel send / retry paths share the same value.
  */
 export const HOT_RELOAD_APPLIED_SETTLE_MS = 10_000;
 
@@ -26,20 +27,20 @@ export type AppliedReceiptVerdict =
   | { kind: 'stale' };
 
 export interface AppliedVerifyOptions {
-  /** 所发文件原始内容(digest 比对基准)——sentDigest 未给时用它现算 */
+  /** Raw content of the sent file (digest comparison baseline) -- recomputed from it when sentDigest is not given */
   sentContent?: string;
-  /** 发送时点冻结的内容 sha256(IDE-AUD-006):优先用它,不 re-read 文件当前内容冒充所发 */
+  /** Content sha256 frozen at send time (IDE-AUD-006): preferred; never re-read the file's current content to pass as what was sent */
   sentDigest?: string;
   now?: number;
   /**
-   * 所属发送代际(IDE-AUD-005):绑定该回执属于哪次发送。与当前记录代际
-   * 不符=旧代异步回执,绝不写回(返回 stale);未给(纯单测/无代际面)
-   * 走旧行为直接写回。
+   * Owning send generation (IDE-AUD-005): binds which send this receipt belongs to. A mismatch with the current
+   * record generation = an old-generation asynchronous receipt, never written back (returns stale); when not given
+   * (pure unit test / no generation face) the old behaviour applies and it is written back directly.
    */
   attempt?: number;
 }
 
-/** 逐字段核验:协议符合且 digest 与所发内容一致才 applied */
+/** Field-by-field verification: applied only when the protocol is compliant and the digest matches the sent content */
 export function verifyAppliedReceipt(
   store: HotReloadTargetStateStore,
   key: HotReloadTargetKey,
@@ -69,9 +70,9 @@ export function verifyAppliedReceipt(
   if (typeof receipt.digest !== 'string' || receipt.digest.length === 0) {
     return { kind: 'not-applied', reason: '回执无 digest:无可信 revision/digest 证据,不升格' };
   }
-  // 现成原语重算比对:所发内容 UTF-8 sha256(hotReloadDefHash 同源,不自创)。
-  // IDE-AUD-006:优先用发送时点冻结的基准(传入 sentDigest),不再拿响应后文件
-  // 当前内容冒充所发版本;两者都没有=无基准(如实不升格,注解阻塞)。
+  // Recompute and compare with the existing primitive: UTF-8 sha256 of the sent content (same source as hotReloadDefHash, nothing self-invented).
+  // IDE-AUD-006: prefer the baseline frozen at send time (sentDigest passed in); no longer take the file's current
+  // content after the response to pass as the sent version; neither given = no baseline (honestly not promoted, annotated as blocked).
   const expected =
     options.sentDigest ??
     (options.sentContent !== undefined
@@ -88,7 +89,7 @@ export function verifyAppliedReceipt(
     now: options.now,
     attempt: options.attempt
   });
-  // IDE-AUD-005:绑定代际写回被拒=更新的发送已接管该记录,旧代回执作废
+  // IDE-AUD-005: bound-generation write-back rejected = a newer send has taken over the record, the old-generation receipt is void
   if (!updated) {
     return { kind: 'stale' };
   }
@@ -98,9 +99,9 @@ export function verifyAppliedReceipt(
 export type AppliedSettleStatus = 'applied' | 'unconfirmed-timeout' | 'pending' | 'failed';
 
 /**
- * 超时结算:applied→applied;failed 如实 failed;其余在截止前 pending,
- * 过了截止仍未确认→unconfirmed-timeout(保持未确认语义,不冒充失败
- * 也不冒充 applied)。
+ * Timeout settlement: applied -> applied; failed honestly failed; the rest stay pending before the deadline,
+ * and once past the deadline still unconfirmed -> unconfirmed-timeout (keeps the unconfirmed semantics, neither
+ * passing as failed nor as applied).
  */
 export function settleAppliedStatus(
   record: HotReloadDeliveryRecord | undefined,

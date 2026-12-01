@@ -1,14 +1,14 @@
 /**
- * 工作区目录着色装配(FOLDER-COLOR-001):FileDecorationProvider 注册 +
- * 双条件门(开关开启+Kode 主题族)+ 配置/主题变更实时关停。
+ * Workspace directory colouring wiring (FOLDER-COLOR-001): FileDecorationProvider registration +
+ * dual-condition gate (switch on + Kode theme family) + live shutdown on configuration/theme changes.
  *
- * 门口径(用户令 2026-11-18 终版):`kbengine.folderColors.enabled`=true
- * 且 `workbench.colorTheme` 命中 Kode 主题族(package.json contributes.themes
- * 的「KBEngine」前缀 label 族——族成员即前缀判定,无需读包对账),任一
- * 不满足=零装饰输出,与未安装无异。切走 Kode 主题即时停(onDidChangeConfiguration
- * 触发 provider.refresh + onGateChanged 回调让自有树视图同步换/卸图标)。
- * 真源规则集读 `kbengine.folderColors.rules`(数组序第一条赢),未配置=
- * 内置默认;脏配置条目滤除,如实不猜。
+ * Gate criteria (user order 2026-11-18 final version): `kbengine.folderColors.enabled`=true
+ * and `workbench.colorTheme` hits the Kode theme family (the "KBEngine" prefix label family in package.json contributes.themes
+ * -- family membership is decided by prefix, no package reconciliation needed); if either is not
+ * satisfied there is zero decoration output, no different from not being installed. Switching away from a Kode theme stops immediately (onDidChangeConfiguration
+ * triggers provider.refresh + the onGateChanged callback so the own tree views swap/remove icons in sync).
+ * The source-of-truth rule set reads `kbengine.folderColors.rules` (first entry in array order wins), unconfigured =
+ * built-in default; dirty configuration entries are filtered out, honestly, no guessing.
  */
 
 import * as vscode from 'vscode';
@@ -24,7 +24,7 @@ import {
 import { FolderColorDecorationProvider } from '../folderColorDecorations';
 import type { TreeIconPathOverride } from '../explorerProvidersModel';
 
-/** 语义名合法词表(rules 配置校验用,与纯核类型一一对应) */
+/** Legal semantic name vocabulary (for rules configuration validation, one-to-one with the pure core types) */
 const KNOWN_SEMANTICS: ReadonlySet<string> = new Set<string>([
   'assets',
   'venv',
@@ -34,16 +34,16 @@ const KNOWN_SEMANTICS: ReadonlySet<string> = new Set<string>([
   'process'
 ]);
 
-/** Kode 主题族=label 前缀(真源 package.json contributes.themes,全族前缀一致) */
+/** Kode theme family = label prefix (source of truth package.json contributes.themes; the whole family shares the prefix) */
 export const KODE_THEME_LABEL_PREFIX = 'KBEngine';
 
-/** 实体树四分组类别(与 definitionWorkspace 的 DefinitionCategory 值域一致) */
+/** Four grouping categories of the entity tree (same value domain as definitionWorkspace's DefinitionCategory) */
 export type FolderColorGroupCategory = 'type' | 'entity' | 'interface' | 'component';
 
 /**
- * 实体树分组彩色 SVG 图标(FOLDER-COLOR-001 面②:自有视图,TreeItem.iconPath
- * 官方 API;assets 在 resources/icons/folder-colors/,与语义规则一一对应)。
- * 门关(双条件缺一)=undefined → ExplorerGroupItem 走默认 ThemeIcon。
+ * Coloured SVG icons for the entity tree groups (FOLDER-COLOR-001 face (2): own view, TreeItem.iconPath
+ * official API; assets under resources/icons/folder-colors/, one-to-one with the semantic rules).
+ * Gate off (either condition missing) = undefined -> ExplorerGroupItem falls back to the default ThemeIcon.
  */
 export function folderColorGroupIconPath(
   extensionUri: vscode.Uri,
@@ -58,17 +58,17 @@ export function folderColorGroupIconPath(
 
 export interface FolderColorActivationDeps {
   readonly context: vscode.ExtensionContext;
-  /** 门翻转时的联动回调(自有树视图换/卸分组图标) */
+  /** Callback fired when the gate flips (own tree views swap/remove group icons) */
   readonly onGateChanged: () => void;
 }
 
-/** 读总开关(默认 true;2026-11-27 用户令:enabled 即开,主题不联动) */
+/** Read the master switch (default true; 2026-11-27 user order: enabled means on, no theme linkage) */
 export function folderColorsEnabledFromConfig(config: { get<T>(section: string, defaultValue: T): T }): boolean {
   return config.get<boolean>('folderColors.enabled', true);
 }
 
-/** rules 配置读取+校验:非数组/全脏=内置默认;条目脏字段滤除(glob 非空串+
- * 语义在词表内;enabled 缺省 true)。数组序即命中优先序,原样保留 */
+/** rules configuration read + validation: non-array / all dirty = built-in default; dirty entry fields filtered out (glob non-empty string +
+ * semantic in the vocabulary; enabled defaults to true). Array order is the hit priority order, kept as is */
 export function folderColorRulesFromConfig(raw: unknown): readonly FolderColorRule[] {
   if (!Array.isArray(raw)) {
     return DEFAULT_FOLDER_COLOR_RULES;
@@ -94,7 +94,7 @@ export function folderColorRulesFromConfig(raw: unknown): readonly FolderColorRu
   return rules;
 }
 
-/** 多根工作区:目标文件落在哪个根下就用哪个根做相对锚(都不含=不解析) */
+/** Multi-root workspace: whichever root contains the target file is the relative anchor (none contains = not resolved) */
 function workspaceRootFor(fsPath: string): string | null {
   const folders = vscode.workspace.workspaceFolders ?? [];
   for (const folder of folders) {
@@ -107,12 +107,12 @@ function workspaceRootFor(fsPath: string): string | null {
   return null;
 }
 
-/** 启用门现值(2026-11-27 用户令:只看 enabled;主题不再参与;每次求值即时生效) */
+/** Current value of the enable gate (2026-11-27 user order: only enabled counts; the theme no longer takes part; evaluated live each time) */
 export function folderColorsGateNow(enabled: boolean, themeLabel: string): boolean {
   return folderColorsActive(enabled, themeLabel, []);
 }
 
-/** 装配:注册 provider + 配置/主题变更监听(门/规则变化即时重渲染) */
+/** Wiring: register the provider + configuration/theme change listeners (gate/rule changes re-render immediately) */
 export function activateFolderColorDecorations(deps: FolderColorActivationDeps): FolderColorDecorationProvider {
   const { context } = deps;
   const readEnabled = () =>
@@ -138,8 +138,8 @@ export function activateFolderColorDecorations(deps: FolderColorActivationDeps):
     isDirectory: async fsPath => {
       try {
         const stat = await vscode.workspace.fs.stat(vscode.Uri.file(fsPath));
-        // FileType 真值按位判目录(File=1/Directory=2;logErrorScan 同判法,
-        // 数值字面量兼容 fake-vscode 无 FileType 枚举面)
+        // FileType truth value tested bitwise for directory (File=1/Directory=2; same test as logErrorScan,
+        // numeric literals for compatibility with fake-vscode which has no FileType enum face)
         return (stat.type & 2) !== 0;
       } catch {
         return false;

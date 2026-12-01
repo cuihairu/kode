@@ -1,26 +1,26 @@
 /**
- * KBEngine 数据库管理 WebView 的 HTML 模板半边(SRC-012 拆半口径,与
- * entityDependencyWebViewHtml.ts 同构)。
+ * HTML template half of the KBEngine database management WebView (SRC-012 split, isomorphic to
+ * entityDependencyWebViewHtml.ts).
  *
- * 内容:MySQL/Redis 双后端管理面板的整页 HTML/CSS/内联脚本生产
- * (renderDatabaseManagementWebview)及私有渲染辅助(escapeHtml 及三个测试
- * 导出辅助)。区域只做字符串生产,不触 vscode API;控制器
- * (databaseManagementWebView.ts)负责面板生命周期/数据获取/消息处理。
+ * Content: whole-page HTML/CSS/inline script production for the MySQL/Redis dual-backend management panel
+ * (renderDatabaseManagementWebview) plus private rendering helpers (escapeHtml and three test-exported
+ * helpers). This module only produces strings and never touches the vscode API; the controller
+ * (databaseManagementWebView.ts) owns the panel lifecycle / data fetching / message handling.
  *
- * 安全口径(KR-AUD-50/53):整页 nonce CSP(default-src 'none',脚本只认
- * nonce+cspSource,无 unsafe-inline);所有静态插值经 escapeHtml;JS 侧动态
- * 数据(表名/键名/单元格值/哈希字段)一律 document.createElement+textContent
- * 渲染,不碰 innerHTML 裸串——双保险(整页 CSP + DOM textContent)。
+ * Security criteria (KR-AUD-50/53): whole-page nonce CSP (default-src 'none', scripts accept only
+ * nonce+cspSource, no unsafe-inline); all static interpolation goes through escapeHtml; dynamic JS-side
+ * data (table names / key names / cell values / hash fields) is always rendered via document.createElement+textContent,
+ * never touching raw innerHTML strings -- double insurance (whole-page CSP + DOM textContent).
  */
 
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
 import { toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 
-/** 面板后端类型(profile.dbType;'none' = 无档案,后端标签全禁能)。 */
+/** Panel backend type (profile.dbType; 'none' = no profile, backend tabs all disabled). */
 export type DatabaseBackendType = 'mysql' | 'redis' | 'none';
 
-/** 连接摘要(自 getDerivedDatabaseProfile,无明文密码)。 */
+/** Connection summary (from getDerivedDatabaseProfile, no plaintext password). */
 export interface DatabaseManagementProfileSummary {
   host: string;
   port: number;
@@ -31,7 +31,7 @@ export interface DatabaseManagementProfileSummary {
   passwordAvailable: boolean;
 }
 
-/** 面板字符串键集(与 webviewStrings.ts 的 databaseManagement 块结构一致)。 */
+/** Panel string key set (same structure as the databaseManagement block of webviewStrings.ts). */
 export interface DatabaseManagementStrings {
   title: string;
   tabMysql: string;
@@ -58,15 +58,15 @@ export interface DatabaseManagementStrings {
 
 export interface DatabaseManagementWebviewOptions {
   dbType: DatabaseBackendType;
-  /** 连接摘要;null = 未读取到档案(出「无档案」注记,后端标签禁能)。 */
+  /** Connection summary; null = no profile read (a "no profile" note is emitted, backend tabs disabled). */
   profile: DatabaseManagementProfileSummary | null;
-  /** 本次渲染 nonce(整页 CSP 脚本许可)。 */
+  /** Nonce of this render (whole-page CSP script permission). */
   nonce: string;
-  /** panel.webview.cspSource(与资源同源);无面板时回退 'vscode-webview:'。 */
+  /** panel.webview.cspSource (same origin as resources); falls back to 'vscode-webview:' when there is no panel. */
   cspSource: string;
 }
 
-/** 全量字符串面转义(& < > " 五转义)。 */
+/** Full escaping of the string face (five escapes, incl. & < > "). */
 export function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -76,8 +76,8 @@ export function escapeHtml(text: string): string {
 }
 
 /**
- * 连接摘要卡(测试导出直调;恶意 host/databaseName 等字符串面全量转义)。
- * passwordAvailable=false 时出「密码不可读」警告行(不尝试空密码连接)。
+ * Connection summary card (called directly by test exports; malicious host/databaseName and other string faces fully escaped).
+ * When passwordAvailable=false, a "password unreadable" warning line is emitted (no attempt to connect with an empty password).
  */
 export function renderConnectionSummary(
   s: DatabaseManagementProfileSummary,
@@ -102,7 +102,7 @@ export function renderConnectionSummary(
   return `${rowsHtml}\n${warning}`;
 }
 
-/** 表清单行(测试导出;表名全量转义)。 */
+/** Table list rows (test export; table names fully escaped). */
 export function renderTableListRows(tables: string[], emptyLabel: string): string {
   if (tables.length === 0) {
     return `    <div class="empty-note">${escapeHtml(emptyLabel)}</div>`;
@@ -116,7 +116,7 @@ export function renderTableListRows(tables: string[], emptyLabel: string): strin
     .join('\n');
 }
 
-/** 键清单行(测试导出;键名全量转义;截断时出截断注记)。 */
+/** Key list rows (test export; key names fully escaped; a truncation note is emitted when truncated). */
 export function renderKeyList(
   keys: string[],
   truncated: boolean,
@@ -139,9 +139,9 @@ export function renderKeyList(
 }
 
 /**
- * 获取 Webview 内容:整页数据库管理面板(MySQL/Redis 双后端)。
- * 动态数据(表/键/预览)经 postMessage 增量推送,JS 侧 textContent 渲染;
- * 静态骨架(标题/标签/摘要)在此生产。
+ * Get the Webview content: the whole-page database management panel (MySQL/Redis dual backend).
+ * Dynamic data (tables/keys/preview) is pushed incrementally via postMessage, rendered by the JS side with textContent;
+ * the static skeleton (title/tabs/summary) is produced here.
  */
 export function renderDatabaseManagementWebview(
   options: DatabaseManagementWebviewOptions

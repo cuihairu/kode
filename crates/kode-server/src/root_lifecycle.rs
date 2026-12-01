@@ -1,12 +1,12 @@
-//! RUST-069-W:工作区根生命周期接线——WorkspaceSession 接管服务端唯一根
-//! 注册表。新增/移除根经真实 RPC 落到 session:注册表更新(根 id 只经
-//! session 发号,化身隔离,id 永不复用)+ 共享缓存按登记序扇出清除
-//! (document-store 镜像 overlay / hover-engine 符号+语料+def 候选),回执
-//! 带每消费面清除数(ARCH-004)。
+//! RUST-069-W: workspace root lifecycle wiring -- WorkspaceSession takes over the server-side unique root
+//! registry. Added/removed roots reach the session through real RPC: registry update (root ids are only issued
+//! by the session, avatar-isolated, ids never reused) + shared caches fanned out and cleared in registration order
+//! (document-store mirror overlay / hover-engine symbols+corpus+def candidates); the receipt
+//! carries the cleared count per consuming face (ARCH-004).
 //!
-//! 走顶层请求臂而非 RpcRegistry:根生命周期要动 `&mut ServerState`
-//! (注册表 + 缓存扇出),不是纯函数命令。请求而非通知:回执可供装配
-//! 测试断言扇出清理确实发生(未知根诚实回 removed:false,不抛不猜)。
+//! Goes through the top-level request arm rather than RpcRegistry: root lifecycle needs to touch `&mut ServerState`
+//! (registry + cache fan-out); not a pure-function command. Request rather than notification: the receipt lets the wiring
+//! tests assert that the fan-out clearing really happened (unknown root honestly answers removed:false, no throw, no guess).
 
 use serde_json::{json, Value};
 
@@ -14,8 +14,8 @@ use kode_protocol::{error_codes, Request, Response};
 
 use crate::server::ServerState;
 
-/// `$/kode/workspace/rootAdded` `{ path }` → `{ root }`(幂等:同路径重复
-/// 注册返回既有 id)。
+/// `$/kode/workspace/rootAdded` `{ path }` -> `{ root }` (idempotent: re-registering the same path
+/// returns the existing id).
 pub fn handle_root_added(state: &mut ServerState, request: Request) -> Response {
     let Some(path) = root_path(&request) else {
         return Response::error(
@@ -28,9 +28,9 @@ pub fn handle_root_added(state: &mut ServerState, request: Request) -> Response 
     Response::success(request.id, json!({ "root": root.0 }))
 }
 
-/// `$/kode/workspace/rootRemoved` `{ path }` → 已注册根
-/// `{ removed: true, root, invalidated: [[sink, cleared]...] }`(按登记序);
-/// 未知根 `{ removed: false }`(无扇出)。
+/// `$/kode/workspace/rootRemoved` `{ path }` -> a registered root answers
+/// `{ removed: true, root, invalidated: [[sink, cleared]...] }` (in registration order);
+/// an unknown root `{ removed: false }` (no fan-out).
 pub fn handle_root_removed(state: &mut ServerState, request: Request) -> Response {
     let Some(path) = root_path(&request) else {
         return Response::error(
@@ -42,8 +42,8 @@ pub fn handle_root_removed(state: &mut ServerState, request: Request) -> Respons
     let Some(removal) = state.session.remove_root(&path) else {
         return Response::success(request.id, json!({ "removed": false }));
     };
-    // RUST-069-W 撤根清缓存的队列侧延伸(RUST-070/071/073):该根的待执行
-    // 索引刷新全部摘除——撤根后残留刷新会把旧根语料重新灌回(复活缺陷)。
+    // RUST-069-W queue-side extension of root-removal cache clearing (RUST-070/071/073): pending index refreshes of that root
+    // are all removed -- a leftover refresh after root removal would pour the old root's corpus back in (the revival defect).
     let purged = state.index.purge_root(removal.root);
     let invalidated: Vec<Value> = removal
         .invalidated
@@ -61,7 +61,7 @@ pub fn handle_root_removed(state: &mut ServerState, request: Request) -> Respons
     )
 }
 
-/// `$/kode/workspace/roots` → `{ roots: [[id, path]...] }`(装配/测试对账面)。
+/// `$/kode/workspace/roots` -> `{ roots: [[id, path]...] }` (wiring/test reconciliation face).
 pub fn handle_roots_list(state: &mut ServerState, request: Request) -> Response {
     let roots: Vec<Value> = state
         .session

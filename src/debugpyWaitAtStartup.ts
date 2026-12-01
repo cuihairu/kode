@@ -1,14 +1,15 @@
 /**
- * 启动前等待调试器连接(IDE-DBG-004):kbengine.debug.waitAtStartup(默认
- * 关,显式 opt-in)。telnet 注入发生在组件起来之后,entitydef/早期 config
- * 已过;要在用户入口脚本早期断点前暂停,只能让引擎进程里最早执行的
- * python 就是 listen+wait_for_client——在入口脚本(scripts/kbengine.py,
- * 引擎侧约定文件)顶部插一段带标记的引导块:读环境变量
- * KODE_DEBUGPY_WAIT_PORT(serverManager 启动表内组件的默认实例时按端口
- * 表注入),有值即 listen+wait,无值/无 debugpy 包/任何异常都静默放行,
- * 绝不阻塞引擎启动。off 命令删块逐字节还原。限制如实:命名实例的逐实例
- * 口由启动联动窗口分配,等待模式暂不覆盖(不带环境变量,引导块 no-op,
- * 仍走 telnet 注入路径)。
+ * Wait for the debugger connection before startup (IDE-DBG-004): kbengine.debug.waitAtStartup (off by default,
+ * explicit opt-in). telnet injection happens after the component is up, by which time entitydef / early config
+ * have already passed; to pause before early breakpoints in the user's entry script, the earliest python to run
+ * in the engine process must be listen+wait_for_client -- insert a marked bootstrap block at the top of the
+ * entry script (scripts/kbengine.py, the engine-side convention file): read the environment variable
+ * KODE_DEBUGPY_WAIT_PORT (injected per the port table when serverManager starts the default instance of a
+ * component in the startup table), listen+wait when set; no value / no debugpy package / any exception passes
+ * through silently, never blocking engine startup. The off command removes the block and restores byte for byte.
+ * Honest limitation: per-instance ports of named instances are allocated by the launch linkage window, the wait
+ * mode does not cover them yet (no environment variable, the bootstrap block is a no-op, the telnet injection
+ * path is still used).
  */
 
 import * as fs from 'fs';
@@ -17,9 +18,9 @@ import * as vscode from 'vscode';
 import { debugpyPortFor } from './autoDebugpy';
 import { findEntityDefinitionsRoot } from './definitionWorkspace';
 
-/** opt-in 开关(kbengine.debug.waitAtStartup,默认关) */
+/** opt-in switch (kbengine.debug.waitAtStartup, off by default) */
 export const WAIT_AT_STARTUP_DEFAULT = false;
-/** 引导块读的启动环境变量(有值才 listen+wait) */
+/** Startup environment variable read by the bootstrap block (listen+wait only when set) */
 export const WAIT_PORT_ENV_KEY = 'KODE_DEBUGPY_WAIT_PORT';
 
 export function debugpyWaitAtStartupEnabled(): boolean {
@@ -32,7 +33,7 @@ export const WAIT_BOOTSTRAP_BEGIN =
   '# kode:debugpy-wait BEGIN (kbengine.debug.waitAtStartup;运行 kbengine.debug.waitAtStartup.off 移除本块)';
 export const WAIT_BOOTSTRAP_END = '# kode:debugpy-wait END';
 
-/** 引导块文本(独立常量面:标记/环境变量键/行为被测试逐项锁定) */
+/** Bootstrap block text (an independent constant face: marker / env key / behaviour are locked item by item by tests) */
 export function buildWaitBootstrapBlock(): string {
   const lines = [
     WAIT_BOOTSTRAP_BEGIN,
@@ -50,8 +51,8 @@ export function buildWaitBootstrapBlock(): string {
 }
 
 /**
- * 入口脚本:scripts/entity_defs 同级的 kbengine.py(引擎侧约定的启动
- * 引导模块);不在盘如实 null,不猜别的落点。
+ * Entry script: kbengine.py at the same level as scripts/entity_defs (the engine-side convention startup
+ * bootstrap module); honestly null when not on disk, no other landing spot guessed.
  */
 export function findEngineEntryScript(assetsRoot: string): string | null {
   const entityDefsRoot = findEntityDefinitionsRoot(assetsRoot);
@@ -62,7 +63,7 @@ export function findEngineEntryScript(assetsRoot: string): string | null {
   return fs.existsSync(candidate) ? candidate : null;
 }
 
-/** 块标记行的识别前缀(行首比对,不依赖整行相等) */
+/** Recognition prefix of the block marker line (compared at line start, not relying on whole-line equality) */
 const BEGIN_LINE_PREFIX = '# kode:debugpy-wait BEGIN';
 const END_LINE_PREFIX = '# kode:debugpy-wait END';
 
@@ -81,7 +82,7 @@ export interface WaitBootstrapResult {
   message: string;
 }
 
-/** 删块:返回去块后的文本(无块返回原文);块后紧跟的一个空行一并删 */
+/** Remove the block: returns the text without the block (original text when there is no block); the single blank line right after the block is removed too */
 function stripWaitBlock(text: string): { text: string; hadBlock: boolean } {
   const lines = text.split('\n');
   const begin = lines.findIndex(line => line.trimLeft().startsWith(BEGIN_LINE_PREFIX));
@@ -101,8 +102,9 @@ function stripWaitBlock(text: string): { text: string; hadBlock: boolean } {
 }
 
 /**
- * 头部识别:插入点在模块 docstring(若有)之后——shebang/编码声明/注释/
- * 空行与首段三引号字符串归头,块插头后,不破坏 __doc__ 与文件头约定。
+ * Header recognition: the insertion point is after the module docstring (if any) -- shebang / encoding declaration /
+ * comments / blank lines and the first triple-quoted string belong to the header; the block is inserted after it,
+ * keeping __doc__ and the file header conventions intact.
  */
 function splitEntryHead(text: string): { head: string; body: string } {
   const lines = text.split('\n');
@@ -133,7 +135,7 @@ function splitEntryHead(text: string): { head: string; body: string } {
   return { head: lines.slice(0, i).join('\n'), body: lines.slice(i).join('\n') };
 }
 
-/** 注入(幂等):已有块先剥再插新块;结果逐字节一致则零写入 */
+/** Inject (idempotent): an existing block is stripped first, then the new block inserted; zero writes when the result is byte-identical */
 export function injectWaitBootstrap(
   entryPath: string,
   deps: WaitBootstrapDeps = defaultDeps
@@ -159,7 +161,7 @@ export function injectWaitBootstrap(
   return { status: 'written', message: `已在入口脚本顶部插入 debugpy 等待引导块: ${entryPath}` };
 }
 
-/** 移除:删块还原;无块 absent 零写入 */
+/** Remove: strip the block to restore; zero writes when absent and there is no block */
 export function removeWaitBootstrap(
   entryPath: string,
   deps: WaitBootstrapDeps = defaultDeps
@@ -183,9 +185,9 @@ export function removeWaitBootstrap(
 }
 
 /**
- * 启动环境变量(serverManager 在 buildComponentEnvironment 之后调):
- * 开关开且组件在端口表内才带 KODE_DEBUGPY_WAIT_PORT——引导块读到即
- * listen+wait;默认实例口径(命名实例不带,见模块头注记)。
+ * Startup environment variable (serverManager calls it after buildComponentEnvironment):
+ * KODE_DEBUGPY_WAIT_PORT is only carried when the switch is on and the component is in the port table -- the bootstrap
+ * block listens+waits on reading it; default-instance criteria (named instances do not carry it, see the module header note).
  */
 export function applyWaitAtStartupEnv(env: NodeJS.ProcessEnv, componentName: string): void {
   if (!debugpyWaitAtStartupEnabled()) {

@@ -1,16 +1,16 @@
-// C-22 交付①补:def 增删改 → entity_types.pyi 自动再生控制器。
-// 此前实体桩只在激活/托管目录事件/两个内容开关切换时再生,改 .def 后
-// 桩与来源镜一直旧到重载窗口(C-22 验收「改 def ≤1 周期内更新」不满足)。
-// 本层只做事件过滤与尾沿去抖;再生本体(exportEntityTypeStubs)自带
-// stubExport 总闸与内容比对零写,重复触发无副作用。纯逻辑层,不 import
-// vscode,extension 装配线把 pythonIndexFileEvents 的文件事件喂进来。
+// C-22 delivery (1) follow-up: automatic entity_types.pyi regeneration controller for def additions/deletions/edits.
+// Previously entity stubs were only regenerated on activation / managed directory events / the two content switch
+// toggles, so after a .def edit the stub and source mirror stayed stale until the reload window (the C-22 acceptance
+// "def edits update within <= 1 cycle" was not met). This layer only does event filtering and trailing-edge debouncing;
+// the regeneration body (exportEntityTypeStubs) already carries the stubExport master gate and content comparison with
+// zero writes, so repeated triggers have no side effects. Pure logic layer, no vscode import; the extension wiring
 //
-// 口径(诚实面):只盯 `.def` 尾缀(types.xml/entities.xml 变更影响注解与
-// 映射,属后续批次,不虚标);连续事件合并为一次尾沿再生;dispose 丢弃
-// 未触发的挂起计时,不再生。
+// feeds pythonIndexFileEvents file events in. Criteria (honest face): only the `.def` suffix is watched
+// (types.xml/entities.xml changes affect annotations and mappings and belong to a later batch, not claimed); consecutive
+// events are merged into one trailing-edge regeneration; dispose drops untriggered pending timers, no regeneration.
 
 export interface EntityStubRegenHooks {
-  /** 去抖到期时执行再生(桩导出 + 调用方自带的计划刷新) */
+  /** Run the regeneration when the debounce expires (stub export + the caller's own plan refresh) */
   regenerate: () => void;
 }
 
@@ -24,7 +24,7 @@ export class EntityStubRegenController {
     private readonly debounceMs: number = DEFAULT_DEBOUNCE_MS
   ) {}
 
-  /** 文件事件入口:非 .def 即刻忽略;.def 重置尾沿计时(增删改同策) */
+  /** File event entry: non-.def is ignored immediately; .def resets the trailing-edge timer (same policy for add/delete/edit) */
   onFileEvent(fsPath: string): void {
     if (!fsPath.toLowerCase().endsWith('.def')) {
       return;

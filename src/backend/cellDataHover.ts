@@ -1,24 +1,24 @@
 /**
- * cellData 生命周期 hover 注记(KSEM-CELL-14):hover `self.cellData` 时挂
- * 「Cell 字段来源 / 快照含义 / 当前可证明状态」双语段。
+ * cellData lifecycle hover note (KSEM-CELL-14): hovering `self.cellData` mounts a bilingual
+ * "Cell field source / snapshot meaning / currently provable state" section.
  *
- * 引擎依据(与 CELL-11/12/13 同一批源码事实,baseapp/entity.cpp @3082ab5):
- * - base 侧 cellData = 内部快照 dict `cellDataDict_`(entity.h:276):onGetCell
- *   先 destroyCellData() 删属性(:1024)再调脚本回调(:1030),dict 内部保留供
- *   备份/落库(:562-563 注释);onWriteToDB(cellData) 的参数即此快照(:1401-1403,
- *   无 cell 面脚本为 None)。
- * - cell 侧(cellapp)引擎**不安装** cellData 属性:createNamespace 宏对缺属性
- *   走组件路径(entity_macro.h:408-412),cell 属性是活实例属性。
- * - 可证明状态只覆盖 onGetCell 窗口(两态流,与 CELL-12 同一推进器);窗口外
- *   调用时机不可证,不做确定结论。
+ * Engine basis (same batch of source facts as CELL-11/12/13, baseapp/entity.cpp @3082ab5):
+ * - base side cellData = the internal snapshot dict `cellDataDict_` (entity.h:276): onGetCell
+ *   first destroyCellData() removes the property (:1024) then calls the script callback (:1030); the dict is kept internally for
+ *   backup/persistence (:562-563 comment); the argument of onWriteToDB(cellData) is this snapshot (:1401-1403,
+ *   None when there is no cell-side script).
+ * - cell side (cellapp): the engine **does not install** the cellData property: the createNamespace macro takes the component path
+ *   for a missing property (entity_macro.h:408-412); cell properties are live instance properties.
+ * - the provable state only covers the onGetCell window (a two-state stream, same driver as CELL-12); outside the window
+ *   the call timing is unprovable, no definite conclusion.
  *
- * 纯逻辑:无 vscode/无 RPC——键宇宙由装配面取好后传入(keys=null=不可用,
- * 降级只给生命周期语义,不造键)。渲染口径与 behaviorNoteMarkdown 同形
- * (双语,挂既有 hover 尾部,`---` 分隔)。
+ * Pure logic: no vscode/no RPC -- the key universe is fetched by the wiring face and passed in (keys=null = unavailable,
+ * degraded to lifecycle semantics only, no fabricated keys). Rendering criteria isomorphic to behaviorNoteMarkdown
+ * (bilingual, appended to the existing hover tail, `---` separated).
  */
 import { AttrState } from './cellDataCallbackCheck';
 
-/** hover 注记的键条目(与 Rust cellDataKeys 条目同形)。 */
+/** Key entry of the hover note (same shape as the Rust cellDataKeys entry). */
 export interface CellDataHoverKey {
   key: string;
   kind: 'defField' | 'builtin' | 'componentSlot';
@@ -27,22 +27,22 @@ export interface CellDataHoverKey {
   sourceLine?: number | null;
 }
 
-/** hover 注记输入(装配面收集;纯数据)。 */
+/** Hover note input (collected by the wiring face; pure data). */
 export interface CellDataHoverInputs {
   role: 'base' | 'cell';
   entity: string;
-  /** 键宇宙;null=Rust 不可用/实体缺(降级:不造键,不给来源段)。 */
+  /** Key universe; null = Rust unavailable/entity missing (degraded: no fabricated keys, no source section). */
   keys: CellDataHoverKey[] | null;
-  /** 位置是否在 onGetCell 方法体内。 */
+  /** Whether the position is inside the onGetCell method body. */
   inWindow: boolean;
-  /** 窗口内该行首个访问将见到的属性态;窗口外 null。 */
+  /** The property state the first access on this line within the window will see; null outside the window. */
   state: AttrState | null;
 }
 
-/** 来源段键展示上限(超出折叠为计数,防 hover 无界)。 */
+/** Display cap for source-section keys (excess folded into a count, keeping the hover bounded). */
 const KEY_LIST_MAX = 12;
 
-/** 知识页(发布站真实路径;.vitepress 导航已登记)。 */
+/** Knowledge page (real path on the publishing site; .vitepress navigation already registered). */
 const LINK_LIFECYCLE =
   'https://cuihairu.github.io/kode/zh/knowledge/entity-lifecycle-reference';
 const LINK_LIFECYCLE_EN =
@@ -58,15 +58,15 @@ function keyLine(key: CellDataHoverKey): string {
     parts.push(key.typeLabel);
   }
   if (key.sourceFile) {
-    // Rust sourceLine 已是 1 基人读行号(kode-parser LineMap::line_of `lo+1`),
-    // 与补全 detail/CELL-08 定位串同口径,原样展示。
+    // Rust sourceLine is already a 1-based human-readable line number (kode-parser LineMap::line_of `lo+1`),
+    // same criteria as the completion detail/CELL-08 location string, shown as is.
     const line = key.sourceLine != null ? `:${key.sourceLine}` : '';
     parts.push(`${key.sourceFile}${line}`);
   }
   return parts.join(' · ');
 }
 
-/** 来源段(zh+en;keys=null 时不产段,keys=[] 时如实说「声明集为空」)。 */
+/** Source section (zh+en; no section when keys=null, honestly says "declaration set is empty" when keys=[]). */
 function sourceSection(keys: CellDataHoverKey[] | null): string {
   if (keys === null) {
     return '\n\n来源/Source: 键宇宙不可用(Rust 不可用或实体缺声明),不造键。'
@@ -86,7 +86,7 @@ function sourceSection(keys: CellDataHoverKey[] | null): string {
     + `\n${shown.map(line => `- ${line}`).join('\n')}${overflow}`;
 }
 
-/** 快照含义段(role 分支;引擎引文直接给行号)。 */
+/** Snapshot meaning section (per role branch; engine citations give line numbers directly). */
 function snapshotSection(role: 'base' | 'cell'): string {
   if (role === 'base') {
     return '\n\n快照含义: base 侧 `self.cellData` 是引擎内部快照 dict'
@@ -115,7 +115,7 @@ function snapshotSection(role: 'base' | 'cell'): string {
     + ' presented as-is, static face and engine install face kept separate.';
 }
 
-/** 当前可证明状态段(onGetCell 两态流;窗口外不证)。 */
+/** Currently provable state section (onGetCell two-state stream; unproven outside the window). */
 function provenSection(inWindow: boolean, state: AttrState | null, role: 'base' | 'cell'): string {
   if (role !== 'base') {
     return '\n\n当前可证明状态: cell 侧不适用(可证明窗口只建在 base 侧 '
@@ -141,15 +141,15 @@ function provenSection(inWindow: boolean, state: AttrState | null, role: 'base' 
     + '\n\nProvable state: ✓ rebuilt earlier in this method (later reads are safe).';
 }
 
-/** 跳转段(发布站知识页,真实路径;zh 行挂 zh 页,en 行挂 en 页,双语同段)。 */
+/** Jump section (publishing-site knowledge page, real path; the zh line links the zh page, the en line links the en page, bilingual in one section). */
 function linksSection(): string {
   return `\n\n跳转: [实体生命周期·Cell 状态表](${LINK_LIFECYCLE}) · [onWriteToDB 参数绑定](${LINK_WRITETODB})`
     + `\n\nLinks: [Entity lifecycle · Cell state table](${LINK_LIFECYCLE_EN}) · [onWriteToDB parameter binding](${LINK_WRITETODB_EN})`;
 }
 
 /**
- * hover 注记 markdown(双语,`---` 分隔,挂既有 hover 尾部或独立成 hover)。
- * 渲染口径与 behaviorNoteMarkdown 同形。
+ * hover note markdown (bilingual, `---` separated, appended to the existing hover tail or standing alone as the hover).
+ * Rendering criteria isomorphic to behaviorNoteMarkdown.
  */
 export function cellDataHoverMarkdown(inputs: CellDataHoverInputs): string {
   const head = `\n\n---\n\n**\`self.cellData\`** — Cell 属性字典(Cell property dict)`

@@ -1,40 +1,41 @@
 /**
- * IDE-GIT-002:按文件定位所属 Git 仓库。
- * 用户约束(2026-10-29):默认开启、按需查询——定位只发生在启用后的请求中,
- * 绝不在激活/打开文件/光标/选区变化时自动跑。本模块是纯函数(依赖注入),
- * 不接 git 子进程(可执行性探测另由调用面注入)、不接 vscode API,只在被
- * 启用门控的调用面进入(`enabled` 参数关闭即不探测、不读写)。
+ * IDE-GIT-002: locate the owning Git repository by file.
+ * User constraints (2026-10-29): on by default, queried on demand -- locating only happens inside requests after
+ * enabling, never automatically on activation / file open / cursor / selection changes. This module is a pure function
+ * (dependency injection), touches no git subprocess (executability probing is injected by the caller face), no vscode API,
+ * and is only entered through the enable-gated caller face (when the `enabled` argument is off there is no probing,
+ * no reading or writing).
  *
- * 语义:
- * - 多工作区:取包含该文件的最长根(最长前缀),只在该根内向上找,绝不越过
- *   工作区根(防吃根之外的无关仓库)。
- * - 嵌套仓库:最近命中优先(内层 `.git` 先于外层)。
- * - worktree/子模块:`.git` 是文件(gitdir 指针);gitDir 含 `commondir` 判定
- *   worktree(工作树独立 HEAD),否则为子模块/普通仓库。repoRoot 均为工作树根。
- * - 非 Git 文件/文件在工作区外:返回结构化原因,配 `describeGitRepoLocation`
- *   产出明确反馈。
+ * Semantics:
+ * - Multiple workspaces: take the longest root containing the file (longest prefix), search upward only within that
+ *   root, never crossing the workspace root (guards against unrelated repositories outside the root).
+ * - Nested repositories: nearest hit wins (an inner `.git` before an outer one).
+ * - worktree/submodule: `.git` is a file (gitdir pointer); a gitDir containing `commondir` is judged a
+ *   worktree (independent HEAD per working tree), otherwise a submodule/normal repository. repoRoot is always the working tree root.
+ * - Non-Git file / file outside the workspace: returns a structured reason, paired with `describeGitRepoLocation`
+ *   to produce explicit feedback.
  */
 
 import * as path from 'path';
 import * as fs from 'fs';
 import { pathApiFor } from './workspacePath';
 
-/** 定位依赖注入面(纯函数可测,不落 vscode/fs 实面)。 */
+/** Locating dependency injection face (pure function testable, no vscode/fs real face). */
 export interface GitRepoLocationDeps {
-  /** 探测 <dir> 下是否含 `.git` 及形态:目录 | 文件(gitdir 指针) | 无。 */
+  /** Probe whether <dir> contains `.git` and its form: directory | file (gitdir pointer) | none. */
   probeGitMarker(dir: string): 'dir' | 'file' | null;
-  /** 读 `.git` 文件内容(worktree/子模块的 gitdir 指针)。 */
+  /** Read the `.git` file content (the gitdir pointer of a worktree/submodule). */
   readGitFile(absPath: string): string | null;
-  /** 判定路径是否为目录(用于 gitDir/commondir 存在性)。 */
+  /** Whether a path is a directory (for gitDir/commondir existence). */
   isDirectory(absPath: string): boolean;
 }
 
-/** 定位结果:命中仓库,或结构化失败原因。 */
+/** Locating result: a hit repository, or a structured failure reason. */
 export type GitRepoLocation =
   | { kind: 'repo'; repoRoot: string; gitDir: string; isWorktree: boolean }
   | { kind: 'none'; reason: 'disabled' | 'no-workspace' | 'outside-repo' };
 
-/** 解析 `.git` 文件里的 `gitdir: <path>` 指针(相对 .git 文件所在目录解析)。 */
+/** Resolve the `gitdir: <path>` pointer in the `.git` file (resolved relative to the directory holding the .git file). */
 function resolveGitDirFile(gitFilePath: string, deps: GitRepoLocationDeps): string | null {
   const content = deps.readGitFile(gitFilePath);
   if (!content) return null;
@@ -45,9 +46,9 @@ function resolveGitDirFile(gitFilePath: string, deps: GitRepoLocationDeps): stri
 }
 
 /**
- * 按文件定位所属 Git 仓库。
- * @param enabled 功能开关——关闭即返回 disabled 且不探测(只在启用后的请求中定位)。
- * @returns 命中仓库(含 worktree 标记)或结构化失败原因。
+ * Locate the owning Git repository by file.
+ * @param enabled feature switch -- off returns disabled without probing (locating only in requests after enabling).
+ * @returns the hit repository (with worktree flag) or a structured failure reason.
  */
 export function locateGitRepository(
   filePath: string,
@@ -60,7 +61,7 @@ export function locateGitRepository(
   }
   const P = pathApiFor(filePath);
 
-  // 多工作区:取包含该文件的最长根(最长前缀);无 → no-workspace
+  // multiple workspaces: take the longest root containing the file (longest prefix); none -> no-workspace
   const root = workspaceRoots
     .filter((w) => filePath === w || filePath.startsWith(w + P.sep))
     .sort((a, b) => b.length - a.length)[0];
@@ -68,7 +69,7 @@ export function locateGitRepository(
     return { kind: 'none', reason: 'no-workspace' };
   }
 
-  // 从文件所在目录向上到工作区根(含),最近命中优先,绝不越过根
+  // walk up from the file's directory to the workspace root (inclusive); nearest hit wins, never crossing the root
   let dir = P.dirname(filePath);
   for (;;) {
     const marker = deps.probeGitMarker(dir);
@@ -94,7 +95,7 @@ export function locateGitRepository(
   return { kind: 'none', reason: 'outside-repo' };
 }
 
-/** 真实 fs 依赖面(探针/读指针/判目录),供调用面装配定位。 */
+/** Real fs dependency face (probe / read pointer / is-directory), for the caller face to wire locating. */
 export function realGitRepoLocationDeps(): GitRepoLocationDeps {
   return {
     probeGitMarker(dir: string): 'dir' | 'file' | null {
@@ -126,7 +127,7 @@ export function realGitRepoLocationDeps(): GitRepoLocationDeps {
   };
 }
 
-/** 定位失败/命中的明确反馈文案(供命令/视图呈现)。 */
+/** Explicit feedback copy for locating failure/hit (for command/view presentation). */
 export function describeGitRepoLocation(result: GitRepoLocation): string {
   if (result.kind === 'repo') {
     return `已定位 Git 仓库:${result.repoRoot}${result.isWorktree ? '（worktree）' : ''}`;
@@ -141,7 +142,7 @@ export function describeGitRepoLocation(result: GitRepoLocation): string {
   }
 }
 
-/** Git 不可用时的可操作提示(引导安装/配置 PATH)。 */
+/** Actionable hint when Git is unavailable (guide installation / PATH configuration). */
 export function describeGitUnavailable(): string {
   return '未检测到 Git 可执行文件（git --version 失败）：请安装 Git，或将其加入 PATH 后重试';
 }
