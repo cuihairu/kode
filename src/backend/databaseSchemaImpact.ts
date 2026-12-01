@@ -1,10 +1,12 @@
 /**
- * 单实体结构变更影响预览(IDE-DB-005):before/after 两代虚拟 schema
- * 对比出新增/移除/类型变化清单。纯计算模块——零注入面零 IO,不存在
- * 执行 DDL 或写库的通路(预览只是清单,落地动作不在本模块);类型判
- * 定以推导后的 mysql 型(typeLabel)为准,声明原文等价变化(别名)不
- * 产条目;引擎合成列(synthetic)不进影响面(def 变更不影响引擎结构
- * 列)。
+ * Impact preview of a single entity structure change (IDE-DB-005): compare the
+ * before/after generations of the virtual schema into a list of added/removed/
+ * type-changed entries. Pure computation module — zero injection surface, zero
+ * IO, no path executes DDL or writes the database (the preview is only a list;
+ * the landing action is not in this module); the type verdict follows the
+ * derived mysql type (typeLabel), equivalent rewording of the declaration
+ * (aliases) yields no entry; engine-synthesized columns (synthetic) stay out
+ * of the impact face (a def change does not affect engine structure columns).
  */
 
 import type { TableFieldDescriptor, TableSchemaDescriptor } from './databaseSchemaCore';
@@ -20,11 +22,11 @@ export interface SchemaImpactEntry {
 
 export interface EntitySchemaImpact {
   table: string;
-  /** 按字段名字典序稳定 */
+  /** Stable by field-name lexicographic order */
   entries: SchemaImpactEntry[];
 }
 
-/** before/after 同表对比:synthetic 列剔除,余列按名 diff */
+/** before/after comparison of one table: synthetic columns dropped, remaining columns diffed by name */
 export function previewEntitySchemaImpact(
   before: TableSchemaDescriptor,
   after: TableSchemaDescriptor

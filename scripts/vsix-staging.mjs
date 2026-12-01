@@ -63,7 +63,7 @@ export function packageVsix({ target, pureTS = false }) {
   }
   const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8'));
   if (pureTS) {
-    // RUST-228 数组化配置块(8 带标题分组)后 properties 在每块内;兼容新旧两形态。
+    // RUST-228 after the array-shaped config blocks (8 titled groups) properties live inside each block; both the old and the new shape are accepted.
     const configs = Array.isArray(manifest.contributes.configuration)
       ? manifest.contributes.configuration
       : [manifest.contributes.configuration];
@@ -81,8 +81,8 @@ export function packageVsix({ target, pureTS = false }) {
       'package.nls.json', 'package.nls.zh-cn.json',
       'language-configuration.json',
       'out', 'media', 'l10n', 'resources', 'schemas', 'snippets', 'syntaxes', 'templates',
-      // 顶层 typings/ 是 KBEngine 桩包静态模板(激活期 copy-if-absent 的复制源);
-      // 漏 stage 会让打包安装的宿主报「桩包内置模板读不到」(2026-11-11 004b 真机走查抓到)。
+      // The top-level typings/ directory is the static template of the KBEngine stub package (the copy source of the activation-time copy-if-absent);
+      // missing it from the stage makes the packaged install's host report "built-in stub template unreadable" (caught by the 2026-11-11 004b live walkthrough).
       'typings',
       ...(!pureTS ? ['bin'] : []),
     ]) {

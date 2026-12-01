@@ -18,8 +18,8 @@ export enum CollectorStatus {
 }
 
 /**
- * KBEngine logger 不是纯文本 TCP 流。
- * 源码显示需要注册 log watcher 并走内部消息协议，当前插件尚未完成这层实现。
+ * The KBEngine logger is not a plain-text TCP stream.
+ * The engine source shows a log watcher must register and speak the internal message protocol; this plugin has not finished that layer yet.
  */
 export class KBEngineLogCollector {
   static readonly PROTOCOL_WARNING =
@@ -205,7 +205,7 @@ export class KBEngineLogCollector {
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       void this.connect().catch(() => {
-        // connect() 内部已经记录错误并在 close/error 中继续重试
+        // connect() already logged the error internally and keeps retrying in close/error
       });
     }, this.config.reconnectInterval);
   }

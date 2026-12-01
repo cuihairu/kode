@@ -1,14 +1,17 @@
 /**
- * KSEM-CFG-04 配置补全 provider 壳(vscode 适配层)。
+ * KSEM-CFG-04 config completion provider shell (vscode adapter layer).
  *
- * 纯核心在 src/backend/configCompletion.ts(上下文解析+键/值建议);本壳
- * 只做:开关读取(kbengine.configCompletion,默认开)→ resolve 缓存取
- * defaults/custom 树(buildConfigTreePair;调用方语义:ensureConfigResolved
- * 已在各命令入口接线,此处只读缓存,miss 时静默无建议)→ 契约提取/字段
- * 扫描按树身份 WeakMap 缓存 → CompletionItem 映射。
+ * The pure core is src/backend/configCompletion.ts (context parsing + key/value
+ * suggestions); this shell only does: read the switch (kbengine.configCompletion,
+ * default on) → take the defaults/custom trees from the resolve cache
+ * (buildConfigTreePair; caller semantics: ensureConfigResolved is already wired
+ * at every command entry, here the cache is only read, on a miss there are
+ * silently no suggestions) → cache the contract extraction/field scan by tree
+ * identity in a WeakMap → map to CompletionItem.
  *
- * 注册面=配置 XML 文档选择器(kbengine*.xml / messages_fixed*.xml),
- * 与既有 def/python/shell 补全选择器零交集,不重复注册冲突项(验收条款)。
+ * Registration face = the config XML document selector (kbengine*.xml /
+ * messages_fixed*.xml), zero overlap with the existing def/python/shell
+ * completion selectors, no duplicate registration conflicts (acceptance clause).
  */
 import * as vscode from 'vscode';
 import {
@@ -23,7 +26,7 @@ import type { ConfigXmlNode } from './serverConfigMerge';
 
 export const CONFIG_COMPLETION_ENABLED_DEFAULT = true;
 
-/** 配置 XML 文档选择器(文件名模式限定;language xml) */
+/** Config XML document selector (file-name pattern limited; language xml) */
 export const CONFIG_COMPLETION_SELECTORS: vscode.DocumentSelector = [
   { language: 'xml', pattern: '**/kbengine.xml' },
   { language: 'xml', pattern: '**/kbengine_defaults.xml' },
@@ -44,8 +47,8 @@ interface PreparedAnalysis {
 const analysisCache = new WeakMap<ConfigXmlNode, PreparedAnalysis>();
 
 /**
- * 按默认树身份缓存分析产物(树对象随 resolve 缓存换代,WeakMap 自动失效)。
- * 配置补全 provider 与配置值诊断接线(KSEM-CFG-05)共用同一份分析。
+ * Cache the analysis products by default-tree identity (tree objects change with the resolve cache generation, WeakMap invalidates on its own).
+ * Shared by the config completion provider and the config value diagnostics wiring (KSEM-CFG-05) — one and the same analysis.
  */
 export function prepareConfigAnalysis(
   defaultsTree: ConfigXmlNode,

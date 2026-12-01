@@ -3,9 +3,10 @@ import { l10nText } from './nlsRuntime';
 import { TelnetProbeState, TelnetTarget } from './telnetService';
 
 /**
- * telnet 独立树视图(批112 用户令:telnet 不要和 server 进程混在一起):
- * 独立视图 kbengine.telnetStatus(manifest when = kbengine.telnetConfigured,
- * 配置未开 telnet 时整视图隐藏),与 Servers 进程树彻底分开。
+ * Standalone telnet tree view (batch 112 user order: telnet must not be mixed
+ * with the server processes): own view kbengine.telnetStatus (manifest when =
+ * kbengine.telnetConfigured, the whole view hides when telnet is not
+ * configured), fully separate from the Servers process tree.
  */
 
 export class TelnetTreeItem extends vscode.TreeItem {

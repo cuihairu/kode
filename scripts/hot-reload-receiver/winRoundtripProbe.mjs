@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 /**
- * 参考接收端真机回环探针(八场景:rename 覆盖 1-5 + .staged 源拒绝 6 +
- * 悬空别名拒绝 7 + .staged symlink 拒绝 8)。
+ * Live loopback probe against the reference receiver (eight scenarios: rename
+ * overwrite 1-5 + .staged source rejection 6 + dangling alias rejection 7 +
+ * .staged symlink rejection 8).
  *
- * 十一轮证据绑定(round-11):探针把自己的采集身份写进输出头部,输出即
- * 原始 stdout、不做事后编辑——
- *   - 运行时 `git rev-parse HEAD` / `--abbrev-ref HEAD` / `git status --porcelain`
- *   - 运行时所执行探针文件与接收端文件的 sha256
- *   - 与 `git show HEAD:<path>` blob 的 sha256 对比(执行字节是否等于记录提交的字节)
+ * Eleven-round evidence binding (round-11): the probe writes its own capture
+ * identity into the output header, and the output is the raw stdout with no
+ * post-editing —
+ *   - runtime `git rev-parse HEAD` / `--abbrev-ref HEAD` / `git status --porcelain`
+ *   - sha256 of the probe file actually executed and of the receiver file
+ *   - comparison with the sha256 of the `git show HEAD:<path>` blob (are the
+ *     executed bytes the bytes of the recorded commit)
  *
- * 用法: node scripts/hot-reload-receiver/winRoundtripProbe.mjs [接收端脚本路径]
- *       (省略则用同目录 referenceReceiver.mjs)
- * 输出: 逐场景 raw request/response 摘要 + FINAL_VERDICT;头部为运行时采集绑定。
+ * Usage: node scripts/hot-reload-receiver/winRoundtripProbe.mjs [receiver script path]
+ *        (defaults to referenceReceiver.mjs in the same directory)
+ * Output: per-scenario raw request/response summary + FINAL_VERDICT; the header
+ *         carries the runtime capture binding.
  */
 import { execFileSync, spawn } from 'child_process';
 import { createHash } from 'node:crypto';

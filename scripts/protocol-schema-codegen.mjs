@@ -1,6 +1,6 @@
-// RUST-055:协议 TS 类型渲染唯一实现(脚本与门禁测试共用,选项不双写)。
-// generate-protocol-types.mjs(写盘)与 tests/protocolSchema.test.ts
-// (字节对账)都走本函数;改选项只改这一处。
+// RUST-055: the single implementation rendering protocol TS types (shared by the script and the gate test, options are not duplicated).
+// generate-protocol-types.mjs (writes to disk) and tests/protocolSchema.test.ts
+// (byte reconciliation) both call this function; changing an option means changing it here only.
 import { compile } from 'json-schema-to-typescript';
 
 export async function renderProtocolTypes(schema) {

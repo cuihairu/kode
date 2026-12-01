@@ -136,7 +136,7 @@ interface TextSpan {
   end: number;
 }
 
-/** 全文每行起始偏移(按 `\n` 切分,兼容 `\r\n`;与 globalDataIndexCore 同款) */
+/** Start offset of every line in the file (split on `\n`, tolerates `\r\n`; same as globalDataIndexCore) */
 function lineStartOffsets(text: string): number[] {
   const starts: number[] = [0];
   for (let index = 0; index < text.length; index += 1) {
@@ -147,7 +147,7 @@ function lineStartOffsets(text: string): number[] {
   return starts;
 }
 
-/** `[start,start+length)` 全段是否代码(掩码全 0) */
+/** Whether the whole `[start,start+length)` range is code (mask all 0) */
 function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   for (let index = start; index < start + length; index += 1) {
     if (mask[index] !== 0) {

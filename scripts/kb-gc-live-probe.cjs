@@ -1,5 +1,5 @@
-// KB-GC-001 真机联验探针:发现 machined(跨机广播)→ logger 长连 → 702 注册
-// → 65501 真实日志推流采集 → 703 注销。全部走生产编解码(out/kbengineProtocol.js)。
+// KB-GC-001 live cross-machine probe: discover machined (cross-machine broadcast) → logger long connection → 702 register
+// → 65501 real log stream capture → 703 unregister. Everything goes through the production codec (out/kbengineProtocol.js).
 const p = require('/home/cui/workspaces/kode/out/kbengineProtocol.js');
 const net = require('net');
 
@@ -66,7 +66,7 @@ const main = async () => {
   });
   socket.on('error', err => console.log(`[probe] socket error: ${err.message}`));
 
-  // 连接保活心跳(701)一次,验证帧被接受(无错误回包)
+  // One keep-alive heartbeat (701), verify the frame is accepted (no error reply)
   setTimeout(() => {
     socket.write(p.buildFrame(p.LOGGER_APP_ACTIVE_TICK_MSG_ID, p.buildAppActiveTickBody(9, 0n)));
     console.log('[probe] sent 701 app-active tick');

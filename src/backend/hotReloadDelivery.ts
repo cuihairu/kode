@@ -1,14 +1,17 @@
 /**
- * 将 HTTP 发送成功记为未确认(IDE-HOT-002):投递分类器只认传输事实
- * ——2xx=已送达(sent-unverified,绿色但明示应用层未证实),非 2xx/
- * 传输失败=failed 点名原因;回包 body 一律不作为应用证据(自称
- * applied/ok 也不升格——回执解读是 HOT-003+ 的事,本级不猜)。
- * 分类结果直接落 HOT-001 的双维隔离台账。
+ * Record an HTTP send success as unverified (IDE-HOT-002): the delivery
+ * classifier only trusts transport facts — 2xx = delivered (sent-unverified,
+ * green but explicitly stating the application layer is unconfirmed), non-2xx/
+ * transport failure = failed naming the reason; the reply body is never taken
+ * as application evidence (a self-declared applied/ok is not promoted either —
+ * receipt interpretation is HOT-003+ business, not guessed at this level).
+ * The classification result lands directly in the two-dimensional isolation
+ * ledger of HOT-001.
  */
 
 import type { HotReloadDeliveryRecord, HotReloadTargetKey, HotReloadTargetStateStore } from './hotReloadTargetState';
 
-/** 分类输入:与 httpRequestService.HttpExecutionResult 的传输面同形 */
+/** Classifier input: same shape as the transport face of httpRequestService.HttpExecutionResult */
 export interface HttpDeliveryLike {
   ok: boolean;
   status: number;
@@ -20,7 +23,7 @@ export interface HttpDeliveryVerdict {
   detail: string;
 }
 
-/** 只认传输事实:2xx→未确认送达;其余一律 failed,body 不读 */
+/** Only transport facts count: 2xx → unverified delivery; everything else is failed, the body is not read */
 export function classifyHttpDelivery(result: HttpDeliveryLike): HttpDeliveryVerdict {
   if (!result.ok) {
     return { outcome: 'failed', detail: `HTTP 发送失败:${result.error ?? '未知错误'}` };
@@ -34,7 +37,7 @@ export function classifyHttpDelivery(result: HttpDeliveryLike): HttpDeliveryVerd
   return { outcome: 'failed', detail: `HTTP 状态 ${result.status}:非 2xx 不算送达` };
 }
 
-/** 分类即入账:结果连同 detail(与发送时点冻结的 sentDigest,IDE-AUD-006)落到 (rootId,targetId,file) 键上。新发送必落账(带 attempt 的拒写分支不在此路径) */
+/** Classify and record: the result, with detail (the sentDigest frozen at send time, IDE-AUD-006), lands on the (rootId,targetId,file) key. Every new send is recorded (the attempt-carrying write-rejection branch is not on this path) */
 export function recordHttpDelivery(
   store: HotReloadTargetStateStore,
   key: HotReloadTargetKey,

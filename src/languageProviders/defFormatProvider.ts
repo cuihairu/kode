@@ -1,15 +1,18 @@
 /**
- * .def 原生格式化 provider(KODE-SYN-006):整文档 + 选区两面,格式核在
- * Rust(`$/kode/def/format`,核见 crates/kode-parser/src/def_format.rs)。
+ * .def native formatting provider (KODE-SYN-006): whole document + selection
+ * faces; the formatting core lives in Rust (`$/kode/def/format`, core in
+ * crates/kode-parser/src/def_format.rs).
  *
- * 薄适配:document/range 两 provider 共用一条路径——取文档文本 → 选区换算成
- * 字节区间 → 桥取行级编辑集 → 每条编辑换算成 TextEdit。
+ * Thin adapter: the document/range providers share one path — take the
+ * document text → convert the selection to a byte range → fetch the line-level
+ * edit set over the bridge → convert each edit into a TextEdit.
  *
- * 诚实边界:
- * - Rust 不可用/应答畸形/请求失败 → 返回 `undefined`(不产编辑),绝不部分
- *   应用,也绝不抛进编辑器;
- * - 零编辑(已格式化 或 残缺 XML 安全退回)→ 同样 `undefined`:残缺档靠
- *   解析诊断面已亮问题,这里不再猜格式。
+ * Honest boundaries:
+ * - Rust unavailable / malformed reply / failed request → return `undefined`
+ *   (no edits); never a partial application, never a throw into the editor;
+ * - zero edits (already formatted, or a safe fallback on malformed XML) →
+ *   `undefined` as well: malformed documents already show the problem on the
+ *   parse diagnostics face, no format guessing here.
  */
 
 import * as vscode from 'vscode';

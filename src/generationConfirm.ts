@@ -1,7 +1,9 @@
 /**
- * 生成计划确认(IDE-GEN-008):实体向导与表单向导共用的同一确认面。
- * 确认行列出将新增/改写的目标与准确路径,只有选"确认生成"才继续;
- * Esc、选计划行或取消都视为未确认,调用方整体中止不写盘。
+ * Generation plan confirmation (IDE-GEN-008): the one confirmation face shared
+ * by the entity wizard and the form wizard. The confirmation row lists the
+ * targets and exact paths that will be added/rewritten; only picking "confirm
+ * generation" continues; Esc, picking a plan row or cancel all count as not
+ * confirmed and the caller aborts as a whole without writing to disk.
  */
 
 import * as vscode from 'vscode';

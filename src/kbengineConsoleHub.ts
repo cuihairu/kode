@@ -1,17 +1,21 @@
 /**
- * KB-GC-001 guiconsole 期一·共享连接面:machined UDP 发现轮询 + 组件台账。
+ * KB-GC-001 guiconsole phase one · shared connection face: machined UDP
+ * discovery polling + component ledger.
  *
- * 日志 tail(65501 长连)与组件状态面板共用这一个 hub——发现/连接台账只有
- * 一份,不建两套链(设计文档 docs/design/kbengine-guiconsole-integration.md
- * §4:负载快照本就随发现回包 Args25 携带,machine.cpp:219-228)。
+ * Log tail (65501 long connection) and the component status panel share this one
+ * hub — there is only one discovery/connection ledger, no two chains (design
+ * doc docs/design/kbengine-guiconsole-integration.md §4: the load snapshot
+ * already travels in the discovery reply Args25, machine.cpp:219-228).
  *
- * machined 不可达如实记账(state=unreachable + 错误文案),不硬试:
- * machined 是发现广播的唯一应答者(设计文档 §2),它不在时 UDP 轮询只会
- * 超时,任何「照常出数据」的呈现都是伪造。
+ * An unreachable machined is recorded honestly (state=unreachable + error text),
+ * no hard retrying: machined is the only responder of discovery broadcast
+ * (design doc §2); when it is absent UDP polling only times out, and any
+ * "data as usual" presentation would be fabricated.
  *
- * 真机口径:生产 discoverLocalComponents 默认 127.0.0.1:20086(保持链路
- * localhost-only,设计文档 §5 安全边界);跨机联验用 KODE_LIV_DISCOVERY_HOST
- * 显式注入(与 IDE-LIV-003 同款)。
+ * Live rule: production discoverLocalComponents defaults to 127.0.0.1:20086
+ * (keeping the chain localhost-only, design doc §5 security boundary);
+ * cross-machine verification injects KODE_LIV_DISCOVERY_HOST explicitly
+ * (same as IDE-LIV-003).
  */
 
 import * as vscode from 'vscode';
@@ -26,7 +30,7 @@ export type MachinedState = 'idle' | 'reachable' | 'unreachable';
 export interface ConsoleHubOptions {
   discovery?: MachineDiscoveryOptions;
   pollIntervalMs?: number;
-  /** 测试注入;生产=discoverLocalComponents */
+  /** Test injection; production = discoverLocalComponents */
   discoverFn?: (options: MachineDiscoveryOptions) => Promise<KBEngineComponentInfo[]>;
 }
 
@@ -82,7 +86,7 @@ export class ConsoleHub implements ConsoleHubDepsLike {
     this._onDidChange.dispose();
   }
 
-  /** 一轮发现(公开给测试与手动刷新;重入被并入进行中的一轮) */
+  /** One discovery round (public for tests and manual refresh; a re-entrant call joins the round in progress) */
   async pollOnce(): Promise<void> {
     if (this.disposed || this.polling) {
       return;

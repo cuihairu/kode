@@ -1,0 +1,30 @@
+kode I18N-DRAIN-SEATS batch 1 (2026-12-01) — 40 files / 82 comment spans
+=========================================================================
+Scope : tracked src/*.ts, crates/**/*.rs, scripts/*.mjs|cjs with CJK comments,
+        fewest occurrences first; excluded src/generated/* (GENERATED FILE),
+        tests/, crates/*/tests/*, src/test/* (golden/tests untouched), and the
+        main-checkout dirty files of the other seat.
+Method: scripts/ci/i18n_batch.py plan -> spans.txt -> hand-written English
+        replacements (tr.txt) -> apply (same comment shape, no CJK, span count
+        unchanged per file) -> verify_comment_only.py -> gate -> tests.
+Result:
+  before : 41131 CJK comment occurrence(s) in 1656 file(s)   (kode-01-before.txt)
+  after  : 41049 CJK comment occurrence(s) in 1616 file(s)   (-82 / -40)
+  comment-only check: OK for the 40 source files (only scripts/ci/i18n_batch.py
+        carries code changes: comma-separated glob lists + a NameError fix in
+        its own commit)
+  gate: i18n gate: OK (no new CJK in comments) with the ratchet baseline
+        pruned from 1656 to 1616 entries
+  tests (worktree, node_modules symlinked from the main checkout):
+        pnpm run compile                     exit 0 (tsc)
+        cargo check -p kode-python -p kode-server   exit 0
+        pnpm exec vitest run --exclude tests/kodeDefRenameParity.test.ts
+             Test Files  1012 passed | 26 skipped (1038)
+             Tests       13192 passed | 108 skipped (13300)   exit 0
+Files (40): see `git show --stat <batch commit>`; spans listed in
+        /tmp/i18n/kode-b01/spans.txt during the run (6 crates/*.rs: kode-python
+        parse.rs, user_type_contract.rs; kode-server completion.rs,
+        def_props_hints.rs, wire_codec/bytes.rs, wire_codec/hex.rs; 7
+        scripts/*.mjs|cjs; 27 src/*.ts).
+Strings, identifiers and UI copy were not touched (the verifier masks comments
+and compares the remaining byte streams).

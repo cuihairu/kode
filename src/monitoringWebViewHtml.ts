@@ -3,7 +3,7 @@ import { randomNonce, toJsonForScript, webviewScriptCsp } from './webviewSecurit
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
 
-/** 监控面板 HTML 渲染半边(纯字符串,不触 vscode API;vscode 依赖项由控制器预计算后传入)。 */
+/** Monitoring panel HTML rendering half (pure strings, no vscode API; vscode-dependent values are precomputed by the controller and passed in). */
 
 export interface MonitoringHistorySeriesPoint {
   timestamp: string;
@@ -92,7 +92,7 @@ export interface MonitoringRenderOptions {
       </div>`
     });
 
-    // 运行时间的值在 label 中(既有口径 "10 分钟"),行结构保持 label+value
+    // The uptime value lives in the label (existing wording "10 minutes"); the row keeps the label+value shape
     const processRows = group('process', t.domainProcess, [
       row(t.rowComponentType, escapeHtml(metric.componentType)),
       row(t.rowStatus, escapeHtml(metric.status)),
@@ -155,7 +155,7 @@ export interface MonitoringRenderOptions {
   }
 
 /**
- * 生成 HTML
+ * Render the HTML
  */
 export function renderMonitoringWebview(options: MonitoringRenderOptions): string {
   const {

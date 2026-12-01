@@ -119,8 +119,8 @@ fn part_tooltip_of(property: &PropertyDefFace) -> String {
     details.join(" · ")
 }
 
-/// Assemble one anchor inlay: header section `def 属性(N)` (hover = read-only view explanation) + per-property sections
-/// `name: 注解` (Any falls back to the bare name), sections separated by ` · `. The annotation chain shares its source with hover/stub
+/// Assemble one anchor inlay: header section `def properties (N)` (hover = read-only view explanation) + per-property sections
+/// `name: annotation` (Any falls back to the bare name), sections separated by ` · `. The annotation chain shares its source with hover/stub
 /// -- this core carries TS resolveEntityAnnotationType's empty-workspace-root chain (built-in direct lookup +
 /// aliases by name); the registry-snapshot chain does not sink down (honest boundary batch 3). Zero root-level properties -> None
 /// (zero inlays on the anchor line).

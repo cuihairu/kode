@@ -1,17 +1,21 @@
 /**
- * 文件变化元信息 · 索引侧消费端(python 索引事件腿)。
+ * File-change metadata · index-side consumer (python index event leg).
  *
- * 热更审计腿在 src/hotReload.ts(auditLine 后逐文件补元信息行);本模块是
- * python 索引事件腿:合并器交付的事件 → 懒解析元信息 → 落既有 jumpLog 通道
- * (前缀 [kode-jump],索引维护日志今天就走这里,如「py 解析失败」)。
+ * The hot-reload audit leg lives in src/hotReload.ts (auditLine then one
+ * metadata line per file); this module is the python index event leg: events
+ * delivered by the merger → lazily parse the metadata → write to the existing
+ * jumpLog channel (prefix [kode-jump], where index maintenance logs already go
+ * today, e.g. "py parse failed").
  *
- * 口径:
- * - 沿用既有 kbengine.jumpLog 开关(默认关)——**关时零 IO**(连解析都不发起),
- *   不新增设置项、不进新的输出通道;
- * - 解析是懒异步的:不动老订阅者同步收单的口径,失败静默(不产生未处理拒绝);
- * - 行格式与热更审计共用 formatFileChangeMeta(一行看清 module/process/
- *   sha256/version)。
- * 本模块 import navigationLog(带 vscode),故与纯逻辑的 fileChangeMeta 分家。
+ * Rules:
+ * - Reuses the existing kbengine.jumpLog switch (default off) — **zero IO when
+ *   off** (not even a parse is started), no new setting, no new output channel;
+ * - Parsing is lazily asynchronous: the rule that old subscribers receive
+ *   synchronously is untouched, failures are silent (no unhandled rejections);
+ * - The line format shares formatFileChangeMeta with the hot-reload audit (one
+ *   line shows module/process/sha256/version).
+ * This module imports navigationLog (which pulls vscode), hence it is kept
+ * apart from the pure fileChangeMeta logic.
  */
 
 import { formatFileChangeMeta, type FileChangeMetaResolver } from './fileChangeMeta';
@@ -19,8 +23,9 @@ import { isJumpLogEnabled, jumpLog } from '../navigationLog';
 import type { SharedFileEvent } from './sharedFileEvents';
 
 /**
- * 记一条索引侧文件变更元信息行。jumpLog 关闭即返回(零 IO);解析失败静默
- * ——日志缺行好过把 watcher 回调链拖出未处理拒绝。
+ * Log one index-side file-change metadata line. Returns at once when jumpLog is
+ * off (zero IO); parse failures are silent — a missing log line beats dragging
+ * an unhandled rejection through the watcher callback chain.
  */
 export function logIndexFileChangeMeta(
   resolver: FileChangeMetaResolver,

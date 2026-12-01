@@ -884,7 +884,7 @@ fn scan_line_tags(line: &str, stack: &mut Vec<String>) {
             continue;
         }
         let Some(rel) = line[i + 1..].find('>') else {
-            break; // 未闭合尾标(含跨行标签):忽略
+            break; // Unclosed trailing label (including multi-line ones): ignored
         };
         let inner = &line[i + 1..i + 1 + rel];
         if let Some(name) = inner.strip_prefix('/') {

@@ -1,13 +1,17 @@
 import type * as vscode from 'vscode';
 
 /**
- * KODE-PERF-001 流敏感解析缓存键:按「文档实例身份 + 版本」成键。
+ * KODE-PERF-001 flow-sensitive parse cache key: keyed by "document instance
+ * identity + version".
  *
- * 为什么不用 uri|version:vscode 关闭后重开同名文档 version 会重置为 1
- * (内容可能已不同),uri|version 跨实例撞键会命中旧文档的解析产物 → 错解。
- * 测试替身同名文档(同 fileName)version 缺省 undefined,同样撞键。用
- * WeakMap 给每个 TextDocument 实例一个单调自增 id,跨实例永不撞;同实例
- * 编辑 version 递增 → 键随内容换 → 缓存正确失效。
+ * Why not uri|version: after vscode closes and reopens a document with the
+ * same name, version resets to 1 (the content may differ), so uri|version
+ * collides across instances and would hit the old document's parse result →
+ * wrong resolution. The test double's same-name documents (same fileName)
+ * default to version undefined and collide the same way. A WeakMap gives every
+ * TextDocument instance a monotonically increasing id that never collides
+ * across instances; editing the same instance increments version → the key
+ * changes with the content → the cache invalidates correctly.
  */
 const documentInstanceIds = new WeakMap<object, number>();
 let nextDocumentInstanceId = 1;

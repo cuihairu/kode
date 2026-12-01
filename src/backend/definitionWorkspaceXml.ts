@@ -27,8 +27,8 @@ export function parseCustomTypeProperties(
       return {
         name: property.name,
         typeName: getScalarChildValue(property, 'Type'),
-        // 属性面内联结构(ARRAY<of>X</of>)与类型条目顶层同一解析器:
-        // 直文本 typeName 只并文本节点(ARRAY),元素型只在结构树里
+        // Inline structure inside the attribute face (ARRAY<of>X</of>) goes through the same parser as top-level type entries:
+        // direct-text typeName only merges text nodes (ARRAY); element-shaped ones live only in the structure tree
         typeStructure: typeNode
           ? parseCustomTypeStructure(getInnerXml(typeNode))
           : undefined,

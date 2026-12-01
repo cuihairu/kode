@@ -15,7 +15,7 @@
 // (definitionWorkspace.getCustomTypeInfos): the synthetic entry is dropped
 // honestly rather than shadowing the declared type.
 //
-// def-side metadata贯通: the outer property's Flags / Persistent /
+// def-side metadata carried through: the outer property's Flags / Persistent /
 // Identifier children travel on the synthetic entry (CustomTypeInfo
 // extension) — previously only the DB descriptor face saw them.
 //

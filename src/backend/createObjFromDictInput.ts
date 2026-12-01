@@ -652,7 +652,7 @@ function inputKeyReadsOnLine(
   return findings;
 }
 
-/** finding → 诊断项(纯数据;extension 侧转 vscode.Diagnostic,与构造点同形状)。 */
+/** finding → diagnostic item (pure data; the extension side converts to vscode.Diagnostic, same shape as the construction site). */
 export function createObjFromDictInputFindingToItem(
   finding: CreateObjFromDictInputKeyFinding
 ): FixedDictConstructDiagnosticItem {

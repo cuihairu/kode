@@ -1,7 +1,9 @@
 /**
- * 双根角标装配:注册 provider + 监听(profile 切换/根设置变更即时重渲染)。
- * 无开关门(2026-11-24 用户需求定版:双根是事实标记,非装饰偏好,恒开;
- * FOLDER-COLOR-001 的「开关+Kode 主题族」双门不适用本面)。
+ * Dual-root badge wiring: register the provider + listen (profile switch /
+ * root setting changes re-render at once).
+ * No toggle gate (decided 2026-11-24 with the user: the dual root is a factual
+ * marker, not a decorative preference, so it is always on; the "toggle + Kode
+ * theme family" double gate of FOLDER-COLOR-001 does not apply here).
  */
 
 import * as vscode from 'vscode';

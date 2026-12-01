@@ -39,7 +39,7 @@ await new Promise((resolve, reject) => {
 });
 const pkg = JSON.parse(seen.get('extension/package.json') ?? 'null');
 assertRuntimeAssets(pkg, allEntries);
-// RUST-228 数组化配置块(8 带标题分组)后 properties 在每块内;兼容新旧两形态。
+// RUST-228 after the array-shaped config blocks (8 titled groups) properties live inside each block; both the old and the new shape are accepted.
 const pureTsConfigs = Array.isArray(pkg?.contributes?.configuration)
   ? pkg.contributes.configuration
   : [pkg?.contributes?.configuration].filter(Boolean);

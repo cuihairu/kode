@@ -17,7 +17,7 @@
 //!   "python file not found" diagnosis is the fallback, so it is not reported twice); one item per
 //!   missing method, with the message wording kept byte-faithful (half-width parentheses /
 //!   half-width comma / `——`, benchmarked against the TS build output's JSON.stringify), and the
-//!   related label `实现文件 <basename>` (taking the last segment over both \ and / separators).
+//!   related label for "implementation file" with `<basename>` (taking the last segment over both \ and / separators).
 //!
 //! symbolLength = TS `.length` semantics = **UTF-16 code units** (a surrogate pair counts 2), not
 //! bytes. The collection core does no probing: method existence is probed by the calling face from

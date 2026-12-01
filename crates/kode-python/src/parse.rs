@@ -134,7 +134,7 @@ mod tests {
     fn utf16_columns() {
         // One CJK character = one UTF-16 code unit (LSP column semantics).
         let ast = ParsedAst::new("x = '中'\n");
-        // The `x = '` before `中` totals 5 UTF-16 units -> column 5.
+        // The `x = '` before the Chinese character (U+4E2D) totals 5 UTF-16 units -> column 5.
         let src = ast.source.as_str();
         let offset = src.find('中').unwrap() as u32;
         let (_line, col) = ast.line_col(offset);

@@ -1,19 +1,27 @@
 /**
- * KFLOW 文本路径(FLOW-020,G2 泳道的文本消费面纯核)。
+ * KFLOW text path (FLOW-020, the pure core of the text consumption face on
+ * the G2 lane).
  *
- * 验收:图和文本消费同一模型——本核只读 FlowReviewSample(FLOW-014 生成
- * 核产物,HTML 面消费的同一对象),不重新解析、不新造证据;渲染(HTML 面)
- * 失败时文本面仍在:路径、未解析/未连接原因、分支候选全保留,可重试装配。
+ * Acceptance: graph and text consume the same model — this core only reads
+ * FlowReviewSample (produced by the FLOW-014 generation core, the very object
+ * the HTML face consumes), it does not re-parse or fabricate evidence; when
+ * rendering (HTML face) fails the text face still exists: paths, unresolved/
+ * unconnected reasons and branch candidates are all preserved, assembly can be
+ * retried.
  *
- * 口径:
- *   - 输出零脚本自包含文本(<pre> 文档),词汇红线 R1 同源:候选帧/走查
- *     轨迹/静态可能路径,无栈词汇;
- *   - 段落:走查序列(rows 帧行/链接行交错)→ 帧内本地调用(frameLocals)
- *     → 分支候选 → 未解析/未连接(walkLinks+frameLocals 全量)→ 证据
- *     索引(EV 编号可回查)→ 截断注记(truncated 如实);
- *   - 链接行携带 kind/方向/调用点/未解析码/未连接标记(与 HTML 面同一
- *     字段面,同一样本);
- *   - 零 vscode 依赖;面板层负责包 <pre> 后走同一 CSP/工具条渲染管线。
+ * Rules:
+ *   - Output is a zero-script self-contained text (<pre> document), the
+ *     vocabulary red line R1 applies alike: candidate frames / walkthrough
+ *     traces / static possible paths, no stack vocabulary;
+ *   - Paragraphs: walkthrough sequence (rows of frame lines / link lines
+ *     interleaved) → in-frame local calls (frameLocals)
+ *     → branch candidates → unresolved/unconnected (walkLinks+frameLocals in
+ *     full) → evidence index (EV numbers are traceable) → truncation note
+ *     (truncated, honestly);
+ *   - Link lines carry kind/direction/call site/unresolved code/unconnected
+ *     flag (the same field face as the HTML face, the same sample);
+ *   - Zero vscode dependency; the panel layer wraps it in <pre> and runs the
+ *     same CSP/toolbar rendering pipeline.
  */
 
 import type { FlowReviewLink, FlowReviewSample } from './flowReviewSample';
@@ -21,7 +29,7 @@ import type { FlowReviewLink, FlowReviewSample } from './flowReviewSample';
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** 链接行文本(与 HTML 面同一字段面:kind/方向/调用点/未解析/未连接) */
+/** Link line text (same field face as the HTML face: kind/direction/call site/unresolved/unconnected) */
 const linkLine = (link: FlowReviewLink): string => {
   const parts: string[] = [];
   parts.push(`${link.id} ${link.kind} ${link.fromLabel} → ${link.toLabel}`);
@@ -43,9 +51,9 @@ const linkLine = (link: FlowReviewLink): string => {
 };
 
 export interface FlowTextPath {
-  /** 纯文本(走查轨迹全文;零脚本) */
+  /** Plain text (the full walkthrough trace; zero scripts) */
   text: string;
-  /** <pre> 自包含文档(面板层经同一 CSP/工具条管线渲染) */
+  /** Self-contained <pre> document (rendered by the panel layer through the same CSP/toolbar pipeline) */
   html: string;
 }
 

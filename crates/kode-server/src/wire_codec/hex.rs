@@ -1,14 +1,14 @@
 // ---------------------------------------------------------------------------
-// hex 辅助(golden/RPC 边界用)
+// hex helpers (golden/RPC boundary use)
 // ---------------------------------------------------------------------------
 
 use super::errors::WireError;
 
 // ---------------------------------------------------------------------------
-// hex 辅助(golden/RPC 边界用)
+// hex helpers (golden/RPC boundary use)
 // ---------------------------------------------------------------------------
 
-/// 小写 hex(无分隔)。
+/// Lowercase hex (no separators).
 pub fn to_hex(bytes: &[u8]) -> String {
     let mut s = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -17,7 +17,7 @@ pub fn to_hex(bytes: &[u8]) -> String {
     s
 }
 
-/// 解析小写/大写 hex。
+/// Parse lowercase/uppercase hex.
 pub fn from_hex(s: &str) -> Result<Vec<u8>, WireError> {
     if !s.len().is_multiple_of(2) {
         return Err(WireError::InvalidHex(s.to_string()));

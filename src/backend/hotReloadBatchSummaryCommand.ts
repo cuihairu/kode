@@ -1,9 +1,12 @@
 /**
- * 多目标热更批次聚合的展示入口(IDE-REV-025,原 IDE-HOT-006):台账全量按
- * 目标归并成批次文案——一成一败=partial 点名失败目标与原因,每个目标逐文
- * 件明细都渲染,不以最后一个结果覆盖整批(归并遍历台账全部目标,与最近
- * 一次发到谁无关);无记录如实「无投递记录」;成功只到发出面口径,
- * sent-unverified 不冒充 applied。
+ * Display entry of the multi-target hot-reload batch aggregate (IDE-REV-025,
+ * formerly IDE-HOT-006): the whole ledger is merged by target into a batch
+ * text — one success and one failure = partial, naming the failed targets and
+ * reasons, every target's per-file detail is rendered, the whole batch is never
+ * overwritten by the last result (the merge walks every target in the ledger,
+ * regardless of who received the latest delivery); no records honestly reads
+ * "no delivery records"; success only goes as far as the sent face, sent-
+ * unverified never poses as applied.
  */
 
 import {
@@ -12,7 +15,7 @@ import {
 } from './hotReloadBatchSummary';
 import type { HotReloadTargetStateStore } from './hotReloadTargetState';
 
-/** 批次文案渲染:归并结论在前,每个目标(不论成败)的逐文件明细随后 */
+/** Batch text rendering: the merged verdict first, then every target's (success or not) per-file detail */
 export function renderHotReloadBatchSummary(store: HotReloadTargetStateStore): string {
   const summary = summarizeHotReloadBatch(store);
   const blocks = [batchHotReloadDetail(summary)];
@@ -23,13 +26,13 @@ export function renderHotReloadBatchSummary(store: HotReloadTargetStateStore): s
   return blocks.join('\n');
 }
 
-/** 展示面注入:落日志块 + 打开通道;测试用假体同形 */
+/** Display-side injection: log block + open channel; tests use a fake of the same shape */
 export interface HotReloadBatchSummaryView {
   logBlock(text: string): void;
   show(): void;
 }
 
-/** 命令体:渲染即展示,空台账也如实打开(无投递记录) */
+/** Command body: render and display; an empty ledger also opens honestly (no delivery records) */
 export function runHotReloadBatchSummaryCommand(
   store: HotReloadTargetStateStore,
   view: HotReloadBatchSummaryView

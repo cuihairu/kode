@@ -1,17 +1,23 @@
 /*
- * bundle:webview 构建脚本(esbuild API 版):
- * 打包 src/webview/defCallChainViewer.ts 为离线单文件 IIFE——不拆包、无 CDN、
- * 无运行时动态加载,离线包即时可用。
+ * bundle:webview build script (esbuild API flavour):
+ * bundles src/webview/defCallChainViewer.ts into a single offline IIFE — no
+ * code splitting, no CDN, no runtime dynamic loading; the offline package
+ * works as is.
  *
- * mermaid 用官方小体积发行版 @mermaid-js/tiny(≈全量一半):无 KaTeX/Mindmap/
- * Architecture/ELK/懒加载,flowchart 布局回落 dagre——正是调用链图需要的渲染面。
- * tiny 是纯 IIFE,按官方用法以普通 <script> 语义加载、赋值 globalThis.mermaid、
- * 无 default export;其内部顶层 var 依赖全局脚本作用域,不能被 esbuild 再包一层
- * IIFE(实测报 "Cannot read properties of undefined")。因此:
- *   1) esbuild 只直包入口(入口仅 import type mermaid 类型,不引 tiny);
- *   2) tiny 的 dist/mermaid.tiny.js 原样前置于打包产物,语义与官方
- *      "<script src=tiny><script src=app>" 完全一致,仍是单文件离线。
- * 266af5a 的自写 stub 裁剪插件路线已被官方 tiny 构建取代并移除。
+ * mermaid uses the official small dist @mermaid-js/tiny (about half the full
+ * build): no KaTeX/Mindmap/Architecture/ELK/lazy loading, flowchart layout
+ * falls back to dagre — exactly the rendering face the call-chain graph needs.
+ * tiny is a plain IIFE loaded with ordinary <script> semantics per the official
+ * usage, assigning globalThis.mermaid, with no default export; its top-level
+ * vars rely on the global script scope, so esbuild must not wrap it in another
+ * IIFE (observed: "Cannot read properties of undefined"). Hence:
+ *   1) esbuild bundles the entry only (the entry merely imports type mermaid,
+ *      it does not pull in tiny);
+ *   2) tiny's dist/mermaid.tiny.js is prepended as is to the bundle output,
+ *      semantically identical to the official
+ *      "<script src=tiny><script src=app>" pair, still a single offline file.
+ * The hand-written stub-trimming plugin route of 266af5a was replaced by the
+ * official tiny build and removed.
  */
 import { build } from 'esbuild';
 import { readFile, stat, unlink, writeFile } from 'node:fs/promises';
@@ -54,7 +60,7 @@ async function main() {
     metafile: true
   });
 
-  // tiny dist 原样前置(官方 <script> 语义;尾行以 ; 结束,补 \n 防粘连)
+  // tiny dist prepended as is (official <script> semantics; its last line ends with ;, add \n to avoid gluing)
   const tinyDist = require.resolve('@mermaid-js/tiny/dist/mermaid.tiny.js');
   const tinySource = await stat(tinyDist).then(() => readFile(tinyDist, 'utf8'));
   const entryBundle = await readFile(staged, 'utf8');

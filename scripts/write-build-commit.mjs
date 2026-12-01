@@ -1,6 +1,6 @@
-// IDE-MET-002:构建期把源码提交写进产物。npm compile 前置步骤:
+// IDE-MET-002: write the source commit into the artifact at build time. Runs before npm compile:
 //   node scripts/write-build-commit.mjs [--out out/buildCommit.json]
-// git rev-parse HEAD 失败(无 git 的打包环境)写 unknown,不阻断构建。
+// When `git rev-parse HEAD` fails (a packaging environment without git) write unknown; the build is not blocked.
 import { execSync } from 'child_process';
 import { mkdirSync, writeFileSync } from 'fs';
 import { dirname, resolve } from 'path';
@@ -17,7 +17,7 @@ try {
     .toString()
     .trim();
 } catch {
-  // 无 git 环境:如实写 unknown(运行时报告呈现 unknown,不猜)
+  // No git environment: honestly write unknown (the runtime report shows unknown, nothing is guessed)
 }
 
 mkdirSync(dirname(outPath), { recursive: true });

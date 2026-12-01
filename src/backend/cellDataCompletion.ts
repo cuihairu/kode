@@ -191,15 +191,17 @@ const isKind = (value: unknown): value is CellDataKeyEntry['kind'] =>
   value === 'defField' || value === 'builtin' || value === 'componentSlot';
 
 /**
- * wire kind 形状:Rust CellDataKeyKind 带 `#[serde(tag = "kind")]`,线上是
- * 内嵌标签对象 `{"kind":"defField"}`,不是平面串(2026-11-12 真机全链验收
- * 实锤:平面串形状校验恒拒 → fetchCellDataKeys 真机恒 null → 键宇宙五面
- * 全哑;unit mock 用了 TS 侧平面串形状,掩盖了这一契约漂移)。
+ * Wire kind shape: the Rust CellDataKeyKind carries `#[serde(tag = "kind")]`,
+ * so on the wire it is an internally tagged object `{"kind":"defField"}`, not
+ * a flat string (confirmed by the 2026-11-12 live full-chain acceptance: the
+ * flat-string shape check always rejected → fetchCellDataKeys always null live
+ * → all five key-universe faces silent; the unit mock had used the TS-side
+ * flat-string shape and hid this contract drift).
  */
 const isWireKind = (value: unknown): value is { kind: CellDataKeyEntry['kind'] } =>
   typeof value === 'object' && value !== null && isKind((value as Record<string, unknown>).kind);
 
-/** 单条键形状校验(缺省字段宽容,核心面在才收;畸形 → false)。 */
+/** Shape check of one key (lenient on missing fields, accepted when the core face is present; malformed → false). */
 function isWireKeyEntry(value: unknown): value is { [K in keyof CellDataKeyEntry]: K extends 'kind' ? { kind: CellDataKeyEntry['kind'] } : CellDataKeyEntry[K] } {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -212,10 +214,12 @@ function isWireKeyEntry(value: unknown): value is { [K in keyof CellDataKeyEntry
 }
 
 /**
- * Rust 键宇宙查询:整面形状校验(畸形 → null 整面作废,不部分采用);
- * 无 gate / 调用失败 / 实体缺(defs 空) → null 或空集,调用方不补全。
- * wire kind 内嵌标签对象在此解包为 TS 平面串,下游(entry.kind==='builtin'
- * 等)不受 wire 形状影响。
+ * Rust key-universe query: whole-face shape check (malformed → the whole face
+ * is discarded as null, never partially adopted); no gate / call failed /
+ * entity missing (defs empty) → null or an empty set, the caller does not
+ * fill in. The internally tagged wire kind object is unwrapped here into the
+ * TS flat string, so downstream consumers (entry.kind==='builtin' etc.) are
+ * not affected by the wire shape.
  */
 export async function fetchCellDataKeys(
   entity: string,

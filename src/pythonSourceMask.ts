@@ -1,15 +1,18 @@
 /**
- * Python 源码「非代码面」掩码:注释尾与字符串字面量内容(含三引号、转义、
- * r/b/f 前缀)整体替换为空格,保留换行与行宽。供逐行扫描型分析器
- * (engineSpiCodeLens 作用域识别、configDataMutation 写点扫描)统一使用——
- * 字符串/注释里的 `def onInit` / `ITEMS[1]=2` 形态不再误认,多行字符串内的
- * 低缩进行也不再干扰缩进栈。
+ * Python source "non-code face" mask: comment tails and string literal
+ * contents (triple quotes, escapes, r/b/f prefixes included) are replaced with
+ * spaces as a whole, keeping line breaks and line widths. For line-oriented
+ * scanning analyzers (engineSpiCodeLens scope recognition, configDataMutation
+ * write-site scan) to share — `def onInit` / `ITEMS[1]=2` shapes inside strings/
+ * comments are no longer misrecognized, and low-indentation lines inside
+ * multi-line strings no longer disturb the indentation stack.
  *
- * 边界:按字符状态机掩码,不解析表达式;行尾 `\` 续行不合并(逐行扫描器的
- * 既有边界,文档化)。
+ * Boundary: a per-character state machine masks, it does not parse
+ * expressions; a trailing `\` line continuation is not merged (an existing
+ * boundary of line-oriented scanners, documented).
  */
 
-/** 把注释尾与字符串字面量(含三引号/f 前缀)整体替换为空格,保留换行 */
+/** Replace comment tails and string literals (triple quotes / f prefix included) with spaces as a whole, keeping line breaks */
 export function maskPythonNonCode(source: string): string {
   const out = source.split('');
   let i = 0;
@@ -37,7 +40,7 @@ export function maskPythonNonCode(source: string): string {
   return out.join('');
 }
 
-/** 掩码从 startIdx 起的字符串字面量,返回字面量结束下标(越过闭引号) */
+/** Mask the string literal starting at startIdx; returns the index just past the literal (beyond the closing quote) */
 function consumeMaskedString(
   source: string,
   out: string[],

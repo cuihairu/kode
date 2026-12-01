@@ -10,16 +10,17 @@ import type {
 export interface GeneratedSourceLocation {
   origin: string;
   line: number;
-  /** 来源文件族:types.xml 自定义类型声明,或 .def 实体声明(RUST-160 判别面) */
+  /** Source file family: a types.xml custom type declaration, or a .def entity declaration (RUST-160 discriminator face) */
   sourceKind: 'types.xml' | 'def';
-  /** 实体面命中时携带属性名(供 lens 按逐属性 defFile 解析跳转目标) */
+  /** Carries the property name on an entity-face hit (so the lens can resolve the jump target per-property via defFile) */
   propertyName?: string;
 }
 
 /**
- * KR-AUD-78:按生成文档真实行映射来源——python 侧行映射来自
- * buildPythonTypeStubLineMap(渲染期记录),不再硬编码 line 0/2,
- * 多条目同名键覆盖问题随之消除。
+ * KR-AUD-78: map the source by the real lines of the generated document — the
+ * python-side line map comes from buildPythonTypeStubLineMap (recorded at
+ * render time), no more hard-coded line 0/2, and the same-name key overwrite
+ * problem disappears with it.
  */
 export function resolvePythonTypeStubSource(
   entries: readonly PythonTypeStubEntry[],

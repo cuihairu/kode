@@ -256,7 +256,7 @@ export const defaultDebugpyInstallRunner: DebugpyInstallRunner = (interpreterPat
     try {
       const child = spawnProcess(interpreterPath, ['-m', 'pip', ...pipArgs], {
         windowsHide: true,
-        // POSIX 下设进程组长:超时组杀(负 pid 信号)防 pip 派生的孙进程残留
+        // POSIX: become the process group leader so the timeout group-kill (negative pid signal) also clears grandchildren spawned by pip
         detached: process.platform !== 'win32'
       });
       let output = '';
@@ -270,7 +270,7 @@ export const defaultDebugpyInstallRunner: DebugpyInstallRunner = (interpreterPat
         resolve(result);
       };
       const timer = setTimeout(() => {
-        // 与 ProcessManager.killProcessTree 同口径:组杀,不留孙进程孤儿
+        // Same rule as ProcessManager.killProcessTree: kill the group, leave no orphaned grandchildren
         void killProcessTree(child.pid ?? 0, 'SIGKILL', child);
         finish({ ok: false, detail: `pip 安装超时(>${INSTALL_TIMEOUT_MS}ms)` });
       }, INSTALL_TIMEOUT_MS);

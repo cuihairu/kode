@@ -307,7 +307,7 @@ export function computeSpaceNavFindings(text: string): SpaceNavFinding[] {
   // -- 3) params dict quoted keys (not int literals) --
   const mappingCallRe = /\baddSpaceGeometryMapping\s*\(/g;
   while ((match = mappingCallRe.exec(text)) !== null) {
-    if (!inCode(match.index)) continue; // 调用在注释/字符串里 → 不报
+    if (!inCode(match.index)) continue; // Call sits inside a comment/string → not reported
     const callOpen = match.index + match[0].length - 1;
     const span = findParamsDictSpan(text, callOpen);
     if (!span) {

@@ -1,18 +1,23 @@
 /**
- * webview 安全基建共享件(XSS/CSP 统一入口,KR-AUD-38/43/49/50/53):
- * - randomNonce:每次整页渲染一个脚本 nonce,配 CSP `script-src 'nonce-...'`
- *   让内联 <script> 只认本次渲染,页面其余注入的脚本一律不执行;
- * - toJsonForScript:内联 <script> 里直插 JSON 的唯一合法方式——必须吃掉
- *   `<`,否则数据里出现 `</script>` 会提前断开脚本上下文,后面的数据
- *   直接按 HTML 解析(监控面板的指标/历史序列都来自引擎 watcher,不可信);
- * - webviewScriptCsp:最小 CSP——`default-src 'none'` 断掉一切外联/外帧/
- *   连接通道,样式允许内联(各面板大量用 style 属性与 <style> 块),脚本
- *   只认 nonce + 扩展自带本地资源的源(离线打包的 mermaid/chart.js 走
- *   cspSource,不再引 CDN);图片源默认不开,需要时(data:/blob: 导出图)
- *   经 extraImgSources 显式开洞;
- * - webviewAssetUri:扩展 media/ 下离线打包资源的 webview URI,与 CSP 的
- *   cspSource 同源;无 webview/extensionUri(纯逻辑测试)回落相对路径,
- *   口径与 defCallChainProvider 的 scriptUri 一致。
+ * webview security building blocks, shared (XSS/CSP single entry point, KR-AUD-38/43/49/50/53):
+ * - randomNonce: one script nonce per full-page render, paired with CSP
+ *   `script-src 'nonce-...'` so inline <script> is honoured only for this
+ *   render; every other injected script on the page never runs;
+ * - toJsonForScript: the only legal way to inline JSON into a <script> — it
+ *   must swallow `<`, otherwise a `</script>` inside the data ends the script
+ *   context early and the rest of the data is parsed as HTML (the monitoring
+ *   panel's metrics/history series come from the engine watcher, untrusted);
+ * - webviewScriptCsp: minimal CSP — `default-src 'none'` cuts every external
+ *   link/frame/connection channel, inline styles are allowed (the panels use
+ *   style attributes and <style> blocks heavily), scripts accept only the
+ *   nonce + the extension's own local resource origin (the offline-bundled
+ *   mermaid/chart.js go through cspSource, no CDN any more); image sources
+ *   are off by default and opened explicitly via extraImgSources when needed
+ *   (data:/blob: export images);
+ * - webviewAssetUri: webview URI of the offline-bundled resources under the
+ *   extension's media/, same origin as the CSP cspSource; without webview/
+ *   extensionUri (pure-logic tests) it falls back to a relative path, same
+ *   rule as scriptUri in defCallChainProvider.
  */
 import * as vscode from 'vscode';
 
@@ -42,7 +47,7 @@ export function webviewScriptCsp(
   return `default-src 'none'; ${img}style-src 'unsafe-inline'; script-src ${sources};`;
 }
 
-/** 扩展自带媒体资源(离线打包)的 webview URI */
+/** webview URI of the extension's own media resources (offline bundle) */
 export function webviewAssetUri(
   webview: Pick<vscode.Webview, 'asWebviewUri'> | undefined,
   extensionUri: vscode.Uri | undefined,
