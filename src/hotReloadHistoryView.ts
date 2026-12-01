@@ -54,6 +54,7 @@ import { classifyHotReloadErrorReason, formatHotReloadErrorReason, HOT_RELOAD_ER
 import type { SavePipelineQueueSnapshot } from './backend/hotReloadSavePipeline';
 import { l10nText } from './nlsRuntime';
 import { htmlLang, resolvePanelLocale, strings, type WebviewStrings } from './webviewStrings';
+import { randomNonce, toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 
 /** workspaceState 持久化键(HR-MOD-014;宿主适配面用) */
 export const HOT_RELOAD_HISTORY_STATE_KEY = 'kbengine.hotReload.history';
@@ -202,9 +203,14 @@ export function renderHistoryPanelHtml(input: {
   lang: string;
 }): string {
   const t = input.t;
+  // One nonce per render: the CSP below only admits this render's inline script
+  // (error summaries come from engine receipts, i.e. untrusted text).
+  const nonce = randomNonce();
   const statusLabel = (status: HotReloadHistoryStatus): string =>
     status === 'applied' ? t.statusApplied : status === 'failed' ? t.statusFailed : t.statusSentUnverified;
   // 行渲染(纯;非虚拟与虚拟初始窗口共用,webview JS 有镜像公式,两处同构)
+  // 键盘 Enter/空格定位走 body 级委托监听(脚本内),不落内联 onkeydown
+  // (内联事件属性被 nonce CSP 拦截,且属性内 JS 字符串转义易碎)。
   const renderRow = (entry: HotReloadHistoryEntry): string => {
     const moduleCell =
       entry.requestModule !== entry.fullModule && entry.fullModule.length > 0
@@ -214,7 +220,7 @@ export function renderHistoryPanelHtml(input: {
     const hashCell = entry.hash
       ? `<code title="${esc(entry.hash)}">${esc(entry.hash.slice(0, 12))}…</code>`
       : '';
-    return `      <tr data-file="${esc(entry.fileUri)}" tabindex="0" aria-label="${esc(t.locateFilePrefix + path.basename(entry.fileUri))}" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openRow(this); }" title="${esc(t.rowTitle)}">
+    return `      <tr data-file="${esc(entry.fileUri)}" tabindex="0" aria-label="${esc(t.locateFilePrefix + path.basename(entry.fileUri))}" title="${esc(t.rowTitle)}">
         <td class="module">${moduleCell}</td>
         <td><code title="${esc(entry.fileUri)}">${esc(path.basename(entry.fileUri))}</code></td>
         <td>${esc(entry.rootId && entry.rootId.length > 0 ? entry.rootId : t.defaultRoot)}</td>
@@ -253,9 +259,10 @@ export function renderHistoryPanelHtml(input: {
     useVirtual && virtualWindow
       ? input.rows.slice(virtualWindow.startIndex, virtualWindow.endIndex).map(renderRow).join('\n')
       : input.rows.map(renderRow).join('\n');
-  // 虚拟模式:内嵌 DATA(全量行,滚动时 JS 窗口化)给 webview
+  // 虚拟模式:内嵌 DATA(全量行,滚动时 JS 窗口化)给 webview——行字段含
+  // 引擎回执原文,经 toJsonForScript 吃掉 `<`,串内 `</script>` 断不开脚本上下文
   const virtualData = useVirtual
-    ? JSON.stringify(input.rows)
+    ? toJsonForScript(input.rows)
     : null;
   // RUST-384 批B:表头与空表注记文案(虚拟/非虚拟两分支共用,防重复散串)
   const headerCells =
@@ -266,7 +273,7 @@ export function renderHistoryPanelHtml(input: {
   const noMatchRow = `      <tr><td colspan="11">${esc(t.noMatchRows)}</td></tr>`;
   return `<!DOCTYPE html>
 <html lang="${input.lang}">
-<head><meta charset="UTF-8"><style>
+<head><meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="${webviewScriptCsp(nonce)}"><style>
   /* RUST-384 批C 主题:面板色全走 --vscode-* 语义令牌(跟随用户配色);补
      editor-background 底与 :focus-visible 焦点环,不引固定 Dark+ 调色板。 */
   body { font-family: var(--vscode-font-family); color: var(--vscode-foreground); background: var(--vscode-editor-background); padding: 12px; }
@@ -356,11 +363,11 @@ ${body || noMatchRow}
   </table>`
 }
   ${input.hasMore ? `<div class="more"><button type="button" id="more">${esc(t.loadMore(input.pageSize))}</button></div>` : ''}
-  <script>
+  <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
     const openRow = (tr) => vscode.postMessage({ type: 'openFile', file: tr.getAttribute('data-file') });
     window.addEventListener('message', event => {
-      if (event.data?.type === 'queueChanged') {
+      if (event.data?.type === 'queueChanged' && typeof event.data.rows === 'string') {
         document.getElementById('queue-rows').innerHTML = event.data.rows;
       }
     });
@@ -395,25 +402,31 @@ ${body || noMatchRow}
     if (more) { more.addEventListener('click', () => vscode.postMessage({ type: 'loadMore' })); }
     // RUST-381 失败点击定位文件:行级委托(虚拟滚动行随窗口重渲,委托挂
     // body 不随行重建丢监听)——命中 data-file 行即回传 host 打开文件。
-    // RUST-384 a11y:鼠标与键盘(Enter/空格行内处理)同走 openRow 单点。
+    // RUST-384 a11y:鼠标与键盘(Enter/空格,body 级委托)同走 openRow 单点。
     document.body.addEventListener('click', e => {
       const target = e.target;
       const tr = target && target.closest ? target.closest('tr[data-file]') : null;
       if (tr) { openRow(tr); }
     });
+    document.body.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') { return; }
+      const target = e.target;
+      const tr = target && target.closest ? target.closest('tr[data-file]') : null;
+      if (tr) { e.preventDefault(); openRow(tr); }
+    });
 ${
   useVirtual
     ? `    // 虚拟滚动(HR-UI-007):滚动时只重渲窗口行(JS 镜像 computeVirtualScrollWindow);
     // 不走 postMessage 全量重渲,滚动位置不重置;滚动条按内容总高。
-    // RUST-384 批B:状态/前缀/定位文案经 JSON.stringify 注入(JS 镜像同构)。
-    const STATUS_APPLIED = ${JSON.stringify(t.statusApplied)};
-    const STATUS_FAILED = ${JSON.stringify(t.statusFailed)};
-    const STATUS_SENT = ${JSON.stringify(t.statusSentUnverified)};
-    const SENT_PREFIX = ${JSON.stringify(t.sentModulePrefix)};
-    const LOCATE_PREFIX = ${JSON.stringify(t.locateFilePrefix)};
-    const ROW_TITLE = ${JSON.stringify(t.rowTitle)};
-    const DEFAULT_TARGET = ${JSON.stringify(t.defaultTarget)};
-    const DEFAULT_ROOT = ${JSON.stringify(t.defaultRoot)};
+    // RUST-384 批B:状态/前缀/定位文案经 toJsonForScript 注入(JS 镜像同构)。
+    const STATUS_APPLIED = ${toJsonForScript(t.statusApplied)};
+    const STATUS_FAILED = ${toJsonForScript(t.statusFailed)};
+    const STATUS_SENT = ${toJsonForScript(t.statusSentUnverified)};
+    const SENT_PREFIX = ${toJsonForScript(t.sentModulePrefix)};
+    const LOCATE_PREFIX = ${toJsonForScript(t.locateFilePrefix)};
+    const ROW_TITLE = ${toJsonForScript(t.rowTitle)};
+    const DEFAULT_TARGET = ${toJsonForScript(t.defaultTarget)};
+    const DEFAULT_ROOT = ${toJsonForScript(t.defaultRoot)};
     const DATA = ${virtualData};
     const ROW_H = ${virtualize.rowHeightPx};
     const OVERSCAN = ${virtualize.overscanRows};
@@ -432,10 +445,9 @@ ${
         ? '<code title="' + escJs(entry.hash) + '">' + escJs(entry.hash.slice(0, 12)) + '…</code>'
         : '';
       const rowLabel = escJs(LOCATE_PREFIX) + escJs(entry.fileUri.split('/').pop());
-      // Inline handler quotes: use &quot; (decoded by the HTML attribute parser)
-      // — raw 'Enter' inside this single-quoted JS string is a SyntaxError that
-      // kills the whole panel script.
-      return '<tr data-file="' + escJs(entry.fileUri) + '" tabindex="0" aria-label="' + rowLabel + '" onkeydown="if (event.key === &quot;Enter&quot; || event.key === &quot; &quot;) { event.preventDefault(); openRow(this); }" title="' + escJs(ROW_TITLE) + '">' +
+      // Keyboard Enter/Space is handled by the body-level delegated listener
+      // (inline handler attributes are blocked by the nonce CSP).
+      return '<tr data-file="' + escJs(entry.fileUri) + '" tabindex="0" aria-label="' + rowLabel + '" title="' + escJs(ROW_TITLE) + '">' +
         '<td class="module">' + moduleCell + '</td>' +
         '<td><code title="' + escJs(entry.fileUri) + '">' + escJs(fileName) + '</code></td>' +
         '<td>' + escJs(entry.rootId && entry.rootId.length > 0 ? entry.rootId : DEFAULT_ROOT) + '</td>' +

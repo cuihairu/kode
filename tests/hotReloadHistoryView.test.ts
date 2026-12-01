@@ -825,6 +825,23 @@ describe('renderHistoryPanelHtml 虚拟滚动(HR-UI-007 上千记录渲染面)',
     expect(html).toContain('renderWindow');
   });
 
+  it('虚拟模式内嵌 DATA 经 \\u003c 转义:行字段含 </script> 断不开脚本上下文', () => {
+    const rows = makeRows(205);
+    rows[3] = {
+      ...rows[3],
+      fullModule: 'm.</script><img src=x onerror=alert(1)>',
+      errorSummary: '</script><script>alert(2)</script>'
+    };
+    const html = render(rows);
+    expect(html).toContain('id="vlist"');
+    expect(html).toMatch(/<script nonce="[0-9a-f]{32}">/);
+    // Exactly one </script> (the panel's own); DATA carries the receipt text escaped.
+    expect((html.match(/<\/script>/g) || []).length).toBe(1);
+    expect(html).toContain('\\u003c/script\\u003e\\u003cimg src=x onerror=alert(1)\\u003e');
+    expect(html).not.toContain('<script>alert(2)</script>');
+    expect(html).not.toContain('onkeydown=');
+  });
+
   it('行数未超阈值或未给 virtualize:走既有分页路径,无 vlist', () => {
     const small = render(makeRows(150));
     expect(small).not.toContain('id="vlist"');
@@ -850,7 +867,8 @@ describe('renderHistoryPanelHtml 虚拟滚动(HR-UI-007 上千记录渲染面)',
 
   it('RUST-414 回归:生成脚本两态皆可编译(行模板内联引号不得截断单引号 JS 串)', () => {
     const parseScript = (html: string): void => {
-      const match = html.match(/<script>([\s\S]*?)<\/script>/);
+      // The panel script carries the per-render nonce attribute (CSP).
+      const match = html.match(/<script nonce="[0-9a-f]{32}">([\s\S]*?)<\/script>/);
       expect(match).not.toBeNull();
       // Compile-only check: new Function throws SyntaxError when the generated
       // script is unparseable (raw 'Enter' once terminated the single-quoted
@@ -1244,15 +1262,34 @@ describe('RUST-384 历史面板无障碍面', () => {
     expect(lastPanel().webview.html).toContain('<div class="header" role="status" aria-live="polite">');
   });
 
-  it('行可键盘聚焦+aria-label+回车/空格定位(与鼠标点击同走 openRow)', () => {
+  it('行可键盘聚焦+aria-label+回车/空格定位(body 级委托监听,与鼠标点击同走 openRow)', () => {
     const feed = setupHotReloadHistoryView(contextOf(), { core: new HotReloadHistoryCore(), resolveNames: resolver });
     feed.handle(recordOf({ file: FILE_A }));
     void vscode.commands.executeCommand(HOT_RELOAD_HISTORY_PANEL_COMMAND);
     const html = lastPanel().webview.html;
     expect(html).toContain('tabindex="0"');
     expect(html).toContain('aria-label="定位文件 FightAI.py"');
-    expect(html).toContain("onkeydown=");
-    expect(html).toContain("openRow(this)");
+    // No inline handler attribute (blocked by the nonce CSP); the delegated
+    // keydown listener on body routes Enter/Space to the same openRow.
+    expect(html).not.toContain('onkeydown=');
+    expect(html).toContain("document.body.addEventListener('keydown'");
+    expect(html).toContain("if (e.key !== 'Enter' && e.key !== ' ') { return; }");
     expect(html).toContain('const openRow = (tr) =>');
+  });
+
+  it('面板带 nonce CSP,引擎回执原文(错误摘要/模块名)断不开脚本上下文也不产标签', () => {
+    const feed = setupHotReloadHistoryView(contextOf(), { core: new HotReloadHistoryCore(), resolveNames: resolver });
+    feed.handle(recordOf({ file: FILE_A, outcome: 'failed', detail: '</script><img src=x onerror=alert(1)>' }));
+    void vscode.commands.executeCommand(HOT_RELOAD_HISTORY_PANEL_COMMAND);
+    const html = lastPanel().webview.html;
+    // Minimal CSP: scripts only through this render's nonce, no unsafe-inline for scripts.
+    expect(html).toContain("default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-");
+    expect(html).toMatch(/script-src 'nonce-[0-9a-f]{32}';/);
+    expect(html).not.toMatch(/script-src[^;]*unsafe-inline/);
+    expect(html).toMatch(/<script nonce="[0-9a-f]{32}">/);
+    // Exactly one </script> (the panel's own): the receipt text cannot close the context.
+    expect((html.match(/<\/script>/g) || []).length).toBe(1);
+    expect(html).not.toContain('<img src=x onerror=alert(1)>');
+    expect(html).toContain('&lt;/script&gt;&lt;img src=x onerror=alert(1)&gt;');
   });
 });
