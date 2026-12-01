@@ -33,10 +33,10 @@ const cleanInput = (overrides: Partial<ConfigContractWorkspaceInput> = {}): Conf
       debug: {
         defaultTelnetHost: '127.0.0.1',
         components: {
-          loginapp: { telnetHost: '127.0.0.1', telnetPort: 31000, telnetPassword: 'HxQYjC9+WyeiRNYH' },
-          dbmgr: { telnetHost: '127.0.0.1', telnetPort: 32000, telnetPassword: 'HxQYjC9+WyeiRNYH' },
-          baseapp: { telnetHost: '127.0.0.1', telnetPort: 40000, telnetPassword: 'HxQYjC9+WyeiRNYH' },
-          cellapp: { telnetHost: '127.0.0.1', telnetPort: 50000, telnetPassword: 'HxQYjC9+WyeiRNYH' }
+          loginapp: { telnetHost: '127.0.0.1', telnetPort: 31000, telnetPassword: 'fixture-telnet-password' },
+          dbmgr: { telnetHost: '127.0.0.1', telnetPort: 32000, telnetPassword: 'fixture-telnet-password' },
+          baseapp: { telnetHost: '127.0.0.1', telnetPort: 40000, telnetPassword: 'fixture-telnet-password' },
+          cellapp: { telnetHost: '127.0.0.1', telnetPort: 50000, telnetPassword: 'fixture-telnet-password' }
         }
       }
     })
@@ -220,15 +220,15 @@ describe('配置契约检查:文档声明与 debug.json 实值冲突', () => {
     expect(findings[0].file).toBe('CLAUDE.md');
     expect(findings[0].line).toBe(1); // 0 起,锚定声明行
     expect(findings[0].message).toContain('pwd123456');
-    expect(findings[0].message).toContain('HxQYjC9+WyeiRNYH');
+    expect(findings[0].message).toContain('fixture-telnet-password');
   });
 
   it('文档密码与实值一致不报;telnetPassword 形态(带 <>/反引号)同口径', () => {
     expect(computeConfigContractFindings(cleanInput({
-      docs: [{ name: 'CLAUDE.md', text: '- telnet password: HxQYjC9+WyeiRNYH\n' }]
+      docs: [{ name: 'CLAUDE.md', text: '- telnet password: fixture-telnet-password\n' }]
     }))).toHaveLength(0);
     expect(computeConfigContractFindings(cleanInput({
-      docs: [{ name: 'CLAUDE.md', text: '- telnet 密码 `<password> HxQYjC9+WyeiRNYH </password>`\n' }]
+      docs: [{ name: 'CLAUDE.md', text: '- telnet 密码 `<password> fixture-telnet-password </password>`\n' }]
     }))).toHaveLength(0);
   });
 
@@ -330,7 +330,7 @@ describe('批 36:debug.json 容错臂', () => {
           debug: {
             components: {
               loginapp: 'not-an-object',
-              baseapp: { telnetHost: '127.0.0.1', telnetPort: 40000, telnetPassword: 'HxQYjC9+WyeiRNYH' }
+              baseapp: { telnetHost: '127.0.0.1', telnetPort: 40000, telnetPassword: 'fixture-telnet-password' }
             }
           }
         })

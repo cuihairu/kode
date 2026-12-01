@@ -11,7 +11,7 @@
 | 1 | 工作区 `python.analysis.extraPaths` 配错：`../../kbe/typings` 应为 `../kbe/typings`（KBEngine 标准布局 assets 与 `kbe/` 同级，一层上跳即可） | 配置层 |
 | 2 | `.gitignore` 缺 `.kbengine/`（stubs、debug.json 等托管产物有误提交风险） | 配置层 |
 | 3 | `.kbengine/debug.json` 的 `debug.components` 为空，loginapp(31000)/dbmgr(32000)/baseapp(40000)/cellapp(50000) 四组件 telnet 段全被注释 → Start Debugging 无预设目标 | 配置层 |
-| 4 | telnet 密码实值 `HxQYjC9+WyeiRNYH`（项目覆盖了引擎默认 `pwd123456`），项目 CLAUDE.md 里写的是 `pwd123456` → 文档与配置冲突 | 配置层 |
+| 4 | telnet 密码实值已被项目覆盖（非引擎默认 `pwd123456`；实值不记录在本文），项目 CLAUDE.md 里写的是 `pwd123456` → 文档与配置冲突 | 配置层 |
 | 5 | 引擎常量陷阱：`NETWORK_MESSAGE_LENGTH_SIZE=2`（uint16）、`MessageLength` 上限 65535、≥65535 走 `MessageLength1`（uint32）扩展头、`ENCRYPTION_WASTAGE_SIZE` 拼写就是 `ENCRYPTTION`（少一个 P，按 `ENCRYPTION` grep 会漏）、`PACKET_MAX_SIZE_TCP=1460` | 引擎事实 |
 | 6 | 协议表是握手期下发而非静态配置（`loginapp.cpp:1469` / `baseapp.cpp:4891` `onImportClientMessages`） | 引擎事实 |
 
@@ -37,7 +37,7 @@
 
 ### 1.4 CLAUDE.md 文档声明与配置实值冲突（事实 4）
 
-- **问题**：项目 CLAUDE.md 声明 telnet 密码 `pwd123456`（引擎默认），实值已被项目覆盖为 `HxQYjC9+WyeiRNYH`。按文档走 telnet 全部认证失败；更糟的是这类冲突会传染给一切照抄文档的自动化（AI 会话、CI 脚本）。
+- **问题**：项目 CLAUDE.md 声明 telnet 密码 `pwd123456`（引擎默认），实值已被项目覆盖为项目自定义口令（实值不记录在本文）。按文档走 telnet 全部认证失败；更糟的是这类冲突会传染给一切照抄文档的自动化（AI 会话、CI 脚本）。
 - **kode 现状**：kode 完全不读 CLAUDE.md/README，文档声明与 debug.json 实值之间没有任何对账面。`src/telnetWebView.ts` 展示层已如实区分「未配置」与「配置了」（KR-AUD-41），但范围止于展示。
 - **建议**：诊断规则对文档（CLAUDE.md/README）中声明式出现的密码/端口与 debug.json 实值做冲突对账，不一致报 Warning（文档行 + 配置文件两侧都点名）。kode 自身文档已遵守「不内置 pwd123456」纪律（telnetWebView 示例文本仍出现 `pwd123456` 仅作引擎默认值的格式示例，与实值无关）。
 
