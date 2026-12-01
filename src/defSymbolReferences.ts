@@ -23,7 +23,7 @@ import { readFileSyncUtf8Recorded } from './backend/fileReadMetrics';
 import {
   DefDocument,
   DefElementNode,
-  parseDefDocument,
+  tryParseDefDocument,
   getLineNumberAt,
   findTextNodeAtOffset,
   findDeepestElementAtOffset
@@ -72,8 +72,8 @@ export function resolveDefSymbolReferenceTarget(
   content: string,
   offset: number
 ): DefSymbolReferenceTarget | null {
-  const document = parseDefDocument(content);
-  if (!document.root) {
+  const document = tryParseDefDocument(content);
+  if (!document?.root) {
     return null;
   }
   const textNode = findTextNodeAtOffset(document.root, offset);
@@ -171,8 +171,8 @@ function scanDefTagValueSites(
   target: string,
   onlyDirectInterfacesChild = false
 ): TypesXmlRefSite[] {
-  const document = parseDefDocument(content);
-  if (!document.root) {
+  const document = tryParseDefDocument(content);
+  if (!document?.root) {
     return [];
   }
   const sites: TypesXmlRefSite[] = [];

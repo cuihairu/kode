@@ -10,7 +10,8 @@ import {
   getDirectChildElements,
   getDirectChildElementsByName,
   getLineNumberAt,
-  parseDefDocument
+  parseDefDocument,
+  tryParseDefDocument
 } from './defParser';
 import { findEntityDefsRootFromFile, parseDefFileSemantics } from './defRenamer';
 import { getKodeCoreShadowGate } from './kodeCoreShadowFaces';
@@ -669,12 +670,12 @@ export function analyzeDefDocument(
   text: string,
   inheritedNames: InheritedNames = new Map()
 ): DefAnalysisFinding[] {
-  const document = parseDefDocument(text);
+  const document = tryParseDefDocument(text);
   const findings: DefAnalysisFinding[] = [];
-  const root = document.root;
-  if (!root) {
+  if (!document?.root) {
     return findings;
   }
+  const root = document.root;
 
   const propertyNames = new Set<string>();
   const propertiesSection = getDirectChildElement(root, 'Properties');

@@ -35,7 +35,7 @@
  * execution orchestration belongs to the hotReload pipeline caller.
  */
 
-import { parseDefDocument, type DefElementNode } from './defParser';
+import { tryParseDefDocument, type DefElementNode } from './defParser';
 
 export interface CustomTypeDecl {
   name: string;
@@ -135,8 +135,8 @@ const collectTypeTokens = (element: DefElementNode, into: Set<string>): void => 
  * entry/or_insert).
  */
 export function parseCustomTypes(typesXml: string): Map<string, CustomTypeDecl> {
-  const document = parseDefDocument(typesXml);
-  const root = document.root;
+  const document = tryParseDefDocument(typesXml);
+  const root = document?.root ?? null;
   const table = new Map<string, CustomTypeDecl>();
   if (!root) {
     return table;
@@ -173,8 +173,8 @@ export function collectDefCustomTypeRefs(
   defText: string,
   declaredNames: ReadonlySet<string>
 ): Set<string> {
-  const document = parseDefDocument(defText);
-  const root = document.root;
+  const document = tryParseDefDocument(defText);
+  const root = document?.root ?? null;
   const refs = new Set<string>();
   if (!root) {
     return refs;

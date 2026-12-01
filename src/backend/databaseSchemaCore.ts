@@ -18,7 +18,7 @@ import {
   getElementText,
   getLineNumberAt,
   getScalarChildValue,
-  parseDefDocument
+  tryParseDefDocument
 } from './defParser';
 import { normalizeFileIdentity } from './pathIdentity';
 import { FIXED_DICT_TYPE_NAME } from './kbengineMetadata';
@@ -309,11 +309,11 @@ export function parseTypeAliases(
  * parses via ParseDefPhase; same classification rules as
  * parseTypeAliasesFromContent). */
 export function parseTypeAliasesFromDocument(
-  document: DefDocument,
+  document: DefDocument | null,
   filePath: string
 ): Map<string, TypeAliasEntry> {
   const aliases = new Map<string, TypeAliasEntry>();
-  if (!document.root) {
+  if (!document?.root) {
     return aliases;
   }
 
@@ -343,7 +343,7 @@ export function parseTypeAliasesFromDocument(
  * classification rules as build time; nothing is written to disk and no
  * manifest entry is recorded) */
 export function parseTypeAliasesFromContent(content: string, filePath: string): Map<string, TypeAliasEntry> {
-  return parseTypeAliasesFromDocument(parseDefDocument(content), filePath);
+  return parseTypeAliasesFromDocument(tryParseDefDocument(content), filePath);
 }
 
 /** IDE-SCH-004: stable digest of a structural alias -- element name + sorted
@@ -615,7 +615,7 @@ function* mergeInterfaces(
 function* mergeComponents(
   properties: Map<string, PersistentPropertyDescriptor>,
   root: DefElementNode,
-  document: ReturnType<typeof parseDefDocument>,
+  document: DefDocument,
   filePath: string,
   category: DefinitionCategory,
   context: BuildContext,
@@ -668,7 +668,7 @@ function* mergeComponents(
 
 function* parsePropertySection(
   sectionNode: DefElementNode | undefined,
-  document: ReturnType<typeof parseDefDocument>,
+  document: DefDocument,
   filePath: string,
   category: DefinitionCategory,
   definitionName: string,
@@ -701,7 +701,7 @@ function* parsePropertySection(
 
 function* parsePropertyNode(
   propertyNode: DefElementNode,
-  document: ReturnType<typeof parseDefDocument>,
+  document: DefDocument,
   filePath: string,
   category: DefinitionCategory,
   definitionName: string,
@@ -793,7 +793,7 @@ function* parsePropertyNode(
 
 function* parseArrayElementDescriptor(
   containerNode: DefElementNode | undefined,
-  document: ReturnType<typeof parseDefDocument>,
+  document: DefDocument,
   filePath: string,
   category: DefinitionCategory,
   definitionName: string,
@@ -877,7 +877,7 @@ function* parseArrayElementDescriptor(
 
 function* parseFixedDictChildren(
   containerNode: DefElementNode,
-  document: ReturnType<typeof parseDefDocument>,
+  document: DefDocument,
   filePath: string,
   category: DefinitionCategory,
   definitionName: string,
@@ -1081,8 +1081,8 @@ function collectDefinitionHasFlags(
     return;
   }
 
-  const document = parseDefDocument(content);
-  const root = document.root;
+  const document = tryParseDefDocument(content);
+  const root = document?.root ?? null;
   if (!root) {
     return;
   }

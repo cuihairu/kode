@@ -190,6 +190,24 @@ export function parseDefDocument(text: string): DefDocument {
   return document;
 }
 
+/**
+ * Non-throwing face for callers that sit under a VS Code provider or a
+ * per-file loop (references, hover, code lens, the schema derive, the
+ * hot-reload impact passes): a def mid-edit can be malformed in ways the
+ * vendored parser still accepts but the position reconciliation cannot (an
+ * unclosed open tag, a mismatched close tag), and parseDefDocument throws
+ * there. Such callers degrade to "nothing found" through null instead of
+ * throwing into the provider; the throw itself stays on parseDefDocument
+ * because the perf-asset contract pins it.
+ */
+export function tryParseDefDocument(text: string): DefDocument | null {
+  try {
+    return parseDefDocument(text);
+  } catch {
+    return null;
+  }
+}
+
 function setElementDocuments(nodes: DefNode[], document: DefDocument): void {
   for (const node of nodes) {
     if (node.kind !== 'element') {

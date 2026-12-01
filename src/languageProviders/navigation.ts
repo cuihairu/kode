@@ -2,7 +2,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { DefElementNode, findAncestorElement, getDirectChildElement, getDirectChildElements, getLineNumberAt, parseDefDocument } from '../backend/defParser';
+import { DefElementNode, findAncestorElement, getDirectChildElement, getDirectChildElements, getLineNumberAt, tryParseDefDocument } from '../backend/defParser';
 import { EntityMappingManager, EntityMethodSection, type DefinitionSymbolIdentity } from '../entityMapping';
 import {
   getKodeCoreShadowGate,
@@ -1112,8 +1112,8 @@ export function findDetailLevelDefinitionInDef(
 
 /** <DetailLevels> 下名为 word 的档位声明行(0 基)——纯内容面,无 section 时 null。 */
 function detailLevelsEntryLineInContent(content: string, word: string): number | null {
-  const parsed = parseDefDocument(content);
-  const detailLevels = parsed.root ? getDirectChildElement(parsed.root, 'DetailLevels') : null;
+  const parsed = tryParseDefDocument(content);
+  const detailLevels = parsed?.root ? getDirectChildElement(parsed.root, 'DetailLevels') : null;
   if (!detailLevels) {
     return null;
   }

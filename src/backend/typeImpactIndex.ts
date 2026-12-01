@@ -37,9 +37,8 @@ import {
   getScalarChildValue,
   getElementText,
   getLineNumberAt,
-  parseDefDocument,
-  type DefElementNode,
-  type DefDocument
+  tryParseDefDocument,
+  type DefElementNode
 } from './defParser';
 
 export interface DefPropertyEdge {
@@ -99,11 +98,11 @@ export function extractDefPropertyEdges(
   filePath: string
 ): DefPropertyEdge[] {
   const edges: DefPropertyEdge[] = [];
-  const document: DefDocument = parseDefDocument(defText);
-  const root = document.root;
-  if (!root) {
+  const document = tryParseDefDocument(defText);
+  if (!document?.root) {
     return edges;
   }
+  const root = document.root;
   const properties = getDirectChildElement(root, 'Properties');
   if (!properties) {
     return edges;

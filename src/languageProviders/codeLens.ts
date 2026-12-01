@@ -1,6 +1,6 @@
 // KODE-ARCH-001 pure-move split from src/languageProviders.ts (zero behavior change).
 import * as vscode from 'vscode';
-import { getDirectChildElements, getLineNumberAt, parseDefDocument } from '../backend/defParser';
+import { getDirectChildElements, getLineNumberAt, tryParseDefDocument } from '../backend/defParser';
 import { EntityMappingManager } from '../entityMapping';
 import { buildRpcCodeLenses, defaultRpcCodeLensTitle, findPythonMethodDeclarations, RpcMethodHit } from '../backend/rpcCodeLens';
 import { buildPropertyCodeLenses, findPythonSelfPropertyAccesses, propertyAccessKey, PropertyCodeLensHit } from '../backend/propertyCodeLens';
@@ -306,8 +306,8 @@ export function buildTypesXmlStorageLensSpecs(
   workspaceRoot: string,
   typesXmlPath = getDefinitionWorkspaceLayout(workspaceRoot).typesXmlPath
 ): TypesXmlStorageLensSpec[] {
-  const document = parseDefDocument(content);
-  if (!document.root) {
+  const document = tryParseDefDocument(content);
+  if (!document?.root) {
     return [];
   }
 

@@ -20,14 +20,14 @@ import {
   getDirectChildElements,
   getElementText,
   getScalarChildValue,
-  parseDefDocument,
+  tryParseDefDocument,
   type DefElementNode
 } from './backend/defParser';
 
 /** entities.xml 的实体名(根的直接元素子节点;注释是文本节点天然被排除) */
 export function parseEntityNames(content: string): string[] {
-  const document = parseDefDocument(content);
-  if (!document.root) {
+  const document = tryParseDefDocument(content);
+  if (!document?.root) {
     return [];
   }
   return getDirectChildElements(document.root).map(element => element.name);
@@ -69,8 +69,8 @@ function collectTypeReferences(typeNode: DefElementNode): string[] {
 }
 
 export function parseDefComposition(content: string): DefComposition | null {
-  const document = parseDefDocument(content);
-  if (!document.root) {
+  const document = tryParseDefDocument(content);
+  if (!document?.root) {
     return null;
   }
   const root = document.root;
@@ -136,8 +136,8 @@ export interface TypeDeclaration {
  */
 export function parseTypesXml(content: string): Map<string, TypeDeclaration> {
   const table = new Map<string, TypeDeclaration>();
-  const document = parseDefDocument(content);
-  if (!document.root) {
+  const document = tryParseDefDocument(content);
+  if (!document?.root) {
     return table;
   }
   for (const item of getDirectChildElements(document.root)) {

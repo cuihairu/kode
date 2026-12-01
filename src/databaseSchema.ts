@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { parseDefDocument } from './backend/defParser';
+import { tryParseDefDocument } from './backend/defParser';
 import { DefParserBudgetError, parseDefDocumentResponsive } from './backend/defParserWorkerHost';
 import {
   findEntityDefinitionFile,
@@ -422,7 +422,7 @@ export function getDatabaseSchemaSnapshot(
       step.value.result.value = deriveDatabaseTables(step.value.derive);
     } else if (isParseDefPhase(step.value)) {
       // IDE-REV-039:def 解析直通(同步面不能 await;共享缓存,行为与原直调一致)。
-      step.value.parseDef.result.value = parseDefDocument(step.value.parseDef.text);
+      step.value.parseDef.result.value = tryParseDefDocument(step.value.parseDef.text);
     }
     step = iterator.next();
   }
@@ -613,7 +613,7 @@ export async function buildDatabaseSchemaSnapshotAsync(
           parseResolved = true;
         } catch (error) {
           if (!(error instanceof DefParserBudgetError)) {
-            step.value.parseDef.result.value = parseDefDocument(step.value.parseDef.text);
+            step.value.parseDef.result.value = tryParseDefDocument(step.value.parseDef.text);
             parseResolved = true;
           } else if (Date.now() >= retryDeadline) {
             step.value.parseDef.result.value = null; // 预算耗尽:本轮诚实跳过该定义

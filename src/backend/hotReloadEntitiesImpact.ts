@@ -19,7 +19,7 @@
  * 纯逻辑无 vscode/fs 依赖,单测用例直驱;执行编排归 hotReload 管道调用方。
  */
 
-import { getDirectChildElements, parseDefDocument, type DefElementNode } from './defParser';
+import { getDirectChildElements, tryParseDefDocument, type DefElementNode } from './defParser';
 
 export interface EntityRegistration {
   name: string;
@@ -105,8 +105,8 @@ const attributeDelta = (
  * (如实,不造注册);重复注册名首见保留(BTreeMap entry/or_insert 同口径)。
  */
 export function parseEntityRegistrations(entitiesXml: string): Map<string, EntityRegistration> {
-  const document = parseDefDocument(entitiesXml);
-  const root = document.root;
+  const document = tryParseDefDocument(entitiesXml);
+  const root = document?.root ?? null;
   const table = new Map<string, EntityRegistration>();
   if (!root) {
     return table;

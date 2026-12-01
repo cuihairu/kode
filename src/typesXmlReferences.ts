@@ -25,7 +25,7 @@ import { readFileSyncUtf8Recorded } from './backend/fileReadMetrics';
 import {
   DefDocument,
   DefElementNode,
-  parseDefDocument,
+  tryParseDefDocument,
   getLineNumberAt,
   findDeepestElementAtOffset,
   findTextNodeAtOffset
@@ -108,8 +108,8 @@ export function scanTypeReferencesInXml(
   file: string,
   target: string
 ): TypesXmlRefSite[] {
-  const document = parseDefDocument(content);
-  if (!document.root) {
+  const document = tryParseDefDocument(content);
+  if (!document?.root) {
     return [];
   }
   const sites: TypesXmlRefSite[] = [];
@@ -156,8 +156,8 @@ function wordAt(content: string, offset: number): string {
  * 值内的类型名引用。不是类型上下文(容器字面/implementedBy/其他标签)返回 null。
  */
 export function resolveTypesXmlSymbolName(content: string, offset: number): string | null {
-  const document = parseDefDocument(content);
-  if (!document.root) {
+  const document = tryParseDefDocument(content);
+  if (!document?.root) {
     return null;
   }
   const textNode = findTextNodeAtOffset(document.root, offset);

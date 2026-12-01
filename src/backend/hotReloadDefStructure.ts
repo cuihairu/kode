@@ -14,7 +14,7 @@
 
 import { createHash } from 'crypto';
 
-import { DEF_METHOD_SECTIONS, parseDefDocument, type DefElementNode } from './defParser';
+import { DEF_METHOD_SECTIONS, tryParseDefDocument, type DefElementNode } from './defParser';
 
 export interface DefChangeVerdict {
   /** true=影响序列化或 RPC 参数,需重启 */
@@ -89,8 +89,8 @@ const MODELED_SECTIONS = new Set([
 ]);
 
 function buildStructuralFingerprint(text: string): DefStructuralFingerprint | null {
-  const document = parseDefDocument(text);
-  const root = document.root;
+  const document = tryParseDefDocument(text);
+  const root = document?.root ?? null;
   if (!root) {
     return null;
   }

@@ -259,6 +259,29 @@ describe('provideDefSymbolReferences(工作区级引用查询)', () => {
     expect(fsPaths.filter(p => p === monsterDefPath)).toHaveLength(1);
   });
 
+  it('工作区里有一份畸形 def(未闭合/错配闭合)时引用查询不抛,其余文件的引用位照出', async () => {
+    // Mid-edit shapes the vendored parser accepts but the position
+    // reconciliation cannot: parseDefDocument throws on them. The provider
+    // path used to let that throw escape (one broken file = no references
+    // anywhere); it now degrades per file.
+    const brokenPath = path.join(defsDir, 'Broken.def');
+    fs.writeFileSync(brokenPath, '<root>\n  <Properties>\n    <hp>UINT8\n  </Properties>\n</root>\n');
+    const innerFindFiles = stubWorkspace.findFiles;
+    stubWorkspace.findFiles = (async (raw?: unknown) => {
+      const found = await innerFindFiles(raw);
+      const glob = patternGlob(raw);
+      return glob.endsWith('**/*.def') ? [...found, Uri.file(brokenPath)] : found;
+    }) as typeof stubWorkspace.findFiles;
+
+    const doc = heroDoc();
+    const result = await provideDefSymbolReferences(doc, positionAt(HERO_DEF, 'Monster', 0), true);
+    expect(result).not.toBeNull();
+    const fsPaths = result!.map(loc => loc.uri.fsPath);
+    expect(fsPaths.filter(p => p === heroDefPath)).toHaveLength(2);
+    expect(fsPaths.filter(p => p === monsterDefPath)).toHaveLength(1);
+    expect(fsPaths).not.toContain(brokenPath);
+  });
+
   it('实体类型(经 <Arg> 值)Monster → 引用位+实体 def 声明', async () => {
     const doc = heroDoc();
     const pos = positionAt(HERO_DEF, 'Monster', 1); // <Arg>Monster</Arg>
