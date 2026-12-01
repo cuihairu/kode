@@ -112,6 +112,60 @@ describe('godot client skeleton (DEMO-GAME-027)', () => {
     }
   });
 
+  it('acceptance runner pre-registers the world anchors so a miss is a FAIL', () => {
+    // 2026-12-01 review fix: avatar_enter_world / avatar_props used to be
+    // created only when the world leg fired, so a run that timed out before
+    // entering the world finalized with every REGISTERED anchor true (false
+    // PASS). Both now sit in WORLD_ANCHORS and are registered false in
+    // _initialize like the stage anchors.
+    const runner = read(join('scripts', 'acceptance_runner.gd'));
+    expect(runner).toContain('const WORLD_ANCHORS := ["avatar_enter_world", "avatar_props"]');
+    const initStart = runner.indexOf('func _initialize');
+    const initEnd = runner.indexOf('\nfunc ', initStart);
+    const initBody = runner.slice(initStart, initEnd);
+    const loop = initBody.indexOf('for key in WORLD_ANCHORS:');
+    expect(loop).toBeGreaterThan(0);
+    expect(initBody.slice(loop)).toMatch(/for key in WORLD_ANCHORS:\s*\n\s*anchors\[key\] = false/);
+    // both registration loops run before the client app starts the chain
+    expect(initBody.indexOf('app.start(')).toBeGreaterThan(loop);
+    // finalize still fails on any anchor left false
+    const finalizeStart = runner.indexOf('func _finalize');
+    const finalizeBody = runner.slice(finalizeStart, runner.indexOf('\nfunc ', finalizeStart));
+    expect(finalizeBody).toContain('if not anchors[key]:');
+    expect(finalizeBody).toContain('passed = false');
+  });
+
+  it('socket close drops the half-received frame buffer', () => {
+    // 2026-12-01 review fix: the loginapp->baseapp handoff closes and
+    // reconnects in the same frame, so a stale _rxbuf would be decoded as
+    // the start of the baseapp stream.
+    const socket = read(join('scripts', 'kb', 'kb_socket.gd'));
+    const closeStart = socket.indexOf('func close(');
+    const closeBody = socket.slice(closeStart, socket.indexOf('\nfunc ', closeStart));
+    expect(closeBody).toContain('_rxbuf.clear()');
+    expect(closeBody.indexOf('_rxbuf.clear()')).toBeLessThan(closeBody.indexOf('disconnected.emit(reason)'));
+    // the poll-side link-loss branch clears it too
+    const pollStart = socket.indexOf('func poll()');
+    const pollBody = socket.slice(pollStart, socket.indexOf('\nfunc ', pollStart));
+    expect(pollBody).toContain('STATUS_ERROR or status == StreamPeerTCP.STATUS_NONE');
+    expect(pollBody).toContain('_rxbuf.clear()');
+  });
+
+  it('datatypes bound the ARRAY count by the bytes left in the frame', () => {
+    // 2026-12-01 review fix: a corrupt/hostile u32 count used to spin
+    // range(count) through billions of reads returning 0 past the end.
+    const datatypes = read(join('scripts', 'kb', 'datatypes.gd'));
+    const arrayStart = datatypes.indexOf('"ARRAY":');
+    const arrayBody = datatypes.slice(arrayStart, datatypes.indexOf('"FIXED_DICT":', arrayStart));
+    expect(arrayBody).toContain('var count: int = r.u32()');
+    expect(arrayBody).toContain('r.remaining()');
+    expect(arrayBody).toContain('if count > left:');
+    expect(arrayBody).toMatch(/if count > left:\s*\n\s*push_error\(/);
+    expect(arrayBody).toMatch(/push_error\([^\n]*\n\s*return null/);
+    // the bound sits before the item loop
+    expect(arrayBody.indexOf('if count > left:')).toBeLessThan(arrayBody.indexOf('for _i in range(count)'));
+  });
+
   it('is excluded from the VSIX', () => {
     const ignore = readFileSync(join(ROOT, '.vscodeignore'), 'utf8');
     expect(ignore).toContain('templates/godot-client/');

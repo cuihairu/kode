@@ -72,6 +72,16 @@ func read(utype: int, r: RefCounted) -> Variant:
 		"VECTOR4": return Vector4(r.f32(), r.f32(), r.f32(), r.f32())
 		"ARRAY":
 			var count: int = r.u32()
+			# Bound the count by the bytes left in the frame (2026-12-01 review
+			# fix): every item costs at least one byte (an empty nested ARRAY
+			# still carries its u32 count), so a count above the remaining
+			# buffer cannot be a valid frame. Without this gate a corrupt or
+			# hostile u32 count spins range(count) through billions of reads
+			# that silently return 0 past the end.
+			var left: int = r.remaining()
+			if count > left:
+				push_error("datatypes: ARRAY count %d exceeds the %d bytes left in the frame" % [count, left])
+				return null
 			var out := []
 			for _i in range(count):
 				out.append(read(codec["item"], r))

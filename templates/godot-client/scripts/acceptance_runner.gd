@@ -32,10 +32,16 @@ const ANCHOR_STAGES := {
 	"proxies_created": "proxies_created",
 	"on_login_ok": "on_login_ok",
 	"req_select_avatar_sent": "req_select_avatar_sent",
-	# avatar_enter_world / avatar_props are not stage signals: the client
-	# emits the world_entered SIGNAL when the Avatar entity enters the world,
-	# and both anchors flip in _on_world_entered below.
+	# avatar_enter_world / avatar_props are not stage signals: they live in
+	# WORLD_ANCHORS below and flip in _on_world_entered.
 }
+
+# Anchors that flip on the world_entered SIGNAL instead of a stage. They
+# are pre-registered false like the stage anchors (2026-12-01 review fix:
+# they used to be created only when the world leg fired, so a run that
+# timed out before entering the world finalized with every registered
+# anchor true -> false PASS; a missed anchor is now always a FAIL).
+const WORLD_ANCHORS := ["avatar_enter_world", "avatar_props"]
 
 var app
 var anchors := {}
@@ -64,6 +70,8 @@ func _initialize() -> void:
 			"timeout": timeout = float(kv[1])
 			"evidence": evidence_path = kv[1]
 	for key in ANCHOR_STAGES:
+		anchors[key] = false
+	for key in WORLD_ANCHORS:
 		anchors[key] = false
 
 	app = ClientApp.new()

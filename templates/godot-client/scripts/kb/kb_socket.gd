@@ -44,6 +44,11 @@ func close(reason := "client close") -> void:
 	# so poll never observes STATUS_NONE and the stale gate would swallow the
 	# second connected signal.
 	_connected_emitted = false
+	# Drop any half-received frame: the buffer belongs to the link that just
+	# closed. The loginapp->baseapp handoff reconnects in the same frame, so
+	# leftover bytes would otherwise be decoded as the start of the baseapp
+	# stream (wrong msg id -> permanent frame mis-split).
+	_rxbuf.clear()
 	disconnected.emit(reason)
 
 # Named to avoid Object.is_connected (signal membership), which it would
@@ -73,6 +78,8 @@ func poll() -> void:
 		if _connected_emitted:
 			disconnected.emit("tcp status %d" % status)
 			_connected_emitted = false
+		# the link is gone: its half-received frames go with it (see close())
+		_rxbuf.clear()
 
 func send_message(msg_id: int, payload: PackedByteArray, fixed_size: int) -> void:
 	var out := PackedByteArray()
