@@ -1108,7 +1108,7 @@ class Avatar(KBEngine.Proxy):
 		"""Put the stacks back when a send fails AFTER the cell take
 		landed (Mail create / writeToDB failure): the claim grant face
 		re-adds them, and its onMailItemsGranted(0) receipt finds no
-		claim in flight so the claim face ignores it."""
+		claim in flight, so the claim face logs it and ignores it."""
 		if not attachments:
 			return
 		if self.cell is None:
@@ -1271,6 +1271,16 @@ class Avatar(KBEngine.Proxy):
 			sql, functools.partial(self._onClaimAttRows, mailDbid))
 
 	def _onClaimAttRows(self, mailDbid, result, affectedRows, insertId, errorMsg):
+		# Cell loss released the reservation while the attachment rows
+		# were in flight: the row is UNREAD again and the client was
+		# already answered no-cell at the loss, so this lookup is dead --
+		# a grant now would land in whatever cell exists and leave a
+		# claimable row behind (a second claim would grant twice).
+		if mailDbid not in self._claimReserved():
+			msg = (f"Avatar[{self.id}] MAIL CLAIM lookup dropped dbid={mailDbid} "
+				   f"(reservation released while the rows were in flight)")
+			WARNING_MSG(msg)
+			return
 		if self.cell is None:
 			self._releaseClaim(mailDbid, "no-cell")
 			return
@@ -1302,8 +1312,11 @@ class Avatar(KBEngine.Proxy):
 		(2026-12-01 review fix): pending outgoing takes deny no-cell (the
 		take message died with the cell, the bag went with it too), and
 		every CLAIMED reservation whose grant never landed reverts to
-		UNREAD so the mail stays claimable. Lookups still in flight deny
-		no-cell when their rows arrive."""
+		UNREAD so the mail stays claimable -- and its pending claim is
+		answered no-cell right here (the grant receipt that would have
+		answered it died with the cell). Lookups still in flight deny
+		no-cell when their rows arrive; attachment rows arriving after a
+		release find no reservation and drop."""
 		sends = getattr(self, "_mailSends", None)
 		if sends:
 			for token in sorted(sends):
@@ -1320,6 +1333,9 @@ class Avatar(KBEngine.Proxy):
 			KBEngine.executeRawDatabaseCommand(
 				mail.claim_release_sql(dbid, self.databaseID),
 				self._onClaimReleased)
+			# every claim exit path answers the client (sorted() iterates a
+			# copy, so the deny may drop the row from the set here)
+			self._denyClaim(dbid, "no-cell")
 		reserved.clear()
 
 	def onMailItemsGranted(self, mailDbid, ok):

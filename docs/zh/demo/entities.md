@@ -43,7 +43,8 @@ seen/talk 中继)。`ArenaGoer` 承载跨服演武进场面(base 侧暴露
 `reqDeleteMail`,客户端推送 `onMailHeader` / `onMailList` /
 `onMailResult`,base→cell 的 `mailGrantItems` 发放——先在背包副本上预演、
 全有或全无——及其结算钩子 `onMailItemsGranted(dbid, ok)`:ok=1 报成功,
-ok=0 把已认领的行退回未读,邮件仍可领取)。
+ok=0 把已认领的行退回未读,邮件仍可领取;认领途中丢失 cell 则在丢失当下
+退回预留并立刻以 `no-cell` 应答这笔挂起的认领)。
 
 ## 脚本面
 

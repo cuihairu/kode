@@ -303,7 +303,7 @@ class Forwarder(object):
 class RecordingCell(object):
     """base.cell stand-in: records the base->cell mail calls in order
     (the channel order the drill relies on) and runs the REAL cell
-    method behind each. defer=True queues the take like a real
+    method behind each. defer=True queues the take / grant like a real
     base->cell entityCall (an async message), so a test can lose the
     cell while the receipt is still pending."""
 
@@ -322,7 +322,10 @@ class RecordingCell(object):
 
     def mailGrantItems(self, mailDbid, attachments):
         self.calls.append(("mailGrantItems", mailDbid))
-        self._cell.mailGrantItems(mailDbid, attachments)
+        if self.defer:
+            self._engine.later(self._cell.mailGrantItems, mailDbid, attachments)
+        else:
+            self._cell.mailGrantItems(mailDbid, attachments)
 
     def containerSeedItems(self, itemId, count):
         self.calls.append(("containerSeedItems", itemId))
@@ -637,7 +640,9 @@ class MailSendFlowTests(HarnessTestCase):
         h = self.harness()
         h.cell.base = ReceiptBase()
         full = [{"itemId": OTHER_ITEM, "count": 99} for _ in range(DEMO_BAG_CAPACITY)]
-        h.cell.bag.items = list(full)
+        # the live bag holds copies: an in-place mutation by the grant
+        # would not show through shared slot dicts
+        h.cell.bag.items = [dict(slot) for slot in full]
         h.cell.mailGrantItems(1, [{"itemId": ITEM, "count": 1}])
         self.assertEqual(h.cell.base.receipts, [("granted", 1, 0)])
         self.assertEqual(h.cell.bag.items, full)  # untouched
@@ -761,16 +766,23 @@ class MailClaimFlowTests(HarnessTestCase):
         self.assertEqual(h.db.log[-1], mail.claim_release_sql(77, AVATAR_DBID))
         self.assertEqual(h.cellProxy.calls, [])
 
-    def test_cell_loss_mid_claim_releases_and_ignores_the_late_grant(self):
+    def test_cell_loss_mid_claim_releases_and_ignores_the_late_rows(self):
+        """The loss itself answers the pending claim (the grant receipt
+        that would have answered it died with the cell), and the late
+        attachment rows grant nothing even when a new cell already
+        exists: the row is UNREAD again, so a grant would mint the
+        attachments and leave a claimable mail behind (a second claim
+        would grant twice)."""
         h = self.h
         h.base.reqClaimMail(77)
         h.engine.step()
         h.engine.step()  # reserved, attachment SELECT in flight
         h.base.onLoseCell()
-        h.base.cell = None  # onLoseCell clears the real entity's cell ref
-        self.assertEqual(h.db.log[-1], mail.claim_release_sql(77, AVATAR_DBID))
-        h.engine.drain()  # the attachment rows arrive after the release
         self.assertEqual(h.client.results, [(mail.MAIL_OP_CLAIMED, 77, 0, "no-cell")])
+        self.assertEqual(h.db.log[-1], mail.claim_release_sql(77, AVATAR_DBID))
+        h.base.cell = h.cellProxy  # a respawned cell exists when the rows arrive
+        h.engine.drain()  # the attachment rows arrive after the release
+        self.assertEqual(h.client.results, [(mail.MAIL_OP_CLAIMED, 77, 0, "no-cell")])  # answered ONCE
         self.assertEqual(h.db.log[-1], mail.claim_release_sql(77, AVATAR_DBID))  # released ONCE
         self.assertEqual(h.db.mails[77]["state"], mail.MAIL_STATE_UNREAD)
         self.assertEqual(h.cellProxy.calls, [])
@@ -778,6 +790,30 @@ class MailClaimFlowTests(HarnessTestCase):
         self.assertEqual(len(h.client.results), 1)
         self.assertEqual(h.bagCount(ITEM), 0)
         self.assertFalse(h.base._claimHeld(77))
+
+    def test_cell_loss_after_the_grant_was_sent_answers_the_pending_claim(self):
+        """The grant left for the cell but its receipt never comes back
+        (the cell died processing it): the loss releases the row and
+        answers the claim no-cell -- the client used to wait forever."""
+        h = self.h
+        h.cellProxy.defer = True
+        h.base.reqClaimMail(77)
+        for _ in range(3):
+            self.assertTrue(h.engine.step())  # row, reserve, attachment rows -> grant queued
+        self.assertEqual(h.cellProxy.calls, [("mailGrantItems", 77)])
+        self.assertEqual(h.client.results, [])
+        self.assertEqual(h.db.mails[77]["state"], mail.MAIL_STATE_CLAIMED)
+        h.base.onLoseCell()
+        h.base.cell = None
+        self.assertEqual(h.client.results, [(mail.MAIL_OP_CLAIMED, 77, 0, "no-cell")])
+        self.assertEqual(h.db.log[-1], mail.claim_release_sql(77, AVATAR_DBID))
+        self.assertEqual(h.db.mails[77]["state"], mail.MAIL_STATE_UNREAD)
+        self.assertFalse(h.base._claimHeld(77))
+        # the queued grant still runs in the harness (the real cell is gone
+        # by now): its receipt finds no reservation and changes nothing
+        h.engine.drain()
+        self.assertEqual(h.client.results, [(mail.MAIL_OP_CLAIMED, 77, 0, "no-cell")])
+        self.assertEqual(h.db.mails[77]["state"], mail.MAIL_STATE_UNREAD)
 
     def test_pending_probe_lookup_does_not_block_another_row(self):
         """2026-12-01 real-machine finding: the drill fires a bogus

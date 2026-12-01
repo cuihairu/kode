@@ -10,6 +10,7 @@
     "claim_grant_rides_real_cell_bag": "true: base -> cell mailGrantItems -> Inventory.addItem per attachment (the monster-drop channel) -> base onMailItemsGranted flips sm_mailState=1",
     "dbmgr_precreates_mail_tables_at_boot": "true: tbl_Mail + tbl_Mail_attachments exist before any write (defs loaded at boot)"
   },
+  "revised_2026_12_01": "claim flow revised by the 2026-12-01 review after this run (69b704a25 + follow-up): the conditional reserve flips sm_mailState=1 BEFORE the grant; mailGrantItems replays the grant on a bag copy all-or-nothing (per-attachment addItem could drop overflow on a claimed row); onMailItemsGranted(dbid, ok) settles it (ok=0 reverts the row to unread, the client hears no-bag); a cell lost mid-claim releases the reservation and answers the pending claim no-cell",
   "result": "PASS",
   "anchors": {
     "bogus_claim_denied_not_found": true,

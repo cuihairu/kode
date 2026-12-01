@@ -47,7 +47,8 @@ exposed on the base, `onMailHeader` / `onMailList` / `onMailResult`
 client pushes, and the base->cell `mailGrantItems` grant -- all-or-nothing,
 replayed on a bag copy first -- whose settlement hook
 `onMailItemsGranted(dbid, ok)` reports the grant or, on ok=0, reverts the
-claimed row so the mail stays claimable).
+claimed row so the mail stays claimable; a cell lost mid-claim releases the
+reservation and answers the pending claim `no-cell` right at the loss).
 `ContainerKeeper` carries the container face (`reqContainerOpen` /
 `reqContainerList` / `reqContainerPut` / `reqContainerTake` exposed on
 the base, `onContainerOpened` / `onContainerResult` client pushes, the
