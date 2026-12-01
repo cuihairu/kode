@@ -521,4 +521,66 @@ mod tests {
         };
         assert_eq!(latest, vec![9], "换代后旧 items 不虚报");
     }
+
+    /// The production flush consumer folds `merged_publish()` into a latest-items map keyed on `(layer, uri)` (last
+    /// record wins, `ClearAll` ignored). Ten thousand publish cycles across two layers must leave that fold identical
+    /// to what the publishes made so far imply, while the merged face stays bounded by the compaction threshold.
+    #[test]
+    fn merged_publish_fold_is_stable_under_sink_compaction() {
+        let uris = ["file:///a.def", "file:///b.def", "file:///c.def"];
+        let mut schedulers = LayeredSchedulers::new();
+        let task = |item: u32| TaskSpec {
+            items: vec![item, item * 3],
+            async_id: None,
+            side_effects: Vec::new(),
+        };
+        // Same fold as server.rs: last Publish per (layer, uri) wins.
+        let fold = |schedulers: &LayeredSchedulers| -> BTreeMap<(String, String), Vec<u32>> {
+            let mut latest: BTreeMap<(String, String), Vec<u32>> = BTreeMap::new();
+            for record in schedulers.merged_publish() {
+                if let PublishRecord::Publish { layer, uri, items } = record {
+                    latest.insert((layer.as_str().to_string(), uri.clone()), items.clone());
+                }
+            }
+            latest
+        };
+        let mut expected: BTreeMap<(String, String), Vec<u32>> = BTreeMap::new();
+        for round in 0..10_000u32 {
+            let uri = uris[(round as usize) % uris.len()];
+            schedulers
+                .semantic
+                .request(uri, Some(round as i64), task(round));
+            expected.insert(
+                ("semantic".to_string(), uri.to_string()),
+                vec![round, round * 3],
+            );
+            if round % 2 == 0 {
+                schedulers
+                    .runtime_config
+                    .request(uri, Some(round as i64), task(round + 1));
+                expected.insert(
+                    ("runtimeConfig".to_string(), uri.to_string()),
+                    vec![round + 1, (round + 1) * 3],
+                );
+            }
+            if round % 61 == 0 {
+                assert_eq!(
+                    fold(&schedulers),
+                    expected,
+                    "fold must track every publish at round {round}"
+                );
+            }
+        }
+        assert_eq!(fold(&schedulers), expected);
+        let merged_len: usize = schedulers
+            .merged_publish()
+            .iter()
+            .filter(|record| matches!(record, PublishRecord::Publish { .. }))
+            .count();
+        assert!(
+            merged_len
+                <= 2 * crate::diagnostic_pipeline::SINK_COMPACTION_THRESHOLD + 2 * uris.len(),
+            "merged face must stay bounded by the per-layer compaction bound, got {merged_len}"
+        );
+    }
 }

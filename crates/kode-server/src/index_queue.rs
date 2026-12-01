@@ -505,7 +505,9 @@ impl IndexQueue {
     /// `deadline` (a dual bound of entries and time -- entry counts cannot bound response time). The budget is checked between tasks;
     /// a single task overrunning cannot be preempted (the worst-case unresponsive interval = one task's parse duration --
     /// RESP-001b has moved disk reads off-thread). RESP-001b: pump read-thread completions before the slice (a read's
-    /// identity re-enqueues, so it can apply within the same slice). Returns how many actually ran.
+    /// identity re-enqueues, so it can apply within the same slice). The wait for an in-flight read when nothing is
+    /// runnable is wall-clock bounded too (a parked read never extends a slice past the deadline). Returns how many
+    /// actually ran.
     pub fn pump_budgeted_until(&mut self, max_tasks: usize, deadline: Instant) -> usize {
         let mut ran = 0;
         loop {
@@ -535,11 +537,16 @@ impl IndexQueue {
                 // drains can therefore obtain the read-completed index within their own budget instead of waiting for the next tick); with no read
                 // in flight there is nothing to do -- finish early.
                 kode_scheduler::Pump::Idle => {
-                    if self.reads_in_flight() {
-                        std::thread::sleep(Duration::from_millis(1));
-                    } else {
+                    if !self.reads_in_flight() {
                         break;
                     }
+                    // The first-task exemption above covers a runnable catch-up task, not an open-ended wait: nothing is
+                    // runnable here, so a parked read (slow or stalled disk) must not spin the slice past the wall
+                    // budget 1ms at a time -- the done applies in a later slice instead.
+                    if Instant::now() >= deadline {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
                 }
                 _ => break,
             }
@@ -985,6 +992,54 @@ mod tests {
             q.pump_budgeted_until(4, Instant::now() + Duration::from_secs(5)),
             2
         );
+    }
+
+    #[test]
+    fn parked_read_wait_is_bounded_by_deadline_before_first_task() {
+        // RESP-001: the first-task exemption is for a runnable catch-up task, not for waiting on a read. With a read parked
+        // in flight (the reader blocks on a channel) and nothing runnable, a slice with ran == 0 must give up at its deadline.
+        // The old loop skipped the clock while ran == 0 and slept 1ms at a time for as long as the read stayed in flight --
+        // a stalled disk held the protocol thread forever. The reader's recv timeout is the safety net: a regressed pump
+        // still ends once the read delivers (ran == 1 after ~10s), so the test fails on the assertions instead of hanging.
+        let store = Rc::new(RefCell::new(kode_vfs::DocumentStore::new()));
+        let hover = Rc::new(RefCell::new(HoverEngine::new()));
+        let (go_tx, go_rx) = mpsc::channel::<()>();
+        let go_rx = std::sync::Mutex::new(go_rx);
+        let reader = std::sync::Arc::new(move |_: &str| {
+            let _ = go_rx.lock().unwrap().recv_timeout(Duration::from_secs(10));
+            Ok("<root>\n</root>\n".to_string())
+        });
+        let mut q =
+            IndexQueue::with_off_thread_reader(Rc::clone(&store), Rc::clone(&hover), reader);
+        let k = key(1, "/w/parked.def");
+        q.request_open(&k, 1);
+        // First slice: the posting task runs and the read parks inside the reader (the slice itself is deadline-bounded).
+        assert_eq!(
+            q.pump_budgeted_until(8, Instant::now() + Duration::from_millis(50)),
+            1
+        );
+        assert!(
+            q.reads_in_flight(),
+            "the read must be parked before the slice under test"
+        );
+        // Slice under test: nothing runnable, read still in flight, ran == 0 -> return at the deadline, not when the read ends.
+        let started = Instant::now();
+        let ran = q.pump_budgeted_until(8, started + Duration::from_millis(30));
+        let elapsed = started.elapsed();
+        assert_eq!(
+            ran, 0,
+            "nothing is runnable: the slice must not wait out the parked read"
+        );
+        assert!(
+            elapsed < Duration::from_millis(1500),
+            "the idle wait must end at the deadline, not at the read's delivery (elapsed {elapsed:?})"
+        );
+        // The parked read is not lost: release it and the done applies in a later slice.
+        let _ = go_tx.send(());
+        let settled = pump_until(&mut q, 100, 4000, |q| {
+            !q.has_pending(&identity_of(&k)) && q.snapshot().queued == 0 && !q.reads_in_flight()
+        });
+        assert!(settled, "released read should still apply");
     }
 
     #[test]

@@ -271,6 +271,13 @@ pub enum PublishRecord {
     },
 }
 
+/// Publish-log compaction threshold: once this many records have accrued since the last compaction, superseded
+/// records are dropped. Only the latest `Publish` per uri is consumable by the merged face (the flush consumer
+/// keys on `(layer, uri)` and takes the last record); `ClearAll` records and earlier publishes of the same uri
+/// are history. A long session is therefore bounded by threshold + distinct published uris instead of growing
+/// with every publish (the old ever-growing Vec also made every flush O(history)).
+pub(crate) const SINK_COMPACTION_THRESHOLD: usize = 4096;
+
 /// In-flight async computation (continuation data; a structuring of the TS .then(onOk, onErr) closure-capture face).
 #[derive(Debug)]
 struct PendingAsync {
@@ -311,8 +318,11 @@ pub struct DiagnosticSchedulerCore {
     microtasks: VecDeque<MicroTask>,
     next_async_id: usize,
     epochs: BTreeMap<String, u64>,
-    /// Publish collection (the sink equivalent injected by the replay face)
+    /// Publish collection (the sink equivalent injected by the replay face); compacted at [`SINK_COMPACTION_THRESHOLD`]
+    /// records since the last compaction (see [`DiagnosticSchedulerCore::compact_sink`]).
     sink: Vec<PublishRecord>,
+    /// sink length after the last compaction (the next compaction runs once the threshold accrued since then).
+    sink_compacted_at: usize,
     layer: DiagnosticLayer,
     stats: SchedulerStats,
 }
@@ -330,6 +340,7 @@ impl DiagnosticSchedulerCore {
             next_async_id: 0,
             epochs: BTreeMap::new(),
             sink: Vec::new(),
+            sink_compacted_at: 0,
             layer,
             stats: SchedulerStats::default(),
         }
@@ -339,8 +350,49 @@ impl DiagnosticSchedulerCore {
         &self.stats
     }
 
+    /// Publish log in record order. Below [`SINK_COMPACTION_THRESHOLD`] records it is complete (the golden replay
+    /// face never compacts: its traces stay far below the threshold); past it, superseded records are dropped.
     pub fn sink(&self) -> &[PublishRecord] {
         &self.sink
+    }
+
+    /// Push one publish-face record; compacts once [`SINK_COMPACTION_THRESHOLD`] records accrued since the last
+    /// compaction (amortized O(1) per record).
+    fn push_record(&mut self, record: PublishRecord) {
+        self.sink.push(record);
+        if self.sink.len() - self.sink_compacted_at >= SINK_COMPACTION_THRESHOLD {
+            self.compact_sink();
+        }
+    }
+
+    /// Drop superseded records: every `ClearAll` and every `Publish` but the latest one of its uri, keeping the
+    /// surviving order. The merged face consumes only the latest `Publish` per `(layer, uri)`, so its result is
+    /// unchanged.
+    fn compact_sink(&mut self) {
+        // Keep flags are decided first (the latest-index map borrows the sink), then applied in one pass.
+        let keep: Vec<bool> = {
+            let mut latest: BTreeMap<&str, usize> = BTreeMap::new();
+            for (index, record) in self.sink.iter().enumerate() {
+                if let PublishRecord::Publish { uri, .. } = record {
+                    latest.insert(uri.as_str(), index);
+                }
+            }
+            self.sink
+                .iter()
+                .enumerate()
+                .map(|(index, record)| match record {
+                    PublishRecord::Publish { uri, .. } => latest.get(uri.as_str()) == Some(&index),
+                    PublishRecord::ClearAll { .. } => false,
+                })
+                .collect()
+        };
+        let mut index = 0;
+        self.sink.retain(|_| {
+            let keep = keep[index];
+            index += 1;
+            keep
+        });
+        self.sink_compacted_at = self.sink.len();
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -372,8 +424,7 @@ impl DiagnosticSchedulerCore {
         }
         self.enabled = enabled;
         if !enabled {
-            self.sink
-                .push(PublishRecord::ClearAll { layer: self.layer });
+            self.push_record(PublishRecord::ClearAll { layer: self.layer });
             self.stats.cleared += 1;
             // Version markers published during closure are all invalidated: after reopening, the same version must recompute once
             for (_, state) in self.states.iter_mut() {
@@ -597,7 +648,7 @@ impl DiagnosticSchedulerCore {
     }
 
     fn publish(&mut self, key: &str, version: Option<i64>, items: Vec<u32>) {
-        self.sink.push(PublishRecord::Publish {
+        self.push_record(PublishRecord::Publish {
             layer: self.layer,
             uri: key.to_string(),
             items,
@@ -1534,5 +1585,59 @@ mod tests {
         semantic.request("a", Some(2), sync_task(vec![4]));
         assert_eq!(local.stats().disabled_skipped, 1);
         assert_eq!(semantic.stats().published, 2);
+    }
+
+    /// A long session must not grow the publish log without bound (the flush consumer folds it on every flush, so an
+    /// ever-growing sink also made every flush O(history)). The consumer keys on `(layer, uri)` and takes the last
+    /// record, ignoring `ClearAll`: compaction may drop superseded records, but that fold must never change.
+    #[test]
+    fn sink_stays_bounded_across_ten_thousand_publish_cycles() {
+        let uris = ["file:///a.def", "file:///b.def", "file:///c.def"];
+        let mut core = DiagnosticSchedulerCore::new(DiagnosticLayer::Semantic);
+        // Same fold as the production consumer (server.rs): last Publish per uri wins, ClearAll ignored.
+        let fold = |core: &DiagnosticSchedulerCore| -> BTreeMap<String, Vec<u32>> {
+            let mut latest: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+            for record in core.sink() {
+                if let PublishRecord::Publish { uri, items, .. } = record {
+                    latest.insert(uri.clone(), items.clone());
+                }
+            }
+            latest
+        };
+        let mut expected: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+        for round in 0..10_000u32 {
+            let uri = uris[(round as usize) % uris.len()];
+            let items = vec![round, round * 7];
+            core.request(uri, Some(round as i64), sync_task(items.clone()));
+            expected.insert(uri.to_string(), items);
+            // Sampled off the compaction period so states just before and after a compaction are both covered.
+            if round % 61 == 0 {
+                assert_eq!(
+                    fold(&core),
+                    expected,
+                    "fold must track every publish at round {round}"
+                );
+            }
+        }
+        // A disable/enable round-trip appends a ClearAll the consumer ignores; the fold must not see it either.
+        core.set_enabled(false);
+        core.set_enabled(true);
+        assert_eq!(fold(&core), expected);
+        assert_eq!(core.stats().published, 10_000);
+        assert!(
+            core.sink().len() <= SINK_COMPACTION_THRESHOLD + uris.len(),
+            "sink must stay bounded by threshold + distinct uris, got {}",
+            core.sink().len()
+        );
+        // Below the threshold the log stays complete (the golden replay face relies on it).
+        let mut small = DiagnosticSchedulerCore::new(DiagnosticLayer::Semantic);
+        for round in 0..16u32 {
+            small.request(
+                uris[(round as usize) % uris.len()],
+                Some(round as i64),
+                sync_task(vec![round]),
+            );
+        }
+        assert_eq!(small.sink().len(), 16);
     }
 }
