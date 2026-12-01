@@ -129,17 +129,28 @@ function pack({ only }) {
   return index;
 }
 
+/**
+ * spawnSync invocation for an npm subcommand.
+ *
+ * Windows ships npm only as npm.cmd, and Node refuses to spawn a .cmd file
+ * directly (EINVAL), so route it through cmd.exe there; POSIX hosts resolve
+ * the plain binary. Returns [command, args, options] for spreading.
+ */
+function npmInvocation(args, options = {}) {
+  if (process.platform === 'win32') {
+    return ['cmd.exe', ['/d', '/s', '/c', 'npm', ...args], options];
+  }
+  return ['npm', args, options];
+}
+
 /** npm pack for one package directory; returns the tarball facts. */
 function packOne(name, directory) {
   fs.mkdirSync(distDir, { recursive: true });
-  // Windows ships npm as npm.cmd, which spawnSync cannot resolve without a
-  // shell; POSIX hosts keep the plain binary name.
-  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const result = spawnSync(npmBin, ['pack', '--json', '--pack-destination', distDir], {
+  const result = spawnSync(...npmInvocation(['pack', '--json', '--pack-destination', distDir], {
     cwd: directory,
     stdio: 'pipe',
     encoding: 'utf8'
-  });
+  }));
   if (result.error || result.status !== 0) {
     throw new Error(`npm pack failed for ${name}: ${result.stderr || result.error?.message}`);
   }
@@ -360,8 +371,7 @@ function publish({ dry }) {
 }
 
 function runNpm(args, directory) {
-  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const result = spawnSync(npmBin, args, { cwd: directory, stdio: 'inherit' });
+  const result = spawnSync(...npmInvocation(args, { cwd: directory, stdio: 'inherit' }));
   if (result.error || result.status !== 0) {
     throw new Error(`npm ${args.join(' ')} failed (${result.status ?? result.error?.message})`);
   }
