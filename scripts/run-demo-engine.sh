@@ -131,7 +131,16 @@ write_kbengine_xml() {
 		</telnet_service>
 	</cellapp>
 	<loginapp><internalInterface> $nic </internalInterface>$LOGINAPP_PORTS</loginapp>
-	<bots><internalInterface> $nic </internalInterface></bots>
+	<!-- DEMO-GAME-024: the fixed bots --cid only pins the account names
+	     together with a non-zero account_name_suffix_inc (engine default
+	     0 = random suffix per bots process, so every re-boot logged into
+	     NEW accounts and the persisted-avatar replay never ran --
+	     2026-12-01 real-machine finding). -->
+	<bots><internalInterface> $nic </internalInterface>
+		<account_infos>
+			<account_name_suffix_inc> 1 </account_name_suffix_inc>
+		</account_infos>
+	</bots>
 	<baseapp><backupPeriod> 500 </backupPeriod><internalInterface> $nic </internalInterface>$BASEAPP_PORTS
 		<telnet_service>
 			<port> $BASE_TELNET_PORT </port>
