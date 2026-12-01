@@ -574,8 +574,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 292,
-          "class_line": 12,
+          "class_end_line": 345,
+          "class_line": 13,
           "facet": "base",
           "file": "scripts/base/Account.py"
         },
@@ -666,8 +666,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 2840,
-          "class_line": 61,
+          "class_end_line": 3047,
+          "class_line": 63,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -675,7 +675,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 610,
+          "class_end_line": 648,
           "class_line": 11,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"

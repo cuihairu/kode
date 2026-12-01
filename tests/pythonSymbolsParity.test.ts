@@ -127,13 +127,14 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       sym('reqSeizeBody', 441, 1, 447, []),
       sym('reqTradeInvite', 447, 1, 453, []),
       sym('mailGrantItems', 453, 1, 465, []),
-      sym('containerTakeFromBag', 465, 1, 487, []),
-      sym('containerGrantItems', 487, 1, 498, []),
-      sym('containerSeedItems', 498, 1, 509, []),
-      sym('castSkill', 509, 1, 585, [['_skillDeny', 517, 3], ['_skillDeny', 520, 3], ['_skillDeny', 526, 3], ['_skillDeny', 529, 3], ['entitiesInRange', 533, 25], ['_skillDeny', 536, 4], ['entitiesInRange', 541, 25], ['_skillDeny', 544, 4], ['_skillRelay', 555, 2], ['_skillRelay', 564, 3], ['_skillRelay', 575, 3], ['_skillRelay', 582, 3]]),
-      sym('applyPassiveSkill', 585, 1, 597, []),
-      sym('_skillDeny', 597, 1, 605, [['_skillRelay', 603, 2]]),
-      sym('_skillRelay', 605, 1, 612, []),
+      sym('mailTakeItems', 465, 1, 503, []),
+      sym('containerTakeFromBag', 503, 1, 525, []),
+      sym('containerGrantItems', 525, 1, 536, []),
+      sym('containerSeedItems', 536, 1, 547, []),
+      sym('castSkill', 547, 1, 623, [['_skillDeny', 555, 3], ['_skillDeny', 558, 3], ['_skillDeny', 564, 3], ['_skillDeny', 567, 3], ['entitiesInRange', 571, 25], ['_skillDeny', 574, 4], ['entitiesInRange', 579, 25], ['_skillDeny', 582, 4], ['_skillRelay', 593, 2], ['_skillRelay', 602, 3], ['_skillRelay', 613, 3], ['_skillRelay', 620, 3]]),
+      sym('applyPassiveSkill', 623, 1, 635, []),
+      sym('_skillDeny', 635, 1, 643, [['_skillRelay', 641, 2]]),
+      sym('_skillRelay', 643, 1, 650, []),
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));

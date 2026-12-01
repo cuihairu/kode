@@ -463,6 +463,44 @@ class Avatar(KBEngine.Entity):
 		INFO_MSG(msg)
 		self.base.onMailItemsGranted(mailDbid)
 
+	def mailTakeItems(self, token, attachments):
+		"""Avatar cell Cell face (MailUser.def, 2026-12-01 review fix):
+		outgoing-mail take, the store counterpart of mailGrantItems. The
+		base send face already resolved the recipient; this leg moves the
+		attachments OUT of the live bag (Inventory.takeItem) so a mail can
+		only carry what the sender actually holds. All-or-nothing: a short
+		stack (or a non-positive entry) puts back whatever already left,
+		earlier entries included, and the ok=0 settlement marks the
+		no-bag deny base-side."""
+		plan = []
+		for item in attachments:
+			itemId, count = int(item["itemId"]), int(item["count"])
+			if itemId <= 0 or count <= 0:
+				msg = (f"Avatar[{self.id}] MAIL TAKE DENY token={token} "
+					f"itemId={itemId} count={count} reason=bad-attach")
+				INFO_MSG(msg)
+				self.base.onMailItemsTaken(token, 0)
+				return
+			plan.append((itemId, count))
+		taken = []
+		for itemId, count in plan:
+			removed = self.bag.takeItem(itemId, count)
+			if removed < count:
+				if removed > 0:
+					self.bag.addItem(itemId, removed)
+				for takenId, takenCount in taken:
+					self.bag.addItem(takenId, takenCount)
+				msg = (f"Avatar[{self.id}] MAIL TAKE DENY token={token} "
+					f"itemId={itemId} asked={count} bag-has={removed} "
+					f"reason=no-bag")
+				INFO_MSG(msg)
+				self.base.onMailItemsTaken(token, 0)
+				return
+			taken.append((itemId, count))
+		msg = f"Avatar[{self.id}] MAIL TAKE token={token} items={plan}"
+		INFO_MSG(msg)
+		self.base.onMailItemsTaken(token, 1)
+
 	def containerTakeFromBag(self, tier, itemId, count):
 		"""Avatar cell Cell face (ContainerKeeper.def, DEMO-GAME-038): the
 		base store face already gated the container side (capacity); this

@@ -115,5 +115,141 @@ class RowDecoderTests(unittest.TestCase):
         self.assertIsNone(mail.header_of_row((b"1", b"s")))
 
 
+class RecipientNameGateTests(unittest.TestCase):
+    """2026-12-01 review fix: the recipient name feeds a SQL literal, so
+    it is gated (normalize_recipient) AND escaped (sql_string) -- two
+    independent layers."""
+
+    def test_plain_name_passes_trimmed(self):
+        self.assertEqual(mail.normalize_recipient("  bob "), ("bob", ""))
+
+    def test_non_strings_denied(self):
+        for bad in (None, 123, 1.5, ["bob"], (b"bob",), {"name": "bob"}):
+            self.assertEqual(mail.normalize_recipient(bad), ("", "bad-recipient"), repr(bad))
+
+    def test_empty_and_blank_denied(self):
+        for bad in ("", " ", "\t\n"):
+            self.assertEqual(mail.normalize_recipient(bad), ("", "bad-recipient"), repr(bad))
+
+    def test_length_bound_is_the_def_database_length(self):
+        # Avatar.def name <DatabaseLength> 64: no longer name can exist
+        self.assertEqual(mail.RECIPIENT_NAME_MAX, 64)
+        ok = "x" * mail.RECIPIENT_NAME_MAX
+        self.assertEqual(mail.normalize_recipient(ok), (ok, ""))
+        self.assertEqual(mail.normalize_recipient(ok + "x"), ("", "bad-recipient"))
+
+    def test_control_characters_denied(self):
+        for bad in ("a\x00b", "a\nb", "a\rb", "a\tb", "a\x1bb", "a\x7f", "\x00"):
+            self.assertEqual(mail.normalize_recipient(bad), ("", "bad-recipient"), repr(bad))
+
+    def test_quotes_are_not_control(self):
+        # quotes pass the gate (names may hold them) -- the escape layer
+        # owns them
+        name, reason = mail.normalize_recipient("x' OR '1'='1' -- ")
+        self.assertEqual(reason, "")
+        self.assertEqual(name, "x' OR '1'='1' --")
+
+    def test_unicode_name_passes(self):
+        name, reason = mail.normalize_recipient("云中君")
+        self.assertEqual((name, reason), ("云中君", ""))
+
+
+class SqlLiteralTests(unittest.TestCase):
+    """mysql literal escaping (default sql_mode): backslash doubles, the
+    quote doubles ANSI-style ('') which also holds under
+    NO_BACKSLASH_ESCAPES."""
+
+    def test_plain(self):
+        self.assertEqual(mail.sql_string("bob"), "'bob'")
+
+    def test_quote_doubled(self):
+        self.assertEqual(mail.sql_string("x' OR '1'='1' -- "), "'x'' OR ''1''=''1'' -- '")
+
+    def test_backslash_doubled(self):
+        # 'a\'b' would end the literal at the quote under default mode
+        self.assertEqual(mail.sql_string("a\\'b"), "'a\\\\''b'")
+
+    def test_double_quote_and_percent_untouched(self):
+        self.assertEqual(mail.sql_string('say "hi" 100% _'), '\'say "hi" 100% _\'')
+
+    def test_non_string_degrades_to_empty_literal(self):
+        self.assertEqual(mail.sql_string(None), "''")
+        self.assertEqual(mail.sql_string(123), "''")
+
+    def test_mysql_round_trip(self):
+        # decode the way MySQL does under default sql_mode: every hostile
+        # name comes back as exactly itself -> nothing can break out
+        def unquote(literal):
+            body = literal[1:-1]
+            out, i = [], 0
+            while i < len(body):
+                if body[i] == "\\" and i + 1 < len(body):
+                    out.append(body[i + 1])
+                    i += 2
+                elif body[i:i + 2] == "''":
+                    out.append("'")
+                    i += 2
+                else:
+                    out.append(body[i])
+                    i += 1
+            return "".join(out)
+
+        names = ["x' OR '1'='1' -- ", "a\\'b", "\\\\", "'; DROP TABLE tbl_Avatar; -- ",
+                 "it's", "''", "\\' OR 1=1 -- ", "云中君"]
+        for name in names:
+            literal = mail.sql_string(name)
+            self.assertEqual(unquote(literal), name, repr(name))
+
+    def test_lookup_sql_is_one_escaped_literal(self):
+        sql = mail.recipient_lookup_sql("x' OR '1'='1' -- ")
+        self.assertEqual(
+            sql, "SELECT id FROM tbl_Avatar WHERE sm_name='x'' OR ''1''=''1'' -- ' LIMIT 1")
+        # the literal is closed exactly once at each end: no lone quote inside
+        self.assertEqual(sql.count("'") % 2, 0)
+        self.assertEqual(mail.recipient_lookup_sql("bob"),
+                         "SELECT id FROM tbl_Avatar WHERE sm_name='bob' LIMIT 1")
+
+
+class ClaimReserveSqlTests(unittest.TestCase):
+    """The claim state flip is ONE conditional statement; the caller
+    must read affected rows == 1 before granting."""
+
+    def test_reserve_is_conditional_on_unread_and_owner(self):
+        self.assertEqual(
+            mail.claim_reserve_sql(77, 11),
+            "UPDATE tbl_Mail SET sm_mailState=1 WHERE id=77 AND sm_recipientDbid=11 "
+            "AND sm_mailState=0")
+
+    def test_release_is_the_inverse(self):
+        self.assertEqual(
+            mail.claim_release_sql(77, 11),
+            "UPDATE tbl_Mail SET sm_mailState=0 WHERE id=77 AND sm_recipientDbid=11 "
+            "AND sm_mailState=1")
+
+    def test_ids_coerce_to_numbers_only(self):
+        # the def types are UINT64/UINT32: int() keeps the SQL numeric.
+        # Numeric strings / bytes (engine-marshaled cells) coerce; a
+        # hostile string or None can never reach the statement text.
+        self.assertEqual(mail.claim_reserve_sql(2 ** 40, 5),
+                         "UPDATE tbl_Mail SET sm_mailState=1 WHERE id=%i AND sm_recipientDbid=5 "
+                         "AND sm_mailState=0" % 2 ** 40)
+        self.assertEqual(mail.claim_reserve_sql("77", b"11"), mail.claim_reserve_sql(77, 11))
+        for bad in (None, "77 OR 1=1", "77; DROP TABLE tbl_Mail", b"x", [77], object()):
+            with self.assertRaises((TypeError, ValueError)):
+                mail.claim_reserve_sql(bad, 11)
+            with self.assertRaises((TypeError, ValueError)):
+                mail.claim_release_sql(77, bad)
+
+    def test_states_pin(self):
+        self.assertEqual((mail.MAIL_STATE_UNREAD, mail.MAIL_STATE_CLAIMED), (0, 1))
+
+
+class DrillSeedTests(unittest.TestCase):
+    def test_drill_funds_two_attached_sends(self):
+        # the send face takes real stacks now: the drill sends mail A and
+        # mail B with one DEMO_DROP_ITEM_ID each
+        self.assertEqual(mail.DRILL_MAIL_SEED_COUNT, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

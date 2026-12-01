@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import functools
 import time
 
 import KBEngine
@@ -30,6 +31,7 @@ from containers import DRILL_POLL_SECS as CONTAINER_DRILL_POLL_SECS
 from containers import DRILL_TRIES as CONTAINER_DRILL_TRIES
 from containers import DRILL_SEED_COUNT as CONTAINER_DRILL_SEED_COUNT
 from mail import DRILL_MAIL_POLL_SECS, DRILL_MAIL_TRIES
+from mail import DRILL_MAIL_SEED_COUNT
 from mail import MAIL_OP_SENT, MAIL_OP_CLAIMED, MAIL_OP_DELETED
 from skills import DRILL_POLL_SECS as SKILL_DRILL_POLL_SECS
 from skills import DRILL_TRIES as SKILL_DRILL_TRIES
@@ -962,9 +964,12 @@ class Avatar(KBEngine.Proxy):
 	# only job is landing one tbl_Mail row (writeToDB then destroy --
 	# deleteFromDB defaults to False, the row outlives the entity). The
 	# recipient never loads a Mail entity; every face below is a thin
-	# base over executeRawDatabaseCommand row checks, and the claim
-	# grant rides the real cell bag (Inventory.addItem, the
-	# monster-drop channel).
+	# base over executeRawDatabaseCommand row checks, and both item legs
+	# ride the real cell bag (Inventory addItem/takeItem, the
+	# monster-drop channel): an outgoing mail only carries stacks that
+	# LEFT the sender's bag (2026-12-01 review fix -- they used to be
+	# minted into the row), and a claim flips the row CLAIMED through a
+	# conditional UPDATE before anything is granted.
 
 	def _pushMailResult(self, op, mailDbid, ok, reason):
 		if self.client is not None:
@@ -973,10 +978,16 @@ class Avatar(KBEngine.Proxy):
 	def reqSendMail(self, recipientName, title, body, attachItemId, attachCount):
 		"""
 		Exposed. (MailUser.def, DEMO-GAME-037) Validate through
-		common/mail.validate_send, resolve the recipient dbid by avatar
-		name (tbl_Avatar.sm_name -- the 034 DB-roster anchor), then land
-		the Mail row (createEntityLocally -> writeToDB -> destroy-keep-row).
-		attachItemId=0 sends a plain letter.
+		common/mail.validate_send, gate the recipient name
+		(common/mail.normalize_recipient -- the lookup literal is built
+		escaped by common/mail.recipient_lookup_sql), resolve the
+		recipient dbid by avatar name (tbl_Avatar.sm_name -- the 034
+		DB-roster anchor), then land the Mail row (createEntityLocally ->
+		writeToDB -> destroy-keep-row). attachItemId=0 sends a plain
+		letter. With attachments the stacks must leave the sender's bag
+		first: cell.mailTakeItems moves them out (all-or-nothing) and
+		onMailItemsTaken creates the row with exactly what was taken; a
+		short bag denies no-bag and nothing is created.
 		"""
 		atts = [(attachItemId, attachCount)] if attachItemId else []
 		ok, reason = mail.validate_send(title, body, atts)
@@ -985,25 +996,31 @@ class Avatar(KBEngine.Proxy):
 			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_SENT, 0, False, reason)
 			return
-		outbox = getattr(self, "_mailOutbox", None)
-		if outbox is None:
-			outbox = self._mailOutbox = []
-		outbox.append({
-			"recipientName": (recipientName or "").strip(),
+		recipient, reason = mail.normalize_recipient(recipientName)
+		if not recipient:
+			msg = f"Avatar[{self.id}] MAIL SEND DENY reason={reason}"
+			INFO_MSG(msg)
+			self._pushMailResult(MAIL_OP_SENT, 0, False, reason)
+			return
+		if atts and self.cell is None:
+			msg = f"Avatar[{self.id}] MAIL SEND DENY reason=no-cell to={recipient}"
+			INFO_MSG(msg)
+			self._pushMailResult(MAIL_OP_SENT, 0, False, "no-cell")
+			return
+		payload = {
+			"recipientName": recipient,
 			"title": title.strip(),
 			"body": body.strip(),
 			"attachments": atts,
-		})
-		sql = ("SELECT id FROM tbl_Avatar WHERE sm_name='%s' LIMIT 1"
-			   % outbox[-1]["recipientName"])
-		KBEngine.executeRawDatabaseCommand(sql, self._onMailRecipientRow)
+		}
+		# the payload rides the callback (functools.partial is a plain
+		# callable for the engine: baseapp.cpp executeRawDatabaseCommand
+		# only checks PyCallable_Check), no shared per-entity slot
+		KBEngine.executeRawDatabaseCommand(
+			mail.recipient_lookup_sql(recipient),
+			functools.partial(self._onMailRecipientRow, payload))
 
-	def _onMailRecipientRow(self, result, affectedRows, insertId, errorMsg):
-		# FIFO pairing: the resolution queries are issued in send order
-		# (the dbmgr works commands one at a time), so the callback pops
-		# the payload it was queued for.
-		outbox = getattr(self, "_mailOutbox", [])
-		payload = outbox.pop(0) if outbox else None
+	def _onMailRecipientRow(self, payload, result, affectedRows, insertId, errorMsg):
 		if result is None:
 			ERROR_MSG(f"Avatar[{self.id}] mail recipient query failed: {errorMsg}")
 			self._pushMailResult(MAIL_OP_SENT, 0, False, "no-recipient")
@@ -1014,11 +1031,62 @@ class Avatar(KBEngine.Proxy):
 			INFO_MSG(msg)
 			self._pushMailResult(MAIL_OP_SENT, 0, False, "no-recipient")
 			return
-		recipientDbid = int(result[0][0])
+		payload["recipientDbid"] = int(result[0][0])
+		if not payload["attachments"]:
+			self._createMail(payload)
+			return
+		if self.cell is None:
+			msg = (f"Avatar[{self.id}] MAIL SEND DENY reason=no-cell "
+				   f"to={payload['recipientName']}")
+			INFO_MSG(msg)
+			self._pushMailResult(MAIL_OP_SENT, 0, False, "no-cell")
+			return
+		# the cell receipt only carries the token (fixed def signature),
+		# so the pending send hangs on a per-entity token table
+		token = getattr(self, "_mailSendToken", 0) + 1
+		self._mailSendToken = token
+		sends = getattr(self, "_mailSends", None)
+		if sends is None:
+			sends = self._mailSends = {}
+		sends[token] = payload
+		msg = (f"Avatar[{self.id}] MAIL TAKE ASK token={token} "
+			   f"to={payload['recipientName']} items={payload['attachments']}")
+		INFO_MSG(msg)
+		self.cell.mailTakeItems(token, [
+			{"itemId": itemId, "count": count}
+			for itemId, count in payload["attachments"]
+		])
+
+	def onMailItemsTaken(self, token, ok):
+		"""
+		KBEngine method. (MailUser.def BaseMethods; cell/Avatar.py
+		mailTakeItems calls it) Receipt of the outgoing take: ok=1 lands
+		the Mail row with exactly the stacks that left the bag, ok=0 is
+		the no-bag deny (nothing created, the bag kept its stacks). A
+		token without a pending send is stale (cell lost meanwhile) and
+		is dropped.
+		"""
+		payload = getattr(self, "_mailSends", {}).pop(int(token), None)
+		if payload is None:
+			msg = f"Avatar[{self.id}] MAIL TAKE receipt token={token} stale (no pending send)"
+			WARNING_MSG(msg)
+			return
+		if not ok:
+			msg = (f"Avatar[{self.id}] MAIL SEND DENY reason=no-bag "
+				   f"to={payload['recipientName']} items={payload['attachments']}")
+			INFO_MSG(msg)
+			self._pushMailResult(MAIL_OP_SENT, 0, False, "no-bag")
+			return
+		msg = (f"Avatar[{self.id}] MAIL TAKE OK token={token} "
+			   f"to={payload['recipientName']} items={payload['attachments']}")
+		INFO_MSG(msg)
+		self._createMail(payload)
+
+	def _createMail(self, payload):
 		props = {
 			"senderDbid": self.databaseID,
 			"senderName": self.name,
-			"recipientDbid": recipientDbid,
+			"recipientDbid": payload["recipientDbid"],
 			"recipientName": payload["recipientName"],
 			"title": payload["title"],
 			"body": payload["body"],
@@ -1031,15 +1099,38 @@ class Avatar(KBEngine.Proxy):
 		m = KBEngine.createEntityLocally("Mail", props)
 		if m is None:
 			ERROR_MSG(f"Avatar[{self.id}] Mail create failed")
+			self._mailRefundTaken(props["attachments"])
 			self._pushMailResult(MAIL_OP_SENT, 0, False, "send-failed")
 			return
 		m.writeToDB(self._onMailSaved)
 
+	def _mailRefundTaken(self, attachments):
+		"""Put the stacks back when a send fails AFTER the cell take
+		landed (Mail create / writeToDB failure): the claim grant face
+		re-adds them, and its onMailItemsGranted(0) receipt finds no
+		claim in flight so the claim face ignores it."""
+		if not attachments:
+			return
+		if self.cell is None:
+			msg = f"Avatar[{self.id}] MAIL SEND REFUND skipped: no cell (stacks lost) items={attachments}"
+			ERROR_MSG(msg)
+			return
+		props = [{"itemId": int(a["itemId"]), "count": int(a["count"])}
+				 for a in attachments]
+		msg = f"Avatar[{self.id}] MAIL SEND REFUND items={props}"
+		INFO_MSG(msg)
+		self.cell.mailGrantItems(0, props)
+
 	def _onMailSaved(self, success, m):
 		"""writeToDB completion: the row is durable (destroy keeps it --
-		deleteFromDB defaults to False)."""
+		deleteFromDB defaults to False). A failed write refunds the
+		attachments the cell already took (the row never landed)."""
 		if not success or m is None:
 			ERROR_MSG(f"Avatar[{self.id}] mail writeToDB FAILED")
+			if m is not None:
+				self._mailRefundTaken(getattr(m, "attachments", None))
+				if not m.isDestroyed:
+					m.destroy()
 			self._pushMailResult(MAIL_OP_SENT, 0, False, "send-failed")
 			return
 		msg = (f"Avatar[{self.id}] MAIL SENT dbid={m.databaseID} "
@@ -1096,81 +1187,176 @@ class Avatar(KBEngine.Proxy):
 	def reqClaimMail(self, mailDbid):
 		"""
 		Exposed. (MailUser.def) Owner + state gate over the row check,
-		then the attachments go in through the real cell bag; the cell
-		settlement callback flips the row state.
+		then the row flips CLAIMED through ONE conditional UPDATE whose
+		affected rows are checked BEFORE the grant (2026-12-01 review fix:
+		the grant used to come first, so two claims racing on one row both
+		granted). The guard is PER ROW: a second claim of a row whose
+		claim is already in flight (lookup pending or row reserved) denies
+		busy synchronously, claims of other rows proceed (2026-12-01
+		real-machine finding: an avatar-wide guard denied the drill's real
+		claim behind the bogus not-found probe whenever that probe's
+		lookup came back late, and the drill gave up at its claim stage).
+		The dbid rides the callback chain (functools.partial), never a
+		shared slot.
 		"""
-		self._claimTarget = mailDbid
+		mailDbid = int(mailDbid)
+		if self._claimHeld(mailDbid):
+			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=busy"
+			INFO_MSG(msg)
+			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "busy")
+			return
+		self._claimLookups().add(mailDbid)
 		sql = ("SELECT sm_recipientDbid, sm_mailState FROM tbl_Mail "
 			   f"WHERE id={mailDbid} LIMIT 1")
-		KBEngine.executeRawDatabaseCommand(sql, self._onClaimRow)
+		KBEngine.executeRawDatabaseCommand(
+			sql, functools.partial(self._onClaimRow, mailDbid))
 
-	def _onClaimRow(self, result, affectedRows, insertId, errorMsg):
-		mailDbid = getattr(self, "_claimTarget", 0)
+	def _claimLookups(self):
+		"""Rows with a claim lookup in flight (nothing reserved yet)."""
+		lookups = getattr(self, "_claimLookupRows", None)
+		if lookups is None:
+			lookups = self._claimLookupRows = set()
+		return lookups
+
+	def _claimReserved(self):
+		"""Rows this avatar reserved CLAIMED, grant not landed yet."""
+		reserved = getattr(self, "_claimReservedRows", None)
+		if reserved is None:
+			reserved = self._claimReservedRows = set()
+		return reserved
+
+	def _claimHeld(self, mailDbid):
+		"""True while a claim of this row is in flight."""
+		return (mailDbid in self._claimLookups()
+			or mailDbid in self._claimReserved())
+
+	def _denyClaim(self, mailDbid, reason):
+		"""Every claim exit path lands here: the row leaves the in-flight
+		sets and the deny reaches the client."""
+		self._claimLookups().discard(mailDbid)
+		self._claimReserved().discard(mailDbid)
+		msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason={reason}"
+		INFO_MSG(msg)
+		self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, reason)
+
+	def _onClaimRow(self, mailDbid, result, affectedRows, insertId, errorMsg):
 		if result is None or not result:
-			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=not-found"
-			INFO_MSG(msg)
-			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "not-found")
+			self._denyClaim(mailDbid, "not-found")
 			return
 		owner, state = int(result[0][0]), int(result[0][1])
 		ok, reason = mail.can_claim(state, owner, self.databaseID)
 		if not ok:
-			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason={reason}"
-			INFO_MSG(msg)
-			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, reason)
+			self._denyClaim(mailDbid, reason)
 			return
 		if self.cell is None:
-			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=no-cell"
-			INFO_MSG(msg)
-			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "no-cell")
+			# refused before the reserve: nothing to revert
+			self._denyClaim(mailDbid, "no-cell")
 			return
-		sql = f"SELECT sm_itemId, sm_count FROM tbl_Mail_attachments WHERE parentID={mailDbid}"
-		KBEngine.executeRawDatabaseCommand(sql, self._onClaimAttRows)
+		KBEngine.executeRawDatabaseCommand(
+			mail.claim_reserve_sql(mailDbid, self.databaseID),
+			functools.partial(self._onClaimReserved, mailDbid))
 
-	def _onClaimAttRows(self, result, affectedRows, insertId, errorMsg):
-		mailDbid = getattr(self, "_claimTarget", 0)
+	def _onClaimReserved(self, mailDbid, result, affectedRows, insertId, errorMsg):
+		# UPDATE: result is None, affectedRows is mysql_affected_rows
+		# (baseapp.cpp onExecuteRawDatabaseCommandCB, nfields == 0).
+		if errorMsg or int(affectedRows or 0) != 1:
+			# the conditional flip touched nothing: another claim (or a
+			# delete) won the row: grant nothing
+			self._denyClaim(mailDbid, "claim-failed")
+			return
+		self._claimLookups().discard(mailDbid)
+		self._claimReserved().add(mailDbid)
+		sql = f"SELECT sm_itemId, sm_count FROM tbl_Mail_attachments WHERE parentID={mailDbid}"
+		KBEngine.executeRawDatabaseCommand(
+			sql, functools.partial(self._onClaimAttRows, mailDbid))
+
+	def _onClaimAttRows(self, mailDbid, result, affectedRows, insertId, errorMsg):
+		if self.cell is None:
+			self._releaseClaim(mailDbid, "no-cell")
+			return
 		atts = mail.attachments_of_rows(result)
 		if not atts:
-			msg = f"Avatar[{self.id}] MAIL CLAIM DENY dbid={mailDbid} reason=bad-attach"
-			INFO_MSG(msg)
-			self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, False, "bad-attach")
+			self._releaseClaim(mailDbid, "bad-attach")
 			return
 		props = [{"itemId": itemId, "count": count} for itemId, count in atts]
 		msg = f"Avatar[{self.id}] MAIL CLAIM dbid={mailDbid} -> cell grant {props}"
 		INFO_MSG(msg)
 		self.cell.mailGrantItems(mailDbid, props)
 
+	def _releaseClaim(self, mailDbid, reason):
+		"""The reservation stands but the grant cannot happen: flip the
+		row back to UNREAD (conditional on CLAIMED, same owner) so the
+		mail stays claimable, then deny. A row cell loss already released
+		only denies (these callbacks landed after the release)."""
+		if mailDbid in self._claimReserved():
+			KBEngine.executeRawDatabaseCommand(
+				mail.claim_release_sql(mailDbid, self.databaseID), self._onClaimReleased)
+		self._denyClaim(mailDbid, reason)
+
+	def _onClaimReleased(self, result, affectedRows, insertId, errorMsg):
+		msg = f"Avatar[{self.id}] MAIL CLAIM RELEASED rows={affectedRows} err={errorMsg}"
+		INFO_MSG(msg)
+
+	def _mailOnCellLost(self):
+		"""Cell loss strands every mail leg waiting on a cell receipt
+		(2026-12-01 review fix): pending outgoing takes deny no-cell (the
+		take message died with the cell, the bag went with it too), and
+		every CLAIMED reservation whose grant never landed reverts to
+		UNREAD so the mail stays claimable. Lookups still in flight deny
+		no-cell when their rows arrive."""
+		sends = getattr(self, "_mailSends", None)
+		if sends:
+			for token in sorted(sends):
+				payload = sends.pop(token)
+				msg = (f"Avatar[{self.id}] MAIL SEND DENY reason=no-cell token={token} "
+					   f"to={payload['recipientName']} (cell lost)")
+				INFO_MSG(msg)
+				self._pushMailResult(MAIL_OP_SENT, 0, False, "no-cell")
+		reserved = self._claimReserved()
+		for dbid in sorted(reserved):
+			msg = (f"Avatar[{self.id}] MAIL CLAIM RELEASED dbid={dbid} "
+				   f"(cell lost before the grant)")
+			INFO_MSG(msg)
+			KBEngine.executeRawDatabaseCommand(
+				mail.claim_release_sql(dbid, self.databaseID),
+				self._onClaimReleased)
+		reserved.clear()
+
 	def onMailItemsGranted(self, mailDbid):
 		"""
 		KBEngine method. (MailUser.def BaseMethods; cell/Avatar.py calls
-		it after every bag grant landed) Flip the row state to claimed.
+		it after every bag grant landed) Receipt of the claim grant: the
+		row was already flipped CLAIMED by the conditional reserve, so
+		this face only reports the success. A dbid with no reservation is
+		not a claim (the send-failure refund rides the same grant face
+		with dbid=0) and is ignored. The granted dbid is remembered so
+		the drill deletes the row it actually claimed.
 		"""
-		msg = f"Avatar[{self.id}] MAIL CLAIMED dbid={mailDbid} (bag grant landed)"
-		INFO_MSG(msg)
-		sql = ("UPDATE tbl_Mail SET sm_mailState=%i "
-			   "WHERE id=%i AND sm_recipientDbid=%i"
-			   % (mail.MAIL_STATE_CLAIMED, mailDbid, self.databaseID))
-		KBEngine.executeRawDatabaseCommand(sql, self._onClaimPersisted)
-
-	def _onClaimPersisted(self, result, affectedRows, insertId, errorMsg):
-		mailDbid = getattr(self, "_claimTarget", 0)
-		msg = f"Avatar[{self.id}] MAIL CLAIM PERSISTED dbid={mailDbid} rows={affectedRows}"
+		if mailDbid not in self._claimReserved():
+			msg = f"Avatar[{self.id}] MAIL GRANT receipt dbid={mailDbid} (no claim in flight, ignored)"
+			INFO_MSG(msg)
+			return
+		self._claimReserved().discard(mailDbid)
+		msg = f"Avatar[{self.id}] MAIL CLAIMED dbid={mailDbid} (bag grant landed, row reserved CLAIMED)"
 		INFO_MSG(msg)
 		self._pushMailResult(MAIL_OP_CLAIMED, mailDbid, True, "claimed")
 		self._mailClaimed = True
+		self._mailClaimedDbid = mailDbid
 		self._mailDrillStep()
 
 	def reqDeleteMail(self, mailDbid):
 		"""
 		Exposed. (MailUser.def) Owner-gated row removal: the mail row and
 		its attachment child rows go together (the engine does not
-		cascade manual deletes).
+		cascade manual deletes). The dbid rides the callback chain, so
+		concurrent deletes of different rows never cross.
 		"""
-		self._deleteTarget = mailDbid
+		mailDbid = int(mailDbid)
 		sql = f"SELECT sm_recipientDbid FROM tbl_Mail WHERE id={mailDbid} LIMIT 1"
-		KBEngine.executeRawDatabaseCommand(sql, self._onDeleteRow)
+		KBEngine.executeRawDatabaseCommand(
+			sql, functools.partial(self._onDeleteRow, mailDbid))
 
-	def _onDeleteRow(self, result, affectedRows, insertId, errorMsg):
-		mailDbid = getattr(self, "_deleteTarget", 0)
+	def _onDeleteRow(self, mailDbid, result, affectedRows, insertId, errorMsg):
 		if result is None or not result:
 			msg = f"Avatar[{self.id}] MAIL DELETE DENY dbid={mailDbid} reason=not-found"
 			INFO_MSG(msg)
@@ -1184,20 +1370,21 @@ class Avatar(KBEngine.Proxy):
 			return
 		sql = (f"DELETE FROM tbl_Mail WHERE id={mailDbid} "
 			   f"AND sm_recipientDbid={self.databaseID}")
-		KBEngine.executeRawDatabaseCommand(sql, self._onMailDeleted)
+		KBEngine.executeRawDatabaseCommand(
+			sql, functools.partial(self._onMailDeleted, mailDbid))
 
-	def _onMailDeleted(self, result, affectedRows, insertId, errorMsg):
-		mailDbid = getattr(self, "_deleteTarget", 0)
+	def _onMailDeleted(self, mailDbid, result, affectedRows, insertId, errorMsg):
 		sql = f"DELETE FROM tbl_Mail_attachments WHERE parentID={mailDbid}"
-		KBEngine.executeRawDatabaseCommand(sql, self._onMailDeletedChildren)
+		KBEngine.executeRawDatabaseCommand(
+			sql, functools.partial(self._onMailDeletedChildren, mailDbid))
 		msg = f"Avatar[{self.id}] MAIL DELETED dbid={mailDbid} rows={affectedRows}"
 		INFO_MSG(msg)
 		self._pushMailResult(MAIL_OP_DELETED, mailDbid, True, "deleted")
 		self._mailDeleted = True
+		self._mailDeletedDbid = mailDbid
 		self._mailDrillStep()
 
-	def _onMailDeletedChildren(self, result, affectedRows, insertId, errorMsg):
-		mailDbid = getattr(self, "_deleteTarget", 0)
+	def _onMailDeletedChildren(self, mailDbid, result, affectedRows, insertId, errorMsg):
 		msg = f"Avatar[{self.id}] MAIL ATTACH ROWS CLEARED dbid={mailDbid} rows={affectedRows}"
 		INFO_MSG(msg)
 
@@ -1224,13 +1411,24 @@ class Avatar(KBEngine.Proxy):
 		self._mailDrillStage = "send"
 		self._mailSavedCount = 0
 		self._mailClaimed = False
+		self._mailClaimedDbid = 0
 		self._mailDeleted = False
+		self._mailDeletedDbid = 0
 		self._mailDrillDbid = 0
 		msg = f"Avatar[{self.id}] MAIL DRILL START self={self.name}"
 		INFO_MSG(msg)
 		# honest-deny anchor: a row that never exists must come back
 		# not-found (claim-face gate proof, free with the drill)
 		self.reqClaimMail(4242424242)
+		# 2026-12-01 review fix: the send face takes the attachments OUT
+		# of the real bag now, so the drill funds its own two attached
+		# sends first through the existing drill seed face (DEMO-GAME-038
+		# containerSeedItems, the same live-bag addItem channel the
+		# container drill uses). Ordered on the same base->cell channel,
+		# the two takes behind it find the stacks. Without a cell the
+		# sends deny no-cell below and the drill gives up honestly.
+		if self.cell is not None:
+			self.cell.containerSeedItems(DEMO_DROP_ITEM_ID, DRILL_MAIL_SEED_COUNT)
 		# mail A: the drill target -- claimed then deleted (the row goes
 		# away, proving the delete face on the real table)
 		self.reqSendMail(self.name, f"drill-{self.name}", "mail drill body",
@@ -1255,8 +1453,15 @@ class Avatar(KBEngine.Proxy):
 			self.reqMailFetch()
 			advanced = True
 		elif stage == "fetch":
-			for dbid, _sender, _title, state in getattr(self, "_mailRows", []):
-				if state == mail.MAIL_STATE_UNREAD:
+			# the drill claims ITS OWN mail, found by title: the two sends'
+			# rows land in arbitrary id order (the recipient lookups come
+			# back from the dbmgr thread pool in any order, so the letter can
+			# carry the lower id). 2026-12-01 real-machine finding: picking
+			# the first UNREAD row by id deleted the letter and left the
+			# drill mail behind on 2 of 10 bots.
+			drillTitle = f"drill-{self.name}"
+			for dbid, _sender, title, state in getattr(self, "_mailRows", []):
+				if state == mail.MAIL_STATE_UNREAD and title == drillTitle:
 					self._mailDrillDbid = dbid
 					self._mailDrillStage = "claim"
 					msg = f"Avatar[{self.id}] MAIL DRILL target dbid={dbid}"
@@ -1268,11 +1473,11 @@ class Avatar(KBEngine.Proxy):
 				# rows visible but all claimed: state-write lag, refetch
 				self.reqMailFetch()
 				advanced = True
-		elif stage == "claim" and self._mailClaimed:
+		elif stage == "claim" and getattr(self, "_mailClaimedDbid", 0) == self._mailDrillDbid:
 			self._mailDrillStage = "delete"
 			self.reqDeleteMail(self._mailDrillDbid)
 			advanced = True
-		elif stage == "delete" and self._mailDeleted:
+		elif stage == "delete" and getattr(self, "_mailDeletedDbid", 0) == self._mailDrillDbid:
 			self._mailDrillStage = "verify"
 			self._mailRows = []
 			self.reqMailFetch()
@@ -1902,6 +2107,8 @@ class Avatar(KBEngine.Proxy):
 		client is normally parked on the account before this fires).
 		"""
 		DEBUG_MSG("Avatar[%i].onLoseCell" % self.id)
+		# mail legs waiting on a cell receipt are stranded (see _mailOnCellLost)
+		self._mailOnCellLost()
 		if self.client is None or getattr(self, "_arenaDestroyPending", False):
 			self.destroy()
 

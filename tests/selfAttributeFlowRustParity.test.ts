@@ -285,8 +285,9 @@ const PRECISION_MOVED_FIXTURE_USAGES = new Set([
   // crates/kode-python/src/self_flow.rs). Both faces are pinned in
   // selfAttributeFlowPrecision.test.ts instead of deep-equality here.
   // Both guard sites (probe disarm + reload disarm) carry the same shape.
-  'Account.py@184:_arenaTimer',
-  'Account.py@200:_arenaTimer'
+  // 2026-12-01: fixture gained `import functools` at the top (+1 every line).
+  'Account.py@185:_arenaTimer',
+  'Account.py@201:_arenaTimer'
 ]);
 
 suite('selfAttributeFlow Rust↔TS 引擎对拍(真实 kode-server)', () => {

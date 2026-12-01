@@ -26,7 +26,8 @@
 		<!-- Settlement receipt: op (1=sent 2=claimed 3=deleted), mail dbid,
 		     ok, deny reason ("not-owner" / "already-claimed" / "not-found"
 		     / "bad-title" / "bad-body" / "bad-attach" / "too-many-attach"
-		     / "no-recipient" / "no-cell"). -->
+		     / "bad-recipient" / "no-recipient" / "no-cell" / "no-bag"
+		     / "busy" / "claim-failed" / "send-failed"). -->
 		<onMailResult>
 			<Arg> UINT8 </Arg>
 			<Arg> UINT64 </Arg>
@@ -66,10 +67,19 @@
 			<Exposed> true </Exposed>
 		</reqMailDrill>
 		<!-- Cell settlement hook (cell/Avatar.py mailGrantItems calls it
-		     after the bag grants land): flips tbl_Mail.sm_mailState. -->
+		     after the bag grants land): the claim row was already flipped
+		     CLAIMED by the conditional reserve, this face only reports it. -->
 		<onMailItemsGranted>
 			<Arg> UINT64 </Arg>
 		</onMailItemsGranted>
+		<!-- Cell settlement hook for the OUTGOING take (cell/Avatar.py
+		     mailTakeItems calls it): token pairs the receipt with the
+		     pending send base-side, ok=0 means nothing left the bag
+		     (deny no-bag). Not exposed: only the own cell can call it. -->
+		<onMailItemsTaken>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onMailItemsTaken>
 	</BaseMethods>
 
 	<CellMethods>
@@ -80,5 +90,14 @@
 			<Arg> UINT64 </Arg>
 			<Arg> ARRAY <of> ITEM_INFO </of> </Arg>
 		</mailGrantItems>
+		<!-- Base -> cell take for an outgoing mail (2026-12-01 review fix:
+		     the send face used to mint the attachments into the Mail row
+		     without touching the sender's bag). All-or-nothing: every
+		     stack must be in the bag (Inventory.takeItem) or nothing leaves
+		     it; the cell calls back base.onMailItemsTaken(token, ok). -->
+		<mailTakeItems>
+			<Arg> UINT64 </Arg>
+			<Arg> ARRAY <of> ITEM_INFO </of> </Arg>
+		</mailTakeItems>
 	</CellMethods>
 </root>

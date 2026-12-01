@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import functools
 import random
 
 import KBEngine
@@ -212,8 +213,10 @@ class Account(KBEngine.Proxy):
 		exposed.(DEMO-GAME-024 DB persistence round trip)
 		Select an avatar by name: a roster hit reads the avatar back from
 		the DB via createEntityFromDBID (the read half of the
-		writeToDB/readFromDB round trip), a miss falls through to
-		reqCreateAvatar. Empty name = select the first roster entry
+		writeToDB/readFromDB round trip), a miss resolves against the
+		persisted roster first (ownership proof, _onPersistedRoster) and
+		only a true miss falls through to reqCreateAvatar. Empty name =
+		select the first roster entry
 		(024 real-machine findings: stable naming proved impossible --
 		bots client entity ids drift every boot (id bases flip with the
 		app start order) and accountName is empty via getattr on both
@@ -235,38 +238,88 @@ class Account(KBEngine.Proxy):
 			# Roster miss. First try the autoload channel: avatars written
 			# with shouldAutoLoad=1 are restored into KBEngine.entities by
 			# the engine EntityAutoLoader at boot (base entity, no client
-			# attached). Hand this login the first idle restored Avatar
-			# (demo scale: one avatar per account; the bots connect in
-			# account-slot order so order-pairing is deterministic).
-			restored = [e for e in KBEngine.entities.values()
-				if getattr(e, "className", "") == "Avatar" and e.client is None]
-			if len(restored) > 0:
-				avatar = restored[0]
-				# DEMO-GAME-029 ordering: client handover first, cell second —
-				# the cellapp attaches the witness only when the cell-create
-				# message carries hasClient=true. Autoloaded avatars sit
-				# cell-less until selected (their boot-time __init__ no longer
-				# enters the space), so the cell is created here, after the
-				# handover.
-				self.giveClientTo(avatar)
-				if avatar.cell is None and not avatar.isDestroyed:
-					avatar.enterSpace(DEMO_SPACE_INDEX)
-				msg = (f"Account[{self.id}] REBOUND RESTORED AVATAR id={avatar.id} "
-					f"name={avatar.name} realm={avatar.realm} exp={avatar.experience} "
-					f"sectId={avatar.sectId}")
-				INFO_MSG(msg)
-				INFO_MSG(f"Account[{self.id}] rebind restored avatar {avatar.name}")
-				return
-			if not name:
-				name = f"bot{self.id}"
-			INFO_MSG(f"Account[{self.id}].reqSelectAvatar: {name} not in roster, create")
-			msg = f"Account[{self.id}] SELECT AVATAR {name}: not in roster -> create"
-			INFO_MSG(msg)
-			self.reqCreateAvatar(name, 1)
+			# attached). 2026-12-01 review fix: the in-memory roster is
+			# empty at every boot (the login blob carries no child
+			# tables), and this branch used to hand the login the FIRST
+			# idle Avatar in the world -- any account could adopt any
+			# avatar. Ownership is now proven against the PERSISTED roster
+			# (tbl_Account_avatars child rows, parentID = this account
+			# row id = Account.databaseID, set by the engine at login:
+			# baseapp.cpp onQueryAccountCBFromDbmgr pEntity->dbid); those
+			# rows are written only by _onNewAvatarSaved on the owning
+			# account. The requested name rides the callback.
+			sql = ("SELECT sm_dbid, sm_name FROM tbl_Account_avatars "
+				   "WHERE parentID=%i" % self.databaseID)
+			KBEngine.executeRawDatabaseCommand(
+				sql, functools.partial(self._onPersistedRoster, name))
 			return
 		msg = f"Account[{self.id}] SELECT AVATAR {name}: roster dbid={dbid} -> readFromDB"
 		INFO_MSG(msg)
 		KBEngine.createEntityFromDBID("Avatar", dbid, self._onAvatarLoaded)
+
+	def _onPersistedRoster(self, name, result, affectedRows, insertId, errorMsg):
+		"""Roster-miss resolution over the persisted roster (reqSelectAvatar).
+		Only an Avatar provably owned by this account is handed over: a
+		restored idle one whose databaseID is in the roster rows, or --
+		when it was not autoloaded -- the row itself read back through
+		createEntityFromDBID (the roster-hit path). No owned row means a
+		true miss: fall through to creation, never to a foreign avatar.
+		A failed query owns nothing (fail closed)."""
+		rows = []
+		if result:
+			for row in result:
+				if row is None or len(row) < 2:
+					continue
+				# row cells arrive as bytes (DEMO-GAME-022 finding)
+				rosterName = row[1]
+				if isinstance(rosterName, bytes):
+					rosterName = rosterName.decode("utf-8", "replace")
+				try:
+					rows.append((int(row[0] or 0), rosterName))
+				except (TypeError, ValueError):
+					continue
+		owned = {dbid for dbid, _name in rows if dbid > 0}
+		restored = [e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Avatar" and e.client is None
+			and getattr(e, "databaseID", 0) in owned]
+		if len(restored) > 0:
+			avatar = restored[0]
+			# DEMO-GAME-029 ordering: client handover first, cell second —
+			# the cellapp attaches the witness only when the cell-create
+			# message carries hasClient=true. Autoloaded avatars sit
+			# cell-less until selected (their boot-time __init__ no longer
+			# enters the space), so the cell is created here, after the
+			# handover.
+			self.giveClientTo(avatar)
+			if avatar.cell is None and not avatar.isDestroyed:
+				avatar.enterSpace(DEMO_SPACE_INDEX)
+			msg = (f"Account[{self.id}] REBOUND RESTORED AVATAR id={avatar.id} "
+				f"name={avatar.name} dbid={avatar.databaseID} realm={avatar.realm} "
+				f"exp={avatar.experience} sectId={avatar.sectId}")
+			INFO_MSG(msg)
+			INFO_MSG(f"Account[{self.id}] rebind restored avatar {avatar.name}")
+			return
+		if owned:
+			# owned row, avatar not in the world: read it back (the
+			# roster-hit path) -- the requested name, or the first row
+			# for an empty name (the roster rule)
+			target = None
+			for dbid, rosterName in rows:
+				if dbid > 0 and (rosterName == name or not name):
+					target = (dbid, rosterName)
+					break
+			if target is not None:
+				msg = (f"Account[{self.id}] SELECT AVATAR {target[1]}: "
+					f"persisted roster dbid={target[0]} -> readFromDB")
+				INFO_MSG(msg)
+				KBEngine.createEntityFromDBID("Avatar", target[0], self._onAvatarLoaded)
+				return
+		if not name:
+			name = f"bot{self.id}"
+		INFO_MSG(f"Account[{self.id}].reqSelectAvatar: {name} not in roster, create")
+		msg = f"Account[{self.id}] SELECT AVATAR {name}: not in roster -> create"
+		INFO_MSG(msg)
+		self.reqCreateAvatar(name, 1)
 
 	def _onAvatarLoaded(self, baseRef, dbid, wasActive):
 		"""
