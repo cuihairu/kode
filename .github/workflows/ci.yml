@@ -146,9 +146,12 @@ jobs:
       run: pnpm exec vitest run --exclude tests/kodeDefRenameParity.test.ts
 
 
+    # Ratchet (I18N-DRAIN-SEATS): ts/js/rs/go comments joined the gate on
+    # 2026-12-01 with ~41k存量 occurrences grandfathered in the baseline file;
+    # new Chinese comments fail the gate, drained files get pruned from it.
     - name: Check no CJK comments
       timeout-minutes: 5
-      run: python3 scripts/ci/check_no_cjk_comments.py
+      run: python3 scripts/ci/check_no_cjk_comments.py --ratchet scripts/ci/cjk_comment_baseline.txt
 
     - name: 运行代码检查
       timeout-minutes: 5

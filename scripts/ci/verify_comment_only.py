@@ -2,7 +2,7 @@
 """Comment-only verifier: prove that worktree edits touched only comments /
 docstrings, never code or string literals.
 
-For every changed C++/Lua/Python source file, masks comment+docstring spans
+For every changed C++/Lua/Python/TS/JS/Rust/Go source file, masks comment+docstring spans
 in both HEAD and worktree versions, strips ALL whitespace, and compares the
 remaining token streams.  Byte-identical token streams prove the diff was
 confined to comment text (string literals are compared verbatim — they must
@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 
+from check_no_cjk_comments import EXTS
 from cjk_comment_lexer import comment_spans
 
 _CODING_RE = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)", re.MULTILINE)
@@ -75,8 +76,7 @@ def _decode(raw: bytes, path: str) -> str:
 
 
 def main() -> int:
-    files = [p for p in tracked_changed() if p.rsplit(".", 1)[-1].lower() in
-             {"cpp", "cc", "cxx", "h", "hh", "hpp", "hxx", "inl", "ipp", "lua", "py"}]
+    files = [p for p in tracked_changed() if p.rsplit(".", 1)[-1].lower() in EXTS]
     if not files:
         print("verify: no changed source files")
         return 0

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Lexical comment/docstring span extraction for apollo (C++ / Lua / Python).
+"""Lexical comment/docstring span extraction for apollo (C++ / Lua / Python)
+and for kode (TypeScript / JavaScript, Rust, Go).
 
 One API for the i18n campaign tooling:
 
@@ -12,6 +13,12 @@ C++: line/ block comments, string and char literals with escapes, raw strings
 R"delim(...)delim".  Lua: -- line, --[[...]] / --[=[...]=] blocks, short and
 long strings.  Python: tokenize-based; COMMENT tokens plus docstrings (the
 first string statement of a module / class / function).
+TypeScript/JavaScript: // and /* */ comments, '...'/"..." strings, template
+literals with nested ${} expressions (comments inside the expressions count),
+regex literals told apart from division by the preceding token.  Rust: //,
+nested /* */, "...", r"..." / r#"..."# raw strings, b"..." bytes, char
+literals (lifetimes are not literals).  Go: //, /* */, "..." strings, '...'
+runes, `...` raw strings.
 
 Strings are NOT spans: Chinese string literals (log / UI / error copy) must
 stay byte-identical by campaign rule.
@@ -182,8 +189,13 @@ def _py_spans(src: str) -> list[tuple[int, int, str]]:
     # class / function). Treated as translatable documentation, not strings.
     try:
         import ast
+        import warnings
 
-        tree = ast.parse(src)
+        with warnings.catch_warnings():
+            # vendored py files carry "\d"-style escapes in plain strings; the
+            # SyntaxWarning they raise is not this scanner's business
+            warnings.simplefilter("ignore", SyntaxWarning)
+            tree = ast.parse(src)
         byte_cols = sys.version_info >= (3, 14)
         for node in ast.walk(tree):
             if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -208,6 +220,229 @@ def _py_spans(src: str) -> list[tuple[int, int, str]]:
     return spans
 
 
+
+# Keywords after which a `/` starts a regex literal rather than a division.
+_TS_REGEX_KEYWORDS = frozenset(
+    "return typeof instanceof in of new delete void throw case do else yield await".split()
+)
+_TS_IDENT_EXTRA = "_$"
+
+
+def _ts_spans(src: str) -> list[tuple[int, int, str]]:
+    """TypeScript/JavaScript comment spans.
+
+    Two states: code and template text.  `template_stack` holds, for each open
+    template literal, either -1 (inside the text) or the brace depth at which
+    its ${ expression closes.  A regex literal is recognised when the previous
+    significant token allows one (start of file, operator, `(`, `,`, keyword
+    such as `return`); after an identifier, a literal or `)`/`]` a `/` is a
+    division and is skipped as code.
+    """
+    spans: list[tuple[int, int, str]] = []
+    i, n = 0, len(src)
+    regex_ok = True
+    template_stack: list[int] = []
+    depth = 0
+    in_text = False
+    while i < n:
+        c = src[i]
+        if in_text:
+            if c == "\\":
+                i += 2
+            elif c == "`":
+                in_text = False
+                template_stack.pop()
+                i += 1
+                regex_ok = False
+            elif c == "$" and src.startswith("${", i):
+                in_text = False
+                template_stack.append(depth)
+                i += 2
+                regex_ok = True
+            else:
+                i += 1
+            continue
+        if c == "/" and src.startswith("//", i):
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            spans.append((i, j, "comment"))
+            i = j
+        elif c == "/" and src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            spans.append((i, j, "comment"))
+            i = j
+        elif c in "\"'":
+            j = _skip_quoted(src, i, c)
+            i = j
+            regex_ok = False
+        elif c == "`":
+            in_text = True
+            template_stack.append(-1)
+            i += 1
+        elif c == "/" and regex_ok:
+            i = _skip_regex(src, i)
+            regex_ok = False
+        elif c == "{":
+            depth += 1
+            i += 1
+            regex_ok = True
+        elif c == "}":
+            if template_stack and template_stack[-1] == depth:
+                template_stack.pop()
+                in_text = True
+                i += 1
+                regex_ok = False
+            else:
+                depth -= 1
+                i += 1
+                regex_ok = False
+        elif c.isalpha() or c in _TS_IDENT_EXTRA:
+            j = i
+            while j < n and (src[j].isalnum() or src[j] in _TS_IDENT_EXTRA):
+                j += 1
+            regex_ok = src[i:j] in _TS_REGEX_KEYWORDS
+            i = j
+        elif c.isdigit():
+            j = i + 1
+            while j < n and (src[j].isalnum() or src[j] in "._"):
+                j += 1
+            i = j
+            regex_ok = False
+        elif c.isspace():
+            i += 1
+        else:
+            regex_ok = c not in ")]"
+            i += 1
+    return spans
+
+
+def _skip_quoted(src: str, i: int, quote: str) -> int:
+    """i sits on the opening quote; return the index just past the closer."""
+    j = i + 1
+    n = len(src)
+    while j < n:
+        c = src[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == quote or c == "\n":
+            return j + 1
+        j += 1
+    return n
+
+
+def _skip_regex(src: str, i: int) -> int:
+    """i sits on the opening `/` of a regex literal; return the index past it."""
+    j = i + 1
+    n = len(src)
+    in_class = False
+    while j < n:
+        c = src[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == "\n":
+            return j  # not a regex after all; stop at the line end
+        if in_class:
+            if c == "]":
+                in_class = False
+        elif c == "[":
+            in_class = True
+        elif c == "/":
+            j += 1
+            while j < n and (src[j].isalnum() or src[j] in "_$"):
+                j += 1
+            return j
+        j += 1
+    return n
+
+
+# Rust: raw string prefix r, br, r#"..."# (1..=n hashes); identifiers never
+# end right before the quote, so `r"` after an identifier char is not a string.
+_RAW_START = re.compile(r'(?:b?r)(#*)"')
+_CHAR = re.compile(r"'(?:\\u\{[0-9a-fA-F]{1,6}\}|\\.|[^\\'])'")
+
+
+def _ident_char(c: str) -> bool:
+    return c.isalnum() or c == "_"
+
+
+def _rust_spans(src: str) -> list[tuple[int, int, str]]:
+    spans: list[tuple[int, int, str]] = []
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if c == "/" and src.startswith("//", i):
+            j = src.find("\n", i)
+            j = n if j == -1 else j
+            spans.append((i, j, "comment"))
+            i = j
+        elif c == "/" and src.startswith("/*", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if src.startswith("/*", j):
+                    depth += 1
+                    j += 2
+                elif src.startswith("*/", j):
+                    depth -= 1
+                    j += 2
+                else:
+                    j += 1
+            spans.append((i, j, "comment"))
+            i = j
+        elif c in "br" and (i == 0 or not _ident_char(src[i - 1])):
+            m = _RAW_START.match(src, i)
+            if m:
+                closer = '"' + m.group(1)
+                j = src.find(closer, m.end())
+                j = n if j == -1 else j + len(closer)
+                i = j
+            elif src.startswith('b"', i):
+                i = _skip_quoted(src, i + 1, '"')
+            elif src.startswith("b'", i):
+                m2 = _CHAR.match(src, i + 1)
+                i = m2.end() if m2 else i + 2
+            else:
+                i += 1
+        elif c == '"':
+            i = _skip_quoted(src, i, '"')
+        elif c == "'":
+            m = _CHAR.match(src, i)
+            if m:
+                i = m.end()  # char literal
+            else:
+                i += 1  # lifetime ('a, 'static) — not a literal
+        else:
+            i += 1
+    return spans
+
+
+def _go_spans(src: str) -> list[tuple[int, int, str]]:
+    spans: list[tuple[int, int, str]] = []
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if c == "/" and src.startswith("//", i):
+            j = src.find("\n", i)
+            j = n if j == -1 else j
+            spans.append((i, j, "comment"))
+            i = j
+        elif c == "/" and src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            j = n if j == -1 else j + 2
+            spans.append((i, j, "comment"))
+            i = j
+        elif c in "\"'":
+            i = _skip_quoted(src, i, c)
+        elif c == "`":
+            j = src.find("`", i + 1)
+            i = n if j == -1 else j + 1
+        else:
+            i += 1
+    return spans
+
+
 _LEXERS = {
     ".cpp": _cpp_spans,
     ".cc": _cpp_spans,
@@ -220,6 +455,15 @@ _LEXERS = {
     ".ipp": _cpp_spans,
     ".lua": _lua_spans,
     ".py": _py_spans,
+    ".ts": _ts_spans,
+    ".tsx": _ts_spans,
+    ".mts": _ts_spans,
+    ".cts": _ts_spans,
+    ".js": _ts_spans,
+    ".mjs": _ts_spans,
+    ".cjs": _ts_spans,
+    ".rs": _rust_spans,
+    ".go": _go_spans,
 }
 
 
