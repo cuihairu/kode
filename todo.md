@@ -3335,7 +3335,8 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 
 已完成本日前置(载体 01c8dd7a):templates/demo-game→templates/assets 改名(全部引用收编,vitest 67/67+python 3 门绿);templates/kbe 引擎源树入仓(137M,排除 .a/.o 构建产物,.vscodeignore 排 VSIX)。
 
-- [ ] I18N-DRAIN · P1 · 存量中文注释翻译下一批（40 文件/批，完成后勾此写新一条接力；全仓归零则只勾不写）——I18N-DRAIN-001
+- [x] I18N-DRAIN · P1 · 存量中文注释翻译下一批（40 文件/批，完成后勾此写新一条接力；全仓归零则只勾不写）——I18N-DRAIN-001（fleetd 席 2026-12-01 五批落:41131→39202 处/1656→1456 文件,载体 0c29fc923/8df3ae0c4/60d39b776/127db863c/e6e431c8b,证据 docs/evidence/i18n-drain-seats-20261201/kode-02..06;每批 comment-only 逐字节验证+ratchet 门禁+compile/vitest 1037 文件 13296 用例绿）
+- [ ] I18N-DRAIN · P1 · 存量中文注释翻译下一批（40 文件/批，完成后勾此写新一条接力；全仓归零则只勾不写）——I18N-DRAIN-002（余 39202 处/1456 文件;选批口径 scripts/ci/i18n_batch.py plan --max-files 40 --include 'src/*,crates/*,scripts/*' 少者优先;暂排除三类待单列批:src/generated/* 头模板、tests/* 与 crates/*/tests/* 与 src/test/*、兄弟席脏面文件;baseline scripts/ci/cjk_comment_baseline.txt 归零后删除并撤 --ratchet;ADVREV-24 三文件 navigation.ts/protocol_frame.rs/diagnostics.ts 按 lexer 实数 149/58/261 处未到批序,随本条清）
 
 ## 2026-12-01 kode-mcp HTTP 传输+固定端口（用户问「外部调用端口固定比较好? 配置里配置 mcp 开启方式和端口?」→ 定稿）
 - [ ] MCP-HTTP-001 [P1] 设计定稿:docs/design/mcp-http-transport.md(端口固定可配 kbengine.mcp.httpPort=9361,固定被占不顺延;httpPort=0=随机端口 READY 行回实际端口 VS Code 内用、外部 agent 场景须固定端口,transport stdio|http,httpToken 空则自动生成并持久化——外部 agent 配置是静态文本,端口/token 漂移=配置作废;子进程协议 --http 127.0.0.1:<port> --token,listener 就绪后 stderr KODE_MCP_HTTP_READY,端口占用直接失败不漂移;statusbar QuickPick 关闭/stdio/HTTP/复制外部配置;copyAgentConfig 出 claude mcp add 命令+通用 .mcp.json 片段;rmcp 3.11 transport-streamable-http-server feature;安全=127.0.0.1 写死+Bearer token 不进日志;多 workspace 收敛单端点)
