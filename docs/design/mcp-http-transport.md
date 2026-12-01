@@ -24,7 +24,7 @@ kode-mcp 现在只有 stdio（`run_stdio`，rmcp `transport-io`），只能被"�
 | 设置键 | 默认 | 说明 |
 |---|---|---|
 | `kbengine.mcp.transport` | `stdio` | `stdio` \| `http`。stdio=现状零变化；http=扩展 spawn 常驻子进程并注册 HTTP definition |
-| `kbengine.mcp.httpPort` | `9361` | 固定端口（KBE 默认端口段外的易记值）。**不传 0**（0=随机端口=外部配置作废） |
+| `kbengine.mcp.httpPort` | `9361` | 固定端口（KBE 默认端口段外的易记值）。**`0` = 随机端口**（OS 分配空闲端口）：仅适合纯 VS Code 内用——扩展从子进程 READY 行取实际端口注册 definition，外部无感；给外部 agent（Claude Code 等）用必须填固定端口，否则每次重启 URL 变化、外部配置作废 |
 | `kbengine.mcp.httpToken` | `""`（空=自动生成，持久化进 workspace storage） | 请求头 `Authorization: Bearer <token>`；127.0.0.1 绑定 + token 双保险 |
 
 多 workspace 收敛：HTTP 模式**全局一个端点**（ kode-mcp 本就支持多 root 扫描，扩展把所有 workspace 的 assets root 拼进子进程 argv），不再像 stdio 那样每 folder 一个 server。
@@ -35,7 +35,9 @@ kode-mcp 现在只有 stdio（`run_stdio`，rmcp `transport-io`），只能被"�
 kode-mcp <root1> <root2> ... --http 127.0.0.1:<port> --token <token>
 ```
 
-- 退出码/就绪信号：子进程在 HTTP listener 就绪后向 stderr 打一行 `KODE_MCP_HTTP_READY addr=127.0.0.1:9361`，扩展读到即注册 `McpHttpServerDefinition`。**端口被占时不顺延**——直接报错退出（端口漂移破坏固定端口语义，宁可失败让人改配置）。
+- 退出码/就绪信号：子进程在 HTTP listener 就绪后向 stderr 打一行 `KODE_MCP_HTTP_READY addr=127.0.0.1:<实际端口>`，扩展读到即注册 `McpHttpServerDefinition`。两种端口语义：
+  - **配置非 0（固定）**：端口被占 → 直接报错退出，**不顺延**（漂移=外部配置作废，宁可失败让人改配置）；
+  - **配置 `0`（随机）**：OS 分配空闲端口，扩展从 READY 行取实际端口注册——VS Code 内无感，但每次重启端口变化，外部 agent 配置不适用。
 - `--probe` 行为不变（stdio 探活）。
 - stdio 模式定义生成逻辑原样保留（`McpStdioServerDefinition` 路径不动，向后兼容）。
 
@@ -84,7 +86,7 @@ Kode MCP: 运行中 (stdio)  ▾
 
 1. `kode-mcp <root> --http 127.0.0.1:9361 --token abc` 后，`curl` MCP initialize 握手成功（Streamable HTTP）。
 2. 不带 token → 401/拒绝。
-3. 端口被占 → 子进程非零退出 + 扩展报错，**不漂移**。
+3. 固定端口被占 → 子进程非零退出 + 扩展报错，**不漂移**；`0` → READY 行报实际端口，definition 用之。
 4. VS Code 内 Copilot 用 HTTP definition 工具可用（列工具数 ≈ stdio）。
 5. `claude mcp add ...` 后 Claude Code 会话内 `search_entities` 等工具可用。
 6. stdio 老路径回归不变（现有单测全绿）。
