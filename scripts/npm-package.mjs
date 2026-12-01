@@ -132,7 +132,10 @@ function pack({ only }) {
 /** npm pack for one package directory; returns the tarball facts. */
 function packOne(name, directory) {
   fs.mkdirSync(distDir, { recursive: true });
-  const result = spawnSync('npm', ['pack', '--json', '--pack-destination', distDir], {
+  // Windows ships npm as npm.cmd, which spawnSync cannot resolve without a
+  // shell; POSIX hosts keep the plain binary name.
+  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const result = spawnSync(npmBin, ['pack', '--json', '--pack-destination', distDir], {
     cwd: directory,
     stdio: 'pipe',
     encoding: 'utf8'
@@ -357,7 +360,8 @@ function publish({ dry }) {
 }
 
 function runNpm(args, directory) {
-  const result = spawnSync('npm', args, { cwd: directory, stdio: 'inherit' });
+  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const result = spawnSync(npmBin, args, { cwd: directory, stdio: 'inherit' });
   if (result.error || result.status !== 0) {
     throw new Error(`npm ${args.join(' ')} failed (${result.status ?? result.error?.message})`);
   }
