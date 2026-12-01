@@ -117,22 +117,50 @@ pub fn range_intersects(left: &GateRange, right: &GateRange) -> bool {
 /// Range text extraction (isomorphic to document.getText(range): line/char ->
 /// offset slice; out-of-bounds clamped to line end / text end). None = the
 /// start line is out of bounds.
+///
+/// `start_char`/`end_char` are UTF-16 code-unit columns (the vscode Position
+/// domain `GateRange` documents), so they are resolved to byte offsets through
+/// the line's characters, never through `line.len()` (bytes): on CJK text the
+/// byte reading sliced the `&str` at a non-char boundary (panic in the inline
+/// codeAction dispatch) or extracted the wrong token.
+/// Lines split on `\n` with `\r` counted as an in-line character (the crate's
+/// position convention, see `definition::byte_offset_to_position`).
 pub fn text_in_range(text: &str, range: &GateRange) -> Option<String> {
     let lines: Vec<&str> = text.split('\n').collect();
     if range.start_line >= lines.len() {
         return None;
     }
-    let line_start_offset =
-        |target: usize| -> usize { lines.iter().take(target).map(|line| line.len() + 1).sum() };
-    let start =
-        line_start_offset(range.start_line) + range.start_char.min(lines[range.start_line].len());
+    let mut line_starts = Vec::with_capacity(lines.len());
+    let mut offset = 0usize;
+    for line in &lines {
+        line_starts.push(offset);
+        offset += line.len() + 1;
+    }
+    let start = line_starts[range.start_line]
+        + utf16_column_to_byte_offset(lines[range.start_line], range.start_char);
     let end = if range.end_line >= lines.len() {
         text.len()
     } else {
-        line_start_offset(range.end_line) + range.end_char.min(lines[range.end_line].len())
+        line_starts[range.end_line]
+            + utf16_column_to_byte_offset(lines[range.end_line], range.end_char)
     };
     let end = end.max(start).min(text.len());
     Some(text[start..end].to_string())
+}
+
+/// UTF-16 code-unit column -> byte offset within one line. A column at or past
+/// the line end clamps to the line end; a column landing inside a surrogate
+/// pair clamps to the pair's first unit (never a mid-char byte offset).
+fn utf16_column_to_byte_offset(line: &str, column: usize) -> usize {
+    let mut units = 0usize;
+    for (idx, ch) in line.char_indices() {
+        let width = ch.len_utf16();
+        if units + width > column {
+            return idx;
+        }
+        units += width;
+    }
+    line.len()
 }
 
 /// Entity name = the def file name without `.def` (isomorphic to TS
@@ -828,6 +856,72 @@ mod tests {
             end_char: 1,
         };
         assert_eq!(text_in_range(text, &out), None);
+    }
+
+    /// UTF-16 columns on a CJK def line: the former byte reading sliced the `&str` at a
+    /// non-char boundary (panic in the inline codeAction dispatch) or extracted garbage
+    /// (`pe="BA` for `BADTYP`); the TS face uses document.getText(range), which is UTF-16-correct.
+    #[test]
+    fn text_in_range_resolves_utf16_columns_on_cjk_lines() {
+        let text = "\t\t<Arg name=\"技能释放效果说明\" Type=\"TYPX\"/>";
+        let type_start = text.find("TYPX").unwrap();
+        let column = text[..type_start].encode_utf16().count();
+        // The byte offset is 16 higher (8 CJK chars x 2 extra bytes): the two domains differ here.
+        assert_eq!(type_start - column, 16);
+        let exact = GateRange {
+            start_line: 0,
+            start_char: column,
+            end_line: 0,
+            end_char: column + 4,
+        };
+        assert_eq!(text_in_range(text, &exact).as_deref(), Some("TYPX"));
+        // Columns past the line end clamp to the line end in UTF-16 units (32.. = `"/>`).
+        let clamped = GateRange {
+            start_line: 0,
+            start_char: column + 4,
+            end_line: 0,
+            end_char: 600,
+        };
+        assert_eq!(text_in_range(text, &clamped).as_deref(), Some("\"/>"));
+    }
+
+    /// A column landing inside a surrogate pair clamps to the pair's first unit: never a
+    /// mid-char byte offset, so no panic and no broken character in the extracted text.
+    #[test]
+    fn text_in_range_clamps_inside_surrogate_pairs() {
+        // Units: a=0, pair=1..2, b=3. Column 2 is inside the pair (clamps to its
+        // first unit), column 3 is exactly the position before `b`.
+        let astral = "a\u{10000}b";
+        let inside = GateRange {
+            start_line: 0,
+            start_char: 2,
+            end_line: 0,
+            end_char: 3,
+        };
+        assert_eq!(text_in_range(astral, &inside).as_deref(), Some("\u{10000}"));
+        // The line is 4 UTF-16 units long; 4 and anything past it both read to the end.
+        let whole = GateRange {
+            start_line: 0,
+            start_char: 0,
+            end_line: 0,
+            end_char: 4,
+        };
+        assert_eq!(text_in_range(astral, &whole).as_deref(), Some(astral));
+        let past_end = GateRange {
+            start_line: 0,
+            start_char: 0,
+            end_line: 0,
+            end_char: 40,
+        };
+        assert_eq!(text_in_range(astral, &past_end).as_deref(), Some(astral));
+        // End column inside the pair -> end clamps to the pair start (start <= end).
+        let end_inside = GateRange {
+            start_line: 0,
+            start_char: 0,
+            end_line: 0,
+            end_char: 2,
+        };
+        assert_eq!(text_in_range(astral, &end_inside).as_deref(), Some("a"));
     }
 
     /// Entity name: the last segment over both / and \ separators; strips exactly ".def"; without the suffix it is kept as-is.

@@ -467,6 +467,115 @@ fn wire_schema_cycle_detected() {
     assert!(matches!(schema.resolve("A"), Err(WireError::Cycle(_))));
 }
 
+/// A chain of 100k distinct aliases never re-enters a name, so the cycle
+/// guard never fires; the depth cap must stop it at MAX_TYPE_DEPTH instead of
+/// recursing 100k frames (previously: stack overflow abort of the process).
+#[test]
+fn wire_schema_deep_alias_chain_hits_depth_cap() {
+    let n = 100_000;
+    let mut xml = String::with_capacity(n * 24 + 64);
+    xml.push_str("<root>");
+    for i in 0..n {
+        xml.push_str(&format!("<A{i}>A{} </A{i}>", i + 1));
+    }
+    xml.push_str(&format!("<A{n}> UINT8 </A{n}></root>"));
+    let schema = WireSchema::from_sources(&xml, "");
+    let started = std::time::Instant::now();
+    match schema.resolve("A0") {
+        Err(WireError::TypeTooDeep { name, depth }) => {
+            assert_eq!(name, format!("A{MAX_TYPE_DEPTH}"));
+            assert_eq!(depth, MAX_TYPE_DEPTH + 1);
+        }
+        other => panic!("expected TypeTooDeep, got {other:?}"),
+    }
+    assert!(
+        started.elapsed().as_secs() < 5,
+        "depth cap must trip early, took {:?}",
+        started.elapsed()
+    );
+    // The tail of the chain is untouched by the refusal: a short alias chain
+    // still resolves through the same schema.
+    assert_eq!(schema.resolve(&format!("A{n}")).unwrap(), WireLayout::U8);
+}
+
+/// Inline FIXED_DICT fan-out (two fields each nesting the next level) grows
+/// as 2^depth; depth 16 is ~200k nodes, so the node budget turns it into an
+/// honest ExpansionTooLarge instead of materializing the whole tree.
+#[test]
+fn wire_schema_inline_fanout_hits_node_budget() {
+    let mut expr = String::from("UINT8");
+    for _ in 0..16 {
+        expr = format!(
+            "FIXED_DICT<Properties><a><Type>{expr}</Type></a><b><Type>{expr}</Type></b></Properties>"
+        );
+    }
+    let xml = format!("<root><X>{expr}</X></root>");
+    let schema = WireSchema::from_sources(&xml, "");
+    let started = std::time::Instant::now();
+    assert!(matches!(
+        schema.resolve("X"),
+        Err(WireError::ExpansionTooLarge { .. })
+    ));
+    assert!(
+        started.elapsed().as_secs() < 5,
+        "node budget must trip early, took {:?}",
+        started.elapsed()
+    );
+    // One level less (~98k nodes) stays inside the budget and resolves.
+    let mut expr = String::from("UINT8");
+    for _ in 0..15 {
+        expr = format!(
+            "FIXED_DICT<Properties><a><Type>{expr}</Type></a><b><Type>{expr}</Type></b></Properties>"
+        );
+    }
+    let schema = WireSchema::from_sources(&format!("<root><X>{expr}</X></root>"), "");
+    assert!(schema.resolve("X").is_ok());
+}
+
+/// The real demo project's types.xml resolves every declared type under the
+/// depth/node caps (no regression for normal projects).
+#[test]
+fn wire_schema_real_project_types_resolve_under_caps() {
+    let types_xml =
+        std::fs::read_to_string(repo_root().join("templates/assets/scripts/entity_defs/types.xml"))
+            .expect("templates types.xml");
+    let schema = WireSchema::from_sources(&types_xml, "");
+    let doc = kode_parser::xml::parse(&types_xml, false);
+    let root = doc.root().expect("types.xml root");
+    let names: Vec<String> = doc
+        .child_elements(root)
+        .into_iter()
+        .map(|c| doc.element(c).name.clone())
+        .collect();
+    assert!(
+        names.len() > 10,
+        "expected the real type table, got {names:?}"
+    );
+    for name in &names {
+        let layout = schema
+            .resolve(name)
+            .unwrap_or_else(|e| panic!("real type {name} must resolve, got {e}"));
+        let nodes = count_layout_nodes(&layout);
+        assert!(
+            nodes < 1_000,
+            "real type {name} expanded to {nodes} nodes (cap {MAX_EXPANDED_NODES})"
+        );
+    }
+}
+
+fn count_layout_nodes(layout: &WireLayout) -> usize {
+    match layout {
+        WireLayout::Array(inner) => 1 + count_layout_nodes(inner),
+        WireLayout::FixedDict(fields) => {
+            1 + fields
+                .iter()
+                .map(|f| count_layout_nodes(&f.layout))
+                .sum::<usize>()
+        }
+        _ => 1,
+    }
+}
+
 /// 构建容错臂:types/alias XML 非空但无根 → 整段跳过(内建照常可解析);
 /// FIXED_DICT 缺 `<Properties>` 子元素 → 空字段 FixedDict。
 #[test]

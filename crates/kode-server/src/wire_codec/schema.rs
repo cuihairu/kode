@@ -2,13 +2,28 @@
 // Schema(types.xml/alias.xml 结构重解析 → 名→布局)
 // ---------------------------------------------------------------------------
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kode_parser::xml::parse as parse_xml;
 
 use super::errors::WireError;
 use super::types::WireField;
 use super::types::WireLayout;
+
+/// Type resolution recursion cap (same value as kode-kbengine-schema
+/// `wire::MAX_TYPE_DEPTH`). An alias chain or ARRAY/FIXED_DICT nesting deeper
+/// than this stops descending with [`WireError::TypeTooDeep`] instead of
+/// growing the stack: the cycle guard only catches same-name re-entry, so a
+/// chain of N distinct aliases recursed N deep (100k aliases aborted the
+/// process before the cap).
+pub const MAX_TYPE_DEPTH: usize = 64;
+
+/// Total number of layout nodes one `resolve` may materialize. A FIXED_DICT
+/// whose fields reference the next type twice expands to 2^depth nodes; past
+/// the budget the resolution fails with [`WireError::ExpansionTooLarge`]
+/// instead of exhausting time and memory. Real projects resolve in the low
+/// hundreds of nodes.
+pub const MAX_EXPANDED_NODES: usize = 100_000;
 
 // ---------------------------------------------------------------------------
 // Schema(types.xml/alias.xml 结构重解析 → 名→布局)
@@ -25,6 +40,8 @@ enum RawType {
     Array(Box<RawType>),
     /// FIXED_DICT 字段(名 + 表达式),声明序。
     FixedDict(Vec<(String, RawType)>),
+    /// XML 嵌套超过 [`MAX_TYPE_DEPTH`]:`from_sources` 停止下探的占位,resolve 报 TypeTooDeep。
+    TooDeep,
 }
 
 /// def 类型 schema:`types.xml` + `alias.xml` → 可解析类型名 → [`WireLayout`]。
@@ -32,6 +49,45 @@ enum RawType {
 #[derive(Debug)]
 pub struct WireSchema {
     types: BTreeMap<String, RawType>,
+}
+
+/// Per-`resolve` accounting: recursion depth (alias hops + container nesting)
+/// and materialized layout nodes. A refused `enter` / `charge_node` leaves the
+/// counters untouched and reports the value that would have been reached; the
+/// error paths drop the whole budget instead of unwinding it.
+#[derive(Debug, Default)]
+struct ResolveBudget {
+    depth: usize,
+    nodes: usize,
+}
+
+impl ResolveBudget {
+    /// Enter one recursion level; refuse past the cap naming `at`.
+    fn enter(&mut self, at: &str) -> Result<(), WireError> {
+        let next = self.depth + 1;
+        if next > MAX_TYPE_DEPTH {
+            return Err(WireError::TypeTooDeep {
+                name: at.to_string(),
+                depth: next,
+            });
+        }
+        self.depth = next;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
+    /// Charge one materialized node; refuse past the budget.
+    fn charge_node(&mut self) -> Result<(), WireError> {
+        let next = self.nodes + 1;
+        if next > MAX_EXPANDED_NODES {
+            return Err(WireError::ExpansionTooLarge { nodes: next });
+        }
+        self.nodes = next;
+        Ok(())
+    }
 }
 
 impl WireSchema {
@@ -43,7 +99,7 @@ impl WireSchema {
             if let Some(root) = doc.root() {
                 for child in doc.child_elements(root) {
                     let e = doc.element(child);
-                    let raw = raw_type_from_element(&doc, child);
+                    let raw = raw_type_from_element(&doc, child, 0);
                     types.insert(e.name.clone(), raw);
                 }
             }
@@ -64,16 +120,19 @@ impl WireSchema {
         WireSchema { types }
     }
 
-    /// 按名取布局(递归;环→[`WireError::Cycle`],未注册→[`WireError::UnknownType`])。
+    /// 按名取布局(递归;环→[`WireError::Cycle`],未注册→[`WireError::UnknownType`],
+    /// 深度/展开预算→[`WireError::TypeTooDeep`]/[`WireError::ExpansionTooLarge`])。
     pub fn resolve(&self, name: &str) -> Result<WireLayout, WireError> {
         let mut visiting = BTreeSet::new();
-        self.resolve_inner(name, &mut visiting)
+        let mut budget = ResolveBudget::default();
+        self.resolve_inner(name, &mut visiting, &mut budget)
     }
 
     fn resolve_inner(
         &self,
         name: &str,
         visiting: &mut BTreeSet<String>,
+        budget: &mut ResolveBudget,
     ) -> Result<WireLayout, WireError> {
         if let Some(layout) = builtin_layout(name) {
             return Ok(layout);
@@ -85,7 +144,9 @@ impl WireSchema {
             .types
             .get(name)
             .ok_or_else(|| WireError::UnknownType(name.to_string()))?;
-        let layout = self.raw_to_layout(raw, visiting)?;
+        budget.enter(name)?;
+        let layout = self.raw_to_layout(raw, visiting, budget)?;
+        budget.leave();
         visiting.remove(name);
         Ok(layout)
     }
@@ -94,30 +155,39 @@ impl WireSchema {
         &self,
         raw: &RawType,
         visiting: &mut BTreeSet<String>,
+        budget: &mut ResolveBudget,
     ) -> Result<WireLayout, WireError> {
+        budget.charge_node()?;
         match raw {
             RawType::Builtin(b) => {
                 builtin_layout(b).ok_or_else(|| WireError::UnknownType(b.clone()))
             }
-            RawType::Named(n) => self.resolve_inner(n, visiting),
-            RawType::Array(elem) => Ok(WireLayout::Array(Box::new(
-                self.raw_to_layout(elem, visiting)?,
-            ))),
+            RawType::TooDeep => Err(WireError::TypeTooDeep {
+                name: String::new(),
+                depth: MAX_TYPE_DEPTH + 1,
+            }),
+            RawType::Named(n) => self.resolve_inner(n, visiting, budget),
+            RawType::Array(elem) => {
+                budget.enter("")?;
+                let inner = self.raw_to_layout(elem, visiting, budget)?;
+                budget.leave();
+                Ok(WireLayout::Array(Box::new(inner)))
+            }
             RawType::FixedDict(fields) => {
+                budget.enter("")?;
                 let mut ws = Vec::with_capacity(fields.len());
                 for (fname, frt) in fields {
                     ws.push(WireField {
                         name: fname.clone(),
-                        layout: self.raw_to_layout(frt, visiting)?,
+                        layout: self.raw_to_layout(frt, visiting, budget)?,
                     });
                 }
+                budget.leave();
                 Ok(WireLayout::FixedDict(ws))
             }
         }
     }
 }
-
-use std::collections::BTreeSet;
 
 /// 内建标量 → 布局(builtin.rs BUILTIN_TYPES 全 21 项;VECTOR 是内建容器标量)。
 fn builtin_layout(name: &str) -> Option<WireLayout> {
@@ -149,7 +219,16 @@ fn builtin_layout(name: &str) -> Option<WireLayout> {
 }
 
 /// 从 `<Type>` 元素(或顶层 `<NAME>` 元素)重解析出结构类型表达式。
-fn raw_type_from_element(doc: &kode_parser::xml::Document, idx: usize) -> RawType {
+///
+/// `depth` is the XML nesting level below the top-level declaration; past
+/// [`MAX_TYPE_DEPTH`] the element is recorded as [`RawType::TooDeep`] and the
+/// subtree is not read (the XML parser itself is iterative, this walk was the
+/// only recursion left).
+fn raw_type_from_element(doc: &kode_parser::xml::Document, idx: usize, depth: usize) -> RawType {
+    if depth > MAX_TYPE_DEPTH {
+        return RawType::TooDeep;
+    }
+    let next_depth = depth + 1;
     let directive = directive_of(doc, idx);
     match directive.as_str() {
         "FIXED_DICT" => {
@@ -159,7 +238,7 @@ fn raw_type_from_element(doc: &kode_parser::xml::Document, idx: usize) -> RawTyp
                     let p = doc.element(prop);
                     let name = p.name.clone();
                     if let Some(t) = doc.child_element(prop, "Type") {
-                        fields.push((name, raw_type_from_element(doc, t)));
+                        fields.push((name, raw_type_from_element(doc, t, next_depth)));
                     }
                 }
             }
@@ -168,7 +247,7 @@ fn raw_type_from_element(doc: &kode_parser::xml::Document, idx: usize) -> RawTyp
         "ARRAY" => {
             let elem = doc
                 .child_element(idx, "of")
-                .map(|of| raw_type_from_element(doc, of))
+                .map(|of| raw_type_from_element(doc, of, next_depth))
                 .unwrap_or(RawType::Builtin("STRING".to_string()));
             RawType::Array(Box::new(elem))
         }
@@ -212,4 +291,56 @@ fn alias_target_of(doc: &kode_parser::xml::Document, idx: usize) -> String {
         return doc.element(other).name.clone();
     }
     e.first_text_token(doc).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn budget_counts_depth_and_nodes() {
+        let mut budget = ResolveBudget::default();
+        for _ in 0..MAX_TYPE_DEPTH {
+            budget.enter("x").expect("within cap");
+        }
+        assert!(matches!(
+            budget.enter("x"),
+            Err(WireError::TypeTooDeep { depth, .. }) if depth == MAX_TYPE_DEPTH + 1
+        ));
+        budget.leave();
+        budget.enter("x").expect("back within cap after leave");
+
+        let mut budget = ResolveBudget::default();
+        for _ in 0..MAX_EXPANDED_NODES {
+            budget.charge_node().expect("within budget");
+        }
+        assert!(matches!(
+            budget.charge_node(),
+            Err(WireError::ExpansionTooLarge { nodes }) if nodes == MAX_EXPANDED_NODES + 1
+        ));
+        // A refused charge is not accumulated: a repeat refusal reports the same count.
+        assert!(matches!(
+            budget.charge_node(),
+            Err(WireError::ExpansionTooLarge { nodes }) if nodes == MAX_EXPANDED_NODES + 1
+        ));
+    }
+
+    #[test]
+    fn deep_raw_nesting_is_capped_at_parse_time() {
+        let nesting = 100_000;
+        let mut xml = String::from("<root><X>ARRAY");
+        for _ in 0..nesting {
+            xml.push_str("<of>ARRAY");
+        }
+        xml.push_str("<of>UINT8</of>");
+        for _ in 0..nesting + 1 {
+            xml.push_str("</of>");
+        }
+        xml.push_str("</X></root>");
+        let schema = WireSchema::from_sources(&xml, "");
+        assert!(matches!(
+            schema.resolve("X"),
+            Err(WireError::TypeTooDeep { .. })
+        ));
+    }
 }

@@ -47,6 +47,6 @@ pub use property_stream::{
     decode_property_stream, encode_property_stream, BasePropUtype, EntityRef, EntityRefKind,
     PropKind, PropertyEntry, PropertyMode,
 };
-pub use schema::WireSchema;
+pub use schema::{WireSchema, MAX_EXPANDED_NODES, MAX_TYPE_DEPTH};
 pub use types::{EntityCallValue, WireField, WireLayout, WireValue};
 pub use values::{decode_value, encode_value};

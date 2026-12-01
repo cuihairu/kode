@@ -4,6 +4,8 @@
 
 use std::fmt;
 
+use super::schema::{MAX_EXPANDED_NODES, MAX_TYPE_DEPTH};
+
 // ---------------------------------------------------------------------------
 // 错误(手动 Display + std::error::Error;不引入 thiserror 依赖)
 // ---------------------------------------------------------------------------
@@ -15,6 +17,13 @@ pub enum WireError {
     UnknownType(String),
     /// 解析期类型环。
     Cycle(String),
+    /// Type resolution descended past `MAX_TYPE_DEPTH` (alias chain or
+    /// ARRAY/FIXED_DICT nesting); `name` is the type refused (empty for an
+    /// anonymous inline container), `depth` the level stopped at.
+    TypeTooDeep { name: String, depth: usize },
+    /// One resolution materialized more than `MAX_EXPANDED_NODES` layout
+    /// nodes (fan-out FIXED_DICT expansion).
+    ExpansionTooLarge { nodes: usize },
     /// 值变体与布局不符。
     TypeMismatch {
         expected: &'static str,
@@ -47,6 +56,18 @@ impl fmt::Display for WireError {
         match self {
             WireError::UnknownType(n) => write!(f, "unknown wire type: {n}"),
             WireError::Cycle(n) => write!(f, "type cycle: {n}"),
+            WireError::TypeTooDeep { name, depth } if name.is_empty() => write!(
+                f,
+                "type nesting exceeds depth cap {MAX_TYPE_DEPTH} (stopped at depth {depth})"
+            ),
+            WireError::TypeTooDeep { name, depth } => write!(
+                f,
+                "type nesting of {name} exceeds depth cap {MAX_TYPE_DEPTH} (stopped at depth {depth})"
+            ),
+            WireError::ExpansionTooLarge { nodes } => write!(
+                f,
+                "type expansion exceeds {MAX_EXPANDED_NODES} layout nodes (stopped at {nodes})"
+            ),
             WireError::TypeMismatch { expected, found } => {
                 write!(f, "type mismatch: expected {expected}, found {found}")
             }
