@@ -362,7 +362,9 @@ const ANCHORS: Array<[string, number, string]> = [
   ['src/activate/languageServices.ts', 157, "startLanguageServiceOperation('completion'"],
   // 2026-11-27(index-ready inlay 刷新):装配区 +9 行(typeInlayHintsProviderInstance
   // 变量与 onIndexReady().finally fire 块)→ completion 打点锚 964→973(真位重探)。
-  ['src/activate/languageServices.ts', 1004, "startLanguageServiceOperation('completion'"],
+  // 2026-12-02(ADVREV-R2 follow-up): the once-per-window start latch over the
+  // gate helper (+7 lines) moves this probe 1004 -> 1010 (re-probed).
+  ['src/activate/languageServices.ts', 1010, "startLanguageServiceOperation('completion'"],
   // 2026-11-10(SPN-R1):diagnostics.ts spaceNav 臂 Rust-first 接线顶部 import
   // +1 行 → 两处诊断打点锚点 +1(117/130 → 118/131,真位重探)。
   // 2026-11-10(RN-R1):diagnostics.ts receiverNone 臂 Rust-first 接线顶部 import

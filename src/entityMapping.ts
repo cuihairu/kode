@@ -484,29 +484,42 @@ export class EntityMappingManager {
    * "no owner" negative caches stay stale, and neither the entity index
    * nor the semantic index contains it.
    *
-   * Four steps: (1) attach the watcher triple under the new folder (same
-   * creation order as ensureStartup, python watcher last); (2) clear both
+   * Steps: (0) lift the blacklist removeRoot put on the folder (the folder
+   * key and its /scripts child, exactly what the removal added); (1) attach
+   * the watcher triple under the new folder (same creation order as
+   * ensureStartup, python watcher last) and refresh the external root
+   * watchers, which are computed against the folder set; (2) clear both
    * negative caches; (3) rerun the .def scan (scan roots are computed from
    * the current folder set, so the new folder's root registers with the
-   * semantic index as well); (4) feed the .py files under the new folder's
+   * semantic index as well) and clear the negative caches again, because a
+   * query answered while the rescan ran may have recorded a miss for a file
+   * the rescan indexes right after; (4) feed the .py files under the current
    * scan roots into the already-built python def inverted index (when no
    * index exists yet the first build covers them naturally). Deduped
    * against an in-flight scan: when addRoot lands inside a scan that
    * already started (its file discovery may predate the folder add), one
    * more scan runs after it finishes.
-   * Returns at once when startup has not happened yet (gated activation
+   * The blacklist is lifted before anything else, startup or not: the scan
+   * loop only un-blacklists the scan roots themselves, and a scan root can
+   * sit deeper than the folder key (an assetsRoot/scripts under the folder),
+   * so a remove -> re-add of one folder used to leave the folder key
+   * blacklisted and every def under it was dropped as "under a removed
+   * root". Returns when startup has not happened yet (gated activation
    * path): ensureStartup then mounts the folder set of that moment, which
    * already includes the new folder.
    */
   async addRoot(rootPath: string): Promise<void> {
-    if (!this.startupStarted) { return; }
     const rootKey = normalizeLookupPath(rootPath);
+    this.removedRootKeys.delete(rootKey);
+    this.removedRootKeys.delete(`${rootKey}/scripts`);
+    if (!this.startupStarted) { return; }
     if (!this.watchedRootKeys.has(rootKey)) {
-      this.watchedRootKeys.add(rootKey);
       this.attachTypeRegistryWatcher(new vscode.RelativePattern(rootPath, '**/{types,alias}.xml'));
       this.attachDefWatcher(new vscode.RelativePattern(rootPath, '**/*.def'));
       this.attachPythonWatcher(new vscode.RelativePattern(rootPath, '**/*.py'));
+      this.watchedRootKeys.add(rootKey);
     }
+    this.refreshExternalRootWatchers();
     this.missingOwnerPaths.clear();
     this.missingClassNames.clear();
     this.rootAddsPendingRescan = true;
@@ -514,7 +527,9 @@ export class EntityMappingManager {
     if (this.rootAddsPendingRescan) {
       await this.scanEntityMappings().catch(() => undefined);
     }
-    this.feedPythonDefIndex(rootPath);
+    this.missingOwnerPaths.clear();
+    this.missingClassNames.clear();
+    this.feedPythonDefIndex();
   }
 
   /**
@@ -2478,6 +2493,10 @@ export class EntityMappingManager {
     if (this.pythonDefIndexBuild) {
       return this.pythonDefIndexBuild;
     }
+    // A new build is new index content: hits cached against the previous
+    // index (possibly the empty map a failed build or feed resolved with,
+    // which also dropped the handle) must not survive it.
+    this.allPythonMethodHits.clear();
     const build = this.performBuildPythonDefIndex();
     const recovered = build.catch(error => {
       jumpLog(
@@ -2552,28 +2571,28 @@ export class EntityMappingManager {
   }
 
   /**
-   * ADVREV-R2: feed the .py files of a folder added later into the already
-   * built python def inverted index. The index is built on the first method
-   * name query by walking the scan roots of that moment; when no index
-   * exists yet there is nothing to feed (the first build walks the current
-   * roots and covers the new folder). The feed shares the chain with file
-   * events (queued after the build/events in flight; queries issued later
-   * wait for it) and goes file by file through refreshPythonDefFile
-   * (replace semantics, idempotent when roots overlap). The per-method hit
-   * cache is invalidated synchronously: it caches by index content and
-   * must not keep an answer that lacks the new folder; a query issued while
-   * the feed runs misses the cache, awaits the feed chain and gets the
-   * index that already contains the new folder.
+   * ADVREV-R2: feed the .py files under the current scan roots into the
+   * already built python def inverted index after a folder was added. The
+   * index is built on the first method name query by walking the scan roots
+   * of that moment; when no index exists yet there is nothing to feed (the
+   * first build walks the current roots and covers the new folder). Every
+   * current scan root is walked, not only the ones under the new folder:
+   * the folder set is an input of the root resolution (the first folder
+   * drives the assetsRoot discovery), so a root can move somewhere else
+   * than under the folder that was added. The feed shares the chain with
+   * file events (queued after the build/events in flight; queries issued
+   * later wait for it) and goes file by file through refreshPythonDefFile
+   * (replace semantics, idempotent where roots overlap). The per-method hit
+   * cache is invalidated synchronously, with or without an index: it caches
+   * by index content and must not keep an answer that lacks the new roots;
+   * a query issued while the feed runs misses the cache, awaits the feed
+   * chain and gets the index that already contains them.
    */
-  private feedPythonDefIndex(rootPath: string): void {
+  private feedPythonDefIndex(): void {
+    this.allPythonMethodHits.clear();
     const build = this.pythonDefIndexBuild;
     if (!build) { return; }
-    this.allPythonMethodHits.clear();
-    const rootKey = normalizeLookupPath(rootPath);
-    const roots = getIndexScanRoots().filter(root => {
-      const key = normalizeLookupPath(root);
-      return key === rootKey || key.startsWith(rootKey.endsWith('/') ? rootKey : `${rootKey}/`);
-    });
+    const roots = getIndexScanRoots();
     const fed = build.then(async index => {
       await this.feedPythonDefRoots(index, roots);
       return index;

@@ -506,12 +506,18 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   // evaluated once and a no-folder window always fails it; a folder added
   // later gets one re-evaluation against the new folder set (never re-run
   // after a pass; the new folder itself is re-armed by
-  // entityMappingManager.addRoot).
+  // entityMappingManager.addRoot). The gate check is async, so the
+  // activation evaluation and a late-folder one can be in flight together
+  // and both pass: the start chain itself runs once per window (a second
+  // run doubles the discovery preheat and the schema warmup).
   let indexingGatePassed = false;
+  let indexingStarted = false;
   const startIndexingIfGated = (): void => {
     void shouldStartKbEngineIndexing().then(gated => {
       if (!gated) { return; }
       indexingGatePassed = true;
+      if (indexingStarted) { return; }
+      indexingStarted = true;
       startKbEngineIndexing();
     });
   };

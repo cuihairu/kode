@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RelativePattern, Uri, workspace as stubWorkspace } from './helpers/vscodeStub';
-import { allFileSystemWatchers } from './fake-vscode/workspaceState';
+import { allFileSystemWatchers, configurationOverrides } from './fake-vscode/workspaceState';
 import { EntityMappingManager } from '../src/entityMapping';
 import { resetScanRootCache } from '../src/scanRoots';
 import { patternGlob } from './helpers/findPattern';
@@ -49,13 +49,16 @@ interface LateWorkspace {
   latePy: string;
 }
 
-const buildLateWorkspace = (root: string): LateWorkspace => {
-  const defsDir = path.join(root, 'scripts', 'entity_defs');
+// scriptsRel: the scripts directory under the root (the default layout puts
+// it at <root>/scripts; an assetsRoot configuration puts it deeper).
+const buildLateWorkspace = (root: string, scriptsRel = 'scripts'): LateWorkspace => {
+  const scriptsDir = path.join(root, ...scriptsRel.split('/'));
+  const defsDir = path.join(scriptsDir, 'entity_defs');
   fs.mkdirSync(defsDir, { recursive: true });
-  fs.mkdirSync(path.join(root, 'scripts', 'base'), { recursive: true });
+  fs.mkdirSync(path.join(scriptsDir, 'base'), { recursive: true });
   const heroDef = path.join(defsDir, 'Hero.def');
   fs.writeFileSync(heroDef, HERO_DEF);
-  const latePy = path.join(root, 'scripts', 'base', 'Late.py');
+  const latePy = path.join(scriptsDir, 'base', 'Late.py');
   fs.writeFileSync(latePy, LATE_PY);
   return { root, heroDef, latePy };
 };
@@ -65,8 +68,8 @@ const listDefFiles = (dir: string): string[] =>
     entry.isDirectory() ? listDefFiles(path.join(dir, entry.name)) : entry.name.endsWith('.def') ? [path.join(dir, entry.name)] : []
   );
 
-const stubDefScan = (root: string) => {
-  const defsDir = path.join(root, 'scripts', 'entity_defs');
+const stubDefScan = (root: string, scriptsRel = 'scripts') => {
+  const defsDir = path.join(root, ...scriptsRel.split('/'), 'entity_defs');
   stubWorkspace.findFiles = (async (raw?: unknown) => {
     const glob = patternGlob(raw);
     return glob.endsWith('.def')
@@ -192,6 +195,49 @@ describe('entityMapping late workspace folder (ADVREV-R2)', () => {
       ]);
       expect(manager.getMapping('Hero')).toBeDefined();
     } finally {
+      void manager.dispose();
+    }
+  });
+
+  it('a folder removed and added back is indexed again when its scan root is deeper than the folder', async () => {
+    // assetsRoot under the folder: the scan root is <root>/templates/assets/scripts,
+    // so the scan loop's un-blacklist (the scan root, plus its parent only
+    // when it ends in /scripts) never reaches the <root> key removeRoot
+    // blacklisted. Every def under the folder then stays "under a removed
+    // root" and the rescan drops it.
+    const scriptsRel = 'templates/assets/scripts';
+    const ws = buildLateWorkspace(makeTmpDir('readd'), scriptsRel);
+    configurationOverrides.set('kbengine', { assetsRoot: path.join(ws.root, 'templates', 'assets') });
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(ws.root), name: 'late', index: 0 }];
+    stubDefScan(ws.root, scriptsRel);
+    resetScanRootCache();
+    const manager = new EntityMappingManager({ subscriptions: [] } as never);
+    try {
+      await manager.waitForInitialScan();
+      expect(manager.getMapping('Hero')?.properties.hp).toBeDefined();
+      expect(await manager.resolveMethodImplementationGlobally('lateOnlyMethod')).toMatchObject({ filePath: ws.latePy });
+
+      // Host flow: the removal event is answered first, the folder comes back later.
+      manager.removeRoot(ws.root);
+      expect(manager.getMapping('Hero')).toBeUndefined();
+
+      await manager.addRoot(ws.root);
+      expect(manager.getMapping('Hero')?.properties.hp).toBeDefined();
+      expect(await manager.resolveMethodImplementationGlobally('lateOnlyMethod')).toMatchObject({ filePath: ws.latePy });
+
+      // Events under the folder reach the maintenance chain again.
+      fs.writeFileSync(ws.heroDef, HERO_DEF_WITH_MANA);
+      const defWatcher = allFileSystemWatchers.find(watcher => {
+        const pattern = watcher.pattern;
+        return pattern instanceof RelativePattern && String(pattern.base) === ws.root && patternGlob(pattern) === '**/*.def';
+      });
+      expect(defWatcher).toBeDefined();
+      defWatcher!.fireChange(Uri.file(ws.heroDef));
+      await waitFor(() => manager.getMapping('Hero')?.properties.mana !== undefined);
+      expect(manager.getMapping('Hero')?.properties.mana).toBeDefined();
+    } finally {
+      configurationOverrides.delete('kbengine');
+      resetScanRootCache();
       void manager.dispose();
     }
   });
