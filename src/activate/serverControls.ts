@@ -721,6 +721,28 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
   const telnetReprobeCommand = vscode.commands.registerCommand('kbengine.telnet.reprobe', () => {
     return telnetService.probeOnce();
   });
+  // STATUS-STANDALONE-001 ③:独立终端 telnet——取第一个端口可达的 target,
+  // createTerminal 发 `telnet host port`(终端归终端宿主,ext host 不持有
+  // 子进程);QuickPick 层 portReachable 灰显拦在先,此处兜底如实提示。
+  const telnetStandaloneCommand = vscode.commands.registerCommand(
+    'kbengine.telnet.standaloneTerminal',
+    () => {
+      const reachable = telnetService
+        .getTargets()
+        .find(target =>
+          ['open', 'auth-required', 'connected'].includes(telnetService.getState(target.key))
+        );
+      if (!reachable) {
+        void vscode.window.showInformationMessage(
+          l10nText('No reachable telnet target: all component ports are closed')
+        );
+        return;
+      }
+      const terminal = vscode.window.createTerminal({ name: `telnet ${reachable.key}` });
+      terminal.show();
+      terminal.sendText(`telnet ${reachable.host} ${reachable.port}`, true);
+    }
+  );
   const telnetOpenSettingsCommand = vscode.commands.registerCommand(
     'kbengine.telnet.openSettings',
     () => {
@@ -777,6 +799,7 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
   context.subscriptions.push(
     showTelnetPanelCommand,
     telnetReprobeCommand,
+    telnetStandaloneCommand,
     telnetOpenSettingsCommand,
     telnetQuickPickCommand,
     disconnectTelnetCommand,

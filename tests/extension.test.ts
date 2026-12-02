@@ -331,14 +331,17 @@ describe('extension activate 装配', () => {
     expect(channelBar.text).toContain('默认(http)');
     expect(channelBar.visible).toBe(true);
     // Kode 核心灯(2026-11-10 用户令「如何提示 lsp 和 mcp 的状态是否开启」):
-    // 显示 LSP 服务轨道,点击开影子对拍日志;Kode MCP 灯做二进制在位探测,
-    // 无命令(事实在 tooltip)。两灯都在右侧且常显。
+    // 显示 LSP 服务轨道;STATUS-STANDALONE-001 起点击开聚合 QuickPick
+    // (kbengine.core.statusQuickPick:模式日志/复制启动命令/独立终端运行)。
+    // Kode MCP 灯同批改开聚合 QuickPick(kbengine.mcp.statusQuickPick)。两灯
+    // 都在右侧且常显。
     const kodeCoreBar = windowState.statusBars.find(item => item.priority === 94)!;
     expect(kodeCoreBar.alignment).toBe(StatusBarAlignment.Right);
-    expect(kodeCoreBar.command).toBe('kbengine.core.showShadowDiffLog');
+    expect(kodeCoreBar.command).toBe('kbengine.core.statusQuickPick');
     expect(kodeCoreBar.visible).toBe(true);
     const kodeMcpBar = windowState.statusBars.find(item => item.priority === 93)!;
     expect(kodeMcpBar.alignment).toBe(StatusBarAlignment.Right);
+    expect(kodeMcpBar.command).toBe('kbengine.mcp.statusQuickPick');
     expect(kodeMcpBar.visible).toBe(true);
     // 语言服务灯(RUST-219):四态诚实脸(就绪/推进/失败/未知),激活瞬间的
     // 索引队列状态不作竞速断言,只钉形状(icon+「Kode 索引」前缀+点击入口)

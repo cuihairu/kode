@@ -899,5 +899,21 @@
   "Wire decode (client)": "Wire decode (client)",
   "Not persisted": "Not persisted",
   "Stale impl anchors ({count})": "Stale impl anchors ({count})",
-  "No longer a declared field of {type}": "No longer a declared field of {type}"
+  "No longer a declared field of {type}": "No longer a declared field of {type}",
+  "Kode Core (LSP) · backend mode: {mode}": "Kode Core (LSP) · backend mode: {mode}",
+  "$(output) Backend mode log (shadow diff log)": "$(output) Backend mode log (shadow diff log)",
+  "$(clippy) Copy kode-server start command": "$(clippy) Copy kode-server start command",
+  "$(terminal) Run kode-server in a standalone terminal": "$(terminal) Run kode-server in a standalone terminal",
+  "Kode MCP (built-in)": "Kode MCP (built-in)",
+  "$(check) Kode MCP: enabled, click to disable": "$(check) Kode MCP: enabled, click to disable",
+  "$(circle-outline) Kode MCP: disabled, click to enable": "$(circle-outline) Kode MCP: disabled, click to enable",
+  "$(clippy) Copy external client config (claude mcp add kode-mcp)": "$(clippy) Copy external client config (claude mcp add kode-mcp)",
+  "$(terminal) Run kode-mcp in a standalone terminal": "$(terminal) Run kode-mcp in a standalone terminal",
+  "kode-server is not built; run cargo build -p kode-server --release first": "kode-server is not built; run cargo build -p kode-server --release first",
+  "kode-mcp is not built; run cargo build -p kode-mcp --release first": "kode-mcp is not built; run cargo build -p kode-mcp --release first",
+  "Copied: {command}": "Copied: {command}",
+  "Copied the external client config: {command}": "Copied the external client config: {command}",
+  "Kode Core (LSP) actions": "Kode Core (LSP) actions",
+  "Kode MCP actions": "Kode MCP actions",
+  "No reachable telnet target: all component ports are closed": "No reachable telnet target: all component ports are closed"
 }

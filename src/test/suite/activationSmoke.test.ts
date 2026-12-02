@@ -125,17 +125,19 @@ describe('compiled extension activation smoke', () => {
     assert.ok(channelSwitch);
     assert.strictEqual(channelSwitch.visible, true);
     assert.strictEqual(channelSwitch.command, 'kbengine.hotReload.switchChannel');
-    // Kode 核心灯(2026-11-10 用户令):常亮,点击开后端模式汇总 + 差异日志
+    // Kode 核心灯(2026-11-10 用户令):常亮;STATUS-STANDALONE-001 起点击开
+    // 聚合 QuickPick(模式日志/复制启动命令/独立终端运行 kode-server)
     const core = stub.windowState.statusBars.find(bar => bar.priority === 94);
     assert.ok(core);
     assert.strictEqual(core.visible, true);
-    assert.strictEqual(core.command, 'kbengine.core.showShadowDiffLog');
-    // Kode MCP 灯:常亮,点击启停内建 MCP(2026-11-13 内建托管态,80c6893c;
+    assert.strictEqual(core.command, 'kbengine.core.statusQuickPick');
+    // Kode MCP 灯:常亮;STATUS-STANDALONE-001 起点击开聚合 QuickPick(启停/
+    // 复制外部接入配置/独立终端运行 kode-mcp;翻转仍走 kbengine.mcp.toggle,
     // 原生 MCP 服务器列表经 kodeMcpHost 的 onDidChange 同步刷新)
     const mcp = stub.windowState.statusBars.find(bar => bar.priority === 93);
     assert.ok(mcp);
     assert.strictEqual(mcp.visible, true);
-    assert.strictEqual(mcp.command, 'kbengine.mcp.toggle');
+    assert.strictEqual(mcp.command, 'kbengine.mcp.statusQuickPick');
     // 语言服务状态灯(RUST-219):激活瞬间的索引队列状态不作竞速断言,
     // 只钉形状(右对齐已在上方循环断言)与点击入口(开 Project Doctor 健康汇总)
     const languageService = stub.windowState.statusBars.find(bar => bar.priority === 92);

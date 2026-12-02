@@ -1014,6 +1014,16 @@ The flow graph panel supports:
 - Behavior: settings UI filtered to telnet keys; zero side effects
 
 
+### `kbengine.telnet.standaloneTerminal`
+
+- Title: `Run telnet in a Standalone Terminal`
+- Purpose: open a plain `telnet <host> <port>` session in a VS Code integrated terminal for the first reachable telnet target (STATUS-STANDALONE-001); the extension host never owns the telnet process
+- Entries: the telnet QuickPick row (greyed by the same port-reachable predicate as the dependent-feature group)
+- Behavior:
+  - Picks the first target whose state is `open` / `auth-required` / `connected`, opens a terminal named `telnet <key>` and sends `telnet <host> <port>`
+  - With no reachable target: an honest info notice (all component ports closed); no terminal is created
+
+
 ### `kbengine.diagnostics.open`
 
 - Run **Kode: Open Tools Sidebar** from the Command Palette. In VS Code 1.106 and later, Kode Tools opens in the right sidebar. Memory Monitor and Call Chain each use a separate right sidebar tab.
@@ -1342,10 +1352,30 @@ The flow graph panel supports:
 
 - Title: `Kode Core Shadow: Show Diff Log`
 - Purpose: open the 「KBEngine Core Shadow」 OUTPUT channel holding the dual-track shadow diff log (kode2 PR-012). Entries only exist in `kbengine.core.backend=shadow` mode: TS keeps serving while same-parameter requests are mirrored to kode-server and the outcome (match / diff / rust-error / rust-timeout / rust-unavailable) is logged per request
+- Entries: the core status QuickPick row — since STATUS-STANDALONE-001 the status-bar core light opens `kbengine.core.statusQuickPick`, which keeps this command as its backend-mode-log row
 - Behavior:
   - In `shadow` mode: shows the channel (creating it on first shadow entry); with no entries yet it reports the summary honestly instead
   - In `ts`/`rust` mode: no channel exists — an info notice states the current `backend` value and that the log is empty; nothing is created
   - Rust results never affect any user-visible behavior in any mode; the log is diagnostic evidence for parity expansion and the rollback drill, not a serving path
+
+### `kbengine.core.statusQuickPick`
+
+- Title: `Kode Core (LSP): Actions (mode log / copy start command / run in standalone terminal)`
+- Purpose: the status-bar core light click face (STATUS-STANDALONE-001) — an aggregate QuickPick instead of the previously hard-bound single command
+- Entries: the status-bar Kode Core (LSP) light (priority 94)
+- Behavior:
+  - Rows: the current backend mode (header) / backend mode log (the shadow diff log, `kbengine.core.showShadowDiffLog`) / copy the kode-server start command / run kode-server in a standalone terminal
+  - With no built kode-server binary the copy row greys out with the not-built notice and the run row keeps its command so its body can deliver the same notice honestly
+  - Copy rows write to the clipboard and toast the copied text; command rows run via `executeCommand`; the light's tooltip, render and probe faces are unchanged
+
+### `kbengine.core.standaloneTerminal`
+
+- Title: `Run kode-server in a Standalone Terminal`
+- Purpose: start the kode-server stdio pump in a VS Code integrated terminal that the extension host does not own — the terminal host owns the child process, so closing the window cannot crash it and the process outlives the window (STATUS-STANDALONE-001)
+- Entries: the core status QuickPick row
+- Behavior:
+  - With a resolved server path: opens a terminal named `kode-server` and sends `<binary> --stdio` (shell-quoted; the flag documents the transport — kode-server always serves stdio)
+  - Without a built binary: an info notice says kode-server is not built and points at `cargo build -p kode-server --release`; no terminal is created
 
 ### `kbengine.core.restart`
 
@@ -1369,13 +1399,31 @@ The flow graph panel supports:
 ### `kbengine.mcp.toggle`
 
 - Title: `Toggle Kode MCP`
-- Purpose: flip `kbengine.mcp.enabled` — the built-in Kode MCP server definition (2026-11-13 user order "built-in MCP, click to enable, enabled by default", superseding the 2026-11-10 "not hosted" stance). The status bar `$(plug) Kode MCP` item is bound to this command
+- Purpose: flip `kbengine.mcp.enabled` — the built-in Kode MCP server definition (2026-11-13 user order "built-in MCP, click to enable, enabled by default", superseding the 2026-11-10 "not hosted" stance). Reachable as the toggle row of the status-bar `$(plug) Kode MCP` aggregate QuickPick (`kbengine.mcp.statusQuickPick`, STATUS-STANDALONE-001); the status-bar item itself opens that QuickPick
 - Behavior:
   - Enabled (default) + `kode-mcp` binary present (extension-root `bin/` / `target/{debug,release}`): the extension registers one stdio server per workspace folder via VS Code's native MCP API (`vscode.lm.registerMcpServerDefinitionProvider`, VS Code ≥ 1.101) — command = binary path, args = [assets root]; the servers appear in VS Code's native MCP servers view by default
   - Toggle to off: the definition provider returns nothing and the native MCP list drops the servers (change event fired); the status bar item shows `off`
   - Binary missing: nothing is registered or fabricated (honest no-server), status stays `not built`
   - Older VS Code without the native MCP API: registration is skipped at activation (feature-detected) and the command still flips the setting plus status-bar state — it never silently spawns an MCP process
   - Assets root per folder resolves through the same discovery chain as the scanner (`kbengine.assetsRoot` config → convention chain → deep probe); a folder whose assets root cannot be resolved is skipped, not fabricated
+
+### `kbengine.mcp.statusQuickPick`
+
+- Title: `Kode MCP: Actions (toggle / copy external client config / run in standalone terminal)`
+- Purpose: the status-bar Kode MCP light click face (STATUS-STANDALONE-001) — an aggregate QuickPick whose toggle row runs the same `kbengine.mcp.toggle` command as before; the native MCP server list still refreshes via `onDidChange`
+- Entries: the status-bar Kode MCP light (priority 93)
+- Behavior:
+  - Rows: the built-in MCP header / enable toggle (label adapts to the current `kbengine.mcp.enabled` value) / copy the external client config (`claude mcp add kode-mcp -- <binary>`, stdio form; the HTTP form lands with MCP-HTTP-001) / run kode-mcp in a standalone terminal
+  - Same honesty rules as the core face: with no built kode-mcp binary the copy row greys out with the not-built notice and the run row delivers the notice via its command body
+
+### `kbengine.mcp.standaloneTerminal`
+
+- Title: `Run kode-mcp in a Standalone Terminal`
+- Purpose: run the kode-mcp binary in a VS Code integrated terminal the extension host does not own (STATUS-STANDALONE-001)
+- Entries: the MCP status QuickPick row
+- Behavior:
+  - With a probed binary: opens a terminal named `kode-mcp` and sends the binary path
+  - Without a built binary: an info notice points at `cargo build -p kode-mcp --release`; no terminal is created
 
 ### `kbengine.discovery.report`
 

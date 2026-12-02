@@ -899,5 +899,21 @@
   "Wire decode (client)": "wire 解码（客户端）",
   "Not persisted": "不落库",
   "Stale impl anchors ({count})": "过期实现锚点（{count}）",
-  "No longer a declared field of {type}": "不再是 {type} 的声明字段"
+  "No longer a declared field of {type}": "不再是 {type} 的声明字段",
+  "Kode Core (LSP) · backend mode: {mode}": "Kode Core (LSP) · 后端模式:{mode}",
+  "$(output) Backend mode log (shadow diff log)": "$(output) 后端模式日志(影子对拍差异日志)",
+  "$(clippy) Copy kode-server start command": "$(clippy) 复制 kode-server 启动命令",
+  "$(terminal) Run kode-server in a standalone terminal": "$(terminal) 在独立终端运行 kode-server",
+  "Kode MCP (built-in)": "Kode MCP(内建)",
+  "$(check) Kode MCP: enabled, click to disable": "$(check) Kode MCP:已开启,点击关闭",
+  "$(circle-outline) Kode MCP: disabled, click to enable": "$(circle-outline) Kode MCP:已关闭,点击开启",
+  "$(clippy) Copy external client config (claude mcp add kode-mcp)": "$(clippy) 复制外部接入配置(claude mcp add kode-mcp)",
+  "$(terminal) Run kode-mcp in a standalone terminal": "$(terminal) 在独立终端运行 kode-mcp",
+  "kode-server is not built; run cargo build -p kode-server --release first": "kode-server 未构建,请先执行 cargo build -p kode-server --release",
+  "kode-mcp is not built; run cargo build -p kode-mcp --release first": "kode-mcp 未构建,请先执行 cargo build -p kode-mcp --release",
+  "Copied: {command}": "已复制:{command}",
+  "Copied the external client config: {command}": "已复制外部接入配置:{command}",
+  "Kode Core (LSP) actions": "Kode Core (LSP) 操作",
+  "Kode MCP actions": "Kode MCP 操作",
+  "No reachable telnet target: all component ports are closed": "没有可达的 telnet 目标:组件端口全部关闭"
 }

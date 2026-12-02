@@ -129,6 +129,8 @@
     "onCommand:kbengine.protocol.openPcap",
     "onCommand:kbengine.protocol.analyzePcap",
     "onCommand:kbengine.mcp.toggle",
+    "onCommand:kbengine.mcp.statusQuickPick",
+    "onCommand:kbengine.mcp.standaloneTerminal",
     "onCommand:kbengine.generator.templates",
     "onCommand:kbengine.clientSdk.generate",
     "onCommand:kbengine.def.analyze",
@@ -154,6 +156,7 @@
     "onCommand:kbengine.telnet.disconnect",
     "onCommand:kbengine.telnet.quickPick",
     "onCommand:kbengine.telnet.reprobe",
+    "onCommand:kbengine.telnet.standaloneTerminal",
     "onCommand:kbengine.telnet.openSettings",
     "onCommand:kbengine.bots.add",
     "onCommand:kbengine.bots.count",
@@ -215,6 +218,8 @@
     "onCommand:kbengine.python.showEngineSpi",
     "onCommand:kbengine.hotReload.tempEdit.run",
     "onCommand:kbengine.core.showShadowDiffLog",
+    "onCommand:kbengine.core.statusQuickPick",
+    "onCommand:kbengine.core.standaloneTerminal",
     "onCommand:kbengine.core.restart",
     "onCommand:kbengine.core.healthPanel",
     "onCommand:kbengine.source.reveal",
@@ -1030,6 +1035,10 @@
           "title": "%kbengine.command.telnet.reprobe.title%"
         },
         {
+          "command": "kbengine.telnet.standaloneTerminal",
+          "title": "%kbengine.command.telnet.standaloneTerminal.title%"
+        },
+        {
           "command": "kbengine.telnet.openSettings",
           "title": "%kbengine.command.telnet.openSettings.title%"
         },
@@ -1099,6 +1108,14 @@
       {
         "command": "kbengine.core.showShadowDiffLog",
         "title": "%kbengine.command.core.showShadowDiffLog.title%"
+      },
+      {
+        "command": "kbengine.core.statusQuickPick",
+        "title": "%kbengine.command.core.statusQuickPick.title%"
+      },
+      {
+        "command": "kbengine.core.standaloneTerminal",
+        "title": "%kbengine.command.core.standaloneTerminal.title%"
       },
       {
         "command": "kbengine.core.restart",
@@ -1345,6 +1362,14 @@
       {
         "command": "kbengine.mcp.toggle",
         "title": "%kbengine.command.mcp.toggle.title%"
+      },
+      {
+        "command": "kbengine.mcp.statusQuickPick",
+        "title": "%kbengine.command.mcp.statusQuickPick.title%"
+      },
+      {
+        "command": "kbengine.mcp.standaloneTerminal",
+        "title": "%kbengine.command.mcp.standaloneTerminal.title%"
       },
       {
         "command": "kbengine.hotReload.releasePreview",

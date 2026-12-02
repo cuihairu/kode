@@ -7,11 +7,17 @@
 // 状态栏两项(右侧,核心 94 / MCP 93,不抢 100/99/98/97/96/95 既有位:
 // 100 server/99 telnet/98 热更状态/97 解释器/96 热更通道/95 日志 tail)。
 // - 核心:显示 kode-server 服务轨道(Rust/Rust 降级 TS/TS/Shadow 对拍),点击
-//   开 kbengine.core.showShadowDiffLog(后端模式汇总 + 差异日志);
+//   开 kbengine.core.statusQuickPick 聚合菜单(STATUS-STANDALONE-001:后端模式
+//   日志 / 复制 kode-server 启动命令 / 独立终端运行 kode-server);
 // - Kode MCP:内建 MCP 三可见态(已构建/未构建/已关闭,kbengine.mcp.enabled
 //   默认 true)+ 活性两态(ok=探活通过/no reply=探活失败),点击 =
-//   kbengine.mcp.toggle(翻转启用态;原生 MCP 服务器列表经 kodeMcpHost 的
-//   onDidChange 同步刷新)。
+//   kbengine.mcp.statusQuickPick 聚合菜单(STATUS-STANDALONE-001:启停翻转 /
+//   复制外部接入配置 / 独立终端运行 kode-mcp;翻转与既有 kbengine.mcp.toggle
+//   同一命令,原生 MCP 服务器列表经 kodeMcpHost 的 onDidChange 同步刷新)。
+// 独立终端形态(STATUS-STANDALONE-001 验收):三个 standalone 命令经
+// vscode.window.createTerminal 拉起进程,ext host 不持有子进程句柄——终端归
+// 终端宿主管,关窗不崩、进程独立存活;聚合菜单的纯核与注册表在
+// ../statusbarStandalone.ts。
 // 刷新:激活时一次 + kbengine.core.backend/serverPath 与 kbengine.mcp.enabled
 // 配置变化重读(门状态只随配置变;kode-server 进程启停不改变「是否开启」
 // 语义,不做轮询)。引擎版本行(RUST-136 增量⑤)另随 kbengine.engineRoot
@@ -30,8 +36,22 @@ import {
   type KodeMcpProbeFace
 } from '../backend/kodeServiceStatus';
 import type { KodeMcpProbeResult } from '../kodeMcpHealthProbe';
-import { KODE_MCP_ENABLED_SETTING, KODE_MCP_TOGGLE_COMMAND } from '../kodeMcpHost';
+import { KODE_MCP_ENABLED_SETTING } from '../kodeMcpHost';
 import { registerCoreRediscoveryRefresh } from '../kodeCoreGateWiring';
+import {
+  buildCoreStatusQuickPickItems,
+  buildMcpStatusQuickPickItems,
+  buildKodeServerStartCommand,
+  CORE_STATUS_QUICK_PICK_COMMAND,
+  CORE_STANDALONE_TERMINAL_COMMAND,
+  MCP_STATUS_QUICK_PICK_COMMAND,
+  MCP_STANDALONE_TERMINAL_COMMAND,
+  kodeServerNotBuiltNotice,
+  kodeMcpNotBuiltNotice,
+  coreStatusQuickPickPlaceholder,
+  mcpStatusQuickPickPlaceholder,
+  type KodeStatusQuickPickItem
+} from '../statusbarStandalone';
 
 export const KODE_CORE_STATUS_PRIORITY = 94;
 export const KODE_MCP_STATUS_PRIORITY = 93;
@@ -70,9 +90,101 @@ export function setupKodeServiceStatusBar(
     vscode.StatusBarAlignment.Right,
     KODE_MCP_STATUS_PRIORITY
   );
-  coreItem.command = 'kbengine.core.showShadowDiffLog';
-  mcpItem.command = KODE_MCP_TOGGLE_COMMAND;
+  coreItem.command = CORE_STATUS_QUICK_PICK_COMMAND;
+  mcpItem.command = MCP_STATUS_QUICK_PICK_COMMAND;
   context.subscriptions.push(coreItem, mcpItem);
+
+  // STATUS-STANDALONE-001: the standalone-terminal runners (vscode terminal
+  // form — the ext host never owns the child process; the terminal host does,
+  // so closing the window cannot crash anything and the process outlives it).
+  const kodeServerPath = (): string => deps.getGateState()?.serverPath ?? '';
+  const runCoreStandalone = vscode.commands.registerCommand(
+    CORE_STANDALONE_TERMINAL_COMMAND,
+    () => {
+      const serverPath = kodeServerPath();
+      if (serverPath === '') {
+        void vscode.window.showInformationMessage(kodeServerNotBuiltNotice());
+        return;
+      }
+      const terminal = vscode.window.createTerminal({ name: 'kode-server' });
+      terminal.show();
+      terminal.sendText(buildKodeServerStartCommand(serverPath), true);
+    }
+  );
+  const runMcpStandalone = vscode.commands.registerCommand(
+    MCP_STANDALONE_TERMINAL_COMMAND,
+    () => {
+      const mcpBinary = deps.probeMcpBinary();
+      if (mcpBinary === '') {
+        void vscode.window.showInformationMessage(kodeMcpNotBuiltNotice());
+        return;
+      }
+      const terminal = vscode.window.createTerminal({ name: 'kode-mcp' });
+      terminal.show();
+      terminal.sendText(mcpBinary, true);
+    }
+  );
+
+  // Shared dispatcher for the two aggregate QuickPicks: separators pass the
+  // vscode `kind` face through, everything else carries the picked item; the
+  // command id goes to executeCommand, a copyText row goes to the clipboard.
+  const dispatchStatusQuickPick = async (
+    items: KodeStatusQuickPickItem[],
+    placeHolder: string
+  ): Promise<void> => {
+    const picked = await vscode.window.showQuickPick(
+      items.map(item =>
+        item.kind === 'separator'
+          ? { label: item.label, kind: item.kind }
+          : { ...item, item }
+      ) as (vscode.QuickPickItem & { item?: KodeStatusQuickPickItem })[],
+      { placeHolder }
+    );
+    const chosen = picked?.item;
+    if (!chosen) {
+      return;
+    }
+    if (chosen.command) {
+      await vscode.commands.executeCommand(chosen.command);
+      return;
+    }
+    if (chosen.copyText !== undefined) {
+      await vscode.env.clipboard.writeText(chosen.copyText);
+      void vscode.window.showInformationMessage(chosen.copyToast ?? chosen.copyText);
+    }
+  };
+
+  const coreStatusQuickPick = vscode.commands.registerCommand(
+    CORE_STATUS_QUICK_PICK_COMMAND,
+    async () => {
+      const state = deps.getGateState();
+      await dispatchStatusQuickPick(
+        buildCoreStatusQuickPickItems({
+          serverPath: state?.serverPath ?? '',
+          backendMode: state?.mode ?? 'ts'
+        }),
+        coreStatusQuickPickPlaceholder()
+      );
+    }
+  );
+  const mcpStatusQuickPick = vscode.commands.registerCommand(
+    MCP_STATUS_QUICK_PICK_COMMAND,
+    async () => {
+      await dispatchStatusQuickPick(
+        buildMcpStatusQuickPickItems({
+          mcpBinary: deps.probeMcpBinary(),
+          enabled: readMcpEnabled()
+        }),
+        mcpStatusQuickPickPlaceholder()
+      );
+    }
+  );
+  context.subscriptions.push(
+    runCoreStandalone,
+    runMcpStandalone,
+    coreStatusQuickPick,
+    mcpStatusQuickPick
+  );
 
   // RUST-136 增量⑤:引擎版本行数据=检测链探测结果,一次探测缓存,引擎根配置
   // 变化才重探(FS 读不随每次 refresh 反复执行)。

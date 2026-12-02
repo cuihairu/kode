@@ -48,6 +48,9 @@ const portReachable = (states: readonly TelnetProbeState[]): boolean =>
     state => state === 'open' || state === 'auth-required' || state === 'connected'
   );
 
+/** STATUS-STANDALONE-001 ③: standalone-terminal telnet entry command id. */
+export const TELNET_STANDALONE_COMMAND = 'kbengine.telnet.standaloneTerminal';
+
 /**
  * 依赖功能注册表(设计 §点击 QuickPick 的功能组)。
  * 保持与 package.json contributes.commands 同步——完整性由
@@ -105,6 +108,10 @@ export function buildTelnetQuickPickItems(
     header,
     { label: '$(window) 打开 telnet 控制面板', command: 'kbengine.telnet.showPanel', kind: 'action' },
     { label: '$(refresh) 重新探测', command: 'kbengine.telnet.reprobe', kind: 'action' },
+    // STATUS-STANDALONE-001 ③: 独立终端 telnet(与依赖功能同一 portReachable
+    // 灰显谓词;命令体在装配层 createTerminal 跑 telnet host port,ext host
+    // 不持有子进程)
+    { label: '$(terminal) 独立终端 telnet', command: TELNET_STANDALONE_COMMAND, kind: 'action' },
     { label: '依赖功能', kind: 'separator' }
   ];
   for (const feature of TELNET_DEPENDENT_FEATURES) {
