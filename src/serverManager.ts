@@ -313,6 +313,23 @@ export interface TargetGroupReport {
 }
 
 /**
+ * IDE-UX-013: archive of the most recent unexpected exit. The registry entry is
+ * removed the moment the process dies, so this keeps the identity (scope/key/pid)
+ * and the exit facts (code/signal) for the tree's failed-state row to jump to that
+ * launch's logs in one click; cleared when the same key relaunches successfully.
+ */
+export interface FailedLaunchRecord {
+  readonly component: ServerComponent;
+  readonly targetId: string;
+  readonly scopeId: string;
+  readonly key: string;
+  readonly pid: number;
+  readonly exitCode: number | null | undefined;
+  readonly signal: string | null | undefined;
+  readonly at: Date;
+}
+
+/**
  * 组件就绪探针(RUN-003):配置开了 telnet 的组件用其目标端口做真实 TCP
  * 连通探针(makeProbeOne 真套接字),探针通过才推进 Running;无匹配目标
  * (未开 telnet/端口无效)不猜端口,返回 undefined 回落固定宽限期。
@@ -406,6 +423,10 @@ export class KBEngineServerManager {
   // AUD-038(R2-F14):组启动的失败目标登记(供命令层选择重试)。键=buildServerKey;
   // 目标转为 started/already-running 时清除(不再是失败),失败结局保留原因。
   private failedTargets = new Map<string, TargetOutcome>();
+  // IDE-UX-013: latest failure archive keyed by registry key ('error' state not
+  // initiated by a stop); the tree face hangs the one-jump failed-log row on it,
+  // cleared when the same key relaunches successfully.
+  private failedLaunches = new Map<string, FailedLaunchRecord>();
 
   constructor(
     private context: vscode.ExtensionContext,
@@ -429,7 +450,22 @@ export class KBEngineServerManager {
       if (event.state === 'starting') server.status = ServerStatus.Starting;
       if (event.state === 'running') server.status = ServerStatus.Running;
       if (event.state === 'stopping') server.status = ServerStatus.Stopping;
-      if (event.state === 'error') server.status = ServerStatus.Error;
+      if (event.state === 'error') {
+        server.status = ServerStatus.Error;
+        // IDE-UX-013: an unexpected exit must stay reachable — the registry
+        // entry is removed below, so the failure facts (identity + exit
+        // status) are kept aside for the tree's one-jump-to-logs row.
+        this.failedLaunches.set(event.id, {
+          component: server.component,
+          targetId: server.targetId,
+          scopeId: server.scopeId,
+          key: server.key,
+          pid: server.pid,
+          exitCode: event.exitCode,
+          signal: event.signal,
+          at: new Date()
+        });
+      }
       if (event.state === 'running') {
         vscode.window.showInformationMessage(`${server.component.displayName} 启动成功 (PID: ${server.pid})`);
       }
@@ -815,6 +851,8 @@ export class KBEngineServerManager {
       };
 
       this.runningServers.set(serverKey, runningServer);
+      // IDE-UX-013: same key relaunched — the old failure record is stale
+      this.failedLaunches.delete(serverKey);
 
       this._onDidChangeStatus.fire();
       return true;
@@ -1189,6 +1227,14 @@ export class KBEngineServerManager {
    */
   getComponentInstances(componentName: string): RunningServer[] {
     return [...this.runningServers.values()].filter(server => server.component.name === componentName);
+  }
+
+  /**
+   * IDE-UX-013: recent unexpected exits, newest first — the tree face turns
+   * each into a failed-state row whose click opens that launch's logs.
+   */
+  getFailedLaunches(): FailedLaunchRecord[] {
+    return [...this.failedLaunches.values()].sort((a, b) => b.at.getTime() - a.at.getTime());
   }
 
   /**

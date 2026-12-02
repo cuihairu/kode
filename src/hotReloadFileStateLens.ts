@@ -84,11 +84,22 @@ export class HotReloadFileStateCodeLensProvider implements vscode.CodeLensProvid
     if (primary === undefined) {
       return [];
     }
-    const lens = new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
-      title: formatHotReloadStateLens(primary),
-      command: HOT_RELOAD_SHOW_FILE_STATE_COMMAND,
-      arguments: [file]
-    });
+    const lenses: vscode.CodeLens[] = [
+      new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
+        title: formatHotReloadStateLens(primary),
+        command: HOT_RELOAD_SHOW_FILE_STATE_COMMAND,
+        arguments: [file]
+      })
+    ];
+    // IDE-UX-010: a structural DEF change is blocked from hot reload — the
+    // reason already rides the status line; here the dev-server entry rides
+    // next to it so the required restart is one click away from the file.
+    if (primary.state === 'RESTART_REQUIRED') {
+      lenses.push(new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
+        title: '$(server) 需重启: 启动开发服',
+        command: 'kbengine.server.start'
+      }));
+    }
     // modification time segment (FILE-TIME-001 merged in; 2026-11-25 user ruling: the first line keeps only one complete
     // hot-reload info line): one stat of the on-disk mtime; on failure only the hot-reload segment is emitted, no time is
     // fabricated. After a save the mtime change shows through onDidSaveTextDocument -> refresh re-querying.
@@ -97,18 +108,17 @@ export class HotReloadFileStateCodeLensProvider implements vscode.CodeLensProvid
         const { mtimeMs } = await this.deps.stat(file);
         const modified = formatModifiedTimeLens(mtimeMs, document.isDirty, (this.deps.now ?? Date.now)());
         if (modified !== null) {
-          const merged = new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
+          lenses[0] = new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), {
             title: `${formatHotReloadStateLens(primary)} · ${modified}`,
             command: HOT_RELOAD_SHOW_FILE_STATE_COMMAND,
             arguments: [file]
           });
-          return [merged];
         }
       } catch {
         // stat failed (deleted / unreachable) = the hot-reload segment still shows, the modification segment does not
       }
     }
-    return [lens];
+    return lenses;
   }
 
   refresh(): void {

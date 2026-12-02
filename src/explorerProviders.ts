@@ -1042,10 +1042,26 @@ class ServerTreeItem extends vscode.TreeItem {
     } else if (status === ServerStatus.Stopping) {
       this.description = l10nText('Stopping...');
     } else if (status === ServerStatus.Error) {
-      this.description = l10nText('Error');
+      // IDE-UX-013: failed launches keep their identity visible (PID + scope)
+      // and the row is the one-jump entry to that launch's logs
+      this.description = instanceScopeLabel
+        ? `PID: ${pid} · ${instanceScopeLabel}`
+        : pid !== undefined
+          ? `PID: ${pid}`
+          : l10nText('Error');
+      this.command = {
+        command: 'kbengine.server.showLogs',
+        title: l10nText('Show logs'),
+        arguments: [component]
+      };
     }
 
     this.tooltip = `${instanceLabel ?? component.displayName}\n${component.description}\n${l10nText('Status: {state}', { state: status })}`;
+
+    if (status === ServerStatus.Error) {
+      // one-jump log access: the click opens the failed launch's own log face
+      this.tooltip = `${this.tooltip}\n${l10nText('Process exited unexpectedly. Click to open the logs of this launch.')}`;
+    }
 
     if (status === ServerStatus.Starting && readinessGivenUp === 'timeout') {
       this.iconPath = new vscode.ThemeIcon('clock', new vscode.ThemeColor('editorWarning.foreground'));
@@ -1110,6 +1126,25 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
           other.pid,
           other.readinessGivenUp,
           `${component.displayName} @ ${scopeLabel}`,
+          scopeLabel
+        ));
+      }
+      // IDE-UX-013: an unexpected exit keeps a failed-state row under its
+      // component — clicking it opens that launch's logs in one jump
+      for (const failed of this.serverManager.getFailedLaunches()) {
+        if (failed.component.name !== component.name) {
+          continue;
+        }
+        const scopeLabel = formatInstanceScopeLabel(failed.scopeId);
+        const exitText = failed.exitCode !== null && failed.exitCode !== undefined
+          ? `exit code ${failed.exitCode}`
+          : `signal ${failed.signal ?? '?'}`;
+        rows.push(new ServerTreeItem(
+          component,
+          ServerStatus.Error,
+          failed.pid,
+          undefined,
+          `${component.displayName} (${exitText})`,
           scopeLabel
         ));
       }

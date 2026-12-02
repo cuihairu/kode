@@ -148,6 +148,33 @@ describe('HotReloadFileStateCodeLensProvider(文件顶部状态点)', () => {
     provider.refresh();
     expect(fired).toBe(1);
   });
+
+  // IDE-UX-010: a structurally blocked DEF shows the restart reason on the
+  // status line (existing face) plus the dev-server start entry right next
+  // to it — one click from the file to the required restart action.
+  it('RESTART_REQUIRED:状态行带拦截原因,旁挂启动开发服入口 lens', async () => {
+    const { provider, stateMachine, ledger } = makeProvider();
+    stateMachine.derive(ledger, KEY, FILE, CONTENT_A); // baseline A
+    stateMachine.markRestartRequired(KEY, [FILE], ['Avatar.def: 属性面结构变化']);
+    const lenses = await lensOf(provider, CONTENT_A);
+    expect(lenses).toHaveLength(2);
+    const status = lenses[0] as { command?: { title: string; command: string } };
+    expect(status.command?.command).toBe('kbengine.hotReload.showFileState');
+    expect(status.command?.title).toContain('RESTART_REQUIRED');
+    // HR-STATE-010 generic actionable reason rides the status line; per-file
+    // details go through the showFileState ledger report face
+    expect(status.command?.title).toContain('需重启');
+    const entry = lenses[1] as { command?: { title: string; command: string } };
+    expect(entry.command?.command).toBe('kbengine.server.start');
+    expect(entry.command?.title).toContain('启动开发服');
+  });
+
+  it('非重启态(APPLIED):只有状态行,不带启动入口 lens', async () => {
+    const { provider, ledger } = makeProvider();
+    ledger.record(KEY, FILE, 'applied', { sentDigest: DIGEST_A });
+    const lenses = await lensOf(provider, CONTENT_A);
+    expect(lenses).toHaveLength(1);
+  });
 });
 
 // FILE-TIME-001 并入段(2026-11-25 用户裁定首行一条完整热更信息):盘上

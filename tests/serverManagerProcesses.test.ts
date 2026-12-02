@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  DEFAULT_TARGET_ID,
   KBEngineServerManager,
   SERVER_COMPONENTS,
   ServerStatus,
@@ -596,5 +597,63 @@ describe('readiness timeout tree face and re-probe retry (IDE-UX-004/005)', () =
     expect(item?.command?.command).toBe('kbengine.server.showLogs');
     expect(item?.command?.arguments?.[0]?.name).toBe('machine');
     expect(String(item?.tooltip)).toContain("Click to open the logs of this launch");
+  }, 8000);
+});
+
+// IDE-UX-013: an unexpected exit (non-stop-initiated 'error' state) keeps a
+// failed-launch record; the tree renders a failed-state row under the
+// component whose click opens that launch's logs in one jump. A same-key
+// relaunch clears the record.
+describe('failed launch records and the one-jump log row (IDE-UX-013)', () => {
+  const machineComponent = (): ServerComponent =>
+    SERVER_COMPONENTS.find(component => component.name === 'machine') as ServerComponent;
+
+  it('keeps a failure record with identity and exit facts after an unexpected exit', async () => {
+    writeScript('machine', { kind: 'exit', code: 3 });
+    const manager = makeManager();
+
+    expect(await manager.startComponent(machineComponent())).toBe(true);
+    await until(() => manager.getRunningServers().size === 0);
+
+    const failures = manager.getFailedLaunches();
+    expect(failures).toHaveLength(1);
+    expect(failures[0].component.name).toBe('machine');
+    expect(failures[0].targetId).toBe(DEFAULT_TARGET_ID);
+    expect(failures[0].pid).toBeGreaterThan(0);
+    expect(failures[0].exitCode).toBe(3);
+    expect(failures[0].scopeId).toBe(manager.getInstanceScopeId());
+    expect(manager.getServerStatus('machine')).toBe(ServerStatus.Stopped);
+  }, 8000);
+
+  it('renders a failed-state tree row that jumps to the launch logs', async () => {
+    writeScript('machine', { kind: 'exit', code: 3 });
+    const manager = makeManager();
+    await manager.startComponent(machineComponent());
+    await until(() => manager.getRunningServers().size === 0);
+
+    const { ServerControlProvider } = await import('../src/explorerProviders');
+    const provider = new ServerControlProvider(manager);
+    const children = await provider.getChildren();
+    const failedRow = children.find(child => String(child.label).startsWith('Machine (exit code 3)'));
+    expect(failedRow, 'failed-state row exists').toBeTruthy();
+    const icon = failedRow?.iconPath as { id: string };
+    expect(icon.id).toBe('error');
+    expect(String(failedRow?.description)).toContain('PID:');
+    expect(String(failedRow?.tooltip)).toContain('Process exited unexpectedly');
+    expect(failedRow?.command?.command).toBe('kbengine.server.showLogs');
+    expect(failedRow?.command?.arguments?.[0]?.name).toBe('machine');
+  }, 8000);
+
+  it('clears the failure record when the same key relaunches successfully', async () => {
+    writeScript('machine', { kind: 'exit', code: 3 });
+    const manager = makeManager();
+    await manager.startComponent(machineComponent());
+    await until(() => manager.getFailedLaunches().length === 1);
+
+    writeScript('machine', { kind: 'run' });
+    expect(await manager.startComponent(machineComponent())).toBe(true);
+    expect(manager.getFailedLaunches()).toHaveLength(0);
+    expect(manager.getComponentInstances('machine')).toHaveLength(1);
+    await manager.stopComponent('machine');
   }, 8000);
 });

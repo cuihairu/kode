@@ -258,6 +258,7 @@
   "Status: {state}": "Status: {state}",
   "Ready check timed out": "Ready check timed out",
   "Ready check timed out: the process is alive and stays in Starting (not marked Running). Click to open the logs of this launch.": "Ready check timed out: the process is alive and stays in Starting (not marked Running). Click to open the logs of this launch.",
+  "Process exited unexpectedly. Click to open the logs of this launch.": "Process exited unexpectedly. Click to open the logs of this launch.",
   "Show logs": "Show logs",
   "Stopping...": "Stopping...",
   "Telnet: {label}": "Telnet: {label}",
