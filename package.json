@@ -1731,7 +1731,6 @@
             "default": false,
             "markdownDescription": "%kbengine.config.metrics.detailed.description%"
           },
-
           "kbengine.runtimeQuery.enabled": {
             "type": "boolean",
             "default": false,
@@ -1990,7 +1989,6 @@
             "default": true,
             "markdownDescription": "%kbengine.config.hover.behaviorNotes.description%"
           },
-
           "kbengine.hover.asyncBudgetMs": {
             "type": "number",
             "default": 2500,
@@ -2270,7 +2268,6 @@
             "default": ".kbengine",
             "markdownDescription": "%kbengine.config.managedDir.description%"
           },
-
           "kbengine.assetsRoot": {
             "type": "string",
             "default": "",
@@ -2811,7 +2808,6 @@
             "default": false,
             "markdownDescription": "%kbengine.config.annotationLog.description%"
           },
-
           "kbengine.finalConfigComments": {
             "type": "boolean",
             "default": true,
@@ -2981,13 +2977,13 @@
               "panel",
               "background"
             ],
-            "enumDescriptions": [
+            "default": "off",
+            "markdownDescription": "%kbengine.config.memoryMonitor.autoStart.description%",
+            "markdownEnumDescriptions": [
               "%kbengine.config.memoryMonitor.autoStart.enum.off%",
               "%kbengine.config.memoryMonitor.autoStart.enum.panel%",
               "%kbengine.config.memoryMonitor.autoStart.enum.background%"
-            ],
-            "default": "off",
-            "markdownDescription": "%kbengine.config.memoryMonitor.autoStart.description%"
+            ]
           }
         }
       }
