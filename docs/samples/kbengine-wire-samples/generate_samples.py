@@ -82,6 +82,9 @@ def blowfish_frame(key, plaintext):
     if pad == 0:
         pad = 8  # engine always pads so decrypt can always strip (padSize 1..8)
     padded = plaintext + bytes(pad)
+    # ECB is deliberate here: the engine's external channel really is Blowfish-ECB
+    # (encryption_filter.cpp), and these fixtures must decrypt with the engine's
+    # own reader. Switching modes would break wire parity.
     enc = Cipher(algorithms.Blowfish(key), modes.ECB()).encryptor()
     ct = enc.update(padded) + enc.finalize()
     return u16(len(padded) + 1) + bytes([pad]) + ct

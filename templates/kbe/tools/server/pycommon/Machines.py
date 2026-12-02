@@ -128,6 +128,8 @@ class Machines:
 		self.udp_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 		self.udp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 		self.udp_socket.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 5 * 1024 * 1024)
+		# Wildcard bind is required: this is the LAN broadcast/multicast discovery
+		# listener (machines notice each other by UDP broadcast on this port).
 		self.udp_socket.bind((host, self.listenPort))
 		self.replyPort = self.udp_socket.getsockname()[1]
 		#print( "udp receive addr: %s" % (self.udp_socket.getsockname(), ) )
