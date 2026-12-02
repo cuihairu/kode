@@ -482,8 +482,11 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-01(全仓对抗审查 ADVREV-14):无文件夹窗口文档监听无条件注册——
   // 开档分发去重为 runOpenDocumentDiagnostics + 后加文件夹补发轮,块内
   // 净 +47(519→566/631→678,块后 -3);出处随 baseline 锁步
-  ['src/extension.ts', 566, 'onDidChangeTextDocument'],
-  ['src/extension.ts', 678, 'flushQueued()'],
+  // 2026-12-03(IDE-UX-015): extension.ts head import split + ACT-TRACE now
+  // reads real version/build commit, net +7 in the block → 573/685,
+  // re-explored; provenance follows baseline lockstep
+  ['src/extension.ts', 573, 'onDidChangeTextDocument'],
+  ['src/extension.ts', 685, 'flushQueued()'],
   // 2026-11-07(IDE-LIV-007):extension.ts 顶部 import +1(exceptionSourceLocator)
   // → 上列全部 extension.ts 锚点再 +1(真位重探 691/704/988/1070/1121/1184/1507/2376/2456),
   // LIV-007 命令装配约 5361 起在全部锚点之后不再位移;出处随 baseline 锁步。

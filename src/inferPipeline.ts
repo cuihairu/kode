@@ -31,6 +31,7 @@ import { kbeStubDir, readManagedDirSetting, readStubDirSetting, resolveManagedDi
 import { processStubRoot, pythonProcessFromPath } from './backend/pythonProcess';
 import { generatedStubPath } from './backend/inferredEnrichment';
 import { spawnProcess } from './backend/processManager';
+import { PythonStubStateCodeLensProvider } from './pythonStubStateLens';
 import { l10nText } from './nlsRuntime';
 
 // ---------------------------------------------------------------------------
@@ -733,6 +734,29 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     await generate(false);
   });
   context.subscriptions.push(runCommand);
+  // IDE-UX-014: the current-file stub consumption lens (available / missing /
+  // stale) rides the pipeline's own lifecycle — refresh on every completed
+  // generate (onDidGenerateInferredStubs) and on the infer config flips.
+  const stubStateProvider = new PythonStubStateCodeLensProvider({
+    enabled: generatedInferencesEnabled,
+    resolveWorkspaceRoot: file => {
+      const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
+      return folder?.uri.fsPath ?? null;
+    },
+    managedDir: managedDirName,
+    exists: file => fs.existsSync(file),
+    stat: async file => await fs.promises.stat(file)
+  });
+  context.subscriptions.push(
+    vscode.languages.registerCodeLensProvider({ pattern: '**/*.py' }, stubStateProvider),
+    stubStateProvider,
+    onDidGenerateInferredStubs(() => stubStateProvider.refresh()),
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration('kbengine.infer.enabled')) {
+        stubStateProvider.refresh();
+      }
+    })
+  );
   const syncExclusionsCommand = vscode.commands.registerCommand('kbengine.managedDir.syncExclusions', () =>
     // 手动命令=用户显式请求:绕过写一次记忆补写(改托管目录名后的正规再入
     // 口),播报面照旧。

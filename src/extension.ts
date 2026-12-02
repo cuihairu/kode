@@ -5,6 +5,7 @@ import { disposePythonParserWorker, getPythonParserWorkerGauge } from './backend
 import { disposeDefParserWorker } from './backend/defParserWorkerHost';
 import { flushActivateProfile, markActivateStage } from './backend/activationProfile';
 import { discoverNativeBinaryReport } from './backend/nativeBinary';
+import { activationTraceLine, readBuildCommit, readPackageVersion } from './backend/buildCommit';
 
 
 
@@ -157,13 +158,19 @@ import { getFileReadTotals } from './backend/fileReadMetrics';
  */
 
 export function activate(context: vscode.ExtensionContext) {
-  // ACT-TRACE(2026-11-27 用户令):激活链路 console 级追踪——exthost.log 直接
-  // 可见,不依赖 Output 面板。activate 进入即打点:扩展版本、host 平台、
-  // extension 路径,用于真机排障(装包后状态栏与实际激活态不符的场景)。
-  console.log(
-    `[kode-trace] activate enter v0.2.0 host=${process.platform} arch=${process.arch} ` +
-    `ext=${context.extensionUri.fsPath}`
-  );
+  // ACT-TRACE: console-level activation trace, visible in exthost.log
+  // without the Output panel. Enter-point line carries the extension version
+  // (read from the installed package.json, same source as the manifest, never
+  // hardcoded), the build commit (from the shipped buildCommit.json), host
+  // platform and the extension path, so an installed artifact's log
+  // reconciles with its manifest and build metadata (IDE-UX-015).
+  console.log(activationTraceLine(
+    readPackageVersion(context.extensionUri.fsPath),
+    readBuildCommit(context.extensionUri.fsPath),
+    process.platform,
+    process.arch,
+    context.extensionUri.fsPath
+  ));
   try {
     const binReport = discoverNativeBinaryReport(context.extensionUri.fsPath, 'kode-mcp');
     console.log(

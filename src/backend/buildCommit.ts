@@ -25,3 +25,41 @@ export function readBuildCommit(extensionPath: string): string {
     return 'unknown';
   }
 }
+
+interface PackageJsonFile {
+  version?: unknown;
+}
+
+/**
+ * IDE-UX-015: the ACTUAL package version the artifact ships — read from the
+ * installed package.json, never a compile-time constant (a hardcoded version
+ * drifts from the manifest on every release). Unreadable/odd = unknown.
+ */
+export function readPackageVersion(extensionPath: string): string {
+  try {
+    const raw = fs.readFileSync(join(extensionPath, 'package.json'), 'utf8');
+    const parsed = JSON.parse(raw) as PackageJsonFile;
+    return typeof parsed.version === 'string' && parsed.version ? parsed.version : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
+ * IDE-UX-015: the activation trace line (exthost.log visible without the
+ * Output panel). Version and build commit both come from the installed
+ * artifact's own files, so the log reconciles with the manifest and the build
+ * metadata by construction.
+ */
+export function activationTraceLine(
+  version: string,
+  commit: string,
+  platform: string,
+  arch: string,
+  extensionPath: string
+): string {
+  return (
+    `[kode-trace] activate enter v${version} commit=${commit} ` +
+    `host=${platform} arch=${arch} ext=${extensionPath}`
+  );
+}
