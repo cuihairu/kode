@@ -33,7 +33,7 @@ const cursorOf = (text: string) => {
   const before = text.slice(0, idx);
   const line = before.split('\n').length - 1;
   const character = before.length - (before.lastIndexOf('\n') + 1);
-  return { text: text.replace('|', ''), position: new Position(line, character) };
+  return { text: text.slice(0, idx) + text.slice(idx + 1), position: new Position(line, character) };
 };
 
 interface LocationLike {

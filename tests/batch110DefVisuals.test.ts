@@ -141,7 +141,7 @@ const defAt = (
 ): { document: MinimalTextDocument; position: Position } => {
   const idx = template.indexOf('|');
   expect(idx).toBeGreaterThanOrEqual(0);
-  const text = template.replace('|', '');
+  const text = template.slice(0, idx) + template.slice(idx + 1);
   const before = text.slice(0, idx);
   const line = before.split('\n').length - 1;
   const lastNewline = before.lastIndexOf('\n');

@@ -64,6 +64,8 @@ const props = loadProperties();
 const keys = Object.keys(props).sort();
 
 const GUIDE_URL_PREFIX = 'https://cuihairu.github.io/kode/guide/configuration';
+// The prefix goes into a RegExp verbatim, so its dots must not widen the host match
+const GUIDE_URL_PREFIX_PATTERN = GUIDE_URL_PREFIX.replace(/\./g, '\\.');
 
 /** 与 VitePress(github-slugger)同口径的标题 slug:去反引号、去标点(不补空格)、
  * 转小写、空格折连字符。docs 标题均为 ASCII,该实现与站内锚点一致。 */
@@ -154,7 +156,7 @@ describe('package.json configuration prompt contract', () => {
     const dead: string[] = [];
     for (const key of keys) {
       const md = props[key].markdownDescription ?? '';
-      const links = md.matchAll(new RegExp(`\\[配置指南\\]\\(${GUIDE_URL_PREFIX}#([^)]+)\\)`, 'g'));
+      const links = md.matchAll(new RegExp(`\\[配置指南\\]\\(${GUIDE_URL_PREFIX_PATTERN}#([^)]+)\\)`, 'g'));
       for (const match of links) {
         if (!slugs.has(match[1])) {
           dead.push(`${key} -> #${match[1]}`);

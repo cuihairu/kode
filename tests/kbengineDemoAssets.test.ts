@@ -56,7 +56,7 @@ const p = (...parts: string[]) => path.join(assetsRoot, ...parts);
 const cursorOf = (template: string) => {
   const idx = template.indexOf('|');
   expect(idx, '样本缺少 | 光标标记').toBeGreaterThanOrEqual(0);
-  const text = template.replace('|', '');
+  const text = template.slice(0, idx) + template.slice(idx + 1);
   const before = text.slice(0, idx);
   const line = before.split('\n').length - 1;
   const lastNewline = before.lastIndexOf('\n');

@@ -139,7 +139,7 @@ const defDocAt = (
   template: string
 ): { document: ReturnType<typeof makeTextDocument>; position: Position } => {
   const idx = template.indexOf('|');
-  const text = template.replace('|', '');
+  const text = template.slice(0, idx) + template.slice(idx + 1);
   const before = text.slice(0, idx);
   const line = before.split('\n').length - 1;
   const lastNewline = before.lastIndexOf('\n');

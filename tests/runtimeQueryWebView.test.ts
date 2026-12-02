@@ -541,12 +541,14 @@ describe('webview 内联脚本渲染 watcher 结果表格', () => {
     dispatch: (data: Record<string, unknown>) => void;
   } => {
     // 内联脚本带渲染期 nonce(KR-AUD-08 CSP 收紧),按前缀定位而非裸 '<script>'
-    const match = html.match(/<script[^>]*>/);
+    const match = /<script[^>]*>/i.exec(html);
     if (!match) {
       throw new Error('webview html 缺少内联 <script> 段');
     }
-    const start = match.index ?? 0;
-    const body = html.slice(start + match[0].length, html.indexOf('</script>', start));
+    const start = match.index;
+    const rest = html.slice(start + match[0].length);
+    const close = /<\/script>/i.exec(rest);
+    const body = rest.slice(0, close ? close.index : rest.length);
 
     const elements = new Map<string, FakeElement>();
     const tbody = makeElement('tbody');

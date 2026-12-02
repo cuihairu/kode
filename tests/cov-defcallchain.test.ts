@@ -45,6 +45,11 @@ interface StubElement {
   dataset: Record<string, string>;
   attributes: Record<string, string>;
   clickListeners: Array<() => void>;
+  /** mounted child nodes (replaceChildren 面,mount 走 DOMParser 后不再写 innerHTML) */
+  children: StubElement[];
+  /** 原始标记串(替身 DOMParser 的 documentElement 带出,供挂载断言) */
+  outerHTML?: string;
+  replaceChildren(...nodes: StubElement[]): void;
   setAttribute(name: string, value: string): void;
   addEventListener(type: string, listener: () => void): void;
   click(): void;
@@ -58,6 +63,10 @@ const makeElement = (dataset: Record<string, string> = {}, textContent = ''): St
     dataset,
     attributes: {},
     clickListeners: [],
+    children: [],
+    replaceChildren(...nodes: StubElement[]): void {
+      element.children = [...nodes];
+    },
     setAttribute(name: string, value: string): void {
       element.attributes[name] = value;
     },
@@ -145,7 +154,7 @@ const makeWindow = (withVsCodeApi = true): StubWindow => {
 
 let document_: StubDocument;
 
-const globals = globalThis as unknown as { document?: unknown; window?: unknown; mermaid?: unknown };
+const globals = globalThis as unknown as { document?: unknown; window?: unknown; mermaid?: unknown; DOMParser?: unknown; SVGElement?: unknown };
 
 /** viewer 的 activate() 有 await,微任务排队后用 setImmediate 一次排干 */
 const waitForActivation = async (): Promise<void> => {
@@ -163,6 +172,8 @@ describe('defCallChainViewer(webview 装配面)', () => {
     delete globals.document;
     delete globals.window;
     delete globals.mermaid;
+    delete globals.DOMParser;
+    delete globals.SVGElement;
   });
 
   it('渲染成功:注入 svg、按 payload 选初始 tab,点击/消息切换并 postMessage', async () => {
@@ -179,6 +190,23 @@ describe('defCallChainViewer(webview 装配面)', () => {
     globals.document = document_;
     globals.window = window_;
     globals.mermaid = { initialize, render };
+    // 挂载面走 DOMParser(viewer 把 mermaid 输出按 XML 解析、剥离后 replaceChildren)
+    class StubSvgElement {}
+    class StubSvgNode extends StubSvgElement {
+      outerHTML = '<svg>chain</svg>';
+      querySelector(): null {
+        return null;
+      }
+      querySelectorAll(): StubElement[] {
+        return [];
+      }
+    }
+    globals.DOMParser = class {
+      parseFromString(svg: string): { documentElement: StubSvgNode } {
+        return { documentElement: Object.assign(new StubSvgNode(), { outerHTML: svg }) };
+      }
+    };
+    globals.SVGElement = StubSvgElement;
 
     await importViewer();
 
@@ -190,7 +218,7 @@ describe('defCallChainViewer(webview 装配面)', () => {
       layout: 'dagre'
     });
     expect(render).toHaveBeenCalledWith('kbengine-call-chain-graph', payload.mermaid);
-    expect(document_.panes[0].innerHTML).toBe('<svg>chain</svg>');
+    expect(document_.panes[0].children[0]?.outerHTML).toBe('<svg>chain</svg>');
 
     // 初始 tab:storedTab 空 → configView(graph)
     expect(document_.tabs[0].attributes['aria-selected']).toBe('true');
@@ -240,7 +268,7 @@ describe('defCallChainViewer(webview 装配面)', () => {
     expect(document_.notice?.textContent).toBe('Graph render failed (Parse error); showing text view instead.');
     expect(document_.panes[1].hidden).toBe(false);
     expect(document_.panes[0].hidden).toBe(true);
-    expect(document_.panes[0].innerHTML).toBe('');
+    expect(document_.panes[0].children).toHaveLength(0);
   });
 
   it('mermaid 全局缺失:同样回落 Text;无 notice 元素/无 acquireVsCodeApi 也不崩', async () => {

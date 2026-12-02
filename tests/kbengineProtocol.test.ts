@@ -290,7 +290,7 @@ describe.skipIf(!engineRoot)('protocol constants vs engine source', () => {
       const literal = new RegExp(`^\\s*${enumName}\\s*=\\s*${index}\\b`, 'm');
       expect(source, `${enumName} = ${index}`).toMatch(literal);
       expect(COMPONENT_NAMES[index], `index ${index}`).toBe(
-        enumName.replace('_TYPE', '').replace('UNKNOWN_COMPONENT', 'unknown').replace(/^/, '')
+        enumName.replace('_TYPE', '').replace('UNKNOWN_COMPONENT', 'unknown')
           .toLowerCase()
       );
     });

@@ -453,12 +453,14 @@ describe('webview 内联脚本 buildExportData 分支', () => {
     dispatch: (data: Record<string, unknown>) => void;
   } => {
     // 内联段带 nonce(KR-AUD-50 整页 nonce CSP),head 的 <script src> 不匹配
-    const marker = /<script(?: nonce="[0-9a-f]+")?>/.exec(html);
+    const marker = /<script(?: nonce="[0-9a-f]+")?>/i.exec(html);
     if (!marker) {
       throw new Error('webview html 缺少内联 <script> 段');
     }
     const start = marker.index;
-    const body = html.slice(start + marker[0].length, html.indexOf('</script>', start));
+    const rest = html.slice(start + marker[0].length);
+    const close = /<\/script>/i.exec(rest);
+    const body = rest.slice(0, close ? close.index : rest.length);
 
     const posted: Array<Record<string, unknown>> = [];
     let onMessage: ((event: { data: Record<string, unknown> }) => void) | undefined;

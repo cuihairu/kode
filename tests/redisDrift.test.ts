@@ -76,7 +76,9 @@ async function startFakeRedis(handlers: Record<string, FakeHandler> = {}): Promi
     socket.on('data', chunk => {
       for (const args of reader.push(chunk)) {
         received.push(args);
-        const handler = handlers[args[0].toLowerCase()];
+        // Own-property lookup: inherited names like 'constructor' must not dispatch
+        const command = args[0].toLowerCase();
+        const handler = Object.hasOwn(handlers, command) ? handlers[command] : undefined;
         const reply = handler ? handler(args.slice(1), socket) : '-ERR unknown command\r\n';
         if (typeof reply === 'string') {
           if (reply.length > 0) {

@@ -277,22 +277,23 @@ suite('demo-asset:Account.py 演武 custodian 计时器 None 收窄位(真实夹
     await withRustGate(async () => {
       // 2026-12-01:夹具顶部新增 `import functools`(邮件收件人回调骑 partial),
       // 全部行号 +1;两侧真面重探同形(收窄空集 / 未收窄基线)。
+      // 2026-12-02:onLogonAttempt 停记 password(安全批),其下全部行号 +2。
       // Rust 条件使用位(0 基行 185,`if self._arenaTimer is not None:`,
-      // probe 解除武装分支;reload 分支 0 基行 201 同形)
+      // probe 解除武装分支;reload 分支 0 基行 203 同形)
       // → 未收窄基线:None 型 + None 注解(__init__ 初始化)
-      const condFace = await inferSelfAttributeFlowFromRust(lines, 185, '_arenaTimer', 'precision:demo-arenatimer');
-      expect(condFace, 'rust cond@185').not.toBeNull();
+      const condFace = await inferSelfAttributeFlowFromRust(lines, 187, '_arenaTimer', 'precision:demo-arenatimer');
+      expect(condFace, 'rust cond@187').not.toBeNull();
       expect(condFace?.types).toEqual(['None']);
       expect(condFace?.annotation).toBe('None');
       expect(condFace?.narrowed).toBe(false);
       // TS 同位:收窄空集(narrowed=true,正型集空)
-      const tsCond = inferSelfAttributeFlow(lines, 185, '_arenaTimer', undefined, 'precision:demo-arenatimer');
+      const tsCond = inferSelfAttributeFlow(lines, 187, '_arenaTimer', undefined, 'precision:demo-arenatimer');
       expect(tsCond?.types).toEqual([]);
       expect(tsCond?.annotation).toBeNull();
       expect(tsCond?.narrowed).toBe(true);
       // 分支内读点(0 基行 186,`self.delTimer(self._arenaTimer)`)两侧一致
-      const rustIn = await inferSelfAttributeFlowFromRust(lines, 186, '_arenaTimer', 'precision:demo-arenatimer');
-      const tsIn = inferSelfAttributeFlow(lines, 186, '_arenaTimer', undefined, 'precision:demo-arenatimer');
+      const rustIn = await inferSelfAttributeFlowFromRust(lines, 188, '_arenaTimer', 'precision:demo-arenatimer');
+      const tsIn = inferSelfAttributeFlow(lines, 188, '_arenaTimer', undefined, 'precision:demo-arenatimer');
       expect(rustIn?.types).toEqual(['None']);
       expect(rustIn?.annotation).toBe('None');
       expect(rustIn?.narrowed).toBe(false);
