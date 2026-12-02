@@ -1674,14 +1674,14 @@ KBEngine 的调试模型不是“启动一个 Python 文件”。这里的 Pytho
 ### `kbengine.infer.run`
 
 - 标题：`KBEngine: Run pyrefly Infer (无标注函数 stub 推断)`
-- 作用：跑 pyrefly 推断管线（KODE-CFG-017）——把 scripts 树镜像到 `.kbengine/inferred/`，以 `.kbengine/stubs`（def/types.xml 验真过的存根）为类型环境对副本跑 `pyrefly infer`，让未标注函数拿到推断注解，不碰用户源码
+- 作用：跑 pyrefly 推断管线（KODE-CFG-017）——枚举 scripts 树,以 `.kbengine/stubs`（def/types.xml 验真过的存根）为类型环境跑 `pyrefly stubgen`，把工具生成的 `.pyi` 生成存根写到 `.kbengine/stubs/generated/`；用户源码就地分析,绝不复制、绝不改动
 - 入口：命令面板
 - 行为：
   - 已禁用（`kbengine.infer.enabled=false`）：如实提示，不运行
   - 找不到 pyrefly 二进制（未配置、不在 PATH、不在 pipx 默认位置）：如实提示 `pipx install pyrefly` 或设置 `kbengine.infer.pyreflyPath`——功能降级，不抛错
   - 任一 scripts 根非零退出按原文带退出码报告；成功报 scripts 根数
   - 所有写路径先过写域闸——默认 `managed` 域只放行 `.kbengine/**`，写用户源码需显式 `kbengine.infer.sourceWrite=user`
-- 边界：只做推断；消费层（native providers 读标注副本）属后续批次
+- 边界：只产生成存根；原 `.kbengine/inferred` 镜像道已按用户红线删除（运行时永不建镜像树,回归测试钉死）
 
 ### `kbengine.managedDir.syncExclusions`
 
@@ -1693,7 +1693,7 @@ KBEngine 的调试模型不是“启动一个 Python 文件”。这里的 Pytho
   - 绝不创建 `.gitignore`（SVN / 无 VCS 工作区不做任何 git 侧写入）
   - 幂等：无变化时二次运行零写入
   - 显式用户请求：本命令绕过激活期的「写一次记忆」，即使 kode 已判定尊重被删除的条目也会补回缺失的 `.kbengine/` 行（改托管目录名后的正规再入口）
-- 边界：只做隔离；镜像与推断步骤见 `kbengine.infer.run`
+- 边界：只做隔离；推断步骤见 `kbengine.infer.run`
 
 ### `kbengine.diagnostics.exportReproSummary`
 

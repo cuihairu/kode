@@ -6,9 +6,9 @@
 
 项目 Python 文件(`scripts/**/*.py` 等用户脚本)**不**整树镜像为 pyi、**不**导出用户脚本的 pyi。kode 对用户脚本 typing 的策略=**类型增强**:kode 只生产自己语义域产生的类型面(引擎 API/进程面/实体面/自定义类型),经 pyrightconfig 托管注入 Pylance;用户脚本内部的通用 Python 推导归 Pylance + pyrefly infer(RUST-148 冲突矩阵分立、RUST-152 对接在案)。三车道的分工:
 
-### 1. 解析输出镜像(限 KODE-CFG-017 用途)
+### 1. 推断产物(限 KODE-CFG-017 用途)
 
-`.kbengine/inferred/` 镜像 scripts 树(src/backend/inferredCopy.ts)=pyrefly infer **就地写注解的工作副本**(用户真码永不改);镜像**不进 extraPaths/导入解析**(docs/design/kode-cfg-017-consumer.md 钉死),消费面=pyrefly infer 工作区 + kode 原生 provider 读副本。**不是** typings 发布面——绝不作为 Pylance 的类型来源。
+kode **不建镜像树**(原 `.kbengine/inferred/` 镜像道已按用户红线删除,复制层 17570cb54 摘除、残留死代码 MIRROR-REDLINE-001 清除)。pyrefly 产物=`.kbengine/stubs/generated/` 下的 `.pyi` **生成存根**(工具产物,非用户代码副本;用户源码就地分析、永不复制永不改)。存根树**不进 extraPaths/导入解析**(T-04 遮蔽禁令)。**不是** typings 发布面——绝不作为 Pylance 的类型来源。
 
 ### 2. 类型增强(主车道)
 
@@ -29,5 +29,5 @@
 ## 边界(如实)
 
 - 用户 pyrightconfig 显式 pythonVersion 不接管(RUST-151 边界);
-- pyrefly infer 的覆盖率与原因报告=KODE-CFG-017-R 消费面(docs/design/kode-cfg-017-consumer.md),不并入 stub 发布;
+- pyrefly 推断只产 `.kbengine/stubs/generated/` 生成存根,不并入 stub 发布;
 - 本 spec 是策略收敛,不新增车道;后续 typings 类任务(RUST-158 覆盖率推断/RUST-159 引擎 pyi 版本化)按各自行执行,不得违反本裁定。

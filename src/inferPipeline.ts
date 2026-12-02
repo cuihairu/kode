@@ -11,7 +11,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import * as vscode from 'vscode';
-import { InferredDirEntry, listSourceFiles } from './backend/inferredCopy';
+import { InferredDirEntry, listSourceFiles } from './backend/pythonSourceScan';
 import { pathApiFor } from './backend/workspacePath';
 import { detectVcs, planExclusion, planGitignoreAdd, type ManagedExclusionEntry } from './backend/managedDirExclusions';
 import { fileSystemScriptRootDeps, pythonScriptRootCandidates } from './pythonExtraPaths';

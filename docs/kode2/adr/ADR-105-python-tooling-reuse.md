@@ -17,12 +17,13 @@ kode 的 Python 面是 KBEngine 域语义(self 流、RPC 形参、实体类型�
 1. **AST 层 = ruff_python_parser**(版本钉 Cargo.toml,C-20 令):容错解析
    (部分 AST+错误表)+ `line_col` 0 基行/UTF-16 列统一来源定位;Rust 决策核
    (self_flow/local_return/callgraph/symbols 等)全部经此 AST,零自研解析器。
-2. **未注解推断层 = pyrefly infer CLI**(shell-out,`--python-version` 走
-   `kbengine.infer.pythonVersion`):产物落 `.kbengine/inferred` 镜像,用户真码
-   永不改; kode 消费面做差分富化(diffInferredAnnotations/inferredEnrichment)。
-   **pyrefly stubgen 车道实测不采用**(对无标注代码全落 `Incomplete`,
-   CFG-017 实测结论);crates.io `pyrefly` 为 0.0.1 占位包,库直集成不可行,
-   维持 CLI。
+2. **未注解推断层 = pyrefly CLI**(shell-out,`--python-version` 走
+   `kbengine.infer.pythonVersion`):产物落 `.kbengine/stubs/generated` 生成存根
+   (工具产物,非用户代码副本;原 `.kbengine/inferred` 镜像道已按用户红线删除),
+   用户真码永不改。
+   **pyrefly stubgen 车道于 2026-11-30 起采用**(夹具语料 86 源→86 .pyi 真跑取证,
+   取代早期「全落 `Incomplete` 不采用」的 CFG-017 实测结论);crates.io `pyrefly`
+   为 0.0.1 占位包,库直集成不可行,维持 CLI。
 3. **通用 LS 层 = Pylance/Pyright**:通用补全/类型检查/跳转归其所有,
    RUST-148 矩阵分立不复制;kode 只做域语义深化(def `<Arg>` 形参闸/RPC
    inlay/self 流/实体导航),通过 typings/stub 接线与其共存(ADR-110)。

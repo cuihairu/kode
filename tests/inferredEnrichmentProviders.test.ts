@@ -16,9 +16,9 @@ import {
   workspace as stubWorkspace
 } from './helpers/vscodeStub';
 
-// KODE-CFG-017-R 消费面 provider 测试(docs/design/kode-cfg-017-consumer.md §8):
-// hover 镜像兜底(hover.ts 链尾) / inlay 镜像行差分 / T-04 禁遮蔽
-// (extraPaths 计划恒无镜像目录 + 源码静态审计)。
+// KODE-CFG-017-R 消费面 provider 测试:消费 pyrefly 生成存根(stubs/generated,
+// 经 inferredEnrichment 生成的 .pyi 映射):hover 桩兜底(hover.ts 链尾) /
+// inlay 桩行差分 / T-04 禁遮蔽(extraPaths 计划恒无生成存根目录 + 源码静态审计)。
 
 const SRC_TEXT = 'def foo(self):\n    return 1\n\n\ncount = 0\n';
 const STUB_TEXT = '# Exported declarations\ncount: int\n\ndef foo(self) -> int: ...\n';

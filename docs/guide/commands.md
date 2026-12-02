@@ -1852,14 +1852,14 @@ The flow graph panel supports:
 ### `kbengine.infer.run`
 
 - Title: `KBEngine: Run pyrefly Infer (无标注函数 stub 推断)`
-- Purpose: run the pyrefly inference pipeline (KODE-CFG-017) — mirror the scripts tree to `.kbengine/inferred/`, then run `pyrefly infer` on the copy with `.kbengine/stubs` (def/types.xml-verified stubs) as the type environment, so un-annotated functions get inferred annotations without touching user source
+- Purpose: run the pyrefly inference pipeline (KODE-CFG-017) — enumerate the scripts tree and run `pyrefly stubgen` with `.kbengine/stubs` (def/types.xml-verified stubs) as the type environment, writing tool-generated `.pyi` stubs under `.kbengine/stubs/generated/`; user source is analyzed in place and is never copied or modified
 - Entries: command palette
 - Behavior:
   - disabled (`kbengine.infer.enabled=false`): an honest notice says so and nothing runs
   - pyrefly binary not found (no setting, not on PATH, not in the pipx default location): an honest notice tells the user to `pipx install pyrefly` or set `kbengine.infer.pyreflyPath` — the feature degrades, no error is thrown
   - a non-zero exit from any scripts root is reported verbatim with the exit codes; success names the scripts-root count
   - every write path passes the write-scope gate first — default `managed` scope only allows `.kbengine/**`, user source needs the explicit `kbengine.infer.sourceWrite=user` opt-in
-- Boundary: inference only; the consumer layer (native providers reading the annotated copy) is a later batch
+- Boundary: generated stubs only; the former `.kbengine/inferred` mirror lane is removed per the user red line (runtime never builds a mirror tree, asserted by regression tests)
 
 ### `kbengine.managedDir.syncExclusions`
 
@@ -1871,7 +1871,7 @@ The flow graph panel supports:
   - `.gitignore` is never created (SVN / no-VCS workspaces get no git-specific write at all)
   - idempotent: a second run with no changes writes nothing
   - explicit user request: this command bypasses the activation-time write-once memory and appends the missing `.kbengine/` line even after kode has decided to leave a deleted entry alone (the regular re-entry point after renaming the managed dir)
-- Boundary: isolation only; the mirror and infer steps are `kbengine.infer.run`
+- Boundary: isolation only; the infer step is `kbengine.infer.run`
 
 ## Typical Workflows
 

@@ -28,7 +28,7 @@ export function generatedStubPath(root: string, managedDir: string, source: stri
   return path.join(root, managedDir, 'stubs', 'generated', `${relative}i`);
 }
 
-/** The source .py's relative path inside the mirror (workspace-relative path, reusing the mirrorPrefixFor convention). */
+/** The source .py's workspace-relative path (scripts-root prefix kept, so multiple roots never collide). */
 export function mirrorRelPathFor(
   workspaceRoot: string,
   scriptsRoot: string,

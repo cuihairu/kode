@@ -830,9 +830,9 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(semanticTokensProvider);
 
-  // KODE-CFG-017-R 推断镜像行内提示:源行未标注而 .kbengine/inferred 副本
-  // 同行有 pyrefly 注解处 `: <type>` / `-> <type>`;开关复用 infer.enabled
-  // (镜像生产总闸),provider 现读配置下一次渲染即生效;副本只读不进导入解析
+  // KODE-CFG-017-R inferred stub inlay hints: where a source line lacks an
+  // annotation but the pyrefly-generated stub (stubs/generated) carries
+  // `: <type>` / `-> <type>`; gate = infer.enabled, stubs read-only
   const inferredTypeInlayHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,
     new InferredMirrorTypeInlayHintsProvider()
