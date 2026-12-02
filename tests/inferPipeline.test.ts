@@ -7,10 +7,8 @@ import {
   applyManagedDirExclusions,
   createCopySyncScheduler,
   fileSystemInferDeps,
-  INFER_ENABLED_DEFAULT,
   resetInferLogForTests,
   runInfer,
-  syncInferredCopy,
   activateInferPipeline,
   type InferPipelineDeps
 } from '../src/inferPipeline';
@@ -353,121 +351,6 @@ describe('applyManagedDirExclusions(隔离面执行器)', () => {
   });
 });
 
-describe('syncInferredCopy(副本层执行器)', () => {
-  // 机制用例显式 opt-in:2026-11-17 用户令起总闸默认关,本组只测同步机械;
-  // 闸行为由组内默认关/显式关两例专钉。
-  beforeEach(() => {
-    configurationOverrides.set('kbengine', { 'infer.enabled': true });
-  });
-
-  it('镜像 scripts 树到 .kbengine/inferred/scripts,目录结构保留', async () => {
-    const { root, files } = makeTmpWorkspace();
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    const deps = makeDeps({ files });
-    const result = await syncInferredCopy(makeContext(), deps, { silent: true });
-    expect(result.copied).toBe(2);
-    expect(result.overwritten).toBe(0);
-    expect(files.get(path.join(root, '.kbengine', 'inferred', 'scripts', 'base', 'Avatar.py'))).toContain('class Avatar');
-    expect(files.get(path.join(root, '.kbengine', 'inferred', 'scripts', 'main.py'))).toContain('import KBEngine');
-  });
-
-  it('幂等:内容一致则零写(unchanged=2)', async () => {
-    const { root, files } = makeTmpWorkspace();
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    const deps = makeDeps({ files });
-    await syncInferredCopy(makeContext(), deps, { silent: true });
-    const result = await syncInferredCopy(makeContext(), deps, { silent: true });
-    expect(result.copied).toBe(0);
-    expect(result.overwritten).toBe(0);
-    expect(result.unchanged).toBe(2);
-  });
-
-  it('源改动后覆盖镜像;源删除后清残留', async () => {
-    const { root, scriptsRoot, files } = makeTmpWorkspace();
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    const deps = makeDeps({ files });
-    await syncInferredCopy(makeContext(), deps, { silent: true });
-    files.set(path.join(scriptsRoot, 'base', 'Avatar.py'), 'class Avatar:\n    def run(self) -> int:\n        return 1\n');
-    files.delete(path.join(scriptsRoot, 'main.py'));
-    const result = await syncInferredCopy(makeContext(), deps, { silent: true });
-    expect(result.overwritten).toBe(1);
-    expect(result.deleted).toBe(1);
-    expect(files.get(path.join(root, '.kbengine', 'inferred', 'scripts', 'main.py'))).toBeUndefined();
-    expect(files.get(path.join(root, '.kbengine', 'inferred', 'scripts', 'base', 'Avatar.py'))).toContain('-> int');
-  });
-
-  it('源目录读取失败:不把读失败当空目录,绝不删既有镜像副本', async () => {
-    const { root, scriptsRoot, files } = makeTmpWorkspace();
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    // 首次正常同步:镜像落 main.py + base/Avatar.py
-    await syncInferredCopy(makeContext(), makeDeps({ files }), { silent: true });
-    const mirrorMain = path.join(root, '.kbengine', 'inferred', 'scripts', 'main.py');
-    expect(files.get(mirrorMain)).toBeDefined();
-    // 源 main.py 被删(完整列举下本应 stale 清理),但源根列举抛错(读失败)
-    files.delete(path.join(scriptsRoot, 'main.py'));
-    const mem = makeMemoryFs(files);
-    const failing = makeDeps({
-      files,
-      listDir: (p: string) => {
-        // WIN-3:发现层(pythonScriptRootCandidates)按配置口径统一 / 形态,
-        // 夹具 scriptsRoot 是平台 path.join——按归一形态比较。
-        const norm = (s: string): string => s.replace(/\\/g, '/');
-        if (norm(p) === norm(scriptsRoot)) {
-          throw new Error('EACCES');
-        }
-        return mem.listDir(p);
-      }
-    });
-    const result = await syncInferredCopy(makeContext(), failing, { silent: true });
-    expect(result.deleted).toBe(0);
-    // 镜像残留仍在——「读失败≠空目录」核心断言:未把副本当过期删除
-    expect(files.get(mirrorMain)).toBeDefined();
-  });
-
-  it('写闸纪律:镜像阶段绝不动用户源码树', async () => {
-    const { root, files } = makeTmpWorkspace();
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    const deps = makeDeps({ files });
-    const before = new Map(files);
-    await syncInferredCopy(makeContext(), deps, { silent: true });
-    for (const [p, content] of files) {
-      if (p.includes('/scripts/') && !p.includes('.kbengine')) {
-        expect(content).toBe(before.get(p));
-      }
-    }
-  });
-
-  it('非静默时播报副本同步', async () => {
-    const { root, files } = makeTmpWorkspace();
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    const deps = makeDeps({ files });
-    await syncInferredCopy(makeContext(), deps);
-    expect(messages.info[0]).toContain('.kbengine/inferred 副本已同步');
-  });
-  it('总闸默认关(2026-11-17 用户令):默认值 false,不设开关零复制镜像不落盘', async () => {
-    // 默认开启只读桩生成，旧的源码镜像入口仍不会在零配置时复制文件。
-    expect(INFER_ENABLED_DEFAULT).toBe(true);
-    // describe 级机制 opt-in 撤下,回到零配置(=默认值语义)
-    configurationOverrides.delete('kbengine');
-    const { root, files } = makeTmpWorkspace();
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    const result = await syncInferredCopy(makeContext(), makeDeps({ files }), { silent: true });
-    expect(result).toEqual({ copied: 0, overwritten: 0, deleted: 0, unchanged: 0, denied: [] });
-    expect(files.has(path.join(root, '.kbengine', 'inferred', 'scripts', 'main.py'))).toBe(false);
-  });
-
-  it('总闸显式关闭:镜像不建,存量残留不删(三路同闸:watcher/初始化/命令)', async () => {
-    const { root, files } = makeTmpWorkspace();
-    const stale = path.join(root, '.kbengine', 'inferred', 'scripts', 'stale.py');
-    files.set(stale, 'old');
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    configurationOverrides.set('kbengine', { 'infer.enabled': false });
-    const result = await syncInferredCopy(makeContext(), makeDeps({ files }), { silent: true });
-    expect(result).toEqual({ copied: 0, overwritten: 0, deleted: 0, unchanged: 0, denied: [] });
-    expect(files.get(stale)).toBe('old');
-  });
-});
-
 describe('runInfer(推断执行器)', () => {
   // 机制用例显式 opt-in(总闸默认关;开关关闭例自带 false 覆写,Map.set
   // 整段替换后设者胜)。
@@ -529,6 +412,11 @@ describe('runInfer(推断执行器)', () => {
     expect(spawned[0].args.at(-1)).toBe(path.join(root, 'scripts', 'base', 'Avatar.py'));
     expect(spawned[1].args.at(-1)).toBe(path.join(root, 'scripts', 'main.py'));
     expect([...files.keys()].some(file => file.endsWith('.py') && file.includes('.kbengine'))).toBe(false);
+    // 红线锁(2026-12-02 用户令): `pyrefly infer`(就地改写用户码/镜像副本)
+    // 子命令绝不出现 — 管道只产 stubgen 的 .pyi 桩。
+    for (const call of spawned) {
+      expect(call.args).not.toContain('infer');
+    }
   });
 
   it('单个深层文件的输出仍保留源码的完整相对目录', async () => {
@@ -753,38 +641,6 @@ describe('runInfer 非静默播报面(覆盖补测)', () => {
       spawn: async () => ({ code: 2, stdout: '', stderr: '' })
     }));
     expect(messages.info.some(text => text.includes('退出码非 0') && text.includes('2'))).toBe(true);
-  });
-
-  it('同步非静默:复制与清除残留如实播报', async () => {
-    const { root, files } = makeTmpWorkspace();
-    files.set(path.join(root, '.kbengine', 'inferred', 'scripts', 'stale.py'), 'old');
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    const result = await syncInferredCopy(makeContext(), makeDeps({ files }));
-    expect(result.deleted).toBe(1);
-    expect(result.copied + result.overwritten).toBe(2);
-    const joined = messages.info.join('\n');
-    expect(joined).toContain('副本已同步');
-    expect(joined).toContain('清除 1 残留');
-  });
-
-  it('计划后源消失:该文件不计覆盖不抛(写读 null 如实跳过)', async () => {
-    const { root, files } = makeTmpWorkspace();
-    // 镜像预置异内容副本 → 计划期读源比对一次(overwrite),写期再读第二次
-    // 拿到 null(源在计划后被删)→ 该文件不计覆盖、不抛、其余照常复制
-    files.set(path.join(root, '.kbengine', 'inferred', 'scripts', 'main.py'), 'modified');
-    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
-    const deps = makeDeps({ files });
-    const reads = new Map<string, number>();
-    const inner = deps.readText;
-    deps.readText = (p: string): string | null => {
-      const count = (reads.get(p) ?? 0) + 1;
-      reads.set(p, count);
-      return count >= 2 ? null : inner(p);
-    };
-    const result = await syncInferredCopy(makeContext(), deps, { silent: true });
-    expect(result.overwritten).toBe(0);
-    expect(result.copied).toBe(1);
-    expect(result.denied).toHaveLength(0);
   });
 });
 

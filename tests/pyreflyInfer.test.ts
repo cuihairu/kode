@@ -4,7 +4,6 @@ import {
   SOURCE_WRITE_SCOPE_MANAGED,
   SOURCE_WRITE_SCOPE_USER,
   assertWritable,
-  buildInferArgs,
   discoverPyrefly
 } from '../src/backend/pyreflyInfer';
 
@@ -61,23 +60,6 @@ describe('pyreflyInfer', () => {
     });
     it('returns null when setting path does not exist', () => {
       expect(discoverPyrefly('/nope', { exists: noExists })).toBeNull();
-    });
-  });
-
-  describe('buildInferArgs', () => {
-    it('builds infer command with python-version and search-path', () => {
-      expect(buildInferArgs('3.7', ['/ws/.kbengine/stubs'], '/ws/.kbengine/inferred/scripts')).toEqual([
-        'infer',
-        '--python-version',
-        '3.7',
-        '--search-path',
-        '/ws/.kbengine/stubs',
-        '/ws/.kbengine/inferred/scripts'
-      ]);
-    });
-    it('supports multiple search paths', () => {
-      const args = buildInferArgs('3.7', ['/s1', '/s2'], '/t');
-      expect(args.filter((a) => a === '--search-path')).toHaveLength(2);
     });
   });
 });

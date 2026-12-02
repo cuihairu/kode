@@ -11,14 +11,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
 import * as vscode from 'vscode';
-import { InferredDirEntry, listSourceFiles, mirrorPrefixFor, planInferredMirror } from './backend/inferredCopy';
+import { InferredDirEntry, listSourceFiles } from './backend/inferredCopy';
 import { pathApiFor } from './backend/workspacePath';
 import { detectVcs, planExclusion, planGitignoreAdd, type ManagedExclusionEntry } from './backend/managedDirExclusions';
 import { fileSystemScriptRootDeps, pythonScriptRootCandidates } from './pythonExtraPaths';
 import {
   SOURCE_WRITE_SCOPE_MANAGED,
-  SOURCE_WRITE_SCOPE_USER,
-  SourceWriteScope,
   SpawnFn,
   assertWritable,
   discoverPyrefly
@@ -184,13 +182,6 @@ function managedDirName(): string {
   return resolveManagedDirName(readManagedDirSetting()).name;
 }
 
-function sourceWriteScope(): SourceWriteScope {
-  const value = vscode.workspace
-    .getConfiguration('kbengine')
-    .get<string>(INFER_SOURCE_WRITE_KEY, SOURCE_WRITE_SCOPE_MANAGED);
-  return value === SOURCE_WRITE_SCOPE_USER ? SOURCE_WRITE_SCOPE_USER : SOURCE_WRITE_SCOPE_MANAGED;
-}
-
 function exclusionsSyncEnabled(): boolean {
   return vscode.workspace
     .getConfiguration('kbengine')
@@ -319,127 +310,6 @@ export async function applyManagedDirExclusions(
     }
   }
   return result;
-}
-
-// ---------------------------------------------------------------------------
-// 副本层执行器
-// ---------------------------------------------------------------------------
-
-export interface CopySyncResult {
-  copied: number;
-  overwritten: number;
-  deleted: number;
-  unchanged: number;
-  /** 被写权限闸拒绝的目标（scope 外）——不静默，如实播报 */
-  denied: string[];
-}
-
-/** 镜像单个 scripts 根（写路径全部过写权限闸） */
-function mirrorOneRoot(
-  deps: InferPipelineDeps,
-  workspaceRoot: string,
-  managedDir: string,
-  scriptsRoot: string,
-  scope: SourceWriteScope
-): CopySyncResult {
-  const managedDirPosix = managedDir.replace(/^\/+|\/+$/g, '');
-  const inferredRoot = path.join(
-    workspaceRoot,
-    managedDirPosix,
-    'inferred',
-    mirrorPrefixFor(workspaceRoot, scriptsRoot)
-  );
-  const sourceListing = listSourceFiles(scriptsRoot, deps);
-  const existingListing = listSourceFiles(inferredRoot, deps);
-  const plan = planInferredMirror(scriptsRoot, inferredRoot, sourceListing.files, existingListing.files, deps);
-  if (sourceListing.incomplete) {
-    // 源列举不完整（某目录读取失败）：无法判定何为过期，绝不删既有镜像。
-    // 「读失败被当空目录」会误删整个子树副本（审核发现）；只可能漏删/下次补齐。
-    plan.deleteStale = [];
-  }
-  const denied: string[] = [];
-  const write = (rel: string): boolean => {
-    const target = path.join(inferredRoot, rel);
-    const decision = assertWritable(target, scope, workspaceRoot, managedDir, scriptsRoot);
-    if (!decision.allowed) {
-      denied.push(target);
-      return false;
-    }
-    const source = path.join(scriptsRoot, rel);
-    const content = deps.readText(source);
-    if (content === null) {
-      return false;
-    }
-    deps.writeText(target, content);
-    return true;
-  };
-  let copied = 0;
-  let overwritten = 0;
-  for (const rel of plan.copy) {
-    if (write(rel)) {
-      copied += 1;
-    }
-  }
-  for (const rel of plan.overwrite) {
-    if (write(rel)) {
-      overwritten += 1;
-    }
-  }
-  let deleted = 0;
-  for (const rel of plan.deleteStale) {
-    const target = path.join(inferredRoot, rel);
-    const decision = assertWritable(target, scope, workspaceRoot, managedDir, scriptsRoot);
-    if (!decision.allowed) {
-      denied.push(target);
-      continue;
-    }
-    deps.deleteFile(target);
-    deleted += 1;
-  }
-  return { copied, overwritten, deleted, unchanged: plan.unchanged.length, denied };
-}
-
-/** 同步全部 scripts 根镜像到 .kbengine/inferred/（内容比对零写） */
-export async function syncInferredCopy(
-  context: vscode.ExtensionContext,
-  deps: InferPipelineDeps = fileSystemInferDeps,
-  options: { silent?: boolean } = {}
-): Promise<CopySyncResult> {
-  // 总闸(2026-11-17 用户令:复制用户码的面默认关):激活初始化、**/*.py
-  // watcher、命令三条路都经此——关闭时镜像不建、存量不删、绝不复制用户
-  // 代码(此前闸只在 runInfer,watcher/初始化会绕过它静默复制)。
-  if (!vscode.workspace.getConfiguration('kbengine').get<boolean>(INFER_ENABLED_KEY, false)) {
-    return { copied: 0, overwritten: 0, deleted: 0, unchanged: 0, denied: [] };
-  }
-  const managedDir = managedDirName();
-  const scope = sourceWriteScope();
-  const folders = vscode.workspace.workspaceFolders ?? [];
-  const aggregate: CopySyncResult = { copied: 0, overwritten: 0, deleted: 0, unchanged: 0, denied: [] };
-  for (const folder of folders) {
-    const workspaceRoot = folder.uri.fsPath;
-    for (const scriptsRoot of pythonScriptRootCandidates(workspaceRoot, fileSystemScriptRootDeps)) {
-      const partial = mirrorOneRoot(deps, workspaceRoot, managedDir, scriptsRoot, scope);
-      aggregate.copied += partial.copied;
-      aggregate.overwritten += partial.overwritten;
-      aggregate.deleted += partial.deleted;
-      aggregate.unchanged += partial.unchanged;
-      aggregate.denied.push(...partial.denied);
-    }
-  }
-  if (!options.silent) {
-    const parts: string[] = [];
-    if (aggregate.copied > 0 || aggregate.overwritten > 0) {
-      parts.push(`副本同步 ${aggregate.copied + aggregate.overwritten} 文件（复制 ${aggregate.copied}、覆盖 ${aggregate.overwritten}）`);
-    }
-    if (aggregate.deleted > 0) {
-      parts.push(`清除 ${aggregate.deleted} 残留`);
-    }
-    if (parts.length > 0) {
-      await vscode.window.showInformationMessage(`.kbengine/inferred 副本已同步：${parts.join('；')}`);
-    }
-  }
-  void context;
-  return aggregate;
 }
 
 // ---------------------------------------------------------------------------
@@ -640,12 +510,12 @@ export async function runInfer(
 // ---------------------------------------------------------------------------
 
 /**
- * 副本同步调度器(KR-AUD-56):watcher 事件高频到达,此前每个事件直接
- * `void syncInferredCopy(...)` ——无防抖(一次保存多事件×整树镜像)且无
- * 互斥(并发两轮同时 unlink/write 同一棵副本树,竞态)。这里收口:
+ * 推断管道防抖调度器(KR-AUD-56):watcher 事件高频到达,无防抖会一次保存
+ * 多事件×整树 stubgen 重跑。这里收口:
  * - 防抖:窗口内连发折叠为一次尾触发;
- * - 在途互斥:运行中的同步不开第二轮,期间到达的 schedule 只置 dirty,
+ * - 在途互斥:运行中不开第二轮,期间到达的 schedule 只置 dirty,
  *   本轮结束后补恰一轮(不丢最后一次变更)。
+ * (2026-12-02 红线收口后本调度器服务 stubgen;原镜像同步道已删。)
  */
 export interface CopySyncScheduler {
   schedule(): void;

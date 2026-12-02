@@ -121,19 +121,6 @@ export function discoverPyrefly(settingPath: unknown, deps: PyreflyDiscoveryDeps
  * (target Python 3.7 is the KBEngine embedded interpreter version;
  * search-path feeds def ground truth).
  */
-export function buildInferArgs(
-  pythonVersion: string,
-  searchPaths: readonly string[],
-  targetDir: string
-): string[] {
-  const args = ['infer', '--python-version', pythonVersion];
-  for (const searchPath of searchPaths) {
-    args.push('--search-path', searchPath);
-  }
-  args.push(targetDir);
-  return args;
-}
-
 // ---------------------------------------------------------------------------
 // Execution (wiring layer injects spawn; tests do not depend on a real pyrefly).
 // ---------------------------------------------------------------------------
