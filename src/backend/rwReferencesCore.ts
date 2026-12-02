@@ -36,6 +36,12 @@ export interface RwSite {
   kinds: RwKind[];
   /** Whether the row must be listed in both READ and WRITE. */
   dual: boolean;
+  /**
+   * True when the occurrence was found (or only confirmed) by the lexical
+   * whole-workspace scan rather than the language provider — grouping is
+   * best-effort, never silently presented as provider truth (REF-RW-002).
+   */
+  approximate?: boolean;
 }
 
 /** Raw site shape accepted by the classifier (before code excerpt bounding). */
@@ -405,4 +411,48 @@ export function countRwGroups(groups: RwGroups): RwGroupCounts {
   const read = groups.read.length;
   const deleteCount = groups.delete.length;
   return { write, read, delete: deleteCount, total: write + read + deleteCount };
+}
+
+/** Deduplicate sites by file:line:character (first occurrence wins). */
+export function dedupeRwSites(sites: readonly RwSite[]): RwSite[] {
+  const seen = new Set<string>();
+  const result: RwSite[] = [];
+  for (const site of sites) {
+    const key = `${site.file}:${site.line}:${site.character}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    result.push(site);
+  }
+  return result;
+}
+
+/**
+ * Merge provider-classified sites with lexical-scan sites (REF-RW-002).
+ * Keyed by file:line:character; provider positions win (they carry language
+ * analysis, never approximate), lexical-only positions stay approximate.
+ * A final dedupe pass removes residual same-position duplicates from within
+ * a single source list.
+ */
+export function mergeRwSites(provider: readonly RwSite[], lexical: readonly RwSite[]): RwSite[] {
+  const byPosition = new Map<string, RwSite>();
+  const key = (site: RwSite): string => `${site.file}:${site.line}:${site.character}`;
+  for (const site of provider) {
+    const existing = byPosition.get(key(site));
+    if (existing === undefined) {
+      byPosition.set(key(site), { ...site, approximate: false });
+      continue;
+    }
+    // Same position inside the provider set: the non-approximate variant wins.
+    if (existing.approximate && !site.approximate) {
+      byPosition.set(key(site), { ...site, approximate: false });
+    }
+  }
+  for (const site of lexical) {
+    if (!byPosition.has(key(site))) {
+      byPosition.set(key(site), { ...site, approximate: true });
+    }
+  }
+  return dedupeRwSites([...byPosition.values()]);
 }

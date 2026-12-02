@@ -20,6 +20,7 @@ import {
   countRwGroups,
   groupRwSites,
   isCancelled,
+  mergeRwSites,
   rwSymbolAt,
   shouldYieldBetweenFiles,
   type RwCancellationTokenLike,
@@ -32,6 +33,7 @@ import {
   type RwSourceSite
 } from './backend/rwReferencesCore';
 import { l10nText } from './nlsRuntime';
+import { scanRwLexicalOccurrences } from './backend/rwReferencesLexical';
 import { isKeyInsideLineComment } from './globalDataIndex';
 import { resolveDataDictSitesAtPosition, resolveSpaceDataSitesAtPosition } from './languageProviders/pythonDefinition';
 import { isSpaceDataIndexEnabled } from './spaceDataIndex';
@@ -47,6 +49,7 @@ import {
 } from './backend/cellDataCompletion';
 import { findDefinitionFileByCategory, findEntityScriptFile } from './definitionWorkspace';
 import { readFileSyncUtf8Recorded } from './backend/fileReadMetrics';
+import * as fs from 'fs';
 import * as path from 'path';
 
 export const RW_REFERENCES_COMMAND = 'kbengine.findReferencesRW';
@@ -106,6 +109,17 @@ export interface RwCommandDeps {
   token?: RwCancellationTokenLike;
   /** Test seam for the main-thread yield (>50 files, every 10). */
   yieldToHost?: () => Promise<void>;
+  /**
+   * Whole-workspace lexical scan seam (REF-RW-002). Present only when the
+   * composition root has a workspace root; absent (or returning an empty
+   * root) the scan is skipped cleanly. Tests inject fakes here.
+   */
+  lexical?: {
+    workspaceRoot(): string;
+    listDir(path: string): readonly { name: string; isDir: boolean }[];
+    readFile(path: string): string;
+    managedDirName?(): string;
+  };
 }
 
 export interface RwCommandResult {
@@ -350,6 +364,18 @@ async function readWholeFile(api: RwVscodeApi, file: string): Promise<string> {
   }
 }
 
+/**
+ * Directory listing for the lexical scan seam (REF-RW-002). Throwing on an
+ * unreadable directory is intentional: the scan marks itself incomplete
+ * instead of silently presenting a partial net as exhaustive.
+ */
+function readDirEntriesUtf8(absPath: string): { name: string; isDir: boolean }[] {
+  return fs.readdirSync(absPath, { withFileTypes: true }).map(entry => ({
+    name: entry.name,
+    isDir: entry.isDirectory()
+  }));
+}
+
 function buildQuickPickItems(
   groups: RwGroups,
   counts: RwGroupCounts
@@ -370,8 +396,9 @@ function buildQuickPickItems(
     for (const site of sites) {
       items.push({
         // Ticket §3: label carries file:line (plus the ⇄ dual marker),
-        // detail carries the bounded code excerpt.
-        label: `${site.dual ? '⇄ ' : ''}${site.file}:${site.line + 1}`,
+        // detail carries the bounded code excerpt. REF-RW-002: approximate
+        // (lexical-only) sites get a '~ ' prefix — coexists with '⇄ '.
+        label: `${site.approximate ? '~ ' : ''}${site.dual ? '⇄ ' : ''}${site.file}:${site.line + 1}`,
         detail: site.code,
         target: { file: site.file, line: site.line, character: site.character }
       });
@@ -420,15 +447,35 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
       classified.push(classifyRwKeySite({ ...raw, code: boundRwCode(lineText) }, lineText));
     }
   }
+  // REF-RW-002: the lexical whole-workspace scan is the completeness net for
+  // the general-symbol face (provider misses: offline index, partial
+  // analysis). Key-family hits keep provider-only truth; no seam or empty
+  // root means the scan is skipped cleanly.
+  let lexicalIncomplete = false;
+  if (!keyHit && generalHit !== null && deps.lexical !== undefined) {
+    const root = deps.lexical.workspaceRoot();
+    if (root !== '') {
+      const scan = scanRwLexicalOccurrences(hit.key, deps.lexical);
+      lexicalIncomplete = scan.incomplete;
+      const merged = mergeRwSites(classified, scan.sites);
+      classified.length = 0;
+      classified.push(...merged);
+    }
+  }
   const groups = groupRwSites(classified);
   const counts = countRwGroups(groups);
-  const heading = l10nText('{symbol} — {total} references (write {write} / read {read} / delete {delete})', {
+  let heading = l10nText('{symbol} — {total} references (write {write} / read {read} / delete {delete})', {
     symbol: hit.key,
     total: counts.total,
     write: counts.write,
     read: counts.read,
     delete: counts.delete
   });
+  if (lexicalIncomplete) {
+    // A failed directory/file read means the net provably has holes; say so
+    // instead of presenting the scan as exhaustive.
+    heading += ' (scan incomplete)';
+  }
   const items = buildQuickPickItems(groups, counts);
   const picked = items.length > 0
     ? await api.window.showQuickPick(items, {
@@ -482,7 +529,19 @@ export function registerRwReferencesCommand(
       Uri: vscode.Uri,
       QuickPickItemKind: vscode.QuickPickItemKind
     };
-    return runFindReferencesRW({ vscode: api, dataDictIndex, token });
+    // REF-RW-002: real-fs lexical scan seam. No workspace folder (or an
+    // untitled headless editor) means no seam — the command skips the scan.
+    let lexical: RwCommandDeps['lexical'];
+    const rootFolder = vscode.workspace.workspaceFolders?.[0];
+    if (rootFolder) {
+      lexical = {
+        workspaceRoot: () => rootFolder.uri.fsPath,
+        listDir: absPath => readDirEntriesUtf8(absPath),
+        readFile: absPath => readFileSyncUtf8Recorded(absPath),
+        managedDirName: () => '.kbengine'
+      };
+    }
+    return runFindReferencesRW({ vscode: api, dataDictIndex, token, lexical });
   });
   context.subscriptions.push(disposable);
   return disposable;

@@ -1706,7 +1706,7 @@
         "command": "kbengine.findReferencesRW",
         "key": "ctrl+alt+shift+r",
         "mac": "cmd+alt+shift+r",
-        "when": "editorLangId == python"
+        "when": "editorLangId == python || editorLangId == kbengine-def"
       }
     ],
     "configuration": [

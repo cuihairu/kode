@@ -21,13 +21,17 @@ import {
 import {
   alignRwReferences,
   classifyRwKeySite,
+  dedupeRwSites,
   detectRwAssignmentShape,
   groupRwSites,
+  mergeRwSites,
   shouldYieldBetweenFiles,
   type RwHighlightLike,
   type RwReferenceLike,
+  type RwSite,
   type RwSourceSite
 } from '../src/backend/rwReferencesCore';
+import { scanRwLexicalOccurrences, type RwLexicalDeps } from '../src/backend/rwReferencesLexical';
 import { scanCellDataKeyAccesses } from '../src/backend/cellDataKeyAccess';
 import { setL10nBundle } from './fake-vscode/l10n';
 import { resolveDataDictSitesAtPosition } from '../src/languageProviders/pythonDefinition';
@@ -69,7 +73,12 @@ interface FakeApiState {
   executeImpl: (command: string, args: unknown[]) => Promise<unknown>;
 }
 
-function makeApi(lines: string[], options: { fileName?: string; word?: string } = {}): FakeApiState {
+function makeApi(lines: string[], options: {
+  fileName?: string;
+  word?: string;
+  /** Extra file bodies so provider locations in other files align. */
+  extraFiles?: Record<string, string>;
+} = {}): FakeApiState {
   const fileName = options.fileName ?? '/workspace/hero.py';
   const doc = makeDocument(lines, fileName);
   const picks: RwQuickPickItem[][] = [];
@@ -83,6 +92,9 @@ function makeApi(lines: string[], options: { fileName?: string; word?: string } 
     return undefined;
   });
   const files = new Map<string, string>([[fileName, lines.join('\n')]]);
+  for (const [filePath, text] of Object.entries(options.extraFiles ?? {})) {
+    files.set(filePath, text);
+  }
   const state: FakeApiState = {
     picks,
     capturedOptions,
@@ -384,5 +396,318 @@ describe('RW-REFS-001 command face', () => {
     const state = makeApi(['nothing']);
     await runFindReferencesRW({ vscode: state.api });
     expect(state.info).toEqual(['当前符号无读写引用面']);
+  });
+});
+
+describe('REF-RW-002 lexical whole-workspace scan', () => {
+  /** Fake fs tree: '/workspace' is the workspace root. */
+  function makeLexicalDeps(files: Record<string, string>, options: {
+    failListDir?: string;
+    failReadFile?: string;
+    root?: string;
+    managedDirName?: () => string;
+  } = {}): RwLexicalDeps {
+    return {
+      workspaceRoot: () => options.root ?? '/workspace',
+      managedDirName: options.managedDirName ?? (() => '.kbengine'),
+      listDir: (absPath: string) => {
+        if (options.failListDir === absPath) { throw new Error('EACCES'); }
+        const names = new Set<string>();
+        for (const filePath of Object.keys(files)) {
+          if (filePath.startsWith(absPath) && filePath.length > absPath.length) {
+            const rest = filePath.slice(absPath.length + 1);
+            names.add(rest.includes('/') ? rest.split('/')[0] + '/' : rest);
+          }
+        }
+        return [...names].map(name => ({
+          name: name.endsWith('/') ? name.slice(0, -1) : name,
+          isDir: name.endsWith('/')
+        }));
+      },
+      readFile: (absPath: string) => {
+        if (options.failReadFile === absPath) { throw new Error('EACCES'); }
+        const text = files[absPath];
+        if (text === undefined) { throw new Error('ENOENT'); }
+        return text;
+      }
+    };
+  }
+
+  function siteOf(file: string, line: number, character: number, kinds: RwSite['kinds']): RwSite {
+    return { file, line, character, code: 'x', kinds, dual: kinds.includes('read') && kinds.includes('write') };
+  }
+
+  it('1. scan finds word-boundary occurrences across files and classifies by assignment shape', () => {
+    const deps = makeLexicalDeps({
+      '/workspace/scripts/Hero.py': 'Hero = 1\n',
+      '/workspace/scripts/scene.py': 'print(Hero.loadSkills())\nHero = reborn\n',
+      '/workspace/scripts/nested/deep.py': 'x: Hero = cast()\n'
+    });
+    const scan = scanRwLexicalOccurrences('Hero', deps);
+    expect(scan.incomplete).toBe(false);
+    expect(scan.fileCount).toBe(3);
+    expect(scan.sites.map(site => site.file)).toEqual([
+      '/workspace/scripts/Hero.py', '/workspace/scripts/scene.py', '/workspace/scripts/scene.py',
+      '/workspace/scripts/nested/deep.py'
+    ]);
+    // Rebinding → write; annotated declaration → write; call context → read.
+    expect(scan.sites.map(site => site.kinds)).toEqual([['write'], ['read'], ['write'], ['write']]);
+    // Word boundary: Hero2 / MyHero never match.
+    const none = scanRwLexicalOccurrences('Hero', makeLexicalDeps({
+      '/workspace/a.py': 'Hero2 = 1\nMyHero = 2\nheroic = 3\n'
+    }));
+    expect(none.sites).toEqual([]);
+  });
+
+  it('2. managed dir and excluded dirs are never scanned', () => {
+    const deps = makeLexicalDeps({
+      '/workspace/.kbengine/cache.py': 'Hero = 1\n',
+      '/workspace/__pycache__/x.py': 'Hero = 1\n',
+      '/workspace/node_modules/y.py': 'Hero = 1\n',
+      '/workspace/.git/z.py': 'Hero = 1\n',
+      '/workspace/scripts/real.py': 'Hero = 1\n'
+    });
+    const scan = scanRwLexicalOccurrences('Hero', deps);
+    expect(scan.fileCount).toBe(1);
+    expect(scan.sites.map(site => site.file)).toEqual(['/workspace/scripts/real.py']);
+  });
+
+  it('3. unreadable dir or file marks the scan incomplete', () => {
+    const ok = makeLexicalDeps(
+      { '/workspace/a.py': 'Hero = 1\n' },
+      { failListDir: '/workspace/locked' }
+    );
+    expect(scanRwLexicalOccurrences('Hero', ok).incomplete).toBe(false);
+    const badDir = makeLexicalDeps(
+      { '/workspace/locked/g.py': 'Hero = 1\n', '/workspace/a.py': 'Hero = 2\n' },
+      { failListDir: '/workspace/locked' }
+    );
+    expect(scanRwLexicalOccurrences('Hero', badDir).incomplete).toBe(true);
+    const badFile = makeLexicalDeps(
+      { '/workspace/a.py': 'Hero = 1\n', '/workspace/b.py': 'Hero = 2\n' },
+      { failReadFile: '/workspace/b.py' }
+    );
+    const scan = scanRwLexicalOccurrences('Hero', badFile);
+    expect(scan.incomplete).toBe(true);
+    expect(scan.sites.map(site => site.file)).toEqual(['/workspace/a.py']);
+  });
+
+  it('4. dedupeRwSites keeps the first occurrence per file:line:character', () => {
+    const input = [
+      siteOf('/a.py', 0, 0, ['write']),
+      siteOf('/a.py', 0, 0, ['read']),
+      siteOf('/a.py', 1, 2, ['read'])
+    ];
+    expect(dedupeRwSites(input)).toHaveLength(2);
+    expect(dedupeRwSites(input)[0].kinds).toEqual(['write']);
+  });
+
+  it('5. mergeRwSites: provider wins shared positions, lexical-only stays approximate', () => {
+    const provider = [siteOf('/a.py', 0, 0, ['read'])];
+    const lexical = [
+      siteOf('/a.py', 0, 0, ['write']), // same position → provider truth kept
+      siteOf('/b.py', 3, 4, ['write']) // lexical-only → approximate
+    ];
+    const merged = mergeRwSites(provider, lexical);
+    expect(merged).toHaveLength(2);
+    const shared = merged.find(site => site.file === '/a.py')!;
+    expect(shared.approximate).toBe(false);
+    expect(shared.kinds).toEqual(['read']);
+    const lexicalOnly = merged.find(site => site.file === '/b.py')!;
+    expect(lexicalOnly.approximate).toBe(true);
+    expect(lexicalOnly.kinds).toEqual(['write']);
+  });
+
+  it('6. mergeRwSites then dedupe collapses same-position duplicates', () => {
+    const provider = [siteOf('/a.py', 0, 0, ['read']), siteOf('/a.py', 0, 0, ['write'])];
+    const merged = mergeRwSites(provider, []);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].approximate).toBe(false);
+  });
+
+  it('7. command: lexical-only sites carry ~ prefix and approximate flag', async () => {
+    const state = makeApi(['Hero.loadSkills()']);
+    state.executeImpl.mockImplementation(async (command: string) => {
+      if (command === 'vscode.executeReferenceProvider') {
+        return [{ // provider only knows the in-file site
+          uri: state.api.Uri.file('/workspace/hero.py'),
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
+        }];
+      }
+      if (command === 'vscode.executeDocumentHighlightProvider') {
+        return [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+          kind: RW_HIGHLIGHT_READ
+        }];
+      }
+      return undefined;
+    });
+    const lexicalDeps = makeLexicalDeps({
+      '/workspace/hero.py': 'Hero.loadSkills()\n',
+      '/workspace/other.py': 'Hero = spawn()\n'
+    });
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps });
+    expect(result.noFace).toBe(false);
+    expect(result.counts.read).toBe(1);
+    expect(result.counts.write).toBe(1);
+    const writeRow = state.picks[0].find(item => item.label.startsWith('WRITE'));
+    const rows = state.picks[0].filter(item => item.target !== undefined);
+    const approxRow = rows.find(item => item.label.includes('/workspace/other.py'))!;
+    expect(approxRow.label.startsWith('~ ')).toBe(true);
+    const providerRow = rows.find(item => item.label.includes('/workspace/hero.py'))!;
+    expect(providerRow.label.startsWith('~')).toBe(false);
+    expect(approxRow.target?.character).toBe(0);
+    expect(writeRow).toBeDefined();
+    // Provider face ran and produced the aligned row; the scan only added
+    // the missing file (executed[] is intentionally not asserted — the
+    // mockImplementation replaces the recording wrapper).
+  });
+
+  it('8. command: provider+lexical same position dedupes to one non-approximate row', async () => {
+    const state = makeApi(['Hero.loadSkills()'], {
+      extraFiles: { '/workspace/other.py': 'Hero.loadSkills()\n' }
+    });
+    state.executeImpl.mockImplementation(async (command: string) => {
+      if (command === 'vscode.executeReferenceProvider') {
+        return [{ // both files known to the provider
+          uri: state.api.Uri.file('/workspace/hero.py'),
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
+        }, {
+          uri: state.api.Uri.file('/workspace/other.py'),
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
+        }];
+      }
+      if (command === 'vscode.executeDocumentHighlightProvider') {
+        return [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+          kind: RW_HIGHLIGHT_READ
+        }];
+      }
+      return undefined;
+    });
+    const lexicalDeps = makeLexicalDeps({
+      '/workspace/hero.py': 'Hero.loadSkills()\n',
+      '/workspace/other.py': 'Hero.loadSkills()\n'
+    });
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps });
+    expect(result.noFace).toBe(false);
+    const rows = state.picks[0].filter(item => item.target !== undefined);
+    expect(rows).toHaveLength(2); // no duplicate rows for the shared positions
+    for (const row of rows) {
+      expect(row.label.startsWith('~')).toBe(false);
+    }
+    expect(result.counts.read).toBe(2);
+    expect(result.counts.write).toBe(0);
+  });
+
+  it('9. command: listDir failure → incomplete scan → heading carries (scan incomplete)', async () => {
+    const state = makeApi(['Hero.loadSkills()']);
+    state.executeImpl.mockImplementation(async (command: string) => {
+      if (command === 'vscode.executeReferenceProvider') {
+        return [{
+          uri: state.api.Uri.file('/workspace/hero.py'),
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
+        }];
+      }
+      if (command === 'vscode.executeDocumentHighlightProvider') {
+        return [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+          kind: RW_HIGHLIGHT_READ
+        }];
+      }
+      return undefined;
+    });
+    const lexicalDeps = makeLexicalDeps(
+      { '/workspace/hero.py': 'Hero.loadSkills()\n', '/workspace/locked/g.py': 'Hero = 1\n' },
+      { failListDir: '/workspace/locked', root: '/workspace' }
+    );
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps });
+    expect(result.noFace).toBe(false);
+    expect(state.capturedOptions[0].placeHolder).toContain('(scan incomplete)');
+    expect(result.heading).toContain('(scan incomplete)');
+  });
+
+  it('10. command: no lexical seam → clean skip, provider face unchanged', async () => {
+    const state = makeApi(['Hero.loadSkills()']);
+    state.executeImpl.mockImplementation(async (command: string) => {
+      if (command === 'vscode.executeReferenceProvider') {
+        return [{
+          uri: state.api.Uri.file('/workspace/hero.py'),
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
+        }];
+      }
+      if (command === 'vscode.executeDocumentHighlightProvider') {
+        return [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+          kind: RW_HIGHLIGHT_READ
+        }];
+      }
+      return undefined;
+    });
+    const result = await runFindReferencesRW({ vscode: state.api });
+    expect(result.noFace).toBe(false);
+    expect(result.counts.read).toBe(1);
+    expect(result.heading).not.toContain('(scan incomplete)');
+    const rows = state.picks[0].filter(item => item.target !== undefined);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].label.startsWith('~')).toBe(false);
+  });
+
+  it('11. command: empty workspace root → scan skipped cleanly', async () => {
+    const state = makeApi(['Hero.loadSkills()']);
+    state.executeImpl.mockImplementation(async (command: string) => {
+      if (command === 'vscode.executeReferenceProvider') {
+        return [{
+          uri: state.api.Uri.file('/workspace/hero.py'),
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
+        }];
+      }
+      if (command === 'vscode.executeDocumentHighlightProvider') {
+        return [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+          kind: RW_HIGHLIGHT_READ
+        }];
+      }
+      return undefined;
+    });
+    const lexicalDeps = makeLexicalDeps(
+      { '/workspace/hero.py': 'Hero.loadSkills()\n' },
+      { root: '' }
+    );
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps });
+    expect(result.noFace).toBe(false);
+    expect(result.heading).not.toContain('(scan incomplete)');
+    expect(result.counts.read).toBe(1);
+  });
+
+  it('12. command: key-family face never runs the lexical scan', async () => {
+    const state = makeApi(['KBEngine.globalData["hp"] = 1']);
+    const lexicalDeps = makeLexicalDeps({ '/workspace/anything.py': 'hp = 1\n' });
+    vi.mocked(resolveDataDictSitesAtPosition).mockResolvedValue({
+      access: {
+        dict: 'globalData', keySignature: 'hp', line: 0, keyStart: 20, keyEnd: 23,
+        kind: 'write', valueText: '1', exprEnd: 25
+      },
+      ready: true,
+      sites: [{
+        dict: 'globalData', keySignature: 'hp', line: 0, keyStart: 20, keyEnd: 23,
+        kind: 'write', valueText: '1', exprEnd: 25, file: '/workspace/hero.py'
+      }]
+    });
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps });
+    expect(result.noFace).toBe(false);
+    expect(result.counts).toMatchObject({ write: 1, read: 1, delete: 0, total: 2 });
+    const rows = state.picks[0].filter(item => item.target !== undefined);
+    for (const row of rows) {
+      expect(row.label.startsWith('~')).toBe(false);
+    }
+  });
+
+  it('13. case-fold pin: the lexical module adds no case folding either', () => {
+    const lexical = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'backend', 'rwReferencesLexical.ts'), 'utf8'
+    );
+    expect(lexical).not.toMatch(/to(?:Lower|Upper)Case\s*\(/);
+    expect(lexical).not.toMatch(/localeCompare\s*\(/);
   });
 });
