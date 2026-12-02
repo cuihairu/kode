@@ -729,16 +729,11 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 ### `kbengine.findReferencesRW`
 
 - 标题：`查找引用（读/写）`
-- 作用：按 WRITE / READ / DELETE 三组列出光标处 Python 符号的引用
-- 入口：编辑器右键菜单（Python）与 `ctrl+alt+shift+r` / `cmd+alt+shift+r`（Python）
-- 行为：
-  - KBEngine 键族（globalData/baseAppData/cellAppData、spaceData、cellData）复用既有站点 kind；cellData 无 kind 的站点按读取对待。
-  - 增强赋值（`a += 1`）与下标赋值（`a[i] = v`）同时进入 READ 与 WRITE 两组，标 `⇄`。
-  - 普通符号用公开的 `vscode.executeReferenceProvider` 取跨文件位置，再用逐文件 `vscode.executeDocumentHighlightProvider` 按 range 对齐；`DocumentHighlightKind.Text` 走文本启发式。
-  - 符号与键比较严格区分大小写（Python 语义）；`Hero` 与 `hero` 不混为一族。
-  - 组序 WRITE → READ → DELETE，组内按 `file:line` 排序；行项为 `file:line`、detail 带代码行摘录，选中项以 `preview: false` 跳到引用行。
-  - 引用文件超过 50 时逐个查询，每 10 个让出宿主一次；取消后不再查文件。两面都不命中时给信息提示，不空转。
-  - 内置 Shift+F12 引用行为不变。
+- 在 `.def`、Python 和提供原生引用查询的编辑器中可用。光标放在符号上后，使用右键菜单或按 `Ctrl+Alt+Shift+R`，macOS 用 `Cmd+Alt+Shift+R`。
+- 从 `.def` 属性启动时，按该实体的语义引用归属列出 Python 读写。直接赋值归入「写入」，增强赋值带 `⇄` 并同时列入读写，直接 `del self.prop` 归入「删除」。
+- 普通符号复用原生引用位置和语言服务的读写标记。DEF 和 XML 声明等没有读写标记的引用列入「其他引用」。选中一项即可打开引用位置。
+- Python 的 KBEngine 数据键保留专用分类。普通 Python 符号的同名补查跳过注释和字符串，补查项以 `~` 标记。
+- VS Code 原生 `Shift+F12` 执行「转到引用」，`Shift+Alt+F12` 打开独立的「引用」视图。两者的语义覆盖取决于当前引用提供者。
 
 ### `kbengine.profile.start`
 

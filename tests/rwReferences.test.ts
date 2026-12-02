@@ -55,7 +55,7 @@ function makeDocument(lines: string[], fileName = '/workspace/hero.py'): FakeTex
       toString(): string { return `file://${fileName}`; }
     },
     fileName,
-    languageId: 'python',
+    languageId: fileName.endsWith('.def') ? 'kbengine-def' : fileName.endsWith('.ts') ? 'typescript' : 'python',
     version: 1,
     getText(): string { return text; },
     lineAt(line: number): { text: string } { return { text: lines[line] ?? '' }; }
@@ -267,6 +267,56 @@ describe('RW-REFS-001 pure core', () => {
 });
 
 describe('RW-REFS-001 command face', () => {
+  it('groups .def property accesses without pulling in unrelated same-name Python symbols', async () => {
+    const defFile = '/workspace/Hero.def';
+    const pythonFile = '/workspace/Hero.py';
+    const pythonLines = [
+      'self.hp = 3',
+      'value = self.hp',
+      'self.hp += 1',
+      'del self.hp',
+      'if self.hp: self.other = 0'
+    ];
+    const state = makeApi(['<hp><Type>UINT8</Type></hp>'], {
+      fileName: defFile,
+      extraFiles: { [pythonFile]: pythonLines.join('\n') }
+    });
+    (state.api.window.activeTextEditor as { selection: unknown }).selection = {
+      active: { line: 0, character: 2 }
+    };
+    const location = (file: string, line: number, character: number) => ({
+      uri: state.api.Uri.file(file),
+      range: { start: { line, character }, end: { line, character: character + 2 } }
+    });
+    state.executeImpl.mockImplementation(async command => command === 'vscode.executeReferenceProvider'
+      ? [location(defFile, 0, 1), ...pythonLines.map((text, line) => location(pythonFile, line, text.indexOf('hp')))]
+      : []);
+    const listDir = vi.fn(() => [{ name: 'Unrelated.py', isDir: false }]);
+    const result = await runFindReferencesRW({
+      vscode: state.api,
+      lexical: { workspaceRoot: () => '/workspace', listDir, readFile: () => 'self.hp = 1' }
+    });
+    expect(listDir).not.toHaveBeenCalled();
+    expect(result.groups.write.map(site => site.line)).toEqual([0, 2]);
+    expect(result.groups.read.map(site => site.line)).toEqual([1, 2, 4]);
+    expect(result.groups.delete.map(site => site.line)).toEqual([3]);
+    expect(result.groups.other.map(site => site.file)).toEqual([defFile]);
+    expect(state.picks[0].map(item => item.label)).toContain('OTHER REFERENCES (1)');
+  });
+
+  it('keeps native references in another language even when only some have read/write evidence', async () => {
+    const file = '/workspace/hero.ts';
+    const state = makeApi(['hero = next;', 'alias'], { fileName: file });
+    const range = (line: number) => ({ start: { line, character: 0 }, end: { line, character: 4 } });
+    state.executeImpl.mockImplementation(async command => command === 'vscode.executeReferenceProvider'
+      ? [0, 1].map(line => ({ uri: state.api.Uri.file(file), range: range(line) }))
+      : [{ range: range(0), kind: RW_HIGHLIGHT_WRITE }]);
+    const result = await runFindReferencesRW({ vscode: state.api });
+    expect(result.groups.write.map(site => site.line)).toEqual([0]);
+    expect(result.groups.other.map(site => site.line)).toEqual([1]);
+    expect(result.counts.total).toBe(2);
+  });
+
   it('6. key-family face groups real resolver sites into WRITE/READ/DELETE with ⇄', async () => {
     const state = makeApi(['KBEngine.globalData["hp"] = 1']);
     const resolver = vi.mocked(resolveDataDictSitesAtPosition).mockResolvedValue({
@@ -329,7 +379,7 @@ describe('RW-REFS-001 command face', () => {
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
         }];
       }
-      if (command === 'vscode.executeDocumentHighlightProvider') {
+      if (command === 'vscode.executeDocumentHighlights') {
         return [{
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
           kind: RW_HIGHLIGHT_WRITE
@@ -341,7 +391,7 @@ describe('RW-REFS-001 command face', () => {
     expect(result.noFace).toBe(false);
     expect(state.executed.map(entry => entry.command)).toEqual([
       'vscode.executeReferenceProvider',
-      'vscode.executeDocumentHighlightProvider'
+      'vscode.executeDocumentHighlights'
     ]);
     expect(result.counts.write).toBe(1);
     expect(result.heading).toContain('Hero');
@@ -367,7 +417,7 @@ describe('RW-REFS-001 command face', () => {
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
         }];
       }
-      if (command === 'vscode.executeDocumentHighlightProvider') {
+      if (command === 'vscode.executeDocumentHighlights') {
         return [{
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
           kind: RW_HIGHLIGHT_READ
@@ -441,7 +491,7 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
     const deps = makeLexicalDeps({
       '/workspace/scripts/Hero.py': 'Hero = 1\n',
       '/workspace/scripts/scene.py': 'print(Hero.loadSkills())\nHero = reborn\n',
-      '/workspace/scripts/nested/deep.py': 'x: Hero = cast()\n'
+      '/workspace/scripts/nested/deep.py': 'x: Hero = cast()\n# Hero\n"Hero"\n'
     });
     const scan = scanRwLexicalOccurrences('Hero', deps);
     expect(scan.incomplete).toBe(false);
@@ -450,8 +500,8 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
       '/workspace/scripts/Hero.py', '/workspace/scripts/scene.py', '/workspace/scripts/scene.py',
       '/workspace/scripts/nested/deep.py'
     ]);
-    // Rebinding → write; annotated declaration → write; call context → read.
-    expect(scan.sites.map(site => site.kinds)).toEqual([['write'], ['read'], ['write'], ['write']]);
+    // Rebinding writes; using Hero as a type annotation reads.
+    expect(scan.sites.map(site => site.kinds)).toEqual([['write'], ['read'], ['write'], ['read']]);
     // Word boundary: Hero2 / MyHero never match.
     const none = scanRwLexicalOccurrences('Hero', makeLexicalDeps({
       '/workspace/a.py': 'Hero2 = 1\nMyHero = 2\nheroic = 3\n'
@@ -534,7 +584,7 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
         }];
       }
-      if (command === 'vscode.executeDocumentHighlightProvider') {
+      if (command === 'vscode.executeDocumentHighlights') {
         return [{
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
           kind: RW_HIGHLIGHT_READ
@@ -577,7 +627,7 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
         }];
       }
-      if (command === 'vscode.executeDocumentHighlightProvider') {
+      if (command === 'vscode.executeDocumentHighlights') {
         return [{
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
           kind: RW_HIGHLIGHT_READ
@@ -609,7 +659,7 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
         }];
       }
-      if (command === 'vscode.executeDocumentHighlightProvider') {
+      if (command === 'vscode.executeDocumentHighlights') {
         return [{
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
           kind: RW_HIGHLIGHT_READ
@@ -636,7 +686,7 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
         }];
       }
-      if (command === 'vscode.executeDocumentHighlightProvider') {
+      if (command === 'vscode.executeDocumentHighlights') {
         return [{
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
           kind: RW_HIGHLIGHT_READ
@@ -662,7 +712,7 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
         }];
       }
-      if (command === 'vscode.executeDocumentHighlightProvider') {
+      if (command === 'vscode.executeDocumentHighlights') {
         return [{
           range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
           kind: RW_HIGHLIGHT_READ

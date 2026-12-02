@@ -20,7 +20,7 @@
 //   R3: drop range/symbol alignment → general-symbol case fails.
 
 /** Access kind shared by both command faces. */
-export type RwKind = 'write' | 'read' | 'delete';
+export type RwKind = 'write' | 'read' | 'delete' | 'other';
 
 /** A classified reference site, ready for QuickPick rendering. */
 export interface RwSite {
@@ -60,12 +60,14 @@ export interface RwGroups {
   write: RwSite[];
   read: RwSite[];
   delete: RwSite[];
+  other: RwSite[];
 }
 
 export interface RwGroupCounts {
   write: number;
   read: number;
   delete: number;
+  other: number;
   total: number;
 }
 
@@ -100,7 +102,7 @@ export const RW_CODE_LIMIT = 80;
 /** Longest operator first so `**=` is not read as `*=`. */
 const AUGMENTED_OPS = ['**=', '//=', '<<=', '>>=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '@='];
 const ASSIGNMENT_PREFIXES = ['+', '-', '*', '/', '%', '&', '|', '^', '@'];
-const IDENTIFIER_AT = /[A-Za-z_]\w*/g;
+const IDENTIFIER_AT = /[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*/gu;
 
 export function isCancelled(token?: RwCancellationTokenLike | null): boolean {
   return token?.isCancellationRequested === true;
@@ -286,6 +288,43 @@ export function classifyRwTextSite(
   };
 }
 
+/** Classify an exact Python reference without treating later assignments as its writes. */
+export function classifyRwPythonSite(
+  site: RwSourceSite,
+  lineText: string,
+  highlightKind: number | undefined
+): RwSite {
+  const end = site.character + (site.symbol?.length ?? 0);
+  const prefix = lineText.slice(0, site.character);
+  const suffix = lineText.slice(end);
+  const operator = findAssignmentOperator(suffix, 0);
+  const targetSuffix = operator ? suffix.slice(0, operator.index).trim() : '';
+  const subscript = /^\[.*\]$/.test(targetSuffix);
+  const annotation = /^:\s*[^:=;]+$/.test(targetSuffix)
+    && /^\s*(?:[\p{ID_Start}_]\w*\s*\.\s*)*$/u.test(prefix);
+  const typeUse = /^\s*[\w.]+\s*:\s*$/.test(prefix)
+    && !/^\s*(?:else|try|finally)\s*:/.test(prefix);
+  const keywordArgument = /(?:[(,])\s*$/.test(prefix);
+  const store = operator !== null && !typeUse && !keywordArgument && (!targetSuffix || subscript || annotation);
+  const dual = store && (operator.augmented || subscript);
+  const deletion = /(?:^|[:;])\s*del\s+(?:[\w.]+\s*,\s*)*(?:[\w.]*\.)?$/.test(prefix)
+    && /^\s*(?:[,;#]|$)/.test(suffix);
+
+  let kinds: RwKind[];
+  if (deletion) {
+    kinds = ['delete'];
+  } else if (dual) {
+    kinds = ['read', 'write'];
+  } else if (highlightKind === RW_HIGHLIGHT_WRITE || (highlightKind !== RW_HIGHLIGHT_READ && store)) {
+    kinds = ['write'];
+  } else if (highlightKind !== RW_HIGHLIGHT_READ && /^\s*(?:async\s+)?(?:class|def)\s+$/.test(prefix)) {
+    kinds = ['other'];
+  } else {
+    kinds = ['read'];
+  }
+  return { ...site, code: boundRwCode(site.code ?? lineText), kinds, dual };
+}
+
 /** Exact (case-sensitive) word at a character column; null outside words. */
 export function rwSymbolAt(lineText: string, character: number): string | null {
   IDENTIFIER_AT.lastIndex = 0;
@@ -331,7 +370,8 @@ function sameRange(left: RwRangeLike, right: RwRangeLike): boolean {
  * Align reference-provider locations with per-file document highlights by
  * line/character ranges, then classify with the highlight kind plus the text
  * heuristic. Symbol comparison is exact: `Hero` and `hero` never share a
- * face. Unaligned locations are dropped (no classification evidence).
+ * face when an expected spelling is supplied. Otherwise keep all native
+ * locations, including differently spelled aliases and non-identifier spans.
  */
 export function alignRwReferences(
   references: readonly RwReferenceLike[],
@@ -340,15 +380,17 @@ export function alignRwReferences(
   expectedSymbol?: string
 ): RwSite[] {
   const sites: RwSite[] = [];
+  const linesByFile = new Map<string, string[]>();
   for (const reference of references) {
     const line = reference.range.start.line;
     const character = reference.range.start.character;
-    const text = texts.get(reference.file) ?? '';
-    const lineText = (text.split(/\r?\n/)[line] ?? '');
-    const word = rwSymbolAt(lineText, character);
-    if (word === null) {
-      continue;
+    let lines = linesByFile.get(reference.file);
+    if (!lines) {
+      lines = (texts.get(reference.file) ?? '').split(/\r?\n/);
+      linesByFile.set(reference.file, lines);
     }
+    const lineText = lines[line] ?? '';
+    const word = rwSymbolAt(lineText, character);
     if (expectedSymbol !== undefined && word !== expectedSymbol) {
       continue; // case-sensitive alignment: never fold to a shared symbol
     }
@@ -362,9 +404,17 @@ export function alignRwReferences(
       line,
       character,
       code: lineText,
-      symbol: word
+      symbol: word ?? undefined
     };
-    sites.push(classifyRwTextSite(site, lineText, highlight?.kind));
+    if (expectedSymbol !== undefined) {
+      sites.push(classifyRwTextSite(site, lineText, highlight?.kind));
+    } else if (/\.pyi?$/i.test(reference.file) && word !== null && lineText.startsWith(word, character)) {
+      sites.push(classifyRwPythonSite(site, lineText, highlight?.kind));
+    } else {
+      const kind = highlight?.kind === RW_HIGHLIGHT_WRITE ? 'write'
+        : highlight?.kind === RW_HIGHLIGHT_READ ? 'read' : 'other';
+      sites.push({ ...site, code: boundRwCode(lineText), kinds: [kind], dual: false });
+    }
   }
   return sites;
 }
@@ -373,27 +423,18 @@ function siteKey(site: RwSite): string {
   return `${site.file}\u0000${site.line}\u0000${site.character}\u0000${site.kinds.join(',')}`;
 }
 
-/** Group sites in the ticket order WRITE → READ → DELETE, each file:line sorted. */
+/** Group sites by access kind, with unclassified references last. */
 export function groupRwSites(sites: readonly RwSite[]): RwGroups {
-  const groups: RwGroups = { write: [], read: [], delete: [] };
-  const seen = new Map<keyof RwGroups, Set<string>>();
-  for (const groupName of ['write', 'read', 'delete'] as const) {
-    seen.set(groupName, new Set<string>());
-  }
+  const groups: RwGroups = { write: [], read: [], delete: [], other: [] };
+  const seen = { write: new Set<string>(), read: new Set<string>(), delete: new Set<string>(), other: new Set<string>() };
   for (const site of sites) {
-    if (site.kinds.includes('write')) {
-      addUnique(groups.write, site, seen.get('write')!);
-    }
-    if (site.kinds.includes('read')) {
-      addUnique(groups.read, site, seen.get('read')!);
-    }
-    if (site.kinds.includes('delete')) {
-      addUnique(groups.delete, site, seen.get('delete')!);
+    for (const kind of site.kinds) {
+      addUnique(groups[kind], site, seen[kind]);
     }
   }
-  groups.write.sort(compareRwSites);
-  groups.read.sort(compareRwSites);
-  groups.delete.sort(compareRwSites);
+  for (const group of Object.values(groups)) {
+    group.sort(compareRwSites);
+  }
   return groups;
 }
 
@@ -410,7 +451,8 @@ export function countRwGroups(groups: RwGroups): RwGroupCounts {
   const write = groups.write.length;
   const read = groups.read.length;
   const deleteCount = groups.delete.length;
-  return { write, read, delete: deleteCount, total: write + read + deleteCount };
+  const other = groups.other.length;
+  return { write, read, delete: deleteCount, other, total: write + read + deleteCount + other };
 }
 
 /** Deduplicate sites by file:line:character (first occurrence wins). */

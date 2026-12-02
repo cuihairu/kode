@@ -783,16 +783,11 @@ The flow graph panel supports:
 ### `kbengine.findReferencesRW`
 
 - Title: `Find References (Read/Write)`
-- Purpose: list references grouped by WRITE / READ / DELETE for the Python symbol under the cursor
-- Entries: editor context menu (Python) and `ctrl+alt+shift+r` / `cmd+alt+shift+r` (Python)
-- Behavior:
-  - KBEngine key families (globalData/baseAppData/cellAppData, spaceData, cellData) reuse their existing site kinds; cellData sites without a kind default to read.
-  - Augmented assignment (`a += 1`) and subscript assignment (`a[i] = v`) are listed in both READ and WRITE with the `⇄` marker.
-  - Ordinary symbols align the public `vscode.executeReferenceProvider` locations with per-file `vscode.executeDocumentHighlightProvider` ranges; `DocumentHighlightKind.Text` falls back to the text heuristic.
-  - Symbol and key comparisons are case-sensitive (Python semantics); `Hero` and `hero` never share a family.
-  - Group order is WRITE → READ → DELETE, each sorted by `file:line`; rows show `file:line` with the code excerpt as detail, and picking a row jumps to the referenced line with `preview: false`.
-  - More than 50 reference files are queried sequentially with a host yield every 10 files; cancellation stops further queries. When neither face resolves, the command shows an informational message instead of an empty list.
-  - The built-in Shift+F12 references provider is unchanged.
+- Available in `.def`, Python, and editors with a native reference provider. Place the cursor on a symbol and use the editor context menu or `Ctrl+Alt+Shift+R` (`Cmd+Alt+Shift+R` on macOS).
+- A `.def` property query uses the entity's semantic references. A direct assignment appears under WRITE, augmented assignment appears under both WRITE and READ with `⇄`, and direct `del self.prop` appears under DELETE.
+- Other symbols reuse native reference locations and the language service's read/write markers. Locations without an access marker, such as DEF and XML declarations, appear under OTHER REFERENCES. Select a result to open its source location.
+- KBEngine data keys keep their specialized Python classification. For ordinary Python symbols, approximate same-name matches skip comments and strings and are marked with `~`.
+- VS Code's `Shift+F12` runs Go to References, and `Shift+Alt+F12` opens the dedicated References view. Their coverage depends on the active reference provider.
 
 ### `kbengine.showTypeImpact`
 

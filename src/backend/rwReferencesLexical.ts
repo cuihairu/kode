@@ -7,7 +7,8 @@
  * approximate: the classification is lexical (assignment shape), never
  * silently merged as language-provider truth.
  */
-import { classifyRwTextSite, type RwSite } from './rwReferencesCore';
+import { classifyRwPythonSite, type RwSite } from './rwReferencesCore';
+import { maskPythonNonCode } from './pythonLexicalMask';
 
 export interface RwLexicalDirEntry {
   name: string;
@@ -63,7 +64,7 @@ export function scanRwLexicalOccurrences(
   const root = deps.workspaceRoot();
   const managed = deps.managedDirName?.() ?? '.kbengine';
   const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const pattern = new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, 'g');
+  const pattern = new RegExp(`(?<![$\\p{ID_Continue}])${escaped}(?![$\\p{ID_Continue}])`, 'gu');
 
   const walk = (absDir: string): void => {
     let entries: readonly RwLexicalDirEntry[];
@@ -94,18 +95,20 @@ export function scanRwLexicalOccurrences(
       }
       fileCount += 1;
       const lines = text.split(/\r?\n/);
+      const codeLines = maskPythonNonCode(text).split(/\r?\n/);
       for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
         pattern.lastIndex = 0;
         let match: RegExpExecArray | null;
-        while ((match = pattern.exec(lines[lineIndex])) !== null) {
-          sites.push(classifyRwTextSite(
+        while ((match = pattern.exec(codeLines[lineIndex])) !== null) {
+          sites.push(classifyRwPythonSite(
             {
               file: abs,
               line: lineIndex,
               character: match.index,
-              code: lines[lineIndex]
+              code: lines[lineIndex],
+              symbol
             },
-            lines[lineIndex],
+            codeLines[lineIndex],
             undefined
           ));
         }

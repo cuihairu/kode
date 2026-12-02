@@ -3425,9 +3425,9 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 - [ ] IDE-REF-012 [P2] 扩展删除分类到 Python 下标和跨行目标。验收：用 `del obj[key]` 的容器、键和删除目标分别断言访问含义。
 - [ ] IDE-REF-013 [P2] 处理同一文件内多种别名的高亮分类。验收：原生提供者返回两个别名的引用时，两个别名各自的读写标记均能保留。
 - [ ] IDE-REF-014 [P2] 在 Windows 用户环境复核读写快捷键。验收：记录实际命中的命令或与之冲突的绑定及来源。
-- [x] IDE-REF-015 [P1] 让 DEF 属性的读写查询复用语义引用。验收：Linux VS Code 实测同一个声明列出读、写、增强赋值和直接删除，排除无关类的同名访问。
-- [x] IDE-REF-016 [P1] 接入原生的文档高亮查询并扩展入口。验收：真实 TypeScript 提供者的赋值和使用分别落入写入与读取组，DEF 右键和快捷键适用条件一致。
-- [x] IDE-REF-017 [P1] 保留无读写证据的原生引用。验收：DEF 声明及语言服务返回的无高亮位置保留在「其他引用」。
+- [x] IDE-REF-015 [P1] 让 DEF 属性的读写查询复用语义引用。验收：Linux VS Code 实测同一个声明列出读、写、增强赋值和直接删除，排除无关类的同名访问。（载体=读写分组收口 commit：DEF 属性走语义引用分类 `classifyRwPythonSite`，无关同名 Python 符号不混入，tests/rwReferences.test.ts 26 例绿）
+- [x] IDE-REF-016 [P1] 接入原生的文档高亮查询并扩展入口。验收：真实 TypeScript 提供者的赋值和使用分别落入写入与读取组，DEF 右键和快捷键适用条件一致。（载体=读写分组收口 commit：`executeDocumentHighlights` 公开 API 复用语言服务读写标记，右键 when 放宽 `editorHasReferenceProvider`，快捷键 when 统一 `editorTextFocus` 前缀）
+- [x] IDE-REF-017 [P1] 保留无读写证据的原生引用。验收：DEF 声明及语言服务返回的无高亮位置保留在「其他引用」。（载体=读写分组收口 commit：无访问标记位置落 OTHER REFERENCES 组；词法补查 `~` 标记跳过注释/字符串并按 Unicode 词界扫描）
 - [ ] IDE-REF-018 [P1] 将真实 TypeScript 读写分类加入 Extension Host 回归。验收：将高亮 API 改成未注册命令时该测试必须失败，正常 API 返回赋值和读取两组。
 
 ### 契约变更与团队复现

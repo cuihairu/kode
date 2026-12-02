@@ -1647,7 +1647,7 @@
         },
         {
           "command": "kbengine.findReferencesRW",
-          "when": "editorLangId == python",
+          "when": "editorHasReferenceProvider || editorLangId == python || editorLangId == kbengine-def",
           "group": "navigation@52"
         }
       ],
@@ -1706,7 +1706,7 @@
         "command": "kbengine.findReferencesRW",
         "key": "ctrl+alt+shift+r",
         "mac": "cmd+alt+shift+r",
-        "when": "editorLangId == python || editorLangId == kbengine-def"
+        "when": "editorTextFocus && editorHasReferenceProvider || editorTextFocus && editorLangId == python || editorTextFocus && editorLangId == kbengine-def"
       }
     ],
     "configuration": [

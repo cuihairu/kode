@@ -1,10 +1,10 @@
 // RW-REFS-001: `kbengine.findReferencesRW` — read/write/delete grouped
-// references for Python. Two faces share the pure classifier in
+// references for languages with a native reference provider. Two paths share
 // rwReferencesCore:
 //   ① key families (dataDict / spaceData / cellData) reuse the existing
 //      resolvers and their site kinds — no second resolver chain;
 //   ② ordinary symbols align the public `executeReferenceProvider` locations
-//      with per-file `executeDocumentHighlightProvider` ranges.
+//      with per-file `executeDocumentHighlights` ranges.
 //
 // Nothing here changes the built-in Shift+F12 provider, forks Pyright, or
 // depends on Pylance private APIs. All symbol/key comparisons are exact
@@ -68,7 +68,7 @@ export interface RwVscodeApi {
       options?: {
         preview?: boolean;
         /** vscode TextDocumentShowOptions.selection (Range-shaped object). */
-        selection?: unknown;
+        selection?: RwRangeLike;
       }
     ): Thenable<unknown>;
   };
@@ -137,6 +137,7 @@ type SiteResolver = {
   sites: RwSourceSite[];
   /** General-symbol face already aligned/classified; key face is classified here. */
   classified?: RwSite[];
+  referenceUris?: ReadonlyMap<string, unknown>;
 };
 
 function lineOf(document: RwDocumentLike, line: number): string {
@@ -246,7 +247,10 @@ function toRwRange(value: unknown): RwRangeLike | null {
 }
 
 function fileOfUri(uri: unknown): string {
-  const candidate = uri as { fsPath?: string; path?: string } | undefined;
+  const candidate = uri as { fsPath?: string; path?: string; scheme?: string; toString(): string } | undefined;
+  if (candidate?.scheme && candidate.scheme !== 'file') {
+    return candidate.toString();
+  }
   return candidate?.fsPath ?? candidate?.path ?? '';
 }
 
@@ -265,15 +269,13 @@ async function resolveGeneralSymbolSites(
   // Cursor may sit mid-word; use the word containing the cursor, not the
   // remainder of the line (slicing at the cursor would turn Hero into ro).
   const symbol = rwSymbolAt(lineOf(document, position.line), position.character);
-  if (!symbol) { return null; }
 
   let referenceValue: unknown;
   try {
     referenceValue = await api.commands.executeCommand(
       'vscode.executeReferenceProvider',
       document.uri,
-      position as never,
-      { includeDeclaration: true }
+      position
     );
   } catch {
     return null;
@@ -282,12 +284,15 @@ async function resolveGeneralSymbolSites(
   if (!Array.isArray(referenceValue) || referenceValue.length === 0) { return null; }
 
   const references: RwReferenceLike[] = [];
+  const referenceUris = new Map<string, unknown>();
   for (const raw of referenceValue) {
     const loc = raw as { uri?: unknown; range?: unknown; targetUri?: unknown; targetRange?: unknown };
     const uri = loc?.uri ?? loc?.targetUri;
     const range = toRwRange(loc?.range ?? loc?.targetRange);
-    if (!uri || !range) { continue; }
-    references.push({ file: fileOfUri(uri), range, });
+    const file = fileOfUri(uri);
+    if (!file || !range) { continue; }
+    references.push({ file, range });
+    referenceUris.set(file, uri);
   }
   if (references.length === 0) { return null; }
 
@@ -307,8 +312,8 @@ async function resolveGeneralSymbolSites(
     let highlights: unknown;
     try {
       highlights = await api.commands.executeCommand(
-        'vscode.executeDocumentHighlightProvider',
-        api.Uri.file(file),
+        'vscode.executeDocumentHighlights',
+        referenceUris.get(file),
         byFile.get(file)![0].range.start as never
       );
     } catch {
@@ -333,27 +338,28 @@ async function resolveGeneralSymbolSites(
     if (isCancelled(token)) { return null; }
     if (shouldYieldBetweenFiles(index, fileNames.length)) { await yieldNow(); }
     const file = fileNames[index];
-    texts.set(file, await readWholeFile(api, file));
+    texts.set(file, await readWholeFile(api, file, referenceUris.get(file)));
   }
-  const sites = alignRwReferences(references, highlightSources, texts, symbol);
+  const sites = alignRwReferences(references, highlightSources, texts);
   return sites.length > 0
     ? {
-      key: symbol,
+      key: symbol ?? l10nText('References'),
       sites: sites.map(site => ({
         file: site.file,
         line: site.line,
         character: site.character,
         code: site.code,
-        symbol
+        symbol: symbol ?? undefined
       })),
-      classified: sites
+      classified: sites,
+      referenceUris
     }
     : null;
 }
 
-async function readWholeFile(api: RwVscodeApi, file: string): Promise<string> {
+async function readWholeFile(api: RwVscodeApi, file: string, uri = api.Uri.file(file)): Promise<string> {
   try {
-    const opened = await api.workspace.openTextDocument(api.Uri.file(file));
+    const opened = await api.workspace.openTextDocument(uri);
     return opened.getText();
   } catch {
     try {
@@ -384,7 +390,8 @@ function buildQuickPickItems(
   const groupDefs: Array<{ name: keyof RwGroups; label: string; marker: string }> = [
     { name: 'write', label: l10nText('WRITE'), marker: '' },
     { name: 'read', label: l10nText('READ'), marker: '' },
-    { name: 'delete', label: l10nText('DELETE'), marker: '' }
+    { name: 'delete', label: l10nText('DELETE'), marker: '' },
+    { name: 'other', label: l10nText('OTHER REFERENCES'), marker: '' }
   ];
   for (const def of groupDefs) {
     const sites = groups[def.name];
@@ -418,7 +425,7 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
   const api = deps.vscode;
   const document = api.window.activeTextEditor?.document;
   if (!document || isCancelled(deps.token)) {
-    const heading = l10nText('No active Python editor');
+    const heading = l10nText('No active editor');
     api.window.showInformationMessage(l10nText('No readable reference face at the cursor'));
     return emptyResult(heading);
   }
@@ -429,7 +436,8 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
     position.character = editorPosition.selection.active.character;
   }
 
-  const keyHit = await resolveKeyFamilySites(deps, document, position);
+  const isPython = document.languageId === 'python' && !/\.def$/i.test(document.fileName);
+  const keyHit = isPython ? await resolveKeyFamilySites(deps, document, position) : null;
   const generalHit = keyHit ? null : await resolveGeneralSymbolSites(deps, document, position);
   const hit = keyHit ?? generalHit;
   if (!hit) {
@@ -452,10 +460,11 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
   // analysis). Key-family hits keep provider-only truth; no seam or empty
   // root means the scan is skipped cleanly.
   let lexicalIncomplete = false;
-  if (!keyHit && generalHit !== null && deps.lexical !== undefined) {
+  const lexicalSymbol = rwSymbolAt(lineOf(document, position.line), position.character);
+  if (isPython && generalHit && lexicalSymbol && deps.lexical) {
     const root = deps.lexical.workspaceRoot();
     if (root !== '') {
-      const scan = scanRwLexicalOccurrences(hit.key, deps.lexical);
+      const scan = scanRwLexicalOccurrences(lexicalSymbol, deps.lexical);
       lexicalIncomplete = scan.incomplete;
       const merged = mergeRwSites(classified, scan.sites);
       classified.length = 0;
@@ -471,6 +480,12 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
     read: counts.read,
     delete: counts.delete
   });
+  if (counts.other > 0) {
+    heading = l10nText('{symbol} — {total} references (write {write} / read {read} / delete {delete} / other {other})', {
+      symbol: hit.key,
+      ...counts
+    });
+  }
   if (lexicalIncomplete) {
     // A failed directory/file read means the net provably has holes; say so
     // instead of presenting the scan as exhaustive.
@@ -486,7 +501,8 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
     : undefined;
   if (picked?.target) {
     // Jump to the referenced line, not just the file head.
-    await api.window.showTextDocument(api.Uri.file(picked.target.file), {
+    const uri = hit.referenceUris?.get(picked.target.file) ?? api.Uri.file(picked.target.file);
+    await api.window.showTextDocument(uri, {
       preview: false,
       selection: {
         start: { line: picked.target.line, character: picked.target.character },
@@ -499,8 +515,8 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
 
 function emptyResult(heading: string): RwCommandResult {
   return {
-    groups: { write: [], read: [], delete: [] },
-    counts: { write: 0, read: 0, delete: 0, total: 0 },
+    groups: { write: [], read: [], delete: [], other: [] },
+    counts: { write: 0, read: 0, delete: 0, other: 0, total: 0 },
     heading,
     noFace: true
   };
@@ -518,7 +534,15 @@ export function registerRwReferencesCommand(
         get activeTextEditor() { return vscode.window.activeTextEditor as never; },
         showQuickPick: (items, options) => vscode.window.showQuickPick(items as never, options as never) as never,
         showInformationMessage: message => vscode.window.showInformationMessage(message) as never,
-        showTextDocument: (uri, options) => vscode.window.showTextDocument(uri as never, options as never) as never
+        showTextDocument: (uri, options) => {
+          const selection = options?.selection;
+          return vscode.window.showTextDocument(uri as vscode.Uri, {
+            preview: options?.preview,
+            selection: selection && new vscode.Range(
+              selection.start.line, selection.start.character, selection.end.line, selection.end.character
+            )
+          });
+        }
       },
       commands: {
         executeCommand: (command, ...args) => vscode.commands.executeCommand(command, ...args) as never
@@ -532,7 +556,8 @@ export function registerRwReferencesCommand(
     // REF-RW-002: real-fs lexical scan seam. No workspace folder (or an
     // untitled headless editor) means no seam — the command skips the scan.
     let lexical: RwCommandDeps['lexical'];
-    const rootFolder = vscode.workspace.workspaceFolders?.[0];
+    const activeDocument = vscode.window.activeTextEditor?.document;
+    const rootFolder = activeDocument && vscode.workspace.getWorkspaceFolder(activeDocument.uri);
     if (rootFolder) {
       lexical = {
         workspaceRoot: () => rootFolder.uri.fsPath,
