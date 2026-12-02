@@ -392,6 +392,7 @@ The memory monitor panel (`kbengine.memoryMonitor.show`, right-column webview) r
 | --- | --- | --- | --- |
 | `kbengine.memoryMonitor.sampleHz` | number | `1` | Sampling frequency (Hz); `0.5` = one sample every 2 seconds, `2` = two per second. Changes take effect from the next sample period |
 | `kbengine.memoryMonitor.defaultTargets` | string[] | `["baseapp", "cellapp"]` | Component types the panel shows buttons for, expanded into the instances machine discovery finds |
+| `kbengine.memoryMonitor.autoStart` | string | `"off"` | Start memory monitoring automatically once the Telnet probe first reports a live engine component: `off` (manual only), `panel` (auto-open once — closing it suppresses re-opens this session), `background` (silent sampling; a later manual panel open shows the accumulated history, no window pops) |
 
 ### HTTP Quick Requests
 

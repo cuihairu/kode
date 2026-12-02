@@ -167,7 +167,7 @@ export class MemoryMonitorController {
   private readonly offScan: () => void;
   private readonly offError: () => void;
 
-  constructor(private readonly deps: MemoryMonitorDeps) {
+  constructor(private deps: MemoryMonitorDeps) {
     this.timers = deps.timers ?? {
       setInterval: (callback, ms) => setInterval(callback, ms),
       clearInterval: handle => clearInterval(handle as NodeJS.Timeout)
@@ -179,6 +179,40 @@ export class MemoryMonitorController {
   }
 
   private readonly source: MetricsSourceLike;
+
+  /**
+   * Runtime post face for auto-start (MEMMON-AUTO-001): the background
+   * controller is constructed with a no-op post; when a panel attaches,
+   * rebindPost swaps deps.post (the postX helpers read deps.post directly)
+   * to the real webview, and when the panel goes away it drops back to the
+   * no-op while sampling continues. deps is deliberately mutable
+   * (non-readonly) for this face swap.
+   */
+  rebindPost(post: (message: unknown) => void): void {
+    this.deps.post = post;
+    // Clear the dedup memo so the rebound face receives the current
+    // unavailable wording instead of swallowing it as "already sent".
+    this.postedUnavailable = null;
+  }
+
+  /**
+   * Push the full current state to the (just rebound) post face: init +
+   * unavailable + status + selected. Used when a panel attaches to an
+   * already-sampling background controller — start() must NOT run again
+   * (it would restart the sampling timer), the panel just needs the data.
+   */
+  resendState(): void {
+    if (this.disposed) {
+      return;
+    }
+    // Clear the dedup memo, then re-run the four post paths so the freshly
+    // attached webview receives everything the background run accumulated.
+    this.postedUnavailable = null;
+    this.postInit();
+    this.postUnavailable();
+    this.postStatus();
+    this.postSelected();
+  }
 
   /** Panel open: placeholder buttons + first scan + sampling beats */
   start(): void {
@@ -421,8 +455,38 @@ interface MonitorPanelMessage {
 export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
   private panel: vscode.WebviewPanel | null = null;
   private controller: MemoryMonitorController | null = null;
+  /**
+   * Auto-start background controller (memoryMonitor.autoStart =
+   * `background`): samples with a no-op post so curves accumulate before
+   * any webview exists. When the panel attaches it adopts this controller
+   * (rebinds the post face) instead of building a fresh one, so the
+   * accumulated history survives — that is the entire point of the
+   * background mode. Null once disposed or when auto-start is off.
+   */
+  private backgroundController: MemoryMonitorController | null = null;
+  /**
+   * Panel-mode anti-nag flag (MEMMON-AUTO-001): set by serverControls to a
+   * shared object it also hands to the auto-start wiring; the panel flips
+   * `suppressed` when the user closes a panel this session auto-opened, so
+   * the wiring stops auto-opening (the user has seen it and said no).
+   */
+  autoOpenFlag: { suppressed: boolean } | null = null;
+  /** True when the currently-open panel was opened by auto-start (panel mode). */
+  private openedByAutoStart = false;
+
+  /**
+   * Panel-mode open (MEMMON-AUTO-001): the auto-start wiring calls this
+   * instead of the raw command so the panel can mark itself as auto-opened;
+   * if the user closes it, the shared anti-nag flag is set and this
+   * session stops auto-opening. A user-command open clears the marker.
+   */
+  openByAutoStart(): void {
+    this.openedByAutoStart = true;
+    this.show();
+  }
 
   show(): void {
+    this.openedByAutoStart = false;
     if (this.panel) {
       this.panel.reveal();
       return;
@@ -441,8 +505,16 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
     this.attach(view);
   }
 
-  private attach(view: vscode.WebviewView | vscode.WebviewPanel): void {
-    const locale = resolvePanelLocale();
+  /**
+   * Background mode (memoryMonitor.autoStart = `background`): build the
+   * silent controller once and let it sample with a no-op post face. The
+   * auto-start wiring calls this when telnet first reports a live
+   * component; a later panel attach adopts it via attach()'s rebind path.
+   */
+  ensureBackgroundController(): void {
+    if (this.backgroundController !== null) {
+      return;
+    }
     const controller = new MemoryMonitorController({
       resolveTargets: () =>
         vscode.workspace
@@ -450,19 +522,62 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
           .get<string[]>('memoryMonitor.defaultTargets', ['baseapp', 'cellapp']),
       getSampleHz: () =>
         vscode.workspace.getConfiguration('kbengine').get<number>('memoryMonitor.sampleHz', 1),
-      post: message => {
-        void view.webview.postMessage(message);
-      },
+      // No webview yet: drop outbound messages. A panel attach rebinds
+      // this face to the real webview (and back to the no-op on dispose).
+      post: () => {},
       createSource: () => new ComponentMetricsSource(),
       formatUnavailable: error =>
-        error !== null ? error.message : strings(locale).memoryMonitor.noTargets
+        error !== null ? error.message : strings(resolvePanelLocale()).memoryMonitor.noTargets
     });
-    this.controller = controller;
+    this.backgroundController = controller;
+    controller.start();
+  }
+
+  hasBackgroundController(): boolean {
+    return this.backgroundController !== null;
+  }
+
+  private attach(view: vscode.WebviewView | vscode.WebviewPanel): void {
+    const locale = resolvePanelLocale();
+    // Background mode: adopt the already-sampling controller so the panel
+    // opens onto the accumulated curves; rebind its post face from the
+    // no-op to this webview. Otherwise build a fresh controller as before.
+    const adopted = this.backgroundController;
+    if (adopted !== null) {
+      adopted.rebindPost(message => {
+        void view.webview.postMessage(message);
+      });
+      this.controller = adopted;
+    } else {
+      const controller = new MemoryMonitorController({
+        resolveTargets: () =>
+          vscode.workspace
+            .getConfiguration('kbengine')
+            .get<string[]>('memoryMonitor.defaultTargets', ['baseapp', 'cellapp']),
+        getSampleHz: () =>
+          vscode.workspace.getConfiguration('kbengine').get<number>('memoryMonitor.sampleHz', 1),
+        post: message => {
+          void view.webview.postMessage(message);
+        },
+        createSource: () => new ComponentMetricsSource(),
+        formatUnavailable: error =>
+          error !== null ? error.message : strings(locale).memoryMonitor.noTargets
+      });
+      this.controller = controller;
+    }
+    const controller = this.controller as MemoryMonitorController;
     let started = false;
     const messages = view.webview.onDidReceiveMessage(message => {
       if (message?.command === 'ready' && !started) {
         started = true;
-        controller.start();
+        // An adopted background controller is already sampling — calling
+        // start() again would just re-post init and reset the target list,
+        // so only a fresh controller needs the kick.
+        if (!adopted) {
+          controller.start();
+        } else {
+          controller.resendState();
+        }
       } else if (started) {
         this.handleMessage(controller, message as MonitorPanelMessage);
       }
@@ -470,9 +585,26 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
     const disposal = view.onDidDispose(() => {
       messages.dispose();
       disposal.dispose();
-      controller.dispose();
-      if (this.controller === controller) {
+      // Panel-mode anti-nag (MEMMON-AUTO-001): a panel the session
+      // auto-opened and the user closed = "stop opening it". The docked
+      // webview view (resolveWebviewView face) never fires dispose on tab
+      // switches, only on real removal, so this is a genuine close.
+      if (this.openedByAutoStart) {
+        this.openedByAutoStart = false;
+        if (this.autoOpenFlag !== null) {
+          this.autoOpenFlag.suppressed = true;
+        }
+      }
+      if (adopted) {
+        // Background mode keeps sampling after the panel goes away — only
+        // switch the post face back to the no-op, never dispose.
+        adopted.rebindPost(() => {});
         this.controller = null;
+      } else {
+        controller.dispose();
+        if (this.controller === controller) {
+          this.controller = null;
+        }
       }
       if (this.panel === view) {
         this.panel = null;
@@ -484,6 +616,8 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
   dispose(): void {
     this.controller?.dispose();
     this.controller = null;
+    this.backgroundController?.dispose();
+    this.backgroundController = null;
     this.panel?.dispose();
     this.panel = null;
   }

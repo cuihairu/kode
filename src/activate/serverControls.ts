@@ -80,6 +80,7 @@ import { resolveServerComponent } from '../backend/serverCommandTarget';
 import { setDefaultScriptRuntime } from '../quickActions';
 import { readDerivedTelnetTargets } from '../telnetDeriveTargets';
 import { makeProbeOne, TelnetService, updateTelnetStatusBar } from '../telnetService';
+import { wireMemoryMonitorAutoStart } from '../memoryMonitorAutoStart';
 import { TelnetWebView } from '../telnetWebView';
 import { MemoryMonitorPanel, MEMORY_MONITOR_COMMAND } from '../memoryMonitorPanel';
 import { MEMORY_MONITOR_VIEW, supportsDiagnosticsSidebar } from '../diagnosticsSidebar';
@@ -762,6 +763,27 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
     memoryMonitorPanel.show();
   });
   context.subscriptions.push(showMemoryMonitorCommand, memoryMonitorPanel);
+
+  // MEMMON-AUTO-001 (user ask 2026-12-02): auto-start memory monitoring
+  // when the telnet probe first reports a live engine component. Modes via
+  // kbengine.memoryMonitor.autoStart = off (default, zero cost) / panel
+  // (auto-open once; closing it suppresses re-opens this session) /
+  // background (silent sampling, the opened panel shows the accumulated
+  // history). See src/memoryMonitorAutoStart.ts.
+  const autoOpenFlag = { suppressed: false };
+  memoryMonitorPanel.autoOpenFlag = autoOpenFlag;
+  const memoryMonitorAutoStart = wireMemoryMonitorAutoStart(context, {
+    service: telnetService,
+    panel: {
+      ensureBackgroundController: () => memoryMonitorPanel.ensureBackgroundController(),
+      hasBackgroundController: () => memoryMonitorPanel.hasBackgroundController(),
+      openPanel: () => {
+        memoryMonitorPanel.openByAutoStart();
+      },
+      flag: autoOpenFlag
+    }
+  });
+  context.subscriptions.push(memoryMonitorAutoStart);
 
   // 机器人控制(IDE-BOT-001 A 案:本地单机闭环):经 bots 进程 telnet
   // python 层 addBots/计数;引擎无逐个减员 API,减员=停进程(编排层与

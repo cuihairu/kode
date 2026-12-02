@@ -2973,6 +2973,21 @@
               "cellapp"
             ],
             "markdownDescription": "%kbengine.config.memoryMonitor.defaultTargets.description%"
+          },
+          "kbengine.memoryMonitor.autoStart": {
+            "type": "string",
+            "enum": [
+              "off",
+              "panel",
+              "background"
+            ],
+            "enumDescriptions": [
+              "%kbengine.config.memoryMonitor.autoStart.enum.off%",
+              "%kbengine.config.memoryMonitor.autoStart.enum.panel%",
+              "%kbengine.config.memoryMonitor.autoStart.enum.background%"
+            ],
+            "default": "off",
+            "markdownDescription": "%kbengine.config.memoryMonitor.autoStart.description%"
           }
         }
       }

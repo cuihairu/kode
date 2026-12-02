@@ -390,6 +390,7 @@ telnet 的展示面(独立树视图、状态灯、面板)只在配置显式开 t
 | --- | --- | --- | --- |
 | `kbengine.memoryMonitor.sampleHz` | number | `1` | 采样频率(Hz);`0.5` = 每 2 秒一次,`2` = 每秒两次。改动从下一个采样周期生效 |
 | `kbengine.memoryMonitor.defaultTargets` | string[] | `["baseapp", "cellapp"]` | 面板展示按钮的组件类型,按 machine discovery 发现的实例展开 |
+| `kbengine.memoryMonitor.autoStart` | string | `"off"` | telnet 探针首次报告活组件时自动启动内存监控:`off` 仅手动、`panel` 自动打开面板一次(本会话手动关闭后不再自动弹)、`background` 静默采样(稍后手动打开面板即见已累积历史,不弹窗) |
 
 ### HTTP 快捷请求
 
