@@ -76,6 +76,15 @@
 			<Flags> BASE </Flags>
 			<Persistent> true </Persistent>
 		</containerBar>
+		<!-- DEMO-GAME-070: registration time (server-side face for the
+		     activity domain gate regAgeDays; stamped once at creation,
+		     restored rows keep the persisted value). -->
+		<regTime>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</regTime>
 	</Properties>
 
 	<!-- Component declarations: the engine loadComponents mounts these

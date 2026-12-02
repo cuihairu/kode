@@ -55,6 +55,11 @@
 	     (double drop / double exp). Created by kbemain.onBaseAppReady;
 	     ALL_CLIENTS banner syncs to loaded clients. -->
 	<Activity hasBase="true" hasClient="true"></Activity>
+	<!-- Server (DEMO-GAME-070): base-only boot singleton owning the
+	     domain clock face (openTime / worldLevel). Created by
+	     kbemain.onBaseAppReady; activity windows and the day-week
+	     reset tick (DEMO-GAME-071) judge through it. -->
+	<Server hasBase="true"></Server>
 	<!-- StorageBag / SpatialRing / StorageSpace (DEMO-GAME-038):
 	     container tiers, each an item-family entity (def Parent=Item)
 	     with capacity + contents ARRAY<ITEM_INFO>. The avatar container

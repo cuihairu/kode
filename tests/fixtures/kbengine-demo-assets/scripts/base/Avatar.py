@@ -68,6 +68,13 @@ class Avatar(KBEngine.Proxy):
 		self.lastAttackAt = 0.0
 		self._pendingFormations = []
 		self._pendingJoinSectName = None
+		# DEMO-GAME-070: registration time for the activity domain gate
+		# (activities.activity_visible regAgeDays). Stamped once here;
+		# restored rows keep their persisted stamp (regTime == 0 is the
+		# sentinel, and rows predating the field read as 0 too, which the
+		# pure core treats as a veteran account).
+		if self.regTime == 0:
+			self.regTime = int(time.time())
 		INFO_MSG("Avatar[%i] created, name=%s" % (self.id, self.name))
 		# DEMO-GAME-029 engine ruling: the cell must be created AFTER the client
 		# is handed over (Account.giveClientTo). The cell-create message carries

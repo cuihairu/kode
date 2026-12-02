@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
-  "rootCount": 32,
-  "symbolCount": 321,
-  "probeCount": 387,
-  "hitCount": 1926,
-  "universeCount": 638,
+  "rootCount": 33,
+  "symbolCount": 324,
+  "probeCount": 392,
+  "hitCount": 1938,
+  "universeCount": 642,
   "probes": [
     {
       "prefix": "",
@@ -1214,6 +1214,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 138
+        },
+        {
+          "symbolName": "regTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 82
         },
         {
           "symbolName": "reincarnations",
@@ -3718,6 +3727,15 @@
           "line": 138
         },
         {
+          "symbolName": "regTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 82
+        },
+        {
           "symbolName": "reincarnations",
           "kind": "property",
           "section": null,
@@ -5012,6 +5030,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Sect.def",
           "line": 26
+        },
+        {
+          "symbolName": "openTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Server",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "line": 11
+        },
+        {
+          "symbolName": "worldLevel",
+          "kind": "property",
+          "section": null,
+          "rootName": "Server",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "line": 17
         },
         {
           "symbolName": "partyId",
@@ -12319,6 +12355,34 @@
       ]
     },
     {
+      "prefix": "op",
+      "hits": [
+        {
+          "symbolName": "openTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Server",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "line": 11
+        }
+      ]
+    },
+    {
+      "prefix": "openTime",
+      "hits": [
+        {
+          "symbolName": "openTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Server",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "line": 11
+        }
+      ]
+    },
+    {
       "prefix": "ow",
       "hits": [
         {
@@ -13201,6 +13265,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 138
+        },
+        {
+          "symbolName": "regTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 82
         },
         {
           "symbolName": "reincarnations",
@@ -14146,6 +14219,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 138
+        },
+        {
+          "symbolName": "regTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 82
         },
         {
           "symbolName": "reincarnations",
@@ -15242,6 +15324,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
           "line": 32
+        }
+      ]
+    },
+    {
+      "prefix": "regTime",
+      "hits": [
+        {
+          "symbolName": "regTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 82
+        },
+        {
+          "symbolName": "regTime",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "line": 82
         }
       ]
     },
@@ -19266,6 +19371,34 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
           "line": 24
+        }
+      ]
+    },
+    {
+      "prefix": "wo",
+      "hits": [
+        {
+          "symbolName": "worldLevel",
+          "kind": "property",
+          "section": null,
+          "rootName": "Server",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "line": 17
+        }
+      ]
+    },
+    {
+      "prefix": "worldLevel",
+      "hits": [
+        {
+          "symbolName": "worldLevel",
+          "kind": "property",
+          "section": null,
+          "rootName": "Server",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Server.def",
+          "line": 17
         }
       ]
     },

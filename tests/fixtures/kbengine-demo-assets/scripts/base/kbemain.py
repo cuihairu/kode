@@ -16,6 +16,13 @@ def onBaseAppReady(isBootstrap):
 	# Mini ARPG: create the space manager as soon as the baseapp is ready (it creates a Space per space index)
 	KBEngine.createEntityLocally("Spaces", {})
 
+	# DEMO-GAME-070: the domain-clock singleton (openTime row in
+	# tbl_Server; first boot stamps it, restart legs restore it).
+	# Activity windows/joins and the day-week reset tick
+	# (DEMO-GAME-071) judge time only through this row.
+	KBEngine.createEntityLocally("Server", {})
+	INFO_MSG("onBaseAppReady: Server singleton created")
+
 	# DEMO-GAME-040: two resident activity rows (double drop / double
 	# exp). Their writeToDB calls register them for autoload, so on a
 	# restart the rows come back from the database without duplicating.

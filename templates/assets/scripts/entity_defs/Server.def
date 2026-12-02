@@ -1,0 +1,24 @@
+<root>
+	<!-- Server (DEMO-GAME-070): base-only boot singleton owning the
+	     domain clock face. One row per service group lands in tbl_Server
+	     on the first boot (openTime stamped once via the openTime == 0
+	     sentinel, writeToDB(None, 1) registers shouldAutoLoad); restart
+	     legs restore the same row. Activity windows/joins and the
+	     day-week reset tick (DEMO-GAME-071) judge time only through
+	     this entity, so every face shares one domain clock instead of
+	     reading the process clock on its own. -->
+	<Properties>
+		<openTime>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> 0 </Default>
+		</openTime>
+		<worldLevel>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+			<Default> 1 </Default>
+		</worldLevel>
+	</Properties>
+</root>

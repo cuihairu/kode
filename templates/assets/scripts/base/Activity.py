@@ -41,10 +41,18 @@ class Activity(KBEngine.Entity):
 			if client is not None:
 				client.onActivityAnnouncement(self.activityId, text)
 
+	def _domain_now(self):
+		"""DEMO-GAME-070: the domain clock lives on the Server row; the
+		process clock is only the fallback while that row is absent."""
+		server = KBEngine.globalData.get("demoServer")
+		if server is not None:
+			return server.server_now()
+		return int(time.time())
+
 	def setWindow(self, on):
 		"""Arm/disarm the window. Off settles first (the participant
 		ledger is paid then cleared) so the close reward lands once."""
-		now = int(time.time())
+		now = self._domain_now()
 		if on:
 			self.state = activities.ACT_STATE_ON
 			self.startAt = now
@@ -62,12 +70,23 @@ class Activity(KBEngine.Entity):
 
 	def join(self, dbid, name):
 		"""Participant ledger append while the window is live (idempotent)."""
-		now = int(time.time())
+		now = self._domain_now()
 		if not activities.joinable(self.activityId, self.state,
 		                           self.startAt, self.endAt, now):
 			INFO_MSG(f"Activity[{self.id}] JOIN DENY id={self.activityId} "
 			            f"dbid={dbid} reason=not-live")
 			return 0
+		# DEMO-GAME-070 domain gate on top of the base window: only when
+		# the base window is live may the domain bounds hide the row
+		# (world level / open-server days / newcomer age).
+		server = KBEngine.globalData.get("demoServer")
+		if server is not None:
+			descriptor = activities.activity_descriptor(
+				self.activityId, self.state, self.startAt, self.endAt)
+			if not activities.activity_visible(descriptor, server.server_ctx()):
+				INFO_MSG(f"Activity[{self.id}] JOIN DENY id={self.activityId} "
+				         f"dbid={dbid} reason=domain-hidden")
+				return 0
 		count = activities.add_participant(self.participants,
 		                                   {"dbid": dbid, "name": str(name)})
 		self.writeToDB(None, 1)
