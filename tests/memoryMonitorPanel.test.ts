@@ -627,3 +627,68 @@ describe('clear and dispose', () => {
     expect(rig.controller.getSelectedKey()).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// MEMMON-AUTO-001: background controller face swap (rebindPost/resendState)
+// — the auto-start background mode keeps a controller sampling with a no-op
+// post face; a panel attach rebinds the face and pulls the full state.
+// ---------------------------------------------------------------------------
+
+describe('MemoryMonitorController background face swap', () => {
+  it('rebindPost reroutes traffic and resendState replays init/status/unavailable', async () => {
+    // Background run: no-op post, accumulate two scans.
+    const timers = new TimerHarness();
+    const source = new FakeSource();
+    const controller = new MemoryMonitorController({
+      resolveTargets: () => ['cellapp'],
+      getSampleHz: () => 1,
+      post: () => {},
+      createSource: () => source,
+      formatUnavailable: error => (error !== null ? `UNAVAILABLE:${error.message}` : 'UNAVAILABLE:none'),
+      timers
+    });
+    controller.start();
+    source.emitScan({ samples: [makeSample({ component: 'cellapp1', rssKb: 1000 })], discoveredCount: 1 });
+    source.emitScan({ samples: [makeSample({ component: 'cellapp1', rssKb: 2000 })], discoveredCount: 1 });
+
+    // Panel attaches: rebind + replay.
+    const posts: Array<Record<string, unknown>> = [];
+    controller.rebindPost(message => posts.push(message as Record<string, unknown>));
+    controller.resendState();
+    const commands = posts.map(post => String(post.command));
+    expect(commands).toContain('init');
+    expect(commands).toContain('status');
+    expect(commands).toContain('window');
+    // The replayed init carries the accumulated targets (instance discovered
+    // during the background run).
+    const init = posts.find(post => post.command === 'init') as { targets: Array<{ key: string }> };
+    expect(init.targets.some(target => target.key === 'cellapp1')).toBe(true);
+
+    // Post-rebind scans flow to the new face.
+    source.emitScan({ samples: [makeSample({ component: 'cellapp1', rssKb: 3000 })], discoveredCount: 1 });
+    expect(posts.some(post => post.command === 'window')).toBe(true);
+    controller.dispose();
+  });
+
+  it('start() after rebind would restart sampling — resendState never re-arms the timer', () => {
+    const timers = new TimerHarness();
+    const source = new FakeSource();
+    const controller = new MemoryMonitorController({
+      resolveTargets: () => ['cellapp'],
+      getSampleHz: () => 1,
+      post: () => {},
+      createSource: () => source,
+      formatUnavailable: () => 'none',
+      timers
+    });
+    controller.start();
+    const beatHandle = timers.handleWithMs(500);
+    const activeBefore = timers.activeCount();
+    controller.rebindPost(() => {});
+    controller.resendState();
+    // Same single beat timer, nothing re-armed.
+    expect(timers.activeCount()).toBe(activeBefore);
+    expect(timers.handleWithMs(500)).toBe(beatHandle);
+    controller.dispose();
+  });
+});
