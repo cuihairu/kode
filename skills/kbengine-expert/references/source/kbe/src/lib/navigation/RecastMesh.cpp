@@ -886,7 +886,7 @@ static bool removeVertex(rcContext* ctx, rcPolyMesh& mesh, const unsigned short 
 			
 	// Build initial polygons.
 	int npolys = 0;
-	memset(polys, 0xff, ntris*nvp*sizeof(unsigned short));
+	memset(polys, 0xff, static_cast<size_t>(ntris)*nvp*sizeof(unsigned short));
 	for (int j = 0; j < ntris; ++j)
 	{
 		int* t = &tris[j*3];
@@ -1145,7 +1145,7 @@ bool rcBuildPolyMesh(rcContext* ctx, rcContourSet& cset, const int nvp, rcPolyMe
 
 		// Build initial polygons.
 		int npolys = 0;
-		memset(polys, 0xff, maxVertsPerCont*nvp*sizeof(unsigned short));
+		memset(polys, 0xff, static_cast<size_t>(maxVertsPerCont)*nvp*sizeof(unsigned short));
 		for (int j = 0; j < ntris; ++j)
 		{
 			int* t = &tris[j*3];

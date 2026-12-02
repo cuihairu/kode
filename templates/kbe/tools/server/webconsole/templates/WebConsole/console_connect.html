@@ -132,7 +132,7 @@ function connect_to()
 function show_result(data, ignoreBlankLine)
 {
     var ds = data.replace("\r\n", "\n");
-    ds = ds.replace("<", "&lt;");
+    ds = ds.replace(/</g, "&lt;");
     //ds = ds.replace(">", "&gt;");
     ds = KBEngine.filterConsoleCmd(ds);
     ds = ds.split("\n");

@@ -37,6 +37,13 @@ var port = getUrlParam("port");
 var host = getUrlParam("host");
 var obj_data = ""
 
+// Watcher keys/values come from the server: escape before any HTML assembly
+function escapeHtml(value)
+{
+    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 function getUrlParam(name) 
 { 
     var reg = new RegExp("(^|&)"+ name +"=([^&]*)(&|$)"); //构造一个含有目标参数的 正则表达式 对象 
@@ -69,7 +76,7 @@ function connect_to(obj)
         	{
 				for (var x in obj_data[0]["keys"])
 		        {
-					list += '<li><span onclick="show_result(this)" key="'+key+'/'+obj_data[0]["keys"][x]+'"><a href="javascript:void(0);">'+obj_data[0]["keys"][x]+'</a></span></li>';
+					list += '<li><span onclick="show_result(this)" key="'+escapeHtml(key)+'/'+escapeHtml(obj_data[0]["keys"][x])+'"><a href="javascript:void(0);">'+escapeHtml(obj_data[0]["keys"][x])+'</a></span></li>';
 		        }
 				$(obj).parent().children("ul").html(list);
 				list = "";
@@ -77,13 +84,13 @@ function connect_to(obj)
         	else
         	{
 	        	for (var y in obj_data[0]["values"])
-		    		info += '<tr><td>'+y+':</td><td>'+obj_data[0]["values"][y]+'</td></tr>';
+		    		info += '<tr><td>'+escapeHtml(y)+':</td><td>'+escapeHtml(obj_data[0]["values"][y])+'</td></tr>';
 		    	$(".watcher-info tbody").html(info);
 		    	info = "";
 		    	if(obj_data[1]["keys"]){
 			        for (var x in obj_data[1]["keys"])
 			        {
-						list += '<li><span onclick="show_result(this)" key="'+key+'/'+obj_data[1]["keys"][x]+'"><a href="javascript:void(0);">'+obj_data[1]["keys"][x]+'</a></span></li>';
+						list += '<li><span onclick="show_result(this)" key="'+escapeHtml(key)+'/'+escapeHtml(obj_data[1]["keys"][x])+'"><a href="javascript:void(0);">'+escapeHtml(obj_data[1]["keys"][x])+'</a></span></li>';
 			        }
 					$(obj).parent().children("ul").html(list);
 					list = "";

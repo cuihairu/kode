@@ -220,7 +220,7 @@ namespace Tmx
 		if (compression == TMX_COMPRESSION_ZLIB) 
 		{
 			// Use zlib to uncompress the layer into the temporary array of tiles.
-			uLongf outlen = width * height * 4;
+			uLongf outlen = static_cast<uLongf>(width) * height * 4;
 			out = (unsigned *)malloc(outlen);
 			uncompress(
 				(Bytef*)out, &outlen, 

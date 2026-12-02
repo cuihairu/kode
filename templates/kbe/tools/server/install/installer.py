@@ -934,7 +934,8 @@ def createDatabase():
  
 			if len(ret) == 0:
 				mysql_root_password = ""
-				ERROR_MSG("The password or port error! \n\n\terrorinfos - %s\n\n\tcommand - %s\n\n" % (cret, cmd))
+				# The command line embeds -p<password>: never print it
+				ERROR_MSG("The password or port error! \n\n\terrorinfos - %s\n\n" % (cret,))
 				if str(cret).find("2003") > 0 and str(cret).find("10061") > 0:
 					mysql_port = getInput("Please enter the MySQL port number:")
 					rootusePortArgs = " -P" + mysql_port
@@ -977,7 +978,7 @@ def createDatabase():
 				if len(mysql_kbe_password) == 0:
 					ERROR_MSG("mysql-kbe-password must not be empty, please enter again.")
 
-			INFO_MSG('Create kbe-account: name=%s, password=%s successfully!' % (mysql_kbe_name, mysql_kbe_password))
+			INFO_MSG('Create kbe-account: name=%s successfully!' % (mysql_kbe_name,))
             
 			if len(mysql_kbe_db_name) == 0:
 				OUT_MSG('')
@@ -1157,7 +1158,8 @@ def get_sources_infos():
 	release_title = html
 	release_title = release_title[release_title.find(tag_start) + len(tag_start):]
 	release_title = release_title[:release_title.find(tag_end)]
-	release_title = re.compile("""\<a(?:\\s+.+?)*?\\s+href=\"(.*?\"\>)(.*?)\<\/a\>""").findall(release_title)
+	# Linear match: the old nested (?:\s+.+?)*? quantifiers backtracked exponentially
+	release_title = re.compile(r'<a\s[^>]*?href="([^"]*)">(.*?)</a>').findall(release_title)
 	release_title = release_title[0][1]
 
 	# descriptions

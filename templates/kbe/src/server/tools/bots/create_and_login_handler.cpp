@@ -51,7 +51,7 @@ void CreateAndLoginHandler::handleTimeout(TimerHandle handle, void * arg)
 
 	uint32 count = bots.reqCreateAndLoginTickCount();
 
-	while(bots.reqCreateAndLoginTotalCount() - bots.clients().size() > 0 && count-- > 0)
+	while(bots.reqCreateAndLoginTotalCount() > bots.clients().size() && count-- > 0)
 	{
 		ClientObject* pClient = new ClientObject(g_kbeSrvConfig.getBots().bots_account_name_prefix +
 			KBEngine::StringConv::val2str(g_componentID) + "_" + KBEngine::StringConv::val2str(g_accountID++),

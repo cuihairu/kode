@@ -102,10 +102,20 @@ const char * KBEBlowfish::strBlowFishKey() const
 
 	for (int i=0; i < keySize_; i++)
 	{
-		c += snprintf(c, static_cast<size_t>(buf + sizeof(buf) - c), "%02hhX ", (unsigned char)key_[i]);
+		// snprintf returns the length it would have written: advancing by that
+		// unbounded value can move c past the buffer and overflow the next call.
+		int n = snprintf(c, static_cast<size_t>(buf + sizeof(buf) - c), "%02hhX ", (unsigned char)key_[i]);
+		if (n < 0 || n >= static_cast<int>(buf + sizeof(buf) - c))
+		{
+			break;
+		}
+		c += n;
 	}
 
-	c[-1] = '\0';
+	if (c > buf)
+	{
+		c[-1] = '\0';
+	}
 	return buf;
 }
 

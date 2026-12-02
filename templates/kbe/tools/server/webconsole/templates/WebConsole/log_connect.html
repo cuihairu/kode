@@ -211,7 +211,9 @@ function connect_to()
 
 function show_result( data )
 {
-     $('#output_block_area').append( "<p>" + data + "</p>" );
+     // Log lines are server data: escape before the HTML append
+     var safe = String(data).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+     $('#output_block_area').append( "<p>" + safe + "</p>" );
      $('#output_block_area').scrollTop( $('#output_block_area')[0].scrollHeight);
 }
 
