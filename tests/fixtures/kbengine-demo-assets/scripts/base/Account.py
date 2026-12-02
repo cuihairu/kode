@@ -46,7 +46,9 @@ class Account(KBEngine.Proxy):
 		KBEngine method.
 		Called when a client login attempt is rejected.
 		"""
-		INFO_MSG(ip, port, password)
+		# Log the attempt, never the credential: every arg reaches the log verbatim
+		# through KBEDebug.printMsg.
+		INFO_MSG(ip, port)
 		return KBEngine.LOG_ON_ACCEPT
 
 	def onClientDeath(self):

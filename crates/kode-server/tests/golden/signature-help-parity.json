@@ -1,8 +1,8 @@
 {
   "generator": "kode-server dump-signature-help-golden",
   "fileCount": 108,
-  "probeCount": 399645,
-  "hitCount": 21570,
+  "probeCount": 399881,
+  "hitCount": 21590,
   "resolvedCount": 2478,
   "files": [
     {
@@ -49,7 +49,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Account.py",
-      "probeCount": 14460,
+      "probeCount": 14559,
       "hitCount": 712,
       "entries": [
         {
@@ -83,7 +83,7 @@
           ]
         },
         {
-          "line": 322,
+          "line": 324,
           "call": {
             "methodName": "reqCreateAvatar",
             "section": null
@@ -15949,8 +15949,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/KodeHotReload.py",
-      "probeCount": 18550,
-      "hitCount": 1832,
+      "probeCount": 18687,
+      "hitCount": 1852,
       "entries": []
     },
     {

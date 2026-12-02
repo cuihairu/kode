@@ -574,7 +574,7 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 345,
+          "class_end_line": 347,
           "class_line": 13,
           "facet": "base",
           "file": "scripts/base/Account.py"

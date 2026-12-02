@@ -156,15 +156,17 @@ class ReloadServer:
         local, remote = [], []
         for file in files:
             try:
-                relative = Path(file).resolve().relative_to(self.root)
+                resolved = Path(file).resolve()
+                relative = resolved.relative_to(self.root)
                 section = relative.parts[0]
                 if section not in ("base", "cell", "common", "user_type"):
                     raise ValueError("only base/cell/common/user_type Python scripts support demo hot reload")
-                if Path(file).suffix != ".py" or Path(file).name in ("KodeHotReload.py", "xreload.py"):
+                if resolved.suffix != ".py" or resolved.name in ("KodeHotReload.py", "xreload.py"):
                     raise ValueError("this file requires restart")
-                (remote if self.role == "base" and section == "cell" else local).append(file)
+                # Downstream only ever sees the canonical path that passed containment
+                (remote if self.role == "base" and section == "cell" else local).append(str(resolved))
                 if self.role == "base" and section in ("common", "user_type"):
-                    remote.append(file)
+                    remote.append(str(resolved))
                 if self.role == "cell" and section == "base":
                     raise ValueError("base script sent to cell endpoint")
             except ValueError as error:
