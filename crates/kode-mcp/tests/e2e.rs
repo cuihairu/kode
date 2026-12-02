@@ -547,15 +547,33 @@ async fn search_routes_query_assets_and_query_excel_dispatch() {
     );
     assert_eq!(payload["count"], 0);
 
-    // query_excel:夹具无表格文件 → 诚实空集(非错误)。
+    // query_excel: DEMO-GAME-068 mirrored config_tables/*.xlsx into the fixture,
+    // so the honest result is a non-empty node set (count saturates at the
+    // default limit of 50) and every match comes from an .xlsx file.
     let payload = payload_of(
         client
             .call_tool(call_params("query_excel", serde_json::json!({})))
             .await
             .expect("call query_excel"),
     );
-    assert_eq!(payload["count"], 0);
-    assert!(payload["matches"].as_array().unwrap().is_empty());
+    assert!(payload["count"].as_u64().unwrap() >= 1);
+    assert!(payload["matches"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|m| m["file"].as_str().unwrap().ends_with(".xlsx")));
+
+    // Cell-text filter narrows to the global table keys the scripts consume.
+    let payload = payload_of(
+        client
+            .call_tool(call_params(
+                "query_excel",
+                serde_json::json!({"text": "goldPerKill"}),
+            ))
+            .await
+            .expect("call query_excel text filter"),
+    );
+    assert!(payload["count"].as_u64().unwrap() >= 1);
 
     let _ = client.cancel().await;
 }

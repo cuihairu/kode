@@ -76,19 +76,21 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
     const path = 'tests/fixtures/kbengine-demo-assets/scripts/cell/Monster.py';
     const text = readFixture('Monster.py');
     const symbols = fileSymbols(path, [
-      sym('__init__', 18, 1, 30, [['addTimer', 28, 2]]),
-      sym('onAggro', 30, 1, 37, []),
-      sym('onDamaged', 37, 1, 46, []),
-      sym('onMove', 46, 1, 56, []),
-      sym('onMoveOver', 56, 1, 62, []),
-      sym('onMoveFailure', 62, 1, 69, []),
-      sym('receiveDamage', 69, 1, 109, [['onDamaged', 75, 2], ['destroy', 107, 3]]),
-      sym('think', 109, 1, 113, [['respawn', 111, 2]]),
-      sym('_pickTarget', 113, 1, 140, [['entitiesInRange', 127, 11]]),
-      sym('_bindScale', 140, 1, 154, [['entitiesInRange', 145, 11]]),
-      sym('_setState', 154, 1, 166, []),
-      sym('_moveToPoint', 166, 1, 170, [['moveToPoint', 168, 2]]),
-      sym('onTimer', 170, 1, 235, [['_bindScale', 178, 10], ['_pickTarget', 183, 11], ['_setState', 198, 2], ['_moveToPoint', 202, 4], ['moveToEntity', 209, 4], ['_moveToPoint', 232, 4]]),
+      // DEMO-GAME-068 migrated the fixture (tab indent, GameTables payouts);
+      // ledger regenerated from the migrated file (0-based def starts / self columns).
+      sym('__init__', 18, 5, 30, [['addTimer', 28, 2]]),
+      sym('onAggro', 30, 5, 37, []),
+      sym('onDamaged', 37, 5, 46, []),
+      sym('onMove', 46, 5, 56, []),
+      sym('onMoveOver', 56, 5, 62, []),
+      sym('onMoveFailure', 62, 5, 69, []),
+      sym('receiveDamage', 69, 5, 113, [['onDamaged', 75, 2], ['destroy', 111, 3]]),
+      sym('think', 113, 5, 117, [['respawn', 115, 2]]),
+      sym('_pickTarget', 117, 5, 144, [['entitiesInRange', 131, 11]]),
+      sym('_bindScale', 144, 5, 158, [['entitiesInRange', 149, 11]]),
+      sym('_setState', 158, 5, 170, []),
+      sym('_moveToPoint', 170, 5, 174, [['moveToPoint', 172, 2]]),
+      sym('onTimer', 174, 5, 239, [['_bindScale', 182, 10], ['_pickTarget', 187, 11], ['_setState', 202, 2], ['_moveToPoint', 206, 4], ['moveToEntity', 213, 4], ['_moveToPoint', 236, 4]]),
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));

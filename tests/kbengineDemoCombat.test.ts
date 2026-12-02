@@ -55,7 +55,8 @@ describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
     const base = read('scripts', 'base', 'Avatar.py');
     expect(base).toMatch(/def\s+onAvatarDead\(self\)[\s\S]*destroyCellEntity\(\)[\s\S]*addTimer\(DEMO_RESPAWN_DELAY/);
     expect(base).toMatch(/def\s+onTimer\(self,\s*timerID,\s*userArg\)[\s\S]*RESPAWN/);
-    expect(base).toMatch(/def\s+cellAddExperience\(self,\s*xp\)[\s\S]*newLevel\s*=\s*self\.experience\s*\/\/\s*DEMO_LEVEL_UP_STEP\s*\+\s*1/);
+    // DEMO-GAME-068: level-up step comes from the exported config tables (GameTables), not DemoConsts.
+    expect(base).toMatch(/def\s+cellAddExperience\(self,\s*xp\)[\s\S]*newLevel\s*=\s*self\.experience\s*\/\/\s*GAME_GLOBAL\["levelUpStep"\]\s*\+\s*1/);
     expect(base).toMatch(/self\.client\.onLevelUp\(newLevel\)/);
   });
 
@@ -64,8 +65,10 @@ describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
     expect(monster).toMatch(/def\s+receiveDamage\(self,\s*damage,\s*attackerId\)/);
     expect(monster).toMatch(/self\.onDamaged\(attackerId\)/);
     expect(monster).toMatch(/Avatar\.receiveDamage\(self,\s*damage,\s*attackerId\)/);
-    expect(monster).toMatch(/killer\.bag\.gold\s*\+=\s*DEMO_GOLD_PER_KILL/);
-    expect(monster).toMatch(/killer\.base\.cellAddExperience\(DEMO_XP_PER_KILL(?:\s*\*\s*exp_mult)?\)/);
+    // DEMO-GAME-068: kill rewards come from GameTables (reward_gold/reward_xp), not DemoConsts.
+    expect(monster).toMatch(/reward_gold\s*=\s*GAME_GLOBAL\["goldPerKill"\]/);
+    expect(monster).toMatch(/killer\.bag\.gold\s*\+=\s*reward_gold/);
+    expect(monster).toMatch(/killer\.base\.cellAddExperience\(reward_xp\s*\*\s*exp_mult\)/);
     expect(monster).toMatch(/self\.destroy\(\)/);
   });
 
