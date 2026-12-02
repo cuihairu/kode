@@ -708,7 +708,10 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
   const telnetWebView = new TelnetWebView(context, telnetService);
   const telnetStatusBarItem = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Right,
-    99
+    // TELNET-BAR-001:右列 100..91 已被 server(100)/hotReload(98)/interpreter(97)/
+    // channel(96)/tail(95)/core(94)/mcp(93)/语言服务(92)/healthLight(91) 占满,
+    // 设计稿的 94 不可用,落 90(同带末位,次序最低)
+    90
   );
   const showTelnetPanelCommand = vscode.commands.registerCommand('kbengine.telnet.showPanel', () => {
     telnetWebView.show();

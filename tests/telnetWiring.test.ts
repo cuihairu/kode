@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TelnetTreeProvider } from '../src/telnetTree';
 import {
   readTelnetTargetsFromSettings,
+  summarizeTelnetStatusBar,
   TelnetService,
   TelnetTarget,
   updateTelnetStatusBar
@@ -332,7 +333,7 @@ describe('updateTelnetStatusBar', () => {
     const service = makeServiceWithStates(targets, { a: 'open', b: 'auth-rejected' });
     const item = makeStatusBarItem();
     updateTelnetStatusBar(service, item as never);
-    expect(item.text).toBe('$(plug) Telnet: 密码被拒');
+    expect(item.text).toBe('$(error) Telnet: 密码被拒');
     expect(item.command).toBe('kbengine.telnet.showPanel');
     expect(item.shown).toBe(1);
   });
@@ -342,7 +343,7 @@ describe('updateTelnetStatusBar', () => {
     const service = makeServiceWithStates(targets, { a: 'open', b: 'auth-required', c: 'closed' });
     const item = makeStatusBarItem();
     updateTelnetStatusBar(service, item as never);
-    expect(item.text).toBe('$(plug) Telnet: 2/3 开启');
+    expect(item.text).toBe('$(plug) Telnet: 端口开 (2/3)');
   });
 
   it('存在会话连接:已连接文案', () => {
@@ -350,7 +351,7 @@ describe('updateTelnetStatusBar', () => {
     const service = makeServiceWithStates(targets, { a: 'connected', b: 'closed' });
     const item = makeStatusBarItem();
     updateTelnetStatusBar(service, item as never);
-    expect(item.text).toBe('$(plug) Telnet: 已连接');
+    expect(item.text).toBe('$(check) Telnet: 已连接 (1/2)');
   });
 
   it('全未开:未开启文案', () => {
@@ -358,8 +359,40 @@ describe('updateTelnetStatusBar', () => {
     const service = makeServiceWithStates(targets, { a: 'closed' });
     const item = makeStatusBarItem();
     updateTelnetStatusBar(service, item as never);
-    expect(item.text).toBe('$(plug) Telnet: 未开启');
+    expect(item.text).toBe('$(plug) Telnet: 关');
     expect(item.shown).toBe(1);
+  });
+
+  it('TELNET-BAR-001 六态矩阵:connected 计数与 open 并存时取已连接态', () => {
+    const targets = [{ key: 'a' }, { key: 'b' }, { key: 'c' }];
+    const service = makeServiceWithStates(targets, {
+      a: 'connected',
+      b: 'open',
+      c: 'closed'
+    });
+    const item = makeStatusBarItem();
+    updateTelnetStatusBar(service, item as never);
+    expect(item.text).toBe('$(check) Telnet: 已连接 (1/3)');
+  });
+
+  it('TELNET-BAR-001 tooltip:逐 target 一行 key=state', () => {
+    const targets = [{ key: '127.0.0.1:31000' }, { key: '127.0.0.1:31010' }];
+    const service = makeServiceWithStates(targets, {
+      '127.0.0.1:31000': 'connected',
+      '127.0.0.1:31010': 'closed'
+    });
+    const item = makeStatusBarItem();
+    updateTelnetStatusBar(service, item as never);
+    expect(String(item.tooltip)).toBe(
+      '127.0.0.1:31000=connected\n127.0.0.1:31010=closed'
+    );
+  });
+
+  it('TELNET-BAR-001 纯函数:auth-required 只计入端口开,不计已连接', () => {
+    const summary = summarizeTelnetStatusBar([{ key: 'a' }, { key: 'b' }], key =>
+      key === 'a' ? 'auth-required' : 'unconfigured'
+    );
+    expect(summary?.text).toBe('$(plug) Telnet: 端口开 (1/2)');
   });
 });
 

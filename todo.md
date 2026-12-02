@@ -3348,6 +3348,7 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 
 ## 2026-12-01 telnet statusbar 状态项+依赖功能联动+内存追踪（用户令「statusbar 有 telnet 的状态,点击可以选择开启一些依赖它的功能,比如内存追踪分析」→ 定稿）
 - [ ] TELNET-BAR-001 [P1] 设计定稿:docs/design/telnet-statusbar-and-memtrace.md(statusbar 项汇总 telnetService 六态=未配置/关/端口开(n/m)/已连接(n/m)/密码被拒,priority 94 右列与 hotReload 98/health 91 同带;点击 QuickPick=面板/重探/依赖功能分组(每项标依赖组件,不满足灰+原因不消失)/telnet 设置;数据源=telnetService 既有 probe Map 5s 轮询不新增采样)
+  - 2026-12-02 状态面落地（本条剩 QuickPick 面归 TELNET-BAR-002）: `summarizeTelnetStatusBar` 六态汇总纯函数（auth-rejected > 已连接(n/m, $(check)) > 端口开(n/m) > 关;tooltip=逐 target key=state）进 `src/telnetService.ts`,`updateTelnetStatusBar` 改为壳;装配 priority 99→90(设计稿 94/93/92 已被 kodeServiceStatus core/mcp 与语言服务灯占满,右列 100..91 无空位,落同带末位 90,`src/activate/serverControls.ts`);`tests/telnetWiring.test.ts` 六态矩阵+tooltip+纯函数三测(24 绿),`tests/extension.test.ts` 注册面/真 TCP 翻转两测更新(priority 90+新文案,24 绿);tsc 0。
 - [ ] TELNET-BAR-002 [P1] 联动入口:botsControl/autoDebugpy/hotReload telnet 通道既有命令接入注册表;重探测接 probe 面;单测=汇总态矩阵+注册表命令 id 存在于 contributes.commands
 - [ ] MEMTRACE-001 [P1] 内存追踪 MVP:backend/memTraceInject.ts 短命 telnet 注入器(复用 autoDebugpy 连-注-断核心)+tracemalloc 快照 diff(baseline+N 秒对比,文件:行聚合 top50 JSON 回传,Python3.7 兼容不引第三方)+memoryMonitorPanel 加 Memory Tracing tab+探针自毁(stop+dump 后 tracemalloc.stop 不残留);真机验收=本地起服→面板出 top 分配点→stop 后 is_tracing()==False
 - [ ] MEMTRACE-002 [P2] Windows telnet :python 可用性如实标注(沿 autoDebugpy tick 先例),不可用禁用该项+写明原因;跨机远程追踪另立不做

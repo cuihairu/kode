@@ -170,6 +170,45 @@ export function readTelnetTargetsFromSettings(): TelnetTarget[] {
 }
 
 /**
+ * TELNET-BAR-001:六态汇总纯函数(设计定稿 docs/design/telnet-statusbar-and-memtrace.md
+ * §statusbar 项)。汇总全部 telnet target 的最差关键态:
+ * auth-rejected > 已连接 > 端口开(n/m) > 全关 > 无配置(不渲染,由 hide 承担)。
+ * 返回 null = 无配置/无目标(statusbar 隐藏)。
+ */
+export interface TelnetStatusBarSummary {
+  /** statusbar 文案(含 codicon 前缀) */
+  text: string;
+  /** tooltip:逐 target 一行 key=state,便于排查 */
+  tooltip: string;
+}
+
+export function summarizeTelnetStatusBar(
+  targets: readonly { key: string }[],
+  getState: (key: string) => TelnetProbeState
+): TelnetStatusBarSummary | null {
+  if (targets.length === 0) {
+    return null;
+  }
+  const lines = targets.map(target => `${target.key}=${getState(target.key)}`);
+  const tooltip = lines.join('\n');
+  if (targets.some(target => getState(target.key) === 'auth-rejected')) {
+    return { text: '$(error) Telnet: 密码被拒', tooltip };
+  }
+  const connected = targets.filter(target => getState(target.key) === 'connected').length;
+  if (connected > 0) {
+    return { text: `$(check) Telnet: 已连接 (${connected}/${targets.length})`, tooltip };
+  }
+  const openCount = targets.filter(target => {
+    const state = getState(target.key);
+    return state === 'open' || state === 'auth-required';
+  }).length;
+  if (openCount > 0) {
+    return { text: `$(plug) Telnet: 端口开 (${openCount}/${targets.length})`, tooltip };
+  }
+  return { text: '$(plug) Telnet: 关', tooltip };
+}
+
+/**
  * telnet 状态灯文案(状态栏):优先级 密码拒 > 未开 > 开启/连接(工单口径)。
  * 无目标时隐藏;点击灯打开 telnet 面板。
  */
@@ -178,27 +217,14 @@ export function updateTelnetStatusBar(
   item: vscode.StatusBarItem
 ): void {
   const targets = service.getTargets();
-  if (targets.length === 0) {
+  const summary = summarizeTelnetStatusBar(targets, key => service.getState(key));
+  if (!summary) {
     item.hide();
     return;
   }
   item.command = 'kbengine.telnet.showPanel';
-  if (targets.some(target => service.getState(target.key) === 'auth-rejected')) {
-    item.text = '$(plug) Telnet: 密码被拒';
-  } else {
-    const openCount = targets.filter(target => {
-      const state = service.getState(target.key);
-      return state === 'open' || state === 'connected' || state === 'auth-required';
-    }).length;
-    if (openCount > 0) {
-      const connected = targets.some(target => service.getState(target.key) === 'connected');
-      item.text = connected
-        ? '$(plug) Telnet: 已连接'
-        : `$(plug) Telnet: ${openCount}/${targets.length} 开启`;
-    } else {
-      item.text = '$(plug) Telnet: 未开启';
-    }
-  }
+  item.text = summary.text;
+  item.tooltip = summary.tooltip;
   item.show();
 }
 

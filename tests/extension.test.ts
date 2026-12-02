@@ -296,7 +296,7 @@ describe('extension activate 装配', () => {
     expect(bar.alignment).toBe(StatusBarAlignment.Right);
     expect(bar.command).toBe('workbench.view.extension.kbengine-explorer');
     expect(bar.visible).toBe(false);
-    const telnetBar = windowState.statusBars.find(item => item.priority === 99)!;
+    const telnetBar = windowState.statusBars.find(item => item.priority === 90)!;
     expect(telnetBar.alignment).toBe(StatusBarAlignment.Right);
     expect(telnetBar.visible).toBe(false);
     const hotReloadBar = windowState.statusBars.find(item => item.priority === 98)!;
@@ -1363,10 +1363,10 @@ describe('extension activate 装配', () => {
     resetConfigResolveForTests();
     await ensureConfigResolved({ customXmlPath: path.join(xmlDir, 'kbengine.xml') });
     try {
-      const telnetBar = windowState.statusBars.find(item => item.priority === 99)!;
+      const telnetBar = windowState.statusBars.find(item => item.priority === 90)!;
       // 探测翻转(默认定时器 5s 一轮;首轮 start 即发)→ onDidChange 回调
       // → serverControlProvider.refresh() + updateTelnetStatusBar
-      await until(() => telnetBar.text === '$(plug) Telnet: 1/7 开启' && telnetBar.visible);
+      await until(() => telnetBar.text === '$(plug) Telnet: 端口开 (1/7)' && telnetBar.visible);
       expect(telnetBar.command).toBe('kbengine.telnet.showPanel');
       expect(commandRegistry.contexts.get('kbengine.telnetConfigured')).toBe(true);
     } finally {
