@@ -7,7 +7,7 @@ import cultivation
 import monster_ai
 from Avatar import Avatar
 from KBEDebug import *
-from DemoConsts import DEMO_DROP_ITEM_COUNT, DEMO_DROP_ITEM_ID, DEMO_GOLD_PER_KILL, DEMO_XP_PER_KILL
+from GameTables import GAME_GLOBAL
 
 
 # Script-side mirror of <Parent> Avatar def: engine checkDefMethod requires parent class def merging
@@ -85,9 +85,13 @@ class Monster(Avatar):
 				# the cell avatar carries the base-pushed live value.
 				drop_mult = max(1, int(getattr(killer, "activityDropMult", 1)))
 				exp_mult = max(1, int(getattr(killer, "activityExpMult", 1)))
-				drop_count = DEMO_DROP_ITEM_COUNT * drop_mult
-				killer.bag.gold += DEMO_GOLD_PER_KILL
-				killer.base.cellAddExperience(DEMO_XP_PER_KILL * exp_mult)
+				# DEMO-GAME-068: kill-reward numbers come from the exported
+				# config tables (config_tables/global.xlsx), not DemoConsts.
+				reward_gold = GAME_GLOBAL["goldPerKill"]
+				reward_xp = GAME_GLOBAL["xpPerKill"]
+				drop_count = GAME_GLOBAL["dropItemCount"] * drop_mult
+				killer.bag.gold += reward_gold
+				killer.base.cellAddExperience(reward_xp * exp_mult)
 				# DEMO-GAME-034 quest hook: kill-goal Task instances on the
 				# base side advance by one per kill.
 				killer.base.questAddKill()
@@ -95,12 +99,12 @@ class Monster(Avatar):
 				# round (arenaState gate inside; no-op otherwise).
 				killer.base.onArenaKill()
 				msg = (f"Monster[{self.id}] KILLED by Avatar[{attackerId}] "
-				       f"reward gold+={DEMO_GOLD_PER_KILL} "
-				       f"exp+={DEMO_XP_PER_KILL * exp_mult} "
+				       f"reward gold+={reward_gold} "
+				       f"exp+={reward_xp * exp_mult} "
 				       f"drop={drop_count} mult={drop_mult}")
 				INFO_MSG(msg)
 				# Drop into bag (DEMO-GAME-013): stacking merge uses the bag.addItem pure-function core.
-				killer.bag.addItem(DEMO_DROP_ITEM_ID, drop_count)
+				killer.bag.addItem(GAME_GLOBAL["dropItemId"], drop_count)
 				# DEMO-GAME-040 cell -> base receipt: the base drill counts the
 				# live multiplier and the drop count to anchor "double on /
 				# back to 1 off" rather than inferring it from the bag.

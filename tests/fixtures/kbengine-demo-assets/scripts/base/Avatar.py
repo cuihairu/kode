@@ -14,9 +14,10 @@ DEMO_SPACE_INDEX = 1
 
 
 # Mini ARPG combat constants: see common/DemoConsts.py (shared by base/cell).
-from DemoConsts import DEMO_BAG_CAPACITY, DEMO_LEVEL_UP_STEP, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
+from DemoConsts import DEMO_BAG_CAPACITY, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
-from DemoConsts import DEMO_DROP_ITEM_ID, DEMO_XP_PER_KILL
+from DemoConsts import DEMO_DROP_ITEM_ID
+from GameTables import GAME_GLOBAL
 from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
 import npcs
 import arena
@@ -2092,17 +2093,18 @@ class Avatar(KBEngine.Proxy):
 		"""
 		KBEngine method. (Avatar.def BaseMethods, cell-side kill settlement callback)
 		Accumulate experience and check level-up (the base holds experience/level, so
-		cell death and destruction lose nothing); crossing a multiple of
-		DEMO_LEVEL_UP_STEP raises the level by 1 and notifies the client via onLevelUp.
+		cell death and destruction lose nothing); crossing a multiple of the
+		levelUpStep config value (GameTables, config_tables/global.xlsx) raises the
+		level by 1 and notifies the client via onLevelUp.
 		DEMO-GAME-040: a doubled payout while the double-exp window is live
 		marks the drill's exp anchor (the Monster settlement already
 		multiplied the amount on the cell side).
 		"""
 		if getattr(self, "_activityDrillStarted", False) and not getattr(self, "_activityDrillDone", False):
-			if xp > DEMO_XP_PER_KILL:
+			if xp > GAME_GLOBAL["xpPerKill"]:
 				self._activityExpReceiptSeen = True
 		self.experience += xp
-		newLevel = self.experience // DEMO_LEVEL_UP_STEP + 1
+		newLevel = self.experience // GAME_GLOBAL["levelUpStep"] + 1
 		if newLevel != self.level:
 			self.level = newLevel
 			msg = "Avatar[%i] LEVEL UP -> %i (experience=%i)" % (self.id, newLevel, self.experience)
