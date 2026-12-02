@@ -81,7 +81,8 @@ describe('compiled extension activation smoke', () => {
     // 十盏灯各归其位(2026-11-06 盘点五盏 + KB-GC-001 console 日志 tail 灯,
     // 2026-11-10 LSP/MCP 服务状态灯,2026-11-17 语言服务灯 RUST-219,
     // 2026-11-24 Core 健康灯=91,探活 kode-server):
-    // 100=服务器运行计数,99=telnet 探测,98=热更发送态,97=Python 解释器
+    // 100=服务器运行计数,90=telnet 探测(TELNET-BAR-001:右列 100..91 占满,
+    // 设计稿 94 不可用落 90),98=热更发送态,97=Python 解释器
     // (PY-ENV),96=热更通道快捷切换,95=console 日志 tail(console.ts,文本随
     // machined 发现状态变化,可视性时序相关故不断言),94=Kode 核心(LSP 服务
     // 轨道),93=Kode MCP 二进制在位,92=语言服务状态(点击开 Project Doctor),
@@ -90,7 +91,7 @@ describe('compiled extension activation smoke', () => {
     // 多建=装配抖动,少建=某条装配路被砍,两种都算回归。
     assert.strictEqual(stub.windowState.statusBars.length, 10);
     const priorities = stub.windowState.statusBars.map(bar => bar.priority).sort((a, b) => b - a);
-    assert.deepStrictEqual(priorities, [100, 99, 98, 97, 96, 95, 94, 93, 92, 91]);
+    assert.deepStrictEqual(priorities, [100, 98, 97, 96, 95, 94, 93, 92, 91, 90]);
     // 全部右对齐,不与 VS Code 内建左槽抢位
     for (const bar of stub.windowState.statusBars) {
       assert.strictEqual(bar.alignment, stub.StatusBarAlignment.Right, `priority ${bar.priority} 应右对齐`);
@@ -100,8 +101,10 @@ describe('compiled extension activation smoke', () => {
     assert.ok(server);
     assert.strictEqual(server.visible, false);
     // telnet 探测状态灯(批111 用户令):配置未开启 telnet 时整族入口隐藏,
-    // 状态灯不出现,setContext 落 false(命令面板入口经 when 子句同门控)
-    const telnet = stub.windowState.statusBars.find(bar => bar.priority === 99);
+    // 状态灯不出现,setContext 落 false(命令面板入口经 when 子句同门控)。
+    // TELNET-BAR-001/002:priority 90(右列 100..91 占满),点击 = 依赖功能
+    // QuickPick(kbengine.telnet.quickPick)
+    const telnet = stub.windowState.statusBars.find(bar => bar.priority === 90);
     assert.ok(telnet);
     assert.strictEqual(telnet.visible, false);
     assert.strictEqual(

@@ -334,7 +334,9 @@ describe('updateTelnetStatusBar', () => {
     const item = makeStatusBarItem();
     updateTelnetStatusBar(service, item as never);
     expect(item.text).toBe('$(error) Telnet: 密码被拒');
-    expect(item.command).toBe('kbengine.telnet.showPanel');
+    // TELNET-BAR-002:点击命令由装配层设(kbengine.telnet.quickPick),
+    // 刷文案函数不再覆写 command
+    expect(item.command).toBeUndefined();
     expect(item.shown).toBe(1);
   });
 

@@ -222,7 +222,8 @@ export function updateTelnetStatusBar(
     item.hide();
     return;
   }
-  item.command = 'kbengine.telnet.showPanel';
+  // TELNET-BAR-002:点击命令由装配层设为 kbengine.telnet.quickPick(依赖
+  // 功能聚合入口);本函数只刷文案/tooltip,不再覆写 command。
   item.text = summary.text;
   item.tooltip = summary.tooltip;
   item.show();

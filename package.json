@@ -152,6 +152,9 @@
     "onCommand:kbengine.telnet.showPanel",
     "onCommand:kbengine.telnet.openPythonConsole",
     "onCommand:kbengine.telnet.disconnect",
+    "onCommand:kbengine.telnet.quickPick",
+    "onCommand:kbengine.telnet.reprobe",
+    "onCommand:kbengine.telnet.openSettings",
     "onCommand:kbengine.bots.add",
     "onCommand:kbengine.bots.count",
     "onCommand:kbengine.playerData.refresh",
@@ -1018,7 +1021,19 @@
         "title": "%kbengine.command.telnet.openPythonConsole.title%",
         "icon": "$(terminal)"
       },
-      {
+              {
+          "command": "kbengine.telnet.quickPick",
+          "title": "%kbengine.command.telnet.quickPick.title%"
+        },
+        {
+          "command": "kbengine.telnet.reprobe",
+          "title": "%kbengine.command.telnet.reprobe.title%"
+        },
+        {
+          "command": "kbengine.telnet.openSettings",
+          "title": "%kbengine.command.telnet.openSettings.title%"
+        },
+        {
         "command": "kbengine.telnet.disconnect",
         "title": "%kbengine.command.telnet.disconnect.title%",
         "icon": "$(debug-disconnect)"

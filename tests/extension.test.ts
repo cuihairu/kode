@@ -1367,7 +1367,8 @@ describe('extension activate 装配', () => {
       // 探测翻转(默认定时器 5s 一轮;首轮 start 即发)→ onDidChange 回调
       // → serverControlProvider.refresh() + updateTelnetStatusBar
       await until(() => telnetBar.text === '$(plug) Telnet: 端口开 (1/7)' && telnetBar.visible);
-      expect(telnetBar.command).toBe('kbengine.telnet.showPanel');
+      // TELNET-BAR-002:灯点击 = 依赖功能 QuickPick(面板入口在 QuickPick 首项)
+      expect(telnetBar.command).toBe('kbengine.telnet.quickPick');
       expect(commandRegistry.contexts.get('kbengine.telnetConfigured')).toBe(true);
     } finally {
       setKodeCoreShadowGate(previousGate);

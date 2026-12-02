@@ -80,6 +80,7 @@ import { resolveServerComponent } from '../backend/serverCommandTarget';
 import { setDefaultScriptRuntime } from '../quickActions';
 import { readDerivedTelnetTargets } from '../telnetDeriveTargets';
 import { makeProbeOne, TelnetService, updateTelnetStatusBar } from '../telnetService';
+import { buildTelnetQuickPickItems, type TelnetQuickPickItem } from '../telnetStatusBarQuickPick';
 import { wireMemoryMonitorAutoStart } from '../memoryMonitorAutoStart';
 import { TelnetWebView } from '../telnetWebView';
 import { MemoryMonitorPanel, MEMORY_MONITOR_COMMAND } from '../memoryMonitorPanel';
@@ -716,6 +717,44 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
   const showTelnetPanelCommand = vscode.commands.registerCommand('kbengine.telnet.showPanel', () => {
     telnetWebView.show();
   });
+  // TELNET-BAR-002:statusbar 点击 QuickPick 的两个动作命令
+  const telnetReprobeCommand = vscode.commands.registerCommand('kbengine.telnet.reprobe', () => {
+    return telnetService.probeOnce();
+  });
+  const telnetOpenSettingsCommand = vscode.commands.registerCommand(
+    'kbengine.telnet.openSettings',
+    () => {
+      return vscode.commands.executeCommand('workbench.action.openSettings', '@ext:kbengine');
+    }
+  );
+  // statusbar 灯点击 = QuickPick(依赖功能聚合入口);面板入口在 QuickPick 首项
+  telnetStatusBarItem.command = 'kbengine.telnet.quickPick';
+  const telnetQuickPickCommand = vscode.commands.registerCommand(
+    'kbengine.telnet.quickPick',
+    async () => {
+      const targets = telnetService.getTargets();
+      const states = targets.map(target => telnetService.getState(target.key));
+      const connectedCount = states.filter(state => state === 'connected').length;
+      const items = buildTelnetQuickPickItems({ states, connectedCount, targetCount: targets.length });
+      const picked = await vscode.window.showQuickPick(
+        items.map(item =>
+          item.kind === 'separator'
+            ? // vscode QuickPick 分隔线:kind 面透传,label 作分隔标题
+              ({ label: item.label, kind: item.kind })
+            : {
+                label: item.label,
+                description: item.description,
+                detail: item.detail,
+                quickPickItem: item
+              }
+        ) as (vscode.QuickPickItem & { quickPickItem?: TelnetQuickPickItem })[],
+        { placeHolder: 'KBEngine telnet 操作与依赖功能' }
+      );
+      if (picked?.quickPickItem?.command) {
+        await vscode.commands.executeCommand(picked.quickPickItem.command);
+      }
+    }
+  );
   // 断开当前 telnet 会话:面板 Ctrl+]/Ctrl+D 与顶部入口(telnet 树标题栏
   // 按钮/命令面板)共用此命令
   const disconnectTelnetCommand = vscode.commands.registerCommand('kbengine.telnet.disconnect', () => {
@@ -737,6 +776,9 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
   });
   context.subscriptions.push(
     showTelnetPanelCommand,
+    telnetReprobeCommand,
+    telnetOpenSettingsCommand,
+    telnetQuickPickCommand,
     disconnectTelnetCommand,
     openPythonConsoleCommand,
     telnetStatusBarItem
