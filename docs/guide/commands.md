@@ -990,6 +990,30 @@ The flow graph panel supports:
   - Cancelling the pick does nothing further, honestly
 - Session console modes (TELNET-EZ-001 ①, in-panel): the session area carries a mode toggle — whitelist mode (default: the safe read-only shortcut set plus user `kbengine.telnet.enableCommands`) ↔ free Python mode ("Enter Python REPL", warning-colored badge "runs Python directly on the engine", `>>>` primary prompt with `…` continuation hint). Mode is a per-target session property: it survives disconnects and reconnects. Free mode sends arbitrary Python expressions engine-side; empty commands and `:quit` are refused in both modes. The quick-button set is expanded with read-only `entities` / `globalData` / `KBEngine.debug` expressions (entity type distribution, global data snapshot, engine debug info)
 
+### `kbengine.telnet.quickPick`
+
+- Title: `Telnet QuickPick`
+- Purpose: the status-bar telnet light click face (TELNET-BAR-002) — an aggregate QuickPick instead of opening the panel directly
+- Entries: the telnet status-bar item
+- Behavior:
+  - Rows: open panel / re-probe / a "standalone terminal telnet" action / the telnet-dependent feature group (bots control, debugpy inject, hot-reload channel, memory monitor — each greyed with its reason when its dependency is unmet, never hidden) / telnet settings
+  - A picked row with a command runs that command; separators render as VS Code QuickPick separators
+
+### `kbengine.telnet.reprobe`
+
+- Title: `Re-probe Telnet Targets`
+- Purpose: run one probe round over every component telnet port immediately (the same probe chain the 5 s poll uses; no new sampling)
+- Entries: telnet QuickPick row, telnet tree title bar
+- Behavior: states and the status-bar light refresh from the probe result; no config is read beyond the existing probe chain
+
+### `kbengine.telnet.openSettings`
+
+- Title: `Open Telnet Settings`
+- Purpose: deep-link to the telnet settings group (`kbengine.telnet.*`) in VS Code settings
+- Entries: telnet QuickPick row
+- Behavior: settings UI filtered to telnet keys; zero side effects
+
+
 ### `kbengine.diagnostics.open`
 
 - Run **Kode: Open Tools Sidebar** from the Command Palette. In VS Code 1.106 and later, Kode Tools opens in the right sidebar. Memory Monitor and Call Chain each use a separate right sidebar tab.
