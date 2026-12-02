@@ -114,7 +114,7 @@ describe('buildCoreStatusQuickPickItems (core 灯聚合项)', () => {
       backendMode: 'shadow'
     });
     expect(items[0].label).toContain('shadow');
-    // 既有硬绑命令原样成为子项(后端模式日志)
+    // The previously hard-bound command stays verbatim as a child row (backend mode log)
     const logRow = items.find(item => item.command === 'kbengine.core.showShadowDiffLog');
     expect(logRow, 'mode log row kept as a child item').toBeDefined();
     const copyRow = items.find(item => item.copyText !== undefined);
@@ -197,7 +197,7 @@ describe('telnet QuickPick standalone entry (STATUS-STANDALONE-001 ③)', () => 
     });
     const standalone = items.find(item => item.command === TELNET_STANDALONE_COMMAND);
     expect(standalone, 'standalone row present').toBeDefined();
-    // 重新探测之后、依赖功能分隔之前(与设计「重新探测后加一项」一致)
+    // Positioned after re-probe and before the dependent-features separator
     const reprobeIndex = items.findIndex(item => item.command === 'kbengine.telnet.reprobe');
     const standaloneIndex = items.findIndex(item => item.command === TELNET_STANDALONE_COMMAND);
     const separatorIndex = items.findIndex(item => item.kind === 'separator');
