@@ -1007,6 +1007,28 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
     }
   );
   context.subscriptions.push(retryServerCommand);
+
+  // IDE-UX-011: explicit takeover of a cluster started outside the IDE (project
+  // start scripts). The manager scans the process table, registers live
+  // matches, and the start entry then reports already-running for adopted
+  // components instead of relaunching them.
+  const adoptExternalCommand = vscode.commands.registerCommand(
+    'kbengine.server.adopt',
+    async () => {
+      const result = await serverManager.adoptExternalServers();
+      if (result.adopted.length === 0) {
+        vscode.window.showInformationMessage(l10nText('No running engine components found to adopt.'));
+        return result;
+      }
+      const names = [...new Set(result.adopted.map(server => server.component.displayName))].join(', ');
+      vscode.window.showInformationMessage(l10nText(
+        'Adopted {count} running instance(s): {names}. The start entry will not relaunch them.',
+        { count: result.adopted.length, names }
+      ));
+      return result;
+    }
+  );
+  context.subscriptions.push(adoptExternalCommand);
   // 初始化调试配置管理器
   // IDE-PDBG-004:连接分派的 ssh 面(主机表 + 视图选中态)接进调试管理器
   // 端口模式「下一步」(IDE-PDBG-002 死路修复):一键起监听面接进管理器——

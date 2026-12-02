@@ -281,6 +281,16 @@ Open the palette with `Cmd/Ctrl + Shift + P` and search by title keyword, e.g. `
   - Without one, offers a picker of targets whose group start failed (with the failure reason), and retries the selection
   - Ready targets are reported as already-running and are not restarted
 
+### `kbengine.server.adopt`
+
+- Title: `Adopt Running Cluster`
+- Purpose: take over engine components that were started outside the IDE (for example by a project start script)
+- Behavior:
+  - Scans the process table and registers live matches (component executable name plus the engine `--gus`/`--cid` argument signature, or a command line under the configured bin path) as Running instances
+  - The first match per component takes its default instance key, so the start entry reports already-running instead of relaunching it; extra matches become named `ext<pid>` instances
+  - Adopted instances show in the server tree with an `Adopted` marker; the IDE does not attach to their output streams — their log face records the adoption facts and engine logs stay in the assets logs directory
+  - Stop on an adopted instance kills the discovered process tree by pid
+
 ## Logs
 
 ### `kbengine.logs.showViewer`

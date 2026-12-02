@@ -155,7 +155,13 @@ export class ExplorerGroupItem extends vscode.TreeItem {
     /** Group icon override of the folder colouring batch (FOLDER-COLOR-001); not provided = default ThemeIcon */
     iconPathOverride?: TreeIconPathOverride
   ) {
-    super(label, vscode.TreeItemCollapsibleState.Expanded);
+    // IDE-UX-012: groups start collapsed so the first paint shows all four
+    // group headers (Types/Entities/Interfaces/Components, each with its
+    // count) even in the compressed multi-view sidebar -- expanded groups let
+    // the first group's children push the other headers below the fold, which
+    // real-machine walkthroughs (UX-REVIEW-011) showed users misread as
+    // "missing groups". Expanding stays one click.
+    super(label, vscode.TreeItemCollapsibleState.Collapsed);
     this.description = String(count);
     this.iconPath = iconPathOverride ?? new vscode.ThemeIcon(getGroupIcon(category));
     this.contextValue = `definition_group_${category}`;

@@ -1022,7 +1022,8 @@ class ServerTreeItem extends vscode.TreeItem {
     public readonly pid?: number,
     private readonly readinessGivenUp?: 'timeout' | 'cancelled',
     private readonly instanceLabel?: string,
-    private readonly instanceScopeLabel?: string
+    private readonly instanceScopeLabel?: string,
+    private readonly adopted?: boolean
   ) {
     super(instanceLabel ?? component.displayName, vscode.TreeItemCollapsibleState.None);
 
@@ -1031,8 +1032,10 @@ class ServerTreeItem extends vscode.TreeItem {
 
     if (status === ServerStatus.Running) {
       this.description = instanceScopeLabel
-        ? `PID: ${pid} · ${instanceScopeLabel}`
-        : `PID: ${pid}`;
+        ? `PID: ${pid} · ${instanceScopeLabel}${adopted ? ` · ${l10nText('Adopted')}` : ''}`
+        : adopted
+          ? `PID: ${pid} · ${l10nText('Adopted')}`
+          : `PID: ${pid}`;
     } else if (status === ServerStatus.Starting) {
       // IDE-UX-004: a timed-out but still-alive instance is visibly distinct
       // from plain Starting (warning-tinted clock, named state, log entry)
@@ -1061,6 +1064,12 @@ class ServerTreeItem extends vscode.TreeItem {
     if (status === ServerStatus.Error) {
       // one-jump log access: the click opens the failed launch's own log face
       this.tooltip = `${this.tooltip}\n${l10nText('Process exited unexpectedly. Click to open the logs of this launch.')}`;
+    }
+
+    if (status === ServerStatus.Running && adopted) {
+      // IDE-UX-011: adopted instances were started outside the IDE — the facts
+      // live in the component channel (adoption log lines), not a live stream
+      this.tooltip = `${this.tooltip}\n${l10nText('Adopted external process: started outside the IDE; its own output stream is not attached and engine logs stay in the assets logs directory.')}`;
     }
 
     if (status === ServerStatus.Starting && readinessGivenUp === 'timeout') {
@@ -1113,7 +1122,10 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
         component,
         primary?.status || ServerStatus.Stopped,
         primary?.pid,
-        primary?.readinessGivenUp
+        primary?.readinessGivenUp,
+        undefined,
+        undefined,
+        primary?.adopted
       ));
       for (const other of instances) {
         if (other === primary) {
@@ -1126,7 +1138,8 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
           other.pid,
           other.readinessGivenUp,
           `${component.displayName} @ ${scopeLabel}`,
-          scopeLabel
+          scopeLabel,
+          other.adopted
         ));
       }
       // IDE-UX-013: an unexpected exit keeps a failed-state row under its

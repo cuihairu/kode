@@ -406,6 +406,17 @@ describe('ServerControlProvider status rendering', () => {
         { name: 'dbmgr', displayName: 'DBMgr', description: 'd4' },
         { name: 'loginapp', displayName: 'LoginApp', description: 'd5' }
       ],
+      // IDE-UX-007 reshaped getChildren onto the per-component instance view:
+      // the fake answers it plus the scope/failed-launch queries the provider
+      // now makes, keyed directly by component name.
+      getInstanceScopeId: () => 'fake-scope',
+      getComponentInstances: (name: string): RunningServerLike[] => {
+        const entry = running.get(name);
+        return entry
+          ? [{ targetId: 'default', scopeId: 'fake-scope', ...entry }]
+          : [];
+      },
+      getFailedLaunches: (): unknown[] => [],
       getRunningServers: (): Map<string, RunningServerLike> => running
     };
     const Control = ServerControlProvider as unknown as ServerControlInternals;

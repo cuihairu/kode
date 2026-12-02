@@ -8,7 +8,7 @@ import zhCnBundle from '../l10n/bundle.l10n.zh-cn.json';
 import { parseDefinitionStructure } from '../src/explorerProviders';
 import { EntityExplorerProvider, ServerControlProvider, entityExplorerBadgeOf } from '../src/explorerProviders';
 import { KBEngineServerManager, ServerStatus } from '../src/serverManager';
-import { workspace as stubWorkspace, Uri } from './helpers/vscodeStub';
+import { workspace as stubWorkspace, Uri, TreeItemCollapsibleState } from './helpers/vscodeStub';
 
 // explorerProviders 的纯逻辑:def 结构解析(导出)、树的描述/视图模型
 // 构建(私有方法经实例直调,断言真实输出),以及服务器树的状态映射。
@@ -293,6 +293,21 @@ describe('EntityExplorerProvider root groups', () => {
       'definition_group_entity',
       'definition_group_interface',
       'definition_group_component'
+    ]);
+  });
+
+  // IDE-UX-012: groups start collapsed so the first paint shows all four
+  // headers within any viewport — the compressed multi-view sidebar must not
+  // push Entities/Interfaces/Components below the fold (UX-REVIEW-011's
+  // "missing groups" misread).
+  it('starts every group collapsed (first paint shows all four headers)', () => {
+    const provider = makeExplorer();
+    const groups = provider.getRootGroups(explorerRoot());
+    expect(groups.map(g => g.collapsibleState)).toEqual([
+      TreeItemCollapsibleState.Collapsed,
+      TreeItemCollapsibleState.Collapsed,
+      TreeItemCollapsibleState.Collapsed,
+      TreeItemCollapsibleState.Collapsed
     ]);
   });
 });

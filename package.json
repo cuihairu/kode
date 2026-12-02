@@ -78,6 +78,7 @@
     "onCommand:kbengine.server.stop",
     "onCommand:kbengine.server.restart",
     "onCommand:kbengine.server.showLogs",
+    "onCommand:kbengine.server.adopt",
     "onCommand:kbengine.server.retry",
     "onCommand:kbengine.logs.showViewer",
     "onCommand:kbengine.logs.connect",
@@ -637,6 +638,11 @@
         "command": "kbengine.server.retry",
         "title": "%kbengine.command.server.retry.title%",
         "icon": "$(debug-restart)"
+      },
+      {
+        "command": "kbengine.server.adopt",
+        "title": "%kbengine.command.server.adopt.title%",
+        "icon": "$(plug)"
       },
       {
         "command": "kbengine.logs.showViewer",
@@ -1403,6 +1409,11 @@
         },
         {
           "command": "kbengine.server.start",
+          "when": "view == kbengine.serverControl",
+          "group": "navigation"
+        },
+        {
+          "command": "kbengine.server.adopt",
           "when": "view == kbengine.serverControl",
           "group": "navigation"
         },

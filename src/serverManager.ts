@@ -3,7 +3,12 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { ChildProcess } from 'child_process';
 import { LogHub, RuntimeLogLevel } from './backend/logHub';
-import { ProcessManager, spawnProcess } from './backend/processManager';
+import { ProcessManager, killProcessTree, spawnProcess } from './backend/processManager';
+import {
+  listProcesses,
+  matchComponentProcesses,
+  type ProcessScanRow
+} from './backend/processScan';
 import { joinWorkspacePath, usesPosixPath } from './backend/workspacePath';
 import { hasEngineConfigProbe, resolveDiscoveredConfigRoot, resolveKbeSourceRoot } from './workspaceDiscovery';
 import { makeProbeOne, readTelnetTargetsFromSettings, type TelnetTarget } from './telnetService';
@@ -155,7 +160,17 @@ export interface RunningServer {
   component: ServerComponent;
   /** 实例标识(RUN-001):默认实例为 DEFAULT_TARGET_ID,显式命名的多实例各自持有 */
   targetId: string;
-  process: ChildProcess;
+  /**
+   * The IDE-owned child handle; null for IDE-UX-011 adopted instances (started
+   * by project scripts) — their output stream is not attached, stopping goes
+   * through a pid-based process-tree kill, and every other registry semantic
+   * (duplicate refusal / dependency readiness / tree face) is unchanged.
+   */
+  process: ChildProcess | null;
+  /** IDE-UX-011: discovered and registered by adopt-running-cluster, not launched by the IDE */
+  adopted?: boolean;
+  /** IDE-UX-011: full command line from the adoption scan snapshot (evidence face) */
+  commandLine?: string;
   pid: number;
   status: ServerStatus;
   startTime: Date;
@@ -909,6 +924,21 @@ export class KBEngineServerManager {
 
     this.log(runningServer.component, RuntimeLogLevel.INFO, `正在停止 ${runningServer.component.displayName}...`);
 
+    // IDE-UX-011: adopted (externally started) instances have no IDE-owned
+    // child handle, so the stop goes through a direct process-tree kill by the
+    // discovered pid instead of the process-manager entry that does not exist.
+    if (runningServer.process === null) {
+      const killed = await killProcessTree(runningServer.pid, 'SIGTERM');
+      this.runningServers.delete(runningServer.key);
+      this.log(
+        runningServer.component,
+        RuntimeLogLevel.INFO,
+        `${runningServer.component.displayName}(外部实例 pid ${runningServer.pid}) ${killed ? '已停止' : '停止失败(进程可能已自行退出)'}`
+      );
+      this._onDidChangeStatus.fire();
+      return killed;
+    }
+
     const stopped = await this.processManager.stop(runningServer.key);
     this.log(
       runningServer.component,
@@ -936,6 +966,87 @@ export class KBEngineServerManager {
     return this.startTargetGroup(
       componentsToStart.map(component => ({ component: component.name }))
     );
+  }
+
+  /**
+   * IDE-UX-011: adopt engine components that were started outside the IDE (for
+   * example by a project start script). A process-table scan matches component
+   * executables plus the engine's --gus/--cid argument signature (or a command
+   * line under the configured bin path); each candidate is liveness-checked and
+   * registered as a Running instance. The first match per component takes the
+   * component's default instance key, so the start entry reports
+   * already-running instead of relaunching the same instance; extra matches
+   * become named `ext<pid>` instances. Adopted entries carry no child process
+   * handle — the IDE cannot tap their output streams, and their log face
+   * records the adoption facts instead (tests inject pre-scanned rows).
+   */
+  async adoptExternalServers(options?: { scan?: ProcessScanRow[] }): Promise<{ adopted: RunningServer[] }> {
+    const rows = options?.scan ?? await listProcesses();
+    const binPath = this.getBinPath();
+    const configPath = this.getConfigPath();
+    const launchProfile = this.getActiveProfileLaunchRoots();
+    const scopeId = instanceScopeId(launchProfile?.profileId ?? null, configPath || null);
+    const adopted: RunningServer[] = [];
+
+    for (const component of SERVER_COMPONENTS) {
+      const candidates = matchComponentProcesses(rows, component.executable, { binPath })
+        .filter(row => this.isPidAlive(row.pid));
+      if (candidates.length === 0) {
+        continue;
+      }
+      // An IDE-managed instance of this component in the current scope wins:
+      // adopting over it would shadow a process record the IDE actually owns.
+      const currentScopeKey = buildServerKey(component.name, DEFAULT_TARGET_ID, scopeId);
+      if (this.runningServers.has(currentScopeKey)) {
+        continue;
+      }
+      candidates.forEach((row, index) => {
+        const targetId = index === 0 ? DEFAULT_TARGET_ID : `ext${row.pid}`;
+        const serverKey = buildServerKey(component.name, targetId, scopeId);
+        if (this.runningServers.has(serverKey)) {
+          return;
+        }
+        const runningServer: RunningServer = {
+          component,
+          targetId,
+          process: null,
+          adopted: true,
+          commandLine: row.args,
+          pid: row.pid,
+          status: ServerStatus.Running,
+          startTime: new Date(),
+          logs: [],
+          binPath,
+          configPath,
+          profileId: launchProfile?.profileId ?? null,
+          scopeId,
+          key: serverKey
+        };
+        this.runningServers.set(serverKey, runningServer);
+        adopted.push(runningServer);
+        this.log(component, RuntimeLogLevel.INFO,
+          `接管外部实例: ${component.displayName} pid ${row.pid}（IDE 外启动,输出流未接管;引擎自身日志在资产 logs 目录）`);
+        this.log(component, RuntimeLogLevel.INFO, `  命令行: ${row.args || '(不可得)'}`);
+      });
+    }
+
+    if (adopted.length > 0) {
+      this.log(SERVER_COMPONENTS[0], RuntimeLogLevel.INFO, `接管完成: 共 ${adopted.length} 个实例入册（启动入口对已接管组件报已在运行,不重复拉起）`);
+    } else {
+      this.log(SERVER_COMPONENTS[0], RuntimeLogLevel.INFO, '未发现可接管的外部引擎进程（组件名+引擎参数签名双条件,零误报时零接管）');
+    }
+    this._onDidChangeStatus.fire();
+    return { adopted };
+  }
+
+  /** Liveness gate for adoption candidates: the ps snapshot may be stale */
+  private isPidAlive(pid: number): boolean {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /**
