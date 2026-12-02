@@ -79,6 +79,14 @@ export interface PyreflyDiscoveryDeps {
   envPath?: string;
   /** User home directory (pipx default location ~/.local/bin) */
   homeDir?: string;
+  /**
+   * Windows user profile (process.env.USERPROFILE). HOME is usually unset on
+   * Windows, and pipx's default bin dir hangs off USERPROFILE there — without
+   * this fallback the pipx-installed pyrefly is never discovered on Windows
+   * and the whole infer pipeline reports not-found (2026-12-02 user report:
+   * pyrefly never seemed to run on the Windows machine).
+   */
+  userProfileDir?: string;
 }
 
 const PYREFLY_BINARY = 'pyrefly';
@@ -103,10 +111,23 @@ export function discoverPyrefly(settingPath: unknown, deps: PyreflyDiscoveryDeps
       }
     }
   }
-  if (deps.homeDir) {
-    const candidate = pathApiFor(deps.homeDir).join(deps.homeDir, '.local', 'bin', PYREFLY_BINARY);
-    if (deps.exists(candidate)) {
-      return candidate;
+  // pipx default location under each home directory: HOME covers POSIX,
+  // USERPROFILE covers Windows (where HOME is typically unset). Binary names
+  // follow the same ';'-delimiter heuristic as the PATH scan above, so the
+  // Windows form also tries pyrefly.exe.
+  const homeNames = pathEnv.includes(';')
+    ? [PYREFLY_WINDOWS_BINARY, PYREFLY_BINARY]
+    : [PYREFLY_BINARY];
+  const homeDirs = [deps.homeDir, deps.userProfileDir].filter(
+    (dir, index, all): dir is string =>
+      typeof dir === 'string' && dir !== '' && all.indexOf(dir) === index
+  );
+  for (const dir of homeDirs) {
+    for (const name of homeNames) {
+      const candidate = pathApiFor(dir).join(dir, '.local', 'bin', name);
+      if (deps.exists(candidate)) {
+        return candidate;
+      }
     }
   }
   return null;

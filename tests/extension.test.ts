@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { activate, deactivate } from '../src/extension';
+import { runStubExportChainSteps } from '../src/activate/generators';
 import { patternGlob } from './helpers/findPattern';
 import { isPythonMroJumpEnabled } from '../src/languageProviders';
 import {
@@ -1546,5 +1547,36 @@ describe('extension activate 装配', () => {
       disposeAll(context);
       fakeExtensionList.length = 0;
     }
+  });
+});
+
+describe('stub export chain decoupling (pyrefly ignition, 2026-12-02)', () => {
+  it('a failing python-stub step does not block the project/infer step', async () => {
+    const ran: string[] = [];
+    const errors: string[] = [];
+    await runStubExportChainSteps(
+      [
+        { label: 'jsonc', run: async () => { ran.push('jsonc'); } },
+        { label: 'python', run: async () => { throw new Error('boom'); } },
+        { label: 'project', run: async () => { ran.push('project'); } }
+      ],
+      (label, error) => { errors.push(`${label}:${(error as Error).message}`); }
+    );
+    expect(ran).toEqual(['jsonc', 'project']);
+    expect(errors).toEqual(['python:boom']);
+  });
+
+  it('all steps run in order when nothing throws', async () => {
+    const ran: string[] = [];
+    const errors: string[] = [];
+    await runStubExportChainSteps(
+      [
+        { label: 'a', run: async () => { ran.push('a'); } },
+        { label: 'b', run: async () => { ran.push('b'); } }
+      ],
+      label => { errors.push(label); }
+    );
+    expect(ran).toEqual(['a', 'b']);
+    expect(errors).toEqual([]);
   });
 });

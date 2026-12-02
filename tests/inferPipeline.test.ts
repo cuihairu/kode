@@ -13,6 +13,7 @@ import {
   type InferPipelineDeps
 } from '../src/inferPipeline';
 import {
+  allFileSystemWatchers,
   commandRegistry,
   commands,
   configurationOverrides,
@@ -757,5 +758,44 @@ describe('pyrefly 调用记录(OUTPUT 通道,2026-11-27 用户令)', () => {
     await runInfer(context, deps, options);
     await runInfer(context, deps, options);
     expect(inferLines()).toContain('skipped (unchanged)');
+  });
+});
+
+describe('pyrefly 空转/无源调用记录(2026-12-02 用户令)', () => {
+  const inferLines = (): string => {
+    const channel = windowState.channels.find(entry => entry.name === 'KBEngine Infer');
+    return (channel?.lines ?? []).join('');
+  };
+
+  beforeEach(() => {
+    resetInferLogForTests();
+    windowState.reset();
+    configurationOverrides.set('kbengine', { 'infer.enabled': true });
+  });
+
+  it('无源 scripts 根:skip 行逐根入账,聚合「found no python scripts」收尾', async () => {
+    const { root } = makeTmpWorkspace();
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.pyreflyPath': '/opt/pyrefly' });
+    const deps = makeDeps({ files: new Map() });
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.status).toBe('ran');
+    expect(result.exitCodes).toEqual([]);
+    const text = inferLines();
+    expect(text).toContain('no python sources under');
+    expect(text).toContain('found no python scripts');
+  });
+
+  it('空转:点火前 watcher 事件只记一次 idle 行(为何没跑用户可见)', async () => {
+    const context = makeContext();
+    activateInferPipeline(context);
+    const watcher = allFileSystemWatchers.at(-1)!;
+    watcher.fireChange(Uri.file('/ws/scripts/base/A.py'));
+    await new Promise(resolve => setTimeout(resolve, 1400));
+    watcher.fireChange(Uri.file('/ws/scripts/base/B.py'));
+    await new Promise(resolve => setTimeout(resolve, 1400));
+    const idleLines = inferLines().match(/pyrefly pipeline idle/g) ?? [];
+    expect(idleLines).toHaveLength(1);
+    expect(inferLines()).toContain('watcher events are held');
   });
 });

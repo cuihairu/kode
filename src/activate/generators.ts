@@ -166,23 +166,28 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   context.subscriptions.push(generatedEntitySourceLensProvider);
   const generateProjectStubs = activateInferPipeline(context, async () => { await generatePythonStubs(); });
   void (async () => {
-    // RUST-009 兜底:激活期桩导出链任何未预期失败不再成为未处理 rejection
-    // (链内各步已各自降级,这里是传播面保险);warning 存照,UI 照常可用。
-    try {
-      await syncJsoncAssociation(context, { silent: true });
-      await generatePythonStubs();
-      // 推断管道有自己的总闸(kbengine.infer.enabled,默认开),不随
-      // python.stubExport 关而停摆——旧链只有桩导出成功才点火 pyrefly,
-      // stubExport=false 的工作区激活/保存两条路都静默死(2026-11-27 用户
-      // 报障「调用 pyrefly 看不到调用记录」)。stubExport 开着时仍先于
-      // pyrefly 完成(搜索路径就绪);关着时 search-path 缺目录本就被跳过。
-      await generateProjectStubs();
-    } catch (error) {
-      console.error('[kbengine] stub export chain failed:', error);
-      void Promise.resolve(
-        vscode.window.showWarningMessage(`KBEngine 桩导出链失败: ${(error as Error).message}`)
-      ).catch(() => undefined);
-    }
+    await runStubExportChainSteps(
+      [
+        { label: 'JSONC 关联', run: async () => { await syncJsoncAssociation(context, { silent: true }); } },
+        { label: 'Python 桩导出', run: async () => { await generatePythonStubs(); } },
+        // The infer pipeline ignition (generateProjectStubs) must fire even
+        // when an earlier step throws: it has its own master switch
+        // (kbengine.infer.enabled, default on) and used to be swallowed by the
+        // old single try-chain whenever generatePythonStubs threw, leaving
+        // projectReady=false so the watcher path idled forever with zero
+        // pyrefly calls (2026-12-02 user report). Ordering still holds on the
+        // happy path: python stubs complete before pyrefly (search paths
+        // ready); with stubExport=false the missing search-path dirs are
+        // already skipped downstream.
+        { label: '项目桩/推断点火', run: async () => { await generateProjectStubs(); } }
+      ],
+      (label, error) => {
+        console.error(`[kbengine] stub export step failed (${label}):`, error);
+        void Promise.resolve(
+          vscode.window.showWarningMessage(`KBEngine ${label}失败: ${(error as Error).message}`)
+        ).catch(() => undefined);
+      }
+    );
   })();
   // 批143(用户单 kode-debug-json.md):`.kbengine/debug.json` 缺失即生成带注释
   // 的骨架,并按脚本扫描填 quickActions。放在首装扫描之前——骨架里已经有动作
@@ -425,4 +430,22 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   );
   context.subscriptions.push(clientSdkGenerateCommand);
   return { codeGenerator };
+}
+
+/**
+ * Activation stub-export chain runner: steps run sequentially, a failing step
+ * degrades alone (onError) and later steps still fire — the infer pipeline
+ * ignition must never depend on the python stub export succeeding.
+ */
+export async function runStubExportChainSteps(
+  steps: ReadonlyArray<{ label: string; run: () => Promise<void> }>,
+  onError: (label: string, error: unknown) => void
+): Promise<void> {
+  for (const step of steps) {
+    try {
+      await step.run();
+    } catch (error) {
+      onError(step.label, error);
+    }
+  }
 }

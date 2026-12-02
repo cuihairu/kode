@@ -352,7 +352,12 @@ export async function runInfer(
   }
   const pyreflyPath = discoverPyrefly(
     vscode.workspace.getConfiguration('kbengine').get<string>(INFER_PYREFLY_PATH_KEY),
-    { exists: deps.exists, envPath: process.env.PATH, homeDir: process.env.HOME }
+    {
+      exists: deps.exists,
+      envPath: process.env.PATH,
+      homeDir: process.env.HOME,
+      userProfileDir: process.env.USERPROFILE
+    }
   );
   if (pyreflyPath === null) {
     logInferLine(l10nText('pyrefly binary not found: run pipx install pyrefly or set kbengine.infer.pyreflyPath'));
@@ -384,7 +389,13 @@ export async function runInfer(
         ? await deps.listInferenceFiles(scriptsRoot, /\.(?:py|pyi|def|xml|toml)$/)
         : listSourceFiles(scriptsRoot, deps).files.map(file => [paths.join(scriptsRoot, file), 0, 0] as const);
       const sources = sourceTree.map(([file]) => file).filter(file => file.endsWith('.py'));
-      if (sources.length === 0) { continue; }
+      if (sources.length === 0) {
+        // Honest idle line: a scripts root with no python sources is skipped
+        // visibly, not silently (every pyrefly decision must show up in the
+        // KBEngine Infer channel).
+        logInferLine(l10nText('no python sources under {root}; skipped', { root: scriptsRoot }));
+        continue;
+      }
       const cacheKey = `infer.generated.v1:${scriptsRoot}`;
       let fingerprint: string | undefined;
       if (cache && deps.listInferenceFiles) {
@@ -594,8 +605,20 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     applyManagedDirExclusions(context, fileSystemInferDeps, { userRequested: true })
   );
   context.subscriptions.push(syncExclusionsCommand);
+  // One-shot idle notice: watcher events arriving before the project face is
+  // ready used to be dropped without any trace (the old coupled activation
+  // chain left projectReady=false forever when python stub export threw) —
+  // say so once instead of idling silently.
+  let readyNoticeLogged = false;
   const refresh = createCopySyncScheduler(async () => {
-    if (projectReady && generatedInferencesEnabled()) {
+    if (!projectReady) {
+      if (!readyNoticeLogged) {
+        readyNoticeLogged = true;
+        logInferLine(l10nText('pyrefly pipeline idle: project stubs not ready yet; watcher events are held'));
+      }
+      return;
+    }
+    if (generatedInferencesEnabled()) {
       await generate(true);
     }
   }, 1200);

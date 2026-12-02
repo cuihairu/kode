@@ -55,6 +55,33 @@ describe('pyreflyInfer', () => {
       const deps = { exists: (p: string) => p === '/home/u/.local/bin/pyrefly', envPath: '/usr/bin', homeDir: '/home/u' };
       expect(discoverPyrefly('', deps)).toBe('/home/u/.local/bin/pyrefly');
     });
+    it('falls back to USERPROFILE pipx location when HOME is unset (Windows)', () => {
+      // Host-agnostic assertion: pathApiFor joins by input style, so match the
+      // normalized tail instead of pinning a separator flavor.
+      const deps = {
+        exists: (p: string) => p.replace(/\\/g, '/').endsWith('C:/Users/u/.local/bin/pyrefly.exe'),
+        envPath: 'C:\\bin;C:\\Windows',
+        userProfileDir: 'C:\\Users\\u'
+      };
+      expect(discoverPyrefly('', deps)).not.toBeNull();
+    });
+    it('tries both binary names under the Windows home fallback', () => {
+      const deps = {
+        exists: (p: string) => p.replace(/\\/g, '/').endsWith('C:/Users/u/.local/bin/pyrefly'),
+        envPath: 'C:\\bin;C:\\Windows',
+        userProfileDir: 'C:\\Users\\u'
+      };
+      expect(discoverPyrefly('', deps)).not.toBeNull();
+    });
+    it('HOME keeps precedence over USERPROFILE in the pipx fallback', () => {
+      const deps = {
+        exists: (p: string) => p === '/home/u/.local/bin/pyrefly' || p === 'C:\\Users\\u\\.local\\bin\\pyrefly',
+        envPath: '/usr/bin',
+        homeDir: '/home/u',
+        userProfileDir: 'C:\\Users\\u'
+      };
+      expect(discoverPyrefly('', deps)).toBe('/home/u/.local/bin/pyrefly');
+    });
     it('returns null when not found anywhere', () => {
       expect(discoverPyrefly('', { exists: noExists, envPath: '/usr/bin', homeDir: '/home/u' })).toBeNull();
     });
