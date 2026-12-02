@@ -483,7 +483,8 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
     // DEMO-GAME-038 added the ContainerKeeper interface face and the
     // containerBar persistent property after arenaWins.
     // DEMO-GAME-040 added the ActivityGoer interface face.
-    expect(record.properties.map(p => p.name)).toEqual(['name', 'arenaState', 'arenaWins', 'containerBar']);
+    // DEMO-GAME-070 added the regTime persistent BASE_AND_CLIENT property.
+    expect(record.properties.map(p => p.name)).toEqual(['name', 'arenaState', 'arenaWins', 'containerBar', 'regTime']);
     expect(record.interfaces).toEqual([
       'ROLE', 'Cultivation', 'Combat', 'Equip', 'Ride', 'Fashion', 'Social',
       'PetKeeper', 'TalismanUser', 'SectMember', 'QuestTaker', 'NpcTalker',
