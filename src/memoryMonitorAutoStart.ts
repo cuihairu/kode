@@ -1,6 +1,7 @@
 /**
- * Memory monitor auto-start (MEMMON-AUTO-001, user ask 2026-12-02: "telnet
- * 能使用的时候自动开内存监控 也做成配置"): when a Telnet probe reports a
+ * Memory monitor auto-start (MEMMON-AUTO-001, user ask 2026-12-02: start
+ * memory monitoring automatically whenever the Telnet probe can reach the
+ * engine, as a config option): when a Telnet probe reports a
  * live engine component, start memory monitoring without the user having
  * to open anything first. Three modes via kbengine.memoryMonitor.autoStart:
  *
