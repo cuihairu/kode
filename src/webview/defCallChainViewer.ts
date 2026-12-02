@@ -85,12 +85,17 @@ function mountRenderedGraph(pane: HTMLElement, svg: string): void {
   if (root.querySelector('parsererror') || !(root instanceof SVGElement)) {
     throw new Error('mermaid produced an invalid svg document');
   }
-  for (const node of root.querySelectorAll('script, iframe, foreignObject, object, embed')) {
+  for (const node of root.querySelectorAll(
+    'script, iframe, foreignObject, object, embed, use, animate, animateTransform, set, audio, video, handler, a'
+  )) {
     node.remove();
   }
   for (const node of root.querySelectorAll('*')) {
     for (const attr of Array.from(node.attributes)) {
-      if (attr.name.toLowerCase().startsWith('on')) {
+      const name = attr.name.toLowerCase();
+      // Event handlers, plus URL-bearing attributes that could smuggle
+      // javascript:/data: targets past the element strip above.
+      if (name.startsWith('on') || name === 'href' || name === 'xlink:href' || name === 'src') {
         node.removeAttribute(attr.name);
       }
     }

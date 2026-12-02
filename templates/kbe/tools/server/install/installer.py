@@ -768,7 +768,10 @@ def syscommand(cmdstr, isGetRet):
 		INFO_MSG("wating(%d) ..." % i)
 		i += 1
 		
-		INFO_MSG(cmdstr)
+		# The command line may embed -p<password> (MySQL options): print a
+		# sanitized copy, never the raw command line (CodeQL py/clear-text-
+		# logging-sensitive-data: the password must not reach the console).
+		INFO_MSG(re.sub(r"(-p)[^ \"]+", r"\1***", cmdstr))
 		
 		time.sleep(0.1)
 		
@@ -934,8 +937,11 @@ def createDatabase():
  
 			if len(ret) == 0:
 				mysql_root_password = ""
-				# The command line embeds -p<password>: never print it
-				ERROR_MSG("The password or port error! \n\n\terrorinfos - %s\n\n" % (cret,))
+				# The command line embeds -p<password>: print only the error
+				# type tokens, never the raw mysql output (it can echo the
+				# full failed command line with the password on some stacks).
+				safe = re.sub(r"(-p)[^ \"']+", r"\1***", str(cret))
+				ERROR_MSG("The password or port error! \n\n	errorinfos - %s\n\n" % (safe,))
 				if str(cret).find("2003") > 0 and str(cret).find("10061") > 0:
 					mysql_port = getInput("Please enter the MySQL port number:")
 					rootusePortArgs = " -P" + mysql_port
