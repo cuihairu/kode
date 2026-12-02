@@ -244,8 +244,8 @@ export interface GroupTargetRequest {
   readinessProbe?: (() => Promise<boolean>) | null;
 }
 
-/** 组启动单目标结局(already-running=目标已在册,不重启如实上报) */
-export type TargetOutcomeKind = 'started' | 'already-running' | 'dependency-failed' | 'dependency-timeout' | 'spawn-failed' | 'not-found';
+/** 组启动单目标结局(already-running=目标已在册,不重启如实上报;probe-*=IDE-UX-005 超时实例重探测) */
+export type TargetOutcomeKind = 'started' | 'already-running' | 'probe-ready' | 'probe-still-starting' | 'dependency-failed' | 'dependency-timeout' | 'spawn-failed' | 'not-found';
 
 export interface TargetOutcome {
   key: string;
@@ -934,8 +934,17 @@ export class KBEngineServerManager {
     for (const key of order.order) {
       const target = byKey.get(key) as typeof resolved[number];
       // 在册目标不重启(RUN-008 单目标重试口径):如实报 already-running,
-      // 已就绪实例的进程记录与 pid 保持不变
+      // healthy registered instances keep their process record and pid.
+      // Exception (IDE-UX-005): a registered-but-timed-out live instance
+      // re-probes instead of falling back to a meaningless already-running.
       if (this.runningServers.has(key)) {
+        const entry = this.runningServers.get(key);
+        if (entry && entry.status === ServerStatus.Starting && entry.readinessGivenUp === 'timeout') {
+          outcomes.push(await this.reprobeRegisteredTarget(
+            key, target.componentName, target.targetId, target.readinessProbe
+          ));
+          continue;
+        }
         outcomes.push({ key, component: target.componentName, targetId: target.targetId, outcome: 'already-running' });
         continue;
       }
@@ -967,13 +976,51 @@ export class KBEngineServerManager {
   }
 
   /**
+   * IDE-UX-005: re-probe a registered instance whose readiness wait timed out
+   * while the process is still alive (no restart — the timeout-side supplement
+   * to RUN-008). Probe passes: status flips to Running and the timeout mark is
+   * cleared (outcome probe-ready). Probe fails: honest probe-still-starting
+   * (process alive, stays Starting), recorded into the failed table for
+   * another retry. User-visible outcome reporting belongs to the command
+   * layer; this method only writes the component log.
+   */
+  private async reprobeRegisteredTarget(
+    key: string,
+    componentName: string,
+    targetId: string,
+    requestProbe?: (() => Promise<boolean>) | null
+  ): Promise<TargetOutcome> {
+    const component = SERVER_COMPONENTS.find(item => item.name === componentName) as ServerComponent;
+    const base = { key, component: componentName, targetId };
+    const probe = requestProbe ?? createComponentReadinessProbe(componentName);
+    if (!probe) {
+      this.log(component, RuntimeLogLevel.WARNING,
+        `${component.displayName} 重新探测无可用探针(telnet 目标未配置),保持 Starting`);
+      return { ...base, outcome: 'probe-still-starting' };
+    }
+    const ready = await probe();
+    const entry = this.runningServers.get(key);
+    if (ready && entry) {
+      entry.status = ServerStatus.Running;
+      entry.readinessGivenUp = undefined;
+      this._onDidChangeStatus.fire();
+      this.log(component, RuntimeLogLevel.INFO, `${component.displayName} 重新探测通过,标记 Running`);
+      return { ...base, outcome: 'probe-ready' };
+    }
+    this.log(component, RuntimeLogLevel.WARNING,
+      `${component.displayName} 重新探测仍未就绪(进程存活,探针未通过),保持 Starting`);
+    return { ...base, outcome: 'probe-still-starting' };
+  }
+
+  /**
    * AUD-038(R2-F14):登记一组组启动结局到失败表——失败结局(spawn-failed/
-   * dependency-failed/dependency-timeout/not-found)保留供命令层选择重试,
-   * 目标转为 started/already-running 时清除(不再是失败目标)。
+   * dependency-failed/dependency-timeout/not-found/probe-still-starting)保留
+   * 供命令层选择重试,目标转为 started/already-running/probe-ready 时清除
+   * (不再是失败目标)。
    */
   private recordOutcomes(outcomes: readonly TargetOutcome[]): void {
     for (const outcome of outcomes) {
-      if (outcome.outcome === 'started' || outcome.outcome === 'already-running') {
+      if (outcome.outcome === 'started' || outcome.outcome === 'already-running' || outcome.outcome === 'probe-ready') {
         this.failedTargets.delete(outcome.key);
       } else {
         this.failedTargets.set(outcome.key, outcome);

@@ -3391,8 +3391,8 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 - [x] IDE-UX-001 [P0] 开始页分开呈现编辑和运行就绪。验收：仅有有效 entity_defs 的资产目录能浏览实体，运行入口显示尚缺的第一项启动条件。（`deriveRunReadiness` 二进制→配置取第一缺项；ready 态运行面就绪=`kbengine.server.start`、不就绪=缺项具名+修复入口；`tests/startEntry.test.ts` 运行就绪分面 5 例+`tests/extension.test.ts` 26 例绿）
 - [x] IDE-UX-002 [P0] 缺少引擎可执行文件时提供修复入口。验收：从阻塞项打开正确项目的引擎路径设置，修正后在原入口复验。（修复行 `workbench.action.openSettings` 带参 `kbengine.binPath`/`kbengine.configPath`；控制器订阅 `onDidChangeConfiguration` 过滤两键→树刷新，渲染时现取就绪面同位复验，测试钉住 binPath 命中 +1 刷新、无关键不变）
 - [x] IDE-UX-003 [P0] 状态栏按实际就绪状态计数。验收：探针还未通过的组件不计入 Running。（`countReadyRunning` 只数 `ServerStatus.Running`；Starting×2=0/混合=2/空=0 三例；`tests/extension.test.ts` 状态栏轮询 4 处仍绿）
-- [ ] IDE-UX-004 [P0] 服务器树展示就绪超时。验收：仍存活的超时实例从 Starting 转为可见的超时状态，详情指向本次启动日志。
-- [ ] IDE-UX-005 [P0] 修正超时实例的重试结局。验收：对已登记但超时的组件重试能重探测，结局明确区分仍未就绪与健康实例。
+- [x] IDE-UX-004 [P0] 服务器树展示就绪超时。验收：仍存活的超时实例从 Starting 转为可见的超时状态，详情指向本次启动日志。（ServerTreeItem 增 readinessGivenUp 面：Starting+timeout=描述「就绪检查已超时」+警告色时钟图标+tooltip 超时说明+整行点击 `kbengine.server.showLogs` 打开本次启动日志；测试钉住 description/icon color/command args/tooltip 四锚）
+- [x] IDE-UX-005 [P0] 修正超时实例的重试结局。验收：对已登记但超时的组件重试能重探测，结局明确区分仍未就绪与健康实例。（`reprobeRegisteredTarget`：在册+Starting+timeout 重探测不重启；通过→翻 Running 清超时标记=`probe-ready`；未通过→保持 Starting=`probe-still-starting` 入失败表；无探针=如实 probe-still-starting+日志；RUN-008 健康在册实例仍 already-running 不重启；命令层 describe/report 两案例区分健康/仍未就绪；serverManagerProcesses 5 例真进程+extension 26 例绿）
 - [ ] IDE-UX-006 [P0] 提供可登录的本地开发服启动目标。验收：配置好依赖的 Demo 由 IDE 启动后，实际客户端或 Bots 可以登录。
 - [ ] IDE-UX-007 [P0] 将项目根和启动 Profile 固定进运行实例键。验收：A/B 项目使用同名组件时，切换活动项目仍能区分已启动的 A 与 B 的候选启动目标。
 - [ ] IDE-UX-008 [P0] 调试入口展示并使用选定实例身份。验收：两个同名 Base 或 Cell 实例并存时，选择其中一个只在选定 PID 的内嵌 Python 上命中断点。

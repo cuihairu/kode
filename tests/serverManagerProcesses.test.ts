@@ -3,6 +3,7 @@ import * as path from 'path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   KBEngineServerManager,
+  SERVER_COMPONENTS,
   ServerStatus,
   type ServerComponent
 } from '../src/serverManager';
@@ -489,5 +490,109 @@ describe('KBEngineServerManager batch orchestration', () => {
         return true;
       }
     });
+  }, 8000);
+});
+
+// IDE-UX-004/005: timeout-state instance — tree face (visible timeout state +
+// launch-log entry point) and retry outcome (re-probe; probe-ready vs
+// probe-still-starting; RUN-008 no-restart contract unchanged for healthy
+// registered instances). Real processes via FakeComponentBin; the probe is
+// injected so the readiness outcome is deterministic. retryTarget resolves
+// components by name from SERVER_COMPONENTS, so these tests drive the real
+// 'machine' entry (dependsOn: [] keeps the single-target group trivial).
+describe('readiness timeout tree face and re-probe retry (IDE-UX-004/005)', () => {
+  const machineComponent = (): ServerComponent =>
+    SERVER_COMPONENTS.find(component => component.name === 'machine') as ServerComponent;
+
+  const startTimedOut = async (
+    manager: KBEngineServerManager,
+    probe: () => Promise<boolean>
+  ): Promise<void> => {
+    writeScript('machine', { kind: 'run' });
+    expect(await manager.startComponent(machineComponent(), {
+      readinessProbe: probe,
+      readinessTimeoutMs: 30
+    })).toBe(true);
+    await until(() => manager.getRunningServers().get('machine')?.readinessGivenUp === 'timeout');
+  };
+
+  it('re-probes a registered timed-out instance and flips it to Running on pass', async () => {
+    const manager = makeManager();
+    await startTimedOut(manager, () => Promise.resolve(false));
+    expect(manager.getRunningServers().get('machine')?.status).toBe(ServerStatus.Starting);
+
+    const outcome = await manager.retryTarget({
+      component: 'machine',
+      readinessProbe: () => Promise.resolve(true)
+    });
+
+    expect(outcome.outcome).toBe('probe-ready');
+    const entry = manager.getRunningServers().get('machine');
+    expect(entry?.status).toBe(ServerStatus.Running);
+    expect(entry?.readinessGivenUp).toBeUndefined();
+    expect(manager.getFailedTargetsForRetry().map(item => item.outcome))
+      .not.toContain('probe-ready');
+  }, 8000);
+
+  it('reports probe-still-starting and keeps the instance registered when the probe still fails', async () => {
+    const manager = makeManager();
+    await startTimedOut(manager, () => Promise.resolve(false));
+
+    const outcome = await manager.retryTarget({
+      component: 'machine',
+      readinessProbe: () => Promise.resolve(false)
+    });
+
+    expect(outcome.outcome).toBe('probe-still-starting');
+    const entry = manager.getRunningServers().get('machine');
+    expect(entry?.status).toBe(ServerStatus.Starting);
+    expect(entry?.readinessGivenUp).toBe('timeout');
+    expect(manager.getFailedTargetsForRetry().map(item => item.outcome))
+      .toContain('probe-still-starting');
+  }, 8000);
+
+  it('falls back to probe-still-starting when no probe is available on retry', async () => {
+    const manager = makeManager();
+    await startTimedOut(manager, () => Promise.resolve(false));
+
+    const outcome = await manager.retryTarget({ component: 'machine' });
+
+    expect(outcome.outcome).toBe('probe-still-starting');
+    expect(manager.getRunningServers().get('machine')?.status).toBe(ServerStatus.Starting);
+    expect(channelText('Machine')).toContain('重新探测无可用探针');
+  }, 8000);
+
+  it('keeps the RUN-008 no-restart refusal for healthy registered instances', async () => {
+    writeScript('machine', { kind: 'run' });
+    const manager = makeManager();
+    expect(await manager.startComponent(machineComponent(), {
+      readinessProbe: () => Promise.resolve(true)
+    })).toBe(true);
+
+    const outcome = await manager.retryTarget({
+      component: 'machine',
+      readinessProbe: () => Promise.resolve(true)
+    });
+
+    expect(outcome.outcome).toBe('already-running');
+    expect(manager.getRunningServers().get('machine')?.status).toBe(ServerStatus.Running);
+  }, 8000);
+
+  it('shows the timed-out state in the server tree with the launch-log entry point', async () => {
+    const manager = makeManager();
+    await startTimedOut(manager, () => Promise.resolve(false));
+
+    const { ServerControlProvider } = await import('../src/explorerProviders');
+    const provider = new ServerControlProvider(manager);
+    const children = await provider.getChildren();
+    const item = children.find(child => child.label === 'Machine');
+    expect(item, 'timed-out tree item exists').toBeTruthy();
+    expect(item?.description).toBe('Ready check timed out');
+    const icon = item?.iconPath as { id: string; color?: { id: string } };
+    expect(icon.id).toBe('clock');
+    expect(icon.color?.id).toBe('editorWarning.foreground');
+    expect(item?.command?.command).toBe('kbengine.server.showLogs');
+    expect(item?.command?.arguments?.[0]?.name).toBe('machine');
+    expect(String(item?.tooltip)).toContain("Click to open the logs of this launch");
   }, 8000);
 });

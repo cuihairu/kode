@@ -1019,7 +1019,8 @@ class ServerTreeItem extends vscode.TreeItem {
   constructor(
     public readonly component: any,
     public readonly status: ServerStatus,
-    public readonly pid?: number
+    public readonly pid?: number,
+    private readonly readinessGivenUp?: 'timeout' | 'cancelled'
   ) {
     super(component.displayName, vscode.TreeItemCollapsibleState.None);
 
@@ -1029,7 +1030,11 @@ class ServerTreeItem extends vscode.TreeItem {
     if (status === ServerStatus.Running) {
       this.description = `PID: ${pid}`;
     } else if (status === ServerStatus.Starting) {
-      this.description = l10nText('Starting...');
+      // IDE-UX-004: a timed-out but still-alive instance is visibly distinct
+      // from plain Starting (warning-tinted clock, named state, log entry)
+      this.description = readinessGivenUp === 'timeout'
+        ? l10nText('Ready check timed out')
+        : l10nText('Starting...');
     } else if (status === ServerStatus.Stopping) {
       this.description = l10nText('Stopping...');
     } else if (status === ServerStatus.Error) {
@@ -1037,6 +1042,17 @@ class ServerTreeItem extends vscode.TreeItem {
     }
 
     this.tooltip = `${component.displayName}\n${component.description}\n${l10nText('Status: {state}', { state: status })}`;
+
+    if (status === ServerStatus.Starting && readinessGivenUp === 'timeout') {
+      this.iconPath = new vscode.ThemeIcon('clock', new vscode.ThemeColor('editorWarning.foreground'));
+      this.tooltip = `${this.tooltip}\n${l10nText('Ready check timed out: the process is alive and stays in Starting (not marked Running). Click to open the logs of this launch.')}`;
+      // Clicking the row opens this launch's log face (same command as the inline $(output) button)
+      this.command = {
+        command: 'kbengine.server.showLogs',
+        title: l10nText('Show logs'),
+        arguments: [component]
+      };
+    }
   }
 }
 
@@ -1069,7 +1085,7 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
       const status = runningServer?.status || ServerStatus.Stopped;
       const pid = runningServer?.pid;
 
-      return new ServerTreeItem(component, status, pid);
+      return new ServerTreeItem(component, status, pid, runningServer?.readinessGivenUp);
     });
   }
 }

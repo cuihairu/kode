@@ -930,6 +930,8 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
     switch (outcome.outcome) {
       case 'started': return '已启动';
       case 'already-running': return '已在运行,未重启';
+      case 'probe-ready': return '重试探测通过(已就绪)';
+      case 'probe-still-starting': return '重试探测仍未就绪(进程存活)';
       case 'spawn-failed': return '启动失败(进程未启动)';
       case 'dependency-failed': return `依赖未就绪: ${outcome.dependency}`;
       case 'dependency-timeout': return `依赖等待超时: ${outcome.dependency}`;
@@ -947,6 +949,12 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
         break;
       case 'already-running':
         vscode.window.showInformationMessage(`${label} 已在运行,未重启`);
+        break;
+      case 'probe-ready':
+        vscode.window.showInformationMessage(`${label} 重新探测通过,已标记 Running`);
+        break;
+      case 'probe-still-starting':
+        vscode.window.showWarningMessage(`${label} 重新探测仍未就绪(进程存活,保持 Starting)`);
         break;
       case 'spawn-failed':
         vscode.window.showErrorMessage(`${label} 启动失败`);
