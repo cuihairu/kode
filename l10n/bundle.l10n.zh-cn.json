@@ -915,5 +915,7 @@
   "Copied the external client config: {command}": "已复制外部接入配置:{command}",
   "Kode Core (LSP) actions": "Kode Core (LSP) 操作",
   "Kode MCP actions": "Kode MCP 操作",
-  "No reachable telnet target: all component ports are closed": "没有可达的 telnet 目标:组件端口全部关闭"
+  "No reachable telnet target: all component ports are closed": "没有可达的 telnet 目标:组件端口全部关闭",
+  "no python sources under {root}; skipped": "{root} 下没有 python 源文件,已跳过",
+  "pyrefly pipeline idle: project stubs not ready yet; watcher events are held": "pyrefly 管道空转:项目桩尚未就绪,watcher 事件暂被持留"
 }
