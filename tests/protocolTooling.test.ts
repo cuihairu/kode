@@ -289,10 +289,14 @@ describe('PA-007:defaultRunBinary 收敛口径', () => {
   });
 
   it('passes through a real binary exit code and stdout', async () => {
-    const outcome = await defaultRunBinary(process.execPath, ['-e', "console.log('hello-pa007')"]);
+    // `--version` instead of `-e`: on Windows runners a cold `node -e` can
+    // take >5s under Defender scanning (flake on nightly 2026-12-02), while
+    // `--version` skips script compilation entirely. It still exercises the
+    // real spawn path (exit code 0 + stdout passthrough).
+    const outcome = await defaultRunBinary(process.execPath, ['--version']);
     expect(outcome.code).toBe(0);
-    expect(outcome.stdout.trim()).toBe('hello-pa007');
-  });
+    expect(outcome.stdout.trim().startsWith('v')).toBe(true);
+  }, 15000);
 });
 
 // ---------------------------------------------- schema section (PA-007-4)
