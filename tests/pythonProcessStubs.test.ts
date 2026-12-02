@@ -118,6 +118,45 @@ describe('process Python configuration', () => {
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 
+  it('appends the asset root to extraPaths and keeps user entries verbatim', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-assets-'));
+    try {
+      fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
+      const config = path.join(root, 'pyrightconfig.json');
+      fs.writeFileSync(config,
+        '{"extraPaths": ["my/custom/libs", "${workspaceFolder}/scripts"], "stubPath": "user-stubs"}\n');
+      const context = makeContext();
+      const sync = () => syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')],
+        path.join(root, '.kbengine/stubs'), [], undefined, undefined, path.join(root, 'assets'));
+      await sync();
+      const first = fs.readFileSync(config, 'utf8');
+      // User entries stay verbatim and first; the asset root joins the
+      // managed tail and the scripts root is not appended a second time.
+      expect(parse(first).extraPaths).toEqual([
+        'my/custom/libs', '${workspaceFolder}/scripts',
+        '.kbengine/stubs/shared', '.kbengine/stubs', 'assets'
+      ]);
+      // The asset-root merge must not disturb stubPath or the managed role
+      // environment, and the user-owned stubPath stays untouched.
+      expect(parse(first).stubPath).toBe('user-stubs');
+      expect(parse(first).executionEnvironments[0].root).toBe('scripts/base');
+      await sync();
+      expect(fs.readFileSync(config, 'utf8')).toBe(first);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('drops the asset root when it is the workspace root itself', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-assets-wsroot-'));
+    try {
+      const config = path.join(root, 'pyrightconfig.json');
+      fs.writeFileSync(config, '{}\n');
+      await syncProcessPythonConfiguration(makeContext(), root, [], path.join(root, 'stubs'), [],
+        undefined, undefined, root);
+      expect(parse(fs.readFileSync(config, 'utf8')).extraPaths).toEqual(['stubs/shared', 'stubs']);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
   it('preserves user stub paths and refuses a global KBEngine package that would mask every role', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-custom-path-'));
     try {

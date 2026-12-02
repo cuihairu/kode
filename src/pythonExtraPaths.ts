@@ -40,6 +40,7 @@ import { processStubRoot } from './backend/pythonProcess';
 import { syncProcessPythonConfiguration, processConfigFs, type ProcessConfigDeps } from './pythonProcessConfig';
 import { detectKbEngineWorkspace } from './workspaceGate';
 import { typeStubArtifactExists } from './pythonTypeStubs';
+import { resolveAssetsRootForWorkspace } from './scanRoots';
 import {
   enforceRoleIsolation,
   findCrossRoleModuleCollisions,
@@ -427,7 +428,8 @@ export async function syncPythonExtraPaths(
     }
     if (processMode) {
       await syncProcessPythonConfiguration(context, workspaceRoot,
-        pythonScriptRootCandidates(workspaceRoot, deps), stubRoot, plan.userPaths, configDeps, userStubPath);
+        pythonScriptRootCandidates(workspaceRoot, deps), stubRoot, plan.userPaths, configDeps, userStubPath,
+        resolveAssetsRootForWorkspace(workspaceRoot));
     }
   }
   if (written.length > 0 && !options.silent) {

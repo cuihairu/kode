@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import {
   PYTHON_DIAG_SEVERITY_OVERRIDES_SETTING,
@@ -314,6 +317,31 @@ describe('syncPythonExtraPaths(装配层)', () => {
     expect(messages.info[0]).toContain('已关闭');
     expect(workspaceState.workspaceConfigurationUpdates).toHaveLength(0);
     stubWorkspace.workspaceFolders = [];
+  });
+
+  it('assetsRoot 目录随装配链落进 pyrightconfig.json extraPaths(PYRIGHT-ASSETS-001)', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-extra-assets-'));
+    try {
+      fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
+      // 进程模式闸:base 角色桩包在盘才写 pyrightconfig.json
+      fs.mkdirSync(path.join(root, '.kbengine/stubs/base/KBEngine'), { recursive: true });
+      fs.writeFileSync(path.join(root, '.kbengine/stubs/base/KBEngine/__init__.pyi'), '# role stub');
+      stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+      configurationOverrides.set('kbengine', { assetsRoot: path.join(root, 'assets') });
+
+      await syncPythonExtraPaths(makeContext());
+
+      const config = JSON.parse(
+        fs.readFileSync(path.join(root, 'pyrightconfig.json'), 'utf8')
+      ) as { extraPaths?: string[] };
+      expect(config.extraPaths).toContain('assets');
+      expect(config.extraPaths).toContain('scripts');
+    } finally {
+      configurationOverrides.delete('kbengine');
+      stubWorkspace.workspaceFolders = [];
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('未打开工作区时如实说明', async () => {
@@ -825,7 +853,13 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     };
     expect(config.typeCheckingMode).toBe('basic');
     expect(config.stubPath).toBe('my-stubs');
-    expect(config.extraPaths).toEqual(['/opt/libs']);
+    // 用户项原样保留在最前,管理段追加在后不覆盖(PYRIGHT-ASSETS-001);
+    // 资产根不在本例装配面(/ws 非真目录,解析链如实落空,不落假条目)
+    expect(config.extraPaths[0]).toBe('/opt/libs');
+    expect(config.extraPaths).toContain('.kbengine/stubs/shared');
+    expect(config.extraPaths).toContain('scripts');
+    expect(config.extraPaths).toContain('.kbengine/stubs');
+    expect(config.extraPaths).not.toContain('assets');
     expect(config.executionEnvironments.find(env => env.root === 'scripts/common'))
       .toEqual({ root: 'scripts/common', extraPaths: ['my-stuff'] });
     // 管理段照常并入:进程桩环境与用户环境共存

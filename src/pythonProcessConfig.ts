@@ -79,7 +79,8 @@ export async function syncProcessPythonConfiguration(
   stubRoot: string,
   userExtraPaths: readonly string[],
   deps: ProcessConfigDeps = processConfigFs,
-  configuredStubPath?: string
+  configuredStubPath?: string,
+  assetsRoot?: string
 ): Promise<void> {
   const target = path.join(workspaceRoot, 'pyrightconfig.json');
   const key = `kbengine.python.processConfig:${workspaceRoot}`;
@@ -125,10 +126,33 @@ export async function syncProcessPythonConfiguration(
     }
     const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
     const user = old.filter(env => !previous?.environments.some(managed => same(env, managed)));
-    const configPaths = Array.isArray(config.extraPaths) && !same(config.extraPaths, previous?.extraPaths)
-      ? config.extraPaths.filter((p): p is string => typeof p === 'string') : [];
+    // Managed global extraPaths: stub roots, the discovered script roots and
+    // the user's settings paths, closed with the asset root
+    // (kbengine.assetsRoot) — entity scripts import asset-side modules, so
+    // the asset tree must resolve globally too. A root equal to the
+    // workspace itself normalizes to '.' and is dropped.
+    const normalize = (values: readonly unknown[]): string[] => values
+      .filter((p): p is string => typeof p === 'string')
+      .map(p => p.replace('${workspaceFolder}', workspaceRoot))
+      .map(p => path.isAbsolute(p) ? portable(workspaceRoot, p) : p)
+      .filter(p => p !== '.');
+    const managedExtraPaths = [...new Set(normalize([
+      path.join(stubRoot, 'shared'), ...scriptsRoots, stubRoot, ...userExtraPaths,
+      ...(assetsRoot ? [assetsRoot] : [])
+    ]))];
+    const managedKeys = new Set(managedExtraPaths);
+    // Only entries the user added on top of the managed set flow into the
+    // per-role environments (per-environment extraPaths replace the global
+    // list, so user-owned entries must stay visible inside each role);
+    // roots we manage ourselves would break role isolation if replicated.
+    const userOwnedExtraPaths = Array.isArray(config.extraPaths) && !same(config.extraPaths, previous?.extraPaths);
+    const rawExtraPaths = Array.isArray(config.extraPaths) ? config.extraPaths : [];
+    const configPaths = userOwnedExtraPaths
+      ? rawExtraPaths.filter((p): p is string =>
+        typeof p === 'string' && !managedKeys.has(normalize([p])[0]))
+      : [];
     const desired = buildProcessEnvironments(workspaceRoot, scriptsRoots, stubRoot, deps.exists,
-      [...configPaths.filter(p => p !== portable(workspaceRoot, stubRoot)), ...userExtraPaths]);
+      [...configPaths, ...userExtraPaths]);
     const conflict = desired.find(env => user.some(item => {
       if (!item || typeof item !== 'object' || typeof item.root !== 'string') { return false; }
       return path.resolve(workspaceRoot, item.root) === path.resolve(workspaceRoot, env.root);
@@ -150,13 +174,16 @@ export async function syncProcessPythonConfiguration(
     if (userConfigPath === undefined) { edits.push(['stubPath', stubPath]); }
     // User settings entries may repeat managed roots in ${workspaceFolder}
     // form; dedupe the same way the per-environment lists do so regen never
-    // appends a second copy of scripts/stubs entries.
-    const extraPaths = [...new Set([path.join(stubRoot, 'shared'), ...scriptsRoots, stubRoot, ...userExtraPaths]
-        .map(p => p.replace('${workspaceFolder}', workspaceRoot))
-        .map(p => path.isAbsolute(p) ? portable(workspaceRoot, p) : p))];
-    if (config.extraPaths === undefined || same(config.extraPaths, previous?.extraPaths)) {
-      edits.push(['extraPaths', extraPaths]);
-    }
+    // appends a second copy of scripts/stubs entries. A user-edited list is
+    // appended to, never replaced: its entries stay verbatim and only gain
+    // managed roots it does not have yet.
+    const existingExtraPaths = Array.isArray(config.extraPaths)
+      ? config.extraPaths.filter((p): p is string => typeof p === 'string') : [];
+    const existingKeys = new Set(normalize(existingExtraPaths));
+    const extraPaths = userOwnedExtraPaths
+      ? [...existingExtraPaths, ...managedExtraPaths.filter(p => !existingKeys.has(p))]
+      : managedExtraPaths;
+    edits.push(['extraPaths', extraPaths]);
     if (config.reportMissingModuleSource === undefined) { edits.push(['reportMissingModuleSource', false]); }
     for (const [name, value] of edits) {
       source = applyEdits(source, modify(source, [name], value, { formattingOptions: { insertSpaces: true, tabSize: 2 } }));
@@ -166,7 +193,9 @@ export async function syncProcessPythonConfiguration(
     if (current !== source) { deps.writeFile(target, source); }
     await context.workspaceState?.update(key, { environments: desired,
       stubPath: userConfigPath === undefined ? stubPath : previous?.stubPath ?? '',
-      extraPaths: edits.some(([name]) => name === 'extraPaths') ? extraPaths : previous?.extraPaths } satisfies ManagedProcessConfig);
+      // A user-owned list keeps the ownership memory behind so the user-edited
+      // detection above keeps seeing their entries on every resync.
+      extraPaths: userOwnedExtraPaths ? previous?.extraPaths : extraPaths } satisfies ManagedProcessConfig);
   } catch (error) {
     await warn(`写入失败: ${String(error)}`);
   }
