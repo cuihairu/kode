@@ -970,9 +970,11 @@ mod tests {
         let root = password_fixture_root("list");
         let payload = list_config_settings(&root, None, None);
         let text = payload.to_string();
+        // The payload text itself must never reach the failure message: a real
+        // environment would print the leaked password into the log.
         assert!(
             !text.contains("s3cret-"),
-            "password leaked through list_config_settings: {text}"
+            "password leaked through list_config_settings"
         );
         // The catalog really carries password keys, and every one of them that
         // resolves in the tree answers the placeholder rather than null (a
@@ -988,11 +990,12 @@ mod tests {
                 continue;
             }
             // Not configured in this fixture: must be an honest null, never text.
+            // The resolved value stays out of the message for the same reason as
+            // above: a failure in a real environment would log the secret.
             assert!(
                 setting["value"].is_null(),
-                "password key {} answered {:?}",
-                setting["key"],
-                setting["value"]
+                "password key {} answered a non-null value",
+                setting["key"]
             );
         }
         assert!(
