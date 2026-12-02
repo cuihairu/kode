@@ -357,6 +357,7 @@ src/sharedFileSnapshot.ts
 src/spaceDataIndex.ts
 src/startEntry.ts
 src/telnetService.ts
+src/telnetStatusBarQuickPick.ts
 src/test/electron/runTest.ts
 src/test/electron/suite/cellDataFullChain.test.ts
 src/test/electron/suite/consoleLive.test.ts
@@ -1394,6 +1395,7 @@ tests/telnetConsoleMode.test.ts
 tests/telnetDeriveTargets.test.ts
 tests/telnetPythonConsole.test.ts
 tests/telnetService.test.ts
+tests/telnetStatusBarQuickPick.test.ts
 tests/telnetWebView.test.ts
 tests/telnetWebViewRedesign.test.ts
 tests/telnetWiring.test.ts
