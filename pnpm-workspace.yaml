@@ -17,7 +17,7 @@ overrides:
   diff: '5.2.2'
   esbuild: '0.25.0'
   form-data: '2.5.6'
-  'glob@>=9 <14.0.2': '14.0.2'
+  'glob@>=9 <14.0.7': '14.0.7'
   got: '11.8.5'
   http-proxy-middleware: '2.0.9'
   js-yaml: '4.3.2'
