@@ -16,10 +16,16 @@ import { pathApiFor } from './backend/workspacePath';
 import { detectVcs, planExclusion, planGitignoreAdd, type ManagedExclusionEntry } from './backend/managedDirExclusions';
 import { fileSystemScriptRootDeps, pythonScriptRootCandidates } from './pythonExtraPaths';
 import {
+  MIN_PYREFLY_VERSION,
   SOURCE_WRITE_SCOPE_MANAGED,
   SpawnFn,
   assertWritable,
-  discoverPyrefly
+  autoInstallPyrefly,
+  currentPlatformAssetKey,
+  discoverPyrefly,
+  isPyreflyVersionSufficient,
+  parsePyreflyVersion,
+  pyreflyManualDownloadUrls
 } from './backend/pyreflyInfer';
 import { kbeStubDir, readManagedDirSetting, readStubDirSetting, resolveManagedDirName, resolveStubDir } from './pythonStubExport';
 import { processStubRoot, pythonProcessFromPath } from './backend/pythonProcess';
@@ -38,6 +44,13 @@ import { l10nText } from './nlsRuntime';
 
 let inferLogChannel: vscode.OutputChannel | null = null;
 
+// INFER-VERSION-GATE-001 (user order 2026-12-02): the stderr passthrough
+// popup fires once per session (the channel tail lines are unlimited);
+// auto-install is attempted once per session so watcher ignites never re-run
+// pip on every event. Both reset via resetInferLogForTests.
+let pyreflyStderrNoticeShown = false;
+let pyreflyAutoInstallAttempted = false;
+
 function inferLog(): vscode.OutputChannel {
   inferLogChannel ??= vscode.window.createOutputChannel(l10nText('KBEngine Infer'));
   return inferLogChannel;
@@ -51,9 +64,64 @@ function logInferLine(line: string): void {
   }
 }
 
+/** Popup button action: run the install/upgrade command in an integrated
+ * terminal (sendText's default trailing newline executes it). */
+async function runInstallCommandInTerminal(command: string): Promise<void> {
+  try {
+    const terminal = vscode.window.createTerminal({
+      name: 'pyrefly',
+      cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+    });
+    terminal.sendText(command);
+    terminal.show();
+  } catch {
+    // Restricted hosts may not offer terminals; the popup text already
+    // carries the manual command, so never let this break the caller.
+  }
+}
+
+/**
+ * Manual offline install face (INFER-VERSION-GATE-001 follow-up, user order
+ * 2026-12-02): intranet machines may have no working pip at all, so every
+ * failure text carries the official binary download URL. The version pinned
+ * into the URL is the gate floor MIN_PYREFLY_VERSION — offline we cannot know
+ * the newest tag, and the floor's artifacts are known to pass the gate; the
+ * always-current releases page is listed separately for online users.
+ */
+const pyreflyManualUrls = (): ReturnType<typeof pyreflyManualDownloadUrls> =>
+  pyreflyManualDownloadUrls(MIN_PYREFLY_VERSION, currentPlatformAssetKey(process.platform, process.arch) ?? '');
+
+function logManualInstallHint(): void {
+  const urls = pyreflyManualUrls();
+  if (!urls) {
+    return;
+  }
+  logInferLine(l10nText('pyrefly auto-install failed; manual install: ① command: pip install -U pyrefly ② offline: download {assetUrl} (sha256: {sha256Url}), unpack and put the pyrefly binary on PATH or set kbengine.infer.pyreflyPath to its absolute path', { assetUrl: urls.assetUrl, sha256Url: urls.sha256Url }));
+  logInferLine(l10nText('pypi wheel fallback: {url} (latest releases: {page})', {
+    url: urls.pypiUrl,
+    page: urls.releasesPage
+  }));
+}
+
+/** "Copy download URL" popup button action: platform asset URL to clipboard. */
+async function copyDownloadUrlToClipboard(): Promise<void> {
+  const urls = pyreflyManualUrls();
+  if (!urls) {
+    return;
+  }
+  try {
+    await vscode.env.clipboard.writeText(urls.assetUrl);
+  } catch {
+    // Restricted host without a clipboard face: the channel text already
+    // carries the full URL, so never let this break the caller.
+  }
+}
+
 /** 测试面:清懒建单例(配合 windowState.reset,避免跨用例拿到旧通道对象) */
 export function resetInferLogForTests(): void {
   inferLogChannel = null;
+  pyreflyStderrNoticeShown = false;
+  pyreflyAutoInstallAttempted = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -350,7 +418,7 @@ export async function runInfer(
     }
     return { status: 'disabled', exitCodes: [] };
   }
-  const pyreflyPath = discoverPyrefly(
+  const discover = (): string | null => discoverPyrefly(
     vscode.workspace.getConfiguration('kbengine').get<string>(INFER_PYREFLY_PATH_KEY),
     {
       exists: deps.exists,
@@ -359,21 +427,77 @@ export async function runInfer(
       userProfileDir: process.env.USERPROFILE
     }
   );
+  let pyreflyPath = discover();
   if (pyreflyPath === null) {
-    logInferLine(l10nText('pyrefly binary not found: run pipx install pyrefly or set kbengine.infer.pyreflyPath'));
-    if (!options.silent) {
-      await vscode.window.showInformationMessage(
-        '未找到 pyrefly 二进制：请 pipx install pyrefly 或设置 kbengine.infer.pyreflyPath'
-      );
+    // Auto-install contract (user ruling 2026-12-02: install first, warn only
+    // when it fails). One attempt per session keeps watcher ignites from
+    // re-running pip on every event; a successful install re-runs discovery.
+    if (!pyreflyAutoInstallAttempted) {
+      pyreflyAutoInstallAttempted = true;
+      logInferLine(l10nText('pyrefly binary not found; attempting auto-install: pip install pyrefly'));
+      if (await autoInstallPyrefly(deps.spawn)) {
+        pyreflyPath = discover();
+        if (pyreflyPath !== null) {
+          logInferLine(l10nText('pyrefly auto-installed: {path}', { path: pyreflyPath }));
+        }
+      }
     }
-    return { status: 'not-found', exitCodes: [], message: 'pyrefly binary not found' };
+    if (pyreflyPath === null) {
+      logInferLine(l10nText('pyrefly binary not found: run pipx install pyrefly or set kbengine.infer.pyreflyPath'));
+      logManualInstallHint();
+      if (!options.silent) {
+        const clicked = await vscode.window.showWarningMessage(
+          l10nText('pyrefly is not available: run pip install pyrefly or set kbengine.infer.pyreflyPath'),
+          'pip install pyrefly',
+          l10nText('copy download URL')
+        );
+        if (clicked === 'pip install pyrefly') {
+          await runInstallCommandInTerminal('pip install pyrefly');
+        } else if (clicked === l10nText('copy download URL')) {
+          await copyDownloadUrlToClipboard();
+        }
+      }
+      return { status: 'not-found', exitCodes: [], message: 'pyrefly binary not found' };
+    }
   }
   logInferLine(l10nText('pyrefly binary: {path}', { path: pyreflyPath }));
+  // Version gate: probed on every run (every manual Run Infer re-checks — no
+  // persistent suppression); unparsable output is treated as unknown and takes
+  // the same hint path. Old builds (e.g. 0.14.0) lack the stubgen subcommand
+  // and would exit non-zero silently, so stop here with the upgrade command.
+  const probe = await deps.spawn(pyreflyPath, ['--version'], {});
+  const version = parsePyreflyVersion(probe.stdout);
+  if (!isPyreflyVersionSufficient(version)) {
+    const shown = version ?? 'unknown';
+    const text = l10nText(
+      'pyrefly version {version} is below the minimum {min}; upgrade with pip install -U pyrefly',
+      { version: shown, min: MIN_PYREFLY_VERSION }
+    );
+    logInferLine(text);
+    if (probe.code !== 0 && (probe.stderr || probe.stdout)) {
+      logInferLine(l10nText('pyrefly output: {tail}', { tail: (probe.stderr || probe.stdout).slice(-800) }));
+    }
+    logManualInstallHint();
+    if (!options.silent) {
+      const clicked = await vscode.window.showWarningMessage(text, 'pip install -U pyrefly', l10nText('copy download URL'));
+      if (clicked === 'pip install -U pyrefly') {
+        await runInstallCommandInTerminal('pip install -U pyrefly');
+      } else if (clicked === l10nText('copy download URL')) {
+        await copyDownloadUrlToClipboard();
+      }
+    }
+    return {
+      status: 'not-found',
+      exitCodes: [],
+      message: `pyrefly version ${shown} below minimum ${MIN_PYREFLY_VERSION}`
+    };
+  }
   const managedDir = managedDirName();
   const pythonVersion = vscode.workspace
     .getConfiguration('kbengine')
     .get<string>(INFER_PYTHON_VERSION_KEY, INFER_PYTHON_VERSION_DEFAULT);
   const exitCodes: number[] = [];
+  let pyreflyFailed = false;
   const folders = vscode.workspace.workspaceFolders ?? [];
   for (const folder of folders) {
     const workspaceRoot = folder.uri.fsPath;
@@ -456,6 +580,7 @@ export async function runInfer(
         const outcome = await deps.spawn(pyreflyPath!, [...args, ...targets], { cwd });
         if (outcome.code !== 0) {
           console.warn('[kbengine] pyrefly stubgen:', outcome.stderr || outcome.stdout);
+          pyreflyFailed = true;
         }
         logInferLine(l10nText('stubgen {count} files -> {output} (exit {code}, {ms}ms)', {
           count: targets.length,
@@ -495,6 +620,15 @@ export async function runInfer(
     }
   }
   if (exitCodes.some(code => code === 0)) { generatedStubsDidChange.fire(); }
+  // stderr passthrough (user order 2026-12-02): a non-zero stubgen exit has
+  // its stderr in the channel (tail lines above); the popup fires once per
+  // session, silent and manual runs alike — never swallow it.
+  if (pyreflyFailed && !pyreflyStderrNoticeShown) {
+    pyreflyStderrNoticeShown = true;
+    await vscode.window.showWarningMessage(
+      l10nText('pyrefly stubgen exited non-zero; stderr is in the KBEngine Infer output')
+    );
+  }
   if (exitCodes.length === 0) {
     logInferLine(l10nText('pyrefly stubgen found no python scripts'));
   } else {

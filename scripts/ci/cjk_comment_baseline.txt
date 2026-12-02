@@ -193,7 +193,7 @@
 198 src/activate/hotReload.ts
 77 src/activate/infrastructure.ts
 32 src/activate/kodeServiceStatus.ts
-215 src/activate/languageServices.ts
+212 src/activate/languageServices.ts
 82 src/activate/monitoring.ts
 183 src/activate/serverControls.ts
 164 src/activate/utilityCommands.ts
@@ -958,7 +958,6 @@
 26 tests/indexScheduler.test.ts
 7 tests/indexStatusHealth.test.ts
 30 tests/inferPipeline.test.ts
-2 tests/inferredCopy.test.ts
 2 tests/inferredEnrichment.test.ts
 7 tests/inferredEnrichmentProviders.test.ts
 14 tests/integrationTagWiring.test.ts

@@ -15,12 +15,30 @@ export const messages = {
 
 const showTextDocumentCalls: Array<{ document: unknown; options?: unknown }> = [];
 
+/** vscode.env.clipboard accounting (INFER-VERSION-GATE-001 "copy download
+ * URL" button): writeText records each value, readText returns the latest. */
+export const clipboardWrites: string[] = [];
+
 /** vscode.env 替身(可变字段,测试可注入 remote 窗口语境;reset 还原本地窗) */
-export const envState: { remoteName?: string; appName: string; language?: string } = {
+export const envState: {
+  remoteName?: string;
+  appName: string;
+  language?: string;
+  clipboard: {
+    writeText(value: string): Promise<void>;
+    readText(): Promise<string>;
+  };
+} = {
   remoteName: undefined,
   appName: 'Visual Studio Code',
   // zh 默认:与 reset() 对齐,本仓库 webview 面板文案以 zh 为基线
-  language: 'zh-cn'
+  language: 'zh-cn',
+  clipboard: {
+    writeText: async (value: string): Promise<void> => {
+      clipboardWrites.push(value);
+    },
+    readText: async (): Promise<string> => clipboardWrites.at(-1) ?? ''
+  }
 };
 
 /** 经 vscodeStub 以 vscode.env 名义暴露(与 envState 同引用) */
@@ -72,6 +90,24 @@ export const treeRegistrations: Array<{ viewId: string; provider: unknown }> = [
 
 /** registerFileDecorationProvider 的入账(IDE-HOT-100 文件树角标;真 API 在 window 面) */
 export const fileDecorationRegistrations: unknown[] = [];
+
+/** createTerminal accounting (INFER-VERSION-GATE-001 popup button face):
+ * records name/cwd and everything sendText feeds in, so tests can pin
+ * "click the upgrade button -> terminal runs the command". */
+export interface RecordedTerminal {
+  name?: string;
+  cwd?: string;
+  sentText: string[];
+  shown: boolean;
+  disposed: boolean;
+  sendText(text: string, addNewLine?: boolean): void;
+  show(preserveFocus?: boolean): void;
+  hide(): void;
+  dispose(): void;
+}
+
+/** Registered terminals (assertions read the tail entry). */
+export const terminals: RecordedTerminal[] = [];
 
 export const window = {
   showErrorMessage: async (message: string): Promise<undefined> => {
@@ -178,6 +214,29 @@ export const window = {
       }
     };
   },
+  createTerminal: (options?: { name?: string; cwd?: string }): RecordedTerminal => {
+    const terminal: RecordedTerminal = {
+      name: options?.name,
+      cwd: options?.cwd,
+      sentText: [],
+      shown: false,
+      disposed: false,
+      sendText(text: string): void {
+        terminal.sentText.push(text);
+      },
+      show(): void {
+        terminal.shown = true;
+      },
+      hide(): void {
+        terminal.shown = false;
+      },
+      dispose(): void {
+        terminal.disposed = true;
+      }
+    };
+    terminals.push(terminal);
+    return terminal;
+  },
   createWebviewPanel: (
     viewType: string,
     title: string,
@@ -219,6 +278,8 @@ export const windowState = {
     channels.length = 0;
     statusBars.length = 0;
     treeRegistrations.length = 0;
+    terminals.length = 0;
+    clipboardWrites.length = 0;
     envState.remoteName = undefined;
     // zh 默认:本仓库面向 zh 用户,webview 面板文案以 zh 为基线;依赖 en 的
     // 用例显式覆写 envState.language(与 vscode.env.language 真语义一致)。

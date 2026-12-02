@@ -134,6 +134,130 @@ export function discoverPyrefly(settingPath: unknown, deps: PyreflyDiscoveryDeps
 }
 
 // ---------------------------------------------------------------------------
+// Version gate (INFER-VERSION-GATE-001, user order 2026-12-02): old builds
+// (e.g. 0.14.0 on the user's intranet machine) predate the stubgen subcommand,
+// so stubgen exits non-zero with its stderr swallowed and the user sees a
+// silent failure. Discovery now probes `pyrefly --version`; a version below
+// the minimum (or unparseable output, treated as unknown) stops the pipeline
+// with an explicit upgrade hint instead of a doomed run.
+// ---------------------------------------------------------------------------
+
+/** stubgen first shipped in 1.2.0; anything older cannot run the pipeline. */
+export const MIN_PYREFLY_VERSION = '1.2.0';
+
+/** First `x.y.z` in `pyrefly --version` output; null when output has no semver. */
+export function parsePyreflyVersion(stdout: string): string | null {
+  const match = /\b\d+\.\d+\.\d+\b/.exec(stdout);
+  return match ? match[0] : null;
+}
+
+/**
+ * Three-component numeric compare. null (unknown version) is treated as
+ * insufficient — an unparsable binary gets the same upgrade hint, never a
+ * silent attempt at stubgen.
+ */
+export function isPyreflyVersionSufficient(version: string | null, min: string = MIN_PYREFLY_VERSION): boolean {
+  if (version === null) {
+    return false;
+  }
+  const actual = version.split('.').map(part => Number.parseInt(part, 10));
+  const floor = min.split('.').map(part => Number.parseInt(part, 10));
+  if (actual.length !== 3 || floor.length !== 3 || actual.some(part => Number.isNaN(part))) {
+    return false;
+  }
+  for (let index = 0; index < 3; index++) {
+    if (actual[index] !== floor[index]) {
+      return actual[index]! > floor[index]!;
+    }
+  }
+  return true;
+}
+
+/**
+ * Best-effort auto-install when the binary is missing entirely (user ruling
+ * 2026-12-02: install first, warn only when installation fails). Windows
+ * falls back to `python -m pip` because a bare `pip` is often missing from
+ * PATH there. Returns true only when a spawn reports exit code 0.
+ */
+export async function autoInstallPyrefly(
+  spawn: SpawnFn,
+  isWindows: boolean = process.platform === 'win32'
+): Promise<boolean> {
+  const direct = await spawn('pip', ['install', 'pyrefly'], {});
+  if (direct.code === 0) {
+    return true;
+  }
+  if (!isWindows) {
+    return false;
+  }
+  const fallback = await spawn('python', ['-m', 'pip', 'install', 'pyrefly'], {});
+  return fallback.code === 0;
+}
+
+// ---------------------------------------------------------------------------
+// Manual offline install hints (INFER-VERSION-GATE-001 follow-up, user order
+// 2026-12-02): intranet machines may have no working pip at all, so failure
+// texts carry the official binary URL for the running platform. Asset names
+// are the real facebook/pyrefly release assets (gh api, tag 1.5.1,
+// 2026-12-02); the version pinned into the URL is the gate floor
+// (MIN_PYREFLY_VERSION) — the newest tag is unknowable offline, and the
+// floor's artifacts are known to pass the gate.
+// ---------------------------------------------------------------------------
+
+/** Real asset names per platform key (facebook/pyrefly release assets). */
+export const PLATFORM_ASSETS: Readonly<Record<string, string>> = {
+  'windows-x86_64': 'pyrefly-windows-x86_64.zip',
+  'windows-arm64': 'pyrefly-windows-arm64.zip',
+  'linux-x86_64': 'pyrefly-linux-x86_64.tar.gz',
+  'linux-arm64': 'pyrefly-linux-arm64.tar.gz',
+  'macos-arm64': 'pyrefly-macos-arm64.tar.gz',
+  'darwin-x86_64': 'pyrefly-macos-x86_64.tar.gz'
+};
+
+/** Always-current landing page listing every release asset. */
+export const PYREFLY_RELEASES_PAGE = 'https://github.com/facebook/pyrefly/releases/latest';
+
+/** Map process.platform/arch onto a PLATFORM_ASSETS key; null when unsupported. */
+export function currentPlatformAssetKey(platform: string, arch: string): string | null {
+  if (platform === 'win32') {
+    return arch === 'arm64' ? 'windows-arm64' : 'windows-x86_64';
+  }
+  if (platform === 'darwin') {
+    return arch === 'arm64' ? 'macos-arm64' : 'darwin-x86_64';
+  }
+  if (platform === 'linux') {
+    return arch === 'arm64' ? 'linux-arm64' : 'linux-x86_64';
+  }
+  return null;
+}
+
+export interface PyreflyManualDownloadUrls {
+  /** Platform binary asset (tarball/zip) of the given release tag. */
+  assetUrl: string;
+  /** Checksum sidecar sitting next to the asset in the same release. */
+  sha256Url: string;
+  /** PyPI wheel page as the offline alternative. */
+  pypiUrl: string;
+  /** Release list page (always points at the newest tag). */
+  releasesPage: string;
+}
+
+/** Build the offline-install URL set for one platform at one release tag. */
+export function pyreflyManualDownloadUrls(version: string, platformKey: string): PyreflyManualDownloadUrls | null {
+  const asset = PLATFORM_ASSETS[platformKey];
+  if (!asset) {
+    return null;
+  }
+  const base = `https://github.com/facebook/pyrefly/releases/download/${version}`;
+  return {
+    assetUrl: `${base}/${asset}`,
+    sha256Url: `${base}/${asset}.sha256`,
+    pypiUrl: `https://pypi.org/project/pyrefly/${version}/#files`,
+    releasesPage: PYREFLY_RELEASES_PAGE
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Argument construction.
 // ---------------------------------------------------------------------------
 

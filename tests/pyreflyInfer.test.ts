@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import * as path from 'path';
 import {
+  MIN_PYREFLY_VERSION,
+  PLATFORM_ASSETS,
   SOURCE_WRITE_SCOPE_MANAGED,
   SOURCE_WRITE_SCOPE_USER,
   assertWritable,
-  discoverPyrefly
+  autoInstallPyrefly,
+  currentPlatformAssetKey,
+  discoverPyrefly,
+  isPyreflyVersionSufficient,
+  parsePyreflyVersion,
+  pyreflyManualDownloadUrls
 } from '../src/backend/pyreflyInfer';
 
 describe('pyreflyInfer', () => {
@@ -87,6 +94,106 @@ describe('pyreflyInfer', () => {
     });
     it('returns null when setting path does not exist', () => {
       expect(discoverPyrefly('/nope', { exists: noExists })).toBeNull();
+    });
+  });
+
+  describe('version gate (INFER-VERSION-GATE-001)', () => {
+    it('parses the first three-component semver out of --version output', () => {
+      expect(parsePyreflyVersion('pyrefly 1.5.1')).toBe('1.5.1');
+      expect(parsePyreflyVersion('1.2.0')).toBe('1.2.0');
+      expect(parsePyreflyVersion('pyrefly 0.14.0 (build 9f3c)')).toBe('0.14.0');
+      expect(parsePyreflyVersion('pyrefly beta snapshot')).toBeNull();
+      expect(parsePyreflyVersion('')).toBeNull();
+    });
+
+    it('accepts 1.5.1 / 1.2.0, rejects 0.14.0 and unknown versions', () => {
+      expect(isPyreflyVersionSufficient('1.5.1')).toBe(true);
+      expect(isPyreflyVersionSufficient('1.2.0')).toBe(true);
+      expect(isPyreflyVersionSufficient('1.3.7')).toBe(true);
+      expect(isPyreflyVersionSufficient('0.14.0')).toBe(false);
+      expect(isPyreflyVersionSufficient('1.1.9')).toBe(false);
+      // Unparsable = unknown version, treated the same; never admitted to a doomed stubgen
+      expect(isPyreflyVersionSufficient(null)).toBe(false);
+      expect(isPyreflyVersionSufficient('garbage')).toBe(false);
+      expect(isPyreflyVersionSufficient('1.2')).toBe(false);
+    });
+
+    it('auto-install: pip success; windows falls back to python -m pip; posix tries pip only', async () => {
+      const directCalls: string[][] = [];
+      const ok = await autoInstallPyrefly(async (command, args) => {
+        directCalls.push([command, ...args]);
+        return { code: 0, stdout: '', stderr: '' };
+      }, false);
+      expect(ok).toBe(true);
+      expect(directCalls).toEqual([['pip', 'install', 'pyrefly']]);
+
+      const winCalls: string[][] = [];
+      const viaFallback = await autoInstallPyrefly(async (command, args) => {
+        winCalls.push([command, ...args]);
+        return winCalls.length === 1
+          ? { code: 1, stdout: '', stderr: 'pip not found' }
+          : { code: 0, stdout: '', stderr: '' };
+      }, true);
+      expect(viaFallback).toBe(true);
+      expect(winCalls).toEqual([
+        ['pip', 'install', 'pyrefly'],
+        ['python', '-m', 'pip', 'install', 'pyrefly']
+      ]);
+
+      const posixBothFailCalls: string[][] = [];
+      const failed = await autoInstallPyrefly(async (command, args) => {
+        posixBothFailCalls.push([command, ...args]);
+        return { code: 1, stdout: '', stderr: '' };
+      }, false);
+      expect(failed).toBe(false);
+      expect(posixBothFailCalls).toEqual([['pip', 'install', 'pyrefly']]);
+
+      const winBothFailCalls: string[][] = [];
+      const winFailed = await autoInstallPyrefly(async (command, args) => {
+        winBothFailCalls.push([command, ...args]);
+        return { code: 1, stdout: '', stderr: '' };
+      }, true);
+      expect(winFailed).toBe(false);
+      expect(winBothFailCalls).toEqual([
+        ['pip', 'install', 'pyrefly'],
+        ['python', '-m', 'pip', 'install', 'pyrefly']
+      ]);
+    });
+  });
+
+  describe('manual offline download URLs (INFER-VERSION-GATE-001 follow-up)', () => {
+    it('maps every platform onto the real release asset name', () => {
+      // Asset names follow the real gh api repos/facebook/pyrefly/releases/latest
+      // listing (2026-12-02 tag 1.5.1: windows ships .zip; sha256 sits next to it)
+      expect(PLATFORM_ASSETS['windows-x86_64']).toBe('pyrefly-windows-x86_64.zip');
+      expect(PLATFORM_ASSETS['windows-arm64']).toBe('pyrefly-windows-arm64.zip');
+      expect(PLATFORM_ASSETS['linux-x86_64']).toBe('pyrefly-linux-x86_64.tar.gz');
+      expect(PLATFORM_ASSETS['linux-arm64']).toBe('pyrefly-linux-arm64.tar.gz');
+      expect(PLATFORM_ASSETS['macos-arm64']).toBe('pyrefly-macos-arm64.tar.gz');
+      expect(PLATFORM_ASSETS['darwin-x86_64']).toBe('pyrefly-macos-x86_64.tar.gz');
+
+      expect(currentPlatformAssetKey('win32', 'x64')).toBe('windows-x86_64');
+      expect(currentPlatformAssetKey('win32', 'arm64')).toBe('windows-arm64');
+      expect(currentPlatformAssetKey('linux', 'x64')).toBe('linux-x86_64');
+      expect(currentPlatformAssetKey('linux', 'arm64')).toBe('linux-arm64');
+      expect(currentPlatformAssetKey('darwin', 'arm64')).toBe('macos-arm64');
+      expect(currentPlatformAssetKey('darwin', 'x64')).toBe('darwin-x86_64');
+      expect(currentPlatformAssetKey('freebsd', 'x64')).toBeNull();
+    });
+
+    it('builds the URL set with the release version embedded (latest version in URL)', () => {
+      const urls = pyreflyManualDownloadUrls('1.5.1', 'windows-x86_64')!;
+      expect(urls.assetUrl).toBe('https://github.com/facebook/pyrefly/releases/download/1.5.1/pyrefly-windows-x86_64.zip');
+      expect(urls.sha256Url).toBe('https://github.com/facebook/pyrefly/releases/download/1.5.1/pyrefly-windows-x86_64.zip.sha256');
+      expect(urls.pypiUrl).toBe('https://pypi.org/project/pyrefly/1.5.1/#files');
+      expect(urls.releasesPage).toBe('https://github.com/facebook/pyrefly/releases/latest');
+
+      // Offline manual face pins the gate floor: the version sits in the URL, artifacts known to pass
+      const floor = pyreflyManualDownloadUrls(MIN_PYREFLY_VERSION, 'linux-arm64')!;
+      expect(floor.assetUrl).toContain(`download/${MIN_PYREFLY_VERSION}/`);
+      expect(floor.pypiUrl).toContain(`/project/pyrefly/${MIN_PYREFLY_VERSION}/`);
+
+      expect(pyreflyManualDownloadUrls('1.5.1', 'sunos')).toBeNull();
     });
   });
 });
