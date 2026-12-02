@@ -298,9 +298,10 @@ const RELATIONS_KIND_STYLE: Record<RenderNodeKind, string> = {
 
 const RELATIONS_FOCUS_STYLE = 'fill:#4b2e83,stroke:#d7a4ff,stroke-width:3px;';
 
-/** String-quote escaping of the mermaid directive line (same criteria as the existing clickLine) */
+/** String-quote escaping of the mermaid directive line (same criteria as the existing clickLine):
+ * backslash first so it cannot turn a trailing path separator into an escape of the closing quote. */
 function escapeDirectiveValue(value: string): string {
-  return value.replace(/"/g, '\\"');
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
 /**

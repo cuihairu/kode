@@ -68,8 +68,10 @@ export interface ReceiverNoneFinding {
 
 const COMMENT_ONLY = /^\s*(#.*)?$/;
 
-const escapeSubject = (subject: string): string => subject.replace(/\./g, '\\.');
-const unescapeSubject = (subject: string): string => subject.replace(/\\\./g, '.');
+// Escape backslash before dot so a subject ending in a backslash cannot turn the
+// dot escape into an escaped backslash; unescapeSubject inverts both escapes.
+const escapeSubject = (subject: string): string => subject.replace(/\\|\./g, ch => (ch === '.' ? '\\.' : '\\\\'));
+const unescapeSubject = (subject: string): string => subject.replace(/\\(.)/g, '$1');
 
 /**
  * IDE-LINT-002: if-header condition extraction (masked line: strings/comments

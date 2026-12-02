@@ -217,9 +217,10 @@ export function normalizeRustGraph(graph: DependencyGraphRust): RenderGraph {
   };
 }
 
-/** click 指令:webview 脚本注册 openFilePath 回调,回抛 openNode 打开文件。 */
+/** click 指令:webview 脚本注册 openFilePath 回调,回抛 openNode 打开文件。
+ * 反斜杠先转义,避免路径尾部分隔符把收尾引号变成转义序列(字符串不闭合)。 */
 export function clickLine(node: { id: string; filePath: string }): string {
-  return `  click ${node.id} openFilePath "${node.filePath.replace(/"/g, '\\"')}"\n`;
+  return `  click ${node.id} openFilePath "${node.filePath.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"\n`;
 }
 
 /**

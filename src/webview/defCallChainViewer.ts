@@ -73,6 +73,31 @@ function showNotice(notice: string): void {
   }
 }
 
+/**
+ * Mount the rendered mermaid SVG without reinterpreting it as HTML: the output is
+ * parsed as XML (a parse failure lands in the caller's render-failure fallback),
+ * stripped of executable/foreign elements and event-handler attributes, then
+ * inserted as DOM nodes. Nothing in the rendered graph can inject markup this way.
+ */
+function mountRenderedGraph(pane: HTMLElement, svg: string): void {
+  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (root.querySelector('parsererror') || !(root instanceof SVGElement)) {
+    throw new Error('mermaid produced an invalid svg document');
+  }
+  for (const node of root.querySelectorAll('script, iframe, foreignObject, object, embed')) {
+    node.remove();
+  }
+  for (const node of root.querySelectorAll('*')) {
+    for (const attr of Array.from(node.attributes)) {
+      if (attr.name.toLowerCase().startsWith('on')) {
+        node.removeAttribute(attr.name);
+      }
+    }
+  }
+  pane.replaceChildren(root);
+}
+
 async function activate(): Promise<void> {
   const payload = readPayload();
   const api = window.acquireVsCodeApi?.();
@@ -98,7 +123,7 @@ async function activate(): Promise<void> {
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'dark', layout: 'dagre' });
     const { svg } = await mermaid.render('kbengine-call-chain-graph', payload.mermaid);
     if (graphPane) {
-      graphPane.innerHTML = svg;
+      mountRenderedGraph(graphPane, svg);
       for (const index of payload.sourceNodes ?? []) {
         const node = graphPane.querySelector<SVGGElement>(`g.node.call-chain-target-${index}`);
         if (!node) {

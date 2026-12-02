@@ -282,7 +282,7 @@ function writeFormFor(
   line: string,
   base: string
 ): { form: ConfigDataFinding['form']; baseIndex: number } | null {
-  const esc = base.replace(/\$/g, '\\$');
+  const esc = base.replace(/\\/g, '\\\\').replace(/\$/g, '\\$');
   // 逐个出现位判定(评审二轮 P1:首出现是读(print(CFG))不吞后续写点
   // (CFG.x = 1)):任一出现位构成写点即报。在**原始行**上匹配:出现位下标
   // 即 UTF-16 字符偏移(VS Code 列口径,Tab 计 1 列)——评审三轮 P2:

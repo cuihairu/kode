@@ -459,7 +459,11 @@ export interface FixedDictWholeReassignEdit {
   text: string;
 }
 
-const SUBSCRIPT_STORE_LINE = /^([ \t]*)(self\.[A-Za-z_]\w*)((?:\s*\[[^\]\n]*\]\s*)+)(?:(\*\*|\/\/|>>|<<|[+\-*/%&|^]))?=(?!=)(.*)$/;
+// The repeated unit owns the leading whitespace only: a trailing `\s*` inside the
+// loop would let adjacent iterations split one whitespace run two ways and back
+// track exponentially. The single `\s*` after the group is trimmed from the
+// captured suffix below, so the accepted language is unchanged.
+const SUBSCRIPT_STORE_LINE = /^([ \t]*)(self\.[A-Za-z_]\w*)((?:\s*\[[^\]\n]*\])+)\s*(?:(\*\*|\/\/|>>|<<|[+\-*/%&|^]))?=(?!=)(.*)$/;
 
 export function buildFixedDictWholeReassignEdit(
   text: string,
