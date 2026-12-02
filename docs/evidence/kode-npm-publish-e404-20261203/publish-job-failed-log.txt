@@ -1,0 +1,37 @@
+Publish verified tarballs to npm	Publish to the npm registry	﻿2026-12-01T19:40:45.1377297Z ##[group]Run node scripts/npm-package.mjs publish
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:45.1377545Z ^[[36;1mnode scripts/npm-package.mjs publish^[[0m
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:45.1403744Z shell: /usr/bin/bash -e {0}
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:45.1403916Z env:
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:45.1404058Z   NPM_CONFIG_USERCONFIG: /home/runner/work/_temp/.npmrc
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:45.1404236Z   KODE_NPM_PUBLISH: 1
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:45.1404490Z   NODE_AUTH_TOKEN: ***
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:45.1404616Z ##[endgroup]
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.6979985Z npm warn Unknown project config "shamefully-hoist". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.6981108Z npm warn Unknown project config "strict-peer-dependencies". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.6982109Z npm warn Unknown project config "verify-deps-before-run". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7618623Z npm notice
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7620390Z npm notice 📦  @cuihairu/kode-mcp@0.2.1
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7620732Z npm notice Tarball Contents
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7622096Z npm notice 5.1kB bin/kode-mcp
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7622380Z npm notice 1.2kB package.json
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7622638Z npm notice Tarball Details
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7622932Z npm notice name: @cuihairu/kode-mcp
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7623225Z npm notice version: 0.2.1
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7625222Z npm notice filename: cuihairu-kode-mcp-0.2.1.tgz
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7625577Z npm notice package size: 2.6 kB
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7625849Z npm notice unpacked size: 6.3 kB
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7626198Z npm notice shasum: 77d1df811b0098548baeae8be34c3a7b25f2ada6
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7626636Z npm notice integrity: sha512-UjmKWD0peWFa7[...]hWrC+t9qyTDww==
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7626964Z npm notice total files: 2
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:46.7627246Z npm notice
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.1115312Z npm notice Publishing to https://registry.npmjs.org/ with tag latest and public access
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2130936Z npm error code E404
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2131539Z npm error 404 Not Found - PUT https://registry.npmjs.org/@cuihairu%2fkode-mcp - Not found
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2132008Z npm error 404
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2132559Z npm error 404  The requested resource '@cuihairu/kode-mcp@0.2.1' could not be found or you do not have permission to access it.
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2133066Z npm error 404
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2133331Z npm error 404 Note that you can also install from a
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2133686Z npm error 404 tarball, folder, http url, or git url.
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2140583Z npm error A complete log of this run can be found in: /home/runner/.npm/_logs/2026-12-01T19_40_45_195Z-debug-0.log
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2251429Z npm publish --access public /home/runner/work/kode/kode/dist/npm/cuihairu-kode-mcp-0.2.1.tgz failed (1)
+Publish verified tarballs to npm	Publish to the npm registry	2026-12-01T19:40:47.2286322Z ##[error]Process completed with exit code 1.
