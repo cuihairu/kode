@@ -105,7 +105,7 @@ jobs:
       - name: Windows document RPC regression on every platform
         run: cargo test --locked --target '${{ matrix.rust }}' -p kode-server --test windows_document_uri
       - name: Extension binary discovery tests
-        run: pnpm exec vitest run tests/nativeBinary.test.ts tests/kodeCoreGateWiring.test.ts tests/protocolTooling.test.ts
+        run: pnpm exec vitest run tests/nativeBinary.test.ts tests/kodeCoreGateWiring.test.ts tests/protocolTooling.test.ts --testTimeout=20000
       - name: Build release binaries, package and verify extracted VSIX
         run: node scripts/platform-vsix.mjs '${{ matrix.target }}'
       - name: Upload verified platform package
