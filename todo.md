@@ -3381,3 +3381,62 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 
 - [x] INFER-GAP-001 [P1]（已闭,B 道）pyrefly infer 注解镜像面断链（实锤，非环境问题）：配置面齐全（kbengine.infer.enabled 默认 true、pyrefly 1.4.0 已装 ~/.local/bin、discoverPyrefly PATH→pipx 双路、手动 `pyrefly infer --python-version 3.7 scripts` 在 kbe-live 真实跑通并就地写注解）。**断点=生产管道从不执行 pyrefly infer**：17570cb54（11-20「generate and consume KBEngine Python type stubs」）从 inferPipeline 移除了 buildInferArgs 调用与 mirrorRoot 组装，此后 runInfer 只跑 stubgen（.pyi 桩→.kbengine/stubs/generated，52 个 .pyi 在盘证明此面活着）；syncInferredCopy（镜像拷贝到 .kbengine/inferred/）在生产链零调用点（仅测试引用）→ inferred/ 目录在用户工作区（kbe-live 实测）从未出现 → 消费面 inferredEnrichment（hover `**推断类型**` 回退 + InferredMirrorTypeInlayHints 行差分 inlay）恒空转。叠加 perception：hover 有 stub 桩面兜底所以"看着正常"，inlay 无从出现所以"感觉没生效"。**待修**（等用户拍板形态）：恢复 mirror 两步（syncInferredCopy 接回 generate 链 + buildInferArgs 对 mirror 跑 infer 写注解副本）或按 RUST-157 三车道裁定改为 stub-only 语义并把文档/features.md 618 行「pyrefly infer writes annotations on the copies」的描述对齐现实（当前文档描述与实现不符）。排查时顺手钉死：pyrefly infer 默认就地改源文件（无 mirror 模式参数），kode 的镜像面是把「就地写」隔离到副本树的自建机制，依赖 syncInferredCopy 先拷贝。
 - [x] INFER-GAP-001 收口（2026-12-02 用户红线拍板 B 道 stub-only）：镜像道死代码全删 syncInferredCopy/mirrorOneRoot/CopySyncResult/buildInferArgs（生产零调用自 17570cb54）；watcher 防抖调度器改服务 stubgen；features.md en/zh infer.enabled 行改 stub-only 语义（旧镜像措辞描述已不存在的道）；测试删副本道组+新增红线锁（spawn args 永不含 infer 子命令）+保留激活不建镜像断言；门禁=tsc 0+eslint 0+五文件 76 测绿+CJK 门 OK；commit 2c150140b。
+
+## 2026-12-02 KBEngine IDE 开发体验与引用验收
+
+证据和范围见 [开发体验与引用审查](docs/review/2026-12-02-ide-workflow-and-references.md)。以下条目各自有单独的验收结果，现有的 RUST-267、EXEC-008 和 UX-REVIEW-011 保留其上层验收口径。
+
+### 项目、运行和调试
+
+- [x] IDE-UX-001 [P0] 开始页分开呈现编辑和运行就绪。验收：仅有有效 entity_defs 的资产目录能浏览实体，运行入口显示尚缺的第一项启动条件。（`deriveRunReadiness` 二进制→配置取第一缺项；ready 态运行面就绪=`kbengine.server.start`、不就绪=缺项具名+修复入口；`tests/startEntry.test.ts` 运行就绪分面 5 例+`tests/extension.test.ts` 26 例绿）
+- [x] IDE-UX-002 [P0] 缺少引擎可执行文件时提供修复入口。验收：从阻塞项打开正确项目的引擎路径设置，修正后在原入口复验。（修复行 `workbench.action.openSettings` 带参 `kbengine.binPath`/`kbengine.configPath`；控制器订阅 `onDidChangeConfiguration` 过滤两键→树刷新，渲染时现取就绪面同位复验，测试钉住 binPath 命中 +1 刷新、无关键不变）
+- [x] IDE-UX-003 [P0] 状态栏按实际就绪状态计数。验收：探针还未通过的组件不计入 Running。（`countReadyRunning` 只数 `ServerStatus.Running`；Starting×2=0/混合=2/空=0 三例；`tests/extension.test.ts` 状态栏轮询 4 处仍绿）
+- [ ] IDE-UX-004 [P0] 服务器树展示就绪超时。验收：仍存活的超时实例从 Starting 转为可见的超时状态，详情指向本次启动日志。
+- [ ] IDE-UX-005 [P0] 修正超时实例的重试结局。验收：对已登记但超时的组件重试能重探测，结局明确区分仍未就绪与健康实例。
+- [ ] IDE-UX-006 [P0] 提供可登录的本地开发服启动目标。验收：配置好依赖的 Demo 由 IDE 启动后，实际客户端或 Bots 可以登录。
+- [ ] IDE-UX-007 [P0] 将项目根和启动 Profile 固定进运行实例键。验收：A/B 项目使用同名组件时，切换活动项目仍能区分已启动的 A 与 B 的候选启动目标。
+- [ ] IDE-UX-008 [P0] 调试入口展示并使用选定实例身份。验收：两个同名 Base 或 Cell 实例并存时，选择其中一个只在选定 PID 的内嵌 Python 上命中断点。
+- [ ] IDE-UX-009 [P0] 热更结果展示实际目标实例。验收：对有应用回执的本地目标保存脚本后，界面能核对实例与本次版本。
+- [ ] IDE-UX-010 [P1] 热更将结构变化的重启要求露出到当前文件。验收：修改一个影响布局的 DEF 属性声明，能看到需重启的原因和对应开发服入口。
+- [ ] IDE-UX-011 [P1] 为由项目脚本启动的集群提供显式接管。验收：接管已运行的 Demo 后能看到探测到的实例和日志，启动入口不会重复拉起同一实例。
+- [ ] IDE-UX-012 [P1] 提高实体树默认可见性，关联 UX-REVIEW-011。验收：干净用户配置与普通窗口高度下，实体、接口、组件分组可发现。
+- [ ] IDE-UX-013 [P1] 在运行入口放置本次启动的日志链接。验收：故意让一个组件退出，能从组件失败状态一次跳到该实例的日志。
+- [ ] IDE-UX-014 [P1] 在当前 Python 文件状态中呈现 Pyrefly 桩消费结果。验收：同一个符号能区分桩可用、未生成和当前版本过期三种情况。
+- [ ] IDE-UX-015 [P1] 激活诊断读取实际包版本和构建提交。验收：最终 VSIX 的激活日志与其 manifest 及构建元数据一致。
+- [ ] IDE-UX-016 [P1] 测量最终 VSIX 冷启动到首次有效 Python 补全的时间。验收：记录返回的目标符号和耗时，并将空结果单独计为未命中。
+- [ ] IDE-UX-017 [P1] 测量保存与索引并发时的跳转尾延迟。验收：固定大型语料与操作序列，记录 P95、P99、正确命中数和超时数。
+- [ ] IDE-UX-018 [P0] 用最终 VSIX 验收 Demo 开发流程。验收：干净配置完成识别、首次跳转、登录、内嵌引擎断点、修改脚本并核验热更，记录包和引擎版本。
+- [ ] IDE-UX-019 [P1] 复验真实业务工程的失败恢复。验收：用目标平台最终 VSIX 复现一个启动依赖故障，沿界面修复后恢复开发流程。
+- [ ] IDE-UX-020 [P1] 复验一个 Remote SSH 业务环境。验收：诊断记录扩展宿主、执行主机和目标进程，调试与热更使用选定远端实例。
+
+### 原生引用和读写分组
+
+- [x] IDE-REF-001 [P1] 核对 DEF 的两组原生键位。验收：已在 Linux VS Code 1.148.0 实际按键验证 Shift+F12 与 Shift+Alt+F12 都能从 DEF RPC 到 Python 调用点；两组命令与 Kode 读写分组快捷键无重叠。
+- [ ] IDE-REF-002 [P1] 将 DEF 两组原生按键加入最终 VSIX 发布冒烟。验收：干净宿主真实触发两个键位，分别核对编辑器内结果和独立引用视图。
+- [ ] IDE-REF-003 [P1] 原生引用支持从 Python 的 Base/Cell RPC 调用定位 DEF 声明。验收：两个接收方下存在同名 RPC 时，只返回对应的目标声明和可证明调用点。
+- [ ] IDE-REF-004 [P1] 补充实体外部的已解析属性引用。验收：可确定接收方类型的属性访问加入结果，未知接收方和无关同名属性不进入确定结果。
+- [ ] IDE-REF-005 [P1] 给 entities.xml 实体注册项接入原生引用。验收：光标位于实体名时能进入该资产根的已解析实体引用集合。
+- [ ] IDE-REF-006 [P1] 给 alias.xml 的别名声明接入原生引用。验收：已绑定到该声明的类型使用点可查，跨根同名别名不混入。
+- [ ] IDE-REF-007 [P1] 验证原生与分组查询在 types.xml 的位置对照。验收：从自定义类型声明触发两种查询，所有可打开的原生使用点都能在分组结果定位。
+- [ ] IDE-REF-008 [P1] 验证冷启动中的 DEF 引用反馈。验收：索引未就绪和就绪后确无引用可以从操作结果区分。
+- [ ] IDE-REF-009 [P1] 验证未保存 Python 编辑后的 DEF 分组。验收：把读取和赋值移行后，分组与跳转使用编辑器缓冲区的新位置。
+- [ ] IDE-REF-010 [P1] 验证跨根同名 DEF 的读写分组。验收：A/B 均声明同名属性，通过 A 的 DEF 触发时只出现 A 的语义结果。
+- [ ] IDE-REF-011 [P2] 完善普通 Python 的解包和跨行赋值分类。验收：元组赋值、跨行赋值和右侧读取有独立真值案例。
+- [ ] IDE-REF-012 [P2] 扩展删除分类到 Python 下标和跨行目标。验收：用 `del obj[key]` 的容器、键和删除目标分别断言访问含义。
+- [ ] IDE-REF-013 [P2] 处理同一文件内多种别名的高亮分类。验收：原生提供者返回两个别名的引用时，两个别名各自的读写标记均能保留。
+- [ ] IDE-REF-014 [P2] 在 Windows 用户环境复核读写快捷键。验收：记录实际命中的命令或与之冲突的绑定及来源。
+- [x] IDE-REF-015 [P1] 让 DEF 属性的读写查询复用语义引用。验收：Linux VS Code 实测同一个声明列出读、写、增强赋值和直接删除，排除无关类的同名访问。
+- [x] IDE-REF-016 [P1] 接入原生的文档高亮查询并扩展入口。验收：真实 TypeScript 提供者的赋值和使用分别落入写入与读取组，DEF 右键和快捷键适用条件一致。
+- [x] IDE-REF-017 [P1] 保留无读写证据的原生引用。验收：DEF 声明及语言服务返回的无高亮位置保留在「其他引用」。
+- [ ] IDE-REF-018 [P1] 将真实 TypeScript 读写分类加入 Extension Host 回归。验收：将高亮 API 改成未注册命令时该测试必须失败，正常 API 返回赋值和读取两组。
+
+### 契约变更与团队复现
+
+本组用于成熟度验收，沿用现有重命名、协议兼容检查、数据库结构推导和测试入口。第一版仍由 IDE-UX-018 的最终 VSIX 开发流程验收。
+
+- [ ] IDE-CHANGE-001 [P1] 验收 DEF RPC 的原生 F2 预览。验收：在真实扩展宿主中重命名一个 Cell RPC，预览列出对应 DEF 和 Python 编辑，同名 Base RPC 不进入编辑清单，取消后文件内容保持原样。复用 RUST-141。
+- [ ] IDE-CHANGE-002 [P1] 从当前 DEF 对比客户端协议基线。验收：对同一实体重排一个客户端 RPC 的参数，结果显示旧签名、新签名、协议兼容判定和当前声明位置。复用 IDE-SDK-002、SEM-029 及现有 schema diff。
+- [ ] IDE-CHANGE-003 [P1] 从当前 DEF 查看持久化列的离线变更。验收：对比选定基线与当前 DEF，持久化属性类型变更能定位对应表列。复用现有数据库结构推导与影响预览，使用基线资产时无需连接数据库。
+- [ ] IDE-CHANGE-004 [P1] 将当前 RPC 的相关回归接入 VS Code Testing。验收：使用项目显式声明的 RPC 与测试用例映射，从该 RPC 入口运行映射到的用例，失败位置可跳转；没有映射时给出可理解的提示。复用 IDE-TSK-004 至 IDE-TSK-006。
+- [ ] IDE-CHANGE-005 [P2] 支持仓库内声明可共享的开发 Profile。验收：两个不同检出路径打开同一仓库，均能解析同一份相对路径配置，并分别使用本机的引擎路径覆盖。
+- [ ] IDE-CHANGE-006 [P2] 验证共享 Profile 的凭据隔离。验收：含数据库和热更凭据的既有个人配置生成共享内容时，只写入受支持的非敏感字段，凭据仍从本地来源读取。

@@ -195,6 +195,21 @@ export function buildServerKey(componentName: string, targetId: string): string 
   return `${componentName}#${targetId}`;
 }
 
+/**
+ * IDE-UX-003: the status-bar Running count by actual readiness — registered
+ * instances whose probe has not passed (still Starting/Stopping/Error) do not
+ * count; the registry size is not the running count.
+ */
+export function countReadyRunning(servers: Iterable<Pick<RunningServer, 'status'>>): number {
+  let count = 0;
+  for (const server of servers) {
+    if (server.status === ServerStatus.Running) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
 export function parseServerKey(key: string): { componentName: string; targetId: string } {
   const hashIndex = key.indexOf('#');
   if (hashIndex < 0) {

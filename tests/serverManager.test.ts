@@ -9,6 +9,7 @@ import {
   KBEngineServerManager,
   SERVER_COMPONENTS,
   ServerStatus,
+  countReadyRunning,
   resolveDependencyWaitDeadline
 } from '../src/serverManager';
 import { LogHub } from '../src/backend/logHub';
@@ -320,6 +321,27 @@ describe('KBEngineServerManager startup grace guard (批73)', () => {
     stubWorkspace.workspaceFolders = [];
     fs.rmSync(root, { recursive: true, force: true });
   }, 10000);
+});
+
+describe('countReadyRunning 状态栏计数按实际就绪(IDE-UX-003)', () => {
+  it('Starting/Stopping/Error 不计入,只有 Running 计数,空登记为 0', () => {
+    expect(countReadyRunning([])).toBe(0);
+    expect(
+      countReadyRunning([
+        { status: ServerStatus.Starting },
+        { status: ServerStatus.Starting }
+      ])
+    ).toBe(0);
+    expect(
+      countReadyRunning([
+        { status: ServerStatus.Starting },
+        { status: ServerStatus.Running },
+        { status: ServerStatus.Stopping },
+        { status: ServerStatus.Error },
+        { status: ServerStatus.Running }
+      ])
+    ).toBe(2);
+  });
 });
 
 describe('kbengine.binPath 默认值与回退扫描(CFG-01:默认/回退/落空三分支)', () => {

@@ -94,6 +94,46 @@ export function deriveStartEntryOutcome(
   return { kind: 'not-found', detail: missing.join(', ') };
 }
 
+// ---- Run readiness face (IDE-UX-001/002) ----
+
+/**
+ * Run readiness (IDE-UX-001): edit readiness (entity_defs browsable) and run
+ * readiness (engine binary/config able to start a dev server) are two
+ * separate gates. The start page's ready state must show the run entry with
+ * the first missing startup condition, never pass edit readiness off as run
+ * readiness. firstMissing is already localized and render-ready; fixSetting
+ * is the settings search query for the corresponding setting.
+ */
+export interface RunReadiness {
+  ready: boolean;
+  firstMissing?: string;
+  fixSetting?: string;
+}
+
+/**
+ * Pure derivation: engine binary, then engine config — the first missing
+ * condition named honestly. Dependency faces (database reachability etc.) are
+ * deliberately not statically predicted here: the start chain already reports
+ * them honestly at start time, and this face does not rehearse or fabricate.
+ */
+export function deriveRunReadiness(binPath: string | null, configPath: string | null): RunReadiness {
+  if (!binPath || !fs.existsSync(binPath)) {
+    return {
+      ready: false,
+      firstMissing: l10nText('KBEngine engine binary (kbengine.binPath)'),
+      fixSetting: 'kbengine.binPath'
+    };
+  }
+  if (!configPath || !fs.existsSync(configPath)) {
+    return {
+      ready: false,
+      firstMissing: l10nText('KBEngine engine config kbengine.xml (kbengine.configPath)'),
+      fixSetting: 'kbengine.configPath'
+    };
+  }
+  return { ready: true };
+}
+
 // ---- 树视图条目(002c)----
 
 export interface StartEntryTask {
@@ -122,10 +162,14 @@ export class StartEntryTreeItem extends vscode.TreeItem {
   }
 }
 
-/** 各状态的任务清单:条目全部指向既有真实命令(UX-REVIEW-006c 纪律) */
+/** 各状态的任务清单:条目全部指向既有真实命令(UX-REVIEW-006c 纪律)。
+ * runReadiness (IDE-UX-001) is the run-readiness face, probed live by the
+ * wiring layer. When absent (not wired) no run face renders — no probe, no
+ * claimed readiness, and the legacy four-row face stays as-is. */
 export function buildStartEntryTasks(
   state: StartEntryState,
-  currentRoot: string | null
+  currentRoot: string | null,
+  runReadiness?: RunReadiness
 ): StartEntryTask[] {
   // 陈旧守卫:状态所属根 ≠ 当前根 = 切换在途,旧结论不得渲染(002d 验收线的
   // 显示面半边)。过渡期如实显示识别中,不拿上一棵工作区的结论顶替。
@@ -195,8 +239,8 @@ export function buildStartEntryTasks(
           contextValue: 'startRetry'
         }
       ];
-    case 'ready':
-      return [
+    case 'ready': {
+      const tasks: StartEntryTask[] = [
         {
           label: l10nText('Project ready'),
           tooltip: l10nText('entity_defs resolved; entity browsing and diagnostics are available'),
@@ -213,14 +257,46 @@ export function buildStartEntryTasks(
           description: l10nText('See how each anchor was resolved'),
           commandId: 'kbengine.discovery.report',
           contextValue: 'startCheckReport'
-        },
-        {
-          label: l10nText('Start debugging'),
-          description: l10nText('Attach to a component process or a debugpy port'),
-          commandId: 'kbengine.debug.start',
-          contextValue: 'startDebug'
         }
       ];
+      // Run readiness face (IDE-UX-001/002): presented separately from edit
+      // readiness. Ready = start entry; not ready = first missing condition
+      // named, plus a fix entry opening the setting (the controller refreshes
+      // the tree on setting changes, re-checking at the same entry).
+      if (runReadiness) {
+        if (runReadiness.ready) {
+          tasks.push({
+            label: l10nText('Run: engine ready'),
+            description: l10nText('Start the development server'),
+            commandId: 'kbengine.server.start',
+            contextValue: 'startRunReady'
+          });
+        } else {
+          tasks.push({
+            label: l10nText('Run: not ready'),
+            description: l10nText('Missing: {item}', { item: runReadiness.firstMissing ?? '' }),
+            tooltip: l10nText('Entity browsing is available, but the development server cannot start yet'),
+            contextValue: 'startRunNotReady'
+          });
+          if (runReadiness.fixSetting) {
+            tasks.push({
+              label: l10nText('Fix: open the setting'),
+              description: l10nText('The run entry re-checks when the setting changes'),
+              commandId: 'workbench.action.openSettings',
+              commandArgs: [runReadiness.fixSetting],
+              contextValue: 'startFixRunBlocker'
+            });
+          }
+        }
+      }
+      tasks.push({
+        label: l10nText('Start debugging'),
+        description: l10nText('Attach to a component process or a debugpy port'),
+        commandId: 'kbengine.debug.start',
+        contextValue: 'startDebug'
+      });
+      return tasks;
+    }
   }
 }
 
@@ -229,7 +305,13 @@ export class StartEntryProvider implements vscode.TreeDataProvider<StartEntryTre
   readonly onDidChangeTreeData = this.emitter.event;
   private readonly stateSubscription: { dispose(): void };
 
-  constructor(private readonly deps: { getWorkspaceRoot(): string | null }) {
+  constructor(
+    private readonly deps: {
+      getWorkspaceRoot(): string | null;
+      /** Run readiness probed live (IDE-UX-001/002): checked at render, refresh = re-check */
+      getRunReadiness?(): RunReadiness;
+    }
+  ) {
     // 状态落地 → 视图刷新:不订阅的话树视图停在旧渲染,识别完成后永远空白
     this.stateSubscription = onStartEntryStateChanged(() => {
       this.refresh();
@@ -250,9 +332,11 @@ export class StartEntryProvider implements vscode.TreeDataProvider<StartEntryTre
   }
 
   getChildren(): StartEntryTreeItem[] {
-    return buildStartEntryTasks(getStartEntryState(), this.deps.getWorkspaceRoot()).map(
-      task => new StartEntryTreeItem(task)
-    );
+    return buildStartEntryTasks(
+      getStartEntryState(),
+      this.deps.getWorkspaceRoot(),
+      this.deps.getRunReadiness?.()
+    ).map(task => new StartEntryTreeItem(task));
   }
 }
 
@@ -266,6 +350,11 @@ export interface StartEntryControllerDeps {
   onDiscoverySettled?(root: string, kind: 'ready' | 'not-found' | 'failed', detail: string): void;
   /** 工作区切换 → 重估(新根走完整识别,旧根在途结果按陈旧弃置) */
   onDidChangeWorkspaceFolders?: vscode.Event<unknown>;
+  /** Run readiness probed live (IDE-UX-001/002): checked at render, refresh = re-check; absent = no run face */
+  getRunReadiness?(): RunReadiness;
+  /** Run-related setting changes (IDE-UX-002: a binPath/configPath fix re-checks at the same entry)
+   * — a hit refreshes the tree; readiness is probed at render time, no re-discovery needed */
+  onDidChangeRunConfiguration?: vscode.Event<{ affectsConfiguration(section: string): boolean }>;
   registerTreeDataProvider?(
     provider: vscode.TreeDataProvider<StartEntryTreeItem>
   ): { dispose(): void };
@@ -285,6 +374,18 @@ export class StartEntryController {
     syncEngineReadyContextKey();
     const provider = new StartEntryProvider(deps);
     const registration = this.deps.registerTreeDataProvider?.(provider);
+    // IDE-UX-002: binPath/configPath fix -> tree refresh, run entry re-checks in place
+    if (this.deps.onDidChangeRunConfiguration) {
+      const runConfigSync = this.deps.onDidChangeRunConfiguration(event => {
+        if (
+          event.affectsConfiguration('kbengine.binPath') ||
+          event.affectsConfiguration('kbengine.configPath')
+        ) {
+          provider.refresh();
+        }
+      });
+      this.deps.subscriptions?.push(runConfigSync);
+    }
     if (registration && this.deps.subscriptions) {
       // 注册 disposable 与 provider 生命周期(状态订阅+事件源)合并拆除断
       this.deps.subscriptions.push({

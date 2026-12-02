@@ -18,6 +18,7 @@ import * as path from 'path';
 import {
   KBEngineServerManager,
   SERVER_COMPONENTS,
+  countReadyRunning,
   parseServerKey,
   DEFAULT_TARGET_ID,
   type TargetOutcome,
@@ -1399,7 +1400,9 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
 
   // 更新状态栏
   function updateStatusBar(manager: KBEngineServerManager) {
-    const runningCount = manager.getRunningServers().size;
+    // IDE-UX-003: count by actual readiness — registered instances whose probe
+    // has not passed (still Starting) must not count as Running
+    const runningCount = countReadyRunning(manager.getRunningServers().values());
     const totalCount = SERVER_COMPONENTS.length;
 
     if (runningCount > 0) {

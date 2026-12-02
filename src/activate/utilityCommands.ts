@@ -83,7 +83,7 @@ import { normalizeVenvDirectoryNames } from '../backend/quickActionConfig';
 import { readBuildCommit } from '../backend/buildCommit';
 import { renderReproductionSummary } from '../backend/reproductionSummary';
 import { onDidChangeActiveProfile, resolveActiveProfile } from '../activeProfile';
-import { StartEntryController } from '../startEntry';
+import { deriveRunReadiness, StartEntryController } from '../startEntry';
 import { resolveDatabaseInterfaceConfig } from '../serverConfigMerge';
 import { discoverVenvsCached, verifyVenvDirectory } from '../backend/venvDiscovery';
 import { showProfileHealthSummary } from '../profileHealth';
@@ -1249,6 +1249,11 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
       }
     },
     onDidChangeWorkspaceFolders: vscode.workspace.onDidChangeWorkspaceFolders,
+    // IDE-UX-001/002: run readiness probed live (engine binary then config,
+    // first missing named); fixing binPath/configPath re-checks in place via
+    // the controller's tree refresh
+    getRunReadiness: () => deriveRunReadiness(serverManager.getBinPath(), serverManager.getConfigPath()),
+    onDidChangeRunConfiguration: vscode.workspace.onDidChangeConfiguration,
     registerTreeDataProvider: provider =>
       vscode.window.registerTreeDataProvider('kbengine.start', provider),
     subscriptions: context.subscriptions
