@@ -110,4 +110,28 @@ describe('isDependencySatisfied', () => {
     ]);
     expect(isDependencySatisfied('cellappmgr', allStarting)).toBe(false);
   });
+
+  it('accepts a scoped registry entry for a bare or scoped dependency key (IDE-UX-007)', () => {
+    // Registry keys carry the ::scope suffix (profile + config root): bare
+    // and scoped dependency keys are both satisfied by a same-base ready
+    // instance — any project's same-named instance is dependency evidence
+    const scopedOnly = new Map<string, DependencyReadyState>([
+      ['machine::-@/projA', running()]
+    ]);
+    expect(isDependencySatisfied('machine', scopedOnly)).toBe(true);
+    expect(isDependencySatisfied('machine::-@/projA', scopedOnly)).toBe(true);
+
+    const hashScoped = new Map<string, DependencyReadyState>([
+      ['machine#t1::p2@/projB', running()]
+    ]);
+    expect(isDependencySatisfied('machine#t1::p2@/projB', hashScoped)).toBe(true);
+    expect(isDependencySatisfied('machine#t2::p2@/projB', hashScoped)).toBe(false);
+
+    // A Starting (or given-up) same-base instance still does not count as ready
+    const startingScoped = new Map<string, DependencyReadyState>([
+      ['machine::p@/projA', running({ status: 'starting', readinessGivenUp: 'timeout' })]
+    ]);
+    expect(isDependencySatisfied('machine', startingScoped)).toBe(false);
+    expect(isDependencySatisfied('machine::p@/projA', startingScoped)).toBe(false);
+  });
 });

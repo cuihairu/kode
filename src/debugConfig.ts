@@ -1190,8 +1190,19 @@ export class DebugConfigManager {
     return pidFromPick(picked);
   }
 
-  async attachToComponent(componentName: string): Promise<boolean> {
+  async attachToComponent(
+    componentName: string,
+    options?: { preferredPid?: number; instanceLabel?: string }
+  ): Promise<boolean> {
     const config = this.getComponentConfig(componentName);
+    // IDE-UX-008: the instance picker already resolved a concrete running
+    // instance — attach by that PID directly (no mode question and no second
+    // process prompt, and a component-config debugpyPort must not silently
+    // redirect the user's chosen instance to port mode). The plain attach
+    // entry stays the way into the port/process mode dispatch.
+    if (options?.preferredPid !== undefined) {
+      return this.attachByPid(componentName, config, options.preferredPid, options.instanceLabel);
+    }
     // IDE-PDBG-001 附加模式分派:配置了 debugpy 端口 → 端口模式直连;未配置
     // → 首次选择(记住)/按记住的模式走。模式未定(取消/清除)不附加。
     const mode = await this.resolveAttachMode(componentName);
@@ -1201,10 +1212,26 @@ export class DebugConfigManager {
     if (mode === 'debugpy-port') {
       return this.attachViaDebugpyPort(componentName);
     }
-    // IDE-AUD-004:进程附加(PID)模式的 debugpy 适配器只认本地进程 PID——
-    // 组件声明在远端主机(或经 defaultSshHost/视图选中归远端)时,本地 PID
-    // 列表绝不冒充远端(静默走本地是缺陷)。暂不支持远端 PID 附加,明确
-    // 拒绝并指引端口模式(经 ssh -L 隧道 connect 到组件 debugpy 端口)。
+    // 批112 用户令:附加前弹进程选择器,组件名命中的进程置顶分组,
+    // 选中的 PID 直接写入附加配置(取消/空清单则不附加)。
+    // IDE-AUD-004:远端拒否在进程选择器之前——远程组件绝不弹本地 PID 清单
+    if (!this.ensureLocalPidAttachAllowed(componentName)) {
+      return false;
+    }
+    const processId = await this.pickProcessId(componentName);
+    if (processId === undefined) {
+      return false;
+    }
+    return this.attachByPid(componentName, config, processId);
+  }
+
+  /**
+   * IDE-AUD-004 gate: the PID-mode debugpy adapter only attaches to local
+   * process PIDs. A component declared on a remote host (or routed there via
+   * defaultSshHost / the view selection) never presents a local PID list; the
+   * refusal names the port-mode escape hatch instead.
+   */
+  private ensureLocalPidAttachAllowed(componentName: string): boolean {
     const connection = this.getConnectionFor(componentName);
     if (connection !== 'local') {
       vscode.window.showErrorMessage(
@@ -1213,14 +1240,27 @@ export class DebugConfigManager {
       );
       return false;
     }
-    // 批112 用户令:附加前弹进程选择器,组件名命中的进程置顶分组,
-    // 选中的 PID 直接写入附加配置(取消/空清单则不附加)
-    const processId = await this.pickProcessId(componentName);
-    if (processId === undefined) {
+    return true;
+  }
+
+  /**
+   * PID 附加的公共落点:IDE-AUD-004 远端拒否 → 组装附加配置 → 守卫启动。
+   * IDE-UX-008: instanceLabel names the concrete registered instance (config
+   * name + progress label), so the breakpoint session is unambiguous about
+   * which embedded Python it landed on.
+   */
+  private async attachByPid(
+    componentName: string,
+    config: { pathMappings?: unknown },
+    processId: number,
+    instanceLabel?: string
+  ): Promise<boolean> {
+    if (!this.ensureLocalPidAttachAllowed(componentName)) {
       return false;
     }
+    const targetLabel = instanceLabel ?? componentName;
     const attachConfig: vscode.DebugConfiguration = {
-      name: `KBEngine: Python attach to ${componentName}`,
+      name: `KBEngine: Python attach to ${targetLabel}`,
       type: this.getDebuggerType(),
       request: 'attach',
       processId,
@@ -1230,7 +1270,7 @@ export class DebugConfigManager {
 
     try {
       const outcome = await this.startAttachGuarded(
-        `${componentName} (pid ${processId})`,
+        `${targetLabel} (pid ${processId})`,
         attachConfig
       );
       return outcome.status === 'completed' && outcome.success;

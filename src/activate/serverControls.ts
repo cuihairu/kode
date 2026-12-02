@@ -21,6 +21,7 @@ import {
   countReadyRunning,
   parseServerKey,
   DEFAULT_TARGET_ID,
+  formatInstanceScopeLabel,
   type TargetOutcome,
 } from '../serverManager';
 import {
@@ -1188,14 +1189,38 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
     'kbengine.debug.attach',
     async (target) => {
       const component = resolveServerComponent(target);
-      if (component) {
-        await debugConfigManager.attachToComponent(component.name);
-      } else {
-        const selection = await pickServerComponent('选择要附加的组件');
-        if (selection) {
-          await debugConfigManager.attachToComponent(selection.name);
-        }
+      const componentName = component?.name ??
+        (await pickServerComponent('选择要附加的组件'))?.name;
+      if (!componentName) {
+        return;
       }
+      // IDE-UX-008: with several same-named instances running, the attach
+      // entry must use the identity of the instance the user picks — the
+      // chosen PID goes straight into the attach config so breakpoints hit
+      // only that instance's embedded Python. A single (or zero) registered
+      // instance keeps the old behavior (plain component attach, OS picker).
+      const instances = serverManager.getComponentInstances(componentName);
+      let identity: { preferredPid?: number; instanceLabel?: string } = {};
+      if (instances.length > 1) {
+        const picks = instances.map(instance => ({
+          label: instance.targetId === DEFAULT_TARGET_ID
+            ? componentName
+            : `${componentName}#${instance.targetId}`,
+          description: `PID ${instance.pid} · ${formatInstanceScopeLabel(instance.scopeId)}`,
+          instance,
+        }));
+        const chosen = await vscode.window.showQuickPick(picks, {
+          placeHolder: `${componentName}: 选择要附加的运行实例`,
+        });
+        if (!chosen) {
+          return;
+        }
+        identity = {
+          preferredPid: chosen.instance.pid,
+          instanceLabel: chosen.label,
+        };
+      }
+      await debugConfigManager.attachToComponent(componentName, identity);
     }
   );
   context.subscriptions.push(attachToComponentCommand);

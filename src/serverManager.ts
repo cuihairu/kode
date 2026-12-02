@@ -168,6 +168,19 @@ export interface RunningServer {
   binPath: string;
   configPath: string;
   profileId: string | null;
+  /**
+   * IDE-UX-007: the instance scope this instance was started under —
+   * `profileId@configPath` captured at start (same snapshot semantics as
+   * binPath/configPath). Same-named components from different projects get
+   * different registry keys and never collide or block each other.
+   */
+  scopeId: string;
+  /**
+   * IDE-UX-007: the registry/process-manager key this instance lives under
+   * (`base::scopeId`). stop/re-probe go through the entry's own key so a
+   * scoped process record is always addressed exactly.
+   */
+  key: string;
   /** 就绪等待放弃原因(RUN-004):超时/取消后等待终止,状态保持 Starting,绝不误标 Running */
   readinessGivenUp?: 'timeout' | 'cancelled';
   /** 就绪等待取消柄(RUN-004):stopComponent 置位,等待轮询即终止 */
@@ -188,11 +201,38 @@ export const DEFAULT_TARGET_ID = 'default';
  */
 export const KBENGINE_BIN_PATH_DEFAULT = '${workspaceFolder}/kbe/bin/server';
 
-export function buildServerKey(componentName: string, targetId: string): string {
-  if (!targetId || targetId === DEFAULT_TARGET_ID) {
-    return componentName;
+export function buildServerKey(componentName: string, targetId: string, scopeId?: string): string {
+  const base = !targetId || targetId === DEFAULT_TARGET_ID
+    ? componentName
+    : `${componentName}#${targetId}`;
+  // IDE-UX-007: the scope suffix only joins when a scope exists; the 2-arg
+  // legacy form is byte-identical to the pinned contract
+  return scopeId ? `${base}::${scopeId}` : base;
+}
+
+/**
+ * IDE-UX-007: instance scope id — project root (the resolved config root) and
+ * the launch profile fixed together, taken from the start-time resolution
+ * snapshot. Two projects using same-named components produce distinct scopes,
+ * so neither instance blocks or answers for the other.
+ */
+export function instanceScopeId(profileId: string | null, configPath: string | null): string {
+  return `${profileId ?? '-'}@${configPath ?? '-'}`;
+}
+
+/**
+ * IDE-UX-007: human-facing instance scope label for pickers/tree rows —
+ * the profile id when present, otherwise the config root's basename.
+ */
+export function formatInstanceScopeLabel(scopeId: string): string {
+  const at = scopeId.indexOf('@');
+  const profile = at >= 0 ? scopeId.slice(0, at) : '-';
+  const root = at >= 0 ? scopeId.slice(at + 1) : scopeId;
+  if (profile !== '-') {
+    return profile;
   }
-  return `${componentName}#${targetId}`;
+  const base = root.split(/[\\/]/).filter(part => part.length > 0).pop();
+  return base ?? root;
 }
 
 /**
@@ -210,12 +250,21 @@ export function countReadyRunning(servers: Iterable<Pick<RunningServer, 'status'
   return count;
 }
 
-export function parseServerKey(key: string): { componentName: string; targetId: string } {
-  const hashIndex = key.indexOf('#');
+export function parseServerKey(key: string): { componentName: string; targetId: string; scopeId?: string } {
+  // IDE-UX-007: the `::scope` suffix strips before legacy parsing, so scoped
+  // registry keys keep yielding the same component/target pair
+  const scopeIndex = key.indexOf('::');
+  const base = scopeIndex >= 0 ? key.slice(0, scopeIndex) : key;
+  const scopeId = scopeIndex >= 0 ? key.slice(scopeIndex + 2) : undefined;
+  const hashIndex = base.indexOf('#');
   if (hashIndex < 0) {
-    return { componentName: key, targetId: DEFAULT_TARGET_ID };
+    return { componentName: base, targetId: DEFAULT_TARGET_ID, ...(scopeId ? { scopeId } : {}) };
   }
-  return { componentName: key.slice(0, hashIndex), targetId: key.slice(hashIndex + 1) };
+  return {
+    componentName: base.slice(0, hashIndex),
+    targetId: base.slice(hashIndex + 1),
+    ...(scopeId ? { scopeId } : {})
+  };
 }
 
 const READINESS_PROBE_TIMEOUT_MS = 1000;
@@ -311,10 +360,41 @@ function ensureTrailingSeparator(value: string): string {
 }
 
 /**
+ * IDE-UX-007: registry map with a legacy alias in `get` — keys are scoped
+ * (`base::scopeId`), but a bare base lookup still resolves when exactly one
+ * instance of that base exists (the single-project case). Ambiguous bases
+ * (two projects running the same component) honestly miss: callers that need
+ * to distinguish scopes use getComponentInstances.
+ */
+class ServerRegistryMap extends Map<string, RunningServer> {
+  override get(key: string): RunningServer | undefined {
+    const direct = super.get(key);
+    if (direct) {
+      return direct;
+    }
+    const matches = [...this.entries()].filter(([entryKey]) => keyMatchesBase(entryKey, key));
+    return matches.length === 1 ? matches[0][1] : undefined;
+  }
+
+  /** same alias rule as get: membership means "resolvable under this key" */
+  override has(key: string): boolean {
+    if (super.has(key)) {
+      return true;
+    }
+    return [...this.keys()].filter(entryKey => keyMatchesBase(entryKey, key)).length === 1;
+  }
+}
+
+/** base-key shape: the key itself, or any scoped form of it (`base::scope`) */
+function keyMatchesBase(entryKey: string, base: string): boolean {
+  return entryKey === base || entryKey.startsWith(`${base}::`);
+}
+
+/**
  * KBEngine 服务器管理器
  */
 export class KBEngineServerManager {
-  private runningServers: Map<string, RunningServer> = new Map();
+  private runningServers: Map<string, RunningServer> = new ServerRegistryMap();
   private disposed = false;
   readonly logHub: LogHub;
   readonly processManager: ProcessManager;
@@ -614,7 +694,6 @@ export class KBEngineServerManager {
     }
   ): Promise<boolean> {
     const targetId = options?.targetId ?? DEFAULT_TARGET_ID;
-    const serverKey = buildServerKey(component.name, targetId);
     const readinessProbe = options?.readinessProbe !== undefined
       ? options.readinessProbe
       : createComponentReadinessProbe(component.name);
@@ -622,7 +701,17 @@ export class KBEngineServerManager {
       ? options.readinessTimeoutMs
       : READINESS_WAIT_TIMEOUT_MS;
     const readinessCancel = options?.cancel ?? { aborted: false };
-    // 检查是否已运行(同组件不同 targetId 的实例互不拦截)
+
+    const exePath = this.getExecutablePath(component);
+    const binPath = this.getBinPath();
+    const configPath = this.getConfigPath();
+    const launchProfile = this.getActiveProfileLaunchRoots();
+
+    // IDE-UX-007: the instance scope (profile + config root) fixes the
+    // registry key; the same-project instance refuses a re-start, while a
+    // same-named instance from ANOTHER project never blocks this start
+    const scopeId = instanceScopeId(launchProfile?.profileId ?? null, configPath || null);
+    const serverKey = buildServerKey(component.name, targetId, scopeId);
     if (this.runningServers.has(serverKey)) {
       vscode.window.showWarningMessage(
         targetId === DEFAULT_TARGET_ID
@@ -631,11 +720,6 @@ export class KBEngineServerManager {
       );
       return false;
     }
-
-    const exePath = this.getExecutablePath(component);
-    const binPath = this.getBinPath();
-    const configPath = this.getConfigPath();
-    const launchProfile = this.getActiveProfileLaunchRoots();
 
     // 检查可执行文件是否存在
     if (!fs.existsSync(exePath)) {
@@ -724,6 +808,9 @@ export class KBEngineServerManager {
         binPath,
         configPath,
         profileId: launchProfile?.profileId ?? null,
+        // IDE-UX-007: the instance scope and its registry/process key
+        scopeId,
+        key: serverKey,
         readinessCancel
       };
 
@@ -766,11 +853,14 @@ export class KBEngineServerManager {
 
   /**
    * 停止单个组件;targetId 指定实例(省略时 componentName 即登记键,
-   * stopAll 传入的复合键原样命中)
+   * stopAll 传入的复合键原样命中)。IDE-UX-007:查找先命中当前作用域
+   * 的实例,再走登记表的唯一回退;进程按实例自带的登记键精确停止。
    */
   async stopComponent(componentName: string, targetId?: string): Promise<boolean> {
-    const serverKey = targetId ? buildServerKey(componentName, targetId) : componentName;
-    const runningServer = this.runningServers.get(serverKey);
+    const base = targetId ? buildServerKey(componentName, targetId) : componentName;
+    const runningServer =
+      this.runningServers.get(buildServerKey(componentName, targetId ?? DEFAULT_TARGET_ID, this.getInstanceScopeId())) ??
+      this.runningServers.get(base);
     if (!runningServer) {
       return false;
     }
@@ -781,7 +871,7 @@ export class KBEngineServerManager {
 
     this.log(runningServer.component, RuntimeLogLevel.INFO, `正在停止 ${runningServer.component.displayName}...`);
 
-    const stopped = await this.processManager.stop(serverKey);
+    const stopped = await this.processManager.stop(runningServer.key);
     this.log(
       runningServer.component,
       RuntimeLogLevel.INFO,
@@ -843,9 +933,11 @@ export class KBEngineServerManager {
     const seenPresent = new Set<string>();
     // 轮询起点先登记一遍当前在册依赖:组外早已 Running 的依赖不在"曾在册
     // 又消失"的失败观测范围内,直接按就绪判定处理
+    // (IDE-UX-007: a scoped `dep::scope` key also counts as present — any
+    // project's same-named instance is valid registered-deps evidence)
     const initial = this.dependencyReadyView();
     for (const dep of deps) {
-      if (initial.get(dep) || (dep.indexOf('#') < 0 && [...initial.keys()].some(key => key === dep || key.startsWith(`${dep}#`)))) {
+      if (initial.get(dep) || (dep.indexOf('#') < 0 && [...initial.keys()].some(key => keyMatchesBase(key, dep) || key.startsWith(`${dep}#`)))) {
         seenPresent.add(dep);
       }
     }
@@ -857,7 +949,7 @@ export class KBEngineServerManager {
         }
         const entry = view.get(dep)
           ?? (dep.indexOf('#') < 0
-            ? [...view.entries()].find(([key]) => key === dep || key.startsWith(`${dep}#`))?.[1]
+            ? [...view.entries()].find(([key]) => keyMatchesBase(key, dep) || key.startsWith(`${dep}#`))?.[1]
             : undefined);
         if (entry && entry.readinessGivenUp) {
           return { ok: false, reason: 'dependency-failed', dependency: dep };
@@ -937,15 +1029,18 @@ export class KBEngineServerManager {
       // healthy registered instances keep their process record and pid.
       // Exception (IDE-UX-005): a registered-but-timed-out live instance
       // re-probes instead of falling back to a meaningless already-running.
-      if (this.runningServers.has(key)) {
-        const entry = this.runningServers.get(key);
+      // IDE-UX-007: the check is scope-exact — a same-named instance from a
+      // different project (different key) never answers for this target.
+      const scopedKey = buildServerKey(target.componentName, target.targetId, this.getInstanceScopeId());
+      if (this.runningServers.has(scopedKey)) {
+        const entry = this.runningServers.get(scopedKey);
         if (entry && entry.status === ServerStatus.Starting && entry.readinessGivenUp === 'timeout') {
           outcomes.push(await this.reprobeRegisteredTarget(
-            key, target.componentName, target.targetId, target.readinessProbe
+            scopedKey, target.componentName, target.targetId, target.readinessProbe
           ));
           continue;
         }
-        outcomes.push({ key, component: target.componentName, targetId: target.targetId, outcome: 'already-running' });
+        outcomes.push({ key: scopedKey, component: target.componentName, targetId: target.targetId, outcome: 'already-running' });
         continue;
       }
       const wait = await this.waitForTargetDependencies(target.dependsOn, failedKeys, {
@@ -1076,6 +1171,24 @@ export class KBEngineServerManager {
    */
   getRunningServers(): Map<string, RunningServer> {
     return this.runningServers;
+  }
+
+  /**
+   * IDE-UX-007: the current instance scope (active profile + resolved config
+   * root), same derivation startComponent uses at registration time
+   */
+  getInstanceScopeId(): string {
+    const profile = this.getActiveProfileLaunchRoots();
+    return instanceScopeId(profile?.profileId ?? null, this.getConfigPath() || null);
+  }
+
+  /**
+   * IDE-UX-007: every registered instance of a component across all scopes —
+   * the tree/attach faces iterate this to distinguish same-named instances
+   * started under different projects/profiles
+   */
+  getComponentInstances(componentName: string): RunningServer[] {
+    return [...this.runningServers.values()].filter(server => server.component.name === componentName);
   }
 
   /**

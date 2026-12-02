@@ -404,7 +404,9 @@ describe('KBEngineServerManager batch orchestration', () => {
 
     await manager.startAutoComponents();
 
-    expect(Array.from(manager.getRunningServers().keys())).toEqual(['machine', 'logger']);
+    // IDE-UX-007: keys carry the instance scope (single scope here, key = base::scope)
+    const scope = manager.getInstanceScopeId();
+    expect(Array.from(manager.getRunningServers().keys())).toEqual([`machine::${scope}`, `logger::${scope}`]);
     await until(() => manager.getServerStatus('machine') === ServerStatus.Running);
     await until(() => manager.getServerStatus('logger') === ServerStatus.Running);
   }, 8000);

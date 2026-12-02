@@ -174,8 +174,11 @@ describe('KBEngineServerManager multi-instance targets', () => {
     expect(await manager.startComponent(cellapp, { targetId: 'a' })).toBe(true);
     expect(await manager.startComponent(cellapp, { targetId: 'b' })).toBe(true);
 
+    // IDE-UX-007: registry keys carry the instance scope (no cross-project
+    // blur for same-named components); this case has a single scope
+    const scope = manager.getInstanceScopeId();
     const running = manager.getRunningServers();
-    expect(Array.from(running.keys()).sort()).toEqual(['cellapp#a', 'cellapp#b']);
+    expect(Array.from(running.keys()).sort()).toEqual([`cellapp#a::${scope}`, `cellapp#b::${scope}`]);
     const pidA = running.get('cellapp#a')?.pid;
     const pidB = running.get('cellapp#b')?.pid;
     expect(pidA).toBeGreaterThan(0);
@@ -187,7 +190,7 @@ describe('KBEngineServerManager multi-instance targets', () => {
 
     // 分别停止:先停 a,b 的进程记录与进程本体都不受影响
     expect(await manager.stopComponent('cellapp', 'a')).toBe(true);
-    expect(Array.from(manager.getRunningServers().keys())).toEqual(['cellapp#b']);
+    expect(Array.from(manager.getRunningServers().keys())).toEqual([`cellapp#b::${scope}`]);
     expect(pidAlive(pidB)).toBe(true);
     await pidDead(pidA);
 
@@ -204,7 +207,7 @@ describe('KBEngineServerManager multi-instance targets', () => {
     expect(await manager.startComponent(cellapp, { targetId: 'a' })).toBe(false);
 
     expect(messages.warning).toEqual(['CellApp 实例 a 已在运行中']);
-    expect(Array.from(manager.getRunningServers().keys())).toEqual(['cellapp#a']);
+    expect(Array.from(manager.getRunningServers().keys())).toEqual([`cellapp#a::${manager.getInstanceScopeId()}`]);
   }, 8000);
 
   it('treats an omitted targetId and explicit default as the same instance', async () => {
@@ -218,7 +221,8 @@ describe('KBEngineServerManager multi-instance targets', () => {
     expect(messages.warning).toEqual(['CellApp 已在运行中']);
     // 显式命名实例可与默认实例并存
     expect(await manager.startComponent(cellapp, { targetId: 'x' })).toBe(true);
-    expect(Array.from(manager.getRunningServers().keys()).sort()).toEqual(['cellapp', 'cellapp#x']);
+    const scope = manager.getInstanceScopeId();
+    expect(Array.from(manager.getRunningServers().keys()).sort()).toEqual([`cellapp#x::${scope}`, `cellapp::${scope}`]);
 
     // stopAll 能同时回收默认键与复合键
     await manager.stopAll();

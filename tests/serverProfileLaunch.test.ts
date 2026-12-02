@@ -329,29 +329,49 @@ describe('launch identity across profile switches', () => {
     expect(afterSwitch?.status).not.toBe('stopped');
     expect(pidAlive(firstPid)).toBe(true);
 
-    // 同键再启动:已在册拒绝,不按新 profile 重启
+    // IDE-UX-007: the launch key fixes the instance scope — after the
+    // profile switch a start belongs to the new project scope and coexists
+    // with A's registered instance (no mutual refusal); A's identity
+    // snapshot and process stay untouched
+    messages.warning.length = 0;
+    expect(await manager.startComponent(machine)).toBe(true);
+    expect(messages.warning).toEqual([]);
+    const machineInstances = manager.getComponentInstances('machine');
+    expect(machineInstances).toHaveLength(2);
+    const keptA = machineInstances.find(server => server.profileId === profileA.id);
+    expect(keptA?.pid).toBe(firstPid);
+    expect(pidAlive(firstPid)).toBe(true);
+    const launchedB = machineInstances.find(server => server.profileId === profileB.id);
+    expect(launchedB?.binPath).toBe(engineBin(engB));
+    expect(launchedB?.configPath).toBe(cfgB);
+    expect(launchedB?.profileId).toBe(profileB.id);
+
+    // a same-scope duplicate start is still refused (B's machine is registered)
     messages.warning.length = 0;
     expect(await manager.startComponent(machine)).toBe(false);
     expect(messages.warning).toEqual(['Machine 已在运行中']);
-    expect(manager.getRunningServers().get('machine')?.pid).toBe(firstPid);
 
-    // 新实例(dbmgr)按所选 profile B 启动
+    // the new dbmgr instance launches under the selected profile B
     expect(await manager.startComponent(dbmgr)).toBe(true);
     const dbmgrEntry = manager.getRunningServers().get('dbmgr');
     expect(dbmgrEntry?.binPath).toBe(engineBin(engB));
     expect(dbmgrEntry?.configPath).toBe(cfgB);
     expect(dbmgrEntry?.profileId).toBe(profileB.id);
 
-    // 停掉 machine 再启动:同键重启此刻也用 B(下一次启动语义)
+    // stop machine: the active scope is B, so the scope-first lookup hits
+    // B's instance and leaves A alone; a same-scope relaunch now uses B
+    // (next-start semantics)
     expect(await manager.stopComponent('machine')).toBe(true);
-    await until(() => manager.getRunningServers().size === 1);
+    await until(() => manager.getComponentInstances('machine').length === 1);
+    expect(manager.getComponentInstances('machine')[0]?.profileId).toBe(profileA.id);
     expect(await manager.startComponent(machine)).toBe(true);
-    const relaunched = manager.getRunningServers().get('machine');
+    const relaunched = manager.getComponentInstances('machine')
+      .find(server => server.profileId === profileB.id);
     expect(relaunched?.binPath).toBe(engineBin(engB));
     expect(relaunched?.configPath).toBe(cfgB);
     expect(relaunched?.profileId).toBe(profileB.id);
     expect(relaunched?.pid).not.toBe(firstPid);
     await until(() => (relaunched?.logs.join('') ?? '').includes(`KBE_ROOT=${engB}`));
     expect(relaunched?.logs.join('')).toContain(`CWD=${cfgB}`);
-  }, 20000);
+  }, 30000);
 });

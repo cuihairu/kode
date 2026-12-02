@@ -108,19 +108,26 @@ export interface DependencyReadyState {
  * status=Running. A key carrying #targetId looks up that exact instance; a bare component
  * name key means "any instance of that component is ready" (a component-level dependency
  * applies to all instances, the RUN-001 multi-instance accounting).
+ * IDE-UX-007: registered keys may carry a `::scope` suffix (instance scope =
+ * profile + config root); a scoped form of the requested key satisfies it the
+ * same way — any project's ready instance counts as the dependency evidence.
  */
 export function isDependencySatisfied(
   key: string,
   entries: ReadonlyMap<string, DependencyReadyState>
 ): boolean {
   const hashIndex = key.indexOf('#');
+  const scopeIndex = key.indexOf('::');
+  const base = scopeIndex >= 0 ? key.slice(0, scopeIndex) : key;
+  const ready = (entry: DependencyReadyState | undefined): boolean =>
+    entry?.status === 'running' && entry.readinessGivenUp === undefined;
   if (hashIndex >= 0) {
-    const entry = entries.get(key);
-    return entry?.status === 'running' && entry.readinessGivenUp === undefined;
+    return ready(entries.get(key)) ||
+      (scopeIndex >= 0 && [...entries.entries()].some(([entryKey, entry]) => entryKey.startsWith(`${base}::`) && ready(entry)));
   }
   for (const [entryKey, entry] of entries) {
-    if (entryKey === key || entryKey.startsWith(`${key}#`)) {
-      if (entry.status === 'running' && entry.readinessGivenUp === undefined) {
+    if (entryKey === key || entryKey.startsWith(`${key}#`) || entryKey.startsWith(`${key}::`)) {
+      if (ready(entry)) {
         return true;
       }
     }

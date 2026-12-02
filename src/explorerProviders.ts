@@ -18,7 +18,7 @@ import {
 } from './definitionWorkspace';
 import { EntityMethodSection } from './entityMapping';
 import { KBENGINE_TYPES } from './backend/kbengineMetadata';
-import { KBEngineServerManager, SERVER_COMPONENTS, ServerStatus } from './serverManager';
+import { DEFAULT_TARGET_ID, formatInstanceScopeLabel, KBEngineServerManager, SERVER_COMPONENTS, ServerStatus } from './serverManager';
 import {
   ExplorerGroupItem,
   DefinitionTreeItem,
@@ -1020,15 +1020,19 @@ class ServerTreeItem extends vscode.TreeItem {
     public readonly component: any,
     public readonly status: ServerStatus,
     public readonly pid?: number,
-    private readonly readinessGivenUp?: 'timeout' | 'cancelled'
+    private readonly readinessGivenUp?: 'timeout' | 'cancelled',
+    private readonly instanceLabel?: string,
+    private readonly instanceScopeLabel?: string
   ) {
-    super(component.displayName, vscode.TreeItemCollapsibleState.None);
+    super(instanceLabel ?? component.displayName, vscode.TreeItemCollapsibleState.None);
 
     this.iconPath = new vscode.ThemeIcon(getStatusIcon(status));
     this.contextValue = `server_${component.name}`;
 
     if (status === ServerStatus.Running) {
-      this.description = `PID: ${pid}`;
+      this.description = instanceScopeLabel
+        ? `PID: ${pid} · ${instanceScopeLabel}`
+        : `PID: ${pid}`;
     } else if (status === ServerStatus.Starting) {
       // IDE-UX-004: a timed-out but still-alive instance is visibly distinct
       // from plain Starting (warning-tinted clock, named state, log entry)
@@ -1041,7 +1045,7 @@ class ServerTreeItem extends vscode.TreeItem {
       this.description = l10nText('Error');
     }
 
-    this.tooltip = `${component.displayName}\n${component.description}\n${l10nText('Status: {state}', { state: status })}`;
+    this.tooltip = `${instanceLabel ?? component.displayName}\n${component.description}\n${l10nText('Status: {state}', { state: status })}`;
 
     if (status === ServerStatus.Starting && readinessGivenUp === 'timeout') {
       this.iconPath = new vscode.ThemeIcon('clock', new vscode.ThemeColor('editorWarning.foreground'));
@@ -1076,17 +1080,41 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
     }
 
     const components = this.serverManager.getAllServers();
-    const runningServers = this.serverManager.getRunningServers();
+    const currentScope = this.serverManager.getInstanceScopeId();
 
     // batch 112 user order: the telnet status lamp moved out of this tree (own view kbengine.telnetStatus,
-    // see src/telnetTree.ts); this tree lists server processes only
-    return components.map(component => {
-      const runningServer = runningServers.get(component.name);
-      const status = runningServer?.status || ServerStatus.Stopped;
-      const pid = runningServer?.pid;
-
-      return new ServerTreeItem(component, status, pid, runningServer?.readinessGivenUp);
-    });
+    // see src/telnetTree.ts); this tree lists server processes only.
+    // IDE-UX-007: the main row follows the current project scope; same-named
+    // instances started under other scopes/profiles get their own labelled
+    // rows so A and B never blur into each other.
+    const rows: ServerTreeItem[] = [];
+    for (const component of components) {
+      const instances = this.serverManager.getComponentInstances(component.name);
+      const primary =
+        instances.find(server => server.targetId === DEFAULT_TARGET_ID && server.scopeId === currentScope) ??
+        instances.find(server => server.targetId === DEFAULT_TARGET_ID);
+      rows.push(new ServerTreeItem(
+        component,
+        primary?.status || ServerStatus.Stopped,
+        primary?.pid,
+        primary?.readinessGivenUp
+      ));
+      for (const other of instances) {
+        if (other === primary) {
+          continue;
+        }
+        const scopeLabel = formatInstanceScopeLabel(other.scopeId);
+        rows.push(new ServerTreeItem(
+          component,
+          other.status,
+          other.pid,
+          other.readinessGivenUp,
+          `${component.displayName} @ ${scopeLabel}`,
+          scopeLabel
+        ));
+      }
+    }
+    return rows;
   }
 }
 

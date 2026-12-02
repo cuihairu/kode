@@ -228,10 +228,18 @@ export class HotReloadStatusController {
     this.log(`触发: ${triggerText} (去抖 ${debounceMs}ms 到点)`);
   }
 
-  /** 动作完成且无错;无业务回执,只记未确认,禁称成功 */
-  setSentUnverified(): void {
+  /**
+   * 动作完成且无错;无业务回执,只记未确认,禁称成功。
+   * IDE-UX-009: target = the endpoint that actually received the request
+   * (observed via onRequest); when present, an extra target-instance line is
+   * logged so the UI can show which instance this hotfix batch landed on.
+   */
+  setSentUnverified(target?: string): void {
     this.setState('sent-unverified');
     this.log('结果: 已发送(未确认)——未校验业务回执');
+    if (target) {
+      this.log(`目标实例: ${target}`);
+    }
   }
 
   setApplied(detail: string): void {

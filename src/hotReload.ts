@@ -791,17 +791,24 @@ export function setupHotReload(
     // 事实——引擎没起(ECONNREFUSED)如实 failed,2xx 也只到「已发送(未确认)」。
     const runDefaultHotfix = (): void => {
       const injected = options.defaultHotfix ?? {};
+      // IDE-UX-009: capture the endpoint the request actually went to; the
+      // sent-unverified face then names the target instance so the user can
+      // match this hotfix batch against the instance that got it.
+      let targetEndpoint: string | undefined;
       void sendDefaultHotfix([...triggers], {
         transport: injected.transport,
         isPackageDir: injected.isPackageDir,
         scriptRoot: injected.resolveScriptRoot?.() ?? '',
         allowRootLevelStem: injected.resolveAllowRootLevelStem?.() ?? false,
-        onRequest: request => status.log(`默认热更: ${request.method} ${request.url} · body=${request.body}`)
+        onRequest: request => {
+          targetEndpoint = request.url;
+          status.log(`默认热更: ${request.method} ${request.url} · body=${request.body}`);
+        }
       }).then(
         result => {
           annotateStaleResponses(triggers);
           if (result.ok) {
-            updateStatus(() => status.setSentUnverified());
+            updateStatus(() => status.setSentUnverified(targetEndpoint));
             notifyBatchResult(`已发送${result.detail.length > 0 ? `——${result.detail}` : ''}`, false);
             return;
           }

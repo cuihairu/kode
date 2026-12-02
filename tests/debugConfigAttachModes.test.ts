@@ -566,3 +566,59 @@ describe('IDE-PDBG-001 附加模式分派(端口模式 / 进程附加模式)', (
     expect(debugCalls[0].config.connect).toEqual({ host: '127.0.0.1', port: 5678 }); // 端口表 baseapp=5678
   });
 });
+
+// IDE-UX-008: the instance picker (server controls) already resolved a
+// concrete running instance — its PID attaches directly (no second process
+// prompt) and the attach config carries the instance label so the breakpoint
+// session is unambiguous about which embedded Python it landed on.
+describe('IDE-UX-008 选定实例身份直连附加', () => {
+  it('带 preferredPid:跳过模式/进程选择器,PID 与实例标签入配置', async () => {
+    setWorkspaceAt('/tmp/kode-dbg');
+    const memento = seededMemento('process-attach');
+    const manager = makeManager([{ pid: 4321, name: 'baseapp' }], memento);
+    await flushAsync();
+
+    expect(await manager.attachToComponent('baseapp', {
+      preferredPid: 5150,
+      instanceLabel: 'baseapp @ projB'
+    })).toBe(true);
+
+    expect(pickOffers).toHaveLength(0); // identity already resolved: no mode/process picker
+    expect(debugCalls).toHaveLength(1);
+    expect(debugCalls[0].config.processId).toBe(5150);
+    expect(debugCalls[0].config.name).toBe('KBEngine: Python attach to baseapp @ projB');
+    expect(debugCalls[0].config.request).toBe('attach');
+    expect(memento.get<string>(DEBUG_ATTACH_MODE_STATE_KEY)).toBe('process-attach'); // mode memory untouched
+  });
+
+  it('带 preferredPid 且未记忆模式:直连附加,不落模式记忆', async () => {
+    setWorkspaceAt('/tmp/kode-dbg');
+    const memento = new MemoryMemento();
+    const manager = makeManager([], memento);
+    await flushAsync();
+
+    expect(await manager.attachToComponent('bots', {
+      preferredPid: 6161
+    })).toBe(true);
+
+    expect(pickOffers).toHaveLength(0);
+    expect(debugCalls[0].config.processId).toBe(6161);
+    // no instance label: falls back to the component name
+    expect(debugCalls[0].config.name).toBe('KBEngine: Python attach to bots');
+    expect(memento.get<string>(DEBUG_ATTACH_MODE_STATE_KEY)).toBeUndefined();
+  });
+
+  it('不带 preferredPid:保持既有进程选择器行为', async () => {
+    setWorkspaceAt('/tmp/kode-dbg');
+    const memento = seededMemento('process-attach');
+    const manager = makeManager([{ pid: 4321, name: 'baseapp' }], memento);
+    await flushAsync();
+
+    pickQueue.push({ label: '$(check) baseapp', description: '4321' });
+    expect(await manager.attachToComponent('baseapp')).toBe(true);
+
+    expect(pickOffers).toHaveLength(1); // process picker as before
+    expect(debugCalls[0].config.processId).toBe(4321);
+    expect(debugCalls[0].config.name).toBe('KBEngine: Python attach to baseapp');
+  });
+});

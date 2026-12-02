@@ -48,12 +48,16 @@ describe('setupHotReload 流水线注入面配置(HR-PR-04 配置子批)', () =>
   let workspaceFoldersBackup: typeof vscode.workspace.workspaceFolders;
   let contexts: vscode.ExtensionContext[] = [];
   const statusCalls: string[] = [];
+  // IDE-UX-009: setSentUnverified argument face (the endpoint that actually
+  // received the request; undefined when the target endpoint was not captured)
+  const sentUnverifiedTargets: Array<string | undefined> = [];
 
   beforeEach(() => {
     configurationOverrides.clear();
     commandRegistry.reset();
     messages.info.length = 0;
     allFileSystemWatchers.length = 0;
+    sentUnverifiedTargets.length = 0;
     workspaceFoldersBackup = vscode.workspace.workspaceFolders;
     vscode.workspace.workspaceFolders = [{ uri: { fsPath: '/ws' } as never, name: 'ws', index: 0 }];
   });
@@ -86,6 +90,13 @@ describe('setupHotReload 流水线注入面配置(HR-PR-04 配置子批)', () =>
     batchFlushMs?: number;
     batchPreviewThreshold?: number;
     notify?: string;
+    actionName?: string;
+    defaultHotfixTransport?: (request: { url: string; method: string; body: string }) => Promise<{
+      ok: boolean;
+      status: number;
+      durationMs: number;
+      body: string;
+    }>;
     actionRunner?: (name: string) => void | Promise<unknown>;
     readSnapshot?: (file: string) => Promise<FileSnapshot | null>;
     syntaxCheck?: SyntaxCheck;
@@ -98,7 +109,7 @@ describe('setupHotReload 流水线注入面配置(HR-PR-04 配置子批)', () =>
       hotReload: {
         enabled: true,
         globs: ['**/*.py'],
-        actionName: '热更',
+        actionName: options.actionName ?? '热更',
         debounceMs: 100,
         ...(options.stabilityWindowMs !== undefined
           ? { stabilityWindowMs: options.stabilityWindowMs }
@@ -119,12 +130,19 @@ describe('setupHotReload 流水线注入面配置(HR-PR-04 配置子批)', () =>
     const runner = options.actionRunner ?? ((name: string): void => void runCalls.push(name));
     setupHotReload(context, runner, {
       timers: clock.timers,
+      ...(options.defaultHotfixTransport
+        ? {
+            defaultHotfix: {
+              transport: options.defaultHotfixTransport as never
+            }
+          }
+        : {}),
       status: {
         log: (text: string) => void statusCalls.push(text),
         setWatchOff: () => undefined,
         setReady: () => undefined,
         setSending: () => undefined,
-        setSentUnverified: () => undefined,
+        setSentUnverified: (target?: string) => void sentUnverifiedTargets.push(target),
         setFailed: () => undefined,
         setSkippedNoAction: () => undefined,
         setRestartRequired: () => undefined,
@@ -354,6 +372,48 @@ describe('RUST-386 通知模式(HR-UI-013)', () => {
     await flush();
     expect(messages.error).toHaveLength(1);
     expect(messages.error[0]).toContain('自动热重载动作失败');
+  });
+});
+
+// IDE-UX-009: the default-hotfix sent-unverified face names the actual
+// receiving target — the endpoint observed on the outgoing request — so the
+// user can match a hotfix batch against the instance that got it. The
+// transport-fact contract is untouched (2xx = sent, never "success").
+describe('IDE-UX-009 默认热更目标实例面', () => {
+  it('已发送面携带实际收单目标端点(onRequest 观测的 URL)', async () => {
+    const { clock, fireChange } = boot({
+      actionName: '',
+      defaultHotfixTransport: () =>
+        Promise.resolve({ ok: true, status: 200, durationMs: 1, body: 'ok' })
+    });
+    fireChange('/ws/scripts/base/Account.py');
+    expect(clock.tick()).toBe(2);
+    await flush();
+    await flush();
+    expect(sentUnverifiedTargets).toHaveLength(1);
+    expect(sentUnverifiedTargets[0]).toBe('http://127.0.0.1:8090/hotfix?module_name=Account');
+  });
+
+  it('未走默认热更(actionName 通道)时无目标端点实参', async () => {
+    const { clock, fireChange } = boot({ actionName: '热更' });
+    fireChange('/ws/scripts/A.py');
+    expect(clock.tick()).toBe(2);
+    await flush();
+    await flush();
+    expect(sentUnverifiedTargets).toEqual([undefined]);
+  });
+
+  it('发送失败(非 2xx)不落已发送面(传输事实,不假成功)', async () => {
+    const { clock, fireChange } = boot({
+      actionName: '',
+      defaultHotfixTransport: () =>
+        Promise.resolve({ ok: true, status: 503, durationMs: 1, body: 'nope' })
+    });
+    fireChange('/ws/scripts/base/Account.py');
+    expect(clock.tick()).toBe(2);
+    await flush();
+    await flush();
+    expect(sentUnverifiedTargets).toEqual([]);
   });
 });
 });
