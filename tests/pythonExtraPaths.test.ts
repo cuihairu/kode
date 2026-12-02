@@ -324,7 +324,8 @@ describe('syncPythonExtraPaths(装配层)', () => {
     try {
       fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
       fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
-      // 进程模式闸:base 角色桩包在盘才写 pyrightconfig.json
+      // Process-mode gate: the pyrightconfig.json is only written when the
+      // base-role stub package exists on disk.
       fs.mkdirSync(path.join(root, '.kbengine/stubs/base/KBEngine'), { recursive: true });
       fs.writeFileSync(path.join(root, '.kbengine/stubs/base/KBEngine/__init__.pyi'), '# role stub');
       stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
@@ -853,8 +854,11 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     };
     expect(config.typeCheckingMode).toBe('basic');
     expect(config.stubPath).toBe('my-stubs');
-    // 用户项原样保留在最前,管理段追加在后不覆盖(PYRIGHT-ASSETS-001);
-    // 资产根不在本例装配面(/ws 非真目录,解析链如实落空,不落假条目)
+    // User entries stay verbatim at the front; the managed segment appends
+    // after without overwriting (PYRIGHT-ASSETS-001). The assets root is not
+    // resolvable in this fixture's assembly face (/ws is not a real
+    // directory), so the resolution chain honestly yields nothing instead of
+    // fabricating an entry.
     expect(config.extraPaths[0]).toBe('/opt/libs');
     expect(config.extraPaths).toContain('.kbengine/stubs/shared');
     expect(config.extraPaths).toContain('scripts');

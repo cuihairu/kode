@@ -1,1458 +1,1461 @@
-crates/kode-mcp/src/kb.rs
-crates/kode-mcp/src/kb_index.rs
-crates/kode-mcp/src/protocol_frame.rs
-crates/kode-mcp/src/read_node.rs
-crates/kode-mcp/src/semantic_model.rs
-crates/kode-mcp/tests/e2e.rs
-crates/kode-mcp/tests/git_state_large_batch.rs
-crates/kode-mcp/tests/kb_edges.rs
-crates/kode-mcp/tests/kb_index_behavior.rs
-crates/kode-mcp/tests/kb_reconcile_integrity.rs
-crates/kode-mcp/tests/probe_mode.rs
-crates/kode-mcp/tests/units.rs
-crates/kode-parser/src/config_derive.rs
-crates/kode-parser/src/def_format.rs
-crates/kode-parser/src/dep.rs
-crates/kode-parser/src/model.rs
-crates/kode-parser/src/xml.rs
-crates/kode-parser/tests/bins_units.rs
-crates/kode-parser/tests/blind.rs
-crates/kode-parser/tests/config_derive_units.rs
-crates/kode-parser/tests/config_merge_units.rs
-crates/kode-parser/tests/config_resolve_units.rs
-crates/kode-parser/tests/config_units.rs
-crates/kode-parser/tests/def_format_units.rs
-crates/kode-parser/tests/fixtures_golden.rs
-crates/kode-parser/tests/incremental.rs
-crates/kode-parser/tests/json_units.rs
-crates/kode-parser/tests/method_meta_units.rs
-crates/kode-parser/tests/nested_properties.rs
-crates/kode-parser/tests/parser_units.rs
-crates/kode-python/tests/callgraph_test.rs
-crates/kode-root/src/conventions.rs
-crates/kode-root/src/platform.rs
-crates/kode-root/src/resolve.rs
-crates/kode-root/src/scan.rs
-crates/kode-root/tests/discovery.rs
-crates/kode-server/src/lint/rules.rs
-crates/kode-server/src/process_topology.rs
-crates/kode-server/src/property_direction.rs
-crates/kode-server/src/readonly_write.rs
-crates/kode-server/src/receiver_none.rs
-crates/kode-server/src/references.rs
-crates/kode-server/src/role_misuse.rs
-crates/kode-server/src/rpc.rs
-crates/kode-server/src/rpc_arg_count.rs
-crates/kode-server/src/ruff_format.rs
-crates/kode-server/src/ruff_lint.rs
-crates/kode-server/src/semantic_tokens.rs
-crates/kode-server/src/semantics/broadcast.rs
-crates/kode-server/src/semantics/callers.rs
-crates/kode-server/src/semantics/capability.rs
-crates/kode-server/src/semantics/cell.rs
-crates/kode-server/src/semantics/create_api.rs
-crates/kode-server/src/semantics/create_bind.rs
-crates/kode-server/src/semantics/create_params.rs
-crates/kode-server/src/semantics/create_return.rs
-crates/kode-server/src/semantics/create_target.rs
-crates/kode-server/src/semantics/deps.rs
-crates/kode-server/src/semantics/dispatch.rs
-crates/kode-server/src/semantics/doclass.rs
-crates/kode-server/src/semantics/engine_meta.rs
-crates/kode-server/src/semantics/entity_name.rs
-crates/kode-server/src/semantics/expr.rs
-crates/kode-server/src/semantics/facts.rs
-crates/kode-server/src/semantics/impact.rs
-crates/kode-server/src/semantics/mod.rs
-crates/kode-server/src/semantics/nav.rs
-crates/kode-server/src/semantics/query.rs
-crates/kode-server/src/semantics/refs.rs
-crates/kode-server/src/semantics/rename_policy.rs
-crates/kode-server/src/semantics/roots.rs
-crates/kode-server/src/semantics/rpcargs.rs
-crates/kode-server/src/semantics/rules.rs
-crates/kode-server/src/semantics/snapshot.rs
-crates/kode-server/src/semantics/store.rs
-crates/kode-server/src/semantics/types.rs
-crates/kode-server/src/semantics_golden.rs
-crates/kode-server/src/server.rs
-crates/kode-server/src/signature_help.rs
-crates/kode-server/src/space_nav.rs
-crates/kode-server/src/subprocess.rs
-crates/kode-server/src/syntax_gate.rs
-crates/kode-server/src/trap_lints.rs
-crates/kode-server/src/warm_gate.rs
-crates/kode-server/src/wire_codec/golden.rs
-crates/kode-server/src/wire_codec/mod.rs
-crates/kode-server/src/workspace_symbols.rs
-crates/kode-server/tests/api_docs_dispatch.rs
-crates/kode-server/tests/callgraph_pagination_e2e.rs
-crates/kode-server/tests/client_sdk_dispatch.rs
-crates/kode-server/tests/client_sdk_gen_bin.rs
-crates/kode-server/tests/client_sdk_headless.rs
-crates/kode-server/tests/code_action_assembly_golden.rs
-crates/kode-server/tests/code_action_dispatch.rs
-crates/kode-server/tests/code_action_golden.rs
-crates/kode-server/tests/completion_dispatch.rs
-crates/kode-server/tests/completion_golden.rs
-crates/kode-server/tests/completion_units.rs
-crates/kode-server/tests/config_resolve_lane.rs
-crates/kode-server/tests/core_not_debugger.rs
-crates/kode-server/tests/core_runtime_free.rs
-crates/kode-server/tests/database_schema_dispatch.rs
-crates/kode-server/tests/db_lane_isolation.rs
-crates/kode-server/tests/def_md5_dispatch.rs
-crates/kode-server/tests/def_md5_golden.rs
-crates/kode-server/tests/def_md5_units.rs
-crates/kode-server/tests/def_param_hints_golden.rs
-crates/kode-server/tests/def_props_golden.rs
-crates/kode-server/tests/def_rename_golden.rs
-crates/kode-server/tests/definition_dispatch.rs
-crates/kode-server/tests/definition_golden.rs
-crates/kode-server/tests/definition_units.rs
-crates/kode-server/tests/dependency_graph_dispatch.rs
-crates/kode-server/tests/diagnostic_layering_golden.rs
-crates/kode-server/tests/diagnostic_pipeline_golden.rs
-crates/kode-server/tests/diagnostic_push.rs
-crates/kode-server/tests/diagnostics_golden.rs
-crates/kode-server/tests/diagnostics_units.rs
-crates/kode-server/tests/dispatch.rs
-crates/kode-server/tests/document_symbol_dispatch.rs
-crates/kode-server/tests/document_symbols_golden.rs
-crates/kode-server/tests/executor_e2e.rs
-crates/kode-server/tests/executor_ownership.rs
-crates/kode-server/tests/flag_domains_golden.rs
-crates/kode-server/tests/hover_dispatch.rs
-crates/kode-server/tests/hover_golden.rs
-crates/kode-server/tests/hover_units.rs
-crates/kode-server/tests/index_discipline_dispatch.rs
-crates/kode-server/tests/index_gaps_dispatch.rs
-crates/kode-server/tests/index_queue_e2e.rs
-crates/kode-server/tests/ingest_classification_dispatch.rs
-crates/kode-server/tests/lane_gate_e2e.rs
-crates/kode-server/tests/lint_def_python_parity.rs
-crates/kode-server/tests/lint_dispatch.rs
-crates/kode-server/tests/lint_rules.rs
-crates/kode-server/tests/local_return_dispatch.rs
-crates/kode-server/tests/main_eof_exit.rs
-crates/kode-server/tests/message_table_dispatch.rs
-crates/kode-server/tests/process_topology_bin.rs
-crates/kode-server/tests/process_topology_dispatch.rs
-crates/kode-server/tests/process_topology_units.rs
-crates/kode-server/tests/python_call_at_golden.rs
-crates/kode-server/tests/python_callgraph_dispatch.rs
-crates/kode-server/tests/python_method_calls_golden.rs
-crates/kode-server/tests/reference_dispatch.rs
-crates/kode-server/tests/references_golden.rs
-crates/kode-server/tests/references_semantic_golden.rs
-crates/kode-server/tests/rename_dispatch.rs
-crates/kode-server/tests/resp001_responsiveness.rs
-crates/kode-server/tests/resp005_single_core.rs
-crates/kode-server/tests/return_annotations_dispatch.rs
-crates/kode-server/tests/root_lifecycle.rs
-crates/kode-server/tests/root_scope_dispatch.rs
-crates/kode-server/tests/rpc_dispatch.rs
-crates/kode-server/tests/ruff_lint_dispatch.rs
-crates/kode-server/tests/self_flow_dispatch.rs
-crates/kode-server/tests/semantic_golden.rs
-crates/kode-server/tests/semantic_tokens_golden.rs
-crates/kode-server/tests/signature_help_dispatch.rs
-crates/kode-server/tests/signature_help_golden.rs
-crates/kode-server/tests/user_type_contract_dispatch.rs
-crates/kode-server/tests/warm_gate_e2e.rs
-crates/kode-server/tests/wire_codec_units.rs
-crates/kode-server/tests/workspace_file_events_dispatch.rs
-crates/kode-server/tests/workspace_symbol_dispatch.rs
-crates/kode-server/tests/workspace_symbols_golden.rs
-crates/kode-types/src/graph.rs
-crates/kode-types/tests/dump_bin.rs
-crates/kode-types/tests/golden_edges.rs
-crates/kode-types/tests/golden_shapes.rs
-crates/kode-types/tests/methods_units.rs
-crates/kode-types/tests/provenance_units.rs
-crates/kode-types/tests/type_golden.rs
-crates/kode-types/tests/types_units.rs
-crates/kode-vfs/examples/persist_format_bench.rs
-crates/kode-vfs/src/line_index.rs
-crates/kode-vfs/src/parse_cache.rs
-crates/kode-vfs/src/persist_store.rs
-crates/kode-vfs/tests/coordinates.rs
-crates/kode-vfs/tests/vfs.rs
-docs/.vitepress/config.mts
-docs/.vitepress/theme/index.ts
-docs/.vitepress/theme/langAutoRedirect.ts
-plugins/wireshark-kbengine/src/lib.rs
-scripts/generate-api-docs.mjs
-scripts/generate-perf-assets.mjs
-scripts/hot-reload-receiver/referenceReceiver.mjs
-scripts/parser-head2head-ts.mjs
-scripts/verify/lsp-stub-priority.mjs
-src/activate/console.ts
-src/activate/coreServices.ts
-src/activate/diagnostics.ts
-src/activate/generators.ts
-src/activate/hotReload.ts
-src/activate/infrastructure.ts
-src/activate/kodeServiceStatus.ts
-src/activate/languageServices.ts
-src/activate/monitoring.ts
-src/activate/serverControls.ts
-src/activate/utilityCommands.ts
-src/activate/views.ts
-src/autoDebugpy.ts
-src/backend/backgroundWarmup.ts
-src/backend/behaviorLints.ts
-src/backend/cellDataKeyAccess.ts
-src/backend/cellDataKeyTracking.ts
-src/backend/cellDataReadType.ts
-src/backend/cellDataWriteCheck.ts
-src/backend/cellDataWrongKey.ts
-src/backend/codeGeneratorRender.ts
-src/backend/configContract.ts
-src/backend/configContractDiagnostics.ts
-src/backend/configFieldAccess.ts
-src/backend/configProjectStructure.ts
-src/backend/configRelationChecks.ts
-src/backend/configValueValidation.ts
-src/backend/consoleLogTail.ts
-src/backend/convertedObjMembers.ts
-src/backend/databaseDrift.ts
-src/backend/databaseSchemaCore.ts
-src/backend/debugConfigBootstrap.ts
-src/backend/defAnalyzer.ts
-src/backend/defMd5Rust.ts
-src/backend/defMethodConsistency.ts
-src/backend/defPythonParity.ts
-src/backend/defRenamer.ts
-src/backend/documentStore.ts
-src/backend/engineProfile.ts
-src/backend/entitiesRegistrationAudit.ts
-src/backend/entitiesXmlAnalysis.ts
-src/backend/entityBuiltinProperties.ts
-src/backend/entityFlowGraph.ts
-src/backend/entityScriptBaseClassDiagnostics.ts
-src/backend/entityWizard.ts
-src/backend/fileChangeBypass.ts
-src/backend/fileChangeMeta.ts
-src/backend/fixedDictConstructCheck.ts
-src/backend/fixedDictMutationDiagnostics.ts
-src/backend/fixedDictSubscript.ts
-src/backend/flowCallResolver.ts
-src/backend/flowClientEntries.ts
-src/backend/flowContinuations.ts
-src/backend/flowGraphModel.ts
-src/backend/flowReviewSample.ts
-src/backend/flowRpcLinks.ts
-src/backend/folderColorRules.ts
-src/backend/getDictFromObjReturnCheck.ts
-src/backend/gitCommitLog.ts
-src/backend/gitQueryGate.ts
-src/backend/gitRangeTimeline.ts
-src/backend/gitSelectionMap.ts
-src/backend/globalDataIndexCore.ts
-src/backend/hookSequencing.ts
-src/backend/hotReloadChannelConfig.ts
-src/backend/hotReloadChannelSend.ts
-src/backend/hotReloadDefFingerprintLedger.ts
-src/backend/hotReloadDefGate.ts
-src/backend/hotReloadDefHash.ts
-src/backend/hotReloadDefStructure.ts
-src/backend/hotReloadDefaultHotfix.ts
-src/backend/hotReloadFileState.ts
-src/backend/roundTripFields.ts
-src/backend/selfPropertyTypeInference.ts
-src/backend/spaceDataIndexCore.ts
-src/codeGenerator.ts
-src/compositionRoots.ts
-src/configDataMutation.ts
-src/configDerive.ts
-src/configSchemaChain.ts
-src/configVisualizerModel.ts
-src/databaseManagementWebView.ts
-src/databaseSchema.ts
-src/databaseSimulator.ts
-src/databaseWiring.ts
-src/debug/debugSessionRegistry.ts
-src/debugConfig.ts
-src/debugConfigLaunch.ts
-src/defFingerprintInspector.ts
-src/defMd5Check.ts
-src/defParamInlayHints.ts
-src/defPropsInlayHints.ts
-src/defSymbolReferences.ts
-src/definitionWorkspace.ts
-src/engineSpiCodeLens.ts
-src/entityCallGraphView.ts
-src/entityDependency.ts
-src/entityDependencyGraphView.ts
-src/entityDependencyWebView.ts
-src/entityDependencyWebViewHtml.ts
-src/entityFlowWebView.ts
-src/entityMapping.ts
-src/entityTypeStubs.ts
-src/eventApi.ts
-src/extension.ts
-src/flowSwimlanePanel.ts
-src/generated/apiDocs.ts
-src/generated/flagDomains.ts
-src/generated/protocolTypes.ts
-src/generatorForms.ts
-src/gitHistoryDiff.ts
-src/gitHistoryTree.ts
-src/gitRangeHistoryTree.ts
-src/globalDataIndex.ts
-src/hooks.ts
-src/hotReload.ts
-src/hotReloadHistoryView.ts
-src/hotReloadSettingsPanel.ts
-src/hotReloadStatus.ts
-src/inferPipeline.ts
-src/kbeModuleIndex.ts
-src/kbengineDomainMarkers.ts
-src/kbengineStartupScript.ts
-src/kodeCoreCorpusMirror.ts
-src/kodeCoreGateWiring.ts
-src/kodeCoreHealthLight.ts
-src/languageProviders/codeAction.ts
-src/languageProviders/codeLens.ts
-src/languageProviders/completion.ts
-src/languageProviders/hover.ts
-src/languageProviders/hoverBuilders.ts
-src/languageProviders/inlay.ts
-src/languageProviders/navigation.ts
-src/languageProviders/processOwnership.ts
-src/languageProviders/pythonDefinition.ts
-src/languageProviders/references.ts
-src/languageProviders/rename.ts
-src/languageProviders/shared.ts
-src/languageProviders/validation.ts
-src/languageServiceMetrics.ts
-src/lintRuleRegistry.ts
-src/logErrorScan.ts
-src/logWebView.ts
-src/loggingWiring.ts
-src/monitoringWebView.ts
-src/playerDataPanel.ts
-src/profileInterpreter.ts
-src/projectCreate.ts
-src/projectProfiles.ts
-src/projectWizard.ts
-src/protocolSchemaSync.ts
-src/protocolTooling.ts
-src/pythonExtraPaths.ts
-src/pythonStubExport.ts
-src/pythonTestDiscovery.ts
-src/pythonTestRunner.ts
-src/pythonTypeStubs.ts
-src/quickActions.ts
-src/scanRoots.ts
-src/sdk-gen/clientSdkCodegen.ts
-src/sdk-gen/clientSdkGenerator.ts
-src/serverConfigFallbackCore.ts
-src/serverConfigHover.ts
-src/serverConfigMerge.ts
-src/serverConfigResolve.ts
-src/serverManager.ts
-src/sharedFileSnapshot.ts
-src/spaceDataIndex.ts
-src/startEntry.ts
-src/telnetService.ts
-src/telnetStatusBarQuickPick.ts
-src/test/electron/runTest.ts
-src/test/electron/suite/cellDataFullChain.test.ts
-src/test/electron/suite/consoleLive.test.ts
-src/test/electron/suite/debugpyInjectLive.test.ts
-src/test/electron/suite/deletedFileNavigation.test.ts
-src/test/electron/suite/demoNavigation.test.ts
-src/test/electron/suite/dirtyBufferNavigation.test.ts
-src/test/electron/suite/eventCodeLensCold.test.ts
-src/test/electron/suite/exec008Live.test.ts
-src/test/electron/suite/fieldBaseline.test.ts
-src/test/electron/suite/finalMarks.test.ts
-src/test/electron/suite/freshFileNavigation.test.ts
-src/test/electron/suite/gitHistoryHostImpact.test.ts
-src/test/electron/suite/historyRenderProbe.test.ts
-src/test/electron/suite/hotReloadBurstUi.test.ts
-src/test/electron/suite/hoverCancelConverge.test.ts
-src/test/electron/suite/index.ts
-src/test/electron/suite/lintQuickFixBoundaries.test.ts
-src/test/electron/suite/liveObservation.test.ts
-src/test/electron/suite/longSessionNatural.test.ts
-src/test/electron/suite/longSessionResources.test.ts
-src/test/electron/suite/longSessionTrend.test.ts
-src/test/electron/suite/manifestResolved.test.ts
-src/test/electron/suite/multiRootNavigation.test.ts
-src/test/electron/suite/navigationLayouts.test.ts
-src/test/electron/suite/panelOpenSmoke.test.ts
-src/test/electron/suite/plainVariableHover.test.ts
-src/test/electron/suite/publishBench.test.ts
-src/test/electron/suite/pylanceStubPriority.test.ts
-src/test/electron/suite/pylanceWire.test.ts
-src/test/electron/suite/renamedFileMigration.test.ts
-src/test/electron/suite/serviceAttribution.test.ts
-src/test/electron/suite/stormRecovery.test.ts
-src/test/electron/suite/uxWalkthrough.test.ts
-src/test/electron/suite/vsixSmoke.test.ts
-src/test/suite/activationSmoke.test.ts
-src/test/suite/manifest.test.ts
-src/test/suite/providerSmoke.test.ts
-src/test/suite/testUtils.ts
-src/trapDiagnosticsWiring.ts
-src/typeInlayHints.ts
-src/workspaceDiscovery.ts
-src/workspaceIndex.ts
-tests/activationEvents.test.ts
-tests/activationProfile.test.ts
-tests/activationTiming.test.ts
-tests/activeProfile.test.ts
-tests/activeTaskLedger.test.ts
-tests/aiArchitecture.test.ts
-tests/aiChatPanel.test.ts
-tests/aiClient.test.ts
-tests/aiExplainFix.test.ts
-tests/aiStubSuggest.test.ts
-tests/aliasXmlAssist.test.ts
-tests/annotationBuildWorkload.test.ts
-tests/annotationInflightGauge.test.ts
-tests/annotationSourceLog.test.ts
-tests/apiDocsParity.test.ts
-tests/apiDocsRustParity.test.ts
-tests/assetsRootScan.test.ts
-tests/attributeNoneRust.test.ts
-tests/attributeNoneRustParity.test.ts
-tests/autoDebugpy.test.ts
-tests/backgroundWarmup.test.ts
-tests/batch109NavigationWalkthrough.test.ts
-tests/batch110DefVisuals.test.ts
-tests/batch111ReferenceNavigationWalkthrough.test.ts
-tests/batch129TypesXmlSymbolNavigation.test.ts
-tests/batch159RevealSignature.test.ts
-tests/behaviorKnowledge.test.ts
-tests/behaviorKnowledgePipeline.test.ts
-tests/behaviorLints.test.ts
-tests/behaviorLintsGapArms.test.ts
-tests/botsControl.test.ts
-tests/buildCommit.test.ts
-tests/buildProblemMatcher.test.ts
-tests/buildTaskProvider.test.ts
-tests/buildTaskSpec.test.ts
-tests/bundleLoadSmoke.test.ts
-tests/cacheCapacityGauge.test.ts
-tests/cacheMaintenance.test.ts
-tests/callChainViewTabs.test.ts
-tests/callHierarchyCancellation.test.ts
-tests/cancellationTokenBatch3.test.ts
-tests/categoryI18n.test.ts
-tests/cellDataCallbackCheck.test.ts
-tests/cellDataCompletion.test.ts
-tests/cellDataDirtyDef.test.ts
-tests/cellDataKeyAccess.test.ts
-tests/cellDataKeyTracking.test.ts
-tests/cellDataReadType.test.ts
-tests/cellDataWriteCheck.test.ts
-tests/cellDataWrongKey.test.ts
-tests/cellappIndexHover.test.ts
-tests/clientSdkGenerator.test.ts
-tests/clientSdkGeneratorGapArms.test.ts
-tests/cloneBoundaryRegression.test.ts
-tests/cloneCommandsCoverage.test.ts
-tests/cloneMysqlCoverage.test.ts
-tests/codeActionGapArms.test.ts
-tests/codeGenerator.test.ts
-tests/codeGeneratorArmSweep.test.ts
-tests/codeGeneratorBranches.test.ts
-tests/codeGeneratorDirtyBuffer.test.ts
-tests/codeGeneratorFiles.test.ts
-tests/codeGeneratorGaps.test.ts
-tests/codeGeneratorTemplates.test.ts
-tests/completionGapArms.test.ts
-tests/componentStatusPanel.test.ts
-tests/compositionRoots.test.ts
-tests/configCompletion.test.ts
-tests/configContract.test.ts
-tests/configContractDiagnostics.test.ts
-tests/configDataMutation.test.ts
-tests/configDataScanSource.test.ts
-tests/configDeriveScanRoot.test.ts
-tests/configFieldAccess.test.ts
-tests/configFieldIdentity.test.ts
-tests/configGetChainStubs.test.ts
-tests/configImpact.test.ts
-tests/configMarkdownDescription.test.ts
-tests/configNegativeCorpus.test.ts
-tests/configProjectStructure.test.ts
-tests/configReadPaths.test.ts
-tests/configRelationChecks.test.ts
-tests/configSchemaChain.test.ts
-tests/configSchemaHover.test.ts
-tests/configSchemaHoverChain.test.ts
-tests/configSourceFace.test.ts
-tests/configSwitchGifs.test.ts
-tests/configValueValidation.test.ts
-tests/configVisualizerModel.test.ts
-tests/configVisualizerPanel.test.ts
-tests/configVisualizerPanelHtml.test.ts
-tests/consoleHub.test.ts
-tests/consoleLogTail.test.ts
-tests/consoleLogTailGapArms.test.ts
-tests/consoleProtocol.test.ts
-tests/convertedObjMembers.test.ts
-tests/cov-debug-process.test.ts
-tests/cov-defcallchain.test.ts
-tests/cov-entity-schema.test.ts
-tests/cov-languageProviders.test.ts
-tests/cov-longtail.test.ts
-tests/cov-parserWorkerSide.test.ts
-tests/cov-pythonIndexes.test.ts
-tests/cov-smallBranches.test.ts
-tests/covDiagnosticsFindings.test.ts
-tests/covExtensionCommands.test.ts
-tests/covServerControls.test.ts
-tests/covValidationG.test.ts
-tests/covWiringCommands.test.ts
-tests/cpuProfileCapture.test.ts
-tests/crateClosure.test.ts
-tests/createObjFromDictInput.test.ts
-tests/crossDefMethodLookup.test.ts
-tests/dataDictAsyncAvailability.test.ts
-tests/dataDictKeyCompletion.test.ts
-tests/dataDictReadyBudget.test.ts
-tests/dataDictWriterUnion.test.ts
-tests/databaseColumnSource.test.ts
-tests/databaseConnectionRegistry.test.ts
-tests/databaseDrift.test.ts
-tests/databaseDriftCommand.test.ts
-tests/databaseDriftEvidence.test.ts
-tests/databaseDriftEvidenceIntegration.test.ts
-tests/databaseManagementWebView.test.ts
-tests/databaseManagementWebViewHtml.test.ts
-tests/databasePreviewColumnSource.test.ts
-tests/databaseQueryLifecycle.test.ts
-tests/databaseQueryLifecycleIntegration.test.ts
-tests/databaseSchema.test.ts
-tests/databaseSchemaBranches.test.ts
-tests/databaseSchemaCloseRelease.test.ts
-tests/databaseSchemaDeep.test.ts
-tests/databaseSchemaDefParseBudget.test.ts
-tests/databaseSchemaGaps.test.ts
-tests/databaseSchemaImpact.test.ts
-tests/databaseSchemaImpactCommand.test.ts
-tests/databaseSchemaPureNode.test.ts
-tests/databaseSchemaRootIdentity.test.ts
-tests/databaseSchemaRust.test.ts
-tests/databaseSchemaSeam.test.ts
-tests/databaseSimulationCommand.test.ts
-tests/databaseSimulator.test.ts
-tests/databaseTablePreview.test.ts
-tests/databaseTablePreviewCommand.test.ts
-tests/dbgcompatVersionMatrix.test.ts
-tests/debugAttachGuard.test.ts
-tests/debugConfig.test.ts
-tests/debugConfigAttach.test.ts
-tests/debugConfigAttachConnect.test.ts
-tests/debugConfigAttachModes.test.ts
-tests/debugConfigBootstrap.test.ts
-tests/debugConfigBranches.test.ts
-tests/debugConfigLaunchWrite.test.ts
-tests/debugConfigMultiRoot.test.ts
-tests/debugConfigWatcher.test.ts
-tests/debugJsonSchema.test.ts
-tests/debugSessionRegistry.test.ts
-tests/debugStatusBoard.test.ts
-tests/debugStatusTree.test.ts
-tests/debugTargetFocus.test.ts
-tests/debugpyInjectCommand.test.ts
-tests/debugpyInstancePorts.test.ts
-tests/debugpyPortProbe.test.ts
-tests/debugpyPreflight.test.ts
-tests/debugpyWaitAtStartup.test.ts
-tests/defAnalyzer.test.ts
-tests/defAnalyzerCommand.test.ts
-tests/defAnalyzerInheritedNames.test.ts
-tests/defAnalyzerRust.test.ts
-tests/defAnalyzerRustParity.test.ts
-tests/defCallChain.test.ts
-tests/defCallChainExposed.test.ts
-tests/defCallChainOpenDocument.test.ts
-tests/defCallChainShellRedesign.test.ts
-tests/defCallHierarchyIdentity.test.ts
-tests/defChain.test.ts
-tests/defDocumentSymbols.test.ts
-tests/defFingerprintCodeLens.test.ts
-tests/defFingerprintInspector.test.ts
-tests/defFlagDiagnostics.test.ts
-tests/defFormat.test.ts
-tests/defFullType.test.ts
-tests/defImplementations.test.ts
-tests/defMd5Check.test.ts
-tests/defMd5Rust.test.ts
-tests/defMethodBaseChainJump.test.ts
-tests/defMethodConsistency.test.ts
-tests/defMethodConsistencyGaps.test.ts
-tests/defMethodImplQuickFix.test.ts
-tests/defMethodInheritanceHover.test.ts
-tests/defMethodLut.test.ts
-tests/defMethodProcessScope.test.ts
-tests/defParamInlayHints.test.ts
-tests/defParser.test.ts
-tests/defParserByteBudget.test.ts
-tests/defParserGaps.test.ts
-tests/defParserWorkerClone.test.ts
-tests/defParserWorkerHost.test.ts
-tests/defPropertyReferences.test.ts
-tests/defPropsInlayHints.test.ts
-tests/defPythonParity.test.ts
-tests/defReceiverReferences.test.ts
-tests/defReferenceGraph.test.ts
-tests/defReferences.test.ts
-tests/defReferencesDirty.test.ts
-tests/defRenameClosureConflict.test.ts
-tests/defRenameConflict.test.ts
-tests/defRenameDirty.test.ts
-tests/defRenamePythonProperty.test.ts
-tests/defRenameRecheckInputs.test.ts
-tests/defRenameRpc.test.ts
-tests/defRenameVersion.test.ts
-tests/defRenamer.test.ts
-tests/defRenamerBranches.test.ts
-tests/defSymbolReferences.test.ts
-tests/defUnknownTypeQuickFix.test.ts
-tests/definitionInFlightGate.test.ts
-tests/definitionSemantics.test.ts
-tests/definitionSemanticsBranches.test.ts
-tests/definitionSemanticsGapArms.test.ts
-tests/definitionSemanticsGaps.test.ts
-tests/definitionSemanticsIdentityCache.test.ts
-tests/definitionWorkspace.test.ts
-tests/definitionWorkspaceBranches.test.ts
-tests/definitionWorkspaceGaps.test.ts
-tests/definitionWorkspaceLines.test.ts
-tests/demoGameScaffoldPrompt.test.ts
-tests/demoGameTemplate.test.ts
-tests/dependencyGraphParity.test.ts
-tests/dependencyGraphRust.test.ts
-tests/destroyedEntityCaptureDiagnostics.test.ts
-tests/diagnosticScheduler.test.ts
-tests/diagnosticsNls.test.ts
-tests/dictFormatDerivation.test.ts
-tests/dirtyBufferNavigation.test.ts
-tests/discoveryReport.test.ts
-tests/docsCommands.test.ts
-tests/docsLangAutoRedirect.test.ts
-tests/documentAnnotationQueue.test.ts
-tests/documentStore.test.ts
-tests/dualActivationConflict.test.ts
-tests/editIsolationE2E.test.ts
-tests/engineApiMetadata.test.ts
-tests/engineCompatibility.test.ts
-tests/engineLibScan.test.ts
-tests/engineProfile.test.ts
-tests/engineRootAutoFill.test.ts
-tests/engineSourceBinding.test.ts
-tests/engineSpiCodeLens.test.ts
-tests/engineTreeProbe.test.ts
-tests/engineVersion.test.ts
-tests/engineVersionDetect.test.ts
-tests/ensureDefaultProfile.test.ts
-tests/entitiesRegistrationAudit.test.ts
-tests/entitiesXmlAnalysis.test.ts
-tests/entityAnnotationType.test.ts
-tests/entityBuiltinProperties.test.ts
-tests/entityCreateCommands.test.ts
-tests/entityCreateWizard.test.ts
-tests/entityDependency.test.ts
-tests/entityDependencyAnalyzer.test.ts
-tests/entityDependencyBranches.test.ts
-tests/entityDependencyGaps.test.ts
-tests/entityDependencyPanel.test.ts
-tests/entityDependencyParentText.test.ts
-tests/entityDependencyRelations.test.ts
-tests/entityDependencyWebView.test.ts
-tests/entityDependencyWebViewRedesign.test.ts
-tests/entityFlowGraph.test.ts
-tests/entityFlowPanel.test.ts
-tests/entityFlowWebViewRedesign.test.ts
-tests/entityMapping.test.ts
-tests/entityMappingBranches.test.ts
-tests/entityMappingDeferredStartup.test.ts
-tests/entityMappingDuplicateDomains.test.ts
-tests/entityMappingFallback.test.ts
-tests/entityMappingGapArms.test.ts
-tests/entityMappingGaps.test.ts
-tests/entityMappingInitialScanRetry.test.ts
-tests/entityMappingManager.test.ts
-tests/entityMappingNegativeCache.test.ts
-tests/entityMappingObjectNegativeCache.test.ts
-tests/entityMappingParseCoalesce.test.ts
-tests/entityMappingScanOrder.test.ts
-tests/entityMappingScanProgress.test.ts
-tests/entityMappingWatcherPatterns.test.ts
-tests/entityRelationsBrowser.test.ts
-tests/entityScriptBaseClassDiagnostics.test.ts
-tests/entityStubRegen.test.ts
-tests/entityTypeStubs.test.ts
-tests/entityWizard.test.ts
-tests/entityWizardFlow.test.ts
-tests/entryHooks.test.ts
-tests/entryScriptBreakpoint.test.ts
-tests/eventApi.test.ts
-tests/eventIndexReadyBudget.test.ts
-tests/eventIndexSeam.test.ts
-tests/eventLoopDelay.test.ts
-tests/explorerProviders.test.ts
-tests/explorerProvidersBranches.test.ts
-tests/explorerProvidersGaps.test.ts
-tests/explorerRootDecorations.test.ts
-tests/explorerTreeDeep.test.ts
-tests/extension.generators.test.ts
-tests/extension.hotreload.test.ts
-tests/extension.misc.test.ts
-tests/extension.nonKbengineWorkspace.test.ts
-tests/extension.profileCommands.test.ts
-tests/extension.pythonIndex.test.ts
-tests/extension.test.ts
-tests/extensionBranches.test.ts
-tests/extensionDisposeOnce.test.ts
-tests/extensionIdentity.test.ts
-tests/extensionTestShared.ts
-tests/extensionWarmup.test.ts
-tests/extensionWorkspaceGate.test.ts
-tests/fake-vscode/commandRegistry.ts
-tests/fake-vscode/core.ts
-tests/fake-vscode/extensionsState.ts
-tests/fake-vscode/l10n.ts
-tests/fake-vscode/languages.ts
-tests/fake-vscode/panelRegistry.ts
-tests/fake-vscode/windowState.ts
-tests/fake-vscode/workspaceState.ts
-tests/fantasydemoDefAnalysis.test.ts
-tests/featureFlagLedger.test.ts
-tests/featureToggles.test.ts
-tests/fileChangeBypass.test.ts
-tests/fileChangeMeta.test.ts
-tests/fileChangeMetaConsumers.test.ts
-tests/fileChangeMetaHardening.test.ts
-tests/fileModifiedLens.test.ts
-tests/fileReadMetrics.test.ts
-tests/finalMarksVerdict.test.ts
-tests/fixedDictConstructCheck.test.ts
-tests/fixedDictMutationDiagnostics.test.ts
-tests/fixedDictSubscript.test.ts
-tests/fixedDictSubscriptGapArms.test.ts
-tests/flagDomainsParity.test.ts
-tests/flowAudiences.test.ts
-tests/flowBridges.test.ts
-tests/flowCallExpansion.test.ts
-tests/flowCallGraphData.test.ts
-tests/flowCallResolver.test.ts
-tests/flowClientEntries.test.ts
-tests/flowContinuations.test.ts
-tests/flowFailureSamples.test.ts
-tests/flowGraphCache.test.ts
-tests/flowGraphModel.test.ts
-tests/flowNodeInspect.test.ts
-tests/flowRealScenarioAcceptance.test.ts
-tests/flowReviewSample.test.ts
-tests/flowRpcLinks.test.ts
-tests/flowScenarioPath.test.ts
-tests/flowSwimlanePanel.test.ts
-tests/flowTextPath.test.ts
-tests/flowUnresolvedRetention.test.ts
-tests/folderColorDecorations.test.ts
-tests/folderColorRules.test.ts
-tests/frameWriter.test.ts
-tests/genDef1AuditDump.test.ts
-tests/genDef1GuardConvention.test.ts
-tests/generatePerfAssets.test.ts
-tests/generatedSourceLenses.test.ts
-tests/generatedSourceMap.test.ts
-tests/generationClaimAudit.test.ts
-tests/generatorAtomicWrite.test.ts
-tests/generatorForms.test.ts
-tests/generatorFormsDirtyBuffer.test.ts
-tests/generatorFormsFiles.test.ts
-tests/generatorProfileSwitch.test.ts
-tests/getDictFromObjReturnCheck.test.ts
-tests/gitCommitLog.test.ts
-tests/gitCommitLogFollow.test.ts
-tests/gitHistory.test.ts
-tests/gitHistoryDiff.test.ts
-tests/gitHistoryDiffGapArms.test.ts
-tests/gitHistoryHostImpact.test.ts
-tests/gitHistoryTree.test.ts
-tests/gitQueryGate.test.ts
-tests/gitQueryGateGapArms.test.ts
-tests/gitRangeHistoryTree.test.ts
-tests/gitRangeTimeline.test.ts
-tests/gitRepoLocate.test.ts
-tests/gitRunner.test.ts
-tests/gitSelectionMap.test.ts
-tests/globalDataIndex.keyparse.test.ts
-tests/globalDataIndex.lifecycle.test.ts
-tests/globalDataIndex.provider.test.ts
-tests/globalDataIndex.scan.test.ts
-tests/globalDataIndex.typeinfer.test.ts
-tests/globalDataIndexAudit.test.ts
-tests/globalDataIndexCoreGapArms.test.ts
-tests/globalDataIndexGapArms.test.ts
-tests/globalDataIndexMarkedQuery.test.ts
-tests/helpers/configCoreContract.ts
-tests/helpers/debugConfigAttachHarness.ts
-tests/helpers/engineRoot.ts
-tests/helpers/engineTree.ts
-tests/helpers/fantasyRoot.ts
-tests/helpers/findPattern.ts
-tests/helpers/hotReloadReceiverHarness.ts
-tests/helpers/kodeDeadServer.cjs
-tests/helpers/kodeFakeServer.cjs
-tests/helpers/largeDefFixture.ts
-tests/helpers/referenceReceiver.ts
-tests/helpers/snippetExpansion.ts
-tests/helpers/vscodeStub.ts
-tests/highlightRegistration.test.ts
-tests/hookSequencing.test.ts
-tests/hookSequencingWiring.test.ts
-tests/hooks.test.ts
-tests/hostVitalsCpuMemory.test.ts
-tests/hotReload.test.ts
-tests/hotReloadAcceptanceMatrix.test.ts
-tests/hotReloadAnnotationDetail.test.ts
-tests/hotReloadAppliedCheck.test.ts
-tests/hotReloadAppliedVerifyWiring.test.ts
-tests/hotReloadAssetsRootWatch.test.ts
-tests/hotReloadBatchSummary.test.ts
-tests/hotReloadBatchSummaryCommand.test.ts
-tests/hotReloadChannelApplied.test.ts
-tests/hotReloadChannelConfig.test.ts
-tests/hotReloadChannelConfigGapArms.test.ts
-tests/hotReloadChannelQuickSwitch.test.ts
-tests/hotReloadChannelRequestPreview.test.ts
-tests/hotReloadChannelSettleParity.test.ts
-tests/hotReloadChannelWiring.test.ts
-tests/hotReloadCompletionMatrix.test.ts
-tests/hotReloadConfigFaces.test.ts
-tests/hotReloadConfigGate.test.ts
-tests/hotReloadDefFingerprintDimensions.test.ts
-tests/hotReloadDefFingerprintLedger.test.ts
-tests/hotReloadDefGateBatchSnapshot.test.ts
-tests/hotReloadDefGateWiring.test.ts
-tests/hotReloadDefHash.test.ts
-tests/hotReloadDefStructure.test.ts
-tests/hotReloadDefaultHotfix.test.ts
-tests/hotReloadDelivery.test.ts
-tests/hotReloadDiagnostics.test.ts
-tests/hotReloadDiskWatch.test.ts
-tests/hotReloadDiskWatchWiring.test.ts
-tests/hotReloadDodDualName.test.ts
-tests/hotReloadDodDualNameConsistency.test.ts
-tests/hotReloadDuringRebuild.test.ts
-tests/hotReloadEligibilityMatrix.test.ts
-tests/hotReloadEndpointHealth.test.ts
-tests/hotReloadEntitiesImpact.test.ts
-tests/hotReloadEntitiesImpactWiring.test.ts
-tests/hotReloadErrorReason.test.ts
-tests/hotReloadExecServiceWiring.test.ts
-tests/hotReloadFallbackCycle.test.ts
-tests/hotReloadFileDecorations.test.ts
-tests/hotReloadFileState.test.ts
-tests/hotReloadFileStateFilter.test.ts
-tests/hotReloadFileStateLens.test.ts
-tests/hotReloadFileStateTransitions.test.ts
-tests/hotReloadFileVersion.test.ts
-tests/hotReloadFingerprintCompare.test.ts
-tests/hotReloadFingerprintStats.test.ts
-tests/hotReloadFireTransportClosure.test.ts
-tests/hotReloadForgetSentWiring.test.ts
-tests/hotReloadGapArms.test.ts
-tests/hotReloadGlobsMaterialize.test.ts
-tests/hotReloadHistoryCore.test.ts
-tests/hotReloadHistoryI18nA11y.test.ts
-tests/hotReloadHistoryView.test.ts
-tests/hotReloadIndexIndependence.test.ts
-tests/hotReloadModuleIdentity.test.ts
-tests/hotReloadNotice.test.ts
-tests/hotReloadPluginApi.test.ts
-tests/hotReloadPluginLoad.test.ts
-tests/hotReloadProviderAssembly.test.ts
-tests/hotReloadProviderExamples.test.ts
-tests/hotReloadProviderSchedulingIsolation.test.ts
-tests/hotReloadProviderWiring.test.ts
-tests/hotReloadQueueControls.test.ts
-tests/hotReloadReceipt.test.ts
-tests/hotReloadReceiptProtocolFixture.test.ts
-tests/hotReloadReceiverApply.test.ts
-tests/hotReloadReceiverHelpers.test.ts
-tests/hotReloadReceiverRoundtrip.test.ts
-tests/hotReloadReceiverSafety.test.ts
-tests/hotReloadReliabilityGate.test.ts
-tests/hotReloadRequestPreview.test.ts
-tests/hotReloadResponseReceiptWiring.test.ts
-tests/hotReloadRetry.test.ts
-tests/hotReloadRetryChannel.test.ts
-tests/hotReloadRetryCommand.test.ts
-tests/hotReloadRetryDefGate.test.ts
-tests/hotReloadRevisionEvidence.test.ts
-tests/hotReloadRevisionEvidenceWiring.test.ts
-tests/hotReloadRevisionGate.test.ts
-tests/hotReloadSavePipeline.test.ts
-tests/hotReloadSecretLeakGuard.test.ts
-tests/hotReloadSettingsPanel.test.ts
-tests/hotReloadSoak.test.ts
-tests/hotReloadStateMachine.test.ts
-tests/hotReloadStatus.test.ts
-tests/hotReloadStopInflightWiring.test.ts
-tests/hotReloadSyntaxGate.test.ts
-tests/hotReloadTargetState.test.ts
-tests/hotReloadTargetStateWiring.test.ts
-tests/hotReloadTempEdit.test.ts
-tests/hotReloadTempEditWiring.test.ts
-tests/hotReloadTransport.test.ts
-tests/hotReloadTransportErrors.test.ts
-tests/hotReloadTriggerConsistency.test.ts
-tests/hotReloadTriggerNameConsistency.test.ts
-tests/hotReloadTypesImpact.test.ts
-tests/hotReloadTypesImpactWiring.test.ts
-tests/hotReloadVersionBadge.test.ts
-tests/hotReloadVersionDocs.test.ts
-tests/hotReloadWatchFallback.test.ts
-tests/hotReloadWatchOffFallback.test.ts
-tests/hotReloadWireProtocolFixture.test.ts
-tests/hotfixSpellingGate.test.ts
-tests/hoverBudget.test.ts
-tests/hoverBudgetGapArms.test.ts
-tests/hoverCancelPropagation.test.ts
-tests/hoverDeadlineContext.test.ts
-tests/hoverGapArms.test.ts
-tests/hoverInFlightGate.test.ts
-tests/hoverLocale.test.ts
-tests/hoverMarkdown.test.ts
-tests/hoverPhaseTiming.test.ts
-tests/hoverWaiterIsolation.test.ts
-tests/httpEndpointPolicy.test.ts
-tests/httpRequestExecutor.test.ts
-tests/httpRequestExecutorMockServer.test.ts
-tests/httpRequestQueue.test.ts
-tests/httpRequestService.test.ts
-tests/httpRequestWiring.test.ts
-tests/httpRequests.test.ts
-tests/icon.test.ts
-tests/ideLiv003LiveWatcherVerification.test.ts
-tests/ideLiv004LiveSpacesVerification.test.ts
-tests/ideLiv005ObservationIdentity.test.ts
-tests/ideLiv006ObservationConnectionState.test.ts
-tests/ideLiv007ExceptionSourceLocator.test.ts
-tests/idxAuditKR26to29.test.ts
-tests/ifaceMerge.test.ts
-tests/implementedByBinding.test.ts
-tests/indexDiskCache.test.ts
-tests/indexEventCoalescer.test.ts
-tests/indexGapsE2e.test.ts
-tests/indexLog.test.ts
-tests/indexMarkedAxisRound2.test.ts
-tests/indexOwnershipContracts.test.ts
-tests/indexResilience.test.ts
-tests/indexScheduler.test.ts
-tests/indexStatusHealth.test.ts
-tests/inferPipeline.test.ts
-tests/inferredCopy.test.ts
-tests/inferredEnrichment.test.ts
-tests/inferredEnrichmentProviders.test.ts
-tests/integrationTagWiring.test.ts
-tests/interactiveDeadlineMeasure.test.ts
-tests/isSameTypeContract.test.ts
-tests/jsonChainPropagation.test.ts
-tests/jsoncAssociation.test.ts
-tests/jumpLog.test.ts
-tests/kbeModuleIndex.test.ts
-tests/kbeParamDocs.test.ts
-tests/kbengineDemoAi.test.ts
-tests/kbengineDemoAssets.test.ts
-tests/kbengineDemoCombat.test.ts
-tests/kbengineDemoNavigation.test.ts
-tests/kbengineDemoWorld.test.ts
-tests/kbengineDomainMarkers.test.ts
-tests/kbengineMetadata.test.ts
-tests/kbengineProtocol.test.ts
-tests/kbengineProtocolGaps.test.ts
-tests/kbengineProtocolReaders.test.ts
-tests/kbengineProtocolSocket.test.ts
-tests/kbengineStartupScript.test.ts
-tests/kbengineStubTemplate.test.ts
-tests/kbugGateHoverPrefilter.test.ts
-tests/kodeCodeActionAssemblyParity.test.ts
-tests/kodeCodeActionParity.test.ts
-tests/kodeCodeActionRust.test.ts
-tests/kodeCompletionParity.test.ts
-tests/kodeCompletionServing.test.ts
-tests/kodeCoreBackendSwitch.test.ts
-tests/kodeCoreClient.test.ts
-tests/kodeCoreClientRespawn.test.ts
-tests/kodeCoreCorpusMirror.test.ts
-tests/kodeCoreCorpusMirrorGenerations.test.ts
-tests/kodeCoreCorpusMirrorOverlay.test.ts
-tests/kodeCoreDifferentialInvalidation.test.ts
-tests/kodeCoreE2E.test.ts
-tests/kodeCoreGate.test.ts
-tests/kodeCoreGateGapArms.test.ts
-tests/kodeCoreGateRoots.test.ts
-tests/kodeCoreGateWiring.test.ts
-tests/kodeCoreHealthLight.test.ts
-tests/kodeCoreInteractiveBudget.test.ts
-tests/kodeCoreRootLifecycle.test.ts
-tests/kodeCoreServingE2E.test.ts
-tests/kodeCoreShadowCorpus.test.ts
-tests/kodeCoreShadowFaces.test.ts
-tests/kodeDefParamHintsParity.test.ts
-tests/kodeDefPropsParity.test.ts
-tests/kodeDefRenameParity.test.ts
-tests/kodeDefinitionParity.test.ts
-tests/kodeDiagnosticLayeringParity.test.ts
-tests/kodeDiagnosticPipelineParity.test.ts
-tests/kodeDiagnosticsParity.test.ts
-tests/kodeDiagnosticsPush.test.ts
-tests/kodeDiagnosticsServing.test.ts
-tests/kodeDocumentSymbolsParity.test.ts
-tests/kodeDocumentSymbolsRust.test.ts
-tests/kodeHoverParity.test.ts
-tests/kodeHoverServing.test.ts
-tests/kodeIndexParity.test.ts
-tests/kodeMcpDefinitions.test.ts
-tests/kodeMcpHealthProbe.test.ts
-tests/kodeParserParity.test.ts
-tests/kodePythonCallAtParity.test.ts
-tests/kodePythonMethodCallsParity.test.ts
-tests/kodeReferencesParity.test.ts
-tests/kodeReferencesRust.test.ts
-tests/kodeReferencesSemanticParity.test.ts
-tests/kodeRenameRust.test.ts
-tests/kodeRootParity.test.ts
-tests/kodeRustFirstDefinitionE2E.test.ts
-tests/kodeSchedulerParity.test.ts
-tests/kodeSemanticTokensParity.test.ts
-tests/kodeServiceStatus.test.ts
-tests/kodeSignatureHelpParity.test.ts
-tests/kodeSignatureHelpRust.test.ts
-tests/kodeTypesParity.test.ts
-tests/kodeWorkspaceSymbolsParity.test.ts
-tests/kodeWorkspaceSymbolsRust.test.ts
-tests/krAud36LayoutCache.test.ts
-tests/krAud37IdentityNote.test.ts
-tests/krAud44WebviewThrottle.test.ts
-tests/krAud65HoverConsistency.test.ts
-tests/kraud32RelativeImport.test.ts
-tests/ksemData05SpaceDataContract.test.ts
-tests/languageProviders.test.ts
-tests/languageProvidersBranches.test.ts
-tests/languageProvidersGaps.test.ts
-tests/languageProvidersInternals.test.ts
-tests/languageServiceMetrics.test.ts
-tests/languageServiceStatus.test.ts
-tests/largeRepoBudgetE2E.test.ts
-tests/launchDependencies.test.ts
-tests/layeredJump.test.ts
-tests/lintRuleRegistry.test.ts
-tests/liveValidationInputs.test.ts
-tests/logCollector.test.ts
-tests/logCollectorSocket.test.ts
-tests/logErrorScan.test.ts
-tests/logErrorScanRedesign.test.ts
-tests/logHub.test.ts
-tests/logParser.test.ts
-tests/logWebView.test.ts
-tests/logWebViewGaps.test.ts
-tests/logWebViewPanel.test.ts
-tests/logWebViewRedesign.test.ts
-tests/managedDir.test.ts
-tests/managedDirExclusions.test.ts
-tests/manifestI18n.test.ts
-tests/memberAccessNavigation.test.ts
-tests/messageTable.test.ts
-tests/messageTableEntity.test.ts
-tests/messageTableExport.test.ts
-tests/messageTablePreview.test.ts
-tests/messageTableRust.test.ts
-tests/methodDefinitionAllFilesFallback.test.ts
-tests/monitoringCollector.test.ts
-tests/monitoringCollectorBranches.test.ts
-tests/monitoringCollectorGaps.test.ts
-tests/monitoringCollectorSocket.test.ts
-tests/monitoringPanel.test.ts
-tests/monitoringWebView.test.ts
-tests/monitoringWebViewBranches.test.ts
-tests/monitoringWebViewGaps.test.ts
-tests/monitoringWebViewRedesign.test.ts
-tests/monitoringWebViewToolbar.test.ts
-tests/mroChainLens.test.ts
-tests/nativeBinary.test.ts
-tests/navPathCompletion.test.ts
-tests/navigationLayoutMatrix.test.ts
-tests/navigationRegression.test.ts
-tests/nlsRuntime.test.ts
-tests/notificationNls.test.ts
-tests/parityGolden.test.ts
-tests/pendingWorkDrain.test.ts
-tests/perf/baseline.bench.ts
-tests/perf/coldHover.bench.ts
-tests/perf/coreSpawn.bench.ts
-tests/perf/defPerf.bench.ts
-tests/perf/discoverySync.bench.ts
-tests/perf/documentStore.bench.ts
-tests/perf/execModesBaseline.test.ts
-tests/perf/fixtures/kode-null-stub.mjs
-tests/perf/gate.bench.ts
-tests/perf/gateBounds.test.ts
-tests/perf/gateBounds.ts
-tests/perf/hotReloadProviderImpact.bench.ts
-tests/perf/hotReloadRebuildTail.bench.ts
-tests/perf/hotReloadScale.bench.ts
-tests/perf/hotReloadScaleBounds.test.ts
-tests/perf/hotReloadScaleBounds.ts
-tests/perf/hotReloadSegment.bench.ts
-tests/perf/hotReloadSegmentBounds.test.ts
-tests/perf/hotReloadSegmentBounds.ts
-tests/perf/hotReloadWatchHttpSoak.bench.ts
-tests/perf/perfBaseline.test.ts
-tests/perf/perfBaseline.ts
-tests/perf/providerIsolation.bench.ts
-tests/perf/realEngineCorpus.bench.ts
-tests/perf/rebuildTailBounds.test.ts
-tests/perf/rebuildTailBounds.ts
-tests/perf/repeatStats.test.ts
-tests/perf/repeatStats.ts
-tests/perf/requestStorm.bench.ts
-tests/perf/servingBounds.test.ts
-tests/perf/servingBounds.ts
-tests/perf/servingGate.bench.ts
-tests/perf/servingSoak.bench.ts
-tests/perf/servingState.bench.ts
-tests/perf/shadowGate.bench.ts
-tests/perf/soak.bench.ts
-tests/perf/timerDelay.bench.ts
-tests/perf/unblockedDefinition.bench.ts
-tests/perf/v02Baseline.bench.ts
-tests/perfCallChainDoc.test.ts
-tests/perfRegression.test.ts
-tests/performancePanel.test.ts
-tests/persistentEntityCallCheck.test.ts
-tests/pickleObjectBoundary.test.ts
-tests/playerCloneExportConfigDefaults.test.ts
-tests/playerCloneExportPreflight.test.ts
-tests/playerCloneExportSourcePick.test.ts
-tests/playerCloneI18n.test.ts
-tests/playerClonePasswordInput.test.ts
-tests/playerCloneProbeTimeoutConfig.test.ts
-tests/playerCloneWizard.test.ts
-tests/playerDataClone.test.ts
-tests/playerDataCloneCommandsGapArms.test.ts
-tests/playerDataCloneExportEncryption.test.ts
-tests/playerDataCloneImportCommand.test.ts
-tests/playerDataCloneRust.test.ts
-tests/playerDataCloneWireSafety.test.ts
-tests/playerDataPanel.test.ts
-tests/playerDataPanelCoverage.test.ts
-tests/playerTaskStatus.test.ts
-tests/postDestroyDiagnostics.test.ts
-tests/postDestroyRust.test.ts
-tests/postDestroyRustParity.test.ts
-tests/processManager.test.ts
-tests/processManagerGapArms.test.ts
-tests/processManagerPosixKill.test.ts
-tests/processOwnershipLens.test.ts
-tests/processOwnershipSwitchLens.test.ts
-tests/processTopologyDiagnostics.test.ts
-tests/processTopologyFlush.test.ts
-tests/processTopologyMultiRoot.test.ts
-tests/processTopologyPerf.test.ts
-tests/processTopologyRust.test.ts
-tests/profileDatabaseConnection.test.ts
-tests/profileHealth.test.ts
-tests/profileIndexSwitch.test.ts
-tests/profileInterpreter.test.ts
-tests/projectCreate.test.ts
-tests/projectImport.test.ts
-tests/projectProfiles.test.ts
-tests/projectTemplate.test.ts
-tests/projectWizard.test.ts
-tests/propertyCodeLens.test.ts
-tests/propertyDirectionDiagnostics.test.ts
-tests/propertyDirectionRust.test.ts
-tests/propertyDirectionRustParity.test.ts
-tests/propertyInitOrderLens.test.ts
-tests/protocolContract.test.ts
-tests/protocolPcapActions.test.ts
-tests/protocolSchema.test.ts
-tests/protocolSchemaSync.test.ts
-tests/protocolTooling.test.ts
-tests/protocolToolingDetect.test.ts
-tests/providerDataSourceDoc.test.ts
-tests/providerNls.test.ts
-tests/providerServingE2E.test.ts
-tests/proxyInternalAttrHints.test.ts
-tests/proxySessionSemanticsDiagnostics.test.ts
-tests/pullRequestTemplate.test.ts
-tests/pyPropertyNavigation.test.ts
-tests/pyreflyInfer.test.ts
-tests/pyrightStubGate.test.ts
-tests/pyspyDump.test.ts
-tests/pythonApiHoverDocs.test.ts
-tests/pythonBaseChain.test.ts
-tests/pythonCallGraphRust.test.ts
-tests/pythonClassIndex.test.ts
-tests/pythonClassIndexGapArms.test.ts
-tests/pythonClassIndexParseFailure.test.ts
-tests/pythonClassIndexSlotSeparation.test.ts
-tests/pythonCompletionColdRefresh.test.ts
-tests/pythonDefinitionGapArms.test.ts
-tests/pythonEditQueryPhaseMetrics.test.ts
-tests/pythonExecService.test.ts
-tests/pythonExecSyntaxCompile.test.ts
-tests/pythonExtraPaths.test.ts
-tests/pythonFunctionCallInjection.test.ts
-tests/pythonHighlightCoexistence.test.ts
-tests/pythonIndexBacklogOverflow.test.ts
-tests/pythonIndexMaintenance.test.ts
-tests/pythonIndexPr5.test.ts
-tests/pythonIndexStageRequestCap.test.ts
-tests/pythonLanguageUtils.test.ts
-tests/pythonLexicalMaskGapArms.test.ts
-tests/pythonLiteralTypes.test.ts
-tests/pythonLocalReturnTypeRust.test.ts
-tests/pythonMethodCallQueries.test.ts
-tests/pythonMixinNavigation.test.ts
-tests/pythonParserWorkerGauge.test.ts
-tests/pythonParserWorkerHost.test.ts
-tests/pythonProvidersInternals.test.ts
-tests/pythonReceiverSection.test.ts
-tests/pythonReturnAnnotationsRust.test.ts
-tests/pythonReturnAnnotationsRustParity.test.ts
-tests/pythonReturnAsyncDiscovery.test.ts
-tests/pythonReturnTypeInference.test.ts
-tests/pythonReturnTypeInferenceGapArms.test.ts
-tests/pythonRoleRoots.test.ts
-tests/pythonScanRules.test.ts
-tests/pythonSelfScope.test.ts
-tests/pythonSelfScopeReceiver.test.ts
-tests/pythonServiceStatus.test.ts
-tests/pythonSignatureGateSurfaces.test.ts
-tests/pythonStubDir.test.ts
-tests/pythonStubExport.test.ts
-tests/pythonSymbolsParity.test.ts
-tests/pythonSyncParseRevisionGuard.test.ts
-tests/pythonTarget.test.ts
-tests/pythonTestDiscovery.test.ts
-tests/pythonTestRunner.test.ts
-tests/pythonTypeStubs.test.ts
-tests/quickActionConfig.test.ts
-tests/quickActionManager.test.ts
-tests/quickActionRunners.test.ts
-tests/quickActionScanner.test.ts
-tests/quickActionTree.test.ts
-tests/quickPickNls.test.ts
-tests/readOnlyWriteDiagnostics.test.ts
-tests/readOnlyWriteRust.test.ts
-tests/readOnlyWriteRustParity.test.ts
-tests/realEngineIntegration.test.ts
-tests/realReproCellMethods.test.ts
-tests/receiverDiagnosticsAsync.test.ts
-tests/receiverDiagnosticsSharedParse.test.ts
-tests/receiverGuardBlockProbe.test.ts
-tests/receiverGuardMethodMemo.test.ts
-tests/receiverNoneAliasInvalidation.test.ts
-tests/receiverNoneAliasUse.test.ts
-tests/receiverNoneAsyncSharedParse.test.ts
-tests/receiverNoneBooleanSemantics.test.ts
-tests/receiverNoneCommentForms.test.ts
-tests/receiverNoneDiagnostics.test.ts
-tests/receiverNoneEarlyExitProof.test.ts
-tests/receiverNoneEngineValidator.test.ts
-tests/receiverNoneGuardQuickFix.test.ts
-tests/receiverNoneLexicalMask.test.ts
-tests/receiverNoneRust.test.ts
-tests/receiverNoneRustParity.test.ts
-tests/redisDrift.test.ts
-tests/redisKeyspaceCommand.test.ts
-tests/redisKeyspaceCoverage.test.ts
-tests/referencesGapArms.test.ts
-tests/relativePathAnchoring.test.ts
-tests/releaseGovernance.test.ts
-tests/remoteConnection.test.ts
-tests/remoteProcessList.test.ts
-tests/remoteServerTree.test.ts
-tests/remoteTargetPathMappings.test.ts
-tests/reproductionSummary.test.ts
-tests/roleMisuseDiagnostics.test.ts
-tests/roleMisuseRustParity.test.ts
-tests/rootConfigGeneration.test.ts
-tests/rootRemovalEvents.test.ts
-tests/roundTripFields.test.ts
-tests/rpcArgCountDiagnostics.test.ts
-tests/rpcArgCountGapArms.test.ts
-tests/rpcArgCountRust.test.ts
-tests/rpcArgCountRustParity.test.ts
-tests/rpcArgTypeCompat.test.ts
-tests/rpcCodeLens.test.ts
-tests/rstDbSchemaTradeoffDoc.test.ts
-tests/rstDefAnalyzerTradeoffDoc.test.ts
-tests/rstDefChainTradeoffDoc.test.ts
-tests/rstGraphScopeTableDoc.test.ts
-tests/rstMessageTableTradeoffDoc.test.ts
-tests/rstPythonR2bDecisionDoc.test.ts
-tests/rstPythonScopeDoc.test.ts
-tests/rstR2IndexInventory.test.ts
-tests/rstServingStatusDoc.test.ts
-tests/ruffConfigEnsure.test.ts
-tests/ruffFormat.test.ts
-tests/ruffLint.test.ts
-tests/runtimeCommands.test.ts
-tests/runtimeMatrix.test.ts
-tests/runtimeQueryWebView.test.ts
-tests/runtimeQueryWebViewRedesign.test.ts
-tests/rustCoreReloadUrlGuard.test.ts
-tests/scalarAssignCheck.test.ts
-tests/scanChunkYield.test.ts
-tests/scanExcludeGlobs.test.ts
-tests/scanProgress.test.ts
-tests/scanRoots.test.ts
-tests/scanRootsAnchor.test.ts
-tests/scanRootsEngineExclusion.test.ts
-tests/scanStageProgress.test.ts
-tests/schemaBuildPhaseGate.test.ts
-tests/schemaCacheCaseSensitivity.test.ts
-tests/schemaCacheIdentity.test.ts
-tests/schemaDefInvalidation.test.ts
-tests/schemaDerivation.test.ts
-tests/schemaHotHitNoRead.test.ts
-tests/schemaHoverPublishedFields.test.ts
-tests/schemaHoverPublishedOnly.test.ts
-tests/schemaInputVersions.test.ts
-tests/schemaNavigationSharedSnapshot.test.ts
-tests/schemaTablePrefixRefresh.test.ts
-tests/schemaTypeRegistryInvalidation.test.ts
-tests/schemaWarmup.test.ts
-tests/sdkGenerationProfile.test.ts
-tests/sdkGenerationTrace.test.ts
-tests/sdkMessageNumberAudit.test.ts
-tests/selfAttributeFlowParseCache.test.ts
-tests/selfAttributeFlowPrecision.test.ts
-tests/selfAttributeFlowRust.test.ts
-tests/selfAttributeFlowRustParity.test.ts
-tests/selfAttributeFlowTypes.test.ts
-tests/selfAttributeNoneDiagnostics.test.ts
-tests/selfAttributeNoneDiagnosticsPerf.test.ts
-tests/selfPropertyHover.test.ts
-tests/selfPropertyTypeInference.test.ts
-tests/semanticIndex.test.ts
-tests/semanticTokens.test.ts
-tests/semanticTokensProvider.test.ts
-tests/serverCommandTarget.test.ts
-tests/serverConfigAnnotations.test.ts
-tests/serverConfigFallbackCore.test.ts
-tests/serverConfigFallbackParity.test.ts
-tests/serverConfigHover.test.ts
-tests/serverConfigMerge.test.ts
-tests/serverConfigRealDefaults.test.ts
-tests/serverConfigResolve.test.ts
-tests/serverConfigSourceComments.test.ts
-tests/serverGroupLaunch.test.ts
-tests/serverManager.test.ts
-tests/serverManagerGaps.test.ts
-tests/serverManagerProcesses.test.ts
-tests/serverManagerRunner.test.ts
-tests/serverManagerToctou.test.ts
-tests/serverProfileLaunch.test.ts
-tests/serverReadiness.test.ts
-tests/serverTargets.test.ts
-tests/settingsGrouping.test.ts
-tests/sharedFileEvents.test.ts
-tests/sharedFileEventsVersion.test.ts
-tests/sharedFileSnapshot.test.ts
-tests/sharedFileTextCache.test.ts
-tests/sim.test.ts
-tests/sim/fakeComponentBin.ts
-tests/sim/machineSimulator.ts
-tests/sim/simCluster.ts
-tests/sim/watcherSimulator.ts
-tests/snapshotCloseRestore.test.ts
-tests/snippetGenerator.test.ts
-tests/snippetGeneratorCommand.test.ts
-tests/snippets.test.ts
-tests/sourceRevealCommandModule.test.ts
-tests/spaceDataIndexCore.test.ts
-tests/spaceDataReadWrite.test.ts
-tests/spaceDataReadyBudget.test.ts
-tests/spaceNavDiagnostics.test.ts
-tests/spaceNavRust.test.ts
-tests/spaceNavRustParity.test.ts
-tests/spaceNavSymbols.test.ts
-tests/spaceWatcherProtocolHonesty.test.ts
-tests/sshConfig.test.ts
-tests/startEntry.test.ts
-tests/startupViewPlaceholders.test.ts
-tests/syntaxGate.test.ts
-tests/taskContext.test.ts
-tests/telnetClient.test.ts
-tests/telnetConsoleMode.test.ts
-tests/telnetDeriveTargets.test.ts
-tests/telnetPythonConsole.test.ts
-tests/telnetService.test.ts
-tests/telnetStatusBarQuickPick.test.ts
-tests/telnetWebView.test.ts
-tests/telnetWebViewRedesign.test.ts
-tests/telnetWiring.test.ts
-tests/themeHighlightCoverage.test.ts
-tests/timerCleanupDiagnostics.test.ts
-tests/tmLanguage.test.ts
-tests/traceBudget.test.ts
-tests/traceCapture.test.ts
-tests/traceCorrelation.test.ts
-tests/traceEventModel.test.ts
-tests/traceImport.test.ts
-tests/traceReplayModel.test.ts
-tests/traceReplayPanel.test.ts
-tests/trapDiagnosticsWiring.test.ts
-tests/trapLintsRustParity.test.ts
-tests/trapsKnowledge.test.ts
-tests/truthCorpus.test.ts
-tests/typeInlayHints.test.ts
-tests/typeInlayHintsDataDictCancel.test.ts
-tests/typePreviewModel.test.ts
-tests/typePreviewView.test.ts
-tests/typeRegistryDirty.test.ts
-tests/typeStorageColdBuildPhased.test.ts
-tests/typeStorageShapeHover.test.ts
-tests/typeStorageUsage.test.ts
-tests/typeStorageUsageColdAsync.test.ts
-tests/typeStorageUsageIncremental.test.ts
-tests/typeStorageWatcherOwnership.test.ts
-tests/typesXmlInjection.test.ts
-tests/typesXmlLensReadOnly.test.ts
-tests/typesXmlReferences.test.ts
-tests/typesXmlStructureCheck.test.ts
-tests/userTypeContract.test.ts
-tests/userTypeContractRust.test.ts
-tests/userTypeContractRustParity.test.ts
-tests/userTypeContractSource.test.ts
-tests/variableSubstitution.test.ts
-tests/venvDiscovery.test.ts
-tests/venvInterpreterPicker.test.ts
-tests/vsixPackaging.test.ts
-tests/vsixSmokeWiring.test.ts
-tests/warmupPanelCache.test.ts
-tests/warmupStages.test.ts
-tests/watcherBoundaryDocs.test.ts
-tests/watcherProtocolAudit.test.ts
-tests/webviewSecurity.test.ts
-tests/webviewStrings.test.ts
-tests/webviewTheme.test.ts
-tests/workbenchCommand.test.ts
-tests/workspaceDiscovery.test.ts
-tests/workspaceDiscoveryFreshness.test.ts
-tests/workspaceDiscoveryTop3.test.ts
-tests/workspaceEventIndex.test.ts
-tests/workspaceFileEventsE2e.test.ts
-tests/workspaceGate.test.ts
-tests/workspaceIndexColdYield.test.ts
-tests/workspaceIndexProgress.test.ts
-tests/workspacePath.test.ts
-tests/workspaceSymbols.test.ts
-tests/workspaceTrustManifest.test.ts
+68 crates/kode-mcp/src/kb.rs
+40 crates/kode-mcp/src/kb_index.rs
+51 crates/kode-mcp/src/protocol_frame.rs
+56 crates/kode-mcp/src/read_node.rs
+142 crates/kode-mcp/src/semantic_model.rs
+36 crates/kode-mcp/tests/e2e.rs
+9 crates/kode-mcp/tests/git_state_large_batch.rs
+33 crates/kode-mcp/tests/kb_edges.rs
+49 crates/kode-mcp/tests/kb_index_behavior.rs
+25 crates/kode-mcp/tests/kb_reconcile_integrity.rs
+7 crates/kode-mcp/tests/probe_mode.rs
+23 crates/kode-mcp/tests/units.rs
+78 crates/kode-parser/src/config_derive.rs
+58 crates/kode-parser/src/def_format.rs
+56 crates/kode-parser/src/dep.rs
+115 crates/kode-parser/src/model.rs
+53 crates/kode-parser/src/xml.rs
+3 crates/kode-parser/tests/bins_units.rs
+12 crates/kode-parser/tests/blind.rs
+48 crates/kode-parser/tests/config_derive_units.rs
+17 crates/kode-parser/tests/config_merge_units.rs
+22 crates/kode-parser/tests/config_resolve_units.rs
+23 crates/kode-parser/tests/config_units.rs
+13 crates/kode-parser/tests/def_format_units.rs
+6 crates/kode-parser/tests/fixtures_golden.rs
+25 crates/kode-parser/tests/incremental.rs
+13 crates/kode-parser/tests/json_units.rs
+6 crates/kode-parser/tests/method_meta_units.rs
+9 crates/kode-parser/tests/nested_properties.rs
+56 crates/kode-parser/tests/parser_units.rs
+31 crates/kode-python/tests/callgraph_test.rs
+30 crates/kode-root/src/conventions.rs
+55 crates/kode-root/src/platform.rs
+82 crates/kode-root/src/resolve.rs
+76 crates/kode-root/src/scan.rs
+62 crates/kode-root/tests/discovery.rs
+61 crates/kode-server/src/lint/rules.rs
+30 crates/kode-server/src/process_topology.rs
+89 crates/kode-server/src/property_direction.rs
+60 crates/kode-server/src/readonly_write.rs
+142 crates/kode-server/src/receiver_none.rs
+222 crates/kode-server/src/references.rs
+24 crates/kode-server/src/role_misuse.rs
+30 crates/kode-server/src/rpc.rs
+42 crates/kode-server/src/rpc_arg_count.rs
+31 crates/kode-server/src/ruff_format.rs
+45 crates/kode-server/src/ruff_lint.rs
+50 crates/kode-server/src/semantic_tokens.rs
+65 crates/kode-server/src/semantics/broadcast.rs
+92 crates/kode-server/src/semantics/callers.rs
+39 crates/kode-server/src/semantics/capability.rs
+95 crates/kode-server/src/semantics/cell.rs
+64 crates/kode-server/src/semantics/create_api.rs
+52 crates/kode-server/src/semantics/create_bind.rs
+81 crates/kode-server/src/semantics/create_params.rs
+35 crates/kode-server/src/semantics/create_return.rs
+55 crates/kode-server/src/semantics/create_target.rs
+39 crates/kode-server/src/semantics/deps.rs
+86 crates/kode-server/src/semantics/dispatch.rs
+49 crates/kode-server/src/semantics/doclass.rs
+51 crates/kode-server/src/semantics/engine_meta.rs
+54 crates/kode-server/src/semantics/entity_name.rs
+57 crates/kode-server/src/semantics/expr.rs
+30 crates/kode-server/src/semantics/facts.rs
+64 crates/kode-server/src/semantics/impact.rs
+117 crates/kode-server/src/semantics/mod.rs
+62 crates/kode-server/src/semantics/nav.rs
+53 crates/kode-server/src/semantics/query.rs
+146 crates/kode-server/src/semantics/refs.rs
+53 crates/kode-server/src/semantics/rename_policy.rs
+33 crates/kode-server/src/semantics/roots.rs
+121 crates/kode-server/src/semantics/rpcargs.rs
+98 crates/kode-server/src/semantics/rules.rs
+77 crates/kode-server/src/semantics/snapshot.rs
+54 crates/kode-server/src/semantics/store.rs
+41 crates/kode-server/src/semantics/types.rs
+22 crates/kode-server/src/semantics_golden.rs
+327 crates/kode-server/src/server.rs
+134 crates/kode-server/src/signature_help.rs
+68 crates/kode-server/src/space_nav.rs
+40 crates/kode-server/src/subprocess.rs
+57 crates/kode-server/src/syntax_gate.rs
+66 crates/kode-server/src/trap_lints.rs
+90 crates/kode-server/src/warm_gate.rs
+36 crates/kode-server/src/wire_codec/golden.rs
+22 crates/kode-server/src/wire_codec/mod.rs
+112 crates/kode-server/src/workspace_symbols.rs
+4 crates/kode-server/tests/api_docs_dispatch.rs
+20 crates/kode-server/tests/callgraph_pagination_e2e.rs
+52 crates/kode-server/tests/client_sdk_dispatch.rs
+16 crates/kode-server/tests/client_sdk_gen_bin.rs
+22 crates/kode-server/tests/client_sdk_headless.rs
+8 crates/kode-server/tests/code_action_assembly_golden.rs
+22 crates/kode-server/tests/code_action_dispatch.rs
+7 crates/kode-server/tests/code_action_golden.rs
+23 crates/kode-server/tests/completion_dispatch.rs
+7 crates/kode-server/tests/completion_golden.rs
+68 crates/kode-server/tests/completion_units.rs
+11 crates/kode-server/tests/config_resolve_lane.rs
+15 crates/kode-server/tests/core_not_debugger.rs
+23 crates/kode-server/tests/core_runtime_free.rs
+35 crates/kode-server/tests/database_schema_dispatch.rs
+26 crates/kode-server/tests/db_lane_isolation.rs
+10 crates/kode-server/tests/def_md5_dispatch.rs
+9 crates/kode-server/tests/def_md5_golden.rs
+210 crates/kode-server/tests/def_md5_units.rs
+7 crates/kode-server/tests/def_param_hints_golden.rs
+5 crates/kode-server/tests/def_props_golden.rs
+3 crates/kode-server/tests/def_rename_golden.rs
+11 crates/kode-server/tests/definition_dispatch.rs
+4 crates/kode-server/tests/definition_golden.rs
+72 crates/kode-server/tests/definition_units.rs
+42 crates/kode-server/tests/dependency_graph_dispatch.rs
+14 crates/kode-server/tests/diagnostic_layering_golden.rs
+5 crates/kode-server/tests/diagnostic_pipeline_golden.rs
+15 crates/kode-server/tests/diagnostic_push.rs
+3 crates/kode-server/tests/diagnostics_golden.rs
+27 crates/kode-server/tests/diagnostics_units.rs
+50 crates/kode-server/tests/dispatch.rs
+15 crates/kode-server/tests/document_symbol_dispatch.rs
+4 crates/kode-server/tests/document_symbols_golden.rs
+53 crates/kode-server/tests/executor_e2e.rs
+13 crates/kode-server/tests/executor_ownership.rs
+5 crates/kode-server/tests/flag_domains_golden.rs
+6 crates/kode-server/tests/hover_dispatch.rs
+6 crates/kode-server/tests/hover_golden.rs
+56 crates/kode-server/tests/hover_units.rs
+11 crates/kode-server/tests/index_discipline_dispatch.rs
+38 crates/kode-server/tests/index_gaps_dispatch.rs
+26 crates/kode-server/tests/index_queue_e2e.rs
+12 crates/kode-server/tests/ingest_classification_dispatch.rs
+19 crates/kode-server/tests/lane_gate_e2e.rs
+17 crates/kode-server/tests/lint_def_python_parity.rs
+20 crates/kode-server/tests/lint_dispatch.rs
+38 crates/kode-server/tests/lint_rules.rs
+35 crates/kode-server/tests/local_return_dispatch.rs
+20 crates/kode-server/tests/main_eof_exit.rs
+113 crates/kode-server/tests/message_table_dispatch.rs
+4 crates/kode-server/tests/process_topology_bin.rs
+6 crates/kode-server/tests/process_topology_dispatch.rs
+46 crates/kode-server/tests/process_topology_units.rs
+3 crates/kode-server/tests/python_call_at_golden.rs
+42 crates/kode-server/tests/python_callgraph_dispatch.rs
+3 crates/kode-server/tests/python_method_calls_golden.rs
+27 crates/kode-server/tests/reference_dispatch.rs
+4 crates/kode-server/tests/references_golden.rs
+7 crates/kode-server/tests/references_semantic_golden.rs
+26 crates/kode-server/tests/rename_dispatch.rs
+21 crates/kode-server/tests/resp001_responsiveness.rs
+15 crates/kode-server/tests/resp005_single_core.rs
+7 crates/kode-server/tests/return_annotations_dispatch.rs
+30 crates/kode-server/tests/root_lifecycle.rs
+22 crates/kode-server/tests/root_scope_dispatch.rs
+44 crates/kode-server/tests/rpc_dispatch.rs
+14 crates/kode-server/tests/ruff_lint_dispatch.rs
+12 crates/kode-server/tests/self_flow_dispatch.rs
+6 crates/kode-server/tests/semantic_golden.rs
+4 crates/kode-server/tests/semantic_tokens_golden.rs
+26 crates/kode-server/tests/signature_help_dispatch.rs
+15 crates/kode-server/tests/signature_help_golden.rs
+6 crates/kode-server/tests/user_type_contract_dispatch.rs
+21 crates/kode-server/tests/warm_gate_e2e.rs
+99 crates/kode-server/tests/wire_codec_units.rs
+35 crates/kode-server/tests/workspace_file_events_dispatch.rs
+23 crates/kode-server/tests/workspace_symbol_dispatch.rs
+14 crates/kode-server/tests/workspace_symbols_golden.rs
+126 crates/kode-types/src/graph.rs
+6 crates/kode-types/tests/dump_bin.rs
+17 crates/kode-types/tests/golden_edges.rs
+15 crates/kode-types/tests/golden_shapes.rs
+10 crates/kode-types/tests/methods_units.rs
+20 crates/kode-types/tests/provenance_units.rs
+4 crates/kode-types/tests/type_golden.rs
+43 crates/kode-types/tests/types_units.rs
+50 crates/kode-vfs/examples/persist_format_bench.rs
+47 crates/kode-vfs/src/line_index.rs
+86 crates/kode-vfs/src/parse_cache.rs
+57 crates/kode-vfs/src/persist_store.rs
+23 crates/kode-vfs/tests/coordinates.rs
+26 crates/kode-vfs/tests/vfs.rs
+13 docs/.vitepress/theme/index.ts
+23 docs/.vitepress/theme/langAutoRedirect.ts
+50 plugins/wireshark-kbengine/src/lib.rs
+62 scripts/generate-api-docs.mjs
+28 scripts/generate-perf-assets.mjs
+324 scripts/hot-reload-receiver/referenceReceiver.mjs
+22 scripts/parser-head2head-ts.mjs
+23 scripts/verify/lsp-stub-priority.mjs
+27 src/activate/console.ts
+30 src/activate/coreServices.ts
+256 src/activate/diagnostics.ts
+74 src/activate/generators.ts
+198 src/activate/hotReload.ts
+77 src/activate/infrastructure.ts
+32 src/activate/kodeServiceStatus.ts
+215 src/activate/languageServices.ts
+82 src/activate/monitoring.ts
+183 src/activate/serverControls.ts
+164 src/activate/utilityCommands.ts
+104 src/activate/views.ts
+93 src/autoDebugpy.ts
+66 src/backend/backgroundWarmup.ts
+64 src/backend/behaviorLints.ts
+52 src/backend/cellDataKeyAccess.ts
+56 src/backend/cellDataKeyTracking.ts
+106 src/backend/cellDataReadType.ts
+38 src/backend/cellDataWriteCheck.ts
+59 src/backend/cellDataWrongKey.ts
+47 src/backend/codeGeneratorRender.ts
+53 src/backend/configContract.ts
+57 src/backend/configContractDiagnostics.ts
+51 src/backend/configFieldAccess.ts
+73 src/backend/configProjectStructure.ts
+79 src/backend/configRelationChecks.ts
+49 src/backend/configValueValidation.ts
+45 src/backend/consoleLogTail.ts
+99 src/backend/convertedObjMembers.ts
+65 src/backend/databaseDrift.ts
+78 src/backend/databaseSchemaCore.ts
+66 src/backend/debugConfigBootstrap.ts
+118 src/backend/defAnalyzer.ts
+23 src/backend/defMd5Rust.ts
+42 src/backend/defMethodConsistency.ts
+31 src/backend/defPythonParity.ts
+126 src/backend/defRenamer.ts
+49 src/backend/documentStore.ts
+25 src/backend/engineProfile.ts
+37 src/backend/entitiesRegistrationAudit.ts
+23 src/backend/entitiesXmlAnalysis.ts
+49 src/backend/entityBuiltinProperties.ts
+75 src/backend/entityFlowGraph.ts
+39 src/backend/entityScriptBaseClassDiagnostics.ts
+51 src/backend/entityWizard.ts
+50 src/backend/fileChangeBypass.ts
+106 src/backend/fileChangeMeta.ts
+84 src/backend/fixedDictConstructCheck.ts
+29 src/backend/fixedDictMutationDiagnostics.ts
+129 src/backend/fixedDictSubscript.ts
+68 src/backend/flowCallResolver.ts
+40 src/backend/flowClientEntries.ts
+37 src/backend/flowContinuations.ts
+50 src/backend/flowGraphModel.ts
+58 src/backend/flowReviewSample.ts
+40 src/backend/flowRpcLinks.ts
+47 src/backend/folderColorRules.ts
+45 src/backend/getDictFromObjReturnCheck.ts
+89 src/backend/gitCommitLog.ts
+73 src/backend/gitQueryGate.ts
+39 src/backend/gitRangeTimeline.ts
+53 src/backend/gitSelectionMap.ts
+160 src/backend/globalDataIndexCore.ts
+37 src/backend/hookSequencing.ts
+117 src/backend/hotReloadChannelConfig.ts
+58 src/backend/hotReloadChannelSend.ts
+46 src/backend/hotReloadDefFingerprintLedger.ts
+61 src/backend/hotReloadDefGate.ts
+73 src/backend/hotReloadDefHash.ts
+50 src/backend/hotReloadDefStructure.ts
+74 src/backend/hotReloadDefaultHotfix.ts
+141 src/backend/hotReloadFileState.ts
+87 src/backend/roundTripFields.ts
+86 src/backend/selfPropertyTypeInference.ts
+58 src/backend/spaceDataIndexCore.ts
+224 src/codeGenerator.ts
+40 src/compositionRoots.ts
+67 src/configDataMutation.ts
+57 src/configDerive.ts
+36 src/configSchemaChain.ts
+70 src/configVisualizerModel.ts
+10 src/configVisualizerPanelHtml.ts
+35 src/databaseManagementWebView.ts
+4 src/databaseManagementWebViewHtml.ts
+177 src/databaseSchema.ts
+87 src/databaseSimulator.ts
+111 src/databaseWiring.ts
+40 src/debug/debugSessionRegistry.ts
+232 src/debugConfig.ts
+42 src/debugConfigLaunch.ts
+1 src/defCallChainProvider.ts
+41 src/defFingerprintInspector.ts
+91 src/defMd5Check.ts
+56 src/defParamInlayHints.ts
+32 src/defPropsInlayHints.ts
+37 src/defSymbolReferences.ts
+240 src/definitionWorkspace.ts
+68 src/engineSpiCodeLens.ts
+29 src/entityCallGraphView.ts
+77 src/entityDependency.ts
+36 src/entityDependencyGraphView.ts
+110 src/entityDependencyWebView.ts
+48 src/entityDependencyWebViewHtml.ts
+33 src/entityFlowWebView.ts
+538 src/entityMapping.ts
+103 src/entityTypeStubs.ts
+36 src/eventApi.ts
+387 src/extension.ts
+67 src/flowSwimlanePanel.ts
+4 src/generated/apiDocs.ts
+12 src/generated/flagDomains.ts
+4 src/generated/protocolTypes.ts
+94 src/generatorForms.ts
+40 src/gitHistoryDiff.ts
+45 src/gitHistoryTree.ts
+59 src/gitRangeHistoryTree.ts
+156 src/globalDataIndex.ts
+25 src/hooks.ts
+527 src/hotReload.ts
+146 src/hotReloadHistoryView.ts
+31 src/hotReloadSettingsPanel.ts
+84 src/hotReloadStatus.ts
+60 src/inferPipeline.ts
+155 src/kbeModuleIndex.ts
+38 src/kbengineDomainMarkers.ts
+51 src/kbengineStartupScript.ts
+72 src/kodeCoreCorpusMirror.ts
+52 src/kodeCoreGateWiring.ts
+57 src/kodeCoreHealthLight.ts
+90 src/languageProviders/codeAction.ts
+52 src/languageProviders/codeLens.ts
+153 src/languageProviders/completion.ts
+282 src/languageProviders/hover.ts
+73 src/languageProviders/hoverBuilders.ts
+52 src/languageProviders/inlay.ts
+157 src/languageProviders/navigation.ts
+52 src/languageProviders/processOwnership.ts
+188 src/languageProviders/pythonDefinition.ts
+102 src/languageProviders/references.ts
+49 src/languageProviders/rename.ts
+38 src/languageProviders/shared.ts
+116 src/languageProviders/validation.ts
+33 src/languageServiceMetrics.ts
+48 src/lintRuleRegistry.ts
+45 src/logErrorScan.ts
+54 src/logWebView.ts
+22 src/loggingWiring.ts
+30 src/monitoringWebView.ts
+12 src/monitoringWebViewHtml.ts
+71 src/playerDataPanel.ts
+39 src/profileInterpreter.ts
+30 src/projectCreate.ts
+38 src/projectProfiles.ts
+22 src/projectWizard.ts
+44 src/protocolSchemaSync.ts
+35 src/protocolTooling.ts
+89 src/pythonExtraPaths.ts
+90 src/pythonStubExport.ts
+38 src/pythonTestDiscovery.ts
+63 src/pythonTestRunner.ts
+157 src/pythonTypeStubs.ts
+84 src/quickActions.ts
+1 src/runtimeQueryWebView.ts
+246 src/scanRoots.ts
+64 src/sdk-gen/clientSdkCodegen.ts
+69 src/sdk-gen/clientSdkGenerator.ts
+53 src/serverConfigFallbackCore.ts
+42 src/serverConfigHover.ts
+78 src/serverConfigMerge.ts
+112 src/serverConfigResolve.ts
+133 src/serverManager.ts
+47 src/sharedFileSnapshot.ts
+35 src/spaceDataIndex.ts
+32 src/startEntry.ts
+76 src/telnetService.ts
+30 src/telnetStatusBarQuickPick.ts
+5 src/telnetWebView.ts
+234 src/test/electron/runTest.ts
+29 src/test/electron/suite/cellDataFullChain.test.ts
+16 src/test/electron/suite/consoleLive.test.ts
+61 src/test/electron/suite/debugpyInjectLive.test.ts
+18 src/test/electron/suite/deletedFileNavigation.test.ts
+6 src/test/electron/suite/demoNavigation.test.ts
+17 src/test/electron/suite/dirtyBufferNavigation.test.ts
+17 src/test/electron/suite/eventCodeLensCold.test.ts
+33 src/test/electron/suite/exec008Live.test.ts
+59 src/test/electron/suite/fieldBaseline.test.ts
+33 src/test/electron/suite/finalMarks.test.ts
+12 src/test/electron/suite/freshFileNavigation.test.ts
+33 src/test/electron/suite/gitHistoryHostImpact.test.ts
+55 src/test/electron/suite/historyRenderProbe.test.ts
+34 src/test/electron/suite/hotReloadBurstUi.test.ts
+66 src/test/electron/suite/hoverCancelConverge.test.ts
+2 src/test/electron/suite/index.ts
+20 src/test/electron/suite/lintQuickFixBoundaries.test.ts
+30 src/test/electron/suite/liveObservation.test.ts
+31 src/test/electron/suite/longSessionNatural.test.ts
+105 src/test/electron/suite/longSessionResources.test.ts
+93 src/test/electron/suite/longSessionTrend.test.ts
+29 src/test/electron/suite/manifestResolved.test.ts
+16 src/test/electron/suite/multiRootNavigation.test.ts
+5 src/test/electron/suite/navigationLayouts.test.ts
+5 src/test/electron/suite/panelOpenSmoke.test.ts
+74 src/test/electron/suite/plainVariableHover.test.ts
+22 src/test/electron/suite/publishBench.test.ts
+29 src/test/electron/suite/pylanceStubPriority.test.ts
+58 src/test/electron/suite/pylanceWire.test.ts
+23 src/test/electron/suite/renamedFileMigration.test.ts
+25 src/test/electron/suite/serviceAttribution.test.ts
+21 src/test/electron/suite/stormRecovery.test.ts
+26 src/test/electron/suite/uxWalkthrough.test.ts
+29 src/test/electron/suite/vsixSmoke.test.ts
+42 src/test/suite/activationSmoke.test.ts
+3 src/test/suite/manifest.test.ts
+6 src/test/suite/providerSmoke.test.ts
+14 src/test/suite/testUtils.ts
+41 src/trapDiagnosticsWiring.ts
+126 src/typeInlayHints.ts
+15 src/webviewTheme.ts
+143 src/workspaceDiscovery.ts
+101 src/workspaceIndex.ts
+14 tests/activationEvents.test.ts
+8 tests/activationProfile.test.ts
+10 tests/activationTiming.test.ts
+6 tests/activeProfile.test.ts
+7 tests/activeTaskLedger.test.ts
+6 tests/aiArchitecture.test.ts
+11 tests/aiChatPanel.test.ts
+12 tests/aiClient.test.ts
+8 tests/aiExplainFix.test.ts
+5 tests/aiStubSuggest.test.ts
+22 tests/aliasXmlAssist.test.ts
+15 tests/annotationBuildWorkload.test.ts
+11 tests/annotationInflightGauge.test.ts
+4 tests/annotationSourceLog.test.ts
+8 tests/apiDocsParity.test.ts
+35 tests/apiDocsRustParity.test.ts
+12 tests/assetsRootScan.test.ts
+28 tests/attributeNoneRust.test.ts
+31 tests/attributeNoneRustParity.test.ts
+22 tests/autoDebugpy.test.ts
+19 tests/backgroundWarmup.test.ts
+17 tests/batch109NavigationWalkthrough.test.ts
+13 tests/batch110DefVisuals.test.ts
+42 tests/batch111ReferenceNavigationWalkthrough.test.ts
+39 tests/batch129TypesXmlSymbolNavigation.test.ts
+14 tests/batch159RevealSignature.test.ts
+3 tests/behaviorKnowledge.test.ts
+15 tests/behaviorKnowledgePipeline.test.ts
+6 tests/behaviorLints.test.ts
+7 tests/behaviorLintsGapArms.test.ts
+12 tests/botsControl.test.ts
+11 tests/buildCommit.test.ts
+6 tests/buildProblemMatcher.test.ts
+5 tests/buildTaskProvider.test.ts
+4 tests/buildTaskSpec.test.ts
+16 tests/bundleLoadSmoke.test.ts
+10 tests/cacheCapacityGauge.test.ts
+3 tests/cacheMaintenance.test.ts
+10 tests/callChainViewTabs.test.ts
+1 tests/callHierarchyCancellation.test.ts
+12 tests/cancellationTokenBatch3.test.ts
+11 tests/categoryI18n.test.ts
+4 tests/cellDataCallbackCheck.test.ts
+17 tests/cellDataCompletion.test.ts
+20 tests/cellDataDirtyDef.test.ts
+17 tests/cellDataKeyAccess.test.ts
+14 tests/cellDataKeyTracking.test.ts
+12 tests/cellDataReadType.test.ts
+77 tests/cellDataWriteCheck.test.ts
+11 tests/cellDataWrongKey.test.ts
+10 tests/cellappIndexHover.test.ts
+45 tests/clientSdkGenerator.test.ts
+22 tests/clientSdkGeneratorGapArms.test.ts
+20 tests/cloneBoundaryRegression.test.ts
+48 tests/cloneCommandsCoverage.test.ts
+33 tests/cloneMysqlCoverage.test.ts
+21 tests/codeActionGapArms.test.ts
+7 tests/codeGenerator.test.ts
+27 tests/codeGeneratorArmSweep.test.ts
+10 tests/codeGeneratorBranches.test.ts
+11 tests/codeGeneratorDirtyBuffer.test.ts
+29 tests/codeGeneratorFiles.test.ts
+7 tests/codeGeneratorGaps.test.ts
+6 tests/codeGeneratorTemplates.test.ts
+32 tests/completionGapArms.test.ts
+6 tests/componentStatusPanel.test.ts
+18 tests/compositionRoots.test.ts
+11 tests/configCompletion.test.ts
+12 tests/configContract.test.ts
+25 tests/configContractDiagnostics.test.ts
+18 tests/configDataMutation.test.ts
+9 tests/configDataScanSource.test.ts
+32 tests/configDeriveScanRoot.test.ts
+41 tests/configFieldAccess.test.ts
+7 tests/configFieldIdentity.test.ts
+12 tests/configGetChainStubs.test.ts
+33 tests/configImpact.test.ts
+37 tests/configMarkdownDescription.test.ts
+40 tests/configNegativeCorpus.test.ts
+49 tests/configProjectStructure.test.ts
+9 tests/configReadPaths.test.ts
+28 tests/configRelationChecks.test.ts
+7 tests/configSchemaChain.test.ts
+2 tests/configSchemaHover.test.ts
+10 tests/configSchemaHoverChain.test.ts
+10 tests/configSourceFace.test.ts
+10 tests/configSwitchGifs.test.ts
+10 tests/configValueValidation.test.ts
+10 tests/configVisualizerModel.test.ts
+9 tests/configVisualizerPanel.test.ts
+11 tests/configVisualizerPanelHtml.test.ts
+8 tests/consoleHub.test.ts
+29 tests/consoleLogTail.test.ts
+52 tests/consoleLogTailGapArms.test.ts
+14 tests/consoleProtocol.test.ts
+65 tests/convertedObjMembers.test.ts
+58 tests/cov-debug-process.test.ts
+46 tests/cov-defcallchain.test.ts
+74 tests/cov-entity-schema.test.ts
+86 tests/cov-languageProviders.test.ts
+64 tests/cov-longtail.test.ts
+3 tests/cov-parserWorkerSide.test.ts
+56 tests/cov-pythonIndexes.test.ts
+6 tests/cov-smallBranches.test.ts
+51 tests/covDiagnosticsFindings.test.ts
+53 tests/covExtensionCommands.test.ts
+26 tests/covServerControls.test.ts
+44 tests/covValidationG.test.ts
+33 tests/covWiringCommands.test.ts
+9 tests/cpuProfileCapture.test.ts
+12 tests/crateClosure.test.ts
+28 tests/createObjFromDictInput.test.ts
+1 tests/crossDefMethodLookup.test.ts
+23 tests/dataDictAsyncAvailability.test.ts
+17 tests/dataDictKeyCompletion.test.ts
+21 tests/dataDictReadyBudget.test.ts
+15 tests/dataDictWriterUnion.test.ts
+4 tests/databaseColumnSource.test.ts
+11 tests/databaseConnectionRegistry.test.ts
+15 tests/databaseDrift.test.ts
+22 tests/databaseDriftCommand.test.ts
+6 tests/databaseDriftEvidence.test.ts
+12 tests/databaseDriftEvidenceIntegration.test.ts
+28 tests/databaseManagementWebView.test.ts
+4 tests/databaseManagementWebViewHtml.test.ts
+6 tests/databasePreviewColumnSource.test.ts
+8 tests/databaseQueryLifecycle.test.ts
+11 tests/databaseQueryLifecycleIntegration.test.ts
+33 tests/databaseSchema.test.ts
+25 tests/databaseSchemaBranches.test.ts
+12 tests/databaseSchemaCloseRelease.test.ts
+43 tests/databaseSchemaDeep.test.ts
+8 tests/databaseSchemaDefParseBudget.test.ts
+77 tests/databaseSchemaGaps.test.ts
+5 tests/databaseSchemaImpact.test.ts
+9 tests/databaseSchemaImpactCommand.test.ts
+13 tests/databaseSchemaPureNode.test.ts
+7 tests/databaseSchemaRootIdentity.test.ts
+6 tests/databaseSchemaRust.test.ts
+5 tests/databaseSchemaSeam.test.ts
+4 tests/databaseSimulationCommand.test.ts
+33 tests/databaseSimulator.test.ts
+5 tests/databaseTablePreview.test.ts
+8 tests/databaseTablePreviewCommand.test.ts
+6 tests/dbgcompatVersionMatrix.test.ts
+7 tests/debugAttachGuard.test.ts
+35 tests/debugConfig.test.ts
+24 tests/debugConfigAttach.test.ts
+40 tests/debugConfigAttachConnect.test.ts
+48 tests/debugConfigAttachModes.test.ts
+6 tests/debugConfigBootstrap.test.ts
+12 tests/debugConfigBranches.test.ts
+21 tests/debugConfigLaunchWrite.test.ts
+9 tests/debugConfigMultiRoot.test.ts
+6 tests/debugConfigWatcher.test.ts
+7 tests/debugJsonSchema.test.ts
+9 tests/debugSessionRegistry.test.ts
+5 tests/debugStatusBoard.test.ts
+4 tests/debugStatusTree.test.ts
+4 tests/debugTargetFocus.test.ts
+7 tests/debugpyInjectCommand.test.ts
+10 tests/debugpyInstancePorts.test.ts
+11 tests/debugpyPortProbe.test.ts
+6 tests/debugpyPreflight.test.ts
+6 tests/debugpyWaitAtStartup.test.ts
+21 tests/defAnalyzer.test.ts
+11 tests/defAnalyzerCommand.test.ts
+11 tests/defAnalyzerInheritedNames.test.ts
+5 tests/defAnalyzerRust.test.ts
+17 tests/defAnalyzerRustParity.test.ts
+2 tests/defCallChain.test.ts
+6 tests/defCallChainExposed.test.ts
+12 tests/defCallChainOpenDocument.test.ts
+4 tests/defCallChainShellRedesign.test.ts
+11 tests/defCallHierarchyIdentity.test.ts
+15 tests/defChain.test.ts
+23 tests/defDocumentSymbols.test.ts
+8 tests/defFingerprintCodeLens.test.ts
+15 tests/defFingerprintInspector.test.ts
+3 tests/defFlagDiagnostics.test.ts
+15 tests/defFormat.test.ts
+14 tests/defFullType.test.ts
+11 tests/defImplementations.test.ts
+33 tests/defMd5Check.test.ts
+5 tests/defMd5Rust.test.ts
+9 tests/defMethodBaseChainJump.test.ts
+9 tests/defMethodConsistency.test.ts
+25 tests/defMethodConsistencyGaps.test.ts
+19 tests/defMethodImplQuickFix.test.ts
+15 tests/defMethodInheritanceHover.test.ts
+39 tests/defMethodLut.test.ts
+11 tests/defMethodProcessScope.test.ts
+25 tests/defParamInlayHints.test.ts
+9 tests/defParser.test.ts
+5 tests/defParserByteBudget.test.ts
+22 tests/defParserGaps.test.ts
+8 tests/defParserWorkerClone.test.ts
+14 tests/defParserWorkerHost.test.ts
+24 tests/defPropertyReferences.test.ts
+15 tests/defPropsInlayHints.test.ts
+26 tests/defPythonParity.test.ts
+9 tests/defReceiverReferences.test.ts
+13 tests/defReferenceGraph.test.ts
+17 tests/defReferences.test.ts
+9 tests/defReferencesDirty.test.ts
+17 tests/defRenameClosureConflict.test.ts
+8 tests/defRenameConflict.test.ts
+14 tests/defRenameDirty.test.ts
+12 tests/defRenamePythonProperty.test.ts
+11 tests/defRenameRecheckInputs.test.ts
+11 tests/defRenameRpc.test.ts
+15 tests/defRenameVersion.test.ts
+74 tests/defRenamer.test.ts
+23 tests/defRenamerBranches.test.ts
+24 tests/defSymbolReferences.test.ts
+19 tests/defUnknownTypeQuickFix.test.ts
+4 tests/definitionInFlightGate.test.ts
+51 tests/definitionSemantics.test.ts
+16 tests/definitionSemanticsBranches.test.ts
+28 tests/definitionSemanticsGapArms.test.ts
+41 tests/definitionSemanticsGaps.test.ts
+16 tests/definitionSemanticsIdentityCache.test.ts
+29 tests/definitionWorkspace.test.ts
+28 tests/definitionWorkspaceBranches.test.ts
+20 tests/definitionWorkspaceGaps.test.ts
+10 tests/definitionWorkspaceLines.test.ts
+5 tests/demoGameScaffoldPrompt.test.ts
+9 tests/demoGameTemplate.test.ts
+45 tests/dependencyGraphParity.test.ts
+21 tests/dependencyGraphRust.test.ts
+7 tests/destroyedEntityCaptureDiagnostics.test.ts
+71 tests/diagnosticScheduler.test.ts
+6 tests/diagnosticsNls.test.ts
+33 tests/dictFormatDerivation.test.ts
+8 tests/dirtyBufferNavigation.test.ts
+41 tests/discoveryReport.test.ts
+31 tests/docsCommands.test.ts
+5 tests/docsLangAutoRedirect.test.ts
+8 tests/documentAnnotationQueue.test.ts
+16 tests/documentStore.test.ts
+4 tests/dualActivationConflict.test.ts
+7 tests/editIsolationE2E.test.ts
+4 tests/engineApiMetadata.test.ts
+17 tests/engineCompatibility.test.ts
+10 tests/engineLibScan.test.ts
+3 tests/engineProfile.test.ts
+16 tests/engineRootAutoFill.test.ts
+7 tests/engineSourceBinding.test.ts
+25 tests/engineSpiCodeLens.test.ts
+11 tests/engineTreeProbe.test.ts
+6 tests/engineVersion.test.ts
+5 tests/engineVersionDetect.test.ts
+7 tests/ensureDefaultProfile.test.ts
+4 tests/entitiesRegistrationAudit.test.ts
+6 tests/entitiesXmlAnalysis.test.ts
+15 tests/entityAnnotationType.test.ts
+18 tests/entityBuiltinProperties.test.ts
+6 tests/entityCreateCommands.test.ts
+34 tests/entityCreateWizard.test.ts
+10 tests/entityDependency.test.ts
+16 tests/entityDependencyAnalyzer.test.ts
+9 tests/entityDependencyBranches.test.ts
+26 tests/entityDependencyGaps.test.ts
+45 tests/entityDependencyPanel.test.ts
+10 tests/entityDependencyParentText.test.ts
+9 tests/entityDependencyRelations.test.ts
+50 tests/entityDependencyWebView.test.ts
+9 tests/entityDependencyWebViewRedesign.test.ts
+9 tests/entityFlowGraph.test.ts
+7 tests/entityFlowPanel.test.ts
+2 tests/entityFlowWebViewRedesign.test.ts
+17 tests/entityMapping.test.ts
+48 tests/entityMappingBranches.test.ts
+7 tests/entityMappingDeferredStartup.test.ts
+6 tests/entityMappingDuplicateDomains.test.ts
+8 tests/entityMappingFallback.test.ts
+35 tests/entityMappingGapArms.test.ts
+26 tests/entityMappingGaps.test.ts
+17 tests/entityMappingInitialScanRetry.test.ts
+79 tests/entityMappingManager.test.ts
+12 tests/entityMappingNegativeCache.test.ts
+27 tests/entityMappingObjectNegativeCache.test.ts
+13 tests/entityMappingParseCoalesce.test.ts
+6 tests/entityMappingScanOrder.test.ts
+5 tests/entityMappingScanProgress.test.ts
+10 tests/entityMappingWatcherPatterns.test.ts
+16 tests/entityRelationsBrowser.test.ts
+10 tests/entityScriptBaseClassDiagnostics.test.ts
+3 tests/entityStubRegen.test.ts
+36 tests/entityTypeStubs.test.ts
+9 tests/entityWizard.test.ts
+11 tests/entityWizardFlow.test.ts
+5 tests/entryHooks.test.ts
+24 tests/entryScriptBreakpoint.test.ts
+5 tests/eventApi.test.ts
+25 tests/eventIndexReadyBudget.test.ts
+5 tests/eventIndexSeam.test.ts
+8 tests/eventLoopDelay.test.ts
+29 tests/explorerProviders.test.ts
+34 tests/explorerProvidersBranches.test.ts
+26 tests/explorerProvidersGaps.test.ts
+10 tests/explorerRootDecorations.test.ts
+13 tests/explorerTreeDeep.test.ts
+12 tests/extension.generators.test.ts
+25 tests/extension.hotreload.test.ts
+25 tests/extension.misc.test.ts
+16 tests/extension.nonKbengineWorkspace.test.ts
+5 tests/extension.profileCommands.test.ts
+16 tests/extension.pythonIndex.test.ts
+267 tests/extension.test.ts
+4 tests/extensionBranches.test.ts
+3 tests/extensionDisposeOnce.test.ts
+9 tests/extensionIdentity.test.ts
+10 tests/extensionTestShared.ts
+7 tests/extensionWarmup.test.ts
+27 tests/extensionWorkspaceGate.test.ts
+9 tests/fake-vscode/commandRegistry.ts
+90 tests/fake-vscode/core.ts
+5 tests/fake-vscode/extensionsState.ts
+8 tests/fake-vscode/l10n.ts
+7 tests/fake-vscode/languages.ts
+17 tests/fake-vscode/panelRegistry.ts
+32 tests/fake-vscode/windowState.ts
+45 tests/fake-vscode/workspaceState.ts
+17 tests/fantasydemoDefAnalysis.test.ts
+4 tests/featureFlagLedger.test.ts
+23 tests/featureToggles.test.ts
+11 tests/fileChangeBypass.test.ts
+16 tests/fileChangeMeta.test.ts
+20 tests/fileChangeMetaConsumers.test.ts
+25 tests/fileChangeMetaHardening.test.ts
+5 tests/fileModifiedLens.test.ts
+10 tests/fileReadMetrics.test.ts
+11 tests/finalMarksVerdict.test.ts
+29 tests/fixedDictConstructCheck.test.ts
+11 tests/fixedDictMutationDiagnostics.test.ts
+53 tests/fixedDictSubscript.test.ts
+21 tests/fixedDictSubscriptGapArms.test.ts
+4 tests/flagDomainsParity.test.ts
+9 tests/flowAudiences.test.ts
+11 tests/flowBridges.test.ts
+62 tests/flowCallExpansion.test.ts
+6 tests/flowCallGraphData.test.ts
+15 tests/flowCallResolver.test.ts
+22 tests/flowClientEntries.test.ts
+22 tests/flowContinuations.test.ts
+65 tests/flowFailureSamples.test.ts
+18 tests/flowGraphCache.test.ts
+10 tests/flowGraphModel.test.ts
+13 tests/flowNodeInspect.test.ts
+52 tests/flowRealScenarioAcceptance.test.ts
+35 tests/flowReviewSample.test.ts
+15 tests/flowRpcLinks.test.ts
+9 tests/flowScenarioPath.test.ts
+22 tests/flowSwimlanePanel.test.ts
+8 tests/flowTextPath.test.ts
+4 tests/flowUnresolvedRetention.test.ts
+6 tests/folderColorDecorations.test.ts
+9 tests/folderColorRules.test.ts
+14 tests/frameWriter.test.ts
+7 tests/genDef1AuditDump.test.ts
+17 tests/genDef1GuardConvention.test.ts
+11 tests/generatePerfAssets.test.ts
+10 tests/generatedSourceLenses.test.ts
+6 tests/generatedSourceMap.test.ts
+10 tests/generationClaimAudit.test.ts
+25 tests/generatorAtomicWrite.test.ts
+6 tests/generatorForms.test.ts
+16 tests/generatorFormsDirtyBuffer.test.ts
+12 tests/generatorFormsFiles.test.ts
+11 tests/generatorProfileSwitch.test.ts
+19 tests/getDictFromObjReturnCheck.test.ts
+17 tests/gitCommitLog.test.ts
+21 tests/gitCommitLogFollow.test.ts
+6 tests/gitHistory.test.ts
+11 tests/gitHistoryDiff.test.ts
+14 tests/gitHistoryDiffGapArms.test.ts
+6 tests/gitHistoryHostImpact.test.ts
+14 tests/gitHistoryTree.test.ts
+30 tests/gitQueryGate.test.ts
+21 tests/gitQueryGateGapArms.test.ts
+34 tests/gitRangeHistoryTree.test.ts
+23 tests/gitRangeTimeline.test.ts
+13 tests/gitRepoLocate.test.ts
+18 tests/gitRunner.test.ts
+29 tests/gitSelectionMap.test.ts
+14 tests/globalDataIndex.keyparse.test.ts
+104 tests/globalDataIndex.lifecycle.test.ts
+10 tests/globalDataIndex.provider.test.ts
+4 tests/globalDataIndex.scan.test.ts
+2 tests/globalDataIndex.typeinfer.test.ts
+31 tests/globalDataIndexAudit.test.ts
+27 tests/globalDataIndexCoreGapArms.test.ts
+18 tests/globalDataIndexGapArms.test.ts
+6 tests/globalDataIndexMarkedQuery.test.ts
+10 tests/helpers/configCoreContract.ts
+19 tests/helpers/debugConfigAttachHarness.ts
+6 tests/helpers/engineRoot.ts
+18 tests/helpers/engineTree.ts
+8 tests/helpers/fantasyRoot.ts
+4 tests/helpers/findPattern.ts
+24 tests/helpers/hotReloadReceiverHarness.ts
+5 tests/helpers/largeDefFixture.ts
+9 tests/helpers/referenceReceiver.ts
+3 tests/helpers/snippetExpansion.ts
+5 tests/helpers/vscodeStub.ts
+64 tests/highlightRegistration.test.ts
+11 tests/hookSequencing.test.ts
+3 tests/hookSequencingWiring.test.ts
+3 tests/hooks.test.ts
+8 tests/hostVitalsCpuMemory.test.ts
+38 tests/hotReload.test.ts
+29 tests/hotReloadAcceptanceMatrix.test.ts
+5 tests/hotReloadAnnotationDetail.test.ts
+10 tests/hotReloadAppliedCheck.test.ts
+33 tests/hotReloadAppliedVerifyWiring.test.ts
+50 tests/hotReloadAssetsRootWatch.test.ts
+6 tests/hotReloadBatchSummary.test.ts
+10 tests/hotReloadBatchSummaryCommand.test.ts
+45 tests/hotReloadChannelApplied.test.ts
+19 tests/hotReloadChannelConfig.test.ts
+24 tests/hotReloadChannelConfigGapArms.test.ts
+37 tests/hotReloadChannelQuickSwitch.test.ts
+14 tests/hotReloadChannelRequestPreview.test.ts
+26 tests/hotReloadChannelSettleParity.test.ts
+6 tests/hotReloadChannelWiring.test.ts
+15 tests/hotReloadCompletionMatrix.test.ts
+16 tests/hotReloadConfigFaces.test.ts
+10 tests/hotReloadConfigGate.test.ts
+13 tests/hotReloadDefFingerprintDimensions.test.ts
+18 tests/hotReloadDefFingerprintLedger.test.ts
+29 tests/hotReloadDefGateBatchSnapshot.test.ts
+32 tests/hotReloadDefGateWiring.test.ts
+5 tests/hotReloadDefHash.test.ts
+11 tests/hotReloadDefStructure.test.ts
+22 tests/hotReloadDefaultHotfix.test.ts
+4 tests/hotReloadDelivery.test.ts
+10 tests/hotReloadDiagnostics.test.ts
+33 tests/hotReloadDiskWatch.test.ts
+63 tests/hotReloadDiskWatchWiring.test.ts
+35 tests/hotReloadDodDualName.test.ts
+27 tests/hotReloadDodDualNameConsistency.test.ts
+32 tests/hotReloadDuringRebuild.test.ts
+20 tests/hotReloadEligibilityMatrix.test.ts
+8 tests/hotReloadEndpointHealth.test.ts
+9 tests/hotReloadEntitiesImpact.test.ts
+11 tests/hotReloadEntitiesImpactWiring.test.ts
+15 tests/hotReloadErrorReason.test.ts
+12 tests/hotReloadExecServiceWiring.test.ts
+20 tests/hotReloadFallbackCycle.test.ts
+3 tests/hotReloadFileDecorations.test.ts
+63 tests/hotReloadFileState.test.ts
+2 tests/hotReloadFileStateFilter.test.ts
+8 tests/hotReloadFileStateLens.test.ts
+25 tests/hotReloadFileStateTransitions.test.ts
+14 tests/hotReloadFileVersion.test.ts
+4 tests/hotReloadFingerprintCompare.test.ts
+18 tests/hotReloadFingerprintStats.test.ts
+34 tests/hotReloadFireTransportClosure.test.ts
+8 tests/hotReloadForgetSentWiring.test.ts
+38 tests/hotReloadGapArms.test.ts
+6 tests/hotReloadGlobsMaterialize.test.ts
+21 tests/hotReloadHistoryCore.test.ts
+9 tests/hotReloadHistoryI18nA11y.test.ts
+45 tests/hotReloadHistoryView.test.ts
+13 tests/hotReloadIndexIndependence.test.ts
+7 tests/hotReloadModuleIdentity.test.ts
+4 tests/hotReloadNotice.test.ts
+19 tests/hotReloadPluginApi.test.ts
+18 tests/hotReloadPluginLoad.test.ts
+7 tests/hotReloadProviderAssembly.test.ts
+6 tests/hotReloadProviderExamples.test.ts
+11 tests/hotReloadProviderSchedulingIsolation.test.ts
+20 tests/hotReloadProviderWiring.test.ts
+13 tests/hotReloadQueueControls.test.ts
+5 tests/hotReloadReceipt.test.ts
+35 tests/hotReloadReceiptProtocolFixture.test.ts
+61 tests/hotReloadReceiverApply.test.ts
+25 tests/hotReloadReceiverHelpers.test.ts
+30 tests/hotReloadReceiverRoundtrip.test.ts
+98 tests/hotReloadReceiverSafety.test.ts
+20 tests/hotReloadReliabilityGate.test.ts
+9 tests/hotReloadRequestPreview.test.ts
+13 tests/hotReloadResponseReceiptWiring.test.ts
+4 tests/hotReloadRetry.test.ts
+8 tests/hotReloadRetryChannel.test.ts
+28 tests/hotReloadRetryCommand.test.ts
+28 tests/hotReloadRetryDefGate.test.ts
+5 tests/hotReloadRevisionEvidence.test.ts
+11 tests/hotReloadRevisionEvidenceWiring.test.ts
+11 tests/hotReloadRevisionGate.test.ts
+73 tests/hotReloadSavePipeline.test.ts
+16 tests/hotReloadSecretLeakGuard.test.ts
+11 tests/hotReloadSettingsPanel.test.ts
+37 tests/hotReloadSoak.test.ts
+20 tests/hotReloadStateMachine.test.ts
+30 tests/hotReloadStatus.test.ts
+14 tests/hotReloadStopInflightWiring.test.ts
+5 tests/hotReloadSyntaxGate.test.ts
+20 tests/hotReloadTargetState.test.ts
+15 tests/hotReloadTargetStateWiring.test.ts
+11 tests/hotReloadTempEdit.test.ts
+3 tests/hotReloadTempEditWiring.test.ts
+27 tests/hotReloadTransport.test.ts
+20 tests/hotReloadTransportErrors.test.ts
+14 tests/hotReloadTriggerConsistency.test.ts
+38 tests/hotReloadTriggerNameConsistency.test.ts
+21 tests/hotReloadTypesImpact.test.ts
+15 tests/hotReloadTypesImpactWiring.test.ts
+16 tests/hotReloadVersionBadge.test.ts
+5 tests/hotReloadVersionDocs.test.ts
+38 tests/hotReloadWatchFallback.test.ts
+18 tests/hotReloadWatchOffFallback.test.ts
+25 tests/hotReloadWireProtocolFixture.test.ts
+11 tests/hotfixSpellingGate.test.ts
+15 tests/hoverBudget.test.ts
+17 tests/hoverBudgetGapArms.test.ts
+9 tests/hoverCancelPropagation.test.ts
+10 tests/hoverDeadlineContext.test.ts
+16 tests/hoverGapArms.test.ts
+7 tests/hoverInFlightGate.test.ts
+5 tests/hoverLocale.test.ts
+9 tests/hoverMarkdown.test.ts
+8 tests/hoverPhaseTiming.test.ts
+3 tests/hoverWaiterIsolation.test.ts
+4 tests/httpEndpointPolicy.test.ts
+4 tests/httpRequestExecutor.test.ts
+9 tests/httpRequestExecutorMockServer.test.ts
+5 tests/httpRequestQueue.test.ts
+31 tests/httpRequestService.test.ts
+12 tests/httpRequestWiring.test.ts
+16 tests/httpRequests.test.ts
+14 tests/icon.test.ts
+4 tests/ideLiv003LiveWatcherVerification.test.ts
+1 tests/ideLiv004LiveSpacesVerification.test.ts
+2 tests/ideLiv005ObservationIdentity.test.ts
+6 tests/ideLiv006ObservationConnectionState.test.ts
+2 tests/ideLiv007ExceptionSourceLocator.test.ts
+23 tests/idxAuditKR26to29.test.ts
+12 tests/ifaceMerge.test.ts
+10 tests/implementedByBinding.test.ts
+35 tests/indexDiskCache.test.ts
+17 tests/indexEventCoalescer.test.ts
+17 tests/indexGapsE2e.test.ts
+13 tests/indexLog.test.ts
+17 tests/indexMarkedAxisRound2.test.ts
+4 tests/indexOwnershipContracts.test.ts
+12 tests/indexResilience.test.ts
+26 tests/indexScheduler.test.ts
+7 tests/indexStatusHealth.test.ts
+30 tests/inferPipeline.test.ts
+2 tests/inferredCopy.test.ts
+2 tests/inferredEnrichment.test.ts
+7 tests/inferredEnrichmentProviders.test.ts
+14 tests/integrationTagWiring.test.ts
+25 tests/interactiveDeadlineMeasure.test.ts
+40 tests/isSameTypeContract.test.ts
+61 tests/jsonChainPropagation.test.ts
+13 tests/jsoncAssociation.test.ts
+6 tests/jumpLog.test.ts
+36 tests/kbeModuleIndex.test.ts
+7 tests/kbeParamDocs.test.ts
+10 tests/kbengineDemoAi.test.ts
+43 tests/kbengineDemoAssets.test.ts
+12 tests/kbengineDemoCombat.test.ts
+2 tests/kbengineDemoNavigation.test.ts
+6 tests/kbengineDemoWorld.test.ts
+14 tests/kbengineDomainMarkers.test.ts
+28 tests/kbengineMetadata.test.ts
+6 tests/kbengineProtocol.test.ts
+22 tests/kbengineProtocolGaps.test.ts
+19 tests/kbengineProtocolReaders.test.ts
+11 tests/kbengineProtocolSocket.test.ts
+9 tests/kbengineStartupScript.test.ts
+6 tests/kbengineStubTemplate.test.ts
+22 tests/kbugGateHoverPrefilter.test.ts
+23 tests/kodeCodeActionAssemblyParity.test.ts
+15 tests/kodeCodeActionParity.test.ts
+19 tests/kodeCodeActionRust.test.ts
+19 tests/kodeCompletionParity.test.ts
+10 tests/kodeCompletionServing.test.ts
+5 tests/kodeCoreBackendSwitch.test.ts
+38 tests/kodeCoreClient.test.ts
+3 tests/kodeCoreClientRespawn.test.ts
+24 tests/kodeCoreCorpusMirror.test.ts
+12 tests/kodeCoreCorpusMirrorGenerations.test.ts
+17 tests/kodeCoreCorpusMirrorOverlay.test.ts
+14 tests/kodeCoreDifferentialInvalidation.test.ts
+23 tests/kodeCoreE2E.test.ts
+36 tests/kodeCoreGate.test.ts
+37 tests/kodeCoreGateGapArms.test.ts
+6 tests/kodeCoreGateRoots.test.ts
+15 tests/kodeCoreGateWiring.test.ts
+13 tests/kodeCoreHealthLight.test.ts
+21 tests/kodeCoreInteractiveBudget.test.ts
+15 tests/kodeCoreRootLifecycle.test.ts
+45 tests/kodeCoreServingE2E.test.ts
+8 tests/kodeCoreShadowCorpus.test.ts
+60 tests/kodeCoreShadowFaces.test.ts
+11 tests/kodeDefParamHintsParity.test.ts
+12 tests/kodeDefPropsParity.test.ts
+15 tests/kodeDefRenameParity.test.ts
+64 tests/kodeDefinitionParity.test.ts
+31 tests/kodeDiagnosticLayeringParity.test.ts
+31 tests/kodeDiagnosticPipelineParity.test.ts
+14 tests/kodeDiagnosticsParity.test.ts
+6 tests/kodeDiagnosticsPush.test.ts
+23 tests/kodeDiagnosticsServing.test.ts
+11 tests/kodeDocumentSymbolsParity.test.ts
+11 tests/kodeDocumentSymbolsRust.test.ts
+36 tests/kodeHoverParity.test.ts
+15 tests/kodeHoverServing.test.ts
+11 tests/kodeIndexParity.test.ts
+9 tests/kodeMcpDefinitions.test.ts
+7 tests/kodeMcpHealthProbe.test.ts
+10 tests/kodeParserParity.test.ts
+6 tests/kodePythonCallAtParity.test.ts
+15 tests/kodePythonMethodCallsParity.test.ts
+30 tests/kodeReferencesParity.test.ts
+19 tests/kodeReferencesRust.test.ts
+28 tests/kodeReferencesSemanticParity.test.ts
+14 tests/kodeRenameRust.test.ts
+5 tests/kodeRootParity.test.ts
+20 tests/kodeRustFirstDefinitionE2E.test.ts
+15 tests/kodeSchedulerParity.test.ts
+10 tests/kodeSemanticTokensParity.test.ts
+19 tests/kodeServiceStatus.test.ts
+22 tests/kodeSignatureHelpParity.test.ts
+11 tests/kodeSignatureHelpRust.test.ts
+14 tests/kodeTypesParity.test.ts
+34 tests/kodeWorkspaceSymbolsParity.test.ts
+11 tests/kodeWorkspaceSymbolsRust.test.ts
+26 tests/krAud36LayoutCache.test.ts
+14 tests/krAud37IdentityNote.test.ts
+11 tests/krAud44WebviewThrottle.test.ts
+8 tests/krAud65HoverConsistency.test.ts
+5 tests/kraud32RelativeImport.test.ts
+17 tests/ksemData05SpaceDataContract.test.ts
+21 tests/languageProviders.test.ts
+39 tests/languageProvidersBranches.test.ts
+23 tests/languageProvidersGaps.test.ts
+35 tests/languageProvidersInternals.test.ts
+7 tests/languageServiceMetrics.test.ts
+10 tests/languageServiceStatus.test.ts
+10 tests/largeRepoBudgetE2E.test.ts
+11 tests/launchDependencies.test.ts
+21 tests/layeredJump.test.ts
+21 tests/lintRuleRegistry.test.ts
+4 tests/liveValidationInputs.test.ts
+9 tests/logCollector.test.ts
+11 tests/logCollectorSocket.test.ts
+12 tests/logErrorScan.test.ts
+3 tests/logErrorScanRedesign.test.ts
+18 tests/logHub.test.ts
+13 tests/logParser.test.ts
+6 tests/logWebView.test.ts
+5 tests/logWebViewGaps.test.ts
+16 tests/logWebViewPanel.test.ts
+5 tests/logWebViewRedesign.test.ts
+9 tests/managedDir.test.ts
+3 tests/managedDirExclusions.test.ts
+19 tests/manifestI18n.test.ts
+7 tests/memberAccessNavigation.test.ts
+44 tests/messageTable.test.ts
+5 tests/messageTableEntity.test.ts
+4 tests/messageTableExport.test.ts
+4 tests/messageTablePreview.test.ts
+17 tests/messageTableRust.test.ts
+9 tests/methodDefinitionAllFilesFallback.test.ts
+11 tests/monitoringCollector.test.ts
+29 tests/monitoringCollectorBranches.test.ts
+17 tests/monitoringCollectorGaps.test.ts
+10 tests/monitoringCollectorSocket.test.ts
+15 tests/monitoringPanel.test.ts
+19 tests/monitoringWebView.test.ts
+8 tests/monitoringWebViewBranches.test.ts
+4 tests/monitoringWebViewGaps.test.ts
+6 tests/monitoringWebViewRedesign.test.ts
+12 tests/monitoringWebViewToolbar.test.ts
+31 tests/mroChainLens.test.ts
+17 tests/nativeBinary.test.ts
+9 tests/navPathCompletion.test.ts
+19 tests/navigationLayoutMatrix.test.ts
+43 tests/navigationRegression.test.ts
+8 tests/nlsRuntime.test.ts
+6 tests/notificationNls.test.ts
+9 tests/parityGolden.test.ts
+9 tests/pendingWorkDrain.test.ts
+12 tests/perf/baseline.bench.ts
+21 tests/perf/coldHover.bench.ts
+17 tests/perf/coreSpawn.bench.ts
+6 tests/perf/defPerf.bench.ts
+16 tests/perf/discoverySync.bench.ts
+15 tests/perf/documentStore.bench.ts
+25 tests/perf/execModesBaseline.test.ts
+5 tests/perf/fixtures/kode-null-stub.mjs
+37 tests/perf/gate.bench.ts
+5 tests/perf/gateBounds.test.ts
+12 tests/perf/gateBounds.ts
+24 tests/perf/hotReloadProviderImpact.bench.ts
+55 tests/perf/hotReloadRebuildTail.bench.ts
+50 tests/perf/hotReloadScale.bench.ts
+4 tests/perf/hotReloadScaleBounds.test.ts
+33 tests/perf/hotReloadScaleBounds.ts
+48 tests/perf/hotReloadSegment.bench.ts
+8 tests/perf/hotReloadSegmentBounds.test.ts
+41 tests/perf/hotReloadSegmentBounds.ts
+44 tests/perf/hotReloadWatchHttpSoak.bench.ts
+5 tests/perf/perfBaseline.test.ts
+10 tests/perf/perfBaseline.ts
+37 tests/perf/providerIsolation.bench.ts
+15 tests/perf/realEngineCorpus.bench.ts
+4 tests/perf/rebuildTailBounds.test.ts
+23 tests/perf/rebuildTailBounds.ts
+2 tests/perf/repeatStats.test.ts
+11 tests/perf/repeatStats.ts
+25 tests/perf/requestStorm.bench.ts
+4 tests/perf/servingBounds.test.ts
+15 tests/perf/servingBounds.ts
+46 tests/perf/servingGate.bench.ts
+48 tests/perf/servingSoak.bench.ts
+28 tests/perf/servingState.bench.ts
+68 tests/perf/shadowGate.bench.ts
+24 tests/perf/soak.bench.ts
+16 tests/perf/timerDelay.bench.ts
+12 tests/perf/unblockedDefinition.bench.ts
+58 tests/perf/v02Baseline.bench.ts
+668 tests/perfCallChainDoc.test.ts
+20 tests/perfRegression.test.ts
+6 tests/performancePanel.test.ts
+10 tests/persistentEntityCallCheck.test.ts
+11 tests/pickleObjectBoundary.test.ts
+10 tests/playerCloneExportConfigDefaults.test.ts
+12 tests/playerCloneExportPreflight.test.ts
+3 tests/playerCloneExportSourcePick.test.ts
+11 tests/playerCloneI18n.test.ts
+4 tests/playerClonePasswordInput.test.ts
+3 tests/playerCloneProbeTimeoutConfig.test.ts
+13 tests/playerCloneWizard.test.ts
+19 tests/playerDataClone.test.ts
+25 tests/playerDataCloneCommandsGapArms.test.ts
+10 tests/playerDataCloneExportEncryption.test.ts
+5 tests/playerDataCloneImportCommand.test.ts
+8 tests/playerDataCloneRust.test.ts
+3 tests/playerDataCloneWireSafety.test.ts
+14 tests/playerDataPanel.test.ts
+37 tests/playerDataPanelCoverage.test.ts
+4 tests/playerTaskStatus.test.ts
+13 tests/postDestroyDiagnostics.test.ts
+10 tests/postDestroyRust.test.ts
+19 tests/postDestroyRustParity.test.ts
+50 tests/processManager.test.ts
+6 tests/processManagerGapArms.test.ts
+8 tests/processManagerPosixKill.test.ts
+10 tests/processOwnershipLens.test.ts
+40 tests/processOwnershipSwitchLens.test.ts
+4 tests/processTopologyDiagnostics.test.ts
+15 tests/processTopologyFlush.test.ts
+8 tests/processTopologyMultiRoot.test.ts
+26 tests/processTopologyPerf.test.ts
+4 tests/processTopologyRust.test.ts
+15 tests/profileDatabaseConnection.test.ts
+12 tests/profileHealth.test.ts
+15 tests/profileIndexSwitch.test.ts
+16 tests/profileInterpreter.test.ts
+18 tests/projectCreate.test.ts
+10 tests/projectImport.test.ts
+17 tests/projectProfiles.test.ts
+7 tests/projectTemplate.test.ts
+18 tests/projectWizard.test.ts
+7 tests/propertyCodeLens.test.ts
+36 tests/propertyDirectionDiagnostics.test.ts
+21 tests/propertyDirectionRust.test.ts
+39 tests/propertyDirectionRustParity.test.ts
+5 tests/propertyInitOrderLens.test.ts
+74 tests/protocolContract.test.ts
+13 tests/protocolPcapActions.test.ts
+16 tests/protocolSchema.test.ts
+10 tests/protocolSchemaSync.test.ts
+6 tests/protocolTooling.test.ts
+4 tests/protocolToolingDetect.test.ts
+10 tests/providerDataSourceDoc.test.ts
+6 tests/providerNls.test.ts
+19 tests/providerServingE2E.test.ts
+6 tests/proxyInternalAttrHints.test.ts
+6 tests/proxySessionSemanticsDiagnostics.test.ts
+4 tests/pullRequestTemplate.test.ts
+12 tests/pyPropertyNavigation.test.ts
+1 tests/pyreflyInfer.test.ts
+21 tests/pyrightStubGate.test.ts
+13 tests/pyspyDump.test.ts
+11 tests/pythonApiHoverDocs.test.ts
+16 tests/pythonBaseChain.test.ts
+18 tests/pythonCallGraphRust.test.ts
+77 tests/pythonClassIndex.test.ts
+48 tests/pythonClassIndexGapArms.test.ts
+10 tests/pythonClassIndexParseFailure.test.ts
+12 tests/pythonClassIndexSlotSeparation.test.ts
+10 tests/pythonCompletionColdRefresh.test.ts
+49 tests/pythonDefinitionGapArms.test.ts
+6 tests/pythonEditQueryPhaseMetrics.test.ts
+51 tests/pythonExecService.test.ts
+5 tests/pythonExecSyntaxCompile.test.ts
+40 tests/pythonExtraPaths.test.ts
+35 tests/pythonFunctionCallInjection.test.ts
+17 tests/pythonHighlightCoexistence.test.ts
+16 tests/pythonIndexBacklogOverflow.test.ts
+8 tests/pythonIndexMaintenance.test.ts
+56 tests/pythonIndexPr5.test.ts
+8 tests/pythonIndexStageRequestCap.test.ts
+8 tests/pythonLanguageUtils.test.ts
+27 tests/pythonLexicalMaskGapArms.test.ts
+6 tests/pythonLiteralTypes.test.ts
+14 tests/pythonLocalReturnTypeRust.test.ts
+7 tests/pythonMethodCallQueries.test.ts
+8 tests/pythonMixinNavigation.test.ts
+22 tests/pythonParserWorkerGauge.test.ts
+42 tests/pythonParserWorkerHost.test.ts
+18 tests/pythonProvidersInternals.test.ts
+21 tests/pythonReceiverSection.test.ts
+8 tests/pythonReturnAnnotationsRust.test.ts
+16 tests/pythonReturnAnnotationsRustParity.test.ts
+3 tests/pythonReturnAsyncDiscovery.test.ts
+84 tests/pythonReturnTypeInference.test.ts
+16 tests/pythonReturnTypeInferenceGapArms.test.ts
+12 tests/pythonRoleRoots.test.ts
+11 tests/pythonScanRules.test.ts
+6 tests/pythonSelfScope.test.ts
+6 tests/pythonSelfScopeReceiver.test.ts
+8 tests/pythonServiceStatus.test.ts
+7 tests/pythonSignatureGateSurfaces.test.ts
+9 tests/pythonStubDir.test.ts
+15 tests/pythonStubExport.test.ts
+8 tests/pythonSymbolsParity.test.ts
+12 tests/pythonSyncParseRevisionGuard.test.ts
+22 tests/pythonTarget.test.ts
+8 tests/pythonTestDiscovery.test.ts
+11 tests/pythonTestRunner.test.ts
+40 tests/pythonTypeStubs.test.ts
+8 tests/quickActionConfig.test.ts
+47 tests/quickActionManager.test.ts
+13 tests/quickActionRunners.test.ts
+7 tests/quickActionScanner.test.ts
+5 tests/quickActionTree.test.ts
+13 tests/quickPickNls.test.ts
+15 tests/readOnlyWriteDiagnostics.test.ts
+14 tests/readOnlyWriteRust.test.ts
+21 tests/readOnlyWriteRustParity.test.ts
+4 tests/realEngineIntegration.test.ts
+34 tests/realReproCellMethods.test.ts
+7 tests/receiverDiagnosticsAsync.test.ts
+10 tests/receiverDiagnosticsSharedParse.test.ts
+10 tests/receiverGuardBlockProbe.test.ts
+6 tests/receiverGuardMethodMemo.test.ts
+3 tests/receiverNoneAliasInvalidation.test.ts
+4 tests/receiverNoneAliasUse.test.ts
+30 tests/receiverNoneAsyncSharedParse.test.ts
+3 tests/receiverNoneBooleanSemantics.test.ts
+9 tests/receiverNoneCommentForms.test.ts
+15 tests/receiverNoneDiagnostics.test.ts
+3 tests/receiverNoneEarlyExitProof.test.ts
+7 tests/receiverNoneEngineValidator.test.ts
+23 tests/receiverNoneGuardQuickFix.test.ts
+5 tests/receiverNoneLexicalMask.test.ts
+18 tests/receiverNoneRust.test.ts
+22 tests/receiverNoneRustParity.test.ts
+1 tests/redisDrift.test.ts
+2 tests/redisKeyspaceCommand.test.ts
+6 tests/redisKeyspaceCoverage.test.ts
+19 tests/referencesGapArms.test.ts
+7 tests/relativePathAnchoring.test.ts
+9 tests/releaseGovernance.test.ts
+8 tests/remoteConnection.test.ts
+5 tests/remoteProcessList.test.ts
+4 tests/remoteServerTree.test.ts
+4 tests/remoteTargetPathMappings.test.ts
+4 tests/reproductionSummary.test.ts
+38 tests/roleMisuseDiagnostics.test.ts
+19 tests/roleMisuseRustParity.test.ts
+4 tests/rootConfigGeneration.test.ts
+4 tests/rootRemovalEvents.test.ts
+60 tests/roundTripFields.test.ts
+11 tests/rpcArgCountDiagnostics.test.ts
+18 tests/rpcArgCountGapArms.test.ts
+16 tests/rpcArgCountRust.test.ts
+37 tests/rpcArgCountRustParity.test.ts
+6 tests/rpcArgTypeCompat.test.ts
+4 tests/rpcCodeLens.test.ts
+6 tests/rstDbSchemaTradeoffDoc.test.ts
+5 tests/rstDefAnalyzerTradeoffDoc.test.ts
+6 tests/rstDefChainTradeoffDoc.test.ts
+4 tests/rstGraphScopeTableDoc.test.ts
+7 tests/rstMessageTableTradeoffDoc.test.ts
+18 tests/rstPythonR2bDecisionDoc.test.ts
+8 tests/rstPythonScopeDoc.test.ts
+8 tests/rstR2IndexInventory.test.ts
+17 tests/rstServingStatusDoc.test.ts
+34 tests/ruffConfigEnsure.test.ts
+17 tests/ruffFormat.test.ts
+7 tests/ruffLint.test.ts
+3 tests/runtimeCommands.test.ts
+16 tests/runtimeMatrix.test.ts
+15 tests/runtimeQueryWebView.test.ts
+5 tests/runtimeQueryWebViewRedesign.test.ts
+5 tests/rustCoreReloadUrlGuard.test.ts
+46 tests/scalarAssignCheck.test.ts
+5 tests/scanChunkYield.test.ts
+6 tests/scanExcludeGlobs.test.ts
+39 tests/scanProgress.test.ts
+53 tests/scanRoots.test.ts
+18 tests/scanRootsAnchor.test.ts
+17 tests/scanRootsEngineExclusion.test.ts
+11 tests/scanStageProgress.test.ts
+9 tests/schemaBuildPhaseGate.test.ts
+9 tests/schemaCacheCaseSensitivity.test.ts
+8 tests/schemaCacheIdentity.test.ts
+6 tests/schemaDefInvalidation.test.ts
+7 tests/schemaDerivation.test.ts
+8 tests/schemaHotHitNoRead.test.ts
+11 tests/schemaHoverPublishedFields.test.ts
+7 tests/schemaHoverPublishedOnly.test.ts
+8 tests/schemaInputVersions.test.ts
+10 tests/schemaNavigationSharedSnapshot.test.ts
+4 tests/schemaTablePrefixRefresh.test.ts
+9 tests/schemaTypeRegistryInvalidation.test.ts
+5 tests/schemaWarmup.test.ts
+6 tests/sdkGenerationProfile.test.ts
+3 tests/sdkGenerationTrace.test.ts
+6 tests/sdkMessageNumberAudit.test.ts
+16 tests/selfAttributeFlowParseCache.test.ts
+59 tests/selfAttributeFlowPrecision.test.ts
+7 tests/selfAttributeFlowRust.test.ts
+35 tests/selfAttributeFlowRustParity.test.ts
+30 tests/selfAttributeFlowTypes.test.ts
+7 tests/selfAttributeNoneDiagnostics.test.ts
+13 tests/selfAttributeNoneDiagnosticsPerf.test.ts
+18 tests/selfPropertyHover.test.ts
+16 tests/selfPropertyTypeInference.test.ts
+52 tests/semanticIndex.test.ts
+12 tests/semanticTokens.test.ts
+9 tests/semanticTokensProvider.test.ts
+2 tests/serverCommandTarget.test.ts
+27 tests/serverConfigAnnotations.test.ts
+9 tests/serverConfigFallbackCore.test.ts
+12 tests/serverConfigFallbackParity.test.ts
+25 tests/serverConfigHover.test.ts
+17 tests/serverConfigMerge.test.ts
+10 tests/serverConfigRealDefaults.test.ts
+44 tests/serverConfigResolve.test.ts
+32 tests/serverConfigSourceComments.test.ts
+23 tests/serverGroupLaunch.test.ts
+28 tests/serverManager.test.ts
+26 tests/serverManagerGaps.test.ts
+38 tests/serverManagerProcesses.test.ts
+16 tests/serverManagerRunner.test.ts
+12 tests/serverManagerToctou.test.ts
+23 tests/serverProfileLaunch.test.ts
+26 tests/serverReadiness.test.ts
+17 tests/serverTargets.test.ts
+7 tests/settingsGrouping.test.ts
+3 tests/sharedFileEvents.test.ts
+10 tests/sharedFileEventsVersion.test.ts
+4 tests/sharedFileSnapshot.test.ts
+17 tests/sharedFileTextCache.test.ts
+9 tests/sim.test.ts
+34 tests/sim/fakeComponentBin.ts
+19 tests/sim/machineSimulator.ts
+10 tests/sim/simCluster.ts
+23 tests/sim/watcherSimulator.ts
+5 tests/snapshotCloseRestore.test.ts
+20 tests/snippetGenerator.test.ts
+17 tests/snippetGeneratorCommand.test.ts
+4 tests/snippets.test.ts
+6 tests/sourceRevealCommandModule.test.ts
+8 tests/spaceDataIndexCore.test.ts
+29 tests/spaceDataReadWrite.test.ts
+25 tests/spaceDataReadyBudget.test.ts
+22 tests/spaceNavDiagnostics.test.ts
+11 tests/spaceNavRust.test.ts
+16 tests/spaceNavRustParity.test.ts
+12 tests/spaceNavSymbols.test.ts
+17 tests/spaceWatcherProtocolHonesty.test.ts
+2 tests/sshConfig.test.ts
+16 tests/startEntry.test.ts
+18 tests/startupViewPlaceholders.test.ts
+11 tests/syntaxGate.test.ts
+6 tests/taskContext.test.ts
+45 tests/telnetClient.test.ts
+5 tests/telnetConsoleMode.test.ts
+28 tests/telnetDeriveTargets.test.ts
+6 tests/telnetPythonConsole.test.ts
+46 tests/telnetService.test.ts
+5 tests/telnetStatusBarQuickPick.test.ts
+31 tests/telnetWebView.test.ts
+5 tests/telnetWebViewRedesign.test.ts
+19 tests/telnetWiring.test.ts
+31 tests/themeHighlightCoverage.test.ts
+9 tests/timerCleanupDiagnostics.test.ts
+28 tests/tmLanguage.test.ts
+4 tests/traceBudget.test.ts
+16 tests/traceCapture.test.ts
+9 tests/traceCorrelation.test.ts
+3 tests/traceEventModel.test.ts
+12 tests/traceImport.test.ts
+19 tests/traceReplayModel.test.ts
+7 tests/traceReplayPanel.test.ts
+5 tests/trapDiagnosticsWiring.test.ts
+14 tests/trapLintsRustParity.test.ts
+5 tests/trapsKnowledge.test.ts
+142 tests/truthCorpus.test.ts
+53 tests/typeInlayHints.test.ts
+14 tests/typeInlayHintsDataDictCancel.test.ts
+2 tests/typePreviewModel.test.ts
+2 tests/typePreviewView.test.ts
+6 tests/typeRegistryDirty.test.ts
+27 tests/typeStorageColdBuildPhased.test.ts
+5 tests/typeStorageShapeHover.test.ts
+28 tests/typeStorageUsage.test.ts
+9 tests/typeStorageUsageColdAsync.test.ts
+11 tests/typeStorageUsageIncremental.test.ts
+15 tests/typeStorageWatcherOwnership.test.ts
+94 tests/typesXmlInjection.test.ts
+9 tests/typesXmlLensReadOnly.test.ts
+10 tests/typesXmlReferences.test.ts
+39 tests/typesXmlStructureCheck.test.ts
+23 tests/userTypeContractRust.test.ts
+22 tests/userTypeContractRustParity.test.ts
+4 tests/userTypeContractSource.test.ts
+6 tests/variableSubstitution.test.ts
+28 tests/venvDiscovery.test.ts
+21 tests/venvInterpreterPicker.test.ts
+12 tests/vsixPackaging.test.ts
+8 tests/vsixSmokeWiring.test.ts
+8 tests/warmupPanelCache.test.ts
+12 tests/warmupStages.test.ts
+14 tests/watcherBoundaryDocs.test.ts
+5 tests/watcherProtocolAudit.test.ts
+14 tests/webviewSecurity.test.ts
+5 tests/webviewStrings.test.ts
+10 tests/webviewTheme.test.ts
+18 tests/workbenchCommand.test.ts
+25 tests/workspaceDiscovery.test.ts
+7 tests/workspaceDiscoveryFreshness.test.ts
+10 tests/workspaceDiscoveryTop3.test.ts
+26 tests/workspaceEventIndex.test.ts
+10 tests/workspaceFileEventsE2e.test.ts
+4 tests/workspaceGate.test.ts
+18 tests/workspaceIndexColdYield.test.ts
+8 tests/workspaceIndexProgress.test.ts
+5 tests/workspacePath.test.ts
+12 tests/workspaceSymbols.test.ts
+4 tests/workspaceTrustManifest.test.ts

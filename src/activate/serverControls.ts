@@ -721,9 +721,11 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
   const telnetReprobeCommand = vscode.commands.registerCommand('kbengine.telnet.reprobe', () => {
     return telnetService.probeOnce();
   });
-  // STATUS-STANDALONE-001 ③:独立终端 telnet——取第一个端口可达的 target,
-  // createTerminal 发 `telnet host port`(终端归终端宿主,ext host 不持有
-  // 子进程);QuickPick 层 portReachable 灰显拦在先,此处兜底如实提示。
+  // STATUS-STANDALONE-001 ③: standalone-terminal telnet — take the first
+  // target whose port is reachable, createTerminal runs `telnet host port`
+  // (the terminal belongs to the terminal host; the ext host holds no child
+  // process). The QuickPick layer already gates on portReachable greying;
+  // this path is the honest fallback notice.
   const telnetStandaloneCommand = vscode.commands.registerCommand(
     'kbengine.telnet.standaloneTerminal',
     () => {

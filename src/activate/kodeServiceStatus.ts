@@ -6,18 +6,24 @@
 // 判活,见 ../kodeMcpHealthProbe.ts)。
 // 状态栏两项(右侧,核心 94 / MCP 93,不抢 100/99/98/97/96/95 既有位:
 // 100 server/99 telnet/98 热更状态/97 解释器/96 热更通道/95 日志 tail)。
-// - 核心:显示 kode-server 服务轨道(Rust/Rust 降级 TS/TS/Shadow 对拍),点击
-//   开 kbengine.core.statusQuickPick 聚合菜单(STATUS-STANDALONE-001:后端模式
-//   日志 / 复制 kode-server 启动命令 / 独立终端运行 kode-server);
-// - Kode MCP:内建 MCP 三可见态(已构建/未构建/已关闭,kbengine.mcp.enabled
-//   默认 true)+ 活性两态(ok=探活通过/no reply=探活失败),点击 =
-//   kbengine.mcp.statusQuickPick 聚合菜单(STATUS-STANDALONE-001:启停翻转 /
-//   复制外部接入配置 / 独立终端运行 kode-mcp;翻转与既有 kbengine.mcp.toggle
-//   同一命令,原生 MCP 服务器列表经 kodeMcpHost 的 onDidChange 同步刷新)。
-// 独立终端形态(STATUS-STANDALONE-001 验收):三个 standalone 命令经
-// vscode.window.createTerminal 拉起进程,ext host 不持有子进程句柄——终端归
-// 终端宿主管,关窗不崩、进程独立存活;聚合菜单的纯核与注册表在
-// ../statusbarStandalone.ts。
+// - core: shows the kode-server service track (Rust / Rust-fallback TS / TS /
+//   Shadow parity); click opens the kbengine.core.statusQuickPick aggregate
+//   menu (STATUS-STANDALONE-001: backend-mode logs / copy kode-server launch
+//   command / run kode-server in a standalone terminal);
+// - Kode MCP: builtin MCP three visible states (built / not built / disabled,
+//   kbengine.mcp.enabled defaults to true) + liveness two states
+//   (ok = probe answered / no reply = probe failed); click opens the
+//   kbengine.mcp.statusQuickPick aggregate menu (STATUS-STANDALONE-001:
+//   toggle on/off / copy external attach config / run kode-mcp in a
+//   standalone terminal; the toggle is the same command as the existing
+//   kbengine.mcp.toggle, and the native MCP server list refreshes via
+//   kodeMcpHost's onDidChange).
+// Standalone-terminal shape (STATUS-STANDALONE-001 acceptance): the three
+// standalone commands spawn the process via vscode.window.createTerminal;
+// the ext host holds no child-process handle — the terminal belongs to the
+// terminal host, closing the window does not crash it and the process
+// outlives the window; the aggregate menu's pure core and registry live in
+// ../statusbarStandalone.ts.
 // 刷新:激活时一次 + kbengine.core.backend/serverPath 与 kbengine.mcp.enabled
 // 配置变化重读(门状态只随配置变;kode-server 进程启停不改变「是否开启」
 // 语义,不做轮询)。引擎版本行(RUST-136 增量⑤)另随 kbengine.engineRoot
