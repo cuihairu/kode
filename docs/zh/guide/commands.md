@@ -1173,11 +1173,49 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 ### `kbengine.core.showShadowDiffLog`
 
 - 标题：`Kode Core Shadow: Show Diff Log`
-- 作用：打开承载双轨 shadow diff 日志的「KBEngine Core Shadow」输出通道（kode2 PR-012）。仅 `kbengine.core.backend=shadow` 模式下才有条目：TS 照常服务，同参数请求镜像发给 kode-server，逐请求记录结果（match / diff / rust-error / rust-timeout / rust-unavailable）
+- 作用：打开承载双轨 shadow diff 日志的「KBEngine Core Shadow」输出通道（kode2 PR-012）。仅 `kbengine.core.backend=shadow` 模式下才有条目：TS 照常服务，`textDocument/definition` 与 `textDocument/diagnostic` 两面的同参数请求镜像发给 kode-server，逐请求记录结果（match / diff / rust-error / rust-timeout / rust-unavailable）
 - 行为：
   - `shadow` 模式：展示通道（首条 shadow 条目时创建）；还没有条目时如实报告汇总
   - `ts`/`rust` 模式：通道不存在——信息提示当前 `backend` 取值且日志为空；不创建任何东西
-  - 任何模式下 Rust 结果都不影响用户可见行为；该日志是 parity 扩量与回滚演练的诊断证据，不是服务路径
+  - 镜像面的 Rust 结果从不影响用户可见行为；该日志是 parity 扩量与回滚演练的诊断证据，不是服务路径
+
+### `kbengine.core.statusQuickPick`
+
+- 标题：`Kode Core (LSP): Actions (mode log / copy start command / run in standalone terminal)`
+- 作用：核心状态栏灯的点击面（STATUS-STANDALONE-001）——聚合 QuickPick，取代此前硬绑定的单一命令
+- 入口：状态栏 Kode Core (LSP) 灯（优先级 94）
+- 行为：
+  - 行项：当前后端模式（表头）/ 后端模式日志（即 shadow diff 日志，`kbengine.core.showShadowDiffLog`）/ 复制 kode-server 启动命令 / 独立终端运行 kode-server
+  - 没有已构建的 kode-server 二进制时，复制行置灰带未构建提示；运行行保留命令，让命令体如实给出同样提示
+  - 复制行写入剪贴板并弹已复制文本；命令行经 `executeCommand` 执行；灯的 tooltip、渲染与探针面不变
+
+### `kbengine.core.standaloneTerminal`
+
+- 标题：`Run kode-server in a Standalone Terminal`
+- 作用：在扩展宿主不拥有的 VS Code 集成终端里拉起 kode-server stdio 泵——终端宿主持有子进程，关窗不会带崩它，进程活得比窗口久（STATUS-STANDALONE-001）
+- 入口：核心状态 QuickPick 行项
+- 行为：
+  - 解析到 server path：打开名为 `kode-server` 的终端并发送 `<二进制> --stdio`（shell 引号包裹；该旗标是传输形态说明——kode-server 只服务 stdio）
+  - 没有已构建二进制：信息提示 kode-server 未构建并指向 `cargo build -p kode-server --release`；不建终端
+
+### `kbengine.core.restart`
+
+- 标题：`Kode: Restart Core (stop Rust process, rebuild on next request)`
+- 作用：停掉运行中的 kode-server（Rust Core）进程并清镜像账与快照；下次语义请求按当前配置重建新进程（RUST-221）——与 `kbengine.core.serverPath` 变化时的自动重启同一条路径
+- 行为：
+  - 重启后工作区语料会重新镜像给新进程（门的重启对账把快照按 `didOpen` 回放，编辑照常工作）；下次请求有一段冷启动变慢
+  - `kbengine.core.backend=ts`（kill-switch）模式下：如实提示没有 Rust Core 进程可重启，什么都不动
+  - shadow diff 日志跨重启保留（与销毁同一策略），回滚演练证据不丢
+  - 适用场景：疑似 Core 进程楔死；或窗口不重载就换上刚构建的 kode-server 二进制
+
+### `kbengine.core.healthPanel`
+
+- 标题：`Kode: Core Health Light (probe kode-server, details and restart)`
+- 作用：状态栏活性灯（2026-11-24 用户令「server 死了我怎么去判断，这个问题不解决，这个插件根本没有办法使用」——此前 kode-server 楔死没有任何可见信号；索引/跳转/CodeLens 全链变慢或停摆）。灯每 10 秒探活 kode-server（2 秒预算，探针与预算竞速，永不悬挂），灯面六态：`off`（backend=ts，整灯隐藏——零噪音）、`bypassed`（配了 rust/shadow 但没找到 kode-server 二进制，实际静默跑 TS——高亮）、`unresponsive`（探针失败：进程未启动/已退出/楔死——高亮）、`degraded`（探针通过但命令腿超时，命令级功能回落 TS）、`ok`（探针通过，命令腿干净）、`idle`（轨道已配，首探未回）
+- 行为：
+  - 点击灯给出如实详情（当前状态、backend/serverPath、最近一次探针结果与延迟、命令腿熔断状态），配置了 Rust 轨道时经 QuickPick 提供「重启核心服务」（走 `kbengine.core.restart`）
+  - 灯只观测：自身从不驱动任何服务决策或回落
+  - 状态栏项常驻右侧（优先级 91，低于既有九盏灯），`off` 态除外
 
 ### `kbengine.mcp.toggle`
 

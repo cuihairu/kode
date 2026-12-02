@@ -76,6 +76,7 @@ For details see [Feature Overview](./features.md).
 ## Where to Read Next
 
 - To tune behavior and paths: see the [configuration reference](./configuration.md)
+- To choose between the TypeScript and Rust backends: see [TS or Rust: choosing the backend](./backend-comparison.md)
 - For command entry points and panel purposes: see [Commands and Panels](./commands.md)
 - For the `.def` language surface: see [Language Features](./language.md)
 - For logs, the dependency graph, and the generator: see [Log Viewer](./logging.md), [Entity Dependency Graph](./dependency-graph.md), [Code Generator](./generator.md)

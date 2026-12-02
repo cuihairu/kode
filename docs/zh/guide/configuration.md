@@ -533,11 +533,11 @@ macOS 同理，**用户键位规则用 `key` 字段**（`keybindings.json` 不�
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `kbengine.core.backend` | string | `"rust"` | 双轨后端开关（kill-switch）：默认 `rust`（2026-11-08 用户令「直接切」——definition/completion 由 kode-server Rust-first 服务，空结果/失败回落 TS）；`ts` 单轨回落（改回 `ts` 立即停用 Rust 进程，用户无感回退）；`shadow` 影子比对——TS 照常服务，同参请求镜像给 kode-server 只记差异日志。任何非法值一律回落 `ts`。`rust` 轨道下 TS 侧 python 索引全量首扫不再随激活自启（首个 TS 面查询才懒补扫——RUST-TRACK-FREEZE-007），语料镜像每 8 文件让路交互一帧;镜像轮代际单飞,新轮取消旧轮、重启先掐在途轮,晚到旧语料不落库(KODE-RESP-006)。Core 健康灯也可写此项（点击灯 → 切轨道），切换经既有配置变更链即时重装配轨道，不重载窗口 |
-| `kbengine.core.serverPath` | string | 空 | kode-server 二进制路径；仅在 `backend=shadow` 时使用，留空则影子比对记 `rust-unavailable`，不启动进程 |
+| `kbengine.core.backend` | string | `"rust"` | 双轨后端开关（kill-switch，管交互服务车道）：默认 `rust`（2026-11-08 用户令「直接切」——交互面（定义/悬停/补全/引用/文档与工作区符号/重命名/代码动作/签名帮助）由 kode-server Rust-first 服务，空结果/失败回落 TS）；`ts` 单轨回落（改回 `ts` 立即停用 Rust 进程，交互面用户无感回退）；`shadow` 影子比对——TS 照常服务，`textDocument/definition` 与 `textDocument/diagnostic` 两面同参请求镜像给 kode-server 只记差异日志。任何非法值一律回落 `ts`。命令级分析面（def 格式化、def MD5、客户端 SDK 生成、trap 三规则、配置派生/解析……）只看二进制在不在、不看模式：任何模式下只要 kode-server 二进制解析到就走 Rust。`rust` 轨道下 TS 侧 python 索引全量首扫不再随激活自启（首个 TS 面查询才懒补扫——RUST-TRACK-FREEZE-007），语料镜像每 8 文件让路交互一帧；镜像轮代际单飞，新轮取消旧轮、重启先掐在途轮，晚到旧语料不落库（KODE-RESP-006）。Core 健康灯也可写此项（点击灯 → 切轨道），切换经既有配置变更链即时重装配轨道，不重载窗口。逐面对照表：[TS 还是 Rust：后端怎么选](./backend-comparison.md) |
+| `kbengine.core.serverPath` | string | 空 | kode-server 二进制路径（cargo build -p kode-server 产物）。backend=rust 服务车道与 shadow 影子比对共用，命令级工具面也只认它。留空则自动按扩展根下的 `target/{debug,release}/kode-server` 探测；探测也落空时 backend=rust 的服务车道回落 ts（不启动进程、不误伤） |
 | `kbengine.core.shadow.timeoutMs` | number | `2000` | 影子比对镜像请求超时（毫秒）；超时只记差异日志 `rust-timeout`，不影响 TS 服务路径 |
 
-铁律：默认 `ts` 下 Rust 路径完全不参与，用户可见行为与纯 TS 单轨一致；`shadow` 模式 Rust 结果只进输出通道「KBEngine Core Shadow」的差异日志（命令 `kbengine.core.showShadowDiffLog` 查看），永不影响任何用户可见结果。
+铁律：开关管的是交互服务车道，且是活的 kill-switch。默认 `rust` 下交互面（定义/悬停/补全/引用/文档与工作区符号/重命名/代码动作/签名帮助）由 kode-server Rust-first 服务——空结果/失败/2 秒交互预算耗尽回落 TS；诊断面保持 TS 基础面，Rust 补充诊断异步并集其上（Python create-params 面仅 Rust 有）。`ts` 下服务车道退出、Rust 进程立即停止——交互行为无感回退纯 TS 实现（命令级工具车道在二进制解析到时照常使用）。`shadow` 模式 TS 照常服务，`textDocument/definition` 与 `textDocument/diagnostic` 镜像比对；结果只进输出通道「KBEngine Core Shadow」的差异日志（命令 `kbengine.core.showShadowDiffLog` 查看），永不影响任何用户可见结果。
 
 ### 内建 Kode MCP
 

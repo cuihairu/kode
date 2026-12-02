@@ -1,5 +1,6 @@
 # 功能概览
 
+语言服务有两套实现——TypeScript 面与 Rust 核心（`kode-server`）。`kbengine.core.backend`（`ts` | `rust` | `shadow`，默认 `rust`）决定交互面由谁服务、怎么服务；逐面对照表与选型指引见 [TS 还是 Rust：后端怎么选](./backend-comparison.md)。
 
 ## 语言能力
 

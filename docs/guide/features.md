@@ -1,5 +1,6 @@
 # Feature Overview
 
+The language services exist in two implementations — the TypeScript face and the Rust core (`kode-server`). `kbengine.core.backend` (`ts` | `rust` | `shadow`, default `rust`) picks who serves the interactive faces and how; the per-face matrix and selection guidance live in [TS or Rust: choosing the backend](./backend-comparison.md).
 
 ## Language Features
 
