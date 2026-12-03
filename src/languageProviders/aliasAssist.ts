@@ -7,6 +7,9 @@ import {
 } from '../backend/defParser';
 import { KBENGINE_TYPES } from '../backend/kbengineMetadata';
 import { getEntityCustomTypesSnapshot, getWorkspaceRootForDocument, type CustomTypeInfo } from '../definitionWorkspace';
+import { scanTypeReferencesInXml } from '../typesXmlReferences';
+import { findFilesAcrossRoots } from '../scanRoots';
+import { readFileSyncUtf8Recorded } from '../backend/fileReadMetrics';
 
 /**
  * alias.xml direct editing capability (KODE-SYN-003): completion and jump at the entry target position.
@@ -243,4 +246,150 @@ export async function provideAliasXmlDefinition(
       new vscode.Range(startLine, 0, startLine, Number.MAX_SAFE_INTEGER)
     )
   ];
+}
+
+/**
+ * IDE-REF-006: alias-declaration references (Shift+F12) — cursor on a
+ * top-level alias entry NAME resolves the use sites bound to that declaration:
+ *   (1) later entries of the same alias.xml whose target region names the alias
+ *       (engine single-pass load order: only later entries can bind);
+ *   (2) <Type>/<Arg>/<of> value sites in .def files of the SAME assets root
+ *       (the token scan shared with the types.xml reference face).
+ * types.xml is excluded by construction — it loads BEFORE alias.xml, so no
+ * types.xml site can bind to an alias declaration, and a same-name custom type
+ * declared there is a different declaration, never mixed in. Files outside the
+ * alias document's assets root are skipped entirely (cross-root same-name
+ * aliases and their use sites stay out of the deterministic result).
+ */
+interface AliasDeclarationContext {
+  entry: DefElementNode;
+  name: string;
+}
+
+/** Cursor on a top-level entry's NAME segment (inside the opening tag). */
+function aliasDeclarationAt(
+  document: DefDocument,
+  content: string,
+  offset: number
+): AliasDeclarationContext | null {
+  if (!document.root) {
+    return null;
+  }
+  for (const entry of getDirectChildElements(document.root)) {
+    if (offset < entry.tagStart || offset >= entry.contentStart) {
+      continue;
+    }
+    const name = entry.name.trim();
+    if (!name || wordAt(content, offset) !== name) {
+      return null;
+    }
+    return { entry, name };
+  }
+  return null;
+}
+
+/** Assets-root probe for an alias.xml/def file path (truncated at /scripts/). */
+function assetsRootOfXmlPath(file: string): string | null {
+  const normalized = file.replace(/\\/g, '/');
+  const marker = normalized.indexOf('/scripts/');
+  return marker > 0 ? normalized.slice(0, marker) : null;
+}
+
+/** Escape a name for an exact-word regex. */
+function escapeRegexWord(name: string): string {
+  return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export async function provideAliasXmlReferences(
+  document: vscode.TextDocument,
+  position: vscode.Position,
+  includeDeclaration: boolean,
+  token?: vscode.CancellationToken
+): Promise<vscode.Location[] | null> {
+  if (token?.isCancellationRequested) {
+    return null;
+  }
+  const content = document.getText();
+  const parsed = parseAliasDocument(content);
+  if (!parsed?.root) {
+    return null;
+  }
+  const offset = document.offsetAt(position);
+  const declaration = aliasDeclarationAt(parsed, content, offset);
+  if (!declaration) {
+    return null;
+  }
+  const sites: Array<{ uri: vscode.Uri; line: number; character: number }> = [];
+  // (1) later entries of this file whose target region names the alias
+  const namePattern = new RegExp(`(?:^|[^A-Za-z0-9_])(${escapeRegexWord(declaration.name)})(?=[^A-Za-z0-9_]|$)`, 'g');
+  for (const entry of getDirectChildElements(parsed.root)) {
+    if (entry.contentStart <= declaration.entry.contentStart) {
+      continue;
+    }
+    const body = content.slice(entry.contentStart, entry.closeTagEnd);
+    namePattern.lastIndex = 0;
+    let match = namePattern.exec(body);
+    while (match !== null) {
+      const abs = entry.contentStart + match.index + match[0].length - match[1].length;
+      const pos = document.positionAt(abs);
+      sites.push({ uri: document.uri, line: pos.line, character: pos.character });
+      match = namePattern.exec(body);
+    }
+  }
+  // (2) <Type>/<Arg>/<of> value sites in same-assets-root .def files
+  const assetsRoot = assetsRootOfXmlPath(document.fileName);
+  if (assetsRoot !== null) {
+    const defUris = await findFilesAcrossRoots('**/*.def', null, token);
+    for (const uri of defUris) {
+      if (token?.isCancellationRequested) {
+        return null;
+      }
+      if (assetsRootOfXmlPath(uri.fsPath) !== assetsRoot) {
+        continue;
+      }
+      let text: string;
+      try {
+        text = readAliasScanText(uri.fsPath);
+      } catch {
+        continue; // a single-file read failure does not drag down the lookup
+      }
+      for (const site of scanTypeReferencesInXml(text, uri.fsPath, declaration.name)) {
+        sites.push({ uri, line: site.line, character: site.start });
+      }
+    }
+  }
+  if (token?.isCancellationRequested) {
+    return null;
+  }
+  if (sites.length === 0) {
+    return null;
+  }
+  const locations = sites.map(
+    site => new vscode.Location(site.uri, new vscode.Position(site.line, site.character))
+  );
+  if (includeDeclaration) {
+    locations.unshift(
+      new vscode.Location(
+        document.uri,
+        new vscode.Range(
+          document.positionAt(declaration.entry.tagStart + 1),
+          document.positionAt(declaration.entry.tagStart + 1 + declaration.name.length)
+        )
+      )
+    );
+  }
+  return locations;
+}
+
+/**
+ * Buffer-first file read for the alias scan (open documents count by their
+ * current text, closed files read from disk — same contract as the types.xml
+ * reference face).
+ */
+function readAliasScanText(filePath: string): string {
+  const openDocument = vscode.workspace.textDocuments.find(doc => doc.fileName === filePath);
+  if (openDocument) {
+    return openDocument.getText();
+  }
+  return readFileSyncUtf8Recorded(filePath);
 }

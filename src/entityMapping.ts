@@ -3217,6 +3217,39 @@ export class EntityMappingManager {
     return accesses;
   }
 
+  /**
+   * IDE-REF-005: the resolved entity registration behind an entities.xml entity
+   * name. The engine binds a registration deterministically to its def
+   * declaration (Avatar.def) and every registered owner script file — all
+   * inside the SAME assets root as the entities.xml document. An entity name
+   * with no same-root index resolves to null (honest miss; cross-root same-name
+   * registrations never substitute).
+   */
+  async getResolvedEntityRegistration(
+    entitiesXmlFile: string,
+    entityName: string
+  ): Promise<{ defFile: string; pythonFiles: string[] } | null> {
+    this.ensureStartup();
+    // entities.xml lives under the scripts root, so the python-side root probe
+    // (truncated at /scripts/) applies to it verbatim.
+    const assetsRoot = assetsRootOfPythonFile(normalizeLookupPath(entitiesXmlFile));
+    if (assetsRoot === null) { return null; }
+    for (const index of this.mappingIndexes.values()) {
+      if (index.rootName !== entityName) { continue; }
+      if (assetsRootOfDefFile(normalizeLookupPath(index.rootDefFile)) !== assetsRoot) { continue; }
+      const pythonFiles: string[] = [];
+      const seen = new Set<string>();
+      for (const owner of index.pythonOwnerFiles) {
+        const key = normalizeLookupPath(owner.filePath);
+        if (seen.has(key)) { continue; }
+        seen.add(key);
+        pythonFiles.push(owner.filePath);
+      }
+      return { defFile: index.rootDefFile, pythonFiles };
+    }
+    return null;
+  }
+
   async getIncomingPythonMethodCalls(
     pythonFile: string,
     methodName: string,

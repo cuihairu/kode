@@ -7,6 +7,7 @@ import { parsePythonFile, isPythonCodePosition } from '../backend/pythonClassInd
 import { DefElementNode, getLineNumberAt } from '../backend/defParser';
 import { EntityMappingManager, EntityMethodSection } from '../entityMapping';
 import { provideTypesXmlReferences } from '../typesXmlReferences';
+import { provideAliasXmlReferences } from './aliasAssist';
 import { provideDefSymbolReferences } from '../defSymbolReferences';
 import { looksLikeEntityName } from './navigation';
 import { PYTHON_RECEIVER_BY_SECTION, getPythonReceiverCallAtPosition, getPythonSelfAccessAtPosition } from '../backend/pythonLanguageUtils';
@@ -220,6 +221,28 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
         return null;
       }
       return provideTypesXmlReferences(document, position, token);
+    }
+    // IDE-REF-005: references on an entities.xml entity registration name —
+    // the resolved same-assets-root registration face (def declaration +
+    // registered owner scripts); unresolved names return null honestly and a
+    // cross-root same-name registration never substitutes.
+    if (document.fileName.endsWith('entities.xml')) {
+      const range = document.getWordRangeAtPosition(position, /\w+/);
+      if (!range) {
+        return null;
+      }
+      return this.provideEntitiesXmlReferences(
+        document, position, document.getText(range), context.includeDeclaration === true
+      );
+    }
+    // IDE-REF-006: references on an alias.xml alias declaration name — use
+    // sites bound to that declaration (later same-file entry targets + the
+    // same-assets-root def <Type>/<Arg>/<of> value sites); cross-root
+    // same-name aliases never mix in.
+    if (document.fileName.endsWith('alias.xml')) {
+      return provideAliasXmlReferences(
+        document, position, context.includeDeclaration === true, token
+      );
     }
     if (
       document.languageId !== 'kbengine-def' &&
@@ -437,6 +460,44 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
     if (includeDeclaration) {
       locations.unshift(
         new vscode.Location(vscode.Uri.file(hit.defFile), new vscode.Position(hit.line - 1, 0))
+      );
+    }
+    return locations;
+  }
+
+  /**
+   * IDE-REF-005: entities.xml entity-name references. The resolved
+   * registration (same assets root only) supplies the def declaration and the
+   * registered owner script files; includeDeclaration prepends the cursor
+   * document's registration-name range. Unresolved name -> honest null.
+   */
+  private async provideEntitiesXmlReferences(
+    document: vscode.TextDocument,
+    position: vscode.Position,
+    entityName: string,
+    includeDeclaration: boolean
+  ): Promise<vscode.Location[] | null> {
+    const registration = await this.entityMappingManager.getResolvedEntityRegistration(
+      document.fileName,
+      entityName
+    );
+    if (!registration) { return null; }
+    const locations: vscode.Location[] = [];
+    if (includeDeclaration) {
+      const range = document.getWordRangeAtPosition(position, /\w+/);
+      if (range) {
+        locations.push(new vscode.Location(document.uri, range));
+      }
+    }
+    locations.push(
+      new vscode.Location(
+        vscode.Uri.file(registration.defFile),
+        new vscode.Position(0, 0)
+      )
+    );
+    for (const pythonFile of registration.pythonFiles) {
+      locations.push(
+        new vscode.Location(vscode.Uri.file(pythonFile), new vscode.Position(0, 0))
       );
     }
     return locations;

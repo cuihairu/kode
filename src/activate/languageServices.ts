@@ -898,13 +898,28 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     referencesImpl
   );
   context.subscriptions.push(pythonReferencesProvider);
-  // IDE-NAV-017:types.xml 符号引用查询(Shift+F12)——同一实例复用,只挂
-  // types.xml 选择器(entities.xml 无类型符号引用面,不进引用查询)
+  // IDE-NAV-017: types.xml symbol reference query (Shift+F12) — same
+  // instance reused, selector pinned to types.xml only (entities.xml goes
+  // through the IDE-REF-005 registration face below, not this face).
   const typesXmlReferencesProvider = vscode.languages.registerReferenceProvider(
     { language: 'xml', scheme: 'file', pattern: '**/types.xml' },
     referencesImpl
   );
   context.subscriptions.push(typesXmlReferencesProvider);
+  // IDE-REF-005/006: entities.xml entity-registration references and
+  // alias.xml alias-declaration references (Shift+F12) — same instance
+  // dispatches by document face (registration face for entities.xml,
+  // declaration-bound use sites for alias.xml).
+  const entitiesXmlReferencesProvider = vscode.languages.registerReferenceProvider(
+    { language: 'xml', scheme: 'file', pattern: '**/entities.xml' },
+    referencesImpl
+  );
+  context.subscriptions.push(entitiesXmlReferencesProvider);
+  const aliasXmlReferencesProvider = vscode.languages.registerReferenceProvider(
+    { language: 'xml', scheme: 'file', pattern: '**/alias.xml' },
+    referencesImpl
+  );
+  context.subscriptions.push(aliasXmlReferencesProvider);
 
   // KODE-SYN-003:alias.xml 直接编辑能力——条目目标位的类型补全与跳转。
   // 可解域=内建+types.xml 注册面+本文件先声明条目(引擎单遍装载序同口径,
