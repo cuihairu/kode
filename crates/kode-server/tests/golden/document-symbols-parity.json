@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
   "fileCount": 62,
-  "symbolCount": 479,
+  "symbolCount": 482,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -4920,7 +4920,7 @@
               "character": 1
             },
             "end": {
-              "line": 19,
+              "line": 27,
               "character": 17
             }
           },
@@ -4986,6 +4986,58 @@
                 }
               },
               "children": []
+            },
+            {
+              "name": "onDayReset",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 21,
+                  "character": 2
+                },
+                "end": {
+                  "line": 23,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 21,
+                  "character": 2
+                },
+                "end": {
+                  "line": 21,
+                  "character": 14
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onWeekReset",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 24,
+                  "character": 2
+                },
+                "end": {
+                  "line": 26,
+                  "character": 16
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 24,
+                  "character": 2
+                },
+                "end": {
+                  "line": 24,
+                  "character": 15
+                }
+              },
+              "children": []
             }
           ]
         },
@@ -4995,21 +5047,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 21,
+              "line": 29,
               "character": 1
             },
             "end": {
-              "line": 43,
+              "line": 51,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 21,
+              "line": 29,
               "character": 1
             },
             "end": {
-              "line": 21,
+              "line": 29,
               "character": 14
             }
           },
@@ -5020,21 +5072,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 24,
+                  "line": 32,
                   "character": 2
                 },
                 "end": {
-                  "line": 28,
+                  "line": 36,
                   "character": 19
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 24,
+                  "line": 32,
                   "character": 2
                 },
                 "end": {
-                  "line": 24,
+                  "line": 32,
                   "character": 18
                 }
               },
@@ -5046,21 +5098,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 29,
+                  "line": 37,
                   "character": 2
                 },
                 "end": {
-                  "line": 32,
+                  "line": 40,
                   "character": 20
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 29,
+                  "line": 37,
                   "character": 2
                 },
                 "end": {
-                  "line": 29,
+                  "line": 37,
                   "character": 19
                 }
               },
@@ -5072,21 +5124,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 35,
+                  "line": 43,
                   "character": 2
                 },
                 "end": {
-                  "line": 37,
+                  "line": 45,
                   "character": 21
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 35,
+                  "line": 43,
                   "character": 2
                 },
                 "end": {
-                  "line": 35,
+                  "line": 43,
                   "character": 20
                 }
               },
@@ -5098,21 +5150,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 39,
+                  "line": 47,
                   "character": 2
                 },
                 "end": {
-                  "line": 42,
+                  "line": 50,
                   "character": 19
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 39,
+                  "line": 47,
                   "character": 2
                 },
                 "end": {
-                  "line": 39,
+                  "line": 47,
                   "character": 18
                 }
               },
@@ -5126,21 +5178,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 45,
+              "line": 53,
               "character": 1
             },
             "end": {
-              "line": 51,
+              "line": 59,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 45,
+              "line": 53,
               "character": 1
             },
             "end": {
-              "line": 45,
+              "line": 53,
               "character": 14
             }
           },
@@ -5151,21 +5203,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 47,
+                  "line": 55,
                   "character": 2
                 },
                 "end": {
-                  "line": 50,
+                  "line": 58,
                   "character": 24
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 47,
+                  "line": 55,
                   "character": 2
                 },
                 "end": {
-                  "line": 47,
+                  "line": 55,
                   "character": 23
                 }
               },
@@ -9030,7 +9082,7 @@
               "character": 1
             },
             "end": {
-              "line": 29,
+              "line": 39,
               "character": 14
             }
           },
@@ -9122,6 +9174,32 @@
                 }
               },
               "children": []
+            },
+            {
+              "name": "vipClaimDay",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 33,
+                  "character": 2
+                },
+                "end": {
+                  "line": 38,
+                  "character": 16
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 33,
+                  "character": 2
+                },
+                "end": {
+                  "line": 33,
+                  "character": 15
+                }
+              },
+              "children": []
             }
           ]
         },
@@ -9131,21 +9209,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 31,
+              "line": 41,
               "character": 1
             },
             "end": {
-              "line": 44,
+              "line": 54,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 31,
+              "line": 41,
               "character": 1
             },
             "end": {
-              "line": 31,
+              "line": 41,
               "character": 14
             }
           },
@@ -9156,21 +9234,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 35,
+                  "line": 45,
                   "character": 2
                 },
                 "end": {
-                  "line": 37,
+                  "line": 47,
                   "character": 26
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 35,
+                  "line": 45,
                   "character": 2
                 },
                 "end": {
-                  "line": 35,
+                  "line": 45,
                   "character": 25
                 }
               },
@@ -9182,21 +9260,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 38,
+                  "line": 48,
                   "character": 2
                 },
                 "end": {
-                  "line": 40,
+                  "line": 50,
                   "character": 22
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 38,
+                  "line": 48,
                   "character": 2
                 },
                 "end": {
-                  "line": 38,
+                  "line": 48,
                   "character": 21
                 }
               },
@@ -9208,21 +9286,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 41,
+                  "line": 51,
                   "character": 2
                 },
                 "end": {
-                  "line": 43,
+                  "line": 53,
                   "character": 22
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 41,
+                  "line": 51,
                   "character": 2
                 },
                 "end": {
-                  "line": 41,
+                  "line": 51,
                   "character": 21
                 }
               },

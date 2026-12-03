@@ -345,6 +345,16 @@ class Avatar(KBEngine.Entity):
 		       f"id={activityId} gold={gold}")
 		INFO_MSG(msg)
 
+	def onDayReset(self, dayIndex):
+		"""Periodic reset relay (DEMO-GAME-071, ActivityGoer.def)."""
+		msg = (f"bots Avatar[{self.id}] DAY RESET day={dayIndex}")
+		INFO_MSG(msg)
+
+	def onWeekReset(self, weekIndex):
+		"""Periodic reset relay (DEMO-GAME-071, ActivityGoer.def)."""
+		msg = (f"bots Avatar[{self.id}] WEEK RESET week={weekIndex}")
+		INFO_MSG(msg)
+
 	def onBodySeized(self, a1, a2):
 		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs

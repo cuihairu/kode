@@ -1,8 +1,8 @@
 {
   "generator": "kode-server dump-signature-help-golden",
   "fileCount": 110,
-  "probeCount": 410010,
-  "hitCount": 21970,
+  "probeCount": 415765,
+  "hitCount": 22262,
   "resolvedCount": 2479,
   "files": [
     {
@@ -166,8 +166,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 121978,
-      "hitCount": 7430,
+      "probeCount": 122742,
+      "hitCount": 7457,
       "entries": [
         {
           "line": 115,
@@ -8061,7 +8061,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 48,
+              "line": 56,
               "section": "CellMethods",
               "exposed": false
             }
@@ -8189,7 +8189,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 25,
+              "line": 33,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -8366,7 +8366,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 30,
+              "line": 38,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -8529,7 +8529,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 25,
+              "line": 33,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -8707,7 +8707,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 25,
+              "line": 33,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -8879,7 +8879,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 30,
+              "line": 38,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -9037,7 +9037,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 25,
+              "line": 33,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -9681,8 +9681,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Server.py",
-      "probeCount": 1933,
-      "hitCount": 50,
+      "probeCount": 4102,
+      "hitCount": 315,
       "entries": []
     },
     {
@@ -9833,7 +9833,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Avatar.py",
-      "probeCount": 19253,
+      "probeCount": 19608,
       "hitCount": 269,
       "entries": [
         {
@@ -11550,7 +11550,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 36,
+              "line": 44,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -15556,7 +15556,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-              "line": 40,
+              "line": 48,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -15918,7 +15918,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/client/Avatar.py",
-      "probeCount": 7726,
+      "probeCount": 8019,
       "hitCount": 0,
       "entries": []
     },
@@ -15972,7 +15972,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/activities.py",
-      "probeCount": 6359,
+      "probeCount": 8533,
       "hitCount": 278,
       "entries": []
     },

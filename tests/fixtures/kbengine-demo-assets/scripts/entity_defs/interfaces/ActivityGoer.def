@@ -17,6 +17,14 @@
 			<Arg> UINT8 </Arg>
 			<Arg> UINT32 </Arg>
 		</onActivityReward>
+		<!-- DEMO-GAME-071 periodic resets: the Server row broadcasts the
+		     new local day/week index at the boundary (avatar relay). -->
+		<onDayReset>
+			<Arg> UINT32 </Arg>
+		</onDayReset>
+		<onWeekReset>
+			<Arg> UINT32 </Arg>
+		</onWeekReset>
 	</ClientMethods>
 
 	<BaseMethods>

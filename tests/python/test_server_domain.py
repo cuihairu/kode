@@ -62,3 +62,44 @@ def test_activity_reads_the_domain_clock():
     assert 'KBEngine.globalData.get("demoServer")' in src
     assert "reason=domain-hidden" in src
     assert "activity_visible" in src
+
+
+def test_server_row_carries_the_periodic_tick():
+    """DEMO-GAME-071: the reset tick lives on the Server row."""
+    src = _read("base", "Server.py")
+    assert "TIMER_RESET_CHECK" in src
+    assert "activities.reset_events" in src
+    assert "activities.day_index" in src
+    assert "activities.week_index" in src
+    assert "def _broadcastReset" in src
+    assert "onDayReset" in src and "onWeekReset" in src
+    # Boot seeds the caches from the live clock (no replayed reset).
+    assert "self._lastDayIndex" in src and "self._lastWeekIndex" in src
+
+
+def test_periodic_reset_client_face_is_declared():
+    src = _read("entity_defs", "interfaces", "ActivityGoer.def")
+    assert "<onDayReset>" in src
+    assert "<onWeekReset>" in src
+
+
+def test_vip_claim_slot_is_persisted():
+    src = _read("entity_defs", "interfaces", "OpsVip.def")
+    assert "<vipClaimDay>" in src
+
+
+def test_avatar_claim_gate_rides_the_day_index():
+    """DEMO-GAME-071 consumer face: the VIP daily claim compares the
+    persisted slot against the pure-core day index."""
+    src = _read("base", "Avatar.py")
+    assert "today = activities.day_index(int(time.time()))" in src
+    assert "reason=already-claimed" in src
+    assert "reason=no-vip" in src
+    assert "activities.VIP_DAILY_GOLD_PER_TIER" in src
+
+
+def test_reset_relay_handlers_exist_on_both_client_faces():
+    for side in ("bots", "client"):
+        src = _read(side, "Avatar.py")
+        assert "def onDayReset" in src, side
+        assert "def onWeekReset" in src, side

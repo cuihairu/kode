@@ -30,6 +30,11 @@ ACT_WINDOW_SECS = 300
 # Reward paid to each participant when an activity closes (per session).
 ACT_REWARD_GOLD = 20
 
+# DEMO-GAME-071 consumer face: VIP daily gift gold per tier (067 claim
+# slot rides the day index; the gift number lives with the pure core so
+# pytest can pin it).
+VIP_DAILY_GOLD_PER_TIER = 10
+
 # Drill pacing (bots acceptance drill, same shape as the other modules).
 DRILL_POLL_SECS = 1.5
 DRILL_TRIES = 50
@@ -80,6 +85,17 @@ def joinable(activity_id, state, start_at, end_at, now):
 # both rows freely); the pure core accepts any descriptor so pytest
 # pins every boundary case.
 SECONDS_PER_DAY = 86400
+
+# DEMO-GAME-071: periodic reset clock. The day boundary is local midnight
+# expressed as a FIXED utc offset in seconds (KBE_DEMO_TZ_OFFSET hours,
+# default +8 for the demo fleet); the week boundary is local Monday
+# midnight, anchored on the epoch Monday 1970-01-05 (ts 4 * 86400).
+# DST is NOT handled by design: the offset is constant, so a DST shift
+# moves local midnight by an hour until the offset is corrected
+# (documented, not implemented).
+DEFAULT_TZ_OFFSET_SECONDS = 8 * 3600
+SECONDS_PER_WEEK = 7 * SECONDS_PER_DAY
+WEEK_EPOCH = 4 * SECONDS_PER_DAY
 
 ACTIVITY_VISIBILITY = {
     ACT_DOUBLE_DROP: {"minWorldLevel": 0, "openServerDay": 0,
@@ -141,6 +157,39 @@ def activity_visible(activity, ctx):
                        int(activity.get("startAt", 0)),
                        int(activity.get("endAt", 0)),
                        now)
+
+
+def day_index(ts, tz_offset_seconds=DEFAULT_TZ_OFFSET_SECONDS):
+    """Local day number (DEMO-GAME-071): floor((ts + tz) / 86400).
+
+    The boundary lands at local midnight; the same second always maps
+    to the same day (pure, no process clock). Python floor division
+    keeps pre-epoch seconds on the correct side of the boundary."""
+    return (int(ts) + int(tz_offset_seconds)) // SECONDS_PER_DAY
+
+
+def week_index(ts, tz_offset_seconds=DEFAULT_TZ_OFFSET_SECONDS):
+    """Local week number (DEMO-GAME-071), weeks starting Monday:
+    anchored on the epoch Monday 1970-01-05, offset-shifted like
+    day_index so the boundary is local Monday midnight."""
+    shifted = int(ts) + int(tz_offset_seconds)
+    return (shifted - WEEK_EPOCH) // SECONDS_PER_WEEK
+
+
+def reset_events(now, last_day_index, last_week_index,
+                 tz_offset_seconds=DEFAULT_TZ_OFFSET_SECONDS):
+    """Edge-trigger face (DEMO-GAME-071): which periodic resets fire for
+    the given cached indexes. Pure so pytest pins exactly-once semantics;
+    the caller must adopt the returned indexes in the same breath it
+    acts on the flags (a missed adoption would re-fire every tick)."""
+    day = day_index(now, tz_offset_seconds)
+    week = week_index(now, tz_offset_seconds)
+    return {
+        "day": day != int(last_day_index),
+        "week": week != int(last_week_index),
+        "dayIndex": day,
+        "weekIndex": week,
+    }
 
 
 def add_participant(participants, dbid):

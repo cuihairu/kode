@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 33,
-  "symbolCount": 324,
-  "probeCount": 392,
-  "hitCount": 1938,
-  "universeCount": 642,
+  "symbolCount": 327,
+  "probeCount": 395,
+  "hitCount": 1956,
+  "universeCount": 648,
   "probes": [
     {
       "prefix": "",
@@ -232,7 +232,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 48
+          "line": 56
         },
         {
           "symbolName": "add",
@@ -592,7 +592,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 40
+          "line": 48
         },
         {
           "symbolName": "onActivityReward",
@@ -737,6 +737,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 74
+        },
+        {
+          "symbolName": "onDayReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 22
         },
         {
           "symbolName": "onDungeonReady",
@@ -1117,6 +1126,15 @@
           "line": 7
         },
         {
+          "symbolName": "onWeekReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
+        },
+        {
           "symbolName": "partnerDbid",
           "kind": "property",
           "section": null,
@@ -1267,7 +1285,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 36
+          "line": 44
         },
         {
           "symbolName": "reqActivityJoin",
@@ -1276,7 +1294,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 30
+          "line": 38
         },
         {
           "symbolName": "reqActivitySet",
@@ -1285,7 +1303,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 25
+          "line": 33
         },
         {
           "symbolName": "reqAddFriend",
@@ -1339,7 +1357,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 39
+          "line": 49
         },
         {
           "symbolName": "reqCastSkill",
@@ -1375,7 +1393,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 36
+          "line": 46
         },
         {
           "symbolName": "reqClaimMail",
@@ -1393,7 +1411,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 42
+          "line": 52
         },
         {
           "symbolName": "reqContainerDrill",
@@ -2303,6 +2321,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "line": 74
+        },
+        {
+          "symbolName": "vipClaimDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
+          "line": 34
         },
         {
           "symbolName": "vipLevel",
@@ -2698,7 +2725,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 48
+          "line": 56
         },
         {
           "symbolName": "add",
@@ -3076,7 +3103,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 40
+          "line": 48
         },
         {
           "symbolName": "onActivityReward",
@@ -3239,6 +3266,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 74
+        },
+        {
+          "symbolName": "onDayReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 22
         },
         {
           "symbolName": "onDungeonReady",
@@ -3628,6 +3664,15 @@
           "line": 7
         },
         {
+          "symbolName": "onWeekReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
+        },
+        {
           "symbolName": "partnerDbid",
           "kind": "property",
           "section": null,
@@ -3778,7 +3823,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 36
+          "line": 44
         },
         {
           "symbolName": "reqActivityJoin",
@@ -3787,7 +3832,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 30
+          "line": 38
         },
         {
           "symbolName": "reqActivitySet",
@@ -3796,7 +3841,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 25
+          "line": 33
         },
         {
           "symbolName": "reqAddFriend",
@@ -3850,7 +3895,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 39
+          "line": 49
         },
         {
           "symbolName": "reqCastSkill",
@@ -3886,7 +3931,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 36
+          "line": 46
         },
         {
           "symbolName": "reqClaimMail",
@@ -3904,7 +3949,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 42
+          "line": 52
         },
         {
           "symbolName": "reqContainerDrill",
@@ -4814,6 +4859,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "line": 74
+        },
+        {
+          "symbolName": "vipClaimDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
+          "line": 34
         },
         {
           "symbolName": "vipLevel",
@@ -5826,7 +5880,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 48
+          "line": 56
         },
         {
           "symbolName": "acceptedBountyId",
@@ -5844,7 +5898,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 48
+          "line": 56
         },
         {
           "symbolName": "acceptorDbid",
@@ -5978,7 +6032,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 48
+          "line": 56
         },
         {
           "symbolName": "activityMultChanged",
@@ -5987,7 +6041,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 48
+          "line": 56
         }
       ]
     },
@@ -9417,7 +9471,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 40
+          "line": 48
         },
         {
           "symbolName": "onActivityReward",
@@ -9562,6 +9616,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 74
+        },
+        {
+          "symbolName": "onDayReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 22
         },
         {
           "symbolName": "onDungeonReady",
@@ -9942,6 +10005,15 @@
           "line": 7
         },
         {
+          "symbolName": "onWeekReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
+        },
+        {
           "symbolName": "onSocketGem",
           "kind": "method",
           "section": "BaseMethods",
@@ -9975,7 +10047,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 40
+          "line": 48
         },
         {
           "symbolName": "onActivityReward",
@@ -10138,6 +10210,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 74
+        },
+        {
+          "symbolName": "onDayReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 22
         },
         {
           "symbolName": "onDungeonReady",
@@ -10527,6 +10608,15 @@
           "line": 7
         },
         {
+          "symbolName": "onWeekReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
+        },
+        {
           "symbolName": "onOfferRequest",
           "kind": "method",
           "section": "CellMethods",
@@ -10669,7 +10759,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 40
+          "line": 48
         },
         {
           "symbolName": "onActivityDrop",
@@ -10678,7 +10768,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 40
+          "line": 48
         }
       ]
     },
@@ -11089,6 +11179,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 74
+        }
+      ]
+    },
+    {
+      "prefix": "onDayReset",
+      "hits": [
+        {
+          "symbolName": "onDayReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 22
+        },
+        {
+          "symbolName": "onDayReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 22
         }
       ]
     },
@@ -12355,6 +12468,29 @@
       ]
     },
     {
+      "prefix": "onWeekReset",
+      "hits": [
+        {
+          "symbolName": "onWeekReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
+        },
+        {
+          "symbolName": "onWeekReset",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
+          "line": 25
+        }
+      ]
+    },
+    {
       "prefix": "op",
       "hits": [
         {
@@ -13318,7 +13454,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 36
+          "line": 44
         },
         {
           "symbolName": "reqActivityJoin",
@@ -13327,7 +13463,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 30
+          "line": 38
         },
         {
           "symbolName": "reqActivitySet",
@@ -13336,7 +13472,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 25
+          "line": 33
         },
         {
           "symbolName": "reqAddFriend",
@@ -13390,7 +13526,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 39
+          "line": 49
         },
         {
           "symbolName": "reqCastSkill",
@@ -13426,7 +13562,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 36
+          "line": 46
         },
         {
           "symbolName": "reqClaimMail",
@@ -13444,7 +13580,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 42
+          "line": 52
         },
         {
           "symbolName": "reqContainerDrill",
@@ -14272,7 +14408,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 36
+          "line": 44
         },
         {
           "symbolName": "reqActivityJoin",
@@ -14281,7 +14417,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 30
+          "line": 38
         },
         {
           "symbolName": "reqActivitySet",
@@ -14290,7 +14426,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 25
+          "line": 33
         },
         {
           "symbolName": "reqAddFriend",
@@ -14344,7 +14480,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 39
+          "line": 49
         },
         {
           "symbolName": "reqCastSkill",
@@ -14380,7 +14516,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 36
+          "line": 46
         },
         {
           "symbolName": "reqClaimMail",
@@ -14398,7 +14534,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 42
+          "line": 52
         },
         {
           "symbolName": "reqContainerDrill",
@@ -15461,7 +15597,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 36
+          "line": 44
         },
         {
           "symbolName": "reqActivityDrill",
@@ -15470,7 +15606,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 36
+          "line": 44
         }
       ]
     },
@@ -15493,7 +15629,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 30
+          "line": 38
         },
         {
           "symbolName": "reqActivityJoin",
@@ -15502,7 +15638,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 30
+          "line": 38
         }
       ]
     },
@@ -15525,7 +15661,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 25
+          "line": 33
         },
         {
           "symbolName": "reqActivitySet",
@@ -15534,7 +15670,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/ActivityGoer.def",
-          "line": 25
+          "line": 33
         }
       ]
     },
@@ -15672,7 +15808,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 39
+          "line": 49
         },
         {
           "symbolName": "reqBuyMonthlyCard",
@@ -15681,7 +15817,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 39
+          "line": 49
         }
       ]
     },
@@ -15764,7 +15900,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 36
+          "line": 46
         },
         {
           "symbolName": "reqClaimFirstRecharge",
@@ -15773,7 +15909,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 36
+          "line": 46
         }
       ]
     },
@@ -15810,7 +15946,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 42
+          "line": 52
         },
         {
           "symbolName": "reqClaimVipReward",
@@ -15819,7 +15955,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
-          "line": 42
+          "line": 52
         }
       ]
     },
@@ -19332,6 +19468,15 @@
       "prefix": "vi",
       "hits": [
         {
+          "symbolName": "vipClaimDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
+          "line": 34
+        },
+        {
           "symbolName": "vipLevel",
           "kind": "property",
           "section": null,
@@ -19341,6 +19486,15 @@
           "line": 24
         },
         {
+          "symbolName": "vipClaimDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
+          "line": 34
+        },
+        {
           "symbolName": "vipLevel",
           "kind": "property",
           "section": null,
@@ -19348,6 +19502,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
           "line": 24
+        }
+      ]
+    },
+    {
+      "prefix": "vipClaimDay",
+      "hits": [
+        {
+          "symbolName": "vipClaimDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
+          "line": 34
+        },
+        {
+          "symbolName": "vipClaimDay",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/OpsVip.def",
+          "line": 34
         }
       ]
     },

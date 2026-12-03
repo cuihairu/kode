@@ -678,7 +678,7 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 3085,
+          "class_end_line": 3103,
           "class_line": 64,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
@@ -694,7 +694,7 @@
         },
         {
           "bases": [],
-          "class_end_line": 209,
+          "class_end_line": 217,
           "class_line": 3,
           "facet": "client",
           "file": "scripts/client/Avatar.py"
@@ -1138,8 +1138,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 51,
-          "class_line": 14,
+          "class_end_line": 102,
+          "class_line": 29,
           "facet": "base",
           "file": "scripts/base/Server.py"
         }

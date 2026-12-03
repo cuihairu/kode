@@ -2906,10 +2906,28 @@ class Avatar(KBEngine.Proxy):
 		pass
 
 	def reqClaimVipReward(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (OpsVip.def BaseMethods; claim face of DEMO-GAME-067
+		landed with DEMO-GAME-071 as its reset consumer.)
+
+		VIP daily gift: one claim per local day. The claim slot is the
+		local day index from the pure core (activities.day_index), so it
+		self-resets at the day boundary without waiting for the
+		onDayReset push; the push refreshes UI, the slot guards payout."""
+		today = activities.day_index(int(time.time()))
+		if self.vipClaimDay == today:
+			INFO_MSG(f"Avatar[{self.id}] VIP CLAIM DENY reason=already-claimed "
+			         f"day={today}")
+			return
+		if self.vipLevel <= 0:
+			INFO_MSG(f"Avatar[{self.id}] VIP CLAIM DENY reason=no-vip "
+			         f"day={today}")
+			return
+		gold = activities.VIP_DAILY_GOLD_PER_TIER * int(self.vipLevel)
+		self.vipClaimDay = today
+		self.bag.gold += gold
+		self.writeToDB(None, 1)
+		INFO_MSG(f"Avatar[{self.id}] VIP CLAIM gold={gold} day={today} "
+		         f"level={self.vipLevel}")
 
 	def reqCreateParty(self):
 		"""Avatar base Base face declared in Avatar.def; implementation lands

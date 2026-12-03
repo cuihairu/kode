@@ -179,6 +179,14 @@ class Avatar(object):
 		"""Activity close-time reward receipt (DEMO-GAME-040)."""
 		print(f"Avatar.onActivityReward: id={activityId} gold={gold}")
 
+	def onDayReset(self, dayIndex):
+		"""Periodic reset relay (DEMO-GAME-071, ActivityGoer.def)."""
+		print(f"Avatar.onDayReset: day={dayIndex}")
+
+	def onWeekReset(self, weekIndex):
+		"""Periodic reset relay (DEMO-GAME-071, ActivityGoer.def)."""
+		print(f"Avatar.onWeekReset: week={weekIndex}")
+
 	def onSeizeResult(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands
 		with its own DEMO-GAME batch (engine checkDefMethod needs

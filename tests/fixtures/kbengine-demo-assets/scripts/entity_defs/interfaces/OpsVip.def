@@ -27,6 +27,16 @@
 			<Default> 0 </Default>
 			<Persistent> true </Persistent>
 		</vipLevel>
+		<!-- DEMO-GAME-071 claim slot: local day index of the last VIP
+		     daily claim (day_index from the pure core). A new day index
+		     differs from the slot, so the slot self-resets at the day
+		     boundary without waiting for the push. -->
+		<vipClaimDay>
+			<Type> UINT32 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+			<Persistent> true </Persistent>
+		</vipClaimDay>
 	</Properties>
 
 	<BaseMethods>
