@@ -29,5 +29,15 @@
 		     calls go through the engine EntityCall, so the method must be
 		     declared here (checkDefMethod). -->
 		<setupArena/>
+		<!-- DEMO-GAME-049: the Party base arms the dungeon loot rule on the
+		     cell before members enter (same race window as setupArena: the
+		     first kill must not precede the rule). leaderEntityId +
+		     memberEntityIds are BASEAPP entity ids (cell mirrors share the
+		     id), the lookup the drop router resolves receivers by. -->
+		<setupDungeon>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> PARTY_ENTITY_IDS </Arg>
+		</setupDungeon>
 	</CellMethods>
 </root>

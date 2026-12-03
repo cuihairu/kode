@@ -82,3 +82,25 @@ DEMO_PET_DAMAGE = 8           # pet assist hit damage (no wu xing multiplier)
 DEMO_PET_FOLLOW_DIST = 4.0    # start following when farther than this
 DEMO_PET_ASSIST_RANGE = 5.0   # pet picks owner-adjacent monsters within this
 DEMO_PET_VELOCITY = 5.0       # pet move velocity
+
+# Chat channels (DEMO-GAME-044): six-channel codes riding CHAT_MSG.channel.
+DEMO_CHAT_WORLD = 0      # everyone online
+DEMO_CHAT_SECT = 1       # sect members only
+DEMO_CHAT_PRIVATE = 2    # point to point; content carries "@name " prefix
+DEMO_CHAT_PARTY = 3      # party members only
+DEMO_CHAT_SYSTEM = 4     # server-originated system notices (senderDbid=0)
+DEMO_CHAT_MARQUEE = 5    # scrolling banner; server-originated, event reuse
+DEMO_CHAT_MAX_LEN = 140         # content length cap (anti-flood)
+DEMO_CHAT_MIN_INTERVAL = 1.0    # min seconds between two sends from one avatar
+DEMO_CHAT_PRIVATE_PREFIX = "@"  # private target marker: "@name message body"
+
+# Party + dungeon (DEMO-GAME-049)
+PARTY_MAX_MEMBERS = 4           # roster cap of one party
+PARTY_SPACE_INDEX_BASE = 2000   # dungeon spaceIndex = BASE + party entity id
+PARTY_DUNGEON_POLL_SECS = 0.5   # dungeon-space cell-ready poll cadence
+PARTY_DUNGEON_POLL_TRIES = 40   # cap before the honest give-up line
+
+# Loot modes (Party.def lootMode semantics, DEMO-GAME-049)
+LOOT_ROUND_ROBIN = 0    # drops rotate through the member roster
+LOOT_LEADER_ASSIGN = 1  # drops land in the leader's bag
+LOOT_FREE_FOR_ALL = 2   # drops stay with the killer (pre-party behavior)

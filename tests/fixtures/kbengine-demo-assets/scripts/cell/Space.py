@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import KBEngine
 import KodeHotReload
+import party_core
 from KBEDebug import *
 
 
@@ -53,6 +54,9 @@ class Space(KBEngine.Entity):
 		self.monsterIds = []
 		self.npcIds = []
 		self.isArena = False
+		# DEMO-GAME-049: dungeon loot rule (None = not a dungeon; armed by
+		# setupDungeon before the first member enters).
+		self.dungeonLoot = None
 		self.addTimer(0.1, 0, TIMER_ID_SPAWN)
 		self.addTimer(SPAWN_TOPUP_SECS, SPAWN_TOPUP_SECS, TIMER_ID_TOPUP)
 		self.addTimer(0.1, 0, TIMER_ID_NPC_SPAWN)
@@ -67,6 +71,42 @@ class Space(KBEngine.Entity):
 		self.isArena = True
 		msg = f"Space cell[{self.id}] setupArena: boss roster armed (spaceID={self.spaceID})"
 		INFO_MSG(msg)
+
+	def setupDungeon(self, lootMode, leaderEntityId, memberEntityIds):
+		"""Base->cell (Space.def CellMethods, DEMO-GAME-049): arm the
+		loot rule the drop router applies to every kill in this space.
+		Entity ids are baseapp ids (cell mirrors share the id)."""
+		self.dungeonLoot = {
+			"lootMode": int(lootMode),
+			"leaderEntityId": int(leaderEntityId),
+			"memberEntityIds": [int(i) for i in memberEntityIds],
+			"cursor": 0,
+		}
+		msg = (f"Space cell[{self.id}] setupDungeon: lootMode={lootMode} "
+			f"leader={leaderEntityId} members={len(memberEntityIds)} (spaceID={self.spaceID})")
+		INFO_MSG(msg)
+
+	def takeDungeonLoot(self, killerEntityId):
+		"""Drop-router consumer (DEMO-GAME-049): who receives this kill's
+		loot. Returns the receiver cell entity or None when this space is
+		not a dungeon (world kills keep the killer). The cursor advances
+		only on a rotating mode so the roster order cycles per kill."""
+		loot = getattr(self, "dungeonLoot", None)
+		if not loot:
+			return None
+		receiverId, newCursor = party_core.loot_receiver(
+			loot["lootMode"], killerEntityId, loot["leaderEntityId"],
+			loot["memberEntityIds"], loot["cursor"])
+		loot["cursor"] = newCursor
+		receiver = KBEngine.entities.get(receiverId)
+		if receiver is None:
+			# Receiver left the instance mid-rotation: the drop must not
+			# void, so it falls back to the killer.
+			receiver = KBEngine.entities.get(killerEntityId)
+		msg = (f"Space cell[{self.id}] LOOT ROUTE killer={killerEntityId} "
+			f"-> receiver={receiverId} mode={loot['lootMode']}")
+		INFO_MSG(msg)
+		return receiver
 
 	def onTimer(self, timerID, userArg):
 		"""

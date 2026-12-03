@@ -44,11 +44,12 @@ class Avatar(object):
 		the name and signature to exist)."""
 		pass
 
-	def onChatMessage(self, a1):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onChatMessage(self, msg):
+		"""Chat push (DEMO-GAME-044, Social.def): channel-coded CHAT_MSG;
+		senderDbid=0 rows are server-originated system/marquee notices."""
+		print("[CHAT] ch=%s from=%s: %s" % (
+			msg.get("channel"), msg.get("senderName") or "SERVER",
+			msg.get("content")))
 
 	def onCostumeGained(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands
@@ -68,11 +69,9 @@ class Avatar(object):
 		the name and signature to exist)."""
 		pass
 
-	def onDungeonReady(self, a1):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onDungeonReady(self, spaceIndex):
+		"""Dungeon-open push (DEMO-GAME-049, Partier.def)."""
+		print("[PARTY] dungeon ready (space %s)" % spaceIndex)
 
 	def onFormationPlaced(self, a1, a2):
 		"""Avatar client Client face declared in Avatar.def; implementation lands
@@ -86,23 +85,17 @@ class Avatar(object):
 		the name and signature to exist)."""
 		pass
 
-	def onPartyInvite(self, a1, a2, a3):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onPartyInvite(self, leaderDbid, leaderName, partyId):
+		"""Party invite push (DEMO-GAME-049, Partier.def)."""
+		print("[PARTY] invite from %s (party %s)" % (leaderName, partyId))
 
-	def onPartyRoster(self, a1):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onPartyRoster(self, members):
+		"""Party roster push (DEMO-GAME-049, Partier.def)."""
+		print("[PARTY] roster %s" % ([(m.get("name"), m.get("role")) for m in members],))
 
-	def onPartyStartVote(self, a1):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onPartyStartVote(self, partyId):
+		"""Start-vote push (DEMO-GAME-049, Partier.def)."""
+		print("[PARTY] start vote open (party %s)" % partyId)
 
 	def onRankedMatchFound(self, a1):
 		"""Avatar client Client face declared in Avatar.def; implementation lands

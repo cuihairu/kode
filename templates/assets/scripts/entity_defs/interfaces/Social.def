@@ -109,6 +109,14 @@
 			<Exposed> true </Exposed>
 			<Arg> UINT8 </Arg>
 		</reqDaoPartnerReply>
+		<!-- Acceptance drills (DEMO-GAME-044/045, one-shot per Avatar from
+		     the bots face; stage machines live on the base). -->
+		<reqChatDrill>
+			<Exposed> true </Exposed>
+		</reqChatDrill>
+		<reqFriendDrill>
+			<Exposed> true </Exposed>
+		</reqFriendDrill>
 	</BaseMethods>
 
 	<CellMethods>

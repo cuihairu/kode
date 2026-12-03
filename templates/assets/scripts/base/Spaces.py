@@ -30,15 +30,16 @@ class Spaces(KBEngine.Entity):
 		"""
 		KodeHotReload.on_entity_timer(self, timerID, userArg)
 
-	def createSpace(self, spaceIndex, spaceKind=0):
+	def createSpace(self, spaceIndex, spaceKind=0, partyId=0):
 		"""
 		KBEngine method.
 		Create a space: build the Space base entity locally; its __init__ calls createCellEntityInNewSpace
 		to open a new space on a cellapp; once the space is ready it is registered in the module registry.
-		spaceKind rides the def property (0=world, 1=dungeon, 2=arena); the
+		spaceKind rides the def property (0=world, 1=dungeon, 2=arena); partyId
+		owning party entity id (dungeon instances only, 0 = none); the
 		base tells its cell through setupArena (Space.def CellMethods).
 		"""
-		space = KBEngine.createEntityLocally("Space", {"spaceIndex": spaceIndex, "spaceKind": spaceKind})
+		space = KBEngine.createEntityLocally("Space", {"spaceIndex": spaceIndex, "spaceKind": spaceKind, "partyId": partyId})
 		if space is None:
 			ERROR_MSG("Spaces[%i].createSpace: create Space(%i) failed" % (self.id, spaceIndex))
 			return None

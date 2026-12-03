@@ -288,7 +288,14 @@ const PRECISION_MOVED_FIXTURE_USAGES = new Set([
   // 2026-12-01: fixture gained `import functools` at the top (+1 every line).
   // 2026-12-02: onLogonAttempt stopped logging password (+2 every line).
   'Account.py@187:_arenaTimer',
-  'Account.py@203:_arenaTimer'
+  'Account.py@203:_arenaTimer',
+  // DEMO-GAME-049: Space.setupDungeon writes `self.dungeonLoot = {` with a
+  // multi-line dict literal. Rust (ruff AST, whole Assign node) traces dict;
+  // the frozen TS line-based flow engine cannot reassemble the multi-line
+  // literal and keeps the empty face. Same family as the monsterIds bare-name
+  // write chain: Rust-alone write RHS trace, both true faces pinned in
+  // selfAttributeFlowPrecision.test.ts instead of deep equality here.
+  'Space.py@78:dungeonLoot'
 ]);
 
 suite('selfAttributeFlow Rust↔TS 引擎对拍(真实 kode-server)', () => {

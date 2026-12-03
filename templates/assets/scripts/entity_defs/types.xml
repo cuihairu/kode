@@ -298,6 +298,13 @@
 		<of> PARTY_INFO </of>
 	</PARTY_INFOS>
 
+	<!-- DEMO-GAME-049: baseapp entity ids of one party roster; the
+	     dungeon loot rule rides these to the cell (setupDungeon). -->
+	<PARTY_ENTITY_IDS>
+		ARRAY
+		<of> UINT32 </of>
+	</PARTY_ENTITY_IDS>
+
 	<!-- Flying mounts / sword-riding (DEMO-GAME-050, 2026-11-28 user
 	     order): kind 0 = flying sword (yu jian), 1 = other craft. -->
 	<RIDE_INFO>

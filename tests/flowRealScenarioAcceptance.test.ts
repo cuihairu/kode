@@ -335,10 +335,14 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
 
   it('S3 战斗 cell 侧:本地结算帧可达;超类调用与 entities.get 奖励腿如实未连', () => {
     const result = walk('cell', 'Monster', 'receiveDamage');
-    expect(result.steps.map(step => step.kind)).toEqual(['local-frame', 'local-frame']);
-    expect(result.steps.map(step => step.depth)).toEqual([0, 1]);
+    // DEMO-GAME-049: the reward branch now routes the recipient through the
+    // local `self._lootReceiver(killer)` probe (dungeon loot rule), adding a
+    // third local frame at depth 1 after the onDamaged counter-aggro frame.
+    expect(result.steps.map(step => step.kind)).toEqual(['local-frame', 'local-frame', 'local-frame']);
+    expect(result.steps.map(step => step.depth)).toEqual([0, 1, 1]);
     expect(result.steps[0].label).toContain('Monster.receiveDamage');
     expect(result.steps[1].label).toContain('Monster.onDamaged');
+    expect(result.steps[2].label).toContain('Monster._lootReceiver');
     expect(result.steps.every(step => step.role === 'cell')).toBe(true);
     // 腿一:超类调用 Avatar.receiveDamage(self,...) — 跨文件导入类,接收者不可证
     const combatEdges = edgesFrom('cell', 'Monster', 'receiveDamage');

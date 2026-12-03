@@ -67,6 +67,20 @@ class Monster(Avatar):
 		self.aiMoving = False
 		self.aiTargetId = 0
 
+	def _lootReceiver(self, killer):
+		"""DEMO-GAME-049: ask this space's cell for the loot recipient.
+		None = not a dungeon (world kills keep the killer); the space cell
+		lookup is the entities scan by spaceID (cell mirrors share the
+		baseapp entity id, so takeDungeonLoot resolves receivers by id)."""
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") != "Space":
+				continue
+			if getattr(e, "spaceID", 0) != self.spaceID:
+				continue
+			receiver = e.takeDungeonLoot(killer.id)
+			return receiver
+		return None
+
 	def receiveDamage(self, damage, attackerId):
 		"""
 		KBEngine method.(Override Avatar.receiveDamage)
@@ -90,7 +104,14 @@ class Monster(Avatar):
 				reward_gold = GAME_GLOBAL["goldPerKill"]
 				reward_xp = GAME_GLOBAL["xpPerKill"]
 				drop_count = GAME_GLOBAL["dropItemCount"] * drop_mult
-				killer.bag.gold += reward_gold
+				# DEMO-GAME-049: inside a party dungeon the loot rule owns
+				# the gold/item recipient (round-robin rotation, leader
+				# assign, free-for-all = the killer); experience, quests,
+				# the arena round and the activity receipt always follow
+				# the killer, not the loot.
+				receiver = self._lootReceiver(killer)
+				owner = receiver if receiver is not None else killer
+				owner.bag.gold += reward_gold
 				killer.base.cellAddExperience(reward_xp * exp_mult)
 				# DEMO-GAME-034 quest hook: kill-goal Task instances on the
 				# base side advance by one per kill.
@@ -101,10 +122,11 @@ class Monster(Avatar):
 				msg = (f"Monster[{self.id}] KILLED by Avatar[{attackerId}] "
 				       f"reward gold+={reward_gold} "
 				       f"exp+={reward_xp * exp_mult} "
-				       f"drop={drop_count} mult={drop_mult}")
+				       f"drop={drop_count} mult={drop_mult} "
+				       f"lootTo={getattr(owner, 'id', attackerId)}")
 				INFO_MSG(msg)
 				# Drop into bag (DEMO-GAME-013): stacking merge uses the bag.addItem pure-function core.
-				killer.bag.addItem(GAME_GLOBAL["dropItemId"], drop_count)
+				owner.bag.addItem(GAME_GLOBAL["dropItemId"], drop_count)
 				# DEMO-GAME-040 cell -> base receipt: the base drill counts the
 				# live multiplier and the drop count to anchor "double on /
 				# back to 1 off" rather than inferring it from the bag.

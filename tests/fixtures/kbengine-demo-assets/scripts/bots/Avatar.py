@@ -310,6 +310,18 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_activityDrillFired", False):
 			self._activityDrillFired = True
 			self.base.reqActivityDrill()
+		# DEMO-GAME-044/045/049 social drills: same login-pull window, own
+		# one-shot guards -- chat/friend fire immediately, the party drill
+		# runs join-or-found and the elected leader drives invites+vote.
+		if self.base is not None and not getattr(self, "_chatDrillFired", False):
+			self._chatDrillFired = True
+			self.base.reqChatDrill()
+		if self.base is not None and not getattr(self, "_friendDrillFired", False):
+			self._friendDrillFired = True
+			self.base.reqFriendDrill()
+		if self.base is not None and not getattr(self, "_partyDrillFired", False):
+			self._partyDrillFired = True
+			self.base.reqPartyDrill()
 
 	def onMailResult(self, op, mailDbid, ok, reason):
 		"""Mailbox settlement push (DEMO-GAME-037, MailUser.def): sent /
@@ -379,11 +391,13 @@ class Avatar(KBEngine.Entity):
 		the name and signature to exist)."""
 		pass
 
-	def onChatMessage(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onChatMessage(self, msg):
+		"""Chat push (DEMO-GAME-044, Social.def): the routed CHAT_MSG dict;
+		senderDbid=0 marks server-originated system/marquee rows."""
+		msg = (f"bots Avatar[{self.id}] CHAT ch={msg.get('channel')} "
+			f"from={msg.get('senderName') or 'SERVER'} "
+			f"dbid={msg.get('senderDbid')} text={msg.get('content')}")
+		INFO_MSG(msg)
 
 	def onCostumeGained(self, a1):
 		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
@@ -403,30 +417,36 @@ class Avatar(KBEngine.Entity):
 		the name and signature to exist)."""
 		pass
 
-	def onDungeonReady(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onDungeonReady(self, spaceIndex):
+		"""Dungeon-open push (DEMO-GAME-049, Partier.def): the Party base
+		has created the instance and relayed every member in."""
+		msg = f"bots Avatar[{self.id}] DUNGEON READY spaceIndex={spaceIndex}"
+		INFO_MSG(msg)
 
 
-	def onPartyInvite(self, a1, a2, a3):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onPartyInvite(self, leaderDbid, leaderName, partyId):
+		"""Party invite push (DEMO-GAME-049, Partier.def): headless players
+		auto-accept -- the drill leader needs a yes without a human."""
+		msg = (f"bots Avatar[{self.id}] PARTY INVITE from={leaderName} "
+			f"dbid={leaderDbid} party={partyId} -> accept")
+		INFO_MSG(msg)
+		if self.base is not None:
+			self.base.reqPartyReply(partyId, 1)
 
-	def onPartyRoster(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onPartyRoster(self, members):
+		"""Party roster push (DEMO-GAME-049, Partier.def): the base relay
+		bumps its own counter; this line is the client receipt."""
+		msg = (f"bots Avatar[{self.id}] PARTY ROSTER "
+			f"{[(m.get('dbid'), m.get('role')) for m in members]}")
+		INFO_MSG(msg)
 
-	def onPartyStartVote(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onPartyStartVote(self, partyId):
+		"""Start-vote push (DEMO-GAME-049, Partier.def): auto-consent --
+		the dungeon opens only on the unanimous roster."""
+		msg = f"bots Avatar[{self.id}] PARTY VOTE party={partyId} -> yes"
+		INFO_MSG(msg)
+		if self.base is not None:
+			self.base.reqPartyStartReply(partyId, 1)
 
 	def onRankedMatchFound(self, a1):
 		"""Avatar bots-client Client face declared in Avatar.def; implementation lands

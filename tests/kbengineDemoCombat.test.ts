@@ -67,7 +67,13 @@ describe('DEMO-GAME-003 战斗与成长(夹具内容契约)', () => {
     expect(monster).toMatch(/Avatar\.receiveDamage\(self,\s*damage,\s*attackerId\)/);
     // DEMO-GAME-068: kill rewards come from GameTables (reward_gold/reward_xp), not DemoConsts.
     expect(monster).toMatch(/reward_gold\s*=\s*GAME_GLOBAL\["goldPerKill"\]/);
-    expect(monster).toMatch(/killer\.bag\.gold\s*\+=\s*reward_gold/);
+    // DEMO-GAME-049: gold/items follow the loot rule owner (dungeon
+    // round-robin/leader/ffa via _lootReceiver, killer = fallback); xp and
+    // the quest/arena/activity receipts stay on the killer.
+    expect(monster).toMatch(/receiver\s*=\s*self\._lootReceiver\(killer\)/);
+    expect(monster).toMatch(/owner\s*=\s*receiver if receiver is not None else killer/);
+    expect(monster).toMatch(/owner\.bag\.gold\s*\+=\s*reward_gold/);
+    expect(monster).toMatch(/owner\.bag\.addItem\(GAME_GLOBAL\["dropItemId"\],\s*drop_count\)/);
     expect(monster).toMatch(/killer\.base\.cellAddExperience\(reward_xp\s*\*\s*exp_mult\)/);
     expect(monster).toMatch(/self\.destroy\(\)/);
   });

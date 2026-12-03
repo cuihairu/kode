@@ -25,6 +25,8 @@ import mail
 import containers
 import skills
 import activities
+import chat
+import party_core
 from containers import (
 	CONTAINER_OP_OPENED, CONTAINER_OP_STORED, CONTAINER_OP_TAKEN,
 )
@@ -50,6 +52,18 @@ TIMER_MAIL_DRILL = 7
 TIMER_CONTAINER_DRILL = 8
 TIMER_SKILL_DRILL = 9
 TIMER_ACTIVITY_DRILL = 10
+TIMER_CHAT_DRILL = 11
+TIMER_FRIEND_DRILL = 12
+TIMER_PARTY_DRILL = 13
+# Deferred space entry retry (held-cell teardown finished while the target
+# space was momentarily not ready; 2026-12-03 boot finding: the dungeon
+# relay raced the registry and members sat in pending limbo forever).
+TIMER_PENDING_SPACE = 14
+
+# Social drill poll cadence (DEMO-GAME-044/045/049): same shape as the
+# quest/mail drill pollers (leg ticks + honest give-up cap).
+SOCIAL_DRILL_POLL_SECS = 2.0
+SOCIAL_DRILL_TRIES = 150
 
 # The bots drill takes the sect leg from the board; the leader posts this
 # catalog definition first (see _runQuestDrill).
@@ -127,6 +141,35 @@ class Avatar(KBEngine.Proxy):
 		space = spaceByIndex.get(spaceIndex)
 		if space is None or space.cell is None:
 			ERROR_MSG("Avatar[%i].enterSpace: space(%i) not ready" % (self.id, spaceIndex))
+			# Deferred entry self-heals: a momentary not-ready race must not
+			# strand the pending index; retry on a one-second beat instead of
+			# sitting in pending limbo (bounded, honest give-up).
+			if getattr(self, "_pendingSpaceIndex", 0) == spaceIndex:
+				self._pendingSpaceTries = getattr(self, "_pendingSpaceTries", 0) + 1
+				if self._pendingSpaceTries <= 15:
+					self.addTimer(1.0, 0, TIMER_PENDING_SPACE)
+				else:
+					ERROR_MSG("Avatar[%i].enterSpace: pending entry to space(%i) gave up" % (self.id, spaceIndex))
+					self._pendingSpaceIndex = 0
+					self._pendingSpaceTries = 0
+			return
+		if getattr(self, "_pendingSpaceIndex", 0) == spaceIndex:
+			self._pendingSpaceIndex = 0
+			self._pendingSpaceTries = 0
+		if self.cell is not None:
+			# One cell per base entity: createCellEntity on a held cell faults
+			# the engine assert ("has a cell!"). Tear the current cell down
+			# first and finish the entry from the TIMER_PENDING_SPACE watchdog
+			# (2026-12-03 boot finding: dungeon entry raced the world cell,
+			# 6 asserts; destroyCellEntity is async, and the corpus
+			# logout-face onLoseCell below owns teardown semantics -- a
+			# same-class continuation here would be shadowed by
+			# last-def-wins, so re-entry is timer-driven (the corpus
+			# respawn idiom).
+			self._pendingSpaceIndex = spaceIndex
+			self._pendingSpaceTries = 0
+			self.addTimer(0.5, 0, TIMER_PENDING_SPACE)
+			self.destroyCellEntity()
 			return
 		# Five-element combat (DEMO-GAME-012): spiritRoots is BASE_AND_CLIENT, invisible
 		# on the cell face; the dominant root converts to a UINT8 bridge property, set
@@ -189,6 +232,37 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_ACTIVITY_DRILL:
 			self._activityDrillStep()
+			return
+		if userArg == TIMER_CHAT_DRILL:
+			self._chatDrillStep()
+			return
+		if userArg == TIMER_FRIEND_DRILL:
+			self._friendDrillStep()
+			return
+		if userArg == TIMER_PARTY_DRILL:
+			self._partyDrillStep()
+			return
+		if userArg == TIMER_PENDING_SPACE:
+			# Deferred-entry watchdog: re-entry must not depend on onLoseCell
+			# (the corpus logout-face handler owns it and never continues a
+			# pending entry). destroyCellEntity is async across apps -- if
+			# the cell is still dying, re-arm on a half-second beat instead
+			# of re-entering enterSpace (which would defer again and
+			# re-destroy).
+			pending = getattr(self, "_pendingSpaceIndex", 0)
+			if not pending:
+				return
+			if self.cell is not None:
+				self._pendingSpaceTries = getattr(self, "_pendingSpaceTries", 0) + 1
+				if self._pendingSpaceTries <= 15:
+					self.addTimer(0.5, 0, TIMER_PENDING_SPACE)
+				else:
+					ERROR_MSG("Avatar[%i] pending entry to space(%i) gave up (cell never torn down)" % (
+						self.id, pending))
+					self._pendingSpaceIndex = 0
+					self._pendingSpaceTries = 0
+				return
+			self.enterSpace(pending)
 			return
 		if userArg != TIMER_RESPAWN:
 			return
@@ -2162,6 +2236,11 @@ class Avatar(KBEngine.Proxy):
 		# client handover (the mailbox is the database; the base is
 		# the reader -- no live Mail entity is ever loaded).
 		self.reqMailFetch()
+		# DEMO-GAME-045 friend face: my login flips the online bit in every
+		# loaded friend's roster and refreshes my own rows against live
+		# client handles (a crashed boot leaves stale persisted bits).
+		self._friendRosterRefreshOnLogin()
+		self._friendOnlineBit(1)
 
 	def onRadarPush(self, x, z, attackerId):
 		"""
@@ -2196,6 +2275,9 @@ class Avatar(KBEngine.Proxy):
 		"has cell, please destroyCellEntity() first"), then destroy the entity itself
 		in onLoseCell.
 		"""
+		# DEMO-GAME-045 friend face: my logout clears the online bit in
+		# every loaded friend's roster copy of me.
+		self._friendOnlineBit(0)
 		if self.cell is not None:
 			self.destroyCellEntity()
 			return
@@ -2870,10 +2952,43 @@ class Avatar(KBEngine.Proxy):
 		pass
 
 	def reqAddFriend(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-045 add a friend by name; the roster is
+		mutual at demo scale -- both sides gain the row in one action and
+		both rows persist, so the restart anchor reads the DB copy.)"""
+		name = (a1 or "").strip()
+		if not name or name == self.name:
+			INFO_MSG(f"Avatar[{self.id}] FRIEND ADD DENY reason=bad-name name={name!r}")
+			return
+		target = self._avatarByName(name)
+		if target is None:
+			INFO_MSG(f"Avatar[{self.id}] FRIEND ADD DENY reason=target-offline name={name}")
+			return
+		if party_core.find_member(self.friendList, target.databaseID) is not None:
+			INFO_MSG(f"Avatar[{self.id}] FRIEND ADD DENY reason=already-friend name={name}")
+			return
+		if self.databaseID == 0 or target.databaseID == 0:
+			# Rows are dbid-keyed and persistent; a row written before the
+			# fresh-avatar writeToDB landed would carry dbid 0 forever
+			# (2026-12-03 boot finding). The friend drill re-sends on its
+			# next beat, so a deny here self-heals.
+			INFO_MSG(f"Avatar[{self.id}] FRIEND ADD DENY reason=no-database-id name={name}")
+			return
+		# Fresh list rows in both rosters (engine arrays sync by whole-row
+		# assignment; online=1 because a loaded+client target is the only
+		# addable face at demo scale).
+		self.friendList = list(self.friendList) + [{
+			"dbid": target.databaseID, "name": target.name,
+			"realm": target.realm, "online": 1,
+		}]
+		target.friendList = list(target.friendList) + [{
+			"dbid": self.databaseID, "name": self.name,
+			"realm": self.realm, "online": 1,
+		}]
+		self.writeToDB()
+		target.writeToDB()
+		msg = (f"Avatar[{self.id}] FRIEND ADD a={self.name} b={target.name} "
+			f"rosters={len(self.friendList)}/{len(target.friendList)}")
+		INFO_MSG(msg)
 
 	def reqBuyGoods(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -2887,11 +3002,93 @@ class Avatar(KBEngine.Proxy):
 		the name and signature to exist)."""
 		pass
 
-	def reqChatMessage(self, a1, a2):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def reqChatMessage(self, channel, content):
+		"""Exposed. (DEMO-GAME-044 six-channel chat face; routing plans in
+		chat.channel_targets, the anti-flood judgment in chat.gate_send.)"""
+		content = (content or "").strip()
+		now = time.time()
+		ok, reason = chat.gate_send(now, getattr(self, "_lastChatAt", 0.0), content)
+		if not ok:
+			self._chatDenyCount = getattr(self, "_chatDenyCount", 0) + 1
+			INFO_MSG(f"Avatar[{self.id}] CHAT DENY reason={reason} ch={channel}")
+			return
+		plan = chat.channel_targets(channel)
+		if plan in ("server-only", "unknown"):
+			self._chatDenyCount = getattr(self, "_chatDenyCount", 0) + 1
+			INFO_MSG(f"Avatar[{self.id}] CHAT DENY reason={plan} ch={channel}")
+			return
+		target_name = None
+		if plan == "private":
+			target_name, content = chat.parse_private_target(content)
+			if target_name is None:
+				self._chatDenyCount = getattr(self, "_chatDenyCount", 0) + 1
+				INFO_MSG("Avatar[%i] CHAT DENY reason=no-target ch=2" % self.id)
+				return
+		self._lastChatAt = now
+		self._chatSentCount = getattr(self, "_chatSentCount", 0) + 1
+		msg = chat.build_msg(channel, self.databaseID, self.name, content)
+		targets = self._chatTargets(plan, target_name)
+		for target in targets:
+			self._deliverChat(target, msg)
+		msg_line = (f"CHAT SEND ch={channel} from={self.name} "
+			f"to={len(targets)} len={len(content)}")
+		INFO_MSG(msg_line)
+
+	def _chatTargets(self, plan, target_name):
+		"""Receiver set per routing plan (base relay: a base-only world has
+		no ALL_CLIENTS face, every channel rides Avatar.client)."""
+		out = []
+		if plan == "world":
+			for e in KBEngine.entities.values():
+				if getattr(e, "className", "") == "Avatar" and getattr(e, "client", None) is not None:
+					out.append(e)
+		elif plan == "sect":
+			sectDbid = getattr(self, "sectId", 0)
+			sect = self._findSect(sectDbid) if sectDbid else None
+			if sect is None:
+				return out
+			for m in sect.members:
+				member = self._avatarByDbid(m.get("dbid", 0))
+				if member is not None and getattr(member, "client", None) is not None:
+					out.append(member)
+		elif plan == "party":
+			party = self._partyEntity()
+			if party is None:
+				return out
+			for m in party.members:
+				member = self._avatarByDbid(m.get("dbid", 0))
+				if member is not None and getattr(member, "client", None) is not None:
+					out.append(member)
+		elif plan == "private":
+			target = self._avatarByName(target_name or "")
+			if target is not None:
+				out.append(target)
+		return out
+
+	def _deliverChat(self, target, msg):
+		"""One receiver hop: the base-side receive counter is the
+		telnet-readable delivery ledger (per-avatar, per-channel below)."""
+		target._chatRecvCount = getattr(target, "_chatRecvCount", 0) + 1
+		bucket = "ch%d" % msg["channel"]
+		key = "_chatRecv" + bucket
+		setattr(target, key, getattr(target, key, 0) + 1)
+		client = getattr(target, "client", None)
+		if client is not None:
+			client.onChatMessage(msg)
+
+	def broadcast_server_msg(self, channel, content):
+		"""Server-originated push (DEMO-GAME-044 system/marquee face):
+		senderDbid=0 so client UI tells engine notices from player chat."""
+		msg = chat.broadcast_server_msg(channel, content)
+		count = 0
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") != "Avatar":
+				continue
+			if getattr(e, "client", None) is None:
+				continue
+			self._deliverChat(e, msg)
+			count += 1
+		INFO_MSG(f"CHAT SERVER push ch={channel} to={count} len={len(content)}")
 
 	def reqChoosePath(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -2930,10 +3127,30 @@ class Avatar(KBEngine.Proxy):
 		         f"level={self.vipLevel}")
 
 	def reqCreateParty(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-049 found a party: transient base-only
+		Party entity, self as leader; join-or-found -- later arrivals go
+		through invites, so no unique-name gate is needed.)"""
+		if self._partyEntity() is not None:
+			INFO_MSG(f"Avatar[{self.id}] PARTY CREATE DENY reason=already-in-party")
+			return
+		if self.databaseID == 0:
+			# Server-side invariant (2026-12-03 boot finding): party rows are
+			# dbid-keyed, a founder without its databaseID would seed leader
+			# and member rows with 0.
+			INFO_MSG(f"Avatar[{self.id}] PARTY CREATE DENY reason=no-database-id")
+			return
+		party = KBEngine.createEntityLocally("Party", {
+			"leaderDbid": self.databaseID,
+			"leaderName": self.name,
+			"members": [party_core.member_info(
+				self.databaseID, self.name, self.realm, party_core.ROLE_LEADER)],
+		})
+		if party is None:
+			ERROR_MSG(f"Avatar[{self.id}] PARTY CREATE failed (entity not created)")
+			return
+		self._partyId = party.id
+		msg = f"Avatar[{self.id}] PARTY CREATE id={party.id} leader={self.name}"
+		INFO_MSG(msg)
 
 	def reqDaoPartnerReply(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -2942,10 +3159,55 @@ class Avatar(KBEngine.Proxy):
 		pass
 
 	def reqDelFriend(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-045 remove a friend by name; both roster
+		copies drop the row and both persist.)"""
+		name = (a1 or "").strip()
+		target = self._avatarByName(name)
+		if target is None:
+			INFO_MSG(f"Avatar[{self.id}] FRIEND DEL DENY reason=target-offline name={name}")
+			return
+		kept = [r for r in self.friendList if r.get("dbid") != target.databaseID]
+		if len(kept) == len(self.friendList):
+			INFO_MSG(f"Avatar[{self.id}] FRIEND DEL DENY reason=not-friend name={name}")
+			return
+		self.friendList = kept
+		target.friendList = [r for r in target.friendList
+			if r.get("dbid") != self.databaseID]
+		self.writeToDB()
+		target.writeToDB()
+		msg = (f"Avatar[{self.id}] FRIEND DEL a={self.name} b={target.name} "
+			f"rosters={len(self.friendList)}/{len(target.friendList)}")
+		INFO_MSG(msg)
+
+	def _friendOnlineBit(self, bit):
+		"""DEMO-GAME-045 login/logout hook: flip my online bit in every
+		loaded friend's roster copy of me (their list, my row)."""
+		for entry in self.friendList:
+			friend = self._avatarByDbid(entry.get("dbid", 0))
+			if friend is None:
+				continue
+			rows = [dict(r) for r in friend.friendList]
+			changed = False
+			for row in rows:
+				if row.get("dbid") == self.databaseID and row.get("online") != bit:
+					row["online"] = bit
+					changed = True
+			if not changed:
+				continue
+			friend.friendList = rows
+			friend.writeToDB()
+			msg = f"FRIEND ONLINE bit={bit} me={self.name} friend={friend.name}"
+			INFO_MSG(msg)
+
+	def _friendRosterRefreshOnLogin(self):
+		"""DEMO-GAME-045: refresh my roster's online bits against the live
+		client handles (a crashed boot leaves stale persisted bits)."""
+		rows = [dict(r) for r in self.friendList]
+		for row in rows:
+			friend = self._avatarByDbid(row.get("dbid", 0))
+			live = friend is not None and getattr(friend, "client", None) is not None
+			row["online"] = 1 if live else 0
+		self.friendList = rows
 
 	def reqDismissMerc(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -2972,34 +3234,103 @@ class Avatar(KBEngine.Proxy):
 		pass
 
 	def reqPartyInvite(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-049 leader invites a loaded avatar by entity
+		id; the invitee answers through reqPartyReply.)"""
+		party = self._partyEntity()
+		if party is None:
+			INFO_MSG(f"Avatar[{self.id}] PARTY INVITE DENY reason=no-party")
+			return
+		if not party_core.is_leader(party.members, self.databaseID):
+			INFO_MSG(f"Avatar[{self.id}] PARTY INVITE DENY reason=not-leader")
+			return
+		target = KBEngine.entities.get(a1)
+		if target is None or getattr(target, "className", "") != "Avatar":
+			INFO_MSG(f"Avatar[{self.id}] PARTY INVITE DENY reason=target-offline id={a1}")
+			return
+		if target.databaseID == self.databaseID:
+			INFO_MSG(f"Avatar[{self.id}] PARTY INVITE DENY reason=self")
+			return
+		if party_core.find_member(party.members, target.databaseID) is not None:
+			INFO_MSG(f"Avatar[{self.id}] PARTY INVITE DENY reason=already-member name={target.name}")
+			return
+		if party_core.room_left(party.members) <= 0:
+			INFO_MSG(f"Avatar[{self.id}] PARTY INVITE DENY reason=party-full")
+			return
+		if getattr(target, "client", None) is None:
+			INFO_MSG(f"Avatar[{self.id}] PARTY INVITE DENY reason=target-no-client name={target.name}")
+			return
+		target._pendingPartyInvite = (party.id, self.databaseID, self.name)
+		target._partyInviteRecv = getattr(target, "_partyInviteRecv", 0) + 1
+		target.client.onPartyInvite(self.databaseID, self.name, party.id)
+		msg = f"Avatar[{self.id}] PARTY INVITE from={self.name} to={target.name} party={party.id}"
+		INFO_MSG(msg)
 
 	def reqPartyLeave(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-049 step out; the Party face handles the
+		leadership pass / disband.)"""
+		party = self._partyEntity()
+		if party is None:
+			INFO_MSG(f"Avatar[{self.id}] PARTY LEAVE DENY reason=no-party")
+			return
+		self._partyId = 0
+		self._pendingPartyInvite = None
+		party.onPartyLeave(self.databaseID)
 
 	def reqPartyReply(self, a1, a2):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-049 invitee outcome; the pending invite is
+		base-side session state and never persisted.)"""
+		partyId, ok = a1, a2
+		invite = getattr(self, "_pendingPartyInvite", None)
+		party = KBEngine.entities.get(partyId) if partyId else None
+		if party is None or getattr(party, "className", "") != "Party":
+			INFO_MSG(f"Avatar[{self.id}] PARTY REPLY DENY reason=no-party id={partyId}")
+			return
+		if invite is None or invite[0] != partyId:
+			INFO_MSG(f"Avatar[{self.id}] PARTY REPLY DENY reason=no-invite id={partyId}")
+			return
+		self._pendingPartyInvite = None
+		party.onPartyReply(self.databaseID, ok)
+		if ok:
+			self._partyId = partyId
+			INFO_MSG(f"Avatar[{self.id}] PARTY JOINED id={partyId} name={self.name}")
 
 	def reqPartyStart(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-049 leader kicks off the per-member consent
+		vote; the leader's own click counts as their yes.)"""
+		party = self._partyEntity()
+		if party is None:
+			INFO_MSG(f"Avatar[{self.id}] PARTY START DENY reason=no-party")
+			return
+		if party.state != party_core.STATE_FORMING:
+			INFO_MSG(f"Avatar[{self.id}] PARTY START DENY reason=state-{party.state}")
+			return
+		if not party_core.is_leader(party.members, self.databaseID):
+			INFO_MSG(f"Avatar[{self.id}] PARTY START DENY reason=not-leader")
+			return
+		party.state = party_core.STATE_VOTING
+		party._votes = {self.databaseID: True}
+		pending = []
+		for m in party.members:
+			m["ready"] = 0
+			if m.get("dbid") == self.databaseID:
+				continue
+			member = self._avatarByDbid(m.get("dbid", 0))
+			if member is None or getattr(member, "client", None) is None:
+				continue
+			member._partyVoteRecv = getattr(member, "_partyVoteRecv", 0) + 1
+			member.client.onPartyStartVote(party.id)
+			pending.append(m.get("dbid"))
+		party.members = list(party.members)
+		msg = f"Avatar[{self.id}] PARTY START vote open party={party.id} pending={pending}"
+		INFO_MSG(msg)
 
 	def reqPartyStartReply(self, a1, a2):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-049 per-member consent beat.)"""
+		party = KBEngine.entities.get(a1) if a1 else None
+		if party is None or getattr(party, "className", "") != "Party":
+			INFO_MSG(f"Avatar[{self.id}] VOTE REPLY DENY reason=no-party id={a1}")
+			return
+		party.onPartyStartVoteReply(self.databaseID, a2)
 
 	def reqPostBounty(self, a1, a2):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -3032,10 +3363,230 @@ class Avatar(KBEngine.Proxy):
 		pass
 
 	def reqSetLootMode(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (DEMO-GAME-049 leader-only loot rule change; the Party
+		face guards the seat and re-arms the dungeon cell.)"""
+		party = self._partyEntity()
+		if party is None:
+			INFO_MSG(f"Avatar[{self.id}] LOOT SET DENY reason=no-party")
+			return
+		party.onLootModeSet(self.databaseID, a1)
+
+	# ---- Party helpers (DEMO-GAME-049) ----
+
+	def _avatarByName(self, name):
+		"""Loaded Avatar base by display name (the demo roster address)."""
+		return next((e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Avatar" and e.name == name), None)
+
+	def _avatarByDbid(self, dbid):
+		return next((e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Avatar" and e.databaseID == dbid), None)
+
+	def _partyEntity(self):
+		"""My Party entity (None when ungrouped): the party id is base-side
+		session state, so a destroyed Party must never leak a stale id."""
+		pid = getattr(self, "_partyId", 0)
+		if not pid:
+			return None
+		e = KBEngine.entities.get(pid)
+		if e is not None and getattr(e, "className", "") == "Party":
+			return e
+		return None
+
+	def _enterDungeon(self, spaceIndex):
+		"""Party relay (dungeon cell ready): move my cell into the instance."""
+		self._dungeonSpaceIndex = spaceIndex
+		INFO_MSG(f"Avatar[{self.id}] DUNGEON ENTER spaceIndex={spaceIndex} name={self.name}")
+		self.enterSpace(spaceIndex)
+
+	def _leaveDungeonToWorld(self):
+		idx = getattr(self, "_dungeonSpaceIndex", 0)
+		if not idx:
+			return
+		self._dungeonSpaceIndex = 0
+		INFO_MSG(f"Avatar[{self.id}] DUNGEON EXIT -> world space {DEMO_SPACE_INDEX}")
+		self.enterSpace(DEMO_SPACE_INDEX)
+
+	# ---- Acceptance drills (DEMO-GAME-044/045/049) ----
+	# Same shape as the quest/mail/activity drills: the bots face fires a
+	# one-shot Exposed entry, the base runs stage machines on poll timers,
+	# every leg lands an evidence line and the state stays telnet-readable
+	# (_chatRecv*/_partyRosterRecv counters, friendList rows, the Party
+	# entity itself).
+
+	def _drillOtherAvatar(self):
+		"""Deterministic drill partner: the lowest-dbid other avatar (None
+		on a solo boot)."""
+		others = [e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Avatar"
+			and e.databaseID != self.databaseID]
+		if not others:
+			return None
+		return min(others, key=lambda e: e.databaseID)
+
+	def _drillLeader(self):
+		"""Deterministic broadcast leader: lowest dbid among loaded avatars
+		(so exactly one bot sends the server-origin legs)."""
+		avatars = [e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Avatar"]
+		if not avatars:
+			return None
+		return min(avatars, key=lambda e: e.databaseID)
+
+	def reqChatDrill(self):
+		"""Exposed. (DEMO-GAME-044 acceptance: the opening legs --
+		world/private/system/sect plus the leader's server-origin pushes --
+		fire from the first poll beat with a real databaseID; the party leg
+		polls for the party. 2026-12-03 real-machine finding: the mail-pull
+		window can beat the fresh-avatar writeToDB on a clean database, so
+		firing here ran with databaseID 0 (system-look-alike sender dbid)
+		and one AttributeError killed every later leg behind the one-shot
+		guard. Starters only arm the timer; poll beats do the work.)"""
+		self._chatDrillTries = 0
+		self._chatDrillTimerId = self.addTimer(SOCIAL_DRILL_POLL_SECS, SOCIAL_DRILL_POLL_SECS, TIMER_CHAT_DRILL)
+
+	def _chatDrillStep(self):
+		"""Poll beat: skip beats until databaseID is real, fire the opening
+		legs on the first live beat, then the party-channel leg waits for
+		the party drill to form a roster (cap = honest give-up)."""
+		if self.databaseID == 0:
+			return
+		self._chatDrillTries = getattr(self, "_chatDrillTries", 0) + 1
+		if self._chatDrillTries == 1:
+			self.reqChatMessage(chat.DEMO_CHAT_WORLD, "chat-drill world from %s" % self.name)
+			if self._drillLeader() is not None and self._drillLeader().databaseID == self.databaseID:
+				self.broadcast_server_msg(chat.DEMO_CHAT_SYSTEM,
+					"chat-drill system notice (server origin)")
+				self.broadcast_server_msg(chat.DEMO_CHAT_MARQUEE,
+					"chat-drill marquee banner (server origin)")
+		if self._chatDrillTries == 2:
+			# One send per beat: the anti-flood gate (min interval) would
+			# deny same-tick follow-ups, so the private leg takes its own
+			# beat (2026-12-03 boot finding: deny counters ate the leg).
+			other = self._drillOtherAvatar()
+			if other is not None:
+				self.reqChatMessage(chat.DEMO_CHAT_PRIVATE,
+					"@%s chat-drill private from %s" % (other.name, self.name))
+			else:
+				INFO_MSG(f"Avatar[{self.id}] CHAT DRILL solo boot, no private leg")
+		if self._chatDrillTries == 3:
+			self.reqChatMessage(chat.DEMO_CHAT_SYSTEM, "chat-drill forbidden-origin")
+			if getattr(self, "sectId", 0):
+				self.reqChatMessage(chat.DEMO_CHAT_SECT, "chat-drill sect from %s" % self.name)
+		party = self._partyEntity()
+		if party is not None:
+			self.delTimer(self._chatDrillTimerId)
+			self.reqChatMessage(chat.DEMO_CHAT_PARTY, "chat-drill party from %s" % self.name)
+			msg = f"Avatar[{self.id}] CHAT DRILL DONE (party leg sent)"
+			INFO_MSG(msg)
+			return
+		if self._chatDrillTries >= SOCIAL_DRILL_TRIES:
+			self.delTimer(self._chatDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] CHAT DRILL party leg GAVE UP (no party formed)")
+
+	def reqFriendDrill(self):
+		"""Exposed. (DEMO-GAME-045 acceptance: mutual add with the
+		deterministic partner; the roster persists for the restart leg --
+		a re-run on the restarted boot earns the already-friend DENY, which
+		is itself in-band proof the roster survived. The add fires from the
+		first poll beat with a real databaseID: the mail window can beat
+		the fresh-avatar writeToDB, and roster rows must carry real dbids.)"""
+		self._friendDrillTries = 0
+		self._friendDrillTimerId = self.addTimer(SOCIAL_DRILL_POLL_SECS, SOCIAL_DRILL_POLL_SECS, TIMER_FRIEND_DRILL)
+
+	def _friendDrillStep(self):
+		"""Poll beat: skip beats until databaseID is real; (re-)send the add
+		while the mutual row is missing (a DENY for a partner whose dbid
+		was still landing self-heals on the next beat); done once both
+		rosters carry the mutual rows (telnet reads the same state; this
+		line is the in-band receipt)."""
+		if self.databaseID == 0:
+			return
+		self._friendDrillTries = getattr(self, "_friendDrillTries", 0) + 1
+		other = self._drillOtherAvatar()
+		if other is None:
+			self.delTimer(self._friendDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] FRIEND DRILL GAVE UP (solo boot)")
+			return
+		if party_core.find_member(self.friendList, other.databaseID) is None:
+			self.reqAddFriend(other.name)
+			if self._friendDrillTries >= SOCIAL_DRILL_TRIES:
+				self.delTimer(self._friendDrillTimerId)
+				INFO_MSG(f"Avatar[{self.id}] FRIEND DRILL GAVE UP (rows never landed)")
+			return
+		self.delTimer(self._friendDrillTimerId)
+		msg = (f"Avatar[{self.id}] FRIEND DRILL DONE mutual "
+			f"a={self.name} b={other.name} rows={len(self.friendList)}")
+		INFO_MSG(msg)
+
+	def reqPartyDrill(self):
+		"""Exposed. (DEMO-GAME-049 acceptance: the deterministic leader
+		(min dbid) founds from the first poll beat with a real databaseID;
+		everyone else polls for their invite -- two bots firing the drill
+		in the same tick window would otherwise both createEntityLocally a
+		Party (real-machine race shape: N drills -> N parties; the 12-03
+		boot also founded dbid-0 parties when the mail window beat the
+		fresh-avatar writeToDB, and a 0 field elects everyone). A founder
+		fallback fires at the half-tries mark for solo/odd boots.)"""
+		party = self._partyEntity()
+		if party is not None:
+			INFO_MSG(f"Avatar[{self.id}] PARTY DRILL already grouped id={party.id}")
+			return
+		self._partyDrillTries = 0
+		self._partyDrillTimerId = self.addTimer(SOCIAL_DRILL_POLL_SECS, SOCIAL_DRILL_POLL_SECS, TIMER_PARTY_DRILL)
+
+	def _partyDrillStep(self):
+		"""Poll beat: skip beats until databaseID is real (the election is
+		min-dbid and a 0 field would elect everyone); the leader founds on
+		the first live beat, then invites one ungrouped avatar per tick;
+		once the roster settles (full or no candidates), loot rule -> party
+		chat -> start vote. Non-leaders wait for their invite (the bots
+		face auto-accepts), founding their own party past half-tries."""
+		if self.databaseID == 0:
+			return
+		self._partyDrillTries = getattr(self, "_partyDrillTries", 0) + 1
+		party = self._partyEntity()
+		if party is None:
+			leader = self._drillLeader()
+			elected = leader is not None and leader.databaseID == self.databaseID
+			if elected and self._partyDrillTries == 1:
+				self.reqCreateParty()
+				return
+			if not elected and self._partyDrillTries >= SOCIAL_DRILL_TRIES // 2:
+				# Elected leader absent or stuck: fall back to founding.
+				INFO_MSG(f"Avatar[{self.id}] PARTY DRILL founder fallback")
+				self.reqCreateParty()
+				return
+			if self._partyDrillTries >= SOCIAL_DRILL_TRIES:
+				self.delTimer(self._partyDrillTimerId)
+				INFO_MSG(f"Avatar[{self.id}] PARTY DRILL GAVE UP (never joined)")
+			return
+		if not party_core.is_leader(party.members, self.databaseID):
+			self.delTimer(self._partyDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] PARTY DRILL DONE (member seat, party={party.id})")
+			return
+		if party.state != party_core.STATE_FORMING:
+			self.delTimer(self._partyDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] PARTY DRILL DONE (state={party.state})")
+			return
+		candidate = next((e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Avatar"
+			and getattr(e, "client", None) is not None
+			and getattr(e, "_partyId", 0) == 0
+			and party_core.find_member(party.members, e.databaseID) is None
+			and getattr(e, "_pendingPartyInvite", None) is None), None)
+		if candidate is not None and party_core.room_left(party.members) > 0:
+			self.reqPartyInvite(candidate.id)
+			return
+		# Roster settled (solo party or all candidates grouped): loot rule
+		# -> party chat -> unanimous start vote.
+		self.delTimer(self._partyDrillTimerId)
+		self.reqSetLootMode(party_core.LOOT_ROUND_ROBIN)
+		self.reqChatMessage(chat.DEMO_CHAT_PARTY, "party-drill chat from %s" % self.name)
+		self.reqPartyStart()
+		msg = (f"Avatar[{self.id}] PARTY DRILL vote open party={party.id} "
+			f"members={len(party.members)}")
+		INFO_MSG(msg)
 
 	def reqStrengthenEquip(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands

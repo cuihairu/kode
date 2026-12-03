@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 33,
-  "symbolCount": 327,
-  "probeCount": 395,
-  "hitCount": 1956,
-  "universeCount": 648,
+  "symbolCount": 331,
+  "probeCount": 399,
+  "hitCount": 1977,
+  "universeCount": 655,
   "probes": [
     {
       "prefix": "",
@@ -1369,6 +1369,15 @@
           "line": 85
         },
         {
+          "symbolName": "reqChatDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 114
+        },
+        {
           "symbolName": "reqChatMessage",
           "kind": "method",
           "section": "BaseMethods",
@@ -1492,7 +1501,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 118
+          "line": 126
         },
         {
           "symbolName": "reqDelFriend",
@@ -1583,6 +1592,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 23
+        },
+        {
+          "symbolName": "reqFriendDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 117
         },
         {
           "symbolName": "reqGoto",
@@ -1691,6 +1709,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
           "line": 30
+        },
+        {
+          "symbolName": "reqPartyDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+          "line": 56
         },
         {
           "symbolName": "reqPartyInvite",
@@ -3907,6 +3934,15 @@
           "line": 85
         },
         {
+          "symbolName": "reqChatDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 114
+        },
+        {
           "symbolName": "reqChatMessage",
           "kind": "method",
           "section": "BaseMethods",
@@ -4030,7 +4066,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 118
+          "line": 126
         },
         {
           "symbolName": "reqDelFriend",
@@ -4121,6 +4157,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 23
+        },
+        {
+          "symbolName": "reqFriendDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 117
         },
         {
           "symbolName": "reqGoto",
@@ -4229,6 +4274,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
           "line": 30
+        },
+        {
+          "symbolName": "reqPartyDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+          "line": 56
         },
         {
           "symbolName": "reqPartyInvite",
@@ -5120,6 +5174,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
           "line": 31
+        },
+        {
+          "symbolName": "setupDungeon",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Space",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "line": 37
         },
         {
           "symbolName": "spaceIndex",
@@ -13538,6 +13601,15 @@
           "line": 85
         },
         {
+          "symbolName": "reqChatDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 114
+        },
+        {
           "symbolName": "reqChatMessage",
           "kind": "method",
           "section": "BaseMethods",
@@ -13661,7 +13733,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 118
+          "line": 126
         },
         {
           "symbolName": "reqDelFriend",
@@ -13752,6 +13824,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 23
+        },
+        {
+          "symbolName": "reqFriendDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 117
         },
         {
           "symbolName": "reqGoto",
@@ -13860,6 +13941,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
           "line": 30
+        },
+        {
+          "symbolName": "reqPartyDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+          "line": 56
         },
         {
           "symbolName": "reqPartyInvite",
@@ -14492,6 +14582,15 @@
           "line": 85
         },
         {
+          "symbolName": "reqChatDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 114
+        },
+        {
           "symbolName": "reqChatMessage",
           "kind": "method",
           "section": "BaseMethods",
@@ -14615,7 +14714,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 118
+          "line": 126
         },
         {
           "symbolName": "reqDelFriend",
@@ -14706,6 +14805,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 23
+        },
+        {
+          "symbolName": "reqFriendDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 117
         },
         {
           "symbolName": "reqGoto",
@@ -14814,6 +14922,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
           "line": 30
+        },
+        {
+          "symbolName": "reqPartyDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+          "line": 56
         },
         {
           "symbolName": "reqPartyInvite",
@@ -15845,6 +15962,29 @@
       ]
     },
     {
+      "prefix": "reqChatDrill",
+      "hits": [
+        {
+          "symbolName": "reqChatDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 114
+        },
+        {
+          "symbolName": "reqChatDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 114
+        }
+      ]
+    },
+    {
       "prefix": "reqChatMessage",
       "hits": [
         {
@@ -16167,7 +16307,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 118
+          "line": 126
         },
         {
           "symbolName": "reqDaoProposal",
@@ -16176,7 +16316,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 118
+          "line": 126
         }
       ]
     },
@@ -16421,6 +16561,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/TalismanUser.def",
           "line": 23
+        }
+      ]
+    },
+    {
+      "prefix": "reqFriendDrill",
+      "hits": [
+        {
+          "symbolName": "reqFriendDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 117
+        },
+        {
+          "symbolName": "reqFriendDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 117
         }
       ]
     },
@@ -16747,6 +16910,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/NpcTalker.def",
           "line": 30
+        }
+      ]
+    },
+    {
+      "prefix": "reqPartyDrill",
+      "hits": [
+        {
+          "symbolName": "reqPartyDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+          "line": 56
+        },
+        {
+          "symbolName": "reqPartyDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
+          "line": 56
         }
       ]
     },
@@ -18155,6 +18341,15 @@
           "line": 31
         },
         {
+          "symbolName": "setupDungeon",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Space",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "line": 37
+        },
+        {
           "symbolName": "setProgress",
           "kind": "method",
           "section": "BaseMethods",
@@ -18287,6 +18482,20 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
           "line": 31
+        }
+      ]
+    },
+    {
+      "prefix": "setupDungeon",
+      "hits": [
+        {
+          "symbolName": "setupDungeon",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Space",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Space.def",
+          "line": 37
         }
       ]
     },

@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
   "fileCount": 62,
-  "symbolCount": 482,
+  "symbolCount": 486,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -3282,7 +3282,7 @@
               "character": 1
             },
             "end": {
-              "line": 31,
+              "line": 41,
               "character": 15
             }
           },
@@ -3319,6 +3319,32 @@
                 "end": {
                   "line": 30,
                   "character": 15
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "setupDungeon",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 36,
+                  "character": 2
+                },
+                "end": {
+                  "line": 40,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 36,
+                  "character": 2
+                },
+                "end": {
+                  "line": 36,
+                  "character": 16
                 }
               },
               "children": []
@@ -9455,7 +9481,7 @@
               "character": 1
             },
             "end": {
-              "line": 53,
+              "line": 58,
               "character": 15
             }
           },
@@ -9648,6 +9674,32 @@
                 "end": {
                   "line": 49,
                   "character": 18
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqPartyDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 55,
+                  "character": 2
+                },
+                "end": {
+                  "line": 57,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 55,
+                  "character": 2
+                },
+                "end": {
+                  "line": 55,
+                  "character": 17
                 }
               },
               "children": []
@@ -11465,7 +11517,7 @@
               "character": 1
             },
             "end": {
-              "line": 111,
+              "line": 119,
               "character": 15
             }
           },
@@ -11609,6 +11661,58 @@
                 }
               },
               "children": []
+            },
+            {
+              "name": "reqChatDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 113,
+                  "character": 2
+                },
+                "end": {
+                  "line": 115,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 113,
+                  "character": 2
+                },
+                "end": {
+                  "line": 113,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqFriendDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 116,
+                  "character": 2
+                },
+                "end": {
+                  "line": 118,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 116,
+                  "character": 2
+                },
+                "end": {
+                  "line": 116,
+                  "character": 18
+                }
+              },
+              "children": []
             }
           ]
         },
@@ -11618,21 +11722,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 113,
+              "line": 121,
               "character": 1
             },
             "end": {
-              "line": 121,
+              "line": 129,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 113,
+              "line": 121,
               "character": 1
             },
             "end": {
-              "line": 113,
+              "line": 121,
               "character": 14
             }
           },
@@ -11643,21 +11747,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 117,
+                  "line": 125,
                   "character": 2
                 },
                 "end": {
-                  "line": 120,
+                  "line": 128,
                   "character": 19
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 117,
+                  "line": 125,
                   "character": 2
                 },
                 "end": {
-                  "line": 117,
+                  "line": 125,
                   "character": 18
                 }
               },

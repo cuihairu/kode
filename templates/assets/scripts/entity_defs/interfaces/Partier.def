@@ -51,5 +51,10 @@
 			<Exposed> true </Exposed>
 			<Arg> UINT8 </Arg>
 		</reqSetLootMode>
+		<!-- Acceptance drill (DEMO-GAME-049, one-shot per Avatar from the
+		     bots face; join-or-found then the leader drives the vote). -->
+		<reqPartyDrill>
+			<Exposed> true </Exposed>
+		</reqPartyDrill>
 	</BaseMethods>
 </root>

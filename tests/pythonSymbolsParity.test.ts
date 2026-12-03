@@ -84,13 +84,14 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       sym('onMove', 46, 5, 56, []),
       sym('onMoveOver', 56, 5, 62, []),
       sym('onMoveFailure', 62, 5, 69, []),
-      sym('receiveDamage', 69, 5, 113, [['onDamaged', 75, 2], ['destroy', 111, 3]]),
-      sym('think', 113, 5, 117, [['respawn', 115, 2]]),
-      sym('_pickTarget', 117, 5, 144, [['entitiesInRange', 131, 11]]),
-      sym('_bindScale', 144, 5, 158, [['entitiesInRange', 149, 11]]),
-      sym('_setState', 158, 5, 170, []),
-      sym('_moveToPoint', 170, 5, 174, [['moveToPoint', 172, 2]]),
-      sym('onTimer', 174, 5, 239, [['_bindScale', 182, 10], ['_pickTarget', 187, 11], ['_setState', 202, 2], ['_moveToPoint', 206, 4], ['moveToEntity', 213, 4], ['_moveToPoint', 236, 4]]),
+      sym('_lootReceiver', 69, 5, 83, []),
+      sym('receiveDamage', 83, 5, 135, [['onDamaged', 89, 2], ['_lootReceiver', 111, 15], ['destroy', 133, 3]]),
+      sym('think', 135, 5, 139, [['respawn', 137, 2]]),
+      sym('_pickTarget', 139, 5, 166, [['entitiesInRange', 153, 11]]),
+      sym('_bindScale', 166, 5, 180, [['entitiesInRange', 171, 11]]),
+      sym('_setState', 180, 5, 192, []),
+      sym('_moveToPoint', 192, 5, 196, [['moveToPoint', 194, 2]]),
+      sym('onTimer', 196, 5, 261, [['_bindScale', 204, 10], ['_pickTarget', 209, 11], ['_setState', 224, 2], ['_moveToPoint', 228, 4], ['moveToEntity', 235, 4], ['_moveToPoint', 258, 4]]),
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));
