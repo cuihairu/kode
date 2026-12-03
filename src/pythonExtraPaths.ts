@@ -102,6 +102,8 @@ export interface PythonExtraPathsPlanInput {
   deps: PythonScriptRootDeps;
   /** 磁盘存在性由调用方先判定的额外管理段(G2 存根目录),排在发现根之后 */
   extraManaged?: readonly string[];
+  /** kbengine.assetsRoot 现值(trim 过):发现候选与 infer 同口径(K-ASSETSROOT-INFER-001) */
+  assetsRoot?: string;
 }
 
 export interface PythonExtraPathsPlan {
@@ -144,14 +146,17 @@ function uniquePaths(paths: readonly string[]): string[] {
 }
 
 /**
- * 该工作区的 scripts 根候选:三条工作区前缀(与 entityMapping.
- * getPythonScriptRoots 同口径)+ 一级 `*_assets` 目录(批129 资产根约定,
- * `<repo>/<xxx>_assets/scripts` 布局)。只收磁盘上真实存在的,写不存在的
- * 路径只会让 Pylance 报「目录不存在」。
+ * 该工作区的 scripts 根候选清单(未过存在性过滤):三条工作区前缀(与
+ * entityMapping.getPythonScriptRoots 同口径)+ 一级 `*_assets` 目录(批129
+ * 资产根约定,`<repo>/<xxx>_assets/scripts` 布局)+ `kbengine.assetsRoot`
+ * 显式配置的 `<assetsRoot>/scripts`(K-ASSETSROOT-INFER-001:自定义资产根
+ * 布局四条约定候选全落空时,配置是唯一真相;caller 需要把「试过哪些」如实
+ * 说给用户时用本函数,发现面永远走 pythonScriptRootCandidates)。
  */
-export function pythonScriptRootCandidates(
+export function pythonScriptRootCandidateTries(
   workspaceRoot: string,
-  deps: PythonScriptRootDeps
+  deps: PythonScriptRootDeps,
+  assetsRoot?: string
 ): string[] {
   const prefixes = [
     joinPath(workspaceRoot, 'scripts'),
@@ -162,7 +167,23 @@ export function pythonScriptRootCandidates(
     .listSubdirs(workspaceRoot)
     .filter(name => name.endsWith('_assets'))
     .map(name => joinPath(workspaceRoot, name, 'scripts'));
-  return uniquePaths([...prefixes, ...assetsRoots]).filter(root => deps.exists(root));
+  const configured = assetsRoot && assetsRoot.trim() !== ''
+    ? [joinPath(assetsRoot.trim(), 'scripts')]
+    : [];
+  return uniquePaths([...prefixes, ...assetsRoots, ...configured]);
+}
+
+/**
+ * 该工作区的 scripts 根候选:清单见 pythonScriptRootCandidateTries。只收
+ * 磁盘上真实存在的,写不存在的路径只会让 Pylance 报「目录不存在」。
+ */
+export function pythonScriptRootCandidates(
+  workspaceRoot: string,
+  deps: PythonScriptRootDeps,
+  assetsRoot?: string
+): string[] {
+  return pythonScriptRootCandidateTries(workspaceRoot, deps, assetsRoot)
+    .filter(root => deps.exists(root));
 }
 
 export function planPythonExtraPaths(input: PythonExtraPathsPlanInput): PythonExtraPathsPlan {
@@ -215,11 +236,11 @@ export function planPythonExtraPaths(input: PythonExtraPathsPlanInput): PythonEx
   // 不会因 extraPaths 顺序跨角色误解析;用户手填段不经闸(只管自己那段)。
   // 隔离闸在绝对路径形态上比对(角色根按磁盘路径解析),写回前统一转变量形态。
   let managedPaths = uniquePaths([
-    ...pythonScriptRootCandidates(input.workspaceRoot, input.deps),
+    ...pythonScriptRootCandidates(input.workspaceRoot, input.deps, input.assetsRoot),
     ...(input.extraManaged ?? [])
   ]);
   const isolatedRoleRoots: string[] = [];
-  for (const scriptsRoot of pythonScriptRootCandidates(input.workspaceRoot, input.deps)) {
+  for (const scriptsRoot of pythonScriptRootCandidates(input.workspaceRoot, input.deps, input.assetsRoot)) {
     const { kept, removedRoleRoots } = enforceRoleIsolation(managedPaths, resolveRoleAnalysisRoots(scriptsRoot, input.deps));
     managedPaths = kept;
     isolatedRoleRoots.push(...removedRoleRoots);
@@ -308,6 +329,10 @@ export async function syncPythonExtraPaths(
     }
   }
   const written: string[] = [];
+  // K-ASSETSROOT-INFER-001:显式资产根(kbengine.assetsRoot)并入候选,与
+  // infer 管道同口径(scanRoots.ts 同键同读法);读一次,全工作区共用。
+  const configuredAssetsRoot =
+    (vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '') ?? '').trim();
   // IDE-PRJ-006:跨角色同名模块播报(非静默模式);隔离闸在 plan 内,
   // 这里只负责把「同名集合」如实告诉用户——合并列表不含角色目录,
   // 顺序不会决定 Avatar 解析到 base 还是 cell
@@ -351,10 +376,11 @@ export async function syncPythonExtraPaths(
       currentPaths: currentPaths.map(String),
       previouslyManaged: context.workspaceState?.get<string[]>(managedKey) ?? [],
       deps,
-      extraManaged
+      extraManaged,
+      assetsRoot: configuredAssetsRoot
     });
     if (deps.listPyFiles) {
-      for (const scriptsRoot of pythonScriptRootCandidates(workspaceRoot, deps)) {
+      for (const scriptsRoot of pythonScriptRootCandidates(workspaceRoot, deps, configuredAssetsRoot)) {
         for (const moduleName of findCrossRoleModuleCollisions(
           resolveRoleAnalysisRoots(scriptsRoot, deps),
           { listPyFiles: deps.listPyFiles }
@@ -364,7 +390,7 @@ export async function syncPythonExtraPaths(
       }
     }
     if (plan.managedPaths.length === 0 && extraManaged.length === 0 &&
-        pythonScriptRootCandidates(workspaceRoot, deps).length === 0) {
+        pythonScriptRootCandidates(workspaceRoot, deps, configuredAssetsRoot).length === 0) {
       continue;
     }
     if (plan.changed) {
@@ -428,7 +454,7 @@ export async function syncPythonExtraPaths(
     }
     if (processMode) {
       await syncProcessPythonConfiguration(context, workspaceRoot,
-        pythonScriptRootCandidates(workspaceRoot, deps), stubRoot, plan.userPaths, configDeps, userStubPath,
+        pythonScriptRootCandidates(workspaceRoot, deps, configuredAssetsRoot), stubRoot, plan.userPaths, configDeps, userStubPath,
         resolveAssetsRootForWorkspace(workspaceRoot));
     }
   }

@@ -948,5 +948,7 @@
   "Fix: open the setting": "Fix: open the setting",
   "The run entry re-checks when the setting changes": "The run entry re-checks when the setting changes",
   "KBEngine engine binary (kbengine.binPath)": "KBEngine engine binary (kbengine.binPath)",
-  "KBEngine engine config kbengine.xml (kbengine.configPath)": "KBEngine engine config kbengine.xml (kbengine.configPath)"
+  "KBEngine engine config kbengine.xml (kbengine.configPath)": "KBEngine engine config kbengine.xml (kbengine.configPath)",
+  "no scripts root found under {root}; tried: {list}; if scripts live under a custom assets root, set kbengine.assetsRoot": "no scripts root found under {root}; tried: {list}; if scripts live under a custom assets root, set kbengine.assetsRoot",
+  "scripts root: {root}": "scripts root: {root}"
 }

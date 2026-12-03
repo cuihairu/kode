@@ -754,6 +754,44 @@ describe('pyrefly 调用记录(OUTPUT 通道,2026-11-27 用户令)', () => {
     expect(text).toContain('done: 2 batches');
   });
 
+  it('K-ASSETSROOT-INFER-001:kbengine.assetsRoot 指向自定义布局(四约定候选全落空)→ stub 照常生成,日志出现该根', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-infer-ar-'));
+    tmpRoots.push(root);
+    // Deliberately NOT one of the conventional layouts: no scripts/, no
+    // assets/, no server_assets/, and a subdir name that evades `*_assets`.
+    const assetsRoot = path.join(root, 'mygame_src');
+    const scriptsRoot = path.join(assetsRoot, 'scripts');
+    fs.mkdirSync(path.join(scriptsRoot, 'base'), { recursive: true });
+    const avatar = path.join(scriptsRoot, 'base', 'Avatar.py');
+    fs.writeFileSync(avatar, 'class Avatar:\n    pass\n');
+    const files = new Map<string, string>([[avatar, 'class Avatar:\n    pass\n']]);
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.pyreflyPath': '/opt/pyrefly', 'assetsRoot': assetsRoot });
+    const deps = makeDeps({ files });
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.status).toBe('ran');
+    expect(result.exitCodes).toEqual([0]);
+    const text = inferLines();
+    expect(text).toContain(scriptsRoot);
+    expect(text).toMatch(/stubgen 1 files -> .*generated.*\(exit 0/);
+  });
+
+  it('K-ASSETSROOT-INFER-001:候选全空 → 诚实零迭代行(已尝试清单 + assetsRoot 提示),不再静默', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-infer-empty-'));
+    tmpRoots.push(root);
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.pyreflyPath': '/opt/pyrefly' });
+    const deps = makeDeps({ files: new Map() });
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.status).toBe('ran');
+    const text = inferLines();
+    expect(text).toContain('no scripts root found under');
+    expect(text).toContain('tried:');
+    expect(text).toContain('kbengine.assetsRoot');
+    const triedLine = text.split('\n').find(line => line.includes('no scripts root found under')) ?? '';
+    expect(triedLine).toContain(path.join(root, 'scripts'));
+  });
+
   it('非零退出:stderr 尾随入账(失败原因用户可见)', async () => {
     const { root, files } = makeTmpWorkspace();
     stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];

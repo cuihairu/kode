@@ -12,6 +12,7 @@ import {
   normalizeExtraPath,
   planPythonExtraPaths,
   pythonScriptRootCandidates,
+  pythonScriptRootCandidateTries,
   syncPythonExtraPaths,
   toWorkspaceFolderVar,
   WORKSPACE_FOLDER_VAR
@@ -82,10 +83,80 @@ describe('pythonScriptRootCandidates(scripts 根发现)', () => {
 
     expect(roots).toEqual(['/repo/server_assets/scripts', '/repo/flyff_assets/scripts']);
   });
+
+  it('kbengine.assetsRoot 显式配置的自定义根(非约定布局)入选,落空即弃(K-ASSETSROOT-INFER-001)', () => {
+    const assetsRoot = '/opt/mygame/assetpack';
+    const roots = pythonScriptRootCandidates('/ws', {
+      exists: exists(['/opt/mygame/assetpack/scripts']),
+      listSubdirs: () => []
+    }, assetsRoot);
+
+    expect(roots).toEqual(['/opt/mygame/assetpack/scripts']);
+    // The same layout with nothing on disk stays out (no phantom entries).
+    const absent = pythonScriptRootCandidates('/ws', {
+      exists: () => false,
+      listSubdirs: () => []
+    }, assetsRoot);
+
+    expect(absent).toEqual([]);
+  });
+
+  it('配置根与约定候选同路径时去重,tries 清单保留全部尝试位(诚实日志面)', () => {
+    const tries = pythonScriptRootCandidateTries('/ws', {
+      exists: exists(['/ws/scripts']),
+      listSubdirs: () => ['game_assets']
+    }, '/ws/game_assets');
+
+    expect(tries).toEqual([
+      '/ws/scripts',
+      '/ws/assets/scripts',
+      '/ws/server_assets/scripts',
+      '/ws/game_assets/scripts'
+    ]);
+    expect(pythonScriptRootCandidates('/ws', {
+      exists: exists(['/ws/scripts']),
+      listSubdirs: () => ['game_assets']
+    }, '/ws/game_assets')).toEqual(['/ws/scripts']);
+  });
+
+  it('未配置 assetsRoot 时 tries 清单与旧四约定口径一致(回归护栏)', () => {
+    expect(pythonScriptRootCandidateTries('/ws', { exists: () => false, listSubdirs: () => [] }))
+      .toEqual(['/ws/scripts', '/ws/assets/scripts', '/ws/server_assets/scripts']);
+    expect(pythonScriptRootCandidateTries('/ws', { exists: () => false, listSubdirs: () => [] }, '  '))
+      .toEqual(['/ws/scripts', '/ws/assets/scripts', '/ws/server_assets/scripts']);
+  });
 });
 
 describe('planPythonExtraPaths(只管理自己那一段)', () => {
   const deps = { exists: (): boolean => true, listSubdirs: (): string[] => [] };
+
+  it('assetsRoot 配置根与 infer 同口径:同样入选管理段,落空即弃(K-ASSETSROOT-INFER-001)', () => {
+    const onlyConfiguredRoot = {
+      exists: (candidate: string): boolean => candidate === '/opt/mygame/assetpack/scripts',
+      listSubdirs: (): string[] => []
+    };
+    const withRoot = planPythonExtraPaths({
+      workspaceRoot: '/ws',
+      currentPaths: [],
+      previouslyManaged: [],
+      deps: onlyConfiguredRoot,
+      assetsRoot: '/opt/mygame/assetpack'
+    });
+
+    expect(withRoot.managedPaths).toEqual(['/opt/mygame/assetpack/scripts']);
+    const withoutRoot = planPythonExtraPaths({
+      workspaceRoot: '/ws',
+      currentPaths: [],
+      previouslyManaged: [],
+      deps
+    });
+
+    expect(withoutRoot.managedPaths).toEqual([
+      '${workspaceFolder}/scripts',
+      '${workspaceFolder}/assets/scripts',
+      '${workspaceFolder}/server_assets/scripts'
+    ]);
+  });
 
   it('首次同步:发现的根全部追加在用户手填段之后,条目为 ${workspaceFolder} 变量形态(CFG-02)', () => {
     const plan = planPythonExtraPaths({

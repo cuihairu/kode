@@ -14,7 +14,7 @@ import * as vscode from 'vscode';
 import { InferredDirEntry, listSourceFiles } from './backend/pythonSourceScan';
 import { pathApiFor } from './backend/workspacePath';
 import { detectVcs, planExclusion, planGitignoreAdd, type ManagedExclusionEntry } from './backend/managedDirExclusions';
-import { fileSystemScriptRootDeps, pythonScriptRootCandidates } from './pythonExtraPaths';
+import { fileSystemScriptRootDeps, pythonScriptRootCandidateTries, pythonScriptRootCandidates } from './pythonExtraPaths';
 import {
   MIN_PYREFLY_VERSION,
   SOURCE_WRITE_SCOPE_MANAGED,
@@ -497,6 +497,12 @@ export async function runInfer(
   const pythonVersion = vscode.workspace
     .getConfiguration('kbengine')
     .get<string>(INFER_PYTHON_VERSION_KEY, INFER_PYTHON_VERSION_DEFAULT);
+  // K-ASSETSROOT-INFER-001: scripts-root discovery must honor the explicit
+  // assets root, same key and same read shape as scanRoots.ts — otherwise a
+  // project laid out outside the four conventional candidates silently
+  // generates nothing (the reported zero-output + zero-log failure).
+  const configuredAssetsRoot =
+    (vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '') ?? '').trim();
   const exitCodes: number[] = [];
   let pyreflyFailed = false;
   const folders = vscode.workspace.workspaceFolders ?? [];
@@ -508,7 +514,23 @@ export async function runInfer(
     const cache = context.workspaceState;
     const canCache = cache && deps.listInferenceFiles;
     const stubTree = canCache && deps.exists(stubDir) ? await canCache(stubDir, /\.pyi$/, true) : [];
-    for (const scriptsRoot of pythonScriptRootCandidates(workspaceRoot, fileSystemScriptRootDeps)) {
+    const scriptRoots = pythonScriptRootCandidates(workspaceRoot, fileSystemScriptRootDeps, configuredAssetsRoot);
+    if (scriptRoots.length === 0) {
+      // Honest idle line: zero candidates is a diagnosis the user must see,
+      // not a silent skip — list every tried location and point at the
+      // setting that names a custom assets root.
+      const tried = pythonScriptRootCandidateTries(workspaceRoot, fileSystemScriptRootDeps, configuredAssetsRoot);
+      logInferLine(l10nText('no scripts root found under {root}; tried: {list}; if scripts live under a custom assets root, set kbengine.assetsRoot', {
+        root: workspaceRoot,
+        list: tried.length > 0 ? tried.join(', ') : '(none)'
+      }));
+      continue;
+    }
+    for (const scriptsRoot of scriptRoots) {
+      // Discovery is visible: every root that enters the pipeline shows up
+      // in the channel (a custom assetsRoot run must name its root, the
+      // reported failure was invisible precisely because nothing logged it).
+      logInferLine(l10nText('scripts root: {root}', { root: scriptsRoot }));
       const paths = pathApiFor(workspaceRoot);
       const sourceTree: ReadonlyArray<readonly [string, number, number]> = deps.listInferenceFiles
         ? await deps.listInferenceFiles(scriptsRoot, /\.(?:py|pyi|def|xml|toml)$/)
