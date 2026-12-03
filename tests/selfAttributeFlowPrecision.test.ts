@@ -307,16 +307,19 @@ suite('demo-asset:Account.py 演武 custodian 计时器 None 收窄位(真实夹
 // 2026-12-03: DEMO-GAME-049 dungeon loot rule mailbox (Space.py). The write
 // `self.dungeonLoot = {` spans multiple lines (dict literal opened on the
 // write line, closed five lines below). Rust (ruff AST) sees the whole Assign
-// node and traces dict; the frozen TS line-based flow engine cannot
-// reassemble a multi-line literal and keeps the empty narrowed face. Same
-// family as the monsterIds bare-name write chain: the usage site is exempt
-// from the parity deep-equal walk (PRECISION_MOVED_FIXTURE_USAGES in
-// selfAttributeFlowRustParity.test.ts) and both true faces are pinned here.
+// node and traces dict. The TS engine originally kept an empty narrowed face
+// here (line-based, could not reassemble the literal); since the batch A
+// engine upgrade (assignmentRhsJoined: bracket-open RHS continuation lines
+// are joined, string-aware, 40-line bound) both engines derive dict and the
+// faces agree. Same family as the monsterIds bare-name write chain: the
+// usage site is exempt from the parity deep-equal walk
+// (PRECISION_MOVED_FIXTURE_USAGES in selfAttributeFlowRustParity.test.ts)
+// and both true faces are pinned here.
 // The only reader goes through `getattr(self, "dungeonLoot", None)` (string
 // form, not a `self.<attr>` usage line), so the write point is the single
 // production query face for this attribute.
 suite('demo-asset:Space.py multi-line dict literal write (real fixture)', () => {
-  it('self.dungeonLoot = {multi-line dict} -> Rust dict face, frozen TS empty face', async () => {
+  it('self.dungeonLoot = {multi-line dict} -> both engines dict face', async () => {
     const text = readFileSync(
       join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'cell', 'Space.py'),
       'utf8'
@@ -329,10 +332,10 @@ suite('demo-asset:Space.py multi-line dict literal write (real fixture)', () => 
       expect(writeFace?.types).toEqual(['dict']);
       expect(writeFace?.annotation).toBe('dict');
       expect(writeFace?.narrowed).toBe(true);
-      // TS same site: narrowed empty face (multi-line literal not reassembled)
+      // TS same site: joined multi-line literal now derives dict too
       const tsWrite = inferSelfAttributeFlow(lines, 78, 'dungeonLoot', undefined, 'precision:demo-dungeonloot');
-      expect(tsWrite?.types).toEqual([]);
-      expect(tsWrite?.annotation).toBeNull();
+      expect(tsWrite?.types).toEqual(['dict']);
+      expect(tsWrite?.annotation).toBe('dict');
       expect(tsWrite?.narrowed).toBe(true);
     });
   });

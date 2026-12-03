@@ -241,6 +241,51 @@ function stripTrailingComment(rhs: string): string {
   return rhs.trim();
 }
 
+/** String-aware net bracket depth of an RHS fragment (positive = left open). */
+function openBracketDepth(text: string): number {
+  let depth = 0;
+  let inString: string | null = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (inString !== null) {
+      if (char === '\\') { i += 1; continue; }
+      if (char === inString) {
+        inString = null;
+      }
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      inString = char;
+      continue;
+    }
+    if (char === '(' || char === '[' || char === '{') {
+      depth += 1;
+    } else if (char === ')' || char === ']' || char === '}') {
+      depth -= 1;
+    }
+  }
+  return depth;
+}
+
+/** `self.<attr> = <expr>` RHS joined across bracket-open continuation lines
+ * (multiline dict/list/tuple/call literals); bounded at 40 lines. Single-line
+ * RHS is returned untouched. */
+function assignmentRhsJoined(lines: readonly string[], lineIndex: number, attr: string): string | null {
+  const rhs = assignmentRhs(lines[lineIndex] ?? '', attr);
+  if (rhs === null || openBracketDepth(rhs) <= 0) {
+    return rhs;
+  }
+  let depth = openBracketDepth(rhs);
+  const joined = [rhs];
+  const bound = Math.min(lines.length, lineIndex + 40);
+  for (let j = lineIndex + 1; j < bound && depth > 0; j += 1) {
+    const nextLine = stripTrailingComment(lines[j] ?? '');
+    joined.push(nextLine);
+    depth += openBracketDepth(nextLine);
+  }
+  return joined.join(' ');
+}
+
 /**
  * Top-level shape flags of the inside of a `{...}` literal/comprehension:
  * whether a `:` element separator and a `for` keyword exist at bracket depth 0
@@ -432,7 +477,7 @@ function scanSequence(
       // assignment semantics before stopping (the write point's inlay shows the
       // RHS type, the same contract as def inlay showing the declared type at
       // the write point, rather than the old None from a guard's true branch)
-      const rhsAtStop = assignmentRhs(lines[line] ?? '', attr);
+      const rhsAtStop = assignmentRhsJoined(lines, line, attr);
       if (rhsAtStop !== null) {
         return { state: typeOfExpr(rhsAtStop, options), terminal: false, reachedStop: true };
       }
@@ -455,7 +500,7 @@ function scanSequence(
       continue;
     }
     // assignment: self.<attr> = expr → overwrite the flow type
-    const rhs = assignmentRhs(text, attr);
+    const rhs = assignmentRhsJoined(lines, line, attr);
     if (rhs !== null) {
       state = typeOfExpr(rhs, options);
       line += 1;

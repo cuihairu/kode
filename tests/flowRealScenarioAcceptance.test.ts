@@ -219,8 +219,8 @@ const resolveFile = (face: string, entity: string): FlowCallResolverResult | nul
 const edgesFrom = (face: string, entity: string, fn: string) =>
   resolveFile(face, entity)?.edges.filter(edge => edge.fromNodeId.includes(`#${fn}`)) ?? [];
 
-const walk = (face: string, entity: string, fn: string) =>
-  buildScenarioPath({
+const walk = (face: string, entity: string, fn: string) => {
+  const result = buildScenarioPath({
     rootKey: 'demo',
     entry: { filePath: scriptPath(face, entity), functionName: fn },
     files: WALK_FILES,
@@ -236,6 +236,8 @@ const walk = (face: string, entity: string, fn: string) =>
     resolveDefMethod,
     resolveImplementation
   });
+  return result;
+};
 
 describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资产)', () => {
   it('S1 登录:onClientEnabled → client.onLoginOK 全链(基座→客户端三步)', () => {
@@ -275,12 +277,19 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
     const result = walk('cell', 'Avatar', 'onEnterSpace');
     // DEMO-GAME-035 added the reqNpcScan sweep after reqRadarPing (+1
     // local frame, same depth-1 callee shape).
-    expect(result.steps.map(step => step.kind)).toEqual(['local-frame', 'local-frame', 'local-frame']);
-    expect(result.steps.map(step => step.role)).toEqual(['cell', 'cell', 'cell']);
-    expect(result.steps.map(step => step.depth)).toEqual([0, 1, 1]);
+    // DEMO-GAME batch A: base/cell/bots Avatar faces now shadow INFO_MSG
+    // with a module-level def (real-machine evidence mirror), so the body's
+    // INFO_MSG call resolves locally — one more depth-1 local frame ahead
+    // of the radar sweep (call-source order).
+    expect(result.steps.map(step => step.kind)).toEqual([
+      'local-frame', 'local-frame', 'local-frame', 'local-frame'
+    ]);
+    expect(result.steps.map(step => step.role)).toEqual(['cell', 'cell', 'cell', 'cell']);
+    expect(result.steps.map(step => step.depth)).toEqual([0, 1, 1, 1]);
     expect(result.steps[0].label).toContain('Avatar.onEnterSpace');
-    expect(result.steps[1].label).toContain('reqRadarPing');
-    expect(result.steps[2].label).toContain('reqNpcScan');
+    expect(result.steps[1].label).toContain('INFO_MSG');
+    expect(result.steps[2].label).toContain('reqRadarPing');
+    expect(result.steps[3].label).toContain('reqNpcScan');
     // 基座中继经局部变量(base = getattr(self, 'base', None))接收者不可证:
     // 无发送步、无 remote-exec;解析面留 unknown-receiver 诚实痕迹
     const radarEdges = edgesFrom('cell', 'Avatar', 'reqRadarPing');
@@ -299,28 +308,35 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
     // session stays on the home group), so the base also drives the boss
     // fight server-side — two more base→cell sends (reqGoto/reqAttack),
     // and reqAttack's first candidate frame is the cell _attack helper.
+    // DEMO-GAME batch A: the INFO_MSG evidence shadow adds one local frame
+    // in onRadarPush itself (depth 1, ahead of the onMonsterNear send) and
+    // one inside the cell reqGoto callee (depth 2).
     expect(result.steps.map(step => step.kind)).toEqual([
+      'local-frame',
       'local-frame',
       'cross-process-send',
       'remote-exec',
       'cross-process-send',
       'remote-exec',
+      'local-frame',
       'cross-process-send',
       'remote-exec',
       'local-frame'
     ]);
     expect(result.steps.map(step => step.role)).toEqual([
-      'base', 'client', 'client', 'cell', 'cell', 'cell', 'cell', 'cell'
+      'base', 'base', 'client', 'client', 'cell', 'cell', 'cell', 'cell', 'cell', 'cell'
     ]);
-    expect(result.steps.map(step => step.depth)).toEqual([0, 0, 1, 0, 1, 0, 1, 2]);
-    expect(result.steps[1].role).toBe('client');
-    expect(result.steps[1].label).toContain('onMonsterNear');
-    expect(result.steps[2].label).toContain('Avatar.onMonsterNear');
-    expect(result.steps[3].label).toContain('reqGoto');
-    expect(result.steps[4].label).toContain('Avatar.reqGoto');
-    expect(result.steps[5].label).toContain('reqAttack');
-    expect(result.steps[6].label).toContain('Avatar.reqAttack');
-    expect(result.steps[7].label).toContain('_attack');
+    expect(result.steps.map(step => step.depth)).toEqual([0, 1, 0, 1, 0, 1, 2, 0, 1, 2]);
+    expect(result.steps[2].role).toBe('client');
+    expect(result.steps[1].label).toContain('INFO_MSG');
+    expect(result.steps[2].label).toContain('onMonsterNear');
+    expect(result.steps[3].label).toContain('Avatar.onMonsterNear');
+    expect(result.steps[4].label).toContain('reqGoto');
+    expect(result.steps[5].label).toContain('Avatar.reqGoto');
+    expect(result.steps[6].label).toContain('INFO_MSG');
+    expect(result.steps[7].label).toContain('reqAttack');
+    expect(result.steps[8].label).toContain('Avatar.reqAttack');
+    expect(result.steps[9].label).toContain('_attack');
     expect(readScript('client', 'Avatar').includes('def onMonsterNear')).toBe(true);
     // def 侧声明真实存在(2026-11-29 模块拆分:ClientMethods 声明在
     // interfaces/Combat.def,引擎 loadInterfaces 并回同一实体模块)
@@ -365,7 +381,11 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
     // DEMO-GAME-036: after the level-up push the settlement now fires the
     // one-shot arena drill (arena.can_enter gate -> reqArenaEnter), whose
     // first candidate frame is the _findOwnerAccount scan.
+    // DEMO-GAME batch A: the settlement's INFO_MSG call now binds to the
+    // module-level evidence shadow — one depth-1 local frame ahead of the
+    // client push.
     expect(result.steps.map(step => step.kind)).toEqual([
+      'local-frame',
       'local-frame',
       'cross-process-send',
       'remote-exec',
@@ -373,13 +393,14 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
       'local-frame'
     ]);
     expect(result.steps.map(step => step.role)).toEqual([
-      'base', 'client', 'client', 'base', 'base'
+      'base', 'base', 'client', 'client', 'base', 'base'
     ]);
-    expect(result.steps.map(step => step.depth)).toEqual([0, 0, 1, 1, 2]);
-    expect(result.steps[1].label).toContain('onLevelUp');
-    expect(result.steps[2].label).toContain('Avatar.onLevelUp');
-    expect(result.steps[3].label).toContain('reqArenaEnter');
-    expect(result.steps[4].label).toContain('_findOwnerAccount');
+    expect(result.steps.map(step => step.depth)).toEqual([0, 1, 0, 1, 1, 2]);
+    expect(result.steps[1].label).toContain('INFO_MSG');
+    expect(result.steps[2].label).toContain('onLevelUp');
+    expect(result.steps[3].label).toContain('Avatar.onLevelUp');
+    expect(result.steps[4].label).toContain('reqArenaEnter');
+    expect(result.steps[5].label).toContain('_findOwnerAccount');
     // 结算前有分支护栏(if self.client is not None)→ 候选如实记录
     expect(
       result.branchCandidates.some(candidate => candidate.text.includes('self.client is not None'))
