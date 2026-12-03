@@ -31,6 +31,18 @@
 # Unity.
 import KBEngine
 from KBEDebug import *
+
+import Evidence
+import KBEDebug
+
+
+def INFO_MSG(*args):
+	# Real-machine evidence mirror (drill acceptance legs): the engine
+	# INFO stream is not observable on this build, so every INFO line
+	# on this face also appends to $KBE_DEMO_EVIDENCE
+	# (common/Evidence.py). Degrades to plain INFO when unset.
+	Evidence.log(" ".join(str(a) for a in args))
+	KBEDebug.INFO_MSG(*args)
 from DemoConsts import DEMO_ATTACK_RANGE
 
 
@@ -322,6 +334,18 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_partyDrillFired", False):
 			self._partyDrillFired = True
 			self.base.reqPartyDrill()
+		# DEMO-GAME-073/060/058/048 equip drill: same login-pull window,
+		# own one-shot guard -- deposit/withdraw/forge/wear/strengthen/
+		# gem anchors run on the base stage machine off the cell channel.
+		if self.base is not None and not getattr(self, "_equipDrillFired", False):
+			self._equipDrillFired = True
+			self.base.reqEquipDrill()
+		# DEMO-GAME-051 title drill: same window, own one-shot guard --
+		# practice to the realm milestone, the grant push + wear anchors
+		# ride the base stage machine.
+		if self.base is not None and not getattr(self, "_titleDrillFired", False):
+			self._titleDrillFired = True
+			self.base.reqTitleDrill()
 
 	def onMailResult(self, op, mailDbid, ok, reason):
 		"""Mailbox settlement push (DEMO-GAME-037, MailUser.def): sent /
@@ -467,17 +491,21 @@ class Avatar(KBEngine.Entity):
 		the name and signature to exist)."""
 		pass
 
-	def onStrengthenResult(self, a1, a2):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onStrengthenResult(self, result, equipDbid):
+		"""Strengthen receipt push (Equip.def ClientMethods, DEMO-GAME-058):
+		1 = success (the roster mirror carries the new level), 0 = failed
+		or denied (cost consumed on a failed roll, nothing consumed on a
+		deny)."""
+		msg = (f"bots Avatar[{self.id}] STRENGTHEN RESULT result={result} "
+			f"equipDbid={equipDbid}")
+		INFO_MSG(msg)
 
-	def onTitleGained(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onTitleGained(self, titleId):
+		"""Title grant receipt push (Social.def ClientMethods,
+		DEMO-GAME-051): a realm milestone crossed; the wear leg follows
+		from the title drill."""
+		msg = f"bots Avatar[{self.id}] TITLE GAINED titleId={titleId}"
+		INFO_MSG(msg)
 
 	def onTradeEvent(self, a1, a2):
 		"""Avatar bots-client Client face declared in Avatar.def; implementation lands

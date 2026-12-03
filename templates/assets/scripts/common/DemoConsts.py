@@ -104,3 +104,11 @@ PARTY_DUNGEON_POLL_TRIES = 40   # cap before the honest give-up line
 LOOT_ROUND_ROBIN = 0    # drops rotate through the member roster
 LOOT_LEADER_ASSIGN = 1  # drops land in the leader's bag
 LOOT_FREE_FOR_ALL = 2   # drops stay with the killer (pre-party behavior)
+
+# Titles (DEMO-GAME-051): id -> display name (the grant/wear tables live
+# server-side in cultivation.TITLE_REALM_MILESTONES).
+DEMO_TITLE_NAMES = {
+    1: "Lianqi新星",     # first realm milestone
+    2: "Jindan贵客",     # third realm milestone
+    3: "Yuanying人杰",   # fifth realm milestone
+}

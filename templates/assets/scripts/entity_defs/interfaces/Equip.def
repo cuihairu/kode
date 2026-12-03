@@ -86,5 +86,48 @@
 			<Arg> UINT64 </Arg>
 			<Arg> UINT8 </Arg>
 		</reqUnsocketGem>
+		<!-- Equip acceptance drill (DEMO-GAME-073/060/058/048, one-shot
+		     per Avatar from the bots face; the stage machine lives on the
+		     base): seed, deposit, withdraw, forge, wear, strengthen both
+		     arms, gem socket, over-cap deny, unsocket, attrs deltas. -->
+		<reqEquipDrill>
+			<Exposed> true </Exposed>
+		</reqEquipDrill>
+		<!-- Bag spend/grant settlement (DEMO-GAME-073): the bag component
+		     flags are CELL_PUBLIC (no base-side descriptor), so the base
+		     equip flows ride the cell channel; the cell leg answers
+		     here. tag echoes the request tag, ok = all-or-nothing
+		     outcome. -->
+		<onEquipCostDone>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+		</onEquipCostDone>
 	</BaseMethods>
+	<CellMethods>
+		<!-- Base-to-cell bag channel (DEMO-GAME-073): every base-side
+		     equip cost/refund lands here because the bag component flags
+		     are CELL_PUBLIC. All-or-nothing on both sides; settled
+		     through the base onEquipCostDone(tag, ok). tag:
+		     1=deposit material 2=withdraw room(grant) 3=gem socket
+		     4=strengthen cost 5=VIP gold grant. -->
+		<equipSpendCost>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</equipSpendCost>
+		<equipGrantCost>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</equipGrantCost>
+		<!-- Drill seed (DEMO-GAME-073): funds the deposit/socket legs
+		     through the same live-bag addItem channel the loot economy
+		     uses. -->
+		<equipSeedItems>
+			<Arg> ITEM_ID </Arg>
+			<Arg> UINT16 </Arg>
+		</equipSeedItems>
+	</CellMethods>
 </root>

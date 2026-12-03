@@ -30,6 +30,10 @@
 #   KBE_DEMO_MYSQL_BIN mysql 客户端(默认 mysql)
 #   KBE_DEMO_DB_USER  数据库账号(默认 root;本地库用 kbe 时设 kbe)
 #   KBE_DEMO_GROUP  service group (default 1=home; 2=cross-server arena)
+#   KBE_DEMO_ARENA_DRILL  opt-in 036 arena drill (default 0). The drill
+#                   DESTROYS the avatar on level-up (custody transfer),
+#                   so only arena acceptance legs set 1 (on the HOME group
+#                   start); every other leg keeps its avatars alive.
 #
 # 验收锚(起服后 grep 运行目录 logs/):
 #   "Spaces[?] created"                Spaces 空间管理器建立
@@ -203,6 +207,7 @@ KBE_BIN_PATH='$KBE_ROOT/kbe/bin/server/'
 KBE_DEMO_LOG_DIR='$RUN_DIR/logs-proc'
 KBE_DEMO_EVIDENCE='$RUN_DIR/evidence.log'
 KBE_DEMO_GROUP='$GROUP'
+KBE_DEMO_ARENA_DRILL='${KBE_DEMO_ARENA_DRILL:-0}'
 EOF
 	# group2 engine uid: getUserUID() reads env UUID first (platform.h);
 	# UID cannot be used here because bash keeps UID readonly. A distinct
@@ -223,6 +228,7 @@ do_start() {
 	reset_database
 	eval "$(engine_env)"
 	export KBE_ROOT KBE_RES_PATH KBE_BIN_PATH KBE_DEMO_LOG_DIR KBE_DEMO_EVIDENCE KBE_DEMO_GROUP
+	export KBE_DEMO_ARENA_DRILL="${KBE_DEMO_ARENA_DRILL:-0}"
 	# group2-only env (UUID / hot-reload ports) is emitted by engine_env
 	# but export needs the conditional form: an exported-but-empty UUID
 	# would parse as uid 0 and poison the engine identity.

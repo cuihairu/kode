@@ -117,6 +117,13 @@
 		<reqFriendDrill>
 			<Exposed> true </Exposed>
 		</reqFriendDrill>
+		<!-- Title acceptance drill (DEMO-GAME-051, one-shot per Avatar
+		     from the bots face; the stage machine lives on the base):
+		     practice to the realm milestone, gain push, wear, restart
+		     persistence rides the persistent curTitle/titleList. -->
+		<reqTitleDrill>
+			<Exposed> true </Exposed>
+		</reqTitleDrill>
 	</BaseMethods>
 
 	<CellMethods>

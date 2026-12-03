@@ -352,5 +352,56 @@ class SectRankTests(unittest.TestCase):
             {"rank": XX.RANK_ELDER}))
 
 
+class StrengthenEconomicsTests(unittest.TestCase):
+    def test_cost_scales_with_target_level(self):
+        # 058: cost = BASE * (level+1), charged before the roll and
+        # consumed on a failed roll too.
+        self.assertEqual(XX.strengthen_cost(0), 200)
+        self.assertEqual(XX.strengthen_cost(1), 400)
+        self.assertEqual(XX.strengthen_cost(2), 600)
+
+    def test_rate_decays_to_floor(self):
+        # 90% at level 0, decaying 10/level toward the 40% floor.
+        self.assertEqual(XX.strengthen_success_rate(0), 90)
+        self.assertEqual(XX.strengthen_success_rate(1), 80)
+        self.assertEqual(XX.strengthen_success_rate(5), 40)
+        self.assertEqual(XX.strengthen_success_rate(9), 40)
+        self.assertEqual(XX.strengthen_success_rate(20), 40)
+
+    def test_roll_predicate_matches_rate(self):
+        # Pure predicate: roll < rate succeeds; the drill pins arms by
+        # feeding roll 0 (always success) and 99 (always failure while
+        # rate <= 99... at floor 40 both 50 and 99 fail).
+        self.assertTrue(XX.strengthen_roll(0, 0))
+        self.assertTrue(XX.strengthen_roll(0, 89))
+        self.assertFalse(XX.strengthen_roll(0, 90))
+        self.assertTrue(XX.strengthen_roll(1, 79))
+        self.assertFalse(XX.strengthen_roll(1, 80))
+        self.assertFalse(XX.strengthen_roll(5, 40))
+        self.assertFalse(XX.strengthen_roll(5, 99))
+
+
+class TitleMilestoneTests(unittest.TestCase):
+    def test_milestone_table_shape(self):
+        # 051: realm -> title id; ids strictly positive and unique.
+        ids = list(XX.TITLE_REALM_MILESTONES.values())
+        self.assertTrue(all(i > 0 for i in ids))
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_title_for_realm_is_highest_unlocked(self):
+        self.assertEqual(XX.title_for_realm(0), 0)
+        self.assertEqual(XX.title_for_realm(1), 1)
+        self.assertEqual(XX.title_for_realm(2), 1)
+        self.assertEqual(XX.title_for_realm(3), 2)
+        self.assertEqual(XX.title_for_realm(5), 3)
+        self.assertEqual(XX.title_for_realm(9), 3)
+
+    def test_drill_cadence_present(self):
+        # The equip/title stage machines poll on this beat (same contract
+        # as the other drill families).
+        self.assertGreater(XX.DRILL_POLL_SECS, 0)
+        self.assertGreaterEqual(XX.DRILL_TRIES, 5)
+
+
 if __name__ == '__main__':
     unittest.main()

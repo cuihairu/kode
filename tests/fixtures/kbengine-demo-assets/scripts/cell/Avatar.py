@@ -5,6 +5,18 @@ import cultivation
 import npcs
 import skills
 from KBEDebug import *
+
+import Evidence
+import KBEDebug
+
+
+def INFO_MSG(*args):
+	# Real-machine evidence mirror (drill acceptance legs): the engine
+	# INFO stream is not observable on this build, so every INFO line
+	# on this face also appends to $KBE_DEMO_EVIDENCE
+	# (common/Evidence.py). Degrades to plain INFO when unset.
+	Evidence.log(" ".join(str(a) for a in args))
+	KBEDebug.INFO_MSG(*args)
 from DemoConsts import DEMO_ATTACK_RANGE, DEMO_AVATAR_DAMAGE, DEMO_ATTACK_COOLDOWN, DEMO_BOTS_MOVE_VELOCITY, DEMO_SPAWN_PROTECT_SECONDS
 from DemoConsts import DEMO_BAG_CAPACITY, NPC_TALK_RANGE, NPC_WALK_SPEED
 
@@ -573,6 +585,72 @@ class Avatar(KBEngine.Entity):
 		only one stack -- the space put alone asks for two)."""
 		self.bag.addItem(itemId, count)
 		msg = (f"Avatar[{self.id}] CONTAINER SEED itemId={itemId} "
+			f"count={count} slots={len(self.bag.items)}")
+		INFO_MSG(msg)
+
+	def equipSpendCost(self, tag, gold, itemId, count):
+		"""Avatar cell Cell face (Equip.def, DEMO-GAME-073): the base equip
+		flows cannot touch the bag from the baseapp (the bag component
+		flags are CELL_PUBLIC -- no base-side descriptor), so every cost
+		deducts through this channel. All-or-nothing: a failing leg refunds
+		the other; the base settles the continuation in
+		onEquipCostDone(tag, ok). tag: 1=deposit material 2=withdraw room
+		check(grant side) 3=gem socket 4=strengthen cost."""
+		if count > 0:
+			removed = self.bag.takeItem(itemId, count)
+			if removed < count:
+				if removed > 0:
+					self.bag.addItem(itemId, removed)
+				msg = (f"Avatar[{self.id}] EQUIP SPEND DENY tag={tag} "
+					f"gold={gold} itemId={itemId} asked={count} "
+					f"bag-has={removed}")
+				INFO_MSG(msg)
+				self.base.onEquipCostDone(tag, 0)
+				return
+		if gold > 0:
+			if self.bag.gold < gold:
+				if count > 0:
+					self.bag.addItem(itemId, count)
+				msg = (f"Avatar[{self.id}] EQUIP SPEND DENY tag={tag} "
+					f"gold={gold} have={self.bag.gold}")
+				INFO_MSG(msg)
+				self.base.onEquipCostDone(tag, 0)
+				return
+			self.bag.gold -= gold
+		msg = (f"Avatar[{self.id}] EQUIP SPEND tag={tag} gold=-{gold} "
+			f"itemId={itemId} count=-{count} bagGold={self.bag.gold}")
+		INFO_MSG(msg)
+		self.base.onEquipCostDone(tag, 1)
+
+	def equipGrantCost(self, tag, gold, itemId, count):
+		"""Avatar cell Cell face (Equip.def, DEMO-GAME-073): the grant side
+		of the same channel (withdraw back into the bag, refund, VIP gold).
+		All-or-nothing: the stack lands only when the whole count fits
+		(room simulated on a copy first, the DEMO-GAME-038 container
+		convention); gold has no cap and always lands."""
+		if count > 0:
+			simulated, room = cultivation.merge_stack(
+				list(self.bag.items), itemId, count, DEMO_BAG_CAPACITY)
+			if room < count:
+				msg = (f"Avatar[{self.id}] EQUIP GRANT DENY tag={tag} "
+					f"itemId={itemId} asked={count} room={room}")
+				INFO_MSG(msg)
+				self.base.onEquipCostDone(tag, 0)
+				return
+			self.bag.items = simulated
+		self.bag.gold += gold
+		msg = (f"Avatar[{self.id}] EQUIP GRANT tag={tag} gold=+{gold} "
+			f"itemId={itemId} count=+{count} bagGold={self.bag.gold}")
+		INFO_MSG(msg)
+		self.base.onEquipCostDone(tag, 1)
+
+	def equipSeedItems(self, itemId, count):
+		"""Avatar cell Cell face (Equip.def, DEMO-GAME-073 drill seed): the
+		equip acceptance drill funds its deposit/socket legs through the
+		same live-bag addItem channel (same rationale as
+		containerSeedItems)."""
+		self.bag.addItem(itemId, count)
+		msg = (f"Avatar[{self.id}] EQUIP SEED itemId={itemId} "
 			f"count={count} slots={len(self.bag.items)}")
 		INFO_MSG(msg)
 

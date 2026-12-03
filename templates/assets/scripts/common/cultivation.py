@@ -345,6 +345,59 @@ def synthesize_bonus(base_bonus, strengthen, gems=()):
                      gem_bonus(gems))
 
 
+# ---- Strengthen attempt economics (DEMO-GAME-058) ----
+
+# Gold per attempt scales with the level being attempted (level+1 steps).
+STRENGTHEN_GOLD_BASE = 200
+
+# Success rate floor: the roll never gets hopeless at demo scale.
+STRENGTHEN_RATE_FLOOR = 40
+
+
+def strengthen_cost(current_level):
+    # Gold charged per attempt, before the roll (0 stays consumed on fail).
+    return STRENGTHEN_GOLD_BASE * (current_level + 1)
+
+
+def strengthen_success_rate(current_level):
+    # Percent chance at a given level; decays toward the floor.
+    rate = 90 - 10 * current_level
+    return rate if rate > STRENGTHEN_RATE_FLOOR else STRENGTHEN_RATE_FLOOR
+
+
+def strengthen_roll(current_level, roll):
+    # Pure predicate for one attempt: roll in [0, 100), rate from
+    # strengthen_success_rate. Drills pin outcomes by feeding the roll.
+    return roll < strengthen_success_rate(current_level)
+
+
+# ---- Title milestones (DEMO-GAME-051) ----
+
+# realm -> title granted on first reaching it (server-side grant table;
+# display names live client-side in DemoConsts.DEMO_TITLE_NAMES).
+TITLE_REALM_MILESTONES = {
+    1: 1,
+    3: 2,
+    5: 3,
+}
+
+
+def title_for_realm(realm):
+    # Highest title unlocked at this realm (0 = none new).
+    best = 0
+    for realmReq, titleId in TITLE_REALM_MILESTONES.items():
+        if realm >= realmReq and titleId > best:
+            best = titleId
+    return best
+
+
+# Acceptance drill cadence for the equip/title stage machines
+# (DEMO-GAME-073/051): base timers poll on this beat and give up after
+# this many tries (same contract as the other drill families).
+DRILL_POLL_SECS = 2.0
+DRILL_TRIES = 15
+
+
 # ---- Sect ranks / permissions / departments (DEMO-GAME-033) ----
 
 RANK_LEADER = 0     # zong zhu (sect master)

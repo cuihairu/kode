@@ -1,16 +1,40 @@
 # -*- coding: utf-8 -*-
 import functools
+import os
+import random
 import time
 
 import KBEngine
 import cultivation
 import quests
 from KBEDebug import *
+
+import Evidence
+import KBEDebug
+
+
+def INFO_MSG(*args):
+	# Real-machine evidence mirror (drill acceptance legs): the engine
+	# INFO stream is not observable on this build, so every INFO line
+	# on this face also appends to $KBE_DEMO_EVIDENCE
+	# (common/Evidence.py). Degrades to plain INFO when unset.
+	Evidence.log(" ".join(str(a) for a in args))
+	KBEDebug.INFO_MSG(*args)
 from Spaces import spaceByIndex
 
 
 # Mini ARPG: character spawn configuration (single world space).
 DEMO_SPACE_INDEX = 1
+
+
+# Bag spend/grant channel tags (DEMO-GAME-073): sent with the cell
+# equipSpendCost/equipGrantCost call and echoed back by onEquipCostDone
+# so the base knows which continuation to settle.
+EQUIP_TAG_DEPOSIT = 1
+EQUIP_TAG_WITHDRAW = 2
+EQUIP_TAG_SOCKET = 3
+EQUIP_TAG_STRENGTHEN = 4
+EQUIP_TAG_VIP_GOLD = 5
 
 
 # Mini ARPG combat constants: see common/DemoConsts.py (shared by base/cell).
@@ -38,6 +62,10 @@ from mail import DRILL_MAIL_SEED_COUNT
 from mail import MAIL_OP_SENT, MAIL_OP_CLAIMED, MAIL_OP_DELETED
 from skills import DRILL_POLL_SECS as SKILL_DRILL_POLL_SECS
 from skills import DRILL_TRIES as SKILL_DRILL_TRIES
+from cultivation import DRILL_POLL_SECS as EQUIP_DRILL_POLL_SECS
+# The equip stage machine walks 14 beats (0-13), the wait legs can spend
+# two polls each: 15 (the generic drill budget) starves it mid-tail.
+EQUIP_DRILL_TRIES = 30
 from activities import DRILL_POLL_SECS as ACTIVITY_DRILL_POLL_SECS
 from activities import DRILL_TRIES as ACTIVITY_DRILL_TRIES
 from Spaces import spaceByIndex
@@ -55,6 +83,8 @@ TIMER_ACTIVITY_DRILL = 10
 TIMER_CHAT_DRILL = 11
 TIMER_FRIEND_DRILL = 12
 TIMER_PARTY_DRILL = 13
+TIMER_EQUIP_DRILL = 14
+TIMER_TITLE_DRILL = 15
 # Deferred space entry retry (held-cell teardown finished while the target
 # space was momentarily not ready; 2026-12-03 boot finding: the dungeon
 # relay raced the registry and members sat in pending limbo forever).
@@ -127,6 +157,17 @@ class Avatar(KBEngine.Proxy):
 			self.questAddRealm(new_realm)
 			if self.client is not None:
 				self.client.onRealmUp(new_realm)
+			# DEMO-GAME-051: realm milestone titles grant on the first
+			# crossing (id table in cultivation, display names client-side
+			# in DemoConsts); onTitleGained is the receipt push.
+			titleId = cultivation.title_for_realm(new_realm)
+			if titleId > 0 and titleId not in self.titleList:
+				self.titleList.append(titleId)
+				self.writeToDB()
+				if self.client is not None:
+					self.client.onTitleGained(titleId)
+				INFO_MSG("Avatar[%i] TITLE GAIN id=%i realm=%i owned=%s" % (
+					self.id, titleId, new_realm, list(self.titleList)))
 		else:
 			DEBUG_MSG("Avatar[%i].reqPractice exp=%i realm=%s" % (
 				self.id, self.experience, cultivation.REALM_NAMES[new_realm]))
@@ -241,6 +282,12 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_PARTY_DRILL:
 			self._partyDrillStep()
+			return
+		if userArg == TIMER_EQUIP_DRILL:
+			self._equipDrillStep()
+			return
+		if userArg == TIMER_TITLE_DRILL:
+			self._titleDrillStep()
 			return
 		if userArg == TIMER_PENDING_SPACE:
 			# Deferred-entry watchdog: re-entry must not depend on onLoseCell
@@ -493,8 +540,7 @@ class Avatar(KBEngine.Proxy):
 				del KBEngine.globalData[sectKey]
 				msg = "Avatar[%i] SECT GLOBALDATA RELEASE %s" % (self.id, sectKey)
 				INFO_MSG(msg)
-			sect.deleteFromDB()
-			sect.destroy()
+			sect.destroy(True)
 			msg = "Avatar[%i] SECT DISBAND dbid=%i name=%s (empty)" % (
 				self.id, sectDbid, sectName)
 			INFO_MSG(msg)
@@ -2196,7 +2242,12 @@ class Avatar(KBEngine.Proxy):
 			# base-side (no client dependency). The round tears the avatar
 			# down -- custody moves to the arena group -- so it must fire
 			# after the client notification and only from the gate.
-			if arena.can_enter(self.level, self.arenaState):
+			# Opt-in (KBE_DEMO_ARENA_DRILL=1, arena acceptance legs only):
+			# the custody transfer DESTROYS the avatar, so a level-up on
+			# any other leg silently killed every slow drill mid-flight
+			# (2026-12-04 equip-drill leg finding).
+			if (os.environ.get("KBE_DEMO_ARENA_DRILL") == "1"
+					and arena.can_enter(self.level, self.arenaState)):
 				self.reqArenaEnter()
 
 	def onGetCell(self):
@@ -2578,73 +2629,47 @@ class Avatar(KBEngine.Proxy):
 
 	def reqDepotDeposit(self, itemId, count):
 		"""
-		Exposed. (DEMO-GAME-014/060 deposit equipment into storage).
-		Bag stack -> storage: remove_stack deducts the amount from the bag and an Item
-		entity (the fourth base-only entity form) carries it; writeToDB lands in
-		tbl_Item. dbid is assigned by dbmgr during the write registration phase, so the
-		roster entry is filled in inside the write callback (callback signature:
-		success, entity).
+		Exposed. (DEMO-GAME-060 deposit equipment into storage; bag spend
+		rides the cell channel, DEMO-GAME-073 -- the bag component flags
+		are CELL_PUBLIC, so the baseapp has no bag descriptor and the
+		deduct happens on the cell side). All-or-nothing: the cell leg
+		takes the whole stack or denies; the Item entity (the fourth
+		base-only entity form) + tbl_Item row materialize in
+		onEquipCostDone, with the dbid backfilled in the writeToDB
+		callback.
 		"""
-		merged, removed = cultivation.remove_stack(list(self.bag.items), itemId, count)
-		if removed <= 0:
-			DEBUG_MSG("Avatar[%i].reqDepotDeposit: no itemId=%i in bag" % (self.id, itemId))
+		if count <= 0:
+			DEBUG_MSG("Avatar[%i].reqDepotDeposit: bad count=%i" % (self.id, count))
 			return
-		self.bag.items = merged
-
-		def onSaved(success, item):
-			if not success or item is None:
-				ERROR_MSG("Avatar[%i].reqDepotDeposit: writeToDB failed, refund itemId=%i count=%i" % (
-					self.id, itemId, removed))
-				refunded, _ = cultivation.merge_stack(
-					list(self.bag.items), itemId, removed, DEMO_BAG_CAPACITY)
-				self.bag.items = refunded
-				return
-			self.equipDepot.append({"dbid": item.databaseID, "strengthen": 0})
-			msg = "Avatar[%i] DEPOSIT itemId=%i count=%i -> Item dbid=%i depot=%i" % (
-				self.id, itemId, removed, item.databaseID, len(self.equipDepot))
-			INFO_MSG(msg)
-
-		item = KBEngine.createEntityLocally("Item", {
-			"itemId": itemId,
-			"itemType": 1,
-			"count": removed,
-			"ownerDbid": self.databaseID,
-		})
-		if item is None:
-			ERROR_MSG("Avatar[%i].reqDepotDeposit: create Item failed" % self.id)
+		if self.cell is None:
+			DEBUG_MSG("Avatar[%i].reqDepotDeposit: no cell (not in space)" % self.id)
 			return
-		item.writeToDB(onSaved)
+		self._pendingDepositRequest = (itemId, count)
+		self.cell.equipSpendCost(EQUIP_TAG_DEPOSIT, 0, itemId, count)
 
 	def reqDepotWithdraw(self, itemDbid):
 		"""
-		Exposed. (DEMO-GAME-014/060 withdraw equipment from storage).
-		Roster entry -> find the local Item entity (linear scan, fine at demo scale)
-		-> if the bag has room, merge the stack back into the bag;
-		deleteFromDB + destroy tears down the entity and the roster drops the entry.
+		Exposed. (DEMO-GAME-060 withdraw equipment from storage).
+		Roster entry -> find the local Item entity (linear scan, fine at
+		demo scale) -> the stack lands back in the bag through the cell
+		grant channel (all-or-nothing: bag room is simulated on the cell
+		first, DEMO-GAME-073); deleteFromDB + destroy and the roster drop
+		settle in onEquipCostDone.
 		"""
 		idx = next((i for i, slot in enumerate(self.equipDepot)
 			if slot.get("dbid") == itemDbid), None)
 		if idx is None:
 			DEBUG_MSG("Avatar[%i].reqDepotWithdraw: dbid=%i not in depot" % (self.id, itemDbid))
 			return
-		item = next((e for e in KBEngine.entities.values()
-			if getattr(e, "databaseID", 0) == itemDbid
-			and getattr(e, "ownerDbid", 0) == self.databaseID), None)
+		item = self._findOwnedItem(itemDbid, "Item")
 		if item is None:
 			DEBUG_MSG("Avatar[%i].reqDepotWithdraw: Item entity dbid=%i not local" % (self.id, itemDbid))
 			return
-		merged, added = cultivation.merge_stack(
-			list(self.bag.items), item.itemId, item.count, DEMO_BAG_CAPACITY)
-		if added < item.count:
-			DEBUG_MSG("Avatar[%i].reqDepotWithdraw: bag full, keep dbid=%i in depot" % (self.id, itemDbid))
+		if self.cell is None:
+			DEBUG_MSG("Avatar[%i].reqDepotWithdraw: no cell (not in space)" % self.id)
 			return
-		self.bag.items = merged
-		self.equipDepot = [sl for i, sl in enumerate(self.equipDepot) if i != idx]
-		item.deleteFromDB()
-		item.destroy()
-		msg = "Avatar[%i] WITHDRAW Item dbid=%i itemId=%i count=%i -> bag (depot=%i)" % (
-			self.id, itemDbid, item.itemId, item.count, len(self.equipDepot))
-		INFO_MSG(msg)
+		self._pendingWithdrawDbid = itemDbid
+		self.cell.equipGrantCost(EQUIP_TAG_WITHDRAW, 0, item.itemId, item.count)
 
 	def _findOwnedEquip(self, equipDbid):
 		"""Find the locally owned equipment entity (linear scan, fine at demo scale; same
@@ -2762,40 +2787,148 @@ class Avatar(KBEngine.Proxy):
 
 	def reqSocketGem(self, equipDbid, gemItemId):
 		"""
-		Exposed. (DEMO-GAME-048 socket a gem: deduct one gem from the bag -> equipment
-		gem socket).
+		Exposed. (DEMO-GAME-048 socket a gem: deduct one gem from the bag
+		-> equipment gem socket). The catalog/cap/entity guards run on the
+		base first, then the gem leaves the bag through the cell channel
+		(DEMO-GAME-073, all-or-nothing); the socket itself + the tbl_ row
+		settle in onEquipCostDone.
 		"""
 		entry = cultivation.GEM_CATALOG.get(gemItemId)
 		if entry is None:
 			DEBUG_MSG("Avatar[%i].reqSocketGem: unknown gem itemId=%i" % (self.id, gemItemId))
 			return
-		merged, removed = cultivation.remove_stack(list(self.bag.items), gemItemId, 1)
-		if removed <= 0:
-			DEBUG_MSG("Avatar[%i].reqSocketGem: no gem itemId=%i in bag" % (self.id, gemItemId))
-			return
 		equip = self._findOwnedEquip(equipDbid)
 		if equip is None:
-			self.bag.items = cultivation.merge_stack(
-				list(self.bag.items), gemItemId, 1, DEMO_BAG_CAPACITY)[0]
+			DEBUG_MSG("Avatar[%i].reqSocketGem: equipment dbid=%i not local" % (self.id, equipDbid))
 			return
-		equip.onSocketGem({
+		if len(equip.gems) >= cultivation.GEM_SLOTS:
+			DEBUG_MSG("Avatar[%i].reqSocketGem: slots full on dbid=%i (%i)" % (
+				self.id, equipDbid, cultivation.GEM_SLOTS))
+			return
+		if self.cell is None:
+			DEBUG_MSG("Avatar[%i].reqSocketGem: no cell (not in space)" % self.id)
+			return
+		self._pendingSocketEquipDbid = equipDbid
+		self._pendingSocketGemInfo = {
 			"gemId": gemItemId,
 			"level": entry["level"],
 			"attrType": entry["attrType"],
 			"attrValue": entry["attrValue"],
-		})
-		self.bag.items = merged
-		self._recomputeAttrs("socket gem %i" % gemItemId)
+		}
+		self.cell.equipSpendCost(EQUIP_TAG_SOCKET, 0, gemItemId, 1)
 
 	def reqUnsocketGem(self, equipDbid, gemIndex):
 		"""
-		Exposed. (DEMO-GAME-048 unsocket a gem).
+		Exposed. (DEMO-GAME-048 unsocket a gem: the gem dissolves at demo
+		scale; the tbl_ row is rewritten so the removal survives restart).
 		"""
 		equip = self._findOwnedEquip(equipDbid)
 		if equip is None:
+			DEBUG_MSG("Avatar[%i].reqUnsocketGem: equipment dbid=%i not local" % (self.id, equipDbid))
 			return
 		equip.onUnsocketGem(gemIndex)
+		equip.writeToDB()
 		self._recomputeAttrs("unsocket gem idx=%i" % gemIndex)
+
+	def onEquipCostDone(self, tag, ok):
+		"""
+		KBEngine method. (Equip.def BaseMethods, DEMO-GAME-073 settlement)
+		The cell bag channel answered: ok = all-or-nothing outcome. Each
+		tag carries its own continuation; ops are player-paced and the
+		drills run one family at a time, so the single pending slot per
+		flow is the demo-scale contract.
+		"""
+		if tag == EQUIP_TAG_DEPOSIT:
+			self._settleDeposit(ok)
+		elif tag == EQUIP_TAG_WITHDRAW:
+			self._settleWithdraw(ok)
+		elif tag == EQUIP_TAG_SOCKET:
+			self._settleSocket(ok)
+		elif tag == EQUIP_TAG_STRENGTHEN:
+			self._settleStrengthen(ok)
+		elif tag == EQUIP_TAG_VIP_GOLD:
+			# Grant leg of the VIP daily gift (gold has no cap, ok is
+			# always 1); nothing further to settle.
+			return
+
+	def _settleDeposit(self, ok):
+		"""Deposit continuation: the stack left the bag, materialize the
+		Item entity + tbl_Item row + roster entry (dbid backfilled in the
+		write callback). A failed cell leg means nothing left the bag."""
+		itemId, count = self._pendingDepositRequest
+		if not ok:
+			DEBUG_MSG("Avatar[%i].deposit denied itemId=%i count=%i (bag)" % (
+				self.id, itemId, count))
+			return
+
+		def onSaved(success, item):
+			if not success or item is None:
+				ERROR_MSG("Avatar[%i].reqDepotDeposit: writeToDB failed, refund itemId=%i count=%i" % (
+					self.id, itemId, count))
+				if self.cell is not None:
+					self.cell.equipGrantCost(EQUIP_TAG_DEPOSIT, 0, itemId, count)
+				return
+			self.equipDepot.append({"dbid": item.databaseID, "strengthen": 0})
+			self.writeToDB()
+			msg = "Avatar[%i] DEPOSIT itemId=%i count=%i -> Item dbid=%i depot=%i" % (
+				self.id, itemId, count, item.databaseID, len(self.equipDepot))
+			INFO_MSG(msg)
+
+		item = KBEngine.createEntityLocally("Item", {
+			"itemId": itemId,
+			"itemType": 1,
+			"count": count,
+			"ownerDbid": self.databaseID,
+		})
+		if item is None:
+			ERROR_MSG("Avatar[%i].reqDepotDeposit: create Item failed" % self.id)
+			return
+		item.writeToDB(onSaved)
+
+	def _settleWithdraw(self, ok):
+		"""Withdraw continuation: the stack landed in the bag, tear the
+		Item entity down and drop the roster entry. Denied = bag room was
+		short, the depot entry stays untouched."""
+		itemDbid = getattr(self, "_pendingWithdrawDbid", 0)
+		if not ok:
+			DEBUG_MSG("Avatar[%i].reqDepotWithdraw: bag full, keep dbid=%i in depot" % (
+				self.id, itemDbid))
+			return
+		idx = next((i for i, slot in enumerate(self.equipDepot)
+			if slot.get("dbid") == itemDbid), None)
+		if idx is None:
+			return
+		item = self._findOwnedItem(itemDbid, "Item")
+		if item is None:
+			return
+		self.equipDepot = [sl for i, sl in enumerate(self.equipDepot) if i != idx]
+		self.writeToDB()
+		# destroy(deleteFromDB=True) drops the tbl_Item row with the entity
+		# (Task.py idiom); there is no standalone deleteFromDB on entities.
+		item.destroy(True)
+		msg = "Avatar[%i] WITHDRAW Item dbid=%i itemId=%i count=%i -> bag (depot=%i)" % (
+			self.id, itemDbid, item.itemId, item.count, len(self.equipDepot))
+		INFO_MSG(msg)
+
+	def _settleSocket(self, ok):
+		"""Socket continuation: the gem left the bag, apply it on the
+		equipment + rewrite the tbl_ row + recompute attrs. Denied = no
+		gem in the bag, nothing happened."""
+		gemInfo = getattr(self, "_pendingSocketGemInfo", None)
+		if not ok or not gemInfo:
+			DEBUG_MSG("Avatar[%i].reqSocketGem: no gem itemId=%s in bag" % (
+				self.id, (gemInfo or {}).get("gemId", 0)))
+			return
+		equip = self._findOwnedEquip(getattr(self, "_pendingSocketEquipDbid", 0))
+		if equip is None:
+			# Entity vanished between the request and the settlement:
+			# hand the gem back (the cell grant is all-or-nothing).
+			if self.cell is not None:
+				self.cell.equipGrantCost(EQUIP_TAG_SOCKET, 0, gemInfo["gemId"], 1)
+			return
+		equip.onSocketGem(gemInfo)
+		equip.writeToDB()
+		self._recomputeAttrs("socket gem %i" % gemInfo["gemId"])
 
 	def _findOwnedItem(self, itemDbid, className):
 		"""Find the locally owned Item-family entity (shared by Equipment/Talisman; linear
@@ -2809,8 +2942,9 @@ class Avatar(KBEngine.Proxy):
 		"""
 		Exposed. (DEMO-GAME-016 use a talisman: base consumes charges -> cell AOE).
 		The consume_talisman pure function decides depletion; when depleted,
-		deleteFromDB + destroy self-destructs (the 016 line ruling places
-		deleteFromDB after writeToDB); otherwise charges -1 and radius+power are
+		destroy(deleteFromDB=True) self-destructs with its row (the 016
+		line ruling places the row drop after the final charges write);
+		otherwise charges -1 and radius+power are
 		forwarded to the cell's useTalismanBlast (area monsters take it via
 		receiveDamage).
 		"""
@@ -2820,8 +2954,9 @@ class Avatar(KBEngine.Proxy):
 			return
 		remaining, destroyed = cultivation.consume_talisman(talisman.charges)
 		if destroyed:
-			talisman.deleteFromDB()
-			talisman.destroy()
+			# destroy(deleteFromDB=True) drops the row with the entity
+			# (Task.py idiom; no standalone deleteFromDB exists).
+			talisman.destroy(True)
 			msg = "Avatar[%i] TALISMAN dbid=%i DEPLETED -> destroyed" % (self.id, talismanDbid)
 			INFO_MSG(msg)
 			power = 0
@@ -3119,9 +3254,14 @@ class Avatar(KBEngine.Proxy):
 			INFO_MSG(f"Avatar[{self.id}] VIP CLAIM DENY reason=no-vip "
 			         f"day={today}")
 			return
+		if self.cell is None:
+			INFO_MSG(f"Avatar[{self.id}] VIP CLAIM DENY reason=no-cell")
+			return
 		gold = activities.VIP_DAILY_GOLD_PER_TIER * int(self.vipLevel)
 		self.vipClaimDay = today
-		self.bag.gold += gold
+		# The bag is cell-authoritative (DEMO-GAME-073): gold lands
+		# through the cell grant channel, not a direct base write.
+		self.cell.equipGrantCost(EQUIP_TAG_VIP_GOLD, gold, 0, 0)
 		self.writeToDB(None, 1)
 		INFO_MSG(f"Avatar[{self.id}] VIP CLAIM gold={gold} day={today} "
 		         f"level={self.vipLevel}")
@@ -3484,6 +3624,178 @@ class Avatar(KBEngine.Proxy):
 			self.delTimer(self._chatDrillTimerId)
 			INFO_MSG(f"Avatar[{self.id}] CHAT DRILL party leg GAVE UP (no party formed)")
 
+	def reqEquipDrill(self):
+		"""Exposed. (DEMO-GAME-073/060/058/048 acceptance: one leg per
+		poll beat, because every leg rides the base->cell->base settlement
+		channel and the pending slots are single (player-paced ops).
+		Starters only arm the timer; poll beats do the work -- a
+		fresh-avatar writeToDB race cannot fire the legs with databaseID 0
+		(the 2026-12-03 chat-drill finding).)"""
+		self._equipDrillTries = 0
+		self._equipDrillBeat = 0
+		self._equipDrillTimerId = self.addTimer(EQUIP_DRILL_POLL_SECS, EQUIP_DRILL_POLL_SECS, TIMER_EQUIP_DRILL)
+
+	def _equipDrillStep(self):
+		"""Poll beat stage machine: seed -> deposit -> withdraw -> forge ->
+		wear -> strengthen (pinned success and failure arms) -> socket the
+		cap -> over-cap deny proof -> unsocket. Every leg lands an evidence
+		line; state reads (roster lengths, gem counts) are the in-band
+		proofs, not just the request logs."""
+		if self.databaseID == 0 or self.cell is None:
+			return
+		self._equipDrillTries = getattr(self, "_equipDrillTries", 0) + 1
+		if self._equipDrillTries > EQUIP_DRILL_TRIES:
+			self.delTimer(self._equipDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] EQUIP DRILL GAVE UP beat={getattr(self, '_equipDrillBeat', 0)}")
+			return
+		beat = getattr(self, "_equipDrillBeat", 0)
+		if beat == 0:
+			# Fund the legs: materials for deposit, gems for the socket
+			# cap + over-cap deny (GEM_SLOTS + 1 seeded, 3 fit, 4th is
+			# refused by the cap guard).
+			self.cell.equipSeedItems(DEMO_DROP_ITEM_ID, 4)
+			self.cell.equipSeedItems(50, cultivation.GEM_SLOTS + 1)
+			# Fund the strengthen legs: the two pinned attempts cost
+			# 200 + 400 gold and the starter bag holds 10 (strengthen
+			# DENYs on cost without this; the VIP tag's settlement arm
+			# is a no-op so the grant round-trip is silent).
+			self.cell.equipGrantCost(EQUIP_TAG_VIP_GOLD, 1000, 0, 0)
+			INFO_MSG(f"Avatar[{self.id}] EQUIP DRILL seeded materials=4 gems={cultivation.GEM_SLOTS + 1} gold=1000")
+			self._equipDrillBeat = 1
+			return
+		if beat == 1:
+			self.reqDepotDeposit(DEMO_DROP_ITEM_ID, 2)
+			self._equipDrillBeat = 2
+			return
+		if beat == 2:
+			# Wait for the deposit settlement to land (async round trip);
+			# the roster row is the proof.
+			if len(self.equipDepot) == 0:
+				return
+			self.reqDepotWithdraw(self.equipDepot[0].get("dbid", 0))
+			self._equipDrillBeat = 3
+			return
+		if beat == 3:
+			if len(self.equipDepot) != 0:
+				return
+			self.reqForgeEquip(101, "weapon")
+			self._equipDrillBeat = 4
+			return
+		if beat == 4:
+			# The depot row is backfilled by reqForgeEquip's writeToDB
+			# callback (databaseID stays 0 until the first write lands),
+			# so the forged dbid can only be captured from the roster
+			# once the row exists -- never synchronously from the call.
+			row = next((s for s in self.equipDepot if s.get("dbid", 0)), None)
+			if row is None:
+				return
+			self._equipDrillForgedDbid = row.get("dbid", 0)
+			# Wear the forged piece (synchronous roster move; the
+			# strengthen legs below need it living in equipSlots).
+			self.reqEquipWear(self._equipDrillForgedDbid, "weapon")
+			self._equipDrillBeat = 5
+			return
+		if beat == 5:
+			worn = next((s for s in self.equipSlots
+				if s.get("dbid", 0) == getattr(self, "_equipDrillForgedDbid", 0)), None)
+			if worn is None:
+				return
+			self._equipDrillWornDbid = worn.get("dbid", 0)
+			# Pin the success arm (roll 0 < any rate) -- the drill must not
+			# flake on the production roll.
+			self._strengthenPinnedRoll = 0
+			self.reqStrengthenEquip(self._equipDrillWornDbid)
+			self._equipDrillBeat = 6
+			return
+		if beat == 6:
+			worn = next((s for s in self.equipSlots
+				if s.get("dbid", 0) == getattr(self, "_equipDrillWornDbid", 0)), None)
+			level = worn.get("strengthen", 0) if worn else 0
+			if level < 1:
+				return
+			INFO_MSG(f"Avatar[{self.id}] EQUIP DRILL strengthen success arm done level={level}")
+			# Failure arm: pin the roll above the level-1 rate; the level
+			# staying put + the STRENGTHEN FAIL line are the receipts.
+			self._strengthenPinnedRoll = 99
+			self.reqStrengthenEquip(self._equipDrillWornDbid)
+			self._equipDrillBeat = 7
+			return
+		if beat == 7:
+			# Give the failure settlement a beat to land, then clear the
+			# pin (no re-fire: the pending slot is single).
+			worn = next((s for s in self.equipSlots
+				if s.get("dbid", 0) == getattr(self, "_equipDrillWornDbid", 0)), None)
+			level = worn.get("strengthen", 0) if worn else 0
+			INFO_MSG(f"Avatar[{self.id}] EQUIP DRILL strengthen fail arm done level={level} (unchanged)")
+			self._strengthenPinnedRoll = None
+			self.reqSocketGem(self._equipDrillWornDbid, 50)
+			self._equipDrillBeat = 8
+			return
+		if beat in (8, 9, 10):
+			equip = self._findOwnedEquip(self._equipDrillWornDbid)
+			if equip is None or len(equip.gems) < beat - 7:
+				return
+			if beat < 10:
+				self.reqSocketGem(self._equipDrillWornDbid, 50)
+				self._equipDrillBeat = beat + 1
+			else:
+				INFO_MSG(f"Avatar[{self.id}] EQUIP DRILL socket cap filled gems={len(equip.gems)}")
+				self._equipDrillBeat = 11
+			return
+		if beat == 11:
+			# Over-cap proof: the 4th socket must be refused by the base
+			# cap guard (synchronous, no cell round trip), the count stays.
+			equip = self._findOwnedEquip(self._equipDrillWornDbid)
+			if equip is None:
+				return
+			before = len(equip.gems)
+			self.reqSocketGem(self._equipDrillWornDbid, 50)
+			if len(equip.gems) == before == cultivation.GEM_SLOTS:
+				INFO_MSG(f"Avatar[{self.id}] EQUIP DRILL over-cap denied gems={len(equip.gems)} cap={cultivation.GEM_SLOTS}")
+				self._equipDrillBeat = 12
+			return
+		if beat == 12:
+			equip = self._findOwnedEquip(self._equipDrillWornDbid)
+			if equip is None or len(equip.gems) != cultivation.GEM_SLOTS:
+				return
+			self.reqUnsocketGem(self._equipDrillWornDbid, 0)
+			self._equipDrillBeat = 13
+			return
+		if beat == 13:
+			equip = self._findOwnedEquip(self._equipDrillWornDbid)
+			if equip is None or len(equip.gems) != cultivation.GEM_SLOTS - 1:
+				return
+			self.delTimer(self._equipDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] EQUIP DRILL DONE gems={len(equip.gems)} "
+				f"depot={len(self.equipDepot)} slots={len(self.equipSlots)}")
+
+	def reqTitleDrill(self):
+		"""Exposed. (DEMO-GAME-051 acceptance: practice to the first realm
+		milestone, the grant push + wear + persistence anchors run from
+		the receipts; same starter/beat split as the other drills.)"""
+		self._titleDrillTries = 0
+		self._titleDrillTimerId = self.addTimer(EQUIP_DRILL_POLL_SECS, EQUIP_DRILL_POLL_SECS, TIMER_TITLE_DRILL)
+
+	def _titleDrillStep(self):
+		"""Poll beat: reqPractice each beat until the milestone title
+		lands (5 beats to realm 1 at 20 exp per practice), then wear it
+		and settle."""
+		if self.databaseID == 0:
+			return
+		self._titleDrillTries = getattr(self, "_titleDrillTries", 0) + 1
+		if self._titleDrillTries > EQUIP_DRILL_TRIES:
+			self.delTimer(self._titleDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] TITLE DRILL GAVE UP realm={self.realm} owned={list(self.titleList)}")
+			return
+		if 1 not in self.titleList:
+			self.reqPractice()
+			return
+		if self.curTitle != 1:
+			self.reqWearTitle(1)
+			return
+		self.delTimer(self._titleDrillTimerId)
+		INFO_MSG(f"Avatar[{self.id}] TITLE DRILL DONE worn={self.curTitle} owned={list(self.titleList)}")
+
 	def reqFriendDrill(self):
 		"""Exposed. (DEMO-GAME-045 acceptance: mutual add with the
 		deterministic partner; the roster persists for the restart leg --
@@ -3588,11 +3900,81 @@ class Avatar(KBEngine.Proxy):
 			f"members={len(party.members)}")
 		INFO_MSG(msg)
 
-	def reqStrengthenEquip(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def reqStrengthenEquip(self, equipDbid):
+		"""Exposed. (DEMO-GAME-058 strengthen an equipment attempt.)
+		The cost rides the cell bag channel (DEMO-GAME-073); the roll
+		comes from the cultivation pure core (drills pin the roll through
+		_strengthenPinnedRoll, production rolls uniformly). Success grows
+		Equipment.strengthen, mirrors the roster entries, rewrites the
+		tbl_ row, recomputes attrs and pushes onStrengthenResult(1, dbid);
+		failure consumes the cost and pushes (0, dbid)."""
+		equip = self._findOwnedEquip(equipDbid)
+		if equip is None:
+			DEBUG_MSG("Avatar[%i].reqStrengthenEquip: dbid=%i not local" % (self.id, equipDbid))
+			return
+		if self.cell is None:
+			DEBUG_MSG("Avatar[%i].reqStrengthenEquip: no cell (not in space)" % self.id)
+			return
+		cost = cultivation.strengthen_cost(equip.strengthen)
+		self._pendingStrengthenDbid = equipDbid
+		self._pendingStrengthenCost = cost
+		self._pendingStrengthenRate = cultivation.strengthen_success_rate(equip.strengthen)
+		self.cell.equipSpendCost(EQUIP_TAG_STRENGTHEN, cost, 0, 0)
+
+	def _settleStrengthen(self, ok):
+		"""Strengthen continuation: the cost left the bag, roll and apply
+		(see reqStrengthenEquip). Denied = the cost was short, nothing
+		consumed; the receipt still lands so the client is never left
+		waiting."""
+		equipDbid = getattr(self, "_pendingStrengthenDbid", 0)
+		if not ok:
+			INFO_MSG("Avatar[%i] STRENGTHEN DENY dbid=%i reason=cost" % (self.id, equipDbid))
+			if self.client is not None:
+				self.client.onStrengthenResult(0, equipDbid)
+			return
+		equip = self._findOwnedEquip(equipDbid)
+		if equip is None:
+			# Entity vanished after the cost was paid: refund honestly.
+			ERROR_MSG("Avatar[%i] STRENGTHEN dbid=%i vanished after cost, refunding" % (
+				self.id, equipDbid))
+			if self.cell is not None:
+				self.cell.equipGrantCost(EQUIP_TAG_STRENGTHEN,
+					getattr(self, "_pendingStrengthenCost", 0), 0, 0)
+			return
+		pinned = getattr(self, "_strengthenPinnedRoll", None)
+		roll = pinned if pinned is not None else random.randint(0, 99)
+		if cultivation.strengthen_roll(equip.strengthen, roll):
+			equip.strengthen += 1
+			equip.writeToDB()
+			self._syncEquipRosterStrengthen(equipDbid, equip.strengthen)
+			self.writeToDB()
+			self._recomputeAttrs("strengthen dbid=%i level=%i" % (equipDbid, equip.strengthen))
+			INFO_MSG("Avatar[%i] STRENGTHEN OK dbid=%i level=%i roll=%i rate=%i" % (
+				self.id, equipDbid, equip.strengthen, roll,
+				getattr(self, "_pendingStrengthenRate", 0)))
+			if self.client is not None:
+				self.client.onStrengthenResult(1, equipDbid)
+		else:
+			INFO_MSG("Avatar[%i] STRENGTHEN FAIL dbid=%i level=%i roll=%i rate=%i (cost consumed)" % (
+				self.id, equipDbid, equip.strengthen, roll,
+				getattr(self, "_pendingStrengthenRate", 0)))
+			if self.client is not None:
+				self.client.onStrengthenResult(0, equipDbid)
+
+	def _syncEquipRosterStrengthen(self, equipDbid, strengthen):
+		"""Mirror the equipment entity's strengthen level into both roster
+		arrays (ARRAY<FIXED_DICT> entries rebuild by reassignment, the
+		wear/unwear idiom; equipSlots is BASE_AND_CLIENT so worn levels
+		sync to the client)."""
+		def sync(roster):
+			return [
+				{"dbid": entry.get("dbid", 0),
+				 "strengthen": strengthen if entry.get("dbid", 0) == equipDbid
+				 else entry.get("strengthen", 0)}
+				for entry in roster
+			]
+		self.equipSlots = sync(self.equipSlots)
+		self.equipDepot = sync(self.equipDepot)
 
 	def reqSummonMerc(self):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -3648,8 +4030,16 @@ class Avatar(KBEngine.Proxy):
 		the name and signature to exist)."""
 		pass
 
-	def reqWearTitle(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def reqWearTitle(self, titleId):
+		"""Exposed. (DEMO-GAME-051 wear a title.) 0 clears the displayed
+		title; any other value must be an owned titleList entry. curTitle
+		is BASE_AND_CLIENT+Persistent, so the wear reaches the client and
+		survives restart through the tbl_ row on writeToDB."""
+		if titleId != 0 and titleId not in self.titleList:
+			DEBUG_MSG("Avatar[%i].reqWearTitle: title %i not owned (list=%s)" % (
+				self.id, titleId, list(self.titleList)))
+			return
+		self.curTitle = titleId
+		self.writeToDB()
+		INFO_MSG("Avatar[%i] TITLE WEAR id=%i owned=%s" % (
+			self.id, titleId, list(self.titleList)))
