@@ -121,7 +121,7 @@ describe('extension activate 装配', () => {
     // 显式豁免一例:真机 NLS 探针 kbengine.l10nProbe(UX-REVIEW-010f)有意
     // 不进 contributes=不出命令面板,专供真机层 suite 经 executeCommand 取词
     // 验证;豁免清单外的注册面与声明面仍严格互等。
-    const intentionalUndeclared = ['kbengine.l10nProbe'];
+    const intentionalUndeclared = ['kbengine.l10nProbe', 'kbengine.start.fixRunPath'];
     const allRegistered = commandRegistry.allRegisteredCommandIds();
     for (const id of intentionalUndeclared) {
       expect(allRegistered, `${id} 应已注册(豁免项仍须真实注册)`).toContain(id);

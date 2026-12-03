@@ -290,8 +290,7 @@ describe('KBEngineServerManager real process lifecycle', () => {
     expect(logs).toContain(path.join(root, 'ws', 'cfg'));
     expect(logs).toContain(`KBE_BIN_PATH=${bin.binPath}${path.sep}`);
 
-    expect(messages.info).toHaveLength(1);
-    expect(messages.info[0]).toBe(`Long 启动成功 (PID: ${server?.pid})`);
+    expect(messages.info).toHaveLength(0);
     expect(channelText('Long')).toContain('[INFO] 正在启动 Long...');
     expect(channelText('Long')).toContain('[INFO] 可执行文件:');
     expect(channelText('Long')).toContain(`[INFO] 启动参数: --flag`);
@@ -318,7 +317,7 @@ describe('KBEngineServerManager real process lifecycle', () => {
     await until(() => manager.getRunningServers().size === 0);
 
     expect(manager.getServerStatus('flash')).toBe(ServerStatus.Stopped);
-    expect(channelText('Flash')).toContain('[INFO] 进程退出: code=3, signal=null');
+    expect(channelText('Flash')).toContain('[ERROR] 进程退出: code=3, signal=null');
     // 提前退出的进程不会等到 1 秒宽限期的“启动成功”提示
     expect(messages.info).toEqual([]);
   }, 20000);

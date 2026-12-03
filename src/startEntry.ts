@@ -6,6 +6,7 @@ import {
   resolveDiscoveredTypesXmlPath
 } from './workspaceDiscovery';
 import * as fs from 'fs';
+import * as path from 'path';
 
 // UX-REVIEW-002b/002c 侧栏「开始」入口:项目识别的可观察状态 + 按状态给出
 // 真实可执行的操作。审查结论(2026-11-08):首次打开缺一条可执行的主路径,
@@ -102,7 +103,7 @@ export function deriveStartEntryOutcome(
  * separate gates. The start page's ready state must show the run entry with
  * the first missing startup condition, never pass edit readiness off as run
  * readiness. firstMissing is already localized and render-ready; fixSetting
- * is the settings search query for the corresponding setting.
+ * identifies the type of directory that needs to be selected.
  */
 export interface RunReadiness {
   ready: boolean;
@@ -117,18 +118,18 @@ export interface RunReadiness {
  * them honestly at start time, and this face does not rehearse or fabricate.
  */
 export function deriveRunReadiness(binPath: string | null, configPath: string | null): RunReadiness {
-  if (!binPath || !fs.existsSync(binPath)) {
+  if (!binPath || !fs.existsSync(path.join(binPath, process.platform === 'win32' ? 'machine.exe' : 'machine'))) {
     return {
       ready: false,
-      firstMissing: l10nText('KBEngine engine binary (kbengine.binPath)'),
-      fixSetting: 'kbengine.binPath'
+      firstMissing: l10nText('KBEngine engine binaries'),
+      fixSetting: 'kbengine.engineRoot'
     };
   }
-  if (!configPath || !fs.existsSync(configPath)) {
+  if (!configPath || !fs.existsSync(path.join(configPath, 'res', 'server', 'kbengine.xml'))) {
     return {
       ready: false,
-      firstMissing: l10nText('KBEngine engine config kbengine.xml (kbengine.configPath)'),
-      fixSetting: 'kbengine.configPath'
+      firstMissing: l10nText('KBEngine configuration (res/server/kbengine.xml)'),
+      fixSetting: 'kbengine.assetsRoot'
     };
   }
   return { ready: true };
@@ -266,9 +267,10 @@ export function buildStartEntryTasks(
       if (runReadiness) {
         if (runReadiness.ready) {
           tasks.push({
-            label: l10nText('Run: engine ready'),
-            description: l10nText('Start the development server'),
+            label: l10nText('Start development server'),
+            description: l10nText('Check dependencies and start the local server'),
             commandId: 'kbengine.server.start',
+            commandArgs: [{ development: true }],
             contextValue: 'startRunReady'
           });
         } else {
@@ -280,9 +282,9 @@ export function buildStartEntryTasks(
           });
           if (runReadiness.fixSetting) {
             tasks.push({
-              label: l10nText('Fix: open the setting'),
-              description: l10nText('The run entry re-checks when the setting changes'),
-              commandId: 'workbench.action.openSettings',
+              label: l10nText('Select directory…'),
+              description: l10nText('Validate and apply the selected directory'),
+              commandId: 'kbengine.start.fixRunPath',
               commandArgs: [runReadiness.fixSetting],
               contextValue: 'startFixRunBlocker'
             });
@@ -362,6 +364,7 @@ export interface StartEntryControllerDeps {
 }
 
 export class StartEntryController {
+  private readonly refreshRun: () => void;
   private generation = 0;
 
   constructor(private readonly deps: StartEntryControllerDeps) {
@@ -373,12 +376,14 @@ export class StartEntryController {
     this.deps.subscriptions?.push(engineReadySync);
     syncEngineReadyContextKey();
     const provider = new StartEntryProvider(deps);
+    this.refreshRun = () => provider.refresh();
     const registration = this.deps.registerTreeDataProvider?.(provider);
     // IDE-UX-002: binPath/configPath fix -> tree refresh, run entry re-checks in place
     if (this.deps.onDidChangeRunConfiguration) {
       const runConfigSync = this.deps.onDidChangeRunConfiguration(event => {
         if (
           event.affectsConfiguration('kbengine.binPath') ||
+          event.affectsConfiguration('kbengine.engineRoot') ||
           event.affectsConfiguration('kbengine.configPath')
         ) {
           provider.refresh();
@@ -398,6 +403,10 @@ export class StartEntryController {
   }
 
   /** 激活期入口:无根落 no-workspace,有根走完整识别 */
+  refreshRunReadiness(): void {
+    this.refreshRun();
+  }
+
   begin(): void {
     void this.evaluate();
   }

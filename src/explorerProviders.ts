@@ -1023,7 +1023,8 @@ class ServerTreeItem extends vscode.TreeItem {
     private readonly readinessGivenUp?: 'timeout' | 'cancelled',
     private readonly instanceLabel?: string,
     private readonly instanceScopeLabel?: string,
-    private readonly adopted?: boolean
+    private readonly adopted?: boolean,
+    private readonly logOrigin?: string
   ) {
     super(instanceLabel ?? component.displayName, vscode.TreeItemCollapsibleState.None);
 
@@ -1055,7 +1056,7 @@ class ServerTreeItem extends vscode.TreeItem {
       this.command = {
         command: 'kbengine.server.showLogs',
         title: l10nText('Show logs'),
-        arguments: [component]
+        arguments: logOrigin ? [component, logOrigin] : [component]
       };
     }
 
@@ -1079,7 +1080,7 @@ class ServerTreeItem extends vscode.TreeItem {
       this.command = {
         command: 'kbengine.server.showLogs',
         title: l10nText('Show logs'),
-        arguments: [component]
+        arguments: logOrigin ? [component, logOrigin] : [component]
       };
     }
   }
@@ -1125,7 +1126,8 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
         primary?.readinessGivenUp,
         undefined,
         undefined,
-        primary?.adopted
+        primary?.adopted,
+        primary?.logOrigin
       ));
       for (const other of instances) {
         if (other === primary) {
@@ -1139,7 +1141,8 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
           other.readinessGivenUp,
           `${component.displayName} @ ${scopeLabel}`,
           scopeLabel,
-          other.adopted
+          other.adopted,
+          other.logOrigin
         ));
       }
       // IDE-UX-013: an unexpected exit keeps a failed-state row under its
@@ -1158,7 +1161,9 @@ export class ServerControlProvider implements vscode.TreeDataProvider<ServerTree
           failed.pid,
           undefined,
           `${component.displayName} (${exitText})`,
-          scopeLabel
+          scopeLabel,
+          undefined,
+          failed.logOrigin
         ));
       }
     }

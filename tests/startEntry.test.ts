@@ -550,20 +550,21 @@ describe('运行就绪分面(IDE-UX-001/002)', () => {
   it('deriveRunReadiness:二进制缺→配置缺→就绪,第一缺项具名并带修复设置', () => {
     const noBin = deriveRunReadiness('', null);
     expect(noBin.ready).toBe(false);
-    expect(noBin.firstMissing).toBe('KBEngine engine binary (kbengine.binPath)');
-    expect(noBin.fixSetting).toBe('kbengine.binPath');
+    expect(noBin.firstMissing).toBe('KBEngine engine binaries');
+    expect(noBin.fixSetting).toBe('kbengine.engineRoot');
 
     const binPath = path.join(rootA, 'bin', 'server');
-    fs.mkdirSync(path.dirname(binPath), { recursive: true });
-    fs.writeFileSync(binPath, '');
+    fs.mkdirSync(binPath, { recursive: true });
+    fs.writeFileSync(path.join(binPath, process.platform === 'win32' ? 'machine.exe' : 'machine'), '');
     const noConfig = deriveRunReadiness(binPath, path.join(rootA, 'nope', 'kbengine.xml'));
     expect(noConfig.ready).toBe(false);
-    expect(noConfig.firstMissing).toBe('KBEngine engine config kbengine.xml (kbengine.configPath)');
-    expect(noConfig.fixSetting).toBe('kbengine.configPath');
+    expect(noConfig.firstMissing).toBe('KBEngine configuration (res/server/kbengine.xml)');
+    expect(noConfig.fixSetting).toBe('kbengine.assetsRoot');
 
-    const configPath = path.join(rootA, 'kbengine.xml');
+    const configPath = path.join(rootA, 'res', 'server', 'kbengine.xml');
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
     fs.writeFileSync(configPath, '');
-    expect(deriveRunReadiness(binPath, configPath)).toEqual({ ready: true });
+    expect(deriveRunReadiness(binPath, rootA)).toEqual({ ready: true });
   });
 
   it('ready+运行就绪:运行入口=启动开发服命令,编辑面与调试入口保持', () => {
@@ -572,35 +573,36 @@ describe('运行就绪分面(IDE-UX-001/002)', () => {
       'Project ready',
       'View entities',
       'Check discovery report',
-      'Run: engine ready',
+      'Start development server',
       'Start debugging'
     ]);
     expect(items[3]!.command?.command).toBe('kbengine.server.start');
+    expect(items[3]!.command?.arguments).toEqual([{ development: true }]);
     expect(items[4]!.command?.command).toBe('kbengine.debug.start');
   });
 
   it('ready+二进制缺:运行入口显示第一缺项(不装按钮),修复入口打开 binPath 设置', () => {
     const items = renderWith({
       ready: false,
-      firstMissing: 'KBEngine engine binary (kbengine.binPath)',
-      fixSetting: 'kbengine.binPath'
+      firstMissing: 'KBEngine engine binaries',
+      fixSetting: 'kbengine.engineRoot'
     });
     const runRow = items.find(item => item.label === 'Run: not ready');
-    expect(runRow?.description).toBe('Missing: KBEngine engine binary (kbengine.binPath)');
+    expect(runRow?.description).toBe('Missing: KBEngine engine binaries');
     expect(runRow?.command).toBeUndefined();
-    const fixRow = items.find(item => item.label === 'Fix: open the setting');
-    expect(fixRow?.command?.command).toBe('workbench.action.openSettings');
-    expect(fixRow?.command?.arguments).toEqual(['kbengine.binPath']);
+    const fixRow = items.find(item => item.label === 'Select directory…');
+    expect(fixRow?.command?.command).toBe('kbengine.start.fixRunPath');
+    expect(fixRow?.command?.arguments).toEqual(['kbengine.engineRoot']);
   });
 
   it('ready+配置缺:修复入口指 configPath;未接线就绪面时既有四行面不变', () => {
     const items = renderWith({
       ready: false,
       firstMissing: 'config missing',
-      fixSetting: 'kbengine.configPath'
+      fixSetting: 'kbengine.assetsRoot'
     });
-    const fixRow = items.find(item => item.label === 'Fix: open the setting');
-    expect(fixRow?.command?.arguments).toEqual(['kbengine.configPath']);
+    const fixRow = items.find(item => item.label === 'Select directory…');
+    expect(fixRow?.command?.arguments).toEqual(['kbengine.assetsRoot']);
 
     const legacy = renderWith(undefined);
     expect(legacy.map(item => item.label)).toEqual([
@@ -618,7 +620,7 @@ describe('运行就绪分面(IDE-UX-001/002)', () => {
     const controller = new StartEntryController({
       getWorkspaceRoot: () => rootA,
       runDiscovery: async () => undefined,
-      getRunReadiness: () => ({ ready: false, firstMissing: 'x', fixSetting: 'kbengine.binPath' }),
+      getRunReadiness: () => ({ ready: false, firstMissing: 'x', fixSetting: 'kbengine.engineRoot' }),
       onDidChangeRunConfiguration: cb => {
         listeners.push(cb);
         return { dispose: () => undefined };
@@ -635,7 +637,7 @@ describe('运行就绪分面(IDE-UX-001/002)', () => {
     expect(listeners).toHaveLength(1);
     // retry's settling (scanning->ready) already drove two state refreshes; from here only count config-triggered deltas
     const baseline = refreshCount;
-    listeners[0]!({ affectsConfiguration: section => section === 'kbengine.binPath' });
+    listeners[0]!({ affectsConfiguration: section => section === 'kbengine.engineRoot' });
     expect(refreshCount).toBe(baseline + 1);
     listeners[0]!({ affectsConfiguration: () => false });
     expect(refreshCount).toBe(baseline + 1);

@@ -40,7 +40,7 @@ Three entries, same content — the read-only virtual document `kbengine-final.x
 
 - The 「最终配置」 (final config) node in the sidebar KBEngine → Config view; click to open;
 - Command palette `Show Final Server Config` (`kbengine.config.showFinal`);
-- Auto-opens in the background when the extension activates and defaults can be located (setting `kbengine.showFinalConfigOnOpen`, default on; silently skipped when defaults are not found).
+- Auto-opens in the background when the extension activates and defaults can be located (setting `kbengine.showFinalConfigOnOpen`, default off; silently skipped when defaults are not found).
 
 The document's header comment notes the source paths of defaults and component config. Saving, adding, or deleting defaults or the component `kbengine.xml` triggers recomposition (`kbengine.autoRefreshFinalConfig`, default on). Hover a field to see what it does.
 
@@ -237,7 +237,7 @@ Engine-root default search (2026-11-23): the auto-fill/probe chain (`kbengine.en
 
 | Setting | Type | Default | Purpose |
 | --- | --- | --- | --- |
-| `kbengine.showFinalConfigOnOpen` | boolean | `true` | When the extension activates and defaults can be located, auto-open the final config in the background (not stealing focus); on location failure it silently skips without an error popup. When off, it can still be opened manually via the command or the sidebar Config view's 「最终配置」 node |
+| `kbengine.showFinalConfigOnOpen` | boolean | `false` | When the extension activates and defaults can be located, auto-open the final config in the background (not stealing focus); on location failure it silently skips without an error popup. When off, it can still be opened manually via the command or the sidebar Config view's 「最终配置」 node |
 | `kbengine.finalConfigView` | string enum | `gui` | Which face the final config opens in: `gui` = the config merge visualization panel (default), `text` = the read-only composed `kbengine-final.xml` virtual document. Applies to `kbengine.config.showFinal`, the sidebar Config view's 「最终配置」 node and the activation auto-open; `kbengine.config.showFinalText` always opens the text face, and the panel toolbar's `Text view` button always opens the GUI's text counterpart |
 | `kbengine.autoRefreshFinalConfig` | boolean | `true` | After defaults or the component `kbengine.xml` is saved, added, or deleted, recompose the open composed document automatically. When off, reopen the document or rerun the command |
 | `kbengine.finalConfigComments` | boolean | `true` | In the synthesized final-config view, put a sourced purpose comment inside every configuration element and order elements by the functional sub-category of their section (custom keys with no known meaning fall into the "Custom (unrecognized)" sub-category). Comments are evidenced from the engine defaults/source and follow the VS Code display language; when off, the original order and no comments are shown |
@@ -778,7 +778,7 @@ Sub-paths inferable from existing files never become settings: the def root deri
 | `kbengine.hover.showTagDocs` | Switch, default on | No | **Keep** (preference switch; the 3 fine-grained hovers likewise) |
 | `kbengine.hover.showValueDocs` | Same as above | No | **Keep** |
 | `kbengine.hover.showSymbolDocs` | Same as above | No | **Keep** |
-| `kbengine.showFinalConfigOnOpen` | Switch, default on; silently skipped when defaults cannot be located | No | **Keep**; default-on is zero-disturbance |
+| `kbengine.showFinalConfigOnOpen` | Switch, default off; silently skipped when defaults cannot be located | No | **Keep**; off by default |
 | `kbengine.autoRefreshFinalConfig` | Switch, default on | No | **Keep** |
 | `kbengine.autoStart` | Component name list, default `["machine","logger","dbmgr"]` | No (start strategy is a decision, not a fact) | **Keep**; the default is the official minimal runnable set |
 | `kbengine.loggerPort` | Fixed 20022 default; a hidden override still applies (the engine logger allocates its log-listener port at startup — no engine-side 20022) | No (a runtime network port leaves no workspace trace) | **Removed** (2026-11-23); hidden override kept |

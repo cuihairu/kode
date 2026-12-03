@@ -95,6 +95,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { EntityMappingManager } from '../entityMapping';
 import type { KBEngineServerManager } from '../serverManager';
+import { ProjectProfileStore } from '../projectProfiles';
 import type { IndexScheduler } from '../backend/indexScheduler';
 
 export interface UtilityCommandsDeps {
@@ -1263,6 +1264,40 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
       vscode.window.registerTreeDataProvider('kbengine.start', provider),
     subscriptions: context.subscriptions
   });
+  const fixRunPath = vscode.commands.registerCommand('kbengine.start.fixRunPath', async (setting: string) => {
+    if (setting !== 'kbengine.engineRoot' && setting !== 'kbengine.assetsRoot') return;
+    const active = resolveActiveProfile(context.workspaceState);
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    const picks = await vscode.window.showOpenDialog({
+      canSelectFolders: true, canSelectFiles: false, canSelectMany: false, defaultUri: folder?.uri
+    });
+    const selected = picks?.[0]?.fsPath;
+    if (!selected || active?.id !== resolveActiveProfile(context.workspaceState)?.id) return;
+    const engine = setting === 'kbengine.engineRoot';
+    const candidates = engine ? [selected, path.join(selected, 'kbe'), path.resolve(selected, '../..')] : [selected];
+    const root = candidates.find(candidate => fs.existsSync(engine
+      ? path.join(candidate, 'bin', 'server', process.platform === 'win32' ? 'machine.exe' : 'machine')
+      : path.join(candidate, 'res', 'server', 'kbengine.xml')));
+    if (!root) {
+      void vscode.window.showWarningMessage(l10nText(engine
+        ? 'Select a KBEngine installation containing bin/server/machine.'
+        : 'Select an assets directory containing res/server/kbengine.xml.'));
+      return;
+    }
+    try {
+      const key = engine ? 'engineRoot' : 'assetsRoot';
+      if (active) {
+        await new ProjectProfileStore(context.workspaceState).saveRoots(active.id, { [key]: root });
+      } else {
+        const configuration = vscode.workspace.getConfiguration('kbengine', folder?.uri);
+        await configuration.update(key, root, vscode.ConfigurationTarget.Workspace);
+      }
+      startEntryController.refreshRunReadiness();
+    } catch {
+      void vscode.window.showErrorMessage(l10nText('Could not save the selected KBEngine directory.'));
+    }
+  });
+  context.subscriptions.push(fixRunPath, onDidChangeActiveProfile(() => startEntryController.refreshRunReadiness()));
   const retryDiscoveryCommand = vscode.commands.registerCommand(
     'kbengine.start.retryDiscovery',
     async () => {

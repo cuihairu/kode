@@ -38,6 +38,7 @@ import {
 import { ConfigVisualizerPanel } from '../configVisualizerPanel';
 import {
   findEntityDefinitionFile,
+  getDefinitionEntries,
 } from '../definitionWorkspace';
 import { activateExplorerRootDecorations } from './explorerRoots';
 import {
@@ -193,12 +194,25 @@ export function activateEntityExplorerViews(deps: EntityExplorerViewsDeps): void
 
   const openEntityCommand = vscode.commands.registerCommand(
     'kbengine.entity.open',
-    async (entityName: string) => {
-      if (!entityName) {
-        return;
+    async (entityName?: string) => {
+      let definitionPath: string | undefined | null;
+      if (entityName) {
+        definitionPath = findEntityDefinitionFile(entityName);
+      } else {
+        const folders = vscode.workspace.workspaceFolders ?? [];
+        const entries = folders.flatMap(folder => getDefinitionEntries(folder.uri.fsPath, 'entity')
+          .filter(entry => entry.exists)
+          .map(entry => ({ label: entry.name, description: folder.name, filePath: entry.filePath })));
+        if (entries.length === 0) {
+          void vscode.window.showInformationMessage(l10nText('No entity definitions found in this workspace.'));
+          return;
+        }
+        const picked = await vscode.window.showQuickPick(entries, {
+          placeHolder: l10nText('Pick an entity definition and open it')
+        });
+        if (!picked) return;
+        definitionPath = picked.filePath;
       }
-
-      const definitionPath = findEntityDefinitionFile(entityName);
       if (!definitionPath) {
         vscode.window.showWarningMessage(
           `打开实体定义失败: ${entityName}.def (未找到定义文件)`
@@ -565,7 +579,9 @@ export function activateFinalConfigViews(deps: FinalConfigViewsDeps): FinalConfi
   return {
     openFinalConfig,
     finalConfigProvider,
-    showFinalConfigGui: () => configVisualizer.show()
+    showFinalConfigGui: async () => {
+      if ((await ensureConfigResolved()).defaultsPath) await configVisualizer.show(true);
+    }
   };
 }
 

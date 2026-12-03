@@ -59,9 +59,9 @@ export class ConfigVisualizerPanel {
    */
   constructor(private readonly openTextView?: () => void) {}
 
-  async show(): Promise<void> {
+  async show(preserveFocus = false): Promise<void> {
     if (this.panel) {
-      this.panel.reveal();
+      this.panel.reveal(undefined, preserveFocus);
       await this.resolveAndSend(false);
       return;
     }
@@ -69,7 +69,7 @@ export class ConfigVisualizerPanel {
     this.panel = vscode.window.createWebviewPanel(
       'kbengine.configVisualizer',
       t.title,
-      vscode.ViewColumn.Two,
+      preserveFocus ? { viewColumn: vscode.ViewColumn.Two, preserveFocus: true } : vscode.ViewColumn.Two,
       { enableScripts: true, retainContextWhenHidden: true }
     );
     this.panel.onDidDispose(() => {

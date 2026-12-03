@@ -2,8 +2,13 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { ChildProcess } from 'child_process';
+import { networkInterfaces } from 'os';
+import { l10nText } from './nlsRuntime';
+import { ensureConfigResolved } from './serverConfigResolve';
+import { buildMysqlConnectionOptions } from './backend/databaseDrift';
+import { probeLoginappReady } from './backend/loginappReadiness';
 import { LogHub, RuntimeLogLevel } from './backend/logHub';
-import { ProcessManager, killProcessTree, spawnProcess } from './backend/processManager';
+import { ProcessManager, killProcessTree, processLaunchLogOrigin, spawnProcess } from './backend/processManager';
 import {
   listProcesses,
   matchComponentProcesses,
@@ -175,6 +180,7 @@ export interface RunningServer {
   status: ServerStatus;
   startTime: Date;
   logs: string[];
+  logOrigin?: string;
   /**
    * 启动解析快照(PRJ-012):本实例启动那一刻实际使用的引擎 bin 与配置根
    * 及当时活动 profile 的稳定 ID(无 profile 为 null)。启动时一次写定,
@@ -342,6 +348,7 @@ export interface FailedLaunchRecord {
   readonly exitCode: number | null | undefined;
   readonly signal: string | null | undefined;
   readonly at: Date;
+  readonly logOrigin?: string;
 }
 
 /**
@@ -478,13 +485,24 @@ export class KBEngineServerManager {
           pid: server.pid,
           exitCode: event.exitCode,
           signal: event.signal,
-          at: new Date()
+          at: new Date(),
+          logOrigin: server.logOrigin
         });
       }
-      if (event.state === 'running') {
-        vscode.window.showInformationMessage(`${server.component.displayName} 启动成功 (PID: ${server.pid})`);
+      if (event.state === 'error') {
+        const details = l10nText('Show logs');
+        void Promise.resolve(vscode.window.showWarningMessage(l10nText('{component} exited during operation (PID {pid}).', {
+          component: server.component.displayName, pid: server.pid
+        }), details)).then(action => {
+          if (action === details) void vscode.commands.executeCommand('kbengine.server.showLogs', server.component, server.logOrigin);
+        });
       }
-      if (event.state === 'exited' || event.state === 'error') this.runningServers.delete(event.id);
+      if (event.state === 'exited' || event.state === 'error') {
+        this.runningServers.delete(event.id);
+        if (server.component.required && this.verifiedLoginInstance?.scopeId === server.scopeId) {
+          this.verifiedLoginInstance = undefined;
+        }
+      }
       this._onDidChangeStatus.fire();
     }));
     this.logSubscriptions.push(this.logHub.onBatch(batch => {
@@ -532,6 +550,10 @@ export class KBEngineServerManager {
 
     const config = vscode.workspace.getConfiguration('kbengine');
     let binPath = config.get<string>('binPath', '');
+    const engineRoot = config.get<string>('engineRoot', '');
+    if (engineRoot) {
+      binPath = path.join(engineRoot, 'bin', 'server');
+    }
     if (!binPath) {
       // 未配置(设置值为空):落默认值字面量(CFG-01),走「探测 → 回退扫描」
       binPath = KBENGINE_BIN_PATH_DEFAULT;
@@ -853,7 +875,8 @@ export class KBEngineServerManager {
         process: managed.process,
         pid: managed.pid,
         status: ServerStatus.Starting,
-        startTime: new Date(),
+        startTime: new Date(managed.startedAt),
+        logOrigin: processLaunchLogOrigin(managed),
         logs: [],
         // 启动解析快照(PRJ-012):此刻的引擎/配置根与活动 profile,切换不回溯
         binPath,
@@ -953,6 +976,111 @@ export class KBEngineServerManager {
    * 就绪图,不再逐个盲目顺序启动——machine 启动失败/未就绪时,依赖它的
    * logger/dbmgr 等后续组件不再继续(失败沿组传染,旧序只记 false 仍继续)。
    */
+  private developmentLaunch?: Promise<void>;
+  private verifiedLoginInstance?: RunningServer;
+  private developmentLoginPendingScope?: string;
+
+  isDevelopmentLoginReady(): boolean {
+    const current = this.runningServers.get(buildServerKey('loginapp', DEFAULT_TARGET_ID, this.getInstanceScopeId()));
+    return current !== undefined && current === this.verifiedLoginInstance && current.status === ServerStatus.Running;
+  }
+
+  isDevelopmentLoginPending(): boolean {
+    return this.developmentLoginPendingScope === this.getInstanceScopeId();
+  }
+
+  startDevelopmentServer(): Promise<void> {
+    if (!this.developmentLaunch) {
+      this.developmentLaunch = this.launchLocalDevelopmentServer().catch(() => {
+        void vscode.window.showWarningMessage(l10nText('Could not start the development server. Check the engine configuration and startup logs.'));
+      }).finally(() => {
+        this.developmentLaunch = undefined;
+        this.developmentLoginPendingScope = undefined;
+        this._onDidChangeStatus.fire();
+      });
+    }
+    return this.developmentLaunch;
+  }
+
+  private async launchLocalDevelopmentServer(): Promise<void> {
+    if (vscode.workspace.isTrusted === false) {
+      void vscode.window.showWarningMessage(l10nText('Trust this workspace before starting the development server.'));
+      return;
+    }
+    const scope = this.getInstanceScopeId();
+    const config = await ensureConfigResolved({ binPath: this.getBinPath(), configRoot: this.getConfigPath() });
+    if (!config.defaultsPath || !config.customPath || !config.merged || !config.dbInterface) {
+      void vscode.window.showWarningMessage(l10nText('Configure the engine and the default database in res/server/kbengine.xml before starting.'));
+      return;
+    }
+    const database = buildMysqlConnectionOptions(config.dbInterface);
+    try {
+      if (config.dbInterface.encrypt) {
+        if (!await makeProbeOne(1500)(database.host, database.port)) throw new Error('Database port unavailable');
+      } else {
+        const mysql = await import('mysql2/promise');
+        const connection = await mysql.createConnection({ ...database, connectTimeout: 1500 });
+        connection.destroy();
+      }
+    } catch {
+      const open = l10nText('Open engine configuration');
+      const action = await vscode.window.showWarningMessage(l10nText('Database preflight failed for {host}:{port}. Check the service and the database settings.', {
+        host: database.host, port: database.port
+      }), open);
+      if (action === open) await vscode.window.showTextDocument(vscode.Uri.file(config.customPath));
+      return;
+    }
+    const node = config.merged.children.find(child => child.name === 'root') ?? config.merged;
+    const dbmgr = node.children.find(child => child.name === 'dbmgr');
+    const interfaces = dbmgr?.children.find(child => child.name === 'InterfacesServiceAddr');
+    const requireInterfaces = interfaces?.children.find(child => child.name === 'enable')?.text.trim() !== 'false';
+    const components = SERVER_COMPONENTS.filter(component => component.name !== 'bots' &&
+      (component.name !== 'interfaces' || requireInterfaces));
+    const missing = components.find(component => !fs.existsSync(this.getExecutablePath(component)));
+    if (missing) {
+      void vscode.window.showWarningMessage(l10nText('Engine executable missing: {component}', { component: missing.executable }));
+      return;
+    }
+    const login = node.children.find(child => child.name === 'loginapp');
+    const port = Number(login?.children.find(child => child.name === 'externalTcpPorts_min')?.text);
+    const nic = login?.children.find(child => child.name === 'externalInterface')?.text.trim();
+    const addresses = networkInterfaces();
+    const ipv4 = Object.values(addresses).flat().filter(address => address?.family === 'IPv4');
+    const host = (nic && (addresses[nic]?.find(address => address.family === 'IPv4')?.address ??
+      ipv4.find(address => address?.address === nic)?.address)) || '127.0.0.1';
+    if (scope !== this.getInstanceScopeId()) return;
+    const key = buildServerKey('loginapp', DEFAULT_TARGET_ID, scope);
+    const canProbe = Number.isInteger(port) && port > 0 && port <= 65535;
+    if (canProbe && !this.runningServers.get(key) && await makeProbeOne(600)(host, port)) {
+      void vscode.window.showWarningMessage(l10nText('Login port {port} is already in use. Stop or adopt the existing server before starting.', { port }));
+      return;
+    }
+    if (scope !== this.getInstanceScopeId()) return;
+    this.developmentLoginPendingScope = scope;
+    this._onDidChangeStatus.fire();
+    const report = await this.startTargetGroup(components.map(component => ({
+      component: component.name,
+      ...(component.name === 'dbmgr' && requireInterfaces ? { dependsOn: ['machine', 'interfaces'] } : {})
+    })));
+    const instance = this.runningServers.get(key);
+    if (!instance || report.outcomes.some(target => target.outcome !== 'started' && target.outcome !== 'already-running' && target.outcome !== 'probe-ready')) {
+      void vscode.window.showWarningMessage(l10nText('Development server startup failed. Check the failed targets in the Servers view.'));
+      return;
+    }
+    const deadline = Date.now() + READINESS_WAIT_TIMEOUT_MS;
+    while (canProbe && scope === this.getInstanceScopeId() && this.runningServers.get(key) === instance && Date.now() < deadline) {
+      if (instance.status === ServerStatus.Running && await probeLoginappReady(host, port) &&
+          this.runningServers.get(key) === instance && instance.status === ServerStatus.Running) {
+        this.verifiedLoginInstance = instance;
+        this._onDidChangeStatus.fire();
+        void vscode.window.showInformationMessage(l10nText('Development server accepts logins at {host}:{port}.', { host, port }));
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    void vscode.window.showWarningMessage(l10nText('Development server login readiness could not be verified. Check LoginApp and its startup logs.'));
+  }
+
   async startAutoComponents(): Promise<TargetGroupReport> {
     const config = vscode.workspace.getConfiguration('kbengine');
     const autoStart: string[] = config.get('autoStart', ['machine', 'logger', 'dbmgr']);
@@ -1052,9 +1180,10 @@ export class KBEngineServerManager {
   /**
    * 就绪视图:把登记表压成依赖就绪判定所需的最小面(RUN-005/006)
    */
-  private dependencyReadyView(): Map<string, DependencyReadyState> {
+  private dependencyReadyView(scopeId: string): Map<string, DependencyReadyState> {
     const view = new Map<string, DependencyReadyState>();
     this.runningServers.forEach((server, key) => {
+      if (server.scopeId !== scopeId) return;
       view.set(key, { status: server.status, readinessGivenUp: server.readinessGivenUp });
     });
     return view;
@@ -1068,6 +1197,7 @@ export class KBEngineServerManager {
    * 组外依赖若始终未就绪,等到 timeoutMs 上限(缺省 60s,null 关闭)。
    */
   private async waitForTargetDependencies(
+    scopeId: string,
     deps: readonly string[],
     failedKeys: ReadonlySet<string>,
     options: { intervalMs?: number; timeoutMs?: number | null }
@@ -1082,16 +1212,14 @@ export class KBEngineServerManager {
     const seenPresent = new Set<string>();
     // 轮询起点先登记一遍当前在册依赖:组外早已 Running 的依赖不在"曾在册
     // 又消失"的失败观测范围内,直接按就绪判定处理
-    // (IDE-UX-007: a scoped `dep::scope` key also counts as present — any
-    // project's same-named instance is valid registered-deps evidence)
-    const initial = this.dependencyReadyView();
+    const initial = this.dependencyReadyView(scopeId);
     for (const dep of deps) {
       if (initial.get(dep) || (dep.indexOf('#') < 0 && [...initial.keys()].some(key => keyMatchesBase(key, dep) || key.startsWith(`${dep}#`)))) {
         seenPresent.add(dep);
       }
     }
     for (;;) {
-      const view = this.dependencyReadyView();
+      const view = this.dependencyReadyView(scopeId);
       for (const dep of deps) {
         if (failedKeys.has(dep)) {
           return { ok: false, reason: 'dependency-failed', dependency: dep };
@@ -1169,6 +1297,7 @@ export class KBEngineServerManager {
       return { cycle: order.cycle, outcomes: [] };
     }
 
+    const scopeId = this.getInstanceScopeId();
     const byKey = new Map(resolved.map(target => [target.key, target]));
     const failedKeys = new Set<string>();
     const outcomes: TargetOutcome[] = [];
@@ -1180,7 +1309,11 @@ export class KBEngineServerManager {
       // re-probes instead of falling back to a meaningless already-running.
       // IDE-UX-007: the check is scope-exact — a same-named instance from a
       // different project (different key) never answers for this target.
-      const scopedKey = buildServerKey(target.componentName, target.targetId, this.getInstanceScopeId());
+      if (scopeId !== this.getInstanceScopeId()) {
+        outcomes.push({ key, component: target.componentName, targetId: target.targetId, outcome: 'spawn-failed' });
+        break;
+      }
+      const scopedKey = buildServerKey(target.componentName, target.targetId, scopeId);
       if (this.runningServers.has(scopedKey)) {
         const entry = this.runningServers.get(scopedKey);
         if (entry && entry.status === ServerStatus.Starting && entry.readinessGivenUp === 'timeout') {
@@ -1192,7 +1325,7 @@ export class KBEngineServerManager {
         outcomes.push({ key: scopedKey, component: target.componentName, targetId: target.targetId, outcome: 'already-running' });
         continue;
       }
-      const wait = await this.waitForTargetDependencies(target.dependsOn, failedKeys, {
+      const wait = await this.waitForTargetDependencies(scopeId, target.dependsOn, failedKeys, {
         timeoutMs: resolveDependencyWaitDeadline(options?.dependencyTimeoutMs)
       });
       if (!wait.ok) {
@@ -1203,7 +1336,7 @@ export class KBEngineServerManager {
         });
         continue;
       }
-      const started = await this.startComponent(target.component, {
+      const started = scopeId === this.getInstanceScopeId() && await this.startComponent(target.component, {
         targetId: target.targetId,
         readinessTimeoutMs: options?.readinessTimeoutMs,
         readinessProbe: target.readinessProbe

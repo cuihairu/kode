@@ -363,6 +363,15 @@ export async function syncPythonExtraPaths(
     );
     const managedKey = `${PYTHON_EXTRA_PATHS_MANAGED_KEY}:${workspaceRoot}`;
     const scoped = vscode.workspace.getConfiguration('python', folder);
+    const updatePythonSetting = async (key: string, value: unknown): Promise<boolean> => {
+      try {
+        await scoped.update(key, value, vscode.ConfigurationTarget.WorkspaceFolder);
+        return true;
+      } catch (error) {
+        if (String(error).includes(`python.${key} is not a registered configuration`)) return false;
+        throw error;
+      }
+    };
     // 配置值形态不由本扩展控制:不是数组按没有现值处理,不炸
     const raw = scoped.get<unknown>('analysis.extraPaths', []);
     const currentPaths = Array.isArray(raw) ? raw : [];
@@ -398,13 +407,7 @@ export async function syncPythonExtraPaths(
         pythonScriptRootCandidates(workspaceRoot, deps, configuredAssetsRoot).length === 0) {
       continue;
     }
-    if (plan.changed) {
-      // 经带资源域的 update 写该文件夹自己的 .vscode/settings.json(JSONC 注释宿主保全)
-      await scoped.update(
-        'analysis.extraPaths',
-        plan.nextPaths,
-        vscode.ConfigurationTarget.WorkspaceFolder
-      );
+    if (plan.changed && await updatePythonSetting('analysis.extraPaths', plan.nextPaths)) {
       // 极简装配上下文没有 workspaceState:写入照做,只是不记忆(下次按首次处理)
       await context.workspaceState?.update(managedKey, plan.managedPaths);
       written.push(folder.name);
@@ -424,14 +427,8 @@ export async function syncPythonExtraPaths(
         currentStubPath === storedStubPath ||
         currentStubPath === stubPathValue;
       if (owned) {
-        if (currentStubPath !== stubPathValue) {
-          await scoped.update(
-            'analysis.stubPath',
-            stubPathValue,
-            vscode.ConfigurationTarget.WorkspaceFolder
-          );
-        }
-        if (storedStubPath !== stubPathValue) {
+        const applied = currentStubPath === stubPathValue || await updatePythonSetting('analysis.stubPath', stubPathValue);
+        if (applied && storedStubPath !== stubPathValue) {
           await context.workspaceState?.update(stubPathKey, stubPathValue);
         }
       } else {
@@ -450,11 +447,7 @@ export async function syncPythonExtraPaths(
           ? (rawOverrides as Record<string, unknown>)
           : {};
       if (overrides['reportMissingModuleSource'] === undefined) {
-        await scoped.update(
-          'analysis.diagnosticSeverityOverrides',
-          { ...overrides, reportMissingModuleSource: 'none' },
-          vscode.ConfigurationTarget.WorkspaceFolder
-        );
+        await updatePythonSetting('analysis.diagnosticSeverityOverrides', { ...overrides, reportMissingModuleSource: 'none' });
       }
     }
     if (processMode) {

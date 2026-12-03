@@ -34,6 +34,7 @@ export interface LogEntry {
   type: LogType;
   message: string;
   sourceLocation?: string;
+  origin?: string;
   raw: string;
 }
 

@@ -525,4 +525,19 @@ describe('LogViewerWebView 发送积压上限(IDE-RES-006)', () => {
     hub.dispose();
     webview.dispose();
   });
+
+  it('opens a failed launch at its first error, excluding another launch of the same component', () => {
+    const hub = new LogHub();
+    const viewer = makeWebView();
+    viewer.subscribeLogHub(hub);
+    hub.stdout({ source: 'stdout', component: 'dbmgr', origin: 'old-launch', text: 'old failure' });
+    hub.stdout({ source: 'stdout', component: 'dbmgr', origin: 'current-launch', text: 'dbmgr-1: [ERROR]: database unavailable' });
+    hub.flush();
+    viewer.show('dbmgr', 'current-launch');
+    const html = currentPanel().webview.html;
+    expect(html).toContain('id="first-launch-error" class="log-entry level-error"');
+    expect(html).toContain('database unavailable');
+    expect(html).not.toContain('old failure');
+    hub.dispose();
+  });
 });

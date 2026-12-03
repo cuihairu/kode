@@ -132,7 +132,14 @@ export class LogHub implements LogHubLike {
     this.events.setMaxListeners(options.maxListeners ?? 64);
   }
 
-  stdout(input: LogInput): void { this.ingest(input, RuntimeLogLevel.INFO); }
+  stdout(input: LogInput): void {
+    const markers = [...input.text.matchAll(/^\s*(?:[\w.-]+(?:\(\d+\))?:\s*)?\[(CRITICAL|ERROR|S_ERROR|SCRIPT ERROR|WARN|WARNING)\]/gim)];
+    const levels = markers.map(marker => marker[1].toUpperCase());
+    const level = levels.includes('CRITICAL') ? RuntimeLogLevel.CRITICAL
+      : levels.some(name => name.includes('ERROR')) ? RuntimeLogLevel.ERROR
+        : levels.length > 0 ? RuntimeLogLevel.WARNING : RuntimeLogLevel.INFO;
+    this.ingest(input, level);
+  }
   stderr(input: LogInput): void { this.ingest(input, RuntimeLogLevel.ERROR); }
   info(input: LogInput): void { this.ingest(input, RuntimeLogLevel.INFO); }
   warning(input: LogInput): void { this.ingest(input, RuntimeLogLevel.WARNING); }

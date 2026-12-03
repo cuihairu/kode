@@ -46,13 +46,13 @@ export function wireLogging(
 ): LoggingWiring {
   const showLogsCommand = vscode.commands.registerCommand(
     'kbengine.server.showLogs',
-    (target) => {
+    (target, logOrigin?: string) => {
       const component = resolveServerComponent(target);
       if (!component) {
         return;
       }
 
-      logViewer.show();
+      logViewer.show(component.name, logOrigin);
     }
   );
   context.subscriptions.push(showLogsCommand);

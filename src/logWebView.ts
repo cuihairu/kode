@@ -44,6 +44,7 @@ export class LogViewerWebView {
   private pendingWebviewBatch: { events: readonly LogEvent[]; dropped: number; capacity: number } | null = null;
   private webviewPosting = false;
   private webviewDropped = 0;
+  private launchOrigin?: string;
   private filter: LogFilter = {
     levels: [],
     components: [],
@@ -127,7 +128,8 @@ export class LogViewerWebView {
       const displayEvents = batch.events.filter(event => this.matchesFilter({
         level: event.level as unknown as LogLevel,
         component: event.component,
-        message: event.text
+        message: event.text,
+        origin: event.origin
       }));
       if (displayEvents.length === 0) return;
       this.enqueueWebviewBatch(displayEvents, batch.dropped, batch.capacity);
@@ -177,8 +179,14 @@ export class LogViewerWebView {
   /**
    * 显示日志查看器
    */
-  show(): void {
+  show(component?: string, launchOrigin?: string): void {
+    const refreshFilter = component !== undefined || this.launchOrigin !== undefined;
+    this.launchOrigin = launchOrigin;
+    if (refreshFilter) {
+      this.filter = { levels: [], components: component ? [component] : [], keyword: '', useRegex: false };
+    }
     if (this.panel) {
+      if (refreshFilter) this.updateWebView();
       this.panel.reveal();
       return;
     }
@@ -244,7 +252,8 @@ export class LogViewerWebView {
    * 单条是否命中当前过滤(KR-AUD-44:整页渲染与两条增量追加路径共用同一
    * 口径——此前只有整页渲染过滤,增量批追加无视过滤,过滤激活时新条目照登)。
    */
-  private matchesFilter(log: { level: LogLevel; component: string; message: string }): boolean {
+  private matchesFilter(log: { level: LogLevel; component: string; message: string; origin?: string }): boolean {
+    if (this.launchOrigin && log.origin !== this.launchOrigin) return false;
     // 按级别过滤
     if (this.filter.levels.length > 0 && !this.filter.levels.includes(log.level)) {
       return false;
@@ -301,6 +310,7 @@ export class LogViewerWebView {
         this.exportLogs();
         break;
       case 'filter':
+        if (message.filter.components[0] !== this.filter.components[0]) this.launchOrigin = undefined;
         this.filter = message.filter;
         this.updateWebView();
         break;
@@ -395,9 +405,10 @@ export class LogViewerWebView {
    * 生成 HTML
    */
   private getHtml(logs: LogEntry[]): string {
+    const firstError = this.launchOrigin ? logs.findIndex(log => log.level >= LogLevel.ERROR) : -1;
     const nonce = randomNonce();
     const t = strings(resolvePanelLocale()).logs;
-    const logsHtml = logs.map(log => this.formatLogEntry(log)).join('\n');
+    const logsHtml = logs.map((log, index) => this.formatLogEntry(log, index === firstError)).join('\n');
     const statusSummary = this.escapeHtml(this.collector.getStatusSummary());
 
     return `<!DOCTYPE html>
@@ -544,7 +555,7 @@ export class LogViewerWebView {
       ${LOG_COMPONENT_GROUPS.map(group => {
         const label = group.domain === 'core' ? t.groupCore : group.domain === 'manager' ? t.groupManager : t.groupGame;
         return `      <optgroup label="${label}">${group.components
-          .map(component => `<option value="${component}">${component}</option>`)
+          .map(component => `<option value="${component}"${this.filter.components.includes(component) ? ' selected' : ''}>${component}</option>`)
           .join('')}</optgroup>`;
       }).join('\n')}
     </select>
@@ -578,7 +589,7 @@ export class LogViewerWebView {
     document.getElementById('levelFilter').addEventListener('change', (e) => {
       const filter = {
         levels: e.target.value ? [parseInt(e.target.value)] : [],
-        components: [],
+        components: document.getElementById('componentFilter').value ? [document.getElementById('componentFilter').value] : [],
         keyword: '',
         useRegex: false
       };
@@ -665,7 +676,7 @@ export class LogViewerWebView {
       }
     });
 
-    // 自动滚动到底部
+    document.getElementById('first-launch-error')?.scrollIntoView({ block: 'center' });
   </script>
 </body>
 </html>`;
@@ -674,7 +685,7 @@ export class LogViewerWebView {
   /**
    * 格式化日志条目为 HTML
    */
-  private formatLogEntry(log: LogEntry): string {
+  private formatLogEntry(log: LogEntry, focus = false): string {
     const levelClass = `level-${LogLevel[log.level].toLowerCase()}`;
     const levelIcon = LogParser.getLevelIcon(log.level);
     const timestamp = log.timestamp.toLocaleTimeString('zh-CN');
@@ -693,7 +704,7 @@ export class LogViewerWebView {
 
     const componentColor = componentColors[log.component] || '#757575';
 
-    return `<div class="log-entry ${levelClass}" title="${this.escapeHtml(log.raw)}">
+    return `<div ${focus ? 'id="first-launch-error" ' : ''}class="log-entry ${levelClass}" title="${this.escapeHtml(log.raw)}">
       <span class="log-timestamp">${timestamp}</span>
       <span class="log-component" style="background-color: ${componentColor}; color: white;">
         ${levelIcon} ${this.escapeHtml(log.component.toUpperCase())}
@@ -758,7 +769,8 @@ function toLegacyEntry(value: LogEvent | LogEntry): LogEntry {
     level: event.level as unknown as LogLevel,
     type: 0,
     message: event.text,
-    raw: event.text
+    raw: event.text,
+    origin: event.origin
   };
 }
 

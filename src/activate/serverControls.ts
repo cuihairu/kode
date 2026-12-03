@@ -885,6 +885,7 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
   const startServerCommand = vscode.commands.registerCommand(
     'kbengine.server.start',
     (target) => {
+      if (target?.development === true) return serverManager.startDevelopmentServer();
       const component = resolveServerComponent(target);
       // 2026-10-10 fix(CI 38027480815):必须返回 Promise,否则 executeCommand 立刻
       // 返回、在途启动的报错渗进后续测试(beforeEach 已清,旧 async 仍会吐错)。
@@ -1462,6 +1463,11 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
 
     if (runningCount > 0) {
       statusBarItem.text = `$(server) KBEngine: ${runningCount}/${totalCount} Running`;
+      if (manager.isDevelopmentLoginPending()) {
+        statusBarItem.text += ` · ${l10nText('Checking login readiness')}`;
+      } else if (manager.isDevelopmentLoginReady()) {
+        statusBarItem.text += ` · ${l10nText('Login ready')}`;
+      }
       statusBarItem.show();
     } else {
       statusBarItem.hide();

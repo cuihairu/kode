@@ -80,7 +80,8 @@ describe('最终配置默认开启(批112 默认开启令)', () => {
         binPath: '${workspaceFolder}/kbe/bin/server',
         // 默认 gui(2026-11-12 用户令)后激活尾令开可视化面板,本例验文本视图
         // 自动打开路径,显式钉 text;默认视图本身在 extension.test.ts 验。
-        finalConfigView: 'text'
+        finalConfigView: 'text',
+        showFinalConfigOnOpen: true
       });
       const context = makeContext();
       activate(context);
@@ -197,7 +198,8 @@ describe('最终配置默认开启(批112 默认开启令)', () => {
       configurationOverrides.set('kbengine', {
         binPath: '${workspaceFolder}/kbe/bin/server',
         // 默认 gui 后激活尾令开可视化面板;本例验文本视图(自动+手动聚焦)路径
-        finalConfigView: 'text'
+        finalConfigView: 'text',
+        showFinalConfigOnOpen: true
       });
       const context = makeContext();
       activate(context);

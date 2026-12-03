@@ -2957,7 +2957,7 @@
           },
           "kbengine.showFinalConfigOnOpen": {
             "type": "boolean",
-            "default": true,
+            "default": false,
             "markdownDescription": "%kbengine.config.showFinalConfigOnOpen.description%"
           },
           "kbengine.webviewLocale": {

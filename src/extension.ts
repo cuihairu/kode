@@ -1536,13 +1536,8 @@ export function activate(context: vscode.ExtensionContext) {
   });
   markActivateStage('l5-tools');
 
-  // 默认开启令:激活即出最终配置视图(后台标签,不抢焦点);定位不到
-  // defaults(未配 binPath 或引擎目录不在)静默跳过,不弹错。
-  // 2026-11-12 用户令:默认视图=图形界面(可视化面板);finalConfigView=text
-  // 回到文本合成视图(auto 路径,保留有界重试语义)。
-  if (
-    vscode.workspace.getConfiguration('kbengine').get<boolean>('showFinalConfigOnOpen', true)
-  ) {
+  // Automatic config display is opt-in and requires resolvable engine defaults.
+  if (vscode.workspace.getConfiguration('kbengine').get<boolean>('showFinalConfigOnOpen', false)) {
     if (finalConfigViewPreference() === 'text') {
       void openFinalConfig(true);
     } else {

@@ -232,30 +232,26 @@ export class ProcessManager {
       pid: child.pid ?? 0,
       startedAt: Date.now()
     };
+    const origin = processLaunchLogOrigin(managed);
     this.processes.set(request.id, managed);
     this.emitState({ id: request.id, component, state: 'starting' });
-    this.logHub?.info({ source: 'process', component, text: `PID ${managed.pid}` });
+    this.logHub?.info({ source: 'process', component, origin, text: `PID ${managed.pid}` });
 
     child.stdout?.setEncoding?.('utf8');
     child.stderr?.setEncoding?.('utf8');
     child.stdout?.on('data', chunk => this.logHub?.stdout({
-      source: 'stdout', component, text: normalizeText(String(chunk))
+      source: 'stdout', component, origin, text: normalizeText(String(chunk))
     }));
     child.stderr?.on('data', chunk => this.logHub?.stderr({
-      source: 'stderr', component, text: normalizeText(String(chunk))
+      source: 'stderr', component, origin, text: normalizeText(String(chunk))
     }));
     child.on('error', error => {
-      this.logHub?.error({ source: 'process', component, text: `进程错误: ${error.message}` });
+      this.logHub?.error({ source: 'process', component, origin, text: `进程错误: ${error.message}` });
       this.emitState({ id: request.id, component, state: 'error', error });
       this.processes.delete(request.id);
       this.logHub?.flush?.();
     });
     child.on('exit', (exitCode, signal) => {
-      this.logHub?.info({
-        source: 'process',
-        component,
-        text: `进程退出: code=${exitCode}, signal=${signal}`
-      });
       // The terminal semantics are judged from the manager's own ledger: when stop()/dispose() kills the
       // tree via the group-signal main path it never goes through child.kill, so child.killed is
       // still false -- trusting it alone would misreport a process we deliberately stopped as an
@@ -263,10 +259,13 @@ export class ProcessManager {
       // stopping entry on the ledger = a deliberate stop, and a signal-terminated outcome also
       // counts as exited; only a process that dies of its own signal is an error.
       const stopping = this.states.get(request.id) === 'stopping';
+      const exited = exitCode === 0 || stopping || child.killed;
+      const logExit = exited ? this.logHub?.info.bind(this.logHub) : this.logHub?.error.bind(this.logHub);
+      logExit?.({ source: 'process', component, origin, text: `进程退出: code=${exitCode}, signal=${signal}` });
       this.emitState({
         id: request.id,
         component,
-        state: exitCode === 0 || stopping || child.killed ? 'exited' : 'error',
+        state: exited ? 'exited' : 'error',
         exitCode,
         signal
       });
@@ -279,7 +278,7 @@ export class ProcessManager {
       this.scheduleReadinessProbe(request, component, child);
     } else {
       const readinessTimer = setTimeout(() => {
-        if (this.processes.get(request.id)?.process === child && !child.killed) {
+        if (this.processes.get(request.id)?.process === child && !child.killed && this.states.get(request.id) !== 'stopping') {
           this.states.set(request.id, 'running');
           this.emitState({ id: request.id, component, state: 'running' });
         }
@@ -512,4 +511,8 @@ export class ProcessManager {
     }
     this.stateEvents.emit('state', event);
   }
+}
+
+export function processLaunchLogOrigin(process: Pick<ManagedProcess, 'id' | 'pid' | 'startedAt'>): string {
+  return `launch:${process.id}:${process.pid}:${process.startedAt}`;
 }

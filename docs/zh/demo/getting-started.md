@@ -15,6 +15,10 @@
   `PY_SSIZE_T_CLEAN` + 登录兜底修复的旧二进制过不了登录面,报
   code 19)。
 
+## 在 Kode 中启动开发服
+
+在 VS Code 中打开 Demo 资产目录。在 **KBEngine Explorer → Get Started** 中选择引擎安装目录，再配置 `res/server/kbengine.xml` 的 MySQL 地址和凭据，并准备好对应数据库。「启动开发服」会检查配置和数据库连接并按依赖启动组件。状态栏显示「可登录」后，可以用下面的 Godot 命令验证登录并进入场景。
+
 ## 启动集群
 
 ```sh
