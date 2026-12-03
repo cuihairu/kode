@@ -87,6 +87,11 @@ async function main(): Promise<void> {
   const lintFixMode = process.argv.includes('--lintfix');
   const delFileMode = process.argv.includes('--delfile');
   const renameMode = process.argv.includes('--rename');
+  // IDE-CHANGE-001 def F2 rename preview acceptance (defRenamePreview.test.ts):
+  // two entities, the descendant redeclares the same-name Cell RPC the base
+  // entity also declares. The suite drives the real production provider in
+  // the real host and never applies the edit (cancel face = original bytes).
+  const defRenameMode = process.argv.includes('--defrename');
   // 面板打开冒烟(热更/运行时查询等):默认工作区即可,不装配 demo/field 夹具
   const panelOpenMode = process.argv.includes('--panelopen');
   if (panelOpenMode) {
@@ -785,6 +790,82 @@ async function main(): Promise<void> {
     }, null, 2));
     process.env.KODE_ELECTRON_SUITE = 'rename';
     process.env.KODE_RENAME_ROOT = temporaryRoot;
+    process.on('exit', () => fs.rmSync(temporaryRoot, { recursive: true, force: true }));
+  } else if (defRenameMode) {
+    // IDE-CHANGE-001 def F2 rename preview acceptance: Hero (Parent=HeroBase)
+    // redeclares the same-name Cell RPC onCast that HeroBase also declares
+    // (different arg type). Renaming from the Hero side must list the
+    // Hero.def declaration edit and the Hero-owned python receiver call, and
+    // must NOT list any HeroBase file (same-name base RPC exclusion face).
+    // The suite never applies the edit, so the cancel face is structural:
+    // every fixture file keeps its original bytes on disk.
+    const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-kbengine-defrename-'));
+    workspacePath = temporaryRoot;
+    fs.mkdirSync(path.join(temporaryRoot, 'scripts', 'entity_defs'), { recursive: true });
+    fs.mkdirSync(path.join(temporaryRoot, 'scripts', 'base'), { recursive: true });
+    fs.mkdirSync(path.join(temporaryRoot, 'scripts', 'cell'), { recursive: true });
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'entities.xml'), [
+      '<root>',
+      '\t<Hero hasBase="true" hasCell="true"></Hero>',
+      '\t<HeroBase hasBase="true" hasCell="true"></HeroBase>',
+      '</root>'
+    ].join('\n'));
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'entity_defs', 'Hero.def'), [
+      '<root>',
+      '    <Parent>HeroBase</Parent>',
+      '    <CellMethods>',
+      '        <onCast>',
+      '            <Arg>UINT8</Arg>',
+      '        </onCast>',
+      '    </CellMethods>',
+      '</root>'
+    ].join('\n'));
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'entity_defs', 'HeroBase.def'), [
+      '<root>',
+      '    <CellMethods>',
+      '        <onCast>',
+      '            <Arg>UINT16</Arg>',
+      '        </onCast>',
+      '    </CellMethods>',
+      '</root>'
+    ].join('\n'));
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'base', 'Hero.py'), [
+      '# defrename fixture: Hero base-side caller of the cell RPC (receiver call).',
+      'class Hero:',
+      '',
+      '    def tick(self):',
+      '        self.cell.onCast(1)'
+    ].join('\n'));
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'cell', 'Hero.py'), [
+      '# defrename fixture: Hero cell-side implementation of the cell RPC.',
+      'class Hero:',
+      '',
+      '    def onCast(self, level):',
+      '        return None'
+    ].join('\n'));
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'base', 'HeroBase.py'), [
+      '# defrename fixture: HeroBase same-name caller (ownership negative face).',
+      'class HeroBase:',
+      '',
+      '    def tick(self):',
+      '        self.cell.onCast(2)'
+    ].join('\n'));
+    fs.writeFileSync(path.join(temporaryRoot, 'scripts', 'cell', 'HeroBase.py'), [
+      '# defrename fixture: HeroBase cell-side implementation (same name, UINT16).',
+      'class HeroBase:',
+      '',
+      '    def onCast(self, level):',
+      '        return None'
+    ].join('\n'));
+    fs.mkdirSync(path.join(temporaryRoot, '.vscode'), { recursive: true });
+    fs.writeFileSync(path.join(temporaryRoot, '.vscode/settings.json'), JSON.stringify({
+      'kbengine.assetsRoot': '.',
+      'kbengine.showFinalConfigOnOpen': false,
+      'kbengine.python.stubExport': false,
+      'kbengine.python.extraPathsSync': false
+    }, null, 2));
+    process.env.KODE_ELECTRON_SUITE = 'defrename';
+    process.env.KODE_DEFRENAME_ROOT = temporaryRoot;
     process.on('exit', () => fs.rmSync(temporaryRoot, { recursive: true, force: true }));
   } else if (dirtyMode) {
     // IDE-ACC-013 未保存编辑与放弃编辑的导航验收:DirtyEntity 单段——
