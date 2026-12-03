@@ -342,7 +342,7 @@
 22 src/projectWizard.ts
 44 src/protocolSchemaSync.ts
 35 src/protocolTooling.ts
-89 src/pythonExtraPaths.ts
+85 src/pythonExtraPaths.ts
 90 src/pythonStubExport.ts
 38 src/pythonTestDiscovery.ts
 63 src/pythonTestRunner.ts

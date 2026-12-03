@@ -102,7 +102,7 @@ export interface PythonExtraPathsPlanInput {
   deps: PythonScriptRootDeps;
   /** 磁盘存在性由调用方先判定的额外管理段(G2 存根目录),排在发现根之后 */
   extraManaged?: readonly string[];
-  /** kbengine.assetsRoot 现值(trim 过):发现候选与 infer 同口径(K-ASSETSROOT-INFER-001) */
+  /** Current kbengine.assetsRoot value (trimmed): keeps discovery and infer on the same footing (K-ASSETSROOT-INFER-001) */
   assetsRoot?: string;
 }
 
@@ -146,12 +146,14 @@ function uniquePaths(paths: readonly string[]): string[] {
 }
 
 /**
- * 该工作区的 scripts 根候选清单(未过存在性过滤):三条工作区前缀(与
- * entityMapping.getPythonScriptRoots 同口径)+ 一级 `*_assets` 目录(批129
- * 资产根约定,`<repo>/<xxx>_assets/scripts` 布局)+ `kbengine.assetsRoot`
- * 显式配置的 `<assetsRoot>/scripts`(K-ASSETSROOT-INFER-001:自定义资产根
- * 布局四条约定候选全落空时,配置是唯一真相;caller 需要把「试过哪些」如实
- * 说给用户时用本函数,发现面永远走 pythonScriptRootCandidates)。
+ * Scripts-root candidate list for this workspace, unfiltered by existence:
+ * three workspace prefixes (same footing as entityMapping.getPythonScriptRoots)
+ * plus first-level `*_assets` dirs (batch-129 asset-root convention,
+ * `<repo>/<xxx>_assets/scripts` layout) plus `<assetsRoot>/scripts` from the
+ * explicit `kbengine.assetsRoot` setting (K-ASSETSROOT-INFER-001: when all
+ * four convention candidates miss on a custom asset-root layout, the setting
+ * is the only source of truth; callers that must report "what was tried" use
+ * this function, discovery always goes through pythonScriptRootCandidates).
  */
 export function pythonScriptRootCandidateTries(
   workspaceRoot: string,
@@ -174,8 +176,10 @@ export function pythonScriptRootCandidateTries(
 }
 
 /**
- * 该工作区的 scripts 根候选:清单见 pythonScriptRootCandidateTries。只收
- * 磁盘上真实存在的,写不存在的路径只会让 Pylance 报「目录不存在」。
+ * Scripts-root candidates for this workspace: list see
+ * pythonScriptRootCandidateTries. Only keeps roots that really exist on disk;
+ * writing nonexistent paths just makes Pylance report "directory does not
+ * exist".
  */
 export function pythonScriptRootCandidates(
   workspaceRoot: string,
@@ -329,8 +333,9 @@ export async function syncPythonExtraPaths(
     }
   }
   const written: string[] = [];
-  // K-ASSETSROOT-INFER-001:显式资产根(kbengine.assetsRoot)并入候选,与
-  // infer 管道同口径(scanRoots.ts 同键同读法);读一次,全工作区共用。
+  // K-ASSETSROOT-INFER-001: fold the explicit asset root (kbengine.assetsRoot)
+  // into the candidates, same footing as the infer pipeline (scanRoots.ts, same
+  // key and same read); read once, shared by the whole workspace.
   const configuredAssetsRoot =
     (vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '') ?? '').trim();
   // IDE-PRJ-006:跨角色同名模块播报(非静默模式);隔离闸在 plan 内,
