@@ -3,6 +3,7 @@
 // 的端到端装配 describe 共用;本文件置于 tests/ 下(非 tests/helpers/),
 // 使 makeContext 的 path.resolve(__dirname,'..') 解析到仓库根(extensionPath
 // 指向真实 package.json),不因移入子目录而偏移。
+import * as fs from 'fs';
 import * as path from 'path';
 import { RelativePattern, Uri, type ExtensionContext } from './fake-vscode/core';
 import { tests as testsRegistry } from './fake-vscode/core';
@@ -56,6 +57,39 @@ export const makeContext = (): ExtensionContext => ({
 export const disposeAll = (context: ExtensionContext): void => {
   for (const disposable of context.subscriptions) {
     disposable.dispose();
+  }
+};
+
+/**
+ * Best-effort recursive removal of a throwaway workspace tmpdir.
+ *
+ * activate() fires fire-and-forget activation chains that disposeAll() cannot
+ * cancel: the python stub export writes <workspace>/.kbengine/stubs/** and the
+ * infer pipeline spawns pyrefly children, all of which address the workspace
+ * root directly. Under CI load such a child can still be creating entries
+ * inside root while the synchronous rm walks the tree, so the final rmdir(root)
+ * fails with ENOTEMPTY (errno 39) -- fs.rmSync force:true only covers ENOENT
+ * and EEXIST, not this (CI run 47005476519, extension.hotreload.test.ts, one
+ * victim per load window). Retry briefly and then give up silently: a leaked
+ * tmpdir on a runner is harmless, a red suite is not.
+ */
+export const removeDirBestEffort = async (
+  root: string,
+  timeoutMs = 3000,
+  /** Injectable rm face: deterministic tests pin the retry ladder without real fs races */
+  rmImpl: typeof fs.rmSync = fs.rmSync.bind(fs)
+): Promise<void> => {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      rmImpl(root, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code !== 'ENOTEMPTY' && code !== 'EBUSY' && code !== 'EPERM') { return; }
+      if (Date.now() >= deadline) { return; }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
   }
 };
 

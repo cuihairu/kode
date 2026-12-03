@@ -55,7 +55,7 @@ import {
   type ExtensionContext
 } from './fake-vscode/core';
 
-import { until, makeContext, disposeAll, watcherPatternKey, resetExtensionTestState } from './extensionTestShared';
+import { until, makeContext, disposeAll, removeDirBestEffort, watcherPatternKey, resetExtensionTestState } from './extensionTestShared';
 import { patternGlob } from './helpers/findPattern';
 
 beforeEach(resetExtensionTestState);
@@ -111,6 +111,14 @@ describe('extension activate MRO 启动门控(P0-3e)', () => {
       return [];
     }) as typeof workspace.findFiles;
     resetLanguageServiceMetrics();
+    // stubExport off: activation's async stub-export chain (managed dir copy +
+    // pyrightconfig.json) writes into the workspace root fire-and-forget and
+    // races the teardown rmSync below (CI ENOTEMPTY flake, run 47005476519);
+    // neither this test's nor the rust-lazy test's assertions touch that chain.
+    // The chain reads the switch as getConfiguration('kbengine').get('python.stubExport'),
+    // so it is seeded nested under kbengine (the flat kbengine.python table only
+    // serves the section-scoped enableMroJump reads)
+    configurationOverrides.set('kbengine', { python: { stubExport: false } });
     configurationOverrides.set('kbengine.python', { enableMroJump: false });
     const context = makeContext();
     try {
@@ -132,9 +140,10 @@ describe('extension activate MRO 启动门控(P0-3e)', () => {
     } finally {
       workspace.workspaceFolders = oldFolders;
       workspace.findFiles = oldFindFiles;
+      configurationOverrides.delete('kbengine');
       configurationOverrides.delete('kbengine.python');
       resetLanguageServiceMetrics();
-      fs.rmSync(root, { recursive: true, force: true });
+      await removeDirBestEffort(root);
     }
   }, 10000);
 });
@@ -235,7 +244,7 @@ describe('热更通道快捷启用命令的零配置入口(快捷切换本批)',
     } finally {
       windowish.showQuickPick = originalPick;
       disposeAll(context);
-      fs.rmSync(dir, { recursive: true, force: true });
+      await removeDirBestEffort(dir);
     }
   }, 8000);
 
@@ -303,8 +312,8 @@ describe('热更通道快捷启用命令的零配置入口(快捷切换本批)',
     } finally {
       windowish.showQuickPick = originalPick;
       disposeAll(context);
-      fs.rmSync(dirA, { recursive: true, force: true });
-      fs.rmSync(dirB, { recursive: true, force: true });
+      await removeDirBestEffort(dirA);
+      await removeDirBestEffort(dirB);
     }
   }, 8000);
 });
@@ -336,6 +345,11 @@ describe('extension activate rust 轨道 pythonClassIndex 懒启动(RUST-TRACK-F
       backend: 'rust',
       serverPath: path.join(root, 'nonexistent-kode-server')
     });
+    // stubExport off, same nested seed as the mro-gate test above (the chain
+    // reads getConfiguration('kbengine').get('python.stubExport')): the
+    // assertions here only read scan metrics, and the fire-and-forget stub
+    // chain only adds workspace-root writers that race the teardown rmSync
+    configurationOverrides.set('kbengine', { python: { stubExport: false } });
     configurationOverrides.set('kbengine.python', { enableMroJump: true });
     const context = makeContext();
     try {
@@ -361,10 +375,11 @@ describe('extension activate rust 轨道 pythonClassIndex 懒启动(RUST-TRACK-F
     } finally {
       workspace.workspaceFolders = oldFolders;
       workspace.findFiles = oldFindFiles;
+      configurationOverrides.delete('kbengine');
       configurationOverrides.delete('kbengine.core');
       configurationOverrides.delete('kbengine.python');
       resetLanguageServiceMetrics();
-      fs.rmSync(root, { recursive: true, force: true });
+      await removeDirBestEffort(root);
     }
   }, 10000);
 });
