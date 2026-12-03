@@ -9,9 +9,10 @@ import { EntityMappingManager, EntityMethodSection } from '../entityMapping';
 import { provideTypesXmlReferences } from '../typesXmlReferences';
 import { provideDefSymbolReferences } from '../defSymbolReferences';
 import { looksLikeEntityName } from './navigation';
-import { PYTHON_RECEIVER_BY_SECTION, getPythonSelfAccessAtPosition } from '../backend/pythonLanguageUtils';
+import { PYTHON_RECEIVER_BY_SECTION, getPythonReceiverCallAtPosition, getPythonSelfAccessAtPosition } from '../backend/pythonLanguageUtils';
+import type { PythonReceiverCall } from '../backend/pythonLanguageUtils';
 import { GlobalDataDictIndex, isKeyInsideLineComment } from '../globalDataIndex';
-import { DEF_SYMBOL_SECTIONS, METHOD_SECTIONS, elementFullRange, elementTagRange, parseDefAst, toSectionName } from './shared';
+import { DEF_SYMBOL_SECTIONS, METHOD_SECTIONS, elementFullRange, elementTagRange, getLanguageFeatureConfig, parseDefAst, toSectionName } from './shared';
 import { findDefSymbolInfo, lspFaceToVscodeLocation } from './navigation';
 import { resolveDataDictSitesAtPosition, resolveSpaceDataSitesAtPosition } from './pythonDefinition';
 import { isSpaceDataIndexEnabled } from '../spaceDataIndex';
@@ -167,6 +168,26 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
               }
             }
           }
+        }
+      }
+      // IDE-REF-003: references on self.<seg>.<rpc>( call sites (Shift+F12 /
+      // Shift+Alt+F12) — same contract as the F12 layer-0 receiver-section gate:
+      // resolve the matching section's def declaration plus every provable
+      // same-segment call site inside the owner-registered files; section gate
+      // off or def unresolved -> fall through to the property chain below.
+      if (getLanguageFeatureConfig().entityReceiverSections) {
+        const receiverCall = getPythonReceiverCallAtPosition(
+          document.lineAt(position.line).text,
+          position.character
+        );
+        if (receiverCall) {
+          return this.providePythonReceiverCallReferences(
+            document,
+            position,
+            receiverCall,
+            context.includeDeclaration === true,
+            token
+          );
         }
       }
       // 2026-11-04 用户反馈:py 侧 self.<属性> 的 Shift+F12(含 Shift+Alt+F12,
@@ -336,6 +357,71 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
       ...receiverLocations
     ];
     return includeDeclaration ? [declarationLocation, ...locations] : locations;
+  }
+
+  /**
+   * IDE-REF-003: references on a Python receiver RPC call site. With the cursor
+   * on the method-name segment of self.cell.X( / self.base.X( / self.client.X(,
+   * resolve the matching section's def declaration through the same probe order
+   * as the F12 layer-0 gate (class-level probe, then file-level); call sites
+   * reuse getIncomingPythonReceiverCalls (owner-registration scope + receiver
+   * segment double gate: non-call forms without parens are excluded, same-name
+   * calls on other segments or other entities never cross accounts). Def
+   * unresolved -> null (caller falls back to the property chain, which returns
+   * null for dotted paths all the same).
+   */
+  private async providePythonReceiverCallReferences(
+    document: vscode.TextDocument,
+    position: vscode.Position,
+    receiverCall: PythonReceiverCall,
+    includeDeclaration: boolean,
+    token?: vscode.CancellationToken
+  ): Promise<vscode.Location[] | null> {
+    if (token?.isCancellationRequested) { return null; }
+    const probes: Array<() => Promise<{ defFile: string; line: number } | null>> = [];
+    const enclosing = enclosingPythonClassAt(document, position.line);
+    if (enclosing) {
+      probes.push(() =>
+        this.entityMappingManager.resolveMethodDefinitionForClass(
+          enclosing,
+          receiverCall.methodName,
+          receiverCall.section,
+          document.fileName
+        ));
+    }
+    probes.push(() =>
+      this.entityMappingManager.resolveMethodDefinition(
+        document.fileName,
+        receiverCall.methodName,
+        receiverCall.section
+      ));
+    let hit: { defFile: string; line: number } | null = null;
+    for (const probe of probes) {
+      try {
+        hit = await probe();
+      } catch {
+        hit = null;
+      }
+      if (hit || token?.isCancellationRequested) { break; }
+    }
+    if (!hit || token?.isCancellationRequested) { return null; }
+    const calls = await this.entityMappingManager.getIncomingPythonReceiverCalls(
+      hit.defFile,
+      receiverCall.methodName,
+      receiverCall.receiver,
+      token
+    );
+    if (token?.isCancellationRequested) { return null; }
+    const locations = calls.map(call => new vscode.Location(
+      vscode.Uri.file(call.filePath),
+      createSelectionRange(call.line, call.character, receiverCall.methodName)
+    ));
+    if (includeDeclaration) {
+      locations.unshift(
+        new vscode.Location(vscode.Uri.file(hit.defFile), new vscode.Position(hit.line - 1, 0))
+      );
+    }
+    return locations;
   }
 
   /**
