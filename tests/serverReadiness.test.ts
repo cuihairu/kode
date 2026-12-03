@@ -283,7 +283,11 @@ describe('KBEngineServerManager readiness probes', () => {
 
     expect(await manager.startComponent(cellapp)).toBe(true);
     await until(() => manager.getServerStatus('cellapp') === ServerStatus.Running, 4000);
-    expect(messages.info.some(text => text.startsWith('CellApp 启动成功'))).toBe(true);
+    // The running state no longer toasts a per-component success notice
+    // (DEV-START-001 consolidated the reporting face: steady running is
+    // silent, an abnormal exit raises the "Show logs" warning, and the
+    // development server has its own dedicated readiness toast).
+    expect(messages.info.some(text => text.startsWith('CellApp 启动成功'))).toBe(false);
 
     await manager.stopComponent('cellapp');
   }, 8000);

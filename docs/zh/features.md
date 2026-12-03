@@ -500,7 +500,7 @@
 | `kbengine.engineRoot` | `""` | KBEngine 引擎安装根(kbe 目录本身,结构锚 `<安装根>/res/server/kbengine_defaults.xml`,不看目录名);留空走自动探测链(当前目录/上一层,唯一结构命中才认) |
 | `kbengine.jumpLog` | `false` | 跳转决策路径日志打到 KBEngine Navigation 输出通道（关 = 零开销） |
 | `kbengine.annotationLog` | `false` | 注解来源日志:开启后 hover 推导答话把所用来源(文档桶/磁盘快照)落到 KBEngine Annotations 输出通道;关 = 零开销 |
-| `kbengine.showFinalConfigOnOpen` | `true` | 激活期能定位引擎默认配置时自动打开最终配置;打开哪种视图跟随 `kbengine.finalConfigView` |
+| `kbengine.showFinalConfigOnOpen` | `false` | 激活期能定位引擎默认配置时自动打开最终配置;打开哪种视图跟随 `kbengine.finalConfigView` |
 | `kbengine.finalConfigView` | `"gui"` | 最终配置默认视图:`gui`=配置合并可视化面板(默认),`text`=合成只读 `kbengine-final.xml` 文本视图;「查看最终服务器配置」跟随此项,`kbengine.config.showFinalText` 恒开文本视图 |
 | `kbengine.autoRefreshFinalConfig` | `true` | 引擎/元件 kbengine.xml 变更后自动重算并刷新已打开的最终配置视图 |
 | `kbengine.finalConfigComments` | `true` | 最终配置视图里每个元素内部带取证注释并按功能子分类排序;自定义项归入「自定义配置·未识别」,注释语言跟随 VS Code 显示语言 |

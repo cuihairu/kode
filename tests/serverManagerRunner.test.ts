@@ -239,10 +239,12 @@ describe('KBEngineServerManager fake child process events', () => {
     expect(channelText('Flux')).toContain('[ERROR] 进程错误: EACCES');
 
     // 定时器已空后的 exit 与二次 error:走 else,只记录日志不重复清理
+    // (a nonzero exit with no deliberate stop lands on the error face;
+    // only a deliberate stop or exit 0 logs the info face)
     fakeChild.emit('exit', 1, null);
     fakeChild.emit('error', new Error('double fault'));
     const text = channelText('Flux');
-    expect(text).toContain('[INFO] 进程退出: code=1, signal=null');
+    expect(text).toContain('[ERROR] 进程退出: code=1, signal=null');
     expect(text.match(/\[ERROR\] 进程错误/g)).toHaveLength(2);
   }, 8000);
 

@@ -450,11 +450,11 @@ export function classifyRwPythonSite(
   // Deletion target (IDE-REF-012): the del chain may carry completed
   // subscript pairs between targets, and the site itself may be a container
   // directly followed by its subscript (`del obj[key]` -> obj deletes).
-  const deletion = /(?:^|[:;])\s*del\s+(?:[\w.]+\s*(?:\[[^\[\]]*\])?\s*,\s*)*(?:[\w.]*\.)?$/.test(prefix)
-    && /^\s*(?:[,;#]|\[[^\[\]]*\]\s*(?:[,;#]|$)|$)/.test(suffix);
+  const deletion = /(?:^|[:;])\s*del\s+(?:[\w.]+\s*(?:\[[^\][]*\])?\s*,\s*)*(?:[\w.]*\.)?$/.test(prefix)
+    && /^\s*(?:[,;#]|\[[^\][]*\]\s*(?:[,;#]|$)|$)/.test(suffix);
   // The key inside a del subscript is evaluated, not deleted (`del obj[key]`
   // -> key reads).
-  const delKeyRead = /(?:^|[:;])\s*del\s+/.test(prefix) && /\[[^\[\]]*$/.test(prefix);
+  const delKeyRead = /(?:^|[:;])\s*del\s+/.test(prefix) && /\[[^\][]*$/.test(prefix);
 
   let kinds: RwKind[];
   if (deletion) {

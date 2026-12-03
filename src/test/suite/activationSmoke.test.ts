@@ -44,7 +44,11 @@ describe('compiled extension activation smoke', () => {
     // 不进 contributes=不出命令面板,专供真机层 suite 经 executeCommand 取词;
     // 豁免项仍须真实注册,清单外注册面与声明面严格互等(与
     // tests/extension.test.ts 同一条款,本文件此前漏配该豁免致 mocha 门红)。
-    const intentionalUndeclared = ['kbengine.l10nProbe'];
+    // kbengine.start.fixRunPath gets the same exemption (DEV-START-001): a
+    // tree-view "Select directory…" entry invoked with an argument, kept out
+    // of contributes (a bare palette invocation passes no argument and
+    // early-returns); mirrors the exemption list in tests/extension.test.ts.
+    const intentionalUndeclared = ['kbengine.l10nProbe', 'kbengine.start.fixRunPath'];
     const registered = [...stub.commandRegistry.registeredCommandIds()];
     for (const id of intentionalUndeclared) {
       assert.ok(registered.includes(id), `${id} should be registered (exempt but real)`);

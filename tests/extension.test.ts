@@ -164,10 +164,11 @@ describe('extension activate 装配', () => {
     // 定义跳转 3(.def + Python,KSEM-CFG-06 起配置来源跳转再一份)
     // + alias.xml 别名目标跳转再一份(KODE-SYN-003)
     expect(languagesRegistry.definitionRegistrations).toHaveLength(4);
-    // 引用提供者(Shift+F12)三份:IDE-NAV-001 def 文档选择器一份、
+    // 引用提供者(Shift+F12)五份:IDE-NAV-001 def 文档选择器一份、
     // GLOBDATA-001 python 数据字典键选择器一份(同一实例双 selector 注册)、
-    // IDE-NAV-017 types.xml 符号选择器一份
-    expect(languagesRegistry.referenceRegistrations).toHaveLength(3);
+    // IDE-NAV-017 types.xml 符号选择器一份、
+    // IDE-REF-005/IDE-REF-006: entities.xml and alias.xml references faces
+    expect(languagesRegistry.referenceRegistrations).toHaveLength(5);
     // IDE-NAV-005 def Outline + PROC-BREADCRUMB-001 python 面包屑合成根,双注册
     expect(languagesRegistry.documentSymbolRegistrations).toHaveLength(2);
     // IDE-NAV-006:工作区符号(Ctrl+T)单注册

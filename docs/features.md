@@ -534,7 +534,7 @@ All extension settings (evidence: package.json#contributes.configuration for con
 | `kbengine.engineRoot` | `""` | KBEngine engine install root (the `kbe` tree itself, anchor `<root>/res/server/kbengine_defaults.xml`, not the directory name); empty = auto probe chain (current dir / parent, unique structural hit only) |
 | `kbengine.jumpLog` | `false` | Navigation decision-path logging to the KBEngine Navigation output channel (off = zero cost) |
 | `kbengine.annotationLog` | `false` | Annotation-source logging: hover answers record which source (document bucket / disk snapshot) they used into the KBEngine Annotations output channel; off = zero cost |
-| `kbengine.showFinalConfigOnOpen` | `true` | Auto-open the final config on activation when the engine default config is locatable; which view opens follows `kbengine.finalConfigView` |
+| `kbengine.showFinalConfigOnOpen` | `false` | Auto-open the final config on activation when the engine default config is locatable; which view opens follows `kbengine.finalConfigView` |
 | `kbengine.finalConfigView` | `"gui"` | Default view for the final config: `gui` = the config visualization panel (default), `text` = the synthesized read-only `kbengine-final.xml` text view; Show Final Config follows this, and `kbengine.config.showFinalText` always opens the text view |
 | `kbengine.autoRefreshFinalConfig` | `true` | Recompute the open final-config view when engine/component kbengine.xml files change |
 | `kbengine.finalConfigComments` | `true` | Put a sourced purpose comment inside every element of the final-config view and order elements by functional sub-category; custom keys fall into "Custom (unrecognized)". Comments follow the VS Code display language |
