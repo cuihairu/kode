@@ -34,6 +34,7 @@
   "kbengine.command.database.checkAllDrift.title": "检查全部数据库漂移",
   "kbengine.command.database.previewTable.title": "预览表数据",
   "kbengine.command.database.previewSchemaImpact.title": "预览 Schema 影响",
+  "kbengine.command.database.compareBaseline.title": "对比数据库基线(离线)",
   "kbengine.command.database.showDriftEvidence.title": "显示漂移证据",
   "kbengine.command.database.showManagement.title": "打开数据库管理",
   "kbengine.command.clone.configureSource.title": "配置克隆源连接",

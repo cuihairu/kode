@@ -121,6 +121,19 @@ Open the palette with `Cmd/Ctrl + Shift + P` and search by title keyword, e.g. `
   - Connect and the query run under `kbengine.databaseQueryTimeoutMs` in a cancellable progress notification (IDE-REV-017): timeout or cancel returns with that reason; the connection is closed afterwards in every branch
   - The report header states the read-only scope explicitly; zero differences are stated as such (无结构差异)
 
+### `kbengine.database.compareBaseline`
+
+- Title: `Compare Database Baseline (Offline)`
+- Purpose: offline persisted-column baseline compare (IDE-CHANGE-003) — the def-derived tables of a user-picked baseline assets root against the current workspace def-derived tables for the active entity; both sides go through the existing schema derivation (`getDatabaseSchemaSnapshot`) and the impact preview diff (`previewEntitySchemaImpact`), and no database connection is opened anywhere
+- Entries: Command palette (active `.def` editor required)
+- Behavior:
+  - Entity = the active `.def` file; without one it honestly runs nothing. The current-side root is the workspace folder of that document
+  - The baseline side is a folder pick (assets root of the old baseline); cancelling the dialog runs nothing — the command never fabricates a baseline
+  - A side with no readable def derivation for the entity (wrong root, entity absent) says which side and which root failed, no fabricated comparison
+  - Tables are matched by name (root table + ARRAY/component sub-tables); each type-changed column prints `table.column old → new` plus the current-side declaration position (`filePath:line`), so a persisted property type change lands with its exact table column
+  - A table present only in the baseline is reported as whole-table removal, a table only on the current side as whole-table creation; unchanged tables say so; the footer summarizes table/entry counts and states the read-only scope
+  - The report lands in the 「KBEngine 数据库基线对比」 output channel
+
 ### `kbengine.database.showManagement`
 
 - Title: `Show Database Management`

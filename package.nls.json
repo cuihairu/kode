@@ -34,6 +34,7 @@
   "kbengine.command.database.checkAllDrift.title": "Check All Database Drift",
   "kbengine.command.database.previewTable.title": "Preview Table Data",
   "kbengine.command.database.previewSchemaImpact.title": "Preview Schema Impact",
+  "kbengine.command.database.compareBaseline.title": "Compare Database Baseline (Offline)",
   "kbengine.command.database.showDriftEvidence.title": "Show Drift Evidence",
   "kbengine.command.database.showManagement.title": "Show Database Management",
   "kbengine.command.clone.configureSource.title": "Configure Clone Source Connection",

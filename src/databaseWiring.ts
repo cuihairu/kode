@@ -34,6 +34,7 @@ import {
 import { runTablePreviewCommand } from './databaseTablePreviewCommand';
 import { createPreviewColumnSourceTableResolver } from './backend/databasePreviewColumnSource';
 import { runSchemaImpactCommand } from './databaseSchemaImpactCommand';
+import { runDatabaseBaselineCompareCommand } from './databaseBaselineCompareCommand';
 import {
   CLONE_PROBE_TIMEOUT_MS_DEFAULT,
   cloneBackendProbe,
@@ -553,6 +554,38 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
     }
   );
   context.subscriptions.push(previewSchemaImpactCommand);
+
+  // IDE-CHANGE-003 offline database baseline compare: baseline assets root
+  // (user-picked folder) vs current workspace def, both sides through the
+  // existing getDatabaseSchemaSnapshot derivation — zero database connection
+  // anywhere (reuse contract of the acceptance: derivation + impact preview).
+  const baselineCompareChannel = vscode.window.createOutputChannel(l10nText('KBEngine Database Baseline Compare'));
+  context.subscriptions.push(baselineCompareChannel);
+  const compareDatabaseBaselineCommand = vscode.commands.registerCommand(
+    'kbengine.database.compareBaseline',
+    async () => {
+      const activeDocument = vscode.window.activeTextEditor?.document;
+      return runDatabaseBaselineCompareCommand({
+        resolveEntityName: resolveActiveDefEntityName,
+        resolveCurrentRoot: () => getWorkspaceRootForDocument(activeDocument),
+        resolveEntityTables: (name, rootPath) => getDatabaseSchemaSnapshot(name, rootPath)?.tables ?? null,
+        pickBaselineRoot: async () => {
+          const picked = await vscode.window.showOpenDialog({
+            canSelectFiles: false,
+            canSelectFolders: true,
+            canSelectMany: false,
+            openLabel: l10nText('Select baseline assets root')
+          });
+          return picked?.[0]?.fsPath;
+        },
+        showInformationMessage: message => vscode.window.showInformationMessage(message),
+        showWarningMessage: message => vscode.window.showWarningMessage(message),
+        showErrorMessage: message => vscode.window.showErrorMessage(message),
+        channel: baselineCompareChannel
+      });
+    }
+  );
+  context.subscriptions.push(compareDatabaseBaselineCommand);
 
   // CLONE-P5 玩家数据克隆(导出/导入/归档浏览/审计):编排面在
   // playerDataCloneCommands(UI/连接/文件全注入,单测驱动纯编排),此处接

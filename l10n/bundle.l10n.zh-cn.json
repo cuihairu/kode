@@ -875,6 +875,8 @@
   "KBEngine Database Drift": "KBEngine 数据库漂移",
   "KBEngine Database Preview": "KBEngine 数据库预览",
   "KBEngine Schema Impact Preview": "KBEngine 结构影响预览",
+  "KBEngine Database Baseline Compare": "KBEngine 数据库基线对比",
+  "Select baseline assets root": "选定基线资产根",
   "Database drift found {count} items: {entity}; see the \"{channel}\" output panel": "数据库漂移发现 {count} 项:{entity},详见「{channel}」输出面板",
   "KBEngine Final Config": "KBEngine 最终配置",
   "Final config resolved: defaults={defaults}, custom={custom}": "最终配置已解析:defaults={defaults}, custom={custom}",

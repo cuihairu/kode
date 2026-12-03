@@ -122,6 +122,19 @@
   - 建连与查询都在 `kbengine.databaseQueryTimeoutMs` 时限和可取消的进度通知下运行（IDE-REV-017）：超时或取消即按该原因返回；所有分支收尾都关连接
   - 报告头部明示只读范围；无差异如实写「无结构差异」
 
+### `kbengine.database.compareBaseline`
+
+- 标题：`Compare Database Baseline (Offline)`
+- 作用：持久化列离线基线对比（IDE-CHANGE-003）——把用户选定的基线资产根推导出的表结构与当前工作区 def 推导表结构（活动实体）对照；两侧都走既有 schema 推导（`getDatabaseSchemaSnapshot`）与影响预览 diff（`previewEntitySchemaImpact`），全程不连数据库
+- 入口：命令面板（需活动 `.def` 编辑器）
+- 行为：
+  - 实体取活动 `.def` 文件；没有就如实不执行。当前侧资产根 = 该文档所在工作区根
+  - 基线侧由文件夹选择器给定（旧基线的资产根）；取消对话框即不执行——本命令绝不代建基线
+  - 任一侧读不到该实体的表推导（根不对、实体不在）就如实说明是哪一侧哪个根失败，不虚构对照
+  - 表按名匹配（根表 + ARRAY/组件子表）；每个类型变化列给出 `表.列 旧 → 新` 加当前侧声明位置（`filePath:line`），持久化属性类型变更落点直达对应表列
+  - 仅基线有的表按整表移除报告，仅当前有的表按整表新建报告；无差异的表如实说明；尾注汇总表数/差异项数并明示只读范围
+  - 报告落在「KBEngine 数据库基线对比」输出通道
+
 ### `kbengine.database.showManagement`
 
 - 标题：`Show Database Management`
