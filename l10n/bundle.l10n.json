@@ -970,5 +970,10 @@
   "Development server accepts logins at {host}:{port}.": "Development server accepts logins at {host}:{port}.",
   "Development server login readiness could not be verified. Check LoginApp and its startup logs.": "Development server login readiness could not be verified. Check LoginApp and its startup logs.",
   "Login ready": "Login ready",
-  "Checking login readiness": "Checking login readiness"
+  "Checking login readiness": "Checking login readiness",
+  "No RPC-to-test mapping found (expected {path})": "No RPC-to-test mapping found (expected {path})",
+  "Invalid RPC test mapping ({path}): {error}": "Invalid RPC test mapping ({path}): {error}",
+  "No RPC name at the cursor": "No RPC name at the cursor",
+  "No test cases mapped for RPC {rpc} in {path}": "No test cases mapped for RPC {rpc} in {path}",
+  "RPC regressions": "RPC regressions"
 }

@@ -1708,6 +1708,20 @@ KBEngine 的调试模型不是“启动一个 Python 文件”。这里的 Pytho
   - 无活动 profile：如实提示先去选一套
 - 边界：本命令只发现与列出；测试面板跑单个测试是 TSK-005
 
+### `kbengine.rpc.runRegressions`
+
+- 标题：`Run Regressions for Current RPC`（运行当前 RPC 的回归测试）
+- 作用：运行项目映射到光标所在 RPC 的 pytest 用例（IDE-CHANGE-004）——映射由项目在 `scripts/rpc_tests.json`（所属 assets 根下）声明，命令绝不自行发明用例
+- 入口：命令面板，需有 `.def`/`.py` 实体编辑器处于活动状态
+- 行为：
+  - 映射查找：先文档所属 assets 根的 `<assets>/scripts/rpc_tests.json`，再工作区根；形状 `{"rpcs": {"<RPC 名>": ["tests/test_x.py::TestX::test_y", ...]}}`
+  - 解析：`实体.RPC`（实体名取编辑器文件名去扩展名）优先于裸 RPC 名；两者都没有时如实提示「无映射用例」，点名 RPC 与映射文件
+  - 映射文件缺失、映射无效（逐字报解析错误）、光标处无词：各自一条如实提示即停——不猜、不跑
+  - 复用钉定的任务上下文（TSK-006）：活动 profile 的 scripts 根为 cwd、用其解释器跑用例；准备被拒时与测试面板流程同样警告
+  - 每个映射用例经 TSK-005 runner 单独起一个 pytest 进程；结果呈现在 Testing 视图——映射指向发现树时复用已发现条目，否则挂到合成的 `RPC regressions` 根下作临时条目
+  - 失败用例带可跳转定位（取首个 `--tb=line` 帧；每用例一个 pytest 进程，帧无歧义）；会话级失败（如解释器缺失）仍如实保留节点结果并报出原因
+- 边界：只跑映射的用例；发现与列出是 TSK-004，测试面板跑任意测试是 TSK-005，profile 钉定是 TSK-006
+
 ### `kbengine.messagetable.preview`
 
 - 标题：`MessageTable: Preview Entity Message Table`

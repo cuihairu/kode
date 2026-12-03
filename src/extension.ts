@@ -29,6 +29,14 @@ import { BUILD_TASK_TYPE, buildScriptCheckTaskSpec, formatBuildTaskPreview } fro
 import { KbengineBuildTaskProvider } from './buildTaskProvider';
 import { discoverProjectPythonTests, showPythonTestList } from './pythonTestDiscovery';
 import {
+  extractPytestFailureLocation,
+  matchesDiscoveredTarget,
+  parseRpcTestMapping,
+  resolveMappedCasePath,
+  resolveRpcRegressionTargets,
+  rpcMappingCandidatesForFile,
+} from './rpcTestMapping';
+import {
   buildPythonTestSessionReport,
   describePythonTestExecIssue,
   runPythonTests,
@@ -1395,6 +1403,159 @@ export function activate(context: vscode.ExtensionContext) {
     true
   );
   context.subscriptions.push(testController);
+
+  // IDE-CHANGE-004: run the regressions mapped to the RPC at the cursor
+  // through the same TestController face (TSK-004..006 reuse: pinned task
+  // context, per-case pytest spawn, Testing-view results). The mapping is
+  // project-declared (`scripts/rpc_tests.json` in the owning assets root);
+  // the command never invents cases. Failures carry a jumpable location
+  // (first --tb=line frame); a missing mapping or entry says so instead of
+  // guessing.
+  const runRpcRegressionsCommand = vscode.commands.registerCommand(
+    'kbengine.rpc.runRegressions',
+    async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) {
+        void vscode.window.showInformationMessage(vscode.l10n.t('No active editor'));
+        return;
+      }
+      // Mapping file candidates: the assets root owning the document first,
+      // then the workspace folder root (single-root projects).
+      const candidates = rpcMappingCandidatesForFile(editor.document.fileName);
+      const folder = vscode.workspace.getWorkspaceFolder(editor.document.uri);
+      const defaultCandidate = folder
+        ? `${folder.uri.fsPath.replace(/\\/g, '/')}/scripts/rpc_tests.json`
+        : '';
+      const ordered = candidates.includes(defaultCandidate)
+        ? candidates
+        : [...candidates, defaultCandidate];
+      const existing = ordered.find(candidate => candidate !== '' && fs.existsSync(candidate));
+      if (!existing) {
+        void vscode.window.showInformationMessage(vscode.l10n.t(
+          'No RPC-to-test mapping found (expected {path})',
+          { path: ordered[0] ?? defaultCandidate }
+        ));
+        return;
+      }
+      const parsed = parseRpcTestMapping(fs.readFileSync(existing, 'utf8'));
+      if (!parsed.ok) {
+        void vscode.window.showErrorMessage(vscode.l10n.t(
+          'Invalid RPC test mapping ({path}): {error}',
+          { path: existing, error: parsed.error }
+        ));
+        return;
+      }
+      const wordRange = editor.document.getWordRangeAtPosition(editor.selection.active);
+      const rpcName = wordRange ? editor.document.getText(wordRange) : '';
+      if (rpcName === '') {
+        void vscode.window.showInformationMessage(vscode.l10n.t('No RPC name at the cursor'));
+        return;
+      }
+      // Entity qualification: def/py files carry the entity name as the
+      // basename (`Avatar.def` / `Avatar.py` -> `Avatar.reqPos` beats `reqPos`).
+      const entityName = path.basename(editor.document.fileName).replace(/\.(def|py)$/i, '');
+      const targets = resolveRpcRegressionTargets(parsed.rpcs, rpcName, entityName);
+      if (targets === null || targets.length === 0) {
+        void vscode.window.showInformationMessage(vscode.l10n.t(
+          'No test cases mapped for RPC {rpc} in {path}',
+          { rpc: rpcName, path: existing }
+        ));
+        return;
+      }
+
+      const pinnedJson = context.workspaceState.get<string>(TEST_TASK_CONTEXT_STORAGE_KEY);
+      const prepared = prepareTestRun(resolveActiveProfile(context.workspaceState), pinnedJson, {
+        exists: candidate => fs.existsSync(candidate)
+      });
+      if (prepared.outcome === 'refuse') {
+        void vscode.window.showWarningMessage(prepared.message);
+        return;
+      }
+      const runContext = prepared.context;
+      const cwd = taskContextScriptsRoot(runContext);
+      const interpreterPath = runContext.interpreterPath ?? 'python3';
+
+      // TestItems: reuse discovered tree items when the mapping points into
+      // the discovery tree; undeclared cases get ad-hoc items under one
+      // synthetic root so the results still surface in the Testing view.
+      const rootId = 'kbengine-rpc-regressions';
+      let rootItem = testController.items.get(rootId);
+      if (!rootItem) {
+        rootItem = testController.createTestItem(rootId, vscode.l10n.t('RPC regressions'));
+        testController.items.add(rootItem);
+      }
+      const itemsById = new Map<string, vscode.TestItem>();
+      for (const target of targets) {
+        let item: vscode.TestItem | undefined;
+        for (const discovered of testRunTargets.values()) {
+          if (matchesDiscoveredTarget(discovered, target)) {
+            item = discovered.item;
+            break;
+          }
+        }
+        if (!item) {
+          const child = rootItem.children.get(target.nodeId)
+            ?? testController.createTestItem(target.nodeId, target.nodeId, vscode.Uri.file(resolveMappedCasePath(cwd, target.file)));
+          if (!rootItem.children.get(target.nodeId)) {
+            rootItem.children.add(child);
+          }
+          item = child;
+        }
+        itemsById.set(target.nodeId, item);
+      }
+
+      const run = testController.createTestRun(new vscode.TestRunRequest());
+      const items = targets.map(target => ({
+        id: target.nodeId,
+        file: target.file,
+        caseName: target.caseName
+      }));
+      const entries = await runPythonTests(
+        { interpreterPath, cwd, items },
+        { exec: spawnTestProcess, isCancelled: () => false }
+      );
+      const entriesById = new Map(entries.map(entry => [entry.id, entry]));
+      for (const target of targets) {
+        const item = itemsById.get(target.nodeId)!;
+        const entry = entriesById.get(target.nodeId);
+        if (!entry) {
+          run.skipped(item);
+          continue;
+        }
+        run.appendOutput(entry.output, undefined, item);
+        if (entry.outcome === 'passed') {
+          run.passed(item);
+          continue;
+        }
+        if (entry.outcome === 'skipped') {
+          run.skipped(item);
+          continue;
+        }
+        const message = new vscode.TestMessage(entry.message ?? entry.outcome);
+        // Jumpable failure: the first --tb=line frame is this case's location
+        // (the runner spawns one pytest process per case, so the frame is
+        // unambiguous).
+        const failureLocation = extractPytestFailureLocation(entry.output);
+        if (failureLocation) {
+          message.location = new vscode.Location(
+            vscode.Uri.file(resolveMappedCasePath(cwd, failureLocation.file)),
+            new vscode.Range(failureLocation.line - 1, 0, failureLocation.line - 1, 0)
+          );
+        }
+        run.failed(item, message);
+      }
+      const sessionFailures = selectSessionFailures(entries);
+      if (sessionFailures.length > 0) {
+        run.appendOutput(`${buildPythonTestSessionReport(sessionFailures)}\n`);
+        const causes = sessionFailures
+          .map(entry => `${entry.id}: ${describePythonTestExecIssue(entry.exec!)}`)
+          .join('; ');
+        void vscode.window.showErrorMessage(`测试会话失败(节点结果仍如实保留): ${causes};详见测试输出面板`);
+      }
+      run.end();
+    }
+  );
+  context.subscriptions.push(runRpcRegressionsCommand);
 
   // SRC-001 L5:HTTP 快捷请求服务与命令迁 activate/views.ts(纯移动);
   // httpRequestService/quickActionManagerRef/httpRequestChannel 返回给

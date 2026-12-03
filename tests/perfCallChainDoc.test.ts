@@ -366,7 +366,7 @@ const ANCHORS: Array<[string, number, string]> = [
   // gate helper (+7 lines) moves this probe 1004 -> 1010 (re-probed).
   // 2026-12-04(IDE-REF-005/006, 75d0122c): the entities.xml/alias.xml
   // references faces (+17 net at ~:898) move this probe 1010 -> 1025
-  // (re-probed).
+  // (re-probed; the :936 hit is the alias probe, not this one).
   ['src/activate/languageServices.ts', 1025, "startLanguageServiceOperation('completion'"],
   // 2026-11-10(SPN-R1):diagnostics.ts spaceNav 臂 Rust-first 接线顶部 import
   // +1 行 → 两处诊断打点锚点 +1(117/130 → 118/131,真位重探)。
@@ -488,8 +488,10 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-12-03(IDE-UX-015): extension.ts head import split + ACT-TRACE now
   // reads real version/build commit, net +7 in the block → 573/685,
   // re-explored; provenance follows baseline lockstep
-  ['src/extension.ts', 573, 'onDidChangeTextDocument'],
-  ['src/extension.ts', 685, 'flushQueued()'],
+  // 2026-12-03(IDE-CHANGE-004): rpcTestMapping import block +8 lines at the
+  // head, both probes 573/685 -> 581/693; provenance follows baseline lockstep
+  ['src/extension.ts', 581, 'onDidChangeTextDocument'],
+  ['src/extension.ts', 693, 'flushQueued()'],
   // 2026-11-07(IDE-LIV-007):extension.ts 顶部 import +1(exceptionSourceLocator)
   // → 上列全部 extension.ts 锚点再 +1(真位重探 691/704/988/1070/1121/1184/1507/2376/2456),
   // LIV-007 命令装配约 5361 起在全部锚点之后不再位移;出处随 baseline 锁步。

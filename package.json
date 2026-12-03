@@ -52,6 +52,7 @@
     "onCommand:kbengine.entity.open",
     "onCommand:kbengine.entity.new",
     "onCommand:kbengine.entity.addRpc",
+    "onCommand:kbengine.rpc.runRegressions",
     "onCommand:kbengine.component.new",
     "onCommand:kbengine.types.new",
     "onCommand:kbengine.generator.undoLast",
@@ -899,6 +900,10 @@
         "command": "kbengine.entity.addRpc",
         "title": "%kbengine.command.entity.addRpc.title%",
         "icon": "$(radio-tower)"
+      },
+      {
+        "command": "kbengine.rpc.runRegressions",
+        "title": "%kbengine.command.rpc.runRegressions.title%"
       },
       {
         "command": "kbengine.component.new",

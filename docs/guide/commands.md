@@ -1844,6 +1844,20 @@ The flow graph panel supports:
   - no active profile: an honest message points at picking one first
 - Boundary: this command discovers and lists; running individual tests in the Testing panel is TSK-005
 
+### `kbengine.rpc.runRegressions`
+
+- Title: `Run Regressions for Current RPC`
+- Purpose: run the pytest cases the project maps to the RPC under the cursor (IDE-CHANGE-004) — the mapping is project-declared in `scripts/rpc_tests.json` (in the owning assets root), and the command never invents cases
+- Entries: command palette, with a `.def`/`.py` entity editor active
+- Behavior:
+  - mapping lookup: `<assets>/scripts/rpc_tests.json` owning the document first, then the workspace-folder root; shape `{"rpcs": {"<RPC name>": ["tests/test_x.py::TestX::test_y", ...]}}`
+  - resolution: `Entity.rpc` (entity name from the editor file basename) beats the bare RPC name; neither present is an honest "no test cases mapped" message naming the RPC and the mapping file
+  - a missing mapping file, an invalid mapping (verbatim parse error), or no word at the cursor each stops with one honest message — no guessing, no runs
+  - the pinned task context is reused (TSK-006): the active profile's scripts root is the cwd, its interpreter runs the cases; a refused preparation shows the same warning as the Testing panel flows
+  - each mapped case runs as its own pytest process through the TSK-005 runner; results surface in the Testing view — discovered items are reused when the mapping points into the discovery tree, otherwise ad-hoc items under one synthetic `RPC regressions` root
+  - failures carry a jumpable location taken from the first `--tb=line` frame (one pytest process per case, so the frame is unambiguous); a failed session (spawn-level, e.g. interpreter missing) keeps the per-node results honest and reports the causes
+- Boundary: only mapped cases run; discovery and listing are TSK-004, running arbitrary tests from the Testing panel is TSK-005, the profile pin is TSK-006
+
 ## Entity Message Table
 
 ### `kbengine.messagetable.preview`

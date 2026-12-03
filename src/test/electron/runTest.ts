@@ -92,6 +92,12 @@ async function main(): Promise<void> {
   if (panelOpenMode) {
     process.env.KODE_ELECTRON_SUITE = 'panelopen';
   }
+  // IDE-REF-018 real TypeScript read/write classification (real language
+  // service highlight face): default workspace, fixture written by the suite.
+  const rwtsMode = process.argv.includes('--rwts');
+  if (rwtsMode) {
+    process.env.KODE_ELECTRON_SUITE = 'rwts';
+  }
   // RUST-414 真 UI 线程墙钟:真 webview 渲染热更历史面板 HTML(导航→
   // parse+layout / double-rAF paint),补 S8 纯核字符串生成面缺的真实渲染段。
   // 默认工作区。套件在 src/test/electron/suite/historyRenderProbe.test.ts。

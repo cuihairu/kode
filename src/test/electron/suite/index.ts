@@ -49,6 +49,8 @@ export function run(): Promise<void> {
           ? file === 'lintQuickFixBoundaries.test.js'
           : suite === 'panelopen'
             ? file === 'panelOpenSmoke.test.js'
+            : suite === 'rwts'
+              ? file === 'rwTsClassification.test.js'
             : suite === 'manifestnls'
               ? file === 'manifestResolved.test.js'
               : suite === 'live'

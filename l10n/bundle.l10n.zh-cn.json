@@ -970,5 +970,10 @@
   "Development server accepts logins at {host}:{port}.": "开发服已可登录（{host}:{port}）。",
   "Development server login readiness could not be verified. Check LoginApp and its startup logs.": "未能确认开发服可登录。请检查 LoginApp 和启动日志。",
   "Login ready": "可登录",
-  "Checking login readiness": "正在检查登录就绪"
+  "Checking login readiness": "正在检查登录就绪",
+  "No RPC-to-test mapping found (expected {path})": "没有找到 RPC→测试映射(期望文件 {path})",
+  "Invalid RPC test mapping ({path}): {error}": "RPC 测试映射无效({path}):{error}",
+  "No RPC name at the cursor": "光标处没有 RPC 名",
+  "No test cases mapped for RPC {rpc} in {path}": "RPC {rpc} 在 {path} 没有映射的测试用例",
+  "RPC regressions": "RPC 回归"
 }
