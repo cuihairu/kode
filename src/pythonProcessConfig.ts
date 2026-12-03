@@ -35,14 +35,20 @@ export function buildProcessEnvironments(
   scriptsRoots: readonly string[],
   stubRoot: string,
   exists: (file: string) => boolean,
-  userExtraPaths: readonly string[] = []
+  userExtraPaths: readonly string[] = [],
+  assetsRoot?: string
 ): ProcessEnvironment[] {
+  // K-PYRIGHTCONFIG-002 (user order): assets-first — every analysis context
+  // puts the assets root at the head of its extraPaths so asset-side modules
+  // resolve ahead of everything else.
+  const lead = assetsRoot ? [portable(workspaceRoot, assetsRoot)] : [];
   const environments = scriptsRoots.flatMap(scriptsRoot => PYTHON_PROCESSES.flatMap(role => {
     const roots = [path.join(scriptsRoot, role)];
     if (role === 'base' || role === 'cell') { roots.push(path.join(scriptsRoot, `${role}app`)); }
     return roots.filter(exists).map(root => ({
       root: portable(workspaceRoot, root),
       extraPaths: [...new Set([
+        ...lead,
         processStubRoot(stubRoot, role), path.join(stubRoot, 'shared'), root, path.join(scriptsRoot, 'common'),
         stubRoot, ...userExtraPaths.map(p => p.replace('${workspaceFolder}', workspaceRoot))
       ].map(p => path.isAbsolute(p) ? portable(workspaceRoot, p) : p))]
@@ -53,12 +59,12 @@ export function buildProcessEnvironments(
   for (const role of PYTHON_PROCESSES) {
     const root = processStubRoot(stubRoot, role);
     if (exists(`${root}/KBEngine/__init__.pyi`)) {
-      environments.push({ root: portable(workspaceRoot, root), extraPaths: [portable(workspaceRoot, root), portable(workspaceRoot, path.join(stubRoot, 'shared')), portable(workspaceRoot, stubRoot)] });
+      environments.push({ root: portable(workspaceRoot, root), extraPaths: [...lead, portable(workspaceRoot, root), portable(workspaceRoot, path.join(stubRoot, 'shared')), portable(workspaceRoot, stubRoot)] });
     }
   }
   const shared = path.join(stubRoot, 'shared');
   if (exists(path.join(shared, 'KBEngine', '__init__.pyi'))) {
-    environments.push({ root: portable(workspaceRoot, shared), extraPaths: [portable(workspaceRoot, shared), portable(workspaceRoot, stubRoot)] });
+    environments.push({ root: portable(workspaceRoot, shared), extraPaths: [...lead, portable(workspaceRoot, shared), portable(workspaceRoot, stubRoot)] });
   }
   return environments;
 }
@@ -69,9 +75,23 @@ interface ManagedProcessConfig {
   extraPaths?: unknown;
 }
 
+export interface ProcessConfigSyncOptions {
+  /** Manual command-panel rerun (kbengine.python.syncExtraPaths): the only
+   * takeover path for an existing pyrightconfig.json; must confirm first. */
+  manual?: boolean;
+}
+
 /** Preserve JSONC comments and user keys. Only update entries equal to the last
  * generated version; edited entries remain user-owned. Never replace TOML
- * project settings with a higher-precedence JSON file implicitly. */
+ * project settings with a higher-precedence JSON file implicitly.
+ *
+ * K-PYRIGHTCONFIG-002: an existing pyrightconfig.json belongs to the user.
+ * The activation auto chain (manual=false) skips any file this extension has
+ * no managed memory for — zero reads, zero writes. The manual command rerun is
+ * the only takeover entry for an existing file and must confirm first; when it
+ * writes, it announces which top-level keys changed. Files this extension
+ * created (managed memory present) keep the idempotent content-alignment flow,
+ * which preserves user-edited keys. */
 export async function syncProcessPythonConfiguration(
   context: vscode.ExtensionContext,
   workspaceRoot: string,
@@ -80,15 +100,30 @@ export async function syncProcessPythonConfiguration(
   userExtraPaths: readonly string[],
   deps: ProcessConfigDeps = processConfigFs,
   configuredStubPath?: string,
-  assetsRoot?: string
+  assetsRoot?: string,
+  options: ProcessConfigSyncOptions = {}
 ): Promise<void> {
   const target = path.join(workspaceRoot, 'pyrightconfig.json');
   const key = `kbengine.python.processConfig:${workspaceRoot}`;
   const previous = context.workspaceState?.get<ManagedProcessConfig>(key);
+  const manual = options.manual === true;
   const warn = async (message: string): Promise<void> => {
     await vscode.window.showWarningMessage(`KBEngine 进程类型配置: ${message}`);
   };
   try {
+    // Existence is user takeover: without managed memory the auto chain must
+    // not even read the file. A manual rerun is the only overwrite entry and
+    // pops one modal confirmation (reset-stubs style); declining is a no-op.
+    if (deps.exists(target)) {
+      if (!manual) {
+        if (previous === undefined) { return; }
+      } else {
+        const choice = await vscode.window.showWarningMessage(
+          '检测到已存在的 pyrightconfig.json。要按 KBEngine 进程配置重写吗?自定义键会原样保留,executionEnvironments/stubPath/extraPaths 将并入托管段。',
+          { modal: true }, '重写');
+        if (choice !== '重写') { return; }
+      }
+    }
     const toml = path.join(workspaceRoot, 'pyproject.toml');
     if (!deps.exists(target) && deps.exists(toml) && /^\s*\[tool\.pyright(?:\]|\.)/m.test(deps.readFile(toml))) {
       await warn('检测到 pyproject.toml 的 tool.pyright，请在其 executionEnvironments 中接入 stubs/<进程> 和 stubs/shared，避免覆盖已有配置。');
@@ -126,20 +161,31 @@ export async function syncProcessPythonConfiguration(
     }
     const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
     const user = old.filter(env => !previous?.environments.some(managed => same(env, managed)));
-    // Managed global extraPaths: stub roots, the discovered script roots and
-    // the user's settings paths, closed with the asset root
-    // (kbengine.assetsRoot) — entity scripts import asset-side modules, so
-    // the asset tree must resolve globally too. A root equal to the
-    // workspace itself normalizes to '.' and is dropped.
+    // Managed global extraPaths: the assets root leads (K-PYRIGHTCONFIG-002
+    // user order: assets-first), then the shared stub root, the discovered
+    // script roots, the stub root and the user's settings paths — entity
+    // scripts import asset-side modules, so the asset tree must resolve
+    // globally too. A root equal to the workspace itself normalizes to '.'
+    // and is dropped.
     const normalize = (values: readonly unknown[]): string[] => values
       .filter((p): p is string => typeof p === 'string')
       .map(p => p.replace('${workspaceFolder}', workspaceRoot))
       .map(p => path.isAbsolute(p) ? portable(workspaceRoot, p) : p)
       .filter(p => p !== '.');
-    const managedExtraPaths = [...new Set(normalize([
+    const rawManaged = normalize([
       path.join(stubRoot, 'shared'), ...scriptsRoots, stubRoot, ...userExtraPaths,
       ...(assetsRoot ? [assetsRoot] : [])
-    ]))];
+    ]);
+    // Promote only entries that are actually in the managed set (the assets
+    // root and its scripts tree); an undiscovered <assetsRoot>/scripts root
+    // is never fabricated here.
+    const assetsLead = assetsRoot
+      ? new Set(normalize([assetsRoot, path.join(assetsRoot, 'scripts')]))
+      : new Set<string>();
+    const managedExtraPaths = [...new Set([
+      ...rawManaged.filter(p => assetsLead.has(p)),
+      ...rawManaged.filter(p => !assetsLead.has(p))
+    ])];
     const managedKeys = new Set(managedExtraPaths);
     // Only entries the user added on top of the managed set flow into the
     // per-role environments (per-environment extraPaths replace the global
@@ -152,7 +198,7 @@ export async function syncProcessPythonConfiguration(
         typeof p === 'string' && !managedKeys.has(normalize([p])[0]))
       : [];
     const desired = buildProcessEnvironments(workspaceRoot, scriptsRoots, stubRoot, deps.exists,
-      [...configPaths, ...userExtraPaths]);
+      [...configPaths, ...userExtraPaths], assetsRoot);
     const conflict = desired.find(env => user.some(item => {
       if (!item || typeof item !== 'object' || typeof item.root !== 'string') { return false; }
       return path.resolve(workspaceRoot, item.root) === path.resolve(workspaceRoot, env.root);
@@ -190,7 +236,21 @@ export async function syncProcessPythonConfiguration(
     }
     deps.mkdir(path.join(stubRoot, '_shared'));
     const current = deps.exists(target) ? deps.readFile(target) : null;
-    if (current !== source) { deps.writeFile(target, source); }
+    if (current !== source) {
+      deps.writeFile(target, source);
+      if (manual) {
+        // The takeover path is loud: name the top-level keys that changed.
+        const before = (current ? parse(current, [], { allowTrailingComma: true }) : {}) as Record<string, unknown> | null;
+        const after = parse(source, [], { allowTrailingComma: true }) as Record<string, unknown> | null;
+        const beforeKeys = before ?? {};
+        const afterKeys = after ?? {};
+        const names = [...new Set([...Object.keys(beforeKeys), ...Object.keys(afterKeys)])];
+        const changed = names.filter(name => !same(beforeKeys[name], afterKeys[name]));
+        await vscode.window.showInformationMessage(
+          `pyrightconfig.json 已按 KBEngine 进程配置重写;变更键: ${changed.length > 0 ? changed.join(', ') : '(无)'}`
+        );
+      }
+    }
     await context.workspaceState?.update(key, { environments: desired,
       stubPath: userConfigPath === undefined ? stubPath : previous?.stubPath ?? '',
       // A user-owned list keeps the ownership memory behind so the user-edited

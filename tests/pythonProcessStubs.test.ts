@@ -4,6 +4,7 @@ import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { describe, expect, it } from 'vitest';
 import type * as vscode from 'vscode';
+import { messages, window } from './helpers/vscodeStub';
 import { parse } from 'jsonc-parser';
 import { buildProcessEnvironments, syncProcessPythonConfiguration } from '../src/pythonProcessConfig';
 import { pythonProcessFromPath, processApiSymbols } from '../src/backend/pythonProcess';
@@ -15,6 +16,19 @@ const template = path.resolve(__dirname, '../typings');
 const makeContext = (): vscode.ExtensionContext => {
   const memory = new Map<string, unknown>();
   return { workspaceState: { get: (key: string) => memory.get(key), update: async (key: string, value: unknown) => { memory.set(key, value); } } } as unknown as vscode.ExtensionContext;
+};
+
+/** Real-fs deps that count content reads/writes: the K-PYRIGHTCONFIG-002
+ * takeover gate is asserted by "not even one read happened". */
+const makeCountingDeps = () => {
+  const calls = { reads: 0, writes: 0 };
+  const deps = {
+    exists: (file: string): boolean => fs.existsSync(file),
+    readFile: (file: string): string => { calls.reads += 1; return fs.readFileSync(file, 'utf8'); },
+    writeFile: (file: string, text: string): void => { calls.writes += 1; fs.writeFileSync(file, text, 'utf8'); },
+    mkdir: (dir: string): void => { fs.mkdirSync(dir, { recursive: true }); }
+  };
+  return { deps, calls };
 };
 
 describe('process API selection', () => {
@@ -73,28 +87,67 @@ describe('process Python configuration', () => {
     expect(base.extraPaths).toContain('scripts/common');
   });
 
-  it('preserves JSONC and user settings, is idempotent, and retains edited environments', async () => {
+  it('assets-first ordering: the assets root leads global extraPaths and every environment (K-PYRIGHTCONFIG-002)', () => {
+    const envs = buildProcessEnvironments('/p', ['/p/scripts'], '/p/.kbengine/stubs', file =>
+      ['/p/scripts/base', '/p/scripts/cell'].includes(file), [], '/p/assets');
+    // Every analysis context puts the assets root first.
+    for (const env of envs) {
+      expect(env.extraPaths[0]).toBe('assets');
+    }
+    // Role isolation is untouched: the assets head adds no role directory.
+    const base = envs.find(e => e.root === 'scripts/base')!;
+    expect(base.extraPaths).not.toContain('scripts/cell');
+  });
+
+  it('K-PYRIGHTCONFIG-002: the generated config lands at the workspace root itself', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-rootpin-'));
+    try {
+      // A nested project root: the config is written here, never beside the
+      // scripts tree or anywhere else.
+      fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
+      await syncProcessPythonConfiguration(makeContext(), root, [path.join(root, 'scripts')],
+        path.join(root, '.kbengine/stubs'), []);
+      expect(fs.existsSync(path.join(root, 'pyrightconfig.json'))).toBe(true);
+      expect(fs.existsSync(path.join(root, 'scripts', 'pyrightconfig.json'))).toBe(false);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('creates on first sync, keeps user edits of the managed file, and stays idempotent', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-config-'));
     try {
       fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
       const config = path.join(root, 'pyrightconfig.json');
-      fs.writeFileSync(config, '{\n// keep this comment\n"pythonVersion": "3.11",\n"executionEnvironments": [{"root":"."}],\n}\n');
       const context = makeContext();
       const sync = () => syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')], path.join(root, 'custom-stubs'), ['/external/lib']);
+      // First sync: the file does not exist yet, so it is created and marked
+      // extension-managed (K-PYRIGHTCONFIG-002).
       await sync();
       const first = fs.readFileSync(config, 'utf8');
-      expect(first).toContain('// keep this comment');
-      expect(parse(first).pythonVersion).toBe('3.11');
-      expect(parse(first).stubPath).toBe('custom-stubs/_shared');
       expect(parse(first).executionEnvironments[0].root).toBe('scripts/base');
-      expect(parse(first).executionEnvironments.at(-1).root).toBe('.');
+      expect(parse(first).stubPath).toBe('custom-stubs/_shared');
+      expect(context.workspaceState.get(`kbengine.python.processConfig:${root}`)).toBeDefined();
+      // A user edit of the managed file survives the next aligned sync:
+      // the JSONC comment, pythonVersion and the user environment stay.
+      fs.writeFileSync(config, '{\n// keep this comment\n"pythonVersion": "3.11",\n"executionEnvironments": [{"root":"."}],\n}\n');
       await sync();
-      expect(fs.readFileSync(config, 'utf8')).toBe(first);
-      const edited = parse(first);
-      edited.executionEnvironments[0].extraPaths = ['my/custom/lib'];
-      fs.writeFileSync(config, JSON.stringify(edited));
+      const edited = fs.readFileSync(config, 'utf8');
+      expect(edited).toContain('// keep this comment');
+      expect(parse(edited).pythonVersion).toBe('3.11');
+      expect(parse(edited).executionEnvironments.at(-1).root).toBe('.');
+      // Editing a managed environment turns it user-owned: the conflict
+      // refusal keeps the edit verbatim instead of overwriting it.
+      const conflicted = parse(edited);
+      conflicted.executionEnvironments[0].extraPaths = ['my/custom/lib'];
+      fs.writeFileSync(config, JSON.stringify(conflicted));
       await sync();
       expect(parse(fs.readFileSync(config, 'utf8')).executionEnvironments[0].extraPaths).toEqual(['my/custom/lib']);
+      // Restored to the aligned content, a resync is byte-idempotent and
+      // writes nothing.
+      fs.writeFileSync(config, edited);
+      const { deps, calls } = makeCountingDeps();
+      await syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')], path.join(root, 'custom-stubs'), ['/external/lib'], deps);
+      expect(fs.readFileSync(config, 'utf8')).toBe(edited);
+      expect(calls.writes).toBe(0);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 
@@ -103,7 +156,6 @@ describe('process Python configuration', () => {
     try {
       fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
       const config = path.join(root, 'pyrightconfig.json');
-      fs.writeFileSync(config, '{}\n');
       const context = makeContext();
       // User settings may repeat managed roots in ${workspaceFolder} form;
       // the generated global extraPaths must collapse them, not append.
@@ -124,23 +176,31 @@ describe('process Python configuration', () => {
       fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
       fs.mkdirSync(path.join(root, 'assets'), { recursive: true });
       const config = path.join(root, 'pyrightconfig.json');
-      fs.writeFileSync(config,
-        '{"extraPaths": ["my/custom/libs", "${workspaceFolder}/scripts"], "stubPath": "user-stubs"}\n');
       const context = makeContext();
       const sync = () => syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')],
         path.join(root, '.kbengine/stubs'), [], undefined, undefined, path.join(root, 'assets'));
+      await sync(); // extension-created baseline (K-PYRIGHTCONFIG-002)
+      // The user then hand-edits the managed file: their own libs first and
+      // their own stubPath. The next aligned sync keeps both verbatim and
+      // only appends the managed tail (asset root included, the scripts root
+      // not appended a second time).
+      fs.writeFileSync(config,
+        '{"extraPaths": ["my/custom/libs", "${workspaceFolder}/scripts"], "stubPath": "user-stubs"}\n');
       await sync();
       const first = fs.readFileSync(config, 'utf8');
-      // User entries stay verbatim and first; the asset root joins the
-      // managed tail and the scripts root is not appended a second time.
+      // User entries stay verbatim and first; the asset root leads the
+      // managed segment (K-PYRIGHTCONFIG-002 assets-first order) and the
+      // scripts root is not appended a second time.
       expect(parse(first).extraPaths).toEqual([
         'my/custom/libs', '${workspaceFolder}/scripts',
-        '.kbengine/stubs/shared', '.kbengine/stubs', 'assets'
+        'assets', '.kbengine/stubs/shared', '.kbengine/stubs'
       ]);
       // The asset-root merge must not disturb stubPath or the managed role
-      // environment, and the user-owned stubPath stays untouched.
+      // environment, and the user-owned stubPath stays untouched. The role
+      // environment leads with the assets root too.
       expect(parse(first).stubPath).toBe('user-stubs');
       expect(parse(first).executionEnvironments[0].root).toBe('scripts/base');
+      expect(parse(first).executionEnvironments[0].extraPaths[0]).toBe('assets');
       await sync();
       expect(fs.readFileSync(config, 'utf8')).toBe(first);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
@@ -150,7 +210,6 @@ describe('process Python configuration', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-assets-wsroot-'));
     try {
       const config = path.join(root, 'pyrightconfig.json');
-      fs.writeFileSync(config, '{}\n');
       await syncProcessPythonConfiguration(makeContext(), root, [], path.join(root, 'stubs'), [],
         undefined, undefined, root);
       expect(parse(fs.readFileSync(config, 'utf8')).extraPaths).toEqual(['stubs/shared', 'stubs']);
@@ -161,15 +220,85 @@ describe('process Python configuration', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-custom-path-'));
     try {
       const config = path.join(root, 'pyrightconfig.json');
-      const original = '{"stubPath":"my-types", "typeCheckingMode":"strict"}\n';
-      fs.writeFileSync(config, original);
-      await syncProcessPythonConfiguration(makeContext(), root, [], path.join(root, 'stubs'), []);
-      expect(parse(fs.readFileSync(config, 'utf8')).stubPath).toBe('my-types');
+      const context = makeContext();
+      await syncProcessPythonConfiguration(context, root, [], path.join(root, 'stubs'), []);
+      // The user hand-edits the managed file: their own stubPath + strict
+      // mode; the aligned resync keeps both.
+      fs.writeFileSync(config, '{"stubPath":"my-types", "typeCheckingMode":"strict"}\n');
+      await syncProcessPythonConfiguration(context, root, [], path.join(root, 'stubs'), []);
+      const merged = fs.readFileSync(config, 'utf8');
+      expect(parse(merged).stubPath).toBe('my-types');
+      expect(parse(merged).typeCheckingMode).toBe('strict');
+      // A KBEngine package inside the user stub path would mask every role
+      // selection: the refusal keeps the file byte-identical.
       fs.mkdirSync(path.join(root, 'my-types/KBEngine'), { recursive: true });
       fs.writeFileSync(path.join(root, 'my-types/KBEngine/__init__.pyi'), '# user package');
+      await syncProcessPythonConfiguration(context, root, [], path.join(root, 'stubs'), []);
+      expect(fs.readFileSync(config, 'utf8')).toBe(merged);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('K-PYRIGHTCONFIG-002: a user-authored config is never touched by the auto chain', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-takeover-'));
+    try {
+      fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
+      const config = path.join(root, 'pyrightconfig.json');
+      const original = '{\n  "typeCheckingMode": "strict",\n  "extraPaths": ["my/libs"],\n  "pythonVersion": "3.12"\n}\n';
       fs.writeFileSync(config, original);
-      await syncProcessPythonConfiguration(makeContext(), root, [], path.join(root, 'stubs'), []);
+      const context = makeContext();
+      const { deps, calls } = makeCountingDeps();
+      await syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')],
+        path.join(root, '.kbengine/stubs'), ['/external/lib'], deps);
+      // Not even a read: the auto chain returns before touching the file,
+      // and no managed memory is recorded for it.
+      expect(calls.reads).toBe(0);
+      expect(calls.writes).toBe(0);
       expect(fs.readFileSync(config, 'utf8')).toBe(original);
+      expect(context.workspaceState.get(`kbengine.python.processConfig:${root}`)).toBeUndefined();
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('K-PYRIGHTCONFIG-002: manual rerun must confirm; declining leaves the file untouched', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-manual-cancel-'));
+    try {
+      fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
+      const config = path.join(root, 'pyrightconfig.json');
+      const original = '{"typeCheckingMode": "strict"}\n';
+      fs.writeFileSync(config, original);
+      const { deps, calls } = makeCountingDeps();
+      // The default fake window declines every dialog (returns undefined).
+      await syncProcessPythonConfiguration(makeContext(), root, [path.join(root, 'scripts')],
+        path.join(root, '.kbengine/stubs'), [], deps, undefined, undefined, { manual: true });
+      expect(calls.writes).toBe(0);
+      expect(fs.readFileSync(config, 'utf8')).toBe(original);
+      expect(messages.warning.some(m => m.includes('pyrightconfig.json'))).toBe(true);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('K-PYRIGHTCONFIG-002: confirmed manual takeover merges managed keys and keeps user keys', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-process-manual-ok-'));
+    try {
+      fs.mkdirSync(path.join(root, 'scripts/base'), { recursive: true });
+      const config = path.join(root, 'pyrightconfig.json');
+      fs.writeFileSync(config, '{"typeCheckingMode": "strict", "extraPaths": ["my/libs"]}\n');
+      const { deps, calls } = makeCountingDeps();
+      const originalWarning = window.showWarningMessage;
+      window.showWarningMessage = (async () => '重写') as typeof originalWarning;
+      try {
+        await syncProcessPythonConfiguration(makeContext(), root, [path.join(root, 'scripts')],
+          path.join(root, '.kbengine/stubs'), [], deps, undefined, undefined, { manual: true });
+      } finally {
+        window.showWarningMessage = originalWarning;
+      }
+      expect(calls.writes).toBe(1);
+      const merged = parse(fs.readFileSync(config, 'utf8'));
+      // User keys survive verbatim; the managed segments join around them.
+      expect(merged.typeCheckingMode).toBe('strict');
+      expect(merged.extraPaths[0]).toBe('my/libs');
+      expect(merged.extraPaths).toContain('.kbengine/stubs/shared');
+      expect(merged.executionEnvironments[0].root).toBe('scripts/base');
+      // The takeover is loud: the changed keys are announced.
+      expect(messages.info.some(m => m.includes('变更键'))).toBe(true);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 });
@@ -220,11 +349,15 @@ describe.skipIf(!hasPyright)('real Pyright process isolation', () => {
           if (line.includes('EXPECT_ERROR')) { expected.add(`${role}:${index}`); }
         });
       }
+      // K-PYRIGHTCONFIG-002: the auto chain only touches a file it created,
+      // so bootstrap the managed config first, then merge the user keys in.
+      const context = makeContext();
+      await syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')], stubs, []);
       fs.writeFileSync(path.join(root, 'pyrightconfig.json'), JSON.stringify({
         include: ['scripts', ...['base', 'cell', 'bots', 'client'].map(role => `.kbengine/stubs/${role}/entity_types.pyi`)],
         pythonVersion: '3.11', typeCheckingMode: 'strict'
       }));
-      await syncProcessPythonConfiguration(makeContext(), root, [path.join(root, 'scripts')], stubs, []);
+      await syncProcessPythonConfiguration(context, root, [path.join(root, 'scripts')], stubs, []);
       const result = spawnSync('pyright', ['--outputjson', '-p', root], { encoding: 'utf8', timeout: 20000 });
       expect(result.error).toBeUndefined();
       const report = JSON.parse(result.stdout);

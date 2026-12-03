@@ -21,6 +21,7 @@ import {
   configurationOverrides,
   messages,
   Uri,
+  window,
   windowState,
   workspace as stubWorkspace,
   workspaceState
@@ -821,20 +822,25 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
   const makeMemoryDeps = (seed: Record<string, string> = {}): {
     files: Map<string, string>;
     writes: number;
+    reads: number;
     exists: (file: string) => boolean;
     readFile: (file: string) => string;
     writeFile: (file: string, text: string) => void;
     mkdir: (dir: string) => void;
   } => {
     const files = new Map(Object.entries(seed));
-    const state = { writes: 0 };
+    const state = { writes: 0, reads: 0 };
     return {
       files,
       get writes(): number {
         return state.writes;
       },
+      get reads(): number {
+        return state.reads;
+      },
       exists: (file: string): boolean => files.has(file),
       readFile: (file: string): string => {
+        state.reads += 1;
         const content = files.get(file);
         if (content === undefined) {
           throw new Error(`missing ${file}`);
@@ -858,8 +864,20 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     memento.clear();
   });
 
+  // silent(激活期自动链)路径先过 KBEngine workspace 门:注入返回信号文件的
+  // fake findFiles 模拟 KBEngine 项目(与「静默模式全程零提示」用例同法)。
+  const stubKbeSignals = (): void => {
+    (stubWorkspace as unknown as { findFiles: unknown }).findFiles = async () => [
+      Uri.file('/ws/entities/entities.xml')
+    ];
+  };
+  const clearKbeSignals = (): void => {
+    delete (stubWorkspace as { findFiles?: unknown }).findFiles;
+  };
+
   it('进程档(base 进程桩在盘)自动写出 pyrightconfig.json:角色环境/全局 stubPath/噪声压制基线', async () => {
     stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    stubKbeSignals();
     // 进程档判定面 = <存根目录>/base/KBEngine/__init__.pyi;角色根目录用标记键
     const mem = makeMemoryDeps({
       '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
@@ -871,7 +889,7 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     await syncPythonExtraPaths(makeContext(), {
       exists: (): boolean => true,
       listSubdirs: (): string[] => []
-    }, { processConfigDeps: mem });
+    }, { processConfigDeps: mem, silent: true });
 
     const written = mem.files.get('/ws/pyrightconfig.json');
     expect(written).toBeTruthy();
@@ -896,26 +914,65 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     expect(config.extraPaths[0]).toBe('.kbengine/stubs/shared');
     expect(config.extraPaths).toContain('scripts');
     expect(config.extraPaths).toContain('.kbengine/stubs');
+    clearKbeSignals();
     stubWorkspace.workspaceFolders = [];
   });
 
-  it('用户键/用户 stubPath/用户 executionEnvironments 一律保留(只管自己那一段)', async () => {
+  it('已存在的用户 pyrightconfig.json:自动链零读零写一字不动(K-PYRIGHTCONFIG-002)', async () => {
     stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    stubKbeSignals();
+    const original = JSON.stringify({
+      typeCheckingMode: 'basic',
+      stubPath: 'my-stubs',
+      extraPaths: ['/opt/libs'],
+      executionEnvironments: [{ root: 'scripts/common', extraPaths: ['my-stuff'] }]
+    });
     const mem = makeMemoryDeps({
       '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
       '/ws/scripts/base': '',
-      '/ws/pyrightconfig.json': JSON.stringify({
-        typeCheckingMode: 'basic',
-        stubPath: 'my-stubs',
-        extraPaths: ['/opt/libs'],
-        executionEnvironments: [{ root: 'scripts/common', extraPaths: ['my-stuff'] }]
-      })
+      '/ws/pyrightconfig.json': original
     });
 
     await syncPythonExtraPaths(makeContext(), {
       exists: (): boolean => true,
       listSubdirs: (): string[] => []
-    }, { processConfigDeps: mem });
+    }, { processConfigDeps: mem, silent: true });
+
+    // 存在即用户接管:自动链连读都不读,一个字节不动。
+    expect(mem.reads).toBe(0);
+    expect(mem.writes).toBe(0);
+    expect(mem.files.get('/ws/pyrightconfig.json')).toBe(original);
+    // settings 面(extraPaths/stubPath/噪声压制)不受该闸影响,照常接线。
+    expect(workspaceState.workspaceConfigurationUpdates.length).toBeGreaterThanOrEqual(3);
+    clearKbeSignals();
+    stubWorkspace.workspaceFolders = [];
+  });
+
+  it('本扩展创建过的 pyrightconfig.json:自动链继续对齐且用户键原样保留', async () => {
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    stubKbeSignals();
+    const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
+      '/ws/scripts/base': ''
+    });
+    const context = makeContext();
+    const sync = (): Promise<void> => syncPythonExtraPaths(context, {
+      exists: (): boolean => true,
+      listSubdirs: (): string[] => []
+    }, { processConfigDeps: mem, silent: true });
+    await sync(); // 首次创建并把该目录标记为托管
+
+    // 用户随后手改托管文件:自己的键(executionEnvironments 外的键、自己的
+    // 环境与 extraPaths 条目)在后续对齐轮一律原样保留。
+    const created = JSON.parse(mem.files.get('/ws/pyrightconfig.json')!) as Record<string, unknown>;
+    mem.files.set('/ws/pyrightconfig.json', JSON.stringify({
+      ...created,
+      typeCheckingMode: 'basic',
+      stubPath: 'my-stubs',
+      extraPaths: ['/opt/libs'],
+      executionEnvironments: [{ root: 'scripts/common', extraPaths: ['my-stuff'] }]
+    }));
+    await sync();
 
     const config = JSON.parse(mem.files.get('/ws/pyrightconfig.json')!) as {
       typeCheckingMode: string;
@@ -940,6 +997,56 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     // 管理段照常并入:进程桩环境与用户环境共存
     expect(config.executionEnvironments.find(env => env.root === 'scripts/base')?.extraPaths[0])
       .toBe('.kbengine/stubs/base');
+    clearKbeSignals();
+    stubWorkspace.workspaceFolders = [];
+  });
+
+  it('手动命令面板接管:已存在文件先确认,取消则一字不动(K-PYRIGHTCONFIG-002)', async () => {
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    const original = '{"typeCheckingMode": "strict"}\n';
+    const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
+      '/ws/scripts/base': '',
+      '/ws/pyrightconfig.json': original
+    });
+    // 非 silent = 命令面板手动重跑;替身窗口默认取消确认框,用户文件一字不动。
+    await syncPythonExtraPaths(makeContext(), {
+      exists: (): boolean => true,
+      listSubdirs: (): string[] => []
+    }, { processConfigDeps: mem });
+
+    expect(mem.writes).toBe(0);
+    expect(mem.files.get('/ws/pyrightconfig.json')).toBe(original);
+    expect(messages.warning.some(m => m.includes('pyrightconfig.json'))).toBe(true);
+    stubWorkspace.workspaceFolders = [];
+  });
+
+  it('手动接管确认后:写入且出声变更键,用户键保留(K-PYRIGHTCONFIG-002)', async () => {
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    const mem = makeMemoryDeps({
+      '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
+      '/ws/scripts/base': '',
+      '/ws/pyrightconfig.json': '{"typeCheckingMode": "strict"}\n'
+    });
+    const originalWarning = window.showWarningMessage;
+    window.showWarningMessage = (async () => '重写') as typeof originalWarning;
+    try {
+      await syncPythonExtraPaths(makeContext(), {
+        exists: (): boolean => true,
+        listSubdirs: (): string[] => []
+      }, { processConfigDeps: mem });
+    } finally {
+      window.showWarningMessage = originalWarning;
+    }
+
+    const config = JSON.parse(mem.files.get('/ws/pyrightconfig.json')!) as {
+      typeCheckingMode: string;
+      executionEnvironments: Array<{ root: string }>;
+    };
+    expect(config.typeCheckingMode).toBe('strict');
+    expect(config.executionEnvironments.some(env => env.root === 'scripts/base')).toBe(true);
+    // 写完出声:告知改了哪些键。
+    expect(messages.info.some(m => m.includes('变更键'))).toBe(true);
     stubWorkspace.workspaceFolders = [];
   });
 
@@ -960,6 +1067,7 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
 
   it('幂等:内容一致的第二轮同步零文件写(只在值有变化时落盘)', async () => {
     stubWorkspace.workspaceFolders = [{ uri: Uri.file('/ws'), name: 'ws', index: 0 }];
+    stubKbeSignals();
     const mem = makeMemoryDeps({
       '/ws/.kbengine/stubs/base/KBEngine/__init__.pyi': '',
       '/ws/scripts/base': ''
@@ -969,15 +1077,16 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     await syncPythonExtraPaths(context, {
       exists: (): boolean => true,
       listSubdirs: (): string[] => []
-    }, { processConfigDeps: mem });
+    }, { processConfigDeps: mem, silent: true });
     expect(mem.files.has('/ws/pyrightconfig.json')).toBe(true);
     expect(mem.writes).toBe(1);
 
     await syncPythonExtraPaths(context, {
       exists: (): boolean => true,
       listSubdirs: (): string[] => []
-    }, { processConfigDeps: mem });
+    }, { processConfigDeps: mem, silent: true });
     expect(mem.writes).toBe(1);
+    clearKbeSignals();
     stubWorkspace.workspaceFolders = [];
   });
 });

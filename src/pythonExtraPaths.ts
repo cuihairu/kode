@@ -458,9 +458,13 @@ export async function syncPythonExtraPaths(
       }
     }
     if (processMode) {
+      // K-PYRIGHTCONFIG-002: thread the manual face through — the activation
+      // auto chain (silent) may only create or align extension-owned configs,
+      // while the command-panel rerun is the takeover entry for an existing
+      // pyrightconfig.json (confirm-gated inside).
       await syncProcessPythonConfiguration(context, workspaceRoot,
         pythonScriptRootCandidates(workspaceRoot, deps, configuredAssetsRoot), stubRoot, plan.userPaths, configDeps, userStubPath,
-        resolveAssetsRootForWorkspace(workspaceRoot));
+        resolveAssetsRootForWorkspace(workspaceRoot), { manual: !options.silent });
     }
   }
   if (written.length > 0 && !options.silent) {
