@@ -2021,6 +2021,16 @@ If `Attach to Component` fails, check these first:
   - Success notifies with the output file path and logs to the 「KBEngine Protocol Tooling」 channel; failure notifies with the CLI's own error text (stderr first, then stdout, then exit code)
   - The auto-rebuild face (default on, `kbengine.protocol.schemaAutoBuild`) rebuilds on protocol definition file events (`.def` / `types.xml` / `entities.xml` / `alias.xml`) inside the project root, debounced through the shared merger and coalesced by an in-flight scheduler (one trailing rebuild, no queue amplification); Python files are structurally never watched; activation spawns no process — initial build happens on the first protocol file event or via this command
 
+### `kbengine.protocol.compareBaseline`
+
+- Title: `KBEngine: 对比客户端协议基线`
+- Purpose: from the active `.def` editor, compare the method (RPC) at the cursor against a client-protocol baseline (IDE-CHANGE-002) — pick a baseline Schema JSON (produced by `kbengine.protocol.buildSchema`-style `schema build` against the old asset root), and the current workspace schema is rebuilt fresh before the comparison (a stale cached schema is never compared)
+- Behavior:
+  - Guards are honest stop-points with no action: no active `.def` editor / cursor not on a method declaration (reuses the RUST-141 symbol resolver, so `Properties` faces are refused) / baseline dialog cancelled
+  - The comparison runs the kode-kbengine CLI `schema diff-classified` (SER-13 classified face): old vs new signature (argument display names in wire order), the two orthogonal verdicts (`wire_compatible` = full-redeploy decode face; `handshake_safe` = internal-channel defs-md5 digest equality — pure additions included), the per-change engine-gate classification (`handshake_rejected` / `silent_risk` / `un_gated`) with wire detail per argument slot
+  - The report lands in the 「KBEngine Protocol Tooling」 channel and names the current declaration position (`<file>.def:<line>` — honest miss when the declaration line cannot be located) and ends with the CLI's own honesty note verbatim
+  - Exit code 2 (unknown subcommand) reports the discovered CLI binary as too old instead of fabricating a comparison; exit 0/1 both carry the full report on stdout (1 = `wire_compatible=false`, same convention as `schema diff`)
+
 ### `kbengine.protocol.openPcap`
 
 - Title: `KBEngine: 在 Wireshark 中打开 PCAP`

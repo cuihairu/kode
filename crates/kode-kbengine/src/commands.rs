@@ -40,6 +40,7 @@ pub fn dispatch(cmd: Command) -> CmdResult {
             out,
         } => schema_build(&project, defaults.as_deref(), out.as_deref()),
         Command::SchemaDiff { old, new } => schema_diff(&old, &new),
+        Command::SchemaDiffClassified { old, new } => schema_diff_classified(&old, &new),
         Command::SchemaInspect {
             schema,
             message,
@@ -132,6 +133,22 @@ fn schema_diff(old: &str, new: &str) -> CmdResult {
     let new_schema = load_schema(new)?;
     let report = compat::check(&old_schema, &new_schema);
     let code = if report.compatible { 0 } else { 1 };
+    Ok(CmdOutcome {
+        stdout: serde_json::to_string_pretty(&report).expect("json"),
+        code,
+    })
+}
+
+/// SER-13 classified face: same inputs as `schema diff`, but every change
+/// carries its engine-gate classification and wire detail (LayoutCompatReport).
+/// Exit code 0 = wire_compatible (full-redeploy decode face), matching the
+/// `schema diff` convention; the handshake verdict is data inside the report
+/// (`handshake_safe`), not the exit code.
+fn schema_diff_classified(old: &str, new: &str) -> CmdResult {
+    let old_schema = load_schema(old)?;
+    let new_schema = load_schema(new)?;
+    let report = compat::check_classified(&old_schema, &new_schema);
+    let code = if report.wire_compatible { 0 } else { 1 };
     Ok(CmdOutcome {
         stdout: serde_json::to_string_pretty(&report).expect("json"),
         code,

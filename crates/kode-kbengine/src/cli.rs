@@ -52,6 +52,9 @@ pub enum Command {
     },
     /// `schema diff --old <schema.json> --new <schema.json>`
     SchemaDiff { old: String, new: String },
+    /// `schema diff-classified --old <schema.json> --new <schema.json>`
+    /// (SER-13 LayoutCompatReport: per-change engine-gate classification)
+    SchemaDiffClassified { old: String, new: String },
     /// `schema inspect --schema <schema.json> [--message <name>]
     ///  [--message-id <n>] [--entity <name>]`
     SchemaInspect {
@@ -158,6 +161,18 @@ pub fn parse_args(args: &[String]) -> Parsed {
                     },
                     _ => usage_error("schema diff requires --old <a.json> --new <b.json>".into()),
                 },
+                Some("diff-classified") => match (parsed.opt("old"), parsed.opt("new")) {
+                    (Some(o), Some(n)) => Parsed {
+                        command: Command::SchemaDiffClassified {
+                            old: o.to_string(),
+                            new: n.to_string(),
+                        },
+                        usage_error: None,
+                    },
+                    _ => {
+                        usage_error("schema diff-classified requires --old <a.json> --new <b.json>".into())
+                    }
+                },
                 Some("inspect") => match parsed.opt("schema") {
                     Some(s) => {
                         let message_id =
@@ -177,7 +192,9 @@ pub fn parse_args(args: &[String]) -> Parsed {
                     }
                     None => usage_error("schema inspect requires --schema <file.json>".into()),
                 },
-                _ => usage_error("schema subcommands: validate | build | diff | inspect".into()),
+                _ => usage_error(
+                    "schema subcommands: validate | build | diff | diff-classified | inspect".into()
+                ),
             }
         }
         Some("decode") => match parsed.opt("hex") {
@@ -268,6 +285,7 @@ USAGE:
   kode-kbengine schema validate --project <dir> [--defaults <messages_fixed_defaults.xml>]
   kode-kbengine schema build   --project <dir> [--defaults <xml>] [--out <schema.json>]
   kode-kbengine schema diff    --old <schema.json> --new <schema.json>
+  kode-kbengine schema diff-classified --old <schema.json> --new <schema.json>
   kode-kbengine schema inspect --schema <schema.json> [--message <name>]
                                [--message-id <n>] [--entity <name>]
   kode-kbengine decode --hex <hex> [--defaults <xml>] [--flow loginapp|baseapp]
@@ -358,6 +376,9 @@ mod tests {
         // diff without --new.
         let p = parse_args(&args(&["schema", "diff", "--old", "a.json"]));
         assert_usage_error(&p, "schema diff requires --old");
+        // diff-classified without --new.
+        let p = parse_args(&args(&["schema", "diff-classified", "--old", "a.json"]));
+        assert_usage_error(&p, "schema diff-classified requires --old");
         // inspect without --schema.
         let p = parse_args(&args(&["schema", "inspect"]));
         assert_usage_error(&p, "schema inspect requires --schema");
@@ -373,7 +394,10 @@ mod tests {
         assert_usage_error(&p, "--message-id expects a u16");
         // Unknown schema subcommand.
         let p = parse_args(&args(&["schema", "frobnicate"]));
-        assert_usage_error(&p, "schema subcommands: validate | build | diff | inspect");
+        assert_usage_error(
+            &p,
+            "schema subcommands: validate | build | diff | diff-classified | inspect",
+        );
         // Completely unknown command (the first argument goes into the message).
         let p = parse_args(&args(&["frobnicate", "--x"]));
         assert_usage_error(&p, "unknown command: frobnicate");

@@ -30,6 +30,7 @@ import { ensureConfigResolved } from '../serverConfigResolve';
 import { registerStartupViewPlaceholders } from '../startupViewPlaceholders';
 import { setupProtocolTooling } from '../protocolTooling';
 import { setupProtocolSchemaSync } from '../protocolSchemaSync';
+import { setupProtocolBaselineCompare } from '../protocolBaselineCompare';
 import { setupProtocolPcapActions } from '../protocolPcapActions';
 import { getLastDefMd5CheckOutcome, setupDefMd5Check } from '../defMd5Check';
 import { defaultDefFingerprintDeps, setupDefFingerprintInspector } from '../defFingerprintInspector';
@@ -207,6 +208,10 @@ export function activateInfrastructure(
   // PA-007 第二增量:协议 Schema 建图命令 + 协议文件监听自动重建
   // (schemaAutoBuild 默认开;激活不主动起子进程,通道与句柄自入 subscriptions)。
   setupProtocolSchemaSync(context);
+  // IDE-CHANGE-002: compare the client protocol baseline from the current
+  // DEF (user-picked baseline Schema JSON, current side rebuilt fresh; CLI
+  // diff-classified classified face, report lands in the protocol channel).
+  setupProtocolBaselineCompare(context);
   // PA-007 第三增量:一键开 PCAP(Wireshark GUI)+ 跑 TShark(CLI capture
   // analyze);对话框取消零动作,通道与命令句柄自入 subscriptions。
   setupProtocolPcapActions(context);

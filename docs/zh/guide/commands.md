@@ -1805,6 +1805,16 @@ KBEngine 的调试模型不是“启动一个 Python 文件”。这里的 Pytho
   - 成功以通知给出输出文件路径并落通道「KBEngine Protocol Tooling」；失败以通知带 CLI 自身错误文本（stderr 优先，回落 stdout，再回落退出码）
   - 自动重建面（默认开，`kbengine.protocol.schemaAutoBuild`）在项目根内的协议定义文件事件（`.def` / `types.xml` / `entities.xml` / `alias.xml`）触发，经共享合并器防抖 + 在途串行器合并（只补一轮尾随重建，不排队放大）；Python 文件结构性不在监听范围；激活不主动起子进程——首次生成发生在首个协议文件事件或本命令
 
+### `kbengine.protocol.compareBaseline`
+
+- 标题：`KBEngine: 对比客户端协议基线`
+- 作用：从活动 `.def` 编辑器出发，对比光标处方法（RPC）与客户端协议基线（IDE-CHANGE-002）——选定一份基线 Schema JSON（建议由 `schema build` 对旧资产根生成，同 `kbengine.protocol.buildSchema` 的产物形态），对比前当前工作区 Schema 现场重建（绝不拿陈旧缓存对比）
+- 行为：
+  - 各守卫都是如实中止、零动作：无活动 `.def` 编辑器 / 光标不在方法声明上（复用 RUST-141 符号解析器，`Properties` 面拒答）/ 基线对话框取消
+  - 对比经 kode-kbengine CLI `schema diff-classified`（SER-13 分类面）：旧/新签名（wire 序参数展示名）、两个正交判定（`wire_compatible`=全量重部署解码面；`handshake_safe`=内部通道 defs-md5 聚合等值——纯新增也拒）、逐变更引擎闸分类（`handshake_rejected` / `silent_risk` / `un_gated`）与逐参数位 wire 明细
+  - 报告落通道「KBEngine Protocol Tooling」，给出当前声明位置（`<文件>.def:<行>`，定位失败如实注明），并以 CLI 自身诚实边界注原文收尾
+  - 退出码 2（不认识的子命令）如实报告「检出的 CLI 二进制过旧」，不伪造对比结果；退出码 0/1 的 stdout 都是完整报告（1 = `wire_compatible=false`，与 `schema diff` 同规）
+
 ### `kbengine.protocol.openPcap`
 
 - 标题：`KBEngine: 在 Wireshark 中打开 PCAP`
