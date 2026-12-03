@@ -7,7 +7,7 @@
  * approximate: the classification is lexical (assignment shape), never
  * silently merged as language-provider truth.
  */
-import { classifyRwPythonSite, type RwSite } from './rwReferencesCore';
+import { buildRwStatementSpans, classifyRwPythonSite, rwStatementSpanAt, type RwSite } from './rwReferencesCore';
 import { maskPythonNonCode } from './pythonLexicalMask';
 
 export interface RwLexicalDirEntry {
@@ -96,6 +96,9 @@ export function scanRwLexicalOccurrences(
       fileCount += 1;
       const lines = text.split(/\r?\n/);
       const codeLines = maskPythonNonCode(text).split(/\r?\n/);
+      // IDE-REF-011/012: classify against continuation-joined statements so
+      // unpack targets and del targets on other lines keep their true shape.
+      const statementSpans = buildRwStatementSpans(codeLines);
       for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
         pattern.lastIndex = 0;
         let match: RegExpExecArray | null;
@@ -109,7 +112,8 @@ export function scanRwLexicalOccurrences(
               symbol
             },
             codeLines[lineIndex],
-            undefined
+            undefined,
+            rwStatementSpanAt(statementSpans, lineIndex) ?? undefined
           ));
         }
       }

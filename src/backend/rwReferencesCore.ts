@@ -123,6 +123,95 @@ export function boundRwCode(text: string | undefined): string {
   return trimmed.length <= RW_CODE_LIMIT ? trimmed : `${trimmed.slice(0, RW_CODE_LIMIT - 1)}…`;
 }
 
+/**
+ * IDE-REF-011/012: one logical Python statement, continuation lines joined
+ * into a single line of text. Tuple-unpack targets (`a, b = pair()`), targets
+ * on a continuation line (`a,\n    b = pair()`) and cross-line del targets
+ * (`del a,\n    b`) are only visible as assignment/delete shapes in the joined
+ * view; single-line analysis misclassifies them as reads.
+ */
+export interface RwStatementSpan {
+  /** 0-based first line of the statement (inclusive). */
+  startLine: number;
+  /** 0-based line after the statement (exclusive). */
+  endLine: number;
+  /** Joined text: first line verbatim, continuations trimmed and space-joined. */
+  text: string;
+  /** Column of each source line's start within the joined text. */
+  lineColumns: number[];
+}
+
+/** Quote-aware net bracket depth delta of one (masked) line. */
+function bracketDepthDelta(line: string): number {
+  let depth = 0;
+  let quote: string | null = null;
+  let escaped = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quote !== null) {
+      if (escaped) { escaped = false; }
+      else if (ch === '\\') { escaped = true; }
+      else if (ch === quote) { quote = null; }
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (ch === '(' || ch === '[' || ch === '{') { depth += 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { if (depth > 0) { depth -= 1; } }
+  }
+  return depth;
+}
+
+/**
+ * Group masked code lines into logical statement spans. A statement continues
+ * while its last line ends with a backslash or brackets remain open. Joining
+ * drops the trailing backslash and trims continuation lines (single-space
+ * join) so target/operator shapes read as on one line.
+ */
+export function buildRwStatementSpans(codeLines: readonly string[]): RwStatementSpan[] {
+  const spans: RwStatementSpan[] = [];
+  let depth = 0;
+  let open = false;
+  let startLine = 0;
+  let text = '';
+  let lineColumns: number[] = [];
+  for (let i = 0; i < codeLines.length; i += 1) {
+    const raw = codeLines[i];
+    if (!open) {
+      startLine = i;
+      text = '';
+      lineColumns = [];
+    }
+    // The recorded column must account for the join space so raw-line
+    // character columns map onto the joined text 1:1 (continuation lines keep
+    // their indentation; only the trailing backslash is dropped, on any line).
+    lineColumns.push(text.length + (text.length > 0 ? 1 : 0));
+    const joinsNext = /\\\s*$/.test(raw);
+    const joinable = raw.replace(/\\\s*$/, '');
+    text += (text.length > 0 ? ' ' : '') + joinable;
+    depth += bracketDepthDelta(raw);
+    if (!joinsNext && depth <= 0) {
+      depth = 0;
+      spans.push({ startLine, endLine: i + 1, text, lineColumns });
+      open = false;
+    } else {
+      open = true;
+    }
+  }
+  if (open) {
+    spans.push({ startLine, endLine: codeLines.length, text, lineColumns });
+  }
+  return spans;
+}
+
+/** The statement span containing `line`, or null for top-level positions. */
+export function rwStatementSpanAt(
+  spans: readonly RwStatementSpan[],
+  line: number
+): RwStatementSpan | null {
+  return spans.find(span => line >= span.startLine && line < span.endLine) ?? null;
+}
+
+
 interface AssignmentShape {
   write: boolean;
   /** Augmented assignment or subscript assignment: the site is also a read. */
@@ -211,6 +300,39 @@ function assignmentScanColumn(lineText: string, character: number): number {
   return start;
 }
 
+/**
+ * Keyword-argument default context: the symbol sits inside a CALL paren
+ * (`f(x, sym=1)`), where `sym=` binds a parameter, never a store target.
+ * A comma- or paren-ended prefix alone is not enough — a tuple target list
+ * (`a, b = pair()` / `(a, b) = pair()`) ends the same way at top level and
+ * must stay writable. The enclosing bracket must be a call: the most recent
+ * unclosed `(` is preceded by an identifier/closing bracket.
+ */
+function insideCallArgument(prefix: string): boolean {
+  const stack: Array<{ ch: string; index: number }> = [];
+  let quote: string | null = null;
+  let escaped = false;
+  for (let i = 0; i < prefix.length; i += 1) {
+    const ch = prefix[i];
+    if (quote !== null) {
+      if (escaped) { escaped = false; }
+      else if (ch === '\\') { escaped = true; }
+      else if (ch === quote) { quote = null; }
+      continue;
+    }
+    if (ch === '"' || ch === "'") { quote = ch; continue; }
+    if (ch === '(' || ch === '[' || ch === '{') { stack.push({ ch, index: i }); continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { stack.pop(); }
+  }
+  const top = stack[stack.length - 1];
+  if (!top || top.ch !== '(') {
+    return false;
+  }
+  const before = prefix.slice(0, top.index).trimEnd();
+  const last = before.slice(-1);
+  return /[A-Za-z0-9_$)\]]$/.test(last);
+}
+
 /** Assignment shape of the access starting at `character` on its line. */
 export function detectRwAssignmentShape(lineText: string, character: number): AssignmentShape {
   const operator = findAssignmentOperator(lineText, assignmentScanColumn(lineText, character));
@@ -292,27 +414,53 @@ export function classifyRwTextSite(
 export function classifyRwPythonSite(
   site: RwSourceSite,
   lineText: string,
-  highlightKind: number | undefined
+  highlightKind: number | undefined,
+  statement?: RwStatementSpan
 ): RwSite {
-  const end = site.character + (site.symbol?.length ?? 0);
-  const prefix = lineText.slice(0, site.character);
-  const suffix = lineText.slice(end);
-  const operator = findAssignmentOperator(suffix, 0);
+  const symbolLength = site.symbol?.length ?? 0;
+  let prefix: string;
+  let suffix: string;
+  let operator: { index: number; augmented: boolean } | null;
+  if (statement && site.line >= statement.startLine && site.line < statement.endLine) {
+    // Joined-statement view (IDE-REF-011/012): the operator search and the
+    // target-side shapes run on the continuation-joined text, so unpack
+    // targets and del targets on other lines classify correctly.
+    const base = statement.lineColumns[site.line - statement.startLine] ?? 0;
+    prefix = statement.text.slice(0, base + site.character);
+    suffix = statement.text.slice(base + site.character + symbolLength);
+    operator = findAssignmentOperator(suffix, 0);
+  } else {
+    prefix = lineText.slice(0, site.character);
+    suffix = lineText.slice(site.character + symbolLength);
+    operator = findAssignmentOperator(suffix, 0);
+  }
   const targetSuffix = operator ? suffix.slice(0, operator.index).trim() : '';
-  const subscript = /^\[.*\]$/.test(targetSuffix);
+  const subscriptShape = /^\[.*\]$/.test(targetSuffix);
   const annotation = /^:\s*[^:=;]+$/.test(targetSuffix)
     && /^\s*(?:[\p{ID_Start}_]\w*\s*\.\s*)*$/u.test(prefix);
   const typeUse = /^\s*[\w.]+\s*:\s*$/.test(prefix)
     && !/^\s*(?:else|try|finally)\s*:/.test(prefix);
-  const keywordArgument = /(?:[(,])\s*$/.test(prefix);
-  const store = operator !== null && !typeUse && !keywordArgument && (!targetSuffix || subscript || annotation);
-  const dual = store && (operator.augmented || subscript);
-  const deletion = /(?:^|[:;])\s*del\s+(?:[\w.]+\s*,\s*)*(?:[\w.]*\.)?$/.test(prefix)
-    && /^\s*(?:[,;#]|$)/.test(suffix);
+  const keywordArgument = insideCallArgument(prefix);
+  // Target-list shape: only names, commas and target brackets between the
+  // symbol and the operator — a tuple/unpack target list (IDE-REF-011).
+  const unpackTargets = /^[\s,()[\]\w.]*$/.test(targetSuffix);
+  const store = operator !== null && !typeUse && !keywordArgument
+    && (!targetSuffix || subscriptShape || annotation || unpackTargets);
+  const dual = store && operator !== null && (operator.augmented || subscriptShape);
+  // Deletion target (IDE-REF-012): the del chain may carry completed
+  // subscript pairs between targets, and the site itself may be a container
+  // directly followed by its subscript (`del obj[key]` -> obj deletes).
+  const deletion = /(?:^|[:;])\s*del\s+(?:[\w.]+\s*(?:\[[^\[\]]*\])?\s*,\s*)*(?:[\w.]*\.)?$/.test(prefix)
+    && /^\s*(?:[,;#]|\[[^\[\]]*\]\s*(?:[,;#]|$)|$)/.test(suffix);
+  // The key inside a del subscript is evaluated, not deleted (`del obj[key]`
+  // -> key reads).
+  const delKeyRead = /(?:^|[:;])\s*del\s+/.test(prefix) && /\[[^\[\]]*$/.test(prefix);
 
   let kinds: RwKind[];
   if (deletion) {
     kinds = ['delete'];
+  } else if (delKeyRead && !store) {
+    kinds = ['read'];
   } else if (dual) {
     kinds = ['read', 'write'];
   } else if (highlightKind === RW_HIGHLIGHT_WRITE || (highlightKind !== RW_HIGHLIGHT_READ && store)) {
