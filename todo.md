@@ -3426,9 +3426,9 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 - [ ] IDE-REF-008 [P1] 验证冷启动中的 DEF 引用反馈。验收：索引未就绪和就绪后确无引用可以从操作结果区分。
 - [ ] IDE-REF-009 [P1] 验证未保存 Python 编辑后的 DEF 分组。验收：把读取和赋值移行后，分组与跳转使用编辑器缓冲区的新位置。
 - [ ] IDE-REF-010 [P1] 验证跨根同名 DEF 的读写分组。验收：A/B 均声明同名属性，通过 A 的 DEF 触发时只出现 A 的语义结果。
-- [ ] IDE-REF-011 [P2] 完善普通 Python 的解包和跨行赋值分类。验收：元组赋值、跨行赋值和右侧读取有独立真值案例。
-- [ ] IDE-REF-012 [P2] 扩展删除分类到 Python 下标和跨行目标。验收：用 `del obj[key]` 的容器、键和删除目标分别断言访问含义。
-- [ ] IDE-REF-013 [P2] 处理同一文件内多种别名的高亮分类。验收：原生提供者返回两个别名的引用时，两个别名各自的读写标记均能保留。
+- [x] IDE-REF-011 [P2] 完善普通 Python 的解包和跨行赋值分类。验收：元组赋值、跨行赋值和右侧读取有独立真值案例。（a6333a40d：`buildRwStatementSpans` 括号/反斜杠接续成逻辑语句（列映射含 join 空位补偿，续行保留缩进、剥行尾反斜杠），`classifyRwPythonSite` 增语句视图腿；解包目标判定=符号到顶层 `=` 之间只含名字/逗号/括号；keywordArgument 收紧为「最近未闭 `(` 前是标识符/闭括号」的调用实参位——顶层逗号结尾的解包前缀不再误判。独立真值：`a, b = fetch_pair()` 双 write、`(left, right) = pair()` 双 write、反斜杠跨行目标双 write、`call(alpha, beta=1)` 实参双 read、右值 read、词法全扫同口径。）
+- [x] IDE-REF-012 [P2] 扩展删除分类到 Python 下标和跨行目标。验收：用 `del obj[key]` 的容器、键和删除目标分别断言访问含义。（a6333a40d：del 链正则允许目标间带完整下标对，容器直跟下标（`del obj[key]` 的 obj）判 delete；下标内键（delKeyRead 且非 store）判 read；反斜杠接续的跨行 del 目标经语句视图判 delete。真值：chest=delete/gold_key=read、跨行双 delete、`del bag[coin], spare` 三位齐断、普通下标读取双 read 不误判。）
+- [x] IDE-REF-013 [P2] 处理同一文件内多种别名的高亮分类。验收：原生提供者返回两个别名的引用时，两个别名各自的读写标记均能保留。（a6333a40d 验证闭合：对拍测试钉死 alignRwReferences 双别名行为——无期望拼写时各别名位按本行形状各自分类（write / ⇄ / read 全保留，⇄ 顺序为 python 腿 read-write 原序）；给定期望拼写时大小写敏感只留精确拼写位，各别名标记不变。）
 - [ ] IDE-REF-014 [P2] 在 Windows 用户环境复核读写快捷键。验收：记录实际命中的命令或与之冲突的绑定及来源。
 - [x] IDE-REF-015 [P1] 让 DEF 属性的读写查询复用语义引用。验收：Linux VS Code 实测同一个声明列出读、写、增强赋值和直接删除，排除无关类的同名访问。（载体=读写分组收口 commit：DEF 属性走语义引用分类 `classifyRwPythonSite`，无关同名 Python 符号不混入，tests/rwReferences.test.ts 26 例绿）
 - [x] IDE-REF-016 [P1] 接入原生的文档高亮查询并扩展入口。验收：真实 TypeScript 提供者的赋值和使用分别落入写入与读取组，DEF 右键和快捷键适用条件一致。（载体=读写分组收口 commit：`executeDocumentHighlights` 公开 API 复用语言服务读写标记，右键 when 放宽 `editorHasReferenceProvider`，快捷键 when 统一 `editorTextFocus` 前缀）
