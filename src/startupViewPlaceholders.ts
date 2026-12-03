@@ -28,6 +28,8 @@ export const KBENGINE_SIDEBAR_VIEW_IDS: readonly string[] = [
   'kbengine.entityExplorer',
   // RUST-167 type preview (API type tree / typing coverage / missing mappings / source jumps)
   'kbengine.typePreview',
+  // REF-RW-003 persistent grouped reference tree (WRITE/READ/DELETE + site rows)
+  'kbengine.rwReferences',
   'kbengine.debugTargets',
   'kbengine.config',
   'kbengine.gitHistory',

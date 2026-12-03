@@ -951,5 +951,6 @@
   "KBEngine engine binary (kbengine.binPath)": "KBEngine engine binary (kbengine.binPath)",
   "KBEngine engine config kbengine.xml (kbengine.configPath)": "KBEngine engine config kbengine.xml (kbengine.configPath)",
   "no scripts root found under {root}; tried: {list}; if scripts live under a custom assets root, set kbengine.assetsRoot": "no scripts root found under {root}; tried: {list}; if scripts live under a custom assets root, set kbengine.assetsRoot",
-  "scripts root: {root}": "scripts root: {root}"
+  "scripts root: {root}": "scripts root: {root}",
+  "Jump to Reference": "跳转到引用点"
 }

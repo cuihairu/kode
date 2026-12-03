@@ -33,6 +33,11 @@ import {
   type RwSourceSite
 } from './backend/rwReferencesCore';
 import { l10nText } from './nlsRuntime';
+import {
+  RW_REFERENCES_FOCUS_COMMAND,
+  RW_REFERENCES_VIEW_CONTAINER_COMMAND,
+  registerRwReferencesView
+} from './rwReferencesView';
 import { scanRwLexicalOccurrences } from './backend/rwReferencesLexical';
 import { isKeyInsideLineComment } from './globalDataIndex';
 import { resolveDataDictSitesAtPosition, resolveSpaceDataSitesAtPosition } from './languageProviders/pythonDefinition';
@@ -126,10 +131,14 @@ export interface RwCommandResult {
   picked?: RwQuickPickItem;
   groups: RwGroups;
   counts: RwGroupCounts;
-  /** Symbol/title shown in the QuickPick placeholder. */
+  /** Symbol/title shown in the QuickPick placeholder / tree root. */
   heading: string;
   /** True when neither face resolved and the info message was shown. */
   noFace: boolean;
+  /** Provider URIs per file, so the view face can jump with the same URI. */
+  referenceUris?: ReadonlyMap<string, unknown>;
+  /** Symbol/key resolved at the cursor (absent on the no-face path). */
+  symbol?: string;
 }
 
 type SiteResolver = {
@@ -382,16 +391,13 @@ function readDirEntriesUtf8(absPath: string): { name: string; isDir: boolean }[]
   }));
 }
 
-function buildQuickPickItems(
-  groups: RwGroups,
-  counts: RwGroupCounts
-): RwQuickPickItem[] {
+function buildQuickPickItems(groups: RwGroups): RwQuickPickItem[] {
   const items: RwQuickPickItem[] = [];
-  const groupDefs: Array<{ name: keyof RwGroups; label: string; marker: string }> = [
-    { name: 'write', label: l10nText('WRITE'), marker: '' },
-    { name: 'read', label: l10nText('READ'), marker: '' },
-    { name: 'delete', label: l10nText('DELETE'), marker: '' },
-    { name: 'other', label: l10nText('OTHER REFERENCES'), marker: '' }
+  const groupDefs: Array<{ name: keyof RwGroups; label: string }> = [
+    { name: 'write', label: l10nText('WRITE') },
+    { name: 'read', label: l10nText('READ') },
+    { name: 'delete', label: l10nText('DELETE') },
+    { name: 'other', label: l10nText('OTHER REFERENCES') }
   ];
   for (const def of groupDefs) {
     const sites = groups[def.name];
@@ -402,16 +408,14 @@ function buildQuickPickItems(
     });
     for (const site of sites) {
       items.push({
-        // Ticket §3: label carries file:line (plus the ⇄ dual marker),
-        // detail carries the bounded code excerpt. REF-RW-002: approximate
-        // (lexical-only) sites get a '~ ' prefix — coexists with '⇄ '.
+        // REF-RW-002: approximate (lexical-only) sites get a '~ ' prefix —
+        // coexists with the '⇄ ' dual marker; the row itself stays clickable.
         label: `${site.approximate ? '~ ' : ''}${site.dual ? '⇄ ' : ''}${site.file}:${site.line + 1}`,
         detail: site.code,
         target: { file: site.file, line: site.line, character: site.character }
       });
     }
   }
-  void counts;
   return items;
 }
 
@@ -420,8 +424,14 @@ function depsQuickPickSeparator(): number {
   return quickPickSeparatorOverride?.() ?? -1;
 }
 
-/** Testable command body. Pass the vscode API object explicitly. */
-export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwCommandResult> {
+/** Presentation face: the QuickPick (legacy) or the sidebar tree (REF-RW-003). */
+export type RwFace = 'quickPick' | 'tree';
+
+/**
+ * Scan + classify + group at the cursor, with no presentation. Returns the
+ * grouped result plus the tree-shaped site list shared by the view face.
+ */
+export async function resolveRwReferences(deps: RwCommandDeps): Promise<RwCommandResult> {
   const api = deps.vscode;
   const document = api.window.activeTextEditor?.document;
   if (!document || isCancelled(deps.token)) {
@@ -491,17 +501,42 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
     // instead of presenting the scan as exhaustive.
     heading += ' (scan incomplete)';
   }
-  const items = buildQuickPickItems(groups, counts);
+  return {
+    picked: undefined,
+    groups,
+    counts,
+    heading,
+    noFace: false,
+    referenceUris: hit.referenceUris,
+    symbol: hit.key
+  };
+}
+
+/**
+ * Testable command body. Pass the vscode API object explicitly. `face`
+ * defaults to the QuickPick (legacy path, unchanged); `tree` skips the
+ * popup entirely and returns the grouped rows for the sidebar view.
+ */
+export async function runFindReferencesRW(
+  deps: RwCommandDeps,
+  face: RwFace = 'quickPick'
+): Promise<RwCommandResult> {
+  const result = await resolveRwReferences(deps);
+  if (face !== 'quickPick' || result.noFace) {
+    return result;
+  }
+  const api = deps.vscode;
+  const items = buildQuickPickItems(result.groups);
   const picked = items.length > 0
     ? await api.window.showQuickPick(items, {
-      placeHolder: heading,
+      placeHolder: result.heading,
       matchOnDetail: true,
       ignoreFocusOut: true
     })
     : undefined;
   if (picked?.target) {
     // Jump to the referenced line, not just the file head.
-    const uri = hit.referenceUris?.get(picked.target.file) ?? api.Uri.file(picked.target.file);
+    const uri = result.referenceUris?.get(picked.target.file) ?? api.Uri.file(picked.target.file);
     await api.window.showTextDocument(uri, {
       preview: false,
       selection: {
@@ -510,7 +545,41 @@ export async function runFindReferencesRW(deps: RwCommandDeps): Promise<RwComman
       }
     });
   }
-  return { picked, groups, counts, heading, noFace: false };
+  return { ...result, picked };
+}
+
+/**
+ * Flattened tree payload for the sidebar view: one entry per site with its
+ * group kind (a dual ⇄ site appears in both WRITE and READ, matching the
+ * QuickPick rows).
+ */
+export function buildRwReferenceSites(
+  groups: RwGroups
+): Array<{ kind: 'write' | 'read' | 'delete' | 'other'; site: RwSite }> {
+  const entries: Array<{ kind: 'write' | 'read' | 'delete' | 'other'; site: RwSite }> = [];
+  const order: Array<'write' | 'read' | 'delete' | 'other'> = ['write', 'read', 'delete', 'other'];
+  for (const key of order) {
+    for (const site of groups[key]) {
+      entries.push({ kind: key, site });
+    }
+  }
+  return entries;
+}
+
+/** 0-based cursor/identity key of the active editor (undefined when none). */
+export function rwActivationKey(
+  editor: { document: RwDocumentLike; selection?: { active?: { line: number; character: number } } } | undefined
+): string | undefined {
+  if (!editor?.document) {
+    return undefined;
+  }
+  const active = editor.selection?.active;
+  return [
+    editor.document.fileName,
+    editor.document.version,
+    active?.line ?? 0,
+    active?.character ?? 0
+  ].join('\u0000');
 }
 
 function emptyResult(heading: string): RwCommandResult {
@@ -522,54 +591,149 @@ function emptyResult(heading: string): RwCommandResult {
   };
 }
 
-/** Register the command on the real vscode API (composition root only). */
+/** Injected-API bridge onto the real vscode API (stateless per session). */
+function createRwApi(): RwVscodeApi {
+  return {
+    window: {
+      get activeTextEditor() { return vscode.window.activeTextEditor as never; },
+      showQuickPick: (items, options) => vscode.window.showQuickPick(items as never, options as never) as never,
+      showInformationMessage: message => vscode.window.showInformationMessage(message) as never,
+      showTextDocument: (uri, options) => {
+        const selection = options?.selection;
+        return vscode.window.showTextDocument(uri as vscode.Uri, {
+          preview: options?.preview,
+          selection: selection && new vscode.Range(
+            selection.start.line, selection.start.character, selection.end.line, selection.end.character
+          )
+        });
+      }
+    },
+    commands: {
+      executeCommand: (command, ...args) => vscode.commands.executeCommand(command, ...args) as never
+    },
+    workspace: {
+      openTextDocument: uri => vscode.workspace.openTextDocument(uri as never) as never
+    },
+    Uri: vscode.Uri,
+    QuickPickItemKind: vscode.QuickPickItemKind
+  };
+}
+
+/**
+ * Build the injected-API deps for one invocation (no face implied). The
+ * lexical seam is re-resolved per invocation: the active editor (and thus the
+ * workspace folder holding the corpus) changes between activations.
+ */
+function buildRwDeps(api: RwVscodeApi, dataDictIndex: unknown, token?: RwCancellationTokenLike): RwCommandDeps {
+  // REF-RW-002: real-fs lexical scan seam. No workspace folder (or an
+  // untitled headless editor) means no seam — the command skips the scan.
+  let lexical: RwCommandDeps['lexical'];
+  const activeDocument = vscode.window.activeTextEditor?.document;
+  const rootFolder = activeDocument && vscode.workspace.getWorkspaceFolder(activeDocument.uri);
+  if (rootFolder) {
+    lexical = {
+      workspaceRoot: () => rootFolder.uri.fsPath,
+      listDir: absPath => readDirEntriesUtf8(absPath),
+      readFile: absPath => readFileSyncUtf8Recorded(absPath),
+      managedDirName: () => '.kbengine'
+    };
+  }
+  return { vscode: api, dataDictIndex, token, lexical };
+}
+
+/**
+ * Register the command + the persistent sidebar face (composition root only).
+ * `kbengine.findReferencesRW` renders the tree; the QuickPick stays reachable
+ * through `kbengine.findReferencesRW.quickPick` (same scan, same rows).
+ */
 export function registerRwReferencesCommand(
   context: vscode.ExtensionContext,
   dataDictIndex?: unknown
 ): vscode.Disposable {
   quickPickSeparatorOverride = () => vscode.QuickPickItemKind.Separator;
-  const disposable = vscode.commands.registerCommand(RW_REFERENCES_COMMAND, async (token?: RwCancellationTokenLike) => {
-    const api: RwVscodeApi = {
-      window: {
-        get activeTextEditor() { return vscode.window.activeTextEditor as never; },
-        showQuickPick: (items, options) => vscode.window.showQuickPick(items as never, options as never) as never,
-        showInformationMessage: message => vscode.window.showInformationMessage(message) as never,
-        showTextDocument: (uri, options) => {
-          const selection = options?.selection;
-          return vscode.window.showTextDocument(uri as vscode.Uri, {
-            preview: options?.preview,
-            selection: selection && new vscode.Range(
-              selection.start.line, selection.start.character, selection.end.line, selection.end.character
-            )
-          });
-        }
-      },
-      commands: {
-        executeCommand: (command, ...args) => vscode.commands.executeCommand(command, ...args) as never
-      },
-      workspace: {
-        openTextDocument: uri => vscode.workspace.openTextDocument(uri as never) as never
-      },
-      Uri: vscode.Uri,
-      QuickPickItemKind: vscode.QuickPickItemKind
-    };
-    // REF-RW-002: real-fs lexical scan seam. No workspace folder (or an
-    // untitled headless editor) means no seam — the command skips the scan.
-    let lexical: RwCommandDeps['lexical'];
-    const activeDocument = vscode.window.activeTextEditor?.document;
-    const rootFolder = activeDocument && vscode.workspace.getWorkspaceFolder(activeDocument.uri);
-    if (rootFolder) {
-      lexical = {
-        workspaceRoot: () => rootFolder.uri.fsPath,
-        listDir: absPath => readDirEntriesUtf8(absPath),
-        readFile: absPath => readFileSyncUtf8Recorded(absPath),
-        managedDirName: () => '.kbengine'
+  const api = createRwApi();
+  const subscriptions: vscode.Disposable[] = [];
+  // Provider URIs of the last scan, reused by the row jump (a reference may
+  // live on a non-file scheme the resolver knows better than a bare path).
+  let referenceUris: ReadonlyMap<string, unknown> | undefined;
+
+  const viewHandle = registerRwReferencesView({
+    // Restricted-host rule (typePreviewView / hotReloadHistoryView): hosts
+    // without createTreeView fall back to registerTreeDataProvider.
+    createTreeView: typeof vscode.window.createTreeView === 'function'
+      ? (id, provider) => vscode.window.createTreeView(id, { treeDataProvider: provider as never })
+      : undefined,
+    registerTreeDataProvider: (id, provider) =>
+      vscode.window.registerTreeDataProvider(id, provider as never),
+    registerCommand: (id, callback) => vscode.commands.registerCommand(id, callback as never),
+    cacheKey: () => rwActivationKey(vscode.window.activeTextEditor as never),
+    resolve: async token => {
+      const result = await resolveRwReferences(
+        buildRwDeps(api, dataDictIndex, token as RwCancellationTokenLike | undefined)
+      );
+      if (result.noFace) {
+        return undefined;
+      }
+      referenceUris = result.referenceUris;
+      return {
+        symbol: result.symbol ?? result.heading,
+        total: result.counts.total,
+        groups: buildRwReferenceSites(result.groups)
       };
-    }
-    return runFindReferencesRW({ vscode: api, dataDictIndex, token, lexical });
+    },
+    openSite: target => {
+      // Same jump as the QuickPick pick: preview:false + selection on the
+      // reference character (not the file head), and the tree stays open.
+      const uri = referenceUris?.get(target.file) ?? vscode.Uri.file(target.file);
+      const selection = {
+        start: { line: target.line, character: target.character },
+        end: { line: target.line, character: target.character }
+      };
+      return api.window.showTextDocument(uri, { preview: false, selection });
+    },
+    showView: () => {
+      // Reveal the view after a scan. The host generates
+      // `view.focus.<viewId>`; if it is unavailable (older host / view not
+      // assembled yet) fall back to the explorer container so the tree still
+      // becomes visible. The real API returns Thenable (no .catch in the
+      // d.ts), so both failures are swallowed with rejection branches -- a
+      // reveal problem must not fail the scan itself.
+      return Promise.resolve()
+        .then(() => vscode.commands.executeCommand(RW_REFERENCES_FOCUS_COMMAND))
+        .then(
+          () => undefined,
+          () => vscode.commands.executeCommand(RW_REFERENCES_VIEW_CONTAINER_COMMAND)
+        )
+        .then(() => undefined, () => undefined);
+    },
+    quickPickBody: async token => {
+      await runFindReferencesRW(buildRwDeps(api, dataDictIndex, token as RwCancellationTokenLike | undefined));
+    },
+    collapsibleState: {
+      none: vscode.TreeItemCollapsibleState.None,
+      expanded: vscode.TreeItemCollapsibleState.Expanded
+    },
+    createEmitter: () => new vscode.EventEmitter<void>()
   });
-  context.subscriptions.push(disposable);
-  return disposable;
+  subscriptions.push(viewHandle);
+
+  subscriptions.push(
+    vscode.commands.registerCommand(RW_REFERENCES_COMMAND, (...args: unknown[]) =>
+      viewHandle.run({ token: args[0] })
+    )
+  );
+  // REF-RW-003 keeps the QuickPick as the explicit fallback face; both ids are
+  // declared in package.json contributes and the view id in contributes.views.
+
+  const all: vscode.Disposable = {
+    dispose: (): void => {
+      for (const disposable of subscriptions) {
+        disposable.dispose();
+      }
+    }
+  };
+  context.subscriptions.push(all);
+  return all;
 }
 
 // Re-export highlight constants so tests can build aligned fake highlights.

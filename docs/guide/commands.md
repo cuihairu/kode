@@ -795,9 +795,27 @@ The flow graph panel supports:
 - Title: `Find References (Read/Write)`
 - Available in `.def`, Python, and editors with a native reference provider. Place the cursor on a symbol and use the editor context menu or `Ctrl+Alt+Shift+R` (`Cmd+Alt+Shift+R` on macOS).
 - A `.def` property query uses the entity's semantic references. A direct assignment appears under WRITE, augmented assignment appears under both WRITE and READ with `⇄`, and direct `del self.prop` appears under DELETE.
-- Other symbols reuse native reference locations and the language service's read/write markers. Locations without an access marker, such as DEF and XML declarations, appear under OTHER REFERENCES. Select a result to open its source location.
+- Other symbols reuse native reference locations and the language service's read/write markers. Locations without an access marker, such as DEF and XML declarations, appear under OTHER REFERENCES.
+- Faces: by default the command fills the persistent side-bar tree `kbengine.rwReferences` — a root `<symbol> — N references` row over the WRITE / READ / DELETE groups (OTHER REFERENCES only when it has sites) and one row per site, with the `⇄` (dual read+write) and `~` (approximate same-name match) prefixes. Selecting a row opens the site with `preview: false` and the cursor on the character; the tree stays open, so walking several sites needs no re-run. `kbengine.findReferencesRW.quickPick` keeps the one-shot QuickPick face as an explicit fallback.
+- Scan caching: the scan (reference provider, document highlights, lexical same-name net) is cached under document + version + cursor; re-running with an unchanged cursor re-renders from the cache, and selecting rows never scans at all.
 - KBEngine data keys keep their specialized Python classification. For ordinary Python symbols, approximate same-name matches skip comments and strings and are marked with `~`.
 - VS Code's `Shift+F12` runs Go to References, and `Shift+Alt+F12` opens the dedicated References view. Their coverage depends on the active reference provider.
+
+### `kbengine.findReferencesRW.quickPick`
+
+- Title: `Find References (Read/Write) in a QuickPick`
+- Explicit fallback face of `kbengine.findReferencesRW`: runs the same scan and shows the READ/WRITE/DELETE grouped QuickPick instead of filling the side-bar tree. The QuickPick closes on every pick, so it stays useful for a one-shot lookup, not for walking several sites.
+- Both faces share one data source; neither re-implements the reference scan.
+
+### `kbengine.rwReferences.refresh`
+
+- Title: `Refresh Read/Write References`
+- View-title button of the `kbengine.rwReferences` view: re-renders the cached tree without rescanning.
+
+### `kbengine.rwReferences.jump`
+
+- Title: `Jump to Reference Site`
+- Row command of the `kbengine.rwReferences` view: opens the selected site (`preview: false`, cursor on the character) without closing the tree and without rescanning.
 
 ### `kbengine.showTypeImpact`
 

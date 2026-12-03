@@ -741,9 +741,27 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 标题：`查找引用（读/写）`
 - 在 `.def`、Python 和提供原生引用查询的编辑器中可用。光标放在符号上后，使用右键菜单或按 `Ctrl+Alt+Shift+R`，macOS 用 `Cmd+Alt+Shift+R`。
 - 从 `.def` 属性启动时，按该实体的语义引用归属列出 Python 读写。直接赋值归入「写入」，增强赋值带 `⇄` 并同时列入读写，直接 `del self.prop` 归入「删除」。
-- 普通符号复用原生引用位置和语言服务的读写标记。DEF 和 XML 声明等没有读写标记的引用列入「其他引用」。选中一项即可打开引用位置。
+- 普通符号复用原生引用位置和语言服务的读写标记。DEF 和 XML 声明等没有读写标记的引用列入「其他引用」。
+- 两种形态：默认填入侧边栏常驻树 `kbengine.rwReferences` —— 根行 `<符号> — N 个引用`，下挂 WRITE / READ / DELETE 分组（OTHER REFERENCES 有才显），每个站点一行，保留 `⇄`（读写双面）与 `~`（近似同名补查）前缀。选中一行以 `preview: false` 打开该位置并把光标落到字符位；树不关闭，连点多个站点无需重跑命令。`kbengine.findReferencesRW.quickPick` 保留一次性 QuickPick 形态作为显式回退。
+- 扫描缓存：扫描结果（引用提供者、文档高亮、同名补查）按 文档 + 版本 + 光标 缓存；光标未变时重跑只从缓存重渲染，点选行本身从不触发扫描。
 - Python 的 KBEngine 数据键保留专用分类。普通 Python 符号的同名补查跳过注释和字符串，补查项以 `~` 标记。
 - VS Code 原生 `Shift+F12` 执行「转到引用」，`Shift+Alt+F12` 打开独立的「引用」视图。两者的语义覆盖取决于当前引用提供者。
+
+### `kbengine.findReferencesRW.quickPick`
+
+- 标题：`在 QuickPick 中查找引用（读/写）`
+- `kbengine.findReferencesRW` 的显式回退形态：跑同一份扫描，以 READ/WRITE/DELETE 分组的 QuickPick 呈现，而不是填侧边栏树。QuickPick 每次选择后就会关闭，适合一次性查一下，不适合连点多个站点。
+- 两种形态共用同一份数据源，谁都不重写引用扫描。
+
+### `kbengine.rwReferences.refresh`
+
+- 标题：`刷新读写引用`
+- `kbengine.rwReferences` 视图标题栏按钮：从缓存重渲染树，不重新扫描。
+
+### `kbengine.rwReferences.jump`
+
+- 标题：`跳转到引用点`
+- `kbengine.rwReferences` 视图的行命令：打开选中站点（`preview: false`，光标落到字符位），不关树、不重扫。
 
 ### `kbengine.profile.start`
 

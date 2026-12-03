@@ -13,7 +13,7 @@ Every entry below corresponds to a declared contribution in `package.json` or a 
 Kode adds one activity-bar icon (the Kode logo). Clicking it opens the **KBEngine Explorer** container in the side bar.
 
 - How to open: click the Kode logo in the Activity Bar (right-click the Activity Bar to hide or restore it — standard VS Code behavior).
-- What lives here: the container hosts all of Kode's side-bar views — Entity Explorer, Start, Quick Actions, Hot-Reload History, Server Control, Component Status, Telnet Status, Player Data, Remote Servers, Debug Targets, Config, Git History, Git Range History, Type Preview (14 views in total, `kbengine-explorer` container in `package.json`).
+- What lives here: the container hosts all of Kode's side-bar views — Entity Explorer, Start, Quick Actions, Hot-Reload History, Server Control, Component Status, Telnet Status, Player Data, Remote Servers, Debug Targets, Config, Git History, Git Range History, Type Preview, Read/Write References (15 views in total, `kbengine-explorer` container in `package.json`).
 - Related settings: none directly — view visibility is VS Code UI state, not extension configuration.
 
 Screenshot: pending (tracked in the todo list; the Side Bar section below shows the opened views).
@@ -27,6 +27,7 @@ Screenshot: pending (tracked in the todo list; the Side Bar section below shows 
 - **Player Data / Remote Servers / Debug Targets** — player-data view, remote-server list, debug targets.
 - **Git History / Git Range History** — file-history and selection-history views (same data as the editor context-menu entries below).
 - **Type Preview** — preview of a custom type (utype / FIXED_DICT) resolution.
+- **Read/Write References** — the persistent tree behind `kbengine.findReferencesRW`: a root row `<symbol> — N references` over WRITE / READ / DELETE group rows (OTHER REFERENCES only when present), one row per site with the `⇄` (dual read+write) and `~` (approximate same-name match) prefixes. Rows stay in the side bar, so walking several sites needs no re-run; the scan result is cached under document + version + cursor and only re-runs when that key changes. `kbengine.findReferencesRW.quickPick` keeps the one-shot QuickPick face as an explicit fallback.
 - How to open: Activity Bar → Kode logo; each view collapses/expands independently; drag views out as floating panels if you prefer.
 - Related settings: the views reflect the active project profile; see [Configuration](./configuration.md).
 

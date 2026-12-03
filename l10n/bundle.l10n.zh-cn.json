@@ -951,5 +951,6 @@
   "KBEngine engine binary (kbengine.binPath)": "引擎二进制（kbengine.binPath）",
   "KBEngine engine config kbengine.xml (kbengine.configPath)": "引擎配置 kbengine.xml（kbengine.configPath）",
   "no scripts root found under {root}; tried: {list}; if scripts live under a custom assets root, set kbengine.assetsRoot": "{root} 下未发现 scripts 根;已尝试:{list};若脚本放在自定义资产根,请设置 kbengine.assetsRoot",
-  "scripts root: {root}": "scripts 根:{root}"
+  "scripts root: {root}": "scripts 根:{root}",
+  "Jump to Reference": "跳转到引用点"
 }

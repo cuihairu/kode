@@ -14,6 +14,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   RW_HIGHLIGHT_READ,
   RW_HIGHLIGHT_WRITE,
+  buildRwReferenceSites,
+  rwActivationKey,
   type RwQuickPickItem,
   type RwVscodeApi,
   runFindReferencesRW
@@ -759,5 +761,83 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
     );
     expect(lexical).not.toMatch(/to(?:Lower|Upper)Case\s*\(/);
     expect(lexical).not.toMatch(/localeCompare\s*\(/);
+  });
+});
+
+describe('REF-RW-003 tree face (same data source, no QuickPick)', () => {
+  /** Same provider/highlight inputs as case 8, driven through the tree face. */
+  function makeGeneralApi(lines: string[]) {
+    const state = makeApi(lines);
+    state.executeImpl.mockImplementation(async (command: string) => {
+      if (command === 'vscode.executeReferenceProvider') {
+        return [{
+          uri: state.api.Uri.file('/workspace/hero.py'),
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
+        }];
+      }
+      if (command === 'vscode.executeDocumentHighlights') {
+        return [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+          kind: RW_HIGHLIGHT_WRITE
+        }];
+      }
+      return undefined;
+    });
+    return state;
+  }
+
+  it('1. tree face groups the same sites without opening a QuickPick', async () => {
+    const state = makeGeneralApi(['Hero.loadSkills()']);
+    const result = await runFindReferencesRW({ vscode: state.api }, 'tree');
+    expect(result.noFace).toBe(false);
+    expect(result.symbol).toBe('Hero');
+    expect(result.counts.write).toBe(1);
+    expect(state.picks).toEqual([]);
+    expect(state.capturedOptions).toEqual([]);
+    // The view adapter builds its rows from this flattening: one entry per
+    // site with its group kind, WRITE before READ/DELETE/OTHER.
+    const sites = buildRwReferenceSites(result.groups);
+    expect(sites).toHaveLength(1);
+    expect(sites[0].kind).toBe('write');
+    expect(sites[0].site.character).toBe(0);
+  });
+
+  it('2. flattening keeps WRITE/READ/DELETE/OTHER order and drops empty groups', () => {
+    const groups = {
+      write: [] as RwSite[],
+      read: [] as RwSite[],
+      delete: [] as RwSite[],
+      other: [] as RwSite[]
+    };
+    const site = (kinds: string[]): RwSite => ({
+      file: '/workspace/hero.py',
+      line: 0,
+      character: 0,
+      code: 'self.hp',
+      kinds: kinds as never,
+      dual: false
+    });
+    groups.read.push(site(['read']));
+    groups.write.push(site(['write']));
+    groups.other.push(site(['other']));
+    const sites = buildRwReferenceSites(groups);
+    expect(sites.map(entry => entry.kind)).toEqual(['write', 'read', 'other']);
+  });
+
+  it('3. the activation key moves with the cursor and is absent without an editor', () => {
+    const editor = {
+      document: { fileName: '/workspace/hero.py', version: 3 },
+      selection: { active: { line: 1, character: 4 } }
+    } as never;
+    const atCursor = rwActivationKey(editor);
+    expect(atCursor).toBe('/workspace/hero.py\u00003\u00001\u00004');
+    expect(rwActivationKey({
+      ...editor,
+      selection: { active: { line: 1, character: 9 } }
+    } as never)).not.toBe(atCursor);
+    expect(rwActivationKey({ document: { fileName: 'x', version: 1 } } as never)).toBe(
+      'x\u00001\u00000\u00000'
+    );
+    expect(rwActivationKey(undefined)).toBeUndefined();
   });
 });
