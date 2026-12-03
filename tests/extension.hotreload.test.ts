@@ -111,14 +111,17 @@ describe('extension activate MRO 启动门控(P0-3e)', () => {
       return [];
     }) as typeof workspace.findFiles;
     resetLanguageServiceMetrics();
-    // stubExport off: activation's async stub-export chain (managed dir copy +
-    // pyrightconfig.json) writes into the workspace root fire-and-forget and
-    // races the teardown rmSync below (CI ENOTEMPTY flake, run 47005476519);
-    // neither this test's nor the rust-lazy test's assertions touch that chain.
-    // The chain reads the switch as getConfiguration('kbengine').get('python.stubExport'),
-    // so it is seeded nested under kbengine (the flat kbengine.python table only
-    // serves the section-scoped enableMroJump reads)
-    configurationOverrides.set('kbengine', { python: { stubExport: false } });
+    // stubExport + infer off: activation's fire-and-forget chains write into
+    // the workspace root and race the teardown rmSync below (CI ENOTEMPTY
+    // flake, run 47005476519). Two writers, two switches: the stub-export
+    // chain (managed dir copy + pyrightconfig.json) reads
+    // getConfiguration('kbengine').get('python.stubExport'), the infer
+    // pipeline (pyrefly products under <managedDir>/stubs/generated, the
+    // actual ENOTEMPTY corpse face) reads 'infer.enabled' -- both switches
+    // are therefore seeded nested under kbengine (the flat kbengine.python
+    // table only serves the section-scoped enableMroJump reads). Neither
+    // this test's nor the rust-lazy test's assertions touch either chain.
+    configurationOverrides.set('kbengine', { python: { stubExport: false }, infer: { enabled: false } });
     configurationOverrides.set('kbengine.python', { enableMroJump: false });
     const context = makeContext();
     try {
@@ -345,11 +348,11 @@ describe('extension activate rust 轨道 pythonClassIndex 懒启动(RUST-TRACK-F
       backend: 'rust',
       serverPath: path.join(root, 'nonexistent-kode-server')
     });
-    // stubExport off, same nested seed as the mro-gate test above (the chain
-    // reads getConfiguration('kbengine').get('python.stubExport')): the
-    // assertions here only read scan metrics, and the fire-and-forget stub
-    // chain only adds workspace-root writers that race the teardown rmSync
-    configurationOverrides.set('kbengine', { python: { stubExport: false } });
+    // stubExport + infer off, same nested seed as the mro-gate test above:
+    // the assertions here only read scan metrics, and the fire-and-forget
+    // stub-export + infer (pyrefly, the stubs/generated corpse writer) chains
+    // only add workspace-root writers that race the teardown rmSync
+    configurationOverrides.set('kbengine', { python: { stubExport: false }, infer: { enabled: false } });
     configurationOverrides.set('kbengine.python', { enableMroJump: true });
     const context = makeContext();
     try {
