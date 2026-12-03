@@ -898,6 +898,7 @@
   "pyrefly binary not found; attempting auto-install: pip install pyrefly": "pyrefly binary not found; attempting auto-install: pip install pyrefly",
   "pyrefly auto-installed: {path}": "pyrefly auto-installed: {path}",
   "pyrefly is not available: run pip install pyrefly or set kbengine.infer.pyreflyPath": "pyrefly is not available: run pip install pyrefly or set kbengine.infer.pyreflyPath",
+  "could not determine pyrefly version from binary output; upgrade with pip install -U pyrefly": "could not determine pyrefly version from binary output; upgrade with pip install -U pyrefly",
   "pyrefly version {version} is below the minimum {min}; upgrade with pip install -U pyrefly": "pyrefly version {version} is below the minimum {min}; upgrade with pip install -U pyrefly",
   "pyrefly stubgen exited non-zero; stderr is in the KBEngine Infer output": "pyrefly stubgen exited non-zero; stderr is in the KBEngine Infer output",
   "pyrefly auto-install failed; manual install: ① command: pip install -U pyrefly ② offline: download {assetUrl} (sha256: {sha256Url}), unpack and put the pyrefly binary on PATH or set kbengine.infer.pyreflyPath to its absolute path": "pyrefly auto-install failed; manual install: ① command: pip install -U pyrefly ② offline: download {assetUrl} (sha256: {sha256Url}), unpack and put the pyrefly binary on PATH or set kbengine.infer.pyreflyPath to its absolute path",

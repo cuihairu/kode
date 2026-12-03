@@ -104,6 +104,11 @@ describe('pyreflyInfer', () => {
       expect(parsePyreflyVersion('pyrefly 0.14.0 (build 9f3c)')).toBe('0.14.0');
       expect(parsePyreflyVersion('pyrefly beta snapshot')).toBeNull();
       expect(parsePyreflyVersion('')).toBeNull();
+      // K-INFER-VERSION-GATE-002: wrapper binaries often banner on stderr;
+      // stdout wins when both streams carry a semver.
+      expect(parsePyreflyVersion('', 'pyrefly 1.4.0')).toBe('1.4.0');
+      expect(parsePyreflyVersion('pyrefly 1.5.1', 'legacy 0.9.9')).toBe('1.5.1');
+      expect(parsePyreflyVersion('', 'unrelated banner')).toBeNull();
     });
 
     it('accepts 1.5.1 / 1.2.0, rejects 0.14.0 and unknown versions', () => {

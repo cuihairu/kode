@@ -898,6 +898,7 @@
   "pyrefly binary not found; attempting auto-install: pip install pyrefly": "未找到 pyrefly 二进制:尝试自动安装 pip install pyrefly",
   "pyrefly auto-installed: {path}": "pyrefly 自动安装完成:{path}",
   "pyrefly is not available: run pip install pyrefly or set kbengine.infer.pyreflyPath": "pyrefly 不可用:请运行 pip install pyrefly 或设置 kbengine.infer.pyreflyPath",
+  "could not determine pyrefly version from binary output; upgrade with pip install -U pyrefly": "无法从二进制输出判定 pyrefly 版本:请升级 pip install -U pyrefly",
   "pyrefly version {version} is below the minimum {min}; upgrade with pip install -U pyrefly": "pyrefly 版本 {version} 低于最低要求 {min}:请升级 pip install -U pyrefly",
   "pyrefly stubgen exited non-zero; stderr is in the KBEngine Infer output": "pyrefly stubgen 非零退出:stderr 已写入 KBEngine Infer 输出通道",
   "pyrefly auto-install failed; manual install: ① command: pip install -U pyrefly ② offline: download {assetUrl} (sha256: {sha256Url}), unpack and put the pyrefly binary on PATH or set kbengine.infer.pyreflyPath to its absolute path": "pyrefly 自动安装失败,手动安装:① 命令:pip install -U pyrefly ② 离线:下载 {assetUrl}(sha256: {sha256Url}),解压后将 pyrefly(.exe) 放入 PATH 或在 kbengine.infer.pyreflyPath 填绝对路径",

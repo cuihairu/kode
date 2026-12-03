@@ -466,17 +466,29 @@ export async function runInfer(
   // persistent suppression); unparsable output is treated as unknown and takes
   // the same hint path. Old builds (e.g. 0.14.0) lack the stubgen subcommand
   // and would exit non-zero silently, so stop here with the upgrade command.
+  // K-INFER-VERSION-GATE-002: the probe parses stdout AND stderr (wrappers and
+  // self-installed binaries often banner on stderr), and every rejection
+  // echoes the binary's own words into the channel, whatever the exit code.
   const probe = await deps.spawn(pyreflyPath, ['--version'], {});
-  const version = parsePyreflyVersion(probe.stdout);
+  const version = parsePyreflyVersion(probe.stdout, probe.stderr);
   if (!isPyreflyVersionSufficient(version)) {
-    const shown = version ?? 'unknown';
-    const text = l10nText(
-      'pyrefly version {version} is below the minimum {min}; upgrade with pip install -U pyrefly',
-      { version: shown, min: MIN_PYREFLY_VERSION }
-    );
+    // Unknown is not "below minimum": say what could not be determined and
+    // let the user judge their own build from the echoed output.
+    const text = version === null
+      ? l10nText('could not determine pyrefly version from binary output; upgrade with pip install -U pyrefly')
+      : l10nText(
+        'pyrefly version {version} is below the minimum {min}; upgrade with pip install -U pyrefly',
+        { version, min: MIN_PYREFLY_VERSION }
+      );
+    const message = version === null
+      ? 'pyrefly version could not be determined from binary output'
+      : `pyrefly version ${version} below minimum ${MIN_PYREFLY_VERSION}`;
     logInferLine(text);
-    if (probe.code !== 0 && (probe.stderr || probe.stdout)) {
-      logInferLine(l10nText('pyrefly output: {tail}', { tail: (probe.stderr || probe.stdout).slice(-800) }));
+    // K-INFER-VERSION-GATE-002: every rejection echoes the binary's own
+    // words (tail 800 chars), whatever the exit code.
+    const probeOutput = `${probe.stdout}\n${probe.stderr}`.trim();
+    if (probeOutput) {
+      logInferLine(l10nText('pyrefly output: {tail}', { tail: probeOutput.slice(-800) }));
     }
     logManualInstallHint();
     if (!options.silent) {
@@ -487,11 +499,7 @@ export async function runInfer(
         await copyDownloadUrlToClipboard();
       }
     }
-    return {
-      status: 'not-found',
-      exitCodes: [],
-      message: `pyrefly version ${shown} below minimum ${MIN_PYREFLY_VERSION}`
-    };
+    return { status: 'not-found', exitCodes: [], message };
   }
   const managedDir = managedDirName();
   const pythonVersion = vscode.workspace

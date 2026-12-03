@@ -927,9 +927,14 @@ describe('INFER-VERSION-GATE-001 版本闸/自动安装/stderr 透传/离线下�
     });
     const result = await runInfer(makeContext(), deps);
     expect(result.status).toBe('not-found');
-    expect(result.message).toContain('unknown');
+    // K-INFER-VERSION-GATE-002: unknown is not "below minimum" — the copy
+    // says what could not be determined and echoes the binary's own words.
+    expect(result.message).toContain('could not be determined');
     expect(spawned).toEqual([['--version']]);
-    expect(inferLines()).toContain('pyrefly version unknown is below the minimum 1.2.0');
+    const text = inferLines();
+    expect(text).toContain('could not determine pyrefly version from binary output');
+    expect(text).toContain('pyrefly beta snapshot');
+    expect(text).not.toContain('below the minimum');
     expect(messages.warning.some(text => text.includes('pip install -U pyrefly'))).toBe(true);
   });
 
@@ -1041,5 +1046,81 @@ describe('INFER-VERSION-GATE-001 版本闸/自动安装/stderr 透传/离线下�
     expect(messages.warning.some(text => text.includes('stderr is in the KBEngine Infer output'))).toBe(true);
     await runInfer(makeContext(), deps, { silent: true });
     expect(messages.warning.filter(text => text.includes('stderr is in the KBEngine Infer output'))).toHaveLength(1);
+  });
+});
+
+describe('INFER-VERSION-GATE-002 stderr 版本面/拒绝回显/unknown 文案', () => {
+  const inferLines = (): string => {
+    const channel = windowState.channels.find(entry => entry.name === 'KBEngine Infer');
+    return (channel?.lines ?? []).join('');
+  };
+
+  beforeEach(() => {
+    resetInferLogForTests();
+    windowState.reset();
+    configurationOverrides.set('kbengine', { 'infer.enabled': true });
+  });
+
+  it('版本横幅在 stderr 的自装二进制照样过闸:显式 pyreflyPath 正常 stubgen', async () => {
+    const { root, files } = makeTmpWorkspace();
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': '/opt/pyrefly' });
+    const spawned: string[][] = [];
+    const deps = makeDeps({
+      files,
+      spawn: async (_cmd, args) => {
+        spawned.push([...args]);
+        return args[0] === '--version'
+          ? { code: 0, stdout: '', stderr: 'pyrefly 1.4.0' }
+          : { code: 0, stdout: '', stderr: '' };
+      }
+    });
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.status).toBe('ran');
+    expect(result.exitCodes).toEqual([0, 0]); // two stubgen batches, both fine
+    // The probe ran first, then stubgen actually started (gate passed).
+    expect(spawned[0]).toEqual(['--version']);
+    expect(spawned.length).toBeGreaterThan(1);
+    expect(inferLines()).not.toContain('below the minimum');
+  });
+
+  it('below-minimum 拒绝:无论退出码都回显二进制原话(stdout 有 semver + stderr 噪声)', async () => {
+    const { root, files } = makeTmpWorkspace();
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': '/opt/pyrefly' });
+    const deps = makeDeps({
+      files,
+      spawn: async (_cmd, args) =>
+        args[0] === '--version'
+          ? { code: 0, stdout: 'pyrefly 0.14.0', stderr: 'wrapper: using bundled python 3.11' }
+          : { code: 0, stdout: '', stderr: '' }
+    });
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.status).toBe('not-found');
+    const text = inferLines();
+    expect(text).toContain('pyrefly version 0.14.0 is below the minimum 1.2.0');
+    // Exit code 0 must still echo: the user reads what their binary said.
+    expect(text).toContain('pyrefly output:');
+    expect(text).toContain('wrapper: using bundled python 3.11');
+  });
+
+  it('unknown:文案 cannot determine + 回显原话,不再谎报 below-minimum', async () => {
+    const { root, files } = makeTmpWorkspace();
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': '/opt/pyrefly' });
+    const deps = makeDeps({
+      files,
+      spawn: async (_cmd, args) =>
+        args[0] === '--version'
+          ? { code: 0, stdout: '', stderr: 'unrelated banner' }
+          : { code: 0, stdout: '', stderr: '' }
+    });
+    const result = await runInfer(makeContext(), deps, { silent: true });
+    expect(result.status).toBe('not-found');
+    expect(result.message).toContain('could not be determined');
+    const text = inferLines();
+    expect(text).toContain('could not determine pyrefly version from binary output');
+    expect(text).toContain('unrelated banner');
+    expect(text).not.toContain('below the minimum');
   });
 });

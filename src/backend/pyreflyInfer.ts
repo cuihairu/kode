@@ -145,9 +145,12 @@ export function discoverPyrefly(settingPath: unknown, deps: PyreflyDiscoveryDeps
 /** stubgen first shipped in 1.2.0; anything older cannot run the pipeline. */
 export const MIN_PYREFLY_VERSION = '1.2.0';
 
-/** First `x.y.z` in `pyrefly --version` output; null when output has no semver. */
-export function parsePyreflyVersion(stdout: string): string | null {
-  const match = /\b\d+\.\d+\.\d+\b/.exec(stdout);
+/** First `x.y.z` in `pyrefly --version` output; null when neither stream has
+ * a semver. K-INFER-VERSION-GATE-002: wrapper scripts and self-installed
+ * binaries often banner on stderr, so stdout wins and stderr is the fallback. */
+export function parsePyreflyVersion(stdout: string, stderr = ''): string | null {
+  const semver = /\b\d+\.\d+\.\d+\b/;
+  const match = semver.exec(stdout) ?? semver.exec(stderr);
   return match ? match[0] : null;
 }
 
