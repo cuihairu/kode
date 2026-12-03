@@ -186,7 +186,12 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   // RW-REFS-001: READ/WRITE/DELETE grouped references; same dataDictIndex as
   // the built-in reference provider, but outputs a QuickPick instead of
   // changing Shift+F12 behavior.
-  context.subscriptions.push(registerRwReferencesCommand(context, dataDictIndex));
+  context.subscriptions.push(registerRwReferencesCommand(
+    context,
+    dataDictIndex,
+    // IDE-REF-008: distinguish a cold DEF index from a settled empty result.
+    () => entityMappingManager.isInitialScanComplete()
+  ));
   // IDX-REL-001: custom type reverse impact panel (types.xml/alias.xml entry
   // -> def properties -> .py access points). Uses the same entityMapping
   // runtime access face RUST-138 leaves on the TS side.

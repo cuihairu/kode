@@ -865,6 +865,7 @@
   "References": "引用",
   "No active editor": "当前没有活动的编辑器",
   "No readable reference face at the cursor": "当前符号无读写引用面",
+  "Index warming — references are not ready yet": "索引预热中——引用尚未就绪",
   "{symbol} — {total} references (write {write} / read {read} / delete {delete})": "{symbol} — {total} 处引用（写 {write} / 读 {read} / 删 {delete}）",
   "{symbol} — {total} references (write {write} / read {read} / delete {delete} / other {other})": "{symbol} — {total} 处引用（写 {write} / 读 {read} / 删 {delete} / 其他 {other}）",
   "KBEngine Def Analysis": "KBEngine Def 分析",

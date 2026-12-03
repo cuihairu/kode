@@ -125,6 +125,12 @@ export interface RwCommandDeps {
     readFile(path: string): string;
     managedDirName?(): string;
   };
+  /**
+   * IDE-REF-008: DEF-index readiness probe. False means the initial scan is
+   * still running, so an empty result may be "not ready yet" rather than a
+   * settled "no references" — the two states must be distinguishable.
+   */
+  indexReadiness?: () => boolean;
 }
 
 export interface RwCommandResult {
@@ -139,6 +145,8 @@ export interface RwCommandResult {
   referenceUris?: ReadonlyMap<string, unknown>;
   /** Symbol/key resolved at the cursor (absent on the no-face path). */
   symbol?: string;
+  /** IDE-REF-008: true when the no-face result coincided with a cold index. */
+  warming?: boolean;
 }
 
 type SiteResolver = {
@@ -451,9 +459,14 @@ export async function resolveRwReferences(deps: RwCommandDeps): Promise<RwComman
   const generalHit = keyHit ? null : await resolveGeneralSymbolSites(deps, document, position);
   const hit = keyHit ?? generalHit;
   if (!hit) {
-    const heading = l10nText('No readable reference face at the cursor');
+    // IDE-REF-008: a cold DEF index and a settled empty result must read
+    // differently from the operation output alone.
+    const warming = deps.indexReadiness?.() === false;
+    const heading = warming
+      ? l10nText('Index warming — references are not ready yet')
+      : l10nText('No readable reference face at the cursor');
     api.window.showInformationMessage(heading);
-    return emptyResult(heading);
+    return emptyResult(heading, warming);
   }
 
   const classified: RwSite[] = hit.classified !== undefined ? hit.classified.map(site => ({ ...site })) : [];
@@ -582,12 +595,13 @@ export function rwActivationKey(
   ].join('\u0000');
 }
 
-function emptyResult(heading: string): RwCommandResult {
+function emptyResult(heading: string, warming = false): RwCommandResult {
   return {
     groups: { write: [], read: [], delete: [], other: [] },
     counts: { write: 0, read: 0, delete: 0, other: 0, total: 0 },
     heading,
-    noFace: true
+    noFace: true,
+    ...(warming ? { warming: true } : {})
   };
 }
 
@@ -624,7 +638,12 @@ function createRwApi(): RwVscodeApi {
  * lexical seam is re-resolved per invocation: the active editor (and thus the
  * workspace folder holding the corpus) changes between activations.
  */
-function buildRwDeps(api: RwVscodeApi, dataDictIndex: unknown, token?: RwCancellationTokenLike): RwCommandDeps {
+function buildRwDeps(
+  api: RwVscodeApi,
+  dataDictIndex: unknown,
+  token?: RwCancellationTokenLike,
+  indexReadiness?: () => boolean
+): RwCommandDeps {
   // REF-RW-002: real-fs lexical scan seam. No workspace folder (or an
   // untitled headless editor) means no seam — the command skips the scan.
   let lexical: RwCommandDeps['lexical'];
@@ -638,7 +657,7 @@ function buildRwDeps(api: RwVscodeApi, dataDictIndex: unknown, token?: RwCancell
       managedDirName: () => '.kbengine'
     };
   }
-  return { vscode: api, dataDictIndex, token, lexical };
+  return { vscode: api, dataDictIndex, token, lexical, indexReadiness };
 }
 
 /**
@@ -648,7 +667,8 @@ function buildRwDeps(api: RwVscodeApi, dataDictIndex: unknown, token?: RwCancell
  */
 export function registerRwReferencesCommand(
   context: vscode.ExtensionContext,
-  dataDictIndex?: unknown
+  dataDictIndex?: unknown,
+  indexReadiness?: () => boolean
 ): vscode.Disposable {
   quickPickSeparatorOverride = () => vscode.QuickPickItemKind.Separator;
   const api = createRwApi();
@@ -669,10 +689,14 @@ export function registerRwReferencesCommand(
     cacheKey: () => rwActivationKey(vscode.window.activeTextEditor as never),
     resolve: async token => {
       const result = await resolveRwReferences(
-        buildRwDeps(api, dataDictIndex, token as RwCancellationTokenLike | undefined)
+        buildRwDeps(api, dataDictIndex, token as RwCancellationTokenLike | undefined, indexReadiness)
       );
       if (result.noFace) {
-        return undefined;
+        // IDE-REF-008: a cold index keeps a warming row in the tree instead
+        // of dropping it, so "not ready yet" never renders as "no references".
+        return result.warming
+          ? { symbol: result.heading, total: 0, groups: [], warming: true }
+          : undefined;
       }
       referenceUris = result.referenceUris;
       return {
@@ -707,7 +731,9 @@ export function registerRwReferencesCommand(
         .then(() => undefined, () => undefined);
     },
     quickPickBody: async token => {
-      await runFindReferencesRW(buildRwDeps(api, dataDictIndex, token as RwCancellationTokenLike | undefined));
+      await runFindReferencesRW(
+        buildRwDeps(api, dataDictIndex, token as RwCancellationTokenLike | undefined, indexReadiness)
+      );
     },
     collapsibleState: {
       none: vscode.TreeItemCollapsibleState.None,

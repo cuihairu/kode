@@ -44,6 +44,12 @@ export interface RwReferenceTree {
   /** Total across every group (same count rule as the QuickPick heading). */
   total: number;
   groups: RwGroupedSite[];
+  /**
+   * IDE-REF-008: true when the result is an empty scan during index warm-up.
+   * The root renders the warming message instead of a settled 0-reference
+   * title, so a cold start never reads as "no references".
+   */
+  warming?: boolean;
 }
 
 export interface RwSiteTarget {
@@ -151,6 +157,11 @@ function basename(file: string): string {
  * file:line, tooltip carries the code excerpt).
  */
 export function buildRwReferenceNodes(tree: RwReferenceTree): RwReferenceNode {
+  // IDE-REF-008: an empty scan during index warm-up renders the warming
+  // message as the root label — never a settled "0 references" title.
+  if (tree.warming && tree.groups.length === 0) {
+    return { kind: 'root', label: tree.symbol, children: [] };
+  }
   const groups: RwReferenceNode[] = [];
   for (const def of GROUP_ORDER) {
     const sites = tree.groups.filter(entry => entry.kind === def.key);
