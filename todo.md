@@ -3422,10 +3422,10 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 - [x] IDE-REF-004 [P1] 补充实体外部的已解析属性引用。验收：可确定接收方类型的属性访问加入结果，未知接收方和无关同名属性不进入确定结果。（ca9d85de7：纯核 `resolvedReceiverAccess.ts` 作用域块+注解证据（typed 参数绑整 def 块、注解赋值绑最内层块、模块哨兵），内层优先+精确作用域同一性匹配，后写遮蔽；manager 面 `getIncomingPythonResolvedReceiverAccesses` 按 assets root 分组扫 foreign owner，acceptedTypes=本根+合并 def 宿主根名；provider 面 owner self 访问 ∪ foreign 已解析位，键去重。未知接收方与异类型同名属性零入账。）
 - [x] IDE-REF-005 [P1] 给 entities.xml 实体注册项接入原生引用。验收：光标位于实体名时能进入该资产根的已解析实体引用集合。（75d0122c5：manager 面 `getResolvedEntityRegistration` 按 /scripts/ 根探针定 assets root，同根 rootName 命中出 def 声明+去重 owner 脚本；provider/entities.xml 脸 includeDeclaration 前置注册名区间；仅另一根解析的实体名如实 null，跨根同名不替身。）
 - [x] IDE-REF-006 [P1] 给 alias.xml 的别名声明接入原生引用。验收：已绑定到该声明的类型使用点可查，跨根同名别名不混入。（75d0122c5：aliasAssist 增 `provideAliasXmlReferences`——光标在顶层条目名段时，本文件后文条目目标位（单遍装载序只认后文）+ 同 assets root def 的 `<Type>/<Arg>/<of>` 值位（复用 types.xml 引用面 token 扫描）；types.xml 先于 alias.xml 装载不可能绑定，同名自定义类型不混；非 /scripts/ 布局的文件整树跳过。光标在目标词/无条目名位如实 null 不抢定义面账。）
-- [ ] IDE-REF-007 [P1] 验证原生与分组查询在 types.xml 的位置对照。验收：从自定义类型声明触发两种查询，所有可打开的原生使用点都能在分组结果定位。
-- [ ] IDE-REF-008 [P1] 验证冷启动中的 DEF 引用反馈。验收：索引未就绪和就绪后确无引用可以从操作结果区分。
-- [ ] IDE-REF-009 [P1] 验证未保存 Python 编辑后的 DEF 分组。验收：把读取和赋值移行后，分组与跳转使用编辑器缓冲区的新位置。
-- [ ] IDE-REF-010 [P1] 验证跨根同名 DEF 的读写分组。验收：A/B 均声明同名属性，通过 A 的 DEF 触发时只出现 A 的语义结果。
+- [x] IDE-REF-007 [P1] 验证原生与分组查询在 types.xml 的位置对照。验收：从自定义类型声明触发两种查询，所有可打开的原生使用点都能在分组结果定位。（1132ce7da：types.xml 声明触发双查询，分组位点集合=原生位点集合(5 位)，xml 位全落 other 组）
+- [x] IDE-REF-008 [P1] 验证冷启动中的 DEF 引用反馈。验收：索引未就绪和就绪后确无引用可以从操作结果区分。（1132ce7da：RwCommandDeps.indexReadiness→结果 warming 标记+预热标题+信息提示；视图树空组时渲染预热行不渲染 0 引用标题；utilityCommands 接 isInitialScanComplete；l10n 双包）
+- [x] IDE-REF-009 [P1] 验证未保存 Python 编辑后的 DEF 分组。验收：把读取和赋值移行后，分组与跳转使用编辑器缓冲区的新位置。（1132ce7da：脏缓冲 harness 经命令面全链(executeReferenceProvider→align→分组)，新位点(行6)在、磁盘旧位点(行5)不在）
+- [x] IDE-REF-010 [P1] 验证跨根同名 DEF 的读写分组。验收：A/B 均声明同名属性，通过 A 的 DEF 触发时只出现 A 的语义结果。（1132ce7da：A/mods 两根同名 hp，manager 面+provider 面+分组面三面均只出 A 根位点，B 根不入组）
 - [x] IDE-REF-011 [P2] 完善普通 Python 的解包和跨行赋值分类。验收：元组赋值、跨行赋值和右侧读取有独立真值案例。（a6333a40d：`buildRwStatementSpans` 括号/反斜杠接续成逻辑语句（列映射含 join 空位补偿，续行保留缩进、剥行尾反斜杠），`classifyRwPythonSite` 增语句视图腿；解包目标判定=符号到顶层 `=` 之间只含名字/逗号/括号；keywordArgument 收紧为「最近未闭 `(` 前是标识符/闭括号」的调用实参位——顶层逗号结尾的解包前缀不再误判。独立真值：`a, b = fetch_pair()` 双 write、`(left, right) = pair()` 双 write、反斜杠跨行目标双 write、`call(alpha, beta=1)` 实参双 read、右值 read、词法全扫同口径。）
 - [x] IDE-REF-012 [P2] 扩展删除分类到 Python 下标和跨行目标。验收：用 `del obj[key]` 的容器、键和删除目标分别断言访问含义。（a6333a40d：del 链正则允许目标间带完整下标对，容器直跟下标（`del obj[key]` 的 obj）判 delete；下标内键（delKeyRead 且非 store）判 read；反斜杠接续的跨行 del 目标经语句视图判 delete。真值：chest=delete/gold_key=read、跨行双 delete、`del bag[coin], spare` 三位齐断、普通下标读取双 read 不误判。）
 - [x] IDE-REF-013 [P2] 处理同一文件内多种别名的高亮分类。验收：原生提供者返回两个别名的引用时，两个别名各自的读写标记均能保留。（a6333a40d 验证闭合：对拍测试钉死 alignRwReferences 双别名行为——无期望拼写时各别名位按本行形状各自分类（write / ⇄ / read 全保留，⇄ 顺序为 python 腿 read-write 原序）；给定期望拼写时大小写敏感只留精确拼写位，各别名标记不变。）
