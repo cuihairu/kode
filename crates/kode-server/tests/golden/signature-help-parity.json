@@ -1,9 +1,9 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 112,
-  "probeCount": 460306,
-  "hitCount": 25436,
-  "resolvedCount": 2948,
+  "fileCount": 113,
+  "probeCount": 483831,
+  "hitCount": 27172,
+  "resolvedCount": 3749,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
@@ -166,11 +166,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 146597,
-      "hitCount": 9336,
+      "probeCount": 163069,
+      "hitCount": 10846,
       "entries": [
         {
-          "line": 129,
+          "line": 159,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -247,7 +247,74 @@
           ]
         },
         {
-          "line": 297,
+          "line": 168,
+          "call": {
+            "methodName": "onTitleGained",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onTitleGained(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "line": 69,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 344,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -330,7 +397,7 @@
           ]
         },
         {
-          "line": 439,
+          "line": 486,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -382,7 +449,7 @@
           ]
         },
         {
-          "line": 457,
+          "line": 504,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -434,7 +501,7 @@
           ]
         },
         {
-          "line": 471,
+          "line": 518,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -486,7 +553,7 @@
           ]
         },
         {
-          "line": 703,
+          "line": 749,
           "call": {
             "methodName": "onTaskAccepted",
             "section": "ClientMethods"
@@ -629,7 +696,7 @@
           ]
         },
         {
-          "line": 783,
+          "line": 829,
           "call": {
             "methodName": "cellAddExperience",
             "section": null
@@ -731,7 +798,7 @@
           ]
         },
         {
-          "line": 785,
+          "line": 831,
           "call": {
             "methodName": "onQuestDeliver",
             "section": "CellMethods"
@@ -970,7 +1037,7 @@
           ]
         },
         {
-          "line": 797,
+          "line": 843,
           "call": {
             "methodName": "onTaskDelivered",
             "section": "ClientMethods"
@@ -1316,271 +1383,7 @@
           ]
         },
         {
-          "line": 810,
-          "call": {
-            "methodName": "onTaskProgress",
-            "section": "ClientMethods"
-          },
-          "help": {
-            "label": "def onTaskProgress(self, arg1: int, arg2: int, arg3: int)",
-            "parameters": [
-              "arg1: int",
-              "arg2: int",
-              "arg3: int"
-            ],
-            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
-            "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
-              "line": 27,
-              "section": "ClientMethods",
-              "exposed": false
-            }
-          },
-          "activations": [
-            {
-              "character": 30,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 31,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 32,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 33,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 34,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 35,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 36,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 37,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 38,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 39,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 40,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 41,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 42,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 43,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 44,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 45,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 46,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 47,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 48,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 49,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 50,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 51,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 52,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 53,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 54,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 55,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 56,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 57,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 58,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 59,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 60,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 61,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 62,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 63,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 64,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 65,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 66,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 67,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 68,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 69,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 70,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 71,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 72,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 73,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 74,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 75,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 76,
-              "activeArgument": 2,
-              "activeParameter": 2
-            },
-            {
-              "character": 77,
-              "activeArgument": 2,
-              "activeParameter": 2
-            }
-          ]
-        },
-        {
-          "line": 820,
+          "line": 856,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -1846,6 +1649,270 @@
         {
           "line": 866,
           "call": {
+            "methodName": "onTaskProgress",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onTaskProgress(self, arg1: int, arg2: int, arg3: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/QuestTaker.def",
+              "line": 27,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 53,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 54,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 55,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 56,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 57,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 58,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 59,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 60,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 61,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 62,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 63,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 64,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 65,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 66,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 67,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 68,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 69,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 70,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 71,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 72,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 73,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 74,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 75,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 76,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 77,
+              "activeArgument": 2,
+              "activeParameter": 2
+            }
+          ]
+        },
+        {
+          "line": 912,
+          "call": {
             "methodName": "reqAcceptQuest",
             "section": null
           },
@@ -1966,7 +2033,7 @@
           ]
         },
         {
-          "line": 873,
+          "line": 919,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2078,7 +2145,7 @@
           ]
         },
         {
-          "line": 905,
+          "line": 951,
           "call": {
             "methodName": "onNpcSeen",
             "section": "ClientMethods"
@@ -2166,7 +2233,7 @@
           ]
         },
         {
-          "line": 919,
+          "line": 965,
           "call": {
             "methodName": "onNpcTalk",
             "section": "ClientMethods"
@@ -2254,7 +2321,7 @@
           ]
         },
         {
-          "line": 993,
+          "line": 1039,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -2311,7 +2378,7 @@
           ]
         },
         {
-          "line": 997,
+          "line": 1043,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -2368,7 +2435,7 @@
           ]
         },
         {
-          "line": 1007,
+          "line": 1053,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -2541,7 +2608,7 @@
           ]
         },
         {
-          "line": 1018,
+          "line": 1064,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -2709,7 +2776,7 @@
           ]
         },
         {
-          "line": 1023,
+          "line": 1069,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2841,7 +2908,7 @@
           ]
         },
         {
-          "line": 1058,
+          "line": 1104,
           "call": {
             "methodName": "onMailResult",
             "section": "ClientMethods"
@@ -3056,7 +3123,7 @@
           ]
         },
         {
-          "line": 1137,
+          "line": 1183,
           "call": {
             "methodName": "mailTakeItems",
             "section": "CellMethods"
@@ -3129,7 +3196,7 @@
           ]
         },
         {
-          "line": 1204,
+          "line": 1250,
           "call": {
             "methodName": "mailGrantItems",
             "section": "CellMethods"
@@ -3202,7 +3269,7 @@
           ]
         },
         {
-          "line": 1261,
+          "line": 1307,
           "call": {
             "methodName": "onMailHeader",
             "section": "ClientMethods"
@@ -3393,7 +3460,7 @@
           ]
         },
         {
-          "line": 1266,
+          "line": 1312,
           "call": {
             "methodName": "onMailList",
             "section": "ClientMethods"
@@ -3526,7 +3593,7 @@
           ]
         },
         {
-          "line": 1376,
+          "line": 1422,
           "call": {
             "methodName": "mailGrantItems",
             "section": "CellMethods"
@@ -3634,7 +3701,7 @@
           ]
         },
         {
-          "line": 1533,
+          "line": 1579,
           "call": {
             "methodName": "reqClaimMail",
             "section": null
@@ -3716,7 +3783,7 @@
           ]
         },
         {
-          "line": 1542,
+          "line": 1588,
           "call": {
             "methodName": "containerSeedItems",
             "section": "CellMethods"
@@ -3949,7 +4016,7 @@
           ]
         },
         {
-          "line": 1545,
+          "line": 1591,
           "call": {
             "methodName": "reqSendMail",
             "section": null
@@ -4240,7 +4307,7 @@
           ]
         },
         {
-          "line": 1550,
+          "line": 1596,
           "call": {
             "methodName": "reqSendMail",
             "section": null
@@ -4576,7 +4643,7 @@
           ]
         },
         {
-          "line": 1564,
+          "line": 1610,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4606,7 +4673,7 @@
           ]
         },
         {
-          "line": 1580,
+          "line": 1626,
           "call": {
             "methodName": "reqClaimMail",
             "section": null
@@ -4658,7 +4725,7 @@
           ]
         },
         {
-          "line": 1585,
+          "line": 1631,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4688,7 +4755,7 @@
           ]
         },
         {
-          "line": 1589,
+          "line": 1635,
           "call": {
             "methodName": "reqDeleteMail",
             "section": null
@@ -4815,7 +4882,7 @@
           ]
         },
         {
-          "line": 1594,
+          "line": 1640,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4845,7 +4912,7 @@
           ]
         },
         {
-          "line": 1607,
+          "line": 1653,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4875,7 +4942,7 @@
           ]
         },
         {
-          "line": 1710,
+          "line": 1756,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -5005,7 +5072,7 @@
           ]
         },
         {
-          "line": 1721,
+          "line": 1767,
           "call": {
             "methodName": "containerSeedItems",
             "section": "CellMethods"
@@ -5263,7 +5330,7 @@
           ]
         },
         {
-          "line": 1744,
+          "line": 1790,
           "call": {
             "methodName": "onContainerOpened",
             "section": "ClientMethods"
@@ -5298,7 +5365,7 @@
           ]
         },
         {
-          "line": 1769,
+          "line": 1815,
           "call": {
             "methodName": "onContainerOpened",
             "section": "ClientMethods"
@@ -5333,7 +5400,7 @@
           ]
         },
         {
-          "line": 1791,
+          "line": 1837,
           "call": {
             "methodName": "containerTakeFromBag",
             "section": "CellMethods"
@@ -5462,7 +5529,7 @@
           ]
         },
         {
-          "line": 1819,
+          "line": 1865,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -5657,7 +5724,7 @@
           ]
         },
         {
-          "line": 1840,
+          "line": 1886,
           "call": {
             "methodName": "containerGrantItems",
             "section": "CellMethods"
@@ -5801,7 +5868,7 @@
           ]
         },
         {
-          "line": 1869,
+          "line": 1915,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -5991,7 +6058,7 @@
           ]
         },
         {
-          "line": 1947,
+          "line": 1993,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6180,7 +6247,7 @@
           ]
         },
         {
-          "line": 1965,
+          "line": 2011,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6364,7 +6431,7 @@
           ]
         },
         {
-          "line": 1971,
+          "line": 2017,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6553,7 +6620,7 @@
           ]
         },
         {
-          "line": 1988,
+          "line": 2034,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -6620,7 +6687,7 @@
           ]
         },
         {
-          "line": 2003,
+          "line": 2049,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6799,7 +6866,7 @@
           ]
         },
         {
-          "line": 2008,
+          "line": 2054,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6973,7 +7040,7 @@
           ]
         },
         {
-          "line": 2014,
+          "line": 2060,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -7152,7 +7219,7 @@
           ]
         },
         {
-          "line": 2018,
+          "line": 2064,
           "call": {
             "methodName": "reqContainerTake",
             "section": null
@@ -7246,7 +7313,7 @@
           ]
         },
         {
-          "line": 2022,
+          "line": 2068,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -7308,7 +7375,7 @@
           ]
         },
         {
-          "line": 2039,
+          "line": 2085,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -7370,7 +7437,7 @@
           ]
         },
         {
-          "line": 2194,
+          "line": 2240,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -7442,7 +7509,7 @@
           ]
         },
         {
-          "line": 2200,
+          "line": 2251,
           "call": {
             "methodName": "reqArenaEnter",
             "section": null
@@ -7472,7 +7539,7 @@
           ]
         },
         {
-          "line": 2238,
+          "line": 2289,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -7502,7 +7569,7 @@
           ]
         },
         {
-          "line": 2257,
+          "line": 2308,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -7616,7 +7683,7 @@
           ]
         },
         {
-          "line": 2267,
+          "line": 2318,
           "call": {
             "methodName": "reqGoto",
             "section": "CellMethods"
@@ -7646,7 +7713,7 @@
           ]
         },
         {
-          "line": 2268,
+          "line": 2319,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -7728,7 +7795,7 @@
           ]
         },
         {
-          "line": 2302,
+          "line": 2353,
           "call": {
             "methodName": "castSkill",
             "section": "CellMethods"
@@ -7795,7 +7862,7 @@
           ]
         },
         {
-          "line": 2334,
+          "line": 2385,
           "call": {
             "methodName": "applyPassiveSkill",
             "section": "CellMethods"
@@ -7862,7 +7929,7 @@
           ]
         },
         {
-          "line": 2404,
+          "line": 2455,
           "call": {
             "methodName": "reqLearnSkill",
             "section": null
@@ -7899,7 +7966,7 @@
           ]
         },
         {
-          "line": 2409,
+          "line": 2460,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -7936,7 +8003,7 @@
           ]
         },
         {
-          "line": 2418,
+          "line": 2469,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -7973,7 +8040,7 @@
           ]
         },
         {
-          "line": 2423,
+          "line": 2474,
           "call": {
             "methodName": "reqLearnSkill",
             "section": null
@@ -8010,7 +8077,7 @@
           ]
         },
         {
-          "line": 2435,
+          "line": 2486,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -8047,7 +8114,7 @@
           ]
         },
         {
-          "line": 2474,
+          "line": 2525,
           "call": {
             "methodName": "activityMultChanged",
             "section": null
@@ -8175,7 +8242,7 @@
           ]
         },
         {
-          "line": 2544,
+          "line": 2595,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -8353,7 +8420,7 @@
           ]
         },
         {
-          "line": 2545,
+          "line": 2596,
           "call": {
             "methodName": "reqActivityJoin",
             "section": null
@@ -8515,7 +8582,7 @@
           ]
         },
         {
-          "line": 2547,
+          "line": 2598,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -8693,7 +8760,7 @@
           ]
         },
         {
-          "line": 2556,
+          "line": 2607,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -8866,7 +8933,7 @@
           ]
         },
         {
-          "line": 2557,
+          "line": 2608,
           "call": {
             "methodName": "reqActivityJoin",
             "section": null
@@ -9023,7 +9090,7 @@
           ]
         },
         {
-          "line": 2559,
+          "line": 2610,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -9196,7 +9263,1127 @@
           ]
         },
         {
-          "line": 2835,
+          "line": 2648,
+          "call": {
+            "methodName": "equipSpendCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipSpendCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 113,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 49,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 50,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 51,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 52,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 53,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 54,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 55,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 56,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 57,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 58,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 59,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 60,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 61,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 62,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 2672,
+          "call": {
+            "methodName": "equipGrantCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipGrantCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 119,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 50,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 51,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 52,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 53,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 54,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 55,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 56,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 57,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 58,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 59,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 60,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 61,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 62,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 63,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 64,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 65,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 66,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 67,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 68,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 69,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 70,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 71,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 72,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 73,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 2818,
+          "call": {
+            "methodName": "equipSpendCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipSpendCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 113,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 48,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 49,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 50,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 51,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 52,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 53,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 54,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 55,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 56,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 57,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 58,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 59,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 60,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 2869,
+          "call": {
+            "methodName": "equipGrantCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipGrantCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 119,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 52,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 53,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 54,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 55,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 56,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 57,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 58,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 59,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 60,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 61,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 62,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 63,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 64,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 65,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 2927,
+          "call": {
+            "methodName": "equipGrantCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipGrantCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 119,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 50,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 51,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 52,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 53,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 54,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 55,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 56,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 57,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 58,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 59,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 60,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 61,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 62,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 63,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 64,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 65,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 66,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 67,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 68,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 69,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 2970,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -9389,7 +10576,7 @@
           ]
         },
         {
-          "line": 2864,
+          "line": 2999,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -9516,7 +10703,7 @@
           ]
         },
         {
-          "line": 2884,
+          "line": 3019,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -9618,7 +10805,7 @@
           ]
         },
         {
-          "line": 3077,
+          "line": 3212,
           "call": {
             "methodName": "onChatMessage",
             "section": null
@@ -9666,6 +10853,191 @@
         },
         {
           "line": 3264,
+          "call": {
+            "methodName": "equipGrantCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipGrantCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 119,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 53,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 54,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 55,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 56,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 57,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 3404,
           "call": {
             "methodName": "onPartyInvite",
             "section": null
@@ -9879,7 +11251,7 @@
           ]
         },
         {
-          "line": 3321,
+          "line": 3461,
           "call": {
             "methodName": "onPartyStartVote",
             "section": null
@@ -9951,7 +11323,7 @@
           ]
         },
         {
-          "line": 3456,
+          "line": 3596,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -10284,7 +11656,7 @@
           ]
         },
         {
-          "line": 3468,
+          "line": 3608,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -10432,7 +11804,7 @@
           ]
         },
         {
-          "line": 3473,
+          "line": 3613,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -10725,7 +12097,7 @@
           ]
         },
         {
-          "line": 3475,
+          "line": 3615,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -11048,7 +12420,7 @@
           ]
         },
         {
-          "line": 3479,
+          "line": 3619,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -11381,7 +12753,2202 @@
           ]
         },
         {
-          "line": 3512,
+          "line": 3656,
+          "call": {
+            "methodName": "equipSeedItems",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipSeedItems(self, arg1, arg2: int)",
+            "parameters": [
+              "arg1",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 128,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3657,
+          "call": {
+            "methodName": "equipSeedItems",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipSeedItems(self, arg1, arg2: int)",
+            "parameters": [
+              "arg1",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 128,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 36,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 37,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 38,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 39,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 40,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 41,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 53,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 54,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 55,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 56,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 57,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3662,
+          "call": {
+            "methodName": "equipGrantCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipGrantCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 119,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 53,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 54,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 55,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 56,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 57,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 58,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 3667,
+          "call": {
+            "methodName": "reqDepotDeposit",
+            "section": null
+          },
+          "help": {
+            "label": "def reqDepotDeposit(self, arg1, arg2: int)",
+            "parameters": [
+              "arg1",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 51,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3675,
+          "call": {
+            "methodName": "reqDepotWithdraw",
+            "section": null
+          },
+          "help": {
+            "label": "def reqDepotWithdraw(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 56,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 49,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 50,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 51,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 52,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 53,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 54,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 55,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 56,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 57,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 58,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 3681,
+          "call": {
+            "methodName": "reqForgeEquip",
+            "section": null
+          },
+          "help": {
+            "label": "def reqForgeEquip(self, arg1: int, arg2: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 63,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 27,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 28,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 29,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 30,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3695,
+          "call": {
+            "methodName": "reqEquipWear",
+            "section": null
+          },
+          "help": {
+            "label": "def reqEquipWear(self, arg1: int, arg2: str)",
+            "parameters": [
+              "arg1: int",
+              "arg2: str"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 68,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 53,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 54,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 55,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 56,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 57,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3707,
+          "call": {
+            "methodName": "reqStrengthenEquip",
+            "section": null
+          },
+          "help": {
+            "label": "def reqStrengthenEquip(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 45,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 49,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 50,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 51,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 3720,
+          "call": {
+            "methodName": "reqStrengthenEquip",
+            "section": null
+          },
+          "help": {
+            "label": "def reqStrengthenEquip(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 45,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 49,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 50,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 51,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 3731,
+          "call": {
+            "methodName": "reqSocketGem",
+            "section": null
+          },
+          "help": {
+            "label": "def reqSocketGem(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 79,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3739,
+          "call": {
+            "methodName": "reqSocketGem",
+            "section": null
+          },
+          "help": {
+            "label": "def reqSocketGem(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 79,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3752,
+          "call": {
+            "methodName": "reqSocketGem",
+            "section": null
+          },
+          "help": {
+            "label": "def reqSocketGem(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 79,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3761,
+          "call": {
+            "methodName": "reqUnsocketGem",
+            "section": null
+          },
+          "help": {
+            "label": "def reqUnsocketGem(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 84,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3791,
+          "call": {
+            "methodName": "reqPractice",
+            "section": null
+          },
+          "help": {
+            "label": "def reqPractice(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+              "line": 104,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 19,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 3794,
+          "call": {
+            "methodName": "reqWearTitle",
+            "section": null
+          },
+          "help": {
+            "label": "def reqWearTitle(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "line": 102,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 3824,
           "call": {
             "methodName": "reqAddFriend",
             "section": null
@@ -11463,7 +15030,7 @@
           ]
         },
         {
-          "line": 3553,
+          "line": 3865,
           "call": {
             "methodName": "reqCreateParty",
             "section": null
@@ -11493,7 +15060,7 @@
           ]
         },
         {
-          "line": 3558,
+          "line": 3870,
           "call": {
             "methodName": "reqCreateParty",
             "section": null
@@ -11523,7 +15090,7 @@
           ]
         },
         {
-          "line": 3579,
+          "line": 3891,
           "call": {
             "methodName": "reqPartyInvite",
             "section": null
@@ -11615,7 +15182,7 @@
           ]
         },
         {
-          "line": 3584,
+          "line": 3896,
           "call": {
             "methodName": "reqSetLootMode",
             "section": null
@@ -11782,7 +15349,7 @@
           ]
         },
         {
-          "line": 3585,
+          "line": 3897,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -12115,7 +15682,7 @@
           ]
         },
         {
-          "line": 3586,
+          "line": 3898,
           "call": {
             "methodName": "reqPartyStart",
             "section": null
@@ -12141,6 +15708,620 @@
               "character": 21,
               "activeArgument": 0,
               "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 3922,
+          "call": {
+            "methodName": "equipSpendCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipSpendCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 113,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 49,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 51,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 52,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 53,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 54,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 55,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 56,
+              "activeArgument": 2,
+              "activeParameter": 2
+            },
+            {
+              "character": 57,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 58,
+              "activeArgument": 3,
+              "activeParameter": 3
+            },
+            {
+              "character": 59,
+              "activeArgument": 3,
+              "activeParameter": 3
+            }
+          ]
+        },
+        {
+          "line": 3933,
+          "call": {
+            "methodName": "onStrengthenResult",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onStrengthenResult(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 35,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 38,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 39,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 40,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 41,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3941,
+          "call": {
+            "methodName": "equipGrantCost",
+            "section": "CellMethods"
+          },
+          "help": {
+            "label": "def equipGrantCost(self, arg1: int, arg2: int, arg3, arg4: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int",
+              "arg3",
+              "arg4: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 119,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 49,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 50,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3956,
+          "call": {
+            "methodName": "onStrengthenResult",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onStrengthenResult(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 35,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 38,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 39,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 40,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 41,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 3962,
+          "call": {
+            "methodName": "onStrengthenResult",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onStrengthenResult(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 35,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 38,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 39,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 40,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 41,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 45,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 46,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 47,
+              "activeArgument": 1,
+              "activeParameter": 1
             }
           ]
         }
@@ -12360,11 +16541,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Avatar.py",
-      "probeCount": 20737,
-      "hitCount": 365,
+      "probeCount": 21960,
+      "hitCount": 408,
       "entries": [
         {
-          "line": 66,
+          "line": 78,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -12394,7 +16575,7 @@
           ]
         },
         {
-          "line": 71,
+          "line": 83,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -12471,7 +16652,7 @@
           ]
         },
         {
-          "line": 85,
+          "line": 97,
           "call": {
             "methodName": "reqGoto",
             "section": "CellMethods"
@@ -12501,7 +16682,7 @@
           ]
         },
         {
-          "line": 104,
+          "line": 116,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -12531,7 +16712,7 @@
           ]
         },
         {
-          "line": 116,
+          "line": 128,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -12648,7 +16829,7 @@
           ]
         },
         {
-          "line": 137,
+          "line": 149,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -12678,7 +16859,7 @@
           ]
         },
         {
-          "line": 139,
+          "line": 151,
           "call": {
             "methodName": "reqQuestDrill",
             "section": "BaseMethods"
@@ -12708,7 +16889,7 @@
           ]
         },
         {
-          "line": 142,
+          "line": 154,
           "call": {
             "methodName": "reqNpcDrill",
             "section": "BaseMethods"
@@ -12738,7 +16919,7 @@
           ]
         },
         {
-          "line": 155,
+          "line": 167,
           "call": {
             "methodName": "reqPlaceFormation",
             "section": "BaseMethods"
@@ -12982,7 +17163,7 @@
           ]
         },
         {
-          "line": 161,
+          "line": 173,
           "call": {
             "methodName": "reqSectChat",
             "section": "BaseMethods"
@@ -13209,7 +17390,7 @@
           ]
         },
         {
-          "line": 167,
+          "line": 179,
           "call": {
             "methodName": "reqSectRankDrill",
             "section": "BaseMethods"
@@ -13239,7 +17420,7 @@
           ]
         },
         {
-          "line": 172,
+          "line": 184,
           "call": {
             "methodName": "reqMailDrill",
             "section": "BaseMethods"
@@ -13269,7 +17450,7 @@
           ]
         },
         {
-          "line": 184,
+          "line": 196,
           "call": {
             "methodName": "reqAdoptPet",
             "section": "BaseMethods"
@@ -13496,7 +17677,7 @@
           ]
         },
         {
-          "line": 185,
+          "line": 197,
           "call": {
             "methodName": "reqForgeTalisman",
             "section": "BaseMethods"
@@ -13526,7 +17707,7 @@
           ]
         },
         {
-          "line": 193,
+          "line": 205,
           "call": {
             "methodName": "reqJoinSectByName",
             "section": "BaseMethods"
@@ -13613,7 +17794,7 @@
           ]
         },
         {
-          "line": 204,
+          "line": 216,
           "call": {
             "methodName": "reqSummonPet",
             "section": "BaseMethods"
@@ -13680,7 +17861,7 @@
           ]
         },
         {
-          "line": 215,
+          "line": 227,
           "call": {
             "methodName": "reqUseTalisman",
             "section": "BaseMethods"
@@ -13772,7 +17953,7 @@
           ]
         },
         {
-          "line": 225,
+          "line": 237,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -13802,7 +17983,7 @@
           ]
         },
         {
-          "line": 228,
+          "line": 240,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -13919,7 +18100,7 @@
           ]
         },
         {
-          "line": 269,
+          "line": 281,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -13976,7 +18157,7 @@
           ]
         },
         {
-          "line": 297,
+          "line": 309,
           "call": {
             "methodName": "reqMailDrill",
             "section": "BaseMethods"
@@ -14006,7 +18187,7 @@
           ]
         },
         {
-          "line": 300,
+          "line": 312,
           "call": {
             "methodName": "reqContainerDrill",
             "section": "BaseMethods"
@@ -14036,7 +18217,7 @@
           ]
         },
         {
-          "line": 306,
+          "line": 318,
           "call": {
             "methodName": "reqSkillDrill",
             "section": "BaseMethods"
@@ -14066,7 +18247,7 @@
           ]
         },
         {
-          "line": 312,
+          "line": 324,
           "call": {
             "methodName": "reqActivityDrill",
             "section": "BaseMethods"
@@ -14096,7 +18277,7 @@
           ]
         },
         {
-          "line": 318,
+          "line": 330,
           "call": {
             "methodName": "reqChatDrill",
             "section": "BaseMethods"
@@ -14126,7 +18307,7 @@
           ]
         },
         {
-          "line": 321,
+          "line": 333,
           "call": {
             "methodName": "reqFriendDrill",
             "section": "BaseMethods"
@@ -14156,7 +18337,7 @@
           ]
         },
         {
-          "line": 324,
+          "line": 336,
           "call": {
             "methodName": "reqPartyDrill",
             "section": "BaseMethods"
@@ -14186,7 +18367,67 @@
           ]
         },
         {
-          "line": 434,
+          "line": 342,
+          "call": {
+            "methodName": "reqEquipDrill",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def reqEquipDrill(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 93,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 348,
+          "call": {
+            "methodName": "reqTitleDrill",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def reqTitleDrill(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+              "line": 124,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 458,
           "call": {
             "methodName": "reqPartyReply",
             "section": "BaseMethods"
@@ -14269,7 +18510,7 @@
           ]
         },
         {
-          "line": 449,
+          "line": 473,
           "call": {
             "methodName": "reqPartyStartReply",
             "section": "BaseMethods"
@@ -14379,11 +18620,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Avatar.py",
-      "probeCount": 27565,
-      "hitCount": 1334,
+      "probeCount": 30601,
+      "hitCount": 1477,
       "entries": [
         {
-          "line": 79,
+          "line": 91,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -14491,7 +18732,7 @@
           ]
         },
         {
-          "line": 118,
+          "line": 130,
           "call": {
             "methodName": "reqRadarPing",
             "section": null
@@ -14521,7 +18762,7 @@
           ]
         },
         {
-          "line": 121,
+          "line": 133,
           "call": {
             "methodName": "reqNpcScan",
             "section": null
@@ -14551,7 +18792,7 @@
           ]
         },
         {
-          "line": 160,
+          "line": 172,
           "call": {
             "methodName": "onRadarPush",
             "section": null
@@ -14790,7 +19031,7 @@
           ]
         },
         {
-          "line": 189,
+          "line": 201,
           "call": {
             "methodName": "onNpcSeen",
             "section": null
@@ -14873,7 +19114,7 @@
           ]
         },
         {
-          "line": 225,
+          "line": 237,
           "call": {
             "methodName": "reqWalkToNpc",
             "section": null
@@ -14930,7 +19171,7 @@
           ]
         },
         {
-          "line": 240,
+          "line": 252,
           "call": {
             "methodName": "reqWalkToNpc",
             "section": null
@@ -14987,7 +19228,7 @@
           ]
         },
         {
-          "line": 273,
+          "line": 285,
           "call": {
             "methodName": "onNpcTalk",
             "section": null
@@ -15075,7 +19316,7 @@
           ]
         },
         {
-          "line": 284,
+          "line": 296,
           "call": {
             "methodName": "onNpcOffer",
             "section": null
@@ -15230,7 +19471,7 @@
           ]
         },
         {
-          "line": 296,
+          "line": 308,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -15348,7 +19589,7 @@
           ]
         },
         {
-          "line": 314,
+          "line": 326,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -15451,7 +19692,7 @@
           ]
         },
         {
-          "line": 359,
+          "line": 371,
           "call": {
             "methodName": "onAvatarDead",
             "section": null
@@ -15481,7 +19722,7 @@
           ]
         },
         {
-          "line": 366,
+          "line": 378,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -15690,7 +19931,7 @@
           ]
         },
         {
-          "line": 376,
+          "line": 388,
           "call": {
             "methodName": "onRadarPush",
             "section": null
@@ -15724,7 +19965,7 @@
           ]
         },
         {
-          "line": 434,
+          "line": 446,
           "call": {
             "methodName": "onMove",
             "section": null
@@ -15801,94 +20042,6 @@
             },
             {
               "character": 24,
-              "activeArgument": 1,
-              "activeParameter": 1
-            }
-          ]
-        },
-        {
-          "line": 474,
-          "call": {
-            "methodName": "onMailItemsGranted",
-            "section": "BaseMethods"
-          },
-          "help": {
-            "label": "def onMailItemsGranted(self, arg1: int, arg2: int)",
-            "parameters": [
-              "arg1: int",
-              "arg2: int"
-            ],
-            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
-            "definition": {
-              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
-              "line": 75,
-              "section": "BaseMethods",
-              "exposed": false
-            }
-          },
-          "activations": [
-            {
-              "character": 32,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 33,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 34,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 35,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 36,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 37,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 38,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 39,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 40,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 41,
-              "activeArgument": 0,
-              "activeParameter": 0
-            },
-            {
-              "character": 42,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 43,
-              "activeArgument": 1,
-              "activeParameter": 1
-            },
-            {
-              "character": 44,
               "activeArgument": 1,
               "activeParameter": 1
             }
@@ -15983,7 +20136,95 @@
           ]
         },
         {
-          "line": 491,
+          "line": 498,
+          "call": {
+            "methodName": "onMailItemsGranted",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onMailItemsGranted(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
+              "line": 75,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 43,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 44,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 503,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -16081,7 +20322,7 @@
           ]
         },
         {
-          "line": 495,
+          "line": 507,
           "call": {
             "methodName": "onMailItemsGranted",
             "section": "BaseMethods"
@@ -16169,7 +20410,7 @@
           ]
         },
         {
-          "line": 513,
+          "line": 525,
           "call": {
             "methodName": "onMailItemsTaken",
             "section": "BaseMethods"
@@ -16242,7 +20483,7 @@
           ]
         },
         {
-          "line": 521,
+          "line": 533,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -16350,7 +20591,7 @@
           ]
         },
         {
-          "line": 523,
+          "line": 535,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -16478,7 +20719,7 @@
           ]
         },
         {
-          "line": 528,
+          "line": 540,
           "call": {
             "methodName": "onMailItemsTaken",
             "section": "BaseMethods"
@@ -16551,7 +20792,7 @@
           ]
         },
         {
-          "line": 533,
+          "line": 545,
           "call": {
             "methodName": "onMailItemsTaken",
             "section": "BaseMethods"
@@ -16624,7 +20865,7 @@
           ]
         },
         {
-          "line": 545,
+          "line": 557,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -16732,7 +20973,7 @@
           ]
         },
         {
-          "line": 550,
+          "line": 562,
           "call": {
             "methodName": "onBagItemsTaken",
             "section": "BaseMethods"
@@ -16841,7 +21082,7 @@
           ]
         },
         {
-          "line": 555,
+          "line": 567,
           "call": {
             "methodName": "onBagItemsTaken",
             "section": "BaseMethods"
@@ -16970,7 +21211,7 @@
           ]
         },
         {
-          "line": 562,
+          "line": 574,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -17068,7 +21309,7 @@
           ]
         },
         {
-          "line": 566,
+          "line": 578,
           "call": {
             "methodName": "onContainerItemsGranted",
             "section": "BaseMethods"
@@ -17197,7 +21438,7 @@
           ]
         },
         {
-          "line": 574,
+          "line": 586,
           "call": {
             "methodName": "addItem",
             "section": null
@@ -17295,7 +21536,626 @@
           ]
         },
         {
-          "line": 633,
+          "line": 603,
+          "call": {
+            "methodName": "addItem",
+            "section": null
+          },
+          "help": {
+            "label": "def addItem(self, arg1, arg2: int)",
+            "parameters": [
+              "arg1",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "line": 26,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 30,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 36,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 37,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 608,
+          "call": {
+            "methodName": "onEquipCostDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onEquipCostDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 101,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 36,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 613,
+          "call": {
+            "methodName": "addItem",
+            "section": null
+          },
+          "help": {
+            "label": "def addItem(self, arg1, arg2: int)",
+            "parameters": [
+              "arg1",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "line": 26,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 30,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 617,
+          "call": {
+            "methodName": "onEquipCostDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onEquipCostDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 101,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 36,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 623,
+          "call": {
+            "methodName": "onEquipCostDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onEquipCostDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 101,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 638,
+          "call": {
+            "methodName": "onEquipCostDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onEquipCostDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 101,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 35,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 36,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 645,
+          "call": {
+            "methodName": "onEquipCostDone",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def onEquipCostDone(self, arg1: int, arg2: int)",
+            "parameters": [
+              "arg1: int",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+              "line": 101,
+              "section": "BaseMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 33,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 34,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 652,
+          "call": {
+            "methodName": "addItem",
+            "section": null
+          },
+          "help": {
+            "label": "def addItem(self, arg1, arg2: int)",
+            "parameters": [
+              "arg1",
+              "arg2: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 CellMethods 方法",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/components/Inventory.def",
+              "line": 26,
+              "section": "CellMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 18,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 19,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 20,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 27,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 28,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 29,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 30,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 31,
+              "activeArgument": 1,
+              "activeParameter": 1
+            },
+            {
+              "character": 32,
+              "activeArgument": 1,
+              "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 711,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -17403,7 +22263,7 @@
           ]
         },
         {
-          "line": 640,
+          "line": 718,
           "call": {
             "methodName": "receiveDamage",
             "section": null
@@ -17511,7 +22371,7 @@
           ]
         },
         {
-          "line": 680,
+          "line": 758,
           "call": {
             "methodName": "onSkillEvent",
             "section": null
@@ -18725,8 +23585,14 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/DemoConsts.py",
-      "probeCount": 5616,
+      "probeCount": 5908,
       "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/Evidence.py",
+      "probeCount": 883,
+      "hitCount": 38,
       "entries": []
     },
     {
@@ -18779,8 +23645,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/cultivation.py",
-      "probeCount": 14827,
-      "hitCount": 478,
+      "probeCount": 16446,
+      "hitCount": 480,
       "entries": []
     },
     {

@@ -1,5 +1,5 @@
 {
-  "corpusCount": 144,
+  "corpusCount": 145,
   "doclass": [
     {
       "class": "other",
@@ -208,6 +208,10 @@
     {
       "class": "other",
       "path": "scripts/common/DemoConsts.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/common/Evidence.py"
     },
     {
       "class": "other",
@@ -686,8 +690,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 3654,
-          "class_line": 78,
+          "class_end_line": 4044,
+          "class_line": 108,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -695,8 +699,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 679,
-          "class_line": 11,
+          "class_end_line": 757,
+          "class_line": 23,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
         },
@@ -1508,6 +1512,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/common/Evidence.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/common/Functor.py",
       "reason": "not-script-layout"
     },
@@ -1936,6 +1944,11 @@
       "name": "DemoConsts",
       "owner": "unknown",
       "path": "scripts/common/DemoConsts.py"
+    },
+    {
+      "name": "Evidence",
+      "owner": "unknown",
+      "path": "scripts/common/Evidence.py"
     },
     {
       "name": "Functor",

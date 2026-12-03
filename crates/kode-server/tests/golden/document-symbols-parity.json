@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
   "fileCount": 62,
-  "symbolCount": 486,
+  "symbolCount": 493,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -7524,7 +7524,7 @@
               "character": 1
             },
             "end": {
-              "line": 88,
+              "line": 104,
               "character": 15
             }
           },
@@ -7742,6 +7742,163 @@
                 },
                 "end": {
                   "line": 83,
+                  "character": 18
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqEquipDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 92,
+                  "character": 2
+                },
+                "end": {
+                  "line": 94,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 92,
+                  "character": 2
+                },
+                "end": {
+                  "line": 92,
+                  "character": 17
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onEquipCostDone",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 100,
+                  "character": 2
+                },
+                "end": {
+                  "line": 103,
+                  "character": 20
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 100,
+                  "character": 2
+                },
+                "end": {
+                  "line": 100,
+                  "character": 19
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "CellMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 105,
+              "character": 1
+            },
+            "end": {
+              "line": 131,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 105,
+              "character": 1
+            },
+            "end": {
+              "line": 105,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "equipSpendCost",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 112,
+                  "character": 2
+                },
+                "end": {
+                  "line": 117,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 112,
+                  "character": 2
+                },
+                "end": {
+                  "line": 112,
+                  "character": 18
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "equipGrantCost",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 118,
+                  "character": 2
+                },
+                "end": {
+                  "line": 123,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 118,
+                  "character": 2
+                },
+                "end": {
+                  "line": 118,
+                  "character": 18
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "equipSeedItems",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 127,
+                  "character": 2
+                },
+                "end": {
+                  "line": 130,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 127,
+                  "character": 2
+                },
+                "end": {
+                  "line": 127,
                   "character": 18
                 }
               },
@@ -11517,7 +11674,7 @@
               "character": 1
             },
             "end": {
-              "line": 119,
+              "line": 126,
               "character": 15
             }
           },
@@ -11713,6 +11870,32 @@
                 }
               },
               "children": []
+            },
+            {
+              "name": "reqTitleDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 123,
+                  "character": 2
+                },
+                "end": {
+                  "line": 125,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 123,
+                  "character": 2
+                },
+                "end": {
+                  "line": 123,
+                  "character": 17
+                }
+              },
+              "children": []
             }
           ]
         },
@@ -11722,21 +11905,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 121,
+              "line": 128,
               "character": 1
             },
             "end": {
-              "line": 129,
+              "line": 136,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 121,
+              "line": 128,
               "character": 1
             },
             "end": {
-              "line": 121,
+              "line": 128,
               "character": 14
             }
           },
@@ -11747,21 +11930,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 125,
+                  "line": 132,
                   "character": 2
                 },
                 "end": {
-                  "line": 128,
+                  "line": 135,
                   "character": 19
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 125,
+                  "line": 132,
                   "character": 2
                 },
                 "end": {
-                  "line": 125,
+                  "line": 132,
                   "character": 18
                 }
               },

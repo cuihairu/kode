@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 33,
-  "symbolCount": 331,
-  "probeCount": 399,
-  "hitCount": 1977,
-  "universeCount": 655,
+  "symbolCount": 337,
+  "probeCount": 405,
+  "hitCount": 2013,
+  "universeCount": 667,
   "probes": [
     {
       "prefix": "",
@@ -424,6 +424,24 @@
           "line": 21
         },
         {
+          "symbolName": "equipGrantCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 119
+        },
+        {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 128
+        },
+        {
           "symbolName": "equipSlots",
           "kind": "property",
           "section": null,
@@ -431,6 +449,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 9
+        },
+        {
+          "symbolName": "equipSpendCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 113
         },
         {
           "symbolName": "experience",
@@ -755,6 +782,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 18
+        },
+        {
+          "symbolName": "onEquipCostDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 101
         },
         {
           "symbolName": "onFormationPlaced",
@@ -1501,7 +1537,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 126
+          "line": 133
         },
         {
           "symbolName": "reqDelFriend",
@@ -1556,6 +1592,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MercCaptain.def",
           "line": 29
+        },
+        {
+          "symbolName": "reqEquipDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 93
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -2024,6 +2069,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 115
+        },
+        {
+          "symbolName": "reqTitleDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 124
         },
         {
           "symbolName": "reqTradeCancel",
@@ -2953,6 +3007,24 @@
           "line": 21
         },
         {
+          "symbolName": "equipGrantCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 119
+        },
+        {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 128
+        },
+        {
           "symbolName": "equipSlots",
           "kind": "property",
           "section": null,
@@ -2960,6 +3032,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 9
+        },
+        {
+          "symbolName": "equipSpendCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 113
         },
         {
           "symbolName": "experience",
@@ -3311,6 +3392,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 18
+        },
+        {
+          "symbolName": "onEquipCostDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 101
         },
         {
           "symbolName": "onFormationPlaced",
@@ -4066,7 +4156,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 126
+          "line": 133
         },
         {
           "symbolName": "reqDelFriend",
@@ -4121,6 +4211,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MercCaptain.def",
           "line": 29
+        },
+        {
+          "symbolName": "reqEquipDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 93
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -4589,6 +4688,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 115
+        },
+        {
+          "symbolName": "reqTitleDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 124
         },
         {
           "symbolName": "reqTradeCancel",
@@ -7752,6 +7860,24 @@
           "line": 21
         },
         {
+          "symbolName": "equipGrantCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 119
+        },
+        {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 128
+        },
+        {
           "symbolName": "equipSlots",
           "kind": "property",
           "section": null,
@@ -7759,6 +7885,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 9
+        },
+        {
+          "symbolName": "equipSpendCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 113
         },
         {
           "symbolName": "equipDepot",
@@ -7770,6 +7905,24 @@
           "line": 21
         },
         {
+          "symbolName": "equipGrantCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 119
+        },
+        {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 128
+        },
+        {
           "symbolName": "equipSlots",
           "kind": "property",
           "section": null,
@@ -7777,6 +7930,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 9
+        },
+        {
+          "symbolName": "equipSpendCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 113
         }
       ]
     },
@@ -7804,6 +7966,52 @@
       ]
     },
     {
+      "prefix": "equipGrantCost",
+      "hits": [
+        {
+          "symbolName": "equipGrantCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 119
+        },
+        {
+          "symbolName": "equipGrantCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 119
+        }
+      ]
+    },
+    {
+      "prefix": "equipSeedItems",
+      "hits": [
+        {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 128
+        },
+        {
+          "symbolName": "equipSeedItems",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 128
+        }
+      ]
+    },
+    {
       "prefix": "equipSlots",
       "hits": [
         {
@@ -7823,6 +8031,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 9
+        }
+      ]
+    },
+    {
+      "prefix": "equipSpendCost",
+      "hits": [
+        {
+          "symbolName": "equipSpendCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 113
+        },
+        {
+          "symbolName": "equipSpendCost",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 113
         }
       ]
     },
@@ -9699,6 +9930,15 @@
           "line": 18
         },
         {
+          "symbolName": "onEquipCostDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 101
+        },
+        {
           "symbolName": "onFormationPlaced",
           "kind": "method",
           "section": "ClientMethods",
@@ -10291,6 +10531,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 18
+        },
+        {
+          "symbolName": "onEquipCostDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 101
         },
         {
           "symbolName": "onFormationPlaced",
@@ -11288,6 +11537,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Partier.def",
           "line": 18
+        }
+      ]
+    },
+    {
+      "prefix": "onEquipCostDone",
+      "hits": [
+        {
+          "symbolName": "onEquipCostDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 101
+        },
+        {
+          "symbolName": "onEquipCostDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 101
         }
       ]
     },
@@ -13733,7 +14005,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 126
+          "line": 133
         },
         {
           "symbolName": "reqDelFriend",
@@ -13788,6 +14060,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MercCaptain.def",
           "line": 29
+        },
+        {
+          "symbolName": "reqEquipDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 93
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -14256,6 +14537,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 115
+        },
+        {
+          "symbolName": "reqTitleDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 124
         },
         {
           "symbolName": "reqTradeCancel",
@@ -14714,7 +15004,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 126
+          "line": 133
         },
         {
           "symbolName": "reqDelFriend",
@@ -14769,6 +15059,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MercCaptain.def",
           "line": 29
+        },
+        {
+          "symbolName": "reqEquipDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 93
         },
         {
           "symbolName": "reqEquipUnwear",
@@ -15237,6 +15536,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 115
+        },
+        {
+          "symbolName": "reqTitleDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 124
         },
         {
           "symbolName": "reqTradeCancel",
@@ -16307,7 +16615,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 126
+          "line": 133
         },
         {
           "symbolName": "reqDaoProposal",
@@ -16316,7 +16624,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
-          "line": 126
+          "line": 133
         }
       ]
     },
@@ -16469,6 +16777,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/TrainingAvatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/TrainingAvatar.def",
           "line": 3
+        }
+      ]
+    },
+    {
+      "prefix": "reqEquipDrill",
+      "hits": [
+        {
+          "symbolName": "reqEquipDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 93
+        },
+        {
+          "symbolName": "reqEquipDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
+          "line": 93
         }
       ]
     },
@@ -17747,6 +18078,29 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 115
+        }
+      ]
+    },
+    {
+      "prefix": "reqTitleDrill",
+      "hits": [
+        {
+          "symbolName": "reqTitleDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 124
+        },
+        {
+          "symbolName": "reqTitleDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
+          "line": 124
         }
       ]
     },
