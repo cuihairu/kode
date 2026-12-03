@@ -1376,6 +1376,27 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
   5. 服务器启动：展示推导的 bin/config 路径与当前 `kbengine.autoStart`,选预设组（default/managers/all）或保留,随后可选运行 `kbengine.debug.updateLaunchJson` 生成启动条目
 - 诚实口径：每步只写自己的面;跳过或取消的步骤零写;收尾消息逐步报已应用/已跳过;不满足标记探测的引擎根不被信任,探测回落向上找链,绝不发明版本
 
+### `kbengine.project.importSharedProfile`
+
+- 标题：`Import Shared Dev Profile (Repo Declaration)`
+- 用途：把仓库内声明的可共享开发 Profile（IDE-CHANGE-005）物化为本检出的本机个人 Profile——声明文件 `.kode/dev-profiles.json` 携带相对路径，同一仓库的两个检出各自解析出自己的绝对根
+- 入口：命令面板
+- 行为：
+  - 读工作区根下的 `.kode/dev-profiles.json`；未开文件夹 / 文件缺失 / 无可导入条目 / JSON 不可解析各如实说明、零动作
+  - QuickPick 列出声明的 Profile 及其在本检出解析出的资产根；Esc 不写任何东西
+  - 相对路径按本检出根解析；本机 `kbengine.engineRoot` 设置覆盖声明里的引擎根提示（设置为空回落声明提示）
+  - 产物是普通本机个人 Profile（workspaceState 里自己的稳定 ID），既有消费面零改动照常工作
+
+### `kbengine.project.shareDevProfile`
+
+- 标题：`Share Dev Profile to Repo (Non-Sensitive Fields Only)`
+- 用途：把个人 Profile 写进共享声明文件（IDE-CHANGE-006），只走严格非敏感白名单——输出里只可能出现 displayName、assetsRoot、engineRoot、interpreterPath，并转换为检出相对路径；检出外的字段按如实注记剔除
+- 入口：命令面板
+- 行为：
+  - 热更通道配置（携带凭据的面）进写入器时只是一个布尔——共享文件里永远不会出现它；运行时凭据继续从本机个人 Profile 读取，共享动作不改动个人 Profile
+  - 资产根在本检出之外的 Profile 如实拒绝共享（没有可共享的内容可写）
+  - `.kode/dev-profiles.json` 里同名条目被替换，其余条目原样保留；完成消息如实报告替换/新增与每个被剔除的字段
+
 ### `kbengine.profile.health`
 
 - 标题：`Show Active Profile Health`

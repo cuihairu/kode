@@ -147,6 +147,8 @@
     "onCommand:kbengine.hotReload.settingsPanel",
     "onCommand:kbengine.project.doctor",
     "onCommand:kbengine.project.wizard",
+    "onCommand:kbengine.project.importSharedProfile",
+    "onCommand:kbengine.project.shareDevProfile",
     "onCommand:kbengine.symbolReferences.show",
     "onCommand:kbengine.profile.start",
     "onCommand:kbengine.runtimeQuery.show",
@@ -979,6 +981,14 @@
       {
         "command": "kbengine.project.wizard",
         "title": "%kbengine.command.project.wizard.title%"
+      },
+      {
+        "command": "kbengine.project.importSharedProfile",
+        "title": "%kbengine.command.project.importSharedProfile.title%"
+      },
+      {
+        "command": "kbengine.project.shareDevProfile",
+        "title": "%kbengine.command.project.shareDevProfile.title%"
       },
       {
         "command": "kbengine.symbolReferences.show",

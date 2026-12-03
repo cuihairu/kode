@@ -1583,6 +1583,27 @@ The flow graph panel supports:
   5. Server startup: show the derived bin/config paths and the current `kbengine.autoStart`, pick a preset group (default/managers/all) or keep, then optionally run `kbengine.debug.updateLaunchJson` for launch entries
 - Honesty rules: each step writes only its own face; skipped or cancelled steps write nothing; the summary message reports per-step applied/skipped; engine roots that do not satisfy the marker probe are not trusted and detection falls back to the walk-up chain, never inventing a version
 
+### `kbengine.project.importSharedProfile`
+
+- Title: `Import Shared Dev Profile (Repo Declaration)`
+- Purpose: materialize the repo-declared shareable dev profile (IDE-CHANGE-005) into a local personal profile of THIS checkout — the declaration file `.kode/dev-profiles.json` carries relative paths, so two checkouts of the same repo resolve the same declaration to their own absolute roots
+- Entries: Command palette
+- Behavior:
+  - Reads `.kode/dev-profiles.json` from the workspace folder; no folder open / file missing / no importable entry / unparsable JSON each report honestly and run nothing
+  - A QuickPick lists the declared profiles with their resolved assets root for this checkout; Esc writes nothing
+  - Relative paths resolve against this checkout root; the machine-local `kbengine.engineRoot` setting overrides the declaration's engine-root hint (empty setting falls back to the hint)
+  - The result is a normal local profile (own stable ID in workspaceState), so every existing consumer keeps working unchanged
+
+### `kbengine.project.shareDevProfile`
+
+- Title: `Share Dev Profile to Repo (Non-Sensitive Fields Only)`
+- Purpose: write a personal profile into the shared declaration file (IDE-CHANGE-006) through the strict non-sensitive whitelist — only displayName, assetsRoot, engineRoot and interpreterPath ever enter the output, converted to checkout-relative paths; fields outside the checkout are dropped with honest notes
+- Entries: Command palette
+- Behavior:
+  - The hot-reload channel config (the credential-bearing face) enters the writer only as a boolean — the shared file never contains it; runtime credentials keep coming from the local personal profile, which sharing never modifies
+  - A profile whose assets root lives outside this checkout is honestly refused (nothing shareable to write)
+  - Same-name entries in `.kode/dev-profiles.json` are replaced, all other entries preserved; the completion message states replaced/new plus every dropped field
+
 ### `kbengine.profile.health`
 
 - Title: `Show Active Profile Health`

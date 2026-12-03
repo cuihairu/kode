@@ -111,6 +111,8 @@
   "kbengine.command.def.checkEngineMd5.title": "Check Engine Def MD5 Consistency",
   "kbengine.command.project.doctor.title": "Run Project Doctor",
   "kbengine.command.project.wizard.title": "Run Project Wizard",
+  "kbengine.command.project.importSharedProfile.title": "Import Shared Dev Profile (Repo Declaration)",
+  "kbengine.command.project.shareDevProfile.title": "Share Dev Profile to Repo (Non-Sensitive Fields Only)",
   "kbengine.command.symbolReferences.show.title": "Show Symbol References Graph",
   "kbengine.command.profile.start.title": "Start Runtime Profile",
   "kbengine.command.python.showCallChain.title": "Show Call Chain",

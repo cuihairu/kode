@@ -111,6 +111,8 @@
   "kbengine.command.def.checkEngineMd5.title": "检查引擎 Def MD5 一致性",
   "kbengine.command.project.doctor.title": "运行项目体检",
   "kbengine.command.project.wizard.title": "运行项目向导",
+  "kbengine.command.project.importSharedProfile.title": "导入共享开发 Profile(仓库声明)",
+  "kbengine.command.project.shareDevProfile.title": "共享开发 Profile 到仓库(仅非敏感字段)",
   "kbengine.command.symbolReferences.show.title": "查看符号引用图",
   "kbengine.command.profile.start.title": "开始运行时剖析",
   "kbengine.command.python.showCallChain.title": "查看调用链",

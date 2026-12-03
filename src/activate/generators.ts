@@ -7,6 +7,8 @@
 // 注入;isPythonMroJumpEnabled 为纯模块导入直引。区域除 codeGenerator
 // (deactivate 收口 dispose)外无后向消费者,仅返回 codeGenerator。
 
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { DEBUG_CONFIG_CHANNEL_NAME, ensureDebugConfig, fileSystemBootstrapDeps } from '../backend/debugConfigBootstrap';
 import { GeneratedSourceCodeLensProvider } from '../generatedSourceLenses';
@@ -26,6 +28,15 @@ import { getExternalScanRoots, resetScanRootCache, resolveAssetsRootForWorkspace
 import { getIndexScanRoots } from '../scanRoots';
 import { importExistingProject } from '../projectImport';
 import { runProjectWizard } from '../projectWizard';
+import { ProjectProfileStore } from '../projectProfiles';
+import {
+  IMPORT_SHARED_PROFILE_COMMAND,
+  SHARE_DEV_PROFILE_COMMAND,
+  runImportSharedDevProfileCommand,
+  runShareDevProfileCommand,
+  type SharedDevProfileCommandDeps
+} from '../sharedDevProfileCommands';
+import { SHARED_DEV_PROFILES_RELATIVE_PATH } from '../backend/sharedDevProfile';
 import { isPythonMroJumpEnabled } from '../languageProviders';
 import { registerTypePreviewView, openTypePreviewSource, buildTypePreviewModel } from '../typePreviewView';
 import { makeSdkEngineTrace } from '../sdk-gen/sdkGenerationTrace';
@@ -358,6 +369,60 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     () => runProjectWizard(context)
   );
   context.subscriptions.push(projectWizardCommand);
+
+  // IDE-CHANGE-005/006 shared dev profiles: the repo-declared relative-path
+  // declaration (.kode/dev-profiles.json) materializes into each checkout as
+  // a LOCAL personal profile (machine engine-root setting overrides the
+  // declaration hint), and sharing writes back through the non-sensitive
+  // whitelist only — credentials stay in the local profile.
+  const sharedProfileStore = (): ProjectProfileStore => new ProjectProfileStore(context.workspaceState);
+  const checkoutRoot = (): string | null => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? null;
+  const readSharedDevProfilesFile = (): string | null => {
+    const root = checkoutRoot();
+    if (!root) {
+      return null;
+    }
+    try {
+      return fs.readFileSync(path.join(root, SHARED_DEV_PROFILES_RELATIVE_PATH), 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return null;
+      }
+      throw error;
+    }
+  };
+  const writeSharedDevProfilesFile = async (content: string): Promise<void> => {
+    const root = checkoutRoot();
+    if (!root) {
+      return;
+    }
+    const target = path.join(root, SHARED_DEV_PROFILES_RELATIVE_PATH);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content, 'utf8');
+  };
+  const sharedProfileCommandDeps = (): SharedDevProfileCommandDeps => ({
+    checkoutRoot,
+    localEngineRootSetting: () =>
+      vscode.workspace.getConfiguration('kbengine').get<string>('engineRoot', '') ?? '',
+    listPersonalProfiles: () => sharedProfileStore().list(),
+    createProfile: input => sharedProfileStore().create(input),
+    readSharedFile: readSharedDevProfilesFile,
+    writeSharedFile: writeSharedDevProfilesFile,
+    showQuickPick: (items, options) => vscode.window.showQuickPick(items, options),
+    showInformationMessage: message => vscode.window.showInformationMessage(message),
+    showWarningMessage: message => vscode.window.showWarningMessage(message),
+    showErrorMessage: message => vscode.window.showErrorMessage(message)
+  });
+  const importSharedProfileCommand = vscode.commands.registerCommand(
+    IMPORT_SHARED_PROFILE_COMMAND,
+    () => runImportSharedDevProfileCommand(sharedProfileCommandDeps())
+  );
+  context.subscriptions.push(importSharedProfileCommand);
+  const shareDevProfileCommand = vscode.commands.registerCommand(
+    SHARE_DEV_PROFILE_COMMAND,
+    () => runShareDevProfileCommand(sharedProfileCommandDeps())
+  );
+  context.subscriptions.push(shareDevProfileCommand);
 
   // 语言索引响应 profile 切换(IDE-PRJ-011):活动 profile 的资产根成为索引
   // 输入(优先于 assetsRoot 设置/自动发现,见 scanRoots);切换时旧外部根先
