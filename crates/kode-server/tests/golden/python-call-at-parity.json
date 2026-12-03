@@ -1,8 +1,8 @@
 {
   "generator": "kode-server dump-python-call-at-golden",
   "fileCount": 110,
-  "probeCount": 415765,
-  "hitCount": 22262,
+  "probeCount": 416401,
+  "hitCount": 22264,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
@@ -106281,10 +106281,26 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/kbemain.py",
-      "probeCount": 4194,
+      "probeCount": 5350,
       "hits": [
         {
-          "line": 14,
+          "line": 11,
+          "character": 34,
+          "receiverName": "entities",
+          "methodName": "values",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 11,
+          "character": 35,
+          "receiverName": "entities",
+          "methodName": "values",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 27,
           "character": 25,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106292,7 +106308,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 26,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106300,7 +106316,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 27,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106308,7 +106324,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 28,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106316,7 +106332,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 29,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106324,7 +106340,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 30,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106332,7 +106348,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 31,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106340,7 +106356,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 32,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106348,7 +106364,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 33,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106356,7 +106372,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 34,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106364,7 +106380,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 35,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106372,7 +106388,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 36,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106380,7 +106396,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 37,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106388,7 +106404,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 38,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106396,7 +106412,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 39,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106404,7 +106420,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 40,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106412,7 +106428,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 41,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106420,7 +106436,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 42,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106428,7 +106444,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 43,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106436,7 +106452,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 55,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106444,7 +106460,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 56,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106452,7 +106468,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 57,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106460,7 +106476,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 58,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106468,7 +106484,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 59,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106476,7 +106492,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 60,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106484,7 +106500,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 61,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106492,7 +106508,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 62,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106500,7 +106516,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 63,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106508,7 +106524,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 64,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106516,7 +106532,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 65,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106524,7 +106540,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 66,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106532,7 +106548,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 67,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106540,7 +106556,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 68,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106548,7 +106564,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 69,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106556,7 +106572,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 70,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106564,7 +106580,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 71,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106572,7 +106588,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 72,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106580,7 +106596,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 73,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106588,7 +106604,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 74,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106596,7 +106612,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 75,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106604,7 +106620,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 87,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106612,7 +106628,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 88,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106620,7 +106636,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 89,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106628,7 +106644,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 90,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106636,7 +106652,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 91,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106644,7 +106660,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 92,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106652,7 +106668,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 93,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106660,7 +106676,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 94,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106668,7 +106684,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 95,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106676,7 +106692,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 96,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106684,7 +106700,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 97,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106692,7 +106708,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 98,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106700,7 +106716,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 99,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106708,7 +106724,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 100,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106716,7 +106732,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 101,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106724,7 +106740,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 102,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106732,7 +106748,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 103,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106740,7 +106756,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 104,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106748,7 +106764,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 105,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106756,7 +106772,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 106,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106764,7 +106780,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 107,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106772,7 +106788,7 @@
           "activeArgument": 0
         },
         {
-          "line": 14,
+          "line": 27,
           "character": 108,
           "receiverName": "os",
           "methodName": "getenv",
@@ -106780,7 +106796,7 @@
           "activeArgument": 0
         },
         {
-          "line": 17,
+          "line": 30,
           "character": 29,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -106788,222 +106804,6 @@
           "activeArgument": 0
         },
         {
-          "line": 17,
-          "character": 30,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 31,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 32,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 33,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 34,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 35,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 36,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 37,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 38,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 17,
-          "character": 39,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 1
-        },
-        {
-          "line": 17,
-          "character": 40,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 1
-        },
-        {
-          "line": 17,
-          "character": 41,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 1
-        },
-        {
-          "line": 17,
-          "character": 42,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 1
-        },
-        {
-          "line": 23,
-          "character": 29,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 30,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 31,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 32,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 33,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 34,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 35,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 36,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 37,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 38,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 0
-        },
-        {
-          "line": 23,
-          "character": 39,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 1
-        },
-        {
-          "line": 23,
-          "character": 40,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 1
-        },
-        {
-          "line": 23,
-          "character": 41,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 1
-        },
-        {
-          "line": 23,
-          "character": 42,
-          "receiverName": "KBEngine",
-          "methodName": "createEntityLocally",
-          "section": null,
-          "activeArgument": 1
-        },
-        {
           "line": 30,
           "character": 30,
           "receiverName": "KBEngine",
@@ -107081,7 +106881,7 @@
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
           "section": null,
-          "activeArgument": 0
+          "activeArgument": 1
         },
         {
           "line": 30,
@@ -107089,7 +106889,7 @@
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
           "section": null,
-          "activeArgument": 0
+          "activeArgument": 1
         },
         {
           "line": 30,
@@ -107097,7 +106897,7 @@
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
           "section": null,
-          "activeArgument": 0
+          "activeArgument": 1
         },
         {
           "line": 30,
@@ -107108,7 +106908,111 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 42,
+          "character": 30,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 31,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 32,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 33,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 34,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 35,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 36,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 37,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 38,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 39,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 42,
+          "character": 40,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 1
+        },
+        {
+          "line": 42,
+          "character": 41,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 1
+        },
+        {
+          "line": 42,
+          "character": 42,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 1
+        },
+        {
+          "line": 42,
           "character": 43,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107116,7 +107020,119 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
+          "character": 30,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 31,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 32,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 33,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 34,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 35,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 36,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 37,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 38,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 39,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 40,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 41,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 0
+        },
+        {
+          "line": 56,
+          "character": 42,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 1
+        },
+        {
+          "line": 56,
+          "character": 43,
+          "receiverName": "KBEngine",
+          "methodName": "createEntityLocally",
+          "section": null,
+          "activeArgument": 1
+        },
+        {
+          "line": 56,
           "character": 44,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107124,7 +107140,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 45,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107132,7 +107148,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 46,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107140,7 +107156,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 47,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107148,7 +107164,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 48,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107156,7 +107172,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 49,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107164,7 +107180,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 50,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107172,7 +107188,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 51,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107180,7 +107196,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 52,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107188,7 +107204,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 53,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107196,7 +107212,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 54,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107204,7 +107220,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 55,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107212,7 +107228,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 56,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107220,7 +107236,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 57,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107228,7 +107244,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 58,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107236,7 +107252,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 59,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107244,7 +107260,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 60,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107252,7 +107268,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 61,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107260,7 +107276,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 62,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107268,7 +107284,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 63,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107276,7 +107292,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 64,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107284,7 +107300,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 65,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107292,7 +107308,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 66,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107300,7 +107316,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 67,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107308,7 +107324,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 68,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107316,7 +107332,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 69,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107324,7 +107340,7 @@
           "activeArgument": 1
         },
         {
-          "line": 30,
+          "line": 56,
           "character": 70,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107332,7 +107348,7 @@
           "activeArgument": 1
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 18,
           "receiverName": "environ",
           "methodName": "get",
@@ -107340,7 +107356,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 19,
           "receiverName": "environ",
           "methodName": "get",
@@ -107348,7 +107364,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 20,
           "receiverName": "environ",
           "methodName": "get",
@@ -107356,7 +107372,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 21,
           "receiverName": "environ",
           "methodName": "get",
@@ -107364,7 +107380,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 22,
           "receiverName": "environ",
           "methodName": "get",
@@ -107372,7 +107388,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 23,
           "receiverName": "environ",
           "methodName": "get",
@@ -107380,7 +107396,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 24,
           "receiverName": "environ",
           "methodName": "get",
@@ -107388,7 +107404,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 25,
           "receiverName": "environ",
           "methodName": "get",
@@ -107396,7 +107412,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 26,
           "receiverName": "environ",
           "methodName": "get",
@@ -107404,7 +107420,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 27,
           "receiverName": "environ",
           "methodName": "get",
@@ -107412,7 +107428,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 28,
           "receiverName": "environ",
           "methodName": "get",
@@ -107420,7 +107436,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 29,
           "receiverName": "environ",
           "methodName": "get",
@@ -107428,7 +107444,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 30,
           "receiverName": "environ",
           "methodName": "get",
@@ -107436,7 +107452,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 31,
           "receiverName": "environ",
           "methodName": "get",
@@ -107444,7 +107460,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 32,
           "receiverName": "environ",
           "methodName": "get",
@@ -107452,7 +107468,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 33,
           "receiverName": "environ",
           "methodName": "get",
@@ -107460,7 +107476,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 34,
           "receiverName": "environ",
           "methodName": "get",
@@ -107468,7 +107484,7 @@
           "activeArgument": 0
         },
         {
-          "line": 37,
+          "line": 63,
           "character": 35,
           "receiverName": "environ",
           "methodName": "get",
@@ -107476,7 +107492,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 30,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107484,7 +107500,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 31,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107492,7 +107508,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 32,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107500,7 +107516,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 33,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107508,7 +107524,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 34,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107516,7 +107532,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 35,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107524,7 +107540,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 36,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107532,7 +107548,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 37,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107540,7 +107556,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 38,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107548,7 +107564,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 39,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107556,7 +107572,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 40,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107564,7 +107580,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 41,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107572,7 +107588,7 @@
           "activeArgument": 0
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 42,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107580,7 +107596,7 @@
           "activeArgument": 1
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 43,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107588,7 +107604,7 @@
           "activeArgument": 1
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 44,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107596,7 +107612,7 @@
           "activeArgument": 1
         },
         {
-          "line": 38,
+          "line": 64,
           "character": 45,
           "receiverName": "KBEngine",
           "methodName": "createEntityLocally",
@@ -107604,7 +107620,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 20,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107612,7 +107628,7 @@
           "activeArgument": 0
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 21,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107620,7 +107636,7 @@
           "activeArgument": 0
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 22,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107628,7 +107644,7 @@
           "activeArgument": 0
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 23,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107636,7 +107652,7 @@
           "activeArgument": 0
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 24,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107644,7 +107660,7 @@
           "activeArgument": 0
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 25,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107652,7 +107668,7 @@
           "activeArgument": 0
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 26,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107660,7 +107676,7 @@
           "activeArgument": 0
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 27,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107668,7 +107684,7 @@
           "activeArgument": 0
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 28,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107676,7 +107692,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 29,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107684,7 +107700,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 30,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107692,7 +107708,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 31,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107700,7 +107716,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 32,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107708,7 +107724,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 33,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107716,7 +107732,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 34,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107724,7 +107740,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 35,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107732,7 +107748,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 36,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107740,7 +107756,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 37,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107748,7 +107764,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 38,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107756,7 +107772,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 39,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107764,7 +107780,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 40,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107772,7 +107788,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 41,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107780,7 +107796,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 42,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107788,7 +107804,7 @@
           "activeArgument": 1
         },
         {
-          "line": 74,
+          "line": 100,
           "character": 43,
           "receiverName": "KodeHotReload",
           "methodName": "start",
@@ -107796,7 +107812,7 @@
           "activeArgument": 1
         },
         {
-          "line": 89,
+          "line": 115,
           "character": 19,
           "receiverName": "KodeHotReload",
           "methodName": "stop",
@@ -107804,7 +107820,7 @@
           "activeArgument": 0
         },
         {
-          "line": 89,
+          "line": 115,
           "character": 20,
           "receiverName": "KodeHotReload",
           "methodName": "stop",
@@ -134543,7 +134559,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/GameTables.py",
-      "probeCount": 3354,
+      "probeCount": 2834,
       "hits": []
     },
     {

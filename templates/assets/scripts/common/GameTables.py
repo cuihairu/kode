@@ -6,18 +6,18 @@ Source of truth: templates/assets/config_tables/*.xlsx. Regenerate with:
 """
 
 # global.xlsx, sheet "global"
-GAME_GLOBAL = [
-    {'key': 'attackRange', 'value': 3.5, 'note': 'Avatar attack range'},
-    {'key': 'avatarDamage', 'value': 15, 'note': 'Avatar damage per attack'},
-    {'key': 'attackCooldown', 'value': 1.5, 'note': 'Attack cooldown seconds'},
-    {'key': 'levelUpStep', 'value': 50, 'note': 'Experience per level'},
-    {'key': 'respawnDelay', 'value': 5, 'note': 'Respawn delay seconds'},
-    {'key': 'spawnProtectSeconds', 'value': 10, 'note': 'Spawn protection seconds'},
-    {'key': 'goldPerKill', 'value': 10, 'note': 'Gold per monster kill'},
-    {'key': 'xpPerKill', 'value': 30, 'note': 'Experience per monster kill'},
-    {'key': 'dropItemId', 'value': 1, 'note': 'Item dropped per kill'},
-    {'key': 'dropItemCount', 'value': 1, 'note': 'Stack count per kill'},
-]
+GAME_GLOBAL = {
+    'attackCooldown': 1.5,
+    'attackRange': 3.5,
+    'avatarDamage': 15,
+    'dropItemCount': 1,
+    'dropItemId': 1,
+    'goldPerKill': 10,
+    'levelUpStep': 50,
+    'respawnDelay': 5,
+    'spawnProtectSeconds': 10,
+    'xpPerKill': 30,
+}
 
 # items.xlsx, sheet "items"
 GAME_ITEMS = {

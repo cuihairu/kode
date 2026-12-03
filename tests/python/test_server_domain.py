@@ -41,6 +41,19 @@ def test_kbemain_boots_the_server_singleton():
     assert 'KBEngine.createEntityLocally("Server", {})' in src
 
 
+def test_kbemain_boot_is_restore_or_create_guarded():
+    """2026-12-03 real-machine finding: an unconditional create stacked a
+    second tbl_Server row (and a second pair of Activity rows) on every
+    restart -- the engine autoloads shouldAutoLoad rows before
+    onBaseAppReady, so the create path only runs when nothing restored."""
+    src = _read("base", "kbemain.py")
+    assert 'def _localSingleton(' in src
+    assert '_localSingleton("Server")' in src
+    assert "if _svr is None:" in src
+    assert 'Server singleton restored' in src
+    assert '_localSingleton("Activity", "activityId", _activityId)' in src
+
+
 def test_server_row_sentinel_keeps_boot_one_singleton():
     src = _read("base", "Server.py")
     assert 'KBEngine.globalData["demoServer"] = self' in src

@@ -1,8 +1,8 @@
 {
   "generator": "kode-server dump-signature-help-golden",
   "fileCount": 110,
-  "probeCount": 415765,
-  "hitCount": 22262,
+  "probeCount": 416401,
+  "hitCount": 22264,
   "resolvedCount": 2479,
   "files": [
     {
@@ -9772,8 +9772,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/kbemain.py",
-      "probeCount": 4194,
-      "hitCount": 191,
+      "probeCount": 5350,
+      "hitCount": 193,
       "entries": []
     },
     {
@@ -15954,7 +15954,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/GameTables.py",
-      "probeCount": 3354,
+      "probeCount": 2834,
       "hitCount": 0,
       "entries": []
     },

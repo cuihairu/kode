@@ -46,9 +46,15 @@ def test_exporter_is_deterministic():
 
 def test_game_tables_imports_clean_and_shapes_hold():
     tables = _import_game_tables()
-    # keyed tables keyed by their id column, list tables are ordered catalogs
-    assert isinstance(tables.GAME_GLOBAL, list)
-    assert all(row["key"] and "value" in row for row in tables.GAME_GLOBAL)
+    # keyed tables keyed by their id column, list tables are ordered catalogs;
+    # GAME_GLOBAL flattens key/value rows to a scalar dict (consumers index
+    # bare values; 2026-12-03 real-machine finding on the row-list shape).
+    assert isinstance(tables.GAME_GLOBAL, dict)
+    assert set(tables.GAME_GLOBAL) == {
+        "attackRange", "avatarDamage", "attackCooldown", "levelUpStep",
+        "respawnDelay", "spawnProtectSeconds", "goldPerKill", "xpPerKill",
+        "dropItemId", "dropItemCount",
+    }
     assert set(tables.GAME_ITEMS) == {1, 2, 3, 10, 11, 100, 101, 3001}
     assert set(tables.GAME_MONSTERS) == {1001, 1002, 1003, 1004}
     assert set(tables.GAME_MERCENARIES) == {1, 2, 3}
@@ -57,9 +63,8 @@ def test_game_tables_imports_clean_and_shapes_hold():
 
 
 def _global_value(tables, key):
-    matches = [row["value"] for row in tables.GAME_GLOBAL if row["key"] == key]
-    assert len(matches) == 1, key
-    return matches[0]
+    assert key in tables.GAME_GLOBAL, key
+    return tables.GAME_GLOBAL[key]
 
 
 def test_global_numeric_core_keeps_legacy_democonsts_values():

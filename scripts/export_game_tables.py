@@ -42,9 +42,12 @@ BANNER = (
     '"""\n'
 )
 
-# (xlsx file name, sheet name, GAME_* constant name, key column or None)
+# (xlsx file name, sheet name, GAME_* constant name, key column or mode)
+# Modes: "key/value" renders a scalar {key: value} dict (consumers index
+# bare values); an id column renders {id: row-dict}; None renders an
+# ordered list of row-dicts.
 TABLES = [
-    ("global.xlsx", "global", "GAME_GLOBAL", None),
+    ("global.xlsx", "global", "GAME_GLOBAL", "key/value"),
     ("items.xlsx", "items", "GAME_ITEMS", "itemId"),
     ("monsters.xlsx", "monsters", "GAME_MONSTERS", "monsterId"),
     ("mercenaries.xlsx", "mercenaries", "GAME_MERCENARIES", "mercId"),
@@ -64,7 +67,18 @@ def render_table(const_name, key_column, headers, rows):
     """One GAME_* assignment; keyed tables sort by the key column."""
     lines = []
     header_keys = ["%s: " % render_value(h) for h in headers]
-    if key_column is None:
+    if key_column == "key/value":
+        # key/value sheets flatten to a scalar dict (2026-12-03 real-machine
+        # finding: the row-list shape broke GAME_GLOBAL["goldPerKill"] in the
+        # engine; consumers index bare values). The note column stays in the
+        # workbook and does not reach the module.
+        key_i, value_i = headers.index("key"), headers.index("value")
+        scalars = {row[key_i]: row[value_i] for row in rows}
+        lines.append("%s = {" % const_name)
+        for key in sorted(scalars, key=repr):
+            lines.append("    %s: %s," % (render_value(key), render_value(scalars[key])))
+        lines.append("}")
+    elif key_column is None:
         lines.append("%s = [" % const_name)
         for row in rows:
             record = ", ".join(k + render_value(v) for k, v in zip(header_keys, row))

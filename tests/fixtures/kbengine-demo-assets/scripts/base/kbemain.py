@@ -3,6 +3,19 @@ import os
 import KBEngine
 from KBEDebug import *
 
+def _localSingleton(class_name, prop=None, value=None):
+	"""First locally loaded entity of a class (optionally matching a
+	property). The restore-or-create boot guards consult this: the
+	engine autoload runs before onBaseAppReady, so a present singleton
+	means the persisted row already came back."""
+	for e in KBEngine.entities.values():
+		if getattr(e, "className", "") != class_name:
+			continue
+		if prop is not None and getattr(e, prop, None) != value:
+			continue
+		return e
+	return None
+
 def onBaseAppReady(isBootstrap):
 	"""
 	KBEngine method.
@@ -20,13 +33,26 @@ def onBaseAppReady(isBootstrap):
 	# tbl_Server; first boot stamps it, restart legs restore it).
 	# Activity windows/joins and the day-week reset tick
 	# (DEMO-GAME-071) judge time only through this row.
-	KBEngine.createEntityLocally("Server", {})
-	INFO_MSG("onBaseAppReady: Server singleton created")
+	# The engine autoloads shouldAutoLoad rows (writeToDB(_, 1)) back
+	# BEFORE onBaseAppReady fires, so the create path only runs when no
+	# restored row is in place -- an unconditional create duplicated
+	# the row on every restart (2026-12-03 real-machine finding).
+	_svr = _localSingleton("Server")
+	if _svr is None:
+		KBEngine.createEntityLocally("Server", {})
+		INFO_MSG("onBaseAppReady: Server singleton created")
+	else:
+		INFO_MSG("onBaseAppReady: Server singleton restored id=%s openTime=%s"
+			% (_svr.id, getattr(_svr, "openTime", 0)))
 
 	# DEMO-GAME-040: two resident activity rows (double drop / double
-	# exp). Their writeToDB calls register them for autoload, so on a
-	# restart the rows come back from the database without duplicating.
+	# exp). Same restore-or-create guard as Server: the autoloaded rows
+	# come back by activityId and a blind create would stack a second
+	# pair (the same restart finding produced four Activity rows).
 	for _activityId in (1, 2):
+		if _localSingleton("Activity", "activityId", _activityId) is not None:
+			INFO_MSG("onBaseAppReady: Activity[%i] restored" % _activityId)
+			continue
 		KBEngine.createEntityLocally("Activity", {"activityId": _activityId})
 		INFO_MSG("onBaseAppReady: Activity[%i] created" % _activityId)
 
