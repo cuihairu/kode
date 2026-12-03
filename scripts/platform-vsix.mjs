@@ -113,6 +113,15 @@ export function smokeBinaries(directory, target) {
   }
   // kode-mcp stdio smoke (MCP uses newline-delimited JSON, not LSP framing;
   // 2026-11-13 built-in MCP hosting ships the binary in platform packages).
+  // Full-mode startup parses the whole corpus and builds the Tantivy+SQLite
+  // index (a fresh per-pid temp dir every attempt) before the first reply, so
+  // the budget must cover that, not just the handshake. Windows runners
+  // (Defender real-time scanning each temp-file write) have hit the old 20s
+  // ceiling twice (nightly 43817266345 win32-x64, 47056503548 win32-x64 +
+  // win32-arm64, all three retry attempts empty-handed) while Linux/macOS
+  // finish in seconds and every cargo suite passes. 60s leaves ~4x headroom
+  // over a healthy Windows start; a genuinely hung binary still fails, just
+  // later.
   const mcpInput = [
     JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {
       protocolVersion: '2024-11-05', capabilities: {},
@@ -121,7 +130,7 @@ export function smokeBinaries(directory, target) {
     JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
   ].join('\n') + '\n';
   const mcp = run(path.resolve(directory, `kode-mcp${suffix}`), [path.resolve('tests/fixtures/kbengine-demo-assets')], {
-    input: mcpInput, encoding: 'utf8', stdio: 'pipe', timeout: 20000, maxBuffer: 4 * 1024 * 1024,
+    input: mcpInput, encoding: 'utf8', stdio: 'pipe', timeout: 60000, maxBuffer: 4 * 1024 * 1024,
   });
   const mcpReplies = mcp.stdout.split('\n').filter(Boolean)
     .map(line => { try { return JSON.parse(line); } catch { return null; } })
