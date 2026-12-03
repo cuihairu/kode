@@ -864,8 +864,9 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     memento.clear();
   });
 
-  // silent(激活期自动链)路径先过 KBEngine workspace 门:注入返回信号文件的
-  // fake findFiles 模拟 KBEngine 项目(与「静默模式全程零提示」用例同法)。
+  // The silent (activation-time auto chain) path also passes the KBEngine
+  // workspace gate: inject a fake findFiles returning signal files to
+  // simulate a KBEngine project (same approach as the silent zero-toast test).
   const stubKbeSignals = (): void => {
     (stubWorkspace as unknown as { findFiles: unknown }).findFiles = async () => [
       Uri.file('/ws/entities/entities.xml')
@@ -938,11 +939,13 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
       listSubdirs: (): string[] => []
     }, { processConfigDeps: mem, silent: true });
 
-    // 存在即用户接管:自动链连读都不读,一个字节不动。
+    // Existence means user ownership: the auto chain does not even read it,
+    // not a single byte touched.
     expect(mem.reads).toBe(0);
     expect(mem.writes).toBe(0);
     expect(mem.files.get('/ws/pyrightconfig.json')).toBe(original);
-    // settings 面(extraPaths/stubPath/噪声压制)不受该闸影响,照常接线。
+    // The settings face (extraPaths/stubPath/noise suppression) is not
+    // affected by this gate and stays wired as usual.
     expect(workspaceState.workspaceConfigurationUpdates.length).toBeGreaterThanOrEqual(3);
     clearKbeSignals();
     stubWorkspace.workspaceFolders = [];
@@ -962,8 +965,9 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     }, { processConfigDeps: mem, silent: true });
     await sync(); // 首次创建并把该目录标记为托管
 
-    // 用户随后手改托管文件:自己的键(executionEnvironments 外的键、自己的
-    // 环境与 extraPaths 条目)在后续对齐轮一律原样保留。
+    // The user then hand-edits the managed file: their own keys (keys outside
+    // executionEnvironments, their own environments and extraPaths entries)
+    // are preserved verbatim in later alignment rounds.
     const created = JSON.parse(mem.files.get('/ws/pyrightconfig.json')!) as Record<string, unknown>;
     mem.files.set('/ws/pyrightconfig.json', JSON.stringify({
       ...created,
@@ -1009,7 +1013,8 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
       '/ws/scripts/base': '',
       '/ws/pyrightconfig.json': original
     });
-    // 非 silent = 命令面板手动重跑;替身窗口默认取消确认框,用户文件一字不动。
+    // Non-silent = manual command palette rerun; the stub window cancels the
+    // confirm dialog by default, so the user file stays untouched.
     await syncPythonExtraPaths(makeContext(), {
       exists: (): boolean => true,
       listSubdirs: (): string[] => []
@@ -1045,7 +1050,7 @@ describe('syncPythonExtraPaths × pyrightconfig.json(进程档自动配置,KODE-
     };
     expect(config.typeCheckingMode).toBe('strict');
     expect(config.executionEnvironments.some(env => env.root === 'scripts/base')).toBe(true);
-    // 写完出声:告知改了哪些键。
+    // Audible after the write: report which keys changed.
     expect(messages.info.some(m => m.includes('变更键'))).toBe(true);
     stubWorkspace.workspaceFolders = [];
   });
