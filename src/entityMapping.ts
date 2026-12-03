@@ -30,6 +30,7 @@ import {
 import { DefMethodSection } from './backend/defParser';
 import { inlineFixedDictSyntheticName } from './backend/inlineFixedDictTypes';
 import { resolvePythonBaseChainMethodOutcome, findMethodLocationsInPythonBaseChain } from './backend/pythonBaseChain';
+import { scanResolvedReceiverAccesses } from './backend/resolvedReceiverAccess';
 import type { DefMethodGap, PythonMethodNotInDefGap } from './backend/defMethodConsistency';
 import { getHookByName } from './hooks';
 import { clearDefCallChainFileCache } from './backend/defCallChain';
@@ -3137,6 +3138,83 @@ export class EntityMappingManager {
     }
     this.pythonRefCacheSet(cacheKey, calls);
     return calls;
+  }
+
+  /**
+   * IDE-REF-004: foreign resolved-receiver property accesses (x.<prop> where x
+   * carries an in-scope type annotation naming this def's entity). Scan surface
+   * = owner files of every entity in the def's assets root (same-root only, so
+   * cross-root same-name never mixes); the accepted type-name set = the names
+   * of the entities whose own def is this defFile or which merge it as a host
+   * (interface/component slots). Receivers without annotation evidence are
+   * unknown by construction and never reach the caller; a resolved annotation
+   * naming a different entity filters out on the accepted set (unrelated
+   * same-name properties stay out of the deterministic result).
+   */
+  async getIncomingPythonResolvedReceiverAccesses(
+    defFile: string,
+    propertyName: string,
+    token?: vscode.CancellationToken
+  ): Promise<Array<{ filePath: string; line: number; character: number }>> {
+    if (token?.isCancellationRequested) { return []; }
+    this.ensureStartup();
+    const normalizedDef = normalizeLookupPath(defFile);
+    const assetsRoot = assetsRootOfDefFile(normalizedDef);
+    if (assetsRoot === null) { return []; }
+    // Accepted receiver types: this def's own entity + host entities merging it.
+    const acceptedTypes = new Set<string>();
+    const ownIndex = this.mappingIndexesByRoot.get(normalizedDef);
+    if (ownIndex) { acceptedTypes.add(ownIndex.rootName); }
+    for (const host of this.findHostIndexesMergingDef(defFile)) {
+      acceptedTypes.add(host.rootName);
+    }
+    if (acceptedTypes.size === 0) { return []; }
+    // Scan surface: owner files of all entities in the same assets root.
+    const ownerFiles: Array<{ filePath: string; ownerName?: string }> = [];
+    const seenFiles = new Set<string>();
+    for (const candidate of this.mappingIndexes.values()) {
+      const candidateRoot = assetsRootOfDefFile(normalizeLookupPath(candidate.rootDefFile));
+      if (candidateRoot !== assetsRoot) { continue; }
+      for (const owner of candidate.pythonOwnerFiles) {
+        const key = normalizeLookupPath(owner.filePath);
+        if (seenFiles.has(key)) { continue; }
+        seenFiles.add(key);
+        ownerFiles.push(owner);
+      }
+    }
+    const identities: string[] = [];
+    for (const owner of ownerFiles) {
+      const id = readSharedFileSnapshotIdentity(owner.filePath);
+      if (id) { identities.push(normalizeLookupPath(owner.filePath) + '@' + id.source + ':' + id.version); }
+    }
+    identities.sort();
+    const cacheKey = 'recvres\u0000' + normalizedDef + '\u0000' + propertyName + '\u0000' + identities.join('|');
+    const cached = this.pythonRefCacheGet(cacheKey);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const accesses: Array<{ filePath: string; line: number; character: number }> = [];
+    const scannedFiles = new Set<string>();
+    for (const owner of ownerFiles) {
+      const key = normalizeLookupPath(owner.filePath);
+      if (scannedFiles.has(key)) { continue; }
+      scannedFiles.add(key);
+      if (token?.isCancellationRequested) { return accesses; }
+      // Same snapshot contract as the owner self-access face: open documents
+      // follow the buffer's current text; closed files fall back to disk.
+      const snapshot = readSharedFileSnapshot(owner.filePath);
+      if (!snapshot) { continue; }
+      for (const site of scanResolvedReceiverAccesses(snapshot.content)) {
+        if (site.propName !== propertyName || !acceptedTypes.has(site.typeName)) { continue; }
+        accesses.push({
+          filePath: owner.filePath,
+          line: site.line + 1,
+          character: site.character
+        });
+      }
+    }
+    this.pythonRefCacheSet(cacheKey, accesses);
+    return accesses;
   }
 
   async getIncomingPythonMethodCalls(

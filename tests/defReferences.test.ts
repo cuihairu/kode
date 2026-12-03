@@ -60,6 +60,9 @@ const managerStub = (
       ]);
     },
     getIncomingPythonPropertyAccesses: () => Promise.resolve([]),
+    // IDE-REF-004: foreign resolved-receiver stub — always empty so the
+    // property-face result shape stays the fake's own accounting.
+    getIncomingPythonResolvedReceiverAccesses: () => Promise.resolve([]),
     // IDE-NAV-003:receiver RPC 桩——记录段参,供"按段分开"断言
     getIncomingPythonReceiverCalls: (...args: unknown[]) => {
       calls.receiverArgs.push(args);

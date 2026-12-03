@@ -284,11 +284,29 @@ export class KBEngineReferencesProvider implements vscode.ReferenceProvider {
       if (token?.isCancellationRequested) {
         return null;
       }
-      const locations = accesses.map(access =>
-        new vscode.Location(
+      // IDE-REF-004: foreign resolved-receiver accesses join the result — only
+      // annotation-provable receivers (typed param/variable naming this def's
+      // entity, same assets root); unknown receivers and unrelated same-name
+      // properties never enter the deterministic result.
+      const foreign = await this.entityMappingManager.getIncomingPythonResolvedReceiverAccesses(
+        document.fileName,
+        symbolInfo.symbolNode.name,
+        token
+      );
+      if (token?.isCancellationRequested) {
+        return null;
+      }
+      const seen = new Set<string>();
+      const locations: vscode.Location[] = [];
+      for (const access of [...accesses, ...foreign]) {
+        const key = `${access.filePath}\u0000${access.line}\u0000${access.character}`;
+        if (seen.has(key)) { continue; }
+        seen.add(key);
+        locations.push(new vscode.Location(
           vscode.Uri.file(access.filePath),
           createSelectionRange(access.line, access.character, symbolInfo.symbolNode.name)
         ));
+      }
       return includeDeclaration ? [declarationLocation, ...locations] : locations;
     }
     if (!METHOD_SECTIONS.has(symbolInfo.section)) {
