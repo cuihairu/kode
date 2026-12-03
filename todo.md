@@ -3433,7 +3433,7 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 - [x] IDE-REF-015 [P1] 让 DEF 属性的读写查询复用语义引用。验收：Linux VS Code 实测同一个声明列出读、写、增强赋值和直接删除，排除无关类的同名访问。（载体=读写分组收口 commit：DEF 属性走语义引用分类 `classifyRwPythonSite`，无关同名 Python 符号不混入，tests/rwReferences.test.ts 26 例绿）
 - [x] IDE-REF-016 [P1] 接入原生的文档高亮查询并扩展入口。验收：真实 TypeScript 提供者的赋值和使用分别落入写入与读取组，DEF 右键和快捷键适用条件一致。（载体=读写分组收口 commit：`executeDocumentHighlights` 公开 API 复用语言服务读写标记，右键 when 放宽 `editorHasReferenceProvider`，快捷键 when 统一 `editorTextFocus` 前缀）
 - [x] IDE-REF-017 [P1] 保留无读写证据的原生引用。验收：DEF 声明及语言服务返回的无高亮位置保留在「其他引用」。（载体=读写分组收口 commit：无访问标记位置落 OTHER REFERENCES 组；词法补查 `~` 标记跳过注释/字符串并按 Unicode 词界扫描）
-- [ ] IDE-REF-018 [P1] 将真实 TypeScript 读写分类加入 Extension Host 回归。验收：将高亮 API 改成未注册命令时该测试必须失败，正常 API 返回赋值和读取两组。
+- [x] IDE-REF-018 [P1] 将真实 TypeScript 读写分类加入 Extension Host 回归。验收：将高亮 API 改成未注册命令时该测试必须失败，正常 API 返回赋值和读取两组。（abb80b644：electron `--rwts` 腿挂真实 TS 语言服务，TOTAL_TS 夹具（jsconfig+变量符号）经 `executeDocumentHighlights` 轮询至 kind≠0，断言赋值位落入 Write 高亮组且 `resolveRwReferences` 返回写/读两组；测试头注载 prove-red 结构论证——高亮 API 未注册时轮询超时必红）
 
 ### 契约变更与团队复现
 
@@ -3442,6 +3442,6 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
 - [ ] IDE-CHANGE-001 [P1] 验收 DEF RPC 的原生 F2 预览。验收：在真实扩展宿主中重命名一个 Cell RPC，预览列出对应 DEF 和 Python 编辑，同名 Base RPC 不进入编辑清单，取消后文件内容保持原样。复用 RUST-141。
 - [ ] IDE-CHANGE-002 [P1] 从当前 DEF 对比客户端协议基线。验收：对同一实体重排一个客户端 RPC 的参数，结果显示旧签名、新签名、协议兼容判定和当前声明位置。复用 IDE-SDK-002、SEM-029 及现有 schema diff。
 - [ ] IDE-CHANGE-003 [P1] 从当前 DEF 查看持久化列的离线变更。验收：对比选定基线与当前 DEF，持久化属性类型变更能定位对应表列。复用现有数据库结构推导与影响预览，使用基线资产时无需连接数据库。
-- [ ] IDE-CHANGE-004 [P1] 将当前 RPC 的相关回归接入 VS Code Testing。验收：使用项目显式声明的 RPC 与测试用例映射，从该 RPC 入口运行映射到的用例，失败位置可跳转；没有映射时给出可理解的提示。复用 IDE-TSK-004 至 IDE-TSK-006。
+- [x] IDE-CHANGE-004 [P1] 将当前 RPC 的相关回归接入 VS Code Testing。验收：使用项目显式声明的 RPC 与测试用例映射，从该 RPC 入口运行映射到的用例，失败位置可跳转；没有映射时给出可理解的提示。复用 IDE-TSK-004 至 IDE-TSK-006。（abb80b644：`kbengine.rpc.runRegressions` 读项目声明映射 `scripts/rpc_tests.json`（`{"rpcs": {...}}` 形，Entity.rpc 优先于裸名），光标 RPC 名解析映射用例，经 TSK-004 testController + TSK-006 pinned context + TSK-005 逐用例 pytest 运行，失败位 `--tb=line` 解析为可跳转 TestMessage.location；无映射/无光标名等各口 honest 提示；映射解析抽纯模块 src/rpcTestMapping.ts 11 例单测）
 - [ ] IDE-CHANGE-005 [P2] 支持仓库内声明可共享的开发 Profile。验收：两个不同检出路径打开同一仓库，均能解析同一份相对路径配置，并分别使用本机的引擎路径覆盖。
 - [ ] IDE-CHANGE-006 [P2] 验证共享 Profile 的凭据隔离。验收：含数据库和热更凭据的既有个人配置生成共享内容时，只写入受支持的非敏感字段，凭据仍从本地来源读取。
