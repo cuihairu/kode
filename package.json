@@ -233,6 +233,9 @@
     "onCommand:kbengine.git.openVersionContent",
     "onCommand:kbengine.git.openRangeHistoryDiff",
     "onCommand:kbengine.findReferencesRW",
+    "onCommand:kbengine.findReferencesRW.quickPick",
+    "onCommand:kbengine.rwReferences.refresh",
+    "onCommand:kbengine.rwReferences.jump",
     "onView:kbengine.rwReferences",
     "onCommand:kbengine.showTypeImpact",
     "onCommand:kbengine.showFieldChannels"
