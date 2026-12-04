@@ -3461,3 +3461,35 @@ MCP 面此前只有「二进制在位」三可见态(已构建/未构建/已关�
   ④直线静默：handleScan（memoryMonitorPanel.ts:283）空 scan 时 windows 不清但不 push 新点=曲线冻结成直线，unavailable 又「只报一次不逐拍骚扰」=用户毫无感知——加采样心跳面：面板顶部常驻「最后采样时间+连续失败拍数」，连续 N 拍无新样本即面板置灰+错误条（不是一条静默的 unavailable 文案），恢复自动解除；watcher 响应了但 RSS 连续 M 拍零变化也标「数据冻结」（区分「进程安静」与「采样断流」）。
   ⑤泄漏告警栏：面板无任何告警面（圆点三态只是连接状态）。加泄漏检测告警：滑动窗口线性回归斜率（rssKb 随时间持续正增长，跨 5m/15m 窗口双确认）+ 阈值可配（默认 10MB/5min 持续增长即告警），告警出现在面板顶部警告栏（黄色横幅：实例名+增速+窗口），持续告警可联动 VSCode showWarningMessage（可关）。验收含斜率检测单测（构造匀速增长序列触发/平稳序列不触发）。
   验收：本地起 demo 服务器（baseapp+cellapp 同机），面板持续 10 分钟两个按钮稳定存在不消失；时间范围切换 60s→1h 曲线连续；重开面板历史曲线还在；手动停掉一个组件进程后 30s 内面板出现错误条（不再是两根直线静默）；构造 RSS 持续增长序列 5 分钟内警告栏出现泄漏告警。证据：面板截图+jsonl 落盘路径+单测（窗口容量/降采样/粘性降级/心跳置灰/斜率告警五组）。
+
+## 2026-12-04 KBEngine 运行时可视化清单（用户令「阅读下kbengine的源码吧，应该有更多的工作可以可视化吧」；源码基准 kbengine/kbengine master，本地 /tmp/kbengine-kbe；每条带源码出处+采集协议+验收口径）
+
+> 数据面总入口：引擎把所有可观测值挂在 watcher 树（lib/helper/watcher.h:20-36 共 15 种类型），一条 `queryWatcher`（CONSOLE_WATCHERCB_MSGID 65502）即可全取；profile 类走 `startProfile`+CONSOLE_PROFILECB_MSGID 65503，profileType 0=pyprofile 1=cprofile 2=eventprofile 3=networkprofile 4=pytickprofile（server/serverapp.cpp:574-593、lib/helper/profile_handler.cpp）。kode 现有 kbengineProtocol.ts 已实现 watcher 常量表与 cprofile/networkprofile 解码。
+
+- [ ] KB-VIS-001 [P0] 前置核实：目标 Linux 构建是否开 `ENABLE_WATCHERS`，并确认 telnet_service 端口/口令。**这是全部 watcher 类面板的空/有开关**——该宏是编译期开关（仅 server/tools/logger/logger.vcxproj:102 有定义，Makefile 无），关闭时 WATCH_OBJECT 与 AUTO_SCOPED_PROFILE 全部退化为空（lib/helper/watcher.h:500-512、lib/helper/profile.h:220-232），queryWatcher/cprofiles/对象池/线程池全不可用。验收=产出一份实测报告：`queryWatcher` 根路径实测有几条子路径（空=宏未开）；telnet_service 实际端口与是否默认口令 `pwd123456`（res/server/kbengine_defaults.xml:260-267，端口 33000 起）；报告落 docs/ 并给部署侧改密指令。任何面板开工前先读这份报告。
+
+- [ ] KB-VIS-002 [P1] 组件拓扑健康总表。数据面=UDP machine 广播发现（kode 已有）+ 各组件 lookApp 回填：组件类/cid/状态/cpu%/mem%/RSS/实体数/cell 数/telnet 端口（lib/server/components.h:40-84 ComponentInfos{extradata/extradata1/extradata2/extradata3 复用}；周期刷新 lib/server/components.cpp:754-925；cellapp 回包 server/cellapp/cellapp.cpp:1797-1821、baseapp 回包 server/baseapp/baseapp.cpp:4830-4854）。呈现=组件树/拓扑图 + 表格（cpu/mem 列+状态灯），cpu%/mem% 挂时间曲线。验收=同机 baseapp+cellapp+cellappmgr 全在表内且字段与引擎日志一致，组件杀掉 30s 内状态灯变红。
+
+- [ ] KB-VIS-003 [P1] 组件 load 负载均衡多序列曲线。数据面=`entity_app.h:213 getLoad()`（0-1 平滑负载，`calcLoad` 由 handleGameTick spareTime 算出并平滑，entity_app.h:1418-1432）；watcher 路径 `load`（cellapp 注册 server/cellapp/cellapp.cpp:143、baseapp 注册 server/baseapp/baseapp.cpp:400）；或点查 `queryAppsLoads`（cellappmgr.cpp:537-557 / baseappmgr.cpp:807-825，msgID 65503）。呈现=每组件一条曲线与 entitiesSize 双轴，load 逼近 1 告警；另出一张按 load 排序的横向条形看偏载。验收=watcher `load` 曲线与 `queryAppsLoads` 数值一致（差 <0.01），压测时曲线随之抬升。
+
+- [ ] KB-VIS-004 [P1] watcher 全量树浏览器（可展开树 + 叶子 sparkline）。数据面=queryWatcher 65502 递归取子路径（lib/helper/watcher.cpp:406-507 dirPath/readChildPaths、server/serverapp.cpp:181-212 双 Bundle：type=0 值/type=1 子路径）。呈现=懒加载树（按目录展开，cellapp 的 objectPools 叶子极多不得全量 dump），对叶子名含 `*Time/*count/*Size/*load/*Size` 自动挂 1-2s 轮询迷你曲线；选中叶子出当前值+路径+复制。验收=对 baseapp/cellapp/dbmgr 三组件各展开两层不卡（首屏 <1s），叶子轮询 2s 不占满扩展 CPU。
+
+- [ ] KB-VIS-005 [P1] dbmgr 队列积压 + 线程池健康面板。数据面=①dbmgr 写入/删除/查询计数（server/dbmgr/dbmgr.cpp:168-172 WATCH_OBJECT numWrittenEntity/numRemovedEntity/numQueryEntity/numExecuteRawDatabaseCommand/numCreatedAccount）+ 每库任务队列 DBThreadPool/<dbid>/{dbid_tasksSize,entityid_tasksSize}（dbmgr.cpp:177-180）；②线程池 `<pool>/{maxThreadCount,currentFreeThreadCount,normalThreadCount,bufferedTaskSize,finiTaskSize,busyThreadStates}`（lib/thread/threadpool.cpp:115-145）。呈现=写入速率曲线 + 每库积压柱（积压即 DB 瓶颈）+ 空闲/忙线程堆叠柱 + bufferedTaskSize 积压曲线。验收=dbmgr 压测写入时速率曲线抬升、积压柱非零可解释；线程池 busyThreadStates 展开为任务栈列表。
+
+- [ ] KB-VIS-006 [P1] networkprofile 带宽/包大小排行。数据面=`startProfile` profileType=3（lib/helper/profile_handler.cpp:331-360 每协议 send_count/send_size/send_avgsize/recv_*，sendStream type=3 :362-383；采集钩子 lib/network/packet_reader.cpp:113/124/143 与 lib/network/bundle.cpp:330 调 NetworkStats::trackMessage）。呈现=按 send_size/recv_size 的横向柱 + 平均包大小散点 + send_size 速率曲线，定位最肥消息。验收=采样 10s 出一张排行，与 telnet `:networkprofile` 原始输出对拍一致。
+
+- [ ] KB-VIS-007 [P2] Space 分布与 cellapp 承载拓扑。数据面=`querySpaces`（server/cellappmgr/cellappmgr.cpp:559-604 逐 space 写 cid/spaces.size/space.id/geomappingPath/cells.size，msgID 65503）+ SpaceView 实时视图（server/cellappmgr/space_viewer.cpp:143-200 每 100ms 重算推送；订阅入口 cellappmgr.cpp:631-643）。呈现=拓扑图（cellapp 节点下挂 space 节点，节点大小编码 cell 数）或 space↔cellapp sankey；选定 space 可开 100ms 聚焦视图。验收=多 space 场景拓扑与引擎 `querySpaces` 数值一致；SpaceView 打开后 100ms 刷新可见实体/cell 变化。
+
+- [ ] KB-VIS-008 [P2] eventprofile 客户端事件流量分布。数据面=`startProfile` profileType=2（lib/helper/profile_handler.cpp:215-246 每事件 type_name/count/size，sendStream type=2 :250-275；采集 lib/helper/eventhistory_stats.cpp:22-55，超大包告警 :26-38）。呈现=按事件名 count/size 双维横向柱 + 包大小直方图，定位最肥 property/event。验收=采样期发一批属性更新，排行能指出对应事件名与包大小。
+
+- [ ] KB-VIS-009 [P2] 对象池水位与内存占用。数据面=objectPools/<Type>/{size,max,isDestroyed,memory,totalAllocs}（lib/helper/watch_pools.cpp:392-456 Bundle/Address/MemoryStream/TCPPacket/UDPPacket/EndPoint/Channel；池基类 lib/common/objectpool.h:246-252）；cellapp 专有池 Witness/EntityRef + 按分配点 OBJECTPOOL_POINT 展开（server/cellapp/watch_obj_pools.cpp:118-139）。呈现=多池对比柱 + memory(bytes) 曲线；size 顶到 max 告警（池打满退化裸 new）；cellapp 池按 totalAllocs TopN 定位 AOI 热点。验收=memory 叶子遍历不拖慢（2-5s 轮询），人为打满一个池出现告警。
+
+- [ ] KB-VIS-010 [P2] cprofiles 火焰图/ TopN + 引擎内置 5 个命名 profile 常开曲线。数据面=①cprofiles/<group>/<name>/{lastTime,sumTime,lastIntTime,sumIntTime,lastQuantity,sumQuantity,count,inProgress}（lib/helper/profile.cpp:106-145，被调 >10 次才挂 watcher lib/helper/profile.h:63-64）；②引擎内置命名 profile `scriptCall/onMove/onNavigate/clientUpdate/onTimer`（server/cellapp/profile.cpp:6-10，SCOPED_PROFILE 常驻计时）。呈现=火焰图/TopN（按 sumTime），内置 5 条做常开多序列曲线（比火焰图更适合常驻）。验收=火焰图能定位到具体脚本函数；5 条内置曲线随 tick 抖动可读。
+
+> 采集代价分级：watcher 类（65502）几乎零成本可常开；profile 类（65503）需一次触发、采样期有 O(条目) 或 cProfile 全插桩成本（pyprofile=高，只在定位阶段开 10s 级）；lookApp 类 UDP 轮询建议 1-2s。
+> 安全红线：telnet_service 暴露任意 python 执行面（lib/server/telnet_handler.cpp:539-776），默认口令 `pwd123456` 必须先改且限内网——KB-VIS-001 报告里写死改密步骤，未改密不得把 telnet 面板做成一键连。
+> 未核实：①DelayedChannels 无现成 watcher 路径（lib/network/delayed_channels.h:18-33），要补一行 WATCH_OBJECT 才有积压曲线；②channel 级 numPacketsSent/lastReceivedTime（lib/network/channel.h:158-169）同样无内建 watcher，需新增注册或走脚本命令。
+
+## 存储后端再评估（2026-12-04 用户问「是不是有比sqlite更好的选择，这些都是时序数据」）
+
+- [ ] MEMMON-STORE-001 [P2] 时序存储后端评估与落地（默认不动现有 SQLite，仅在体积/查询压力实证后切换）。结论先行：**kode 部署形态下 SQLite 是正确选择，DuckDB 不值其成本**——`node:sqlite`（Node 22 内置，零原生二进制）vs `@duckdb/node-api`（每平台 ~50MB 原生二进制，VSIX 需 5 平台打包）；数据量 4 组件×1Hz×7 天≈240 万行，SQLite 带 `(component,ts)` 索引的 range scan 毫秒级，DuckDB 的列式优势在此量级体现不出来。真正的时序优化不在换引擎，在**表结构+降采样+保留策略**：①原始层 1s 只留最近 N 分钟（内存 ring）；②落盘层按 10s/60s 桶预聚合（min/max/avg/p95），行数降 10-60x；③`WITHOUT ROWID`+复合主键聚簇 + WAL；④保留策略删旧分区。若后续要跨月分析或 parquet 导出，再在 `MetricsStore` 接口后加 DuckDB 后端（接口先行，引擎可换）。验收=现状 SQLite 实测 7 天数据查询（60s/5m/1h 三档）均 <200ms；产出 `MetricsStore` 抽象接口定义（write/queryRange/downsample/prune），SQLite 为其唯一实现。
