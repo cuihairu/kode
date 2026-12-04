@@ -17,8 +17,7 @@ import re
 import subprocess
 import sys
 
-from check_no_cjk_comments import EXTS
-from cjk_comment_lexer import comment_spans
+from cjk_comment_lexer import EXTS, comment_spans
 
 _CODING_RE = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)", re.MULTILINE)
 

@@ -35,7 +35,9 @@ CJK comment spans, apply English replacements, re-check.
 
     i18n_batch.py prune-baseline scripts/ci/cjk_comment_baseline.txt
         Remove baseline entries for files that are now clean (after a batch
-        lands); the baseline shrinks monotonically until it is deleted.
+        lands) and lower kept entries to their current count ("<count> <path>"
+        format, the gate's counting face); the baseline shrinks monotonically
+        until it is deleted.
 
 Run with PYTHONDONTWRITEBYTECODE=1 from the repo root.
 """
@@ -48,8 +50,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_no_cjk_comments import EXTS, read_source  # noqa: E402
-from cjk_comment_lexer import ALLOW_MARK, comment_spans, has_cjk, line_of_offset  # noqa: E402
+from cjk_comment_lexer import (  # noqa: E402
+    ALLOW_MARK,
+    EXTS,
+    comment_spans,
+    has_cjk,
+    line_of_offset,
+    read_source,
+)
 
 
 def _git(*args: str) -> str:
@@ -231,14 +239,57 @@ def cmd_status(batch_dir: str) -> int:
     return 1 if total else 0
 
 
+def _gate_cjk_lines(path: str) -> int:
+    """CJK comment-line count in the ratchet gate's exact counting face.
+
+    The gate (check_no_cjk_comments.py) counts lines matching a comment
+    marker and containing CJK, over ts/rs/js/mjs files only.  Reusing its
+    regexes keeps prune-baseline and the gate on one counting convention.
+    """
+    if path.rsplit(".", 1)[-1].lower() not in {"ts", "rs", "js", "mjs"}:
+        return -1  # outside the gate's face: keep the entry untouched
+    from check_no_cjk_comments import CJK as GATE_CJK, COMMENT as GATE_COMMENT
+
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return 0
+    return sum(1 for line in lines if GATE_CJK.search(line) and GATE_COMMENT.match(line))
+
+
 def cmd_prune_baseline(baseline: str) -> int:
-    """Drop baseline entries whose files no longer carry CJK comments (never adds)."""
+    """Drop baseline entries whose files no longer carry CJK comments (never adds).
+
+    Baseline lines are "<count> <path>" (the gate's --write-baseline format).
+    A bare path is tolerated as a legacy entry.  Kept in-face entries are
+    rewritten with their current count, so the baseline only ever shrinks.
+    """
     p = Path(baseline)
-    entries = [ln.strip() for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    kept = [e for e in entries if Path(e).exists() and cjk_spans(e, read_source(e) or "")]
-    p.write_text("".join(f"{e}\n" for e in kept), encoding="utf-8")
-    print(f"prune-baseline: removed {len(entries) - len(kept)}, kept {len(kept)}")
-    if not kept:
+    rows: list[tuple[int | None, str]] = []
+    for ln in p.read_text(encoding="utf-8").splitlines():
+        ln = ln.strip()
+        if not ln:
+            continue
+        head, _, path = ln.partition(" ")
+        rows.append((int(head), path.strip()) if head.isdigit() else (None, ln))
+    out: list[str] = []
+    dropped = 0
+    for n, path in rows:
+        if not Path(path).exists():
+            dropped += 1
+            continue
+        cur = _gate_cjk_lines(path)
+        if cur == 0:
+            dropped += 1
+            continue
+        if cur > 0 and n is not None:
+            out.append(f"{min(cur, n)} {path}")  # never raise a baseline count
+        else:
+            out.append(f"{n} {path}" if n is not None else path)
+    body = "".join(f"{e}\n" for e in out)
+    p.write_text(body, encoding="utf-8")
+    print(f"prune-baseline: removed {dropped}, kept {len(out)}")
+    if not out:
         p.unlink()
         print("prune-baseline: baseline empty, file removed (plain gate applies)")
     return 0

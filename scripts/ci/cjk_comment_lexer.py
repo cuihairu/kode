@@ -34,6 +34,57 @@ import tokenize
 _CJK_RE = re.compile("[㐀-䶿一-鿿豈-﫿]")
 ALLOW_MARK = "i18n-allow"
 
+# Source extensions the i18n campaign tools cover. The count-level gate in
+# check_no_cjk_comments.py intentionally tracks a narrower set (ts/rs/js/mjs);
+# the drain tooling still plans over every language the lexer understands, so
+# the coverage list lives here next to the lexer itself.
+EXTS = {
+    "cpp", "cc", "cxx", "h", "hh", "hpp", "hxx", "inl", "ipp",  # C++
+    "lua",
+    "py",
+    "ts", "tsx", "mts", "cts", "js", "mjs", "cjs",  # TypeScript / JavaScript
+    "rs",
+    "go",
+}
+_CODING_RE = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)", re.MULTILINE)
+
+
+def _declared_codec(raw: bytes) -> str | None:
+    """PEP 263 coding declaration; GBK files can be accidentally valid UTF-8
+    once Chinese comments are replaced by ASCII, so honour the declared codec."""
+    m = _CODING_RE.search(raw[:4096])
+    if not m:
+        return None
+    name = m.group(1).decode("ascii", errors="replace").lower()
+    if name in ("utf-8", "utf8"):
+        return "utf-8"
+    if name in ("gb2312", "gbk", "gb18030"):
+        return "gb18030"
+    if name in ("latin-1", "latin1", "iso-8859-1"):
+        return "latin-1"
+    return None
+
+
+def read_source(path: str) -> str | None:
+    """Read a source file, falling back to gb18030 for legacy-encoded
+    files (several vendored KBEngine tools/mirrors are GBK, not UTF-8)."""
+    try:
+        raw = open(path, "rb").read()
+    except OSError as e:
+        print(f"error: cannot read {path}: {e}", file=sys.stderr)
+        return None
+    codec = _declared_codec(raw)
+    try:
+        return raw.decode(codec) if codec else raw.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    try:
+        return raw.decode("gb18030")
+    except UnicodeDecodeError:
+        # latin-1 maps every byte 1:1; used for non-CJK encoding fixtures
+        # (e.g. the latin-1 cookie.py corpus file).
+        return raw.decode("latin-1")
+
 
 def has_cjk(text: str) -> bool:
     return bool(_CJK_RE.search(text))
