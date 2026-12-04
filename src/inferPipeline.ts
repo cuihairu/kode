@@ -175,15 +175,35 @@ async function scanInferenceTree(root: string, pattern: RegExp, skipGenerated = 
   const pending = [root];
   while (pending.length > 0) {
     const dir = pending.pop()!;
-    const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    let entries: fs.Dirent[];
+    try {
+      entries = (await fs.promises.readdir(dir, { withFileTypes: true })) as fs.Dirent[];
+    } catch (error) {
+      // The tree can vanish mid-walk (workspace folder closed/deleted while
+      // the fire-and-forget activation chain is still scanning): treat as
+      // transient -- one honest channel line, keep what was already seen --
+      // instead of throwing into the chain's warning popup (CI-FLAKE-TEARDOWN-001:
+      // this exact ENOENT used to surface as a stub-export-step warning during
+      // test tmpdir teardown races).
+      if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        logInferLine(l10nText('scripts tree vanished during scan; the rest is treated as transient'));
+        break;
+      }
+      throw error;
+    }
     for (const entry of entries) {
       const file = path.join(dir, entry.name);
       if (entry.isDirectory() && entry.name !== '__pycache__' && !entry.name.startsWith('.') &&
           !(skipGenerated && dir === root && entry.name === 'generated')) {
         pending.push(file);
       } else if (entry.isFile() && pattern.test(entry.name)) {
-        const { mtimeMs, size } = await fs.promises.stat(file);
-        files.push([file, mtimeMs, size]);
+        // A file listed by readdir can be gone by the time we stat it; skip
+        // it -- same transient face as the vanished directory above.
+        const stat = await fs.promises.stat(file).catch(() => undefined);
+        if (!stat) {
+          continue;
+        }
+        files.push([file, stat.mtimeMs, stat.size]);
       }
     }
   }

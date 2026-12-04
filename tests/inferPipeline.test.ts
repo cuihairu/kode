@@ -631,6 +631,22 @@ describe('fileSystemInferDeps 真依赖装配层(覆盖补测)', () => {
     const bad = await fileSystemInferDeps.spawn('kode-no-such-binary-xyz', [], { cwd: os.tmpdir() });
     expect(bad.code).toBe(-1);
   });
+
+  it('listInferenceFiles missing root does not throw: ENOENT is transient, one channel line (CI-FLAKE-TEARDOWN-001)', async () => {
+    // The root is gone before the scan starts (the real shape of the race
+    // between test tmpdir teardown and the activation fire-and-forget chain):
+    // scanInferenceTree used to rethrow the readdir ENOENT, the chain's
+    // onError popped a warning popup, and the drift-command test's empty
+    // messages.warning assertion went red. After the fix: one transient
+    // channel line + whatever was already seen, no throw.
+    resetInferLogForTests();
+    windowState.reset(); // drop channel lines accumulated by earlier tests in this file
+    const vanished = path.join(os.tmpdir(), `kode-infer-vanished-${process.pid}-${Date.now()}`);
+    const files = await fileSystemInferDeps.listInferenceFiles?.(vanished, /\.py$/);
+    expect(files).toEqual([]);
+    const channel = windowState.channels.find(entry => entry.name === 'KBEngine Infer');
+    expect(channel?.lines.join('')).toContain('scripts tree vanished during scan');
+  });
 });
 
 describe('runInfer 非静默播报面(覆盖补测)', () => {

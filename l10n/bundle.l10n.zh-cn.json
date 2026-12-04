@@ -1,4 +1,5 @@
 {
+  "scripts tree vanished during scan; the rest is treated as transient": "扫描期间脚本树消失,余下部分按瞬态处理",
   " (engine default)": "(引擎默认)",
   " (finished at {time})": "(完成于 {time})",
   " (no interpreter selected; pick one first)": "(未选定解释器,先选)",
