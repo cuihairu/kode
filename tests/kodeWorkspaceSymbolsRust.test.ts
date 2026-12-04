@@ -8,10 +8,11 @@
 // 不可用时回 TS searchDefSymbolsByPrefix 既有链(无门/serve 抛错皆回退)。
 // 决策核真值由 crates/kode-server/tests/workspace_symbol_dispatch.rs
 // LSP 级门禁钉 + workspace-symbols golden 双侧对拍(批 2 在案)。
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KBEngineWorkspaceSymbolProvider } from '../src/languageProviders';
 import { EntityMappingManager } from '../src/entityMapping';
 import {
+  interactiveCircuitState,
   serveWorkspaceSymbolsFromRust,
   setKodeCoreShadowGate,
   type WorkspaceSymbolHitFace
@@ -137,6 +138,7 @@ describe('serveWorkspaceSymbolsFromRust 桥契约', () => {
 
 describe('workspaceSymbol provider 切流', () => {
   afterEach(() => {
+    vi.useRealTimers();
     setKodeCoreShadowGate(null);
   });
 
@@ -219,5 +221,36 @@ describe('workspaceSymbol provider 切流', () => {
       await provider.provideWorkspaceSymbols('on', { isCancellationRequested: true })
     ).toBeNull();
     expect(served).toEqual([]);
+  });
+
+  // Nightly run 47265503893 red at the provider face: the circuit tripped by an
+  // earlier serveError stub stayed open after a fresh gate swap, because
+  // setKodeCoreShadowGate keyed the circuit reset on Date.now() — every swap
+  // landing inside one wall-clock millisecond shared a generation and the reset
+  // was suppressed, so the provider fell back to an empty TS manager. Freeze
+  // the clock to make the same-ms swaps deterministic; every swap must reset.
+  it('同毫秒连续换门 → 熔断器必随新门复位(夜航 47265503893 判例)', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1700000000000);
+    setKodeCoreShadowGate(makeServingGate({ symbols: [HIT] }).gate);
+    expect(await serveWorkspaceSymbolsFromRust('on')).toEqual([HIT]);
+    // serveError stub: its rejection handler runs before the race settles, so
+    // the hard trip lands while settled is still false.
+    setKodeCoreShadowGate(makeServingGate({ symbols: [HIT] }, { serveError: true }).gate);
+    expect(await serveWorkspaceSymbolsFromRust('on')).toBeNull();
+    expect(interactiveCircuitState().open).toBe(true);
+    // Malformed answer, still inside the same frozen millisecond.
+    setKodeCoreShadowGate(makeServingGate({ symbols: 'nope' }).gate);
+    expect(await serveWorkspaceSymbolsFromRust('on')).toBeNull();
+    // Teardown + fresh serving gate, all inside the same frozen millisecond:
+    // every swap must reset the circuit so the new gate gets a clean window.
+    setKodeCoreShadowGate(null);
+    const provider = new KBEngineWorkspaceSymbolProvider(managerOf([]));
+    setKodeCoreShadowGate(makeServingGate({ symbols: [PROPERTY_HIT, HIT] }).gate);
+    expect(interactiveCircuitState().open).toBe(false);
+    const symbols = await provider.provideWorkspaceSymbols('on');
+    expect(symbols).toHaveLength(2);
+    expect(symbols![0].name).toBe('hp');
+    expect(symbols![1].name).toBe('onTalk');
   });
 });

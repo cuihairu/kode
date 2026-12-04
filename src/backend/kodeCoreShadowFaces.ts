@@ -20,11 +20,22 @@ import type { KodeCoreGate } from './kodeCoreGate';
 
 let shadowGate: KodeCoreGate | null = null;
 
+/**
+ * Monotonic swap counter for circuit windows. Date.now() cannot be the
+ * generation here: two gate swaps inside the same wall-clock millisecond share
+ * one generation, the second swap's reset gets suppressed, and a freshly wired
+ * gate inherits a tripped circuit (nightly 47265503893 red: the provider face
+ * served the TS fallback with zero hits). Negative values never collide with
+ * the Date.now()-based restartGeneration the production gate passes.
+ */
+let gateSwapGeneration = 0;
+
 /** Wiring-layer injection (passing null tears it down; called when the extension is deactivated) */
 export function setKodeCoreShadowGate(gate: KodeCoreGate | null): void {
   if (shadowGate !== gate) {
     // Replacing the gate (wiring / restart / swapping the test stub) means a new transport instance: reset the circuit so the new gate gets a clean window.
-    resetInteractiveCircuit(Date.now());
+    gateSwapGeneration -= 1;
+    resetInteractiveCircuit(gateSwapGeneration);
   }
   shadowGate = gate;
 }
