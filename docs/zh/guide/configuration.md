@@ -328,7 +328,11 @@ guiconsole 协议链（machined UDP 发现 + 直连各组件 TCP）：日志 tai
 | `kbengine.infer.sourceWrite` | string | `managed` | 旧版兼容设置。当前流程只读源码，仅在托管目录写入 .pyi。 |
 | `kbengine.infer.exclusionsSync` | boolean | `true` | 自动把 `.kbengine` 从 `search.exclude` / `files.watcherExclude` 排除;git 仓根 `.gitignore` 已存在时走**建议**:弹询问、用户点击「加入」才追加——绝不擅自编辑、绝不创建(SVN/无 VCS 不写任何 git 专属物)。写一次记忆:接受**或拒答**都每 仓根×托管目录名 记一次「已定局」——之后再缺失=用户已表态(如想提交 `.kbengine`),不再重复弹、永不补写;`kbengine.managedDir.syncExclusions` 命令是显式绕过入口,`KBE-CFG-004` 诊断继续提示未忽略 `debug.json` 含密码的误提交风险 |
 
-pyrefly 二进制本体要求 python >= 3.8(PyPI 元数据 `requires-python >= 3.8`)。`Python37\Scripts`(或更老)目录里的 `pyrefly.exe` 不可能是那个解释器的 pip 装的——是拷贝或强装进去的,这种二进制可能 `--version` 正常、每批退出码全 0 却一个桩都不生成。请用 python >= 3.8 的解释器安装 pyrefly;发现的二进制位于更老的安装目录下时,`kbengine.infer.run` 会在通道里打告警。`--python-version 3.7` 作为桩**目标**仍然有效:pyrefly 1.4.0 接受该值并产出真实的 3.7 形态桩(真实语料实测——数量与默认目标一致,少数文件语法/质量有形变,无一退化为空)。自查产出:PowerShell `(Get-ChildItem .kbengine\stubs\generated -Recurse -Filter *.pyi | Measure-Object).Count`——「跑完全 0 退出码」但计数为 0,问题在二进制不在管线。
+pyrefly 二进制本体要求 python >= 3.8(PyPI 元数据 `requires-python >= 3.8`)。`Python37\Scripts`(或更老)目录里的 `pyrefly.exe` 不可能是那个解释器的 pip 装的——pip 不会把它放在那里,其退出码不可作为产出证据。发现的二进制位于更老的安装目录下时,`kbengine.infer.run` 会在通道里打告警。
+
+最初触发该告警的「六批全 exit 0、零 `.pyi`」后来根因归到上游,不是坏二进制:**pyrefly 1.5.1 的 Windows stubgen 会建好输出目录、每批退出码 0、却不写任何 `.pyi`**——假绿,**1.5.2** 已修复(真机验证:Windows 工作区、assets 路径带空格、`--python-version 3.7`)。因 `--version` 探针在 1.5.1 上是通的,版本闸改为平台条件式:**Windows 上要求 pyrefly >= 1.5.2**(`minPyreflyVersion()`),其余平台地板仍是 1.2.0。`--python-version 3.7` 作为桩**目标**仍然有效:pyrefly 1.4.0 接受该值并产出真实的 3.7 形态桩(真实语料实测——数量与默认目标一致,少数文件语法/质量有形变,无一退化为空)。自查产出:PowerShell `(Get-ChildItem .kbengine\stubs\generated -Recurse -Filter *.pyi | Measure-Object).Count`——「跑完全 0 退出码」但计数为 0,问题在二进制不在管线。
+
+生成桩目录形态:`.kbengine/stubs/generated/` 按各 scripts 根的**工作区相对路径**镜像,多根工作区里两个根都可能有 `scripts/base/Avatar.py`,镜像形态就是防同名互写的措施,该形态由测试钉死。消费面是 kode 自己的**只读**内部读取:KBEngine 解析链全部未命中时的 hover 回退、渲染桩携带 `: <type>`/`-> <type>` 的 inlay 提示、以及 stub lens。**Pylance 刻意不消费这棵树**——T-04 遮蔽禁令把它挡在 `python.analysis.extraPaths` 与一切导入解析之外(plan+静态审计测试钉死),桩永远不可能遮蔽语言服务真正读的源码。
 
 ### 实体脚本增强(2026-10-21)
 

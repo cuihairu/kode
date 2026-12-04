@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as path from 'path';
 import {
   MIN_PYREFLY_VERSION,
+  MIN_PYREFLY_VERSION_WINDOWS,
   PLATFORM_ASSETS,
   SOURCE_WRITE_SCOPE_MANAGED,
   SOURCE_WRITE_SCOPE_USER,
@@ -11,6 +12,7 @@ import {
   discoverPyrefly,
   isPyreflyPathOnUnsupportedPython,
   isPyreflyVersionSufficient,
+  minPyreflyVersion,
   parsePyreflyVersion,
   pyreflyManualDownloadUrls,
   pythonVersionFromBinaryPath
@@ -123,6 +125,32 @@ describe('pyreflyInfer', () => {
       expect(isPyreflyVersionSufficient(null)).toBe(false);
       expect(isPyreflyVersionSufficient('garbage')).toBe(false);
       expect(isPyreflyVersionSufficient('1.2')).toBe(false);
+    });
+
+    // PYREFLY-WIN37 root-cause revision: 1.5.1's Windows stubgen exits 0 while
+    // writing no .pyi (fixed in 1.5.2, user-verified on a real Windows
+    // workspace). The floor is platform-conditional so the other platforms keep
+    // the 1.2.0 stubgen floor.
+    it('windows floor: minPyreflyVersion raises to 1.5.2 on win32 only', () => {
+      expect(MIN_PYREFLY_VERSION_WINDOWS).toBe('1.5.2');
+      expect(minPyreflyVersion('win32')).toBe('1.5.2');
+      expect(minPyreflyVersion('linux')).toBe(MIN_PYREFLY_VERSION);
+      expect(minPyreflyVersion('darwin')).toBe(MIN_PYREFLY_VERSION);
+      expect(minPyreflyVersion()).toBe(minPyreflyVersion(process.platform));
+    });
+
+    it('windows floor rejects 1.5.1 but admits 1.5.2; the linux floor still admits 1.5.1', () => {
+      expect(isPyreflyVersionSufficient('1.5.1', minPyreflyVersion('win32'))).toBe(false);
+      expect(isPyreflyVersionSufficient('1.5.2', minPyreflyVersion('win32'))).toBe(true);
+      expect(isPyreflyVersionSufficient('1.5.1', minPyreflyVersion('linux'))).toBe(true);
+      expect(isPyreflyVersionSufficient('1.2.0', minPyreflyVersion('win32'))).toBe(false);
+    });
+
+    it('manual download urls pin the platform floor', () => {
+      const win = pyreflyManualDownloadUrls(minPyreflyVersion('win32'), 'windows-x86_64')!;
+      expect(win.assetUrl).toBe('https://github.com/facebook/pyrefly/releases/download/1.5.2/pyrefly-windows-x86_64.zip');
+      const linux = pyreflyManualDownloadUrls(minPyreflyVersion('linux'), 'linux-x86_64')!;
+      expect(linux.assetUrl).toBe('https://github.com/facebook/pyrefly/releases/download/1.2.0/pyrefly-linux-x86_64.tar.gz');
     });
 
     it('auto-install: pip success; windows falls back to python -m pip; posix tries pip only', async () => {

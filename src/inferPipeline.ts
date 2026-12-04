@@ -17,7 +17,6 @@ import { pathApiFor } from './backend/workspacePath';
 import { detectVcs, planExclusion, planGitignoreAdd, type ManagedExclusionEntry } from './backend/managedDirExclusions';
 import { fileSystemScriptRootDeps, pythonScriptRootCandidateTries, pythonScriptRootCandidates } from './pythonExtraPaths';
 import {
-  MIN_PYREFLY_VERSION,
   SOURCE_WRITE_SCOPE_MANAGED,
   SpawnFn,
   assertWritable,
@@ -26,6 +25,7 @@ import {
   discoverPyrefly,
   isPyreflyPathOnUnsupportedPython,
   isPyreflyVersionSufficient,
+  minPyreflyVersion,
   parsePyreflyVersion,
   pythonVersionFromBinaryPath,
   pyreflyManualDownloadUrls
@@ -93,7 +93,7 @@ async function runInstallCommandInTerminal(command: string): Promise<void> {
  * always-current releases page is listed separately for online users.
  */
 const pyreflyManualUrls = (): ReturnType<typeof pyreflyManualDownloadUrls> =>
-  pyreflyManualDownloadUrls(MIN_PYREFLY_VERSION, currentPlatformAssetKey(process.platform, process.arch) ?? '');
+  pyreflyManualDownloadUrls(minPyreflyVersion(), currentPlatformAssetKey(process.platform, process.arch) ?? '');
 
 function logManualInstallHint(): void {
   const urls = pyreflyManualUrls();
@@ -493,7 +493,7 @@ export async function runInfer(
   if (isPyreflyPathOnUnsupportedPython(pyreflyPath)) {
     const detected = pythonVersionFromBinaryPath(pyreflyPath)!;
     logInferLine(l10nText(
-      'pyrefly binary sits under a python {major}.{minor} install; pyrefly requires python >= 3.8, so this binary was copied or force-installed and can exit 0 while writing no stubs; install pyrefly with python >= 3.8 and rerun',
+      'pyrefly binary sits under a python {major}.{minor} install; pyrefly requires python >= 3.8, so pip did not install it there — treat its exit codes as unproven; on Windows also require pyrefly >= 1.5.2 (1.5.1 stubgen exits 0 while writing no stubs); install pyrefly with python >= 3.8 and rerun',
       { major: detected.major, minor: detected.minor }
     ));
   }
@@ -506,18 +506,21 @@ export async function runInfer(
   // echoes the binary's own words into the channel, whatever the exit code.
   const probe = await deps.spawn(pyreflyPath, ['--version'], {});
   const version = parsePyreflyVersion(probe.stdout, probe.stderr);
-  if (!isPyreflyVersionSufficient(version)) {
+  const minVersion = minPyreflyVersion();
+  if (!isPyreflyVersionSufficient(version, minVersion)) {
     // Unknown is not "below minimum": say what could not be determined and
-    // let the user judge their own build from the echoed output.
+    // let the user judge their own build from the echoed output. The floor is
+    // platform-conditional (win32 requires 1.5.2 — the 1.5.1 Windows stubgen
+    // false-green fix; see minPyreflyVersion).
     const text = version === null
       ? l10nText('could not determine pyrefly version from binary output; upgrade with pip install -U pyrefly')
       : l10nText(
         'pyrefly version {version} is below the minimum {min}; upgrade with pip install -U pyrefly',
-        { version, min: MIN_PYREFLY_VERSION }
+        { version, min: minVersion }
       );
     const message = version === null
       ? 'pyrefly version could not be determined from binary output'
-      : `pyrefly version ${version} below minimum ${MIN_PYREFLY_VERSION}`;
+      : `pyrefly version ${version} below minimum ${minVersion}`;
     logInferLine(text);
     // K-INFER-VERSION-GATE-002: every rejection echoes the binary's own
     // words (tail 800 chars), whatever the exit code.

@@ -145,6 +145,24 @@ export function discoverPyrefly(settingPath: unknown, deps: PyreflyDiscoveryDeps
 /** stubgen first shipped in 1.2.0; anything older cannot run the pipeline. */
 export const MIN_PYREFLY_VERSION = '1.2.0';
 
+/**
+ * Windows-only floor (PYREFLY-WIN37 root-cause revision, user order
+ * 2026-12-04): pyrefly 1.5.1's Windows stubgen builds the output directory
+ * tree, exits 0 from every batch, and writes no `.pyi` — a false green that
+ * `--version` probing cannot see, because that binary answers `--version`
+ * fine. Fixed upstream in 1.5.2, verified by the user on a real Windows
+ * workspace (d:/jizhan/jizhan-server, an assets path containing spaces,
+ * `--python-version 3.7`). Other platforms keep the 1.2.0 floor: the bug is
+ * Windows-specific.
+ */
+export const MIN_PYREFLY_VERSION_WINDOWS = '1.5.2';
+
+/** The stubgen floor for a platform: 1.5.2 on win32 (the 1.5.1 false-green
+ * fix), 1.2.0 everywhere else. */
+export function minPyreflyVersion(platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' ? MIN_PYREFLY_VERSION_WINDOWS : MIN_PYREFLY_VERSION;
+}
+
 /** First `x.y.z` in `pyrefly --version` output; null when neither stream has
  * a semver. K-INFER-VERSION-GATE-002: wrapper scripts and self-installed
  * binaries often banner on stderr, so stdout wins and stderr is the fallback. */
@@ -181,10 +199,12 @@ export function isPyreflyVersionSufficient(version: string | null, min: string =
 // stubgen pipeline ran six batches, every batch exited 0, and no .pyi file
 // appeared — the binary lived at ...\Python\Python37\Scripts\pyrefly.exe.
 // pyrefly requires python >= 3.8 on PyPI, so pip cannot have installed it
-// under that interpreter; a copied or force-installed binary that still
-// answers --version can exit 0 while writing nothing. Discovery inspects the
-// binary path for an embedded pythonXY directory so the pipeline can warn
-// instead of silently trusting the exit code.
+// under that interpreter: the path is still an unproven-provenance signal,
+// kept as a warning. The empty output itself was root-caused later and is NOT
+// a broken binary — pyrefly 1.5.1's Windows stubgen writes no .pyi while
+// exiting 0 from every batch (fixed in 1.5.2, see MIN_PYREFLY_VERSION_WINDOWS
+// above). Either way the lesson stands: exit 0 is not output proof, so the
+// pipeline warns on the path instead of silently trusting the exit code.
 // ---------------------------------------------------------------------------
 
 /** pyrefly's PyPI floor: `requires-python >= 3.8`. */

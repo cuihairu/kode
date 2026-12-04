@@ -1827,8 +1827,8 @@ KBEngine 的调试模型不是“启动一个 Python 文件”。这里的 Pytho
   - 已禁用（`kbengine.infer.enabled=false`）：如实提示，不运行
   - 找不到 pyrefly 二进制（未配置、不在 PATH、不在 pipx 默认位置）：如实提示 `pipx install pyrefly` 或设置 `kbengine.infer.pyreflyPath`——功能降级，不抛错
   - 任一 scripts 根非零退出按原文带退出码报告；成功报 scripts 根数
-  - 发现的二进制位于 python < 3.8 安装目录下时（例如 `...\Python37\Scripts\pyrefly.exe`），跑批前先在通道里给一条显式告警：pyrefly 的 PyPI 元数据要求 python >= 3.8，pip 不可能把它装到那个解释器下——那里的 exe 是拷贝或强装进来的，它可能 `--version` 正常、每批退出码全 0 却什么都不写，表象正是「批次全绿、桩一个没有」
-  - 自查产出是否为真：PowerShell `(Get-ChildItem .kbengine\stubs\generated -Recurse -Filter *.pyi | Measure-Object).Count` 打印生成桩数量；跑完报「退出码全 0」但计数为 `0` 即二进制有问题——请用 python >= 3.8 的解释器安装 pyrefly 后重跑
+  - 发现的二进制位于 python < 3.8 安装目录下时（例如 `...\Python37\Scripts\pyrefly.exe`），跑批前仍在通道里给一条显式告警：pyrefly 的 PyPI 元数据要求 python >= 3.8，pip 不可能装到那里——其退出码不可作为产出证据。「六批全 exit 0、零桩」最初按坏二进制处理，后来根因归到上游：pyrefly 1.5.1 的 Windows stubgen 会建好输出目录、每批退出码 0、却不写任何 `.pyi`（1.5.2 已修复——真机验证：Windows 工作区、assets 路径带空格、`--python-version 3.7`）。因此 Windows 上版本闸要求 pyrefly >= 1.5.2；其余平台地板仍是 1.2.0
+  - 自查产出是否为真：PowerShell `(Get-ChildItem .kbengine\stubs\generated -Recurse -Filter *.pyi | Measure-Object).Count` 打印生成桩数量；跑完报「退出码全 0」但计数为 `0` 即二进制有问题（不在管线）——Windows 上请升级 pyrefly 到 >= 1.5.2，其余情况用 python >= 3.8 的解释器重装后重跑
   - 所有写路径先过写域闸——默认 `managed` 域只放行 `.kbengine/**`，写用户源码需显式 `kbengine.infer.sourceWrite=user`
 - 边界：只产生成存根；原 `.kbengine/inferred` 镜像道已按用户红线删除（运行时永不建镜像树,回归测试钉死）
 
