@@ -8,6 +8,9 @@
 //!   instead of overflowing the recursive parser and walkers);
 //! - [`symbols`] AST -> symbol tables (four tables: classes / methods / attributes / imports,
 //!   degradable to [`kode_corpus::PythonModule`] for C-19 consistency checks and wt/parity reuse);
+//! - [`occurrences`] identifier occurrence extraction + resident reverse index
+//!   (RUST-RW-REFS-001: RW find-references lookup by name instead of a per-query whole-workspace
+//!   lexical scan);
 //! - [`callgraph`] method-level call graph + KBEngine-specialized edges (allClients/baseClients
 //!   broadcast edges, cell/base cross-process edges, process-ownership interplay C-17);
 //! - [`dataflow`] intra-procedural def-use dataflow (MVP: straight-line approximation, does not
@@ -28,6 +31,7 @@ pub mod depth_scan;
 pub mod graph;
 pub mod local_return;
 pub mod model;
+pub mod occurrences;
 pub mod parse;
 pub mod self_flow;
 
@@ -41,6 +45,10 @@ pub use graph::{uncertain_cross_process_files, CallReverseIndex, PyCallGraph};
 pub use model::{
     AstAttribute, AstClass, AstFunction, AstImport, AstMethod, AstSymbols, CallEdge,
     DataflowResult, DefUseChain, EdgeKind,
+};
+pub use occurrences::{
+    extract_rw_occurrences, RwLookup, RwOccurrence, RwOccurrenceIndex, RwOccurrenceKind,
+    RwOccurrenceKinds,
 };
 pub use parse::ParsedAst;
 pub use symbols::{method_params, parse_ast_symbols, AstExtraction};
