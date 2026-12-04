@@ -7,6 +7,7 @@ pub mod config_qa;
 pub mod docs_index;
 pub mod explain;
 pub mod extract;
+mod http;
 pub mod fts;
 pub mod git_state;
 pub mod kb;
@@ -19,5 +20,6 @@ pub mod server;
 pub mod store;
 pub mod vector_index;
 
+pub use http::{serve as serve_http, READY_LINE_PREFIX};
 pub use kb::{AssetKnowledge, ParsedDef};
-pub use server::{run_stdio, run_stdio_probe, KodeMcpServer};
+pub use server::{run_http, run_stdio, run_stdio_probe, KodeMcpServer};

@@ -15,7 +15,7 @@ use std::sync::{Arc, RwLock};
 
 use crate::kb::AssetKnowledge;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct KodeMcpServer {
     pub knowledge: Arc<RwLock<AssetKnowledge>>,
     /// Asset root (the config_qa configuration Q&A face reads
@@ -589,14 +589,15 @@ impl ServerHandler for KodeMcpServer {
     }
 }
 
-/// stdio entry point: loads the asset root (with optional extra knowledge
-/// paths) and serves until the process exits.
-/// P2: builds the knowledge index at startup (Tantivy + SQLite, incremental
-/// BLAKE3 reconciliation) and attaches the notify watcher.
-pub async fn run_stdio(
+/// Shared assembly for the serving transports: opens the knowledge index,
+/// loads the asset root (with optional extra knowledge paths), attaches the
+/// model cache and starts the watch/reconcile pair. P2: builds the knowledge
+/// index at startup (Tantivy + SQLite, incremental BLAKE3 reconciliation) and
+/// attaches the notify watcher.
+fn assemble_server(
     root: std::path::PathBuf,
     extra_paths: Vec<std::path::PathBuf>,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<KodeMcpServer, Box<dyn std::error::Error>> {
     let index = Arc::new(crate::kb_index::KnowledgeIndex::open(&root)?);
     let knowledge = Arc::new(RwLock::new(AssetKnowledge::load(&root)));
     index.attach_model_cache(Arc::clone(&knowledge));
@@ -610,15 +611,53 @@ pub async fn run_stdio(
     // edits the MCP is not restarted, and search/read_node/dependency queries
     // update within the same generation.
     index.start_reconcile_worker();
-    let server = KodeMcpServer {
+    Ok(KodeMcpServer {
         knowledge,
         assets_root: root,
         extra_paths,
         index,
-    };
+    })
+}
+
+/// stdio entry point: loads the asset root (with optional extra knowledge
+/// paths) and serves until the process exits.
+pub async fn run_stdio(
+    root: std::path::PathBuf,
+    extra_paths: Vec<std::path::PathBuf>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let server = assemble_server(root, extra_paths)?;
     let running = server.serve(stdio()).await?;
     running.waiting().await?;
     Ok(())
+}
+
+/// Streamable HTTP entry point (MCP-HTTP-002): same assembly as stdio, served
+/// over `axum` + rmcp's Streamable HTTP server instead of the stdio
+/// transport. Semantics are pinned by docs/design/mcp-http-transport.md:
+/// - `addr` must be loopback (127.0.0.1 hard rule; no 0.0.0.0 exposure);
+/// - `token` is mandatory (Bearer auth; a missing token refuses to start);
+/// - a fixed port that is already taken fails right here (no drift: an
+///   external agent's config is static text, port drift = config void);
+/// - once the listener is bound, one `KODE_MCP_HTTP_READY addr=<local>` line
+///   goes to stderr so the extension can pick up the actual port (also for
+///   the port-0 random case).
+pub async fn run_http(
+    root: std::path::PathBuf,
+    extra_paths: Vec<std::path::PathBuf>,
+    addr: std::net::SocketAddr,
+    token: String,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if !addr.ip().is_loopback() {
+        return Err(format!(
+            "refusing to bind {addr}: the HTTP transport is loopback-only (127.0.0.1)"
+        )
+        .into());
+    }
+    if token.is_empty() {
+        return Err("refusing to serve HTTP without a bearer token (--token)".into());
+    }
+    let server = assemble_server(root, extra_paths)?;
+    crate::http::serve(server, addr, token).await
 }
 
 /// Liveness mode (--probe): skips corpus loading (`AssetKnowledge::load`

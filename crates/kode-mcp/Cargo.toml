@@ -10,8 +10,8 @@ description = "MCP server exposing kode's def knowledge base to AI agents (MCP-0
 kode-parser = { path = "../kode-parser" }
 kode-python = { path = "../kode-python" }
 kode-server = { path = "../kode-server" }
-rmcp = { version = "3.7", default-features = true, features = ["server", "transport-io"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std"] }
+rmcp = { version = "3.7", default-features = true, features = ["server", "transport-io", "transport-streamable-http-server"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "net", "signal"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # P2 (KODE-MCP-KB-002): Tantivy BM25/trigram full-text, SQLite storage,
@@ -24,6 +24,11 @@ blake3 = "1"
 pulldown-cmark = { version = "0.13", default-features = false }
 calamine = "0.39"
 csv = "1"
+# MCP-HTTP-002: axum hosts rmcp's StreamableHttpService (loopback-only);
+# tokio-util provides the CancellationToken wiring shutdown through both the
+# HTTP server and the rmcp session manager.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio-util = "0.7"
 
 [dev-dependencies]
 rmcp = { version = "3.7", features = ["client", "transport-child-process"] }
