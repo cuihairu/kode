@@ -1,28 +1,28 @@
-// 统一文档快照与解析缓存(PR2,评审 docs/review/2026-10-22 §3.1):
-// 以 VS Code 内存缓冲区为唯一文本事实源 —— 快照文本只来自 document.getText(),
-// 全模块不碰 fs,磁盘旧内容没有任何路径能覆盖编辑中的缓冲区。
+// Unified document snapshots and parse caching (PR2, review docs/review/2026-10-22 §3.1):
+// VS Code's in-memory buffer is the only text source of truth — snapshot text comes only from document.getText(),
+// the whole module never touches fs, and no path can let disk content overwrite an in-edit buffer.
 //
-// 职责:
-// - URI 规范化:同一文件的不同拼写(file:///a/b.def、file://c%3A/... 大小写/分隔
-//   符差异)归并到同一个快照键;
-// - 版本号 + 文本 + 行索引:同版本内复用按 \r?\n 拆好的行数组,消灭逐次
-//   getText().split 全文拆行(hover/inlay/签名闸门等高频路径);
-// - 解析态 + 最近成功解析版本:同版本只解析一次;解析进行中的重复请求合并到
-//   同一 in-flight Promise;解析期间来了新编辑,旧版本解析结果绝不覆盖新版本。
+// Responsibilities:
+// - URI normalization: different spellings of the same file (file:///a/b.def, file://c%3A/... case/separator
+//   differences) merge into one snapshot key;
+// - version + text + line index: within one version, the line array split once by \r?\n is reused, eliminating
+//   per-call getText().split whole-text line splitting (high-frequency paths like hover/inlay/signature gates);
+// - parse state + last successfully parsed version: one version parses once; duplicate requests while parsing
+//   merge into the same in-flight Promise; if new edits arrive during parsing, the old version's parse result never overwrites the new version.
 //
-// 版本不可知的文档(如测试里无 version 的替身)按「每次都可能变」处理:行索引
-// 每次重建、解析不缓存 —— 行为与未接入快照前完全一致,不引入任何 staleness。
+// Version-agnostic documents (e.g. test doubles without version) are handled as "may change every time": the line
+// index rebuilds each time and parsing is not cached — behavior identical to before snapshots existed, zero staleness introduced.
 //
-// 打点:document-parse 事件走 PR1 埋点(命中/未命中/耗时/版本),不记用户文本。
+// Telemetry: document-parse events go through the PR1 instrumentation (hit/miss/duration/version), never recording user text.
 
 import { recordLanguageServiceOperation } from '../languageServiceMetrics';
 import { releaseParsedDocuments } from './defParser';
 import { normalizeFileIdentity } from './pathIdentity';
 
-/** 快照输入面:vscode.TextDocument 与测试替身的公共子集(不 import vscode) */
+/** The snapshot input face: the common subset of vscode.TextDocument and test doubles (does not import vscode) */
 export interface DocumentStoreDocument {
   uri: { toString(): string; fsPath: string };
-  /** 编辑序号;替身可能没有 → undefined(按不可缓存处理) */
+  /** The edit sequence number; doubles may lack it -> undefined (treated as uncacheable) */
   version?: number;
   getText(): string;
 }
@@ -30,30 +30,30 @@ export interface DocumentStoreDocument {
 export type DocumentParseState = 'idle' | 'parsing' | 'parsed';
 
 export interface DocumentSnapshot {
-  /** 规范化快照键(非原始 URI 拼写) */
+  /** The normalized snapshot key (not the raw URI spelling) */
   key: string;
   fsPath: string;
-  /** 建快照时的文档版本(替身为 undefined) */
+  /** The document version at snapshot construction (undefined for doubles) */
   version: number | undefined;
-  /** 内存缓冲区全文(非磁盘内容) */
+  /** The in-memory buffer's full text (not disk content) */
   text: string;
-  /** 行起始偏移表(含第 0 行),lines[i] 与 getText().split(/\r?\n/)[i] 一致 */
+  /** The line-start offset table (line 0 included); lines[i] matches getText().split(/\r?\n/)[i] */
   lineStarts: number[];
   parseState: DocumentParseState;
-  /** 最近一次成功解析对应的版本;无成功解析为 undefined */
+  /** The version of the last successful parse; undefined when no parse has succeeded */
   lastGoodParseVersion: number | undefined;
 }
 
 interface StoreEntry {
   snapshot: DocumentSnapshot;
   lines: readonly string[] | null;
-  /** in-flight 解析(键:namespace + 版本;undefined 版本不进 map) */
+  /** In-flight parses (key: namespace + version; undefined versions never enter the map) */
   pending: Map<string, Promise<unknown>>;
-  /** 同步解析缓存(键:namespace + 版本;undefined 版本不缓存) */
+  /** Synchronous parse cache (key: namespace + version; undefined versions are not cached) */
   syncParse: Map<string, unknown>;
 }
 
-/** URI → 快照键:file scheme 下按 fsPath 归一(分隔符/盘符大小写),其余原样 */
+/** URI -> snapshot key: under the file scheme normalized via fsPath (separators/drive-letter case), otherwise verbatim */
 export function normalizeDocumentKey(uri: { toString(): string; fsPath: string }): string {
   const schemeMatch = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(uri.toString());
   const scheme = schemeMatch?.[1]?.toLowerCase() ?? '';
@@ -112,16 +112,16 @@ function buildLines(text: string): { lineStarts: number[]; lines: string[] } {
   for (let index = 0; index < lineStarts.length; index += 1) {
     const start = lineStarts[index];
     const end = index + 1 < lineStarts.length ? lineStarts[index + 1] : text.length;
-    // 行尾换行符不属于行内容(与 getText().split(/\r?\n/) 口径一致)
+    // Line-end newlines are not line content (the same criteria as getText().split(/\r?\n/))
     lines.push(text.slice(start, end).replace(/\r?\n$/, ''));
   }
   return { lineStarts, lines };
 }
 
 /**
- * 内存优先更新:以 document.getText()(VS Code 缓冲区)刷新快照文本与版本。
- * 永不读磁盘 —— 「磁盘不得覆盖编辑中内容」由构造保证而非约定。
- * 同版本重复调用零成本(只对引用比较,不重拆行)。
+ * Memory-first update: refreshes the snapshot text and version from document.getText() (VS Code's
+ * buffer). Never reads disk — "disk must not overwrite in-edit content" is guaranteed by construction,
+ * not by convention; repeat calls on the same version cost nothing (reference comparison only, lines are not re-split).
  */
 export function updateDocumentSnapshot(document: DocumentStoreDocument): DocumentSnapshot {
   const key = keyOf(document);
@@ -139,7 +139,7 @@ export function updateDocumentSnapshot(document: DocumentStoreDocument): Documen
     snapshot.text = text;
     snapshot.lineStarts = built.lineStarts;
     entry.lines = built.lines;
-    // 文本/版本变了:旧的解析结果全部作废(按版本记账,这里直接清)
+    // Text/version changed: all old parse results are invalidated (accounted per version; cleared directly here)
     entry.syncParse.clear();
     entry.pending.clear();
     snapshot.parseState = 'idle';
@@ -149,8 +149,8 @@ export function updateDocumentSnapshot(document: DocumentStoreDocument): Documen
 }
 
 /**
- * 取当前版本的行数组。同版本复用快照行索引;无版本替身每次重建(等价旧行为)。
- * 未 updateDocumentSnapshot 过的文档首次调用会自动建档。
+ * The current version's line array: the same version reuses the snapshot line index; version-less doubles
+ * rebuild each time (old-equivalent); a document never registered via updateDocumentSnapshot auto-creates its record on first call.
  */
 export function getDocumentLines(document: DocumentStoreDocument): readonly string[] {
   const key = keyOf(document);
@@ -167,18 +167,19 @@ export function getDocumentLines(document: DocumentStoreDocument): readonly stri
   return entry.lines;
 }
 
-/** 只读快照面(不触发文本刷新;未建档返回 null) */
+/** Read-only snapshot face (never triggers a text refresh; null when no record exists) */
 export function peekDocumentSnapshot(document: DocumentStoreDocument): DocumentSnapshot | null {
   return entries.get(keyOf(document))?.snapshot ?? null;
 }
 
-/** 解析缓存槽位键:不同解析函数(def AST / 未来 python 轻结构)互不串位 */
+/** Parse cache slot keys: different parse functions (def AST / future python light structures) never collide */
 const parseSlot = (namespace: string, version: number): string => `${namespace}\u0000${version}`;
 
 /**
- * 异步解析缓存:同版本只解析一次;解析中再调用合并到同一 Promise;
- * 解析完成时若文档已前进到新版本,旧结果不写入(返回值仍交给本次调用方,
- * 但快照的 lastGoodParseVersion/parseState 保持与新版本一致)。
+ * Asynchronous parse cache: one version parses once; calls during parsing merge into the same
+ * Promise; if the document has advanced to a new version when the parse finishes, the old result
+ * is not written (the return value still goes to this caller, but the snapshot's
+ * lastGoodParseVersion/parseState stays consistent with the new version).
  */
 export async function getOrParseDocument<T>(
   document: DocumentStoreDocument,
@@ -191,7 +192,7 @@ export async function getOrParseDocument<T>(
   const version = snapshot.version;
   const startedAt = performance.now();
   if (version === undefined) {
-    // 无版本替身:解析照跑,不缓存(不记录 document-parse,与旧行为同价)
+    // Version-less double: the parse still runs, not cached (no document-parse record; same cost as the old behavior)
     return await parse(snapshot.text);
   }
   const slot = parseSlot(namespace, version);
@@ -217,7 +218,7 @@ export async function getOrParseDocument<T>(
   const task = (async (): Promise<T> => {
     const parseStartedAt = performance.now();
     const result = await parse(snapshot.text);
-    // 版本令牌校验:解析期间文档前进 → 旧结果不覆盖新版本状态
+    // Version token check: the document advanced during parsing -> the old result does not overwrite the new version's state
     const stale = snapshot.version !== version;
     if (!stale) {
       entry.syncParse.set(slot, result);
@@ -237,7 +238,7 @@ export async function getOrParseDocument<T>(
   try {
     return await task;
   } catch (error) {
-    // 失败不入缓存:快照回到 idle,下一次调用重新解析(可恢复,不永久卡死)
+    // Failures are not cached: the snapshot returns to idle, the next call re-parses (recoverable, never stuck forever)
     if (snapshot.version === version) {
       snapshot.parseState = 'idle';
     }
@@ -257,8 +258,9 @@ export async function getOrParseDocument<T>(
 }
 
 /**
- * 同步解析缓存(诊断/def AST 面):同版本命中直接返回,未命中现解析并记账。
- * 无版本替身每次现解析(与旧行为同价)。返回结果 + 是否缓存命中。
+ * Synchronous parse cache (the diagnostics/def AST face): a same-version hit returns directly, a miss
+ * parses now and records. Version-less doubles parse fresh each time (same cost as the old behavior).
+ * Returns the result + whether it was a cache hit.
  */
 export function getOrParseDocumentSync<T>(
   document: DocumentStoreDocument,
@@ -303,15 +305,15 @@ export function getOrParseDocumentSync<T>(
   return { result, cacheHit: false };
 }
 
-/** 关文档释放:快照/行索引/解析缓存整体删除(内存不泄漏) */
+/** Document close releases: the snapshot/line index/parse caches are deleted wholesale (no memory leak) */
 export function releaseDocument(document: DocumentStoreDocument | { uri: { toString(): string; fsPath: string } }): void {
   entries.delete(keyOf(document as DocumentStoreDocument));
 }
 
-/** 根移除释放(IDE-RES-008):该根下全部快照与解析缓存(源码文本/行索引/
- *  entities/def 解析结果)整体删除——移除根时其文档可能仍开着,不再被长会话
- *  持有;其余根原样保留。与 releaseDocument 同构:下次访问按空快照重建重解析。
- *  返回释放的快照数。 */
+/** Root removal release (IDE-RES-008): all snapshots and parse caches under that root (source text/line index/
+ *  entities/def parse results) are deleted wholesale — on root removal its documents may still be open and must
+ *  not stay held by long sessions; other roots are kept as-is. Same shape as releaseDocument: the next access
+ *  rebuilds from an empty snapshot and re-parses. Returns the number of released snapshots. */
 export function releaseDocumentsUnderRoot(rootPath: string): number {
   const normalized = normalizeFileIdentity(rootPath);
   const underRoot = (key: string): boolean =>
@@ -328,20 +330,20 @@ export function releaseDocumentsUnderRoot(rootPath: string): number {
       released += 1;
     }
   }
-  // IDE-AUD-048/R2-F12:defParser 全局解析缓存是内容键,根移除时把该根已释放
-  // 文档原文一并逐出,不以 8 条/8MiB LRU 预算当释放(预算只缓解,不等于释放)。
+  // IDE-AUD-048/R2-F12: the defParser global parse cache is content-keyed; on root removal the released documents'
+  // source text is evicted with them — the 8-entry/8MiB LRU budget is not treated as a release (the budget mitigates, it does not equal releasing).
   if (removedTexts.length > 0) {
     releaseParsedDocuments(removedTexts);
   }
   return released;
 }
 
-/** 测试与停用用:清空全部快照 */
+/** For tests and deactivation: clear all snapshots */
 export function releaseAllDocumentSnapshots(): void {
   entries.clear();
 }
 
-/** 测试用:当前存活的快照数(泄漏断言面) */
+/** For tests: the number of currently alive snapshots (the leak-assertion face) */
 export function getStoredSnapshotCount(): number {
   return entries.size;
 }

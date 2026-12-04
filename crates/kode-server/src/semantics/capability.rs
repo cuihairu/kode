@@ -1,35 +1,35 @@
-//! KSEM-CAP(RUST-117,旧 SEM-015)引擎版本差异 capability profile(纯库
-//! 面,无 RPC/无 TS 消费)。
+//! KSEM-CAP (RUST-117, formerly SEM-015) engine-version-difference capability profile (a pure library
+//! face, no RPC / no TS consumer).
 //!
-//! 纪律(todo 原句):引擎版本差异经 capability profile 决定,**不用
-//! `if version` 散落调用方**——调用方只在装配点用项目声明版本解析一次
-//! [`CapabilityProfile`],此后逐能力问 [`CapabilityProfile::capability`]/
-//! [`CapabilityProfile::is_supported`],分支只落在能力态上,调用点不见
-//! 版本串比较。
+//! Discipline (the todo's original sentence): engine version differences are decided through the capability profile, **never
+//! scattered `if version` comparisons at call sites** — the caller resolves [`CapabilityProfile`] once at the
+//! assembly point with the project's declared version, then asks per capability via [`CapabilityProfile::capability`]/
+//! [`CapabilityProfile::is_supported`]; branching lands only on capability states, and call sites never see
+//! version-string comparisons.
 //!
-//! 能力事实承 RUST-113 [`EngineMetaLayer`] 版本覆盖机器(`MetaCategory::
-//! Capability`,键约定:`cap/<id>` = 能力在,`cap/no/<id>` = 实证缺席,
-//! 两键都无 = [`CapabilityState::Unknown`] 不猜);seed = 本地引擎树
-//! 2.5.10 实证基线,其它版本差异由 `OverrideSet` 外部版本覆盖供给——
-//! 「外部版本可覆盖」对能力差同样成立。未声明版本:版本域 override 不
-//! 生效(不猜),seed 基线照常。
+//! Capability facts ride on RUST-113's [`EngineMetaLayer`] version override machine (`MetaCategory::
+//! Capability`, key convention: `cap/<id>` = the capability exists, `cap/no/<id>` = evidenced absence,
+//! neither key = [`CapabilityState::Unknown`], never guessed); seed = the local engine tree's
+//! 2.5.10 evidenced baseline, other version differences supplied by `OverrideSet`'s external version overrides —
+//! "external versions may override" holds for capability differences too. Undeclared version: the version-domain override
+//! does not apply (never guessed), the seed baseline applies as usual.
 //!
-//! 与 RUST-113 边界:113 供给逐条引擎事实(API/回调/内建对象/常量),
-//! 本面把**能力差**(版本相关的行为差异)收敛成单点 profile 供消费方
-//! 分支;真实差异裁决归消费方,本面不猜版本兼容性。
+//! Boundary with RUST-113: 113 supplies individual engine facts (APIs/callbacks/builtin objects/constants);
+//! this face condenses **capability differences** (version-related behavior differences) into a single-point profile for
+//! consumers to branch on; real difference adjudication belongs to consumers, this face never guesses version compatibility.
 
 use std::collections::BTreeMap;
 
 use crate::semantics::engine_meta::{EngineMetaLayer, MetaCategory};
 
-/// 能力态。
+/// Capability state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CapabilityState {
-    /// 能力在(实证锚随行)。
+    /// The capability exists (evidence anchor attached).
     Supported { source: String },
-    /// 能力缺(实证缺席,锚随行;不是 Unknown——缺席也是实证事实)。
+    /// The capability is absent (evidenced absence, anchor attached; not Unknown — absence is also an evidenced fact).
     Unsupported { source: String },
-    /// 无证据(不猜;调用方保守处理)。
+    /// No evidence (never guessed; callers handle conservatively).
     Unknown,
 }
 
@@ -43,19 +43,19 @@ impl CapabilityState {
     }
 }
 
-/// 单个声明版本的能力 profile(解析一次,逐能力查询;构造后不可变)。
+/// The capability profile of one declared version (resolved once, queried per capability; immutable after construction).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CapabilityProfile {
-    /// 声明版本(原样;`None` = 项目未声明,seed 基线照常,版本域
-    /// override 不生效——RUST-113 同口径)。
+    /// The declared version (verbatim; `None` = the project declared nothing, the seed baseline applies as usual, and the
+    /// version-domain override does not apply — same criteria as RUST-113).
     pub version: Option<String>,
     caps: BTreeMap<String, CapabilityState>,
 }
 
 impl CapabilityProfile {
-    /// 以声明版本解析能力 profile(meta.entries 全表过滤 Capability 类别;
-    /// `cap/no/` 前缀 = Unsupported,`cap/` 前缀 = Supported;键序
-    /// BTreeMap 确定)。
+    /// Resolves the capability profile for the declared version (meta.entries filtered across the table for the Capability
+    /// category; the `cap/no/` prefix = Unsupported, the `cap/` prefix = Supported; key order
+    /// determined by BTreeMap).
     pub fn resolve(meta: &EngineMetaLayer, version: Option<&str>) -> Self {
         let mut caps: BTreeMap<String, CapabilityState> = BTreeMap::new();
         for r in meta.entries(version) {
@@ -84,18 +84,18 @@ impl CapabilityProfile {
         }
     }
 
-    /// 逐能力查询(查无 = Unknown,不猜)。
+    /// Per-capability query (a miss = Unknown, never guessed).
     pub fn capability(&self, id: &str) -> &CapabilityState {
         self.caps.get(id).unwrap_or(&CapabilityState::Unknown)
     }
 
-    /// 仅 Supported 为真(Unknown/Unsupported 均假——保守口径)。
+    /// True only for Supported (both Unknown and Unsupported are false — the conservative criteria).
     pub fn is_supported(&self, id: &str) -> bool {
         matches!(self.capability(id), CapabilityState::Supported { .. })
     }
 
-    /// 已登记能力 id(键序确定;不含 Unknown 占位——Unknown 是查询产物
-    /// 不入表)。
+    /// Registered capability ids (deterministic key order; no Unknown placeholders — Unknown is a query
+    /// product and never enters the table).
     pub fn ids(&self) -> impl Iterator<Item = &str> {
         self.caps.keys().map(|s| s.as_str())
     }
@@ -121,7 +121,7 @@ mod tests {
             panic!("ENTITYCALL_TYPE 常量实证缺席,得 {no_etc:?}");
         };
         assert_eq!(source, "common.h:283-292");
-        // 基线未声明版本同 seed(基线 = 全版本事实,override 才看版本)。
+        // Baseline with no declared version equals the seed (the baseline = all-version facts; only overrides look at versions).
         let p0 = CapabilityProfile::resolve(&meta, None);
         assert_eq!(
             p0.capability("component-string-constant"),
@@ -163,8 +163,8 @@ mod tests {
             );
         };
         assert!(source.starts_with("fork3x/"));
-        // 同键两事实(cap 在 + cap/no 缺)并存时,entries 全表过滤会双登记
-        // ——后者(cap/no 排序在后)胜;此处语义 = fork 覆盖 seed。
+        // When two facts for the same key coexist (cap present + cap/no absent), the entries table filter registers both
+        // — the latter (cap/no sorts later) wins; the semantics here = fork overriding seed.
         let other = CapabilityProfile::resolve(&meta, Some("2.5.10"));
         assert!(
             other.is_supported("math-module-vectors"),
@@ -223,7 +223,7 @@ mod tests {
     #[test]
     fn profile_consume_shape_no_version_at_call_site() {
         let meta = EngineMetaLayer::new();
-        // 消费形态钉:装配点解析一次,调用点只问能力,不见版本串比较。
+        // Consumption shape pinned: resolve once at the assembly point, call sites only ask capabilities, no version-string comparisons.
         let profile = CapabilityProfile::resolve(&meta, Some("2.5.10"));
         let can_vectors = profile.is_supported("math-module-vectors");
         let can_etc = profile.is_supported("entitycall-type-python-constants");
@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn namespaced_keys_do_not_leak_into_rename_scan() {
-        // 能力键名空间化:语料符号名(Avatar)不被能力事实误判内建。
+        // Capability key namespacing: the corpus symbol name (Avatar) is not misjudged as builtin by capability facts.
         let meta = EngineMetaLayer::new();
         let c = crate::semantics::rename_policy::classify_symbol_owner(
             &meta,
@@ -270,7 +270,7 @@ mod tests {
             c.owner,
             crate::semantics::rename_policy::SymbolOwner::UserCode
         );
-        // 能力键本身按 meta 契约命中(内建事实)——一致口径。
+        // The capability key itself hits per the meta contract (a builtin fact) — consistent criteria.
         let k = crate::semantics::rename_policy::classify_symbol_owner(
             &meta,
             "/proj/scripts/Avatar.py",
@@ -287,9 +287,9 @@ mod tests {
 
     #[test]
     fn double_registered_key_absent_form_wins_deterministically() {
-        // cap/<id> 与 cap/no/<id> 并存(fork 覆盖 seed):entries 键序
-        // BTreeMap 中 "cap/math-module-vectors" < "cap/no/…",后写胜 = 缺席
-        // 覆盖在。确定性钉。
+        // cap/<id> and cap/no/<id> coexisting (fork overrides seed): in entries' BTreeMap key order
+        // "cap/math-module-vectors" < "cap/no/...", the later write wins = the absence
+        // override is in effect. A determinism pin.
         let mut meta = EngineMetaLayer::new();
         meta.add_override(OverrideSet {
             versions: vec!["3.7.3".into()],

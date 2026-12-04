@@ -1,24 +1,24 @@
-//! KODE-FULL-004:有截止时间、可收割、限输出字节的子进程执行器。
+//! KODE-FULL-004: a deadline-bounded, reapable subprocess executor with output byte caps.
 //!
-//! ruff 探测/check/format 旧实现用阻塞 `output()`/`wait_with_output`,无
-//! 超时无取消:外部进程挂起 = worker 执行位被无限占死(客户端 cancel 只置
-//! 令牌,子进程不响应),shutdown 也跟着等 join。本模块统一执行面:
-//! - stdin 写入与 stdout/stderr 排空各占一线程(管道互等死锁面不存在);
-//! - 墙钟 deadline 到点 kill+wait 收尸,无遗留进程,如实报 Deadline;
-//! - 输出字节封顶(防失控进程吐爆内存),超顶继续排空但结果作废;
-//! - stdin 走 `null`(与 `Command::output` 同口径:子进程读 stdin 立即 EOF)。
+//! The old ruff probe/check/format implementations used blocking `output()`/`wait_with_output`, with no
+//! timeout and no cancellation: a hung external process = the worker's execution slot held forever (client
+//! cancel only sets a token; the subprocess does not respond), and shutdown waited on join too. This module unifies the execution face:
+//! - stdin writing and stdout/stderr draining each get their own thread (no pipe-mutual-wait deadlock face);
+//! - the wall-clock deadline kills+waits to reap on expiry; no leftover processes, Deadline reported honestly;
+//! - output bytes capped (a runaway process cannot spew memory past the cap); past the cap draining continues but the result is voided;
+//! - stdin goes to `null` (same criteria as `Command::output`: the subprocess reading stdin hits EOF immediately).
 //!
-//! 回收范围说明:kill 直击直接子进程;ruff 自身不再 fork 孙进程,若未来
-//! shell 包装层引入孙进程,需 unix 进程组 kill(此处不预设)。
+//! Reaping scope note: kill hits the direct child; ruff itself no longer forks grandchildren; if a future
+//! shell wrapper introduces grandchildren, a unix process-group kill would be needed (not presumed here).
 
 use std::io::Read;
 use std::process::{Command, Stdio};
 
-/// 单流输出字节上限(64 MiB:ruff check 2000 文件的 JSON 输出远低于此;
-/// 失控吐字节的进程在此被截停,如实报 OutputTooLarge)。
+/// The per-stream output byte cap (64 MiB: ruff check's JSON output for 2000 files is far below it;
+/// a byte-spewing runaway is stopped here, OutputTooLarge reported honestly).
 pub(crate) const MAX_OUTPUT_BYTES: usize = 64 * 1024 * 1024;
 
-/// 有界执行的结果:退出状态 + 封顶后的两路输出。
+/// The result of a bounded run: the exit status + the capped two streams.
 #[derive(Debug)]
 pub(crate) struct BoundedOutput {
     pub status: std::process::ExitStatus,
@@ -26,9 +26,9 @@ pub(crate) struct BoundedOutput {
     pub stderr: Vec<u8>,
 }
 
-/// 有界执行失败面。Deadline=到点 kill+wait 后仍如实报超时;Spawn=起进程
-/// 失败(保留原始 io::Error,调用方按暂态族退避);OutputTooLarge=stdout
-/// 超上限(防吞内存,不静默截断)。
+/// The bounded-run failure face. Deadline = killed+waited on expiry, the timeout still reported honestly; Spawn = the process
+/// failed to start (the original io::Error kept, callers back off per the transient family); OutputTooLarge = stdout
+/// past the cap (memory protection, never silently truncated).
 #[derive(Debug)]
 pub(crate) enum BoundedError {
     Deadline,
@@ -36,9 +36,9 @@ pub(crate) enum BoundedError {
     OutputTooLarge,
 }
 
-/// 有界运行子进程:并发写 stdin(如有)/排空 stdout/stderr,主循环
-/// `try_wait` 轮询,到点 kill+wait。任何返回路径(含 Deadline)三个线程
-/// 都会被 join(kill/退出后管道破裂,线程必能返回),绝无线程/进程泄漏。
+/// Runs the subprocess bounded: concurrent stdin writing (if any)/stdout/stderr draining, the main loop
+/// polls `try_wait`, killing+waiting on expiry. Every return path (Deadline included) joins all three
+/// threads (after kill/exit the pipes break, so the threads can always return); no thread/process leaks ever.
 pub(crate) fn run_bounded(
     command: &mut Command,
     stdin_data: Option<Vec<u8>>,
@@ -58,10 +58,10 @@ pub(crate) fn run_bounded(
     let writer = std::thread::spawn(move || {
         use std::io::Write;
         if let (Some(mut pipe), Some(data)) = (stdin_handle, stdin_data.as_deref()) {
-            // Broken pipe(子进程提前退出)= 非失败,与既有口径一致。
+            // Broken pipe (the subprocess exited early) = not a failure, consistent with the existing criteria.
             let _ = pipe.write_all(data);
         }
-    }); // 闭包结束 drop 管道 → 子进程读到 EOF
+    }); // The closure's end drops the pipe -> the subprocess reads EOF
 
     let out_pipe = child.stdout.take();
     let err_pipe = child.stderr.take();
@@ -75,12 +75,12 @@ pub(crate) fn run_bounded(
             Ok(None) => {
                 if std::time::Instant::now() >= deadline_at {
                     let _ = child.kill();
-                    let _ = child.wait(); // 收尸:无遗留进程
+                    let _ = child.wait(); // Reaping: no leftover processes
                     break None;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
-            // try_wait 罕见失败:kill+wait 后按 Deadline 面如实降级。
+            // A rare try_wait failure: after kill+wait it degrades honestly to the Deadline face.
             Err(_) => {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -90,7 +90,7 @@ pub(crate) fn run_bounded(
     };
 
     let _ = writer.join();
-    // stderr 溢出只丢诊断字节(空串顶上);stdout 溢出才是结果作废。
+    // stderr overflow only loses diagnostic bytes (an empty string fills in); stdout overflow is what voids the result.
     let stderr = err_reader.join().ok().flatten().unwrap_or_default();
     let Some(status) = status else {
         return Err(BoundedError::Deadline);
@@ -106,12 +106,12 @@ pub(crate) fn run_bounded(
     }
 }
 
-/// 暂态 fork 失败族(EAGAIN/ENOMEM/ENFILE/EMFILE/ETXTBSY)判定——满载 CI
-/// 下 spawn 瞬败是暂态而非「未安装」(2026-11-08..16 三次 nightly 实测钉死;
-/// raw_os_error 数值判定因 std ErrorKind 无稳定映射,仅 unix)。ETXTBSY(26)
-/// 同族:exec 目标仍被某写句柄持有(本机并行测试下 fake 脚本落盘后 exec
-/// 实测捕获 os error 26,写入方早已 close 仍偶发,2026-11-20;生产侧 ruff
-/// 升级替换中的二进制同样可撞)——持有方必然关闭,退避重试即愈。
+/// The transient fork-failure family (EAGAIN/ENOMEM/ENFILE/EMFILE/ETXTBSY) verdict — under a saturated CI
+/// a momentary spawn failure is transient, not "not installed" (pinned by three nightly runs 2026-11-08..16;
+/// raw_os_error numeric verdicts only, since std ErrorKind has no stable mapping; unix only). ETXTBSY (26)
+/// is the same family: the exec target is still held by some write handle (locally, under parallel tests, exec
+/// was measured catching os error 26 after the fake script landed, the writer long closed; 2026-11-20; on the
+/// production side a ruff upgrade's replaced binary can collide the same way) — the holder will certainly close; back-off retry heals.
 pub(crate) fn is_transient_spawn(error: &std::io::Error) -> bool {
     matches!(
         error.kind(),
@@ -119,11 +119,11 @@ pub(crate) fn is_transient_spawn(error: &std::io::Error) -> bool {
     ) || (cfg!(unix) && matches!(error.raw_os_error(), Some(11 | 12 | 23 | 24 | 26)))
 }
 
-/// 暂态 spawn 四拍退避表(20/60/150/400ms,与原 ruff 面实测口径一致)。
+/// The transient spawn four-beat back-off table (20/60/150/400ms, matching the original ruff face's measured criteria).
 pub(crate) const SPAWN_BACKOFF_MS: [u64; 4] = [20, 60, 150, 400];
 
-/// 排空一路管道并封顶:超顶后继续读到 EOF(防子进程卡在管道上等读)但
-/// 返回 None(结果作废);读误差返回已收字节(交由退出码/解析面裁决)。
+/// Drains one pipe with a cap: past the cap it keeps reading to EOF (so the subprocess never blocks waiting on a reader)
+/// but returns None (the result is voided); a read error returns the bytes collected so far (the exit code/parse face adjudicates).
 fn read_capped<R: Read>(mut pipe: Option<R>) -> Option<Vec<u8>> {
     let mut buf = Vec::new();
     let Some(pipe) = pipe.as_mut() else {
@@ -161,10 +161,10 @@ mod tests {
         dir
     }
 
-    /// 暂态族 roster:fork 资源族四类 + ETXTBSY(26,写句柄残留)同收;
-    /// 权限/不存在类(13/2)是永久失败,必须进如实 Err 不退避。
-    /// errno 语义按 unix 布局(EAGAIN=11 等);Windows 的 raw OS error
-    /// 编号完全不同(11=ERROR_NO_MORE_FILES),此断言只在 unix 成立。
+    /// The transient family roster: the four fork-resource classes + ETXTBSY (26, a lingering write handle) collected together;
+    /// permission/not-found classes (13/2) are permanent failures and must go to an honest Err without back-off.
+    /// errno semantics follow the unix layout (EAGAIN=11 etc.); Windows raw OS error
+    /// numbers are entirely different (11=ERROR_NO_MORE_FILES); this assertion holds on unix only.
     #[test]
     #[cfg(unix)]
     fn transient_spawn_family_roster() {
@@ -184,7 +184,7 @@ mod tests {
         )));
     }
 
-    /// 正常完成:stdout 收全,stdin 写入生效(cat 回显;unix 面)。
+    /// Normal completion: stdout collected fully, stdin write took effect (cat echoes back; the unix face).
     #[test]
     #[cfg(unix)]
     fn completes_and_returns_outputs() {
@@ -199,7 +199,7 @@ mod tests {
         assert_eq!(result.stdout, b"hello");
     }
 
-    /// 挂起子进程:到点 kill+wait,如实 Deadline,墙钟有界,无遗留。
+    /// A hung subprocess: killed+waited on expiry, honest Deadline, wall-clock bounded, no leftovers.
     #[test]
     fn hanging_process_is_killed_at_deadline() {
         let dir = temp_dir("hang");
@@ -240,7 +240,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// stdin 挂起面(读也不读、写也不写):写线程随 kill 解锁,不泄漏线程。
+    /// The stdin hang face (neither reads nor writes): the writer thread unlocks with the kill, no thread leaks.
     #[test]
     fn hanging_process_with_large_stdin_still_bounded() {
         let dir = temp_dir("hang-stdin");
@@ -270,8 +270,8 @@ mod tests {
             assert!(out.status.success());
             exe
         };
-        // 8 MiB stdin:远超管道容量,写线程必然阻塞在 write;kill 后管道
-        // 破裂解除阻塞,join 返回——整个调用仍墙钟有界。
+        // 8 MiB stdin: far beyond pipe capacity, the writer thread must block in write; after the kill the pipe
+        // breakage unblocks it and join returns — the whole call stays wall-clock bounded.
         let payload = vec![b'x'; 8 * 1024 * 1024];
         let mut command = Command::new(&script);
         let result = run_bounded(

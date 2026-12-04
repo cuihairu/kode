@@ -1,25 +1,25 @@
-// QA-001a(2026-11-21):实体脚本基类合法性 + 类名一致性检查面(实体脚本基类面)。
-// 引擎两条硬闸(判例源 docs/knowledge/entity-script-base-class.md,引擎头
+// QA-001a (2026-11-21): entity script base-class legality + class name consistency check face (the entity-script base-class face).
+// Two hard engine gates (precedent source docs/knowledge/entity-script-base-class.md, engine side
 // 55a66552):
-//   - 类名闸:实体模块 `{entityName}.py` 必须暴露与模块名同名的类
+//   - Class-name gate: the entity module `{entityName}.py` must expose a class whose name matches the module
 //     (EntityDef::initialize → PyObject_GetAttrString(pyModule, moduleName);
-//     取不到 → "Could not find EntityClass[{}]" → 装载失败);
-//   - 基类闸:实体类经 PyObject_IsSubclass 对组件名册任一基类为真即通过
+//     (lookup miss -> "Could not find EntityClass[{}]" -> load failure);
+//   - Base-class gate: the entity class passes if PyObject_IsSubclass is true against any base class in the component roster
 //     (registerScript(Entity/Proxy/EntityComponent::getScriptType()));
-//     无任何基类 → 对名册全假 → "not derived from KBEngine.[...]" → 失败。
+//     (no base class at all -> false against the whole roster -> "not derived from KBEngine.[...]" -> failure).
 //
-// 本面如实覆盖可证子集,绝不冒充全判:
-//   - 类名闸:模块命名空间「绑定该名」才放行(定义类/模块级实例赋值/
-//     import 绑定均可——GetAttrString 取到即过),三者皆无才报。别名/
-//     import 形态绝不误报;
-//   - 基类闸:仅对**可证非法**形态报——实体类**无任何直接基类**且当前组件
-//     名册非空(cellapp/baseapp;任何非空名册对无基类全假)。有基类(含
-//     未解析内建基类别名)不报(无法证明非法——基类可能经 MRO 解析到
-//     KBEngine 内建);client 名册未取证 → 基类闸不跑(不猜);面未知/歧义
-//     → 类名闸照跑(引擎每个进程装载实体都查类名),基类闸不跑。
+// This face honestly covers the provable subset and never impersonates the full verdict:
+//   - Class-name gate: passes only when the module namespace "binds that name" (a defined class / a module-level instance assignment /
+//     an import binding all count — any GetAttrString hit passes); only when none of the three exist does it report. Aliased /
+//     import shapes never false-positive;
+//   - Base-class gate: reports only **provably illegal** shapes — the entity class has **no direct base class at all** and the current component
+//     roster is non-empty (cellapp/baseapp; any non-empty roster is all-false against a base-less class). With a base class (including
+//     unresolved builtin base-class aliases) it stays silent (illegality unprovable — the base may resolve through the MRO to
+//     a KBEngine builtin); the client roster has no evidence gathered -> the base-class gate does not run (never guessed); face unknown/ambiguous
+//     -> the class-name gate still runs (every engine process checks the class name when loading entities), the base-class gate does not.
 //
-// 纯逻辑层,不 import vscode;面数据由调用方注入(与 roleMisuse 同源:目录域
-// 优先 + def 归属唯一面)。Rust 面本族未收编(TS 同步路径,收编归后续批)。
+// Pure logic layer, no vscode import; face data is injected by the caller (same source as roleMisuse: directory domain
+// first + def attribution as the only face). The Rust face for this family is not absorbed yet (TS sync path; absorption belongs to a later batch).
 
 import { parsePythonFile } from './pythonParser';
 import { l10nText } from '../nlsRuntime';
@@ -29,11 +29,12 @@ export const ENTITY_SCRIPT_BASE_CLASS_DIAGNOSTIC_CODE = 'kbengine.entityScriptBa
 export const ENTITY_SCRIPT_BASE_CLASS_DIAGNOSTICS_ENABLED_DEFAULT = true;
 
 /**
- * 组件名册(引擎 registerScript 取证,判例 source entity-script-base-class.md):
- * cellapp=Entity+EntityComponent(cellapp.cpp)、baseapp=Entity+Proxy+EntityComponent
- * (baseapp.cpp);client 的 registerScript 机制与 server 同(c客户端装载实体类
- * 也过 IsSubclass),但清单内容未取证 → null=基类闸不断言;dbmgr 不在此面表
- * (getEntityComponentFacesForPythonFile 只回 baseapp/cellapp/client)。
+ * Component roster (engine registerScript evidence, precedent source entity-script-base-class.md):
+ * cellapp=Entity+EntityComponent (cellapp.cpp), baseapp=Entity+Proxy+EntityComponent
+ * (baseapp.cpp); the client's registerScript mechanism matches the server's (the client side also
+ * runs IsSubclass when loading entity classes), but its roster contents have no evidence gathered
+ * -> null = the base-class gate makes no assertion; dbmgr is not in this face's table
+ * (getEntityComponentFacesForPythonFile returns only baseapp/cellapp/client).
  */
 export const SCRIPT_BASE_ROSTER: Record<EntityComponentFace, readonly string[] | null> = {
   cellapp: ['KBEngine.Entity', 'KBEngine.EntityComponent'],
@@ -41,26 +42,26 @@ export const SCRIPT_BASE_ROSTER: Record<EntityComponentFace, readonly string[] |
   client: null
 };
 
-/** 一处基类面发现(诊断面所需最小信息) */
+/** One base-class-face finding (the minimum info the diagnostic face needs) */
 export interface EntityScriptBaseClassFinding {
-  /** 行(0 起) */
+  /** Line (0-based) */
   line: number;
-  /** 起始列(0 起) */
+  /** Start column (0-based) */
   character: number;
-  /** 高亮长度 */
+  /** Highlight length */
   length: number;
   kind: 'class-name-gate' | 'base-class-gate';
   entityName: string;
-  /** 类名闸:模块内定义的类名清单(空 = 无类) */
+  /** Class-name gate: class names defined inside the module (empty = no classes) */
   definedClasses: readonly string[];
-  /** 基类闸:组件名册(cellapp/baseapp) */
+  /** Base-class gate: the component roster (cellapp/baseapp) */
   roster: readonly string[] | null;
   face: EntityComponentFace | null;
   message: string;
 }
 
 /**
- * 类名闸消息:模块名/模块内类清单取证,不猜。
+ * Class-name gate message: evidence from the module name and the module's class list, never guessed.
  */
 export function renderEntityClassNameGateMessage(
   fileName: string,
@@ -78,7 +79,7 @@ export function renderEntityClassNameGateMessage(
 }
 
 /**
- * 基类闸消息:无基类 + 非空名册取证,如实报引擎拒载口径。
+ * Base-class gate message: no base class + non-empty roster evidence, reporting the engine's rejection criteria honestly.
  */
 export function renderEntityBaseClassGateMessage(
   entityName: string,
@@ -92,9 +93,9 @@ export function renderEntityBaseClassGateMessage(
 }
 
 /**
- * 基类面判定(纯函数):类名闸 + 基类闸。face=null(面未知/歧义)→ 只跑
- * 类名闸;face='client'(名册未取证)→ 类名闸照跑,基类闸不跑。调用方须先
- * 确认该文件是实体模块文件(`{entityName}.py`,basename==entityName)才调用。
+ * Base-class-face verdict (pure function): class-name gate + base-class gate. face=null (face unknown/ambiguous) -> run
+ * only the class-name gate; face='client' (roster unevidenced) -> the class-name gate still runs, the base-class gate does not.
+ * The caller must first confirm the file is an entity module file (`{entityName}.py`, basename==entityName) before calling.
  */
 export function findEntityScriptBaseClassFindings(
   text: string,
@@ -105,8 +106,8 @@ export function findEntityScriptBaseClassFindings(
   const parsed = parsePythonFile(text, `/w/scripts/${fileName}`);
   const definedClasses = parsed.classes.map(cls => cls.name);
   const entityClass = parsed.classes.find(cls => cls.name === entityName);
-  // 模块命名空间是否绑定实体名(定义类/模块级实例赋值/import 绑定任一
-  // 即 GetAttrString 取得到,引擎放行——绝不误报别名/import 形态)。
+  // Whether the module namespace binds the entity name (a defined class / module-level instance assignment / import binding, any of
+  // which GetAttrString can fetch, and the engine admits — alias/import shapes never false-positive).
   const nameBound =
     entityClass !== undefined ||
     parsed.imports?.has(entityName) === true ||
@@ -114,7 +115,7 @@ export function findEntityScriptBaseClassFindings(
 
   const findings: EntityScriptBaseClassFinding[] = [];
   if (!nameBound) {
-    // 类名闸:高亮首个类定义行(改名处);无类 → 0,0。
+    // Class-name gate: highlight the first class-definition line (the rename site); no classes -> 0,0.
     const line = parsed.classes.length ? parsed.classes[0].startLine : 0;
     findings.push({
       line,
@@ -127,10 +128,10 @@ export function findEntityScriptBaseClassFindings(
       face,
       message: renderEntityClassNameGateMessage(fileName, entityName, definedClasses)
     });
-    // 引擎在类名闸先失败(装载失败),基类闸不可达,不再叠报。
+    // The engine fails at the class-name gate first (load failure), the base-class gate is unreachable, no stacking a second report.
     return findings;
   }
-  // 基类闸:无直接基类 + 名册非空(cellapp/baseapp)→ 对名册全假,可证非法。
+  // Base-class gate: no direct base class + non-empty roster (cellapp/baseapp) -> all-false against the roster, provably illegal.
   const roster = face ? SCRIPT_BASE_ROSTER[face] : null;
   if (roster !== null && roster.length > 0 && entityClass !== undefined &&
       entityClass.bases.length === 0) {
@@ -149,7 +150,7 @@ export function findEntityScriptBaseClassFindings(
   return findings;
 }
 
-/** 诊断项(纯数据;extension 侧转 vscode.Diagnostic,测试免 vscode 依赖) */
+/** Diagnostic items (pure data; the extension side converts to vscode.Diagnostic, tests skip the vscode dependency) */
 export interface EntityScriptBaseClassDiagnosticItem {
   range: {
     start: { line: number; character: number };
@@ -161,7 +162,7 @@ export interface EntityScriptBaseClassDiagnosticItem {
   code: string;
 }
 
-/** findings → 诊断项(纯数据;test 免 vscode) */
+/** findings -> diagnostic items (pure data; tests skip vscode) */
 export function entityScriptBaseClassFindingsToItems(
   findings: readonly EntityScriptBaseClassFinding[]
 ): EntityScriptBaseClassDiagnosticItem[] {

@@ -8,18 +8,21 @@ import { readSharedFileSnapshot } from '../sharedFileSnapshot';
 import { PYTHON_RECEIVER_BY_SECTION } from '../backend/pythonLanguageUtils';
 export class KBEngineRenameProvider implements vscode.RenameProvider {
   /**
-   * .def 属性/方法重命名(重构支持):符号解析与引用编辑计算在 defRenamer
-   * 纯模块,这里只做 vscode 值类型的装配。作用域与边界见 defRenamer 头注。
-   * IDE-NAV-010:一次重命名手势(输入框从打开到确认)内逐次计算记录输入版本
-   * 集合,目标文档版本漂移→拒绝;prepareRename 是手势起点,在此重置记录。
+   * .def property/method rename (refactoring support): symbol resolution and reference-edit
+   * computation live in the defRenamer pure module; this is only the vscode value-type
+   * assembly. Scope and boundaries: see the defRenamer header. IDE-NAV-010: within one
+   * rename gesture (from opening the input box to confirming) record the set of input
+   * versions consumed per computation; a target document version drift -> reject;
+   * prepareRename is the gesture's starting point, reset the record here.
    */
   private lastRenameGestureKey: string | null = null;
   private lastRenameInputs: RenameInputVersionRef[] = [];
   private lastTargetVersion: number | undefined;
 
   /**
-   * IDE-NAV-011:属性重命名要改写已解析的 python self 访问,需注入
-   * EntityMappingManager(owner 注册面判定归属);缺省 null 时只出 def 编辑。
+   * IDE-NAV-011: renaming a property must rewrite resolved python self accesses, which needs an
+   * injected EntityMappingManager (owner-registration-face ownership); when null, only def
+   * edits are produced.
    */
   constructor(private entityMappingManager: EntityMappingManager | null = null) {}
 
@@ -27,12 +30,12 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
     document: vscode.TextDocument,
     position: vscode.Position
   ): Promise<{ range: vscode.Range; placeholder: string } | null> {
-    // 新手势起点:清掉上一手势的输入版本记录(同步执行,先于任何 await)
+    // New gesture starting point: clear the previous gesture's input version record (synchronous, before any await)
     this.lastRenameGestureKey = null;
     this.lastRenameInputs = [];
     this.lastTargetVersion = undefined;
-    // RUST-141 批 2:def 符号候选面 rust 服务优先(核 def_rename 同构);
-    // 非 .def/未开档/非服务轨道/畸形 → null 回 TS 既有实现(不部分采用)。
+    // RUST-141 batch 2: the def symbol candidate face goes to the rust service first (same shape as core def_rename);
+    // non-.def/not open/non-service-track/malformed -> null and back to the TS implementation (no partial adoption).
     const rustFace = await servePrepareRenameFromRust(document, position);
     if (rustFace) {
       return {
@@ -62,16 +65,16 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
     newName: string,
     token?: vscode.CancellationToken
   ): Promise<vscode.WorkspaceEdit | null> {
-    // IDE-AUD-027:捕获起始版本——异步 python 查找在途时输入再变,发布前
-    // 复核拒绝,不返回旧区间(NAV-010 只比上一手势,挡不住单次手势内漂移)
+    // IDE-AUD-027: capture the starting version — if the input changes again while an async python lookup is in flight,
+    // re-verify before publishing and reject, never return a stale range (NAV-010 only compares against the last gesture; it cannot block drift within a single gesture)
     const startVersion = document.version;
     const symbol = resolveRenameSymbolAtOffset(document.getText(), document.offsetAt(position));
     if (!symbol) {
       return null;
     }
-    // RUST-141 批 2:def 面(同文件冲突预检+闭包占名预检+目标/后代编辑)rust
-    // 服务优先。冲突位不阻塞应答,抛错文案在此装配(文案串留 TS 边界);
-    // 非 .def/未开档/非服务轨道/应答畸形 → null 回 TS 既有实现(不部分采用)。
+    // RUST-141 batch 2: the def face (same-file conflict precheck + closure name-squatting precheck + target/descendant edits) goes to the rust
+    // service first. Conflict slots do not block the answer; the throw message is assembled here (message strings stay at the TS boundary);
+    // non-.def/not open/non-service-track/malformed answer -> null and back to the TS implementation (no partial adoption).
     const rustFace = await serveRenameFromRust(
       document,
       position,
@@ -79,14 +82,14 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
       () => token?.isCancellationRequested === true
     );
     if (rustFace) {
-      // IDE-NAV-008:同文件占名冲突先拒(文案与 TS 回退臂同串)
+      // IDE-NAV-008: same-file name-squatting conflicts are rejected first (the message is the same string as the TS fallback arm)
       if (rustFace.conflict) {
         throw new Error(
           `cannot rename to "${newName}": already declared in ${rustFace.conflict.surface} `
           + `at line ${rustFace.conflict.line} of ${path.basename(document.fileName)}`
         );
       }
-      // IDE-AUD-061:祖先/后代闭包占名冲突先拒(冲突位带文件)
+      // IDE-AUD-061: ancestor/descendant closure name-squatting conflicts are rejected first (conflict slots carry the file)
       if (rustFace.closureConflict) {
         throw new Error(
           `cannot rename to "${newName}": already declared in ${rustFace.closureConflict.surface} `
@@ -101,7 +104,7 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
         const uri = path.resolve(fileEdit.filePath) === path.resolve(document.fileName)
           ? document.uri
           : vscode.Uri.file(fileEdit.filePath);
-        // rust 应答位已是 (line,character),无需再按文本行表换算
+        // The rust answer slots are already (line,character); no re-conversion via the text line table is needed
         workspaceEdit.set(uri, fileEdit.edits.map(edit => new vscode.TextEdit(
           new vscode.Range(
             new vscode.Position(edit.start.line, edit.start.character),
@@ -112,8 +115,8 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
       }
       return this.applyPythonRewrite(document, symbol, newName, rustFace.fileEdits, startVersion, token, workspaceEdit);
     }
-    // IDE-NAV-008:目标名冲突先拒——同段方法/属性·组件占名时抛错说明冲突面
-    // 与行号(rename 输入框直接展示),不进入编辑计算
+    // IDE-NAV-008: target-name conflicts are rejected first — when a same-section method/property or component squats the name, throw explaining the conflict face
+    // and the line number (shown directly in the rename input box); never proceed into edit computation
     const conflict = findDefRenameConflict(document.getText(), symbol, newName);
     if (conflict) {
       throw new Error(
@@ -121,9 +124,9 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
         + `at line ${conflict.line} of ${path.basename(document.fileName)}`
       );
     }
-    // IDE-AUD-061(R3-F05):声明文件之外,祖先/后代闭包同声明面占名也拒——
-    // 只查声明文件会让"改 Hero.hp→vigor 撞继承者 Monster.vigor"静默通过,
-    // 改名后 analyzer 从 0 变 1。冲突位带文件,拒绝信息指出真实位置。
+    // IDE-AUD-061 (R3-F05): beyond the declaration file, same-name squatting on the declaration face by ancestor/descendant
+    // closures is also rejected — checking only the declaration file would let "renaming Hero.hp->vigor colliding with inheritor
+    // Monster.vigor" passes silently, and the analyzer count goes from 0 to 1 after the rename. Conflict slots carry the file; the rejection message points at the real position.
     const closureConflict = await findDefRenameConflictInClosure({
       targetFilePath: document.fileName,
       targetText: document.getText(),
@@ -142,7 +145,7 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
       targetText: document.getText(),
       symbol,
       newName,
-      // IDE-NAV-009:跨文件编辑按各文件当前文本(打开文档缓冲区优先)换算
+      // IDE-NAV-009: cross-file edits are converted against each file's current text (open document buffers first)
       readCrossFileContent: filePath => readSharedFileSnapshot(filePath)?.content ?? null
     });
     if (fileEdits.length === 0) {
@@ -153,7 +156,7 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
       const uri = path.resolve(fileEdit.filePath) === path.resolve(document.fileName)
         ? document.uri
         : vscode.Uri.file(fileEdit.filePath);
-      // 偏移区间相对 fileEdit.text(各文件自己的行表),不能借目标文档换算
+      // offset ranges are relative to fileEdit.text (each file's own line table); never borrow the target document's conversion
       workspaceEdit.set(uri, fileEdit.edits.map(edit => {
         const start = getLineCharacterAtOffset(fileEdit.text, edit.start);
         const end = getLineCharacterAtOffset(fileEdit.text, edit.end);
@@ -170,10 +173,11 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
   }
 
   /**
-   * RUST-141 批 2:发布尾(rust 臂与 TS 回退臂共用)——NAV-010 手势输入
-   * 记账 + python self 访问/receiver 调用改写(NAV-011/012)+ AUD-027 四道
-   * 复核守卫。def 编辑已由调用臂装进 workspaceEdit,本方法只追加 python
-   * 编辑;漂移守卫语义与拆分前逐行一致。
+   * RUST-141 batch 2: the publish tail (shared by the rust arm and the TS fallback arm) — NAV-010 gesture input
+   * accounting + python self-access/receiver-call rewriting (NAV-011/012) + AUD-027's four
+   * re-verification guards. The def edits were already loaded into the workspaceEdit by the calling
+   * arm; this method only appends the python edits; the drift-guard semantics are line-for-line
+   * identical to before the split.
    */
   private async applyPythonRewrite(
     document: vscode.TextDocument,
@@ -184,8 +188,8 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
     token: vscode.CancellationToken | undefined,
     workspaceEdit: vscode.WorkspaceEdit
   ): Promise<vscode.WorkspaceEdit | null> {
-    // IDE-NAV-010:同手势内输入漂移——目标文档版本变→拒绝(符号可能已不在
-    // 原位,套旧范围会错改);跨文件缓冲区漂移→已按当前文本重算,照常返回
+    // IDE-NAV-010: input drift within the same gesture — the target document version changed -> reject (the symbol may no longer be
+    // in place; applying the old range would mis-edit); cross-file buffer drift -> already recomputed against current text, returned as usual
     const gestureKey = `${document.fileName}:${symbol.name}:${symbol.wordStart}`;
     const inputs = this.collectRenameInputs(document, fileEdits);
     if (this.lastRenameGestureKey === gestureKey && renameInputsDrifted(this.lastRenameInputs, inputs)) {
@@ -196,16 +200,16 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
           'cannot apply rename: target document was modified; rename again to recompute'
         );
       }
-      // 跨文件漂移:重算已完成,更新输入记录
+      // Cross-file drift: recomputation is done, update the input record
     }
     this.lastRenameGestureKey = gestureKey;
     this.lastRenameInputs = inputs;
     this.lastTargetVersion = document.version;
-    // IDE-NAV-011/012:重命名改写已解析的 python 引用——归属由 owner 注册面
-    // 决定,无关实体同名(歧义)不在结果里,不猜测;行列已按快照当前文本
-    // (打开文档缓冲区优先)计算,每次调用重查,不套旧范围。属性面=NAV-002
-    // self 访问;方法面=NAV-003 receiver 调用,调用端 receiver 段与声明段
-    // 一致才收(PYTHON_RECEIVER_BY_SECTION),跨段同名不串改。
+    // IDE-NAV-011/012: the rename rewrites resolved python references — ownership is decided by the owner
+    // registration face; same-named entities with ambiguity are not in the result, never guessed; rows/columns are computed
+    // against the snapshot's current text (open document buffers first), re-queried per call, never reusing old ranges.
+    // The property face = NAV-002 self accesses; the method face = NAV-003 receiver calls — a caller's receiver section
+    // must match the declaration section to be collected (PYTHON_RECEIVER_BY_SECTION); same-named cross-section calls are never cross-edited.
     if (this.entityMappingManager) {
       const accesses = symbol.kind === 'property'
         ? await this.entityMappingManager.getIncomingPythonPropertyAccesses(
@@ -219,26 +223,26 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
             PYTHON_RECEIVER_BY_SECTION[symbol.section]
           )
           : [];
-      // IDE-AUD-027 复核(异步查找结束后,不只比上一手势):
-      // ① 手势取消 → 不发布晚到编辑(编辑器已放弃本次重命名)
+      // IDE-AUD-027 re-verification (after the async lookup ends, not just against the last gesture):
+      // (1) gesture cancelled -> do not publish the late edits (the editor already abandoned this rename)
       if (token?.isCancellationRequested) {
         return null;
       }
-      // ② 目标文档在异步查找期间被编辑 → 拒绝(旧区间按旧文本算,套到
-      //    新版本会错改;NAV-010 的版本检查在 await 之前,挡不住此面)
+      // (2) the target document was edited during the async lookup -> reject (the old range was computed on old text;
+      //    applying it to the new version would mis-edit; NAV-010's version check runs before the await and cannot block this face)
       if (document.version !== startVersion) {
         throw new Error(
           'cannot apply rename: target document was modified; rename again to recompute'
         );
       }
-      // ③ 依赖 def(跨文件编辑)在异步期间变化 → 拒绝(不套旧行)
+      // (3) a dependent def (cross-file edit) changed during the async window -> reject (never apply stale lines)
       const postInputs = this.collectRenameInputs(document, fileEdits);
       if (renameInputsDrifted(inputs.slice(1), postInputs.slice(1))) {
         throw new Error(
           'cannot apply rename: referenced files changed; rename again to recompute'
         );
       }
-      // ④ python 源文件在异步期间变化 → 访问位置失效,拒绝(不发布旧区间)
+      // (4) a python source file changed during the async window -> access positions are stale, reject (never publish old ranges)
       if (this.pythonAccessesDrifted(accesses, symbol.name)) {
         throw new Error(
           'cannot apply rename: python files changed; rename again to recompute'
@@ -264,22 +268,22 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
   }
 
   /**
-   * IDE-AUD-027:python 访问位置复核——异步查找后重读共享快照,访问位置
-   * 不再指向 self.<name>(行漂移/内容改)即输入在途已变,拒绝不发布旧区间;
-   * 内容未变(无关处编辑)位置仍有效,照常返回(编辑范围本就正确)。
-   */
+ * IDE-AUD-027: python access-position re-verification — after the async lookup the shared snapshot is re-read; when an
+ * access position no longer points at self.<name> (line drift or content change) the input changed in flight — reject,
+ * never publish the old range; when the content is unchanged (unrelated edit) positions remain valid, return as usual.
+ */
   private pythonAccessesDrifted(
     accesses: ReadonlyArray<{ filePath: string; line: number; character: number }>,
     name: string
   ): boolean {
     for (const access of accesses) {
       const snapshot = readSharedFileSnapshot(access.filePath);
-      // 文件消失:输入面变了,不能安全改写
+      // The file disappeared: the input face changed, no safe rewrite
       if (!snapshot) {
         return true;
       }
       const line = snapshot.content.split('\n')[access.line - 1];
-      // 行漂移(插入/删除)或内容改:该位置不再持有 self.<name>
+      // Line drift (insertion/deletion) or content change: the position no longer holds self.<name>
       if (!line || line.slice(access.character, access.character + name.length) !== name) {
         return true;
       }
@@ -288,8 +292,9 @@ export class KBEngineRenameProvider implements vscode.RenameProvider {
   }
 
   /**
-   * IDE-NAV-010:本次计算消费的输入版本引用——目标文档(首条)为文档版本,
-   * 各跨文件编辑文件为快照 {source,version}(document=编辑序号,disk=mtimeMs)。
+   * IDE-NAV-010: references to the input versions consumed by this computation — the target document
+   * (first entry) as a document version, and each cross-file edit's file as a snapshot {source,version}
+   * (document = edit sequence number, disk = mtimeMs).
    */
   private collectRenameInputs(
     document: vscode.TextDocument,

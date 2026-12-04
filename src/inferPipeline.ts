@@ -1,10 +1,11 @@
 /**
- * KODE-CFG-017 装配层：pyrefly 推断管道的 vscode 接线。
- * - 隔离面（managedDirExclusions）：search.exclude / files.watcherExclude /
- *   gitignore，VCS 感知、只管理自己那一段、.gitignore 绝不创建；
- * - 推断层：Pyrefly 读取原始 scripts，产物写入托管目录的 stubs/generated/。
+ * The KODE-CFG-017 assembly layer: the vscode wiring of the pyrefly inference pipeline.
+ * - The isolation face (managedDirExclusions): search.exclude / files.watcherExclude /
+ *   gitignore; VCS-aware, manages only its own segment, never creates .gitignore;
+ * - The inference face: Pyrefly reads the original scripts, artifacts go to the managed
+ *   directory's stubs/generated/.
  *
- * 项目桩的输出目录必须位于工作区托管目录中。
+ * Project stubs' output directory must live inside the workspace's managed directory.
  */
 
 import * as fs from 'fs';
@@ -37,12 +38,12 @@ import { PythonStubStateCodeLensProvider } from './pythonStubStateLens';
 import { l10nText } from './nlsRuntime';
 
 // ---------------------------------------------------------------------------
-// 调用记录通道(2026-11-27 用户令「调用 pyrefly 要能看到调用记录」):每次
-// 推断运行的关键决策与批次结果都入账 OUTPUT——开/关、二进制定位、指纹跳过、
-// 每批 stubgen 的文件数/输出目录/退出码/耗时、非零退出时的 stderr 尾随。
-// 此前失败只进 console.warn(宿主控制台,用户不可见),激活/观察器路径全程
-// 静默 → 用户侧零调用记录。懒建单例(真实宿主同名通道合一);测试面经
-// resetInferLogForTests 复位。
+// The call-record channel (2026-11-27 user order, "pyrefly calls must show a call record"): every
+// inference run's key decisions and batch results enter the OUTPUT account — on/off, binary location, fingerprint skip,
+// per-batch stubgen file counts/output dir/exit code/duration, and the stderr tail on non-zero exits.
+// Previously failures only went to console.warn (the host console, invisible to the user) and the activation/observer paths were
+// silent throughout -> zero call records on the user side. Lazily created singleton (merged into the same-named channel of the real host); the
+// test face resets via resetInferLogForTests.
 // ---------------------------------------------------------------------------
 
 let inferLogChannel: vscode.OutputChannel | null = null;
@@ -63,7 +64,7 @@ function logInferLine(line: string): void {
   try {
     inferLog().appendLine(line);
   } catch {
-    // 受限宿主无 OUTPUT 面:记录缺失不拖垮推断本身
+    // Restricted hosts have no OUTPUT face: missing records never drag down inference itself
   }
 }
 
@@ -120,7 +121,7 @@ async function copyDownloadUrlToClipboard(): Promise<void> {
   }
 }
 
-/** 测试面:清懒建单例(配合 windowState.reset,避免跨用例拿到旧通道对象) */
+/** Test face: clear the lazy singleton (with windowState.reset, so test cases never pick up a stale channel object) */
 export function resetInferLogForTests(): void {
   inferLogChannel = null;
   pyreflyStderrNoticeShown = false;
@@ -128,7 +129,7 @@ export function resetInferLogForTests(): void {
 }
 
 // ---------------------------------------------------------------------------
-// 设置键（package.json contributes.configuration 同步）
+// Settings keys (synced with package.json contributes.configuration)
 // ---------------------------------------------------------------------------
 
 export const INFER_ENABLED_KEY = 'infer.enabled';
@@ -140,21 +141,22 @@ export const INFER_SOURCE_WRITE_KEY = 'infer.sourceWrite';
 export const INFER_EXCLUSIONS_SYNC_KEY = 'infer.exclusionsSync';
 export const INFER_EXCLUSIONS_SYNC_DEFAULT = true;
 
-/** workspaceState 键：上次写入的 search.exclude 管理段（每工作区一键） */
+/** workspaceState key: the search.exclude managed segment written last (one key per workspace) */
 function searchExcludeManagedKey(workspaceRoot: string): string {
   return `infer.searchExclude.managed:${workspaceRoot}`;
 }
 
-/** workspaceState 键：上次写入的 files.watcherExclude 管理段（每工作区一键） */
+/** workspaceState key: the files.watcherExclude managed segment written last (one key per workspace) */
 function watcherExcludeManagedKey(workspaceRoot: string): string {
   return `infer.watcherExclude.managed:${workspaceRoot}`;
 }
 
-/** workspaceState 键：.gitignore 条目写一次记忆（每 仓根×托管目录名 一键）。
- * A 案（2026-11-11 用户令「万一用户想保存呢」）：kode 至多补写一次——记忆
- * 在场后条目再缺失 = 用户故意删除（想把 .kbengine 入库）= 尊重，激活期永不
- * 补回；误提交含密码 debug.json 的风险由 KBE-CFG-004 诊断继续兜底。键带
- * managedDir：用户改托管目录名后新名另起一键，新名仍可补写一次。 */
+/** workspaceState key: the write-once memory for .gitignore entries (one key per repo root x managed dir name).
+ * Option A (2026-11-11 user order, "what if the user wants to keep it"): kode appends at most once — once the
+ * memory exists, a missing entry = the user deliberately deleted it (wanting .kbengine committed) = respect it;
+ * never restore during activation. The risk of committing a password-bearing debug.json stays backstopped by
+ * the KBE-CFG-004 diagnostic. The key carries the managed dir: after the user renames the managed directory,
+ * the new name starts its own key and may be appended once more. */
 function gitignoreWriteOnceKey(repoRoot: string, managedDir: string): string {
   return `infer.gitignore.writeOnce:${repoRoot}:${managedDir}`;
 }
@@ -226,7 +228,7 @@ function walkUpFor(startDir: string, name: string): string | null {
   }
 }
 
-/** 装配层默认注入：真 fs + 真 spawn */
+/** Assembly-layer default injection: real fs + real spawn */
 export const fileSystemInferDeps: InferPipelineDeps = {
   listInferenceFiles: scanInferenceTree,
   exists: (p) => fs.existsSync(p),
@@ -280,29 +282,30 @@ function exclusionsSyncEnabled(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// 隔离面执行器
+// The isolation face executor
 // ---------------------------------------------------------------------------
 
 export interface ExclusionsApplyResult {
-  /** 已写 search.exclude 的工作区名 */
+  /** Workspace names whose search.exclude was written */
   searchWritten: string[];
-  /** 已写 files.watcherExclude 的工作区名 */
+  /** Workspace names whose files.watcherExclude was written */
   watcherWritten: string[];
-  /** gitignore 追加过的仓根（相对或绝对） */
+  /** Repo roots (relative or absolute) appended to gitignore */
   gitignoreWritten: string[];
-  /** gitignore 因文件不存在而跳过（绝不创建） */
+  /** gitignore skipped because the file does not exist (never created) */
   gitignoreSkippedMissing: string[];
-  /** RUST-166:弹过「加入 .gitignore」建议的仓根（未写盘，等用户表态） */
+  /** RUST-166: repo roots where the "add to .gitignore" suggestion was shown (not written, awaiting the user's verdict) */
   gitignoreSuggested: string[];
 }
 
 /**
- * 同步 `.kbengine` 隔离：search.exclude + files.watcherExclude（只管理自己
- * 那一段）+ gitignore（git 仓 + 已存在才**建议**追加，绝不创建；RUST-166
- * 用户令「建议而非擅自编辑」——激活期弹询问，用户点击「加入」才写；拒答/
- * 关闭同样记**写一次记忆**「已定局」，此后缺失 = 用户表态过 = 尊重不再弹，
- * 命令面板手动跑（`kbengine.managedDir.syncExclusions`，userRequested）是
- * 显式请求=已表态，直接补写并播报）。
+ * Synchronizes `.kbengine` isolation: search.exclude + files.watcherExclude (managing only its
+ * own segment) + gitignore (git repos only, and only **suggest** appending when the file exists,
+ * never create; RUST-166 user order "suggest, do not edit on your own" — during activation, ask;
+ * write only when the user clicks "Add"; a refusal/dismissal also records the **write-once memory**
+ * as "decided", after which a missing entry = the user has spoken = respect it and never ask again;
+ * running the command palette manually (`kbengine.managedDir.syncExclusions`, userRequested) is an
+ * explicit request = the user has spoken: write directly and announce).
  */
 export async function applyManagedDirExclusions(
   context: vscode.ExtensionContext,
@@ -343,7 +346,7 @@ export async function applyManagedDirExclusions(
     }
     const { kind, root } = detectVcs(deps, workspaceRoot);
     if (kind !== 'git' || !root) {
-      // SVN / 无 VCS：不写任何 git 专属物（用户令：SVN 场景行为很不好）
+      // SVN / no VCS: write nothing git-specific (user order: the SVN-scenario behavior was bad)
       continue;
     }
     const gitignorePath = path.join(root, '.gitignore');
@@ -354,13 +357,13 @@ export async function applyManagedDirExclusions(
     }
     const writeOnce = gitignoreWriteOnceKey(root, managedDir);
     if (!options.userRequested && context.workspaceState?.get<boolean>(writeOnce)) {
-      // 写一次记忆在场：条目缺失是用户删除（想入库），尊重不补回。
+      // The write-once memory is present: a missing entry is a user deletion (wanting it committed); respect it, do not restore.
       continue;
     }
     const plan = planGitignoreAdd(gitignoreContent, managedDir);
     if (plan.action === 'append') {
-      // RUST-166:建议而非擅自编辑。手动命令（userRequested）=用户显式请求
-      // 已表态，直接写；其余路径先弹询问，用户点击「加入」才写。
+      // RUST-166: suggest, never edit on our own. The manual command (userRequested) = the user's explicit request,
+      // already spoken: write directly; other paths ask first and write only when the user clicks "Add".
       let confirmed = options.userRequested === true;
       if (!confirmed) {
         const choice = await vscode.window.showInformationMessage(
@@ -375,13 +378,13 @@ export async function applyManagedDirExclusions(
         await context.workspaceState?.update(writeOnce, true);
         result.gitignoreWritten.push(root);
       } else {
-        // 拒答/关闭也是表态：记「已定局」，激活期不再重复弹窗（条目缺失 =
-        // 用户意图）；syncExclusions 命令始终是显式再入口。
+        // A refusal/dismissal is also a verdict: record "decided", never re-prompt during activation (a missing entry =
+        // the user's intent); the syncExclusions command remains the explicit re-entry point.
         await context.workspaceState?.update(writeOnce, true);
       }
     } else {
-      // 条目已在场（kode 段或用户手写等价条目）：记「已定局」，从此激活期
-      // 不再碰这条目（删除=用户意图）。
+      // The entry is already present (kode's segment or an equivalent hand-written entry): record "decided"; from then on, activation
+      // never touch this entry again (deletion = the user's intent).
       await context.workspaceState?.update(writeOnce, true);
     }
   }
@@ -404,20 +407,20 @@ export async function applyManagedDirExclusions(
 }
 
 // ---------------------------------------------------------------------------
-// 推断执行器
+// The inference executor
 // ---------------------------------------------------------------------------
 
 export interface InferRunResult {
   status: 'ran' | 'not-found' | 'disabled';
-  /** 每个 scripts 根的退出码（status=ran） */
+  /** The exit code per scripts root (status=ran) */
   exitCodes: number[];
-  /** 二进制绝对路径（status=ran） */
+  /** The binary absolute path (status=ran) */
   pyreflyPath?: string;
-  /** not-found 时的提示 */
+  /** The hint when not-found */
   message?: string;
 }
 
-/** 推断管道总闸。 */
+/** The inference pipeline master gate. */
 export function generatedInferencesEnabled(): boolean {
   return vscode.workspace
     .getConfiguration('kbengine')
@@ -427,7 +430,7 @@ export function generatedInferencesEnabled(): boolean {
 const generatedStubsDidChange = new vscode.EventEmitter<void>();
 export const onDidGenerateInferredStubs = generatedStubsDidChange.event;
 
-/** 静态读取源码和对应进程的类型桩，只输出 .pyi。 */
+/** Statically reads the source code and the corresponding process's type stubs, emitting only .pyi. */
 export async function runInfer(
   context: vscode.ExtensionContext,
   deps: InferPipelineDeps = fileSystemInferDeps,
@@ -714,16 +717,18 @@ export async function runInfer(
 }
 
 // ---------------------------------------------------------------------------
-// 激活入口
+// Activation entry
 // ---------------------------------------------------------------------------
 
 /**
- * 推断管道防抖调度器(KR-AUD-56):watcher 事件高频到达,无防抖会一次保存
- * 多事件×整树 stubgen 重跑。这里收口:
- * - 防抖:窗口内连发折叠为一次尾触发;
- * - 在途互斥:运行中不开第二轮,期间到达的 schedule 只置 dirty,
- *   本轮结束后补恰一轮(不丢最后一次变更)。
- * (2026-12-02 红线收口后本调度器服务 stubgen;原镜像同步道已删。)
+ * The inference pipeline debounce scheduler (KR-AUD-56): watcher events arrive in high
+ * bursts; without debounce one save would trigger multiple events x whole-tree stubgen reruns. Here
+ * it converges:
+ * - Debounce: a burst inside the window folds into one tail trigger;
+ * - In-flight mutual exclusion: no second run while running; schedules arriving meanwhile only
+ *   set dirty, and exactly one more round runs after the current round (the last change is never lost).
+ * (After the 2026-12-02 red-line closure this scheduler serves stubgen; the old mirror-sync
+ * lane is removed.)
  */
 export interface CopySyncScheduler {
   schedule(): void;
@@ -779,7 +784,7 @@ export function createCopySyncScheduler(
 }
 
 /**
- * 仅在基础类型桩准备好后运行 Pyrefly。
+ * Runs Pyrefly only after the base type stubs are ready.
  */
 export function activateInferPipeline(context: vscode.ExtensionContext, prepareStubs?: () => Promise<void>): () => Promise<void> {
   let running: Promise<InferRunResult> | undefined;
@@ -820,8 +825,8 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
     })
   );
   const syncExclusionsCommand = vscode.commands.registerCommand('kbengine.managedDir.syncExclusions', () =>
-    // 手动命令=用户显式请求:绕过写一次记忆补写(改托管目录名后的正规再入
-    // 口),播报面照旧。
+    // A manual command = an explicit user request: bypasses the write-once memory re-write (the
+    // legitimate re-entry point after a managed-directory rename); the announce face is unchanged.
     applyManagedDirExclusions(context, fileSystemInferDeps, { userRequested: true })
   );
   context.subscriptions.push(syncExclusionsCommand);
@@ -854,8 +859,8 @@ export function activateInferPipeline(context: vscode.ExtensionContext, prepareS
         .some(key => event.affectsConfiguration(key))) { refresh.schedule(); }
     }));
   void (async () => {
-    // RUST-009 兜底:推断管道静默初始化链的未预期失败不再成为未处理
-    // rejection;warning 存照,provider 面照常走无富化路径。
+    // RUST-009 fallback: an unexpected failure in the inference pipeline's silent initialization chain is
+    // no longer an unhandled rejection; the warning is recorded as-is, and the provider face proceeds on the no-enrichment path as usual.
     try {
       await applyManagedDirExclusions(context, fileSystemInferDeps, { silent: true });
     } catch (error) {

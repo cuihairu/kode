@@ -1,27 +1,31 @@
 /**
- * C-23 交付②:首批行为知识 lint 规则(接入既有诊断体系)。三条规则全部
- * 纯函数(掩码文本 + 可选解析),消息文案与「依据」从 src/behaviorKnowledge.ts
- * 结构化条目取(单一事实源,与 hover 注记同源):
+ * C-23 delivery (2): the first batch of behavior-knowledge lint rules (wired into the existing
+ * diagnostics system). All three rules are pure functions (masked text + optional parsing); message
+ * text and "rationale" come from the structured entries in src/behaviorKnowledge.ts (single source
+ * of truth, same source as the hover notes):
  *
- * 1. fixed-dict-nested-mutation:FIXED_DICT 属性子键赋值只改本地 pyDict_
- *    (fixeddict.cpp:272 mp_ass_subscript 无 owner 通知面),不触发属性同步;
- *    顶层赋值才走同步 → warning + 整体重赋习语 CodeAction(交付②);
- *    类型判定复用类型图(getCustomTypeInfos aliasType===FIXED_DICT_TYPE_NAME,与
- *    pythonTypeStubs 同款判定,不另写一份映射)。
- * 2. destroyed-entity-reference:实体引用(self)注册进模块级容器而无
- *    onDestroy 移除(KB 内存专题:garbages/3600s 泄漏)→ warning。
- * 3. timer-leak-on-destroy:模块级 KBEngine.addTimer(interval, repeat,
- *    callback) 自绑定回调(repeat≠0 字面量)且本类 onDestroy 无
- *    KBEngine.delTimer → warning。**实体级 self.addTimer 绝不报**——destroy()
- *    全量取消(cellapp/entity.cpp:4002),报它就是与知识基线相反的误报。
+ * 1. fixed-dict-nested-mutation: assigning a FIXED_DICT property's sub-key only mutates the local
+ *    pyDict_ (fixeddict.cpp:272 mp_ass_subscript has no owner-notification face) and never
+ *    triggers property sync; only top-level assignment goes through sync -> warning + the
+ *    whole-reassignment idiom CodeAction (delivery (2)); the type verdict reuses the type graph
+ *    (getCustomTypeInfos aliasType===FIXED_DICT_TYPE_NAME, the same verdict as pythonTypeStubs,
+ *    no second mapping).
+ * 2. destroyed-entity-reference: an entity reference (self) registered into a module-level container
+ *    with no onDestroy removal (the KB memory topic: garbages/3600s leak) -> warning.
+ * 3. timer-leak-on-destroy: a module-level KBEngine.addTimer(interval, repeat,
+ *    callback) with a self-bound callback (repeat != 0 literal) whose class's onDestroy has no
+ *    KBEngine.delTimer -> warning. **Entity-level self.addTimer is never reported** — destroy()
+ *    cancels everything (cellapp/entity.cpp:4002); reporting it would be a false positive running
+ *    opposite to the knowledge baseline.
  *
- * 如实边界(不猜、不静默装全量):
- * - 规则 1 只认单行 `self.<prop>[...] = / <op>=` 直接形态;局部别名
- *   (`d = self.p` 后 `d['k'] = v`)与跨行下标不检测。
- * - 规则 2 只认同文件模块级容器名(模块级 `NAME =` 赋值);import 进来的
- *   容器/函数形参容器不检测;移除语句须文本上位于本类 onDestroy 体内。
- * - 规则 3 只认 `KBEngine.addTimer(...)` 点名形态;`from KBEngine import
- *   addTimer` 别名形态与跨行调用不检测。
+ * Honest boundaries (no guessing, never silently claiming full coverage):
+ * - Rule 1 only takes the single-line `self.<prop>[...] = / <op>=` direct form; local aliases
+ *   (`d = self.p` then `d['k'] = v`) and cross-line subscripts are not detected.
+ * - Rule 2 only takes same-file module-level container names (module-level `NAME =` assignments);
+ *   imported containers/function-parameter containers are not detected; the removal statement must
+ *   textually sit inside this class's onDestroy body.
+ * - Rule 3 only takes the `KBEngine.addTimer(...)` dotted form; the `from KBEngine import
+ *   addTimer` alias form and cross-line calls are not detected.
  */
 import {
   behaviorEntryByCode,
@@ -30,7 +34,7 @@ import {
   TIMER_LEAK_ON_DESTROY_CODE
 } from './behaviorKnowledge';
 
-/** 稳定诊断 code(knowledge 条目同源;消费方(extension/测试)从本模块取) */
+/** Stable diagnostic codes (same source as the knowledge entries; consumers (extension/tests) take them from this module) */
 export {
   FIXED_DICT_NESTED_MUTATION_CODE,
   DESTROYED_ENTITY_REFERENCE_CODE,
@@ -43,20 +47,20 @@ import { maskPythonNonCode } from './pythonLexicalMask';
 import { parsePythonFile } from './pythonParser';
 import { FIXED_DICT_TYPE_NAME } from './kbengineMetadata';
 
-/** 行为 lint 诊断项(纯数据;extension 侧转 vscode.Diagnostic) */
+/** A behavior lint diagnostic item (pure data; the extension side converts to vscode.Diagnostic) */
 export interface BehaviorLintFinding {
-  /** 0 起行 */
+  /** 0-based line */
   line: number;
-  /** 0 起列(token 起) */
+  /** 0-based column (token start) */
   character: number;
-  /** token 长度(诊断 range 宽) */
+  /** The token length (the diagnostic range width) */
   length: number;
-  /** 稳定 code(knowledge 条目 detection.code 同源) */
+  /** Stable code (same source as the knowledge entry's detection.code) */
   code: string;
   message: string;
 }
 
-/** 条目驱动的消息(现象 + 正确姿势 + 依据;与 hover 注记同源) */
+/** Entry-driven message (the phenomenon + the correct idiom + the rationale; same source as the hover notes) */
 function findingMessage(code: string, subject: string): string {
   const entry = behaviorEntryByCode(code);
   if (!entry) {
@@ -67,7 +71,7 @@ function findingMessage(code: string, subject: string): string {
 
 const COMMENT_ONLY = /^\s*(#.*)?$/;
 
-/** 顶层(括号深度 0)按逗号切分(实参切分;掩码行内字符串已空白) */
+/** Top-level (bracket depth 0) comma split (argument splitting; strings in the masked line are already blanked) */
 function splitTopLevelArgs(text: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -86,11 +90,12 @@ function splitTopLevelArgs(text: string): string[] {
 }
 
 /** ---------------------------------------------------------------------
- * FIXED_DICT 根属性名集:def 属性直文本类型名(未展开别名)经类型图
- * (getCustomTypeInfos)下钻到 aliasType===FIXED_DICT_TYPE_NAME。组件槽成员与
- * FIXED_DICT 子键条目(propertyPath 含 '.')不进集合(各自另有访问面)。
+ * The FIXED_DICT root property name set: def properties whose direct textual type name
+ * (unexpanded aliases) drills through the type graph (getCustomTypeInfos) down to
+ * aliasType===FIXED_DICT_TYPE_NAME. Component slot members and FIXED_DICT sub-key entries
+ * (propertyPath contains '.') never enter the set (each has its own access face).
  */
-/** 直文本 FIXED_DICT 或类型图(别名)下钻到 FIXED_DICT 的判定(hover/诊断共用) */
+/** The verdict for a direct-text FIXED_DICT or a type-graph (alias) drill-down reaching FIXED_DICT (shared by hover/diagnostics) */
 export function isFixedDictTypeName(
   typeName: string | null | undefined,
   customTypeInfos: readonly CustomTypeInfo[]
@@ -112,7 +117,7 @@ export function fixedDictRootPropertyNames(
     if (!typeName) { continue; }
     if (property.identity.componentSlotName) { continue; }
     if ((property.identity.propertyPath ?? '').includes('.')) { continue; }
-    // 直文本 FIXED_DICT(未走别名)或类型图下钻到 aliasType FIXED_DICT 都命中
+    // Both a direct-text FIXED_DICT (no alias taken) and a type-graph drill-down to an aliasType FIXED_DICT hit
     if (typeName === FIXED_DICT_TYPE_NAME || byName.get(typeName)?.aliasType === FIXED_DICT_TYPE_NAME) {
       names.add(property.identity.symbolName);
     }
@@ -120,13 +125,14 @@ export function fixedDictRootPropertyNames(
   return names;
 }
 
-/** 规则 1:`self.<FIXED_DICT属性>[子键] = 值` / `<op>=`(掩码行,单行形态) */
+/** Rule 1: `self.<FIXED_DICT property>[sub-key] = value` / `<op>=` (masked line, single-line form) */
 const SELF_SUBSCRIPT_STORE = /\bself\.([A-Za-z_]\w*)\s*\[/g;
 const AUGMENTED_ASSIGN = /^(?:\*\*|\/\/|>>|<<|[+\-*/%&|^])?=/;
 
 /**
- * 从首个 `[` 起消费整段下标串(支持链式 `['a']['b']`,段间空白),返回最后
- * 一个 `]` 之后的位置;跨行/未闭合返回 -1(如实边界:不检测)。
+ * Consumes the whole subscript run starting at the first `[` (supports chained `['a']['b']`,
+ * whitespace between segments) and returns the position after the last `]`; cross-line/unclosed
+ * returns -1 (honest boundary: not detected).
  */
 function consumeSubscriptChain(line: string, openIndex: number): number {
   let index = openIndex;
@@ -141,7 +147,7 @@ function consumeSubscriptChain(line: string, openIndex: number): number {
       if (char === ']' || char === ')' || char === '}') {
         depth -= 1;
         if (depth === 0 && char === ']') { end = j + 1; closed = true; break; }
-        if (depth <= 0 && char !== ']') { return -1; } // 异形配平(内部括号),放弃
+        if (depth <= 0 && char !== ']') { return -1; } // Malformed balance (internal brackets), give up
       }
     }
     if (!closed) { return -1; }
@@ -171,7 +177,7 @@ export function computeFixedDictNestedMutationFindings(
       const assignment = /^\s*/.exec(after)![0].length;
       const rest = after.slice(assignment);
       const opMatch = AUGMENTED_ASSIGN.exec(rest);
-      if (!opMatch || rest[opMatch[0].length] === '=') { continue; } // == 比较不算
+      if (!opMatch || rest[opMatch[0].length] === '=') { continue; } // == comparison does not count
       findings.push({
         line: i,
         character: match.index + 5,
@@ -187,7 +193,7 @@ export function computeFixedDictNestedMutationFindings(
   return findings;
 }
 
-/** 类体内方法界(0 起行,含尾):方法行升序,后继方法行-1 封顶到类体界 */
+/** Method boundaries within a class body (0-based lines, tail inclusive): method lines ascending, capped by the next method line -1 up to the class body bound */
 interface MethodSpan { startLine: number; endLine: number; name: string; }
 
 function methodSpansOf(parsed: ParsedPythonFile): Array<{ classSpan: { startLine: number; endLine: number }; methods: MethodSpan[] }> {
@@ -206,7 +212,7 @@ function methodSpansOf(parsed: ParsedPythonFile): Array<{ classSpan: { startLine
   });
 }
 
-/** 模块级容器名:类体之外、0 缩进的 `NAME =` / `NAME: 标注 =` 赋值目标 */
+/** Module-level container names: `NAME =` / `NAME: annotated =` assignment targets outside class bodies at indent 0 */
 const MODULE_LEVEL_ASSIGN = /^([A-Za-z_]\w*)\s*(?::[^=\n]+)?=(?!=)/;
 
 function moduleLevelContainerNames(maskedText: string, parsed: ParsedPythonFile): Set<string> {
@@ -226,10 +232,10 @@ function moduleLevelContainerNames(maskedText: string, parsed: ParsedPythonFile)
   return names;
 }
 
-/** 规则 2:`self` 注册进模块级容器(append/add/insert/setdefault/下标存) */
+/** Rule 2: `self` registered into a module-level container (append/add/insert/setdefault/subscript store) */
 const REGISTER_CALL = /\b([A-Za-z_]\w*)\.(?:append|add|insert|setdefault|push)\(\s*self\b\s*[,)]/;
 const REGISTER_SUBSCRIPT = /\b([A-Za-z_]\w*)\[[^\]\n]*\]\s*=(?!=)\s*self\s*$/;
-/** onDestroy 内的移除形态:remove/discard/pop 调用或 del NAME[...] */
+/** Removal forms inside onDestroy: remove/discard/pop calls or del NAME[...] */
 const removalPatterns = (name: string): RegExp[] => [
   new RegExp(`\\b${name}\\.(?:remove|discard|pop|removeEntity|unregister)\\s*\\(`),
   new RegExp(`^\\s*del\\s+${name}\\s*\\[`)
@@ -244,7 +250,7 @@ export function computeDestroyedEntityReferenceFindings(
   const lines = maskedText.split(/\r?\n/);
   const findings: BehaviorLintFinding[] = [];
   for (const { methods } of methodSpansOf(parsed)) {
-    // 本类注册行(按容器名记账),onDestroy 体内的移除按名抵消
+    // This class's registration lines (accounted per container name); removals inside onDestroy offset by name
     const registrations = new Map<string, Array<{ line: number; character: number }>>();
     let onDestroySpan: MethodSpan | undefined;
     for (const method of methods) {
@@ -255,7 +261,7 @@ export function computeDestroyedEntityReferenceFindings(
       for (let i = method.startLine; i <= method.endLine && i < lines.length; i += 1) {
         const text = lines[i];
         if (COMMENT_ONLY.test(text)) { continue; }
-        // 非全局正则:每行首个注册形态(同行多注册是异态,单点足以提醒)
+        // Not a global regex: the first registration form per line (multiple registrations on one line are exotic; a single reminder suffices)
         const call = REGISTER_CALL.exec(text);
         if (call && containerNames.has(call[1])) {
           const list = registrations.get(call[1]) ?? [];
@@ -301,7 +307,7 @@ export function computeDestroyedEntityReferenceFindings(
   return findings;
 }
 
-/** 规则 3:模块级 KBEngine.addTimer 自绑定回调泄漏(实体级 self.addTimer 永不报) */
+/** Rule 3: module-level KBEngine.addTimer self-bound callback leaks (entity-level self.addTimer is never reported) */
 const KBENGINE_ADD_TIMER = /\bKBEngine\.addTimer\s*\(/g;
 const SINGLE_SHOT_REPEAT = /^0(?:\.0+)?$/;
 
@@ -318,7 +324,7 @@ export function computeTimerLeakOnDestroyFindings(
     let match: RegExpExecArray | null;
     KBENGINE_ADD_TIMER.lastIndex = 0;
     while ((match = KBENGINE_ADD_TIMER.exec(line)) !== null) {
-      // 实参括号配平(仅本行;跨行调用不检测,如实边界)
+      // Argument bracket balancing (this line only; cross-line calls are not detected, honest boundary)
       const argsOpen = match.index + match[0].length - 1;
       let depth = 0;
       let closeIndex = -1;
@@ -334,15 +340,15 @@ export function computeTimerLeakOnDestroyFindings(
       const args = splitTopLevelArgs(line.slice(argsOpen + 1, closeIndex));
       if (args.length < 2) { continue; }
       const repeatArg = args[1].trim();
-      if (SINGLE_SHOT_REPEAT.test(repeatArg)) { continue; } // 单发自释放
+      if (SINGLE_SHOT_REPEAT.test(repeatArg)) { continue; } // Fire-once self-releases
       const selfBound = args.some(arg => /\bself\.\w/.test(arg));
       if (!selfBound) { continue; }
-      // 类外调用点 self 绑定不成立(staticmethod/模块层),保守不报
+      // A call site outside the class makes self binding invalid (staticmethod/module level); conservatively not reported
       const enclosingIndex = parsed.classes.findIndex(
         cls => i >= cls.startLine && i < cls.endLine
       );
       if (enclosingIndex === -1) { continue; }
-      // 本类 onDestroy 有 KBEngine.delTimer 即视为已管理
+      // A KBEngine.delTimer in this class's onDestroy counts as already managed
       const onDestroy = allSpans[enclosingIndex].methods.find(method => method.name === 'onDestroy');
       if (onDestroy) {
         let managed = false;
@@ -366,32 +372,32 @@ export function computeTimerLeakOnDestroyFindings(
   return findings;
 }
 
-/** 规则 2/3 的廉价预检(无命中不解析;有命中才需要 ParsedPythonFile) */
+/** The cheap pre-check for rules 2/3 (no hit means no parsing; a hit is what needs ParsedPythonFile) */
 const DESTROYED_ENTITY_REFERENCE_HINT =
   /\.\s*(?:append|add|insert|setdefault|push)\s*\(\s*self\b|\[[^\]\n]*\]\s*=(?!=)\s*self\s*$/m;
 const TIMER_LEAK_HINT = /\bKBEngine\.addTimer\s*\(/;
 
-/** 惰性解析提供器(诊断入口把共享解析传进来;null=本轮不可用) */
+/** Lazy parse provider (the diagnostics entry passes in the shared parse; null = unavailable this round) */
 export type BehaviorParsedProvider =
   | ParsedPythonFile
   | null
   | (() => ParsedPythonFile | null | Promise<ParsedPythonFile | null>);
 
-/** 三规则配置开关默认值(package.json 同步;规则粒度各自可关) */
+/** The three rules' configuration switch defaults (mirrored in package.json; each rule independently switchable) */
 export const BEHAVIOR_LINT_DIAGNOSTICS_ENABLED_DEFAULT = true;
 
 export interface BehaviorLintOptions {
-  /** 三规则各自开关(默认全开;配置面逐规则可关,验收口径) */
+  /** Each of the three rules' switches (all on by default; the configuration face can turn each off — the acceptance criteria) */
   fixedDictNestedMutationEnabled?: boolean;
   destroyedEntityReferenceEnabled?: boolean;
   timerLeakOnDestroyEnabled?: boolean;
-  /** FIXED_DICT 根属性名集(规则 1;空集=无该类型属性,零产出) */
+  /** The FIXED_DICT root property name set (rule 1; an empty set = no properties of that type, zero output) */
   fixedDictPropertyNames?: ReadonlySet<string>;
-  /** 解析(规则 2/3 类界/方法界);缺省自行 parsePythonFile */
+  /** The parse (rules 2/3 class/method boundaries); defaults to parsing parsePythonFile itself */
   parsed?: BehaviorParsedProvider;
 }
 
-/** 规则 2/3 需要(预检命中时)解析;统一走这里(惰性 + 可 null) */
+/** Rules 2/3 need (on pre-check hits) the parse; always goes through here (lazy + nullable) */
 async function resolveParsed(
   text: string,
   filePath: string,
@@ -403,10 +409,10 @@ async function resolveParsed(
 }
 
 /**
- * 行为 lint 全量计算(三规则一次,掩码/解析共享)。返回 null=本轮解析
- * 不可用且规则 2/3 有预检命中(中止本轮,不把部分结果当全量——与
- * receiverNone 中止语义同款);规则 2/3 预检全空时无解析需求,规则 1
- * 独立于解析照常产出。
+ * The full behavior lint computation (all three rules at once, mask/parse shared). A null return =
+ * parsing is unavailable this round AND rules 2/3 have pre-check hits (abort the round, never
+ * publish partial results as full — the same abort semantics as receiverNone); when rules 2/3's
+ * pre-checks are all empty there is no parse need, and rule 1 produces independently of parsing.
  */
 export async function computeBehaviorLintFindingsAsync(
   text: string,
@@ -433,7 +439,7 @@ export async function computeBehaviorLintFindingsAsync(
   }
   const resolved = await resolveParsed(text, filePath, parsed);
   if (!resolved) {
-    // 解析不可用但确有候选形态:整轮中止(不把部分结果当全量发布)
+    // Parsing unavailable but candidate forms do exist: abort the whole round (never publish partial results as full)
     return null;
   }
   if (destroyedHint) {
@@ -446,16 +452,17 @@ export async function computeBehaviorLintFindingsAsync(
 }
 
 /** ---------------------------------------------------------------------
- * 整体重赋习语编辑(交付② CodeAction 纯函数):
- * `self.p['k'] = v` → `_fd = self.p` / `_fd['k'] = v` / `self.p = _fd`
- * (顶层赋值才走同步的引擎语义;临时名 `_fd` 与行缩进原文保持)。
+ * The whole-reassignment idiom edit (delivery (2) CodeAction pure function):
+ * `self.p['k'] = v` -> `_fd = self.p` / `_fd['k'] = v` / `self.p = _fd`
+ * (only top-level assignment goes through sync — the engine semantics; the temp name `_fd`
+ * and the line indentation are preserved verbatim).
  */
 export interface FixedDictWholeReassignEdit {
-  /** 替换起点行(0 起,含) */
+  /** The replace start line (0-based, inclusive) */
   startLine: number;
-  /** 替换终点行(0 起,不含) */
+  /** The replace end line (0-based, exclusive) */
   endLine: number;
-  /** 替换文本(三行,无尾换行) */
+  /** The replacement text (three lines, no trailing newline) */
   text: string;
 }
 

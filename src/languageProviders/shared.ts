@@ -13,18 +13,18 @@ export function getLanguageFeatureConfig() {
     diagnosticsCheckUnknownDetailLevels: config.get<boolean>('diagnostics.checkUnknownDetailLevels', true),
     diagnosticsCheckDuplicateDefinitions: config.get<boolean>('diagnostics.checkDuplicateDefinitions', true),
     diagnosticsCheckMissingPropertyFields: config.get<boolean>('diagnostics.checkMissingPropertyFields', true),
-    // C-19:def↔Python 方法一致性规则。正向(def 有 Python 无)默认开;反向
-    // (Python 有 def 无)默认关(防误报,跳过引擎钩子/dunder 后仍启发式)。
+    // C-19: the def<->Python method consistency rule. Forward (def has it, Python does not) on by default; reverse
+    // (Python has it, def does not) off by default (guards against false positives; still heuristic after skipping engine hooks/dunders).
     checkDefMethodMissingInPython: config.get<boolean>('diagnostics.checkDefMethodMissingInPython', true),
     checkPythonMethodNotInDef: config.get<boolean>('diagnostics.checkPythonMethodNotInDef', false),
-    // C-19 交付②:一键骨架体(IDE-NAV-014 空方法生成的体),pass=空体默认,
-    // raise=抛 NotImplementedError。
+    // C-19 delivery (2): the one-click skeleton body (the body of IDE-NAV-014's empty-method generation), pass = empty body default,
+    // raise = throwing NotImplementedError.
     methodStubBody: config.get<'pass' | 'raise'>('entity.methodStubBody', 'pass'),
     hoverShowTagDocs: config.get<boolean>('hover.showTagDocs', true),
     hoverShowValueDocs: config.get<boolean>('hover.showValueDocs', true),
     hoverShowSymbolDocs: config.get<boolean>('hover.showSymbolDocs', true),
-    // 批154(用户令「都需要配置开关,默认打开」「hover 也需要配置开关,需要把
-    // 功能拆分」):悬停面按功能各一枚独立开关,不设总闸一刀切
+    // Batch 154 (user orders "every feature needs a config switch, on by default" and "hover also needs config switches, split the
+    // features apart"): the hover face gets one independent switch per feature, no single master switch cutting across all
     hoverTypeStorage: config.get<boolean>('hover.typeStorage', true),
     hoverImplementedBy: config.get<boolean>('hover.implementedBy', true),
     hoverEntityRegistration: config.get<boolean>('hover.entityRegistration', true),
@@ -32,42 +32,42 @@ export function getLanguageFeatureConfig() {
     hoverEventStats: config.get<boolean>('hover.eventStats', true),
     // CREATE-06: createNamespace timeline panel on `__init__` declarations.
     hoverCreateNamespaceTimeline: config.get<boolean>('hover.createNamespaceTimeline', true),
-    // C-21:KBEngine Python API 文档 hover(KBEngine.<api>/生命周期回调/内建
-    // 属性文档段),默认开
+    // C-21: KBEngine Python API doc hover (KBEngine.<api>/lifecycle callbacks/builtin
+    // property doc sections), on by default
     hoverApiDocs: config.get<boolean>('hover.apiDocs', true),
-    // C-23(交付③):KB-001 结构化行为注记段(FIXED_DICT 属性/易坑 API 的
-    // 「现象+正确姿势+依据」双语段),默认开
+    // C-23 (delivery (3)): the KB-001 structured behavior note section (for FIXED_DICT properties / trap-prone APIs, the
+    // "symptom + correct posture + basis" bilingual section), on by default
     hoverBehaviorNotes: config.get<boolean>('hover.behaviorNotes', true),
-    // CodeLens 同批按 provider 各一枚
+    // CodeLens gets one per provider in the same batch
     codeLensRpc: config.get<boolean>('codeLens.rpc', true),
     codeLensEventCallbacks: config.get<boolean>('codeLens.eventCallbacks', true),
     codeLensProperty: config.get<boolean>('codeLens.property', true),
-    // IDE-PROP-001:属性先于 __init__ 装载提示镜,与属性访问镜同 provider 但
-    // 独立开关(关访问镜不关装载语义提示)
+    // IDE-PROP-001: the property-before-__init__ load hint mirror, same provider as the property access mirror but
+    // an independent switch (turning off the access mirror does not turn off the load semantics hint)
     codeLensPropertyInitOrder: config.get<boolean>('codeLens.propertyInitOrder', true),
     codeLensTypesXml: config.get<boolean>('codeLens.typesXml', true),
-    // KODE-CFG-015:引擎 SPI 函数标注镜(方法名匹配 KODE-CFG-012 的 36 方法
-    // 表,组件角色由配置派生定),独立开关,默认开
+    // KODE-CFG-015: the engine SPI function annotation mirror (method names matching KODE-CFG-012's 36-method
+    // table, component roles derived from configuration), an independent switch, on by default
     codeLensEngineSpi: config.get<boolean>('codeLens.engineSpi', true),
-    // MRO-CHAIN:mixin 链执行序镜(方法 def 声明行「链 N: A → B → C」,≥2
-    // 定义者才出镜),独立开关,默认开
+    // MRO-CHAIN: the mixin chain execution-order mirror (on the method def declaration line "chain N: A -> B -> C", shown from
+    // 2+ definers on), an independent switch, on by default
     codeLensMroChain: config.get<boolean>('codeLens.mroChain', true),
-    // 实体脚本新功能各一枚独立开关(用户令 2026-10-21:新功能都要配置开关,
-    // 默认开)。builtinProperties 管内建属性 hover+self. 补全(内建属性相关
-    // 面的总闸,行内 inlay 也先过它);receiverSections 管接收者段过滤
-    // (false 回归不感知段的旧解析,形参/类型闸门不受影响);
-    // python.builtinTypeInlayHints 管内建属性行内 `: <type>` inlay(总闸与
-    // 本键双控,false 即不给提示;provider 每次现读,下一次渲染即生效)。
+    // Each new entity-script feature gets its own independent switch (user order 2026-10-21: new features all need config switches,
+    // on by default). builtinProperties governs builtin property hover + self. completion (the master gate for builtin-property
+    // faces; inline inlays pass through it first); receiverSections governs receiver-section filtering
+    // (false regresses to the old parsing unaware of sections; parameter/type gates are unaffected);
+    // python.builtinTypeInlayHints governs builtin-property inline `: <type>` inlays (double-controlled by the master gate and
+    // this key; false means no hint; the provider reads fresh each time, effective on the next render).
     entityBuiltinProperties: config.get<boolean>('entity.builtinProperties', true),
     entityReceiverSections: config.get<boolean>('entity.receiverSections', true),
     entityBuiltinTypeInlayHints: config.get<boolean>('python.builtinTypeInlayHints', true),
-    // TYP-ARRAY(def 属性访问的类型推导与数组元素类型,hover 面):自属性类型
-    // hover(容器注解 + for/下标元素类型推导)复用 entity.builtinProperties
-    // 总闸(实体脚本 self.<属性> 类型 hover 的注册面开关,package.json 注册
-    // 键;false 落回普通 hover 链)。行内元素 inlay 面另走 inlayHints.typeData。
-    // 悬停异步链总预算(用户令 2026-10-22「hover 永转 loading」):>0 时 def
-    // 方法/接收者/内建属性三条异步链各套总预算 race,超时返回空悬停并记
-    // LogHub(层名+耗时);<=0 关闭预算闸(既有行为)。
+    // TYP-ARRAY (type derivation for def property accesses and array element types, the hover face): own-property type
+    // hover (container annotations + for/subscript element type derivation) reuses entity.builtinProperties'
+    // master gate (the registration face switch for entity-script self.<property> type hover; the package.json registration
+    // key; false falls back to the plain hover chain). The inline element inlay face goes through inlayHints.typeData separately.
+    // The hover async-chain total budget (user order 2026-10-22 "hover forever loading"): when >0, the def
+    // method/receiver/builtin-property async chains each race under a total budget, timing out to an empty hover and logging
+    // LogHub (layer name + duration); <=0 turns the budget gate off (existing behavior).
     hoverAsyncBudgetMs: config.get<number>('hover.asyncBudgetMs', HOVER_ASYNC_BUDGET_MS_DEFAULT)
   };
 }
@@ -320,9 +320,9 @@ export function parseDefAst(document: vscode.TextDocument): DefDocument | null {
     return null;
   }
 
-  // PR2 快照接入:同版本只解析一次(documentStore 版本化缓存,命名空间
-  // 'def-ast');诊断/hover/definition 等调用面共用同一份结果。无版本替身
-  // (部分测试)不缓存,行为与此前逐次解析一致。
+  // PR2 snapshot wiring: the same version parses once (documentStore's versioned cache, namespace
+  // 'def-ast'); diagnostics/hover/definition and other call faces share the same result. A stand-in without a version
+  // (some tests) does not cache, behaving like the previous parse-per-call.
   try {
     return getOrParseDocumentSync(
       document,
@@ -366,9 +366,9 @@ export function getDefNodeAtPosition(document: vscode.TextDocument, position: vs
 }
 
 export function getDefNodeAtWord(document: vscode.TextDocument, position: vscode.Position, word: string): DefNode | null {
-  // 不可达(批62 定性):四个调用面(hover/definition/callHierarchy/方法实现)都先用
-  // 同一条 /\w+/ 规则在同一个 document+position 上取词再原样传入,range 必存在且
-  // text === word,两条回落臂在该调用面上无触发路径。
+  // Unreachable (batch 62 verdict): all four call faces (hover/definition/callHierarchy/method implementations) first take
+  // the word with the same /\w+/ rule on the same document+position and pass it through unchanged, so range always exists with
+  // text === word; the two fallback arms have no trigger path on these call faces.
   const range = document.getWordRangeAtPosition(position, /\w+/);
   /* istanbul ignore start */
   if (!range) {
@@ -414,7 +414,7 @@ export function isOffsetInsideNodeValue(node: DefElementNode, offset: number): b
   return offset >= node.contentStart && offset <= node.contentEnd;
 }
 
-/** 元素全跨度:开标签头到闭标签尾;selfClosing(无闭标签)到开标签尾 */
+/** Element full span: open tag head to close tag tail; selfClosing (no close tag) to the open tag tail */
 export function elementFullRange(document: vscode.TextDocument, node: DefElementNode): vscode.Range {
   return new vscode.Range(
     document.positionAt(node.tagStart),
@@ -422,7 +422,7 @@ export function elementFullRange(document: vscode.TextDocument, node: DefElement
   );
 }
 
-/** 名字所在开标签跨度(selectionRange 恒 ⊆ range) */
+/** The span of the open tag containing the name (selectionRange always within range) */
 export function elementTagRange(document: vscode.TextDocument, node: DefElementNode): vscode.Range {
   return new vscode.Range(
     document.positionAt(node.tagStart),

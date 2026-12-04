@@ -1,57 +1,57 @@
-//! 创建 API 返回值推导(KSEM-CREATE-03)。
+//! Derivation of create-API return values (KSEM-CREATE-03).
 //!
-//! 创建 API 的返回值按具体 API 赋型(CREATE-01 契约表驱动,两面不漂移):
+//! A create API's return value is typed per concrete API (CREATE-01 contract-table driven, the two faces never drift):
 //!
-//! - **同步返实体**仅两个本地 API(baseapp/cellapp 的 `createEntity`):
-//!   调用表达式求值为本地实体对象,类名按 entityType 字面量实参
-//!   (`SemType::Entity(类名)`);实体名动态 → `Unknown`(实体引用成立、
-//!   类未知,不硬造类名);
-//! - **异步 API**(anywhere/remotely/FromDBID 族/createCellEntity 族):
-//!   调用表达式求值为 None——**绝不视作返回本地对象**(验收红线);实体
-//!   价值走回调交付面(`delivery_type_of`):anywhere/remotely 单参 =
-//!   实体对象或 BASE EntityCall 句柄(静态不定向 → 联合,不任取);
-//!   FromDBID 族三参 = 实体|None + dbid + wasActive;createCellEntity 族
-//!   无回调参,经 `onGetCell` 浮出;
-//! - 查无此 API(side+name 不在契约表)→ None——不猜。
+//! - **Synchronous entity return** covers only two local APIs (baseapp/cellapp's `createEntity`):
+//!   the call expression evaluates to the local entity object, with the class name taken from the entityType literal argument
+//!   (`SemType::Entity(class name)`); a dynamic entity name -> `Unknown` (the entity reference stands,
+//!   the class is unknown, never fabricated);
+//! - **Async APIs** (the anywhere/remotely/FromDBID families / the createCellEntity family):
+//!   the call expression evaluates to None — **never treated as returning a local object** (acceptance red line); entity
+//!   value travels through the callback delivery face (`delivery_type_of`): anywhere/remotely single argument =
+//!   entity object or BASE EntityCall handle (statically non-directed -> a union, never picking one);
+//!   the FromDBID family's three arguments = entity|None + dbid + wasActive; the createCellEntity family
+//!   has no callback argument and surfaces through `onGetCell`;
+//! - API not found (side+name not in the contract table) -> None — never guessed.
 //!
-//! 引擎出处:同步面 baseapp.cpp:977-980 / cellapp.cpp:517-530 直接返回
-//! 实体对象(失败走异常非 None);异步面 S_Return 返回 None
-//! (baseapp.cpp:1024/:1084/:1206 等);anywhere 回调两分支实体/句柄
-//! (baseapp.cpp:2798-2859);FromDBID 三参 "OKi"(baseapp.cpp:1375)。
+//! Engine provenance: the synchronous face baseapp.cpp:977-980 / cellapp.cpp:517-530 returns the
+//! entity object directly (failure raises, not None); the async face's S_Return returns None
+//! (baseapp.cpp:1024/:1084/:1206 etc.); anywhere callbacks have two branches entity/handle
+//! (baseapp.cpp:2798-2859); FromDBID three args "OKi" (baseapp.cpp:1375).
 
 use super::create_api::{contracts, lookup, ApiSide, CallbackShape, SyncReturn};
 use super::types::SemType;
 
-/// 创建 API 调用表达式的求值形态。
+/// The evaluation shape of a create-API call expression.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CallValue {
-    /// 同步返回本地实体;内含实体类类型(字面量名 → Entity(类名),
-    /// 动态名 → Unknown 带因)。
+    /// Synchronous local-entity return; carries the entity class type (literal name -> Entity(class name),
+    /// dynamic name -> Unknown with a cause).
     LocalEntity(SemType),
-    /// 异步 API:调用表达式求值为 None——消费面不应在其上做实体操作。
+    /// Async API: the call expression evaluates to None — consumers must not do entity operations on it.
     AsyncNone,
 }
 
-/// 回调交付面形态(异步 API 的实体价值入口)。
+/// Callback delivery shape (the entity-value entry for async APIs).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Delivery {
-    /// 契约无回调参。
+    /// The contract has no callback argument.
     NoCallback,
-    /// 经 Base 的 `onGetCell()` 无参回调浮出。
+    /// Surfaces through Base's argument-less `onGetCell()` callback.
     OnGetCell,
-    /// 单参:本 app 创建 = 实体对象;跨 app = BASE EntityCall 句柄
-    /// (静态不定向 → 联合两态,消费面不任取)。
+    /// Single argument: created on this app = entity object; cross-app = BASE EntityCall handle
+    /// (statically non-directed -> a two-state union, consumers never pick one).
     EntityOrMailbox { entity: SemType, mailbox: SemType },
-    /// 三参:实体引用|None, dbid(整型), wasActive(0/1 整型)。
+    /// Three arguments: entity reference|None, dbid (integer), wasActive (0/1 integer).
     RefDbidWasActive {
-        /// 查库失败为 None → Nullable(Entity);实体化失败无通知(不在此型)。
+        /// Lookup failure is None -> Nullable wrapping the entity type; entity materialization failure is silent (not in this type).
         entity: SemType,
         dbid: SemType,
         was_active: SemType,
     },
 }
 
-/// 创建 API 调用表达式的返回值形态;查无此 API(side+name 不在表)→ None。
+/// Return-value shape of a create-API call expression; API not found (side+name not in the table) -> None.
 pub fn call_value_of(
     side: ApiSide,
     api: &str,
@@ -70,7 +70,7 @@ pub fn call_value_of(
     }
 }
 
-/// 异步 API 的回调交付面;查无此 API → None。
+/// The callback delivery face for async APIs; API not found -> None.
 pub fn delivery_type_of(
     side: ApiSide,
     api: &str,
@@ -96,9 +96,9 @@ pub fn delivery_type_of(
     })
 }
 
-/// 全表一致性核对(测试/审计用):同步返实体的 API 必是 Local 族,
-/// 异步 API 必不产 LocalEntity——「不将所有创建 API 视为返回本地对象」
-/// 的结构性防线。
+/// Whole-table consistency check (for tests/audits): an API that synchronously returns an entity must be in the Local family,
+/// and an async API must never produce LocalEntity — the structural defense line for
+/// "never treat every create API as returning a local object".
 pub fn audit_sync_local_only() -> Result<(), String> {
     for c in contracts() {
         match c.sync_return {
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn async_apis_never_return_local_object() {
-        // 验收红线:七条异步 API 全部无返回,不视作本地对象。
+        // Acceptance red line: all seven async APIs return nothing and are never treated as local objects.
         for (side, api) in [
             (ApiSide::KBEngineBaseapp, "createEntityAnywhere"),
             (ApiSide::KBEngineBaseapp, "createEntityRemotely"),
@@ -195,7 +195,7 @@ mod tests {
             let d = delivery_type_of(ApiSide::KBEngineBaseapp, api, None).unwrap();
             match d {
                 Delivery::RefDbidWasActive { entity, .. } => {
-                    // 查库失败为 None → Nullable 包实体型。
+                    // Lookup failure is None -> Nullable wrapping the entity type.
                     assert!(
                         matches!(entity, SemType::Nullable(inner)
                         if matches!(&*inner, SemType::Unknown(_))),

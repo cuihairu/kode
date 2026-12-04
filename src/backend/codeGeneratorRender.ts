@@ -1,9 +1,9 @@
-// SRC-004(阶段 1):codeGenerator.ts 纯渲染/模板函数迁出。纯移动:19 个
-// 类私有渲染/模板方法(generateDefContent/generatePropertyCode/generateMethodCode/
+// SRC-004 (phase 1): pure render/template functions moved out of codeGenerator.ts. Pure move: the 19
+// class-private render/template methods (generateDefContent/generatePropertyCode/generateMethodCode/
 // containerGuardEmptyOf/partPropertiesOf/generatePythonContent/generatePythonMethodCode/
-// generateEntityRegistration + 10 个 get*Template)迁出为模块级自由函数;this.<渲染>
-// 调用改为直接调用,区域原文零改动,无 vscode/path/fs 依赖,仅需类型导入(自
-// codeGenerator 类型-only,运行时无环);类经本模块导入回注。
+// generateEntityRegistration + 10 get*Template) moved out as module-level free functions; this.<render>
+// calls became direct calls, region text untouched, no vscode/path/fs dependency, only type imports needed
+// (type-only from codeGenerator, no runtime cycle); the class imports back through this module.
 import type {
   EntityDefinition,
   PropertyDefinition,
@@ -16,7 +16,7 @@ import { fixedDictTypeName, type EntityWizardPart } from './entityWizard';
 export function generateDefContent(entity: EntityDefinition): string {
   const lines: string[] = [];
 
-  // 文件头注释
+  // File header comment
   lines.push(`<!DOCTYPE entity>`);
   lines.push(`<!--`);
   lines.push(`  实体: ${entity.config.name}`);
@@ -27,7 +27,7 @@ export function generateDefContent(entity: EntityDefinition): string {
   lines.push(`-->`);
   lines.push('');
 
-  // 根节点
+  // Root node
   lines.push('<root>');
   lines.push('');
 
@@ -53,7 +53,7 @@ export function generateDefContent(entity: EntityDefinition): string {
     lines.push('');
   }
 
-  // BaseMethods 节点
+  // BaseMethods node
   if (entity.baseMethods && entity.baseMethods.length > 0) {
     lines.push('  <BaseMethods>');
     for (const method of entity.baseMethods) {
@@ -63,7 +63,7 @@ export function generateDefContent(entity: EntityDefinition): string {
     lines.push('');
   }
 
-  // CellMethods 节点
+  // CellMethods node
   if (entity.cellMethods && entity.cellMethods.length > 0) {
     lines.push('  <CellMethods>');
     for (const method of entity.cellMethods) {
@@ -73,7 +73,7 @@ export function generateDefContent(entity: EntityDefinition): string {
     lines.push('');
   }
 
-  // ClientMethods 节点
+  // ClientMethods node
   if (entity.clientMethods && entity.clientMethods.length > 0) {
     lines.push('  <ClientMethods>');
     for (const method of entity.clientMethods) {
@@ -83,14 +83,14 @@ export function generateDefContent(entity: EntityDefinition): string {
     lines.push('');
   }
 
-  // 根节点结束
+  // Root node end
   lines.push('</root>');
 
   return lines.join('\n');
 }
 
 /**
- * 生成属性代码
+ * Generates property code
  */
 
 export function generatePropertyCode(prop: PropertyDefinition, indent: string): string {
@@ -126,7 +126,7 @@ export function generatePropertyCode(prop: PropertyDefinition, indent: string): 
 }
 
 /**
- * 生成方法代码
+ * Generates method code
  */
 
 export function generateMethodCode(method: MethodDefinition, indent: string, supportsExposed: boolean): string {
@@ -150,10 +150,11 @@ export function generateMethodCode(method: MethodDefinition, indent: string, sup
 }
 
 /**
- * 生成 Python 脚本(KR-AUD-74 引擎布局):hasBase→scripts/base/<Name>.py、
- * hasCell→scripts/cell/<Name>.py、hasClient→scripts/client/<Name>.py 分段
- * 落盘(引擎按 <part>/<类名>.py 加载,单文件 scripts/<Name>.py 不被装载)。
- * IDE-GEN-002:任一段同名实现已存在时整体拒绝——保留使用者代码,不写半套。
+ * Generates the Python script (KR-AUD-74 engine layout): hasBase -> scripts/base/<Name>.py,
+ * hasCell -> scripts/cell/<Name>.py, hasClient -> scripts/client/<Name>.py written per segment
+ * (the engine loads <part>/<ClassName>.py; a single-file scripts/<Name>.py is never loaded).
+ * IDE-GEN-002: when a same-named implementation of any segment already exists, reject the whole thing —
+ * preserve the user's code, never write half a set.
  */
 
 export function containerGuardEmptyOf(typeName: string, entityName: string): '[]' | '{}' | null {
@@ -167,7 +168,7 @@ export function containerGuardEmptyOf(typeName: string, entityName: string): '[]
   return null;
 }
 
-/** 本段(Flags 域)的属性列表:base/cell/client 三段各取自己的属性数组 */
+/** This segment's (Flags domain) property list: base/cell/client each take their own property array */
 
 export function partPropertiesOf(
   entity: EntityDefinition,
@@ -183,18 +184,18 @@ export function partPropertiesOf(
 }
 
 /**
- * 生成某段 Python 实体脚本内容。
- * KR-AUD-74:引擎约定——类名=实体名(entities.xml/def 登记名,引擎按类名
- * 加载脚本,HeroCell/HeroBase 之类后缀类名永远不会被实例化);base/cell/
- * client 三段分别落 scripts/<part>/<Name>.py,继承 KBEngine.Entity 并先调
- * 基类构造(对齐 GEN-DEF-2 新建实体向导 entityWizard 的段脚本骨架)。
+ * Generates one segment's Python entity script content.
+ * KR-AUD-74: engine convention — class name = entity name (the entities.xml/def registration name; the engine
+ * loads scripts by class name, suffixed names like HeroCell/HeroBase are never instantiated); the base/cell/
+ * client segments land as scripts/<part>/<Name>.py respectively, extend KBEngine.Entity and call the
+ * base constructor first (aligned with GEN-DEF-2's new-entity wizard entityWizard segment script skeleton).
  */
 
 export function generatePythonContent(entity: EntityDefinition, part: EntityWizardPart): string {
   const name = entity.config.name;
   const lines: string[] = [];
 
-  // 文件头
+  // File header
   lines.push('# -*- coding: utf-8 -*-');
   lines.push(`#`);
   lines.push(`# ${name} (${part} 段)`);
@@ -211,10 +212,10 @@ export function generatePythonContent(entity: EntityDefinition, part: EntityWiza
   lines.push('');
   lines.push('    def __init__(self):');
   lines.push('        KBEngine.Entity.__init__(self)');
-  // GEN-DEF-1(用户令 2026-11-02):容器属性 __init__ 初始化守卫——仅该段
-  // (Flags 域)的 FIXED_DICT/ARRAY 引用型生成 `if self.<prop> is None:`,
-  // 简单类型不生成,绝不 `if not self.`(falsy 判断会把引擎合法默认
-  // 0/""/[] 误判并重建,引用失效;口径同 entityWizard.containerGuardProperties)。
+  // GEN-DEF-1 (user order 2026-11-02): container-property __init__ initialization guard — only this segment's
+  // (Flags domain) FIXED_DICT/ARRAY reference kinds generate `if self.<prop> is None:`,
+  // simple types generate nothing, and never `if not self.` (a falsy check would misjudge the engine's legal defaults
+  // 0/""/[] and rebuild them, breaking references; same criteria as entityWizard.containerGuardProperties).
   for (const property of partPropertiesOf(entity, part)) {
     const guardEmpty = containerGuardEmptyOf(property.type, name);
     if (guardEmpty === null) {
@@ -235,7 +236,7 @@ export function generatePythonContent(entity: EntityDefinition, part: EntityWiza
   lines.push('');
 
   if (part === 'base') {
-    // base 段:onWriteToDB(self, cellData) —— cellData 即「cell 数据字典」约定
+    // base segment: onWriteToDB(self, cellData) — cellData is the "cell data dictionary" convention
     lines.push('    def onWriteToDB(self, cellData):');
     lines.push('        """');
     lines.push('        KBEngine method.');
@@ -286,14 +287,14 @@ export function generatePythonContent(entity: EntityDefinition, part: EntityWiza
 }
 
 /**
- * 引擎段清单:hasBase→base、hasCell→cell、hasClient→client(对齐新向导
- * entityWizardPartsToGenerate 的段映射)。
+ * Engine segment list: hasBase -> base, hasCell -> cell, hasClient -> client (aligned with the new wizard's
+ * entityWizardPartsToGenerate segment mapping).
  */
 
 export function generatePythonMethodCode(method: MethodDefinition): string {
   const lines: string[] = [];
 
-  // 方法签名
+  // Method signature
   const args = method.args ? method.args.map(a => a.name).join(', ') : '';
   lines.push(`    def ${method.name}(self${args ? ', ' + args : ''}):`);
   lines.push(`        """`);
@@ -309,8 +310,8 @@ export function generatePythonMethodCode(method: MethodDefinition): string {
 }
 
 /**
- * 在 entities.xml 中注册实体。
- * AUD-064:回滚记账进调用方的本次调用账本(每次调用独立,不共享实例状态)。
+ * Registers the entity in entities.xml.
+ * AUD-064: rollback bookkeeping goes into the caller's per-call ledger (each call is independent, no shared instance state).
  */
 
 export function generateEntityRegistration(config: EntityTypeConfig): string {
@@ -324,7 +325,7 @@ export function generateEntityRegistration(config: EntityTypeConfig): string {
 }
 
 /**
- * 显示生成器向导
+ * Shows the generator wizard
  */
 
 export function getEmptyTemplate(): EntityDefinition {
@@ -340,7 +341,7 @@ export function getEmptyTemplate(): EntityDefinition {
 }
 
 /**
- * 获取账号实体模板
+ * Gets the account entity template
  */
 
 export function getAccountTemplate(): EntityDefinition {
@@ -365,7 +366,7 @@ export function getAccountTemplate(): EntityDefinition {
 }
 
 /**
- * 获取角色实体模板
+ * Gets the role entity template
  */
 
 export function getAvatarTemplate(): EntityDefinition {
@@ -383,8 +384,8 @@ export function getAvatarTemplate(): EntityDefinition {
       { name: 'level', type: 'UINT32', flags: 'BASE', default: '1', persistent: true },
       { name: 'exp', type: 'UINT64', flags: 'BASE', default: '0', persistent: true }
     ],
-    // position/direction/spaceID 为引擎受限名(ENTITY_LIMITED_PROPERTYS),
-    // hasCell 实体由引擎自动提供,在 <Properties> 中声明会导致实体加载失败
+    // position/direction/spaceID are engine-restricted names (ENTITY_LIMITED_PROPERTYS);
+    // hasCell entities get them from the engine automatically, declaring them in <Properties> fails entity loading
     cellProperties: [
       { name: 'hp', type: 'UINT32', flags: 'CELL_PUBLIC_AND_OWN', default: '100' },
       { name: 'mp', type: 'UINT32', flags: 'CELL_PUBLIC_AND_OWN', default: '100' }
@@ -400,7 +401,7 @@ export function getAvatarTemplate(): EntityDefinition {
 }
 
 /**
- * 获取 NPC 实体模板
+ * Gets the NPC entity template
  */
 
 export function getNpcTemplate(): EntityDefinition {
@@ -423,7 +424,7 @@ export function getNpcTemplate(): EntityDefinition {
 }
 
 /**
- * 获取物品实体模板
+ * Gets the item entity template
  */
 
 export function getItemTemplate(): EntityDefinition {
@@ -444,7 +445,7 @@ export function getItemTemplate(): EntityDefinition {
 }
 
 /**
- * 获取怪物实体模板
+ * Gets the monster entity template
  */
 
 export function getMonsterTemplate(): EntityDefinition {
@@ -481,7 +482,7 @@ export function getMonsterTemplate(): EntityDefinition {
 }
 
 /**
- * 获取场景实体模板
+ * Gets the scene entity template
  */
 
 export function getSpaceTemplate(): EntityDefinition {
@@ -505,7 +506,7 @@ export function getSpaceTemplate(): EntityDefinition {
 }
 
 /**
- * 获取公会实体模板
+ * Gets the guild entity template
  */
 
 export function getGuildTemplate(): EntityDefinition {
@@ -535,7 +536,7 @@ export function getGuildTemplate(): EntityDefinition {
 }
 
 /**
- * 获取队伍实体模板
+ * Gets the team entity template
  */
 
 export function getTeamTemplate(): EntityDefinition {
@@ -563,7 +564,7 @@ export function getTeamTemplate(): EntityDefinition {
 }
 
 /**
- * 获取邮件实体模板
+ * Gets the mail entity template
  */
 
 export function getMailTemplate(): EntityDefinition {
@@ -594,5 +595,5 @@ export function getMailTemplate(): EntityDefinition {
 }
 
 /**
- * 清理资源
+ * Cleans up resources
  */

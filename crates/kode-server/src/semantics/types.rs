@@ -1,21 +1,21 @@
-//! BAS-04 结构类型表达式。
+//! BAS-04 structural type expressions.
 //!
-//! [`SemType`] 是语义层的类型表达式:标量(内建)/范围(标量值界)/别名/
-//! 数组/固定字典/组件/实体引用/可空/联合/未知。字段名、声明序、源码位置
-//! 在 [`FieldDef`] 中保留;位置缺失(类型图不携带)以 `None` 诚实标注,不伪造。
+//! [`SemType`] is the semantics layer's type expression: scalar (builtin)/range (scalar value bounds)/alias/
+//! array/fixed dict/component/entity reference/nullable/union/unknown. Field names, declaration order, source position
+//! are kept in [`FieldDef`]; missing positions (the type graph does not carry them) are honestly marked `None`, never faked.
 //!
-//! 转换自 [`kode_types::TypeGraph`](kode_types::TypeGraph):别名链有界解析
-//! (环/缺终点 → Unknown{reason}),数组/固定字典形状保持,未知引用降级
-//! Unknown 不借用任意类型掩盖(与 kode-types SEM-013 同一诚实纪律)。
+//! Converted from [`kode_types::TypeGraph`](kode_types::TypeGraph): alias chains resolve bounded
+//! (cycles/missing terminals -> Unknown{reason}), array/fixed-dict shapes preserved, unknown references degrade to
+//! Unknown without borrowing an "any" type to mask absence (the same honesty discipline as kode-types SEM-013).
 //!
-//! **产生边界**:类型图只携 Alias/Array/FixedDict/UserType 四节点,故
-//! `from_type_graph` 只产生 Builtin/Alias/Array/FixedDict/Entity/Unknown;
-//! Range/Component/Nullable/Union 是表达语言面(构造+展示测试钉住),产生点
-//! 待后续批(范围解析/组件槽/推导合流)接线。
+//! **Production boundary**: the type graph carries only Alias/Array/FixedDict/UserType nodes, so
+//! `from_type_graph` only produces Builtin/Alias/Array/FixedDict/Entity/Unknown;
+//! Range/Component/Nullable/Union are the expression-language face (pinned by construction + display tests); their production points
+//! await later batches (range resolution/component slots/derivation confluence) to wire in.
 
 use kode_types::TypeGraph;
 
-/// 源码位置(0 基行/列;None = 来源未携带位置)。
+/// Source position (0-based line/column; None = the source carried no position).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
     pub line: usize,
@@ -28,7 +28,7 @@ impl Span {
     }
 }
 
-/// 固定字典字段(保留字段名/声明序/位置)。
+/// Fixed-dict fields (field name/declaration order/position preserved).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldDef {
     pub name: String,
@@ -46,40 +46,40 @@ impl FieldDef {
     }
 }
 
-/// 结构类型表达式。
+/// A structural type expression.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SemType {
-    /// 内建标量/容器名(INT32/FLOAT/VECTOR3/STRING/...;不含容器展开)。
+    /// A builtin scalar/container name (INT32/FLOAT/VECTOR3/STRING/...; no container expansion).
     Builtin(String),
-    /// 标量值范围(`<Range>` 等;min/max 原样保留,单位由引用方解释)。
+    /// A scalar value range (`<Range>` and the like; min/max kept verbatim, units interpreted by the referrer).
     Range {
         base: Box<SemType>,
         min: Option<String>,
         max: Option<String>,
     },
-    /// 别名(名字 + 已解析指向;环/缺终点 → Unknown 原因)。
+    /// An alias (name + resolved target; cycle/missing terminal -> Unknown with reason).
     Alias(String, Box<SemType>),
-    /// 数组元素。
+    /// An array element.
     Array(Box<SemType>),
-    /// 固定字典(字段序保留;name = 类型名,无名(匿名 dict)为 None)。
+    /// A fixed dict (field order preserved; name = the type name, None when unnamed (an anonymous dict)).
     FixedDict {
         name: Option<String>,
         fields: Vec<FieldDef>,
     },
-    /// 实体引用(名字;身份绑定由 snapshot 以 SemId 完成)。
+    /// An entity reference (by name; identity binding is done by the snapshot via SemId).
     Entity(String),
-    /// 组件类型引用(经 ComponentOf 边解析;裸名在类型图不可解析时→Unknown)。
+    /// A component type reference (resolved via ComponentOf edges; a bare name unresolvable in the type graph -> Unknown).
     Component(String),
-    /// 可空(可证明 None 合并)。
+    /// Nullable (provable None merged in).
     Nullable(Box<SemType>),
-    /// 联合(多候选/多写者合流;顺序保留)。
+    /// A union (multi-candidate/multi-writer confluence; order preserved).
     Union(Vec<SemType>),
-    /// 未知(原因;绝不用任意类型掩盖缺失)。
+    /// Unknown (with reason; an "any" type never masks absence).
     Unknown(String),
 }
 
 impl SemType {
-    /// 人类可读(诊断/证据;非身份键)。
+    /// Human-readable (diagnostics/evidence; not an identity key).
     pub fn display(&self) -> String {
         match self {
             SemType::Builtin(n) => n.clone(),
@@ -115,7 +115,7 @@ impl SemType {
         }
     }
 
-    /// 从类型图按名解析(有界;未知/环 → Unknown 原因)。
+    /// Resolves from the type graph by name (bounded; unknown/cycle -> Unknown with reason).
     pub fn from_type_graph(graph: &TypeGraph, name: &str, max_hops: usize) -> SemType {
         Self::resolve(graph, name, max_hops, 0)
     }
@@ -133,7 +133,7 @@ impl SemType {
         match &graph.nodes[id.0 as usize] {
             kode_types::TypeNode::Alias { target, .. } => {
                 let inner = Self::resolve(graph, target, max_hops, depth + 1);
-                // 环整体不可信:超限 Unknown 不再逐层包 Alias,直传顶层。
+                // The cycle makes the whole chain untrustworthy: the over-limit Unknown no longer wraps per-level Aliases, passes through at the top level.
                 if let SemType::Unknown(ref r) = inner {
                     if r.starts_with("alias-chain-overflow") {
                         return inner;
@@ -164,10 +164,10 @@ impl SemType {
                     fields,
                 }
             }
-            // 用户类型节点 = 实体 .def 引用 → 实体引用。
+            // A user-type node = an entity .def reference -> an entity reference.
             kode_types::TypeNode::UserType { .. } => SemType::Entity(name.to_string()),
-            // Unknown/Error 节点(RUST-104-W opt-in 形态)= 不可用类型:
-            // 未注册终点 / 引擎 load 即拒收,诚实 Unknown 带因,不冒充可用类。
+            // Unknown/Error nodes (the RUST-104-W opt-in shape) = unavailable types:
+            // unregistered terminals / rejected at engine load; honest Unknown with reason, never posing as a usable type.
             kode_types::TypeNode::Unknown { .. } => {
                 SemType::Unknown(format!("unknown-terminal:{name}"))
             }
@@ -201,8 +201,8 @@ mod tests {
         assert!(t.display().contains("unresolved"));
     }
 
-    /// RUST-104-W:物化 Unknown/Error 节点经桥解析仍是诚实 Unknown 带因,
-    /// 不冒充任何可用类。
+    /// RUST-104-W: a materialized Unknown/Error node resolved through the bridge is still an honest Unknown with reason,
+    /// never posing as any usable type.
     #[test]
     fn unknown_and_error_nodes_resolve_to_reasoned_unknown() {
         let mut g = TypeGraph::new();
@@ -330,8 +330,8 @@ mod tests {
         assert!(matches!(t, SemType::Unknown(r) if r.contains("alias-chain-overflow")));
     }
 
-    // Range/Component 类型图无产生点(类型图只携 Alias/Array/FixedDict/
-    // UserType 四节点);表达面以构造+展示钉住,产生面待后续批接线。
+    // Range/Component have no production point in the type graph (the graph carries only Alias/Array/FixedDict/
+    // UserType nodes); the expression face is pinned by construction + display; the production face awaits wiring in later batches.
     #[test]
     fn range_display_keeps_bounds() {
         let r = SemType::Range {
@@ -361,10 +361,10 @@ mod tests {
     }
     #[test]
     fn span_new_and_range_partial_display_faces() {
-        // Span::new 直构(0 基行/列)。
+        // Span::new direct construction (0-based line/column).
         let sp = Span::new(3, 5);
         assert_eq!((sp.line, sp.col), (3, 5));
-        // Range 半开两脸:只有下界/只有上界。
+        // Range's half-open two faces: lower bound only/upper bound only.
         let lower = SemType::Range {
             base: Box::new(SemType::Builtin("INT32".into())),
             min: Some("1".into()),
@@ -377,14 +377,14 @@ mod tests {
             max: Some("9".into()),
         };
         assert_eq!(upper.display(), "INT32[..9]");
-        // 全开 Range:基名直显无界标。
+        // Fully open Range: the base name displays directly without bound marks.
         let open = SemType::Range {
             base: Box::new(SemType::Builtin("INT32".into())),
             min: None,
             max: None,
         };
         assert_eq!(open.display(), "INT32");
-        // 匿名 FIXED_DICT 显示不带名前缀。
+        // An anonymous FIXED_DICT displays without a name prefix.
         let anon = SemType::FixedDict {
             name: None,
             fields: vec![FieldDef::new("x", None, SemType::Builtin("INT32".into()))],
@@ -405,14 +405,14 @@ mod tests {
             aliases: vec![mk("A", "B"), mk("B", "C"), mk("C", "INT32")],
             ..Default::default()
         });
-        // max_hops=1:A(0)→B(1)→C(2) 超限,溢出 Unknown 逐层透传不包 Alias。
+        // max_hops=1: A(0)->B(1)->C(2) over the limit; the overflow Unknown passes through per level without wrapping Alias.
         let t = SemType::from_type_graph(&g, "A", 1);
         assert_eq!(
             t,
             SemType::Unknown("alias-chain-overflow:C".into()),
             "环/超限不可信:顶层直传溢出原因,不逐层包 Alias"
         );
-        // 非溢出原因的 Unknown(如 unresolved)仍逐层包 Alias(只有环/超限透传)。
+        // Unknowns with non-overflow reasons (e.g. unresolved) still wrap Alias per level (only cycles/over-limit pass through).
         let mut g2 = TypeGraph::new();
         g2.add_alias(&AliasFile {
             aliases: vec![mk("D", "_Missing")],
@@ -424,7 +424,7 @@ mod tests {
             "D=Unknown(unresolved:_Missing)",
             "悬挂别名包 Alias 展示,与溢出透传区分"
         );
-        // 空 element 的 ARRAY:诚实降级 array-no-element。
+        // An ARRAY with no element: honestly degrades to array-no-element.
         let decl = TypeDecl {
             name: "Hollow".into(),
             name_span: kode_parser::Span::new(0, 0),

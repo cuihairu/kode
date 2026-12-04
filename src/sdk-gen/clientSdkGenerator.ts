@@ -1,17 +1,21 @@
 /**
- * KBEngine 客户端实体 SDK 生成器（盘点 G4，已代决）
+ * The KBEngine client entity SDK generator (inventory G4, decided on the user's behalf)
  *
- * 语言清单是需求取舍项，按用户 2026-10-16 的代决授权定首批两种目标：
- * TypeScript（js 客户端/Web/Cocos 系）与 C#（Unity 系）——经典 KBEngine 的
- * 两个主流客户端生态。GDScript/C++ 留后续增量：语言中立模型与逐语言发射器
- * 已分离，新增语言只补一个映射表加一个发射函数。
+ * The language roster is a requirements trade-off; under the user's 2026-10-16 delegated decision the
+ * first batch targets two languages: TypeScript (js clients/Web/Cocos family) and C# (Unity family) —
+ * classic KBEngine's two mainstream client ecosystems. GDScript/C++ wait for later increments: the
+ * language-neutral model and the per-language emitters are already separated; adding a language takes
+ * one mapping table plus one emitter function.
  *
- * 生成面严格收在 def 已有语义内，不发明客户端插件 API：
- * - 属性只收 Flags 含客户端域（defAnalyzer 的三域位表同源）的项，成为可写字段
- * - ClientMethods 成为虚位回调（客户端插件派发），Exposed 的 Base/Cell 方法
- *   成为包装调用，实际发送只落 `onBaseOutgoing`/`onCellOutgoing` 两个接缝
- * - 类型表取引擎注册表（kbengineMetadata 同源 17 个内置类型），引擎未注册的
- *   BOOL 等幻影类型不给映射，靠 defAnalyzer 现有诊断拦
+ * The generation face stays strictly inside the def's existing semantics, inventing no client plugin API:
+ * - properties only take items whose Flags include a client domain (same source as defAnalyzer's
+ *   three-domain bit table), becoming writable fields
+ * - ClientMethods become virtual callback slots (dispatched by the client plugin); Exposed Base/Cell
+ *   methods become wrapper calls whose actual sending lands only on the `onBaseOutgoing`/`onCellOutgoing`
+ *   two seams
+ * - the type table comes from the engine registry (kbengineMetadata's same-source 17 builtin types);
+ *   phantom types the engine never registered, like BOOL, get no mapping and are stopped by defAnalyzer's
+ *   existing diagnostics
  */
 
 import * as fs from 'fs';
@@ -41,12 +45,12 @@ import {
 } from './clientSdkCodegen';
 import type { ClientSdkMemberConflict } from './clientSdkCodegen';
 
-/** 首批目标语言（已代决，用户可推翻后增删）；python 臂=2026-11-18 增
- * (e2e 测试载体:零依赖骨架可 import/实例化) */
+/** The first-batch target languages (decided on the user's behalf, the user may overturn and add/remove); the python arm = added 2026-11-18
+ * (the e2e test vehicle: a zero-dependency skeleton importable/instantiable) */
 export const CLIENT_SDK_LANGUAGES = ['typescript', 'csharp', 'python'] as const;
 export type ClientSdkLanguage = typeof CLIENT_SDK_LANGUAGES[number];
 
-/** 配置段：kbengine.clientSdk.outputDir */
+/** The config section: kbengine.clientSdk.outputDir */
 export const CLIENT_SDK_OUTPUT_DIR_KEY = 'clientSdk.outputDir';
 export const CLIENT_SDK_DEFAULT_OUTPUT_DIR = 'scripts/client_entities';
 
@@ -58,70 +62,70 @@ export const CLIENT_SDK_LANGUAGE_EXTENSIONS: Record<ClientSdkLanguage, string> =
 
 export interface ClientSdkProperty {
   readonly name: string;
-  /** `<Type>` 直文本；ARRAY 为 `ARRAY` */
+  /** `<Type>`'s direct text; ARRAY is `ARRAY` */
   readonly type: string;
-  /** ARRAY 的 `<of>` 文本；非容器为 null */
+  /** ARRAY's `<of>` text; null for non-containers */
   readonly elementType: string | null;
   readonly flags: string;
   readonly domains: PropertyFlagDomain[];
-  /** KR-AUD-73:合并自接口/父链 def 时的来源 def 名;自身成员无此字段 */
+  /** KR-AUD-73: the source def name when merged from an interface/parent chain; own members have no such field */
   readonly inheritedFrom?: string;
-  /** KR-AUD-73:经父链合并(含父链上各 def 的接口)时为 true——基类承载,不重复声明 */
+  /** KR-AUD-73: true when merged via the parent chain (including each def's interfaces on the chain) — carried by the base class, not redeclared */
   readonly inheritedViaParent?: boolean;
 }
 
-/** KR-AUD-79:`<Arg>` 类型面——与属性同构(type + `<of>` 元素类型)。
- * 旧实现只取直文本,`<Arg>ARRAY<of>X</of></Arg>` 得 "ARRAY"、元素类型丢失。 */
+/** KR-AUD-79: the `<Arg>` type face — isomorphic to properties (type + `<of>` element type).
+ * The old implementation took the direct text only, so `<Arg>ARRAY<of>X</of></Arg>` yielded "ARRAY" and lost the element type. */
 export interface ClientSdkArgType {
-  /** `<Arg>` 直文本;ARRAY 为 `ARRAY` */
+  /** `<Arg>`'s direct text; ARRAY is `ARRAY` */
   readonly type: string;
-  /** ARRAY 的 `<of>` 文本;非容器为 null(嵌套 ARRAY 与属性面同口径,只取一层) */
+  /** ARRAY's `<of>` text; null for non-containers (nested ARRAY follows the property face's same criteria, one level only) */
   readonly elementType: string | null;
 }
 
 export interface ClientSdkMethod {
   readonly name: string;
-  /** def 的 `<Arg>` 只有类型、没有名字 */
+  /** A def's `<Arg>` has only a type, no name */
   readonly argTypes: readonly ClientSdkArgType[];
-  /** KR-AUD-73:合并自接口/父链 def 时的来源 def 名;自身成员无此字段 */
+  /** KR-AUD-73: the source def name when merged from an interface/parent chain; own members have no such field */
   readonly inheritedFrom?: string;
-  /** KR-AUD-73:经父链合并(含父链上各 def 的接口)时为 true——基类承载,不重复声明 */
+  /** KR-AUD-73: true when merged via the parent chain (including each def's interfaces on the chain) — carried by the base class, not redeclared */
   readonly inheritedViaParent?: boolean;
 }
 
 export interface ClientSdkEntity {
   readonly name: string;
-  /** def 的 `<Parent>` 目标名；无继承为 null */
+  /** The def's `<Parent>` target name; null when there is no inheritance */
   readonly parent: string | null;
   readonly properties: ReadonlyArray<ClientSdkProperty>;
-  /** 组件槽（IDE-RUST-006）：slot 成员 + 组件类型类（客户端可见属性） */
+  /** The component slot (IDE-RUST-006): slot members + the component type class (client-visible properties) */
   readonly components: ReadonlyArray<ClientSdkComponent>;
   readonly clientMethods: ReadonlyArray<ClientSdkMethod>;
   readonly exposedBaseMethods: ReadonlyArray<ClientSdkMethod>;
   readonly exposedCellMethods: ReadonlyArray<ClientSdkMethod>;
 }
 
-/** 实体组件槽：槽名 + 组件类型 + 组件模块客户端可见属性（递归含接口/父类）。 */
+/** An entity component slot: the slot name + the component type + the component module's client-visible properties (recursing through interfaces/parents). */
 export interface ClientSdkComponent {
   readonly slot: string;
   readonly typeName: string;
   readonly properties: ReadonlyArray<ClientSdkProperty>;
 }
 
-/** Rust `$/kode/sdk/generate` 的 defs map：组件/接口名 → def 原文（闭包收集）。 */
+/** Rust `$/kode/sdk/generate`'s defs map: component/interface name -> the def original text (collected into a closure). */
 export type ClientSdkComponentDefs = Readonly<Record<string, string>>;
 
 export interface ClientSdkFixedDictProperty {
   readonly name: string;
   readonly typeName: string | null;
-  /** 属性标签在 types.xml 的声明行(1 起);合成模型为 null */
+  /** The property tag's declaration line in types.xml (1-based); null for the synthesized model */
   readonly sourceLine: number | null;
 }
 
 export interface ClientSdkFixedDictType {
   readonly name: string;
   readonly properties: ReadonlyArray<ClientSdkFixedDictProperty>;
-  /** 类型节点在 types.xml 的声明行(1 起);合成模型为 null */
+  /** The type node's declaration line in types.xml (1-based); null for the synthesized model */
   readonly sourceLine: number | null;
 }
 
@@ -130,17 +134,17 @@ export interface ClientSdkTypeMap {
   readonly aliases: ReadonlyMap<string, string>;
   readonly fixedDicts: ReadonlyMap<string, ClientSdkFixedDictType>;
   readonly fallback: string;
-  /** 目标语言(容器/数组发射形态按语言分流:TS/CS `T[]`,Python `list[T]`) */
+  /** The target language (container/array emission shape branches by language: TS/CS `T[]`, Python `list[T]`) */
   readonly language: ClientSdkLanguage;
 }
 
 export interface ClientSdkGenerationOptions {
   readonly languages: ReadonlyArray<ClientSdkLanguage>;
-  /** 输出目录，可相对工作区根 */
+  /** The output directory, relative to the workspace root allowed */
   readonly outputDir: string;
   readonly overwrite: boolean;
   readonly generatedAt?: string;
-  /** 引擎溯源(IDE-SDK-004):生成文件头部记录版本与提交;缺省写 unknown */
+  /** Engine provenance (IDE-SDK-004): generated file heads record the version and commit; the default writes unknown */
   readonly engineTrace?: SdkEngineTrace;
 }
 
@@ -177,10 +181,10 @@ export const CLIENT_SDK_OVERWRITE_CHOICES: ReadonlyArray<ClientSdkOverwritePickI
   { label: '覆盖已存在', value: 'overwrite' }
 ];
 
-/** KR-AUD-73:实体合并面(Interfaces/Parent 链)的 def 原文闭包——实体 def 以
- * entities.xml 登记序预置,再从每个 def 的 Interfaces/Parent 出发在
- * entity_defs/interfaces/components 三目录查找递归收集。缺失 def 不收集
- * (调用方合并时按名跳过)。 */
+/** KR-AUD-73: the def original-text closure of the entity merge face (Interfaces/Parent chains) — entity defs are
+ * pre-seeded in entities.xml registration order, then from each def's Interfaces/Parent the search recurses
+ * through the entity_defs/interfaces/components three directories collecting. Missing defs are not collected
+ * (the caller skips by name when merging). */
 function collectClientSdkRelatedDefs(
   workspaceRoot: string,
   entitySources: ReadonlyArray<ClientSdkEntitySource>
@@ -237,7 +241,7 @@ function collectClientSdkRelatedDefs(
   return defs;
 }
 
-/** 按 entities.xml 登记序收集实体，缺 def 文件的登记项跳过。 */
+/** Collects entities in entities.xml registration order, skipping registrations with no def file. */
 export function collectClientSdkEntities(workspaceRoot: string): ClientSdkEntity[] {
   const sources = collectClientSdkEntitySources(workspaceRoot);
   const componentDefs = collectClientSdkComponentDefs(workspaceRoot, sources);
@@ -256,8 +260,8 @@ export function collectClientSdkEntities(workspaceRoot: string): ClientSdkEntity
 
 function findClientSdkDefPath(workspaceRoot: string, entityName: string): string | null {
   const layout = getDefinitionWorkspaceLayout(workspaceRoot);
-  // 不可达(与 defAnalyzer 批64 同因):候选列表首项恒为已解析的非空相对路径,
-  // entityDefsRoot 只能是字符串,空值臂无触发路径。
+  // Unreachable (same cause as defAnalyzer batch 64): the candidate list's first item is always a resolved non-empty relative path,
+  // entityDefsRoot can only be a string, and the empty-value arm has no trigger path.
   /* istanbul ignore start */
   if (!layout.entityDefsRoot) {
     return null;
@@ -282,20 +286,20 @@ function writeClientSdkFile(
   return { ...descriptor, written: true };
 }
 
-/** Rust 核心的 RPC 入参:每个实体的原始 def 文本(名称按 entities.xml 登记序)。 */
+/** The Rust core's RPC input: each entity's raw def text (names in entities.xml registration order). */
 interface ClientSdkEntitySource {
   readonly name: string;
   readonly defText: string;
 }
 
-/** Rust `$/kode/sdk/generate` 返回的单个生成文件。 */
+/** One generated file returned by Rust `$/kode/sdk/generate`. */
 interface ClientSdkRustFile {
   readonly fileName: string;
   readonly content: string;
 }
 
-/** 按 entities.xml 登记序收集实体原始 def 文本,缺 def 文件的登记项跳过。
- * 与 collectClientSdkEntities 同序,但保留原始文本供 Rust 核心消费。 */
+/** Collects entities' raw def text in entities.xml registration order, skipping registrations with no def file.
+ * Same order as collectClientSdkEntities, but keeps the raw text for the Rust core to consume. */
 function collectClientSdkEntitySources(workspaceRoot: string): ClientSdkEntitySource[] {
   const sources: ClientSdkEntitySource[] = [];
   for (const info of getRegisteredEntities(workspaceRoot)) {
@@ -308,9 +312,9 @@ function collectClientSdkEntitySources(workspaceRoot: string): ClientSdkEntitySo
   return sources;
 }
 
-/** 组件 def 闭包收集(IDE-RUST-006):实体 `<Components>` 槽出发,组件 def 自身 +
- * 其 Interfaces(interface 类)+ Parent(组件类)递归;Rust 侧组件模块域面与 SDK
- * 组件可见性都按名查这份 defs。缺失 def 不收集(调用方跳过/报 issue)。 */
+/** The component def closure collection (IDE-RUST-006): starting from the entity's `<Components>` slots, the component def itself +
+ * its Interfaces (interface classes) + Parent (component classes) recursed; the Rust side's component-module domain face and the SDK's
+ * component visibility both look up this defs by name. Missing defs are not collected (the caller skips/reports an issue). */
 function collectClientSdkComponentDefs(
   workspaceRoot: string,
   entitySources: ReadonlyArray<ClientSdkEntitySource>
@@ -329,7 +333,7 @@ function collectClientSdkComponentDefs(
     if (defs[name] !== undefined) {
       return;
     }
-    // 组件优先 components/,接口回落 interfaces/(两目录同名属畸形工程,取组件)
+    // Components prefer components/, interfaces fall back to interfaces/ (same names in both directories are a malformed project; take the component)
     const componentPath = layout.componentsRoot
       ? path.join(layout.componentsRoot, `${name}.def`)
       : null;
@@ -369,14 +373,14 @@ function collectClientSdkComponentDefs(
   return defs;
 }
 
-/** 读 types.xml 原始文本(无该文件时返回空串,Rust 侧等价于空类型表)。 */
+/** Reads types.xml's raw text (an empty string when the file is absent; the Rust side treats it as an empty type table). */
 function readTypesXmlText(workspaceRoot: string): string {
   const layout = getDefinitionWorkspaceLayout(workspaceRoot);
   return layout.typesXmlPath ? readWorkspaceTextFile(layout.typesXmlPath) : '';
 }
 
-/** 把 Rust 返回的文件名还原成写盘描述符(实体名 = 去扩展名基名,固定字典/
- * 组件伴随 = 基名匹配)。 */
+/** Turns the Rust-returned file names back into write descriptors (entity name = the extensionless base name; fixed dicts/
+ * component companions = base-name match). */
 function describeRustGeneratedFile(
   fileName: string,
   filePath: string,
@@ -395,8 +399,8 @@ function describeRustGeneratedFile(
   return { path: filePath, kind: 'entity', language, entityName };
 }
 
-/** 主路径:Rust 核心生成(单一来源)。Rust 不可用(无 gate/无 serverPath/调用失败)
- * 返回 null,由调用方回落到 TS 纯实现。 */
+/** The main path: the Rust core generates (the single source). When Rust is unavailable (no gate/no serverPath/call failed)
+ * returns null, and the caller falls back to the TS pure implementation. */
 async function generateClientSdkInRust(
   root: string,
   options: ClientSdkGenerationOptions,
@@ -410,7 +414,7 @@ async function generateClientSdkInRust(
 
   const entitySources = collectClientSdkEntitySources(root);
   if (entitySources.length === 0) {
-    // 与 TS 路径同口径:无登记实体时不产出任何文件。
+    // Same criteria as the TS path: no registered entities means no files are produced.
     return { files: [], entities: [], skipped: 0 };
   }
 
@@ -451,7 +455,7 @@ async function generateClientSdkInRust(
   return { files, entities: [], skipped: files.filter(file => !file.written).length };
 }
 
-/** 兜底:原 TS 纯生产器。仅在主路径(Rust 核心)不可用时执行。 */
+/** The fallback: the original TS pure generator. Runs only when the main path (the Rust core) is unavailable. */
 function generateClientSdkEntitiesFallback(
   options: ClientSdkGenerationOptions,
   root: string,
@@ -524,9 +528,9 @@ export async function generateClientSdkEntities(
     ? options.outputDir
     : path.join(root, options.outputDir);
 
-  // IDE-AUD-062:落盘前预检辅助固定成员与业务成员重名,冲突即提前拒绝,
-  // 绝不静默生成含重复成员(TS 2300/2687/2717)的产物。解析失败(畸形 def 等)
-  // 跳过预检,交给主/兜底路径按既有口径处理,不改变既有行为。
+  // IDE-AUD-062: pre-check before writing, helper fixed members vs business member name clashes; a clash refuses early,
+  // never silently generating artifacts with duplicate members (TS 2300/2687/2717). Parse failures (malformed defs etc.)
+  // skip the pre-check, handed to the main/fallback path's existing criteria — existing behavior unchanged.
   let conflicts: ClientSdkMemberConflict[] = [];
   try {
     conflicts = findClientSdkMemberConflicts(collectClientSdkEntities(root), options.languages);
@@ -537,7 +541,7 @@ export async function generateClientSdkEntities(
     throw new ClientSdkMemberConflictError(conflicts);
   }
 
-  // 主路径:Rust 生成核心;不可用时回落到 TS 纯实现。
+  // Main path: the Rust generation core; falls back to the TS pure implementation when unavailable.
   const rustResult = await generateClientSdkInRust(root, options, generatedAt, outputDir);
   if (rustResult !== null) {
     return rustResult;
@@ -545,12 +549,12 @@ export async function generateClientSdkEntities(
   return generateClientSdkEntitiesFallback(options, root, generatedAt, outputDir);
 }
 
-  /** 命令编排：选语言 → 定输出目录 → 定覆盖策略 → 落盘 → 通知。任一步取消即无副作用返回。
-   * IDE-SDK-003：profileRoot=活动 profile 资产根——实体注册序与类型数据
-   * 全部取自该根（generateClientSdkEntities 的注册/类型读取都吃该根），
-   * 不回落工作区根；skippedSameNameFromOtherRoots=其他根同名实体拒收
-   * 点名（装配侧经 bindSdkGenerationToProfile 算出，非空时通知点名，
-   * 不静默吞掉跨根歧义）。 */
+  /** Command orchestration: pick language -> set output dir -> set override policy -> write -> notify. A cancel at any step returns with no side effects.
+   * IDE-SDK-003: profileRoot = the active profile's asset root — the entity registration order and the type data
+   * all come from that root (generateClientSdkEntities' registration/type reads consume that root),
+   * no workspace-root fallback; skippedSameNameFromOtherRoots = the named rejections of same-name entities from other roots
+   * (computed on the assembly side via bindSdkGenerationToProfile; when non-empty the notification names them,
+   * never silently swallowing cross-root ambiguity). */
 export async function runClientSdkGenerateCommand(
   profileRoot?: string,
   skippedSameNameFromOtherRoots?: string[],
@@ -598,7 +602,7 @@ export async function runClientSdkGenerateCommand(
       workspaceRoot
     );
   } catch (error) {
-    // IDE-AUD-062:重名预检拒绝说明原因;其余错误按既有行为抛给命令宿主。
+    // IDE-AUD-062: the same-name pre-check refusal explains the reason; other errors keep the existing behavior of throwing to the command host.
     if (error instanceof ClientSdkMemberConflictError) {
       vscode.window.showErrorMessage(error.message);
       return;
@@ -615,8 +619,8 @@ export async function runClientSdkGenerateCommand(
   );
 }
 
-// SRC-012:纯生成逻辑已拆至 clientSdkCodegen.ts;此处再导出保持既有
-// `from './clientSdkGenerator'` 导入路径不变(generators/测试消费方)。
+// SRC-012: the pure generation logic moved to clientSdkCodegen.ts; the re-export here keeps the existing
+// `from './clientSdkGenerator'` import path unchanged (generators/test consumers).
 export {
   buildClientSdkTypeMap,
   CLIENT_SDK_COMPONENTS_BASENAME,

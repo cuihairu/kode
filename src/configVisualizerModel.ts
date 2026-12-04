@@ -1,14 +1,15 @@
 /**
- * 配置合并可视化投影(docs/design/config-visualization.md §4/§6,KODE-CFG-VIZ-001):
- * core `$/kode/config/resolve` 产出的 defaults/custom/merged 三棵树 → 每键
- * 「仅默认 / 被覆盖 / 仅覆盖文件新增」三态 DTO + 键详情装配。纯投影、零解析:
- * 本模块不读盘、不二次解析,一切数据出自 resolve 树;合成对齐语义镜像
- * config-first.md §2.1(与 Rust core resolve_config、tests/helpers/
- * configCoreContract.mergeConfigXml 同一口径):
- * - 子节点按名对齐;两侧皆单且皆容器 → 递归;
- * - 其余命中形态(单叶替换/形状替换)→ 覆盖侧整名替换;
- * - 重名子节点(重名 `<item>` 表)→ 整表替换(§4.2-2,表内条目全标覆盖)。
- * 重名兄弟用 `name[k]`(1-based)限定路径,保证同路径唯一寻址。
+ * The config-merge visualization projection (docs/design/config-visualization.md §4/§6, KODE-CFG-VIZ-001):
+ * the defaults/custom/merged three trees produced by core `$/kode/config/resolve` -> each key's
+ * three-state DTO of "default-only / overridden / override-file-only additions" + key-detail assembly. A pure
+ * projection, zero parsing: this module never reads the disk, never re-parses, all data comes from the
+ * resolve tree; the synthetic-alignment semantics mirror config-first.md §2.1 (the same criteria as the Rust
+ * core resolve_config, tests/helpers/configCoreContract.mergeConfigXml):
+ * - child nodes align by name; both sides single and both containers -> recurse;
+ * - the other hit shapes (single-leaf replacement/shape replacement) -> the override side replaces the whole name;
+ * - same-name children (a same-name `<item>` table) -> the whole table replaced (§4.2-2, every table
+ *   entry marked override).
+ * Duplicate-name siblings use `name[k]` (1-based) to qualify the path, guaranteeing unique addressing of the same path.
  */
 
 import {
@@ -20,13 +21,13 @@ import {
   findServerConfigItemDoc
 } from './backend/serverConfigCatalog';
 
-/** 键三态主轴(显式重申不扩主轴,restated 标注,§4.1) */
+/** The key's three-state axis (explicitly restated without extending the axis, the restated note, §4.1) */
 export type ConfigKeyState = 'defaults-only' | 'overridden' | 'custom-only';
 
-/** 键列表长值截断阈值(§6.1:列表保扫读、详情保真相) */
+/** The key-list long-value truncation threshold (§6.1: the list keeps scannability, the detail keeps the truth) */
 export const CONFIG_VIZ_LIST_VALUE_LIMIT = 120;
 
-/** 投影输入:ConfigResolvedState 的三树 + 双路径(§2 数据事实) */
+/** The projection input: ConfigResolvedState's three trees + the two paths (§2 data facts) */
 export interface ConfigVizTreeInput {
   defaultsTree: ConfigXmlNode | null;
   customTree: ConfigXmlNode | null;
@@ -35,31 +36,31 @@ export interface ConfigVizTreeInput {
   customPath: string | null;
 }
 
-/** 键列表条目(轻量 DTO;详情/片段懒取) */
+/** The key-list entry (a lightweight DTO; details/snippets lazy-fetched) */
 export interface ConfigVizKeyEntry {
-  /** 段内相对点分路径;重名兄弟带 `name[k]` 限定(如 `disables.item[2]`) */
+  /** The segment-relative dotted path; duplicate-name siblings carry a `name[k]` qualifier (e.g. `disables.item[2]`) */
   path: string;
   name: string;
   state: ConfigKeyState;
-  /** 覆盖值 === 默认值(显式重申) */
+  /** The override value === the default value (explicitly restated) */
   restated: boolean;
-  /** merged 叶值;超 CONFIG_VIZ_LIST_VALUE_LIMIT 截断 + 尾注(truncateNote) */
+  /** The merged leaf value; over CONFIG_VIZ_LIST_VALUE_LIMIT it truncates + a trailing note (truncateNote) */
   finalValue: string;
 }
 
-/** 段清单(键全量随包,支撑本地搜索/筛选,§5.1) */
+/** The segment roster (all keys ship with the package, supporting local search/filter, §5.1) */
 export interface ConfigVizSectionSummary {
   id: string;
   keyCount: number;
-  /** 覆盖数(含显式重申) */
+  /** The override count (including explicitly restated) */
   overrideCount: number;
   customOnlyCount: number;
   keys: ConfigVizKeyEntry[];
 }
 
-/** resolveState 回包数据(§6;2026-11-11 修正:无 source 字段,数据一律出自 core) */
+/** The resolveState reply data (§6; 2026-11-11 correction: no source field, the data always comes from core) */
 export interface ConfigVizSummary {
-  /** customTree === null(诚实警示条,§5.3) */
+  /** customTree === null (the honest warning bar, §5.3) */
   defaultsOnly: boolean;
   defaultsPath: string | null;
   customPath: string | null;
@@ -69,32 +70,32 @@ export interface ConfigVizSummary {
   }>;
 }
 
-/** selectKey 回包数据:三值对照 + 出处 + 片段(§6) */
+/** The selectKey reply data: the three-value comparison + provenance + snippet (§6) */
 export interface ConfigVizKeyDetail {
   sectionId: string;
   path: string;
   state: ConfigKeyState;
   restated: boolean;
-  /** 仅覆盖新增 → null */
+  /** Override-file-only additions -> null */
   defaultValue: string | null;
-  /** 仅默认 → null */
+  /** Default-only -> null */
   overrideValue: string | null;
   finalValue: string;
-  /** 该节点 sourceComments 原文(resolve 树自带,parse 期捕获) */
+  /** This node's sourceComments original text (carried by the resolve tree, captured at parse time) */
   sourceComments: string[];
-  /** 文案库含义(按显示语言);未收录 → null(如实) */
+  /** The phrasebook meaning (by display language); not collected -> null (as-is) */
   catalogDoc: string | null;
-  /** 文案出处 file:line(kbengine_defaults.xml:618 形) */
+  /** The phrasebook provenance file:line (a kbengine_defaults.xml:618 shape) */
   catalogSource: string | null;
-  /** renderConfigXml 子树片段(复制用) */
+  /** The renderConfigXml subtree fragment (for copying) */
   fragmentXml: string;
-  /** 重名 `<item>` 整表替换标注(§4.2-2) */
+  /** The same-name `<item>` whole-table-replacement note (§4.2-2) */
   mergedByTableReplace?: boolean;
 }
 
-/** 引擎 10 进程段(kbengine_defaults.xml 段名 = 进程名;分组主轴见
- * serverConfigCatalog SERVER_CONFIG_GROUPS 的 process 条目)。顶层段按此
- * 分「进程段/全局段」两组呈现(设计 §3.1)。 */
+/** The engine's 10 process segments (kbengine_defaults.xml segment names = process names; the grouping axis sees
+ * serverConfigCatalog SERVER_CONFIG_GROUPS' process entries). Top-level segments are presented as two groups
+ * by this: "process segments/global segments" (design §3.1). */
 const PROCESS_SECTION_NAMES: ReadonlySet<string> = new Set([
   'baseapp',
   'baseappmgr',
@@ -108,7 +109,7 @@ const PROCESS_SECTION_NAMES: ReadonlySet<string> = new Set([
   'machine'
 ]);
 
-/** 内部叶记录(带 merged 节点引用,详情装配/片段渲染直接取用) */
+/** The internal leaf record (carrying the merged node reference, taken directly by detail assembly/snippet rendering) */
 interface ConfigVizLeaf {
   path: string;
   name: string;
@@ -123,10 +124,11 @@ interface ConfigVizLeaf {
 }
 
 /**
- * 段层定位(镜像 Rust find_among_layers 口径:伪根一层直挂组件段与
- * `<root>` 包裹二层都认)。真实 kbengine_defaults.xml/kbengine.xml 顶层是
- * `<root>` 包裹,resolve 伪根(name='')下单根名为 root → 返回包裹节点;
- * 测试手搓树直接以 root 为名 → 视作包裹本身;扁平形态原样返回。
+ * Segment-layer localization (mirroring the Rust find_among_layers criteria: the fake root's one level
+ * hanging component segments directly and a two-level `<root>` wrapper are both recognized). The real
+ * kbengine_defaults.xml/kbengine.xml top level is `<root>`-wrapped; under the resolve fake root (name='')
+ * the single root is named root -> the wrapper node is returned; a test hand-built tree naming it root
+ * directly -> treated as the wrapper itself; the flat shape returns as-is.
  */
 function sectionLayer(tree: ConfigXmlNode): ConfigXmlNode {
   if (tree.name === 'root') {
@@ -136,12 +138,12 @@ function sectionLayer(tree: ConfigXmlNode): ConfigXmlNode {
   return tree.children.length === 1 && only.name === 'root' ? only : tree;
 }
 
-/** 路径段限定:同名兄弟 >1 时给 `name[k]`(1-based,occurrence 位次) */
+/** The path-segment qualifier: when same-name siblings are >1, give `name[k]` (1-based, the occurrence position) */
 function qualifySegment(name: string, sameNameCount: number, occurrence: number): string {
   return sameNameCount > 1 ? `${name}[${occurrence + 1}]` : name;
 }
 
-/** 解析路径段:`name[2]` → (name, 2);裸 name → (name, 1) */
+/** The parse path segment: `name[2]` -> (name, 2); a bare name -> (name, 1) */
 function parseSegment(segment: string): { name: string; occurrence: number } {
   const match = /^(.*?)(?:\[(\d+)\])?$/.exec(segment);
   if (!match || (match[1].length === 0 && match[2] === undefined)) {
@@ -153,12 +155,12 @@ function parseSegment(segment: string): { name: string; occurrence: number } {
   };
 }
 
-/** 路径段还原为文案库查询用裸名(剥 `[k]` 限定) */
+/** The path segment restored to a bare name for phrasebook queries (strips the `[k]` qualifier) */
 function unqualifySegment(segment: string): string {
   return parseSegment(segment).name;
 }
 
-/** 按(限定)路径段序列在树内寻址:重名段按 occurrence 位次取第 k 个 */
+/** Addresses within the tree by the (qualified) path-segment sequence: same-name segments take the k-th by occurrence position */
 function navigate(root: ConfigXmlNode, segments: readonly string[]): ConfigXmlNode | null {
   let current: ConfigXmlNode | null = root;
   for (const segment of segments) {
@@ -172,15 +174,17 @@ function navigate(root: ConfigXmlNode, segments: readonly string[]): ConfigXmlNo
 }
 
 /**
- * 三树对齐投影(镜像 mergeConfigXml 四分支,见文件头),递归收集 merged 树
- * 全部叶记录:
- * - defaults/custom 同名位次对齐(重名表按位次一一对应);
- * - 两侧皆单且皆容器 → 常规递归(表内叶按值相等算 restated);
- * - 同名多命中(任一侧)→ 整表替换:merged 子树 = 覆盖侧,表内条目全标
- *   覆盖(§4.2-2)+ mergedByTableReplace;表内 restated 仍按位次对齐的
- *   defaults 叶如实计算(重申不伪装成有效修改,§4.1);
- * - 单侧子树/形状替换:叶面按 defaults/custom 在位与否定三态——容器整名
- *   替换下 defaults 侧已有的名 = 覆盖,覆盖容器里的新名 = 新增(§4.2-1)。
+ * The three-tree alignment projection (mirroring mergeConfigXml's four branches, see the file head),
+ * recursively collecting every leaf record of the merged tree:
+ * - defaults/custom align by name and position (same-name tables align one-to-one by position);
+ * - both sides single and both containers -> normal recursion (in-table leaves count restated by value equality);
+ * - same-name multi-hit (either side) -> whole-table replacement: the merged subtree = the override side,
+ *   every table entry marked override (§4.2-2) + mergedByTableReplace; in-table restated is still
+ *   computed honestly against the position-aligned defaults leaves (a restated is never disguised
+ *   as a valid change, §4.1);
+ * - one-side subtree/shape replacement: the leaf face takes the defaults/custom present-or-absent three
+ *   states — under a container whole-name replacement, names already on the defaults side = override;
+ *   new names inside the override container = additions (§4.2-1).
  */
 function collectLeaves(
   defaults: ConfigXmlNode | null,
@@ -196,15 +200,15 @@ function collectLeaves(
     const bothLeaves = defaultsIsLeaf && customIsLeaf;
     let state: ConfigKeyState;
     if (tableReplace) {
-      // §4.2-2:整表替换的表内条目全标覆盖(默认侧同位叶存在与否不影响主轴)
+      // §4.2-2: every entry in a whole-table-replaced table is marked override (whether a same-position leaf exists on the default side does not affect the axis)
       state = 'overridden';
     } else if (custom === null) {
       state = 'defaults-only';
     } else if (defaults === null) {
       state = 'custom-only';
     } else {
-      // 两侧都有:覆盖命中(merged = 覆盖侧产物);形状替换(容器换叶/叶换
-      // 容器)同归覆盖——键在 defaults 里存在过,不装「纯新增」(§4.2-1)
+      // Both sides have it: an override hit (merged = the override side's product); a shape replacement (container swapped for
+      // leaf/leaf swapped for container) also counts as override — the key once existed in defaults, never posing as "purely new" (§4.2-1)
       state = 'overridden';
     }
     out.push({
@@ -221,7 +225,7 @@ function collectLeaves(
     });
     return;
   }
-  // merged 子节点按名分组(保持首次出现序;重名 = 表,位次对齐两侧同名位次)
+  // The merged children group by name (first-appearance order kept; same-name = a table, positions aligned with both sides' same positions)
   const mergedNames: string[] = [];
   for (const child of merged.children) {
     if (!mergedNames.includes(child.name)) {
@@ -247,22 +251,22 @@ function collectLeaves(
         defaultsChild.children.length > 0 &&
         customChild.children.length > 0;
       if (defaultsOnes.length > 1 || customOnes.length > 1) {
-        // 整表替换:merged 子树 = 覆盖侧,表内条目全标覆盖(§4.2-2);
-        // defaults 同位叶仍随下传供 restated 如实对拍
+        // Whole-table replacement: the merged subtree = the override side, every table entry marked override (§4.2-2);
+        // the defaults same-position leaf still rides along downstream for the restated honest comparison
         collectLeaves(defaultsChild, customChild, mergedChild, true, childPath, out);
       } else if (recurseBothContainers) {
-        // 常规递归:两侧同名容器逐名对齐下钻(§4.1 merge 语义)
+        // The normal recursion: both sides' same-name containers align name by name and descend (§4.1 merge semantics)
         collectLeaves(defaultsChild, customChild, mergedChild, tableReplace, childPath, out);
       } else {
-        // 单侧子树(纯 defaults/custom 递归)或单命中形状替换:
-        // 叶面按 defaults/custom 在位与否定三态
+        // A one-side subtree (pure defaults/custom recursion) or a single-hit shape replacement:
+        // the leaf face takes the defaults/custom present-or-absent three states
         collectLeaves(defaultsChild, customChild, mergedChild, tableReplace, childPath, out);
       }
     }
   }
 }
 
-/** 单段投影:merged 段 + 两侧同名段 → 叶记录集 */
+/** The single-segment projection: the merged segment + both sides' same-name segments -> the leaf record set */
 function collectSectionLeaves(
   defaultsTree: ConfigXmlNode | null,
   customTree: ConfigXmlNode | null,
@@ -281,7 +285,7 @@ function collectSectionLeaves(
   return leaves;
 }
 
-/** 叶记录 → 键列表条目(长值截断 + 尾注;详情区完整值不受影响,§6.1) */
+/** Leaf record -> key-list entry (long-value truncation + trailing note; the detail pane's full value is unaffected, §6.1) */
 function toKeyEntry(
   leaf: ConfigVizLeaf,
   truncateNote?: (chars: number) => string
@@ -301,10 +305,10 @@ function toKeyEntry(
 }
 
 /**
- * 全量投影:resolve 三树 → 段清单(§6 ConfigVizSummary)。
- * defaultsTree/merged 缺失返回 null(§8-4 无配置文件空态,不伪造三态);
- * customTree === null → defaultsOnly(§5.3 诚实警示条)。顶层段按引擎
- * 10 进程段分「进程段/全局段」两组(§3.1)。
+ * The full projection: the resolve three trees -> the segment roster (§6 ConfigVizSummary).
+ * Missing defaultsTree/merged returns null (§8-4 the no-config-file empty state, never faking the
+ * three states); customTree === null -> defaultsOnly (§5.3 the honest warning bar). Top-level segments
+ * split into "process segments/global segments" by the engine's 10 process segments (§3.1).
  */
 export function buildConfigVizSummary(
   input: ConfigVizTreeInput,
@@ -345,9 +349,10 @@ export function buildConfigVizSummary(
 }
 
 /**
- * 键详情装配(§4.3/§6 ConfigVizKeyDetail):三值对照 + sourceComments 原文 +
- * 文案库含义(findServerConfigItemDoc 三级回落,未收录如实 null)+ 复制用
- * renderConfigXml 子树片段。键不在 merged 树内返回 null(前端保持原详情)。
+ * Key-detail assembly (§4.3/§6 ConfigVizKeyDetail): the three-value comparison + the sourceComments
+ * original text + the phrasebook meaning (findServerConfigItemDoc's three-level fallback, uncollected
+ * is an honest null) + the renderConfigXml subtree fragment for copying. A key not in the merged tree
+ * returns null (the front end keeps its existing detail).
  */
 export function buildConfigVizKeyDetail(
   input: ConfigVizTreeInput,
@@ -368,8 +373,8 @@ export function buildConfigVizKeyDetail(
   if (!node) {
     return null;
   }
-  // 叶面三态/重申/整表标注优先取投影记录(与列表判定同源);容器路径
-  // (不在叶清单里)按节点在位对齐兜底,不虚构值。
+  // The leaf-face three states/restated/whole-table notes prefer the projection record (same source as the
+  // list verdict); container paths (not in the leaf roster) fall back to the node's present-and-aligned state, never inventing values.
   const leaf =
     collectSectionLeaves(defaultsTree, customTree, section).find(
       entry => entry.path === path

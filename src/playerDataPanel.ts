@@ -1,17 +1,20 @@
 /**
- * CLONE-P5 骨架(用户令 2026-11-06):「玩家数据」专用**只读**面板。
+ * The CLONE-P5 skeleton (user order 2026-11-06): a dedicated **read-only** "player data" panel.
  *
- * 硬约束(用户令,非建议):
- * - 不做通用 MySQL 客户端;界面**零编辑字段**——连接要素只来自引擎**最终
- *   合成配置**(resolve dbInterface:defaults+元件 kbengine.xml 同键覆盖真值,
- *   与引擎实跑同源;用户令 2026-11-09),不接受任何手填/改写;
- * - 只能查询:连接测试(SELECT 1)与按 dbid 查询玩家(只读 SELECT);
- *   一切查询经 databaseDrift 只读执行器(语句白名单 + READ ONLY 会话双保险);
- * - 密码永不回显:面板只显示掩码/密文标记;明文仅在连接期由
- *   serverConfigMerge 就地读取(与引擎配置同源,RSA 密文不解读)。
+ * Hard constraints (user order, not suggestions):
+ * - No generic MySQL client; the UI has **zero editable fields** — connection essentials come only
+ *   from the engine's **final merged config** (resolve dbInterface: defaults + component kbengine.xml
+ *   same-key override truth, same source as a real engine run; user order 2026-11-09); no hand-typed
+ *   or overridden values are accepted;
+ * - Query only: connection test (SELECT 1) and per-dbid player query (read-only SELECT);
+ *   every query runs through the databaseDrift read-only executor (statement whitelist +
+ *   READ ONLY session, double insurance);
+ * - Passwords never echo: the panel shows only masks/ciphertext markers; plaintext exists only during
+ *   the connection window, read in place by serverConfigMerge (same source as engine config; RSA
+ *   ciphertext is not interpreted).
  *
- * 写操作(导入/回写)不属于本面——只走计划书 §2 的专门 Import 边界
- * (kode-db-clone apply),与现有数据库面板同样保持只读。
+ * Write operations (import/writeback) are not this face — they go only through the dedicated Import
+ * boundary of the plan document §2 (kode-db-clone apply), kept read-only like the existing database panel.
  */
 import * as vscode from 'vscode';
 
@@ -32,28 +35,29 @@ import {
 } from './serverConfigMerge';
 import { maskConnectionSecrets } from './backend/reproductionSummary';
 
-/** 只读查询结果输出通道(展示面,不可编辑;值 = l10n 英文源串) */
+/** The read-only query result output channel (a display face, not editable; value = the l10n English source string) */
 export const PLAYER_DATA_CHANNEL_NAME = 'KBEngine Player Data (read-only)';
 
 /**
- * UX-REVIEW-008a 最近一次状态账本(查询/连接检查各一条;可回看:
- * 结果摘要+结果时间+结果入口都在树上,信息消息一闪而过不再是唯一呈现)。
+ * UX-REVIEW-008a the latest status ledger (one entry each for query/connection check; reviewable:
+ * result summary + result time + result entry all live in the tree, so a flashing info message is no
+ * longer the only presentation).
  */
 export const playerTaskStatusStore = new PlayerTaskStatusStore();
 
-/** 结果输出通道(VS Code 按名复用同一实例;详情落通道=可回看结果入口) */
+/** The result output channel (VS Code reuses the same instance by name; details land in the channel = a reviewable result entry) */
 function playerDataChannel(): vscode.OutputChannel {
   return vscode.window.createOutputChannel(l10nText(PLAYER_DATA_CHANNEL_NAME));
 }
 
-/** UX-REVIEW-008a 结果入口:打开结果详情通道(树节点命令与命令面板共用) */
+/** UX-REVIEW-008a result entry: opens the result details channel (shared by tree node command and command palette) */
 export function showPlayerDataResult(): void {
   playerDataChannel().show(true);
 }
 
-/** 结构化运行结果:消息给信息提示,结果态给状态账本(008a 六态);
- *  reason = 与语言无关的失败原因码,动作面按原因给按钮(010d:比较不依赖
- *  固定语言文字),不按译文匹配。 */
+/** The structured run result: the message goes to the info prompt, the result state to the status ledger (008a's six states);
+ *  reason = a language-independent failure reason code; the action face offers buttons per reason (010d: comparison never depends
+ *  on fixed language text), never matching against translated text. */
 export interface PlayerTaskRunResult {
   message: string;
   outcome: Extract<PlayerTaskOutcome, 'empty' | 'success' | 'failed'>;
@@ -61,16 +65,16 @@ export interface PlayerTaskRunResult {
 }
 
 /**
- * UX-REVIEW-008b 与真实原因对应的动作标签:失败给「重试」(可重入),
- * 一切失败/拒绝给「查看详情」(通道落原始诊断);缺配置再加配置定位
- * (发现报告)。动作只指向真实可执行命令,不造按钮。
- * UX-REVIEW-010d:标签调用期取词(英文 'Run' 同约定——选中值与比对值取
- * 同一翻译,比较不依赖固定语言文字)。
+ * UX-REVIEW-008b action labels matching the real reason: failure gets "Retry" (re-entrant),
+ * every failure/refusal gets "View details" (raw diagnostics land in the channel); missing config additionally
+ * gets "Locate config" (the discovery report). Actions point only at real executable commands, no invented buttons.
+ * UX-REVIEW-010d: labels resolve their words at call time (same convention as the English 'Run' — the selected
+ * value and the compared value take the same translation, comparison never depends on fixed language text).
  */
 export const playerTaskRetryLabel = (): string => l10nText('Retry');
 export const playerTaskShowDetailLabel = (): string => l10nText('View details');
 
-/** 原始错误用于诊断但不暴露密码:赋值形态/URL userinfo 一律遮蔽(008b) */
+/** The raw error for diagnostics but never exposing the password: assignment forms/URL userinfo are always masked (008b) */
 export function maskPlayerTaskErrorText(text: string): string {
   return maskConnectionSecrets(text);
 }
@@ -81,15 +85,16 @@ interface PlayerDataNodeItem {
   tooltip?: string | vscode.MarkdownString;
   collapsibleState?: vscode.TreeItemCollapsibleState;
   children?: PlayerDataNodeItem[];
-  /** 点击执行的既有命令 id(004a 任务入口;缺省 = 纯说明条目) */
+  /** The existing command id executed on click (the 004a task entry; default = a plain informational entry) */
   commandId?: string;
   contextValue?: string;
 }
 
 /**
- * UX-REVIEW-004a 玩家数据任务入口(纯函数,便于单测):只读查询 / 导出玩家 /
- * 导入到本地或测试库三条真实可执行路径,说明文案点明「数据来自已持久化
- * 数据库,不代表在线状态」。条目全部指向既有真实命令,不新增不可执行按钮。
+ * UX-REVIEW-004a player data task entries (a pure function, unit-test friendly): three real executable
+ * paths — read-only query / export players / import to a local or test database; the description text
+ * states "data comes from the persisted database and does not represent online state". Every entry points
+ * at an existing real command; no non-executable buttons are added.
  */
 export function buildPlayerDataTaskEntries(): PlayerDataNodeItem[] {
   return [
@@ -123,11 +128,11 @@ export function buildPlayerDataTaskEntries(): PlayerDataNodeItem[] {
   ];
 }
 
-// UX-REVIEW-004d:只读查询缺配置闸(纯函数)。降级文案点明连接要素只来自
-// 引擎配置派生(dbmgr/databaseInterfaces/default),绝不把克隆 Source/Target
-// 台账当成只读查询的配置来源;恢复动作指向真实的发现报告与连接检查命令。
-// UX-REVIEW-010d:文案/标签调用期取词;动作判定改用与语言无关的原因码
-// (PlayerTaskRunResult.reason),不按译文匹配。
+// UX-REVIEW-004d: the read-only query missing-config gate (a pure function). The degraded text states that connection essentials come only
+// from engine config derivation (dbmgr/databaseInterfaces/default); the clone Source/Target ledger is never
+// treated as the read-only query's config source; recovery actions point at the real discovery report and connection check commands.
+// UX-REVIEW-010d: text/labels resolve at call time; action decisions use the language-independent reason code
+// (PlayerTaskRunResult.reason), never matching translated text.
 export const readOnlyQueryMissingConfigMessage = (): string =>
   l10nText(
     'Read-only query needs the engine database config (derived from dbmgr/databaseInterfaces/default; unrelated to clone Source/Target profiles) — not found.'
@@ -140,9 +145,9 @@ export const readOnlyQueryCheckConnectionLabel = (): string =>
 export function readOnlyQueryConfigGate(
   profile?: ReturnType<typeof getDerivedDatabaseProfile>
 ): string | null {
-  // 2026-11-27 用户令:最终配置是主真源——派生档案缺席但合成配置有
-  // dbInterface 时照样放行(调用方先 await ensureConfigResolved 暖缓存)。
-  // 保留 profile 参数兼容既有测试/调用点,profile 缺席不否决最终配置。
+  // 2026-11-27 user order: the final config is the primary truth source — when the derived profile is absent but the merged config
+  // has dbInterface, it is admitted all the same (the caller first awaits ensureConfigResolved to warm the cache).
+  // The profile parameter is kept for compatibility with existing tests/call sites; an absent profile never vetoes the final config.
   if (profile || resolveDatabaseInterfaceConfig()) {
     return null;
   }
@@ -150,14 +155,16 @@ export function readOnlyQueryConfigGate(
 }
 
 /**
- * 连接档案面板视图(用户令 2026-11-09):连接要素一律以**最终合成配置**
- * (resolve dbInterface,defaults+custom 同键覆盖真值)为准——引擎实跑读的
- * 就是这份;Rust 派生档案(configDerive 缓存)只补 dbType,并在 core 不可知
- * 时作如实回落。defaults+custom 两面缓存失效时机不同,主真源唯一后不再
- * 出现「host 来自派生缓存、密码来自 resolve 缓存」的异源组合。
+ * The connection profile panel view (user order 2026-11-09): connection essentials always follow the
+ * **final merged config** (resolve dbInterface, defaults+custom same-key override truth) — this is what
+ * a real engine run reads; the Rust derived profile (the configDerive cache) only supplements dbType and
+ * serves as an honest fallback when core is unavailable. The defaults and custom cache faces invalidate at
+ * different times; with a single primary truth source, the mixed-source combination "host from the derived
+ * cache, password from the resolve cache" can no longer appear.
  *
- * defaultsOnly = 未发现元件 kbengine.xml(发现链 customTree 为空):此时
- * 最终配置就是引擎默认值,连接大概率不通——如实标注,绝不装成实际连接值。
+ * defaultsOnly = no component kbengine.xml discovered (the discovery chain's customTree is empty): then
+ * the final config is the engine defaults and the connection likely fails — labeled honestly, never posing
+ * as actual connection values.
  */
 export interface PlayerDatabaseView {
   available: boolean;
@@ -168,13 +175,13 @@ export interface PlayerDatabaseView {
   databaseName: string;
   encrypt: boolean;
   characterSet: string;
-  /** 明文密码(仅 encrypt=false 时由 resolve 面提取;RSA 密文不解读) */
+  /** The plaintext password (extracted by the resolve face only when encrypt=false; RSA ciphertext is not interpreted) */
   plainPassword?: string;
-  /** true = 未发现元件 kbengine.xml,当前值为引擎默认(非最终部署真值) */
+  /** true = no component kbengine.xml discovered, current values are engine defaults (not final deployment truth) */
   defaultsOnly: boolean;
 }
 
-/** 面板视图装配(同步读两缓存;async 入口须先 ensureConfigDerivedScanRoot) */
+/** The panel view assembly (reads both caches synchronously; async entry points must first ensureConfigDerivedScanRoot) */
 export function buildPlayerDatabaseView(): PlayerDatabaseView | null {
   const final = resolveDatabaseInterfaceConfig();
   if (final) {
@@ -193,8 +200,8 @@ export function buildPlayerDatabaseView(): PlayerDatabaseView | null {
       defaultsOnly
     };
   }
-  // resolve 无 dbInterface(core 不可知/RPC 失败):派生档案如实回落
-  // (密码不在派生面,plaintextUnavailable 由调用方按无密码处理)。
+  // resolve has no dbInterface (core unavailable/RPC failure): the derived profile falls back honestly
+  // (the password is not on the derived face; plaintextUnavailable is handled as no-password by the caller).
   const profile = getDerivedDatabaseProfile();
   if (!profile) {
     return null;
@@ -212,15 +219,16 @@ export function buildPlayerDatabaseView(): PlayerDatabaseView | null {
   };
 }
 
-/** defaults-only 告警文案(面板描述/tooltip 与命令结果共用,用户令:不许把
- * 引擎默认值装成最终配置;UX-REVIEW-010d 调用期取词) */
+/** The defaults-only warning text (shared by panel description/tooltip and command results; user order: engine defaults
+ * must never pose as the final config; UX-REVIEW-010d call-time wording) */
 export const playerDatabaseDefaultsOnlyWarning = (): string =>
   l10nText(
     'Component kbengine.xml was not found; the values above are engine defaults (kbengine_defaults.xml), not the final merged config. If your deployment uses a custom database address, place kbengine.xml under assetsRoot res/server/ (or check the kbengine.assetsRoot setting) and retry.'
   );
 
 /**
- * 连接档案节点(纯函数,便于单测):密码只出掩码标记,永不出值。
+ * Connection profile nodes (a pure function, unit-test friendly): the password only ever appears as a
+ * mask marker, never as a value.
  */
 export function buildPlayerDataTreeNodes(
   view: PlayerDatabaseView | null
@@ -237,8 +245,8 @@ export function buildPlayerDataTreeNodes(
       }
     ];
   }
-  // KODE-REDIS-UI-001:连接面支持 mysql/redis 双后端;redis 的连接要素
-  // 与 mysql 同源(引擎 dbInterface),仅键空间/预览走 redis 面。
+  // KODE-REDIS-UI-001: the connection face supports mysql/redis dual backends; redis's connection essentials
+  // share the mysql source (the engine dbInterface); only keyspace/preview go through the redis face.
   const kind = view.dbType === 'mysql' ? 'mysql' : view.dbType === 'redis' ? 'redis' : `${view.dbType}${l10nText(' (unknown)')}`;
   const password = view.encrypt
     ? l10nText('●●●●●● (RSA ciphertext, not decrypted)')
@@ -322,12 +330,12 @@ export class PlayerDataTreeProvider implements vscode.TreeDataProvider<PlayerDat
     if (element?.children) {
       return element.children.map(toItem);
     }
-    // 首取顺手触发派生(幂等);未就绪时本帧如实展示「未找到」,下一轮刷新补。
+    // The first fetch conveniently triggers derivation (idempotent); when not ready this frame honestly shows "not found", the next refresh fills it.
     void ensureConfigDerivedScanRoot().catch(() => {
-      /* 派生失败:面板如实降级为未找到 */
+      /* Derivation failed: the panel degrades honestly to not-found */
     });
-    // 顶层 = 任务入口(004a)+ 连接档案 + 最近一次状态(008a 可回看);
-    // 任务条目指向既有真实命令。
+    // Top level = task entries (004a) + connection profile + the latest status (008a reviewable);
+    // task entries point at existing real commands.
     return [
       ...buildPlayerDataTaskEntries().map(toItem),
       ...buildPlayerDataTreeNodes(buildPlayerDatabaseView()).map(toItem),
@@ -336,7 +344,7 @@ export class PlayerDataTreeProvider implements vscode.TreeDataProvider<PlayerDat
   }
 }
 
-/** 最终配置视图 → 只读连接(密码只在此处聚合,不落任何日志/展示) */
+/** Final config view -> read-only connection (the password aggregates only here, never lands in any log/display) */
 function buildConnectionConfig(): {
   config: DatabaseInterfaceConfig;
   plaintextUnavailable: boolean;
@@ -362,8 +370,9 @@ function buildConnectionConfig(): {
 }
 
 /**
- * 连接测试(只读 SELECT 1):成功给出耗时,失败如实降级(不回显密码)。
- * 结构化结果供 008a 状态账本记账;结果行同步落输出通道(可回看)。
+ * Connection test (read-only SELECT 1): success reports the elapsed time, failure degrades honestly
+ * (no password echo). The structured result feeds the 008a status ledger; the result line lands in the
+ * output channel synchronously (reviewable).
  */
 export async function runPlayerConnectionTest(): Promise<PlayerTaskRunResult> {
   const built = buildConnectionConfig();
@@ -407,17 +416,17 @@ export async function runPlayerConnectionTest(): Promise<PlayerTaskRunResult> {
     return { message, outcome: 'failed' };
   } finally {
     await executor?.close().catch(() => {
-      /* 关闭失败不掩盖主结果 */
+      /* A close failure never masks the main result */
     });
   }
 }
 
-/** 连接测试(字符串呈现;状态记账与通道落盘见 runPlayerConnectionTest) */
+/** Connection test (string presentation; status accounting and channel landing live in runPlayerConnectionTest) */
 export async function testPlayerDatabaseConnection(): Promise<string> {
   return (await runPlayerConnectionTest()).message;
 }
 
-/** dbid 输入校验:仅十进制正整数(安全内联;非参数面经白名单执行器) */
+/** dbid input validation: decimal positive integers only (inlined for safety; non-parameter faces go through the whitelist executor) */
 export function buildPlayerQuerySql(dbid: string, tablePrefix: string): string | null {
   if (!/^\d+$/.test(dbid.trim())) {
     return null;
@@ -427,8 +436,8 @@ export function buildPlayerQuerySql(dbid: string, tablePrefix: string): string |
 }
 
 /**
- * 按 dbid 查询玩家(只读):结果整表 JSON 落输出通道展示,零编辑。
- * 结构化结果区分空结果/成功/失败,供 008a 状态账本记账。
+ * Player query by dbid (read-only): the result lands in the output channel as a whole-table JSON
+ * display, zero edits. The structured result distinguishes empty/success/failure for 008a ledger accounting.
  */
 export async function runPlayerQueryByDbid(dbid: string): Promise<PlayerTaskRunResult> {
   const sql = buildPlayerQuerySql(
@@ -481,20 +490,21 @@ export async function runPlayerQueryByDbid(dbid: string): Promise<PlayerTaskRunR
     return { message, outcome: 'failed' };
   } finally {
     await executor?.close().catch(() => {
-      /* 关闭失败不掩盖主结果 */
+      /* A close failure never masks the main result */
     });
   }
 }
 
-/** 按 dbid 查询玩家(字符串呈现;状态记账见 runPlayerQueryByDbid) */
+/** Player query by dbid (string presentation; status accounting lives in runPlayerQueryByDbid) */
 export async function queryPlayerByDbid(dbid: string): Promise<string> {
   return (await runPlayerQueryByDbid(dbid)).message;
 }
 
 /**
- * UX-REVIEW-008a 最近一次状态节点(纯装配,便于单测):查询/连接检查各一条,
- * 六态渲染——未运行(无时间无入口,不造不可执行按钮)/进行中/终态(带
- * 结果时间与结果入口)。summary 进 tooltip,不进树行(树行保持一行可读)。
+ * UX-REVIEW-008a latest-status nodes (pure assembly, unit-test friendly): one entry each for query/
+ * connection check, six-state rendering — not-run (no time, no entry, no non-executable buttons invented)/
+ * in-progress/terminal (with result time and result entry). summary goes in the tooltip, not the tree
+ * row (tree rows stay one readable line).
  */
 export function buildPlayerTaskStatusNodes(): PlayerDataNodeItem[] {
   const tasks: Array<{ task: PlayerTaskKind; label: string }> = [

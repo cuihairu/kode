@@ -1,44 +1,45 @@
-// C-19:def↔Python 方法一致性规则(诊断 + 一键骨架)的纯逻辑半边。
+// C-19: the pure-logic half of the def<->Python method consistency rule (diagnostics + one-click skeleton).
 //
-// 边界:跨文件集合差(def 方法 vs 同名实体类 Python 实现)的**判定与定位**
-// 归本模块(纯函数,无 vscode 依赖,可单测);数据收集(读 def/扫 Python 符号
-// 索引)在 entityMapping 的查询面,诊断/CodeAction 接线在 languageProviders 与
-// extension。集合差口径与 Go to Implementations / IDE-NAV-014 同一实现查询面
-// (listMethodImplementationsByIdentity)——诊断、CodeAction、跳转三方一致。
+// Boundary: the **verdict and location** of the cross-file set difference (def methods vs the same-named entity class's Python implementations)
+// belongs to this module (pure functions, no vscode dependency, unit-testable); data collection (reading defs / scanning the Python symbol
+// index) lives in entityMapping's query face; diagnostics/CodeAction wiring lives in languageProviders and
+// extension. The set-difference criteria share the same implementation-query face as Go to Implementations / IDE-NAV-014
+// (listMethodImplementationsByIdentity) — diagnostics, CodeAction and jump stay three-way consistent.
 //
-// 两条规则:
-//  - def-method-missing-in-python(def 方法在对应实体类无实现)→ 警告,定位在
-//    def 方法行,关联提示目标 Python 文件与类名。默认开。
-//  - python-method-not-in-def(Python 有 def 无)→ 默认关(防误报,可配);跳过
-//    引擎钩子(KBENGINE_HOOKS)与 dunder,仅剩真「有实现无声明」候选。
+// Two rules:
+//  - def-method-missing-in-python (a def method has no implementation in the matching entity class) -> warning, located on
+//    the def method line, with related info naming the target Python file and class name. On by default.
+//  - python-method-not-in-def (Python has the method, def does not) -> off by default (guards against false positives, configurable); skips
+//    engine hooks (KBENGINE_HOOKS) and dunders, leaving only true "implemented but undeclared" candidates.
 //
-// 规则标识符(todo 命名):`def-method-missing-in-python` / `python-method-not-in-def`。
-// 正向规则诊断 code = Rust lint 规则 id `def-method-missing-in-python`(必须与
-// languageProviders 的 DEF_PYTHON_PARITY_DIAGNOSTIC_CODE 及 Rust lint 规则 id
-// 同值,否则 CodeAction 严格比较不命中 → 恒空;KODE-AUD-002 统一);反向规则
-// 无 Rust/CodeAction 对接口,沿用惯例 `kbengine.<camelCase>`(同 kbengine.receiverNone)。
+// Rule identifiers (todo naming): `def-method-missing-in-python` / `python-method-not-in-def`.
+// The forward rule's diagnostic code = the Rust lint rule id `def-method-missing-in-python` (it must equal
+// languageProviders' DEF_PYTHON_PARITY_DIAGNOSTIC_CODE and the Rust lint rule id,
+// otherwise CodeAction's strict comparison never matches -> always empty; unified in KODE-AUD-002); the reverse rule
+// has no Rust/CodeAction counterpart and follows the convention `kbengine.<camelCase>` (same as kbengine.receiverNone).
 
 import { PYTHON_BUILTIN_TYPE_ANNOTATIONS } from '../pythonTypeStubs';
 
-/** 诊断 code:def 方法在对应实体类 Python 脚本无实现(默认开) */
+/** Diagnostic code: the def method has no implementation in the matching entity class's Python script (on by default) */
 export const DEF_METHOD_MISSING_DIAGNOSTIC_CODE = 'def-method-missing-in-python';
-/** 诊断 code:Python 实体类方法在 def 中无声明(默认关,防误报) */
+/** Diagnostic code: a Python entity-class method has no declaration in the def (off by default, guards against false positives) */
 export const PYTHON_METHOD_NOT_IN_DEF_DIAGNOSTIC_CODE = 'kbengine.pythonMethodNotInDef';
-/** CodeAction 应用后按 def URI 重算缺实现诊断的命令(编辑后诊断消除) */
+/** Command that recomputes missing-implementation diagnostics by def URI after a CodeAction applies (diagnostics clear after the edit) */
 export const KBENGINE_DEF_METHOD_CONSISTENCY_REVALIDATE_COMMAND =
   'kbengine.defMethodConsistency.revalidate';
 
-/** 一键骨架体类型:pass(空体)或 raise(NotImplementedError),可配 */
+/** One-click skeleton body kind: pass (empty body) or raise (NotImplementedError), configurable */
 export type MethodStubBody = 'pass' | 'raise';
 
-/** 仅内建注解(可直接出现在方法签名,无需引入 typing):int/float/str/bool/bytes */
+/** Builtin annotations only (can appear directly in a method signature without importing typing): int/float/str/bool/bytes */
 const BUILTIN_ANNOTATIONS = new Set(['int', 'float', 'str', 'bool', 'bytes']);
 
 /**
- * def 参数类型(<Arg> 文本)→ Python 签名注解。只映射**内建名**注解
- * (PYTHON_BUILTIN_TYPE_ANNOTATIONS 同源,单一事实源):Tuple/Dict/List/Any 等
- * typing 泛型名需要 import 才能安全求值,骨架是纯插入编辑(不碰文件头),故
- * 不发射未导入名字,返回 undefined → 调用方退化为裸参数名(argN)。
+ * def argument type (<Arg> text) -> Python signature annotation. Maps **builtin name** annotations
+ * only (same source as PYTHON_BUILTIN_TYPE_ANNOTATIONS, single source of truth): typing generic
+ * names like Tuple/Dict/List/Any need an import to evaluate safely, and the skeleton is a pure
+ * insertion edit (never touches the file head), so unimported names are never emitted; returns
+ * undefined -> the caller degrades to bare parameter names (argN).
  */
 export function defArgTypeToPythonAnnotation(typeText: string): string | undefined {
   const trimmed = (typeText || '').trim();
@@ -53,8 +54,8 @@ export function defArgTypeToPythonAnnotation(typeText: string): string | undefin
 }
 
 /**
- * 生成方法骨架(4 空格缩进,与 IDE-NAV-014 输出形态一致,形参自 def <Arg>
- * 类型映射)。body='pass' 空体;body='raise' 抛 NotImplementedError。
+ * Generates the method skeleton (4-space indent, same output shape as IDE-NAV-014, parameters
+ * mapped from the def <Arg> types). body='pass' gives an empty body; body='raise' throws NotImplementedError.
  */
 export function buildMethodStubCode(
   methodName: string,
@@ -70,27 +71,29 @@ export function buildMethodStubCode(
   return `    def ${methodName}(${signature}):\n${bodyLine}\n`;
 }
 
-/** 实体 def 方法缺实现的记录(来自 entityMapping 查询面) */
+/** Record of a def method missing its implementation (from the entityMapping query face) */
 export interface DefMethodGap {
   name: string;
-  /** 1 基行号(def 方法声明行) */
+  /** 1-based line number (the def method declaration line) */
   line: number;
   section: string;
   declaredArgs: string[];
   ownerName: string;
   ownerFile: string;
   /**
-   * C-19-MRO:MRO 臂已查过的继承链类名(MRO 序,含属主自身)。臂生效且链上
-   * 无实现才给(说明只写真实查过的链);臂未生效(注入缺失/链解析不出)不带,
-   * 诊断保持现状口径。
+   * C-19-MRO: class names along the inheritance chain the MRO arm already checked (MRO order,
+   * including the owner itself). Attached only when the arm took effect and the chain has no
+   * implementation (the note lists only the genuinely checked chain); when the arm did not take
+   * effect (injection missing / chain unresolvable) it is omitted and the diagnostic keeps its
+   * current criteria.
    */
   mroChainClassNames?: string[];
 }
 
-/** 缺实现诊断项(纯数据,接线侧转 vscode.Diagnostic) */
+/** Missing-implementation diagnostic items (pure data; the wiring side converts to vscode.Diagnostic) */
 export interface DefMethodMissingItem {
   message: string;
-  /** 0 基字节偏移与方法名长度(诊断定位) */
+  /** 0-based byte offset and method-name length (diagnostic location) */
   startOffset: number;
   endOffset: number;
   related: { targetFile: string; label: string };
@@ -105,9 +108,10 @@ const SECTION_LABELS: Record<string, string> = {
 const basenameOf = (filePath: string): string => filePath.split(/[\\/]/).pop() || filePath;
 
 /**
- * def 方法缺实现诊断项(纯函数):给定 def 原文与缺实现记录,逐条定位方法名
- * 字节区间并组装消息与关联目标。方法名在声明行内定位(首个 `<name` 出现),
- * 定位不到回退整行区间。
+ * Diagnostics for def methods missing implementations (pure function): given the def source text
+ * and the missing-implementation records, locates each method name's byte range and assembles the
+ * message and related targets. The method name is located within its declaration line (first
+ * `<name` occurrence); falls back to the whole line range when not found.
  */
 export function collectDefMethodMissingItems(
   defText: string,
@@ -127,8 +131,8 @@ export function collectDefMethodMissingItems(
     const lineEnd = lineStarts[lineIndex + 1] ?? defText.length;
     const sectionLabel = SECTION_LABELS[gap.section] ?? gap.section;
     const fileBase = basenameOf(gap.ownerFile);
-    // C-19-MRO:臂查过继承链且无实现时注明已查链(父类也无实现的说明),
-    // 链类名按 MRO 序;臂未生效时消息与旧口径逐字一致。
+    // C-19-MRO: when the arm checked the inheritance chain and found no implementation, note the checked chain (parents also lack implementations),
+    // chain class names in MRO order; when the arm did not take effect the message stays byte-identical to the old criteria.
     const mroNote =
       gap.mroChainClassNames && gap.mroChainClassNames.length > 0
         ? `;继承链 ${gap.mroChainClassNames.join(' → ')} 亦无实现`
@@ -155,19 +159,19 @@ export function collectDefMethodMissingItems(
   return items;
 }
 
-/** 反向记录:Python 实体类方法在 def 无声明(默认关) */
+/** Reverse record: a Python entity-class method with no declaration in the def (off by default) */
 export interface PythonMethodNotInDefGap {
   methodName: string;
   line: number;
   character: number;
 }
 
-/** 反向诊断项(定位在 Python 方法行) */
+/** Reverse diagnostic item (located on the Python method line) */
 export interface PythonMethodNotInDefItem {
   message: string;
   line: number;
   character: number;
-  /** 方法名长度(0 基) */
+  /** Method name length (0-based) */
   length: number;
 }
 

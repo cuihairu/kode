@@ -1,21 +1,21 @@
-//! HR-HASH-007/008 接线批:def 指纹 Inspector + 修改触发三路判定。
+//! HR-HASH-007/008 wiring batch: the def fingerprint Inspector + change-triggered three-way verdict.
 //!
-//! - **Inspector(HR-HASH-007)**:命令 kbengine.def.fingerprintInspector——
-//!   活动编辑器须为 .def;完整路径、三类值(fileHash/语义指纹/引擎面)、
-//!   算法与版本(resolveFingerprintProfile 档案+DEF_FINGERPRINT_SPEC_VERSION
-//!   +插件 API 版本)、计算时间、读面来源、复制按钮(webview 单列面板,
-//!   复用既有 createWebviewPanel 模式,不新造框架)。
-//! - **修改触发(HR-HASH-008)**:.def 保存事件 → 台账上次快照 vs 当前快照
-//!   三路判定(fileChanged/semanticChanged/appliedConsistency)→ 结论落
-//!   「KBEngine Def 分析」通道(与 defMd5Check 同名合并);首见只存底不判。
-//! - **VFS 字节复用(HR-HASH-002)**:读面经 readSharedFileSnapshot(打开
-//!   缓冲区优先,未保存缓冲区进指纹),来源标签如实入面板/台账;不为
-//!   UI 显示单独重读文件。
-//! - **applied 维度诚实边界**:def 文件无逐文件运行时回执(回执注册表只
-//!   收热更 .py 面),三路判定的 applied 路如实 unknown+点名原因;工作区
-//!   闭包 MD5 与 SDK 盖章是另一账(defMd5Check 命令面),面板如有最近核查
-//!   结果则如实转显并标注其时点,不冒充逐文件 applied 结论。
-//! - 编排纯函数化(deps 注入),vscode 面只留薄壳(命令注册/事件订阅/面板)。
+//! - **Inspector (HR-HASH-007)**: command kbengine.def.fingerprintInspector —
+//!   the active editor must be a .def; the full path, the three value kinds (fileHash/semantic fingerprint/engine face),
+//!   the algorithm and versions (the resolveFingerprintProfile profile + DEF_FINGERPRINT_SPEC_VERSION
+//!   + the plugin API version), the computation time, the read-face provenance, a copy button (a single-panel
+//!   webview, reusing the existing createWebviewPanel pattern, no new framework).
+//! - **Change trigger (HR-HASH-008)**: a .def save event -> the ledger's last snapshot vs the current
+//!   snapshot, a three-way verdict (fileChanged/semanticChanged/appliedConsistency) -> the conclusion lands
+//!   in the "KBEngine Def analysis" channel (merged under the same name as defMd5Check); first sight only stores a baseline, no verdict.
+//! - **VFS byte reuse (HR-HASH-002)**: the read face goes through readSharedFileSnapshot (open
+//!   buffers first, unsaved buffers enter the fingerprint), the provenance label enters the panel/ledger
+//!   honestly; the file is never re-read separately for UI display.
+//! - **The applied dimension's honest boundary**: def files have no per-file runtime receipt (the receipt
+//!   registry only collects hot-reload .py faces); the three-way verdict's applied path honestly says
+//!   unknown + names the reason; the workspace closure MD5 and SDK stamping are another account (the
+//!   defMd5Check command face) — if a recent check result exists the panel displays it verbatim with its
+//!   timestamp, never posing as a per-file applied conclusion.
 
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -37,17 +37,17 @@ import { DEF_MD5_CHANNEL_NAME, type DefMd5CheckOutcome } from './defMd5Check';
 
 export const DEF_FINGERPRINT_INSPECTOR_COMMAND = 'kbengine.def.fingerprintInspector';
 
-/** 编排依赖(注入面;测试给内存替身,缺省走真实通道) */
+/** Orchestration dependencies (the injection face; tests pass in-memory doubles, the default goes through the real channel) */
 export interface DefFingerprintDeps {
-  /** 读面:打开缓冲区优先(document)/磁盘补载(disk);皆无=null */
+  /** The read face: open buffer first (document)/disk backfill (disk); neither -> null */
   readSnapshot: (fsPath: string) => { content: string; source: 'document' | 'disk' } | null;
-  /** 计算时点(epoch ms) */
+  /** Computation time (epoch ms) */
   now: () => number;
-  /** 最近一次引擎盖章核查结果(闭包 MD5+SDK 盖章;无=如实缺,面板不冒充) */
+  /** The latest engine stamp check result (closure MD5 + SDK stamping; none = honestly absent, the panel never poses) */
   lastMd5Check: () => DefMd5CheckOutcome | null;
 }
 
-/** 缺省依赖:readSharedFileSnapshot 适配(VFS 字节复用面) */
+/** Default dependency: the readSharedFileSnapshot adapter (the VFS byte-reuse face) */
 export function defaultDefFingerprintDeps(lastMd5Check: () => DefMd5CheckOutcome | null): DefFingerprintDeps {
   return {
     readSnapshot: fsPath => {
@@ -59,7 +59,7 @@ export function defaultDefFingerprintDeps(lastMd5Check: () => DefMd5CheckOutcome
   };
 }
 
-/** 当前快照生产:读面字节 → fileHash+语义指纹+计时;读不到=null(如实缺) */
+/** Current snapshot production: read-face bytes -> fileHash + semantic fingerprint + timing; unreadable -> null (honestly absent) */
 export function computeDefFingerprintSnapshot(
   deps: DefFingerprintDeps,
   fsPath: string
@@ -82,10 +82,10 @@ export function computeDefFingerprintSnapshot(
   };
 }
 
-/** applied 维度实时输入:无逐文件回执面=不传(unknown 点名原因,不冒充) */
+/** The applied dimension's live input: no per-file receipt face = not passed in (unknown with the reason named, never posed) */
 const appliedInput = (): DefAppliedDigestInput | undefined => undefined;
 
-/** 修改触发判定:上次快照 vs 当前快照三路结论(首见=unknown+首见原因) */
+/** Change-trigger verdict: the last snapshot vs the current snapshot's three-way conclusion (first sight = unknown + the first-sight reason) */
 export function evaluateDefFingerprintChange(
   ledger: DefFingerprintLedger,
   fsPath: string,
@@ -98,13 +98,14 @@ export function evaluateDefFingerprintChange(
   return { last, verdict };
 }
 
-/** 三路判定行的如实措辞(unknown 一律带原因) */
+/** The honest wording of three-way verdict lines (unknown always carries a reason) */
 const verdictFace = (state: 'changed' | 'unchanged' | 'unknown', reason?: string): string =>
   state === 'unknown' ? `未知(${reason ?? '原因未提供'})` : state === 'changed' ? '有变化' : '无变化';
 
 /**
- * 原因归位:compareFingerprints 的 reasons 按 file→semantic→applied 顺序
- * 排队,逐面消费(unknown 面才取);余量留 applied 尾巴,不逐位硬猜。
+ * Reason placement: compareFingerprints' reasons queue in file->semantic->applied
+ * order and are consumed per face (only an unknown face takes one); leftovers stay as
+ * the applied tail, never guessed position by position.
  */
 const attributeReasons = (
   verdict: FingerprintTriVerdict
@@ -115,7 +116,7 @@ const attributeReasons = (
   return { fileReason: take(verdict.fileChanged), semanticReason: take(verdict.semanticChanged) };
 };
 
-/** 纯文本报告(「KBEngine Def 分析」通道逐行可断言) */
+/** Plain-text report (line-by-line assertable in the "KBEngine Def analysis" channel) */
 export function renderFingerprintReport(input: {
   fsPath: string;
   snapshot: DefFingerprintSnapshot;
@@ -146,14 +147,14 @@ export function renderFingerprintReport(input: {
     lines.push(
       `工作区闭包面(另账,最近核查): ${input.md5Check.workspaceMd5 === null ? 'MD5 未知(Rust 不可用)' : input.md5Check.workspaceMd5};SDK 盖章 ${input.md5Check.stamps.length} 处`
     );
-    // RUST-404:兼容性结论另账转显(与 checkEngineMd5 通道同源;无真实引擎
-    // 证据即明示不可用,不把规范推导冒充已同步)。
+    // RUST-404: the compatibility conclusion is displayed from another account (same source as the checkEngineMd5 channel; without real engine
+    // evidence it explicitly says unavailable — spec-derived results never pose as synced).
     lines.push(`引擎兼容性(另账): ${input.md5Check.compatibility.reason}`);
   }
   return lines.join('\n');
 }
 
-/** 三路判定结论行(修改触发通道面,一行一事件;unknown 面带归位原因) */
+/** The three-way verdict conclusion line (the change-trigger channel face, one line per event; unknown faces carry the placement reason) */
 export function renderFingerprintChangeLine(fsPath: string, verdict: FingerprintTriVerdict, firstSeen: boolean): string {
   if (firstSeen) {
     return `def 指纹首见(只存底): ${path.basename(fsPath)}`;
@@ -168,7 +169,7 @@ export function renderFingerprintChangeLine(fsPath: string, verdict: Fingerprint
   return `def 指纹变更判定: ${path.basename(fsPath)} | ${parts.join(' | ')}${reasons}`;
 }
 
-/** Inspector 面板体(纯字符串,单列;复制按钮 postMessage 回装配落剪贴板) */
+/** The Inspector panel body (a plain string, single column; the copy button postMessages back to the assembly to reach the clipboard) */
 export function renderInspectorHtml(input: {
   fsPath: string;
   snapshot: DefFingerprintSnapshot;
@@ -250,25 +251,26 @@ function ensureInspectorChannel(context: vscode.ExtensionContext): vscode.Output
 }
 
 /**
- * 装配:命令(活动编辑器须 .def → 快照 → 台账判定 → 面板+通道)+保存触发
- * (.def 保存 → 判定 → 通道一行)。台账与命令句柄随 context.subscriptions。
+ * Assembly: commands (active editor must be a .def -> snapshot -> ledger verdict ->
+ * panel + channel) + the save trigger (a .def save -> verdict -> one channel line).
+ * The ledger and command handles ride on context.subscriptions.
  */
 export function setupDefFingerprintInspector(
   context: vscode.ExtensionContext,
   opts: {
     deps?: DefFingerprintDeps;
     onConclusion?: (line: string) => void;
-    /** RUST-401 持久化面;缺省=context.workspaceState(Memento 结构兼容) */
+    /** The RUST-401 persistence face; default = context.workspaceState (Memento-structure compatible) */
     storage?: DefFingerprintLedgerStorage;
-    /** RUST-403 增量统计;缺省=本装配内部实例(生命周期随装配) */
+    /** The RUST-403 incremental statistics; default = an internal instance of this assembly (lifecycle bound to the assembly) */
     stats?: FingerprintStats;
   } = {}
 ): { ledger: DefFingerprintLedger; stats: FingerprintStats } {
   const deps = opts.deps ?? defaultDefFingerprintDeps(() => null);
   const stats = opts.stats ?? new FingerprintStats();
   const ledger = new DefFingerprintLedger(opts.storage ?? context.workspaceState);
-  // 通道惰性建(与 defMd5Check 同口径):激活零开销,也避免装配期抢建
-  // 同名通道让「首个同名通道」断言面拿到空壳。
+  // The channel is created lazily (same criteria as defMd5Check): zero cost at activation, and the assembly
+  // period does not race to create the same-name channel that the "first same-name channel" assertion face would see as an empty shell.
   const channel = (): vscode.OutputChannel => ensureInspectorChannel(context);
   const reportFor = (fsPath: string): {
     snapshot: DefFingerprintSnapshot;
@@ -279,8 +281,8 @@ export function setupDefFingerprintInspector(
     if (snapshot === null) {
       return null;
     }
-    // RUST-403:变更触发面每次计算记账(字节+重算文件数);显示面(CodeLens)
-    // 只读不重算基线,不进此账——统计口径=触发面的增量工作量。
+    // RUST-403: the change-trigger face does the accounting per computation (bytes + recomputed file count); the display face (CodeLens)
+    // reads the baseline without recomputing and never enters this account — the statistics criteria = the trigger face's incremental workload.
     stats.recordCompute(snapshot.byteLength);
     const { last, verdict } = evaluateDefFingerprintChange(ledger, fsPath, snapshot);
     return { snapshot, verdict, firstSeen: last === null };

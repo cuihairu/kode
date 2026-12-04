@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// 黄金样本(规范推导 + provenance;dump 内置往返自校验)
+// Golden samples (normative derivation + provenance; the dump carries built-in round-trip self-verification)
 // ---------------------------------------------------------------------------
 
 use std::collections::BTreeMap;
@@ -18,20 +18,20 @@ use super::types::{EntityCallValue, WireField, WireLayout, WireValue};
 use super::values::{decode_value, encode_value};
 
 // ---------------------------------------------------------------------------
-// 黄金样本(规范推导 + provenance;dump 内置往返自校验)
+// Golden samples (normative derivation + provenance; the dump carries built-in round-trip self-verification)
 // ---------------------------------------------------------------------------
 
-/// 提交侧 golden 相对仓库根路径(与 flag-domains 同约定)。
+/// The submit-side golden's path relative to the repo root (same convention as flag-domains).
 pub const GOLDEN_REL_PATH: &str = "crates/kode-server/tests/golden/wire-parity.json";
 
-/// schema 解析夹具(镜像 `tests/fixtures/kbengine-demo-assets/scripts/
-/// entity_defs/types.xml` 的声明;内联而非读盘,保证 golden 再生成不依赖 cwd):
-/// ITEM_ID→UINT16 别名链、SKILL_SLOT(FD:slot_list ARRAY<UINT32>+count)、
-/// POSITION(x,y,z FLOAT)、ITEM_IDS ARRAY<ITEM_ID>;SER-14 增补面=
-/// ITEM_CODE→ITEM_ID 深别名链、ROW/MATRIX 命名嵌套数组、MATRIX_INLINE
-/// 内联嵌套(<of>ARRAY 递归,FixedArrayType::initialize 同构)、PROFILE
-/// 嵌套 FD(POSITION 内嵌)、AVATAR_DATA(implementedBy 自定义转换,wire
-/// 形不变 datatype.cpp:2169-2172)。
+/// The schema resolution fixture (mirroring the declarations of `tests/fixtures/kbengine-demo-assets/scripts/
+/// entity_defs/types.xml`; inlined rather than read from disk, so golden regeneration never depends on cwd):
+/// ITEM_ID->UINT16 alias chain, SKILL_SLOT (FD: slot_list ARRAY<UINT32> + count),
+/// POSITION (x,y,z FLOAT), ITEM_IDS ARRAY<ITEM_ID>; the SER-14 supplement face =
+/// ITEM_CODE->ITEM_ID deep alias chain, ROW/MATRIX named nested arrays, MATRIX_INLINE
+/// inline nesting (<of> ARRAY recursion, isomorphic to FixedArrayType::initialize), PROFILE
+/// nested FDs (POSITION inlined), AVATAR_DATA (implementedBy custom conversion, wire
+/// shape unchanged, datatype.cpp:2169-2172).
 pub const SCHEMA_FIXTURE_XML: &str = r#"<root>
 	<ITEM_ID> UINT16 </ITEM_ID>
 	<ITEM_DESC> STRING </ITEM_DESC>
@@ -112,12 +112,12 @@ pub const SCHEMA_FIXTURE_XML: &str = r#"<root>
 	</AVATAR_DATA>
 </root>"#;
 
-/// 黄金样本(规范推导,kbengine 源引在 provenance)。每样本先编码成 hex,
-/// 再解码回放并断言与输入一致(往返自校验,镜像 flag_domains CANONICAL 断言)。
+/// Golden samples (normative derivation, kbengine sources cited in provenance). Each sample is first encoded to hex,
+/// then decoded back and asserted equal to the input (round-trip self-verification, mirroring the flag_domains CANONICAL assertion).
 pub fn dump_wire_golden() -> String {
     let mut samples: Vec<serde_json::Value> = Vec::new();
 
-    // -- 标量/内建往返(边界值;每条独立 provenance)--
+    // -- Scalar/builtin round-trips (boundary values; per-entry provenance)--
     let scalar_cases: &[(&str, &str, WireLayout, WireValue)] = &[
         (
             "u8_min_max",
@@ -291,7 +291,7 @@ pub fn dump_wire_golden() -> String {
         }));
     }
 
-    // -- 容器(schema 解析的 SKILL_SLOT/POSITION/ITEM_IDS 布局逐字节)--
+    // -- Containers (the SKILL_SLOT/POSITION/ITEM_IDS layouts from schema resolution, byte for byte)--
     let schema = WireSchema::from_sources(SCHEMA_FIXTURE_XML, "");
     let skill_slot_layout = schema.resolve("SKILL_SLOT").expect("resolve SKILL_SLOT");
     let skill_slot_value = WireValue::FixedDict(vec![
@@ -329,9 +329,9 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // -- SER-14:嵌套 ARRAY/FD、深别名链、自定义转换、容器内边界值--
+    // -- SER-14: nested ARRAY/FD, deep alias chains, custom conversions, in-container boundary values--
 
-    // 命名嵌套:ARRAY<ROW>,ROW=ARRAY<UINT8>;内嵌边界值 u8 max。
+    // Named nesting: ARRAY<ROW>, ROW=ARRAY<UINT8>; inlined u8 max boundary value.
     let matrix_layout = schema.resolve("MATRIX").expect("resolve MATRIX");
     let matrix_value = WireValue::Array(vec![
         WireValue::Array(vec![WireValue::U8(255), WireValue::U8(0)]),
@@ -354,7 +354,7 @@ pub fn dump_wire_golden() -> String {
         "hex": matrix_hex,
     }));
 
-    // 内联嵌套(<of>ARRAY 递归)与命名嵌套同布局同字节——两条路一条线。
+    // Inline nesting (<of> ARRAY recursion) shares layout and bytes with named nesting — two roads, one line.
     let matrix_inline_layout = schema
         .resolve("MATRIX_INLINE")
         .expect("resolve MATRIX_INLINE");
@@ -378,7 +378,7 @@ pub fn dump_wire_golden() -> String {
         "hex": inline_hex,
     }));
 
-    // 空数组边界:count=0,仅 4B 计数前缀。
+    // Empty array boundary: count=0, only the 4B count prefix.
     let mut out = Vec::new();
     encode_value(&item_ids_layout, &WireValue::Array(vec![]), &mut out)
         .expect("golden empty ARRAY encode");
@@ -396,7 +396,7 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // 深别名链:ARRAY<ITEM_CODES 元素 ITEM_CODE→ITEM_ID→UINT16>;链端边界值。
+    // Deep alias chain: ARRAY<ITEM_CODES element ITEM_CODE->ITEM_ID->UINT16>; chain-end boundary value.
     let codes_layout = schema.resolve("ITEM_CODES").expect("resolve ITEM_CODES");
     let codes_value = WireValue::Array(vec![WireValue::U16(65535), WireValue::U16(0)]);
     let mut out = Vec::new();
@@ -415,7 +415,7 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // 嵌套 FIXED_DICT:FD 字段引用命名 FD(POSITION),声明序逐键无键名。
+    // Nested FIXED_DICT: FD fields referencing a named FD (POSITION), declaration order key by key without key names.
     let profile_layout = schema.resolve("PROFILE").expect("resolve PROFILE");
     let profile_value = WireValue::FixedDict(vec![
         WireValue::FixedDict(vec![
@@ -441,9 +441,9 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // 自定义转换(implementedBy):wire 形=FD 布局原样(datatype.cpp:2169-2172
-    // implementedBy 只登记转换,wire 不变);布局重解析必须无视 implementedBy
-    // 元素,链端字段走别名 ITEM_CODE;u32 max 边界值内嵌。
+    // Custom conversion (implementedBy): wire shape = the FD layout verbatim (datatype.cpp:2169-2172
+    // implementedBy only registers the conversion, wire unchanged); layout re-parsing must ignore the implementedBy
+    // element, the chain-end field goes through the ITEM_CODE alias; a u32 max boundary value inlined.
     let avatar_layout = schema.resolve("AVATAR_DATA").expect("resolve AVATAR_DATA");
     assert_eq!(
         avatar_layout,
@@ -476,11 +476,11 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // -- 属性更新流(Account.def 字母序快照;别名/utype 两模式 + special base)--
+    // -- Property update stream (an Account.def alphabetical snapshot; alias/utype two modes + special base)--
     let account_entries_alias: Vec<PropertyEntry> = vec![
         PropertyEntry {
             parent: 0,
-            child: 4, // 别名 id:accountName(字母序属性别名从 4 起)
+            child: 4, // Alias ids: accountName (alphabetical property aliases start at 4)
             kind: PropKind::Regular {
                 layout: WireLayout::Str,
                 value: WireValue::Str("player1".to_string()),
@@ -488,7 +488,7 @@ pub fn dump_wire_golden() -> String {
         },
         PropertyEntry {
             parent: 0,
-            child: 5, // 别名 id:lastLoginTime
+            child: 5, // Alias id: lastLoginTime
             kind: PropKind::Regular {
                 layout: WireLayout::U32,
                 value: WireValue::U32(1735689600),
@@ -549,7 +549,7 @@ pub fn dump_wire_golden() -> String {
     let account_entries_utype: Vec<PropertyEntry> = vec![
         PropertyEntry {
             parent: 0,
-            child: 1, // utype:def 解析序 accountName=1
+            child: 1, // utype: def parse order accountName=1
             kind: PropKind::Regular {
                 layout: WireLayout::Str,
                 value: WireValue::Str("player1".to_string()),
@@ -612,8 +612,8 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // special base props:position/direction/spaceID(alias 模式恒 1/2/3)+
-    // 普通属性混排(普通条目跟在 special 后,child 4 起)。
+    // special base props: position/direction/spaceID (alias mode always 1/2/3) +
+    // ordinary properties mixed in (ordinary entries follow special, child starts at 4).
     let special_entries: Vec<PropertyEntry> = vec![
         PropertyEntry {
             parent: 0,
@@ -676,7 +676,7 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // utype 模式 special(fixed_messages 默认 40000/40001/40002)+ 组件属性(parent≠0)。
+    // utype mode special (fixed_messages defaults 40000/40001/40002) + component properties (parent != 0).
     let special_utype_entries: Vec<PropertyEntry> = vec![
         PropertyEntry {
             parent: 0,
@@ -688,8 +688,8 @@ pub fn dump_wire_golden() -> String {
             },
         },
         PropertyEntry {
-            parent: 6, // 组件属性 utype(此处示意 6)
-            child: 1,  // 组件内子属性 utype
+            parent: 6, // Component property utype (6 is illustrative here)
+            child: 1,  // Sub-properties inside a component, utype
             kind: PropKind::Regular {
                 layout: WireLayout::U16,
                 value: WireValue::U16(910),
@@ -735,10 +735,10 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // -- 方法调用参数(Account.def reqCreateAvatar Exposed Arg STRING)--
+    // -- Method call arguments (Account.def reqCreateAvatar Exposed Arg STRING)--
     let call_alias = MethodCall {
         component_alias: None,
-        method: MethodRef::Alias(1), // ClientMethods 别名从 1 起
+        method: MethodRef::Alias(1), // ClientMethods aliases start at 1
         args: vec![WireValue::Str("warrior".to_string())],
         arg_layouts: vec![WireLayout::Str],
     };
@@ -786,7 +786,7 @@ pub fn dump_wire_golden() -> String {
         "hex": to_hex(&out),
     }));
 
-    // -- 消息帧(变长;<65535;定长)--
+    // -- Message frames (variable length; <65535; fixed length)--
     let frame_bodies: &[(&str, &str, u16, Vec<u8>, bool)] = &[
         (
             "frame_variable_short",
@@ -830,15 +830,15 @@ pub fn dump_wire_golden() -> String {
             "hex": to_hex(&out),
         }));
     }
-    // 注:≥65535 扩展长帧(bundle.cpp:358-371,u16=65535+u32 扩展)体量 64KiB+,
-    // 不入 golden(保持单行 JSON 紧凑),由 wire_codec_units.rs 单测覆盖。
+    // Note: extended long frames >=65535 (bundle.cpp:358-371, u16=65535 + u32 extension) weigh 64KiB+ and
+    // stay out of golden (keeping single-line JSON compact); covered by the wire_codec_units.rs unit tests.
 
     let value = serde_json::json!({
         "generator": "kode-server dump-wire-golden",
-        // SER-14 诚实声明(验收:引擎未运行的项不标成真实往返通过):
-        // 全部样本 = 规范推导(引擎源码锚在 provenance)的编解码自洽往返;
-        // 「往返通过」= codec 双向自一致 + 源码读序锚,**非引擎执行捕获**。
-        // 引擎实测字节捕获(真跑 KBEngine dump 线上流)= 独立车道,未执行。
+        // SER-14 honesty statement (acceptance: items the engine never ran are not labeled as real round-trips passing):
+        // every sample = a codec self-consistent round-trip of normative derivation (engine source anchors in provenance);
+        // "round-trip passing" = codec bidirectional self-consistency + source reading-order anchors, **not engine-execution capture**.
+        // Real engine byte capture (actually running KBEngine dump over the wire) = a separate lane, not executed.
         "engine_execution": "not-run: canonical-derivation self-round-trips only (engine source anchors in provenance); no engine-executed capture",
         "samples": samples,
     });

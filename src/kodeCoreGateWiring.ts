@@ -13,10 +13,10 @@ import { l10nText } from './nlsRuntime';
 import { getIndexScanRoots, resetScanRootCache } from './scanRoots';
 import { setKodeCoreShadowGate } from './backend/kodeCoreShadowFaces';
 
-// kode2 PR-012:双轨切流门的扩展装配(设置项默认关,装配零行为差异)。
-// 职责:读 kbengine.core.* 配置 → 门状态同步;shadow 时建输出通道接差异
-// 日志;kill-switch(ts/非法值)即停 Rust 进程并撤通道;注册差异日志查看
-// 命令。任何模式下都不改 provider 服务路径 —— Rust 结果只进日志。
+// kode2 PR-012: the extension assembly of the dual-track traffic gate (the setting defaults off, the assembly is zero-behavior-difference).
+// Duty: reads the kbengine.core.* config -> syncs gate state; in shadow mode creates an output channel wired to the diff
+// log; a kill switch (ts/illegal value) stops the Rust process and removes the channel; registers the diff-log viewer
+// command. No mode ever changes the provider serving path — Rust results go to the log only.
 
 export const CORE_SHADOW_CHANNEL_NAME = 'KBEngine Core Shadow';
 export const SHOW_SHADOW_DIFF_LOG_COMMAND = 'kbengine.core.showShadowDiffLog';
@@ -78,16 +78,16 @@ function formatDiffEntry(entry: ShadowDiffEntry): string {
 }
 
 /**
- * 自动发现 kode-server 二进制(2026-11-08 用户令:插件不应让用户手填服务器
- * 路径,serverPath 未显式配置时先查随包 bin,再查源码构建路径)。命中即返回绝对
- * 路径;全落空返回 ''(调用方回落 ts,不误伤)。
+ * Auto-discovers the kode-server binary (the 2026-11-08 user order: the plugin must not make users hand-type
+ * a server path; when serverPath is not explicitly configured, first probe the bundled bin, then the source
+ * build paths). A hit returns the absolute path; all misses return '' (the caller falls back to ts, no false kill).
  */
 export function discoverKodeServerBinary(extensionRoot: string): string {
   return discoverNativeBinary(extensionRoot, 'kode-server');
 }
 
-/** 读 kbengine.core.* 当前配置(每次现读,不做缓存失效);serverPath 未配
- * 时按 extensionRoot 自动发现(留空 = 自动发现也落空)。 */
+/** Reads the current kbengine.core.* config (fresh every read, no cache invalidation); when serverPath is unset,
+ * auto-discovery runs from extensionRoot (empty = auto-discovery also missed). */
 export function readCoreGateConfig(extensionRoot?: string): KodeCoreGateConfig {
   const config = vscode.workspace.getConfiguration('kbengine');
   const configured = config.get<string>('core.serverPath', '');
@@ -103,9 +103,9 @@ export function readCoreGateConfig(extensionRoot?: string): KodeCoreGateConfig {
 }
 
 /**
- * RUST-069-W:扫描根集差量(上次同步快照 → 当前)——folder 增删 /
- * assetsRoot 切换统一走这一面,新增 registerRoot、移除 removeRoot。
- * 纯函数(单测面);路径为规范 fsPath,集合语义不做大小写归一。
+ * RUST-069-W: the scan-root set delta (last synced snapshot -> current) — folder add/remove and
+ * assetsRoot switches all go through this face, registering added roots, removing gone ones.
+ * A pure function (the unit-test face); paths are canonical fsPath, set semantics do no case folding.
  */
 export function diffScanRoots(
   previous: ReadonlySet<string>,
@@ -118,9 +118,9 @@ export function diffScanRoots(
 }
 
 /**
- * RUST-149 批 2:根差量→gate 动作序列(可测纯逻辑)——移除扇出清理先于
- * 注册,新增根补镜像;返回新快照作为下次差量基准(setup 内每次事件后以
- * 返回值滚动 lastSyncedRoots)。
+ * RUST-149 batch 2: root delta -> gate action sequence (testable pure logic) — removal fan-out cleanup
+ * precedes registration, added roots get mirrors backfilled; returns the new snapshot as the next delta
+ * baseline (setup rolls lastSyncedRoots forward with the return value after each event).
  */
 export function syncRootDiffToGate(
   gate: Pick<KodeCoreGate, 'removeRoot' | 'registerRoot'>,
@@ -136,14 +136,14 @@ export function syncRootDiffToGate(
     void gate.registerRoot(root);
   }
   if (added.length > 0) {
-    // 新根就位后补镜像该根语料(镜像入口先注册根再镜像;账内已镜像
-    // 文件按账跳过,新根文件走 didOpen 入库)。
+    // After a new root is in place, mirror that root's corpus (the mirror entry registers the root before mirroring; already-mirrored
+    // files skip by ledger, new-root files enter via didOpen).
     remirror();
   }
   return new Set(current);
 }
 
-/** 当前扫描根全集(缓存先失效防拿到切换前旧值;异常回空数组不外抛) */
+/** The current scan-root full set (cache invalidated first to avoid a pre-switch stale value; errors return an empty array, never thrown out) */
 function currentScanRootsSafe(): string[] {
   try {
     resetScanRootCache();
@@ -153,8 +153,8 @@ function currentScanRootsSafe(): string[] {
   }
 }
 
-/** 删除事件载荷:真 API 带 files;fake 桩 delete 臂历史形状为 uris,
- * 双形并读(processOwnership 同口径)保持桩/真机同一条事件链。 */
+/** The delete event payload: the real API carries files; the fake stub's delete arm historically shaped uris —
+ * both shapes are read (processOwnership same criteria) keeping stub and real machine on one event chain. */
 function deletedEventUris(
   event: { files?: ReadonlyArray<{ toString(): string }>; uris?: ReadonlyArray<{ toString(): string }> }
 ): Array<{ toString(): string }> {
@@ -165,9 +165,9 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
   const gate = new KodeCoreGate();
   const extensionRoot = context.extensionUri.fsPath;
   gate.setConfig(readCoreGateConfig(extensionRoot));
-  // KBUG-ROOT 根归属:把多工作区文件夹作为 LSP initialize.workspaceFolders
-  // 注册给 kode-server(逐个成为资源根),跨根同名实体不再首见借路径。
-  // 必须在首次语料镜像(ensureClient)之前设置,握手即携带。
+  // KBUG-ROOT root ownership: the multi-workspace folders are registered to kode-server as LSP initialize.workspaceFolders
+  // (each becomes a resource root), so same-name entities across roots no longer borrow the first-seen path.
+  // Must be set before the first corpus mirror (ensureClient); the handshake carries it.
   gate.setInitializeParams({
     processId: process.pid,
     capabilities: {},
@@ -176,9 +176,9 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
       name: folder.name,
     })),
   });
-  // 2026-11-08 用户令「直接切」:服务轨道生效时把工作区语料全量镜像给 Rust
-  // (类型/实体/别名/继承链只由已镜像文档入库)。fire-and-forget,不阻塞
-  // 激活;非服务轨道零开销。(镜像入口先注册扫描根再镜像,见 corpusMirror。)
+  // The 2026-11-08 user order "switch directly": when the serving track is active, the whole workspace corpus is mirrored to Rust
+  // (types/entities/aliases/inheritance chains enter the store only from mirrored documents). fire-and-forget, never blocking
+  // activation; the non-serving track costs zero. (The mirror entry registers scan roots before mirroring, see corpusMirror.)
   void mirrorCorpusToRust(gate);
 
   // KODE-COREDISCOVER-001: packaged binaries may land after activation (a slow
@@ -227,10 +227,10 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
     });
   }
 
-  // RUST-069-W:工作区根生命周期接入 Rust 唯一根注册表——folder 增删 /
-  // assetsRoot 切换的根集差量(rootAdded/rootRemoved)同步给 Rust,移除
-  // 扇出共享缓存清理(镜像/符号/解析候选)。快照对账,不依赖各处 reset
-  // 顺序;gate 内账去重 + server 幂等兜底。
+  // RUST-069-W: the workspace root lifecycle wires into Rust's sole root registry — the root-set delta of folder
+  // add/remove and assetsRoot switches (rootAdded/rootRemoved) syncs to Rust; removal
+  // fans out shared-cache cleanup (mirror/symbol/resolution candidates). Snapshot reconciliation, no dependence on any site's reset
+  // ordering; in-gate ledger dedup + server idempotence backstop.
   let lastSyncedRoots = new Set<string>(currentScanRootsSafe());
   const syncRootsToRust = (): void => {
     lastSyncedRoots = syncRootDiffToGate(gate, lastSyncedRoots, currentScanRootsSafe(), () => {
@@ -241,10 +241,10 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
     syncRootsToRust();
   });
 
-  // RUST-131-W:生产文件事件(重命名/删除)直传 rust。VS Code 只对打开
-  // 缓冲区发 didOpen/didClose——未打开依赖被移动/删除时语料侧旧 URI 残留
-  // (符号/解析缓存/待执行刷新),由此面兜底撤销;gate 内仅存活 client 才
-  // 发(未启动静默忽略)。LSP 形状:didRenameFiles {files:[{oldUri,newUri}]},
+  // RUST-131-W: production file events (rename/delete) pass straight to rust. VS Code only sends didOpen/didClose for open
+  // buffers — when an unopened dependency is moved/deleted, the corpus side keeps a stale URI
+  // (symbol/resolution caches/pending refreshes); this face backstops the undo; only a live client inside the gate
+  // sends (unstarted = silently ignored). LSP shape: didRenameFiles {files:[{oldUri,newUri}]},
   // didDeleteFiles {files:[{uri}]}。
   const renamedFilesWatcher = vscode.workspace.onDidRenameFiles(event => {
     gate.notifyWorkspaceFileEvent(
@@ -264,7 +264,7 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
     );
   });
 
-  // 输出通道只在 shadow 模式存在(默认 ts 下用户不可见任何新面板)
+  // The output channel exists only in shadow mode (under the default ts the user sees no new panel)
   let channel: vscode.OutputChannel | null = null;
   const syncChannel = (): void => {
     if (gate.servingMode === 'shadow') {
@@ -296,9 +296,9 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
     );
   });
 
-  // RUST-221(旧 UI-004)Core 重启:停当前 Rust 进程并清冷却/镜像账/快照,
-  // 下次语义请求按当前配置重建(与换 serverPath 自动重启同一路径);重启后
-  // 补镜像语料(新进程空库)。backend=ts 时如实说明无 Rust 进程可重启。
+  // RUST-221 (old UI-004) Core restart: stop the current Rust process and clear cooldown/mirror ledger/snapshot,
+  // the next semantic request rebuilds from the current config (the same path as the serverPath auto-restart); after restart
+  // the corpus is re-mirrored (a new process starts with an empty store). When backend=ts, say honestly there is no Rust process to restart.
   const restartCoreCommand = vscode.commands.registerCommand('kbengine.core.restart', () => {
     if (gate.mode === 'ts') {
       void vscode.window.showInformationMessage(
@@ -307,8 +307,8 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
       return;
     }
     gate.restartCore();
-    // KODE-RESP-006:停进程后先掐在途镜像轮——旧轮的 mirrorDocument 会把
-    // 被杀的 client 重新拉起(僵尸复活),晚到的旧语料也不得进新进程。
+    // KODE-RESP-006: after stopping the process, first cut the in-flight mirror rounds — an old round's mirrorDocument would
+    // pull the killed client back up (zombie revival), and late-arriving old corpus must not enter the new process.
     cancelCorpusMirrorRuns();
     void mirrorCorpusToRust(gate);
     void vscode.window.showInformationMessage(
@@ -316,10 +316,10 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
     );
   });
 
-  // Core 健康灯(2026-11-24 用户令「server 死了我怎么去判断,这个问题不
-  // 解决,这个插件根本没有办法使用」):状态栏常驻 kode-server 活性灯,
-  // 10s 探针(2s 预算,探针永不悬挂);点击 = 诊断详情 + 可选重启。灯面
-  // 只观测不驱动回落;off 态(backend=ts)整灯隐藏零噪音。
+  // The Core health light (the 2026-11-24 user order: "if the server dies, how do I even tell? Until this
+  // is solved the plugin is simply unusable"): a status-bar kode-server liveness light,
+  // a 10s probe (2s budget, the probe never hangs); clicking = diagnostic detail + optional restart. The light face
+  // only observes, never drives fallback; the off state (backend=ts) hides the whole light, zero noise.
   const healthLight = new KodeCoreHealthLightController({
     createStatusBarItem: (alignment, priority) =>
       vscode.window.createStatusBarItem(alignment, priority),
@@ -345,9 +345,9 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
     restartCore: () => {
       void vscode.commands.executeCommand('kbengine.core.restart');
     },
-    // 点击灯切轨:写配置面(不是内存开关)——既有 onDidChangeConfiguration →
-    // gate.setConfig 即时重装配轨道,不必重载窗口;写后未生效如实报错上报
-    // (作用域被覆盖压住时不谎报成功)
+    // Light-click track switching: writes the config face (not an in-memory switch) — the existing onDidChangeConfiguration ->
+    // gate.setConfig reassembles the track immediately, no window reload; a post-write non-effect is reported honestly
+    // (never lying about success when a scope override suppresses it)
     setBackend: mode => {
       void writeCoreBackendMode(mode).catch(error => {
         void vscode.window.showErrorMessage(
@@ -371,12 +371,12 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
     ) {
       gate.setConfig(readCoreGateConfig(extensionRoot));
       syncChannel();
-      // 配置变更可能切进服务轨道(或换 serverPath 重启空库):补镜像语料。
+      // A config change may switch into the serving track (or restart with an empty store on a new serverPath): re-mirror the corpus.
       void mirrorCorpusToRust(gate);
     }
     if (event.affectsConfiguration('kbengine.assetsRoot')) {
-      // RUST-069-W:assetsRoot 切换 = 根集输入变化,差量同步给 Rust
-      // (旧外部根移除扇出清理,新外部根注册)。
+      // RUST-069-W: an assetsRoot switch = the root-set input changed, the delta syncs to Rust
+      // (old external roots removed with fan-out cleanup, new external roots registered).
       syncRootsToRust();
     }
   });
@@ -393,8 +393,8 @@ export function setupKodeCoreGate(context: vscode.ExtensionContext): KodeCoreGat
     healthRediscoveryRefresh,
     unsubscribe
   );
-  // Phase2 首片:把门交给定义/诊断 provider 的影子对拍入口(默认 ts 下
-  // 全部入口零开销直通;gate dispose 时撤引用)。
+  // Phase2 first slice: hands the gate to the definition/diagnostic providers' shadow cross-check entries (under the
+  // default ts every entry is zero-cost pass-through; gate dispose removes the references).
   setKodeCoreShadowGate(gate);
   const originalDispose = gate.dispose.bind(gate);
   gate.dispose = async () => {

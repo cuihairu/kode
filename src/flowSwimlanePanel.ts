@@ -1,34 +1,35 @@
 /**
- * KFLOW 调用图泳道面板(FLOW-015,G2 泳道视图的 vscode 面板控制器)。
+ * KFLOW call-graph swimlane panel (FLOW-015, the vscode panel controller of the G2 swimlane view).
  *
- * 验收:Client/Base/Cell 和已涉及其他进程按角色分泳道;静态角色不冒充
- * 运行中实例,运行实例带组件 ID。
+ * Acceptance: Client/Base/Cell and already-involved other processes get swimlanes by role; static roles never
+ * impersonate running instances, running instances carry a component ID.
  *
- * 口径:
- *   - 入口=活动 Python 编辑器:光标所在函数(def 声明行语法锚)直开,
- *     免快选;光标不在函数内/目标不在图面(叶函数无调用不入图)回退
- *     函数清单快选(FLOW-018);
- *   - 数据=assembleFlowCallGraph(FLOW-015 数据装配核):有界收集 workspace
- *     scripts 目录下全部 .py(确定序截断,上限与 KODE-PERF-004 同源
- *     10000),def/实现经 entityMappingManager 解析(实体×段×方法);
- *   - 泳道按角色分列(已涉及角色各一条);泳道头标注「静态角色(非运行
- *     实例)」——静态分析没有运行实例,不冒充;运行实例属 G3/TRACE
- *     泳道,届时带组件 ID;
- *   - 渲染=flowReviewSample 自包含 HTML(CSP default-src 'none';工件本体
- *     零脚本,面板只注入 nonce 跳转桥:点击调用点/声明标注跳编辑器
- *     对应行,FLOW-016;R1/R3 词汇红线已由生成核锁定);
- *   - 选中反查=点击候选帧节点(FLOW-018):flowNodeInspect 纯核全工作区
- *     反查上游/下游,未知(原因码)与歧义(跨进程同名实体待证)可查看;
- *   - 导航历史=反查视图里「打开图」跳到调用者/被调者场景,旧入口入栈,
- *     「返回上一视图」出栈重开;面板关闭即清;
- *   - 有界初装=FLOW-019:初次装配按 FLOW_DEFAULT_DEPTH 深度界走查,
- *     超界帧标注「截断边界」并给「继续展开」入口(续开新场景);进度
- *     可取消(token 传入装配核,各阶段间停扩展,取消与失败分报);
- *     面板注入工具条=搜索/过滤(回车定位)/缩放/重置——工具条与脚本
- *     只在面板层,工件本体仍零脚本;
- *   - 面板只管 vscode 生命周期与装配调度;数据/HTML 全在纯核
- *     (flowCallGraphData.ts + backend/flowReviewSample.ts +
- *     backend/flowNodeInspect.ts)。
+ * Criteria:
+ *   - Entry = the active Python editor: a function under the cursor (the def declaration line's syntax anchor)
+ *     opens directly, skipping quick pick; cursor outside a function / target not in the graph face (leaf functions
+ *     have no calls and never enter the graph) falls back to the function-list quick pick (FLOW-018);
+ *   - Data = assembleFlowCallGraph (FLOW-015's data assembly core): bounded collection of all .py under the
+ *     workspace scripts directories (deterministic-order truncation, the cap shares its source with KODE-PERF-004's
+ *     10000), defs/implementations resolved through entityMappingManager (entity x segment x method);
+ *   - Swimlanes are columns by role (one each for involved roles); swimlane heads are labeled "static role (not a
+ *     running instance)" — static analysis has no running instances and never impersonates them; running instances
+ *     belong to the G3/TRACE swimlane and will carry component IDs then;
+ *   - Rendering = flowReviewSample's self-contained HTML (CSP default-src 'none'; the artifact itself has zero
+ *     scripts, the panel injects only a nonce jump bridge: clicking a call site/declaration note jumps the editor to
+ *     the corresponding line, FLOW-016; the R1/R3 vocabulary red lines are locked by the generation core);
+ *   - Selection lookup = clicking a candidate frame node (FLOW-018): the flowNodeInspect pure core looks up
+ *     upstream/downstream across the whole workspace; unknown (reason code) and ambiguous (cross-process same-named
+ *     entities pending evidence) are viewable;
+ *   - Navigation history = in the lookup view "open graph" jumps to the caller/callee scene, the old entry is pushed,
+ *     "back to previous view" pops and reopens; panel close clears it;
+ *   - Bounded initial build = FLOW-019: the first assembly walks within the FLOW_DEFAULT_DEPTH depth bound,
+ *     over-bound frames are labeled "truncation boundary" with a "continue expanding" entry (opens a new scene);
+ *     progress is cancellable (the token goes into the assembly core, expansion pauses between stages, cancellation
+ *     and failure are reported separately);
+ *     the panel injects a toolbar = search/filter (Enter locates)/zoom/reset — toolbar and scripts live only at
+ *     the panel layer, the artifact itself stays zero-script;
+ *   - The panel only manages the vscode lifecycle and assembly scheduling; data/HTML live entirely in the pure
+ *     cores (flowCallGraphData.ts + backend/flowReviewSample.ts + backend/flowNodeInspect.ts).
  */
 
 import * as vscode from 'vscode';
@@ -44,26 +45,27 @@ import { randomNonce } from './webviewSecurity';
 import { resolvePanelLocale, strings } from './webviewStrings';
 import type { EntityMappingManager } from './entityMapping';
 
-/** 有界收集上限(与 KODE-PERF-004 callgraph 收集同源;截断在明细中如实) */
+/** Bounded collection cap (shares its source with KODE-PERF-004's callgraph collection; truncation reported honestly in the details) */
 const FLOW_FILE_LIMIT = 10_000;
 
 /**
- * FLOW-019 初装深度界:初次只装配有界场景子图,超界截断在帧上标注
- * 「截断边界/继续展开」,不一次性铺满大图(按需展开的入口在帧上)。
+ * FLOW-019 initial depth bound: the first build assembles only a bounded scene subgraph; over-bound truncation is
+ * labeled on the frame as "truncation boundary / continue expanding", never laying out the whole large graph at once
+ * (the on-demand expansion entry lives on the frame).
  */
 const FLOW_DEFAULT_DEPTH = 6;
 
 export interface FlowSwimlaneDeps {
   entityMappingManager: EntityMappingManager;
-  /** 测试注入:替换工作区数据源工厂(缺省=makeWorkspaceFlowSource) */
+  /** Test injection: replaces the workspace data source factory (default = makeWorkspaceFlowSource) */
   sourceFactory?: (rootKey: string) => FlowCallGraphSource;
 }
 
-/** 实体脚本文件判定:路径含 scripts/<face>/ 目录(face=base/cell/client/bots/interfaces/machine/logger/dbmgr) */
+/** Entity script file verdict: the path contains a scripts/<face>/ directory (face=base/cell/client/bots/interfaces/machine/logger/dbmgr) */
 const isEntityScriptFile = (fsPath: string): boolean =>
   /[/\\]scripts[/\\](base|cell|client|bots|interfaces|machine|logger|dbmgr)[/\\][^/\\]+\.py$/.test(fsPath);
 
-/** 工作区数据源:有界多根收集(确定序截断)+ 实体归属/def/实现解析(经 manager) */
+/** Workspace data source: bounded multi-root collection (deterministic-order truncation) + entity attribution/def/implementation resolution (through the manager) */
 export function makeWorkspaceFlowSource(
   deps: FlowSwimlaneDeps,
   rootKey: string,
@@ -115,7 +117,7 @@ export function makeWorkspaceFlowSource(
       if (!impl) {
         return null;
       }
-      // signature 与解析器同式:实现 def 行整行 trim(行号 0 基;行缺失=空签名)
+      // signature matches the resolver's shape: the implementation def line whole-line trimmed (0-based line; missing line = empty signature)
       let signature = '';
       try {
         const document = await vscode.workspace.openTextDocument(vscode.Uri.file(impl.filePath));
@@ -136,9 +138,9 @@ export function makeWorkspaceFlowSource(
 }
 
 /**
- * 面板跳转脚本(FLOW-016 调用点/声明跳转 + FLOW-018 节点反查/打开图/返回):
- * 评审工件 HTML 本身零脚本,交互面只在面板内以 nonce 内联脚本激活。
- * 优先级:跳转 > 打开图 > 返回 > 节点反查(帧节点)。
+ * Panel jump script (FLOW-016 call-site/declaration jumps + FLOW-018 node lookup/open graph/back):
+ * the review artifact HTML itself has zero scripts; the interaction face activates only as a nonce-inlined
+ * script inside the panel. Priority: jump > open graph > back > node lookup (frame nodes).
  */
 const FLOW_JUMP_SCRIPT = `
 (function() {
@@ -207,8 +209,8 @@ const FLOW_JUMP_SCRIPT = `
 `;
 
 /**
- * FLOW-019 工具条脚本(仅面板注入,工件本体仍零脚本):搜索/过滤行
- * (回车定位首个匹配)+ 缩放(body zoom,0.5–2 夹取)+ 重置。
+ * FLOW-019 toolbar script (panel-injected only, the artifact itself stays zero-script): search/filter line
+ * (Enter locates the first match) + zoom (body zoom, clamped 0.5-2) + reset.
  */
 const FLOW_TOOLBAR_SCRIPT = `
 (function() {
@@ -256,7 +258,7 @@ const FLOW_TOOLBAR_SCRIPT = `
 })();
 `;
 
-/** 解析 data-flow-jump 值(file:0 基行;file 含冒号按最后一个冒号切) */
+/** Parses a data-flow-jump value (file:0-based line; a file containing colons splits at the last colon) */
 const parseJumpTarget = (target: unknown): { file: string; line0: number } | null => {
   if (typeof target !== 'string') {
     return null;
@@ -272,11 +274,11 @@ const parseJumpTarget = (target: unknown): { file: string; line0: number } | nul
   return { file: target.slice(0, lastColon), line0 };
 };
 
-/** 装配取消(FLOW-019):纯核各阶段间检查抛出的哨兵错误,与装配失败分报 */
+/** Assembly cancellation (FLOW-019): the sentinel error thrown between the pure core's stages, reported separately from assembly failure */
 const isCancelError = (error: unknown): boolean =>
   error instanceof Error && error.message === 'flow assembly cancelled';
 
-/** 活动编辑器函数清单(解析核;解析失败/无函数=空) */
+/** Active editor function list (parse core; parse failure/no functions = empty) */
 export function listEntryFunctions(text: string, filePath: string, rootKey: string): string[] {
   try {
     const result = resolveFlowCallSites({ text, filePath, rootKey });
@@ -293,9 +295,10 @@ export function listEntryFunctions(text: string, filePath: string, rootKey: stri
 }
 
 /**
- * 光标所在函数(FLOW-018):def 声明行语法锚——光标行之前(含)最近的
- * `def name(` 行。语法锚是事实;「包含」判断在叶函数/类间空隙的边界
- * 属启发,所以宿主只在结果同时出现在图面函数清单时才直开,否则回退快选。
+ * Function under the cursor (FLOW-018): the def declaration line's syntax anchor — the nearest `def name(`
+ * line at or before the cursor line. The syntax anchor is the fact; the "contains" judgment at the boundaries
+ * between leaf functions and class gaps is heuristic, so the host opens directly only when the result also appears
+ * in the graph face's function list, otherwise it falls back to quick pick.
  */
 export function resolveCursorFunction(text: string, line0: number): string | null {
   const lines = text.split('\n');
@@ -310,7 +313,7 @@ export function resolveCursorFunction(text: string, line0: number): string | nul
   return best?.name ?? null;
 }
 
-/** 帧节点 id → 反查目标(fn 段=`文件#函数名`;pending-def 声明节点不反查) */
+/** Frame node id -> lookup target (fn segments = `file#functionName`; pending-def declaration nodes are not looked up) */
 const inspectTargetOfNodeId = (
   nodeId: string
 ): { filePath: string; functionName: string } | null => {
@@ -332,19 +335,19 @@ const inspectTargetOfNodeId = (
 
 export class FlowSwimlanePanel {
   private panel: vscode.WebviewPanel | null = null;
-  /** 当前渲染场景入口(反查/导航历史的基准;装配成功才更新) */
+  /** The currently rendered scene's entry (the baseline of lookup/navigation history; updated only after a successful assembly) */
   private currentEntry: { filePath: string; functionName: string } | null = null;
   private currentRootKey: string | null = null;
   private currentSource: FlowCallGraphSource | null = null;
-  /** 当前场景全部帧节点(候选帧选择反查用) */
+  /** All frame nodes of the current scene (for candidate frame selection lookup) */
   private frameNodes: FlowReviewFrame[] = [];
-  /** 最近一次装配成功的样本(图/文本两面消费同一模型;装配失败保留旧值) */
+  /** The most recent successfully assembled sample (graph/text faces consume the same model; a failed assembly keeps the old value) */
   private lastSample: FlowReviewSample | null = null;
-  /** 导航历史:反查视图「打开图」压栈,「返回上一视图」出栈 */
+  /** Navigation history: the lookup view's "open graph" pushes, "back to previous view" pops */
   private history: Array<{ filePath: string; functionName: string }> = [];
-  /** 当前视图形态:walk=泳道走查;inspect=节点反查;text=文本路径;back 回 walk 不走历史 */
+  /** Current view shape: walk=swimlane walkthrough; inspect=node lookup; text=text path; back returns to walk without touching history */
   private viewMode: 'walk' | 'inspect' | 'text' = 'walk';
-  /** 当前场景最近一次泳道 HTML(反查视图返回复用,不重装配) */
+  /** The current scene's most recent swimlane HTML (reused when the lookup view returns, no re-assembly) */
   private lastWalkHtml: string | null = null;
 
   constructor(private readonly deps: FlowSwimlaneDeps) {}
@@ -365,7 +368,7 @@ export class FlowSwimlanePanel {
       void vscode.window.showInformationMessage(t.errorNoFunctions);
       return;
     }
-    // FLOW-018:光标所在函数(语法锚)且在图面 → 免快选直开;否则快选回退
+    // FLOW-018: the cursor's function (syntax anchor) and in the graph face -> open directly without quick pick; otherwise fall back to quick pick
     const cursorLine = (editor.selection?.active as { line?: number } | undefined)?.line;
     const cursorFn =
       typeof cursorLine === 'number'
@@ -383,7 +386,7 @@ export class FlowSwimlanePanel {
     try {
       await this.open(rootKey, { filePath, functionName: picked });
     } catch (error) {
-      // 装配失败如实告知并可重试;旧视图状态保留(状态只在装配成功后变更)
+      // Assembly failure is reported honestly and can be retried; the old view state is kept (state changes only after a successful assembly)
       await this.reportAssembleFailure(error, () =>
         this.open(rootKey, { filePath, functionName: picked })
       );
@@ -398,7 +401,7 @@ export class FlowSwimlanePanel {
     const title = `${t.title} · ${entry.functionName}`;
     if (this.panel) {
       this.panel.reveal();
-      // 标题在装配成功后更新(装配失败视图停留,标题不假装已切换)
+      // The title updates after a successful assembly (on failure the view stays, the title never pretends it switched)
     } else {
       this.panel = vscode.window.createWebviewPanel(
         'kbengine.flowSwimlane',
@@ -406,7 +409,7 @@ export class FlowSwimlanePanel {
         vscode.ViewColumn.Two,
         { enableScripts: true, retainContextWhenHidden: true }
       );
-      // FLOW-016/018:跳转编辑器/节点反查/打开图/返回上一视图
+      // FLOW-016/018: jump to editor / node lookup / open graph / back to previous view
       this.panel.webview.onDidReceiveMessage(message => {
         const cmd = (message as { command?: string } | null)?.command;
         if (cmd === 'flowJump') {
@@ -460,7 +463,7 @@ export class FlowSwimlanePanel {
     const source = this.deps.sourceFactory
       ? this.deps.sourceFactory(rootKey)
       : makeWorkspaceFlowSource(this.deps, rootKey);
-    // FLOW-019:初装有界深度;进度可取消,取消后各装配阶段间停扩展
+    // FLOW-019: bounded initial depth; progress cancellable, expansion pauses between assembly stages after cancellation
     const sample: FlowReviewSample = await vscode.window.withProgress(
       {
         location: vscode.ProgressLocation.Window,
@@ -474,7 +477,7 @@ export class FlowSwimlanePanel {
         })
     );
     if (!this.panel || this.panel !== panel) {
-      return; // 装配期间面板已关/换代:弃写
+      return; // Panel closed/superseded during assembly: drop the write
     }
     this.currentEntry = entry;
     this.currentRootKey = rootKey;
@@ -487,13 +490,13 @@ export class FlowSwimlanePanel {
     this.renderWebview(sample.html);
   }
 
-  /** 节点反查(FLOW-018):全工作区上游/下游,未知与歧义可查看 */
+  /** Node lookup (FLOW-018): upstream/downstream across the whole workspace; unknown and ambiguous are viewable */
   private async inspectByNodeId(nodeId: string): Promise<void> {
     const target = inspectTargetOfNodeId(nodeId);
     const source = this.currentSource;
     const rootKey = this.currentRootKey;
     if (!target || !source || !rootKey) {
-      return; // 非函数帧(声明/未解析)不反查:如实不动
+      return; // Non-function frames (declarations/unresolved) are not looked up: honestly left alone
     }
     try {
       const files = new Map<string, string>();
@@ -515,7 +518,7 @@ export class FlowSwimlanePanel {
         canGoBack: this.lastWalkHtml !== null
       });
       if (!this.panel) {
-        return; // 反查期间面板已关:弃写
+        return; // Panel closed during lookup: drop the write
       }
       this.viewMode = 'inspect';
       this.renderWebview(inspect.html);
@@ -526,7 +529,7 @@ export class FlowSwimlanePanel {
     }
   }
 
-  /** 「打开图」导航:旧入口压栈(装配成功才压),新场景重开 */
+  /** "Open graph" navigation: the old entry is pushed (only on successful assembly), the new scene reopens */
   private async navigate(
     rootKey: string,
     entry: { filePath: string; functionName: string }
@@ -544,9 +547,9 @@ export class FlowSwimlanePanel {
   }
 
   /**
-   * 装配失败/取消如实上报(FLOW-020 错误恢复):取消=信息;失败=错误消息
-   * 带「重试」动作,选中即重开同一入口。已有视图与样本状态不受影响
-   * (open 只在装配成功后变更状态),重试再失败如实再报、不再递归弹重试。
+   * Assembly failure/cancellation reported honestly (FLOW-020 error recovery): cancellation = info; failure = an error message
+   * with a "retry" action, selecting it reopens the same entry. The existing view and sample state are unaffected
+   * (open changes state only after a successful assembly); a retry that fails again reports honestly again without recursively re-prompting.
    */
   private async reportAssembleFailure(
     error: unknown,
@@ -570,7 +573,7 @@ export class FlowSwimlanePanel {
     }
   }
 
-  /** 文本路径面(FLOW-020):与 HTML 面消费同一样本,渲染失败路径仍在 */
+  /** Text path face (FLOW-020): consumes the same sample as the HTML face; the render-failure path remains */
   private renderTextFace(): void {
     const t = strings(resolvePanelLocale()).flowSwimlane;
     if (!this.panel || !this.lastSample) {
@@ -581,16 +584,16 @@ export class FlowSwimlanePanel {
     this.renderWebview(buildFlowTextPath(this.lastSample).html);
   }
 
-  /** 图面(泳道走查):文本面切回,缓存复用不重装配 */
+  /** Graph face (swimlane walkthrough): switching back from the text face reuses the cache, no re-assembly */
   private renderGraphFace(): void {
     if (!this.panel || this.lastWalkHtml === null) {
-      return; // 无泳道在背后(罕见):如实不动
+      return; // No swimlane behind (rare): honestly leave it alone
     }
     this.viewMode = 'walk';
     this.renderWebview(this.lastWalkHtml);
   }
 
-  /** 「返回上一视图」:反查/文本视图回泳道(缓存复用);泳道视图出栈重开 */
+  /** "Back to previous view": the lookup/text views return to the swimlane (cache reuse); the swimlane view pops and reopens */
   private async goBack(): Promise<void> {
     if (this.viewMode === 'text') {
       this.renderGraphFace();
@@ -598,7 +601,7 @@ export class FlowSwimlanePanel {
     }
     if (this.viewMode === 'inspect') {
       if (this.lastWalkHtml === null) {
-        return; // 无泳道在背后(罕见):如实不动
+        return; // No swimlane behind (rare): honestly leave it alone
       }
       this.viewMode = 'walk';
       this.renderWebview(this.lastWalkHtml);
@@ -617,7 +620,7 @@ export class FlowSwimlanePanel {
     }
   }
 
-  /** 渲染(CSP 注入 + nonce 交互桥 + FLOW-019 工具条;零外部面) */
+  /** Render (CSP injection + nonce interaction bridge + FLOW-019 toolbar; zero external faces) */
   private renderWebview(html: string): void {
     if (!this.panel) {
       return;
@@ -641,7 +644,7 @@ export class FlowSwimlanePanel {
       );
   }
 
-  /** 跳转编辑器(file:0 基行;越界钳到末行,如实打开不虚构) */
+  /** Jump to editor (file:0-based line; out-of-range clamps to the last line, opened honestly, never fabricated) */
   private async revealLocation(file: string, line0: number): Promise<void> {
     try {
       const document = await vscode.workspace.openTextDocument(vscode.Uri.file(file));

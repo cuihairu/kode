@@ -1,21 +1,26 @@
 /**
- * KFLOW 评审样图(FLOW-014,G2 泳道视图的评审样本生成核)。
+ * KFLOW review sample graph (FLOW-014, the review sample generation core of the G2 swimlane view).
  *
- * 验收:以真实调用夹具画泳道、消息和本地函数帧,标出分支/异步/未知;
- * 样图中每条边可追溯证据。
+ * Acceptance: draw swimlanes, messages, and local function frames from a real call fixture,
+ * branch/async/unknown marked; every edge in the sample graph carries traceable evidence.
  *
- * 口径(docs/design/kflow-three-graph-contract.md §2):
- *   - R1 词汇:本图全篇「候选帧/调用帧」,不出现「栈帧/调用栈/堆栈」;
- *   - R3 展示:来源标签恒挂「静态可能路径(G2)」;步序是走查轨迹,不是
- *     执行顺序、不是时间轴;分支一律标候选;
- *   - 每条边带证据(EV 编号可追溯到证据表:证据类型/明细/调用点,
- *     调用点行号按人读 1 基展示,解析器内部 0 基);
- *   - 跨进程消息两段呈现(发送→远端执行帧,FLOW-007);广播只记发送
- *     步(受众是 AOI 动态集合,不虚构执行帧,FLOW-008);未连接发送
- *     (def/实现缺口)只记发送步;未知边标原因码(FLOW-011);
- *   - 泳道按角色分列(client/base/cell/桥接进程),角色来自解析图,
- *     静态角色不冒充运行实例(FLOW-015 落交互;本核只产出评审样本);
- *   - 本核是纯生成器(零 vscode 依赖),面板(FLOW-015+)消费同一模型。
+ * Scope (docs/design/kflow-three-graph-contract.md §2):
+ *   - R1 vocabulary: the whole graph says "candidate frame/call frame"; "stack frame/call
+ *     stack/stack trace" never appear;
+ *   - R3 display: the source label is always "static possible path (G2)"; step order is a
+ *     walkthrough trace, not an execution order, not a timeline; branches are always
+ *     marked candidate;
+ *   - every edge carries evidence (EV numbers traceable to the evidence table: evidence
+ *     type/detail/call site; call-site line numbers shown human 1-based, parser-internal 0-based);
+ *   - cross-process messages show two stages (send -> remote execution frame, FLOW-007);
+ *     broadcasts record only the send step (the audience is a dynamic AOI set, no fabricated
+ *     execution frame, FLOW-008); a disconnected send (def/implementation gap) records only
+ *     the send step; unknown edges carry reason codes (FLOW-011);
+ *   - swimlanes split by role (client/base/cell/bridge process), roles come from the
+ *     parse graph, a static role never poses as a running instance (FLOW-015 lands interaction; this
+ *     core only produces the review sample);
+ *   - this core is a pure generator (zero vscode dependency), the panel (FLOW-015+) consumes
+ *     the same model.
  */
 
 import type { FlowCallResolverResult } from './flowCallResolver';
@@ -35,16 +40,16 @@ export interface FlowReviewSampleInput {
 
 export interface FlowReviewFrame {
   nodeId: string;
-  /** 候选帧/调用帧标签(R1 词汇;解析图原样) */
+  /** The candidate-frame/call-frame label (R1 vocabulary; the parse graph's original) */
   label: string;
   role: FlowProcessRole;
   kind: 'local-frame' | 'remote-exec';
   file: string | null;
-  /** 函数名(继续展开入口用;声明/外部帧无=null) */
+  /** The function name (for continuing expansion; declaration/external frames have none = null) */
   functionName: string | null;
-  /** 走查深度(入口 0;截断边界判据) */
+  /** The walkthrough depth (entry 0; the truncation-boundary criterion) */
   depth: number;
-  /** 截断边界帧(truncated 且 depth>=maxDepth;可继续展开入口) */
+  /** The truncation-boundary frame (truncated and depth>=maxDepth; can continue expanding the entry) */
   truncationBoundary: boolean;
 }
 
@@ -56,7 +61,7 @@ export type FlowReviewLinkKind =
   | 'unresolved';
 
 export interface FlowReviewLink {
-  /** 样图内稳定编号 L-01..(走查序优先,帧内补充随后) */
+  /** The stable in-graph number L-01..(walkthrough order first, in-frame supplements after) */
   id: string;
   edgeId: string;
   kind: FlowReviewLinkKind;
@@ -66,31 +71,31 @@ export interface FlowReviewLink {
   evidenceId: string;
   evidenceType: string;
   evidenceDetail: string;
-  /** 人读 1 基(file:line);null=无调用点锚 */
+  /** Human 1-based (file:line); null = no call-site anchor */
   callSite: string | null;
-  /** 调用点跳转面(file+0 基打开行,FLOW-016);null=无锚不可跳 */
+  /** The call-site jump face (file+0-based open row, FLOW-016); null = no anchor, cannot jump */
   callSiteJump: { file: string; line0: number } | null;
-  /** 声明位置(调用点与声明分别呈现/跳转,FLOW-016);null=无声明点(广播/未解析,如实) */
+  /** The declaration position (call site and declaration presented/jumped separately, FLOW-016); null = no declaration point (broadcast/unresolved, as-is) */
   declaration: FlowReviewDeclaration | null;
-  /** 分支候选(不是固定执行顺序) */
+  /** The branch candidate (not a fixed execution order) */
   branchCandidate: { text: string; note: string } | null;
   unresolvedCode: string | null;
   unresolvedDetail: string | null;
-  /** remote-exec 对应的发送边 id(两段呈现) */
+  /** The send-edge id corresponding to remote-exec (two-stage presentation) */
   pairedSendEdgeId: string | null;
-  /** 发送步是否有远端执行帧(false=def/实现缺口或广播,如实) */
+  /** Whether the send step has a remote execution frame (false = def/implementation gap or broadcast, as-is) */
   connectedToExec: boolean;
-  /** 方向(角色面,FLOW-017);解析边恒有 */
+  /** The direction (the role face, FLOW-017); an edge always has one */
   direction: { from: string; to: string; kind: string };
-  /** Arg 类型注记(来源=def 声明;未声明/无契约如实,不猜) */
+  /** The Arg type note (source = def declaration; undeclared/no contract is as-is, never guessed) */
   argNote: string | null;
 }
 
 export interface FlowReviewDeclaration {
   file: string;
-  /** 人读 1 基展示行(python 声明 0 基 +1;def 文件声明按源 1 基原样) */
+  /** Human 1-based display row (python declarations are 0-based +1; def-file declarations stay the source's 1-based) */
   displayLine: number;
-  /** 0 基打开行(面板跳转用;data-flow-jump 载此值) */
+  /** The 0-based open row (panel jumps; data-flow-jump carries this value) */
   line0: number;
 }
 
@@ -114,26 +119,26 @@ export interface FlowReviewEvidence {
   callSite: string | null;
 }
 
-/** 走查序列条目:泳道表行按此序交错(帧行/链接行) */
+/** The walkthrough sequence entry: swimlane-table rows interleave by this order (frame row/link row) */
 export type FlowReviewRow =
   | { type: 'frame'; frame: FlowReviewFrame }
   | { type: 'link'; link: FlowReviewLink };
 
 export interface FlowReviewSample {
-  /** 来源标签(R3:恒挂静态可能路径) */
+  /** The source label (R3: always "static possible path") */
   sourceLabel: string;
   walkNote: string;
   branchNote: string;
   unresolvedNote: string;
-  /** 泳道按角色分列;角色按首次出现序 */
+  /** Swimlanes split by role; roles by first-appearance order */
   swimlanes: FlowReviewSwimlane[];
-  /** 跨进程走查链接(发送/远端执行/广播发送/未连接发送) */
+  /** The cross-process walkthrough link (send/remote execution/broadcast send/disconnected send) */
   walkLinks: FlowReviewLink[];
-  /** 帧内补充:本地调用与未解析链接(每帧分组) */
+  /** The in-frame supplement: local calls and unresolved links (grouped per frame) */
   frameLocals: FlowReviewFrameLocals[];
-  /** 走查序列(泳道表行序) */
+  /** The walkthrough sequence (swimlane-table row order) */
   rows: FlowReviewRow[];
-  /** 证据索引:EV 编号 → 类型/明细/调用点(每边可追溯) */
+  /** The evidence index: EV number -> type/detail/call site (each edge traceable) */
   evidenceIndex: FlowReviewEvidence[];
   truncated: boolean;
   html: string;
@@ -148,7 +153,7 @@ const UNRESOLVED_NOTE =
 const esc = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** 解析器内部 0 基 → 人读 1 基展示 */
+/** Parser-internal 0-based -> human 1-based display */
 const callSiteLabel = (edge: FlowGraphEdge): string | null => {
   if (!edge.callSite) {
     return null;
@@ -165,8 +170,9 @@ const LINK_KIND_BADGE: Record<FlowReviewLinkKind, string> = {
 };
 
 /**
- * 声明位置归一:python 声明(解析帧/实现帧)0 基 → 人读 +1;def 文件声明
- * (rpc 声明/外部入口,def 索引 1 基)原样。行基随节点形态,不猜。
+ * Declaration-position normalization: python declarations (parse frames/impl frames) 0-based -> human +1; def-file
+ * declarations (rpc declarations/external entries, the def index is 1-based) stay as-is. The line
+ * base follows the node shape; never guessed.
  */
 const declarationOf = (node: FlowGraphNode | undefined): FlowReviewDeclaration | null => {
   if (!node || !node.declaration) {
@@ -202,7 +208,7 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     }
   }
 
-  // rpc 链接合成的实现节点(不在解析图)也入索引:remote-exec 帧才能带出文件路径
+  // The impl node synthesized by an rpc link (not in the parse graph) also enters the index: the remote-exec
   const rpc = buildRpcLinks({
     rootKey: input.rootKey,
     files: [...input.files.keys()],
@@ -214,8 +220,8 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     if (!nodesById.has(link.implNode.id)) {
       nodesById.set(link.implNode.id, link.implNode);
     }
-    // rpc 声明回填节点(带 def 声明位置,FLOW-016 声明跳转面)覆盖解析层
-    // 占位节点(同 id,回填面更全);未解析链接的声明节点同法
+    // The rpc declaration backfill node (carrying the def declaration position, the FLOW-016 declaration jump face) overrides the parse layer
+    // The placeholder node (same id, the backfill face is fuller); unresolved links' declaration nodes likewise
     nodesById.set(link.rpcNode.id, link.rpcNode);
   }
   for (const unresolvedLink of rpc.unresolvedLinks) {
@@ -232,7 +238,7 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     maxDepth: input.maxDepth
   });
 
-  // 帧来自走查步(local-frame/remote-exec);跨进程发送步不是帧
+  // The frame comes from a walkthrough step (local-frame/remote-exec); a cross-process send step is not a frame
   const frames: FlowReviewFrame[] = [];
   for (const step of scenario.steps) {
     if (step.kind === 'cross-process-send') {
@@ -251,7 +257,7 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     });
   }
 
-  // 泳道按角色分列,角色按首次出现序
+  // Swimlanes split by role, roles by first-appearance order
   const swimlaneOrder: FlowProcessRole[] = [];
   for (const frame of frames) {
     if (!swimlaneOrder.includes(frame.role)) {
@@ -263,7 +269,7 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     frames: frames.filter(frame => frame.role === role)
   }));
 
-  // 证据索引:按边首次出现分配 EV 编号(每边可追溯)
+  // The evidence index: an EV number assigned per edge by first appearance (each edge traceable)
   const evidenceById = new Map<string, FlowReviewEvidence>();
   const evidenceFor = (edge: FlowGraphEdge): FlowReviewEvidence => {
     const existing = evidenceById.get(edge.id);
@@ -281,8 +287,8 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     return entry;
   };
 
-  // FLOW-017:边显 Arg 类型(来源=def 声明);发送边与远端执行段同契约;
-  // def 未声明/缺口如实「不猜」,广播无 def 契约(受众动态集合)不带注记
+  // FLOW-017: edges display the Arg type (source = def declaration); the send edge and the remote-execution segment share the contract;
+  // undeclared/gap is reported as-is "never guessed"; a broadcast has no def contract (dynamic audience set) and carries no note
   const argNoteByEdge = new Map<string, string>();
   for (const link of rpc.links) {
     const parts = [
@@ -340,7 +346,7 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     };
   };
 
-  // 走查链接与走查序列:同一次步序重放产生(帧行/链接行交错,两段锁步)
+  // The walkthrough link and the walkthrough sequence: produced by replaying the same step order once (frame rows/link rows interleaved, the two stages in lockstep)
   const rows: FlowReviewRow[] = [];
   const frameByNode = new Map(frames.map(frame => [frame.nodeId, frame]));
   let lastFrameLabel = scenario.steps[0]?.label ?? '';
@@ -354,7 +360,7 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
       if (!edge) {
         continue;
       }
-      // 发起帧取边 fromNodeId 的真实标签(DFS 回溯后 lastFrameLabel 会指错帧)
+      // The initiator frame takes the edge fromNodeId's real label (after DFS backtracking lastFrameLabel would point at the wrong frame)
       const fromLabel = nodesById.get(edge.fromNodeId)?.label ?? lastFrameLabel;
       const link = makeLink(
         edge.messageKind === 'broadcast' ? 'broadcast-send' : 'send',
@@ -381,7 +387,7 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     }
   }
 
-  // 发送步与远端执行段配对核:发送无执行段=未连接(def/实现缺口或广播),如实
+  // The pairing core for the send step and the remote-execution segment: a send with no execution segment = disconnected (a def/implementation gap or a broadcast), as-is
   const pairedSends = new Set(
     rows
       .filter((row): row is { type: 'link'; link: FlowReviewLink } =>
@@ -392,7 +398,7 @@ export function buildFlowReviewSample(input: FlowReviewSampleInput): FlowReviewS
     link.connectedToExec = pairedSends.has(link.edgeId);
   }
 
-  // 帧内补充:本地调用与未解析链接(每帧分组;跨进程发送已入走查序,不重复)
+  // The in-frame supplement: local calls and unresolved links (grouped per frame; cross-process sends already entered the walkthrough order, not duplicated)
   const frameLocals: FlowReviewFrameLocals[] = [];
   for (const frame of frames) {
     const node = nodesById.get(frame.nodeId);
@@ -476,7 +482,7 @@ const emitFrameRow = (frame: FlowReviewFrame, roleColumns: FlowProcessRole[]): s
     if (role !== frame.role) {
       return '<td class="empty"></td>';
     }
-    // FLOW-019:截断边界帧带「继续展开」(以该帧为入口再走查;面板内激活)
+    // FLOW-019: the truncation-boundary frame carries "continue expanding" (walk through again with that frame as the entry; activated inside the panel)
     const cont =
       frame.truncationBoundary && frame.file && frame.functionName
         ? `<span class="continue" data-flow-open-file="${esc(frame.file)}" data-flow-open-fn="${esc(frame.functionName)}">继续展开</span>`
@@ -489,7 +495,7 @@ const emitFrameRow = (frame: FlowReviewFrame, roleColumns: FlowProcessRole[]): s
   return `<tr class="frame-row">${tds.join('')}</tr>`;
 };
 
-/** 面板跳转属性(值=file:0 基打开行;评审工件内无脚本,属性惰性) */
+/** The panel jump attribute (value = file:0-based open row; no script inside the review artifact, the attribute is lazy) */
 const jumpAttr = (file: string, line0: number): string =>
   ` data-flow-jump="${esc(file)}:${line0}"`;
 
@@ -508,8 +514,8 @@ const emitLinkRow = (link: FlowReviewLink, roleColumns: FlowProcessRole[]): stri
     link.kind === 'send' && !link.connectedToExec
       ? '<span class="pairing">未连接:无远端执行帧(def/实现缺口),只记发送步</span>'
       : '';
-  // FLOW-017:跨进程边显方向;服务端角色 → client 的消息标回调(方向事实,
-  // 不含执行顺序语义——R3)
+  // FLOW-017: cross-process edges display direction; a server-role -> client message is marked a callback (a direction fact,
+  // with no execution-order semantics — R3)
   const direction =
     link.direction.kind === 'cross-process'
       ? `<span class="dir">方向 ${esc(link.direction.from)}→${esc(link.direction.to)}</span>${link.direction.to === 'client' && link.direction.from !== 'client' ? '<span class="callback">回调</span>' : ''}`
@@ -533,8 +539,8 @@ const renderHtml = (input: HtmlInput): string => {
       : emitLinkRow(row.link, roleColumns)
   );
 
-  // FLOW-016:帧内本地调用树默认折叠(<details>,零脚本原生展开收起)——
-  // 默认视图=业务主路径(泳道走查);展开才见入口到 helper 的调用树。
+  // FLOW-016: the in-frame local-call tree is collapsed by default (<details>, zero-script native expand/collapse) —
+  // the default view = the business main path (the swimlane walkthrough); expanding is the only way to see the entry-to-helper call tree.
   const localsHtml = input.frameLocals
     .map(group => {
       const unresolvedCount = group.links.filter(link => link.kind === 'unresolved').length;

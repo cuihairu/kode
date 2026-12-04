@@ -1,14 +1,15 @@
 /**
- * IDE-GIT-005:文件历史列表入口(Kode 侧边栏历史视图)。
- * 用户约束(2026-10-29):默认开启、按需查询——本视图只在用户经「Kode：查看
- * 文件历史」(资源管理器/编辑器右键/命令面板)发起时查询;构造与空闲态
- * **零 Git 调用**(无查询只显示操作引导);功能关闭时入口已被 when 子句隐藏
- * (IDE-GIT-001),命令体再经 runGitHistoryWhenEnabled 短路,定位也返回 disabled。
+ * IDE-GIT-005: file history list entry (the Kode sidebar history view).
+ * User constraint (2026-10-29): on by default, query on demand — this view queries only when the user
+ * initiates via "Kode: View File History" (explorer/editor context menu/command palette); construction and the
+ * idle state make **zero Git calls** (no query, only action guidance shown); when the feature is off the entry is
+ * already hidden by the when clause (IDE-GIT-001), the command body short-circuits through
+ * runGitHistoryWhenEnabled, and location also returns disabled.
  *
- * 结构:纯状态机(item 构造/翻页/引导文案可测)+ 薄 TreeDataProvider 包装
- * (vscode 依赖只在 item 映射,经 fake-vscode 可测)。历史泳道视图挂在既有
- * kbengine-explorer 容器下,与 quickActions/serverControl 同族(TreeDataProvider)。
- * 视图标题 = 文件名 @ 基准提交(最新一页顶条;空则 HEAD)。
+ * Structure: a pure state machine (item construction/paging/guidance text testable) + a thin TreeDataProvider wrapper
+ * (the vscode dependency lives only in item mapping, testable via fake-vscode). The history swimlane view hangs under the
+ * existing kbengine-explorer container, same family as quickActions/serverControl (TreeDataProvider).
+ * View title = file name @ base commit (top bar of the newest page; HEAD when empty).
  */
 
 import * as path from 'path';
@@ -31,25 +32,25 @@ import {
 import { GitCancelSource, type GitQueryRequest } from './backend/gitQueryGate';
 import { l10nText } from './nlsRuntime';
 
-/** 视图条目:提交记录 / 加载下一页 / 引导或状态(无查询零 Git 调用)。 */
+/** View entries: commit records / load next page / guidance or status (zero Git calls without a query). */
 export type GitHistoryItem =
   | {
       kind: 'commit';
       entry: GitCommitEntry;
       index: number;
-      /** 所属文件与仓库(IDE-GIT-006 打开版本 diff/内容时定位虚拟文档三键)。 */
+      /** Owning file and repository (the three keys locating the virtual document for IDE-GIT-006 version diff/content). */
       filePath: string;
       repoRoot: string;
       /**
-       * 父提交时文件所在路径(IDE-GIT-007):重命名提交的父侧在老路径,
-       * 供 diff 左列按父版本真实路径取内容;缺省同 filePath。
+       * The file's path on the parent commit (IDE-GIT-007): a rename commit's parent side holds the old path,
+       * so the diff left column can fetch content by the parent version's real path; defaults to filePath.
        */
       parentFilePath: string;
     }
   | { kind: 'next-page'; loadedCount: number }
   | { kind: 'message'; message: string; tone: 'guidance' | 'warning' };
 
-/** 视图状态机:空闲(零 Git)→ 定位 → 装载(分页累计)/ 明确失败。 */
+/** View state machine: idle (zero Git) -> locate -> load (page accumulation) / explicit failure. */
 export type GitHistoryState =
   | { kind: 'idle' }
   | { kind: 'loading' }
@@ -61,7 +62,7 @@ export type GitHistoryState =
       page: number;
       pageSize: number;
       hasMore: boolean;
-      /** IDE-GIT-007 追踪边界(仅到头时):最老提交以删除/复制收尾,如实标注。 */
+      /** IDE-GIT-007 tracking boundary (only when the head is reached): the oldest commit ends with a delete/copy, labeled honestly. */
       boundary?: { kind: 'copy-or-move'; atCommit: string; atPath: string } | null;
     }
   | { kind: 'untracked'; filePath: string }
@@ -70,9 +71,9 @@ export type GitHistoryState =
   | { kind: 'error'; message: string };
 
 export interface GitHistoryDeps {
-  /** 定位所属仓库(默认:locateGitRepository + 当前工作区根 + 真实 fs 面)。 */
+  /** Locate the owning repository (default: locateGitRepository + current workspace root + the real fs face). */
   locateGitRepo(filePath: string, enabled: boolean): GitRepoLocation;
-  /** 查询分页提交记录(默认:IDE-GIT-004 queryGitCommitLog;request 带 token/刷新)。 */
+  /** Query paged commit records (default: IDE-GIT-004 queryGitCommitLog; the request carries token/refresh). */
   queryLog(
     filePath: string,
     repoRoot: string,
@@ -81,7 +82,7 @@ export interface GitHistoryDeps {
     continuation?: { parentCommit: string; path: string },
     request?: GitQueryRequest
   ): Promise<GitCommitLogResult>;
-  /** 每页条数(缺省 50;硬上限由 IDE-GIT-004 钳制)。 */
+  /** Entries per page (default 50; the hard cap is clamped by IDE-GIT-004). */
   pageSize: number;
 }
 
@@ -105,7 +106,7 @@ export function defaultGitHistoryDeps(deps?: Partial<GitHistoryDeps>): GitHistor
   };
 }
 
-/** 由状态构造视图条目(纯函数:引导文案/下一页/提交行)。 */
+/** Build view entries from state (pure function: guidance text / next page / commit rows). */
 export function buildHistoryItems(state: GitHistoryState): GitHistoryItem[] {
   switch (state.kind) {
     case 'idle':
@@ -122,13 +123,13 @@ export function buildHistoryItems(state: GitHistoryState): GitHistoryItem[] {
       return [{ kind: 'message', tone: 'guidance', message: l10nText('Querying file history…') }];
     case 'loaded': {
       const items: GitHistoryItem[] = state.entries.map((entry, index) => {
-        // IDE-GIT-007:打开该版本内容须按「该提交时的路径」而非当前路径
-        // (重命名前的老路径提交用老路径,否则 `git show <commit>:<当前路径>` 取不到)。
+        // IDE-GIT-007: opening this version's content must use "the path at that commit", not the current path
+        // (pre-rename old-path commits use the old path, otherwise `git show <commit>:<current path>` finds nothing).
         const filePath = entry.pathAtCommit
           ? pathApiFor(state.repoRoot).join(state.repoRoot, entry.pathAtCommit)
           : state.filePath;
-        // 父提交时路径 = 下一条(更老)记录的 pathAtCommit;页内未知(最老一条
-        // 或非 follow)回退同路径——重命名提交的父侧据此走老路径。
+        // Path at parent commit = the next (older) record's pathAtCommit; unknown within the page (the oldest entry
+        // or non-follow) falls back to the same path — the rename commit's parent side takes the old path accordingly.
         const next = state.entries[index + 1];
         const parentFilePath = next?.pathAtCommit
           ? pathApiFor(state.repoRoot).join(state.repoRoot, next.pathAtCommit)
@@ -138,8 +139,8 @@ export function buildHistoryItems(state: GitHistoryState): GitHistoryItem[] {
       if (state.hasMore) {
         items.push({ kind: 'next-page', loadedCount: state.entries.length });
       }
-      // IDE-GIT-007:追踪到头且最老提交以删除/复制收尾(非干净重命名链)——
-      // 沿重命名链回溯到此为止,如实提示边界,绝不假装继续。
+      // IDE-GIT-007: tracking reached the head and the oldest commit ends with a delete/copy (not a clean rename chain) —
+      // backtracking along the rename chain stops here, the boundary is reported honestly, never pretending to continue.
       if (!state.hasMore && state.boundary?.kind === 'copy-or-move') {
         items.push({
           kind: 'message',
@@ -171,7 +172,7 @@ export function buildHistoryItems(state: GitHistoryState): GitHistoryItem[] {
   }
 }
 
-/** 视图标题:文件名 @ 基准提交(最新一页顶条短哈希;非装载态回缺省)。 */
+/** View title: file name @ base commit (short hash of the newest page's top bar; falls back to the default when not loaded). */
 export function historyViewTitle(state: GitHistoryState): string {
   if (state.kind !== 'loaded') return l10nText('File History');
   const base = state.entries[0]?.hash.slice(0, 8) ?? 'HEAD';
@@ -179,34 +180,34 @@ export function historyViewTitle(state: GitHistoryState): string {
 }
 
 /**
- * 文件历史树(侧边栏 kbengine.gitHistory)。
- * showHistory 只在用户入口触发;loadNextPage 只在显式点「加载下一页」。
+ * File history tree (sidebar kbengine.gitHistory).
+ * showHistory fires only from user entry points; loadNextPage only on an explicit "load next page" click.
  */
 export class GitHistoryTreeProvider implements vscode.TreeDataProvider<GitHistoryItem> {
   private readonly changeEmitter = new vscode.EventEmitter<GitHistoryItem | undefined | void>();
   readonly onDidChangeTreeData = this.changeEmitter.event;
   private state: GitHistoryState = { kind: 'idle' };
   /**
-   * IDE-GIT-011:视图级取消令牌——关闭视图/卸载时取消本视图全部在途查询,
-   * 经协调门传播到子进程(不残留 Git 子进程)。
+   * IDE-GIT-011: view-level cancellation token — cancels all in-flight queries of this view when the view
+   * closes/unloads, propagated to the child process through the coordination gate (no Git child process left behind).
    */
   private viewToken = new GitCancelSource();
   private lastFile: string | null = null;
   private lastEnabled = true;
-  /** IDE-GIT-011 代际守卫:每次入口自增,在途查询恢复时代际已更替则丢弃。 */
+  /** IDE-GIT-011 generation guard: incremented on every entry; a restored in-flight query is dropped when the generation has moved on. */
   private generation = 0;
 
   constructor(private readonly deps: GitHistoryDeps) {}
 
-  /** 关闭视图/卸载:取消在途查询(不残留子进程)。 */
+  /** View close/unload: cancel in-flight queries (no child process left behind). */
   dispose(): void {
     this.generation += 1;
     this.viewToken.cancel();
   }
 
   /**
-   * IDE-GIT-011:视图隐藏(用户收合/切走面板)——取消当前在途查询并更换新令牌,
-   * 重开视图后新查询仍可用(令牌不因一次隐藏而永久失效)。
+   * IDE-GIT-011: view hidden (user collapsed/switched the panel) — cancel the current in-flight query and swap in a new
+   * token, so queries stay usable after reopening the view (the token never dies permanently because of one hide).
    */
   cancelInFlight(): void {
     this.generation += 1;
@@ -214,7 +215,7 @@ export class GitHistoryTreeProvider implements vscode.TreeDataProvider<GitHistor
     this.viewToken = new GitCancelSource();
   }
 
-  /** IDE-GIT-011:显式刷新——对当前文件重新获取最新 HEAD(绕过缓存)。 */
+  /** IDE-GIT-011: explicit refresh — re-fetch the latest HEAD for the current file (bypassing the cache). */
   async refresh(): Promise<void> {
     if (this.lastFile) {
       await this.showHistory(this.lastFile, this.lastEnabled);
@@ -244,8 +245,8 @@ export class GitHistoryTreeProvider implements vscode.TreeDataProvider<GitHistor
         .filter((line) => line.trim() !== '')
         .join('\n');
       tree.contextValue = 'gitCommit';
-      // IDE-GIT-006:点击提交记录在主编辑区打开该版本 vs 父版本只读 diff;
-      // IDE-GIT-007:第 4 参为父提交时路径(重命名提交父侧走老路径)。
+      // IDE-GIT-006: clicking a commit record opens a read-only diff of that version vs the parent in the main editor area;
+      // IDE-GIT-007: the 4th argument is the path at the parent commit (a rename commit's parent side takes the old path).
       tree.command = {
         command: 'kbengine.git.openVersionDiff',
         title: l10nText('Open version diff'),
@@ -268,7 +269,7 @@ export class GitHistoryTreeProvider implements vscode.TreeDataProvider<GitHistor
     return buildHistoryItems(this.state);
   }
 
-  /** 入口:定位仓库 → 首页查询(只在用户触发时发生;显式查询绕过缓存拿最新 HEAD)。 */
+  /** Entry: locate the repository -> first-page query (only on user trigger; explicit queries bypass the cache for the latest HEAD). */
   async showHistory(filePath: string, enabled: boolean): Promise<void> {
     const gen = ++this.generation;
     this.lastFile = filePath;
@@ -294,22 +295,22 @@ export class GitHistoryTreeProvider implements vscode.TreeDataProvider<GitHistor
       undefined,
       {
         token: this.viewToken,
-        // 显式刷新:重新获取 HEAD,不读缓存(IDE-GIT-011)。
+        // Explicit refresh: re-fetch HEAD without reading the cache (IDE-GIT-011).
         bypassCache: true,
       }
     );
-    if (gen !== this.generation) return; // 代际已更替,丢弃旧结果
+    if (gen !== this.generation) return; // Generation moved on, discard the old result
     this.state = this.applyResult(filePath, location.repoRoot, result, /* append */ false);
     this.fire();
   }
 
-  /** 翻页:追加下一页(不重复不漏项;只在显式触发时查询)。 */
+  /** Paging: append the next page (no duplicates, no gaps; queries only on explicit trigger). */
   async loadNextPage(): Promise<void> {
     if (this.state.kind !== 'loaded' || !this.state.hasMore) return;
     const prev = this.state;
     const gen = this.generation;
-    // 续查起点:上一页最老提交的父提交与该提交时路径(IDE-GIT-007 修复)。
-    // 重命名边界后 `git log --follow --skip=N` 会中断,须从父提交+老路径重发。
+    // Continuation start: the previous page's oldest commit's parent commit and the path at that commit (IDE-GIT-007 fix).
+    // After a rename boundary `git log --follow --skip=N` breaks, so the query must be re-issued from the parent commit + old path.
     const last = prev.entries[prev.entries.length - 1];
     const continuation =
       last && last.parentHash && last.continuationPath
@@ -323,9 +324,9 @@ export class GitHistoryTreeProvider implements vscode.TreeDataProvider<GitHistor
       continuation,
       { token: this.viewToken }
     );
-    if (gen !== this.generation) return; // 代际已更替,丢弃旧翻页
+    if (gen !== this.generation) return; // Generation moved on, discard the old page
     if (result.kind !== 'page' || result.entries.length === 0) {
-      // 翻页失败/到尽头:保留已载内容,如实质感
+      // Page failure/end reached: keep the loaded content, honest texture
       this.state = { ...prev, hasMore: false };
       this.fire();
       return;
@@ -340,7 +341,7 @@ export class GitHistoryTreeProvider implements vscode.TreeDataProvider<GitHistor
     this.fire();
   }
 
-  /** Git 不可用时的可操作提示入口(调用面把 describeGitUnavailable 文案送进来)。 */
+  /** Actionable guidance entry when Git is unavailable (the caller feeds in describeGitUnavailable's text). */
   showUnavailable(): void {
     this.state = { kind: 'error', message: describeGitUnavailable() };
     this.fire();
@@ -381,7 +382,7 @@ export class GitHistoryTreeProvider implements vscode.TreeDataProvider<GitHistor
   }
 }
 
-/** git 失败摘要(结构化结果 → 一行文案)。 */
+/** Git failure summary (structured result -> one line of text). */
 export function summarizeGitError(outcome: GitRunOutcome): string {
   if (outcome.kind === 'exit' && outcome.stderr) return outcome.stderr.trim().split('\n')[0] || l10nText('git exited non-zero');
   if (outcome.kind === 'spawn') return outcome.message ?? l10nText('failed to start the git process');

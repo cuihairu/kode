@@ -1,16 +1,16 @@
-// C-23 交付②接线层:行为知识三规则(KBE-PY-015/016/017)的发布面。
-// 规则纯逻辑各在其模块(fixedDictMutationDiagnostics /
-// destroyedEntityCaptureDiagnostics / timerCleanupDiagnostics),数据源 =
-// KB-001 结构化条目(src/knowledge/trapsKnowledge.ts)。本模块只做:
-//   - 独立诊断集合 kbengine-trap-lints(与既有规则各自独立集合同模式);
-//   - 自持事件监听(onDidOpen/onDidChange/onDidClose;与
-//     configContractDiagnostics 同款,不进 extension.ts 主调度链);
-//   - FIXED_DICT 形态判定:listPropertyDefinitionsForFile 属性面 +
-//     getTypeStorageShape(types.xml 类型图,与悬停/存根同源);
-//   - quick fix provider:子键赋值 → 整体重赋习语(仅直接赋值单段键)。
-// 开关(默认开,现读下一次生效):kbengine.fixedDictMutationDiagnostics /
+// C-23 delivery (2) wiring layer: the publication face of the three behavior-knowledge rules (KBE-PY-015/016/017).
+// Each rule's pure logic lives in its own module (fixedDictMutationDiagnostics /
+// destroyedEntityCaptureDiagnostics / timerCleanupDiagnostics); the data source =
+// KB-001 structured entries (src/knowledge/trapsKnowledge.ts). This module only does:
+//   - an independent diagnostic collection kbengine-trap-lints (same pattern as each existing rule's own independent collection);
+//   - self-held event listeners (onDidOpen/onDidChange/onDidClose; same style as
+//     configContractDiagnostics, not entering extension.ts's main dispatch chain);
+//   - FIXED_DICT shape verdict: listPropertyDefinitionsForFile's property face +
+//     getTypeStorageShape (the types.xml type graph, same source as hover/stubs);
+//   - a quick fix provider: sub-key assignment -> the whole-reassignment idiom (direct assignment of single-segment keys only).
+// Switches (on by default; a changed value takes effect on the next read): kbengine.fixedDictMutationDiagnostics /
 // kbengine.destroyedEntityReferenceDiagnostics / kbengine.timerCleanupDiagnostics。
-// 非实体脚本(路径面与 def 归属双 miss)不接管,不猜。
+// Non-entity scripts (a double miss on the path face and def attribution) are not taken over, never guessed.
 
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -36,13 +36,13 @@ import {
   TIMER_CLEANUP_ON_DESTROY_DIAGNOSTIC_CODE
 } from './backend/timerCleanupDiagnostics';
 
-/** 独立诊断集合名(extension.test 注册面对账) */
+/** Independent diagnostic collection name (extension.test registration-face reconciliation) */
 export const TRAP_LINT_DIAGNOSTIC_COLLECTION = 'kbengine-trap-lints';
 
-/** quick fix 标题 */
+/** quick fix title */
 const WHOLE_REASSIGN_TITLE = 'Reassign the whole FIXED_DICT property';
 
-/** 单条产物的诊断面形态(纯数据;tests 免 vscode) */
+/** The diagnostic-face shape of one produced item (pure data; tests skip vscode) */
 export interface TrapDiagnosticItem {
   code: string;
   severity: 'Warning' | 'Information';
@@ -52,11 +52,11 @@ export interface TrapDiagnosticItem {
   message: string;
 }
 
-/** 构建期依赖(测试可注入) */
+/** Build-time dependencies (injectable for tests) */
 export interface TrapLintComputeDeps {
-  /** FIXED_DICT 属性表:属性名 → 顶层键集(规则 1 判定面) */
+  /** FIXED_DICT property table: property name -> top-level key set (rule 1's verdict face) */
   fixedDictProperties: ReadonlyMap<string, readonly string[]>;
-  /** 三规则开关态 */
+  /** The three rules' switch states */
   enabled: {
     fixedDictMutation: boolean;
     destroyedEntityReference: boolean;
@@ -64,7 +64,7 @@ export interface TrapLintComputeDeps {
   };
 }
 
-/** 纯构建:一份 python 文本的三规则产物(诊断集合发布/测试共用) */
+/** Pure build: the three rules' items for one python text (shared by the diagnostic collection publication/tests) */
 export function buildTrapDiagnosticItems(
   text: string,
   deps: TrapLintComputeDeps
@@ -109,28 +109,28 @@ export function buildTrapDiagnosticItems(
   return items;
 }
 
-// ---- Rust 面(AUDIT-005 B2 车道首批:trap 三规则收编) -----------------------
-// `$/kode/lint/analyzeTraps` 经 gate.runInRust(命令面,与 analyzeDef 同口径):
-// Rust 只回结构面(code/line/character/length + l10n 参数字段),消息渲染
-// 留 TS(模板单一来源 = 三 analyzer 的 render*Message)。Rust 不可用
-// (无门/未配 serverPath/调用失败)或应答畸形(任一条缺结构字段/缺 l10n
-// 参数)整面作废回 TS 同步路径 —— 禁止部分采用(静默丢能力)。
+// ---- Rust face (AUDIT-005 B2 lane's first batch: the trap three rules absorbed) -----------------------
+// `$/kode/lint/analyzeTraps` runs through gate.runInRust (the command face, same criteria as analyzeDef):
+// Rust returns only the structural face (code/line/character/length + l10n parameter fields); message rendering
+// stays in TS (the template's single source = the three analyzers' render*Message). Rust unavailable
+// (no gate / serverPath unconfigured / call failed) or a malformed answer (any item missing a structural field / missing l10n
+// parameters) voids the whole face back to the TS sync path — partial adoption is forbidden (silently losing capability).
 
-/** Rust 结构面单条产物(`$/kode/lint/analyzeTraps` 应答) */
+/** One item of the Rust structural face (the `$/kode/lint/analyzeTraps` answer) */
 interface RustTrapItem {
   code: string;
   line: number;
   character: number;
   length: number;
-  /** fixedDictNestedMutation 的 l10n 参数(属性名,消息拼 `self.<name>`) */
+  /** fixedDictNestedMutation's l10n parameters (property name; the message assembles `self.<name>`) */
   property?: string;
-  /** destroyedEntityReference 的 l10n 参数(容器名) */
+  /** destroyedEntityReference's l10n parameters (container name) */
   container?: string;
 }
 
 const TRAP_LINT_RUST_METHOD = '$/kode/lint/analyzeTraps';
 
-/** 结构面 → 诊断面(消息渲染+严重级映射);缺 l10n 参数 = 畸形,返回 null */
+/** Structural face -> diagnostic face (message rendering + severity mapping); missing l10n parameters = malformed, returns null */
 function renderRustTrapItem(item: RustTrapItem): TrapDiagnosticItem | null {
   if (
     typeof item?.code !== 'string'
@@ -180,8 +180,8 @@ function renderRustTrapItem(item: RustTrapItem): TrapDiagnosticItem | null {
 }
 
 /**
- * 结构面数组 → 诊断面数组(消息渲染+严重级映射);任一条畸形返回 null
- * (整面作废,调用方回 TS 兜底 —— 禁止部分采用)。对拍测试共用。
+ * Structural face array -> diagnostic face array (message rendering + severity mapping); any malformed item returns null
+ * (whole face voided, the caller falls back to TS — partial adoption is forbidden). Shared by the parity tests.
  */
 export function renderRustTrapItems(items: readonly unknown[]): TrapDiagnosticItem[] | null {
   const rendered: TrapDiagnosticItem[] = [];
@@ -196,9 +196,9 @@ export function renderRustTrapItems(items: readonly unknown[]): TrapDiagnosticIt
 }
 
 /**
- * Rust-first 三规则产物:gate.runInRust 跑 `$/kode/lint/analyzeTraps`,
- * 结构面经 renderRustTrapItems 渲染;不可用/失败/畸形回 TS 兜底
- * buildTrapDiagnosticItems(既有行为不变)。
+ * Rust-first three-rule items: gate.runInRust runs `$/kode/lint/analyzeTraps`, the structural face renders
+ * through renderRustTrapItems; unavailable/failed/malformed falls back to the TS
+ * buildTrapDiagnosticItems (existing behavior unchanged).
  */
 export async function buildTrapDiagnosticItemsWithRust(
   text: string,
@@ -223,7 +223,7 @@ export async function buildTrapDiagnosticItemsWithRust(
   return renderRustTrapItems(rustItems) ?? buildTrapDiagnosticItems(text, deps);
 }
 
-/** 工作区 types.xml 定位(python 文件 → 所属根 → 布局;多根不串,缺根回落首根) */
+/** Workspace types.xml location (python file -> owning root -> layout; multiple roots never mixed, missing root falls back to the first) */
 function resolveTypesXmlPathForFile(fileName: string): string | null {
   const folder = vscode.workspace.workspaceFolders?.find(candidate =>
     fileName.startsWith(`${candidate.uri.fsPath}${path.sep}`) ||
@@ -233,7 +233,7 @@ function resolveTypesXmlPathForFile(fileName: string): string | null {
   return root ? getDefinitionWorkspaceLayout(root).typesXmlPath : null;
 }
 
-/** FIXED_DICT 属性表构建(listPropertyDefinitionsForFile + 类型图) */
+/** FIXED_DICT property table build (listPropertyDefinitionsForFile + the type graph) */
 async function collectFixedDictProperties(
   manager: EntityMappingManager,
   fileName: string
@@ -256,7 +256,7 @@ async function collectFixedDictProperties(
   return result;
 }
 
-/** 实体脚本判定:路径面命中,或 def 归属命中(与 postDestroy 同口径) */
+/** Entity script verdict: a path-face hit, or a def-attribution hit (same criteria as postDestroy) */
 async function resolveEntityScriptFace(
   manager: EntityMappingManager,
   fileName: string
@@ -321,7 +321,7 @@ export function wireTrapLintDiagnostics(
     );
   };
 
-  // 激活期不扫全量(与 postDestroy 同口径:首个使用事件即算)
+  // No full sweep during activation (same criteria as postDestroy: the first use event counts)
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(document => { void compute(document); }),
     vscode.workspace.onDidChangeTextDocument(event => { void compute(event.document); }),
@@ -337,8 +337,8 @@ export function wireTrapLintDiagnostics(
 }
 
 /**
- * quick fix:FIXED_DICT 子键赋值 → 整体重赋习语。仅直接赋值单段键;
- * 增强赋值/深链不冒充(纯逻辑判定在 fixedDictMutationDiagnostics)。
+ * quick fix: FIXED_DICT sub-key assignment -> the whole-reassignment idiom. Direct assignment of single-segment keys
+ * only; augmented assignment/deep chains never impersonate (the pure-logic verdict lives in fixedDictMutationDiagnostics).
  */
 export class FixedDictWholeReassignCodeActionProvider implements vscode.CodeActionProvider {
   provideCodeActions(
@@ -382,7 +382,7 @@ export class FixedDictWholeReassignCodeActionProvider implements vscode.CodeActi
   }
 }
 
-/** 语句 → {property, key}(quick fix 目标解析;不匹配返回 null) */
+/** Statement -> {property, key} (quick fix target resolution; returns null on mismatch) */
 function parseFixedDictTarget(
   statement: string
 ): { property: string; key: string } | null {

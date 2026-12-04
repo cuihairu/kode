@@ -1,25 +1,25 @@
 /**
- * 实体架构流程图数据模型(批124)。
+ * Entity architecture flow-graph data model (batch 124).
  *
- * 回答一个问题:一个实体从客户端到服务端会发生什么——
- *   ① 客户端能调用哪些服务端方法(调用方向由 <Exposed> 决定);
- *   ② 哪些属性会自动同步到 baseapp / cellapp / 客户端(方向与受众由
- *      <Flags> 位决定);
- *   ③ 哪些属性会落到数据库(<Persistent>)。
+ * Answers one question: what happens to an entity from client to server —
+ *   (1) which server methods the client can call (call direction decided by <Exposed>);
+ *   (2) which properties auto-sync to baseapp / cellapp / the client (direction and audience decided
+ *       by the <Flags> bits);
+ *   (3) which properties land in the database (<Persistent>).
  *
- * 语义与出处全部对齐引擎源码(kbe/src/... ,file:line 见各 ED_FLAG 常量与
- * CITATIONS 注释),不在本层发明规则:
- *   - 位值真值      entitydef/common.h L19-28 的 8 个 ED_FLAG_* 枚举
- *   - 旗标名→位映射 entitydef/entitydef.cpp L161-174 的 g_entityFlagMapping(12 个拼写)
- *   - 域成员掩码    common.h L41-55(BASE/CELL/CLIENT_DATA_FLAGS 与三个 BROADCAST_*)
- *   - 域注册落点    entitydef.cpp L1150-1168(按掩码位 setBase/setCell/setClient)
- *   - cell→base 备份 cellapp/entity.cpp L1129-1139 backupCellData→addCellDataToStream,
- *                   消息 BaseappInterface::onBackupEntityCellData(L1170) → baseapp.cpp L4674
- *   - 属性变更推送   baseapp/entity.cpp L128(ED_FLAG_BASE_AND_CLIENT 闸门)→ L137
- *                   ClientInterface::onUpdatePropertys;cellapp/entity.cpp L721(其它客户端)、
- *                   L851(自己的客户端)、L863(同一条客户端消息)
- *   - 方法暴露闸门   baseapp/entity.cpp L960、cellapp/entity.cpp L963(not exposed 拒绝)
- *   - 客户端回调入口 client_lib/client_interface.h L81 onRemoteMethodCall
+ * Semantics and provenance all align with the engine source (kbe/src/..., file:line in each
+ * ED_FLAG constant and the CITATIONS comments); this layer never invents rules:
+ *   - Bit truth values      the 8 ED_FLAG_* enums at entitydef/common.h L19-28
+ *   - Flag-name->bit map    g_entityFlagMapping's 12 spellings at entitydef/entitydef.cpp L161-174
+ *   - Domain member masks   common.h L41-55 (BASE/CELL/CLIENT_DATA_FLAGS and the three BROADCAST_*)
+ *   - Domain registration   entitydef.cpp L1150-1168 (setBase/setCell/setClient by mask bits)
+ *   - cell->base backup     cellapp/entity.cpp L1129-1139 backupCellData->addCellDataToStream,
+ *                           message BaseappInterface::onBackupEntityCellData (L1170) -> baseapp.cpp L4674
+ *   - Property change push  baseapp/entity.cpp L128 (ED_FLAG_BASE_AND_CLIENT gate) -> L137
+ *                           ClientInterface::onUpdatePropertys; cellapp/entity.cpp L721 (other clients),
+ *                           L851 (own client), L863 (the same client message)
+ *   - Method exposure gate  baseapp/entity.cpp L960, cellapp/entity.cpp L963 (not exposed -> rejected)
+ *   - Client callback entry client_lib/client_interface.h L81 onRemoteMethodCall
  */
 
 import type {
@@ -28,7 +28,7 @@ import type {
   ResolvedDefinitionSemantics
 } from './definitionSemantics';
 
-/** 流程图参与方。 */
+/** Flow-graph participants. */
 export type FlowActor = 'client' | 'base' | 'cell' | 'db' | 'aoi';
 
 export const FLOW_ACTORS: FlowActor[] = ['client', 'base', 'cell', 'aoi', 'db'];
@@ -41,28 +41,28 @@ export const FLOW_ACTOR_LABELS: Record<FlowActor, string> = {
   db: 'dbmgr（MySQL）'
 };
 
-/** 引擎出处:一条边/一条提示的来源行。 */
+/** Engine provenance: the source line behind one edge or one note. */
 export interface FlowCitation {
   file: string;
   line: number;
   note: string;
 }
 
-/** 边上的一个成员(方法或属性),带声明来源,点击可跳回声明行。 */
+/** One member on an edge (method or property), with its declaration origin; clicking jumps back to the declaration line. */
 export interface FlowMember {
   name: string;
   kind: 'method' | 'property';
-  /** 属性:归一后的旗标串;方法为空。 */
+  /** Property: the normalized flag string; empty for methods. */
   flags?: string;
-  /** 方法:<Exposed> 布尔值;属性为空。 */
+  /** Method: the <Exposed> boolean; empty for properties. */
   exposed?: boolean;
-  /** 属性:<Persistent> 值;方法为空。 */
+  /** Property: the <Persistent> value; empty for methods. */
   persistent?: boolean;
-  /** 容器属性的下级结构路径(ARRAY 的 `[].value`、FIXED_DICT 的子键)。 */
+  /** The child structure path of a container property (ARRAY's `[].value`, FIXED_DICT's sub-keys). */
   structure?: string[];
-  /** 声明来源 label(local / interface / parent / component + 拥有者)。 */
+  /** Declaration origin label (local / interface / parent / component + owner). */
   source: string;
-  /** 声明文件(def 自身或继承链上的祖先/接口/组件 def)。 */
+  /** Declaration file (the def itself or an ancestor/interface/component def along the inheritance chain). */
   filePath: string;
   line: number;
 }
@@ -74,15 +74,15 @@ export interface FlowEdge {
   from: FlowActor;
   to: FlowActor;
   kind: FlowEdgeKind;
-  /** 一句话语义:这条边为什么存在、什么条件下发生。 */
+  /** One-sentence semantics: why this edge exists and under what condition it fires. */
   semantic: string;
-  /** 驱动这条边的旗标集合(属性边;方法边为空)。 */
+  /** The flag set driving this edge (property edges; empty for method edges). */
   flags: string[];
   members: FlowMember[];
   citations: FlowCitation[];
 }
 
-/** 客户端无法调用的方法:不画边,单列并给出引擎拒绝位置。 */
+/** Methods the client cannot call: no edge drawn, listed separately with the engine's rejection site. */
 export interface FlowBlockedCall {
   method: string;
   section: 'BaseMethods' | 'CellMethods';
@@ -105,7 +105,7 @@ export interface EntityFlowStats {
 export interface EntityFlowGraph {
   entityName: string;
   defFilePath: string;
-  /** 实体是否有 cell 面(entities.xml hasCell 或 cell 脚本存在)。 */
+  /** Whether the entity has a cell face (entities.xml hasCell or a cell script exists). */
   hasCell: boolean;
   actors: FlowActor[];
   edges: FlowEdge[];
@@ -113,7 +113,7 @@ export interface EntityFlowGraph {
   stats: EntityFlowStats;
 }
 
-/** entitydef/common.h L19-28 的位值真值。 */
+/** The bit truth values at entitydef/common.h L19-28. */
 export const ED_FLAG_BITS = {
   CELL_PUBLIC: 0x00000001,
   CELL_PRIVATE: 0x00000002,
@@ -142,16 +142,16 @@ const CLIENT_DATA_FLAGS =
   ED_FLAG_BITS.CELL_PUBLIC_AND_OWN |
   ED_FLAG_BITS.OTHER_CLIENTS |
   ED_FLAG_BITS.OWN_CLIENT;
-/** common.h L47 需要广播给其它 cellapp 的旗标。 */
+/** The flags common.h L47 broadcasts to other cellapps. */
 const BROADCAST_CELL_FLAGS =
   ED_FLAG_BITS.CELL_PUBLIC |
   ED_FLAG_BITS.ALL_CLIENTS |
   ED_FLAG_BITS.CELL_PUBLIC_AND_OWN |
   ED_FLAG_BITS.OTHER_CLIENTS;
-/** common.h L49 需要广播给其它客户端(不含自己)的旗标。 */
+/** The flags common.h L49 broadcasts to other clients (excluding self). */
 const BROADCAST_OTHER_CLIENT_FLAGS =
   ED_FLAG_BITS.OTHER_CLIENTS | ED_FLAG_BITS.ALL_CLIENTS;
-/** common.h L51 需要广播给自己的客户端的旗标。 */
+/** The flags common.h L51 broadcasts to the own client. */
 const BROADCAST_OWN_CLIENT_FLAGS =
   ED_FLAG_BITS.ALL_CLIENTS |
   ED_FLAG_BITS.CELL_PUBLIC_AND_OWN |
@@ -159,9 +159,9 @@ const BROADCAST_OWN_CLIENT_FLAGS =
   ED_FLAG_BITS.BASE_AND_CLIENT;
 
 /**
- * 旗标名 → 位值(entitydef.cpp L161-174 g_entityFlagMapping 的 12 个拼写)。
- * CELL/CELL_AND_CLIENT/CELL_AND_CLIENTS/CELL_AND_OTHER_CLIENTS 是别名,
- * 落在与目标旗标同一位上——引擎装载时先归一到位,再按掩码判域。
+ * Flag name -> bit value (the 12 spellings of g_entityFlagMapping at entitydef.cpp L161-174).
+ * CELL/CELL_AND_CLIENT/CELL_AND_CLIENTS/CELL_AND_OTHER_CLIENTS are aliases landing on the same
+ * bit as their target flag — the engine normalizes to the bit at load time, then judges domains by mask.
  */
 export const PROPERTY_FLAG_BITS: Record<string, number> = {
   BASE: ED_FLAG_BITS.BASE,
@@ -179,29 +179,29 @@ export const PROPERTY_FLAG_BITS: Record<string, number> = {
 };
 
 export interface PropertyFlagSemantics {
-  /** 归一后的旗标串(未知拼写原样保留,不丢信息)。 */
+  /** The normalized flag string (unknown spellings kept verbatim, no information dropped). */
   flags: string;
   bits: number;
-  /** 属性注册在 baseapp 的实体上(entitydef.cpp L1150-1152)。 */
+  /** The property registers on the baseapp's entity (entitydef.cpp L1150-1152). */
   base: boolean;
-  /** 属性注册在 cellapp 的实体上(entitydef.cpp L1154-1156)。 */
+  /** The property registers on the cellapp's entity (entitydef.cpp L1154-1156). */
   cell: boolean;
-  /** 属性注册在客户端实体上(entitydef.cpp L1158-1160)。 */
+  /** The property registers on the client entity (entitydef.cpp L1158-1160). */
   client: boolean;
-  /** cell→其它 cellapp 广播(common.h L47)。 */
+  /** cell -> other cellapp broadcast (common.h L47). */
   broadcastCells: boolean;
-  /** cell→AOI 内其它客户端广播(cellapp/entity.cpp L721)。 */
+  /** cell -> broadcast to other clients inside AOI (cellapp/entity.cpp L721). */
   broadcastOtherClients: boolean;
-  /** →自己的客户端推送(baseapp/entity.cpp L128 / cellapp/entity.cpp L851)。 */
+  /** -> push to the own client (baseapp/entity.cpp L128 / cellapp/entity.cpp L851). */
   broadcastOwnClient: boolean;
-  /** 引擎未登记的旗标拼写(会被诊断拦,此处如实带出)。 */
+  /** A flag spelling the engine has not registered (diagnostics would block it; carried out honestly here). */
   unknownFlags: string[];
 }
 
 /**
- * 把 def 里的 <Flags> 文本解成同步语义。引擎是整串查表
- * (entitydef.cpp L1134-1149,先 toupper 再 g_entityFlagMapping.find,查不到
- * 直接返回 false 拒绝装载),本层按 '|' 拆分容错,未知拼写单列不丢。
+ * Parses a def's <Flags> text into sync semantics. The engine looks the whole string up in its table
+ * (entitydef.cpp L1134-1149, toupper first then g_entityFlagMapping.find; a miss returns false
+ * directly and rejects loading); this layer splits on '|' for tolerance and lists unknown spellings separately without dropping them.
  */
 export function describePropertyFlagSemantics(flags?: string): PropertyFlagSemantics {
   const tokens = (flags ?? '')
@@ -235,12 +235,12 @@ export function describePropertyFlagSemantics(flags?: string): PropertyFlagSeman
 }
 
 /**
- * GEN-DEF-1e ③:把 def 属性 <Flags> 解成数据流方向的展示文案(如
- * 「cellapp→所有客户端」)。方向与受众由 describePropertyFlagSemantics 的
- * 广播位决定(与 entityFlowGraph 主图同源,不另立规则):
- *  - 所属+AOI 其它客户端 = 所有客户端;纯 AOI 其它 = 广播其它;
- *  - 广播位带 base 注册 → baseapp 发起,否则 cellapp;
- *  - 无广播位时只报注册域(baseapp/cellapp/客户端),不发明方向。
+ * GEN-DEF-1e (3): renders a def property's <Flags> into display text for the data-flow direction (e.g.
+ * "cellapp -> all clients"). Direction and audience are decided by describePropertyFlagSemantics'
+ * broadcast bits (same source as the entityFlowGraph main graph, no separate rules):
+ *  - own client + AOI others = all clients; pure AOI others = broadcast others;
+ *  - broadcast bits with base registration -> initiated by baseapp, otherwise cellapp;
+ *  - no broadcast bits reports only the registration domain (baseapp/cellapp/client), never inventing a direction.
  */
 export function describePropertySyncDirection(flags?: string): string {
   const semantics = describePropertyFlagSemantics(flags);
@@ -278,12 +278,12 @@ export function describePropertySyncDirection(flags?: string): string {
 }
 
 /**
- * GEN-DEF-1e ③:def 方法段的调用方向展示文案。引擎方法段语义
- * (baseapp/cellapp 方法由客户端远程调用、ClientMethods 是服务端回调客户端,
- * 与 buildEntityFlowGraph 的方法边同源):
- *  - BaseMethods → baseapp 方法,客户端可远程调用(exposed 时);
- *  - CellMethods → cellapp 方法(客户端经 baseapp 转发);
- *  - ClientMethods → 客户端回调方法(服务端→客户端)。
+ * GEN-DEF-1e (3): call-direction display text for the def method sections. Engine method-section semantics
+ * (baseapp/cellapp methods are called remotely by the client, ClientMethods are server-side callbacks into the client,
+ * same source as buildEntityFlowGraph's method edges):
+ *  - BaseMethods -> baseapp methods, remotely callable by the client (when exposed);
+ *  - CellMethods -> cellapp methods (the client goes through baseapp forwarding);
+ *  - ClientMethods -> client callback methods (server -> client).
  */
 export function describeMethodCallDirection(section: string | undefined): string {
   switch (section) {
@@ -298,7 +298,7 @@ export function describeMethodCallDirection(section: string | undefined): string
   }
 }
 
-/** 方法暴露闸门:非 Exposed 的方法客户端调用被引擎拒绝。 */
+/** Method exposure gate: the engine rejects client calls to non-Exposed methods. */
 const BASE_EXPOSED_GATE: FlowCitation = {
   file: 'kbe/src/server/baseapp/entity.cpp',
   line: 960,
@@ -389,7 +389,7 @@ const methodMember = (method: DefinitionMethod): FlowMember => ({
   line: method.line
 });
 
-/** 容器属性的下级结构:ARRAY 落 `value` 子列,FIXED_DICT 落同名子列(子键)。 */
+/** Container property child structure: ARRAY lands a `value` sub-column, FIXED_DICT lands same-named sub-columns (sub-keys). */
 const propertyStructure = (property: DefinitionProperty): string[] => {
   const paths: string[] = [];
   if (property.arrayElement) {
@@ -413,8 +413,9 @@ const propertyMember = (property: DefinitionProperty): FlowMember => ({
 });
 
 /**
- * 边上的去重旗标集合。入集属性都通过了旗标位过滤(引擎 g_entityFlagMapping
- * 查表命中),flags 恒为非空已知拼写,不需要空串回落。
+ * The deduplicated flag set on an edge. Every entering property passed the flag-bit filter (an engine
+ * g_entityFlagMapping table hit), so flags are always non-empty known spellings and never need an
+ * empty-string fallback.
  */
 const distinctFlags = (properties: DefinitionProperty[]): string[] =>
   [...new Set(properties.map(property => property.flags as string))].sort();
@@ -425,11 +426,11 @@ export interface EntityFlowInput {
 }
 
 /**
- * 由解析后的定义语义构建流程图。
- * 方法面:Exposed 的 Base/Cell 方法画客户端→服务端边;ClientMethods 画
- * 服务端→客户端回调边(cell 侧仅在实体有 cell 面时成立)。
- * 属性面:按旗标位分三向——cell 位属性的 cell→base 自动备份、客户端位属性的
- * 服务端→客户端推送(含 AOI 广播)、Persistent 属性的落库。
+ * Builds the flow graph from parsed definition semantics.
+ * Method face: Exposed Base/Cell methods draw client -> server edges; ClientMethods draw
+ * server -> client callback edges (the cell side holds only when the entity has a cell face).
+ * Property face: three directions by flag bits — cell-bit properties' cell -> base auto backup, client-bit
+ * properties' server -> client push (including AOI broadcast), Persistent properties' database landing.
  */
 export function buildEntityFlowGraph(input: EntityFlowInput): EntityFlowGraph {
   const { semantics, hasCell } = input;
@@ -675,7 +676,7 @@ const EDGE_STYLES: Record<FlowActor, string> = {
   db: 'fill:#eceff1,stroke:#455a64,stroke-width:2px;'
 };
 
-/** mermaid 标签转义:引号/井号/方括号会截断标签,统一换成全角形态。 */
+/** mermaid label escaping: quotes/hashes/square brackets truncate labels; uniformly replaced with fullwidth forms. */
 const MERMAID_LABEL_ESCAPES: Record<string, string> = {
   '"': '＂',
   '#': '＃',
@@ -683,10 +684,10 @@ const MERMAID_LABEL_ESCAPES: Record<string, string> = {
   ']': '］'
 };
 const mermaidLabel = (text: string): string =>
-  // 转义表键集与上面正则字符集一一对应,查表必命中。
+  // The escape table's key set matches the regex character set above one to one; a table lookup always hits.
   text.replace(/["#[\]]/g, char => MERMAID_LABEL_ESCAPES[char]);
 
-/** mermaid 文本:参与方作节点,边标签带语义摘要。 */
+/** mermaid text: participants as nodes, edge labels carrying semantic summaries. */
 export function renderEntityFlowMermaid(graph: EntityFlowGraph): string {
   const lines: string[] = ['graph LR'];
   for (const actor of graph.actors) {
@@ -702,7 +703,7 @@ export function renderEntityFlowMermaid(graph: EntityFlowGraph): string {
   return `${lines.join('\n')}\n`;
 }
 
-/** 人读文本:边语义 + 旗标 + 引擎出处 + 成员清单,供导出与面板表格复用。 */
+/** Human-readable text: edge semantics + flags + engine provenance + member lists, reused by export and the panel table. */
 export function renderEntityFlowMarkdown(graph: EntityFlowGraph): string {
   const lines: string[] = [
     `# KBEngine 架构流程图：${graph.entityName}`,

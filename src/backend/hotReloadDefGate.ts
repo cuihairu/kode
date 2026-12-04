@@ -1,59 +1,66 @@
 /**
- * def 结构闸判定面(IDE-HOT-005 / RT-3 复用):把「批内 .def 逐文件对比
- * 引擎已加载版本的结构指纹,结构性/无基线/不可读/无读取通道一律拦下」
- * 这一判定抽成独立模块,fire 路径(setupHotReload)与失败目标重试
- * (hotReloadRetryCommand)共用同一实例与同一基线册——重试不复用闸判定
- * 就会让结构性 def 变更经「重试」通道以普通 reload 下发(RT-3)。
+ * def structure gate verdict face (IDE-HOT-005 / RT-3 reuse): extracts the verdict "compare each
+ * .def in the batch file-by-file against the structure fingerprint of the engine's already-loaded
+ * version; structural / no-baseline / unreadable / no-read-channel batches are all blocked" into a
+ * standalone module, shared by the fire path (setupHotReload) and the failed-target retry
+ * (hotReloadRetryCommand) through one instance and one baseline ledger — letting retry skip the
+ * gate verdict would push structural def changes through the "retry" channel as plain reloads (RT-3).
  *
- * F1(2026-11-05 审核):基线=目标引擎当前已加载的结构版本,只在两种
- * 时机前滚/建立——
- *  1. commit:批次通过闸判定且即将真实发送时,由调用方显式前滚到本次所
- *     发内容(目标即将加载的版本);
- *  2. confirmLoaded:用户明确重启确认(引擎已加载当前内容)后重建基线。
- * 被拦批次(结构性/无基线/不可读)绝不前滚基线:否则第一次拦截即把基线
- * 滚到未加载内容,第二次发送同一内容(或其非结构变体)指纹相同即放行,
- * 绕过需重启(F1 反例);无基线文件在确认前持续保守拦截。拦下理由逐条
- * 点名;纯 Python 批/无 .def 批照常放行(空理由数组)。
+ * F1 (2026-11-05 review): the baseline is the target engine's currently loaded structure version,
+ * rolled forward / established only at two moments —
+ *  1. commit: when the batch passed the gate verdict and is about to actually send, the caller
+ *     explicitly rolls forward to this send's content (the version the target is about to load);
+ *  2. confirmLoaded: rebuilds the baseline after the user explicitly confirms a restart
+ *     (the engine has loaded the current content).
+ * Blocked batches (structural / no-baseline / unreadable) never roll the baseline forward: otherwise
+ * the first block rolls the baseline onto unloaded content, and a second send of the same content
+ * (or a non-structural variant of it) has an identical fingerprint and passes, bypassing the
+ * restart requirement (F1 counterexample); no-baseline files keep being conservatively blocked
+ * until confirmation. Block reasons name each item; pure Python batches / batches without .def
+ * files pass as usual (empty reasons array).
  */
 
 import { classifyDefChange } from './hotReloadDefStructure';
 
-/** 所发文件内容读取口(与 HotReloadTargetStateWiring.readFileContent 同形) */
+/** Read port for sent file content (same shape as HotReloadTargetStateWiring.readFileContent) */
 export type DefContentReader = (file: string) => Promise<string | null> | string | null;
 
 /**
- * F1 四轮(2026-11-06 复审):check 的判定结果——拦下理由列表 + 批次令牌。
- * 调用方只在放行(reasons 为空)且即将真实发送时凭**本批自己的令牌**调
- * commit:令牌把「判定」与「前滚」逐批绑定,commit 绝不按文件集猜测该滚
- * 哪批(同文件集的并发/先后批次各归各,被拦批的快照没有任何通路借别批
- * commit 入册)。
+ * F1 round 4 (2026-11-06 re-review): check's verdict result — the block-reason list + a batch token.
+ * The caller calls commit with **this batch's own token** only when it passed (reasons empty) and is
+ * about to actually send: the token binds the verdict to the roll-forward batch by batch, and commit
+ * never guesses which batch to roll from the file set (concurrent/sequential batches over the same
+ * file set each keep their own; a blocked batch's snapshot has no path whatsoever to enter the
+ * ledger by borrowing another batch's commit).
  */
 export interface DefGateCheckVerdict {
-  /** 拦下理由列表(空数组=放行) */
+  /** Block reason list (empty array = pass) */
   readonly reasons: readonly string[];
-  /** 批次令牌:commit(token) 只认领本令牌对应那批的判定快照 */
+  /** Batch token: commit(token) claims only the verdict snapshot of the batch matching this token */
   readonly token: number;
 }
 
 export interface DefStructuralGate {
   /**
-   * 对一批待发送文件做 def 结构判定,返回拦下理由列表与批次令牌。
-   * 纯判定面:本方法绝不改基线册(F1——被拦批次不得前滚基线);放行
-   * 批次由调用方在真实发送前凭令牌调 commit 前滚基线。
+   * Runs the def structure verdict for a batch of files to send, returning the block reason list and a batch token.
+   * Pure verdict face: this method never mutates the baseline ledger (F1 — blocked batches must not roll the
+   * baseline); a passing batch's caller rolls the baseline forward by calling commit with the token before the real send.
    */
   check(files: readonly string[]): Promise<DefGateCheckVerdict>;
   /**
-   * F1:基线前滚口——仅当批次已通过判定且即将真实发送时由调用方凭本批
-   * 令牌调用。F1 二轮:前滚只落 check 判定时留的内容快照,绝不重读文件
-   * ——判定放行后文件再变,重读会把从未通过判定的内容写进基线,该内容
-   * 被拦/未被目标应用后再次发送即因指纹相同放行(异步时序绕过)。
-   * F1 四轮:按令牌认领自己那批(被拦批不入认领队列,令牌对不上不滚)。
+   * F1: baseline roll-forward port — called by the caller with this batch's token only when the batch passed the
+   * verdict and is about to actually send. F1 round 2: the roll-forward lands only the content snapshot kept at
+   * verdict time, never re-reads the file — if the file changes after the verdict passed, re-reading would write
+   * never-verdicted content into the baseline, and once that content is blocked / not applied by the target and then
+   * sent again, the identical fingerprint lets it through (async-timing bypass).
+   * F1 round 4: claim this batch by its token (blocked batches never enter the claim queue; a token mismatch rolls nothing).
    */
   commit?(token: number): Promise<void>;
   /**
-   * F1:明确重启确认口——用户确认引擎已重启并加载当前内容后调用,把
-   * 基线(重新)建立为当前内容。不传 files 时对会话内闸见过的全部 def
-   * 文件重建。返回建立/更新基线的文件数(不可读的跳过,不虚构)。
+   * F1: explicit restart confirmation port — called after the user confirms the engine restarted and loaded the
+   * current content, (re)establishing the baseline from the current content. Without files, rebuilds for every def
+   * file the gate saw in this session. Returns the number of files whose baseline was established/updated
+   * (unreadable ones are skipped, never fabricated).
    */
   confirmLoaded?(files?: readonly string[]): Promise<number>;
 }
@@ -62,30 +69,30 @@ export function createDefStructuralGate(
   reader: DefContentReader | undefined,
   baselines: Map<string, string>
 ): DefStructuralGate {
-  // 会话内闸判定见过的 def 文件(含被拦的)——confirmLoaded 的默认重建面
+  // def files the gate's verdict saw in this session (blocked ones included) — confirmLoaded's default rebuild face
   const seenDefFiles = new Set<string>();
-  // F1 四轮:批次令牌发生器——每次 check 签发一个,判定与前滚逐批绑定
+  // F1 round 4: batch token generator — one issued per check, binding verdict and roll-forward batch by batch
   let nextToken = 1;
-  // F1 二轮:check 判定时留的内容快照——commit 前滚只落判定时读到的内容,
-  // 绝不重读(check 放行后文件再变,重读=把未判定内容写进基线,构成时序绕过);
-  // confirmLoaded 不受影响(用户明确重启确认)。
-  // F1 四轮(2026-11-06 复审):三轮的「按文件集匹配最早未消费批」仍是错拿
-  // 通路——被拦批次也进快照队列,批 A 被拦、同文件集批 B 放行时,B 的 commit
-  // 按文件集匹配到最早的 A 批,把从未通过判定的被拦内容滚进基册。修后:
-  // ①被拦批次不入快照认领队列(只入被拦记录册,其快照即弃);②check 返回
-  // 批次令牌,commit(令牌) 只认领令牌对应的那一批——同文件集的并发/先后
-  // 批次各归各,被拦批的快照没有任何通路借别批 commit 入册。
+  // F1 round 2: the content snapshot kept at check verdict time — commit's roll-forward lands only the content read at verdict,
+  // never re-reading (if the file changes after check passed, re-reading = writing never-verdicted content into the baseline, a timing bypass);
+  // confirmLoaded is unaffected (the user explicitly confirmed the restart).
+  // F1 round 4 (2026-11-06 re-review): round 3's "match the earliest unconsumed batch by file set" is still a mis-claim
+  // path — blocked batches also enter the snapshot queue; when batch A is blocked and same-file-set batch B passes, B's commit
+  // matches the earliest A batch by file set and rolls never-verdicted blocked content into the ledger. After the fix:
+  // (1) blocked batches never enter the snapshot claim queue (only the blocked-record ledger, whose snapshots are discarded); (2) check returns
+  // a batch token, and commit(token) claims only the batch matching that token — concurrent/sequential
+  // batches over the same file set each keep their own; a blocked batch's snapshot has no path whatsoever to enter the ledger by borrowing another batch's commit.
   interface CheckedBatchSnapshots {
     readonly token: number;
     readonly defFiles: readonly string[];
     readonly snapshots: Map<string, string>;
   }
   const checkedBatches: CheckedBatchSnapshots[] = [];
-  // F1 四轮:被拦记录册——被拦批次只留判定痕迹(令牌+文件+理由),快照不
-  // 保留(绝不入认领队列);confirmLoaded 的重建面由 seenDefFiles 承担
+  // F1 round 4: blocked-record ledger — blocked batches keep only the verdict trace (token+files+reasons); snapshots are
+  // not kept (never enter the claim queue); confirmLoaded's rebuild face is carried by seenDefFiles
   const blockedBatches: Array<{ token: number; defFiles: readonly string[] }> = [];
-  // 防泄漏上限:两册只进不出(被拦批永不 commit、放行批未 commit 即丢按旧
-  // 基线保守重判,不丢正确性);超限丢最老
+  // Leak cap: the two ledgers grow without eviction (blocked batches never commit; a passing batch dropped before commit is re-judged
+  // conservatively against the old baseline, losing no correctness); when over the cap, drop the oldest
   const MAX_CHECKED_BATCHES = 64;
   const MAX_BLOCKED_BATCHES = 64;
   const readContent = async (file: string): Promise<string | null> => {
@@ -109,8 +116,8 @@ export function createDefStructuralGate(
       nextToken += 1;
       const defFiles = files.filter(isDef);
       if (defFiles.length === 0 || !reader) {
-        // 纯 Python 批放行(令牌照发,commit 认领不到任何 def 快照=无操作);
-        // 无读取通道整批拦下(无快照可留,理由如实点名)
+        // Pure Python batches pass (token still issued; commit claims no def snapshot = no-op);
+        // no read channel blocks the whole batch (no snapshot to keep; reasons name it honestly)
         if (defFiles.length > 0) {
           blockedBatches.push({ token, defFiles });
           if (blockedBatches.length > MAX_BLOCKED_BATCHES) {
@@ -128,7 +135,7 @@ export function createDefStructuralGate(
       }
       const contents = await readAll(defFiles);
       const reasons: string[] = [];
-      // 本批自己的判定快照(只收可读文件;不可读文件本批被拦,本就无内容可滚)
+      // This batch's own verdict snapshot (readable files only; unreadable files block this batch and have no content to roll anyway)
       const batchSnapshots = new Map<string, string>();
       defFiles.forEach((file, index) => {
         const after = contents[index];
@@ -136,7 +143,7 @@ export function createDefStructuralGate(
           reasons.push(`${file}: 内容不可读(保守按结构性,不发)`);
           return;
         }
-        // F1 二轮:判定面读到的内容留快照——commit 前滚的唯一合法来源
+        // F1 round 2: keep a snapshot of the content the verdict face read — the only legitimate source for commit's roll-forward
         batchSnapshots.set(file, after);
         const baseline = baselines.get(file);
         if (baseline === undefined) {
@@ -147,10 +154,10 @@ export function createDefStructuralGate(
             reasons.push(`${file}: ${verdict.reasons.join(';')}`);
           }
         }
-        // F1:判定面不再前滚基线——被拦批次滚动基线会让第二次发送绕过
-        // 需重启;放行批次由调用方凭令牌 commit 前滚(见 gateDefChanges/重试)。
+        // F1: the verdict face no longer rolls the baseline forward — a blocked batch rolling the baseline would let a second send bypass
+        // the restart requirement; passing batches roll forward by commit-with-token from the caller (see gateDefChanges/retry).
       });
-      // F1 四轮:放行批快照带令牌入认领队列;被拦批只入被拦记录册(快照即弃)
+      // F1 round 4: passing batches' snapshots enter the claim queue with their token; blocked batches only enter the blocked-record ledger (snapshots discarded)
       if (reasons.length === 0) {
         checkedBatches.push({ token, defFiles, snapshots: batchSnapshots });
         if (checkedBatches.length > MAX_CHECKED_BATCHES) {
@@ -168,17 +175,17 @@ export function createDefStructuralGate(
       if (!reader) {
         return;
       }
-      // F1 四轮:只认本令牌对应那批——被拦批不在册,令牌对不上(未判定过/
-      // 已消费/被拦/过期丢弃)一律不滚
+      // F1 round 4: claim only the batch matching this token — a blocked batch is not in the ledger; a token mismatch (never verdicted /
+      // consumed / blocked / expired-dropped) never rolls
       const batchIndex = checkedBatches.findIndex(batch => batch.token === token);
       if (batchIndex < 0) {
         return;
       }
       const [batch] = checkedBatches.splice(batchIndex, 1);
-      // F1 二轮:只落 check 判定时留的快照,绝不重读文件——判定放行后内容
-      // 再变,重读会把从未通过判定的内容滚进基线(时序绕过反例:基线 A,
-      // check 读到 A 放行,文件变 B,commit 重读 B 入基线;B 被拦/未被目标
-      // 应用后再次发送 B,指纹相同即放行)。
+      // F1 round 2: land only the snapshot kept at check verdict time, never re-read the file — if the content
+      // changes after the verdict passed, re-reading would roll never-verdicted content into the baseline (timing-bypass counterexample: baseline A,
+      // check reads A and passes, file becomes B, commit re-reads B into the baseline; B is blocked / not applied by the target,
+      // then B is sent again and the identical fingerprint lets it through).
       for (const file of batch.defFiles) {
         const snapshot = batch.snapshots.get(file);
         if (snapshot !== undefined) {

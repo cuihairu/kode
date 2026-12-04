@@ -88,24 +88,24 @@ pub struct ReconcileStats {
     pub ignored_by_git: usize,
     pub git_available: bool,
     pub extract_errors: usize,
-    /// 本轮扫描自身的不完备面(KODE-FULL-006):收集截断 + 目录/元数据读
-    /// 失败。覆盖不完整时移除面退化为逐路径确认,绝不把扫描缺口当删除。
+    /// This sweep's own incompleteness face (KODE-FULL-006): collection truncation + directory/metadata read
+    /// failures. When coverage is incomplete the removal face degrades to per-path confirmation; sweep gaps are never treated as deletions.
     pub scan_truncated: bool,
     pub scan_errors: usize,
-    /// 在盘上但本轮未覆盖到的已收录文件(截断/瞬态读失败;保留旧节点)。
+    /// A collected file on disk that this sweep did not cover (truncation/transient read failure; the old node is kept).
     pub coverage_gaps: usize,
-    /// stat 不可访问的已收录文件(保留旧节点,如实报)。
+    /// A collected file whose stat is inaccessible (old node kept, the gap reported honestly).
     pub inaccessible: usize,
-    /// 提取成功但结构/全文发布失败的文件(KODE-FULL-007:哈希不提交,
-    /// 下一轮按 changed 重试)。
+    /// A file extracted successfully but whose structure/full-text publish failed (KODE-FULL-007: the hash is not committed,
+    /// the next round retries it as changed).
     pub publish_errors: usize,
     pub errors: Vec<String>,
     pub elapsed_ms: u128,
 }
 
 impl ReconcileStats {
-    /// 本轮覆盖不完整(截断/扫描错/覆盖缺口/不可访问):移除与「clean 全量」
-    /// 结论不可信,状态面必须如实暴露。
+    /// This sweep's coverage is incomplete (truncation/scan error/coverage gap/inaccessible): the removal
+    /// and "clean full-sweep" conclusions are untrustworthy, the status face must expose it honestly.
     fn coverage_incomplete(&self) -> bool {
         self.scan_truncated
             || self.scan_errors > 0
@@ -154,7 +154,7 @@ struct ScanView {
     scan_errors: usize,
 }
 
-/// 后台对账 worker 状态(KODE-FULL-005;status 的 autoReconcile 面)。
+/// Background reconcile worker state (KODE-FULL-005; status's autoReconcile face).
 #[derive(Debug, Default)]
 struct AutoReconcileState {
     active: bool,
@@ -163,11 +163,11 @@ struct AutoReconcileState {
     consecutive_failures: u32,
 }
 
-/// Worker tick:watcher 事件成簇到达(编辑器保存=create/modify/close),
-/// 每拍检查一次 dirty,有则跑一轮有界对账。
+/// Worker tick: watcher events arrive in clusters (an editor save = create/modify/close),
+/// each tick checks dirty once and runs one bounded reconcile round when set.
 const WORKER_TICK: std::time::Duration = std::time::Duration::from_millis(1500);
 
-/// 发布失败后的连续重试上限:仍败挂 failed 状态等下一次变更事件。
+/// The consecutive-retry cap after a publish failure: still failing hangs in the failed state awaiting the next change event.
 const WORKER_MAX_RETRIES: u32 = 3;
 
 /// The index: SQLite structure store + Tantivy BM25 + notify watcher.
@@ -181,9 +181,9 @@ pub struct KnowledgeIndex {
     dirty: Arc<Mutex<HashSet<String>>>,
     last_stats: Mutex<ReconcileStats>,
     vector: Mutex<Option<Arc<dyn SemanticRetriever>>>,
-    /// 串行化手动 build/reconcile 与后台 worker(KODE-FULL-005)。
+    /// Serializes manual build/reconcile against the background worker (KODE-FULL-005).
     reconcile_gate: Mutex<()>,
-    /// 挂接的模型缓存:对账全量发布成功后同代刷新(KODE-FULL-005)。
+    /// The attached model cache: refreshed same-generation after a reconcile full publish succeeds (KODE-FULL-005).
     model_cache: Mutex<Option<Arc<RwLock<AssetKnowledge>>>>,
     auto: Mutex<AutoReconcileState>,
 }
@@ -448,10 +448,10 @@ impl KnowledgeIndex {
     /// indexed-then-ignored files are explicitly evicted, and the model
     /// rebuild only replaces eligible def/xml files.
     pub fn reconcile(&self) -> ReconcileStats {
-        // 串行化手动 build 与后台 worker(KODE-FULL-005)。
+        // Serializes manual build against the background worker (KODE-FULL-005).
         let _gate = self.reconcile_gate.lock().expect("reconcile gate");
         let started = std::time::Instant::now();
-        // 取走本轮批次，扫描期间同一路径的新事件也能进入下一轮。
+        // Take this round's batch; new events for the same path during the sweep can still enter the next round.
         self.dirty.lock().expect("dirty lock").clear();
         let view = self.scan_files();
         let entries = view.entries;
@@ -470,8 +470,8 @@ impl KnowledgeIndex {
         stats.git_available = git.available;
         stats.ignored_by_git = git.ignored.len();
 
-        // 资格集合(KODE-FULL-008):被忽略的路径永不入索引——新文件跳过、
-        // 已收录变忽略的显式逐出、模型重建同源用同一集合。
+        // The eligibility set (KODE-FULL-008): ignored paths never enter the index — new files are skipped,
+        // collected files that become ignored are evicted explicitly, and model rebuilds use the same set at the same source.
         let eligible: HashSet<String> = disk
             .iter()
             .filter(|p| !(git.available && git.ignored.contains(*p)))
@@ -503,7 +503,7 @@ impl KnowledgeIndex {
                 continue;
             }
             if git.available && git.ignored.contains(path) {
-                // 显式逐出:由已收录变为被忽略(KODE-FULL-008)。
+                // Explicit eviction: a collected path that became ignored (KODE-FULL-008).
                 stats.removed += 1;
                 to_remove.push(path.clone());
                 continue;
@@ -514,15 +514,15 @@ impl KnowledgeIndex {
                     to_remove.push(path.clone());
                 }
                 Err(_) => {
-                    // 不可访问:保留旧节点,如实报缺口。
+                    // Inaccessible: keep the old node, report the gap honestly.
                     stats.inaccessible += 1;
                 }
                 Ok(meta) if meta.is_file() && meta.len() <= 1_000_000 => {
-                    // 在盘上但本轮没扫到(截断/瞬态读失败):保留旧节点。
+                    // On disk but not swept this round (truncation/transient read failure): keep the old node.
                     stats.coverage_gaps += 1;
                 }
                 Ok(_) => {
-                    // 现为目录或超 1MB:策略排除,确认移除。
+                    // Now a directory or over 1MB: excluded by policy, confirm removal.
                     stats.removed += 1;
                     to_remove.push(path.clone());
                 }
@@ -565,8 +565,8 @@ impl KnowledgeIndex {
                     Err(err) => {
                         stats.extract_errors += 1;
                         stats.errors.push(err);
-                        // 不提交新哈希:下一轮按 changed 重试,旧节点保留
-                        //(可见于 errors 面;KODE-FULL-007)。
+                        // Do not commit the new hash: the next round retries it as changed, the old node is kept
+                        //(visible in the errors face; KODE-FULL-007).
                     }
                 }
             }
@@ -591,7 +591,7 @@ impl KnowledgeIndex {
             )
         }) || !to_remove.is_empty();
         if def_xml_dirty || edge_sources_dirty {
-            // 模型装载走同一资格集合:被忽略的 def 不进模型,节点/边同源
+            // Model loading goes through the same eligibility set: ignored defs never enter the model; nodes/edges share the source
             //(KODE-FULL-008)。
             let kb = AssetKnowledge::load_filtered(&self.root, &git.ignored);
             if def_xml_dirty {
@@ -641,8 +641,8 @@ impl KnowledgeIndex {
                 stats.publish_errors += 1;
                 stats.errors.push(format!("edges: {err}"));
             }
-            // 模型同代发布(KODE-FULL-005):本轮全部发布成功才刷新挂接的
-            // 模型缓存,工具面(def/type 语义)与结构/全文索引同代。
+            // Same-generation model publish (KODE-FULL-005): only when this round fully publishes successfully is the attached
+            // model cache refreshed; the tool face (def/type semantics) and the structure/full-text index stay the same generation.
             if stats.publish_errors == 0 {
                 if let Some(cache) = self.model_cache.lock().expect("model cache lock").clone() {
                     *cache.write().expect("model cache write") = kb;
@@ -802,9 +802,9 @@ impl KnowledgeIndex {
         let dirty = self.dirty.clone();
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             if let Ok(event) = res {
-                // 只认数据变更类(Create/Modify/Remove/Rename 即 Modify/Remove 族):
-                // Access(读)事件把对账自身的扫盘读也记成 dirty,会自激振荡
-                // 永不归零(2026-11-19 worker 消费批实测)。
+                // Only data-change kinds count (Create/Modify/Remove/Rename, i.e. the Modify/Remove family):
+                // Access (read) events would record the reconcile's own disk reads as dirty, a self-exciting
+                // oscillation that never returns to zero (measured in the 2026-11-19 worker consumption batch).
                 let data_changed = !matches!(
                     event.kind,
                     notify::EventKind::Access(_)
@@ -844,16 +844,16 @@ impl KnowledgeIndex {
         self.dirty.lock().expect("dirty lock").len()
     }
 
-    /// 挂接模型缓存:对账全量发布成功后同代刷新(KODE-FULL-005)——工具面
-    /// 的 def/type 语义与结构/全文索引不再各走各的旧代。
+    /// Attached model cache: refreshed same-generation after a reconcile full publish succeeds (KODE-FULL-005) — the tool
+    /// face's def/type semantics and the structure/full-text index no longer run on separate stale generations.
     pub fn attach_model_cache(&self, cache: Arc<RwLock<AssetKnowledge>>) {
         *self.model_cache.lock().expect("model cache lock") = Some(cache);
     }
 
-    /// 启动后台对账 worker(KODE-FULL-005):watcher 只记 dirty,消费在此。
-    /// 周期检查 dirty(或发布失败的重试位),串行跑有界对账。发布失败保留
-    /// 旧代并在连续 {WORKER_MAX_RETRIES} 轮内重试,仍败则状态面如实报
-    /// failed 并等下一次变更事件再恢复。
+    /// Starts the background reconcile worker (KODE-FULL-005): the watcher only records dirty, consumption happens here.
+    /// Periodically checks dirty (or the retry slot after a publish failure) and serially runs bounded reconcile rounds. A publish failure keeps
+    /// the old generation and retries within {WORKER_MAX_RETRIES} consecutive rounds; still failing, the status face honestly reports
+    /// failed and waits for the next change event to recover.
     pub fn start_reconcile_worker(self: &Arc<Self>) {
         let mut state = self.auto.lock().expect("auto lock");
         if state.active {
@@ -1301,8 +1301,8 @@ mod tests {
         }
     }
 
-    /// canonical_endpoint 残臂:无前缀原样保留 / def 带点名走属性-方法桶
-    /// 解析到真节点 / 未知前缀原样保留(遍历面报 unindexed)。
+    /// The canonical_endpoint residual arm: no prefix kept verbatim / a def with a dotted name resolves via the property-method bucket
+    /// to a real node / an unknown prefix kept verbatim (the traversal face reports unindexed).
     #[test]
     fn canonical_endpoint_passthrough_and_dotted_def_resolution() {
         let (root, dir) = scratch("canon");
@@ -1348,8 +1348,8 @@ mod tests {
         cleanup(&root, &dir);
     }
 
-    /// excel_edges 上限臂:行源超过 MAX_EXCEL_REF_EDGES 时在确定性帽截断,
-    /// 溢出行丢弃而非淹没边表。
+    /// The excel_edges cap arm: when the row source exceeds MAX_EXCEL_REF_EDGES it truncates at the deterministic cap,
+    /// dropping overflow rows rather than drowning the edge table.
     #[test]
     fn excel_edges_caps_at_max_reference_edges() {
         let (root, dir) = scratch("cap");

@@ -1,19 +1,25 @@
 /**
- * 数据库漂移校验(批C,设计 2.2「真实表结构反向校验虚拟表结构」)
+ * Database drift validation (batch C, design 2.2 "reverse-validate the virtual table structure against
+ * the real table structure")
  *
- * 校验闭环:def 属性 ──推导──► 虚拟表结构(databaseSchema 快照) ──对比──►
- * 真实表结构(MySQL)。属性→字段映射算错(哪些属性进表、类型映射、容器拆
- * 子表、列名转换)时,只有拿真实表结构对一遍才会暴露。
+ * The validation loop: def properties ──derive──> the virtual table structure (the databaseSchema
+ * snapshot) ──compare──> the real table structure (MySQL). Only a pass against the real table structure
+ * exposes a wrong property->column mapping (which properties enter the table, type mapping, containers
+ * split into child tables, column-name conversion).
  *
- * 安全边界(用户 2026-10-15 追加硬约束,「只提供查询命令,其他的命令太危险」):
- * - 语句白名单:只放行 SELECT / SHOW / DESCRIBE(DESC) / EXPLAIN;
- *   INSERT/UPDATE/DELETE/DDL/GRANT/TRUNCATE/多语句一律拒绝并说明原因;
- * - 连接以只读方式打开(建连即 SET SESSION TRANSACTION READ ONLY),
- *   与字符串判断双保险——即便将来模板生成出别的东西,写也写不进去;
- * - 连接信息继续读 KBEngine 引擎配置(serverConfigMerge),不新增配置项;
- *   密码只在引擎配置明文存放(<encrypt>false</encrypt>)时读取,密文不解读;
- * - 连不上(引擎没起/密码是密文/账号无 SELECT 权/网络不通)一律降级为
- *   「未校验」而不是报错:校验是增强功能,不该把命令整挂。
+ * The safety boundary (the user's 2026-10-15 hard constraint, "provide query commands only; the other
+ * commands are too dangerous"):
+ * - a statement whitelist: only SELECT / SHOW / DESCRIBE (DESC) / EXPLAIN pass;
+ *   INSERT/UPDATE/DELETE/DDL/GRANT/TRUNCATE/multi-statement are refused with the reason named;
+ * - the connection opens read-only (SET SESSION TRANSACTION READ RIGHT after connecting) — a second
+ *   safeguard beside the string check; even if templates someday generate something else, nothing can
+ *   be written;
+ * - connection info keeps reading KBEngine's engine config (serverConfigMerge), no new config items;
+ *   the password is read only when the engine config stores it in plaintext (<encrypt>false</encrypt>);
+ *   ciphertext is never decrypted;
+ * - any failure to connect (engine not running/ciphertext password/account without SELECT/network down)
+ *   degrades to "not validated" instead of erroring: validation is an enhancement and must not take the
+ *   whole command down.
  */
 
 import type { DatabaseSchemaSnapshot } from '../databaseSchema';
@@ -21,17 +27,17 @@ import type { TableFieldDescriptor, TableSchemaDescriptor } from './databaseSche
 import type { DatabaseInterfaceConfig } from '../serverConfigMerge';
 import { l10nText } from '../nlsRuntime';
 
-/** OUTPUT 通道名(报告整段可复制回传)——经 l10n,英文 VS Code 显示英文、中文 VS Code 显示译文 */
+/** The OUTPUT channel name (the report can be copied back as one block) — via l10n, an English VS Code shows English, a Chinese one shows the translation */
 export function databaseDriftChannelName(): string {
   return l10nText('KBEngine Database Drift');
 }
 
-/** 引擎 MySQL 默认端口(dbmgr 端口 0 时 serverConfigMerge 已落 3306) */
+/** The engine MySQL default port (when the dbmgr port is 0, serverConfigMerge already lands 3306) */
 export const MYSQL_DEFAULT_PORT = 3306;
 
 export interface QueryColumnInfo {
   name: string;
-  /** MySQL 回报的列型(如 int unsigned / varchar(64) / bigint(20)) */
+  /** The column type MySQL reports back (e.g. int unsigned / varchar(64) / bigint(20)) */
   type: string;
   nullable?: boolean;
   defaultValue?: unknown;
@@ -43,18 +49,19 @@ export interface QueryResult {
   rows: Array<Record<string, unknown>>;
 }
 
-/** 只读查询执行器:实现方必须自己再兜一层只读,本层只做语句白名单 */
+/** The read-only query executor: the implementor must backstop read-only itself; this layer only runs the statement whitelist */
 export interface DriftQueryExecutor {
   runQuery(sql: string): Promise<QueryResult>;
   close(): Promise<void>;
-  /** 强制销毁(IDE-REV-017):close 等不完挂死连接时的兜底;缺省退 close */
+  /** Forced destroy (IDE-REV-017): the fallback when close et al. hang instead of finishing; defaults to close */
   destroy?(): Promise<void>;
 }
 
 /**
- * IDE-AUD-010:建连/初始化在途强杀登记面。建连成功、初始化(SET READ ONLY)
- * 尚未完成时,外层守卫(guardConnectionFactoryWithQueryLifecycle)经此登记
- * 的强杀面撕掉在途连接——SET READ ONLY 挂死时守卫超时后能销毁连接,不泄漏。
+ * IDE-AUD-010: the in-flight kill registration face for connect/initialize. When the connection is up
+ * but initialization (SET READ ONLY) has not finished, the outer guard (guardConnectionFactoryWithQueryLifecycle)
+ * tears down the in-flight connection through this registered kill face — when SET READ ONLY hangs, the
+ * guard can destroy the connection after its timeout, no leak.
  */
 export interface ConnectionAbortHooks {
   registerInFlight(destroy: () => Promise<void>): void;
@@ -65,10 +72,10 @@ export type DriftConnectionFactory = (
   hooks?: ConnectionAbortHooks
 ) => Promise<DriftQueryExecutor>;
 
-/** 白名单首关键字(大小写不敏感,允许前置括号/空白) */
+/** The whitelist's leading keyword (case-insensitive, leading parens/whitespace allowed) */
 const READ_ONLY_LEADING_KEYWORDS = ['SELECT', 'SHOW', 'DESCRIBE', 'EXPLAIN'];
 
-/** 明确危险的写语句关键字——命中即拒绝,即便它藏在查询的修饰位里 */
+/** Explicitly dangerous write-statement keywords — a hit refuses outright, even hiding in a query's modifier slot */
 const FORBIDDEN_KEYWORDS = [
   'INSERT',
   'UPDATE',
@@ -94,7 +101,7 @@ const FORBIDDEN_KEYWORDS = [
 
 export class ReadOnlyViolationError extends Error {}
 
-/** 去掉注释与字符串/标识符字面量后的裸语句(关键字判定只看这段) */
+/** The bare statement after comments and string/identifier literals are stripped (keyword verdicts read only this) */
 function stripLiterals(sql: string): string {
   return sql
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
@@ -106,8 +113,9 @@ function stripLiterals(sql: string): string {
 }
 
 /**
- * 语句白名单校验(第一道保险):非查询语句直接拒绝并指名原因。
- * 多语句(含未加引号的分号分隔)同样拒绝——拼错一次就可能变成批量写。
+ * Statement whitelist validation (the first safeguard): non-query statements are refused with the reason
+ * named. Multi-statements (semicolon-separated, unquoted included) are refused too — one typo could turn
+ * into a batch write.
  */
 export function assertReadOnlyStatement(sql: string): string {
   const statement = sql.trim();
@@ -116,7 +124,7 @@ export function assertReadOnlyStatement(sql: string): string {
     throw new ReadOnlyViolationError('空语句不是查询');
   }
 
-  // 多语句:去掉结尾分号后仍含分号即判定为批量执行
+  // Multi-statement: a semicolon still present after stripping the trailing one means batch execution
   const withoutTrailingSemicolon = bare.replace(/;\s*$/, '');
   if (withoutTrailingSemicolon.includes(';')) {
     throw new ReadOnlyViolationError(`只允许单条查询,拒绝多语句: ${statement}`);
@@ -143,7 +151,7 @@ export function assertReadOnlyStatement(sql: string): string {
   return statement;
 }
 
-/** 连接要素 → mysql2 建连参数 */
+/** Connection essentials -> mysql2 connect params */
 export interface MysqlConnectionOptions {
   host: string;
   port: number;
@@ -158,15 +166,15 @@ export function buildMysqlConnectionOptions(database: DatabaseInterfaceConfig): 
     host: database.host,
     port: database.port > 0 ? database.port : MYSQL_DEFAULT_PORT,
     user: database.username,
-    // 引擎配置密码是 RSA 密文时(encrypt=true)读不出明文,留空即可:
-    // 连不上会走「未校验」降级,绝不猜密码、也不让用户手填新配置项
+    // When the engine config's password is RSA ciphertext (encrypt=true) no plaintext can be read; leave it empty:
+    // the failed connection takes the "not validated" degradation — never guess a password, never make the user hand-fill a new config item
     password: database.plainPassword ?? '',
     database: database.databaseName,
     charset: database.characterSet || 'utf8mb4'
   };
 }
 
-/** mysql2 promise 子集(动态注入:测真连接装配不必真连) */
+/** The mysql2 promise subset (injected dynamically: assembling a real connection under test need not really connect) */
 export interface MysqlModuleLike {
   createConnection(options: MysqlConnectionOptions): Promise<MysqlConnectionLike>;
 }
@@ -174,11 +182,11 @@ export interface MysqlModuleLike {
 export interface MysqlConnectionLike {
   query(sql: string): Promise<[unknown, unknown]>;
   end(): Promise<void>;
-  /** mysql2/promise 的 destroy 返回 void;替身返回 Promise 也收 */
+  /** mysql2/promise's destroy returns void; a double returning a Promise is accepted too */
   destroy?(): void | Promise<void>;
 }
 
-/** 结果集字段 → 列信息(字段表缺失时退化为空列集) */
+/** Result-set fields -> column info (degrades to an empty column set when the field table is missing) */
 function toColumns(fields: unknown): QueryColumnInfo[] {
   if (!Array.isArray(fields)) {
     return [];
@@ -191,15 +199,16 @@ function toColumns(fields: unknown): QueryColumnInfo[] {
   });
 }
 
-/** 行数组 → 对象数组(结果集非数组时给空表) */
+/** Row arrays -> object arrays (an empty table when the result set is not an array) */
 function toRows(rows: unknown): Array<Record<string, unknown>> {
   return Array.isArray(rows) ? (rows as Array<Record<string, unknown>>) : [];
 }
 
 /**
- * mysql2 连接工厂:建连即置只读会话,每条查询再过一遍语句白名单。
- * mysql 模块由入参注入(生产走动态 import)——漂移校验是按需触发的增强
- * 功能,不该拖慢扩展激活,也不该在没装 MySQL 的机器上让扩展起不来。
+ * The mysql2 connection factory: the session is set read-only at connect, and every query passes the
+ * statement whitelist again. The mysql module is injected as a parameter (production uses a dynamic
+ * import) — drift validation is an on-demand enhancement and must not slow extension activation, nor
+ * keep the extension from starting on machines without MySQL.
  */
 export function createMysqlDriftExecutorWith(
   loadMysql: () => Promise<MysqlModuleLike>
@@ -207,8 +216,8 @@ export function createMysqlDriftExecutorWith(
   return async (database, hooks) => {
     const mysql = await loadMysql();
     const connection = await mysql.createConnection(buildMysqlConnectionOptions(database));
-    // IDE-AUD-010:建连成功即登记在途强杀面——SET READ ONLY 挂死时,外层守卫
-    // 超时后经此销毁连接(有 destroy 用 destroy 撕 socket,否则退 end),不泄漏
+    // IDE-AUD-010: the in-flight kill face is registered the moment the connection succeeds — when SET READ ONLY hangs, the outer guard
+    // destroys the connection through it after its timeout (destroy tears the socket when a destroy face exists, else falls back to end); no leak
     hooks?.registerInFlight(async () => {
       if (connection.destroy) {
         await connection.destroy();
@@ -216,9 +225,9 @@ export function createMysqlDriftExecutorWith(
       }
       await connection.end();
     });
-    // 第二道保险:连接即置只读事务默认值(即便语句白名单被绕过也写不进去)
-    // IDE-AUD-010:初始化失败即收尾连接再抛原始原因——不在仅保护工厂返回后
-    // 的 executor 的面上留泄漏(SET READ ONLY 抛错时 close/destroy 恰一次)
+    // The second safeguard: the connection sets read-only transaction defaults right away (even if the statement whitelist were bypassed, nothing can be written)
+    // IDE-AUD-010: initialization failure finalizes the connection before rethrowing the original reason — no leak left on the face of the executor
+    // returned by the protection-only factory (SET READ ONLY throwing closes/destroys exactly once)
     try {
       await connection.query('SET SESSION TRANSACTION READ ONLY');
     } catch (error) {
@@ -229,7 +238,7 @@ export function createMysqlDriftExecutorWith(
           await connection.end();
         }
       } catch {
-        // 收尾失败不吞原始原因:原样抛出初始化错误
+        // A finalize failure never swallows the original reason: the initialization error is rethrown as-is
       }
       throw error;
     }
@@ -243,8 +252,8 @@ export function createMysqlDriftExecutorWith(
       close: async (): Promise<void> => {
         await connection.end();
       },
-      // 挂死查询连 end 都等不完时(IDE-REV-017)直接撕 socket;替身连接没
-      // 有 destroy 面就不暴露,守卫层自然退回 close
+      // When a hung query cannot even finish end (IDE-REV-017), tear the socket directly; a double connection
+      // without a destroy face simply does not expose one, and the guard layer naturally falls back to close
       ...(connection.destroy
         ? {
             destroy: async (): Promise<void> => {
@@ -256,12 +265,12 @@ export function createMysqlDriftExecutorWith(
   };
 }
 
-/** 生产默认:mysql2 动态载入 */
+/** Production default: mysql2 loaded dynamically */
 export const createMysqlDriftExecutor: DriftConnectionFactory = createMysqlDriftExecutorWith(
   () => import('mysql2/promise')
 );
 
-/** 列型归一:整数显示宽度不影响存储;varchar/decimal 等参数属于真实结构 */
+/** Column-type normalization: integer display width does not affect storage; varchar/decimal etc. parameters are real structure */
 export function normalizeColumnType(type: string): string {
   const lowered = type.toLowerCase().trim();
   const match = /^([a-z]+)(\([^)]*\))?(?:\s+(unsigned))?/.exec(lowered);
@@ -271,7 +280,7 @@ export function normalizeColumnType(type: string): string {
   return `${base}${integerTypes.has(base) ? '' : parameters}${unsigned ? ' unsigned' : ''}`;
 }
 
-/** 期望型(def 推导的 typeLabel)与真实型是否相容(仅忽略整数显示宽度差异) */
+/** Whether the expected type (the def-derived typeLabel) and the real type are compatible (only integer display-width differences are ignored) */
 export function isColumnTypeCompatible(expectedTypeLabel: string, actualType: string): boolean {
   return normalizeColumnType(expectedTypeLabel) === normalizeColumnType(actualType);
 }
@@ -296,14 +305,14 @@ export interface DriftFinding {
 export interface DriftReport {
   entityName: string;
   databaseName: string;
-  /** 连不上时只给降级说明,findings 为空 */
+  /** When the connection fails, only the degradation note is given and findings stay empty */
   checked: boolean;
   findings: DriftFinding[];
-  /** 未校验原因(checked=false 时非空) */
+  /** The not-validated reason (non-empty when checked=false) */
   reason?: string;
 }
 
-/** 取库里的表清单(SHOW TABLES,只读白名单内) */
+/** Fetches the database's table roster (SHOW TABLES, inside the read-only whitelist) */
 async function readTableNames(executor: DriftQueryExecutor): Promise<string[]> {
   const result = await executor.runQuery('SHOW TABLES');
   const firstColumn = result.columns[0]?.name ?? 'Tables_in_db';
@@ -317,7 +326,7 @@ async function readTableNames(executor: DriftQueryExecutor): Promise<string[]> {
   return names;
 }
 
-/** 取单表列清单(SHOW FULL COLUMNS,带真实型别);只用到 runQuery 面 */
+/** Fetches one table's column roster (SHOW FULL COLUMNS, with real types); only the runQuery face is used */
 export async function readTableColumns(
   executor: Pick<DriftQueryExecutor, 'runQuery'>,
   tableName: string
@@ -354,7 +363,7 @@ export async function readTableColumns(
   return columns;
 }
 
-/** 单表对比:缺列 / 多列 / 型别不符 */
+/** Per-table comparison: missing columns / extra columns / type mismatch */
 export function compareTableColumns(
   table: TableSchemaDescriptor,
   actualColumns: readonly QueryColumnInfo[]
@@ -443,9 +452,9 @@ function sameDefault(actual: unknown, expected: unknown): boolean {
 }
 
 /**
- * 全量对比:逐表比对 + 残留表扫描。
- * - 虚拟表在库里没有 = 该实体尚未走过建表流程;
- * - 库里带前缀的表不在虚拟表里 = 删属性后的残留表。
+ * Full comparison: table-by-table plus leftover-table scanning.
+ * - a virtual table absent from the database = that entity has never been through table creation;
+ * - a prefixed table in the database absent from the virtual set = a leftover table from deleted properties.
  */
 export async function buildDriftReport(
   snapshot: DatabaseSchemaSnapshot,
@@ -455,7 +464,7 @@ export async function buildDriftReport(
   return buildDriftReportForSnapshots([snapshot], executor, tablePrefix, `${tablePrefix}${snapshot.entityName}`);
 }
 
-/** 单次读取数据库表清单，批量检查多个实体；残留表按所有实体的表并集判断。 */
+/** One database table-roster read, then batch-checks several entities; leftover tables are judged by the union of all entities' tables. */
 export async function buildDriftReportForSnapshots(
   snapshots: readonly DatabaseSchemaSnapshot[],
   executor: DriftQueryExecutor,
@@ -506,7 +515,7 @@ const FINDING_TITLES: Record<DriftFindingKind, string> = {
   'index-mismatch': '索引不符'
 };
 
-/** 报告文本(整段可复制回传;OUTPUT 通道无着色 API,靠前缀标记) */
+/** The report text (copyable back as one block; the OUTPUT channel has no coloring API, prefixes carry the marking) */
 export function renderDriftReport(report: DriftReport): string {
   const lines: string[] = [l10nText('# KBEngine Database Drift: {entity}', { entity: report.entityName }), ''];
   if (!report.checked) {
@@ -530,7 +539,7 @@ export function renderDriftReport(report: DriftReport): string {
   return `${lines.join('\n')}\n`;
 }
 
-/** 提示语:未校验 / 无漂移 / 有漂移 */
+/** The hint phrases: not validated / no drift / drift found */
 export function describeDriftSummary(report: DriftReport): string {
   if (!report.checked) {
     return l10nText('Database drift not checked: {entity} ({reason})', {
@@ -547,22 +556,23 @@ export function describeDriftSummary(report: DriftReport): string {
   });
 }
 
-/** OUTPUT 通道子集(装配层只用到这三个动作) */
+/** The OUTPUT channel subset (the assembly layer uses only these three actions) */
 export interface DriftChannelLike {
   clear(): void;
   appendLine(line: string): void;
   show(preserveFocus?: boolean): void;
 }
 
-/** 提示子集:有漂移走警告,未校验/无漂移走信息(与 vscode.window 同形) */
+/** The hint subset: drift found takes warning, not-validated/no-drift take info (same shape as vscode.window) */
 export interface DriftNotifierLike {
   showInformationMessage(message: string): unknown;
   showWarningMessage(message: string): unknown;
 }
 
 /**
- * 报告出口:整段写进 OUTPUT 通道并按结论选提示档位。
- * 抽成纯装配函数——命令层只管取数,「写哪儿/弹什么」的口径一处说了算。
+ * The report outlet: writes the whole block into the OUTPUT channel and picks the hint tier by the verdict.
+ * Extracted as a pure assembly function — the command layer only fetches data; "where to write/what to pop"
+ * is decided in exactly one place.
  */
 export function publishDriftReport(
   channel: DriftChannelLike,
@@ -584,8 +594,9 @@ function describeError(error: unknown): string {
 }
 
 /**
- * 校验入口:读库表结构 → 对比。连接失败/读表失败都降级为「未校验」,
- * 不抛给调用方(命令层据此如实提示,而不是红错)。
+ * The validation entry: read the database table structure -> compare. Both connection failure and table-read
+ * failure degrade to "not validated", never thrown at the caller (the command layer hints honestly based on
+ * that, instead of a red error).
  */
 export async function checkDatabaseDrift(
   snapshot: DatabaseSchemaSnapshot,

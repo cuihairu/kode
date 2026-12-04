@@ -1,44 +1,44 @@
-// AUDIT-007:`$/kode/config/resolve` 的 TS 回落核(纯函数,零 vscode 依赖)。
+// AUDIT-007: the TS fallback core of `$/kode/config/resolve` (a pure function, zero vscode dependency).
 //
-// KODE-CFG-009 曾定「core 唯一解析实现,绝不回退本地解析」;2026-11-11 用户令
-// 补 TS 回退:纯 TS 通用包(平台包无 kode-server 二进制)与 RPC 失败时四消费
-// 面(Player Data DSN/telnet 自动配置/克隆连接派生/configDerive)不再降级。
-// 本模块语义逐条镜像 Rust kode-parser/src/config.rs(parse_config/
+// KODE-CFG-009 once ruled "core is the sole resolve implementation, never fall back to local parsing"; the 2026-11-11 user order
+// added the TS fallback: pure-TS generic packages (platform packages without a kode-server binary) and RPC failures mean the four consumer
+// faces (Player Data DSN/telnet auto-config/clone-connection derivation/configDerive) no longer degrade.
+// This module mirrors Rust kode-parser/src/config.rs semantics line by line (parse_config/
 // merge_config_xml/find_among_layers/telnet_summary/db_interface_config/
-// custom_telnet/leaf_number),对拍由 tests/serverConfigFallbackParity.test.ts
-// 以真实二进制 RPC 输出为 golden 深等锁定。tests/helpers/configCoreContract.ts
-// 的门替身自本模块取实现(单一事实源,替身 ≡ 回落 ≡ Rust)。
+// custom_telnet/leaf_number); the parity is deep-equal locked by tests/serverConfigFallbackParity.test.ts
+// against real-binary RPC output as golden. The gate double in tests/helpers/configCoreContract.ts
+// takes its implementation from this module (single source of truth: double ≡ fallback ≡ Rust).
 
 import { sanitizeXmlComment } from './backend/serverConfigCommentText';
 import type { ConfigXmlNode } from './serverConfigMerge';
 
-/** core `telnetSummary` 条目(端口数字非法/密码空 → null,与 core 同裁) */
+/** A core `telnetSummary` entry (invalid port number/empty password -> null, adjudicated like core) */
 export interface CoreTelnetSummaryEntry {
   component: string;
   port: number | null;
   password: string | null;
 }
 
-/** core `customTelnet` 产物(元件配置 telnet_service 段读值;无段 → null) */
+/** The core `customTelnet` product (values read from the component config's telnet_service section; no section -> null) */
 export interface CoreCustomTelnet {
   port: number | null;
   password: string | null;
 }
 
-/** core `dbInterface` 产物(镜像 serverConfigMerge.DatabaseInterfaceConfig) */
+/** The core `dbInterface` product (mirrors serverConfigMerge.DatabaseInterfaceConfig) */
 export interface CoreDatabaseInterfaceConfig {
   host: string;
   port: number;
   username: string;
   databaseName: string;
-  /** true = 密码经引擎 RSA 加密,kode 不读不解读 */
+  /** true = the password is engine-RSA-encrypted; kode neither reads nor interprets it */
   encrypt: boolean;
   characterSet: string;
-  /** 明文密码(仅 encrypt=false 时提取) */
+  /** The plaintext password (extracted only when encrypt=false) */
   plainPassword?: string;
 }
 
-/** 回落核全量产物(与 `$/kode/config/resolve` RPC 响应体同形) */
+/** The fallback core's full product (same shape as the `$/kode/config/resolve` RPC response body) */
 export interface ConfigResolveProducts {
   defaultsTree: ConfigXmlNode | null;
   customTree: ConfigXmlNode | null;
@@ -49,8 +49,8 @@ export interface ConfigResolveProducts {
   dbInterface: CoreDatabaseInterfaceConfig | null;
 }
 
-/** 引擎各组件 telnet 默认端口(kbengine_defaults.xml `<telnet_service><port/>`;
- * 与 Rust ENGINE_DEFAULT_TELNET_PORTS 同表同序,导出供端口规划测试对撞用) */
+/** The engines' per-component default telnet ports (kbengine_defaults.xml `<telnet_service><port/>`;
+ * the same table and order as Rust ENGINE_DEFAULT_TELNET_PORTS, exported for port-planning tests to collide against) */
 export const ENGINE_DEFAULT_TELNET_PORTS: ReadonlyArray<{ component: string; port: number }> = [
   { component: 'loginapp', port: 31000 },
   { component: 'dbmgr', port: 32000 },
@@ -61,7 +61,7 @@ export const ENGINE_DEFAULT_TELNET_PORTS: ReadonlyArray<{ component: string; por
   { component: 'bots', port: 51000 }
 ];
 
-/** 引擎 defaults dbmgr 段缺叶时的默认值(kbengine_defaults.xml
+/** Defaults used when the engine defaults dbmgr section lacks leaves (kbengine_defaults.xml
  * `<dbmgr><databaseInterfaces><default>`) */
 const ENGINE_DB_INTERFACE_DEFAULTS = {
   host: 'localhost',
@@ -71,19 +71,19 @@ const ENGINE_DB_INTERFACE_DEFAULTS = {
   characterSet: 'utf8mb4'
 } as const;
 
-/** 已见内容容错不抛;根为伪节点(名字空),顶层组件段作其 children。
- * 镜像 Rust parse_config(伪根恒返回;纯注释输入 → null)。 */
+/** Tolerant of already-seen content, never throws; the root is a pseudo node (empty name) with the top-level component sections as its children.
+ * Mirrors Rust parse_config (the pseudo root always returns; pure-comment input -> null). */
 export function parseConfigXml(xml: string): ConfigXmlNode | null {
   const root: ConfigXmlNode = { name: '', text: '', children: [] };
   const stack: ConfigXmlNode[] = [root];
-  // 注释优先于标签匹配:注释体里出现 `<item>` 之类字样也不会被当成标签
+  // Comments are matched before tags: tag-like text such as `<item>` inside a comment body is never treated as a tag
   const tokenRe = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(\/?)(\w+)([^>]*)>/g;
   let lastEnd = 0;
-  /** 上一个标签(或注释)结束处:用于判断注释与前一标签是否同行 */
+  /** Where the previous tag (or comment) ended: used to tell whether a comment sits on the same line as the previous tag */
   let lastTagEnd = 0;
-  /** 最近闭合的元素:同行的尾随注释归它 */
+  /** The most recently closed element: a trailing comment on the same line belongs to it */
   let lastClosed: ConfigXmlNode | null = null;
-  /** 尚未归属的前导注释,挂到下一个打开的元素上 */
+  /** Leading comments not yet attached; they hang on the next opened element */
   let pending: string[] = [];
   let match: RegExpExecArray | null;
 
@@ -118,20 +118,20 @@ export function parseConfigXml(xml: string): ConfigXmlNode | null {
     }
     lastTagEnd = lastEnd;
     if (token.startsWith('<?')) {
-      continue; // 声明/XML PI:丢弃
+      continue; // Declarations/XML PIs: discarded
     }
     lastClosed = null;
     if (match[1] === '/') {
       if (top !== root && top.name === match[2]) {
         stack.pop();
-        attach(top, pending); // 段尾游离注释 → 就近挂回所在容器
+        attach(top, pending); // A stray comment at the section tail -> attached to the nearest enclosing container
         pending = [];
         lastClosed = top;
       }
     } else {
       const node: ConfigXmlNode = { name: match[2], text: '', children: [] };
       top.children.push(node);
-      attach(node, pending); // 前导注释 → 紧随的元素
+      attach(node, pending); // A leading comment -> the element immediately following
       pending = [];
       if (!/\/\s*$/.test(match[3])) {
         stack.push(node);
@@ -139,8 +139,8 @@ export function parseConfigXml(xml: string): ConfigXmlNode | null {
     }
   }
   if (pending.length > 0) {
-    // 文件尾游离注释:就近挂到段首容器元素;一个元素都没有(纯注释输入)
-    // 则丢弃——返回 null 的既有路径,不崩
+    // A stray comment at the file tail: attached to the nearest section-head container element; if there is no element at all (pure-comment input)
+    // it is discarded — the existing null-return path, no crash
     const target = stack.length > 1 ? stack[stack.length - 1] : root.children[0];
     if (target !== undefined) {
       attach(target, pending);
@@ -151,8 +151,9 @@ export function parseConfigXml(xml: string): ConfigXmlNode | null {
 }
 
 /**
- * 两侧源注释合并(override 优先):override 侧在前、defaults 侧在后;
- * 两侧不同则都保留(容器层不互相覆盖),规范化后相同的只留一条。
+ * Both sides' source comments merged (override first): the override side first, the defaults side after;
+ * when the sides differ both are kept (container levels do not overwrite each other); after normalization,
+ * identical ones keep only one.
  */
 function mergeSourceComments(base: ConfigXmlNode, override: ConfigXmlNode): string[] | undefined {
   const merged: string[] = [];
@@ -169,11 +170,13 @@ function mergeSourceComments(base: ConfigXmlNode, override: ConfigXmlNode): stri
 }
 
 /**
- * 合并(引擎同键覆盖口径):以 defaults 为基、自定义覆盖。子键按名字对齐——
- * 自定义没有的保留默认;自定义写了的整名替换(叶子取自定义值,重复名列表
- * 如 <item> 整表替换,不与默认表交错);两边都是单一容器段则递归下钻。
- * 源注释两侧都保留:override 侧在前(优先),同名单元素的 defaults 侧注释
- * 追加其后;重复名列表整表替换时只带自定义侧注释。
+ * Merge (the engine's same-key override criteria): defaults as the base, customizations override. Child
+ * keys align by name — keys the customization lacks keep their defaults; keys it writes are replaced
+ * wholesale by name (leaves take the customization's value; repeated-name lists such as <item> are
+ * replaced as whole tables, never interleaved with the default table); when both sides are single
+ * container sections, recurse deeper. Source comments are kept from both sides: the override side first
+ * (priority), the defaults side's comment for the same-named single element appended after it; when a
+ * repeated-name list is replaced wholesale, only the customization side's comment rides along.
  */
 export function mergeConfigXml(base: ConfigXmlNode, override: ConfigXmlNode): ConfigXmlNode {
   const names: string[] = [];
@@ -198,7 +201,7 @@ export function mergeConfigXml(base: ConfigXmlNode, override: ConfigXmlNode): Co
     ) {
       children.push(mergeConfigXml(baseOnes[0], overrideOnes[0]));
     } else if (baseOnes.length === 1 && overrideOnes.length === 1) {
-      // 同名单元素(叶子/空容器):值取自定义,源注释两侧都留(override 优先)
+      // Same-named single element (leaf/empty container): the value comes from the customization, source comments kept from both sides (override first)
       const node: ConfigXmlNode = { ...overrideOnes[0] };
       const comments = mergeSourceComments(baseOnes[0], overrideOnes[0]);
       if (comments !== undefined) {
@@ -218,9 +221,10 @@ export function mergeConfigXml(base: ConfigXmlNode, override: ConfigXmlNode): Co
 }
 
 /**
- * 文本按 JS `Number` 口径转数(镜像 Rust leaf_number:trim 后空/非数/非有限
- * → null)。Rust `parse::<f64>` 拒 0x/0o/0b 前缀(JS `Number` 收),这里同步
- * 拒掉——对拍钉死,端口域虽不出现也按 golden 口径走。
+ * Text converts to a number via JS `Number` criteria (mirrors Rust leaf_number: empty after trim/
+ * non-numeric/non-finite -> null). Rust `parse::<f64>` rejects 0x/0o/0b prefixes (JS `Number`
+ * accepts them); the same rejection is applied here — the parity is pinned; though the port domain
+ * never shows them, golden criteria rule.
  */
 function leafNumber(text: string): number | null {
   const trimmed = text.trim();
@@ -231,14 +235,14 @@ function leafNumber(text: string): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** 直接子叶取原文(镜像 Rust child_leaf:不 trim,trim 在用点做) */
+/** A direct child leaf's raw text (mirrors Rust child_leaf: no trim; trimming happens at the use site) */
 function childLeaf(parent: ConfigXmlNode | undefined, name: string): string | null {
   const child = parent?.children.find(item => item.name === name);
   return child ? child.text : null;
 }
 
-/** 两候选层找段(镜像 Rust find_among_layers:伪根一层直挂组件段与
- * `<root>` 包裹二层都找,一层优先) */
+/** Finds a section across the two candidate layers (mirrors Rust find_among_layers: both the pseudo-root
+ * one-layer direct component sections and the `<root>`-wrapped two-layer form are searched, one layer first) */
 function findAmongLayers(root: ConfigXmlNode, name: string): ConfigXmlNode | null {
   return (
     root.children.find(child => child.name === name) ??
@@ -247,9 +251,9 @@ function findAmongLayers(root: ConfigXmlNode, name: string): ConfigXmlNode | nul
   );
 }
 
-/** 从合成树读 telnet 速览:逐组件(引擎写死表序)读 `<telnet_service>` 端口/
- * 密码。端口 0 合法保留、非数 → null,密码非空才带出;组件段缺
- * telnet_service → 全 null(不猜)。镜像 Rust telnet_summary。 */
+/** Reads the telnet quick view from the merged tree: per component (the engine's hard-coded table order) reads the
+ * `<telnet_service>` port/password. Port 0 is kept as legal; non-numeric -> null; the password is carried only
+ * when non-empty; a component section missing telnet_service -> all null (no guessing). Mirrors Rust telnet_summary. */
 function telnetSummaryOf(merged: ConfigXmlNode | null): CoreTelnetSummaryEntry[] {
   if (!merged) {
     return [];
@@ -269,10 +273,10 @@ function telnetSummaryOf(merged: ConfigXmlNode | null): CoreTelnetSummaryEntry[]
 }
 
 /**
- * 从合成树提取 `<dbmgr><databaseInterfaces><default>` 的连接要素;段缺 →
- * null。username/encrypt 藏在 `<auth>` 下,characterSet 藏在 `<unicodeString>`
- * 下;端口缺/非法/0 回落 3306(引擎 `<port>0` 即「用 mysql 默认」,
- * db_interface_mysql.cpp:166-167)。镜像 Rust db_interface_config。
+ * Extracts the connection essentials of `<dbmgr><databaseInterfaces><default>` from the merged
+ * tree; a missing section -> null. username/encrypt hide under `<auth>`, characterSet under
+ * `<unicodeString>`; a missing/invalid/0 port falls back to 3306 (the engine's `<port>0` means
+ * "use the mysql default", db_interface_mysql.cpp:166-167). Mirrors Rust db_interface_config.
  */
 export function extractDatabaseInterfaceConfig(
   root: ConfigXmlNode
@@ -290,7 +294,7 @@ export function extractDatabaseInterfaceConfig(
   const username = (childLeaf(auth, 'username') ?? '').trim();
   const database = (childLeaf(iface, 'databaseName') ?? '').trim();
   const charset = (childLeaf(unicode, 'characterSet') ?? '').trim();
-  // encrypt 缺省 true:值(忽略大小写)非字面 false 即加密
+  // encrypt defaults to true: any value (case-insensitive) other than the literal false means encrypted
   const encryptText = childLeaf(auth, 'encrypt');
   const encrypt = encryptText !== null ? encryptText.trim().toLowerCase() !== 'false' : true;
   const password = (childLeaf(auth, 'password') ?? '').trim();
@@ -306,7 +310,7 @@ export function extractDatabaseInterfaceConfig(
   };
 }
 
-/** 文档序首个名匹配节点(children 一层优先,再逐子深扫;镜像 Rust first_node) */
+/** The first name-matching node in document order (children one layer first, then a deep scan per child; mirrors Rust first_node) */
 function firstNode(node: ConfigXmlNode, name: string): ConfigXmlNode | null {
   for (const child of node.children) {
     if (child.name === name) {
@@ -322,7 +326,7 @@ function firstNode(node: ConfigXmlNode, name: string): ConfigXmlNode | null {
   return null;
 }
 
-/** 元件配置 telnet_service 段读值(镜像 Rust custom_telnet:无段 → null) */
+/** Reads values from the component config's telnet_service section (mirrors Rust custom_telnet: no section -> null) */
 function customTelnetOf(customTree: ConfigXmlNode | null): CoreCustomTelnet | null {
   if (!customTree) {
     return null;
@@ -337,10 +341,10 @@ function customTelnetOf(customTree: ConfigXmlNode | null): CoreCustomTelnet | nu
 }
 
 /**
- * 回落核入口:defaults + 元件配置原文 → 与 `$/kode/config/resolve` RPC 响应
- * 同形的全量产物(镜像 Rust resolve_config:两侧都缺 → merged null,速览/
- * dbInterface 随 merged 缺席为空;customTelnet 只看 custom 树)。产物按输入
- * 原文 memo 化(软缓存重试零重解析)。
+ * The fallback core entry: defaults + component config raw text -> the full product in the same shape as
+ * the `$/kode/config/resolve` RPC response (mirrors Rust resolve_config: both sides missing -> merged
+ * null, the quick view/dbInterface absent accordingly with merged; customTelnet only looks at the
+ * custom tree). The product is memoized by the input raw text (soft cache; retries re-parse nothing).
  */
 const productsMemo = new Map<string, ConfigResolveProducts>();
 const PRODUCTS_MEMO_LIMIT = 8;
@@ -372,7 +376,7 @@ export function resolveConfigProductsInTs(
     customTelnet: customTelnetOf(customTree),
     dbInterface: merged !== null ? extractDatabaseInterfaceConfig(merged) : null
   };
-  productsMemo.delete(memoKey); // 重插即视为最新
+  productsMemo.delete(memoKey); // Re-inserting counts as the freshest
   productsMemo.set(memoKey, products);
   while (productsMemo.size > PRODUCTS_MEMO_LIMIT) {
     const oldest = productsMemo.keys().next().value;

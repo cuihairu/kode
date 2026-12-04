@@ -1,19 +1,20 @@
 /**
- * IDE-GIT-010:展示选区历史并定位该次修改(Kode 侧边栏范围历史视图)。
- * 用户约束(2026-10-29):默认开启、按需查询——只在用户经「Kode：查看选中范围
- * 历史」(编辑器选区右键/命令面板)发起时运行;绝不预取、绝不挂编辑器切换/
- * 选区变化监听。结构:纯状态机(item 构造/标题可测)+ 薄 TreeDataProvider
- * 包装(vscode 依赖只在 item 映射,经 fake-vscode 可测)。
+ * IDE-GIT-010: shows a selection's history and locates that modification (the Kode sidebar
+ * range history view). User constraint (2026-10-29): on by default, queried on demand — it runs only
+ * when the user invokes "Kode: view selection history" (editor selection context menu/command palette);
+ * never prefetches, never hooks editor-switch/selection-change listeners. Structure: a pure state
+ * machine (item construction/testable title) + a thin TreeDataProvider wrapper (vscode dependency
+ * only in item mapping, testable via fake-vscode).
  *
- * 语义:
- * - 入口 `showSelectionHistory(filePath, repoRoot, range)` 把工作区选区先经
- *   IDE-GIT-008 映射为已提交(HEAD)行段(绝不把当前行号当 HEAD 行号),再经
- *   IDE-GIT-009 查询该 HEAD 行段的逐提交修改时间线;视图呈现「文件 @ HEAD
- *   行 N-M」基准与原选区。
- * - 切换编辑器/光标/选区不会错套(视图持有自身查询结果,不随编辑器变化
- *   重查,也不反向应用到别的编辑器)。
- * - 点击条目经 `kbengine.git.openRangeHistoryDiff` 打开该版本 vs 父版本
- *   diff,并在该版本内容中定位行段范围(IDE-GIT-006 虚拟文档,只读不落盘)。
+ * Semantics:
+ * - The entry `showSelectionHistory(filePath, repoRoot, range)` first maps the workspace selection
+ *   through IDE-GIT-008 to committed (HEAD) line ranges (never treating current line numbers as HEAD
+ *   line numbers), then queries that HEAD range's per-commit modification timeline through IDE-GIT-009;
+ *   the view presents the "file @ HEAD lines N-M" baseline along with the original selection.
+ * - Switching editors/cursors/selections never mis-applies (the view holds its own query results, does
+ *   not re-query on editor change, and never applies back to a different editor).
+ * - Clicking an entry opens that version vs the parent version diff via `kbengine.git.openRangeHistoryDiff`
+ *   and locates the line range within that version's content (the IDE-GIT-006 virtual document, read-only, never written to disk).
  */
 
 import * as path from 'path';
@@ -44,37 +45,37 @@ import {
 import { GitCancelSource, type GitQueryRequest } from './backend/gitQueryGate';
 import { l10nText } from './nlsRuntime';
 
-/** 视图条目:修改记录(点击打开 diff+定位)/ 引导或状态。 */
+/** View entries: a modification record (click opens diff + locate)/ guidance or status. */
 export type RangeHistoryItem =
   | {
       kind: 'entry';
       entry: RangeChangeEntry;
-      /** 该提交时文件绝对路径(沿重命名:老路径提交用老路径)。 */
+      /** The file's absolute path at that commit (renames followed: an older-path commit uses the old path). */
       filePath: string;
       repoRoot: string;
-      /** 父提交时文件绝对路径(重命名提交的父侧在老路径)。 */
+      /** The file's absolute path at the parent commit (a rename commit's parent side is at the old path). */
       parentFilePath: string;
     }
   | { kind: 'message'; message: string; tone: 'guidance' | 'warning' };
 
-/** 视图状态机:空闲(零 Git)→ 映射+查询 → 装载 / 明确失败。 */
+/** The view state machine: idle (zero Git) -> map + query -> loaded / explicit failure. */
 export type RangeHistoryState =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | {
       kind: 'loaded';
-      /** 当前文件绝对路径。 */
+      /** The current file's absolute path. */
       filePath: string;
       repoRoot: string;
-      /** 已提交(HEAD)行段(1 基、含端点;由映射结果推得)。 */
+      /** The committed (HEAD) line range (1-based, endpoints inclusive; derived from the mapping result). */
       headStart: number;
       headEnd: number;
-      /** 原始编辑器选区(1 基、含端点,展示用)。 */
+      /** The original editor selection (1-based, endpoints inclusive; for display). */
       selectionStart: number;
       selectionEnd: number;
       entries: RangeChangeEntry[];
       boundary: RangeTimelineBoundary;
-      /** 选区中未提交/未保存、无法映射的行数(>0 时顶部警告,时间线仅已提交部分)。 */
+      /** The number of lines in the selection that are uncommitted/unsaved and unmappable (>0 gets a top warning; the timeline covers committed lines only). */
       unmappedLines: number;
     }
   | { kind: 'no-selection' }
@@ -85,16 +86,16 @@ export type RangeHistoryState =
   | { kind: 'error'; message: string };
 
 export interface RangeHistoryDeps {
-  /** 定位所属仓库(默认:locateGitRepository + 当前工作区根 + 真实 fs 面)。 */
+  /** Locates the owning repo (default: locateGitRepository + the current workspace root + the real fs face). */
   locateGitRepo(filePath: string, enabled: boolean): GitRepoLocation;
-  /** 工作区选区 → 已提交(HEAD)行段(默认:IDE-GIT-008 mapSelectionToHeadRange;request 带 token)。 */
+  /** Workspace selection -> committed (HEAD) range (default: IDE-GIT-008 mapSelectionToHeadRange; requests carry a token). */
   mapSelection(
     filePath: string,
     repoRoot: string,
     range: SelectionRange,
     request?: GitQueryRequest
   ): Promise<SelectionMapResult>;
-  /** HEAD 行段 → 逐提交修改时间线(默认:IDE-GIT-009 queryRangeTimeline;request 带 token)。 */
+  /** HEAD range -> per-commit modification timeline (default: IDE-GIT-009 queryRangeTimeline; requests carry a token). */
   queryTimeline(
     filePath: string,
     repoRoot: string,
@@ -122,7 +123,7 @@ export function defaultRangeHistoryDeps(deps?: Partial<RangeHistoryDeps>): Range
   };
 }
 
-/** 由状态构造视图条目(纯函数:引导/警告/修改记录行)。 */
+/** Builds view entries from state (pure function: guidance/warning/modification rows). */
 export function buildRangeHistoryItems(state: RangeHistoryState): RangeHistoryItem[] {
   switch (state.kind) {
     case 'idle':
@@ -151,7 +152,7 @@ export function buildRangeHistoryItems(state: RangeHistoryState): RangeHistoryIt
       }
       state.entries.forEach((entry, index) => {
         const filePath = pathApiFor(state.repoRoot).join(state.repoRoot, entry.path);
-        // 父提交时路径 = 更老一条记录的 path(重命名提交的父侧在老路径)。
+        // The path at the parent commit = the older record's path (a rename commit's parent side is at the old path).
         const next = state.entries[index + 1];
         const parentFilePath = next ? pathApiFor(state.repoRoot).join(state.repoRoot, next.path) : filePath;
         items.push({ kind: 'entry', entry, filePath, repoRoot: state.repoRoot, parentFilePath });
@@ -193,7 +194,7 @@ export function buildRangeHistoryItems(state: RangeHistoryState): RangeHistoryIt
   }
 }
 
-/** 视图标题:文件 @ HEAD 行段(基准提交与原选区);非装载态回缺省。 */
+/** The view title: file @ HEAD range (the baseline commit and the original selection); non-loaded states fall back to the default. */
 export function rangeHistoryViewTitle(state: RangeHistoryState): string {
   if (state.kind !== 'loaded') return l10nText('Selection History');
   return l10nText('{file} @ HEAD lines {start}-{end}', {
@@ -203,7 +204,7 @@ export function rangeHistoryViewTitle(state: RangeHistoryState): string {
   });
 }
 
-/** 由映射结果推装载状态的 HEAD 行段(各段并集;无段返回 null)。 */
+/** Derives the loaded state's HEAD range from the mapping result (the union of the ranges; null when none). */
 function headSpanFromSegments(
   segments: readonly { headFirstLine: number; headLastLine: number }[]
 ): { start: number; end: number } | null {
@@ -218,10 +219,11 @@ function headSpanFromSegments(
 }
 
 /**
- * 全体段边界中追溯最远(最早)的一个。解析器保证 boundary.atCommit 即该段
- * 最老条目(`entries[last].hash`),以其提交时刻比较;更老者胜,同刻 origin
- * (「引入于此」)优先于 stopped(合并/复制停点);无条目段(解析器空档
- * atCommit='')不参与,全不参与回落末段边界(与旧行为一致)。
+ * The boundary reaching furthest back (oldest) among all range edges. The resolver guarantees a
+ * boundary's atCommit is that range's oldest entry (`entries[last].hash`); comparison uses its commit
+ * instant; the older wins, and at the same instant an origin ("introduced here") beats a stopped
+ * (merge/copy stop); ranges with no entries (resolver gaps, atCommit='') do not participate, and if
+ * none participate it falls back to the last range's boundary (same as the old behavior).
  */
 function earliestBoundary(
   timelines: readonly { entries: RangeChangeEntry[]; boundary: RangeTimelineBoundary }[]
@@ -231,7 +233,7 @@ function earliestBoundary(
   let bestOrigin = false;
   for (const timeline of timelines) {
     const at = timeline.entries.find(e => e.hash === timeline.boundary.atCommit);
-    if (!at) continue; // 边界提交不在条目中(空档/异常)→ 该段不参与比较
+    if (!at) continue; // The boundary commit is not among the entries (gap/anomaly) -> that range does not participate in comparison
     const time = Date.parse(at.commitDate);
     const origin = timeline.boundary.kind === 'origin';
     if (
@@ -248,35 +250,37 @@ function earliestBoundary(
 }
 
 /**
- * 范围历史树(侧边栏 kbengine.gitRangeHistory)。
- * showSelectionHistory 只在用户入口触发;不挂编辑器切换/选区变化监听
- * (视图持有自身状态,切换编辑器不重查、不错套)。
+ * The range history tree (sidebar kbengine.gitRangeHistory).
+ * showSelectionHistory fires only at user entry points; no editor-switch/selection-change
+ * listeners (the view holds its own state; switching editors neither re-queries nor mis-applies).
  */
 export class GitRangeHistoryTreeProvider implements vscode.TreeDataProvider<RangeHistoryItem> {
   private readonly changeEmitter = new vscode.EventEmitter<RangeHistoryItem | undefined | void>();
   readonly onDidChangeTreeData = this.changeEmitter.event;
   private state: RangeHistoryState = { kind: 'idle' };
   /**
-   * IDE-GIT-011:视图级取消令牌——关闭视图/卸载时取消本视图全部在途查询。
+   * IDE-GIT-011: a view-level cancellation token — closing/unloading the view cancels all
+   * in-flight queries of this view.
    */
   private viewToken = new GitCancelSource();
   /**
-   * IDE-GIT-011 代际守卫:重复选区「只留最新」——每次入口自增代际,在途查询
-   * 恢复时若代际已更替则丢弃(不写状态、不覆盖更新的查询)。
+   * IDE-GIT-011 generation guard: repeated selections keep only the newest — each entry increments
+   * the generation; when an in-flight query resumes under a replaced generation it is dropped
+   * (no state write, never overwriting a newer query).
    */
   private generation = 0;
 
   constructor(private readonly deps: RangeHistoryDeps) {}
 
-  /** 关闭视图/卸载:取消在途查询(不残留子进程)。 */
+  /** View close/unload: cancels in-flight queries (no child processes left behind). */
   dispose(): void {
     this.generation += 1;
     this.viewToken.cancel();
   }
 
   /**
-   * IDE-GIT-011:视图隐藏——取消当前在途查询(代际更替丢弃旧结果)并更换新令牌,
-   * 重开视图后新查询仍可用。
+   * IDE-GIT-011: view hidden — cancels the current in-flight query (the replaced generation discards
+   * old results) and installs a fresh token, so new queries still work after reopening the view.
    */
   cancelInFlight(): void {
     this.generation += 1;
@@ -311,7 +315,7 @@ export class GitRangeHistoryTreeProvider implements vscode.TreeDataProvider<Rang
         .filter((line) => line.trim() !== '')
         .join('\n');
       tree.contextValue = 'gitRangeEntry';
-      // 点击:打开该版本 vs 父版本 diff 并定位行段范围。
+      // Click: open that version vs the parent version diff and locate the line range.
       tree.command = {
         command: 'kbengine.git.openRangeHistoryDiff',
         title: l10nText('Open version diff and reveal'),
@@ -328,7 +332,7 @@ export class GitRangeHistoryTreeProvider implements vscode.TreeDataProvider<Rang
     return buildRangeHistoryItems(this.state);
   }
 
-  /** 入口:定位仓库 → 映射选区 → 查询时间线(只在用户触发时发生;不挂编辑器监听)。 */
+  /** Entry: locate repo -> map selection -> query timeline (happens only on user trigger; no editor listeners). */
   async showSelectionHistory(
     filePath: string,
     range: SelectionRange,
@@ -352,14 +356,14 @@ export class GitRangeHistoryTreeProvider implements vscode.TreeDataProvider<Rang
     const mapped = await this.deps.mapSelection(filePath, repoRoot, range, {
       token: this.viewToken,
     });
-    // 重复选区只留最新:在途回归时代际已更替 → 丢弃,不写状态。
+    // Repeated selections keep only the newest: when an in-flight query resumes under a replaced generation -> discard, no state write.
     if (gen !== this.generation) return;
     switch (mapped.kind) {
       case 'mapped':
         await this.queryAndLoad(filePath, repoRoot, range, mapped.segments, 0, gen);
         return;
       case 'has-uncommitted': {
-        // 已提交部分照常出时间线,未提交行如实警告。
+        // The committed part still produces a timeline; uncommitted lines get an honest warning.
         if (mapped.segments.length > 0) {
           await this.queryAndLoad(
             filePath,
@@ -410,14 +414,14 @@ export class GitRangeHistoryTreeProvider implements vscode.TreeDataProvider<Rang
     }
   }
 
-  /** 无选区提示(直接调用命令且无选区时;同时丢弃在途查询)。 */
+  /** No-selection notice (when the command is invoked directly with no selection; in-flight queries are dropped too). */
   showNoSelection(): void {
     this.generation += 1;
     this.state = { kind: 'no-selection' };
     this.fire();
   }
 
-  /** Git 不可用提示(调用面送文案;同时丢弃在途查询)。 */
+  /** Git-unavailable notice (the caller supplies the text; in-flight queries are dropped too). */
   showUnavailable(message: string): void {
     this.generation += 1;
     this.state = { kind: 'error', message };
@@ -437,12 +441,12 @@ export class GitRangeHistoryTreeProvider implements vscode.TreeDataProvider<Rang
       this.fire();
       return;
     }
-    // 审核发现:多段不连续映射不得合并成 min..max——否则会漏进中间未选中行的
-    // 修改。逐段查询,再按提交 hash 去重合并时间线。
-    // 审核发现(并发面):Promise.all 同时发起全部段查询,段数超过门限
-    // (range 并发 1 + 队列 8)时后段被 gate 以「历史查询队列已满」拒绝,
-    // 整个范围历史查询失败。改串行逐段:gate 面天然串行 range 查询,不再
-    // 瞬时灌满队列;首段失败即停,段间查代际——选区已换/视图已关早停。
+    // Review finding: a multi-segment disjoint mapping must never merge into min..max — otherwise modifications to
+    // unselected lines in between would leak in. Query per segment, then merge the timeline deduplicated by commit hash.
+    // Review finding (the concurrency face): Promise.all fires all segment queries simultaneously; when the segment
+    // count exceeds the threshold (range concurrency 1 + queue 8), later segments get rejected by the gate with "history query queue full",
+    // and the whole range history query fails. Switched to serial per segment: the gate face's range queries are naturally serial, so
+    // the queue never fills in an instant; the first segment failure stops everything, and the generation is checked between segments — a swapped selection/closed view exits early.
     const results: RangeTimelineResult[] = [];
     for (const segment of segments) {
       if (gen !== this.generation) {
@@ -461,7 +465,7 @@ export class GitRangeHistoryTreeProvider implements vscode.TreeDataProvider<Rang
       }
       results.push(result);
     }
-    // 代际已更替(新选区/视图关闭)→ 丢弃旧结果,不覆盖最新状态。
+    // The generation was replaced (a new selection/view closed) -> discard old results, never overwrite the latest state.
     if (gen !== this.generation) return;
     const timelines = results.map(result => result as Extract<RangeTimelineResult, { kind: 'timeline' }>);
     if (timelines.length > 0) {
@@ -473,10 +477,10 @@ export class GitRangeHistoryTreeProvider implements vscode.TreeDataProvider<Rang
           }
         }
       }
-      // 审核发现:段序拼接≠时间序——逐段 git log -L 各自最新在前,跨段时间
-      // 交错的提交按段序拼接会乱序,且父路径链 entries[index+1](注释明示为
-      // 更老提交)在段边界取到别段更新提交。合并后按提交时间全局降序(稳定
-      // 排序,同刻保持首见段序),entries[index+1] 恒为不新于当前条 → 链向正确。
+      // Review finding: segment-order concatenation != chronological order — each segment's git log -L lists newest
+      // first, so commits interleaved across segments concatenated by segment order come out scrambled, and the parent path chain entries[index+1] (documented as
+      // the older commit) can grab another segment's newer commit at a segment boundary. After merging, sort globally descending by commit time (stable
+      // sort; same-instant entries keep their first-seen segment order); entries[index+1] is then always no newer than the current entry -> the chain points correctly.
       const entries = [...entriesByKey.values()].sort(
         (a, b) => Date.parse(b.commitDate) - Date.parse(a.commitDate)
       );

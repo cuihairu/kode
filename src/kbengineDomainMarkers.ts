@@ -1,21 +1,21 @@
-// KODE-SYN-005:KBEngine 符号可选领域标记(轻量装饰试点)。
+// KODE-SYN-005: optional domain markers for KBEngine symbols (a lightweight decoration pilot).
 //
-// 给**已解析**的 KBEngine 符号出编辑器装饰(下划线类,零颜色),与 Pylance
-// 的语义高亮分层共存(装饰层叠在其上,不占用 semantic token 命名空间——
-// RUST-148 的通用 Semantic Tokens 默认关闭决策保持不动)。四个试点面:
-// ① self.<DEF 属性> —— def 声明命中的属性访问(resolvePropertyDefinitionInfo
-//    同一索引口径,继承链由索引侧裁定);
-// ② self.base/cell/client.<RPC> —— 接收者段闸命中的 def 方法
-//    (resolveMethodDefinition 同段过滤;同名方法跨 Base/Cell/Client 段由
-//    接收者段分辨,绝不按名字猜);
-// ③ 引擎生命周期钩子 —— entity 脚本树内、类体上声明且名字命中
-//    KBENGINE_HOOKS(36 条表)的方法声明;表外/非 entity 树一律不出;
-// ④ 有确定身份的数据字典键 —— globalData/baseAppData/cellAppData 访问点
-//    键签名在索引里有真实写点(queryMarked;首扫未就绪 ready=false 直接
-//    略过,绝不把「索引未建」读成「无此键」)。
+// Produces editor decorations (underline kind, zero color) for **already resolved** KBEngine symbols, coexisting in layers with Pylance
+// semantic highlighting (decorations stack on top, without occupying the semantic token namespace —
+// RUST-148's generic Semantic Tokens default-off decision stays untouched). Four pilot faces:
+// (1) self.<DEF property> — property accesses hit by def declarations (the resolvePropertyDefinitionInfo
+//    same index criteria; the inheritance chain is adjudicated by the index side);
+// (2) self.base/cell/client.<RPC> — def methods hit by the receiver-section gate
+//    (resolveMethodDefinition's same-section filter; same-named methods across the Base/Cell/Client sections are
+//    told apart by the receiver section, never guessed by name);
+// (3) engine lifecycle hooks — methods declared on class bodies inside the entity script tree whose names hit
+//    KBENGINE_HOOKS (the 36-entry table); outside the table / outside the entity tree, never shown;
+// (4) data dictionary keys with a definite identity — globalData/baseAppData/cellAppData access points
+//    whose key signature has a real write point in the index (queryMarked; when the first sweep is not ready, ready=false skips
+//    directly, never reading "index not built" as "no such key").
 //
-// 诚实边界:解析器未命中/索引未就绪/未知接收者(self.other.x)一律零装饰,
-// 不猜;所有面只消费现有符号面与索引快照,不新增解析、不阻塞宿主。
+// Honest boundary: resolver misses / index not ready / unknown receivers (self.other.x) always get zero decorations,
+// never guessed; every face consumes only existing symbol faces and index snapshots, adds no parsing, never blocks the host.
 import * as vscode from 'vscode';
 import { parsePythonFile } from './backend/pythonParser';
 import { findPythonSelfPropertyAccesses } from './backend/propertyCodeLens';
@@ -33,24 +33,24 @@ import type { KbeDataDictAccess } from './backend/globalDataIndexCore';
 import type { GlobalDataDictIndex } from './globalDataIndex';
 import type { EntityMappingManager } from './entityMapping';
 
-/** 开关(可选试点,默认关;与 RUST-148 默认关闭决策同向) */
+/** Switch (optional pilot, off by default; aligned with RUST-148's default-off decision) */
 export const DOMAIN_MARKERS_ENABLED_DEFAULT = false;
 export const DOMAIN_MARKERS_CONFIG_KEY = 'kbengine.domainMarkers.enabled';
 
-/** 领域面(装饰类型一面对应一类型) */
+/** Domain face (one decoration type per domain kind) */
 export type DomainMarkerFace = 'property' | 'rpc' | 'hook' | 'dataKey';
 
-/** 一个标记位(0 起行/列 + UTF-16 长度;应用层转 Range) */
+/** One marker position (0-based line/column + UTF-16 length; the application layer converts to a Range) */
 export interface DomainMarkerSpan {
   line: number;
   character: number;
   length: number;
   face: DomainMarkerFace;
-  /** 悬停说明(域身份与出处,绝不发明) */
+  /** Hover note (domain identity and provenance, never invented) */
   tooltip: string;
 }
 
-/** 解析注入面(结构窄型;生产装配传 EntityMappingManager 的两个解析口) */
+/** Resolver injection face (structurally narrow; production wiring passes EntityMappingManager's two resolver ports) */
 export interface DomainMarkerResolvers {
   resolveProperty(
     pythonFile: string,
@@ -67,7 +67,7 @@ export interface DomainMarkerResolvers {
     methodName: string,
     section: 'BaseMethods' | 'CellMethods' | 'ClientMethods'
   ): Promise<{ defFile: string; line: number; section: string } | null>;
-  /** 数据字典键查询(ready=false=首扫未就绪,调用方直接略过) */
+  /** Data dictionary key query (ready=false = first sweep not ready, the caller skips directly) */
   queryDataKey(
     dict: string,
     keySignature: string,
@@ -75,7 +75,7 @@ export interface DomainMarkerResolvers {
   ): { sites: ReadonlyArray<{ kind?: string }>; ready: boolean };
 }
 
-/** 生产装配的解析口(EntityMappingManager + GlobalDataDictIndex 直连) */
+/** Production wiring's resolver ports (EntityMappingManager + GlobalDataDictIndex direct) */
 export function defaultDomainMarkerResolvers(
   entityMappingManager: EntityMappingManager,
   dataDictIndex: GlobalDataDictIndex
@@ -99,17 +99,17 @@ export function defaultDomainMarkerResolvers(
   };
 }
 
-/** 计算一文档的全部领域标记位(纯函数核;解析注入,方便真索引/桩双测) */
+/** Computes all domain marker positions for one document (pure function core; resolver injected, so the real index and stubs test both ways) */
 export async function computeDomainMarkerSpans(
   text: string,
   pythonFile: string,
   resolvers: DomainMarkerResolvers
 ): Promise<DomainMarkerSpan[]> {
   const spans: DomainMarkerSpan[] = [];
-  // 掩码行域(列不位移):字符串/注释里的伪访问不进发现面
+  // Masked line domains (columns not shifted): fake accesses inside strings/comments stay out of the discovery face
   const masked = maskPythonNonCode(text);
 
-  // ① def 属性面
+  // (1) the def property face
   const accesses = findPythonSelfPropertyAccesses(masked);
   const propertyHits = await Promise.all(
     accesses.map(access => resolvers.resolveProperty(pythonFile, access.fullPath))
@@ -129,7 +129,7 @@ export async function computeDomainMarkerSpans(
     });
   });
 
-  // ② RPC 面(接收者段闸;同名跨段由段分辨)
+  // (2) the RPC face (receiver-section gate; same-name cross-section told apart by section)
   const calls = findPythonReceiverCalls(masked);
   const methodHits = await Promise.all(
     calls.map(call => resolvers.resolveMethod(pythonFile, call.methodName, call.section))
@@ -148,7 +148,7 @@ export async function computeDomainMarkerSpans(
     });
   });
 
-  // ③ 生命周期钩子面:entity 脚本树内、类体方法声明、名字命中 36 条表
+  // (3) the lifecycle hook face: inside the entity script tree, class-body method declarations, names hitting the 36-entry table
   if (inferMethodSectionFromPythonFile(pythonFile)) {
     for (const cls of parsePythonFile(text, pythonFile).classes) {
       for (const [name, position] of cls.methods) {
@@ -167,7 +167,7 @@ export async function computeDomainMarkerSpans(
     }
   }
 
-  // ④ 数据字典键面:键签名在索引里有真实写点才有身份;未就绪直接略过
+  // (4) the data dictionary key face: a key signature needs a real write point in the index to have identity; not ready skips directly
   const aliases = getKbeAliases(text);
   if (aliases.size > 0) {
     const bindings = extractModuleConstantBindings(text);
@@ -197,7 +197,7 @@ export async function computeDomainMarkerSpans(
   return spans;
 }
 
-/** 各面的装饰样式(零颜色,纯下划线形态;tooltip 带域身份) */
+/** Decoration styles per face (zero color, pure underline forms; tooltips carry the domain identity) */
 function decorationStyleFor(face: DomainMarkerFace): vscode.DecorationRenderOptions {
   switch (face) {
     case 'property':
@@ -211,7 +211,7 @@ function decorationStyleFor(face: DomainMarkerFace): vscode.DecorationRenderOpti
   }
 }
 
-/** 装配面:注册装饰类型 + 编辑器事件接线,返回Disposable(随 context 释放) */
+/** Assembly face: registers decoration types + wires editor events, returning Disposables (released with the context) */
 export function setupKbengineDomainMarkers(
   context: vscode.ExtensionContext,
   deps: {
@@ -238,7 +238,7 @@ export function setupKbengineDomainMarkers(
 
   const applyToEditors = (uri: vscode.Uri): void => {
     const entry = cache.get(uri.fsPath);
-    // 真宿主恒给数组;`?? []` 只为 fake-vscode 替身(不建编辑器对象)兜底
+    // The real host always gives an array; `?? []` only backstops the fake-vscode stand-in (which builds no editor objects)
     for (const editor of vscode.window.visibleTextEditors ?? []) {
       if (editor.document.uri.fsPath !== uri.fsPath) {
         continue;
@@ -274,7 +274,7 @@ export function setupKbengineDomainMarkers(
     } catch {
       spans = [];
     }
-    // 版本守卫:计算期间文档又改 → 本轮结果作废(下轮变更事件重算)
+    // Version guard: the document changed again during computation -> this round's result is voided (the next change event recomputes)
     if (document.version !== capturedVersion) {
       return;
     }
@@ -313,7 +313,7 @@ export function setupKbengineDomainMarkers(
         return;
       }
       if (!isEnabled()) {
-        // 关闸:清缓存 + 清可见编辑器装饰
+        // Gate closed: clear the cache + clear visible editor decorations
         cache.clear();
         for (const editor of vscode.window.visibleTextEditors ?? []) {
           for (const face of Object.keys(decorationTypes) as DomainMarkerFace[]) {
@@ -332,8 +332,8 @@ export function setupKbengineDomainMarkers(
     { dispose: () => { for (const face of Object.keys(decorationTypes) as DomainMarkerFace[]) { decorationTypes[face].dispose(); } } }
   );
   context.subscriptions.push(...disposables);
-  // 活动编辑器切换 → 对刚激活的 python 文档出一次(真宿主恒有该事件;fake-vscode
-  // 替身无,按 hotReload 同一 feature-detect 判据让位)
+  // Active editor switch -> emit once for the just-activated python document (the real host always fires this event; the fake-vscode
+  // stand-in does not, so it yields by the same feature-detect criterion as hotReload)
   if (typeof vscode.window.onDidChangeActiveTextEditor === 'function') {
     context.subscriptions.push(
       vscode.window.onDidChangeActiveTextEditor(editor => {
@@ -343,7 +343,7 @@ export function setupKbengineDomainMarkers(
       })
     );
   }
-  // 激活即对在编辑的 python 文档出一次(开闸时)
+  // Emit once for the python document being edited on activation (when the gate opens)
   const activeEditor = vscode.window.activeTextEditor;
   if (isEnabled() && activeEditor?.document.languageId === 'python') {
     schedule(activeEditor.document, 0);
@@ -355,5 +355,5 @@ export function setupKbengineDomainMarkers(
   };
 }
 
-/** 试点面表规模自检用(KODE-SYN-005 验收:36 条全表可得) */
+/** For the pilot face table's size self-check (KODE-SYN-005 acceptance: the full 36-entry table is reachable) */
 export const DOMAIN_MARKER_HOOK_ROSTER_SIZE = KBENGINE_HOOKS.length;

@@ -1,56 +1,58 @@
 /**
- * 测试面板跑单个测试(IDE-TSK-005)的执行面:逐条目
- * `<解释器> -m pytest <file>::<case> -v --tb=line -p no:cacheprovider`
- * ——cwd=profile 的 scripts 根;-v 行定通过/失败,short summary 行给
- * 失败消息,输出原文入账(面板 Output);`-p no:cacheprovider` 不在
- * scripts 根落 .pytest_cache。取消语义(验收:取消不继续执行下一测
- * 试)= 下一跳发起前探针拦截:已完成的入账,未发起的不再执行;解释
- * 器没有 pytest 时如实 errored 一条指明缺口,不冒充测试失败。
+ * The execution face for the test panel running a single test (IDE-TSK-005): per entry
+ * `<interpreter> -m pytest <file>::<case> -v --tb=line -p no:cacheprovider`
+ * — cwd = the profile's scripts root; the -v lines decide pass/fail, the short summary line gives
+ * the failure message, the raw output enters the ledger (the panel Output); `-p no:cacheprovider`
+ * keeps .pytest_cache out of the scripts root. Cancellation semantics (acceptance: cancel does not
+ * run the next test) = probe interception before each next hop is initiated: finished entries stay
+ * in the ledger, uninitiated ones never run; when the interpreter lacks pytest, one honest errored
+ * entry names the gap, never posing as a test failure.
  */
 
 import { killProcessTree, spawnProcess } from './backend/processManager';
 
-/** 一个待跑条目(来自 TSK-004 的发现面) */
+/** One entry to run (from TSK-004's discovery face) */
 export interface PythonTestRunItem {
-  /** 面板条目 id */
+  /** The panel entry id */
   id: string;
-  /** 测试文件绝对路径 */
+  /** The test file absolute path */
   file: string;
-  /** pytest 节点后缀:'test_x' / 'TestX::test_x';undefined=整个文件 */
+  /** The pytest node suffix: 'test_x' / 'TestX::test_x'; undefined = the whole file */
   caseName?: string;
 }
 
 export type PythonTestOutcome = 'passed' | 'failed' | 'errored' | 'skipped';
 
-/** 一条目的执行结果 */
+/** One entry's execution result */
 export interface PythonTestRunEntry {
   id: string;
   outcome: PythonTestOutcome;
-  /** failed/errored 的消息(short summary 行或缺口说明) */
+  /** The failed/errored message (the short summary line or the gap note) */
   message?: string;
-  /** 本次执行的原始输出(stdout+stderr,面板 Output 用) */
+  /** This run's raw output (stdout+stderr, for the panel Output) */
   output: string;
   /**
-   * 该条目进程的会话问题(R2-F19):退出非零/被信号终止/spawn 失败时
-   * 挂上;节点主体真实结果(outcome)不受影响,由消费面另行呈报。
+   * This entry's process session issue (R2-F19): attached when the exit is non-zero/killed by a
+   * signal/spawn failed; the node body's real result (outcome) is unaffected and reported separately
+   * by the consumer face.
    */
   exec?: PythonTestExecIssue;
 }
 
-/** 一条目 pytest 进程的会话级问题(节点结果之外) */
+/** One entry's pytest process session-level issue (besides the node result) */
 export interface PythonTestExecIssue {
-  /** 进程退出码;null=被信号终止或 spawn 失败 */
+  /** The process exit code; null = killed by a signal or spawn failed */
   code: number | null;
-  /** 被信号终止时的信号名(如 SIGTERM) */
+  /** The signal name when killed by a signal (e.g. SIGTERM) */
   signal?: string;
-  /** spawn 失败消息(解释器缺失等,进程根本没起来) */
+  /** The spawn failure message (interpreter missing etc., the process never started) */
   spawnError?: string;
   stderr: string;
-  /** KR-AUD-05:超时窗内未完成被 SIGKILL(挂死兜底) */
+  /** KR-AUD-05: unfinished within the timeout window, SIGKILLed (the hang backstop) */
   timedOut?: boolean;
 }
 
-/** pytest 固定参数(-p no:cacheprovider:不在用户 scripts 根落缓存) */
+/** The fixed pytest arguments (-p no:cacheprovider: no cache lands in the user's scripts root) */
 export const PYTEST_ARGS = ['-m', 'pytest', '-v', '--tb=line', '-p', 'no:cacheprovider'];
 
 export function buildPytestArgs(item: PythonTestRunItem): string[] {
@@ -58,10 +60,10 @@ export function buildPytestArgs(item: PythonTestRunItem): string[] {
   return [...PYTEST_ARGS, node];
 }
 
-// 参数化用例名可含空格(如 test_x[param with space]);case 段用贪婪 `\S.*` 回溯到
-// 最右的 ` <OUTCOME>\b`(真实结果恒在参数之后),不因空格截断用例名(原 `\S+` 病)。
+// Parameterized case names may contain spaces (e.g. test_x[param with space]); the case segment uses a greedy `\S.*` backtracking to
+// the rightmost ` <OUTCOME>\b` (the real result always follows the params), never truncating the case name at a space (the old `\S+` disease).
 const VERBOSE_OUTCOME_PATTERN = /^(\S+\.py(?:::\S.*)?)\s+(PASSED|FAILED|ERROR|SKIPPED)\b/;
-// summary 行节点同病(`\S+` 截断带空格参数化名):节点 lazy 取到 ` - ` 分隔处。
+// The summary line's node has the same disease (`\S+` truncating space-bearing parameterized names): the node reads lazily up to the ` - ` separator.
 const SUMMARY_PATTERN = /^(FAILED|ERROR) (.+?) - (.+)$/;
 const NO_PYTEST_PATTERN = /No module named ['"]?pytest/;
 
@@ -71,14 +73,14 @@ interface PytestNodeResult {
 }
 
 /**
- * 解析 pytest -v 输出:节点行定结果,summary 行补失败/错误消息。
- * 节点键=传给 pytest 的形态(`<file>` 或 `<file>::<case>`)。
+ * Parses pytest -v output: node lines decide results, summary lines add failure/error messages.
+ * The node key = the exact shape passed to pytest (`<file>` or `<file>::<case>`).
  */
 export function parsePytestOutput(output: string): Map<string, PytestNodeResult> {
   const results = new Map<string, PytestNodeResult>();
   const outcomeRank: Record<PythonTestOutcome, number> = { failed: 0, errored: 1, skipped: 2, passed: 3 };
-  // WIN-3:Windows 上 pytest 输出为 CRLF——按 \r?\n 切行;残留 \r 会击穿
-  // SUMMARY_PATTERN(`.` 不匹配 \r,$ 不能回退过 \r),失败摘要的 message 挂不上。
+  // WIN-3: on Windows pytest output is CRLF — split lines by \r?\n; a residual \r would pierce
+  // SUMMARY_PATTERN (`.` does not match \r, $ cannot backtrack past \r) and the failure summary's message would not attach.
   for (const line of output.split(/\r?\n/)) {
     const verbose = VERBOSE_OUTCOME_PATTERN.exec(line);
     if (verbose) {
@@ -112,12 +114,12 @@ const NO_PYTEST_MESSAGE =
   '所选解释器没有 pytest(python3 -m pytest 不可用):先给该解释器安装 pytest,或换 profile 解释器';
 
 /**
- * 节点行匹配:pytest 实测会把节点归一成 rootdir 相对路径(传绝对
- * 路径,`-v` 行打 `test_x.py::test_ok`),故按「用例名精确+文件后
- * 缀」匹配(绝对直传与相对归一两种形态都吃)。
+ * Node-line matching: pytest in practice normalizes nodes into rootdir-relative paths (an absolute
+ * path is passed, the `-v` line prints `test_x.py::test_ok`), so match by "exact case name + file
+ * suffix" (eating both the absolute pass-through and the relative-normalized shapes).
  */
 const pathSuffixMatch = (a: string, b: string): boolean => {
-  // 双平台:Windows item.file 是反斜杠绝对路径,pytest node id 用 /——归一后再比。
+  // Both platforms: Windows item.file is a backslash absolute path while the pytest node id uses / — normalize before comparing.
   const na = a.replace(/\\/g, '/');
   const nb = b.replace(/\\/g, '/');
   return na === nb || na.endsWith(`/${nb}`) || nb.endsWith(`/${na}`);
@@ -134,9 +136,10 @@ function nodeMatchesItem(node: string, item: PythonTestRunItem): boolean {
 }
 
 /**
- * 输出→逐条目结果:单用例条目按节点匹配直取;整文件条目聚合其全部
- * 匹配子节点取最差面,消息取首条失败/错误。节点缺席(节点写错/收集
- * 为空/没跑起来)如实 errored「未收集到测试」,不猜。
+ * Output -> per-entry results: single-case entries take their node match directly; whole-file entries
+ * aggregate all matching child nodes taking the worst face, the message takes the first failure/error.
+ * An absent node (wrong node name/empty collection/never ran) is an honest errored "no tests
+ * collected", never guessed.
  */
 export function resolvePytestEntries(output: string, items: PythonTestRunItem[]): PythonTestRunEntry[] {
   const results = parsePytestOutput(output);
@@ -159,7 +162,7 @@ export function resolvePytestEntries(output: string, items: PythonTestRunItem[])
         output
       };
     }
-    // 最差面:failed > errored > skipped > passed;消息取首条失败/错误
+    // The worst face: failed > errored > skipped > passed; the message takes the first failure/error
     const rank = (outcome: PythonTestOutcome): number => ({ failed: 0, errored: 1, skipped: 2, passed: 3 })[outcome];
     const sorted = [...hits].sort((a, b) => rank(a[1].outcome) - rank(b[1].outcome));
     const message = sorted.find(([, result]) => result.message !== undefined)?.[1].message;
@@ -169,7 +172,7 @@ export function resolvePytestEntries(output: string, items: PythonTestRunItem[])
 
 export interface PythonTestRunRequest {
   interpreterPath: string;
-  /** 执行 cwd=profile 的 scripts 根(模块导入上下文) */
+  /** The execution cwd = the profile's scripts root (the module import context) */
   cwd: string;
   items: PythonTestRunItem[];
 }
@@ -178,29 +181,29 @@ export interface PythonTestExecResult {
   stdout: string;
   stderr: string;
   code: number | null;
-  /** 进程被信号终止时的信号名(如 SIGTERM) */
+  /** The signal name when the process is killed by a signal (e.g. SIGTERM) */
   signal?: string;
-  /** spawn 失败消息(解释器缺失等,进程根本没起来) */
+  /** The spawn failure message (interpreter missing etc., the process never started) */
   spawnError?: string;
-  /** KR-AUD-05:进程超过超时窗被 SIGKILL 终止(挂死兜底,非用户取消) */
+  /** KR-AUD-05: the process exceeded the timeout window and was SIGKILLed (the hang backstop, not a user cancel) */
   timedOut?: boolean;
 }
 
-/** KR-AUD-05:pytest 进程超时窗(挂死可取消的兜底;宽到不误杀合法慢套件) */
+/** KR-AUD-05: the pytest process timeout window (the cancellable hang backstop; wide enough not to falsely kill legitimate slow suites) */
 export const PYTEST_PROCESS_TIMEOUT_MS = 600_000;
-/** KR-AUD-05:单进程 stdout/stderr 累计上限(截断+标记,防无界内存) */
+/** KR-AUD-05: the per-process stdout/stderr cumulative cap (truncate + mark, against unbounded memory) */
 export const MAX_PYTEST_OUTPUT_CHARS = 1_000_000;
 const OUTPUT_TRUNCATED_MARKER = `\n[kode] pytest output truncated at ${MAX_PYTEST_OUTPUT_CHARS} chars`;
 
 export interface PythonTestRunDeps {
   exec(request: { command: string; args: string[]; cwd: string }): Promise<PythonTestExecResult>;
-  /** 取消探针:每发起下一跳前问一次,真即停(已完成的照常入账) */
+  /** The cancel probe: asked once before each next hop is initiated; true stops (finished entries still enter the ledger) */
   isCancelled(): boolean;
 }
 
 /**
- * 逐条目串行执行:条目间逐跳探针取消(取消不继续执行下一测试),
- * 每跳结果独立入账。开跑前已取消则零发起。
+ * Serial per-entry execution: hop-by-hop probe cancellation between entries (cancel does not run the
+ * next test), each hop's result enters the ledger independently. Cancelled before the start = zero initiations.
  */
 export async function runPythonTests(
   request: PythonTestRunRequest,
@@ -216,8 +219,8 @@ export async function runPythonTests(
       args: buildPytestArgs(item),
       cwd: request.cwd
     });
-    // R2-F19:退出码不再丢弃——spawn 失败/被信号终止/退出非零都挂会话
-    // 问题(节点主体真实结果仍由 pytest 输出判读,不因退出码翻案)
+    // R2-F19: the exit code is no longer dropped — spawn failure/killed by a signal/non-zero exit all attach a session
+    // issue (the node body's real result is still read from the pytest output, never overturned by the exit code)
     const issue: PythonTestExecIssue | undefined =
       spawnError !== undefined
         ? { code: null, spawnError, stderr }
@@ -230,8 +233,8 @@ export async function runPythonTests(
     for (const entry of resolved) {
       if (issue) {
         entry.exec = issue;
-        // 解释器缺失/被信号终止:节点本就 errored(无 pytest 输出),
-        // 消息显式化,不冒充「未收集到测试」也不冒充测试失败
+        // Interpreter missing/killed by a signal: the node is already errored (no pytest output),
+        // the message is made explicit — never posing as "no tests collected" nor as a test failure
         if (issue.spawnError) {
           entry.message = `解释器启动失败: ${issue.spawnError}`;
         } else if (issue.signal) {
@@ -246,7 +249,7 @@ export async function runPythonTests(
   return entries;
 }
 
-/** 会话问题的中文描述(报告与工作台报错共用) */
+/** The session issue's Chinese description (shared by the report and the workbench error) */
 export function describePythonTestExecIssue(issue: PythonTestExecIssue): string {
   if (issue.spawnError) {
     return `解释器启动失败: ${issue.spawnError}`;
@@ -260,18 +263,18 @@ export function describePythonTestExecIssue(issue: PythonTestExecIssue): string 
 }
 
 /**
- * R2-F19 会话失败选取:只挑「节点看起来成功(passed/skipped)却挂了
- * 进程问题」的条目——退出非零而没有任何失败/错误节点,正是「整个
- * 运行冒充成功」的形态;失败/错误节点的非零退出已被节点主体解释,
- * 不再重复呈报。
+ * The R2-F19 session-failure selection: only entries that "look successful (passed/skipped) yet carry
+ * a process issue" are picked — a non-zero exit with no failure/error node is exactly the "whole run
+ * posing as success" shape; a failure/error node's non-zero exit is already explained by the node
+ * body and is not reported twice.
  */
 export function selectSessionFailures(entries: PythonTestRunEntry[]): PythonTestRunEntry[] {
   return entries.filter(entry => entry.exec !== undefined && (entry.outcome === 'passed' || entry.outcome === 'skipped'));
 }
 
 /**
- * 会话失败横幅(输出面板用):逐失败条目列出原因与 stderr;
- * 无问题返回 null。
+ * The session-failure banner (for the output panel): lists each failed entry's reason and stderr;
+ * returns null when there are no issues.
  */
 export function buildPythonTestSessionReport(entries: PythonTestRunEntry[]): string | null {
   if (entries.length === 0) {
@@ -288,9 +291,9 @@ export function buildPythonTestSessionReport(entries: PythonTestRunEntry[]): str
   return lines.join('\n');
 }
 
-/** 装配层默认注入:真子进程捕获 stdout/stderr 与退出码/信号。
- * KR-AUD-05:挂死兜底(超时 SIGKILL)与输出上限(截断+标记)。
- * 超时窗可注入(测试用短窗),默认宽到不误杀合法慢套件。 */
+/** The assembly layer's default injection: a real subprocess capturing stdout/stderr plus exit code/signal.
+ * KR-AUD-05: the hang backstop (timeout SIGKILL) and the output cap (truncate + mark).
+ * The timeout window is injectable (tests use a short one); the default is wide enough not to falsely kill legitimate slow suites. */
 export function spawnTestProcess(
   request: {
     command: string;
@@ -301,7 +304,7 @@ export function spawnTestProcess(
 ): Promise<PythonTestExecResult> {
   const timeoutMs = options.timeoutMs ?? PYTEST_PROCESS_TIMEOUT_MS;
   return new Promise(resolve => {
-    // detached(POSIX):pytest 派生的子进程独立成组,超时按 RUN-007 树杀收净
+    // detached (POSIX): pytest's derived child processes form their own group; on timeout RUN-007's tree kill cleans them up
     const child = spawnProcess(request.command, request.args, {
       cwd: request.cwd,
       detached: process.platform !== 'win32'
@@ -327,8 +330,8 @@ export function spawnTestProcess(
     });
     const timer = setTimeout(() => {
       timedOut = true;
-      // 树杀:pytest 超时后其派生的 worker 子进程会变孤儿继续跑(吃 CPU/IO);
-      // killProcessTree 的 R2-F23 闸对无效 pid 不落信号(补 R2-F23 注记)
+      // Tree kill: after a pytest timeout its derived worker children become orphans that keep running (eating CPU/IO);
+      // killProcessTree's R2-F23 gate does not signal an invalid pid (the R2-F23 note filled in)
       void killProcessTree(child.pid ?? 0, 'SIGKILL', child);
     }, timeoutMs);
     child.on('error', error => {

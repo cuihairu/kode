@@ -1,56 +1,56 @@
-// IDE-LINT-011:统一 lint 规则注册与能力清单。每一条规则登记
-// code/严重度/适用角色/开关/触发入口/修复支持/实现状态/源码模块,单一
-// 事实源(规则表),供「Kode Lint Rules」报告命令与一致性测试消费。
-// 规范编号与 docs/zh/guide/kbengine-lint-rules.md 规则总表一一对应
-// (表内未登记的交付诊断在总表续号:KBE-PY-011..014 / KBE-DEF-010..013)。
+// IDE-LINT-011: unified lint rule registration and the capability roster. Every rule registers its
+// code/severity/applicable roles/toggle keys/trigger entry/fix support/implementation status/source module — a single
+// truth source (the rule table), consumed by the "Kode Lint Rules" report command and the consistency tests.
+// The canonical numbers correspond one-to-one with the rule master table in docs/zh/guide/kbengine-lint-rules.md
+// (delivered diagnostics unregistered in the table continue the numbering: KBE-PY-011..014 / KBE-DEF-010..013).
 //
-// 纯逻辑层,不 import vscode/不读配置——开关启用态由调用方注入
-// (isToggleEnabled),本模块只登记与渲染。状态三档明确区分:
-//   - implemented:真实诊断已发布(Problems 可见,走诊断集合);
-//   - hint-only  :仅 hover/inlay/补全等元数据,无诊断(规则覆盖表如实);
-//   - pending    :待实现(不冒充已交付)。
+// A pure logic layer: no vscode import, no config reads — the toggle-enabled state is injected by the caller
+// (isToggleEnabled); this module only registers and renders. The three status tiers are kept distinct:
+//   - implemented: real diagnostics already published (visible in Problems, carried by the diagnostic set);
+//   - hint-only  : hover/inlay/completion metadata only, no diagnostic (the rule coverage table says so);
+//   - pending    : not yet implemented (never posing as delivered).
 //
-// 一致性契约(测试钉住):implemented 规则的 code 字符串必须出现在真实
-// src 模块(结构诊断发布时不带 code,规则表如实标注);每条规则引用的
-// 开关必须在 package.json contributes.configuration;package.json 的每个
-// 诊断类配置键必须被至少一条规则引用(无孤儿开关)。
+// The consistency contract (test-pinned): an implemented rule's code string must appear in a real
+// src module (structural diagnostics publish without a code, and the rule table says so); every toggle a rule
+// references must exist in package.json contributes.configuration; and every diagnostic-class config key in
+// package.json must be referenced by at least one rule (no orphan toggles).
 
-/** 规则实现状态(已实现 / 仅提示 / 待实现) */
+/** The rule implementation status (implemented / hint-only / pending) */
 export type LintRuleStatus = 'implemented' | 'hint-only' | 'pending';
 
-/** 触发入口(实时诊断 / 按需分析 / 提示元数据) */
+/** The trigger entry (real-time diagnostics / on-demand analysis / hint metadata) */
 export type LintRuleTrigger = '实时(open/edit)' | '实时结构' | '按需分析' | 'hover/inlay/补全';
 
-/** 一条 lint 规则的登记描述 */
+/** The registration description of one lint rule */
 export interface LintRuleDescriptor {
-  /** 规范编号(规则总表文档编号,如 KBE-PY-001;待实现项用 todo 编号) */
+  /** The canonical number (the rule-master-table doc number, e.g. KBE-PY-001; pending items use todo numbers) */
   id: string;
-  /** 诊断 code(`kbengine.*` 或 Rust lint id);hint-only/pending/无 code 结构诊断为 null */
+  /** The diagnostic code (`kbengine.*` or a Rust lint id); hint-only/pending/codeless structural diagnostics are null */
   code: string | null;
-  /** 规则标题(中文) */
+  /** The rule title (Chinese) */
   title: string;
-  /** 严重度(仅 implemented) */
+  /** The severity (implemented only) */
   severity: 'Error' | 'Warning' | 'Information' | null;
-  /** 适用角色/面(引擎组件或文档域) */
+  /** The applicable roles/face (engine components or doc domains) */
   roles: string;
-  /** 配置开关键集(空 = 无独立开关/主开关外常开;任一开即启用该规则) */
+  /** The config toggle key set (empty = no independent toggle/always-on outside the master switch; any one on enables the rule) */
   toggles: readonly string[];
-  /** 触发入口 */
+  /** The trigger entry */
   trigger: LintRuleTrigger;
-  /** 修复支持:false=无;true=有;字符串=修复名 */
+  /** Fix support: false = none; true = yes; a string = the fix name */
   quickFix: boolean | string;
-  /** 实现状态 */
+  /** The implementation status */
   status: LintRuleStatus;
-  /** 实现源码模块(证据面;hint-only/pending 为调研/待定模块) */
+  /** The implementing source module (the evidence face; hint-only/pending carry the researched/pending module) */
   source: string;
 }
 
 /**
- * 规则表(单一事实源)。排序:先 implemented(按角色分组),再 hint-only,
- * 再 pending。code 与 toggles 均须与 package.json/src 真值一致(测试锁步)。
+ * The rule table (the single truth source). Ordering: implemented first (grouped by role), then
+ * hint-only, then pending. Both code and toggles must match the package.json/src truth (test-locked).
  */
 export const LINT_RULES: readonly LintRuleDescriptor[] = [
-  // ── Python 脚本实时诊断(implemented)────────────────────────────
+  // -- Python script real-time diagnostics (implemented) --------------------------------------------
   {
     id: 'KBE-PY-001', code: 'kbengine.receiverNone',
     title: '直接引用可能为 None 的 self.cell/base/client 成员',
@@ -115,7 +115,7 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
     quickFix: false, status: 'implemented',
     source: 'src/backend/readOnlyWriteDiagnostics.ts'
   },
-  // ── def/结构实时诊断(implemented)────────────────────────────────
+  // -- def/structure real-time diagnostics (implemented) --------------------------------------------
   {
     id: 'KBE-DEF-001', code: 'kbengine.unknownType',
     title: '未知 Type/Flags/DetailLevel',
@@ -196,7 +196,7 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
     trigger: '实时(open/edit)', quickFix: false,
     status: 'implemented', source: 'src/backend/persistentEntityCallCheck.ts(发布 src/languageProviders/validation.ts,RUST-177/KBE-007)'
   },
-  // ── 工作区配置层实时诊断(implemented,内网开发机环境适配审核
+  // -- Workspace config-layer real-time diagnostics (implemented, intranet dev-machine environment adaptation review)
   // docs/analysis/intranet-env-audit.md §4/§5)────────────────────
   {
     id: 'KBE-CFG-001', code: 'kbengine.configContract.debugComponentsEmpty',
@@ -246,10 +246,10 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
     trigger: '实时(open/edit)', quickFix: false,
     status: 'implemented', source: 'src/backend/configContractDiagnostics.ts'
   },
-  // ── 配置值校验(implemented,KSEM-CFG-05:证据分级——类型面 Error(引擎
-  // 读取点/类型声明证据,启动解析失败级)/枚举面 Warning(注释枚举块,引擎
-  // 掩码/忽略)/未知键 Information(custom 独有键被容忍);范围/必填无证据
-  // 源零产出)─────────────────────────────────────────────
+  // -- Config value validation (implemented, KSEM-CFG-05: graded evidence — the type face is Error (engine
+  // read-point/type-declaration evidence, startup-parse-failure grade)/the enum face is Warning (comment enum
+  // blocks, engine mask/ignore)/unknown keys are Information (custom-only keys are tolerated); range/required
+  // with no evidence source produce nothing) -----------------------------------------------------
   {
     id: 'KBE-CFG-007', code: 'kbengine.configValue.typeMismatch',
     title: '配置值类型不符(引擎读取点/注释类型声明证据,坏值启动解析失败级)',
@@ -274,7 +274,7 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
     trigger: '实时(open/edit)', quickFix: false,
     status: 'implemented', source: 'src/backend/configValueValidation.ts'
   },
-  // ── def 按需分析(implemented,非实时)────────────────────────────
+  // -- def on-demand analysis (implemented, not real-time) ------------------------------------------
   {
     id: 'KBE-DEF-004', code: 'phantom-type',
     title: 'BOOL/BOOLEAN/TUPLE/MAP/FIXED_ARRAY 等未注册类型',
@@ -324,9 +324,9 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
     toggles: [], trigger: '按需分析', quickFix: false,
     status: 'implemented', source: 'src/backend/defAnalyzer.ts'
   },
-  // ── 仅提示(hint-only,无诊断)───────────────────────────────────
-  // 引擎实体 API(方法,如 teleport/addTimer)角色面表尚未建立 → 保持仅提示;
-  // 属性角色错用已实现(见 KBE-PY-008b)。
+  // -- Hint-only (hint-only, no diagnostics) --------------------------------------------------------
+  // The engine entity API (methods, e.g. teleport/addTimer) role-face table is not yet built -> stays hint-only;
+  // property role misuse is implemented (see KBE-PY-008b).
   {
     id: 'KBE-PY-008', code: null,
     title: '在错误角色访问引擎 API(仅 hover/补全元数据;属性面已实现 KBE-PY-008b)',
@@ -471,7 +471,7 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
     quickFix: '改存 entity.id', status: 'implemented',
     source: 'src/backend/entityReferenceTracking.ts（发布 src/entityReferenceWiring.ts 独立集合）'
   },
-  // ── KB-001 行为知识流水线(C-23,数据源=src/knowledge/trapsKnowledge.ts)
+  // -- The KB-001 behavior-knowledge pipeline (C-23, data source = src/knowledge/trapsKnowledge.ts)
   {
     id: 'KBE-PY-015', code: 'kbengine.fixedDictNestedMutation',
     title: 'FIXED_DICT 属性子键赋值不触发属性同步事件',
@@ -496,7 +496,7 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
     quickFix: false, status: 'implemented',
     source: 'src/backend/timerCleanupDiagnostics.ts(发布 src/trapDiagnosticsWiring.ts)'
   },
-  // ── 待实现(pending)────────────────────────────────────────────
+  // -- Pending (pending) ----------------------------------------------------------------------------
   {
     id: 'KBE-PY-009b', code: 'kbengine.rpcArgType',
     title: 'RPC 参数序列化类型与 .def 不一致(字面量实参对账,client/base/cell 分面)',
@@ -508,9 +508,9 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
 ];
 
 /**
- * 已启用规则:implemented 且(无独立开关或任一开关开启)。开关态由调用方
- * 注入(读 vscode 配置或测试替身);无 toggle 的 implemented 规则恒启用
- * (def 按需分析经命令触发,不随开关关闭)。
+ * The enabled rules: implemented AND (no independent toggle or any toggle on). The toggle state is
+ * injected by the caller (reading vscode config or a test double); implemented rules without toggles
+ * are always enabled (def on-demand analysis is command-triggered and does not follow toggles).
  */
 export function getEnabledLintRules(
   isToggleEnabled: (toggle: string) => boolean
@@ -523,9 +523,9 @@ export function getEnabledLintRules(
 }
 
 /**
- * 规则报告文本(输出通道/测试共用):按状态分组列出每条规则
- * code/严重度/角色/开关/触发/修复/源码,并标注启用态。已启用集合与
- * Problems 一致(一致性测试核验 code 均在真实 src 模块、toggle 均在 package.json)。
+ * The rule report text (shared by the output channel/tests): lists every rule grouped by status with
+ * code/severity/roles/toggles/triggers/fixes/source, marking the enabled state. The enabled set matches
+ * Problems (the consistency tests verify every code is in a real src module and every toggle in package.json).
  */
 export function renderLintRulesReport(
   isToggleEnabled: (toggle: string) => boolean

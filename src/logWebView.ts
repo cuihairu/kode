@@ -1,6 +1,6 @@
 /**
- * KBEngine 日志查看器 WebView
- * 提供可视化的日志查看界面
+ * KBEngine log viewer WebView
+ * Provides a visual log viewing interface
  */
 
 import * as vscode from 'vscode';
@@ -12,7 +12,7 @@ import { randomNonce, webviewScriptCsp } from './webviewSecurity';
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
 
-/** 组件过滤业务域分组(UI-02):真实组件域 → 过滤器 optgroup */
+/** Component filter business-domain grouping (UI-02): real component domains -> filter optgroups */
 const LOG_COMPONENT_GROUPS: Array<{ domain: 'core' | 'manager' | 'game'; components: string[] }> = [
   { domain: 'core', components: ['machine', 'logger', 'dbmgr'] },
   { domain: 'manager', components: ['baseappmgr', 'cellappmgr', 'loginapp'] },
@@ -20,7 +20,7 @@ const LOG_COMPONENT_GROUPS: Array<{ domain: 'core' | 'manager' | 'game'; compone
 ];
 
 /**
- * 日志过滤器配置
+ * Log filter configuration
  */
 export interface LogFilter {
   levels: LogLevel[];
@@ -30,7 +30,7 @@ export interface LogFilter {
 }
 
 /**
- * 日志查看器 WebView
+ * Log viewer WebView
  */
 export class LogViewerWebView {
   private panel: vscode.WebviewPanel | null = null;
@@ -38,9 +38,9 @@ export class LogViewerWebView {
   private logSubscription?: () => void;
   private logHub?: LogHub;
   private readonly displayedLimit = 5000;
-  // 发送积压上限(IDE-RES-006):webview 暂停消费时在途只留一批,待发槽
-  // 只留一批——新批顶替旧槽(顶替事件计数累计进 webviewDropped 随批可观测),
-  // 宿主不为暂停的页面无限堆 postMessage。
+  // Send backlog cap (IDE-RES-006): when the webview pauses consuming, only one batch stays in flight, and the
+  // pending slot keeps one batch — a new batch replaces the old slot (replacement events count into webviewDropped, observable per batch),
+  // the host never piles postMessage up infinitely for a paused page.
   private pendingWebviewBatch: { events: readonly LogEvent[]; dropped: number; capacity: number } | null = null;
   private webviewPosting = false;
   private webviewDropped = 0;
@@ -52,11 +52,11 @@ export class LogViewerWebView {
     useRegex: false
   };
   /**
-   * KR-AUD-44:collector 直连路径的攒批窗口。此前每条日志都整页重渲
-   * (getHtml 全量重建 + nonce CSP + 过滤重算),高频日志下是热路径;logHub
-   * 增量 appendLogs 路径早就存在却没接过来。现在按窗口攒批,窗口末一次性
-   * 追加(过滤在宿主侧先算,页面只 append),整页重渲只留给用户动作
-   * (开面板/改过滤/清空)。
+   * KR-AUD-44: the batching window on the collector direct path. Previously every log line re-rendered the whole
+   * page (getHtml full rebuild + nonce CSP + filter recompute) — a hot path under high-frequency logs; logHub's
+   * incremental appendLogs path existed long ago but was never wired in. Now batches accumulate by window and append
+   * once at window end (filtering computed host-side first, the page only appends); full-page re-render is reserved
+   * for user actions (opening the panel / changing filters / clearing).
    */
   private static readonly COLLECTOR_FLUSH_MS = 250;
   private pendingCollectorEntries: LogEntry[] = [];
@@ -68,7 +68,7 @@ export class LogViewerWebView {
     logHub?: LogHub
   ) {
     this.logHub = logHub;
-    // 监听日志事件
+    // Listen to log events
     collector.onLogEntry(entry => {
       this.currentLogs.push(entry);
       if (this.currentLogs.length > this.displayedLimit) {
@@ -80,7 +80,7 @@ export class LogViewerWebView {
     });
   }
 
-  /** collector 条目入窗口批:窗口内零重渲,首条起一个定时器(尾沿) */
+  /** collector entries enter the window batch: zero re-render within the window, the first entry starts one timer (trailing edge) */
   private enqueueCollectorEntry(entry: LogEntry): void {
     this.pendingCollectorEntries.push(entry);
     if (this.collectorFlushTimer !== null) {
@@ -92,7 +92,7 @@ export class LogViewerWebView {
     );
   }
 
-  /** 窗口到期:按当前过滤筛过的一批走增量 appendLogs(append-only) */
+  /** Window expiry: the batch filtered by the current filter goes through incremental appendLogs (append-only) */
   private flushCollectorEntries(): void {
     this.collectorFlushTimer = null;
     const pending = this.pendingCollectorEntries;
@@ -107,7 +107,7 @@ export class LogViewerWebView {
     this.enqueueWebviewBatch(matched.map(toLogEvent), 0, this.displayedLimit);
   }
 
-  /** 作废待发批(整页重渲已含窗口内条目,再追加即重复) */
+  /** Void the pending batch (the full-page re-render already includes the window's entries; appending again would duplicate) */
   private cancelCollectorFlush(): void {
     if (this.collectorFlushTimer !== null) {
       clearTimeout(this.collectorFlushTimer);
@@ -124,7 +124,7 @@ export class LogViewerWebView {
         this.currentLogs.splice(0, this.currentLogs.length - this.displayedLimit);
       }
       if (!this.panel) return;
-      // 增量追加同样过当前过滤(KR-AUD-44 口径统一):过滤激活时新条目不再照登
+      // Incremental appends pass the current filter too (KR-AUD-44 criteria unified): with a filter active, new entries no longer log verbatim
       const displayEvents = batch.events.filter(event => this.matchesFilter({
         level: event.level as unknown as LogLevel,
         component: event.component,
@@ -136,7 +136,7 @@ export class LogViewerWebView {
     });
   }
 
-  /** webview 发送面:在途挂起时新批顶替待发槽(有界),槽顶替计数可观测 */
+  /** webview send face: when a send is in flight, new batches replace the pending slot (bounded); slot replacement counts are observable */
   private enqueueWebviewBatch(events: readonly LogEvent[], dropped: number, capacity: number): void {
     if (this.webviewPosting) {
       if (this.pendingWebviewBatch) {
@@ -167,7 +167,7 @@ export class LogViewerWebView {
       capacity,
       displayLimit: this.displayedLimit,
       webviewDropped: this.webviewDropped,
-      // 宿主侧累计条目数(过滤前),页面用它刷新「总计」计数
+      // Host-side accumulated entry count (pre-filter); the page uses it to refresh the "total" counter
       total: this.currentLogs.length
     }).then(settled, settled);
   }
@@ -177,7 +177,7 @@ export class LogViewerWebView {
   }
 
   /**
-   * 显示日志查看器
+   * Shows the log viewer
    */
   show(component?: string, launchOrigin?: string): void {
     const refreshFilter = component !== undefined || this.launchOrigin !== undefined;
@@ -204,17 +204,17 @@ export class LogViewerWebView {
       }
     );
 
-    // 首开时保留 hub 订阅已积累的历史，并合并 collector 缓存。
+    // On first open keep the history the hub subscription already accumulated, and merge the collector cache.
     const collectorLogs = this.collector.getLogEntries();
     this.currentLogs.push(...collectorLogs);
     if (this.currentLogs.length > this.displayedLimit) {
       this.currentLogs.splice(0, this.currentLogs.length - this.displayedLimit);
     }
 
-    // 更新 WebView
+    // Update the WebView
     this.updateWebView();
 
-    // 处理消息
+    // Handle messages
     this.panel.webview.onDidReceiveMessage(
       message => {
         this.handleMessage(message);
@@ -223,7 +223,7 @@ export class LogViewerWebView {
       this.context.subscriptions
     );
 
-    // 关闭时清理
+    // Clean up on close
     this.panel.onDidDispose(
       () => {
         this.panel = null;
@@ -234,14 +234,14 @@ export class LogViewerWebView {
   }
 
   /**
-   * 更新 WebView 内容
+   * Updates the WebView content
    */
   private updateWebView(): void {
     if (!this.panel) {
       return;
     }
 
-    // 整页重渲包含窗口内全部条目:作废待发批,避免随后又追加一遍(KR-AUD-44)
+    // The full-page re-render includes all entries in the window: void the pending batch to avoid appending it again right after (KR-AUD-44)
     this.cancelCollectorFlush();
     const filteredLogs = this.applyFilter(this.currentLogs.map(toLegacyEntry));
     const html = this.getHtml(filteredLogs);
@@ -249,22 +249,23 @@ export class LogViewerWebView {
   }
 
   /**
-   * 单条是否命中当前过滤(KR-AUD-44:整页渲染与两条增量追加路径共用同一
-   * 口径——此前只有整页渲染过滤,增量批追加无视过滤,过滤激活时新条目照登)。
+   * Whether one entry matches the current filter (KR-AUD-44: full-page rendering and the two incremental append paths
+   * share the same criteria — previously only full-page rendering filtered, incremental batch appends ignored the filter,
+   * and with a filter active new entries still logged verbatim).
    */
   private matchesFilter(log: { level: LogLevel; component: string; message: string; origin?: string }): boolean {
     if (this.launchOrigin && log.origin !== this.launchOrigin) return false;
-    // 按级别过滤
+    // Filter by level
     if (this.filter.levels.length > 0 && !this.filter.levels.includes(log.level)) {
       return false;
     }
 
-    // 按组件过滤
+    // Filter by component
     if (this.filter.components.length > 0 && !this.filter.components.includes(log.component)) {
       return false;
     }
 
-    // 按关键词过滤
+    // Filter by keyword
     if (this.filter.keyword) {
       if (this.filter.useRegex) {
         try {
@@ -273,7 +274,7 @@ export class LogViewerWebView {
             return false;
           }
         } catch {
-          // 正则表达式错误，不过滤
+          // Regex error, no filtering
         }
       } else if (!log.message.toLowerCase().includes(this.filter.keyword.toLowerCase())) {
         return false;
@@ -284,10 +285,10 @@ export class LogViewerWebView {
   }
 
   /**
-   * 应用过滤器
+   * Applies the filter
    */
   private applyFilter(logs: LogEntry[]): LogEntry[] {
-    // 空过滤:原样返回(调用方依赖同一引用,不复制)
+    // Empty filter: return as-is (the caller depends on the same reference, no copy)
     if (
       this.filter.levels.length === 0 &&
       this.filter.components.length === 0 &&
@@ -299,7 +300,7 @@ export class LogViewerWebView {
   }
 
   /**
-   * 处理来自 WebView 的消息
+   * Handles messages from the WebView
    */
   private handleMessage(message: any): void {
     switch (message.command) {
@@ -362,7 +363,7 @@ export class LogViewerWebView {
   }
 
   /**
-   * 清空日志
+   * Clears the logs
    */
   clearLogs(): void {
     this.currentLogs = [];
@@ -371,7 +372,7 @@ export class LogViewerWebView {
   }
 
   /**
-   * 导出日志
+   * Exports the logs
    */
   exportLogs(): void {
     const filteredLogs = this.applyFilter(this.currentLogs.map(toLegacyEntry));
@@ -402,7 +403,7 @@ export class LogViewerWebView {
   }
 
   /**
-   * 生成 HTML
+   * Generates the HTML
    */
   private getHtml(logs: LogEntry[]): string {
     const firstError = this.launchOrigin ? logs.findIndex(log => log.level >= LogLevel.ERROR) : -1;
@@ -683,14 +684,14 @@ export class LogViewerWebView {
   }
 
   /**
-   * 格式化日志条目为 HTML
+   * Formats a log entry as HTML
    */
   private formatLogEntry(log: LogEntry, focus = false): string {
     const levelClass = `level-${LogLevel[log.level].toLowerCase()}`;
     const levelIcon = LogParser.getLevelIcon(log.level);
     const timestamp = log.timestamp.toLocaleTimeString('zh-CN');
 
-    // 组件名称颜色
+    // Component name colors
     const componentColors: { [key: string]: string } = {
       'machine': '#9C27B0',
       'logger': '#4CAF50',
@@ -714,7 +715,7 @@ export class LogViewerWebView {
   }
 
   /**
-   * 转义 HTML 特殊字符
+   * Escapes HTML special characters
    */
   private escapeHtml(text: string): string {
     const map: { [key: string]: string } = {
@@ -728,7 +729,7 @@ export class LogViewerWebView {
   }
 
   /**
-   * 清理资源
+   * Cleans up resources
    */
   dispose(): void {
     this.logSubscription?.();
@@ -742,7 +743,7 @@ export class LogViewerWebView {
   }
 }
 
-/** collector 条目 → webview 增量批事件(KR-AUD-44:两条路径共用 appendLogs) */
+/** collector entries -> webview incremental batch event (KR-AUD-44: both paths share appendLogs) */
 function toLogEvent(entry: LogEntry): LogEvent {
   return {
     id: String(entry.id),

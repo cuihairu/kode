@@ -1,20 +1,22 @@
 /**
- * KSEM-DATA-06(SEM-047)空间数据读写关联 — 纯核(零 vscode 依赖)。
+ * KSEM-DATA-06 (SEM-047) space data read/write association — pure core (zero vscode dependency).
  *
- * 引擎真源(kbengine fork,kbe/src/server/cellapp/spacememory.cpp):
+ * Engine source of truth (the kbengine fork, kbe/src/server/cellapp/spacememory.cpp):
  *  - `KBEngine.setSpaceData(spaceID, key, value)` / `getSpaceData(spaceID, key)`
- *    / `delSpaceData(spaceID, key)` 仅 cellapp 注册(cellapp.cpp:183-185),
- *    逐空间存储,spaceID 运行期不存在即 AssertionError;
- *  - key/value 只收字符串(PyArg "Iss"/"Is"),空 key 拒;
- *  - `_mapping` 保护:set 与 del 大小写不敏感拒(:740-742/:862-864),
- *    get 放行(即几何映射路径,引擎自写 :543-554)——保护键写入诊断的事实
- *    依据,非发明契约。
+ *    / `delSpaceData(spaceID, key)` are registered only on cellapp (cellapp.cpp:183-185),
+ *    stored per space; a spaceID that does not exist at runtime raises AssertionError;
+ *  - key/value only take strings (PyArg "Iss"/"Is"); an empty key is rejected;
+ *  - `_mapping` protection: set and del reject case-insensitively (:740-742/:862-864),
+ *    get passes (the geometry mapping path, written by the engine itself :543-554) — the
+ *    factual basis for protected-key write diagnostics, not an invented contract.
  *
- * 面边界(诚实):key 只收字符串字面量内部原文(不解转义——"a\nb" 与
- * "a\\nb" 视为不同键,罕见形态如实不归一);spaceID 只收 int 字面量或本
- * 文件模块级 int 常量绑定(冲突→动态);调用必须同行闭合且元数精确
- * (set=3/get=2/del=2,引擎 argssize 断言同口径);跨行调用不入索引。
- * 动态 spaceID 的调用一律不入族(动态空间不合并为同一确定对象)。
+ * Face boundaries (honest): keys only take the verbatim inner text of string literals
+ * (escapes not resolved — "a\nb" and "a\\nb" are different keys, a rare shape honestly
+ * kept un-normalized); spaceID only takes an int literal or a module-level int constant
+ * binding in this file (conflicts -> dynamic); a call must close on the same line with
+ * the exact arity (set=3/get=2/del=2, the engine's argssize assertion criteria); multi-line
+ * calls are not indexed. Calls with a dynamic spaceID never join a family (dynamic spaces
+ * are not merged into one determined object).
  */
 import { buildPythonCodeMask, type KbeDataDictName } from './globalDataIndexCore';
 
@@ -26,7 +28,7 @@ export const SPACE_DATA_FNS: readonly KbeSpaceDataFn[] = [
   'delSpaceData'
 ];
 
-/** 引擎元数断言口径(spacememory.cpp:703/760/816 argssize 检查) */
+/** The engine's arity assertion criteria (spacememory.cpp:703/760/816 argssize checks) */
 const SPACE_DATA_ARITY: Record<KbeSpaceDataFn, number> = {
   setSpaceData: 3,
   getSpaceData: 2,
@@ -36,32 +38,32 @@ const SPACE_DATA_ARITY: Record<KbeSpaceDataFn, number> = {
 export interface KbeSpaceDataCall {
   fn: KbeSpaceDataFn;
   line: number;
-  /** key 实参签名(引号内原文;非字面量键→null 不入索引) */
+  /** The key argument signature (verbatim text inside quotes; a non-literal key -> null, not indexed) */
   keySignature: string | null;
-  /** key 内容区间(行内 0 基列,不含引号) */
+  /** The key content range (0-based columns on the line, quotes excluded) */
   keyStart: number;
   keyEnd: number;
-  /** spaceID 签名(int 字面量/int 常量绑定值);动态→null,不入族 */
+  /** The spaceID signature (an int literal/an int constant binding value); dynamic -> null, not in a family */
   spaceIdSignature: string | null;
-  /** alias 起始列(词法掩码面) */
+  /** The alias start column (lexical mask face) */
   callStart: number;
 }
 
 export interface SpaceDataProtectedKeyFinding {
   fn: 'setSpaceData' | 'delSpaceData';
   line: number;
-  /** 引号内原文(保留原大小写,报文引用用) */
+  /** Verbatim text inside quotes (original case preserved, for report citations) */
   keyText: string;
   keyStart: number;
   keyEnd: number;
 }
 
-/** 行内字符是否 Python 引号串定界符 */
+/** Whether the line character is a Python quoted-string delimiter */
 function isQuote(ch: string): boolean {
   return ch === '"' || ch === "'";
 }
 
-/** 从 from 起跳过空白,返回首个非空白下标 */
+/** Skip whitespace starting at `from`; return the first non-whitespace index */
 function skipWhitespace(lineText: string, from: number): number {
   let index = from;
   while (index < lineText.length && (lineText[index] === ' ' || lineText[index] === '\t')) {
@@ -70,7 +72,7 @@ function skipWhitespace(lineText: string, from: number): number {
   return index;
 }
 
-/** 掩码区间是否全为代码(与 data dict 扫描同判据) */
+/** Whether the masked range is all code (the same criterion as the data dict scan) */
 function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   for (let index = start; index < start + length; index += 1) {
     if (mask[index] !== 0) {
@@ -87,8 +89,9 @@ interface ArgSpan {
 }
 
 /**
- * 括号内顶层实参切分(深度+引号感知;`{...}`/`f(x)` 内逗号不劈)。
- * openParen 指向 `(`;返回 null=同行未闭合(跨行调用不判,边界如实)。
+ * Top-level argument splitting inside parentheses (depth+quote aware; commas inside `{...}`/`f(x)`
+ * do not split). openParen points at `(`; a null return = unclosed on this line (multi-line
+ * calls are not judged, the boundary stays honest).
  */
 function splitCallArgs(
   lineText: string,
@@ -124,10 +127,10 @@ function splitCallArgs(
       continue;
     }
     if (ch === '#') {
-      return null; // 行内注释(含括号内):参数扫描不可靠,不判
+      return null; // An in-line comment (even inside parentheses): argument scanning is unreliable, do not judge
     }
   }
-  return null; // 未闭合
+  return null; // Unclosed
 }
 
 function sliceArgs(lineText: string, from: number, to: number): ArgSpan[] {
@@ -181,8 +184,9 @@ function trimSpan(lineText: string, span: ArgSpan): ArgSpan {
 }
 
 /**
- * 引号字符串字面量内部原文(单双引号;含引号定界检测,不含转义解义)。
- * 返回 null=非(简单)字面量;inner 起止为内容列(不含引号)。
+ * The verbatim inner text of a quoted string literal (single/double quotes; includes quote-delimiter
+ * detection, no escape decoding). A null return = not a (simple) literal; inner's start/end are
+ * content columns (quotes excluded).
  */
 function matchQuotedLiteral(
   span: ArgSpan
@@ -192,11 +196,11 @@ function matchQuotedLiteral(
     return null;
   }
   const quote = raw[0];
-  // 首尾须为同引号——前缀限定形态(r"…"/f'…')首字符非引号,已在此拒绝
+  // First and last must be the same quote — prefix-qualified forms (r"..."/f'...') start with a non-quote character, already rejected here
   if (!isQuote(quote) || raw[raw.length - 1] !== quote) {
     return null;
   }
-  // 内嵌同引号未转义闭合('a' + 'b' 被当整体裁进来)=非简单字面量
+  // An unescaped same-quote inside closes the string ('a' + 'b' would be sliced in as a whole) = not a simple literal
   const inner = raw.slice(1, -1);
   if (inner.includes(quote) && !new RegExp(`\\\\${quote}`).test(inner)) {
     return null;
@@ -208,9 +212,10 @@ const INT_LITERAL_PATTERN = /^-?\d+$/;
 const IDENTIFIER_PATTERN = /^([A-Za-z_]\w*)$/;
 
 /**
- * 模块级 int 常量绑定(spaceData 专用;data dict 的字符串绑定不混用):
- * 顶格 `NAME = <int 字面量>` 注解形态同收;同名全等→值,冲突→null
- * (动态),非 int RHS/缩进赋值→不入表。
+ * Module-level int constant bindings (spaceData-specific; not mixed with the data dict's string
+ * bindings): a flush-left `NAME = <int literal>` annotated form is also collected; same name with
+ * identical values -> the value, conflicts -> null (dynamic); a non-int RHS/indented assignment
+ * -> not in the table.
  */
 export function extractModuleIntConstantBindings(text: string): Map<string, number | null> {
   const values = new Map<string, number[]>();
@@ -234,7 +239,7 @@ export function extractModuleIntConstantBindings(text: string): Map<string, numb
   return resolved;
 }
 
-/** spaceID 实参签名:int 字面量原样;裸标识符按 int 绑定解析;其余→null(动态) */
+/** The spaceID argument signature: int literals verbatim; bare identifiers resolve via the int bindings; anything else -> null (dynamic) */
 function resolveSpaceIdSignature(
   lineText: string,
   span: ArgSpan,
@@ -252,10 +257,11 @@ function resolveSpaceIdSignature(
 }
 
 /**
- * 逐行扫描 spaceData 调用(词法掩码剔注释/字符串伪调用;别名同 data dict
- * 守卫——`x.KBEngine.` 属性链不收)。元数精确才收(引擎 argssize 断言同
- * 口径);key 非字面量→记录但 keySignature null(不入族);spaceID 动态→
- * spaceIdSignature null(不入族)。
+ * Line-by-line scan of spaceData calls (the lexical mask removes comment/string pseudo-calls; aliases
+ * use the same guard as the data dict — `x.KBEngine.` attribute chains are not collected). Only the
+ * exact arity is collected (the engine's argssize assertion criteria); a non-literal key -> recorded
+ * but keySignature null (not in a family); a dynamic spaceID -> spaceIdSignature null (not in a
+ * family).
  */
 export function findKbeSpaceDataCalls(
   text: string,
@@ -286,16 +292,16 @@ export function findKbeSpaceDataCalls(
         continue;
       }
       if (match.index > 0 && lineText[match.index - 1] === '.') {
-        continue; // x.KBEngine.setSpaceData 属性链非模块访问
+        continue; // An x.KBEngine.setSpaceData attribute chain is not a module access
       }
       if (!spanIsCode(mask, lineStarts[line] + match.index, full.length)) {
-        continue; // 注释/字符串里的伪调用
+        continue; // Pseudo-calls inside comments/strings
       }
       const fn = fnName as KbeSpaceDataFn;
       const openParen = match.index + full.length - 1;
       const args = splitCallArgs(lineText, openParen);
       if (args === null || args.length !== SPACE_DATA_ARITY[fn]) {
-        continue; // 跨行/元数不符:不入索引(诚实边界)
+        continue; // Multi-line/arity mismatch: not indexed (honest boundary)
       }
       const spaceIdSpan = trimSpan(lineText, args[0]);
       const keySpan = trimSpan(lineText, args[1]);
@@ -315,10 +321,11 @@ export function findKbeSpaceDataCalls(
 }
 
 /**
- * 保护键写入发现(KSEM-DATA-06 诊断事实源):set/del 的 key 实参为
- * `_mapping`(大小写不敏感,kbe_stricmp 同口径)→ 引擎 AssertionError。
- * get 放行(引擎允许读 _mapping);动态 spaceID 的 set/del 同样在
- * spaceID 存在时被拒——键保护与空间可解性正交,一律报。
+ * Protected-key write discovery (the KSEM-DATA-06 diagnostic fact source): a set/del whose key
+ * argument is `_mapping` (case-insensitive, the kbe_stricmp criteria) -> the engine's
+ * AssertionError. get passes (the engine allows reading _mapping); a set/del on a dynamic
+ * spaceID is likewise rejected once the spaceID exists — key protection and space resolvability
+ * are orthogonal, always report.
  */
 export function findSpaceDataProtectedKeyFindings(
   text: string,
@@ -343,22 +350,23 @@ export function findSpaceDataProtectedKeyFindings(
   return findings;
 }
 
-/** 键位补全上下文(spaceData 键位):`alias.fn(<可解 sid>, "片段` 等 */
+/** Key completion context (spaceData keys): `alias.fn(<resolvable sid>, "fragment` and the like */
 export interface SpaceDataKeyCompletionContext {
   fn: KbeSpaceDataFn;
-  /** 已解析 spaceID 签名;动态→null(不给补全,动态空间不造键) */
+  /** The resolved spaceID signature; dynamic -> null (no completion offered, dynamic spaces mint no keys) */
   spaceIdSignature: string | null;
-  /** 引号内已输入片段 */
+  /** The typed fragment inside the quotes */
   partial: string;
-  /** 片段首列(替换范围起,不含引号;未开引号=光标位) */
+  /** The fragment's first column (replace-range start, quotes excluded; no open quote = the cursor position) */
   replaceStart: number;
 }
 
 /**
- * 键位上下文识别:光标在 `alias.setSpaceData(<sid>, "` / `getSpaceData(`
- * / `delSpaceData(` 的第二实参(引号内片段/刚过首逗号)。sid 必须可解
- * (int 字面量/int 常量绑定);动态 sid → 上下文仍返回但签名 null,调用方
- * 不给项(与「动态不合并」一致)。第一实参未闭合/调用名不符→null。
+ * Key context detection: the cursor sits in the second argument (a fragment inside quotes/just past
+ * the first comma) of `alias.setSpaceData(<sid>, "` / `getSpaceData(` / `delSpaceData(`. The sid must
+ * resolve (an int literal/an int constant binding); a dynamic sid -> the context is still returned but
+ * the signature is null and the caller offers no items (consistent with "dynamic never merges"). First
+ * argument unclosed/call name mismatch -> null.
  */
 export function spaceDataKeyCompletionContext(
   lineText: string,
@@ -388,7 +396,7 @@ export function spaceDataKeyCompletionContext(
   if (!hit) {
     return null;
   }
-  // 第一实参:openParen 后到光标前的顶层首逗号
+  // The first argument: the top-level first comma between openParen and the cursor
   let depth = 0;
   let inString: string | null = null;
   let firstComma = -1;
@@ -413,7 +421,7 @@ export function spaceDataKeyCompletionContext(
       continue;
     }
     if (ch === ')' || ch === ']' || ch === '}') {
-      return null; // 调用已闭合,不在键位
+      return null; // The call is already closed, not at the key position
     }
     if (depth === 0 && ch === ',') {
       firstComma = index;
@@ -421,7 +429,7 @@ export function spaceDataKeyCompletionContext(
     }
   }
   if (firstComma < 0) {
-    return null; // 首实参未完(spaceID 位,不是键位)
+    return null; // The first argument is unfinished (the spaceID slot, not the key slot)
   }
   const spaceIdSpan = trimSpan(lineText, {
     raw: before.slice(hit.openParen + 1, firstComma),
@@ -429,21 +437,21 @@ export function spaceDataKeyCompletionContext(
     end: firstComma
   });
   const spaceIdSignature = resolveSpaceIdSignature(lineText, spaceIdSpan, intBindings);
-  // 光标后(firstComma 之后)到行尾:找第二实参的引号片段
+  // After the cursor (past firstComma) to the line end: find the second argument's quoted fragment
   const afterComma = skipWhitespace(lineText, firstComma + 1);
-  // 未开引号(光标刚过逗号):空片段,插入位=光标
+  // No open quote (the cursor just past the comma): an empty fragment, the insert position = the cursor
   const rest = lineText.slice(afterComma, character);
   const trimmedRest = rest.trim();
   if (trimmedRest.length === 0 || !isQuote(trimmedRest[0])) {
     return { fn: hit.fn, spaceIdSignature, partial: '', replaceStart: character };
   }
-  // 开了引号:片段=引号后到光标(不得含未转义同引号——闭合后不在键位)
+  // Quote opened: fragment = from after the quote to the cursor (must contain no unescaped same quote — closed means not at the key position)
   const quote = trimmedRest[0];
   const quotePos = afterComma + (rest.length - rest.trimStart().length);
   const partialStart = quotePos + 1;
   const partial = lineText.slice(partialStart, character);
   if (partial.includes(quote)) {
-    return null; // 键串已闭合
+    return null; // The key string is closed
   }
   return {
     fn: hit.fn,
@@ -453,15 +461,16 @@ export function spaceDataKeyCompletionContext(
   };
 }
 
-/** 倒排键(spaceID+key 全等归族;键区分大小写——引擎按精确串存取) */
+/** The inverted index (spaceID+key exact match groups a family; keys are case-sensitive — the engine stores/reads by exact string) */
 export function spaceDataFamilyKey(spaceIdSignature: string, keySignature: string): string {
   return `${spaceIdSignature}\u001f${keySignature}`;
 }
 
 /**
- * 光标键位探测(definition/references 面):落点在同行 spaceData 调用的
- * key 字面量内(含两枚引号列)。命中返回该调用(spaceIdSignature/keySignature
- * 可为 null——动态/非字面量调用不建族,调用方裁定);无命中 null。
+ * Cursor key-position probing (the definition/references face): the landing point is inside the key
+ * literal of a spaceData call on the same line (both quote columns included). A hit returns that
+ * call (spaceIdSignature/keySignature may be null — dynamic/non-literal calls found no family, the
+ * caller adjudicates); no hit -> null.
  */
 export function findKbeSpaceDataCallAtPosition(
   text: string,
@@ -482,7 +491,7 @@ export function findKbeSpaceDataCallAtPosition(
     if (call.line !== line) {
       continue;
     }
-    // keyStart-1 = 开引号列,keyEnd = 内容末列 +1 = 闭引号列
+    // keyStart-1 = the opening quote column, keyEnd = the content's last column + 1 = the closing quote column
     if (character >= call.keyStart - 1 && character <= call.keyEnd + 1) {
       return call;
     }
@@ -490,5 +499,5 @@ export function findKbeSpaceDataCallAtPosition(
   return null;
 }
 
-/** 类型再输出:调用方(索引/诊断装配)引用 dict 名面时不重复定义 */
+/** Type re-export: callers (index/diagnostics assembly) need not redefine when citing the dict name face */
 export type { KbeDataDictName };
