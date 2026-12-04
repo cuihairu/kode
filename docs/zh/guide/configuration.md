@@ -328,6 +328,8 @@ guiconsole 协议链（machined UDP 发现 + 直连各组件 TCP）：日志 tai
 | `kbengine.infer.sourceWrite` | string | `managed` | 旧版兼容设置。当前流程只读源码，仅在托管目录写入 .pyi。 |
 | `kbengine.infer.exclusionsSync` | boolean | `true` | 自动把 `.kbengine` 从 `search.exclude` / `files.watcherExclude` 排除;git 仓根 `.gitignore` 已存在时走**建议**:弹询问、用户点击「加入」才追加——绝不擅自编辑、绝不创建(SVN/无 VCS 不写任何 git 专属物)。写一次记忆:接受**或拒答**都每 仓根×托管目录名 记一次「已定局」——之后再缺失=用户已表态(如想提交 `.kbengine`),不再重复弹、永不补写;`kbengine.managedDir.syncExclusions` 命令是显式绕过入口,`KBE-CFG-004` 诊断继续提示未忽略 `debug.json` 含密码的误提交风险 |
 
+pyrefly 二进制本体要求 python >= 3.8(PyPI 元数据 `requires-python >= 3.8`)。`Python37\Scripts`(或更老)目录里的 `pyrefly.exe` 不可能是那个解释器的 pip 装的——是拷贝或强装进去的,这种二进制可能 `--version` 正常、每批退出码全 0 却一个桩都不生成。请用 python >= 3.8 的解释器安装 pyrefly;发现的二进制位于更老的安装目录下时,`kbengine.infer.run` 会在通道里打告警。`--python-version 3.7` 作为桩**目标**仍然有效:pyrefly 1.4.0 接受该值并产出真实的 3.7 形态桩(真实语料实测——数量与默认目标一致,少数文件语法/质量有形变,无一退化为空)。自查产出:PowerShell `(Get-ChildItem .kbengine\stubs\generated -Recurse -Filter *.pyi | Measure-Object).Count`——「跑完全 0 退出码」但计数为 0,问题在二进制不在管线。
+
 ### 实体脚本增强(2026-10-21)
 
 | 配置项 | 类型 | 默认值 | 说明 |

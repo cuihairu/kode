@@ -511,6 +511,41 @@ describe('runInfer(推断执行器)', () => {
     expect(result.status).toBe('ran');
     expect(result.exitCodes).toEqual([1, 1]);
   });
+
+  it('pyrefly under a python < 3.8 install dir warns in the channel; a normal path stays quiet (PYREFLY-WIN37)', async () => {
+    // The reported real-machine shape: six stubgen batches all exited 0 yet no
+    // .pyi appeared, and the binary lived at ...\Python\Python37\Scripts\.
+    // pyrefly requires-python >= 3.8, so pip cannot have put it there — the
+    // pipeline names the provenance instead of trusting the exit code.
+    const { root, files } = makeTmpWorkspace();
+    stubWorkspace.workspaceFolders = [{ uri: Uri.file(root), name: 'ws', index: 0 }];
+    const win37 = 'C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python37\\Scripts\\pyrefly.exe';
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': win37 });
+    resetInferLogForTests();
+    windowState.reset();
+    const suspicious = makeDeps({
+      files,
+      exists: candidate => candidate === win37,
+      spawn: withVersionProbe(async () => ({ code: 0, stdout: '', stderr: '' }))
+    });
+    const result = await runInfer(makeContext(), suspicious, { silent: true });
+    expect(result.status).toBe('ran');
+    const channel = windowState.channels.find(entry => entry.name === 'KBEngine Infer');
+    const text = channel?.lines.join('') ?? '';
+    expect(text).toContain('python 3.7');
+    expect(text).toContain('requires python >= 3.8');
+    // A binary outside any pythonXY directory must not carry the warning.
+    resetInferLogForTests();
+    windowState.reset();
+    configurationOverrides.set('kbengine', { 'infer.enabled': true, 'infer.pyreflyPath': '/opt/pyrefly' });
+    const normal = makeDeps({
+      files,
+      spawn: withVersionProbe(async () => ({ code: 0, stdout: '', stderr: '' }))
+    });
+    await runInfer(makeContext(), normal, { silent: true });
+    const quiet = windowState.channels.find(entry => entry.name === 'KBEngine Infer');
+    expect(quiet?.lines.join('') ?? '').not.toContain('requires python >= 3.8');
+  });
 });
 
 describe('activateInferPipeline(激活接线)', () => {

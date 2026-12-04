@@ -9,9 +9,11 @@ import {
   autoInstallPyrefly,
   currentPlatformAssetKey,
   discoverPyrefly,
+  isPyreflyPathOnUnsupportedPython,
   isPyreflyVersionSufficient,
   parsePyreflyVersion,
-  pyreflyManualDownloadUrls
+  pyreflyManualDownloadUrls,
+  pythonVersionFromBinaryPath
 } from '../src/backend/pyreflyInfer';
 
 describe('pyreflyInfer', () => {
@@ -163,6 +165,34 @@ describe('pyreflyInfer', () => {
         ['pip', 'install', 'pyrefly'],
         ['python', '-m', 'pip', 'install', 'pyrefly']
       ]);
+    });
+  });
+
+  describe('interpreter provenance (PYREFLY-WIN37)', () => {
+    it('reads a pythonXY version directory out of the binary path', () => {
+      // The reported real-machine shape: pyrefly.exe inside a Python 3.7 install.
+      expect(pythonVersionFromBinaryPath('C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python37\\Scripts\\pyrefly.exe'))
+        .toEqual({ major: 3, minor: 7 });
+      expect(pythonVersionFromBinaryPath('c:/python37/scripts/pyrefly.exe')).toEqual({ major: 3, minor: 7 });
+      expect(pythonVersionFromBinaryPath('/opt/Python312/bin/pyrefly')).toEqual({ major: 3, minor: 12 });
+      expect(pythonVersionFromBinaryPath('D:\\py\\Python39\\Scripts\\pyrefly.exe')).toEqual({ major: 3, minor: 9 });
+      // pythonXY must be its own path segment: these shapes never match.
+      expect(pythonVersionFromBinaryPath('/usr/local/bin/pyrefly')).toBeNull();
+      expect(pythonVersionFromBinaryPath('C:\\tools\\pyrefly.exe')).toBeNull();
+      // Bare `python3`, dot-forms (python3.14 site-packages) and pypy do not match.
+      expect(pythonVersionFromBinaryPath('C:\\venv\\python3\\Scripts\\pyrefly.exe')).toBeNull();
+      expect(pythonVersionFromBinaryPath('/home/u/venv/lib/python3.14/site-packages/pyrefly')).toBeNull();
+      expect(pythonVersionFromBinaryPath('C:\\pypy37\\Scripts\\pyrefly.exe')).toBeNull();
+    });
+
+    it('flags only installs older than the pyrefly floor (>= 3.8)', () => {
+      expect(isPyreflyPathOnUnsupportedPython('C:\\Python\\Python37\\Scripts\\pyrefly.exe')).toBe(true);
+      expect(isPyreflyPathOnUnsupportedPython('C:\\Python\\Python36\\Scripts\\pyrefly.exe')).toBe(true);
+      expect(isPyreflyPathOnUnsupportedPython('C:\\Python\\Python27\\Scripts\\pyrefly.exe')).toBe(true);
+      // 3.8 is the floor itself; 3.12 and undetectable paths stay quiet.
+      expect(isPyreflyPathOnUnsupportedPython('C:\\Python\\Python38\\Scripts\\pyrefly.exe')).toBe(false);
+      expect(isPyreflyPathOnUnsupportedPython('C:\\Python\\Python312\\Scripts\\pyrefly.exe')).toBe(false);
+      expect(isPyreflyPathOnUnsupportedPython('/opt/pyrefly')).toBe(false);
     });
   });
 

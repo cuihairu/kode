@@ -23,8 +23,10 @@ import {
   autoInstallPyrefly,
   currentPlatformAssetKey,
   discoverPyrefly,
+  isPyreflyPathOnUnsupportedPython,
   isPyreflyVersionSufficient,
   parsePyreflyVersion,
+  pythonVersionFromBinaryPath,
   pyreflyManualDownloadUrls
 } from './backend/pyreflyInfer';
 import { kbeStubDir, readManagedDirSetting, readStubDirSetting, resolveManagedDirName, resolveStubDir } from './pythonStubExport';
@@ -482,6 +484,16 @@ export async function runInfer(
     }
   }
   logInferLine(l10nText('pyrefly binary: {path}', { path: pyreflyPath }));
+  // PYREFLY-WIN37: a binary under a python < 3.8 install dir cannot have been
+  // put there by pip (pyrefly requires-python >= 3.8); such a binary can exit
+  // 0 while writing nothing, which reads as "six batches all green, no stubs".
+  if (isPyreflyPathOnUnsupportedPython(pyreflyPath)) {
+    const detected = pythonVersionFromBinaryPath(pyreflyPath)!;
+    logInferLine(l10nText(
+      'pyrefly binary sits under a python {major}.{minor} install; pyrefly requires python >= 3.8, so this binary was copied or force-installed and can exit 0 while writing no stubs; install pyrefly with python >= 3.8 and rerun',
+      { major: detected.major, minor: detected.minor }
+    ));
+  }
   // Version gate: probed on every run (every manual Run Infer re-checks — no
   // persistent suppression); unparsable output is treated as unknown and takes
   // the same hint path. Old builds (e.g. 0.14.0) lack the stubgen subcommand

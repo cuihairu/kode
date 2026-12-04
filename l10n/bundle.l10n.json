@@ -899,6 +899,7 @@
   "pyrefly binary not found: run pipx install pyrefly or set kbengine.infer.pyreflyPath": "pyrefly binary not found: run pipx install pyrefly or set kbengine.infer.pyreflyPath",
   "pyrefly binary not found; attempting auto-install: pip install pyrefly": "pyrefly binary not found; attempting auto-install: pip install pyrefly",
   "pyrefly binary: {path}": "pyrefly binary: {path}",
+  "pyrefly binary sits under a python {major}.{minor} install; pyrefly requires python >= 3.8, so this binary was copied or force-installed and can exit 0 while writing no stubs; install pyrefly with python >= 3.8 and rerun": "pyrefly binary sits under a python {major}.{minor} install; pyrefly requires python >= 3.8, so this binary was copied or force-installed and can exit 0 while writing no stubs; install pyrefly with python >= 3.8 and rerun",
   "pyrefly infer disabled (kbengine.infer.enabled=false)": "pyrefly infer disabled (kbengine.infer.enabled=false)",
   "pyrefly is not available: run pip install pyrefly or set kbengine.infer.pyreflyPath": "pyrefly is not available: run pip install pyrefly or set kbengine.infer.pyreflyPath",
   "pyrefly output: {tail}": "pyrefly output: {tail}",

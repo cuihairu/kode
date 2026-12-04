@@ -1949,6 +1949,8 @@ The flow graph panel supports:
   - disabled (`kbengine.infer.enabled=false`): an honest notice says so and nothing runs
   - pyrefly binary not found (no setting, not on PATH, not in the pipx default location): an honest notice tells the user to `pipx install pyrefly` or set `kbengine.infer.pyreflyPath` — the feature degrades, no error is thrown
   - a non-zero exit from any scripts root is reported verbatim with the exit codes; success names the scripts-root count
+  - a discovered binary sitting under a python < 3.8 install directory (for example `...\Python37\Scripts\pyrefly.exe`) gets an explicit channel warning before any batch runs: pyrefly's PyPI metadata requires python >= 3.8, so pip never installed it under that interpreter — a binary found there was copied or force-installed, and it can answer `--version` and exit 0 from every batch while writing nothing, which reads as "all batches green, no stubs"
+  - verify real output yourself: PowerShell `(Get-ChildItem .kbengine\stubs\generated -Recurse -Filter *.pyi | Measure-Object).Count` prints the generated stub count; `0` after a run that reported all exit codes 0 means the binary is broken — install pyrefly with a python >= 3.8 interpreter and rerun
   - every write path passes the write-scope gate first — default `managed` scope only allows `.kbengine/**`, user source needs the explicit `kbengine.infer.sourceWrite=user` opt-in
 - Boundary: generated stubs only; the former `.kbengine/inferred` mirror lane is removed per the user red line (runtime never builds a mirror tree, asserted by regression tests)
 

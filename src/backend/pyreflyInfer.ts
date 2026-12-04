@@ -176,6 +176,51 @@ export function isPyreflyVersionSufficient(version: string | null, min: string =
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Interpreter-provenance warning (PYREFLY-WIN37, user report 2026-12-04): the
+// stubgen pipeline ran six batches, every batch exited 0, and no .pyi file
+// appeared — the binary lived at ...\Python\Python37\Scripts\pyrefly.exe.
+// pyrefly requires python >= 3.8 on PyPI, so pip cannot have installed it
+// under that interpreter; a copied or force-installed binary that still
+// answers --version can exit 0 while writing nothing. Discovery inspects the
+// binary path for an embedded pythonXY directory so the pipeline can warn
+// instead of silently trusting the exit code.
+// ---------------------------------------------------------------------------
+
+/** pyrefly's PyPI floor: `requires-python >= 3.8`. */
+export const MIN_PYREFLY_INTERPRETER_MAJOR = 3;
+export const MIN_PYREFLY_INTERPRETER_MINOR = 8;
+
+/**
+ * The pythonXY version directory embedded in the binary path, e.g.
+ * `...\Python37\Scripts\pyrefly.exe` -> {major: 3, minor: 7}. Only matches a
+ * path segment of the exact `python<digit><digits>` form followed by a
+ * separator, so `python3`, `python.exe`, `python3.14` (site-packages layouts)
+ * and names like `pypy37` never match.
+ */
+export function pythonVersionFromBinaryPath(binaryPath: string): { major: number; minor: number } | null {
+  const match = /(?:^|[\\/])python(\d)(\d+)(?=[\\/])/i.exec(binaryPath);
+  if (!match) {
+    return null;
+  }
+  const major = Number.parseInt(match[1]!, 10);
+  const minor = Number.parseInt(match[2]!, 10);
+  if (Number.isNaN(major) || Number.isNaN(minor)) {
+    return null;
+  }
+  return { major, minor };
+}
+
+/** True when the path names a python install older than the pyrefly floor. */
+export function isPyreflyPathOnUnsupportedPython(binaryPath: string): boolean {
+  const version = pythonVersionFromBinaryPath(binaryPath);
+  if (!version) {
+    return false;
+  }
+  return version.major < MIN_PYREFLY_INTERPRETER_MAJOR
+    || (version.major === MIN_PYREFLY_INTERPRETER_MAJOR && version.minor < MIN_PYREFLY_INTERPRETER_MINOR);
+}
+
 /**
  * Best-effort auto-install when the binary is missing entirely (user ruling
  * 2026-12-02: install first, warn only when installation fails). Windows

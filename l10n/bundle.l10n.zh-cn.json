@@ -899,6 +899,7 @@
   "pyrefly binary not found: run pipx install pyrefly or set kbengine.infer.pyreflyPath": "未找到 pyrefly 二进制:请 pipx install pyrefly 或设置 kbengine.infer.pyreflyPath",
   "pyrefly binary not found; attempting auto-install: pip install pyrefly": "未找到 pyrefly 二进制:尝试自动安装 pip install pyrefly",
   "pyrefly binary: {path}": "pyrefly 二进制:{path}",
+  "pyrefly binary sits under a python {major}.{minor} install; pyrefly requires python >= 3.8, so this binary was copied or force-installed and can exit 0 while writing no stubs; install pyrefly with python >= 3.8 and rerun": "pyrefly 二进制位于 python {major}.{minor} 目录下;pyrefly 要求 python >= 3.8,pip 不会把它装到这里——这个 exe 是拷贝或强装进来的,可能退出码 0 却一个桩都不写;请用 python >= 3.8 安装 pyrefly 后重跑",
   "pyrefly infer disabled (kbengine.infer.enabled=false)": "pyrefly 推断已关闭(kbengine.infer.enabled=false)",
   "pyrefly is not available: run pip install pyrefly or set kbengine.infer.pyreflyPath": "pyrefly 不可用:请运行 pip install pyrefly 或设置 kbengine.infer.pyreflyPath",
   "pyrefly output: {tail}": "pyrefly 输出:{tail}",
