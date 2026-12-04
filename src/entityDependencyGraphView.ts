@@ -1,15 +1,15 @@
-// SRC-012:entityDependencyWebView.ts 依赖图渲染半边迁出(纯移动):渲染层类型
-// (RenderNodeKind/RenderNode/RenderEdge/RenderGraph)、样式/emoji 表、rust id 清洗、
-// 三源归一(normalizeDependencyGraph/normalizeGraphSource/normalizeRustGraph)与
-// legacy/rust 两 mermaid 渲染。区域原文零改动(仅 renderLegacy/renderRustMermaid
-// 补 export 供面板类调用);类型-only 导入,运行时无环。
+// SRC-012: the dependency-graph rendering half moved out of entityDependencyWebView.ts (a pure move): the rendering-layer types
+// (RenderNodeKind/RenderNode/RenderEdge/RenderGraph), the style/emoji tables, rust id sanitization,
+// the three-source normalization (normalizeDependencyGraph/normalizeGraphSource/normalizeRustGraph) and
+// the legacy/rust two mermaid renderings. The region's original text unchanged (only renderLegacy/renderRustMermaid
+// gained export for the panel class to call); types-only imports, no runtime cycle.
 import type { DependencyGraph } from './entityDependency';
 import type { DependencyGraphRust } from './backend/dependencyGraphRust';
 import type { DependencyGraphSource } from './backend/warmupStages';
 export type RenderNodeKind = 'entity' | 'def' | 'interface' | 'component' | 'type' | 'python';
 
 /**
- * 归一渲染节点:id 为最终 mermaid id(rawId 清洗 + 撞名消解),label 为展示名。
+ * The normalized render node: id is the final mermaid id (rawId sanitized + collision-resolved), label the display name.
  */
 export interface RenderNode {
   readonly id: string;
@@ -29,8 +29,8 @@ export interface RenderEdge {
 }
 
 /**
- * 两源统一渲染图:Rust 源带三关键路径与八计数;TS 兜底源 paths 为 null、
- * 另带 legacyStats(六张 legacy 统计卡的数据面)。
+ * The unified two-source render graph: the Rust source carries three key paths and eight counters; the TS fallback source
+ * has paths null and additionally carries legacyStats (the data face of the six legacy stat cards).
  */
 export interface RenderGraph {
   readonly nodes: RenderNode[];
@@ -58,22 +58,22 @@ export interface RenderGraph {
 }
 
 /**
- * 类型域 emoji(Base🔵 Cell🟢 Client🟡;两源的实体节点共用)。
+ * Domain emoji per type (Base🔵 Cell🟢 Client🟡; both sources' entity nodes share it).
  */
 function typeEmoji(t: string): string {
   switch (t) {
     case 'Base': return '🔵';
     case 'Cell': return '🟢';
     case 'Client': return '🟡';
-    // 不可达:两源的 entity types 都只可能是 Base/Cell/Client
-    // (TS 端 EntityType 三员;Rust 端从 hasBase/hasCell/hasClient 派生)。
+    // Unreachable: both sources' entity types can only be Base/Cell/Client
+    // (the TS side's EntityType has three members; the Rust side derives from hasBase/hasCell/hasClient).
     /* istanbul ignore start */
     default: return '';
     /* istanbul ignore stop */
   }
 }
 
-/** Rust 源非实体节点的 kind emoji。 */
+/** The kind emoji for the Rust source's non-entity nodes. */
 const KIND_EMOJI: Record<RenderNodeKind, string> = {
   entity: '🔵',
   def: '📄',
@@ -83,7 +83,7 @@ const KIND_EMOJI: Record<RenderNodeKind, string> = {
   python: '🐍'
 };
 
-/** Rust 源按 kind 的 classDef 样式(entity 沿用 legacy baseNode 配色)。 */
+/** The Rust source's classDef style per kind (entity reuses the legacy baseNode palette). */
 const KIND_STYLE: Record<RenderNodeKind, string> = {
   entity: 'fill:#173a5e,stroke:#3794ff,stroke-width:2px',
   def: 'fill:#243a44,stroke:#75beff,stroke-width:2px',
@@ -93,10 +93,10 @@ const KIND_STYLE: Record<RenderNodeKind, string> = {
   python: 'fill:#1d3a2a,stroke:#89d185,stroke-width:2px'
 };
 
-/** Rust 源边 kind → mermaid 箭头;未登记 kind 回落 -->。 */
+/** Rust-source edge kind -> mermaid arrow; an unregistered kind falls back to -->. */
 const RUST_ARROW: Record<string, string> = {
   inheritance: '-->',
-  // `--` 在 mermaid 12 语法里是断链(必须 `---`/`-->`),整图报语法错
+  // `--` is a broken link in mermaid 12 syntax (must be `---`/`-->`); the whole graph errors out
   registration: '---',
   'is-a': '-.->',
   'has-a': '--o',
@@ -105,13 +105,13 @@ const RUST_ARROW: Record<string, string> = {
   'method-impl': '-.->'
 };
 
-/** mermaid id 清洗:非 [A-Za-z0-9_] 一律 '_'(entity:Hero→entity_Hero)。 */
+/** mermaid id sanitization: anything outside [A-Za-z0-9_] becomes '_' (entity:Hero -> entity_Hero). */
 export function sanitizeRustId(rawId: string): string {
   return rawId.replace(/[^a-zA-Z0-9_]/g, '_');
 }
 
 /**
- * TS 兜底分析图 → RenderGraph(id 去连字符与 label 拼装与迁移前渲染一致)。
+ * The TS fallback analysis graph -> RenderGraph (id hyphen-stripped and label assembly identical to the pre-move rendering).
  */
 export function normalizeDependencyGraph(graph: DependencyGraph): RenderGraph {
   const nodes: RenderNode[] = graph.nodes.map((node) => ({
@@ -149,8 +149,9 @@ export function normalizeDependencyGraph(graph: DependencyGraph): RenderGraph {
 }
 
 /**
- * BG-WARM:预热产物 → 渲染图。Rust 源走 rust 归一,TS 兜底源走 legacy 归一,
- * 与现算路径同源同口径(产物只是把同一计算挪到后台提前做)。
+ * BG-WARM: the warmup product -> the render graph. The Rust source goes through rust normalization, the TS fallback
+ * source through legacy normalization — the same source and criteria as the live-compute path (the product just moves the
+ * same computation into the background, done early).
  */
 export function normalizeGraphSource(source: DependencyGraphSource): RenderGraph {
   return source.kind === 'rust'
@@ -159,8 +160,8 @@ export function normalizeGraphSource(source: DependencyGraphSource): RenderGraph
 }
 
 /**
- * Rust 核心图 → RenderGraph:id 清洗 + 撞名消解(_2/_3…);label 实体=类型域
- * emoji,其余=kind emoji。
+ * The Rust core graph -> RenderGraph: id sanitization + collision resolution (_2/_3…); label entity = domain
+ * emoji, everything else = kind emoji.
  */
 export function normalizeRustGraph(graph: DependencyGraphRust): RenderGraph {
   const idMap = new Map<string, string>();
@@ -217,26 +218,27 @@ export function normalizeRustGraph(graph: DependencyGraphRust): RenderGraph {
   };
 }
 
-/** click 指令:webview 脚本注册 openFilePath 回调,回抛 openNode 打开文件。
- * 反斜杠先转义,避免路径尾部分隔符把收尾引号变成转义序列(字符串不闭合)。 */
+/** The click directive: the webview script registers an openFilePath callback and throws openNode back to open the file.
+ * Backslashes are escaped first, so a trailing path separator cannot turn the closing quote into an escape sequence
+ * (an unterminated string). */
 export function clickLine(node: { id: string; filePath: string }): string {
   return `  click ${node.id} openFilePath "${node.filePath.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"\n`;
 }
 
 /**
- * TS 兜底渲染:节点/边/三 classDef 输出与迁移前逐字节一致,仅追加 click
- * 指令(空图无节点,输出不变)。
+ * The TS fallback rendering: nodes/edges/the three classDefs byte-for-byte identical to before the move; only click
+ * directives are appended (an empty graph has no nodes, output unchanged).
  */
 export function renderLegacyMermaid(graph: RenderGraph): string {
   let mermaid = 'graph TD\n';
 
-  // 添加节点
+  // add the nodes
   for (const node of graph.nodes) {
     mermaid += `  ${node.id}["${node.label}"]\n`;
   }
 
-  // 添加边(继承/组合等一律实线箭头)。空标签不输出管道段:离线打包的
-  // mermaid(@mermaid-js/tiny 12)对 `-->||` 直接报语法错,整图渲染失败。
+  // add the edges (inheritance/composition etc. all solid-line arrows). An empty label emits no pipe segment: the
+  // offline-bundled mermaid (@mermaid-js/tiny 12) errors directly on `-->||` and the whole graph fails to render.
   for (const edge of graph.edges) {
     const label = edge.label ?? '';
     mermaid += label
@@ -244,14 +246,14 @@ export function renderLegacyMermaid(graph: RenderGraph): string {
       : `  ${edge.from} --> ${edge.to}\n`;
   }
 
-  // 添加点击跳转
+  // add the click jumps
   for (const node of graph.nodes) {
     if (node.filePath) {
       mermaid += clickLine(node);
     }
   }
 
-  // 添加样式
+  // add the styles
   mermaid += '\n  classDef baseNode fill:#173a5e,stroke:#3794ff,stroke-width:2px;\n';
   mermaid += '  classDef cellNode fill:#1d3a2a,stroke:#89d185,stroke-width:2px;\n';
   mermaid += '  classDef clientNode fill:#3a2d10,stroke:#cca700,stroke-width:2px;\n';
@@ -273,18 +275,18 @@ export function renderLegacyMermaid(graph: RenderGraph): string {
 }
 
 /**
- * Rust 核心渲染:kind emoji 标签、按边 kind 分箭头、按 kind classDef
- * (仅出现过的 kind,规范序)与 class 分配、click 跳转。
+ * The Rust core rendering: kind emoji labels, arrows split by edge kind, classDefs per kind
+ * (only the kinds that appeared, canonical order) and class assignment, click jumps.
  */
 export function renderRustMermaid(graph: RenderGraph): string {
   let mermaid = 'graph TD\n';
 
-  // 添加节点
+  // add the nodes
   for (const node of graph.nodes) {
     mermaid += `  ${node.id}["${node.label}"]\n`;
   }
 
-  // 添加边(带 label 的边渲染 |label| 段)
+  // add the edges (edges with a label render the |label| segment)
   for (const edge of graph.edges) {
     const arrow = RUST_ARROW[edge.kind] ?? '-->';
     if (edge.label !== undefined) {
@@ -294,14 +296,14 @@ export function renderRustMermaid(graph: RenderGraph): string {
     }
   }
 
-  // 添加点击跳转
+  // add the click jumps
   for (const node of graph.nodes) {
     if (node.filePath) {
       mermaid += clickLine(node);
     }
   }
 
-  // 添加样式:按 kind 出现顺序的规范序出 classDef
+  // add the styles: classDefs in the canonical order of the kinds' appearance
   mermaid += '\n';
   const kindOrder: RenderNodeKind[] = ['entity', 'def', 'interface', 'component', 'type', 'python'];
   for (const kind of kindOrder) {

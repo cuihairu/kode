@@ -1,14 +1,19 @@
 /**
- * KBEngine 数据库管理 WebView(SRC-012 拆半口径:控制器半边)。
+ * The KBEngine database management WebView (SRC-012's split-half criteria:
+ * the controller half).
  *
- * 职责:面板生命周期/createWebviewPanel/消息处理/数据获取/后端分支。
- * MySQL 半边复用只读 drift 执行器(会话 READ ONLY + 逐语句白名单双保险),
- * Redis 半边复用只读 RedisSession(SCAN/HGETALL 只读命令集);面板自建
- * dbType 分支(mysql/redis/none),不引入 clone 专用写路径——整面零写。
+ * Duties: the panel lifecycle / createWebviewPanel / message handling / data
+ * fetching / backend branching. The MySQL half reuses the read-only drift
+ * executor (a READ ONLY session + per-statement whitelist as double
+ * insurance); the Redis half reuses the read-only RedisSession (the
+ * SCAN/HGETALL read-only command set); the panel branches on its own dbType
+ * (mysql/redis/none) and never introduces a clone-specific write path — the
+ * whole face writes nothing.
  *
- * 连接生命周期:open-per-operation(每次操作建连→工作→finally 关),不持
- * 长驻连接;切 tab/dispose 仅 bump 代际使在途结果在写入面弃置(轻量
- * KODE-PERF-005 守卫)。
+ * Connection lifecycle: open-per-operation (connect per operation -> work ->
+ * finally close), no long-lived connection held; switching tabs/dispose only
+ * bumps the generation so in-flight results are discarded at the write face
+ * (a light KODE-PERF-005 guard).
  */
 
 import * as vscode from 'vscode';
@@ -35,24 +40,24 @@ import {
   type DatabaseManagementProfileSummary
 } from './databaseManagementWebViewHtml';
 
-/** 派生数据库档案(真源 Rust derive_database)。 */
+/** The derived database profile (the true source is Rust derive_database). */
 type DerivedDatabaseProfile = NonNullable<ReturnType<typeof getDerivedDatabaseProfile>>;
 
-/** 依赖注入面(单测注入假实现;未注入时默认接真实现)。 */
+/** The dependency-injection face (unit tests inject fakes; without injection the real implementations wire up). */
 export interface DatabaseManagementDeps {
-  /** 派生档案;null = 未读取到(面板出「无档案」,后端标签禁能)。 */
+  /** The derived profile; null = nothing read (the panel shows "no profile" and disables backend tabs). */
   resolveProfile(): DerivedDatabaseProfile | null;
-  /** 明文连接配置(仅 encrypt=false 有 plainPassword);null = 读不到。 */
+  /** The plaintext connection config (plainPassword only when encrypt=false); null = unreadable. */
   resolveConfig(): DatabaseInterfaceConfig | null;
-  /** mysql 执行器工厂(默认 createMysqlDriftExecutor;内部动态装载 mysql2 为既有封装)。 */
+  /** The mysql executor factory (default createMysqlDriftExecutor; it dynamically loads mysql2 into the existing wrapper). */
   createMysqlExecutor?(config: DatabaseInterfaceConfig): Promise<DriftQueryExecutor>;
-  /** redis 会话工厂(默认 openRedisSession)。 */
+  /** The redis session factory (default openRedisSession). */
   openRedisSession?(config: RedisConnectionConfig): Promise<RedisSession>;
-  /** 建连超时兜底(默认 10_000ms;0 = 不限时)。 */
+  /** The connect-timeout backstop (default 10_000ms; 0 = no time limit). */
   connectTimeoutMs?: number;
 }
 
-/** 派生档案 → 面板摘要(去 available/dbType 外的展示字段)。 */
+/** Derived profile -> the panel summary (the display fields minus available/dbType). */
 function toProfileSummary(profile: DerivedDatabaseProfile): DatabaseManagementProfileSummary {
   return {
     host: profile.host,
@@ -65,7 +70,7 @@ function toProfileSummary(profile: DerivedDatabaseProfile): DatabaseManagementPr
   };
 }
 
-/** 派生档案 → 面板后端类型('none' = 无档案/未知后端)。 */
+/** Derived profile -> the panel's backend type ('none' = no profile/unknown backend). */
 function toBackendType(profile: DerivedDatabaseProfile | null): DatabaseBackendType {
   if (!profile) {
     return 'none';
@@ -75,7 +80,7 @@ function toBackendType(profile: DerivedDatabaseProfile | null): DatabaseBackendT
 
 export class DatabaseManagementWebView {
   private panel: vscode.WebviewPanel | null = null;
-  /** 代际守卫:切 tab/dispose 使在途结果在写入面弃置(防旧结果渲染进新 tab)。 */
+  /** The generation guard: switching tabs/dispose discards in-flight results at the write face (keeps old results out of the new tab). */
   private generation = 0;
   private readonly deps: DatabaseManagementDeps;
 
@@ -92,7 +97,7 @@ export class DatabaseManagementWebView {
     };
   }
 
-  /** 显示面板(幂等:已开 → reveal;未开 → createWebviewPanel + 渲染)。 */
+  /** Shows the panel (idempotent: already open -> reveal; not open -> createWebviewPanel + render). */
   show(): void {
     if (this.panel) {
       this.panel.reveal();
@@ -113,7 +118,7 @@ export class DatabaseManagementWebView {
 
     this.panel.onDidDispose(() => {
       this.panel = null;
-      // KODE-PERF-005 口径:关面板即弃置在途结果
+      // The KODE-PERF-005 criteria: closing the panel discards in-flight results
       this.generation += 1;
     });
 
@@ -128,7 +133,7 @@ export class DatabaseManagementWebView {
     this.panel.webview.html = this.getWebviewContent(dbType, profile);
   }
 
-  /** 防御性清理(与既有面板同口径)。 */
+  /** Defensive cleanup (the same criteria as the existing panels). */
   dispose(): void {
     if (this.panel) {
       this.panel.dispose();
@@ -136,7 +141,7 @@ export class DatabaseManagementWebView {
     }
   }
 
-  /** 获取 Webview 内容(薄委托,SRC-012:补面板态入参后调 HTML 半边)。 */
+  /** Gets the webview content (a thin delegation; SRC-012: adds the panel-state argument then calls the HTML half). */
   private getWebviewContent(
     dbType: DatabaseBackendType,
     profile: DerivedDatabaseProfile | null
@@ -149,7 +154,7 @@ export class DatabaseManagementWebView {
     });
   }
 
-  /** 消息分发(前端 → 扩展)。 */
+  /** Message dispatch (frontend -> extension). */
   private async handleMessage(message: {
     command?: string;
     table?: unknown;
@@ -158,7 +163,7 @@ export class DatabaseManagementWebView {
   }): Promise<void> {
     switch (message?.command) {
       case 'setTab':
-        // 前端本地已切 tab;此处仅弃置在途旧后端结果(防旧结果渲染进新 tab)
+        // The frontend already switched tabs locally; here we only discard stale in-flight backend results (keeps old results out of the new tab)
         this.generation += 1;
         break;
       case 'loadTables':
@@ -176,7 +181,7 @@ export class DatabaseManagementWebView {
     }
   }
 
-  /** MySQL 连接要素解析(档案/后端/密码/配置四重门禁,错误串面向用户)。 */
+  /** MySQL connection-essentials parsing (a four-fold gate of profile/backend/password/config; error strings are user-facing). */
   private resolveMysqlConfig(): { config: DatabaseInterfaceConfig } | { error: string } {
     const profile = this.deps.resolveProfile();
     if (!profile) {
@@ -195,7 +200,7 @@ export class DatabaseManagementWebView {
     return { config };
   }
 
-  /** Redis 连接要素解析(口径与 buildRedisConnectionConfig 一致:dbIndex 自 databaseName)。 */
+  /** Redis connection-essentials parsing (the same criteria as buildRedisConnectionConfig: dbIndex comes from databaseName). */
   private resolveRedisConfig(): { config: RedisConnectionConfig } | { error: string } {
     const profile = this.deps.resolveProfile();
     if (!profile) {
@@ -222,7 +227,7 @@ export class DatabaseManagementWebView {
     };
   }
 
-  /** 建连超时兜底:超时 reject,晚落地的执行器/会话经 onLate 关闭防泄漏。 */
+  /** The connect-timeout backstop: reject on timeout; late-landing executors/sessions close via onLate to prevent leaks. */
   private async connectWithTimeout<T>(
     factory: () => Promise<T>,
     onLate: (value: T) => void,
@@ -241,7 +246,7 @@ export class DatabaseManagementWebView {
         reject(new Error(errorMessage));
       }, ms);
     });
-    // 晚落地(超时后才 resolve)的句柄关闭防泄漏;reject 晚落地无句柄可关
+    // Close late-landing (resolved after the timeout) handles to prevent leaks; a late reject has no handle to close
     promise.then(
       value => {
         if (timedOut) {
@@ -249,7 +254,7 @@ export class DatabaseManagementWebView {
         }
       },
       () => {
-        // 忽略:晚落地 reject
+        // ignore: a late-landing reject
       }
     );
     try {
@@ -261,7 +266,7 @@ export class DatabaseManagementWebView {
     }
   }
 
-  /** MySQL 表清单。 */
+  /** The MySQL table list. */
   private async handleLoadTables(): Promise<void> {
     const gen = this.generation;
     const resolved = this.resolveMysqlConfig();
@@ -298,7 +303,7 @@ export class DatabaseManagementWebView {
     }
   }
 
-  /** MySQL 表数据预览(白名单 SELECT * LIMIT,只读)。 */
+  /** The MySQL table data preview (a whitelisted SELECT * LIMIT, read-only). */
   private async handlePreviewTable(table: string): Promise<void> {
     const gen = this.generation;
     const resolved = this.resolveMysqlConfig();
@@ -306,7 +311,7 @@ export class DatabaseManagementWebView {
       this.post({ command: 'tablePreview', result: { kind: 'error', message: resolved.error } });
       return;
     }
-    // 表名预检:非法表名(仅字母/数字/下划线/美元)不建连,直接拒绝
+    // Table-name pre-check: an illegal table name (only letters/digits/underscore/dollar) never opens a connection — reject directly
     const statement = buildTablePreviewStatement(table);
     if ('error' in statement) {
       this.post({ command: 'tablePreview', result: { kind: 'error', message: statement.error } });
@@ -340,7 +345,7 @@ export class DatabaseManagementWebView {
     }
   }
 
-  /** Redis 键空间枚举(SCAN 循环,页上限截断如实标记)。 */
+  /** Redis key-space enumeration (a SCAN loop; page-cap truncation marked honestly). */
   private async handleScanKeys(): Promise<void> {
     const gen = this.generation;
     const resolved = this.resolveRedisConfig();
@@ -374,7 +379,7 @@ export class DatabaseManagementWebView {
     }
   }
 
-  /** Redis 键哈希预览(HGETALL 只读)。 */
+  /** The Redis key hash preview (HGETALL, read-only). */
   private async handlePreviewKey(key: string): Promise<void> {
     const gen = this.generation;
     const resolved = this.resolveRedisConfig();
@@ -411,7 +416,7 @@ export class DatabaseManagementWebView {
     }
   }
 
-  /** 向前端推送(面板在时才发)。 */
+  /** Pushes to the frontend (sent only while the panel lives). */
   private post(message: unknown): void {
     if (this.panel) {
       void this.panel.webview.postMessage(message);

@@ -351,14 +351,14 @@ impl DefCorpus {
     }
 }
 
-/// 闭合内容累积器(own→interfaces→components→parent,含成环守卫)。
+/// The closed content accumulator (own->interfaces->components->parent, with ring guards).
 #[derive(Default)]
 struct ContentAcc {
     visited: HashSet<String>,
-    /// KODE-AUD-006:当前展开路径的活动栈(再入即环)。visited 只对
-    /// origin != "interface" 生效,interface 链 A→B→A 不入 visited 仍会无限
-    /// 递归栈溢出;visiting 标记正在展开的 def 名,再遇即截断(与 message_table
-    /// 同路,引擎递归装载无法终止)。非环 DAG 重访不受影响(visited 先行去重)。
+    /// KODE-AUD-006: the active stack of the current expansion path (re-entry means a ring). visited applies only to
+    /// origin != "interface"; an interface chain A->B->A never enters visited and would still recurse infinitely
+    /// into stack overflow; visiting marks the def name currently being expanded, and a re-encounter truncates (the same path as message_table —
+    /// the engine's recursive loading cannot terminate). Non-ring DAG revisits are unaffected (visited dedupes first).
     visiting: HashSet<String>,
     has_cell: bool,
     has_base: bool,
@@ -427,16 +427,16 @@ enum Section {
     Client,
 }
 
-/// 走查一个 def(含闭包),累积内容。`origin` 区分实体/接口(接口不成环守卫,
-/// 与 message_table 一致)。
+/// Walks one def (closure included), accumulating content. `origin` distinguishes entity/interface (interfaces carry no ring guard,
+/// matching message_table).
 fn walk_def(name: &str, corpus: &DefCorpus, origin: &str, acc: &mut ContentAcc) {
     if origin != "interface" && !acc.visited.insert(name.to_string()) {
-        // 父类链成环:引擎递归装载无法终止,kode 截断(与 message_table 同路)。
+        // A parent-chain ring: the engine's recursive loading cannot terminate; kode truncates (the same path as message_table).
         return;
     }
-    // KODE-AUD-006:活动栈保护——component/interface/parent 三向关系成环
-    // (A→B→A)时,visited 只挡非 interface 链;interface 链 A→B→A 不入 visited
-    // 仍会无限递归栈溢出。visiting 标记当前展开路径,再入即环,截断返回。
+    // KODE-AUD-006: active-stack protection — when the component/interface/parent three-way relations ring
+    // (A->B->A), visited blocks only non-interface chains; an interface chain A->B->A never enters visited
+    // and would still recurse infinitely into stack overflow. visiting marks the current expansion path; re-entry means a ring — truncate and return.
     if !acc.visiting.insert(name.to_string()) {
         return;
     }
@@ -470,7 +470,7 @@ fn walk_def(name: &str, corpus: &DefCorpus, origin: &str, acc: &mut ContentAcc) 
 }
 
 // ---------------------------------------------------------------------------
-// 主校验
+// the main validation
 // ---------------------------------------------------------------------------
 
 fn build_handler(params: Value) -> Result<Value, String> {
@@ -480,7 +480,7 @@ fn build_handler(params: Value) -> Result<Value, String> {
     serde_json::to_value(BTreeMap::from([("findings", findings)])).map_err(|e| e.to_string())
 }
 
-/// 公共入口(CI bin 用):给定清单原文 + entities.xml 原文 + defs 集合,返回全部发现。
+/// The public entry (for the CI bin): given the manifest raw text + entities.xml raw text + the defs set, returns every finding.
 pub fn validate_process_topology(
     manifest_text: &str,
     entities_xml_text: Option<&str>,
@@ -508,19 +508,19 @@ fn validate(input: BuildParams) -> Vec<Finding> {
     let manifest_path = "<manifest>".to_string();
     let mut findings = Vec::new();
 
-    // 实体内容 = entities.xml 注册项 ∪ category=entity 的 def 名。
+    // entity content = entities.xml registrations ∪ def names with category=entity.
     let contents = collect_contents(&registry, &corpus);
 
-    // 校验清单本身(M1-M6)。
+    // validate the manifest itself (M1-M6).
     check_manifest(&manifest, &manifest_path, &mut findings);
 
-    // 角色存在性。
+    // role existence.
     let has_role = |role: &str| manifest.processes.iter().any(|p| p.role == role);
     let has_cellapp = has_role("cellapp");
     let has_baseapp = has_role("baseapp");
     let has_dbmgr = has_role("dbmgr");
 
-    // D1/D2/D3:实体内容 vs 拓扑角色。
+    // D1/D2/D3: entity content vs topology roles.
     for content in contents.values() {
         let line_at = |slot: Option<usize>| slot.unwrap_or(content.line);
         if content.has_cell && !has_cellapp {
@@ -579,7 +579,7 @@ fn validate(input: BuildParams) -> Vec<Finding> {
         }
     }
 
-    // O1/O2:清单 hosts 声明 vs 实体内容/存在性。
+    // O1/O2: the manifest's hosts declarations vs entity content/existence.
     for process in &manifest.processes {
         for (entity_name, line) in &process.hosts {
             match contents.get(entity_name) {
@@ -598,7 +598,7 @@ fn validate(input: BuildParams) -> Vec<Finding> {
                 Some(content) => {
                     enum HostIssue {
                         ContentMismatch(&'static str),
-                        /// 非 cellapp/baseapp 角色承载实体(仅这两类承载实体)。
+                        /// Roles other than cellapp/baseapp carrying entities (only these two carry entities).
                         WrongRole,
                     }
                     let issue = match process.role.as_str() {
@@ -655,7 +655,7 @@ fn collect_contents(
 ) -> BTreeMap<String, EntityContent> {
     let mut contents: BTreeMap<String, EntityContent> = BTreeMap::new();
 
-    // entities.xml 注册项(权威部署集),内容 = 属性 ∪ def 闭包。
+    // entities.xml registrations (the authoritative deployment set); content = properties ∪ the def closure.
     for entry in registry {
         let mut acc = ContentAcc::default();
         walk_def(&entry.name, corpus, "entity", &mut acc);
@@ -685,7 +685,7 @@ fn collect_contents(
         let _ = line;
     }
 
-    // category=entity 的 def 名(未注册也纳入检测集)。
+    // def names with category=entity (unregistered ones join the detection set too).
     for def in &corpus.defs {
         if def.category != "entity" || contents.contains_key(&def.name) {
             continue;
@@ -717,7 +717,7 @@ fn acc_or(value: Option<usize>, fallback: usize) -> usize {
 }
 
 fn check_manifest(manifest: &Manifest, manifest_path: &str, findings: &mut Vec<Finding>) {
-    // M1:进程名重复。
+    // M1: duplicate process names.
     let mut seen_names: HashMap<&str, usize> = HashMap::new();
     for process in &manifest.processes {
         if let Some(_first) = seen_names.get(process.name.as_str()) {
@@ -735,7 +735,7 @@ fn check_manifest(manifest: &Manifest, manifest_path: &str, findings: &mut Vec<F
         }
     }
 
-    // M2:端口冲突。
+    // M2: port conflicts.
     let mut seen_ports: HashMap<u32, (&str, usize)> = HashMap::new();
     for process in &manifest.processes {
         let Some(port) = process.port else { continue };
@@ -755,7 +755,7 @@ fn check_manifest(manifest: &Manifest, manifest_path: &str, findings: &mut Vec<F
         }
     }
 
-    // M3:单例角色重复。
+    // M3: duplicate singleton roles.
     let mut role_counts: HashMap<&str, usize> = HashMap::new();
     for process in &manifest.processes {
         *role_counts.entry(process.role.as_str()).or_default() += 1;
@@ -781,7 +781,7 @@ fn check_manifest(manifest: &Manifest, manifest_path: &str, findings: &mut Vec<F
         }
     }
 
-    // M4:未知角色(非引擎名且未标 custom)。
+    // M4: unknown roles (not an engine name and not marked custom).
     for process in &manifest.processes {
         if !process.custom && !KNOWN_ROLES.contains(&process.role.as_str()) {
             findings.push(Finding {
@@ -799,7 +799,7 @@ fn check_manifest(manifest: &Manifest, manifest_path: &str, findings: &mut Vec<F
         }
     }
 
-    // M5:dependsOn 引用不存在进程。
+    // M5: dependsOn referencing a nonexistent process.
     let known: HashSet<&str> = manifest.processes.iter().map(|p| p.name.as_str()).collect();
     for process in &manifest.processes {
         for (dep, line) in &process.depends_on {
@@ -817,7 +817,7 @@ fn check_manifest(manifest: &Manifest, manifest_path: &str, findings: &mut Vec<F
         }
     }
 
-    // M6:依赖成环。
+    // M6: dependency rings.
     for cycle in dependency_cycles(manifest) {
         let process = manifest.processes.iter().find(|p| p.name == cycle.0);
         let line = process.map(|p| p.name_line).unwrap_or(1);
@@ -833,7 +833,7 @@ fn check_manifest(manifest: &Manifest, manifest_path: &str, findings: &mut Vec<F
     }
 }
 
-/// 返回每个成环(起点名, 路径),去重(同环只报一次)。
+/// Returns each ring (start name, path), deduped (the same ring reported once).
 fn dependency_cycles(manifest: &Manifest) -> Vec<(String, Vec<String>)> {
     let index: HashMap<&str, usize> = manifest
         .processes
@@ -849,7 +849,7 @@ fn dependency_cycles(manifest: &Manifest) -> Vec<(String, Vec<String>)> {
         let mut current = start_idx;
         loop {
             if !on_path.insert(current) {
-                // 回到路径上的节点 → 提取环。
+                // a node back on the path -> extract the ring.
                 if let Some(pos) = path.iter().position(|name| {
                     index
                         .get(name.as_str())
@@ -868,7 +868,7 @@ fn dependency_cycles(manifest: &Manifest) -> Vec<(String, Vec<String>)> {
                 break;
             }
             path.push(manifest.processes[current].name.clone());
-            // 只走第一个仍在部署内的依赖。
+            // walk only the first dependency still inside the deployment.
             let next = manifest.processes[current]
                 .depends_on
                 .iter()

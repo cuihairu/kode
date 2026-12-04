@@ -18,7 +18,7 @@ import {
   type CodeActionFace
 } from '../backend/kodeCoreShadowFaces';
 
-/** 诊断入参投影(vscode.Diagnostic → wire face;code 对账已在各 provider 过滤) */
+/** The diagnostic input projection (vscode.Diagnostic -> wire face; code reconciliation already filtered at each provider) */
 function diagnosticParamOf(diagnostic: vscode.Diagnostic): CodeActionDiagnosticParam {
   return {
     code: String(diagnostic.code),
@@ -31,7 +31,7 @@ function diagnosticParamOf(diagnostic: vscode.Diagnostic): CodeActionDiagnosticP
   };
 }
 
-/** Rust face → vscode 编辑(三态 EditFace 直投影;目标面同文档用原 URI) */
+/** The Rust face -> vscode edits (the three-state EditFace projected straight; target faces in the same document use the original URI) */
 function workspaceEditOfFace(document: vscode.TextDocument, face: CodeActionFace): vscode.WorkspaceEdit {
   const edit = new vscode.WorkspaceEdit();
   const target = face.edit.file === document.uri.fsPath ? document.uri : vscode.Uri.file(face.edit.file);
@@ -57,7 +57,7 @@ function workspaceEditOfFace(document: vscode.TextDocument, face: CodeActionFace
   return edit;
 }
 
-/** l10n 标题按族选模板并按位插值 titleParams(全部字符串位,zh bundle 不经 en 插值串) */
+/** The l10n title picks a template per family and interpolates titleParams positionally (all string slots; the zh bundle never goes through the en interpolation string) */
 function faceTitle(family: string, face: CodeActionFace): string {
   switch (family) {
     case 'typeReplacement':
@@ -82,9 +82,9 @@ function faceKind(face: CodeActionFace): vscode.CodeActionKind {
 }
 
 /**
- * face.diagnosticStartLine → 诊断配对:同行诊断按面序 1:1 顺配;面多于诊断
- * (receiver 族包裹式+早退式两面对同一诊断)钳位复用首条——语义=该动作修哪条
- * 诊断的元数据,与 TS 逐诊断产出同形。
+ * face.diagnosticStartLine -> diagnostic pairing: same-line diagnostics pair 1:1 in face order; when faces outnumber
+ * diagnostics (the receiver family's wrap-style + early-exit two faces on one diagnostic) it clamps and reuses the
+ * first — the semantics are "which diagnostic this action fixes" metadata, the same shape as TS's per-diagnostic output.
  */
 function pairedDiagnostics(
   faces: readonly CodeActionFace[],
@@ -109,7 +109,7 @@ function pairedDiagnostics(
   });
 }
 
-/** Rust faces → vscode.CodeAction[](title/kind/编辑/配对诊断四件全投影) */
+/** The Rust faces -> vscode.CodeAction[] (title/kind/edits/paired diagnostics, all four projected) */
 function facesToCodeActions(
   document: vscode.TextDocument,
   family: string,
@@ -130,12 +130,13 @@ function facesToCodeActions(
 
 export class KBEngineTypeCodeActionProvider implements vscode.CodeActionProvider {
   /**
-   * IDE-NAV-013:未注册类型诊断的修正候选——仅提供已注册类型(内建+
-   * types.xml 自定义+实体)的近拼替换编辑(QuickFix),候选与诊断同 code
-   * 对账;不自动创建 types.xml 声明(硬边界,没有任何命令型/跨文件动作)。
-   * Rust-first(RUST-143 批 3):装配决策走 textDocument/codeAction
-   * typeReplacement 族(registered 近拼宇宙仍是 TS getKnownTypeContext
-   * 装配入参);门关/畸形面回 TS 既有实现(不部分采用)。
+   * IDE-NAV-013: correction candidates for the unregistered-type diagnostic — only near-miss replacement edits of
+   * already-registered types (builtin + types.xml custom + entities) are offered (QuickFix); candidates reconcile
+   * with the diagnostic on code; no automatic types.xml declaration creation (a hard boundary — no command-style/
+   * cross-file actions of any kind).
+   * Rust-first (RUST-143 batch 3): assembly decisions go through the textDocument/codeAction typeReplacement
+   * family (the registered near-miss universe is still TS getKnownTypeContext's assembly input); gate-closed/
+   * malformed faces fall back to TS's existing implementation (never partially adopted).
    */
   async provideCodeActions(
     document: vscode.TextDocument,
@@ -199,7 +200,7 @@ export class KBEngineTypeCodeActionProvider implements vscode.CodeActionProvider
   }
 }
 
-/** 诊断区间与请求区间相交(行/列直比,替身 Range 无 intersection 面) */
+/** The diagnostic range intersects the request range (line/col compared directly; the stand-in Range has no intersection face) */
 export function diagnosticRangeIntersects(left: vscode.Range, right: vscode.Range): boolean {
   const positionValue = (position: vscode.Position): number => position.line * 1_000_000 + position.character;
   return positionValue(left.start) <= positionValue(right.end)
@@ -207,9 +208,10 @@ export function diagnosticRangeIntersects(left: vscode.Range, right: vscode.Rang
 }
 
 /**
- * IDE-NAV-014:python 类块插入点。类头(`class <名>` 顶格)之后到首个
- * 缩进 <4 的非空行为类体;插入点=类体末非空行下一行(空体=类头下一行,
- * 不加空行前缀,非空体加一空行分隔)。类块找不到返回 null——不猜。
+ * IDE-NAV-014: the Python class block's insertion point. From the class header (`class <name>` at column 0) to the first
+ * non-blank line with indent <4 is the class body; the insertion point = the line after the body's last non-blank
+ * line (an empty body = the line after the class header, no blank-line prefix; a non-empty body adds one blank line as
+ * separation). A class block that cannot be found returns null — no guessing.
  */
 export function findPythonClassInsertionPoint(
   content: string,
@@ -243,9 +245,9 @@ export function findPythonClassInsertionPoint(
   return { line: lastBodyLine + 1, blankPrefix: lastBodyLine > classLine };
 }
 
-/** 空方法骨架:def 名(self, 形参自 <Arg> 类型映射) + 体(pass/raise 可配)。
- * C-19 交付②:签名参数从 def 类型映射(内建注解 int/float/str/bool/bytes,
- * 其余裸 argN 不发射未导入名);体经 kbengine.entity.methodStubBody 可配。 */
+/** The empty method skeleton: the def name (self, parameters mapped from the <Arg> types) + a body (pass/raise configurable).
+ * C-19 delivery 2: signature parameters map from the def's types (builtin annotations int/float/str/bool/bytes;
+ * the other bare argN never emit an unimported name); the body is configurable via kbengine.entity.methodStubBody. */
 export function buildPythonMethodSkeleton(
   methodName: string,
   argTypes: string[],
@@ -256,10 +258,11 @@ export function buildPythonMethodSkeleton(
 
 export class KBEngineMethodImplementationCodeActionProvider implements vscode.CodeActionProvider {
   /**
-   * IDE-NAV-014:缺实现 def 方法的空方法生成。验收口径:已有同名实现
-   * (Go to Implementations 同一查询面)不重复生成;动作展示目标文件与
-   * 插入点;插入点按目标文件当前文本(打开缓冲区优先)计算;编辑只是
-   * 目标脚本内的插入,不建文件、不碰 def;属性段/非 def/取消位空。
+   * IDE-NAV-014: empty-method generation for a def's missing implementations. The acceptance criteria: a same-named
+   * implementation already existing (the same query face as Go to Implementations) is never generated twice; the action
+   * shows the target file and insertion point; the insertion point is computed from the target file's current text
+   * (open buffers preferred); the edit is only an insertion inside the target script — no file creation, the def never
+   * touched; property sections/non-defs/cancel yield nothing.
    */
   constructor(private entityMappingManager: EntityMappingManager) {}
 
@@ -300,7 +303,7 @@ export class KBEngineMethodImplementationCodeActionProvider implements vscode.Co
       return [];
     }
 
-    // 已有同名实现:不重复生成(与 Go to Implementations 同一实现查询面)
+    // A same-named implementation exists: never generated twice (the same implementation query face as Go to Implementations)
     const implementations =
       await this.entityMappingManager.listMethodImplementationsByIdentity(identity, token);
     if (token?.isCancellationRequested) {
@@ -326,8 +329,8 @@ export class KBEngineMethodImplementationCodeActionProvider implements vscode.Co
       return [];
     }
 
-    // C-19 交付②:形参从 def <Arg> 文本映射(与索引 declaredArgs 同源,单一
-    // 事实源),体经配置(pass 默认 / raise 可配)。
+    // C-19 delivery 2: parameters map from the def's <Arg> text (the same source as the index's declaredArgs, a single
+    // source of truth), and the body goes through config (pass by default / raise configurable).
     const argTypes = getDirectChildElements(symbolInfo.symbolNode)
       .filter(node => node.name === 'Arg')
       .map(node => getElementText(node).trim());
@@ -352,9 +355,9 @@ export class KBEngineMethodImplementationCodeActionProvider implements vscode.Co
       vscode.CodeActionKind.Refactor
     );
     action.edit = edit;
-    // C-19 交付②:编辑应用后重算源 def 文档的缺实现诊断(诊断消除)。VS Code
-    // 先应用 action.edit 再执行 action.command;命令按 def URI 重排一致性
-    // 计算,不依赖 Python 文件是否打开(编辑作用于磁盘文件时事件不必然触发)。
+    // C-19 delivery 2: after the edit applies, recompute the source def document's missing-implementation diagnostics
+    // (the diagnostics go away). VS Code applies action.edit before running action.command; the command recomputes
+    // consistency keyed on the def URI, never depending on the Python file being open (editing an on-disk file does not necessarily fire events).
     action.command = {
       command: KBENGINE_DEF_METHOD_CONSISTENCY_REVALIDATE_COMMAND,
       title: 'Revalidate def method consistency',
@@ -365,34 +368,34 @@ export class KBEngineMethodImplementationCodeActionProvider implements vscode.Co
 }
 
 /**
- * C-19 def↔Python 一致性诊断 code(单一事实源=defMethodConsistency 的
- * DEF_METHOD_MISSING_DIAGNOSTIC_CODE = Rust lint 规则 id `def-method-missing-in-python`)。
- * KODE-AUD-002:三方(TS producer/Provider CodeAction/Rust lint)同值,否则 CodeAction
- * 严格比较不命中 → 恒空。反向规则(python-method-not-in-def)无 CodeAction 对接口,
- * 不在本对账范围。
+ * The C-19 def<->Python consistency diagnostic's code (the single source of truth = defMethodConsistency's
+ * DEF_METHOD_MISSING_DIAGNOSTIC_CODE = the Rust lint rule id `def-method-missing-in-python`).
+ * KODE-AUD-002: all three parties (the TS producer/the Provider CodeAction/the Rust lint) share one value, otherwise the
+ * CodeAction's strict comparison never matches -> forever empty. The reverse rule (python-method-not-in-def) has no
+ * CodeAction hookup and stays outside this reconciliation.
  */
 export const DEF_PYTHON_PARITY_DIAGNOSTIC_CODE = DEF_METHOD_MISSING_DIAGNOSTIC_CODE;
 
 /**
- * C-19 交付②:def-method-missing-in-python 诊断的一键生成 CodeAction。
- * 仅出现在「def 有 Python 无」方法上(诊断 code 对账),在目标 Python 类
- * 末尾生成方法骨架(签名参数从 def `<Arg>` 类型映射,体默认 raise
- * NotImplementedError,可配 pass);生成后一致性自动重算(诊断消除,走
- * 既有 observeRustDefFindings 重扫)。目标文件取自诊断双向定位面
- * (relatedInformation),与 lint 规则同一解析口径,不重新猜测。
+ * C-19 delivery 2: the one-click generation CodeAction for the def-method-missing-in-python diagnostic.
+ * Appears only on "def has it, Python doesn't" methods (the diagnostic code reconciles), generating a method
+ * skeleton at the target Python class's end (signature parameters mapped from the def's `<Arg>` types; the body
+ * defaults to raise NotImplementedError, configurable to pass); after generation consistency recomputes automatically
+ * (diagnostics cleared, via the existing observeRustDefFindings rescan). The target file comes from the diagnostic's
+ * bidirectional location face (relatedInformation), under the same resolution criteria as the lint rule — never re-guessed.
  */
 export class KBEngineDefPythonParityCodeActionProvider implements vscode.CodeActionProvider {
   /**
-   * C-19 交付②:def-method-missing-in-python 诊断的一键生成 CodeAction。
-   * 仅出现在「def 有 Python 无」方法上(诊断 code 对账),在目标 Python 类
-   * 末尾生成方法骨架(签名参数从 def `<Arg>` 类型映射,体默认 raise
-   * NotImplementedError,可配 pass);生成后一致性自动重算(诊断消除,走
-   * 既有 observeRustDefFindings 重扫)。目标文件取自诊断双向定位面
-   * (relatedInformation),与 lint 规则同一解析口径,不重新猜测。
-   * Rust-first(RUST-143 批 3):parityMethod 族装配走 textDocument/codeAction
-   * (目标 python 快照 readSharedFileSnapshot 作入参);快照面是单快照契约
-   * ——全部诊断同一目标文件才走 Rust(多目标逐诊断快照归 TS 车道);门关/
-   * 畸形面回 TS 既有实现(不部分采用)。
+   * C-19 delivery 2: the one-click generation CodeAction for the def-method-missing-in-python diagnostic.
+   * Appears only on "def has it, Python doesn't" methods (the diagnostic code reconciles), generating a method
+   * skeleton at the target Python class's end (signature parameters mapped from the def's `<Arg>` types; the body
+   * defaults to raise NotImplementedError, configurable to pass); after generation consistency recomputes automatically
+   * (diagnostics cleared, via the existing observeRustDefFindings rescan). The target file comes from the diagnostic's
+   * bidirectional location face (relatedInformation), under the same resolution criteria as the lint rule — never re-guessed.
+   * Rust-first (RUST-143 batch 3): the parityMethod family's assembly goes through textDocument/codeAction
+   * (the target python's readSharedFileSnapshot snapshot as input); the snapshot face is a single-snapshot contract
+   * — Rust runs only when every diagnostic targets the same file (multi-target per-diagnostic snapshots stay on the
+   * TS lane); gate-closed/malformed faces fall back to TS's existing implementation (never partially adopted).
    */
   async provideCodeActions(
     document: vscode.TextDocument,
@@ -448,7 +451,7 @@ export class KBEngineDefPythonParityCodeActionProvider implements vscode.CodeAct
       if (!diagnosticRangeIntersects(diagnostic.range, range)) {
         continue;
       }
-      // 双向定位面:目标 Python 文件 + 类名(lint 规则同一解析口径)。
+      // The bidirectional location face: the target Python file + class name (the lint rule's same resolution criteria).
       const related = diagnostic.relatedInformation?.[0];
       if (!related) {
         continue;
@@ -499,8 +502,9 @@ export class KBEngineDefPythonParityCodeActionProvider implements vscode.CodeAct
 }
 
 /**
- * 取 def 文档中同名方法节点的 `<Arg>` 类型序列(签名类型映射输入);
- * 解析不到(属性段同名/位置未落在方法名)→ 空数组(仅 (self) 签名)。
+ * Takes the same-named method node's `<Arg>` type sequence from the def document (the signature type mapping's
+ * input); unresolvable (a same-named property section/the position not on a method name) -> an empty array
+ * (a (self)-only signature).
  */
 export function collectMethodArgTypes(document: vscode.TextDocument, methodName: string): string[] {
   const ast = parseDefAst(document);
@@ -516,7 +520,7 @@ export function collectMethodArgTypes(document: vscode.TextDocument, methodName:
     .map(getNodeValue);
 }
 
-/** DFS 在方法段(BaseMethods/CellMethods/ClientMethods)内找同名方法元素。 */
+/** DFS finds the same-named method element inside the method sections (BaseMethods/CellMethods/ClientMethods). */
 export function findMethodElementByName(root: DefElementNode, name: string): DefElementNode | null {
   const stack: DefElementNode[] = [root];
   while (stack.length > 0) {
@@ -538,11 +542,11 @@ export function findMethodElementByName(root: DefElementNode, name: string): Def
 }
 
 /**
- * IDE-LINT-012:诊断行上按区间归属取 receiver——扫描 `self.<cell|base|client>.<方法>`
- * 调用,取方法名 token 与诊断区间 `[startChar, endChar)` 相交的那个 receiver;
- * 返回其角色,或 null(区间不覆盖任何 self.<receiver>.<方法>,不猜)。真实诊断
- * 区间紧贴方法名 token(交集即唯一);宽松区间也按第一个相交归属,同行两个
- * 不同 receiver 不会互串。
+ * IDE-LINT-012: picks the receiver on the diagnostic line by interval ownership — scans `self.<cell|base|client>.<method>`
+ * calls and takes the receiver whose method-name token intersects the diagnostic range `[startChar, endChar)`;
+ * returns its role, or null (the range covers no self.<receiver>.<method>, no guessing). A real diagnostic
+ * range hugs the method-name token (the intersection is unique); a loose range also assigns by the first intersection,
+ * so two different receivers on one line never cross-contaminate.
  */
 export function receiverFromDiagnosticLine(
   lineText: string,
@@ -563,16 +567,17 @@ export function receiverFromDiagnosticLine(
 
 export class KBEngineReceiverNoneGuardCodeActionProvider implements vscode.CodeActionProvider {
   /**
-   * B-7(2026-10-29 用户令):receiver-none 诊断的快速修复——使用行之前
-   * 插入早退守卫 `if not self.<receiver>:\n    return`(守卫文本由
-   * receiverNoneDiagnostics.buildReceiverNoneGuardEdit 纯函数产出,形态即
-   * 诊断面自认的 early-exit guard 一族,插入后重算该位不再报)。code 对账
-   * kbengine.receiverNone:段错配码/无码诊断不出(路由问题不是判空问题);
-   * 接收者从诊断行文本提取(self.<cell|base|client>.),提不出不猜;
-   * 同行同码多诊断去重只出一条;只插本文档,无命令型动作。
-   * Rust-first(RUST-143 批 3):receiverNone 族装配(receiver 区间归属+
-   * 包裹式首选/早退式次选)走 textDocument/codeAction;门关/畸形面回 TS
-   * 既有实现(不部分采用)。
+   * B-7 (the 2026-10-29 user order): the receiver-none diagnostic's quick fix — insert an early-exit guard
+   * `if not self.<receiver>:\n    return` before the using line (the guard text is produced by
+   * receiverNoneDiagnostics.buildReceiverNoneGuardEdit, a pure function; the form is exactly the diagnostic face's
+   * own early-exit guard family, and after insertion a recompute at that spot no longer reports). The code reconciles
+   * kbengine.receiverNone: a section-mismatched code/a codeless diagnostic stays out (routing problems are not
+   * null-check problems); the receiver is extracted from the diagnostic line's text (self.<cell|base|client>.);
+   * if it cannot be extracted, no guessing; same-line same-code diagnostics dedupe to one action; it touches only this
+   * document, no command-style actions.
+   * Rust-first (RUST-143 batch 3): the receiverNone family's assembly (receiver interval ownership +
+   * wrap-style preferred/early-exit second) goes through textDocument/codeAction; gate-closed/malformed faces fall
+   * back to TS's existing implementation (never partially adopted).
    */
   async provideCodeActions(
     document: vscode.TextDocument,
@@ -615,10 +620,10 @@ export class KBEngineReceiverNoneGuardCodeActionProvider implements vscode.CodeA
         continue;
       }
       const line = diagnostic.range.start.line;
-      // IDE-LINT-012:接收者从诊断锚定的调用取——诊断区间覆盖 `self.<r>.<方法>` 的
-      // 方法名 token,同行两个不同 receiver(如 `self.cell.a(); self.base.b()`)时
-      // 必须按区间归属取对应 receiver,不能取行首个 self.<r>. 否则会把第一个
-      // receiver 的修复错套给第二个的诊断。区间内定位不到 receiver 则不出(不猜)。
+      // IDE-LINT-012: the receiver comes from the call the diagnostic anchors — the diagnostic range covers
+      // the method-name token of `self.<r>.<method>`; with two different receivers on one line (e.g. `self.cell.a(); self.base.b()`)
+      // the corresponding receiver must be picked by interval ownership, never the line's first self.<r>. Otherwise the first
+      // receiver's fix would be mis-applied to the second's diagnostic. No receiver locatable inside the range means none is offered (no guessing).
       const receiver = receiverFromDiagnosticLine(
         document.lineAt(line).text,
         diagnostic.range.start.character,
@@ -638,7 +643,7 @@ export class KBEngineReceiverNoneGuardCodeActionProvider implements vscode.CodeA
         continue;
       }
       seen.add(dedupeKey);
-      // 包裹式(2026-10-30 用户令):判非 None 后继续,常见操作,首选靠前
+      // The wrap style (the 2026-10-30 user order): continue after the not-None verdict; the common operation; preferred, ranked first
       if (wrap) {
         const lines = text.split(/\r?\n/);
         const trailingNewline =
@@ -657,7 +662,7 @@ export class KBEngineReceiverNoneGuardCodeActionProvider implements vscode.CodeA
         wrapAction.edit = wrapEdit;
         actions.push(wrapAction);
       }
-      // 早退式:维持既有 B-7 口径,次选
+      // The early-exit style: keeps B-7's existing criteria; second choice
       if (guard) {
         const edit = new vscode.WorkspaceEdit();
         edit.insert(document.uri, new vscode.Position(guard.line, 0), guard.text);
@@ -675,23 +680,24 @@ export class KBEngineReceiverNoneGuardCodeActionProvider implements vscode.CodeA
 }
 
 /**
- * C-23(交付②):FIXED_DICT 子键赋值诊断(kbengine.fixedDictNestedMutation)
- * 的快速修复——整行子键赋值改写为整体重赋习语(`_fd = self.<属性>` →
- * `_fd[子键] = 值` → `self.<属性> = _fd`;编辑由 behaviorLints
- * buildFixedDictWholeReassignEdit 纯函数产出,替换后顶层赋值走引擎同步
- * 路径,重算该位不再报)。code 对账:非本码诊断不出;行文本形态不匹配
- * (多语句行/跨行)不出(不猜);只动本文档该行。
+ * C-23 (delivery 2): the quick fix for the FIXED_DICT sub-key assignment diagnostic (kbengine.fixedDictNestedMutation)
+ * — rewrites the whole-line sub-key assignment into the whole-reassign idiom (`_fd = self.<prop>` ->
+ * `_fd[subkey] = value` -> `self.<prop> = _fd`; the edit is produced by behaviorLints'
+ * buildFixedDictWholeReassignEdit, a pure function; after the replacement the top-level assignment takes the engine's
+ * sync path, and a recompute at that spot no longer reports). The code reconciles: other codes stay out; a line-text
+ * shape mismatch (multi-statement lines/cross-line) stays out (no guessing); only this document's line is touched.
  */
 export class KBEngineFixedDictWholeReassignCodeActionProvider implements vscode.CodeActionProvider {
   /**
-   * C-23(交付②):FIXED_DICT 子键赋值诊断(kbengine.fixedDictNestedMutation)
-   * 的快速修复——整行子键赋值改写为整体重赋习语(`_fd = self.<属性>` →
-   * `_fd[子键] = 值` → `self.<属性> = _fd`;编辑由 behaviorLints
-   * buildFixedDictWholeReassignEdit 纯函数产出,替换后顶层赋值走引擎同步
-   * 路径,重算该位不再报)。code 对账:非本码诊断不出;行文本形态不匹配
-   * (多语句行/跨行)不出(不猜);只动本文档该行。
-   * Rust-first(RUST-143 批 3):fixedDict 族装配(形态判别+整行段替换)
-   * 走 textDocument/codeAction;门关/畸形面回 TS 既有实现(不部分采用)。
+   * C-23 (delivery 2): the quick fix for the FIXED_DICT sub-key assignment diagnostic (kbengine.fixedDictNestedMutation)
+   * — rewrites the whole-line sub-key assignment into the whole-reassign idiom (`_fd = self.<prop>` ->
+   * `_fd[subkey] = value` -> `self.<prop> = _fd`; the edit is produced by behaviorLints'
+   * buildFixedDictWholeReassignEdit, a pure function; after the replacement the top-level assignment takes the engine's
+   * sync path, and a recompute at that spot no longer reports). The code reconciles: other codes stay out; a line-text
+   * shape mismatch (multi-statement lines/cross-line) stays out (no guessing); only this document's line is touched.
+   * Rust-first (RUST-143 batch 3): the fixedDict family's assembly (shape discrimination + whole-line segment
+   * replacement) goes through textDocument/codeAction; gate-closed/malformed faces fall back to TS's existing
+   * implementation (never partially adopted).
    */
   async provideCodeActions(
     document: vscode.TextDocument,

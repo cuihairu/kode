@@ -1,45 +1,45 @@
 /**
- * KBEngine 实体脚本回调数据
+ * KBEngine entity script callback data
  *
- * 全部条目依据本机 KBEngine 源码取证：
- * 每个回调的 sourceLocation 指向引擎调用该脚本回调的确切位置；
- * 签名参数取自调用点的 Py_BuildValue / SCRIPT_OBJECT_CALL_ARGS 格式串。
- * 未在源码中出现的回调一律不收录。
+ * Every entry is evidenced against the local KBEngine source:
+ * each callback's sourceLocation points at the exact spot the engine invokes that script callback;
+ * signature args come from the call site's Py_BuildValue / SCRIPT_OBJECT_CALL_ARGS format string.
+ * Callbacks absent from the source are never included.
  */
 
 export interface KBEngineHook {
-  /** 回调名称 */
+  /** The callback name */
   name: string;
-  /** 回调分类 */
+  /** The callback category */
   category: HookCategory;
-  /** 简短描述 */
+  /** The short description */
   description: string;
-  /** 详细说明 */
+  /** The detailed explanation */
   documentation: string;
-  /** 函数签名 */
+  /** The function signature */
   signature: string;
-  /** 调用时机 */
+  /** When it is invoked */
   timing: string;
-  /** 使用示例 */
+  /** A usage example */
   example?: string;
-  /** 引擎源码调用位置（文件:行号） */
+  /** The engine source call site (file:line) */
   sourceLocation?: string;
 }
 
 export type HookCategory =
-  | 'lifecycle'      // 实体生命周期
-  | 'database'       // 数据库与归档
-  | 'movement'       // 移动
-  | 'space'          // 空间
-  | 'teleport'       // 传送
-  | 'trap'           // 陷阱
+  | 'lifecycle'      // entity lifecycle
+  | 'database'       // database and archival
+  | 'movement'       // movement
+  | 'space'          // space
+  | 'teleport'       // teleport
+  | 'trap'           // traps
   | 'cell'           // Cell
-  | 'witness'        // 视野
-  | 'control'        // 控制权
-  | 'client';        // 客户端
+  | 'witness'        // view
+  | 'control'        // control
+  | 'client';        // client
 
 export const KBENGINE_HOOKS: KBEngineHook[] = [
-  // ==================== 实体生命周期 ====================
+  // ==================== entity lifecycle ====================
   {
     name: 'onDestroy',
     category: 'lifecycle',
@@ -77,7 +77,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
     sourceLocation: 'kbe/src/server/cellapp/entity.cpp:3871; kbe/src/server/baseapp/entity.cpp:1083'
   },
 
-  // ==================== 数据库与归档 ====================
+  // ==================== database and archival ====================
   {
     name: 'onWriteToDB',
     category: 'database',
@@ -103,7 +103,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
     sourceLocation: 'kbe/src/server/baseapp/entity.cpp:1298'
   },
 
-  // ==================== 移动 ====================
+  // ==================== movement ====================
   {
     name: 'onMove',
     category: 'movement',
@@ -150,7 +150,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
     sourceLocation: 'kbe/src/server/cellapp/entity.cpp:3098'
   },
 
-  // ==================== 空间 ====================
+  // ==================== space ====================
   {
     name: 'onEnterSpace',
     category: 'space',
@@ -187,7 +187,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
     sourceLocation: 'kbe/src/server/cellapp/entity.cpp:387'
   },
 
-  // ==================== 传送 ====================
+  // ==================== teleport ====================
   {
     name: 'onTeleport',
     category: 'teleport',
@@ -222,7 +222,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
     sourceLocation: 'kbe/src/server/baseapp/entity.cpp:1558; kbe/src/server/cellapp/entity.cpp:3797'
   },
 
-  // ==================== 陷阱 ====================
+  // ==================== traps ====================
   {
     name: 'onEnterTrap',
     category: 'trap',
@@ -328,7 +328,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
     sourceLocation: 'kbe/src/server/cellapp/entity.cpp:3863'
   },
 
-  // ==================== 视野 ====================
+  // ==================== view ====================
   {
     name: 'onGetWitness',
     category: 'witness',
@@ -397,7 +397,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
     sourceLocation: 'kbe/src/server/cellapp/witness.cpp:899'
   },
 
-  // ==================== 控制权 ====================
+  // ==================== control ====================
   {
     name: 'onLoseControlledBy',
     category: 'control',
@@ -410,7 +410,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
     sourceLocation: 'kbe/src/server/cellapp/entity.cpp:1513'
   },
 
-  // ==================== 客户端 ====================
+  // ==================== client ====================
   {
     name: 'onClientEnabled',
     category: 'client',
@@ -472,7 +472,7 @@ export const KBENGINE_HOOKS: KBEngineHook[] = [
   }
 ];
 
-/** 钩子分类标签(英文源串;中文经 vscode.l10n 出,见 languageProviders 展示面) */
+/** The hook category labels (English source strings; Chinese goes out via vscode.l10n, see languageProviders' presentation face) */
 export const HOOK_CATEGORY_NAMES: Record<HookCategory, string> = {
   lifecycle: 'Entity Lifecycle',
   database: 'Database & Archiving',
@@ -486,12 +486,12 @@ export const HOOK_CATEGORY_NAMES: Record<HookCategory, string> = {
   client: 'Client'
 };
 
-// 按分类获取钩子
+// get hooks by category
 export function getHooksByCategory(category: HookCategory): KBEngineHook[] {
   return KBENGINE_HOOKS.filter(hook => hook.category === category);
 }
 
-// 根据名称查找钩子
+// find a hook by name
 export function getHookByName(name: string): KBEngineHook | undefined {
   return KBENGINE_HOOKS.find(hook => hook.name === name);
 }

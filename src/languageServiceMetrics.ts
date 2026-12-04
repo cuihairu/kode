@@ -1,8 +1,8 @@
-// 语言服务性能记录器(PR1,评审 docs/review/2026-10-22 §2.2):
-// 统一口径记录 hover/definition/completion/diagnostics 与索引扫描的耗时、
-// 子阶段、文件发现/读取/解析计数、缓存命中与「是否等初始化」。
-// 约束:单调时钟(performance.now,不含墙钟回拨);详细样本默认关闭
-// (只留聚合分位数);不记录任何用户代码文本,仅记路径类别/计数/耗时。
+// The language-service performance recorder (PR1, review docs/review/2026-10-22 section 2.2):
+// one unified criteria recording hover/definition/completion/diagnostics and index-scan durations,
+// sub-phases, file discovery/read/parse counts, cache hits, and "waited on init".
+// Constraints: a monotonic clock (performance.now, no wall-clock rollback); detailed samples off by default
+// (only aggregate quantiles kept); no user code text is ever recorded, only path categories/counts/durations.
 
 import { performance } from 'perf_hooks';
 import {
@@ -36,22 +36,22 @@ export type LanguageServiceEventName =
 
 export type OperationStatus = 'ok' | 'miss' | 'cancelled' | 'error';
 
-/** 每条样本的维度字段(全部是数字/枚举,不含用户文本) */
+/** The dimension fields of each sample (all numbers/enums, no user text) */
 export interface OperationMeta {
   /** 'python' | 'def' | 'xml' | 'entities' | 'types' ... */
   fileKind?: string;
-  /** 资产根/工作区根标识(路径,不进详细日志正文以外的导出) */
+  /** The asset root/workspace root identifier (a path; never exported outside the detailed log body) */
   assetRoot?: string;
   indexGeneration?: number;
   documentVersion?: number;
-  /** 本次请求是否等待了首次扫描/索引初始化 */
+  /** Whether this request waited on the first scan/index initialization */
   waitedForInit?: boolean;
 }
 
 export interface MetricsSample {
   name: LanguageServiceEventName;
   requestId: number;
-  /** 单调时钟起点(performance.now 原值,非墙钟) */
+  /** The monotonic clock's origin (performance.now's raw value, not wall clock) */
   startedAt: number;
   elapsedMs: number;
   status: OperationStatus;
@@ -67,9 +67,9 @@ export interface MetricsSample {
 
 export interface OperationSummary {
   name: LanguageServiceEventName;
-  /** elapsed 分位数采样窗口内的样本数;statusCounts/缓存/文件计数不受窗口影响,仍全程累计 */
+  /** The sample count inside elapsed's quantile sampling window; statusCounts/cache/file counts are not windowed and still accumulate over the whole run */
   count: number;
-  /** 采样窗口外被丢弃的 elapsed 样本数(全程累计);count+elapsedDropped=该事件全程观测数 */
+  /** The number of elapsed samples dropped outside the sampling window (accumulated over the whole run); count + elapsedDropped = that event's full-run observation count */
   elapsedDropped: number;
   p50Ms: number;
   p95Ms: number;
@@ -78,7 +78,7 @@ export interface OperationSummary {
   avgMs: number;
   totalMs: number;
   cacheHitRate: number;
-  /** 原始命中/未命中计数(PR2 起导出,报告直接引用,不再由命中率反推) */
+  /** The raw hit/miss counts (exported since PR2; the report cites them directly, no longer derived from hit rate) */
   cacheHits: number;
   cacheMisses: number;
   waitedForInitCount: number;
@@ -90,22 +90,22 @@ export interface OperationSummary {
 
 export interface LanguageServiceOperation extends OperationMeta {
   readonly requestId: number;
-  /** 累加计数(文件发现/读取/解析、缓存命中/未命中) */
+  /** The accumulating counters (file discovery/read/parse, cache hit/miss) */
   countFileDiscovery(count?: number): void;
   countFileRead(count?: number): void;
   countFileParse(count?: number): void;
   countCacheHit(count?: number): void;
   countCacheMiss(count?: number): void;
-  /** 子阶段计时:stop() 后把耗时累加进样本 subPhases[label] */
+  /** Sub-phase timing: after stop(), the duration accumulates into the sample's subPhases[label] */
   startSubPhase(label: string): () => void;
   end(status?: OperationStatus): void;
 }
 
 const DETAILED_LIMIT = 500;
 
-/** 聚合 elapsed 分位数的采样窗口(IDE-RES-004):每事件名只保留最近样本,
- *  超过 2×上限时一次性丢回上限(分块截断,摊销 O(1),不做逐条 shift);
- *  计数字段(statusCounts/缓存/文件计数)不进窗口,仍全程累计。 */
+/** The aggregated elapsed quantiles' sampling window (IDE-RES-004): keep only the most recent samples per event name,
+ *  and when past 2x the cap, drop back to the cap in one shot (chunked truncation, amortized O(1), never per-item shift);
+ *  count fields (statusCounts/cache/file counts) never enter the window and still accumulate over the whole run. */
 const ELAPSED_SAMPLE_LIMIT = 2000;
 
 const summaries = new Map<LanguageServiceEventName, {
@@ -125,7 +125,7 @@ let detailedEnabled = false;
 let requestCounter = 0;
 let logHub: { info(input: { source: string; component: string; text: string }): void } | null = null;
 
-/** 单调时钟:Node16+/浏览器同源 performance.now,毫秒小数 */
+/** The monotonic clock: Node16+/browser's shared performance.now, milliseconds with decimals */
 function monotonicNow(): number {
   return performance.now();
 }
@@ -135,12 +135,12 @@ export function nextRequestId(): number {
   return requestCounter;
 }
 
-/** LogHub 注入点(与 hoverBudget 同款):接线后详细记录可同步进时间线 */
+/** The LogHub injection point (the same shape as hoverBudget): once wired, detailed records can flow into the timeline */
 export function setLanguageServiceMetricsLogHub(hub: typeof logHub): void {
   logHub = hub;
 }
 
-/** 详细样本开关:默认关闭;命令面板/排障时按需打开 */
+/** The detailed-sample switch: off by default; turned on demand from the command palette/troubleshooting */
 export function setDetailedRecordingEnabled(enabled: boolean): void {
   detailedEnabled = enabled;
 }
@@ -149,12 +149,12 @@ export function isDetailedRecordingEnabled(): boolean {
   return detailedEnabled;
 }
 
-/** 最近详细样本(未开启时为空数组;环形缓冲,只留最近 500 条) */
+/** The recent detailed samples (an empty array when off; a ring buffer keeping only the latest 500) */
 export function getRecentDetailedSamples(): readonly MetricsSample[] {
   return detailedSamples;
 }
 
-/** 测试与跨基线对比用:清空全部聚合与详细样本(不影响开关与计数器) */
+/** For tests and cross-baseline comparison: clear all aggregates and detailed samples (does not touch the switch or counters) */
 export function resetLanguageServiceMetrics(): void {
   summaries.clear();
   detailedSamples.length = 0;
@@ -231,7 +231,7 @@ const NAME_WIDTH = Math.max(...(['hover', 'definition', 'completion', 'diagnosti
   'python-composition-roots', 'entity-mapping-scan', 'semantic-query', 'type-registry-query',
   'file-discovery', 'document-parse'] as const).map(name => name.length));
 
-/** 命令面板汇总文本:每个事件一行,分位数/命中率/计数同口径(无用户文本) */
+/** The command-palette summary text: one line per event, quantiles/hit rate/counts under one criteria (no user text) */
 export function getLanguageServiceSummaryReport(): string {
   const all = getAllOperationSummaries();
   const readTotals = getFileReadTotals();
@@ -239,9 +239,9 @@ export function getLanguageServiceSummaryReport(): string {
     `file reads: ${readTotals.reads} total / ${readTotals.bytes} bytes ` +
     `(detail ring ${getRecentFileReads().length}/${FILE_READ_RING_LIMIT}, ` +
     `verbose ${isFileReadVerbose() ? 'on' : 'off'})`;
-  // 共享原文缓存对账面(2026-11-24 索引序节):evictions 此前零消费者,
-  // LRU 是否在真跑(语料文本 > 预算)无从判断,「倒序索引值不值」无从裁。
-  // 预算同报,便于直接读「evictions>0 是否由预算太小引起」。
+  // The shared source-text cache's parity face (the 2026-11-24 index-order section): evictions had zero consumers before,
+  // so whether the LRU was really running (corpus text > budget) was unknowable and "is the inverted index worth it" unruled.
+  // The budget is reported alongside, so "is evictions>0 caused by a too-small budget" reads directly.
   const cacheStats = getSharedFileTextCache().snapshotStats();
   const cacheLine =
     `shared text cache: entries=${cacheStats.entries} hits=${cacheStats.hits} ` +
@@ -273,7 +273,7 @@ export function getLanguageServiceSummaryReport(): string {
 function commitSample(sample: MetricsSample): void {
   const entry = summaryFor(sample.name);
   entry.elapsed.push(sample.elapsedMs);
-  // 采样窗口:满 2×上限才一次性丢回上限(分块截断摊销 O(1)),丢弃量累计可对账
+  // The sampling window: only at 2x the cap does it drop back to the cap in one shot (chunked truncation amortizes O(1)); drops accumulate for reconciliation
   if (entry.elapsed.length >= ELAPSED_SAMPLE_LIMIT * 2) {
     const dropped = entry.elapsed.length - ELAPSED_SAMPLE_LIMIT;
     entry.elapsed.splice(0, dropped);
@@ -303,19 +303,19 @@ function commitSample(sample: MetricsSample): void {
   }
 }
 
-/** 开始一次操作计时;end() 落样本。忘记 end 的样本不进聚合(避免半程数据污染分位数) */
+/** Start one operation's timing; end() lands the sample. Samples that forgot end() never enter aggregates (half-way data must not pollute quantiles) */
 /**
- * IDE-MET-008:在册活动任务台账——start 入册/end 出册(含 cancelled 终态)。
- * 取消后残留任务从账上读,不从 provider 空返回值推断。
+ * IDE-MET-008: the registered active task ledger — start registers, end un-registers (a cancelled terminal state
+ * included). Residual tasks after cancellation are read from the ledger, never inferred from a provider's empty return.
  */
 const activeByName = new Map<string, number>();
 
-/** 各操作族当前在册数(拷贝快照;空对象=零在册) */
+/** Each operation family's currently registered count (a copied snapshot; an empty object = zero registered) */
 export function getActiveOperationCounts(): Record<string, number> {
   return Object.fromEntries(activeByName);
 }
 
-/** 渲染活动任务报告:操作族在册数 + 诊断调度器排队/在途(DIA-006 诚实面) */
+/** Renders the active-task report: operation families' registered counts + the diagnostics dispatcher's queued/in-flight (DIA-006's honest face) */
 export function renderActiveTasksReport(input: {
   operationCounts: Record<string, number>;
   scheduler: { queued: number; inFlight: number };
@@ -410,7 +410,7 @@ export function startLanguageServiceOperation(
   return operation;
 }
 
-/** 热路径便捷打点(如 document-parse):一条样本直落聚合;subPhases 缺省空(无子阶段) */
+/** The hot-path convenience mark (e.g. document-parse): one sample lands straight into the aggregate; subPhases defaults empty (no sub-phases) */
 export function recordLanguageServiceOperation(
   name: LanguageServiceEventName,
   elapsedMs: number,

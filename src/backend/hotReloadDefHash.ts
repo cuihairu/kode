@@ -1,40 +1,40 @@
 /**
- * .def Hash/Digest 三路径(书 docs/kode2/KODE_2_COMPLETE_TODO.md §19,委托书
- * HR-PR-03 口径):传输 ok / accepted / applied 三条接受判定 + 客户端 .def
- * 内容 hash + 引擎 Digest 协商描桩,并复用 HR-PR-02(tempEdit)回执链路回显。
+ * The .def Hash/Digest three-path face (book docs/kode2/KODE_2_COMPLETE_TODO.md section 19, the delegation
+ * sheet HR-PR-03's criteria): the transport ok / accepted / applied three acceptance verdicts + the client .def
+ * content hash + engine Digest negotiation staked out, reusing HR-PR-02's (tempEdit) receipt chain for echo.
  *
- * 铁律(书 §19.1 HTTP 成功分类 / §19.4 安全约束):
- * - transport_success ≠ accepted ≠ applied,三层各自取证、不得互相冒充;
- * - applied 只信引擎明确回执(evidence === 'confirmed'),未知(unknown)与
- *   否认(denied)一律 false——unknown 即 false,不猜、不升级、不绿显;
- * - 客户端 hash 只用现成原语(node:crypto sha256),不自创哈希;
- * - 引擎 Digest 算法在本仓库无任何证据(HR-AUDIT-008,唯一 sha256 在
- *   logHub.ts 日志去重):协商接口恒返回 algorithm='unknown' / negotiated=false,
- *   unknown 算法禁止与客户端 hash 比对,不替引擎猜算法;
- * - .def / types.xml / entities.xml 不得默认自动应用(书 §19.4 安全约束),
- *   本模块只做指纹与判定,不提供任何「.def 已热更」的结论面。
- * 纯逻辑无 vscode 依赖,单测用例直驱;执行编排仍归 hotReloadTempEdit.ts。
+ * Iron laws (book section 19.1 HTTP success classification / section 19.4 security constraints):
+ * - transport_success ≠ accepted ≠ applied; all three layers evidence independently and never impersonate each other;
+ * - applied trusts only the engine's explicit receipt (evidence === 'confirmed'); unknown and
+ *   denied are always false — unknown means false, no guessing, no escalating, no green display;
+ * - the client hash uses only the ready-made primitive (node:crypto sha256); no homemade hashing;
+ * - the engine Digest algorithm has zero evidence in this repo (HR-AUDIT-008; the only sha256 is in
+ *   logHub.ts's log dedup): the negotiation interface always returns algorithm='unknown' / negotiated=false;
+ *   an unknown algorithm is forbidden from comparing against the client hash; the engine's algorithm is never guessed;
+ * - .def / types.xml / entities.xml must not auto-apply by default (book section 19.4's security constraint);
+ *   this module only does fingerprinting and verdicts, never providing any ".def hot-reloaded" conclusion face.
+ * Pure logic, zero vscode; unit cases drive it directly; execution orchestration stays with hotReloadTempEdit.ts.
  */
 
 import { createHash } from 'crypto';
 
 import type { TempEditReloadOutcome } from './hotReloadTempEdit';
 
-/** 客户端 .def 内容 hash:sha256 hex(现成原语,禁自创) */
+/** The client .def content hash: sha256 hex (a ready-made primitive; homemade forbidden) */
 export interface DefContentHash {
-  /** 恒 'sha256':仓库内既有原语(logHub.ts 同源 node:crypto) */
+  /** Always 'sha256': the repo's existing primitive (logHub.ts's same node:crypto source) */
   readonly algorithm: 'sha256';
-  /** 原始内容 UTF-8 字节摘要,64 位小写 hex */
+  /** The raw content's UTF-8 byte digest, 64-char lowercase hex */
   readonly digest: string;
-  /** 摘要输入字节数(供回显/日志对账,不参与判定) */
+  /** The digest's input byte count (for echo/log reconciliation; never part of the verdict) */
   readonly byteLength: number;
 }
 
 /**
- * 客户端 .def 内容 hash(纯函数):对给定原始文本做 UTF-8 sha256。
- * 边界声明:这是**客户端原始内容指纹**——BOM/换行归一化、引擎侧 canonical
- * 形式均 unknown(HR-AUDIT-008),因此该 hash 只用于本地对账(变更检测/
- * lastRequestedHash 之类),在 Digest 协商成功前不得与任何引擎摘要比对。
+ * The client .def content hash (pure function): UTF-8 sha256 over the given raw text.
+ * Boundary statement: this is the **client's raw-content fingerprint** — BOM/line-ending normalization and the
+ * engine-side canonical form are all unknown (HR-AUDIT-008), so this hash serves local reconciliation only (change
+ * detection/lastRequestedHash and the like) and must not compare against any engine digest before Digest negotiation succeeds.
  */
 export function hashDefContent(content: string): DefContentHash {
   const bytes = Buffer.from(content, 'utf8');
@@ -42,33 +42,33 @@ export function hashDefContent(content: string): DefContentHash {
   return { algorithm: 'sha256', digest, byteLength: bytes.byteLength };
 }
 
-/** 单项证据状态:confirmed=明确回执;denied=明确否认;unknown=无证据(默认) */
+/** One evidence item's state: confirmed = an explicit receipt; denied = an explicit denial; unknown = no evidence (the default) */
 export type ReceiptEvidence = 'confirmed' | 'denied' | 'unknown';
 
-/** 三路径判定输入:传输回执 + 可选 accepted/applied 证据(缺省即 unknown) */
+/** The three-path verdict's input: the transport receipt + optional accepted/applied evidence (omitted = unknown) */
 export interface ThreePathInput {
-  /** 传输层回执可用(HTTP 2xx / quick action 通道确认执行) */
+  /** The transport layer's receipt is available (HTTP 2xx / the quick-action channel confirming execution) */
   readonly transportOk: boolean;
-  /** 服务端「接受」证据;无回执字段即 unknown,不猜 */
+  /** The server's "accepted" evidence; no receipt field means unknown, never guessed */
   readonly accepted?: ReceiptEvidence;
-  /** 引擎「已应用」证据;只有引擎明确回执才允许 confirmed */
+  /** The engine's "applied" evidence; only the engine's explicit receipt may be confirmed */
   readonly applied?: ReceiptEvidence;
 }
 
-/** 三路径判定结果(书 §19.1:transport_success ≠ accepted ≠ applied) */
+/** The three-path verdict result (book section 19.1: transport_success ≠ accepted ≠ applied) */
 export interface ThreePathVerdict {
-  /** 传输层:回执可用(或上层证据反证传输成功) */
+  /** The transport layer: a receipt available (or upper-layer evidence proving transport succeeded) */
   readonly transportOk: boolean;
-  /** accepted 判定:仅 confirmed 为 true */
+  /** The accepted verdict: true only when confirmed */
   readonly accepted: boolean;
-  /** applied 判定:仅 confirmed 为 true;unknown/denied 一律 false */
+  /** The applied verdict: true only when confirmed; unknown/denied always false */
   readonly applied: boolean;
-  /** accepted/applied 原始证据状态(回显/日志同源,不丢 unknown 信息) */
+  /** The accepted/applied raw evidence states (echo/log same-source; the unknown information is never lost) */
   readonly acceptedState: ReceiptEvidence;
   readonly appliedState: ReceiptEvidence;
-  /** 最高已达路径:applied > accepted-unverified > sent-unverified > transport-failed */
+  /** The highest path reached: applied > accepted-unverified > sent-unverified > transport-failed */
   readonly path: 'applied' | 'accepted-unverified' | 'sent-unverified' | 'transport-failed';
-  /** 结果一句话(回显/详情同源) */
+  /** The result in one sentence (echo/details same-source) */
   readonly detail: string;
 }
 
@@ -76,14 +76,14 @@ const normalizeEvidence = (value: ReceiptEvidence | undefined): ReceiptEvidence 
   value === 'confirmed' || value === 'denied' ? value : 'unknown';
 
 /**
- * 三路径接受判定(纯函数):
- * - accepted=true 仅当 accepted 证据 confirmed;
- * - applied=true 仅当 applied 证据 confirmed——unknown 即 false,这是
- *   「未知不谎报已应用」铁律的编译外运行时闸门;
- * - accepted/applied 的 confirmed 回执本身反证传输成功(transportOk 升为 true):
- *   服务端/引擎能回执,传输必然已成功;
- * - applied=true 而 accepted=unknown 时 accepted 仍如实报 false(证据缺失
- *   不因更高层证据而补齐,各路径独立取证)。
+ * The three-path acceptance verdict (pure function):
+ * - accepted=true only when the accepted evidence is confirmed;
+ * - applied=true only when the applied evidence is confirmed — unknown means false; this is the runtime gate of
+ *   the iron law "unknown never lies about applied";
+ * - accepted/applied's confirmed receipts themselves prove transport succeeded (transportOk rises to true):
+ *   if the server/engine can return a receipt, transport necessarily succeeded;
+ * - when applied=true but accepted=unknown, accepted still honestly reports false (missing evidence is never
+ *   backfilled by higher-layer evidence; each path evidences independently).
  */
 export function classifyThreePath(input: ThreePathInput): ThreePathVerdict {
   const acceptedState = normalizeEvidence(input.accepted);
@@ -137,37 +137,38 @@ export function classifyThreePath(input: ThreePathInput): ThreePathVerdict {
 }
 
 /**
- * 引擎 Digest 协商(委托书 ③:未知标 unknown 不猜)。
- * C-18 证据落地:引擎 EntityDef::md5() 算法已规范推导(kbengine 732b389,
- * entitydef.cpp/scriptdef_module.cpp/datatype.cpp/property.cpp/method.cpp
- * 逐字节镜像),引擎 Digest 算法为 **md5**(输出大写 32-hex,md5.cpp:65-72)。
- * 客户端侧计算引擎格式 MD5 的唯一入口是 Rust 权威实现(computeDefMd5InRust),
- * 协商经传入该结果完成;Rust 不可用(无门/失败)时协商退化为 unknown——
- * unknown 一律不参与比对,不猜、不替引擎猜算法。
+ * The engine Digest negotiation (delegation item 3: unknown is labeled unknown, never guessed).
+ * C-18's evidence landing: the engine EntityDef::md5() algorithm is now canonically derived (kbengine 732b389,
+ * entitydef.cpp/scriptdef_module.cpp/datatype.cpp/property.cpp/method.cpp mirrored byte by byte); the engine
+ * Digest algorithm is **md5** (uppercase 32-hex output, md5.cpp:65-72).
+ * The only entry for computing the engine-format MD5 on the client side is the Rust authoritative implementation
+ * (computeDefMd5InRust); negotiation completes by passing that result in. When Rust is unavailable (no gate/failure),
+ * negotiation degrades to unknown — unknown never participates in comparison, no guessing, never guessing the
+ * engine's algorithm on its behalf.
  *
- * HR-AUDIT-008 旧结论(仓库内引擎 Digest 算法零证据)已被 C-18 推翻:md5
- * 算法现在有仓库内证据(规范推导 + RFC1321 向量 + 平台 md5 对拍 + 手推
- * 锚点)。保留 unknown 常量作退化哨兵,不删(历史回显/测试同源)。
+ * HR-AUDIT-008's old conclusion (zero in-repo evidence for the engine Digest algorithm) has been overturned by
+ * C-18: the md5 algorithm now has in-repo evidence (canonical derivation + RFC1321 vectors + platform md5 parity +
+ * hand-derived anchors). The unknown constant stays as the degradation sentinel and is not deleted (historical echo/tests same-source).
  */
 export const ENGINE_DIGEST_ALGORITHM = 'unknown' as const;
-/** C-18:引擎 EntityDef::md5() 实际算法 */
+/** C-18: the engine EntityDef::md5()'s actual algorithm */
 export const ENGINE_DIGEST_ALGORITHM_MD5 = 'md5' as const;
 
 export interface DefDigestHandshake {
-  /** 'md5'(C-18 已证引擎算法)或 'unknown'(Rust 不可用退化) */
+  /** 'md5' (C-18 proved the engine algorithm) or 'unknown' (Rust unavailable, degraded) */
   readonly algorithm: typeof ENGINE_DIGEST_ALGORITHM | typeof ENGINE_DIGEST_ALGORITHM_MD5;
-  /** true=协商出已知算法(md5);false=未协商(unknown) */
+  /** true = negotiated a known algorithm (md5); false = not negotiated (unknown) */
   readonly negotiated: boolean;
-  /** md5 协商成功时携带引擎格式复合摘要(客户端经 Rust 重算) */
+  /** When md5 negotiation succeeds, carries the engine-format composite digest (recomputed on the client via Rust) */
   readonly digest?: string;
-  /** 边界声明(回显/日志同源) */
+  /** The boundary statement (echo/log same-source) */
   readonly reason: string;
 }
 
 /**
- * Digest 协商入口:传入客户端经 Rust 重算的引擎格式 MD5(computeDefMd5InRust
- * 的 md5 字段)则协商为 md5/已协商;缺省(未传或 Rust 不可用)退回
- * unknown/未协商,不做任何猜测性匹配。
+ * The Digest negotiation entry: passing the engine-format MD5 the client recomputed via Rust (computeDefMd5InRust's
+ * md5 field) negotiates md5/negotiated; omitted (not passed or Rust unavailable) falls back to
+ * unknown/not-negotiated — no speculative matching of any kind.
  */
 export function negotiateEngineDigest(engineMd5?: string): DefDigestHandshake {
   if (engineMd5 && engineMd5.length === 32) {
@@ -186,19 +187,19 @@ export function negotiateEngineDigest(engineMd5?: string): DefDigestHandshake {
   };
 }
 
-/** 引擎 Digest 比对请求:algorithm 未协商成功前 comparable 恒 false */
+/** The engine digest comparison request: comparable is always false before the algorithm is negotiated */
 export interface DigestComparison {
-  /** 恒 false:客户端原文 sha256 与引擎复合 MD5 属不同输入/不同算法,跨类永不互比 */
+  /** Always false: the client's raw-text sha256 and the engine's composite MD5 are different inputs/different algorithms; cross-category comparisons never happen */
   readonly comparable: false;
   readonly reason: string;
 }
 
 /**
- * 引擎摘要比对闸门:unknown 算法一律拒绝比对;即便 md5 已协商,客户端
- * hashDefContent 是**原文 sha256**,与引擎复合 MD5 是不同算法/不同输入
- * (结构化字节流),跨类永不互比——防止拿客户端 sha256 冒充引擎 Digest
- * 得出「内容一致/已应用」的假结论。引擎↔引擎的 md5 对拍归 compare 面
- * 之外(运行时回执 vs 本地重算,见 hotReloadRevisionEvidence 证据册)。
+ * The engine digest comparison gate: an unknown algorithm is always refused comparison; even with md5 negotiated, the
+ * client's hashDefContent is the **raw text's sha256**, while the engine's composite MD5 is a different algorithm/different
+ * input (a structured byte stream) — cross-category comparisons never happen, preventing the client's sha256 from posing as
+ * the engine Digest and producing the false verdict "content matches/applied". Engine<->engine md5 parity lives outside the
+ * compare face (runtime receipt vs local recompute, see hotReloadRevisionEvidence's evidence book).
  */
 export function compareEngineDigest(
   handshake: DefDigestHandshake,
@@ -217,12 +218,12 @@ export function compareEngineDigest(
 }
 
 /**
- * HR-PR-02 回执链路接入(委托书 ④):把 tempEdit 的 outcome(回显已走
- * 输出+问题通道)映射为三路径判定。映射口径:
- * - phase='sent-unverified':传输 ok,accepted/applied 取外部证据(缺省
- *   unknown)——这正是 HR-PR-02「已发送(未确认)」语义的三路径化;
- * - 其余 phase(读/写/还原/通道失败):transportOk=false;
- * - applied 依旧只信引擎明确回执,本映射自身永不产生 confirmed。
+ * The HR-PR-02 receipt chain hookup (delegation item 4): maps tempEdit's outcome (already echoed via the
+ * output + problems channels) into the three-path verdict. The mapping criteria:
+ * - phase='sent-unverified': transport ok, accepted/applied taken from external evidence (omitted =
+ *   unknown) — exactly HR-PR-02's "sent (unconfirmed)" semantics made three-path;
+ * - the other phases (read/write/restore/channel failure): transportOk=false;
+ * - applied still trusts only the engine's explicit receipt; this mapping itself never produces confirmed.
  */
 export function verdictFromTempEditOutcome(
   outcome: TempEditReloadOutcome,
@@ -235,7 +236,7 @@ export function verdictFromTempEditOutcome(
   });
 }
 
-/** 三路径回显行(复用 HR-PR-02 的符号口径:✓/✗/●,已发送(未确认)文案) */
+/** The three-path echo lines (reusing HR-PR-02's symbol criteria: ✓/✗/●, the "sent (unconfirmed)" copy) */
 export function formatThreePathEcho(
   label: string,
   hash: DefContentHash,

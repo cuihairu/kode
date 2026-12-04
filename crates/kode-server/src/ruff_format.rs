@@ -1,24 +1,24 @@
-//! .py 源码 format via ruff(2026-11-18 批 A,巡检单
-//! kode-ruff-format-statusbar.md;A 案 shell out,与 ruff_lint 同源口径)。
+//! .py source formatting via ruff (batch A, 2026-11-18, inspection sheet
+//! kode-ruff-format-statusbar.md; option A shells out, sharing ruff_lint's source criteria).
 //!
-//! 命令面 `$/kode/ruff/format`(经 `$/kode/rpc` 单臂派发):入参
-//! `{content: string, fileName: string, ruffPath?: string}`,出
+//! The command face `$/kode/ruff/format` (dispatched via the `$/kode/rpc` single arm): input
+//! `{content: string, fileName: string, ruffPath?: string}`, output
 //! `{available, version?, formatted}`。
 //!
-//! - **stdin→stdout 管道**:`ruff format --stdin-filename <file> -`——文件
-//!   不落盘,内容经 stdin 进、格式化结果经 stdout 回(内容无损 roundtrip)。
-//! - **py37 锁死**:与 ruff_lint 同判——KBEngine 3.7.3 的 Python 面向 3.7,
-//!   恒传 `--target-version py37`。
-//! - **不写用户工作区**:`--no-cache`(与 ruff_lint 同口径,绝不落
-//!   `.ruff_cache/` 进 KBEngine 工程)。
-//! - **缺 ruff 如实回退不报错**:`available:false`(A 案口径;TS 侧据此走
-//!   同意式安装先例)。
-//! - **失败如实 Err**:present 但非零退出(坏旗标/IO/语法崩)带退出码与
-//!   stderr,不静默吞(与 ruff_lint check 同面)。
-//! - `ruffPath` 由 TS 显式传(解释器 bin 下定位);缺省回落 PATH 上的 `ruff`。
-//! - 版本探测共用 ruff_lint(probe_version 提升 pub(crate) 共享);format 面
-//!   stdin 形状不同,走 subprocess::run_bounded 有界管道(同暂态族同表退避,
-//!   见 spawn_format_pipe)。
+//! - **stdin->stdout pipe**: `ruff format --stdin-filename <file> -` — the file
+//!   never touches disk; content goes in via stdin and the formatted result comes back via stdout (a lossless content roundtrip).
+//! - **py37 locked**: ruled the same as ruff_lint — KBEngine 3.7.3's Python face targets 3.7,
+//!   so `--target-version py37` is always passed.
+//! - **never writes the user's workspace**: `--no-cache` (the same criteria as ruff_lint; never lets
+//!   `.ruff_cache/` land inside a KBEngine project).
+//! - **missing ruff honestly falls back, no error**: `available:false` (option A's criteria; TS takes the
+//!   consent-based install precedent from here).
+//! - **failure is an honest Err**: present but a non-zero exit (bad flags/IO/syntax crash) carries the exit code and
+//!   stderr, never silently swallowed (the same face as ruff_lint's check).
+//! - `ruffPath` is passed explicitly by TS (located under the interpreter's bin); omitted falls back to PATH's `ruff`.
+//! - Version probing shares ruff_lint (probe_version promoted to pub(crate) for sharing); the format face's
+//!   stdin shape differs, so it goes through subprocess::run_bounded's bounded pipe (the same transient-family table's
+//!   backoff, see spawn_format_pipe).
 
 use serde_json::{json, Value};
 
@@ -48,13 +48,13 @@ fn ruff_format_handler(params: Value) -> Result<Value, String> {
     format_content(&content, &file_name, ruff_path.as_deref())
 }
 
-/// 单次 format 的墙钟 deadline(单文件快命令,60s 极端余量)。
+/// One format's wall-clock deadline (a fast per-file command; 60s is extreme headroom).
 const RUFF_FORMAT_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// stdin 管道有界执行:subprocess::run_bounded 统一执行面(并发写 stdin 与
-/// 排空 stdout/stderr——旧实现先写完再 wait,大文件双向塞满管道即互等
-/// 死锁;deadline 到点 kill+wait,输出字节封顶),外层同表暂态 spawn 退避
-/// (与 ruff_lint 同族同表);stdin 写入与等待本身不重试(真失败如实 Err)。
+/// The stdin pipe's bounded execution: subprocess::run_bounded is the unified execution face (writing stdin concurrently with
+/// draining stdout/stderr — the old implementation wrote everything before waiting, so a large file filled both pipe directions and the two sides
+/// waited on each other, deadlocked; on deadline kill+wait, output bytes capped), with the outer same-table transient spawn backoff
+/// (the same family and table as ruff_lint); the stdin write and the wait themselves never retry (a real failure is an honest Err).
 fn spawn_format_pipe(
     program: &str,
     args: &[&str],
@@ -107,7 +107,7 @@ fn format_content(
     let version = match probe_version(program) {
         Some(version) => version,
         None => {
-            // spawn 失败(NotFound/权限)= 未安装,如实回退不报。
+            // spawn failure (NotFound/permissions) = not installed; honestly fall back without reporting.
             return Ok(json!({ "available": false }));
         }
     };
@@ -170,8 +170,8 @@ mod tests {
         dir
     }
 
-    /// roundtrip 契约:stub format 收 stdin,加工(前后各加一行)后回 stdout
-    /// ——钉「内容经管道无损往返」(中间体由 stub 决定,ruff 语义不在此测)。
+    /// The roundtrip contract: the stub format reads stdin, transforms it (one line added at each end) and returns stdout
+    /// — pinning "content roundtrips losslessly through the pipe" (the intermediate form is the stub's business; ruff semantics are not tested here).
     #[test]
     fn stdin_pipe_roundtrips_content() {
         let dir = temp_dir("roundtrip");
@@ -211,7 +211,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// 缺二进制(NotFound)→ available:false,不报错(与 ruff_lint 同面)。
+    /// Missing binary (NotFound) -> available:false, no error (the same face as ruff_lint).
     #[test]
     fn missing_binary_falls_back_to_unavailable_face() {
         let dir = temp_dir("missing");
@@ -227,7 +227,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// present 但非零退出 → 如实 Err 带退出码/stderr/版本(不静默吞)。
+    /// Present but a non-zero exit -> an honest Err carrying exit code/stderr/version (never silently swallowed).
     #[test]
     fn nonzero_format_exit_is_surfaced_as_err() {
         let dir = temp_dir("fmt-fail");
@@ -266,15 +266,15 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// 入参缺 content/fileName → 如实 Err(载荷契约不静默默认)。
+    /// Missing content/fileName in the input -> an honest Err (the payload contract never silently defaults).
     #[test]
     fn handler_requires_content_and_file_name() {
         assert!(ruff_format_handler(serde_json::json!({ "fileName": "/w/a.py" })).is_err());
         assert!(ruff_format_handler(serde_json::json!({ "content": "x=1" })).is_err());
     }
 
-    /// KODE-FULL-004:挂起 stub(版本即回、format 永挂)到点 kill+wait,如实
-    /// Err 带超时面;窄化窗 env 只 set 不 remove(并行竞态判例)。
+    /// KODE-FULL-004: a hanging stub (version returns immediately, format hangs forever) is kill+wait'd at the deadline, an honest
+    /// Err carrying the timeout face; the narrowing-window env only sets, never removes (the parallel-races precedent).
     #[test]
     fn hanging_format_stub_times_out_bounded() {
         let dir = temp_dir("hang");

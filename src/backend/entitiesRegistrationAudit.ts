@@ -1,19 +1,19 @@
-// RUST-175 entities.xml 注册完整性审计(纯核,零 vscode,输入注入)。
-// 引擎真源锚(kbengine kbe/src):
-// - entitydef.cpp:199-210:每条 entities.xml 条目 registerNewScriptDefModule 后
-//   openSection(<name>.def),打开失败即 return false——引擎启动中止;唯一
-//   的 .def 装载环也在条目内,清单外 .def 永不注册(utype 只在
-//   registerNewScriptDefModule,entitydef.cpp:253-265 分配),运行期
-//   createEntity 走 findScriptModule 落空。
-// - scriptdef_module.cpp:330-510 autoMatchCompOwn:face 存在性 = 脚本在盘 ×
-//   entities.xml 显式声明;脚本缺失且无显式 false 声明时引擎仍视该部分存在
-//   (scriptdef_module.cpp:452-460 base,cell 同构),对应进程 import 模块
-//   失败即中止启动(entitydef.cpp:2273-2280,isLoadScriptModule:1741-1779);
-//   显式 hasBase/hasCell="false" 是干净的豁出口。
-// - client 面有 def-context 覆写(scriptdef_module.cpp:366-373),本审计不
-//   裁定,如实排除;方法一致性(C-19 def-method-missing-in-python)与重复
-//   条目(KBE-DEF-009 duplicate-entity-name)已有交付面,不重复。
-// 条目解析复用 entitiesXmlAnalysis 的两种在野格式口径(平铺+分节透明下钻)。
+// RUST-175 entities.xml registration integrity audit (pure checking, zero vscode, inputs injected).
+// Engine truth-source anchors (kbengine kbe/src):
+// - entitydef.cpp:199-210: after each entities.xml entry's registerNewScriptDefModule,
+//   openSection(<name>.def) runs; an open failure returns false — engine startup aborts; the only
+//   .def loading loop also sits inside the entries, so a .def outside the manifest never registers (utype is only
+//   assigned in registerNewScriptDefModule, entitydef.cpp:253-265); at runtime
+//   createEntity goes through findScriptModule and misses.
+// - scriptdef_module.cpp:330-510 autoMatchCompOwn: face existence = the script on disk ×
+//   an explicit entities.xml declaration; with the script missing and no explicit false declaration the engine still treats that part as existing
+//   (scriptdef_module.cpp:452-460 base, cell isomorphic); the corresponding process's import module
+//   failing aborts startup (entitydef.cpp:2273-2280, isLoadScriptModule:1741-1779);
+//   an explicit hasBase/hasCell="false" is the clean exemption exit.
+// - the client face has a def-context override (scriptdef_module.cpp:366-373); this audit does not
+//   rule on it and excludes it honestly; method consistency (C-19 def-method-missing-in-python) and duplicate
+//   entries (KBE-DEF-009 duplicate-entity-name) already have delivery faces — no duplication here.
+// Entry parsing reuses entitiesXmlAnalysis's two in-the-wild format criteria (flat + sectioned transparent drill-down).
 
 import {
   collectEntityEntries,
@@ -28,43 +28,43 @@ export type EntitiesRegistrationCheck =
 
 export type EntitiesRegistrationFace = 'base' | 'cell';
 
-/** 审计发现:只记事实,位置只在有真锚点时给出(绝不伪造行)。 */
+/** Audit finding: facts only; a location is given only when a real anchor exists (a line is never fabricated). */
 export interface EntitiesRegistrationFinding {
   check: EntitiesRegistrationCheck;
   severity: 'error' | 'warning';
-  /** 实体名(def-without-entry 时为 .def 基名) */
+  /** The entity name (the .def base name for def-without-entry) */
   entity: string;
-  /** face-script-missing 时的面;其余 null */
+  /** The face when face-script-missing; null otherwise */
   face: EntitiesRegistrationFace | null;
-  /** 条目开标签在 entities.xml 内的 0 基区间(仅 entry 锚定面);其余 null */
+  /** The entry's open tag 0-based range inside entities.xml (entry-anchored faces only); null otherwise */
   offset: number | null;
   length: number | null;
 }
 
 export interface EntitiesRegistrationAuditInput {
-  /** entities.xml 原文(活编辑器文本;解析失败=诚实空结果,不虚构) */
+  /** The entities.xml raw text (the live editor text; a parse failure = an honest empty result, never invented) */
   entitiesXmlText: string;
-  /** entity_defs 下 *.def 基名(无扩展名,清单对照用) */
+  /** The *.def base names under entity_defs (no extension, for manifest comparison) */
   defNames: readonly string[];
-  /** scripts/base 下 <Name>.py|.pyc 在盘的基名集合(引擎 matchRes 口径含 pyc) */
+  /** The base-name set of <Name>.py|.pyc present on disk under scripts/base (the engine's matchRes criteria includes pyc) */
   baseScriptNames: ReadonlySet<string>;
-  /** scripts/cell 下 <Name>.py|.pyc 在盘的基名集合 */
+  /** The base-name set of <Name>.py|.pyc present on disk under scripts/cell */
   cellScriptNames: ReadonlySet<string>;
 }
 
-/** face 是否由引擎视为存在:autoMatchCompOwn 口径——显式声明听声明的,
- * 否则一律视为存在(脚本缺失也不例外,interface 可能携带该面内容)。 */
+/** Whether the engine treats the face as existing: the autoMatchCompOwn criteria — an explicit declaration is obeyed,
+ * otherwise it is always treated as existing (a missing script is no exception; an interface may carry that face's content). */
 const faceActive = (declared: boolean, declaredValue: boolean): boolean =>
   declared ? declaredValue : true;
 
 /**
- * 注册完整性审计:
- * - entry-without-def(error):条目无对应 <Name>.def——引擎启动中止;
- * - def-without-entry(warning):.def 未入清单——永不注册,不可 createEntity;
- * - face-script-missing(warning):face 视为存在而脚本缺失且无显式 false
- *   豁免——对应进程 import 失败会中止启动。
- * 重复条目按引擎同口径取首条(registerNewScriptDefModule 合并语义),
- * 不在此重复 KBE-DEF-009 的诊断职责。
+ * The registration integrity audit:
+ * - entry-without-def (error): the entry has no matching <Name>.def — engine startup aborts;
+ * - def-without-entry (warning): the .def is not in the manifest — never registered, createEntity impossible;
+ * - face-script-missing (warning): the face is treated as existing while the script is missing and no explicit false
+ *   exemption — the corresponding process's import failure aborts startup.
+ * Duplicate entries take the first under the engine's same criteria (registerNewScriptDefModule's merge
+ * semantics); KBE-DEF-009's diagnostic duty is not duplicated here.
  */
 export function auditEntitiesRegistration(
   input: EntitiesRegistrationAuditInput
@@ -77,7 +77,7 @@ export function auditEntitiesRegistration(
     }
     entries = collectEntityEntries(document.root);
   } catch {
-    // 活编辑器文本可能中途不完整:解析失败静默空结果,不虚构发现
+    // The live editor text may be mid-edit and incomplete: a parse failure silently yields an empty result, no invented findings
     return [];
   }
 
@@ -150,7 +150,7 @@ export function auditEntitiesRegistration(
   return findings;
 }
 
-/** 一次审计的清单事实(渲染头部用)。 */
+/** One audit's manifest facts (used by the rendered header). */
 export interface EntitiesRegistrationAuditStats {
   registered: number;
   defFiles: number;
@@ -171,7 +171,7 @@ export function collectAuditStats(input: EntitiesRegistrationAuditInput): Entiti
       }
     }
   } catch {
-    // 解析失败时 registered 保持 0,渲染如实按「无法解析」呈现
+    // On a parse failure registered stays 0 and rendering honestly presents "unresolvable"
   }
   return {
     registered: registered.size,
@@ -181,7 +181,7 @@ export function collectAuditStats(input: EntitiesRegistrationAuditInput): Entiti
   };
 }
 
-/** 审计报告渲染(输出通道用,整段可复制;双语走 ideLanguage 先例)。 */
+/** The audit report rendering (for the output channel, the whole block is copyable; bilingual follows the ideLanguage precedent). */
 export function renderEntitiesRegistrationAudit(
   findings: readonly EntitiesRegistrationFinding[],
   stats: EntitiesRegistrationAuditStats | null,

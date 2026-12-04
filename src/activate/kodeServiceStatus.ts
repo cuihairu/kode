@@ -1,11 +1,11 @@
-// SRC-001 抽象层:Kode 核心(LSP kode-server)与 Kode MCP 状态栏项装配
-// (2026-11-10 用户令「如何提示 lsp 和 mcp 的状态是否开启呢」,选「状态栏
-// 两项」;2026-11-13 用户令「内置 mcp,点击开启,默认开启」——MCP 项升级为
-// 内建托管态+点击启停,注册面见 ../kodeMcpHost.ts;2026-11-24 MCP 活性灯批
-// ——MCP 项加活性探针:已构建≠能拉起能应答,kode-mcp --probe 毫秒级握手
-// 判活,见 ../kodeMcpHealthProbe.ts)。
-// 状态栏两项(右侧,核心 94 / MCP 93,不抢 100/99/98/97/96/95 既有位:
-// 100 server/99 telnet/98 热更状态/97 解释器/96 热更通道/95 日志 tail)。
+// SRC-001 abstraction layer: assembling the Kode core (LSP kode-server) and Kode MCP status-bar items
+// (2026-11-10 user asked "how do I show whether lsp and mcp are enabled" — chose "two status-bar
+// items"; 2026-11-13 user ordered "built-in mcp, click to enable, on by default" — the MCP item upgraded to
+// a hosted managed state + click start/stop; the registration face is ../kodeMcpHost.ts; the 2026-11-24 MCP liveness-light batch
+// added a liveness probe to the MCP item: built != can be launched and answer; kode-mcp --probe does a millisecond handshake
+// to judge liveness, see ../kodeMcpHealthProbe.ts).
+// Two status-bar items (right side; core 94 / MCP 93, never grabbing the existing 100/99/98/97/96/95 slots:
+// 100 server/99 telnet/98 hot-reload status/97 interpreter/96 hot-reload channel/95 log tail).
 // - core: shows the kode-server service track (Rust / Rust-fallback TS / TS /
 //   Shadow parity); click opens the kbengine.core.statusQuickPick aggregate
 //   menu (STATUS-STANDALONE-001: backend-mode logs / copy kode-server launch
@@ -24,13 +24,13 @@
 // terminal host, closing the window does not crash it and the process
 // outlives the window; the aggregate menu's pure core and registry live in
 // ../statusbarStandalone.ts.
-// 刷新:激活时一次 + kbengine.core.backend/serverPath 与 kbengine.mcp.enabled
-// 配置变化重读(门状态只随配置变;kode-server 进程启停不改变「是否开启」
-// 语义,不做轮询)。引擎版本行(RUST-136 增量⑤)另随 kbengine.engineRoot
-// 变化重探一次,其余刷新复用缓存。
-// MCP 活性探针节奏:激活后一轮 + kbengine.mcp.enabled 等配置变化重探一轮;
-// 不做周期轮询(结果=「最近一轮」如实展示,tooltip 注明)。探针自拉自收
-// (kode-mcp --probe 子进程应答即杀,不留孤儿),与真实 MCP 服务进程互不相干。
+// Refresh: once at activation + re-read on kbengine.core.backend/serverPath and kbengine.mcp.enabled
+// config changes (gate status moves only with config; the kode-server process's start/stop does not change the "enabled"
+// semantics, so no polling). The engine version line (RUST-136 increment 5) additionally re-probes on kbengine.engineRoot
+// changes; every other refresh reuses the cache.
+// The MCP liveness probe rhythm: one round after activation + one re-probe on kbengine.mcp.enabled and similar config changes;
+// no periodic polling (the result = "the most recent round", shown as-is and noted in the tooltip). The probe launches and reaps itself
+// (the kode-mcp --probe child is killed as soon as it answers, no orphans) and never touches the real MCP service process.
 
 import * as vscode from 'vscode';
 import { l10nText } from '../nlsRuntime';
@@ -75,23 +75,28 @@ export const KODE_CORE_STATUS_PRIORITY = 94;
 export const KODE_MCP_STATUS_PRIORITY = 93;
 
 export interface KodeServiceStatusDeps {
-  /** 当前核心门状态(mode/serverPath);未初始化返回 null */
+  /** The current core gate status (mode/serverPath); returns null before initialization */
   getGateState: () => KodeCoreStateLite | null;
-  /** kode-mcp 二进制路径;'' = 未构建/未发现 */
+  /** The kode-mcp binary path; '' = not built/not found */
   probeMcpBinary: () => string;
   /**
-   * bin/ 面找到了同名文件但镜像格式与当前平台不符时的用户可读原因
-   * (:2999 魔数守门);不注入 = 零变化(向后兼容既有调用点)。
+   * The user-readable reason for when the bin/ face finds a same-named file
+   * whose image format mismatches the current platform (the :2999 magic
+   * gate); not injecting = zero change (backward compatible with existing
+   * call sites).
    */
   probeMcpBinaryReason?: () => string | null;
   /**
-   * 引擎版本标记探测(engineVersionDetect 链)。null=未检出/探测失败,
-   * 状态栏显式「未检测到」,绝不编造版本值。
+   * Engine version marker probing (the engineVersionDetect chain). null = not
+   * detected/probe failed; the status bar says "not detected" explicitly and
+   * never fabricates a version value.
    */
   detectEngineVersion: () => string | null;
   /**
-   * MCP 活性探针一轮(kode-mcp --probe 握手;接线层解析二进制与资产根,
-   * 内部自带预算竞速永不悬挂)。只在二进制在位+开启时被调。
+   * One MCP liveness probe round (a kode-mcp --probe handshake; the wiring
+   * layer resolves the binary and asset roots, and the probe races a budget
+   * internally so it never hangs). Called only when the binary is present and
+   * mcp is enabled.
    */
   probeMcpLiveness: () => Promise<KodeMcpProbeResult>;
 }
@@ -265,12 +270,12 @@ export function setupKodeServiceStatusBar(
     copyAgentConfig
   );
 
-  // RUST-136 增量⑤:引擎版本行数据=检测链探测结果,一次探测缓存,引擎根配置
-  // 变化才重探(FS 读不随每次 refresh 反复执行)。
+  // RUST-136 increment 5: the engine version line's data = the detect chain's probe result, cached per probe, re-probed only when the engine-root config
+  // changes (the FS read never repeats on every refresh).
   let engineVersion: string | null = null;
   let engineVersionProbed = false;
 
-  // MCP 活性探针账(最近一轮;单飞:在途不叠加)。
+  // The MCP liveness probe ledger (the most recent round; single-flight: in-flight rounds never stack).
   let mcpProbe: KodeMcpProbeFace = { probing: false, last: null };
   let mcpProbeInFlight = false;
 
@@ -303,8 +308,8 @@ export function setupKodeServiceStatusBar(
     const mcpFound = deps.probeMcpBinary() !== '';
     const mcpEnabled = readMcpEnabled();
     mcpItem.text = mcpStatusBarText(mcpFound, mcpEnabled, mcpProbe);
-    // 错平台包直显(:2999):bin/ 面有同名文件但魔数不符时,发现链已按缺失
-    // 处理,状态栏不能再呈现「未构建」的错因,把真实原因接在提示后面。
+    // Wrong-platform package shown directly (:2999): when the bin/ face holds a same-named file whose magic mismatches, the discovery chain already treated it as missing,
+    // so the status bar can no longer show "not built" as the cause — append the real reason after the hint.
     const mismatchReason = !mcpFound ? deps.probeMcpBinaryReason?.() ?? null : null;
     const baseTooltip = mcpStatusBarTooltip(mcpFound, mcpEnabled, mcpProbe);
     mcpItem.tooltip = mismatchReason ? `${baseTooltip}\n${mismatchReason}` : baseTooltip;
@@ -323,7 +328,7 @@ export function setupKodeServiceStatusBar(
     renderMcp();
   };
 
-  /** 单轮探活:只对「已构建+已开启」探;在途不叠加;账到手回渲染。 */
+  /** One liveness round: probes only "built + enabled"; in-flight rounds never stack; the ledger lands, then re-renders. */
   const runMcpProbeOnce = (): void => {
     if (mcpProbeInFlight || deps.probeMcpBinary() === '' || !readMcpEnabled()) {
       return;
@@ -337,7 +342,7 @@ export function setupKodeServiceStatusBar(
         mcpProbe = { probing: false, last: result };
       })
       .catch(() => {
-        // 探针永不炸装配面:抛异常按失败一轮记账(无 reason=如实缺省)
+        // A probe never blows up the assembly face: a thrown exception books a failed round (no reason = an honest default)
         mcpProbe = { probing: false, last: { ok: false, latencyMs: -1 } };
       })
       .finally(() => {
@@ -353,8 +358,8 @@ export function setupKodeServiceStatusBar(
       event.affectsConfiguration(KODE_MCP_ENABLED_SETTING)
     ) {
       refresh();
-      // mcp.enabled 翻开(或伴随配置面变化)时重探一轮;关态/未构建由
-      // runMcpProbeOnce 自守门拒绝。
+      // When mcp.enabled flips on (or alongside a config-face change), re-probe one round; the off/not-built states are
+      // refused by runMcpProbeOnce's own gate.
       runMcpProbeOnce();
     }
     if (event.affectsConfiguration('kbengine.engineRoot')) {

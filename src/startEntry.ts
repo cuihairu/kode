@@ -8,25 +8,25 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 
-// UX-REVIEW-002b/002c 侧栏「开始」入口:项目识别的可观察状态 + 按状态给出
-// 真实可执行的操作。审查结论(2026-11-08):首次打开缺一条可执行的主路径,
-// 识别中/无项目/识别失败/就绪四种状态不可辨,空实体列表容易被当成"就绪"。
-// 本模块只做两件事:状态机(002b,含陈旧守卫——根切换后旧状态不得冒充新根)
-// 与树视图(002c,条目全部指向既有真实命令,不新增不可执行的按钮)。
-// 原有侧栏视图与命令一概保留(审查边界)。
+// UX-REVIEW-002b/002c sidebar "Start" entry: an observable state of project identification + real executable
+// actions per state. Review verdict (2026-11-08): the first open lacked one executable main path,
+// the four states identifying/no project/identify failed/ready were indistinguishable, and an empty entity list was easily read as "ready".
+// This module does two things only: the state machine (002b, with a staleness guard — after a root switch the old state must not pose as the new root's)
+// and the tree view (002c, every entry points at an existing real command; no non-executable buttons added).
+// The existing sidebar view and commands are all kept (the review's boundary).
 
-/** 项目识别的可观察状态(002b) */
+/** The observable state of project identification (002b) */
 export type StartEntryStateKind = 'no-workspace' | 'scanning' | 'not-found' | 'failed' | 'ready';
 
 export interface StartEntryState {
   kind: StartEntryStateKind;
-  /** 状态所属工作区根;null = 未打开工作区(陈旧守卫的比较键) */
+  /** The workspace root the state belongs to; null = no workspace open (the staleness guard's comparison key) */
   workspaceRoot: string | null;
-  /** failed = 原始错误信息(保留诊断价值);not-found = 未发现的锚点清单 */
+  /** failed = the raw error message (diagnostic value kept); not-found = the anchor list not found */
   detail: string;
 }
 
-// ---- 可观察状态(002b)----
+// ---- observable state (002b) ----
 
 let current: StartEntryState = { kind: 'no-workspace', workspaceRoot: null, detail: '' };
 const stateEmitter = new vscode.EventEmitter<StartEntryState>();
@@ -48,10 +48,10 @@ export function resetStartEntryStateForTests(): void {
 
 // ---- UX-REVIEW-011②:engineReady context key ----
 
-/** componentStatus 视图 `when` 门控键(用户选定 A 案:就绪才显示) */
+/** The componentStatus view's `when` gating key (the user chose option A: show only when ready) */
 export const ENGINE_READY_CONTEXT_KEY = 'kbengine.engineReady';
 
-/** 把当前状态落到 context key(初值 + 每次状态变化都要调一次) */
+/** Lands the current state into a context key (the initial value + one call per state change) */
 export function syncEngineReadyContextKey(): void {
   void vscode.commands.executeCommand(
     'setContext',
@@ -61,12 +61,12 @@ export function syncEngineReadyContextKey(): void {
 }
 
 /**
- * 同步推导识别结论:entity_defs 根是核心锚点(实体浏览全链的输入),
- * 唯一命中且真实存在才算已识别——空列表绝不冒充就绪(002b 验收线)。
- * 根级读取失败(权限/被删)如实落 failed,不与「无匹配」混谈——深扫描
- * 对不可读目录是静默跳过(既有宁缺勿猜口径),这里在结论面把两种
- * 「什么都没有」分开:读不到 vs 真没有。其余锚点缺位列进 detail,
- * 诊断全图走发现与定位报告。
+ * Derives the identification verdict synchronously: the entity_defs root is the core anchor (the whole entity-browse
+ * chain's input); a unique hit that really exists is the only thing that counts as identified — an empty list never
+ * poses as ready (002b's acceptance line). A root-level read failure (permissions/deleted) honestly lands failed,
+ * never conflated with "no match" — the deep scan silently skips unreadable directories (the existing prefer-absence-over-guess
+ * criteria), so on the verdict face the two "nothing there"s are separated: unreadable vs really absent. The other
+ * anchors' absences go into detail; the full diagnostic picture lives in the discovery and location report.
  */
 export function deriveStartEntryOutcome(
   root: string
@@ -135,13 +135,13 @@ export function deriveRunReadiness(binPath: string | null, configPath: string | 
   return { ready: true };
 }
 
-// ---- 树视图条目(002c)----
+// ---- tree view entries (002c) ----
 
 export interface StartEntryTask {
   label: string;
   description?: string;
   tooltip?: string;
-  /** 点击执行的既有命令 id;缺省 = 纯状态说明条目(不可执行,不装按钮) */
+  /** The existing command id executed on click; omitted = a pure status-explanation entry (not executable, no button fitted) */
   commandId?: string;
   commandArgs?: unknown[];
   contextValue: string;
@@ -163,7 +163,7 @@ export class StartEntryTreeItem extends vscode.TreeItem {
   }
 }
 
-/** 各状态的任务清单:条目全部指向既有真实命令(UX-REVIEW-006c 纪律)。
+/** Each state's task list: every entry points at an existing real command (UX-REVIEW-006c discipline).
  * runReadiness (IDE-UX-001) is the run-readiness face, probed live by the
  * wiring layer. When absent (not wired) no run face renders — no probe, no
  * claimed readiness, and the legacy four-row face stays as-is. */
@@ -172,8 +172,8 @@ export function buildStartEntryTasks(
   currentRoot: string | null,
   runReadiness?: RunReadiness
 ): StartEntryTask[] {
-  // 陈旧守卫:状态所属根 ≠ 当前根 = 切换在途,旧结论不得渲染(002d 验收线的
-  // 显示面半边)。过渡期如实显示识别中,不拿上一棵工作区的结论顶替。
+  // The staleness guard: the state's root ≠ the current root = a switch in flight; the old verdict must not render (002d's acceptance line's
+  // display half). During the transition, show identifying honestly; never substitute the previous workspace's verdict.
   const stale = state.workspaceRoot !== currentRoot;
   switch (stale ? 'scanning' : state.kind) {
     case 'no-workspace':
@@ -314,7 +314,7 @@ export class StartEntryProvider implements vscode.TreeDataProvider<StartEntryTre
       getRunReadiness?(): RunReadiness;
     }
   ) {
-    // 状态落地 → 视图刷新:不订阅的话树视图停在旧渲染,识别完成后永远空白
+    // State landed -> view refresh: without the subscription the tree view stays on its old render, forever blank after identification completes
     this.stateSubscription = onStartEntryStateChanged(() => {
       this.refresh();
     });
@@ -342,15 +342,15 @@ export class StartEntryProvider implements vscode.TreeDataProvider<StartEntryTre
   }
 }
 
-// ---- 控制器:识别生命周期 → 状态机 ----
+// ---- the controller: identification lifecycle -> the state machine ----
 
 export interface StartEntryControllerDeps {
   getWorkspaceRoot(): string | null;
-  /** 完整识别流程(激活期同款:回放记忆选择 → 预热 → 多候选询问) */
+  /** The full identification flow (the activation-time same shape: replay the remembered choice -> warm up -> ask on multiple candidates) */
   runDiscovery(root: string): Promise<void>;
-  /** 结论落地回调(装配层在此落发现报告;失败/陈旧不回调) */
+  /** The verdict-landed callback (the assembly layer lands the discovery report here; failure/stale never call back) */
   onDiscoverySettled?(root: string, kind: 'ready' | 'not-found' | 'failed', detail: string): void;
-  /** 工作区切换 → 重估(新根走完整识别,旧根在途结果按陈旧弃置) */
+  /** Workspace switch -> re-evaluation (the new root runs full identification; the old root's in-flight result is discarded as stale) */
   onDidChangeWorkspaceFolders?: vscode.Event<unknown>;
   /** Run readiness probed live (IDE-UX-001/002): checked at render, refresh = re-check; absent = no run face */
   getRunReadiness?(): RunReadiness;
@@ -371,7 +371,7 @@ export class StartEntryController {
     this.deps.onDidChangeWorkspaceFolders?.(() => {
       this.begin();
     });
-    // UX-REVIEW-011②:engineReady context key 跟状态机走(初值 + 每次变化)
+    // UX-REVIEW-011 (2): the engineReady context key follows the state machine (initial value + every change)
     const engineReadySync = onStartEntryStateChanged(() => syncEngineReadyContextKey());
     this.deps.subscriptions?.push(engineReadySync);
     syncEngineReadyContextKey();
@@ -392,7 +392,7 @@ export class StartEntryController {
       this.deps.subscriptions?.push(runConfigSync);
     }
     if (registration && this.deps.subscriptions) {
-      // 注册 disposable 与 provider 生命周期(状态订阅+事件源)合并拆除断
+      // Registering disposables merges with the provider lifecycle (the state subscription + event sources) into one teardown list
       this.deps.subscriptions.push({
         dispose: () => {
           registration.dispose();
@@ -402,7 +402,7 @@ export class StartEntryController {
     }
   }
 
-  /** 激活期入口:无根落 no-workspace,有根走完整识别 */
+  /** The activation-time entry: no root lands no-workspace; with a root, full identification runs */
   refreshRunReadiness(): void {
     this.refreshRun();
   }
@@ -411,7 +411,7 @@ export class StartEntryController {
     void this.evaluate();
   }
 
-  /** 侧栏「重新识别」命令入口(失败/缺锚点后的重试路径) */
+  /** The sidebar "re-identify" command entry (the retry path after a failure/missing anchors) */
   async retry(): Promise<void> {
     await this.evaluate();
   }
@@ -425,7 +425,7 @@ export class StartEntryController {
     }
     const existing = getStartEntryState();
     if (existing.kind === 'scanning' && existing.workspaceRoot === root) {
-      return; // 同根识别在途,重入直接忽略(重试连点不叠扫)
+      return; // A same-root identification already in flight: a re-entry is ignored outright (retry double-clicks never stack scans)
     }
     const generation = ++this.generation;
     setStartEntryState({ kind: 'scanning', workspaceRoot: root, detail: '' });
@@ -433,7 +433,7 @@ export class StartEntryController {
       await this.deps.runDiscovery(root);
     } catch (err) {
       if (generation !== this.generation || this.deps.getWorkspaceRoot() !== root) {
-        return; // 已被新根识别取代:旧结论一律弃置,不覆盖新状态
+        return; // Already superseded by a newer-root identification: the old verdict is always discarded, never overwriting the new state
       }
       const detail = err instanceof Error ? err.message : String(err);
       setStartEntryState({ kind: 'failed', workspaceRoot: root, detail });
@@ -441,7 +441,7 @@ export class StartEntryController {
       return;
     }
     if (generation !== this.generation || this.deps.getWorkspaceRoot() !== root) {
-      return; // 陈旧弃置(002d 的显示面前置:后台旧扫描不得覆盖新工作区状态)
+      return; // Stale discard (002d's display-face precondition: a background old scan must not overwrite the new workspace's state)
     }
     const outcome = deriveStartEntryOutcome(root);
     setStartEntryState({ ...outcome, workspaceRoot: root });

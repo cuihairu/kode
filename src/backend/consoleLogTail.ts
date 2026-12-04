@@ -1,14 +1,14 @@
 /**
- * KB-GC-001 guiconsole 期一·日志实时 tail:Logger::registerLogWatcher(702)
- * 注册后 logger 以 CONSOLE_LOG_MSGID 65501 经同一条 TCP 长连推流
- * (logwatcher.cpp:104-112),关闭连接即断流——这是长连客户端,不是 kode
- * 既有的一次性短连查询(queryWatcherPath 模式)。
+ * KB-GC-001 guiconsole phase one, live log tail: after Logger::registerLogWatcher (702)
+ * registers, logger streams over the same TCP long connection with CONSOLE_LOG_MSGID 65501
+ * (logwatcher.cpp:104-112); closing the connection cuts the stream — this is a long-lived client, not kode's
+ * existing one-shot short-connection query (the queryWatcherPath pattern).
  *
- * 工程面(设计文档 §5「channel shape」):连接生命周期是主要成本——
- * machined/logger 不在时如实提示不硬试(waiting-machined,随 hub 轮询
- * 自动就绪),断线指数退避重连(1s 起步,×2,封顶 30s,连上即清零),
- * 连接期间按 701 onAppActiveTick 保活(guiconsole timer3 同款,20s;此处
- * 10s)。错误级行接 IDE-LIV-007 exceptionSourceLocator 提供跳转落点。
+ * Engineering face (design doc section 5, "channel shape"): the connection lifecycle is the main cost —
+ * with machined/logger absent, an honest prompt, never hard-trying (waiting-machined, auto-ready as the hub poll
+ * comes around); on disconnect, exponential backoff reconnect (starting at 1s, x2, capped 30s, zeroed once connected);
+ * while connected, keepalive via 701 onAppActiveTick (the guiconsole timer3 shape, 20s; here
+ * 10s). Error-grade lines hook IDE-LIV-007's exceptionSourceLocator for jump landing points.
  */
 
 import * as net from 'net';
@@ -39,7 +39,7 @@ export interface TailOutputLike {
 }
 
 export interface TailStatusItemLike {
-  /** 真实 vscode.StatusBarItem 的可写 text 属性(非方法) */
+  /** A real vscode.StatusBarItem's writable text property (not a method) */
   text: string;
   show(): void;
   hide(): void;
@@ -47,32 +47,33 @@ export interface TailStatusItemLike {
 
 export interface ConsoleLogTailDeps {
   hub: Pick<ConsoleHubDepsLike, 'getLogger' | 'getMachinedState' | 'onDidChange'>;
-  /** 工作区根(跳转落点解析用) */
+  /** The workspace root (for resolving jump landing points) */
   workspaceRoots: () => string[];
-  /** 源码落点解析(生产=resolveExceptionSource;测试注入) */
+  /** Source landing-point resolution (production = resolveExceptionSource; tests inject) */
   resolveSource: (
     workspaceRoots: string[],
     location: ExceptionSourceLocation
   ) => { absolutePath: string } | null;
   output: TailOutputLike;
   statusItem: TailStatusItemLike;
-  /** 配置访问器:每次调用重读,保证「下次重连生效」不取激活期快照(生产=consoleConfig.get) */
+  /** The config accessor: re-read on every call, so "takes effect on the next reconnect" never takes an activation-time snapshot (production = consoleConfig.get) */
   getConfig: () => {
     enabled: boolean;
-    /** kbengine.consoleLogTail.components:组件类型名过滤(如 cellapp/baseapp) */
+    /** kbengine.consoleLogTail.components: the component type-name filter (e.g. cellapp/baseapp) */
     components: string[];
   };
-  /** 测试注入;生产=net.connect */
+  /** Test injection; production = net.connect */
   createConnection?: (options: { host: string; port: number }) => net.Socket;
   backoffBaseMs?: number;
   backoffMaxMs?: number;
   tickIntervalMs?: number;
   /**
-   * RUST-422(HR-QA-010)工作区信任闸:日志长连目标=logger 组件(经 machined
-   * 发现,发现主机 kbengine.console.discoveryHost 来自工作区配置),不受信
-   * 工作区里连即配置驱动网络出站(注册帧 702+保活 701 下行);未信任不建
-   * 长连,灯面如实隐藏;用户信任工作区后下一轮 hub 变化即恢复连接。缺省
-   * 未注入=视为可信(零配置不回归),与 HTTP 快捷请求/telnet 信任闸同口径。
+   * RUST-422 (HR-QA-010) workspace trust gate: the log long-connection target = the logger component (discovered via
+   * machined; the discovery host kbengine.console.discoveryHost comes from workspace config); connecting inside an
+   * untrusted workspace is config-driven network egress (register frame 702 + keepalive 701 downstream); when untrusted,
+   * no long connection is built and the light face hides honestly; after the user trusts the workspace, the next hub
+   * change restores the connection. No injection by default = treated as trusted (zero-config, no regression), the same
+   * criteria as the HTTP shortcut request/telnet trust gates.
    */
   isWorkspaceTrusted?: () => boolean;
 }
@@ -86,7 +87,7 @@ export interface TailJumpTarget {
 const ERROR_LEVELS = new Set(['ERROR', 'S_ERR', 'CRITICAL']);
 const JUMP_TARGET_LIMIT = 50;
 
-/** 输出行格式:引擎时间戳 + 归一级别 + 组件实例(引擎侧恒带两位序号,logger.cpp:268-269)+ 消息体 */
+/** The output-line format: engine timestamp + normalized level + component instance (the engine always carries a two-digit serial, logger.cpp:268-269) + message body */
 export function formatTailLine(raw: string): string {
   const parsed = parseLogStream(raw);
   if (!parsed) {
@@ -103,9 +104,9 @@ export interface TailJumpAction {
 }
 
 /**
- * 错误行(code action 语义):仅 ERROR/S_ERR/CRITICAL 且原始行可解析出
- * file:line、且源码在工作区真实存在才给跳转落点——解析不到就如实不给,
- * 不猜邻近文件(exceptionSourceLocator 同一口径)。
+ * Error lines (code action semantics): a jump landing point is given only when the line is ERROR/S_ERR/CRITICAL, the raw
+ * line parses out file:line, and the source really exists in the workspace — if it cannot be parsed, honestly none is
+ * given, never guessing a neighboring file (exceptionSourceLocator's same criteria).
  */
 export function buildTailCodeActions(
   raw: string,
@@ -143,9 +144,9 @@ export class ConsoleLogTailController {
   private receiveBuffer = Buffer.alloc(0);
   private backoffAttempt = 0;
   private connectedAtMs = 0;
-  /** 上一次连接的持续时长(connect→disconnect),用于稳定窗口判定 */
+  /** The previous connection's duration (connect->disconnect), for stable-window judgment */
   private lastConnectedDurationMs = 0;
-  /** 连接稳定窗:连上并存活超过该时长才清零退避;闪断序列保持指数增长 */
+  /** The connection stability window: only a connection alive longer than this zeroes the backoff; a flash-crash sequence keeps growing exponentially */
   private static readonly STABILITY_WINDOW_MS = 60000;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
@@ -168,14 +169,14 @@ export class ConsoleLogTailController {
     if (this.started) {
       return;
     }
-    // 配置开关闸的是「激活期自动 start」;toggle 是显式用户意图,越过缺省关闭
+    // The config switch gates "auto start at activation"; toggle is explicit user intent and crosses the default-off
     this.started = true;
     if (!this.deps.getConfig().enabled && !force) {
       this.setState('disabled');
       return;
     }
     this.hubSubscription = this.deps.hub.onDidChange(() => {
-      // machined/logger 就绪后从 waiting-machined 立即接续,不空转硬试
+      // Once machined/logger are ready, resume immediately from waiting-machined, never idling with hard tries
       if (this.started && (this.state === 'waiting-machined' || this.state === 'disabled')) {
         void this.attemptConnect();
       }
@@ -221,7 +222,7 @@ export class ConsoleLogTailController {
     return [...this.jumpTargets];
   }
 
-  /** 工作区落点解析(面板 code action 生产装配入口) */
+  /** The workspace landing-point resolution (the panel code action's production assembly entry) */
   resolveJumpTarget(target: TailJumpTarget): string | null {
     const resolved = this.deps.resolveSource(this.deps.workspaceRoots(), target.location);
     return resolved?.absolutePath ?? null;
@@ -249,7 +250,7 @@ export class ConsoleLogTailController {
         item.text = '$(circle-slash) KBE 日志:待 machined';
         break;
       default:
-        // backoff:重连序号从 1 起(首次失败后第 1 次重连),不显示「重连 0」
+        // backoff: the reconnect serial starts from 1 (the first reconnect after the first failure), never showing "reconnect 0"
         item.text = `$(sync~spin) KBE 日志:重连 ${this.backoffAttempt}`;
         break;
     }
@@ -268,9 +269,9 @@ export class ConsoleLogTailController {
     if (!this.started || this.state === 'connected' || this.state === 'connecting') {
       return;
     }
-    // RUST-422(HR-QA-010)信任闸:未信任工作区不建立日志长连(目标 logger 经
-    // machined 发现,发现主机 kbengine.console.discoveryHost 来自工作区配置)
-    // ——不发注册帧不收流,灯面如实隐藏;信任后下一轮 hub 变化即恢复。
+    // RUST-422 (HR-QA-010) trust gate: an untrusted workspace builds no log long connection (the target logger is
+    // discovered via machined; the discovery host kbengine.console.discoveryHost comes from workspace config)
+    // — no register frame sent, no stream received, the light face hides honestly; after trust, the next hub change restores it.
     if (this.deps.isWorkspaceTrusted?.() === false) {
       return;
     }
@@ -298,16 +299,16 @@ export class ConsoleLogTailController {
         socket.destroy();
         return;
       }
-      // 稳定窗按「上一次连接实际存活时长」判,不含断线等待(长离线间隙不算稳定,
-      // 闪断序列即使中间隔很久也不误清零退避)
+      // The stability window judges by "how long the previous connection actually stayed alive", excluding disconnect waiting (a long offline gap is not stability,
+      // so a flash-crash sequence never falsely zeroes its backoff even with a long gap in between)
       this.backoffAttempt = this.lastConnectedDurationMs >= ConsoleLogTailController.STABILITY_WINDOW_MS
         ? 0
         : this.backoffAttempt;
       this.connectedAtMs = Date.now();
       this.lastConnectedDurationMs = 0;
       this.lastNotice = '';
-      // 注册帧:uid 取 logger 组件广播自报的 uid(各组件同用户启动,uid 一致;
-      // LogWatcher::onMessage 逐条比对 uid,logwatcher.cpp:88-90)
+      // The register frame: uid takes the uid the logger component broadcast about itself (components start under the same user, so uids match;
+      // LogWatcher::onMessage compares uid per entry, logwatcher.cpp:88-90)
       const request = buildLogWatcherRequestBody({
         uid: logger.uid,
         logtypes: KBELOG_TYPES_MASK,
@@ -343,12 +344,12 @@ export class ConsoleLogTailController {
 
   private startTick(socket: net.Socket, componentID: bigint): void {
     this.stopTick();
-    // 701 onAppActiveTick:CONSOLE_TYPE(9)+ 自报 componentID(0);长连保活,
-    // guiconsole timer3 同款协议(messages_fixed_defaults.xml Logger::onAppActiveTick:701)
+    // 701 onAppActiveTick: CONSOLE_TYPE (9) + the self-reported componentID (0); the long connection's keepalive,
+    // the same protocol as guiconsole timer3 (messages_fixed_defaults.xml Logger::onAppActiveTick:701)
     this.tickTimer = setInterval(() => {
       if (this.socket === socket) {
-        // 701 为 NETWORK_FIXED_MESSAGE:定长帧无长度字段,须用 buildFixedFrame
-        // (buildFrame 会多塞 2 字节长度致引擎参数错位,见 kbengineProtocol.ts buildFixedFrame 注)
+        // 701 is a NETWORK_FIXED_MESSAGE: a fixed-length frame with no length field, so buildFixedFrame is required
+        // (buildFrame would add 2 extra length bytes and misalign the engine's args, see kbengineProtocol.ts's buildFixedFrame note)
         socket.write(buildFixedFrame(LOGGER_APP_ACTIVE_TICK_MSG_ID, buildAppActiveTickBody(9, componentID)));
       }
     }, this.tickIntervalMs);
@@ -373,11 +374,11 @@ export class ConsoleLogTailController {
     socket.removeAllListeners('close');
     socket.removeAllListeners('connect');
     if (sendDeregister && !socket.destroyed) {
-      // 703 注销,尽力而为:连接已在断流路径上时写不进就算了
+      // 703 unregister, best effort: if the connection is already on the cut-stream path and the write fails, let it go
       try {
         socket.write(buildFrame(LOGGER_DEREGISTER_LOG_WATCHER_MSG_ID, Buffer.alloc(0)));
       } catch {
-        // 断流路径上的注销失败不掩盖原始错误
+        // An unregister failure on the cut-stream path never masks the original error
       }
     }
     socket.destroy();
@@ -387,7 +388,7 @@ export class ConsoleLogTailController {
     if (this.socket !== socket) {
       return;
     }
-    // 记录本次连接实际存活时长(connect→disconnect),供下次 connect 判稳定窗
+    // Record how long this connection actually stayed alive (connect->disconnect) for the next connect's stability window
     if (this.connectedAtMs > 0) {
       this.lastConnectedDurationMs = Date.now() - this.connectedAtMs;
     }
@@ -430,7 +431,7 @@ export class ConsoleLogTailController {
 
   private emitLogLine(raw: string): void {
     const parsed = parseLogStream(raw);
-    // 组件过滤每次读配置(下次重连生效而非激活期快照)
+    // The component filter re-reads config every time (effective on the next reconnect, not an activation-time snapshot)
     const components = this.deps.getConfig().components;
     if (parsed && components.length > 0) {
       const wanted = new Set(components);

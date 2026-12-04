@@ -1,25 +1,25 @@
-//! KSEM-ROOTS(RUST-111,旧 SEM-009)多 root 同名消解(纯库面,无 RPC/
-//! 无 TS 消费)。
+//! KSEM-ROOTS (RUST-111, the old SEM-009) multi-root same-name resolution (a pure library face, no RPC/
+//! no TS consumer).
 //!
-//! 引擎真源:KBEngine 每进程只装**一个** assets root,引擎不合并多 root;
-//! 多 root 查找顺序是 **IDE 约定**(VS Code 多根工作区文件夹序),由消费方
-//! 按 `add_root` 显式供给——本模块只按序消解并产出歧义事实,**不把顺序
-//! 说成引擎语义**。名称空间按 [`NameKind`] 三类隔离:同名实体(root-a)与
-//! 同名类型(root-b)互不歧义。
+//! The engine truth source: KBEngine loads exactly **one** assets root per process; the engine never merges multi-roots;
+//! the multi-root search order is an **IDE convention** (VS Code multi-root workspace folder order), supplied explicitly
+//! by the consumer via `add_root` — this module only resolves in order and produces ambiguity facts, never stating
+//! that order as engine semantics**. Name spaces are isolated by [`NameKind`]'s three classes: a same-named entity
+//! (root-a) and a same-named type (root-b) never ambiguity each other.
 //!
-//! 消解语义:`resolve` 恒按显式优先序取**最高优先 root** 的命中为 winner,
-//! 其余命中 = `shadowed`(歧义事实,供消费方发 diagnostics;消解本身确定
-//! 性——「歧义」不改变 winner)。`ambiguities()` 枚举全表 ≥2 root 命中的
-//! (kind,name),单命中/无名不产事实。
+//! The resolution semantics: `resolve` always takes the **highest-priority root**'s hit as winner by the explicit
+//! priority order; the remaining hits = `shadowed` (ambiguity facts, for consumers to raise diagnostics; resolution itself stays
+//! deterministic — "ambiguous" never changes the winner). `ambiguities()` enumerates every (kind,name) hit by
+//! >=2 roots; single hits/nameless entries produce no facts.
 //!
-//! 边界:同 root 内重复定义检测归 RUST-112(独立面)——本模块按
-//! (root, kind, name) 唯一键存储,同键重喂 = 替换(文件更新语义),不做
-//! 同 root 重复检测。多 root 下 RUST-105/RUST-110 各面的先到先得登记保持
-//! 不变,消费方应先用本面消解出 winner 再喂那些面。
+//! Boundary: same-root duplicate-definition detection belongs to RUST-112 (a separate face) — this module stores by
+//! the (root, kind, name) unique key; re-feeding the same key = replace (file-update semantics), never doing
+//! same-root duplicate detection. Multi-root's RUST-105/RUST-110 faces keep their first-come-first-registered
+//! behavior unchanged; consumers should resolve the winner through this face before feeding those faces.
 
 use std::collections::BTreeMap;
 
-/// 名称空间类别(实体/组件/类型;跨类别同名不互歧义)。
+/// The name-space classes (entity/component/type; same names across classes never ambiguity each other).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum NameKind {
     Entity,
@@ -37,37 +37,37 @@ impl NameKind {
     }
 }
 
-/// 单个 root 内的一条名称登记。
+/// One name registration inside a single root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootEntry {
     pub root: String,
     pub kind: NameKind,
     pub name: String,
-    /// 声明文件(root 相对或绝对路径,消费方口径原样)。
+    /// The declaring file (a root-relative or absolute path, the consumer's criteria verbatim).
     pub file: String,
-    /// 声明行(来源口径原样;无行位如实体名来自文件名正文 = `None`)。
+    /// The declaring line (the source criteria verbatim; no line position, e.g. an entity name from the file name's body = `None`).
     pub line: Option<usize>,
 }
 
-/// 显式优先序多 root 名称登记表。root 序 = `add_root` 供给序(0 最高);
-/// 同 root 重加 = 移到队尾(重排序信号)。名称表迭代序 = BTreeMap 键序,
-/// 确定性。
+/// The explicit-priority multi-root name registry. Root order = `add_root`'s supply order (0 highest);
+/// re-adding the same root = moved to the queue's tail (a reordering signal). The name tables' iteration order =
+/// BTreeMap key order, deterministic.
 #[derive(Debug, Default)]
 pub struct MultiRootRegistry {
     roots: Vec<String>,
     entries: BTreeMap<(NameKind, String), Vec<RootEntry>>,
 }
 
-/// 逐 kind 消解结果:winner = 最高优先 root 命中(缺 = `None`,查无);
-/// shadowed = 其余命中(歧义事实)。
+/// The per-kind resolution result: winner = the highest-priority root's hit (missing = `None`, nothing found);
+/// shadowed = the remaining hits (ambiguity facts).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NameResolution {
     pub winner: Option<RootEntry>,
     pub shadowed: Vec<RootEntry>,
 }
 
-/// 跨 root 同名歧义事实(≥2 root 命中;winner = 显式序最高优先,不因
-/// 「歧义」改变——消解决定性)。
+/// A cross-root same-name ambiguity fact (>=2 root hits; winner = the explicit order's highest priority, never
+/// changed by "ambiguous" — resolution determinism).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AmbiguityFact {
     pub kind: NameKind,
@@ -77,14 +77,14 @@ pub struct AmbiguityFact {
 }
 
 impl MultiRootRegistry {
-    /// 登记一个 root(显式优先序;重加同名 root = 移到队尾,消费方重排)。
+    /// Registers a root (explicit priority order; re-adding a same-named root = moved to the queue's tail, the consumer's reorder).
     pub fn add_root(&mut self, root: &str) {
         self.roots.retain(|r| r != root);
         self.roots.push(root.to_string());
     }
 
-    /// 登记名称(按 (root, kind, name) 唯一键;同键重喂 = 替换)。root 未
-    /// `add_root` 也接受(显式序外 root = 最低优先,按到达序垫底)。
+    /// Registers a name (the (root, kind, name) unique key; re-feeding the same key = replace). A root never
+    /// `add_root`ed is accepted too (a root outside the explicit order = lowest priority, landed at the bottom by arrival order).
     pub fn register(
         &mut self,
         root: &str,
@@ -117,7 +117,7 @@ impl MultiRootRegistry {
             .unwrap_or(usize::MAX)
     }
 
-    /// 逐 kind 消解:按显式优先序取最高优先 root 命中,其余入 `shadowed`。
+    /// Per-kind resolution: takes the highest-priority root's hit by the explicit order; the rest enter `shadowed`.
     pub fn resolve(&self, kind: NameKind, name: &str) -> NameResolution {
         let mut hits: Vec<&RootEntry> = self
             .entries
@@ -137,7 +137,7 @@ impl MultiRootRegistry {
         }
     }
 
-    /// 歧义事实枚举(≥2 root 命中的全部 (kind,name);BTreeMap 键序确定)。
+    /// The ambiguity fact enumeration (every (kind,name) with >=2 root hits; BTreeMap key order, deterministic).
     pub fn ambiguities(&self) -> Vec<AmbiguityFact> {
         self.entries
             .iter()
@@ -154,7 +154,7 @@ impl MultiRootRegistry {
             .collect()
     }
 
-    /// 显式 root 序(0 最高;只读)。
+    /// The explicit root order (0 highest; read-only).
     pub fn root_order(&self) -> &[String] {
         &self.roots
     }
@@ -206,7 +206,7 @@ mod tests {
                 .root,
             "root-a"
         );
-        reg.add_root("root-a"); // 重加 = 移到队尾(重排序信号)
+        reg.add_root("root-a"); // re-add = moved to the queue's tail (a reordering signal)
         assert_eq!(reg.root_order(), ["root-b", "root-a"]);
         assert_eq!(
             reg.resolve(NameKind::Type, "ITEM_ID")
@@ -259,7 +259,7 @@ mod tests {
         assert_eq!(f.kind, NameKind::Component);
         assert_eq!(f.name, "Bag");
         assert_eq!(f.winner.root, "root-a");
-        // shadowed = 显式序次序(root-b 先于 root-c)
+        // shadowed = the explicit order's runners-up (root-b before root-c)
         let roots: Vec<&str> = f.shadowed.iter().map(|e| e.root.as_str()).collect();
         assert_eq!(roots, ["root-b", "root-c"]);
         assert_eq!(f.shadowed[0].line, Some(7));

@@ -1,18 +1,23 @@
 import { FIXED_DICT_TYPE_NAME } from './backend/kbengineMetadata';
 /**
- * 组合根派生(用户 2026-10-16 纠正:「只假设 Avatar 文件是 mixin 的是不对的,
- * entities.xml 文件里的字段对应的对象都可能是 mixin 的,所有需要查找的」)。
+ * Composition-root derivation (the user's 2026-10-16 correction: "assuming
+ * only the Avatar file is mixin-ed is wrong — the objects behind the fields
+ * in an entities.xml file may all be mixin-ed; all of them need looking
+ * up").
  *
- * 三输入交叉:
- *  - entities.xml:实体清单 → 每个实体是组合根;
- *  - 各实体 .def:Parent 父链 / Interfaces 接口 / Components 组件 → 归到该根的
- *    def 声明 mixin 名单;Properties 字段类型(含 ARRAY OF 链)→ 经 types.xml
- *    解析到 implementedBy 的字段对象类 → 这些对象类本身也是组合根;
- *  - Python 类继承关系由消费方(PythonClassIndex)与本表交叉,
- *    得出「类 X 被哪些组合根收录」。
+ * Three inputs cross-referenced:
+ *  - entities.xml: the entity list -> each entity is a composition root;
+ *  - each entity's .def: the Parent chain / Interfaces / Components -> into
+ *    that root's def-declared mixin list; Properties field types (ARRAY OF
+ *    chains included) -> resolved through types.xml to the implementedBy
+ *    field-object classes -> those object classes are composition roots too;
+ *  - Python class inheritance is cross-referenced by the consumer
+ *    (PythonClassIndex) with this table, yielding "which composition roots
+ *    collect class X".
  *
- * 本模块为纯函数(文件内容注入),便于单测;文件枚举在 PythonClassIndex 侧。
- * 解析入口:复用 defParser 的 XML 解析(defParser.ts:58 parseDefDocument)。
+ * This module is pure functions (file contents injected) for easy unit
+ * testing; file enumeration lives on the PythonClassIndex side. The parsing
+ * entry reuses defParser's XML parsing (defParser.ts:58 parseDefDocument).
  */
 
 import {
@@ -24,7 +29,7 @@ import {
   type DefElementNode
 } from './backend/defParser';
 
-/** entities.xml 的实体名(根的直接元素子节点;注释是文本节点天然被排除) */
+/** The entity names of entities.xml (the root's direct element children; comments are text nodes and naturally excluded) */
 export function parseEntityNames(content: string): string[] {
   const document = tryParseDefDocument(content);
   if (!document?.root) {
@@ -33,19 +38,19 @@ export function parseEntityNames(content: string): string[] {
   return getDirectChildElements(document.root).map(element => element.name);
 }
 
-/** 单个实体 .def 的组合信息:父链、接口、组件、字段类型引用名 */
+/** One entity .def's composition info: the parent chain, interfaces, components, field-type reference names */
 export interface DefComposition {
   parent: string | null;
   interfaces: string[];
   components: string[];
-  /** Properties 里 <Type> 引用的类型名(ARRAY 的元素经 <of> 收录,不收 'ARRAY' 字面) */
+  /** The type names referenced by <Type> in Properties (ARRAY elements collected via <of>; the 'ARRAY' literal is not) */
   fieldTypes: string[];
 }
 
-/** 接口标签的四种拼写(引擎 <Interfaces> 包裹,批118 同口径) */
+/** The interface tag's four spellings (the engine wraps them in <Interfaces>; batch 118's same criteria) */
 const INTERFACE_TAG_NAMES = new Set(['interface', 'Interface', 'type', 'Type']);
 
-/** <Type> 节点引用名:直文本 + <of> 子文本;容器字面不入表 */
+/** <Type> node reference names: direct text + <of> child text; container literals stay out of the table */
 function collectTypeReferences(typeNode: DefElementNode): string[] {
   const names: string[] = [];
   const direct = getElementText(typeNode)
@@ -119,20 +124,21 @@ export function parseDefComposition(content: string): DefComposition | null {
   return composition;
 }
 
-/** types.xml 单条类型声明(对齐引擎 DataTypes::loadTypes:条目标签即类型名) */
+/** One types.xml type declaration (aligned with the engine's DataTypes::loadTypes: the entry tag is the type name) */
 export interface TypeDeclaration {
   kind: 'fixedDict' | 'array' | 'builtin';
-  /** FIXED_DICT 的序列化实现对象:MODULE.Symbol → 实现对象符号 Symbol(实例,类由消费方在 Python 侧解析) */
+  /** The FIXED_DICT serialization implementer: MODULE.Symbol -> the implementer symbol Symbol (an instance; the class is resolved on the Python side by the consumer) */
   implementedBySymbol: string | null;
-  /** FIXED_DICT 的键字段类型引用(递归解析用) */
+  /** The FIXED_DICT key-field type references (for recursive resolution) */
   fieldRefs: string[];
-  /** ARRAY 的元素类型引用 */
+  /** The ARRAY element type reference */
   elementRef: string | null;
 }
 
 /**
- * 解析 types.xml:别名/复合类型表。
- * FIXED_DICT → implementedBy 与键字段;ARRAY → <of> 元素;其余文本 → builtin。
+ * Parses types.xml: the alias/composite type tables. FIXED_DICT ->
+ * implementedBy and the key fields; ARRAY -> the <of> element; other text ->
+ * builtin.
  */
 export function parseTypesXml(content: string): Map<string, TypeDeclaration> {
   const table = new Map<string, TypeDeclaration>();
@@ -142,8 +148,8 @@ export function parseTypesXml(content: string): Map<string, TypeDeclaration> {
   }
   for (const item of getDirectChildElements(document.root)) {
     const textDirective = getElementText(item).trim().split(/\s+/)[0] ?? '';
-    // 属性式条目(`<JSONDATA type="UINT32"/>`):无文本指引时回落 `type` 属性值
-    // (与 Rust parse_types 同口径;PR-012 门 §1.3-① 属性式注册面关闭)。
+    // attribute-style entries (`<JSONDATA type="UINT32"/>`): with no text guide, fall back to the `type` attribute value
+    // (the same criteria as Rust parse_types; PR-012 gate section 1.3-(1) closed the attribute-style registration face).
     const directive = textDirective || (item.attributes['type'] ?? '').trim();
     if (directive === FIXED_DICT_TYPE_NAME) {
       const implementedBy = getScalarChildValue(item, 'implementedBy');
@@ -168,7 +174,7 @@ export function parseTypesXml(content: string): Map<string, TypeDeclaration> {
         kind: 'array',
         implementedBySymbol: null,
         fieldRefs: [],
-        // 属性式 ARRAY 的元素类型回落 `of` 属性(与 Rust parse_types 同口径)。
+        // An attribute-style ARRAY's element type falls back to the `of` attribute (the same criteria as Rust parse_types).
         elementRef: ofText ?? ((item.attributes['of'] ?? '').trim() || null)
       });
     } else if (directive) {
@@ -179,8 +185,10 @@ export function parseTypesXml(content: string): Map<string, TypeDeclaration> {
 }
 
 /**
- * 字段类型引用名 → 经 types 表递归解析出的 implementedBy 实现对象符号(字段对象;engine 实例形态)。
- * 别名链/嵌套 ARRAY/FD 键字段均展开;环与超深降级返回已收集部分。
+ * A field-type reference name -> the implementedBy implementer symbol
+ * (the field object; the engine instance shape) resolved recursively through
+ * the types table. Alias chains/nested ARRAY/FD key fields all expand; rings
+ * and over-depth degrade to returning what was collected.
  */
 export function resolveFieldClassSymbols(typeNames: string[], table: Map<string, TypeDeclaration>): string[] {
   const symbols: string[] = [];
@@ -211,9 +219,9 @@ export function resolveFieldClassSymbols(typeNames: string[], table: Map<string,
 }
 
 export interface CompositionRootDerivationInput {
-  /** 全部 entities.xml 内容(工作区可能同时存在多份) */
+  /** All entities.xml contents (a workspace may hold several at once) */
   entitiesXmlContents: string[];
-  /** 实体 .def(路径含 components/、interfaces/ 的不在此列) */
+  /** Entity .def files (paths containing components/ or interfaces/ are not included) */
   entityDefs: Array<{ entity: string; content: string }>;
   /**
    * Interface def files (entity_defs/interfaces/). The engine merges their
@@ -224,14 +232,14 @@ export interface CompositionRootDerivationInput {
    * do not follow Parent; nested interface declarations recurse.
    */
   interfaceDefs?: Array<{ name: string; content: string }>;
-  /** 全部 types.xml 内容(按序合并,先出现者优先) */
+  /** All types.xml contents (merged in order; the first occurrence wins) */
   typesXmlContents: string[];
 }
 
 export interface CompositionRootMap {
-  /** 组合根类名:实体(entities.xml 序)→ 字段对象类 → 组件;去重保序 */
+  /** Composition-root class names: entities (entities.xml order) -> field-object classes -> components; deduped, order kept */
   roots: string[];
-  /** 组合根 → 该根 .def 声明的 mixin 类名(Parent → Interfaces → Components) */
+  /** Composition root -> the mixin class names declared by that root's .def (Parent -> Interfaces -> Components) */
   defMixins: Map<string, string[]>;
 }
 
@@ -324,18 +332,18 @@ export function deriveCompositionRoots(input: CompositionRootDerivationInput): C
     // Interface members land on this entity's face (engine loadInterfaces),
     // so their field objects / components become roots of it too.
     const closure = expandInterfaceClosure(composition.interfaces);
-    // 字段对象类 = 组合根(用户点名:字段对应的对象都可能是 mixin 的)
+    // field-object classes = composition roots (the user named it: the objects behind fields may all be mixin-ed)
     for (const symbol of resolveFieldClassSymbols(
       [...composition.fieldTypes, ...closure.fieldTypes],
       typeTable
     )) {
       pushRoot(symbol);
     }
-    // 组件实例随实体组合(明细组件)
+    // component instances compose with the entity (component details)
     for (const component of [...composition.components, ...closure.components]) {
       pushRoot(component);
     }
-    // def 声明的 mixin 归到该实体根
+    // def-declared mixins go to that entity's root
     appendMixins(entity, [
       ...(composition.parent ? [composition.parent] : []),
       ...composition.interfaces,
@@ -345,11 +353,11 @@ export function deriveCompositionRoots(input: CompositionRootDerivationInput): C
     ]);
   }
 
-  // 父链继承闭包:引擎 loadParentClass(entitydef.cpp:915)把父类 def 连同其
-  // Interfaces/Components 整体重灌进子类模块——子实体的收录面含父链(含祖父链)
-  // 全部 mixin,而非仅直接声明。例:Monster 不再重复声明 ROLE(引擎侧重复声明
-  // 即双注册报错),ROLE 经 Parent→Avatar 链进入 Monster 的组合面。
-  // 直接声明先落账,再沿 Parent 边传播至不动点。
+  // Parent-chain inheritance closure: the engine's loadParentClass (entitydef.cpp:915) reloads the parent class's def together with its
+  // Interfaces/Components wholesale into the child class's module — a child entity's collection face includes the parent chain (grandparents included)
+  // with all its mixins, not just the direct declarations. Example: Monster no longer re-declares ROLE (a duplicate declaration
+  // is a dual-registration error engine-side); ROLE reaches Monster's composition face through the Parent->Avatar chain.
+  // Direct declarations book first, then propagate along Parent edges to a fixed point.
   let propagated = true;
   while (propagated) {
     propagated = false;

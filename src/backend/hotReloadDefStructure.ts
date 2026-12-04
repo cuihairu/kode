@@ -1,15 +1,15 @@
 /**
- * 将结构性 def 变更标记需重启(IDE-HOT-005):结构指纹=序列化面
- * (Properties 段逐属性 {Type,Flags,Persistent,Utype}+属性名集合)+RPC 面
- * (三方法段 BaseMethods/CellMethods/ClientMethods 逐方法的 Arg 类型签名
- * +方法名集合)+装载面(IDE-AUD-014:Parent 名/接口集/组件槽——继承、
- * 接口合并、组件装载都改有效结构,核验=结构性)。指纹变化=结构性 →
- * 需重启,不作为普通 Python reload 自动发送;注释/空白/顺序重排/描述
- * 文本/默认值不进指纹=非结构性。未建模顶段(如 DetailLevels/Volatile,
- * 分类器无核验结论)=保守:其规范化结构(去注释/空白、子序无序)变则按
- * 结构性处理,注释/空白/重排单独变化仍可通过。任一侧解析不了=保守按
- * 结构性处理(证明不了无结构变化就不自动发)。def 自动应用的总闸(书
- * §19.4)随热更管道接线另行落地,本模块只做结构判定。
+ * Marks structurally-changing def edits as restart-required (IDE-HOT-005): the structure fingerprint = the serialization face
+ * (the Properties section, per property {Type,Flags,Persistent,Utype} + the property-name set) + the RPC face
+ * (the three method sections BaseMethods/CellMethods/ClientMethods, per method's Arg type signature
+ * + the method-name set) + the loading face (IDE-AUD-014: Parent name/interface set/component slots — inheritance,
+ * interface merging, and component loading all change the effective structure, verification = structural). A fingerprint change = structural ->
+ * restart required, never auto-sent as an ordinary Python reload; comments/whitespace/reordering/description
+ * text/defaults stay out of the fingerprint = non-structural. Unmodeled top sections (e.g. DetailLevels/Volatile,
+ * no verified classification) = conservative: if their normalized structure (comments/whitespace stripped, child order
+ * sorted) changes, treat as structural; comment/whitespace/reorder-only changes still pass. Unparseable on either side =
+ * conservatively structural (if no structural change can be proven, never auto-send). The def auto-apply master switch (book
+ * section 19.4) lands separately wired into the hot-reload pipeline; this module only does the structure verdict.
  */
 
 import { createHash } from 'crypto';
@@ -17,35 +17,35 @@ import { createHash } from 'crypto';
 import { DEF_METHOD_SECTIONS, tryParseDefDocument, type DefElementNode } from './defParser';
 
 export interface DefChangeVerdict {
-  /** true=影响序列化或 RPC 参数,需重启 */
+  /** true = affects serialization or RPC args, restart required */
   structural: boolean;
-  /** 与 restartRequired 同义(标注面用) */
+  /** Same meaning as restartRequired (for the annotation face) */
   restartRequired: boolean;
-  /** 结构性原因逐条(属性/方法点名) */
+  /** The structural reasons, itemized (properties/methods named) */
   reasons: string[];
 }
 
 interface DefStructuralFingerprint {
-  /** 属性名 → `${Type}|${Flags}|${Persistent}|${Utype}` */
+  /** Property name -> `${Type}|${Flags}|${Persistent}|${Utype}` */
   properties: Map<string, string>;
-  /** `${段}.${方法名}` → Arg 类型签名(逗号连接,无 Arg=空串) */
+  /** `${section}.${methodName}` -> the Arg type signature (comma-joined, no Arg = an empty string) */
   methods: Map<string, string>;
-  /** 装载面(IDE-AUD-014):`parent`/`interface.<名>`/`component.<槽>` → 形状 */
+  /** The loading face (IDE-AUD-014): `parent`/`interface.<name>`/`component.<slot>` -> shape */
   loading: Map<string, string>;
-  /** 未建模顶段:段名 → 规范化结构序列化(变则保守按结构性) */
+  /** Unmodeled top sections: section name -> normalized structure serialization (any change is conservatively structural) */
   unmodeled: Map<string, string>;
 }
 
 const childElements = (element: DefElementNode): DefElementNode[] =>
   element.children.filter((child): child is DefElementNode => child.kind === 'element');
 
-/** 指名子元素的文本(DEF 里 Type/Flags 是子元素不是 XML 属性) */
+/** The named child element's text (in a def, Type/Flags are child elements, not XML attributes) */
 const childElementText = (element: DefElementNode, name: string): string => {
   const child = childElements(element).find(candidate => candidate.name === name);
   return child ? descendantTextTrimmed(child) : '';
 };
 
-/** 元素内全部文本拼接去空白(Arg 的 <Type>X</Type> 提取用) */
+/** All text inside the element concatenated, whitespace stripped (for extracting Arg's <Type>X</Type>) */
 const descendantTextTrimmed = (element: DefElementNode): string => {
   let text = '';
   for (const child of element.children) {
@@ -59,10 +59,10 @@ const descendantTextTrimmed = (element: DefElementNode): string => {
 };
 
 /**
- * 未建模顶段的规范化结构序列化(IDE-AUD-014 未知结构保守处理):递归
- * 元素名+文本,去注释/空白,子序排序——注释/空白/子段重排不产生差异
- * (仍可通过),结构或文本变则差异(保守按结构性)。顺序无关与属性段
- * 口径一致(重排=非结构性)。
+ * The unmodeled top section's normalized structure serialization (IDE-AUD-014's conservative handling of unknown
+ * structure): recursive element names + text, comments/whitespace stripped, child order sorted — comment/whitespace/child-section
+ * reordering produces no difference (still passes), while a structure or text change does (conservatively structural).
+ * The order-independence matches the properties section's criteria (reordering = non-structural).
  */
 const structuralNodeFingerprint = (element: DefElementNode): string => {
   const parts: string[] = [];
@@ -79,7 +79,7 @@ const structuralNodeFingerprint = (element: DefElementNode): string => {
   return parts.sort().join('|');
 };
 
-/** 顶段白名单:已建模(序列化面/RPC 面/装载面);其余=未建模保守处理 */
+/** The top-section whitelist: modeled (serialization face/RPC face/loading face); everything else = unmodeled, conservative handling */
 const MODELED_SECTIONS = new Set([
   'Properties',
   'Parent',
@@ -101,7 +101,7 @@ function buildStructuralFingerprint(text: string): DefStructuralFingerprint | nu
     unmodeled: new Map()
   };
   for (const section of childElements(root)) {
-    // 未建模顶段(白名单外):无核验结论,变则保守按结构性处理(IDE-AUD-014)。
+    // An unmodeled top section (outside the whitelist): no verified classification; any change is conservatively structural (IDE-AUD-014).
     if (!MODELED_SECTIONS.has(section.name)) {
       fingerprint.unmodeled.set(section.name, structuralNodeFingerprint(section));
       continue;
@@ -110,8 +110,8 @@ function buildStructuralFingerprint(text: string): DefStructuralFingerprint | nu
       for (const property of childElements(section)) {
         fingerprint.properties.set(
           property.name,
-          // IDE-AUD-014:Persistent(DB 持久化)与 Utype(线上类型号)同为核验
-          // 结构性——写进序列化面形状,变则结构性。
+          // IDE-AUD-014: Persistent (DB persistence) and Utype (the wire type id) are both verified
+          // structural — they go into the serialization face's shape; any change is structural.
           `${childElementText(property, 'Type')}|${childElementText(property, 'Flags')}|${childElementText(property, 'Persistent')}|${childElementText(property, 'Utype')}`
         );
       }
@@ -128,12 +128,12 @@ function buildStructuralFingerprint(text: string): DefStructuralFingerprint | nu
       continue;
     }
     if (section.name === 'Parent') {
-      // 继承根:改父类=有效属性/方法集变化,结构性(IDE-AUD-014)。
+      // The inheritance root: changing the parent class = the effective property/method set changes, structural (IDE-AUD-014).
       fingerprint.loading.set('parent', descendantTextTrimmed(section));
       continue;
     }
     if (section.name === 'Interfaces') {
-      // 接口集:每接口名一条(集合语义,顺序无关)。
+      // The interface set: one entry per interface name (set semantics, order-independent).
       for (const iface of childElements(section)) {
         const name = descendantTextTrimmed(iface);
         fingerprint.loading.set(`interface.${name}`, name);
@@ -141,8 +141,8 @@ function buildStructuralFingerprint(text: string): DefStructuralFingerprint | nu
       continue;
     }
     if (section.name === 'Components') {
-      // 组件槽:每槽一条(<槽名><Type>…</Type><Persistent>…</Persistent></槽名>),
-      // 槽名+组件类型+持久化,顺序无关。
+      // Component slots: one entry per slot (<slotName><Type>…</Type><Persistent>…</Persistent></slotName>),
+      // slot name + component type + persistence, order-independent.
       for (const slot of childElements(section)) {
         fingerprint.loading.set(
           `component.${slot.name}`,
@@ -156,28 +156,30 @@ function buildStructuralFingerprint(text: string): DefStructuralFingerprint | nu
 }
 
 /**
- * 语义指纹规范版本(HR-HASH-003):指纹行序列化规则(排序/形状串格式/
- * 收录面)变更时递增,指纹值随版本走——不同版本指纹不可比。
+ * The structural fingerprint's canonical version (HR-HASH-003): incremented whenever the fingerprint line serialization
+ * rules (sorting/shape string format/included faces) change; the fingerprint value follows the version — fingerprints of
+ * different versions are not comparable.
  */
 export const DEF_FINGERPRINT_SPEC_VERSION = 'def-structural-fp/1';
 
-/** 语义指纹报告(HR-HASH-003/004):版本+作用域如实标注的取值面 */
+/** The structural fingerprint report (HR-HASH-003/004): the value face honestly labeled with version + scope */
 export interface SemanticFingerprintReport {
-  /** 规范版本:同版本内指纹可比,跨版本不可比 */
+  /** The canonical version: fingerprints are comparable within one version, not across versions */
   readonly specVersion: typeof DEF_FINGERPRINT_SPEC_VERSION;
   /**
-   * HR-HASH-004 如实标注:本指纹只读**单个** def 文档,Parent 指向的
-   * 接口/组件文件、被引用类型的版本**不在指纹内**——防「依赖文件变了
-   * 本文件指纹没变」被误读成完全一致。
+   * HR-HASH-004's honest labeling: this fingerprint reads only a **single** def document; the
+   * interface/component files Parent points at and the versions of referenced types are **not inside the
+   * fingerprint** — guarding against "a dependency changed but this file's fingerprint didn't" being misread
+   * as full agreement.
    */
   readonly scope: 'file-only-semantic';
-  /** 解析不了=null(如实,不造一个) */
+  /** Unparseable = null (honest; one is never invented) */
   readonly hash: string | null;
-  /** 作用域与依赖核验义务的说明(详情面直显) */
+  /** The scope and dependency-verification duty's explanation (shown on the details face) */
   readonly note: string;
 }
 
-/** 语义指纹报告(structuralFingerprintHash 的版本化包装,判定面不变) */
+/** The structural fingerprint report (structuralFingerprintHash's versioned wrapper; the verdict face unchanged) */
 export function semanticFingerprintReport(text: string): SemanticFingerprintReport {
   const hash = structuralFingerprintHash(text);
   return {
@@ -192,18 +194,18 @@ export function semanticFingerprintReport(text: string): SemanticFingerprintRepo
 }
 
 /**
- * 结构语义指纹的稳定哈希(IDE-REV-027 semanticHash 证据):对序列化面
- * (属性 {Type,Flags,Persistent,Utype})+RPC 面(方法 Arg 签名)+装载面
- * (Parent/接口/组件)+未建模顶段(保守)的指纹行做 sha256——注释/空白/
- * 顺序/描述文本不进指纹,值不随它们变;解析不了=null(如实无语义指纹,
- * 不造一个)。现成原语 node:crypto,不自创哈希。
+ * The structural semantic fingerprint's stable hash (IDE-REV-027's semanticHash evidence): sha256 over the fingerprint lines of the serialization
+ * face (properties {Type,Flags,Persistent,Utype}) + the RPC face (method Arg signatures) + the loading face
+ * (Parent/interfaces/components) + unmodeled top sections (conservative) — comments/whitespace/
+ * order/description text stay out of the fingerprint and the value never moves with them; unparseable = null (honestly no
+ * semantic fingerprint, none invented). The ready-made primitive is node:crypto; no homemade hashing.
  */
 export function structuralFingerprintHash(text: string): string | null {
   let fingerprint: DefStructuralFingerprint | null;
   try {
     fingerprint = buildStructuralFingerprint(text);
   } catch {
-    // 解析抛错与解析不出同口径:证明不了结构面,如实无语义指纹
+    // A parse throw and an unparseable share one criteria: the structure face cannot be proven, so honestly no semantic fingerprint
     return null;
   }
   if (!fingerprint) {
@@ -218,7 +220,7 @@ export function structuralFingerprintHash(text: string): string | null {
   return createHash('sha256').update(lines.join('\n'), 'utf8').digest('hex');
 }
 
-/** 结构指纹对比:序列化面+RPC 面+装载面+未建模段,变化逐条点名 */
+/** The structure fingerprint diff: serialization face + RPC face + loading face + unmodeled sections, each change named */
 export function classifyDefChange(beforeText: string, afterText: string): DefChangeVerdict {
   const before = buildStructuralFingerprint(beforeText);
   const after = buildStructuralFingerprint(afterText);
@@ -285,7 +287,7 @@ export function classifyDefChange(beforeText: string, afterText: string): DefCha
   return { structural: reasons.length > 0, restartRequired: reasons.length > 0, reasons };
 }
 
-/** 标注文案:结构性=需重启+原因;非结构性=可走普通 reload 路径 */
+/** The annotation copy: structural = restart required + reasons; non-structural = may take the ordinary reload path */
 export function defChangeVerdictDetail(verdict: DefChangeVerdict): string {
   if (verdict.structural) {
     return `需重启:${verdict.reasons.join(';')}(不作为普通 Python reload 自动发送)`;

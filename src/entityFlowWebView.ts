@@ -1,10 +1,13 @@
 /**
- * 实体架构流程图 WebView(批124)。
+ * The entity architecture flow-graph WebView (batch 124).
  *
- * 图数据模型、mermaid 文本与 Markdown 导出全在 entityFlowGraph 纯函数层,
- * 本类只做装配:定位活动实体 → 建图 → 内嵌 mermaid 图 + 逐边引擎出处 → 导出。
- * 边成员带声明行,点击回跳 def 声明处;旗标位语义与引擎出处全部来自建图层,
- * 不在面板侧另立口径。
+ * The graph data model, the mermaid text and the Markdown export all live in
+ * the entityFlowGraph pure-function layer; this class only assembles: locate
+ * the active entity -> build the graph -> the embedded mermaid graph +
+ * per-edge engine provenance -> export. Edge members carry their declaration
+ * line, and clicking jumps back to the def declaration; the flag-position
+ * semantics and engine provenance all come from the graph-building layer —
+ * the panel side never sets up its own criteria.
  */
 
 import * as path from 'path';
@@ -23,7 +26,7 @@ import type { EntityFlowGraph, FlowEdge, FlowActor } from './backend/entityFlowG
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
 
-/** UI-06:actor 标签走字符串表(zh/en),键与 FlowActor 一一对应 */
+/** UI-06: actor labels go through the string table (zh/en), keys one-to-one with FlowActor */
 function actorLabel(actor: FlowActor, t: ReturnType<typeof strings>['entityFlow']): string {
   const map: Record<FlowActor, string> = {
     client: t.actorClient,
@@ -42,20 +45,20 @@ export class EntityFlowWebView {
   private currentEntityName: string | null = null;
   private currentGraph: EntityFlowGraph | null = null;
   private pendingExport: { format: FlowExportFormat; uri: vscode.Uri } | null = null;
-  // BG-WARM 请求代际:每次 show(含面板关闭)递增,await 之后代际已换即弃——
-  // 等待期间切换实体/关面板,旧请求不再覆盖新视图、不再重开面板。
+  // BG-WARM request generation: incremented on every show (panel close included); if the generation has moved on after an await, discard —
+  // switching entities/closing the panel while waiting means the old request no longer overwrites the new view nor reopens the panel.
   private showGeneration = 0;
-  // 已出过图的实体键:这些键不再吃预热缓存(切走再切回、改完再开都要现算),
-  // 激活期快照只服务每个实体的第一次打开。
+  // Entity keys that already produced a graph: these keys no longer consume the warm-up cache (switching away and back, or reopening after edits, always compute fresh),
+  // the activation-time snapshot serves only each entity's first opening.
   private readonly servedEntities = new Set<string>();
 
   constructor(
     private readonly context: vscode.ExtensionContext,
-    // BG-WARM:后台预热产物源(面板只读缓存)。未注入时行为与迁移前一致。
+    // BG-WARM: the source of background warm-up artifacts (the panel reads the cache only). Without injection, behavior matches pre-migration.
     private readonly warmup?: import('./backend/backgroundWarmup').PanelWarmupSource
   ) {}
 
-  /** 显示流程图:显式实体名优先,否则取活动 .def 编辑器的文件名。 */
+  /** Shows the flow graph: an explicit entity name wins, otherwise the active .def editor's file name. */
   async show(entityName?: string): Promise<void> {
     const resolved = entityName ?? this.activeDefEntityName();
     if (!resolved) {
@@ -63,11 +66,11 @@ export class EntityFlowWebView {
       return;
     }
 
-    // BG-WARM 只读缓存:预热产物 done → 直接渲染,不进 buildGraph(秒出);
-    // running → 先开面板出进度页,复用在跑任务(同一 Promise 不重算);
-    // missing/failed → 回落既有现算路径。
-    // 失效口径:该实体在本会话已经出过图(重复 show / 切走切回 / 改完再开)
-    // 就不再吃缓存,现算取最新——激活期快照只服务每个实体的第一次打开。
+    // BG-WARM read-only cache: a done warm-up artifact -> render directly, skipping buildGraph (instant);
+    // running -> open the panel on a progress page first, reusing the in-flight task (the same Promise never recomputes);
+    // missing/failed -> fall back to the existing compute-now path.
+    // Invalidation criteria: once this entity has produced a graph in this session (a repeated show / switching away and back / reopening after edits)
+    // the cache is no longer consumed and a fresh computation takes the latest — the activation-time snapshot serves only each entity's first opening.
     const generation = ++this.showGeneration;
     const artifactKey = `flowGraph:${resolved}`;
     const cached = this.servedEntities.has(resolved)
@@ -83,8 +86,8 @@ export class EntityFlowWebView {
       this.panel!.webview.html = this.getWarmupProgressHtml(resolved);
       this.panel!.reveal();
       const reused = await this.warmup.artifact<EntityFlowGraph>(artifactKey);
-      // 等待期间被后续 show 取代或面板已关:旧请求整体作废,不覆盖新视图、
-      // 不替已关面板重建空壳。
+      // Superseded by a later show while waiting, or the panel already closed: the old request is voided wholesale — it neither overwrites the new view
+      // nor rebuilds an empty shell for the closed panel.
       if (generation !== this.showGeneration || !this.panel) {
         return;
       }
@@ -97,7 +100,7 @@ export class EntityFlowWebView {
       return;
     }
 
-    // 先建图再开面板:实体未注册时不留空壳面板
+    // Build the graph before opening the panel: no shell panel is left behind when the entity is unregistered
     const graph = this.buildGraph(resolved);
     if (!graph) {
       vscode.window.showWarningMessage(`打开架构流程图失败: ${resolved} (未找到实体定义)`);
@@ -108,7 +111,7 @@ export class EntityFlowWebView {
     this.applyGraph(resolved, graph);
   }
 
-  /** BG-WARM:预热中进度页(部分结果位);真图完成后由 applyGraph 替换。 */
+  /** BG-WARM: the in-progress warm-up page (a partial-result slot); applyGraph replaces it once the real graph completes. */
   private getWarmupProgressHtml(entityName: string): string {
     const snapshot = this.warmup?.snapshot();
     const detail = snapshot
@@ -124,7 +127,7 @@ export class EntityFlowWebView {
 </html>`;
   }
 
-  /** 面板懒建(幂等);消息接线与既有口径一致。 */
+  /** The panel is built lazily (idempotent); message wiring follows the existing criteria. */
   private ensurePanel(): vscode.WebviewPanel {
     if (!this.panel) {
       this.panel = vscode.window.createWebviewPanel(
@@ -139,7 +142,7 @@ export class EntityFlowWebView {
 
       this.panel.onDidDispose(() => {
         this.panel = null;
-        this.showGeneration += 1; // 关面板作废一切在途 show 请求
+        this.showGeneration += 1; // Closing the panel voids every in-flight show request
       });
 
       this.panel.webview.onDidReceiveMessage(
@@ -168,11 +171,11 @@ export class EntityFlowWebView {
     return this.panel;
   }
 
-  /** 渲染当前实体图:记账 + 标题 + HTML + reveal(缓存命中与现算同出口)。 */
+  /** Renders the current entity's graph: bookkeeping + title + HTML + reveal (cache hits and fresh computes share one exit). */
   private applyGraph(entityName: string, graph: EntityFlowGraph): void {
     this.currentEntityName = entityName;
     this.currentGraph = graph;
-    this.servedEntities.add(entityName); // 已出过图:该键此后不再吃预热缓存
+    this.servedEntities.add(entityName); // Already produced a graph: this key stops consuming the warm-up cache from here on
     if (!this.panel) {
       this.ensurePanel();
     }
@@ -190,9 +193,11 @@ export class EntityFlowWebView {
   }
 
   /**
-   * 建图:无工作区或实体未注册时返回 null,由调用方如实提示。
-   * BG-WARM:对预热管线公开(阶段体与面板现算共用同一建图出口,口径不分叉)。
-   */
+ * Builds the graph: returns null when there is no workspace or the entity is
+ * unregistered, and the caller gives an honest notice.
+ * BG-WARM: exposed to the warm-up pipeline (the stage body and the panel's
+ * fresh compute share the same graph-building exit; the criteria never forks).
+ */
   buildGraph(entityName: string): EntityFlowGraph | null {
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     const loader = workspaceRoot ? createDefinitionSemanticsLoader(workspaceRoot) : null;
@@ -208,7 +213,7 @@ export class EntityFlowWebView {
     });
   }
 
-  /** 逐边详情:语义 + 旗标 + 引擎出处 + 成员(带声明行,可点击回跳)。 */
+  /** Per-edge details: semantics + flags + engine provenance + members (with declaration lines, clickable to jump back). */
   private renderEdgeDetails(edges: FlowEdge[]): string {
     const t = strings(resolvePanelLocale()).entityFlow;
     return edges
@@ -280,7 +285,7 @@ export class EntityFlowWebView {
   private getWebviewContent(graph: EntityFlowGraph): string {
     const t = strings(resolvePanelLocale()).entityFlow;
     const stats = graph.stats;
-    // KR-AUD-53:标签面一并转义(标签注入)
+    // KR-AUD-53: the label face is escaped too (label injection)
     const statCards = [
       [t.statProperties, stats.properties],
       [t.statMethods, stats.methods],
@@ -295,8 +300,8 @@ export class EntityFlowWebView {
       )
       .join('');
 
-    // KR-AUD-50/53:整页 nonce CSP + mermaid 离线打包(与 cspSource 同源);
-    // 图片源只给导出用的 data:/blob: 开洞。
+    // KR-AUD-50/53: a whole-page nonce CSP + mermaid bundled offline (same source as cspSource);
+    // image sources open holes only for the export-side data:/blob:.
     const nonce = randomNonce();
     const cspSource = this.panel?.webview.cspSource ?? 'vscode-webview:';
     const mermaidUri = webviewAssetUri(
@@ -538,7 +543,7 @@ ${renderEntityFlowMermaid(graph)}
     }
 
     if (format === 'markdown') {
-      // Markdown 全部内容来自建图层数据,不经 webview DOM,直接落盘
+      // All Markdown content comes from the graph layer's data, never through the webview DOM, written straight to disk
       await this.writeExport(uri, format, Buffer.from(renderEntityFlowMarkdown(this.currentGraph), 'utf8'));
       return;
     }

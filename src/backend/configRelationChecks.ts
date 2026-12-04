@@ -1,41 +1,41 @@
 /**
- * KSEM-CFG-09 配置关联约束检查(纯核心,零 vscode 依赖)。
+ * KSEM-CFG-09 config relation constraint checks (a pure core, zero vscode).
  *
- * 验收口径(todo.md SEM-039,旧 KSEM-CFG-09):检查配置关联约束。
- * 逐条核实路径基准、字段组合、引用目标等可静态检查关系;端口冲突按
- * 绑定地址/协议/部署角色判断,不简单全局去重。
+ * The acceptance criteria (todo.md SEM-039, the old KSEM-CFG-09): check config relation constraints.
+ * Verify one by one the statically checkable relations — path baselines, field combinations, reference targets;
+ * port conflicts are judged by bind address/protocol/deployment role, never a naive global dedup.
  *
- * 两入口:
- *  - checkEngineConfigRelations(tree):引擎最终配置树(serverConfigMerge
- *    解析产物)上的端口/组合/引用目标关系;
- *  - checkProjectPathBaseline(structure):项目配置注册表(CFG-08 产物)
- *    上的路径基准缺口(代码读取路径无绑定覆盖 / 声明绑定无代码读取)。
+ * Two entries:
+ *  - checkEngineConfigRelations(tree): port/combination/reference-target relations over the engine's final config
+ *    tree (serverConfigMerge's parse product);
+ *  - checkProjectPathBaseline(structure): path-baseline gaps over the project config registry (CFG-08's product)
+ *    (a code-read path with no binding coverage / a declared binding with no code reads).
  *
- * 端口冲突判定模型(验收同款,绝不简单全局去重):
- *  - 端口字段逐条分类:role = local-bind(引擎监听)/ outbound-target
- *    (远端目标:bots 登录 loginapp 的端口段、dbmgr 数据库端口、
- *    InterfacesServiceAddr 条目端口——远端目标不参与本机冲突,这是
- *    「不简单全局去重」的第一刀);
- *  - local-bind 按 (协议族 tcp/udp, 绑定面 external/telnet/http-cb/
- *    interfaces-listen) 分组,仅同组内做区间重叠(单端口=闭区间);
- *    协议不同不冲突(tcp/udp 各自空间),绑定面不同不冲突(external
- *    绑 externalInterface/externalAddress、http-cb 绑 http_cbhost、
- *    telnet/interfaces-listen 另有绑定面——静态判不出地址相等,跨面
- *    比较会造假阳性,这是第二刀);跨进程同面重叠 = machineDependent
- *    (真冲突与否取决于部署机器,不裁定,来源双方路径都给);
- *  - 哨兵/默认值语义逐段核实(loginapp udp -1=不启用、machine udp
- *    0=不启用、externalTcp 0=使用默认、telnet 各段引擎默认端口有目录
- *    文档)——哨兵禁用的 claim 不参与重叠;默认端口未文档化的
- *    (externalTcp 0)区间不可解,诚实排除不算重叠。
+ * The port-conflict verdict model (the acceptance's same shape, never a naive global dedup):
+ *  - each port field is classified: role = local-bind (the engine listens) / outbound-target
+ *    (a remote target: bots' login-to-loginapp port segment, dbmgr's database port,
+ *    an InterfacesServiceAddr entry's port — remote targets do not join local conflicts; this is
+ *    the first cut of "not a naive global dedup");
+ *  - local-bind groups by (protocol family tcp/udp, binding face external/telnet/http-cb/
+ *    interfaces-listen) and checks interval overlap only within a group (a single port = a closed interval);
+ *    different protocols never conflict (tcp/udp each own a space), different binding faces never conflict (external
+ *    binds externalInterface/externalAddress, http-cb binds http_cbhost,
+ *    telnet/interfaces-listen have their own faces — address equality is not statically decidable, and cross-face
+ *    comparison would fabricate positives; this is the second cut); cross-process same-face overlap = machineDependent
+ *    (whether it truly conflicts depends on the deployment machine, never ruled; both source paths are given);
+ *  - sentinel/default semantics verified segment by segment (loginapp udp -1 = disabled, machine udp
+ *    0 = disabled, externalTcp 0 = use default, telnet's per-process engine default ports have catalog docs) —
+ *    sentinel-disabled claims do not join overlap; an undocumented default port's
+ *    (externalTcp 0) interval is unresolvable and honestly excluded, never counted as overlapping.
  *
- * 逐条核实纪律(每条检查都要引擎/目录证据,无证据不检查):
- *  - 有证据:bots port_max 夹断(目录注释「小于下限时取下限」→ 自愈)、
- *    telnet 端口占用向后重试(目录段注释 → 自愈)、dbmgr 数据库接口
- *    至少一个 default(目录注释)、InterfacesServiceAddr enable=false
- *    不转发(目录注释)、loginapp/machine udp 哨兵(目录注释);
- *  - 无证据:external 段 min>max 无夹断文档 → 只报算术事实
- *    (range-empty-candidate,info + 不裁定声明),不声称引擎行为;
- *    machine.addresses 无格式/关系证据 → 不实现检查(诚实缺席)。
+ * The per-item verify discipline (every check needs engine/catalog evidence; without evidence, no check):
+ *  - evidenced: bots' port_max clamp (a catalog note "below the lower bound, take the lower bound" -> self-heals),
+ *    telnet's backward port retry when occupied (a catalog section note -> self-heals), dbmgr's database interfaces
+ *    needing at least one default (a catalog note), InterfacesServiceAddr's enable=false meaning no forwarding
+ *    (a catalog note), loginapp/machine's udp sentinels (catalog notes);
+ *  - unevidenced: an external section's min>max with no clamping doc -> report only the arithmetic fact
+ *    (range-empty-candidate, info + a no-verdict statement), never claiming engine behavior;
+ *    machine.addresses with no format/relation evidence -> no check implemented (an honest absence).
  */
 
 import type { ConfigXmlNode } from '../serverConfigMerge';
@@ -45,7 +45,7 @@ import type {
   ProjectConfigStructure
 } from './configProjectStructure';
 
-/** 端口绑定面(协议族 × 绑定口;同组内才算重叠)。 */
+/** The port binding face (protocol family x binding port; overlap counts only within a group). */
 export type ConfigPortScope =
   | 'external-tcp'
   | 'external-udp'
@@ -53,9 +53,9 @@ export type ConfigPortScope =
   | 'http-cb'
   | 'interfaces-listen';
 
-/** telnet 各进程段引擎默认端口(目录逐段文档:baseapp 40000/loginapp
+/** Each process's telnet engine default port (catalog, documented per segment: baseapp 40000/loginapp
  * 31000/cellapp 50000/dbmgr 32000/interfaces 33000/logger 34000/bots
- * 51000;段注释同证「端口被占用则向后尝试」)。 */
+ * 51000; section notes also attest "if the port is taken, try the next one"). */
 const TELNET_DEFAULTS: Readonly<Record<string, number>> = {
   baseapp: 40000,
   loginapp: 31000,
@@ -66,35 +66,35 @@ const TELNET_DEFAULTS: Readonly<Record<string, number>> = {
   bots: 51000
 };
 
-/** external 端口段所在的进程段(引擎默认配置三段;目录键同口径)。 */
+/** The process section holding the external port segment (the engine default config's three sections; the catalog keys' same criteria). */
 const EXTERNAL_RANGE_SECTIONS = ['baseapp', 'loginapp', 'machine'] as const;
 
-/** externalUdp 哨兵禁用值(逐段不同:loginapp -1=不启用、machine
- * 0=不启用——目录注释逐段取证,不全局套同一哨兵)。 */
+/** The externalUdp sentinel-disabled values (different per segment: loginapp -1 = disabled, machine
+ * 0 = disabled — evidenced per segment from catalog notes, never one global sentinel). */
 const UDP_DISABLED_SENTINEL: Readonly<Record<string, number>> = {
   loginapp: -1,
   machine: 0
 };
 
 export interface ConfigPortClaim {
-  /** 点分路径(去 <root> 包裹;重复条目按序补 .item#N 序号) */
+  /** The dotted path (<root> wrapper stripped; duplicate entries get a .item#N serial appended in order) */
   path: string;
-  /** 进程段名(顶层段=进程,serverConfigCatalog 分组主轴) */
+  /** The process section name (a top-level section = a process, serverConfigCatalog's grouping axis) */
   section: string;
   scope: ConfigPortScope;
-  /** local-bind = 引擎本机监听(参与冲突);outbound-target = 远端目标
-   * (不参与本机冲突,进引用目标面) */
+  /** local-bind = the engine's local listen (joins conflicts); outbound-target = a remote target
+   * (never joins local conflicts, enters the reference-target face) */
   role: 'local-bind' | 'outbound-target';
-  /** 区间端点(null=不可解析/未文档化默认——重叠算术诚实排除) */
+  /** The interval endpoint (null = unresolvable/undocumented default — honestly excluded from overlap arithmetic) */
   min: number | null;
   max: number | null;
-  /** 哨兵禁用(loginapp udp -1 / machine udp 0) */
+  /** Sentinel-disabled (loginapp udp -1 / machine udp 0) */
   disabled: boolean;
-  /** 引擎默认值未文档化(externalTcp 0=使用默认,数值未知) */
+  /** An undocumented engine default (externalTcp 0 = use default, value unknown) */
   defaulted: boolean;
-  /** 引擎自愈面(telnet 占用重试 / bots 夹断) */
+  /** The engine's self-heal face (telnet's retry on occupation / bots' clamp) */
   selfHeal: boolean;
-  /** 取证锚(目录键/引擎默认 XML 段注释) */
+  /** The evidence anchor (a catalog key / an engine default XML section note) */
   source: string;
 }
 
@@ -107,15 +107,15 @@ export interface ConfigRelationFinding {
     | 'missing-default-dbinterface'
     | 'inert-interfaces-forwarding';
   severity: 'error' | 'warning' | 'info';
-  /** 涉及配置路径(点分,取证面) */
+  /** The involved config path (dotted, the evidence face) */
   paths: readonly string[];
-  /** 判据(zh,含数值事实) */
+  /** The verdict basis (zh, numeric facts included) */
   detail: string;
-  /** 取证锚(目录键/段注释) */
+  /** The evidence anchor (a catalog key / a section note) */
   evidence: string;
-  /** 跨进程重叠:真冲突与否取决于部署机器(不裁定) */
+  /** Cross-process overlap: whether it truly conflicts depends on the deployment machine (never ruled) */
   machineDependent: boolean;
-  /** 引擎自愈(telnet 重试/bots 夹断)→ 非致命 */
+  /** The engine self-heals (telnet retry/bots clamp) -> non-fatal */
   selfHeal: boolean;
 }
 
@@ -144,8 +144,8 @@ function parseIntText(node: ConfigXmlNode | null): number | null {
   return Number.parseInt(t, 10);
 }
 
-/** external min/max 对:0 = 使用引擎默认(数值未文档化)→ defaulted;
- * 其余可解析整数照收。 */
+/** The external min/max pair: 0 = use the engine default (value undocumented) -> defaulted;
+ * other resolvable integers are taken as-is. */
 function externalEndpoint(
   section: ConfigXmlNode,
   name: string
@@ -157,7 +157,7 @@ function externalEndpoint(
   return { value: v, defaulted: false };
 }
 
-/** external 区间段 claim(externalTcp/externalUdp × 三进程段)。 */
+/** The external interval segment's claim (externalTcp/externalUdp x the three process sections). */
 function externalRangeClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   const claims: ConfigPortClaim[] = [];
   for (const sectionName of EXTERNAL_RANGE_SECTIONS) {
@@ -205,8 +205,8 @@ function externalRangeClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   return claims;
 }
 
-/** telnet claim:每进程段一个监听端口;占用自愈重试(段注释);缺元素
- * /非整数 → 目录文档化的引擎默认端口(defaulted)。 */
+/** The telnet claim: one listen port per process section; self-healing retry when occupied (section notes); a missing
+ * element/non-integer -> the catalog-documented engine default port (defaulted). */
 function telnetClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   const claims: ConfigPortClaim[] = [];
   for (const sectionName of Object.keys(TELNET_DEFAULTS)) {
@@ -235,7 +235,7 @@ function telnetClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   return claims;
 }
 
-/** http 回调端口(loginapp;http_cbhost 一般被引擎替换为 external 面)。 */
+/** The http callback port (loginapp; http_cbhost is generally replaced by the engine with the external face). */
 function httpCbClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   const loginapp = findChild(tree, 'loginapp');
   if (loginapp === null) {
@@ -261,7 +261,7 @@ function httpCbClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   ];
 }
 
-/** interfaces 监听端口区间(interfaces 进程;无哨兵文档,缺元素不声称)。 */
+/** The interfaces listen port interval (the interfaces process; no sentinel doc, a missing element claims nothing). */
 function interfacesListenClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   const section = findChild(tree, 'interfaces');
   if (section === null) {
@@ -288,8 +288,8 @@ function interfacesListenClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   ];
 }
 
-/** 远端目标 claims(引用目标面;bots 登录 loginapp 的端口段 / dbmgr
- * 数据库端口 / InterfacesServiceAddr 条目端口)。不参与本机冲突。 */
+/** The remote-target claims (the reference-target face; bots' port segment for logging into loginapp / dbmgr's
+ * database port / an InterfacesServiceAddr entry's port). They never join local conflicts. */
 function outboundTargetClaims(tree: ConfigXmlNode): ConfigPortClaim[] {
   const claims: ConfigPortClaim[] = [];
   const bots = findChild(tree, 'bots');
@@ -369,14 +369,14 @@ function rangesOverlap(
   b: ConfigPortClaim
 ): boolean {
   if (a.min === null || a.max === null || b.min === null || b.max === null) {
-    return false; // 区间不可解(哨兵/默认未文档化/非整数)→ 诚实不算重叠
+    return false; // an unresolvable interval (sentinel/undocumented default/non-integer) -> honestly not counted as overlapping
   }
   return a.max >= b.min && b.max >= a.min;
 }
 
-/** 端口冲突面:仅 local-bind、同 (协议族, 绑定面) 内做区间重叠;
- * 跨进程 = machineDependent(部署机器未知,不裁定);任一方 telnet =
- * 自愈注记。 */
+/** The port-conflict face: only local-bind, interval overlap within the same (protocol family, binding face);
+ * cross-process = machineDependent (the deployment machine unknown, never ruled); either side being telnet =
+ * the self-heal note. */
 function portOverlapFindings(claims: ConfigPortClaim[]): ConfigRelationFinding[] {
   const findings: ConfigRelationFinding[] = [];
   const binds = claims.filter((c) => c.role === 'local-bind');
@@ -407,8 +407,9 @@ function portOverlapFindings(claims: ConfigPortClaim[]): ConfigRelationFinding[]
   return findings;
 }
 
-/** 字段组合面:min>max 算术关系。bots 段有引擎夹断文档(自愈);
- * external 段无文档 → 只报算术事实,不裁定引擎行为(逐条核实纪律)。 */
+/** The field-combination face: the min>max arithmetic relation. The bots section has engine clamp documentation
+ * (self-heals); the external section has no doc -> report only the arithmetic fact, never ruling engine behavior
+ * (the per-item verify discipline). */
 function rangeOrderFindings(claims: ConfigPortClaim[]): ConfigRelationFinding[] {
   const findings: ConfigRelationFinding[] = [];
   for (const claim of claims) {
@@ -440,8 +441,8 @@ function rangeOrderFindings(claims: ConfigPortClaim[]): ConfigRelationFinding[] 
   return findings;
 }
 
-/** 哨兵组合面:哨兵禁用(udp 不启用)的同时对端显式给了正值 → 显式值
- * 不生效(目录哨兵文档)。 */
+/** The sentinel combination face: a sentinel disabling (udp off) while the peer is given an explicit positive value ->
+ * the explicit value has no effect (the catalog's sentinel doc). */
 function disabledSentinelFindings(tree: ConfigXmlNode): ConfigRelationFinding[] {
   const findings: ConfigRelationFinding[] = [];
   for (const sectionName of Object.keys(UDP_DISABLED_SENTINEL)) {
@@ -478,8 +479,8 @@ function disabledSentinelFindings(tree: ConfigXmlNode): ConfigRelationFinding[] 
   return findings;
 }
 
-/** 引用目标面:dbmgr 数据库接口至少一个 default(目录注释);不转发时
- * InterfacesServiceAddr 条目失效(目录注释)。 */
+/** The reference-target face: dbmgr's database interfaces need at least one default (a catalog note); when not
+ * forwarding, the InterfacesServiceAddr entry goes dead (a catalog note). */
 function referenceTargetFindings(tree: ConfigXmlNode): ConfigRelationFinding[] {
   const findings: ConfigRelationFinding[] = [];
   const dbmgr = findChild(tree, 'dbmgr');
@@ -517,9 +518,9 @@ function referenceTargetFindings(tree: ConfigXmlNode): ConfigRelationFinding[] {
 }
 
 /**
- * 引擎配置关联约束检查入口(纯函数;tree = serverConfigMerge 解析产物,
- * 最终生效树或 defaults 快照均可;入口处做 <root> 包裹归一,与
- * configContract 同口径——parseConfigXml 空名文档包裹须归一,CFG-04 坑)。
+ * The engine config relation constraint check entry (a pure function; tree = serverConfigMerge's parse product,
+ * either the final effective tree or the defaults snapshot; <root> wrapper normalization at the entry, the same
+ * criteria as configContract — a parseConfigXml empty-name document's wrapper must be normalized, the CFG-04 pit).
  */
 export function checkEngineConfigRelations(tree: ConfigXmlNode): ConfigRelationReport {
   const root = normalizeRootNode(tree);
@@ -547,20 +548,20 @@ export function checkEngineConfigRelations(tree: ConfigXmlNode): ConfigRelationR
   return { claims, findings };
 }
 
-// ── 路径基准面(项目配置注册表,CFG-08 产物消费) ──────────────────
+// -- the path-baseline face (consuming the project config registry, CFG-08's product) ------------------------
 
 export interface ConfigPathBaselineFinding {
   kind: 'uncovered-read' | 'unused-binding';
-  /** 具体读取路径(uncovered-read)/ 绑定 glob(unused-binding) */
+  /** The concrete read path (uncovered-read) / the binding glob (unused-binding) */
   path: string;
   loader: 'json.loads' | 'json.load' | null;
   sources: readonly ConfigStructureSource[];
 }
 
 /**
- * 路径基准检查:代码读取路径是否落在声明基线(绑定 glob)内、声明基线
- * 是否有代码读取证据。双向都只报事实与来源,不裁定(未覆盖=零约束,
- * 未使用=可能由外部工具读取)。
+ * The path baseline check: whether a code-read path falls inside the declared baseline (binding globs), and whether a
+ * declared baseline has code-read evidence. Both directions report facts and sources only, never a ruling
+ * (uncovered = zero constraint; unused = possibly read by external tools).
  */
 export function checkProjectPathBaseline(
   structure: ProjectConfigStructure

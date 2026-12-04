@@ -1,10 +1,10 @@
-//! PA-007(todo.md Phase 5)第一增量:协议工具链检测与状态报告。
+//! PA-007 (todo.md Phase 5) first increment: protocol toolchain detection and status reporting.
 //!
-//! 职责:探测 Wireshark/TShark 宿主、KBEngine Wireshark 插件(PA-006
-//! 交付面)与 kode-kbengine CLI(PA-004 交付面)的安装/版本状态,渲染
-//! 纯文本报告。采集层(run)与 CLI 发现(findCli)全部注入,本模块可在
-//! 无 vscode 环境单测;解析规则在 protocolToolingDetect.ts。
-//! 检测面宁报未检出,不猜不抛(spawn 失败=未检出)。
+//! Duties: probe the Wireshark/TShark host, the KBEngine Wireshark plugin (PA-006's
+//! delivery face) and the kode-kbengine CLI (PA-004's delivery face) for install/version status, and render
+//! a plain-text report. The collection layer (run) and CLI discovery (findCli) are fully injected, so this module
+//! unit-tests without vscode; the parsing rules live in protocolToolingDetect.ts.
+//! The detection face would rather report not-detected than guess or throw (a spawn failure = not detected).
 
 import { execFile } from 'child_process';
 import * as vscode from 'vscode';
@@ -25,20 +25,22 @@ import {
 export const PROTOCOL_CHANNEL_NAME = 'KBEngine Protocol Tooling';
 export const SHOW_PROTOCOL_STATUS_COMMAND = 'kbengine.protocol.showStatus';
 
-/** 一次二进制调用的结果;任何失败(ENOENT/超时/非零退出)都收敛为可渲染值。 */
+/** The result of one binary invocation; every failure (ENOENT/timeout/non-zero exit) converges to a renderable value. */
 export interface RunOutcome {
   code: number;
   stdout: string;
-  /** stderr 原文(错误面归因用;老消费方不读,可缺省)。 */
+  /** The stderr raw text (for error-face attribution; older consumers never read it, optional). */
   stderr?: string;
 }
 
 export type RunBinary = (file: string, args: string[]) => Promise<RunOutcome>;
 
 /**
- * 默认 spawn:5s 超时(检测不卡 UI);错误(未安装/超时)按空输出收敛,
- * 非零退出仍取 stdout(tshark 各子命令退出码口径不一,解析面自负)。
- * 收敛码:进程退出码(number)> ENOENT=-1(未安装)> 其它(超时等)=1。
+ * The default spawn: a 5s timeout (detection never wedges the UI); errors
+ * (not installed/timeout) converge to empty output, while a non-zero exit
+ * still takes stdout (tshark's exit codes differ per subcommand; the parsing
+ * face owns that). Convergence codes: process exit code (number) >
+ * ENOENT=-1 (not installed) > everything else (timeout etc.) = 1.
  */
 export const defaultRunBinary: RunBinary = (file, args) =>
   new Promise((resolve) => {
@@ -63,8 +65,9 @@ export const defaultRunBinary: RunBinary = (file, args) =>
   });
 
 /**
- * 自动发现 kode-kbengine CLI(与 kodeCoreGateWiring.discoverKodeServerBinary
- * 同形状:随包 bin 优先,源码 target/debug、target/release 兜底)。
+ * Auto-discovers the kode-kbengine CLI (the same shape as
+ * kodeCoreGateWiring.discoverKodeServerBinary: the packaged bin first, with
+ * source target/debug and target/release as the fallback).
  */
 export function discoverKodeCliBinary(
   extensionRoot: string,
@@ -73,14 +76,14 @@ export function discoverKodeCliBinary(
   return discoverNativeBinary(extensionRoot, binaryName);
 }
 
-/** PA-007 第一增量的采集输入(run 注入 → 测试全驱动)。 */
+/** The collection input for PA-007's first increment (run injected -> tests fully drive it). */
 export interface ProtocolToolingDeps {
   run: RunBinary;
-  /** tshark 可执行名/路径(配置 kbengine.protocol.tsharkPath,默认 'tshark')。 */
+  /** The tshark executable name/path (setting kbengine.protocol.tsharkPath, default 'tshark'). */
   tsharkPath: string;
-  /** wireshark GUI 名/路径(配置 kbengine.protocol.wiresharkPath,默认 'wireshark')。 */
+  /** The wireshark GUI name/path (setting kbengine.protocol.wiresharkPath, default 'wireshark'). */
   wiresharkPath: string;
-  /** kode-kbengine CLI 路径(''=按 extensionRoot 自动发现)。 */
+  /** The kode-kbengine CLI path ('' = auto-discover under extensionRoot). */
   cliPath: string;
   extensionRoot: string;
 }
@@ -89,20 +92,20 @@ export interface ProtocolToolingStatus {
   tsharkPath: string;
   tsharkVersion: string | null;
   wiresharkPath: string;
-  /** null = GUI 未检出(如实,不猜)。 */
+  /** null = the GUI was not detected (as-is, never guessed). */
   wiresharkVersion: string | null;
   personalPlugins: string | null;
   globalPlugins: string | null;
-  /** KBEngine dissector 插件(未装 null)。 */
+  /** The KBEngine dissector plugin (null when not installed). */
   plugin: TsharkPluginEntry | null;
-  /** 插件落盘版本线 vs 宿主版本线;true/false/null(未知)三态。 */
+  /** The plugin's on-disk version line vs the host's version line; three states true/false/null (unknown). */
   pluginHostMatch: boolean | null;
-  /** '' = CLI 未发现(自动发现落空且未配置)。 */
+  /** '' = the CLI was not found (auto-discovery came up empty and nothing is configured). */
   cliPath: string;
   cliVersion: string | null;
 }
 
-/** 三方探测并装配状态;单方失败不影响他方(各探测独立收敛)。 */
+/** Probes all three sides and assembles the status; one side failing never affects the others (each probe converges independently). */
 export async function collectProtocolToolingStatus(
   deps: ProtocolToolingDeps
 ): Promise<ProtocolToolingStatus> {
@@ -137,8 +140,9 @@ export async function collectProtocolToolingStatus(
   };
 }
 
-/** CLI 路径解析(配置优先,空走 target/{debug,release} 自动发现)+ `--version`
- * 探测;PA-007 schema 建图面复用。 */
+/** CLI path resolution (the setting wins; empty walks target/{debug,release}
+ * auto-discovery) + a `--version` probe; reused by PA-007's schema
+ * graph-building face. */
 export async function resolveCliPath(
   deps: ProtocolToolingDeps
 ): Promise<{ path: string; outcome: RunOutcome }> {
@@ -153,9 +157,11 @@ export async function resolveCliPath(
   return { path: discovered, outcome: await deps.run(discovered, ['--version']) };
 }
 
-/** 纯文本报告(中文,与仓库命令文案同风格;逐行可单测断言)。schema 段可选
- * (PA-007 第四增量:globalStorage 的 kbengine-schema.json 状态——版本提示+
- * 错误诊断;未传则不渲染该段,老调用面不受影响)。 */
+/** The plain-text report (zh, same style as the repo's command copy; each
+ * line unit-assertable). The schema section is optional (PA-007's fourth
+ * increment: the globalStorage kbengine-schema.json status — a version hint
+ * + error diagnostics; when not passed the section is not rendered and old
+ * call faces are unaffected). */
 export function renderProtocolToolingStatus(
   status: ProtocolToolingStatus,
   schema?: SchemaState
@@ -231,7 +237,7 @@ function describeHostMatch(match: boolean | null): string {
   return '未知(插件路径无 plugins/<maj.min> 形态,无法核对)';
 }
 
-/** 读 kbengine.protocol.* 当前配置(每次现读,与 core 门同口径)。 */
+/** Reads the current kbengine.protocol.* config (read live every time, the same criteria as the core gate). */
 export function readProtocolToolingConfig(extensionRoot: string): ProtocolToolingDeps {
   const config = vscode.workspace.getConfiguration('kbengine');
   return {
@@ -245,8 +251,9 @@ export function readProtocolToolingConfig(extensionRoot: string): ProtocolToolin
 
 const protocolChannels = new WeakMap<vscode.ExtensionContext, vscode.OutputChannel>();
 
-/** 协议面共享输出通道(showStatus 与 PA-007 schema 建图面同通道;按 context
- * 键控,同一扩展实例只建一次;通道惰性建,激活零开销)。 */
+/** The protocol face's shared output channel (showStatus and PA-007's schema
+ * graph-building face share one channel; keyed by context, built once per
+ * extension instance; the channel builds lazily — zero activation cost). */
 export function ensureProtocolChannel(context: vscode.ExtensionContext): vscode.OutputChannel {
   let channel = protocolChannels.get(context);
   if (!channel) {
@@ -258,20 +265,21 @@ export function ensureProtocolChannel(context: vscode.ExtensionContext): vscode.
 }
 
 /**
- * 命令接线:kbengine.protocol.showStatus → 采集 → 输出通道展示。
- * 通道惰性建(命令触发面,激活零开销);全部句柄进 context.subscriptions。
+ * Command wiring: kbengine.protocol.showStatus -> collect -> present in the
+ * output channel. The channel builds lazily (a command-triggered face; zero
+ * activation cost); every handle goes into context.subscriptions.
  */
 export function setupProtocolTooling(context: vscode.ExtensionContext): void {
   const ensureChannel = (): vscode.OutputChannel => ensureProtocolChannel(context);
   const command = vscode.commands.registerCommand(
     SHOW_PROTOCOL_STATUS_COMMAND,
     () => {
-      // 返回 promise:调用方(vscode/fake)可 await 到渲染完成。
+      // Returns a promise: the caller (vscode/fake) can await until rendering completes.
       return collectProtocolToolingStatus(
         readProtocolToolingConfig(context.extensionUri.fsPath)
       ).then(async (status) => {
-        // PA-007 第四增量:Schema 状态段(版本提示+错误诊断);读文件面失败
-        // 收敛为 absent/unreadable,不影响二进制探测段的渲染。
+        // PA-007's fourth increment: the Schema status section (a version hint + error diagnostics); a read-file failure
+        // converges to absent/unreadable and never affects the binary-probe section's rendering.
         const schema = await readSchemaState(context.globalStorageUri?.fsPath ?? '');
         const output = ensureChannel();
         output.clear();

@@ -1,27 +1,25 @@
 /**
- * 配置契约检查诊断(config contract diagnostics,内网开发机环境适配审核
- * docs/analysis/intranet-env-audit.md §4/§5,用户会话建议序 #2):
+ * The config contract check diagnostics (config contract diagnostics, the intranet dev-machine environment adaptation
+ * review docs/analysis/intranet-env-audit.md sections 4/5, the user session's suggested order #2):
  *
- * kode 的 .def/entities.xml 层诊断很强,但工作区「配置层」是 0 覆盖——真实
- * 内网机(D:\kbengine)暴露的 4 项配置层事实全部只能人肉 review + 线上复现
- * 才能发现:
- *   ① 工作区 extraPaths 配错(../../kbe/typings 应为 ../kbe/typings);
- *   ② .gitignore 缺 .kbengine/;
- *   ③ .kbengine/debug.json 的 components 为空、四组件 telnet 段全被注释
- *      (loginapp 31000 / dbmgr 32000 / baseapp 40000 / cellapp 50000),
- *      Start Debugging 无预设目标;
- *   ④ CLAUDE.md 声明的 telnet 密码(pwd123456,引擎默认)与项目实值冲突。
+ * kode's .def/entities.xml-layer diagnostics are strong, but the workspace's "config layer" had 0 coverage — the
+ * 4 config-layer facts a real intranet machine (D:\kbengine) exposes could all only be found by manual review + online
+ * reproduction:
+ *   (1) the workspace's extraPaths misconfigured (../../kbe/typings should be ../kbe/typings);
+ *   (2) .gitignore missing .kbengine/;
+ *   (3) .kbengine/debug.json's components empty and all four components' telnet sections fully commented out
+ *      (loginapp 31000 / dbmgr 32000 / baseapp 40000 / cellapp 50000), Start Debugging with no preset targets;
+ *   (4) CLAUDE.md's declared telnet password (pwd123456, the engine default) conflicting with the project's real value.
  *
- * 本模块是唯一纯逻辑面:computeConfigContractFindings 不 import vscode,
- * 文件/目录存在性由调用方注入(装配层 fs,测试桩),每条 finding 带
- * severity + 中英双语修复建议文案。开关 kbengine.configContractDiagnostics
- * 默认开;关闭即零产出。
+ * This module is the only pure-logic face: computeConfigContractFindings imports no vscode; file/directory existence
+ * is injected by the caller (the assembly layer's fs, test stubs); every finding carries severity + bilingual fix
+ * suggestion copy. The switch kbengine.configContractDiagnostics defaults on; off = zero output.
  */
 
-/** 组件默认清单(与 src/debugConfig.ts SOURCE_DEFAULT_COMPONENTS 同源;此处
- * 复制以保持本模块零 vscode/零内部依赖——SOURCE_DEFAULT_COMPONENTS 所在文件
- * 顶层 import vscode,纯逻辑测试直载会引入替身依赖。两处表如失同步,以
- * debugConfig.ts 为正本,本表注释即为对账锚点)。 */
+/** The components' default roster (the same source as src/debugConfig.ts SOURCE_DEFAULT_COMPONENTS; duplicated here to
+ * keep this module zero-vscode/zero-internal-dependency — SOURCE_DEFAULT_COMPONENTS's file imports vscode at top
+ * level, and a pure-logic test's direct load would drag in a stand-in dependency. If the two tables drift, debugConfig.ts
+ * is the master and this table's comment is the reconciliation anchor). */
 const KNOWN_COMPONENTS: ReadonlyArray<{ name: string; telnetPort: number }> = [
   { name: 'loginapp', telnetPort: 31000 },
   { name: 'dbmgr', telnetPort: 32000 },
@@ -34,52 +32,53 @@ const KNOWN_COMPONENTS: ReadonlyArray<{ name: string; telnetPort: number }> = [
 
 export const CONFIG_CONTRACT_DIAGNOSTICS_ENABLED_DEFAULT = true;
 
-/** 诊断 code 前缀(与 kbengine.receiverNone 同款稳定 code 纪律) */
+/** The diagnostic code prefix (the same stable code discipline as kbengine.receiverNone) */
 export const CONFIG_CONTRACT_DIAGNOSTIC_CODE_PREFIX = 'kbengine.configContract';
 
 export interface ConfigContractDebugJsonInput {
-  /** .kbengine/debug.json 是否在盘 */
+  /** Whether .kbengine/debug.json is on disk */
   exists: boolean;
-  /** 原始文本(JSONC,带注释形态);不在盘或缺文本传 undefined */
+  /** The raw text (JSONC, the commented form); not on disk or missing text passes undefined */
   text?: string;
 }
 
 export interface ConfigContractDocFileInput {
-  /** 文件名(CLAUDE.md / README.md 等),finding 以此锚定 */
+  /** The file name (CLAUDE.md / README.md etc.), anchoring the finding */
   name: string;
   text: string;
 }
 
 export interface ConfigContractWorkspaceInput {
   debugJson?: ConfigContractDebugJsonInput;
-  /** python.analysis.extraPaths 现值(装配层取工作区配置) */
+  /** python.analysis.extraPaths' current value (the assembly layer reads workspace config) */
   extraPaths?: readonly string[];
   /**
-   * extraPaths 条目指向的目录存在性(注入;装配层为 fs.existsSync 包装,
-   * 相对条目按工作区根解析后判定)。缺省(未注入)= 跳过存在性检查,不猜。
+   * The existence of the directory an extraPaths entry points at (injected; the assembly layer wraps fs.existsSync,
+   * a relative entry judged after resolution against the workspace root). Omitted (not injected) = skip the
+   * existence check, no guessing.
    */
   extraPathExists?: (path: string) => boolean;
   gitignore?: { exists: boolean; text?: string };
-  /** 根目录文档(CLAUDE.md/README 等)声明对账输入 */
+  /** The root-directory documents' (CLAUDE.md/README etc.) declared reconciliation input */
   docs?: readonly ConfigContractDocFileInput[];
-  /** kbengine.configContractDiagnostics 开关(默认开) */
+  /** The kbengine.configContractDiagnostics switch (on by default) */
   enabled?: boolean;
 }
 
 export interface ConfigContractFinding {
   code: string;
   severity: 'Warning' | 'Error' | 'Information';
-  /** 诊断锚定文件(debug.json / settings.json / .gitignore / 文档名) */
+  /** The diagnostic's anchored file (debug.json / settings.json / .gitignore / a document name) */
   file: string;
-  /** 0 起行(无法定位为 0) */
+  /** The 0-based line (0 when unlocatable) */
   line: number;
-  /** 0 起列(恒 0,行级诊断) */
+  /** The 0-based column (always 0, a line-level diagnostic) */
   character: number;
-  /** 中英双语消息 + 修复建议 */
+  /** The bilingual (Chinese/English) message + fix suggestion */
   message: string;
 }
 
-/** finding 构造helper:统一 file/line/character 形态 */
+/** The finding construction helper: unifies the file/line/character shape */
 const finding = (
   code: string,
   file: string,
@@ -95,8 +94,8 @@ const finding = (
 });
 
 /**
- * JSONC 剥注释(仅 debug.json 解析用):走字符态机,字符串内的 `//` 与
- * `/*` 不剥;坏 JSON 由调用方按 unparsable 口径处理。
+ * JSONC comment stripping (for the debug.json parse only): a character state machine; `//` and
+ * `/*` inside strings are not stripped; bad JSON is handled by the caller under the unparsable criteria.
  */
 function stripJsonComments(text: string): string {
   let out = '';
@@ -135,11 +134,11 @@ function stripJsonComments(text: string): string {
 
 interface ParsedDebugJson {
   ok: boolean;
-  /** debug.components(解析成功才有) */
+  /** debug.components (present only on a successful parse) */
   components: Record<string, unknown> | null;
 }
 
-/** 解析 debug.json 文本:剥注释 → JSON.parse → 取 debug.components */
+/** Parses the debug.json text: strip comments -> JSON.parse -> take debug.components */
 function parseDebugJsonText(text: string): ParsedDebugJson {
   try {
     const parsed = JSON.parse(stripJsonComments(text)) as Record<string, unknown> | null;
@@ -160,14 +159,14 @@ function parseDebugJsonText(text: string): ParsedDebugJson {
   }
 }
 
-/** telnet 段整段被注释的文本层检出:注释行里出现 telnetPort 即视为被注释 */
+/** The text-level detection of a fully commented telnet section: telnetPort appearing in a comment line counts as commented */
 const hasCommentedTelnetSection = (text: string): boolean =>
   text.split(/\r?\n/).some(line => /^\s*\/\//.test(line) && /telnetPort|telnet_port/i.test(line));
 
 const knownPortOf = (name: string): number | undefined =>
   KNOWN_COMPONENTS.find(c => c.name === name)?.telnetPort;
 
-/** 组件 telnet 端口取值(数字才认;缺/非数字按缺失口径) */
+/** The component's telnet port value (only numbers count; missing/non-numeric under the missing criteria) */
 const telnetPortOf = (component: Record<string, unknown>): number | undefined => {
   const port = component['telnetPort'];
   return typeof port === 'number' && Number.isFinite(port) ? port : undefined;
@@ -179,9 +178,9 @@ const telnetPasswordOf = (component: Record<string, unknown>): string | undefine
 };
 
 /**
- * 文档声明式密码行:`telnet 密码: xxx` / `telnetPassword: xxx` /
- * `telnet password: <password> xxx </password>` / 反引号包裹等形态。
- * 返回声明值与其 0 起行号。
+ * The documents' declarative password lines: a `telnet` CJK-label password line / `telnetPassword: xxx` /
+ * `telnet password: <password> xxx </password>` / backtick-wrapped forms.
+ * Returns the declared value and its 0-based line number.
  */
 function findDocPasswordDecl(text: string): Array<{ value: string; line: number }> {
   const decls: Array<{ value: string; line: number }> = [];
@@ -195,7 +194,7 @@ function findDocPasswordDecl(text: string): Array<{ value: string; line: number 
   return decls;
 }
 
-/** 文档声明式组件端口行:必须点名组件才对账(不猜归属) */
+/** The documents' declarative component port lines: the component must be named to reconcile (ownership never guessed) */
 function findDocPortDecls(text: string): Array<{ component: string; port: number; line: number }> {
   const decls: Array<{ component: string; port: number; line: number }> = [];
   const lines = text.split(/\r?\n/);
@@ -212,12 +211,12 @@ function findDocPortDecls(text: string): Array<{ component: string; port: number
   return decls;
 }
 
-/** debug.json 维度:components 空/缺、unparsable、telnet 注释段、端口缺失/偏离 */
+/** The debug.json dimensions: components empty/missing, unparsable, a commented telnet section, ports missing/deviating */
 function debugJsonFindings(input: ConfigContractWorkspaceInput): ConfigContractFinding[] {
   const findings: ConfigContractFinding[] = [];
   const debugJson = input.debugJson;
   if (!debugJson || !debugJson.exists || typeof debugJson.text !== 'string') {
-    // debug.json 不在盘:零噪声(缺失面由 startDebugging 显式提示,不在此重复)
+    // debug.json not on disk: zero noise (the missing face is explicitly prompted by startDebugging; never duplicated here)
     return findings;
   }
   const parsed = parseDebugJsonText(debugJson.text);
@@ -299,13 +298,13 @@ function debugJsonFindings(input: ConfigContractWorkspaceInput): ConfigContractF
 }
 
 /**
- * 绝对路径判定(CFG-02):Windows 盘符根(`C:\`/`C:/`)、UNC/根相对反斜杠、
- * POSIX 根。`${workspaceFolder}/...` 变量形态与相对条目不算绝对。
+ * The absolute-path verdict (CFG-02): a Windows drive root (`C:\`/`C:/`), a UNC/root-relative backslash,
+ * a POSIX root. A `${workspaceFolder}/...` variable form and relative entries do not count as absolute.
  */
 const isAbsolutePathEntry = (entry: string): boolean =>
   /^[A-Za-z]:[\\/]/.test(entry) || entry.startsWith('/') || entry.startsWith('\\');
 
-/** extraPaths 维度:绝对路径(CFG-02,先报根因)、../../ 双层上跳、指向不存在目录 */
+/** The extraPaths dimensions: absolute paths (CFG-02, root cause reported first), ../../ double-level up-jumps, pointing at a nonexistent directory */
 function extraPathsFindings(input: ConfigContractWorkspaceInput): ConfigContractFinding[] {
   const findings: ConfigContractFinding[] = [];
   for (const entry of input.extraPaths ?? []) {
@@ -357,11 +356,11 @@ function extraPathsFindings(input: ConfigContractWorkspaceInput): ConfigContract
   return findings;
 }
 
-/** .gitignore 维度:缺 .kbengine/ 托管目录条目 */
+/** The .gitignore dimension: the missing .kbengine/ managed-directory entry */
 function gitignoreFindings(input: ConfigContractWorkspaceInput): ConfigContractFinding[] {
   const gitignore = input.gitignore;
   if (!gitignore || !gitignore.exists || typeof gitignore.text !== 'string') {
-    // 非 git 仓/文件不在盘:零噪声
+    // not a git repo/the file not on disk: zero noise
     return [];
   }
   const hasKbengineEntry = gitignore.text.split(/\r?\n/).some(line => {
@@ -386,7 +385,7 @@ function gitignoreFindings(input: ConfigContractWorkspaceInput): ConfigContractF
   )];
 }
 
-/** 文档声明 vs debug.json 实值:密码/端口冲突对账 */
+/** The documents' declarations vs debug.json's real values: password/port conflict reconciliation */
 function docConflictFindings(input: ConfigContractWorkspaceInput): ConfigContractFinding[] {
   const findings: ConfigContractFinding[] = [];
   const debugJson = input.debugJson;
@@ -395,8 +394,8 @@ function docConflictFindings(input: ConfigContractWorkspaceInput): ConfigContrac
     : null;
   const components = parsed?.components ?? null;
 
-  // 密码对账:文档声明值与任一组件实值都不一致(且确有组件配了密码)才报;
-  // debug.json 未配密码时无从对账,不猜。
+  // The password reconciliation: reports only when the document's declared value matches no component's real value (and some component really has a password);
+  // when debug.json has no password there is nothing to reconcile against — no guessing.
   const configuredPasswords = components
     ? Object.entries(components)
       .map(([name, raw]) => {
@@ -432,7 +431,7 @@ function docConflictFindings(input: ConfigContractWorkspaceInput): ConfigContrac
     }
   }
 
-  // 端口对账:文档行点名组件才对账(不猜归属)
+  // The port reconciliation: a document line must name the component to reconcile (ownership never guessed)
   if (components) {
     for (const doc of input.docs ?? []) {
       for (const decl of findDocPortDecls(doc.text)) {
@@ -459,10 +458,10 @@ function docConflictFindings(input: ConfigContractWorkspaceInput): ConfigContrac
 }
 
 /**
- * 配置契约检查入口(纯函数):对 KBEngine 工作区配置层做只读契约检查,
- * 每条 finding 带 severity + 中英双语修复建议;开关关闭零产出;干净输入
- * 零产出。不做任何写入(extraPaths/gitignore/文档均只读,与既有
- * pythonExtraPaths「用户段永不被动」纪律互补)。
+ * The config contract check entry (a pure function): a read-only contract check over a KBEngine workspace's config
+ * layer; every finding carries severity + bilingual fix suggestions; the switch off = zero output; clean inputs
+ * = zero output. Nothing is ever written (extraPaths/gitignore/documents are read-only, complementing the existing
+ * pythonExtraPaths "the user's section is never touched passively" discipline).
  */
 export function computeConfigContractFindings(
   input: ConfigContractWorkspaceInput

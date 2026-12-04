@@ -1,63 +1,68 @@
 /**
- * KBEngine 钩子时序数据核(HOOK-TIMING-001)
+ * The KBEngine hook sequencing data core (HOOK-TIMING-001)
  *
- * 每条实体回调(src/hooks.ts 全 36 条,另补录语料有名而 hooks.ts 未收录的
- * onLoseCell)标注生命周期阶段与前驱/后继时序边;非钩子时序锚点(def 属性
- * 注入、cellData 就位/删除、teleport 新 space 就位等)单独成表。
+ * Every entity callback (all 36 in src/hooks.ts, plus onLoseCell which the
+ * corpus names but hooks.ts never listed) is annotated with a lifecycle
+ * phase and predecessor/successor sequencing edges; non-hook timing anchors
+ * (def property injection, cellData landing/deletion, a teleport's new space
+ * landing, etc.) get their own table.
  *
- * 锚纪律:引擎 file:line 只取既有语料——src/hooks.ts 各条 sourceLocation
- * 与 docs/knowledge/entity-lifecycle-reference.md「Cell state table」/
- * api-baseapp.md §2「Entity creation family」/api-core-concepts.md §3
- * 生命周期总图中已固化的行号,不新造锚。边只填语料可依的前后关系,
- * 推不出的留空(诚实边界)。
+ * Anchor discipline: engine file:line anchors come only from existing
+ * corpus — the per-entry sourceLocation in src/hooks.ts plus the line numbers
+ * already pinned in docs/knowledge/entity-lifecycle-reference.md "Cell state
+ * table" / api-baseapp.md section 2 "Entity creation family" / the
+ * api-core-concepts.md section 3 lifecycle overview; no new anchors are
+ * invented. Edges record only precedences the corpus supports; anything not
+ * derivable stays empty (an honest boundary).
  */
 
 import { KBENGINE_HOOKS } from '../hooks';
 
-/** 生命周期阶段(横切回调单列,不硬归某个阶段)。 */
+/** Lifecycle phases (cross-cutting callbacks get their own entry; never force-filed under a phase). */
 export type HookPhase =
-  | 'creation'      // 创建与 def 属性/cellData 注入
-  | 'cell-attach'   // cell 挂载链(创建/失败/失去/进出)
-  | 'space'         // 空间进出与消失
-  | 'witness-view'  // 视野与观察
-  | 'movement'      // 移动与转向
-  | 'teleport'      // 传送
-  | 'trap'          // 陷阱
-  | 'persistence'   // 恢复/归档/写库
-  | 'client-link'   // 客户端连接族(Proxy)
-  | 'destruction'   // 销毁
-  | 'cross-cutting'; // 横切(定时器等任何阶段可触发)
+  | 'creation'      // creation and def property/cellData injection
+  | 'cell-attach'   // the cell attach chain (create/fail/lose/enter-leave)
+  | 'space'         // space enter/leave and destruction
+  | 'witness-view'  // view range and observation
+  | 'movement'      // movement and turning
+  | 'teleport'      // teleporting
+  | 'trap'          // traps
+  | 'persistence'   // restore/archive/DB write
+  | 'client-link'   // the client connection family (Proxy)
+  | 'destruction'   // destruction
+  | 'cross-cutting'; // cross-cutting (timers etc., triggerable at any phase)
 
-/** 钩子宿主侧。 */
+/** The hook's host side. */
 export type HookSide = 'base' | 'cell' | 'both' | 'proxy';
 
-/** 单条钩子的时序标注。 */
+/** One hook's sequencing annotation. */
 export interface HookSequencing {
   phase: HookPhase;
   side: HookSide;
-  /** 前驱:钩子名或 TIMING_ANCHORS 键(带 `-` 连字符的为锚点)。 */
+  /** Predecessors: a hook name or a TIMING_ANCHORS key (hyphenated `-` keys are anchors). */
   before: string[];
-  /** 后继:同上。分支语义(成功/失败)只把分支端列入边,不加概率。 */
+  /** Successors: same. Branch semantics (success/failure) lists only the branch endpoints as edges, no probabilities. */
   after: string[];
-  /** 触发源(引擎动作描述)。 */
+  /** The trigger source (an engine-action description). */
   trigger: string;
-  /** 语料锚:hooks.ts sourceLocation 原文或知识档已固化行号。 */
+  /** The corpus anchor: hooks.ts's sourceLocation text or a knowledge doc's pinned line number. */
   anchors: string[];
 }
 
-/** 非钩子时序锚点(def 属性注入等),hover 与时序图的共用节点。 */
+/** Non-hook timing anchors (def property injection etc.); nodes shared by hover and the timing graph. */
 export interface TimingAnchor {
   label: string;
   anchors: string[];
 }
 
 /**
- * 非钩子锚点表。
- * 锚来源:api-baseapp.md §2(params dict 键路由/.def 默认)、
- * entity-lifecycle-reference.md(Cell state table 的 baseapp/entity.cpp
- * 行号与 cellData 删除/永不复活语义、Timers 无强引用)、
- * api-core-concepts.md §3(cellData keeps the would-be cell attributes、
- * onGetCell fires on the base when it lands)。
+ * The non-hook anchor table.
+ * Anchor sources: api-baseapp.md section 2 (the params dict key routing / the
+ * .def defaults), entity-lifecycle-reference.md (the Cell state table's
+ * baseapp/entity.cpp line numbers, cellData deletion/never-resurrect
+ * semantics, Timers holding no strong reference), api-core-concepts.md
+ * section 3 (cellData keeps the would-be cell attributes, onGetCell fires on
+ * the base when it lands).
  */
 export const TIMING_ANCHORS: Record<string, TimingAnchor> = {
   'def-属性注入': {
@@ -107,9 +112,10 @@ export const TIMING_ANCHORS: Record<string, TimingAnchor> = {
 };
 
 /**
- * 钩子时序表。键=钩子名;36 条 KBENGINE_HOOKS 全覆盖,另补录 onLoseCell
- * (entity-lifecycle-reference.md Cell state table 语料锚,hooks.ts 收录面
- * 的已知缺口,单独批补)。
+ * The hook sequencing table. Keyed by hook name; covers all 36 KBENGINE_HOOKS
+ * plus the recorded onLoseCell (a corpus anchor from
+ * entity-lifecycle-reference.md's Cell state table; a known gap in hooks.ts's
+ * listing, patched in a separate batch).
  */
 export const HOOK_SEQUENCING: Record<string, HookSequencing> = {
   // ==================== creation / cell-attach ====================
@@ -450,16 +456,18 @@ export const HOOK_SEQUENCING: Record<string, HookSequencing> = {
   },
 };
 
-/** 按钩子名取时序标注;未收录返回 undefined。 */
+/** Fetches a hook's sequencing annotation by name; unlisted returns undefined. */
 export function sequencingForHook(name: string): HookSequencing | undefined {
   return HOOK_SEQUENCING[name];
 }
 
 /**
- * 入口脚本 SPI 时序(src/backend/entryHooks.ts 3 条 cellapp 空间/导航件)。
- * 锚:entry-script-spi-methods.md 已固化——几何加载链
- * onSpaceGeometryLoaded → onAllSpaceGeometryLoaded(同一回调函数内先后),
- * onSpaceData 由 set/del 变更独立触发(与几何链无固定先后,不连边)。
+ * The entry-script SPI sequencing (src/backend/entryHooks.ts's 3 cellapp
+ * space/navigation entries). Anchors pinned in entry-script-spi-methods.md —
+ * the geometry load chain onSpaceGeometryLoaded -> onAllSpaceGeometryLoaded
+ * (sequenced inside the same callback), while onSpaceData fires
+ * independently per set/del change (no fixed ordering with the geometry
+ * chain, so no edge).
  */
 export const ENTRY_SPI_SEQUENCING: Record<string, { before: string[]; after: string[]; anchors: string[] }> = {
   onSpaceGeometryLoaded: {
@@ -485,15 +493,16 @@ export const ENTRY_SPI_SEQUENCING: Record<string, { before: string[]; after: str
   },
 };
 
-/** KBENGINE_HOOKS 36 条是否全部有时序标注(收录完整性)。 */
+/** Whether all 36 KBENGINE_HOOKS have sequencing annotations (listing completeness). */
 export function coversAllKnownHooks(): boolean {
   return KBENGINE_HOOKS.every(hook => HOOK_SEQUENCING[hook.name] !== undefined);
 }
 
 /**
- * 渲染 hover 时序段(等宽箭头链)。
- * 入口 SPI(entryHooks.ts)与实体回调分属不同调用面,本表只管实体回调;
- * 入口 SPI 的七阶段见 docs/knowledge/entry-script-spi-methods.md Lifecycle。
+ * Renders the hover sequencing section (a monospace arrow chain). The entry
+ * SPI (entryHooks.ts) and entity callbacks belong to different call faces;
+ * this table covers entity callbacks only — the entry SPI's seven phases are
+ * in docs/knowledge/entry-script-spi-methods.md Lifecycle.
  */
 export function renderHookSequencingSection(name: string): string | null {
   const seq = HOOK_SEQUENCING[name];
@@ -519,7 +528,7 @@ export function renderHookSequencingSection(name: string): string | null {
   return lines.join('\n');
 }
 
-/** 渲染入口 SPI 时序段;未收录返回 null。 */
+/** Renders the entry SPI's sequencing section; unlisted returns null. */
 export function renderEntrySpiSequencingSection(name: string): string | null {
   const seq = ENTRY_SPI_SEQUENCING[name];
   if (!seq) {
@@ -541,10 +550,12 @@ export function renderEntrySpiSequencingSection(name: string): string | null {
 }
 
 /**
- * def 属性 hover 时序注(HOOK-TIMING-001):
- * 属性注入时机(.def 默认/params 键先于脚本逻辑)与 cellData 路由语义。
- * 锚=TIMING_ANCHORS['def-属性注入']/['cellData-就位'],不区分 base/cell
- * 归属(归属判定是独立数据面,本注只给通用时机)。
+ * The def property hover sequencing note (HOOK-TIMING-001): the property
+ * injection timing (the .def default / the params key before script logic)
+ * and cellData routing semantics. Anchors = the def-property-injection and
+ * cellData-landing TIMING_ANCHORS keys; no base/cell attribution distinction
+ * (attribution is a separate data face; this note gives only the generic
+ * timing).
  */
 export function renderDefPropertyTimingNote(): string {
   const injection = TIMING_ANCHORS['def-属性注入'];

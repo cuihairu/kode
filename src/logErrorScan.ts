@@ -1,12 +1,13 @@
 /**
- * 原始日志 ERROR 扫描(盘点 G6):
- * - 原始日志文件按行过 LogParser,ERROR/CRITICAL 行按「组件 + 归一签名」聚合计数;
- * - 归一签名把数字串折成 N、空白压缩、截顶,避免同一报错因 id/计数不同被拆多行;
- * - 聚合结果进 webview 面板:计数/级别/组件/签名/最近时间,点击行打开源文件命中行,
- *   「重新扫描」按钮按上一批文件重跑;
- * - 目标来自用户选择(文件/文件夹);文件夹只扫一层 .log/.txt/.out,按名排序;
- * - 读取面按 quickActions 口径容错:单文件超 64MB 上限、读取失败记入 readError,
- *   不中断其余文件。
+ * The raw-log ERROR scan (inventory G6):
+ * - raw log files go through LogParser line by line; ERROR/CRITICAL lines aggregate counts by "component + normalized signature";
+ * - the normalized signature folds digit runs into N, compresses whitespace, and caps length, so the same error is not
+ *   split into multiple rows over differing ids/counts;
+ * - the aggregate lands in a webview panel: count/level/component/signature/latest time; clicking a row opens the source
+ *   file at the hit line; the "rescan" button reruns on the previous batch of files;
+ * - targets come from user selection (files/folders); a folder scans one level of .log/.txt/.out, name-sorted;
+ * - the read face tolerates per quickActions criteria: a single file over the 64MB cap or a failed read lands in readError
+ *   and never interrupts the other files.
  */
 
 import * as vscode from 'vscode';
@@ -15,9 +16,9 @@ import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
 import { baseNameOf } from './backend/quickActionConfig';
 import { LogLevel, LogParser } from './backend/logParser';
 
-/** 单文件读取上限:超出记 readError,不把大文件整份读进内存 */
+/** The single-file read cap: over the cap lands in readError; a large file is never read whole into memory */
 export const ERROR_SCAN_MAX_FILE_BYTES = 64 * 1024 * 1024;
-/** 归一签名截顶长度(字符):签名只是聚键,截掉不影响去重 */
+/** The normalized signature's cap length (characters): the signature is only an aggregation key; capping never hurts dedup */
 export const ERROR_SCAN_MAX_SIGNATURE_LENGTH = 160;
 
 export const LOG_ERROR_SCAN_VIEW_TYPE = 'kbengine.logErrorScan';
@@ -31,33 +32,33 @@ export const LOG_ERROR_SCAN_DIALOG_OPTIONS: vscode.OpenDialogOptions = {
   filters: { '日志文件': ['log', 'txt', 'out'] }
 };
 
-/** vscode.FileType 取值(File=1);fake-vscode 未导出该枚举,这里按真值常量收口 */
+/** The vscode.FileType value (File=1); fake-vscode does not export the enum, so the real values pin it here */
 export const RAW_LOG_ENTRY_KIND_FILE = 1;
-/** vscode.FileType 取值(Directory=2);同上口径 */
+/** The vscode.FileType value (Directory=2); the same criteria */
 export const RAW_LOG_ENTRY_KIND_DIRECTORY = 2;
 
 const ERROR_SCAN_FILE_EXTENSIONS = ['.log', '.txt', '.out'];
 
-/** 行内含带时间戳的格式(logger 线格式/标准格式均为 `[YYYY-MM-DD HH:mm:ss]`) */
+/** Lines containing a timestamped format (the logger line format/the standard format are both `[YYYY-MM-DD HH:mm:ss]`) */
 const TIMESTAMPED_LOG_PATTERN = /\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/;
 
-/** 扫描命中:同一签名跨文件/跨行合并计数 */
+/** A scan hit: the same signature's counts merged across files/lines */
 export interface RawErrorHit {
-  /** 归一签名(数字已折 N) */
+  /** The normalized signature (digits already folded to N) */
   readonly signature: string;
   readonly component: string;
-  /** ERROR 与 CRITICAL 同签名合并时取高 */
+  /** When ERROR and CRITICAL share a signature, take the higher */
   level: LogLevel;
   count: number;
-  /** 最早出现行的 epoch ms(仅行内含时间戳时);否则 null */
+  /** The earliest hit line's epoch ms (only when the line carries a timestamp); otherwise null */
   readonly firstTime: number | null;
-  /** 最近带时间戳命中行的 epoch ms;从未命中带时间戳的行则为 null */
+  /** The latest timestamped hit line's epoch ms; null if no timestamped line ever hit */
   lastTime: number | null;
-  /** 最早出现行的原始内容(点击行打开它所在位置) */
+  /** The earliest hit line's raw content (clicking a row opens its location) */
   readonly firstRaw: string;
-  /** 最近一次命中的原始行(面板悬停样例) */
+  /** The most recent hit's raw line (the panel's hover sample) */
   lastRaw: string;
-  /** 首见文件 fsPath 与行号(1-based,供点击定位) */
+  /** The first-seen file's fsPath and line number (1-based, for click location) */
   readonly firstFile: string;
   readonly firstLine: number;
 }
@@ -65,23 +66,23 @@ export interface RawErrorHit {
 export interface RawLogScanFileReport {
   readonly uri: vscode.Uri;
   readonly name: string;
-  /** 扫描的非空行数;未读成时为 0 */
+  /** The scanned non-blank line count; 0 when unread */
   readonly lineCount: number;
-  /** 其中 ERROR/CRITICAL 行数;未读成时为 0 */
+  /** Of those, the ERROR/CRITICAL line count; 0 when unread */
   readonly errorCount: number;
-  /** 读取失败原因;成功为 null */
+  /** The read failure's reason; null on success */
   readonly readError: string | null;
 }
 
 export interface RawLogScanReport {
   readonly files: RawLogScanFileReport[];
-  /** 命中按计数降序、签名升序 */
+  /** Hits sorted by count descending, then signature ascending */
   readonly hits: RawErrorHit[];
   readonly totalLines: number;
   readonly totalErrors: number;
 }
 
-/** 读取面注入点:默认走 vscode.workspace.fs;测试与换实现可整体替换 */
+/** The read face's injection point: the default goes through vscode.workspace.fs; tests/alternate implementations can replace it wholesale */
 export interface LogErrorScanDeps {
   readFile(uri: vscode.Uri): Thenable<Uint8Array>;
   readDirectory(uri: vscode.Uri): Thenable<Array<[string, number]>>;
@@ -98,7 +99,7 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** 归一签名:去首尾、空白压成一个空格、数字串折 N、截顶 */
+/** The normalized signature: trim ends, collapse whitespace to one space, fold digit runs to N, cap length */
 export function normalizeErrorSignature(message: string): string {
   const folded = message.trim().replace(/\s+/g, ' ').replace(/\d+/g, 'N');
   return folded.length > ERROR_SCAN_MAX_SIGNATURE_LENGTH
@@ -112,8 +113,8 @@ export function isScannableLogFileName(name: string): boolean {
 }
 
 /**
- * 单文件扫描:非空行计数,ERROR/CRITICAL 行并入共享命中表。
- * 行序即日志时间序:first 保持最早命中,last 每次命中刷新。
+ * A single file's scan: counts non-blank lines; ERROR/CRITICAL lines merge into the shared hit table.
+ * Line order = log time order: first keeps the earliest hit, last refreshes on every hit.
  */
 export function scanRawLogFileContent(
   content: string,
@@ -131,8 +132,8 @@ export function scanRawLogFileContent(
     }
     lineCount += 1;
     const entry = LogParser.parseLoggerMessage(line);
-    // 与 logParser.parseBatch 同口径(批71):parseLoggerMessage 对字符串输入
-    // 恒不返 null(catch 仅对非字符串入参可达),判空分支无触发路径。
+    // The same criteria as logParser.parseBatch (batch 71): parseLoggerMessage never returns null for string input
+    // (the catch is reachable only for non-string input), so the null branch has no trigger path.
     /* istanbul ignore start */
     if (entry === null) {
       continue;
@@ -142,8 +143,8 @@ export function scanRawLogFileContent(
       continue;
     }
     errorCount += 1;
-    // 非标准启发式解析的行时间取的是扫描时刻,不作数:只有行内含时间戳的
-    // 格式(logger 线格式/标准格式)才把解析出的时间写进命中
+    // A non-standard heuristic parse's line time is the scan moment and does not count: only a format whose lines carry
+    // timestamps (the logger line format/the standard format) writes its parsed time into the hit
     const time = TIMESTAMPED_LOG_PATTERN.test(line) ? entry.timestamp.getTime() : null;
     const signature = normalizeErrorSignature(entry.message);
     const key = `${entry.component}\n${signature}`;
@@ -177,9 +178,9 @@ export function scanRawLogFileContent(
 }
 
 /**
- * 展开用户选择:文件直通(不按扩展名过滤——用户显式选了就扫);
- * 文件夹读一层,只收可扫扩展名的文件,按名排序;按 fsPath 去重。
- * 对话框与扫描之间路径消失的项静默跳过。
+ * Expands the user's selection: files pass through (no extension filter — if the user explicitly picked it, scan it);
+ * a folder reads one level, collecting only scannable extensions, name-sorted; deduped by fsPath.
+ * Entries that vanish between dialog and scan are silently skipped.
  */
 export async function collectScanTargets(
   picked: readonly vscode.Uri[],
@@ -208,7 +209,7 @@ export async function collectScanTargets(
       try {
         entries = await deps.readDirectory(uri);
       } catch {
-        // 文件夹读不到(权限/虚拟文件系统):照 quickActions 口径静默跳过
+        // A folder unreadable (permissions/virtual filesystem): silently skipped per quickActions' criteria
         continue;
       }
       const names = entries
@@ -228,13 +229,13 @@ export async function collectScanTargets(
   return targets;
 }
 
-/** RUST-222 进度/取消钩子:命令层 withProgress 逐文件报进度,取消探针每文件一发 */
+/** RUST-222's progress/cancel hooks: the command layer's withProgress reports per-file progress; the cancel probe fires once per file */
 export interface RawScanHooks {
   beforeFile?(uri: vscode.Uri, index: number, total: number): void;
   isCancelled?(): boolean;
 }
 
-/** 整批扫描:每文件一行报告 + 跨文件合并的命中表;取消=止步,已扫文件如实留在报告 */
+/** The whole-batch scan: one report line per file + the cross-file merged hit table; cancel = stop, already-scanned files honestly stay in the report */
 export async function scanRawLogErrors(
   targets: readonly vscode.Uri[],
   deps: LogErrorScanDeps,
@@ -290,7 +291,7 @@ export async function scanRawLogErrors(
   };
 }
 
-/** 点击命中行的默认打开链:源文件打开并把选区落在首见行 */
+/** The hit row click's default open chain: open the source file and drop the selection on the first-seen line */
 export const realOpenLogScanTarget = async (uri: vscode.Uri, line: number): Promise<void> => {
   const document = await vscode.workspace.openTextDocument(uri);
   await vscode.window.showTextDocument(document, {
@@ -298,9 +299,9 @@ export const realOpenLogScanTarget = async (uri: vscode.Uri, line: number): Prom
   });
 };
 
-/** 命令层编排:对话框 → 目标展开 → 扫描 → 面板 */
-/** RUST-222 带进度与取消的扫描封装:withProgress Notification 位逐文件报进度,
- * 取消止步(已扫文件如实留在报告),完成后取消旗标由调用方如实提示 */
+/** The command layer's orchestration: dialog -> target expansion -> scan -> panel */
+/** RUST-222's scan wrapper with progress and cancel: withProgress at the Notification spot reports per-file progress,
+ * cancel stops (already-scanned files honestly stay in the report), and after completion the cancel flag is honestly prompted by the caller */
 export async function scanRawLogErrorsWithProgress(
   targets: readonly vscode.Uri[],
   deps: LogErrorScanDeps
@@ -364,7 +365,7 @@ function formatScanTime(time: number | null): string {
   );
 }
 
-/** 扫描聚合面板:汇总条 + 文件报告 + 命中表;消息两通道(open/rescan) */
+/** The scan aggregate panel: the summary bar + file reports + the hit table; messages on two channels (open/rescan) */
 export class LogErrorScanView {
   private panel: vscode.WebviewPanel | null = null;
   private report: RawLogScanReport | null = null;

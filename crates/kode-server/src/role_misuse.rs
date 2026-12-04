@@ -1,18 +1,18 @@
-//! KBE-PY-008 角色错用收编(AUDIT-005 B2 车道批 2):`$/kode/lint/analyzeRoleMisuse`。
+//! KBE-PY-008 role-misuse absorption (AUDIT-005 B2 lane batch 2): `$/kode/lint/analyzeRoleMisuse`.
 //!
-//! TS 源 = src/backend/roleMisuseDiagnostics.ts,逐语义忠实移植(对拍纪律):
-//!   - 掩码 = crate::python_lexical_mask::mask_python_non_code(与 TS 同源语义);
-//!   - 行切分 = `\r?\n`(剥 `\n` 前至多一个 `\r`);词元 = ASCII `[A-Za-z0-9_]`;
-//!   - 正则 `\bself\.(\w+)(?![\w.])`:lookaround 手工展开(`\b` 左界 = 前字符
-//!     非词元或行首;`(?![\w.])` = 词元最大游程后一字符非 `.`——词元最大性
-//!     已保证后一字符非词元,负向查仅剩 `.` 一义);
-//!   - 消息/取证(source)不出 Rust:只回结构面(code/line/character/length +
-//!     propertyName/registeredFaces),l10n 渲染与引擎取证留 TS(调用方逐字段
-//!     校验,畸形整面作废回 TS,与 serveDiagnosticsFromRust 同口径)。
+//! TS source = src/backend/roleMisuseDiagnostics.ts, ported semantics-by-semantics faithfully (the parity discipline):
+//!   - the mask = crate::python_lexical_mask::mask_python_non_code (the same source semantics as TS);
+//!   - line splitting = `\r?\n` (strips at most one `\r` before a `\n`); word chars = ASCII `[A-Za-z0-9_]`;
+//!   - the regex `\bself\.(\w+)(?![\w.])`: the lookaround is hand-expanded (the `\b` left bound = the previous
+//!     char is a non-word char or line start; `(?![\w.])` = the char after the word-char maximal run is not `.` — a maximal word run
+//!     already guarantees it is not a word char, so the negative lookahead only disambiguates `.`);
+//!   - messages/evidence (source) never leave Rust: only the structural face returns (code/line/character/length +
+//!     propertyName/registeredFaces); l10n rendering and engine evidence stay in TS (the caller validates field
+//!     by field, voiding a malformed face wholesale back to TS, the same criteria as serveDiagnosticsFromRust).
 //!
-//! 入参 `{text, face, facePropertyNames:{baseapp,cellapp,client}}`(face 由 TS
-//! 解析:目录域优先、def 归属唯一面、歧义/非实体为 null);出 `{items:[...]}`。
-//! 面注册集与 TS FACE_PROPERTY_NAMES 同源(TS 桥接静态属性表)。
+//! Input `{text, face, facePropertyNames:{baseapp,cellapp,client}}` (face is resolved by TS:
+//! directory domain first, def attribution to a unique face, null for ambiguous/non-entity); output `{items:[...]}`.
+//! The face registration set shares its source with TS FACE_PROPERTY_NAMES (the TS bridge's static property table).
 
 use std::collections::HashSet;
 
@@ -50,7 +50,7 @@ struct FacePropertyNames {
     client: Vec<String>,
 }
 
-/// 一条结构面产物(消息渲染与引擎取证在 TS)
+/// One structural-face item (message rendering and engine evidence live in TS)
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RoleMisuseItem {
@@ -69,13 +69,13 @@ fn analyze_role_misuse(params: Value) -> Result<Value, String> {
     Ok(json!({ "items": items }))
 }
 
-/// 全量判定(与 TS findRoleMisuseFindings 同语义;face=null 非实体/歧义零产出)
+/// The full verdict (the same semantics as TS findRoleMisuseFindings; face=null non-entity/ambiguous gives zero output)
 fn find_role_misuse_items(params: &RoleMisuseParams) -> Vec<RoleMisuseItem> {
     let Some(face) = params.face.as_deref() else {
         return Vec::new();
     };
     let Some(face_index) = FACES.iter().position(|candidate| *candidate == face) else {
-        return Vec::new(); // 未知面 → 零产出(TS 侧 face 恒三面之一)
+        return Vec::new(); // unknown face -> zero output (the TS-side face is always one of the three)
     };
     let face_sets: Vec<HashSet<&str>> = [
         &params.face_property_names.baseapp,
@@ -93,10 +93,10 @@ fn find_role_misuse_items(params: &RoleMisuseParams) -> Vec<RoleMisuseItem> {
     for (line_index, line) in lines.iter().enumerate() {
         for (character, property_name) in find_self_property_accesses(line) {
             if face_sets[face_index].contains(property_name.as_str()) {
-                continue; // 当前面注册 → 正常访问
+                continue; // the current face has it registered -> a normal access
             }
             if !all_builtin.contains(property_name.as_str()) {
-                continue; // 任何面未注册 → 非内建,落回 def/普通符号
+                continue; // no face has it registered -> not builtin, falls back to def/ordinary symbols
             }
             let registered_faces: Vec<&'static str> = FACES
                 .iter()
@@ -117,12 +117,12 @@ fn find_role_misuse_items(params: &RoleMisuseParams) -> Vec<RoleMisuseItem> {
     items
 }
 
-/// 单行 `\bself\.(\w+)(?![\w.])` 命中:(匹配起点列(UTF-16 码元), 属性名)
+/// One line's `\bself\.(\w+)(?![\w.])` hits: (the match start column (UTF-16 code units), the property name)
 fn find_self_property_accesses(line: &[u16]) -> Vec<(usize, String)> {
     let mut matches = Vec::new();
     let mut i = 0usize;
     while i < line.len() {
-        // `\b` 左界:前码元非词元或行首;`self` 后须紧跟 `.`(ASCII 码元序列)
+        // the `\b` left bound: the previous code unit is a non-word char or line start; `self` must be immediately followed by `.` (an ASCII code-unit sequence)
         if line[i] == b's' as u16
             && (i == 0 || !is_word(line[i - 1]))
             && line[i..].starts_with(&[
@@ -133,17 +133,17 @@ fn find_self_property_accesses(line: &[u16]) -> Vec<(usize, String)> {
                 b'.' as u16,
             ])
         {
-            // `(\w+)`:词元最大游程(至少 1;`\b` 已在 `self` 前判)
+            // `(\w+)`: the maximal word-char run (at least 1; `\b` was already judged before `self`)
             let run_start = i + "self.".len();
             let mut end = run_start;
             while end < line.len() && is_word(line[end]) {
                 end += 1;
             }
             if end > run_start {
-                // `(?![\w.])`:词元游程后一码元非 `.`(非词元由最大性保证)
+                // `(?![\w.])`: the code unit after the word run is not `.` (non-word-char guaranteed by maximality)
                 if end >= line.len() || line[end] != b'.' as u16 {
                     matches.push((i, String::from_utf16(&line[run_start..end]).unwrap()));
-                    i = end; // lastIndex = 匹配终点
+                    i = end; // lastIndex = the match end
                     continue;
                 }
             }
@@ -153,7 +153,7 @@ fn find_self_property_accesses(line: &[u16]) -> Vec<(usize, String)> {
     matches
 }
 
-/// TS `text.split(/\r?\n/)`:剥掉每个 `\n` 前至多一个 `\r`(单个 \r 留行内)。
+/// TS `text.split(/\r?\n/)`: strips at most one `\r` before each `\n` (a lone \r stays in-line).
 fn split_lines(text: &[u16]) -> Vec<&[u16]> {
     text.split(|&code| code == b'\n' as u16)
         .map(|line| line.strip_suffix(&[b'\r' as u16]).unwrap_or(line))
@@ -180,8 +180,8 @@ mod tests {
     #[test]
     fn reports_property_registered_on_other_face_only() {
         let text = "class Avatar:\n    def f(self):\n        self.position = 1\n        self.name = 1\n        self.hp = 1\n";
-        // baseapp 面:name 注册 → 不报;position 注册于 cellapp/client → 报;
-        // hp 注册于 client → 报
+        // the baseapp face: name registered -> no report; position registered on cellapp/client -> report;
+        // hp registered on client -> report
         let items = find_role_misuse_items(&params(text, Some("baseapp")));
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].property_name, "position");
@@ -211,8 +211,8 @@ mod tests {
 
     #[test]
     fn handles_boundary_and_lookahead_cases() {
-        // `myself.position` 无 `\b` 左界 → 不命中;`self.position.x` 后随 `.`
-        // → 负向查失败;`self.` 空属性 → 不命中;字符串/注释已由掩码清掉
+        // `myself.position` has no `\b` left bound -> no hit; `self.position.x` is followed by `.`
+        // -> the negative lookahead fails; `self.` with an empty property -> no hit; strings/comments already cleared by the mask
         let text = "myself.position = 1\nself.position.x = 1\nself. = 1\n' self.position = 1 '\n# self.position = 1\n";
         let items = find_role_misuse_items(&params(text, Some("baseapp")));
         assert!(items.is_empty());

@@ -1,9 +1,9 @@
-// 进程归属 vscode 面(PROC-TAG-001 立项 2026-11-13;PROC-BREADCRUMB-001
-// 改面 2026-11-18):判定链与互链推导在纯核 src/backend/processOwnershipLens,
-// 本文件保留 openCell/openBase 切换命令(面包屑子节点 detail 的切换后端)
-// 并承载 python 面包屑合成根 provider。文件顶部进程 CodeLens 渲染面已按
-// 用户令移除(面包屑常驻可见,头部镜属重复展示;kbengine.codeLens.
-// processOwnership 设置项连同声明一并删除,不留死开关)。
+// The process-ownership vscode face (PROC-TAG-001 chartered 2026-11-13; PROC-BREADCRUMB-001's
+// face revision 2026-11-18): the verdict chain and cross-link derivation live in the pure core src/backend/processOwnershipLens;
+// this file keeps the openCell/openBase switch commands (the breadcrumb child detail's switch backend)
+// and hosts the python breadcrumb synthetic-root provider. The file-top process CodeLens rendering face was removed
+// by user order (the breadcrumb is permanently visible; a header mirror is duplicate display; the kbengine.codeLens.
+// processOwnership setting was deleted together with its declaration, no dead switch left).
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import {
@@ -14,12 +14,12 @@ import {
 } from '../backend/processOwnershipLens';
 
 /**
- * python 面包屑合成根(第二刀):scripts/<role>/ 目录布局命中才返回节点
- * (判不出=null 零干扰 Pylance);节点 range=全文档,Outline 合并多
- * provider 结果时按 range 排序自然置首。与 Pylance 符号共存(VS Code 合并
- * 所有 DocumentSymbolProvider 输出)。当前进程(目录判定)带▸排首位,
- * children=互链对端段(Event,detail=对端路径+快捷键提示;无本文件锚点,
- * selectionRange 落文件头)。
+ * The python breadcrumb synthetic root (the second cut): a node returns only when the scripts/<role>/ directory layout
+ * hits (unresolvable = null, zero interference with Pylance); the node's range = the whole document, so when Outline
+ * merges multiple providers' results it naturally sorts first by range. It coexists with Pylance symbols (VS Code merges
+ * every DocumentSymbolProvider's output). The current process (directory verdict) carries ▸ and ranks first;
+ * children = the cross-link peer segment (Event, detail = the peer path + shortcut hint; no anchor in this file, so
+ * selectionRange lands at the file head).
  */
 export class ProcessBreadcrumbPythonSymbolProvider implements vscode.DocumentSymbolProvider {
   private readonly fileExists: (path: string) => boolean;
@@ -37,7 +37,7 @@ export class ProcessBreadcrumbPythonSymbolProvider implements vscode.DocumentSym
       return null;
     }
     const fileHead = new vscode.Range(new vscode.Position(0, 0), new vscode.Position(0, 0));
-    // 全文档 range 经 positionAt 换算(真 API 与测试替身同面;lineCount 替身缺)
+    // The whole-document range goes through positionAt (the real API and the test stand-in share one face; the lineCount stand-in is absent)
     const fullDocument = new vscode.Range(
       new vscode.Position(0, 0),
       document.positionAt(document.getText().length)
@@ -61,11 +61,12 @@ export class ProcessBreadcrumbPythonSymbolProvider implements vscode.DocumentSym
 }
 
 /**
- * 面包屑对端跳转按钮(PROC-BREADCRUMB-002,用户令 2026-11-25「点击无法跳转
- * 到对应的同名文件」):DocumentSymbol 无 command 面(跨文件跳转 API 缺位),
- * 在文件首行挂 CodeLens 按钮执行已注册的 openCell/openBase 命令。当前文件
- * 判得出归属且对端存在才出按钮(判不出/无对端=零按钮,不猜)。与热更状态镜
- * 同行共存:按钮排热更镜后(VS Code 行内 lens 平铺)。
+ * The breadcrumb peer jump button (PROC-BREADCRUMB-002, the 2026-11-25 user report "clicking cannot jump to the
+ * corresponding same-named file"): DocumentSymbol has no command face (the cross-file jump API is missing), so a
+ * CodeLens button on the file's first line executes the registered openCell/openBase command. The button appears only
+ * when the current file's ownership resolves and the peer exists (unresolvable/no peer = zero buttons, no guessing).
+ * It shares a line with the hot-reload status mirror: the button ranks after the hot-reload mirror (VS Code lays
+ * in-line lenses out flat).
  */
 export class ProcessOwnershipSwitchCodeLensProvider implements vscode.CodeLensProvider {
   private readonly fileExists: (path: string) => boolean;
@@ -97,33 +98,33 @@ export class ProcessOwnershipSwitchCodeLensProvider implements vscode.CodeLensPr
   }
 }
 
-/** 快捷键切换命令(FILE-TIME-001 批,用户令 2026-11-17「最好能绑定快捷键,
- * 如果在 cell 可以可以快速切换到 base」):base↔cell 同名文件双向跳;
- * client/bots 无键,面包屑子节点 detail 携对端路径。目录判定与互链复用
- * 纯核 buildProcessOwnershipSpec(与判定链同一条,不造第二套);
- * 目标缺位如实提示不静默。 */
+/** The shortcut switch commands (the FILE-TIME-001 batch, the 2026-11-17 user request "ideally bind a shortcut,
+ * so from cell one can quickly switch to base"): base<->cell same-named files jump both ways;
+ * client/bots have no key, the breadcrumb child's detail carries the peer path. Directory verdicts and cross-links reuse
+ * the pure core's buildProcessOwnershipSpec (the same chain as the verdicts; never a second set);
+ * a missing target prompts honestly, never silently. */
 export const KBENGINE_PROCESS_OWNERSHIP_OPEN_CELL_COMMAND = 'kbengine.processOwnership.openCell';
 export const KBENGINE_PROCESS_OWNERSHIP_OPEN_BASE_COMMAND = 'kbengine.processOwnership.openBase';
 
 export function registerProcessOwnershipSwitchCommands(context: vscode.ExtensionContext): void {
-  // SWITCH-DEGRADE-001(用户报「第一次正常,切换几次后失效」):旧实现每次
-  // 按键现问 activeTextEditor,而 showTextDocument 是异步的——连按期间读到
-  // 的还是切换前的旧编辑器,方向判定漂移,交替按几次后失效。三件套:
-  // ① 在途互斥 + 连按只认最新一次(在途期间的新按键只记账,链尾续跳);
-  // ② 续跳以「刚打开的文件」为源,不问编辑器(纯状态交替,不受时序影响);
-  // ③ 停泊侧记账(source/target):静止后的下一次按键若编辑器仍停在上一轮
-  //    的来源文件(=陈旧值),以停泊侧为源;编辑器指到第三处(用户手动跳走)
-  //    则如实以编辑器为准,状态机不覆盖真实导航。
+  // SWITCH-DEGRADE-001 (the user report "the first press works, fails after a few switches"): the old implementation
+  // queried activeTextEditor live on every press, while showTextDocument is async — during rapid presses it still read
+  // the pre-switch old editor, so the direction verdict drifted and failed after a few alternating presses. The three parts:
+  // (1) in-flight exclusivity + rapid presses honor only the latest one (a new press during flight is only recorded; the jump continues at the chain's tail);
+  // (2) the continued jump takes "the just-opened file" as its source, never asking the editor (a pure state alternation, timing-proof);
+  // (3) parking-side bookkeeping (source/target): if the next press after settling finds the editor still on the previous round's
+  //    source file (= a stale value), the parked side is the source; if the editor points elsewhere (the user manually jumped away)
+  //    then the editor rules honestly, and the state machine never overrides real navigation.
   let switchInFlight = false;
   let latestQueued: 'cellapp' | 'baseapp' | null = null;
   let lastSwitchSource: string | null = null;
   let lastSwitchTarget: string | null = null;
 
-  // ④ 真实编辑器变化即作废旧停泊账(SWITCH-DEGRADE-001 第六轮复核 BLOCKER):
-  // 用户切换后在编辑器里手动回到来源文件,若仍拿旧账当「陈旧编辑器」回退,
-  // 下一次按键会把来源误判成目标、报「未找到同名」不跳。只有落点等于上一轮
-  // 目标(自诱导 showTextDocument 或用户就停在目标上)时保留账,其余导航一律
-  // 作废 → 以当前编辑器为准。宿主 stub 无该事件时跳过(同 reveal.ts 惯例)。
+  // (4) a real editor change immediately voids the old parking ledger (SWITCH-DEGRADE-001's sixth-round recheck BLOCKER):
+  // after switching, if the user manually returns to the source file in the editor and we still treat the old ledger as a "stale editor" fallback,
+  // the next press misreads the source as the target and reports "same-named file not found" without jumping. The ledger is kept only when the
+  // landing equals the previous round's target (a self-induced showTextDocument, or the user simply stayed on the target);
+  // every other navigation voids it -> the current editor rules. Skipped when the host stub lacks the event (the reveal.ts convention).
   if (typeof vscode.window.onDidChangeActiveTextEditor === 'function') {
     const subscription = vscode.window.onDidChangeActiveTextEditor(editor => {
       const file = editor?.document?.fileName;
@@ -155,9 +156,9 @@ export function registerProcessOwnershipSwitchCommands(context: vscode.Extension
       );
       return;
     }
-    // ⑤ 同侧键翻到另一侧(2026-11-27 用户令「已在该侧再按同侧键应切过去」):
-    // 按键指向的侧=当前所在侧时翻转 base/cell 对(toggle);client/bots 当前侧
-    // 与跨侧按键保持原请求。对端缺位仍按翻转后的侧如实提示。
+    // (5) a same-side key flips to the other side (the 2026-11-27 user order "already on that side, pressing the same-side key again should switch over"):
+    // when the key's side = the current side, the base/cell pair flips (toggle); client/bots' current side
+    // and cross-side presses keep the original request. A missing peer still prompts honestly for the flipped side.
     const wanted = switchTargetProcess(spec.processes[0], process);
     const target = spec.children.find(child => child.process === wanted);
     if (!target || !target.siblingPath) {
@@ -166,8 +167,8 @@ export function registerProcessOwnershipSwitchCommands(context: vscode.Extension
     }
     const openedPath = target.siblingPath;
     await vscode.window.showTextDocument(vscode.Uri.file(openedPath), { preview: false });
-    // 停泊侧记账:source 对显式续跳链=上一跳打开的文件,对首跳=判定出的源
-    // (含陈旧回退后的停泊侧);两键共用同一份账(方向状态跨命令共享)。
+    // Parking-side bookkeeping: source = the file the previous hop opened on an explicit continued-jump chain, = the resolved source on a first hop
+    // (including the parked side after a stale fallback); both keys share one ledger (the direction state shared across commands).
     lastSwitchSource = source;
     lastSwitchTarget = openedPath;
     if (latestQueued) {
@@ -181,7 +182,7 @@ export function registerProcessOwnershipSwitchCommands(context: vscode.Extension
     (process: 'cellapp' | 'baseapp') =>
     async (): Promise<void> => {
       if (switchInFlight) {
-        // 连按/竞态:只认最新一次,当前链收尾后续跳
+        // Rapid presses/races: honor only the latest; the current chain finishes, then the jump continues
         latestQueued = process;
         return;
       }
@@ -200,18 +201,18 @@ export function registerProcessOwnershipSwitchCommands(context: vscode.Extension
 }
 
 /**
- * 标题栏对端跳转按钮上下文键(PROC-BREADCRUMB-002 标题栏载体,2026-11-25
- * 用户裁定载体=编辑器标题栏按钮;与行首跳转镜双载体共存,真机走查后再裁
- * 去留):激活编辑器变化时经纯核判「对端同名文件存在且方向可跳」,置
- * canOpenCell/canOpenBase 两枚上下文键(package.json editor/title 菜单
- * when 消费,group=navigation 图标化)。判不出归属/无对端=双键 false,
- * 按钮不亮不猜。事件面用 typeof 守卫(测试宿主 stub 缺
- * onDidChangeActiveTextEditor,与 reveal.ts 同惯例)。
+ * The title-bar peer jump button's context keys (PROC-BREADCRUMB-002's title-bar carrier; the 2026-11-25 user ruling
+ * carrier = an editor title-bar button; it coexists with the line-start jump mirror, keep/cut decided after a real
+ * walkthrough): on an active-editor change, the pure core judges "the peer same-named file exists and the direction is
+ * jumpable", setting the two context keys canOpenCell/canOpenBase (consumed by package.json's editor/title menu
+ * when, group=navigation for icons). Unresolvable ownership/no peer = both keys false; the button stays dark, no
+ * guessing. The event face uses a typeof guard (the test host stub lacks
+ * onDidChangeActiveTextEditor, the same convention as reveal.ts).
  */
 export const KBENGINE_PROCESS_OWNERSHIP_CONTEXT_CAN_OPEN_CELL = 'kbengine.processOwnership.canOpenCell';
 export const KBENGINE_PROCESS_OWNERSHIP_CONTEXT_CAN_OPEN_BASE = 'kbengine.processOwnership.canOpenBase';
 
-/** 双键纯决策(测试直测;spec 判不出=null → 双 false) */
+/** The two keys' pure decision (tested directly; spec unresolvable = null -> both false) */
 export function titleContextKeys(
   spec: ProcessBreadcrumbSpec | null
 ): { canOpenCell: boolean; canOpenBase: boolean } {
@@ -243,7 +244,7 @@ export class ProcessOwnershipTitleContext {
     }
   }
 
-  /** 重算双键并置位(激活编辑器变化与注册首查同一路径) */
+  /** Recomputes and sets both keys (the active-editor change and the registration's first probe share one path) */
   update(): void {
     const editor = vscode.window.activeTextEditor;
     const spec = editor
@@ -259,7 +260,7 @@ export class ProcessOwnershipTitleContext {
   }
 }
 
-/** 标题栏载体装配(与切换命令同批注册;subscriptions 统一交 context) */
+/** The title-bar carrier assembly (registered in the same batch as the switch commands; subscriptions handed to context together) */
 export function registerProcessOwnershipTitleContext(context: vscode.ExtensionContext): void {
   const titleContext = new ProcessOwnershipTitleContext();
   titleContext.update();

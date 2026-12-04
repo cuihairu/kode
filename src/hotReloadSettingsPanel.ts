@@ -1,33 +1,33 @@
-//! RUST-378(HR-UI-005)配置界面批:热更设置表单面板(webview 单列,沿用
-//! HR-UI-004 既有 createWebviewPanel 模式,不新造框架)。
+//! RUST-378 (HR-UI-005) settings-UI batch: the hot-reload settings form panel (single-column webview, reusing
+//! HR-UI-004's existing createWebviewPanel pattern; no new framework).
 //!
-//! - **表单面**:编辑工作区设置键族(启用/监听模式/去抖/语法检查/经 Provider
-//!   发送/根下单层回退/波次冲口/批量预览阈值/写入稳定窗)。channel 面
-//!   (root/target/网络超时)由既有 kbengine.hotReload.configureChannel 覆
-//!   盖,本面板不重复;「敏感操作警告」无对应设置键,工作区信任闸
-//!   (HR-HTTP-005/RUST-422)是既有安全门,不新造键。
-//! - **校验**:host 侧 validateHotReloadSettingsValues 全量验证 webview 传回
-//!   值(布尔真布尔/数值有限非负/枚举在表),非法如实报字段名不写盘——
-//!   不信任 webview,与 hotReloadSectionReader 容忍式读同源但更严(表单
-//!   是写入口,写坏要当场指正)。
-//! - **写盘**:点串键单键 update('hotReload.<key>', value, target),target=
-//!   工作区(有 folder)或全局(无 folder),与既有 materializeGlobs 写口径
-//!   同源——不覆盖同段兄弟键。
-//! - **渲染纯函数化**(render/validate 可独立断言),vscode 面只留薄壳。
-//! - **i18n(RUST-384 批B)**:面板全部文案(含校验错误/按钮/JS 状态串)走
-//!   既有 webviewStrings 表(strings(locale).hotReloadSettings),纯渲染
-//!   函数由装配面注入 t/lang,不依赖 vscode——与其余 9 个 webview 面板
-//!   同机制,不新造轮子。
+//! - **The form face**: edits the workspace settings key family (enable/listen mode/debounce/syntax check/send
+//!   via the provider/single-layer fallback under the root/wave overshoot/batch preview threshold/write stability window). The channel face
+//!   (root/target/network timeout) is covered by the existing kbengine.hotReload.configureChannel;
+//!   this panel does not duplicate it; "sensitive operation warning" has no matching settings key — the workspace trust gate
+//!   (HR-HTTP-005/RUST-422) is the existing safety gate; no new key.
+//! - **Validation**: the host side's validateHotReloadSettingsValues fully validates the values the webview sends back
+//!   (booleans truly boolean/numbers finite and non-negative/enums in the table); invalid values report the field name honestly and never touch disk —
+//!   never trusting the webview; same source as hotReloadSectionReader's tolerant read but stricter (the form
+//!   is the write entry; bad writes must be called out on the spot).
+//! - **Disk writes**: dotted keys update one key at a time, update('hotReload.<key>', value, target), where target =
+//!   workspace (with a folder) or global (without), the same write criteria as the existing materializeGlobs —
+//!   sibling keys in the same section are never overwritten.
+//! - **Rendering as pure functions** (render/validate independently assertable); the vscode face keeps only a thin shell.
+//! - **i18n (RUST-384 batch B)**: all panel copy (validation errors/buttons/JS state strings included) goes through
+//!   the existing webviewStrings table (strings(locale).hotReloadSettings); the pure rendering
+//!   functions get t/lang injected by the assembly face, no vscode dependency — like the other 9 webview panels
+//!   the same mechanism; no new wheel.
 
 import * as vscode from 'vscode';
 import type { HotReloadSettings } from './hotReload';
 import { htmlLang, resolvePanelLocale, strings, type WebviewStrings } from './webviewStrings';
 
-/** RUST-378 设置面板命令 */
+/** The RUST-378 settings panel command */
 export const HOT_RELOAD_SETTINGS_PANEL_COMMAND = 'kbengine.hotReload.settingsPanel';
 
-/** 表单可编辑的设置键(与 render 表单字段一一对应;globs/actionName 走
- *  VS Code 设置面不重复,channel 面走 configureChannel) */
+/** The settings keys the form can edit (one-to-one with the render form fields; globs/actionName live
+ *  on the VS Code settings face and are not duplicated; the channel face goes through configureChannel) */
 export const HOT_RELOAD_SETTINGS_FORM_KEYS = [
   'enabled',
   'triggerMode',
@@ -43,10 +43,10 @@ export const HOT_RELOAD_SETTINGS_FORM_KEYS = [
 
 export type HotReloadSettingsFormKey = (typeof HOT_RELOAD_SETTINGS_FORM_KEYS)[number];
 
-/** 面板文案类型(webviewStrings.hotReloadSettings;装配面注入,渲染纯) */
+/** The panel copy type (webviewStrings.hotReloadSettings; injected by the assembly face, pure rendering) */
 export type HotReloadSettingsPanelStrings = WebviewStrings['hotReloadSettings'];
 
-/** 表单保存值(host 验证后的形状;webview 传回的是 unknown,须过验证) */
+/** The form's saved values (the shape after host validation; what the webview sends back is unknown and must pass validation) */
 export interface HotReloadSettingsSaveValues {
   readonly enabled: boolean;
   readonly triggerMode: string;
@@ -60,7 +60,7 @@ export interface HotReloadSettingsSaveValues {
   readonly notify: string;
 }
 
-/** 验证结果:ok=true 携带已验证值;ok=false 携带如实字段错误 */
+/** The validation result: ok=true carries validated values; ok=false carries honest field errors */
 export type HotReloadSettingsValidation =
   | { readonly ok: true; readonly values: HotReloadSettingsSaveValues }
   | { readonly ok: false; readonly error: string };
@@ -68,8 +68,9 @@ export type HotReloadSettingsValidation =
 const isFiniteNonNegative = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
-/** RUST-378 host 侧验证(不信任 webview):布尔真布尔、数值有限非负整数、
- *  枚举在表;非法如实报字段名,不猜默认。错误文案经 t(注入,双语)。 */
+/** The RUST-378 host-side validation (never trusts the webview): booleans truly boolean, numbers finite
+ *  non-negative integers, enums in the table; invalid values report the field name honestly, never
+ *  guessing a default. Error copy goes through t (injected, bilingual). */
 export function validateHotReloadSettingsValues(
   values: unknown,
   t: HotReloadSettingsPanelStrings
@@ -126,8 +127,9 @@ export function validateHotReloadSettingsValues(
 const esc = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** RUST-378 设置表单渲染(纯;字段值与当前设置一致;note=状态条(空=无;
- *  noteState=语义着色,不靠中文前缀猜)。t/lang 由装配面注入(双语)。 */
+/** The RUST-378 settings form render (pure; field values match the current settings; note = the status
+ *  bar (empty = none; noteState = semantic coloring, never guessed from a zh prefix). t/lang are
+ *  injected by the assembly face (bilingual). */
 export function renderHotReloadSettingsPanelHtml(opts: {
   settings: HotReloadSettings;
   note?: string;
@@ -227,8 +229,9 @@ ${numberInput('stabilityWindowMs', s.stabilityWindowMs, t.stabilityWindowMs)}
 </html>`;
 }
 
-/** RUST-378 面板装配:open() 建 webview 表单(读当前设置渲染);保存消息经
- *  host 验证后逐键写盘(点串键 update,不覆盖兄弟键),取消关闭面板。 */
+/** The RUST-378 panel assembly: open() builds the webview form (rendered from the current settings);
+ *  the save message is host-validated then written key by key (dotted update, sibling keys untouched);
+ *  cancel closes the panel. */
 export function setupHotReloadSettingsPanel(
   context: vscode.ExtensionContext,
   deps: {

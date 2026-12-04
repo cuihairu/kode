@@ -1,45 +1,56 @@
 /**
- * 新建实体向导的纯内容构建面(GEN-DEF-2)。
+ * The new-entity wizard's pure content-building face (GEN-DEF-2).
  *
- * 只负责「输入 → 文本」与「项目模板覆盖」的纯计算,零 vscode 依赖、零 IO;
- * 落盘/注册/回滚等事务面由 codeGenerator.ts 的交互流承担。
+ * It owns only the pure computation of "input -> text" and "project template
+ * overrides" — zero vscode dependency, zero IO; the transactional faces
+ * (writing/registration/rollback) are the interaction flow's job in
+ * codeGenerator.ts.
  *
- * 引擎约定(与 kbengine-demo-assets 实测对账,勿凭记忆改):
- *  - 实体脚本按段分文件:scripts/base/<Name>.py / scripts/cell/<Name>.py /
- *    scripts/client/<Name>.py;类名必须与实体名逐字一致(无 Cell/Base 后缀)。
- *  - base/cell 段类继承 KBEngine.Entity,__init__ 先 KBEngine.Entity.__init__(self)。
- *  - onTimer(id, userArg) 是脚本钩子(配合 addTimer),不是 def 方法——绝不写进 def。
- *  - onWriteToDB(self, cellData) 是 base 段钩子;参数是引擎内部快照 dict
- *    (cellDataDict_,最后一次备份回写或默认值,非 self.cellData 属性),
- *    入库前最后变更点(改写字段直接进紧随其后的序列化)。
- *  - cellapp 侧同名回调是 0 参(引擎对同名回调按进程分发不同实参),本向导
- *    只在 base 段生成该钩子,天然避开双签名陷阱(勿手工加进 cell 段)。
- *  - def 属性 Flags 决定可见段位(BASE/CELL_PUBLIC/ALL_CLIENTS 等);Persistent=false
- *    即 TEMP 属性(不持久化)。
- *  - ARRAY 内联:<Type> ARRAY <of> 元素类型 </of> </Type>;FIXED_DICT 只能引用
- *    types.xml 命名类型(不能内联),无 implementedBy 用默认序列化即可加载。
+ * Engine conventions (reconciled against kbengine-demo-assets on a real
+ * machine; never change from memory):
+ *  - Entity scripts split per segment into files: scripts/base/<Name>.py /
+ *    scripts/cell/<Name>.py / scripts/client/<Name>.py; the class name must
+ *    match the entity name verbatim (no Cell/Base suffix).
+ *  - base/cell segment classes extend KBEngine.Entity; __init__ calls
+ *    KBEngine.Entity.__init__(self) first.
+ *  - onTimer(id, userArg) is a script hook (paired with addTimer), not a def
+ *    method — never write it into a def.
+ *  - onWriteToDB(self, cellData) is a base-segment hook; the parameter is the
+ *    engine's internal snapshot dict (cellDataDict_, the last backup writeback
+ *    or the default value, not the self.cellData attribute), the last change
+ *    point before persisting (mutated fields go straight into the serialization
+ *    that follows).
+ *  - The cellapp-side same-named callback takes 0 arguments (the engine
+ *    dispatches different arguments per process for same-named callbacks); this
+ *    wizard generates the hook only in the base segment, naturally avoiding the
+ *    dual-signature trap (never hand-add it to the cell segment).
+ *  - A def property's Flags decide the visible segment (BASE/CELL_PUBLIC/
+ *    ALL_CLIENTS etc.); Persistent=false means a TEMP property (not persisted).
+ *  - ARRAY inline: <Type> ARRAY <of> element type </of> </Type>; FIXED_DICT can
+ *    only reference types.xml named types (no inlining); without implementedBy
+ *    the default serialization is used and it still loads.
  */
 
 export type EntityWizardPart = 'base' | 'cell' | 'client';
 
 export type EntityPropertyTemplate = 'simple' | 'fixedArray' | 'fixedDict';
 
-/** 新建实体向导输入(纯数据,无 vscode 句柄) */
+/** The new-entity wizard input (pure data, no vscode handles) */
 export interface NewEntityWizardInput {
   name: string;
   hasBase: boolean;
   hasCell: boolean;
-  /** 客户端存在性(entities.xml hasClient) */
+  /** Client existence (entities.xml hasClient) */
   hasClient: boolean;
-  /** 是否生成客户端 stub(仅在 hasClient 时有效) */
+  /** Whether to generate the client stub (only meaningful when hasClient) */
   generateClientStub: boolean;
   propertyTemplate: EntityPropertyTemplate;
-  /** 可选父实体(生成 <Parent> 声明;空则不写) */
+  /** The optional parent entity (generates the <Parent> declaration; empty means it is not written) */
   parent?: string;
   description?: string;
 }
 
-/** 项目级模板覆盖(.kode/templates/),逐文件可缺省回退内置 */
+/** Project-level template overrides (.kode/templates/); per-file, with a fallback to the builtin when absent */
 export interface EntityWizardTemplateOverrides {
   def?: string;
   base?: string;
@@ -47,7 +58,7 @@ export interface EntityWizardTemplateOverrides {
   client?: string;
 }
 
-/** 模板文件名(相对 .kode/templates/) */
+/** The template file name (relative to .kode/templates/) */
 export const ENTITY_WIZARD_TEMPLATE_FILES = {
   def: 'new-entity.def',
   base: 'new-entity.base.py',
@@ -55,20 +66,20 @@ export const ENTITY_WIZARD_TEMPLATE_FILES = {
   client: 'new-entity.client.py'
 } as const;
 
-/** FIXED_DICT 属性模板引用的 types.xml 命名类型名(实体名打头防跨实体撞名) */
+/** The types.xml named-type name referenced by the FIXED_DICT property template (the entity name prefixes it to prevent cross-entity name collisions) */
 export function fixedDictTypeName(entityName: string): string {
   return `${entityName}State`;
 }
 
-/** 生成 entities.xml 注册片段(与既有 generateEntityRegistration 同构,属性序 hasCell/hasBase/hasClient) */
+/** Generates the entities.xml registration fragment (isomorphic to the existing generateEntityRegistration; attribute order hasCell/hasBase/hasClient) */
 export function buildNewEntityRegistration(input: NewEntityWizardInput): string {
   return `  <${input.name} hasCell="${input.hasCell}" hasBase="${input.hasBase}" hasClient="${input.hasClient}" />`;
 }
 
 /**
- * 生成 FIXED_DICT 属性模板对应的 types.xml 命名类型定义。
- * 无 implementedBy(默认序列化,引擎可直接加载);仅 propertyTemplate='fixedDict'
- * 时使用。
+ * Generates the types.xml named-type definition matching the FIXED_DICT
+ * property template. No implementedBy (the default serialization; the engine
+ * loads it directly); used only when propertyTemplate='fixedDict'.
  */
 export function buildFixedDictTypeDefinition(input: NewEntityWizardInput): string {
   const typeName = fixedDictTypeName(input.name);
@@ -84,7 +95,7 @@ export function buildFixedDictTypeDefinition(input: NewEntityWizardInput): strin
   return lines.join('\n');
 }
 
-/** 固定样板属性(def 骨架的常用 CELL_DATA 示例 + TEMP 属性) */
+/** Fixed boilerplate properties (the def skeleton's common CELL_DATA examples + a TEMP property) */
 function commonPropertyLines(indent: string): string[] {
   return [
     `${indent}<name>`,
@@ -97,10 +108,10 @@ function commonPropertyLines(indent: string): string[] {
     `${indent}\t<Type> UINT32 </Type>`,
     `${indent}\t<Flags> ALL_CLIENTS </Flags>`,
     `${indent}</hp>`,
-    // KR-AUD-69:position/direction/spaceID 是引擎受限属性
-    // (ENTITY_LIMITED_PROPERTYS,Entity 基类自动提供),def 里声明即被引擎
-    // 拒绝装载,样板不得生成(与 defAnalyzer 受限名检查一致)。
-    // TEMP 属性:Persistent=false,服务器重启即失
+    // KR-AUD-69: position/direction/spaceID are engine-restricted properties
+    // (ENTITY_LIMITED_PROPERTYS, provided automatically by the Entity base class); declaring them in a def makes the engine
+    // refuse to load; boilerplate must never generate them (matching defAnalyzer's restricted-name check).
+    // TEMP property: Persistent=false, lost on server restart
     `${indent}<tempState>`,
     `${indent}\t<Type> UINT32 </Type>`,
     `${indent}\t<Flags> CELL_PRIVATE </Flags>`,
@@ -109,7 +120,7 @@ function commonPropertyLines(indent: string): string[] {
   ];
 }
 
-/** 属性模板示例(def 内联属性行;FIXED_DICT 引用命名类型) */
+/** Property template examples (inline def property lines; FIXED_DICT references named types) */
 function templatePropertyLines(
   input: NewEntityWizardInput,
   indent: string
@@ -145,7 +156,7 @@ function templatePropertyLines(
   return lines;
 }
 
-/** 生成 .def 文件内容(新建实体向导口径) */
+/** Generates the .def file content (the new-entity wizard's criteria) */
 export function buildNewEntityDefContent(
   input: NewEntityWizardInput,
   generatedAt = new Date().toISOString()
@@ -180,10 +191,13 @@ export function buildNewEntityDefContent(
 }
 
 /**
- * 返回某段需要判 None 守卫的容器属性(仅 ARRAY/FIXED_DICT 形态,与
- * GEN-DEF-1 口径一致:简单类型不守卫)。守卫只出现在该属性的 Flags 域段:
- * skillIds(BASE)→base 段;state(CELL_PUBLIC)→cell 段;其余段不引用该属性,
- * 生成守卫会因 self.<prop> 不存在而炸——绝不越域生成。
+ * Returns the container properties a segment needs None guards for (only the
+ * ARRAY/FIXED_DICT shapes, matching GEN-DEF-1's criteria: simple types get no
+ * guard). A guard appears only in the property's Flags-domain segment:
+ * skillIds (BASE) -> the base segment; state (CELL_PUBLIC) -> the cell
+ * segment; other segments never reference the property, and generating a
+ * guard there would blow up on a missing self.<prop> — never generate
+ * cross-domain.
  */
 export function containerGuardProperties(
   input: NewEntityWizardInput,
@@ -198,7 +212,7 @@ export function containerGuardProperties(
   return guards;
 }
 
-/** 生成某段实体脚本(类名=实体名,继承 KBEngine.Entity) */
+/** Generates one segment's entity script (class name = entity name, extending KBEngine.Entity) */
 export function buildEntityPartPythonContent(
   input: NewEntityWizardInput,
   part: EntityWizardPart,
@@ -224,7 +238,7 @@ export function buildEntityPartPythonContent(
   }
   lines.push('');
 
-  // onTimer:脚本钩子(配合 addTimer),非 def 方法
+  // onTimer: a script hook (paired with addTimer), not a def method
   lines.push('\tdef onTimer(self, id, userArg):');
   lines.push('\t\t"""');
   lines.push('\t\tKBEngine method.');
@@ -236,9 +250,9 @@ export function buildEntityPartPythonContent(
   lines.push('');
 
   if (part === 'base') {
-    // base 段:onWriteToDB(self, cellData) —— 参数是引擎内部快照 dict(非
-    // self.cellData 属性,属性在 onGetCell 后已删);cellapp 同名回调 0 参,
-    // 勿把本钩子手工加进 cell 段。
+    // base segment: onWriteToDB(self, cellData) — the parameter is the engine's internal snapshot dict (not
+    // the self.cellData attribute; the attribute is deleted after onGetCell); the cellapp same-named callback takes 0 args —
+    // never hand-add this hook to the cell segment.
     lines.push('\tdef onWriteToDB(self, cellData):');
     lines.push('\t\t"""');
     lines.push('\t\tKBEngine method.');
@@ -277,8 +291,9 @@ export function buildEntityPartPythonContent(
 }
 
 /**
- * 应用项目模板占位符。占位符:{{Name}} / {{ClassName}}(类名=实体名)。
- * 未识别的占位符原样保留(不静默吞掉,便于项目作者发现拼写错误)。
+ * Applies the project template's placeholders. Placeholders: {{Name}} /
+ * {{ClassName}} (class name = entity name). Unrecognized placeholders stay
+ * verbatim (never silently swallowed, so project authors can spot typos).
  */
 export function applyEntityTemplatePlaceholders(text: string, name: string): string {
   return text
@@ -287,8 +302,9 @@ export function applyEntityTemplatePlaceholders(text: string, name: string): str
 }
 
 /**
- * 解析 .kode/templates/ 下的项目级模板覆盖。
- * readFile 注入(返回 null 表示不存在),缺失项缺省 undefined(回退内置)。
+ * Resolves the project-level template overrides under .kode/templates/.
+ * readFile is injected (returning null means absent); missing entries
+ * default to undefined (falling back to the builtin).
  */
 export function resolveEntityWizardTemplateOverrides(
   workspaceRoot: string,
@@ -306,8 +322,9 @@ export function resolveEntityWizardTemplateOverrides(
 }
 
 /**
- * 该输入需要落盘的脚本段列表(按引擎约定:hasBase→base,hasCell→cell,
- * hasClient&&generateClientStub→client)。
+ * The script segments this input needs to write (by engine convention:
+ * hasBase -> base, hasCell -> cell, hasClient&&generateClientStub ->
+ * client).
  */
 export function entityWizardPartsToGenerate(input: NewEntityWizardInput): EntityWizardPart[] {
   const parts: EntityWizardPart[] = [];
@@ -318,7 +335,8 @@ export function entityWizardPartsToGenerate(input: NewEntityWizardInput): Entity
 }
 
 /**
- * 构建某段脚本内容,项目模板覆盖优先(占位符替换),否则内置。
+ * Builds one segment's script content; project template overrides win
+ * (placeholder substitution), otherwise the builtin.
  */
 export function buildEntityPartContent(
   input: NewEntityWizardInput,
@@ -334,7 +352,8 @@ export function buildEntityPartContent(
 }
 
 /**
- * 构建 def 内容,项目模板覆盖优先,否则内置。
+ * Builds the def content; project template overrides win, otherwise the
+ * builtin.
  */
 export function buildEntityDefContent(
   input: NewEntityWizardInput,

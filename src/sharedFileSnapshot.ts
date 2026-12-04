@@ -1,20 +1,20 @@
-// 共享文件快照读取接口(IDE-SNP-001,事实源 docs/kode2 设计账本 IDX-07):
-// 语义 loader / 数据库 schema / 类型注册表等派生输入的统一文件读取面——
-// 「打开文档优先,未打开文件从磁盘补载,不要求打开其他文档」。
+// The shared file snapshot read interface (IDE-SNP-001, truth source docs/kode2 design ledger IDX-07):
+// the unified file-read face for the semantic loader / database schema / type registry and other derived inputs —
+// "open documents first; unopened files are backfilled from disk; never demands other documents be opened".
 //
-// 契约(后续 SNP-002..010 在此之上迁移):
-// - 打开文档(vscode.workspace.textDocuments 中在位者)是文本事实源:
-//   content=缓冲区全文、version=编辑序号,读取绝不落盘(磁盘旧内容没有
-//   路径覆盖编辑中的缓冲区,与 documentStore 同一构造性保证);
-// - 未打开文件读磁盘(utf8),version=stat 的 mtimeMs——磁盘版本身份与
-//   文档版本身份两个域由 source 字段区分,不做跨域比较;
-// - 接口不提供打开其他文档的能力(无 openTextDocument 依赖面),读取
-//   副作用只有 listOpenDocuments 与至多一次 readDiskFile/statDiskFile;
-// - rootId 由根解析器注入(生产=SemanticIndex.resolveRootIdForPath,
-//   显式登记序),未登记根下为 null,由调用方裁断是否接受。
+// The contract (later SNP-002..010 migrate on top of this):
+// - an open document (one present in vscode.workspace.textDocuments) is the text truth source:
+//   content = the buffer's full text, version = the edit serial; a read never touches disk (stale disk content has no
+//   path over an in-edit buffer — the same constructive guarantee as documentStore);
+// - an unopened file reads disk (utf8), version = stat's mtimeMs — the disk version's identity and the
+//   document version's identity are two domains distinguished by the source field, never compared cross-domain;
+// - the interface offers no ability to open other documents (no openTextDocument dependency face); the read's
+//   side effects are only listOpenDocuments and at most one readDiskFile/statDiskFile;
+// - rootId is injected by the root resolver (production = SemanticIndex.resolveRootIdForPath,
+//   explicit registration order); null under an unregistered root, and the caller decides whether to accept it.
 //
-// 同步读取:与 definitionWorkspace/databaseSchema 既有同步读盘调用链同形,
-// 消费端迁移不必改异步签名。
+// Synchronous reads: the same shape as definitionWorkspace/databaseSchema's existing sync disk-read call chains,
+// so consumer migrations need not change async signatures.
 
 import * as fs from 'fs';
 import * as vscode from 'vscode';
@@ -23,42 +23,42 @@ import { normalizeDocumentKey } from './backend/documentStore';
 import { normalizeFileIdentity } from './backend/pathIdentity';
 import { getSemanticIndex } from './backend/semanticIndex';
 
-/** 打开文档输入面:vscode.TextDocument 与测试替身的公共子集(同 documentStore) */
+/** The open-document input face: the common subset of vscode.TextDocument and the test stand-ins (same as documentStore) */
 export interface SharedFileSnapshotDocument {
   uri: { toString(): string; fsPath: string };
-  /** 编辑序号;替身可能没有 → undefined */
+  /** The edit serial; a stand-in may lack it -> undefined */
   version?: number;
   getText(): string;
 }
 
 export interface SharedFileSnapshotDeps {
-  /** 打开文档清单(生产=vscode.workspace.textDocuments) */
+  /** The open-document list (production = vscode.workspace.textDocuments) */
   listOpenDocuments(): readonly SharedFileSnapshotDocument[];
-  /** 磁盘文本读取;不存在/不可读返回 null */
+  /** The disk text read; returns null when nonexistent/unreadable */
   readDiskFile(fsPath: string): string | null;
-  /** 磁盘指纹(mtimeMs);不可 stat 返回 null */
+  /** The disk fingerprint (mtimeMs); returns null when unstatable */
   statDiskFile(fsPath: string): { mtimeMs: number } | null;
-  /** 文件归属根(rootId);未登记返回 null */
+  /** The file's owning root (rootId); returns null when unregistered */
   resolveRootId(fsPath: string): string | null;
 }
 
 export interface SharedFileSnapshot {
-  /** 归属根 ID(规范化根路径);未登记根下为 null */
+  /** The owning root ID (a normalized root path); null under an unregistered root */
   readonly rootId: string | null;
-  /** 规范化身份键(与 documentStore 同一归一口径) */
+  /** The normalized identity key (the same normalization criteria as documentStore) */
   readonly uri: string;
-  /** 平台路径(文档在位时取文档自身拼写) */
+  /** The platform path (the document's own spelling when the document is present) */
   readonly fsPath: string;
-  /** 文档=编辑序号(替身可 undefined);磁盘=mtimeMs */
+  /** document = the edit serial (undefined for a stand-in); disk = mtimeMs */
   readonly version: number | undefined;
   readonly content: string;
-  /** document=编辑器缓冲区;disk=磁盘补载 */
+  /** document = the editor buffer; disk = a disk backfill */
   readonly source: 'document' | 'disk';
 }
 
 /**
- * IDE-SNP-006:快照输入版本引用(来源域+版本对)——派生结果记录所消费
- * 文件的 {source, version},消费端再读同文件比对,任一漂移即可判过期。
+ * IDE-SNP-006: the snapshot input's version reference (a source-domain + version pair) — a derived result records the
+ * consumed file's {source, version}; the consumer re-reads the same file and compares, and any drift proves staleness.
  */
 export interface SharedFileVersionRef {
   readonly source: 'document' | 'disk';
@@ -67,8 +67,8 @@ export interface SharedFileVersionRef {
 
 const defaultDeps: SharedFileSnapshotDeps = {
   listOpenDocuments: () => vscode.workspace.textDocuments,
-  // IDE-MET-004:共享快照层是语义输入(types.xml/alias.xml/loader/schema)
-  // 的统一磁盘补载口,读盘在此记账;失败(null)不记账。
+  // IDE-MET-004: the shared snapshot layer is the unified disk-backfill mouth for semantic inputs
+  // (types.xml/alias.xml/loader/schema); disk reads are accounted here; a failure (null) is not accounted.
   readDiskFile: fsPath => {
     try {
       return readFileSyncUtf8Recorded(fsPath);
@@ -87,9 +87,9 @@ const defaultDeps: SharedFileSnapshotDeps = {
 };
 
 /**
- * IDE-NAV-004:打开文档文本清单(缓冲区全文,不含磁盘补载)——批量扫描面
- * (引用收录遍历整索引的文件集)一次取,免逐文件快照把磁盘补载放大成
- * 全量读盘。读取副作用只有 listOpenDocuments。
+ * IDE-NAV-004: the open documents' text list (buffer full text only, no disk backfill) — batch scan faces
+ * (reference collection traversing the whole index's file set) take it once, so per-file snapshots never amplify
+ * disk backfills into a full disk read. The read's only side effect is listOpenDocuments.
  */
 export interface OpenDocumentText {
   fsPath: string;
@@ -106,11 +106,12 @@ export function collectOpenDocumentTexts(
 }
 
 /**
- * RUST-003:轻量身份探针——只取 {source,version} 身份对,不读文件内容。
- * 打开文档=document:version(缓冲区编辑序号,零 IO);未打开=disk:mtimeMs
- * (一次 stat);双侧皆无(未打开且 stat 失败)返回 null。身份口径与
- * readSharedFileSnapshot 完全同源(同一 deps/归一键)——语义 loader 缓存
- * 用它做键内身份:身份漂移即重解析,不需要失效调用也结构性地吃不到旧值。
+ * RUST-003: the lightweight identity probe — takes only the {source,version} identity pair, never file content.
+ * An open document = document:version (the buffer's edit serial, zero IO); unopened = disk:mtimeMs
+ * (one stat); neither side present (unopened and stat failed) returns null. The identity criteria shares its
+ * full source with readSharedFileSnapshot (the same deps/normalization key) — the semantic loader cache
+ * uses it as in-key identity: an identity drift means re-parse, so structurally it never eats stale values
+ * even without any invalidation call.
  */
 export function readSharedFileSnapshotIdentity(
   fsPath: string,
@@ -136,8 +137,8 @@ export function readSharedFileSnapshotIdentity(
 }
 
 /**
- * 读共享文件快照:打开文档优先(缓冲区全文+编辑序号),未打开文件磁盘补载
- * (utf8 文本+mtimeMs),双侧皆无返回 null。读取不打开任何文档。
+ * Reads the shared file snapshot: open documents first (buffer full text + edit serial); unopened files are
+ * backfilled from disk (utf8 text + mtimeMs); neither side present returns null. Reading never opens any document.
  */
 export function readSharedFileSnapshot(
   fsPath: string,
@@ -174,13 +175,13 @@ export function readSharedFileSnapshot(
 }
 
 /**
- * RUST-001:异步快照读(与 readSharedFileSnapshot 同一契约,磁盘补载改
- * fs.promises)。供**语料级**命令面用——def md5 收集按 entity_defs 全量
- * 逐文件补载,同步版本在该循环里把整仓 def 载入压成一个阻塞段;异步版
- * 让循环在每个文件之间让出宿主事件循环。缓冲区优先语义不变(打开文档
- * 零 IO),磁盘版本文本经 readFileUtf8Recorded(与同步入口同记账口径)。
- * 单文件交互链(hover/schema/loader)继续用同步版本,本变体只服务命令期
- * 语料面,不改变既有同步消费端。
+ * RUST-001: the async snapshot read (the same contract as readSharedFileSnapshot; the disk backfill switched to
+ * fs.promises). For **corpus-level** command faces — def md5 collection backfills every file under entity_defs
+ * in full, and the sync version compresses that loop's whole-repo def loads into one blocking segment; the async
+ * version lets the loop yield the host event loop between files. The buffer-first semantics are unchanged (an open
+ * document stays zero-IO); the disk-version text goes through readFileUtf8Recorded (the same accounting criteria as
+ * the sync entry). Single-file interaction chains (hover/schema/loader) keep the sync version; this variant serves
+ * only the command-time corpus face and never changes the existing sync consumers.
  */
 export async function readSharedFileSnapshotAsync(
   fsPath: string

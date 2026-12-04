@@ -1,20 +1,21 @@
 /**
- * 默认热更请求(用户令 2026-11-06):新工作区零配置时,保存 .py 即向
- * `http://127.0.0.1:8090/hotfix?module_name=<模块名>` 发一条 POST,body 同带
- * `module_name=<模块名>`——query 与 body 各带一份,兼容读 query / 读 body 的
- * 不同服务端实现,同值重复无害。
+ * The default hot-reload request (user order 2026-11-06): with a new workspace at zero config, saving a .py sends one
+ * POST to `http://127.0.0.1:8090/hotfix?module_name=<module>`, the body carrying
+ * `module_name=<module>` too — query and body each carry one copy, compatible with servers that read the query / read
+ * the body; a duplicated same value is harmless.
  *
- * - 端点与参数名取自内置示例(BUILTIN_HTTP_REQUEST_EXAMPLE,测试锁同步),
- *   两处不各写一份,避免默认值漂移;query 的 `?module_name=` 与 body 的
- *   `module_name=` 同源于该示例,双带口径不在此另写;
- * - 模块名优先 resolveModuleDualName 口径(书 §19.1,file-change-meta 同源),
- *   取 requestModule 作线路名(HR-DOD-001:全名 fullModule 只供 UI 展示,
- *   scripts/entities 这类容器不在引擎 sys.path 上,送全名=收下却重载不到);
- *   未配脚本资源根(kbengine.hotReload.tempEdit.scriptRoot)或解析不支持时,
- *   回落 ${module} 的 __init__.py 包边界扫描——与默认示例模板同一占位来源,
- *   不新造占位;
- * - 传输事实决定成败:连接拒绝/超时/非 2xx 一律如实 ok=false 并带原因,
- *   绝不把「发出去了」说成「已生效」。
+ * - the endpoint and parameter names come from the builtin example (BUILTIN_HTTP_REQUEST_EXAMPLE, tests lock the
+ *   sync); neither side writes its own copy, preventing default drift; the query's `?module_name=` and the body's
+ *   `module_name=` share that example's source; the dual-carry criteria is never re-written here;
+ * - the module name prefers resolveModuleDualName's criteria (book section 19.1, file-change-meta same source),
+ *   taking requestModule as the wire name (HR-DOD-001: the full name fullModule is for UI display only;
+ *   containers like scripts/entities are not on the engine's sys.path, so sending the full name = accepted yet
+ *   never reloaded);
+ *   with no script asset root configured (kbengine.hotReload.tempEdit.scriptRoot) or an unsupported resolution,
+ *   it falls back to ${module}'s __init__.py package-boundary scan — the same placeholder source as the default
+ *   example template; no new placeholder invented;
+ * - transport facts decide success: connection refused/timeout/non-2xx all honestly yield ok=false with a reason;
+ *   "it was sent" is never stated as "it took effect".
  */
 
 import {
@@ -39,37 +40,38 @@ export interface DefaultHotfixRequest {
 }
 
 export interface DefaultHotfixDeps {
-  /** 脚本资源根(双名称解析起点);空串 = 未配置,回落包边界扫描 */
+  /** The script asset root (the dual-name resolution's starting point); an empty string = unconfigured, falling back to the package-boundary scan */
   readonly scriptRoot?: string;
-  /** HR-MOD-006 多根候选集(与 scriptRoot 并入同一候选集,保序去重);空=未配 */
+  /** HR-MOD-006's multi-root candidate set (merged with scriptRoot into one candidate set, order kept, deduped); empty = unconfigured */
   readonly scriptRoots?: readonly string[];
-  /** HR-MOD-006 显式优先级(索引小=优先):多根命中>1 时唯一最小秩候选才赢;
-   * 未给=既有不猜拒绝(多根歧义回落包边界扫描)。 */
+  /** HR-MOD-006's explicit priority (a smaller index = higher priority): when multiple roots hit >1, only the unique smallest-rank candidate wins;
+   * omitted = the existing no-guess refusal (multi-root ambiguity falls back to the package-boundary scan). */
   readonly rootPriority?: readonly string[];
-  /** Python 包目录探针(目录含 __init__.py 判定),${module} 回落面用 */
+  /** The Python package directory probe (a directory containing __init__.py), used by the ${module} fallback face */
   readonly isPackageDir?: PackageDirProbe;
   /**
-   * HR-MOD-008 根下单层回退(kbengine.hotReload.allowRootLevelStem):
-   * 显式开 = 根直下 `Foo.py` 解析裸短名 Foo;缺省关 = 默认拒(书 §19.1
-   * 「默认标 unresolved」),回落包边界扫描。默认值与零配置行为不变。
+   * HR-MOD-008's root-level single-layer fallback (kbengine.hotReload.allowRootLevelStem):
+   * explicitly on = a root-direct `Foo.py` resolves the bare short name Foo; omitted off = refuse by default
+   * (book section 19.1's "unresolved by default"), falling back to the package-boundary scan. The default and
+   * zero-config behavior unchanged.
    */
   readonly allowRootLevelStem?: boolean;
 }
 
 /**
- * 单文件的默认热更模块名:双名称优先,回落 ${module} 包边界扫描。
- * HR-DOD-001:双名称面取 requestModule(线路名)——fullModule 是全名口径(UI
- * 展示用),scripts/entities 这类容器不在引擎 sys.path 上,全名送出去引擎收下
- * 却重载不到(与角色目录 base/cell/client/bots 同一类「收下不应用」形态);
- * requestModule 才是引擎能 import 的短名。回落面(未配脚本资源根)保持
- * ${module} 包边界扫描语义,不在此改动。
+ * One file's default hot-reload module name: dual names first, falling back to the ${module} package-boundary scan.
+ * HR-DOD-001: the dual-name face takes requestModule (the wire name) — fullModule is the full-name criteria (for UI
+ * display); containers like scripts/entities are not on the engine's sys.path, so a full name sent out is accepted
+ * by the engine yet never reloaded (the same "accepted, not applied" shape as the role directories
+ * base/cell/client/bots); requestModule is the short name the engine can actually import. The fallback face
+ * (no script asset root configured) keeps the ${module} package-boundary scan semantics, never changed here.
  */
 export function resolveDefaultHotfixModule(filePath: string, deps: DefaultHotfixDeps = {}): string {
   const scriptRoot = deps.scriptRoot ?? '';
-  // HR-MOD-006 多根:与解析核同一候选集构造(scriptRoots 在前、单根便捷形
-  // 态在后)+同一保序去重,同一 selectScriptRoot 裁决(显式优先级唯一最小秩
-  // 才赢);拒绝态(no-root/out-of-root/歧义)回落 ${module} 包边界扫描,
-  // 不在此另写第二套根选择。
+  // HR-MOD-006 multi-root: the same candidate-set construction as the resolution core (scriptRoots first, the single-root
+  // convenience form after) + the same order-kept dedup, and the same selectScriptRoot ruling (only a unique smallest-rank
+  // explicit priority wins); the rejection states (no-root/out-of-root/ambiguous) fall back to the ${module} package-boundary scan,
+  // never writing a second root-selection here.
   const roots = [
     ...(deps.scriptRoots ?? []),
     ...(scriptRoot.length > 0 ? [scriptRoot] : [])
@@ -92,13 +94,14 @@ export function resolveDefaultHotfixModule(filePath: string, deps: DefaultHotfix
 }
 
 /**
- * 单文件的默认热更请求:模板取内置示例,url/method/body 与示例同源,
- * 只把 ${module} 换成本文件解析出的模块名。
- * HR-HTTP-002 第三参=调用方显式给定的模块身份(空串视同未给):给了就照用,
- * 不重新推导——推导与给定两套口径不混,身份以调用方给的为准。
- * HR-EXT-006 第四参=模板条目(缺省=内置示例):模板即 runtime adapter 的
- * 实现,用户自定义条目就是一份可替换实现,不与内置绑死——reload URL 只
- * 活在模板里(TS 侧单一真源),Rust Core 不写死。
+ * One file's default hot-reload request: the template comes from the builtin example, url/method/body sharing the
+ * example's source; only ${module} is replaced with this file's resolved module name.
+ * HR-HTTP-002's third parameter = the module identity explicitly given by the caller (an empty string = not given):
+ * when given, use it as-is, never re-deriving — derivation and given identity are two criteria never mixed;
+ * the caller's given identity rules.
+ * HR-EXT-006's fourth parameter = the template entry (omitted = the builtin example): the template is the
+ * runtime adapter's implementation; a user's custom entry is just a replaceable implementation, never hard-bound to
+ * the builtin — the reload URL lives only in the template (TS-side single truth source); the Rust Core never hard-codes it.
  */
 export function buildDefaultHotfixRequest(
   filePath: string,
@@ -116,9 +119,9 @@ export function buildDefaultHotfixRequest(
       {
         filePath,
         scriptRoot: deps.scriptRoot && deps.scriptRoot.length > 0 ? deps.scriptRoot : undefined,
-        // RUST-441/HR-DOD-002:模板双名占位与 ${module} 同参——${module} 走
-        // resolveDefaultHotfixModule(带 allowRootLevelStem),${fullModule}/
-        // ${reloadModule} 亦须带,否则同一模板内两个名字互不一致
+        // RUST-441/HR-DOD-002: the template's dual-name placeholders share ${module}'s parameter — ${module} goes through
+        // resolveDefaultHotfixModule (with allowRootLevelStem), and ${fullModule}/
+        // ${reloadModule} must carry it too, otherwise the two names inside one template disagree with each other
         allowRootLevelStem: deps.allowRootLevelStem
       },
       deps.isPackageDir
@@ -134,56 +137,56 @@ export interface DefaultHotfixSendDeps extends DefaultHotfixDeps {
   readonly transport?: HttpTransport;
   readonly timeoutMs?: number;
   /**
-   * HR-EXT-006:模板条目=runtime adapter 的一个实现(用户自定义可替换)。
-   * 缺省=内置示例(行为与增量前逐字一致);给了就整条用该模板的
-   * url/method/headers/body,reload URL 不再绑死内置。
+   * HR-EXT-006: a template entry = one implementation of the runtime adapter (user-customizable, replaceable).
+   * Omitted = the builtin example (behavior byte-for-byte identical to before the increment); when given, the whole
+   * entry's url/method/headers/body are used, and the reload URL is no longer hard-bound to the builtin.
    */
   readonly template?: HttpRequestEntry;
-  /** 每条真正发出的请求回调(装配把它落进状态栏日志通道) */
+  /** The per-request callback for each request actually sent (assembly lands it in the status-bar log channel) */
   readonly onRequest?: (request: DefaultHotfixRequest, file: string) => void;
   /**
-   * HR-HTTP-002:逐文件模块身份(与 files 平行;缺省/空=按文件推导)。
-   * 显式给定=模块名以调用方为准,不重推——双名称面(HR-MOD-014)调用方
-   * 已知 fullModule,可直接给定,不必依赖推导路径。
+   * HR-HTTP-002: the per-file module identity (parallel to files; omitted/empty = derived per file).
+   * Explicitly given = the module name follows the caller, never re-derived — the dual-name face (HR-MOD-014) means
+   * the caller already knows fullModule and can give it directly, without depending on the derivation path.
    */
   readonly moduleIdentities?: readonly string[];
-  /** HR-HTTP-002:请求版本(结果回执关联用;线路不携带,只作关联) */
+  /** HR-HTTP-002: the request version (for correlating result receipts; never carried on the wire, correlation only) */
   readonly revision?: string;
   /**
-   * HR-HTTP-002:请求关联 id 种子。单文件=直接作该次执行关联 id;
-   * 多文件=`${seed}#${序号}`(唯一性保留);缺省=各次执行自生成。
+   * HR-HTTP-002: the request correlation id seed. One file = used directly as that execution's correlation id;
+   * many files = `${seed}#${serial}` (uniqueness kept); omitted = each execution generates its own.
    */
   readonly correlationId?: string;
   /**
-   * HR-HTTP-008(RUST-350)取消信号:中止逐文件发送(取消≠远端撤销,
-   * 已发出的请求可能已达远端,远端状态如实未知 uncertain)。缺省无信号=
-   * 不可取消(既有行为不变)。
+   * HR-HTTP-008's (RUST-350) cancel signal: aborts per-file sending (cancel ≠ a remote undo; sent requests may
+   * already have reached the remote, and the remote state is honestly unknown, uncertain). Omitted, no signal =
+   * non-cancellable (existing behavior unchanged).
    */
   readonly signal?: AbortSignal;
 }
 
 export interface DefaultHotfixSendResult {
-  /** 全部请求都拿到 2xx 才为 true;任一失败即 false */
+  /** true only when every request got a 2xx; any failure means false */
   readonly ok: boolean;
-  /** 失败原因(逐文件拼接);ok=true 时为空串 */
+  /** The failure reason (concatenated per file); an empty string when ok=true */
   readonly detail: string;
   readonly requests: DefaultHotfixRequest[];
   /**
-   * HR-HTTP-002:逐文件结构化 outcome(与 requests 平行;分类+关联 id,
-   * 由执行器产物如实透传,不重分类不加工)
+   * HR-HTTP-002: the per-file structured outcome (parallel to requests; classification + correlation id,
+   * passed through as-is from the executor's product, never re-classified or reworked)
    */
   readonly outcomes: HttpRequestOutcome[];
-  /** HR-HTTP-002:请求关联 id 回执(未给种子=无;给了=种子原样) */
+  /** HR-HTTP-002: the request correlation id receipt (no seed = none; given = the seed as-is) */
   readonly correlationId?: string;
-  /** HR-HTTP-002:请求版本回执(结果↔版本关联) */
+  /** HR-HTTP-002: the request version receipt (result<->version correlation) */
   readonly revision?: string;
 }
 
 /**
- * 逐文件发送默认热更请求。传输错误与非 2xx 都算失败并如实带原因——
- * 引擎没起(ECONNREFUSED)时调用方据此报 failed,不假成功。
- * HR-HTTP-002:逐文件结构化 outcome 与请求关联 id/版本一并回传(ok/detail
- * 语义逐字不变,outcome 是附加数据不改成败判定)。
+ * Sends the default hot-reload request per file. Transport errors and non-2xx both count as failure and honestly carry
+ * the reason — when the engine is not up (ECONNREFUSED) the caller reports failed from this, never faking success.
+ * HR-HTTP-002: the per-file structured outcome returns together with the request correlation id/version (ok/detail
+ * semantics byte-for-byte unchanged; outcome is additive data and never changes the success verdict).
  */
 export async function sendDefaultHotfix(
   files: readonly string[],
@@ -195,8 +198,8 @@ export async function sendDefaultHotfix(
   const failures: string[] = [];
   const requests: DefaultHotfixRequest[] = [];
   const outcomes: HttpRequestOutcome[] = [];
-  // 逐文件顺序发送(HR-HTTP-007 默认同目标串行;并发排队归后续有界队列面),
-  // 每文件一个结构化 outcome 如实收集,ok/detail 语义逐字不变。
+  // Per-file sequential sending (HR-HTTP-007's default serial to the same target; concurrent queueing belongs to a later
+  // bounded-queue face); one structured outcome per file collected honestly, ok/detail semantics byte-for-byte unchanged.
   for (const [index, file] of files.entries()) {
     const request = buildDefaultHotfixRequest(file, deps, deps.moduleIdentities?.[index], deps.template);
     requests.push(request);
@@ -216,9 +219,9 @@ export async function sendDefaultHotfix(
       }
     );
     outcomes.push(outcome);
-    // HR-HTTP-008(RUST-350):已取消——取消≠远端撤销,请求可能已达远端
-    // (甚至已应用),远端状态如实未知(uncertain);不冒充失败成因也不冒充
-    // 成功。信号已中止则逐文件发送到此为止(后续文件不会再真正发出)。
+    // HR-HTTP-008 (RUST-350): cancelled — cancel ≠ a remote undo; the request may already have reached the remote
+    // (even applied), and the remote state is honestly unknown (uncertain); never posing as the failure's cause, never
+    // success. Once the signal has aborted, per-file sending stops there (later files are never actually sent).
     if (outcome.kind === 'cancelled') {
       failures.push(`${file}: 已取消——远端状态未知(uncertain),取消≠远端撤销`);
       if (deps.signal?.aborted) {
@@ -245,9 +248,9 @@ export async function sendDefaultHotfix(
 }
 
 /**
- * HR-HTTP-002 关联 id 播种:单文件=种子原样;多文件=种子带序号后缀
- * (保留逐次执行关联 id 的唯一性,HR-HTTP-014「每次执行一个 id」口径)。
- * 未给种子=undefined,执行器逐次自生成(增量前行为)。
+ * HR-HTTP-002's correlation id seeding: one file = the seed as-is; many files = the seed with a serial suffix
+ * (keeping each execution's correlation id unique, HR-HTTP-014's "one id per execution" criteria).
+ * No seed = undefined; the executor generates its own per execution (the pre-increment behavior).
  */
 function perFileCorrelationId(
   seed: string | undefined,

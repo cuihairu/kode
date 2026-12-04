@@ -1,17 +1,17 @@
 /**
- * IDE-GIT-008:把编辑器选区映射到已提交(HEAD)行范围。
- * 用户约束(2026-10-29):默认开启、按需查询——本模块只在用户显式发起映射时
- * 运行(调用面门控),绝不预取/轮询。语义:
- * - 参考系是 HEAD:一次 `git diff HEAD --unified=0 -- <rel>` 的 hunk 算术把
- *   当前工作区行号换算为 HEAD 行号,覆盖插入/删除/修改导致的偏移。
- * - 绝不把当前行号直接当 HEAD 行号:工作区行若落在变更区内(新增/修改),
- *   没有准确的 HEAD 对应行,如实计入 unmapped,由调用面明确提示「未提交/
- *   未保存,无法准确映射,请保存后重试或选择已提交版本」。
- * - 未保存的编辑器内容不在本模块内(读取的是磁盘工作区);dirty 检查与
- *   交互提示属命令层(IDE-GIT-010),本模块经 describeSelectionMap 给出
- *   与验收一致的提示文案。
- * - 单行选区 = startLine == endLine;多行选区支持;跨多个变更区产生多段。
- * 纯函数(执行器经 deps.runGit 注入,默认实现走 IDE-GIT-003 的只读执行器)。
+ * IDE-GIT-008: maps an editor selection to committed (HEAD) line ranges.
+ * User constraint (2026-10-29): on by default, queried on demand — this module runs only when the user
+ * explicitly requests a mapping (gated at the call face), never prefetching/polling. Semantics:
+ * - the frame of reference is HEAD: one `git diff HEAD --unified=0 -- <rel>`'s hunk arithmetic converts
+ *   the current workspace line numbers into HEAD line numbers, covering offsets from insertions/deletions/modifications.
+ * - the current line number is never taken directly as the HEAD line number: if a workspace line falls inside a changed
+ *   region (added/modified), there is no accurate HEAD counterpart, so it honestly counts into unmapped, and the call
+ *   face explicitly prompts "not committed/not saved, cannot map accurately; save and retry or pick the committed version".
+ * - Unsaved editor content is outside this module (what is read is the on-disk workspace); the dirty check and
+ *   interactive prompts belong to the command layer (IDE-GIT-010); this module gives acceptance-matching copy via describeSelectionMap.
+ * - A single-line selection = startLine == endLine; multi-line selections supported; crossing multiple changed
+ *   regions yields multiple segments.
+ * Pure functions (the executor injected via deps.runGit; the default uses IDE-GIT-003's read-only executor).
  */
 
 import { type GitRunOutcome } from './gitRunner';
@@ -20,36 +20,36 @@ import { relativeVersionPath } from '../gitHistoryDiff';
 import { sharedGitQueryGate, type GitQueryRequest } from './gitQueryGate';
 import { l10nText } from '../nlsRuntime';
 
-/** 选区(1 基、含端点;编辑器 0 基位置由调用面换算)。 */
+/** The selection (1-based, endpoints included; the editor's 0-based positions are converted by the call face). */
 export interface SelectionRange {
   startLine: number;
   endLine: number;
 }
 
-/** `git diff --unified=0` 的一个 hunk(计数缺省视为 1)。 */
+/** One hunk of `git diff --unified=0` (a missing count is treated as 1). */
 export interface DiffHunk {
-  /** 旧侧起始行(1 基;新增文件为 0)。 */
+  /** The old side's start line (1-based; 0 for a new file). */
   oldStart: number;
-  /** 旧侧行数(可 0=纯新增)。 */
+  /** The old side's line count (may be 0 = pure addition). */
   oldCount: number;
-  /** 新侧起始行(1 基;纯删除为 0 语义的插入点)。 */
+  /** The new side's start line (1-based; 0 carries the insertion-point semantics of a pure deletion). */
   newStart: number;
-  /** 新侧行数(可 0=纯删除)。 */
+  /** The new side's line count (may be 0 = pure deletion). */
   newCount: number;
 }
 
 /**
- * 已提交(HEAD)映射段:一段连续且逐行对应的工作区行 ↔ HEAD 行。
- * 段与段之间隔着无法映射的变更区,故 HEAD 行可能不连续(如实分段)。
+ * A committed (HEAD) mapped segment: one run of contiguous, line-by-line corresponding workspace lines <-> HEAD lines.
+ * Segments are separated by unmappable changed regions, so HEAD lines may be non-contiguous (segmented honestly).
  */
 export interface CommittedRangeSegment {
-  /** 工作区起始行(1 基,含)。 */
+  /** The workspace start line (1-based, inclusive). */
   firstLine: number;
-  /** 工作区结束行(1 基,含)。 */
+  /** The workspace end line (1-based, inclusive). */
   lastLine: number;
-  /** HEAD 起始行(1 基,含;与工作区行逐行对应)。 */
+  /** The HEAD start line (1-based, inclusive; line-by-line corresponding to the workspace lines). */
   headFirstLine: number;
-  /** HEAD 结束行(1 基,含)。 */
+  /** The HEAD end line (1-based, inclusive). */
   headLastLine: number;
 }
 
@@ -58,7 +58,7 @@ export type SelectionMapResult =
   | {
       kind: 'has-uncommitted';
       segments: CommittedRangeSegment[];
-      /** 选区中无法准确映射到 HEAD 的行数(新增/修改,含未保存结构差异)。 */
+      /** The number of selection lines that cannot be mapped accurately to HEAD (added/modified, including unsaved structural differences). */
       unmappedLines: number;
       selectionLineCount: number;
     }
@@ -68,14 +68,14 @@ export type SelectionMapResult =
   | { kind: 'invalid-selection'; reason: string }
   | { kind: 'git-error'; outcome: GitRunOutcome };
 
-/** 查询依赖注入面(默认实现经 IDE-GIT-011 协调门,再落 IDE-GIT-003 只读执行器)。 */
+/** The query dependency-injection face (the default goes through IDE-GIT-011's coordination gate, then IDE-GIT-003's read-only executor). */
 export interface GitSelectionMapDeps {
   runGit(args: readonly string[], cwd: string, request?: GitQueryRequest): Promise<GitRunOutcome>;
 }
 
 export function defaultGitSelectionMapDeps(): GitSelectionMapDeps {
   return {
-    // -U0 差分含整行内容,大文件大改动输出大;8MiB 留余量,仍有界;token/刷新随 request。
+    // The -U0 diff includes whole-line content, so a big file with a big change produces big output; 8MiB leaves headroom and stays bounded; token/refresh follow the request.
     runGit: (args, cwd, request) =>
       sharedGitQueryGate.run(
         args,
@@ -85,7 +85,7 @@ export function defaultGitSelectionMapDeps(): GitSelectionMapDeps {
   };
 }
 
-/** 解析 `git diff --unified=0` 输出的 hunk 头(忽略非 hunk 行)。 */
+/** Parses `git diff --unified=0` output's hunk headers (non-hunk lines ignored). */
 export function parseDiffHunks(stdout: string): DiffHunk[] {
   const hunks: DiffHunk[] = [];
   const re = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -103,21 +103,22 @@ export function parseDiffHunks(stdout: string): DiffHunk[] {
 }
 
 /**
- * 纯映射:把选区行经 hunk 算术换算为 HEAD 行段。
- * 清洁区(hunk 之外)逐行 1:1 对应 HEAD;变更区的新侧行没有准确 HEAD 对应行,
- * 计入 unmappedLines。hunk 按变更点升序处理(git 保证有序不重叠,仍防御排序)。
+ * The pure mapping: converts selection lines into HEAD line segments via hunk arithmetic.
+ * Clean regions (outside hunks) correspond 1:1 line by line with HEAD; the new side's lines inside changed regions
+ * have no accurate HEAD counterpart and count into unmappedLines. Hunks are processed in ascending change-point
+ * order (git guarantees sorted and non-overlapping; still defensively sorted).
  *
- * 关键约定(实测验证,`--unified=0`):hunk 的变更点位置以「该侧行之前有多少行」
- * 计,而非直接以计数>0 的首行计——`@@ -a,b +c,0 @@`(纯删除)的 c 是变更点之前的
- * 新侧行数(删除位于新侧行 c 与 c+1 之间),`@@ -a,0 +c,d @@`(纯插入)的 a 是变更
- * 点之前的旧侧行数。故用 oldBefore/newBefore(变更点之前行数)统一驱动,而不用
- * newStart 直推。
+ * The key convention (verified by measurement, `--unified=0`): a hunk's change-point position counts "how many
+ * lines precede it on that side", not the first line of a count>0 — in `@@ -a,b +c,0 @@` (pure deletion), c is
+ * the new side's line count before the change point (the deletion sits between new-side lines c and c+1); in
+ * `@@ -a,0 +c,d @@` (pure insertion), a is the old side's line count before the change point. So oldBefore/newBefore
+ * (the pre-change-point line counts) drive everything uniformly, never newStart directly.
  */
 export function mapRangeViaHunks(
   hunks: readonly DiffHunk[],
   range: SelectionRange
 ): { segments: CommittedRangeSegment[]; unmappedLines: number } {
-  // 归一化:变更点之前的行数(count>0 时首行前一格,count=0 时即行数)。
+  // Normalization: the line count before the change point (one before the first line when count>0, exactly the count when count=0).
   const normalized = hunks.map((h) => ({
     oldBefore: h.oldCount > 0 ? h.oldStart - 1 : h.oldStart,
     oldCount: h.oldCount,
@@ -127,11 +128,11 @@ export function mapRangeViaHunks(
   const sorted = [...normalized].sort((a, b) => a.newBefore - b.newBefore);
   const segments: CommittedRangeSegment[] = [];
   let unmappedLines = 0;
-  // cur = 下一个待分配的工作区行;head = cur 在清洁区对应的 HEAD 行。
+  // cur = the next workspace line to assign; head = cur's HEAD counterpart in clean regions.
   let cur = 1;
   let head = 1;
   for (const h of sorted) {
-    // 清洁区:[cur, h.newBefore](工作区行与 HEAD 行 1:1)
+    // clean region: [cur, h.newBefore] (workspace lines and HEAD lines 1:1)
     if (h.newBefore >= cur) {
       const cleanLen = h.newBefore - cur + 1;
       const s = Math.max(cur, range.startLine);
@@ -147,17 +148,17 @@ export function mapRangeViaHunks(
       head += cleanLen;
       cur = h.newBefore + 1;
     }
-    // 变更区:新侧行 [newBefore+1, newBefore+newCount] 无 HEAD 对应(新增/修改)
+    // changed region: the new side's lines [newBefore+1, newBefore+newCount] have no HEAD counterpart (added/modified)
     if (h.newCount > 0) {
       const s = Math.max(h.newBefore + 1, range.startLine);
       const e = Math.min(h.newBefore + h.newCount, range.endLine);
       if (s <= e) unmappedLines += e - s + 1;
     }
-    // 变更区旧侧行数在 HEAD 侧被消耗(工作区侧不存在)
+    // the changed region's old-side line count is consumed on the HEAD side (absent on the workspace side)
     cur = h.newBefore + h.newCount + 1;
     head += h.oldCount;
   }
-  // 尾清洁区:[cur, ∞)
+  // trailing clean region: [cur, ∞)
   const s = Math.max(cur, range.startLine);
   if (s <= range.endLine) {
     segments.push({
@@ -170,7 +171,7 @@ export function mapRangeViaHunks(
   return { segments, unmappedLines };
 }
 
-/** 校验选区:1 基、整数、起点≤终点。 */
+/** Validates the selection: 1-based, integers, start <= end. */
 function validateSelection(range: SelectionRange): string | null {
   const { startLine, endLine } = range;
   if (!Number.isInteger(startLine) || !Number.isInteger(endLine)) {
@@ -182,9 +183,9 @@ function validateSelection(range: SelectionRange): string | null {
 }
 
 /**
- * 把选区映射到已提交(HEAD)行范围。
- * 顺序:ls-files 探测未跟踪(未跟踪没有已提交版本)→ diff HEAD -U0 → hunk
- * 算术。错误路径(无提交)经一次 rev-parse 探测区分 no-commits 与 git-error。
+ * Maps the selection onto committed (HEAD) line ranges.
+ * Order: ls-files probes untracked (untracked files have no committed version) -> diff HEAD -U0 -> hunk
+ * arithmetic. The error path (no commits) distinguishes no-commits from git-error via one rev-parse probe.
  */
 export async function mapSelectionToHeadRange(
   filePath: string,
@@ -200,8 +201,8 @@ export async function mapSelectionToHeadRange(
   const invalid = validateSelection(range);
   if (invalid) return { kind: 'invalid-selection', reason: invalid };
 
-  // 未跟踪:index/HEAD 都没有该文件,无已提交版本可映射。
-  // ls-files 自身失败(启动/超时)是 Git 错误,不冒充「未跟踪」。
+  // untracked: neither the index nor HEAD has the file; there is no committed version to map.
+  // ls-files itself failing (startup/timeout) is a Git error, never posing as "untracked".
   const tracked = await deps.runGit(['ls-files', '--', rel], repoRoot, request);
   if (tracked.kind !== 'ok') return { kind: 'git-error', outcome: tracked };
   if (tracked.stdout.trim() === '') return { kind: 'untracked' };
@@ -212,7 +213,7 @@ export async function mapSelectionToHeadRange(
     diff.exitCode === 128 &&
     /unknown revision|bad revision|not a valid|does not have any commits/.test(diff.stderr)
   ) {
-    // 无提交(HEAD 未生):一次 rev-parse 探测区分 no-commits 与其它 git 错误。
+    // no commits (HEAD unborn): one rev-parse probe distinguishes no-commits from other git errors.
     const head = await deps.runGit(['rev-parse', '--verify', 'HEAD'], repoRoot, request);
     if (head.kind !== 'ok') return { kind: 'no-commits' };
     return { kind: 'git-error', outcome: diff };
@@ -221,7 +222,7 @@ export async function mapSelectionToHeadRange(
 
   const hunks = parseDiffHunks(diff.stdout);
   if (hunks.length === 0 && diff.stdout.includes('Binary files')) {
-    // 二进制变更无法按行映射(没有 hunk 却报了二进制差异)。
+    // A binary change cannot map by line (no hunks yet a binary difference was reported).
     return { kind: 'binary' };
   }
   const { segments, unmappedLines } = mapRangeViaHunks(hunks, range);
@@ -232,7 +233,7 @@ export async function mapSelectionToHeadRange(
   return { kind: 'mapped', segments, selectionLineCount };
 }
 
-/** 与验收一致的映射结果文案(含「未提交/未保存,不直接当 HEAD 行号」提示)。 */
+/** The mapping-result copy matching acceptance (including the "not committed/not saved, never taken directly as HEAD line numbers" prompt). */
 export function describeSelectionMap(result: SelectionMapResult): string {
   switch (result.kind) {
     case 'mapped': {
@@ -268,7 +269,7 @@ export function describeSelectionMap(result: SelectionMapResult): string {
   }
 }
 
-/** 供调用面换算编辑器 0 基行号 → 1 基选区行。 */
+/** For the call face to convert the editor's 0-based lines -> 1-based selection lines. */
 export function editorSelectionToRange(
   startLine: number,
   endLine: number

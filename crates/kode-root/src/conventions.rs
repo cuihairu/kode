@@ -1,25 +1,25 @@
-//! ROOT-008 引擎配置规则移植(证据化):全部常量与谓词对齐
-//! `src/workspaceDiscovery.ts` 现有实现,每条带 TS file:line 注记。
-//! 对拍门禁(ROOT-010)保证这些规则与 TS 同输入同输出。
+//! ROOT-008 engine config rule porting (evidenced): every constant and predicate aligns with
+//! `src/workspaceDiscovery.ts`'s existing implementation; each carries a TS file:line note.
+//! The parity gate (ROOT-010) guarantees these rules match TS on the same input and output.
 
 use std::path::{Path, PathBuf};
 
-/// 约定路径常量,逐字移植自 `src/workspaceDiscovery.ts:16-47`
-/// (`DISCOVERY_CONVENTIONS`)。修改任一条都必须:① TS 侧同改;② 重新生成
-/// golden;③ docs/kode2/pr-006.md 证据表同步。
+/// The convention path constants, ported verbatim from `src/workspaceDiscovery.ts:16-47`
+/// (`DISCOVERY_CONVENTIONS`). Changing any one requires: (1) the same change on the TS side; (2) regenerating
+/// the golden; (3) syncing docs/kode2/pr-006.md's evidence table.
 #[derive(Debug, Clone)]
 pub struct DiscoveryConventions {
     pub entity_defs: &'static [&'static str],
     pub entities_xml: &'static [&'static str],
     pub types_xml: &'static [&'static str],
-    /// 引擎源码根锚点:本仓 fork 为 kbe/src/lib,原版为 kbe/src/common
+    /// The engine source root anchor: this repo's fork uses kbe/src/lib, the original uses kbe/src/common
     /// (TS `src/workspaceDiscovery.ts:39-43`)。
     pub kbe_source_anchors: &'static [&'static str],
-    /// 资产根约定候选(TS `src/workspaceDiscovery.ts:46`,'' 即工作区根本身)。
+    /// The asset-root convention candidates (TS `src/workspaceDiscovery.ts:46`; '' means the workspace root itself).
     pub config_roots: &'static [&'static str],
 }
 
-/// 与 TS `DISCOVERY_CONVENTIONS` 同源(证据:`src/workspaceDiscovery.ts:16-47`)。
+/// Shares its source with TS `DISCOVERY_CONVENTIONS` (evidence: `src/workspaceDiscovery.ts:16-47`).
 pub const CONVENTIONS: DiscoveryConventions = DiscoveryConventions {
     entity_defs: &[
         "entity_defs",
@@ -50,25 +50,25 @@ pub const CONVENTIONS: DiscoveryConventions = DiscoveryConventions {
     config_roots: &["", "assets", "server_assets"],
 };
 
-/// 有界深扫描上限,移植自 TS `src/workspaceDiscovery.ts:103-104`。
+/// The bounded deep-scan cap, ported from TS `src/workspaceDiscovery.ts:103-104`.
 pub const DEFAULT_SCAN_DEPTH: usize = 7;
 pub const DEFAULT_SCAN_MAX_VISITED: usize = 20_000;
 
-/// 敏感目录名单(ROOT-009),逐字对齐 TS `SKIP_DIRECTORY_NAMES`
+/// The sensitive directory list (ROOT-009), verbatim-aligned with TS `SKIP_DIRECTORY_NAMES`
 /// (`src/workspaceDiscovery.ts:100`):node_modules/.git/.vscode/out/dist,
-/// 另有点前缀目录剪枝(TS `src/workspaceDiscovery.ts:168`)。
-/// 注意:这是发现层的名单,比 kode-vfs::walk 的 DEFAULT_EXCLUDED_DIRS
-/// (VFS-007 文件分类扫描名单)窄——两层各有证据口径,不互相覆盖;
-/// 对拍(ROOT-010)要求与本名单逐字一致。
+/// plus dot-prefixed directory pruning (TS `src/workspaceDiscovery.ts:168`).
+/// Note: this is the discovery layer's list, narrower than kode-vfs::walk's DEFAULT_EXCLUDED_DIRS
+/// (VFS-007's file-classification scan list) — the two layers each carry their own evidence criteria and never overwrite each other;
+/// parity (ROOT-010) requires verbatim agreement with this list.
 pub const SKIP_DIRECTORY_NAMES: &[&str] = &["node_modules", ".git", ".vscode", "out", "dist"];
 
 pub fn is_skipped_directory_name(name: &str) -> bool {
     SKIP_DIRECTORY_NAMES.contains(&name) || name.starts_with('.')
 }
 
-/// 资产根验收谓词(ROOT-008/ROOT-015):引擎以该目录为 cwd 启动并读
-/// `<根>/res/server/kbengine.xml`;移植自 TS `hasEngineConfigProbe`
-/// (`src/workspaceDiscovery.ts:58-66`,探针口径同 `serverManager`)。
+/// The asset-root acceptance predicate (ROOT-008/ROOT-015): the engine starts with that directory as cwd and reads
+/// `<root>/res/server/kbengine.xml`; ported from TS `hasEngineConfigProbe`
+/// (`src/workspaceDiscovery.ts:58-66`; the probe's criteria match `serverManager`).
 pub fn has_engine_config_probe(config_root: &Path) -> bool {
     config_root
         .join("res")
@@ -77,9 +77,9 @@ pub fn has_engine_config_probe(config_root: &Path) -> bool {
         .is_file()
 }
 
-/// 资产根约定候选:静态名单 + 一级 `*_assets` 目录(动态段),移植自 TS
-/// `conventionalConfigRoots`(`src/workspaceDiscovery.ts:76-98`;动态段
-/// 只读一级,readdir 失败回落静态名单)。返回绝对路径,顺序=优先顺序。
+/// The asset-root convention candidates: the static list + first-level `*_assets` directories (the dynamic segment), ported from TS
+/// `conventionalConfigRoots` (`src/workspaceDiscovery.ts:76-98`; the dynamic
+/// segment reads one level only; a readdir failure falls back to the static list). Returns absolute paths; order = priority order.
 pub fn conventional_config_roots(workspace_root: &Path) -> Vec<PathBuf> {
     let statics: Vec<PathBuf> = CONVENTIONS
         .config_roots
@@ -107,14 +107,14 @@ pub fn conventional_config_roots(workspace_root: &Path) -> Vec<PathBuf> {
     merged
 }
 
-/// 候选链取第一个存在项(TS `firstExisting`,`src/workspaceDiscovery.ts:289-296`)。
+/// The candidate chain takes the first existing entry (TS `firstExisting`, `src/workspaceDiscovery.ts:289-296`).
 pub fn first_existing(candidates: &[PathBuf]) -> Option<PathBuf> {
     candidates.iter().find(|c| c.exists()).cloned()
 }
 
-/// 只认唯一命中,多候选宁缺勿猜(ROOT-001;TS `firstSingle`,
-/// `src/workspaceDiscovery.ts:303-305` 及注释:多候选交激活期询问记忆,
-/// 同步读路径绝不静默改写 def 根)。
+/// Only a unique hit counts; with multiple candidates, prefer absence over guessing (ROOT-001; TS `firstSingle`,
+/// `src/workspaceDiscovery.ts:303-305` and its comment: multiple candidates go to the activation-time ask memory;
+/// the sync read path never silently rewrites the def root).
 pub fn first_single(candidates: &[PathBuf]) -> Option<PathBuf> {
     if candidates.len() == 1 {
         Some(candidates[0].clone())
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn config_roots_fall_back_to_statics_when_read_dir_fails() {
-        // 根不存在/不可读:readdir 失败回落静态名单,不 panic、不编造。
+        // Root absent/unreadable: a readdir failure falls back to the static list — no panic, no fabrication.
         let missing = Path::new("/nonexistent-kode-root-probe");
         let roots = conventional_config_roots(missing);
         assert_eq!(
@@ -186,8 +186,8 @@ mod tests {
         std::fs::create_dir_all(dir.join("server_assets")).unwrap();
         std::fs::create_dir_all(dir.join("plain")).unwrap();
         let roots = conventional_config_roots(&dir);
-        // 静态名单在前(优先顺序),动态 *_assets 追加;与静态重名的
-        // server_assets 不重复收录;非 *_assets 目录不进。
+        // The static list first (priority order), dynamic *_assets appended; a *_assets sharing a name with a static entry is
+        // not double-collected; non-*_assets directories stay out.
         assert_eq!(
             roots,
             vec![
@@ -204,13 +204,13 @@ mod tests {
     fn first_existing_and_first_single_follow_docs() {
         let real = std::env::temp_dir();
         let fake = PathBuf::from("/nonexistent-kode-root-probe/x.def");
-        // first_existing:跳过不存在项,取第一个真实存在的。
+        // first_existing: skip absent entries, take the first that really exists.
         assert_eq!(
             first_existing(&[fake.clone(), real.clone()]),
             Some(real.clone())
         );
         assert_eq!(first_existing(std::slice::from_ref(&fake)), None);
-        // first_single:唯一候选才返回;0/多候选宁缺勿猜。
+        // first_single: return only with a unique candidate; 0/multiple candidates prefer absence over guessing.
         assert_eq!(
             first_single(std::slice::from_ref(&real)),
             Some(real.clone())

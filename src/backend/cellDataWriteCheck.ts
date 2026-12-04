@@ -47,14 +47,14 @@ import {
 } from './cellDataReadType';
 import type { CellDataKeyEntry, CellDataRelatedLocation } from './cellDataCompletion';
 import { findLineCommentIndex } from './globalDataIndexCore';
-// 引擎标量族真源(2026-11-14 SER-10 抽出 src/backend/scalarFamilies.ts 供
-// 序列化 schema 车道共表零 vscode 依赖;CELL-08 行为零变化)
+// The engine scalar family's truth source (pulled out 2026-11-14 as src/backend/scalarFamilies.ts by SER-10, for the
+// serialization schema lane's shared table, zero vscode; CELL-08 zero behavior change)
 import { SCALAR_FAMILIES, type ScalarFamily } from './scalarFamilies';
 
 export const CELL_DATA_WRITE_TYPE_DIAGNOSTIC_CODE = 'kbengine.cellDataWriteType';
 export const CELL_DATA_WRITE_DIAGNOSTICS_ENABLED_DEFAULT = true;
 
-/** 消息模板单一来源(结构面)。 */
+/** The message template's single source (the structure face). */
 export function renderCellDataWriteStructureMessage(
   key: string,
   expected: string,
@@ -67,7 +67,7 @@ export function renderCellDataWriteStructureMessage(
   );
 }
 
-/** 消息模板单一来源(范围面)。 */
+/** The message template's single source (the range face). */
 export function renderCellDataWriteRangeMessage(
   key: string,
   value: string,
@@ -80,28 +80,27 @@ export function renderCellDataWriteRangeMessage(
   );
 }
 
-/** 一处已知字段写入型错配。 */
+/** One known-field write-type mismatch. */
 export interface CellDataWriteFinding {
   line: number;
-  /** RHS 字面量起点(0 基字符列)。 */
+  /** The RHS literal's start column (0-based character column). */
   character: number;
   length: number;
   key: string;
   typeLabel: string;
-  /** 实际值类(str/int/None/…)。 */
+  /** The actual value class (str/int/None/…). */
   actual: string;
-  /** 错配面:structure=结构不符;range=整数值越引擎标量范围。 */
+  /** The mismatch face: structure = a structural mismatch; range = an integer outside the engine's scalar range. */
   reason: 'structure' | 'range';
-  /** 键声明文件名(`{from}.def` / 内建证据路径;KSEM-CELL-14 关联跳转用)。 */
+  /** The key's declaring file name (`{from}.def` / the builtin evidence path; used by KSEM-CELL-14's related jump). */
   declaredFile: string | null;
-  /** 键声明行(Rust sourceLine,1 基人读行号;内建/缺 → null)。 */
+  /** The key's declaring line (the Rust sourceLine, a 1-based human line number; builtin/absent -> null). */
   declaredLine: number | null;
   message: string;
 }
 
-/** 诊断项(纯数据;extension 侧转 vscode.Diagnostic,测试免 vscode 依赖)。
- * related=声明锚点(KSEM-CELL-14 关联跳转;装配面经 resolveCellDataDeclAnchor
- * 解析后传入)。 */
+/** A diagnostic item (pure data; the extension side converts to vscode.Diagnostic, tests need no vscode).
+ * related = the declaration anchor (KSEM-CELL-14's related jump; the assembly face passes it in after resolveCellDataDeclAnchor resolves). */
 export interface CellDataWriteDiagnosticItem {
   range: {
     start: { line: number; character: number };
@@ -114,7 +113,7 @@ export interface CellDataWriteDiagnosticItem {
   related?: CellDataRelatedLocation;
 }
 
-/** 字面量值类(RHS 整段恰为一个字面量时才有类;否则 unknown 不猜)。 */
+/** The literal value class (present only when the RHS is exactly one literal; otherwise unknown, no guessing). */
 type ValueLiteral =
   | { class: 'none' }
   | { class: 'bool' }
@@ -334,12 +333,12 @@ function actualLabel(literal: ValueLiteral): string {
   }
 }
 
-/** 单条写入的错配裁定(无错配 → null)。 */
+/** One write's mismatch verdict (no mismatch -> null). */
 function checkWriteAgainstFamily(
   literal: ValueLiteral,
   family: ScalarFamily
 ): { reason: 'structure' | 'range'; actual: string; valueText?: string } | null {
-  // 整段推不出(名字/调用/跨行/尾随表达式)= 未知 = 不猜,绝不据此报错配
+  // The whole segment unresolvable (a name/call/cross-line/trailing expression) = unknown = no guessing; never report a mismatch from it
   if (literal.class === 'unknown') {
     return null;
   }
@@ -383,8 +382,8 @@ function checkWriteAgainstFamily(
           actual: `${literal.sequenceClass} of ${literal.arity}`
         };
       }
-      // 元数相符:元素全数值字面量不报;元素含其他字面量(字符串/None/字典)
-      // 报;元素含未知表达式不猜(elements=null)
+      // arity matches: all-numeric-literal elements do not report; elements containing other literals (strings/None/dicts)
+      // report; elements containing unknown expressions are never guessed (elements=null)
       if (literal.elements) {
         const nonNumber = literal.elements.find(
           element => element.class !== 'int' && element.class !== 'bool' && element.class !== 'float'
@@ -398,7 +397,7 @@ function checkWriteAgainstFamily(
   }
 }
 
-/** 声明来源段(def 字段 `Avatar.def:5`;内建/无行号只给文件段)。 */
+/** The declaration source segment (`Avatar.def:5` for a def field; builtin/no line number gives only the file segment). */
 function sourceSegment(entry: CellDataKeyEntry): string {
   if (entry.sourceLine != null && entry.sourceFile) {
     return `${entry.sourceFile}:${entry.sourceLine}`;
@@ -407,9 +406,9 @@ function sourceSegment(entry: CellDataKeyEntry): string {
 }
 
 /**
- * 已知字段写入型校验(纯函数)。text 全文;entries 为 CELL-04 键宇宙。
- * 写点扫描/别名核定/常量键全部复用 CELL-06/07 同一面;无有效写点或键全部
- * 未知/类型不在标量表 → 空集。
+ * The known-field write-type validation (a pure function). text is the full text; entries is CELL-04's key universe.
+ * Write-point scanning/alias pinning/constant keys all reuse CELL-06/07's same face; no valid write points, all keys
+ * unknown, or a type outside the scalar table -> an empty set.
  */
 export function analyzeCellDataFieldWrites(
   text: string,
@@ -431,15 +430,15 @@ export function analyzeCellDataFieldWrites(
       continue;
     }
     if (op.receiver !== 'self.cellData' && !cellDataAliasState(text, op.receiver, op.line).valid) {
-      continue; // 重绑定后的别名写的是别的字典,不是 cellData 字段
+      continue; // the rebound alias writes a different dict, not the cellData field
     }
     const entry = entryByLiteral.get(op.key);
     if (!entry || !entry.typeLabel) {
-      continue; // 未知键(CELL-09/10 面)或无类型:不查
+      continue; // unknown keys (the CELL-09/10 faces) or untyped: not checked
     }
     const family = SCALAR_FAMILIES.get(entry.typeLabel);
     if (!family) {
-      continue; // PYTHON 族/ARRAY/FIXED_DICT/自定义别名:结构未知,不猜
+      continue; // the PYTHON family/ARRAY/FIXED_DICT/custom aliases: structure unknown, no guessing
     }
     const rhs = writeRhsLiteral(lines[op.line] ?? '', op);
     if (!rhs) {
@@ -471,8 +470,8 @@ export function analyzeCellDataFieldWrites(
 }
 
 /**
- * 写点 RHS 字面量段(剥行尾注释后 `=` 之后的首段;`=` 位由 op.exprEnd 锚定,
- * 与 classifyKind 同口径)。无 `=`/空段 → null。
+ * The write point's RHS literal segment (the first segment after `=` with the trailing comment stripped; the `=`
+ * position is anchored by op.exprEnd, the same criteria as classifyKind). No `=`/an empty segment -> null.
  */
 function writeRhsLiteral(
   lineText: string,
@@ -495,7 +494,7 @@ function writeRhsLiteral(
   return { text, start, length: stripped.slice(start).trimEnd().length };
 }
 
-/** finding → 诊断项(纯数据;extension 侧转 vscode.Diagnostic)。 */
+/** finding -> a diagnostic item (pure data; the extension side converts to vscode.Diagnostic). */
 export function cellDataWriteFindingToItem(
   finding: CellDataWriteFinding,
   related?: CellDataRelatedLocation
@@ -513,20 +512,20 @@ export function cellDataWriteFindingToItem(
   };
 }
 
-// ---- KSEM-STRUCT-04 复用面(同一引擎标量真源,不复制表) ----
+// ---- the KSEM-STRUCT-04 reuse face (the same engine scalar truth source; the table is never copied) ----
 
-/** 字面量值类(STRUCT-04 FD 构造校验按值段分类复用)。 */
+/** The literal value class (STRUCT-04's FD construction validation reuses this to classify by value segment). */
 export type CellDataValueLiteral = ValueLiteral;
 
-/** 引擎标量期望文案;非标量类型(PYTHON 族/ARRAY/FIXED_DICT/自定义别名)→ null。 */
+/** The engine scalar expectation copy; a non-scalar type (the PYTHON family/ARRAY/FIXED_DICT/custom aliases) -> null. */
 export function cellDataScalarFamilyLabel(typeLabel: string): string | null {
   return SCALAR_FAMILIES.get(typeLabel)?.label ?? null;
 }
 
 /**
- * 结构面裁定(STRUCT-04 FD 构造字段值复用):非标量类型或整段推不出 →
- * null(不裁定);范围面越界 → ok(STRUCT-05 车道,本面不报);结构错配 →
- * ok:false + actual 文案。
+ * The structure-face verdict (STRUCT-04's FD construction field values reuse this): a non-scalar type or an
+ * unresolvable segment -> null (no verdict); the range face out of bounds -> ok (STRUCT-05's lane; this face does not
+ * report); a structural mismatch -> ok:false + the actual copy.
  */
 export function judgeCellDataValueStructure(
   literal: CellDataValueLiteral,
@@ -541,26 +540,26 @@ export function judgeCellDataValueStructure(
     return { ok: true };
   }
   if (verdict.reason === 'range') {
-    return { ok: true }; // 范围面归 STRUCT-05,构造面不重复报
+    return { ok: true }; // the range face belongs to STRUCT-05; the construction face never double-reports
   }
   return { ok: false, actual: verdict.actual };
 }
 
-// ---- KSEM-STRUCT-05 复用面(同一引擎标量真源,不复制表) ----
+// ---- the KSEM-STRUCT-05 reuse face (the same engine scalar truth source; the table is never copied) ----
 
-/** STRUCT-05 标量赋值裁定结果:范围面在此不豁免。 */
+/** STRUCT-05's scalar assignment verdict result: the range face is not exempted here. */
 export interface CellDataValueVerdict {
   reason: 'structure' | 'range';
-  /** 实际值类文案。 */
+  /** The actual value class copy. */
   actual: string;
-  /** range 面:涉事整数字面量文本。 */
+  /** The range face: the implicated integer literal's text. */
   valueText?: string;
 }
 
 /**
- * 全量裁定(STRUCT-05 def 属性/FD 字段/数组元素标量赋值复用):非标量类型或
- * 整段推不出 → null(不裁定);结构或范围错配 → 错配面。与
- * judgeCellDataValueStructure 同一 SCALAR_FAMILIES,仅范围面不豁免。
+ * The full verdict (STRUCT-05's def property/FD field/array element scalar assignments reuse this): a non-scalar type
+ * or an unresolvable segment -> null (no verdict); a structural or range mismatch -> the mismatch face. Shares
+ * SCALAR_FAMILIES with judgeCellDataValueStructure; only the range face is not exempted.
  */
 export function judgeCellDataValueWithRange(
   literal: CellDataValueLiteral,

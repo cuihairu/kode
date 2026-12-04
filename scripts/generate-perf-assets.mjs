@@ -1,24 +1,24 @@
 #!/usr/bin/env node
-// PR1 性能基线测试资产集生成器(docs/review/2026-10-22 §2.3)。
+// The PR1 perf-baseline test asset generator (docs/review/2026-10-22 section 2.3).
 //
-// 用法:
+// Usage:
 //   node scripts/generate-perf-assets.mjs [--out DIR] [--large-files N] [--preset S|M|L|XL] [--keep]
 //
-// 场景(与评审基线矩阵一一对应):
-//   small        小型项目:行为正确性口径
-//   large        数万级源文件模拟(.py,默认 30000,--large-files/--preset 可调)
-//   multi-root   三个互相独立的资产根,含同名实体(Avatar)与同名 Python 类(Inventory)
-//   big-py       单个超大 Python 文件(局部变量推导/Definition 压力)
-//   def-heavy    大量 .def + entities.xml/types.xml/alias.xml
-//   noise        含 .git/build/third_party 噪声目录(排除式扫描口径)
+// Scenarios (one-to-one with the review baseline matrix):
+//   small        a small project: the behavior-correctness criteria
+//   large        a tens-of-thousands source-file simulation (.py, default 30000, tunable via --large-files/--preset)
+//   multi-root   three mutually independent asset roots holding a same-named entity (Avatar) and a same-named Python class (Inventory)
+//   big-py       one huge Python file (local-variable inference/Definition pressure)
+//   def-heavy    many .def files + entities.xml/types.xml/alias.xml
+//   noise        .git/build/third_party noise directories included (the exclusion-scan criteria)
 //
-// RUST-019 分档(preset 只改 large 场景的生成文件数):
-//   S=200  M=2000  L=10000  XL=50000(XRoot=multi-root 场景,与档无关)
-//   缺省 30000 是 L 的覆盖超集(v02Baseline bench 同参数)。
+// RUST-019 tiers (a preset only changes the generated file count of the large scenario):
+//   S=200  M=2000  L=10000  XL=50000 (XRoot = the multi-root scenario, tier-independent)
+//   the default 30000 is a covering superset of L (the v02Baseline bench uses the same parameters).
 //
-// 输出为确定性内容(无随机),同参数重复生成结果一致;默认打印每个场景
-// 的文件计数+体积+符号数(.py class/def 与 .def 方法)摘要。
-// 目录已存在时先删除重建,保证可重复。
+// Output content is deterministic (no randomness) — repeated runs with the same parameters match; by default it prints a per-scenario
+// summary of file counts + sizes + symbol counts (.py class/def and .def methods).
+// An existing directory is deleted and rebuilt first, keeping runs repeatable.
 
 import { cpus } from 'node:os';
 import fs from 'node:fs';
@@ -56,7 +56,7 @@ function rmdirForceSafe(dir) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
-/** KBEngine 资产树骨架:scripts/{entity_defs,base,cell} + entities/types/alias.xml */
+/** The KBEngine asset tree skeleton: scripts/{entity_defs,base,cell} + entities/types/alias.xml */
 function scaffoldAssetRoot(root, { entity = 'Avatar' } = {}) {
   const scripts = path.join(root, 'scripts');
   writeFileSyncp(path.join(scripts, 'entities.xml'),
@@ -104,7 +104,7 @@ const scenarios = {
     writeFileSyncp(path.join(root, 'scripts/entity_defs/Avatar.def'), defContent('Avatar', 4));
     writeFileSyncp(path.join(root, 'scripts/base/Avatar.py'),
       'class Avatar:\n    def onEnterWorld(self):\n        return 0\n');
-    // 数万级模拟:每模块 1 类 2 方法的小文件,目录分层避免单目录过深列表
+    // Tens-of-thousands simulation: small files with 1 class and 2 methods per module; directory tiering keeps any single directory's listing shallow
     for (let i = 0; i < largeFileCount; i += 1) {
       const shard = `m${Math.floor(i / 500)}`;
       writeFileSyncp(
@@ -115,7 +115,7 @@ const scenarios = {
   },
 
   'multi-root'(root) {
-    // 三个独立资产根:同名实体 Avatar、同名类 Inventory,各根内容可区分
+    // Three independent asset roots: the same-named entity Avatar and the same-named class Inventory, with per-root content distinguishable
     for (const name of ['root_a', 'root_b', 'root_c']) {
       const sub = path.join(root, name);
       scaffoldAssetRoot(sub);
@@ -131,7 +131,7 @@ const scenarios = {
   'big-py'(root) {
     scaffoldAssetRoot(root);
     writeFileSyncp(path.join(root, 'scripts/entity_defs/BigEntity.def'), defContent('BigEntity', 8));
-    // 超大单文件:8000 个赋值 + 8000 个方法(局部变量上行推导最坏路径)
+    // One huge single file: 8000 assignments + 8000 methods (the worst path for upward local-variable inference)
     const lines = ['class BigEntity:'];
     for (let i = 0; i < 8000; i += 1) {
       lines.push(`    def handler_${i}(self, arg):`);
@@ -143,7 +143,7 @@ const scenarios = {
 
   'def-heavy'(root) {
     scaffoldAssetRoot(root);
-    // 1200 个 .def + 40 组 entities/types/alias 变体目录
+    // 1200 .def files + 40 variant directory sets of entities/types/alias
     for (let i = 0; i < 1200; i += 1) {
       writeFileSyncp(
         path.join(root, 'scripts/entity_defs', `Unit${i}.def`),
@@ -165,7 +165,7 @@ const scenarios = {
     writeFileSyncp(path.join(root, 'scripts/entity_defs/Avatar.def'), defContent('Avatar', 2));
     writeFileSyncp(path.join(root, 'scripts/base/Avatar.py'),
       'class Avatar:\n    def hello(self):\n        return 0\n');
-    // 排除式扫描口径:这些目录必须被 PY_SCAN_EXCLUDE 排除,不进索引
+    // The exclusion-scan criteria: these directories must be excluded by PY_SCAN_EXCLUDE and stay out of the index
     writeFileSyncp(path.join(root, '.git/objects/pack', 'pack.idx'), 'binary-ish\n');
     for (let i = 0; i < 200; i += 1) {
       writeFileSyncp(path.join(root, 'build/obj', `Obj${i}.py`), pyModuleContent(`Obj${i}`, 1, 2));
@@ -173,10 +173,10 @@ const scenarios = {
     }
   },
 
-  // RUST-020 对抗性样例:深继承/循环别名/不完整 XML/非 ASCII 路径/符号冲突
+  // RUST-020 adversarial samples: deep inheritance/cyclic aliases/truncated XML/non-ASCII paths/symbol conflicts
   adversarial(root) {
     scaffoldAssetRoot(root);
-    // 深继承:def Parent 链 Chain50→…→Chain0(51 层)+ py 同构继承链
+    // Deep inheritance: a def Parent chain Chain50->...->Chain0 (51 levels) + an isomorphic py inheritance chain
     for (let i = 0; i <= 50; i += 1) {
       const parent = i === 0 ? '' : `\n  <Parent>Chain${i - 1}</Parent>`;
       writeFileSyncp(
@@ -189,22 +189,22 @@ const scenarios = {
       pyChain.push(`class Chain${i}${i === 0 ? '' : `(Chain${i - 1})`}:\n    def depth_of(self):\n        return ${i}\n`);
     }
     writeFileSyncp(path.join(root, 'scripts/base/deepchain.py'), pyChain.join(''));
-    // 循环别名:类型环(TYPE_A↔TYPE_B)与 Parent 环(LoopA↔LoopB,visited 截断口径)
+    // Cyclic aliases: a type ring (TYPE_A<->TYPE_B) and a Parent ring (LoopA<->LoopB, the visited-truncation criteria)
     writeFileSyncp(path.join(root, 'scripts/entity_defs/circular_alias.xml'),
       '<root>\n  <TYPE_A type="ARRAY" of="TYPE_B"/>\n  <TYPE_B type="ARRAY" of="TYPE_A"/>\n</root>\n');
     writeFileSyncp(path.join(root, 'scripts/entity_defs/LoopA.def'),
       '<root>\n  <Parent>LoopB</Parent>\n</root>\n');
     writeFileSyncp(path.join(root, 'scripts/entity_defs/LoopB.def'),
       '<root>\n  <Parent>LoopA</Parent>\n</root>\n');
-    // 不完整 XML:截断 def 与截断 entities(容错解析必须不炸不挂)
+    // Truncated XML: a truncated def and a truncated entities (the fault-tolerant parsing must neither crash nor hang)
     writeFileSyncp(path.join(root, 'scripts/entity_defs/Truncated.def'),
       '<root>\n  <Properties>\n    <hp type="UINT32" flags="BASE"/>\n  <BaseMethods>\n    <onPartial args="UInt32"/>\n');
     writeFileSyncp(path.join(root, 'scripts/broken_entities.xml'),
       '<root>\n  <Avatar config="kbengine_avatar_defaults"/>\n  <Mon');
-    // 非 ASCII 路径:CJK 目录/文件名,内容为合法类
+    // Non-ASCII paths: CJK directory/file names with valid class content
     writeFileSyncp(path.join(root, 'scripts/base/怪物/武器库/宝剑.py'),
       'class 宝剑:\n    def 挥舞(self):\n        return \'swish\'\n');
-    // 符号冲突:base/cell 同类名不同体(同名 Avatar 两种实现)
+    // Symbol conflicts: the same class name in base/cell with different bodies (two implementations of the same-named Avatar)
     writeFileSyncp(path.join(root, 'scripts/base/Avatar.py'),
       'class Avatar:\n    def base_only(self):\n        return \'base\'\n');
     writeFileSyncp(path.join(root, 'scripts/cell/Avatar.py'),
@@ -218,7 +218,7 @@ if (!keepExisting) {
 }
 fs.mkdirSync(parent, { recursive: true });
 
-/** 场景统计:文件数/总字节/py 符号(class/def)/def 方法数(RUST-019 附统计口径) */
+/** Scenario stats: file count/total bytes/py symbols (class/def)/def method count (RUST-019's attached stats criteria) */
 function scenarioStats(root) {
   let files = 0;
   let bytes = 0;

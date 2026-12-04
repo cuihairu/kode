@@ -1,25 +1,37 @@
 /**
- * KSEM-SER-03:getDictFromObj 输出绑定 FIXED_DICT schema。
+ * KSEM-SER-03: binds getDictFromObj output to the FIXED_DICT schema.
  *
- * 引擎真源(datatype.cpp FixedDictType::addToStreamEx,契约真源
- * docs/review/2026-11-13-ksem-ser-02-contract-model.md §2):序列化出口
- * hasImpl() → impl_getDictFromObj(pyValue) 先行,返回 dict 逐字段按
- * keyTypes_ 声明序装载;**缺键或 isSameType 失败 → 静默 parseDefaultStr("")
- * 默认值顶替,不报错不中止**——转换函数的结构错误在引擎侧表现为「静默写
- * 默认值上 wire/db」,静态面必须提前抓出。
+ * Engine true source (datatype.cpp FixedDictType::addToStreamEx; the
+ * contract's true source is docs/review/2026-11-13-ksem-ser-02-contract-
+ * model.md section 2): the serialization exit first runs hasImpl() ->
+ * impl_getDictFromObj(pyValue), loading the returned dict field by field in
+ * keyTypes_ declaration order; **a missing key or an isSameType failure ->
+ * a silent parseDefaultStr("") default substitutes, no error, no abort** —
+ * a converter's structural errors manifest engine-side as "silently writing
+ * default values onto wire/db", so the static face must catch them early.
  *
- * 判定面(保守,误报=0 优先;绑定面复用 STRUCT-06 implementedByBinding
- * 的裁定——本模块只吃已给定 container+symbol,绑定未成立的不进):
- * - 绑定推导(调用方):CustomTypeInfo.implementedBy 指向本文档 + 符号末段;
- * - 方法体内 `return {…}` 字面量 → 直接对 schema 校验(锚 return);
- * - 方法体内局部名 `d = {…}` 后裸 `return d` → 校验落在构造写点
- *   (验收原句「定位到 return 或构造写点」);名字重绑定非字面量 → 作废不猜;
- * - 键宇宙开放(`**` 展开/动态键)→ 缺键不报、多键照报(与 STRUCT-04
- *   构造点同口径,同一配对/切分核心 matchDictBraces+parseDictPairs);
- * - 字段值结构面复用 CELL-08 同一引擎标量真源,仅内置标量字段裁定;
- * - 其余 return 形态(调用/链/元组)与缺失方法/类不可解析 → 零产出不猜。
+ * The verdict face (conservative; zero false positives come first; the
+ * binding face reuses STRUCT-06's implementedByBinding ruling — this module
+ * consumes only already-given container+symbol; unestablished bindings stay
+ * out):
+ * - binding derivation (the caller): CustomTypeInfo.implementedBy points at
+ *   this document + the symbol's last segment;
+ * - a `return {...}` literal in the method body -> validated against the
+ *   schema directly (anchored on return);
+ * - a local name `d = {...}` followed by a bare `return d` -> validation
+ *   lands on the construction write point (the acceptance sentence
+ *   "locate the return or the construction write point"); a name rebound to
+ *   a non-literal -> voided, never guessed;
+ * - an open key universe (`**` expansion/dynamic keys) -> missing keys go
+ *   unreported, extra keys still reported (the same criteria as STRUCT-04's
+ *   construction points, the same pairing/splitting core
+ *   matchDictBraces+parseDictPairs);
+ * - the field-value structural face reuses CELL-08's engine scalar true
+ *   source; only builtin scalar fields are ruled;
+ * - other return shapes (calls/chains/tuples) and missing methods/unresolvable
+ *   classes -> zero output, never guessed.
  *
- * 纯逻辑层,不 import vscode。
+ * A pure logic layer; it never imports vscode.
  */
 
 import { l10nText } from '../nlsRuntime';
@@ -41,34 +53,34 @@ import { parsePythonFile, pythonCodeLines } from './pythonParser';
 
 export const FIXED_DICT_RETURN_SCHEMA_DIAGNOSTIC_CODE = 'kbengine.fixedDictReturnSchema';
 
-/** 一个绑定面:FD 容器 + 绑定符号名(implementedBy 末段,调用方拆好)。 */
+/** One binding face: the FD container + the bound symbol name (implementedBy's last segment, split by the caller). */
 export interface FixedDictImplBinding {
   container: CustomTypeInfo;
   symbol: string;
 }
 
-/** 一处序列化出口错配。 */
+/** One serialization-exit mismatch. */
 export interface FixedDictReturnFinding {
   line: number;
-  /** 0 基字符列。 */
+  /** The 0-based character column. */
   character: number;
   length: number;
-  /** missing=缺声明字段;extra=字面量键不在声明集;type=字段值结构错配。 */
+  /** missing = a declared field absent; extra = a literal key outside the declared set; type = a field-value structural mismatch. */
   kind: 'missing' | 'extra' | 'type';
-  /** FD 容器类型名。 */
+  /** The FD container type name. */
   container: string;
-  /** missing:缺的字段名(声明序逗号串);extra/type:涉事键。 */
+  /** missing: the absent field names (a comma string in declaration order); extra/type: the involved key. */
   key: string;
   expected: string;
   actual: string;
-  /** types.xml 声明位置(file:line)。 */
+  /** The types.xml declaration location (file:line). */
   source: string;
-  /** return=直接返回字面量;construct=裸名返回锚构造写点。 */
+  /** return = a literal returned directly; construct = a bare-name return anchored on the construction write point. */
   anchor: 'return' | 'construct';
   message: string;
 }
 
-/** 消息模板单一来源(缺键面)。 */
+/** The message template's single source (the missing-key face). */
 export function renderFixedDictReturnMissingMessage(
   container: string,
   fields: string,
@@ -80,7 +92,7 @@ export function renderFixedDictReturnMissingMessage(
   );
 }
 
-/** 消息模板单一来源(多键面)。 */
+/** The message template's single source (the extra-key face). */
 export function renderFixedDictReturnExtraMessage(
   container: string,
   key: string,
@@ -92,7 +104,7 @@ export function renderFixedDictReturnExtraMessage(
   );
 }
 
-/** 消息模板单一来源(字段值结构面)。 */
+/** The message template's single source (the field-value structural face). */
 export function renderFixedDictReturnTypeMessage(
   container: string,
   key: string,
@@ -106,8 +118,9 @@ export function renderFixedDictReturnTypeMessage(
   );
 }
 
-/** 行掩码:注释与字符串原位抹空(pythonCodeLines,偏移零位移)——docstring/注释里的
- * `return {` 假阳性由此排除;列偏移不变,brace 定位与 matchDictBraces 同面。 */
+/** Line masking: comments and strings blanked in place (pythonCodeLines, zero offset shift) — false
+ * `return {` positives inside docstrings/comments are excluded this way; column offsets unchanged,
+ * brace location on the same face as matchDictBraces. */
 function validateLiteralAgainstSchema(
   matched: MatchedBraces,
   binding: FixedDictImplBinding,
@@ -119,14 +132,14 @@ function validateLiteralAgainstSchema(
   const literalKeys = new Map<string, { keyStart: { line: number; character: number }; valueStart: { line: number; character: number }; valueText: string }>();
   for (const pair of pairs) {
     if (pair.spread || pair.key === null) {
-      continue; // 宇宙开放项不进字面量键集
+      continue; // open-universe entries stay out of the literal key set
     }
     literalKeys.set(pair.key, pair);
   }
 
   const findings: FixedDictReturnFinding[] = [];
 
-  // 缺键:键宇宙封闭才可判(声明集 − 字面量键);引擎对缺键静默写默认值
+  // missing keys: judgeable only when the key universe is closed (declared set − literal keys); the engine silently writes defaults for missing keys
   if (!openUniverse) {
     const missing = container.properties.filter(property => !literalKeys.has(property.name));
     if (missing.length > 0) {
@@ -150,7 +163,7 @@ function validateLiteralAgainstSchema(
   for (const [key, pair] of literalKeys) {
     const field = container.properties.find(property => property.name === key);
     if (!field) {
-      // 多键:宇宙开放也照报(展开带不回一个字面量多键)
+      // extra keys: reported even when the universe is open (an expansion never returns one literal with extra keys)
       findings.push({
         line: pair.keyStart.line,
         character: pair.keyStart.character,
@@ -166,7 +179,7 @@ function validateLiteralAgainstSchema(
       });
       continue;
     }
-    // 字段值结构面:内置标量按字面量裁定;其余类型/非字面量值不猜
+    // the field-value structural face: builtin scalars ruled from literals; other types/non-literal values never guessed
     const familyLabel = field.typeName ? cellDataScalarFamilyLabel(field.typeName) : null;
     if (!familyLabel) {
       continue;
@@ -195,8 +208,10 @@ function validateLiteralAgainstSchema(
 }
 
 /**
- * 序列化出口 schema 校验入口。bindings = 调用方从 CustomTypeInfo 注册表推导
- * (implementedBy 指向本文档的绑定面);无绑定/类不可解析/方法缺失 → 零产出。
+ * The serialization-exit schema validation entry. bindings = derived by the
+ * caller from the CustomTypeInfo registry (binding faces whose implementedBy
+ * points at this document); no binding/unresolvable class/missing method ->
+ * zero output.
  */
 export function computeGetDictFromObjReturnFindings(
   text: string,
@@ -214,7 +229,7 @@ export function computeGetDictFromObjReturnFindings(
     if (!binding.symbol) {
       continue;
     }
-    // 同名多类:歧义不猜(动态返回不冒称已证明,SER-07 同口径)
+    // multiple same-named classes: ambiguous, never guessed (a dynamic return never poses as proven; SER-07's same criteria)
     const classes = parsed.classes.filter(cls => cls.name === binding.symbol);
     if (classes.length !== 1) {
       continue;
@@ -222,23 +237,23 @@ export function computeGetDictFromObjReturnFindings(
     const cls = classes[0];
     const def = cls.methods.get('getDictFromObj');
     if (!def) {
-      continue; // 方法缺失归 userTypeContract lane,此处零产出
+      continue; // a missing method belongs to the userTypeContract lane; zero output here
     }
 
-    // 方法体域:def 行缩进为界,首个缩进 ≤ def 缩进的非空行收尾(掩码行缩进=真实缩进)
+    // the method body's domain: bounded by the def line's indent, ending at the first non-blank line with indent <= the def's (a masked line's indent = the real indent)
     const defLine = realLines[def.line] ?? '';
     const defIndent = defLine.length - defLine.trimStart().length;
     let line = def.line + 1;
-    /** 局部名 → 已配对字面量(重绑定非字面量 → null 作废)。 */
+    /** Local name -> its paired literal (rebound to a non-literal -> null, voided). */
     const dictLocals = new Map<string, MatchedBraces | null>();
     while (line < lines.length) {
       const masked = lines[line] ?? '';
       if (masked.trim().length > 0) {
         const indent = masked.length - masked.trimStart().length;
         if (indent <= defIndent) {
-          break; // 方法体收尾
+          break; // the method body's end
         }
-        // 嵌套 def:内层 return 不返回本方法,整块跳过(域诚实)
+        // nested def: an inner return does not return from this method; skip the whole block (an honest domain)
         if (/^\s*def\s/.test(masked)) {
           const nestedIndent = indent;
           line += 1;
@@ -253,7 +268,7 @@ export function computeGetDictFromObjReturnFindings(
         }
       }
 
-      // 局部名 = 非字面量(作废该名的既有字面量;排除 == 与增强赋值)
+      // local name = a non-literal (void the name's existing literal; == and augmented assignments excluded)
       const nonLiteralAssign = masked.match(/^\s*([A-Za-z_]\w*)\s*=(?![=])\s*(?!\{)\S/);
       if (nonLiteralAssign) {
         dictLocals.set(nonLiteralAssign[1], null);
@@ -261,7 +276,7 @@ export function computeGetDictFromObjReturnFindings(
         continue;
       }
 
-      // 局部名 = 字面量(记录构造写点;列取掩码行 `{` 位=真实列,配对走原文行)
+      // local name = a literal (record the construction write point; the column takes the masked line's `{` spot = the real column, pairing walks the original line)
       const literalAssign = masked.match(/^(\s*)([A-Za-z_]\w*)\s*=\s*\{/);
       if (literalAssign) {
         const braceColumn = masked.indexOf('{');
@@ -271,7 +286,7 @@ export function computeGetDictFromObjReturnFindings(
         continue;
       }
 
-      // return 字面量(锚 return;配对走原文行,键串内容完好)
+      // a return literal (anchored on return; pairing walks the original line, key-string content intact)
       if (/^\s*return\s*\{/.test(masked)) {
         const braceColumn = masked.indexOf('{');
         const matched = matchDictBraces(realLines, line, braceColumn);
@@ -284,7 +299,7 @@ export function computeGetDictFromObjReturnFindings(
         continue;
       }
 
-      // 裸名 return(锚构造写点;掩码行尾空白即注释位,$ 照常成立)
+      // a bare-name return (anchored on the construction write point; the masked line's trailing whitespace is the comment spot, $ still holds)
       const returnBare = masked.match(/^\s*return\s+([A-Za-z_]\w*)\s*$/);
       if (returnBare) {
         const local = dictLocals.get(returnBare[1]);
@@ -301,7 +316,7 @@ export function computeGetDictFromObjReturnFindings(
   return findings;
 }
 
-/** finding → 诊断项(纯数据;extension 侧转 vscode.Diagnostic,与构造点同形状)。 */
+/** finding -> a diagnostic item (pure data; the extension side converts to vscode.Diagnostic, the same shape as construction points). */
 export function fixedDictReturnFindingToItem(
   finding: FixedDictReturnFinding
 ): FixedDictConstructDiagnosticItem {

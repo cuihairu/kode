@@ -1,50 +1,51 @@
 /**
- * cellData 键访问扫描(KSEM-CELL-05 跳转/引用):`self.cellData["key"]` /
- * `self.cellData.get("key")` 字符串字面量键的落点探测与全文扫描。
+ * The cellData key-access scan (KSEM-CELL-05 jump/references): landing-point detection and full-text scanning for
+ * `self.cellData["key"]` / `self.cellData.get("key")` string-literal keys.
  *
- * 与 cellDataCompletion 分工:补全只关心开引号+片段(键入中),本模块只认
- * 完整闭合的字符串字面量键(落点在键上才跳转/引用)。诚实边界:
- * - CELL-05 面(跳转/引用)只收字符串字面量键;动态键(`self.cellData[var]`)/
- *   f-string/拼接 → 不跳转不引用(不可静态关联,不硬猜);
- * - CELL-06/07 面(读类型/别名)经 parseCellDataKeyAccess 拿到 `rawKey`
- *   (key=null + keyLiteral=false)自行做常数解析,本模块不越界;
- * - 词法掩码剔除注释/字符串里的伪访问(跨行三引号/docstring 同口径);
- * - 键字面量解引支持转义(\\ \' \" \n \t 等单字符 + 八进制/十六进制/Unicode,
- *   非法转义 → 该键跳过,不改写键值)。
+ * The division of labor with cellDataCompletion: completion only cares about the open quote + fragment (mid-typing);
+ * this module only accepts fully closed string-literal keys (the landing point must be on the key to jump/reference). Honest
+ * boundaries:
+ * - the CELL-05 face (jump/references) only takes string-literal keys; dynamic keys (`self.cellData[var]`)/
+ *   f-strings/concatenation -> no jump, no references (not statically relatable, never hard-guessed);
+ * - the CELL-06/07 faces (read types/aliases) take `rawKey` from parseCellDataKeyAccess
+ *   (key=null + keyLiteral=false) and do their own constant resolution; this module never crosses that line;
+ * - the lexical mask removes pseudo-accesses inside comments/strings (the same criteria for cross-line triple quotes/docstrings);
+ * - key-literal dereferencing supports escapes (\\ \' \" \n \t and other single-character + octal/hex/Unicode;
+ *   an illegal escape -> that key is skipped, the key value never rewritten).
  */
 import { buildPythonCodeMask, findLineCommentIndex } from './globalDataIndexCore';
 
-/** 一次 cellData 键访问(字符串字面量键,闭合)。 */
+/** One cellData key access (a string-literal key, closed). */
 export interface CellDataKeyAccessSite {
-  /** 解引后的键(字符串字面量值)。 */
+  /** The dereferenced key (the string-literal value). */
   key: string;
-  /** 键内容起点(0 基字符列,行内;不含引号)。 */
+  /** The key content's start column (0-based character column, in-line; quotes excluded). */
   keyStart: number;
-  /** 键内容尾后一列(0 基,不含引号)。 */
+  /** One past the key content's end column (0-based, quotes excluded). */
   keyEnd: number;
-  /** 行号(0 基)。 */
+  /** The line number (0-based). */
   line: number;
-  /** 访问形态:下标 `[..]` 或 `.get(..)`。 */
+  /** The access form: subscript `[..]` or `.get(..)`. */
   kind: 'subscript' | 'get';
 }
 
 export interface ParsedKeyAccess {
-  /** 解引后的键(字符串字面量);非常量(变量/数字/拼接)→ null(调用方决定常数解析)。 */
+  /** The dereferenced key (a string literal); non-constant (a variable/number/concatenation) -> null (the caller decides constant resolution). */
   key: string | null;
-  /** 键原始文本(引号内/括号内,去首尾空白);如 `hp`、`k`、`0`。 */
+  /** The key's raw text (inside quotes/parens, trimmed); e.g. `hp`, `k`, `0`. */
   rawKey: string;
-  /** 键是否为字符串字面量(解引成功)。 */
+  /** Whether the key is a string literal (dereference succeeded). */
   keyLiteral: boolean;
   keyStart: number;
   keyEnd: number;
-  /** 整个访问表达式尾后一列(扫描前进位)。 */
+  /** One past the whole access expression's end column (the scan's advance position). */
   accessEnd: number;
   kind: 'subscript' | 'get';
-  /** get 形态第二个实参(default)文本(去首尾空白);无/空 → null。 */
+  /** The get form's second argument (default) text (trimmed); absent/empty -> null. */
   defaultExpr: string | null;
 }
 
-/** 全文每行起始偏移(按 `\n` 切分,兼容 `\r\n`)。 */
+/** Each line's start offset across the text (split on `\n`, `\r\n` compatible). */
 function lineStartOffsetsOf(text: string): number[] {
   const starts: number[] = [0];
   for (let index = 0; index < text.length; index += 1) {
@@ -55,7 +56,7 @@ function lineStartOffsetsOf(text: string): number[] {
   return starts;
 }
 
-/** `[start,start+length)` 全段是否代码(掩码全 0)。 */
+/** Whether the whole `[start,start+length)` range is code (mask all zero). */
 function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   for (let index = start; index < start + length; index += 1) {
     if (mask[index] !== 0) {
@@ -65,7 +66,7 @@ function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   return true;
 }
 
-/** 跳过行内空白后取列。 */
+/** Skips in-line whitespace, then takes the column. */
 function skipWhitespace(lineText: string, from: number): number {
   let index = from;
   while (index < lineText.length && /[ \t]/.test(lineText[index])) {
@@ -75,9 +76,9 @@ function skipWhitespace(lineText: string, from: number): number {
 }
 
 /**
- * 转义序列解码:`\` 后一个字符按 Python 字面量语义解出。支持单字符转义
- * (\\ \' \" \n \t \r \a \b \f \v)、八进制 1-3 位、十六进制 \xNN、Unicode
- * \uNNNN / \UNNNNNNNN;不支持/非法转义 → null(如实跳过)。next=已消费最后下标。
+ * Escape-sequence decoding: the character after `\` is resolved per Python literal semantics. Supports single-character escapes
+ * (\\ \' \" \n \t \r \a \b \f \v), octal 1-3 digits, hex \xNN, Unicode
+ * \uNNNN / \UNNNNNNNN; unsupported/illegal -> null (honestly skipped). next = the last index consumed.
  */
 function decodeEscape(text: string, index: number): { value: string; next: number } | null {
   const next = text[index + 1];
@@ -137,8 +138,8 @@ function decodeEscape(text: string, index: number): { value: string; next: numbe
 }
 
 /**
- * 字符串字面量(整体为 `'...'`/`"..."`)→ 按 Python 值解引内容;非字面量/
- * 含未转义同引号/含非法转义 → null。CELL-07 常数键解析复用(`k = "hp"`)。
+ * A string literal (the whole thing `'...'`/`"..."`) -> dereferences the content per its Python value; a non-literal/
+ * containing an unescaped same quote/containing an illegal escape -> null. CELL-07's constant-key resolution reuses this (`k = "hp"`).
  */
 export function decodeStringLiteral(raw: string): string | null {
   const trimmed = raw.trim();
@@ -169,7 +170,7 @@ export function decodeStringLiteral(raw: string): string | null {
   return inner;
 }
 
-/** 区间去首尾空白;空区间 → null。 */
+/** Trims a range; an empty range -> null. */
 function trimSpan(lineText: string, start: number, end: number): { raw: string; lo: number; hi: number } | null {
   let lo = start;
   let hi = end;
@@ -185,7 +186,7 @@ function trimSpan(lineText: string, start: number, end: number): { raw: string; 
   return { raw: lineText.slice(lo, hi), lo, hi };
 }
 
-/** 从开括号列找匹配闭括号(引号/深度感知);未闭合(跨行)返回 -1。 */
+/** Finds the matching close paren/bracket from the open column (quote/depth aware); unclosed (cross-line) returns -1. */
 function matchCloseParen(lineText: string, openParen: number): number {
   let depth = 0;
   let inString: string | null = null;
@@ -221,17 +222,17 @@ function matchCloseParen(lineText: string, openParen: number): number {
 }
 
 /**
- * 在 `self.cellData`(或别名,CELL-07)之后的 `[..]` / `.get(..)` 里解析键
- * 访问。字符串字面量键 → `key` 解引值 + `keyLiteral: true`;非常量键(变量/
- * 数字/拼接/f-string)→ `key: null` + `rawKey`(调用方决定常数解析,CELL-07),
- * CELL-05 面(跳转/引用)只认 `keyLiteral`。`[`/`(` 未闭合(跨行)或键段
- * 为空 → null(不是一次可关联的键访问)。
+ * Parses the key access inside `[..]` / `.get(..)` following `self.cellData` (or an alias, CELL-07). A string-literal
+ * key -> `key` holds the dereferenced value + `keyLiteral: true`; a non-constant key (a variable/number/concatenation/
+ * f-string) -> `key: null` + `rawKey` (the caller decides constant resolution, CELL-07);
+ * the CELL-05 face (jump/references) only accepts `keyLiteral`. An unclosed `[`/`(` (cross-line) or an empty key
+ * segment -> null (not one relatable key access).
  */
 export function parseCellDataKeyAccess(lineText: string, from: number): ParsedKeyAccess | null {
   const after = skipWhitespace(lineText, from);
   const ch = lineText[after];
   if (ch === '[') {
-    // 找闭合 `]`(引号/深度感知,同行)
+    // find the closing `]` (quote/depth aware, same line)
     let depth = 0;
     let inString: string | null = null;
     let close = -1;
@@ -293,7 +294,7 @@ export function parseCellDataKeyAccess(lineText: string, from: number): ParsedKe
     if (close < 0) {
       return null;
     }
-    // 首实参:首个顶层逗号或闭括号为界
+    // the first argument: bounded by the first top-level comma or the close paren
     let depth = 0;
     let inString: string | null = null;
     let firstEnd = close;
@@ -331,7 +332,7 @@ export function parseCellDataKeyAccess(lineText: string, from: number): ParsedKe
       return null;
     }
     const key = decodeStringLiteral(span.raw);
-    // 第二个实参(default):首个顶层逗号之后到闭括号的文本;无逗号/空 → null
+    // the second argument (default): the text from after the first top-level comma to the close paren; no comma/empty -> null
     let defaultExpr: string | null = null;
     if (firstEnd < close) {
       const defaultRaw = lineText.slice(firstEnd + 1, close).trim();
@@ -352,9 +353,9 @@ export function parseCellDataKeyAccess(lineText: string, from: number): ParsedKe
 }
 
 /**
- * 落点是否在 cellData 键字符串字面量内(键内容区间,含首尾;不含引号)。
- * 同行探测;非 self.cellData 键访问/动态键/未闭合 → null。落点在注释里
- * 的伪访问由调用方经 isKeyInsideLineComment 排除(与 globalData 同口径)。
+ * Whether the landing point is inside a cellData key string literal (the key content range, both ends included; quotes
+ * excluded). Same-line detection; not a self.cellData key access/a dynamic key/unclosed -> null. Pseudo-accesses
+ * landing in comments are excluded by the caller via isKeyInsideLineComment (the same criteria as globalData).
  */
 export function cellDataKeyAccessAtPosition(
   lineText: string,
@@ -369,9 +370,9 @@ export function cellDataKeyAccessAtPosition(
     const receiverStart = search + match.index;
     const receiverEnd = receiverStart + match[0].length;
     const parsed = parseCellDataKeyAccess(lineText, receiverEnd);
-    // 键内容区间 [keyStart, keyEnd)(keyEnd 为尾后一列=闭引号列):闭引号/
-    // 闭括号上的落点不是键内容,不命中。非常量键(keyLiteral=false)不静态
-    // 关联,CELL-05 跳转面只认字面量键。
+    // The key content range [keyStart, keyEnd) (keyEnd = one past the end = the closing quote's column): a landing point on the
+    // closing quote/close paren is not key content, no hit. A non-constant key (keyLiteral=false) is never statically
+    // related; the CELL-05 jump face only accepts literal keys.
     if (parsed && parsed.key !== null && character >= parsed.keyStart && character < parsed.keyEnd) {
       return { key: parsed.key, keyStart: parsed.keyStart, keyEnd: parsed.keyEnd, kind: parsed.kind };
     }
@@ -381,8 +382,8 @@ export function cellDataKeyAccessAtPosition(
 }
 
 /**
- * 全文扫描 cellData 字符串字面量键访问(引用查询)。词法掩码剔除注释/普通
- * 字符串/三引号字符串里的伪访问;动态键跳过。只收当前行闭合的访问。
+ * Full-text scan of cellData string-literal key accesses (reference queries). The lexical mask removes pseudo-accesses
+ * inside comments/plain strings/triple-quoted strings; dynamic keys are skipped. Only accesses closed on their own line are collected.
  */
 export function scanCellDataKeyAccesses(text: string): CellDataKeyAccessSite[] {
   const mask = buildPythonCodeMask(text);
@@ -400,13 +401,13 @@ export function scanCellDataKeyAccesses(text: string): CellDataKeyAccessSite[] {
       }
       const receiverStart = search + match.index;
       const receiverEnd = receiverStart + match[0].length;
-      // self.cellData 段必须在词法代码域(注释/字符串里的伪访问不入索引)
+      // the self.cellData segment must be in the lexical code domain (pseudo-accesses inside comments/strings never enter the index)
       if (!spanIsCode(mask, lineStart + receiverStart, match[0].length)) {
         search = receiverEnd;
         continue;
       }
       const parsed = parseCellDataKeyAccess(raw, receiverEnd);
-      // key !== null 才收索引;keyLiteral 是布尔别名,不足以收窄 key 的可空性
+      // only key !== null enters the index; keyLiteral is a boolean alias, not enough to narrow key's nullability
       if (parsed && parsed.key !== null && parsed.keyLiteral) {
         sites.push({ key: parsed.key, keyStart: parsed.keyStart, keyEnd: parsed.keyEnd, line, kind: parsed.kind });
         search = parsed.accessEnd;
@@ -419,8 +420,8 @@ export function scanCellDataKeyAccesses(text: string): CellDataKeyAccessSite[] {
 }
 
 /**
- * 落点前的行内注释判断(与 globalData 同口径):键起点之前存在引号外 `#`
- * 即注释里的伪访问,provider 排除用。
+ * The in-line comment check before the landing point (the same criteria as globalData): a `#` outside quotes existing
+ * before the key's start means a pseudo-access inside a comment; the provider uses this to exclude it.
  */
 export function isCellDataKeyInsideLineComment(lineText: string, keyStart: number): boolean {
   const commentAt = findLineCommentIndex(lineText);

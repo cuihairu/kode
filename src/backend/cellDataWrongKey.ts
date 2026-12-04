@@ -1,69 +1,73 @@
 /**
- * cellData 错键提示(KSEM-CELL-10):把 KSEM-CELL-09 的键跟踪事实转成提示面。
- * 只在「能证明键不存在」或「键名明显是某个声明键的笔误」时报,否则沉默——
- * 本面的错误预算全押在误报上(漏报只是没帮忙,误报会打断合法代码)。
+ * The cellData wrong-key hint (KSEM-CELL-10): turns KSEM-CELL-09's key-tracking facts into the hint face.
+ * It reports only when "the key can be proven absent" or "the key name is clearly a typo of some declared key",
+ * and stays silent otherwise — this face's whole error budget is staked on false positives (a miss is merely no
+ * help; a false positive interrupts legal code).
  *
- * 两条验收各自的判据:
- * - **缺失/拼写候选** = 有确定性证据才给确定性提示;候选只跟已声明键比对。
- * - **get 不按必然 KeyError 报错** = `.get(k)` 是合法取值形态(引擎与 Python
- *   语义都不抛 KeyError),get 读点**永不给确定性提示**;但 `.get("hpe")` 这种
- *   笔误会静默取到 None/默认值,是真实缺陷,故只给**低置信建议**。
+ * Each acceptance's own criteria:
+ * - **missing/spelling candidates** = a deterministic hint only with deterministic evidence; candidates compare
+ *   only against declared keys.
+ * - **get never errors on an inevitable KeyError** = `.get(k)` is a legal retrieval form (neither the engine nor
+ *   Python semantics throws KeyError), so get read points **never give deterministic hints**; but a typo like
+ *   `.get("hpe")` silently takes None/the default, a real defect, so it gets only a **low-confidence suggestion**.
  *
- * 世界开放度决定置信度(CELL-09 事实面提供 worldOpen):
- * - 封闭(文档内无追踪不到的增键面)→ 裸下标读已证 absent 报**确定性缺失**;
- * - 开放(动态键下标写 / update( / setdefault() 存在)→ 只给**低置信建议**,
- *   绝不报确定性缺失:增键面不可证穷举,报缺失会打断合法代码。
+ * The world's openness sets the confidence (CELL-09's fact face provides worldOpen):
+ * - closed (no untraceable key-adding face inside the document) -> a bare-subscript read proven absent reports a
+ *   **deterministic miss**;
+ * - open (dynamic-key subscript writes / update( / setdefault() present) -> only a **low-confidence suggestion**,
+ *   never a deterministic miss: the key-adding face is unprovable in exhaustiveness, and reporting a miss interrupts legal code.
  *
- * 诚实边界(不硬造):
- * - presence=unknown(scriptAdded 跨作用域调用序不可证 / 别名逃逸后不可证 /
- *   开放世界的 unknown 键)→ 不给确定性提示;
- * - 声明键与内建键初始即有,绝不报缺失——即便中途被 del,那也是「删了再读」
- *   的生命周期事实面(KSEM-CELL-12),不在本面猜成因;
- * - 候选只在键宇宙内取(声明 ∪ 内建);距离超上限或平局 → 不给建议。
+ * Honest boundaries (never fabricated):
+ * - presence=unknown (scriptAdded cross-scope call order unprovable / alias escape unprovable /
+ *   an open-world unknown key) -> no deterministic hint;
+ * - declared and builtin keys exist from the start, never reported missing — even if deleted mid-way, that is the
+ *   "deleted then read" lifecycle fact face (KSEM-CELL-12), whose cause this face never guesses;
+ * - candidates come only from within the key universe (declared ∪ builtin); a distance over the cap or a tie -> no suggestion.
  *
- * 纯逻辑无 vscode / 无引擎依赖:entries 为键宇宙(Rust cellDataKeys RPC 同形),
- * text 经 trackCellDataKeys 转事实后进入本面,直接可测。
+ * Pure logic, no vscode / no engine dependency: entries is the key universe (the Rust cellDataKeys RPC's shape);
+ * text enters this face after trackCellDataKeys turns it into facts; directly testable.
  */
 import type { CellDataKeyFact } from './cellDataKeyTracking';
 import type { CellDataKeyEntry, CellDataRelatedLocation } from './cellDataCompletion';
 import type { CellDataKeyOperation } from './cellDataReadType';
 
-/** 本面产出的提示码(与 lintRuleRegistry 锁步)。 */
+/** The hint codes this face produces (in lockstep with lintRuleRegistry). */
 export const CELL_DATA_WRONG_KEY_CODE = 'kbengine.cellDataWrongKey';
 
-/** 编辑距离上限:超过此阈值的候选一律不收(键名相差太远不是笔误)。 */
+/** The edit-distance cap: candidates over this threshold are never collected (key names too far apart are not typos). */
 const CANDIDATE_DISTANCE_MAX = 3;
 
-/** 提示形态:confirmed=能证明缺失(裸下标读已证 absent,封闭世界);
- * hint=低置信建议(世界开放 / get 形态 / 仅拼写疑似)。 */
+/** The hint form: confirmed = the absence is provable (a bare-subscript read proven absent, a closed world);
+ * hint = a low-confidence suggestion (an open world / a get form / spelling-suspicion only). */
 export type CellDataKeySuggestionKind = 'confirmed' | 'hint';
 
-/** 一条错键提示(纯数据;extension 侧转 vscode.Diagnostic)。 */
+/** One wrong-key hint (pure data; the extension side converts to vscode.Diagnostic). */
 export interface CellDataWrongKeyFinding {
-  /** 读点行(0 基)。 */
+  /** The read point's line (0-based). */
   line: number;
-  /** 键内容起点(0 基行内字符列,不含引号)。 */
+  /** The key content's start column (a 0-based in-line character column, quotes excluded). */
   character: number;
-  /** 键内容长度(提示区间 = 键字面量本体)。 */
+  /** The key content's length (the hint range = the key literal itself). */
   length: number;
   key: string;
   kind: CellDataKeySuggestionKind;
-  /** 候选键(无可靠候选 → 空串)。 */
+  /** The candidate key (no reliable candidate -> an empty string). */
   candidate: string;
-  /** 候选声明来源(有候选时给出,便于「跳去声明处」)。 */
+  /** The candidate's declaration origin (given when there is a candidate, easing "jump to the declaration"). */
   candidateSource: string;
-  /** 候选声明文件名(`{from}.def`;无 → null;KSEM-CELL-14 关联跳转解析用)。 */
+  /** The candidate's declaring file name (`{from}.def`; absent -> null; resolved by KSEM-CELL-14's related jump). */
   candidateFile: string | null;
-  /** 候选声明行(Rust sourceLine,1 基人读行号;无 → null)。 */
+  /** The candidate's declaring line (the Rust sourceLine, a 1-based human line number; absent -> null). */
   candidateLine: number | null;
-  /** 是否带默认值的 get(消息里区分「不会因缺失抛错」)。 */
+  /** Whether it is a get carrying a default (the message distinguishes "does not throw on a miss"). */
   hasDefault: boolean;
   message: string;
 }
 
 /**
- * Levenshtein 编辑距离(带公共前后缀修剪)。键名都短,二次方足够;修剪把
- * 「只差尾部一个字符」这类笔误压到常数级,也避免长公共前缀的候选白算。
+ * The Levenshtein edit distance (with common prefix/suffix trimming). Key names are short, so quadratic is enough;
+ * trimming compresses typos like "differing by one trailing character" to constant level and avoids wasting work on
+ * candidates with a long common prefix.
  */
 function editDistance(a: string, b: string): number {
   let start = 0;
@@ -107,8 +111,8 @@ function editDistance(a: string, b: string): number {
 }
 
 /**
- * 取最近的候选键:编辑距离最小且 ≤ 上限;平局或超上限 → null(不硬造唯一性)。
- * 候选只在传入的键宇宙内取(声明 ∪ 内建;scriptAdded/未知键不进候选)。
+ * Takes the nearest candidate key: the smallest edit distance and <= the cap; a tie or over the cap -> null (uniqueness is never fabricated).
+ * Candidates come only from the passed key universe (declared ∪ builtin; scriptAdded/unknown keys never become candidates).
  */
 function candidateOf(key: string, universe: Map<string, CellDataKeyEntry>): CellDataKeyEntry | null {
   let best: CellDataKeyEntry | null = null;
@@ -136,25 +140,25 @@ function candidateOf(key: string, universe: Map<string, CellDataKeyEntry>): Cell
   return best;
 }
 
-/** 拼接消息里的「声明来源」段(缺 → 空串,不硬造位置)。 */
+/** The "declaration origin" segment in the assembled message (absent -> an empty string; a location is never fabricated). */
 function sourceSegment(entry: CellDataKeyEntry): string {
   const file = entry.sourceFile ?? '';
   if (!file) {
     return '';
   }
-  // sourceLine 已是 1 基人读行号(kode-parser LineMap::line_of `lo+1`;
-  // CELL-05 跳转/补全 detail 同口径),原样展示。旧码 `+1` 是错位显示,
-  // KSEM-CELL-14 顺修(消息与关联跳转必须一致)。
+  // sourceLine is already a 1-based human line number (kode-parser LineMap::line_of's `lo+1`;
+  // the CELL-05 jump/completion detail's same criteria); displayed as-is. The old code's `+1` was an off-by-one display,
+  // fixed in passing by KSEM-CELL-14 (the message and the related jump must agree).
   return entry.sourceLine !== null && entry.sourceLine !== undefined
     ? `${file}:${entry.sourceLine}`
     : file;
 }
 
 /**
- * 从 CELL-09 键事实里选出要提示的读点。
+ * Picks the read points worth hinting from CELL-09's key facts.
  *
- * @param worldOpen 文档内是否存在追踪不到的增键面(动态键写 / update /
- *   setdefault)——true 时只出低置信建议,绝不报确定性缺失。
+ * @param worldOpen whether the document contains an untraceable key-adding face (dynamic-key writes / update /
+ *   setdefault) — when true, only low-confidence suggestions are produced, never a deterministic miss.
  */
 export function cellDataWrongKeyFindings(
   facts: readonly CellDataKeyFact[],
@@ -173,31 +177,31 @@ export function cellDataWrongKeyFindings(
   const findings: CellDataWrongKeyFinding[] = [];
   for (const fact of facts) {
     const op: CellDataKeyOperation = fact.op;
-    // 只有「读」才有缺失问题:写即引入键(scriptAdded 是合法新增),
-    // del 是写点面不读键。
+    // only a "read" can have a miss problem: a write introduces the key (scriptAdded is a legal addition),
+    // and del is a write-point face that never reads keys.
     if (op.kind !== 'read') {
       continue;
     }
-    // 声明键/内建键初始即有:出现 absent 只能是中途被删(生命周期事实面),
-    // 不在本面猜成因,不报。
+    // declared/builtin keys exist from the start: an absent state can only mean deletion mid-way (the lifecycle fact face),
+    // whose cause this face never guesses, so it does not report.
     if (fact.keyClass === 'declared' || fact.keyClass === 'builtin') {
       continue;
     }
     const candidate = candidateOf(op.key, universe);
     if (op.accessKind === 'get') {
-      // get 永不给确定性提示(不按必然 KeyError 报错);笔误值得低置信建议,
-      // 无候选则沉默(不给「未知键」噪声)。
+      // get never gives a deterministic hint (never errors on an inevitable KeyError); a typo deserves a low-confidence
+      // suggestion, and with no candidate it stays silent (no "unknown key" noise).
       if (candidate) {
         findings.push(makeFinding(op, op.key, candidate, 'hint'));
       }
       continue;
     }
-    // 裸下标读:只有「已证 absent」且世界封闭才给确定性提示。
+    // a bare-subscript read: a deterministic hint only when "proven absent" and the world is closed.
     if (fact.presence === 'absent' && !worldOpen) {
       findings.push(makeFinding(op, op.key, candidate, 'confirmed'));
       continue;
     }
-    // 开放世界 / 不可证(absent 但世界开放、presence=unknown):只给建议。
+    // an open world / unprovable (absent but the world is open, presence=unknown): a suggestion only.
     if (candidate && fact.presence !== 'present') {
       findings.push(makeFinding(op, op.key, candidate, 'hint'));
     }
@@ -213,8 +217,8 @@ function makeFinding(
 ): CellDataWrongKeyFinding {
   const hasDefault = op.defaultExpr !== null;
   const source = candidate ? sourceSegment(candidate) : '';
-  // 分级文案:确定性提示说「不存在」,低置信只说「未在已声明字段中出现」,
-  // 措辞本身即置信度——不把不可证的推论写成结论。
+  // The graded copy: a deterministic hint says "does not exist"; low confidence only says "not found among the declared fields" —
+  // the wording itself is the confidence — an unprovable inference is never written as a conclusion.
   const head =
     kind === 'confirmed'
       ? `cellData 键「${key}」不存在于该实体已声明的字段`
@@ -241,9 +245,9 @@ function makeFinding(
     message: `${head}${candidatePart}${sourcePart}${defaultPart}`
   };
 }
-/** 诊断项(纯数据;extension 侧转 vscode.Diagnostic,测试免 vscode 依赖)。
- * 与 CELL-08 的 item 形状同形,便于共用装配面。related=声明锚点(KSEM-CELL-14
- * 关联跳转;装配面经 resolveCellDataDeclAnchor 解析后传入)。 */
+/** A diagnostic item (pure data; the extension side converts to vscode.Diagnostic, tests need no vscode).
+ * The same shape as CELL-08's item, easing shared assembly faces. related = the declaration anchor (KSEM-CELL-14's
+ * related jump; the assembly face passes it in after resolveCellDataDeclAnchor resolves). */
 export interface CellDataWrongKeyDiagnosticItem {
   range: {
     start: { line: number; character: number };
@@ -256,7 +260,7 @@ export interface CellDataWrongKeyDiagnosticItem {
   related?: CellDataRelatedLocation;
 }
 
-/** 错键提示 → 诊断项(区间 = 键字面量本体,不含引号)。 */
+/** A wrong-key hint -> a diagnostic item (the range = the key literal itself, quotes excluded). */
 export function cellDataWrongKeyFindingToItem(
   finding: CellDataWrongKeyFinding,
   related?: CellDataRelatedLocation
@@ -274,5 +278,5 @@ export function cellDataWrongKeyFindingToItem(
   };
 }
 
-/** 开关默认值(与 CELL-08 同口径:默认开)。 */
+/** The switch's default (the same criteria as CELL-08: on by default). */
 export const CELL_DATA_WRONG_KEY_DIAGNOSTICS_ENABLED_DEFAULT = true;
