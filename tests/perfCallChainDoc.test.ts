@@ -533,7 +533,10 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-11-19(RUST-149 批 3):inlay 四 provider 补 token/cancel 接线,顶部
   // cancelled() 入口/放行闸插行,getDocumentLines 行 52→61,真位重探,出处随
   // baseline 锁步。
-  ['src/languageProviders/inlay.ts', 62, 'getDocumentLines(document)'],
+  // 2026-12-04: i18n drain batch (58d822cac) rewrote inlay.ts comments to
+  // english and shifted the block by +2 lines; anchor re-probed 62->64
+  // (docs/perf/2026-baseline.md citation kept in lockstep)
+  ['src/languageProviders/inlay.ts', 64, 'getDocumentLines(document)'],
   // 2026-11-08:「直接切」批次位移——navigation.ts Rust-first 派发块
   // (serveDefinitionFromRust await + 语料镜像前置,24→47)、completion.ts
   // Rust-first 包装层(provideCompletionRustFirst + lspCompletionToVscode,
