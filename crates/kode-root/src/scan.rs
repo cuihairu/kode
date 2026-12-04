@@ -1,17 +1,17 @@
-//! ROOT-004/005/007/009/013 有界深扫描:锚点收集 + 边界标注 + 循环免疫。
+//! ROOT-004/005/007/009/013 bounded deep scan: anchor collection + boundary annotation + cycle immunity.
 //!
-//! 对拍口径(ROOT-010):默认模式下遍历语义逐字对齐 TS
+//! Parity criterion (ROOT-010): traversal semantics in default mode align verbatim with TS
 //! `scanWorkspaceAnchors`(`src/workspaceDiscovery.ts:129-206`):
-//! - 每个 readdir 条目计一次 visited(含被剪枝目录与符号链接);
-//! - 目录:`SKIP_DIRECTORY_NAMES`/点前缀剪枝,`entity_defs` 目录记锚点;
-//! - 文件:entities.xml/types.xml/messages 双名记锚点,`entitydef.cpp`/
-//!   `entity_table_mysql.cpp` 向上找 `kbe` 祖先记引擎源码根(去重),
-//!   `kbengine.xml` 恰在 `<root>/res/server/` 形态记资产根;
-//! - 深度 7 / 条目 20000 触顶截断如实标注(ROOT-013)。
+//! - Each readdir entry counts one visited (including pruned directories and symlinks);
+//! - Directories: `SKIP_DIRECTORY_NAMES`/dot-prefix pruning; `entity_defs` directories record anchors;
+//! - Files: entities.xml/types.xml/messages dual names record anchors; `entitydef.cpp`/
+//!   `entity_table_mysql.cpp` walks up to a `kbe` ancestor to record the engine source root (deduped),
+//!   `kbengine.xml` exactly at `<root>/res/server/` records the assets root;
+//! - Depth 7 / 20000 entries: cap truncation is annotated honestly (ROOT-013).
 //!
-//! 扩展(TS 无、对拍中性):边界标注(ROOT-004)、符号链接跟随模式与
-//! 循环护栏(ROOT-005/007)、敏感目录台账(ROOT-009)。扩展不改变对拍
-//! 字段的成员与 visited 计数——这是 tests/discovery.rs 断言面的一部分。
+//! Extensions (absent in TS, parity-neutral): boundary annotation (ROOT-004), symlink follow mode and
+//! cycle guardrails (ROOT-005/007), sensitive-directory ledger (ROOT-009). Extensions do not change the parity
+//! fields' members or the visited count — part of the tests/discovery.rs assertion surface.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -19,8 +19,8 @@ use std::path::{Path, PathBuf};
 use crate::conventions::{is_skipped_directory_name, DEFAULT_SCAN_DEPTH, DEFAULT_SCAN_MAX_VISITED};
 use crate::diag::{RootDiagnostic, RootDiagnosticCode};
 
-/// vendored 判定名单(ROOT-004;kode-root 决策,TS 无此概念):
-/// 相对路径任一组件命中即视为第三方引入树,内部锚点降级。
+/// vendored detection list (ROOT-004; a kode-root decision, no such concept in TS):
+/// Any relative-path component hit marks the tree as third-party vendored; internal anchors are downgraded.
 pub const VENDORED_DIR_NAMES: &[&str] = &[
     "vendor",
     "vendors",
@@ -30,29 +30,29 @@ pub const VENDORED_DIR_NAMES: &[&str] = &[
     "deps",
 ];
 
-/// 仓边界类别(ROOT-004)。
+/// Repository boundary category (ROOT-004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum BoundaryKind {
-    /// `.gitmodules` 命名或含 `.git` 标记的嵌套仓(工作区根本身的 .git 不算)。
+    /// Nested repositories named by `.gitmodules` or marked by `.git` (the workspace root's own .git does not count).
     Submodule,
-    /// vendored 名单目录。
+    /// Directories on the vendored list.
     Vendored,
 }
 
-/// 一个边界(ROOT-004):边界内锚点仍进对拍原始集,但解析时降级。
+/// One boundary (ROOT-004): anchors inside the boundary still enter the parity raw set but are downgraded at resolve time.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Boundary {
     pub kind: BoundaryKind,
     pub path: PathBuf,
 }
 
-/// 扫描选项(ROOT-013 默认值与 TS 同源)。
+/// Scan options (ROOT-013 defaults share the source with TS).
 #[derive(Debug, Clone)]
 pub struct ScanOptions {
     pub max_depth: usize,
     pub max_visited: usize,
-    /// ROOT-005/007:是否跟随目录符号链接(默认 false = TS/VFS-010 口径,
-    /// 循环天然免疫;true 时带 canonical 身份 visited 集护栏 + RK004 诊断)。
+    /// ROOT-005/007: whether to follow directory symlinks (default false = TS/VFS-010 criterion,
+    /// cycles naturally immune; true adds a canonical-identity visited-set guardrail + RK004 diagnostics).
     pub follow_dir_symlinks: bool,
 }
 
@@ -66,34 +66,34 @@ impl Default for ScanOptions {
     }
 }
 
-/// 一次有界 walk 收集的全部锚点(字段对齐 TS `DiscoveredCandidateSet`,
-/// `src/workspaceDiscovery.ts:106-119`;扩展字段在分隔线之后)。
+/// All anchors collected by one bounded walk (fields aligned with TS `DiscoveredCandidateSet`,
+/// `src/workspaceDiscovery.ts:106-119`; extension fields come after the divider).
 #[derive(Debug, Clone, Default)]
 pub struct ScanResult {
     pub entity_defs: Vec<PathBuf>,
     pub entities_xml: Vec<PathBuf>,
     pub types_xml: Vec<PathBuf>,
     pub kbe_source_roots: Vec<PathBuf>,
-    /// 引擎消息表双名(TS:`messages_fixed.xml` 用户副本 /
-    /// `messages_fixed_defaults.xml` 缺省,`src/workspaceDiscovery.ts:111`)。
+    /// Engine message table dual names (TS: `messages_fixed.xml` user copy /
+    /// `messages_fixed_defaults.xml` default, `src/workspaceDiscovery.ts:111`).
     pub messages_xml: Vec<PathBuf>,
-    /// 深扫描命中的资产根(`res/server/kbengine.xml` 探针所在目录族)。
+    /// Assets roots hit by the deep scan (the directory family containing the `res/server/kbengine.xml` probe).
     pub config_roots: Vec<PathBuf>,
     pub scan_visited: usize,
     pub scan_truncated: bool,
-    // ---- kode-root 扩展(TS 对拍中性)----
-    /// ROOT-004 仓/厂边界。
+    // ---- kode-root extensions (parity-neutral vs TS)----
+    /// ROOT-004 repository/vendor boundaries.
     pub boundaries: Vec<Boundary>,
-    /// ROOT-009 敏感目录台账(逐目录路径,含点前缀剪枝)。
+    /// ROOT-009 sensitive-directory ledger (per-directory paths, including dot-prefix pruning).
     pub skipped_sensitive: Vec<PathBuf>,
-    /// ROOT-005/007 循环跳过台账(follow 模式)。
+    /// ROOT-005/007 cycle-skip ledger (follow mode).
     pub cycles_skipped: Vec<PathBuf>,
-    /// ROOT-012 扫描期诊断(仅冷跑;缓存命中不重发,见 resolve::DiscoveryEngine)。
+    /// ROOT-012 scan-time diagnostics (cold runs only; cache hits do not re-emit, see resolve::DiscoveryEngine).
     pub diagnostics: Vec<RootDiagnostic>,
 }
 
 impl ScanResult {
-    /// 排序去重视图(对拍 golden 与 TS 侧比较都用此形态,消除 readdir 序差)。
+    /// Sorted deduped view (both parity goldens and TS-side comparisons use this shape, removing readdir order differences).
     pub fn sorted_view(&self) -> SortedScanView {
         SortedScanView {
             entity_defs: sorted_unique(&self.entity_defs),
@@ -107,7 +107,7 @@ impl ScanResult {
         }
     }
 
-    /// ROOT-004:锚点是否落在边界(嵌套仓/vendored)之内。
+    /// ROOT-004: whether an anchor falls inside a boundary (nested repo/vendored).
     pub fn anchor_is_foreign(&self, root: &Path, anchor: &Path) -> bool {
         let ok = anchor.strip_prefix(root).is_ok_and(|rel| {
             rel.components().count() > 0
@@ -125,7 +125,7 @@ impl ScanResult {
     }
 }
 
-/// 排序去重后的扫描视图(对拍形状)。
+/// Sorted deduped scan view (parity shape).
 #[derive(Debug, Clone)]
 pub struct SortedScanView {
     pub entity_defs: Vec<PathBuf>,
@@ -143,19 +143,19 @@ fn sorted_unique(paths: &[PathBuf]) -> Vec<PathBuf> {
     set.into_iter().cloned().collect()
 }
 
-/// 有界深扫描入口(ROOT-013;TS `scanWorkspaceAnchors` 的 Rust 移植 + 扩展)。
+/// Bounded deep-scan entry (ROOT-013; Rust port of TS `scanWorkspaceAnchors` + extensions).
 pub fn scan_workspace_anchors(workspace_root: &Path, options: &ScanOptions) -> ScanResult {
     AnchorScanner::new(options).scan(workspace_root)
 }
 
-/// 扫描器(可复用 visited/护栏状态;每次 scan 一个根)。
+/// Scanner (reusable visited/guardrail state; one root per scan).
 #[derive(Debug)]
 pub struct AnchorScanner {
     options: ScanOptions,
     visited: usize,
     truncated: bool,
     result: ScanResult,
-    /// ROOT-005/007 跟随模式下的 canonical 身份集(挂载环/符号链接环终止保障)。
+    /// Canonical identity set in ROOT-005/007 follow mode (termination guarantee for mount/symlink cycles).
     descended_canonical: BTreeSet<PathBuf>,
 }
 
@@ -186,13 +186,13 @@ impl AnchorScanner {
 
     fn walk(&mut self, dir: &Path, depth: usize) {
         if depth > self.options.max_depth || self.visited >= self.options.max_visited {
-            // 触顶截断:命中集可能不全,报告如实标注(TS :149-153 同口径)。
+            // Cap truncation: the hit set may be incomplete; the report annotates honestly (same criterion as TS :149-153).
             self.truncated = true;
             return;
         }
         let entries: Vec<std::fs::DirEntry> = match std::fs::read_dir(dir) {
             Ok(rd) => rd.filter_map(|e| e.ok()).collect(),
-            Err(_) => return, // 权限/消失:跳过不 panic(VFS-010 口径)
+            Err(_) => return, // Permission/vanished: skip without panic (VFS-010 criterion)
         };
         self.prescan_boundaries(dir, &entries);
         for entry in entries {
@@ -215,8 +215,8 @@ impl AnchorScanner {
                 self.visit_file(&full, &name, dir);
                 continue;
             }
-            // 符号链接:默认不跟随(TS Dirent.isDirectory/isFile 对 symlink 均
-            // false,同口径);follow 模式解析目标形态走目录/文件分支(ROOT-007)。
+            // Symlinks: not followed by default (TS Dirent.isDirectory/isFile are both
+            // false for symlinks, same criterion); follow mode resolves the target shape into the directory/file branch (ROOT-007).
             if file_type.is_symlink() && self.options.follow_dir_symlinks {
                 self.visit_symlink(&full, &name, dir, depth);
             }
@@ -225,7 +225,7 @@ impl AnchorScanner {
 
     fn visit_directory(&mut self, full: &Path, name: &str, depth: usize) {
         if is_skipped_directory_name(name) {
-            // ROOT-009 敏感目录台账:计一次 visited(上面已计),不下降。
+            // ROOT-009 sensitive-directory ledger: count one visited (already counted above), do not descend.
             self.result.skipped_sensitive.push(full.to_path_buf());
             return;
         }
@@ -257,8 +257,8 @@ impl AnchorScanner {
                         .map(|n| n == "res")
                         .unwrap_or(false) =>
             {
-                // 资产根探针形态(TS :189-197):kbengine.xml 恰在
-                // <root>/res/server/ 下,资产根 = 再上两级。
+                // Assets-root probe shape (TS :189-197): kbengine.xml located exactly under
+                // <root>/res/server/; the assets root = two levels further up.
                 if let Some(root_dir) = dir.parent().and_then(|p| p.parent()) {
                     self.result.config_roots.push(root_dir.to_path_buf());
                 }
@@ -268,12 +268,12 @@ impl AnchorScanner {
     }
 
     fn visit_symlink(&mut self, full: &Path, name: &str, dir: &Path, depth: usize) {
-        // 先按链接目标形态分派;解析失败(悬空)按普通条目忽略。
+        // Dispatch by link target shape first; resolve failure (dangling) is ignored as a plain entry.
         let target_type = std::fs::metadata(full).map(|m| m.file_type());
         match target_type {
             Ok(t) if t.is_dir() => {
-                // ROOT-005/007 循环护栏:canonical 身份已见(符号链接环、
-                // 绑定挂载环、别名路径汇合)→ 跳过 + RK004 诊断。
+                // ROOT-005/007 cycle guardrail: canonical identity already seen (symlink cycles,
+                // bind-mount cycles, alias path convergence) → skip + RK004 diagnostic.
                 let canonical = std::fs::canonicalize(full).unwrap_or_else(|_| full.to_path_buf());
                 if !self.descended_canonical.insert(canonical) {
                     self.result.cycles_skipped.push(full.to_path_buf());
@@ -293,14 +293,14 @@ impl AnchorScanner {
         }
     }
 
-    /// ROOT-004 边界预扫:含 `.git` 的子目录(嵌套仓)与 `.gitmodules`
-    /// 命名的路径、vendored 名单目录。
+    /// ROOT-004 boundary pre-scan: subdirectories containing `.git` (nested repos) and paths named by
+    /// `.gitmodules`, plus vendored-list directories.
     fn prescan_boundaries(&mut self, dir: &Path, entries: &[std::fs::DirEntry]) {
         let names: Vec<String> = entries
             .iter()
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
-        // vendored:当前目录名命中名单(工作区根本身不算)。
+        // vendored: current directory name hits the list (the workspace root itself does not count).
         if let Some(name) = dir.file_name().map(|n| n.to_string_lossy().into_owned()) {
             if VENDORED_DIR_NAMES.contains(&name.as_str()) {
                 self.result.boundaries.push(Boundary {
@@ -309,7 +309,7 @@ impl AnchorScanner {
                 });
             }
         }
-        // .gitmodules 命名的子模块路径(相对当前目录)。
+        // Submodule paths named by .gitmodules (relative to the current directory).
         if names.iter().any(|n| n == ".gitmodules") {
             let gm = dir.join(".gitmodules");
             for sub in parse_gitmodules_paths(&gm) {
@@ -319,7 +319,7 @@ impl AnchorScanner {
                 });
             }
         }
-        // .git 目录标记(真实 submodule checkout 形态;名字必须精确)。
+        // .git directory marker (real submodule checkout shape; the name must be exact).
         if names.iter().any(|n| n == ".git") {
             let entry = entries
                 .iter()
@@ -336,7 +336,7 @@ impl AnchorScanner {
     }
 }
 
-/// 引擎源码根锚点:从锚文件向上找名为 `kbe` 的祖先目录
+/// Engine source-root anchor: from the anchor file, walk up to an ancestor directory named `kbe`
 /// (TS `findKbeRootAnchor`,`src/workspaceDiscovery.ts:209-221`)。
 pub fn find_kbe_root_anchor(file: &Path) -> Option<PathBuf> {
     let mut dir = file.parent()?;
@@ -349,7 +349,7 @@ pub fn find_kbe_root_anchor(file: &Path) -> Option<PathBuf> {
     }
 }
 
-/// 极简 `.gitmodules` 解析:只取 `path = X` 行的值(ROOT-004)。
+/// Minimal `.gitmodules` parsing: only takes the value of `path = X` lines (ROOT-004).
 fn parse_gitmodules_paths(gitmodules: &Path) -> Vec<String> {
     let text = match std::fs::read_to_string(gitmodules) {
         Ok(t) => t,
@@ -390,13 +390,13 @@ mod tests {
 
     #[test]
     fn entitydef_cpp_without_kbe_ancestor_is_ignored() {
-        // 无 kbe 祖先的引擎源文件名:不记引擎源码根(不编造)。
+        // Engine source file names without a kbe ancestor: no engine source root recorded (do not fabricate).
         let dir = temp_dir("nokbe");
         std::fs::write(dir.join("entitydef.cpp"), "").unwrap();
         std::fs::write(dir.join("entity_table_mysql.cpp"), "").unwrap();
         let result = scan_workspace_anchors(&dir, &ScanOptions::default());
         assert!(result.kbe_source_roots.is_empty());
-        // 直接探测:向上找不到 kbe → None;根路径自身无 parent → None。
+        // Direct probe: no kbe found upward → None; the root path itself has no parent → None.
         assert_eq!(find_kbe_root_anchor(&dir.join("entitydef.cpp")), None);
         assert_eq!(find_kbe_root_anchor(Path::new("/")), None);
         std::fs::remove_dir_all(&dir).unwrap();
@@ -404,7 +404,7 @@ mod tests {
 
     #[test]
     fn entitydef_cpp_with_kbe_ancestor_records_deduped_root() {
-        // kbe 祖先形态:两个锚文件命中同一 kbe 根 → 去重只记一次。
+        // kbe ancestor shape: two anchor files hitting the same kbe root → deduped, recorded once.
         let dir = temp_dir("kbe");
         let src = dir.join("kbe/src/server");
         std::fs::create_dir_all(&src).unwrap();
@@ -421,10 +421,10 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = temp_dir("perm");
         let locked = dir.join("locked");
-        // 可读的一支:真实 entity_defs 锚点。
+        // The readable leg: real entity_defs anchors.
         std::fs::create_dir_all(dir.join("entity_defs")).unwrap();
         std::fs::write(dir.join("entity_defs/ok.def"), "").unwrap();
-        // 锁死的一支:锚点在里面,读失败必须整个跳过。
+        // The locked leg: anchors are inside; a read failure must skip the whole thing.
         std::fs::create_dir_all(locked.join("entity_defs")).unwrap();
         std::fs::write(locked.join("entity_defs/secret.def"), "").unwrap();
         let mut perms = std::fs::metadata(&locked).unwrap().permissions();
@@ -432,7 +432,7 @@ mod tests {
         std::fs::set_permissions(&locked, perms).unwrap();
 
         let result = scan_workspace_anchors(&dir, &ScanOptions::default());
-        // 读失败跳过不 panic;只有可读一支的锚点被记录。
+        // Read failures skip without panic; only the readable leg's anchors get recorded.
         assert_eq!(result.entity_defs, vec![dir.join("entity_defs")]);
 
         let mut perms = std::fs::metadata(&locked).unwrap().permissions();
@@ -448,13 +448,13 @@ mod tests {
         let sub = dir.join("sub");
         std::fs::create_dir_all(&sub).unwrap();
         std::fs::write(sub.join("entities.xml"), "").unwrap();
-        // 符号链接 → 文件:按文件分支处理(锚点名看链接名)。
+        // Symlink → file: handled by the file branch (anchor name uses the link name).
         std::os::unix::fs::symlink(sub.join("entities.xml"), dir.join("entities.xml")).unwrap();
-        // 符号链接 → 目录(非环):下降进目标。
+        // Symlink → directory (not a cycle): descend into the target.
         std::os::unix::fs::symlink(sub, dir.join("link")).unwrap();
-        // 符号链接 → 环(指回工作区根):canonical 身份已见 → 跳过 + RK004。
+        // Symlink → cycle (pointing back to the workspace root): canonical identity already seen → skip + RK004.
         std::os::unix::fs::symlink(&dir, dir.join("self")).unwrap();
-        // 悬空符号链接:解析失败按普通条目忽略,不 panic。
+        // Dangling symlinks: resolve failures are ignored as plain entries, no panic.
         std::os::unix::fs::symlink(dir.join("gone.xml"), dir.join("dangling.xml")).unwrap();
 
         let opts = ScanOptions {
@@ -462,8 +462,8 @@ mod tests {
             ..Default::default()
         };
         let result = scan_workspace_anchors(&dir, &opts);
-        // 三路各一份:真实目录 sub/、目录链接 link/(跟随下降)、
-        // 文件链接 entities.xml(按链接名收录)。
+        // One entry per path: real directory sub/, directory link link/ (followed down),
+        // file link entities.xml (recorded by link name).
         assert_eq!(result.entities_xml.len(), 3, "{:?}", result.entities_xml);
         let ends: Vec<String> = result
             .entities_xml
@@ -482,7 +482,7 @@ mod tests {
             ends.iter().any(|s| s.ends_with("/entities.xml")),
             "{ends:?}"
         );
-        // 环被跳过且带 RK004 诊断。
+        // The cycle is skipped and carries an RK004 diagnostic.
         assert_eq!(
             result.cycles_skipped.len(),
             1,
@@ -498,21 +498,21 @@ mod tests {
     #[test]
     fn boundaries_mark_submodules_vendored_and_git_markers() {
         let dir = temp_dir("boundary");
-        // vendored 名单目录:边界内锚点仍进原始集,解析期降级。
+        // Vendored-list directories: anchors inside the boundary still enter the raw set, downgraded at resolve time.
         let vendor = dir.join("vendor");
         std::fs::create_dir_all(vendor.join("lib")).unwrap();
         std::fs::write(vendor.join("lib/x.def"), "").unwrap();
-        // .gitmodules 命名的子模块路径。
+        // Submodule paths named by .gitmodules.
         std::fs::write(
             dir.join(".gitmodules"),
             "[submodule \"a\"]\npath = othermod\npath =\nsubpath = ignored\n",
         )
         .unwrap();
-        // 真实 submodule checkout 形态:.git 目录标记(名字必须精确)。
+        // Real submodule checkout shape: .git directory marker (the name must be exact).
         let nested = dir.join("nested");
         std::fs::create_dir_all(nested.join(".git")).unwrap();
         std::fs::write(nested.join("entities.xml"), "").unwrap();
-        // 兄弟目录带 .git 文件(非目录)→ 不算边界标记。
+        // A sibling directory with a .git file (not a directory) → does not count as a boundary marker.
         let filegit = dir.join("filegit");
         std::fs::create_dir_all(&filegit).unwrap();
         std::fs::write(filegit.join(".git"), "gitdir: elsewhere\n").unwrap();
@@ -524,7 +524,7 @@ mod tests {
             .filter(|b| b.kind == BoundaryKind::Submodule)
             .map(|b| b.path.to_string_lossy().into_owned())
             .collect();
-        // gitmodules 命名 + .git 目录标记各记一条(路径不同);.git 文件不算。
+        // gitmodules naming + .git directory marker each record one entry (different paths); a .git file does not count.
         assert_eq!(submodule_paths.len(), 2, "{submodule_paths:?}");
         assert!(
             submodule_paths.iter().any(|p| p.ends_with("othermod")),
@@ -541,11 +541,11 @@ mod tests {
             .collect();
         assert_eq!(vendored.len(), 1);
         assert!(vendored[0].path.ends_with("vendor"));
-        // 边界内/外锚点判定。
+        // Inside/outside-boundary anchor judgment.
         assert!(result.anchor_is_foreign(&dir, &vendor.join("lib/x.def")));
         assert!(result.anchor_is_foreign(&dir, &nested.join("entities.xml")));
         assert!(!result.anchor_is_foreign(&dir, &dir.join("outside.def")));
-        // 边界本身不算"内部锚点"(必须严格在边界之内)。
+        // The boundary itself does not count as an "internal anchor" (must be strictly inside the boundary).
         assert!(!result.anchor_is_foreign(&dir, &nested));
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -554,21 +554,21 @@ mod tests {
     fn gitmodules_parser_tolerates_malformed_lines_and_missing_file() {
         let dir = temp_dir("gm");
         let gm = dir.join(".gitmodules");
-        // 只有 `path =` 前缀行取值;空值/其他键/前缀不精确的行都跳过。
+        // Only `path =`-prefixed lines yield values; empty values/other keys/inexact prefixes are all skipped.
         std::fs::write(
             &gm,
             "path = a\npath  =  b\ncpath = c\npathX = d\npath =\n   path = e\n",
         )
         .unwrap();
         assert_eq!(parse_gitmodules_paths(&gm), vec!["a", "b", "e"]);
-        // 读失败(路径不存在)→ 空表,不 panic。
+        // Read failure (path missing) → empty table, no panic.
         assert!(parse_gitmodules_paths(&dir.join("missing.gitmodules")).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn prescan_with_root_less_dir_name_is_noop() {
-        // 工作区根本身无 file_name(如 "/"):vendored 判定跳过,不 panic。
+        // The workspace root itself has no file_name (e.g. "/"): vendored detection is skipped, no panic.
         let mut scanner = AnchorScanner::new(&ScanOptions::default());
         scanner.prescan_boundaries(Path::new("/"), &[]);
         assert!(scanner.result.boundaries.is_empty());
@@ -576,7 +576,7 @@ mod tests {
 
     #[test]
     fn default_options_mirror_ts_scan_budgets() {
-        // 默认预算与 TS 同源(ROOT-013):深度 7 / 条目上限非零。
+        // Default budgets share the source with TS (ROOT-013): depth 7 / nonzero entry cap.
         let opts = ScanOptions::default();
         assert_eq!(opts.max_depth, 7);
         assert!(opts.max_visited >= 20000);

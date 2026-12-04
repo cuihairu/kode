@@ -1,20 +1,20 @@
 /**
- * KBEngine 实体依赖关系 WebView
- * 使用 Mermaid.js 可视化实体依赖图
+ * KBEngine entity dependency WebView
+ * Visualizes the entity dependency graph with Mermaid.js
  *
- * IDE-RUST-007:图拓扑推导走 Rust 核心(`$/kode/dependency/graph`,从
- * entities.xml 登记实体出发 → 实体 def → 继承/接口/组件/属性类型 →
- * types.xml 对象类 → python 实现,全部边反向可索引)。Rust 不可用回落
- * TS EntityDependencyAnalyzer(降级 entity→entity 图,徽章「TS 兜底」)。
- * 两源图先归一为 RenderGraph 再渲染:TS 兜底源输出与迁移前逐字节一致,
- * Rust 源按节点 kind 分 emoji/classDef、按边 kind 分箭头,带三关键路径
- * 与节点点击跳转。
+ * IDE-RUST-007: graph topology derivation goes through the Rust core (`$/kode/dependency/graph`,
+ * starting from entities.xml registered entities -> entity def -> inheritance/interfaces/components/property
+ * types -> types.xml object classes -> python implementation; every edge is reverse-indexable). If Rust is
+ * unavailable, fall back to the TS EntityDependencyAnalyzer (degraded entity->entity graph, "TS fallback" badge).
+ * Both source graphs are normalized into a RenderGraph before rendering: the TS fallback output is byte-identical
+ * to pre-migration; the Rust source picks emoji/classDef by node kind and arrows by edge kind, with three critical paths and node-click jumps.
  *
- * C-20:同一面板双模式「dependency(实体依赖)| callgraph(Python 方法级
- * 调用图)」。callgraph 模式走 `$/kode/python/callgraph`(Rust ruff AST),
- * 收集 workspace 全部根 *.py 原文直传;归一为 CallGraphGraph 再渲染
- * (8 类边分箭头/样式,未解析被调方补 stub 节点,绝不丢调用点)。Rust
- * 不可用 = 面板徽标「Rust 不可用」+ 空图注记(无 TS 兜底,不虚构)。
+ * C-20: one panel, two modes "dependency (entity deps) | callgraph (Python method-level
+ * call graph)". Callgraph mode uses `$/kode/python/callgraph` (Rust ruff AST),
+ * collecting the raw text of all workspace root *.py and passing it straight through; normalized into
+ * CallGraphGraph before rendering (8 edge kinds get arrows/styles, unresolved callees get stub
+ * nodes, never dropping call sites). Rust unavailable = panel badge "Rust unavailable" +
+ * empty-graph note (no TS fallback, nothing invented).
  */
 
 import * as vscode from 'vscode';
@@ -30,7 +30,7 @@ import type { DependencyGraphSource } from './backend/warmupStages';
 import type { PanelWarmupSource } from './backend/backgroundWarmup';
 
 /**
- * 渲染层节点 kind(六员;TS 兜底源归一后全部是 entity)。
+ * Render-layer node kinds (six members; after normalization the TS fallback source yields only entity).
  */
 import {
   normalizeDependencyGraph,
@@ -79,38 +79,38 @@ export {
 
 
 /**
- * 实体依赖关系 WebView 面板
+ * Entity dependency WebView panel
  */
 export class EntityDependencyWebView {
   private panel: vscode.WebviewPanel | null = null;
   private analyzer: EntityDependencyAnalyzer;
   private currentRender: RenderGraph | null = null;
   private currentCallGraph: CallGraphGraph | null = null;
-  // RUST-178:关系浏览模式的懒加载视图状态(宿主驻留全图 + 可见子图模型,
-  // expand 消息逐层扩充;mode!=='relations' 时恒不消费)
+  // RUST-178: lazy-load view state for relations browse mode (host holds the full graph + a visible-subgraph model,
+  // expanded layer by layer via expand messages; never consumed when mode!=='relations')
   private relationsGraph: RenderGraph | null = null;
   private relationsModel: RelationsViewModel | null = null;
   private pendingExport: { format: 'png' | 'svg'; uri: vscode.Uri } | null = null;
   private mode: DependencyPanelMode = 'dependency';
-  // KODE-PERF-005:刷新代际守卫——并发刷新/关面板/切模式后旧 RPC 结果不写入。
-  // 每代刷新自增 refreshGeneration 并持 CancellationTokenSource;新一代开始
-  // 或面板关闭取消旧代(收集循环提前终止),旧代结果在写入面按代际弃置。
+  // KODE-PERF-005: refresh generation guard — after concurrent refresh / panel close / mode switch, stale RPC results are not written.
+  // Each refresh generation increments refreshGeneration and holds a CancellationTokenSource; when a new generation
+  // starts or the panel closes, the old one is cancelled (collection loops terminate early) and its results are discarded by generation at the write site.
   private refreshGeneration = 0;
   private refreshCancellation: vscode.CancellationTokenSource | null = null;
 
   constructor(
     private context: vscode.ExtensionContext,
     private outputChannel: vscode.OutputChannel,
-    // BG-WARM:后台预热产物源(面板只读缓存)。未注入(既有测试/装配)时
-    // 行为与迁移前逐字节一致——现算路径原样保留。
+    // BG-WARM: background prewarm artifact source (panel read-only cache). When not injected (existing tests / assembly),
+    // behavior is byte-identical to pre-migration — the compute-on-demand path is preserved as-is.
     private readonly warmup?: PanelWarmupSource
   ) {
     this.analyzer = new EntityDependencyAnalyzer(context);
   }
 
   /**
-   * KODE-PERF-005:写入面守卫——代际最新 + 面板在 + 模式未换代,三面齐才可写。
-   * 旧代(并发刷新被取代/关面板/切模式)任一不满足即整体弃置,不覆盖新代。
+   * KODE-PERF-005: write-site guard — latest generation + panel alive + mode not switched; all three must hold to write.
+   * A stale generation (superseded by a concurrent refresh / panel closed / mode switched) failing any check is discarded wholesale, never overwriting the new generation.
    */
   private canWriteRefresh(generation: number, expectedMode: DependencyPanelMode): boolean {
     return (
@@ -120,7 +120,7 @@ export class EntityDependencyWebView {
     );
   }
 
-  /** 面板标题(三模式)。 */
+  /** Panel title (three modes). */
   private panelTitle(): string {
     if (this.mode === 'callgraph') {
       return 'KBEngine Python 调用图';
@@ -129,8 +129,8 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * BG-WARM:预热中进度页(部分结果位)。后台管线完成后 refreshGraph 复用
-   * 在跑产物渲染真图;标记类名 kbengine-warmup 供测试与样式锚定。
+   * BG-WARM: in-progress prewarm page (partial-results slot). After the background pipeline finishes, refreshGraph reuses
+   * the running artifact to render the real graph; the kbengine-warmup class name anchors tests and styles.
    */
   private getWarmupProgressHtml(): string {
     const snapshot = this.warmup?.snapshot();
@@ -148,9 +148,9 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * BG-WARM:预热阶段体的依赖图计算(Rust 优先 TS 兜底)——与 refreshGraph
-   * 现算同一出口(同一 analyzer 实例、同一 buildDependencyGraphInRust),
-   * 只是把计算挪到激活后台;产物经 warmup 产物面发布给面板只读复用。
+   * BG-WARM: the dependency graph computation inside the prewarm stage (Rust first, TS fallback) — same exit
+   * as refreshGraph's on-demand compute (same analyzer instance, same buildDependencyGraphInRust), just moved
+   * to the activation background; artifacts are published via the warmup artifact surface for the panel to reuse read-only.
    */
   async buildWarmupGraphSource(): Promise<DependencyGraphSource> {
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -161,7 +161,7 @@ export class EntityDependencyWebView {
           return { kind: 'rust', graph: rust };
         }
       } catch (rustError) {
-        // 与现算路径同口径:Rust 面异常按不可用处理,回落 TS 兜底
+        // Same semantics as the on-demand path: Rust-side exceptions count as unavailable and fall back to TS
         this.outputChannel.appendLine(`Rust 依赖图推导失败,回落 TS: ${rustError}`);
       }
     }
@@ -169,8 +169,8 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * 显示依赖图(mode:'dependency'|'callgraph'|'relations';已开面板时仅切换
-   * 模式并刷新)。
+   * Show the dependency graph (mode:'dependency'|'callgraph'|'relations'; when the panel is already open,
+   * only switches mode and refreshes).
    */
   async show(mode: DependencyPanelMode = 'dependency'): Promise<void> {
     const modeChanged = this.mode !== mode;
@@ -194,16 +194,16 @@ export class EntityDependencyWebView {
       }
     );
 
-    // 处理面板关闭
+    // Handle panel close
     this.panel.onDidDispose(() => {
-      // KODE-PERF-005:关面板即取消在途收集/RPC 代,旧代结果在写入面被弃。
+      // KODE-PERF-005: closing the panel cancels in-flight collection/RPC generations; stale results are discarded at the write site.
       this.refreshCancellation?.cancel();
       this.refreshCancellation?.dispose();
       this.refreshCancellation = null;
       this.panel = null;
     });
 
-    // 处理来自 WebView 的消息
+    // Handle messages from the WebView
     this.panel.webview.onDidReceiveMessage(
       async (message) => {
         switch (message.command) {
@@ -233,7 +233,7 @@ export class EntityDependencyWebView {
             }
             break;
           case 'expand':
-            // RUST-178:懒加载展开——纯核并入邻接后重渲染子图
+            // RUST-178: lazy-load expand — the pure core merges adjacency, then re-renders the subgraph
             this.expandRelations(message.nodeId);
             break;
         }
@@ -242,23 +242,23 @@ export class EntityDependencyWebView {
       this.context.subscriptions
     );
 
-    // 初始加载图数据
+    // Load graph data initially
     await this.refreshGraph();
   }
 
   /**
-   * 刷新依赖图:按模式分流。
-   * - dependency:Rust 核心优先(实体→def→接口/组件/types.xml/python 全图),
-   *   不可用(无 gate/调用失败/形状不符)回落 TS 分析器(降级实体图)。
-   * - callgraph:收集 workspace 全部根 *.py 原文直传 Rust `$/kode/python/callgraph`;
-   *   Rust 不可用 → 面板徽标「Rust 不可用」+ 空图注记(无 TS 兜底,不虚构)。
+   * Refresh the dependency graph: dispatch by mode.
+   * - dependency: Rust core first (entity->def->interfaces/components/types.xml/python full graph);
+   *   if unavailable (no gate / call failure / shape mismatch), fall back to the TS analyzer (degraded entity graph).
+   * - callgraph: collect the raw text of all workspace root *.py and pass it straight to Rust `$/kode/python/callgraph`;
+   *   Rust unavailable -> panel badge "Rust unavailable" + empty-graph note (no TS fallback, nothing invented).
    */
   private async refreshGraph(): Promise<void> {
     if (!this.panel) {
       return;
     }
-    // KODE-PERF-005:新一代刷新开始——取消旧代收集 + 代际自增,旧代结果在
-    // 写入面被弃(同模式并发刷新的旧代不再覆盖新代;关面板/切模式同守卫)。
+    // KODE-PERF-005: a new refresh generation starts — cancel the old generation's collection + bump the generation; stale results are
+    // discarded at the write site (a stale generation from a concurrent same-mode refresh no longer overwrites the new one; panel close / mode switch share the same guard).
     const previous = this.refreshCancellation;
     const cancellation = new vscode.CancellationTokenSource();
     this.refreshCancellation = cancellation;
@@ -272,33 +272,33 @@ export class EntityDependencyWebView {
         return;
       }
       if (this.mode === 'relations') {
-        // RUST-178:关系浏览模式——同一图采集面,聚焦实体后懒加载子图
+        // RUST-178: relations browse mode — same graph collection surface; after focusing an entity, lazily load the subgraph
         await this.refreshRelations(generation, cancellation);
         return;
       }
       const render = await this.acquireDependencyRender(generation, cancellation, 'dependency');
 
-      // RPC 在途面复检(KODE 审核发现)+ KODE-PERF-005 代际守卫:面板在途
-      // 关闭(panel=null)或代际已换代(并发刷新/切模式)时旧结果不得渲染进
-      // 当前视图——本轮旧代渲染整体丢弃(新一代刷新自会写入最新数据)。
+      // In-flight RPC recheck (found in KODE review) + KODE-PERF-005 generation guard: if the panel closes mid-flight
+      // (panel=null) or the generation has advanced (concurrent refresh / mode switch), stale results must not render into
+      // the current view — this round's stale render is dropped wholesale (the new refresh generation writes the latest data itself).
       if (!this.canWriteRefresh(generation, 'dependency')) {
         return;
       }
-      // KODE-PERF-005:取消代不满足 canWriteRefresh(已 return);此处 render 为
-      // 空仅剩「本代未取消但推导得空」的异常态,按空图处理不写 null。
+      // KODE-PERF-005: a cancelled generation fails canWriteRefresh (already returned); render being
+      // empty here leaves only the anomalous "generation not cancelled but derivation came up empty" case; treat it as an empty graph, do not write null.
       if (!render) {
         return;
       }
 
       this.currentRender = render;
 
-      // 生成 Mermaid 图
+      // Generate the Mermaid graph
       const mermaidGraph = this.generateMermaidGraph(render);
 
-      // 获取 Webview 内容
+      // Get the Webview content
       this.panel.webview.html = this.getWebviewContent(mermaidGraph, render, null, false);
     } catch (error) {
-      // KODE-PERF-005:旧代被取代/取消时错误不再冒泡成「刷新依赖图失败」。
+      // KODE-PERF-005: when a stale generation is superseded/cancelled, its error no longer bubbles up as "refresh dependency graph failed".
       if (generation !== this.refreshGeneration) {
         return;
       }
@@ -308,10 +308,10 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * RUST-178:依赖全图采集面(dependency/relations 两模式共用)——warmup
-   * 只读缓存(面板还空着这一次)→ Rust 核心 → TS 兜底,原 refreshGraph
-   * 采集段原样抽取;写入面仍归各模式(canWriteRefresh 按 expectedMode 分
-   * 支判定,依赖模式行为与抽取前逐字节一致)。
+   * RUST-178: full dependency graph collection surface (shared by dependency/relations modes) — warmup
+   * read-only cache (only this first open while the panel is still empty) -> Rust core -> TS fallback; the original
+   * refreshGraph collection section is extracted as-is; the write site still belongs to each mode
+   * (canWriteRefresh branches on expectedMode; dependency-mode behavior is byte-identical to pre-extraction).
    */
   private async acquireDependencyRender(
     generation: number,
@@ -320,12 +320,12 @@ export class EntityDependencyWebView {
   ): Promise<RenderGraph | null> {
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
     let render: RenderGraph | null = null;
-    // BG-WARM 只读缓存:预热产物 done → 直接归一渲染,零 findFiles/零 analyze;
-    // running → 先出进度页,复用在跑任务(同一 Promise,阶段只算一次),完成后
-    // 渲染;missing/failed/cancelled → 回落既有现算路径(不拿失败当结果)。
-    // 失效口径:缓存只服务「面板还空着」这一次打开——已出图后再刷新(源文件
-    // 改动、手动刷新、切模式回切)一律现算,否则激活期快照会永久盖住用户之后
-    // 的修改。
+    // BG-WARM read-only cache: prewarm artifact done -> normalize and render directly, zero findFiles / zero analyze;
+    // running -> show the progress page first and reuse the running task (same Promise, the stage computes once); when done,
+    // render; missing/failed/cancelled -> fall back to the existing on-demand path (never treat failure as a result).
+    // Invalidation rule: the cache serves only the first open while the panel is still empty — any refresh after a graph has shown (source file
+    // changes, manual refresh, switching modes and back) always recomputes; otherwise the activation-time snapshot would permanently override the user's later
+    // edits.
     const cached =
       this.currentRender === null
         ? this.warmup?.peekArtifact<DependencyGraphSource>('dependencyGraph')
@@ -352,7 +352,7 @@ export class EntityDependencyWebView {
           render = normalizeRustGraph(rust);
         }
       } catch (rustError) {
-        // Rust 面异常按不可用处理(与返回 null 同),回落 TS 兜底
+        // Rust-side exceptions count as unavailable (same as returning null); fall back to TS
         this.outputChannel.appendLine(`Rust 依赖图推导失败,回落 TS: ${rustError}`);
       }
     }
@@ -363,10 +363,10 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * RUST-178:关系浏览模式刷新——与依赖模式同一图采集面(warmup 只读缓存/
-   * Rust 核心/TS 兜底),聚焦实体(活跃编辑器 .def/.py 基名 → 候选 QuickPick)
-   * 后由纯核建立懒加载视图模型;面板只渲染可见子图,点击未展开节点经
-   * expand 消息逐层扩充。用户取消候选/图空时不虚构焦点,面板留占位空态。
+   * RUST-178: relations browse mode refresh — same graph collection surface as dependency mode (warmup read-only
+   * cache / Rust core / TS fallback); after focusing an entity (active editor .def/.py base name -> candidate QuickPick),
+   * the pure core builds the lazy-load view model; the panel renders only the visible subgraph, and clicking an unexpanded
+   * node expands it layer by layer via expand messages; canceled candidates or empty graph invent no focus, panel keeps a placeholder empty state.
    */
   private async refreshRelations(
     generation: number,
@@ -377,14 +377,14 @@ export class EntityDependencyWebView {
       return;
     }
     if (!render || render.nodes.length === 0) {
-      // 图空/推导得空:出占位空态(与依赖模式空图注记同形),不静默白板
+      // Empty graph / empty derivation: show the placeholder empty state (same shape as dependency mode's empty-graph note), never a silent blank
       if (this.panel) {
         this.panel.webview.html = this.getWebviewContent('', null, null, false);
       }
       return;
     }
     const focusId = await this.resolveRelationsFocus(render);
-    // QuickPick await 期间面板可能关闭/切模式/刷新换代——旧代一律弃置
+    // While awaiting the QuickPick, the panel may close / switch modes / advance generations — stale generations are always discarded
     if (!this.canWriteRefresh(generation, 'relations')) {
       return;
     }
@@ -396,7 +396,7 @@ export class EntityDependencyWebView {
     }
     const result = createEntityRelationsViewModel(render, focusId);
     if (!result.ok) {
-      // 焦点解析失败(候选选定后图已换代等),不虚构
+      // Focus resolution failed (e.g. the graph advanced after a candidate was picked) — invent nothing
       return;
     }
     this.relationsGraph = render;
@@ -412,9 +412,9 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * RUST-178:焦点解析——活跃编辑器 .def/.py 文件基名先试(实体脚本与
-   * 实体同名的项目惯例),解析不到出候选 QuickPick(实体优先);取消返回
-   * null(面板留空态,不猜)。
+   * RUST-178: focus resolution — try the active editor .def/.py base name first (project convention: the entity
+   * script shares the entity's name); if unresolved, show a candidate QuickPick (entities first); cancel returns
+   * null (the panel keeps its empty state, no guessing).
    */
   private async resolveRelationsFocus(render: RenderGraph): Promise<string | null> {
     const activeUri = vscode.window.activeTextEditor?.document.uri;
@@ -438,8 +438,8 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * RUST-178:懒展开——纯核把目标节点的全图邻接(双向)并入可见集后重渲染
-   * 子图;幂等重放(重复点击/已展开/未知节点)零增量不重渲染。
+   * RUST-178: lazy expand — the pure core merges the target node's full-graph adjacency (both directions) into the
+   * visible set, then re-renders the subgraph; idempotent replays (repeat clicks / already expanded / unknown nodes) add nothing and skip the re-render.
    */
   private expandRelations(nodeId: string): void {
     if (!this.panel || !this.relationsGraph || !this.relationsModel) {
@@ -462,18 +462,18 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * KODE-PERF-004:收集 workspace 全部根 *.py。
-   * - 多根:遍历全部 workspaceFolders(旧码只取根[0])并按 fsPath 去重;
-   * - 超 10,000 文件明确策略:发现全量→按路径排序→取前上限→truncated
-   *   标记(面板出「已截断」警告条并如实显示发现总数,绝不静默装完整);
-   * - 宿主不阻塞:有界并发异步读(旧码同步 readWorkspaceTextFile 逐文件阻塞)。
+   * KODE-PERF-004: collect all workspace root *.py files.
+   * - Multi-root: walk every workspaceFolders entry (old code took only roots[0]) and dedupe by fsPath;
+   * - Over 10,000 files, explicit policy: discover all -> sort by path -> take the first limit -> truncated
+   *   flag (the panel shows a "truncated" warning bar and reports the true discovered total, never silently pretending complete);
+   * - Host never blocked: bounded concurrent async reads (old code blocked file by file via sync readWorkspaceTextFile).
    */
   private async collectPythonFiles(
     token?: vscode.CancellationToken
   ): Promise<CollectedPythonFiles> {
     const merged = new Map<string, vscode.Uri>();
     for (const folder of vscode.workspace.workspaceFolders ?? []) {
-      // KODE-PERF-005:取消代不再发起新根收集(旧代结果在写入面被弃)。
+      // KODE-PERF-005: a cancelled generation starts no new root collection (stale results are discarded at the write site).
       if (token?.isCancellationRequested) {
         break;
       }
@@ -487,7 +487,7 @@ export class EntityDependencyWebView {
         merged.set(uri.fsPath, uri);
       }
     }
-    // 确定序:截断保留稳定前缀,不因 findFiles 序抖动而漂移。
+    // Deterministic order: truncation keeps a stable prefix and never drifts with findFiles ordering jitter.
     const all = [...merged.values()].sort((a, b) => a.fsPath.localeCompare(b.fsPath));
     const totalDiscovered = all.length;
     const selected =
@@ -499,7 +499,7 @@ export class EntityDependencyWebView {
     };
   }
 
-  /** 有界并发异步读(默认 8 路);单文件读失败回落空串(与旧同步口径一致)。 */
+  /** Bounded concurrent async reads (8 at a time by default); a single-file read failure falls back to an empty string (matching the old sync semantics). */
   private async readPythonFilesAsync(
     uris: vscode.Uri[],
     token?: vscode.CancellationToken
@@ -510,7 +510,7 @@ export class EntityDependencyWebView {
       { length: Math.min(CALLGRAPH_READ_CONCURRENCY, uris.length) },
       async () => {
         while (nextIndex < uris.length) {
-          // KODE-PERF-005:取消代不再拉取新文件(在读面尽早停,不空耗 IO)。
+          // KODE-PERF-005: a cancelled generation stops pulling new files (stop early at the read site; do not burn IO for nothing).
           if (token?.isCancellationRequested) {
             break;
           }
@@ -522,8 +522,8 @@ export class EntityDependencyWebView {
             const bytes = await vscode.workspace.fs.readFile(uri);
             text = Buffer.from(bytes).toString('utf8');
           } catch {
-            // 读失败(文件消失/IO):回落空串,与旧 readWorkspaceTextFile 一致,
-            // 保持「选中文件数 = Rust 输入数」口径,不静默丢文件。
+            // Read failure (file gone / IO error): fall back to an empty string, matching the old readWorkspaceTextFile,
+            // preserving the "selected file count = Rust input count" rule; never silently drop files.
           }
           files.push({ path: uri.fsPath, text });
         }
@@ -533,7 +533,7 @@ export class EntityDependencyWebView {
     return files;
   }
 
-  /** callgraph 模式刷新:收集全部根 *.py → Rust RPC → 归一 → 渲染。 */
+  /** callgraph mode refresh: collect all root *.py -> Rust RPC -> normalize -> render. */
   private async refreshCallGraph(
     generation: number,
     token: vscode.CancellationToken
@@ -544,11 +544,11 @@ export class EntityDependencyWebView {
     let callGraph: CallGraphGraph | null = null;
     let rustUnavailable = false;
     try {
-      // KODE-PERF-004:多根收集(旧码 root[0] 单根);process_topology.xml
-      // 是项目级清单,仍取主根(根[0]),无根时空清单。
+      // KODE-PERF-004: multi-root collection (old code used the single root[0]); process_topology.xml
+      // is a project-level manifest, still taken from the main root (roots[0]); with no roots, an empty manifest.
       const collected = await this.collectPythonFiles(token);
-      // KODE-PERF-005:收集在途被取消(关面板/切模式/并发刷新)→ 不再发 RPC、
-      // 不读清单,旧代整体丢弃。
+      // KODE-PERF-005: if an in-flight collection is cancelled (panel close / mode switch / concurrent refresh) -> no more RPC,
+      // no manifest read; the stale generation is dropped wholesale.
       if (token.isCancellationRequested) {
         return;
       }
@@ -562,7 +562,7 @@ export class EntityDependencyWebView {
       });
       if (rust) {
         const normalized = normalizeCallGraph(rust);
-        // KODE-PERF-004:截断信息并入渲染图(面板出警告条,不静默装完整)。
+        // KODE-PERF-004: truncation info is merged into the rendered graph (the panel shows a warning bar, never silently pretending complete).
         callGraph = collected.truncated
           ? {
             ...normalized,
@@ -577,7 +577,7 @@ export class EntityDependencyWebView {
         rustUnavailable = true;
       }
     } catch (rustError) {
-      // KODE-PERF-005:旧代(被取代/取消)的错误不冒泡成「Rust 调用图失败」。
+      // KODE-PERF-005: a stale generation's (superseded/cancelled) error does not bubble up as "Rust callgraph failed".
       if (token.isCancellationRequested || generation !== this.refreshGeneration) {
         return;
       }
@@ -585,9 +585,9 @@ export class EntityDependencyWebView {
       this.outputChannel.appendLine(`Rust 调用图失败: ${rustError}`);
     }
 
-    // KODE-PERF-005 代际守卫(取代在途面复检):collect/RPC 在途时面板关闭
-    // (panel=null)的写入会 TypeError 冒泡;在途 setMode 切回 dependency 或
-    // 并发同模式刷新时,旧代调用图不得渲染——本轮旧代结果整体丢弃。
+    // KODE-PERF-005 generation guard (in-flight supersede recheck): if the panel closes while collect/RPC is in flight,
+    // writes with (panel=null) would TypeError and bubble; if an in-flight setMode switches back to dependency, or
+    // a concurrent same-mode refresh runs, the stale callgraph must not render — this round's stale results are dropped wholesale.
     if (!this.canWriteRefresh(generation, 'callgraph')) {
       return;
     }
@@ -602,7 +602,7 @@ export class EntityDependencyWebView {
     );
   }
 
-  /** `<root>/process_topology.xml` 原文(缺省 null → RPC 侧空清单)。 */
+  /** Raw text of `<root>/process_topology.xml` (null when absent -> empty manifest on the RPC side). */
   private async readProcessTopologyText(root: string): Promise<string | null> {
     const uri = vscode.Uri.joinPath(vscode.Uri.file(root), 'process_topology.xml');
     try {
@@ -614,7 +614,7 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * 生成 Mermaid 图(按图来源分流:Rust 核心/TS 兜底)
+   * Generate the Mermaid graph (dispatch by graph source: Rust core / TS fallback)
    */
   private generateMermaidGraph(graph: RenderGraph): string {
     return graph.source === 'rust' ? renderRustMermaid(graph) : renderLegacyMermaid(graph);
@@ -622,8 +622,8 @@ export class EntityDependencyWebView {
 
 
   /**
-   * 获取 Webview 内容(双模式:dependency 渲染 RenderGraph;callgraph 渲染
-   * CallGraphGraph,Rust 不可用时出空图注记)
+   * Get the Webview content (two modes: dependency renders a RenderGraph; callgraph renders a
+   * CallGraphGraph, with an empty-graph note when Rust is unavailable)
    */
   private getWebviewContent(
     mermaidGraph: string,
@@ -631,9 +631,9 @@ export class EntityDependencyWebView {
     callGraph: CallGraphGraph | null,
     rustUnavailable: boolean
   ): string {
-    // SRC-012:HTML 模板半边已迁 entityDependencyWebViewHtml.ts;
-    // 此处只补面板态入参(标题/模式/mermaidUri/cspSource/nonce)并委托,
-    // 产出与迁移前逐字节一致(thin wrapper,测试经私有 cast 调用不变)。
+    // SRC-012: the HTML template half has moved to entityDependencyWebViewHtml.ts;
+    // this side only adds the panel-state inputs (title/mode/mermaidUri/cspSource/nonce) and delegates,
+    // producing byte-identical output to pre-migration (thin wrapper; tests call it via a private cast, unchanged).
     return renderEntityDependencyWebview({
       mode: this.mode,
       title: this.panelTitle(),
@@ -653,7 +653,7 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * 打开图中节点对应的文件
+   * Open the file matching the clicked graph node
    */
   private async openNode(filePath: string): Promise<void> {
     if (!filePath) {
@@ -669,7 +669,7 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * 打开实体文件
+   * Open the entity file
    */
   private async openEntityFile(entityName: string): Promise<void> {
     const node = this.analyzer.getEntityNode(entityName);
@@ -687,7 +687,7 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * 导出图表
+   * Export the diagram
    */
   private async exportGraph(format: 'png' | 'svg'): Promise<void> {
     const hasGraph = this.mode === 'callgraph' ? !!this.currentCallGraph : !!this.currentRender;
@@ -743,7 +743,7 @@ export class EntityDependencyWebView {
   }
 
   /**
-   * 清理资源
+   * Dispose resources
    */
   dispose(): void {
     if (this.panel) {

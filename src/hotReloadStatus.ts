@@ -2,20 +2,20 @@ import * as vscode from 'vscode';
 import type { HotReloadTimerDeps } from './hotReload';
 import { HOT_RELOAD_TOGGLE_COMMAND, toggleHotReloadEnabled } from './hotReloadToggle';
 
-// 热更新状态栏反馈(KODE2 backlog HR-UI-001,docs/kode2/KODE_2_COMPLETE_TODO.md:572):
-// 状态栏区分监视、发送、未确认、已核验应用与失败。
-// 动作完成无错只记未确认；只有调用方核验整批引擎回执后才可 setApplied。
-// 状态文案与日志同源。
-// 用户令 2026-11-06:热更默认开启 → 状态栏点击 = 一键关/开(执行
-// kbengine.hotReload.toggle,写回配置),开日志仍走 kbengine.hotReload.showLog
-// 命令面;开与关的说明提示随开关出。状态变更经节流合并(HR-UI-007 同思路):
-// 首个状态即时上屏,节流窗内的后续变更合并成一次尾沿渲染。
+// Hot reload status bar feedback (KODE2 backlog HR-UI-001, docs/kode2/KODE_2_COMPLETE_TODO.md:572):
+// The status bar distinguishes watching, sending, unconfirmed, verified-applied, and failed.
+// A completed action with no error is only marked unconfirmed; setApplied is allowed only after the caller verifies the whole batch of engine receipts.
+// Status text and logs share the same source.
+// User order 2026-11-06: hot reload on by default -> clicking the status bar = one-click off/on (executes
+// kbengine.hotReload.toggle, writes back the config); opening the log still goes through kbengine.hotReload.showLog
+// command surface; on/off explanatory hints follow the toggle. Status changes are merged by throttling (same idea as HR-UI-007):
+// the first status renders immediately; later changes within the throttle window merge into one trailing render.
 //
-// HOT-VER(文件版本号):五种状态与版本号正交组合,不新增状态——单号=已同步
-// (`热更: 就绪 v3`),双号=待同步(`热更: … v2→v3`,左=基线/上次发送版本,
-// 右=盘上当前版本)。版本数据来自 HotReloadVersionSource(台账内版本簿,独立于
-// watcher 开关);未注入=纯五态文案,既有断言不回归。点击状态栏先刷新版本再把
-// 版本台账写进 OUTPUT。
+// HOT-VER (file version numbers): the five states combine orthogonally with version numbers, adding no new state -- a single number = synced
+// (`Hot reload: ready v3`); two numbers = pending sync (`Hot reload: ... v2->v3`, left = baseline/last sent version,
+// right = current on-disk version). Version data comes from HotReloadVersionSource (the in-ledger version book, independent of
+// the watcher switch); not injected = pure five-state text, existing assertions do not regress. Clicking the status bar refreshes the version first, then
+// writes the version ledger into OUTPUT.
 
 export const HOT_RELOAD_SHOW_LOG_COMMAND = 'kbengine.hotReload.showLog';
 export const HOT_RELOAD_LOG_CHANNEL_NAME = 'KBEngine 热更新';
@@ -30,13 +30,13 @@ export type HotReloadStatusKind =
   | 'applied'
   | 'failed';
 
-/** watch-off 的如实原因(§11.1:缺根与空 globs 绝不混为一谈) */
+/** Truthful reason for watch-off (§11.1: missing root and empty globs are never conflated) */
 export type HotReloadWatchOffReason = 'disabled' | 'empty-globs';
 
-/** 当前监视模式的来源(§11.1:显式配置 or 从 assetsRoot 派生) */
+/** Source of the current watch mode (§11.1: explicit config or derived from assetsRoot) */
 export type HotReloadGlobSource = 'explicit' | 'derived';
 
-/** 各状态的状态栏脸面;文案只描述已核实的事实,未确认不称成功 */
+/** Status bar face per state; text describes only verified facts, and unconfirmed is not called success */
 const STATUS_FACES: Record<HotReloadStatusKind, { text: string; tooltip: string }> = {
   'watch-off': {
     text: '$(eye-closed) 热更: 关',
@@ -70,8 +70,8 @@ const STATUS_FACES: Record<HotReloadStatusKind, { text: string; tooltip: string 
 };
 
 /**
- * 单文件版本徽标(HOT-VER):baseline=基线/上次已核验同步版本,current=盘上
- * 当前版本。二者相等=已同步(单号),不等=待同步(双号,基线→盘上)。
+ * Single-file version badge (HOT-VER): baseline = the synced version at baseline/last verification, current = the on-disk
+ * current version. Equal = synced (single number); unequal = pending sync (dual numbers, baseline -> on-disk).
  */
 export interface HotReloadVersionBadgeView {
   readonly file: string;
@@ -80,27 +80,27 @@ export interface HotReloadVersionBadgeView {
 }
 
 /**
- * 版本数据源(状态栏与 OUTPUT 报告共用):badge/pending/report 同步读台账内
- * 版本簿,refresh 异步重采盘上 token 并结算 applied 基线追平,返回是否有变化。
- * 数据源独立于 watcher 开关——watcher 只是它的默认事件来源之一,手动触发路径
- * (showFileState/retryFailed/右键手动发一次热更)写同一份台账同一实现。
+ * Version data source (shared by the status bar and the OUTPUT report): badge/pending/report read the ledger's
+ * version book synchronously; refresh asynchronously re-samples on-disk tokens, settles the applied baseline
+ * catch-up, and returns whether anything changed. Independent of the watcher switch — the watcher is only one
+ * of its default event sources; manual triggers (showFileState/retryFailed/right-click manual hot reload) write the same ledger through the same implementation.
  */
 export interface HotReloadVersionSource {
-  /** 当前活动文档的版本;不在监视范围/未跟踪则回落最近变更文件;全无=undefined */
+  /** Version of the current active document; falls back to the most recently changed file when out of watch scope/untracked; none at all = undefined */
   badge(): HotReloadVersionBadgeView | undefined;
-  /** 全部待同步文件(基线 ≠ 盘上当前),按文件路径排序 */
+  /** All files pending sync (baseline != on-disk current), sorted by file path */
   pending(): HotReloadVersionBadgeView[];
-  /** OUTPUT 版本台账行(当前文件/基线/盘上/每次版本跃迁与回执);无=空数组 */
+  /** OUTPUT version ledger rows (current file/baseline/on-disk/each version transition and receipt); none = empty array */
   report(): string[];
-  /** 重采盘上版本 + applied 基线追平;返回是否有变化(供补渲染收敛) */
+  /** Re-sample the on-disk version + applied baseline catch-up; returns whether anything changed (for re-render convergence) */
   refresh(): Promise<boolean>;
 }
 
-/** 版本号后缀:单号=已同步,双号=基线→盘上(不暴露 mtime:size 原始 token) */
+/** Version number suffix: single number = synced, dual numbers = baseline -> on-disk (does not expose the raw mtime:size token) */
 export const formatHotReloadVersionSuffix = (baseline: number, current: number): string =>
   baseline === current ? `v${current}` : `v${baseline}→v${current}`;
 
-/** 状态栏项最小面:真 vscode.StatusBarItem 的结构子集,测试用假体同形 */
+/** Status bar item minimal surface: structural subset of the real vscode.StatusBarItem; test fakes share the same shape */
 export interface StatusBarItemLike {
   text: string;
   command: string | vscode.Command | undefined;
@@ -110,7 +110,7 @@ export interface StatusBarItemLike {
   dispose(): void;
 }
 
-/** 输出通道最小面:appendLine/show/dispose,测试用假体同形 */
+/** Output channel minimal surface: appendLine/show/dispose; test fakes share the same shape */
 export interface OutputChannelLike {
   appendLine(line: string): void;
   show(): void;
@@ -122,15 +122,15 @@ export interface HotReloadStatusDeps {
   createOutputChannel(name: string): OutputChannelLike;
   registerCommand(command: string, handler: () => void): { dispose(): void };
   timers: HotReloadTimerDeps;
-  /** 节流窗毫秒;0 仍开窗(同刻变更合并到尾沿) */
+  /** Throttle window in milliseconds; 0 still opens a window (same-instant changes merge to the trailing edge) */
   readonly throttleMs?: number;
-  /** 时间源(日志行前缀);测试注固定值,缺省真时钟 */
+  /** Time source (log line prefix); tests inject a fixed value, default is the real clock */
   readonly now?: () => number;
-  /** 版本数据源(可选):注入即状态栏带文件版本徽标;不注入=纯五态文案 */
+  /** Version data source (optional): when injected, the status bar carries the file version badge; not injected = pure five-state text */
   readonly versions?: HotReloadVersionSource;
 }
 
-/** 本地时间 HH:MM:SS;纯函数便于直测 */
+/** Local time HH:MM:SS; pure function for easy direct testing */
 export const formatHotReloadTime = (epochMs: number): string => {
   const date = new Date(epochMs);
   const pad = (value: number): string => `${value < 10 ? '0' : ''}${value}`;
@@ -138,9 +138,9 @@ export const formatHotReloadTime = (epochMs: number): string => {
 };
 
 /**
- * 状态机控制器:状态栏渲染(节流合并)+ OUTPUT 日志(即时落账)。
- * 日志不受节流影响——它是审计面,每条触发/结果都必须在账上;
- * 节流只合并状态栏文字的渲染频次。
+ * State machine controller: status bar rendering (throttled merge) + OUTPUT log (immediate ledger writes).
+ * The log is not subject to throttling — it is the audit surface; every trigger/result must land in the ledger;
+ * throttling only merges the rendering frequency of the status bar text.
  */
 export class HotReloadStatusController {
   private readonly deps: HotReloadStatusDeps;
@@ -150,16 +150,16 @@ export class HotReloadStatusController {
   private readonly channel: OutputChannelLike;
   private readonly commandRegistrations: Array<{ dispose(): void }>;
   private kind: HotReloadStatusKind = 'watch-off';
-  /** 上次落账的变更日志行:内容没变的同态重复压掉,内容变了照记(§11.4) */
+  /** Last logged change log line: same-state repeats with unchanged content are suppressed; changed content is still logged (§11.4) */
   private lastChangeLog: string | undefined;
-  /** 状态附注(来源/glob/缺根补救等):只叠 tooltip,不改状态脸面 */
+  /** Status note (source/glob/missing-root remedy etc.): only layered onto the tooltip, never changes the status face */
   private tooltipNote: string | undefined;
-  /** RUST-400:需重启附注(结构变更未热更):只叠 tooltip,重启确认后清除 */
+  /** RUST-400: restart-required note (structural change not hot reloaded): only layered onto the tooltip, cleared after restart confirmation */
   private restartNote: string | undefined;
   private windowOpen = false;
   private pendingKind: HotReloadStatusKind | undefined;
   private windowHandle: unknown;
-  /** 版本重采在飞标记:渲染触发的补渲染收敛为「变了才再渲染」,不空转 */
+  /** Version re-sample in-flight flag: render-triggered re-renders converge to "re-render only when changed", no idle spinning */
   private refreshInFlight = false;
   private disposedFlag = false;
 
@@ -168,11 +168,11 @@ export class HotReloadStatusController {
     this.throttleMs = deps.throttleMs ?? HOT_RELOAD_STATUS_THROTTLE_MS;
     this.now = deps.now ?? (() => Date.now());
     this.bar = deps.createStatusBarItem(vscode.StatusBarAlignment.Right, 98);
-    // 点击状态栏 = 一键关/开(用户令 2026-11-06);开日志命令仍单独注册
+    // Clicking the status bar = one-click off/on (user order 2026-11-06); the open-log command is still registered separately
     this.bar.command = HOT_RELOAD_TOGGLE_COMMAND;
     this.channel = deps.createOutputChannel(HOT_RELOAD_LOG_CHANNEL_NAME);
-    // 命令面并集:开关命令(HOT-VER 之前已有)与开日志命令都注册;
-    // 开日志走带版本台账的入口(无版本数据源时退回纯开通道,原样)。
+    // Command surface union: both the toggle command (predating HOT-VER) and the open-log command are registered;
+    // open-log goes through the entry carrying the version ledger (falls back to plain channel opening when no version data source, unchanged).
     this.commandRegistrations = [
       deps.registerCommand(HOT_RELOAD_SHOW_LOG_COMMAND, () => this.showLogWithVersions()),
       deps.registerCommand(HOT_RELOAD_TOGGLE_COMMAND, () => this.toggleEnabled())
@@ -181,15 +181,15 @@ export class HotReloadStatusController {
     this.bar.show();
   }
 
-  /** 立即落日志行(带 time 前缀);不走节流 */
+  /** Log a line immediately (with the time prefix); bypasses throttling */
   log(text: string): void {
     this.channel.appendLine(`[${formatHotReloadTime(this.now())}] ${text}`);
   }
 
   /**
-   * watch-off 按原因如实提示(§11.1):`disabled` 与 `empty-globs` 两种原因
-   * 绝不混写;detail 带缺根/补救等上下文,tooltip 与日志同源。
-   */
+   * watch-off reports the reason faithfully (§11.1): the `disabled` and `empty-globs` reasons
+   * are never mixed; detail carries missing-root/remedy context, and tooltip and log share the same source.
+ */
   setWatchOff(reason: HotReloadWatchOffReason = 'disabled', detail?: string): void {
     const base =
       reason === 'empty-globs'
@@ -200,10 +200,10 @@ export class HotReloadStatusController {
   }
 
   /**
-   * 就绪:当前监视模式 + 来源一并上屏(§11.1 如实口径——用户要能看出
-   * 看的是显式配置还是 assetsRoot 派生)。日志保留既有前缀(消费方 includes
-   * 口径不变),来源与模式追加在后。
-   */
+   * Ready: the current watch mode + source are shown on screen together (§11.1 faithful reporting — the user must
+   * be able to tell whether an explicit config or an assetsRoot derivation is being watched). The log keeps the
+   * existing prefix (consumer includes semantics unchanged); source and mode are appended after it.
+ */
   setReady(globs: readonly string[], source: HotReloadGlobSource, debounceMs: number): void {
     const modes = globs.join(', ');
     this.setState(
@@ -214,14 +214,14 @@ export class HotReloadStatusController {
   }
 
   /**
-   * ready-with-error(§11.1):开着但监视范围解析不出来(缺 assetsRoot)——
-   * 显式报错 + 补救指路,绝不静默回落裸全工作区扫。
-   */
+   * ready-with-error (§11.1): on, but the watch scope cannot be resolved (missing assetsRoot) —
+   * an explicit error + remedy pointer, never a silent fall back to a bare whole-workspace scan.
+ */
   setReadyError(detail: string): void {
     this.setState('ready-with-error', `监视范围不可用: ${detail}`, detail);
   }
 
-  /** 触发到点、动作发起;triggers=去抖合并到的文件,debounceMs=实际去抖值 */
+  /** Trigger due, action initiated; triggers = files merged by the debounce, debounceMs = the actual debounce value */
   setSending(triggers: string[], debounceMs: number): void {
     this.setState('sending');
     const triggerText = triggers.length > 0 ? triggers.join(', ') : '(无文件路径)';
@@ -229,11 +229,11 @@ export class HotReloadStatusController {
   }
 
   /**
-   * 动作完成且无错;无业务回执,只记未确认,禁称成功。
+   * Action completed without error; no business receipt, only recorded as unconfirmed; never call it success.
    * IDE-UX-009: target = the endpoint that actually received the request
    * (observed via onRequest); when present, an extra target-instance line is
    * logged so the UI can show which instance this hotfix batch landed on.
-   */
+ */
   setSentUnverified(target?: string): void {
     this.setState('sent-unverified');
     this.log('结果: 已发送(未确认)——未校验业务回执');
@@ -252,24 +252,24 @@ export class HotReloadStatusController {
     this.log(`结果: 失败: ${detail}`);
   }
 
-  /** 触发到点但未配动作名:状态回落就绪,动作跳过仍记账 */
+  /** Trigger due but no action name configured: status falls back to ready, the skipped action is still logged */
   setSkippedNoAction(triggers: string[]): void {
     this.setState('ready');
     const triggerText = triggers.length > 0 ? triggers.join(', ') : '(无文件路径)';
     this.log(`触发到点但未配动作名(kbengine.hotReload.actionName), 跳过: ${triggerText}`);
   }
 
-  /** IDE-REV-024 结构性 def 变更:整批不发普通 reload,状态回落就绪(不是失败),日志记需重启原因 */
+  /** IDE-REV-024 structural def change: the whole batch sends no plain reload, status falls back to ready (not a failure), the log records the restart-required reason */
   setRestartRequired(reasons: string[], triggers: string[]): void {
-    // RUST-400:需重启原因叠进状态栏 tooltip(悬停可查为什么拦下),
-    // 与日志同源;重启确认(confirmDefBaseline)后 clearRestartNote 清除。
+    // RUST-400: the restart-required reason is layered into the status bar tooltip (hover shows why it was blocked),
+    // same source as the log; cleared by clearRestartNote after restart confirmation (confirmDefBaseline).
     this.restartNote = `需重启(结构变更未热更): ${reasons.join(';')}`;
     this.setState('ready');
     const triggerText = triggers.length > 0 ? triggers.join(', ') : '(无文件路径)';
     this.log(`结构性 def 变更需重启,不作为普通 reload 发送: ${reasons.join(';')} | 触发: ${triggerText}`);
   }
 
-  /** 重启确认后清除需重启 tooltip 附注(confirmDefBaseline 调用;无附注零动作) */
+  /** Clears the restart-required tooltip note after restart confirmation (called by confirmDefBaseline; no note = no-op) */
   clearRestartNote(): void {
     if (this.restartNote === undefined) {
       return;
@@ -278,16 +278,16 @@ export class HotReloadStatusController {
     this.render(this.kind);
   }
 
-  /** 开日志通道(既有各命令面共用,只开通道不加工) */
+  /** Opens the log channel (shared by the existing command surfaces; only opens the channel, no processing) */
   showLog(): void {
     this.channel.show();
   }
 
   /**
-   * 一键关/开:状态栏点击与 kbengine.hotReload.toggle 命令同一条路——
-   * 写回配置(不是内存开关),配置事件驱动 watcher 拆建;开关说明走非模态
-   * 提示,写回失败如实进日志与错误提示,不改状态机脸面。
-   */
+   * One-click off/on: the status bar click and the kbengine.hotReload.toggle command take the same path —
+   * write the config back (not an in-memory switch); config events drive watcher teardown/rebuild; the toggle
+   * explanation uses a non-modal prompt; write-back failure goes faithfully into the log and error prompt without changing the state machine face.
+ */
   private toggleEnabled(): void {
     void toggleHotReloadEnabled()
       .then(next => {
@@ -296,9 +296,9 @@ export class HotReloadStatusController {
             ? '一键开启: kbengine.hotReload.enabled=true(保存 .py 即发默认热更请求)'
             : '一键关闭: kbengine.hotReload.enabled=false(不再自动发送)'
         );
-        // 状态栏脸面必须跟着配置走:写回成功即切到对应状态,否则 bar.text
-        // 停留在旧脸面(点击后仍显示「关」)。关=watch-off(disabled 原因),
-        // 开=ready(就绪);ready 的版本块由 kickRefresh 重采补上。
+        // The status bar face must follow the config: a successful write-back switches to the matching state, otherwise bar.text
+        // stays on the old face (it still shows "off" after the click). Off = watch-off (disabled reason),
+        // on = ready; the ready version block is filled in by the kickRefresh re-sample.
         this.setState(
           next ? 'ready' : 'watch-off',
           next
@@ -310,8 +310,8 @@ export class HotReloadStatusController {
         const message = next
           ? '自动热更已开启:保存 .py 即向 http://127.0.0.1:8090/hotfix?module_name=<模块名> 发送(query 与 body 各带一份)'
           : '自动热更已关闭(kbengine.hotReload.enabled=false);点击状态栏「热更」项或再运行 kbengine.hotReload.toggle 可开启';
-        // 提示里保留开日志入口:状态栏点击已让位给一键关,日志面从这里走;
-        // 开日志带 HOT-VER 版本台账(无版本数据源时退回纯开通道)
+        // The prompt keeps the open-log entry: the status bar click has been given over to the one-click toggle, so the log surface goes from here;
+        // open-log carries the HOT-VER version ledger (falls back to plain channel opening when no version data source)
         void Promise.resolve(
           vscode.window.showInformationMessage(message, '打开日志').then(choice => {
             if (choice === '打开日志') {
@@ -330,10 +330,10 @@ export class HotReloadStatusController {
   }
 
   /**
-   * 开日志命令(HOT-VER):先重采盘上版本,把版本台账(当前文件/基线/
-   * 盘上/每次版本跃迁的时间与发送回执)落进 OUTPUT 再开通道;无版本数据源
-   * =原样开通道。
-   */
+   * Open-log command (HOT-VER): first re-sample the on-disk version, land the version ledger (current file/
+   * baseline/on-disk/each version transition's time and send receipt) into OUTPUT, then open the channel;
+   * no version data source = open the channel as before.
+ */
   showLogWithVersions(): void {
     const source = this.deps.versions;
     if (!source) {
@@ -355,7 +355,7 @@ export class HotReloadStatusController {
       });
   }
 
-  /** 版本数据变化(采样/回执/活动文档切换)→ 走同一节流窗补渲染一次 */
+  /** Version data change (sampling/receipt/active document switch) -> one re-render through the same throttle window */
   versionsChanged(): void {
     if (this.disposedFlag) {
       return;
@@ -379,11 +379,11 @@ export class HotReloadStatusController {
   }
 
   /**
-   * 状态转移 + 可选的变更日志(§11.4:来源/模式要「随状态栏与日志上屏」)。
-   * 记账口径:换态必记;同态但**内容变了**(derived→explicit、模式增减、缺根
-   * 补救出现)也记——否则 ready→ready 的来源切换只进 tooltip、日志留旧值;
-   * 内容一字不差的重复仍压掉(防配置抖动刷屏)。
-   */
+   * State transition + optional change log (§11.4: source/mode must "show up with the status bar and log").
+   * Ledger policy: every state change is logged; same state but **changed content** (derived -> explicit, mode
+   * add/remove, missing-root remedy appearing) is logged too — otherwise the ready -> ready source switch only
+   * reaches the tooltip with a stale log; verbatim-identical repeats stay suppressed (prevents config jitter flooding).
+ */
   private setState(
     kind: HotReloadStatusKind,
     changeLog?: string,
@@ -400,8 +400,8 @@ export class HotReloadStatusController {
     if ((changed || contentChanged) && changeLog) {
       this.log(changeLog);
     }
-    // force:用户显式动作(状态栏点击开关)不被节流窗吞掉——窗开着时只存
-    // pending 会拖到窗关才上屏,用户看着「点了没反应」。清窗立即可见。
+    // force: a user's explicit action (status bar toggle click) must not be swallowed by the throttle window — with the window open it is only stored
+    // as pending and would wait until the window closes to show up; the user sees "clicked but nothing happened". Clearing the window makes it visible immediately.
     if (force) {
       this.windowOpen = false;
       this.pendingKind = undefined;
@@ -414,9 +414,9 @@ export class HotReloadStatusController {
   }
 
   /**
-   * 节流渲染:窗关着 → 即时上屏并开窗;窗开着 → 只留最新,尾沿一次渲染。
-   * 尾沿渲染后再开窗,窗内无后续变更则计时器空放一次后归零。
-   */
+   * Throttled render: window closed -> render immediately and open the window; window open -> keep only the
+   * latest, render once at the trailing edge. The window reopens after that render; with no further changes inside it, the timer fires once emptily and resets to zero.
+ */
   private render(kind: HotReloadStatusKind): void {
     if (this.windowOpen) {
       this.pendingKind = kind;
@@ -442,15 +442,15 @@ export class HotReloadStatusController {
     const pending = source?.pending() ?? [];
     this.bar.text =
       badge === undefined ? face.text : `${face.text} ${formatHotReloadVersionSuffix(badge.baseline, badge.current)}`;
-    // 状态 tooltip 的来源/模式附注(§11.4)与版本块叠在一起,两个口径都保留;
-    // RUST-400:需重启附注也叠(与来源附注同层,不抢脸面)
+    // The status tooltip's source/mode note (§11.4) is layered together with the version block; both readings are kept;
+    // RUST-400: the restart-required note is layered too (same layer as the source note, without stealing the face)
     const base = this.tooltipNote ? `${face.tooltip};${this.tooltipNote}` : face.tooltip;
     const withRestart = this.restartNote ? `${base};${this.restartNote}` : base;
     this.bar.tooltip = this.buildTooltip(withRestart, badge, pending);
     this.kickRefresh();
   }
 
-  /** 状态 tooltip + 版本块:当前文件版本对 + 全部待同步文件版本对 */
+  /** Status tooltip + version block: the current file version pair + version pairs for all files pending sync */
   private buildTooltip(
     base: string,
     badge: HotReloadVersionBadgeView | undefined,
@@ -474,9 +474,9 @@ export class HotReloadStatusController {
   }
 
   /**
-   * 渲染后异步重采盘上版本:任何路径(watcher 事件/回执/手动触发/活动文档切换)
-   * 都经这一口收敛——采到变化才补渲染一次,没变化就地停,不空转。
-   */
+   * After rendering, asynchronously re-sample the on-disk version: every path (watcher events/receipts/manual
+   * triggers/active document switches) converges through this one gate — a re-render follows only when a change is sampled; with no change it stops right there, no idle spinning.
+ */
   private kickRefresh(): void {
     const source = this.deps.versions;
     if (!source || this.refreshInFlight || this.disposedFlag) {

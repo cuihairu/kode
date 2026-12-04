@@ -1,27 +1,27 @@
 /**
- * KSEM-STRUCT-04:FIXED_DICT 构造点诊断(缺键/多键/字段值结构错配)。
+ * KSEM-STRUCT-04: FIXED_DICT construction site diagnostics (missing keys/extra keys/field value structure mismatch).
  *
- * 引擎真源(fixeddict.h:pyscript::Map,STRUCT-01/02 盘点锚定):FD 是封闭
- * 字典——字段集在 types.xml <Properties> 声明序封闭,脚本侧以 dict 字面量
- * 构造后赋给 FD 型目标。确定结构消费点 = 赋值目标可解析为 FD 容器:
- * - `self.<属性> = {…}`(def 属性 <Type> 是 FD 别名);
- * - `self.<属性>["<键>"]… = {…}`(链解析落 FD 字段,复用 STRUCT-02 的
- *   resolveFixedDictSubscriptKey 单一解析链)。
+ * Engine ground truth (fixeddict.h: pyscript::Map, anchored by the STRUCT-01/02 inventory): an FD is a closed
+ * dict — the field set is closed in types.xml <Properties> declaration order; the script side builds a dict
+ * literal and assigns it to an FD-typed target. A definite structural consumer = the assignment target resolves to an FD container:
+ * - `self.<prop> = {…}` (the def property <Type> is an FD alias);
+ * - `self.<prop>["<key>"]… = {…}` (chain resolution lands on an FD field, reusing STRUCT-02's
+ *   resolveFixedDictSubscriptKey single resolution chain).
  *
- * 纯逻辑层,不 import vscode。判定(保守面,误报=0 优先):
- * - 只收整行 `self.<属性>[键…] = {` 形态;裸名目标/链式 RHS/增强赋值/
- *   `==`/调用目标一律不接管——普通 dict 不套封闭约束(验收原句);
- * - RHS 字面量跨行花括号配对(有界窗口,引号/行注释感知;三引号态跨行
- *   连续);未闭 → 整点不猜;
- * - 键全字面量且无 `** 展开`/动态键 → 缺键可判(声明集 − 字面量键);
- *   有展开或动态键(f 字串/变量/bytes 键)→ 键宇宙开放,缺键不报,多键
- *   照报(展开带不回一个字面量多键);
- * - 字段值结构面复用 CELL-08 同一引擎标量真源(cellDataScalarFamilyLabel
- *   /judgeCellDataValueStructure):仅内置标量字段按字面量值类裁定,范围面
- *   留给 KSEM-STRUCT-05 不在此重复;非标量字段(FD/ARRAY/PYTHON 族/自定义
- *   别名)不裁定;值非整段字面量(名字/调用/残缺)→ unknown 不猜;
- * - 嵌套字面量内的深层字段(值本身又是 dict)本批不下钻——顶层键集与
- *   顶层标量值面先落,深层面属后续批(诚实边界,见纪实 §5)。
+ * Pure logic layer, no vscode import. Rulings (conservative face, false positives = 0 first):
+ * - only whole-line `self.<prop>[keys…] = {` shapes are taken; bare-name targets/chained RHS/augmented
+ *   assignment/`==`/call targets are never taken over — plain dicts carry no closed-set constraint (acceptance wording);
+ * - the RHS literal is brace-matched across lines (bounded window, quote/line-comment aware; the triple-quote state
+ *   continues across lines); unclosed → the whole point is not guessed;
+ * - all keys literal with no `** spread`/dynamic keys → missing keys are decidable (declared set − literal keys);
+ *   with a spread or dynamic keys (f-string/variable/bytes keys) → the key universe is open, missing keys are not
+ *   reported, extra keys still are (a spread cannot bring back a literal multi-key);
+ * - the field value structure face reuses CELL-08's same engine scalar ground truth (cellDataScalarFamilyLabel
+ *   /judgeCellDataValueStructure): only builtin scalar fields are ruled by literal value class; the range face is
+ *   left to KSEM-STRUCT-05, not duplicated here; non-scalar fields (FD/ARRAY/PYTHON family/custom
+ *   aliases) are not ruled; a value that is not a whole literal (name/call/fragment) → unknown, not guessed;
+ * - deep fields inside nested literals (a value that is itself a dict) are not descended in this batch — the top-level
+ *   key set and top-level scalar value face land first; the deep face belongs to a later batch (honest boundary, see the record §5).
  */
 
 import { l10nText } from '../nlsRuntime';
@@ -43,33 +43,33 @@ import { findLineCommentIndex } from './globalDataIndexCore';
 export const FIXED_DICT_CONSTRUCT_DIAGNOSTIC_CODE = 'kbengine.fixedDictConstruct';
 export const FIXED_DICT_CONSTRUCT_DIAGNOSTICS_ENABLED_DEFAULT = true;
 
-/** 跨行字面量的花括号配对窗口上限(行);未闭即整点不猜。 */
+/** Upper bound (lines) of the brace-matching window for a cross-line literal; unclosed means the whole point is not guessed. */
 const FIXED_DICT_CONSTRUCT_MAX_SPAN_LINES = 100;
 
-/** 一处构造点错配。 */
+/** One construction site mismatch. */
 export interface FixedDictConstructFinding {
   line: number;
-  /** 0 基字符列。 */
+  /** 0-based character column. */
   character: number;
   length: number;
-  /** 错配面:missing=缺声明字段;extra=字面量键不在声明集;type=字段值结构错配。 */
+  /** Mismatch face: missing = a declared field is absent; extra = a literal key not in the declared set; type = field value structure mismatch. */
   kind: 'missing' | 'extra' | 'type';
-  /** FD 容器类型名(POSITION 等)。 */
+  /** FD container type name (POSITION etc.). */
   container: string;
-  /** missing:缺的字段名(声明序逗号串);extra/type:涉事键。 */
+  /** missing: absent field names (declaration-order comma string); extra/type: the keys involved. */
   key: string;
-  /** type 面:期望引擎标量文案。 */
+  /** type face: expected engine scalar wording. */
   expected: string;
-  /** type 面:实际值类文案。 */
+  /** type face: actual value class wording. */
   actual: string;
-  /** 声明来源段(`types.xml:12`;解析不出只给容器名)。 */
+  /** Declaration source segment (`types.xml:12`; only the container name when unresolvable). */
   source: string;
-  /** 目标表达式(`self.pos` / `self.info["pos"]`)。 */
+  /** Target expression (`self.pos` / `self.info["pos"]`). */
   target: string;
   message: string;
 }
 
-/** 诊断项(纯数据;extension 侧转 vscode.Diagnostic,测试免 vscode 依赖)。 */
+/** Diagnostic item (pure data; the extension side converts to vscode.Diagnostic, tests stay vscode-free). */
 export interface FixedDictConstructDiagnosticItem {
   range: {
     start: { line: number; character: number };
@@ -81,10 +81,10 @@ export interface FixedDictConstructDiagnosticItem {
   code: string;
 }
 
-/** def 属性 → def <Type> 文本(与 STRUCT-02/03 接收者定型 locator 同契约)。 */
+/** def property → def <Type> text (same contract as the STRUCT-02/03 receiver typing locator). */
 export type FixedDictConstructResolve = (propertyName: string) => Promise<string | null>;
 
-/** 消息模板单一来源(缺键面)。 */
+/** Single source of the message template (missing key face). */
 export function renderFixedDictConstructMissingMessage(
   target: string,
   container: string,
@@ -97,7 +97,7 @@ export function renderFixedDictConstructMissingMessage(
   );
 }
 
-/** 消息模板单一来源(多键面)。 */
+/** Single source of the message template (extra key face). */
 export function renderFixedDictConstructExtraMessage(
   key: string,
   container: string,
@@ -109,7 +109,7 @@ export function renderFixedDictConstructExtraMessage(
   );
 }
 
-/** 消息模板单一来源(字段值结构面)。 */
+/** Single source of the message template (field value structure face). */
 export function renderFixedDictConstructTypeMessage(
   target: string,
   key: string,
@@ -123,17 +123,17 @@ export function renderFixedDictConstructTypeMessage(
   );
 }
 
-/** 声明来源段(types.xml 基名:行)。 */
+/** Declaration source segment (types.xml base name: line). */
 export function containerSource(container: CustomTypeInfo): string {
   const base = container.filePath.split(/[\\/]/).pop() ?? container.name;
   return container.line > 0 ? `${base}:${container.line}` : base;
 }
 
-/** 注解/类型名 → FD 容器(名字直配 aliasType;别名链由上游解析链消化)。
- * KSEM-STRUCT-07:implementedBy 类型豁免——内存形式由实现类重定义
- * (createObjFromDict 任意形态),dict 字面量对准的键位是实现类自定义的,
- * 不是 FIXED_DICT Properties(那只描述传输/存储形式);按声明键集校验
- * 内存构造点会把实现对象当 TypedDict,故不接管。 */
+/** Annotation/type name → FD container (name directly matches aliasType; alias chains are digested by the upstream resolution chain).
+ * KSEM-STRUCT-07: implementedBy types are exempt — the in-memory form is redefined by the implementing class
+ * (createObjFromDict in any shape), and the keys a dict literal lines up with are defined by the implementing
+ * class, not FIXED_DICT Properties (which only describes the transport/storage form); validating the in-memory
+ * construction site against the declared key set would treat the implementing object as a TypedDict, so it is not taken over. */
 function fdContainerOfAnnotation(
   annotation: string | null | undefined,
   customTypes: readonly CustomTypeInfo[]
@@ -150,10 +150,10 @@ function fdContainerOfAnnotation(
   ) ?? null;
 }
 
-/** 跨行花括号配对结果:内容串 + 每行在内容串中的起始下标(偏移映射用)。 */
+/** Cross-line brace matching result: the content string + each line's start index within it (for offset mapping). */
 export interface MatchedBraces {
   joined: string;
-  /** 配对窗内第 i 行(绝对行号 startLine+i)在 joined 的起始下标。 */
+  /** Start index in joined of line i within the matching window (absolute line number startLine+i). */
   lineStarts: number[];
   startLine: number;
   startColumn: number;
@@ -161,15 +161,15 @@ export interface MatchedBraces {
   endColumn: number;
 }
 
-/** 三引号态:判定 pos 处是否 3 连同字符引号。 */
+/** Triple-quote state: decide whether pos holds 3 consecutive identical quote characters. */
 function isTripleQuote(text: string, pos: number, quote: string): boolean {
   return text.slice(pos, pos + 3) === quote.repeat(3);
 }
 
 /**
- * 自 (startLine, startColumn) 的 `{` 起做跨行花括号配对(引号/转义/行注释
- * 感知;注释以空格原位抹除保偏移映射对齐;三引号态跨行连续)。窗口超界或
- * 未闭合 → null(整点不猜)。
+ * Brace-match across lines starting from the `{` at (startLine, startColumn) (quote/escape/line-comment
+ * aware; comments are blanked in place with spaces to keep the offset mapping aligned; the triple-quote
+ * state continues across lines). Window out of bounds or unclosed → null (the whole point is not guessed).
  */
 export function matchDictBraces(
   lines: readonly string[],
@@ -210,13 +210,13 @@ export function matchDictBraces(
           continue;
         }
         if (ch === stringQuote) {
-          stringQuote = null; // 只有闭引号字符才退出串态(早退会把闭引号误当新串起点)
+          stringQuote = null; // Only the closing quote character exits string state (exiting early would mistake the closing quote for a new string start)
         }
         column += 1;
         continue;
       }
       if (ch === '#' ) {
-        // 行注释:原位抹成空格(偏移映射保持对齐),本行到此为止
+        // Line comment: blanked to spaces in place (offset mapping stays aligned); the line ends here
         while (column < text.length) {
           collected.push(' ');
           column += 1;
@@ -262,11 +262,11 @@ export function matchDictBraces(
       column += 1;
     }
   }
-  return null; // 窗口内未闭合
+  return null; // Unclosed within the window
 }
 
-/** joined 下标 → (行, 列)。matched 首行内容从 `{` 起步,列要加开括号绝对列;
- * 后续行从列 0 起,原样。 */
+/** joined index → (line, column). The first matched line's content starts at `{`, so the column adds the open brace's absolute column;
+ * later lines start at column 0, unchanged. */
 function indexToPos(matched: MatchedBraces, index: number): { line: number; character: number } {
   let row = 0;
   for (let i = 1; i < matched.lineStarts.length; i += 1) {
@@ -283,23 +283,23 @@ function indexToPos(matched: MatchedBraces, index: number): { line: number; char
   };
 }
 
-/** 键值对(偏移均已转绝对行列)。 */
+/** Key-value pair (offsets already converted to absolute line/column). */
 export interface DictPair {
-  /** 键字面量名;动态键(f 字串/变量/bytes/残缺)→ null(宇宙开放)。 */
+  /** Literal key name; dynamic keys (f-string/variable/bytes/fragment) → null (universe open). */
   key: string | null;
   keyStart: { line: number; character: number };
   keyLength: number;
-  /** `** 展开` 标记(宇宙开放)。 */
+  /** `** spread` marker (universe open). */
   spread: boolean;
   valueStart: { line: number; character: number };
   valueText: string;
 }
 
 /**
- * 顶层逗号切分对(引号/深度感知;键值以首个顶层冒号分界)。值内嵌套
- * `{…}`/`[…]` 抬深度不误切;lambda 顶层冒号会误分——值分类落 unknown,
- * 诚实退化,不误报。无冒号的裸段(`**展开`/残缺)置 openUniverse——键
- * 宇宙开放,缺键不可判。
+ * Top-level comma split pairs (quote/depth aware; key/value delimited by the first top-level colon). Nested
+ * `{…}`/`[…]` inside a value raises depth and is not mis-split; a lambda's top-level colon would mis-split —
+ * the value classification lands on unknown, an honest degradation, no false positive. Bare segments without
+ * a colon (`**spread`/fragment) set openUniverse — the key universe is open, missing keys are undecidable.
  */
 export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; openUniverse: boolean } {
   const body = matched.joined;
@@ -310,7 +310,7 @@ export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; ope
   const pairs: DictPair[] = [];
   let openUniverse = false;
 
-  // 顶层逗号切分(返回原 inner 下标)
+  // Top-level comma split (returns original inner indices)
   const commas: number[] = [];
   let depth = 0;
   let quote: string | null = null;
@@ -334,7 +334,7 @@ export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; ope
         continue;
       }
       if (ch === quote) {
-        quote = null; // 只有闭引号字符才退出串态
+        quote = null; // Only the closing quote character exits string state
       }
       i += 1;
       continue;
@@ -371,9 +371,9 @@ export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; ope
   for (const segment of segments) {
     const raw = inner.slice(segment.start, segment.end);
     if (!raw.trim()) {
-      continue; // 尾逗号空段
+      continue; // Empty segment from a trailing comma
     }
-    // 首个顶层冒号(引号/深度感知)
+    // First top-level colon (quote/depth aware)
     let colonAt = -1;
     depth = 0;
     quote = null;
@@ -397,7 +397,7 @@ export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; ope
           continue;
         }
         if (ch === quote) {
-          quote = null; // 只有闭引号字符才退出串态
+          quote = null; // Only the closing quote character exits string state
         }
         i += 1;
         continue;
@@ -424,7 +424,7 @@ export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; ope
       i += 1;
     }
     if (colonAt < 0) {
-      // 无键值形态:`**x` 裸展开(或残缺段)——键宇宙开放
+      // No key-value shape: bare `**x` spread (or a fragment segment) — the key universe is open
       openUniverse = true;
       continue;
     }
@@ -434,8 +434,8 @@ export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; ope
     const keyTrim = keyPart.trim();
     const valueTrim = valuePart.trim();
 
-    // 绝对位置:keyPart/valuePart 在 inner 的绝对下标 → joined 下标(0 基差
-    // innerBase);indexOf(keyTrim) 已含键前空白,valueLead 同理各自只算一次
+    // Absolute positions: keyPart/valuePart absolute indices in inner → joined indices (the 0-based offset
+    // is innerBase); indexOf(keyTrim) already includes leading key whitespace, and valueLead likewise counts once each
     const keyAbs = indexToPos(matched, innerBase + segment.start + keyPart.indexOf(keyTrim));
     const valueLead = valuePart.length - valuePart.trimStart().length;
     const valueAbs = indexToPos(matched, innerBase + segment.start + colonAt + 1 + valueLead);
@@ -446,7 +446,7 @@ export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; ope
       const literal = /^([rRuUbBfF]{0,2})(['"])([\s\S]*)\2$/.exec(keyTrim);
       if (literal) {
         const [, prefix, _quoteCh, content] = literal;
-        // 引号闭于段尾(上方正则保证);转义/bytes/f 字串键不作字面量键
+        // Quotes close at segment end (guaranteed by the regex above); escaped/bytes/f-string keys are not literal keys
         if (!/f/i.test(prefix) && !/b/i.test(prefix) && !content.includes('\\')) {
           key = content;
         }
@@ -464,25 +464,25 @@ export function parseDictPairs(matched: MatchedBraces): { pairs: DictPair[]; ope
   return { pairs, openUniverse };
 }
 
-/** 行剥注释。 */
+/** Strip comments from a line. */
 function stripLineComment(lineText: string): string {
   const at = findLineCommentIndex(lineText);
   return at === -1 ? lineText : lineText.slice(0, at);
 }
 
-/** LHS 目标:`self.<属性>` + 全字符串字面量键括号列。 */
+/** LHS target: `self.<prop>` plus a bracket list of all-string-literal keys. */
 interface ConstructTarget {
   prop: string;
-  /** 方括号键(按出现序;全字面量才成立)。 */
+  /** Bracket keys (in order of appearance; holds only when all are literals). */
   keys: string[];
-  /** RHS `{` 的(行, 列)。 */
+  /** (line, column) of the RHS `{`. */
   braceLine: number;
   braceColumn: number;
 }
 
 const TARGET_LHS = /^(\s*)self\.([A-Za-z_]\w*)([^=]*?)\s*=(?!=)(.*)$/;
 
-/** 行扫描目标形态;非 `self.<属性>[键…] = {`(裸名/增强赋值/调用/非字面量键)→ null。 */
+/** Scan a line for the target shape; not `self.<prop>[keys…] = {` (bare name/augmented assignment/call/non-literal keys) → null. */
 function matchConstructTarget(
   lineText: string,
   line: number
@@ -491,8 +491,8 @@ function matchConstructTarget(
   if (!match) {
     return null;
   }
-  // 中段必须全为 `["<名>"]` 形括号(零个=根形态);整数/切片/表达式下标
-  // 或点链 → 不接管
+  // The middle must be all `["<name>"]`-shaped brackets (zero = root shape); integer/slice/expression subscripts
+  // or dot chains → not taken over
   const keys: string[] = [];
   let tail = match[3];
   while (tail.length > 0) {
@@ -507,8 +507,8 @@ function matchConstructTarget(
   if (braceOffset < 0) {
     return null;
   }
-  // 中段 [^=] 不含 '=',故 prop 之后的第一个 '=' 就是赋值号(列算术不经
-  // match[3]——惰性组会把 '=' 前的尾随空白漏出组外)
+  // The middle [^=] excludes '=', so the first '=' after prop is the assignment sign (the column arithmetic
+  // does not go through match[3] — the lazy group leaks trailing whitespace before '=' out of the group)
   const eqAt = lineText.indexOf('=', match[1].length + 'self.'.length + match[2].length);
   if (eqAt < 0) {
     return null;
@@ -521,7 +521,7 @@ function matchConstructTarget(
   };
 }
 
-/** RHS 首个非空白字符为 `{` 时返回其偏移;否则 -1。 */
+/** Returns the offset when the first non-whitespace character of the RHS is `{`; otherwise -1. */
 function firstBraceOffset(rhs: string): number {
   let index = 0;
   while (index < rhs.length && /\s/.test(rhs[index])) {
@@ -531,9 +531,9 @@ function firstBraceOffset(rhs: string): number {
 }
 
 /**
- * 构造点扫描(纯函数)。resolveSelfPropertyType 给 def 属性 <Type> 文本
- * (locator 同契约);customTypes 为 types.xml 注册表快照。目标落不到 FD
- * 容器/键链解不开/字面量残缺 → 空集(普通 dict 不套封闭约束)。
+ * Construction site scan (pure function). resolveSelfPropertyType supplies the def property <Type> text
+ * (same contract as the locator); customTypes is a snapshot of the types.xml registry. Target not landing
+ * on an FD container / unresolvable key chain / fragmentary literal → empty set (plain dicts carry no closed-set constraint).
  */
 export async function analyzeFixedDictConstructWrites(
   text: string,
@@ -553,20 +553,20 @@ export async function analyzeFixedDictConstructWrites(
     }
     const matched = matchDictBraces(lines, target.braceLine, target.braceColumn);
     if (!matched) {
-      // 未闭合:跳过本行继续扫(后续行可能是别的独立语句)
+      // Unclosed: skip this line and keep scanning (later lines may be other independent statements)
       line += 1;
       continue;
     }
-    line = matched.endLine + 1; // 字面量行整体消费
+    line = matched.endLine + 1; // The literal lines are consumed whole
 
-    // 目标容器解析
+    // Target container resolution
     let typeName = resolveCache.get(target.prop) ?? null;
     if (!resolveCache.has(target.prop)) {
       typeName = await resolveSelfPropertyType(target.prop);
       resolveCache.set(target.prop, typeName);
     }
     if (!typeName) {
-      continue; // def 属性不可解析:目标不定型,不接管
+      continue; // def property unresolvable: the target is untyped, not taken over
     }
     let container: CustomTypeInfo | null = null;
     if (target.keys.length === 0) {
@@ -574,7 +574,7 @@ export async function analyzeFixedDictConstructWrites(
       container = fdContainerOfAnnotation(resolved.annotation, customTypes) ??
         fdContainerOfAnnotation(typeName, customTypes);
     } else {
-      // 前段键走 STRUCT-02 单一解析链,末键落字段 → 字段注解的 FD 容器
+      // Leading keys go through the STRUCT-02 single resolution chain; the last key lands on a field → that field annotation's FD container
       const prefix: FixedDictChainSegment[] = target.keys.slice(0, -1).map(key => ({
         kind: 'key',
         key,
@@ -588,7 +588,7 @@ export async function analyzeFixedDictConstructWrites(
       }
     }
     if (!container) {
-      continue; // 标量/数组/PYTHON 族目标:构造面不接管
+      continue; // Scalar/array/PYTHON family targets: the construction face is not taken over
     }
 
     const { pairs, openUniverse } = parseDictPairs(matched);
@@ -607,7 +607,7 @@ export async function analyzeFixedDictConstructWrites(
       ? `self.${target.prop}`
       : `self.${target.prop}${target.keys.map(key => `["${key}"]`).join('')}`;
 
-    // 缺键:键宇宙封闭才可判(声明集 − 字面量键)
+    // Missing keys: decidable only when the key universe is closed (declared set − literal keys)
     if (!universeOpen) {
       const missing = container.properties.filter(property => !literalKeys.has(property.name));
       if (missing.length > 0) {
@@ -631,7 +631,7 @@ export async function analyzeFixedDictConstructWrites(
     for (const [key, pair] of literalKeys) {
       const field = container.properties.find(property => property.name === key);
       if (!field) {
-        // 多键:宇宙开放也照报(展开带不回一个字面量多键)
+        // Extra keys: reported even when the universe is open (a spread cannot bring back a literal multi-key)
         findings.push({
           line: pair.keyStart.line,
           character: pair.keyStart.character,
@@ -647,7 +647,7 @@ export async function analyzeFixedDictConstructWrites(
         });
         continue;
       }
-      // 字段值结构面:内置标量按字面量裁定;其余类型/非字面量值不猜
+      // Field value structure face: builtin scalars ruled by the literal; other types/non-literal values are not guessed
       const familyLabel = field.typeName ? cellDataScalarFamilyLabel(field.typeName) : null;
       if (!familyLabel) {
         continue;
@@ -676,7 +676,7 @@ export async function analyzeFixedDictConstructWrites(
   return findings;
 }
 
-/** finding → 诊断项(纯数据;extension 侧转 vscode.Diagnostic)。 */
+/** finding → diagnostic item (pure data; the extension side converts to vscode.Diagnostic). */
 export function fixedDictConstructFindingToItem(
   finding: FixedDictConstructFinding
 ): FixedDictConstructDiagnosticItem {

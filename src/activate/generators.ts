@@ -1,11 +1,11 @@
-// SRC-001 L7:生成器/项目层(KODE-ARCH-002 纯移动)。区域含 Python 生态
-// 接线(桩导出/extraPaths 同步)、debug.json 引导与托管目录 watcher、代码
-// 生成器与项目向导、客户端 SDK 生成、profile 切换落索引输入。装配顺序由
-// 组合根调用点保持;注册面直推 context.subscriptions(销毁所有权不变);
-// entityMappingManager/quickActionManager(coreServices 与 views L5 句柄)、
-// pythonClassIndex/watchPythonIndex(L2 languageServices 句柄)经 deps
-// 注入;isPythonMroJumpEnabled 为纯模块导入直引。区域除 codeGenerator
-// (deactivate 收口 dispose)外无后向消费者,仅返回 codeGenerator。
+// SRC-001 L7: generators/project layer (KODE-ARCH-002 pure move). The region contains the Python ecosystem
+// wiring (stub export / extraPaths sync), debug.json bootstrap and managed-dir watcher, code
+// generators and project wizards, client SDK generation, and profile switching feeding index inputs. Assembly order is
+// preserved at the composition root call sites; registrations go straight into context.subscriptions (dispose ownership unchanged);
+// entityMappingManager/quickActionManager (coreServices and views L5 handles) and
+// pythonClassIndex/watchPythonIndex (L2 languageServices handles) are injected via
+// deps; isPythonMroJumpEnabled is a direct pure-module import. Besides codeGenerator,
+// (disposed at deactivate) the region has no backward consumers and returns only codeGenerator.
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -83,18 +83,18 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     }
     return shouldExport && enabled;
   };
-  // Python 生态接线(盘点 G1/G2):先导出 .kbengine/stubs/KBEngine.pyi
-  // (符号索引发射,盘点 G2),再同步 python.analysis.extraPaths(scripts 根
-  // + 存根目录,盘点 G1)——顺序保证首次激活存根就进得了 extraPaths。
-  // 激活期全程零提示不打扰开窗;命令面板留手动重跑入口(存根导出命令
-  // 导出后链一次同步,新目录即刻生效)。
+  // Python ecosystem wiring (inventory G1/G2): first export .kbengine/stubs/KBEngine.pyi
+  // (triggers symbol indexing, inventory G2), then sync python.analysis.extraPaths (scripts root
+  // + stub dir, inventory G1) — the order guarantees stubs land in extraPaths on first activation.
+  // Zero prompts during activation so window open stays undisturbed; the command palette keeps a manual rerun entry (the stub export command
+  // chains one sync after export, so new dirs take effect immediately).
   const syncPythonExtraPathsCommand = vscode.commands.registerCommand(
     'kbengine.python.syncExtraPaths',
     () => syncPythonExtraPaths(context)
   );
   context.subscriptions.push(syncPythonExtraPathsCommand);
-  // debug.json 的 jsonc 关联(用户令 2026-10-27 ②):激活期静默接线一次,
-  // 命令面板只留关闭入口(回收托管键 + 翻开关;重新启用=设回 true 重载)
+  // jsonc association for debug.json (user order 2026-10-27 item 2): wired silently once during activation,
+  // the command palette only keeps a disable entry (reclaim managed keys + flip the switch; re-enable = set back to true and reload)
   const jsoncAssociationOffCommand = vscode.commands.registerCommand(
     'kbengine.jsoncAssociation.off',
     () => disableJsoncAssociation(context)
@@ -108,8 +108,8 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     }
   );
   context.subscriptions.push(exportKbeStubsCommand);
-  // 批 ③(用户令 2026-11-11):copy-if-absent 铁律下,覆盖只走显式重置命令
-  // 且要用户确认——模板集同名文件删除后按模板重复制,模板外文件不碰
+  // Batch 3 (user order 2026-11-11): under the copy-if-absent iron rule, overwriting only happens via the explicit reset command
+  // and requires user confirmation — same-named template files are deleted then re-copied from templates; files outside templates are untouched
   const resetKbeStubsCommand = vscode.commands.registerCommand(
     'kbengine.python.resetStubs',
     async () => {
@@ -120,8 +120,8 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     }
   );
   context.subscriptions.push(resetKbeStubsCommand);
-  // types.xml 自定义类型桩(docs/design/def-pyi-stubs.md §6):kbe_types.pyi 分件与
-  // KBEngine.pyi 同开关同目录,命令导出后同样链一次同步让新目录即刻生效
+  // types.xml custom type stubs (docs/design/def-pyi-stubs.md §6): the kbe_types.pyi split file and
+  // KBEngine.pyi share one switch and one dir; after the command exports, it chains one sync so the new dir takes effect immediately
   const exportPythonTypeStubsCommand = vscode.commands.registerCommand(
     'kbengine.python.exportTypeStubs',
     async () => {
@@ -131,9 +131,9 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     }
   );
   context.subscriptions.push(exportPythonTypeStubsCommand);
-  // RUST-167 类型预览(API 类型树/typing 覆盖/缺失映射/来源跳转):数据不
-  // 缓存——getChildren 与刷新命令经 getModel 现算(实体注册表+自定义类型
-  // 注册表),导出命令尾链一次刷新;跳转一律真实源行,解析不出如实不跳
+  // RUST-167 type preview (API type tree / typing coverage / missing mappings / source jump): data is not
+  // cached — getChildren and the refresh command compute via getModel (entity registry + custom type
+  // registry); the export command chains one refresh at the end; jumps always target real source lines; if unresolvable, honestly skip the jump
   const typePreviewHandle = registerTypePreviewView({
     registerTreeDataProvider: (viewId, provider) => vscode.window.registerTreeDataProvider(viewId, provider),
     registerCommand: (id, callback) => vscode.commands.registerCommand(id, callback as never),
@@ -164,10 +164,10 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     [],
     generatedEntityPlanEntries,
     null,
-    // KR-AUD-78:同 python 侧——渲染期记录的真实行映射
+    // KR-AUD-78: same as the python side — real line mapping recorded at render time
     buildEntityTypeStubLineMap(generatedEntityPlanEntries),
-    // RUST-160:def 来源镜按实体注册表 defFile 解析跳转目标(旧行为恒跳
-    // types.xml,标量属性的 .def 行号落错文件)
+    // RUST-160: the def source mirror resolves the jump target from the entity registry defFile (old behavior always jumped
+    // to types.xml, putting scalar property .def line numbers in the wrong file)
     new Map(entityMappingManager.getAllMappings().map(mapping => [mapping.name, mapping.defFile]))
   );
   const generatedEntitySourceLensProvider = vscode.languages.registerCodeLensProvider(
@@ -200,9 +200,9 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       }
     );
   })();
-  // 批143(用户单 kode-debug-json.md):`.kbengine/debug.json` 缺失即生成带注释
-  // 的骨架,并按脚本扫描填 quickActions。放在首装扫描之前——骨架里已经有动作
-  // 时,首装扫描不再重复问用户。生效工作目录与来源落 OUTPUT 通道。
+  // Batch 143 (user ticket kode-debug-json.md): if `.kbengine/debug.json` is missing, generate an annotated
+  // skeleton and fill quickActions from the script scan. Placed before the first-install scan — when the skeleton already has actions,
+  // the first-install scan no longer asks the user again. The effective working directory and source land on the OUTPUT channel.
   const debugConfigChannel = vscode.window.createOutputChannel(DEBUG_CONFIG_CHANNEL_NAME);
   context.subscriptions.push(debugConfigChannel);
   const bootstrap = ensureDebugConfig(
@@ -218,10 +218,10 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
       managedDirName: resolveManagedDirName(readManagedDirSetting()).name
     }
   );
-  // 托管目录自动重建(任务 B,用户令 2026-10-21):.kbengine(kbengine.managedDir
-  // 可配)目录被删后不需重载窗口,下一次相关事件即重建全链——KBEngine.pyi /
-  // kbe_types.pyi / entity_types.pyi / debug.json 全部内容比对零写或缺失即生成,
-  // 重复触发无副作用。watcher 盯托管目录自身与其内部,删除目录也能收到事件。
+  // Managed dir auto-rebuild (task B, user order 2026-10-21): after the .kbengine dir (kbengine.managedDir
+  // is configurable) is deleted, no window reload is needed; the next related event rebuilds the whole chain — KBEngine.pyi /
+  // kbe_types.pyi / entity_types.pyi / debug.json are all content-compared with zero-write, or generated when missing,
+  // so repeated triggers have no side effects. The watcher watches the managed dir itself and its contents, so deleting the dir still fires events.
   const bootstrapOptions = () => ({
     workspaceFolders: (vscode.workspace.workspaceFolders ?? []).map(folder => ({
       name: folder.name,
@@ -241,7 +241,7 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   };
   const createManagedDirWatcher = (): vscode.FileSystemWatcher => {
     const name = resolveManagedDirName(readManagedDirSetting()).name;
-    // `**/<dir>`(目录本体被删)+ `**/<dir>/**`(内部文件增删改)两个 pattern 都盯
+    // Watch both patterns: `**/<dir>` (the dir itself deleted) + `**/<dir>/**` (files inside added/removed/changed)
     const watchers = [`**/${name}`, `**/${name}/**`].map(pattern =>
       vscode.workspace.createFileSystemWatcher(pattern)
     );
@@ -254,10 +254,10 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     return { dispose: (): void => watchers.forEach(watcher => watcher.dispose()) } as vscode.FileSystemWatcher;
   };
   let managedDirWatcher = createManagedDirWatcher();
-  // KODE-PYRIGHT-001:存根位置面设置变更即重建+同步——kbengine.managedDir /
-  // kbengine.python.stubDir 改了之后,先按新位置重导存根链,再静默同步
-  // Python 分析接线(extraPaths/stubPath/pyrightconfig.json 随新目录改写),
-  // 不再等下一次手动命令或重载窗口才跟上新位置。
+  // KODE-PYRIGHT-001: changing stub-location settings triggers rebuild + sync — kbengine.managedDir /
+  // kbengine.python.stubDir changes first re-export the stub chain at the new location, then silently sync
+  // the Python analysis wiring (extraPaths/stubPath/pyrightconfig.json rewritten to the new dir),
+  // no longer waiting for the next manual command or window reload to catch up with the new location.
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration(event => {
       const touchesManagedDir = event.affectsConfiguration('kbengine.managedDir');
@@ -280,23 +280,23 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     bootstrap.workspaceRoot,
     assetsRoot ? [assetsRoot] : []
   );
-  // 首装扫描要读写 workspaceState(取消记忆);宿主没给(嵌入/烟测替身)就不扫
+  // The first-install scan reads/writes workspaceState (cancel memory); if the host does not provide it (embedding / smoke-test stub), skip the scan
   if (context.workspaceState) {
     void quickActionManager.offerScanOnActivate();
   }
 
-  // 初始化代码生成器
+  // Initialize the code generator
   const codeGenerator = new KBEngineCodeGenerator(context);
 
-  // 注册代码生成器相关命令
+  // Register code generator commands
   const showGeneratorWizardCommand = vscode.commands.registerCommand(
     'kbengine.generator.wizard',
     () => codeGenerator.showWizard()
   );
   context.subscriptions.push(showGeneratorWizardCommand);
 
-  // GEN-DEF-2 新建实体向导:资源管理器 entity_defs 目录右键或命令面板
-  // 「New KBEngine Entity」,3 步生成可直接加载的实体(def+按段 py+登记)
+  // GEN-DEF-2 new entity wizard: right-click an entity_defs dir in the explorer or the command palette
+  // "New KBEngine Entity"; 3 steps produce a directly loadable entity (def + per-section py + registration)
   const newEntityWizardCommand = vscode.commands.registerCommand(
     'kbengine.entity.new',
     (folderUri?: vscode.Uri) => codeGenerator.runNewEntityWizard(folderUri?.fsPath)
@@ -309,37 +309,37 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   );
   context.subscriptions.push(showTemplatesCommand);
 
-  // RUST-179 创建向导四命令:RPC 追加/组件/类型别名 + 撤销最近一次生成,
-  // 插入计算在 entityCreateWizard 纯核,落盘与撤销走 codeGenerator 同一套账本
+  // RUST-179 four creation wizard commands: RPC append / component / type alias + undo the last generation,
+  // insertion math lives in the entityCreateWizard pure core; writing and undo use codeGenerator's same ledger
   registerEntityCreateCommands(context, codeGenerator);
 
-  // 定义形态生成(盘点 G7):代理/空间/组件/固定字典四种形态的向导,实体向导之外
-  // 的定义面(此前只能手写)。已代决按「先出骨架 + 引擎装载口径附带改写」落地
+  // Definition-shape generation (inventory G7): wizards for the four shapes proxy/space/component/fixed dict, beyond the entity wizard,
+  // covering the definition surface (previously hand-written only). Pre-decided: land as "emit skeleton first + incidental rewrites per engine loading semantics"
   const showGeneratorFormWizardCommand = vscode.commands.registerCommand(
     'kbengine.generator.formWizard',
     () => runGeneratorFormWizard({ workspaceState: context.workspaceState })
   );
   context.subscriptions.push(showGeneratorFormWizardCommand);
 
-  // 现有 KBEngine 项目导入(IDE-PRJ-003):选资产根→按约定链识别
-  // entities/defs/scripts/engine 四面→预览确认→建立项目 profile(稳定身份存储)
+  // Existing KBEngine project import (IDE-PRJ-003): pick an asset root -> identify by convention chain
+  // across entities/defs/scripts/engine -> preview confirm -> create the project profile (stable identity storage)
   const importProjectCommand = vscode.commands.registerCommand(
     'kbengine.project.import',
     () => importExistingProject(context)
   );
   context.subscriptions.push(importProjectCommand);
 
-  // 最小项目创建(IDE-PRJ-008):模板清单落盘建空项目,冲突拒绝/预览确认/
-  // 失败回收全程走生成器保护,成功后与导入同链建档
+  // Minimal project creation (IDE-PRJ-008): write the template manifest to disk to create an empty project; conflict rejection / preview confirm /
+  // failure cleanup all go through generator protection; on success, file creation follows the same chain as import
   const createProjectCommand = vscode.commands.registerCommand(
     'kbengine.project.create',
     () => createMinimalProject(context)
   );
   context.subscriptions.push(createProjectCommand);
 
-  // demo 游戏项目创建(DEMO-GAME-006):templates/assets(夹具游戏子集,
-  // Training/Elite 导航测试资产裁掉)磁盘装载,与最小项目同一保护面;
-  // 空工程提示面(demoGameScaffoldPrompt)与命令面板都落在这条命令上
+  // Demo game project creation (DEMO-GAME-006): templates/assets (fixture game subset,
+  // Training/Elite navigation test assets trimmed) loaded from disk, same protection surface as the minimal project;
+  // both the empty-project prompt surface (demoGameScaffoldPrompt) and the command palette land on this command
   const createDemoGameProjectCommand = vscode.commands.registerCommand(
     'kbengine.project.createDemoGame',
     () =>
@@ -349,21 +349,21 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   );
   context.subscriptions.push(createDemoGameProjectCommand);
 
-  // 空工程主动提示(DEMO-GAME-006):打开空目录时提议从 demo 游戏模板
-  // 创建第一个项目;条件从严(单文件夹+无非点入口),失败静默不扰动激活。
-  // 需 onStartupFinished 激活(workspaceContains 表达不了"空")
+  // Empty-project proactive prompt (DEMO-GAME-006): when an empty dir is opened, propose creating the first project from the demo game
+  // template; strict conditions (single folder + no non-dot entry), silent on failure so activation stays undisturbed.
+  // Requires onStartupFinished activation (workspaceContains cannot express "empty")
   offerDemoGameScaffoldFromVscode();
 
-  // 活动 profile 选择(IDE-PRJ-010):稳定 ID 持久化,真实切换恰发一次事件
+  // Active profile selection (IDE-PRJ-010): stable ID persistence; a real switch fires exactly one event
   const selectActiveProfileCommand = vscode.commands.registerCommand(
     'kbengine.project.selectActive',
     () => selectActiveProfile(context)
   );
   context.subscriptions.push(selectActiveProfileCommand);
 
-  // 项目向导(RUST-172):五步走完资源 roots/引擎版本/脚本环境/component
-  // paths/server startup;每步即时落盘,Esc 即停(已完成步骤保留)。动作面
-  // 复用既有命令(syncExtraPaths/createConfig/updateLaunchJson),向导只编排
+  // Project wizard (RUST-172): five steps cover resource roots / engine version / script environment / component
+  // paths / server startup; each step persists immediately, Esc stops it (finished steps are kept). The action surface
+  // reuses existing commands (syncExtraPaths/createConfig/updateLaunchJson); the wizard only orchestrates
   const projectWizardCommand = vscode.commands.registerCommand(
     'kbengine.project.wizard',
     () => runProjectWizard(context)
@@ -424,11 +424,11 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
   );
   context.subscriptions.push(shareDevProfileCommand);
 
-  // 语言索引响应 profile 切换(IDE-PRJ-011):活动 profile 的资产根成为索引
-  // 输入(优先于 assetsRoot 设置/自动发现,见 scanRoots);切换时旧外部根先
-  // 定向摘除(SNP-009 口径),generation 前进使旧输入的在途扫描批次经代闸
-  // 不再写入当前快照(entityMapping.performScanEntityMappings),Python 索引
-  // 面整组重建
+  // Language index reacts to profile switching (IDE-PRJ-011): the active profile's asset root becomes the index
+  // input (taking precedence over the assetsRoot setting / auto-discovery, see scanRoots); on switch, the old external root is first
+  // surgically removed (SNP-009 semantics); generation advances so in-flight scan batches from the old input are stopped by the generation gate
+  // from writing into the current snapshot (entityMapping.performScanEntityMappings), and the Python index
+  // surface is rebuilt as a whole
   const applyActiveProfileToIndexInput = (): void => {
     const profile = resolveActiveProfile(context.workspaceState);
     for (const oldRoot of getExternalScanRoots()) {
@@ -443,23 +443,23 @@ export function activateGenerators(deps: GeneratorsDeps): GeneratorsShared {
     if (isPythonMroJumpEnabled()) { pythonClassIndex.scheduleBackgroundScan(); }
   };
   context.subscriptions.push(onDidChangeActiveProfile(() => { applyActiveProfileToIndexInput(); }));
-  // 激活期:持久化的选择先落到索引输入(此后首扫按选定根起步;此刻零索引
-  // 面,不需要切换路径的摘除/失效序列,也不 bump)
+  // During activation: the persisted choice lands on the index input first (the initial scan then starts from the selected root; with zero index
+  // surface at this moment, no removal/invalidation sequence from the switch path is needed, and no bump)
   const startupProfile = resolveActiveProfile(context.workspaceState);
   setActiveProfileScanRoot(startupProfile && startupProfile.assetsRoot ? startupProfile.assetsRoot : null);
 
-  // 客户端实体 SDK 生成(盘点 G4):按 entities.xml 登记实体生成客户端语言骨架,
-  // 语言清单在命令内选(已代决首批 TS + C#)。IDE-SDK-003 生成绑定活动
-  // profile:注册序与类型数据取所选 profile 资产根(getRegisteredEntities/
-  // getCustomTypeInfos 同一解析面),其他扫描根的同名实体经绑定模块拒收
-  // 点名(不静默覆盖);无活动 profile 回落工作区首根(旧口径)。
+  // Client entity SDK generation (inventory G4): generate client-language skeletons from entities.xml registered entities;
+  // the language list is picked inside the command (pre-decided first batch: TS + C#). IDE-SDK-003 generation binds the active
+  // profile: registration order and type data come from the selected profile's asset root (getRegisteredEntities/
+  // getCustomTypeInfos share one resolution surface); same-named entities from other scan roots are rejected via the bound module
+  // by name (no silent overwrite); with no active profile, fall back to the workspace's first root (old semantics).
   const clientSdkGenerateCommand = vscode.commands.registerCommand(
     'kbengine.clientSdk.generate',
     async () => {
       const profile = resolveActiveProfile(context.workspaceState);
       const profileRoot = profile?.assetsRoot || undefined;
-      // IDE-SDK-004 引擎溯源:探测面=readEngineApiMetadata(版本宏+git),
-      // 引擎根有 profile 记录时优先用,探测不到模块内写 unknown。
+      // IDE-SDK-004 engine provenance: probe surface = readEngineApiMetadata (version macros + git);
+      // prefer the profile record when the engine root has one; if probing fails, write unknown inside the module.
       const generationRoot = profileRoot
         ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
         ?? '';

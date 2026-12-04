@@ -1,26 +1,26 @@
-//! KSEM-NAV(RUST-110,旧 SEM-008)实体跨语言可逆导航链(纯库面,无 RPC/
-//! 无 TS 消费)。
+//! KSEM-NAV (RUST-110, formerly SEM-008) cross-language reversible entity navigation chain (pure library face, no RPC/
+//! no TS consumption).
 //!
-//! 三腿链:entities.xml 注册位 → `.def` 声明位 → Python 实现位。Python 腿
-//! 按 KBEngine 标准布局从文件路径推断:根件 `<assets>/scripts/<Entity>.py`,
-//! 段件 `<assets>/scripts/{base,cell,client}/<Entity>.py`(TS
-//! defPythonParity 同口径);段目录只有 base/cell/client 三个(引擎只装这三
-//! 段),其余目录不产腿。可逆 = Python 文件 → 实体(文件名去 `.py` 即实体
-//! 名,与实体同名的顶层类是引擎脚本绑定要求)→ def → 注册位。
+//! Three-leg chain: entities.xml registration site → `.def` declaration site → Python implementation site. The Python leg
+//! is inferred from the file path by the standard KBEngine layout: root piece `<assets>/scripts/<Entity>.py`,
+//! section pieces `<assets>/scripts/{base,cell,client}/<Entity>.py` (same conventions
+//! as the TS defPythonParity); there are only three section dirs, base/cell/client (the engine installs only these
+//! three), other dirs produce no leg. Reversible = Python file → entity (drop `.py` from the file name for the entity
+//! name; a top-level class named after the entity is the engine's script binding requirement) → def → registration site.
 //!
-//! 诚实边界:
-//! - 类缺失(文件在、同名顶层类不在)→ 腿在、类位 `None`,不造行号;
-//! - 未注册也未声明 def 的实体名脚本不喂入(`FeedOutcome::Ignored` 带因),
-//!   不产幽灵条目——Python 腿喂入要求实体已在册(先喂 entities.xml/def
-//!   语料再喂 Python,是资产语料的自然序);
-//! - 多 root 同名歧义归 RUST-111:注册位先到先得(RUST-105
-//!   entity_registrations 同口径),本模块不判歧义;
-//! - 行号双口径如实:注册位 = parser 1 基,类位 = kode-python AST 0 基
-//!   (仓内 Python 面口径),逐字段注释钉死,本模块不换算。
+//! Honest boundaries:
+//! - Missing class (file present, no same-named top-level class) → the leg exists, class site `None`, no invented line numbers;
+//! - Scripts for entity names neither registered nor declared in a def are not fed in (`FeedOutcome::Ignored` with reason),
+//!   no ghost entries — feeding the Python leg requires the entity to be on record (feeding entities.xml/def
+//!   corpus before Python is the natural asset corpus order);
+//! - Multi-root same-name ambiguity belongs to RUST-111: the registration site is first come first served (RUST-105
+//!   entity_registrations conventions); this module does not judge ambiguity;
+//! - Line numbering is honestly dual-convention: registration site = parser 1-based, class site = kode-python AST 0-based
+//!   (the in-repo Python face convention), pinned per field in comments; this module does no conversion.
 //!
-//! 更新语义:同名实体注册先到先得;`declare_def` / `feed_python` 同键重喂 =
-//! 替换(文件更新语义);`remove_python_file` 对称清理反向映射(删除后
-//! `reverse_from_file` 即 `None`)。
+//! Update semantics: same-name entity registration is first come first served; re-feeding `declare_def` / `feed_python` with the same key =
+//! replace (file update semantics); `remove_python_file` symmetrically cleans the reverse map (after removal
+//! `reverse_from_file` is `None`).
 
 use std::collections::BTreeMap;
 
@@ -28,17 +28,17 @@ use kode_parser::model::EntityEntry;
 
 use super::id::Facet;
 
-/// Python 实现腿别。`BTreeMap` 键序 = 枚举声明序(Root < Base < Cell <
-/// Client),`python` 腿集合迭代序确定。
+/// Python implementation leg kind. `BTreeMap` key order = enum declaration order (Root < Base < Cell <
+/// Client), so the `python` leg set iteration order is deterministic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PyFacet {
-    /// `scripts/<Entity>.py` 根件(实体主类)。
+    /// `scripts/<Entity>.py` root piece (the entity's main class).
     Root,
-    /// `scripts/base/<Entity>.py` 段件。
+    /// `scripts/base/<Entity>.py` section piece.
     Base,
-    /// `scripts/cell/<Entity>.py` 段件。
+    /// `scripts/cell/<Entity>.py` section piece.
     Cell,
-    /// `scripts/client/<Entity>.py` 段件。
+    /// `scripts/client/<Entity>.py` section piece.
     Client,
 }
 
@@ -53,20 +53,20 @@ impl PyFacet {
     }
 }
 
-/// entities.xml 注册位。
+/// entities.xml registration site.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistrationSite {
     pub file: String,
-    /// 条目行(parser 1 基)。
+    /// Entry line (parser 1-based).
     pub line: usize,
-    /// 条目属性事实(文档序,原样不解析)。
+    /// Entry attribute facts (document order, kept as-is unparsed).
     pub attributes: Vec<(String, String)>,
 }
 
 impl RegistrationSite {
-    /// `hasBase` / `hasCell` / `hasClient` 布尔读取:缺属性 = `None`;值
-    /// `true` / `1`(大小写不敏感)= true,其余 = false(TS 向导按 boolean
-    /// 字符串化写 `"true"` / `"false"`,官方模板同)。
+    /// `hasBase` / `hasCell` / `hasClient` boolean reads: missing attribute = `None`; a value of
+    /// `true` / `1` (case-insensitive) = true, anything else = false (the TS wizard writes the boolean
+    /// stringified as `"true"` / `"false"`, as do the official templates).
     pub fn flag(&self, name: &str) -> Option<bool> {
         self.attributes
             .iter()
@@ -75,56 +75,56 @@ impl RegistrationSite {
     }
 }
 
-/// Python 实现腿(单文件;每实体每腿至多一个文件 = 标准布局唯一路径)。
+/// Python implementation leg (single file; at most one file per entity per leg = the standard layout's unique path).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PyImplSite {
     pub file: String,
     pub facet: PyFacet,
-    /// 与实体同名的顶层类起始行(kode-python AST 0 基原样;类缺失 =
-    /// `None`,不造行号)。
+    /// Start line of the top-level class named after the entity (kode-python AST 0-based as-is; missing class =
+    /// `None`, no invented line numbers).
     pub class_line: Option<usize>,
-    /// 类结束行(不含,AST 原样;类缺失 = `None`)。
+    /// Class end line (exclusive, AST as-is; missing class = `None`).
     pub class_end_line: Option<usize>,
-    /// 该类基类名(AST 原样事实;本模块不校验基类语义)。
+    /// That class's base class names (AST as-is facts; this module does not validate base class semantics).
     pub bases: Vec<String>,
 }
 
-/// 单实体导航链(三腿各自独立 Optional,缺哪腿如实 `None`)。
+/// One entity's navigation chain (three legs each an independent Optional; any missing leg is honestly `None`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntityNavEntry {
     pub entity: String,
     pub registration: Option<RegistrationSite>,
     pub def_file: Option<String>,
-    /// def 段事实(消费方喂入,登记序;空段是否计段由消费方口径定)。
+    /// def section facts (fed by the consumer, in registration order; whether an empty section counts is the consumer's call).
     pub def_facets: Vec<Facet>,
     pub python: BTreeMap<PyFacet, PyImplSite>,
 }
 
-/// `feed_python` 忽略原因(不喂入、不产条目)。
+/// Reason `feed_python` ignored the input (not fed in, no entry produced).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FeedIgnoreReason {
-    /// 不在 scripts 标准布局(见 [`script_layout`])。
+    /// Not in the standard scripts layout (see [`script_layout`]).
     NotScriptLayout,
-    /// 布局推断出的实体名未注册也未声明 def。
+    /// The entity name inferred from the layout is neither registered nor declared in a def.
     EntityNotRegistered,
 }
 
-/// `feed_python` 结果。
+/// `feed_python` result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FeedOutcome {
     Fed {
         entity: String,
         facet: PyFacet,
-        /// 类位(`None` = 类缺失,腿照登)。
+        /// Class site (`None` = missing class, the leg is still registered).
         class_line: Option<usize>,
     },
     Ignored(FeedIgnoreReason),
 }
 
-/// KBEngine 标准脚本布局推断:路径(含 `\` / `/` 混用)含 `scripts` 段,
-/// 其后一段为 `base` / `cell` / `client` → 段腿(再后一段须是
-/// `<Entity>.py` 文件),否则该段即 `<Entity>.py` → 根腿。其余(无
-/// `scripts` 段 / 非标准子目录 / 非 `.py` / 空名)一律 `None`。
+/// Standard KBEngine script layout inference: a path (with mixed `\` / `/`) containing a `scripts` segment,
+/// whose next segment is `base` / `cell` / `client` → section leg (the segment after that must be
+/// an `<Entity>.py` file), otherwise that segment is the `<Entity>.py` → root leg. Everything else (no
+/// `scripts` segment / non-standard subdir / not `.py` / empty name) is `None`.
 pub fn script_layout(py_path: &str) -> Option<(PyFacet, String)> {
     let comps: Vec<&str> = py_path
         .split(['/', '\\'])
@@ -146,8 +146,8 @@ pub fn script_layout(py_path: &str) -> Option<(PyFacet, String)> {
     Some((facet, entity.to_string()))
 }
 
-/// 导航索引。反向映射(`by_py_file`)与正向腿集合同步维护,不外泄内部
-/// 结构;查询走 [`EntityNavIndex::forward`] / [`EntityNavIndex::reverse_from_file`]。
+/// Navigation index. The reverse map (`by_py_file`) is maintained in sync with the forward leg set; internal
+/// structures never leak out; queries go through [`EntityNavIndex::forward`] / [`EntityNavIndex::reverse_from_file`].
 #[derive(Debug, Default)]
 pub struct EntityNavIndex {
     entries: BTreeMap<String, EntityNavEntry>,
@@ -155,8 +155,8 @@ pub struct EntityNavIndex {
 }
 
 impl EntityNavIndex {
-    /// 登记 entities.xml 注册位。同名实体先到先得(RUST-111 歧义另账),
-    /// 后到条目不覆盖。
+    /// Register an entities.xml registration site. Same-name entities are first come first served (RUST-111 ambiguity is a separate ledger),
+    /// later entries do not overwrite.
     pub fn register_entity(&mut self, file: &str, entry: &EntityEntry) {
         let site = RegistrationSite {
             file: file.to_string(),
@@ -178,17 +178,17 @@ impl EntityNavIndex {
         }
     }
 
-    /// 登记 def 声明位(实体名 = def 文件名去 `.def`,消费方映射)。同实体
-    /// 重喂 = 替换。仅声明 def(未注册)也算在册——Python 腿可挂。
+    /// Register a def declaration site (entity name = def file name minus `.def`, mapped by the consumer). Re-feeding
+    /// the same entity = replace. A def-only declaration (unregistered) still counts as on record — the Python leg may attach.
     pub fn declare_def(&mut self, entity: &str, def_file: &str, facets: &[Facet]) {
         let e = self.entry_or_blank(entity);
         e.def_file = Some(def_file.to_string());
         e.def_facets = facets.to_vec();
     }
 
-    /// 喂入一个 Python 文件(布局推断腿别 + 实体名;同名顶层类事实直取
-    /// kode-python AST,0 基原样)。同路径重喂 = 替换。返回
-    /// [`FeedOutcome`]——忽略时**不产任何条目**。
+    /// Feed in one Python file (layout infers the leg kind + entity name; same-named top-level class facts are taken
+    /// directly from the kode-python AST, 0-based as-is). Re-feeding the same path = replace. Returns
+    /// [`FeedOutcome`] — when ignored, **no entry of any kind is produced**.
     pub fn feed_python(
         &mut self,
         py_file: &str,
@@ -222,8 +222,8 @@ impl EntityNavIndex {
         }
     }
 
-    /// 摘除一个 Python 文件(删除对称:腿与反向映射同清)。返回是否确有
-    /// 摘除。
+    /// Remove one Python file (delete symmetry: the leg and reverse map are cleared together). Returns whether
+    /// anything was actually removed.
     pub fn remove_python_file(&mut self, py_file: &str) -> bool {
         let Some(entity) = self.by_py_file.remove(py_file) else {
             return false;
@@ -237,12 +237,12 @@ impl EntityNavIndex {
             .unwrap_or(false)
     }
 
-    /// 正向:实体名 → 导航链。
+    /// Forward: entity name → navigation chain.
     pub fn forward(&self, entity: &str) -> Option<&EntityNavEntry> {
         self.entries.get(entity)
     }
 
-    /// 反向:Python 文件 → 实体导航链(反向映射查无 = `None`)。
+    /// Reverse: Python file → entity navigation chain (no reverse map hit = `None`).
     pub fn reverse_from_file(&self, py_file: &str) -> Option<&EntityNavEntry> {
         let entity = self.by_py_file.get(py_file)?;
         self.forward(entity)
@@ -369,7 +369,7 @@ mod tests {
             FeedOutcome::Ignored(FeedIgnoreReason::EntityNotRegistered)
         );
         assert!(idx.forward("Ghost").is_none(), "不产幽灵条目");
-        // 仅声明 def(未注册)也算在册:Python 腿可挂。
+        // A def-only declaration (unregistered) still counts as on record: the Python leg may attach.
         idx.declare_def("Only", "a/Only.def", &[]);
         assert!(matches!(
             idx.feed_python("scripts/Only.py", &py("class Only:\n  pass\n")),

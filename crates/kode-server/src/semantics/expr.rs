@@ -1,33 +1,33 @@
-//! BAS-07 Python 表达式来源。
+//! BAS-07 Python expression provenance.
 //!
-//! 直接走 Ruff AST(设计 §4「来源」):把 `(line, col)` 位置的表达式归类为
-//! 属性读/下标/调用/局部赋值,并按语句位置区分**同行执行顺序**(列序)。
-//! 别名重绑定后失效:同名局部赋值按 `(line, col)` 取最近一次,之后的重绑
-//! 定即遮蔽(与流面「最近写点胜」同语义)。
+//! Goes straight through the Ruff AST (design §4 "provenance"): classify the expression at a `(line, col)` position as
+//! attribute read/subscript/call/local assignment, and use statement position to tell apart **same-line execution order** (column order).
+//! Alias rebinding invalidates: for a same-named local assignment take the latest one by `(line, col)`; a later rebind
+//! shadows (same semantics as "latest write wins" on the flow face).
 //!
-//! 未知形态诚实归 [`ExprKind::Unknown`](原因),不猜成任意表达式。
+//! Unknown shapes are honestly mapped to [`ExprKind::Unknown`](reason), never guessed as some expression.
 
 use ruff_python_ast::{self as ast, Expr, Stmt};
 use ruff_text_size::{Ranged, TextRange};
 
 use kode_python::ParsedAst;
 
-/// 表达式来源分类。
+/// Expression provenance classification.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ExprKind {
-    /// `base.attr`(属性读;base 为接收者文本)。
+    /// `base.attr` (attribute read; base is the receiver text).
     Attribute { base: String, attr: String },
-    /// `base[key]`(下标读;key 为键文本,可空 = 未知键)。
+    /// `base[key]` (subscript read; key is the key text, nullable = unknown key).
     Subscript { base: String, key: Option<String> },
-    /// `callee(...)`(调用;callee 文本,含 `A.m`/`self.m` 全形态)。
+    /// `callee(...)` (call; callee text, covering all forms like `A.m`/`self.m`).
     Call { callee: String },
-    /// `target = value`(局部赋值;target 为赋值目标文本)。
+    /// `target = value` (local assignment; target is the assignment target text).
     LocalAssign { target: String },
-    /// 未知形态(原因;不伪造)。
+    /// Unknown shape (reason; never fabricated).
     Unknown(String),
 }
 
-/// 一次局部赋值事件(排序键 = 位置,同行按列序)。
+/// One local assignment event (sort key = position; same line by column order).
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssignEvent {
     pub line: usize,
@@ -41,7 +41,7 @@ fn range_contains(r: TextRange, line: usize, col: usize, ast: &ParsedAst) -> boo
     if s_line != line {
         return false;
     }
-    // exclusive 末端:end-1 才是最后字符列(空区间除外)。
+    // exclusive end: end-1 is the last character column (except empty ranges).
     if r.is_empty() {
         return s_col <= col;
     }
@@ -59,8 +59,8 @@ fn name_text(e: &Expr) -> Option<String> {
     }
 }
 
-/// 解包目标内的绑定名(嵌套 Tuple/List/Starred 展开;叶子记自身 span;
-/// 非绑定目标如 `obj.attr` 不产生名)。
+/// Bound names inside an unpack target (nested Tuple/List/Starred expanded; leaves record their own span;
+/// non-binding targets like `obj.attr` produce no name).
 fn binding_target_names(e: &Expr, out: &mut Vec<(String, TextRange)>) {
     match e {
         Expr::Tuple(tp) => {
@@ -82,7 +82,7 @@ fn binding_target_names(e: &Expr, out: &mut Vec<(String, TextRange)>) {
     }
 }
 
-/// 表达式分类(RHS 值形态)。
+/// Expression classification (RHS value shape).
 pub fn classify(ast: &ParsedAst, e: &Expr) -> ExprKind {
     match e {
         Expr::Attribute(a) => ExprKind::Attribute {
@@ -147,7 +147,7 @@ pub fn classify(ast: &ParsedAst, e: &Expr) -> ExprKind {
             target: "None".into(),
         },
         Expr::BytesLiteral(c) => ExprKind::LocalAssign {
-            // 多段隐式拼接的 bytes 也无损失(逐段字面文本串接)。
+            // Multi-part implicitly concatenated bytes are also lossless (literal text concatenated segment by segment).
             target: c
                 .value
                 .iter()
@@ -166,7 +166,7 @@ pub fn classify(ast: &ParsedAst, e: &Expr) -> ExprKind {
     }
 }
 
-/// 表达式文本(呈现用;截断 80 字符防爆)。
+/// Expression text (for display; truncated to 80 chars as a guard).
 fn expr_text(ast: &ParsedAst, e: &Expr) -> String {
     let r = e.range();
     let start = r.start().to_u32() as usize;
@@ -182,7 +182,7 @@ fn expr_text(ast: &ParsedAst, e: &Expr) -> String {
     s
 }
 
-/// 模块内全部局部赋值事件(递归;按 (line,col) 升序,同行列序)。
+/// All local assignment events in the module (recursive; ascending by (line,col), column order on the same line).
 pub fn collect_assign_events(ast: &ParsedAst) -> Vec<AssignEvent> {
     let mut out = Vec::new();
     walk_stmts(ast, &ast.module().body, &mut out);
@@ -196,7 +196,7 @@ fn walk_stmts(ast: &ParsedAst, stmts: &[Stmt], out: &mut Vec<AssignEvent>) {
     }
 }
 
-/// 登记一组绑定名(位置 = 各自名 span)。
+/// Register a group of bound names (position = each name's span).
 fn push_names(
     ast: &ParsedAst,
     names: Vec<(String, TextRange)>,
@@ -214,8 +214,8 @@ fn push_names(
     }
 }
 
-/// 解构模式绑定名(MatchValue 之外的模式均可绑定;As/Star/Mapping rest 是
-/// 直接绑定名,Sequence/Or/Class 递归下钻;捕获位置 = 名 span)。
+/// Destructuring pattern bound names (all patterns except MatchValue can bind; As/Star/Mapping rest are
+/// direct bound names, Sequence/Or/Class recurse downward; capture position = name span).
 fn pattern_binding_names(p: &ast::Pattern, out: &mut Vec<(String, TextRange)>) {
     use ast::Pattern as P;
     match p {
@@ -268,7 +268,7 @@ fn walk_stmt(ast: &ParsedAst, s: &Stmt, out: &mut Vec<AssignEvent>) {
             let kind = classify(ast, &a.value);
             for t in &a.targets {
                 match t {
-                    // 解包目标逐名登记(位置 = 各自名 span,同行按列序可分)。
+                    // Register unpack targets name by name (position = each name's span; distinguishable on one line by column order).
                     Expr::Tuple(_) | Expr::List(_) | Expr::Starred(_) => {
                         let mut names = Vec::new();
                         binding_target_names(t, &mut names);
@@ -325,7 +325,7 @@ fn walk_stmt(ast: &ParsedAst, s: &Stmt, out: &mut Vec<AssignEvent>) {
         }
         Stmt::Expr(e) => walk_expr(ast, &e.value, out),
         Stmt::For(f) => {
-            // 循环变量 = 迭代元素形态(解构目标展开)。
+            // Loop variable = iteration element shape (unpack targets expanded).
             let kind = classify(ast, &f.iter);
             let mut names = Vec::new();
             binding_target_names(&f.target, &mut names);
@@ -351,7 +351,7 @@ fn walk_stmt(ast: &ParsedAst, s: &Stmt, out: &mut Vec<AssignEvent>) {
         }
         Stmt::With(w) => {
             for item in &w.items {
-                // as 变量 = 上下文表达式形态(解构目标展开)。
+                // as variable = context expression shape (unpack targets expanded).
                 if let Some(v) = &item.optional_vars {
                     let mut names = Vec::new();
                     binding_target_names(v, &mut names);
@@ -365,7 +365,7 @@ fn walk_stmt(ast: &ParsedAst, s: &Stmt, out: &mut Vec<AssignEvent>) {
             walk_stmts(ast, &t.body, out);
             for h in &t.handlers {
                 let ast::ExceptHandler::ExceptHandler(h) = h;
-                // except E as e:异常变量 = 异常类型表达式形态;裸 except 无类型。
+                // except E as e: exception variable = exception type expression shape; bare except has no type.
                 if let Some(n) = &h.name {
                     let kind = h
                         .type_
@@ -396,7 +396,7 @@ fn walk_stmt(ast: &ParsedAst, s: &Stmt, out: &mut Vec<AssignEvent>) {
             let kind = classify(ast, &m.subject);
             walk_expr(ast, &m.subject, out);
             for arm in &m.cases {
-                // case 模式绑定 = 被检者形态(解构模式展开)。
+                // case pattern binding = subject shape (destructuring patterns expanded).
                 let mut names = Vec::new();
                 pattern_binding_names(&arm.pattern, &mut names);
                 push_names(ast, names, kind.clone(), out);
@@ -407,9 +407,9 @@ fn walk_stmt(ast: &ParsedAst, s: &Stmt, out: &mut Vec<AssignEvent>) {
     }
 }
 
-/// 递归下钻嵌套表达式,登记 **Expr 层局部写点**(海象赋值 `x := v`);
-/// 纯读表达式(属性/下标/调用/字面量)不产生事件,由 [`find_expr_at`]
-/// 的点位查询负责。元组解包写点在语句层([`walk_stmt`] Assign 臂)登记。
+/// Recurse into nested expressions, registering **Expr-level local write points** (walrus assignment `x := v`);
+/// pure read expressions (attribute/subscript/call/literal) produce no events; the point query in [`find_expr_at`]
+/// handles those. Tuple unpack write points are registered at the statement level ([`walk_stmt`] Assign arm).
 fn walk_expr(ast: &ParsedAst, e: &Expr, out: &mut Vec<AssignEvent>) {
     match e {
         Expr::Attribute(a) => walk_expr(ast, &a.value, out),
@@ -448,7 +448,7 @@ fn walk_expr(ast: &ParsedAst, e: &Expr, out: &mut Vec<AssignEvent>) {
         }
         Expr::Await(a) => walk_expr(ast, &a.value, out),
         Expr::Named(ne) => {
-            // 海象赋值 = Expr 层局部写点(目标名 span 键,同行列序成立)。
+            // Walrus assignment = Expr-level local write point (target name span key; same-line column order holds).
             let mut names = Vec::new();
             binding_target_names(&ne.target, &mut names);
             for (target, r) in names {
@@ -496,25 +496,25 @@ fn walk_expr(ast: &ParsedAst, e: &Expr, out: &mut Vec<AssignEvent>) {
     }
 }
 
-/// 目标位置的表达式归类:先找包含 `(line,col)` 的最内层赋值/调用表达式,
-/// 找不到时回退到最近一次 `(line,col)` 之前的局部赋值事件(别名重绑定
-/// 语义:取最近一次,之后重绑即遮蔽)。
+/// Expression classification at a target position: first find the innermost assignment/call expression containing `(line,col)`,
+/// and on miss fall back to the latest local assignment event before `(line,col)` (alias rebinding
+/// semantics: take the latest; a later rebind shadows).
 pub fn expr_kind_at(ast: &ParsedAst, line: usize, col: usize) -> Option<ExprKind> {
-    // 直接点中表达式:递归在语句体内找包含点位的表达式。
+    // Direct expression hit: recurse into the statement body to find the expression containing the point.
     if let Some(kind) = find_expr_at(ast, &ast.module().body, line, col) {
         return Some(kind);
     }
-    // 回退:点位之前最近一次赋值(全名,不限目标)。
+    // Fallback: latest assignment before the point (any name, not limited to the target).
     collect_assign_events(ast)
         .into_iter()
         .rfind(|e| (e.line, e.col) <= (line, col))
         .map(|e| e.value)
 }
 
-/// 局部绑定:点位之前最近一次对 `name` 的赋值(重绑定失效 = 取最近)。
+/// Local binding: latest assignment to `name` before the point (rebinding invalidates = take the latest).
 ///
-/// `events` 须为 [`collect_assign_events`] 的产物(已按 `(line,col)` 升序,
-/// 故「最近」= 最后一个匹配项)。
+/// `events` must come from [`collect_assign_events`] (already ascending by `(line,col)`,
+/// so "latest" = the last match).
 pub fn local_binding_at<'a>(
     events: &'a [AssignEvent],
     line: usize,
@@ -636,7 +636,7 @@ fn find_expr_in_list(
         if range_contains(e.range(), line, col, ast) {
             return Some(classify(ast, e));
         }
-        // 下钻容器/调用参数。
+        // Descend into containers/call arguments.
         let inner = match e {
             Expr::Attribute(a) => Some(&a.value),
             Expr::Subscript(s) => Some(&s.value),
@@ -663,17 +663,17 @@ mod tests {
     #[test]
     fn classifies_call_subscript_attribute() {
         let a = ast("x = repo.load()\ny = data['hp']\nz = self.cell\n");
-        // x 行:调用。
+        // x line: call.
         assert!(matches!(
             expr_kind_at(&a, 0, 4),
             Some(ExprKind::Call { .. })
         ));
-        // y 行:下标。
+        // y line: subscript.
         assert!(matches!(
             expr_kind_at(&a, 1, 4),
             Some(ExprKind::Subscript { .. })
         ));
-        // z 行:属性读。
+        // z line: attribute read.
         assert!(matches!(
             expr_kind_at(&a, 2, 4),
             Some(ExprKind::Attribute { .. })
@@ -697,11 +697,11 @@ mod tests {
     fn rebinding_invalidates() {
         let a = ast("x = 1\nx = build()\n");
         let ev = collect_assign_events(&a);
-        // 点位在第 1 行之后 → 最近一次绑定 = 第 1 行(build 调用)。
+        // Point after line 1 → latest binding = line 1 (build call).
         let b = local_binding_at(&ev, 1, 5, "x").expect("最近写点胜");
         assert_eq!(b.line, 1);
         assert!(matches!(b.value, ExprKind::Call { .. }));
-        // 点位在第 0 行 → 第一次绑定。
+        // Point on line 0 → first binding.
         let b0 = local_binding_at(&ev, 0, 5, "x").expect("首绑定");
         assert_eq!(b0.line, 0);
     }
@@ -779,7 +779,7 @@ mod tests {
         let a = ast("match point:\n    case (x, y):\n        pass\n    case [a, *rest]:\n        pass\n    case {'k': v}:\n        pass\n    case C():\n        pass\n    case str() as s:\n        pass\n    case _:\n        pass\n");
         let events = collect_assign_events(&a);
         let targets: Vec<&str> = events.iter().map(|e| e.target.as_str()).collect();
-        // 每个命中 case 的绑定都登记(case 间可能同名,顺序 = 模式序)。
+        // Register bindings from every matched case (names may repeat across cases; order = pattern order).
         assert!(targets.contains(&"x"), "序列模式绑定:x in {targets:?}");
         assert!(targets.contains(&"y"), "序列模式绑定:y in {targets:?}");
         assert!(targets.contains(&"a"), "列表模式绑定:a in {targets:?}");
@@ -829,8 +829,8 @@ mod tests {
         }
     }
 
-    // ---- COV-002 覆盖提满批(2026-11-19):classify 字面量全集/walk 深臂/
-    // ---- find_expr_at 直击族/pattern 全臂/文本截断。 ----
+    // ---- COV-002 coverage fill batch (2026-11-19): classify literal full set/walk deep arms/
+    // ---- find_expr_at direct-hit family/pattern full arms/text truncation. ----
 
     #[test]
     fn cov_classify_literal_and_operator_firsts() {
@@ -1037,8 +1037,8 @@ mod tests {
             "v8 = ((w := 1),)\n",            // Tuple elt
             "v9 = {(w := 1)}\n",             // Set elt
             "v10 = {(w := 1): q}\n",         // Dict key
-            "v11 = f'{(w := 1)}'\n",         // f-string 插值
-            "v12 = f'{(w5 := 1)}' f'lit'\n", // 隐式拼接 f-string(非单件)
+            "v11 = f'{(w := 1)}'\n",         // f-string interpolation
+            "v12 = f'{(w5 := 1)}' f'lit'\n", // implicitly concatenated f-string (not a single piece)
             "while (m := cond()):\n",        // While test
             "    pass\n",
             "if a():\n",
@@ -1124,7 +1124,7 @@ mod tests {
             matches!(expr_kind_at(&a, 2, 1), Some(ExprKind::Attribute { .. })),
             "AugAssign 目位列询走回退最近赋值事件(顺带走 walk 全语句:Expr 语句/裸 except)"
         );
-        // 回退路径钉板:查询位落在无表达式区,回退最近赋值事件
+        // Fallback path pinned: the query point lands in an expression-free area, fall back to the latest assignment event
         assert!(
             matches!(expr_kind_at(&a, 3, 1), Some(ExprKind::Call { .. })),
             "Expr 语句位也命中;此处无先前同名路径歧义"
@@ -1134,7 +1134,7 @@ mod tests {
     #[test]
     fn cov_if_elif_else_body_hits_and_annassign_no_value() {
         let a = ast(concat!(
-            "q: T\n",        // 0 无值注解赋值
+            "q: T\n",        // 0 valueless annotated assignment
             "if a():\n",     // 1
             "    inner()\n", // 2
             "elif b():\n",   // 3
@@ -1146,7 +1146,7 @@ mod tests {
         assert!(call_at(2, 4), "if 体下钻命中(test 不含点位)");
         assert!(call_at(4, 4), "elif 体下钻命中");
         assert!(call_at(6, 4), "else 体下钻命中(无 test 子句)");
-        // 无值注解赋值:find 无值可查走 None,回退到事件表
+        // Valueless annotated assignment: find has no value to query and returns None, fall back to the event table
         assert!(
             matches!(expr_kind_at(&a, 0, 1), Some(ExprKind::Unknown(r)) if r == "annassign-no-value"),
             "无值 AnnAssign 走事件回退"
@@ -1156,7 +1156,7 @@ mod tests {
     #[test]
     fn cov_multiline_rhs_start_line_query() {
         let a = ast("v = repo.load(\n    a.b\n)\n");
-        // 查询在 RHS 起始行、区间末端在后续行:起始行整行含入
+        // Query on the RHS start line, range end on a later line: the whole start line is included
         assert!(
             matches!(expr_kind_at(&a, 0, 6), Some(ExprKind::Call { .. })),
             "跨行 RHS 起始行查询命中"
@@ -1165,17 +1165,17 @@ mod tests {
 
     #[test]
     fn cov_multiline_rhs_continuation_line_queries() {
-        // 续行(非起始行)查询:外层 value 起始行不匹配 → find_expr_in_list。
-        // 非 attr/subscript/call 容器(BinOp)→ 内层 match `_ => None` 分支;
-        // 结果经 expr_kind_at 回退到本行之前最近赋值事件(classify(BinOp)=左操作数)。
+        // Continuation line (not the start line) query: outer value start line does not match → find_expr_in_list.
+        // Non-attr/subscript/call container (BinOp) → the inner match `_ => None` branch;
+        // the result falls back via expr_kind_at to the latest assignment event before this line (classify(BinOp) = left operand).
         let a = ast("v = (x +\n     2)\n");
         assert!(
             matches!(expr_kind_at(&a, 1, 5),
                      Some(ExprKind::LocalAssign { target }) if target == "x"),
             "BinOp 续行查询应回退到左操作数绑定"
         );
-        // Call 续行:inner=func(起始行=行0)存在但不包含行1点位 → 空手出循环;
-        // 同样回退到赋值事件,classify(Call)=callee 全形态。
+        // Call continuation: inner=func (start line = line 0) exists but does not contain the line-1 point → exit the loop empty-handed;
+        // likewise fall back to the assignment event; classify(Call) = callee in all forms.
         let b = ast("w = foo.bar(\n    arg)\n");
         assert!(
             matches!(expr_kind_at(&b, 1, 4),

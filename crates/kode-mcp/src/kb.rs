@@ -1,8 +1,8 @@
-//! def 知识库核心(MCP-001):资产根装载 + def/类型/消息/库表工具的纯逻辑面。
+//! def knowledge base core (MCP-001): asset-root loading + the pure logic surface of the def/type/message/db-table tools.
 //!
-//! 与 kode-server 同源单测:消息表/数据库 schema 经 `RpcRegistry` 直调
-//! kode-server 的既有实现(不复制逻辑),类型图/实体模型/校验直调
-//! kode-parser。bin(server.rs)只是薄装配。
+//! Unit tests share the same source as kode-server: the message table/database schema call kode-server's
+//! existing implementations via `RpcRegistry` (no logic copied); the type graph/entity model/validation call
+//! kode-parser directly. bin (server.rs) is only thin assembly.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -18,21 +18,21 @@ use kode_server::wire_codec::{
 };
 use serde_json::{json, Value};
 
-/// 单份已解析 def(实体/接口/组件统一收口,按文件名立索引)。
+/// One parsed def (entities/interfaces/components unified here, indexed by file name).
 #[derive(Debug, Clone)]
 pub struct ParsedDef {
     pub name: String,
-    /// entity | interface | component(按目录归属)。
+    /// entity | interface | component (by directory ownership).
     pub category: String,
-    /// 相对资产根的路径(正斜杠)。
+    /// Path relative to the asset root (forward slashes).
     pub rel_path: String,
     pub text: String,
     pub model: DefFile,
 }
 
-/// 资产根知识库:`<root>/scripts/entity_defs` 的 def 集 + types.xml +
-/// alias.xml + `<root>/scripts/entities.xml`。装载容错:单文件解析失败
-/// 记入 load_errors,不中断其余文件。
+/// Asset-root knowledge base: the def set of `<root>/scripts/entity_defs` + types.xml +
+/// alias.xml + `<root>/scripts/entities.xml`. Load fault tolerance: a single-file parse failure
+/// is recorded into load_errors without interrupting the remaining files.
 #[derive(Debug, Default)]
 pub struct AssetKnowledge {
     pub defs: BTreeMap<String, ParsedDef>,
@@ -45,14 +45,14 @@ pub struct AssetKnowledge {
 }
 
 impl AssetKnowledge {
-    /// 从资产根装载(目录不存在=空库不抛错,如实记 load_errors)。
+    /// Load from the asset root (missing directory = empty library without throwing; load_errors recorded faithfully).
     pub fn load(root: &Path) -> AssetKnowledge {
         Self::load_filtered(root, &HashSet::new())
     }
 
-    /// 装载并跳过 `skip` 内的 def(root 相对、正斜杠键)。git-ignore 资格
-    /// 集合走此面:被忽略的 def 不进模型,节点/边/模型同源,不会因其他
-    /// def 的普通修改被批量重建重新收录(KODE-FULL-008)。
+    /// Load while skipping defs in `skip` (root-relative, forward-slash keys). The git-ignore eligibility
+    /// set goes through this surface: ignored defs do not enter the model, so nodes/edges/model stay same-source and are not
+    /// re-admitted by bulk rebuilds triggered by other defs' ordinary changes (KODE-FULL-008).
     pub fn load_filtered(root: &Path, skip: &HashSet<String>) -> AssetKnowledge {
         let mut kb = AssetKnowledge::default();
         let defs_dir = root.join("scripts").join("entity_defs");
@@ -76,7 +76,7 @@ impl AssetKnowledge {
         reg
     }
 
-    /// search_entities:按实体名或标签(属性/方法名)子串过滤(大小写不敏感)。
+    /// search_entities: substring filter by entity name or tag (property/method name), case-insensitive.
     pub fn search_entities(&self, query: &str, limit: usize) -> Value {
         let needle = query.to_lowercase();
         let mut out = Vec::new();
@@ -116,7 +116,7 @@ impl AssetKnowledge {
         json!({ "matches": out, "totalDefs": self.defs.len() })
     }
 
-    /// get_entity_model:实体全模型(属性/方法/Flags 域/进程归属)。
+    /// get_entity_model: the entity's full model (properties/methods/Flags domains/process ownership).
     pub fn get_entity_model(&self, entity: &str) -> Result<Value, String> {
         let def = self.defs.get(entity).ok_or_else(|| {
             format!(
@@ -156,7 +156,7 @@ impl AssetKnowledge {
                 })
                 .collect()
         };
-        // 进程归属:组件槽 → 组件 def 类型(组件承载自身属性归属)。
+        // Process ownership: component slot -> component def type (the component carries its own properties' ownership).
         let components: Vec<Value> = model
             .components
             .iter()
@@ -200,8 +200,8 @@ impl AssetKnowledge {
         }))
     }
 
-    /// get_type_graph:types.xml 自定义类型(别名/数组/FIXED_DICT)+
-    /// alias.xml 关联,以及节点间的引用边。
+    /// get_type_graph: types.xml custom types (alias/array/FIXED_DICT) +
+    /// alias.xml associations, plus reference edges between nodes.
     pub fn get_type_graph(&self) -> Value {
         let type_lines = self
             .types_text
@@ -245,8 +245,8 @@ impl AssetKnowledge {
             .collect();
         let mut edges = Vec::new();
         for t in &self.types.types {
-            // types.xml 别名链:`<ITEM_ID> UINT16 </ITEM_ID>` = kind Builtin +
-            // directive 指向目标——即别名边。
+            // types.xml alias chain: `<ITEM_ID> UINT16 </ITEM_ID>` = kind Builtin +
+            // a directive pointing at the target — that is the alias edge.
             if t.kind == kode_parser::model::TypeKind::Builtin {
                 if let Some(target) = &t.directive {
                     edges.push(json!({"from": t.name, "to": target, "kind": "alias"}));
@@ -279,8 +279,8 @@ impl AssetKnowledge {
         })
     }
 
-    /// validate_defs:全部 def/types/entities 的解析诊断(文件+行)+
-    /// 可选进程拓扑错配预警(manifestPath 提供 C-17 清单时)。
+    /// validate_defs: parse diagnostics for all def/types/entities (file+line) +
+    /// optional process topology mismatch warnings (when manifestPath provides the C-17 manifest).
     pub fn validate_defs(&self, manifest_path: Option<&str>) -> Value {
         let mut findings = Vec::new();
         for def in self.defs.values() {
@@ -341,8 +341,8 @@ impl AssetKnowledge {
         json!({ "findings": findings, "processTopology": topology })
     }
 
-    /// get_message_entry:kode-server 消息表(C-15)按实体构建,可选按方法名
-    /// 过滤;返回带 utype/aliasID/参数布局的表条目。
+    /// get_message_entry: the kode-server message table (C-15) built per entity, optionally filtered
+    /// by method name; returns table entries with utype/aliasID/argument layout.
     pub fn get_message_entry(&self, entity: &str, method: Option<&str>) -> Result<Value, String> {
         let table = self.message_table(entity)?;
         let needle = method.map(str::to_lowercase);
@@ -368,7 +368,7 @@ impl AssetKnowledge {
         }))
     }
 
-    /// 消息表全量(C-15 直调,经 RpcRegistry 同源)。
+    /// Full message table (direct C-15 call, same source via RpcRegistry).
     pub fn message_table(&self, entity: &str) -> Result<Value, String> {
         let def = self
             .defs
@@ -390,10 +390,10 @@ impl AssetKnowledge {
         Self::rpc_registry().dispatch("$/kode/messageTable/build", params)
     }
 
-    /// encode_decode_sample:类型名 + JSON 值 → 线格式字节样本(hex)+
-    /// 回解码(roundtrip 自检)。经 kode-server wire_codec(C-15 同源)。
-    /// `value` 用朴素 JSON(整数/浮点/布尔/字符串/数组/对象),按解析出的
-    /// 布局映射到线值;也可直接传带标签形式(如 `{"U16": 7}`)。
+    /// encode_decode_sample: type name + JSON value -> wire-format byte sample (hex) +
+    /// decode back (roundtrip self-check). Via kode-server wire_codec (same source as C-15).
+    /// `value` uses plain JSON (integer/float/bool/string/array/object), mapped to wire values by the
+    /// parsed layout; a tagged form (e.g. `{"U16": 7}`) can also be passed directly.
     pub fn encode_decode_sample(&self, type_name: &str, value: &Value) -> Result<Value, String> {
         let resolver = WireSchema::from_sources(
             self.types_text.as_deref().unwrap_or(""),
@@ -413,8 +413,8 @@ impl AssetKnowledge {
         }))
     }
 
-    /// db_schema_preview:kode-server 数据库 schema(C-16 直调)def→DDL 预览;
-    /// entity 缺省=全部实体逐个推导。
+    /// db_schema_preview: kode-server database schema (direct C-16 call) def -> DDL preview;
+    /// entity default = derive each of all entities one by one.
     pub fn db_schema_preview(&self, entity: Option<&str>) -> Result<Value, String> {
         let mut tables = Vec::new();
         let mut errors = Vec::new();
@@ -492,9 +492,9 @@ fn summarize(model: &DefFile) -> Value {
     })
 }
 
-/// 组件槽类型树(带递归路径去环守卫):沿 component 槽解析组件 def 并递归。
-/// `seen` 为当前递归路径上的 def 名;再遇同名 def 即环(自引用/互引组件),
-/// 以 `"cycle": true` 标记该槽、不再展开,避免无限递归栈溢出(审核发现)。
+/// Component slot type tree (with a recursive-path cycle guard): resolve the component def along component slots and recurse.
+/// `seen` holds the def names on the current recursion path; meeting a same-name def again is a cycle (self-referencing/mutually referencing components),
+/// the slot is marked `"cycle": true` and not expanded, avoiding unbounded-recursion stack overflow (audit finding).
 fn component_types_deep(
     kb: &AssetKnowledge,
     model: &DefFile,
@@ -505,7 +505,7 @@ fn component_types_deep(
         let Some(component_type) = &slot.component_type else {
             continue;
         };
-        // 组件槽类型:先按槽类型名查 def(组件 def 本体),再按槽名兜底。
+        // Component slot type: first look up the def by the slot's type name (the component def itself), then fall back to the slot name.
         let resolved = kb
             .defs
             .get(component_type)
@@ -517,7 +517,7 @@ fn component_types_deep(
         if let Some(component_def) = resolved {
             entry["file"] = json!(component_def.rel_path);
             if seen.contains(&component_def.name) {
-                // 环:该 def 已在当前路径上(自引用/互引)→ 标记循环,不递归。
+                // Cycle: the def is already on the current path (self-reference/mutual reference) -> mark the cycle, do not recurse.
                 entry["cycle"] = json!(true);
             } else {
                 seen.push(component_def.name.clone());
@@ -547,12 +547,12 @@ fn hex(bytes: &[u8]) -> String {
     out
 }
 
-/// 朴素 JSON → 线值:按布局选 WireValue 变体;带标签对象(`{"U16": 7}`)直取。
+/// Plain JSON -> wire value: pick the WireValue variant by layout; a tagged object (`{"U16": 7}`) is taken directly.
 fn wire_from_json(layout: &WireLayout, value: &Value) -> Result<WireValue, String> {
-    // 带标签形式只在**标量**布局下优先(与 WireValue 的 serde 形状一致);
-    // 复合布局(容器/结构)的单键对象是普通字典/结构,不得当带标签值——
-    // 否则单字段 FIXED_DICT `{"hp":100}` 被误判为 `tagged value hp ...`,
-    // 且字段名恰为 tag 名(如字段 `Str`)也被误认(审核发现)。
+    // The tagged form only takes priority under **scalar** layouts (matching WireValue's serde shape);
+    // a single-key object under a composite layout (container/struct) is an ordinary dict/struct and must not be treated as a tagged value —
+    // otherwise a single-field FIXED_DICT `{"hp":100}` gets misjudged as `tagged value hp ...`,
+    // and a field name that happens to equal a tag name (e.g. field `Str`) is misidentified too (audit finding).
     let is_scalar_layout = !matches!(layout, WireLayout::FixedDict(_) | WireLayout::Array(_));
     if is_scalar_layout {
         if let Some(map) = value.as_object() {
@@ -611,8 +611,8 @@ fn wire_from_json(layout: &WireLayout, value: &Value) -> Result<WireValue, Strin
         WireLayout::Blob => Ok(WireValue::Blob(
             value
                 .as_str()
-                // 字节按字符串原文逐字节入 blob,不做 base64/hex 解码——
-                // 提示不得宣称解码(审核发现:文案与行为不符)。
+                // Bytes go into the blob byte by byte from the string's literal text, with no base64/hex decoding —
+                // the prompt must not claim decoding (audit finding: text contradicted behavior).
                 .ok_or("expected string for Blob (bytes taken verbatim)")?
                 .as_bytes()
                 .to_vec(),
@@ -629,7 +629,7 @@ fn wire_from_json(layout: &WireLayout, value: &Value) -> Result<WireValue, Strin
             let map = value
                 .as_object()
                 .ok_or("expected object for FixedDict layout")?;
-            // 引擎位置序:按字段声明序收集值(WireValue::FixedDict(Vec<WireValue>))。
+            // Engine positional order: collect values in field declaration order (WireValue::FixedDict(Vec<WireValue>)).
             let mut out = Vec::with_capacity(fields.len());
             for field in fields {
                 let item = map
@@ -689,7 +689,7 @@ fn collect_defs(dir: &Path, prefix: &str, kb: &mut AssetKnowledge, skip: &HashSe
         if path.is_dir() {
             collect_defs(&path, &rel, kb, skip);
         } else if name.to_lowercase().ends_with(".def") {
-            // 资格过滤:被忽略的 def 整文件跳过(rel_path 同键口径)。
+            // Eligibility filter: an ignored def skips the whole file (same key convention as rel_path).
             if skip.contains(&format!("scripts/entity_defs/{rel}")) {
                 continue;
             }
@@ -735,8 +735,8 @@ mod tests {
 
     #[test]
     fn single_key_object_is_plain_fixed_dict_not_tagged() {
-        // 单字段 FIXED_DICT `{"hp":100}`:键 hp 非已知 tag → 必须是普通结构,
-        // 不得被误判为带标签值(审核发现旧码返回 tagged value hp ... 错误)。
+        // Single-field FIXED_DICT `{"hp":100}`: the key hp is not a known tag -> it must be an ordinary struct,
+        // and must not be misjudged as a tagged value (audit finding: the old code returned a tagged value hp ... error).
         let layout = WireLayout::FixedDict(vec![WireField {
             name: "hp".into(),
             layout: WireLayout::U32,
@@ -748,8 +748,8 @@ mod tests {
 
     #[test]
     fn dict_field_named_like_tag_is_not_mistaken_for_tagged() {
-        // 字段名恰为 tag 名(如 `Str`):单字段 FIXED_DICT `{"Str":"x"}` 按布局
-        // 解码为 Str 字段值,而非把整个对象当带标签 Str 值。
+        // Field name that happens to equal a tag name (e.g. `Str`): the single-field FIXED_DICT `{"Str":"x"}` is decoded by layout
+        // into the Str field value, rather than treating the whole object as a tagged Str value.
         let layout = WireLayout::FixedDict(vec![WireField {
             name: "Str".into(),
             layout: WireLayout::Str,
@@ -761,14 +761,14 @@ mod tests {
 
     #[test]
     fn scalar_layout_still_accepts_tagged_form() {
-        // 标量布局的带标签形式不受影响(往返无损入口)。
+        // The tagged form under scalar layouts is unaffected (the lossless roundtrip entry).
         let wire = wire_from_json(&WireLayout::U16, &serde_json::json!({"U16": 7})).unwrap();
         assert_eq!(wire, WireValue::U16(7));
     }
 
     #[test]
     fn unicode_and_blob_take_text_verbatim() {
-        // Unicode/Blob:朴素字符串按原文逐字节入线值(不做 base64/hex 解码)。
+        // Unicode/Blob: plain strings go into the wire value byte by byte from the literal text (no base64/hex decoding).
         let wire = wire_from_json(&WireLayout::Unicode, &serde_json::json!("你好")).unwrap();
         assert_eq!(wire, WireValue::Unicode("你好".as_bytes().to_vec()));
         let wire = wire_from_json(&WireLayout::Blob, &serde_json::json!("abc")).unwrap();
@@ -777,7 +777,7 @@ mod tests {
 
     #[test]
     fn unsupported_scalar_layout_is_an_error_not_a_guess() {
-        // EntityCall 等非朴素 JSON 可表达的布局:带标签/朴素都明确报错。
+        // Layouts not expressible in plain JSON, such as EntityCall: both tagged and plain forms error explicitly.
         assert!(wire_from_json(&WireLayout::EntityCall, &serde_json::json!(1)).is_err());
         assert!(wire_from_json(&WireLayout::Py, &serde_json::json!({"x": 1})).is_err());
     }
@@ -796,7 +796,7 @@ mod tests {
 
     #[test]
     fn component_slot_without_type_is_skipped() {
-        // 组件槽无 <Type>(component_type None)→ 跳过,不猜组件 def。
+        // Component slot without <Type> (component_type None) -> skip; do not guess the component def.
         let mut k = AssetKnowledge::default();
         let text =
             "<root><Components><slotA><Persistent> true </Persistent></slotA></Components></root>";
@@ -817,7 +817,7 @@ mod tests {
 
     #[test]
     fn db_schema_preview_unknown_property_type_stays_graceful() {
-        // 属性类型无法解析 → 不 panic 不误报错误,按既有推导面回落出表。
+        // Unresolvable property type -> no panic, no false error; fall back to the existing derivation surface to produce the table.
         let mut k = AssetKnowledge::default();
         let text = "<root><Properties><junk><Type> UNKNOWN_TYPE_XYZ </Type>\
                     <Flags> BASE </Flags><Persistent> true </Persistent></junk></Properties></root>";
@@ -834,15 +834,15 @@ mod tests {
         );
         let out = k.db_schema_preview(Some("Broken")).unwrap();
         assert!(out["errors"].as_array().unwrap().is_empty());
-        // 未知名实体 → Err 同错面。
+        // Unknown entity name -> Err with the same error surface.
         assert!(k.db_schema_preview(Some("NoSuch")).is_err());
     }
 }
 
 #[test]
 fn component_types_deep_marks_self_reference_cycle_without_infinite_recursion() {
-    // 自引用组件:A 的槽 Type=A → 递归再入 A,旧码无限递归栈溢出;
-    // 修复后以 cycle 标记不再展开,深度有界。
+    // Self-referencing component: A's slot Type=A -> recursion re-enters A; the old code hit unbounded-recursion stack overflow;
+    // after the fix it is marked cycle and not expanded, with bounded depth.
     let mut kb = AssetKnowledge::default();
     let text = "<root><Components><selfSlot><Type>A</Type></selfSlot></Components></root>";
     let model = parse_def(text);
@@ -859,7 +859,7 @@ fn component_types_deep_marks_self_reference_cycle_without_infinite_recursion() 
     let out = component_types_deep(&kb, &kb.defs["A"].model, &mut Vec::new());
     assert_eq!(out.len(), 1);
     assert_eq!(out[0]["type"], "A");
-    // 环标记落在再入层,不再展开 componentTypes。
+    // The cycle marker lands on the re-entry layer; componentTypes is not expanded again.
     let nested = out[0]["componentTypes"].as_array().unwrap();
     assert_eq!(nested.len(), 1);
     assert_eq!(nested[0]["cycle"], true);
@@ -868,7 +868,7 @@ fn component_types_deep_marks_self_reference_cycle_without_infinite_recursion() 
 
 #[test]
 fn component_types_deep_marks_mutual_reference_cycle() {
-    // 互引组件 A↔B:A→B→A→B… 旧码无限递归;修复后有界并以 cycle 标记。
+    // Mutually referencing components A<->B: A->B->A->B... the old code recursed infinitely; after the fix it is bounded and marked with cycle.
     let mut kb = AssetKnowledge::default();
     let a_text = "<root><Components><bSlot><Type>B</Type></bSlot></Components></root>";
     let b_text = "<root><Components><aSlot><Type>A</Type></aSlot></Components></root>";
@@ -882,7 +882,7 @@ fn component_types_deep_marks_mutual_reference_cycle() {
     kb.defs.insert("A".into(), def("A", a_text));
     kb.defs.insert("B".into(), def("B", b_text));
     let out = component_types_deep(&kb, &kb.defs["A"].model, &mut Vec::new());
-    // A→B→A→B:第二层 B 的 bSlot 命中路径上的 B → cycle。
+    // A->B->A->B: layer two's B bSlot hits the B already on the path -> cycle.
     assert_eq!(out[0]["type"], "B");
     let lvl2 = out[0]["componentTypes"].as_array().unwrap();
     assert_eq!(lvl2[0]["type"], "A");
@@ -892,8 +892,8 @@ fn component_types_deep_marks_mutual_reference_cycle() {
 
 #[test]
 fn component_def_missing_is_skipped_without_fabricated_type() {
-    // 组件槽类型无对应 def(槽名也无 def)→ 槽如实无 file/componentTypes,
-    // 不虚构(覆盖 resolved None 分支)。
+    // Component slot type with no corresponding def (no def for the slot name either) -> the slot faithfully has no file/componentTypes,
+    // nothing is fabricated (covers the resolved None branch).
     let mut k = AssetKnowledge::default();
     let text = "<root><Components><slot><Type> GhostComponent </Type></slot></Components></root>";
     let model = parse_def(text);
@@ -917,8 +917,8 @@ fn component_def_missing_is_skipped_without_fabricated_type() {
 
 #[test]
 fn validate_defs_without_types_text_reports_only_manifest_findings() {
-    // types_text None(未装载 types.xml)→ 不产 types 诊断;manifest 不可读
-    // 仍如实上报,不因缺 types.xml 静默吞错。
+    // types_text None (types.xml not loaded) -> no types diagnostics; an unreadable manifest
+    // is still reported faithfully; errors are not silently swallowed because types.xml is missing.
     let k = AssetKnowledge::default();
     let out = k.validate_defs(Some("/definitely/not/a/manifest.xml"));
     let findings = out["findings"].as_array().unwrap();
@@ -933,10 +933,10 @@ fn validate_defs_without_types_text_reports_only_manifest_findings() {
 
 #[test]
 fn wire_from_json_rejects_multi_key_object_on_scalar_layout() {
-    // 带标签形式只认单键对象;多键对象按普通值回落(单字段 FIXED_DICT
-    // `{"hp":100}` 不被误判为带标签值)→ 标量布局下如实报类型错误。
+    // The tagged form only accepts single-key objects; multi-key objects fall back to ordinary values (a single-field FIXED_DICT
+    // `{"hp":100}` is not misjudged as a tagged value) -> type errors are reported faithfully under scalar layouts.
     assert!(wire_from_json(&WireLayout::U16, &json!({"a": 1, "b": 2})).is_err());
-    // 单键带标签对象 → 直接取内值。
+    // A single-key tagged object -> take the inner value directly.
     assert_eq!(
         wire_from_json(&WireLayout::U16, &json!({"U16": 7})).unwrap(),
         WireValue::U16(7)

@@ -1,38 +1,38 @@
 /**
- * KSEM-SER-05:转换输出对象成员关联与校验。
+ * KSEM-SER-05: association and validation of converted output object members.
  *
- * 引擎真源(entitydef/datatype.cpp,树 3082ab5 实测):createFromStreamEx
- * 把 impl_createObjFromDict 的产物存为属性内存形态;序列化时 addToStreamEx
- * 调 impl_getDictFromObj → PyObject_CallFunction(pygetDictFromObj_, obj)
- * ——getDictFromObj 体内对转换产物读**不存在的成员**,调用抛 KeyError →
- * 返回 NULL → SCRIPT_ERROR_CHECK 记脚本错误并 parseDefaultStr("") 整体
- * 顶替(datatype.cpp:2440-2444),整张字典按默认值序列化;.get 则静默
- * 返回 None。
+ * Engine ground truth (entitydef/datatype.cpp, verified on tree 3082ab5): createFromStreamEx
+ * stores the impl_createObjFromDict product as the property memory form; on serialization addToStreamEx
+ * calls impl_getDictFromObj → PyObject_CallFunction(pygetDictFromObj_, obj)
+ * — inside getDictFromObj the converted product reads **members that do not exist**, the call raises KeyError →
+ * returns NULL → SCRIPT_ERROR_CHECK records a script error and parseDefaultStr("") substitutes the whole
+ * (datatype.cpp:2440-2444), the entire dict serializes by defaults; .get instead silently
+ * returns None.
  *
- * 结构推导(验收「将可解析构造/赋值与输出对象成员关联」)——createObjFromDict
- * 体内 return 形态:
- *  - return {字面量} / 别名赋字面量后 return 别名 → dict 形态(键=字面量键,
- *    多行字面量整体拼接;**展开/推导式/动态键 → 开放键集;`{1,2}` 集合字面量
- *    不是 dict → 未知);
- *  - return 入参(未重绑)→ wire 形态(getDictFromObj 收到的正是当初传入的
- *    传输字典,键=types.xml 声明);return 入参["纯字符串键链"] → 链解析
- *    落位的嵌套 wire 容器;
- *  - 构造调用/方法调用/属性访问/return None/无 return/混合未知 → unknown
- *    ——「无法静态执行的自定义转换不凭函数名推定结构」:callee 名字一律
- *    不作结构依据。
- * 校验面(验收「检查转换后的对象成员」):同容器 getDictFromObj 体内 obj
- * 入参的字符串键读取(`obj["k"]`/`obj.get("k")`)对推导键集校验——dict 形态
- * 判首段(嵌套字面量形状属 getDictFromObjReturnCheck 车道,不重复判),wire
- * 形态全链走容器。开放宇宙门(cellData 错键同口径):本文档 obj 接收者出现
- * 动态键写/非字面量下标写/嵌套写/setdefault/update → 键宇宙开放,缺失不报;
- * 字面量键写点并入键集。诚实边界:重绑后读取不判、嵌套 def 域跳过、
- * 注释/字符串位(掩码核验)不判、赋值目标键不判而 +=/== 照判(先读)、
- * 跨文件变异不追(文档级口径)。原文/掩码双行口径:表达式文本/字面量/
- * 链键取原文行(掩码把字符串内容抹成 `_`,键位读不出),注释/def/重绑/
- * 代码位判定取掩码行——掩码等长替换,两侧行列一致(SER-04 raw/masked
- * 同构)。
+ * Structure inference (acceptance "associate parseable constructors/assignments with output object members") —
+ * the return form inside the createObjFromDict body:
+ *  - return {literal} / alias assigned a literal then return alias → dict form (keys=literal keys,
+ *    multi-line literals joined whole; **spread/comprehension/dynamic keys → open key set; the `{1,2}` set literal
+ *    is not a dict → unknown);
+ *  - return parameter (not rebound) → wire form (what getDictFromObj receives is exactly the wire
+ *    dict passed in originally, keys=types.xml declarations); return parameter["pure string key chain"] → nested
+ *    wire container at the chain-resolved location;
+ *  - constructor call/method call/attribute access/return None/no return/mixed unknown → unknown
+ *    — "custom conversions that cannot be executed statically do not infer structure from function names": callee
+ *    names are never structural evidence.
+ * Validation face (acceptance "check converted object members"): string key reads of the obj parameter inside
+ * the same-container getDictFromObj body (`obj["k"]`/`obj.get("k")`) are checked against the inferred key set — dict form
+ * judges the first segment (nested literal shape belongs to the getDictFromObjReturnCheck lane, not re-judged), wire
+ * form walks the container for the whole chain. Open-universe gate (same rule as cellData wrong keys): if any obj receiver in this
+ * document shows dynamic key writes/non-literal subscript writes/nested writes/setdefault/update → key universe open, missing not reported;
+ * literal key write points merge into the key set. Honesty boundaries: reads after rebinding not judged, nested def scopes skipped,
+ * comment/string positions (masked verification) not judged, assignment target keys not judged while +=/== are judged (read first),
+ * cross-file mutations not tracked (document-level rule). Raw/masked dual-line rule: expression text/literals/
+ * chain keys come from raw lines (the mask wipes string content to `_`, key positions unreadable); comment/def/rebind/
+ * code-position verdicts come from masked lines — equal-length mask replacement, rows and columns agree on both sides (SER-04 raw/masked
+ * isomorphic).
  *
- * 纯逻辑层,不 import vscode。
+ * Pure logic layer, does not import vscode.
  */
 
 import { l10nText } from '../nlsRuntime';
@@ -51,44 +51,44 @@ import { pythonCodeLines } from './pythonParser';
 
 export const FIXED_DICT_OUTPUT_MEMBER_SCHEMA_DIAGNOSTIC_CODE = 'kbengine.fixedDictOutputMemberSchema';
 
-/** 转换输出对象的结构推导产物。 */
+/** Structure inference product for a converted output object. */
 export type ConvertedObjStructure =
   | {
-      /** wire 形态:return 透传入参(或纯字符串键链落位),getDictFromObj
-       *  收到的就是传输字典,链可走容器;extraKeys=体内字面量键写点。 */
+      /** wire form: return passes the parameter through (or a pure string key chain lands there), what
+       *  getDictFromObj receives is exactly the wire dict, the chain can walk containers; extraKeys=literal key write points in the body. */
       kind: 'wire';
       container: CustomTypeInfo;
       extraKeys: string[];
     }
   | {
-      /** dict 形态:字面量(直接/别名)键集;open=展开/推导式/动态键/动态写,
-       *  开放键集不判缺失;source=推导出处(file:line)。 */
+      /** dict form: literal (direct/alias) key set; open=spread/comprehension/dynamic keys/dynamic writes,
+       *  an open key set does not judge missing; source=inference origin (file:line). */
       kind: 'dict';
       keys: string[];
       open: boolean;
       source: string;
     }
   | {
-      /** 未知:自定义转换/重绑/混合返回/无返回——不凭函数名推定结构。 */
+      /** unknown: custom conversion/rebind/mixed returns/no return — structure is not inferred from function names. */
       kind: 'unknown';
     };
 
-/** 一处转换输出成员读取错配(推导键集缺失)。 */
+/** One mismatched converted output member read (missing from the inferred key set). */
 export interface ConvertedObjMemberFinding {
   line: number;
-  /** 0 基字符列。 */
+  /** 0-based character column. */
   character: number;
   length: number;
-  /** FD 容器类型名(绑定容器)。 */
+  /** FD container type name (bound container). */
   container: string;
-  /** 涉事键。 */
+  /** The key in question. */
   key: string;
-  /** 结构推导出处(file:line)。 */
+  /** Structure inference origin (file:line). */
   source: string;
   message: string;
 }
 
-/** 消息模板单一来源(转换输出成员面)。 */
+/** Single source of the message template (converted output member face). */
 export function renderFixedDictOutputMemberMessage(
   container: string,
   key: string,
@@ -100,11 +100,11 @@ export function renderFixedDictOutputMemberMessage(
   );
 }
 
-// ── 字面量/链解析基元 ────────────────────────────────────────────────
+// ── literal/chain parsing primitives ────────────────────────────────────────────────
 
-/** 从 openLine:openCol(须为 `{`)起拼接平衡花括号段(原文行——掩码行会把
- *  字符串内容抹成 `_`,键位读不出来;引号/括号感知;文件末仍未闭合 → null
- *  不猜)。 */
+/** From openLine:openCol (must be `{`) splice the balanced brace segment (raw lines — the masked
+ *  line wipes string content to `_`, key positions unreadable; quote/paren aware; still unclosed
+ *  at EOF → null, no guessing). */
 function joinBalancedBraces(
   realLines: readonly string[],
   openLine: number,
@@ -142,7 +142,7 @@ function joinBalancedBraces(
   return null;
 }
 
-/** 顶层首个指定字符列(引号/括号感知;无 → -1)。 */
+/** First top-level occurrence of the given character (quote/paren aware; none → -1). */
 function topLevelIndexOf(text: string, target: string): number {
   let depth = 0;
   let quote: string | null = null;
@@ -169,7 +169,7 @@ function topLevelIndexOf(text: string, target: string): number {
   return -1;
 }
 
-/** 顶层 ` for ` 词位(引号/括号感知;无 → -1)。 */
+/** Top-level ` for ` token position (quote/paren aware; none → -1). */
 function topLevelForIndex(text: string): number {
   let depth = 0;
   let quote: string | null = null;
@@ -197,9 +197,9 @@ function topLevelForIndex(text: string): number {
 }
 
 /**
- * dict 字面量键集解析(字面量为 joinBalancedBraces 平衡产物):顶层逗号
- * 切分后逐条目——字符串字面量键记名;**展开/dict 推导式/动态键 → 开放;
- * 集合字面量/集合推导式(条目无冒号)→ null 不是 dict。
+ * dict literal key-set parsing (the literal is a joinBalancedBraces balanced product): split on
+ * top-level commas then per entry — string literal keys are recorded; **spread/dict comprehension/dynamic
+ * keys → open; set literal/set comprehension (entries without a colon) → null, not a dict.
  */
 function dictLiteralKeysOf(literal: string): { keys: string[]; open: boolean } | null {
   const content = literal.slice(1, -1);
@@ -214,14 +214,14 @@ function dictLiteralKeysOf(literal: string): { keys: string[]; open: boolean } |
     const colonIdx = topLevelIndexOf(entry, ':');
     const forIdx = topLevelForIndex(entry);
     if (forIdx >= 0 && (colonIdx < 0 || colonIdx > forIdx)) {
-      return null; // 集合推导式 `{x for ...}`:不是 dict
+      return null; // set comprehension `{x for ...}`: not a dict
     }
     if (forIdx >= 0) {
-      open = true; // dict 推导式:键集开放
+      open = true; // dict comprehension: key set open
       continue;
     }
     if (entry.startsWith('**')) {
-      open = true; // **展开:键集开放
+      open = true; // **spread: key set open
       continue;
     }
     const quote = entry[0];
@@ -244,27 +244,27 @@ function dictLiteralKeysOf(literal: string): { keys: string[]; open: boolean } |
         j += 1;
       }
       if (!closed) {
-        return null; // 引号未闭合(平衡产物不该发生):诚实未知
+        return null; // unclosed quote (should not happen in a balanced product): honest unknown
       }
       let k = j + 1;
       while (k < entry.length && /\s/.test(entry[k])) {
         k += 1;
       }
       if (entry[k] !== ':') {
-        return null; // 无冒号 → 集合元素,不是 dict
+        return null; // no colon → set element, not a dict
       }
       keys.push(key);
       continue;
     }
     if (colonIdx < 0) {
-      return null; // 集合字面量 `{1,2}`:不是 dict
+      return null; // set literal `{1,2}`: not a dict
     }
-    open = true; // 动态键(数字/标识符/表达式)
+    open = true; // dynamic key (number/identifier/expression)
   }
   return { keys, open };
 }
 
-/** 单引号/双引号纯字符串字面量内容(非字符串形态 → null)。 */
+/** Content of a single/double quoted pure string literal (non-string form → null). */
 function stringLiteralContent(text: string): string | null {
   const trimmed = text.trim();
   const quote = trimmed[0];
@@ -276,12 +276,12 @@ function stringLiteralContent(text: string): string | null {
   }
   const inner = trimmed.slice(1, -1);
   if (/["']/.test(inner)) {
-    return null; // 混合引号残留:非纯字面量
+    return null; // mixed quote residue: not a pure literal
   }
   return inner;
 }
 
-/** pos(`[` 位)起平衡右括号列(引号/括号感知;未闭合 → -1)。 */
+/** Column of the balanced closing paren from pos (the `[` position) (quote/paren aware; unclosed → -1). */
 function bracketCloseIndex(text: string, pos: number): number {
   let depth = 0;
   let quote: string | null = null;
@@ -310,10 +310,10 @@ function bracketCloseIndex(text: string, pos: number): number {
 }
 
 /**
- * 接收者键增面扫描(names 任一名字):下标链写点(`n[...] =`)——全字面量
- * 单段 → extraKeys 记键;非字面量段或嵌套(≥2 段)写 → dynamic(嵌套宇宙
- * 不可追);`.setdefault(`/`.update(` → dynamic。读点/比较不判(读取不证
- * 键存在,不并入键集)。
+ * Receiver key-growth scan (any name in names): subscript chain write points (`n[...] =`) — all-literal
+ * single segment → record the key in extraKeys; non-literal segment or nested (≥2 segments) write → dynamic
+ * (nested universe untrackable); `.setdefault(`/`.update(` → dynamic. Reads/comparisons not judged (a read does not prove
+ * the key exists, not merged into the key set).
  */
 function scanKeyAdditionSurfaces(
   masked: readonly string[],
@@ -359,7 +359,7 @@ function scanKeyAdditionSurfaces(
             dynamic = true;
             continue;
           }
-          // 写点:链后(跳空白)单 `=`(`==`/`!=`/`+=` 等不算)
+          // write point: after the chain (skip whitespace) a single `=` (`==`/`!=`/`+=` etc. do not count)
           if (m[cursor] === '=' && m[cursor + 1] !== '=') {
             if (segments.some(seg => seg.literal === null) || segments.length >= 2) {
               dynamic = true;
@@ -378,15 +378,15 @@ function scanKeyAdditionSurfaces(
   return { extraKeys, dynamic };
 }
 
-// ── 结构推导 ─────────────────────────────────────────────────────────
+// ── structure inference ─────────────────────────────────────────────────────────
 
-/** return 语句收集产物(0 基行 + 表达式起始列)。 */
+/** Return statement collection product (0-based line + expression start column). */
 interface ReturnSite {
   line: number;
   exprCol: number;
 }
 
-/** 方法体域内 return 语句收集(嵌套 def 域跳过;域诚实同 SER-04 口径)。 */
+/** Collects return statements inside the method body scope (nested def scopes skipped; scope honesty follows SER-04). */
 function collectReturnSites(masked: readonly string[], input: ImplMethodInputBinding): ReturnSite[] {
   const sites: ReturnSite[] = [];
   let line = input.bodyStartLine;
@@ -419,8 +419,8 @@ function collectReturnSites(masked: readonly string[], input: ImplMethodInputBin
   return sites;
 }
 
-/** 别名名集:体域内赋 `{` 字面量的目标名(供键增面扫描;嵌套 def 不剥,
- *  过宽方向保守)。 */
+/** Alias name set: target names assigned a `{` literal inside the body scope (for the key-growth scan; nested defs
+ *  not stripped, conservative toward over-broad). */
 function collectAliasNames(masked: readonly string[], input: ImplMethodInputBinding): string[] {
   const names: string[] = [];
   for (let line = input.bodyStartLine; line <= input.bodyEndLine && line < masked.length; line += 1) {
@@ -433,7 +433,7 @@ function collectAliasNames(masked: readonly string[], input: ImplMethodInputBind
   return names;
 }
 
-/** 体域内 return 行前入参重绑(嵌套 def 不剥,过宽方向保守)。 */
+/** Parameter rebinding before the return line inside the body scope (nested defs not stripped, conservative toward over-broad). */
 function paramReboundBefore(masked: readonly string[], input: ImplMethodInputBinding, beforeLine: number): boolean {
   for (let line = input.bodyStartLine; line < beforeLine && line < masked.length; line += 1) {
     if (isParamReboundAt(masked[line] ?? '', input.paramName)) {
@@ -443,7 +443,7 @@ function paramReboundBefore(masked: readonly string[], input: ImplMethodInputBin
   return false;
 }
 
-/** 别名最后一次赋值产物(return 行前):字面量段 / 非字面量重绑 / 无。 */
+/** The alias's last assignment before the return line: literal segment / non-literal rebind / none. */
 type AliasAssignment =
   | { kind: 'literal'; line: number; literal: string | null }
   | { kind: 'nonliteral' }
@@ -478,14 +478,14 @@ function lastAliasAssignment(
   return result;
 }
 
-/** return 表达式解析产物。 */
+/** Return expression parse product. */
 type ReturnResolution =
   | { kind: 'dictLiteral'; keys: string[]; open: boolean; source: string }
   | { kind: 'wire'; container: CustomTypeInfo }
   | { kind: 'unknown' };
 
-/** 单条 return 表达式解析(原文行取表达式/字面量/链键,掩码行只承载
- *  行列定位——掩码等长替换,两侧行列一致;诚实边界见模块头)。 */
+/** Parses one return expression (raw lines supply expression/literal/chain keys, the masked line only carries
+ *  row/column positioning — equal-length replacement, rows/columns agree on both sides; honesty boundaries in the module header). */
 function resolveReturnExpr(
   masked: readonly string[],
   realLines: readonly string[],
@@ -497,9 +497,9 @@ function resolveReturnExpr(
   const rawText = realLines[site.line] ?? '';
   const trimmed = rawText.slice(site.exprCol).trim();
   if (trimmed === '') {
-    return { kind: 'unknown' }; // 裸 return / return None:输出 None,结构未知
+    return { kind: 'unknown' }; // bare return / return None: outputs None, structure unknown
   }
-  // dict 字面量(直接 return;多行整体拼接)
+  // dict literal (direct return; multi-line joined whole)
   if (trimmed[0] === '{') {
     let openCol = site.exprCol;
     while (openCol < rawText.length && /\s/.test(rawText[openCol])) {
@@ -520,10 +520,10 @@ function resolveReturnExpr(
       source: `${fileBase}:${site.line + 1}`
     };
   }
-  // 标识符(+可选纯字符串键下标链)
+  // identifier (+ optional pure string key subscript chain)
   const identMatch = /^([A-Za-z_]\w*)/.exec(trimmed);
   if (!identMatch) {
-    return { kind: 'unknown' }; // 调用/属性/运算等:不凭函数名推定
+    return { kind: 'unknown' }; // calls/attributes/operators etc.: not inferred from function names
   }
   const name = identMatch[1];
   let cursor = identMatch[0].length;
@@ -533,12 +533,12 @@ function resolveReturnExpr(
   const chain: string[] = [];
   if (cursor < trimmed.length) {
     if (trimmed[cursor] !== '[') {
-      return { kind: 'unknown' }; // 属性/比较/运算尾缀:结构未知
+      return { kind: 'unknown' }; // attribute/comparison/operator suffix: structure unknown
     }
     while (cursor < trimmed.length) {
       const access = keyAccessAt(trimmed, cursor);
       if (!access || access.form !== 'subscript') {
-        return { kind: 'unknown' }; // .get/表达式下标:落位不可知
+        return { kind: 'unknown' }; // .get/expression subscript: landing place unknowable
       }
       chain.push(access.key);
       let next = access.end;
@@ -550,7 +550,7 @@ function resolveReturnExpr(
         break;
       }
       if (trimmed[next] !== '[') {
-        return { kind: 'unknown' }; // 链后还有内容(条件表达式等)
+        return { kind: 'unknown' }; // content remains after the chain (conditional expressions etc.)
       }
       cursor = next;
     }
@@ -559,7 +559,7 @@ function resolveReturnExpr(
     }
   }
   if (name === input.paramName) {
-    // 入参透传:先查 return 前重绑(重绑后不再是传入的 wire 字典)
+    // parameter passthrough: first check rebinding before return (after a rebind it is no longer the wire dict passed in)
     if (paramReboundBefore(masked, input, site.line)) {
       return { kind: 'unknown' };
     }
@@ -573,22 +573,22 @@ function resolveReturnExpr(
       }
       const resolution = resolveWireDictSubscriptKeyFromContainer(container, [], seg, customTypes);
       if (!resolution?.field) {
-        return { kind: 'unknown' }; // 未声明链键:落位不可知
+        return { kind: 'unknown' }; // undeclared chain key: landing place unknowable
       }
       container = wireFdOfAnnotation(resolution.annotation, customTypes);
       if (!container) {
-        return { kind: 'unknown' }; // 非 FD 字段:不是字典
+        return { kind: 'unknown' }; // non-FD field: not a dict
       }
     }
     return { kind: 'wire', container };
   }
-  // 别名:return 前最后一次赋值裁定
+  // alias: decided by the last assignment before return
   const assignment = lastAliasAssignment(masked, realLines, input, name, site.line);
   if (assignment.kind !== 'literal') {
     return { kind: 'unknown' };
   }
   if (!assignment.literal) {
-    return { kind: 'unknown' }; // 字面量未闭合
+    return { kind: 'unknown' }; // literal unclosed
   }
   const parsed = dictLiteralKeysOf(assignment.literal);
   if (!parsed) {
@@ -603,11 +603,11 @@ function resolveReturnExpr(
 }
 
 /**
- * 转换输出结构推导:createObjFromDict 绑定面 → 体内 return 形态裁定。
- * 多 return 全 dict → 键并集(open 取任一);全 wire 同容器 → wire;
- * 混合 wire/dict → dict 并集;任一未知 → unknown(不猜)。
- * 体域键增面(入参/别名的下标写/setdefault/update):字面量键写并入键集,
- * 动态写 → 键集开放(wire 降级 dict-open,缺失不判)。
+ * Converted output structure inference: createObjFromDict binding face → verdict on the return form in the body.
+ * Multiple returns all dict → key union (open wins for any); all wire same container → wire;
+ * mixed wire/dict → dict union; any unknown → unknown (no guessing).
+ * Body-scope key growth (subscript writes/setdefault/update on parameters/aliases): literal key writes merge into the key set,
+ * dynamic writes → key set open (wire downgrades to dict-open, missing not judged).
  */
 export function computeConvertedObjStructure(
   text: string,
@@ -630,7 +630,7 @@ export function computeConvertedObjStructure(
   if (resolutions.some(resolution => resolution.kind === 'unknown')) {
     return { kind: 'unknown' };
   }
-  // 体域键增面(入参 + 别名目标)
+  // body-scope key growth (parameter + alias targets)
   const aliasNames = collectAliasNames(masked, input);
   const surfaces = scanKeyAdditionSurfaces(
     masked,
@@ -645,7 +645,7 @@ export function computeConvertedObjStructure(
     const first = wires[0].container;
     if (wires.every(wire => wire.container.name === first.name)) {
       if (surfaces.dynamic) {
-        // 动态写:wire 键宇宙不再封闭 → 降级 dict-open(缺失不判)
+        // dynamic write: the wire key universe is no longer closed → downgrade to dict-open (missing not judged)
         return {
           kind: 'dict',
           keys: [
@@ -658,7 +658,7 @@ export function computeConvertedObjStructure(
       }
       return { kind: 'wire', container: first, extraKeys: [...surfaces.extraKeys] };
     }
-    // 多 wire 不同容器:dict 并集(首段校验,链不追)
+    // multiple wire different containers: dict union (first segment validated, chains not tracked)
     const keys = new Set<string>();
     for (const wire of wires) {
       for (const property of wire.container.properties) {
@@ -670,7 +670,7 @@ export function computeConvertedObjStructure(
     }
     return { kind: 'dict', keys: [...keys], open: surfaces.dynamic, source: containerSource(first) };
   }
-  // 混合 wire/dictLiteral:dict 并集
+  // mixed wire/dictLiteral: dict union
   const keys = new Set<string>();
   let open = surfaces.dynamic;
   let source = '';
@@ -700,10 +700,10 @@ export function computeConvertedObjStructure(
   return { kind: 'dict', keys: [...keys], open, source };
 }
 
-// ── 校验面 ───────────────────────────────────────────────────────────
+// ── validation face ───────────────────────────────────────────────────────────
 
-/** 单行 obj 入参成员读取扫描(原文行取键,掩码行核验代码位);结构裁定
- *  见模块头。 */
+/** Per-line scan of obj parameter member reads (raw lines supply keys, masked lines verify code positions); structure
+ *  verdict in the module header. */
 function objMemberReadsOnLine(
   rawLine: string,
   maskedLine: string,
@@ -721,11 +721,11 @@ function objMemberReadsOnLine(
   while ((match = receiverPattern.exec(rawLine)) !== null) {
     const receiverStart = match.index + match[1].length;
     receiverPattern.lastIndex = receiverStart + param.length;
-    // 掩码核验:接收者必须是代码位(注释/字符串里的同名形态不判)
+    // masked verification: the receiver must be a code position (same-shaped text inside comments/strings not judged)
     if (maskedLine.slice(receiverStart, receiverStart + param.length) !== param) {
       continue;
     }
-    // 接收者后必须紧跟键访问段(空白后 `[`/`.get(`);其余属性访问断链
+    // the receiver must be immediately followed by a key access segment (`[`/`.get(` after whitespace); other attribute access breaks the chain
     let pos = receiverStart + param.length;
     while (pos < rawLine.length && /\s/.test(rawLine[pos])) {
       pos += 1;
@@ -751,14 +751,14 @@ function objMemberReadsOnLine(
     if (accesses.length === 0) {
       continue;
     }
-    // 赋值目标键(末段后跟 `=` 且非 ==/>=):写入面不判;`+=`/`==`/`!=`
-    // 等比较与增强形式照判——运行时同样先读取该键
+    // assignment target keys (after the last segment a `=` that is not ==/>=): write face not judged; `+=`/`==`/`!=`
+    // comparisons and augmented forms are judged as usual — the runtime reads that key first too
     if (/^\s*=(?![=>])/.test(rawLine.slice(pos))) {
       continue;
     }
     if (structure.kind === 'dict') {
-      // dict 形态:只判首段(嵌套字面量形状属 getDictFromObjReturnCheck 车道);
-      // 结构本身开放(展开/推导式/动态键/动态写)→ 缺失不判
+      // dict form: judge only the first segment (nested literal shape belongs to the getDictFromObjReturnCheck lane);
+      // the structure itself is open (spread/comprehension/dynamic keys/dynamic writes) → missing not judged
       const access = accesses[0];
       if (!openUniverse && !structure.open && !keys.has(access.key)) {
         findings.push({
@@ -774,14 +774,14 @@ function objMemberReadsOnLine(
       continue;
     }
     if (structure.kind !== 'wire') {
-      continue; // unknown 不进本函数(调用面已筛):类型收窄
+      continue; // unknown never enters this function (filtered at the call face): type narrowing
     }
-    // wire 形态:全链走容器(首段对键宇宙——声明集+体字面量键写点)
+    // wire form: the whole chain walks containers (first segment against the key universe — declared set + body literal key write points)
     let container: CustomTypeInfo | null = structure.container;
     let first = true;
     for (const access of accesses) {
       if (!container) {
-        break; // 前段字段非 FD(标量/数组/不可解析):嵌套键不猜容器
+        break; // earlier segment field not FD (scalar/array/unparseable): nested keys do not guess a container
       }
       if (first) {
         first = false;
@@ -823,10 +823,10 @@ function objMemberReadsOnLine(
 }
 
 /**
- * 转换输出成员校验:同容器 getDictFromObj 体内 obj 入参的字符串键读取对
- * 推导键集校验。文档级开放宇宙门(obj 接收者的动态键写/键增调用 → 全文档
- * 缺失不判;字面量键写点并入键集);体域诚实边界(重绑/嵌套 def/掩码/
- * 写目标)与 SER-04 同口径。
+ * Converted output member validation: string key reads of the obj parameter inside the same-container getDictFromObj body are
+ * checked against the inferred key set. Document-level open-universe gate (dynamic key writes/key-growth calls on an obj receiver →
+ * missing not judged document-wide; literal key write points merge into the key set); body-scope honesty boundaries (rebind/nested def/mask/
+ * write targets) follow the same rule as SER-04.
  */
 export function computeConvertedObjMemberFindings(
   text: string,
@@ -847,13 +847,13 @@ export function computeConvertedObjMemberFindings(
       candidate => candidate.container.name === getInput.container.name
     );
     if (!createInput) {
-      continue; // 无同容器 createObjFromDict 绑定:结构不可推导
+      continue; // no same-container createObjFromDict binding: structure not inferable
     }
     const structure = computeConvertedObjStructure(text, createInput, customTypes);
     if (structure.kind === 'unknown') {
-      continue; // 自定义转换不凭函数名推定结构
+      continue; // custom conversions do not infer structure from function names
     }
-    // 文档级开放宇宙门 + 字面量键写点(obj 接收者,全文保守口径)
+    // document-level open-universe gate + literal key write points (obj receiver, document-wide conservative rule)
     const surfaces = scanKeyAdditionSurfaces(masked, realLines, [getInput.paramName], 0, masked.length - 1);
     if (surfaces.dynamic) {
       continue;
@@ -882,7 +882,7 @@ export function computeConvertedObjMemberFindings(
       if (m.trim().length > 0) {
         const indent = m.length - m.trimStart().length;
         if (/^\s*def\s/.test(m)) {
-          // 嵌套 def 块:内层代码不判(域诚实),整块跳过
+          // nested def blocks: inner code not judged (scope honesty), skip the whole block
           const nestedIndent = indent;
           line += 1;
           while (line <= getInput.bodyEndLine && line < masked.length) {
@@ -911,7 +911,7 @@ export function computeConvertedObjMemberFindings(
   return findings;
 }
 
-/** finding → 诊断项(纯数据;extension 侧转 vscode.Diagnostic,同族同形状)。 */
+/** finding → diagnostic item (pure data; the extension side converts to vscode.Diagnostic, same family same shape). */
 export function convertedObjMemberFindingToItem(
   finding: ConvertedObjMemberFinding
 ): FixedDictConstructDiagnosticItem {

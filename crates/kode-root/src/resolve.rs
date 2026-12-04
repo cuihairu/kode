@@ -1,20 +1,20 @@
-//! ROOT-001/012/014/015 根解析:优先级链、宁缺勿猜、引擎定位家族、
-//! 多根归属与「诊断仅新启」。
+//! ROOT-001/012/014/015 root resolution: the priority chain, prefer-missing over guessing, the engine location families,
+//! multi-root ownership, and "diagnostics on fresh start only".
 //!
-//! 移植证据(ROOT-008/015,逐函数对齐 TS):
-//! - def 根家族解析 `src/workspaceDiscovery.ts:308-332`(记忆优先,否则只
-//!   认深扫描唯一命中);
-//! - 资产根解析 `src/workspaceDiscovery.ts:340-352`(约定探针命中 → 记忆
-//!   探针验收 → 深扫描唯一命中);
-//! - 引擎源码根 `src/workspaceDiscovery.ts:358-367`(约定锚点直查 → 深扫
-//!   描首项);
-//! - 引擎消息表双名四级 `src/workspaceDiscovery.ts:382-413`(用户副本 →
-//!   源码根用户副本 → defaults → 源码根 defaults);
-//! - 候选盘点与歧义判定 `src/workspaceDiscovery.ts:423-469`。
+//! Porting evidence (ROOT-008/015, aligned function by function with TS):
+//! - def root family resolution `src/workspaceDiscovery.ts:308-332` (memory first, otherwise only a
+//!   unique deep-scan hit is accepted);
+//! - assets root resolution `src/workspaceDiscovery.ts:340-352` (convention probe hit → memory-
+//!   verified probe → unique deep-scan hit);
+//! - engine source root `src/workspaceDiscovery.ts:358-367` (convention anchor direct check → first
+//!   deep-scan item);
+//! - engine messages table two-name four-level `src/workspaceDiscovery.ts:382-413` (user copy →
+//!   source-root user copy → defaults → source-root defaults);
+//! - candidate inventory and ambiguity decision `src/workspaceDiscovery.ts:423-469`.
 //!
-//! 行为差异(如实声明,见 docs/kode2/pr-006.md):边界内锚点(ROOT-004)
-//! 在存在非边界候选时降级出解析集——TS 无此概念,属 kode-root 扩展;
-//! 显式配置优先级在 TS 位于 layout 装配层,此处收敛为解析链第一级(ROOT-001)。
+//! Behavioral differences (declared honestly, see docs/kode2/pr-006.md): an in-boundary anchor (ROOT-004)
+//! degrades to producing a resolution set when non-boundary candidates exist — TS has no such concept; it is a kode-root extension;
+//! explicit-config priority sits in TS at the layout assembly layer, while here it is folded in as the first tier of the resolution chain (ROOT-001).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -29,8 +29,8 @@ use crate::diag::{RootDiagnostic, RootDiagnosticCode};
 use crate::platform::{case_folds, PlatformTarget, RootPath};
 use crate::scan::{BoundaryKind, ScanOptions, ScanResult};
 
-/// 锚点键(对齐 TS `DiscoveryKey`,`src/workspaceDiscovery.ts:230`,扩展
-/// 引擎侧两个定位家族)。
+/// Anchor key (aligned with TS `DiscoveryKey`, `src/workspaceDiscovery.ts:230`, extended
+/// two location families on the engine side).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AnchorKey {
     EntityDefs,
@@ -54,20 +54,20 @@ impl AnchorKey {
     }
 }
 
-/// 字段状态(对齐 TS `DiscoveryFieldStatus`,`src/workspaceDiscovery.ts:520`)。
+/// Field status (aligned with TS `DiscoveryFieldStatus`, `src/workspaceDiscovery.ts:520`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldStatus {
-    /// 解析成功且真实存在。
+    /// Resolution succeeded and the path truly exists.
     Ok,
-    /// 多候选未选(宁缺勿猜,交激活期询问记忆)。
+    /// Multiple candidates unresolved (better none than guessing; defer to activation-time memory prompt).
     Ambiguous,
-    /// 未解析出可用路径。
+    /// No usable path resolved.
     Missing,
-    /// 解析不出但属工作区形态常态(如纯资产仓没有引擎消息表),不计问题。
+    /// Unresolvable but normal for this workspace shape (e.g. pure asset repo has no engine messages table); not counted as a problem.
     Informational,
 }
 
-/// 取值来源(对齐 TS `DiscoveryValueSource`,`src/workspaceDiscovery.ts:522-529`)。
+/// Value source (aligned with TS `DiscoveryValueSource`, `src/workspaceDiscovery.ts:522-529`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResolutionSource {
     ExplicitConfig,
@@ -79,7 +79,7 @@ pub enum ResolutionSource {
     None,
 }
 
-/// 显式配置输入(ROOT-001 优先级链第一级;TS 中位于装配层,此处显式化)。
+/// Explicit config input (first level of ROOT-001 priority chain; lives in assembly layer in TS, made explicit here).
 #[derive(Debug, Clone, Default)]
 pub struct ExplicitConfig {
     pub entity_defs: Option<String>,
@@ -88,24 +88,24 @@ pub struct ExplicitConfig {
     pub config_root: Option<String>,
 }
 
-/// 单字段解析报告。
+/// Single-field resolution report.
 #[derive(Debug, Clone)]
 pub struct FieldReport {
     pub key: AnchorKey,
     pub status: FieldStatus,
     pub resolved: Option<PathBuf>,
     pub source: ResolutionSource,
-    /// 深扫描命中全集(排序去重)。
+    /// Full set of deep scan hits (sorted, deduped).
     pub scan_hits: Vec<PathBuf>,
-    /// 约定链命中(存在项,绝对路径)。
+    /// Convention chain hits (existing entries, absolute paths).
     pub convention_hits: Vec<PathBuf>,
     pub remembered: Option<PathBuf>,
     pub explicit: Option<String>,
-    /// ROOT-004:解析结果落在仓/厂边界内。
+    /// ROOT-004: resolved result falls within repo/factory boundary.
     pub foreign: bool,
 }
 
-/// 一次发现报告(ROOT-012:`from_cache=true` 时 diagnostics 恒空)。
+/// One discovery report (ROOT-012: when `from_cache=true`, diagnostics are always empty).
 #[derive(Debug, Clone)]
 pub struct DiscoveryReport {
     pub workspace_root: PathBuf,
@@ -117,7 +117,7 @@ pub struct DiscoveryReport {
 }
 
 impl DiscoveryReport {
-    /// 问题字段数(ok/informational 之外)。
+    /// Number of problem fields (outside ok/informational).
     pub fn issue_count(&self) -> usize {
         self.fields
             .iter()
@@ -126,7 +126,7 @@ impl DiscoveryReport {
     }
 }
 
-/// 发现引擎:扫描缓存 + 记忆选择 + 优先级解析(ROOT-001/012)。
+/// Discovery engine: scan cache + memory selection + priority resolution (ROOT-001/012).
 #[derive(Debug)]
 pub struct DiscoveryEngine {
     pub platform: PlatformTarget,
@@ -160,7 +160,7 @@ impl DiscoveryEngine {
         }
     }
 
-    /// 激活期询问所得的记忆选择(ROOT-001 第二级)。
+    /// Memory selection obtained from activation-time prompt (ROOT-001 second level).
     pub fn set_remembered(&mut self, workspace_root: &Path, key: AnchorKey, path: PathBuf) {
         self.remembered
             .insert((workspace_root.to_path_buf(), key), path);
@@ -172,7 +172,7 @@ impl DiscoveryEngine {
             .filter(|p| p.exists())
     }
 
-    /// 扫描结果(缓存命中返回缓存;ROOT-012 的缓存面)。
+    /// Scan result (cache hit returns cache; the cache face of ROOT-012).
     pub fn scan_result(&mut self, workspace_root: &Path) -> Arc<ScanResult> {
         if let Some(cached) = self.scans.get(workspace_root) {
             return cached.clone();
@@ -186,12 +186,12 @@ impl DiscoveryEngine {
         result
     }
 
-    /// 失效(ROOT-012:失效后下次 discover 重新冷跑并重出诊断)。
+    /// Invalidate (ROOT-012: after invalidation, next discover re-runs cold and re-emits diagnostics).
     pub fn invalidate(&mut self, workspace_root: &Path) {
         self.scans.remove(workspace_root);
     }
 
-    /// 完整发现(ROOT-001):冷跑产出诊断,缓存命中只回报表(ROOT-012)。
+    /// Full discovery (ROOT-001): cold run produces diagnostics, cache hit only reports the table (ROOT-012).
     pub fn discover(
         &mut self,
         workspace_root: &Path,
@@ -228,7 +228,7 @@ impl DiscoveryEngine {
 
         let mut diagnostics: Vec<RootDiagnostic> = Vec::new();
         if from_cache {
-            // ROOT-012:缓存命中不重发诊断(报告仍有完整字段)。
+            // ROOT-012: cache hit does not re-emit diagnostics (the report still has full fields).
             return DiscoveryReport {
                 workspace_root: workspace_root.to_path_buf(),
                 from_cache,
@@ -289,8 +289,8 @@ impl DiscoveryEngine {
         }
     }
 
-    /// def 根家族字段(ROOT-001 优先级链;显式配置 → 记忆 → 唯一命中;
-    /// 多候选宁缺勿猜)。
+    /// def root family field (ROOT-001 priority chain; explicit config -> memory -> unique hit;
+    /// multiple candidates: better none than guessing).
     fn resolve_anchor_field(
         &self,
         workspace_root: &Path,
@@ -321,8 +321,8 @@ impl DiscoveryEngine {
         )
     }
 
-    /// 资产根字段(ROOT-015,TS `resolveDiscoveredConfigRoot` 口径):
-    /// 约定探针命中 → 显式/记忆(探针验收)→ 深扫描唯一命中。
+    /// Asset root field (ROOT-015, TS `resolveDiscoveredConfigRoot` semantics):
+    /// convention probe hit -> explicit/memory (probe-validated) -> deep scan unique hit.
     fn resolve_config_field(
         &self,
         workspace_root: &Path,
@@ -352,8 +352,8 @@ impl DiscoveryEngine {
         )
     }
 
-    /// 引擎源码根(ROOT-015,TS `resolveKbeSourceRoot` 口径):
-    /// 约定锚点直查向上找 kbe → 深扫描首项。
+    /// Engine source root (ROOT-015, TS `resolveKbeSourceRoot` semantics):
+    /// direct convention anchor lookup looking upward for kbe -> first deep scan item.
     fn resolve_kbe_source_field(&self, workspace_root: &Path, scan: &ScanResult) -> FieldReport {
         let convention_hits: Vec<PathBuf> = CONVENTIONS
             .kbe_source_anchors
@@ -375,8 +375,8 @@ impl DiscoveryEngine {
         };
         let status = match &resolved {
             Some(p) if p.exists() => FieldStatus::Ok,
-            // 引擎源码根缺失对纯资产工作区是常态(与消息表 informational 同口径);
-            // 装到引擎仓却解析不出时由上层 binPath 报告表达。
+            // Missing engine source root is normal for pure asset workspaces (same semantics as messages table informational);
+            // installed in engine repo but unresolvable is expressed by the upper-layer binPath report.
             None => FieldStatus::Informational,
             Some(_) => FieldStatus::Missing,
         };
@@ -396,13 +396,13 @@ impl DiscoveryEngine {
         }
     }
 
-    /// 引擎消息表双名四级(ROOT-015,TS `resolveEngineMessagesXmlFrom`
+    /// Engine messages table two-name four-level (ROOT-015, TS `resolveEngineMessagesXmlFrom`
     /// `src/workspaceDiscovery.ts:382-409`)。
     fn resolve_messages_field(&self, workspace_root: &Path, scan: &ScanResult) -> FieldReport {
         let kbe_root = self.resolve_kbe_source_field(workspace_root, scan);
         let resolved = resolve_engine_messages_xml(scan, kbe_root.resolved.as_deref());
-        // 状态口径(TS :756-760):ok;无源码根且工作区无消息表 = informational;
-        // 有源码根但两份皆无 = missing。
+        // Status semantics (TS :756-760): ok; no source root and workspace has no messages table = informational;
+        // source root present but neither copy exists = missing.
         let status = match &resolved {
             Some(p) if p.exists() => FieldStatus::Ok,
             _ if kbe_root.resolved.is_none() => FieldStatus::Informational,
@@ -427,9 +427,9 @@ impl DiscoveryEngine {
     }
 }
 
-/// 消息表双名四级(ROOT-015;纯函数,TS `resolveEngineMessagesXmlFrom` 逐行
-/// 对齐:① 扫描命中的用户副本 ② 源码根用户副本 ③ 扫描命中的 defaults
-/// ④ 源码根 defaults;用户副本与 defaults 各在各的树里)。
+/// Messages table two-name four-level (ROOT-015; pure function, line-by-line with TS `resolveEngineMessagesXmlFrom`
+/// alignment: (1) scanned user copy (2) source-root user copy (3) scanned defaults
+/// (4) source-root defaults; user copy and defaults each stay in their own tree).
 pub fn resolve_engine_messages_xml(scan: &ScanResult, kbe_root: Option<&Path>) -> Option<PathBuf> {
     let scan_hit = |name: &str| {
         scan.messages_xml
@@ -461,8 +461,8 @@ pub fn resolve_engine_messages_xml(scan: &ScanResult, kbe_root: Option<&Path>) -
     None
 }
 
-/// 消息表双名标签(ROOT-015;引擎装载序 defaults 先载打底、用户副本后载
-/// 覆盖,TS `src/workspaceDiscovery.ts:370-374` 证据)。
+/// Messages table two-name labels (ROOT-015; engine load order: defaults load first as base, user copy loads after to
+/// override; evidence in TS `src/workspaceDiscovery.ts:370-374`).
 pub const ENGINE_MESSAGES_LABELS: [(&str, &str); 2] = [
     ("messages_fixed.xml", "用户副本(生效表)"),
     ("messages_fixed_defaults.xml", "缺省表(打底)"),
@@ -479,13 +479,13 @@ fn resolve_field_common(
     explicit: Option<String>,
     validator: impl Fn(&Path) -> bool,
 ) -> FieldReport {
-    // ROOT-001:① 显式配置(验收)→ ② 记忆选择(验收)→ ③ 唯一命中。
+    // ROOT-001: (1) explicit config (validated) -> (2) memory selection (validated) -> (3) unique hit.
     let explicit_resolved = explicit
         .as_deref()
         .map(|v| resolve_against_workspace(workspace_root, v))
         .filter(|p| validator(p));
     let remembered_resolved = remembered.clone().filter(|p| validator(p));
-    // 边界降级(ROOT-004):存在非边界候选时,边界内候选出解析集。
+    // Boundary downgrade (ROOT-004): when non-boundary candidates exist, out-of-boundary candidates leave the resolution set.
     let demoted_scan_hits = demote_foreign(workspace_root, scan, &scan_hits);
     let resolved = explicit_resolved
         .clone()
@@ -521,8 +521,8 @@ fn resolve_field_common(
     }
 }
 
-/// ROOT-004:边界内候选降级——存在非边界候选时返回非边界子集,否则原样
-/// (宁缺勿猜的主语是候选数,不是边界)。
+/// ROOT-004: in-boundary candidate downgrade -- when non-boundary candidates exist return the non-boundary subset, else unchanged
+/// (the subject of better-none-than-guessing is candidate count, not boundary).
 fn demote_foreign(workspace_root: &Path, scan: &ScanResult, hits: &[PathBuf]) -> Vec<PathBuf> {
     let inner: Vec<PathBuf> = hits
         .iter()
@@ -577,7 +577,7 @@ fn union_existing(a: &[PathBuf], b: &[PathBuf]) -> Vec<PathBuf> {
     out
 }
 
-/// 约定链命中(存在项;绝对路径,约定顺序=优先顺序)。
+/// Convention chain hits (existing entries; absolute paths, convention order = priority order).
 fn convention_hits(workspace_root: &Path, conventions: &[&str]) -> Vec<PathBuf> {
     conventions
         .iter()
@@ -586,7 +586,7 @@ fn convention_hits(workspace_root: &Path, conventions: &[&str]) -> Vec<PathBuf> 
         .collect()
 }
 
-/// 配置原值解析:`${workspaceFolder}` 占位与相对路径
+/// Raw config value resolution: `${workspaceFolder}` placeholder and relative paths
 /// (TS `resolveAgainstWorkspace`,`src/workspaceDiscovery.ts:853-856`)。
 pub fn resolve_against_workspace(workspace_root: &Path, value: &str) -> PathBuf {
     let with_workspace = if workspace_root
@@ -606,8 +606,8 @@ pub fn resolve_against_workspace(workspace_root: &Path, value: &str) -> PathBuf 
     }
 }
 
-/// ROOT-014 多根注册与归属:注册顺序=优先顺序、最长前缀归属、平台折叠感知。
-/// 身份层仍以 kode-vfs `RootId` 为准,发现层不另造身份。
+/// ROOT-014 multi-root registration and ownership: registration order = priority order, longest-prefix ownership, platform case-folding aware.
+/// Identity layer still uses kode-vfs `RootId`; discovery layer does not invent identities.
 #[derive(Debug)]
 pub struct PlatformRootRegistry {
     platform: PlatformTarget,
@@ -622,7 +622,7 @@ impl PlatformRootRegistry {
         }
     }
 
-    /// 注册一个根(注册顺序即优先顺序;重复身份幂等返回既有 id)。
+    /// Register a root (registration order is priority order; duplicate identity returns existing id idempotently).
     pub fn register(&mut self, path: &str) -> Result<RootId, crate::platform::RootPathError> {
         let rp = RootPath::parse(path, self.platform)?;
         if let Some((id, _)) = self.roots.iter().find(|(_, r)| r.identity_eq(&rp)) {
@@ -637,7 +637,7 @@ impl PlatformRootRegistry {
         &self.roots
     }
 
-    /// 最长前缀归属(平台折叠感知;无归属 = None,调用方落 UNROOTED)。
+    /// Longest-prefix ownership (platform case-folding aware; no owner = None, caller falls to UNROOTED).
     pub fn root_for(&self, path: &RootPath) -> Option<RootId> {
         let mut best: Option<(RootId, usize)> = None;
         for (id, root) in &self.roots {
@@ -660,7 +660,7 @@ impl PlatformRootRegistry {
         best.map(|(id, _)| id)
     }
 
-    /// 前缀冲突诊断入口(VFS-009 overlapping_roots 同口径)。
+    /// Prefix conflict diagnostic entry (same semantics as VFS-009 overlapping_roots).
     pub fn overlapping(&self, path: &RootPath) -> Vec<RootId> {
         self.roots
             .iter()
@@ -677,7 +677,7 @@ impl PlatformRootRegistry {
             .collect()
     }
 
-    /// 边界类别别名(测试与诊断用)。
+    /// Boundary category alias (for tests and diagnostics).
     pub fn boundary_kind_label(kind: BoundaryKind) -> &'static str {
         match kind {
             BoundaryKind::Submodule => "submodule",
@@ -737,7 +737,7 @@ mod tests {
             .unwrap();
         assert_eq!(defs.status, FieldStatus::Ok);
         assert_eq!(defs.resolved, Some(dir.join("entity_defs")));
-        // ws/entity_defs 同时命中约定链首项与深扫描:约定级优先。
+        // ws/entity_defs hits both the first convention chain item and deep scan: convention level wins.
         assert_eq!(defs.source, ResolutionSource::Convention);
         assert_eq!(defs.scan_hits, vec![dir.join("entity_defs")]);
         assert_eq!(defs.convention_hits, vec![dir.join("entity_defs")]);
@@ -747,7 +747,7 @@ mod tests {
 
     #[test]
     fn with_options_budgets_surface_in_truncation_diagnostic() {
-        // 自定义预算触顶:RK002 诊断如实带深度/条目上界(ROOT-013)。
+        // Custom budget exhausted: RK002 diagnostic faithfully carries depth/entry upper bounds (ROOT-013).
         let dir = temp_dir("budget");
         std::fs::write(dir.join("a.txt"), "").unwrap();
         std::fs::write(dir.join("b.txt"), "").unwrap();
@@ -772,13 +772,13 @@ mod tests {
 
     #[test]
     fn stale_cached_scan_reports_missing_not_ambiguity() {
-        // 扫描后被移除的引擎树:缓存里的陈旧路径仍在解析集,但验收失败
-        // → Missing(不 panic、不编造存在性)。
+        // Engine tree removed after scan: stale path in cache remains in resolution set, but validation fails
+        // -> Missing (no panic, no fabricated existence).
         let dir = temp_dir("stale");
         std::fs::create_dir_all(dir.join("kbe/src/lib/entitydef")).unwrap();
         std::fs::write(dir.join("kbe/src/lib/entitydef/entitydef.cpp"), "").unwrap();
         let mut engine = DiscoveryEngine::new(PlatformTarget::Linux);
-        engine.scan_result(&dir); // 预热缓存
+        engine.scan_result(&dir); // Prewarm cache
         std::fs::remove_dir_all(dir.join("kbe")).unwrap();
         let report = engine.discover(&dir, &ExplicitConfig::default());
         assert!(report.from_cache);
@@ -793,7 +793,7 @@ mod tests {
 
     #[test]
     fn engine_messages_xml_follows_four_level_precedence() {
-        // 四级:① 扫描用户副本 ② 源码根用户副本 ③ 扫描缺省表 ④ 源码根缺省表。
+        // Four levels: (1) scanned user copy (2) source-root user copy (3) scanned defaults table (4) source-root defaults table.
         let dir = temp_dir("msgs");
         let kbe = dir.join("kbe");
         std::fs::create_dir_all(kbe.join("res/server")).unwrap();
@@ -803,7 +803,7 @@ mod tests {
         let src_user = kbe.join("res/server/messages_fixed.xml");
         let src_defaults = kbe.join("res/server/messages_fixed_defaults.xml");
 
-        // 全部存在:① 最高。
+        // All exist: (1) highest.
         for p in [&scan_user, &scan_defaults, &src_user, &src_defaults] {
             std::fs::write(p, "").unwrap();
         }
@@ -812,27 +812,27 @@ mod tests {
             resolve_engine_messages_xml(&scan, Some(&kbe)),
             Some(scan_user.clone())
         );
-        // 去 ①:② 源码根用户副本胜出。
+        // Without (1): (2) source-root user copy wins.
         std::fs::remove_file(&scan_user).unwrap();
         scan.messages_xml = vec![scan_defaults.clone()];
         assert_eq!(
             resolve_engine_messages_xml(&scan, Some(&kbe)),
             Some(src_user.clone())
         );
-        // 去 ②:③ 扫描命中的缺省表胜出。
+        // Without (2): (3) scanned defaults table wins.
         std::fs::remove_file(&src_user).unwrap();
         assert_eq!(
             resolve_engine_messages_xml(&scan, Some(&kbe)),
             Some(scan_defaults.clone())
         );
-        // 去 ③:④ 源码根缺省表兜底。
+        // Without (3): (4) source-root defaults table as fallback.
         std::fs::remove_file(&scan_defaults).unwrap();
         scan.messages_xml = Vec::new();
         assert_eq!(
             resolve_engine_messages_xml(&scan, Some(&kbe)),
             Some(src_defaults.clone())
         );
-        // 全无:None(不编造)。
+        // All absent: None (no fabrication).
         std::fs::remove_file(&src_defaults).unwrap();
         assert_eq!(resolve_engine_messages_xml(&scan, Some(&kbe)), None);
         assert_eq!(resolve_engine_messages_xml(&scan, None), None);
@@ -841,20 +841,20 @@ mod tests {
 
     #[test]
     fn resolve_against_workspace_handles_placeholder_and_relative_values() {
-        // 根路径本身含 ${workspaceFolder} 占位(未展开的配置形态):
-        // 值里的占位不再替换(避免双重展开)。
+        // Root path itself contains ${workspaceFolder} placeholder (unexpanded config form):
+        // placeholder in value is not replaced again (avoid double expansion).
         let ws = Path::new("/w/${workspaceFolder}");
         assert_eq!(
             resolve_against_workspace(ws, "/abs/defs"),
             PathBuf::from("/abs/defs")
         );
-        // 相对值落在工作区根下。
+        // Relative value resolves under the workspace root.
         let normal = Path::new("/w/demo");
         assert_eq!(
             resolve_against_workspace(normal, "scripts/entity_defs"),
             PathBuf::from("/w/demo/scripts/entity_defs")
         );
-        // 占位展开:值里的 ${workspaceFolder} 换成根。
+        // Placeholder expansion: ${workspaceFolder} in value replaced by the root.
         assert_eq!(
             resolve_against_workspace(normal, "${workspaceFolder}/assets"),
             PathBuf::from("/w/demo/assets")
@@ -863,8 +863,8 @@ mod tests {
 
     #[test]
     fn source_of_falls_back_to_derived_or_fallback_for_untagged_paths() {
-        // 解析结果不属于显式/记忆/约定/扫描任何清单:存在 → Derived,
-        // 不存在 → Fallback(不冒充实来源)。
+        // Resolved result belongs to none of explicit/memory/convention/scan lists: exists -> Derived,
+        // absent -> Fallback (does not pretend to be a real source).
         let dir = temp_dir("srcof");
         let real = dir.join("derived");
         std::fs::create_dir_all(&real).unwrap();
@@ -891,13 +891,13 @@ mod tests {
         let sub = RootPath::parse("/w/demo/sub/x.def", PlatformTarget::Windows).unwrap();
         assert_eq!(reg.root_for(&sub), Some(id));
         assert_eq!(reg.overlapping(&sub), vec![id]);
-        // Linux 逐字节:大小写不同即不归属。
+        // Linux byte-by-byte: different case means no ownership.
         let mut linux = PlatformRootRegistry::new(PlatformTarget::Linux);
         let lid = linux.register("/W/Demo").unwrap();
         let lsub = RootPath::parse("/w/demo/x.def", PlatformTarget::Linux).unwrap();
         assert_eq!(linux.root_for(&lsub), None);
         assert!(linux.overlapping(&lsub).is_empty());
-        // 同前缀双根:最长前缀胜出;根本身完整相等也归属。
+        // Two roots with same prefix: longest prefix wins; exact full root equality also owns.
         let inner = linux.register("/w/demo/engine").unwrap();
         let deep = RootPath::parse("/w/demo/engine/x.def", PlatformTarget::Linux).unwrap();
         assert_eq!(linux.root_for(&deep), Some(inner));

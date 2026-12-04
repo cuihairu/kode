@@ -1,35 +1,35 @@
 #!/usr/bin/env node
-// C-21:从 docs/knowledge/api-*.md(EN 正本)与 docs/zh/knowledge/ 中文孪生抽取
-// 结构化 API 文档库。单一事实源 = 知识页(KB-API 批次已做源码 grounding),
-// 生成物禁手工编辑;hover 文档库与 kode-server 嵌入面同源共享。
+// C-21: extract from docs/knowledge/api-*.md (the EN originals) and the Chinese twins under docs/zh/knowledge/
+// the structured API docs library. Single source of truth = the knowledge pages (the KB-API batch already did source grounding),
+// generated output must not be hand-edited; the hover docs library and the kode-server embedded surface share the same source.
 //
-// 产物:
-//   crates/kode-server/assets/api-docs.json   kode-server 嵌入正本(RPC/MCP 面)
-//   src/generated/apiDocs.ts                  TS 镜像(hover 面;parity 测试锁一致)
+// Artifacts:
+//   crates/kode-server/assets/api-docs.json   the kode-server embedded original (RPC/MCP surface)
+//   src/generated/apiDocs.ts                  the TS mirror (hover surface; a parity test locks consistency)
 //
-// 用法:
-//   node scripts/generate-api-docs.mjs            # 生成/重写(确定性)
-//   node scripts/generate-api-docs.mjs --check    # 只校验内容一致(CI 防漂移)
+// Usage:
+//   node scripts/generate-api-docs.mjs            # generate/rewrite (deterministic)
+//   node scripts/generate-api-docs.mjs --check    # verify content identity only (CI drift guard)
 //
-// 解析口径(知识页三种成员形态统一抽取):
-//   1) 标题面:`###/#### \`<签名>\` [*限定]`——签名必须含 `.` 或 `(`(裸节
-//      标题如 `Callbacks`/`Attributes` 只是上下文,不产条目);分组标题按
-//      ` / ` ` — ` 拆条;摘要 = 标题后首段。
-//   2) 表格面:表头列角色推断——名字列(Function/Name/API/Member/Method/
-//      Callback/Attribute)、签名列(Signature)、语义列(Semantics/Fires
-//      when/Notes/…)、溯源列(Registration/Grounding/Evidence)。签名列
-//      含 `(` 时是真签名(回填条目 signature),否则按散文摘要补位(这些
-//      表的"Signature"列常是描述);偏差对照表(含 Verdict/claim 列或所在
-//      节为 deviation/3.7 对照)与 References 节不产条目。
-//   3) 列表面:`- \`签名\` / \`签名\` — 说明` 行;签名标题节内的列表是
-//      该 API 的参数说明,不产条目(否则 `- \`errorCode\` is ...` 会把参数
-//      名当成 API)。
-//   token 纪律:含空白的 token 必须是真签名(`X.y(...)` 或 `name(...)`,
-//      散文短语/文件名/dunder(`__x__`)一律不认);名字列反引号逗号组
-//      (`\`a\`, \`b\`, \`c\`)逐个落条;裸名 kind=callback 仅认 `onXxx`
-//      生命周期形态。owner/kind 缺省由最近 h2/h3 标题定;zh 摘要按条目键
-//      (domain|owner|member)从中文孪生对齐,缺失留空(渲染面回退 en),
-//      不猜不编。sourceRefs = 溯源列/行内 `path/file.cpp:line` 取前 3。
+// Parsing semantics (the three member shapes of knowledge pages extracted uniformly):
+//   1) Heading surface: `###/#### \`<signature>\` [*qualifier]` -- the signature must contain `.` or `(` (bare section
+//      headings like `Callbacks`/`Attributes` are context only and produce no entries); group headings split entries on
+//      ` / ` ` — `; summary = the first paragraph after the heading.
+//   2) Table surface: column roles inferred from the header -- name column (Function/Name/API/Member/Method/
+//      Callback/Attribute), signature column (Signature), semantics column (Semantics/Fires
+//      when/Notes/...), grounding column (Registration/Grounding/Evidence). A signature column
+//      containing `(` is a real signature (backfills the entry's signature); otherwise filled from the prose summary (in these
+//      tables the "Signature" column is usually a description); deviation tables (having a Verdict/claim column, or whose
+//      section is a deviation/3.7 comparison) and the References section produce no entries.
+//   3) List surface: `- \`signature\` / \`signature\` — description` lines; lists inside a signature heading section are
+//      that API's parameter descriptions and produce no entries (otherwise `- \`errorCode\` is ...` would record the
+//      parameter name as an API).
+//   token discipline: a token containing whitespace must be a real signature (`X.y(...)` or `name(...)`);
+//      prose phrases/file names/dunders (`__x__`) are never accepted); backtick comma groups in the name column
+//      (`\`a\`, \`b\`, \`c\`) become entries one by one; a bare name with kind=callback only matches the `onXxx`
+//      lifecycle shape. owner/kind defaults come from the nearest h2/h3 heading; zh summaries align by entry key
+//      (domain|owner|member) against the Chinese twin; missing ones stay empty (the render surface falls back to en),
+//      no guessing, no invention. sourceRefs = first 3 from the grounding column/inline `path/file.cpp:line`.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,7 +39,7 @@ const repoRoot = path.resolve(path.join(path.dirname(fileURLToPath(import.meta.u
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
 
-// 页 → 域(base/cell 面 hover 按脚本目录优先;其余域走唯一命中回退)
+// page -> domain (base/cell surface hover prefers the script directory; other domains use the unique-hit fallback)
 const PAGES = [
   { file: 'api-baseapp.md', domain: 'base' },
   { file: 'api-baseapp-entity.md', domain: 'base' },
@@ -76,7 +76,7 @@ function stripBackticks(text) {
   return text.replace(/`([^`]*)`/g, '$1');
 }
 
-/** 上下文(h2/h3 标题)→ {owner, kind} 缺省 */
+/** Context (h2/h3 heading) -> {owner, kind} defaults */
 function contextOwnerKind(title) {
   let owner = '';
   if (/proxy/i.test(title)) {
@@ -97,19 +97,19 @@ function contextOwnerKind(title) {
   return { owner, kind };
 }
 
-/** 限定词兼容全角括号(中文孪生:*（回调）*) */
+/** Qualifier also matches full-width parentheses (Chinese twins write the qualifier inside full-width parens) */
 function qualifierOf(text) {
   return ((text.match(/\*[（(]([^)）]*)[)）]\*/) || [])[1] || '').trim();
 }
 
-/** 一段文本(标题/名字列单元格)拆出签名 token 列表 */
+/** Split a piece of text (heading/name-column cell) into a list of signature tokens */
 function extractTokens(text) {
   const backticked = [...text.matchAll(/`([^`]+)`/g)].map(m => m[1].trim()).filter(Boolean);
   const qualifier = qualifierOf(text.replace(/`[^`]+`/g, ''));
   if (backticked.length > 0) {
     return backticked.map(rawSig => ({ rawSig, qualifier }));
   }
-  // 无反引号:按 ` / ` ` — ` 分组,组内自带限定词形态
+  // no backticks: group on ` / ` ` — `, with the qualifier shape carried inside each group
   return text
     .split(/\s+[\/—]\s+/)
     .map(part => ({ rawSig: part.replace(/\*[（(][^)）]*[)）]\*/, '').trim(), qualifier: qualifierOf(part) }));
@@ -117,12 +117,12 @@ function extractTokens(text) {
 
 const CALLBACK_RE = /callback|回调/i;
 
-/** token → 条目骨架;认不得的 token(散文/文件名/dunder)返回 null */
+/** token -> entry skeleton; unrecognizable tokens (prose/file names/dunders) return null */
 function skeletonFromToken(rawSig, qualifier, context, kindHint = '') {
   if (CONSTANT_RE.test(rawSig)) {
     return { owner: 'constant', member: rawSig, kind: 'constant', signature: rawSig, qualifier };
   }
-  // 文件名/跨页引用不是签名(`basetypes.md`、`api-baseapp.md` 等)
+  // file names/cross-page references are not signatures (`basetypes.md`, `api-baseapp.md`, etc.)
   if (/\.(md|cpp|h|hpp|xml|py|json|txt|chm)$/i.test(rawSig)) {
     return null;
   }
@@ -133,16 +133,16 @@ function skeletonFromToken(rawSig, qualifier, context, kindHint = '') {
       : sig[3]
         ? 'method'
         : 'attr';
-    // `entities` 字典行文档的是其中 Entity 对象的属性,归 entity 面
+    // the `entities` dict row documents properties of the Entity objects in it, classified under the entity surface
     const owner = sig[1] === 'entities' ? 'entity' : sig[1];
     return { owner, member: sig[2], kind, signature: rawSig, qualifier };
   }
-  // 含空白的裸文本不是签名(`watcher queries`、`movement request handled
-  // by …` 之类的散文单元格)
+  // bare text containing whitespace is not a signature (prose cells like `watcher queries` or `movement request
+  // handled by ...`)
   if (/\s/.test(rawSig)) {
     return null;
   }
-  // dunder 复刻钩子(`__reduce_ex__`)不是用户 API 面
+  // dunder replica hooks (`__reduce_ex__`) are not user API surface
   if (/^__\w*_$/.test(rawSig)) {
     return null;
   }
@@ -154,12 +154,12 @@ function skeletonFromToken(rawSig, qualifier, context, kindHint = '') {
   if (!owner) {
     return null;
   }
-  // kind 缺省:限定词 callback > 表头角色(callback/attribute)> 节上下文 >
-  // method(模块函数节里的裸名列表按方法面收录)
+  // kind default: qualifier callback > header role (callback/attribute) > section context >
+  // method (bare-name lists in module function sections are recorded as methods)
   let kind = CALLBACK_RE.test(qualifier)
     ? 'callback'
     : (kindHint || context.kind || 'method');
-  // 裸名 callback 只认 `onXxx` 生命周期形态(参数名/杂项不冒充回调)
+  // bare-name callback only matches the `onXxx` lifecycle shape (parameter names/miscellany do not pose as callbacks)
   if (kind === 'callback' && !/^on[A-Z]/.test(bare[1])) {
     kind = 'method';
   }
@@ -187,7 +187,7 @@ function collectRefs(text, limit = 3) {
   return refs;
 }
 
-/** 表头行 → 列角色(名字/签名/语义/溯源索引);名字列识别不了返回 null */
+/** Header row -> column roles (name/signature/semantics/grounding indexes); return null when the name column is unrecognizable */
 function tableRoles(headerCells) {
   const name = [];
   const sig = [];
@@ -226,8 +226,8 @@ function splitTableRow(line) {
 }
 
 /**
- * 解析一页 → Map<entryKey, entry>(含 summary;不带 zh)。
- * priority: heading(3) > table(2) > bullet(1),高优先已存在不覆盖。
+ * Parse one page -> Map<entryKey, entry> (with summary; without zh).
+ * priority: heading(3) > table(2) > bullet(1); an existing higher priority is not overwritten.
  */
 function parsePage(filePath) {
   const text = fs.readFileSync(filePath, 'utf8');
@@ -235,8 +235,8 @@ function parsePage(filePath) {
   const entries = new Map();
   let context = { owner: '', kind: '' };
   let skipSection = false;
-  let pendingHeading = null; // {skeletons, startLine} 等首段摘要的标题条目
-  let sigHeadingSection = false; // 当前 h3/h4 是签名标题 → 其内列表是参数说明
+  let pendingHeading = null; // heading entries with first-paragraph summaries such as {skeletons, startLine}
+  let sigHeadingSection = false; // the current h3/h4 is a signature heading -> the list inside it is parameter descriptions
 
   const keyOf = e => `${e.domain}|${e.owner}|${e.member}`;
 
@@ -265,7 +265,7 @@ function parsePage(filePath) {
     if (existing.priority < priority) {
       entries.set(key, { ...entry, priority });
     } else if (existing.priority === priority) {
-      // 同优先级:带参签名 > callback 标注 > 先到先得
+      // same priority: signature with params > callback annotation > first come first served
       const betterSig = !existing.signature.includes('(') && entry.signature.includes('(');
       const betterKind = existing.kind !== 'callback' && entry.kind === 'callback';
       const betterSummary = existing.summaryEn === '' && entry.summaryEn !== '';
@@ -299,8 +299,8 @@ function parsePage(filePath) {
       context = { owner: sub.owner || context.owner, kind: sub.kind || context.kind };
       skipSection = SKIP_CONTEXT_RE.test(title);
       tableRolesCache = null;
-      // h3/h4 反引号签名标题 → 标题面条目;裸节标题(`Callbacks` 等)只是
-      // 上下文切换,不产条目
+      // h3/h4 backtick signature heading -> a heading-surface entry; bare section headings (`Callbacks` etc.) are only
+      // a context switch and produce no entries
       const skeletons = extractTokens(title)
         .map(t => skeletonFromToken(t.rawSig, t.qualifier, context))
         .filter(s => s && /[.(]/.test(s.signature));
@@ -318,12 +318,12 @@ function parsePage(filePath) {
       continue;
     }
 
-    // 标题面条目的摘要:标题后首个非空段(到下一个标题为止)
+    // summary of a heading-anchored item: earliest non-blank paragraph after that title (stops at the next title)
     if (pendingHeading) {
       const trimmed = line.trim();
       if (trimmed === '') {
         if (pendingHeading.bodyStarted) {
-          pendingHeading = null; // 首段已收,后续段不再挂
+          pendingHeading = null; // first paragraph already collected; later paragraphs are not attached
         }
         continue;
       }
@@ -338,19 +338,19 @@ function parsePage(filePath) {
       continue;
     }
 
-    // 表格行
+    // table row
     if (line.trim().startsWith('|')) {
       const cells = splitTableRow(line);
       if (cells.every(c => /^:?-{2,}:?$/.test(c))) {
-        continue; // 分隔行
+        continue; // separator row
       }
       if (!tableRolesCache) {
         const roles = tableRoles(cells);
-        // 偏差对照表(Verdict/claim 列)与纯排版表都不产条目
+        // deviation tables (Verdict/claim columns) and pure layout tables produce no entries
         tableRolesCache = roles && !cells.some(c => SKIP_HEADER_RE.test(stripBackticks(c)))
           ? roles
           : { skip: true };
-        continue; // 表头行自身不产条目
+        continue; // the header row itself produces no entry
       }
       if (tableRolesCache.skip) {
         continue;
@@ -368,10 +368,10 @@ function parsePage(filePath) {
         let entrySummary = summary;
         if (sigText) {
           if (/\(/.test(sigText)) {
-            // 真签名列:回填条目签名(名字列常是裸名)
+            // real signature column: backfill the entry's signature (the name column is often a bare name)
             skeleton.signature = sigText;
           } else if (!entrySummary) {
-            // 这些表的"Signature"列其实是描述(「debug assert hook」)
+            // in these tables the "Signature" column is actually a description ("debug assert hook")
             entrySummary = restoreAndClean(stripBackticks(sigText));
           }
         }
@@ -380,10 +380,10 @@ function parsePage(filePath) {
       continue;
     }
 
-    // 列表面:`- \`签名\` / \`签名\` — 说明`;必须是真列表行(续行散文以
-    // 反引号开头也不冒充);签名标题节内的列表是参数说明,跳过
+    // list surface: `- \`signature\` / \`signature\` — description`; must be a real list line (continuation prose starting
+    // with a backtick does not pose as one either); lists inside a signature heading section are parameter descriptions, skipped
     const bulletPrefix = /^[-*]\s+/.exec(line);
-    // bullet 的 token 分隔只有 ` / ` `、`;` — ` 是 token 与摘要的分界
+    // bullet token separators are only ` / ` and `;`; ` — ` is the boundary between token and summary
     const bulletSection = bulletPrefix
       ? /^(?:`[^`]+`(?:\s*[\/,]\s*`[^`]+`)*)/.exec(line.slice(bulletPrefix[0].length))
       : null;
@@ -391,7 +391,7 @@ function parsePage(filePath) {
       const tokenSpan = bulletSection[0];
       const tail = line.slice(bulletPrefix[0].length).slice(tokenSpan.length);
       let summary = restoreAndClean(stripBackticks(tail.replace(/^\s*[—:：-]\s*/, ''))).replaceAll('`', '');
-      // 行首溯源括注(`\`onRestore()\` (\`entity.cpp:...\`, …): prose`)不算摘要
+      // a leading grounding parenthetical (`\`onRestore()\` (\`entity.cpp:...\`, ...): prose`) does not count as a summary
       const refParen = /^\(([^()]*(?:\.(?:cpp|h))[^()]*)\)[,，;]?\s*/.exec(summary);
       if (refParen) {
         summary = summary.slice(refParen[0].length);
@@ -403,7 +403,7 @@ function parsePage(filePath) {
       continue;
     }
     if (!line.trim().startsWith('|')) {
-      tableRolesCache = null; // 表格结束
+      tableRolesCache = null; // end of table
     }
   }
   return entries;
@@ -421,7 +421,7 @@ function collectBodyUntilNextHeading(lines, start) {
 }
 
 const pageEntries = new Map(); // entryKey → entry
-// 逐页:EN 页产条目;zh 页按同键补 summaryZh
+// page by page: EN pages produce entries; zh pages fill in summaryZh under the same key
 for (const page of PAGES) {
   const enPath = path.join(repoRoot, 'docs', 'knowledge', page.file);
   const zhPath = path.join(repoRoot, 'docs', 'zh', 'knowledge', page.file);
@@ -431,14 +431,14 @@ for (const page of PAGES) {
     for (const [key, zhEntry] of zhEntries) {
       const en = enEntries.get(key);
       if (en && zhEntry.summaryEn) {
-        en.summaryZh = zhEntry.summaryEn; // zh 页的"summary"即中文摘要
+        en.summaryZh = zhEntry.summaryEn; // a zh page's "summary" is the Chinese summary
       }
     }
   }
   for (const [key, entry] of enEntries) {
     const { priority, ...clean } = entry;
     const existing = pageEntries.get(key);
-    // 同域两页(如 base 两页)撞键时保留有摘要的一方
+    // when two pages of the same domain (e.g. the two base pages) collide on a key, keep the side that has a summary
     if (!existing || (existing.summaryEn === '' && clean.summaryEn !== '')) {
       pageEntries.set(key, clean);
     }

@@ -1,27 +1,27 @@
-//! RPC-04 方法与组件槽落点(纯库面,无 RPC/无 TS 消费)。
+//! RPC-04 method and component-slot landing (pure library face, no RPC/no TS consumer).
 //!
-//! 三条引擎路径的静态解析(逐行核过 `../kbengine`):
-//! - **远程实体方法**:`entity_call.cpp:82-123`——句柄按调用类型查
-//!   **目标面**方法表(via 只描述传输路径);命中 → RemoteEntityMethod,
-//!   未命中落属性错误;
-//! - **组件槽远程路径**:`entity_component_call.cpp:64-110`——同一七路
-//!   switch,但查**组件自身 def 模块**对应面方法表(无面跳、无自名闸);
-//!   未命中落 `ScriptObject::onScriptGetAttribute`(普通属性臂);
-//! - **组件槽本地路径**:`cellapp/entity_component.cpp:35-53`——真身臂为空,
-//!   直落 `ScriptObject`(plain Python 属性派发,def 分面**不设闸**);
-//!   仅 ghost(!isReal)另查组件模块 cell 方法表(RealEntityMethod,
-//!   迁移期 RPC 回真身);`baseapp/entity_component.cpp:31-35` 无条件直落。
+//! Static resolution of the three engine paths (verified line by line against `../kbengine`):
+//! - **Remote entity method**: `entity_call.cpp:82-123` — the handle looks up the
+//!   **target face** method table by call type (via only describes the transport path); hit → RemoteEntityMethod,
+//!   miss falls to an attribute error;
+//! - **Component-slot remote path**: `entity_component_call.cpp:64-110` — the same seven-way
+//!   switch, but looks up the **component's own def module** face method table (no face jump, no self-name gate);
+//!   miss falls to `ScriptObject::onScriptGetAttribute` (plain property arm);
+//! - **Component-slot local path**: `cellapp/entity_component.cpp:35-53` — the real-body arm is empty,
+//!   falling straight to `ScriptObject` (plain Python attribute dispatch, the def split face sets **no gate**);
+//!   only ghosts (!isReal) additionally check the component module cell method table (RealEntityMethod,
+//!   migration-period RPC back to the real body); `baseapp/entity_component.cpp:31-35` falls unconditionally.
 //!
-//! 验收口径(todo.md RPC-04):只在对应 Methods 段及组件槽查找,提供
-//! def 和 Python 实现两种跳转;歧义展示多候选。推不出(类未知/面缺声明/
-//! 槽缺失/脚本类缺失)一律 [`DispatchTarget::Unknown`] 带因,不硬造落点。
+//! Acceptance rule (todo.md RPC-04): search only the corresponding Methods section and component slots, offering
+//! both def and Python implementation jumps; ambiguity lists all candidates. When nothing can be derived (unknown class/face missing declaration/
+//! missing slot/missing script class) return [`DispatchTarget::Unknown`] with a reason; never fabricate a landing.
 
 use super::refs::{EntityRef, ScriptFace};
 use super::snapshot::{EntitySnapshot, MethodView};
 use super::Facet;
 
-/// Python 类方法事实(消费方从 `scripts/<face>/<类名>.py` 解析,kode-python
-/// `AstMethod` 直取;行号/参数口径按解析器原样透传,本模块不换算)。
+/// Python class method facts (consumers resolve them from `scripts/<face>/<class>.py`, kode-python
+/// `AstMethod` taken directly; line/parameter figures pass through as the parser produced them, no conversion here).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PyMethodFacts {
     pub name: String,
@@ -29,57 +29,57 @@ pub struct PyMethodFacts {
     pub params: Vec<String>,
 }
 
-/// Python 类事实(该面脚本里以 `<类名>` 命名的类;基类链展开归消费方)。
+/// Python class facts (the class named `<class>` in that face's script; base class chain expansion belongs to the consumer).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PyClassFacts {
     pub class_name: String,
     pub methods: Vec<PyMethodFacts>,
 }
 
-/// 脚本面 Python 类解析器(对象安全;None = 该面无此脚本/类,不猜行号)。
+/// Script-face Python class resolver (object-safe; None = no such script/class on that face, no line guessing).
 pub trait PyClassResolver {
     fn resolve(&self, face: ScriptFace, class_name: &str) -> Option<&PyClassFacts>;
 }
 
-/// 方法落点候选(def 声明面 + Python 实现面双跳转)。
+/// Method landing candidate (dual jump: def declaration face + Python implementation face).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MethodCandidate {
     pub name: String,
     pub facet: Facet,
     pub args: Vec<String>,
-    /// def 侧 exposed(plain Python 派发的纯本地方法恒 false——exposed 是
-    /// def 侧概念)。
+    /// def-side exposed (always false for pure local methods under plain dispatch — exposed is
+    /// a def-side concept).
     pub exposed: bool,
-    /// def 声明跳转(`Avatar.def`;plain Python 派发且 def 未声明 → None)。
+    /// def declaration jump (`Avatar.def`; plain dispatch with no def declaration → None).
     pub def_file: Option<String>,
     pub def_line: Option<usize>,
-    /// def 声明来源(实体自身/接口/父;= Python 实现类名)。
+    /// Source of the def declaration (entity itself/interface/parent; = Python implementation class name).
     pub from: String,
-    /// Python 实现跳转:类解析到才给 `scripts/<面>/<类名>.py`,不造路径。
+    /// Python implementation jump: `scripts/<face>/<class>.py` only when the class resolves; never invent a path.
     pub py_file: Option<String>,
-    /// Python def 行(类在而方法缺失 → None,诚实不造行号)。
+    /// Python def line (class present but method missing → None; honest, no invented line number).
     pub py_line: Option<usize>,
 }
 
-/// 方法落点结果:确定候选(≥2 = 歧义,全列不任取)或诚实未知。
+/// Method landing result: a definite candidate (≥2 = ambiguous, list all, never pick one) or honest unknown.
 #[derive(Debug, Clone, PartialEq)]
 pub enum DispatchTarget {
     Resolved(Vec<MethodCandidate>),
     Unknown(String),
 }
 
-/// 方法调用接收者(`ref.method(...)` / `self.<槽>.method(...)`;引用形态
-/// 由 RPC-01..03 归约,本模块只按引用形态查落点)。
+/// Method call receiver (`ref.method(...)` / `self.<slot>.method(...)`; the reference shape
+/// is reduced by RPC-01..03; this module only looks up the landing by reference shape).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Receiver {
-    /// 实体引用接收者。`script_face` 仅本地引用需要(定分面);远程引用的
-    /// 分面由调用类型的目标面决定。
+    /// Entity reference receiver. `script_face` is only needed for local references (fixes the assigned face); a remote reference's
+    /// assigned face is decided by the call type's target face.
     Role {
         reference: EntityRef,
         script_face: Option<ScriptFace>,
     },
-    /// 组件槽接收者。`script_face` 仅本地宿主需要(定 plain 派发的脚本面);
-    /// 远程宿主的分面同样由调用类型目标面决定。
+    /// Component-slot receiver. `script_face` is only needed for the local host (fixes the script face for plain dispatch);
+    /// the remote host's assigned face is likewise decided by the call type's target face.
     ComponentSlot {
         parent: EntityRef,
         slot: String,
@@ -87,11 +87,11 @@ pub enum Receiver {
     },
 }
 
-/// 解析方法落点。
+/// Resolve the method landing.
 ///
-/// - `owner_snapshot`:Role = 接收者实体快照;ComponentSlot = 槽宿主实体
-///   快照(只读组件槽声明);
-/// - `component_snapshot`:ComponentSlot = 组件类型自身快照(Role 忽略)。
+/// - `owner_snapshot`: Role = receiver entity snapshot; ComponentSlot = slot host entity
+///   snapshot (component slot declarations read-only);
+/// - `component_snapshot`: ComponentSlot = the component type's own snapshot (Role ignored).
 pub fn resolve_dispatch(
     receiver: &Receiver,
     method: &str,
@@ -120,8 +120,8 @@ pub fn resolve_dispatch(
     }
 }
 
-/// 实体引用落点(entity_call.cpp:82-123:分面由调用类型目标面定;
-/// 本地引用按脚本面分面)。
+/// Entity reference landing (entity_call.cpp:82-123: the assigned face comes from the call type's target face;
+/// local references assign by script face).
 fn resolve_role(
     reference: &EntityRef,
     script_face: Option<ScriptFace>,
@@ -129,7 +129,7 @@ fn resolve_role(
     snap: Option<&EntitySnapshot>,
     py: &dyn PyClassResolver,
 ) -> DispatchTarget {
-    // (分面, 类名):远程句柄分面 = 目标面;本地引用分面 = 脚本面。
+    // (assigned face, class name): remote handle face = target face; local reference face = script face.
     let (facet, class) = match reference {
         EntityRef::None => return DispatchTarget::Unknown("None 引用无可调方法".into()),
         EntityRef::Local { class } => match script_face {
@@ -149,8 +149,8 @@ fn resolve_role(
     def_facet_candidates(snap, facet, method, py)
 }
 
-/// 组件槽落点(entity_component_call.cpp:64-110 远程路径 /
-/// cellapp entity_component.cpp:35-53 + baseapp :31-35 本地路径)。
+/// Component-slot landing (entity_component_call.cpp:64-110 remote path /
+/// cellapp entity_component.cpp:35-53 + baseapp :31-35 local path).
 fn resolve_component_slot(
     parent: &EntityRef,
     slot: &str,
@@ -175,9 +175,9 @@ fn resolve_component_slot(
     match parent {
         EntityRef::None => DispatchTarget::Unknown("None 引用无组件槽".into()),
         EntityRef::Remote { call, .. } => {
-            // 远程句柄上的槽:EntityComponentCall 按句柄调用类型查**组件自身
-            // def 模块**对应面方法表(entity_component_call.cpp:64-110 同七路
-            // switch,无面跳;类未知不阻断——组件类型自槽声明取)。
+            // Slot on a remote handle: EntityComponentCall looks up the **component's own
+            // def module** face method table by the handle's call type (entity_component_call.cpp:64-110, same seven-way
+            // switch, no face jump; an unknown class does not block — the component type comes from the slot declaration).
             let comp = match component_snapshot {
                 Some(c) => c,
                 None => {
@@ -187,9 +187,9 @@ fn resolve_component_slot(
             def_facet_candidates(comp, call.target_facet(), method, py)
         }
         EntityRef::Local { .. } => {
-            // 本地真实组件:plain Python 属性派发(cellapp 真身臂为空 else
-            // 直落 ScriptObject;baseapp 无条件直落)——def 分面不设闸,
-            // 候选 = 组件 Python 类方法,def 声明同面缀附。
+            // Local real component: plain Python attribute dispatch (cellapp real-body arm empty, else
+            // falls straight to ScriptObject; baseapp falls unconditionally) — the def assigned face sets no gate,
+            // candidates = the component Python class's methods, with same-face def declarations appended.
             let face = match script_face {
                 Some(f) => f,
                 None => return DispatchTarget::Unknown("本地组件缺脚本面,不猜分面".into()),
@@ -199,7 +199,7 @@ fn resolve_component_slot(
     }
 }
 
-/// def 分面候选:只在该面 Methods 段查找(验收口径);同名多来源全列。
+/// def assigned-face candidates: search only that face's Methods section (acceptance rule); list all sources of a same name.
 fn def_facet_candidates(
     snap: &EntitySnapshot,
     facet: Facet,
@@ -217,7 +217,7 @@ fn def_facet_candidates(
     DispatchTarget::Resolved(hits.iter().map(|v| enrich_def_candidate(v, py)).collect())
 }
 
-/// def 声明候选 → 双跳转候选(def 面 + Python 实现面)。
+/// def declaration candidates → dual-jump candidates (def face + Python implementation face).
 fn enrich_def_candidate(view: &MethodView, py: &dyn PyClassResolver) -> MethodCandidate {
     let face = facet_face(view.facet);
     let (py_file, py_line) = match py.resolve(face, &view.from) {
@@ -244,7 +244,7 @@ fn enrich_def_candidate(view: &MethodView, py: &dyn PyClassResolver) -> MethodCa
     }
 }
 
-/// 本地真实组件方法候选(plain Python 派发;def 声明同面缀附)。
+/// Local real component method candidates (plain Python dispatch; same-face def declarations appended).
 fn local_component_candidates(
     comp_type: &str,
     face: ScriptFace,
@@ -263,8 +263,8 @@ fn local_component_candidates(
     let facet = facet_of_face(face);
     let mut candidates = Vec::new();
     for m in facts.methods.iter().filter(|m| m.name == method) {
-        // def 声明面缀附:同面 Methods 段同名声明才给 def 跳转——plain 派发
-        // 不查 def 表,声明存在只是文档面,不是运行时闸。
+        // def declaration face appending: a def jump is given only for a same-name declaration in the same face's Methods section — plain dispatch
+        // does not consult the def table; a declaration's existence is documentation only, not a runtime gate.
         let def_view = component_snapshot
             .map(|s| facet_views(s, facet).iter().find(|v| v.name == method))
             .unwrap_or(None);
@@ -362,7 +362,7 @@ mod tests {
         }
     }
 
-    /// 测试桩:按(面, 类名)查类事实;None = 该面无此脚本/类。
+    /// Test stub: look up class facts by (face, class name); None = no such script/class on that face.
     struct StubPy(HashMap<(&'static str, String), PyClassFacts>);
 
     impl StubPy {
@@ -393,12 +393,12 @@ mod tests {
         }
     }
 
-    // ---- 实体引用落点(entity_call.cpp 方法表) ----
+    // ---- Entity reference landing (entity_call.cpp method table) ----
 
     #[test]
     fn role_remote_searches_only_target_facet_section() {
-        // 验收「只在对应 Methods 段查找」:cell Methods 段命中的方法,
-        // base 段声明不得出现在 cell 句柄的候选里,反之不可达。
+        // Acceptance "search only the corresponding Methods section": a method hit in the cell Methods section
+        // must not appear as a base-section declaration among cell handle candidates, and vice versa stays unreachable.
         let snap = EntitySnapshot {
             base_methods: vec![view("recycle", Facet::Base, "Avatar", 30, false)],
             cell_methods: vec![view("fire", Facet::Cell, "Avatar", 88, true)],
@@ -425,12 +425,12 @@ mod tests {
         assert_eq!(cands.len(), 1);
         assert_eq!(cands[0].facet, Facet::Cell);
         assert!(cands[0].exposed);
-        // 双跳转:def 声明面 + Python 实现面。
+        // Dual jump: def declaration face + Python implementation face.
         assert_eq!(cands[0].def_file.as_deref(), Some("Avatar.def"));
         assert_eq!(cands[0].def_line, Some(88));
         assert_eq!(cands[0].py_file.as_deref(), Some("scripts/cell/Avatar.py"));
         assert_eq!(cands[0].py_line, Some(410));
-        // base 段方法对 cell 句柄不可达(不跨段搜)。
+        // base-section methods are unreachable from a cell handle (no cross-section search).
         let miss = resolve_dispatch(
             &Receiver::Role {
                 reference: EntityRef::Remote {
@@ -449,7 +449,7 @@ mod tests {
 
     #[test]
     fn role_remote_via_uses_target_facet_not_transport() {
-        // via 只描述传输路径:CLIENT_VIA_BASE 句柄查 client 段(非 base)。
+        // via only describes the transport path: a CLIENT_VIA_BASE handle searches the client section (not base).
         let snap = EntitySnapshot {
             client_methods: vec![view("showTip", Facet::Client, "Avatar", 120, false)],
             base_methods: vec![view("showTip", Facet::Base, "Avatar", 20, false)],
@@ -481,7 +481,7 @@ mod tests {
             ..Default::default()
         };
         let py = StubPy(HashMap::new());
-        // baseapp 本地实体(self/KBEngine.entities[]):按脚本面(base)分面。
+        // baseapp local entity (self/KBEngine.entities[]): assign the face by the script face (base).
         let cands = resolved(resolve_dispatch(
             &Receiver::Role {
                 reference: EntityRef::Local {
@@ -496,7 +496,7 @@ mod tests {
         ));
         assert_eq!(cands.len(), 1);
         assert_eq!(cands[0].facet, Facet::Base);
-        // 本地引用缺脚本面 → 不猜分面。
+        // local reference without a script face → do not guess the assigned face.
         let no_face = resolve_dispatch(
             &Receiver::Role {
                 reference: EntityRef::Local {
@@ -519,7 +519,7 @@ mod tests {
             ..Default::default()
         };
         let py = StubPy(HashMap::new());
-        // 类未知:落点不可猜(即使快照在手——引用形态类字段为准,不偷看)。
+        // unknown class: the landing cannot be guessed (even with a snapshot in hand — the reference shape's class field is authoritative, no peeking).
         let unk = resolve_dispatch(
             &Receiver::Role {
                 reference: EntityRef::Remote {
@@ -534,7 +534,7 @@ mod tests {
             &py,
         );
         assert_eq!(unknown_reason(unk), "实体类未知,不猜落点");
-        // None 引用:无方法可调。
+        // None reference: no method to call.
         let none = resolve_dispatch(
             &Receiver::Role {
                 reference: EntityRef::None,
@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn role_py_jump_honest_when_class_or_method_missing() {
-        // 类在而方法缺失 → py_file 有、py_line None;类缺失 → 双 None。
+        // class present but method missing → py_file set, py_line None; class missing → both None.
         let snap = EntitySnapshot {
             cell_methods: vec![
                 view("fire", Facet::Cell, "Avatar", 88, false),
@@ -560,7 +560,7 @@ mod tests {
         };
         let py = StubPy(HashMap::new()).with(
             ScriptFace::Cell,
-            // Avatar 类在但没有 fire;heal 的来源 Mixin 类不存在。
+            // the Avatar class exists but has no fire; heal's source Mixin class does not exist.
             py_class("Avatar", vec![py_method("other", 1)]),
         );
         let cands = resolved(resolve_dispatch(
@@ -597,7 +597,7 @@ mod tests {
 
     #[test]
     fn role_multi_source_ambiguity_lists_all_candidates() {
-        // 验收「歧义展示多候选」:自身 + 接口同名方法全列,各带各的跳转。
+        // Acceptance "ambiguity shows multiple candidates": self + interface same-name methods all listed, each with its own jump.
         let snap = EntitySnapshot {
             cell_methods: vec![
                 view("onPick", Facet::Cell, "Avatar", 200, false),
@@ -637,7 +637,7 @@ mod tests {
         assert_eq!(cands[1].py_line, Some(50));
     }
 
-    // ---- 组件槽落点(entity_component_call / entity_component) ----
+    // ---- Component-slot landing (entity_component_call / entity_component) ----
 
     fn slot_host(slot: &str, comp_type: Option<&str>) -> EntitySnapshot {
         EntitySnapshot {
@@ -654,8 +654,8 @@ mod tests {
 
     #[test]
     fn component_slot_remote_uses_component_module_target_facet() {
-        // 远程句柄上的槽:查组件自身 def 模块对应面表(entity_component_call.cpp:64-110),
-        // 不是宿主实体的表——宿主故意同名方法放 base 段作区分。
+        // Slot on a remote handle: search the component's own def module face table (entity_component_call.cpp:64-110),
+        // not the host entity's table — the host deliberately puts a same-name method in the base section as a differentiator.
         let host = EntitySnapshot {
             base_methods: vec![view("swing", Facet::Base, "Avatar", 30, false)],
             ..slot_host("weapon", Some("Weapon"))
@@ -683,7 +683,7 @@ mod tests {
         assert_eq!(cands[0].facet, Facet::Cell);
         assert_eq!(cands[0].from, "Weapon");
         assert_eq!(cands[0].def_file.as_deref(), Some("Weapon.def"));
-        // CELL_VIA_BASE 与 CELL 同目标面(查 cell 段,非 base)。
+        // CELL_VIA_BASE shares CELL's target face (search the cell section, not base).
         let via = resolved(resolve_dispatch(
             &Receiver::ComponentSlot {
                 parent: EntityRef::Remote {
@@ -708,7 +708,7 @@ mod tests {
     fn component_slot_missing_pieces_are_unknown() {
         let comp = EntitySnapshot::default();
         let py = StubPy(HashMap::new());
-        // 槽宿主无快照。
+        // no snapshot for the slot host.
         let no_host = resolve_dispatch(
             &Receiver::ComponentSlot {
                 parent: EntityRef::Remote {
@@ -724,7 +724,7 @@ mod tests {
             &py,
         );
         assert!(unknown_reason(no_host).contains("槽宿主无快照"));
-        // 槽未声明。
+        // slot not declared.
         let host = slot_host("bag", Some("Bag"));
         let no_slot = resolve_dispatch(
             &Receiver::ComponentSlot {
@@ -741,7 +741,7 @@ mod tests {
             &py,
         );
         assert!(unknown_reason(no_slot).contains("组件槽 weapon 未声明"));
-        // 槽在但组件类型未指定。
+        // slot present but component type unspecified.
         let host_no_type = slot_host("weapon", None);
         let no_type = resolve_dispatch(
             &Receiver::ComponentSlot {
@@ -758,7 +758,7 @@ mod tests {
             &py,
         );
         assert!(unknown_reason(no_type).contains("未指定组件类型"));
-        // 组件无快照。
+        // no snapshot for the component.
         let host_ok = slot_host("weapon", Some("Weapon"));
         let no_comp = resolve_dispatch(
             &Receiver::ComponentSlot {
@@ -779,9 +779,9 @@ mod tests {
 
     #[test]
     fn component_slot_local_real_is_plain_python_dispatch() {
-        // 本地真身:plain Python 派发(cellapp 真身臂空 else 直落 ScriptObject;
-        // baseapp 无条件直落)——def 段不设闸,类里有的方法即可调,
-        // def 同面声明缀附作 def 跳转。
+        // local real body: plain Python dispatch (cellapp real-body arm empty, else falls straight to ScriptObject;
+        // baseapp falls unconditionally) — the def section sets no gate, any method present in the class is callable,
+        // with same-face def declarations appended as the def jump.
         let comp = EntitySnapshot {
             cell_methods: vec![view("swing", Facet::Cell, "Weapon", 77, true)],
             ..Default::default()
@@ -792,13 +792,13 @@ mod tests {
                 "Weapon",
                 vec![
                     py_method("swing", 70),
-                    // py-only:任何 def 段都未声明,本地照样可调。
+                    // py-only: not declared in any def section, still callable locally.
                     py_method("polish", 90),
                 ],
             ),
         );
         let host = slot_host("weapon", Some("Weapon"));
-        // def 已声明:双跳转齐。
+        // declared in def: both jumps present.
         let both = resolved(resolve_dispatch(
             &Receiver::ComponentSlot {
                 parent: EntityRef::Local {
@@ -817,7 +817,7 @@ mod tests {
         assert_eq!(both[0].py_line, Some(70));
         assert_eq!(both[0].def_file.as_deref(), Some("Weapon.def"));
         assert!(both[0].exposed);
-        // py-only:def 字段诚实 None,args 取类事实参数。
+        // py-only: def fields honestly None, args taken from the class facts' parameters.
         let only = resolved(resolve_dispatch(
             &Receiver::ComponentSlot {
                 parent: EntityRef::Local {
@@ -839,8 +839,8 @@ mod tests {
 
     #[test]
     fn component_slot_local_base_face_fallthrough() {
-        // baseapp 本地组件:无条件直落 ScriptObject(entity_component.cpp:31-35),
-        // 按脚本面(base)的类解析。
+        // baseapp local component: falls unconditionally to ScriptObject (entity_component.cpp:31-35),
+        // resolved by the script face's (base) class.
         let py = StubPy(HashMap::new()).with(
             ScriptFace::Base,
             py_class("Bag", vec![py_method("open", 12)]),
@@ -867,7 +867,7 @@ mod tests {
     fn component_slot_local_missing_script_or_method_is_unknown() {
         let host = slot_host("weapon", Some("Weapon"));
         let py = StubPy(HashMap::new());
-        // 本地宿主缺脚本面。
+        // local host lacks a script face.
         let no_face = resolve_dispatch(
             &Receiver::ComponentSlot {
                 parent: EntityRef::Local {
@@ -882,7 +882,7 @@ mod tests {
             &py,
         );
         assert!(unknown_reason(no_face).contains("缺脚本面"));
-        // 该面脚本/类缺失。
+        // that face's script/class is missing.
         let no_class = resolve_dispatch(
             &Receiver::ComponentSlot {
                 parent: EntityRef::Local {
@@ -897,7 +897,7 @@ mod tests {
             &py,
         );
         assert!(unknown_reason(no_class).contains("脚本/类未解析到"));
-        // 类在而方法不在。
+        // class present but method absent.
         let py2 = StubPy(HashMap::new()).with(
             ScriptFace::Cell,
             py_class("Weapon", vec![py_method("other", 1)]),

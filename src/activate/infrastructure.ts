@@ -1,10 +1,10 @@
-// SRC-001 L0 抽象层(KODE-ARCH 纯移动,零行为变更):组合根的基础设施激活器。
-// 职责(分析文档 docs/design/src-001-extension-abstraction-layers.md L0):
-// 启动占位视图(KB-GC-001)、引擎 API 目录、只读虚拟文档 provider(kbe 桩/
-// 数据库 schema/模拟)、日志开关(jumpLog/annotationLog/mro/dataDict)、
-// kode core 双轨切流门、文档选择器与文档形态谓词。
-// 形态:deps 显式注入,共享实例与销毁句柄一并返回,销毁所有权仍由组合根
-// 统一登记(activation 顺序由组合根调用点保持——本层必须是 activate 最前)。
+// SRC-001 L0 abstraction layer (KODE-ARCH pure move, zero behavior change): the composition root's infrastructure activator.
+// Responsibilities (analysis doc docs/design/src-001-extension-abstraction-layers.md L0):
+// placeholder view startup (KB-GC-001), engine API catalog, read-only virtual document providers (kbe stubs/
+// database schema/mocks), log switches (jumpLog/annotationLog/mro/dataDict),
+// the kode core dual-track gate, document selectors and document-shape predicates.
+// Shape: deps injected explicitly; shared instances and dispose handles are returned together, while dispose ownership still belongs to the composition root
+// for unified registration (activation order is kept by composition-root call sites — this layer must come first in activate).
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -40,25 +40,25 @@ import {
   setupDefFingerprintCodeLens
 } from '../defFingerprintCodeLens';
 
-// IDE-REV-037:注解来源日志的输出通道(懒建,首条日志到达才创建)
+// IDE-REV-037: output channel for annotation-source logs (lazily created when the first log arrives)
 let annotationSourceChannel: vscode.OutputChannel | undefined;
 
 export interface InfrastructureDeps {
   context: vscode.ExtensionContext;
-  /** RUST-403 共享指纹统计:与热更配置门同账(不传=装配内部实例) */
+  /** RUST-403 shared fingerprint stats: same ledger as the hot-reload config gate (omitted = assemble an internal instance) */
   fingerprintStats?: FingerprintStats;
 }
 
-/** L0 产出的共享实例/选择器/谓词——后续抽象层经组合根注入消费 */
+/** Shared instances/selectors/predicates produced by L0 — later abstraction layers consume them via composition-root injection */
 export interface InfrastructureShared {
-  /** kode core 双轨切流门:热更旁路的 rust 投递口(§11.3)经它走现有 LSP stdio */
+  /** kode core dual-track gate: the hot-reload bypass rust delivery port (§11.3) goes through it onto the existing LSP stdio */
   kodeCoreGate: ReturnType<typeof setupKodeCoreGate>;
   databaseSchemaProvider: KBEngineDatabaseSchemaProvider;
   databaseSimulationProvider: KBEngineDatabaseSimulationProvider;
   defDocumentSelector: ReadonlyArray<vscode.DocumentFilter | string>;
   definitionNavigationSelector: ReadonlyArray<vscode.DocumentFilter | string>;
   pythonDocumentSelector: ReadonlyArray<vscode.DocumentFilter | string>;
-  /** 引擎 API 目录异步装配,消费面在用点经此读活值(与拆分前闭包读法一致) */
+  /** Engine API catalog assembled async; consumers read the live value at use sites (same as the pre-split closure read) */
   getEngineApiCatalog(): Awaited<ReturnType<typeof buildEngineApiCatalog>> | null;
   isDefDocument(document: vscode.TextDocument): boolean;
   isEntitiesXmlDocument(document: vscode.TextDocument): boolean;
@@ -73,11 +73,11 @@ export function activateInfrastructure(
 ): InfrastructureShared & { disposables: vscode.Disposable[] } {
   const { context } = deps;
   const disposables: vscode.Disposable[] = [];
-  // KODE-PERF 视图先行(KB-GC-001):activate 最前(任何重活之前)为全部侧栏
-  // 视图注册空占位 provider——宿主立即完成视图装配,不再报「There is no data
-  // provider registered」;真 provider 在各自装配位随后注册,宿主同 id 重复
-  // 注册=后到者接管,视图随之切到真数据源。装配晚段抛错/被拖死时视图仍已
-  // 注册(显示空列表而非错误面板),不再卡在无提供者状态。
+  // KODE-PERF views first (KB-GC-001): at the very front of activate (before any heavy work), register empty placeholder
+  // providers for all sidebar views — the host finishes view wiring immediately and no longer reports "There is no data
+  // provider registered"; real providers register later at their assembly spots, and duplicate same-id registration
+  // = the later one takes over, switching the view to the real data source. If late assembly throws or hangs, views are still
+  // registered (showing an empty list instead of an error panel), no longer stuck without a provider.
   disposables.push(
     registerStartupViewPlaceholders({
       registerTreeDataProvider: (viewId, provider) =>
@@ -106,39 +106,39 @@ export function activateInfrastructure(
       }
     })
   );
-  // 跳转决策路径日志开关(默认关闭;Settings 搜 kbengine.jumpLog 随时切换)
+  // Jump-decision path log switch (off by default; toggle anytime via Settings search kbengine.jumpLog)
   setJumpLogEnabled(vscode.workspace.getConfiguration('kbengine').get<boolean>('jumpLog', false));
-  // 注解来源日志开关(IDE-REV-037,默认关闭;Settings 搜 kbengine.annotationLog
-  // 随时切换)——hover 推导答话把所用来源(文档桶/磁盘快照)落 KBEngine
-  // Annotations 通道,sink 在此接线(日志模块本身不 import vscode)。
+  // Annotation-source log switch (IDE-REV-037, off by default; Settings search kbengine.annotationLog
+  // toggles anytime) — hover inference replies drop the source used (document bucket/disk snapshot) into the KBEngine
+  // Annotations channel; the sink is wired here (the log module itself never imports vscode).
   setAnnotationSourceLogEnabled(vscode.workspace.getConfiguration('kbengine').get<boolean>('annotationLog', false));
   setAnnotationSourceLogSink(line => {
     annotationSourceChannel ??= vscode.window.createOutputChannel('KBEngine Annotations');
     annotationSourceChannel.appendLine(line);
   });
-  // 层2 python-mro(mixin 函数导航)开关(默认开;Settings 搜 kbengine.python.enableMroJump 随时切换)
+  // Layer-2 python-mro (mixin function navigation) switch (on by default; toggle anytime via Settings search kbengine.python.enableMroJump)
   setPythonMroJumpEnabled(vscode.workspace.getConfiguration('kbengine.python').get<boolean>('enableMroJump', true));
-  // GLOBDATA-001:数据字典键索引开关(默认开;kbengine.python.enableDataDictIndex)
+  // GLOBDATA-001: data-dictionary key index switch (on by default; kbengine.python.enableDataDictIndex)
   setPythonDataDictIndexEnabled(
     vscode.workspace.getConfiguration('kbengine.python').get<boolean>('enableDataDictIndex', true)
   );
-  // KSEM-DATA-06:空间数据键索引开关(默认开;kbengine.python.enableSpaceDataIndex)
+  // KSEM-DATA-06: space-data key index switch (on by default; kbengine.python.enableSpaceDataIndex)
   setSpaceDataIndexEnabled(
     vscode.workspace.getConfiguration('kbengine.python').get<boolean>('enableSpaceDataIndex', true)
   );
-  // kode2 PR-012:双轨切流门(kill-switch/shadow;kbengine.core.backend 默认 ts,
-  // Rust 仅影子比对不服务,默认装配下用户可见行为与纯 TS 单轨一致)。
-  // 持有门实例:热更旁路的 rust 投递口(§11.3)要经它的 notifyFileChanged
-  // 走现有 LSP stdio。
+  // kode2 PR-012: dual-track gate (kill-switch/shadow; kbengine.core.backend defaults to ts,
+  // Rust only shadow-compares without serving; under default assembly user-visible behavior matches the pure-TS single track).
+  // Hold the gate instance: the hot-reload bypass rust delivery port (§11.3) goes through its notifyFileChanged
+  // onto the existing LSP stdio.
   const kodeCoreGate = setupKodeCoreGate(context);
-  // 2026-11-10 用户令「如何提示 lsp 和 mcp 的状态是否开启」:Kode 核心(LSP
-  // 服务轨道)与 Kode MCP 状态栏两项。核心读门状态(mode/serverPath),MCP 只
-  // 做二进制在位探测(扩展不托管 MCP,未集成见 tooltip)。
-  // RUST-136 增量⑤:tooltip 引擎版本行数据源=既有 engineVersionDetect 检测
-  // 链(与 databaseWiring 的 KB-VER-004 探测同口径:profile/设置显式根 → 向上
-  // 找引擎根 → 读 version.h/kbeversion.h 宏)。显式根兼容「引擎仓 kbe/ 目录」
-  // 形态(projectWizard 同款归一);任何失败静默回落 null(状态栏显式
-  // 「未检测到」),绝不编造版本值,不阻塞激活。
+  // 2026-11-10 user request "how to indicate whether lsp and mcp are enabled": two status-bar items, Kode core (the LSP
+  // service track) and Kode MCP. The core reads gate state (mode/serverPath); MCP only
+  // probes binary presence (the extension does not host MCP; see tooltip when unintegrated).
+  // RUST-136 increment 5: the tooltip engine-version line's data source = the existing engineVersionDetect detection
+  // chain (same criterion as databaseWiring's KB-VER-004 probe: profile/settings explicit root → walk up to
+  // find the engine root → read version.h/kbeversion.h macros). The explicit root accepts the "engine repo kbe/ directory"
+  // shape (normalized the same way as projectWizard); any failure silently falls back to null (the status bar shows
+  // "not detected"), never fabricating a version value and never blocking activation.
   const probeStatusBarEngineVersion = (): string | null => {
     const folders = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
     if (!folders.length) return null;
@@ -177,13 +177,13 @@ export function activateInfrastructure(
   setupKodeServiceStatusBar(context, {
     getGateState: () => kodeCoreGate.state,
     probeMcpBinary: () => discoverNativeBinary(context.extensionUri.fsPath, 'kode-mcp'),
-    // :2999 魔数守门:错平台包落盘按缺失处理,状态栏直显原因而非「未构建」假象。
+    // :2999 magic-number guard: a wrong-platform binary on disk is treated as missing; the status bar shows the reason instead of a fake "not built".
     probeMcpBinaryReason: () =>
       discoverNativeBinaryReport(context.extensionUri.fsPath, 'kode-mcp').rejectedReason,
     detectEngineVersion: probeStatusBarEngineVersion,
-    // MCP 活性探针(2026-11-24 活性灯批):kode-mcp --probe 自拉自收,毫秒
-    // 级握手判活;资产根同 MCP 服务器定义解析链(首工作区),无工作区以当前
-    // 目录兜底(握手判活与根无关)。
+    // MCP liveness probe (2026-11-24 liveness-light batch): kode-mcp --probe self-sends and self-receives, a
+    // millisecond-level handshake decides liveness; the assets root follows the MCP server definition resolution chain (first workspace), falling back to the current
+    // directory without a workspace (handshake liveness is unrelated to the root).
     probeMcpLiveness: async () => {
       const binary = discoverNativeBinary(context.extensionUri.fsPath, 'kode-mcp');
       const folders = vscode.workspace.workspaceFolders?.map(f => f.uri.fsPath) ?? [];
@@ -192,55 +192,55 @@ export function activateInfrastructure(
       return await probeKodeMcpHealth(realKodeMcpProbeDeps(), binary, root);
     }
   });
-  // 2026-11-13 用户令「内置 mcp,点击开启,默认开启」:内建 MCP 服务器定义
-  // 注册(原生 MCP API feature-detect,VS Code ≥1.101;老宿主静默回落)+
-  // kbengine.mcp.toggle 命令(状态栏 MCP 项点击即启停;kbengine.mcp.enabled
-  // 默认 true=装上即出现在原生 MCP 服务器列表)。
+  // 2026-11-13 user request "built-in mcp, click to enable, on by default": built-in MCP server definition
+  // registration (native MCP API feature-detect, VS Code ≥1.101; older hosts silently fall back) plus the
+  // kbengine.mcp.toggle command (status-bar MCP item click toggles it; kbengine.mcp.enabled
+  // defaults to true = appears in the native MCP server list once installed).
   context.subscriptions.push(
     vscode.commands.registerCommand(KODE_MCP_TOGGLE_COMMAND, () => toggleKodeMcpEnabled())
   );
   setupKodeMcpHost(context, {
     probeMcpBinary: () => discoverNativeBinary(context.extensionUri.fsPath, 'kode-mcp')
   });
-  // PA-007 第一增量:协议工具链检测命令(Wireshark/TShark/插件/CLI 版本
-  // 面报告);通道与命令句柄自进 context.subscriptions,激活零开销。
+  // PA-007 first increment: protocol toolchain detection command (Wireshark/TShark/plugin/CLI version
+  // report); channels and command handles self-register into context.subscriptions, zero activation cost.
   setupProtocolTooling(context);
-  // PA-007 第二增量:协议 Schema 建图命令 + 协议文件监听自动重建
-  // (schemaAutoBuild 默认开;激活不主动起子进程,通道与句柄自入 subscriptions)。
+  // PA-007 second increment: protocol schema graph command + protocol file watching with auto rebuild
+  // (schemaAutoBuild on by default; activation spawns no subprocess; channels and handles self-enter subscriptions).
   setupProtocolSchemaSync(context);
   // IDE-CHANGE-002: compare the client protocol baseline from the current
   // DEF (user-picked baseline Schema JSON, current side rebuilt fresh; CLI
   // diff-classified classified face, report lands in the protocol channel).
   setupProtocolBaselineCompare(context);
-  // PA-007 第三增量:一键开 PCAP(Wireshark GUI)+ 跑 TShark(CLI capture
-  // analyze);对话框取消零动作,通道与命令句柄自入 subscriptions。
+  // PA-007 third increment: one-click PCAP open (Wireshark GUI) + TShark run (CLI capture
+  // analyze); dialog cancel does nothing; channels and command handles self-enter subscriptions.
   setupProtocolPcapActions(context);
-  // AUDIT-003:引擎 def MD5 核查入口(工作区闭包 ↔ SDK 盖章对拍);激活零
-  // 开销,通道惰性建,命令句柄自入 subscriptions。
+  // AUDIT-003: engine def MD5 verification entry (workspace closure ↔ SDK stamp parity); zero activation
+  // cost, channels built lazily, command handles self-enter subscriptions.
   setupDefMd5Check(context);
-  // HR-HASH-007/008 接线批:def 指纹 Inspector 命令 + .def 保存触发的三路
-  // 判定(台账存底;通道与「KBEngine Def 分析」同名合并);句柄自入 subscriptions。
-  // RUST-400(HR-HASH-013)①:.def 编辑器 CodeLens 与 Inspector 共用同一
-  // 读面 deps(VFS 字节复用,不为显示重读磁盘)。CodeLens 懒加载(只算
-  // 当前可见 .def 文档,零全项目预计算);根元素行挂 sha256+语义短 hash,
-  // 点击开 Inspector。注册随 context 拆。
-  // RUST-403:增量统计台账经组合根注入(与热更配置门同账);不传=装配
-  // 内部实例(仍记账,只是组合根读不到)。
+  // HR-HASH-007/008 wiring batch: def fingerprint Inspector command + the three-way
+  // adjudication (ledger keeps records; channels merged under the "KBEngine Def analysis" name); handles self-enter subscriptions.
+  // RUST-400 (HR-HASH-013) 1: the .def editor CodeLens and Inspector share the same
+  // read-side deps (VFS byte reuse; no disk reread just for display). CodeLens loads lazily (computing only
+  // currently visible .def documents, zero whole-project precompute); the root element line carries sha256 + semantic short hash,
+  // clicking opens the Inspector. Registration disposes with context.
+  // RUST-403: the incremental-stats ledger is injected via the composition root (same ledger as the hot-reload config gate); omitted = assemble
+  // an internal instance (still recorded, just unreadable by the composition root).
   const fingerprintDeps = defaultDefFingerprintDeps(getLastDefMd5CheckOutcome);
   setupDefFingerprintInspector(context, { deps: fingerprintDeps, stats: deps.fingerprintStats });
   setupDefFingerprintCodeLens(context, defaultDefFingerprintCodeLensDeps(fingerprintDeps));
-  // KODE-CFG-009:门接线后即预取 core 配置解析(`$/kode/config/resolve`),
-  // 同步消费面(dbInterface/合成树/别名开关)读消费缓存不阻塞宿主。
+  // KODE-CFG-009: once the gate is wired, prefetch the core config resolution (`$/kode/config/resolve`),
+  // so sync consumers (dbInterface/merged tree/alias switches) read the consumer cache without blocking the host.
   void ensureConfigResolved().catch(() => {});
   const databaseSchemaProvider = new KBEngineDatabaseSchemaProvider();
   disposables.push(
     vscode.workspace.registerTextDocumentContentProvider('kbengine-db-schema', databaseSchemaProvider),
-    // AUD-056:provider 自身生命周期随 context 拆——关闭订阅与 onDidChange
-    // 发射器在 deactivate 时释放,不跨激活泄漏
+    // AUD-056: the provider's own lifecycle disposes with context — the close subscription and onDidChange
+    // emitters are released at deactivate, no cross-activation leaks
     databaseSchemaProvider
   );
-  // 数据库模拟(批122):schema 快照之上的行模拟虚拟文档,scheme 与
-  // databaseSchema 的 kbengine-db-schema 并列
+  // Database mock (batch 122): row-mock virtual documents layered on schema snapshots; the scheme sits
+  // alongside databaseSchema's kbengine-db-schema
   const databaseSimulationProvider = new KBEngineDatabaseSimulationProvider();
   disposables.push(
     vscode.workspace.registerTextDocumentContentProvider(
@@ -248,7 +248,7 @@ export function activateInfrastructure(
       databaseSimulationProvider
     )
   );
-  // kbe 模块符号桩文档(批108):go-to-definition 的只读跳转源
+  // kbe module symbol stub documents (batch 108): the read-only jump source for go-to-definition
   disposables.push(
     vscode.workspace.registerTextDocumentContentProvider(KBE_SCHEME, {
       provideTextDocumentContent(uri: vscode.Uri): string {
@@ -278,24 +278,24 @@ export function activateInfrastructure(
 
   const isDefDocument = (document: vscode.TextDocument): boolean =>
     document.languageId === 'kbengine-def' || document.fileName.toLowerCase().endsWith('.def');
-  // entities.xml 清单诊断(source-analysis 设计 D3):与 .def 共用同一
-  // 诊断 collection 与文档事件生命周期
+  // entities.xml manifest diagnostics (source-analysis design D3): shares the same
+  // diagnostics collection and document event lifecycle as .def
   const isEntitiesXmlDocument = (document: vscode.TextDocument): boolean =>
     document.fileName.endsWith('entities.xml');
-  // types.xml 结构诊断(RUST-177/KBE-007):别名装载序敏/ARRAY/FIXED_DICT
-  // 结构面;与 .def/entities.xml 共用诊断 collection 与文档事件生命周期
+  // types.xml structural diagnostics (RUST-177/KBE-007): alias load-order sensitivity/ARRAY/FIXED_DICT
+  // structure surface; shares the diagnostics collection and document event lifecycle with .def/entities.xml
   const isTypesXmlDocument = (document: vscode.TextDocument): boolean =>
     document.fileName.endsWith('types.xml');
-  // alias.xml 结构诊断(KODE-SYN-003):与 types.xml 同一检查核、同一调度臂
-  // (scheduleTypesDiagnostics 分支),装载语境预载 types.xml 注册名
+  // alias.xml structural diagnostics (KODE-SYN-003): same check core and same scheduling arm as types.xml
+  // (a scheduleTypesDiagnostics branch), with load context preloading types.xml registered names
   const isAliasXmlDocument = (document: vscode.TextDocument): boolean =>
     document.fileName.endsWith('alias.xml');
-  // Python 侧诊断(receiver 可能为 None + 段错配,用户令 2026-10-27):与
-  // .def/entities.xml 共用诊断 collection 与文档事件生命周期
+  // Python-side diagnostics (receiver may be None + segment mismatch, user order 2026-10-27): shares
+  // the diagnostics collection and document event lifecycle with .def/entities.xml
   const isPythonDocument = (document: vscode.TextDocument): boolean =>
     document.languageId === 'python';
-  // C-17:进程拓扑清单文件(workspace 根 process_topology.xml)。清单变更触发
-  // 全量重排(拓扑是全局输入,单文件变更影响全部实体归属)。
+  // C-17: process topology manifest file (workspace root process_topology.xml). Manifest changes trigger
+  // a full re-layout (topology is a global input; a single file change affects every entity assignment).
   const isProcessTopologyManifestDocument = (document: vscode.TextDocument): boolean =>
     document.fileName.endsWith('process_topology.xml');
 

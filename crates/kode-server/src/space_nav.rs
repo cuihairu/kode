@@ -1,19 +1,19 @@
-//! SP-4 空间/导航语义诊断收编(AUDIT-005 B2 车道批 3):`$/kode/lint/analyzeSpaceNav`。
+//! SP-4 space/navigation semantic diagnostics intake (AUDIT-005 B2 lane batch 3): `$/kode/lint/analyzeSpaceNav`.
 //!
-//! TS 源 = src/backend/spaceNavDiagnostics.ts,逐语义忠实移植(对拍纪律):
-//!   - 全量在 UTF-16 码元面(`Vec<u16>`,encode_utf16)做扫描——TS 的
-//!     `match.index`/`slice`/`charCodeAt` 都是 UTF-16 码元列,字节面会漂移;
-//!   - 词法掩码 = 本模块自实现 code_mask(与 TS spaceNavDiagnostics.codeMask
-//!     同语义:行注释 #、单/双引号字符串含三引号整体置非码——**不含**
-//!     python_lexical_mask 的 f-string 插值保留,空间导航的调用词元在 f-string
-//!     插值体内按 TS 口径整体非码);
-//!   - 三类保守检查:1) setSpaceData/delSpaceData 用保留键 "_mapping";
-//!     2) self.navigate/navigatePathPoints 出现但全文无 canNavigate;
-//!     3) addSpaceGeometryMapping params dict 顶层引号键(引擎需 int 键)。
-//!   - 消息不从此模块出:只回结构面(code/line/character/length/kind + 可选
-//!     key),l10n 渲染留 TS(kind 判别消息,key 填 {key} 占位)。
+//! TS source = src/backend/spaceNavDiagnostics.ts, faithfully ported semantics by semantics (parity discipline):
+//!   - All scanning happens on the UTF-16 code-unit surface (`Vec<u16>`, encode_utf16) -- TS's
+//!     `match.index`/`slice`/`charCodeAt` are all UTF-16 code-unit columns; the byte surface would drift;
+//!   - Lexical mask = this module's own code_mask (same semantics as TS spaceNavDiagnostics.codeMask
+//!     : line comments #, single/double-quoted strings including triple quotes are wholly set non-code -- **excluding**
+//!     python_lexical_mask's f-string interpolation retention; space navigation call tokens inside f-string
+//!     interpolation bodies are wholly non-code per TS spec);
+//!   - Three conservative checks: 1) setSpaceData/delSpaceData use the reserved key "_mapping";
+//!     2) self.navigate/navigatePathPoints appear but canNavigate is absent from the whole text;
+//!     3) addSpaceGeometryMapping params dict top-level quoted keys (the engine needs int keys).
+//!   - Messages do not come from this module: only the structural surface is returned (code/line/character/length/kind + optional
+//!     key), l10n rendering stays in TS (kind selects the message, key fills the {key} placeholder).
 //!
-//! 入参 `{text}`;出 `{items:[...]}`。kind ∈ mappingKey|navigateNoGuard|
+//! Input `{text}`; output `{items:[...]}`. kind is mappingKey|navigateNoGuard|
 //! paramsStringKey。
 
 use serde::Deserialize;
@@ -52,9 +52,9 @@ fn analyze_space_nav(params: Value) -> Result<Value, String> {
     Ok(json!({ "items": items }))
 }
 
-// ---- UTF-16 码元面扫描工具 --------------------------------------------------
+// ---- UTF-16 code-unit surface scan helpers ------------------------------------------------
 
-/// TS `\s`:空格/制表/换行/CR/换页/垂直制表 + 常见 Unicode 空白(NBSP 等)。
+/// TS `\s`: space/tab/newline/CR/form feed/vertical tab + common Unicode whitespace (NBSP etc.).
 fn is_js_space(code: u16) -> bool {
     matches!(
         code,
@@ -63,7 +63,7 @@ fn is_js_space(code: u16) -> bool {
     )
 }
 
-/// TS 正则 `\b` 词元:JS `\w` = [A-Za-z0-9_](ASCII)。
+/// TS regex `\b` word token: JS `\w` = [A-Za-z0-9_] (ASCII).
 fn is_word(code: u16) -> bool {
     code == b'_' as u16 || matches!(code, 0x30..=0x39 | 0x41..=0x5A | 0x61..=0x7A)
 }
@@ -72,7 +72,7 @@ fn is_ascii_letter(code: u16) -> bool {
     matches!(code, 0x41..=0x5A | 0x61..=0x7A)
 }
 
-/// 全文 0 起行起始偏移表(每 '\n' 后一位置;UTF-16 码元)。
+/// Whole-text 0-based line start offset table (position after each '\n'; UTF-16 code units).
 fn line_starts(text: &[u16]) -> Vec<usize> {
     let mut starts = vec![0usize];
     for (i, &code) in text.iter().enumerate() {
@@ -83,7 +83,7 @@ fn line_starts(text: &[u16]) -> Vec<usize> {
     starts
 }
 
-/// 偏移 → 0 起行号(双指针/二分,TS offsetToLine 同值)。
+/// offset -> 0-based line number (two-pointer/binary search, same values as TS offsetToLine).
 fn offset_to_line(starts: &[usize], offset: usize) -> usize {
     let mut lo = 0usize;
     let mut hi = starts.len() - 1;
@@ -102,9 +102,9 @@ fn offset_to_col(starts: &[usize], offset: usize) -> usize {
     offset - starts[offset_to_line(starts, offset)]
 }
 
-/// TS spaceNavDiagnostics.codeMask:true=代码区(非注释/字符串)。
-/// 逐字符状态机:行注释 #、单/双引号字符串(含三引号)。与 TS 同语义,
-/// 返回 bool 数组(UTF-16 码元长)。
+/// TS spaceNavDiagnostics.codeMask: true = code region (not comment/string).
+/// Per-character state machine: line comments #, single/double-quoted strings (including triple quotes). Same semantics as TS,
+/// returns a bool array (length in UTF-16 code units).
 fn code_mask(text: &[u16]) -> Vec<bool> {
     let mut mask = vec![true; text.len()];
     let mut i = 0usize;
@@ -160,11 +160,11 @@ fn code_mask(text: &[u16]) -> Vec<bool> {
     mask
 }
 
-// ---- 1) 保留键 "_mapping" ---------------------------------------------------
-/// 匹配 `\b(?:setSpaceData|delSpaceData)\s*\(\s*[^,)]+,\s*("|')_mapping\1`
-/// 返回:命中起点(UTF-16 码元)与键 token 起点、键 token 长度(含引号)。
+// ---- 1) reserved key "_mapping" --------------------------------------------------
+/// Matches `\b(?:setSpaceData|delSpaceData)\s*\(\s*[^,)]+,\s*("|')_mapping\1`
+/// Returns: match start (UTF-16 code unit) and key token start, key token length (including quotes).
 fn match_mapping_key(text: &[u16], at: usize) -> Option<(usize, usize, usize)> {
-    // \b 左界:前码元非词元或文首;后随 setSpaceData|delSpaceData
+    // \b left boundary: preceding code unit is non-word or at text start; followed by setSpaceData|delSpaceData
     let kw = at + 4 < text.len()
         && is_ascii_letter(text[at])
         && text[at..].starts_with(&[
@@ -203,7 +203,7 @@ fn match_mapping_key(text: &[u16], at: usize) -> Option<(usize, usize, usize)> {
     if !(kw || kw_del) {
         return None;
     }
-    let mut i = at + 12; // setSpaceData/delSpaceData 均 12 字符
+    let mut i = at + 12; // setSpaceData/delSpaceData are both 12 characters
                          // \s*(
     while i < text.len() && is_js_space(text[i]) {
         i += 1;
@@ -255,13 +255,13 @@ fn match_mapping_key(text: &[u16], at: usize) -> Option<(usize, usize, usize)> {
     if after >= text.len() || text[after] != q {
         return None;
     }
-    // 键 token 长度 = "_mapping" + 两引号
+    // key token length = "_mapping" + two quotes
     Some((at, key_start, "_mapping".len() + 2))
 }
 
-// ---- 2) navigate 无 canNavigate ---------------------------------------------
+// ---- 2) navigate without canNavigate --------------------------------------------
 /// `\bself\s*\.\s*(navigate|navigatePathPoints)\s*\(`
-/// 返回:(调用命中起点, 方法名起点, 方法名长度)
+/// Returns: (call match start, method name start, method name length)
 fn match_nav_call(text: &[u16], at: usize) -> Option<(usize, usize, usize)> {
     // \bself
     if at > 0 && is_word(text[at - 1]) {
@@ -323,7 +323,7 @@ fn match_nav_call(text: &[u16], at: usize) -> Option<(usize, usize, usize)> {
     Some((at, method_start, method_len))
 }
 
-/// `\bcanNavigate\b` 命中(起点码元)。
+/// `\bcanNavigate\b` hit (start code unit).
 fn match_can_navigate(text: &[u16], at: usize) -> bool {
     if at > 0 && is_word(text[at - 1]) {
         return false;
@@ -345,8 +345,8 @@ fn match_can_navigate(text: &[u16], at: usize) -> bool {
     true
 }
 
-// ---- 3) params dict 引号键 ---------------------------------------------------
-/// `\baddSpaceGeometryMapping\s*\(` 命中:返回调用开括号起点。
+// ---- 3) params dict quoted keys --------------------------------------------------
+/// `\baddSpaceGeometryMapping\s*\(` hit: returns the call opening paren start.
 fn match_mapping_call(text: &[u16], at: usize) -> Option<usize> {
     if at > 0 && is_word(text[at - 1]) {
         return None;
@@ -368,8 +368,8 @@ fn match_mapping_call(text: &[u16], at: usize) -> Option<usize> {
     Some(i)
 }
 
-/// addSpaceGeometryMapping 调用 params dict 区间([dictOpen, dictClose],含括号)。
-/// 从调用开括号起括号深度扫描,跳过字符串;depth==1 的 `{` 即 params dict。
+/// addSpaceGeometryMapping call params dict range ([dictOpen, dictClose], including parens).
+/// Paren-depth scan from the call opening paren, skipping strings; the `{` with depth==1 is the params dict.
 fn find_params_dict_span(text: &[u16], call_open: usize) -> Option<(usize, usize)> {
     let mut depth = 0i32;
     let mut in_string: Option<u16> = None;
@@ -413,8 +413,8 @@ fn find_params_dict_span(text: &[u16], call_open: usize) -> Option<(usize, usize
     None
 }
 
-/// dict 体内**顶层**引号键(嵌套 dict/list 不收):返回 [(体偏移, 键 token UTF-16)]。
-/// 逐字符扫描:字符串整体跳过(含转义),闭引号后跳空白紧跟 `:` 且深度 0 才算键位。
+/// **Top-level** quoted keys in the dict body (nested dict/list not collected): returns [(body offset, key token UTF-16)].
+/// Per-character scan: strings skipped whole (including escapes); after a closing quote, skip whitespace, then a following `:` at depth 0 marks a key position.
 fn top_level_quoted_keys(body: &[u16]) -> Vec<(usize, Vec<u16>)> {
     let mut out = Vec::new();
     let mut depth = 0i32;
@@ -436,7 +436,7 @@ fn top_level_quoted_keys(body: &[u16]) -> Vec<(usize, Vec<u16>)> {
                 j += 1;
             }
             if j >= n {
-                return out; // 未闭合:保守收手
+                return out; // unclosed: stop conservatively
             }
             let token = body[i..=j].to_vec();
             let mut k = j + 1;
@@ -459,7 +459,7 @@ fn top_level_quoted_keys(body: &[u16]) -> Vec<(usize, Vec<u16>)> {
     out
 }
 
-// ---- 全量判定 -----------------------------------------------------------------
+// ---- full determination ----------------------------------------------------------------
 fn compute_space_nav_items(text: &str) -> Vec<SpaceNavItem> {
     if text.is_empty() {
         return Vec::new();
@@ -470,7 +470,7 @@ fn compute_space_nav_items(text: &str) -> Vec<SpaceNavItem> {
     let in_code = |offset: usize| offset < mask.len() && mask[offset];
     let mut items = Vec::new();
 
-    // 1) _mapping 保留键
+    // 1) _mapping reserved key
     let mut i = 0usize;
     while i < text.len() {
         if let Some((_, key_start, key_len)) = match_mapping_key(&text, i) {
@@ -492,7 +492,7 @@ fn compute_space_nav_items(text: &str) -> Vec<SpaceNavItem> {
         i += 1;
     }
 
-    // 2) navigate 无 canNavigate
+    // 2) navigate without canNavigate
     let mut has_can_navigate = false;
     let mut i = 0usize;
     while i < text.len() {
@@ -525,7 +525,7 @@ fn compute_space_nav_items(text: &str) -> Vec<SpaceNavItem> {
         }
     }
 
-    // 3) params dict 引号键
+    // 3) params dict quoted keys
     let mut i = 0usize;
     while i < text.len() {
         if let Some(call_open) = match_mapping_call(&text, i) {
@@ -553,7 +553,7 @@ fn compute_space_nav_items(text: &str) -> Vec<SpaceNavItem> {
         i += 1;
     }
 
-    // TS 排序:line asc,start asc
+    // TS ordering: line asc, start asc
     items.sort_by(|a, b| a.line.cmp(&b.line).then(a.character.cmp(&b.character)));
     items
 }
@@ -600,32 +600,32 @@ mod tests {
 
     #[test]
     fn nested_dict_string_key_is_ignored() {
-        // 顶层键 0 是 int;嵌套 {\"a\": 1} 的字符串键不收
+        // top-level key 0 is int; the string key of nested {\"a\": 1} is not collected
         let found = run("self.addSpaceGeometryMapping(0, 1, 2, 3, {0: {\"a\": 1}})\n");
         assert!(found.is_empty());
     }
 
-    /// RPC 入口全链(此前只测 compute 面):合法参回 items,类型错回 Err。
+    /// Full RPC entry chain (previously only the compute surface was tested): valid args return items, type errors return Err.
     #[test]
     fn rpc_entry_returns_items_and_rejects_bad_params() {
         let ok = analyze_space_nav(json!({"text": "self.setSpaceData(\"foo\", \"_mapping\")\n"}))
             .expect("合法参数必 Ok");
         assert_eq!(ok["items"].as_array().map(Vec::len), Some(1));
         assert_eq!(ok["items"][0]["kind"], "mappingKey");
-        // text 类型错(数字)→ 反序列化失败;缺省参(无 text)→ 空文本零项。
+        // text type error (number) -> deserialization failure; default arg (no text) -> empty text, zero items.
         let err = analyze_space_nav(json!({"text": 42})).expect_err("类型错必 Err");
         assert!(err.starts_with("invalid params"), "{err}");
         let empty = analyze_space_nav(json!({})).expect("缺省参走 Default");
         assert_eq!(empty["items"].as_array().map(Vec::len), Some(0));
     }
 
-    /// 空/异形文本早退。
+    /// Empty/odd-shaped text early exit.
     #[test]
     fn empty_text_yields_no_items() {
         assert!(run("").is_empty());
     }
 
-    /// TS `\s` 全谱(NBSP/行分隔/数理空格/表意空格)在各分隔位都当空白。
+    /// TS `\s` full spectrum (NBSP/line separator/math space/ideographic space) counts as whitespace at every separator position.
     #[test]
     fn exotic_js_whitespace_still_separates_tokens() {
         let found = run("self.setSpaceData\u{a0}(\u{2003}x,\u{2028}'_mapping')\n");
@@ -637,28 +637,28 @@ mod tests {
         assert_eq!(found[0].kind, "navigateNoGuard");
     }
 
-    /// code_mask 三引号(开/闭)与转义(串内 \" 与串尾孤立反斜杠)整段非码。
+    /// code_mask triple quotes (open/close) and escapes (\" inside strings and a lone backslash at string end) are wholly non-code.
     #[test]
     fn triple_quotes_and_escapes_mask_calls_inside_strings() {
         let text = "s = \"a\\\"b\"\nt = '''self.navigate(1)'''\nu = \"\"\"self.setSpaceData(x, \"_mapping\")\"\"\"\nv = 'tail\\\n";
         assert!(run(text).is_empty(), "全部命中均在掩码区");
-        // 掩码外真调用仍报(证明掩码没有吞掉正常代码)。
+        // real calls outside the mask are still reported (proving the mask does not swallow normal code).
         let found = run("s = \"a\\\"b\"\nself.navigate(1)\n");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].kind, "navigateNoGuard");
     }
 
-    /// match_mapping_key 全谱拒绝臂 + 空白容忍正形。
+    /// match_mapping_key full rejection arms + whitespace-tolerant positive forms.
     #[test]
     fn mapping_key_reject_arms_and_space_tolerant_forms() {
-        // 关键字与 ( 之间空白 + 实参两侧空白:仍命中。
+        // whitespace between the keyword and ( plus whitespace around args: still hits.
         let found = run("setSpaceData ( x , \"_mapping\")\n");
         assert_eq!(found.len(), 1);
-        // del 变体同规则。
+        // the del variant follows the same rule.
         let found = run("delSpaceData(\tx,\n  '_mapping')\n");
         assert_eq!(found.len(), 1);
-        // 拒绝臂:关键字后非 ( / 实参空 / 无逗号 / 第二参非引号 /
-        // 键体截断 / 键体非 _mapping / 闭引号不配对。
+        // rejection arms: non-( after keyword / empty arg / no comma / second arg not quoted /
+        // key body truncated / key body not _mapping / closing quote unpaired.
         for text in [
             "setSpaceData;\n",
             "setSpaceData(, \"_mapping\")\n",
@@ -672,19 +672,19 @@ mod tests {
         }
     }
 
-    /// match_nav_call 空白容忍 + navigatePathPoints 长名 + 无括号拒绝。
+    /// match_nav_call whitespace tolerance + long name navigatePathPoints + no-paren rejection.
     #[test]
     fn nav_call_spaces_long_name_and_rejects() {
-        // . 两侧空白 + 长方法名 navigatePathPoints(18)+ ( 前空白。
+        // whitespace on both sides of . + long method name navigatePathPoints(18)+ whitespace before (.
         let found = run("def f(self):\n    self . navigatePathPoints (1)\n");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].kind, "navigateNoGuard");
         assert_eq!(found[0].length, 18, "navigatePathPoints 方法名长 18");
-        // 方法名后无 ( :EOF 截断拒绝。
+        // no ( after the method name: EOF truncation rejected.
         assert!(run("self.navigate").is_empty());
     }
 
-    /// canNavigate 右词界:canNavigateX 不算守卫。
+    /// canNavigate right word boundary: canNavigateX does not count as a guard.
     #[test]
     fn can_navigate_right_boundary_rejects_suffix() {
         let found = run("def f(self):\n    if self.canNavigateX():\n        self.navigate(1)\n");
@@ -692,36 +692,36 @@ mod tests {
         assert_eq!(found[0].kind, "navigateNoGuard");
     }
 
-    /// match_mapping_call / find_params_dict_span 边界:空白、无 dict、EOF 未闭。
+    /// match_mapping_call / find_params_dict_span boundaries: whitespace, missing dict, EOF unclosed.
     #[test]
     fn mapping_call_span_edges() {
-        // 关键字与 ( 之间空白 + dict 顶层引号键仍报。
+        // whitespace between keyword and ( + top-level quoted dict keys still reported.
         let found = run("self.addSpaceGeometryMapping ({\"a\": 1})\n");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].kind, "paramsStringKey");
-        // 关键字后非 (。
+        // no ( after the keyword.
         assert!(run("self.addSpaceGeometryMapping;\n").is_empty());
-        // 调用无 dict:depth 归零即收手,不误报。
+        // call without dict: stop once depth returns to zero, no false positive.
         assert!(run("self.addSpaceGeometryMapping(0, 1)\n").is_empty());
-        // 调用 EOF 未闭合:扫描到尾保守返回。
+        // call unclosed at EOF: scan to the end and return conservatively.
         assert!(run("self.addSpaceGeometryMapping(0,").is_empty());
-        // dict 值串内转义引号:括号深度扫描跳字符串不受影响,int 顶层键不报。
+        // escaped quotes inside dict value strings: the paren-depth scan skips strings unharmed, int top-level keys not reported.
         assert!(run("self.addSpaceGeometryMapping({0: \"a\\\"b\"})\n").is_empty());
     }
 
-    /// params dict 顶层键微臂:键内转义引号 / 闭引号后空白再冒号 / 未闭合保守收手。
+    /// params dict top-level key micro-arms: escaped quotes inside key / whitespace then colon after closing quote / unclosed stops conservatively.
     #[test]
     fn params_dict_key_edge_arms() {
-        // 键 "a\"b" 含转义引号:token 逐字符跳转义后整体收键。
+        // key "a\"b" contains escaped quotes: the token skips escapes char by char then collects the key whole.
         let found = run("self.addSpaceGeometryMapping({\"a\\\"b\": 1})\n");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].key.as_deref(), Some("\"a\\\"b\""));
-        // 闭引号与冒号之间的空白:跳过后仍判键位。
+        // whitespace between closing quote and colon: still judged as a key position after skipping.
         let found = run("self.addSpaceGeometryMapping({ \"a\" : 1})\n");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].key.as_deref(), Some("\"a\""));
-        // 未闭合引号体:直接对 top_level_quoted_keys 断保守收手契约
-        //(compute 管线下 dict 闭括号会被未闭串吞掉,此臂只在裸调用面可达)。
+        // unclosed quote body: directly assert the conservative-stop contract on top_level_quoted_keys
+        //(under the compute pipeline the dict closing brace gets swallowed by the unclosed string; this arm is reachable only on the bare call face).
         let body: Vec<u16> = "\"unclosed".encode_utf16().collect();
         assert!(top_level_quoted_keys(&body).is_empty());
     }

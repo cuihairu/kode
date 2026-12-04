@@ -1,12 +1,12 @@
-//! BAS-05 有效实体声明快照。
+//! BAS-05 effective entity declaration snapshot.
 //!
-//! 由实体自身 `.def` + Parent/Interfaces/组件的定义展开成 [`EntitySnapshot`]:
-//! - 继承链(环检测,含自环——绝不 hang);
-//! - 接口展开(方法/属性贡献);
-//! - 组件槽(component_type 解析);
-//! - 覆盖与冲突记录(**多候选不任取一个**——同名属性/方法在多个来源出现时
-//!   全部保留在 `conflicts`,消费方据此展示候选而非武断取第一个);
-//! - 缺失(父/接口未注册)与环 → 诊断事实(诚实,不伪造完成)。
+//! Expands the entity's own `.def` + Parent/Interfaces/component definitions into an [`EntitySnapshot`]:
+//! - inheritance chain (cycle detection, including self-cycles — never hangs);
+//! - interface expansion (method/property contributions);
+//! - component slots (component_type resolution);
+//! - overrides and clash records (**never silently choose just one candidate** — when one property or method name comes from several origins
+//!   all are kept in `conflicts`, so consumers can show candidates instead of blindly taking the first);
+//! - missing (unregistered parent/interface) and cycles → diagnostic facts (honest, no faked completion).
 
 use std::collections::BTreeMap;
 
@@ -16,25 +16,25 @@ use super::facts::{Evidence, Fact, Origin};
 use super::id::Facet;
 use super::types::SemType;
 
-/// 属性视图(来源保留)。
+/// Property view (source preserved).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PropertyView {
     pub name: String,
     pub ty: SemType,
-    /// 声明来源符号路径(`Avatar/Properties/hp` 等;可空)。
+    /// Declaring source symbol path (`Avatar/Properties/hp` etc.; nullable).
     pub symbol: Option<String>,
     pub file: String,
     pub line: Option<usize>,
-    /// 是否继承(非自身声明)。
+    /// Whether inherited (not declared by itself).
     pub inherited: bool,
-    /// 来源名(`Avatar`/`Mixin`/父实体名)。
+    /// Source name (`Avatar`/`Mixin`/parent entity name).
     pub from: String,
-    /// 域位(base/cell/client;[`kode_parser::model::flag_domains`] 真值,
-    /// 无 Flags → 空)。CELL-01 cellData 字段面按此过滤。
+    /// Domain position (base/cell/client; truth values from [`kode_parser::model::flag_domains`],
+    /// no Flags → empty). The CELL-01 cellData field surface filters on this.
     pub domains: Vec<&'static str>,
 }
 
-/// 方法视图(按角色分面)。
+/// Method view (faceted by role).
 #[derive(Debug, Clone, PartialEq)]
 pub struct MethodView {
     pub name: String,
@@ -46,74 +46,74 @@ pub struct MethodView {
     pub from: String,
 }
 
-/// 组件槽视图。
+/// Component slot view.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ComponentView {
     pub name: String,
     pub component_type: Option<String>,
     pub persistent: Option<bool>,
-    /// 声明来源 def(`Avatar.def`;跳转目标,CELL-03 保留组件声明跳转)。
+    /// Declaring source def (`Avatar.def`; jump target — CELL-03 keeps component-declaration jumps).
     pub file: String,
     pub line: Option<usize>,
 }
 
-/// 冲突(多候选;绝不任取一个)。
+/// Conflicts (multiple candidates; never arbitrarily pick one).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Conflict {
-    /// 冲突项名(属性/方法名)。
+    /// Conflicting item name (property/method name).
     pub name: String,
-    /// 全部候选来源(按展开顺序)。
+    /// All candidate sources (in expansion order).
     pub candidates: Vec<String>,
     pub reason: String,
 }
 
-/// 有效实体声明快照。
+/// Effective entity declaration snapshot.
 #[derive(Debug, Clone, Default)]
 pub struct EntitySnapshot {
-    /// 继承链(自身在前;环/缺失以 status 事实另记)。
+    /// Inheritance chain (self first; cycles/missing recorded separately as status facts).
     pub parent_chain: Vec<String>,
-    /// 展开的接口名(去重,顺序保留)。
+    /// Expanded interface names (deduped, order preserved).
     pub interfaces: Vec<String>,
     pub properties: Vec<PropertyView>,
     pub base_methods: Vec<MethodView>,
     pub cell_methods: Vec<MethodView>,
     pub client_methods: Vec<MethodView>,
     pub components: Vec<ComponentView>,
-    /// 多候选(同名属性/方法多来源)。
+    /// Several claimants (one item name declared by more than one origin).
     pub conflicts: Vec<Conflict>,
-    /// 诊断事实(缺失父/接口、环、未解析组件类型)。
+    /// Diagnostic facts (missing parent/interface, cycles, unresolved component types).
     pub issues: Vec<Fact>,
 }
 
-/// def 引用类别(KBEngine 按类别分池:实体/接口/组件各在专目录,引擎
-/// Parent 按当前池递归——entities/ 下实体 parent 找实体、components/ 下
-/// 组件 parent 找组件,绝不跨池,entitydef.cpp:586/:681/:907/:774)。
+/// def reference category (KBEngine pools by category: entities/interfaces/components each live in dedicated directories; the engine's
+/// Parent recursion stays in the current pool — an entity under entities/ finds entity parents, one under components/
+/// finds component parents, never crossing pools; entitydef.cpp:586/:681/:907/:774).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReferenceKind {
-    /// 实体 def(scripts/entities/*.def;Parent 引用同类)。
+    /// Entity defs (scripts/entities/*.def; Parent references the same kind).
     Entity,
-    /// 接口 def(scripts/interfaces/*.def;`<Implements>` 引用)。
+    /// Interface defs (scripts/interfaces/*.def; `<Implements>` references).
     Interface,
-    /// 组件 def(scripts/components/*.def;`<Components>` 槽类型引用)。
+    /// Component defs (scripts/components/*.def; `<Components>` slot type references).
     Component,
 }
 
-/// def 名 → def 文件解析器(对象安全;借回调用方的 def,不要求 'static)。
+/// def name → def file resolver (object-safe; borrows the caller's defs, no 'static required).
 ///
-/// 解析按引用类别分池:同名接口/父实体/组件/实体互不串接——池内无此名
-/// 返回 None(诚实缺失),绝不从异类池借候选。
+/// Resolution is partitioned by reference category: identically named entries across the pools never reference each other — a pool without that name
+/// it returns None (honest miss), never borrowing candidates from a foreign pool.
 pub trait DefResolver {
     fn resolve(&self, kind: ReferenceKind, name: &str) -> Option<&DefFile>;
 }
 
 impl EntitySnapshot {
-    /// 构建快照。
+    /// Build a snapshot.
     ///
-    /// - `own` 实体自身 DefFile;`own_kind` 自身类别(parent 链按此池解析——
-    ///   引擎实体 parent 找实体、组件 parent 找组件,entitydef.cpp:907/:774);
-    /// - `resolve` 按名取 def(父/接口/组件类型;缺失返回 None → 诚实缺失);
-    /// - `graph` 类型图(属性类型解析);
-    /// - `root_id`/`entity_name` 用于身份证据。
+    /// - `own` the entity's own DefFile; `own_kind` its own category (the parent chain resolves in that pool —
+    ///   engine entity parents find entities, component parents find components, entitydef.cpp:907/:774);
+    /// - `resolve` fetches defs by name (parent/interface/component type; missing returns None → honest miss);
+    /// - `graph` type graph (property type resolution);
+    /// - `root_id`/`entity_name` for identity evidence.
     pub fn build(
         own: &DefFile,
         own_kind: ReferenceKind,
@@ -123,11 +123,11 @@ impl EntitySnapshot {
         entity_name: &str,
     ) -> EntitySnapshot {
         let mut snap = EntitySnapshot::default();
-        // 来源去重按 (类别, 名) 复合键:分池后同名父实体与同名接口是两个
-        // 不同来源,不互吞(池内重复/环仍按复合键命中)。
+        // Source dedup keys on the composite (category, name): after pooling, a same-named parent entity and a same-named interface are two
+        // distinct sources that do not swallow each other (in-pool duplicates/cycles still hit by composite key).
         let mut visited: Vec<(ReferenceKind, String)> = Vec::new();
 
-        // 继承链(含自环检测)。
+        // Inheritance chain (with self-cycle detection).
         let mut chain = vec![entity_name.to_string()];
         let mut cur = own.parent.clone();
         let mut cycle = false;
@@ -168,7 +168,7 @@ impl EntitySnapshot {
             }
         }
 
-        // 收集来源定义(自身 + 父链 + 接口;顺序保留)。
+        // Collect source definitions (self + parent chain + interfaces; order preserved).
         let mut sources: Vec<(String, &DefFile)> = Vec::new();
 
         visited.push((own_kind, entity_name.to_string()));
@@ -207,7 +207,7 @@ impl EntitySnapshot {
             }
         }
 
-        // 属性:来源序展开,同名多来源 → 冲突(不任取)。
+        // Properties: expand in source order; same name from multiple sources → conflict (no arbitrary pick).
         let mut prop_seen: BTreeMap<&str, Vec<String>> = BTreeMap::new();
         for (from, def) in &sources {
             let own_decl = from == entity_name;
@@ -242,7 +242,7 @@ impl EntitySnapshot {
             }
         }
 
-        // 方法(按面):同名多来源 → 冲突。
+        // Methods (per face): same name from multiple sources → conflict.
         for (facet, _list) in [
             (Facet::Base, &own.base_methods),
             (Facet::Cell, &own.cell_methods),
@@ -288,17 +288,17 @@ impl EntitySnapshot {
             }
         }
 
-        // 组件槽:引擎把各来源 <Components> 装进同一 ScriptDefModule——接口
-        // 先(entitydef.cpp:351→:616,同一模块)、自身次(:363)、父链最后
-        // (loadParentClass :372 递归 loadDefInfo :915 同模块);
-        // addComponentDescription 对同名槽直接覆盖(scriptdef_module.cpp:1070
-        // map 赋值)= 后装胜出 → 装载序里最深的祖先定义胜出。此前只并自身
-        // def:父实体/接口声明的槽在快照里不存在,rpc 结构守卫把引擎合法
-        // 派发误报「槽未声明」(深审-4 实证)。同名多来源记冲突(与属性/
-        // 方法同款);缺失组件类型逐来源登记——被覆盖的槽引擎照样装属性
-        // (entitydef.cpp:742 addComponentProperty),不因覆盖而免检。
-        // 父实体的接口不展开(模型面 parent.interfaces 未解析,与属性/方法
-        // 来源口径一致)。
+        // Component slots: the engine loads each source's <Components> into the same ScriptDefModule — interfaces
+        // first (entitydef.cpp:351→:616, same module), self next (:363), parent chain last
+        // (loadParentClass :372 recursively loadDefInfo :915, same module);
+        // addComponentDescription directly overwrites a same-named slot (scriptdef_module.cpp:1070
+        // map assignment) = later load wins → the deepest ancestor definition in load order wins. Previously only the own
+        // def was merged: slots declared by parent entities/interfaces did not exist in the snapshot, and the rpc structural guard misreported
+        // legal engine dispatches as "slot not declared" (deep-audit-4 evidence). Same name from multiple sources records a conflict (same as properties/
+        // methods); missing component types are registered per source — the engine still attaches properties to overwritten slots
+        // (entitydef.cpp:742 addComponentProperty), so overwriting grants no exemption from checks.
+        // Interfaces of parent entities are not expanded (the model-side parent.interfaces is unresolved, consistent with the property/method
+        // source criterion).
         let mut comp_sources: Vec<(String, &DefFile)> = Vec::new();
         for name in &own.interfaces {
             if let Some(d) = resolve.resolve(ReferenceKind::Interface, name) {
@@ -345,8 +345,8 @@ impl EntitySnapshot {
                 );
             }
         }
-        // 平槽面保持声明序(槽名首次出现位;cell.rs 键宇宙契约),值取
-        // 引擎覆盖语义的胜者。
+        // The flat slot surface keeps declaration order (first-occurrence position of the slot name; cell.rs key-universe contract); the value takes
+        // the winner under engine override semantics.
         snap.components = comp_order
             .iter()
             .filter_map(|k| comp_winner.remove(k))
@@ -448,7 +448,7 @@ mod tests {
         }
     }
 
-    /// 单池便捷构造(全部同类别;跨池场景用 [`DefMap`] 直构)。
+    /// Single-pool convenience constructor (all one category; build [`DefMap`] directly for cross-pool cases).
     fn map_defs(defs: Vec<(&'static str, DefFile)>, kind: super::ReferenceKind) -> DefMap {
         DefMap(defs.into_iter().map(|(n, d)| (kind, n, d)).collect())
     }
@@ -473,7 +473,7 @@ mod tests {
         );
         assert_eq!(snap.parent_chain, ["Avatar", "Monster"]);
         assert_eq!(snap.interfaces, ["Mixin"]);
-        // 属性序:自身 hp → 父 level → 接口 soul。
+        // Property order: own hp → parent level → interface soul.
         let names: Vec<&str> = snap.properties.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["hp", "level", "soul"]);
         assert!(snap.properties[1].inherited);
@@ -523,8 +523,8 @@ mod tests {
 
     #[test]
     fn same_name_across_pools_keeps_parent_and_interface_split() {
-        // 同名 X:实体池(parent 链)与接口池(Implements)各一份——分池解析
-        // 互不串接,父链取实体、接口取接口。
+        // Same-named X: one copy in the entity pool (parent chain) and one in the interface pool (Implements) — pooled resolution
+        // never cross-wires; the parent chain takes the entity, interfaces take the interface.
         let own = def(Some("X"), vec!["X"], vec![prop("hp", "INT32")]);
         let x_entity = def(None, vec![], vec![prop("level", "UINT8")]);
         let x_iface = def(None, vec![], vec![prop("soul", "INT32")]);
@@ -543,7 +543,7 @@ mod tests {
         );
         assert_eq!(snap.parent_chain, ["Avatar", "X"]);
         let from_names: Vec<&str> = snap.properties.iter().map(|p| p.name.as_str()).collect();
-        // hp(自身) + level(父=实体池 X) + soul(接口=接口池 X)——两池各取各的。
+        // hp (own) + level (parent = entity-pool X) + soul (interface = interface-pool X) — each pool takes its own.
         assert_eq!(from_names, ["hp", "level", "soul"]);
         assert!(
             snap.issues.iter().all(|f| !f.value.contains("missing-")),
@@ -630,9 +630,9 @@ mod tests {
 
     #[test]
     fn components_merge_parent_chain_and_interfaces() {
-        // 引擎把 接口→自身→父链 的 <Components> 装进同一 ScriptDefModule
-        // (entitydef.cpp:351/:363/:372):父/接口声明的槽必须可见,否则
-        // rpc 结构守卫会把合法派发误报「槽未声明」(深审-4)。
+        // The engine loads <Components> from interface→self→parent chain into the same ScriptDefModule
+        // (entitydef.cpp:351/:363/:372): slots declared by parents/interfaces must stay visible, otherwise
+        // the rpc structural guard misreports legal dispatches as "slot not declared" (deep-audit-4).
         let mut own = def(Some("Monster"), vec!["Mixin"], vec![]);
         own.components = vec![comp("tail", Some("Tail"))];
         let mut monster = def(None, vec![], vec![]);
@@ -674,9 +674,9 @@ mod tests {
 
     #[test]
     fn component_same_name_deepest_ancestor_wins_with_conflict() {
-        // 同名槽:引擎 addComponentDescription 直接覆盖(scriptdef_module.cpp
-        // :1070 map 赋值),装载序 接口→自身→父链 → 链上最深祖先胜出;
-        // 多来源记冲突,不吞。
+        // Same-named slot: the engine's addComponentDescription directly overwrites (scriptdef_module.cpp
+        // :1070 map assignment); load order interface→self→parent chain → the deepest ancestor on the chain wins;
+        // multiple sources record a conflict, not swallowed.
         let mut own = def(Some("Monster"), vec!["Mixin"], vec![]);
         own.components = vec![comp("weapon", Some("OwnW"))];
         let mut monster = def(None, vec![], vec![]);
@@ -728,7 +728,7 @@ mod tests {
 
     #[test]
     fn own_slot_beats_interface_declaration() {
-        // 自身 def 的同名槽压过接口声明(引擎序:接口先装,自身后装覆盖)。
+        // The own def's same-named slot overrides the interface declaration (engine order: interfaces load first, own loads later and overwrites).
         let mut own = def(None, vec!["Mixin"], vec![]);
         own.components = vec![comp("weapon", Some("OwnW"))];
         let mut mixin = def(None, vec![], vec![]);
@@ -762,8 +762,8 @@ mod tests {
 
     #[test]
     fn overwritten_slot_still_records_missing_type() {
-        // 被同名覆盖的槽引擎照样装属性(entitydef.cpp:742),其缺失组件
-        // 类型仍要登记,不因覆盖而免检。
+        // The engine still attaches properties to slots overridden by the same name (entitydef.cpp:742); their missing component
+        // types must still be registered — overwriting grants no exemption.
         let mut own = def(Some("Monster"), vec![], vec![]);
         own.components = vec![comp("weapon", Some("Ghost"))];
         let mut monster = def(None, vec![], vec![]);
@@ -794,7 +794,7 @@ mod tests {
 
     #[test]
     fn chain_overflow_at_65_is_diagnosed() {
-        // 65 层父链(深于上限 64)→ overflow 诊断,break 不再展开。
+        // A 65-level parent chain (deeper than the 64 cap) → overflow diagnostic; break stops expanding further.
         let mut defs: Vec<(&'static str, DefFile)> = Vec::new();
         for i in 1..=64u32 {
             let name: &'static str = Box::leak(format!("E{i}").into_boxed_str());
@@ -820,7 +820,7 @@ mod tests {
 
     #[test]
     fn interface_duplicate_and_missing_are_diagnosed() {
-        // 接口重复(二次命中 visited)与不可解析接口 → 各自诊断,不串。
+        // Duplicate interfaces (second visited hit) and unresolvable interfaces → separate diagnostics, not conflated.
         let own = def(None, vec!["Mixin", "Mixin", "Ghost"], vec![]);
         let mixin = def(None, vec![], vec![]);
         let resolve = map_defs(vec![("Mixin", mixin)], super::ReferenceKind::Interface);
@@ -845,8 +845,8 @@ mod tests {
 
     #[test]
     fn same_method_two_sources_conflicts() {
-        // 同面同名方法两来源(自身+父)→ method-defined-in-multiple-sources,
-        // 双候选不任取。
+        // Same-face same-named method from two sources (self+parent) → method-defined-in-multiple-sources,
+        // two candidates, no arbitrary pick.
         let mut own = def(Some("P"), vec![], vec![]);
         own.base_methods = vec![method("attack", false)];
         let mut parent = def(None, vec![], vec![]);

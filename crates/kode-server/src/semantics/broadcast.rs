@@ -1,84 +1,84 @@
-//! 广播调用语义登记(KSEM-RPC-08)。
+//! Broadcast call semantics registration (KSEM-RPC-08).
 //!
-//! 引擎的广播接收面是 `allClients` / `otherClients` 两个属性对象
-//! (cellapp/entity.cpp:76-77 SCRIPT_GET_DECLARE,**仅 cellapp 进程**;
-//! baseapp/entity.cpp:36-41 无此 getter,client_lib 亦无)——由
-//! `AllClients` 同一类型携带 `otherClients_` 标志实现两态
+//! The engine's broadcast receiver surfaces are the two property objects `allClients` / `otherClients`
+//! (cellapp/entity.cpp:76-77 SCRIPT_GET_DECLARE, **cellapp process only**;
+//! baseapp/entity.cpp:36-41 has no such getter, nor does client_lib) — implemented
+//! by the single `AllClients` type carrying the `otherClients_` flag for the two states
 //! (cellapp/entity.cpp:118-119:allClients=…,false / otherClients=…,true)。
 //!
-//! 接收者集合(clients_remote_entity_method.cpp::callmethod 逐行核):
-//! - `allClients.m()`:**先发自己的客户端**(:101-108,须 pWitness &&
-//!   clientEntityCall),再广播给每个观察者实体的客户端(:117-138 循环,
-//!   须对方 pWitness/未销毁/有 clientEntityCall/通道/`entityInView`);
-//! - `otherClients.m()`:跳过自己,**仅观察者们的客户端**(:97-99 零观察者
-//!   直接返回)——可为零收;
-//! - 两者都是**一调用达 N 客户端**(onRemoteMethodCall / 别名优化变体),
-//!   与 `self.client.m()`(单收,仅自己的客户端)是三类不同接收面,
-//!   绝不把广播画成单客户端。
+//! Receiver sets (verified line by line against clients_remote_entity_method.cpp::callmethod):
+//! - `allClients.m()`: **sends to its own client first** (:101-108, requires pWitness &&
+//!   clientEntityCall), then broadcasts to each observer entity's client (:117-138 loop,
+//!   requiring peer pWitness/not destroyed/has clientEntityCall/channel/`entityInView`);
+//! - `otherClients.m()`: skips itself, **observers' clients only** (:97-99 with zero observers
+//!   it returns directly) — may have zero receivers;
+//! - both are **one call reaching N clients** (onRemoteMethodCall / alias-optimized variant),
+//!   distinct from `self.client.m()` (single receiver, own client only): three different receiver classes,
+//!   never model a broadcast as a single client.
 //!
-//! 方法查找只查 **client 段**(`findClientMethodDescription`,
-//! all_clients.cpp:81/:167);组件广播 `allClients.<组件>.m()` 由
-//! `AllClientsComponent` 查**组件自身 def 模块**的 client 段并透传
-//! otherClients 标志(all_clients.cpp:60-95)。属性名未命中 client 段
-//! → 回落普通属性臂(与 RPC-04 同族,不在取属性时硬报错)。
-//! 非 cellapp 进程语境:实体无此属性 → AttributeError;组件路径转发到
-//! 宿主实体 `allClients` 同样 AttributeError(entity_component.cpp:1664-1670)。
+//! Method lookup only searches the **client section** (`findClientMethodDescription`,
+//! all_clients.cpp:81/:167); component broadcast `allClients.<component>.m()` is resolved by
+//! `AllClientsComponent` searching the **component's own def module** client section and passing through
+//! the otherClients flag (all_clients.cpp:60-95). A property name missing the client section
+//! falls back to the plain property arm (same family as RPC-04; no hard error at property access).
+//! Non-cellapp process context: the entity lacks this property -> AttributeError; forwarding a component path to
+//! the host entity's `allClients` is also AttributeError (entity_component.cpp:1664-1670).
 //!
-//! 调用点数量:client 段方法 `isCell()`=false,checkArgs offset=0
-//! (method.cpp:83)→ 广播调用实参恒按 def 声明位,无 caller 注入。
+//! Call-site argument count: client section methods have `isCell()`=false and checkArgs offset=0
+//! (method.cpp:83) -> broadcast call arguments always follow the def declaration positions, no caller injection.
 
 use super::refs::ScriptFace;
 use super::snapshot::{EntitySnapshot, MethodView};
 
-/// 广播属性名(实际引擎 API,不接受其它名字)。
+/// Broadcast property names (the actual engine API; no other names accepted).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BroadcastAttr {
-    /// `allClients`:自己的客户端 + 全部观察者客户端。
+    /// `allClients`: own client + all observer clients.
     AllClients,
-    /// `otherClients`:仅观察者客户端,不含自己,可零收。
+    /// `otherClients`: observer clients only, excluding itself; may have zero receivers.
     OtherClients,
 }
 
-/// 接收者集合(逐项核实引擎发送面后登记,不合并成「某客户端」)。
+/// Receiver sets (registered after verifying each engine send surface item by item; never merged into "some client").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecipientSet {
-    /// 单收:`self.client.m()` 族——仅实体自己的客户端
-    /// (本模块不产出此态,列出以对照;单收面归 RPC-04/RPC-05 引用解析)。
+    /// Single receiver: the `self.client.m()` family — only the entity's own client
+    /// (this module does not produce that state; listed for comparison; single-receiver surfaces belong to RPC-04/RPC-05 reference resolution).
     OwnClient,
-    /// 多收:自己的客户端(若有)+ 每个观察者的客户端(allClients)。
+    /// Multi receiver: own client (if any) + every observer's client (allClients).
     OwnPlusWitnesses,
-    /// 多收:仅观察者们的客户端,不含自己,可零收(otherClients)。
+    /// Multi receiver: observers' clients only, excluding itself; may have zero receivers (otherClients).
     WitnessesOnly,
 }
 
-/// 广播核查结论。
+/// Broadcast check verdict.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BroadcastCheck {
-    /// 广播成立:方法在对应 def 模块的 client 段命中;接收者按属性名分集合。
+    /// Broadcast holds: the method hits the client section of the corresponding def module; receivers split into sets by property name.
     Delivered {
         /// allClients → OwnPlusWitnesses;otherClients → WitnessesOnly。
         recipients: RecipientSet,
-        /// 组件广播时为 Some(组件名)——查找面是组件自身 def 模块。
+        /// Some(component name) for component broadcasts — the lookup surface is the component's own def module.
         component: Option<String>,
-        /// client 段命中的声明(通常一条;接口合并多候选全列不任取)。
+        /// The declaration hit in the client section (usually one; interface merges list every candidate, none picked arbitrarily).
         targets: Vec<MethodView>,
     },
-    /// 名字不在 client 段:引擎取属性时回落普通属性臂
-    /// (all_clients.cpp onScriptGetAttribute 尾),不构成广播调用;
-    /// 是否报错归消费面(与 RPC-04 本地派发同纪律)。
+    /// Name not in the client section: the engine falls back to the plain property arm at property access
+    /// (tail of all_clients.cpp onScriptGetAttribute); it is not a broadcast call;
+    /// whether to error is up to the consumer (same discipline as RPC-04 local dispatch).
     NotBroadcastTarget { component: Option<String> },
-    /// 非 cellapp 进程语境:baseapp/client 进程实体无 allClients/otherClients
-    /// 属性(运行时 AttributeError;组件路径转发宿主同错)。
+    /// Non-cellapp process context: baseapp/client process entities have no allClients/otherClients
+    /// property (runtime AttributeError; component path forwarding to the host errors the same way).
     UnavailableOnProcess { caller_face: ScriptFace },
-    /// 声明尚未就绪(实体快照缺/组件快照缺)——不判确定性缺失。
+    /// Declaration not ready yet (entity snapshot missing/component snapshot missing) — not judged a definitive absence.
     NotReady { reason: String },
 }
 
-/// 核查一次广播调用(`self.allClients[.<组件>].<方法>(...)` 形态)。
+/// Checks one broadcast call (the `self.allClients[.<component>].<method>(...)` shape).
 ///
-/// 判定次序:进程可用性(结构,先判)→ 声明就绪 → client 段查找 → 分诊。
-/// 查找面:无组件 = 宿主实体快照 client 段;有组件 = **组件自身快照**
-/// client 段(宿主快照同面命中不参与,防跨模块同名误绑)。
+/// Decision order: process availability (structural, decided first) -> declaration readiness -> client section lookup -> triage.
+/// Lookup surface: no component = the host entity snapshot's client section; with a component = the **component's own snapshot**
+/// client section (a same-name hit in the host snapshot does not participate, preventing cross-module same-name misbinding).
 pub fn check_broadcast(
     caller_face: ScriptFace,
     receiver: BroadcastAttr,
@@ -87,19 +87,19 @@ pub fn check_broadcast(
     owner_snapshot: Option<&EntitySnapshot>,
     component_snapshot: Option<&EntitySnapshot>,
 ) -> BroadcastCheck {
-    // 广播属性仅 cellapp 进程存在(cellapp/entity.cpp:76-77;
-    // baseapp/client 侧无 getter → AttributeError)。
+    // Broadcast properties exist only in the cellapp process (cellapp/entity.cpp:76-77;
+    // baseapp/client sides have no getter -> AttributeError).
     if caller_face != ScriptFace::Cell {
         return BroadcastCheck::UnavailableOnProcess { caller_face };
     }
 
-    // 接收者集合按属性名逐项登记,两态不同,绝不合并。
+    // Receiver sets are registered item by item by property name; the two states differ and are never merged.
     let recipients = match receiver {
         BroadcastAttr::AllClients => RecipientSet::OwnPlusWitnesses,
         BroadcastAttr::OtherClients => RecipientSet::WitnessesOnly,
     };
 
-    // 组件广播查组件自身 def 模块(all_clients.cpp:60-95);无组件查宿主。
+    // Component broadcast searches the component's own def module (all_clients.cpp:60-95); no component searches the host.
     let (snapshot, is_component) = match component {
         Some(name) => match component_snapshot {
             Some(snap) => (Some(snap), Some(name.to_string())),
@@ -117,8 +117,8 @@ pub fn check_broadcast(
         };
     };
 
-    // 只查 client 段(findClientMethodDescription,all_clients.cpp:81/:167);
-    // base/cell 段同名不参与。
+    // Only the client section is searched (findClientMethodDescription, all_clients.cpp:81/:167);
+    // same-name base/cell sections do not participate.
     let targets: Vec<MethodView> = snapshot
         .client_methods
         .iter()
@@ -161,7 +161,7 @@ mod tests {
         for m in methods {
             snap.client_methods.push(view(m, Facet::Client));
         }
-        // 干扰项:同名落在 base/cell 段,client 段查找必须无视之。
+        // Decoy: the same name lands in the base/cell sections; the client section lookup must ignore it.
         snap.base_methods.push(view("hit", Facet::Base));
         snap.cell_methods.push(view("hit", Facet::Cell));
         snap
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn other_clients_excludes_own_client() {
-        // otherClients 只达观察者客户端,不含自己;可零收。
+        // otherClients only reaches observer clients, excluding itself; may have zero receivers.
         let snap = snapshot_with_client(&["hit"]);
         let check = check_broadcast(
             ScriptFace::Cell,
@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn broadcast_is_never_drawn_as_single_client() {
-        // 验收红线:两广播接收面都与「单客户端」不同类。
+        // Acceptance red line: both broadcast receiver surfaces differ in class from "single client".
         let snap = snapshot_with_client(&["hit"]);
         for attr in [BroadcastAttr::AllClients, BroadcastAttr::OtherClients] {
             let check = check_broadcast(ScriptFace::Cell, attr, None, "hit", Some(&snap), None);
@@ -222,7 +222,7 @@ mod tests {
                 other => panic!("{attr:?} → {other:?}"),
             }
         }
-        // 且 allClients 与 otherClients 互不相同。
+        // and allClients differs from otherClients.
         let a = check_broadcast(
             ScriptFace::Cell,
             BroadcastAttr::AllClients,
@@ -244,8 +244,8 @@ mod tests {
 
     #[test]
     fn baseapp_and_client_faces_have_no_broadcast_attrs() {
-        // 非 cellapp 进程无此属性(运行时 AttributeError)——结构先判,
-        // 快照缺失也不掩盖此结论。
+        // Non-cellapp processes lack this property (runtime AttributeError) — structural check first,
+        // and missing snapshots do not mask this verdict.
         let check = check_broadcast(
             ScriptFace::Base,
             BroadcastAttr::AllClients,
@@ -278,8 +278,8 @@ mod tests {
 
     #[test]
     fn component_broadcast_resolves_in_component_module() {
-        // 组件广播查组件自身 def 模块 client 段,otherClients 标志透传。
-        let owner = snapshot_with_client(&["hit"]); // 宿主有同名,不参与组件查找
+        // Component broadcast searches the component's own def module client section; the otherClients flag passes through.
+        let owner = snapshot_with_client(&["hit"]); // the host has the same name and does not participate in the component lookup
         let mut comp = EntitySnapshot::default();
         comp.client_methods.push(view("compHit", Facet::Client));
         let check = check_broadcast(
@@ -301,7 +301,7 @@ mod tests {
 
     #[test]
     fn component_same_name_owner_hit_is_not_bound() {
-        // 组件广播时宿主 client 段同名方法不参与(防跨模块同名误绑)。
+        // For component broadcasts, same-name methods in the host client section do not participate (prevents cross-module same-name misbinding).
         let owner = snapshot_with_client(&["hit"]);
         let mut comp = EntitySnapshot::default();
         comp.client_methods.push(view("hit", Facet::Client));
@@ -314,7 +314,7 @@ mod tests {
             Some(&comp),
         );
         if let BroadcastCheck::Delivered { targets, .. } = check {
-            // 只取组件模块一份,宿主同名未混入。
+            // Only one copy from the component module is taken; the host's same-name one is not mixed in.
             assert_eq!(targets.len(), 1);
         } else {
             panic!("expected Delivered, got {check:?}");
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn method_only_in_base_or_cell_section_is_not_broadcast_target() {
-        // 广播只查 client 段;同名只在 base/cell 段 → 不构成广播目标。
+        // Broadcast only searches the client section; the same name exists only in the base/cell sections -> not a broadcast target.
         let mut snap = EntitySnapshot::default();
         snap.base_methods.push(view("hit", Facet::Base));
         snap.cell_methods.push(view("hit", Facet::Cell));
@@ -387,8 +387,8 @@ mod tests {
 
     #[test]
     fn client_method_need_not_be_exposed_for_broadcast() {
-        // 服务端 → 客户端方向的广播无 Exposed 闸(RPC-05 的闸是 client
-        // 进程调服务端的反向面);非 exposed client 段方法照常广播。
+        // Broadcasts in the server -> client direction have no Exposed gate (the RPC-05 gate is the reverse
+        // surface of the client process calling the server); non-exposed client section methods broadcast as usual.
         let mut snap = EntitySnapshot::default();
         let mut m = view("hit", Facet::Client);
         m.exposed = false;
@@ -406,8 +406,8 @@ mod tests {
 
     #[test]
     fn component_broadcast_on_base_face_is_unavailable() {
-        // 组件路径转发宿主 allClients(entity_component.cpp:1664-1670),
-        // baseapp 宿主无此属性 → AttributeError,与直连路径同因。
+        // The component path forwards to the host allClients (entity_component.cpp:1664-1670),
+        // the baseapp host lacks this property -> AttributeError, same cause as the direct path.
         let mut comp = EntitySnapshot::default();
         comp.client_methods.push(view("hit", Facet::Client));
         let check = check_broadcast(

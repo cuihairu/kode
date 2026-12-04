@@ -516,8 +516,8 @@ export function* collectPersistentPropertiesForDefinition(
     return [];
   }
 
-  // IDE-REV-039:def 解析移出宿主(异步驱动经 worker,同步驱动直通)——解析段
-  // 是组件/接口递归内的非让路 CPU 块,交驱动解析后从槽读回文档。
+  // IDE-REV-039: def parsing moved out of the host (async driver via worker, sync driver passes through) — the parsing section
+  // is a non-yielding CPU block inside the component/interface recursion; hand it to the driver to parse, then read the document back from the slot.
   const documentSlot: ParseDefPhase['parseDef']['result'] = { value: null };
   yield { parseDef: { text: content, label: 'definition', result: documentSlot } };
   const document = documentSlot.value;
@@ -538,13 +538,13 @@ export function* collectPersistentPropertiesForDefinition(
     progress
   ));
 
-  // 接口只装载自身 Properties 与方法段(loadAllDefDescriptions),不跟随
-  // 自己的 Interfaces/Components/Parent;其余类目按引擎继续下钻。
+  // Interfaces load only their own Properties and method sections (loadAllDefDescriptions), not following
+  // their own Interfaces/Components/Parent; other categories keep drilling down per the engine.
   if (category !== 'interface') {
     yield* mergeInterfaces(properties, root, filePath, category, context, progress);
 
-    // 此处类目只可能是 entity/component(接口在上方提前 return),而引擎
-    // Components 段对这两类都装载(loadAllDefDescriptions)
+    // The category here can only be entity/component (interfaces return early above), and the engine
+    // loads the Components section for both (loadAllDefDescriptions)
     yield* mergeComponents(properties, root, document, filePath, category, context, progress);
 
     const parentNode = getDirectChildElement(root, 'Parent');
@@ -561,7 +561,7 @@ export function* collectPersistentPropertiesForDefinition(
         );
       }
     }
-    // 深父链/组件链让路:跨定义递归(每层属性段可能为空)也在预算内让路
+    // Yield for deep parent/component chains: cross-definition recursion (each level's property section may be empty) also yields within budget
     yield* maybeYieldForBudget(progress);
   }
 
@@ -586,8 +586,8 @@ function* mergeInterfaces(
       continue;
     }
 
-    // 引擎:enterNode(包装层,"Interface") 命中包装层自身,取其 FirstChild 的
-    // getKey——文本优先,否则首个子元素标签名,即接口名。
+    // Engine: enterNode (wrapper layer, "Interface") hits the wrapper itself and takes its FirstChild's
+    // getKey — text first, else the first child element's tag name, i.e. the interface name.
     const interfaceName = getTypeRefName(interfaceWrapper);
     if (!interfaceName) {
       continue;
@@ -633,8 +633,8 @@ function* mergeComponents(
     }
 
     const scopes = getComponentModuleScopes(componentTypeName, context);
-    // 组件槽 <Persistent> 与 Properties 段相反:引擎 loadComponents 默认持久,
-    // 仅小写 "false" 关闭。
+    // The component slot <Persistent> is the opposite of the Properties section: engine loadComponents defaults to persistent,
+    // only lowercase "false" turns it off.
     const isPersistent = !isFalsePersistent(componentNode);
     const componentSource: DefSourceRef = {
       filePath,
@@ -693,7 +693,7 @@ function* parsePropertySection(
     if (descriptor?.persistent) {
       properties.push(descriptor);
     }
-    // IDE-AUD-013(F13):6000 属性片长的 831ms 全在此循环——按预算在属性间让路
+    // IDE-AUD-013 (F13): the full 831ms of a 6000-property slice sits in this loop — yield between properties on budget
     yield* maybeYieldForBudget(progress);
   }
   return properties;
@@ -717,10 +717,10 @@ function* parsePropertyNode(
   const flags = getScalarChildValue(propertyNode, 'Flags');
   const scopes = getPropertyScopes(flags);
 
-  // 不可达(批69 定性):parsePropertyNode 的唯一调用点是 parsePropertySection
-  // (L透传),而 parsePropertySection 的唯一调用点未传 parentPath,落默认实参 ''
-  // ⇒ 此处左操作数恒空串,模板串臂无触发路径(嵌套路径由 parseFixedDictChildren
-  // 的 childPath 独立构造,不经此三目)。
+  // Unreachable (batch 69 ruling): parsePropertyNode's only caller is parsePropertySection
+  // (L passthrough), and parsePropertySection's only call site passes no parentPath, so the default argument '' applies,
+  // so the left operand here is always the empty string and the template-string arm has no trigger path (nested paths are built by parseFixedDictChildren's
+  // childPath independently, not through this ternary).
   /* istanbul ignore start */
   const propertyPath = parentPath ? `${parentPath}.${propertyNode.name}` : propertyNode.name;
   /* istanbul ignore stop */
@@ -728,13 +728,13 @@ function* parsePropertyNode(
     name: propertyNode.name,
     typeName: rawTypeName,
     declaredType: rawTypeName,
-    // Properties 段的引擎装载语义:默认不持久,文本(忽略大小写)恰为 "true"
-    // 才持久(loadDefPropertys)。
+    // Engine load semantics of the Properties section: non-persistent by default; persistent only when the text (case-insensitive) is exactly "true"
+    // (loadDefPropertys).
     persistent: isTruePersistent(propertyNode),
     databaseLength: parseOptionalNumber(getScalarChildValue(propertyNode, 'DatabaseLength')),
     defaultValue: getScalarChildValue(propertyNode, 'Default'),
-    // Identifier 严格判定:引擎只认文本 "true"(忽略大小写),自闭合/空/其它
-    // 值一律不算。
+    // Strict Identifier test: the engine accepts only the text "true" (case-insensitive); self-closing/empty/other
+    // values never count.
     identifier: getScalarChildValue(propertyNode, 'Identifier')?.trim().toLowerCase() === 'true',
     indexType: normalizeOptionalString(getScalarChildValue(propertyNode, 'Index'))?.toUpperCase(),
     flags,
@@ -810,8 +810,8 @@ function* parseArrayElementDescriptor(
 
   const resolved = resolveAliasType(rawElementTypeName, context);
   const elementDescriptor: PersistentPropertyDescriptor = {
-    // 引擎:元素项名非 FIXED_DICT 时为 "value",FIXED_DICT 元素项名为空串
-    // (空名使列名不带 value_ 前缀,且子表命名链跳过该层)。
+    // Engine: the element item name is "value" when not FIXED_DICT; for a FIXED_DICT element it is the empty string
+    // (the empty name keeps the value_ prefix off the column name and skips that level in the child-table naming chain).
     name: resolveEffectiveTypeName(rawElementTypeName, context) === FIXED_DICT_TYPE_NAME ? '' : 'value',
     typeName: rawElementTypeName,
     declaredType: rawElementTypeName,
@@ -829,12 +829,12 @@ function* parseArrayElementDescriptor(
     }
   };
 
-  // 元素类型分支按 raw 或解析后种类判定(镜像 parsePropertyNode):别名
-  // FIXED_DICT/ARRAY 的结构分支与列层的 typeName 归一必须与顶层属性同规则,
-  // 否则别名数组元素不建子表、别名 FD 元素不取 Properties。
+  // The element-type branch is decided by raw or resolved kind (mirrors parsePropertyNode): the structural branch for aliased
+  // FIXED_DICT/ARRAY and the column-level typeName normalization must follow the same rules as top-level properties,
+  // otherwise aliased array elements build no child table and aliased FD elements take no Properties.
   if (rawElementTypeName === 'ARRAY' || resolved.kind === 'array') {
     elementDescriptor.typeName = 'ARRAY';
-    // 别名数组的元素类型定义在别名条目下(inline 嵌套数组极少见,保持一层)
+    // An aliased array's element type is defined under the alias entry (inline nested arrays are rare; keep one level)
     const nestedContainer = resolved.kind === 'array' ? resolved.node : ofNode;
     const nestedDocument = resolved.kind === 'array' ? resolved.document : document;
     const nestedFilePath = resolved.kind === 'array' ? resolved.filePath : filePath;
@@ -851,9 +851,9 @@ function* parseArrayElementDescriptor(
     );
   } else if (rawElementTypeName === FIXED_DICT_TYPE_NAME || resolved.kind === 'fixedDict') {
     elementDescriptor.typeName = FIXED_DICT_TYPE_NAME;
-    // 元素 FIXED_DICT 是别名时,Properties 挂在 types.xml 条目下(DataTypes::
-    // loadTypes 先按条目建出 FixedDictType 实例,数组元素复用同一实例);
-    // inline 数组则挂在 <of> 元素下。
+    // When the element FIXED_DICT is an alias, Properties hangs under the types.xml entry (DataTypes::
+    // loadTypes builds the FixedDictType instance from the entry first, and array elements reuse that instance);
+    // inline arrays hang it under the <of> element instead.
     const fdContainer = resolved.kind === 'fixedDict' ? resolved.node : ofNode;
     const fdDocument = resolved.kind === 'fixedDict' ? resolved.document : document;
     const fdFilePath = resolved.kind === 'fixedDict' ? resolved.filePath : filePath;
@@ -899,9 +899,9 @@ function* parseFixedDictChildren(
     }
 
     const effectiveTypeName = resolveEffectiveTypeName(rawTypeName, context);
-    // FIXED_DICT 子键默认持久,仅 "false" 关闭(datatype.cpp FixedDictType::
-    // initialize);键类型为 ENTITYCALL(含直接元素为 ENTITYCALL 的数组)时引擎
-    // 强制持久=false,键项整体不落。
+    // FIXED_DICT child keys are persistent by default, only "false" turns them off (datatype.cpp FixedDictType::
+    // initialize); when the key type is ENTITYCALL (including arrays whose direct element is ENTITYCALL) the engine
+    // forces persistent=false and the key item is dropped entirely.
     const isEntityCallKey = effectiveTypeName === 'ENTITYCALL'
       || (
         effectiveTypeName === 'ARRAY'
@@ -933,7 +933,7 @@ function* parseFixedDictChildren(
     const resolved = resolveAliasType(rawTypeName, context);
     if (effectiveTypeName === 'ARRAY') {
       childDescriptor.typeName = 'ARRAY';
-      // inline 数组的 <of> 挂在 Type 元素下;别名数组则挂在 types.xml 条目下
+      // An inline array's <of> hangs under the Type element; an aliased array hangs under the types.xml entry
       const containerNodeOfChild = resolved.kind === 'array'
         ? resolved.node
         : getDirectChildElement(childNode, 'Type');
@@ -977,8 +977,8 @@ function* parseFixedDictChildren(
   return children;
 }
 
-// inline/别名 ARRAY 的直接元素有效类型名(FixedDictType 强制规则只看直接元素;
-// 数组套数组的元素是数组,不算 ENTITYCALL 键)。
+// Effective type name of the direct element of an inline/aliased ARRAY (the FixedDictType forcing rule only looks at the direct element;
+// an array-of-arrays element is an array, not an ENTITYCALL key).
 function arrayDirectElementTypeName(
   propertyNode: DefElementNode,
   rawTypeName: string,
@@ -1020,21 +1020,21 @@ function* getPersistentComponentProperties(
   return clonePersistentProperties(properties);
 }
 
-// 组件模块 has*(loadComponents 计算槽旗标的依据):自身+接口+父类 def 内容
-// (属性旗标域 + 非空方法段)∨ 脚本存在性(autoMatchCompOwn 只置真不清零)。
-// client 域仅在同时具备 base 或 cell 时才落位(引擎按 hasBase/hasCell 分支拼位)。
+// Component module has* (basis for loadComponents' slot flags): own + interface + parent-class def content
+// (property flag domains + non-empty method sections) OR script existence (autoMatchCompOwn only sets true, never clears).
+// The client domain is placed only when base or cell is also present (the engine assembles slots via hasBase/hasCell branches).
 function getComponentModuleScopes(componentTypeName: string, context: BuildContext): RuntimeScope[] {
   const cached = context.componentScopesCache.get(componentTypeName);
   if (cached) {
     return [...cached];
   }
 
-  // 预填防环:组件父链互指时按无域处理
+  // Prefill cycle guard: when component parent chains point at each other, treat as having no domains
   context.componentScopesCache.set(componentTypeName, []);
 
   const has = { base: false, cell: false, client: false };
-  // 独立 visited:has* 扫描先于属性收集执行,不得占用共享的
-  // visitedDefinitions(否则同一 def 的属性收集会被短路成空)。
+  // Separate visited: the has* scan runs before property collection and must not consume the shared
+  // visitedDefinitions (otherwise property collection for the same def would be short-circuited to empty).
   const visitedScopes = new Set<string>();
   const componentPath = context.ports.findDefinitionFileByCategory(componentTypeName, 'component', context.workspaceRoot);
   if (componentPath) {
@@ -1113,7 +1113,7 @@ function collectDefinitionHasFlags(
     return;
   }
 
-  // 接口内容并入模块 has*(loadInterfaces → loadAllDefDescriptions 落同一模块)
+  // Interface content merges into the module has* (loadInterfaces → loadAllDefDescriptions lands in the same module)
   const interfacesNode = getDirectChildElement(root, 'Interfaces');
   if (interfacesNode) {
     for (const interfaceWrapper of getDirectChildElements(interfacesNode)) {
@@ -1136,9 +1136,9 @@ function collectDefinitionHasFlags(
   const parentNode = getDirectChildElement(root, 'Parent');
   const parentName = getTypeRefName(parentNode);
   if (parentName) {
-    // 不可达(批98 定性):has* 扫描只由 getComponentModuleScopes 以 'component'
-    // 进入、接口类目在上方提前 return ⇒ 父臂类目恒为 'component','entity' 臂
-    // 与 findEntityDefinitionFile 兜底(可达孪生在属性收集的父臂)无触发路径。
+    // Unreachable (batch 98 ruling): the has* scan is entered only by getComponentModuleScopes with 'component',
+    // and the interface category returns early above ⇒ the parent-arm category is always 'component'; the 'entity' arm
+    // and the findEntityDefinitionFile fallback (their reachable twins live in the property-collection parent arm) have no trigger path.
     /* istanbul ignore start */
     const parentCategory = category === 'component' ? 'component' : 'entity';
     const parentPath = context.ports.findDefinitionFileByCategory(parentName, parentCategory, context.workspaceRoot)
@@ -1150,9 +1150,9 @@ function collectDefinitionHasFlags(
   }
 }
 
-// 实体 has*(dbmgr 装载面):entities.xml 属性声明优先(autoMatchCompOwn 的
-// assertion),否则 scripts/cell/<Name>.py(.pyc)存在性;def 内容旗标在
-// autoMatchCompOwn 处被覆盖,不参与判定。
+// Entity has* (dbmgr load face): entities.xml property declarations take priority (autoMatchCompOwn's
+// assertion), else scripts/cell/<Name>.py(.pyc) existence; def content flags are
+// overridden at autoMatchCompOwn and take no part in the decision.
 export function resolveEntityHasCell(
   entityName: string,
   workspaceRoot: string,
@@ -1172,8 +1172,8 @@ function scriptExists(
   app: 'base' | 'cell',
   moduleName: string
 ): boolean {
-  // 不可达(批64 定性):entityScriptsRoot 派生自恒非空的 entityDefsRoot,
-  // 快照入口已守卫非空,此 null 臂无触发路径。
+  // Unreachable (batch 64 ruling): entityScriptsRoot derives from the always-non-empty entityDefsRoot,
+  // the snapshot entry already guards non-empty, so this null arm has no trigger path.
   /* istanbul ignore start */
   if (!scriptsRoot) {
     return false;
@@ -1190,8 +1190,8 @@ function componentScriptExists(
   app: 'base' | 'cell',
   componentTypeName: string
 ): boolean {
-  // autoMatchCompOwn 的组件分支:scripts/{base,cell}/components/<Name>.py
-  // (组件模块不做 entities.xml 声明判定)
+  // autoMatchCompOwn's component branch: scripts/{base,cell}/components/<Name>.py
+  // (component modules do no entities.xml declaration test)
   return scriptExists(
     context.entityScriptsRoot,
     app,
@@ -1217,8 +1217,8 @@ export function buildMysqlTableSchemas(
   };
   tables.push(rootTable);
 
-  // 引擎建表:所有表固定 id(自增主键)+ sm_autoLoad(带索引),子表再加
-  // parentID(带索引);实体 hasCell 时追加 position/direction 六列
+  // Engine table creation: every table has a fixed id (auto-increment primary key) + sm_autoLoad (indexed); child tables add
+  // parentID (indexed); entities with hasCell additionally get the six position/direction columns
   // (EntityTableMysql::initialize/syncToDB)。
   rootTable.fields.push(
     createSyntheticField('id', 'bigint unsigned', 'id', entitySource, 'PRIMARY'),
@@ -1258,9 +1258,9 @@ function appendPropertyToTable(
   }
 
   if (property.typeName === 'ARRAY') {
-    // 子表名 = 当前表名 + 祖先项名链(非空段)+ 自身名;元素项落在子表顶层,
-    // 链与 FD 前缀均重置(EntityTableItemMysql_ARRAY::initialize /
-    // init_db_item_name 忽略 exstrFlag)。
+    // Child table name = current table name + ancestor item-name chain (non-empty segments) + its own name; element items land at the child table's top level,
+    // where both the chain and the FD prefix reset (EntityTableItemMysql_ARRAY::initialize /
+    // init_db_item_name ignore exstrFlag).
     const tableName = buildArrayTableName(currentTableName, nameChain, property.name);
     const childTable = createArrayTable(tableName, currentTableName, property);
     tables.push(childTable);
@@ -1280,13 +1280,13 @@ function appendPropertyToTable(
   }
 
   if (property.typeName === 'ENTITY_COMPONENT') {
-    // 引擎规则(组件表构建循环):实体无 cell 内容且组件槽旗标无 base 域时,
-    // 组件连表一起跳过。
+    // Engine rule (component table build loop): when the entity has no cell content and the component slot flags have no base domain,
+    // the component is skipped along with its table.
     if (!entityHasCell && !property.scopes.includes('base')) {
       return;
     }
 
-    // 组件子表名 = 容器表名 + 组件名(不串 FD 链;FD 内组件项的父表即容器表)
+    // Component child table name = container table name + component name (no FD chain; the parent table of a component item inside an FD is the container table)
     const childTableName = `${currentTableName}_${property.name}`;
     const childTable = createComponentTable(childTableName, currentTableName, property);
     tables.push(childTable);
@@ -1306,18 +1306,18 @@ function appendPropertyToTable(
   }
 
   if (property.typeName === 'ENTITYCALL') {
-    // ENTITYCALL 不落列(EntityTableItemMysql_ENTITYCALL 的 syncToDB 为空);
-    // 顶层数组的子表照建,但元素列由本分支吞掉。
+    // ENTITYCALL does not produce a column (EntityTableItemMysql_ENTITYCALL's syncToDB is empty);
+    // top-level arrays still build their child table, but the element column is swallowed by this branch.
     return;
   }
 
   if (property.typeName === FIXED_DICT_TYPE_NAME) {
-    // FD 键链:只有 FD 键名累积进前缀;FD 作数组元素时项名为空串,前缀不加段
+    // FD key chain: only FD key names accumulate into the prefix; when an FD serves as an array element its item name is the empty string, so no segment is added to the prefix
     const nextPrefix = property.name
       ? `${fixedDictPrefix}${property.name}_`
       : fixedDictPrefix;
-    // 不可达(批69 定性):FIXED_DICT 描述符的 children 由全部构造点恒赋为数组
-    // (至少为 []),clone 路径亦保持数组 ⇒ 兜底右臂无触发路径。
+    // Unreachable (batch 69 ruling): a FIXED_DICT descriptor's children are always assigned an array by every constructor
+    // (at least []), and the clone path keeps an array too ⇒ the fallback right arm has no trigger path.
     /* istanbul ignore start */
     for (const childProperty of property.children || []) {
     /* istanbul ignore stop */
@@ -1347,7 +1347,7 @@ function appendPropertyToTable(
       sourcePath: property.source.path,
       source: property.source,
       databaseLength: resolveEffectiveDatabaseLength(property),
-      // IDE-DB-001:有效长度已折算默认 255,声明与否单独留痕(容量提示用)
+      // IDE-DB-001: effective length already folds in the default 255; whether it was declared is tracked separately (for capacity hints)
       databaseLengthSpecified:
         property.databaseLength !== undefined && property.databaseLength > 0,
       defaultValue: property.defaultValue,
@@ -1358,7 +1358,7 @@ function appendPropertyToTable(
   }
 }
 
-// 子表命名链:祖先项名的非空段(空段 = FD 作数组元素的那层)逐级拼 '_'
+// Child-table naming chain: non-empty segments of ancestor item names (an empty segment = the level where an FD serves as an array element) joined level by level with '_'
 function buildArrayTableName(
   currentTableName: string,
   nameChain: string[],
@@ -1371,7 +1371,7 @@ function buildArrayTableName(
     }
   }
 
-  // 不可达(批69 定性):数组自身名出自标签名或 'value',恒非空 ⇒ 右臂无触发路径。
+  // Unreachable (batch 69 ruling): an array's own name comes from the tag name or 'value' and is never empty ⇒ the right arm has no trigger path.
   /* istanbul ignore start */
   return `${tableName}_${arrayName || 'values'}`;
   /* istanbul ignore stop */
@@ -1418,7 +1418,7 @@ function createComponentTable(
 }
 
 export function expandColumnNames(property: PersistentPropertyDescriptor, fixedDictPrefix = ''): string[] {
-  // 引擎向量命名:index 在前,FD 前缀夹在 index 与项名之间
+  // Engine vector naming: index first, the FD prefix sandwiched between index and item name
   // (init_db_item_name: TABLE_ITEM_PERFIX"_%d_%s%s")。
   switch (property.typeName) {
     case 'VECTOR2':
@@ -1454,7 +1454,7 @@ export function resolveDbTypeLabel(typeName: string): string {
   return SIMPLE_DB_TYPE_LABELS[typeName] || typeName.toLowerCase();
 }
 
-// STRING/UNICODE 未声明 DatabaseLength(或声明 ≤0)时按引擎默认 255 落列
+// STRING/UNICODE with no DatabaseLength declared (or declared ≤0) falls back to the engine default 255 for the column
 function resolveEffectiveDatabaseLength(property: PersistentPropertyDescriptor): number | undefined {
   if (property.typeName === 'STRING' || property.typeName === 'UNICODE') {
     return property.databaseLength && property.databaseLength > 0 ? property.databaseLength : 255;
@@ -1507,19 +1507,19 @@ function clonePersistentProperty(property: PersistentPropertyDescriptor): Persis
   };
 }
 
-// Properties 段:引擎默认非持久,仅文本(忽略大小写)"true" 持久
+// Properties section: engine default is non-persistent; only text (case-insensitive) "true" persists
 function isTruePersistent(node: DefElementNode): boolean {
   return getScalarChildValue(node, 'Persistent')?.trim().toLowerCase() === 'true';
 }
 
-// 组件槽与 FIXED_DICT 键:引擎默认持久,仅 "false" 关闭
-// (loadComponents 忽略大小写;FixedDictType 精确比对,这里统一取宽松臂)
+// Component slots and FIXED_DICT keys: engine default is persistent, only "false" turns them off
+// (loadComponents is case-insensitive; FixedDictType compares exactly — the lenient arm is taken here for both)
 function isFalsePersistent(node: DefElementNode): boolean {
   return getScalarChildValue(node, 'Persistent')?.trim().toLowerCase() === 'false';
 }
 
-// 引擎 getKey(FirstChild) 语义:首个文本子节点内容优先,否则首个子元素标签名
-// (组件 <Type> 与 <Parent> 均按此解)。
+// Engine getKey(FirstChild) semantics: the first text child node's content takes priority, else the first child element's tag name
+// (both component <Type> and <Parent> resolve this way).
 function getTypeRefName(node: DefElementNode | null | undefined): string | undefined {
   if (!node) {
     return undefined;
@@ -1567,9 +1567,9 @@ function normalizeFlag(flags: string | undefined): string | undefined {
 }
 
 export function normalizePath(filePath: string): string {
-  // 2026-10-28 审核整改(SCH-002):不再一律 toLowerCase——POSIX 上仅大小写
-  // 不同的路径是不同文件/不同根,一律折叠会让两根共用同一缓存键串缓存。
-  // 走项目标准身份归一:POSIX 保留大小写;Windows 盘符/UNC 仍折叠。
+  // 2026-10-28 audit remediation (SCH-002): no more blanket toLowerCase — on POSIX, paths differing
+  // only in case are different files/roots; folding both would make two roots share one cache-key string.
+  // Use the project's standard identity normalization: POSIX keeps case; Windows drive letters/UNC still fold.
   return normalizeFileIdentity(filePath);
 }
 

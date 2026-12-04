@@ -35,21 +35,21 @@ import * as vscode from 'vscode';
 import { processStubRoot } from './backend/pythonProcess';
 
 export const ENTITY_TYPE_STUB_FILE_NAME = 'entity_types.pyi';
-/** 方法面开关默认值(kbengine.python.entityStubMethods,默认开) */
+/** Default for the method-face switch (kbengine.python.entityStubMethods, on by default) */
 export const ENTITY_STUB_METHODS_ENABLED_DEFAULT = true;
 
 export interface EntityTypePropertyEntry {
   name: string;
   annotation: string;
-  /** 属性 .def 声明行(1 起);统一源码映射禁止反推生成行号 */
+  /** Property .def declaration line (1-based); the unified source map forbids back-deriving generated line numbers */
   sourceLine: number;
-  /** 引用 types.xml 自定义类型时的类型节点行(1 起) */
+  /** Type node line when referencing a types.xml custom type (1-based) */
   customTypeLine?: number;
   /**
-   * GEN-DEF-1(用户令 2026-11-02):容器属性(FIXED_DICT/ARRAY)在生成实体类
-   * __init__ 里的 is None 守卫复位值——FixedArray → '[]'、FixedDict → '{}'
-   * (与新建实体向导 entityWizard.containerGuardProperties 同口径);简单类型
-   * 与落 Any 的 poisoned 名恒 undefined(不守卫、不生成空 __init__)。
+   * GEN-DEF-1 (user order 2026-11-02): the is None guard reset value for container properties
+   * (FIXED_DICT/ARRAY) in the generated entity class __init__ — FixedArray → '[]', FixedDict → '{}'
+   * (same policy as the new-entity wizard's entityWizard.containerGuardProperties); simple types
+   * and poisoned names landing on Any are always undefined (no guard, no empty __init__).
    */
   guardNoneEmpty?: '[]' | '{}';
 }
@@ -80,22 +80,22 @@ export interface EntityTypeStubExportOptions {
   listCustomTypes?: (workspaceRoot: string) => CustomTypeInfo[];
   silent?: boolean;
   /**
-   * IDE-STUB-002:generated 档 pyright 校验面。缺省装配层 runner =
-   * child_process.execFile;测试注入 runner 全程不碰真进程。note 缺省落
-   * 「KBEngine Stub Pyright」输出通道。
+   * IDE-STUB-002: the pyright validation face for the generated tier. The default assembly-layer runner =
+   * child_process.execFile; a test-injected runner never touches real processes. note defaults to
+   * the "KBEngine Stub Pyright" output channel.
    */
   pyright?: PyrightStubGateOptions;
 }
 
 export interface PyrightStubGateOptions {
   runner?: PyrightCommandRunner;
-  /** CLI 探测候选序覆盖(缺省 pyright → npx --no-install pyright) */
+  /** Override for the CLI probe candidate order (default pyright → npx --no-install pyright) */
   candidates?: readonly string[][];
-  /** 逐行输出落点(输出面板);缺省落专用输出通道 */
+  /** Line-by-line output sink (output panel); defaults to the dedicated output channel */
   note?: (line: string) => void;
 }
 
-/** 输出面板缺省落点:专用通道,建一次复用 */
+/** Default output-panel sink: a dedicated channel, created once and reused */
 let stubPyrightChannel: vscode.OutputChannel | null = null;
 function defaultPyrightNote(line: string): void {
   stubPyrightChannel ??= vscode.window.createOutputChannel('KBEngine Stub Pyright');
@@ -103,9 +103,9 @@ function defaultPyrightNote(line: string): void {
 }
 
 /**
- * IDE-STUB-002:generated 档的 pyright 校验(写入发生后才跑;探测不可用
- * 降级纯生成,只提示不报错)。档位闸在调用侧:real-source 档的复制产物
- * 不经此校验。
+ * IDE-STUB-002: pyright validation for the generated tier (runs only after a write; when the probe is
+ * unavailable it degrades to pure generation, warning without erroring). The tier gate sits on the caller:
+ * copied artifacts of the real-source tier do not pass through this validation.
  */
 async function runPyrightStubGate(
   targets: readonly string[],
@@ -144,16 +144,16 @@ export async function exportEntityTypeStubs(
   }
   const listMappings = options.listMappings ?? (() => mappingManager.getAllMappings());
   const listCustomTypes = options.listCustomTypes ?? getCustomTypeInfos;
-  // 实体方法面独立开关(用户令 2026-10-21):kbengine.python.entityStubMethods
-  // =false 时实体存根只含属性面,方法面整体让位(总闸 stubExport 依旧先行)。
+  // Independent switch for the entity method face (user order 2026-10-21): kbengine.python.entityStubMethods
+  // =false means entity stubs carry only the property face and the method face stands down entirely (the master switch stubExport still runs first).
   const includeMethods = vscode.workspace
     .getConfiguration('kbengine')
     .get<boolean>('python.entityStubMethods', ENTITY_STUB_METHODS_ENABLED_DEFAULT);
   const written: string[] = [];
-  // IDE-STUB-002:pyright 校验(默认装配即触发;收据循环后统一收集落盘
-  // stub——不依赖本次是否发生写入:实体桩内容一致零写、或只有桩包分件/
-  // kbe_types 分件在盘时同样校验。批 ③ 起桩面全部来自内置静态模板,不再有
-  // real-source 档(复制真实代码车道退役),校验闸恒开)
+  // IDE-STUB-002: pyright validation (fires under the default assembly; collected uniformly after the receipt loop for on-disk
+  // stubs — it does not depend on whether this run wrote anything: entity stubs identical on disk mean zero writes, and stub-package split files/
+  // kbe_types split files on disk are validated the same way. From batch 3 on the stub face comes entirely from built-in static templates; there is no
+  // real-source tier any more (the copy-real-code lane is retired), so the validation gate is always on)
   const pyrightGateActive = true;
   for (const folder of folders) {
     const managedDirName = resolveManagedDirName(readManagedDirSetting()).name;
@@ -173,14 +173,14 @@ export async function exportEntityTypeStubs(
         { includeMethods, workspaceRoot: folder.uri.fsPath, role: output.role });
       if (!plan.content) { continue; }
       const target = `${output.dir}/${ENTITY_TYPE_STUB_FILE_NAME}`;
-      // RUST-166:用户指定目录是用户资产——目标文件已在就不碰（与 kbe_types
-      // 分件闸同口径,也兑现配置文档「目录里已有任何 .pyi 一律当用户资产不
-      // 碰」的承诺）;默认托管目录归 kode 自管,走内容比对零写。
+      // RUST-166: a user-specified directory is user assets — if the target file already exists, leave it alone (same policy as the kbe_types
+      // split-file gate, and it honors the config doc's promise that "any .pyi already in the directory counts as user assets and is
+      // left untouched"); the default managed directory is kode's own, using content comparison for zero writes.
       if (resolved.userOwned && deps.exists(target)) { continue; }
-      // 陈旧探测单独成段:读现有存根抛错(权限/IO)= 按陈旧处理,捕获后照常
-      // 重写(契约钉在 cov-entity-schema「读现有存根抛错按陈旧处理」);写盘
-      // 失败才是「导出失败」警告面。两段不可合并——合并后读失败会连写盘
-      // 一起跳过(5200bfc0 回归,2026-11-12 修复)。
+      // Stale detection is its own segment: an error reading the existing stub (permissions/IO) = treat as stale; catch it and rewrite as usual,
+      // (the contract is pinned in cov-entity-schema "read errors on existing stubs are treated as stale"); only a
+      // disk-write failure is the "export failed" warning face. The two segments cannot be merged — merged, a read failure would skip the
+      // write too (regression at 5200bfc0, fixed 2026-11-12).
       let unchanged = false;
       try {
         unchanged = deps.exists(target) && deps.readFile(target) === plan.content;
@@ -199,10 +199,10 @@ export async function exportEntityTypeStubs(
       }
     }
   }
-  // IDE-STUB-002:generated 档落盘 stub 的 pyright 校验(默认装配即触发;
-  // 循环后统一收集——存在才收:entity_types.pyi + KBEngine.pyi + kbe_types
-  // 分件镜像按 groupCustomTypesByModule 同源键逐一枚举,不漏 cellapp 等
-  // 非 entity_defs 分件;探测不可用降级纯生成,输出面板提示)
+  // IDE-STUB-002: pyright validation of stubs written to disk in the generated tier (fires under the default assembly;
+  // collected uniformly after the loop — only when present: entity_types.pyi + KBEngine.pyi + kbe_types
+  // split-file mirrors enumerated one by one via the same groupCustomTypesByModule keys, not missing cellapp and other
+  // non-entity_defs split files; when the probe is unavailable it degrades to pure generation with an output-panel note)
   if (pyrightGateActive) {
     const pyrightTargets: string[] = [];
     for (const folder of folders) {
@@ -215,8 +215,8 @@ export async function exportEntityTypeStubs(
       const candidates = [
         `${stubDir}/${ENTITY_TYPE_STUB_FILE_NAME}`,
         `${stubDir}/KBEngine.pyi`,
-        // 根级 kbe_types.pyi 无条件进候选:旧布局遗留/类型清单变动后,在盘的
-        // 根级分件不该因当前清单无空键而漏校验
+        // The root-level kbe_types.pyi enters the candidates unconditionally: after legacy layouts or type-list changes, the on-disk
+        // root-level split file must not miss validation just because the current list has no empty key
         `${stubDir}/${PYTHON_TYPE_STUB_FILE_NAME}`
       ];
       for (const moduleKey of groupCustomTypesByModule(
@@ -245,7 +245,7 @@ export async function exportEntityTypeStubs(
             pyrightTargets.push(candidate);
           }
         } catch {
-          // 存在性判定失败就不收该候选,不影响其余
+          // If the existence check fails, that candidate is skipped without affecting the rest
         }
       }
     }
@@ -258,9 +258,9 @@ export async function exportEntityTypeStubs(
 
 interface EntityStubContext {
   customTypes: ReadonlyMap<string, CustomTypeInfo>;
-  /** kbe_types.pyi 真实发射的自定义类型名(类 + 别名)→ 其分件镜像模块路径 */
+  /** Custom type names actually emitted by kbe_types.pyi (classes + aliases) → their split-file mirror module paths */
   customTypeModules: ReadonlyMap<string, string>;
-  /** 守卫判定别名链解析用(pythonTypeStubs 解析链吃数组形态) */
+  /** Used for alias-chain resolution in guard decisions (the pythonTypeStubs resolution chain accepts the array form) */
   customTypeList: readonly CustomTypeInfo[];
 }
 
@@ -278,23 +278,23 @@ function annotationForDefType(
   }
   const customType = context.customTypes.get(trimmed);
   if (customType) {
-    // 跨文件可解析断层修复(用户令 2026-10-27 pyi ③):裸类名引用只有配上
-    // 真实存在的 kbe_types 导入才可解析。只认 kbe_types.pyi 实际发射的名
-    // (成环/指引为空等 poisoned 条目不发射),拿不到的诚实落 Any,不悬挂
-    // 一个 Pylance 解析不到的名字。
+    // Cross-file resolvability gap fix (user order 2026-10-27 pyi 3): a bare class-name reference is resolvable only when paired with
+    // a kbe_types import that really exists. Only names actually emitted by kbe_types.pyi are accepted
+    // (poisoned entries such as cycles/empty resolution are not emitted); anything unobtainable lands honestly on Any rather than dangling
+    // a name Pylance cannot resolve.
     if (context.customTypeModules.has(trimmed)) {
       return { annotation: trimmed, customTypeLine: customType.line };
     }
     return { annotation: PYTHON_TYPE_STUB_FALLBACK };
   }
   if (trimmed === 'ARRAY') {
-    // 裸 ARRAY 无元素声明:运行时容器是引擎 FixedArray(非 Python list),有损
-    // 落 FixedArray[Any],诚实不硬造元素型(2026-10-27 用户报 bug 收口)。
+    // Bare ARRAY with no element declaration: the runtime container is the engine FixedArray (not a Python list); the lossy
+    // result is FixedArray[Any], honestly not inventing an element type (user-reported bug closed 2026-10-27).
     return { annotation: `FixedArray[${PYTHON_TYPE_STUB_FALLBACK}]` };
   }
-  // GEN-DEF-1c:PYTHON 族属性带 <Default> 字面量时精化精确类型(如 PY_DICT
-  // <Default>{'hp': 1}</Default> → dict[str,int]),无 Default/解析失败回落
-  // 表映射。VECTORx 走映射表(KBEngine.Vector2/3/4),不经字面量。
+  // GEN-DEF-1c: refine the precise type when a PYTHON-family property carries a <Default> literal (e.g. PY_DICT
+  // <Default>{'hp': 1}</Default> → dict[str,int]); no Default/failed parse falls back to the
+  // table mapping. VECTORx uses the mapping table (KBEngine.Vector2/3/4), never the literal.
   if (PYTHON_FAMILY_BASE[trimmed] !== undefined) {
     return {
       annotation: inferPythonLiteralAnnotation(defaultValue, trimmed)
@@ -306,11 +306,11 @@ function annotationForDefType(
 }
 
 /**
- * 只收 kbe_types.pyi 实际发射的名字(类 + 别名)→ 其镜像模块路径:
- * stubs/scripts/entity_defs/kbe_types.pyi 按 extraPaths 根打成点分模块
- * `scripts.entity_defs.kbe_types`,根级单文件即 `kbe_types`(2026-10-27
- * pyi ④ 起按镜像目录分模块,同目录 types.xml/alias.xml 合并,同名后到按
- * addDataType 口径作废不发射——poisoned 与作废名都不进)。
+ * Only names actually emitted by kbe_types.pyi (classes + aliases) → their mirror module paths:
+ * stubs/scripts/entity_defs/kbe_types.pyi becomes the dotted module `scripts.entity_defs.kbe_types` under the
+ * extraPaths root, while a root-level single file is just `kbe_types` (since 2026-10-27
+ * pyi 4 modules are split by mirror directory, same-directory types.xml/alias.xml merge, and later same-name entries are voided per
+ * the addDataType policy and not emitted — poisoned and voided names both stay out).
  */
 function collectCustomTypeModules(
   customTypes: readonly CustomTypeInfo[],
@@ -332,14 +332,14 @@ export function buildEntityTypeStubPlan(
   options: { includeMethods?: boolean; workspaceRoot?: string; role?: 'base' | 'cell' | 'client' } = {}
 ): EntityTypeStubPlan {
   const context: EntityStubContext = {
-    // KSEM-STRUCT-08:同名去重与 kbe_types 发射同源(addDataType 先见保留)——
-    // 实体桩注解不再 Map 后见覆盖(alias.xml 后到),同名两源时与类型桩一致
+    // KSEM-STRUCT-08: same-name dedup shares one source with kbe_types emission (addDataType keeps the first seen) —
+    // entity stub annotations no longer take a Map's later-wins override (alias.xml arriving later); with two same-name sources this matches the type stub
     customTypes: new Map(dedupeCustomTypesByName(customTypes).kept.map(info => [info.name, info])),
     customTypeModules: collectCustomTypeModules(customTypes, options.workspaceRoot),
     customTypeList: customTypes
   };
-  // 方法面开关(用户令 2026-10-21):默认含方法面;includeMethods=false 时
-  // 方法表整体留空,只有方法的实体随之落出存根(属性面不受影响)。
+  // Method-face switch (user order 2026-10-21): the method face is included by default; with includeMethods=false
+  // the method table is left empty entirely, and method-only entities drop out of the stub accordingly (the property face is unaffected).
   const includeMethods = options.includeMethods !== false;
   const entries = [...mappings]
     .sort((left, right) => left.name.localeCompare(right.name))
@@ -353,12 +353,12 @@ export function buildEntityTypeStubPlan(
           propertyDefinitions.set(name, definition);
         }
       }
-      // ARRAY of 折叠(用户报 bug 2026-10-27):parseProperties 对 ARRAY of 的
-      // 元素/嵌套子属性以 `${fullPath}[]` 登记(foo[] 与 foo[].x),toLegacyMapping
-      // 原样进 properties 表——存根原样吐出时 foo 与 foo[] 各出一行,且 foo[]
-      // 非法标识符。[] 子路径一律不落行,折叠回顶层属性;顶层元素(恰好 `x[]`
-      // 那条)的 typeName 经同链解析,可解析则升级 list[元素类型],否则保持
-      // 顶层自身注解(裸 ARRAY 无元素声明仍 list[Any],诚实不硬造)。
+      // ARRAY-of folding (user-reported bug 2026-10-27): parseProperties registers the
+      // element/nested sub-properties of an ARRAY of as `${fullPath}[]` (foo[] and foo[].x), and toLegacyMapping
+      // passes them into the properties table verbatim — the stub would then emit one row each for foo and foo[], and foo[]
+      // is an illegal identifier. [] sub-paths never emit a row and fold back into the top-level property; the top-level element (exactly the `x[]`
+      // entry) has its typeName resolved through the same chain, upgraded to list[element type] when resolvable, otherwise keeping
+      // the top-level's own annotation (a bare ARRAY with no element declaration still list[Any], honestly not inventing one).
       const rawEntries = Object.entries(mapping.properties)
         .filter(([name]) => !options.role || propertyDefinitions.has(name));
       const elementAnnotations = new Map<string, { annotation: string; customTypeLine?: number }>();
@@ -387,8 +387,8 @@ export function buildEntityTypeStubPlan(
             );
             const element = elementAnnotations.get(name);
             if (element && propertyInfo?.typeName?.trim() === 'ARRAY') {
-              // ARRAY of 折叠:元素型经同链解析后包进引擎 FixedArray(非
-              // Python list,def 属性运行时容器是 FixedArray[T],GEN-DEF-1b)。
+              // ARRAY-of folding: the element type, resolved through the same chain, is wrapped in the engine FixedArray (not
+              // a Python list; a def property's runtime container is FixedArray[T], GEN-DEF-1b).
               resolved = {
                 annotation: `FixedArray[${element.annotation}]`,
                 customTypeLine: element.customTypeLine
@@ -422,14 +422,14 @@ export function buildEntityTypeStubPlan(
 }
 
 /**
- * GEN-DEF-1(用户令 2026-11-02,源码已核实):容器属性的 __init__ is None 守卫
- * 复位值——仅引用型(FIXED_DICT/ARRAY,含命名别名)生成;简单类型与落 Any 的
- * poisoned 名返回 undefined(不守卫)。判定与注解同链:a) FixedArray[...] 直译
- * → '[]';b) 其余走 pythonTypeStubs 同一别名解析链(resolveAnnotationType-
- * WithRegistry,环检测/级联跳过全复用,禁第二套)——链尾落到 FixedArray[...]
- * (ARRAY 别名)→ '[]';链尾是 kbe_types.pyi 实际发射的 FIXED_DICT 类名
- * (直接定义或别名指向)→ '{}'。禁 `if not self.` 形态(falsy 判断会把引擎
- * 合法默认 0/""/[] 误判并重建,引用失效)。
+ * GEN-DEF-1 (user order 2026-11-02, source verified): the __init__ is None guard reset value for container
+ * properties — generated only for reference types (FIXED_DICT/ARRAY, including named aliases); simple types
+ * and poisoned names landing on Any return undefined (no guard). The decision shares the annotation chain:
+ * a) FixedArray[...] verbatim → '[]'; b) everything else goes through pythonTypeStubs' one alias resolution chain
+ * (resolveAnnotationTypeWithRegistry; cycle detection/cascade skipping fully reused, a second chain is forbidden) —
+ * a chain tail landing on FixedArray[...] (an ARRAY alias) → '[]'; a chain tail that is a FIXED_DICT class name
+ * actually emitted by kbe_types.pyi (direct definition or alias target) → '{}'. The `if not self.` form is forbidden
+ * (falsy tests would misjudge the engine's legal defaults 0/""/[] and rebuild them, breaking references).
  */
 function guardNoneEmptyOf(
   annotation: string,
@@ -483,8 +483,8 @@ export function buildEntityTypeStubContent(
   return renderEntityTypeStub(entries, customTypes, customTypeModules, null);
 }
 
-/** KR-AUD-78:生成文档行映射——entity 名 → 属性名 → 属性行(0 起)。
- * 来源镜按行精确映射,不再硬编码 0/2。 */
+/** KR-AUD-78: generated-document line map — entity name → property name → property line (0-based).
+ * The source mirror maps lines exactly; no more hard-coded 0/2. */
 export interface EntityTypeStubLineMap {
   readonly propertyLines: ReadonlyMap<string, Readonly<Record<string, number>>>;
 }
@@ -509,13 +509,13 @@ function renderEntityTypeStub(
   customTypeModules: ReadonlyMap<string, string>,
   recordPropertyLine: ((entity: string, property: string, line: number) => void) | null
 ): string {
-  // mailbox 面(pyi ④ 任务1):有方法面的实体配 <Entity>MB(EntityCall)
-  // 远端句柄类,方法签名与实体类同源同链(同一 methodArgAnnotation)。
+  // mailbox face (pyi 4 task 1): entities with a method face get an <Entity>MB(EntityCall)
+  // remote handle class; its method signatures share source and chain with the entity class (the same methodArgAnnotation).
   const anyMailbox = entries.some(entry => entry.methods.length > 0 || entry.role);
-  // KBEngine 导入面(GEN-DEF-1b/1c):注解面出现 ARRAY 容器时 FixedArray 一并从
-  // KBEngine 导入(运行时容器真实类型,KBEngine.pyi 定义);方法形参注解经
-  // ARRAY 别名同链解析也可能落 FixedArray,一并扫。VECTOR2/3/4 属性注解用
-  // KBEngine.Vector2/3/4,同样按真实引用导入。
+  // KBEngine import face (GEN-DEF-1b/1c): when an ARRAY container appears in the annotation face, FixedArray is imported from
+  // KBEngine as well (the runtime container's real type, defined in KBEngine.pyi); method parameter annotations going through
+  // ARRAY aliases on the same chain can also land on FixedArray and are scanned too. VECTOR2/3/4 property annotations use
+  // KBEngine.Vector2/3/4, imported the same way by real reference.
   const kbeAnnotationNames = new Set<string>();
   const collectKbeNames = (annotation: string): void => {
     for (const name of ['FixedArray', 'Vector2', 'Vector3', 'Vector4']) {
@@ -542,19 +542,19 @@ function renderEntityTypeStub(
     '# Entity stubs generated by kode from *.def and types.xml.',
     '# Manual edits are overwritten. Source comments preserve original lines;',
     '# generated line numbers must never be used to infer source locations.',
-    // 导入口径与 kbe_types.pyi 一致(全量固定):注解面可能用到
+    // The import set matches kbe_types.pyi (fixed full set): the annotation face may use
     // VECTORx→Vector2/3/4、PY_DICT→dict、PY_LIST→list、FIXED_DICT→TypedDict
-    // 等 typing 名,缺 import 时 Pylance 直接报未定义(用户实锤)。
+    // and other typing names; with the import missing, Pylance reports them undefined outright (user-confirmed).
     'from typing import Any, Callable, Dict, List, Tuple, TypedDict, Union',
-    // 继承面(pyi ④ 任务1):实体类继承 KBEngine 存根 Entity;有 mailbox
-    // 面时 EntityCall 也从 KBEngine 导入;注解面引用 FixedArray/Vector 时
-    // 一并导(只导注解面真实引用到的名字)。
+    // Inheritance face (pyi 4 task 1): entity classes extend the KBEngine stub Entity; with a mailbox
+    // face, EntityCall is imported from KBEngine too; when the annotation face references FixedArray/Vector,
+    // those are imported as well (only names the annotation face really references).
     `from KBEngine import Entity${kbeImportSuffix ? `, ${kbeImportSuffix}` : ''}`
   ];
-  // kbe_types 跨文件导入(用户令 2026-10-27 pyi ③):注解面引用的自定义
-  // 类型名按其分件镜像模块逐组导入(根级 kbe_types / 镜像 scripts.entity_defs.
-  // kbe_types),只导注解面真实引用到的名字——跨文件同名注解必须真实可解析。
-  // 方法形参注解同扫:MB 面与实体方法面共用同一批注解,漏扫即悬挂裸名。
+  // kbe_types cross-file imports (user order 2026-10-27 pyi 3): custom type names referenced by the annotation face
+  // are imported group by group via their split-file mirror modules (root-level kbe_types / the mirror scripts.entity_defs.
+  // kbe_types); only names the annotation face really references are imported — cross-file same-name annotations must be truly resolvable.
+  // Method parameter annotations are scanned the same way: the MB face and the entity method face share one annotation set; missing one leaves a bare name dangling.
   const referenced = new Set<string>();
   const identifierOf = (annotation: string): void => {
     for (const name of customTypeModules.keys()) {
@@ -599,8 +599,8 @@ function renderEntityTypeStub(
         for (const method of methods) { lines.push(...methodFaceLines(method, customTypes)); }
       }
     }
-    // mailbox 类先于实体类:实体类的 base/cell/client 注解按名引用它
-    // (.pyi 注解不求值,前后引用皆可;就近排放为可读性)。
+    // The mailbox class precedes entity classes: entity base/cell/client annotations reference it by name
+    // (.pyi annotations are not evaluated, so either order works; the adjacent placement is for readability).
     if (!entry.role && entry.methods.length > 0) {
       lines.push('', `# Mailbox face: ${entry.entity} 远端句柄,.def 方法面(Base/Cell/Client)`);
       lines.push(`class ${entry.entity}MB(EntityCall):`);
@@ -619,8 +619,8 @@ function renderEntityTypeStub(
         lines.push(`    ${channel}: Union[${entry.entity}${channel[0].toUpperCase()}${channel.slice(1)}MB, None]`);
       }
     } else if (entry.methods.length > 0) {
-      // 引擎 Entity 基类的 client/base/cell 语义存在但无逐实体类型;此处
-      // 按本实体 MB 收窄(取舍见 docs/design/def-pyi-stubs.md §8.4)。
+      // The engine Entity base class has client/base/cell semantics but no per-entity types; here
+      // they are narrowed by this entity's MB (trade-off in docs/design/def-pyi-stubs.md §8.4).
       lines.push(`    # mailbox handles: Union[${entry.entity}MB, None]`);
       lines.push(`    base: Union[${entry.entity}MB, None]`);
       lines.push(`    cell: Union[${entry.entity}MB, None]`);
@@ -635,11 +635,11 @@ function renderEntityTypeStub(
       lines.push(`    ${property.name}: ${property.annotation}`);
       recordPropertyLine?.(entry.entity, property.name, lines.length - 1);
     }
-    // GEN-DEF-1(用户令 2026-11-02):实体类 __init__ 初始化守卫——仅容器属性
-    // (FIXED_DICT/ARRAY)生成 is None 守卫(引擎创建线灌 newDefaultVal 后仍防
-    // 手工改库/迁移缺列/外部 delattr/stub 脱离引擎);简单类型不生成,守卫恒
-    // `if self.<prop> is None:` 形态,绝不 `if not self.`(falsy 误判重建)。
-    // 无容器属性不生成空 __init__;属性面在先,行映射不受守卫段影响。
+    // GEN-DEF-1 (user order 2026-11-02): entity class __init__ initialization guard — only container properties
+    // (FIXED_DICT/ARRAY) get an is None guard (still guarding after the engine's creation path fills newDefaultVal, against
+    // manual DB edits/migrations missing columns/external delattr/stubs running outside the engine); simple types get none, and the guard is always
+    // the `if self.<prop> is None:` form, never `if not self.` (falsy misjudgment would rebuild).
+    // No container properties means no empty __init__; the property face comes first and the line map is unaffected by the guard section.
     const guardProperties = entry.properties.filter(property => property.guardNoneEmpty !== undefined);
     if (guardProperties.length > 0) {
       lines.push('', '    def __init__(self) -> None:');
@@ -656,7 +656,7 @@ function renderEntityTypeStub(
   return lines.join('\n');
 }
 
-/** 方法面两处共用(实体类声明 + mailbox 句柄类):同源同注解链 */
+/** Shared by the two method-face sites (entity class declaration + mailbox handle class): same source, same annotation chain */
 function methodFaceLines(method: EntityTypeMethodEntry, customTypes: readonly CustomTypeInfo[]): string[] {
   const parameters = method.args.map((arg, index) =>
     `${pythonParameterName(arg, index)}: ${methodArgAnnotation(arg, customTypes)}`
@@ -672,10 +672,10 @@ function pythonParameterName(typeName: string, index: number): string {
 }
 
 /**
- * 方法面形参注解(用户令 2026-10-21 收口):不再单表直查,与 hover 签名共用
- * resolveAnnotationTypeWithRegistry 解析链——types.xml 自定义类型逐层下钻到
- * 内建(如 TIMESTAMP→int),链断/成环/未知仍 Any 不硬造。ARRAY 不再特判:
- * 未注册的裸 ARRAY 与未知同责落 Any。
+ * Method-face parameter annotations (closed per user order 2026-10-21): no more single-table direct lookup; the hover
+ * signature's resolveAnnotationTypeWithRegistry chain is shared — types.xml custom types drill down level by level to
+ * builtins (e.g. TIMESTAMP→int); a broken chain/cycle/unknown still lands on Any rather than being invented. ARRAY loses its special case:
+ * an unregistered bare ARRAY falls to Any just like unknown.
  */
 function methodArgAnnotation(typeName: string, customTypes: readonly CustomTypeInfo[]): string {
   return resolveAnnotationTypeWithRegistry(typeName, customTypes);

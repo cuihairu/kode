@@ -1,124 +1,124 @@
-//! 创建 API 契约表(KSEM-CREATE-01)。
+//! Create API contract table (KSEM-CREATE-01).
 //!
-//! KBEngine 的实体创建 API 家族在引擎源码里逐个实现,签名/返回值/失败面/
-//! 回调形态**逐 API 不同**——本模块把核实过的契约登记成可查表,消费方
-//! (补全/跳转/推导/校验)按 API 名取契约,不凭一族经验猜共性:
+//! The KBEngine entity creation API family is implemented one by one in the engine source; signatures/return values/failure surfaces/
+//! callback shapes **differ per API** -- this module registers verified contracts into a lookup table so consumers
+//! (completion/jump/inference/validation) fetch contracts by API name instead of guessing commonality from one family's experience:
 //!
-//! - **同步面**只有两个:KBEngine(baseapp 模块)`createEntity` 与
-//!   KBEngine(cellapp 模块)`createEntity`——直接返回本地实体对象;
-//!   其余全部异步返回 None,结果走回调;
-//! - **回调形态三分**:anywhere/remotely 族单参(本 app=实体对象,跨
-//!   app=BASE EntityCall 句柄);FromDBID 族三参(实体引用|None, dbid,
-//!   wasActive)("OKi");createCellEntity 族无回调参,成功经 **onGetCell**
-//!   无参脚本回调浮出;
-//! - **callable 闸两分**:非 DBID 族的 anywhere/remotely 对不可调用
-//!   callback **静默忽略置 NULL**;FromDBID 族则 **AssertionError**——
-//!   两条路径不同,不能共用「给错回调必报错」或「必静默」的直觉;
-//! - **直连闸**:remotely/remotelyFromDBID 的 EntityCall 参必须
-//!   ENTITYCALL_TYPE_BASE 直连;createCellEntity 的参必须
-//!   ENTITYCALL_TYPE_CELL 直连,类型不合 TypeError;
-//! - **FromDBID 失败通知不闭合**:常规失败回调拿 None;anywhere 路径
-//!   id 分配失败回调拿 False(单参布尔);实体化失败路径**不通知脚本**。
+//! - **The synchronous surface** has only two: KBEngine (baseapp module) `createEntity` and
+//!   KBEngine (cellapp module) `createEntity` -- directly returns a local entity object;
+//!   all the rest return None asynchronously, results via callback;
+//! - **Callback shapes split in three**: anywhere/remotely family single arg (local app = entity object, cross-
+//!   app = BASE EntityCall handle); FromDBID family three args (entity ref|None, dbid,
+//!   wasActive) ("OKi"); createCellEntity family has no callback arg, success surfaces via **onGetCell**
+//!   no-arg script callback;
+//! - **callable gate splits in two**: for non-DBID family anywhere/remotely, a non-callable
+//!   callback is **silently ignored and set to NULL**; the FromDBID family instead raises **AssertionError** --
+//!   the two paths differ; do not apply the shared intuition of "wrong callback always errors" or "always silent";
+//! - **Direct-connection gate**: the EntityCall arg of remotely/remotelyFromDBID must be
+//!   ENTITYCALL_TYPE_BASE direct; the arg of createCellEntity must be
+//!   ENTITYCALL_TYPE_CELL direct, wrong type raises TypeError;
+//! - **FromDBID failure notification is not closed**: regular failure callback gets None; the anywhere path
+//!   id allocation failure callback gets False (single bool arg); the instantiation failure path **does not notify the script**.
 //!
-//! 每条契约带引擎出处(文件:行),全部逐行核过 ../kbengine。
+//! Each contract carries its engine source (file:line); all verified line by line against ../kbengine.
 
 use std::collections::HashMap;
 
-/// API 挂载面。
+/// API mount surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ApiSide {
-    /// `KBEngine` 模块,baseapp 进程。
+    /// `KBEngine` module, baseapp process.
     KBEngineBaseapp,
-    /// `Base` 实体方法,baseapp 进程。
+    /// `Base` entity method, baseapp process.
     Base,
-    /// `KBEngine` 模块,cellapp 进程。
+    /// `KBEngine` module, cellapp process.
     KBEngineCellapp,
 }
 
-/// 创建族别(与 todo 验收「本地/远端/Anywhere/FromDBID」对齐)。
+/// Creation family kind (aligned with todo acceptance "local/remote/Anywhere/FromDBID").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CreateKind {
-    /// 本地同步创建。
+    /// Local synchronous creation.
     Local,
-    /// 远端(指定目标 baseapp)创建。
+    /// Remote creation (specified target baseapp).
     Remote,
-    /// 任意 baseapp(经 baseappmgr 负载均衡)创建。
+    /// Create on any baseapp (load-balanced via baseappmgr).
     Anywhere,
-    /// 从 DBID 恢复创建。
+    /// Create restored from DBID.
     FromDbid,
-    /// 任意 baseapp 从 DBID 恢复创建。
+    /// Create on any baseapp restored from DBID.
     AnywhereFromDbid,
-    /// 远端从 DBID 恢复创建。
+    /// Remote creation restored from DBID.
     RemotelyFromDbid,
-    /// 为本 Base 在既有空间创建 cell 实体。
+    /// Create a cell entity for this Base in an existing space.
     CellEntity,
-    /// 为本 Base 在新空间创建 cell 实体。
+    /// Create a cell entity for this Base in a new space.
     CellEntityInNewSpace,
 }
 
-/// 同步返回值形态。
+/// Synchronous return value shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncReturn {
-    /// 直接返回本地实体对象(仅两个同步 API)。
+    /// Directly returns a local entity object (only the two synchronous APIs).
     EntityDirect,
-    /// 异步,返回 None,结果走回调/onGetCell。
+    /// Asynchronous, returns None, result via callback/onGetCell.
     NoneAsync,
 }
 
-/// 回调形态。
+/// Callback shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallbackShape {
-    /// 无回调参(结果不经回调浮出)。
+    /// No callback arg (result does not surface via callback).
     None,
-    /// 单参:本 app 创建 = 实体对象;跨 app = BASE EntityCall 句柄
-    /// (baseapp.cpp:2798-2859 两分支)。
+    /// Single arg: local app creation = entity object; cross app = BASE EntityCall handle
+    /// (baseapp.cpp:2798-2859, two branches).
     OneArgEntityOrMailbox,
-    /// 三参(实体引用|None, dbid, wasActive:int)——"OKi"
+    /// Three args (entity ref|None, dbid, wasActive:int) -- "OKi"
     /// (baseapp.cpp:1375-1379/:1787-1793)。
     ThreeArgRefDbidWasActive,
-    /// 无回调参,成功由 Base 的 `onGetCell()` 无参回调浮出
+    /// No callback arg; success surfaces from Base's `onGetCell()` no-arg callback
     /// (baseapp/entity.cpp:1032)。
     OnGetCellNoArgs,
 }
 
-/// callback 参不可调用时的处理。
+/// Handling when the callback arg is not callable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallableGate {
-    /// 静默忽略置 NULL(baseapp.cpp:1020-1022/:1061-1063)。
+    /// Silently ignored and set to NULL (baseapp.cpp:1020-1022/:1061-1063).
     SilentIgnore,
-    /// AssertionError 拒绝(baseapp.cpp:1197-1204 等 DBID 族)。
+    /// Rejected with AssertionError (baseapp.cpp:1197-1204 etc., DBID family).
     AssertionError,
 }
 
-/// 单条创建 API 契约。
+/// A single creation API contract.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CreateApiContract {
-    /// 脚本可见 API 名。
+    /// Script-visible API name.
     pub name: &'static str,
     pub side: ApiSide,
     pub kind: CreateKind,
-    /// 同步返回形态。
+    /// Synchronous return shape.
     pub sync_return: SyncReturn,
     pub callback: CallbackShape,
     pub callable_gate: CallableGate,
-    /// 结构前置与失败面(直连闸/存在性/幂等 guard/特殊失败通知形态),
-    /// 逐条带引擎行号;消费方措辞自持。
+    /// Structural preconditions and failure surface (direct-connection gate/existence/idempotency guard/special failure notification shape),
+    /// each with engine line numbers; consumers own their wording.
     pub guards: &'static [&'static str],
-    /// 引擎出处(文件:行区间)。
+    /// Engine source (file:line range).
     pub source: &'static str,
 }
 
-/// 契约表(登记序;逐行核过 ../kbengine 2026-11-13)。
+/// Contract table (registration order; verified line by line against ../kbengine 2026-11-13).
 pub fn contracts() -> &'static [CreateApiContract] {
     &[
-        // ---- KBEngine 模块 · baseapp 进程 ----
+        // ---- KBEngine module - baseapp process ----
         CreateApiContract {
             name: "createEntity",
             side: ApiSide::KBEngineBaseapp,
             kind: CreateKind::Local,
             sync_return: SyncReturn::EntityDirect,
             callback: CallbackShape::None,
-            callable_gate: CallableGate::SilentIgnore, // 无回调参,闸无意义,统一占位
+            callable_gate: CallableGate::SilentIgnore, // no callback arg, gate is meaningless, unified placeholder
             guards: &[
                 "(entityType, params=None) 两参形态;params 可为 None",
                 "实参解析失败 → AssertionError「args error」(baseapp.cpp:971-977)",
@@ -204,14 +204,14 @@ pub fn contracts() -> &'static [CreateApiContract] {
             ],
             source: "baseapp.cpp:2006-2456",
         },
-        // ---- Base 实体 · baseapp 进程 ----
+        // ---- Base entity - baseapp process ----
         CreateApiContract {
             name: "createCellEntity",
             side: ApiSide::Base,
             kind: CreateKind::CellEntity,
             sync_return: SyncReturn::NoneAsync,
             callback: CallbackShape::OnGetCellNoArgs,
-            callable_gate: CallableGate::SilentIgnore, // 无回调参,占位
+            callable_gate: CallableGate::SilentIgnore, // no callback arg, placeholder
             guards: &[
                 "(cellEntityCall) 单参:目标 cellapp 上已有 Base 实体的 CELL EntityCall",
                 "本实体已销毁/未找到/已有 cell(creatingCell_ || cellEntityCall())→ AssertionError「has a cell」(baseapp/entity.cpp:1420-1443)",
@@ -227,7 +227,7 @@ pub fn contracts() -> &'static [CreateApiContract] {
             kind: CreateKind::CellEntityInNewSpace,
             sync_return: SyncReturn::NoneAsync,
             callback: CallbackShape::OnGetCellNoArgs,
-            callable_gate: CallableGate::SilentIgnore, // 无回调参,占位
+            callable_gate: CallableGate::SilentIgnore, // no callback arg, placeholder
             guards: &[
                 "(cellappIndex=0):0=不强制指定 cellapp;1..N=选第 N 个 cellapp,不够 N 则取模回绕(baseapp.cpp:2531-2538 注释)",
                 "本实体已销毁 → AssertionError;createdSpace_ 或已有 cell → AssertionError「in space」(幂等,baseapp/entity.cpp:1490-1506)",
@@ -236,14 +236,14 @@ pub fn contracts() -> &'static [CreateApiContract] {
             ],
             source: "baseapp/entity.cpp:1487-1508, baseapp.cpp:2522-2600",
         },
-        // ---- KBEngine 模块 · cellapp 进程 ----
+        // ---- KBEngine module - cellapp process ----
         CreateApiContract {
             name: "createEntity",
             side: ApiSide::KBEngineCellapp,
             kind: CreateKind::Local,
             sync_return: SyncReturn::EntityDirect,
             callback: CallbackShape::None,
-            callable_gate: CallableGate::SilentIgnore, // 无回调参,占位
+            callable_gate: CallableGate::SilentIgnore, // no callback arg, placeholder
             guards: &[
                 "(entityType, spaceID, position, direction, params=None) 五参形态",
                 "spaceID 不存在/不健康 → TypeError「spaceID %ld not found」(cellapp.cpp:488-493)",
@@ -256,19 +256,19 @@ pub fn contracts() -> &'static [CreateApiContract] {
     ]
 }
 
-/// 按挂载面 + API 名查契约。
+/// Look up a contract by mount surface + API name.
 pub fn lookup(side: ApiSide, name: &str) -> Option<&'static CreateApiContract> {
     contracts()
         .iter()
         .find(|c| c.side == side && c.name == name)
 }
 
-/// 按挂载面列契约(登记序)。
+/// List contracts by mount surface (registration order).
 pub fn apis_for(side: ApiSide) -> Vec<&'static CreateApiContract> {
     contracts().iter().filter(|c| c.side == side).collect()
 }
 
-/// 全表索引(side+name → 契约)。
+/// Full-table index (side+name -> contract).
 pub fn index() -> HashMap<(ApiSide, &'static str), &'static CreateApiContract> {
     contracts().iter().map(|c| ((c.side, c.name), c)).collect()
 }
@@ -296,7 +296,7 @@ mod tests {
 
     #[test]
     fn local_creations_are_synchronous_entity_returns() {
-        // 两个「本地」API 是全表仅有的同步返实体形态。
+        // The two "local" APIs are the only synchronous-returns-entity shape in the whole table.
         let base_local = lookup(ApiSide::KBEngineBaseapp, "createEntity").unwrap();
         let cell_local = lookup(ApiSide::KBEngineCellapp, "createEntity").unwrap();
         assert_eq!(base_local.sync_return, SyncReturn::EntityDirect);
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn from_dbid_family_is_three_arg_with_strict_callable_gate() {
-        // DBID 族:三参 "OKi";callback 错给**必报错**——与非 DBID 族静默忽略两分。
+        // DBID family: three args "OKi"; a wrong callback **always errors** -- split from the non-DBID family's silent ignore.
         for name in [
             "createEntityFromDBID",
             "createEntityAnywhereFromDBID",
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn anywhere_from_dbid_records_false_failure_shape() {
-        // 失败通知不闭合:id 分配失败回调单参 False,必须显式登记。
+        // failure notification not closed: id allocation failure callback gets single-arg False, must be registered explicitly.
         let c = lookup(ApiSide::KBEngineBaseapp, "createEntityAnywhereFromDBID").unwrap();
         let joined = c.guards.join(";");
         assert!(joined.contains("False"), "缺 id 分配失败 False 形态");
@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn remote_gates_require_direct_entity_call_type() {
-        // 远端族直连闸逐条在案且注明 TypeError。
+        // the remote family's direct-connection gate is recorded item by item, noting TypeError.
         let remotely = lookup(ApiSide::KBEngineBaseapp, "createEntityRemotely").unwrap();
         let joined = remotely.guards.join(";");
         assert!(joined.contains("ENTITYCALL_TYPE_BASE") && joined.contains("TypeError"));
@@ -362,7 +362,7 @@ mod tests {
 
     #[test]
     fn cell_entity_apis_surface_via_on_get_cell() {
-        // createCellEntity 族无回调参,成功经 onGetCell 浮出。
+        // the createCellEntity family has no callback arg; success surfaces via onGetCell.
         for name in ["createCellEntity", "createCellEntityInNewSpace"] {
             let c = lookup(ApiSide::Base, name).unwrap();
             assert_eq!(c.side, ApiSide::Base);
@@ -385,7 +385,7 @@ mod tests {
 
     #[test]
     fn every_contract_records_engine_source_with_lines() {
-        // 验收「记录引擎出处」:出处必带文件名与行号。
+        // acceptance "record engine source": the source must include file name and line number.
         for c in contracts() {
             assert!(
                 c.source.contains(".cpp:"),
@@ -408,7 +408,7 @@ mod tests {
     #[test]
     fn lookup_unknown_name_is_none() {
         assert!(lookup(ApiSide::KBEngineBaseapp, "createEntityMagically").is_none());
-        assert!(lookup(ApiSide::Base, "createEntity").is_none()); // Base 面无此名
+        assert!(lookup(ApiSide::Base, "createEntity").is_none()); // no such name on the Base side
         assert!(lookup(ApiSide::KBEngineCellapp, "createEntityAnywhere").is_none());
     }
 

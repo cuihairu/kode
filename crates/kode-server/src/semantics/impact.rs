@@ -1,46 +1,46 @@
-//! RPC 修改影响查询(KSEM-RPC-09)。
+//! RPC change impact query (KSEM-RPC-09).
 //!
-//! 方法/Arg 变更后,消费方带着自己的调用点索引来问「谁受影响」。本模块
-//! 只做三件事,全部确定性可测:
+//! After a method/Arg change, consumers come with their own call-site index to ask "who is affected". This module
+//! does only three things, all deterministic and testable:
 //!
-//! 1. **分诊**:把索引条目分成确定调用点(方法名字面量命中 + 接收者已
-//!    绑定到目标类 + 引用形态已解析)、不确定候选(动态方法名/接收者未知/
-//!    引用未解析/实参动态展开)与不受影响(名字不同类或解析到别的类),
-//!    绝不把不确定项静默丢进「不受影响」;
-//! 2. **覆盖声明**:索引覆盖态由消费方显式给出(Complete/Partial/Missing)
-//!    ——Partial/Missing 时报告**不构成零影响结论**;
-//! 3. **零影响红线**:[`ImpactReport::no_impact_claim`] 只在「覆盖完备 ∧
-//!    两列表皆空」时才产结论——索引缺失/不全时拿不到「零影响」这个话,
-//!    误报防线在 API 形状上,不靠调用方自觉。
+//! 1. **Triage**: split index entries into definite call sites (method name literal hit + receiver already
+//!    bound to target class + reference shape resolved), uncertain candidates (dynamic method name/receiver unknown/
+//!    reference unresolved/arg dynamically expanded) and unaffected (name differs or resolves to another class),
+//!    never silently drop uncertain items into "unaffected";
+//! 2. **Coverage declaration**: the index coverage state is explicitly given by the consumer (Complete/Partial/Missing)
+//!    -- with Partial/Missing, the report **does not constitute a zero-impact conclusion**;
+//! 3. **Zero-impact red line**: [`ImpactReport::no_impact_claim`] produces a conclusion only when "coverage complete AND
+//!    both lists empty" -- with a missing/incomplete index, the "zero impact" statement is unavailable,
+//!    the false-positive defense is in the API shape, not caller discipline.
 //!
-//! 分类是**过近似**纪律:宁可进不确定候选,不可漏报;方向可达性等深判定
-//! 归 RPC-05 已有面,本批不重复裁。
+//! Classification is an **over-approximation** discipline: prefer uncertain candidates over missed reports; deep determinations like direction reachability
+//! belong to RPC-05's existing surface; this batch does not re-adjudicate.
 
 use super::id::Facet;
 
-/// 变更描述。
+/// Change description.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RpcChange {
-    /// 方法级变更(重命名/删除/签名整体变动)。
+    /// Method-level change (rename/delete/whole-signature change).
     MethodChanged {
-        /// 目标实体类(def 模块名)。
+        /// Target entity class (def module name).
         class: String,
-        /// 声明所在段(报告元数据;分类不按方向裁剪,宁可过近似)。
+        /// Section containing the declaration (report metadata; classification is not trimmed by direction, prefer over-approximation).
         facet: Facet,
         method: String,
     },
-    /// Arg 位变更(类型变化/增删位)。
+    /// Arg position change (type change/added or removed position).
     ArgChanged {
         class: String,
         facet: Facet,
         method: String,
-        /// 变更的声明位(0 基)。
+        /// Changed declaration position (0-based).
         position: usize,
     },
 }
 
 impl RpcChange {
-    /// 目标方法名(两态共用)。
+    /// Target method name (shared by both states).
     pub fn method(&self) -> &str {
         match self {
             RpcChange::MethodChanged { method, .. } | RpcChange::ArgChanged { method, .. } => {
@@ -49,7 +49,7 @@ impl RpcChange {
         }
     }
 
-    /// 目标类(两态共用)。
+    /// Target class (shared by both states).
     pub fn class(&self) -> &str {
         match self {
             RpcChange::MethodChanged { class, .. } | RpcChange::ArgChanged { class, .. } => class,
@@ -57,55 +57,55 @@ impl RpcChange {
     }
 }
 
-/// 调用点索引条目(消费方从索引转述;解析事实按字段给,不知道 = None/false)。
+/// Call-site index entry (consumer relays from index; resolution facts given per field, unknown = None/false).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RpcUsageSite {
-    /// 调用所在文件(报告用)。
+    /// File containing the call (for the report).
     pub file: String,
-    /// 调用所在行(报告用)。
+    /// Line containing the call (for the report).
     pub line: usize,
-    /// 调用的方法名;None = 动态拼接(getattr/字符串组装),运行时才知。
+    /// Called method name; None = dynamically assembled (getattr/string concatenation), known only at runtime.
     pub method_name: Option<String>,
-    /// 接收者绑定的实体类(def 模块名);None = 接收者类未知。
-    /// 组件广播面的查找落在组件 def 模块,此处填**组件类名**。
+    /// Entity class the receiver is bound to (def module name); None = receiver class unknown.
+    /// Component broadcast surface lookup lands on the component def module; fill in the **component class name** here.
     pub receiver_class: Option<String>,
-    /// 引用形态是否已解析(RPC-01..03 消费面产出);false = 链路未解析。
+    /// Whether the reference shape is resolved (produced by RPC-01..03 consumers); false = chain unresolved.
     pub reference_resolved: bool,
-    /// 是否广播面(allClients/otherClients)。
+    /// Whether it is a broadcast surface (allClients/otherClients).
     pub is_broadcast: bool,
-    /// 实参是否含动态展开(*args/**kwargs,RPC-06 红线同源)。
+    /// Whether args contain dynamic expansion (*args/**kwargs, same origin as the RPC-06 red line).
     pub has_dynamic_args: bool,
 }
 
-/// 索引覆盖态(消费方显式声明,不由本模块推断)。
+/// Index coverage state (explicitly declared by the consumer, not inferred by this module).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IndexCoverage {
-    /// 索引覆盖全部相关源码。
+    /// The index covers all relevant source.
     Complete,
-    /// 只覆盖列出范围之外的部分;`uncovered` = 未覆盖范围描述
-    /// (未打开文件/未索引目录/索引构建失败原因等)。
+    /// Only covers part beyond the listed scope; `uncovered` = description of the uncovered scope
+    /// (unopened files/unindexed directories/index build failure reasons etc.).
     Partial { uncovered: Vec<String> },
-    /// 索引缺失/未构建——本批查询对调用点**一无所知**。
+    /// Index missing/not built -- this batch's query knows **nothing** about call sites.
     Missing,
 }
 
-/// 影响查询报告。
+/// Impact query report.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImpactReport {
     pub change: RpcChange,
-    /// 确定调用点:字面量命中目标方法 ∧ 引用已解析 ∧ 接收者绑定目标类
-    /// (ArgChanged 时实参不含动态展开——展开位数不可知则降不确定)。
+    /// Definite call site: literal hits target method AND reference resolved AND receiver bound to target class
+    /// (for ArgChanged, args contain no dynamic expansion -- unknown expansion count downgrades to uncertain).
     pub definite: Vec<RpcUsageSite>,
-    /// 不确定候选:可能受影响但解析不全(动态方法名/接收者未知/引用未解析/
-    /// 动态展开);**绝不静默归入不受影响**。
+    /// Uncertain candidate: possibly affected but incompletely resolved (dynamic method name/receiver unknown/reference unresolved/
+    /// dynamic expansion); **never silently classified as unaffected**.
     pub uncertain: Vec<RpcUsageSite>,
-    /// 索引覆盖态(Partial/Missing 时两列表不构成零影响依据)。
+    /// Index coverage state (with Partial/Missing, both lists do not constitute zero-impact grounds).
     pub coverage: IndexCoverage,
 }
 
 impl ImpactReport {
-    /// 「零影响」结论:**只有**索引覆盖完备且确定/不确定两列表皆空才成立,
-    /// 返回结论文本;否则 None(调用方拿不到「零影响」这句话)。
+    /// "Zero impact" conclusion: holds **only** when index coverage is complete and both definite/uncertain lists are empty,
+    /// returns the conclusion text; otherwise None (the caller cannot get the "zero impact" statement).
     pub fn no_impact_claim(&self) -> Option<String> {
         if self.coverage != IndexCoverage::Complete {
             return None;
@@ -120,7 +120,7 @@ impl ImpactReport {
         None
     }
 
-    /// 覆盖缺口的显式说明(Partial/Missing 时必有,Complete 时 None)。
+    /// Explicit note of coverage gaps (always present with Partial/Missing, None with Complete).
     pub fn coverage_notice(&self) -> Option<String> {
         match &self.coverage {
             IndexCoverage::Complete => None,
@@ -137,37 +137,37 @@ impl ImpactReport {
     }
 }
 
-/// 单条目分诊(报告构建的原子判定)。
+/// Single-entry triage (the atomic judgment of report construction).
 ///
-/// 判定次序(过近似纪律:先漏报防线后误报防线):
-/// 1. 方法名动态(None)→ 不确定候选;
-/// 2. 方法名字面量不同 → 不受影响(不进任何列表);
-/// 3. 引用形态未解析 → 不确定候选(类名即使给了也不可信);
-/// 4. 接收者类未知 → 不确定候选;
-/// 5. 接收者绑定到别的类 → 不受影响(同名方法归别家变更管);
-/// 6. 类命中 → ArgChanged 且实参动态展开则降不确定,否则确定调用点。
+/// Judgment order (over-approximation discipline: missed-report defense before false-positive defense):
+/// 1. method name dynamic (None) -> uncertain candidate;
+/// 2. method name literal differs -> unaffected (enters no list);
+/// 3. reference shape unresolved -> uncertain candidate (class name untrustworthy even if given);
+/// 4. receiver class unknown -> uncertain candidate;
+/// 5. receiver bound to another class -> unaffected (same-named method handled by the other owner's change);
+/// 6. class hit -> if ArgChanged and args dynamically expand, downgrade to uncertain; otherwise definite call site.
 fn classify_site(change: &RpcChange, site: &RpcUsageSite) -> Option<SiteVerdict> {
-    // 1. 动态方法名:运行时才知落点,保持候选。
+    // 1. dynamic method name: landing point known only at runtime, keep as candidate.
     let Some(name) = &site.method_name else {
         return Some(SiteVerdict::Uncertain);
     };
-    // 2. 名字不同:字面量已排除。
+    // 2. name differs: the literal has ruled it out.
     if name != change.method() {
         return None;
     }
-    // 3. 引用未解析:链路不完整,候选。
+    // 3. reference unresolved: chain incomplete, candidate.
     if !site.reference_resolved {
         return Some(SiteVerdict::Uncertain);
     }
-    // 4. 接收者未知:同类名方法可能在别家,候选。
+    // 4. receiver unknown: same-class-name method may belong elsewhere, candidate.
     let Some(class) = &site.receiver_class else {
         return Some(SiteVerdict::Uncertain);
     };
-    // 5. 绑定到别的类:同名方法不受本次变更影响。
+    // 5. bound to another class: same-named method is not affected by this change.
     if class != change.class() {
         return None;
     }
-    // 6. 类命中:Arg 变更遇动态展开降级(位数不可知,该位是否被传不明)。
+    // 6. class hit: Arg change with dynamic expansion downgrades (arg count unknown, whether the position is passed unclear).
     match change {
         RpcChange::MethodChanged { .. } => Some(SiteVerdict::Definite),
         RpcChange::ArgChanged { .. } if site.has_dynamic_args => Some(SiteVerdict::Uncertain),
@@ -181,7 +181,7 @@ enum SiteVerdict {
     Uncertain,
 }
 
-/// 构建影响报告(分诊 + 覆盖声明)。
+/// Build the impact report (triage + coverage declaration).
 pub fn impact_query(
     change: RpcChange,
     sites: &[RpcUsageSite],
@@ -295,7 +295,7 @@ mod tests {
 
     #[test]
     fn broadcast_site_resolves_by_lookup_class() {
-        // 广播面条目按查找类转述(组件广播=组件类名),命中同样确定。
+        // broadcast entries are relayed by the lookup class (component broadcast = component class name); hits are equally definite.
         let mut b = site(Some("attack"), Some("Avatar"), true);
         b.is_broadcast = true;
         let report = impact_query(change(), &[b], IndexCoverage::Complete);
@@ -304,7 +304,7 @@ mod tests {
 
     #[test]
     fn arg_change_demotes_dynamic_args_to_uncertain() {
-        // Arg 位变更遇 *args/**kwargs:该位是否被传不可知,降不确定。
+        // Arg position change with *args/**kwargs: whether that position is passed is unknowable, downgrade to uncertain.
         let arg_change = RpcChange::ArgChanged {
             class: "Avatar".to_string(),
             facet: Facet::Cell,
@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn method_change_keeps_dynamic_args_site_definite() {
-        // 方法级变更不按实参位数裁:展开与否都命中该方法本体。
+        // method-level change is not adjudicated by arg count: expanded or not, it hits the method body.
         let mut spread = site(Some("attack"), Some("Avatar"), true);
         spread.has_dynamic_args = true;
         let report = impact_query(change(), &[spread], IndexCoverage::Complete);
@@ -335,7 +335,7 @@ mod tests {
 
     #[test]
     fn missing_index_never_yields_zero_impact_claim() {
-        // 验收红线:索引缺失时,空列表**不是**零影响——结论不可得,说明必有。
+        // acceptance red line: with a missing index, an empty list is **not** zero impact -- the conclusion is unavailable, an explanation is required.
         let report = impact_query(change(), &[], IndexCoverage::Missing);
         assert!(report.definite.is_empty());
         assert!(report.uncertain.is_empty());
@@ -379,11 +379,11 @@ mod tests {
     #[test]
     fn mixed_sites_partition_into_three_buckets() {
         let sites = vec![
-            site(Some("attack"), Some("Avatar"), true),  // 确定
-            site(None, Some("Avatar"), true),            // 动态名 → 候选
-            site(Some("attack"), Some("Avatar"), false), // 未解析 → 候选
-            site(Some("heal"), Some("Avatar"), true),    // 异名 → 不受影响
-            site(Some("attack"), Some("Monster"), true), // 别类 → 不受影响
+            site(Some("attack"), Some("Avatar"), true),  // definite
+            site(None, Some("Avatar"), true),            // dynamic name -> candidate
+            site(Some("attack"), Some("Avatar"), false), // unresolved -> candidate
+            site(Some("heal"), Some("Avatar"), true),    // different name -> unaffected
+            site(Some("attack"), Some("Monster"), true), // other class -> unaffected
         ];
         let report = impact_query(change(), &sites, IndexCoverage::Complete);
         assert_eq!(report.definite.len(), 1);

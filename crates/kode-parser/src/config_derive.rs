@@ -1,29 +1,29 @@
-//! 配置派生(KODE-CFG-004):解析后的配置树 → `DeriveCapabilities`。
+//! Config derivation (KODE-CFG-004): parsed config tree → `DeriveCapabilities`.
 //!
-//! 纯函数、零第三方依赖、不 panic(沿用本 crate 铁律)。逐语义对齐设计文档
-//! `docs/design/config-first.md` §2.2/§2.5 与 §5.2 的 `DeriveCapabilities` 形状,
-//! 并镜像 TS 侧既有实现:
+//! Pure functions, zero third-party dependencies, no panic (keeping this crate's iron rules). Semantics aligned item by item with design doc
+//! `docs/design/config-first.md` §2.2/§2.5 and the `DeriveCapabilities` shape of §5.2,
+//! mirroring the existing TS-side implementation:
 //!
-//! - **def 扫描根**:`server/kbengine.xml` 命中段 → `rfind("res")` 截断(锚点 =
-//!   `res` 路径段)后拼 `scripts/`(resmgr.cpp:489-499);命中失败 → degraded +
-//!   工作区根兜底。`assets/res` 与 `assets/scripts` 为兄弟目录,故截断在
-//!   `res` 段**起点**(保留父目录),而非段后——否则 scripts 会落进 res 内,
-//!   与「去掉 /scripts 即 assets 根」矛盾。
-//! - **telnet**:开关 = 元件 `kbengine.xml` 有顶层 `<telnet_service>` 段
-//!   (批111 口径:defaults 段只补值,不当开关);端口 = 元件段显式端口 >
-//!   defaults 逐组件端口 > 写死引擎默认端口表(镜像 `ENGINE_DEFAULT_TELNET_PORTS`)。
-//! - **entryScripts**:透传 TS 探测的 facts(路径存在性/入口定位,core 不查询)。
-//! - **debug 就绪**:派生无致命缺失 → ready;致命 = 无任何可扫描根(无 res 锚点
-//!   且无工作区根)。降级(扫描根回退/入口缺失)记 reasons,不阻塞。
+//! - **def scan root**: the matched section of `server/kbengine.xml` → truncate at `rfind("res")` (anchor =
+//!   the `res` path segment) then append `scripts/` (resmgr.cpp:489-499); on miss → degraded +
+//!   workspace root fallback. `assets/res` and `assets/scripts` are sibling directories, so the cut is at
+//!   the **start** of the `res` segment (keeping the parent directory), not after it — otherwise scripts would land inside res,
+//!   contradicting "strip /scripts to get the assets root".
+//! - **telnet**: the switch = the component `kbengine.xml` having a top-level `<telnet_service>` section
+//!   (batch 111 policy: the defaults section only fills values, never acts as the switch); port = the component section's explicit port >
+//!   the defaults per-component port > the hard-coded engine default port table (mirrors `ENGINE_DEFAULT_TELNET_PORTS`).
+//! - **entryScripts**: passes through the facts probed by TS (path existence/entry location; core does no queries).
+//! - **debug readiness**: derivation with no fatal gaps → ready; fatal = no scannable root at all (no res anchor
+//!   and no workspace root). Degradations (scan-root fallback/missing entries) are recorded in reasons, non-blocking.
 //!
-//! TS 侧 settings 半(host 覆盖/显式 port/命令白名单)与存在性校验留 TS(设计
-//! §4 #24/#28);本模块只做派生半。TS 无参考派生实现,故本域无 TS 对拍,验收为
-//! 单测覆盖「改配置→派生变」与「配置缺段→回默认派生」两向。
+//! The TS-side settings half (host override/explicit port/command whitelist) and existence checks stay in TS (design
+//! §4 #24/#28); this module does only the derivation half. TS has no reference derivation implementation, so this domain gets no TS parity pass; acceptance is
+//! unit tests covering "config changes → derivation changes" and "config section missing → default derivation" in both directions.
 
 use crate::config::ConfigNode;
 
-/// 引擎语义常量:组件 telnet 默认端口表(镜像 TS `ENGINE_DEFAULT_TELNET_PORTS`,
-/// `src/telnetService.ts:37`;设计 §4 #26 归 Rust core)。
+/// Engine semantic constant: per-component telnet default port table (mirrors TS `ENGINE_DEFAULT_TELNET_PORTS`,
+/// `src/telnetService.ts:37`; design §4 #26 assigns it to the Rust core).
 pub const ENGINE_DEFAULT_TELNET_PORTS: &[(&str, u16)] = &[
     ("loginapp", 31000),
     ("dbmgr", 32000),
@@ -34,38 +34,38 @@ pub const ENGINE_DEFAULT_TELNET_PORTS: &[(&str, u16)] = &[
     ("bots", 51000),
 ];
 
-/// 逐进程入口模块探测结果(TS 已按约定/索引定位,core 不查询)。
+/// Per-process entry module probe results (TS already located them by convention/index; core does no queries).
 #[derive(Debug, Clone, PartialEq)]
 pub struct EntryScriptFact {
     pub process: String,
     pub module: String,
-    /// 定位到的路径;null = 未定位到
+    /// Located path; null = not located
     pub path: Option<String>,
     pub exists: bool,
 }
 
-/// 派生静态输入(TS 探测;core 不发起任何查询,设计 §3.3-4)。
+/// Static derivation inputs (probed by TS; core issues no queries, design §3.3-4).
 #[derive(Debug, Default)]
 pub struct DeriveFacts<'a> {
-    /// 工作区根(扫描根兜底)
+    /// Workspace root (scan-root fallback)
     pub workspace_root: Option<&'a str>,
-    /// 元件 `kbengine.xml` 定位路径(`{assets}/res/server/kbengine.xml`);
-    /// None = 无自定义配置(defaults-only)
+    /// Located path of the component `kbengine.xml` (`{assets}/res/server/kbengine.xml`);
+    /// None = no custom config (defaults-only)
     pub custom_config_path: Option<&'a str>,
-    /// 逐进程入口定位
+    /// Per-process entry locations
     pub entry_scripts: Vec<EntryScriptFact>,
 }
 
-/// def 扫描根(设计 §5.2 `defScanRoots` 形状)。
+/// def scan roots (design §5.2 `defScanRoots` shape).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DefScanRoots {
     pub roots: Vec<String>,
-    /// 兜底策略名;degraded 时为 `Some("workspaceRoot")`,否则 None
+    /// Fallback strategy name; `Some("workspaceRoot")` when degraded, else None
     pub fallback: Option<String>,
     pub degraded: bool,
 }
 
-/// telnet 端点(派生半;host 为引擎默认,settings 覆盖留 TS)。
+/// Telnet endpoint (derivation half; host is the engine default, the settings override stays in TS).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TelnetEndpoint {
     pub component: String,
@@ -74,47 +74,47 @@ pub struct TelnetEndpoint {
     pub password_set: bool,
 }
 
-/// telnet 能力(设计 §5.2 `telnet` 形状)。
+/// Telnet capability (design §5.2 `telnet` shape).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TelnetCapabilities {
     pub enabled: bool,
     pub endpoints: Vec<TelnetEndpoint>,
 }
 
-/// debug 就绪(设计 §5.2 `debug` 形状;计算归 Rust core,展示留 TS)。
+/// Debug readiness (design §5.2 `debug` shape; computation belongs to the Rust core, display stays in TS).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DebugReady {
     pub ready: bool,
     pub reasons: Vec<String>,
 }
 
-/// 数据库连接档案(CLONE-P5 骨架,用户令 2026-11-06:Rust 读引擎配置派生
-/// MySQL 连接;镜像 TS `extractDatabaseInterfaceConfig`,`serverConfigMerge.ts:538`)。
+/// Database connection profile (CLONE-P5 skeleton, user order 2026-11-06: Rust reads the engine config to derive
+/// the MySQL connection; mirrors TS `extractDatabaseInterfaceConfig`, `serverConfigMerge.ts:538`).
 ///
-/// 只取 `<dbmgr><databaseInterfaces><default>`(与 TS 同口径;多接口后续按需)。
-/// 密码**不回传明文**(镜像 telnet `passwordSet` 口径):`password_available`
-/// 仅表示「encrypt=false 且配置有非空明文可连」;明文由 TS 连接面就地读同
-/// 一份引擎配置(RSA 密文两侧都不解读)。
+/// Only `<dbmgr><databaseInterfaces><default>` is taken (same policy as TS; more interfaces later as needed).
+/// The password is **never returned in plaintext** (mirrors the telnet `passwordSet` policy): `password_available`
+/// only means "encrypt=false and the config has non-empty plaintext that can connect"; the plaintext is read in place by the TS connection side from the same
+/// engine config (neither side interprets the RSA ciphertext).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DatabaseProfile {
-    /// `dbmgr/databaseInterfaces/default` 段是否可得(不可得=引擎配置未找到,
-    /// 其余字段回落引擎叶子缺省,如实展示「未找到配置段」)。
+    /// Whether the `dbmgr/databaseInterfaces/default` section is available (unavailable = engine config not found,
+    /// remaining fields fall back to engine leaf defaults, honestly displayed as "config section not found").
     pub available: bool,
-    /// `<type>`(mysql/redis);redis 只展示不建连(连接面仅 mysql)。
+    /// `<type>` (mysql/redis); redis is display-only, no connection is made (the connection side is mysql-only).
     pub db_type: String,
     pub host: String,
-    /// 已按引擎语义落定:0/非法/缺省 → 3306(db_interface_mysql.cpp:166-167)。
+    /// Already settled per engine semantics: 0/invalid/missing → 3306 (db_interface_mysql.cpp:166-167).
     pub port: u16,
     pub username: String,
     pub database_name: String,
     pub character_set: String,
-    /// `<auth><encrypt>` 非 `false` 即 true(引擎默认 RSA 密文)。
+    /// `<auth><encrypt>` anything other than `false` means true (engine default is RSA ciphertext).
     pub encrypt: bool,
-    /// encrypt=false 且 `<auth><password>` 非空 → true(明文可连,不回传值)。
+    /// encrypt=false and `<auth><password>` non-empty → true (plaintext can connect, value never returned).
     pub password_available: bool,
 }
 
-/// 派生能力集合(设计 §5.2 `derive` 形状)。
+/// Derived capability set (design §5.2 `derive` shape).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeriveCapabilities {
     pub def_scan_roots: DefScanRoots,
@@ -124,11 +124,11 @@ pub struct DeriveCapabilities {
     pub debug: DebugReady,
 }
 
-/// 派生入口:由元件树 + 引擎 defaults 树 + TS 探测 facts 计算四类能力。
+/// Derivation entry: computes the four capability groups from the component tree + engine defaults tree + TS-probed facts.
 ///
-/// `custom_tree` = 元件 `kbengine.xml` 解析树(None = 无自定义配置);
-/// `defaults_tree` = 引擎 `kbengine_defaults.xml` 解析树(None = 引擎不可知,
-/// 仅用于 telnet 端口补值)。纯函数,无 fs 回调、无 vscode、无跨请求状态。
+/// `custom_tree` = parsed tree of the component `kbengine.xml` (None = no custom config);
+/// `defaults_tree` = parsed tree of the engine `kbengine_defaults.xml` (None = engine unknown,
+/// used only to fill telnet port values). Pure function: no fs callbacks, no vscode, no cross-request state.
 pub fn derive_capabilities(
     custom_tree: Option<&ConfigNode>,
     defaults_tree: Option<&ConfigNode>,
@@ -148,9 +148,9 @@ pub fn derive_capabilities(
     }
 }
 
-/// 找路径中最后一个「res」路径段起点(前为起/路径界、后为路径界/止)。
-/// 返回该段 `r` 的字节下标。空路径/无段 → None。不 panic(逐字节扫 ASCII,
-/// 只在字符界切串)。
+/// Find the start of the last "res" path segment in a path (preceded by string start/a path boundary, followed by a path boundary/string end).
+/// Returns the byte index of that segment's `r`. Empty path/no segment → None. No panic (scans ASCII byte by byte,
+/// slicing only at char boundaries).
 fn find_res_segment_start(path: &str) -> Option<usize> {
     let bytes = path.as_bytes();
     let mut found = None;
@@ -166,12 +166,12 @@ fn find_res_segment_start(path: &str) -> Option<usize> {
         }
         i += 1;
     }
-    // 只可能落在字符界(前为起或 '/'),仍防御校验
+    // Can only land on a char boundary (preceded by string start or '/'), defensive check kept anyway
     found.filter(|&i| path.is_char_boundary(i))
 }
 
-/// 由元件 `kbengine.xml` 定位路径派生 def 扫描根:
-/// `rfind("res")` 截断(锚点 = res 路径段起点)后拼 `scripts/`。
+/// Derive the def scan root from the located component `kbengine.xml` path:
+/// truncate at `rfind("res")` (anchor = start of the res path segment) then append `scripts/`.
 fn scripts_root_from_config_path(path: &str) -> Option<String> {
     let start = find_res_segment_start(path)?;
     let parent = path[..start].trim_end_matches('/');
@@ -203,17 +203,17 @@ fn derive_def_scan_roots(facts: &DeriveFacts) -> DefScanRoots {
     }
 }
 
-/// 元件 `kbengine.xml` 顶层 `<telnet_service>` 段读值(镜像
-/// `parseKbengineXmlTelnet`,`telnetService.ts:70`;树内按文档序找首段,
-/// 与正则「首个 `<telnet_service>`」一致)。端口只收正有限整数(0/负/非数
-/// 视为未指定——TS 的 NaN 端口是退化态,Rust 以 `Option<u16>` 无法表示,
-/// 此处硬化处理,文档化差异)。
+/// Read values from the component `kbengine.xml` top-level `<telnet_service>` section (mirrors
+/// `parseKbengineXmlTelnet`, `telnetService.ts:70`; finds the first section in document order within the tree,
+/// matching the regex "first `<telnet_service>`"). The port accepts only positive finite integers (0/negative/non-number
+/// all treated as unspecified — TS's NaN port is a degenerate state that Rust's `Option<u16>` cannot express,
+/// so this hardens it; documented divergence).
 struct CustomTelnet {
     port: Option<u16>,
     password: Option<String>,
 }
 
-/// 文档序首个名匹配的节点(深度优先;镜像正则首个 `<name>` 出现)。
+/// First name-matching node in document order (depth-first; mirrors the regex's first `<name>` occurrence).
 fn first_node<'a>(node: &'a ConfigNode, name: &str) -> Option<&'a ConfigNode> {
     for child in &node.children {
         if child.name == name {
@@ -248,8 +248,8 @@ fn read_custom_telnet(tree: &ConfigNode) -> Option<CustomTelnet> {
     })
 }
 
-/// 引擎 defaults 逐组件 telnet 读值(镜像 `parseKbengineDefaultsTelnet`,
-/// `telnetService.ts:104`;端口 = Number(text) 且 >0,密码取首非空)。
+/// Read per-component telnet values from the engine defaults (mirrors `parseKbengineDefaultsTelnet`,
+/// `telnetService.ts:104`; port = Number(text) and >0, password takes the first non-empty).
 struct DefaultsTelnet {
     ports: std::collections::HashMap<String, u16>,
     password: Option<String>,
@@ -259,8 +259,8 @@ fn read_defaults_telnet(tree: &ConfigNode) -> Option<DefaultsTelnet> {
     let mut ports = std::collections::HashMap::new();
     let mut password = None;
     for (component, _) in ENGINE_DEFAULT_TELNET_PORTS {
-        // 镜像正则 `<component>…</component>`:文档序首个(任意深度,含
-        // `<root>` 包裹层下)——与 parseKbengineDefaultsTelnet 的首个出现一致。
+        // Mirrors the regex `<component>…</component>`: the first in document order (any depth, including
+        // under a `<root>` wrapper) — same as parseKbengineDefaultsTelnet's first occurrence.
         let Some(comp) = first_node(tree, component) else {
             continue;
         };
@@ -314,8 +314,8 @@ fn derive_telnet(
             .unwrap_or("");
         let password_set = !password.is_empty() || !defaults_password.is_empty();
         if let Some(port) = xml.port {
-            // 显式端口:单目标,component 标为来源(镜像 buildTelnetTargets 的
-            // label 口径;settings 半的「自定义目标」留 TS)。
+            // Explicit port: single target, component marked as the source (mirrors buildTelnetTargets's
+            // label policy; the settings half's "custom targets" stay in TS).
             endpoints.push(TelnetEndpoint {
                 component: "kbengine.xml".to_string(),
                 host: "127.0.0.1".to_string(),
@@ -323,7 +323,7 @@ fn derive_telnet(
                 password_set,
             });
         } else {
-            // 无显式端口:逐组件端口 = defaults 补值 > 写死表(批112 口径)。
+            // No explicit port: per-component port = defaults fill-in > hard-coded table (batch 112 policy).
             for (component, writein) in ENGINE_DEFAULT_TELNET_PORTS {
                 let port = defaults_info
                     .as_ref()
@@ -341,7 +341,7 @@ fn derive_telnet(
     TelnetCapabilities { enabled, endpoints }
 }
 
-/// 引擎叶子缺省(镜像 TS `ENGINE_DB_INTERFACE_DEFAULTS`,
+/// Engine leaf defaults (mirrors TS `ENGINE_DB_INTERFACE_DEFAULTS`,
 /// kbengine_defaults.xml `<dbmgr><databaseInterfaces><default>`)。
 const ENGINE_DB_HOST: &str = "localhost";
 const ENGINE_DB_PORT: u16 = 3306;
@@ -350,7 +350,7 @@ const ENGINE_DB_NAME: &str = "kbe";
 const ENGINE_DB_CHARSET: &str = "utf8mb4";
 const ENGINE_DB_TYPE: &str = "mysql";
 
-/// 一份配置树里的 default 接口原始叶子(缺省 None;已 trim,空文本当 None)。
+/// raw leaves of the default interface in one config tree (None when missing; trimmed, empty text counts as None).
 struct RawDbInterface {
     db_type: Option<String>,
     host: Option<String>,
@@ -364,7 +364,7 @@ struct RawDbInterface {
 
 fn read_default_interface(tree: Option<&ConfigNode>) -> Option<RawDbInterface> {
     let dbmgr = tree.and_then(|t| first_node(t, "dbmgr"))?;
-    // 与 TS 同口径:databaseInterfaces 与 default 都是 dbmgr 的**直接**子节点。
+    // Same policy as TS: databaseInterfaces and default are both **direct** children of dbmgr.
     let interfaces = dbmgr
         .children
         .iter()
@@ -408,11 +408,11 @@ fn read_default_interface(tree: Option<&ConfigNode>) -> Option<RawDbInterface> {
     })
 }
 
-/// 数据库连接档案派生(CLONE-P5 骨架):`dbmgr/databaseInterfaces/default`
-/// 连接要素,custom(元件 kbengine.xml)非空叶子覆盖 defaults,叶子缺省回落
-/// 引擎常量;端口 0/非法/缺省 → 3306;encrypt 非 `false` 即密文(默认)。
-/// 密码不回传值——`password_available` 仅标记「明文可读」(encrypt=false 且
-/// 非空),明文由 TS 连接面读同一份引擎配置,两侧都不解读 RSA 密文。
+/// Database connection profile derivation (CLONE-P5 skeleton): the `dbmgr/databaseInterfaces/default`
+/// connection elements; custom (component kbengine.xml) non-empty leaves override defaults, missing leaves fall back to
+/// engine constants; port 0/invalid/missing → 3306; encrypt anything other than `false` means ciphertext (default).
+/// The password value is never returned — `password_available` only marks "plaintext readable" (encrypt=false and
+/// non-empty); the plaintext is read by the TS connection side from the same engine config, and neither side interprets the RSA ciphertext.
 fn derive_database(
     custom_tree: Option<&ConfigNode>,
     defaults_tree: Option<&ConfigNode>,
@@ -457,7 +457,7 @@ fn derive_database(
         defaults_raw.as_ref().and_then(|r| r.character_set.clone()),
     )
     .unwrap_or_else(|| ENGINE_DB_CHARSET.to_string());
-    // encrypt:引擎语义「非 false 即密文」(缺省 = true,TS 同口径)。
+    // encrypt: engine semantics "anything other than false means ciphertext" (missing = true, same policy as TS).
     let encrypt_text = pick(
         custom_raw.as_ref().and_then(|r| r.encrypt_text.clone()),
         defaults_raw.as_ref().and_then(|r| r.encrypt_text.clone()),
@@ -496,7 +496,7 @@ fn derive_debug(def: &DefScanRoots, entry_scripts: &[EntryScriptFact]) -> DebugR
             ));
         }
     }
-    // 致命:无任何可扫描根(无 res 锚点且无工作区根)——派生无法继续。
+    // Fatal: no scannable root at all (no res anchor and no workspace root) — derivation cannot continue.
     let fatal = def.roots.is_empty();
     if fatal {
         reasons.push("no def scan root (no res anchor and no workspace root)".to_string());

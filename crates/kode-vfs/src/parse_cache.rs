@@ -1,33 +1,33 @@
-//! VFS-011 解析缓存:每文档仅保留最新有效快照 + 负缓存。
+//! VFS-011 parse cache: keep only the latest valid snapshot per document + a negative cache.
 //!
-//! - `valid`:`DocumentKey → (输入指纹, 解析产物 Arc<V>)`。**同一文档只留
-//!   最新一份**(新产物覆盖旧产物——最近成功 AST 语义);输入指纹不符即视为
-//!   未命中,绝不过期值冒充新值(ARCH-005)。
-//! - `negative`:解析失败的文档记 (输入指纹, 原因),同输入不重复解析;
-//!   文档一变指纹就变,负缓存自动失效。
-//! - 失效入口与 VFS-012 对齐:`invalidate`(删/改名)、`invalidate_root`
-//!   (根切换)、`clear`。
-//! - CORE-013 基础版:**驻留预算 + 二次机会近似 LRU**。`with_budget` 给出
-//!   权重上限与单条目权重函数(单位由调用方定义;kode-parser 用「驻留内容
-//!   自有字符串字节」作下界代理),超预算时按插入序时钟扫描驱逐:命中置
-//!   「近期用过」位,扫描先清位缓刑一轮、再遇才驱逐;失效产生的陈旧时钟键
-//!   惰性跳过,比例失衡时压缩。缺省无界,既有行为零变化。
+//! - `valid`: `DocumentKey → (input fingerprint, parsed artifact Arc<V>)`. **A document keeps only
+//!   the latest one** (the new artifact overwrites the old — latest successful AST semantics); a fingerprint mismatch counts as
+//!   a miss; a stale value never impersonates a fresh one (ARCH-005).
+//! - `negative`: documents that failed parsing record (input fingerprint, reason); the same input is not parsed twice;
+//!   any document change changes the fingerprint, auto-invalidating the negative cache.
+//! - Invalidation entries align with VFS-012: `invalidate` (delete/rename), `invalidate_root``
+//!   (root switch), `clear`.
+//! - CORE-013 base version: **residency budget + second-chance approximate LRU**. `with_budget` takes
+//!   a weight cap and a per-entry weight function (unit defined by the caller; kode-parser uses "resident content
+//!   owned string bytes" as a lower-bound proxy); over budget, evict by an insertion-order clock sweep: a hit sets
+//!   the "recently used" bit, the sweep first clears the bit for one reprieve and evicts only on re-encounter; stale clock keys
+//!   left by invalidation are skipped lazily, compacted when proportions drift. Unbounded by default; existing behavior unchanged.
 //!
-//! 输入指纹用 FNV-1a(内容 + 长度):基础版零依赖;语义级指纹(HR-HASH-003)
-//! 随后续 PR 替换,本模块接口不变。
+//! Input fingerprint uses FNV-1a (content + length): zero dependencies in the base version; a semantic-level fingerprint (HR-HASH-003)
+//! replaces it in a later PR; this module's interface stays unchanged.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use crate::store::{DocumentKey, RootId};
 
-/// 内容指纹(FNV-1a 64;含长度防尾碰撞)。
+/// Content fingerprint (FNV-1a 64; length included to guard tail collisions).
 pub fn content_fingerprint(text: &str) -> u64 {
     content_fingerprint_bytes(text.as_bytes())
 }
 
-/// 字节面内容指纹(与 [`content_fingerprint`] 同算法同长度混合;RUST-127
-/// 持久化帧的损坏检测走这里,payload 是任意字节非 UTF-8)。
+/// Byte-face content fingerprint (same algorithm and length mixing as [`content_fingerprint`]; RUST-127
+/// persisted-frame corruption detection goes through here; the payload is arbitrary bytes, not UTF-8).
 pub fn content_fingerprint_bytes(bytes: &[u8]) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in bytes {
@@ -40,7 +40,7 @@ pub fn content_fingerprint_bytes(bytes: &[u8]) -> u64 {
 struct ValidEntry<V> {
     input: u64,
     value: Arc<V>,
-    /// CORE-013:近期用过位(get 命中置位,驱逐扫描先清位缓刑一轮)。
+    /// CORE-013: recently-used bit (set on a get hit; the eviction sweep clears it first for one reprieve).
     recent: bool,
 }
 
@@ -49,32 +49,32 @@ struct NegativeEntry {
     reason: String,
 }
 
-/// 驻留预算(权重单位由调用方定义;CORE-013 基础版用「驻留内容自有字符串
-/// 字节」作下界代理,非 RSS 直测——2026-11-15 RUST-129 实测 def 形态
-/// RSS ≈ 字节权重 ×3,换算系数归调用方配置面)。
+/// Residency budget (weight unit defined by the caller; the CORE-013 base version uses "resident content owned string
+/// bytes" as a lower-bound proxy, not a direct RSS measure — measured 2026-11-15 in RUST-129: the def shape gives
+/// RSS ≈ byte weight x3; the conversion factor belongs to the caller's configuration).
 struct Budget<V> {
-    /// 权重上限;单条目超限时该条目插入即被驱逐(预算绝不无限超出)。
+    /// Weight cap; when a single entry exceeds it, that entry is evicted right at insert (the budget is never exceeded without bound).
     max_weight: u64,
     weight: Arc<dyn Fn(&V) -> u64 + Send + Sync>,
 }
 
-/// 解析缓存(V 泛型:AST/符号表/诊断集等)。
+/// Parse cache (V generic: AST/symbol tables/diagnostic sets etc.).
 pub struct ParseCache<V> {
     valid: HashMap<DocumentKey, ValidEntry<V>>,
     negative: HashMap<DocumentKey, NegativeEntry>,
-    /// CORE-013 驻留预算。None = 无界(既有行为,零变化)。
+    /// CORE-013 residency budget. None = unbounded (existing behavior, zero change).
     budget: Option<Budget<V>>,
-    /// 二次机会时钟环:插入序;失效产生的陈旧键惰性跳过,比例失衡时压缩。
+    /// Second-chance clock ring: insertion order; stale keys from invalidation are skipped lazily, compacted when proportions drift.
     clock: VecDeque<DocumentKey>,
-    /// 当前有效条目权重合计(仅预算面维护;无界缓存恒 0)。
+    /// Total weight of currently valid entries (maintained only on the budget face; always 0 for an unbounded cache).
     weight_total: u64,
-    /// 累计驱逐条目数(CORE-013 预算面观测)。
+    /// Cumulative evicted entry count (CORE-013 budget-face observation).
     evictions: u64,
 }
 
 impl<V> std::fmt::Debug for ParseCache<V> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // 不打印 V(可能巨大),只打印条目数。
+        // Do not print V (possibly huge); print only the entry counts.
         f.debug_struct("ParseCache")
             .field("valid", &self.valid.len())
             .field("negative", &self.negative.len())
@@ -100,8 +100,8 @@ impl<V> ParseCache<V> {
         ParseCache::default()
     }
 
-    /// CORE-013 基础版:带驻留预算的缓存。`weight` 给出单条目驻留权重,
-    /// 合计超 `max_weight` 时按二次机会近似 LRU 驱逐。
+    /// CORE-013 base version: cache with a residency budget. `weight` gives the per-entry residency weight;
+    /// when the total exceeds `max_weight`, evict by second-chance approximate LRU.
     pub fn with_budget(
         max_weight: u64,
         weight: impl Fn(&V) -> u64 + Send + Sync + 'static,
@@ -115,8 +115,8 @@ impl<V> ParseCache<V> {
         }
     }
 
-    /// 命中最新的有效快照:仅在输入指纹一致时返回;命中置「近期用过」位
-    /// (CORE-013:驱逐扫描先清位给一次缓刑)。
+    /// Hit the latest valid snapshot: returned only when the input fingerprint matches; a hit sets the "recently used" bit
+    /// (CORE-013: the eviction sweep clears the bit first, granting one reprieve).
     pub fn get(&mut self, key: &DocumentKey, input_fingerprint: u64) -> Option<Arc<V>> {
         let entry = self.valid.get_mut(key)?;
         if entry.input == input_fingerprint {
@@ -127,18 +127,18 @@ impl<V> ParseCache<V> {
         }
     }
 
-    /// RUST-125:缓冲活跃通知(打开/编辑触达面)——置「近期用过」位给一次
-    /// 驱逐缓刑。条目无效(未驻留/已驱逐)时零操作。缓刑而非硬 pin:硬 pin
-    /// 会在超预算时形成无界驻留(违背冷热分层初衷);有效键恒在时钟环
-    /// (insert/enforce 清位均回环),置位即可被下一轮扫描保护。
+    /// RUST-125: buffer active notifications (open/edit touch face) — set the "recently used" bit to grant one
+    /// eviction reprieve. Zero-op when the entry is invalid (not resident/already evicted). A reprieve, not a hard pin: a hard pin
+    /// would form unbounded residency when over budget (defeating the hot/cold layering intent); a valid key is always on the clock ring
+    /// (insert/enforce clear bits in a full loop), so setting the bit protects it on the next sweep.
     pub fn mark_recent(&mut self, key: &DocumentKey) {
         if let Some(entry) = self.valid.get_mut(key) {
             entry.recent = true;
         }
     }
 
-    /// 记录一次成功解析:覆盖同文档旧值(仅保留最新有效快照);预算面下
-    /// 超限即按近似 LRU 驱逐。
+    /// Record one successful parse: overwrite the same document's old value (keep only the latest valid snapshot); on the budget face,
+    /// exceeding the cap evicts by approximate LRU.
     pub fn insert(&mut self, key: DocumentKey, input_fingerprint: u64, value: V) {
         self.negative.remove(&key);
         let (max, weight) = match self.budget.as_ref() {
@@ -148,7 +148,7 @@ impl<V> ParseCache<V> {
                 Arc::new(|_: &V| 0u64) as Arc<dyn Fn(&V) -> u64 + Send + Sync>,
             ),
         };
-        // 替换同键:先扣旧值权重再计新值。
+        // Replace same key: subtract the old value's weight first, then count the new one.
         if let Some(old) = self.valid.remove(&key) {
             self.weight_total -= weight(&old.value);
         }
@@ -165,7 +165,7 @@ impl<V> ParseCache<V> {
         self.enforce(max, &*weight);
     }
 
-    /// 负缓存命中:同输入的失败不重复解析。
+    /// Negative cache hit: a failure on the same input is not parsed twice.
     pub fn get_negative(&self, key: &DocumentKey, input_fingerprint: u64) -> Option<&str> {
         let entry = self.negative.get(key)?;
         if entry.input == input_fingerprint {
@@ -175,7 +175,7 @@ impl<V> ParseCache<V> {
         }
     }
 
-    /// 记录一次解析失败(同输入去重;成功写入会清掉负缓存)。
+    /// Record one parse failure (deduped per input; a successful write clears the negative cache).
     pub fn insert_negative(
         &mut self,
         key: DocumentKey,
@@ -192,7 +192,7 @@ impl<V> ParseCache<V> {
         );
     }
 
-    /// VFS-012:删除/重命名失效。
+    /// VFS-012: invalidate on delete/rename.
     pub fn invalidate(&mut self, key: &DocumentKey) {
         if let Some(old) = self.valid.remove(key) {
             self.subtract_weight(&old.value);
@@ -200,7 +200,7 @@ impl<V> ParseCache<V> {
         self.negative.remove(key);
     }
 
-    /// 根切换失效(VFS-013)。
+    /// Invalidate on root switch (VFS-013).
     pub fn invalidate_root(&mut self, root: RootId) {
         self.valid.retain(|key, _| key.root != root);
         self.negative.retain(|key, _| key.root != root);
@@ -214,17 +214,17 @@ impl<V> ParseCache<V> {
         self.weight_total = 0;
     }
 
-    /// 当前有效条目权重合计(仅预算面有意义;无界缓存恒 0)。
+    /// Total weight of currently valid entries (meaningful only on the budget face; always 0 for an unbounded cache).
     pub fn resident_weight(&self) -> u64 {
         self.weight_total
     }
 
-    /// 累计驱逐条目数(CORE-013 预算面观测)。
+    /// Cumulative evicted entry count (CORE-013 budget-face observation).
     pub fn evictions(&self) -> u64 {
         self.evictions
     }
 
-    /// 驻留预算上限(无界缓存 = None;装配观测面用,不改行为)。
+    /// Residency budget cap (unbounded cache = None; for the assembly observation face, no behavior change).
     pub fn budget_bytes(&self) -> Option<u64> {
         self.budget.as_ref().map(|b| b.max_weight)
     }
@@ -233,8 +233,8 @@ impl<V> ParseCache<V> {
         self.valid.len()
     }
 
-    /// 条目是否有效驻留(纯观测,**不置近期位**——get 的命中置位会续缓刑,
-    /// 断言驱逐行为必须走这里)。
+    /// Whether the entry is validly resident (pure observation, **does not set the recent bit** — a get hit would set it and extend the reprieve,
+    /// so eviction-behavior assertions must go through here).
     pub fn contains(&self, key: &DocumentKey) -> bool {
         self.valid.contains_key(key)
     }
@@ -243,8 +243,8 @@ impl<V> ParseCache<V> {
         self.negative.len()
     }
 
-    /// RUST-133:负缓存全量枚举(索引缺口 partial 面的记录源)——按
-    /// (root, 路径) 字典序,HashMap 遍历序不稳定故排序产出,reason 拷贝。
+    /// RUST-133: full negative-cache enumeration (record source for the index-gap partial face) — sorted by
+    /// (root, path) lexicographic order; HashMap iteration order is unstable, so output is sorted and reason is copied.
     pub fn negative_entries(&self) -> Vec<(DocumentKey, String)> {
         let mut entries: Vec<(DocumentKey, String)> = self
             .negative
@@ -256,18 +256,18 @@ impl<V> ParseCache<V> {
         entries
     }
 
-    /// 超预算驱逐:二次机会时钟扫描,recent 条目清位缓刑一轮,再遇才驱逐;
-    /// 时钟环里的陈旧键(条目已失效)惰性跳过,比例失衡时压缩。
+    /// Over-budget eviction: second-chance clock sweep; recent entries get their bit cleared for one reprieve and are evicted only on re-encounter;
+    /// stale keys on the clock ring (entry already invalidated) are skipped lazily, compacted when proportions drift.
     ///
-    /// 终止性:每轮要么驱逐(recent 清位后必然再遇即驱逐),要么弹出陈旧键;
-    /// 单条目自身超限时最终被驱逐(预算绝不无限超出)。极端退化(时钟耗尽
-    /// 仍无牺牲者=实现不变量被破坏)按保守策略清空驻留,绝不卡死。
+    /// Termination: each round either evicts (a recent entry with a cleared bit is necessarily evicted on re-encounter) or pops a stale key;
+    /// an entry that alone exceeds the limit is eventually evicted (the budget is never exceeded without bound). Extreme degradation (clock exhausted
+    /// with no victim = an implementation invariant is broken) clears residency as a conservative fallback, never hangs.
     fn enforce(&mut self, max: u64, weight: &(dyn Fn(&V) -> u64 + Send + Sync)) {
         while self.weight_total > max {
             let mut victim = None;
             while let Some(key) = self.clock.pop_front() {
                 match self.valid.get_mut(&key) {
-                    // 条目已被失效删除 → 陈旧键,继续扫。
+                    // entry already removed by invalidation → stale key, keep sweeping.
                     None => continue,
                     Some(entry) => {
                         if entry.recent {
@@ -298,7 +298,7 @@ impl<V> ParseCache<V> {
         }
     }
 
-    /// 扣除单条目权重(仅预算面)。
+    /// Subtract a single entry's weight (budget face only).
     fn subtract_weight(&mut self, value: &Arc<V>) {
         if let Some(budget) = self.budget.as_ref() {
             let weight = budget.weight.clone();
@@ -306,7 +306,7 @@ impl<V> ParseCache<V> {
         }
     }
 
-    /// 失效批量发生(根切换)后重算权重合计。
+    /// Recompute the weight total after a bulk invalidation (root switch).
     fn reset_weight_total(&mut self) {
         let Some(budget) = self.budget.as_ref() else {
             self.weight_total = 0;
@@ -333,7 +333,7 @@ mod tests {
         let fp1 = content_fingerprint("v1");
         cache.insert(k.clone(), fp1, "ast-v1".into());
         assert_eq!(cache.get(&k, fp1).unwrap().as_str(), "ast-v1");
-        // 新解析覆盖旧值:旧指纹立刻未命中。
+        // a new parse overwrites the old value: the old fingerprint misses immediately.
         let fp2 = content_fingerprint("v2");
         cache.insert(k.clone(), fp2, "ast-v2".into());
         assert!(cache.get(&k, fp1).is_none());
@@ -348,19 +348,19 @@ mod tests {
         let fp = content_fingerprint("<Entity>");
         cache.insert_negative(k.clone(), fp, "unterminated tag");
         assert_eq!(cache.get_negative(&k, fp), Some("unterminated tag"));
-        // 内容一变,负缓存自动失效。
+        // any content change auto-invalidates the negative cache.
         assert!(cache
             .get_negative(&k, content_fingerprint("<Entity/>"))
             .is_none());
-        // 成功解析清掉负缓存。
+        // a successful parse clears the negative cache.
         cache.insert(k.clone(), fp, "ast".into());
         assert_eq!(cache.negative_len(), 0);
     }
 
     #[test]
     fn negative_entries_sorted_and_reason_copied() {
-        // RUST-133:HashMap 遍历序不稳定 → 枚举必须按 (root, 路径) 字典序;
-        // reason 是拷贝非借用(消费面拿走 Vec 后缓存仍可变)。
+        // RUST-133: HashMap iteration order is unstable → enumeration must sort by (root, path) lexicographic order;
+        // reason is a copy, not a borrow (the consumer takes the Vec while the cache stays mutable).
         let mut cache: ParseCache<String> = ParseCache::new();
         cache.insert_negative(key(2, "/w/zz.def"), 1, "root-2");
         cache.insert_negative(key(1, "/w/aa.def"), 2, "root-1-aa");
@@ -371,7 +371,7 @@ mod tests {
         assert_eq!(entries[1].1, "root-1-mm");
         assert_eq!(entries[2].1, "root-2");
         assert_eq!(entries[0].0.uri.as_path(), "/w/aa.def");
-        // 成功写入清掉负缓存后枚举同步收缩。
+        // after a successful write clears the negative cache, the enumeration shrinks in step.
         cache.insert(key(1, "/w/aa.def"), 2, "ast".into());
         assert_eq!(cache.negative_entries().len(), 2);
     }
@@ -399,7 +399,7 @@ mod tests {
 
     #[test]
     fn debug_fmt_shows_entry_counts_not_values() {
-        // Debug 不打印 V(可能巨大),只打印 valid/negative 条目数。
+        // Debug does not print V (possibly huge), only the valid/negative entry counts.
         let mut cache: ParseCache<String> = ParseCache::new();
         assert_eq!(format!("{cache:?}"), "ParseCache { valid: 0, negative: 0 }");
         let k = key(1, "/w/a.def");
@@ -425,10 +425,10 @@ mod tests {
         assert!(cache.get(&k, content_fingerprint("v")).is_none());
     }
 
-    // ---- CORE-013 预算面 ----
+    // ---- CORE-013 budget face ----
 
-    // &String 在此是类型所需:ParseCache::with_budget 的权重契约是 Fn(&V),
-    // V=String 时签名必须逐字匹配(&str 反而进不了泛型位)。
+    // &String here is required by the type: ParseCache::with_budget's weight contract is Fn(&V),
+    // and with V=String the signature must match exactly (&str cannot even take the generic slot).
     #[allow(clippy::ptr_arg)]
     fn len_weight(value: &String) -> u64 {
         value.len() as u64
@@ -443,10 +443,10 @@ mod tests {
         cache.insert(a.clone(), 1, "0123456789".into());
         cache.insert(b.clone(), 1, "9876543210".into());
         assert_eq!(cache.resident_weight(), 20);
-        // 命中 A:二次机会保护。
+        // hit A: second-chance protection.
         assert_eq!(cache.get(&a, 1).unwrap().as_str(), "0123456789");
         cache.insert(c.clone(), 1, "abcdefghij".into());
-        // B(最久未用)被驱逐,A 因近期命中获缓刑。
+        // B (least recently used) is evicted; A gets a reprieve from the recent hit.
         assert!(cache.get(&a, 1).is_some(), "近期命中条目必须被保护");
         assert!(cache.get(&b, 1).is_none(), "最久未用条目必须被驱逐");
         assert_eq!(cache.evictions(), 1);
@@ -460,16 +460,16 @@ mod tests {
         let b = key(2, "/w/b.def");
         cache.insert(a.clone(), 1, "0123456789".into());
         cache.insert(b.clone(), 1, "9876543210".into());
-        // RUST-125:打开事件触达(无指纹 get,纯 mark_recent)。
+        // RUST-125: open event touch (no fingerprint get, pure mark_recent).
         cache.mark_recent(&a);
         cache.insert(key(3, "/w/c.def"), 1, "abcdefghij".into());
-        // b(未触达)被逐,a 因 mark_recent 缓刑存活(contains 纯观测,
-        // get 的命中置位会污染断言)。
+        // b (untouched) is evicted; a survives on the mark_recent reprieve (contains is pure observation,
+        // a get hit would set the bit and pollute the assertion).
         assert!(cache.contains(&a), "mark_recent 必须缓刑一轮");
         assert!(!cache.contains(&b), "未触达条目先被驱逐");
-        // 缓刑窗口有限:清位后 a 移至环尾,后续超限轮次先逐环头(c),
-        // 持续超限最终轮到 a——长置未动的打开文件最终让位,不虚构硬 pin
-        // (二次机会时钟的近似 LRU 语义,牺牲者序=环序非严格 LRU 序)。
+        // The reprieve window is finite: after its bit is cleared a moves to the ring tail; later over-budget rounds evict the ring head first (c),
+        // and sustained over-budget eventually reaches a — a long-untouched open file gives way in the end, no fabricated hard pin
+        // (second-chance clock approximate-LRU semantics; victim order = ring order, not strict LRU order).
         cache.insert(key(4, "/w/d.def"), 1, "klmnopqrst".into());
         assert!(!cache.contains(&key(3, "/w/c.def")), "环头未触达条目先逐");
         cache.insert(key(5, "/w/e.def"), 1, "uvwxyz0123".into());
@@ -489,7 +489,7 @@ mod tests {
         let mut cache: ParseCache<String> = ParseCache::with_budget(5, len_weight);
         let k = key(1, "/w/huge.def");
         cache.insert(k.clone(), 1, "0123456789".into());
-        // 单条目即超限:插入即驱逐,预算绝不无限超出(终止性守卫)。
+        // a single entry alone exceeds the budget: evicted at insert, the budget is never exceeded without bound (termination guard).
         assert!(cache.get(&k, 1).is_none());
         assert_eq!(cache.valid_len(), 0);
         assert_eq!(cache.resident_weight(), 0);
@@ -504,7 +504,7 @@ mod tests {
         let c = key(3, "/w/c.def");
         cache.insert(a.clone(), 1, "0123456789".into());
         cache.insert(b.clone(), 1, "9876543210".into());
-        // 指纹不符的「未命中」不得置近期位:过期条目不享受缓刑。
+        // a fingerprint-mismatch "miss" must not set the recent bit: stale entries get no reprieve.
         assert!(cache.get(&a, 42).is_none());
         cache.insert(c.clone(), 1, "abcdefghij".into());
         assert!(cache.get(&a, 1).is_none(), "过期命中不得保护条目");
@@ -521,8 +521,8 @@ mod tests {
         assert_eq!(cache.resident_weight(), 8, "替换同键必须重算权重");
         assert_eq!(cache.get(&a, 2).unwrap().as_str(), "01234567");
         cache.insert(b.clone(), 1, "9876543210".into());
-        // 8+10=18 > 15:驱逐 A(recent 位在 get 时已置位,先清位缓刑,
-        // 时钟环扫描 B 后回环再遇 A 驱逐——两轮内必收敛)。
+        // 8+10=18 > 15: evict A (its recent bit was set at get; the bit is cleared first for a reprieve,
+        // and after sweeping B the clock ring loops back to A and evicts — converges within two rounds).
         assert!(cache.get(&b, 1).is_some());
         assert!(cache.get(&a, 2).is_none(), "超限后必须驱逐到预算内");
         assert!(cache.resident_weight() <= 15);
@@ -539,7 +539,7 @@ mod tests {
         cache.invalidate(&a);
         assert_eq!(cache.resident_weight(), 10, "失效必须同步扣权重");
         cache.insert(c.clone(), 1, "abcdefghij".into());
-        // 10+10=20 恰好预算内:不得误驱逐。
+        // 10+10=20 is exactly within budget: no wrongful eviction.
         assert_eq!(cache.evictions(), 0);
         assert!(cache.get(&b, 1).is_some());
         assert!(cache.get(&c, 1).is_some());
@@ -573,7 +573,7 @@ mod tests {
 
     #[test]
     fn budget_keeps_lookup_correct_under_pressure() {
-        // 驱逐只丢缓存不丢正确性:重插即重建。
+        // eviction loses only the cache, not correctness: re-inserting rebuilds it.
         let mut cache: ParseCache<String> = ParseCache::with_budget(12, len_weight);
         let a = key(1, "/w/a.def");
         let b = key(2, "/w/b.def");
@@ -591,7 +591,7 @@ mod tests {
 
     #[test]
     fn budget_bytes_face() {
-        // 有界=Some(透传),缺省无界=None:与 dep 层访问器同口径。
+        // bounded=Some (pass-through), default unbounded=None: same rule as the dep-layer accessor.
         assert_eq!(
             ParseCache::<String>::with_budget(20, len_weight).budget_bytes(),
             Some(20)
@@ -605,7 +605,7 @@ mod tests {
         let fp = content_fingerprint("v");
         let a = key(1, "/w/a.def");
         cache.insert(a.clone(), fp, "0123456789".into());
-        // 失效只删 valid,陈旧键滞留 clock → 扫描弹到时走跳过臂
+        // invalidation deletes only valid, stale keys linger in the clock → the sweep takes the skip arm when it pops them
         cache.invalidate(&a);
         cache.insert(key(1, "/w/b.def"), fp, "x".repeat(25));
         assert_eq!(cache.valid_len(), 0, "超限条目被驱逐");
@@ -621,7 +621,7 @@ mod tests {
             cache.insert(k.clone(), fp, "x".into());
             cache.invalidate(&k);
         }
-        // clock 71 键 vs valid 1:71 > 1*2+64 → 比例压缩;未超预算不得驱逐
+        // clock 71 keys vs valid 1: 71 > 1*2+64 → proportional compaction; no eviction when within budget
         cache.insert(key(1, "/w/keep.def"), fp, "y".into());
         assert_eq!(cache.valid_len(), 1);
         assert_eq!(cache.evictions(), 0, "未超预算不得驱逐");

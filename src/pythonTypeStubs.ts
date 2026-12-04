@@ -1,25 +1,25 @@
 /**
- * types.xml 自定义类型 → Python 类型桩(docs/design/def-pyi-stubs.md §6):
- * 把 entity_defs/types.xml 里的自定义类型(utype)按「文件分件」发射成
- * `<typings 根>/<scripts 镜像相对目录>/kbe_types.pyi`。
+ * types.xml custom types → Python type stubs (docs/design/def-pyi-stubs.md §6):
+ * emit the custom types (utype) in entity_defs/types.xml, split per file, into
+ * `<typings root>/<scripts mirror-relative dir>/kbe_types.pyi`.
  *
- * 产物形态(B 单,2026-10-21):纯 .pyi 声明桩,镜像 scripts 树逐 types.xml
- * 出一份,收在 kode 自管的独立 typings 根(默认 .kbengine/stubs,照常走
- * stubDir 三级解析)。T-04 取舍:不做 types.xml 同目录同名 sidecar——
- * types.pyi 落回工程 scripts 树会把生成物混进用户资产树,还有 .pyi 遮蔽
- * 用户 .py 的红线风险沿目录扩散;改走「镜像树 + 独立根」,与 kbengine 仓
- * typings/ 的分层形态同构。旧版单文件 kbe_types.py 的 extraPaths 并入判定
- * 保留(typeStubArtifactExists),迁移期残留也能接上。
+ * Artifact shape (B ticket, 2026-10-21): pure .pyi declaration stubs, one per types.xml in the
+ * mirrored scripts tree, collected under a kode-managed standalone typings root (default
+ * .kbengine/stubs, still through stubDir 3-level resolution). T-04 tradeoff: no same-dir
+ * same-name sidecar for types.xml — dropping types.pyi into the project scripts tree would mix
+ * generated artifacts into the user asset tree and spread the red-line risk of .pyi shadowing
+ * user .py along directories; use "mirror tree + standalone root" instead, isomorphic to the
+ * kbengine repo typings/ layering.
+ * The old single-file kbe_types.py extraPaths merge detection is kept (typeStubArtifactExists); migration leftovers still connect.
  *
- * 映射口径:FIXED_DICT → TypedDict(属性按 types.xml 文档序);别名
- * (<Type 别名=底层/>)逐层解析到引擎注册的内建类型再映射 Python 类型。
- * 注册名以 kbe/src/lib/entitydef/datatypes.cpp DataTypes::initialize 的
- * addDataType 注册面为准,映射值沿用 PYTHON_BUILTIN_TYPE_ANNOTATIONS
- * (整型族→int、FLOAT/DOUBLE→float、STRING/UNICODE→str、BLOB→bytes、
- * VECTOR2/3/4→定长 Tuple、PYTHON 系与 ENTITYCALL→Any 族),不自创条目。
- * 循环别名保留环检测,整链跳过;任何发射出去的声明名必须已解析或在本文件
- * 已定义,禁止裸名悬挂。内容确定性优先:头部不带时间戳,同输入逐字节同
- * 输出,才撑得起与 KBEngine.pyi 同一套「内容一致零写」纪律。
+ * Mapping: FIXED_DICT → TypedDict (properties in types.xml document order); aliases
+ * (<Type alias=base/>) resolve layer by layer to the engine-registered builtin then map to Python types.
+ * Registration names follow the addDataType surface of DataTypes::initialize in kbe/src/lib/entitydef/datatypes.cpp; mapped values reuse PYTHON_BUILTIN_TYPE_ANNOTATIONS
+ * (int family→int, FLOAT/DOUBLE→float, STRING/UNICODE→str, BLOB→bytes,
+ * VECTOR2/3/4→fixed-length Tuple, PYTHON family and ENTITYCALL→Any family), no entries invented.
+ * Cyclic aliases keep cycle detection and skip the whole chain; every emitted declared name must
+ * be resolved or defined in this file, no dangling bare names. Content determinism first: no
+ * timestamp in the header; identical input gives byte-identical output, upholding the "identical content, zero write" discipline shared with KBEngine.pyi.
  */
 
 import * as vscode from 'vscode';
@@ -46,22 +46,22 @@ import { FIXED_DICT_TYPE_NAME } from './backend/kbengineMetadata';
 
 export const PYTHON_TYPE_STUB_FILE_NAME = 'kbe_types.pyi';
 
-/** 旧版单文件产物名(B 单前);extraPaths 接线对盘上残留保持并入(迁移期) */
+/** Legacy single-file artifact name (pre-B ticket); extraPaths wiring keeps merging on-disk leftovers (migration period) */
 export const PYTHON_TYPE_STUB_LEGACY_FILE_NAME = 'kbe_types.py';
 
 /**
- * KBEngine API 桩里的引擎级类型别名(docs/design/def-pyi-stubs.md 与引擎
- * typings 同源)。types.xml 属性引用它们时按名透传,并在头部从 KBEngine 导入;
- * 其余未知名字仍兜底成 Any,避免发射无出处的引用。
+ * Engine-level type aliases in the KBEngine API stubs (docs/design/def-pyi-stubs.md, same
+ * source as the engine typings). types.xml properties referencing them pass through by name and
+ * are imported from KBEngine in the header; other unknown names still fall back to Any, avoiding emitted references with no provenance.
  */
 const KBENGINE_TYPE_ALIASES = new Set(['Address', 'WatcherValue']);
 
 /**
- * KBEngine 内置类型 → Python 注解。与 clientSdkGenerator 的 TS_BUILTIN_TYPES
- * 同一张语义表的 Python 面,注册名对齐 datatypes.cpp 的 addDataType 注册面:
- * 整型归 int、浮点归 float、字符串归 str;PY_DICT/PY_TUPLE/PY_LIST 用 typing
- * 泛型(py3.7 安全,future-annotations 帮不到模块级赋值);引擎侧无对应物的
- * ENTITYCALL 与 PYTHON(PythonType = 任意可 pickle 对象,datatype.h:528)归 Any。
+ * KBEngine builtin types → Python annotations. The Python face of the same semantic table as
+ * clientSdkGenerator's TS_BUILTIN_TYPES; registration names align with datatypes.cpp addDataType:
+ * int family→int, float family→float, string family→str; PY_DICT/PY_TUPLE/PY_LIST use typing
+ * generics (py3.7-safe, future-annotations does not help module-level assignments); ENTITYCALL and
+ * PYTHON (PythonType = any picklable object, datatype.h:528), which have no engine-side counterpart, map to Any.
  */
 export const PYTHON_BUILTIN_TYPE_ANNOTATIONS: Record<string, string> = {
   UINT8: 'int',
@@ -88,20 +88,20 @@ export const PYTHON_BUILTIN_TYPE_ANNOTATIONS: Record<string, string> = {
   BLOB: 'bytes'
 };
 
-/** 未识别类型的兜底注解(有损但合法,分析 §2 口径) */
+/** Fallback annotation for unrecognized types (lossy but valid, per analysis §2) */
 export const PYTHON_TYPE_STUB_FALLBACK = 'Any';
 
 export interface PythonTypeStubClassEntry {
   kind: 'class';
   name: string;
   properties: Array<{ name: string; annotation: string }>;
-  /** FIXED_DICT 类型节点声明行(1 起);测试注入缺源时为 null */
+  /** Declaration line of the FIXED_DICT type node (1-based); null when test injection lacks a source */
   sourceLine?: number | null;
-  /** 源文件标签(types.xml / alias.xml);合并分件逐条可分 */
+  /** Source file tag (types.xml / alias.xml); per-entry distinguishable in merged partitions */
   sourceFile?: string;
-  /** 属性名 → 属性行或内联 <Type> 行(1 起) */
+  /** Property name → property line or inline <Type> line (1-based) */
   propertySourceLines?: Record<string, number | null>;
-  /** IDX-REL-004: 内联 FIXED_DICT 合成条目标记(注册表名即展平标识符) */
+  /** IDX-REL-004: marker for synthesized inline FIXED_DICT entries (registry name is the flattened identifier) */
   synthetic?: boolean;
 }
 
@@ -109,9 +109,9 @@ export interface PythonTypeStubAliasEntry {
   kind: 'alias';
   name: string;
   annotation: string;
-  /** 别名节点声明行(1 起);测试注入缺源时为 null */
+  /** Declaration line of the alias node (1-based); null when test injection lacks a source */
   sourceLine?: number | null;
-  /** 源文件标签(types.xml / alias.xml);合并分件逐条可分 */
+  /** Source file tag (types.xml / alias.xml): per-entry distinguishable between the two sources in merged partitions */
   sourceFile?: string;
 }
 
@@ -123,7 +123,7 @@ export interface PythonTypeStubSkipped {
 }
 
 export interface PythonTypeStubPlan {
-  /** 可直接落盘的模块全文;零条目可发射时为 null(不生成文件) */
+  /** Full module text ready to write to disk; null when zero entries are emittable (no file generated) */
   content: string | null;
   entries: PythonTypeStubEntry[];
   skipped: PythonTypeStubSkipped[];
@@ -133,7 +133,7 @@ function joinPath(...segments: string[]): string {
   return segments.join('/').replace(/\\/g, '/');
 }
 
-/** 类型桩约定路径:typings 根(kode 自管默认目录)下的根级分件(fallback 布局) */
+/** Type stub conventional path: root-level partition under the typings root (kode-managed default dir, fallback layout) */
 export function kbeTypeStubFilePath(
   workspaceRoot: string,
   managedDirName: string = MANAGED_DIR_DEFAULT
@@ -142,8 +142,8 @@ export function kbeTypeStubFilePath(
 }
 
 /**
- * 默认布局(scripts/entity_defs/types.xml)下分件镜像的约定落点;extraPaths
- * 接线用它探测「类型桩分件已在盘」。
+ * Conventional landing spot of the partition mirror under the default layout (scripts/entity_defs/types.xml);
+ * the extraPaths wiring uses it to probe "type stub partition already on disk".
  */
 function kbeTypeStubMirrorFilePath(
   workspaceRoot: string,
@@ -153,9 +153,9 @@ function kbeTypeStubMirrorFilePath(
 }
 
 /**
- * types.xml 是否已有类型桩产物在盘(新旧两种落点都认)。extraPaths 接线的
- * 「目录并入」判定用:旧版单文件 kbe_types.py 残留同样算数,迁移期不断线。
- * managedDirName 缺省走默认 .kbengine;装配层传配置值(kbengine.managedDir)。
+ * Whether types.xml already has a type stub artifact on disk (both old and new landing spots count).
+ * Used by the extraPaths wiring "directory merge" decision: legacy single-file kbe_types.py leftovers
+ * count too, no drop during migration. managedDirName defaults to .kbengine; the assembly layer passes the configured value (kbengine.managedDir).
  */
 export function typeStubArtifactExists(
   deps: Pick<StubExportDeps, 'exists'>,
@@ -170,10 +170,10 @@ export function typeStubArtifactExists(
 }
 
 /**
- * 分件镜像相对目录(T-04):types.xml 在工作区树里的目录原样镜像进 typings
- * 根(如 /ws/scripts/entity_defs/types.xml → typings 根下 scripts/entity_defs/
- * kbe_types.pyi);工作区外但带 /scripts/ 段的从该段起镜像;都认不出返回
- * null(退回 typings 根根级单文件)。不做同目录同名 sidecar。
+ * Partition mirror relative dir (T-04): a types.xml inside the workspace tree mirrors its directory
+ * as-is into the typings root (e.g. /ws/scripts/entity_defs/types.xml → scripts/entity_defs/kbe_types.pyi
+ * under the typings root); outside the workspace but with a /scripts/ segment, mirror from that segment;
+ * neither recognized → null (fall back to a root-level single file under the typings root). No same-dir same-name sidecar.
  */
 export function typeStubMirrorRelativeDir(
   typesXmlPath: string,
@@ -195,10 +195,10 @@ export function typeStubMirrorRelativeDir(
 }
 
 /**
- * 按分件镜像目录分组(= kbe_types.pyi 模块身份,用户令 2026-10-27 pyi ④):
- * 同目录的 types.xml 与 alias.xml 落同一个镜像 kbe_types.pyi——按源文件各写
- * 一份会互相覆盖(落点相同),且互相引用的名字各查各表解析不到。键为镜像
- * 相对目录('' = 根级);Map 保序,顺序随输入,确定性。
+ * Group by partition mirror dir (= kbe_types.pyi module identity, user order 2026-10-27 pyi ④):
+ * same-dir types.xml and alias.xml land in the same mirror kbe_types.pyi — writing one per source
+ * file would overwrite each other (same landing spot) and cross-referenced names would resolve
+ * against separate tables and fail. Key = mirror relative dir ('' = root level); Map keeps insertion order, deterministic.
  */
 export function groupCustomTypesByModule(
   customTypes: readonly CustomTypeInfo[],
@@ -225,19 +225,19 @@ export function groupCustomTypesByModule(
   return groups;
 }
 
-/** 镜像目录键 → 点分模块路径('' → 根级 kbe_types),与 entity 侧导入口径同源 */
+/** Mirror dir key → dotted module path ('' → root-level kbe_types), same source as the entity-side export rule */
 export function kbeTypesModuleOfKey(moduleKey: string): string {
   return moduleKey === '' ? 'kbe_types' : `${moduleKey.replace(/\//g, '.')}.kbe_types`;
 }
 
-/** 源文件标签(types.xml / alias.xml):合并分件里两种来源逐条可分 */
+/** Source file tag (types.xml / alias.xml): per-entry distinguishable between the two sources in merged partitions */
 function sourceLabelOf(filePath: string): string {
   const normalized = filePath.replace(/\\/g, '/');
   const base = normalized.slice(normalized.lastIndexOf('/') + 1);
   return base === '' ? 'types.xml' : base;
 }
 
-/** 别名解析失败(指引为空/成环/上游被跳过)的内部信号,reason 可直接入 skipped */
+/** Internal signal for alias resolution failure (empty target/cycle/upstream skipped); reason can go into skipped directly */
 class AliasResolutionError extends Error {
   constructor(
     readonly sourceName: string,
@@ -251,26 +251,26 @@ const EMPTY_GUIDANCE_REASON = 'types.xml 指引为空,无法解析目标类型';
 const CYCLE_REASON = '别名链成环,无法排出依赖序,整链跳过';
 
 interface ResolutionContext {
-  /** 全部自定义类型名 → 定义(解析目标) */
+  /** All custom type names → definitions (resolution targets) */
   byName: ReadonlyMap<string, CustomTypeInfo>;
-  /** 别名解析中的名字栈(环检测) */
+  /** Name stack during alias resolution (cycle detection) */
   resolving: Set<string>;
-  /** 被跳过的名字 → 原因(下游级联与类体兜底都读它) */
+  /** Skipped names → reason (both downstream cascade and class-body fallback read it) */
   poisoned: Map<string, string>;
-  /** 跨模块引用面:其他 kbe_types 模块已发射的名字 → 模块路径 */
+  /** Cross-module reference face: names already emitted by other kbe_types modules → module path */
   externalModules?: ReadonlyMap<string, string>;
-  /** 本次解析实际引用到的跨模块名(名 → 模块路径),头部导入面 */
+  /** Cross-module names actually referenced in this resolution (name → module path), header import face */
   referencedExternals: Map<string, string>;
 }
 
 /**
- * 单个类型名 → Python 注解(属性面/别名指引共用)。别名逐层下钻,直到落到
- * 内建表、TypedDict 类名或引擎类型别名;认不出的落 Any,绝不裸名悬挂。
+ * Single type name → Python annotation (shared by the property face and alias targets). Aliases
+ * drill down layer by layer until they land on the builtin table, a TypedDict class name or an engine type alias; unrecognized falls to Any, never a dangling bare name.
  */
 function resolveTypeName(typeName: string, context: ResolutionContext): string {
   const trimmed = typeName.trim();
   if (trimmed.length === 0 || trimmed === 'ALIAS') {
-    // 空指引或「未解析」占位不该被当类型名发射
+    // Empty targets or "unresolved" placeholders must not be emitted as type names
     return PYTHON_TYPE_STUB_FALLBACK;
   }
   const builtin = PYTHON_BUILTIN_TYPE_ANNOTATIONS[trimmed];
@@ -280,12 +280,12 @@ function resolveTypeName(typeName: string, context: ResolutionContext): string {
   const info = context.byName.get(trimmed);
   if (info !== undefined) {
     if (info.aliasType === FIXED_DICT_TYPE_NAME) {
-      // 类定义在本文件先于别名发射,引用类名不算悬挂。IDX-REL-004: 合成
-      // 内联 FD 的注册表名本身就是合法标识符(展平形,注册表合并面已挡
-      // 声明名撞车),注解直接引用,无映射层。
+      // Class definitions are emitted in this file before aliases, so referencing a class name is not dangling. IDX-REL-004: synthesized
+      // inline FD registry names are already valid identifiers (flattened form; the registry merge face already blocks
+      // declared-name collisions), annotations reference them directly, no mapping layer.
       return trimmed;
     }
-    // 别名(含 ARRAY)统一走 resolveAliasInfo:环检测与级联跳过都在那层
+    // Aliases (incl. ARRAY) all go through resolveAliasInfo: cycle detection and cascade skipping live at that layer
     return resolveAliasInfo(info, context);
   }
   if (KBENGINE_TYPE_ALIASES.has(trimmed)) {
@@ -293,8 +293,8 @@ function resolveTypeName(typeName: string, context: ResolutionContext): string {
   }
   const external = context.externalModules?.get(trimmed);
   if (external !== undefined) {
-    // 跨模块引用(pyi ④):别的 kbe_types 分件已发射这个名字——按名引用,
-    // 头部补 import,绝不因「不在本文件」就落 Any
+    // Cross-module reference (pyi ④): another kbe_types partition already emitted this name — reference by name,
+    // add the import in the header, never fall to Any just because "it is not in this file"
     context.referencedExternals.set(trimmed, external);
     return trimmed;
   }
@@ -302,9 +302,9 @@ function resolveTypeName(typeName: string, context: ResolutionContext): string {
 }
 
 /**
- * 数组结构的元素注解:of 套 of 递归成 FixedArray[FixedArray[...]](def 属性
- * 的运行时容器是引擎 FixedArray,script::Sequence 语义,非 Python list),
- * 缺 of 落 FixedArray[Any]。
+ * Element annotation of array structures: of nested in of recurses into FixedArray[FixedArray[...]]
+ * (the runtime container of a def property is the engine FixedArray, script::Sequence semantics,
+ * not a Python list); missing of falls to FixedArray[Any].
  */
 function resolveStructureElement(
   node: CustomTypeStructureNode,
@@ -313,7 +313,7 @@ function resolveStructureElement(
   if (node.name === 'ARRAY') {
     const ofChild = node.children.find(child => child.tag === 'of');
     if (!ofChild) {
-      // 裸 ARRAY(缺 <of>):还是数组,只是元素型有损落 Any
+      // Bare ARRAY (missing <of>): still an array, just element type lossily falls to Any
       return `FixedArray[${PYTHON_TYPE_STUB_FALLBACK}]`;
     }
     return `FixedArray[${resolveStructureElement(ofChild.value, context)}]`;
@@ -322,8 +322,8 @@ function resolveStructureElement(
 }
 
 /**
- * 别名条目解析:逐层下钻到底层类型;成环/指引为空把本名记入 poisoned 后
- * 抛出,引用方沿调用链逐层记「连带跳过」——整链绝不发射悬挂赋值。
+ * Alias entry resolution: drill down layer by layer to the base type; on a cycle/empty target record this
+ * name into poisoned then throw, and callers along the call chain record "cascade skip" layer by layer — the whole chain never emits a dangling assignment.
  */
 function resolveAliasInfo(info: CustomTypeInfo, context: ResolutionContext): string {
   const poisoned = context.poisoned.get(info.name);
@@ -339,7 +339,7 @@ function resolveAliasInfo(info: CustomTypeInfo, context: ResolutionContext): str
   context.resolving.add(info.name);
   try {
     if (info.aliasType === 'ARRAY') {
-      // structure 顶层节点就是 ARRAY,resolveStructureElement 自己包 List
+      // the structure top node is itself ARRAY; resolveStructureElement wraps List itself
       return resolveStructureElement(info.structure, context);
     }
     if (info.aliasType === 'ALIAS') {
@@ -360,16 +360,16 @@ function resolveAliasInfo(info: CustomTypeInfo, context: ResolutionContext): str
   }
 }
 
-/** FIXED_DICT 属性注解:别名也解析到底;引用被跳过的别名落 Any 不裸挂 */
+/** FIXED_DICT property annotation: aliases resolve all the way down too; referencing a skipped alias falls to Any, never a bare hang */
 function propertyAnnotation(property: CustomTypePropertyInfo, context: ResolutionContext): string {
   const typeName = property.typeName?.trim();
   if (typeName === undefined || typeName.length === 0) {
     return PYTHON_TYPE_STUB_FALLBACK;
   }
   if (typeName === 'ARRAY') {
-    // 属性面内联数组(<Type>ARRAY<of>X</of></Type>):元素型按属性结构树解析
-    // (definitionWorkspace.parseCustomTypeProperties 产出,与类型条目顶层
-    // 同源);树缺失/解析失败才有损落 FixedArray[Any](2026-10-29 用户报收口)
+    // Property-face inline array (<Type>ARRAY<of>X</of></Type>): element type resolved by the property structure tree
+    // (produced by definitionWorkspace.parseCustomTypeProperties, same source as the type-entry top level
+    // tree); only a missing tree/parse failure lossily falls to FixedArray[Any] (closed per user report 2026-10-29)
     if (property.typeStructure) {
       try {
         return resolveStructureElement(property.typeStructure, context);
@@ -379,8 +379,8 @@ function propertyAnnotation(property: CustomTypePropertyInfo, context: Resolutio
     }
     return `FixedArray[${PYTHON_TYPE_STUB_FALLBACK}]`;
   }
-  // GEN-DEF-1c:PYTHON 族字段带 <Default> 字面量时精化(如 PY_LIST
-  // <Default>[1, 2]</Default> → list[int]),无 Default/解析失败走同链回落。
+  // GEN-DEF-1c: PYTHON-family fields refine when a <Default> literal is present (e.g. PY_LIST
+  // <Default>[1, 2]</Default> → list[int]); no Default/parse failure falls back along the same chain.
   if (PYTHON_FAMILY_BASE[typeName] !== undefined) {
     return inferPythonLiteralAnnotation(property.defaultValue, typeName);
   }
@@ -392,12 +392,12 @@ function propertyAnnotation(property: CustomTypePropertyInfo, context: Resolutio
 }
 
 /**
- * 统一解析底座(用户令 2026-10-21):单个类型名 → Python 注解,hover 签名、
- * 补全 detail 与 entity_types.pyi 方法面共用同一条链——a) 内建直查
- * PYTHON_BUILTIN_TYPE_ANNOTATIONS;b) types.xml/alias.xml 自定义类型注册表
- * 逐层下钻(复用上方 resolveTypeName/resolveAliasInfo 的别名链与环检测,
- * 禁第二套);c) 链断/成环/仍未知落 Any,绝不硬造。纯逻辑无缓存:注册表
- * 由调用方(definitionWorkspace.resolveEntityAnnotationType)按工作区供给。
+ * Unified resolution base (user order 2026-10-21): single type name → Python annotation, one chain shared by
+ * hover signatures, completion detail and the entity_types.pyi method face — a) builtin direct lookup in
+ * PYTHON_BUILTIN_TYPE_ANNOTATIONS; b) layer-by-layer drill into the types.xml/alias.xml custom type registry
+ * (reusing the alias chain and cycle detection of resolveTypeName/resolveAliasInfo above, a second copy is
+ * forbidden); c) broken chain/cycle/still unknown falls to Any, never fabricated. Pure logic, no caching: the registry
+ * is supplied per workspace by the caller (definitionWorkspace.resolveEntityAnnotationType).
  */
 export function resolveAnnotationTypeWithRegistry(
   raw: string,
@@ -407,23 +407,23 @@ export function resolveAnnotationTypeWithRegistry(
   try {
     return resolveTypeName(raw.trim(), context);
   } catch {
-    // 成环/指引为空已按 B 单口径记 poisoned,这里统一回落 Any
+    // cycle/empty target already recorded into poisoned per the B-ticket rule; fall back to Any here uniformly
     return PYTHON_TYPE_STUB_FALLBACK;
   }
 }
 
-/** 解析结果 + 诚实 Any 原因(TYP-ARRAY ④):非 Any 恒 null 原因。 */
+/** Resolution result + honest Any reason (TYP-ARRAY ④): reason is always null when non-Any. */
 export interface ResolvedAnnotationWithReason {
   annotation: string;
-  /** 注解落 Any 时的如实原因(环/缺失/指引为空);非 Any 恒 null */
+  /** Honest reason when the annotation falls to Any (cycle/missing/empty target); always null when non-Any */
   reason: string | null;
 }
 
 /**
- * 与 resolveAnnotationTypeWithRegistry 同一解析链,额外暴露落 Any 的如实
- * 原因(TYP-ARRAY ④:空 <of>/别名链环/类型缺失 → Any + reason,绝不伪造)。
- * 原因三源:①注册表 poisoned 面(成环/指引为空/依赖连带,已按 B 单口径记
- * 因);②指引为空占位;③注册表未收录 → 明确「未解析到」。
+ * Same resolution chain as resolveAnnotationTypeWithRegistry, additionally exposing the honest reason when
+ * falling to Any (TYP-ARRAY ④: empty <of>/alias chain cycle/missing type → Any + reason, never fabricated).
+ * Three reason sources: ① registry poisoned face (cycle/empty target/dependent cascade, already recorded per the
+ * B-ticket rule); ② empty-target placeholder; ③ not in the registry → explicit "unresolved".
  */
 export function resolveAnnotationTypeWithReason(
   raw: string,
@@ -450,9 +450,9 @@ export function resolveAnnotationTypeWithReason(
   return { annotation, reason: `类型 ${trimmed} 未在 types.xml/alias.xml 解析到,回退 Any` };
 }
 
-/** 注册表解析上下文(KSEM-STRUCT-08:同名去重与存根发射同源——addDataType
- * 先见保留,types.xml 先注册 alias.xml 后到;旧口径按名序 Map 后见覆盖,同名
- * 两源时与存根 plan 各取一条,桩与编辑器不一致;poisoned/external 随次解析独立) */
+/** Registry resolution context (KSEM-STRUCT-08: same-name dedupe shares one source with stub emission — addDataType
+ * keeps first-seen, types.xml registers first and alias.xml arrives later; the old rule used a by-name Map with last-wins,
+ * so two sources with one name gave the stub plan and the editor different picks and the stub diverged from the editor; poisoned/external are independent per resolution) */
 function buildResolutionContext(customTypes: readonly CustomTypeInfo[]): ResolutionContext {
   const kept = dedupeCustomTypesByName(customTypes).kept;
   return {
@@ -464,9 +464,9 @@ function buildResolutionContext(customTypes: readonly CustomTypeInfo[]): Resolut
 }
 
 /**
- * 自定义类型属性面的公开解析(与存根发射同链,2026-10-30 用户令 FIXED_DICT
- * 子成员推断):单个属性字段 → Python 注解。ARRAY 字段按 typeStructure 解析
- * 元素型;别名/内建走同一注册表;链断/未知落 Any。属性面不裸挂名字。
+ * Public resolution of the custom-type property face (same chain as stub emission, 2026-10-30 user order FIXED_DICT
+ * sub-member inference): single property field → Python annotation. ARRAY fields resolve the element type via
+ * typeStructure; aliases/builtins go through the same registry; broken chain/unknown falls to Any. The property face never hangs a bare name.
  */
 export function resolveCustomTypePropertyAnnotation(
   property: CustomTypePropertyInfo,
@@ -481,11 +481,11 @@ export function resolveCustomTypePropertyAnnotation(
 }
 
 /**
- * FIXED_DICT 的字典方法面(用户令 2026-10-30 map 型 items()/keys()):
- * FIXED_DICT → TypedDict,运行时是 dict 子类,引擎侧属性访问其字典方法
- * (items/keys/values/get)与字段读取都应可推断。返回类型按 typing 视图面:
- * items()→ItemsView[str, 值并],keys()→KeysView[str],values()→ValuesView[值并],
- * get()→值并|None;值并 = 全部字段注解去重并集(空字段 Any)。
+ * Dict method face of FIXED_DICT (user order 2026-10-30 map-type items()/keys()):
+ * FIXED_DICT → TypedDict, a dict subclass at runtime, so engine-side property access to its dict methods
+ * (items/keys/values/get) and field reads should both be inferable. Return types follow the typing view face:
+ * items()→ItemsView[str, value union], keys()→KeysView[str], values()→ValuesView[value union],
+ * get()→value union|None; value union = deduped union of all field annotations (empty fields → Any).
  */
 const FIXED_DICT_DICT_METHODS: Record<string, (union: string) => string> = {
   items: union => `ItemsView[str, ${union}]`,
@@ -495,18 +495,18 @@ const FIXED_DICT_DICT_METHODS: Record<string, (union: string) => string> = {
 };
 
 export interface FixedDictMemberHit {
-  /** 成员解析出的 Python 注解 */
+  /** Python annotation resolved for the member */
   annotation: string;
-  /** 命中方式:字段读(types.xml 字段)或字典方法(dict 视图) */
+  /** Hit kind: field read (types.xml field) or dict method (dict view) */
   kind: 'field' | 'method';
 }
 
 /**
- * FIXED_DICT 子成员解析(2026-10-30 用户令):根类型名是 FIXED_DICT 时,
- * 成员名可命中 a) types.xml 字段名 → 字段注解;b) 字典方法名(items/keys/
- * values/get)且 isCall → 视图注解。字段名优先(与 dict 方法同名如 values
- * 时按字段读);命中返回注解与方式,未命中/根非 FIXED_DICT 返回 null(不
- * 接管,落回根注解)。纯逻辑:注册表由调用方按工作区供给。
+ * FIXED_DICT sub-member resolution (2026-10-30 user order): when the root type name is a FIXED_DICT,
+ * a member name can hit a) a types.xml field name → field annotation; b) a dict method name (items/keys/
+ * values/get) with isCall → view annotation. Field names win (a name shared with a dict method, e.g. values,
+ * reads as a field); a hit returns the annotation and kind, a miss/non-FIXED_DICT root returns null
+ * (no takeover, fall back to the root annotation). Pure logic: the registry is supplied per workspace by the caller.
  */
 export function resolveFixedDictMember(
   rootTypeName: string,
@@ -542,7 +542,7 @@ export function resolveFixedDictMember(
 }
 
 export interface PythonTypeStubPlanOptions {
-  /** 其他 kbe_types 分件已发射的名字 → 模块路径(跨模块引用面) */
+  /** Names already emitted by other kbe_types partitions → module path (cross-module reference face) */
   externalModules?: ReadonlyMap<string, string>;
 }
 
@@ -550,12 +550,12 @@ export function buildPythonTypeStubPlan(
   customTypes: readonly CustomTypeInfo[],
   options: PythonTypeStubPlanOptions = {}
 ): PythonTypeStubPlan {
-  // 同名去重(KSEM-STRUCT-08 统一口径,引擎 datatypes.cpp addDataType 对重复
-  // 名报错并拒注册):types.xml 先注册、alias.xml 后到,同名后到整条作废;
-  // 两类之内先见优先。与注册表提取/交互解析链共用 dedupeCustomTypesByName。
-  // IDX-REL-004: def 内联 FIXED_DICT 合成条目一并入计划——注册表名已由
-  // 合并面展平成合法标识符并挡过声明名撞车,这里直接发射,注解面同名
-  // 引用,无第二套命名。
+  // Same-name dedupe (KSEM-STRUCT-08 unified rule; the engine datatypes.cpp addDataType errors on duplicate
+  // names and refuses registration): types.xml registers first, alias.xml arrives later; a same-name later arrival voids the whole entry;
+  // within either kind, first seen wins. Shares dedupeCustomTypesByName with registry extraction/interaction resolution chains.
+  // IDX-REL-004: synthesized def inline FIXED_DICT entries go into the plan too — the registry name has been
+  // flattened into a valid identifier by the merge face and cleared of declared-name collisions; emit directly here, the annotation face references
+  // by the same name, no second naming scheme.
   const { kept: keptList, duplicates } = dedupeCustomTypesByName(customTypes);
   const kept = new Map<string, CustomTypeInfo>(keptList.map(info => [info.name, info]));
   const duplicateSkipped: PythonTypeStubSkipped[] = duplicates.map(info => {
@@ -574,9 +574,9 @@ export function buildPythonTypeStubPlan(
     referencedExternals: new Map()
   };
 
-  // 先解析别名条目:poison 表记全(成环/指引为空/级联),类体随后引用兜底。
-  // 别名注解解析后只含内建/typing/类名/引擎别名,不再互相引用,发射按名字序
-  // 即可,输出与输入顺序无关。
+  // Resolve alias entries first: the poison table records everything (cycle/empty target/cascade), class bodies reference it afterwards as the fallback.
+  // After resolution an alias annotation contains only builtins/typing/class names/engine aliases, no mutual references; emit in name order
+  // and the output is independent of input order.
   const aliases: PythonTypeStubAliasEntry[] = [];
   for (const info of sorted) {
     if (info.aliasType === FIXED_DICT_TYPE_NAME) {
@@ -591,7 +591,7 @@ export function buildPythonTypeStubPlan(
         sourceFile: sourceLabelOf(info.filePath)
       });
     } catch {
-      // 失败已记入 poisoned,不发射该条
+      // failure already recorded in poisoned, do not emit this entry
     }
   }
   aliases.sort((left, right) => left.name.localeCompare(right.name));
@@ -631,8 +631,8 @@ export function buildPythonTypeStubPlan(
 }
 
 /**
- * 模块全文:头部声明生成物身份与 gitignore 建议(确定性,无时间戳),
- * 类体在先、别名赋值随后(已全部解析到底,按名字序)。零条目返回 null。
+ * Full module text: the header declares artifact identity and a gitignore suggestion (deterministic, no timestamp),
+ * class bodies first, then alias assignments (all fully resolved, in name order). Returns null for zero entries.
  */
 export function buildPythonTypeStubContent(
   entries: readonly PythonTypeStubEntry[],
@@ -641,9 +641,9 @@ export function buildPythonTypeStubContent(
   return renderPythonTypeStub(entries, externalImports, null, null)?.content ?? null;
 }
 
-/** KR-AUD-78:生成文档行映射——entry 名 → 类/别名声明行(0 起),类名 →
- * 属性名 → 属性行(0 起)。来源镜按行精确映射,不再硬编码 0/2。
- * content 为 null(零条目)时返回 null。 */
+/** KR-AUD-78: generated-doc line map — entry name → class/alias declaration line (0-based), class name →
+ * property name → property line (0-based). The source mirror maps by exact line, no more hardcoded 0/2.
+ * Returns null when content is null (zero entries). */
 export interface PythonTypeStubLineMap {
   readonly entryLines: ReadonlyMap<string, number>;
   readonly propertyLines: ReadonlyMap<string, Readonly<Record<string, number>>>;
@@ -688,8 +688,8 @@ function renderPythonTypeStub(
     'from typing import Any, Callable, Dict, List, Tuple, TypedDict, Union'
   ];
   lines.push('import KBEngine');
-  // KBEngine 导入面(GEN-DEF-1b):Entity 恒导;注解面出现 ARRAY 容器时
-  // FixedArray 一并从 KBEngine 导入(运行时容器真实类型,KBEngine.pyi 定义)。
+  // KBEngine import face (GEN-DEF-1b): Entity always imported; when the annotation face contains an ARRAY container
+  // FixedArray is imported from KBEngine too (the real runtime container type, defined in KBEngine.pyi).
   const referencedKbeNames = new Set<string>(['Entity']);
   const referencedEngineAliases = new Set<string>();
   const collectEngineAliases = (annotation: string): void => {
@@ -701,7 +701,7 @@ function renderPythonTypeStub(
     if (/\bFixedArray\b/.test(annotation)) {
       referencedKbeNames.add('FixedArray');
     }
-    // GEN-DEF-1c:VECTOR2/3/4 注解面引用 KBEngine.Vector2/3/4,一并导入。
+    // GEN-DEF-1c: the VECTOR2/3/4 annotation face references KBEngine.Vector2/3/4; import them too.
     for (const name of ['Vector2', 'Vector3', 'Vector4']) {
       if (new RegExp(`\\b${name}\\b`).test(annotation)) {
         referencedKbeNames.add(name);
@@ -721,8 +721,8 @@ function renderPythonTypeStub(
   if (referencedEngineAliases.size > 0) {
     lines.push(`from KBEngine import ${[...referencedEngineAliases].sort().join(', ')}`);
   }
-  // 跨模块引用面(pyi ④):注解引用了别的 kbe_types 分件发射的名字时按
-  // 模块逐组导入,同目录合并件(types.xml+alias.xml)不在此列——同件引用。
+  // Cross-module reference face (pyi ④): when an annotation references a name emitted by another kbe_types partition, import
+  // grouped by module; same-dir merged partitions (types.xml+alias.xml) are excluded — references within the same file.
   if (externalImports.size > 0) {
     const byModule = new Map<string, string[]>();
     for (const [name, modulePath] of externalImports) {
@@ -957,19 +957,19 @@ function writeModuleFile(
 }
 
 export interface PythonTypeStubExportOptions {
-  /** 激活期自动导出传 true:全程零提示;命令面板手动导出保持播报 */
+  /** Pass true for activation-time auto export: zero notifications throughout; manual export from the command palette keeps announcing */
   silent?: boolean;
-  /** 自定义类型来源(测试注入;装配层为 definitionWorkspace.getCustomTypeInfos) */
+  /** Custom type source (test injection; the assembly layer uses definitionWorkspace.getCustomTypeInfos) */
   listCustomTypes?: (workspaceRoot: string) => CustomTypeInfo[];
 }
 
 /**
- * 逐工作区把 types.xml 自定义类型导出为 kbe_types.pyi(B 单:按镜像目录
- * 分件,同目录 types.xml/alias.xml 合并成同一模块,镜像 scripts 树收独立
- * typings 根,T-04 不做同目录 sidecar),与 exportKbeStubs 同一套纪律:共用
- * kbengine.python.stubExport 开关;无自定义类型不生成;用户配置目录已有同名
- * 文件按用户资产跳过;默认目录内容一致零写、陈旧重写;目录不可写告警并继续
- * 其余文件夹。返回实际写入的文件夹名列表。
+ * Per workspace, export types.xml custom types to kbe_types.pyi (B ticket: partition by mirror dir,
+ * same-dir types.xml/alias.xml merge into one module, the mirrored scripts tree collected under a standalone
+ * typings root, T-04 no same-dir sidecar), same discipline as exportKbeStubs: shares the
+ * kbengine.python.stubExport switch; no custom types → no generation; a same-name file already in a user-configured
+ * dir is skipped as user assets; default dir is zero-write on identical content, rewritten when stale; unwritable dir warns and continues
+ * with the remaining folders. Returns the list of folder names actually written.
  */
 export async function exportPythonTypeStubs(
   deps: StubExportDeps = fileSystemStubExportDeps,
@@ -1011,12 +1011,12 @@ export async function exportPythonTypeStubs(
     });
     let folderWritten = false;
     let folderFailed = false;
-    // 一目录一 mkdir(见 writeModuleFile):.pyi 与 kbe_runtime.py 同目录,
-    // 重复 mkdir 会污染逐调用断言的目录清单
+    // One mkdir per directory (see writeModuleFile): .pyi and kbe_runtime.py share a directory,
+    // repeated mkdir would pollute the per-call asserted directory list
     const mkdirDone = new Set<string>();
-    // 两遍解析(pyi ④):先按镜像目录分组建各模块计划拿发射名,再把「别的
-    // 模块已发射的名字」配成跨模块引用面重解析——引用只改头部导入,不改
-    // 条目面,两遍 entries 恒一致。
+    // Two-pass resolution (pyi ④): first build each module's plan grouped by mirror dir to get emitted names, then take "names"
+    // other modules emitted" as the cross-module reference face and re-resolve — references only change header imports, not
+    // the entry face; entries are identical across both passes.
     const moduleGroups = groupCustomTypesByModule(customTypes, folder.uri.fsPath);
     const firstPass = new Map<string, PythonTypeStubPlan>();
     for (const [moduleKey, group] of moduleGroups) {
@@ -1040,7 +1040,7 @@ export async function exportPythonTypeStubs(
       const plan = externalModules.size > 0
         ? buildPythonTypeStubPlan(moduleGroups.get(moduleKey)!, { externalModules })
         : basePlan;
-      // 该模块全被跳过(成环/指引为空)不落文件
+      // when the whole module is skipped (cycle/empty target), no file is written
       if (plan.content === null) {
         continue;
       }
@@ -1054,9 +1054,9 @@ export async function exportPythonTypeStubs(
       } else if (outcome === 'user-owned') {
         skipped.push(`${folder.name}(${joinPath(resolved.dir, moduleKey, PYTHON_TYPE_STUB_FILE_NAME)} 已存在,按用户资产不覆盖)`);
       }
-      // IDX-REL-004: kbe_runtime.py 伴生模块(调试辅助层)——同目录同纪律
-      // (内容一致零写/用户资产不碰/目录不可写告警继续),FD 条目为空不落
-      // 文件;写在 .pyi 之后,既有逐写断言的首写位仍是 kbe_types.pyi
+      // IDX-REL-004: the kbe_runtime.py companion module (debug helper layer) — same dir, same discipline
+      // (zero-write on identical content/user assets untouched/unwritable dir warns and continues); empty FD entries write no
+      // file; written after the .pyi so the first-write slot of existing per-write assertions stays kbe_types.pyi
       const runtimeContent = buildKbeRuntimeModule(moduleGroups.get(moduleKey)!);
       if (runtimeContent !== null) {
         const runtimeOutcome = writeModuleFile(
@@ -1108,14 +1108,14 @@ export interface TypeStubRegenerationHandle {
 }
 
 /**
- * types.xml/.def watcher 自动重生成(def-pyi-stubs §4 二期 + IDX-REL-004):
- * 保存/新建/删除 types.xml 后静默重导出 .pyi 分件;IDX-REL-004 起 .def 也
- * 是 kbe_types.pyi 的内容来源(内联 FIXED_DICT 合成条目),.def 增删改
- * 同样触发。不设去抖、不加开关——导出函数自带 `kbengine.python.stubExport`
- * 门(关掉即停),内容确定性与零写纪律保证重复触发无副作用;快照每次直读
- * 磁盘,事件到达即读到新内容,无缓存竞态。诚实边界:alias.xml 同为注册表
- * 来源但本 watcher 不盯(既有边界,非本批引入),alias 变更后的桩刷新仍走
- * 激活期导出/手动命令;写自己的生成物不会反触发自己(不盯 .pyi)。
+ * types.xml/.def watcher auto-regeneration (def-pyi-stubs §4 phase 2 + IDX-REL-004):
+ * silently re-export the .pyi partitions after types.xml save/create/delete; since IDX-REL-004 .def is
+ * also a content source of kbe_types.pyi (synthesized inline FIXED_DICT entries), so .def add/remove/change
+ * triggers too. No debounce, no extra switch — the export function carries its own `kbengine.python.stubExport`
+ * gate (turning it off stops everything), and content determinism plus the zero-write discipline make repeated
+ * triggers side-effect free; snapshots read disk directly every time, so events read fresh content on arrival,
+ * no cache race. Honest boundary: alias.xml is also a registry source but this watcher does not watch it
+ * (pre-existing boundary, not introduced by this batch); stub refresh after an alias change still goes through activation-time export/manual command; writing its own artifacts does not re-trigger itself (.pyi not watched).
  */
 export function setupTypeStubRegeneration(
   context: vscode.ExtensionContext,

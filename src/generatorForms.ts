@@ -1,35 +1,35 @@
 /**
- * KBEngine 定义形态生成器(盘点 G7)
+ * KBEngine definition-form generator (inventory G7)
  *
- * 实体向导(codeGenerator.showWizard)只覆盖「实体」一种形态,工程里另外三种
- * 定义形态仍要手写:代理实体(scripts/proxy_defs/<实体名>Proxy.def)、组件
- * (entity_defs/components/<名>.def)、固定字典类型(types.xml 里的 FIXED_DICT),
- * 空间实体(entity_defs/<名>.def + entities.xml 登记)。本模块按形态出内容
- * 并落盘,再按引擎装载口径做必要的附带改写(空间登记、组件挂载、类型入库)。
+ * The entity wizard (codeGenerator.showWizard) covers only the "entity" form; the other three
+ * definition forms in a project still need hand-writing: proxy entities (scripts/proxy_defs/<entityName>Proxy.def), components
+ * (entity_defs/components/<name>.def), fixed dict types (FIXED_DICT in types.xml), and
+ * space entities (entity_defs/<name>.def + entities.xml registration). This module emits content by form
+ * and writes it to disk, then does the side rewrites required by engine load semantics (space registration, component attach, type ingest).
  *
- * 口径说明(不写码之外的承诺):
- * - 生成物是骨架,不是成品:属性/方法段照形态给出最小可装载样例,业务字段
- *   留给使用者填。
- * - 代理的方法段(`BaseMethods` / `CellMethods`)由命令内选择,不替引擎断言
- *   版本差异。
+ * Scope notes (no promises beyond the code):
+ * - The output is a skeleton, not a finished product: property/method sections give a minimal loadable sample per form; business fields
+ *   are left for the user to fill.
+ * - The proxy method sections (`BaseMethods` / `CellMethods`) are chosen inside the command; the generator does not assert
+ *   version differences for the engine.
  * - The proxy form's `<Parent>` names the proxied entity. The engine resolves a
  *   Parent tag as `entity_defs/<Parent>.def` and recurses into it
  *   (entitydef.cpp loadParentClass), so a Parent naming the proxy file itself
  *   would recurse without end; the engine also reads defs from `entity_defs/`
  *   only, so the file has to move there (and into entities.xml) before it is
  *   loaded. The generated header and the outcome notes both say so.
- * - 组件挂载走实体 def 的 `<Properties>` 里加一条 `<Type> COMPONENT </Type>`
- *   属性,实体没有 `<Properties>` 段时如实报告不硬插。
+ * - Component attach adds a `<Type> COMPONENT </Type>`
+ *   property to the entity def's `<Properties>`; when the entity has no `<Properties>` section, report truthfully instead of forcing an insert.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 
-/** 分类选择器文案走 vscode.l10n:调用期求值,默认英文源串,zh-cn bundle 出中文 */
+/** Category picker text uses vscode.l10n: evaluated at call time, English source strings by default, zh-cn bundle yields Chinese */
 const l10nText = (message: string): string => vscode.l10n.t(message);
 
-/** 选择器选项就地本地化(label/description 按当前语言求值,value 原样透传) */
+/** Picker options are localized in place (label/description evaluated for the current language, value passed through as-is) */
 const localizePick = <T extends { label: string; description?: string }>(items: readonly T[]): T[] =>
   items.map(item => ({
     ...item,
@@ -54,7 +54,7 @@ import { activeProfileSwitchCount, resolveActiveProfile } from './activeProfile'
 export const GENERATOR_FORM_KINDS = ['proxy', 'space', 'component', 'fixedDict'] as const;
 export type GeneratorFormKind = (typeof GENERATOR_FORM_KINDS)[number];
 
-/** 代理方法段:引擎按版本装载面不同,由使用者在命令内选,生成器不替引擎断言 */
+/** Proxy method sections: load surface varies across engine builds; user picks inside command, generator makes no assertion on engine's behalf */
 export const PROXY_METHOD_SECTIONS = ['BaseMethods', 'CellMethods'] as const;
 export type ProxyMethodSection = typeof PROXY_METHOD_SECTIONS[number];
 
@@ -82,7 +82,7 @@ export interface GeneratorFormPropertyInput {
 }
 
 export interface ProxyFormInput {
-  /** 代理对应的实体名(决定 def 文件名与 `<Parent>` 标签名) */
+  /** Entity name the proxy corresponds to (decides the def file name and the `<Parent>` tag name) */
   entityName: string;
   methodSection: ProxyMethodSection;
   methodNames: string[];
@@ -175,14 +175,14 @@ export const NO_ATTACH_CHOICE: AttachPickItem = {
   value: null
 };
 
-/** 组件示例属性:与官方模板的 CELL_PUBLIC 组件属性同口径 */
+/** Sample component property: same semantics as the official template's CELL_PUBLIC component property */
 export const COMPONENT_SAMPLE_PROPERTY: GeneratorFormPropertyInput = {
   name: 'value',
   type: 'UINT32',
   flags: 'CELL_PUBLIC'
 };
 
-/** 固定字典示例字段:types.xml 的键只带 `<Type>` */
+/** Sample fixed dict field: keys in types.xml carry only `<Type>` */
 export const FIXED_DICT_SAMPLE_PROPERTY: GeneratorFormPropertyInput = {
   name: 'value',
   type: 'UINT32'
@@ -287,7 +287,7 @@ export function buildProxyDefContent(input: ProxyFormInput, generatedAt = new Da
   return lines.join('\n');
 }
 
-/** 空间 def:父类 Space + 进出空间回调(CellMethods) */
+/** Space def: parent class Space + enter/leave space callbacks (CellMethods) */
 export function buildSpaceDefContent(input: SpaceFormInput, generatedAt = new Date().toISOString()): string {
   const lines = headerLines(`空间: ${input.name}`, input.description, generatedAt);
 
@@ -301,12 +301,12 @@ export function buildSpaceDefContent(input: SpaceFormInput, generatedAt = new Da
   return lines.join('\n');
 }
 
-/** entities.xml 里的空间登记行:空间实体必同时有 Base 与 Cell */
+/** Space registration line in entities.xml: a space entity must have both Base and Cell */
 export function buildSpaceRegistrationLine(name: string): string {
   return `  <${name} hasBase="true" hasCell="true" />`;
 }
 
-/** 组件 def:属性段 + 方法段,两段都可为空 */
+/** Component def: property section + method section; both may be empty */
 export function buildComponentDefContent(
   input: ComponentFormInput,
   generatedAt = new Date().toISOString()
@@ -328,7 +328,7 @@ export function buildComponentDefContent(
   return lines.join('\n');
 }
 
-/** 挂到实体上的组件属性:`COMPONENT` 类型 + 可见域 */
+/** Component property attached to an entity: `COMPONENT` type + visibility domain */
 export function buildComponentPropertySnippet(propertyName: string, flags = 'CELL_PUBLIC'): string {
   return [
     `    <${propertyName}>`,
@@ -338,7 +338,7 @@ export function buildComponentPropertySnippet(propertyName: string, flags = 'CEL
   ].join('\n');
 }
 
-/** types.xml 里的 FIXED_DICT 类型块(缩进一格,插入点在 </root> 前) */
+/** FIXED_DICT type block in types.xml (indented one level, inserted before </root>) */
 export function buildFixedDictTypeContent(input: FixedDictFormInput): string {
   const lines = [`  <${input.name}>`, '    FIXED_DICT'];
 
@@ -357,11 +357,11 @@ export function buildFixedDictTypeContent(input: FixedDictFormInput): string {
 }
 
 export interface GeneratorFormTarget {
-  /** 主产物路径;目录未能定位时为 null */
+  /** Main artifact path; null when the directory cannot be located */
   filePath: string | null;
 }
 
-/** 按形态解析主产物落点(合成布局可注入,便于覆盖目录缺失面) */
+/** Resolve the main artifact location per form (synthetic layout injectable, to cover the missing-directory case) */
 export function resolveGeneratorFormTarget(
   input: GeneratorFormInput,
   layout: DefinitionWorkspaceLayout
@@ -413,7 +413,7 @@ function contentOf(input: GeneratorFormInput, generatedAt: string): string {
   }
 }
 
-/** 取 def 里 `<Properties>` 段的插入偏移与既有属性名(结构不合时返回 null) */
+/** Get the insertion offset and existing property names of the `<Properties>` section in a def (null when the structure does not fit) */
 function readPropertiesSection(content: string): { insertOffset: number; propertyNames: string[] } | null {
   let document: ReturnType<typeof parseDefDocument> | null = null;
   try {
@@ -437,7 +437,7 @@ function readPropertiesSection(content: string): { insertOffset: number; propert
   };
 }
 
-/** 在 </root> 前插入一行;找不到闭合标签时返回 null */
+/** Insert one line before </root>; return null when the closing tag is missing */
 function rootTailInsert(content: string, snippet: string): string | null {
   const index = content.lastIndexOf('</root>');
   if (index === -1) {
@@ -448,32 +448,32 @@ function rootTailInsert(content: string, snippet: string): string | null {
 }
 
 export interface GenerateGeneratorFormOptions {
-  /** 已存在的主产物是否覆盖(默认跳过) */
+  /** Whether an existing main artifact is overwritten (skipped by default) */
   overwrite?: boolean;
-  /** 生成时间戳(测试可注入固定值) */
+  /** Generation timestamp (tests can inject a fixed value) */
   generatedAt?: string;
-  /** 组件挂载的目标实体名(其余形态忽略) */
+  /** Target entity receiving an attached component (remaining shapes ignore it) */
   attachTo?: string | null;
-  /** 布局注入(默认按工作区根发现) */
+  /** Layout injection (discovered from the workspace root by default) */
   layout?: DefinitionWorkspaceLayout;
 }
 
 export interface GeneratorFormOutcome {
   kind: GeneratorFormKind;
   filePath: string | null;
-  /** 主产物是否真的写入 */
+  /** Whether the main artifact was actually written */
   written: boolean;
-  /** 附带说明(跳过、目录未定、登记/挂载未做等) */
+  /** Accompanying notes (skipped, directory undetermined, registration/attach not done, etc.) */
   notes: string[];
-  /** 被改写的已有文件(entities.xml / types.xml / 实体 def) */
+  /** Existing files that were rewritten (entities.xml / types.xml / entity def) */
   touchedFiles: string[];
-  /** IDE-GEN-008:目标冲突整体未写(def 已存在/类型重名) */
+  /** IDE-GEN-008: target conflict, nothing written at all (def already exists / duplicate type name) */
   conflict?: boolean;
 }
 
 /**
- * 主产物冲突判定(IDE-GEN-008):def 类形态看目标文件,fixedDict 看
- * types.xml 里是否已有同名类型;与实体向导同规则——冲突即整体不写
+ * Main artifact conflict check (IDE-GEN-008): def-like forms look at the target file, fixedDict looks at
+ * whether types.xml already has the same type name; same rule as the entity wizard -- a conflict means nothing is written
  */
 export function hasGeneratorFormConflict(input: GeneratorFormInput, filePath: string): boolean {
   if (input.kind === 'fixedDict') {
@@ -485,23 +485,23 @@ export function hasGeneratorFormConflict(input: GeneratorFormInput, filePath: st
   return fs.existsSync(filePath);
 }
 
-/** AUD-030:一次落在打开文档缓冲区里的登记插入(回滚撤销记账) */
+/** AUD-030: a registration insert that landed in an open document buffer (tracked for rollback) */
 interface BufferEditRecord {
   filePath: string;
   uri: vscode.Uri;
-  /** 插入点 0 基字符偏移(按当时缓冲文本) */
+  /** Zero-based character offset of the insert point (per the buffer text at that time) */
   offset: number;
   text: string;
 }
 
-/** 按落盘路径查打开中的文档(含脏;登记改写走缓冲而非盘的判定面) */
+/** Find an open document by on-disk path (including dirty ones; the check for rewriting via buffer instead of disk) */
 function findOpenTextDocument(filePath: string): vscode.TextDocument | undefined {
   return vscode.workspace.textDocuments.find(doc => doc.uri.fsPath === filePath);
 }
 
 /**
- * AUD-031:本次生成的全部写入记账(新增盘文件/盘写覆盖前值/缓冲插入)。
- * 各写点按实际写入面自记(AUD-030 起),回滚只撤回本次编辑。
+ * AUD-031: ledger of every write in this generation (new disk file / previous value overwritten on disk / buffer insert).
+ * Each write point records itself against its actual write surface (since AUD-030); rollback reverts only this run's edits.
  */
 interface FormWriteLedger {
   createdFiles: string[];
@@ -510,9 +510,9 @@ interface FormWriteLedger {
 }
 
 /**
- * AUD-031:把插入写进打开文档缓冲区,返回是否真的落进缓冲。落进的编辑
- * 记入账本 bufferEdits 供回滚撤销;applyEdit 抛错但文本已进缓冲的边缘按
- * 实文复核(仍算落地),抛错且未落地才上抛交回滚。
+ * AUD-031: write the insert into an open document buffer; return whether it really landed. Landed edits
+ * go into the ledger bufferEdits for rollback; the edge where applyEdit throws but text already entered the
+ * buffer is re-checked against the real text (still counted as landed); only throw-without-landing is rethrown to rollback.
  */
 async function insertIntoOpenBuffer(
   openDoc: vscode.TextDocument,
@@ -537,10 +537,10 @@ async function insertIntoOpenBuffer(
 }
 
 /**
- * 回收本次新增与改写(IDE-GEN-008 与实体向导同规则):先还原被改写文件,
- * 再按写入逆序删除本次新增;单项回收失败不掩盖原始错误。
- * AUD-030:缓冲登记撤销优先——只撤回本次插入,且缓冲仍恰好含该插入才动
- * (用户未再改动),避免误删他人后续改动。
+ * Reclaim this run's additions and rewrites (IDE-GEN-008, same rule as the entity wizard): first restore rewritten files,
+ * then delete this run's additions in reverse write order; a failed single reclaim does not mask the original error.
+ * AUD-030: buffer registration undo comes first -- revert only this insert, and only when the buffer still contains exactly that insert
+ * (user made no further change), to avoid deleting someone else's later edits.
  */
 async function rollbackFormWrites(ledger: FormWriteLedger): Promise<void> {
   const { createdFiles, overwrittenFiles, bufferEdits } = ledger;
@@ -559,14 +559,14 @@ async function rollbackFormWrites(ledger: FormWriteLedger): Promise<void> {
       edit.replace(item.uri, new vscode.Range(start, end), '');
       await vscode.workspace.applyEdit(edit);
     } catch {
-      // 回收失败不掩盖原始错误
+      // a failed reclaim does not mask the original error
     }
   }
   for (const item of [...overwrittenFiles].reverse()) {
     try {
       writeFileAtomic(item.filePath, item.previous);
     } catch {
-      // 回收失败不掩盖原始错误
+      // a failed reclaim does not mask the original error
     }
   }
   for (const filePath of [...createdFiles].reverse()) {
@@ -575,17 +575,17 @@ async function rollbackFormWrites(ledger: FormWriteLedger): Promise<void> {
         fs.unlinkSync(filePath);
       }
     } catch {
-      // 回收失败不掩盖原始错误
+      // a failed reclaim does not mask the original error
     }
   }
 }
 
 function writeOrSkip(filePath: string, content: string, overwrite: boolean): boolean {
-  // 「存在且不覆盖」臂无触发输入——generateGeneratorForm 的冲突闸
-  // (hasGeneratorFormConflict)对非 fixedDict 形态的判定与这里完全同源
-  // (都是 existsSync(filePath)),且闸查与此查之间无 await:闸放行时文件
-  // 必不存在(或 overwrite=true,条件恒假);fixedDict 形态不经此函数
-  // (registerFixedDictType 落库)。
+  // The "exists and no overwrite" arm has no triggering input -- generateGeneratorForm's conflict gate
+  // (hasGeneratorFormConflict) judges non-fixedDict forms from exactly the same source as here
+  // (both are existsSync(filePath)), and there is no await between the gate check and this check: when the gate passes the file
+  // must not exist (or overwrite=true, so the condition is always false); fixedDict forms do not go through this function
+  // (registerFixedDictType ingests it).
   if (fs.existsSync(filePath) && !overwrite) {
     /* istanbul ignore start */
     return false;
@@ -598,11 +598,11 @@ function writeOrSkip(filePath: string, content: string, overwrite: boolean): boo
 }
 
 /**
- * 空间登记:entities.xml 存在则插一行,缺失/已登记/结构异常各记一条说明。
- * AUD-030(R2-F07):entities.xml 已在编辑器打开(含脏)时,登记进缓冲区而
- * 非盘——重名检查与插入点都按缓冲区当前文本定位(读缓冲到 applyEdit 是
- * 同一同步快照,即版本守卫),用户未保存改动原样保留,撤销/关闭语义与普通
- * 编辑一致;applyEdit 未落地(被拒/内容未现)时如实说明。未打开才原子写盘。
+ * Space registration: if entities.xml exists insert one line; missing/already registered/structural anomaly each get one note.
+ * AUD-030(R2-F07): when entities.xml is already open in the editor (including dirty), register into the buffer rather
+ * than disk -- duplicate-name check and insert point are located against the current buffer text (read buffer through applyEdit is
+ * one synchronous snapshot, i.e. a version guard); unsaved user changes are preserved, undo/close semantics match normal
+ * editing; if applyEdit does not land (rejected/content absent) say so truthfully. Only when not open is it written atomically to disk.
  */
 async function registerSpaceEntity(
   name: string,
@@ -657,11 +657,11 @@ async function registerSpaceEntity(
   touchedFiles.push(entitiesXmlPath);
 }
 
-/** 固定字典入库:types.xml 存在则插块,不存在则新建一份最小根。
- *  AUD-031(R2-F07):types.xml 已在编辑器打开(含脏)时入库进缓冲区而非盘,
- *  重名检查与 </root> 插入点按缓冲区当前文本定位,用户未保存改动原样保留;
- *  未打开才原子写盘(写点自记盘写覆盖/新增,供回滚只撤本次编辑)。
- *  返回是否真的改写了 types.xml(重名/结构异常时只记说明,不算生成) */
+/** Fixed dict ingest: insert a block if types.xml exists, otherwise create a minimal root.
+ *  AUD-031(R2-F07): when types.xml is already open in the editor (including dirty), ingest into the buffer rather than disk;
+ *  duplicate-name check and </root> insert point are located against the current buffer text; unsaved user changes are preserved;
+ *  only when not open is it written atomically to disk (the write point records disk overwrite/add itself so rollback undoes only this run's edits);
+ *  returns whether types.xml was actually rewritten (duplicate name/structural anomaly only records a note, not a generation) */
 async function registerFixedDictType(
   typeName: string,
   snippet: string,
@@ -674,9 +674,9 @@ async function registerFixedDictType(
   const openDoc = findOpenTextDocument(typesXmlPath);
   if (openDoc) {
     const bufferContent = openDoc.getText();
-    // 同名重检臂无触发输入——generateGeneratorForm 的冲突闸与这里重读
-    // 同一 types.xml 且闸读与此读之间无 await(内容不变):闸已确认文件
-    // 不含同名类型才放行到此,此处正则重检恒假。
+    // The duplicate-name recheck arm has no triggering input -- generateGeneratorForm's conflict gate and the re-read here
+    // target the same types.xml and there is no await between gate read and this read (content unchanged): the gate already confirmed the file
+    // no same-name entry exists, hence reaching here; this regex recheck can never be true.
     if (new RegExp(`<${typeName}(?=[\\s>/])`, 'i').test(bufferContent)) {
       /* istanbul ignore start */
       notes.push(`types.xml 中已有同名类型 ${typeName},未写入`);
@@ -730,10 +730,10 @@ async function registerFixedDictType(
   return true;
 }
 
-/** 组件挂载:在目标实体 def 的 `<Properties>` 段末插一条 COMPONENT 属性。
- *  AUD-031(R2-F07):目标 def 已在编辑器打开(含脏)时挂载进缓冲区而非盘,
- *  段解析与插入点按缓冲区当前文本定位,用户未保存改动原样保留;未打开才
- *  原子写盘(写点自记盘写覆盖,供回滚只撤本次编辑)。 */
+/** Component attach: insert one COMPONENT property at the end of the target entity def's `<Properties>` section.
+ *  AUD-031(R2-F07): when the target def is already open in the editor (including dirty), attach into the buffer rather than disk;
+ *  section parse and insert point are located against the current buffer text; unsaved user changes are preserved; only when
+ *  not open is it written atomically to disk (the write point records the disk overwrite itself, so rollback undoes only this run's edits). */
 async function attachComponentToEntity(
   componentName: string,
   attachTo: string,
@@ -799,7 +799,7 @@ async function attachComponentToEntity(
   touchedFiles.push(entityDefPath);
 }
 
-/** 按形态生成定义文件并做引擎装载口径的附带改写(AUD-030 起登记面可异步进缓冲) */
+/** Generate the definition file per form and do the side rewrites required by engine load semantics (since AUD-030 the registration surface may land in the buffer asynchronously) */
 export async function generateGeneratorForm(
   input: GeneratorFormInput,
   workspaceRoot: string,
@@ -820,8 +820,8 @@ export async function generateGeneratorForm(
 
   const filePath = target.filePath;
 
-  // IDE-GEN-008:主产物冲突即整体不写——不先落 def 也不做附带改写
-  // (entities.xml 登记/组件挂载),与实体向导的预检规则同源
+  // IDE-GEN-008: a main artifact conflict means nothing is written at all -- no def written first and no side rewrites
+  // (entities.xml registration / component attach), same source as the entity wizard's precheck rule
   if (!overwrite && hasGeneratorFormConflict(input, filePath)) {
     notes.push(
       input.kind === 'fixedDict'
@@ -835,9 +835,9 @@ export async function generateGeneratorForm(
     let written = false;
 
     if (input.kind === 'fixedDict') {
-      // AUD-031:固定字典入库即主产物,写点自记盘写覆盖/新增/缓冲插入
-      // (重名/结构异常时只有说明,不算已生成;重名已被冲突闸拦下,这里
-      // 剩缺 </root> 的结构异常面)
+      // AUD-031: fixed dict ingest is the main artifact; the write point records disk overwrite/add/buffer insert itself
+      // (collision/structural anomaly yields just an explanatory note, never counted as produced; collisions were already blocked upstream by the conflict gate, leaving here
+      // is the structural-anomaly surface of a missing </root>)
       written = await registerFixedDictType(
         input.value.name,
         contentOf(input, generatedAt),
@@ -848,8 +848,8 @@ export async function generateGeneratorForm(
         ledger
       );
     } else {
-      // 冲突闸已拦下「存在且不覆盖」;到达此处要么新建(记新增)要么
-      // overwrite=true 改写既有文件(记原内容供回收)
+      // conflict gate already blocked this arm ("exists, no overwrite"); arriving here means either fresh creation (logged as add) or
+      // overwrite=true rewriting an existing file (record the original content for reclaim)
       const existed = fs.existsSync(filePath);
       if (existed) {
         ledger.overwrittenFiles.push({ filePath, previous: fs.readFileSync(filePath, 'utf8') });
@@ -884,16 +884,16 @@ export async function generateGeneratorForm(
     if (input.kind === 'component') {
       const attachTo = options.attachTo ?? null;
       if (attachTo) {
-        // AUD-031:挂载写点自记(缓冲插入入 bufferEdits,盘写覆盖记原内容),
-        // 挂载本身的各未做面说明仍由 attachComponentToEntity 如实给出
+        // AUD-031: the attach write point records itself (buffer inserts go into bufferEdits, disk overwrites record the original content),
+        // and the not-done notes of the attach itself are still given truthfully by attachComponentToEntity
         await attachComponentToEntity(input.value.name, attachTo, layout, notes, touchedFiles, ledger);
       }
     }
 
     return { kind: input.kind, filePath, written, notes, touchedFiles };
   } catch (error) {
-    // IDE-GEN-008:任一步失败回收本次新增与改写,不留半套(AUD-031:只撤
-    // 本次编辑——缓冲插入仅当缓冲仍恰好含该插入才撤销)
+    // IDE-GEN-008: any step failing reclaims this run's additions and rewrites, leaving no half-set (AUD-031: revert only
+    // this run's edits -- a buffer insert is undone only when the buffer still contains exactly that insert)
     await rollbackFormWrites(ledger);
     throw error;
   }
@@ -1004,7 +1004,7 @@ async function askSpaceInput(): Promise<SpaceFormInput | null> {
   return { name, description: `自动生成的 ${name} 空间实体` };
 }
 
-/** 表单生成的计划项(IDE-GEN-008):主产物准确路径 + 附带改写目标 */
+/** Plan item for form generation (IDE-GEN-008): exact main artifact path + side rewrite targets */
 function buildFormPlanItems(
   input: GeneratorFormInput,
   layout: DefinitionWorkspaceLayout,
@@ -1035,8 +1035,8 @@ function buildFormPlanItems(
 }
 
 /**
- * 命令入口:勾形态 → 填参数 → 落盘 + 附带改写 → 逐条播报说明。
- * options.workspaceState 传入后落盘布局响应活动 profile(IDE-PRJ-013)
+ * Command entry: pick form -> fill parameters -> write to disk + side rewrites -> report notes one by one.
+ * When options.workspaceState is passed, the on-disk layout responds to the active profile (IDE-PRJ-013)
  */
 export async function runGeneratorFormWizard(
   options: { workspaceState?: vscode.Memento } = {}
@@ -1077,10 +1077,10 @@ export async function runGeneratorFormWizard(
   }
 
   try {
-    // IDE-GEN-008:与实体向导同规则——冲突不进预览直接交落盘层播报,
-    // 无冲突先出计划确认(准确路径+附带改写项),确认后才写。
-    // IDE-PRJ-013:落盘布局按当前活动 profile 的资产根解析(预览与写入
-    // 同源);预览打开期间 profile 切换即作废,重算路径要求重新确认
+    // IDE-GEN-008: same rule as the entity wizard -- conflicts skip the preview and are reported straight by the write layer,
+    // no conflict shows a plan confirmation first (exact paths + side rewrite items); write only after confirmation.
+    // IDE-PRJ-013: the on-disk layout resolves against the active profile's asset root (preview and write are
+    // same source); a profile switch while the preview is open invalidates it; recomputed paths require re-confirmation
     for (;;) {
       const profileAssetsRoot = resolveActiveProfile(options.workspaceState)?.assetsRoot;
       const layoutRoot = profileAssetsRoot || workspaceRoot;

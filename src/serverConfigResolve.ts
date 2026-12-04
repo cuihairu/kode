@@ -1,20 +1,20 @@
-// KODE-CFG-009:配置消费通道(`$/kode/config/resolve`)。
+// KODE-CFG-009: config consumption channel (`$/kode/config/resolve`).
 //
-// TS 只做「定位 + 读盘 + 送达」:defaults/元件 kbengine.xml 的定位与读取
-// 留在 TS(设计 §6.2:location/cache/watching 不迁),解析/合并/telnet 速览/
-// 数据库连接要素由 Rust core 经 `$/kode/config/resolve` 一次出全。
-// AUDIT-007(2026-11-11 用户令)补 TS 回落臂:门接线但无 serverPath(纯 TS
-// 通用包常态)或 RPC 失败时,同一原文交 src/serverConfigFallbackCore.ts
-// 出全量产物(语义逐条镜像 Rust,真实二进制对拍钉死),ok=true +
-// resolver:'ts' 如实标注——纯 TS 包四消费面(Player Data DSN/telnet 自动
-// 配置/克隆连接派生/configDerive)不再降级。
+// TS only does "locate + read disk + deliver": locating and reading defaults/component kbengine.xml
+// stays in TS (design §6.2: location/cache/watching are not migrated); parsing/merging/telnet summary/
+// database connection essentials come out of the Rust core in one shot via `$/kode/config/resolve`.
+// AUDIT-007 (2026-11-11 user order) adds a TS fallback arm: when the gate is wired but there is no serverPath (the norm for pure-TS
+// generic packages) or the RPC fails, the same raw text goes to src/serverConfigFallbackCore.ts
+// to produce the full output (semantics mirror Rust item by item, pinned by real-binary parity), with ok=true +
+// resolver:'ts' annotated honestly — the four consumer surfaces of pure-TS packages (Player Data DSN/telnet auto
+// config/clone connection derivation/configDerive) no longer degrade.
 //
-// 缓存口径与 configDerive 同款(IDE-SNP-010 generation 键控 + 单次在途):
-// 同代且两份文件 stat 指纹未变 → 直接回缓存;generation bump 或文件变化
-// → 重新 resolve。回落态缓存分两档:no serverPath(同步零成本探测)为
-// 软缓存,每次 ensure 重试 Rust、接线后即被 Rust 态替换;其余 RPC 失败为
-// 硬缓存(同旧失败态:代/指纹前进才重试,不重锤坏 server)。门未接线
-// (激活前/停用后)仍为瞬态不缓存。
+// Cache criterion identical to configDerive (IDE-SNP-010 generation keying + single in-flight):
+// same generation and both files' stat fingerprints unchanged → return the cache directly; a generation bump or file change
+// → re-resolve. Fallback-state caching has two tiers: no serverPath (a synchronous zero-cost probe) is a
+// soft cache that retries Rust on every ensure and is replaced by the Rust state once wired; other RPC failures are a
+// hard cache (like the old failure state: retry only when generation/fingerprint advance, no hammering a broken server). An unwired gate
+// (before activation/after deactivation) stays transient and uncached.
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -27,36 +27,36 @@ import { expandWorkspacePlaceholders } from './backend/workspacePath';
 import { resolveDiscoveredConfigRoot, resolveKbeSourceRoot } from './workspaceDiscovery';
 import type { ConfigXmlNode } from './serverConfigMerge';
 
-/** core `telnetSummary` 条目(端口数字非法/密码空 → null,core 裁定) */
+/** core `telnetSummary` entry (invalid port number/empty password → null, decided by core) */
 export interface CoreTelnetSummaryEntry {
   component: string;
   port: number | null;
   password: string | null;
 }
 
-/** core `customTelnet` 产物(元件配置 telnet_service 段读值;None → null) */
+/** core `customTelnet` output (value read from the component config's telnet_service section; None → null) */
 export interface CoreCustomTelnet {
   port: number | null;
   password: string | null;
 }
 
-/** core `dbInterface` 产物(镜像 serverConfigMerge.DatabaseInterfaceConfig) */
+/** core `dbInterface` output (mirrors serverConfigMerge.DatabaseInterfaceConfig) */
 export interface CoreDatabaseInterfaceConfig {
   host: string;
   port: number;
   username: string;
   databaseName: string;
-  /** true = 密码经引擎 RSA 加密,kode 不读不解读 */
+  /** true = password is RSA-encrypted by the engine; kode does not read or interpret it */
   encrypt: boolean;
   characterSet: string;
-  /** 明文密码(仅 encrypt=false 时由 core 提取) */
+  /** Plaintext password (extracted by core only when encrypt=false) */
   plainPassword?: string;
 }
 
-/** `$/kode/config/resolve` 消费态(定位事实 + core 解析产物) */
+/** `$/kode/config/resolve` consumption state (location facts + core resolution output) */
 export interface ConfigResolvedState {
-  /** false 仅剩门未接线(瞬态):产物全空,定位事实仍在。RPC 失败/无
-   * serverPath 经 TS 回落臂出 ok=true(AUDIT-007),不再全空降级 */
+  /** false only when the gate is unwired (transient): output all empty, location facts remain. RPC failure/no
+   * serverPath goes through the TS fallback arm producing ok=true (AUDIT-007), no longer fully-empty degradation */
   ok: boolean;
   generation: number;
   customTree: ConfigXmlNode | null;
@@ -65,27 +65,27 @@ export interface ConfigResolvedState {
   defaultsPath: string | null;
   merged: ConfigXmlNode | null;
   telnetSummary: CoreTelnetSummaryEntry[];
-  /** 引擎写死端口表(Rust 唯一真源,TS 回落核同表) */
+  /** Engine hard-coded port table (Rust is the single source of truth; the TS fallback core uses the same table) */
   telnetDefaultPorts: Record<string, number>;
-  /** 元件配置 telnet_service 段读值(无段 → null) */
+  /** Value read from the component config's telnet_service section (no section → null) */
   customTelnet: CoreCustomTelnet | null;
   dbInterface: CoreDatabaseInterfaceConfig | null;
-  /** 产物解析方:'rust' = core RPC;'ts' = 回落核(镜像语义,对拍钉死) */
+  /** Output resolver: 'rust' = core RPC; 'ts' = fallback core (mirrored semantics, pinned by parity) */
   resolver?: 'rust' | 'ts';
-  /** 降级/回落原因(ok=false 失败原因;resolver='ts' 时为回落原因,观测面) */
+  /** Degradation/fallback reason (failure reason when ok=false; fallback reason when resolver='ts', observability surface) */
   reason?: string;
 }
 
 /**
- * 由**已取到**的解析态构造配置树对(不二次读缓存)。
+ * Builds the config tree pair from the **already obtained** resolution state (no second cache read).
  *
- * 为什么需要:`cacheSlots` 只有 8 槽且按 overridesKey 分槽,多消费者
- * (telnet 探测 `{customXmlPath}`、各 profile 命令面 `{binPath,configRoot}`)
- * 并发写入会 FIFO 逐出最早写入的 `''` 槽。原先「`await ensureConfigResolved()`
- * 之后再 `getConfigResolved()`」的二次读法在两步之间就可能被逐出,拿到 null
- * → 全 null 树 → 派生面 `database.available=false`(玩家数据面板「根本没读到
- * 配置」)。消费方必须用本函数把手里的 state 直接转成树对,不得二次按同一键
- * 回查缓存。
+ * Why it is needed: `cacheSlots` has only 8 slots keyed by overridesKey, and multiple consumers
+ * (telnet probing `{customXmlPath}`, per-profile command surfaces `{binPath,configRoot}`)
+ * writing concurrently FIFO-evict the earliest-written `''` slot. The old "first `await ensureConfigResolved()`,
+ * then `getConfigResolved()`" double read could be evicted between the two steps, yielding null
+ * → an all-null tree → derived surface `database.available=false` (player data panel "config was
+ * never read"). Consumers must use this function to turn their in-hand state into a tree pair directly; re-querying the cache by the same key
+ * a second time is forbidden.
  */
 export function configTreePairFromState(state: ConfigResolvedState | null): {
   customTree: ConfigXmlNode | null;
@@ -106,9 +106,9 @@ export function configTreePairFromState(state: ConfigResolvedState | null): {
 
 
 /**
- * 元件 kbengine.xml 定位(serverConfigMerge 原实现整体迁入,core 不碰盘):
- * kbengine.assetsRoot 下的 kbengine.xml 优先,再按约定路径探测工作区根。
- * 取第一个存在的文件。profile 资产根给定时只在其下找,绝不混工作区/设置链。
+ * Component kbengine.xml location (the original serverConfigMerge implementation moved here wholesale; core never touches disk):
+ * kbengine.xml under kbengine.assetsRoot wins, then conventional paths under the workspace root are probed.
+ * The first existing file is taken. When a profile assets root is given, search only under it — never mix in the workspace/settings chain.
  */
 export function resolveCustomConfigXmlPath(
   workspaceRoot: string | undefined,
@@ -123,8 +123,8 @@ export function resolveCustomConfigXmlPath(
     }
   };
   if (overrideRoot !== undefined) {
-    // profile 面的元件配置只认 profile 自己的资产根:找不到 = 该 profile
-    // 无元件配置(纯 defaults),不回落别处——回落即读到别的项目的配置
+    // The profile-side component config only trusts the profile's own assets root: not found = this profile
+    // has no component config (pure defaults), no fallback elsewhere — falling back would read another project's config
     const candidates = [
       path.join(overrideRoot, 'kbengine.xml'),
       path.join(overrideRoot, 'res', 'server', 'kbengine.xml')
@@ -141,8 +141,8 @@ export function resolveCustomConfigXmlPath(
     config.get<string>('assetsRoot', ''),
     workspaceRoot
   );
-  // 设置自身候选(直接文件与装载口径位置)之后,发现出的资产根参与探测,
-  // 最后才是工作区根约定。设置下的直接文件仍是第一优先(批112 契约)
+  // After the settings' own candidates (direct file and load-criterion locations), discovered assets roots join the probe,
+  // and the workspace-root convention comes last. The direct file under settings stays first priority (batch 112 contract)
   const discovered = workspaceRoot ? resolveDiscoveredConfigRoot(workspaceRoot) : null;
   const candidates: string[] = [];
   if (settingPath.length > 0) {
@@ -172,15 +172,15 @@ export function resolveCustomConfigXmlPath(
   return null;
 }
 
-/** 装载轴覆盖(IDE-REV-015,同 serverConfigMerge.MergedConfigTreeOverrides) */
+/** Load-axis overrides (IDE-REV-015, same as serverConfigMerge.MergedConfigTreeOverrides) */
 export interface ConfigResolveOverrides {
   binPath?: string;
   configRoot?: string;
-  /** 显式元件配置路径(telnet.configXmlPath;给定时替换标准发现链读它) */
+  /** Explicit component config path (telnet.configXmlPath; when given it replaces the standard discovery chain) */
   customXmlPath?: string;
 }
 
-/** 定位 defaults + 元件 kbengine.xml 并读盘原文(TS 唯一职责面) */
+/** Locate defaults + component kbengine.xml and read their raw text from disk (TS's sole responsibility) */
 function locateAndRead(
   overrides: ConfigResolveOverrides
 ): { defaultsXml: string | null; customXml: string | null; defaultsPath: string | null; customPath: string | null } {
@@ -193,9 +193,9 @@ function locateAndRead(
       vscode.workspace.getConfiguration('kbengine').get<string>('binPath', ''),
       workspaceRoot
     );
-  // binPath 未配/推导不出时,依次兜底:kbengine.engineRoot 显式设置(结构锚
-  // 验收)→ 工作区内引擎源码根锚点 → 兄弟仓安装位约定;profile 覆盖轴不走
-  // 发现链(profile 的根读不到 defaults = 如实无 defaults)
+  // When binPath is unset/underivable, fall back in order: the kbengine.engineRoot explicit setting (structure anchor
+  // acceptance) → the in-workspace engine source root anchor → the sibling-repo install convention; the profile override axis skips the
+  // discovery chain (a profile root that cannot read defaults = honestly no defaults)
   let defaultsPath = deriveEngineDefaultsXmlPath(binPath);
   if (!defaultsPath && !overridesBinPath) {
     const engineRootSetting = expandWorkspacePlaceholders(
@@ -227,8 +227,8 @@ function locateAndRead(
   const overridesConfigRoot = overrides.configRoot !== undefined && overrides.configRoot.length > 0
     ? overrides.configRoot
     : undefined;
-  // 显式 configXmlPath(KODE-CFG-009:旧路径优先读该文件的语义保留——core
-  // 解析的是这份文件,派生半只认标准发现链,两半不分会误报标准文件端口)
+  // Explicit configXmlPath (KODE-CFG-009: the old path-first-reads-this-file semantics is kept — core
+  // parses this file while the derivation half only trusts the standard discovery chain; conflating the two halves would misreport standard-file ports)
   const explicitCustomXmlPath = overrides.customXmlPath;
   const customPath = explicitCustomXmlPath !== undefined
     ? explicitCustomXmlPath
@@ -237,9 +237,9 @@ function locateAndRead(
       : resolveCustomConfigXmlPath(workspaceRoot);
   let customXml: string | null = null;
   if (customPath) {
-    // 不可达(批112 定性):customPath 刚经 resolveCustomConfigXmlPath 以同
-    // 参数试读通过,同一 tick 内二次读盘不可能由可读转为不可读;catch 为
-    // 防御臂,忽略。
+    // Unreachable (batch 112 ruling): customPath just passed a probe read via resolveCustomConfigXmlPath with the same
+    // parameters; a second disk read within the same tick cannot flip from readable to unreadable; the catch is a
+    // defensive arm; ignore it.
     /* istanbul ignore start */
     try {
       customXml = fs.readFileSync(customPath, 'utf8');
@@ -251,7 +251,7 @@ function locateAndRead(
   return { defaultsXml, customXml, defaultsPath, customPath };
 }
 
-/** 文件 stat 指纹(同代内容变化也触发重 resolve;stat 不可得记空串) */
+/** File stat fingerprint (same-generation content changes also re-trigger resolve; empty string when stat is unavailable) */
 function fingerprint(p: string | null): string {
   if (!p) {
     return '';
@@ -267,46 +267,46 @@ function fingerprint(p: string | null): string {
 interface CacheSlot extends ConfigResolvedState {
   overridesKey: string;
   fingerprint: string;
-  /** true = TS 回落软缓存(no serverPath):每次 ensure 重试 Rust,接线后
-   * 即被 Rust 态替换;其余 RPC 失败回落为硬缓存,代/指纹前进才重试 */
+  /** true = TS fallback soft cache (no serverPath): retry Rust on every ensure; once wired
+   * it is replaced by the Rust state; other RPC failures fall back to a hard cache, retried only when generation/fingerprint advance */
   softRetry?: boolean;
 }
 
 /**
- * 消费缓存按 overridesKey 分槽(单槽会在多消费键并存时互踢:激活预取 ''、
- * telnet 探测 {customXmlPath}、命令面 profile 根组合三者并存,后写者把先写
- * 者挤掉,同步读缓存的探测面每轮落空——telnet 状态灯随任意命令执行闪烁
- * 消失)。槽数有界(FIFO 逐出),profile 根组合数量级远低于上限。
+ * The consumer cache is slotted by overridesKey (a single slot thrashes when multiple consumer
+ * keys coexist: activation prefetch '', telnet probe {customXmlPath}, and the command-side
+ * profile root combination; later writers evict earlier ones, the synchronous probe face misses each
+ * round and the telnet light blinks away on any command). Slots are bounded (FIFO eviction); profile root combinations sit far below the cap.
  */
 const RESOLVE_CACHE_SLOTS = 8;
 const cacheSlots = new Map<string, CacheSlot>();
 const inflights = new Map<string, Promise<ConfigResolvedState>>();
-/** 失效版本边界:每次 invalidate 自增,落槽守卫据此拒绝旧在途回包
- * (覆盖「定位结果本身变化」——旧请求发起时 customPath=null、之后元件配置
- * 被创建的并发:旧回包对 null 路径的指纹恒空,仅靠指纹/generation 拦不住) */
+/** Invalidation version boundary: incremented on every invalidate; the slot guard uses it to reject stale in-flight replies
+ * (covers "the resolution result itself changing" — the race where customPath=null when the old request starts and the component config
+ * is created afterwards: the old reply's fingerprint for a null path is always empty, fingerprint/generation alone cannot stop it) */
 let invalidationEpoch = 0;
 
 const overridesKeyOf = (overrides: ConfigResolveOverrides): string =>
   `${overrides.binPath ?? ''}\n${overrides.configRoot ?? ''}\n${overrides.customXmlPath ?? ''}`;
 
-/** 测试面:清缓存与在途 */
+/** Test face: clear the cache and in-flight entries */
 export function resetConfigResolveForTests(): void {
   cacheSlots.clear();
   inflights.clear();
   invalidationEpoch += 1;
 }
 
-/** 失效消费态(配置落盘/设置变化点调用):下一次 ensure 强制重取 core。
- * 同时清空在途:失效是版本边界,边界前的在途回包注定被落槽守卫拒绝——
- * 若不清,同键同指纹的紧随 ensure 会复用旧 promise、拿到注定不落槽的回包,
- * 缓存持续为空(审核席三审残余 P1) */
+/** Invalidate consumer state (called at config-save/settings-change points): the next ensure force-refetches core.
+ * Also clears in-flight: invalidation is a version boundary, and in-flight replies issued before the boundary are
+ * destined to be rejected by the slot guard — if not cleared, a follow-up ensure with the same key and fingerprint
+ * reuses the old promise and gets a reply destined not to land, leaving the cache empty (audit-seat third-review residual P1) */
 export function invalidateConfigResolved(): void {
   cacheSlots.clear();
   inflights.clear();
   invalidationEpoch += 1;
 }
 
-/** 同步读缓存(未就绪 → null;消费端如实按「core 不可知」降级) */
+/** Synchronous cache read (null when not ready; consumers degrade honestly as "core unknown") */
 export function getConfigResolved(
   overrides: ConfigResolveOverrides = {}
 ): ConfigResolvedState | null {
@@ -314,9 +314,9 @@ export function getConfigResolved(
 }
 
 /**
- * 刷新 core 解析态(幂等:同代同文件指纹直接回缓存;并发按 overridesKey
- * 共享各自的单次在途)。由 async 消费入口在读取缓存前 await;同步消费面
- * 读 getConfigResolved。
+ * Refresh the core resolution state (idempotent: same generation + same file fingerprint returns the cache
+ * directly; concurrent callers share one in-flight per overridesKey). Awaited by async consumer entry points
+ * before reading the cache; the synchronous consumer face reads getConfigResolved.
  */
 export async function ensureConfigResolved(
   overrides: ConfigResolveOverrides = {}
@@ -330,14 +330,14 @@ export async function ensureConfigResolved(
     if (!hit.softRetry) {
       return hit;
     }
-    // 软缓存(AUDIT-007):TS 回落态不拦 Rust 重试——no serverPath 探测
-    // 同步零成本,接线后下一次 ensure 即被 Rust 态替换;仍不可用则重走
-    // 回落(产物 memo 化,零重解析)。并发软重试由下方 inflight 键(同代+
-    // 同指纹+同代际边界+同键)共享单次在途,不重入。
+    // Soft cache (AUDIT-007): the TS fallback state does not block Rust retries — the no serverPath probe
+    // costs nothing synchronously; once wired, the next ensure replaces it with the Rust state; if still unavailable, redo the
+    // fallback (artifacts are memoized, zero re-resolution). Concurrent soft retries share one in-flight via the inflight key below (same generation +
+    // same fingerprint + same epoch boundary + same key), no re-entry.
   }
-  // 在途请求按「代 + 文件指纹 + 键」隔离:配置落盘/设置变化(invalidate 或
-  // 指纹前进)后,同键新调用不得复用旧配置的在途请求——否则变更后立即重取
-  // 仍等到旧 RPC、合成文档回旧内容(审核席 P1:2026-11-07 CFG-009 审)。
+  // In-flight requests are isolated by "generation + file fingerprint + key": after a config save or settings change (invalidate or
+  // fingerprint advance), a new same-key call must not reuse the old config's in-flight request — otherwise an immediate refetch after the change
+  // would still await the old RPC and synthesize documents with stale content (audit seat P1: 2026-11-07 CFG-009 review).
   const inflightKey = `${generation}\n${mark}\n${invalidationEpoch}\n${overridesKey}`;
   const existing = inflights.get(inflightKey);
   if (existing) {
@@ -350,9 +350,9 @@ export async function ensureConfigResolved(
   return inflight;
 }
 
-/** 落槽(FIFO 逐出最旧槽,槽数有界) */
+/** Land in a slot (FIFO evicts the oldest slot; slot count is bounded) */
 function storeSlot(overridesKey: string, slot: CacheSlot): void {
-  cacheSlots.delete(overridesKey); // 重插即视为最新
+  cacheSlots.delete(overridesKey); // re-inserting counts as latest
   cacheSlots.set(overridesKey, slot);
   while (cacheSlots.size > RESOLVE_CACHE_SLOTS) {
     const oldest = cacheSlots.keys().next().value;
@@ -383,18 +383,18 @@ async function refresh(
     customTelnet: null,
     dbInterface: null
   };
-  // 回包落槽前复核:RPC 在途期间 generation 前进、失效边界(epoch)前进或
-  // 两份文件指纹已变 → 本次产物按发起时的旧配置算出,只回给发起方,不落槽
-  // (新指纹的下一次 ensure 自会重取;旧回包覆盖新槽会把过期配置缓存成
-  // 「最新」。epoch 覆盖「定位结果本身变化」:旧请求发起时 customPath=null、
-  // 之后元件配置被创建——旧回包对 null 路径的指纹恒空,仅指纹拦不住)。
+  // Recheck before a reply lands in a slot: if generation advanced, the invalidation boundary (epoch) advanced, or
+  // either file fingerprint changed → this artifact was computed from the config as of initiation; return it only to the initiator, do not land it
+  // (the next ensure with the new fingerprint refetches on its own; letting a stale reply cover the new slot would cache outdated config as
+  // "current". epoch covers "the resolution result itself changing": customPath=null when the old request starts,
+  // and the component config is created afterwards — the old reply's fingerprint for a null path is always empty, fingerprint alone cannot stop it).
   const stale = (): boolean =>
     getRootConfigGeneration() !== generation ||
     invalidationEpoch !== epoch ||
     `${fingerprint(located.defaultsPath)}|${fingerprint(located.customPath)}` !== mark;
   const gate = getKodeCoreShadowGate();
   if (!gate) {
-    // 门未接线(激活前/停用后):瞬态,不缓存——下一 ensure 重试
+    // Gate not wired (before activation/after deactivation): transient, do not cache — the next ensure retries
     return { ...base, reason: 'gate unavailable' };
   }
   const outcome = await gate.runInRust<Record<string, unknown>>('$/kode/config/resolve', {
@@ -402,11 +402,11 @@ async function refresh(
     customXml: located.customXml
   });
   if (!outcome.ok) {
-    // AUDIT-007 TS 回落(2026-11-11 用户令):同一原文交回落核出全量产物
-    // (镜像 Rust 语义,真实二进制对拍钉死),ok=true + resolver:'ts' 如实
-    // 标注,reason 留回落原因。缓存两档:no serverPath(同步零成本探测)
-    // 软缓存,每次 ensure 重试 Rust;其余 RPC 失败硬缓存(同旧失败态:代/
-    // 指纹前进才重试,不重锤坏 server)。
+    // AUDIT-007 TS fallback (2026-11-11 user order): the same source text is handed to the fallback core to produce the full artifact set
+    // (mirroring Rust semantics, pinned by comparison against the real binary), ok=true + resolver:'ts' labeled
+    // honestly, with reason holding the fallback cause. Two cache tiers: no serverPath (synchronous free probe)
+    // is a soft cache, retrying Rust on every ensure; other RPC failures are hard-cached (like the old failure state: retried only when generation/
+    // fingerprint advance; do not keep hammering a broken server).
     const products = resolveConfigProductsInTs(located.defaultsXml, located.customXml);
     const fallback: ConfigResolvedState = {
       ok: true,
@@ -454,13 +454,13 @@ async function refresh(
 }
 
 /**
- * 兄弟仓安装位 defaults 探测(2026-11-27 用户报障「最终配置一直失效」):真实
- * 布局是 assets 工作区 + 兄弟引擎仓(工作区在 `<repo>/assets`,引擎在
- * `<repo>/kbengine/kbe`),binPath/engineRoot 均未配时,既有的 binPath 推导
- * 与源码根锚点都够不着兄弟仓。约定候选与 serverManager.detectBinPath 的
- * 兄弟仓链同源(相对工作区 1~2 层 + KBENGINE_HOME),但验收只认「文件真实
- * 存在」——`<candidate>/res/server/kbengine_defaults.xml` 命中即返回,
- * 命中不了如实 null(不回落别的项目配置,与 profile 根纪律同口径)。
+ * Sibling-repo install-location defaults probe (2026-11-27 user report "the final config keeps failing"): the real
+ * layout is an assets workspace plus a sibling engine repo (workspace at `<repo>/assets`, engine at
+ * `<repo>/kbengine/kbe`); when neither binPath nor engineRoot is configured, both the existing binPath derivation
+ * and the source-root anchor cannot reach the sibling repo. The conventional candidates share the sibling-repo chain of
+ * serverManager.detectBinPath (1-2 levels relative to the workspace + KBENGINE_HOME), but acceptance only accepts "the file
+ * really exists" — return on a hit of `<candidate>/res/server/kbengine_defaults.xml`,
+ * otherwise honestly null (no falling back to other project configs, same discipline as the profile root).
  */
 function locateSiblingEngineDefaultsXml(workspaceRoot: string): string | null {
   const relative = ['../kbe', '../../kbe', '../kbengine/kbe', '../../kbengine/kbe'];
@@ -482,17 +482,17 @@ function locateSiblingEngineDefaultsXml(workspaceRoot: string): string | null {
   return null;
 }
 
-/** 由 kbengine.binPath 推导引擎 defaults 文件路径(自 telnetService 迁入:
- * KODE-CFG-009 起 telnetService 消费本模块,实现居此避免环;telnetService
- * 按原名对外)。
+/** Derive the engine defaults file path from kbengine.binPath (moved in from telnetService:
+ * since KODE-CFG-009 telnetService consumes this module, the implementation lives here to avoid a cycle; telnetService
+ * keeps its original public name).
  *
- * 2026-11-27 健壮化(用户真机报障「无法定位 kbengine_defaults.xml(请检查
- * kbengine.binPath 是否指向 kbe/bin/server)」——binPath 指向单个二进制
- * 文件(如 .../bin/server/kbengine.exe)时 endsWith('bin/server') 永假,
- * 恒报错。语义修正:binPath 是文件先剥文件名;目录尾匹配不上时不再死卡
- * 报错,改为向上逐级探测 res/server/kbengine_defaults.xml(至多 6 级),
- * 探测不到才 null——defaults 定位以「文件存在」为事实,不以目录名约定
- * 为事实(kbe 改名照样认,与 engineCompatibility.ts:43 同口径)。 */
+ * 2026-11-27 hardening (user real-machine report "cannot locate kbengine_defaults.xml (check whether
+ * kbengine.binPath points at kbe/bin/server)" — when binPath points at a single binary
+ * file (e.g. .../bin/server/kbengine.exe), endsWith('bin/server') is always false and
+ * it always errors. Semantic fix: strip the filename first when binPath is a file; when the directory tail does not match, stop erroring hard
+ * and instead probe upward level by level for res/server/kbengine_defaults.xml (at most 6 levels),
+ * null only when nothing is found — defaults location treats "the file exists" as fact, not the directory-name
+ * convention (a renamed kbe is still recognized, same policy as engineCompatibility.ts:43). */
 export function deriveEngineDefaultsXmlPath(binPath: string): string | null {
   if (!binPath) {
     return null;
@@ -501,17 +501,17 @@ export function deriveEngineDefaultsXmlPath(binPath: string): string | null {
   if (!path.isAbsolute(normalized)) {
     return null;
   }
-  // binPath 指向文件(带扩展名/实际存在)→ 剥到所在目录再推根。
+  // binPath pointing at a file (has an extension/really exists) → strip to its directory, then derive the root.
   const isFileLike = path.extname(normalized).length > 0;
   const startDir = isFileLike ? path.dirname(normalized) : normalized;
   const suffix = path.normalize(path.join('bin', 'server'));
   let root: string;
   if (startDir.endsWith(suffix)) {
-    // 标准布局:bin/server 目录尾 → 剥掉即引擎根(原语义,快路径)。
+    // Standard layout: bin/server directory tail → stripping it yields the engine root (original semantics, fast path).
     root = startDir.slice(0, -(suffix.length + 1));
   } else {
-    // 非标准 binPath:从 binPath(或其目录)向上逐级找 res/server/kbengine_defaults.xml,
-    // 至多 6 级(引擎根通常不深于此);命中以文件可读为准。
+    // Non-standard binPath: from binPath (or its directory) probe upward level by level for res/server/kbengine_defaults.xml,
+    // at most 6 levels (engine roots are rarely deeper); a hit requires the file to be readable.
     let probe = startDir;
     for (let depth = 0; depth < 6 && probe.length > 1; depth++) {
       const candidate = path.join(probe, 'res', 'server', 'kbengine_defaults.xml');

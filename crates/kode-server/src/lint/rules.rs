@@ -1,9 +1,9 @@
-//! def 分析规则实现(每规则一结构体)。
+//! def analysis rule implementations (one struct per rule).
 //!
-//! 前 9 条镜像 TS analyzeDefDocument(分析建议面);后 5 条镜像
-//! diagnostics.rs 的 validateDocument 语料子集(结构校验面)。消息文案逐字节
-//! 同源,区间(节点 span / 取值子区间)与 TS 同口径。规则顺序即注册顺序,
-//! 决定聚合输出序。
+//! The first 9 mirror the TS analyzeDefDocument (analysis advisory face); the last 5 mirror
+//! the validateDocument corpus subset of diagnostics.rs (structure validation face). Message text is byte-for-byte
+//! identical in origin, and ranges (node span / value sub-range) match the TS conventions. Rule order is registration order,
+//! which decides the aggregated output order.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -12,18 +12,18 @@ use kode_parser::xml::{self, Document, NodeData};
 
 use super::{make_finding, Finding, Rule, RuleRegistry};
 
-/// def↔Python 方法一致性规则(任务 C-19)独立文件,避免与并行分支
-/// (wt/topology)对 rules.rs 的改碰冲突。
+/// The def↔Python method consistency rule (task C-19) lives in its own file to avoid touching rules.rs in conflict
+/// with parallel branches (wt/topology).
 pub mod def_python_parity;
 
 // ---------------------------------------------------------------------------
-// 词表(与 TS defAnalyzer / kbengineMetadata 同表)
+// Word lists (same tables as the TS defAnalyzer / kbengineMetadata)
 // ---------------------------------------------------------------------------
 
-/// 引擎未注册的幻影类型名(datatypes.cpp addDataType 真值的补集)。
+/// Phantom type names the engine has not registered (complement of the datatypes.cpp addDataType truth set).
 const PHANTOM_TYPE_NAMES: &[&str] = &["BOOL", "BOOLEAN", "TUPLE", "MAP", "FIXED_ARRAY"];
 
-/// 大负载类型(对全体客户端广播时同步开销显著)。
+/// Heavy payload types (notable sync cost when broadcast to all clients).
 const HEAVY_SYNC_TYPE_NAMES: &[&str] = &[
     "STRING",
     "UNICODE",
@@ -38,7 +38,7 @@ const HEAVY_SYNC_TYPE_NAMES: &[&str] = &[
     "VECTOR4",
 ];
 
-/// 客户端可见旗标(common.h ENTITY_CLIENT_DATA_FLAGS 位集展开,8 个无 ANY_CLIENT)。
+/// Client visibility flags (common.h ENTITY_CLIENT_DATA_FLAGS bitset expansion, 8 entries without ANY_CLIENT).
 const CLIENT_SYNC_FLAGS: &[&str] = &[
     "ALL_CLIENTS",
     "CELL_PUBLIC_AND_OWN",
@@ -47,7 +47,7 @@ const CLIENT_SYNC_FLAGS: &[&str] = &[
     "OTHER_CLIENTS",
 ];
 
-/// Python 关键字(引擎 setattr 挂关键字名不报错,但脚本语法上不可访问)。
+/// Python keywords (engine setattr accepts a keyword name without error, but it is syntactically inaccessible in scripts).
 const PYTHON_KEYWORDS: &[&str] = &[
     "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue",
     "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import",
@@ -55,7 +55,7 @@ const PYTHON_KEYWORDS: &[&str] = &[
     "with", "yield",
 ];
 
-/// 引擎受限属性名(validDefPropertyName 按名拒绝;FIXED_DICT 键不受此限)。
+/// Engine-restricted property names (validDefPropertyName rejects by name; FIXED_DICT keys are not subject to this).
 const ENTITY_LIMITED_PROPERTYS: &[&str] = &[
     "id",
     "position",
@@ -87,7 +87,7 @@ const ENTITY_LIMITED_PROPERTYS: &[&str] = &[
     "interface",
 ];
 
-/// KBENGINE_FLAGS 12 词(含 CELL* 别名拼写;未知 Flags 值判定用)。
+/// The 12 KBENGINE_FLAGS words (including CELL* alias spellings; used to judge unknown Flags values).
 const KNOWN_FLAGS: &[&str] = &[
     "CELL_PUBLIC",
     "CELL_PRIVATE",
@@ -103,11 +103,11 @@ const KNOWN_FLAGS: &[&str] = &[
     "CELL_AND_OTHER_CLIENTS",
 ];
 
-/// loadDetailLevelInfo 三档。
+/// The three loadDetailLevelInfo tiers.
 const DETAIL_LEVELS: &[&str] = &["NEAR", "MEDIUM", "FAR"];
 
 // ---------------------------------------------------------------------------
-// 结构助手
+// Structure helpers
 // ---------------------------------------------------------------------------
 
 fn is_python_keyword(name: &str) -> bool {
@@ -126,17 +126,17 @@ fn describe_limited_name(kind: &str, name: &str) -> String {
     )
 }
 
-/// 节点整体区间(tagStart..closeTagEnd;自闭合 closeTagEnd=开标签终点)。
+/// Node full range (tagStart..closeTagEnd; self-closing closeTagEnd = open tag end).
 fn node_span(data: &xml::ElementData) -> kode_parser::diag::Span {
     kode_parser::diag::Span::new(data.open_span.start, data.close_span.end)
 }
 
-/// 标签名子区间(`<name ...>` 内的名字)。
+/// Tag name sub-range (the name inside `<name ...>`).
 fn name_span(data: &xml::ElementData) -> kode_parser::diag::Span {
     data.name_span
 }
 
-/// 直接文本子节点的首个 Text span(取值定位用;无文本 → None)。
+/// The first Text span among direct text children (for value location; no text → None).
 fn text_child_span(doc: &Document, idx: usize) -> Option<kode_parser::diag::Span> {
     doc.element(idx)
         .children
@@ -147,7 +147,7 @@ fn text_child_span(doc: &Document, idx: usize) -> Option<kode_parser::diag::Span
         })
 }
 
-/// 取值子区间:值在 content 内的首次出现;越界/缺失回落 content 区间。
+/// Value sub-range: the first occurrence of the value in content; out of bounds/missing falls back to the content range.
 fn value_span(text: &str, data: &xml::ElementData, value: &str) -> kode_parser::diag::Span {
     let content_start = data.content_span.start.min(text.len());
     let content_end = data.content_span.end.min(text.len());
@@ -161,17 +161,17 @@ fn value_span(text: &str, data: &xml::ElementData, value: &str) -> kode_parser::
     }
 }
 
-/// 取值子区间(按元素名取其文本值定位)。
+/// Value sub-range (located by the element name to its text value).
 fn value_span_of(doc: &Document, text: &str, idx: usize, value: &str) -> kode_parser::diag::Span {
     value_span(text, doc.element(idx), value)
 }
 
-/// 直接文本拼接 trim(TS getNodeValue 同语义)。
+/// Trimmed concatenation of direct text (same semantics as the TS getNodeValue).
 fn node_value(doc: &Document, idx: usize) -> String {
     doc.element(idx).text(doc).trim().to_string()
 }
 
-/// `|` 拆分 Flags 文本 → token 列表(trim + 去空)。
+/// Split the Flags text on `|` → token list (trim + drop empties).
 fn split_flags(raw: &str) -> Vec<String> {
     raw.split('|')
         .map(|t| t.trim().to_string())
@@ -179,12 +179,12 @@ fn split_flags(raw: &str) -> Vec<String> {
         .collect()
 }
 
-/// Flags → 三域位(base/cell/client;common.h ENTITY_*_DATA_FLAGS 真值)。
-/// 与 TS propertyFlagDomainList 同源:先经 normalize_flag_tokens 归一(trim+
-/// 大写+CELL→CELL_PUBLIC 别名+遗留拼写折叠),再按 flag_domains 单一来源表
-/// 映射(OWN_CLIENT/OTHER_CLIENTS/ALL_CLIENTS/CELL_PUBLIC_AND_OWN 均为
-/// cell+client 双桶——正是引擎 CELL/CLIENT 桶成员,同名桶相交判重与引擎
-/// 拒载同构)。
+/// Flags → three-domain bits (base/cell/client; common.h ENTITY_*_DATA_FLAGS truth values).
+/// Same origin as the TS propertyFlagDomainList: first normalize via normalize_flag_tokens (trim+
+/// uppercase + CELL→CELL_PUBLIC alias + legacy spelling folding), then map through the flag_domains single-source table
+/// (OWN_CLIENT/OTHER_CLIENTS/ALL_CLIENTS/CELL_PUBLIC_AND_OWN are all
+/// cell+client double buckets — exactly the engine CELL/CLIENT bucket members, so same-name bucket intersection dedup
+/// matches the engine's load rejection).
 fn flag_scopes(flags: &[String]) -> Vec<String> {
     flag_domains(&normalize_flag_tokens(&flags.join("|")))
         .iter()
@@ -201,7 +201,7 @@ fn scope_label(scope: &str) -> &str {
     }
 }
 
-/// 顶层段白名单(TS toSectionName ∩ ALLOWED_TOP_LEVEL_SECTIONS,精确大小写)。
+/// Top-level section whitelist (TS toSectionName ∩ ALLOWED_TOP_LEVEL_SECTIONS, exact casing).
 fn section_label_of(name: &str) -> Option<&'static str> {
     match name {
         "Parent" => Some("父类区块"),
@@ -214,14 +214,14 @@ fn section_label_of(name: &str) -> Option<&'static str> {
     }
 }
 
-/// 属性 Flags token(直接 <Flags> 子元素文本拆分)。
+/// Property Flags tokens (split from the direct <Flags> child element text).
 fn property_flags(doc: &Document, prop: usize) -> Vec<String> {
     doc.child_element(prop, "Flags")
         .map(|f| split_flags(&node_value(doc, f)))
         .unwrap_or_default()
 }
 
-/// 属性 <Type> 取值(直接 <Type> 子元素文本 trim)。
+/// Property <Type> value (trimmed text of the direct <Type> child element).
 fn property_type_value(doc: &Document, prop: usize) -> Option<String> {
     let type_node = doc.child_element(prop, "Type")?;
     let value = node_value(doc, type_node);
@@ -233,10 +233,10 @@ fn property_type_value(doc: &Document, prop: usize) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
-// 规则 1..9:分析建议面(analyzeDefDocument)
+// Rules 1..9: analysis advisory face (analyzeDefDocument)
 // ---------------------------------------------------------------------------
 
-/// 未知 Type 引用(幻影类型)。
+/// Unknown Type reference (phantom type).
 #[derive(Debug)]
 pub struct PhantomTypeRule;
 impl Rule for PhantomTypeRule {
@@ -273,7 +273,7 @@ impl Rule for PhantomTypeRule {
     }
 }
 
-/// 缺 <Type>(属性 Type 缺失或空)。
+/// Missing <Type> (property Type absent or empty).
 #[derive(Debug)]
 pub struct MissingTypeRule;
 impl Rule for MissingTypeRule {
@@ -300,7 +300,7 @@ impl Rule for MissingTypeRule {
     }
 }
 
-/// 重复 <Type>(引擎只取首个,其余忽略)。
+/// Duplicate <Type> (the engine takes only the first and ignores the rest).
 #[derive(Debug)]
 pub struct DuplicateTypeTagRule;
 impl Rule for DuplicateTypeTagRule {
@@ -332,7 +332,7 @@ impl Rule for DuplicateTypeTagRule {
     }
 }
 
-/// 大字段对全体客户端广播(ALL_CLIENTS + 大负载类型)。
+/// Heavy field broadcast to all clients (ALL_CLIENTS + heavy payload type).
 #[derive(Debug)]
 pub struct HeavySyncBroadcastRule;
 impl Rule for HeavySyncBroadcastRule {
@@ -372,7 +372,7 @@ impl Rule for HeavySyncBroadcastRule {
     }
 }
 
-/// DetailLevel 冗余(无客户端可见性时配 DetailLevel 无效果)。
+/// Redundant DetailLevel (DetailLevel has no effect without client visibility).
 #[derive(Debug)]
 pub struct RedundantDetailLevelRule;
 impl Rule for RedundantDetailLevelRule {
@@ -409,7 +409,7 @@ impl Rule for RedundantDetailLevelRule {
     }
 }
 
-/// Python 关键字命名(属性/方法)。
+/// Python keyword naming (property/method).
 #[derive(Debug)]
 pub struct InvalidIdentifierRule;
 impl Rule for InvalidIdentifierRule {
@@ -449,7 +449,7 @@ impl Rule for InvalidIdentifierRule {
     }
 }
 
-/// 方法与属性同名。
+/// Method shares a name with a property.
 #[derive(Debug)]
 pub struct MethodPropertyCollisionRule;
 impl Rule for MethodPropertyCollisionRule {
@@ -483,7 +483,7 @@ impl Rule for MethodPropertyCollisionRule {
     }
 }
 
-/// 引擎受限名(属性/方法/组件槽)。
+/// Engine-restricted names (property/method/component slot).
 #[derive(Debug)]
 pub struct EngineLimitedNameRule;
 impl Rule for EngineLimitedNameRule {
@@ -516,7 +516,7 @@ impl Rule for EngineLimitedNameRule {
     }
 }
 
-/// 继承链同名判重(批116;引擎 scriptdef_module 判重语义)。
+/// Same-name dedup along the inheritance chain (batch 116; the engine's scriptdef_module dedup semantics).
 #[derive(Debug)]
 pub struct InheritedNameCollisionRule;
 impl Rule for InheritedNameCollisionRule {
@@ -636,10 +636,10 @@ fn cite(sources: &[String]) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// 规则 10..14:结构校验面(diagnostics.rs 语料子集)
+// Rules 10..14: structure validation face (diagnostics.rs corpus subset)
 // ---------------------------------------------------------------------------
 
-/// 未知 Type 引用(builtin ∪ 已知类型之外 → Error;候选词子区间)。
+/// Unknown Type reference (outside builtin ∪ known types → Error; candidate word sub-range).
 #[derive(Debug)]
 pub struct UnknownTypeReferenceRule;
 impl Rule for UnknownTypeReferenceRule {
@@ -676,7 +676,7 @@ impl Rule for UnknownTypeReferenceRule {
     }
 }
 
-/// 未知 Flags 值(12 词表之外 → Error)。
+/// Unknown Flags value (outside the 12-word list → Error).
 #[derive(Debug)]
 pub struct UnknownFlagValueRule;
 impl Rule for UnknownFlagValueRule {
@@ -690,11 +690,11 @@ impl Rule for UnknownFlagValueRule {
                 return;
             }
             let raw = node_value(doc, node);
-            // KR-AUD-84:引擎按单个映射值**整串查表**(datatypes.cpp 名称表),
-            // 不拆词、不做别名折叠——"BASE|CELL"/"all clients" 引擎都不认识。
+            // KR-AUD-84: the engine looks up a single mapping value by the **whole string** against the datatypes.cpp name table,
+            // without splitting words or folding aliases — the engine recognizes neither "BASE|CELL" nor "all clients".
             let normalized = raw.to_uppercase();
             if raw.contains('|') {
-                // '|' 组合形态单独出「引擎不支持」诊断(比笼统未知值更可行动)。
+                // The '|' combination shape gets its own "not supported by the engine" diagnostic (more actionable than a generic unknown value).
                 let data = doc.element(node);
                 out.push(make_finding(
                     "unknown-flag-value",
@@ -724,7 +724,7 @@ impl Rule for UnknownFlagValueRule {
     }
 }
 
-/// 未知 DetailLevel(三档之外 → Error)。
+/// Unknown DetailLevel (outside the three tiers → Error).
 #[derive(Debug)]
 pub struct UnknownDetailLevelRule;
 impl Rule for UnknownDetailLevelRule {
@@ -754,7 +754,7 @@ impl Rule for UnknownDetailLevelRule {
     }
 }
 
-/// 重复定义(按段;Properties 按旗标作用域判重,Warning+Info 成对)。
+/// Duplicate definitions (per section; Properties deduped by flag scope, Warning+Info paired).
 #[derive(Debug)]
 pub struct DuplicateDefinitionRule;
 impl Rule for DuplicateDefinitionRule {
@@ -864,7 +864,7 @@ impl Rule for DuplicateDefinitionRule {
     }
 }
 
-/// 属性缺 <Flags>。
+/// Property missing <Flags>.
 #[derive(Debug)]
 pub struct MissingFlagsRule;
 impl Rule for MissingFlagsRule {
@@ -895,10 +895,10 @@ impl Rule for MissingFlagsRule {
 }
 
 // ---------------------------------------------------------------------------
-// 段/树遍历助手
+// Section/tree traversal helpers
 // ---------------------------------------------------------------------------
 
-/// `<Properties>` 段内属性元素下标列表。
+/// Index list of property elements within the `<Properties>` section.
 fn properties_section(doc: &Document) -> Vec<usize> {
     doc.root()
         .and_then(|r| doc.child_element(r, "Properties"))
@@ -906,7 +906,7 @@ fn properties_section(doc: &Document) -> Vec<usize> {
         .unwrap_or_default()
 }
 
-/// `<Components>` 段内组件元素下标列表。
+/// Index list of component elements within the `<Components>` section.
 fn components_section(doc: &Document) -> Vec<usize> {
     doc.root()
         .and_then(|r| doc.child_element(r, "Components"))
@@ -914,7 +914,7 @@ fn components_section(doc: &Document) -> Vec<usize> {
         .unwrap_or_default()
 }
 
-/// 三方法段(Base/Cell/Client)内方法元素下标列表(段序稳定)。
+/// Index list of method elements within the three method sections (Base/Cell/Client; stable section order).
 fn all_methods_section(doc: &Document) -> Vec<usize> {
     all_methods_with_section(doc)
         .into_iter()
@@ -922,7 +922,7 @@ fn all_methods_section(doc: &Document) -> Vec<usize> {
         .collect()
 }
 
-/// 三方法段内 (方法, 段名) 列表(段序 Base → Cell → Client)。
+/// List of (method, section name) within the three method sections (order Base → Cell → Client).
 fn all_methods_with_section(doc: &Document) -> Vec<(usize, &'static str)> {
     const SECTIONS: &[(&str, &str)] = &[
         ("BaseMethods", "base"),
@@ -943,7 +943,7 @@ fn all_methods_with_section(doc: &Document) -> Vec<(usize, &'static str)> {
     out
 }
 
-/// DFS 先序遍历全部元素(标量扫描用;TS visitElementNodes 同序)。
+/// DFS pre-order over all elements (for scalar scans; same order as the TS visitElementNodes).
 fn dfs_find(doc: &Document, node: usize, f: &mut impl FnMut(&Document, usize)) {
     f(doc, node);
     for child in doc.child_elements(node) {
@@ -951,14 +951,14 @@ fn dfs_find(doc: &Document, node: usize, f: &mut impl FnMut(&Document, usize)) {
     }
 }
 
-/// 从根元素起 DFS 先序遍历全部元素。
+/// DFS pre-order over all elements starting from the root element.
 fn walk_all(doc: &Document, f: &mut impl FnMut(&Document, usize)) {
     if let Some(root) = doc.root() {
         dfs_find(doc, root, f);
     }
 }
 
-/// 词法扫描 [A-Za-z_][A-Za-z0-9_]*(TS typeCandidateRegex 同序)。
+/// Lexical scan of [A-Za-z_][A-Za-z0-9_]* (same order as the TS typeCandidateRegex).
 fn word_tokens(value: &str) -> Vec<String> {
     let mut out = Vec::new();
     let chars: Vec<char> = value.chars().collect();
@@ -979,10 +979,10 @@ fn word_tokens(value: &str) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------
-// 注册
+// Registration
 // ---------------------------------------------------------------------------
 
-/// 把全量规则按稳定顺序推入注册表。
+/// Push the full rule set into the registry in stable order.
 pub fn register_all(reg: &mut RuleRegistry) {
     reg.push(Box::new(PhantomTypeRule));
     reg.push(Box::new(MissingTypeRule));

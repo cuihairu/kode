@@ -10,10 +10,10 @@ import { indexLog } from './backend/indexLog';
 import { getSharedFileTextCache } from './backend/sharedFileTextCache';
 import type { EventIndexDiskEntry } from './backend/indexDiskCache';
 
-// 本地索引缓存（用户令 2026-10-20：跳转/CodeLens 不得每次全仓重扫）。
-// 一次性建索引 + watcher 增量失效；实例由 provider 持有（测试各自全新实例，互不污染）。
-// 范围（第一片）：.py 的 def/class/事件调用；后续片再并入 .def 常量与类型面。
-// IDE-ARC-002:事件消费面只以小接口 EventCallIndex 暴露(类型住 eventIndexTypes)。
+// local index cache (user order 2026-10-20: go-to/CodeLens must not rescan the whole repo every time).
+// build the index once + watcher incremental invalidation; the instance is held by the provider (tests get fresh instances, no cross-contamination).
+// scope (first slice): .py def/class/event calls; later slices merge in .def constants and the type face.
+// IDE-ARC-002: the event consumer face exposes only the small EventCallIndex interface (types live in eventIndexTypes).
 
 export interface IndexedFile {
   version: number;
@@ -24,10 +24,10 @@ export interface IndexedFile {
 
 const INITIAL_SCAN_CONCURRENCY = 8;
 
-/** EVT-012 冷路径(2026-10-28 审核整改):首扫逐文件解析按趟让出宿主,
- * 冷扫不再以整批同步块占住交互线程(setImmediate 宏任务边界)。 */
-// 让出节拍观测(测试面):实际让出宿主的次数;prove-red 用——时间片让出
-// (EVT-012 修订)下小批文件让出应是个位数,逐文件让出的旧码是 2×文件数。
+/** EVT-012 cold path (2026-10-28 review remediation): first-sweep per-file parsing yields to the host per pass,
+ * the cold sweep no longer occupies the interaction thread with a whole-batch synchronous block (setImmediate macrotask boundary). */
+// yield cadence observation (test face): how many times the host was actually yielded to; used by prove-red — under the time-slice yield
+// (EVT-012 revision) small file batches should yield single digits, the old per-file yield code gives 2x the file count.
 let yieldToHostCount = 0;
 export function getWorkspaceIndexYieldCountForTests(): number {
   return yieldToHostCount;
@@ -41,15 +41,15 @@ const yieldToHost = (): Promise<void> => {
   return new Promise(resolve => { setImmediate(resolve); });
 };
 
-// EVT-012 修订(2026-10-28 现场联合重验):逐文件双让出在 5000 文件冷扫中
-// 产生上万次宏任务跳转,把共享事件循环上的 python 首扫/文件发现拖长一个
-// 数量级(冷首查 1189ms→2526ms 且预算内 0 目标)。改为按耗时切片:距上次
-// 让出不足 YIELD_SLICE_MS 不让;让出后照旧重验 disposed/revision。宿主单次
-// 连续同步段上界=切片+单文件解析,仍受 timerDelay 契约约束,不再逐文件付费。
+// EVT-012 revision (2026-10-28 joint on-site re-verification): per-file double yields in a 5000-file cold sweep
+// produced tens of thousands of macrotask hops, dragging python first-sweep/file discovery on the shared event loop out by
+// an order of magnitude (cold first query 1189ms→2526ms with 0 targets inside budget). Switched to time-based slicing: less than
+// YIELD_SLICE_MS since the last yield, no yield; after a yield still re-verify disposed/revision as before. The host's single
+// continuous synchronous segment upper bound=slice+one file parse, still bound by the timerDelay contract, no longer paying per file.
 const YIELD_SLICE_MS = 25;
-// 测试面切片注入口(2026-10-28 CI 现场修复):心跳断言依赖「扫描必超一片」,
-// 快速 runner 上整趟不足 25ms 即零让出,断言成机器相对 flake;置 0 使每次
-// 批边界必让出,让出→定时器心跳的机制验证变为确定性(生产口径不变)。
+// test-face slice injection override (2026-10-28 CI on-site fix): the heartbeat assertion depends on "the sweep must exceed one slice",
+// on a fast runner a whole pass under 25ms means zero yields and the assertion becomes a machine-relative flake; setting 0 makes every
+// batch boundary yield, making the yield→timer heartbeat mechanism verification deterministic (production rule unchanged).
 let yieldSliceMsOverride: number | null = null;
 export function setWorkspaceIndexYieldSliceMsForTests(ms: number | null): void {
   yieldSliceMsOverride = ms;
@@ -57,8 +57,8 @@ export function setWorkspaceIndexYieldSliceMsForTests(ms: number | null): void {
 let lastYieldAt = 0;
 const yieldToHostIfDue = async (): Promise<void> => {
   if (Date.now() - lastYieldAt < (yieldSliceMsOverride ?? YIELD_SLICE_MS)) { return; }
-  // 同步先落时间戳再挂起:并发 worker 在首个 setImmediate 解析前都会过
-  // 切片检查,迟落会把整批 worker 同时放进让出(实测 8 并发=8 连让)。
+  // stamp the timestamp synchronously before suspending: concurrent workers all pass the
+  // slice check before the first setImmediate resolves; a late stamp would put the whole batch of workers into yield together (measured 8 concurrent=8 consecutive yields).
   lastYieldAt = Date.now();
   await yieldToHost();
 };
@@ -75,22 +75,22 @@ export class WorkspaceIndex implements EventCallIndex {
   private closeListener?: vscode.Disposable;
   private renameListener?: vscode.Disposable;
   private readonly revisions = new Map<string, number>();
-  // RUST-004-W3:就绪广播(初扫完成/弃置)——冷启动 pending 面的消费端
-  // (事件 CodeLens)据此重渲染,完成后能刷新
+  // RUST-004-W3: readiness broadcast (initial sweep done/discarded) — cold-start pending-face consumers
+  // (event CodeLens) re-render on it, and can refresh once done
   private readonly readyEmitter = new vscode.EventEmitter<void>();
-  // AUD-034(R2-F10):在途任务被复用时的尾随读记账(同文件只安排一条)。
+  // AUD-034 (R2-F10): trailing-read bookkeeping when an in-flight task is reused (only one scheduled per file).
   private readonly trailingReads = new Set<string>();
   /**
-   * 首扫进度上报面(WARM-VISIBILITY-004 刀 A):warmup 阶段 2 等待事件索引时
-   * 注入,冷扫/缓存恢复两条路径的逐文件进度经节流上报器推到状态栏 message
-   * 「事件/方法索引 N/M」。扫描可能在等待方注入回调前已起步——上报器每次
-   * 发射现读本字段,晚附上也照收;无等待方时为 null,零上报。
+   * First-sweep progress report face (WARM-VISIBILITY-004 blade A): injected while warmup phase 2 waits on the event index;
+   * per-file progress on both the cold-sweep and cache-restore paths is pushed to the status bar message
+   * "event/method index N/M" via the throttled reporter. The sweep may have started before the waiter injects the callback —
+   * the reporter reads this field fresh on every emit, late attachment is still honored; null with no waiter, zero reports.
    */
   private scanProgressSink: ((detail: string) => void) | null = null;
 
   constructor(private readonly pyGlob = '**/*.py') {}
 
-  /** 首次使用时建全量索引并挂 watcher（幂等）。 */
+  /** Build the full index and attach the watcher on first use (idempotent). */
   async ensureStarted(onProgress?: (detail: string) => void): Promise<void> {
     if (onProgress) {
       this.scanProgressSink = onProgress;
@@ -106,10 +106,10 @@ export class WorkspaceIndex implements EventCallIndex {
   }
 
   /**
-   * BG-WARM 索引磁盘缓存(2026-11-18):导出当前索引快照。逐文件 stat 采集
-   * 失效判据(mtimeMs+size,与恢复侧同源);stat 失败的文件跳过不缓存——
-   * 恢复侧自然按漂移重建。输出按 path 排序:序列化字节序确定,冷扫/恢复
-   * 两次快照逐字节可比(语义不变铁律的等价断言面)。
+   * BG-WARM index disk cache (2026-11-18): export the current index snapshot. Per-file stat collects
+   * staleness criteria (mtimeMs+size, same source as the restore side); files whose stat fails are skipped, not cached —
+   * the restore side naturally rebuilds them as drifted. Output sorted by path: serialization byte order is deterministic,
+   * cold-sweep/restore snapshots are byte-for-byte comparable (an equivalence assertion face of the semantics-unchanged iron rule).
    */
   async captureEventIndexSnapshot(): Promise<EventIndexDiskEntry[]> {
     const entries: EventIndexDiskEntry[] = [];
@@ -118,7 +118,7 @@ export class WorkspaceIndex implements EventCallIndex {
         const st = await fs.promises.stat(filePath);
         entries.push({ path: filePath, mtimeMs: st.mtimeMs, size: st.size, indexed });
       } catch {
-        // 盘上已不可 stat(删除竞态):不缓存该条
+        // no longer stat-able on disk (deletion race): do not cache that entry
       }
     }
     entries.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -126,11 +126,11 @@ export class WorkspaceIndex implements EventCallIndex {
   }
 
   /**
-   * BG-WARM 索引磁盘缓存:磁盘载荷恢复——命中文件(mtime/size 快照匹配)直取
-   * 缓存条目,漂移/新增文件走 indexFile 增量重建(去重/revision/脏文档短路
-   * 全套,零第二套口径),盘上消失的条目丢弃不复活。与 ensureStarted 互斥
-   * 共用 starting 槽:恢复接管后 ensureStarted(含预热阶段2)秒回;全扫已
-   * 起步则不接管(tookOver=false,该缓存弃用)。
+   * BG-WARM index disk cache: restore from the disk payload — hit files (mtime/size snapshot match) take the cached
+   * entry directly, drifted/new files go through indexFile incremental rebuild (dedupe/revision/dirty document short-circuit
+   * full set, zero second rule), entries gone from disk are dropped, not revived. Mutually exclusive with ensureStarted
+   * sharing the starting slot: after restore takes over, ensureStarted (including warmup phase 2) returns instantly; if the full sweep has
+   * already started, do not take over (tookOver=false, that cache is discarded).
    */
   async restoreFromCache(entries: EventIndexDiskEntry[], onProgress?: (detail: string) => void): Promise<{ tookOver: boolean; restored: number; rebuilt: number; dropped: number }> {
     if (onProgress) {
@@ -150,8 +150,8 @@ export class WorkspaceIndex implements EventCallIndex {
   }
 
   private async performRestoreFromCache(entries: EventIndexDiskEntry[]): Promise<{ tookOver: boolean; restored: number; rebuilt: number; dropped: number }> {
-    // 增量维护面先装(KR-AUD-27 同守恒):恢复期间与恢复之后的磁盘变化都
-    // 走既有 watcher/rename/脏文档增量链,恢复结果不是静态快照
+    // incremental maintenance installed first (KR-AUD-27 same conservation): disk changes during and after restore both
+    // go through the existing watcher/rename/dirty document incremental chain, the restore result is not a static snapshot
     this.installIncrementalInfrastructure();
     const files = await findFilesAcrossRoots(this.pyGlob, PY_SCAN_EXCLUDE);
     if (this.disposed) return { tookOver: false, restored: 0, rebuilt: 0, dropped: 0 };
@@ -161,7 +161,7 @@ export class WorkspaceIndex implements EventCallIndex {
         const st = await fs.promises.stat(uri.fsPath);
         currentStat.set(uri.fsPath, { mtimeMs: st.mtimeMs, size: st.size });
       } catch {
-        // stat 失败 → 不入清单,该文件按漂移处理
+        // stat failure → not entered into the manifest, that file is treated as drifted
       }
     }));
     const entriesByPath = new Map(entries.map(entry => [entry.path, entry]));
@@ -181,13 +181,13 @@ export class WorkspaceIndex implements EventCallIndex {
     for (const entry of entries) {
       if (!currentStat.has(entry.path)) dropped += 1;
     }
-    // WARM-VISIBILITY-004 刀 A:恢复路径逐文件重建进度(命中部分瞬时,不报)
+    // WARM-VISIBILITY-004 blade A: restore-path per-file rebuild progress (hit portion instantaneous, not reported)
     const rebuildProgress = createScanStageProgressReporter({
       label: '事件/方法索引',
       total: rebuildUris.length,
       report: detail => { this.scanProgressSink?.(detail); }
     });
-    // 漂移/新增文件增量重建:并发与冷扫同口径
+    // drifted/new file incremental rebuild: concurrency same rule as the cold sweep
     let nextFile = 0;
     let rebuilt = 0;
     const rebuildWorker = async (): Promise<void> => {
@@ -200,7 +200,7 @@ export class WorkspaceIndex implements EventCallIndex {
     };
     await Promise.all(Array.from({ length: Math.min(INITIAL_SCAN_CONCURRENCY, rebuildUris.length) }, rebuildWorker));
     rebuildProgress.finish();
-    // WARM-VISIBILITY-004 刀 B:缓存恢复结果行进统一通道(常开)
+    // WARM-VISIBILITY-004 blade B: cache-restore progress walks the unified channel (always on)
     indexLog('event-index', () => `事件索引缓存恢复:直取 ${restored},增量重建 ${rebuilt},丢弃 ${dropped}`);
     if (this.disposed) return { tookOver: false, restored: 0, rebuilt: 0, dropped: 0 };
     this.refreshExternalWatchers();
@@ -214,10 +214,10 @@ export class WorkspaceIndex implements EventCallIndex {
     const initialRevisions = new Map(this.revisions);
     const files = await findFilesAcrossRoots(this.pyGlob, PY_SCAN_EXCLUDE);
     if (this.disposed) return;
-    // WARM-VISIBILITY-004 刀 B:冷扫起扫/完成行进统一「KBEngine Index」通道(常开)
+    // WARM-VISIBILITY-004 blade B: cold-sweep start/finish progress walks the unified "KBEngine Index" channel (always on)
     const scanStartedAt = Date.now();
     indexLog('event-index', `事件/方法索引首扫开始:${files.length} 个 .py`);
-    // WARM-VISIBILITY-004 刀 A:冷扫逐文件节流进度(无 sink 时发射为 no-op)
+    // WARM-VISIBILITY-004 blade A: cold-sweep per-file throttled progress (emit is a no-op without a sink)
     const scanProgress = createScanStageProgressReporter({
       label: '事件/方法索引',
       total: files.length,
@@ -236,31 +236,31 @@ export class WorkspaceIndex implements EventCallIndex {
     scanProgress.finish();
     indexLog('event-index', () => `事件/方法索引首扫完成:${files.length} 个文件,${Date.now() - scanStartedAt}ms`);
     if (this.disposed) return;
-    // IDE-AUD-035(R2-F11):事件初扫支持外部根,但 watcher 只挂 workspace 字符串
-    // glob——外部 assetsRoot 增删改不触发维护。外部根改挂 RelativePattern 整组
-    // (切根可重建),与实体面 refreshExternalRootWatchers 同口径。
+    // IDE-AUD-035 (R2-F11): the event initial sweep supports external roots, but the watcher attaches only the workspace string
+    // glob — external assetsRoot add/remove/change does not trigger maintenance. External roots switch to a RelativePattern group
+    // (root switches can rebuild), same rule as the entity face's refreshExternalRootWatchers.
     this.refreshExternalWatchers();
     this.started = true;
-    // 初扫完成广播(未就绪→就绪):等待期消费端(预算耗尽 pending 面)
-    // 收到通知后自动重渲染
+    // initial sweep completion broadcast (not ready→ready): consumers waiting during the window (budget exhausted pending face)
+    // re-render automatically after the notification
     this.readyEmitter.fire();
   }
 
   /**
-   * 增量维护基础设施:document/close/rename 监听 + 脏文档播种 + 磁盘
-   * watcher(KR-AUD-27:watcher 必须先于文件发现,扫描期间的变更 bump
-   * revision 被索引而非永久丢失)。冷扫(startIndex)与磁盘缓存恢复
-   * (performRestoreFromCache)共用——恢复路径同样必须有增量维护面,
-   * 否则恢复后索引退化为静态快照。
+   * Incremental maintenance infrastructure: document/close/rename listeners + dirty document seeding + disk
+   * watcher (KR-AUD-27: the watcher must precede file discovery, changes during the sweep bump the
+   * revision and get indexed instead of lost forever). Shared by the cold sweep (startIndex) and disk cache restore
+   * (performRestoreFromCache) — the restore path must equally have the incremental maintenance face,
+   * otherwise the index degrades into a static snapshot after restore.
    */
   private installIncrementalInfrastructure(): void {
     this.documentListener ??= vscode.workspace.onDidChangeTextDocument(event => {
       this.noteSaved(event.document);
     });
-    // AUD-033(R2-F09):放弃脏文档并关闭后,事件索引自愈回磁盘结果——
-    // 版本作废在途旧脏任务(不复活),强制重读盘(不依赖碰巧收到磁盘
-    // watcher 才自愈)。@types/vscode 1.82 未声明 onDidRevertTextDocument
-    // (1.84+ 运行时才有),故按验收口径只接关闭面。
+    // AUD-033 (R2-F09): after a dirty document is abandoned and closed, the event index self-heals back to the disk result —
+    // the version invalidates in-flight old dirty tasks (not revived), forcing a disk re-read (not depending on coincidentally
+    // receiving the disk watcher to self-heal). @types/vscode 1.82 does not declare onDidRevertTextDocument
+    // (the runtime has it from 1.84+), so per acceptance only the close face is wired.
     this.closeListener ??= vscode.workspace.onDidCloseTextDocument(document => {
       this.noteDocumentAbandoned(document);
     });
@@ -298,9 +298,9 @@ export class WorkspaceIndex implements EventCallIndex {
   }
 
   /**
-   * IDE-AUD-035:外部资产根 watcher 整组重建——旧根 watcher 全部释放,新根按
-   * 当前 getExternalScanRoots() 重挂,新根的增删改重新可触发维护;startIndex
-   * 首次接线,assetsRoot 配置切换时由扩展层调。
+   * IDE-AUD-035: external asset root watcher group rebuild — all old root watchers are released, new roots re-attach per
+   * the current getExternalScanRoots(), new roots' add/remove/change can trigger maintenance again; wired at
+   * startIndex first-time setup, called by the extension layer when the assetsRoot config switches.
    */
   refreshExternalWatchers(): void {
     for (const watcher of this.externalWatchers) {
@@ -322,24 +322,24 @@ export class WorkspaceIndex implements EventCallIndex {
   }
 
   /**
-   * AUD-033(R2-F09):放弃脏文档并关闭后的自愈面。版本作废在途旧脏任务
-   * (其版本守卫不匹配即弃,不复活为脏结果),随后强制重读盘重建缓存——
-   * 不依赖碰巧收到磁盘 watcher 才自愈。关闭后磁盘是真相源,统一按盘重读
-   * (干净文档关闭的重读幂等,顺带回收外部磁盘变更漏发)。
+   * AUD-033 (R2-F09): the self-heal face after a dirty document is abandoned and closed. The version invalidates in-flight old dirty
+   * tasks (discarded when their version guard mismatches, not revived as dirty results), then forces a disk re-read to rebuild the cache —
+   * not depending on coincidentally receiving the disk watcher to self-heal. After close the disk is the source of truth, uniformly re-read from disk
+   * (re-reading a clean document on close is idempotent, incidentally recovers missed external disk changes).
    */
   private noteDocumentAbandoned(document: vscode.TextDocument): void {
     if (this.disposed) return;
     const filePath = document.uri.fsPath;
     if (!filePath.endsWith('.py')) return;
     this.revisions.set(filePath, (this.revisions.get(filePath) ?? 0) + 1);
-    // 清除在途条目:强制新建一条磁盘读(旧在途任务版本不匹配会自然弃写)
+    // clear the in-flight entry: force a fresh disk read (an old in-flight task whose version mismatches naturally discards its write)
     this.building.delete(filePath);
     void this.indexFile(document.uri, true);
   }
 
   dispose(): void {
     this.disposed = true;
-    // 弃置也广播:消费端重渲染(缓存已清,重查得空面),不遗留陈旧镜头
+    // discard also broadcasts: consumers re-render (cache cleared, re-queries get an empty face), no stale lenses left behind
     this.readyEmitter.fire();
     this.readyEmitter.dispose();
     this.documentListener?.dispose();
@@ -358,13 +358,13 @@ export class WorkspaceIndex implements EventCallIndex {
   }
 
   /**
-   * IDE-AUD-036(R2-F11):统一根移除通知覆盖共享事件索引——摘除该根全部缓存
-   * 条目并让该根在途任务按版本作废(读盘落定后 revision 不匹配即弃,不回写
-   * 已删缓存),其他根条目原样保留。移除 B 不清 A,旧 B 回包不再注册。
+   * IDE-AUD-036 (R2-F11): the unified root-removal notification covers the shared event index — strip all cached
+   * entries of that root and invalidate that root's in-flight tasks by version (after the disk read settles, a revision mismatch discards, no write-back
+   * into the deleted cache), other roots' entries kept as is. Removing B does not clear A, old B replies no longer register.
    */
   removeRoot(rootPath: string): void {
     if (this.disposed || !rootPath) { return; }
-    // 前缀判定带分隔符:/ws 不误伤 /wsX;两种分隔符都认(键可能是任意拼写)
+    // prefix check carries the separator: /ws does not hit /wsX; both separators recognized (keys may be spelled either way)
     const underRoot = (filePath: string): boolean =>
       filePath === rootPath ||
       filePath.startsWith(rootPath + '/') ||
@@ -379,17 +379,17 @@ export class WorkspaceIndex implements EventCallIndex {
   }
 
   /**
-   * 单文件建/重建索引；并发去重（同一文件不重复读）。
-   * preferDisk(AUD-033):放弃脏文档自愈路径强制读盘——跳过脏文档覆盖,
-   * 保证关闭后缓存回到磁盘结果而非仍在途的脏文本。
+   * Index/rebuild one file; concurrent dedupe (the same file is not read twice).
+   * preferDisk (AUD-033): the dirty-document-abandon self-heal path forces a disk read — skips the dirty document override,
+   * guaranteeing the cache returns to the disk result after close rather than the still in-flight dirty text.
    */
   private indexFile(uri: vscode.Uri, preferDisk = false): Promise<IndexedFile | null> {
     if (this.disposed) return Promise.resolve(null);
     const inflight = this.building.get(uri.fsPath);
     if (inflight) {
-      // AUD-034(R2-F10):在途任务被新磁盘事件复用——递增 revision(使在途
-      // 旧任务版本守卫失效,旧回包不覆盖新版本),并合并安排一条尾随读
-      // (同文件只一条,落定后按最新盘重读;多次事件合并,新版本不丢)。
+      // AUD-034 (R2-F10): an in-flight task reused by a new disk event — bump the revision (invalidating the
+      // old in-flight task's version guard, old replies do not overwrite the new version) and merge-schedule one trailing read
+      // (only one per file, re-reading from the latest disk when it settles; multiple events merged, the new version is not lost).
       this.revisions.set(uri.fsPath, (this.revisions.get(uri.fsPath) ?? 0) + 1);
       if (!this.trailingReads.has(uri.fsPath)) {
         this.trailingReads.add(uri.fsPath);
@@ -404,12 +404,12 @@ export class WorkspaceIndex implements EventCallIndex {
     const holder: { task: Promise<IndexedFile | null> } = { task: Promise.resolve(null) };
     holder.task = (async () => {
       try {
-        // 2026-11-24:读盘走共享原文缓存(读一次、扇出多次)——与 python 类索引
-        // /def 归属链共享同一份原文;命中免读,失败原样抛由下方既有 catch 收口。
-        // loader 闭包原 uri(保留 scheme,远端/虚拟工作区不被改道);stat 不可得
-        // 时缓存纯透传,读缝仍是 vscode.workspace.fs。fresh=true:弃置重建
-        // (noteDocumentAbandoned)要求这次真读,不并入在途旧读(本面并发已由
-        // building 表按路径去重,旧读在途时盘上内容可能已变)。
+        // 2026-11-24: disk reads go through the shared raw-text cache (read once, fan out many) — sharing the same raw text
+        // with the python class index/def ownership chains; hits skip the read, failures throw as is and are collected by the existing catch below.
+        // the loader closure keeps the original uri (scheme preserved, remote/virtual workspaces not rerouted); when stat is unavailable
+        // the cache is pure passthrough, the read gap stays vscode.workspace.fs. fresh=true: discard and rebuild
+        // (noteDocumentAbandoned) requires a real read this time, not merged into the old in-flight read (concurrency on this face is already
+        // deduped by path in the building table; while an old read is in flight, disk content may have changed).
         const text = (
           await getSharedFileTextCache().readThroughAsync(
             uri.fsPath,
@@ -426,8 +426,8 @@ export class WorkspaceIndex implements EventCallIndex {
           this.noteSaved(dirty);
           return this.cache.get(uri.fsPath) ?? null;
         }
-        // 让出边界后重验:让出窗口内的保存/销毁按既有口径处置(弃旧解析,
-        // 不覆盖新数据),窗口本身不引入行为差。让出按时间切片节流。
+        // re-verify after the yield boundary: saves/disposals inside the yield window are handled per the existing rule (discard the old parse,
+        // do not overwrite newer data), the window itself introduces no behavior difference. Yields are throttled by time slicing.
         await yieldToHostIfDue();
         if (this.disposed || (this.revisions.get(uri.fsPath) ?? 0) !== revision) {
           return this.cache.get(uri.fsPath) ?? null;
@@ -455,9 +455,9 @@ export class WorkspaceIndex implements EventCallIndex {
           return this.cache.get(uri.fsPath) ?? null;
         }
         const eventCalls = findEventCalls(text);
-        // 二次守卫无触发输入——与上一守卫(185)同处一个同步段:两查之间只有
-        // 同步的 findEventCalls(纯正则扫描,无让出点),状态不可能在两查之间
-        // 变化;上一守卫已放行,此查同样放行。
+        // second guard has no triggering input — shares one synchronous segment with the previous guard (185): between the two checks only
+        // findEventCalls is synchronous (pure regex scan, no yield points), so state cannot change between the
+        // two checks; the previous guard already passed, and this check passes as well.
         if (this.disposed || (this.revisions.get(uri.fsPath) ?? 0) !== revision) {
           /* istanbul ignore start */
           return this.cache.get(uri.fsPath) ?? null;
@@ -470,9 +470,9 @@ export class WorkspaceIndex implements EventCallIndex {
         if ((this.revisions.get(uri.fsPath) ?? 0) === revision) this.cache.delete(uri.fsPath);
         return null;
       } finally {
-        // 只清自己占位的项:noteDocumentAbandoned 会先 building.delete 再建新
-        // 任务(新条目),若这里无条件 delete 会误删新任务,后续磁盘事件绕过
-        // 去重/版本守卫并跳过尾随读,可能发布过期内容。
+        // Only clear entries this instance placed: noteDocumentAbandoned does building.delete before creating a new
+        // task (new entry); an unconditional delete here would remove the new task, letting later disk events bypass
+        // the dedupe/version guards and skip the trailing read, possibly publishing stale content.
         if (this.building.get(uri.fsPath) === holder.task) {
           this.building.delete(uri.fsPath);
         }
@@ -482,7 +482,7 @@ export class WorkspaceIndex implements EventCallIndex {
     return holder.task;
   }
 
-  /** 保存时由编辑器路径直接刷新（免读盘）。 */
+  /** On save, refresh directly via the editor document path (no disk read). */
   noteSaved(document: vscode.TextDocument): void {
     if (this.disposed) return;
     if (!document.uri.fsPath.endsWith('.py')) return;
@@ -500,7 +500,7 @@ export class WorkspaceIndex implements EventCallIndex {
     });
   }
 
-  /** 全仓事件调用（走缓存，不再每次读盘）。 */
+  /** Workspace-wide event calls (cached; no longer reads disk each time). */
   async allEventCalls(): Promise<IndexedEventCall[]> {
     await this.ensureStarted();
     return this.collectIndexedCalls();
@@ -514,23 +514,23 @@ export class WorkspaceIndex implements EventCallIndex {
     return out;
   }
 
-  /** 就绪标注:未初扫完成前 allEventCalls 会硬 await 全量扫描,标注面免阻塞区分「未建」与「空结果」。 */
+  /** Readiness flag: before the initial scan finishes, allEventCalls hard-awaits the full scan; the flag distinguishes "not built" from "empty result" without blocking. */
   get isReady(): boolean {
     return this.started && !this.disposed;
   }
 
-  /** 就绪通知订阅(RUST-004-W3):初扫完成或弃置时回调,消费端据此重渲染(完成后能刷新)。 */
+  /** Ready notification subscription (RUST-004-W3): invoked when the initial scan finishes or is abandoned, so consumers re-render (refresh becomes possible after completion). */
   onReady(listener: () => void): EventIndexReadySubscription {
     const disposable = this.readyEmitter.event(listener);
     return { dispose: () => disposable.dispose() };
   }
 
   /**
-   * 标注查询(RUST-004-W3,接线消费端而非只加标注方法):内容恒真实流出——
-   * 未就绪时事件驱动面已蓄的真实调用照流(partial-real;强制空族丢真实
-   * 内容=W1 审计同款),ready 只做标注。带 token 走冷索引预算竞速(取消→
-   * null;预算耗尽→部分内容+ready:false,初扫继续后台预热);无 token 等
-   * 全量(离线程序化语义);初扫失败原样抛出。
+   * Annotated query (RUST-004-W3, wires consumers rather than only adding a flag method): content always flows out real —
+   * before ready, real calls already accumulated by the event-driven path flow as-is (partial-real; forcing an
+   * empty set drops real content = same as the W1 audit), ready is only a flag. With a token, races the cold-index budget
+   * (cancel -> null; budget exhausted -> partial content + ready:false, initial scan keeps prewarming in the background);
+   * without a token, wait for the full set (offline programmatic semantics); initial scan failure is rethrown as-is.
    */
   async allEventCallsMarked(
     token?: ColdIndexToken,
@@ -551,7 +551,7 @@ export class WorkspaceIndex implements EventCallIndex {
     return { calls: this.collectIndexedCalls(), ready: this.isReady };
   }
 
-  /** 某文件的方法行（当前编辑文件走内存文本，外部文件走缓存）。 */
+  /** Method lines for one file (currently edited file uses in-memory text; external files use the cache). */
   async methodsOf(document: vscode.TextDocument): Promise<Array<{ name: string; line: number }>> {
     const text = document.getText();
     return [...text.matchAll(/^[ \t]*(?:async[ \t]+)?def[ \t]+(\w+)[ \t]*\(/gm)].map(m => ({

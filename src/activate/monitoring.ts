@@ -1,11 +1,11 @@
-// SRC-001 L8:监控/面板层(KODE-ARCH-002 纯移动)。区域含监控面板
-// (collector+webview)、运行时查询(profile/spaces/runtimeQuery)、异常源
-// 跳转/兼容性检查/工作台命令、后台预热控制器(BG-WARM)与依赖/实体流
-// 面板/python 调用图命令接线。装配顺序由组合根调用点保持;注册面直推
-// context.subscriptions(销毁所有权不变);entityMappingManager(coreServices
+// SRC-001 L8: monitoring/panel layer (KODE-ARCH-002 pure move). Region includes monitoring panel
+// (collector+webview), runtime queries (profile/spaces/runtimeQuery), exception source
+// jump/compatibility check/workbench commands, background warmup controller (BG-WARM) and dependency/entity flow
+// panel/python callgraph command wiring. Assembly order maintained by composition-root call site; registration face pushes directly
+// context.subscriptions (dispose ownership unchanged); entityMappingManager (coreServices
 // L1)/indexScheduler(coreServices L1)/sharedWorkspaceIndex(languageServices
-// L2)经 deps 注入;面板实例与区域自建 outputChannel 返回给组合根供
-// deactivate 收口 dispose。
+// L2) injected via deps; panel instance and region-built outputChannel returned to composition root for
+// deactivate closure dispose.
 
 import * as vscode from 'vscode';
 import * as path from 'path';
@@ -58,9 +58,9 @@ export interface MonitoringShared {
 
 export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
   const { context, entityMappingManager, indexScheduler, sharedWorkspaceIndex, pythonClassIndex } = deps;
-  // DEF-LUT-001:约定链臂适配——LUT 后台重建需要「父 def/接口脚本里找实现」
-  // (navigation 约定链),而 navigation 依赖 entityMapping(环),故此处开 def
-  // 文档适配注入。落点转 1 基(与解析面同形);文档打不开/无实现 → null。
+  // DEF-LUT-001: convention chain arm adapter -- LUT background rebuild needs "find implementation in parent def/interface script"
+  // (navigation convention chain), but navigation depends on entityMapping (cycle), so open def
+  // document adapter injection here. Position converted to 1-based (same shape as resolution face); document unopenable/no implementation -> null.
   const defLutConventionResolver: DefLutConventionResolver = async (defPath, methodName, section) => {
     try {
       const document = await vscode.workspace.openTextDocument(vscode.Uri.file(defPath));
@@ -76,11 +76,11 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
       return null;
     }
   };
-  // 初始化监控面板
+  // Initialize monitoring panel
   const monitoringCollector = new MonitoringCollector(context);
   const monitoringWebView = new MonitoringWebView(context, monitoringCollector);
 
-  // 注册监控相关命令
+  // Register monitoring-related commands
   const showMonitoringCommand = vscode.commands.registerCommand(
     'kbengine.monitoring.show',
     () => {
@@ -137,8 +137,8 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
   );
   context.subscriptions.push(showRuntimeQueryCommand);
 
-  // IDE-LIV-007:运行异常关联到源码定位——带可解析文件行的异常跳到
-  // 工作区真实文件行;解析不到源码时警告框原样保留原始信息。
+  // IDE-LIV-007: link runtime exception to source location -- exception with a resolvable file line jumps to
+  // the real workspace file line; when source cannot be resolved, warning box keeps original info verbatim.
   const openExceptionSourceCommand = vscode.commands.registerCommand(
     'kbengine.liveObservation.openExceptionSource',
     async (argument?: { file?: unknown; line?: unknown; raw?: unknown }) => {
@@ -168,8 +168,8 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
   context.subscriptions.push(openExceptionSourceCommand);
 
   const compatibilityChannel = vscode.window.createOutputChannel('KBEngine Compatibility');
-  // R2-F22:engines 是「KBEngine 引擎支持矩阵」槽位,未声明时引擎兼容性标未知,
-  // 不把引擎版本与 VS Code 要求混比。宿主(扩展宿主)版本在命令内传入比对。
+  // R2-F22: engines is the "KBEngine engine support matrix" slot; when undeclared, engine compatibility marked unknown,
+  // do not mix engine version with VS Code requirements. Host (extension host) version passed in within command for comparison.
   const compatibilityTarget: ExtensionCompatibilityTarget = {
     displayName: 'Kode KBEngine',
     vscodeEngine: '^1.84.0',
@@ -237,25 +237,25 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
     return vscode.commands.executeCommand('kbengine.workbench.show');
   }));
 
-  // 初始化实体依赖关系图
+  // Initialize entity dependency graph
   const outputChannel = vscode.window.createOutputChannel('KBEngine Dependency');
 
-  // ── BG-WARM:激活即后台预热(阶段管线 src/warmupStages.ts,控制器 src/backgroundWarmup.ts)──
-  // 控制器先于面板构造(面板注入产物源做只读缓存);阶段体经 warmupPanels 句柄
-  // 惰性取下方装配好的面板实例——阶段启动总在激活同步段之后,句柄必已就位。
+  // -- BG-WARM: background warmup on activation (stage pipeline src/warmupStages.ts, controller src/backgroundWarmup.ts) --
+  // controller constructed before panels (panels inject artifact source as read-only cache); stage body via warmupPanels handle
+  // lazily fetches the panel instances assembled below -- stage start always follows the activation sync section, so the handle is already in place.
   const warmupPanels: {
     dependency: EntityDependencyWebView | null;
     flow: EntityFlowWebView | null;
   } = { dependency: null, flow: null };
-  // 状态栏进度 message 面:withProgress 任务体接线(未启动时 null,静默不报)
+  // Status bar progress message face: withProgress task body wiring (null when not started, silent no-report)
   let reportWarmupDetail: ((detail: string) => void) | null = null;
-  // BG-WARM 索引磁盘缓存:阶段 def 引用(恢复命中后置 cached;构造后可变面)
+  // BG-WARM index disk cache: stage def reference (set cached after restore hit; mutable face after construction)
   let warmupStageDefs: import('../backend/backgroundWarmup').WarmupStageDef[] | null = null;
-  // 扩展关闭旗标:调度器在 dispose 后拒接任务(既有语义),这类拒绝是宿主收摊,
-  // 不是索引失败——只它被就地吞掉,真实首扫错误照常向控制器传播(failed/不写标记)。
+  // Extension shutdown flag: scheduler rejects tasks after dispose (existing semantics); such rejections are host teardown,
+  // not index failure -- only it is swallowed in place; real initial-scan errors still propagate to controller (failed/no marker).
   let warmupDisposing = false;
-  // 代际 = 扩展版本 + 工作区根指纹:版本或根变化即 upgraded(升级/换根重建轮,
-  // 也走后台,不回退到面板打开时同步重扫)。
+  // Generation = extension version + workspace root fingerprint: version or root change means upgraded (upgrade/re-root rebuild round,
+  // also via background, no fallback to synchronous rescan on panel open).
   const warmupGeneration = (() => {
     const version = String(context.extension?.packageJSON?.version ?? 'dev');
     const roots = (vscode.workspace.workspaceFolders ?? [])
@@ -268,16 +268,16 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
 
   const backgroundWarmup = new BackgroundWarmupController({
     stages: (() => {
-      // BG-WARM 索引磁盘缓存:阶段 def 提变量——恢复命中后在 start() 前按 key
-      // 置 cached(见 withProgress 回调),snapshot 现读投影「cached ⏭」。
+      // BG-WARM index disk cache: stage def hoisted to variable -- after restore hit, before start() set by key
+      // set cached (see withProgress callback); snapshot reads projection "cached (skip)" now.
       const defs = createWarmupStages({
-      // 发现链首扫:复用 startKbEngineIndexing 已起的同一轮(ensureStartup 幂等),
-      // 这里只等终态不重起第二套扫描(KR-AUD-34 会话缓存口径不动)。
+      // Discovery chain initial scan: reuse the same round already started by startKbEngineIndexing (ensureStartup idempotent),
+      // here only wait for terminal state, do not start a second scan set (KR-AUD-34 session cache semantics unchanged).
       waitForDiscovery: onProgress => entityMappingManager.waitForInitialScan(onProgress),
-      // 事件/方法全量首扫:统一调度器非交互优先级入队(交互任务让路),
-      // ensureStarted 幂等复用在跑任务;调度器拒接(已 dispose)按已终态结算。
-      // onProgress(WARM-VISIBILITY-004 刀 A):首扫进度回调透传进扫描环,
-      // 状态栏 message 随「事件/方法索引 N/M」逐档推进。
+      // Event/method full initial scan: enqueue via unified scheduler non-interactive priority (interactive tasks yield),
+      // ensureStarted idempotently reuses running task; scheduler rejection (already disposed) settles as terminal state.
+      // onProgress (WARM-VISIBILITY-004 cutter A): initial-scan progress callback passed through into scan loop,
+      // status bar message advances stepwise with "event/method index N/M".
       ensureEventIndex: async onProgress => {
         const handle = indexScheduler.enqueue({
           kind: 'non-interactive',
@@ -288,22 +288,22 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
           await handle.wait;
         } catch (error) {
           if (warmupDisposing) {
-            return; // 宿主收摊(调度器已 dispose):本轮随扩展一起止步,不算失败
+            return; // Host teardown (scheduler disposed): this round stops with the extension, not counted as failure
           }
-          // 真实首扫失败向上传播:阶段 failed、后续阶段不跑、不写完成标记
+          // Real initial-scan failure propagates up: stage failed, later stages do not run, no completion marker written
           throw error;
         }
       },
-      // python 类索引全扫:直接等 waitForInitialScan(与发现链同法,不在调度器
-      // 里占槽等)——类索引内部分块解析本就经调度器 full-reindex 车道入队,若把
-      // 等待本身包成 NonInteractive 任务,单并发槽会被这条最低优任务占死,内部
-      // 分块任务排在它后面永远轮不上(调度器饿死,预热与拨开关路径双双卡死)。
-      // waitForInitialScan 单飞幂等:类索引已自起时只等同一轮,不重起第二套。
+      // python class index full scan: directly await waitForInitialScan (same as discovery chain, not occupying
+      // a slot in the scheduler to wait) -- class index chunk parsing already enqueues via scheduler full-reindex lane; if
+      // the wait itself were wrapped as a NonInteractive task, the single-concurrency slot would be held by this lowest-priority task, and inner
+      // chunk tasks queued behind it would never run (scheduler starvation; both warmup and toggle paths deadlock).
+      // waitForInitialScan single-flight idempotent: when class index already started itself, only wait on same round, no second set.
       ensurePythonClassIndex: async onProgress => {
-        // 自启门控同口径(languageServices startKbEngineIndexing 唯一自启面):
-        // rust 轨道(pythonClassIndex 懒启动,RUST-TRACK-FREEZE-007 刀2)或
-        // enableMroJump=false(P0-3e)时预热不代起 TS 全扫——开关拨回由
-        // extension 配置路径接管,首个 TS 查询也仍幂等懒补。
+        // Self-start gating same semantics (languageServices startKbEngineIndexing is the only self-start face):
+        // rust track (pythonClassIndex lazy start, RUST-TRACK-FREEZE-007 cutter 2) or
+        // enableMroJump=false (P0-3e): warmup does not start TS full scan -- toggling back is
+        // taken over by extension config path; first TS query still lazily fills in idempotently.
         const backendMode = resolveBackendMode(
           vscode.workspace.getConfiguration('kbengine.core').get<string>('backend')
         ).mode;
@@ -321,7 +321,7 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
           throw error;
         }
       },
-      // 依赖图:与面板现算同一出口(同一 analyzer 实例、同一 Rust 兜底口径)
+      // Dependency graph: same exit as panel on-demand computation (same analyzer instance, same Rust fallback semantics)
       buildDependencyGraph: async () => {
         if (!warmupPanels.dependency) {
           throw new Error('dependency panel not assembled');
@@ -329,9 +329,9 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
         return warmupPanels.dependency.buildWarmupGraphSource();
       },
       listFlowEntities: () => entityMappingManager.getAllMappings().map(mapping => mapping.name),
-      // 流程图:面板建图同一出口(未注册实体返回 null,阶段如实跳过不发布)
+      // Flow graph: same exit as panel graph build (unregistered entity returns null; stage honestly skips, not published)
       buildFlowGraph: entityName => warmupPanels.flow?.buildGraph(entityName) ?? null,
-      // 定义布局预热:KR-AUD-36 热路径首查不再付冷布局解析(只挪时机不改语义)
+      // Definition layout warmup: KR-AUD-36 hot-path first query no longer pays cold layout resolution (only timing moved, semantics unchanged)
       preheatDefinitionLayout: () => {
         const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
         if (root) { getDefinitionWorkspaceLayout(root); }
@@ -341,8 +341,8 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
       warmupStageDefs = defs;
       return defs;
     })(),
-    // 完成标记持久面:极简 context(既有测试/宿主缺 workspaceState)如实降级为
-    // 「不持久」——本轮照跑照热,只是不跨会话记账,绝不因缺面炸激活。
+    // Completion marker persistence face: minimal context (existing tests/hosts lacking workspaceState) honestly degrades to
+    // "not persistent" -- this round still runs and warms, just no cross-session bookkeeping; never crash activation due to missing face.
     workspaceState: {
       get: <T,>(key: string): T | undefined => context.workspaceState?.get<T>(key),
       update: (key: string, value: unknown): Thenable<void> =>
@@ -378,30 +378,30 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
   const dependencyWebView = new EntityDependencyWebView(context, outputChannel, backgroundWarmup);
   warmupPanels.dependency = dependencyWebView;
 
-  // 注册依赖关系相关命令
+  // Register dependency-related commands
   const showDependencyCommand = vscode.commands.registerCommand(
     'kbengine.dependency.show',
     () => dependencyWebView.show()
   );
   context.subscriptions.push(showDependencyCommand);
 
-  // C-20:调用图模式(同面板切 mode='callgraph')。
+  // C-20: call graph mode (same panel switches mode='callgraph').
   const showPythonCallGraphCommand = vscode.commands.registerCommand(
     'kbengine.pythonCallGraph.show',
     () => dependencyWebView.show('callgraph')
   );
   context.subscriptions.push(showPythonCallGraphCommand);
 
-  // RUST-178:实体关系浏览器(同面板切 mode='relations')——聚焦实体双向
-  // 邻接懒加载子图,点击未展开节点逐层扩充,已展开节点点击开文件。
+  // RUST-178: entity relations browser (same panel switches mode='relations') -- focused entity bidirectional
+  // adjacency lazily loads subgraph; clicking unexpanded node expands level by level, clicking expanded node opens file.
   const showEntityRelationsCommand = vscode.commands.registerCommand(
     'kbengine.entityRelations.show',
     () => dependencyWebView.show('relations')
   );
   context.subscriptions.push(showEntityRelationsCommand);
 
-  // 实体架构流程图(批124):客户端到 base/cell 的方法调用与属性自动同步,
-  // 边语义按 Flags 位带引擎出处。实体名缺省取活动 .def 编辑器。
+  // Entity architecture flow graph (batch 124): method calls and property auto-sync from client to base/cell,
+  // edge semantics per Flags bits with engine provenance. Entity name defaults to active .def editor.
   const flowWebView = new EntityFlowWebView(context, backgroundWarmup);
   warmupPanels.flow = flowWebView;
   const showEntityFlowCommand = vscode.commands.registerCommand(
@@ -410,8 +410,8 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
   );
   context.subscriptions.push(showEntityFlowCommand);
 
-  // KFLOW G2 静态调用路径泳道面板(FLOW-015):活动 Python 编辑器函数入口
-  // → 按角色分泳道(静态角色,不冒充运行实例),每边证据可追溯。
+  // KFLOW G2 static call path swimlane panel (FLOW-015): active Python editor function entry
+  // -> lanes by role (static role, does not pretend to be running instance); each edge evidence traceable.
   const flowSwimlanePanel = new FlowSwimlanePanel({
     entityMappingManager
   });
@@ -421,9 +421,9 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
   );
   context.subscriptions.push(openCallGraphCommand);
 
-  // KFLOW G3 回放实例级流转面板(FLOW-028):选 trace 会话 JSON → 真实
-  // 组件实例泳道展示本地栈段与消息流(causal/candidate/广播/缺失可区分);
-  // 零脚本静态页。
+  // KFLOW G3 replay instance-level flow panel (FLOW-028): select trace session JSON -> real
+  // component instance lanes show local stack segments and message flow (causal/candidate/broadcast/missing distinguishable);
+  // zero-script static page.
   const traceReplayPanel = new TraceReplayPanel();
   const openTraceReplayCommand = vscode.commands.registerCommand(
     'kbengine.flow.openTraceReplay',
@@ -431,9 +431,9 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
   );
   context.subscriptions.push(openTraceReplayCommand);
 
-  // BG-WARM:门控放行即启动后台预热(与索引机械同一门;纯 Python 工作区零启动)。
-  // withProgress Window 位 = 状态栏进度,可取消:取消止步不写完成标记,下次激活
-  // 照常重跑;面板在此期间打开只见进度页 + 复用在跑产物,完成后自动换真图。
+  // BG-WARM: gate release starts background warmup (same gate as index machinery; zero start in pure Python workspaces).
+  // withProgress Window bit = status bar progress, cancellable: cancel stops without writing completion marker; next activation
+  // re-runs as usual; panel opened during this sees progress page + reuses running artifacts, auto-switches to real graph when done.
   void shouldStartKbEngineIndexing().then(gated => {
     if (!gated) { return; }
     vscode.window
@@ -446,13 +446,13 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
         async (progress, token) => {
           reportWarmupDetail = detail => { void progress.report({ message: detail }); };
           token.onCancellationRequested(() => backgroundWarmup.cancel('user-cancel'));
-          // BG-WARM 索引磁盘缓存(2026-11-18):错峰冷窗后(与预热同节拍)先试恢复。
-          // discovery=注入 defParseCache(首扫批次 mtime 命中零重解析);
-          // eventIndex=接管 WorkspaceIndex 起始槽(命中条目直取,漂移文件增量
-          // 重建)。版本不符/哈希不符/任何异常 → 静默降级照旧全扫(不打扰用户)。
+          // BG-WARM index disk cache (2026-11-18): after staggered cold window (same cadence as warmup) try restore first.
+          // discovery=inject defParseCache (initial-scan batch mtime hit = zero re-parse);
+          // eventIndex=take over WorkspaceIndex starting slot (hit entries taken directly, drifted files incremental
+          // rebuild). Version mismatch/hash mismatch/any exception -> silent degrade to usual full scan (no user disturbance).
           const kodeVersion = String(context.extension?.packageJSON?.version ?? 'dev');
-          // 版本键(2026-11-18 用户拍板):淘汰键只有 INDEX_CACHE_SCHEMA_VERSION
-          // (kode 索引数据格式常量);扩展版本号只作溯源,引擎版本不参与。
+          // Version key (2026-11-18 user ruling): eviction key is only INDEX_CACHE_SCHEMA_VERSION
+          // (kode index data format constant); extension version only for provenance, engine version not involved.
           const cacheDir = context.globalStorageUri?.fsPath
             ? path.join(context.globalStorageUri.fsPath, INDEX_CACHE_DIR_NAME)
             : null;
@@ -473,8 +473,8 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
                 }
               }
               if (cached?.payload.eventIndex?.length) {
-                // 恢复路径进度(WARM-VISIBILITY-004 刀 A):漂移重建逐档上报,
-                // 大漂移(接近全量)时状态栏不再静默
+                // Restore path progress (WARM-VISIBILITY-004 cutter A): drift rebuild reports stepwise,
+                // status bar no longer silent on large drift (near full scan)
                 const restore = await sharedWorkspaceIndex.restoreFromCache(
                   cached.payload.eventIndex,
                   detail => { reportWarmupDetail?.(detail); }
@@ -491,8 +491,8 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
                 }
               }
               if (cached?.payload.defLut?.length) {
-                // DEF-LUT-001:跳转反查表二次启动载入(逐 def stat 校验,漂移
-                // 拒收);只入表零构建,门控红线不动(此处已在放行块内)
+                // DEF-LUT-001: jump reverse lookup table second-start load (per-def stat validation, drift
+                // rejected); table-only zero build, gating red line unchanged (already inside release block here)
                 const restore = entityMappingManager.restoreDefMethodLutFromDisk(cached.payload.defLut);
                 if (restore.adoptedEntries > 0) {
                   outputChannel.appendLine(
@@ -506,7 +506,7 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
                 reportWarmupDetail?.('索引缓存命中(跳过重扫) ⏭');
               }
             } catch {
-              // 缓存面失败静默降级:本轮照旧全扫
+              // Cache face failure silently degrades: this round does usual full scan
             }
           }
           try {
@@ -518,19 +518,19 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
                 ? `后台预热完成:${snapshot.completedStages}/${snapshot.totalStages} 阶段${cachedCount ? `(缓存命中 ${cachedCount} ⏭)` : ''}`
                 : `后台预热${final === 'cancelled' ? '已取消' : '未完成'}:${snapshot.completedStages}/${snapshot.totalStages} 阶段`
             );
-            // WARM-VISIBILITY-004 刀 B:预热终态行镜像进统一通道(常开)
+            // WARM-VISIBILITY-004 cutter B: warmup terminal line mirrored into unified channel (always on)
             indexLog('cache', () =>
               final === 'completed'
                 ? `后台预热完成:${snapshot.completedStages}/${snapshot.totalStages} 阶段${cachedCount ? `(缓存命中 ${cachedCount} ⏭)` : ''}`
                 : `后台预热${final === 'cancelled' ? '已取消' : '未完成'}:${snapshot.completedStages}/${snapshot.totalStages} 阶段`);
-            // 完成后异步写回(队列尾 setImmediate 节拍,不阻塞交互;失败/取消
-            // 不写——与完成标记同口径,不基于残缺轮落盘)。写失败静默降级。
-            // DEF-LUT-001:先排低优先级 LUT 重建(keyed 任务,交互限流;门控
-            // 放行块内才发起),落定后再写回——defLut 产物不基于空表落盘。
+            // async write-back after completion (queue-tail setImmediate cadence, does not block interaction; failure/cancel
+            // not written -- same semantics as completion marker, no persistence from incomplete round). Write failure silently degrades.
+            // DEF-LUT-001: first queue low-priority LUT rebuild (keyed task, interactive rate-limited; gating
+            // initiated only inside release block); write back after settled -- defLut artifacts not persisted from empty table.
             if (final === 'completed') {
-              // 门控已放行(本块只在 gated 分支),幂等补一手 ensureStartup——
-              // 防调度次序抖动下 warmup 先于语言服务放行回调完成,LUT 重建
-              // 因 startupStarted=false 空转(零构建红线由放行块本身承担)。
+              // Gate already released (this block only in gated branch), idempotently supplement ensureStartup --
+              // prevents warmup, under scheduling order jitter, from completing before language service release callback, making LUT rebuild
+              // idle because startupStarted=false (zero-build red line borne by the release block itself).
               entityMappingManager.ensureStartup();
               const lutBuilt = entityMappingManager
                 .scheduleDefMethodLutRebuild(defLutConventionResolver)

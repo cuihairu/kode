@@ -1,16 +1,16 @@
-// kbe 模块符号索引(批108,kbe.KBEntity 导航缺失修复):
-// 用户项目以 `class GameObject(kbe.KBEntity)` 的形态继承内置基类,但 kbe
-// 模块符号此前无任何来源——kode 无内置索引,python 扩展只认真实 import
-// 路径,go-to-definition/completion 全部落空。本模块提供 kode 内置的
-// kbe/KBEngine 模块符号索引(桩文档跳转源 + 补全表):
-// - 符号面以 KBEngine 引擎源码 typings 包为唯一事实源(各条目带
-//   sourceFile:sourceLine,tests/kbeModuleIndex.test.ts 的引擎源码条件
-//   用例逐条回验;引擎检出缺席时该组用例 skip,与 hooks/metadata 同口径);
-// - KBEntity 是 kode 提供的别名条目(对齐项目侧 `kbe.KBEntity` 基类习惯,
-//   实体指向引擎 Entity 基类),桩文档里如实标注,不伪装成引擎原生符号;
-// - 纯模块,不 import vscode;跳转目标以 { scheme, path, line } 交给
-//   languageProviders 装配成 vscode.Location,桩内容由 extension.ts 的
-//   TextDocumentContentProvider 按 scheme 提供。
+// kbe module symbol index (batch 108, kbe.KBEntity navigation missing fix):
+// User projects inherit built-in base classes as `class GameObject(kbe.KBEntity)`, but the kbe
+// module symbols previously had no source -- kode had no built-in index, and the python extension only recognizes real import
+// paths, so go-to-definition/completion all missed. This module provides kode's built-in
+// kbe/KBEngine module symbol index (stub document jump source + completion table):
+// - symbol face uses the KBEngine engine source typings package as sole source of truth (each entry carries
+//   sourceFile:sourceLine; tests/kbeModuleIndex.test.ts engine-source conditional
+//   cases verify each entry; when engine checkout is absent this case group skips, same semantics as hooks/metadata);
+// - KBEntity is an alias entry provided by kode (aligns with project-side `kbe.KBEntity` base class convention,
+//   entity points to engine Entity base class); honestly labeled in stub doc, not disguised as an engine native symbol;
+// - pure module, does not import vscode; jump target handed as { scheme, path, line } to
+//   languageProviders assembled into vscode.Location; stub content provided by extension.ts's
+//   TextDocumentContentProvider keyed by scheme.
 
 export const KBE_SCHEME = 'kbe-stub';
 export const KBE_STUB_PATH = '/KBEngine.pyi';
@@ -22,76 +22,76 @@ export type KbeSymbolKind = 'class' | 'function' | 'variable';
 export interface KbeSymbolEntry {
   name: string;
   kind: KbeSymbolKind;
-  /** 桩文档与补全详情里展示的签名 */
+  /** Signature shown in stub documents and completion details */
   signature: string;
-  /** 一句话说明,中文(桩文档 docstring 与补全 documentation 复用) */
+  /** One-line description, Chinese (reused by stub docstring and completion documentation) */
   summary: string;
-  /** 一句话说明,英文(GEN-DEF-1d:双语必填,缺一不可,TS 构建校验) */
+  /** One-line description, English (GEN-DEF-1d: bilingual mandatory, neither can be missing, TS build checks) */
   summaryEn: string;
-  /** 引擎 typings 内的锚点文件(相对引擎仓库根) */
+  /** Anchor file within engine typings (relative to engine repo root) */
   sourceFile: string;
-  /** 引擎 typings 内 class/def 声明行(1 起) */
+  /** class/def declaration line within engine typings (1-based) */
   sourceLine: number;
-  /** kode 别名条目指向的正式符号名(KBEntity → Entity) */
+  /** Official symbol name kode alias entry points to (KBEntity -> Entity) */
   aliasOf?: string;
   /**
-   * Python 暴露名 ≠ C++ 类名时的 C++ 类名(如 Vector3 → ScriptVector3)。
-   * 引擎源码锚点回验按此名匹配 `class <cppClassName>` 声明行。
+   * C++ class name when the Python-exposed name != C++ class name (e.g. Vector3 -> ScriptVector3).
+   * Engine source anchor re-validation matches the `class <cppClassName>` declaration line by this name.
    */
   cppClassName?: string;
   /**
-   * KB-VER-002 版本分层归属:官方 3.7.3 基线 / fork 3.12+ 新增 / 待取证。
-   * 缺省(省略)即 baseline——3.7.3 基线。非基线条目须显式标注,标注依据
-   * 是各 api-*.md 的「3.7 source material vs fork 3.12 deviations」表,
-   * 不得凭猜测改标。
+   * KB-VER-002 version tier attribution: official 3.7.3 baseline / fork 3.12+ new / pending evidence.
+   * Default (omitted) = baseline -- 3.7.3 baseline. Non-baseline entries must be explicitly labeled; the basis
+   * is the "3.7 source material vs fork 3.12 deviations" table in each api-*.md,
+   * no re-labeling by guesswork.
    */
   version?: EngineApiVersion;
-  /** API-PARAM-HOVER-001:参数级文档(先覆盖 create-entity 家族,其余符号分批补)。 */
+  /** API-PARAM-HOVER-001: parameter-level docs (cover create-entity family first, other symbols later in batches). */
   params?: KbeParamDoc[];
-  /** API-PARAM-HOVER-001:返回值文档。 */
+  /** API-PARAM-HOVER-001: return value docs. */
   returns?: KbeReturnsDoc;
 }
 
 /**
- * API-PARAM-HOVER-001:参数级文档。描述只从 docs/knowledge 语料提炼
- * (create-entity 家族=api-baseapp.md §2),语料没有的如实写「引擎未文档化」,
- * 不新造语义。
+ * API-PARAM-HOVER-001: parameter-level docs. Description extracted only from docs/knowledge corpus
+ * (create-entity family = api-baseapp.md section 2); where corpus lacks it, honestly write "not documented by engine";
+ * no invented semantics.
  */
 export interface KbeParamDoc {
   name: string;
-  /** 参数说明,中文 */
+  /** Parameter description, Chinese */
   description: string;
-  /** 参数说明,英文(GEN-DEF-1d 双语纪律,缺一不可) */
+  /** Parameter description, English (GEN-DEF-1d bilingual discipline, neither may be missing) */
   descriptionEn: string;
-  /** 签名带默认值(可选参数)。 */
+  /** Signature carries default value (optional parameter). */
   optional: boolean;
 }
 
-/** API-PARAM-HOVER-001:返回值文档(含实体类型提示层)。 */
+/** API-PARAM-HOVER-001: return value docs (includes entity type hint layer). */
 export interface KbeReturnsDoc {
-  /** 返回类型文本(与签名尾部同源)。 */
+  /** Return type text (same source as signature tail). */
   type: string;
   description: string;
   descriptionEn: string;
   /**
-   * true=本函数产出/回调交付的对象是 entityType 参数指名的实体运行时类
-   * (create-entity 家族);hover 返回值段据此挂 entityType→运行时类映射
-   * (映射来自工作区 entities.xml 注册表+scripts 类表,缺类文件如实标
-   * not-found,不编造)。
+   * true = object produced/delivered by callback of this function is the runtime entity class named by the entityType parameter
+   * (create-entity family); the hover return section attaches the entityType -> runtime class mapping based on this
+   * (mapping comes from workspace entities.xml registry + scripts class table; missing class file honestly marked
+   * not-found, not fabricated).
    */
   entityTypeHint?: boolean;
 }
 
-/** KB-VER-002 版本分层标注的三档值(见 KbeSymbolEntry.version) */
+/** Three-tier values of KB-VER-002 version tier labeling (see KbeSymbolEntry.version) */
 export type EngineApiVersion = 'baseline' | 'fork' | 'pending';
 
 const COMMON_STUB = 'typings/_KBEngine_common.pyi';
 const BASEAPP_STUB = 'typings/_KBEngine_baseapp.pyi';
 const CELLAPP_STUB = 'typings/_KBEngine_cellapp.pyi';
 
-// —— API-PARAM-HOVER-001:create-entity 家族参数文档(语料=docs/knowledge/
-// api-baseapp.md §2 逐条提炼:共享 params 约定、各回调形参、dbID/baseMB 语义;
-// 不新造语义)——
+// -- API-PARAM-HOVER-001: create-entity family parameter docs (corpus = docs/knowledge/
+// api-baseapp.md section 2 extracted entry by entry: shared params convention, each callback parameter, dbID/baseMB semantics;
+// no invented semantics) --
 const PARAM_ENTITY_TYPE: KbeParamDoc = {
   name: 'entityType',
   description: '实体类型名(entities.xml 注册名);本函数创建/交付的对象即该类型的运行时实体类。',
@@ -224,9 +224,9 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     summaryEn: 'Binary stream: append/pop read-write by dataType, commonly used for custom protocol packing.',
     sourceFile: COMMON_STUB,
     sourceLine: 45,
-    // KB-VER-002:api-baseapp.md deviation 表实测 baseapp(EntityApp)注册链
-    // 无此构造器,仅 PythonApp 工具链注册(python_app.cpp:271 在,
-    // entity_app.h:407-453 无)——运行时归属待取证。
+    // KB-VER-002: api-baseapp.md deviation table actual-tested baseapp (EntityApp) registration chain
+    // lacks this constructor; only PythonApp toolchain registers it (python_app.cpp:271 present,
+    // entity_app.h:407-453 absent) -- runtime attribution pending evidence.
     version: 'pending'
   },
   {
@@ -467,7 +467,7 @@ export const KBE_SYMBOLS: KbeSymbolEntry[] = [
     sourceFile: BASEAPP_STUB,
     sourceLine: 87
   },
-  // ---- SP-2: cellapp 空间/导航模块函数(api-cellapp.md 行摘要) ----
+  // ---- SP-2: cellapp space/navigation module functions (api-cellapp.md line summaries) ----
   {
     name: 'addSpaceGeometryMapping',
     kind: 'function',
@@ -604,9 +604,9 @@ export function getKbeSymbol(name: string, process?: PythonProcess | null): KbeS
 }
 
 /**
- * GEN-DEF-1d:按 IDE 显示语言选 API 条目的 summary 文案。zh 前缀(zh-cn/
- * zh-tw 等)取中文,其余取英文;任何缺位回落英文(双字段类型级强制,
- * 这里只做防御)。传入 `vscode.env.language`。
+ * GEN-DEF-1d: select API entry summary text by IDE display language. zh prefix (zh-cn/
+ * zh-tw etc.) takes Chinese, others take English; any absence falls back to English (dual-field type-level enforced,
+ * this is only defensive). Pass in `vscode.env.language`.
  */
 export function summaryForLanguage(
   entry: Pick<KbeSymbolEntry, 'summary' | 'summaryEn'>,
@@ -619,12 +619,12 @@ export function summaryForLanguage(
 }
 
 /**
- * API-PARAM-HOVER-001:create-entity 家族的参数语义语料锚(hover 参数段
- * 尾注,与条目级 typings 锚互补——参数语义来自知识库,不是桩文件)。
+ * API-PARAM-HOVER-001: parameter semantics corpus anchor for create-entity family (hover parameter section
+ * footnote, complements entry-level typings anchor -- parameter semantics come from knowledge base, not stub file).
  */
 export const KBE_PARAM_DOC_SOURCE_ANCHOR = 'docs/knowledge/api-baseapp.md §2';
 
-/** API-PARAM-HOVER-001:双语描述取值(zh IDE 取中文,缺一退另一)。 */
+/** API-PARAM-HOVER-001: bilingual description retrieval (zh IDE takes Chinese, missing one falls to the other). */
 export function descriptionForLanguage(
   text: { description: string; descriptionEn: string },
   ideLanguage?: string
@@ -636,22 +636,22 @@ export function descriptionForLanguage(
 }
 
 /**
- * API-PARAM-HOVER-001:entityType → 运行时实体类的单条映射。
- * scriptPath=工作区解析出的该实体脚本文件(base 侧优先,create-entity
- * 家族创建的是 base 实体);found=false 如实标 not-found,不编造。
+ * API-PARAM-HOVER-001: single mapping from entityType -> runtime entity class.
+ * scriptPath = the entity script file resolved in the workspace (base side preferred; create-entity
+ * family creates base entities); found=false honestly marked not-found, not fabricated.
  */
 export interface EntityTypeRuntimeHint {
   entityType: string;
-  /** 相对展示形态的脚本路径(工作区根相对或原样绝对)。 */
+  /** Script path in relative display form (workspace-root-relative or absolute as-is). */
   scriptPath: string;
-  /** 脚本文件在盘上存在;false=注册表有名但类文件缺失(not-found)。 */
+  /** Script file exists on disk; false = registry has name but class file missing (not-found). */
   found: boolean;
 }
 
 /**
- * 从实体注册表映射(entities.xml→脚本类表)构建 entityType 运行时类提示。
- * 纯函数:存在性判定经 fileExists 注入(装配层给 fs.existsSync,测试给
- * 字面量表),不 import vscode 不碰盘。
+ * Build entityType runtime class hints from the entity registry mapping (entities.xml -> script class table).
+ * Pure function: existence check injected via fileExists (assembly layer provides fs.existsSync, tests provide
+ * literal tables); does not import vscode, does not touch disk.
  */
 export function buildEntityTypeRuntimeHints(
   mappings: ReadonlyArray<{ name: string; pythonFiles: readonly string[] }>,
@@ -659,8 +659,8 @@ export function buildEntityTypeRuntimeHints(
 ): EntityTypeRuntimeHint[] {
   const hints: EntityTypeRuntimeHint[] = [];
   for (const mapping of mappings) {
-    // create-entity 家族创建 base 实体:路径带 /base/ 段的脚本优先,
-    // 无侧位线索时取第一个 owner 文件(诚实呈现注册表解析结果)。
+    // create-entity family creates base entities: script with /base/ segment in path preferred,
+    // when no side hint, take the first owner file (honestly presents registry resolution result).
     const files = mapping.pythonFiles;
     const baseSide = files.find(file => /(^|\/)base\//.test(file.replace(/\\/g, '/')));
     const scriptPath = baseSide ?? files[0];
@@ -673,7 +673,7 @@ export function buildEntityTypeRuntimeHints(
   return hints;
 }
 
-/** API-PARAM-HOVER-001:hover 参数段;无 params 数据返回 null。 */
+/** API-PARAM-HOVER-001: hover parameter section; returns null when no params data. */
 export function renderKbeParamsSection(
   entry: Pick<KbeSymbolEntry, 'params' | 'name'>,
   ideLanguage?: string
@@ -694,9 +694,9 @@ export function renderKbeParamsSection(
 }
 
 /**
- * API-PARAM-HOVER-001:hover 返回值段;无 returns 数据返回 null。
- * entityTypeHint 且给了 hints 时附 entityType → 运行时类映射列表
- * (not-found 条目如实标注)。
+ * API-PARAM-HOVER-001: hover return value section; returns null when no returns data.
+ * when entityTypeHint and hints are given, attach entityType -> runtime class mapping list
+ * (not-found entries honestly labeled).
  */
 export function renderKbeReturnsSection(
   entry: Pick<KbeSymbolEntry, 'returns' | 'name'>,
@@ -729,14 +729,14 @@ export function renderKbeReturnsSection(
 }
 
 /**
- * KB-VER-002:按条目版本归属与当前引擎版本设置计算补全/悬停的版本标注。
- * 返回标注文案(按 IDE 语言)或 null(无标注)。
- * - baseline:无标注(基线符号不噪音)。
- * - pending:恒标注「待取证」——归属未定案,与引擎版本无关。
- * - fork:仅当当前引擎版本不是 fork- 前缀(默认 3.7.3 官方基线)时标注
- *   「需 fork」;fork- 前缀预设(fork-3.12 等)视为魔改 fork 已含该符号。
- *   自定义 fork 版本未用 fork- 前缀时按保守口径仍标注(宁多提示不漏报),
- *   口径见 configuration.md。
+ * KB-VER-002: compute version label for completion/hover by entry version attribution and current engine version setting.
+ * Returns label text (per IDE language) or null (no label).
+ * - baseline: no label (baseline symbols make no noise).
+ * - pending: always labeled "pending evidence" -- attribution undecided, unrelated to engine version.
+ * - fork: labeled only when current engine version is not fork- prefixed (default 3.7.3 official baseline)
+ *   "needs fork"; fork- prefix presets (fork-3.12 etc.) treat the modified fork as already containing the symbol.
+ *   When a custom fork version lacks the fork- prefix, still label per conservative semantics (rather over-flag than under-report),
+ *   see configuration.md.
  */
 export function engineApiVersionAnnotation(
   entry: Pick<KbeSymbolEntry, 'version'>,
@@ -761,9 +761,9 @@ export function engineApiVersionAnnotation(
 }
 
 /**
- * KB-VER-002:补全 documentation 的单一装配口——summary(按语言)+ 原始
- * 声明锚点 + 版本标注(KB-VER-002)。provider 与单测共用,保证补全面
- * 版本标注与单测同源。
+ * KB-VER-002: single assembly point for completion documentation -- summary (per language) + original
+ * declaration anchor + version label (KB-VER-002). Shared by provider and unit tests, ensuring completion face
+ * version label and unit tests share the same source.
  */
 export function kbeCompletionDocumentation(
   entry: KbeSymbolEntry,
@@ -776,9 +776,9 @@ export function kbeCompletionDocumentation(
 }
 
 /**
- * KB-VER-002:桩文档(.pyi)docstring 的版本归属注——桩是静态文档,无
- * 引擎版本语境,直接标归属(与 api-*.md deviation 表同源),hover 到桩上
- * 即见。
+ * KB-VER-002: version attribution note in stub document (.pyi) docstring -- the stub is static documentation
+ * with no engine version context; label attribution directly (same source as api-*.md deviation table),
+ * visible on hover over the stub.
  */
 function engineApiVersionStubNote(entry: Pick<KbeSymbolEntry, 'version'>): string | null {
   const version = entry.version ?? 'baseline';
@@ -792,18 +792,18 @@ function engineApiVersionStubNote(entry: Pick<KbeSymbolEntry, 'version'>): strin
 }
 
 /**
- * 识别本文档引入的 kbe/KBEngine 模块别名(import X / import X as Y),
- * 返回别名集合。无任何引入时返回空集——此时不接管导航/补全,交回 python
- * 扩展,避免误吞普通标识符。
- * R4-F12(AUD-077):from KBEngine import X 只引入符号 X,不绑定模块别名
- * ——from-import 的模块名是来源不是绑定名,不得当 alias 用(否则接受并不
- * 存在的 KBEngine.globalData 访问)。from-import 符号走
- * getKbeFromImportedSymbols,与本集无关。
+ * Recognize kbe/KBEngine module aliases introduced in this document (import X / import X as Y),
+ * return the alias set. When nothing is imported return empty set -- then do not take over navigation/completion, hand back to python
+ * extension to avoid swallowing ordinary identifiers.
+ * R4-F12 (AUD-077): from KBEngine import X only imports symbol X, does not bind a module alias
+ * -- the module name of from-import is a source, not a binding name; must not be used as alias (otherwise accepting a nonexistent
+ * KBEngine.globalData access). from-import symbols go through
+ * getKbeFromImportedSymbols, unrelated to this set.
  */
 export function getKbeAliases(documentText: string): Set<string> {
   const aliases = new Set<string>();
-  // KR-AUD-33:先取整条 import 名单(逗号可混排其他模块),再逐名识别 kbe/
-  // KBEngine——旧正则要求 kbe 紧跟 `import`,`import os, kbe` 整行落空。
+  // KR-AUD-33: first take the whole import name list (commas may mix other modules), then identify kbe/ name by name
+  // KBEngine -- old regex required kbe immediately after `import`, so `import os, kbe` missed the whole line.
   const importPattern = /^\s*import\s+([^\n#]+)/gm;
   let match: RegExpExecArray | null;
   while ((match = importPattern.exec(documentText)) !== null) {
@@ -818,11 +818,11 @@ export function getKbeAliases(documentText: string): Set<string> {
 }
 
 /**
- * 识别 from-import 引入的 kbe/KBEngine 符号名(from kbe import KBEntity,
- * 支持逗号多名字与括号跨名字面),供类继承头裸名(`class X(KBEntity)`)
- * 的桩定位使用。引擎类名注册口径要求实体类继承 KBEngine 基类子孙
- * (entitydef.cpp:2317-2325,见 docs/source-analysis.md),故继承头里的
- * kbe 裸名按模块符号解析。
+ * Recognize kbe/KBEngine symbol names introduced by from-import (from kbe import KBEntity,
+ * supports comma multi-names and bracket multi-name literal), used for stub location of bare names
+ * in class inheritance head (`class X(KBEntity)`). Engine class-name registration semantics require entity classes to
+ * extend KBEngine base-class descendants (entitydef.cpp:2317-2325, see docs/source-analysis.md),
+ * so bare kbe names in the inheritance head are resolved as module symbols.
  */
 export function getKbeFromImportedSymbols(documentText: string): Set<string> {
   const symbols = new Set<string>();
@@ -835,14 +835,14 @@ export function getKbeFromImportedSymbols(documentText: string): Set<string> {
     }
   };
 
-  // 括号字面(可跨行):from kbe import (A,\n  B)
+  // Bracket literal (may span lines): from kbe import (A,\n  B)
   const parenPattern = /^\s*from\s+(?:KBEngine|kbe)\s+import\s*\(([^)]*)\)/gm;
   let match: RegExpExecArray | null;
   while ((match = parenPattern.exec(documentText)) !== null) {
     collect(match[1]);
   }
 
-  // 单行形态:from kbe import A, B
+  // Single-line form: from kbe import A, B
   const linePattern = /^\s*from\s+(?:KBEngine|kbe)\s+import\s+(.+)$/gm;
   while ((match = linePattern.exec(documentText)) !== null) {
     collect(match[1]);
@@ -852,9 +852,9 @@ export function getKbeFromImportedSymbols(documentText: string): Set<string> {
 }
 
 /**
- * 类继承头基类定位:class X(A, B) 行,position 落在基类标识符(含首尾列)
- * 上时返回该基类名;落在类名上或括号外返回 null。单行口径——多行继承表
- * 不在本行,交回 python 扩展。
+ * Class inheritance head base-class location: on a class X(A, B) line, when position falls on a base-class identifier (inclusive columns),
+ * return that base-class name; on the class name or outside brackets return null. Single-line semantics -- multi-line inheritance tables
+ * are not on this line; hand back to python extension.
  */
 export function getPythonClassBaseAtPosition(
   lineText: string,
@@ -881,15 +881,15 @@ export function getPythonClassBaseAtPosition(
 export interface KbeAccess {
   alias: string;
   symbol: string;
-  /** 符号在行内的 0 起始列区间(用于位置命中判断与悬停范围) */
+  /** 0-based column range of the symbol within the line (for position hit check and hover range) */
   symbolStart: number;
   symbolEnd: number;
 }
 
 /**
- * 解析行内 `alias.Symbol` 访问:alias 必须在已引入集合内,且 position 落在
- * 符号首段上(kbe.KBEntity 的 KBEntity)。嵌套段(kbe.Entity.id 的 id)不属
- * 模块面,返回 null 交回常规链路。
+ * Resolve in-line `alias.Symbol` access: alias must be in the imported set, and position must fall
+ * on the symbol's first segment (KBEntity of kbe.KBEntity). Nested segments (id of kbe.Entity.id) do not belong
+ * to the module face; return null and hand back to normal chain.
  */
 export function resolveKbeAccessAtPosition(
   lineText: string,
@@ -906,7 +906,7 @@ export function resolveKbeAccessAtPosition(
     if (!aliases.has(alias)) {
       continue;
     }
-    // 别名前若是 '.',说明是 self.kbe 这类属性访问而非模块访问,不接管
+    // If a '.' precedes the alias, it is attribute access like self.kbe rather than module access; do not take over
     if (match.index > 0 && lineText[match.index - 1] === '.') {
       continue;
     }
@@ -921,8 +921,8 @@ export function resolveKbeAccessAtPosition(
 }
 
 /**
- * 补全语境:行前缀以已引入别名加 '.'(可带未完成符号段)结尾时命中,
- * 返回待过滤的部分符号;否则 null。
+ * Completion context: hit when line prefix ends with an imported alias plus '.' (may carry an unfinished symbol segment),
+ * return the partial symbol to filter; otherwise null.
  */
 export function getKbeCompletionContext(
   linePrefix: string,
@@ -931,8 +931,8 @@ export function getKbeCompletionContext(
   for (const alias of aliases) {
     const pattern = new RegExp(`\\b${alias}\\.(\\w*)$`);
     const match = pattern.exec(linePrefix);
-    // 别名前若是 '.',说明是 self.kbe 这类属性访问而非模块访问,不接管
-    // (\b 在 '.' 与首字母之间仍成立,与 resolveKbeAccessAtPosition 同款守卫)
+    // If a '.' precedes the alias, it is attribute access like self.kbe rather than module access; do not take over
+    // (\b still holds between '.' and first letter, same guard as resolveKbeAccessAtPosition)
     if (match && !(match.index > 0 && linePrefix[match.index - 1] === '.')) {
       return { alias, partialSymbol: match[1] };
     }
@@ -940,7 +940,7 @@ export function getKbeCompletionContext(
   return null;
 }
 
-/** 按部分符号过滤索引(前缀匹配,大小写不敏感;空串返回全量) */
+/** Filter index by partial symbol (prefix match, case-insensitive; empty string returns all) */
 export function filterKbeSymbols(partialSymbol: string, process?: PythonProcess | null): KbeSymbolEntry[] {
   const partialLower = partialSymbol.toLowerCase();
   if (process) {
@@ -971,18 +971,18 @@ export function filterKbeSymbols(partialSymbol: string, process?: PythonProcess 
 
 export interface KbeStubDocument {
   content: string;
-  /** 符号名 → 桩文档内 class/def 声明行(0 起) */
+  /** Symbol name -> class/def declaration line within stub document (0-based) */
   symbolLines: Record<string, number>;
 }
 
-/** 逐符号发射桩体(class/def + docstring + 引擎 typings 锚点),
- *  虚拟桩文档与导出 .pyi(盘点 G2)共用同一发射器,内容保证同源 */
-/** 容器类型(KBE_CONTAINER_CLASSES)不进普通符号发射,由
- *  emitKbeContainerStubClasses 以完整方法体发射(补全/悬停走 KBE_SYMBOLS
- *  条目,桩文档与导出 .pyi 走方法体,两处共用同一 signature 对齐声明行)。 */
+/** Emit stub body per symbol (class/def + docstring + engine typings anchor),
+ *  virtual stub document and exported .pyi (inventory G2) share the same emitter; content guaranteed same source */
+/** Container types (KBE_CONTAINER_CLASSES) do not go through normal symbol emission; they are
+ *  emitted by emitKbeContainerStubClasses with full method bodies (completion/hover use KBE_SYMBOLS
+ *  entries; stub document and exported .pyi use method bodies; both share the same signature-aligned declaration lines). */
 const KBE_CONTAINER_CLASSES = new Set(['FixedArray', 'FixedDict']);
-/** 运行时向量类型(GEN-DEF-1c):同容器不进普通符号发射,由
- *  emitKbeVectorStubClasses 以完整方法体发射。 */
+/** Runtime vector types (GEN-DEF-1c): like containers, do not go through normal symbol emission; they are
+ *  emitted by emitKbeVectorStubClasses with full method bodies. */
 const KBE_VECTOR_CLASSES = new Set(['Vector2', 'Vector3', 'Vector4']);
 
 function emitKbeStubBody(lines: string[]): Record<string, number> {
@@ -998,8 +998,8 @@ function emitKbeStubBody(lines: string[]): Record<string, number> {
     }
     symbolLines[entry.name] = lines.length;
     lines.push(`${entry.signature}:`);
-    // GEN-DEF-1d:docstring 双语——中文段后空行 + `EN:` 段(Pylance 静态桩
-    // 无 IDE 语言语境,双语言并陈;hover/补全的动态面按语言单选)
+    // GEN-DEF-1d: bilingual docstring -- Chinese section followed by blank line + `EN:` section (Pylance static stub
+    // has no IDE language context, both languages presented side by side; dynamic hover/completion face selects by language)
     for (const docLine of wrapSummary(entry.summary)) {
       lines.push(`    """${docLine}"""`);
     }
@@ -1008,7 +1008,7 @@ function emitKbeStubBody(lines: string[]): Record<string, number> {
     enDoc.forEach((docLine, index) => {
       lines.push(`    """${index === 0 ? 'EN: ' : ''}${docLine}"""`);
     });
-    // KB-VER-002:非基线条目在桩 docstring 末尾追加版本归属注
+    // KB-VER-002: non-baseline entries append version attribution note at end of stub docstring
     const versionNote = engineApiVersionStubNote(entry);
     if (versionNote) {
       lines.push(`    """版本标注 / version: ${versionNote}"""`);
@@ -1021,13 +1021,13 @@ function emitKbeStubBody(lines: string[]): Record<string, number> {
   return symbolLines;
 }
 
-/** 逐行发射 KBEngine 运行时容器类型(script::Sequence / script::Map 语义):
- *  FixedArray[T] 与 FixedDict 是 def 容器在 Python 侧的真实运行时类型
- *  (fixedarray.h / fixeddict.h),def 属性注解用它们替代有损 list/dict,方法
- *  签名逐条对齐引擎 py 接口(append/extend/insert/remove 返回 bool,pop 返回
- *  被弹出元素——非 Python list 的 None 语义)。只进桩文档与导出 .pyi,与
- *  KBE_SYMBOLS 同源两处共用同一发射器;声明行恰为 `${entry.signature}:`,
- *  撑起 buildKbeStubDocument 的「每个符号声明行即签名」纪律。 */
+/** Emit KBEngine runtime container types line by line (script::Sequence / script::Map semantics):
+ *  FixedArray[T] and FixedDict are the real Python-side runtime types of def containers
+ *  (fixedarray.h / fixeddict.h); def property annotations use them instead of lossy list/dict; method
+ *  signatures align with engine py interface entry by entry (append/extend/insert/remove return bool, pop returns
+ *  the popped element -- not Python list's None semantics). Only in stub document and exported .pyi; same source as
+ *  KBE_SYMBOLS, both share the same emitter; declaration line is exactly `${entry.signature}:`,
+ *  upholding buildKbeStubDocument's "each symbol declaration line is its signature" discipline. */
 function emitKbeContainerStubClasses(
   lines: string[],
   symbolLines: Record<string, number>
@@ -1083,16 +1083,16 @@ function emitKbeContainerStubClasses(
   lines.push('    def __contains__(self, key: str) -> bool: ...');
 }
 
-/** 逐行发射 KBEngine 运行时向量类型(GEN-DEF-1c):Vector2/3/4 是 def
- *  VECTOR2/3/4 属性在 Python 侧的真实运行时类型(pyscript/vectorN.h,
- *  Python 暴露名经 tp_name 注册,与 C++ 类名 ScriptVectorN 不同)。方法面
- *  逐条对齐引擎 py 接口:scale 返回新向量(非就地),normalise/set 就地
- *  返回 None,distTo/distSqrTo/cross2D/dot 返回 float,tuple()/list() 返回
- *  定长元组/列表;序列(__len__/__getitem__/__setitem__)与算术协议
+/** Emit KBEngine runtime vector types line by line (GEN-DEF-1c): Vector2/3/4 are the real Python-side
+ *  runtime types of def VECTOR2/3/4 properties (pyscript/vectorN.h;
+ *  Python exposed names registered via tp_name, different from C++ class names ScriptVectorN). Method face
+ *  aligns with engine py interface entry by entry: scale returns new vector (not in place), normalise/set in place
+ *  return None, distTo/distSqrTo/cross2D/dot return float, tuple()/list() return
+ *  fixed-length tuple/list; sequence (__len__/__getitem__/__setitem__) and arithmetic protocol
  *  (nb_add/subtract/multiply/divide/negative/positive/nonzero/inplace_*)
- *  同样导出。只进桩文档与导出 .pyi,声明行恰为 `${entry.signature}:`。 */
-/** 官方 typings 未覆盖的运行时向量类型(Vector2/3/4),拼接引擎 checkout 时
- * 追加;官方 typings 只有 Vector3Like 别名,无 Vector2/3/4 类。 */
+ *  are also exported. Only in stub document and exported .pyi; declaration line is exactly `${entry.signature}:`. */
+/** Runtime vector types (Vector2/3/4) not covered by official typings; appended when concatenating engine checkout;
+ *  official typings only has Vector3Like alias, no Vector2/3/4 classes. */
 export function emitKbeVectorStubClasses(
   lines: string[],
   symbolLines: Record<string, number>
@@ -1228,24 +1228,24 @@ export function appendEngineApiMetadata(
   return [firstLine, ...header.split('\n'), ...rest].join('\n');
 }
 
-/** 生成物头部统一 typing 导入:容器类(Generic/Iterable/ItemsView/Iterator/
- *  KeysView/Mapping/ValuesView/overload)+ 向量类(List/Tuple)+ 体部通用名
- *  (Any) + 签名引用面(Callable/Dict/Union,createEntity 系列/addWatcher 等
- *  签名用到)一单覆盖。跨行加括号隐式续行(不用行尾反斜杠——PEP8 偏好括号续行,
- *  且反斜杠易被编辑器吞行尾空白),导入置生成物首语句,避免「先使用后导入」。 */
+/** Unified typing imports at generated artifact head: container classes (Generic/Iterable/ItemsView/Iterator/
+ *  KeysView/Mapping/ValuesView/overload) + vector classes (List/Tuple) + body common names
+ *  (Any) + signature reference face (Callable/Dict/Union, used by createEntity series/addWatcher etc.
+ *  signatures) covered in one statement. Multi-line via parentheses implicit continuation (no trailing backslash -- PEP8 prefers bracket continuation,
+ *  and backslash easily lets editors swallow trailing whitespace); imports placed as the artifact's first statement to avoid "use before import". */
 const TYPING_IMPORT_LINES: string[] = [
   'from typing import (Any, Callable, Dict, Generic, Iterable, ItemsView, Iterator, KeysView,',
   '    List, Mapping, Tuple, TypeVar, TypedDict, Union, ValuesView, overload)',
   ''
 ];
 
-/** 引擎域公共类型别名(用户令 2026-11-09):符号签名引用 Address/Callback/
- *  WatcherValue/Vector3Like,此前只引用不定义,生成的 .pyi 满篇未绑定名
- *  (Pylance/mypy 逐条报 undefined,类型面残缺)。别名统一置向量类之后
- *  (Vector3Like 的 RHS 直接引用 Vector3,靠发射序保定义先于使用,不依赖
- *  桩内前向引用求值);语义对齐引擎:Address 是地址整数值,Callback 是
- *  无返回回调,WatcherValue 是监视器读到的任意值,Vector3Like 接受
- *  Vector3 或同形三元序列。 */
+/** Engine-domain public type aliases (user ruling 2026-11-09): symbol signatures reference Address/Callback/
+ *  WatcherValue/Vector3Like, previously referenced but undefined; generated .pyi was full of unbound names
+ *  (Pylance/mypy reported undefined entry by entry, incomplete type face). Aliases placed uniformly after the vector classes
+ *  (Vector3Like's RHS directly references Vector3; emission order ensures definition precedes use, not relying on
+ *  forward-reference evaluation within stubs); semantics aligned with engine: Address is integer address value, Callback is
+ *  callback with no return, WatcherValue is any value read by watcher, Vector3Like accepts
+ *  Vector3 or same-shape three-element sequence. */
 function emitKbeDomainAliases(lines: string[]): void {
   lines.push('');
   lines.push('# KBEngine 引擎域公共类型别名(签名引用面,自洽定义)');
@@ -1255,7 +1255,7 @@ function emitKbeDomainAliases(lines: string[]): void {
   lines.push('Vector3Like = Union[Vector3, Tuple[float, float, float], List[float]]');
 }
 
-/** 生成只读桩文档:逐符号 class/def + docstring + 引擎 typings 锚点 */
+/** Generate read-only stub document: per-symbol class/def + docstring + engine typings anchor */
 export function buildKbeStubDocument(process?: PythonProcess | null): KbeStubDocument {
   if (process) {
     const lines = [`# KBEngine process: ${process}`, ...TYPING_IMPORT_LINES];
@@ -1290,7 +1290,7 @@ export function buildKbeStubDocument(process?: PythonProcess | null): KbeStubDoc
   return { content: lines.join('\n'), symbolLines };
 }
 
-/** 摘要按固定宽度折行,保持桩文档在常规窗口宽度可读 */
+/** Summary wraps at fixed width to keep stub document readable at normal window width */
 function wrapSummary(summary: string, width = 72): string[] {
   const words = summary.split(' ');
   const wrapped: string[] = [];
@@ -1303,9 +1303,9 @@ function wrapSummary(summary: string, width = 72): string[] {
     }
     current = current ? `${current} ${word}` : word;
   }
-  // 不可达(批109 定性):summary 全部来自 KBE_SYMBOLS 字面量且均非空,
-  // split(' ') 至少产出一个词,循环结束时 current 恒非空,假臂无触发
-  // 路径(唯一调用方 buildKbeStubDocument,无外部入参来源)。
+  // Unreachable (batch 109 determination): summaries all come from KBE_SYMBOLS literals and are all non-empty,
+  // split(' ') produces at least one word; at loop end current is always non-empty, so the false arm never triggers
+  // path (sole caller buildKbeStubDocument, no external input source).
   /* istanbul ignore start */
   if (current) {
     wrapped.push(current);
@@ -1314,7 +1314,7 @@ function wrapSummary(summary: string, width = 72): string[] {
   return wrapped;
 }
 
-/** 跳转目标的 URI 字符串(装配侧 vscode.Uri.parse 成 Location) */
+/** URI string of jump target (assembly side vscode.Uri.parse into Location) */
 export function buildKbeStubUriString(process?: PythonProcess | null): string {
   return `${KBE_SCHEME}:${KBE_STUB_PATH}${process ? `?process=${process}` : ''}`;
 }

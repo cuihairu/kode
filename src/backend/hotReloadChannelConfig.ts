@@ -1,14 +1,14 @@
 /**
- * 部署级热更新通道配置(IDE-HOT-102,设计 §5.1)+ 快捷启用/快捷切换(本批):
- * - 预设一键启用:首屏三预设(自研接收器[推荐] / KBEngine 官方 / 未配置)+
- *   「高级配置」入口;选预设即按默认参数(本机端口/路径)一键探活,通过才写
- *   profile(全程 ≤2 步、零输入框),多步流(选通道 → 逐项收参数 → 保存/探测)
- *   保留在高级配置里。探测只走 transport.probe(),不保存;确认保存才写 profile。
- * - 状态栏快捷开关(HotReloadChannelQuickSwitch):状态栏项显示当前通道,点击
- *   弹三选 QuickPick 即切,选中即探活——绿=通(落 profile)、红=不通(不写 +
- *   一键修=打开高级配置)。既有发送态灯(hotReloadStatus,优先级 98)不动。
- * 通道的 UI/文档标签统一称「自研接收器」(代码值 'http' 不变防破坏);官方通道
- * 标注「依赖引擎 reloadScript」。
+ * Deployment-level hot reload channel config (IDE-HOT-102, design §5.1) + quick enable/quick switch (this batch):
+ * - Preset one-click enable: the first screen has three presets (in-house receiver [recommended] / KBEngine official / unconfigured) +
+ *   an "Advanced config" entry; picking a preset runs a one-click probe with the default params (local port/path),
+ *   and only a pass writes the profile (at most 2 steps total, zero input boxes); the multi-step flow (pick channel -> collect params item by item -> save/probe) stays in advanced config.
+ *   The probe only runs transport.probe() and saves nothing; only a confirmed save writes the profile.
+ * - Status bar quick switch (HotReloadChannelQuickSwitch): the status bar item shows the current channel; clicking
+ *   pops a three-choice QuickPick to switch, and the choice triggers a probe — green = reachable (profile written),
+ *   red = unreachable (nothing written + one-click fix = open advanced config). The existing send-state light
+ *   (hotReloadStatus, priority 98) is untouched. The channel's UI/docs label is uniformly "in-house receiver" (the code value
+ *   'http' stays unchanged to avoid breakage); the official channel is marked "depends on engine reloadScript".
  */
 
 import type { ProjectProfile } from '../projectProfiles';
@@ -22,7 +22,7 @@ import {
   type ReloadTransportKind
 } from './hotReloadTransport';
 
-/** UI 面(真装配=vscode.window 对应 API;测试注入替身) */
+/** UI surface (real assembly = the matching vscode.window APIs; tests inject stand-ins) */
 export interface HotReloadChannelConfigUi {
   showQuickPick<T extends { label: string }>(items: T[], options: { title: string }): Promise<T | undefined>;
   showInputBox(options: { title: string; value?: string; prompt: string }): Promise<string | undefined>;
@@ -30,79 +30,79 @@ export interface HotReloadChannelConfigUi {
   showErrorMessage(message: string): Promise<unknown>;
 }
 
-/** 面板依赖:profile 读写 + UI + 可注入的连通性探测(测试替身) */
+/** Panel dependencies: profile read/write + UI + an injectable connectivity probe (test stand-in) */
 export interface HotReloadChannelConfigDeps {
   listProfiles(): ProjectProfile[];
   saveHotReload(id: string, config: ReloadChannelConfig | undefined): Promise<ProjectProfile | null>;
   ui: HotReloadChannelConfigUi;
   /**
-   * 连通性测试:给定配置返回 probe 结果。缺省经 resolveReloadTransport 建
-   * 真实通道调 probe();未配/字段缺失返回 ok:false 如实说明。测试注入为
-   * 探真 transport.probe,不触碰 profile(探测不保存)。
-   * RUST-420:第二参=端点策略(缺省未授权,非 loopback 探活被阻止)。
-   */
+   * Connectivity test: returns the probe result for a given config. By default it builds a real channel via
+   * resolveReloadTransport and calls probe(); unconfigured/missing fields return ok:false with a faithful
+   * explanation. Tests inject a probe-backed transport.probe and never touch the profile (probing saves nothing).
+   * RUST-420: the second argument = endpoint policy (default unauthorized; non-loopback probes are blocked).
+ */
   probe?(
     config: ReloadChannelConfig,
     policy?: Pick<ReloadTransportDeps, 'allowNonLoopback'>
   ): Promise<{ ok: boolean; detail: string }>;
   /**
-   * RUST-420(HR-QA-008)非 loopback 端点显式授权(执行时读):探活/发送走
-   * HTTP 通道时透传给通道。缺省不注入=未授权(非 loopback 一律阻止)。
-   */
+   * RUST-420 (HR-QA-008) explicit authorization for non-loopback endpoints (read at execution time): passed
+   * through to the channel when probing/sending over the HTTP channel. Not injected by default = unauthorized (all non-loopback blocked).
+ */
   allowNonLoopback?: () => boolean;
   /**
-   * RUST-358(HR-HTTP-016):预览将要发送的精确请求(不发送、零副作用)。
-   * 缺省走 defaultPreviewRequest(经 buildReloadHttpRequest 构造);未配/非
-   * HTTP 通道返回 ok:false 如实说明。files 为代表性文件集——缺省空集,
-   * 注入方(激活层)可带当前活动文件让预览更具体。预览不写 profile。
-   */
+   * RUST-358 (HR-HTTP-016): preview the exact request that would be sent (no send, zero side effects).
+   * Default goes through defaultPreviewRequest (built via buildReloadHttpRequest); unconfigured/non-HTTP
+   * channel returns ok:false with a faithful explanation. files is a representative file set — empty by
+   * default; the injector (activation layer) may pass the current active file to make the preview more concrete. The preview never writes the profile.
+ */
   previewRequest?(config: ReloadChannelConfig, target: ReloadTarget, files?: readonly string[]): ChannelRequestPreview;
   /**
-   * 零 profile 兜底(用户令 2026-11-10「创建默认的」):空列表时先自动创建
-   * 并激活默认 profile,返回新档;已有 profile 或不适用返回 null。缺省
-   * (未注入)维持既有「无部署 profile」提示不变(测试替身向后兼容)。
-   */
+   * Zero-profile fallback (user order 2026-11-10 "create the default"): when the list is empty, auto-create and
+   * activate a default profile and return the new one; returns null when a profile already exists or it does not apply.
+   * Default (not injected) keeps the existing "no deployment profile" prompt unchanged (test stand-in backward compatible).
+ */
   ensureDefaultProfile?(): Promise<ProjectProfile | null>;
 }
 
 /**
- * 通道展示标签(UI/文档口径;代码值 'http' / 'kbengine-official' 不变防破坏)。
- * 自研 HTTP 接收器(本仓 scripts/hot-reload-receiver)不再自称「第三方」。
+ * Channel display label (UI/docs reading; code values 'http' / 'kbengine-official' unchanged to avoid breakage).
+ * The in-house HTTP receiver (this repo's scripts/hot-reload-receiver) no longer calls itself "third-party".
  */
 export const CHANNEL_LABEL: Record<ReloadTransportKind, string> = {
   'kbengine-official': 'KBEngine 官方(依赖引擎 reloadScript,经控制台)',
   http: '自研接收器(HTTP,accepted/applied 回执契约)'
 };
 
-/** 状态栏短标签(空间有限,只留通道身份) */
+/** Status bar short label (space is limited; only the channel identity is kept) */
 export const CHANNEL_SHORT_LABEL: Record<ReloadTransportKind, string> = {
   'kbengine-official': 'KBEngine官方',
   http: '自研HTTP'
 };
 
-/** 短标签:未配通道如实显示默认(http)——用户令 2026-11-10 起默认部署通道
- * 即 http(createDefaultHotReloadChannel),无 profile/无 hotReload 段也发默认
- * http 请求,状态栏不再显示歧义的「未配置」(那会让用户以为没生效)。 */
+/** Short label: an unconfigured channel faithfully shows the default (http) — since user order 2026-11-10 the default deployment channel
+ * is http (createDefaultHotReloadChannel); even with no profile/no hotReload section the default http request is sent,
+ * so the status bar no longer shows the ambiguous "unconfigured" (which would make users think it is not in effect). */
 export const shortChannelLabel = (channel: ReloadTransportKind | undefined): string =>
   channel === undefined ? '默认(http)' : CHANNEL_SHORT_LABEL[channel];
 
-/** 自研接收器预设默认:本机端口/路径(接收器 referenceReceiver.mjs 的 /reload 端点;接收器须以 --port 8000 启动) */
+/** In-house receiver preset defaults: local port/path (the /reload endpoint of the receiver's referenceReceiver.mjs; the receiver must be started with --port 8000) */
 export const DEFAULT_HTTP_RECEIVER_URL = 'http://127.0.0.1:8090/hotfix';
 /**
- * 预设默认请求体:JSON **对象**——只有对象体才会被 transport 自动附加
- * `targetId` 与 `sender_digests`(hotReloadTransport autoAttach*),接收端核对
- * digest 后才回 applied;裸 `${files}` 数组体带不上这两个字段,永远到不了 applied。
+ * Preset default request body: a JSON **object** — only object bodies get the transport's automatic
+ * `targetId` and `sender_digests` attachments (hotReloadTransport autoAttach*); the receiving side only
+ * replies applied after checking the digest; a bare `${files}` array body cannot carry these two fields and never reaches applied.
  */
 export const DEFAULT_HTTP_RECEIVER_BODY = '{"files":${files}}';
-/** 官方通道预设默认:本机控制台(host/port 不对可走高级配置逐项核对) */
+/** Official channel preset defaults: local console (wrong host/port can be checked item by item in advanced config) */
 export const DEFAULT_OFFICIAL_HOST = '127.0.0.1';
 export const DEFAULT_OFFICIAL_PORT = 40000;
 /** Engine kbengine_defaults.xml baseapp/telnet_service; custom deployments override it. */
 export const DEFAULT_OFFICIAL_PASSWORD = 'pwd123456';
 
 /**
- * 默认连通性探测:经真实 transport.probe();不配/畸形如实 ok:false。
- * RUST-420:第二参=端点策略(透传给通道;缺省未授权,非 loopback 探活被阻止)。
+ * Default connectivity probe: via the real transport.probe(); unconfigured/malformed returns ok:false faithfully.
+ * RUST-420: the second argument = endpoint policy (passed through to the channel; default unauthorized, non-loopback probes are blocked).
  */
 export const defaultProbe = async (
   config: ReloadChannelConfig,
@@ -120,9 +120,9 @@ export const defaultProbe = async (
 };
 
 /**
- * RUST-358(HR-HTTP-016):预览结果。ok:false = 无 HTTP 请求可预览(未配/非
- * HTTP 通道);ok:true 时 request 为将要发送的精确报文(与 send 同形),
- * detail 为可读呈现(方法/URL/headers/body)。
+ * RUST-358 (HR-HTTP-016): preview result. ok:false = no HTTP request to preview (unconfigured/non-HTTP
+ * channel); with ok:true, request is the exact payload that would be sent (same shape as send),
+ * and detail is a readable rendering (method/URL/headers/body).
  */
 export interface ChannelRequestPreview {
   readonly ok: boolean;
@@ -130,7 +130,7 @@ export interface ChannelRequestPreview {
   readonly request?: ReloadHttpRequest;
 }
 
-/** 请求的可读呈现(确认时逐项可见:方法/URL/headers/body) */
+/** Readable rendering of the request (each item visible on confirmation: method/URL/headers/body) */
 export function formatChannelRequestPreview(request: ReloadHttpRequest): string {
   const headerLines = Object.entries(request.headers)
     .map(([key, value]) => `    ${key}: ${value}`)
@@ -144,11 +144,11 @@ export function formatChannelRequestPreview(request: ReloadHttpRequest): string 
 }
 
 /**
- * 默认预览:经真实通道 resolveReloadTransport + transport.preview 构造与
- * send 逐字节同形的请求(零副作用——不执行、不写 profile)。只支持自研接收器
- * (HTTP)通道——官方通道经引擎控制台,无 HTTP 请求可预览。files 缺省空集
- * (预览如实显示无文件载荷,不伪造文件路径);未给 senderDigests 时 detail
- * 注明发送时按文件冻结 digest 自动附加。
+ * Default preview: builds, via the real channel's resolveReloadTransport + transport.preview, a request byte-for-byte the same shape as send
+ * (zero side effects — no execution, no profile write). Only the in-house receiver (HTTP) channel is supported — the official
+ * channel goes through the engine console and has no HTTP request to preview. files defaults to an empty set (the preview
+ * faithfully shows no file payload, no invented paths); when senderDigests is absent, detail notes that
+ * digests are frozen per file and auto-attached at send time.
  */
 export const defaultPreviewRequest = (
   config: ReloadChannelConfig,
@@ -171,8 +171,8 @@ export const defaultPreviewRequest = (
 };
 
 /**
- * 自研接收器预设配置:默认参数自动填好(本机端口/路径),已配过的同通道参数
- * 优先沿用(不把自定义 URL 冲回默认)。
+ * In-house receiver preset config: default params are pre-filled (local port/path); an already-configured
+ * same-channel params take precedence (custom URLs are not reset to defaults).
  */
 export function buildHttpPresetConfig(existing: ReloadChannelConfig | undefined): ReloadChannelConfig {
   const prior = existing?.channel === 'http' ? existing.http : undefined;
@@ -190,7 +190,7 @@ export function buildHttpPresetConfig(existing: ReloadChannelConfig | undefined)
   };
 }
 
-/** 官方通道预设配置:默认本机控制台,已配参数优先沿用 */
+/** Official channel preset config: local console by default; already-configured params take precedence */
 export function buildOfficialPresetConfig(existing: ReloadChannelConfig | undefined): ReloadChannelConfig {
   const prior = existing?.channel === 'kbengine-official' ? existing.official : undefined;
   return {
@@ -204,7 +204,7 @@ export function buildOfficialPresetConfig(existing: ReloadChannelConfig | undefi
   };
 }
 
-/** 预设选择条目(首屏);value 同时是测试脚本的选择键 */
+/** Preset selection entries (first screen); value doubles as the test script's selection key */
 interface PresetChoice {
   readonly label: string;
   readonly preset: 'http-receiver' | 'kbengine-official' | 'unset' | 'advanced';
@@ -227,7 +227,7 @@ const buildPresetOptions = (existing: ReloadChannelConfig | undefined): PresetCh
   ];
 };
 
-/** 高级配置里的通道选择(未配/官方/HTTP) */
+/** Channel choice inside advanced config (unconfigured/official/HTTP) */
 interface ChannelChoice {
   readonly label: string;
   readonly value: ReloadTransportKind | 'unset';
@@ -327,7 +327,7 @@ async function collectHttpConfig(
   };
 }
 
-/** 保存/探测/预览/取消 quick-pick(RUST-358 起预览先行:确认精确请求才启用自动热更) */
+/** Save/probe/preview/cancel quick-pick (since RUST-358 preview comes first: auto hot reload is enabled only after confirming the exact request) */
 interface FinalChoice {
   readonly label: string;
   readonly action: 'save' | 'probe' | 'preview' | 'cancel';
@@ -340,7 +340,7 @@ const FINAL_OPTIONS: FinalChoice[] = [
   { label: '取消(不保存)', action: 'cancel' }
 ];
 
-/** 保存 + 成功回执(预设一键启用与高级配置共用) */
+/** Save + success receipt (shared by preset one-click enable and advanced config) */
 async function persistChannelConfig(
   deps: HotReloadChannelConfigDeps,
   profile: ProjectProfile,
@@ -359,7 +359,7 @@ async function persistChannelConfig(
   return true;
 }
 
-/** 高级配置多步流:选通道 → 逐项收参数 → 保存/探测/取消 */
+/** Advanced config multi-step flow: pick channel -> collect params item by item -> save/probe/cancel */
 async function runAdvancedChannelFlow(
   deps: HotReloadChannelConfigDeps,
   profile: ProjectProfile,
@@ -389,9 +389,9 @@ async function runAdvancedChannelFlow(
       return false;
     }
   }
-  // RUST-358(HR-HTTP-016):预览→确认循环。预览给出将要发送的精确请求
-  // (URL/method/参数,不发送),回到同一张「下一步」单:用户确认后保存即
-  // 启用自动热更;再预览/再探测皆可,取消不写 profile。
+  // RUST-358 (HR-HTTP-016): preview -> confirm loop. The preview gives the exact request that would be sent
+  // (URL/method/params, nothing sent) and returns to the same "next step" sheet: after the user confirms, saving
+  // enables auto hot reload; previewing/probing again are both allowed, and cancel writes no profile.
   for (;;) {
     const finalPick = await deps.ui.showQuickPick(FINAL_OPTIONS, { title: '热更通道:下一步' });
     if (!finalPick || finalPick.action === 'cancel') {
@@ -430,20 +430,20 @@ async function runAdvancedChannelFlow(
   }
 }
 
-/** 命令入口选项(状态栏「一键修」与快捷键共用同一命令) */
+/** Command entry options (the status bar "one-click fix" and the keybinding share one command) */
 export interface HotReloadChannelConfigCommandOptions {
-  /** 'advanced' = 直接进高级配置多步流(跳过预设首屏);缺省 = 预设一键启用首屏 */
+  /** 'advanced' = go straight into the advanced config multi-step flow (skip the preset first screen); default = the preset one-click enable first screen */
   readonly entry?: 'preset' | 'advanced';
-  /** 指定 profile id(一键修带上失败时的 profile);找不到如实报错,不猜不新建 */
+  /** Specific profile id (the one-click fix carries the profile that failed); a miss errors faithfully — no guessing, no creating */
   readonly profileId?: string;
 }
 
 /**
- * 配置面板主流程。返回是否成功写盘(取消/无 profile/无 UI 结果=false)。
- * 首屏即预设一键启用:单 profile 直接进预设列表、多 profile 先选 profile,
- * 两步到顶(≤2 步)——选预设 → 自动探活 → 通过即启用;「高级配置」进多步流
- * (options.entry='advanced' 为状态栏一键修的直达入口)。全程每步可取消,
- * 取消不写 profile(探测也不保存)。
+ * Config panel main flow. Returns whether the write to disk succeeded (cancel/no profile/no UI result = false).
+ * The first screen is preset one-click enable: a single profile goes straight to the preset list, multiple profiles
+ * pick a profile first — two steps to the finish (<= 2 steps): pick preset -> auto probe -> enable on pass;
+ * "Advanced config" enters the multi-step flow (options.entry='advanced' is the direct entry for the status bar one-click fix).
+ * Every step can be cancelled throughout, and cancel writes no profile (the probe saves nothing either).
  */
 export async function runHotReloadChannelConfigCommand(
   deps: HotReloadChannelConfigDeps,
@@ -451,8 +451,8 @@ export async function runHotReloadChannelConfigCommand(
 ): Promise<boolean> {
   let profiles = deps.listProfiles();
   if (profiles.length === 0) {
-    // 零 profile 先兜默认档(创建+激活);兜不出(未注入/已有 profile/判空)
-    // 维持既有提示——挡点语义不悄悄降级
+    // With zero profiles, fall back to the default one first (create + activate); if the fallback cannot produce it (not injected/a profile already exists/emptiness judged)
+    // the existing prompt is kept — the blocker semantics never degrade silently
     const created = (await deps.ensureDefaultProfile?.()) ?? null;
     if (!created) {
       await deps.ui.showInformationMessage('无部署 profile:先创建 profile 再配置热更通道');
@@ -469,7 +469,7 @@ export async function runHotReloadChannelConfigCommand(
     }
     profile = found;
   } else if (profiles.length === 1) {
-    // 单 profile 直接用它:省掉一次选择,预设列表就是首屏
+    // With a single profile, use it directly: saves one selection, the preset list is the first screen
     profile = profiles[0];
   } else {
     const profilePick = await deps.ui.showQuickPick(
@@ -526,63 +526,63 @@ export async function runHotReloadChannelConfigCommand(
 }
 
 /* ------------------------------------------------------------------ */
-/* 状态栏快捷开关(三选即切 + 探活反馈)                                    */
+/* Status bar quick switch (three-choice instant switch + probe feedback)                                  */
 /* ------------------------------------------------------------------ */
 
-/** 状态栏切换命令(点击通道灯即触发) */
+/** Status bar switch command (clicking the channel light triggers it) */
 export const HOT_RELOAD_SWITCH_CHANNEL_COMMAND = 'kbengine.hotReload.switchChannel';
-/** 通道灯优先级:避开既有发送态灯(98)/telnet(99)/server(100)/解释器(97) */
+/** Channel light priority: avoid the existing send-state light (98)/telnet (99)/server (100)/interpreter (97) */
 export const HOT_RELOAD_CHANNEL_STATUS_PRIORITY = 96;
 
-/** 状态栏项最小面:真 vscode.StatusBarItem 的结构子集,测试用假体同形 */
+/** Status bar item minimal surface: structural subset of the real vscode.StatusBarItem; test fakes share the same shape */
 export interface ChannelStatusItemLike {
   text: string;
   command?: string | { command: string } | undefined;
   tooltip?: unknown;
-  /** 红底(探活不通);真装配传 vscode.ThemeColor,测试传 { id } 替身 */
+  /** Red background (probe unreachable); real assembly passes vscode.ThemeColor, tests pass an { id } stand-in */
   backgroundColor?: unknown;
   show(): void;
   hide(): void;
   dispose(): void;
 }
 
-/** 切换命令的 UI 面:三选 + 信息 + 带按钮的错误提示(一键修) */
+/** UI surface of the switch command: three choices + info + error prompt with button (one-click fix) */
 export interface HotReloadChannelSwitchUi {
   showQuickPick<T extends { label: string }>(items: T[], options: { title: string }): Promise<T | undefined>;
   showInformationMessage(message: string): Promise<unknown>;
-  /** actions=错误提示按钮(一键修);返回点中的按钮或 undefined */
+  /** actions = error prompt buttons (one-click fix); returns the clicked button or undefined */
   showErrorMessage(message: string, actions?: readonly string[]): Promise<string | undefined>;
 }
 
 export interface HotReloadChannelSwitchDeps {
-  /** 当前激活 profile(含其 hotReload 段);无激活 profile 返回 null */
+  /** currently active profile (including its hotReload section); null when no active profile */
   getActiveProfile(): { profile: ProjectProfile } | null;
   saveHotReload(id: string, config: ReloadChannelConfig | undefined): Promise<ProjectProfile | null>;
   createStatusBarItem(): ChannelStatusItemLike;
   registerCommand(command: string, handler: () => unknown): { dispose(): void };
   ui: HotReloadChannelSwitchUi;
-  /** 连通性探测;缺省走 defaultProbe(真实通道)。RUST-420:第二参=端点策略 */
+  /** connectivity probe; defaults to defaultProbe (real channel). RUST-420: second arg = endpoint policy */
   probe?(
     config: ReloadChannelConfig,
     policy?: Pick<ReloadTransportDeps, 'allowNonLoopback'>
   ): Promise<{ ok: boolean; detail: string }>;
   /**
-   * RUST-420(HR-QA-008)非 loopback 端点显式授权(执行时读):探活/发送走
-   * HTTP 通道时透传给通道。缺省不注入=未授权(非 loopback 一律阻止)。
+   * RUST-420(HR-QA-008) explicit authorization for non-loopback endpoints (read at execution): probe/send over
+   * the HTTP channel passes it through to the channel. Default no injection = unauthorized (all non-loopback blocked).
    */
   allowNonLoopback?: () => boolean;
-  /** 一键修:带 profile id 直达该 profile 的高级配置流程,返回是否写盘成功 */
+  /** one-click fix: jump directly to that profile's advanced config flow with the profile id; returns whether the write succeeded */
   runAdvancedConfig?(profileId: string): Promise<boolean>;
   /**
-   * 探活不通时的状态栏红底:真装配传 new vscode.ThemeColor(
-   * 'statusBarItem.errorBackground');缺省 { id: 'statusBarItem.errorBackground' }
-   * (测试替身同形)。
+   * Status bar red background when the probe fails: real wiring passes new vscode.ThemeColor(
+   * 'statusBarItem.errorBackground'); default { id: 'statusBarItem.errorBackground' }
+   * (test double uses the same shape).
    */
   dangerBackgroundColor?: unknown;
   /**
-   * 零 profile 兜底(用户令 2026-11-10「创建默认的」):无激活 profile 时
-   * 先自动创建并激活默认 profile,返回新档;已有 profile 或不适用返回 null。
-   * 缺省(未注入)维持既有「无激活部署 profile」报错不变(测试替身向后兼容)。
+   * Zero-profile fallback (user order 2026-11-10 "create a default one"): when no active profile exists,
+   * first auto-create and activate the default profile, returning the new entry; return null if one exists or not applicable.
+   * Default (not injected) keeps the existing "no active deployment profile" error unchanged (test double stays backward compatible).
    */
   ensureDefaultProfile?(): Promise<ProjectProfile | null>;
 }
@@ -590,9 +590,9 @@ export interface HotReloadChannelSwitchDeps {
 const FIX_ACTION = '打开高级配置修参数';
 
 /**
- * 探活记录:stateKey=记录时的「激活 profile + 该 profile 的通道配置身份」——
- * profile 切换、通道改参数、面板写盘都会让 key 变化,旧红/绿结论随即作废
- * (跨 profile/跨参数绝不残留)。channel=本次试的通道(只用于 tooltip 文案)。
+ * Probe record: stateKey = "active profile + that profile's channel config identity" at record time --
+ * profile switch, channel parameter change, or panel write all change the key, voiding the old red/green verdict
+ * (never persists across profiles/parameters). channel = the channel tried this time (used only for tooltip text).
  */
 interface ChannelProbeNote {
   readonly channel: ReloadTransportKind;
@@ -600,17 +600,17 @@ interface ChannelProbeNote {
   readonly detail: string;
   readonly stateKey: string;
   /**
-   * RUST-357(HR-HTTP-015)来源:'probe'=连通性测试(既有红/绿探活);
-   * 'send'=实际发送断连/重连自动观察(端点健康随发送事实更新)。
-   * 缺省 'probe'(既有 note 语义不变)。
+   * RUST-357(HR-HTTP-015) source: 'probe' = connectivity test (existing red/green probe);
+   * 'send' = automatic observation of actual send disconnect/reconnect (endpoint health updated with send facts).
+   * Default 'probe' (existing note semantics unchanged).
    */
   readonly source?: 'probe' | 'send';
 }
 
 /**
- * 状态栏通道灯:显示当前通道,点击弹三选 QuickPick 即切(选中即探活)。
- * 绿(默认底 + $(plug))=通或未验证;红($(error) + errorBackground)=最近一次
- * 探活不通且通道未切换。既有发送态灯(hotReloadStatus)各渲染各的,不抢位。
+ * Status bar channel lamp: shows the current channel; clicking pops the three-choice QuickPick to switch (selection triggers probe).
+ * Green (default background + $(plug)) = reachable or unverified; red ($(error) + errorBackground) = last
+ * probe failed and the channel was not switched. The existing send-state lamp (hotReloadStatus) renders separately, no contention.
  */
 export class HotReloadChannelQuickSwitch {
   private readonly deps: HotReloadChannelSwitchDeps;
@@ -632,29 +632,29 @@ export class HotReloadChannelQuickSwitch {
     this.bar.show();
   }
 
-  /** 重读激活 profile 的通道(配置面板写盘后 / profile 切换后调用) */
+  /** re-read the active profile's channel (called after config panel write / profile switch) */
   refresh(): void {
     const active = this.deps.getActiveProfile();
     this.currentChannel = active?.profile.hotReload?.channel;
     if (this.note !== undefined && this.note.stateKey !== this.stateKey()) {
-      // profile 或通道配置身份已变:旧探活结论不再适用
+      // profile or channel config identity changed: the old probe verdict no longer applies
       this.note = undefined;
     }
     this.render();
   }
 
   /**
-   * RUST-357(HR-HTTP-015):发送面端点健康观察(断连/重连自动更新通道灯)。
-   * 归属与探活 note 同一模型:stateKey 取当前「激活 profile + 通道配置身份」,
-   * profile 切换/配置变更后 refresh 即作废;health success 只说明端点可达,
-   * 不冒充任何模块已更新成功(灯只红/绿,投递结果在台账/发送态灯)。
+   * RUST-357(HR-HTTP-015): send-side endpoint health observation (disconnect/reconnect auto-updates the channel lamp).
+   * Ownership follows the same model as the probe note: stateKey takes the current "active profile + channel config identity";
+   * profile switch/config change voids it on refresh; health success only means the endpoint is reachable,
+   * it does not claim any module updated successfully (the lamp is only red/green; delivery results live in the ledger/send-state lamp).
    */
   noteEndpointHealth(channel: ReloadTransportKind, ok: boolean, detail: string): void {
     this.note = { channel, ok, detail, stateKey: this.stateKey(), source: 'send' };
     this.render();
   }
 
-  /** 「激活 profile id + 其通道配置」的身份串(探活结论的归属键) */
+  /** identity string of "active profile id + its channel config" (ownership key for the probe verdict) */
   private stateKey(): string {
     const active = this.deps.getActiveProfile();
     if (!active) {
@@ -664,12 +664,12 @@ export class HotReloadChannelQuickSwitch {
     return `${active.profile.id}|${config === undefined ? '' : JSON.stringify(config)}`;
   }
 
-  /** 三选切换;返回是否写盘成功(取消/探活不通/无 profile=false) */
+  /** three-choice switch; returns whether the write succeeded (cancel/probe failure/no profile = false) */
   async run(): Promise<boolean> {
     let active = this.deps.getActiveProfile();
     if (!active) {
-      // 零激活 profile 先兜默认档(创建+激活);兜不出(未注入/已有 profile/
-      // 激活面仍取不到)维持既有报错——挡点语义不悄悄降级
+      // zero active profile: fall back to the default entry first (create+activate); if fallback fails (not injected/profile exists/
+      // active side still unavailable) keep the existing error -- the blocking semantics do not silently degrade
       const created = (await this.deps.ensureDefaultProfile?.()) ?? null;
       if (created) {
         active = this.deps.getActiveProfile();
@@ -679,8 +679,8 @@ export class HotReloadChannelQuickSwitch {
         return false;
       }
     }
-    // 打开三选前冻结「激活 profile + 该 profile 通道配置」身份:选择器等待期间
-    // 或探活期间 profile/配置被改,本次切换一律作废不写(不把旧状态的结论算到新状态上)
+    // freeze "active profile + that profile's channel config" identity before opening the three-choice: while the selector waits
+    // or during the probe if profile/config is changed, this switch is entirely voided and not written (never attribute old-state verdict to new state)
     const stateKeyAtOpen = this.stateKey();
     const existing = active.profile.hotReload;
     const current = existing?.channel;
@@ -720,7 +720,7 @@ export class HotReloadChannelQuickSwitch {
           : buildOfficialPresetConfig(existing);
     let probeDetail = '';
     if (config) {
-      // 探活期间 profile/通道被改即判过期(与选择前冻结的同一把身份键),作废不落账
+      // if profile/channel changes during the probe it is deemed stale (same identity key frozen before selection), voided and not recorded
       const result = await (this.deps.probe ?? defaultProbe)(config, {
         allowNonLoopback: this.deps.allowNonLoopback
       });
@@ -745,7 +745,7 @@ export class HotReloadChannelQuickSwitch {
           [FIX_ACTION]
         );
         if (action === FIX_ACTION && this.deps.runAdvancedConfig !== undefined) {
-          // 一键修直达该 profile 的高级配置(不再从 profile/预设首屏重走)
+          // one-click fix jumps directly to that profile's advanced config (no longer re-traverses the profile/preset first screen)
           const fixed = await this.deps.runAdvancedConfig(active.profile.id);
           if (fixed) {
             this.note = undefined;
@@ -764,9 +764,9 @@ export class HotReloadChannelQuickSwitch {
     }
     this.refresh();
     if (config) {
-      // 绿标只在「刚写盘返回的 profile+配置」仍等于当前状态时才立:写盘 await 期间
-      // 若被切到别的 profile(尤其同通道)或配置被改,该结论归属不成立 → 不立绿标,
-      // 保持 refresh() 读到的当前状态(写盘本身已成功,如实不谎称不写)。
+      // the green mark is set only when "the profile+config just returned by the write" still equals the current state: during the write await
+      // if switched to another profile (especially the same channel) or config changed, that verdict's ownership fails -> no green mark,
+      // keep the current state read by refresh() (the write itself succeeded; be truthful, do not claim it was not written).
       const savedKey = `${saved.id}|${saved.hotReload === undefined ? '' : JSON.stringify(saved.hotReload)}`;
       if (savedKey === this.stateKey()) {
         this.note = {
@@ -792,10 +792,10 @@ export class HotReloadChannelQuickSwitch {
   }
 
   private render(): void {
-    // 状态栏文字只显示**当前已配置**的通道(探活失败时配置没动,就还是原通道);
-    // 红标 + tooltip 才说明最近一次试的通道不通——未落盘的通道绝不冒充当前状态。
-    // RUST-357:红/绿 note 分两源——'probe'=探活结论(既有文案),'send'=发送
-    // 断连/重连自动观察(端点健康随发送事实更新,文案点名断连/可达)。
+    // the status bar text shows only the **currently configured** channel (on probe failure the config did not move, so it stays the original channel);
+    // only the red mark + tooltip indicate the last tried channel is unreachable -- a channel not written to disk never poses as the current state.
+    // RUST-357: red/green note has two sources -- 'probe' = probe verdict (existing text), 'send' = send
+    // disconnect/reconnect auto observation (endpoint health updated with send facts; text names disconnect/reachable).
     const failed = this.note !== undefined && !this.note.ok;
     this.bar.text = `${failed ? '$(error)' : '$(plug)'} 热更:${shortChannelLabel(this.currentChannel)}`;
     if (failed && this.note) {

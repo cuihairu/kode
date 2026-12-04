@@ -1,17 +1,17 @@
 /**
- * FIXED_DICT 子字段下标链(KSEM-STRUCT-02):`data["pos"]["x"]` /
- * `self.<FD 属性>.get("pos")["x"]` 形态的接收者+访问段探测与逐层类型解析。
+ * FIXED_DICT sub-field subscript chain (KSEM-STRUCT-02): receiver + access-segment probing and per-level type
+ * resolution for the `data["pos"]["x"]` / `self.<FD property>.get("pos")["x"]` shapes.
  *
- * 引擎真源(fixeddict.h:pyscript::Map,2026-11-13 STRUCT-01 盘点锚定):
- * 运行时 FixedDict 是 dict 子类,mp_subscript 字符串下标与 items/keys/
- * values/get 字典方法是引擎实际支持的读取面;整数下标键型不符、字符串键
- * 打在数组上同理不追。探测只收这两形(`[...]` 下标与 `.get(...)`,内容
- * 为字符串字面量才是键段;数字/切片/表达式一律 index 段,解析期诚实断链)。
+ * Engine ground truth (fixeddict.h:pyscript::Map, anchored by the 2026-11-13 STRUCT-01 inventory):
+ * a runtime FixedDict is a dict subclass; mp_subscript string subscripts and the items/keys/
+ * values/get dict methods are the read surface the engine actually supports; integer subscripts with key-type
+ * mismatch and string keys on arrays are likewise not followed. Probing accepts only these two shapes (`[...]` subscript
+ * and `.get(...)`); content is a key segment only when a string literal; numbers/slices/expressions are always index segments, resolving to an honest broken chain).
  *
- * 纯逻辑模块:不读文件不读配置不 import vscode——行文本+类型注册表
- * (definitionWorkspace CustomTypeInfo 快照)进来,上下文/解析结果出去。
- * 数据保真依托 CustomTypeInfo 高保真面(字段名/typeStructure 内联数组
- * 树/声明行),低保真 field_refs 面不承载布局(STRUCT-01 §4 约定)。
+ * Pure logic module: reads no files, reads no config, does not import vscode -- line text plus a type registry
+ * (definitionWorkspace CustomTypeInfo snapshot) in; context/resolution result out.
+ * Data fidelity relies on CustomTypeInfo's high-fidelity surface (field names / typeStructure inline array
+ * tree / declaration lines); the low-fidelity field_refs surface carries no layout (STRUCT-01 §4 agreement).
  */
 import type { CustomTypeInfo, CustomTypePropertyInfo } from '../definitionWorkspace';
 import { FIXED_DICT_TYPE_NAME } from './kbengineMetadata';
@@ -21,39 +21,39 @@ import {
   resolveCustomTypePropertyAnnotation
 } from '../pythonTypeStubs';
 
-/** 访问段:字符串键(subscript/get 两形)或下标(数字/切片/未知表达式)。 */
+/** Access segment: string key (subscript/get forms) or subscript (number/slice/unknown expression). */
 export type FixedDictChainSegment =
   | {
       kind: 'key';
       key: string;
-      /** 键串内容区间(不含引号,0 基列):闭段 [keyStart, keyEnd);开段 keyEnd=null */
+      /** Key string content range (quotes excluded, zero-based columns): closed segment [keyStart, keyEnd); open segment keyEnd=null */
       keyStart: number;
       keyEnd: number | null;
-      /** 访问形态:`[K]` 下标 / `.get(K)` 方法 */
+      /** Access form: `[K]` subscript / `.get(K)` method */
       form: 'subscript' | 'get';
     }
   | {
       kind: 'index';
-      /** 访问形态:`[i]` 下标 / `.get(i)` 方法(内容静态不可知,一律 index 段) */
+      /** Access form: `[i]` subscript / `.get(i)` method (content statically unknowable, always an index segment) */
       form: 'subscript' | 'get';
     };
 
-/** 光标处下标链上下文。 */
+/** Subscript chain context at the cursor. */
 export interface FixedDictSubscriptChainContext {
-  /** 接收者表达式(`self.<属性>` 或裸局部名;空格已归一) */
+  /** Receiver expression (`self.<property>` or a bare local name; whitespace normalized) */
   receiver: string;
-  /** 接收者首列(0 基) */
+  /** Receiver first column (zero-based) */
   receiverStart: number;
-  /** 光标前(含光标段)的访问段,按出现序 */
+  /** Access segments before the cursor (including the cursor segment), in order of appearance */
   segments: FixedDictChainSegment[];
-  /** 光标态:开键串内(补全面)/键串内容上(悬停·跳转面) */
+  /** Caret state: inside an unterminated quoted key (completion face) / resting on that quoted text (hover-jump face) */
   cursor: 'open-key' | 'key';
-  /** open-key 的替换起点(0 基列;终点=光标列) */
+  /** Replacement start for open-key (zero-based column; end = cursor column) */
   replaceStart: number;
 }
 
-/** 行内注释位判定(与 isKeyInsideLineComment 家族同口径的行级启发):跟踪
- * 引号态,# 后即注释;三引号跨行形态不在行级探测面内。 */
+/** In-line comment position check (line-level heuristic, same semantics as the isKeyInsideLineComment family): track
+ * quote state; anything after # is a comment; triple-quoted multi-line shapes are outside the line-level probing surface. */
 function positionInsideLineComment(lineText: string, character: number): boolean {
   let quote: string | null = null;
   for (let i = 0; i < character; i += 1) {
@@ -75,8 +75,8 @@ function positionInsideLineComment(lineText: string, character: number): boolean
   return false;
 }
 
-/** 跳过 i 列起的字符串字面量(到闭引号;支持 \\ 转义),返回闭引号后一列;
- * 行内未闭返回 -1(链解析放弃,诚实不猜)。 */
+/** Skip the string literal starting at column i (to the closing quote; \\ escapes supported), returning the column after the closing quote;
+ * return -1 when unclosed within the line (chain parse gives up, honest, no guessing). */
 function skipStringLiteral(lineText: string, i: number): number {
   const quote = lineText[i];
   let j = i + 1;
@@ -94,8 +94,8 @@ function skipStringLiteral(lineText: string, i: number): number {
   return -1;
 }
 
-/** 候选接收者:`self.<属性>` 整体形态或裸标识符;点号中段(属性路径)不作
- * 接收者。返回按出现序。 */
+/** Candidate receivers: the whole `self.<property>` shape or a bare identifier; mid-dot segments (property
+ * paths) are not receivers. Returned in order of appearance. */
 function receiverCandidates(lineText: string): Array<{ start: number; end: number }> {
   const candidates: Array<{ start: number; end: number }> = [];
   const identifier = /[A-Za-z_]\w*/g;
@@ -106,14 +106,14 @@ function receiverCandidates(lineText: string): Array<{ start: number; end: numbe
     const name = match[0];
     const isSelfProp = name === 'self' && /^\.([A-Za-z_]\w*)/.test(lineText.slice(end));
     if (isSelfProp) {
-      // self.<prop> 整体作接收者(仅一层属性:def 属性面;更深的点链引擎
-      // 不支持属性透传,不收)
+      // the whole self.<prop> as receiver (one property level only: the def property surface; the engine does not support
+      // property pass-through on deeper dot chains, so not accepted)
       const prop = /^\.([A-Za-z_]\w*)/.exec(lineText.slice(end)) as RegExpExecArray;
       candidates.push({ start, end: end + 1 + prop[1].length });
       identifier.lastIndex = end;
       continue;
     }
-    // 前一非空白字符是 '.' → 属性中段(self 形态已在上面整体接管),跳过
+    // previous non-whitespace char is '.' -> mid-property segment (the self shape was fully taken above), skip
     const before = lineText.slice(0, start).trimEnd();
     if (before.endsWith('.')) {
       continue;
@@ -125,21 +125,21 @@ function receiverCandidates(lineText: string): Array<{ start: number; end: numbe
 
 interface ParsedChainAtom {
   segment: FixedDictChainSegment;
-  /** 该段后一列(链解析继续位) */
+  /** Column after this segment (where chain parsing continues) */
   end: number;
-  /** 开键串(行尾未闭)时的内容起点:键串片段自此到光标 */
+  /** Quoted-text origin when the quote stays unterminated at line end: the quoted fragment begins here and runs to the caret */
   contentStart: number | null;
-  /** 裸开段(`[`/`.get(` 后无引号无内容到行尾):仅光标紧跟开括号时才算
-   * 键位(键入表达式片段不接管,防表达式位弹键补全) */
+  /** Bare open segment (after `[`/`.get(` no quote and no content to line end): counts as a key position only
+   * when the cursor directly follows the opening bracket (typed expression fragments are not taken over, avoiding key completion at expression positions) */
   bare: boolean;
 }
 
-/** 解析 pos 列起的一个访问段(`[K]` / `[i]` / `.get(K)`);不是访问段返回
- * null。开键串段(引号后无闭引号到行尾,或光标紧跟 `[`/`.get(` 的空段)
- * 记 contentStart,由调用方按光标分类。闭引号已打但收括号未打的行尾形态
- * 按闭段收(链不再向后延伸)——光标在键串内仍可分类。 */
+/** Parse one access segment starting at column pos (`[K]` / `[i]` / `.get(K)`); return null when not
+ * an access segment. Open key string segments (no closing quote before line end, or the empty segment with the
+ * cursor right after `[`/`.get(`) record contentStart for the caller to classify against the cursor. The line-end
+ * shape with closing quote typed but closing bracket missing is accepted as closed (chain stops there) -- the cursor can still be classified inside the key string. */
 function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null {
-  // 形态一:`[ ... ]` 下标
+  // Form one: `[ ... ]` subscript
   if (lineText[pos] === '[') {
     let i = pos + 1;
     while (i < lineText.length && /\s/.test(lineText[i])) {
@@ -157,7 +157,7 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
           k += 1;
         }
         if (k >= lineText.length) {
-          // 闭引号已打、`]` 未打的行尾形态:按闭段收,链止于行尾
+          // Line-end shape with the closing quote typed but `]` missing: accepted as a closed segment, chain ends at line end
           return {
             segment: { kind: 'key', key: lineText.slice(i + 1, j), keyStart: i + 1, keyEnd: j, form: 'subscript' },
             end: lineText.length,
@@ -175,7 +175,7 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
           bare: false
         };
       }
-      // 开键串(行尾未闭)
+      // Open key string (unclosed at line end)
       return {
         segment: { kind: 'key', key: '', keyStart: i + 1, keyEnd: null, form: 'subscript' },
         end: lineText.length,
@@ -183,7 +183,7 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
         bare: false
       };
     }
-    // 非字符串内容:数字/切片/表达式 → index 段(静态不可知,解析期断链)
+    // Non-string content: number/slice/expression -> index segment (statically unknowable, broken chain at resolve time)
     let depth = 1;
     let j = i;
     while (j < lineText.length) {
@@ -206,7 +206,7 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
       j += 1;
     }
     if (j >= lineText.length) {
-      // `[` 未闭合:仅光标紧跟开括号(空片段)才算键位,表达式片段不接管
+      // `[` unclosed: counts as a key position only when the cursor directly follows the opening bracket (empty fragment); typed expression fragments are not taken over
       return {
         segment: { kind: 'key', key: '', keyStart: i, keyEnd: null, form: 'subscript' },
         end: lineText.length,
@@ -216,7 +216,7 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
     }
     return { segment: { kind: 'index', form: 'subscript' }, end: j + 1, contentStart: null, bare: false };
   }
-  // 形态二:`.get(...)` 方法
+  // Form two: `.get(...)` method
   const getForm = /^\.get\s*\(/.exec(lineText.slice(pos));
   if (!getForm) {
     return null;
@@ -237,7 +237,7 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
         k += 1;
       }
       if (k >= lineText.length) {
-        // 闭引号已打、`)` 未打的行尾形态:按闭段收,链止于行尾
+        // Line-end shape with the closing quote typed but `)` missing: accepted as a closed segment, chain ends at line end
         return {
           segment: { kind: 'key', key: lineText.slice(i + 1, j), keyStart: i + 1, keyEnd: j, form: 'get' },
           end: lineText.length,
@@ -263,7 +263,7 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
     };
   }
   if (i >= lineText.length) {
-    // 光标紧跟 `.get(` 的补全形态:空开段
+    // Completion shape with the cursor right after `.get(`: empty open segment
     return {
       segment: { kind: 'key', key: '', keyStart: i, keyEnd: null, form: 'get' },
       end: lineText.length,
@@ -271,7 +271,7 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
       bare: true
     };
   }
-  // .get(变量/表达式):键静态不可知 → index 段
+  // .get(variable/expression): key statically unknowable -> index segment
   let depth = 1;
   let j = i;
   while (j < lineText.length) {
@@ -300,10 +300,10 @@ function parseChainAtomAt(lineText: string, pos: number): ParsedChainAtom | null
 }
 
 /**
- * 光标处的 FIXED_DICT 下标链上下文(同行探测,与 cellData 键位家族同口径):
- * 光标在键串内容上 → cursor='key'(悬停/跳转面);光标在开键串片段里 →
- * cursor='open-key'(补全面)。链上无键位(整数/表达式下标位、接收者本身、
- * 闭括号外)或位置在行内注释里 → null(不接管,交回既有链)。
+ * FIXED_DICT subscript chain context at the cursor (same-line probing, same semantics as the cellData key family):
+ * cursor on key string content -> cursor='key' (hover/goto surface); cursor inside an open key string
+ * fragment -> cursor='open-key' (completion surface). No key position on the chain (integer/expression subscript positions,
+ * the receiver itself, outside the closing bracket) or inside a line comment -> null (not taken over; handed back to the existing chain).
  */
 export function fixedDictSubscriptContextAt(
   lineText: string,
@@ -316,7 +316,7 @@ export function fixedDictSubscriptContextAt(
     return null;
   }
   for (const candidate of receiverCandidates(lineText)) {
-    // 从接收者尾起逐段解析
+    // Parse segment by segment from the receiver's end
     const atoms: ParsedChainAtom[] = [];
     let pos = candidate.end;
     for (;;) {
@@ -329,7 +329,7 @@ export function fixedDictSubscriptContextAt(
       }
       atoms.push(atom);
       if (atom.contentStart !== null) {
-        break; // 开段必是行尾,链解析到此为止
+        break; // An open segment is always at line end; chain parsing stops here
       }
       pos = atom.end;
     }
@@ -343,7 +343,7 @@ export function fixedDictSubscriptContextAt(
         continue;
       }
       if (atom.contentStart === null) {
-        // 闭键串:光标落在内容区间 → key 态(此段为止,后续段与光标无关)
+        // Closed key string: cursor inside the content range -> key state (up to this segment; later segments are irrelevant to the cursor)
         if (character >= atom.segment.keyStart && character < (atom.segment.keyEnd ?? -1)) {
           return {
             receiver,
@@ -355,8 +355,8 @@ export function fixedDictSubscriptContextAt(
         }
         continue;
       }
-      // 开键串:光标在内容起点及之后、片段无引号反斜杠 → open-key;裸开段
-      // (`[`/`.get(` 后无引号)只认空片段——键入中的表达式不接管
+      // Open key string: cursor at or after the content start and the fragment has no quote/backslash -> open-key; a bare open segment
+      // (no quote after `[`/`.get(`) accepts only an empty fragment -- expressions being typed are not taken over
       if (character >= atom.contentStart) {
         const fragment = lineText.slice(atom.contentStart, character);
         const fragmentOk = atom.bare ? fragment.length === 0 : /^[^"'\\]*$/.test(fragment);
@@ -378,18 +378,18 @@ export function fixedDictSubscriptContextAt(
   return null;
 }
 
-/** 链内整数/切片/未知表达式下标段:整数下标打数组=元素位(STRUCT-03 接收者
- * 定型与解析器数组状态消化);未知表达式下标在链中=诚实断链。 */
+/** Integer/slice/unknown-expression subscript segments inside the chain: an integer subscript on an array = element position (STRUCT-03 receiver
+ * typing and the resolver's array state consumption); an unknown expression subscript inside the chain = an honest broken chain. */
 
-/** 解析中的链状态:FIXED_DICT 容器或元素为 FIXED_DICT 的数组。 */
+/** Chain state being resolved: a FIXED_DICT container or an array whose elements are FIXED_DICT. */
 type FixedDictChainState =
   | { kind: 'fd'; info: CustomTypeInfo }
   | { kind: 'array'; element: CustomTypeInfo };
 
-/** Python 注解 → 链状态:FIXED_DICT 类名 → fd;FixedArray[X](X 为 FIXED_DICT
- * 类名)→ array;其余(标量/list/嵌套数组元素非 FD)→ null = 本面不接管。
- * KSEM-STRUCT-07:implementedBy 类型不产生链状态——内存形式为实现类结构,
- * Properties 键位属传输形式,字典键位面对内存形式不接管(数组元素同理)。 */
+/** Python annotation -> chain state: FIXED_DICT class name -> fd; FixedArray[X] (X a FIXED_DICT
+ * class name) -> array; everything else (scalars/list/array elements that are not FD) -> null = this surface does not take over.
+ * KSEM-STRUCT-07: implementedBy types produce no chain state -- the in-memory form is the implementing class's structure,
+ * Properties keys belong to the transport form, and dict key surfaces do not take over the in-memory form (same for array elements). */
 function chainStateFromAnnotation(
   annotation: string,
   customTypes: readonly CustomTypeInfo[]
@@ -418,20 +418,20 @@ function chainStateFromAnnotation(
   return null;
 }
 
-/** 链深度有界(诚实上限:更深链是病态类型图,不追)。 */
+/** Chain depth is bounded (honest limit: deeper chains are a pathological type graph, not followed). */
 const FIXED_DICT_CHAIN_MAX_SEGMENTS = 8;
 
 /**
- * KSEM-STRUCT-07:implementedBy FD 容器识别(注解解析后直配)。
+ * KSEM-STRUCT-07: implementedBy FD container recognition (matched directly after annotation resolution).
  *
- * 引擎真源(customtypes.md/types.md,2026-11-13 盘点锚定):implementedBy
- * 重定义 FIXED_DICT 的**内存形式**——createObjFromDict 返回什么脚本侧就
- * 是什么(官方示例是 list 子类,键位/访问面由实现类定义),引擎存储与
- * 网络传输时才还原 FIXED_DICT 字典(getDictFromObj 边界)。所以
- * Properties 键位只描述**传输/存储形式**,内存形式的下标键位不可知,
- * 字典键位面(补全/悬停/跳转/构造校验)一律不接管——不把实现对象当
- * TypedDict。非 FD 自定义类型本就进不了 chainStateFromAnnotation 的
- * aliasType 门,同不接管。
+ * Engine ground truth (customtypes.md/types.md, anchored by the 2026-11-13 inventory): implementedBy
+ * redefines the **in-memory form** of a FIXED_DICT -- whatever createObjFromDict returns is what the
+ * script side sees (the official example is a list subclass, with keys/access defined by the implementing
+ * class); the engine only restores the FIXED_DICT dict at storage and network transport (getDictFromObj
+ * boundary). So Properties keys describe only the **transport/storage form**; subscript keys of the
+ * in-memory form are unknowable, and dict key surfaces (completion/hover/goto/construction checks)
+ * never take over -- implementing objects are not treated as TypedDict. Non-FD custom types cannot
+ * pass chainStateFromAnnotation's aliasType gate anyway, so likewise not taken over.
  */
 export function implementedByFixedDictOfAnnotation(
   annotation: string | null | undefined,
@@ -449,22 +449,22 @@ export function implementedByFixedDictOfAnnotation(
   ) ?? null;
 }
 
-/** 键解析结果:容器=键所在的 FIXED_DICT 类型;field/annotation 为键命中面。 */
+/** Key resolution result: container = the FIXED_DICT type the key lives in; field/annotation are the key hit surfaces. */
 export interface FixedDictKeyResolution {
   container: CustomTypeInfo;
-  /** 键命中的字段(types.xml Properties 子元素);未命中 null(补全面给全
-   * 字段,悬停/跳转面据此落空交回) */
+  /** The field hit by the key (a types.xml Properties child element); null on miss (the completion surface
+   * then offers all fields, and hover/goto miss accordingly and hand back) */
   field: CustomTypePropertyInfo | null;
-  /** 命中字段的 Python 注解(Any/解析不出 → null,能推才显) */
+  /** The hit field's Python annotation (Any/unresolvable -> null; shown only when inferable) */
   annotation: string | null;
 }
 
 /**
- * 逐层解析下标链的键:prefixSegments 全部解析后须落在 FIXED_DICT 容器上,
- * 再查 key 字段。诚实边界:非 FD 根、链中未知键、FD 上的整数下标、数组上
- * 的字符串键(引擎 Map 键是串、数组下标是整数,两向都不追)、超深链 →
- * null;根/字段解析复用 pythonTypeStubs 单一解析链(别名环/内联数组树在
- * 那层已有环检测与 FixedArray 形状)。
+ * Resolve the subscript chain's key level by level: after all prefixSegments resolve they must land on a FIXED_DICT
+ * container, then the key field is looked up. Honest boundaries: non-FD root, unknown key in the chain, integer subscript
+ * on an FD, string key on an array (engine Map keys are strings, array subscripts are integers; neither direction is followed),
+ * over-deep chain -> null; root/field resolution reuses pythonTypeStubs' single resolution chain (alias cycles and inline array
+ * trees already have cycle detection and the FixedArray shape at that layer).
  */
 export function resolveFixedDictSubscriptKey(
   rootTypeName: string | null | undefined,
@@ -477,21 +477,21 @@ export function resolveFixedDictSubscriptKey(
     return null;
   }
   const rootResolved = resolveAnnotationTypeWithReason(trimmedRoot, customTypes);
-  // KSEM-STRUCT-03:根可以是已语义化的注解形态(下标 RHS/迭代定型产出
-  // `FixedArray[元素]`),解析不出类型名时按原文注解形态再试一次
+  // KSEM-STRUCT-03: the root may be an already-semanticized annotation shape (subscript RHS / iteration typing produces
+  // `FixedArray[<element>]`), and when no type name resolves, retry once with the original annotation text
   const state = chainStateFromAnnotation(rootResolved.annotation, customTypes) ??
     chainStateFromAnnotation(trimmedRoot, customTypes);
   return walkFixedDictChainKeys(state, prefixSegments, key, customTypes, chainStateFromAnnotation);
 }
 
 /**
- * 键步进核心(prefix 走一段、末键落位):两条解析面共用——
- * - 内存形态(resolveFixedDictSubscriptKey):implementedBy 容器不出链
- *   状态(STRUCT-07 口径,不把实现对象当 TypedDict);
- * - wire 形态(resolveWireDictSubscriptKeyFromContainer,KSEM-SER-04):
- *   入参本身是传输字典,implementedBy 容器照收(嵌套字段同)。
- * 断链边界两面同口径:链中未知键、FD 上的整数下标、数组上的字符串键、
- * 超深链、prefix 走完不在 FD 上 → null。
+ * Key stepping core (walk one prefix segment, place the final key): shared by two resolution surfaces --
+ * - in-memory form (resolveFixedDictSubscriptKey): implementedBy containers yield no chain
+ *   state (STRUCT-07 semantics; implementing objects are not treated as TypedDict);
+ * - wire form (resolveWireDictSubscriptKeyFromContainer, KSEM-SER-04):
+ *   the argument is itself the transport dict, so implementedBy containers are accepted (nested fields too).
+ * Broken-chain boundaries are identical on both surfaces: unknown key in the chain, integer subscript on
+ * an FD, string key on an array, over-deep chain, prefix exhausted without landing on an FD -> null.
  */
 export function walkFixedDictChainKeys(
   initialState: FixedDictChainState | null,
@@ -510,17 +510,17 @@ export function walkFixedDictChainKeys(
     }
     if (segment.kind === 'key') {
       if (state.kind !== 'fd') {
-        return null; // 数组上的字符串键:引擎不支持的访问,断链
+        return null; // String key on an array: an access the engine does not support, broken chain
       }
       const field = state.info.properties.find(property => property.name === segment.key);
       if (!field) {
-        return null; // 链中未知键:诚实断链(开放世界键不猜)
+        return null; // Unknown key in the chain: honest broken chain (open-world keys are not guessed)
       }
       const annotation = resolveCustomTypePropertyAnnotation(field, customTypes);
       state = stateFromAnnotation(annotation, customTypes);
     } else {
       if (state.kind !== 'array') {
-        return null; // FIXED_DICT 上的整数/表达式下标:键型不符,断链
+        return null; // Integer/expression subscript on a FIXED_DICT: key type mismatch, broken chain
       }
       state = { kind: 'fd', info: state.element };
     }
@@ -541,12 +541,12 @@ export function walkFixedDictChainKeys(
 }
 
 /**
- * wire 形态链状态(KSEM-SER-04):FIXED_DICT 类名 → fd、FixedArray[X](X 为
- * FIXED_DICT)→ array,**不设 implementedBy 门**——createObjFromDict 入参
- * 是 createFromStreamEx 递归建好的传输字典(datatype.cpp:2673 嵌套 FD 字段
- * 同为 wire FixedDict),嵌套 implementedBy 容器的键位=其 types.xml 声明
- * 字段,照收;这与内存形态 chainStateFromAnnotation(STRUCT-07 不接管口径)
- * 是同一注册表的两套语义,勿混用。
+ * Wire-form chain state (KSEM-SER-04): FIXED_DICT class name -> fd, FixedArray[X] (X a
+ * FIXED_DICT) -> array, **no implementedBy gate** -- createObjFromDict's argument
+ * is the transport dict already built recursively by createFromStreamEx (datatype.cpp:2673 nested FD fields
+ * are wire FixedDicts too), so the keys of a nested implementedBy container are its types.xml declared
+ * fields, accepted as-is; this and the in-memory chainStateFromAnnotation (STRUCT-07 no-takeover semantics)
+ * are two sets of semantics over the same registry; do not mix them.
  */
 function wireChainStateFromAnnotation(
   annotation: string,
@@ -571,9 +571,9 @@ function wireChainStateFromAnnotation(
 }
 
 /**
- * KSEM-SER-04:从已给定的 FD 容器(wire 形态)起解析下标链键——
- * createObjFromDict 入参字典的键位面。容器可为 implementedBy FD(入参正是
- * 传输形式本身);嵌套字段走 wire 形态步进。断链边界与内存形态同口径。
+ * KSEM-SER-04: resolve subscript chain keys from an already-given FD container (wire form) --
+ * the key surface of createObjFromDict's argument dict. The container may be an implementedBy FD (the argument
+ * is the transport form itself); nested fields step in wire form. Broken-chain boundaries match the in-memory form.
  */
 export function resolveWireDictSubscriptKeyFromContainer(
   container: CustomTypeInfo,
@@ -590,16 +590,16 @@ export function resolveWireDictSubscriptKeyFromContainer(
   );
 }
 
-/** 别名接收者的向上回看行数上限(与赋值局部变量延续面同量级的有界窗口)。 */
+/** Upper bound on lines looked back for an alias receiver (a bounded window of the same order as the assignment local-variable continuation surface). */
 export const FIXED_DICT_CHAIN_ALIAS_LOOKBACK_LINES = 200;
 
-/** 别名间接深度上限(接收者 → 赋值源 → 再一层;更深诚实不追)。 */
+/** Alias indirection depth limit (receiver -> assignment source -> one more level; deeper is honestly not followed). */
 const FIXED_DICT_CHAIN_ALIAS_MAX_DEPTH = 2;
 
-/** 下标原子分类:整数/变量下标 / 字符串键 / 切片;不可判定 → null(断链)。 */
+/** Subscript atom classification: integer/variable subscript / string key / slice; undecidable -> null (broken chain). */
 type SubscriptAtomKind = 'index' | 'key' | 'slice';
 
-/** 括号配对(引号感知):open 起 `[` 的配对 `]` 位;未闭返回 -1。 */
+/** Bracket pairing (quote-aware): position of the `]` matching the `[` at open; return -1 when unclosed. */
 function matchBracket(text: string, open: number): number {
   let depth = 0;
   let quote: string | null = null;
@@ -627,8 +627,8 @@ function matchBracket(text: string, open: number): number {
   return -1;
 }
 
-/** 下标内容分类:顶层含 `:`(引号感知)→ 切片;整段恰为一个字符串字面量 →
- * 键;空/不可判定 → null;其余(数字/变量/表达式)→ 整数下标。 */
+/** Subscript content classification: a top-level `:` (quote-aware) -> slice; the whole segment exactly one string literal ->
+ * key; empty/undecidable -> null; everything else (number/variable/expression) -> integer subscript. */
 function classifySubscriptContent(content: string): SubscriptAtomKind | null {
   const trimmed = content.trim();
   if (!trimmed) {
@@ -658,10 +658,10 @@ function classifySubscriptContent(content: string): SubscriptAtomKind | null {
 }
 
 /**
- * RHS/迭代式 → base + 下标原子链(如 `self.bag[0]`、`bags[1:]`、
- * `matrix[0][1]`)。base 必须恰为 `self.<prop>` 或裸标识符;组间只允许空白,
- * 组后出现 `.x`/运算符等杂质 → null(非简单链,诚实不追)。无下标返回 null
- * (调用方按简单形态自理)。
+ * RHS/iteration expression -> base + subscript atom chain (e.g. `self.bag[0]`, `bags[1:]`,
+ * `matrix[0][1]`). base must be exactly `self.<prop>` or a bare identifier; only whitespace between groups;
+ * `.x`/operators or other debris after a group -> null (not a simple chain, honestly not followed). No subscript returns null
+ * (the caller handles the simple shape itself).
  */
 function parseSubscriptChain(expr: string): { base: string; atoms: SubscriptAtomKind[] } | null {
   let quote: string | null = null;
@@ -716,8 +716,8 @@ function parseSubscriptChain(expr: string): { base: string; atoms: SubscriptAtom
   return atoms.length > 0 ? { base, atoms } : null;
 }
 
-/** 数组注解 → 元素注解(`FixedArray[X]`/`list[X]` → X,嵌套剥一层);
- * 非数组(FIXED_DICT 整数下标=非法下标类型)或元素缺声明(Any)→ null。 */
+/** Array annotation -> element annotation (`FixedArray[X]`/`list[X]` -> X, peeling one nesting level);
+ * non-array (integer subscript on FIXED_DICT = illegal subscript type) or element without a declaration (Any) -> null. */
 function takeArrayElementAnnotation(annotation: string): string | null {
   const match = /^(?:FixedArray|list)\[(.+)\]$/.exec(annotation.trim());
   if (!match) {
@@ -730,8 +730,8 @@ function takeArrayElementAnnotation(annotation: string): string | null {
   return element;
 }
 
-/** 递归产出的根文本 → 注解:`FixedArray[…]`/`list[…]` 原文直通(解析器侧
- * 有原生回退臂),其余按类型名过解析链。 */
+/** Recursively produced root text -> annotation: `FixedArray[…]`/`list[…]` pass through verbatim (the resolver side
+ * has a native fallback arm); everything else goes through the resolution chain by type name. */
 function annotateRootText(raw: string, customTypes: readonly CustomTypeInfo[]): string {
   const trimmed = raw.trim();
   if (/^(?:FixedArray|list)\[/.test(trimmed)) {
@@ -740,11 +740,11 @@ function annotateRootText(raw: string, customTypes: readonly CustomTypeInfo[]): 
   return resolveAnnotationTypeWithReason(trimmed, customTypes).annotation;
 }
 
-/** 赋值 RHS / for 迭代式 → 根注解或类型名。简单形态(self.<prop>/裸名)保持
- * 旧契约(返回 def <Type> 直文本/递归结果);下标链形态(KSEM-STRUCT-03)按
- * 原子逐层剥:整数下标=取元素、切片=数组原形保留、字符串键=断链(数组上
- * 非法;FD 字段别名面不属本批),调用/运算符等动态形态不入链。无注册表
- * (customTypes 缺省)不追下标链——旧调用方行为不变。 */
+/** Assignment RHS / for iteration expression -> root annotation or type name. Simple shapes (self.<prop>/bare name) keep the
+ * old contract (return the def <Type> verbatim/recursive result); subscript chain shapes (KSEM-STRUCT-03) peel by
+ * atom level by level: integer subscript = take the element, slice = keep the array shape, string key = broken chain (illegal
+ * on arrays; the FD field alias surface is not in this batch); call/operator and other dynamic shapes do not enter the chain. Without a registry
+ * (customTypes absent) the subscript chain is not followed -- old caller behavior unchanged. */
 async function resolveRootExprFromRhs(
   expr: string,
   lines: readonly string[],
@@ -796,24 +796,24 @@ async function resolveRootExprFromRhs(
         return null;
       }
     } else {
-      return null; // 字符串键:诚实断链
+      return null; // String key: honest broken chain
     }
   }
   return current;
 }
 
 /**
- * 接收者表达式 → 根类型名/注解。`self.<属性>` 直接定位;裸局部名向上找最近
- * 绑定(200 行窗口,深度 ≤2):
- * - `x = self.<属性>` / `x = y` 赋值(旧面,契约不变);
- * - `for x in ITER:` 迭代目标(KSEM-STRUCT-03):ITER 注解剥 `FixedArray[…]`
- *   一层得元素注解——数组迭代继承元素结构;FD(字典)迭代产出键串、非数组
- *   一律诚实落空;
- * - `x = self.<属性>[0]` 下标 RHS(KSEM-STRUCT-03):整数下标取元素、切片
- *   保留数组原形、字符串键/调用/运算符不追。
- * 产出可为 def `<Type>` 直文本或语义注解(`FixedArray[…]`),解析器两侧
- * 同收。定位器由调用方注入(EntityMappingManager.resolvePropertyDefinitionInfo),
- * 注册表快照(5 参)供元素/切片定型,缺省时新形态不追(纯逻辑可测)。
+ * Receiver expression -> root type name/annotation. `self.<property>` locates directly; a bare local name walks up to the nearest
+ * binding (200-line window, depth <= 2):
+ * - `x = self.<property>` / `x = y` assignment (old surface, contract unchanged);
+ * - `for x in ITER:` iteration target (KSEM-STRUCT-03): peel one `FixedArray[…]` level off ITER's
+ *   annotation to get the element annotation -- array iteration inherits the element structure; iterating an FD (dict)
+ *   yields key strings, anything non-array honestly misses;
+ * - `x = self.<property>[0]` subscript RHS (KSEM-STRUCT-03): integer subscript takes the element, slice
+ *   keeps the array shape, string keys/calls/operators are not followed.
+ * The result may be def `<Type>` verbatim or a semantic annotation (`FixedArray[…]`); both resolver sides
+ * accept either. The locator is injected by the caller (EntityMappingManager.resolvePropertyDefinitionInfo);
+ * the registry snapshot (5 params) supports element/slice typing; when absent the new shapes are not followed (pure logic, testable).
  */
 export async function fixedDictChainRootType(
   receiver: string,

@@ -1,21 +1,21 @@
-//! readOnlyWrite 诊断收编(AUDIT-005 B2 车道批 5):`$/kode/lint/analyzeReadOnlyWrite`。
+//! readOnlyWrite diagnostics adoption (AUDIT-005 B2 lane batch 5): `$/kode/lint/analyzeReadOnlyWrite`.
 //!
-//! TS 源 = src/backend/readOnlyWriteDiagnostics.ts,逐语义忠实移植(对拍纪律):
-//!   - 全量在 UTF-16 码元面(`Vec<u16>`)做扫描——TS `match.index` 是 UTF-16
-//!     码元列,非 ASCII 行字节面会漂移;
-//!   - 掩码 = crate::python_lexical_mask::mask_python_non_code(与 TS
-//!     maskPythonNonCode 同源语义,保长保行,字符串/注释内容不误认);
-//!   - `\bself\.(\w+)\b` 手工展开:左界 = 前码元非词元或文首;`\w+` 贪心吃满
-//!     词元后尾随 `\b` 恒成立(下一码元必非词元或行末,无需回溯);
-//!   - 写入形态分类(普通/增强/注解/del)逐形态移植:续写(`.`)/下标写(`[`)/
-//!     比较(`==`)/海象(`:=`)/复合语句套件冒号(首个深度 0 冒号 + 复合关键字
-//!     头)显式排除;增强赋值两字符先行、三字符(**= //= <<= >>=)补判;
-//!   - 只读属性闸 = TS 供给 readonlyNames 集(face 语境已在 TS 解析:面表
-//!     readonly 名集)——引擎属性表不过 Rust(单一来源留 TS),渲染面 TS 侧
-//!     经 resolveEntityBuiltinPropertyHit 重解析作完整性校验(矛盾整面作废)。
+//! TS source = src/backend/readOnlyWriteDiagnostics.ts, ported faithfully per semantic (parity discipline):
+//!   - the whole scan runs on the UTF-16 code unit surface (`Vec<u16>`) — the TS `match.index` is a UTF-16
+//!     code unit column; byte columns of non-ASCII lines would drift;
+//!   - the mask = crate::python_lexical_mask::mask_python_non_code (same-source semantics as the TS
+//!     maskPythonNonCode, length- and line-preserving, string/comment content not misread);
+//!   - `\bself\.(\w+)\b` expanded by hand: left boundary = the previous code unit is not a word char or start of text; after `\w+` greedily consumes
+//!     the word chars the trailing `\b` always holds (the next code unit is necessarily a non-word char or line end, no backtracking needed);
+//!   - write-shape classification (plain/augmented/annotated/del) ported shape by shape: attribute continuation (`.`)/subscript write (`[`)/
+//!     comparison (`==`)/walrus (`:=`)/compound-statement suite colon (first depth-0 colon + compound keyword
+//!     head) are explicitly excluded; two-char augmented assignments are checked first, three-char (**= //= <<= >>=) checked as a follow-up;
+//!   - the read-only property gate = the readonlyNames set supplied by TS (face context already parsed in TS: the face table's
+//!     readonly name set) — the engine property table does not pass through Rust (single source stays in TS); the rendering side on TS
+//!     re-resolves via resolveEntityBuiltinPropertyHit as an integrity check (a contradiction invalidates the whole face).
 //!
-//! 入参 `{text, readonlyNames:[…]}`;出 `{items:[{code,line,character,length,
-//! propertyName,kind}]}`,kind ∈ assign|augmented|annotated|del。消息不出 Rust。
+//! Input `{text, readonlyNames:[…]}`; output `{items:[{code,line,character,length,
+//! propertyName,kind}]`, kind ∈ assign|augmented|annotated|del. Messages never leave Rust.
 
 use std::collections::HashSet;
 
@@ -27,13 +27,13 @@ use crate::rpc::RpcRegistry;
 
 pub const CODE_READ_ONLY_WRITE: &str = "kbengine.readOnlyWrite";
 
-/// TS COMPOUND_KEYWORDS:引入复合语句套件(一行体 `:`)的语句头关键字。
+/// TS COMPOUND_KEYWORDS: statement-head keywords that introduce a compound statement suite (one-line body `:`).
 const COMPOUND_KEYWORDS: [&str; 13] = [
     "if", "elif", "else", "for", "while", "with", "try", "except", "finally", "def", "class",
     "match", "case",
 ];
 
-/// TS AUGMENTED_OPS 两字符项(`//= **= <<= >>=` 三字符项单独补判)
+/// TS AUGMENTED_OPS two-char items (`//= **= <<= >>=`; three-char items are checked separately as a follow-up)
 const AUG_TWO: [&str; 9] = ["+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "@="];
 const AUG_THREE: [&str; 4] = ["//=", "**=", "<<=", ">>="];
 
@@ -45,7 +45,7 @@ pub fn register(reg: &mut RpcRegistry) {
 #[serde(rename_all = "camelCase", default)]
 struct ReadOnlyWriteParams {
     text: String,
-    /// TS 面表 readonly 名集(face 语境已解析)
+    /// The TS face table's readonly name set (face context already parsed)
     #[serde(default)]
     readonly_names: Vec<String>,
 }
@@ -68,14 +68,14 @@ fn analyze_read_only_write(params: Value) -> Result<Value, String> {
     Ok(json!({ "items": items }))
 }
 
-// ---- 基础词元/空白判定 -------------------------------------------------------
+// ---- Basic word char/whitespace predicates -----------------------------------
 
-/// 行内空白 = 空格/制表(TS 形态检测面只认 `' '/'\t'`,与 \s 不同)
+/// In-line whitespace = space/tab (the TS shape-detection surface only accepts `' '/'\t'`, different from \s)
 fn is_line_space(code: u16) -> bool {
     code == 0x20 || code == 0x09
 }
 
-/// TS 词首字符类 `[A-Za-z_]`(语句头词/del 判定用,不含数字)
+/// TS word-start character class `[A-Za-z_]` (for statement-head words/del detection; no digits)
 fn is_name_start(code: u16) -> bool {
     code == 0x5F || (0x41..=0x5A).contains(&code) || (0x61..=0x7A).contains(&code)
 }
@@ -93,7 +93,7 @@ fn starts_with(text: &[u16], at: usize, word: &str) -> bool {
                     return false;
                 }
             }
-            None => return true, // 词元耗尽 = 前缀成立
+            None => return true, // Word chars exhausted = the prefix holds
         }
     }
     expected.next().is_none()
@@ -103,7 +103,7 @@ fn eq_u16(text: &[u16], word: &str) -> bool {
     text.len() == word.encode_utf16().count() && text.iter().copied().eq(word.encode_utf16())
 }
 
-/// 行切分 = `\r?\n`(剥 `\n` 前至多一个 `\r`)
+/// Line splitting = `\r?\n` (strip at most one `\r` before the `\n`)
 fn split_lines(text: &[u16]) -> Vec<Vec<u16>> {
     let mut lines: Vec<Vec<u16>> = Vec::new();
     let mut current: Vec<u16> = Vec::new();
@@ -128,8 +128,8 @@ fn split_lines(text: &[u16]) -> Vec<Vec<u16>> {
     lines
 }
 
-/// `line[at..at+n] == word`(窗口越界 = 不匹配,与 TS `?? ''` 短窗形态同语义:
-/// 短窗永不命中集合)
+/// `line[at..at+n] == word` (window out of bounds = no match; same semantics as the TS `?? ''` short-window shape:
+/// a short window never hits the set)
 fn window_is(line: &[u16], at: usize, word: &str) -> bool {
     let w: Vec<u16> = word.encode_utf16().collect();
     if at + w.len() > line.len() {
@@ -138,15 +138,15 @@ fn window_is(line: &[u16], at: usize, word: &str) -> bool {
     line[at..at + w.len()].iter().copied().eq(w.iter().copied())
 }
 
-// ---- 写入形态分类(TS classifyWriteKindAfter / isSuiteColon 同构) ------------
+// ---- Write shape classification (isomorphic to TS classifyWriteKindAfter / isSuiteColon) -----
 
-/// `:` 是否为复合语句套件冒号:该冒号是所在简单语句内**首个**括号深度 0 冒号,
-/// 且语句起始词是复合语句头关键字。
+/// Whether the `:` is a compound statement suite colon: it is the **first** depth-0 colon within its simple statement,
+/// and the statement's starting word is a compound statement-head keyword.
 fn is_suite_colon(line: &[u16], colon_index: usize) -> bool {
     let mut depth: i64 = 0;
     let mut i: i64 = colon_index as i64 - 1;
-    // 向左扫到简单语句边界(行首或括号深度 0 的 `;`);途中深度 0 冒号 =
-    // 非首个深度 0 冒号 → 非套件冒号
+    // Scan left to the simple statement boundary (line start or a depth-0 `;`); a depth-0 colon along the way =
+    // not the first depth-0 colon -> not a suite colon
     while i >= 0 {
         let ch = line[i as usize];
         if ch == 0x29 || ch == 0x5D || ch == 0x7D {
@@ -160,7 +160,7 @@ fn is_suite_colon(line: &[u16], colon_index: usize) -> bool {
         }
         i -= 1;
     }
-    // 语句起始(行首或 `;` 后)第一个词是否为复合关键字
+    // Whether the first word at the statement start (line start or after `;`) is a compound keyword
     let mut j = (i + 1) as usize;
     while j < line.len() && is_line_space(line[j]) {
         j += 1;
@@ -173,7 +173,7 @@ fn is_suite_colon(line: &[u16], colon_index: usize) -> bool {
     COMPOUND_KEYWORDS.iter().any(|k| eq_u16(word, k))
 }
 
-/// 匹配的 `self.<name>` 之后同行紧跟运算符分类;None = 非写目标
+/// Classify the operator immediately following the matched `self.<name>` on the same line; None = not a write target
 fn classify_write_kind_after(line: &[u16], after_index: usize) -> Option<&'static str> {
     let mut i = after_index;
     while i < line.len() && is_line_space(line[i]) {
@@ -184,27 +184,27 @@ fn classify_write_kind_after(line: &[u16], after_index: usize) -> Option<&'stati
     }
     let c = line[i];
     if c == 0x2E {
-        return None; // self.<p>.x:续写属性,不是重绑定
+        return None; // self.<p>.x: attribute continuation, not a rebinding
     }
     if c == 0x5B {
-        return None; // self.<p>[i]=x:下标写,不是重绑定
+        return None; // self.<p>[i]=x: subscript write, not a rebinding
     }
     if c == 0x3D {
         if line.get(i + 1) == Some(&0x3D) {
-            return None; // 比较 ==
+            return None; // comparison ==
         }
-        return Some("assign"); // 普通赋值 =
+        return Some("assign"); // plain assignment =
     }
     if c == 0x3A {
         if line.get(i + 1) == Some(&0x3D) {
-            return None; // 海象 :=(属性目标非法,不写)
+            return None; // walrus := (illegal attribute target, not a write)
         }
-        // 复合语句套件冒号(if/for/while 一行体):体里的顶层 `=` 属体语句
+        // Compound statement suite colon (if/for/while one-line body): the top-level `=` in the body belongs to the body statement
         if is_suite_colon(line, i) {
             return None;
         }
-        // 注解赋值 `: <类型> =`:同层(括号深度 0)、同语句(`;` 前)找到 `=`
-        // 才算;`==`/`=>` 排除;行尾/切片/字典键位找不到顶层 `=` → 不写
+        // Annotated assignment `: <type> =`: an `=` must be found at the same level (paren depth 0), in the same statement (before `;`)
+        // to count; `==`/`=>` excluded; no top-level `=` found at line end/slice/dict key position -> not a write
         let mut depth: i64 = 0;
         let mut j = i;
         while j < line.len() {
@@ -214,7 +214,7 @@ fn classify_write_kind_after(line: &[u16], after_index: usize) -> Option<&'stati
             } else if ch == 0x29 || ch == 0x5D || ch == 0x7D {
                 depth -= 1;
             } else if ch == 0x3B && depth == 0 {
-                return None; // 语句边界:注解的 `=` 不会在其后
+                return None; // Statement boundary: an annotation's `=` will not come after it
             } else if ch == 0x3D
                 && depth == 0
                 && line.get(j - 1) != Some(&0x3D)
@@ -230,17 +230,17 @@ fn classify_write_kind_after(line: &[u16], after_index: usize) -> Option<&'stati
     if AUG_TWO.iter().any(|op| window_is(line, i, op)) {
         return Some("augmented");
     }
-    // 三字符增强赋值(**= //= <<= >>=):两字符前缀不在集合,再拼一位判定
+    // Three-char augmented assignments (**= //= <<= >>=): the two-char prefix is not in the set, so one more char is joined to decide
     if AUG_THREE.iter().any(|op| window_is(line, i, op)) {
         return Some("augmented");
     }
     if c == 0x3C || c == 0x3E || c == 0x21 {
         return None; // <= >= !=
     }
-    None // 单目算术 + - * / 等:值上下文,非写目标
+    None // Unary arithmetic + - * / etc.: value context, not a write target
 }
 
-/// 同一行 `self` 之前紧邻(隔空白)是否为 `del` 关键字(整词)
+/// Whether the token immediately before `self` on the same line (separated by whitespace) is the `del` keyword (whole word)
 fn preceded_by_del(line: &[u16], self_index: usize) -> bool {
     let mut i: i64 = self_index as i64 - 1;
     while i >= 0 && is_line_space(line[i as usize]) {
@@ -256,7 +256,7 @@ fn preceded_by_del(line: &[u16], self_index: usize) -> bool {
     eq_u16(&line[(i + 1) as usize..end], "del")
 }
 
-// ---- 逐行扫描(TS findReadOnlyWriteFindings 同构) ----------------------------
+// ---- Line-by-line scan (isomorphic to TS findReadOnlyWriteFindings) --------------------------
 
 fn compute_read_only_write_items(text: &str, readonly_names: &[String]) -> Vec<ReadOnlyWriteItem> {
     let masked = mask_python_non_code(text);
@@ -270,7 +270,7 @@ fn compute_read_only_write_items(text: &str, readonly_names: &[String]) -> Vec<R
     for (line_no, line) in lines.iter().enumerate() {
         let mut pos = 0usize;
         while pos + 5 <= line.len() {
-            // 找下一处 `\bself\.`(左界 = 前码元非词元或文首)
+            // Find the next `\bself\.` (left boundary = the previous code unit is not a word char or start of text)
             let mut found: Option<usize> = None;
             let mut i = pos;
             while i + 5 <= line.len() {
@@ -287,13 +287,13 @@ fn compute_read_only_write_items(text: &str, readonly_names: &[String]) -> Vec<R
                 name_end += 1;
             }
             if name_end == name_start {
-                // `\w+` 不匹配(如 `self.(`):引擎前进一步重试
+                // `\w+` does not match (e.g. `self.(`): the engine advances one step and retries
                 pos = self_index + 1;
                 continue;
             }
-            // 尾随 `\b`:贪心吃满词元后边界恒成立(下一码元必非词元或行末)
+            // Trailing `\b`: after greedily consuming the word chars the boundary always holds (the next code unit is necessarily a non-word char or line end)
             let after_index = name_end;
-            // 续写/下标写都不是重绑定(del 路径也不放行)
+            // Continuation/subscript writes are not rebindings (the del path does not let them through either)
             let mut after_first = after_index;
             while after_first < line.len() && is_line_space(line[after_first]) {
                 after_first += 1;
@@ -330,7 +330,7 @@ fn compute_read_only_write_items(text: &str, readonly_names: &[String]) -> Vec<R
     items
 }
 
-// ---- 单测(形态面,行为面由 tests/readOnlyWriteRustParity.test.ts 对拍) ------
+// ---- Unit tests (shape surface; behavior surface is parity-checked by tests/readOnlyWriteRustParity.test.ts) -----
 
 #[cfg(test)]
 mod tests {
@@ -374,9 +374,9 @@ mod tests {
     #[test]
     fn annotated_assign_reports() {
         assert_eq!(items("self.id: int = 0\n")[0].kind, "annotated");
-        // def 头冒号后的同行注解赋值:非套件冒号,正确报
+        // Same-line annotated assignment after a def head colon: not a suite colon, correctly reported
         assert_eq!(items("def m(self): self.id: int = 0\n").len(), 1);
-        // 一行体套件冒号:体里的 `=` 属体语句,不报
+        // One-line body suite colon: the `=` in the body belongs to the body statement, not reported
         assert_eq!(items("if self.isDestroyed: self.counter = 0\n").len(), 0);
     }
 
@@ -384,7 +384,7 @@ mod tests {
     fn del_reports_and_edge_forms_do_not() {
         assert_eq!(items("del self.id\n")[0].kind, "del");
         assert_eq!(items("del  self.id\n")[0].kind, "del");
-        // 括号/逗号前缀形态罕见面:不报(已知边界)
+        // Rare paren/comma prefix shape: not reported (known boundary)
         assert_eq!(items("del (self.id)\n").len(), 0);
     }
 
@@ -406,7 +406,7 @@ mod tests {
 
     #[test]
     fn writable_names_do_not_report() {
-        // 只读名集是 face 表 readonly 集:可写属性(position)不在集 → 不报
+        // The read-only name set is the face table's readonly set: the writable property (position) is not in it -> not reported
         let writable = compute_read_only_write_items(
             "self.position = (0,0,0)\nself.id = 1\n",
             &["id".to_string()],
@@ -424,8 +424,8 @@ mod tests {
 
     #[test]
     fn non_ascii_columns_are_utf16() {
-        // 掩码保位:中文字符串之前的列数按 UTF-16 码元计(Rust str::len() 是
-        // 字节面 15,TS .len 是码元面 11 —— 对拍基准是码元)
+        // Mask preserves positions: the column count before the CJK string is counted in UTF-16 code units (Rust str::len() is
+        // 15 in bytes, TS .len is 11 in code units — the parity baseline is code units)
         let text = "s = \"庆祝\" ; self.id = 1\n";
         let items = items(text);
         assert_eq!(items.len(), 1);
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn rpc_entry_round_trip_and_bad_shape_is_error() {
-        // RPC 入口直调:良形往返出 items;非对象形参如实 Err。
+        // RPC entry direct call: a well-formed roundtrip yields items; a non-object argument errs faithfully.
         let ok = analyze_read_only_write(json!({
             "text": "self.id = 1\n",
             "readonlyNames": ["id"]
@@ -477,15 +477,15 @@ mod tests {
 
     #[test]
     fn starts_with_text_exhaustion_faces() {
-        // 词先尽(命中)与文本先尽(短窗不匹配):compute 循环有 i+5 守卫
-        // 永不短窗,直调钉尾界真值。
+        // Word exhausted first (a hit) and text exhausted first (short window, no match): the compute loop has the i+5 guard
+        // so it never hits the short window; the direct call pins the trailing-boundary truth.
         assert!(starts_with(&units("self."), 0, "self."));
         assert!(!starts_with(&units("sel"), 0, "self."));
     }
 
     #[test]
     fn crlf_bare_lf_and_trailing_cr_split() {
-        // 行切分三分面:行中 crlf 对剥/行首裸 lf 空行/文尾孤 \r 剥。
+        // Line splitting, three facets: an in-line crlf pair stripped / a bare lf at line start as an empty line / a lone \r at text end stripped.
         let a = items("self.id = 1\r\nself.id = 2\n");
         assert_eq!(a.len(), 2);
         assert_eq!((a[0].line, a[1].line), (0, 1));
@@ -499,9 +499,9 @@ mod tests {
 
     #[test]
     fn suite_colon_bracket_depth_and_semicolon_start() {
-        // 括号深度对:左扫过 [] 配对不误判语句边界(括号须在左扫路径上——
-        // 紧邻名后的 `)` 会被 classify 前置臂收走);`;` 深度 0 处断语句
-        // 起始;行首缩进空白跳过——三种套件冒号左扫面,体里顶层 = 都不报。
+        // Paren depth pairing: the leftward scan passes [] pairs without misjudging a statement boundary (the parens must be on the leftward-scan path —
+        // a `)` immediately after the name is taken by the classify pre-check arm); `;` at depth 0 breaks the statement
+        // start; leading indentation whitespace is skipped — across all three suite-colon leftward-scan facets, top-level = inside the body is never reported.
         assert_eq!(
             items("if x[1] and self.isDestroyed: self.counter = 0\n").len(),
             0
@@ -515,15 +515,15 @@ mod tests {
 
     #[test]
     fn classify_dot_and_subscript_direct_calls() {
-        // classify 的 `.`/`[` 臂:compute 前置预检(301)同位拦截,classify
-        // 永不收到 —— 直调钉「非重绑定」真值。
+        // classify's `.`/`[` arms: the compute pre-check (301) intercepts at the same position, so classify
+        // never receives them — the direct call pins the "not a rebinding" truth.
         assert_eq!(classify_write_kind_after(&units("self.id.x = 1"), 7), None);
         assert_eq!(classify_write_kind_after(&units("self.id[0] = 1"), 7), None);
     }
 
     #[test]
     fn annotated_scan_depth_boundary_and_missing_eq() {
-        // 注解前扫:括号深度内不认 =;`;` 深度 0 断语句;行尾无 = 不写。
+        // Annotation forward scan: = inside paren depth is not recognized; `;` at depth 0 breaks the statement; no = at line end means no write.
         let a = items("self.id: list[int] = []\n");
         assert_eq!(a.len(), 1);
         assert_eq!(a[0].kind, "annotated");
@@ -533,7 +533,7 @@ mod tests {
 
     #[test]
     fn self_dot_without_name_advances() {
-        // `self.` 后无名字(如 `self.(`):\w+ 不匹配,引擎前进一步重试。
+        // No name after `self.` (e.g. `self.(`): \w+ does not match, the engine advances one step and retries.
         assert_eq!(items("self.(x) = 1\n").len(), 0);
     }
 }

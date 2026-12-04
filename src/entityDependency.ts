@@ -1,6 +1,6 @@
 /**
- * KBEngine 实体依赖关系分析器
- * 分析实体之间的继承和引用关系，生成依赖图
+ * KBEngine entity dependency analyzer
+ * Analyzes inheritance and reference relations between entities and builds a dependency graph
  */
 
 import { findFilesAcrossRoots } from './scanRoots';
@@ -14,7 +14,7 @@ import {
 } from './definitionWorkspace';
 
 /**
- * 实体类型
+ * Entity type
  */
 export enum EntityType {
   Base = 'Base',
@@ -23,60 +23,60 @@ export enum EntityType {
 }
 
 /**
- * 依赖关系类型
+ * Dependency relation type
  */
 export enum DependencyType {
-  /** 继承关系 */
+  /** Inheritance relation */
   Inheritance = 'inheritance',
-  /** ARRAY 包含实体 */
+  /** ARRAY contains entity */
   Array = 'array',
-  /** FIXED_DICT 包含实体 */
+  /** FIXED_DICT contains entity */
   FixedDict = 'fixed_dict'
 }
 
 /**
- * 实体节点信息
+ * Entity node info
  */
 export interface EntityNode {
-  /** 实体名称 */
+  /** Entity name */
   name: string;
-  /** .def 文件路径 */
+  /** .def file path */
   defFile: string;
-  /** 实体类型（Base/Cell/Client） */
+  /** Entity type (Base/Cell/Client) */
   types: EntityType[];
-  /** 父实体 */
+  /** Parent entity */
   parent?: string;
-  /** 引用的其他实体 */
+  /** Other referenced entities */
   references: { entityName: string, type: DependencyType, propertyName: string }[];
-  /** 被引用次数 */
+  /** Reference count */
   referencedBy: number;
-  /** 位置信息（用于可视化布局） */
+  /** Position info (for visual layout) */
   position?: { x: number; y: number };
 }
 
 /**
- * 依赖边信息
+ * Dependency edge info
  */
 export interface DependencyEdge {
-  /** 源实体 */
+  /** Source entity */
   from: string;
-  /** 目标实体 */
+  /** Target entity */
   to: string;
-  /** 关系类型 */
+  /** Relation type */
   type: DependencyType;
-  /** 属性名称 */
+  /** Property name */
   label: string;
 }
 
 /**
- * 依赖图数据
+ * Dependency graph data
  */
 export interface DependencyGraph {
-  /** 所有节点 */
+  /** All nodes */
   nodes: EntityNode[];
-  /** 所有边 */
+  /** All edges */
   edges: DependencyEdge[];
-  /** 统计信息 */
+  /** Statistics */
   stats: {
     totalEntities: number;
     baseEntities: number;
@@ -88,7 +88,7 @@ export interface DependencyGraph {
 }
 
 /**
- * 实体依赖关系分析器
+ * Entity dependency analyzer
  */
 export class EntityDependencyAnalyzer {
   private entities: Map<string, EntityNode> = new Map();
@@ -97,7 +97,7 @@ export class EntityDependencyAnalyzer {
   constructor(private context: vscode.ExtensionContext) {}
 
   /**
-   * 分析所有实体依赖关系
+   * Analyze all entity dependency relations
    */
   async analyze(): Promise<DependencyGraph> {
     this.entities.clear();
@@ -110,20 +110,20 @@ export class EntityDependencyAnalyzer {
 
     await this.loadFromEntitiesXml();
 
-    // 查找所有 .def 文件
+    // Find all .def files
     const defFiles = await findFilesAcrossRoots('**/*.def', null);
 
-    // 第一遍：读取所有实体信息
+    // First pass: read all entity info
     for (const defFile of defFiles) {
       await this.parseEntityFile(defFile.fsPath);
     }
 
-    // 第二遍：解析依赖关系
+    // Second pass: parse dependency relations
     for (const [, node] of this.entities) {
       await this.parseDependencies(node);
     }
 
-    // 计算统计信息
+    // Compute statistics
     const stats = this.calculateStats();
 
     return {
@@ -134,7 +134,7 @@ export class EntityDependencyAnalyzer {
   }
 
   /**
-   * 解析实体文件
+   * Parse the entity file
    */
   private async parseEntityFile(defPath: string): Promise<void> {
     try {
@@ -153,7 +153,7 @@ export class EntityDependencyAnalyzer {
       node.references = [];
       node.types = existingNode ? [...existingNode.types] : [];
 
-      // 当 entities.xml 尚未提供类型标记时，只从明确的方法区块补充组件域。
+      // When entities.xml does not yet provide type markers, supplement the component domain only from explicit method blocks.
       const hasBase = /<BaseMethods>/i.test(text);
       const hasCell = /<CellMethods>/i.test(text);
       const hasClient = /<ClientMethods>/i.test(text);
@@ -162,11 +162,11 @@ export class EntityDependencyAnalyzer {
       if (hasCell && !node.types.includes(EntityType.Cell)) node.types.push(EntityType.Cell);
       if (hasClient && !node.types.includes(EntityType.Client)) node.types.push(EntityType.Client);
 
-      // 查找父实体(引擎 loadParentClass,entitydef.cpp:890:enterNode 按
-      // 'Parent' 精确匹配取首个非注释子节点,getKey 取文本 trim 或元素
-      // 标签名——文本形态 <Parent>X</Parent> 与元素形态 <Parent><X/></Parent>
-      // 都装载,小写 <parent> 不装载。原正则只认元素形态,纯文本形态 def
-      // 的继承边在依赖图丢失,块8 偏差收口)。
+      // Find the parent entity (engine loadParentClass, entitydef.cpp:890: enterNode compares
+      // 'Parent' exactly and takes the first non-comment child node; getKey takes the trimmed text or the element
+      // tag name -- the text form <Parent>X</Parent> and the element form <Parent><X/></Parent>
+      // both load; lowercase <parent> does not load. The old regex accepted only the element form, so plain-text-form def
+      // inheritance edges were lost in the dependency graph (batch 8 deviation closed).
       const parentName = resolveParentReferenceName(text);
       if (parentName) {
         node.parent = parentName;
@@ -179,7 +179,7 @@ export class EntityDependencyAnalyzer {
   }
 
   /**
-   * 解析实体的依赖关系
+   * Parse the entity's dependency relations
    */
   private async parseDependencies(node: EntityNode): Promise<void> {
     try {
@@ -195,13 +195,13 @@ export class EntityDependencyAnalyzer {
             const references = this.extractReferencesFromProperty(property.name, property.body);
             for (const reference of references) {
               node.references.push(reference);
-              // 不可达(批66 定性):references 的每一条目都经 isEntityReference
-              // (`/^[A-Z]…$/.test(name) && this.entities.has(name)`)同步过滤,
-              // 且 analyze() 双遍扫描——第一遍(loadFromEntitiesXml + 逐文件
-              // parseEntityFile)先建全实体表,第二遍 parseDependencies 才取
-              // 引用,期间无任何删除路径 ⇒ has() 恒真,假臂(跳过建边)无触发
-              // 路径。分支条目(含已覆盖真臂)随区间移出分母,真臂行为由既有
-              // 建边/被引计数用例锁定;块体保持在分母内。
+              // Unreachable (classified in batch 66): every entry of references passes isEntityReference
+              // (`/^[A-Z]...$/.test(name) && this.entities.has(name)`) synchronous filtering,
+              // and analyze() scans in two passes -- the first pass (loadFromEntitiesXml + per-file
+              // parseEntityFile) builds the full entity table first; only the second pass parseDependencies takes
+              // references, with no deletion path in between => has() is always true; the false arm (skip edge creation) has no triggering
+              // path. Branch entries (including the covered true arm) leave the denominator with the range; the true arm's behavior is locked by the existing
+              // edge-creation/reference-count cases; the block body stays within the denominator.
               /* istanbul ignore start */
               if (this.entities.has(reference.entityName)) {
               /* istanbul ignore stop */
@@ -213,8 +213,8 @@ export class EntityDependencyAnalyzer {
                 });
 
                 const targetNode = this.entities.get(reference.entityName);
-                // 不可达(批66 定性):上方 has(name) 刚判真后立刻 get(name),
-                // 期间无任何表变更 ⇒ targetNode 恒非空,判空假臂无触发路径。
+                // Unreachable (classified in batch 66): the preceding has(name) judged true and get(name) follows at once,
+                // with no table change in between => targetNode is always non-null; the null-check false arm has no triggering path.
                 /* istanbul ignore start */
                 if (targetNode) {
                 /* istanbul ignore stop */
@@ -226,7 +226,7 @@ export class EntityDependencyAnalyzer {
         }
       }
 
-      // 如果有父实体，添加继承关系
+      // If there is a parent entity, add the inheritance relation
       if (node.parent && this.entities.has(node.parent)) {
         this.edges.push({
           from: node.name,
@@ -235,11 +235,11 @@ export class EntityDependencyAnalyzer {
           label: '继承'
         });
 
-        // 增加被引用计数
+        // Increment the reference count
         const parentNode = this.entities.get(node.parent);
-        // 不可达(批66 定性):外层守卫 `node.parent && this.entities.has(node.parent)`
-        // 刚判真后立刻 get(node.parent),期间无任何表变更 ⇒ parentNode 恒非空,
-        // 判空假臂无触发路径(has→get 不变式,同 targetNode 臂定案)。
+        // Unreachable (classified in batch 66): the outer guard `node.parent && this.entities.has(node.parent)`
+        // judged true and get(node.parent) follows at once, with no table change in between => parentNode is always non-null;
+        // the null-check false arm has no triggering path (has->get invariant, ruled the same as the targetNode arm).
         /* istanbul ignore start */
         if (parentNode) {
         /* istanbul ignore stop */
@@ -253,7 +253,7 @@ export class EntityDependencyAnalyzer {
   }
 
   /**
-   * 从 entities.xml 读取实体列表和类型
+   * Read the entity list and types from entities.xml
    */
   async loadFromEntitiesXml(): Promise<void> {
     const workspaceRoot = getWorkspaceRootForDocument();
@@ -293,14 +293,14 @@ export class EntityDependencyAnalyzer {
   }
 
   /**
-   * 查找实体定义文件
+   * Find the entity definition file
    */
   private findEntityDefFile(entityName: string): string | null {
     return findEntityDefinitionFile(entityName);
   }
 
   /**
-   * 计算统计信息
+   * Compute statistics
    */
   private calculateStats(): DependencyGraph['stats'] {
     const nodes = Array.from(this.entities.values());
@@ -315,10 +315,10 @@ export class EntityDependencyAnalyzer {
       if (node.types.includes(EntityType.Client)) clientEntities++;
     }
 
-    // 计算最大深度
+    // Compute the maximum depth
     const maxDepth = this.calculateMaxDepth();
 
-    // 找出被引用最多的实体
+    // Find the most referenced entity
     let mostReferenced = '';
     let maxRefCount = 0;
     for (const [name, node] of this.entities) {
@@ -339,17 +339,17 @@ export class EntityDependencyAnalyzer {
   }
 
   /**
-   * 计算继承树的最大深度(KR-AUD-63):对每个实体沿 parent 链向上数链长,
-   * 取最大值;parent 环用访问集截断。原实现的种子循环只对 `!node.parent`
-   * 的实体起步、递归臂又只看 parent——种子恒无父,递归臂永不进入,任何
-   * 继承链深都只统计到 1(istanbul ignore 自证不可达)。
+   * Compute the maximum depth of the inheritance tree (KR-AUD-63): for each entity count the chain length up the parent chain
+   * and take the max; parent cycles are cut with a visited set. The old seed loop only started from entities with `!node.parent`
+   * and its recursive arm only looked at parent -- the seed never has a parent, so the recursive arm never entered, and any
+   * inheritance chain depth was counted as only 1 (istanbul ignore self-proved unreachable).
    */
   private calculateMaxDepth(): number {
     return calculateInheritanceMaxDepth(this.entities);
   }
 
   /**
-   * 获取空图
+   * Get the empty graph
    */
   private getEmptyGraph(): DependencyGraph {
     return {
@@ -367,14 +367,14 @@ export class EntityDependencyAnalyzer {
   }
 
   /**
-   * 获取特定实体的节点信息
+   * Get the node info of a specific entity
    */
   getEntityNode(entityName: string): EntityNode | undefined {
     return this.entities.get(entityName);
   }
 
   /**
-   * 获取实体的所有子类
+   * Get all subclasses of an entity
    */
   getChildren(entityName: string): EntityNode[] {
     const children: EntityNode[] = [];
@@ -389,7 +389,7 @@ export class EntityDependencyAnalyzer {
   }
 
   /**
-   * 获取实体的所有祖先
+   * Get all ancestors of an entity
    */
   getAncestors(entityName: string): EntityNode[] {
     const ancestors: EntityNode[] = [];
@@ -500,18 +500,18 @@ export class EntityDependencyAnalyzer {
 }
 
 /**
- * 从 def 原文提取 `<Parent>` 引用名,对齐引擎 loadParentClass
- * (entitydef.cpp:890):enterNode 按 'Parent' 精确比较取首个非注释子节点,
- * getKey(xml.cpp:113)取文本 trim 或元素标签名——`<Parent>X</Parent>` 与
- * `<Parent><X/></Parent>` 都得 'X',小写 `<parent>` 与纯空白块体不装载。
- * 与模块内其余提取助手同口径:面向原文的宽容提取,不依赖严格 XML 解析
- * (扫描覆盖整个工作区的 def 文件,而 defParser 的严格分词会拒绝引擎允许的
- * `<Type>ARRAY<X></Type>` 混合内容,整份 def 连父类一并丢)。
+ * Extract the `<Parent>` reference name from raw def text, aligned with the engine's loadParentClass
+ * (entitydef.cpp:890): enterNode compares 'Parent' exactly and takes the first non-comment child node;
+ * getKey (xml.cpp:113) takes the trimmed text or the element tag name -- both `<Parent>X</Parent>` and
+ * `<Parent><X/></Parent>` yield 'X'; lowercase `<parent>` and pure-whitespace bodies do not load.
+ * Same semantics as the other extraction helpers in the module: lenient extraction over raw text, not relying on strict XML parsing
+ * (the scan covers def files across the whole workspace, and defParser's strict tokenization would reject engine-allowed
+ * `<Type>ARRAY<X></Type>` mixed content, dropping the whole def together with its parent class).
  */
 /**
- * 继承链最大深度(KR-AUD-63):每个实体沿 parent 链向上数链长取最大;
- * 环用访问集截断(环成员链长以环入口计 1)。统计口径自此为真实链深
- * (此前种子/递归互相矛盾,任何链恒统计为 1)。
+ * Maximum inheritance chain depth (KR-AUD-63): for each entity count the chain length up the parent chain and take the max;
+ * cycles are cut with a visited set (a cycle member's chain length counts as 1 at the cycle entry). The statistic now reflects real chain depth
+ * (previously the seed and recursion contradicted each other, and any chain was always counted as 1).
  */
 export function calculateInheritanceMaxDepth(entities: ReadonlyMap<string, Pick<EntityNode, 'parent'>>): number {
   let maxDepth = 0;
@@ -520,7 +520,7 @@ export function calculateInheritanceMaxDepth(entities: ReadonlyMap<string, Pick<
       return 0;
     }
     const node = entities.get(entityName);
-    // parent 未装载进图(与边构建同口径:只数图内实体)→ 链到此为止
+    // parent not loaded into the graph (same semantics as edge building: only in-graph entities are counted) -> chain stops here
     if (!node?.parent || !entities.has(node.parent)) {
       return 1;
     }
@@ -539,7 +539,7 @@ export function resolveParentReferenceName(text: string): string | undefined {
     return undefined;
   }
 
-  // 首个非空白、非注释子节点:文本取 trim,元素取标签名
+  // first non-whitespace, non-comment child node: text takes trim, element takes the tag name
   const body = wrapper[1];
   let index = 0;
   while (index < body.length) {

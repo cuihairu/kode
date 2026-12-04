@@ -1,48 +1,48 @@
-//! 创建 API 初始化参数字典检查(KSEM-CREATE-05)。
+//! Create API init params dict check (KSEM-CREATE-05).
 //!
-//! params 字典逐键分诊,键路径按引擎 createNamespace 三路真值(entity_macro.h
-//! :391-508,逐行核过):
+//! params dict triaged per key; key paths follow engine createNamespace's three-way truth (entity_macro.h
+//! :391-508, verified line by line):
 //!
-//! - **特殊键 "cellData"**(:417-432):值必须 dict,合并进实体 cellData;
-//!   非 dict 字面量 → 确定错误面(ERROR「cellData is not a dict」);
-//! - **def 声明属性**(:442-468 HasAttr 臂):普通属性路径,直接 setattr;
-//!   cell 段属性经 cellData dict 通道(:470-485);
-//! - **def 未声明键**(:486-502):PyObject_SetAttr 动态造实例属性,引擎
-//!   **不拦**——`UndeclaredDynamicAttr` 为提示级,不是错误(多键规则按
-//!   源码定:不报错);
-//! - **缺键规则按源码定**:属性先经 `initProperty` 落默认值
-//!   (entity_macro.h:1614-1623 newDefaultVal),params 缺键即用默认,
-//!   引擎无必填概念——**不报缺键**;
-//! - **类型对拍是静态纪律非引擎错误预测**:创建面 createNamespace 原样
-//!   setattr,不查 def 类型(类型纪律在同步流);字面量值与字段型家族
-//!   相容 → Ok,不相容 → `Suspicious`(提示级);动态值/未知型 → Unknown
-//!   不判;
-//! - 动态键不对拍不猜;目录未就绪 → `IndexMissing`,**绝不判「def 未声明」**
-//!   (验收红线,与 CREATE-02/RPC-09 同纪律)。
+//! - **special key "cellData"** (:417-432): value must be dict, merged into entity cellData;
+//!   non-dict literal -> definite error face (ERROR "cellData is not a dict");
+//! - **def-declared property** (:442-468 HasAttr arm): normal property path, direct setattr;
+//!   cell-segment properties go through cellData dict channel (:470-485);
+//! - **def-undeclared key** (:486-502): PyObject_SetAttr dynamically creates instance attribute; engine
+//!   **does not block** -- `UndeclaredDynamicAttr` is hint-level, not an error (multi-key rule per
+//!   source: no error);
+//! - **missing-key rule per source**: properties first get default values via `initProperty`
+//!   (entity_macro.h:1614-1623 newDefaultVal); missing key in params uses the default,
+//!   engine has no required concept -- **does not report missing key**;
+//! - **type comparison is static discipline, not engine error prediction**: on create face createNamespace does plain
+//!   setattr without checking def type (type discipline lives in sync flow); literal values and field-type families
+//!   compatible -> Ok, incompatible -> `Suspicious` (hint-level); dynamic value/unknown type -> Unknown
+//!   not judged;
+//! - dynamic keys not compared, not guessed; directory not ready -> `IndexMissing`, **never judge "def undeclared"**
+//!   (acceptance red line, same discipline as CREATE-02/RPC-09).
 //!
-//! 查无目录给不出键路径分诊;嵌套 cellData 内部键面归消费批次(本批形态级)。
+//! No directory means no key-path triage; nested cellData inner key face belongs to consumer batch (this batch is shape-level).
 
 use super::types::SemType;
 
-/// params 字典条目形态(消费方从调用点 AST 折叠)。
+/// params dict entry shape (consumer folds from call-site AST).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParamEntry {
-    /// 字面量键 + 值形态。
+    /// Literal key + value shape.
     Named { key: String, value: ValueArg },
-    /// 动态键(变量/**展开)——不对拍不猜。
+    /// Dynamic key (variable/** expansion) -- not compared, not guessed.
     DynamicKey,
 }
 
-/// params 值形态。
+/// params value shape.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValueArg {
-    /// 可折叠字面量(消费方折叠后传入)。
+    /// Foldable literal (passed in after consumer folding).
     Literal(ParamLiteral),
-    /// 动态表达式——不对拍。
+    /// Dynamic expression -- not compared.
     Dynamic,
 }
 
-/// 字面量值形态。
+/// Literal value shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ParamLiteral {
     Str,
@@ -56,77 +56,77 @@ pub enum ParamLiteral {
     Tuple,
 }
 
-/// 字段通道(entity_macro.h 两路:HasAttr setattr / cellData dict)。
+/// Field channel (entity_macro.h two paths: HasAttr setattr / cellData dict).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldChannel {
-    /// 普通属性路径(:442-468)。
+    /// Normal property path (:442-468).
     Property,
-    /// cell 段属性,经 cellData dict 通道(:470-485)。
+    /// cell-segment property, via cellData dict channel (:470-485).
     CellData,
 }
 
-/// def 字段信息(消费方从快照给)。
+/// def field info (consumer supplies from snapshot).
 #[derive(Debug, Clone, PartialEq)]
 pub struct FieldInfo {
     pub ty: SemType,
     pub channel: FieldChannel,
 }
 
-/// params 字段目录(消费方从实体快照实现;库面不持索引)。
+/// params field directory (consumer implements from entity snapshot; library face holds no index).
 pub trait ParamFields {
-    /// 键 → def 声明字段;None = def 未声明(目录就绪才有资格下此结论)。
+    /// key -> def-declared field; None = def undeclared (only eligible to conclude this when directory is ready).
     fn field_of(&self, key: &str) -> Option<FieldInfo>;
 }
 
-/// 值类型对拍结论(静态纪律,提示级;非引擎错误预测——创建面不校验)。
+/// value type comparison conclusion (static discipline, hint-level; not engine error prediction -- create face does not validate).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ValueCheck {
-    /// 字面量值与字段型家族相容(元素/嵌套键面不展开)。
+    /// literal value compatible with field-type family (element/nested key face not expanded).
     Ok,
-    /// 家族不相容——提示级。
+    /// Family incompatible -- hint-level.
     Suspicious { reason: String },
-    /// 动态值/字段型未知——不判。
+    /// Dynamic value/field type unknown -- not judged.
     Unknown,
 }
 
-/// 单键检查结论。
+/// Single-key check conclusion.
 #[derive(Debug, Clone, PartialEq)]
 pub enum KeyCheck {
-    /// def 普通属性路径(:442-468)。
+    /// def normal property path (:442-468).
     PropertyPath { value: ValueCheck },
-    /// cell 段属性经 cellData 通道(:470-485)。
+    /// cell-segment property via cellData channel (:470-485).
     CellDataPath { value: ValueCheck },
-    /// 特殊键 "cellData"(:417-432):值必须 dict;`Some(false)` = 非 dict
-    /// 字面量,确定错误面;`None` = 动态值不判。
+    /// Special key "cellData" (:417-432): value must be dict; `Some(false)` = non-dict
+    /// literal, definite error face; `None` = dynamic value not judged.
     CellDataDict { is_dict_literal: Option<bool> },
-    /// def 未声明:动态属性,引擎不拦(提示级,不是错误)。
+    /// def undeclared: dynamic attribute, engine does not block (hint-level, not error).
     UndeclaredDynamicAttr,
-    /// 目录未就绪——键路径分诊不可下,绝不判「def 未声明」。
+    /// Directory not ready -- key-path triage cannot conclude; never judge "def undeclared".
     IndexMissing,
 }
 
-/// 单键发现。
+/// Single-key finding.
 #[derive(Debug, Clone, PartialEq)]
 pub enum KeyFinding {
     Named {
         key: String,
         check: KeyCheck,
     },
-    /// 动态键不对拍不猜。
+    /// Dynamic key not compared, not guessed.
     Dynamic,
 }
 
-/// 缺键规则(源码钉死):不报。def 属性先经 initProperty 落默认值
-/// (entity_macro.h:1614-1623),params 缺键即用默认,引擎无必填概念。
+/// Missing-key rule (pinned by source): no report. def properties first get default values via initProperty
+/// (entity_macro.h:1614-1623); missing key in params uses default; engine has no required concept.
 pub const MISSING_KEYS_RULE: &str = "缺键不报:def 属性先经 initProperty 落默认值(newDefaultVal),params 缺键即用默认值,引擎无必填概念";
 
-/// 多键规则(源码钉死):不报错。createNamespace 对 def 未声明键走
-/// PyObject_SetAttr 动态造实例属性(entity_macro.h:486-502),引擎不拦;
-/// UndeclaredDynamicAttr 为提示级。
+/// Multi-key rule (pinned by source): no error. For def-undeclared keys createNamespace uses
+/// PyObject_SetAttr to dynamically create instance attributes (entity_macro.h:486-502); engine does not block;
+/// UndeclaredDynamicAttr is hint-level.
 pub const EXTRA_KEYS_RULE: &str =
     "多键不报错:def 未声明键走 PyObject_SetAttr 动态造属性,引擎不拦;UndeclaredDynamicAttr 为提示级";
 
-/// 字面量值家族。
+/// Literal value family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ValueFamily {
     Numeric,
@@ -150,8 +150,8 @@ fn literal_family(lit: ParamLiteral) -> ValueFamily {
     }
 }
 
-/// 引擎 datatype 名 → 字段家族(Builtin 名表:INT*/UINT*/FLOAT/DOUBLE/
-/// DBID=数值;STRING/UNICODE=文本;VECTOR*=元组形态;其余 None=不对拍)。
+/// Engine datatype name -> field family (Builtin name table: INT*/UINT*/FLOAT/DOUBLE/
+/// DBID=numeric; STRING/UNICODE=text; VECTOR*=tuple shape; others None=not compared).
 fn builtin_family(name: &str) -> Option<ValueFamily> {
     const NUMERIC: &[&str] = &[
         "INT8", "INT16", "INT32", "INT64", "UINT8", "UINT16", "UINT32", "UINT64", "FLOAT",
@@ -168,8 +168,8 @@ fn builtin_family(name: &str) -> Option<ValueFamily> {
     }
 }
 
-/// 字段 SemType → 家族(递归 Alias/Range/Nullable;Union/嵌套结构交给
-/// 对拍器特判;Entity/Component/Unknown → None 不对拍)。
+/// Field SemType -> family (recursive Alias/Range/Nullable; Union/nested structures left to
+/// comparator special-casing; Entity/Component/Unknown -> None, not compared).
 fn field_family(ty: &SemType) -> Option<ValueFamily> {
     match ty {
         SemType::Builtin(name) => builtin_family(name),
@@ -181,7 +181,7 @@ fn field_family(ty: &SemType) -> Option<ValueFamily> {
     }
 }
 
-/// 单值对拍(元素/嵌套键面不展开——形态级)。
+/// Single-value parity check (elements/nested key surfaces not expanded — shape-level).
 fn check_value(value: &ValueArg, field: &FieldInfo) -> ValueCheck {
     let ValueArg::Literal(lit) = value else {
         return ValueCheck::Unknown;
@@ -190,7 +190,7 @@ fn check_value(value: &ValueArg, field: &FieldInfo) -> ValueCheck {
 }
 
 fn check_literal(lit: ParamLiteral, ty: &SemType) -> ValueCheck {
-    // Union 任一成员相容即 Ok;全不相容才 Suspicious。
+    // Ok if any Union member is compatible; Suspicious only when all are incompatible.
     if let SemType::Union(items) = ty {
         for member in items {
             if check_literal(lit, member) == ValueCheck::Ok {
@@ -201,7 +201,7 @@ fn check_literal(lit: ParamLiteral, ty: &SemType) -> ValueCheck {
             reason: "字面量与联合所有成员均不相容".to_string(),
         };
     }
-    // Nullable 接受 None(RPC-01 真值:可空通道)。
+    // Nullable accepts None (RPC-01 ground truth: nullable channel).
     if let SemType::Nullable(inner) = ty {
         if lit == ParamLiteral::None {
             return ValueCheck::Ok;
@@ -209,7 +209,7 @@ fn check_literal(lit: ParamLiteral, ty: &SemType) -> ValueCheck {
         return check_literal(lit, inner);
     }
     let Some(field_f) = field_family(ty) else {
-        // ENTITYCALL 接受 None(RPC-01:ENTITYCALL 取值接受 EntityCall/None/Entity)。
+        // ENTITYCALL accepts None (RPC-01: ENTITYCALL values accept EntityCall/None/Entity).
         if lit == ParamLiteral::None && matches!(ty, SemType::Builtin(n) if n == "ENTITYCALL") {
             return ValueCheck::Ok;
         }
@@ -217,11 +217,11 @@ fn check_literal(lit: ParamLiteral, ty: &SemType) -> ValueCheck {
     };
     let value_f = literal_family(lit);
     let ok = match (value_f, field_f) {
-        (ValueFamily::Numeric, ValueFamily::Numeric) => true, // bool 是 int 子类,数值互认
+        (ValueFamily::Numeric, ValueFamily::Numeric) => true, // bool is an int subclass; numeric values are mutually recognized
         (ValueFamily::Text, ValueFamily::Text) => true,
-        (ValueFamily::Seq, ValueFamily::Seq) => true, // 形态级,元素不展开
-        (ValueFamily::TupleLike, ValueFamily::TupleLike) => true, // VECTOR 以 tuple 传
-        (ValueFamily::Mapping, ValueFamily::Mapping) => true, // FIXED_DICT 键面嵌套不展开
+        (ValueFamily::Seq, ValueFamily::Seq) => true, // shape-level, elements not expanded
+        (ValueFamily::TupleLike, ValueFamily::TupleLike) => true, // VECTOR passed as tuple
+        (ValueFamily::Mapping, ValueFamily::Mapping) => true, // FIXED_DICT nested key surface not expanded
         _ => false,
     };
     if ok {
@@ -235,14 +235,14 @@ fn check_literal(lit: ParamLiteral, ty: &SemType) -> ValueCheck {
     }
 }
 
-/// params 字典逐键检查;`fields = None` 表示目录未就绪(键路径分诊不可下)。
+/// Check the params dict key by key; `fields = None` means the catalog is not ready (key-path triage cannot go down).
 pub fn check_params(entries: &[ParamEntry], fields: Option<&dyn ParamFields>) -> Vec<KeyFinding> {
     entries
         .iter()
         .map(|entry| match entry {
             ParamEntry::DynamicKey => KeyFinding::Dynamic,
             ParamEntry::Named { key, value } => {
-                // 特殊键 "cellData":结构化通道,不依赖目录(:417-432)。
+                // Special key "cellData": structured channel, does not depend on the catalog (:417-432).
                 if key == "cellData" {
                     let is_dict_literal = match value {
                         ValueArg::Literal(ParamLiteral::Dict) => Some(true),
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn declared_property_incompatible_literal_is_suspicious_not_engine_error() {
-        // 静态纪律提示级:创建面引擎原样 setattr,不查类型。
+        // Static discipline, hint level: on the create face the engine setattr as-is, no type check.
         let findings = check_params(&[named("level", ParamLiteral::Str)], Some(&catalog()));
         match &findings[0] {
             KeyFinding::Named {
@@ -454,7 +454,7 @@ mod tests {
 
     #[test]
     fn cell_data_special_key_non_dict_is_definite_error_face() {
-        // 非 dict 字面量 → 引擎 ERROR「cellData is not a dict」(entity_macro.h:426-428)。
+        // non-dict literal → engine ERROR "cellData is not a dict" (entity_macro.h:426-428).
         let findings = check_params(&[named("cellData", ParamLiteral::List)], Some(&catalog()));
         assert_eq!(
             findings,
@@ -489,7 +489,7 @@ mod tests {
 
     #[test]
     fn undeclared_key_is_advisory_not_error() {
-        // 多键规则按源码定:动态 setattr 不拦,提示级。
+        // multi-key rule settled from source: dynamic setattr is not blocked, hint level.
         let findings = check_params(&[named("customField", ParamLiteral::Int)], Some(&catalog()));
         assert_eq!(
             findings,
@@ -502,7 +502,7 @@ mod tests {
 
     #[test]
     fn missing_catalog_never_reports_undeclared() {
-        // 验收红线:目录未就绪绝不判「def 未声明」。
+        // acceptance red line: never judge "def not declared" while the catalog is not ready.
         let findings = check_params(
             &[
                 named("customField", ParamLiteral::Int),
@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn nullable_and_union_and_entitycall_null_acceptance() {
-        // Nullable 接受 None。
+        // Nullable accepts None.
         let f = check_params(&[named("hp", ParamLiteral::None)], Some(&catalog()));
         assert!(matches!(
             &f[0],
@@ -561,7 +561,7 @@ mod tests {
                 ..
             }
         ));
-        // None 对标量 → Suspicious。
+        // None against scalar → Suspicious.
         let f = check_params(&[named("level", ParamLiteral::None)], Some(&catalog()));
         assert!(matches!(
             &f[0],
@@ -572,7 +572,7 @@ mod tests {
                 ..
             }
         ));
-        // ENTITYCALL 接受 None(RPC-01 真值)。
+        // ENTITYCALL accepts None (RPC-01 ground truth).
         let f = check_params(&[named("mailbox", ParamLiteral::None)], Some(&catalog()));
         assert!(matches!(
             &f[0],
@@ -583,7 +583,7 @@ mod tests {
                 ..
             }
         ));
-        // Union 任一成员相容即 Ok。
+        // Ok if any Union member is compatible.
         let f = check_params(&[named("mode", ParamLiteral::Int)], Some(&catalog()));
         assert!(matches!(
             &f[0],
@@ -598,7 +598,7 @@ mod tests {
 
     #[test]
     fn shape_level_containers() {
-        // List vs Array 形态级 Ok(元素不展开)。
+        // List vs Array shape-level Ok (elements not expanded).
         let f = check_params(&[named("equipment", ParamLiteral::List)], Some(&catalog()));
         assert!(matches!(
             &f[0],
@@ -609,7 +609,7 @@ mod tests {
                 ..
             }
         ));
-        // Tuple vs VECTOR3 Ok(引擎 VECTOR 以 tuple 传)。
+        // Tuple vs VECTOR3 Ok (engine VECTOR passed as tuple).
         let f = check_params(&[named("position", ParamLiteral::Tuple)], Some(&catalog()));
         assert!(matches!(
             &f[0],
@@ -620,7 +620,7 @@ mod tests {
                 ..
             }
         ));
-        // Dict vs FIXED_DICT 形态级 Ok(键面嵌套不展开)。
+        // Dict vs FIXED_DICT shape-level Ok (nested key surface not expanded).
         let f = check_params(&[named("tags", ParamLiteral::Dict)], Some(&catalog()));
         assert!(matches!(
             &f[0],
@@ -631,7 +631,7 @@ mod tests {
                 ..
             }
         ));
-        // Set 无引擎 datatype → Suspicious。
+        // Set has no engine datatype → Suspicious.
         let f = check_params(&[named("level", ParamLiteral::Set)], Some(&catalog()));
         assert!(matches!(
             &f[0],
@@ -646,7 +646,7 @@ mod tests {
 
     #[test]
     fn rules_are_pinned() {
-        // 缺键/多键规则按源码钉死,常量非空(消费方文案锚)。
+        // missing-key/extra-key rules pinned from source, constants non-empty (consumer message anchor).
         assert!(!MISSING_KEYS_RULE.is_empty());
         assert!(!EXTRA_KEYS_RULE.is_empty());
         assert!(MISSING_KEYS_RULE.contains("默认值"));
@@ -654,13 +654,13 @@ mod tests {
     }
     #[test]
     fn check_literal_direct_family_faces() {
-        // Alias 递归归族。
+        // Alias recurses to its family.
         let alias = SemType::Alias("Level".into(), Box::new(SemType::Builtin("INT32".into())));
         assert!(matches!(
             check_literal(ParamLiteral::Int, &alias),
             ValueCheck::Ok
         ));
-        // Range 取基族。
+        // Range takes the base family.
         let range = SemType::Range {
             base: Box::new(SemType::Builtin("INT32".into())),
             min: None,
@@ -670,7 +670,7 @@ mod tests {
             check_literal(ParamLiteral::Int, &range),
             ValueCheck::Ok
         ));
-        // Nullable:非 None 走内层递归,None 直接 Ok(RPC-01 可空通道)。
+        // Nullable: non-None goes into the inner recursion, None is directly Ok (RPC-01 nullable channel).
         let nullable = SemType::Nullable(Box::new(SemType::Builtin("UINT32".into())));
         assert!(matches!(
             check_literal(ParamLiteral::Int, &nullable),
@@ -680,7 +680,7 @@ mod tests {
             check_literal(ParamLiteral::None, &nullable),
             ValueCheck::Ok
         ));
-        // 联合:单成员相容即 Ok,全不相容 → Suspicious。
+        // Union: Ok if a single member is compatible, all incompatible → Suspicious.
         let union = SemType::Union(vec![
             SemType::Builtin("STRING".into()),
             SemType::Builtin("VECTOR3".into()),
@@ -693,12 +693,12 @@ mod tests {
             check_literal(ParamLiteral::Str, &union),
             ValueCheck::Ok
         ));
-        // Entity 无家族 → Unknown(不判)。
+        // Entity has no family → Unknown (not judged).
         assert!(matches!(
             check_literal(ParamLiteral::Int, &SemType::Entity("Avatar".into())),
             ValueCheck::Unknown
         ));
-        // Text×Text 相容。
+        // Text x Text compatible.
         assert!(matches!(
             check_literal(ParamLiteral::Str, &SemType::Builtin("STRING".into())),
             ValueCheck::Ok

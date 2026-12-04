@@ -28,7 +28,7 @@ export interface SymbolHoverInfo {
   name: string;
   section: KBEngineSectionName;
   type?: string;
-  /** <Type> 的 <of> 元素类型(RUST-136 增量③ fullType 展开用) */
+  /** Element type of <of> under <Type> (for RUST-136 increment 3 fullType expansion) */
   typeOf?: string;
   flags?: string;
   defaultValue?: string;
@@ -40,9 +40,9 @@ export interface SymbolHoverInfo {
   exposed?: boolean;
 }
 
-// RUST-136 增量③:生产悬停跟随 Rust 侧 `**Full Type**` 增面(types.xml 声明表
-// 展开,与 crates/kode-server hover 的 expand_type_token 同算法)。根键控表
-// 缓存见 defFullType;快照 entries 引用换代即重算。
+// RUST-136 increment 3: production hover follows the Rust-side `**Full Type**` addition (types.xml declaration table
+// expanded, same algorithm as expand_type_token in crates/kode-server hover). The root-keyed table
+// cache is defFullType; recomputed whenever the snapshot entries reference changes generation.
 const customTypeTableFor = (document: vscode.TextDocument): Map<string, DefFullTypeDecl> | null => {
   const workspaceRoot = getWorkspaceRootForDocument(document);
   if (!workspaceRoot) {
@@ -84,8 +84,8 @@ export function getSymbolHover(
   if (PROPERTY_SECTIONS.has(symbolInfo.section)) {
     if (symbolInfo.type) {
       markdown.appendMarkdown(`**Type**: \`${symbolInfo.type}\`\n\n`);
-      // RUST-136 增量③:**Full Type** 紧随 **Type**(Rust render_markdown 属性
-      // 面同位)。展开=原文(内建/别名链尾/根内无 types.xml)不渲染该行。
+      // RUST-136 increment 3: **Full Type** comes right after **Type** (same position as the Rust render_markdown
+      // property section). Expansion = raw text (built-in / alias chain tail / no types.xml at root) renders no line.
       const fullType = propertyFullType(document, symbolInfo);
       if (fullType) {
         markdown.appendMarkdown(`**Full Type**: \`${fullType}\`\n\n`);
@@ -94,8 +94,8 @@ export function getSymbolHover(
     if (symbolInfo.flags) {
       markdown.appendMarkdown(`**Flags**: \`${symbolInfo.flags}\`\n\n`);
     }
-    // GEN-DEF-1e ③:属性数据流方向(同步源→受众),与 entityFlowGraph 主图
-    // 同源旗标语义;无旗标给出「不注册任何域」,不发明方向。
+    // GEN-DEF-1e item 3: property data-flow direction (sync source -> audience), sharing the entityFlowGraph main-graph
+    // flag semantics; with no flags it states "registers no domain" and invents no direction.
     const syncDirection = describePropertySyncDirection(symbolInfo.flags);
     if (syncDirection) {
       markdown.appendMarkdown(`**同步方向**: ${syncDirection}\n\n`);
@@ -112,8 +112,8 @@ export function getSymbolHover(
     if (symbolInfo.identifier) {
       markdown.appendMarkdown(`**Identifier**: \`${symbolInfo.identifier}\`\n\n`);
     }
-    // Persistent 字段的数据库落点(2026-10-13 用户令):悬停展示库表与列名;
-    // types.xml 别名类型沿快照别名链展开,完整建表结构走 kbengine.database.open。
+    // Database landing for Persistent fields (user order 2026-10-13): hover shows the table and column names;
+    // types.xml alias types expand along the snapshot alias chain; the full table structure goes through kbengine.database.open.
     if (symbolInfo.persistent) {
       const storageLine = describePropertyDatabaseStorageHover(document, symbolInfo.name);
       if (storageLine) {
@@ -123,7 +123,7 @@ export function getSymbolHover(
   }
 
   if (METHOD_SECTIONS.has(symbolInfo.section)) {
-    // GEN-DEF-1e ③:方法段调用方向(baseapp/cellapp 方法 / 客户端回调)。
+    // GEN-DEF-1e item 3: method-section call direction (baseapp/cellapp methods / client callbacks).
     const methodDirection = describeMethodCallDirection(symbolInfo.section);
     if (methodDirection) {
       markdown.appendMarkdown(`**调用方向**: ${methodDirection}\n\n`);
@@ -142,17 +142,17 @@ export function getSymbolHover(
 }
 
 /**
- * 属性悬停的数据库存储描述行(批131 用户令升级:完整 db.table.column +
- * 引擎 DDL 片段 + 具体大小限制;库表名转义,粘贴进外部 MySQL 客户端即用)。
- * 非持久属性无目标返回 null,悬停不显示该行。
+ * Database storage description line for property hover (batch 131 user order upgrade: full db.table.column +
+ * engine DDL fragment + concrete size limits; table names escaped, ready to paste into an external MySQL client).
+ * Non-persistent properties have no target and return null; the hover shows no line.
  */
 export function describePropertyDatabaseStorageHover(
   document: vscode.TextDocument,
   propertyName: string
 ): string | null {
   const entityName = path.basename(document.fileName, '.def');
-  // IDE-REV-012:悬停只读已发布快照——冷/失效 miss 不整段同步构建,调度
-  // 后台构建(阶段间让出宿主,可取消)后本悬停不出存储行,发布后下一悬停出
+  // IDE-REV-012: hover reads only published snapshots — a cold/invalidated miss does not synchronously build the whole thing; it schedules
+  // a background build (yielding to the host between stages, cancellable); this hover shows no storage line, the next hover after publication does
   return buildPropertyDatabaseStorageHover(
     describePropertyDatabaseStoragePublished(entityName, propertyName, document)
   );
@@ -167,9 +167,9 @@ export function createHookHover(hook: import('../hooks').KBEngineHook): vscode.H
   markdown.appendCodeblock(hook.signature, 'python');
   markdown.appendMarkdown('\n**详细说明**:\n');
   markdown.appendMarkdown(hook.documentation);
-  // 不可达(批64 定性):KBENGINE_HOOKS 全部 36 个 hook 均带 sourceLocation
-  // 与 example(src/hooks.ts 数据不变式,引擎侧用例亦锁定 sourceLocation),
-  // 两个 if 的假臂不可达。精确单行区间只摘除分支条目,悬停文案保持被覆盖计入分母。
+  // Unreachable (batch 64 ruling): all 36 hooks in KBENGINE_HOOKS carry sourceLocation
+  // and example (a data invariant of src/hooks.ts; engine-side cases also lock sourceLocation),
+  // so the false arms of both ifs are unreachable. The precise single-line range only removes the branch entries; the hover text keeps counting as covered in the denominator.
   /* istanbul ignore start */
   if (hook.sourceLocation) {
   /* istanbul ignore stop */
@@ -181,7 +181,7 @@ export function createHookHover(hook: import('../hooks').KBEngineHook): vscode.H
     markdown.appendMarkdown('\n\n**使用示例**:\n');
     markdown.appendCodeblock(hook.example, 'python');
   }
-  // HOOK-TIMING-001:时序段(阶段+等宽箭头链+触发源);36 条全收录,恒有段。
+  // HOOK-TIMING-001: timing section (stages + monospace arrow chain + trigger source); all 36 are included, so the section always exists.
   const sequencing = renderHookSequencingSection(hook.name);
   if (sequencing) {
     markdown.appendMarkdown('\n\n' + sequencing);
@@ -189,9 +189,9 @@ export function createHookHover(hook: import('../hooks').KBEngineHook): vscode.H
   return new vscode.Hover(markdown);
 }
 
-// GEN-DEF-1e ②+口径①:user_type 带 impl 时,悬停补三契约方法状态与双向
-// 序列化契约。workspace root 不可得 / 无 implementedBy / 未注册 → null
-// (不打扰无契约的类型悬停)。
+// GEN-DEF-1e item 2 + ruling 1: when user_type has an impl, the hover adds the three contract method states and the
+// bidirectional serialization contract. Workspace root unavailable / no implementedBy / not registered -> null
+// (leaving contract-less type hovers undisturbed).
 /**
  * SP-5: cellappIndex semantics for createCellEntityInNewSpace.
  * Sources: baseapp/Entity.md:144; cellappmgr.cpp:348-351 ((index-1)%size);
@@ -232,7 +232,7 @@ export function createEntryHookHover(hook: import('../backend/entryHooks').KBEng
     markdown.appendMarkdown('\n\n**使用示例**:\n');
     markdown.appendCodeblock(hook.example, 'python');
   }
-  // HOOK-TIMING-001:入口 SPI 几何加载链时序段(3 条 cellapp 空间/导航件)。
+  // HOOK-TIMING-001: timing section for the entry SPI geometry loading chain (3 cellapp space/navigation entries).
   const sequencing = renderEntrySpiSequencingSection(hook.name);
   if (sequencing) {
     markdown.appendMarkdown('\n\n' + sequencing);
@@ -244,7 +244,7 @@ export function createEntryHookHover(hook: import('../backend/entryHooks').KBEng
 export function createKbeSymbolHover(
   entry: import('../kbeModuleIndex').KbeSymbolEntry,
   options?: {
-    /** API-PARAM-HOVER-001:entityType→运行时类映射(工作区实体注册表构建)。 */
+    /** API-PARAM-HOVER-001: entityType->runtime class mapping (built from the workspace entity registry). */
     entityTypeHints?: ReadonlyArray<import('../kbeModuleIndex').EntityTypeRuntimeHint>;
   }
 ): vscode.Hover {
@@ -252,7 +252,7 @@ export function createKbeSymbolHover(
   const language = vscode.env.language;
   markdown.appendMarkdown(`**${entry.name}** - ${entry.signature}\n\n`);
   markdown.appendMarkdown(summaryForLanguage(entry, language) + '\n\n');
-  // API-PARAM-HOVER-001:参数段+返回值段(数据在 kbeModuleIndex,此处只接线)。
+  // API-PARAM-HOVER-001: params section + return value section (data lives in kbeModuleIndex; this only wires it up).
   const paramsSection = renderKbeParamsSection(entry, language);
   if (paramsSection) {
     markdown.appendMarkdown(paramsSection + '\n\n');
@@ -262,8 +262,8 @@ export function createKbeSymbolHover(
     markdown.appendMarkdown(returnsSection + '\n\n');
   }
   markdown.appendMarkdown('原始声明: `' + entry.sourceFile + ':' + entry.sourceLine + '`');
-  // API-PARAM-HOVER-001:create-entity 家族挂 cellData 时序锚(params dict 的
-  // cell 属性键路由语义,与 HOOK-TIMING-001 数据复用,不另造)。
+  // API-PARAM-HOVER-001: the create-entity family attaches the cellData timing anchor (reusing the params dict's
+  // cell property key routing semantics and HOOK-TIMING-001 data; nothing newly invented).
   if (entry.params?.some(param => param.name === 'params')) {
     const cellDataAnchor = TIMING_ANCHORS['cellData-就位'];
     markdown.appendMarkdown('\n\n注入时序: ' + cellDataAnchor.anchors.map(a => '`' + a + '`').join('  \n'));
@@ -293,9 +293,9 @@ export function resolveUserTypeContractSection(
   return renderUserTypeContractHoverSection(status);
 }
 
-// KSEM-STRUCT-06:implementedBy 绑定真形段(形态/落点/未知原因)。
-// 无 implementedBy / 文档不在工作区 → null(与契约段同门槛);绑定未知也
-// 有段(如实呈现未知原因),缺的是「面」不是「绑定」。
+// KSEM-STRUCT-06: implementedBy binding true-shape section (shape / landing spot / reason unknown).
+// No implementedBy / doc not in workspace -> null (same gate as the contract section); an unknown binding still
+// gets a section (the unknown reason is stated honestly); what is missing is the surface, not the binding.
 export function resolveImplementedByBindingSection(
   document: vscode.TextDocument,
   customTypeInfo: NonNullable<ReturnType<typeof findCustomTypeInfo>>
@@ -328,7 +328,7 @@ export function getCustomTypeHover(
   return createCustomTypeHover(
     customTypeTarget.info,
     'Custom type from `types.xml`',
-    // 批134:声明行悬停追加落库形态;implementedBy 值上的悬停只谈引用,不谈存储
+    // Batch 134: declaration-line hover adds the storage shape; hover on an implementedBy value only talks references, not storage
     customTypeTarget.isImplementedByValue ? null : getTypeStorageShapeMarkdown(document, word),
     resolveUserTypeContractSection(document, customTypeTarget.info),
     resolveImplementedByBindingSection(document, customTypeTarget.info),
@@ -336,9 +336,9 @@ export function getCustomTypeHover(
   );
 }
 
-// 批134:types.xml 类型声明行悬停的落库形态段。形态判定走 schema 构建
-// 器的别名/列展开语义(getTypeStorageShape 与引擎装载同源),这里把形态
-// 翻成说明文字;悬停的就是 types.xml 本体,直接按文档路径解析
+// Batch 134: storage-shape section for types.xml type declaration line hovers. Shape determination uses the schema
+// builder's alias/column expansion semantics (getTypeStorageShape shares the engine loading source); this translates the shape
+// into prose; the hover target is the types.xml file itself, so resolve directly by document path
 export function getTypeStorageShapeMarkdown(document: vscode.TextDocument, word: string): string | null {
   const shapeLines = describeTypeStorageShape(getTypeStorageShape(document.fileName, word));
   return `**落库形态**:\n${shapeLines.map(line => `- ${line}`).join('\n')}\n\n`;
@@ -346,7 +346,7 @@ export function getTypeStorageShapeMarkdown(document: vscode.TextDocument, word:
 
 export function describeTypeStorageShape(shape: TypeStorageShape): string[] {
   if (shape.kind === 'builtin') {
-    // IDE-DB-001:内建形态附容量说明(可指定与否/引擎默认 255/上限与校验方)
+    // IDE-DB-001: built-in shapes get a capacity note (specifiable or not / engine default 255 / limit and who validates)
     const capacity = describeBuiltinTypeCapacity(shape.typeName);
     return [
       `主表单列${shape.columnType ? `（\`${shape.columnType}\`）` : ''}`,
@@ -389,9 +389,9 @@ export function describeTypeStorageElement(element: TypeStorageShape): string {
   return '未知元素类型';
 }
 
-// types.xml implementedBy 反向跳转提示(python 侧):光标在被引用符号上时
-// 给出引用方与落点,点击跳转(F12/Ctrl+点击)走 PythonDefinitionProvider
-// 的反向链,提示与跳转同一套解析,不另起一套
+// types.xml implementedBy reverse-jump hint (python side): when the cursor is on the referenced symbol,
+// show the referencer and landing spot; click-to-jump (F12/Ctrl+click) goes through PythonDefinitionProvider's
+// reverse chain; hint and jump share one resolution, not two
 export function getImplementedByReverseHover(
   document: vscode.TextDocument,
   position: vscode.Position,
@@ -463,14 +463,14 @@ export function createCustomTypeHover(
   shapeMarkdown: string | null = null,
   contractSection: string | null = null,
   bindingSection: string | null = null,
-  // RUST-136 增量③:声明本体展开(末尾可选参,既有位置传参调用面不变)
+  // RUST-136 increment 3: declaration body expansion (optional param at the end; existing positional call sites unchanged)
   fullType: string | null = null
 ): vscode.Hover {
   const markdown = new vscode.MarkdownString();
   markdown.appendMarkdown(`**${customTypeInfo.name}**\n\n`);
   markdown.appendMarkdown(`${summary}\n\n`);
-  // RUST-136 增量③:**Full Type** 在 **AliasType** 之前(Rust typesXml 面
-  // TypeKind→Full Type→AliasType 同相对序)。
+  // RUST-136 increment 3: **Full Type** before **AliasType** (same relative order as the Rust typesXml
+  // surface's TypeKind->Full Type->AliasType).
   if (fullType) {
     markdown.appendMarkdown(`**Full Type**: \`${fullType}\`\n\n`);
   }
@@ -489,9 +489,9 @@ export function createCustomTypeHover(
   }
 
   if (customTypeInfo.properties.length > 0) {
-    // KSEM-STRUCT-07:implementedBy 类型——Properties 键位属传输/存储形式
-    // (引擎经 getDictFromObj 还原后使用),内存形式由实现类重定义(见绑定段),
-    // 标题区分两表示,不把实现对象当 TypedDict。
+    // KSEM-STRUCT-07: implementedBy types — the Properties key holds the transport/storage form
+    // (used after the engine restores it via getDictFromObj); the in-memory form is redefined by the implementing class (see the binding section),
+    // the title distinguishes the two representations; never treat the implementing object as a TypedDict.
     markdown.appendMarkdown(
       customTypeInfo.implementedBy
         ? '**Properties(传输/存储形式)**:\n'
@@ -507,13 +507,13 @@ export function createCustomTypeHover(
     }
   }
 
-  // KSEM-STRUCT-06:绑定真形段(形态/落点/未知原因)在契约段之前——
-  // 先说绑到哪,再说契约要求什么。
+  // KSEM-STRUCT-06: the binding true-shape section (shape / landing spot / reason unknown) comes before the contract section —
+  // first where it binds, then what the contract requires.
   if (bindingSection) {
     markdown.appendMarkdown(bindingSection);
   }
 
-  // GEN-DEF-1e ②+口径①:user_type 带 impl 时补三契约方法状态与双向序列化契约
+  // GEN-DEF-1e item 2 + ruling 1: when user_type has an impl, add the three contract method states and the bidirectional serialization contract
   if (contractSection) {
     markdown.appendMarkdown(contractSection);
   }
@@ -579,9 +579,9 @@ export function getEntityRegistrationHover(
   );
 }
 
-// 清单序号行(source-analysis 设计 D3):引擎按 entities.xml 子节点顺序
-// 分配 utype(entitydef.cpp:253-265、2382-2396),注册快照保持清单序,
-// 首次出现位置即序号(同名重复引擎按首条合并,重复条目另有诊断提示)。
+// Manifest index line (source-analysis design D3): the engine assigns utype by entities.xml child node order
+// (entitydef.cpp:253-265, 2382-2396); the registration snapshot keeps manifest order,
+// and the first occurrence position is the index (the engine merges same-name duplicates by first entry; duplicate entries get their own diagnostic).
 export function getEntityUtypeLine(
   document: vscode.TextDocument,
   entityName: string
@@ -600,11 +600,11 @@ export function getEntityUtypeLine(
   return `**Utype**: \`${index + 1}\`(entities.xml 清单顺序,共 \`${entities.length}\` 个实体)`;
 }
 
-// def 链合并呈现(source-analysis 设计 D5 剩余段):def 文档内悬停根级
-// <Parent> 元素(含其取值文本)时,呈现该 def 的继承闭包三面——Parent 链
-// 递归 + interfaces/ 平铺 + components/ 挂接,与引擎归并口径一致
-// (entitydef.cpp:890-924、551-639、642-771)。引擎 loadParentClass 未见
-// 防环,buildDefChain 带 visited 截断并如实标注。
+// def chain merged presentation (source-analysis design D5 remaining part): hovering the root-level
+// <Parent> element in a def document (including its value text) presents the def's inheritance closure on three faces — the Parent chain
+// recursion + interfaces/ flattening + components/ attachment, matching the engine's merge semantics
+// (entitydef.cpp:890-924, 551-639, 642-771). The engine's loadParentClass shows no
+// cycle guard; buildDefChain truncates with visited and says so honestly.
 export function getDefChainHover(
   document: vscode.TextDocument,
   position: vscode.Position
@@ -654,12 +654,12 @@ export function getDefChainHover(
   return new vscode.Hover(markdown);
 }
 
-// def 方法父类链实现面(2026-11-24 用户问「hover 中是不是实现对应的继承关系」):
-// 悬停 def 方法声明时呈现三件——签名、实现落点(自身类/最近声明祖先,与跳转
-// 同一条父类链)、继承链。全链无实现不接管(缺实现的脸归
-// def-method-missing-in-python 诊断,悬停不与诊断抢);根级 <Parent> 归
-// getDefChainHover(先于本面,且根级元素 getSymbolNodeInfo 取不到段,双保险)。
-// 开关同 hover.defChain(链语义面),不新增设置门。
+// def method parent-chain implementation face (user asked 2026-11-24 "does hover show the inheritance relation of the implementation"):
+// hovering a def method declaration presents three things — the signature, the implementation landing spot (own class / nearest declaring ancestor, same
+// parent chain as jump), and the inheritance chain. No implementation in the whole chain means this face does not take over (the missing-implementation
+// face belongs to the def-method-missing-in-python diagnostic; hover does not compete with it); root-level <Parent> belongs to
+// getDefChainHover (runs before this face, and getSymbolNodeInfo cannot get sections for root-level elements — double safety).
+// The switch is the same hover.defChain (chain semantics face); no new setting gate.
 export function getDefMethodInheritanceHover(
   document: vscode.TextDocument,
   position: vscode.Position
@@ -684,24 +684,24 @@ export function getDefMethodInheritanceHover(
   }
   const role = METHOD_SECTION_SCRIPT_ROLES[symbolInfo.section];
   if (!role) {
-    return null; // 非方法段(属性/标识符/加载器等)不吃这张脸
+    return null; // Non-method sections (properties / identifiers / loaders etc.) do not take this face
   }
 
   const methodName = symbolInfo.symbolNode.name;
   const entityName = path.basename(document.fileName, '.def');
   const ownerScript = findEntityScriptFile(entityName, role, document);
   if (!ownerScript) {
-    return null; // 段脚本缺失与 parity 同口径:不判不悬
+    return null; // Missing section script follows the same rule as parity: no verdict, no hover
   }
 
   const hits = findMethodLocationsInPythonBaseChain(ownerScript, entityName, methodName);
   if (hits.length === 0) {
-    return null; // 全链无实现 → 缺实现归诊断面
+    return null; // No implementation in the whole chain -> the missing implementation belongs to the diagnostic face
   }
 
   const workspaceRoot = getWorkspaceRootForDocument(document);
   const nearest = hits[0];
-  // pythonBaseChain 落点是 0-based,展示/跳转口径一律 +1(entityMapping 同式)
+  // pythonBaseChain landing spots are 0-based; display/jump always +1 (same as entityMapping)
   const location = `\`${formatWorkspaceRelativePath(nearest.filePath, workspaceRoot)}:${nearest.line + 1}\``;
   const implText = nearest.filePath === ownerScript
     ? l10nText('implemented in own class `{className}`', { className: nearest.className })
@@ -718,8 +718,8 @@ export function getDefMethodInheritanceHover(
     );
   }
 
-  // 继承链(自身在前,声明序 BFS):只把解析到的类成链;基类全为引擎内建
-  // (纯自身)不出链行——没解析到继承关系就不画空链。
+  // Inheritance chain (self first, declaration-order BFS): only resolved classes form the chain; when all bases are engine built-ins
+  // (self only) no chain line is emitted — with no resolved inheritance relation, draw no empty chain.
   const chain = walkPythonBaseChain(ownerScript, entityName);
   if (chain.length >= 2) {
     const chainText = chain.map(link => `\`${link.className}\``).join(' → ');
@@ -770,8 +770,8 @@ export function getEntityRuntimeHoverLines(
     return `**${label}**: \`false\` (not declared, no script)`;
   };
 
-  // 不可达(批62 定性):entityInfo 与 runtimeProfile 同源于同一 workspaceRoot 的
-  // getRegisteredEntities 快照,上面 !entityInfo 已早退,此处 profile 必非 null。
+  // Unreachable (batch 62 ruling): entityInfo and runtimeProfile both come from the same workspaceRoot's
+  // getRegisteredEntities snapshot; !entityInfo above already early-returned, so profile here is never null.
   /* istanbul ignore start */
   if (!runtimeProfile) {
     return [
@@ -800,8 +800,8 @@ export function getEntityRuntimeHoverLines(
   return extraLines;
 }
 
-// 根修令③:段标签悬停附带本工程的真实实现解析——命中给实际脚本路径,
-// 未命中列全部期望位置,不给花括号模板。
+// Root-fix order 3: section label hover carries this project's real implementation resolution — a hit gives the actual script path,
+// a miss lists every expected location, never a curly-brace template.
 export function describeImplementationForHover(
   document: vscode.TextDocument,
   sectionWord: string
@@ -836,16 +836,16 @@ export function buildSymbolHoverInfo(
     name: symbolNode.name,
     section,
     type: getScalarChildValue(symbolNode, 'Type'),
-    // RUST-136 增量③:ARRAY 指引的元素型在 <Type> 的 <of> 子元素(属性式
-    // <of> 属性形态不进快照 rawValue,按原文不展开,见 defFullType 余口)。
+    // RUST-136 increment 3: the ARRAY guideline's element type lives in <Type>'s <of> child (attribute-style
+    // <of> attribute form does not enter snapshot rawValue; left unexpanded as written, see defFullType's residual case).
     typeOf: getScalarChildValue(typeNode, 'of'),
     flags: getScalarChildValue(symbolNode, 'Flags'),
     defaultValue: getScalarChildValue(symbolNode, 'Default'),
     detailLevel: getScalarChildValue(symbolNode, 'DetailLevel'),
     database: getScalarChildValue(symbolNode, 'DatabaseLength'),
     identifier: getScalarChildValue(symbolNode, 'Identifier'),
-    // 引擎装载语义:Properties 字段文本恰为 "true"(忽略大小写)才持久,
-    // 与 databaseSchema 的 isTruePersistent 同口径(loadDefPropertys)。
+    // Engine loading semantics: a Properties field persists only when its text is exactly "true" (case-insensitive),
+    // matching databaseSchema's isTruePersistent (loadDefPropertys).
     persistent: getScalarChildValue(symbolNode, 'Persistent')?.trim().toLowerCase() === 'true',
     args: getScalarChildValues(symbolNode, 'Arg'),
     exposed: hasTruthyChildTag(symbolNode, 'Exposed')
