@@ -1,9 +1,9 @@
-// RUST-173 Engine profile:官方版本、fork、commit、特性探测四道面的统一
-// 汇报模型。原语全部复用既有件(不重造):设置值/预设/归一走 engineVersion,
-// 版本宏+git commit/describe 走 engineApiMetadata.readEngineApiMetadata 的
-// 结果(unknown 哨兵如实透传),特性分层聚合走 kbeModuleIndex.KBE_SYMBOLS
-// 的 KB-VER-002 三档,「需 fork」标注状态复算 engineApiVersionAnnotation。
-// 纯函数零 vscode,命令面只做装配与输出。
+// RUST-173 Engine profile: a unified reporting model over four faces — official
+// version, fork, commit, feature probing. The primitives all reuse existing
+// parts (nothing rebuilt): setting value / presets / normalization go through
+// engineVersion; version macro + git commit/describe come from
+// engineApiMetadata.readEngineApiMetadata's result (the unknown sentinel is
+// faithfully passed through); layered feature aggregation uses kbeModuleIndex.KBE_SYMBOLS' KB-VER-002 three tiers, and the "needs fork" annotation state recomputes engineApiVersionAnnotation.
 
 import {
   ENGINE_VERSION_PRESETS,
@@ -17,13 +17,15 @@ import {
 } from '../kbeModuleIndex';
 import { UNKNOWN_ENGINE_VALUE, type EngineApiMetadata } from './engineApiMetadata';
 
-/** 设置版本的分类:与 engineApiVersionAnnotation 的 fork 口径对齐。 */
+/** The version-setting tier classification: aligned with engineApiVersionAnnotation's fork criteria. */
 export type EngineVersionClassification = 'official' | 'fork' | 'custom';
 
 /**
- * 版本分类:命中预设且非 fork 前缀=official;fork- 前缀(大小写不敏感,
- * 与 engineApiVersionAnnotation 同口径)=fork;其余自由串=custom——
- * 不猜是官方旧版还是魔改 fork,如实标「未归类自定义」。
+ * Version classification: a preset hit without a fork prefix = official; a
+ * fork- prefix (case-insensitive, same criteria as engineApiVersionAnnotation)
+ * = fork; any other free string = custom — never guessing whether it is an
+ * old official version or a modified fork, faithfully labeled "uncategorized
+ * custom".
  */
 export function classifyEngineVersion(version: string): EngineVersionClassification {
   const normalized = normalizeEngineVersion(version);
@@ -33,7 +35,7 @@ export function classifyEngineVersion(version: string): EngineVersionClassificat
   return isKnownEnginePreset(normalized) ? 'official' : 'custom';
 }
 
-/** KB-VER-002 三档符号数聚合(undefined 归 baseline,与标注口径一致)。 */
+/** KB-VER-002 three-tier symbol count aggregation (undefined counts as baseline, consistent with the annotation criteria). */
 export interface EngineFeatureCounts {
   baseline: number;
   fork: number;
@@ -55,32 +57,32 @@ export function countEngineFeatures(
   return counts;
 }
 
-/** 一次引擎档案汇报:每道面只记事实,unknown 不伪造。 */
+/** One engine-profile report: each face records facts only; unknown is never fabricated. */
 export interface EngineProfileReport {
-  /** normalize 后的 kbengine.engineVersion 设置值 */
+  /** The normalized kbengine.engineVersion setting value */
   settingVersion: string;
-  /** 命中的预设 label;自由串 null(如实未命中) */
+  /** The matched preset label; null for a free string (faithfully unmatched) */
   presetLabel: string | null;
-  /** 设置版本分类(official/fork/custom) */
+  /** Setting-version classification (official/fork/custom) */
   classification: EngineVersionClassification;
-  /** 版本宏探测(readEngineApiMetadata.version;unknown → null 不伪造) */
+  /** Version macro probe (readEngineApiMetadata.version; unknown -> null, never fabricated) */
   detectedVersion: string | null;
-  /** git rev-parse HEAD(unknown → null;无 git/非仓如实 unknown) */
+  /** git rev-parse HEAD (unknown -> null; no git / not a repo is faithfully unknown) */
   commit: string | null;
   /** git describe --tags --always --dirty(unknown → null) */
   describe: string | null;
-  /** KB-VER-002 三档符号数(策展子集,非完整引擎 API 目录) */
+  /** KB-VER-002 three-tier symbol counts (a curated subset, not a full engine API catalog) */
   featureCounts: EngineFeatureCounts;
-  /** 当前设置下 fork 档符号是否带「需 fork」标注(false=fork 语境已含) */
+  /** Whether fork-tier symbols carry the "needs fork" annotation under the current setting (false = the fork context already includes it) */
   forkLayerAnnotated: boolean;
 }
 
 export function buildEngineProfileReport(input: {
-  /** 原始设置值(非字符串/空串经 normalize 回落默认) */
+  /** Raw setting value (non-strings/empty strings fall back to the default through normalize) */
   settingVersion: unknown;
-  /** readEngineApiMetadata 结果(注入;装配方负责真实探测) */
+  /** readEngineApiMetadata result (injected; the assembly side owns real probing) */
   metadata: EngineApiMetadata;
-  /** 特性符号表(缺省策展 KBE_SYMBOLS;测试注入小表) */
+  /** Feature symbol table (defaults to the curated KBE_SYMBOLS; tests inject a small table) */
   symbols?: readonly Pick<KbeSymbolEntry, 'version'>[];
 }): EngineProfileReport {
   const settingVersion = normalizeEngineVersion(input.settingVersion);
@@ -97,7 +99,7 @@ export function buildEngineProfileReport(input: {
   };
 }
 
-/** 分类展示词(分类值本身是技术词,展示层按语言给人话)。 */
+/** Display word for the classification (the classification value itself is a technical term; the display layer renders it in human language per locale). */
 export function describeClassification(
   classification: EngineVersionClassification,
   ideLanguage?: string
@@ -115,8 +117,9 @@ export function describeClassification(
 }
 
 /**
- * 档案文本渲染(输出通道用,整段可复制):逐道面一行,unknown 面如实写
- * 「未探测到/未知」,绝不占位编造。
+ * Profile text rendering (for the output channel, the whole block is
+ * copyable): one line per face; unknown faces faithfully say
+ * "not probed / unknown" — never a fabricated placeholder.
  */
 export function renderEngineProfileReport(report: EngineProfileReport, ideLanguage?: string): string {
   const zh = ideLanguage?.startsWith('zh');

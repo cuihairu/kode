@@ -1,40 +1,44 @@
 /**
- * CFG-HOVER-FIX-002 配置数据成员链类型直读(纯核,零 IO):
- * `Config.MOBILES[0].hp` 悬停 hp / `TABLE['k'].hp` 悬停键名 → 顺
- * ConfigSchemaEntry 的直读 typeText 走链解析成员类型。类型全部来自
- * collectConfigSchema 的字面量直读(非推断):binding typeText=字面量推断,
- * class typeText=`字段: 类型` 逗点连接;本模块只做代数行走,不新造类型。
+ * CFG-HOVER-FIX-002 config data member-chain type direct-read (pure core,
+ * zero IO): hovering hp in `Config.MOBILES[0].hp` or the key name in
+ * `TABLE['k'].hp` walks the chain through ConfigSchemaEntry's direct-read
+ * typeText to resolve the member type. All types come from
+ * collectConfigSchema's literal direct-read (not inference): binding
+ * typeText = literal inference; class typeText = `field: type` joined by
+ * commas; this module only walks the algebra and invents no types.
  *
- * 根解析两形态:①条目名直配(binding/class);②模块根——链首标识符是
- * 配置目录里的模块名(file basename),`.attr` 步=该模块内同名条目
- * (excel 生成物 `Config.MOBILES` 形态)。
+ * Root resolution has two shapes: (1) a direct entry-name match
+ * (binding/class); (2) a module root — the chain's first identifier is a
+ * module name in the config directory (file basename), and the `.attr` step
+ * = the same-named entry inside that module (the excel-generated
+ * `Config.MOBILES` shape).
  */
 
 export interface MemberChainStep {
   kind: 'attr' | 'subscript';
-  /** attr 步:属性名 */
+  /** The attr step: a property name */
   name?: string;
-  /** subscript 步:字面量键原文(去引号后,静态可知时) */
+  /** The subscript step: the literal key's raw text (quotes stripped, when statically known) */
   key?: string;
 }
 
 export interface MemberChainQuery {
   root: string;
   steps: MemberChainStep[];
-  /** 悬停目标:链尾 attr,或 dict 字符串键(excel 生成物下标直读) */
+  /** The hover target: the chain's trailing attr, or a dict string key (the excel-generated subscript direct-read) */
   target: { kind: 'attr'; name: string } | { kind: 'dict-key'; key: string };
 }
 
 export interface MemberChainResolution {
-  /** 目标成员的直读类型文本;class 引用形态为 `Name(字段…)` */
+  /** The target member's direct-read type text; class references render as `Name(field...)` */
   typeText: string;
-  /** 根条目(定义位置展示用) */
+  /** The root entry (for showing the definition location) */
   rootName: string;
   rootFile: string;
   rootLine: number;
 }
 
-/** 入参依赖面(测试与 provider 共用;entry 形状见 ConfigSchemaEntry) */
+/** The input dependency face (shared by tests and providers; the entry shape is ConfigSchemaEntry) */
 export interface ChainSchemaEntry {
   name: string;
   kind: 'class' | 'binding';
@@ -43,8 +47,8 @@ export interface ChainSchemaEntry {
   line: number;
 }
 
-/** 类型形状:顶层括号感知拆分(嵌套 list[dict[…]] 保形);方括号泛型形态
- * (与 inferLiteralType 的 typeText 同源:`dict[str, int]`/`list[T]`/`set[T]`) */
+/** Type shapes: a top-level bracket-aware split (nested list[dict[...]] keeps its shape); the bracket generic form
+ * (the same source as inferLiteralType's typeText: `dict[str, int]`/`list[T]`/`set[T]`) */
 export function parseTypeShape(typeText: string):
   | { shape: 'dict'; key: string; value: string }
   | { shape: 'list'; elem: string }
@@ -86,7 +90,7 @@ function findTopLevelComma(text: string): number {
   return -1;
 }
 
-/** class 条目 typeText(`hp: int, name: str`)→ 字段名→类型表 */
+/** A class entry's typeText (`hp: int, name: str`) -> a field-name-to-type table */
 export function parseClassFieldTypes(typeText: string): Map<string, string> {
   const out = new Map<string, string>();
   const parts = typeText.split(',');
@@ -105,8 +109,8 @@ const basenameOf = (file: string): string => {
   return last.endsWith('.py') ? last.slice(0, -3) : last;
 };
 
-/** dict/list/set 常用方法名:attr 直读面不参与(excel 生成物属性风格访问
- * 会撞 `.get` 等方法名,防假命中) */
+/** Common dict/list/set method names: the attr direct-read face stays out of them (excel-generated property-style access
+ * collides with method names like `.get`; guards against false hits) */
 const CONTAINER_METHOD_NAMES = new Set([
   'get', 'keys', 'values', 'items', 'pop', 'popitem', 'setdefault', 'update',
   'copy', 'clear', 'fromkeys', 'append', 'extend', 'insert', 'remove', 'sort',
@@ -124,24 +128,24 @@ interface TypeNode {
 }
 type ChainNode = ClassNode | TypeNode;
 
-/** 从行前缀提取成员链查询;不构成链(悬停处无 `.`/`['` 前缀)返回 null */
+/** Extracts a member-chain query from the line prefix; when no chain forms (no `.`/`['` prefix at the hover point) returns null */
 export function extractMemberChainQuery(
   line: string,
   wordStart: number,
   word: string
 ): MemberChainQuery | null {
   const before = line.slice(0, wordStart);
-  // 目标形态一:链尾 attr——前缀止于 `.`
+  // Target shape one: a trailing attr — the prefix ends at a `.`
   const attrMatch = /([A-Za-z_]\w*)((?:\s*\.\s*[A-Za-z_]\w*|\s*\[[^\][]*\])*)\s*\.\s*$/.exec(before);
-  // 目标形态二:dict 字符串键——前缀止于 `['` 或 `["`
+  // Target shape two: a dict string key — the prefix ends at `['` or `["`
   const keyMatch = /([A-Za-z_]\w*)((?:\s*\.\s*[A-Za-z_]\w*|\s*\[[^\][]*\])*)\s*\[\s*['"]$/.exec(before);
   const match = attrMatch ?? keyMatch;
   if (!match) {
     return null;
   }
-  // 链首必须是独立标识符(前一个字符不得是词字符/`.`/`]`——那说明匹配到的
-  // 不是真正的根,如 `a.b.hp` 应根=a 而非中段;正则左最匹配已保证,这里只
-  // 拒绝前缀紧贴的形态如 `x_config.` 中匹配起点落在标识符中段)
+  // The chain head must be a standalone identifier (the previous character must not be a word character/`.`/`]` — that would mean what matched
+  // is not the real root, e.g. `a.b.hp` should root at a, not a middle segment; the regex's leftmost match already guarantees this, so here we only
+  // refuse shapes where the prefix hugs tightly, like `x_config.` where the match start lands mid-identifier)
   const prev = before[match.index - 1];
   if (prev && /[\w.$]/.test(prev)) {
     return null;
@@ -170,9 +174,10 @@ function parseStepText(text: string): MemberChainStep[] {
 }
 
 /**
- * 走链解析目标成员类型。命中返回直读 typeText 与根条目位置;任一步
- * 落空(未知成员/方法名/形状不支持)返回 null——provider 面零产出,
- * 不与其他 hover 面抢位。
+ * Walks the chain to resolve the target member's type. A hit returns the
+ * direct-read typeText plus the root entry's location; any step landing
+ * empty (unknown member/method name/unsupported shape) returns null — the
+ * provider face produces nothing and never competes with other hover faces.
  */
 export function resolveConfigMemberChain(
   query: MemberChainQuery,
@@ -206,8 +211,8 @@ function resolveRootNode(root: string, entries: readonly ChainSchemaEntry[]): Ch
   if (byName) {
     return byName.kind === 'class' ? { kind: 'class', entry: byName } : { kind: 'type', typeText: byName.typeText };
   }
-  // 模块根:链首=配置目录模块名(file basename),零步直接 target 由
-  // resolveTarget 处理(attr 目标在模块上=取该模块内同名条目)
+  // Module root: the chain head = a config-directory module name (file basename); a zero-step direct target is
+  // handled by resolveTarget (an attr target on the module = the same-named entry inside that module)
   return { kind: 'type', typeText: `#module:${root}` };
 }
 
@@ -223,7 +228,7 @@ function moduleProxyEntry(root: string, entries: readonly ChainSchemaEntry[], at
   if (attr) {
     return inModule.find(e => e.name === attr) ?? null;
   }
-  // 模块根本身:展示位取该模块首个条目(定义文件指引)
+  // The module root itself: the display spot takes the module's first entry (a pointer to the defining file)
   return inModule[0];
 }
 
@@ -247,7 +252,7 @@ function walkStep(
     }
     return null;
   }
-  // attr 步
+  // The attr step
   path.push(`.${step.name}`);
   if (node.kind === 'class') {
     const fieldType = parseClassFieldTypes(node.entry.typeText).get(step.name!);
@@ -259,7 +264,7 @@ function walkStep(
   }
   const text = node.typeText;
   if (text.startsWith('#module:')) {
-    // 模块.attr=该模块内同名条目
+    // module.attr = the same-named entry inside that module
     const mod = text.slice('#module:'.length);
     const attrEntry = moduleProxyEntry(mod, entries, step.name!);
     if (!attrEntry) {
@@ -280,12 +285,12 @@ function walkStep(
       return { kind: 'type', typeText: fieldType };
     }
   }
-  // excel 生成物属性风格访问:dict[str, V] 上的 `.attr` → V(键名不在
-  // typeText 里,类型直读;容器方法名排除,dict.get 不假命中)
+  // Excel-generated property-style access: `.attr` on a dict[str, V] -> V (the key name is not in
+  // the typeText; a direct type read; container method names are excluded, so dict.get never false-hits)
   if (shape.shape === 'dict' && !CONTAINER_METHOD_NAMES.has(step.name!)) {
     return { kind: 'type', typeText: shape.value };
   }
-  // list/set/标量上的属性访问不支持——零产出
+  // Property access on list/set/scalars is unsupported — zero output
   return null;
 }
 

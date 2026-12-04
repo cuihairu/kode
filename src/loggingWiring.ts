@@ -1,5 +1,5 @@
-// KODE-ARCH-002:extension.ts 装配模块——日志收集器/查看器/LogHub 与语言服务面板装配。
-// 纯移动:逐行迁出 activate,订阅 push 顺序在装配函数内保持原样。
+// KODE-ARCH-002: the extension.ts assembly module — log collector / viewer / LogHub and the language-service panel wiring.
+// Pure move: migrated out of activate line by line; the subscription push order inside the assembly function stays as it was.
 import * as vscode from 'vscode';
 import { l10nText } from './nlsRuntime';
 import { KBEngineServerManager } from './serverManager';
@@ -57,7 +57,7 @@ export function wireLogging(
   );
   context.subscriptions.push(showLogsCommand);
 
-  // 初始化日志收集器
+  // Initialize the log collector
   const kbengineConfig = vscode.workspace.getConfiguration('kbengine');
   const logAutoConnect = kbengineConfig.get<boolean>('logAutoConnect', true);
   const logConfig: LogCollectorConfig = {
@@ -72,20 +72,20 @@ export function wireLogging(
 
   if (logAutoConnect) {
     void logCollector.connect().catch(() => {
-      // logger 可能尚未启动，collector 内部会继续按配置重连
+      // The logger may not have started yet; the collector keeps reconnecting per config on its own
     });
   }
 
-  // 初始化日志查看器
+  // Initialize the log viewer
   const logViewer = new LogViewerWebView(context, logCollector);
   const logHub = serverManager.logHub;
-  // 悬停/异步层预算闸的 LogHub 接线(2026-10-22):超时与耗时记账走同一
-  // LogHub,真机在日志查看器过滤 [kode-hover] 即可定位慢层/超时层
+  // LogHub wiring for the hover/async-layer budget gate (2026-10-22): timeouts and timing accounting share the same
+  // LogHub; on a real machine, filter [kode-hover] in the log viewer to locate slow/timeout layers
   setHoverBudgetLogHub(logHub);
 
-  // PR1:语言服务指标接线——LogHub 时间线(详细记录开启时逐样本 [kode-lsm]),
-  // 详细开关默认关(kbengine.metrics.detailed);命令面板 kbengine.metrics.showSummary
-  // 输出聚合汇总(P50/P95/P99/命中率/计数)。
+  // PR1: language-service metrics wiring — the LogHub timeline (per-sample [kode-lsm] when detailed logging is on),
+  // the detailed switch defaults off (kbengine.metrics.detailed); the command palette kbengine.metrics.showSummary
+  // prints the aggregated summary (P50/P95/P99/hit rate/counts).
   setLanguageServiceMetricsLogHub(logHub);
   setDetailedRecordingEnabled(kbengineConfig.get<boolean>('metrics.detailed', false));
   const metricsChannel = vscode.window.createOutputChannel('Kode Language Service Metrics');
@@ -97,8 +97,8 @@ export function wireLogging(
     metricsChannel.append(getHostVitalsReport());
     metricsChannel.show();
   }));
-  // IDE-LINT-011:lint 规则能力清单——输出通道渲染规则表(单一事实源),
-  // 开关启用态按当前 vscode 配置实读(与 Problems 一致)。
+  // IDE-LINT-011: lint rule capability list — the rule table rendered into the output channel (single source of truth),
+  // with switch-enabled states read live from the current vscode config (consistent with Problems).
   const lintRulesChannel = vscode.window.createOutputChannel('Kode Lint Rules');
   context.subscriptions.push(lintRulesChannel);
   context.subscriptions.push(vscode.commands.registerCommand('kbengine.lintRules.showReport', () => {
@@ -108,8 +108,8 @@ export function wireLogging(
     }));
     lintRulesChannel.show();
   }));
-  // IDE-MET-007:卡顿取证入口——start 开采/stop 落盘(.cpuprofile+.window.txt
-  // 关联请求窗口);globalStorage 不可用时回落系统临时目录。
+  // IDE-MET-007: the jank-evidence entry — start mines / stop lands to disk (.cpuprofile + .window.txt
+  // pairing the request window); falls back to the system temp dir when globalStorage is unavailable.
   if (context.globalStoragePath) {
     setCpuProfileDirectory(context.globalStoragePath);
   }
@@ -128,7 +128,7 @@ export function wireLogging(
       vscode.window.showWarningMessage('Kode: no CPU profile is running');
     }
   }));
-  // IDE-MET-008:取消前后活动任务从账面对账,不拿空返回值推断工作已停止
+  // IDE-MET-008: active tasks before/after cancel are reconciled through the ledger; an empty return value never infers that work has stopped
   context.subscriptions.push(vscode.commands.registerCommand('kbengine.metrics.showActiveTasks', () => {
     metricsChannel.clear();
     metricsChannel.append(renderActiveTasksReport({
@@ -137,10 +137,10 @@ export function wireLogging(
     }));
     metricsChannel.show();
   }));
-  // RUST-220(旧 UI-003)性能面板:队列/缓存/索引生成/P95·P99/主要慢请求及
-  // 处理建议单份快照(纯核 renderPerformancePanelReport,渲染层零判定);
-  // 数据面与既有源同源(诊断调度 DIA-006+索引调度 RUST-187+三缓存 gauge+
-  // PR1 分位数汇总),全量分位数表仍由 showSummary 承载,本面板只聚焦榜单。
+  // RUST-220 (formerly UI-003) performance panel: queues/caches/index generation/P95·P99/top slow requests and
+  // handling advice in one snapshot (the pure core renderPerformancePanelReport; the render layer makes zero judgments);
+  // the data face shares sources with the existing ones (diagnostics dispatch DIA-006 + index dispatch RUST-187 + the three cache gauges +
+  // the PR1 percentile summary); the full percentile table stays with showSummary — this panel focuses on the leaderboard.
   context.subscriptions.push(vscode.commands.registerCommand('kbengine.metrics.showPerformancePanel', () => {
     const indexStatus = indexScheduler.getStatus();
     metricsChannel.clear();
@@ -179,7 +179,7 @@ export function wireLogging(
     }));
     metricsChannel.show();
   }));
-  // IDE-MET-005/006:宿主事件循环延迟与 CPU/RSS 自激活即采样(showSummary 面)
+  // IDE-MET-005/006: host event-loop lag and CPU/RSS sample as soon as they self-activate (the showSummary face)
   startEventLoopDelayMonitor();
   startHostVitalsMonitor();
   context.subscriptions.push({
@@ -188,7 +188,7 @@ export function wireLogging(
       stopHostVitalsMonitor();
     }
   });
-  // IDE-MET-004:读盘明细开关(默认关=只累计计数,明细环形缓冲不启用)
+  // IDE-MET-004: the disk-read detail switch (default off = counts only; the detail ring buffer stays disabled)
   setFileReadVerbose(kbengineConfig.get<boolean>('metrics.fileReadDetail', false));
   logViewer.subscribeLogHub(logHub);
 
@@ -197,7 +197,7 @@ export function wireLogging(
     logViewer.attachLogHub(logHub);
   }
 
-  // 注册日志相关命令
+  // Register the log-related commands
   const showLogViewerCommand = vscode.commands.registerCommand(
     'kbengine.logs.showViewer',
     () => logViewer.show()

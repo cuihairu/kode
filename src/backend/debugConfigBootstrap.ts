@@ -1,15 +1,24 @@
 /**
- * 批143(用户 2026-10-16 单 kode-debug-json.md):`.kbengine/debug.json` 缺失即
- * 自动生成,而不是让用户面对「没有这文件」或者一个光秃秃的 `{}`。
+ * Batch 143 (user sheet 2026-10-16, kode-debug-json.md): a missing
+ * `.kbengine/debug.json` is generated automatically, instead of leaving the
+ * user facing "no such file" or a bare `{}`.
  *
- * 几件事共用这一套机制(批142 的 `.pyi` 目录也接这里,不另写一份):
- * - 工作目录可由环境变量 `KBENGINE_WORKSPACE` 指定,取值走批141 的官方变量
- *   替换;优先级 环境变量 > 配置文件 `workspaceRoot` > 首个工作区根,被覆盖的
- *   取值逐条如实说明,当前生效值与来源同时写进骨架注释和 OUTPUT 流水;
- * - 没有配置文件时按本仓既有扫描逻辑(quickActionScanner 的一层 `.bat`/`.ps1`,
- *   词表只定分类不过滤)把扫到的脚本填进 `quickActions`,不另起一套识别规则;
- * - 骨架按 JSONC 写(带注释,同 `tsconfig.json` 口径),读配置前统一剥注释,
- *   否则「注释方便编辑」与「读得动」会互相打脸。
+ * Several features share this one mechanism (batch 142's `.pyi` directory also
+ * plugs in here; no second copy is written):
+ * - The working directory can be set by the `KBENGINE_WORKSPACE` environment
+ *   variable, whose value goes through batch 141's official variable
+ *   substitution; priority is env var > config-file `workspaceRoot` > first
+ *   workspace root. Overridden values are explained item by item as-is, and
+ *   the currently effective value plus its source land in both the skeleton
+ *   comments and the OUTPUT stream;
+ * - Without a config file, scripts found by this repo's existing scan logic
+ *   (quickActionScanner's one-level `.bat`/`.ps1`; the word list only
+ *   classifies, it never filters) fill `quickActions` — no separate
+ *   recognition rule set;
+ * - The skeleton is written as JSONC (commented, the same criteria as
+ *   `tsconfig.json`), and comments are stripped uniformly before reading the
+ *   config — otherwise "comments for easy editing" and "readable" would
+ *   undercut each other.
  */
 
 import * as fs from 'fs';
@@ -32,22 +41,25 @@ import {
 } from './managedDir';
 import { SOURCE_DEFAULT_COMPONENTS } from '../debugConfig';
 
-/** 生效工作目录与取舍说明落这个 OUTPUT 通道 */
+/** The effective working directory and its trade-off explanations land on this OUTPUT channel */
 export const DEBUG_CONFIG_CHANNEL_NAME = 'KBEngine 配置';
-/** 工作目录环境变量名:与本仓 KBENGINE_* 既有命名风格一致 */
+/** The working-directory env var name: consistent with this repo's existing KBENGINE_* naming style */
 export const DEBUG_WORKSPACE_ENV_VAR = 'KBENGINE_WORKSPACE';
 /**
- * 配置文件相对工作目录的固定位置(.kbengine 管理目录,与存根导出同居)。
- * 任务 B(用户令 2026-10-21):固定段改走托管目录统一解析——目录名可配置
- * (kbengine.managedDir,默认仍是 .kbengine),本常量保留为默认段的登记,
- * 生效段一律经 debugConfigRelativeSegments(managedDirName) 取。
+ * The config file's fixed location relative to the working directory (the
+ * .kbengine managed directory, sharing a home with stub export).
+ * Task B (user order 2026-10-21): the fixed segments moved to unified
+ * managed-directory resolution — the directory name is configurable
+ * (kbengine.managedDir, still defaulting to .kbengine); this constant stays
+ * as the registration of the default segment, and effective segments are
+ * always taken via debugConfigRelativeSegments(managedDirName).
  */
 export const DEBUG_CONFIG_RELATIVE_SEGMENTS = [
   MANAGED_DIR_DEFAULT,
   MANAGED_DIR_DEBUG_CONFIG_FILE
 ] as const;
 
-/** 配置文件相对段(任务 B):`<managedDir>/debug.json`,managedDirName 缺省走默认 */
+/** The config file's relative segment (task B): `<managedDir>/debug.json`; a missing managedDirName uses the default */
 export function debugConfigRelativeSegments(
   managedDirName: string = MANAGED_DIR_DEFAULT
 ): string[] {
@@ -70,7 +82,7 @@ export interface WorkspaceFolderLike {
 export interface ResolvedDebugWorkspace {
   root: string;
   source: WorkspaceRootSource;
-  /** 被更高优先级来源盖掉的取值,冲突时逐条说明取舍 */
+  /** Values overridden by a higher-priority source; on conflict, each trade-off is explained */
   overridden: string[];
 }
 
@@ -86,8 +98,10 @@ export function debugConfigPath(
 }
 
 /**
- * 剥 JSONC 注释(行注释加块注释)。字符串字面量里的 `//`、`/*` 一律不参与剥除,
- * 转义引号也正确跳过;块注释里的换行保留,行号不错位。
+ * Strips JSONC comments (line comments plus block comments). `//` and block
+ * openers inside string literals never take part in stripping, and escaped
+ * quotes are skipped correctly; newlines inside block comments are kept, so
+ * line numbers never shift.
  */
 export function stripJsonComments(text: string): string {
   let out = '';
@@ -137,7 +151,7 @@ export function stripJsonComments(text: string): string {
   return out;
 }
 
-/** 读用户配置:先剥注释再解析,坏 JSON 按没有配置处理(不打断用户) */
+/** Reads the user config: strip comments first, then parse; bad JSON is treated as no config (never interrupting the user) */
 export function parseDebugConfigText(text: string): Record<string, unknown> | null {
   try {
     const parsed = JSON.parse(stripJsonComments(text)) as unknown;
@@ -151,15 +165,17 @@ export function parseDebugConfigText(text: string): Record<string, unknown> | nu
 
 export interface ResolveWorkspaceInput {
   env?: Record<string, string | undefined>;
-  /** 已读到的配置内容(读不到/坏 JSON 传 null) */
+  /** The config content that was read (pass null when unreadable / bad JSON) */
   fileConfig?: Record<string, unknown> | null;
   workspaceFolders?: readonly WorkspaceFolderLike[];
 }
 
 /**
- * 解析当前生效的工作目录:环境变量 > 配置文件 workspaceRoot > 首个工作区根。
- * 取值一律先过批141 的官方变量替换(路径类语义用 empty 口径:替换不成视作没写,
- * 顺位回落下一档,不因为一个变量不存在就让整条链断掉)。
+ * Resolves the currently effective working directory: env var > config-file
+ * workspaceRoot > first workspace root. Every value first goes through
+ * batch 141's official variable substitution (path-class semantics use the
+ * empty criteria: a failed substitution counts as unset and falls through to
+ * the next tier — one missing variable never breaks the whole chain).
  */
 export function resolveDebugWorkspaceRoot(
   input: ResolveWorkspaceInput
@@ -202,11 +218,15 @@ export function resolveDebugWorkspaceRoot(
 }
 
 /**
- * 装配面(RUST-065):按既有链(环境变量 > 文件 workspaceRoot > 首个工作区根)
- * 解析当前生效工作目录。DebugConfigManager 的 debug.json 读写/watch、launch.json
- * 写入、pathMappings 默认值与 debugpy 预检统一经此取根——替换散落的「首个工作区
- * 根」硬编码:多根工作区或 KBENGINE_WORKSPACE/workspaceRoot 指到别的根时,
- * 读写不再落错根。同步面:fileConfig 读走真实 fs(与 ensureDebugConfig 同一套)。
+ * The assembly face (RUST-065): resolves the currently effective working
+ * directory along the existing chain (env var > file workspaceRoot > first
+ * workspace root). DebugConfigManager's debug.json read/write/watch,
+ * launch.json writes, pathMappings defaults, and the debugpy precheck all
+ * take the root through here — replacing scattered "first workspace root"
+ * hardcodes: with a multi-root workspace or when
+ * KBENGINE_WORKSPACE/workspaceRoot points at another root, reads and writes
+ * no longer land on the wrong root. Sync face: the fileConfig read uses the
+ * real fs (the same set as ensureDebugConfig).
  */
 export function resolveManagerWorkspaceRoot(
   folders: readonly WorkspaceFolderLike[],
@@ -239,14 +259,15 @@ export interface SkeletonInput {
 }
 
 /**
- * 生成带注释的 JSONC 骨架。每个字段写清含义,路径示例一律
- * `${workspaceFolder}/...` 形态(批141 用户令:打开即可编辑),当前生效的工作
- * 目录与其来源、被盖掉的来源一并落在注释里。
+ * Generates the commented JSONC skeleton. Every field's meaning is spelled
+ * out; path examples always take the `${workspaceFolder}/...` form (batch 141
+ * user order: editable the moment it opens); the currently effective working
+ * directory, its source, and the overridden sources all land in the comments.
  */
 export function buildDebugConfigSkeleton(input: SkeletonInput): string {
   const { workspace, actions } = input;
-  // 数组体按 JSON.stringify 的两格缩进再整体右移两格,落成与手写配置同形的
-  // 四格缩进;空数组直接写 [] 不换行
+  // Array bodies take JSON.stringify's two-space indent and shift right two more, landing as the same shape as a hand-written config's
+  // four-space indent; empty arrays are written [] on one line
   const jsonLines = JSON.stringify(actions, null, 2).split('\n');
   const actionJson = actions.length === 0
     ? '[]'
@@ -302,12 +323,12 @@ export interface DebugConfigBootstrapDeps {
   readFile: (path: string) => string;
   writeFile: (path: string, content: string) => void;
   mkdir: (dir: string) => void;
-  /** 读工作目录一层(扫描脚本用);读不到由注入的实现自行抛 */
+  /** Reads one level of the working directory (used by the script scan); an unreadable dir is thrown by the injected implementation itself */
   listDir: (root: string) => DirectoryEntry[];
   log: (line: string) => void;
 }
 
-/** 目录项 kind 常量:2 = Directory(vscode.FileSystemKind 同值,fake-vscode 未导出枚举) */
+/** Directory-entry kind constant: 2 = Directory (the vscode.FileSystemKind value; fake-vscode does not export the enum) */
 const DIRECTORY_ENTRY_KIND_DIRECTORY = 2;
 
 export const fileSystemBootstrapDeps: DebugConfigBootstrapDeps = {
@@ -331,18 +352,18 @@ export const fileSystemBootstrapDeps: DebugConfigBootstrapDeps = {
       type: entry.isFile() ? FILE_SYSTEM_KIND_FILE : DIRECTORY_ENTRY_KIND_DIRECTORY
     })),
   log: () => {
-    // 默认不落盘日志:激活期调用方接自己的 OUTPUT 通道
+    // No disk logging by default: activation-time callers hook up their own OUTPUT channel
   }
 };
 
 export interface EnsureDebugConfigOptions {
   env?: Record<string, string | undefined>;
   workspaceFolders?: readonly WorkspaceFolderLike[];
-  /** 覆盖 deps.listDir(测试与虚拟文件系统场景) */
+  /** Overrides deps.listDir (tests and virtual-filesystem scenarios) */
   listDir?: (root: string) => DirectoryEntry[];
-  /** 额外扫描根(如 KBEngine assetsRoot);配置仍写到生效工作目录 */
+  /** Extra scan roots (e.g. the KBEngine assetsRoot); the config still writes to the effective working directory */
   scanRoots?: readonly string[];
-  /** 托管目录名(任务 B,kbengine.managedDir 生效值);缺省走默认 .kbengine */
+  /** The managed directory name (task B; the effective kbengine.managedDir value); the default .kbengine when unset */
   managedDirName?: string;
 }
 
@@ -356,14 +377,16 @@ export interface EnsureDebugConfigResult {
   status: EnsureDebugConfigStatus;
   workspaceRoot: string;
   workspaceSource: WorkspaceRootSource | null;
-  /** 生成进骨架的动作条数 */
+  /** The number of actions generated into the skeleton */
   scannedActions: number;
 }
 
 /**
- * 缺失即生成:文件在就直接返回(绝不覆盖用户文件),不在则按生效工作目录建目录、
- * 写骨架,并把生效值与来源记进 OUTPUT 流水。写入失败只如实回报,不影响扩展其余
- * 能力。
+ * Generate when missing: an existing file returns directly (user files are
+ * never overwritten); an absent one creates the directory under the effective
+ * working directory, writes the skeleton, and records the effective value and
+ * its source into the OUTPUT stream. A failed write is only reported as-is
+ * and never affects the extension's other capabilities.
  */
 export function ensureDebugConfig(
   deps: DebugConfigBootstrapDeps = fileSystemBootstrapDeps,
@@ -372,7 +395,7 @@ export function ensureDebugConfig(
   const env = options.env ?? process.env;
   const folders = options.workspaceFolders ?? [];
   const listDir = options.listDir ?? deps.listDir;
-  // 托管目录名(任务 B):debug.json 与存根导出同走一套默认/配置解析
+  // Managed directory name (task B): debug.json and stub export share one default/config resolution set
   const managedDirName = resolveManagedDirName(options.managedDirName).name;
 
   const resolved = resolveDebugWorkspaceRoot({
@@ -454,7 +477,7 @@ function scanCandidates(
   try {
     return scanBatchScriptsInRoots(roots, root => listDir(root));
   } catch {
-    // 目录读不到(权限/虚拟文件系统):按无脚本生成空 quickActions,不打断激活
+    // Directory unreadable (permissions / virtual filesystem): generate empty quickActions as if no scripts; activation is never interrupted
     return [];
   }
 }

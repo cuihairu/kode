@@ -1,21 +1,29 @@
 /**
- * IDE-NAV-018:def 内类型名/实体名/接口名引用查询(Shift+F12)。
+ * IDE-NAV-018: reference lookup (Shift+F12) for type / entity / interface
+ * names inside a def.
  *
- * 用户反馈(2026-10-30):def 内 Shift+F12 未展示引用。NAV-001/002/003 已覆盖
- * 方法名(实现+receiver 调用)与属性名(self 访问),但类型名(<Type>/<Arg>/<of>
- * 值)、实体名(<Parent> 值)与接口名(<Interface> 值)不在引用链上——
- * findDefSymbolInfo 只认 Properties/方法段,这些符号落 null(见
- * languageProviders.getSymbolNodeInfo)。本模块补上:
+ * User feedback (2026-10-30): Shift+F12 inside a def showed no references.
+ * NAV-001/002/003 already cover method names (implementations + receiver
+ * calls) and property names (self accesses), but type names (<Type>/<Arg>/<of>
+ * values), entity names (<Parent> values) and interface names (<Interface>
+ * values) were not on the reference chain — findDefSymbolInfo only knows the
+ * Properties/method sections, so those symbols fell to null (see
+ * languageProviders.getSymbolNodeInfo). This module adds:
  *
- *  - 类型名(types.xml 自定义类型)→ 全工作区 .def/.types.xml 使用处
- *    (复用 scanTypeReferencesInXml,与 NAV-017 同扫描口径);
- *  - 类型名(实体类型)→ 全工作区 .def 的 <Parent>/<Type> 使用处;
- *  - 实体名(<Parent> 值)→ 全工作区 .def 的 <Parent>/<Type> 使用处 + 实体 def;
- *  - 接口名(<Interface> 值)→ 全工作区 .def 的 <Interface> 使用处 + 接口 def。
+ *  - type name (types.xml custom type) -> every .def/.types.xml use across
+ *    the workspace (reuses scanTypeReferencesInXml, same scan contract as
+ *    NAV-017);
+ *  - type name (entity type) -> <Parent>/<Type> uses across all workspace .def;
+ *  - entity name (<Parent> value) -> <Parent>/<Type> uses across all workspace
+ *    .def plus the entity def;
+ *  - interface name (<Interface> value) -> <Interface> uses across all
+ *    workspace .def plus the interface def.
  *
- * 内建类型(UINT32 等)与容器字面(ARRAY/FIXED_DICT)无引用面(同 NAV-017)。
- * includeDeclaration 语义与 def 面一致(true 含声明,false 只回引用位);
- * 空结果如实 null(调用方约定,不虚构)。
+ * Built-in types (UINT32 etc.) and container literals (ARRAY/FIXED_DICT) have
+ * no reference face (same as NAV-017). includeDeclaration semantics match the
+ * def face (true keeps the declaration, false returns reference locations
+ * only); an empty result faithfully returns null (caller contract, nothing is
+ * fabricated).
  */
 
 import * as vscode from 'vscode';
@@ -40,7 +48,7 @@ import {
 import { scanTypeReferencesInXml, type TypesXmlRefSite } from './typesXmlReferences';
 import { INTERFACE_WRAPPER_NAMES } from './backend/defRenamer';
 
-/** 容器字面不是类型符号(scanTypeReferencesInXml 同口径) */
+/** Container literals are not type symbols (same contract as scanTypeReferencesInXml) */
 const CONTAINER_LITERALS = new Set(['ARRAY', FIXED_DICT_TYPE_NAME]);
 
 export type DefSymbolReferenceKind = 'type' | 'parent' | 'interface';
@@ -50,7 +58,7 @@ export interface DefSymbolReferenceTarget {
   name: string;
 }
 
-/** offset 处 word(与 vscode getWordRangeAtPosition /\w+/ 同规则) */
+/** The word at the offset (same rule as vscode getWordRangeAtPosition /\w+/) */
 function wordAt(content: string, offset: number): string {
   let start = offset;
   let end = offset;
@@ -64,9 +72,10 @@ function wordAt(content: string, offset: number): string {
 }
 
 /**
- * 识别 def 光标处符号的引用类:光标落在 <Type>/<Arg>/<of> 值内为类型名,
- * <Parent> 值内为父实体名,<Interfaces> 子 <Interface> 值内为接口名。
- * 标签名/容器字面/其他上下文返回 null。
+ * Classifies the reference kind of the symbol under the def cursor: inside a
+ * <Type>/<Arg>/<of> value it is a type name, inside a <Parent> value a parent
+ * entity name, inside an <Interface> value under <Interfaces> an interface
+ * name. Tag names / container literals / other contexts return null.
  */
 export function resolveDefSymbolReferenceTarget(
   content: string,
@@ -88,9 +97,9 @@ export function resolveDefSymbolReferenceTarget(
 
   let node: DefElementNode | null = element;
   while (node) {
-    // KR-AUD-77:引擎在 <Interfaces> 下认四种 wrapper 拼写(interface/Interface/
-    // type/Type,entitydef.cpp:563-566)——直挂 <Interfaces> 的 wrapper 优先于
-    // 下方 Type 分支判定为接口引用;<Interfaces> 外的同名 <Type> 仍是属性类型。
+    // KR-AUD-77: the engine accepts four wrapper spellings under <Interfaces> (interface/Interface/
+    // type/Type, entitydef.cpp:563-566) — a wrapper hanging directly under <Interfaces> takes priority over
+    // the Type branch below and is judged an interface reference; a same-named <Type> outside <Interfaces> stays a property type.
     if (
       INTERFACE_WRAPPER_NAMES.has(node.name) &&
       node.parent?.name === 'Interfaces' &&
@@ -117,7 +126,7 @@ export function resolveDefSymbolReferenceTarget(
   return null;
 }
 
-/** 读取文件内容,优先开着的文档缓冲(与导航落点同口径);磁盘腿走共享原文缓存记账入口(2026-11-24 缓存收口批) */
+/** Reads file content, preferring open document buffers (same contract as the navigation landing); the disk leg goes through the shared raw-text cache accounting entry (2026-11-24 cache closure batch) */
 function readFileContentForScan(filePath: string): string {
   const openDocument = vscode.workspace.textDocuments.find(doc => doc.fileName === filePath);
   return openDocument ? openDocument.getText() : readFileSyncUtf8Recorded(filePath);
@@ -132,7 +141,7 @@ function walkElements(node: DefElementNode, visit: (el: DefElementNode) => void)
   }
 }
 
-/** 把 [startOffset,endOffset) 值区间的空白分隔 token 逐个定位,等于 target 的记位 */
+/** Locates each whitespace-separated token in the [startOffset,endOffset) value range and records the ones equal to target */
 function collectTokenSites(
   document: DefDocument,
   file: string,
@@ -163,7 +172,7 @@ function collectTokenSites(
   }
 }
 
-/** 扫描单个 def 内容里所有 <tagName> 值等于 target 的引用位 */
+/** Scans one def's content for every reference location where a <tagName> value equals target */
 function scanDefTagValueSites(
   content: string,
   file: string,
@@ -180,7 +189,7 @@ function scanDefTagValueSites(
     if (el.name !== tagName) {
       return;
     }
-    // KR-AUD-77:接口 wrapper 仅在 <Interfaces> 直挂时算接口引用
+    // KR-AUD-77: an interface wrapper counts as an interface reference only when hanging directly under <Interfaces>
     if (onlyDirectInterfacesChild && el.parent?.name !== 'Interfaces') {
       return;
     }
@@ -196,7 +205,7 @@ async function enumerateDefFiles(
   return uris.map(uri => uri.fsPath);
 }
 
-/** 全工作区 .def + types.xml 中 target 类型名的使用处(复用 NAV-017 扫描) */
+/** Uses of the target type name across workspace .def + types.xml (reuses the NAV-017 scan) */
 async function collectCustomTypeSites(
   name: string,
   token?: vscode.CancellationToken
@@ -214,13 +223,13 @@ async function collectCustomTypeSites(
     try {
       sites.push(...scanTypeReferencesInXml(readFileContentForScan(file), file, name));
     } catch {
-      // 单文件读取失败不拖垮整次引用查询
+      // A single failed file read never drags down the whole reference query
     }
   }
   return sites;
 }
 
-/** 全工作区 .def 中 target 实体名的引用位:<Parent> 子实体 + <Type>/<Arg>/<of> 实体引用 */
+/** Reference locations of the target entity name across workspace .def: <Parent> child entities + <Type>/<Arg>/<of> entity references */
 async function collectEntitySites(
   name: string,
   token?: vscode.CancellationToken
@@ -243,7 +252,7 @@ async function collectEntitySites(
   return sites;
 }
 
-/** 全工作区 .def 中 target 接口名的引用位:<Interface> 值 */
+/** Reference locations of the target interface name across workspace .def: <Interface> values */
 async function collectInterfaceSites(
   name: string,
   token?: vscode.CancellationToken
@@ -260,9 +269,9 @@ async function collectInterfaceSites(
     } catch {
       continue;
     }
-    // KR-AUD-77:引擎认四种 wrapper 拼写(复用 defRenamer.INTERFACE_WRAPPER_NAMES,
-    // entitydef.cpp:563-566);仅 <Interfaces> 直挂的 wrapper 算接口引用,
-    // 属性 <Type> 等同名元素不误计。
+    // KR-AUD-77: the engine accepts four wrapper spellings (reuses defRenamer.INTERFACE_WRAPPER_NAMES,
+    // entitydef.cpp:563-566); only wrappers hanging directly under <Interfaces> count as interface references,
+    // same-named elements such as property <Type> are never miscounted.
     sites.push(
       ...[...INTERFACE_WRAPPER_NAMES].flatMap(tag =>
         scanDefTagValueSites(content, file, tag, name, true)
@@ -280,8 +289,10 @@ function toLocation(site: TypesXmlRefSite): vscode.Location {
 }
 
 /**
- * def 内类型名/实体名/接口名引用查询入口。光标不在上述符号上(或符号
- * 不可解析)返回 null;空结果也返回 null(调用方约定,不虚构)。
+ * Entry for reference lookups of type / entity / interface names inside a
+ * def. Returns null when the cursor is not on one of those symbols (or the
+ * symbol cannot be resolved); an empty result also returns null (caller
+ * contract, nothing is fabricated).
  */
 export async function provideDefSymbolReferences(
   document: vscode.TextDocument,
@@ -309,7 +320,7 @@ export async function provideDefSymbolReferences(
   let sites: TypesXmlRefSite[] = [];
 
   if (target.kind === 'type') {
-    // 自定义类型(types.xml)→ 全工作区使用处 + types.xml 声明
+    // Custom types (types.xml) -> workspace-wide uses + the types.xml declaration
     if (findCustomTypeInfo(target.name, document)) {
       sites = await collectCustomTypeSites(target.name, token);
       const decl = findCustomTypeDeclarationInfo(target.name, workspaceRoot);
@@ -320,7 +331,7 @@ export async function provideDefSymbolReferences(
         );
       }
     } else if (findEntityDefinitionFile(target.name, document)) {
-      // 实体类型 → 实体引用 + 实体 def
+      // Entity types -> entity references + the entity def
       sites = await collectEntitySites(target.name, token);
       const entityPath = findEntityDefinitionFile(target.name, document);
       if (entityPath) {

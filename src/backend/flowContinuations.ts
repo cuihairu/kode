@@ -1,25 +1,35 @@
 /**
- * KFLOW 引擎回调与异步续段(FLOW-010,G2 的请求↔回调契约关联核)。
+ * KFLOW engine callbacks and async continuations (FLOW-010, the G2
+ * request<->callback contract-association core).
  *
- * 验收:创建实体、数据库返回、timer 等以契约关联请求和回调;回调未可确定
- * 绑定时保留断点与原因。
+ * Acceptance: entity creation, database returns, timers and the like
+ * associate request and callback through a contract; when a callback cannot
+ * be bound definitively, the breakpoint and its reason are kept.
  *
- * 口径:
- *   - 三族契约逐条登记(trigger 带 fork 源锚,出处 docs/knowledge/api-baseapp.md
+ * Contract:
+ *   - The three contract families are registered item by item (triggers carry
+ *     fork source anchors, from docs/knowledge/api-baseapp.md
  *     /api-baseapp-entity.md/api-cellapp.md/api-loginapp-dbmgr-logger.md):
- *     ① KBEngine 模块异步 API(callback 实参,创建实体/数据库返回/urlopen/
- *     timer);② 实体方法(writeToDB 回调、addTimer→onTimer 固定契约续段);
- *     ③ FLOW-009 桥 pairsWith(loginapp db 回程、interfaces 脚本 Response);
- *   - callSite 发现:逐文件解析图里 calleeRef 形如 KBEngine.<api>/self.<api>
- *     的语法锚边(契约 API 在脚本侧被覆盖定义时是用户代码,不入契约面);
- *   - callback 实参提取:调用点单行内平衡括号+顶层逗号切分;跨行调用不解析
- *     → 断点 multiline-call(如实,不猜);
- *   - 绑定目标:裸名→同文件模块函数节点/宿主解析(跨文件);self.<m>→类方法
- *     解析;lambda→断点(内联无帧);None/缺位→断点;其余表达式→断点
- *     callback-target-unprovable;
- *   - 同步面不声称:createEntity/createEntityLocally 直接返回实体无回调,
- *     不产任何续段边;
- *   - 断点全部落图(fromNode→unresolved 节点带原因码),不是只进清单。
+ *     (1) KBEngine module async APIs (callback arguments: entity creation /
+ *     database returns / urlopen / timer); (2) entity methods (writeToDB
+ *     callbacks; addTimer->onTimer as a fixed-contract continuation);
+ *     (3) FLOW-009 bridge pairsWith (loginapp db round-trips, interfaces
+ *     script Response);
+ *   - callSite discovery: syntax-anchored edges in the per-file parse graph
+ *     whose calleeRef looks like KBEngine.<api>/self.<api> (when a contract
+ *     API is overridden in script code it is user code and stays out of the
+ *     contract face);
+ *   - callback argument extraction: balanced parentheses within the call's
+ *     single line + top-level comma splitting; multi-line calls are not
+ *     parsed -> the breakpoint multiline-call (as-is, no guessing);
+ *   - bind targets: bare name -> same-file module function node / host
+ *     resolution (cross-file); self.<m> -> class method resolution;
+ *     lambda -> breakpoint (inline, no frame); None/absent -> breakpoint;
+ *     any other expression -> breakpoint callback-target-unprovable;
+ *   - the sync face makes no claim: createEntity/createEntityLocally return
+ *     the entity directly with no callback and produce no continuation edges;
+ *   - breakpoints all land in the graph (fromNode -> an unresolved node with
+ *     a reason code), never just a list.
  */
 
 import {
@@ -32,13 +42,13 @@ import {
 import type { FlowCallResolverResult } from './flowCallResolver';
 import type { FlowBridgeScanResult } from './flowBridges';
 
-/** 异步 API 契约(callback 实参索引;callbackIndex=null=固定契约续段) */
+/** Async API contract (callback argument index; callbackIndex=null = fixed-contract continuation) */
 export interface FlowAsyncApiContract {
   receiver: 'module' | 'entity';
   apiName: string;
   callbackIndex: number | null;
   callbackParams: string[];
-  /** 固定契约续段方法名(addTimer→onTimer) */
+  /** Fixed-contract continuation method name (addTimer->onTimer) */
   continuationMethod?: string;
   trigger: string;
 }
@@ -68,7 +78,7 @@ export const ASYNC_ENTITY_APIS: readonly FlowAsyncApiContract[] = [
   }
 ];
 
-/** 同步面(直接返回实体,无回调):不声称异步对,零边 */
+/** The sync face (returns the entity directly, no callback): claims no async pair, zero edges */
 export const SYNC_MODULE_APIS: readonly string[] = ['createEntity', 'createEntityLocally'];
 
 export type FlowContinuationBreakpointCode =
@@ -84,27 +94,27 @@ export interface FlowContinuationInput {
   rootKey: string;
   files: string[];
   resolveFile: (filePath: string) => FlowCallResolverResult | null;
-  /** 调用点行原文(宿主供给;单行契约面;line=解析层 callSite 行,0 基工作区口径) */
+  /** The call site's raw line (host-supplied; a single-line contract face; line = the resolution layer's callSite line, zero-based workspace criteria) */
   lineTextAt: (filePath: string, line: number) => string;
-  /** 跨文件模块函数解析:名 → 声明位置;null=不可证 */
+  /** Cross-file module function resolution: name -> declaration location; null = unprovable */
   resolveModuleFunction: (name: string) => { filePath: string; line: number } | null;
-  /** 类方法解析:类名+方法名 → 声明位置(宿主按类表);null=未定义 */
+  /** Class method resolution: class name + method name -> declaration location (host consults the class table); null = undefined */
   resolveClassMethod: (
     className: string,
     methodName: string
   ) => { filePath: string; line: number } | null;
-  /** FLOW-009 扫描结果(桥 pairsWith 连线输入) */
+  /** FLOW-009 scan result (the input for bridge pairsWith wiring) */
   bridgeScan?: FlowBridgeScanResult;
 }
 
 export interface FlowContinuationLink {
   kind: 'argument-callback' | 'timer-fixed' | 'bridge-roundtrip';
   apiName: string;
-  /** 调用点所在帧/请求回调帧(文件图或桥扫描节点) */
+  /** The frame/request-callback frame the call site sits in (file-graph or bridge-scan node) */
   fromNodeId: string;
-  /** 回调帧 */
+  /** The callback frame */
   toNodeId: string;
-  /** 契约关联边(async-callback,declaration-contract) */
+  /** The contract-association edge (async-callback, declaration-contract) */
   edge: FlowGraphEdge;
   trigger: string;
 }
@@ -114,7 +124,7 @@ export interface FlowContinuationBreakpoint {
   detail: string;
   trigger: string;
   callSite: FlowSourceLocation | null;
-  /** 断点落图边(fromNode→unresolved 节点);bridge 族可为 null(记录面) */
+  /** Breakpoint-to-graph edge (fromNode -> an unresolved node); the bridge family may be null (the record face) */
   edge: FlowGraphEdge | null;
 }
 
@@ -122,7 +132,7 @@ export interface FlowScriptResponseCheck {
   process: 'loginapp' | 'dbmgr' | 'interfaces' | 'logger';
   requestCallback: string;
   responseApi: string;
-  /** 入口模块内发现 Response 调用(请求帧内)→契约完成;false=在途记录悬挂 */
+  /** A Response call discovered inside the entry module (within the request frame) -> contract complete; false = the in-flight record stays hanging */
   completed: boolean;
   detail: string;
 }
@@ -133,7 +143,7 @@ export interface FlowContinuationResult {
   scriptResponses: FlowScriptResponseCheck[];
 }
 
-/** 调用点单行实参提取:apiName( 起平衡括号+顶层逗号切分;跨行→null */
+/** Call-site single-line argument extraction: from apiName( takes the balanced parens + top-level comma split; multi-line -> null */
 export const callArgumentsOnLine = (lineText: string, apiName: string): string[] | null => {
   const start = lineText.indexOf(`${apiName}(`);
   if (start < 0) {
@@ -179,7 +189,7 @@ export const callArgumentsOnLine = (lineText: string, apiName: string): string[]
     }
     current += ch;
   }
-  return null; // 括号未在本行闭合:跨行调用,不解析
+  return null; // The parenthesis does not close on this line: a multi-line call, not parsed
 };
 
 const breakpointNodeLabel: Record<FlowContinuationBreakpointCode, string> = {
@@ -277,11 +287,11 @@ export function linkContinuations(input: FlowContinuationInput): FlowContinuatio
       const calleeRef = edge.evidence.detail;
       const callerRole = caller?.role ?? 'unknown';
 
-      // ── 模块异步 API:KBEngine.<api>(...) ──
+      // -- module async APIs: KBEngine.<api>(...) --
       if (calleeRef.startsWith('KBEngine.')) {
         const apiName = calleeRef.slice('KBEngine.'.length);
         if (SYNC_MODULE_APIS.includes(apiName)) {
-          continue; // 同步面:不声称异步对
+          continue; // The sync face: claims no async pair
         }
         const contract = ASYNC_MODULE_APIS.find(api => api.apiName === apiName);
         if (!contract || contract.callbackIndex === null) {
@@ -326,7 +336,7 @@ export function linkContinuations(input: FlowContinuationInput): FlowContinuatio
         const bare = /^([A-Za-z_][A-Za-z0-9_]*)$/.exec(callbackArg);
         let targetId: string | null = null;
         if (bare) {
-          // 同文件模块函数节点优先(解析图已有帧)
+          // Same-file module function nodes take priority (the parse graph already has the frame)
           const localFn = result.nodes.find(
             node =>
               node.kind === 'function' &&
@@ -383,7 +393,7 @@ export function linkContinuations(input: FlowContinuationInput): FlowContinuatio
         continue;
       }
 
-      // ── 实体方法异步契约:self.<api>(...) ──
+      // -- entity-method async contracts: self.<api>(...) --
       if (calleeRef.startsWith('self.')) {
         const apiName = calleeRef.slice('self.'.length);
         const contract = ASYNC_ENTITY_APIS.find(api => api.apiName === apiName);
@@ -392,7 +402,7 @@ export function linkContinuations(input: FlowContinuationInput): FlowContinuatio
         }
         const className = caller?.entity?.name ?? null;
         if (contract.continuationMethod) {
-          // 固定契约续段(addTimer→onTimer):不取实参,查类表
+          // Fixed-contract continuation (addTimer->onTimer): no arguments taken, consult the class table
           if (!className) {
             pushBreakpoint({
               code: 'callback-target-unprovable',
@@ -444,7 +454,7 @@ export function linkContinuations(input: FlowContinuationInput): FlowContinuatio
           });
           continue;
         }
-        // 实参形态(writeToDB);固定续段形态已在上面 continue
+        // Argument form (writeToDB); the fixed-continuation form already continued above
         if (contract.callbackIndex === null) {
           continue;
         }
@@ -549,7 +559,7 @@ export function linkContinuations(input: FlowContinuationInput): FlowContinuatio
     }
   }
 
-  // ── 桥 pairsWith 连线(FLOW-009 元数据 → FLOW-010 关联) ──
+  // -- bridge pairsWith wiring (FLOW-009 metadata -> FLOW-010 association) --
   if (input.bridgeScan) {
     const bindings = input.bridgeScan.bindings;
     for (const binding of bindings) {
@@ -599,7 +609,7 @@ export function linkContinuations(input: FlowContinuationInput): FlowContinuatio
         });
         continue;
       }
-      // script-response:入口模块内是否发现 <Response> 调用(请求帧内)
+      // script-response: whether a <Response> call was found inside the entry module (within the request frame)
       const handlerFilePath = binding.handlerNode.fn?.filePath ?? '';
       const fileResult = input.resolveFile(handlerFilePath);
       if (!fileResult) {

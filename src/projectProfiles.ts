@@ -1,51 +1,61 @@
 /**
- * 项目 profile 身份(IDE-PRJ-001):一个 profile = 一套 assets 根 + engine 根
- * 组合 + 显示名。同一工作区可保存多套组合,各自持有独立的持久稳定 ID——
- * ID 只在创建时分配一次(randomUUID),之后存取/改名/改根都以 ID 为键,
- * 显示名绝不是主键(两条同名共存、改名不丢身份),组合路径变了身份也不漂移。
- * 持久化走 workspaceState(Memento,逐工作区落盘),重启后 ID 照旧读回;
- * 极简装配上下文(无 workspaceState)退化为会话内记忆:功能可用只是不跨重启。
+ * Project profile identity (IDE-PRJ-001): a profile = one assets-root +
+ * engine-root combination plus a display name. One workspace can hold several
+ * combinations, each with its own persistent stable ID — the ID is assigned
+ * exactly once at creation (randomUUID); afterwards every read/rename/root
+ * change keys on the ID. The display name is never the primary key (two
+ * same-named profiles coexist; renaming never loses identity), and identity
+ * does not drift when the combination's paths change. Persistence goes
+ * through workspaceState (Memento, per-workspace disk), so IDs read back
+ * intact after a restart; a minimal assembly context (no workspaceState)
+ * degrades to in-session memory: the feature works, it just does not survive
+ * a restart.
  */
 
 import { randomUUID } from 'crypto';
 import type * as vscode from 'vscode';
 import { normalizeReloadChannelConfig, type ReloadChannelConfig } from './backend/hotReloadTransport';
 
-/** 一条 profile 记录:身份是 id,其余字段都可变 */
+/** One profile record: identity is the id; every other field is mutable */
 export interface ProjectProfile {
-  /** 稳定 ID:创建时一次分配,持久化,不随显示名/路径变化 */
+  /** Stable ID: assigned once at creation, persisted, independent of display-name/path changes */
   readonly id: string;
   displayName: string;
   assetsRoot: string;
   engineRoot: string;
-  /** Python 解释器路径(IDE-PRJ-004);null=缺失(如实记录,不伪造) */
+  /** Python interpreter path (IDE-PRJ-004); null = missing (recorded as-is, never fabricated) */
   interpreterPath: string | null;
-  /** 解释器来源(setting/path/missing),随路径一并记录 */
+  /** Interpreter provenance (setting/path/missing), recorded alongside the path */
   interpreterSource: string;
   /**
-   * 部署级热更新通道(IDE-HOT-102,设计 §5.1):本 profile 下挂的
-   * hotReload 段(通道选择 + 参数)。undefined=未配,发送回落既有
-   * kbengine.hotReload.actionName quick action 通道(行为与现状一致)。
-   * 持久化读回经 normalizeReloadChannelConfig 校验,畸形如实按未配。
-   */
+ * Deployment-grade hot-reload channel (IDE-HOT-102, design §5.1): the
+ * hotReload section hanging off this profile (channel choice + params).
+ * undefined = unconfigured; sending falls back to the existing
+ * kbengine.hotReload.actionName quick-action channel (behavior identical to
+ * the status quo). Persistence read-back is validated through
+ * normalizeReloadChannelConfig; malformed shapes are faithfully treated as
+ * unconfigured.
+ */
   hotReload?: ReloadChannelConfig;
 }
 
 export type ProjectProfilePatch = Partial<Omit<ProjectProfile, 'id'>>;
 
-/** 新建输入:解释器字段可省(缺省按缺失记录) */
+/** Create input: interpreter fields may be omitted (omission is recorded as missing) */
 export type ProjectProfileInput = Omit<ProjectProfile, 'id' | 'interpreterPath' | 'interpreterSource'> & {
   interpreterPath?: string | null;
   interpreterSource?: string;
 };
 
-/** workspaceState 持久化键(v1:结构变化时换新键,不迁移旧形态) */
+/** workspaceState persistence key (v1: a new key on structural change; old shapes are not migrated) */
 export const PROJECT_PROFILES_STATE_KEY = 'kbengine.projectProfiles.v1';
 
 /**
- * 持久化载荷校验+归一:基础四字段缺一视为损坏整条跳过;解释器字段是
- * IDE-PRJ-004 后加的,旧记录没有时归一为缺失(null/'missing')而不是丢弃
- * (身份先于字段存在,字段向后兼容)。
+ * Persistence payload validation + normalization: a record missing any of
+ * the four base fields is corrupt and skipped whole; the interpreter fields
+ * were added after IDE-PRJ-004, so old records without them normalize to
+ * missing (null/'missing') instead of being dropped (identity predates the
+ * fields; fields are backward compatible).
  */
 function normalizeProfileEntry(value: unknown): ProjectProfile | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -65,8 +75,8 @@ function normalizeProfileEntry(value: unknown): ProjectProfile | null {
     typeof record.interpreterPath === 'string' ? record.interpreterPath : null;
   const interpreterSource =
     typeof record.interpreterSource === 'string' ? record.interpreterSource : 'missing';
-  // IDE-HOT-102:hotReload 段是后加的,旧记录没有(undefined=未配,回落
-  // actionName 通道);有则经通道配置校验归一,畸形段如实按未配(不猜)。
+  // IDE-HOT-102: the hotReload section was added later; old records lack it (undefined = unconfigured, falls back
+  // to the actionName channel); when present it is normalized through channel-config validation, and a malformed section is faithfully treated as unconfigured (no guessing).
   const hotReload = normalizeReloadChannelConfig(record.hotReload);
   return {
     id: record.id,
@@ -79,7 +89,7 @@ function normalizeProfileEntry(value: unknown): ProjectProfile | null {
   };
 }
 
-/** 读出面统一:有 memento 读持久层,否则读会话记忆(极简装配上下文) */
+/** Unified read face: read the persistence layer when a memento exists, otherwise in-session memory (minimal assembly context) */
 function readProfiles(memento: vscode.Memento | undefined, session: ProjectProfile[]): ProjectProfile[] {
   if (!memento) {
     return session;
@@ -91,7 +101,7 @@ function readProfiles(memento: vscode.Memento | undefined, session: ProjectProfi
 }
 
 export class ProjectProfileStore {
-  /** 无 memento 时的会话记忆(与 memento 互斥使用,见 readProfiles) */
+  /** In-session memory when no memento exists (mutually exclusive with the memento; see readProfiles) */
   private readonly sessionProfiles: ProjectProfile[] = [];
 
   constructor(private readonly memento?: vscode.Memento) {}
@@ -105,7 +115,7 @@ export class ProjectProfileStore {
     return found ? { ...found } : null;
   }
 
-  /** 新建一条 profile:分配稳定 ID 后整表落盘(幂等键冲突时重摇 ID) */
+  /** Create a profile: assign the stable ID, then persist the whole table (re-roll the ID on an idempotency key clash) */
   async create(input: ProjectProfileInput): Promise<ProjectProfile> {
     const profiles = readProfiles(this.memento, this.sessionProfiles);
     let id = randomUUID();
@@ -119,15 +129,15 @@ export class ProjectProfileStore {
       engineRoot: input.engineRoot,
       interpreterPath: input.interpreterPath ?? null,
       interpreterSource: input.interpreterSource ?? 'missing',
-      // KR-AUD-66:新建输入同样携带 hotReload 段(此前字面量漏拷贝,
-      // create 路径配的通道静默丢失,只有 update/saveHotReload 路径能落)
+      // KR-AUD-66: create input carries the hotReload section too (the literal used to miss the copy,
+      // so a channel configured on the create path was silently lost; only the update/saveHotReload paths could land it)
       ...(input.hotReload ? { hotReload: input.hotReload } : {})
     };
     await this.persist([...profiles, created]);
     return { ...created };
   }
 
-  /** 按 ID 更新可变字段:身份不动;ID 不存在返回 null(不静默新建) */
+  /** Update mutable fields by ID: identity untouched; returns null for an unknown ID (never silently creates) */
   async update(id: string, patch: ProjectProfilePatch): Promise<ProjectProfile | null> {
     const profiles = readProfiles(this.memento, this.sessionProfiles);
     const index = profiles.findIndex(profile => profile.id === id);
@@ -141,20 +151,23 @@ export class ProjectProfileStore {
   }
 
   /**
-   * 按 profile 保存根与引擎路径(IDE-PRJ-002):只动目标记录的路径字段,
-   * 身份与其余字段不动;整表落盘保证其他 profile 记录字节原样——两个
-   * profile 的根路径在重启(新 store 同一 memento)后仍各自独立可读回。
-   * 未知 ID 返回 null,绝不静默新建。
-   */
+ * Save roots and engine path per profile (IDE-PRJ-002): only the target
+ * record's path fields move; identity and every other field stay put. The
+ * whole table is persisted so other profile records stay byte-identical —
+ * after a restart (a fresh store over the same memento) both profiles' root
+ * paths still read back independently. Unknown ID returns null; never
+ * silently creates.
+ */
   async saveRoots(id: string, roots: { assetsRoot?: string; engineRoot?: string }): Promise<ProjectProfile | null> {
     return this.update(id, roots);
   }
 
   /**
-   * 按 profile 记录 Python 解释器与来源(IDE-PRJ-004):只动解释器两个字段,
-   * 身份与根路径不动;找不到解释器时记缺失(path=null/source='missing'),
-   * 不伪造路径。未知 ID 返回 null。
-   */
+ * Record the Python interpreter and provenance per profile (IDE-PRJ-004):
+ * only the two interpreter fields move; identity and root paths stay put.
+ * When no interpreter is found, missing is recorded (path=null/
+ * source='missing') and no path is fabricated. Unknown ID returns null.
+ */
   async saveInterpreter(
     id: string,
     resolution: { interpreterPath: string | null; interpreterSource: string }
@@ -163,15 +176,16 @@ export class ProjectProfileStore {
   }
 
   /**
-   * 按 profile 保存热更新通道配置(IDE-HOT-102):只动 hotReload 字段,身份
-   * 与其余字段不动;undefined=清除通道(回落既有 actionName 通道)。未知 ID
-   * 返回 null,绝不静默新建。
-   */
+ * Save the hot-reload channel config per profile (IDE-HOT-102): only the
+ * hotReload field moves; identity and every other field stay put.
+ * undefined = clear the channel (falls back to the existing actionName
+ * channel). Unknown ID returns null; never silently creates.
+ */
   async saveHotReload(id: string, config: ReloadChannelConfig | undefined): Promise<ProjectProfile | null> {
     return this.update(id, config === undefined ? { hotReload: undefined } : { hotReload: config });
   }
 
-  /** 按 ID 删除:返回是否真删了一条 */
+  /** Delete by ID: returns whether a record was actually deleted */
   async remove(id: string): Promise<boolean> {
     const profiles = readProfiles(this.memento, this.sessionProfiles);
     const remaining = profiles.filter(profile => profile.id !== id);

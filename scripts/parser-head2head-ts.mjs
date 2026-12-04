@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// parser 级 TS↔Rust head-to-head 基准 TS 侧(docs/perf/2026-parser-head2head.md)。
+// Parser-level TS<->Rust head-to-head benchmark, TS side (docs/perf/2026-parser-head2head.md).
 //
-// 与 crates/kode-parser/examples/head2head.rs 同语料同口径:全量/单文件/增量三口径 + VmHWM。
-// 运行(经 esbuild 打包后以纯 node 进程跑,不含 vitest/vscode 桩开销):
+// Same corpus and same criteria as crates/kode-parser/examples/head2head.rs: full/single-file/incremental, three criteria + VmHWM.
+// Run (bundled through esbuild, then run as a plain node process, no vitest/vscode stub overhead):
 //   pnpm exec esbuild scripts/parser-head2head-ts.mjs --bundle --platform=node \
 //     --format=cjs --outfile=/tmp/kode-h2h-ts.cjs
 //   /usr/bin/time -v node --expose-gc /tmp/kode-h2h-ts.cjs <corpus_dir> [<corpus_dir>...]
-// 语料收集规则与 kode-parser json::collect_corpus 一致(*.def + entities/types/alias.xml)。
+// The corpus collection rule matches kode-parser json::collect_corpus (*.def + entities/types/alias.xml).
 //
-// 口径说明:
-//  - .def 文件测两遍:parse(仅 src/backend/defParser.parseDefDocument)与
-//    parse+extract(parseDefDocument + 主要提取面:properties/methods/parent/行号,
-//    对称 Rust 侧 parse_def 自带的同级语义提取;对拍语义以
-//    tests/kodeParserParity.test.ts extractDef 为准)。
-//  - entities/types 用产品入口 compositionRoots.parseEntityNames / parseTypesXml;
-//    alias 无专用 TS 入口,用 parseDefDocument(Rust 侧 parse_alias,差面已在报告声明)。
-//  - 增量口径为 harness 等价模拟:与 kode-vfs content_fingerprint 完全同式的 FNV-1a
-//    指纹 + Map 复用(TS 产品侧暂无解析器级增量注册表)。
+// Criteria notes:
+//  - .def files are measured twice: parse (src/backend/defParser.parseDefDocument only) and
+//    parse+extract (parseDefDocument + the main extraction faces: properties/methods/parent/line numbers,
+//    symmetric to the sibling semantic extraction the Rust parse_def ships with; the parity semantics follow
+//    tests/kodeParserParity.test.ts extractDef).
+//  - entities/types use the product entries compositionRoots.parseEntityNames / parseTypesXml;
+//    alias has no dedicated TS entry, so parseDefDocument is used (Rust-side parse_alias; the differing face is declared in the report).
+//  - The incremental criterion is a harness-equivalent simulation: an FNV-1a fingerprint exactly matching
+//    kode-vfs content_fingerprint + Map reuse (the TS product side has no parser-level incremental registry yet).
 
 import { parseDefDocument } from '../src/backend/defParser';
 import { parseEntityNames, parseTypesXml } from '../src/compositionRoots';
@@ -36,7 +36,7 @@ const kindOf = (name) => {
   return null;
 };
 
-// 与 kode_parser::json::collect_corpus 同规则:排序遍历、种类按文件名、读为 UTF-8 文本。
+// Same rules as kode_parser::json::collect_corpus: sorted traversal, kind by file name, read as UTF-8 text.
 function collect(dir, relPrefix, out) {
   let entries = [];
   try {
@@ -58,7 +58,7 @@ function collect(dir, relPrefix, out) {
   }
 }
 
-// —— golden 对拍提取面(.def,与 tests/kodeParserParity.test.ts extractDef 同语义,计时用途) ——
+// -- golden parity extraction face (.def, same semantics as tests/kodeParserParity.test.ts extractDef; for timing) --
 const canonicalTag = (name) => name.toLowerCase().replace(/[\s_-]/g, '');
 
 const firstTextToken = (node) => {
@@ -134,7 +134,7 @@ function extractDefSurface(document) {
 }
 
 function getLineNumberAtSafe(document, offset) {
-  // 与 defParser.getLineNumberAt 同式:lineStarts 二分。
+  // Same style as defParser.getLineNumberAt: lineStarts binary search.
   const starts = document.lineStarts;
   let lo = 0;
   let hi = starts.length - 1;
@@ -145,7 +145,7 @@ function getLineNumberAtSafe(document, offset) {
   return lo + 1;
 }
 
-// —— 与 kode-vfs content_fingerprint 完全同式的 FNV-1a(64 位,尾部长度旋入) ——
+// -- FNV-1a exactly matching kode-vfs content_fingerprint (64-bit, trailing length folded in) --
 const FNV_OFFSET = 0xcbf29ce484222325n;
 const FNV_PRIME = 0x100000001b3n;
 const MASK64 = 0xffffffffffffffffn;
@@ -222,7 +222,7 @@ if (files.size === 0) {
   process.exit(2);
 }
 
-// ① 全量口径:两种 .def 面逐轮交替(抵消 JIT/顺序效应),20 轮,前 2 轮预热,吞吐取中位轮。
+// (1) Full criterion: the two .def faces alternate per round (canceling JIT/ordering effects), 20 rounds, the first 2 warm up, throughput takes the median round.
 const FULL_MODES = ['parse-only', 'parse+extract'];
 const fullRounds = new Map(FULL_MODES.map(m => [m, []]));
 for (let round = 0; round < 20; round += 1) {
@@ -249,7 +249,7 @@ for (const mode of FULL_MODES) {
   );
 }
 
-// ② 单文件口径:30 轮(前 3 轮预热),逐文件样本;两模式同样逐轮交替。
+// (2) Single-file criterion: 30 rounds (the first 3 warm up), samples per file; both modes alternate per round the same way.
 for (const mode of FULL_MODES) {
   const withExtract = mode === 'parse+extract';
   const all = [];
@@ -276,7 +276,7 @@ for (const mode of FULL_MODES) {
   const worst = [...perFileMin.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
   for (const [rel, us] of worst) console.log(`SLOWEST mode=${mode} min_us=${us.toFixed(1)} file=${rel}`);
   if (withExtract) {
-    // 语义面校验:必须与 Rust 侧 SURFACE 同值。
+    // Semantic-face check: must equal the Rust-side SURFACE.
     let props = 0;
     let methods = 0;
     for (const { kind, text } of files.values()) {
@@ -288,8 +288,8 @@ for (const mode of FULL_MODES) {
   }
 }
 
-// ③ 增量口径:指纹 + Map 复用两扫 × 5 次重复,首扫全 rebuild,二扫零 rebuild(harness 等价模拟);
-//    fp_only 只跑内容指纹(不解析),把指纹成本与解析成本拆开。
+// (3) Incremental criterion: fingerprint + Map reuse, two sweeps x 5 repeats; the first sweep rebuilds everything, the second rebuilds nothing (harness-equivalent simulation);
+//    fp_only runs the content fingerprint only (no parsing), splitting fingerprint cost from parse cost.
 {
   const scan1s = [];
   const scan2s = [];

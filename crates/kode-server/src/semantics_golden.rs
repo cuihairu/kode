@@ -1,20 +1,20 @@
-//! KSEM-SEM-GOLDEN(RUST-116,旧 SEM-014)语义 fixture 金标数据。
+//! KSEM-SEM-GOLDEN (RUST-116, formerly SEM-014) semantic fixture golden data.
 //!
-//! 以真实资产夹具 tests/fixtures/kbengine-demo-assets 为语料,把语义纯库
-//! 面的确定性产出整体快照成 frozen golden
-//! (crates/kode-server/tests/golden/semantics-facts.json):doclass 语料
-//! 分类 / nav 三腿导航链(含忽略事实)/ 跨文件重复三面 / rename 归属三分
-//! 语料探针。全数组显式排序,字节级可重放。
+//! Uses the real asset fixture tests/fixtures/kbengine-demo-assets as the
+//! corpus and snapshots the deterministic output of the semantics pure-lib
+//! face whole into a frozen golden
+//! (crates/kode-server/tests/golden/semantics-facts.json): doclass corpus
+//! classification / nav three-leg navigation chains (including ignore facts) / cross-file duplication, three faces / rename attribution, three ways —
 //!
-//! golden 再生成(仅语料夹具或面语义变更时):
+//! corpus probes. Every array is explicitly sorted; byte-level replayable.
 //!   cargo run -p kode-server --bin dump-semantics-golden \
 //!     > crates/kode-server/tests/golden/semantics-facts.json
 //!
-//! 差异分类纪律(RUST-116 后半句「跨 Rust/TS 老逻辑差异必须人工分类
-//! 审查」):重放与 TS 侧老逻辑对拍发现的任何差异,**必须先入差异分类账**
-//! (docs/review/2026-11-16-rust-116-semantic-golden.md §分类账,裁决=
-//! 精确升级/同语义双实现/TS 独有消费面/真分歧待修四档)才可合并;账内
-//! 未登记的新差异不得静默吞掉。
+//! Golden regeneration (only when the corpus fixture or the face semantics change):
+//! Difference-classification discipline (the second half of RUST-116: "cross Rust/TS legacy-logic differences must be
+//! manually classified and reviewed"): any difference found replaying against the TS-side legacy logic
+//! must first enter the difference classification ledger
+//! (docs/review/2026-11-16-rust-116-semantic-golden.md classification section; rulings = exact upgrade / same-semantics dual implementation / TS-only consumer face / real divergence pending fix, four grades) before merging; unregistered new differences must never be silently swallowed.
 
 use std::path::{Path, PathBuf};
 
@@ -32,7 +32,7 @@ use crate::semantics::snapshot::ReferenceKind;
 pub const GOLDEN_REL_PATH: &str = "crates/kode-server/tests/golden/semantics-facts.json";
 pub const FIXTURE_REL_PATH: &str = "tests/fixtures/kbengine-demo-assets";
 
-/// 递归收集语料(相对 fixture 根的路径,升序确定):`*.def` / `*.py` /
+/// Recursively collects the corpus (paths relative to the fixture root, ascending, deterministic): `*.def` / `*.py` /
 /// `entities.xml`。
 fn collect_corpus(root: &Path, dir: &Path, out: &mut Vec<String>) {
     let mut entries: Vec<PathBuf> = match std::fs::read_dir(dir) {
@@ -89,7 +89,7 @@ fn pyfacet_tag(f: &PyFacet) -> &'static str {
     }
 }
 
-/// dump 语义金标(确定性;两次调用同字节)。
+/// Dumps the semantic golden (deterministic; two calls, same bytes).
 pub fn dump_semantics_golden(repo_root: &Path) -> String {
     let fixture = repo_root.join(FIXTURE_REL_PATH);
     let mut corpus: Vec<String> = Vec::new();
@@ -105,10 +105,10 @@ pub fn dump_semantics_golden(repo_root: &Path) -> String {
     let read =
         |rel: &str| -> String { std::fs::read_to_string(fixture.join(rel)).unwrap_or_default() };
 
-    // ---- entities.xml 注册位 ----
+    // ---- entities.xml registration sites ----
     let ents = parse_entities(&read("scripts/entities.xml")).entities;
 
-    // ---- nav 三腿链 ----
+    // ---- nav three-leg chains ----
     let mut nav = EntityNavIndex::default();
     let mut nav_ignored: Vec<serde_json::Value> = Vec::new();
     let mut def_stems: Vec<String> = Vec::new();
@@ -120,7 +120,7 @@ pub fn dump_semantics_golden(repo_root: &Path) -> String {
             let name = rel.rsplit('/').next().unwrap_or(rel);
             let name = name.strip_suffix(".def").unwrap_or(name);
             def_stems.push(name.to_string());
-            // def 段事实 = 注册位 hasXxx 旗标(消费方口径;缺旗标不计段)。
+            // The def-section facts = the registration-site hasXxx flags (the consumer contract; a missing flag means the section does not count).
             let mut facets: Vec<Facet> = Vec::new();
             if entry_line_flag(&ents, name, "hasBase") {
                 facets.push(Facet::Base);
@@ -188,7 +188,7 @@ pub fn dump_semantics_golden(repo_root: &Path) -> String {
         }));
     }
 
-    // ---- doclass 语料分类 ----
+    // ---- doclass corpus classification ----
     let mut doclass_rows: Vec<serde_json::Value> = corpus
         .iter()
         .map(|rel| {
@@ -200,7 +200,7 @@ pub fn dump_semantics_golden(repo_root: &Path) -> String {
         .collect();
     doclass_rows.sort_by(|a, b| a["path"].as_str().cmp(&b["path"].as_str()));
 
-    // ---- 跨文件重复三面 ----
+    // ---- cross-file duplication, three faces ----
     let keys: Vec<DocumentKey> = corpus.iter().map(|rel| key_of(rel)).collect();
     let dup_defs: Vec<serde_json::Value> = duplicate_defs(&keys)
         .into_iter()
@@ -230,8 +230,8 @@ pub fn dump_semantics_golden(repo_root: &Path) -> String {
     }
     dup_classes.sort_by(|a, b| a["file"].as_str().cmp(&b["file"].as_str()));
 
-    // ---- rename 归属三分(语料探针:每 py 文件按文件干分类 + 两个固定
-    // 探针钉内建/生成物面)----
+    // ---- rename attribution, three ways (corpus probes: per py file classified by file stem + two fixed
+    // probes pinning the builtin/generated-artifact faces) ----
     let meta = EngineMetaLayer::new();
     let mut rename_rows: Vec<serde_json::Value> = Vec::new();
     for rel in &corpus {
@@ -280,7 +280,7 @@ pub fn dump_semantics_golden(repo_root: &Path) -> String {
     serde_json::to_string_pretty(&doc).expect("golden JSON 序列化") + "\n"
 }
 
-/// 注册位布尔旗标读取(nav RegistrationSite.flag 同判据)。
+/// Reads a registration-site boolean flag (same criteria as nav RegistrationSite.flag).
 fn entry_line_flag(ents: &[kode_parser::model::EntityEntry], name: &str, flag: &str) -> bool {
     ents.iter()
         .find(|e| e.name == name)

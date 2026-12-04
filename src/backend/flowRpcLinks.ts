@@ -1,27 +1,34 @@
 /**
- * KFLOW RPC 跨进程连接(FLOW-007,G2 的发送→远端执行两段装配核)。
+ * KFLOW RPC cross-process links (FLOW-007, the send -> remote-execution two-segment assembly
+ * core of G2).
  *
- * 验收:用角色化 EntityCall 与有效 def 找接收实现;消息发送与远端执行是
- * 独立边,不画成同步 Python 子栈。
+ * Acceptance: find the receiving implementation using the role-tagged EntityCall and a valid
+ * def; message sending and remote execution are separate edges and are never drawn as a
+ * synchronous Python sub-stack.
  *
- * 口径:
- *   - 两段建模:段一=发送边(caller 帧 → rpc 声明节点,async-send,语法锚,
- *     FLOW-004 已产出,本核不改写);段二=远端执行边(rpc 声明节点 → 实现
- *     函数帧,declaration-contract 证据)。两段经 rpc 声明节点显式分开——
- *     拓扑上不存在「同步子栈」形态;执行段在远端进程内是本地执行(sync),
- *     messageKind 仍是 rpc;
- *   - 接收实体=发送者实体(self.<role>.X 邮箱语义:对同一实体的另一面调
- *     用);引擎引用发送(found = KBEngine.entities.get(...); found.cell.X)
- *     落点实体运行期才定 → 如实 unresolved(unknown-receiver),不猜实体;
- *   - 「有效 def」是可达性前提:跨进程方法按 def 方法索引派发,def 未声明
- *     该方法 → missing-declaration(即使 python 侧有同名实现也不连线——
- *     引擎不会派发它);def 已声明但实现文件找不到方法 → missing-declaration;
- *   - 继承实现:实现解析回调返回 inheritedFrom 时证据如实标注(S5 教训:
- *     继承链实现必须可达,身份比较不受 sourceKind 拖累——回调由宿主按全
- *     owner 链解析);
- *   - face-invalid 发送(base 面调 self.base.X)不是合法发送,不入链接
- *     (逐文件图里已是 face-invalid-receiver 未解析形态);
- *   - 实现节点按协议身份合并:同一实现被多个发送边连 → 单节点多条边。
+ * Contract:
+ *   - Two-segment modeling: segment one = the send edge (caller frame -> rpc declaration node,
+ *     async-send, syntax anchor, already produced by FLOW-004; this core does not rewrite it);
+ *     segment two = the remote execution edge (rpc declaration node -> implementing function
+ *     frame, declaration-contract evidence). The two segments split explicitly at the rpc
+ *     declaration node — no "synchronous sub-stack" shape exists in the topology; the execution
+ *     segment is a local execution (sync) inside the remote process while messageKind stays rpc;
+ *   - Receiving entity = the sender's entity (self.<role>.X mailbox semantics: a call on another
+ *     face of the same entity); engine-ref sends (found = KBEngine.entities.get(...);
+ *     found.cell.X) have a landing entity that is only known at runtime -> faithfully unresolved
+ *     (unknown-receiver), never guess the entity;
+ *   - "Valid def" is the reachability precondition: cross-process methods dispatch by def method
+ *     index; if the def does not declare the method -> missing-declaration (the link is not
+ *     drawn even when a same-named implementation exists on the python side — the engine would
+ *     not dispatch it); if the def declares it but the implementing file has no such method ->
+ *     missing-declaration;
+ *   - Inherited implementations: when the implementation resolver returns inheritedFrom the
+ *     evidence says so (S5 lesson: inherited-chain implementations must be reachable; identity
+ *     comparison is not dragged by sourceKind — the host resolves through the full owner chain);
+ *   - face-invalid sends (self.base.X called on the base face) are not legal sends and do not
+ *     enter the links (already the unresolved face-invalid-receiver shape in the per-file graph);
+ *   - Implementation nodes merge by protocol identity: one implementation reached by several
+ *     send edges -> a single node carrying multiple edges.
  */
 
 import {
@@ -35,10 +42,10 @@ import type { FlowCallResolverResult } from './flowCallResolver';
 
 export interface FlowRpcLinkInput {
   rootKey: string;
-  /** 参与扫描的脚本文件(全部面;逐文件解析找发送边) */
+  /** Script files that take part in the scan (all faces; per-file parsing finds send edges) */
   files: string[];
   resolveFile: (filePath: string) => FlowCallResolverResult | null;
-  /** def 侧声明解析:实体+段+方法名 → def 位置;null=def 未声明 */
+  /** def-side declaration lookup: entity + face + method name -> def location; null = not declared in the def */
   resolveDefMethod: (
     entity: string,
     section: 'BaseMethods' | 'CellMethods' | 'ClientMethods',
@@ -46,13 +53,13 @@ export interface FlowRpcLinkInput {
   ) => {
     defFile: string;
     line: number;
-    /** def 声明的 <Arg> 类型序列;缺省/空=未声明(如实,不猜) */
+    /** The <Arg> type sequence declared by the def; missing/empty = undeclared (reported as-is, never guessed) */
     declaredArgs?: readonly string[];
-    /** def 声明的 <ReturnType> 直文本;null/缺=未声明 */
+    /** The <ReturnType> literal text declared by the def; null/missing = undeclared */
     declaredReturnType?: string | null;
   } | null;
-  /** 实现解析:实体+段+方法名 → python 实现位置(宿主按全 owner 链解析);
-   *  null=实现缺失 */
+  /** Implementation lookup: entity + face + method name -> python implementation location
+ *  (the host resolves through the full owner chain); null = implementation missing */
   resolveImplementation: (
     entity: string,
     section: 'BaseMethods' | 'CellMethods' | 'ClientMethods',
@@ -67,25 +74,25 @@ export interface FlowRpcLinkInput {
 }
 
 export interface FlowRpcLink {
-  /** 段一:发送边(解析层原边,async-send,语法锚) */
+  /** Segment one: the send edge (the parser layer's original edge; async-send, syntax anchor) */
   sendEdge: FlowGraphEdge;
-  /** rpc 声明节点(def 声明位置回填;与解析层同 id) */
+  /** The rpc declaration node (backfilled from the def declaration location; same id as the parser layer) */
   rpcNode: FlowGraphNode;
-  /** 段二:远端执行边(rpc 声明 → 实现帧,declaration-contract) */
+  /** Segment two: the remote execution edge (rpc declaration -> implementation frame, declaration-contract) */
   execEdge: FlowGraphEdge;
-  /** 实现函数帧节点 */
+  /** The implementing function frame node */
   implNode: FlowGraphNode;
   callerEntity: string;
-  /** def 声明的 <Arg> 类型序列(空数组=def 未声明,如实不猜,FLOW-017) */
+  /** The <Arg> type sequence declared by the def (empty array = undeclared in the def; reported as-is, never guessed, FLOW-017) */
   declaredArgs: readonly string[];
-  /** def 声明的 <ReturnType>;null=未声明 */
+  /** The <ReturnType> declared by the def; null = undeclared */
   declaredReturnType: string | null;
 }
 
 export interface FlowRpcUnresolvedLink {
   sendEdge: FlowGraphEdge;
   rpcNode: FlowGraphNode;
-  /** 未解析执行边(rpc 声明 → 未解析节点,带原因码) */
+  /** Unresolved execution edge (rpc declaration -> unresolved node, with a reason code) */
   execUnresolvedEdge: FlowGraphEdge;
   code: FlowUnresolvedReasonCode;
   detail: string;
@@ -119,13 +126,13 @@ export function buildRpcLinks(input: FlowRpcLinkInput): FlowRpcLinkResult {
       if (!target || target.kind !== 'rpc-declaration') {
         continue;
       }
-      // FLOW-008 机械保证:广播不产生远端执行帧(受众=AOI 动态集合,不虚构
-      // 固定接收)——广播发送行走查序独立呈现,def 契约面不进本链接器
+      // FLOW-008 mechanical guarantee: broadcast produces no remote execution frame (the audience is a dynamic AOI set, not a
+      // fabricated fixed receiver list) — broadcast send edges are presented independently in the walk order; the def contract face does not enter this linker
       if (edge.messageKind === 'broadcast') {
         continue;
       }
-      // 只收合法发送边(语法锚、无未解析原因);face-invalid/engine-ref
-      // 未解析发送按各自口径处理
+      // Only legal send edges are collected (syntax anchor, no unresolved reason); face-invalid / engine-ref
+      // unresolved sends are each handled by their own rule
       const caller = nodesById.get(edge.fromNodeId);
       if (!caller) {
         continue;
@@ -135,7 +142,7 @@ export function buildRpcLinks(input: FlowRpcLinkInput): FlowRpcLinkResult {
       const callerEntity = caller.entity?.name ?? null;
 
       if (edge.unresolvedReason?.code === 'unknown-receiver') {
-        // 引擎引用发送:落点实体运行期才定,如实不连线
+        // Engine-ref sends: the landing entity is only known at runtime; the link is faithfully not drawn
         const code: FlowUnresolvedReasonCode = 'unknown-receiver';
         const detail = `落点实体未知(引擎引用 ${callerEntity ?? '?'}.${methodName}):远端执行边不成立,发送边已证`;
         unresolvedLinks.push({
@@ -172,10 +179,10 @@ export function buildRpcLinks(input: FlowRpcLinkInput): FlowRpcLinkResult {
         continue;
       }
       if (edge.unresolvedReason !== null) {
-        continue; // face-invalid 等非法发送:不进链接面
+        continue; // Illegal sends such as face-invalid: they do not enter the link face
       }
       if (!callerEntity) {
-        continue; // 无实体的合法发送边(罕见):归逐文件图,不猜实体
+        continue; // Legal send edges without an entity (rare): they go to the per-file graph; no entity guessing
       }
 
       const section = ROLE_TO_SECTION[role as 'base' | 'cell' | 'client'];
@@ -246,7 +253,7 @@ export function buildRpcLinks(input: FlowRpcLinkInput): FlowRpcLinkResult {
         continue;
       }
 
-      // 有效 def + 实现:装配两段
+      // Valid def + implementation: assemble both segments
       const rpcNode: FlowGraphNode = flowGraphNode({
         rootKey: input.rootKey,
         role,

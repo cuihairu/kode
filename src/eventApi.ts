@@ -5,11 +5,11 @@ import type { EventCall, EventCallIndex, EventCallsMarkedQuery } from './backend
 import { KBENGINE_SOURCE_REVEAL_COMMAND } from './sourceRevealCommand';
 import { findFilesForKbengineSurfaces } from './scanRoots';
 
-// 只认三种实参形态：标识符/点名（self.EV_X、on_ready）与字符串字面量；表达式保持沉默。
+// Only three argument shapes are recognized: identifiers/dotted names (self.EV_X, on_ready) and string literals; expressions stay silent.
 const ARG_TOKEN = /(?:[A-Za-z_]\w*\.)*[A-Za-z_]\w*|'[^'\n]*'|"[^"\n]*"/;
 type ParsedArg = { value: string; offset: number; end: number; dotted: boolean };
 
-// 解析单个实参：点名取末段（self.EV_X → EV_X，偏移落在末段上，跳转即常量名）。
+// Parses one argument: a dotted name takes its last segment (self.EV_X -> EV_X, the offset on the last segment, so the jump lands on the constant name).
 function parseArg(text: string, from: number): ParsedArg | null {
   const ws = /^[ \t]*/.exec(text.slice(from))![0];
   const start = from + ws.length;
@@ -23,16 +23,18 @@ function parseArg(text: string, from: number): ParsedArg | null {
   return { value: token.slice(lastDot + 1), offset: start + lastDot + 1, end: start + token.length, dotted: lastDot >= 0 };
 }
 
-// 实参后必须紧跟逗号或右括号才算落在真实调用里（防误配相邻表达式）。
+// The argument must be followed by a comma or a closing paren to count as inside the real call (guards against matching a neighboring expression).
 function atCallBoundary(text: string, end: number): boolean {
   const next = text[end];
   return next === ',' || next === ')';
 }
 
 /**
- * KR-AUD-61:事件定义候选文件的行缓存——stat(mtime) 键控,命中即复用,
- * 不重读;上限截断防无界。openTextDocument 逐文件注册文本文档是大仓 F12
- * 秒卡主因,磁盘可达的候选一律走这里,读不到(虚拟面/权限)才回落。
+ * KR-AUD-61: a line cache for event-definition candidate files — keyed by
+ * stat(mtime), a hit reuses it without re-reading; capped to stay bounded.
+ * openTextDocument registering a text document per file was the main cause of
+ * F12 multi-second stalls on large repos; disk-reachable candidates always go
+ * through here, falling back only when unreadable (virtual faces/permissions).
  */
 interface CachedEventFileLines { mtimeMs: number; lines: string[]; }
 const eventDefFileCache = new Map<string, CachedEventFileLines>();
@@ -71,7 +73,7 @@ export function findEventCalls(text: string): EventCall[] {
     let callback: ParsedArg | null = null;
     if ((api === 'addEvent' || api === 'registerEvent') && text[event.end] === ',') {
       const candidate = parseArg(text, event.end + 1);
-      // 回调只认点名（self.onFoo）或字符串字面量；裸变量按纪律保持沉默。
+      // Callbacks recognize only dotted names (self.onFoo) or string literals; bare variables stay silent by discipline.
       if (candidate?.value && atCallBoundary(text, candidate.end) && (candidate.dotted || (candidate as ParsedArg & { quoted?: boolean }).quoted)) callback = candidate;
     }
     result.push({ api, event: event.value, eventOffset: event.offset, ...(callback ? { callback: callback.value, callbackOffset: callback.offset } : {}) });
@@ -80,34 +82,37 @@ export function findEventCalls(text: string): EventCall[] {
 }
 
 /**
- * KR-AUD-65(UI-16):事件调用扫描按文档版本键记忆化(有界 LRU)。悬停热路径
- * 此前每次 hover 都全文正则扫描;同文档同版本的多次查询(hover/定义)共享一次
- * 结果,版本前进或换文档自然换键,旧键靠有界淘汰回收。versionKey 缺省
- * (纯函数/测试无版本)不读写缓存,行为与 findEventCalls 逐字节一致。
+ * KR-AUD-65 (UI-16): the event-call scan is memoized per document version
+ * key (a bounded LRU). The hover hot path used to regex-scan the full text on
+ * every hover; multiple queries of the same document at the same version
+ * (hover/definition) share one result, a version advance or a document change
+ * naturally changes the key, and old keys are reclaimed by bounded eviction.
+ * When versionKey is absent (pure functions/tests without versions) the cache
+ * is neither read nor written, byte-identical in behavior to findEventCalls.
  */
 const EVENT_CALL_CACHE_LIMIT = 8;
 const eventCallCache = new Map<string, EventCall[]>();
 let eventCallScans = 0;
 
-/** 清缓存并归零扫描计数(测试注入口;生产不用) */
+/** Clears the cache and zeroes the scan count (a test-injection entry; unused in production) */
 export function resetEventCallCacheForTests(): void {
   eventCallCache.clear();
   eventCallScans = 0;
 }
 
-/** 真实全文扫描次数(缓存命中不计;测试断言「同版本重复悬停只扫一次」用) */
+/** The real full-text scan count (cache hits excluded; used to assert "repeated hovers at the same version scan only once") */
 export function eventCallScanCountForTests(): number {
   return eventCallScans;
 }
 
-/** 版本键取/建事件调用表;无键 = 每次现扫(纯函数回退) */
+/** Fetches/builds the event-call table by version key; no key = a fresh scan every time (the pure-function fallback) */
 export function findEventCallsCached(text: string, versionKey?: string): EventCall[] {
   if (versionKey === undefined) {
     return findEventCalls(text);
   }
   const cached = eventCallCache.get(versionKey);
   if (cached) {
-    // LRU 触碰:移到尾(最近使用)
+    // LRU touch: move to the tail (most recently used)
     eventCallCache.delete(versionKey);
     eventCallCache.set(versionKey, cached);
     return cached;
@@ -124,7 +129,7 @@ export function findEventCallsCached(text: string, versionKey?: string): EventCa
   return calls;
 }
 
-/** 文档身份+版本 → 缓存键(版本未知 = 不缓存,防不同文本同键串味) */
+/** Document identity + version -> the cache key (unknown version = no caching, keeping different texts from cross-tainting under one key) */
 export function documentEventCacheKey(document: { uri: { toString(): string }; version: number }): string | undefined {
   const version: number | undefined = document.version;
   return version === undefined ? undefined : `${document.uri.toString()}|${version}`;
@@ -143,20 +148,20 @@ export async function eventDefinitionAt(document: vscode.TextDocument, position:
   }
   const selected = calls.find(c => offset >= c.eventOffset && offset <= c.eventOffset + c.event.length);
   if (!selected) return null;
-  // 2026-11-23 收窄令推广:KBEngine 扫描根存在时只在 scripts 内找事件定义
-  // (F12 候选集不再跨全 workspace);无根维持 workspace 全量(行为不变)。
-  // P2 收口(2026-11-24):统一走 findFilesForKbengineSurfaces——锚点根先行
-  // 与误配零文件 gate 收编进共享入口;本地三元在误配(assetsRoot 显式配置
-  // 解析不出)时会跌回 workspace 裸 glob 全盘扫,掩盖配置错误。
+  // 2026-11-23 narrowing order generalized: when a KBEngine scan root exists, event definitions are found only inside scripts
+  // (the F12 candidate set no longer spans the whole workspace); without a root the full workspace sweep stays (behavior unchanged).
+  // P2 closure (2026-11-24): unified through findFilesForKbengineSurfaces — anchor roots first,
+  // and the zero-files-on-misconfig gate absorbed into the shared entry; the local ternary, under a misconfig (an explicit assetsRoot
+  // that fails to resolve), would fall back to a workspace bare-glob full-disk sweep, masking the config error.
   const candidates = await findFilesForKbengineSurfaces('**/*.{py,def}', '**/{.git,node_modules}/**');
   const definitions: Array<{ location: vscode.Location; scope?: string }> = [];
   const sourcePrefix = text.slice(0, selected.eventOffset);
   const sourceClasses = [...sourcePrefix.matchAll(/^\s*class\s+(\w+)\b/gm)];
   const sourceScope = sourceClasses.length ? sourceClasses[sourceClasses.length - 1][1] : undefined;
   for (const uri of candidates) {
-    // KR-AUD-61:磁盘候选走 stat(mtime)+readFile 缓存路径,不逐文件
-    // openTextDocument(大仓 F12 秒卡主因;openTextDocument 还会把每个候选
-    // 注册成文本文档)。虚拟/不可达面(测试替身)回落 openTextDocument。
+    // KR-AUD-61: disk candidates take the stat(mtime)+readFile cache path, never one
+    // openTextDocument per file (the main cause of F12 multi-second stalls on large repos; openTextDocument also registers every
+    // candidate as a text document). Virtual/unreachable faces (test doubles) fall back to openTextDocument.
     let lines: string[];
     const cachedLines = await readFileLinesCached(uri);
     if (cachedLines) {
@@ -192,12 +197,15 @@ export class EventCodeLensProvider implements vscode.CodeLensProvider {
   private disposed = false;
   private readonly readySubscription: { dispose(): void };
 
-  /** IDE-EVT-012:索引由扩展宿主统一持有一份并注入(共享缓存);provider
-   * 不再自持实例,全仓扫描入口只有共享索引一个。索引生命周期归注入方。
-   * IDE-ARC-002:注入面收窄为小接口 EventCallIndex,
-   * 不再依赖 WorkspaceIndex 实现。
-   * RUST-004-W3:就绪/取消语义接线——冷索引初扫完成(或弃置)后重渲染
-   * (pending 面先按已蓄真实调用出镜,完成后自动刷新)。 */
+  /** IDE-EVT-012: the index is held once by the extension host and injected (a shared cache); providers
+   * no longer keep their own instance — the repo-wide scan entry is the single shared index. The index
+   * lifecycle belongs to the injector.
+   * IDE-ARC-002: the injected face narrowed to the small EventCallIndex interface,
+   * no longer depending on the WorkspaceIndex implementation.
+   * RUST-004-W3: ready/cancel semantics wired — after the cold index's first scan
+   * finishes (or is discarded) it re-renders
+   * (pending faces first show the real calls already gathered, then refresh
+   * automatically once done). */
   constructor(private readonly sharedIndex: EventCallIndex) {
     this.readySubscription = sharedIndex.onReady(() => {
       if (!this.disposed) {
@@ -209,8 +217,8 @@ export class EventCodeLensProvider implements vscode.CodeLensProvider {
   private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeCodeLenses = this.onDidChangeCodeLensesEmitter.event;
 
-  // 批154:事件回调镜链拆成独立注册,配一枚独立开关
-  // (kbengine.codeLens.eventCallbacks),不再搭在 RPC 镜链返回值里
+  // batch 154: the event-callback lens chain split into its own registration with its own switch
+  // (kbengine.codeLens.eventCallbacks); it no longer rides on the RPC lens chain's return value
   fireConfigurationChanged(): void {
     this.onDidChangeCodeLensesEmitter.fire();
   }
@@ -237,7 +245,7 @@ export class EventCodeLensProvider implements vscode.CodeLensProvider {
       if (!events.includes(call.event)) events.push(call.event);
       eventsByCallback.set(call.callback, events);
     }
-    // 本地回调镜先出(纯文档面,不依赖索引);监听面等标注查询
+    // The local callback lens comes first (a pure document face, index-independent); the listener face waits for the annotation query
     for (const method of methods) {
       const name = method[1];
       const events = eventsByCallback.get(name);
@@ -250,9 +258,9 @@ export class EventCodeLensProvider implements vscode.CodeLensProvider {
       const lineStart = new vscode.Position(line, 0);
       lenses.push(new vscode.CodeLens(new vscode.Range(lineStart, lineStart), { title, command: KBENGINE_SOURCE_REVEAL_COMMAND, arguments: [document.uri, { selection: new vscode.Range(target, target) }] }));
     }
-    // RUST-004-W3:监听面走标注查询——取消→null 只退监听镜(本地镜保留);
-    // 初扫失败也退监听镜(provider 不因冷索引失败整体缺席);未就绪时部分
-    // 真实监听照流(partial-real,强制空=丢真实内容),就绪通知后自动补全。
+    // RUST-004-W3: the listener face goes through the annotation query — cancel -> null only drops the listener lens (the local lens stays);
+    // a failed first scan also drops the listener lens (the provider never goes wholly missing because of a cold-index failure); while not ready, partial
+    // real listeners still flow (partial-real; forcing empty would drop real content), completed automatically after the ready notice.
     let marked: EventCallsMarkedQuery | null = null;
     try {
       marked = await this.sharedIndex.allEventCallsMarked(token);

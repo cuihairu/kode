@@ -16,13 +16,15 @@ import {
 } from '../backend/propertyDirectionDiagnostics';
 import { buildPropertyDirectionScanBundleWithRust } from '../backend/propertyDirectionRust';
 /**
- * 内建属性行内类型提示(用户令 2026-10-21 形态升级单 ③):实体脚本内单段
- * `self.<内建属性>` 访问处在其 range 之后渲染 `: <type>` 右对齐提示
- * (kind=Type);面判定与命中集合和 hover 同一底座
+ * Builtin-property inline type hints (the 2026-10-21 user-order form-upgrade
+ * sheet item 3): at each single-segment `self.<builtin property>` access in
+ * an entity script, a right-aligned `: <type>` hint (kind=Type) renders after
+ * its range; the face decision and hit set share hover's base
  * (resolveEntityComponentFaceFromPath / getEntityComponentFacesForPythonFile /
- * resolveEntityBuiltinPropertyHit)。开关 kbengine.python.builtinTypeInlayHints
- * (默认开)且受总闸 kbengine.entity.builtinProperties 双控,false 即不给
- * 提示;provider 每次现读配置,下一次渲染即生效(inlay 无变更事件可 fire)。
+ * resolveEntityBuiltinPropertyHit). The switch kbengine.python.builtinTypeInlayHints
+ * (default on) is double-gated with the master kbengine.entity.builtinProperties;
+ * false means no hints; the provider reads the config live each time, taking
+ * effect on the next render (inlay has no change event to fire).
  */
 export class KBEngineBuiltinTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   constructor(private readonly entityMappingManager?: EntityMappingManager) {}
@@ -32,7 +34,7 @@ export class KBEngineBuiltinTypeInlayHintsProvider implements vscode.InlayHintsP
     range: vscode.Range,
     token?: vscode.CancellationToken
   ): Promise<vscode.InlayHint[]> {
-    // RUST-149 批 3:取消令牌贯穿(def 归属解析是 await 面);取消/关文档即停
+    // RUST-149 batch 3: the cancel token runs through (def attribution resolution is an await face); cancel/close stops immediately
     const cancelled = () => !!token?.isCancellationRequested || document.isClosed;
     if (cancelled()) {
       return [];
@@ -58,11 +60,11 @@ export class KBEngineBuiltinTypeInlayHintsProvider implements vscode.InlayHintsP
         return [];
       }
     }
-    // PR2 快照接入:行数组走 documentStore(同版本复用,不再逐次全文拆行)
+    // PR2 snapshot wiring: the line array goes through documentStore (reused per version; no more splitting the full text each time)
     const lines = getDocumentLines(document);
     return collectEntityBuiltinPropertyInlayTargets(lines, pathFace, defFaces)
-      // inlay 按可视区要:视图口外的访问行不出 hint(批154 同口径);
-      // Any 位(未知)按「能推才显」闸整个不出 hint(无提示降级)
+      // Inlays are requested by the visible region: access lines outside the viewport emit no hint (batch 154's criteria);
+      // an Any slot (unknown) emits no hint at all under the "infer before showing" gate (degrades to no hint)
       .filter(target => hasKnownEntityBuiltinPropertyType(target.property))
       .filter(target => target.line >= range.start.line && target.line <= range.end.line)
       .map(
@@ -106,19 +108,26 @@ export class InferredMirrorTypeInlayHintsProvider implements vscode.InlayHintsPr
 }
 
 /**
- * cellData 复制属性提示(2026-11-10 用户报障收编):base 侧
- * self.y = self.cellData["x"](__init__ 里取值)声明的 y 是 cell 侧 def 字段
- * x 的副本——赋值行与裸访问处渲染淡色小字「复制属性 x: <type> · cell」;
- * self.cellData["key"] 处渲染 key 的 def 面(key: <type> · cell,域位不含
- * cell 追加「不在 cellData」)。标签只显 cell 面(2026-11-11 用户令:base
- * 侧读到的就是 cell 侧那份,裸并集是噪音),完整域位并集留悬停全文。
- * 分析核与方向违规诊断同源(propertyDirectionDiagnostics,预解析去重同
- * 口径);提示流永不下划线(用户令「不要下划线,很容易以为是错误」),
- * 颜色=主题 inlay 色(淡);带 def 落点的 hint 经 InlayHintLabelPart.location
- * 出导航(Ctrl+点击直达 def 声明行,与非复制提示一致,用户令「复制属性
- * 提示也是导航保持和非复制一致」)。开关 kbengine.inlayHints.propertyShadow(默认开)且受
- * 总闸 kbengine.propertyDirectionDiagnostics 双控(分析关即无提示),
- * provider 现读配置下一次渲染即生效。
+ * The cellData copy-property hint (absorbed from the 2026-11-10 user bug
+ * report): a base-side self.y = self.cellData["x"] (a value taken in
+ * __init__) declares y as a copy of the cell-side def field x — the
+ * assignment line and the bare access render faint small text "copy property
+ * x: <type> · cell"; at self.cellData["key"], the key's def face renders
+ * (key: <type> · cell; when the domain position lacks cell, "not in
+ * cellData" is appended). The label shows only the cell face (2026-11-11
+ * user order: what the base side reads is the cell-side copy; a raw union is
+ * noise); the full domain-position union stays in the hover text.
+ * The analysis core shares its source with the direction-violation
+ * diagnostics (propertyDirectionDiagnostics; the same pre-parse dedup
+ * criteria); the hint flow never underlines (user order "no underline — it
+ * easily reads as an error"); color = the theme's inlay color (faint); hints
+ * carrying a def location navigate via InlayHintLabelPart.location
+ * (Ctrl+click straight to the def declaration line, matching the non-copy
+ * hints, per the user order "the copy-property hint is navigation too, kept
+ * consistent with non-copy"). The switch kbengine.inlayHints.propertyShadow
+ * (default on) is double-gated with the master
+ * kbengine.propertyDirectionDiagnostics (analysis off = no hints); the
+ * provider reads the config live, effective on the next render.
  */
 export class KBEnginePropertyShadowInlayHintsProvider implements vscode.InlayHintsProvider {
   constructor(private readonly entityMappingManager?: EntityMappingManager) {}
@@ -128,8 +137,8 @@ export class KBEnginePropertyShadowInlayHintsProvider implements vscode.InlayHin
     range: vscode.Range,
     token?: vscode.CancellationToken
   ): Promise<vscode.InlayHint[]> {
-    // RUST-149 批 3:取消令牌贯穿三处 await(Rust 扫描束/方向扫描束/逐候选
-    // def 反查);取消后不再发起后续 def 落点解析。
+    // RUST-149 batch 3: the cancel token runs through three awaits (the Rust scan bundle / direction scan bundle / per-candidate
+    // def lookups); after cancel, no further def-location resolution is issued.
     const cancelled = () => !!token?.isCancellationRequested || document.isClosed;
     if (cancelled()) {
       return [];
@@ -182,14 +191,14 @@ export class KBEnginePropertyShadowInlayHintsProvider implements vscode.InlayHin
       document.uri.fsPath,
       resolve,
       true,
-      // AUDIT-005 B2 批 7:Rust-first 三扫描束(与诊断流同一判定核),束不可用回本地扫描
+      // AUDIT-005 B2 batch 7: the Rust-first three scan bundles (the same verdict core as the diagnostics flow); when bundles are unavailable, fall back to the local scan
       (await buildPropertyDirectionScanBundleWithRust(document.getText())) ?? undefined
     );
     if (cancelled()) {
       return [];
     }
     return items
-      // inlay 按可视区要:视图口外的行不出 hint(批154 同口径)
+      // Inlays are requested by the visible region: lines outside the viewport emit no hint (batch 154's criteria)
       .filter(item => item.position.line >= range.start.line && item.position.line <= range.end.line)
       .map(item => {
         const hint = new vscode.InlayHint(
@@ -199,9 +208,9 @@ export class KBEnginePropertyShadowInlayHintsProvider implements vscode.InlayHin
         );
         hint.tooltip = new vscode.MarkdownString(item.tooltip);
         hint.paddingLeft = true;
-        // 导航面与非复制提示一致(用户令「复制属性提示也是导航保持和非复制
-        // 一致」):vscode.InlayHint 类无 location 字段,扩展 API 的导航惯用
-        // 法是 label part——part.location 让 Ctrl+点击直达 def 声明行。
+        // The navigation face matches the non-copy hints (user order "the copy-property hint is navigation too, kept consistent
+        // with non-copy"): the vscode.InlayHint class has no location field; the extension API's navigation idiom
+        // is the label part — part.location makes Ctrl+click go straight to the def declaration line.
         if (item.location) {
           const part = new vscode.InlayHintLabelPart(item.label);
           part.location = new vscode.Location(
@@ -216,26 +225,32 @@ export class KBEnginePropertyShadowInlayHintsProvider implements vscode.InlayHin
 }
 
 /**
- * Proxy 内部属性提示(批 ③,用户令 2026-11-11:「proxy 的 __ACCOUNT_NAME__
- * __ACCOUNT_PASSWORD__ 没有作为内部属性提示…需要提示为内部属性之类的,跳转
- * 到 对应的pyi中」):实体脚本内 `self.__ACCOUNT_NAME__`/`self.__ACCOUNT_PASSWORD__`
- * 访问处其后渲染「内部属性 · Proxy」淡色小字;项目桩包 KBEngine/Proxy.pyi 在
- * 盘时经 InlayHintLabelPart.location 出导航(Ctrl+点击直达属性声明行,与复制
- * 属性提示同一惯用法)。内部属性本身已在模板 Proxy.pyi 声明(名字表
- * entitydef/common.h:142-143,注入点 server/baseapp/baseapp.cpp:4241-4246),
- * Pylance 补全由桩面承担;本 provider 补的是「这是内部属性」的现场标识与
- * 跳转。行号现场扫描项目副本——副本可被用户魔改,钉死行号必漂。开关
- * kbengine.python.proxyInternalAttrHints(默认开),provider 现读配置下一次
- * 渲染即生效。
+ * Proxy internal-attribute hints (batch item 3, user order 2026-11-11:
+ * "proxy's __ACCOUNT_NAME__ __ACCOUNT_PASSWORD__ are not hinted as internal
+ * attributes... they should be hinted as internal attributes and jump to the
+ * matching pyi"): at each `self.__ACCOUNT_NAME__`/`self.__ACCOUNT_PASSWORD__`
+ * access in an entity script, faint small text "internal attribute · Proxy"
+ * renders after it; when the project stub pack's KBEngine/Proxy.pyi is on
+ * disk, navigation goes out via InlayHintLabelPart.location (Ctrl+click
+ * straight to the attribute declaration line, the same idiom as the
+ * copy-property hints). The internal attributes are already declared in the
+ * template Proxy.pyi (the name table entitydef/common.h:142-143, the
+ * injection point server/baseapp/baseapp.cpp:4241-4246); Pylance completion
+ * is the stub face's job; this provider adds the on-site "this is an
+ * internal attribute" identification and the jump. Line numbers are scanned
+ * live from the project copy — the copy is user-modifiable, so pinned line
+ * numbers would always drift. Switch kbengine.python.proxyInternalAttrHints
+ * (default on); the provider reads the config live, effective on the next
+ * render.
  */
 export const PROXY_INTERNAL_ATTR_HINTS_SETTING = 'python.proxyInternalAttrHints';
 const PROXY_INTERNAL_ATTR_NAMES = ['__ACCOUNT_NAME__', '__ACCOUNT_PASSWORD__'] as const;
 export const PROXY_INTERNAL_PYE_FILE_NAME = 'Proxy.pyi';
 
 export interface ProxyInternalAttrHintDeps {
-  /** 项目内桩包 Proxy.pyi 绝对路径;null=桩未复制(只出标签,不出导航) */
+  /** The absolute path of the in-project stub pack's Proxy.pyi; null = the stub was not copied (label only, no navigation) */
   resolveProxyPyiPath: (document: vscode.TextDocument) => string | null;
-  /** 读项目副本(测试注入;缺省真 fs) */
+  /** Reads the project copy (test injection; defaults to the real fs) */
   readFile?: (path: string) => string;
 }
 
@@ -247,8 +262,8 @@ export class KBEngineProxyInternalAttrHintsProvider implements vscode.InlayHints
     range: vscode.Range,
     token?: vscode.CancellationToken
   ): Promise<vscode.InlayHint[]> {
-    // RUST-149 批 3:取消令牌入口闸(本 provider 无 await 面:读项目副本走同步
-    // fs,无中途可打断点,故不设中途检查)
+    // RUST-149 batch 3: the cancel token's entry gate (this provider has no await face: reading the project copy uses sync
+    // fs, so there is no midway interruptible point and no midway check is installed)
     if (!!token?.isCancellationRequested || document.isClosed) {
       return [];
     }
@@ -258,18 +273,18 @@ export class KBEngineProxyInternalAttrHintsProvider implements vscode.InlayHints
     if (!vscode.workspace.getConfiguration('kbengine').get<boolean>(PROXY_INTERNAL_ATTR_HINTS_SETTING, true)) {
       return [];
     }
-    // 只在 demo 资产脚本域(scripts/base|cell|client|bots)内提示;目录按资产
-    // 层认,引擎进程名不是目录名(2026-11-11 用户令两层名不得混称)
+    // Hints only inside the demo asset script domains (scripts/base|cell|client|bots); directories are judged by the asset
+    // layer; engine process names are not directory names (2026-11-11 user order: the two name layers must never be conflated)
     if (pythonScriptDomain(document.uri.fsPath) === null) {
       return [];
     }
-    // 项目副本在盘才出导航;副本是用户可改面,声明行现场扫描,钉死必漂
+    // Navigation only when the project copy is on disk; the copy is a user-modifiable face, so the declaration line is scanned live — pinning it would drift
     const pyiPath = this.deps?.resolveProxyPyiPath(document) ?? null;
     const declarationLines: Partial<Record<typeof PROXY_INTERNAL_ATTR_NAMES[number], number>> = {};
     if (pyiPath) {
       try {
-        // 缺省缝走共享原文缓存记账入口(2026-11-24 缓存收口批);测试注入缝不受影响
-        // (缓存只共享「存什么」,不收编「怎么读」)
+        // The default seam goes through the shared raw-text cache accounting entry (the 2026-11-24 cache closure batch); injected test seams are unaffected
+        // (the cache only shares "what is stored"; it never absorbs "how to read")
         const content = (this.deps?.readFile ?? readFileSyncUtf8Recorded)(pyiPath);
         const lines = content.split('\n');
         for (const attr of PROXY_INTERNAL_ATTR_NAMES) {
@@ -279,7 +294,7 @@ export class KBEngineProxyInternalAttrHintsProvider implements vscode.InlayHints
           }
         }
       } catch {
-        // 副本读不到(权限等):导航面缺位,标签照出
+        // Copy unreadable (permissions etc.): the navigation face is absent, the label still renders
       }
     }
     const regex = /\bself\.(__ACCOUNT_NAME__|__ACCOUNT_PASSWORD__)\b/g;
@@ -289,7 +304,7 @@ export class KBEngineProxyInternalAttrHintsProvider implements vscode.InlayHints
     while ((match = regex.exec(text)) !== null) {
       const attr = match[1] as typeof PROXY_INTERNAL_ATTR_NAMES[number];
       const position = document.positionAt(match.index + match[0].length);
-      // inlay 按可视区要:视图口外的行不出 hint(同属性影提示口径)
+      // Inlays are requested by the visible region: lines outside the viewport emit no hint (the same criteria as the property-shadow hints)
       if (position.line < range.start.line || position.line > range.end.line) {
         continue;
       }

@@ -1,32 +1,32 @@
-// SRC-012:entityDependencyWebView.ts 调用图渲染半边迁出(纯移动):收集上界常量
-// (CALLGRAPH_*)、调用图类型(CollectedPythonFiles/CallGraphNode/Edge/Graph)、
-// KIND 表、文件词干、Rust 符号归一(normalizeCallGraph)与 mermaid 渲染+图例。
-// 区域原文零改动(仅 callGraphLegendHtml 补 export 供面板类调用);类型-only 导入。
+// SRC-012: the call-graph rendering half moved out of entityDependencyWebView.ts (a pure move): the collection bound constants
+// (CALLGRAPH_*), the call-graph types (CollectedPythonFiles/CallGraphNode/Edge/Graph),
+// the KIND table, file stems, Rust symbol normalization (normalizeCallGraph), and the mermaid rendering + legend.
+// Region text unchanged (only callGraphLegendHtml gained an export for the panel class to call); type-only imports.
 import { clickLine, sanitizeRustId } from './entityDependencyGraphView';
 import type { PythonCallGraphNode, PythonCallGraphRustResult } from './backend/pythonCallGraphRust';
 // ---------------------------------------------------------------------------
-// C-20 callgraph 模式:类型/常量/归一/渲染
+// The C-20 callgraph mode: types/constants/normalization/rendering
 // ---------------------------------------------------------------------------
 
-// KODE-PERF-004:callgraph 收集面常量(导出供测试锁值)。
-/** 收集 *.py 文件数上限:超限截断并出警告条(明确策略,不静默装完整)。 */
+// KODE-PERF-004: callgraph collection-face constants (exported so tests can pin the values).
+/** The *.py file count collection cap: past it, truncate and show a warning bar (an explicit policy, never silently posing as complete). */
 export const CALLGRAPH_MAX_FILES = 10_000;
-/** 有界并发异步读上限(宿主不阻塞)。 */
+/** The bounded concurrent async-read cap (the host never blocks). */
 export const CALLGRAPH_READ_CONCURRENCY = 8;
-/** callgraph 收集排除 glob(不深入 node_modules/out/vscode-test/git)。 */
+/** callgraph collection exclusion globs (never descending into node_modules/out/vscode-test/git). */
 export const CALLGRAPH_EXCLUDE_GLOB =
   '{**/node_modules/**,**/out/**,**/.vscode-test/**,**/.git/**}';
 
-/** KODE-PERF-004:收集结果(文件集 + 截断信息)。 */
+/** KODE-PERF-004: the collection result (the file set + truncation info). */
 export interface CollectedPythonFiles {
   files: Array<{ path: string; text: string }>;
-  /** 超上限截断标记(明确策略=面板出警告条,不静默装完整)。 */
+  /** The past-cap truncation flag (the explicit policy = the panel shows a warning bar; never silently posing as complete). */
   truncated: boolean;
-  /** 全部根实际发现 *.py 总数(截断时 > files.length)。 */
+  /** The *.py total actually found across all roots (> files.length when truncated). */
   totalDiscovered: number;
 }
 
-/** callgraph 渲染层节点 kind(四员;Rust 节点 + 未解析 stub)。 */
+/** The callgraph render-layer node kind (four members; Rust nodes + unresolved stubs). */
 export type CallGraphNodeKind = 'method' | 'function' | 'module' | 'external';
 
 export interface CallGraphNode {
@@ -46,7 +46,7 @@ export interface CallGraphEdge {
   readonly callerLine?: number;
 }
 
-/** callgraph 归一渲染图(仅 Rust 源;无 TS 兜底)。 */
+/** The callgraph normalized render graph (Rust source only; no TS fallback). */
 export interface CallGraphGraph {
   readonly nodes: CallGraphNode[];
   readonly edges: CallGraphEdge[];
@@ -55,16 +55,16 @@ export interface CallGraphGraph {
     edgeCount: number;
     fileCount: number;
     errorCount: number;
-    /** KODE-PERF-004:超上限截断(明确策略,面板出警告条)。 */
+    /** KODE-PERF-004: past-cap truncation (an explicit policy; the panel shows a warning bar). */
     truncated?: boolean;
-    /** 全部根实际发现总数(截断时 > fileCount)。 */
+    /** The total actually found across all roots (> fileCount when truncated). */
     totalDiscovered?: number;
   };
   readonly processRoles: string[];
   readonly source: 'rust';
 }
 
-/** 调用图节点 kind emoji。 */
+/** The call-graph node kind emoji. */
 const CALL_KIND_EMOJI: Record<CallGraphNodeKind, string> = {
   method: '🔧',
   function: 'ƒ',
@@ -72,7 +72,7 @@ const CALL_KIND_EMOJI: Record<CallGraphNodeKind, string> = {
   external: '❓'
 };
 
-/** 边 kind → mermaid 箭头(kbe 广播/API 用实线或双线;未登记回落 -->)。 */
+/** Edge kind -> mermaid arrow (kbe broadcast/API use solid or double lines; unregistered falls back to -->). */
 const CALL_KIND_ARROW: Record<string, string> = {
   local: '-->',
   'self-method': '-.->',
@@ -84,7 +84,7 @@ const CALL_KIND_ARROW: Record<string, string> = {
   unknown: '---'
 };
 
-/** 边 kind → classDef 填充色(kind 独立配色,图例可辨)。 */
+/** Edge kind -> classDef fill color (a per-kind palette, so the legend stays legible). */
 const CALL_KIND_STYLE: Record<CallGraphNodeKind, string> = {
   method: 'fill:#173a5e,stroke:#3794ff,stroke-width:2px',
   function: 'fill:#243a44,stroke:#75beff,stroke-width:2px',
@@ -92,7 +92,7 @@ const CALL_KIND_STYLE: Record<CallGraphNodeKind, string> = {
   external: 'fill:#333333,stroke:#808080,stroke-width:1px,stroke-dasharray:3 3'
 };
 
-/** 边 kind → 中文图例(未登记回落「未知」)。 */
+/** Edge kind -> the zh legend (unregistered falls back to "unknown"). */
 const CALL_KIND_LABEL: Record<string, string> = {
   local: '本地调用',
   'self-method': '自身方法',
@@ -104,16 +104,18 @@ const CALL_KIND_LABEL: Record<string, string> = {
   unknown: '未知'
 };
 
-/** basename 去 `.py`(与 Rust file_stem 同口径)。 */
+/** The basename minus `.py` (the same criteria as Rust's file_stem). */
 function callGraphFileStem(filePath: string): string {
   const base = filePath.split('/').pop() ?? filePath;
   return base.endsWith('.py') ? base.slice(0, -3) : base;
 }
 
 /**
- * Rust 调用图 → CallGraphGraph:以 RPC 节点为种子,边逐条解析被调方,
- * 未解析补 stub(ext:/kbe: 外部节点),绝不丢调用点。from/to 都用统一
- * 逻辑 id(经 sanitizeRustId 洗成 mermaid id 时两侧一致)。
+ * Rust call graph -> CallGraphGraph: RPC nodes seed the graph; each edge
+ * resolves its callee one by one, unresolved ones gain stubs (ext:/kbe:
+ * external nodes), and call sites are never dropped. from/to both use the
+ * unified logical id (both sides agree once sanitizeRustId washes them into
+ * mermaid ids).
  */
 export function normalizeCallGraph(graph: PythonCallGraphRustResult): CallGraphGraph {
   const nodes = new Map<string, CallGraphNode>();
@@ -158,7 +160,7 @@ export function normalizeCallGraph(graph: PythonCallGraphRustResult): CallGraphG
   const moduleCaller = '<module>';
   for (const edge of graph.edges) {
     const stem = callGraphFileStem(edge.filePath);
-    // 调用方节点 id:类方法 `Class.method` / 顶层 `<stem>` / 模块函数 `<stem>::func`。
+    // Caller node id: class method `Class.method` / top level `<stem>` / module function `<stem>::func`.
     const fromId = edge.callerId ?? (edge.callerClass
       ? `${edge.callerClass}.${edge.caller}`
       : edge.caller === moduleCaller
@@ -171,7 +173,7 @@ export function normalizeCallGraph(graph: PythonCallGraphRustResult): CallGraphG
       edge.callerClass ? 'method' : edge.caller === moduleCaller ? 'module' : 'function'
     );
 
-    // 被调方节点 id(未解析补 stub,外部用 ext:/kbe: 前缀)。
+    // Callee node id (unresolved ones gain stubs; externals carry the ext:/kbe: prefix).
     let toId: string;
     let toKind: CallGraphNodeKind;
     switch (edge.kind) {
@@ -225,8 +227,10 @@ export function normalizeCallGraph(graph: PythonCallGraphRustResult): CallGraphG
 }
 
 /**
- * callgraph 渲染:mermaid graph TD + 节点/边/click/classDef。边箭头按 kind,
- * 节点 classDef 按 kind 出现顺序规范序;空图输出仅表头(与 dependency 同)。
+ * callgraph rendering: mermaid graph TD + nodes/edges/click/classDef. Edge
+ * arrows follow the kind; node classDefs take the canonical order of kind
+ * first appearance; an empty graph emits only the header (same as
+ * dependency).
  */
 export function renderCallGraphMermaid(graph: CallGraphGraph): string {
   let mermaid = 'graph TD\n';
@@ -255,7 +259,7 @@ export function renderCallGraphMermaid(graph: CallGraphGraph): string {
   return mermaid;
 }
 
-/** callgraph 图例 HTML(按出现 kind 出;边 kind 图例固定 8 类)。 */
+/** The callgraph legend HTML (by the kinds that appear; the edge-kind legend is a fixed 8). */
 export function callGraphLegendHtml(): string {
   const nodeLegend = (['method', 'function', 'module', 'external'] as CallGraphNodeKind[])
     .map(

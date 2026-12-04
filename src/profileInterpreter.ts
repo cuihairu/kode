@@ -1,13 +1,17 @@
 /**
- * 项目 profile 的 Python 解释器来源(IDE-PRJ-004):profile 明确记录用哪个
- * 解释器、来自哪里。解析链:显式设置 kbengine.python.interpreterPath(存在
- * 才采用,支持 ${workspaceFolder})→ 工作区环境深扫(kbengine.python.
- * interpreterPath 为空时,venvDiscovery 按 pyvenv.cfg/conda-meta 证据 +
- * 解释器二进制验真,深度封顶剪枝;目录名清单作同深度优先提示,PY-ENV;
- * 比裸 PATH python 更贴近项目意图)→ PATH 里的 python3/python → 都
- * 找不到记缺失状态(不伪造路径)。来源四值:setting/venv/path/missing,随
- * 路径一并落进 profile 记录;显示面 describeInterpreterState 把缺失状态
- * 明说。
+ * Python interpreter provenance for a project profile (IDE-PRJ-004): the
+ * profile records explicitly which interpreter is used and where it came
+ * from. Resolution chain: the explicit kbengine.python.interpreterPath
+ * setting (adopted only when it exists, ${workspaceFolder} supported) ->
+ * deep workspace environment scan (when interpreterPath is empty,
+ * venvDiscovery verifies evidence from pyvenv.cfg/conda-meta plus the
+ * interpreter binary itself, with a depth-capped prune; the directory-name
+ * list acts as a same-depth priority hint, PY-ENV; closer to the project's
+ * intent than a bare PATH python) -> python3/python on PATH -> when nothing
+ * is found the missing state is recorded (no fabricated paths). Four
+ * provenance values: setting/venv/path/missing; they land in the profile
+ * record together with the path, and the display face
+ * describeInterpreterState states the missing case plainly.
  */
 
 import * as fs from 'fs';
@@ -23,14 +27,16 @@ import { discoverVenvsCached, scanVenvs } from './backend/venvDiscovery';
 export type InterpreterSource = 'setting' | 'venv' | 'path' | 'missing';
 
 export interface InterpreterResolution {
-  /** 找到的解释器绝对路径;null=缺失(如实记录,不伪造) */
+  /** Absolute path of the found interpreter; null = missing (recorded as-is, never fabricated) */
   interpreterPath: string | null;
   interpreterSource: InterpreterSource;
 }
 
 /**
- * 显示文案里的来源标签(函数形态:调用期取词,010a 同约定——模块加载期
- * 固化会在 bundle 就绪前取到英文源串,两态 NLS 锁失效)
+ * Provenance label for display copy (function form: strings are taken at
+ * call time, same convention as 010a — freezing them at module-load time
+ * would grab the English source strings before the bundle is ready and
+ * break the two-state NLS lock)
  */
 export function interpreterSourceLabels(): Record<InterpreterSource, string> {
   return {
@@ -41,12 +47,14 @@ export function interpreterSourceLabels(): Record<InterpreterSource, string> {
   };
 }
 
-/** PATH 查找的候选名(windows 按 .exe 后缀另查一遍) */
+/** Candidate names for the PATH lookup (windows probes the .exe suffix in a second pass) */
 const PATH_CANDIDATES = ['python3', 'python'];
 
 /**
- * 在给定 PATH 环境串里找解释器:逐目录按候选名探测(只做存在性探测,不
- * 执行);windows 平台同时探测 .exe 后缀。找不到返回 null,不猜。
+ * Finds an interpreter in the given PATH string: probes candidate names
+ * directory by directory (existence probe only, nothing is executed); on
+ * windows the .exe suffix is probed as well. Returns null when nothing is
+ * found; never guesses.
  */
 export function locateInterpreterOnPath(
   pathEnv: string | undefined,
@@ -62,8 +70,8 @@ export function locateInterpreterOnPath(
     }
     for (const name of PATH_CANDIDATES) {
       const candidates =
-        // WIN-3:.cmd shim(pipx/部分分发的 PATH 形态)与 .exe 同列——找到的
-        // 绝对路径交给 spawnProcess 经 cmd /c 运行。
+        // WIN-3: .cmd shims (the pipx / some-distribution PATH shape) sit alongside .exe — the found
+        // absolute path is handed to spawnProcess which runs it via cmd /c.
         platform === 'win32' ? [`${name}.exe`, `${name}.cmd`, name] : [name];
       for (const candidate of candidates) {
         const fullPath = path.join(dir, candidate);
@@ -76,23 +84,24 @@ export function locateInterpreterOnPath(
   return null;
 }
 
-/** 解析链输入(注入面:测试给定 PATH/平台/设置原值/venv 目录名清单) */
+/** Resolution-chain input (injection face: tests provide PATH/platform/raw setting value/venv directory-name list) */
 export interface InterpreterResolutionInputs {
-  /** kbengine.python.interpreterPath 配置原值 */
+  /** Raw kbengine.python.interpreterPath setting value */
   interpreterSetting?: string;
-  /** ${workspaceFolder} 展开基底 + venv 探测根 */
+  /** ${workspaceFolder} expansion base + venv probe root */
   workspaceRoot?: string;
-  /** venv 目录名清单(默认 .venv/venv/.kbenv);省略用默认 */
+  /** venv directory-name list (default .venv/venv/.kbenv); omit to use the default */
   venvDirectoryNames?: string[];
   pathEnv?: string;
   platform?: NodeJS.Platform;
 }
 
 /**
- * 工作区 venv 解释器探测(PY-ENV):按目录名清单在 workspaceRoot 逐名找
- * <name>/<bin|Scripts>/python[3][.exe](只做存在性探测,不执行);找不到
- * 返回 null,不猜。win32 走 Scripts/python.exe,unix 走 bin/python 再
- * bin/python3。
+ * Workspace venv interpreter probe (PY-ENV): looks under workspaceRoot for
+ * <name>/<bin|Scripts>/python[3][.exe] per directory name in the list
+ * (existence probe only, nothing is executed); returns null when nothing is
+ * found, never guesses. win32 uses Scripts/python.exe; unix tries bin/python
+ * then bin/python3.
  */
 export function locateVenvInterpreter(
   workspaceRoot: string,
@@ -122,10 +131,10 @@ export function resolveInterpreterWith(inputs: InterpreterResolutionInputs): Int
       return { interpreterPath: expanded, interpreterSource: 'setting' };
     }
   }
-  // PY-ENV 二期:设置为空(或设置失效)时,深扫 workspaceRoot 下的环境
-  // (pyvenv.cfg/conda-meta 证据 + 解释器二进制验真,深度封顶剪枝;venv
-  // 目录名清单作同深度优先级提示);置于 PATH 之前——工作区 venv 比裸 PATH
-  // python 更贴近项目意图。来源如实记 venv,不伪造路径。
+  // PY-ENV phase two: when the setting is empty (or invalid), deep-scan the environments under workspaceRoot
+  // (evidence from pyvenv.cfg/conda-meta + interpreter-binary verification, depth-capped prune; the venv
+  // directory-name list acts as a same-depth priority hint); this runs before PATH — a workspace venv is closer to
+  // the project's intent than a bare PATH python. Provenance is faithfully recorded as venv; paths are never fabricated.
   if (inputs.workspaceRoot) {
     const scanned = scanVenvs(inputs.workspaceRoot, {
       platform: inputs.platform,
@@ -143,10 +152,13 @@ export function resolveInterpreterWith(inputs: InterpreterResolutionInputs): Int
 }
 
 /**
- * 解析链的异步版(KODE-RESP-010):venv 分支走缓存异步发现(discoverVenvsCached
- * ——预算封顶/让步/在途共享),宽目录/慢文件系统不卡扩展宿主主线程;解析优
- * 先级与同步链完全一致(setting → venv → PATH),setting/PATH 两支都是单点
- * 存在性探测,保持同步即可。其余需要离开主线程的调用方逐批迁移到此入口。
+ * Async variant of the resolution chain (KODE-RESP-010): the venv branch uses
+ * cached async discovery (discoverVenvsCached — budget-capped / yielding /
+ * in-flight shared), so wide directories and slow filesystems never stall the
+ * extension host main thread; resolution priority is identical to the sync
+ * chain (setting -> venv -> PATH), and both setting and PATH are single-point
+ * existence probes that can stay synchronous. Other callers that need to
+ * leave the main thread migrate to this entry batch by batch.
  */
 export async function resolveInterpreterWithAsync(
   inputs: InterpreterResolutionInputs
@@ -174,8 +186,8 @@ export async function resolveInterpreterWithAsync(
   return { interpreterPath: null, interpreterSource: 'missing' };
 }
 
-/** 真实配置与 PATH 聚集(同步/异步产品入口共用):读 interpreterPath 原值与
- * venvDirectories 名单,读失败如实回默认 */
+/** Gathers the real configuration and PATH (shared by the sync/async product entries): reads the raw interpreterPath value and the
+ * venvDirectories list; a failed read faithfully returns the defaults */
 const interpreterInputs = (workspaceRoot?: string): InterpreterResolutionInputs => {
   let configured = '';
   let venvNames: string[] = [...DEFAULT_VENV_DIRECTORY_NAMES];
@@ -198,13 +210,13 @@ const interpreterInputs = (workspaceRoot?: string): InterpreterResolutionInputs 
   };
 };
 
-/** 产品入口:读真实配置与 PATH;workspaceRoot 缺省取首个工作区文件夹 */
+/** Product entry: reads the real configuration and PATH; workspaceRoot defaults to the first workspace folder */
 export function resolveProfileInterpreter(workspaceRoot?: string): InterpreterResolution {
   return resolveInterpreterWith(interpreterInputs(workspaceRoot));
 }
 
-/** 产品入口异步版(KODE-RESP-010):UI/状态栏/选择器等主线程面走这个——venv
- * 分支共享同一份在途发现,缓存热值即时返回 */
+/** Async product entry (KODE-RESP-010): main-thread faces such as UI/status bar/pickers go through this — the venv
+ * branch shares the same in-flight discovery and hot cache values return instantly */
 export async function resolveProfileInterpreterAsync(
   workspaceRoot?: string
 ): Promise<InterpreterResolution> {
@@ -212,8 +224,10 @@ export async function resolveProfileInterpreterAsync(
 }
 
 /**
- * 显示面:profile 的解释器状态一行文案——路径+来源,或明说缺失与补救
- * 入口(设置键名),供工作台健康汇总/导入确认复用。
+ * Display face: a one-line interpreter status for the profile — path plus
+ * provenance, or a plain statement of the missing case with its remedy entry
+ * (the setting key name); reused by the workbench health summary and the
+ * import confirmation.
  */
 export function describeInterpreterState(profile: {
   interpreterPath: string | null;

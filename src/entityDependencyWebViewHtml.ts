@@ -1,12 +1,15 @@
 /**
- * KBEngine 实体依赖/调用图 WebView 的 HTML 模板半边(SRC-012 自
- * entityDependencyWebView.ts 纯移动迁出)。
+ * The HTML template half of the KBEngine entity dependency/call-graph WebView
+ * (SRC-012, a pure move out of entityDependencyWebView.ts).
  *
- * 内容:双模式 WebView 的整页 HTML/CSS/内联脚本生产(renderEntityDependencyWebview)
- * 及私有渲染辅助(escapeHtml/statGroup/statCard)。区域原文零改动,仅
- * `this` 面板状态(标题/模式/mermaidUri/cspSource/nonce)改为入参 options;
- * 控制器(entityDependencyWebView.ts)负责面板生命周期/数据获取/消息处理,
- * 本模块只做字符串生产,不触 vscode API(与 messageTableRender.ts 同口径)。
+ * Contents: whole-page HTML/CSS/inline-script production for the dual-mode
+ * WebView (renderEntityDependencyWebview) and private render helpers
+ * (escapeHtml/statGroup/statCard). The region text is unchanged except that
+ * `this` panel state (title/mode/mermaidUri/cspSource/nonce) became the
+ * options parameter; the controller (entityDependencyWebView.ts) owns panel
+ * lifecycle/data fetching/message handling, while this module only produces
+ * strings and never touches vscode APIs (the same contract as
+ * messageTableRender.ts).
  */
 
 import type { RenderGraph } from './entityDependencyGraphView';
@@ -19,26 +22,26 @@ import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
 import { webviewScriptCsp } from './webviewSecurity';
 
-/** 面板双模式。 */
+/** The panel's two modes. */
 export type DependencyPanelMode = 'dependency' | 'callgraph' | 'relations';
 
 export interface EntityDependencyWebviewOptions {
   mode: DependencyPanelMode;
-  /** 面板标题(双模式)。 */
+  /** Panel title (both modes). */
   title: string;
-  /** 已生成的 mermaid 图文本(空串时出占位/空图注记)。 */
+  /** The generated mermaid graph text (an empty string yields the placeholder/empty-graph note). */
   mermaidGraph: string;
-  /** dependency 模式归一渲染图;callgraph 模式为 null。 */
+  /** The normalized render graph in dependency mode; null in callgraph mode. */
   graph: RenderGraph | null;
-  /** callgraph 模式归一调用图;dependency 模式为 null。 */
+  /** The normalized call graph in callgraph mode; null in dependency mode. */
   callGraph: CallGraphGraph | null;
-  /** callgraph 模式 Rust 不可用(出「Rust 不可用」徽标 + 空图注记)。 */
+  /** Rust unavailable in callgraph mode (a "Rust unavailable" badge + the empty-graph note). */
   rustUnavailable: boolean;
-  /** mermaid.tiny.js 的 webview 资源 URI(扩展自带,离线打包)。 */
+  /** The webview resource URI for mermaid.tiny.js (bundled with the extension, offline). */
   mermaidUri: string;
-  /** panel.webview.cspSource(与资源同源);无面板时回退 'vscode-webview:'。 */
+  /** panel.webview.cspSource (same origin as the resource); falls back to 'vscode-webview:' without a panel. */
   cspSource: string;
-  /** 本次渲染 nonce(整页 CSP 脚本许可)。 */
+  /** This render's nonce (the whole-page CSP script allowance). */
   nonce: string;
 }
 
@@ -50,7 +53,7 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-/** UI-05:统计卡按业务域分组,组头 <details> 可折叠并带条目计数 */
+/** UI-05: stat cards grouped by business domain; the group header <details> collapses and carries an entry count */
 function statGroup(domain: string, label: string, cards: string[]): string {
   return `      <details class="stat-group" data-domain="${domain}" open>
         <summary><span>${label}</span><span class="gcount" data-count="${cards.length}">${cards.length}</span></summary>
@@ -60,10 +63,10 @@ ${cards.join('\n')}
       </details>`;
 }
 
-/** 统计卡 HTML 生产(KR-AUD-53:label/value 双面转义;导出供测试直调)。 */
+/** Stat-card HTML production (KR-AUD-53: both the label and value faces escaped; exported for direct test calls). */
 export function statCard(label: string, value: string | number): string {
-  // KR-AUD-53:value 面会落到进程角色串/最常引用实体名等来自扫描结果的
-  // 字符串面,与 label 一并转义(标签注入)
+  // KR-AUD-53: the value face can land on process-role strings / most-referenced entity names — strings from scan results —
+  // and is escaped together with the label (tag injection)
   return `      <div class="stat-card">
         <div class="stat-label">${escapeHtml(String(label))}</div>
         <div class="stat-value">${escapeHtml(String(value))}</div>
@@ -71,8 +74,9 @@ export function statCard(label: string, value: string | number): string {
 }
 
 /**
- * 获取 Webview 内容(双模式:dependency 渲染 RenderGraph;callgraph 渲染
- * CallGraphGraph,Rust 不可用时出空图注记)
+ * Builds the Webview content (dual mode: dependency renders RenderGraph;
+ * callgraph renders CallGraphGraph, with the empty-graph note when Rust is
+ * unavailable)
  */
 export function renderEntityDependencyWebview(
   options: EntityDependencyWebviewOptions
@@ -80,15 +84,15 @@ export function renderEntityDependencyWebview(
   const { graph, callGraph, rustUnavailable, mermaidGraph } = options;
   const t = strings(resolvePanelLocale()).entityDependency;
   const title = options.title;
-  // KR-AUD-50/53:整页 nonce CSP + mermaid 离线打包(media/mermaid.tiny.js,
-  // 经 asWebviewUri 取与 cspSource 同源的 URI),脚本不再依赖 CDN;
-  // 图片源只给导出用的 data:/blob: 开洞。
+  // KR-AUD-50/53: whole-page nonce CSP + mermaid bundled offline (media/mermaid.tiny.js,
+  // its URI taken via asWebviewUri with the cspSource origin); scripts no longer depend on a CDN;
+  // the image source opens holes only for export's data:/blob:.
   const nonce = options.nonce;
   const cspSource = options.cspSource;
   const mermaidUri = options.mermaidUri;
   const isCallGraph = options.mode === 'callgraph';
-  // RUST-178:关系浏览模式——graph 传入的是懒加载子图(RenderGraph 投影),
-  // 统计/路径/来源徽章面与依赖模式共用同一分支,只有点击语义分叉。
+  // RUST-178: the relation-browse mode — the graph passed in is a lazily loaded subgraph (a RenderGraph projection),
+  // and the stats/path/provenance-badge faces share the dependency branch; only click semantics fork.
   const isRelations = options.mode === 'relations';
   const sourceBadge = isCallGraph
     ? rustUnavailable
@@ -100,7 +104,7 @@ export function renderEntityDependencyWebview(
 
   const statsHtml = isCallGraph
     ? [
-      // KODE-PERF-004:截断时如实显示「已收集 / 实际发现(截断)」,不装完整。
+      // KODE-PERF-004: on truncation, faithfully show "collected / actually found (truncated)"; never pose as complete.
       statCard('文件', callGraph?.stats.truncated
         ? `${callGraph.stats.fileCount} / ${callGraph.stats.totalDiscovered ?? callGraph.stats.fileCount}（截断）`
         : (callGraph?.stats.fileCount ?? 0)),
@@ -152,8 +156,8 @@ export function renderEntityDependencyWebview(
   </div>`
       : '';
 
-  // KODE-PERF-004:超 10,000 文件截断的明确策略——出可见警告条,绝不静默
-  // 装完整(发现数/已收集数/上限都如实显示)。
+  // KODE-PERF-004: the explicit policy past 10,000 files — show a visible warning bar, never silently
+  // pose as complete (found count / collected count / cap all shown as-is).
   const callgraphWarningHtml =
     isCallGraph && callGraph?.stats.truncated
       ? `

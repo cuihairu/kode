@@ -1,37 +1,48 @@
 import * as vscode from 'vscode';
 
 /**
- * KBEXP-1 启动参数与启动脚本分析面(用户令 2026-11-02;KB-001 第六篇):
- * KBEngine 各进程启动参数(CLI + 环境变量)与启动脚本链的 hover/补全/诊断。
+ * KBEXP-1 startup arguments and startup-script analysis face (user order
+ * 2026-11-02; KB-001 part six): hover/completion/diagnostics for KBEngine
+ * process startup arguments (CLI + env vars) and the startup-script chain.
  *
- * 事实来源(单一来源,kbe/src 源码取证,KB-001 第六篇参数表):
- *  CLI 启动参数解析在 kbe/src/lib/server/kbemain.h `parseMainCommandArgs`(:238):
+ * Fact sources (single source; kbe/src source evidence, the KB-001 part-six
+ * parameter table):
+ *  CLI startup-argument parsing lives in kbe/src/lib/server/kbemain.h
+ *  `parseMainCommandArgs` (:238):
  *    --cid= / --gus= / --hide= / --KBE_ROOT= / --KBE_RES_PATH= / --KBE_BIN_PATH=
- *  (无 --cidauto;未给 --cid 时 g_componentID 落 -1 = 自动,机器/日志自推导,
- *   其余进程向 machine 查询,checkComponentID kbemain.h:105-139)。
- *  环境变量(读):KBE_ROOT/KBE_RES_PATH/KBE_BIN_PATH(resmgr.cpp:140-142)、
- *    KBE_TIMING_METHOD(timestamp.cpp:102)、UID/UUID(platform.h:566-595);
- *  环境变量(各进程写出给脚本子进程):KBE_COMPONENTID/KBE_BOOTIDX_GLOBAL/
- *    KBE_BOOTIDX_GROUP(kbemain.h:100-102 setEvns)。
- *  配置文件:loadConfig(kbemain.h:66-74)读 server/kbengine_defaults.xml 再读
- *    server/kbengine.xml(元件覆盖文件,非 engine_config.xml——本引擎无此文件,
- *    kbengine*.xml 的字段悬浮已由批112 serverConfigHover.ts 承担,本模块只做
- *    启动脚本面)。
- *  启动脚本链(模板 kbe/res/sdk_templates/server/python_assets/):start_server
- *    .sh/.bat 先 kill 再按序起 machine/logger/interfaces/dbmgr/baseappmgr/
- *    cellappmgr/baseapp/cellapp/loginapp(每进程 --cid + --gus;bat 第二实例加
- *    --hide=1),start_bots 起 bots(无参,靠 machine 查 id),safe_kill 经
- *    kbcmd --getuid 取 UID 后走 cluster_controller.py stop,kill_server 按名
- *    pkill/taskkill,guiconsole.bat 起 guiconsole。
+ *  (no --cidauto; without --cid, g_componentID lands -1 = automatic,
+ *   self-derived from machine/logs; other processes query machine,
+ *   checkComponentID kbemain.h:105-139).
+ *  Env vars (read): KBE_ROOT/KBE_RES_PATH/KBE_BIN_PATH (resmgr.cpp:140-142),
+ *    KBE_TIMING_METHOD (timestamp.cpp:102), UID/UUID (platform.h:566-595);
+ *  Env vars (written by each process for script children):
+ *    KBE_COMPONENTID/KBE_BOOTIDX_GLOBAL/
+ *    KBE_BOOTIDX_GROUP (kbemain.h:100-102 setEvns).
+ *  Config file: loadConfig (kbemain.h:66-74) reads server/kbengine_defaults.xml
+ *    then server/kbengine.xml (the component override file, not
+ *    engine_config.xml — this engine has no such file; field hovers for
+ *    kbengine*.xml are already covered by batch 112's serverConfigHover.ts;
+ *    this module only covers the startup-script face).
+ *  Startup-script chain (template kbe/res/sdk_templates/server/python_assets/):
+ *    start_server
+ *    .sh/.bat kills first, then starts in order machine/logger/interfaces/dbmgr/baseappmgr/
+ *    cellappmgr/baseapp/cellapp/loginapp (each process with --cid + --gus; the bat's
+ *    second instance adds --hide=1), start_bots starts bots (no args, relies on
+ *    machine for the id), safe_kill takes the UID via kbcmd --getuid then runs
+ *    cluster_controller.py stop, kill_server pkills/taskkills by name,
+ *    guiconsole.bat starts guiconsole.
  *
- * 诊断口径(保守,低误报):只对「服务器进程启动行」检查——①未知 --xxx 参数
- * (拼写错误);②--cid=/--gus= 值非数值(类型错);③启动行引用 $KBE_RES_PATH/
- * $KBE_BIN_PATH 但本文件从未赋值且无 source(缺必要环境,进程资源解析必败)。
- * 非启动行(如 pkill/python/echo 等)一律不检,防把 --help/--version 等无关
- * 旗标误报成 KBEngine 参数。开关 kbengine.startupScriptDiagnostics(默认开)。
+ * Diagnostic criteria (conservative, low false positives): only "server
+ * process start lines" are checked — (1) unknown --xxx arguments (typos);
+ * (2) non-numeric --cid=/--gus= values (type errors); (3) a start line
+ * referencing $KBE_RES_PATH/$KBE_BIN_PATH that this file never assigns and
+ * that has no source (missing required environment; the process's resource
+ * resolution must fail). Non-start lines (pkill/python/echo etc.) are never
+ * checked, so unrelated flags like --help/--version are never misreported as
+ * KBEngine arguments. Switch kbengine.startupScriptDiagnostics (default on).
  */
 
-/** CLI 启动参数文档(键=参数名,不含 `--`);双语 + 源码取证行 */
+/** CLI startup-argument docs (key = argument name, without `--`); bilingual + source-evidence lines */
 export const CLI_STARTUP_PARAM_DOCS: Record<
   string,
   { zh: string; en: string; source: string }
@@ -68,7 +79,7 @@ export const CLI_STARTUP_PARAM_DOCS: Record<
   }
 };
 
-/** 环境变量文档(键=变量名) */
+/** Env var docs (key = variable name) */
 export const STARTUP_ENV_VAR_DOCS: Record<
   string,
   { zh: string; en: string; source: string }
@@ -121,10 +132,12 @@ export const STARTUP_ENV_VAR_DOCS: Record<
 };
 
 /**
- * 服务器进程名集合(经 parseMainCommandArgs 解析、带 KBEngine 启动参数):
- * 9 个服务器进程 + bots。kbcmd(工具,自带 --clientsdk/--outpath/--getuid 面)
- * 与 guiconsole(无参 GUI 工具)不在此列——它们的参数面不同,混入会把
- * 合法调用误报成未知参数(gensdk.sh 的 `kbcmd --clientsdk=...` 即翻车例)。
+ * The server process name set (parsed via parseMainCommandArgs, carrying
+ * KBEngine startup arguments): the 9 server processes + bots. kbcmd (a tool
+ * with its own --clientsdk/--outpath/--getuid face) and guiconsole (an
+ * argument-less GUI tool) are excluded — their argument faces differ, and
+ * mixing them in would misreport legitimate calls as unknown arguments
+ * (gensdk.sh's `kbcmd --clientsdk=...` is the exact wreck example).
  */
 export const SERVER_PROCESS_NAMES = new Set([
   'machine',
@@ -143,7 +156,7 @@ export const STARTUP_SCRIPT_DIAGNOSTIC_CODE = 'kbengine.startupScript';
 export const STARTUP_SCRIPT_DIAGNOSTICS_ENABLED_DEFAULT = true;
 export const STARTUP_SCRIPT_HOVER_ENABLED_DEFAULT = true;
 
-/** 启动脚本文档判定(启动脚本链:sh/bash 与 bat/cmd) */
+/** Startup-script doc eligibility (the startup-script chain: sh/bash and bat/cmd) */
 export function isStartupScriptDocument(document: vscode.TextDocument): boolean {
   return document.languageId === 'shellscript' || document.languageId === 'bat';
 }
@@ -161,14 +174,14 @@ interface Token {
   name: string;
   start: number;
   end: number;
-  /** CLI 参数值(等号后;无值则 null) */
+  /** The CLI argument value (after the equals sign; null when absent) */
   value: string | null;
 }
 
 const CLI_PARAM_RE = /--([A-Za-z_][A-Za-z0-9_]*)(=([^ \t"']*))?/g;
 const ENV_VAR_RE = /\b(KBE_[A-Za-z_][A-Za-z0-9_]*|UID|UUID)\b/g;
 
-/** 行首注释起点(行首或空白后的 `#`);无注释返回 -1 */
+/** The line-leading comment start (a `#` at line start or after whitespace); -1 when no comment */
 function commentStart(line: string): number {
   for (let i = 0; i < line.length; i += 1) {
     if (line[i] === '#' && (i === 0 || /\s/.test(line[i - 1]))) {
@@ -178,7 +191,7 @@ function commentStart(line: string): number {
   return -1;
 }
 
-/** 行内 token 扫描:`--name[=value]` 与 `$VAR`/`VAR=`/`export VAR=` 的变量名 */
+/** In-line token scan: `--name[=value]` plus the variable names of `$VAR`/`VAR=`/`export VAR=` */
 function lineTokens(line: string): Token[] {
   const tokens: Token[] = [];
   CLI_PARAM_RE.lastIndex = 0;
@@ -196,8 +209,8 @@ function lineTokens(line: string): Token[] {
   while ((m = ENV_VAR_RE.exec(line)) !== null) {
     const prev = line[m.index - 1];
     const after = line[m.index + m[0].length];
-    // 仅收「变量引用/赋值/导出」形态:`$VAR`、`export VAR=`、`VAR=`;裸词
-    // (如注释里提到)不收,防 GUID 之类误匹配
+    // Only the "variable reference/assignment/export" shapes are taken: `$VAR`, `export VAR=`, `VAR=`; bare words
+    // (say, mentioned in a comment) are not, guarding against false matches like GUID
     const isRef = prev === '$';
     const isAssign = after === '=' || (line.slice(0, m.index).trimEnd().endsWith('export'));
     if (!isRef && !isAssign) {
@@ -206,7 +219,7 @@ function lineTokens(line: string): Token[] {
     tokens.push({
       kind: 'env',
       name: m[1],
-      // `$VAR` 引用把 `$` 并入 token 区间(悬浮/画线都盖住 `$`)
+      // A `$VAR` reference folds the `$` into the token range (hover/underline both cover the `$`)
       start: isRef ? m.index - 1 : m.index,
       end: m.index + m[0].length,
       value: null
@@ -237,12 +250,12 @@ function hoverForToken(token: Token): vscode.Hover | null {
   return new vscode.Hover(md);
 }
 
-/** CLI token 的「参数名」区间(不含 `=value`):悬浮/画线只盖 --name */
+/** The CLI token's "argument name" range (`=value` excluded): hover/underline cover only --name */
 function cliNameRange(token: Token): { start: number; end: number } {
   return { start: token.start, end: token.start + 2 + token.name.length };
 }
 
-/** 启动脚本悬浮:命中已知 `--param` 或 `$VAR`/`VAR=` 的变量名 → 文档 */
+/** Startup-script hover: a hit on a known `--param` or a `$VAR`/`VAR=` variable name -> docs */
 export function provideStartupScriptHover(
   lines: readonly string[],
   line: number,
@@ -258,7 +271,7 @@ export function provideStartupScriptHover(
       break;
     }
     const { start, end } = token.kind === 'cli' ? cliNameRange(token) : token;
-    // 光标在 token 区间(值区不悬停参数名;`$` 并进 env 区间)
+    // The cursor sits in the token range (value ranges never hover argument names; `$` folds into the env range)
     if (character >= start && character <= end) {
       return hoverForToken(token);
     }
@@ -266,7 +279,7 @@ export function provideStartupScriptHover(
   return null;
 }
 
-/** 启动脚本补全:`--` 前缀 → CLI 参数;`KBE_` 前缀(含 $) → 环境变量 */
+/** Startup-script completion: a `--` prefix -> CLI arguments; a `KBE_` prefix (with $) -> env vars */
 export function provideStartupScriptCompletions(
   lines: readonly string[],
   line: number,
@@ -280,7 +293,7 @@ export function provideStartupScriptCompletions(
   if (commentAt >= 0 && character > commentAt) {
     return null;
   }
-  // 向左扫当前词([A-Za-z0-9_-]),前缀决定补全域
+  // Scan the current word leftward ([A-Za-z0-9_-]); the prefix decides the completion domain
   let start = character;
   while (start > 0 && /[A-Za-z0-9_-]/.test(text[start - 1])) {
     start -= 1;
@@ -307,7 +320,7 @@ export function provideStartupScriptCompletions(
   return null;
 }
 
-/** 行首命令的可执行名(去引号/去路径/去 .exe);非命令段返回 null */
+/** The leading command's executable name (quotes/paths/.exe stripped); null for non-command segments */
 function commandName(segment: string): string | null {
   const trimmed = segment.trim();
   if (!trimmed) {
@@ -329,15 +342,17 @@ function commandName(segment: string): string | null {
   return first || null;
 }
 
-/** 行内启动段切割(按 ; & |,含 && / || 边界) */
+/** Splits a line's start segments (on ; & |, including && / || boundaries) */
 function commandSegments(line: string): string[] {
   return line.split(/[;&|]/);
 }
 
 /**
- * 启动脚本诊断:仅检查「服务器进程启动行」——①未知 --xxx(拼写错误);
- * ②--cid=/--gus= 值非数值;③启动行引用 $KBE_RES_PATH/$KBE_BIN_PATH 但
- * 本文件从未赋值且无 source(缺必要环境)。非启动行不检。
+ * Startup-script diagnostics: only "server process start lines" are checked
+ * — (1) unknown --xxx (typos); (2) non-numeric --cid=/--gus= values; (3) a
+ * start line referencing $KBE_RES_PATH/$KBE_BIN_PATH that this file never
+ * assigns and that has no source (missing required environment). Non-start
+ * lines are not checked.
  */
 export function computeStartupScriptFindings(text: string): StartupScriptFinding[] {
   const lines = text.split(/\r?\n/);
@@ -353,7 +368,7 @@ export function computeStartupScriptFindings(text: string): StartupScriptFinding
       if (cmd === null || !SERVER_PROCESS_NAMES.has(cmd)) {
         continue;
       }
-      // —— 启动行:逐个 token 检 ——
+      // -- start lines: checked token by token --
       const tokens = lineTokens(segment);
       for (const token of tokens) {
         if (token.kind !== 'cli') {
@@ -387,7 +402,7 @@ export function computeStartupScriptFindings(text: string): StartupScriptFinding
           });
         }
       }
-      // —— 缺必要环境:启动行用 $KBE_*,本文件未赋值且无 source ——
+      // -- missing required environment: the start line uses $KBE_* that this file never assigns and no source provides --
       if (!hasSource) {
         for (const env of ['KBE_RES_PATH', 'KBE_BIN_PATH', 'KBE_ROOT']) {
           if (new RegExp(`\\$${env}\\b`).test(segment) && !assigns(env)) {
@@ -401,14 +416,14 @@ export function computeStartupScriptFindings(text: string): StartupScriptFinding
           }
         }
       }
-      // 每段只检一个命令(启动行通常单命令)
+      // One command per segment is checked (start lines are usually single-command)
       break;
     }
   }
   return findings;
 }
 
-/** 启动脚本悬浮提供者(随扩展装配注册;kbengine.hover.startupScript 开关默认开) */
+/** The startup-script hover provider (registered with the extension assembly; the kbengine.hover.startupScript switch defaults on) */
 export class StartupScriptHoverProvider implements vscode.HoverProvider {
   provideHover(
     document: vscode.TextDocument,
@@ -429,7 +444,7 @@ export class StartupScriptHoverProvider implements vscode.HoverProvider {
   }
 }
 
-/** 启动脚本补全提供者(随扩展装配注册;与悬浮同开关 kbengine.hover.startupScript) */
+/** The startup-script completion provider (registered with the extension assembly; the same kbengine.hover.startupScript switch as hover) */
 export class StartupScriptCompletionProvider implements vscode.CompletionItemProvider {
   provideCompletionItems(
     document: vscode.TextDocument,

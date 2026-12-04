@@ -1,28 +1,43 @@
 /**
- * KSEM-CFG-02 配置权威契约提取(纯核心,零 vscode 依赖)。
+ * KSEM-CFG-02 config authority contract extraction (pure core, zero vscode
+ * dependencies).
  *
- * 验收口径(todo.md SEM-032,旧 KSEM-CFG-02):提取配置权威契约——关联引擎
- * 读取源码、默认 XML、已有 schema;记录类型、枚举、单位、范围、可重复节点、
- * 动态键和版本,**不从默认值猜全部约束**。
+ * Acceptance criteria (todo.md SEM-032, formerly KSEM-CFG-02): extract the
+ * config authority contract — tie together the engine's read sites, the
+ * defaults XML, and the existing schema; record types, enums, units, ranges,
+ * repeatable nodes, dynamic keys and version, and never guess the full
+ * constraint set from default values.
  *
- * 证据分级(每条契约记录必须携带,测试锁死):
- *  - 'engine-read-site'        目录锚指向引擎读取点(serverconfig.cpp 等);
- *  - 'defaults-type-annotation' 默认 XML 注释内联 `Type: X` 声明(48 处);
- *  - 'defaults-enum-comment'    默认 XML 注释枚举块(`N: 含义` 行 ≥2);
- *  - 'defaults-comment'         其他注释证据(可重复节点、单位等);
- *  - 'defaults-value-only'      仅默认值形态——**候选,非约束**(验收诚实
- *    条款:单值形态不证明类型全貌,更不证明范围)。
+ * Evidence grades (every contract record must carry one; locked by tests):
+ *  - 'engine-read-site'         a catalog anchor pointing at an engine read
+ *                               site (serverconfig.cpp etc.);
+ *  - 'defaults-type-annotation' an inline `Type: X` declaration in a defaults
+ *                               XML comment (48 sites);
+ *  - 'defaults-enum-comment'    an enum block in a defaults XML comment
+ *                               (`N: meaning` lines, >= 2);
+ *  - 'defaults-comment'         other comment evidence (repeatable nodes,
+ *                               units, etc.);
+ *  - 'defaults-value-only'      only a default-value shape — a candidate,
+ *                               not a constraint (the acceptance honesty
+ *                               clause: a single-value shape proves neither
+ *                               the type's full picture nor any range).
  *
- * 不猜的面(每条记录 unproven 明示,永不虚称):
- *  - 范围:任何证据源都不证明数值上下界(注释里的 `(1400)` 是默认值提示
- *    不是上界),unproven 恒含 'range';
- *  - 动态键:引擎对未知子节点的迭代行为无本地证据,恒 false 且入 unproven;
- *  - 逐键版本:无 since-version 证据;版本维度=引擎默认配置快照钉死
- *    (extraction.baseline),不在逐键上编造。
+ * Faces that are never guessed (each record's unproven states them; no false
+ * claims ever):
+ *  - Range: no evidence source proves numeric bounds (the `(1400)` in a
+ *    comment is a default-value hint, not an upper bound); unproven always
+ *    includes 'range';
+ *  - Dynamic keys: there is no local evidence for the engine's iteration
+ *    behavior over unknown child nodes; always false and listed in unproven;
+ *  - Per-key version: no since-version evidence; the version dimension is
+ *    pinned by the engine defaults snapshot (extraction.baseline) and never
+ *    invented per key.
  *
- * 纯逻辑模块:输入默认 XML 原文+已解析树(parseConfigXml 产物,KODE-CFG-002
- * Rust 核/TS 回落核单一事实源)+ 目录取证表(SERVER_CONFIG_ITEM_DOCS 的
- * path→source),输出契约记录;不读文件不读配置不 import vscode。
+ * Pure logic module: inputs are the defaults XML text + the parsed tree (the
+ * parseConfigXml product; the KODE-CFG-002 Rust core / TS fallback core is
+ * the single source of truth) + the catalog evidence table
+ * (SERVER_CONFIG_ITEM_DOCS' path->source); output is contract records. It
+ * reads no files, reads no settings, imports no vscode.
  */
 import type { ConfigXmlNode } from '../serverConfigMerge';
 
@@ -49,30 +64,30 @@ export interface ContractEnumValue {
 }
 
 export interface ConfigContractRecord {
-  /** 点分路径(去 <root> 包裹;与 serverConfigCatalog 键同口径) */
+  /** Dotted path (the <root> wrapper removed; same criteria as the serverConfigCatalog keys) */
   path: string;
   valueKind: ContractValueKind;
   evidence: ContractEvidenceKind;
-  /** 仅枚举注释块命中时非空 */
+  /** Non-empty only when an enum comment block matched */
   enumValues: readonly ContractEnumValue[];
-  /** 注释文本命名的单位(秒/毫秒/bit/…),无证据为 null */
+  /** The unit named by the comment text (seconds/milliseconds/bit/...); null without evidence */
   unit: string | null;
-  /** `<item>` 子节点重复模式(trace_packet.disables 等) */
+  /** The `<item>` child repetition pattern (trace_packet.disables etc.) */
   repeatable: boolean;
-  /** 动态键面(登记时点无引擎迭代证据,恒 false 且入 unproven) */
+  /** The dynamic-key face (no engine iteration evidence at registration time; always false and listed in unproven) */
   dynamicKeys: boolean;
-  /** 证据锚(注释文本摘录 / 目录 serverconfig.cpp 锚) */
+  /** The evidence anchor (a comment-text excerpt / a catalog serverconfig.cpp anchor) */
   source: string;
-  /** 本记录未证明的约束维度——诚实面,永不虚称已证 */
+  /** The constraint dimensions this record has not proven — the honesty face; proven is never falsely claimed */
   unproven: readonly string[];
-  /** true=仅默认值形态候选(非约束;不从默认值猜全部约束) */
+  /** true = a default-value-shape candidate only (not a constraint; the full constraint set is never guessed from defaults) */
   valueOnlyCandidate: boolean;
 }
 
 export interface ConfigContractBaseline {
-  /** 引擎默认配置快照(版本维度钉死处) */
+  /** The engine defaults config snapshot (where the version dimension is pinned) */
   file: string;
-  /** 原文行数;null=运行时仅持解析树未读原文(快照行数未知,诚实标注) */
+  /** Raw-text line count; null = the runtime holds only the parsed tree and never read the raw text (snapshot line count unknown, honestly annotated) */
   lineCount: number | null;
   note: string;
 }
@@ -93,7 +108,7 @@ export interface ConfigContractExtraction {
   stats: ConfigContractStats;
 }
 
-/** 注释里可证的单位词(范围值如 `(1400)` 不入表——那是默认提示不是单位) */
+/** Unit words provable from comments (range values like `(1400)` stay out of the table — that is a default hint, not a unit) */
 const UNIT_WORDS = ['秒', '毫秒', '字节', 'bit', 'seconds', 'milliseconds', 'bytes'] as const;
 
 const TYPE_ANNOTATION_MAP: Readonly<Record<string, ContractValueKind>> = {
@@ -112,7 +127,7 @@ function commentsText(node: ConfigXmlNode): string {
   return (node.sourceComments ?? []).join('\n');
 }
 
-/** 注释内联 `<!-- Type: X -->` 声明(值注解,如 `<!-- Type: Integer -->`) */
+/** An inline `<!-- Type: X -->` comment declaration (a value annotation, e.g. `<!-- Type: Integer -->`) */
 function typeAnnotation(comments: string): { kind: ContractValueKind; raw: string } | null {
   const match = comments.match(/Type:\s*(Integer8|Integer|Float|Boolean|String)/);
   if (!match) {
@@ -122,16 +137,21 @@ function typeAnnotation(comments: string): { kind: ContractValueKind; raw: strin
 }
 
 /**
- * 注释枚举组,两种形态都收(trace_packet.debug_type、publish.state):
- *  - 匿名组:数值行不带 header(如 publish.state 的 `0 : debug` 紧跟
- *    `Type: Integer8` 之后),挂在**持有该注释的元素自身**;
- *  - 具名组:`debug_type:` header 行之后的数值行——常见于**父段注释块**,
- *    header 与直接子叶同名才传播到该子(trace_packet 注释里的 debug_type 组)。
- * 仅 1 条值行不算枚举(如 `false: disable congestion control` 是单值提示,
- * 不是枚举契约);header 组不足 2 条值行丢弃。
+ * Comment enum groups; both shapes are collected (trace_packet.debug_type,
+ * publish.state):
+ *  - Anonymous groups: numeric lines without a header (like publish.state's
+ *    `0 : debug` right after `Type: Integer8`), hung on the element holding
+ *    the comment itself;
+ *  - Named groups: numeric lines after a `debug_type:` header line — common
+ *    in parent-section comment blocks; the header propagates to a child only
+ *    when it shares the direct child's name (the debug_type group in the
+ *    trace_packet comments).
+ * A single value line is not an enum (`false: disable congestion control` is
+ * a single-value hint, not an enum contract); a header group with fewer than
+ * 2 value lines is dropped.
  */
 export interface ContractEnumGroup {
-  /** ''=匿名组(元素自身);具名=父段注释里 `name:` header */
+  /** '' = an anonymous group (the element itself); named = a `name:` header in the parent section's comments */
   header: string;
   values: readonly ContractEnumValue[];
 }
@@ -167,13 +187,13 @@ export function enumGroupsFromComments(comments: string): readonly ContractEnumG
   return groups;
 }
 
-/** 元素自身注释的匿名枚举组(≥2 条值行)。 */
+/** The element's own comment's anonymous enum group (>= 2 value lines). */
 function ownEnumValues(comments: string): readonly ContractEnumValue[] {
   const anonymous = enumGroupsFromComments(comments).find((g) => g.header === '');
   return anonymous ? anonymous.values : [];
 }
 
-/** 注释文本命名的单位;括号内纯数字(如 `(1400)`)是默认提示,不采 */
+/** The unit named by the comment text; pure digits in parentheses (like `(1400)`) are a default hint and not adopted */
 function namedUnit(comments: string): string | null {
   for (const word of UNIT_WORDS) {
     const pattern = new RegExp(`[（(]([^）)]*${word}[^）)]*)[)）]`, 'i');
@@ -185,7 +205,7 @@ function namedUnit(comments: string): string | null {
   return null;
 }
 
-/** 默认值形态候选(诚实:候选非约束,不回填任何范围断言) */
+/** The default-value-shape candidate (honest: a candidate is not a constraint; no range assertion is backfilled) */
 function valueShapeCandidate(text: string): ContractValueKind {
   const trimmed = text.trim();
   if (trimmed === 'true' || trimmed === 'false') {
@@ -242,7 +262,7 @@ function recordForNode(
   }
 
   if (engineReadSite) {
-    // 目录锚指向引擎读取点:证据升档,注释侧证据文本保留(组合不覆盖)
+    // A catalog anchor pointing at an engine read site: the evidence upgrades a grade; the comment-side evidence text is kept (combined, not overwritten)
     evidence = 'engine-read-site';
     source = `目录取证:${catalogSource};注释侧:${source}`;
   }
@@ -274,7 +294,7 @@ function walk(node: ConfigXmlNode, prefix: string[], state: WalkState): void {
     const childPath = [...here, child.name].join('.');
     const allItems = child.children.length > 0 && child.children.every((c) => c.name === 'item');
     if (allItems) {
-      // 可重复节点:`<item>` 子节点列表(trace_packet.disables 等)
+      // Repeatable nodes: the `<item>` child list (trace_packet.disables etc.)
       const comments = commentsText(child);
       const unit = namedUnit(comments);
       state.records.push({
@@ -292,7 +312,7 @@ function walk(node: ConfigXmlNode, prefix: string[], state: WalkState): void {
       continue;
     }
     if (isLeaf(child)) {
-      // 父段注释里的具名枚举组(header 与子叶同名)传播给该子叶
+      // A named enum group in the parent section's comments (the header shares the child leaf's name) propagates to that child leaf
       const parentEnum = enumGroupsFromComments(commentsText(node)).find(
         (group) => group.header === child.name,
       );
@@ -304,8 +324,10 @@ function walk(node: ConfigXmlNode, prefix: string[], state: WalkState): void {
 }
 
 /**
- * 提取契约(树入口;运行时 provider 只持解析树不读原文——baseline 行数
- * 如实传 null,勿编)。file/note 由调用方按其快照来源自述。
+ * Extracts the contract (the tree entry; a runtime provider holds only the
+ * parsed tree and never reads the raw text — pass null for the baseline line
+ * count as-is, never invent it). file/note are self-described by the caller
+ * per its snapshot source.
  */
 export function extractConfigContractsFromTree(
   tree: ConfigXmlNode,
@@ -354,10 +376,11 @@ export function extractConfigContractsFromTree(
 }
 
 /**
- * 提取契约。defaultsXmlText 用于版本基线行数;tree 为 parseConfigXml 产物
- * (KODE-CFG-002 Rust 核或 TS 回落核,单一事实源);catalogSources 传
- * SERVER_CONFIG_ITEM_DOCS 的 path→source(目录取证,serverconfig.cpp 锚
- * 升档 engine-read-site)。
+ * Extracts the contract. defaultsXmlText provides the version-baseline line
+ * count; tree is the parseConfigXml product (the KODE-CFG-002 Rust core or TS
+ * fallback core, the single source of truth); catalogSources takes
+ * SERVER_CONFIG_ITEM_DOCS' path->source (catalog evidence; a
+ * serverconfig.cpp anchor upgrades to engine-read-site).
  */
 export function extractConfigContracts(
   defaultsXmlText: string,
@@ -375,7 +398,7 @@ export function extractConfigContracts(
   });
 }
 
-/** 按点分路径取契约记录(补全/校验/悬停消费面入口)。 */
+/** Fetches the contract record by dotted path (the entry for completion/validation/hover consumer faces). */
 export function contractRecordByPath(
   extraction: ConfigContractExtraction,
   path: string,

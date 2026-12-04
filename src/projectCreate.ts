@@ -1,14 +1,20 @@
 /**
- * 最小项目创建命令体(IDE-PRJ-008):把 IDE-PRJ-007 的模板清单接到
- * 命令面,全程遵守生成器保护——已有目标冲突直接拒绝不出预览(GEN-003
- * 整体中止口径)、确认面用生成器同一 QuickPick(GEN-008)、文件落盘走
- * 原子写(GEN-005)、任一步失败逆序回收本次新增(文件先删,空目录再逆序
- * 删,GEN-006 同口径)。成功后按导入命令同一识别链与档案存储建 profile
- * (IDE-PRJ-003 identifyProjectLayout + PRJ-001 ProjectProfileStore),
- * 引擎仓不在模板里,engineRoot 如实空。任一步取消(Esc/关对话框)零写入。
+ * Minimal project-create command body (IDE-PRJ-008): wires the IDE-PRJ-007
+ * template list onto the command face, honoring the generator protections
+ * throughout — conflicts with existing targets reject outright without a
+ * preview (the GEN-003 abort-whole-run contract), confirmation uses the
+ * generator's own QuickPick (GEN-008), files land via atomic writes
+ * (GEN-005), and any failed step rolls back this run's additions in reverse
+ * order (delete files first, then empty directories in reverse; the GEN-006
+ * contract). On success a profile is built through the same identification
+ * chain and profile store as the import command (IDE-PRJ-003
+ * identifyProjectLayout + PRJ-001 ProjectProfileStore); the engine repo is
+ * not part of the template, so engineRoot is faithfully empty. Cancelling at
+ * any step (Esc / closing the dialog) writes nothing.
  *
- * DEMO-GAME-006:保护流下沉为共享 createProjectFromTemplate,demo 游戏
- * 模板(templates/assets,磁盘装载)与最小清单同面创建。
+ * DEMO-GAME-006: the protection flow was sunk into the shared
+ * createProjectFromTemplate, so the demo game template (templates/assets,
+ * disk-loaded) is created through the same face as the minimal list.
  */
 
 import * as fs from 'fs';
@@ -28,20 +34,20 @@ import {
   type InterpreterResolution
 } from './profileInterpreter';
 
-/** 测试注入面:解释器解析与落盘原语(产品面走真实实现) */
+/** Test injection face: interpreter resolution and disk-write primitives (the product face uses the real implementations) */
 export interface ProjectCreateDeps {
   resolveInterpreter?: () => InterpreterResolution;
   writeFile?: (filePath: string, content: string) => void;
   mkdir?: (dirPath: string) => void;
 }
 
-/** 本次新建文件记账(含写入字节,供回收字节比对) */
+/** Ledger of files created this run (including written bytes, for rollback byte comparison) */
 interface CreatedFileRecord {
   filePath: string;
   content: string;
 }
 
-/** 失败回收:先逆序删本次写的文件,再逆序删本次建的目录(逆序保证子先于父,删得动) */
+/** Failure rollback: delete this run's files in reverse order first, then this run's directories in reverse order (reverse order guarantees children before parents, so deletion succeeds) */
 function rollbackCreation(
   createdFiles: readonly CreatedFileRecord[],
   createdDirs: readonly string[],
@@ -49,30 +55,30 @@ function rollbackCreation(
 ): void {
   for (const { filePath, content } of [...createdFiles].reverse()) {
     try {
-      // AUD-032(R2-F08):仅当盘上字节仍是本次写入的内容才回收;他人并发
-      // 替换过(内容已变)则如实留下,不越权删他人新增
+      // AUD-032 (R2-F08): reclaim only when the bytes on disk are still what this run wrote; if a concurrent actor
+      // has replaced them (content changed), they are faithfully left alone — never overstep and delete someone else's additions
       if (fs.readFileSync(filePath, 'utf8') === content) {
         fs.unlinkSync(filePath);
       }
     } catch {
-      // 文件已不在或读取失败:不动别的内容
+      // File already gone or unreadable: nothing else is touched
     }
   }
   for (const dirPath of [...createdDirs].reverse()) {
     try {
       fs.rmdirSync(dirPath);
     } catch {
-      // 目录非空或已删:不动别的内容
+      // Directory non-empty or already deleted: nothing else is touched
     }
   }
-  // 递归建 scripts 时顺带建出的目标根(mkdir 侧产物,不在清单里):只在
-  // 本次创建前它不存在时才回收,且仅在已空时删得动——用户预先选好的空
-  // 目录不属于本次新增,不越权删
+  // The target root created as a side effect of recursively creating scripts (a mkdir-side artifact, absent from the list): reclaimed only
+  // when it did not exist before this run, and only when already empty can it be removed — an empty
+  // directory the user picked beforehand is not part of this run's additions and is never overstepped into deletion
   if (implicitRoot !== null) {
     try {
       fs.rmdirSync(implicitRoot);
     } catch {
-      // 根下还有别的内容:如实留下
+      // The root still holds other content: faithfully left alone
     }
   }
 }
@@ -85,16 +91,18 @@ export async function createMinimalProject(
 ): Promise<void> {
   await createProjectFromTemplate(
     context,
-    // 最小模板条目防御性拷贝(008 既有口径:清单不被调用方改动影响)
+    // Defensive copy of the minimal template entries (the standing 008 contract: the list is insulated from caller mutations)
     { entries: listMinimalProjectTemplate(), successNoun: l10nText('Minimal project') },
     deps
   );
 }
 
 /**
- * demo 游戏项目创建(DEMO-GAME-006):templates/assets(夹具游戏子集)
- * 装载后走与最小项目完全相同的保护面。模板读取失败/为空如实报错返回,
- * 不落半套;成功后同样按导入识别链建 profile。
+ * Demo game project creation (DEMO-GAME-006): after templates/assets (the
+ * fixture game subset) loads, it runs the exact same protection face as the
+ * minimal project. A failed/empty template read reports the error and
+ * returns — never writes half a set; on success a profile is built through
+ * the import identification chain just the same.
  */
 export async function createDemoGameProject(
   context: {
@@ -119,7 +127,7 @@ export async function createDemoGameProject(
   await createProjectFromTemplate(context, { entries, successNoun: l10nText('Demo game') }, deps);
 }
 
-/** 共享创建流:选根→预检→确认→落盘(原子写)→失败回收→建档(008 面) */
+/** Shared creation flow: pick root -> pre-check -> confirm -> write (atomic) -> failure rollback -> build profile (the 008 face) */
 async function createProjectFromTemplate(
   context: {
     workspaceState?: vscode.Memento;
@@ -150,8 +158,8 @@ async function createProjectFromTemplate(
     return;
   }
 
-  // AUD-032(R2-F08):确认后、落盘前重查——预览期间另一来源新增/替换任何
-  // 目标(如 entities.xml)即整次拒绝,不写半套,不覆盖并发出现的文件
+  // AUD-032 (R2-F08): re-check after confirmation, before writing — if any target (say entities.xml) is added/replaced by another source
+  // during the preview, the whole run is rejected: no half-written sets, no overwriting files that appeared concurrently
   const landedConflicts = plan.entries.filter(({ absolutePath }) => fs.existsSync(absolutePath));
   if (landedConflicts.length > 0) {
     for (const { absolutePath } of landedConflicts) {
@@ -165,7 +173,7 @@ async function createProjectFromTemplate(
   const mkdir = deps.mkdir ?? ((dirPath: string) => fs.mkdirSync(dirPath, { recursive: true }));
   const createdFiles: CreatedFileRecord[] = [];
   const createdDirs: string[] = [];
-  // 目标根预先不存在时,首个递归 mkdir 会把它一并建出——回收面覆盖它
+  // When the target root did not exist beforehand, the first recursive mkdir creates it too — the rollback face covers it
   const targetRootPreexisting = fs.existsSync(targetRoot);
   const implicitRoot = targetRootPreexisting ? null : targetRoot;
   try {
@@ -174,9 +182,9 @@ async function createProjectFromTemplate(
         mkdir(absolutePath);
         createdDirs.push(absolutePath);
       } else {
-        // 文件条目隐含父目录:磁盘装载的模板(demo 游戏)文件与目录条目
-        // 按名交错,父先于子不由排序保证——落盘前确保父目录在(与目录
-        // 条目同一 mkdir 原语,记入回收面;已存在的不重复记账)
+        // File entries imply parent directories: in disk-loaded templates (demo game) file and directory entries
+        // interleave by name, and parents-before-children is not guaranteed by sorting — ensure the parent directory exists before writing (the same mkdir
+        // primitive as directory entries, recorded into the rollback face; already-existing ones are not double-booked)
         const parentDir = path.dirname(absolutePath);
         if (!fs.existsSync(parentDir)) {
           mkdir(parentDir);

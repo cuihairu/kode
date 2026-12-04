@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// RUST-170 真机验证:对 Pyright 真实语言服务器进程验证 stub 优先级与跳转目标
-// (go-to-definition 返回的真实 URI),不凭猜测宣称跳源成功。
-// 用法: node scripts/verify/lsp-stub-priority.mjs [--server pyright]
+// RUST-170 real-machine verification: verify stub priority and jump targets against a real Pyright language-server process
+// (the real URI go-to-definition returns); success at jumping to source is never claimed by guessing.
+// Usage: node scripts/verify/lsp-stub-priority.mjs [--server pyright]
 //       node scripts/verify/lsp-stub-priority.mjs --emit-fixture <dir>
-// 输出: JSON 证据(每变体 expected/actual/pass),全部变体 pass 时 exit 0。
+// Output: JSON evidence (expected/actual/pass per variant); exit 0 when every variant passes.
 //
-// 优先级口径(两真实服务器实测,见 docs/review/2026-11-17-rust-170-stub-priority-
-// realenv.md):绝对 import 的解析序=stubPath > extraPaths > 同目录 .pyi——
-// importer 自身目录不是绝对 import 的搜索根,同名 .pyi 只在无其他来源时兜底
-// 命中(旧文档口径「同名 .pyi 最优先」是错的)。四变体分别裁掉上层,断言
-// 定义跳转逐级落位。
+// Priority contract (measured on two real servers; see docs/review/2026-11-17-rust-170-stub-priority-
+// realenv.md): the absolute-import resolution order is stubPath > extraPaths > same-directory .pyi —
+// the importer's own directory is not a search root for absolute imports, and a same-named .pyi only lands as a fallback when no other source exists
+// (the old doc claim "same-named .pyi has top priority" is wrong). The four variants each strip one upper layer, asserting
+// that definition jumps land at each level.
 //
-// Pylance 车道:server.bundle.js 脱离 VS Code 宿主对 initialize 零响应
-// (VS Code 耦合,首轮实测),不能独立驱动;Pylance 侧由真机套件
+// The Pylance lane: server.bundle.js, outside the VS Code host, never responds to initialize
+// (VS Code-coupled, measured in the first round) and cannot be driven standalone; the Pylance side is verified by the real-machine suite
 // src/test/electron/suite/pylanceStubPriority.test.ts(runTest.js --pylance)
-// 在真 VS Code + 真扩展宿主内逐级裁层验证,--emit-fixture 就是为它建夹具。
+// inside a real VS Code + real extension host, layer by layer; --emit-fixture builds the fixture for exactly that.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -57,7 +57,7 @@ class Avatar:
         KBEngine.addTimer(1.0)
 `;
 
-// ---- 最小 LSP 客户端(Content-Length 帧 + 请求关联) ----
+// ---- minimal LSP client (Content-Length framing + request correlation) ----
 class Lsp {
   constructor(proc) {
     this.proc = proc;
@@ -68,7 +68,7 @@ class Lsp {
       this.buf = Buffer.concat([this.buf, chunk]);
       this.drain();
     });
-    proc.stderr.on('data', () => {/* 服务器 stderr(license 横幅等)不入证据 */});
+    proc.stderr.on('data', () => {/* Server stderr (license banners and the like) stays out of the evidence */});
   }
 
   drain() {
@@ -137,7 +137,7 @@ function buildFixture(ws, tiers) {
     writeFileSync(join(ws, 'extraroot/KBEngine.pyi'), EXTRA_PATHS_PYI);
   }
   writeFileSync(join(ws, 'scripts/entity/Avatar.py'), AVATAR_PY);
-  // 两服务器同读 pyrightconfig.json(Pylance 兼容 pyright 配置面),一个夹具服务两条车道
+  // Both servers read pyrightconfig.json (Pylance is compatible with the pyright config face); one fixture serves both lanes
   writeFileSync(
     join(ws, 'pyrightconfig.json'),
     JSON.stringify(
@@ -153,7 +153,7 @@ function buildFixture(ws, tiers) {
 }
 
 function locateCall(text) {
-  // 目标:KBEngine.addTimer 调用点上的 addTimer 标识符(ASCII 夹具,UTF-16 列=字符数)
+  // Target: the addTimer identifier at the KBEngine.addTimer call site (an ASCII fixture; UTF-16 columns = character counts)
   const at = text.indexOf('KBEngine.addTimer');
   if (at < 0) throw new Error('fixture call site missing');
   const before = text.slice(0, at);
@@ -241,9 +241,9 @@ async function runVariant(serverKey, name, tiers, expectedSuffix) {
   }
 }
 
-// 期望以真实进程实测为准(pyright 1.1.414 第一轮跑出的就是裁定证据;
-// Pylance 2026.4.1 真机套件同裁定,见 electron 车道):绝对 import 解析序
-// stubPath > extraPaths > 同目录 .pyi。
+// Expectations defer to real-process measurement (pyright 1.1.414's first-round run is itself the ruling evidence;
+// the Pylance 2026.4.1 real-machine suite rules the same; see the electron lane): the absolute-import resolution order
+// is stubPath > extraPaths > same-directory .pyi.
 const VARIANTS = [
   {
     name: 'A 三层并存:stubPath 胜出',
@@ -272,11 +272,11 @@ const emitFixtureAt = process.argv.includes('--emit-fixture')
   : null;
 if (emitFixtureAt) {
   buildFixture(emitFixtureAt, { sameDir: true, stubPath: true, extraPaths: true });
-  // Pylance 车道补 VS Code 设置面:Pylance 读 python.analysis.*;当年按
-  // 「不读 pyrightconfig.json」设计,该前提已被 2026-11-18 RUST-263 段2
-  // 实测推翻(Pylance 实读 pyrightconfig.json 搜索根,见 docs/review/
-  // 2026-11-18-rust-263-pylance-wire-realenv.md)——本夹具两面内容同一套,
-  // 结论不受影响;kode 自身 stub 同步仍关,避免激活链写设置污染测量面。
+  // The Pylance lane adds the VS Code settings face: Pylance reads python.analysis.*; it was once designed as
+  // "does not read pyrightconfig.json", but that premise was overturned on 2026-11-18 by RUST-263 part 2
+  // by real measurement (Pylance does read pyrightconfig.json search roots; see docs/review/
+  // 2026-11-18-rust-263-pylance-wire-realenv.md) — this fixture's two faces carry the same content set,
+  // so the conclusion stands; kode's own stub sync stays off, keeping the activation chain from writing settings into the measurement face.
   mkdirSync(join(emitFixtureAt, '.vscode'), { recursive: true });
   writeFileSync(
     join(emitFixtureAt, '.vscode/settings.json'),

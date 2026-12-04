@@ -1,19 +1,27 @@
 /**
- * KSEM-DATA-06(SEM-047)空间数据读写索引 — 工作区级单例。
+ * KSEM-DATA-06 (SEM-047) space-data read/write index — a workspace-level
+ * singleton.
  *
- * 与三字典索引(GlobalDataDictIndex)分离的实现裁定:后者是经多轮审计的
- * 字节领地(commitFile/replaceFileSites/根身份键/AUD-070 追读协议),并行
- * 表穿线风险大于收益。spaceData 键族是引擎级身份(逐空间存储,无进程根
- * 语义),全工作区一张倒排即可服务补全/跳转/引用三面。
+ * Ruling to keep it separate from the three-dictionary index
+ * (GlobalDataDictIndex): the latter is a multi-audit byte territory
+ * (commitFile/replaceFileSites/root identity keys/the AUD-070 read-back
+ * protocol), and the risk of threading a parallel table through it outweighs
+ * the benefit. The spaceData key family is an engine-level identity (stored
+ * per space, no process-root semantics); one workspace-wide inverted table
+ * serves completion/jump/references all three faces.
  *
- * 生命周期:首次查询 ensureStarted 幂等启动——挂 open/change/close 监听
- * (关文档回读盘版本,不丢已关文件贡献)+ 初扫全部 .py 文件(8 路有界并发
- * 读盘;星斜线 glob 落块注释会提前闭合注释,此处不写字面 glob——STRUCT-05
- * 同族坑)
- * 。v1 无文件系统 watcher(诚实边界):外部进程改盘不自动追——已打开文档
- * 经 change 事件走增量;面在查询前对当前文档 syncDocument 自愈自档。
- * 开关 kbengine.python.enableSpaceDataIndex(默认开;关闭时各面不查索引,
- * 诊断面另有独立开关)。
+ * Lifecycle: the first query runs idempotent startup via ensureStarted —
+ * attaching open/change/close listeners (closed documents read the on-disk
+ * version back, so a closed file's contribution is never lost) + a first
+ * sweep of every .py file (8-way bounded concurrent reads; a star-slash glob
+ * written as a literal would close a block comment early, so no literal glob
+ * is written here — the same STRUCT-05 family pitfall)
+ * . v1 has no filesystem watcher (honest boundary): external processes
+ * changing the disk are not tracked automatically — open documents go
+ * incremental via the change event; before a query the current document is
+ * self-archived and self-healed through syncDocument.
+ * Switch kbengine.python.enableSpaceDataIndex (default on; when off, faces do
+ * not consult the index; the diagnostics face has its own switch).
  */
 import * as vscode from 'vscode';
 import { findFilesAcrossRoots } from './scanRoots';
@@ -26,7 +34,7 @@ import {
   type KbeSpaceDataFn
 } from './backend/spaceDataIndexCore';
 
-/** 开关(kbengine.python.enableSpaceDataIndex,默认开;接线同 enableDataDictIndex) */
+/** Switch (kbengine.python.enableSpaceDataIndex, default on; wired the same way as enableDataDictIndex) */
 export let spaceDataIndexEnabled = true;
 
 export function setSpaceDataIndexEnabled(enabled: boolean): void {
@@ -37,13 +45,13 @@ export function isSpaceDataIndexEnabled(): boolean {
   return spaceDataIndexEnabled;
 }
 
-/** 族内站点:set=写点/get=读点/del=删除点(fn 即 kind,引擎三函数互斥) */
+/** Sites within a family: set = write point / get = read point / del = delete point (the fn is the kind; the engine's three functions are mutually exclusive) */
 export interface SpaceDataFamilySite {
   file: string;
-  /** 0 基行 */
+  /** Zero-based line */
   line: number;
   fn: KbeSpaceDataFn;
-  /** key 内容列区间(0 基,不含引号;与调用点对齐) */
+  /** Key-content column range (zero-based, quotes excluded; aligned with the call sites) */
   keyStart: number;
   keyEnd: number;
 }
@@ -72,7 +80,7 @@ export class SpaceDataIndex {
 
   constructor(private readonly pyGlob = '**/*.py') {}
 
-  /** 首次使用时全量扫描并挂监听(幂等;测试经 reset 复位)。 */
+  /** On first use, sweep everything and attach listeners (idempotent; tests reset via reset). */
   async ensureStarted(): Promise<void> {
     if (this.started || this.disposed) {
       return;
@@ -88,7 +96,7 @@ export class SpaceDataIndex {
     }
   }
 
-  /** 冷索引等待可取消(与 awaitDataDictIndexReady 同判据;取消=false 停查)。 */
+  /** Cold-index wait is cancellable (same criteria as awaitDataDictIndexReady; cancel=false stops querying). */
   async awaitReady(token?: vscode.CancellationToken): Promise<boolean> {
     if (token?.isCancellationRequested) {
       return false;
@@ -130,11 +138,11 @@ export class SpaceDataIndex {
         if (this.disposed || !this.isIndexable(document)) {
           return;
         }
-        // 关文档回读盘版本(弃改关闭同款语义):编辑器缓冲消失,索引落盘字节
+        // Closed documents read the on-disk version back (same semantics as discard-on-close): the editor buffer is gone, the index lands the disk bytes
         void this.readAndIndexFile(document.uri);
       })
     );
-    // 监听先挂再扫(初扫空窗不丢事件);已打开(含脏)文档以编辑器文本为准
+    // Listeners attach before the sweep (the first-sweep window drops no events); open (including dirty) documents defer to the editor text
     for (const document of vscode.workspace.textDocuments) {
       if (this.isIndexable(document)) {
         this.updateFile(document.uri.fsPath, document.getText());
@@ -150,7 +158,7 @@ export class SpaceDataIndex {
       async () => {
         while (next < files.length && !this.disposed) {
           await this.readAndIndexFile(files[next++]);
-          // 冷扫让出宿主:逐文件一个宏任务节拍(与字典索引同款)
+          // The cold sweep yields to the host: one macrotask beat per file (same as the dictionary index)
           await new Promise<void>(resolve => setImmediate(resolve));
         }
       }
@@ -173,7 +181,7 @@ export class SpaceDataIndex {
       }
       this.updateFile(uri.fsPath, Buffer.from(bytes).toString('utf8'));
     } catch {
-      // 读失败(已删除/不可读):撤贡献,不假装旧态仍在
+      // Read failure (deleted / unreadable): retract the contribution; never pretend the old state is still there
       this.removeFile(uri.fsPath);
     }
   }
@@ -189,7 +197,7 @@ export class SpaceDataIndex {
     }
   }
 
-  /** 增量提交(整文件替换;调用点全量重扫,族表逐键撤旧增新)。 */
+  /** Incremental commit (whole-file replacement; call sites rescan everything, the family table retracts old keys and adds new ones key by key). */
   updateFile(fsPath: string, text: string): void {
     if (this.disposed) {
       return;
@@ -200,7 +208,7 @@ export class SpaceDataIndex {
     this.files.set(fsPath, { text, calls, intBindings });
     for (const call of calls) {
       if (call.spaceIdSignature === null || call.keySignature === null) {
-        continue; // 动态空间/非字面量键:不建族(动态空间不合并为同一确定对象)
+        continue; // Dynamic spaces / non-literal keys: no family is built (dynamic spaces are never merged into one definite object)
       }
       const key = spaceDataFamilyKey(call.spaceIdSignature, call.keySignature);
       const sites = this.families.get(key) ?? [];
@@ -214,14 +222,14 @@ export class SpaceDataIndex {
     this.removeFromFamilies(fsPath);
   }
 
-  /** 查询前对当前文档同步(编辑器文本覆盖索引,自档自愈零陈旧)。 */
+  /** Syncs the current document before a query (the editor text overrides the index; self-archived, self-healed, zero staleness). */
   syncDocument(document: vscode.TextDocument): void {
     if (this.isIndexable(document)) {
       this.updateFile(document.uri.fsPath, document.getText());
     }
   }
 
-  /** 同空间键族(补全面输入;按键签名排序,输出稳定)。 */
+  /** The key family of one space (completion-face input; sorted by key signature, stable output). */
   queryFamiliesForSpace(spaceIdSignature: string): SpaceDataFamily[] {
     const out: SpaceDataFamily[] = [];
     for (const [familyKey, sites] of this.families) {
@@ -236,35 +244,35 @@ export class SpaceDataIndex {
     return out;
   }
 
-  /** 同 (spaceID, key) 族全部站点(跳转/引用面输入)。 */
+  /** All sites of one (spaceID, key) family (jump/references-face input). */
   queryFamilySites(spaceIdSignature: string, keySignature: string): SpaceDataFamilySite[] {
     return [...(this.families.get(spaceDataFamilyKey(spaceIdSignature, keySignature)) ?? [])];
   }
 
-  /** 就绪标注:增量事件驱动索引没有「未初扫=未建」的严格分界,标注面让调用方区分「未建」与「空结果」。 */
+  /** Readiness annotation: an event-driven incremental index has no strict boundary of "not initially swept = not built"; the annotation face lets callers tell "not built" from "empty result". */
   get isReady(): boolean {
     return this.started && !this.disposed;
   }
 
-  /** 标注面:同空间键族;内容始终真实流出(部分已入索引,partial-real),
-   * ready 只做标注(RUST-004-W2 审计同款:强制空族丢事件驱动面已蓄的
-   * 真实键;四态=未就绪 ready:false+部分内容/空就绪 ready:true+空/
-   * 扫描完成 ready:true+全量/弃置 ready:false+空)。 */
+  /** Annotated face: the key family of one space; content always flows out for real (partially indexed, partial-real),
+   * ready is annotation only (same as the RUST-004-W2 audit: forcing an empty family would drop the real keys the
+   * event-driven face has already banked; four states = not ready ready:false + partial / empty-ready ready:true + empty /
+   * sweep finished ready:true + full / discarded ready:false + empty). */
   queryFamiliesForSpaceMarked(spaceIdSignature: string): { families: SpaceDataFamily[]; ready: boolean } {
     return { families: this.queryFamiliesForSpace(spaceIdSignature), ready: this.isReady };
   }
 
-  /** 标注面:同 (spaceID, key) 族站点;内容恒真实流出,ready 只做标注。 */
+  /** Annotated face: the sites of one (spaceID, key) family; content always flows out for real, ready is annotation only. */
   queryFamilySitesMarked(spaceIdSignature: string, keySignature: string): { sites: SpaceDataFamilySite[]; ready: boolean } {
     return { sites: this.queryFamilySites(spaceIdSignature, keySignature), ready: this.isReady };
   }
 
-  /** 测试面:登记文件数。 */
+  /** Test face: number of registered files. */
   fileCountForTests(): number {
     return this.files.size;
   }
 
-  /** 测试面:族数。 */
+  /** Test face: number of families. */
   familyCountForTests(): number {
     return this.families.size;
   }

@@ -1,29 +1,29 @@
-//! def 驱动线格式编解码器(KBEngine 逐字节兼容,C-15)。
+//! The def-driven wire-format codec (KBEngine byte-for-byte compatible, C-15).
 //!
-//! message_table.rs 只给消息/属性/方法的 **编号表**(utype/别名 id/组件槽);
-//! 本模块补 **字节级编解码**:Datatype 全集、属性更新流、方法调用参数、
-//! 消息帧,全部小端(非网络序,memorystream_converter.h:43-48),与 KBEngine
-//! 线格式逐字节兼容。黄金样本(`tests/golden/wire-parity.json`)为规范推导并
-//! 带 `kbengine` 源 file:line provenance,`dump_wire_golden` 内置往返自校验。
+//! message_table.rs only provides the message/property/method numbering table
+//! (utype / alias id / component slots); this module adds the byte-level
+//! codec: the full Datatype set, the property-update stream, method-call args,
+//! and message frames — all little-endian (not network order, memorystream_converter.h:43-48), byte-for-byte compatible with the KBEngine
+//! wire format. The golden samples (tests/golden/wire-parity.json) are normatively derived and carry `kbengine` source file:line provenance; `dump_wire_golden` has a built-in round-trip self-check.
 //!
-//! 分层:
-//! - 纯位置编解码层 [`encode_value`]/[`decode_value`] + [`WireCursor`]:零 def 耦合,
-//!   只按 [`WireLayout`] 走字节。标量定宽无 varint(memorystream.h L221-333);
-//!   STRING=NUL 结尾无长度前缀(L224-229/L319-330,解码遇 NUL 或**非 ASCII** 停);
-//!   UNICODE/BLOB/PYTHON*=uint32 LE 长度+字节(appendBlob memorystream.h:551)。
-//! - def 名称解析层 [`WireSchema`]:结构重解析 `types.xml`/`alias.xml` 恢复
-//!   FIXED_DICT 字段名与声明序(模型 `TypeNode::FixedDict.field_refs` 丢名折平
-//!   <of> 不可用),[`WireSchema::resolve`] 按名取布局 + 环守卫。
-//! - 高层入口:属性更新流、方法调用参数、消息帧(见各函数头注)。
+//! Layers:
+//! - The pure positional codec layer [`encode_value`]/[`decode_value`] + [`WireCursor`]: zero def coupling,
+//!   walks bytes purely by [`WireLayout`]. Scalar fixed-width, no varint (memorystream.h L221-333);
+//!   STRING is NUL-terminated with no length prefix (L224-229/L319-330; decoding stops at NUL or a non-ASCII byte);
+//!   UNICODE/BLOB/PYTHON* = uint32 LE length + bytes (appendBlob memorystream.h:551).
+//! - The def-name resolution layer [`WireSchema`]: re-parses `types.xml`/`alias.xml` to recover
+//!   FIXED_DICT field names and declaration order (the model `TypeNode::FixedDict.field_refs` drops names and flattens;
+//!   <of> is unusable); [`WireSchema::resolve`] fetches a layout by name + a cycle guard.
+//! - High-level entries: property-update stream, method-call args, message frames (see each function's header comment).
 //!
-//! **PYTHON/PY_DICT/PY_TUPLE/PY_LIST 是不透明字节透传**:u32 长度框架,载荷是
-//! `script::Pickler::pickle` 产物(datatype.cpp:1225/1288/1288,PyDict/Tuple/List
-//! 继承 PythonType::addToStream 同一 pickle 路径)。kode 非 Python 运行时,
-//! pickle 协议版本随嵌入 Python 构建而异(跨语言真实注意点)——本模块对
-//! **u32 长度框架**逐字节负责,pickle 字节本身不透明透传。
+//! PYTHON/PY_DICT/PY_TUPLE/PY_LIST are opaque byte passthrough: a u32-length frame whose payload is
+//! the `script::Pickler::pickle` product (datatype.cpp:1225/1288/1288; PyDict/Tuple/List
+//! inherit PythonType::addToStream, the same pickle path). kode is not a Python runtime, and the
+//! pickle protocol version varies with the embedded Python build (a real cross-language caveat) — this module is
+//! byte-for-byte responsible for the u32-length frame only; the pickle bytes themselves pass through opaque.
 //!
-//! 全小端。`.def` schema 不上线(线上只有 utype/别名引用,entitydef.cpp 装配);
-//! 畸形流一律 `Err`(不 panic),ARRAY 解码容忍流尽早停(datatype.cpp:1876-1884)。
+//! All little-endian. The `.def` schema never goes on the wire (only utype/alias references travel; entitydef.cpp assembles);
+//! malformed streams always `Err` (never panic); ARRAY decoding tolerates the stream ending early (datatype.cpp:1876-1884).
 
 mod bytes;
 mod cursor;

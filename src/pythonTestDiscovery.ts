@@ -1,42 +1,46 @@
 /**
- * 发现项目声明的 Python 测试(IDE-TSK-004):只扫所选 profile 的测试
- * 范围——<assetsRoot>/scripts 一个根,递归收 test_*.py / *_test.py
- * (pytest/unittest 通用命名约定);工作区里其他 *_assets 根与引擎仓
- * (kbe/…)是依赖库,结构性不进清单:发现只从 profile 的 scripts 根
- * 起步,不接收任何别的入口。用例=文件内静态可见的 def test_* /
- * class Test* + 其 def test_* 方法,带行号列号(TSK-005 测试面板跳
- * 源码用);解析是行级启发(缩进界定类体),动态生成的用例不在静态
- * 发现面内,如实不算。
+ * Discovers the project's declared Python tests (IDE-TSK-004): only the
+ * selected profile's test range is scanned — a single root,
+ * <assetsRoot>/scripts, recursively collecting test_*.py / *_test.py
+ * (the pytest/unittest common naming convention); the workspace's other
+ * *_assets roots and the engine repo (kbe/...) are dependency libraries and
+ * structurally stay out of the list: discovery starts only from the profile's
+ * scripts root and accepts no other entry point. A case = a statically
+ * visible def test_* / class Test* in the file plus its def test_* methods,
+ * with line and column numbers (used by the TSK-005 test panel to jump to
+ * source); parsing is a line-level heuristic (indentation delimits the class
+ * body); dynamically generated cases are outside the static discovery face
+ * and are honestly not counted.
  */
 
 import * as fs from 'fs';
 import { pathApiFor } from './backend/workspacePath';
 import type { ProjectProfile } from './projectProfiles';
 
-/** 一条测试用例(文件内静态可见) */
+/** One test case (statically visible in the file) */
 export interface PythonTestCase {
   name: string;
-  /** 顶层函数 or 类内方法 */
+  /** A top-level function or an in-class method */
   kind: 'function' | 'method';
-  /** kind=method 时所属类名 */
+  /** The owning class name when kind=method */
   className?: string;
-  /** 1-based 源码行号 */
+  /** The 1-based source line number */
   line: number;
-  /** 0-based 列号(def 关键字起始列,跳源码用) */
+  /** The 0-based column (the def keyword's start column; for jumping to source) */
   column: number;
 }
 
-/** 一个测试文件(相对 scripts 根路径 + 其用例) */
+/** One test file (the path relative to the scripts root + its cases) */
 export interface PythonTestFile {
-  /** posix 风格相对路径(展示用) */
+  /** The posix-style relative path (for display) */
   relativePath: string;
   cases: PythonTestCase[];
 }
 
 export interface PythonTestDiscoveryResult {
-  /** 实际扫描的根(= profile 的 scripts 根) */
+  /** The root actually scanned (= the profile's scripts root) */
   scriptsRoot: string;
-  /** 按相对路径排序 */
+  /** Sorted by relative path */
   files: PythonTestFile[];
 }
 
@@ -46,16 +50,18 @@ export interface PythonTestDiscoveryDeps {
   readFile(file: string): string;
 }
 
-/** 文件名按 pytest/unittest 通用约定:test_ 前缀或 _test.py 后缀 */
+/** File names follow the pytest/unittest common convention: a test_ prefix or a _test.py suffix */
 export function isPythonTestFile(fileName: string): boolean {
   return fileName.endsWith('.py') && (fileName.startsWith('test_') || fileName.endsWith('_test.py'));
 }
 
 /**
- * 行级静态解析:顶层 def test_* 收 function;class Test*(顶层)体内
- * 的 def test_* 收 method;类内方法体更深一层的嵌套 def test_*(indent
- * 大于类内首个方法)与类外非 test_ 函数不收;顶层 def 一出现即结束
- * 当前类上下文。
+ * Line-level static parsing: a top-level def test_* is collected as a
+ * function; def test_* inside a (top-level) class Test* body is collected as
+ * a method; nested def test_* one level deeper inside a method body (indent
+ * greater than the class's first method) and non-test_ functions outside
+ * classes are not collected; the first top-level def ends the current class
+ * context.
  */
 export function parsePythonTestCases(source: string): PythonTestCase[] {
   const cases: PythonTestCase[] = [];
@@ -70,11 +76,11 @@ export function parsePythonTestCases(source: string): PythonTestCase[] {
       classMethodIndent = undefined;
       continue;
     }
-    // R2-F20:顶层任意 class(含普通非 Test 类)重置类上下文——Test 类
-    // 之后的普通类,其 test_* 方法不归入前一 Test 类。顶层 class 才
-    // 重置(缩进的嵌套类/字符串字面量/注释里的 class 不以 ^class 起首,
-    // 不触发);静态行级启发对「列 0 的多行字符串里出现 class X:」无法
-    // 区分,属边界,如实不处理(见模块注释)。
+    // R2-F20: any top-level class (including plain non-Test classes) resets the class context — after a Test
+    // class, a plain class's test_* methods no longer belong to the previous Test class. Only a top-level class
+    // resets (an indented nested class / a string literal / a class inside comments do not start with ^class,
+    // so no trigger); the static line-level heuristic cannot tell apart "class X:" inside a
+    // column-0 multi-line string — that is a boundary, honestly unhandled (see the module comment).
     if (/^class\s+/.test(line)) {
       currentClass = undefined;
       classMethodIndent = undefined;
@@ -103,18 +109,18 @@ export function parsePythonTestCases(source: string): PythonTestCase[] {
         column: line.indexOf('def')
       });
     }
-    // indent > classMethodIndent:类内方法体里的嵌套函数,不是用例
+    // indent > classMethodIndent: a function nested inside a method body is not a case
   }
   return cases;
 }
 
-/** 发现只从 profile 的 scripts 根起步(依赖库结构性不进清单) */
+/** Discovery starts only from the profile's scripts root (dependency libraries structurally stay out of the list) */
 export function discoverProjectPythonTests(
   profile: Pick<ProjectProfile, 'assetsRoot'>,
   deps: PythonTestDiscoveryDeps = fileSystemTestDiscoveryDeps
 ): PythonTestDiscoveryResult {
-  // WIN-3:按 assetsRoot 风格 join——POSIX 根走 posix,否则 win32 产 \ws\...
-  // 与注入夹具的 / 键错配(exists 即刻失败,全链空结果)。
+  // WIN-3: join in the assetsRoot style — a POSIX root joins posix, otherwise win32 produces \ws\...
+  // which mismatches the injected fixture's / keys (exists fails immediately; the whole chain returns empty).
   const P = pathApiFor(profile.assetsRoot);
   const scriptsRoot = P.join(profile.assetsRoot, 'scripts');
   const files: PythonTestFile[] = [];
@@ -141,7 +147,7 @@ export function discoverProjectPythonTests(
   return { scriptsRoot, files };
 }
 
-/** 装配层默认注入:真 fs 三面(存在/列目录/读文件) */
+/** The assembly layer's default injection: the real fs's three faces (exists/list dir/read file) */
 export const fileSystemTestDiscoveryDeps: PythonTestDiscoveryDeps = {
   exists: candidate => fs.existsSync(candidate),
   readDir: dir => {
@@ -162,7 +168,7 @@ export const fileSystemTestDiscoveryDeps: PythonTestDiscoveryDeps = {
   }
 };
 
-/** 列表命令的 QuickPick 行(label=相对路径,description=用例数) */
+/** A QuickPick row of the list command (label = relative path, description = case count) */
 export interface PythonTestPickItem {
   label: string;
   description: string;
@@ -171,18 +177,19 @@ export interface PythonTestPickItem {
 }
 
 export interface PythonTestListDeps {
-  /** 发现面(默认真 fs) */
+  /** The discovery face (the real fs by default) */
   discovery?: PythonTestDiscoveryDeps;
   pick(items: PythonTestPickItem[]): Promise<PythonTestPickItem | undefined>;
-  /** 打开测试文件(绝对路径) */
+  /** Opens a test file (absolute path) */
   open(absolutePath: string): void;
   notify(message: string): void;
 }
 
 /**
- * 列表命令体:发现 → 空结果一条如实提示(带 scripts 根与命名约定,
- * 不弹空列表);有结果 QuickPick 列文件(用例数+用例名),选中打开
- * 对应源文件,Esc 不开。
+ * The list command body: discover -> an empty result gives one honest notice
+ * (with the scripts root and the naming convention; never pops an empty
+ * list); with results, a QuickPick lists files (case count + case names);
+ * picking one opens the matching source file, Esc opens nothing.
  */
 export function showPythonTestList(
   profile: Pick<ProjectProfile, 'assetsRoot'>,

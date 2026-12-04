@@ -1,11 +1,11 @@
-// RUST-172 项目向导:五步走完「资源 roots → 引擎版本 → 脚本环境 →
-// component paths → server startup config」。每步即时落盘,任何一步 Esc
-// 即停(已完成步骤保留,未到步骤零写)。识别/解释器/版本探测/进程环境/
-// 组件默认表全部复用既有原语(不重造):identifyProjectLayout /
+// RUST-172 project wizard: five steps covering "assets roots -> engine version -> script environment ->
+// component paths -> server startup config". Every step persists immediately; Esc at any step
+// stops the flow (finished steps are kept, unreached steps write nothing). Identification / interpreter / version probing / process environments /
+// the component defaults table all reuse existing primitives (nothing rebuilt): identifyProjectLayout /
 // resolveProfileInterpreter / findEngineRoot + readEngineVersionMarker /
-// buildProcessEnvironments / SOURCE_DEFAULT_COMPONENTS;动作项直接转发
-// 既有命令(kbengine.python.syncExtraPaths 等),向导只做编排与事实呈现。
-// 条目构造是纯函数(导出可钉),vscode 交互面只在 runProjectWizard。
+// buildProcessEnvironments / SOURCE_DEFAULT_COMPONENTS; action items forward straight to
+// existing commands (kbengine.python.syncExtraPaths and friends); the wizard only orchestrates and presents facts.
+// Entry construction is a pure function (exported, pinnable); the vscode interaction face lives only in runProjectWizard.
 
 import * as fs from 'fs';
 import * as path from 'path';
@@ -31,7 +31,7 @@ import { pythonScriptRootCandidates } from './pythonExtraPaths';
 import { resolveStubDir } from './pythonStubExport';
 import { SOURCE_DEFAULT_COMPONENTS } from './debugConfig';
 
-/** 单步结果:向导收尾汇总的事实面(只记发生了什么,不修饰)。 */
+/** One-step result: the fact face the wizard summarizes at the end (records only what happened, no dressing up). */
 export interface WizardStepOutcome {
   step: 'roots' | 'engineVersion' | 'scriptEnv' | 'componentPaths' | 'startup';
   applied: boolean;
@@ -48,7 +48,7 @@ const stepLabel = (step: WizardStepOutcome['step']): string => {
   }
 };
 
-/** 向导条目的公共形状(label 驱动 QuickPick,value 是选中时的落盘载荷)。 */
+/** Common shape of wizard entries (label drives the QuickPick; value is the payload persisted on selection). */
 export interface WizardPickItem {
   label: string;
   description?: string;
@@ -56,7 +56,7 @@ export interface WizardPickItem {
   value: string | string[] | null;
 }
 
-/** 引擎版本步条目:探测命中置顶(带引擎根出处),其后预设,末位保留当前。 */
+/** Engine-version step entries: detected hits on top (with engine-root provenance), then presets, current value kept last. */
 export function buildEngineVersionItems(
   current: string,
   detected: { version: string; engineRoot: string } | null
@@ -80,7 +80,7 @@ export function buildEngineVersionItems(
   return items;
 }
 
-/** 脚本环境步条目:链式解析现值置顶,设置值/venv 候选/PATH 候选随后(去重)。 */
+/** Script-environment step entries: the chained-resolution current value on top, then setting value / venv candidates / PATH candidates (deduped). */
 export function buildInterpreterItems(input: {
   current: { interpreterPath: string | null; interpreterSource: string };
   settingValue: string;
@@ -115,7 +115,7 @@ export function buildInterpreterItems(input: {
   return items;
 }
 
-/** component paths 步事实清单:scripts 根数 + 派生进程环境数 + 组件默认表 + debug.json 在盘。 */
+/** component-paths step fact sheet: scripts root count + derived process-environment count + the component defaults table + debug.json on disk. */
 export function buildComponentPathFacts(input: {
   workspaceRoot: string;
   assetsRoot: string;
@@ -153,7 +153,7 @@ export function buildComponentPathFacts(input: {
   return facts;
 }
 
-/** 启动配置步:profile 推导的 bin/config 路径与 autoStart 现值。 */
+/** Startup-config step: the profile-derived bin/config paths and the current autoStart value. */
 export function buildStartupFacts(profile: {
   engineRoot?: string | null;
   assetsRoot?: string | null;
@@ -168,7 +168,7 @@ export function buildStartupFacts(profile: {
   return facts;
 }
 
-/** autoStart 预设组(多选语义整组落盘):默认组/加管理器/全部组件。 */
+/** autoStart preset groups (multi-select semantics, persisted as a whole group): default group / add manager / all components. */
 export const AUTO_START_PRESETS: Record<string, readonly string[]> = {
   default: ['machine', 'logger', 'dbmgr'],
   managers: ['machine', 'logger', 'dbmgr', 'baseappmgr', 'cellappmgr'],
@@ -250,10 +250,10 @@ async function wizardStepEngineVersion(
   explicitEngineRoot: string | undefined,
   currentVersion: string
 ): Promise<WizardStepOutcome> {
-  // 与 databaseWiring 同一探测链(findEngineRoot + readEngineVersionMarker)。
-  // 2026-11-24 语义统一:engineRoot = 引擎安装根(kbe 目录本身),身份锚
-  // res/server/kbengine_defaults.xml 直接验记录值;验不过不归一不伪造,
-  // 回落两处默认探测。
+  // Same probe chain as databaseWiring (findEngineRoot + readEngineVersionMarker).
+  // 2026-11-24 semantic unification: engineRoot = the engine install root (the kbe directory itself), the identity anchor
+  // res/server/kbengine_defaults.xml verifies the recorded value directly; when verification fails, no normalization and no fabrication,
+  // fall back to the two default probes.
   const exists = (candidate: string): boolean => fs.existsSync(candidate);
   const normalizeExplicit = (explicit: string): string | undefined => {
     if (hasEngineTreeMarker(explicit, exists)) return explicit;
@@ -262,8 +262,8 @@ async function wizardStepEngineVersion(
   const detected = detectEngineVersionMarker(workspaceRoots as string[], explicitEngineRoot, {
     findRoot: (root, explicit) => {
       const normalized = explicit ? normalizeExplicit(explicit) : undefined;
-      // 2026-11-23 用户令:引擎根默认只找两处(当前目录/上一层下有 kbe 树),
-      // 都没有即探测不中,不向上多级递归
+      // 2026-11-23 user order: the engine root defaults to only two places (current directory / parent holding a kbe tree);
+      // when neither has it, the probe misses — no multi-level upward recursion
       return normalized ?? findEngineRootInDefaultPlaces(root);
     },
     readMarker: root => readEngineVersionMarker(root, probe => fs.readFileSync(probe, 'utf8'))
@@ -395,8 +395,10 @@ async function wizardStepStartup(): Promise<WizardStepOutcome> {
 }
 
 /**
- * 五步项目向导。deps 仅测注入(默认 profile 种子);真实进入走默认装配。
- * 每步即时落盘:Esc/取消 = 后续步骤全部不执行,已完成步骤保留。
+ * The five-step project wizard. deps is test injection only (default profile
+ * seed); the real entry goes through the default assembly. Every step
+ * persists immediately: Esc / cancel = none of the later steps run, finished
+ * steps are kept.
  */
 export async function runProjectWizard(
   context: {

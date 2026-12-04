@@ -2,7 +2,8 @@ import * as vscode from 'vscode';
 import type { ProcessEntry, ProcessCommandRunner } from './debugConfig';
 
 /**
- * 解析 `ps -axo pid=,comm=` 输出:行首 PID + 空白 + 进程名(comm 可能含空格)。
+ * Parses `ps -axo pid=,comm=` output: leading PID + whitespace + process name
+ * (comm may contain spaces).
  */
 export function parsePsProcesses(output: string): ProcessEntry[] {
   const entries: ProcessEntry[] = [];
@@ -19,8 +20,9 @@ export function parsePsProcesses(output: string): ProcessEntry[] {
 }
 
 /**
- * 解析 `tasklist /fo csv /nh` 输出:`"名","PID",...`;末列内存数带千位逗号,
- * 只取前两列,不整行 JSON 化。
+ * Parses `tasklist /fo csv /nh` output: `"name","PID",...`; the last column's
+ * memory figure carries thousands separators. Take only the first two columns;
+ * do not JSON-parse the whole row.
  */
 export function parseTasklistProcesses(output: string): ProcessEntry[] {
   const entries: ProcessEntry[] = [];
@@ -39,8 +41,9 @@ export function parseTasklistProcesses(output: string): ProcessEntry[] {
 }
 
 /**
- * 进程选择器条目组(IDE-PDBG-005 起本地与远程共用,口径锁一致):组件名
- * 命中的进程置顶并标 `$(check) `,其余随后;description=PID(选中即取它)。
+ * The process picker entry group (shared by local and remote since IDE-PDBG-005,
+ * one locked contract): processes whose component name matches go first and are
+ * tagged `$(check) `, the rest follow; description = PID (picking it takes that PID).
  */
 export function buildProcessPickItems(
   processes: ProcessEntry[],
@@ -59,7 +62,7 @@ export function buildProcessPickItems(
   ];
 }
 
-/** 选择器结果 → PID:description 承载;取消/非法值归 undefined */
+/** Picker result -> PID, carried in the description; cancel/invalid value becomes undefined */
 export function pidFromPick(picked: { description?: string } | undefined): number | undefined {
   if (!picked) {
     return undefined;
@@ -69,10 +72,11 @@ export function pidFromPick(picked: { description?: string } | undefined): numbe
 }
 
 /**
- * 进程清单器(批112 用户令):win32 走 tasklist CSV,其余走 ps;
- * 命令失败(无 ps/无权限)返回空清单,不抛——attach 流程自己提示。
- * RUST-001:命令面承诺式(run 可返回 Promise),清单器异步化,缺省实现
- * 由调用方以 execFile 注入,不再 execSync 阻塞宿主。
+ * Process lister (batch 112 user order): win32 runs tasklist CSV, the rest run ps;
+ * a failed command (no ps / no permission) returns an empty list without throwing —
+ * the attach flow reports it itself. RUST-001: the command face is promise-style
+ * (run may return a Promise), the lister is async, and the caller injects the
+ * default implementation via execFile — no more execSync blocking the host.
  */
 export function makeProcessLister(
   run: ProcessCommandRunner,
@@ -90,23 +94,24 @@ export function makeProcessLister(
   };
 }
 
-/** 远程调试目标(批112 用户令:服务器 IP 数组,点击远程弹选择) */
+/** Remote debug targets (batch 112 user order: an array of server IPs; clicking remote opens the picker) */
 export interface RemoteDebugTarget {
   name: string;
   host: string;
   port: number;
-  /** 路径映射(DBG-002):localRoot/remoteRoot 成对提供才落——缺一侧整对不收 */
+  /** Path mappings (DBG-002): land only when localRoot/remoteRoot come as a pair — one side missing drops the whole pair */
   localRoot?: string;
   remoteRoot?: string;
 }
 
-/** debugpy 默认监听端口(debugpy --listen 不带端口时的约定值) */
+/** The debugpy default listen port (the conventional value when debugpy --listen carries no port) */
 export const DEFAULT_DEBUGPY_PORT = 5678;
 
 /**
- * 读取 kbengine.debug.remoteTargets(批112 用户令):name/host 缺一不收,
- * port 缺省/非法落 debugpy 默认 5678。localRoot/remoteRoot(DBG-002)
- * 成对非空才收——映射需要两侧,半配不猜、保持省略。
+ * Reads kbengine.debug.remoteTargets (batch 112 user order): an entry is rejected
+ * unless both name and host are present; a missing/invalid port falls to the debugpy
+ * default 5678. localRoot/remoteRoot (DBG-002) are accepted only as a non-empty
+ * pair — mappings need both sides; half a config is never guessed and stays omitted.
  */
 export function readRemoteTargets(): RemoteDebugTarget[] {
   const config = vscode.workspace.getConfiguration('kbengine');
@@ -116,7 +121,7 @@ export function readRemoteTargets(): RemoteDebugTarget[] {
   );
   const targets: RemoteDebugTarget[] = [];
   for (const item of raw ?? []) {
-    // 设置里手写的数组难免混进 null/非对象条目:先整条剔除再逐键校验
+    // Hand-written arrays in settings inevitably pick up null/non-object entries: drop whole bad entries first, then validate key by key
     if (item === null || typeof item !== 'object') {
       continue;
     }
@@ -138,7 +143,7 @@ export function readRemoteTargets(): RemoteDebugTarget[] {
   return targets;
 }
 
-/** 远程目标的 pathMappings(DBG-002):成对才有,半配/无配返回 undefined */
+/** pathMappings for a remote target (DBG-002): exists only as a pair; half-configured/unconfigured returns undefined */
 export function remoteTargetPathMappings(
   target: Pick<RemoteDebugTarget, 'localRoot' | 'remoteRoot'>
 ): Array<{ localRoot: string; remoteRoot: string }> | undefined {
@@ -149,21 +154,25 @@ export function remoteTargetPathMappings(
 }
 
 /**
- * 端口模式 attach 条目名(生成、幂等合并、状态指引共用一个真源)——名字带
- * `debugpy <port>`,端口变了即新条目名,老条目不残留指向旧口的同名项。
+ * The port-mode attach entry name (one source of truth shared by generation,
+ * idempotent merging and the status guidance). The name embeds `debugpy <port>`,
+ * so a changed port yields a new entry name and no stale same-named entry
+ * pointing at the old port survives.
  */
 export function portLaunchEntryName(componentName: string, port: number): string {
   return `KBEngine: Python attach to ${componentName} (debugpy ${port})`;
 }
 
 /**
- * KR-AUD-42:本扩展生成条目的隐藏管理标记。updateLaunchJson 的清理只认
- * 标记,不再按「KBEngine:」名字前缀区分——前缀是用户可见文案,用户手写的
- * 同前缀条目会被误删;标记由生成面统一打下,清理只回收自己的产出。
+ * KR-AUD-42: the hidden management marker on entries this extension generated.
+ * updateLaunchJson cleanup keys on the marker only, no longer on the "KBEngine:"
+ * name prefix — the prefix is user-visible copy, and a hand-written entry with the
+ * same prefix would be wrongly deleted. The generation face stamps the marker
+ * uniformly; cleanup reclaims only its own output.
  */
 export const KBENGINE_LAUNCH_GENERATED_KEY = '_kbengineGenerated';
 
-/** 该条目是否本扩展生成(带隐藏管理标记);用户条目/无名条目一概不算 */
+/** Whether this entry was generated by this extension (carries the hidden management marker); user entries and unnamed entries never count */
 export function isKbengineGeneratedEntry(item: unknown): boolean {
   return (
     item !== null &&
@@ -172,14 +181,15 @@ export function isKbengineGeneratedEntry(item: unknown): boolean {
   );
 }
 
-/** 给生成条目打隐藏管理标记(幂等,不改其余字段) */
+/** Stamp the hidden management marker onto a generated entry (idempotent; no other field is touched) */
 export function withGeneratedMarker<T extends Record<string, unknown>>(entry: T): T {
   return { ...entry, [KBENGINE_LAUNCH_GENERATED_KEY]: true };
 }
 
 /**
- * 端口模式 connect 条目体(type/request/connect 三件套 = attach 断点可用的
- * 最小面;type 与仓内其余生成条目同源走 debugpy 适配器)。
+ * The port-mode connect entry body (the type/request/connect trio is the minimal
+ * surface a debugpy attach needs for breakpoints; type uses the debugpy adapter,
+ * same as every other generated entry in this repo).
  */
 export function buildPortLaunchEntry(
   componentName: string,
@@ -201,10 +211,12 @@ export function buildPortLaunchEntry(
 }
 
 /**
- * 同组件「旧端口」生成条目的回收:端口改了不该留一条指向死口的条目在 F5
- * 下拉里。只认本扩展生成的精确名形 `KBEngine: Python attach to <组件>
- * (debugpy <口>)`(组件名与当前口都不匹配才算陈旧)——用户条目、PID 条目、
- * 命名实例条目(`组件#实例`)、远程条目一概不动。
+ * Reclaiming same-component "old port" generated entries: once the port changed, no
+ * entry pointing at the dead port should linger in the F5 dropdown. Only the exact
+ * name shape this extension generates, `KBEngine: Python attach to <component>
+ * (debugpy <port>)`, qualifies (stale means both the component name and the current
+ * port fail to match) — user entries, PID entries, named-instance entries
+ * (`component#instance`) and remote entries are never touched.
  */
 export function dropSupersededPortEntries(
   configurations: unknown[],
@@ -221,7 +233,7 @@ export function dropSupersededPortEntries(
     if (typeof name !== 'string' || name === keepName || !name.startsWith(prefix)) {
       return true;
     }
-    // 余下必须是 `<数字>)` 才是同组件的端口条目(命名实例/手写同前缀的不误删)
+    // What remains must be `<digits>)` to count as the same component's port entry (named instances and hand-written same-prefix entries are never wrongly deleted)
     if (!/^\d+\)$/.test(name.slice(prefix.length))) {
       return true;
     }
@@ -232,12 +244,14 @@ export function dropSupersededPortEntries(
 }
 
 /**
- * launch.json 条目幂等合并(动态写入的合并口径,绝不破坏用户配置):
- * - 无同名条目 → 追加在用户条目之后;
- * - 有同名条目 → 只覆写托管字段(type/request/connect;端口/主机变了要跟着
- *   走),其余字段(presentation、pathMappings、用户手改的一切)原样保留,
- *   位置不动;已在位则 changed=false(重复调用零写入);
- * - 非 KBEngine 条目与无名条目一律不动。
+ * Idempotent merge of launch.json entries (the merge contract for dynamic writes;
+ * user configuration is never damaged):
+ * - no same-named entry -> append after the user entries;
+ * - a same-named entry exists -> overwrite only the managed fields (type/request/
+ *   connect; port/host changes must follow), keep every other field (presentation,
+ *   pathMappings, anything the user edited) as-is, keep the position; when already
+ *   in place changed=false (repeated calls write nothing);
+ * - non-KBEngine entries and unnamed entries are never touched.
  */
 export function mergePortLaunchEntry(
   configurations: unknown[],
@@ -255,7 +269,7 @@ export function mergePortLaunchEntry(
   const next: Record<string, unknown> = { ...current };
   next.type = entry.type;
   next.request = entry.request;
-  // connect 合并而非替换:用户在 connect 里手加的字段(若有)一并保留
+  // Merge connect rather than replace it: fields the user hand-added inside connect (if any) are kept too
   next.connect = {
     ...(current.connect !== null && typeof current.connect === 'object' ? current.connect : {}),
     ...(entry.connect !== null && typeof entry.connect === 'object' ? entry.connect : {})
@@ -276,9 +290,11 @@ export function mergePortLaunchEntry(
 }
 
 /**
- * IDE-AUD-002:每次附加尝试的唯一身份。进程内单调递增,保证并发同名
- * attach(同一组件/端口或同一进程名)各自可辨——会话追踪不再只按配置名
- * 匹配(两个同名附加会互相捕获对方会话,取消其一误停他人)。
+ * IDE-AUD-002: a unique identity per attach attempt. Monotonically increasing
+ * in-process, so concurrent same-named attaches (same component/port or same
+ * process name) stay distinguishable — session tracking no longer matches on the
+ * configuration name alone (two same-named attaches would capture each other's
+ * sessions; cancelling one would wrongly stop the other).
  */
 let attachAttemptSeq = 0;
 export function nextAttachAttemptId(): string {

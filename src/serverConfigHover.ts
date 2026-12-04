@@ -7,21 +7,29 @@ import { prepareConfigAnalysis } from './configCompletionProvider';
 import { parseConfigXml } from './serverConfigFallbackCore';
 
 /**
- * 元件 kbengine.xml / 引擎 kbengine_defaults.xml 字段悬浮文档(批112 用户令:
- * "鼠标悬浮在配置上可以提示每个配置字段的作用")。说明文字逐条对照引擎源码
- * kbengine_defaults.xml 的双语注释与引擎文档整理,不臆造语义;键为
- * `<所在段>.<字段名>`(就近向上找整行 opener)或裸 `<字段名>`(无歧义时),
- * 先查带段的键、再查裸键。
+ * Hover docs for fields in the component kbengine.xml / engine
+ * kbengine_defaults.xml (batch 112 user order: "hovering over a config should
+ * explain what each field does"). The descriptions were compiled item by item
+ * against the bilingual comments in the engine source kbengine_defaults.xml
+ * and the engine docs; no semantics are invented. Keys are
+ * `<owning section>.<field name>` (nearest whole-line opener found upward) or
+ * a bare `<field name>` (when unambiguous); the sectioned key is checked
+ * first, then the bare key.
  *
- * IDE-I18N-002:文案语言跟 `kbengine.hover.language` 配置(auto 探测中文
- * 系统/UTC+8,默认英文;见 hoverLocale.ts)。下表为中文包,英文包
- * SERVER_CONFIG_FIELD_DOCS_EN 同键同数(测试锁两表全等与逐键互异),
- * 逐键取文优先所选语言,缺键回落本表——既有中文悬停不因语言面引入空悬停。
+ * IDE-I18N-002: copy language follows the `kbengine.hover.language` setting
+ * (auto detects a Chinese system/UTC+8; English by default; see
+ * hoverLocale.ts). The table below is the Chinese pack; the English pack
+ * SERVER_CONFIG_FIELD_DOCS_EN has the same keys and count (tests lock the two
+ * tables to equality and per-key difference). Each key prefers the chosen
+ * language and falls back to this table when missing — the existing Chinese
+ * hovers never become empty because of the language face.
  */
 
 /**
- * 悬停适用文档:元件配置 kbengine.xml 与引擎默认配置 kbengine_defaults.xml
- * (pattern 覆盖两处,types.xml/entities.xml 走既有 .def 悬停体系不在此列)。
+ * Documents the hover applies to: the component config kbengine.xml and the
+ * engine default config kbengine_defaults.xml (the pattern covers both;
+ * types.xml/entities.xml go through the existing .def hover system and are
+ * not here).
  */
 export const SERVER_CONFIG_SELECTOR: vscode.DocumentSelector = {
   language: 'xml',
@@ -29,7 +37,7 @@ export const SERVER_CONFIG_SELECTOR: vscode.DocumentSelector = {
 };
 
 export const SERVER_CONFIG_FIELD_DOCS: Record<string, string> = {
-  // —— 组件段(裸键:段 opener 行自身悬停,向上无段时也落这里) ——
+  // -- component sections (bare keys: the section opener line hovers itself; also the landing spot when no section exists above) --
   machine: '**machine** 进程:甘道夫式探测/组网守护,负责多物理机组网与进程发现',
   logger: '**logger** 进程:收集各组件日志的独立进程',
   dbmgr: '**dbmgr** 进程:数据库管理,负责账号校验与实体数据读写',
@@ -40,7 +48,7 @@ export const SERVER_CONFIG_FIELD_DOCS: Record<string, string> = {
   bots: '**bots** 进程:机器人压测进程',
   root: '元件 kbengine.xml 根节点,内含各组件进程的配置段',
 
-  // —— 嵌套段 ——
+  // -- nested sections --
   telnet_service:
     'Telnet 控制台服务(元件配置中启用即开启各组件 telnet 端口);端口被占用则向后尝试 +1(如 34001)',
   witness: '观察者(玩家就是观察者):观察到的实体信息同步给客户端',
@@ -53,7 +61,7 @@ export const SERVER_CONFIG_FIELD_DOCS: Record<string, string> = {
   account_registration: '账号注册相关(dbmgr)',
   account_resetPassword: '找回/重置密码相关(dbmgr)',
 
-  // —— 通用字段(裸键,语义全组件一致) ——
+  // -- common fields (bare keys; semantics identical across components) --
   entryScriptFile: '脚本入口模块,相当于 main 函数',
   internalInterface: '内部网络接口地址:可配置网卡名、MAC 或 IP',
   externalAddress:
@@ -120,17 +128,19 @@ export const SERVER_CONFIG_FIELD_DOCS: Record<string, string> = {
   timeout:
     '超时(秒):witness 段为实体不被观察后的恢复延时;baseapp 段为资源池中资源闲置销毁时间',
 
-  // —— 歧义字段带段键 ——
+  // -- ambiguous fields, sectioned keys --
   'telnet_service.port': 'telnet 监听端口(0 = 不开启)',
   'telnet_service.password': 'telnet 登录密码(引擎默认 pwd123456)'
 };
 
 /**
- * 英文包(IDE-I18N-002):与 SERVER_CONFIG_FIELD_DOCS 同键同数,措辞对照引擎
- * kbengine_defaults.xml 注释的英文括注与引擎文档整理,不另造语义。
+ * English pack (IDE-I18N-002): same keys and count as
+ * SERVER_CONFIG_FIELD_DOCS; wording follows the English parentheticals in the
+ * engine kbengine_defaults.xml comments and the engine docs — no extra
+ * semantics invented.
  */
 export const SERVER_CONFIG_FIELD_DOCS_EN: Record<string, string> = {
-  // —— 组件段(裸键:段 opener 行自身悬停,向上无段时也落这里) ——
+  // -- component sections (bare keys: the section opener line hovers itself; also the landing spot when no section exists above) --
   machine:
     '**machine** process: gandalf-style probe/network daemon; handles multi-machine networking and process discovery',
   logger: '**logger** process: standalone process collecting logs from all components',
@@ -142,7 +152,7 @@ export const SERVER_CONFIG_FIELD_DOCS_EN: Record<string, string> = {
   bots: '**bots** process: robot stress-testing process',
   root: 'Component kbengine.xml root node; contains the config sections of all component processes',
 
-  // —— 嵌套段 ——
+  // -- nested sections --
   telnet_service:
     'Telnet console service (enabling it in the component config opens each component telnet port); if the port is taken it tries +1 (e.g. 34001)',
   witness: 'Witness (each player is a witness): entity information it observes is synced to the client',
@@ -155,7 +165,7 @@ export const SERVER_CONFIG_FIELD_DOCS_EN: Record<string, string> = {
   account_registration: 'Account registration (dbmgr)',
   account_resetPassword: 'Password find/reset (dbmgr)',
 
-  // —— 通用字段(裸键,语义全组件一致) ——
+  // -- common fields (bare keys; semantics identical across components) --
   entryScriptFile: 'Script entry module, equivalent to the main function',
   internalInterface: 'Internal network interface address: NIC name, MAC or IP',
   externalAddress:
@@ -222,14 +232,16 @@ export const SERVER_CONFIG_FIELD_DOCS_EN: Record<string, string> = {
   timeout:
     'Timeout (seconds): witness section — restore delay after an entity stops being observed; baseapp section — idle destroy time of pooled resources',
 
-  // —— 歧义字段带段键 ——
+  // -- ambiguous fields, sectioned keys --
   'telnet_service.port': 'telnet listen port (0 = disabled)',
   'telnet_service.password': 'telnet login password (engine default pwd123456)'
 };
 
 /**
- * 语言取文:先查所选语言的带段键,再查裸键;英文面缺键回落中文表
- * (既有中文悬停永不为空,语言配置不引入空悬停)。
+ * Language lookup: check the chosen language's sectioned key first, then the
+ * bare key; the English face falls back to the Chinese table when a key is
+ * missing (the existing Chinese hovers are never empty; the language setting
+ * introduces no empty hovers).
  */
 export function serverConfigFieldDoc(
   qualifiedKey: string,
@@ -249,10 +261,13 @@ export function serverConfigFieldDoc(
 }
 
 /**
- * 悬停解析(行级口径):当前行取第一个标签名作悬停目标;所在段自当前位置
- * 向上找最近的整行 opener(`^\s*<(\w+)>\s*$`)。先查 `段.标签` 再查裸标签,
- * 命中即产出 Markdown 悬停,否则 null(交回既有 .def/xml 悬停体系)。
- * 文案语言随 `kbengine.hover.language`(IDE-I18N-002,见 hoverLocale.ts)。
+ * Hover resolution (line-level criteria): the first tag name on the current
+ * line is the hover target; the owning section is the nearest whole-line
+ * opener (`^\s*<(\w+)>\s*$`) found upward from the current position.
+ * `section.tag` is checked before the bare tag; a hit produces the Markdown
+ * hover, otherwise null (handed back to the existing .def/xml hover system).
+ * Copy language follows `kbengine.hover.language` (IDE-I18N-002; see
+ * hoverLocale.ts).
  */
 export function provideServerConfigHover(
   document: vscode.TextDocument,
@@ -277,14 +292,14 @@ export function provideServerConfigHover(
   }
   const markdown = new vscode.MarkdownString();
   markdown.appendMarkdown(doc);
-  // KSEM-CFG-06:来源证据块(覆盖来源/生效值/单位;敏感值只给脱敏形态;
-  // 树不可得(纯单测替身/非工作区)或路径不存在时静默不追加)
+  // KSEM-CFG-06: the provenance evidence block (override source / effective value / unit; sensitive values shown masked only;
+  // silently appends nothing when the tree is unavailable (pure unit-test stand-ins / non-workspace) or the path does not exist)
   const evidence = sourceEvidenceForHover(document, position);
   if (evidence !== null) {
     markdown.appendMarkdown(`\n\n${evidence}`);
   }
-  // KSEM-CFG-10:修改影响块(受影响模块/默认回退/读取点;只读示数,
-  // 零写入面;树不可得/路径不存在时静默不追加)
+  // KSEM-CFG-10: the modification-impact block (affected modules / default fallback / read points; read-only sample values,
+  // a zero-write face; silently appends nothing when the tree is unavailable or the path does not exist)
   const impact = configImpactForHover(document, position);
   if (impact !== null) {
     markdown.appendMarkdown(`\n\n${impact}`);
@@ -293,8 +308,9 @@ export function provideServerConfigHover(
 }
 
 /**
- * KSEM-CFG-06:悬停证据块装配(文档+位置→纯核心)。构建失败/树缺失/
- * 路径解析不出 → null(既有静态文案面不受影响)。
+ * KSEM-CFG-06: assembles the hover evidence block (document + position ->
+ * pure core). Build failure / missing tree / unresolvable path -> null (the
+ * existing static-copy face is unaffected).
  */
 export function sourceEvidenceForHover(
   document: vscode.TextDocument,
@@ -317,12 +333,16 @@ export function sourceEvidenceForHover(
 }
 
 /**
- * KSEM-CFG-10:修改影响块装配(文档+位置→纯核心)。构造零写入:只读树、
- * 只产出示数据。**修改未保存内容也刷新**:被悬停文档若是 custom/defaults
- * 配置文件本身,以其实文本现解析顶替盘上缓存树(盘树不含未保存编辑),
- * 默认回退/受影响模块随文档当前内容实时变化;其他文档不顶替(读别的
- * 文件的盘树是正确语义,不猜工作区外文本)。构建失败/路径解析不出 →
- * null(既有静态文案面不受影响)。
+ * KSEM-CFG-10: assembles the modification-impact block (document + position
+ * -> pure core). Construction writes nothing: it only reads the tree and
+ * produces sample values. Unsaved edits also refresh: when the hovered
+ * document is the custom/defaults config file itself, a fresh parse of its
+ * actual text replaces the cached on-disk tree (the disk tree lacks unsaved
+ * edits), so the default fallback / affected modules track the document's
+ * current content live; other documents do not replace it (reading another
+ * file's disk tree is the correct semantics; text outside the workspace is
+ * never guessed). Build failure / unresolvable path -> null (the existing
+ * static-copy face is unaffected).
  */
 export function configImpactForHover(
   document: vscode.TextDocument,
@@ -339,7 +359,7 @@ export function configImpactForHover(
   }
   let customTree = pair.customTree;
   let defaultsTree = pair.defaultsTree;
-  // 未保存内容也刷新:被悬停文档是配置文件本身 → 实文本现解析顶替盘树
+  // Unsaved edits also refresh: when the hovered document is the config file itself -> a fresh parse of the actual text replaces the disk tree
   const docPath = document.uri.fsPath;
   const live = parseConfigXml(document.getText());
   if (live !== null) {
@@ -362,13 +382,13 @@ export function configImpactForHover(
   return renderImpactBlock(impact, getHoverLanguage() === 'en' ? 'en' : 'zh');
 }
 
-/** 悬停提供者(随扩展装配注册,dispose 挂订阅链) */
+/** Hover provider (registered with the extension assembly; dispose joins the subscription chain) */
 export class ServerConfigHoverProvider implements vscode.HoverProvider {
   provideHover(
     document: vscode.TextDocument,
     position: vscode.Position
   ): vscode.ProviderResult<vscode.Hover> {
-    // 批154:kbengine 服务配置悬停一枚独立开关(kbengine.hover.serverConfig)
+    // Batch 154: the kbengine server-config hover gets its own switch (kbengine.hover.serverConfig)
     if (!vscode.workspace.getConfiguration('kbengine').get<boolean>('hover.serverConfig', true)) {
       return null;
     }

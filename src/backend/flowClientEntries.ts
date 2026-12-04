@@ -1,25 +1,33 @@
 /**
- * KFLOW Client 真实调用入口解析(FLOW-006,G2 入口层;FLOW-001 S6 的修复面)。
+ * KFLOW Client real call-entry resolution (FLOW-006, the G2 entry layer; the
+ * repair face of FLOW-001 S6).
  *
- * 验收:有客户端源代码时绑定实际调用点到 Exposed RPC;无客户端源码只显示
- * 外部入口和证据,不能伪造 Client 函数栈。
+ * Acceptance: with client source code, actual call sites bind to Exposed
+ * RPCs; without client source, only external entries and evidence show —
+ * the Client function stack is never fabricated.
  *
- * 口径:
- *   - 证据绑定:客户端脚本(client/bots 面)里的角色化发送边(self.base.X /
- *     self.cell.X,FLOW-004 解析产出)是**真实调用点证据**——按
- *     (调用者实体, 段→角色, 方法名) 绑到 Exposed 注册表;调用者帧是真实
- *     client 函数帧(带 fn/声明),绝不合成;
- *   - 无证据 Exposed:只立 external-entry 节点(协议拒绝 fn——不伪造 Client
- *     函数栈)+ declaration-contract 证据边(<Exposed> def 位置),至多证明
- *     「可调用入口」;
- *   - ClientMethods 段的 Exposed 是服务端→客户端方向,不是 client 入口,
- *     如实跳过并登记(不冒充入口);
- *   - 模块级调用者(无实体):唯一 (角色,方法名) 匹配才绑,多实体同名=
- *     ambiguous-name 如实记录,不猜;
- *   - 客户端发出的、注册表里没有的 RPC 调用:unmatched 如实列出(边本身
- *     在逐文件解析图里,不静默消失);
- *   - 绑定到的 rpc-declaration 节点回填 declaration(def 位置)——节点身份
- *     不含 declaration,与 FLOW-004 的 pending-def 节点同 id 合并。
+ * Contract:
+ *   - Evidence binding: the role-tagged send edges in client scripts (the
+ *     client/bots faces; self.base.X / self.cell.X, produced by FLOW-004
+ *     resolution) are real call-site evidence — bound to the Exposed registry
+ *     by (caller entity, section->role, method name); the caller frames are
+ *     real client function frames (with fn/declaration), never synthesized;
+ *   - Evidence-less Exposed: only an external-entry node is created (the
+ *     protocol rejects fn — the Client function stack is not fabricated) plus
+ *     a declaration-contract evidence edge (<Exposed> def location), proving
+ *     at most "an invocable entry";
+ *   - Exposed in the ClientMethods section points server->client, not a
+ *     client entry; it is faithfully skipped and logged (never posing as an
+ *     entry);
+ *   - Module-level callers (no entity): bind only on a unique (role, method
+ *     name) match; multiple entities sharing a name = ambiguous-name,
+ *     recorded as-is, no guessing;
+ *   - RPC calls sent by the client that have no registry entry: listed as
+ *     unmatched as-is (the edge itself stays in the per-file parse graph and
+ *     never silently disappears);
+ *   - The bound rpc-declaration node gets declaration backfilled (the def
+ *     location) — node identity does not include declaration, so it merges
+ *     under the same id as FLOW-004's pending-def nodes.
  */
 
 import {
@@ -32,9 +40,9 @@ import {
 } from './flowGraphModel';
 import type { FlowCallResolverResult } from './flowCallResolver';
 
-/** Exposed 方法注册表项(def 语义层提供;本核不解析 def)。 */
+/** Exposed method registry entry (provided by the def semantics layer; this core does not parse defs). */
 export interface FlowExposedMethod {
-  /** 实体类型名(def 名) */
+  /** Entity type name (the def name) */
   entity: string;
   section: 'BaseMethods' | 'CellMethods' | 'ClientMethods';
   methodName: string;
@@ -45,26 +53,26 @@ export interface FlowExposedMethod {
 export interface FlowClientEntryInput {
   rootKey: string;
   exposedMethods: FlowExposedMethod[];
-  /** 客户端面脚本文件(逐个解析找发送边证据) */
+  /** Client-face script files (parsed one by one for send-edge evidence) */
   clientFiles: string[];
   resolveFile: (filePath: string) => FlowCallResolverResult | null;
 }
 
 export interface FlowClientBinding {
   exposed: FlowExposedMethod;
-  /** 绑定目标声明节点(declaration 已回填 def 位置;与解析层同 id) */
+  /** The bound declaration node (declaration backfilled with the def location; same id as the resolution layer) */
   rpcNode: FlowGraphNode;
-  /** 真实 client 调用者帧(每调用点一帧引用,同帧可多次出现) */
+  /** Real client caller frames (one frame reference per call site; the same frame may appear many times) */
   callerNodes: FlowGraphNode[];
-  /** 语法锚调用边(client 帧 → rpc 声明;解析层原边,不去重) */
+  /** Syntax-anchored call edges (client frame -> rpc declaration; the resolution layer's original edges, not deduped) */
   callEdges: FlowGraphEdge[];
 }
 
 export interface FlowExternalEntry {
   exposed: FlowExposedMethod;
-  /** external-entry 节点(无 fn——不伪造 Client 函数栈) */
+  /** external-entry node (no fn — the Client function stack is not fabricated) */
   entryNode: FlowGraphNode;
-  /** 证据边:external-entry → 声明节点(declaration-contract,<Exposed>) */
+  /** Evidence edge: external-entry -> declaration node (declaration-contract, <Exposed>) */
   entryEdge: FlowGraphEdge;
   rpcNode: FlowGraphNode;
 }
@@ -72,16 +80,16 @@ export interface FlowExternalEntry {
 export interface FlowClientEntryResult {
   bindings: FlowClientBinding[];
   externalEntries: FlowExternalEntry[];
-  /** ClientMethods 段 Exposed:非 client 入口方向,如实跳过 */
+  /** Exposed in the ClientMethods section: the wrong direction for a client entry; faithfully skipped */
   skipped: Array<{ exposed: FlowExposedMethod; reason: string }>;
-  /** 模块级调用者多实体同名:ambiguous-name,不猜唯一落点 */
+  /** Module-level caller with several same-named entities: ambiguous-name; the unique landing spot is never guessed */
   ambiguous: Array<{
     methodName: string;
     role: FlowProcessRole;
     candidates: string[];
     code: FlowUnresolvedReasonCode;
   }>;
-  /** 客户端发出但注册表无对应 Exposed 的调用(边在逐文件图里,此处只登记) */
+  /** Calls the client sends that have no matching Exposed in the registry (the edge stays in the per-file graph; only logged here) */
   unmatchedClientCalls: Array<{
     methodName: string;
     role: FlowProcessRole;
@@ -103,7 +111,7 @@ export function buildClientEntries(
   const ambiguous: FlowClientEntryResult['ambiguous'] = [];
   const unmatchedClientCalls: FlowClientEntryResult['unmatchedClientCalls'] = [];
 
-  /** 注册表声明节点(与 FLOW-004 rpc 节点同 id;declaration 回填) */
+  /** Registry declaration node (same id as the FLOW-004 rpc node; declaration backfilled) */
   const registryNodeFor = (exposed: FlowExposedMethod): FlowGraphNode => {
     const role = SECTION_TO_ROLE[exposed.section as 'BaseMethods' | 'CellMethods'];
     return flowGraphNode({
@@ -116,8 +124,8 @@ export function buildClientEntries(
     });
   };
 
-  // ── 客户端证据扫描:client 文件里的角色化发送边 ─────────────────────
-  // evidence: (entity | null, role, methodName) → 调用点集合
+  // -- client evidence scan: role-tagged send edges inside client files --
+  // evidence: (entity | null, role, methodName) -> call-site set
   const evidence = new Map<
     string,
     { role: 'base' | 'cell'; methodName: string; callerNode: FlowGraphNode; edge: FlowGraphEdge }[]
@@ -148,7 +156,7 @@ export function buildClientEntries(
       const bucket = evidence.get(key) ?? [];
       bucket.push({ role, methodName, callerNode: caller, edge });
       evidence.set(key, bucket);
-      // 注册表匹配预检(同 key 语义)
+      // Registry-match pre-check (same key semantics)
       const candidates = input.exposedMethods.filter(m =>
         SECTION_TO_ROLE[m.section as 'BaseMethods' | 'CellMethods'] === role &&
         m.methodName === methodName &&
@@ -165,7 +173,7 @@ export function buildClientEntries(
     }
   }
 
-  // ── 逐 Exposed 方法装配入口 ────────────────────────────────────────
+  // -- per-Exposed-method assembly entry --
   for (const exposed of input.exposedMethods) {
     if (exposed.section === 'ClientMethods') {
       skipped.push({
@@ -176,7 +184,7 @@ export function buildClientEntries(
     }
     const role = SECTION_TO_ROLE[exposed.section];
     const entityKey = exposed.entity;
-    // 绑定证据:同实体精确匹配,或模块级调用者(entityKey='*')
+    // Evidence binding: exact match on the same entity, or a module-level caller (entityKey='*')
     const exact = evidence.get(`${entityKey}\u001f${role}\u001f${exposed.methodName}`) ?? [];
     const moduleLevel = evidence.get(`*\u001f${role}\u001f${exposed.methodName}`) ?? [];
     const hasExact = exact.length > 0;
@@ -193,7 +201,7 @@ export function buildClientEntries(
         callEdges: exact.map(item => item.edge)
       });
     } else if (moduleLevel.length > 0 && !multiEntityNamed) {
-      // 模块级调用者 + 全注册表唯一 (role,name):绑(实体未知但唯一)
+      // Module-level caller + (role,name) unique across the whole registry: bind (entity unknown but unique)
       const rpcNode = registryNodeFor(exposed);
       bindings.set(exposed.methodName + '\u001f' + entityKey + '\u001f' + role, {
         exposed,
@@ -202,8 +210,8 @@ export function buildClientEntries(
         callEdges: moduleLevel.map(item => item.edge)
       });
     } else if (moduleLevel.length > 0 && multiEntityNamed) {
-      // 模块级调用者多实体同名:归属不猜;每个候选仍立 external-entry
-      //(def 旗标是事实),歧义如实登记
+      // Module-level caller with several same-named entities: attribution is never guessed; every candidate still gets an external-entry
+      //(the def flag is a fact); the ambiguity is logged as-is
       ambiguous.push({
         methodName: exposed.methodName,
         role,
@@ -233,7 +241,7 @@ export function buildClientEntries(
       });
       externalEntries.push({ exposed, entryNode, entryEdge, rpcNode });
     } else {
-      // 无客户端证据:external-entry + <Exposed> 证据边,不伪造 Client 帧
+      // No client evidence: external-entry + <Exposed> evidence edge; the Client frame is never fabricated
       const entryNode = flowGraphNode({
         rootKey: input.rootKey,
         role: 'client',

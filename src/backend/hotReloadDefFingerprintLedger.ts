@@ -1,14 +1,22 @@
 /**
- * def 指纹台账接线核(HR-HASH-007/008 接线批):
- * - 台账:每个 .def 文件存底「上次本地指纹快照」(fileHash+语义指纹+来源+
- *   计时),修改触发面据此与当前快照做三路判定;
- * - 来源标签(HR-HASH-002 VFS 字节复用):document=打开缓冲区字节(已复用,
- *   不重读磁盘),disk=磁盘补载——读面经 readSharedFileSnapshot(缓冲区
- *   优先),UI 显示与修改触发都走同一读面,不为显示单独重读文件;
- * - 三路判定输入组装:上次/当前同类对(fileHash 对+语义指纹对)如实映射进
- *   compareFingerprints;applied 维度(def 无逐文件运行时回执)由调用方给,
- *   不给=该路如实 unknown+点名原因,绝不拿客户端 sha256 冒充引擎摘要;
- * - 纯逻辑零 vscode;快照生产(读面/计时)与呈现面归装配(defFingerprintInspector)。
+ * The def fingerprint ledger wiring core (the HR-HASH-007/008 wiring batch):
+ * - Ledger: each .def file keeps a "last local fingerprint snapshot"
+ *   (fileHash + semantic fingerprint + provenance + timing); the
+ *   modification-trigger face runs the three-way verdict against the current
+ *   snapshot from it;
+ * - Provenance labels (HR-HASH-002 VFS byte reuse): document = open buffer
+ *   bytes (already reused; the disk is not re-read), disk = a disk backfill —
+ *   reads go through readSharedFileSnapshot (buffer first); UI display and
+ *   modification triggering share the same read face, and the file is never
+ *   re-read just for display;
+ * - Three-way verdict input assembly: like-for-like last/current pairs (a
+ *   fileHash pair + a semantic-fingerprint pair) map faithfully into
+ *   compareFingerprints; the applied dimension (defs have no per-file runtime
+ *   receipt) is supplied by the caller — when not supplied, that leg is
+ *   honestly unknown with the reason named; a client-side sha256 never poses
+ *   as an engine digest;
+ * - Pure logic, zero vscode; snapshot production (read face/timing) and the
+ *   presentation face belong to the assembly (defFingerprintInspector).
  */
 
 import { DEF_FINGERPRINT_SPEC_VERSION } from './hotReloadDefStructure';
@@ -18,48 +26,50 @@ import {
   type FingerprintTriVerdict
 } from './hotReloadFingerprintCompare';
 
-/** RUST-401 持久化存底键(workspaceState Memento 命名空间) */
+/** The RUST-401 persistence ledger key (a workspaceState Memento namespace) */
 export const DEF_FINGERPRINT_LEDGER_STORAGE_KEY = 'kbengine.defFingerprintLedger';
 
 /**
- * RUST-401 持久化面:workspaceState Memento 的结构子集(get/update)。
- * update 可返回 Thenable(真 Memento 即 Thenable);调用方不阻塞等待落盘
- * (持久化是尽力而为的审计/恢复面,失败静默——不阻断指纹判定主路径)。
+ * The RUST-401 persistence face: a structural subset of workspaceState
+ * Memento (get/update). update may return a Thenable (a real Memento is one);
+ * callers never block waiting for the write (persistence is a best-effort
+ * audit/recovery face that fails silently — the fingerprint verdict main path
+ * is never blocked).
  */
 export interface DefFingerprintLedgerStorage {
   get<T>(key: string): T | undefined;
   update(key: string, value: unknown): Thenable<unknown> | unknown;
 }
 
-/** 持久化表项:file 键(绝对 fsPath,契约同台账)+ 元数据快照 */
+/** A persistence table entry: the file key (absolute fsPath, the ledger's contract) + a metadata snapshot */
 interface PersistedDefFingerprintEntry {
   readonly file: string;
   readonly snapshot: DefFingerprintSnapshot;
 }
 
-/** 持久化载荷:规范版本键 + 表项数组(不匹配即整体丢弃) */
+/** The persistence payload: the spec version key + the entry array (a mismatch discards the whole thing) */
 interface PersistedDefFingerprintLedger {
   readonly specVersion: string;
   readonly entries: PersistedDefFingerprintEntry[];
 }
 
-/** 单次快照:读面来源 + 三类值 + 计时(HR-HASH-007 Inspector 展示字段) */
+/** One snapshot: the read-face provenance + the three value classes + timing (the HR-HASH-007 Inspector display fields) */
 export interface DefFingerprintSnapshot {
-  /** hashDefContent 产物 sha256 hex(64 位小写) */
+  /** hashDefContent's sha256 hex product (64 lowercase hex chars) */
   readonly fileHash: string;
-  /** 摘要输入字节数(回显/对账,不参与判定) */
+  /** The digest input's byte count (echo/reconciliation; takes no part in the verdict) */
   readonly byteLength: number;
-  /** structuralFingerprintHash 产物;null=当前解析失败(如实 unknown) */
+  /** structuralFingerprintHash's product; null = the current parse failed (honestly unknown) */
   readonly semanticHash: string | null;
-  /** 读面来源:document=打开缓冲区字节(VFS 已有字节复用,不重读)/disk=磁盘补载 */
+  /** Read-face provenance: document = open buffer bytes (VFS byte reuse, no re-read) / disk = a disk backfill */
   readonly source: 'document' | 'disk';
-  /** 计算时点(epoch ms,装配 now 面注入) */
+  /** Computed at (epoch ms; the assembly's now face is injected) */
   readonly at: number;
-  /** 指纹计算耗时 ms(读面耗时不含) */
+  /** Fingerprint computation time in ms (read-face time excluded) */
   readonly durationMs: number;
 }
 
-/** applied 维度输入(可选;def 逐文件运行时回执缺位时调用方不传=unknown) */
+/** The applied-dimension input (optional; when defs lack a per-file runtime receipt the caller omits it = unknown) */
 export interface DefAppliedDigestInput {
   readonly localRecomputedMd5?: string;
   readonly serverAppliedDigest?: string;
@@ -67,28 +77,34 @@ export interface DefAppliedDigestInput {
 }
 
 /**
- * def 指纹台账:按文件存底上次快照(接线批装配持有,生命周期随宿主)。
+ * The def fingerprint ledger: keeps each file's last snapshot (held by the
+ * wiring batch's assembly; lifetime follows the host).
  *
- * 键形态契约(RUST-003 收口,tests/hotReloadDefFingerprintLedger.test.ts
- * 「键形态契约」块钉):键必须**根无歧义**——多 root 工作区同一相对路径
- * (rootA/scripts/x.def 与 rootB/scripts/x.def)是两个不同文件,键若用
- * 相对路径必串册。装配侧一律传绝对 fsPath(或含 root 前缀的等价键);
- * 台账是纯核不做路径解析,键区分度责任在装配(装配批接线时受此契约约束)。
- * 语义:同键重记录=时间性覆盖(上次 vs 当前判变更,不判版本身份)。
+ * Key-shape contract (RUST-003 closure, pinned by the "key shape contract"
+ * block in tests/hotReloadDefFingerprintLedger.test.ts): keys must be
+ * root-unambiguous — in a multi-root workspace the same relative path
+ * (rootA/scripts/x.def vs rootB/scripts/x.def) is two different files, and a
+ * relative-path key would cross-contaminate the register. The assembly side
+ * always passes absolute fsPaths (or an equivalent key carrying the root
+ * prefix); the ledger is a pure core doing no path resolution, so key
+ * distinctness is the assembly's responsibility (the wiring batch is bound by
+ * this contract at assembly time).
+ * Semantics: re-recording the same key is a temporal overwrite (last vs
+ * current decides change, not version identity).
  */
 export class DefFingerprintLedger {
   private readonly byFile = new Map<string, DefFingerprintSnapshot>();
 
   constructor(
-    /** RUST-401:持久化面(Memento 子集;缺省=会话内存,不落盘);写只存元数据快照 */
+    /** RUST-401: the persistence face (a Memento subset; default = session memory, nothing on disk); writes store only the metadata snapshot */
     private readonly storage?: DefFingerprintLedgerStorage,
-    /** 指纹规范版本键(破坏性变更分级):不匹配的旧存底丢弃,重算 */
+    /** The fingerprint spec version key (breaking-change grading): mismatched old ledger entries are dropped and recomputed */
     private readonly specVersion: string = DEF_FINGERPRINT_SPEC_VERSION
   ) {
     this.hydrate();
   }
 
-  /** 上次快照;首见=null(如实缺,不编基线) */
+  /** The last snapshot; first sight = null (honestly absent; a baseline is never invented) */
   last(file: string): DefFingerprintSnapshot | null {
     return this.byFile.get(file) ?? null;
   }
@@ -98,17 +114,19 @@ export class DefFingerprintLedger {
     this.persist();
   }
 
-  /** 生命周期:清空存底(宿主 dispose;重记录即重建) */
+  /** Lifecycle: clears the ledger (host dispose; re-recording rebuilds it) */
   clear(): void {
     this.byFile.clear();
     this.persist();
   }
 
   /**
-   * RUST-401:启动恢复——读持久化存底,只载入与当前指纹规范版本一致的表项;
-   * 版本不一致 = 旧指纹算法/规范已变,跨版本不可比(HR-HASH-003 口径),
-   * 丢弃让下一次记录重新计算(版本键分级只认破坏性变更)。
-   */
+ * RUST-401: startup recovery — reads the persisted ledger, loading only
+ * entries matching the current fingerprint spec version; a version mismatch
+ * = the old fingerprint algorithm/spec changed and is not comparable across
+ * versions (the HR-HASH-003 criteria); dropping them lets the next record
+ * recompute (the version key grades only breaking changes).
+ */
   private hydrate(): void {
     if (!this.storage) {
       return;
@@ -131,9 +149,9 @@ export class DefFingerprintLedger {
     }
   }
 
-  /** RUST-401:落盘——只写必要元数据(fileHash/byteLength/语义/来源/计时),
-   * 绝不缓存源码内容副本(快照本就无 content 字段,序列化天然只含元数据)。
-   * 持久化是尽力而为的审计/恢复面:同步抛错与异步拒绝都静默,不阻断判定主路径。 */
+  /** RUST-401: persistence — writes only the necessary metadata (fileHash/byteLength/semantics/provenance/timing),
+ * never a cached copy of source content (the snapshot has no content field anyway, so serialization naturally holds metadata only).
+ * Persistence is a best-effort audit/recovery face: sync throws and async rejections both fail silently, never blocking the verdict main path. */
   private persist(): void {
     if (!this.storage) {
       return;
@@ -150,17 +168,19 @@ export class DefFingerprintLedger {
       const result = this.storage.update(DEF_FINGERPRINT_LEDGER_STORAGE_KEY, payload);
       void Promise.resolve(result).catch(() => undefined);
     } catch {
-      // 同步抛错也吞:持久化失败不阻断指纹判定
+      // Sync throws are swallowed too: a persistence failure never blocks the fingerprint verdict
     }
   }
 }
 
-/** 无上次快照的三路判定原因(首见只存底不判变更,原因如实点名) */
+/** The three-way verdict reason when no last snapshot exists (first sight only records the ledger and decides no change; the reason is named as-is) */
 export const DEF_FINGERPRINT_NO_BASELINE_REASON = '无上次快照(首见只存底,不判变更)';
 
 /**
- * 三路判定输入组装:上次/当前同类对如实映射;applied 维度由调用方给
- * (def 无逐文件回执=不传 → compareFingerprints 点名 unknown 原因)。
+ * Three-way verdict input assembly: like-for-like last/current pairs map
+ * faithfully; the applied dimension comes from the caller (defs have no
+ * per-file receipt = omit it -> compareFingerprints names the unknown
+ * reason).
  */
 export function buildTriCompareInput(
   last: DefFingerprintSnapshot | null,
@@ -178,7 +198,7 @@ export function buildTriCompareInput(
   };
 }
 
-/** 三路判定(组装+判定一步;首见=null → 两路 unknown+首见原因) */
+/** The three-way verdict (assembly + verdict in one step; first sight = null -> two legs unknown + the first-sight reason) */
 export function evaluateDefFingerprint(
   last: DefFingerprintSnapshot | null,
   current: DefFingerprintSnapshot,

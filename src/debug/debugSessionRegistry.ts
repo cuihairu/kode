@@ -1,58 +1,63 @@
 /**
- * 调试会话关联到运行目标(IDE-DBG-005):launch.json 生成条目的名字本身
- * 携带目标身份(表条目=组件默认实例,`component#targetId` 条目=命名实例,
- * DBG-001)——据此把 VS Code 调试会话挂回对应 serverKey。进程状态来自
- * serverManager 在册面,合板后同一组件的默认实例与命名实例(两个
- * cellapp)的调试会话与进程状态各自可辨。事件面注入(vscode.debug 的
- * onStart/onTerminate),测试可回放。
- * R2-F15:进程模式条目(名无 debugpy 口,实际生成
- * `KBEngine: Python attach to cellapp`)也解析挂链——旧正则只认带口形态,
- * 进程模式会话 links=0;进程模式无固定口,尝试身份取用户选中的进程
- * (configuration.processId)。
+ * Associating debug sessions with run targets (IDE-DBG-005): the launch.json
+ * generated entry's name itself carries target identity (table entries =
+ * component default instances; `component#targetId` entries = named
+ * instances, DBG-001) — this maps a VS Code debug session back to its
+ * serverKey. Process state comes from the serverManager registered face;
+ * after panel merging, the default and named instances of one component (two
+ * cellapps) keep their debug sessions and process states distinguishable.
+ * The event face is injected (vscode.debug's onStart/onTerminate), so tests
+ * can replay.
+ * R2-F15: process-mode entries (names without the debugpy port, actually
+ * generating `KBEngine: Python attach to cellapp`) also resolve and link —
+ * the old regex only matched the ported shape, so process-mode sessions had
+ * links=0; process mode has no fixed port, so the attempted identity takes
+ * the user-selected process (configuration.processId).
  */
 
 import { DEFAULT_TARGET_ID } from '../serverManager';
 
-/** 会话的最小识别面(id+名字;configuration 兜底读取) */
+/** A session's minimal identity face (id + name; configuration read as fallback) */
 export interface DebugSessionLike {
   id: string;
   name: string;
   configuration?: {
     connect?: { port?: number };
-    /** 进程模式 attach 的进程选择结果(pickProcess 解析后的 PID) */
+    /** The process-mode attach's process selection result (the PID after pickProcess resolves) */
     processId?: number | string;
   };
 }
 
-/** 事件订阅面(生产传 vscode.debug 的 onDidStart/terminateDebugSession) */
+/** The event subscription face (production passes vscode.debug's onDidStart/terminateDebugSession) */
 export interface DebugSessionEvents {
   onStart(listener: (session: DebugSessionLike) => void): { dispose(): void };
   onTerminate(listener: (session: DebugSessionLike) => void): { dispose(): void };
 }
 
-/** 会话→目标的挂链 */
+/** The session->target link chain */
 export interface DebugSessionLink {
   session: DebugSessionLike;
   component: string;
   targetId: string;
-  /** connect 形态的 debugpy 口;进程模式无固定口=undefined */
+  /** The debugpy port in connect form; process mode has no fixed port = undefined */
   port?: number;
-  /** 进程模式尝试身份(用户选中进程的 PID;同名并发会话以此可辨) */
+  /** The process-mode attempted identity (the PID of the user-selected process; concurrent same-named sessions are told apart by it) */
   processId?: number;
   serverKey: string;
 }
 
 const TABLE_ENTRY_PATTERN = /^KBEngine: Python attach to (.+?) \(debugpy (\d+)\)$/;
 const INSTANCE_ENTRY_PATTERN = /^KBEngine: Python attach to (.+?)#(.+?) \(debugpy (\d+)\)$/;
-// 进程模式:名无 debugpy 口(debugConfig 表条目 `KBEngine: Python attach to
-// <component>`);`#` 可带命名实例。须在带口形态之后匹配,避免抢吃
-// `(debugpy N)` 后缀;remote 形态是 `attach `(无 to),本 pattern 不匹配。
+// Process mode: the name has no debugpy port (debugConfig table entry `KBEngine: Python attach to
+// <component>`); `#` may carry a named instance. Must match after the ported shape so it never steals
+// the `(debugpy N)` suffix; the remote form is `attach ` (no to), which this pattern does not match.
 const PROCESS_ENTRY_PATTERN = /^KBEngine: Python attach to (.+?)(?:#(.+?))?$/;
 
 /**
- * 条目名解析:带口形态=connect(表条目=默认实例,`#`=命名实例);
- * 无口形态=进程模式(同样表/`#` 实例);其余(remote/用户条目)null。
- * 进程模式无固定口,port=undefined。
+ * Entry-name resolution: the ported shape = connect (table entry = default
+ * instance, `#` = named instance); the portless shape = process mode (same
+ * table/`#` instances); everything else (remote/user entries) null.
+ * Process mode has no fixed port, port=undefined.
  */
 export function parseDebugSessionName(
   name: string
@@ -76,7 +81,7 @@ export function parseDebugSessionName(
   return null;
 }
 
-/** 进程模式尝试身份:configuration.processId 解析为数字(字符串数字也收) */
+/** Process-mode attempted identity: configuration.processId parsed as a number (numeric strings accepted too) */
 function attemptProcessId(session: DebugSessionLike): number | undefined {
   const raw = session.configuration?.processId;
   if (typeof raw === 'number') {
@@ -88,14 +93,15 @@ function attemptProcessId(session: DebugSessionLike): number | undefined {
   return undefined;
 }
 
-/** serverKey 组装(serverManager 同构:组件名[#targetId]) */
+/** serverKey assembly (isomorphic to serverManager: componentName[#targetId]) */
 function serverKeyOf(component: string, targetId: string): string {
   return targetId === DEFAULT_TARGET_ID ? component : `${component}#${targetId}`;
 }
 
 /**
- * 会话注册表:登记/摘除按 session.id;只收名字可解析的会话(我们生成的
- * attach 条目),remote 与用户自建会话不挂。
+ * The session registry: register/remove keyed by session.id; only sessions
+ * whose names resolve (our generated attach entries) are taken; remote and
+ * user-created sessions do not link.
  */
 export class DebugSessionRegistry {
   private readonly links = new Map<string, DebugSessionLink>();
@@ -120,26 +126,28 @@ export class DebugSessionRegistry {
       component: parsed.component,
       targetId: parsed.targetId,
       port: parsed.port,
-      // 进程模式(无固定口)才取 processId 当尝试身份;connect 形态身份=口
+      // Only process mode (no fixed port) takes processId as the attempted identity; in connect form the identity is the port
       processId: parsed.port === undefined ? attemptProcessId(session) : undefined,
       serverKey: serverKeyOf(parsed.component, parsed.targetId)
     });
   }
 
-  /** 某运行目标的在挂会话(同目标多会话都返回) */
+  /** The linked sessions of one run target (all sessions of the same target are returned) */
   linksFor(serverKey: string): DebugSessionLink[] {
     return [...this.links.values()].filter(link => link.serverKey === serverKey);
   }
 
-  /** 全部在挂链(面板/合板消费) */
+  /** All links (consumed by the panel/merged panel) */
   all(): DebugSessionLink[] {
     return [...this.links.values()];
   }
 
   /**
-   * 订阅「链随会话结束摘除」事件(DBG-006):只对挂过链的会话触发
-   * (无关会话终止不产生事件);先回调再删链。可释放。
-   */
+ * Subscribes to the "links removed as the session ends" event (DBG-006):
+ * fires only for sessions that had links (unrelated session terminations
+ * produce no event); the callback runs before the link is deleted.
+ * Disposable.
+ */
   onLinkTerminated(listener: (link: DebugSessionLink) => void): { dispose(): void } {
     this.linkTerminatedListeners.add(listener);
     return {
@@ -168,7 +176,7 @@ export class DebugSessionRegistry {
   }
 }
 
-/** 在册运行目标的最小面(合板只读这几个字段) */
+/** The minimal face of a registered run target (the merged panel reads only these fields) */
 export interface RunningTargetLike {
   component: string;
   targetId: string;
@@ -176,9 +184,10 @@ export interface RunningTargetLike {
 }
 
 /**
- * 会话×进程状态合板:逐运行目标一行(serverKey 唯一,两个 cellapp 各占
- * 一行),带自己的进程状态与在挂调试会话数——「区分两个 cellapp 的调试
- * 会话与进程状态」的判定面。
+ * The session x process-state merged panel: one row per run target (serverKey
+ * unique; two cellapps occupy two rows), each with its own process state and
+ * linked debug-session count — the deciding face for "telling the two
+ * cellapps' debug sessions and process states apart".
  */
 export function buildDebugTargetBoard(
   running: Map<string, RunningTargetLike>,
@@ -199,17 +208,19 @@ export function buildDebugTargetBoard(
   }));
 }
 
-/** 会话结束行为(DBG-006):detach=会话结束进程照跑;stop-process=停该目标进程 */
+/** Session-end behavior (DBG-006): detach = the process keeps running after the session ends; stop-process = stop that target's process */
 export type DebugSessionEndBehavior = 'detach' | 'stop-process';
 
-/** 默认行为:detach(会话结束进程照跑,其他实例一律不动) */
+/** Default behavior: detach (the process keeps running after the session ends; other instances are never touched) */
 export const SESSION_END_BEHAVIOR_DEFAULT: DebugSessionEndBehavior = 'detach';
 
 /**
- * 断开只影响指定目标(DBG-006):按配置决定会话结束时是否停进程。
- * detach(默认)零停止——其他实例与未关联进程一律不动;stop-process 只对
- * 该会话自己的目标发起 stopTarget(component, targetId),同一组件的
- * 其他实例不受牵连。纯函数:进程控制面由调用方注入。
+ * Disconnecting only affects the specified target (DBG-006): config decides
+ * whether the process stops when the session ends. detach (the default)
+ * stops nothing — other instances and unlinked processes are never touched;
+ * stop-process only issues stopTarget(component, targetId) for that session's
+ * own target, leaving the same component's other instances unaffected. Pure
+ * function: the process-control face is injected by the caller.
  */
 export function applySessionEndBehavior(
   behavior: DebugSessionEndBehavior,

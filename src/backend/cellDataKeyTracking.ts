@@ -1,30 +1,42 @@
 /**
- * cellData 脚本附加键跟踪(KSEM-CELL-09):把文档里每个键操作归入四类——
- * declared(def/组件槽声明字段)、builtin(引擎内建)、scriptAdded(脚本运行
- * 时显式写入的新键)、unknown(只读未写的未知键)——并给出每个操作点的三
- * 态存在性(present/absent/unknown)。CELL-10 错键提示消费:只有 unknown
- * 且封闭世界才提示缺失/拼写;scriptAdded 是合法代码,绝不误报。
+ * cellData script-added key tracking (KSEM-CELL-09): every key operation in
+ * the document is classified into four origins — declared (def/component-slot
+ * declared fields), builtin (engine built-ins), scriptAdded (new keys the
+ * script explicitly writes at runtime), unknown (read-only never-written
+ * unknown keys) — and each operation site gets a three-state existence
+ * (present/absent/unknown). The CELL-10 wrong-key hint consumes it: only an
+ * unknown key in a closed world ever gets a missing/spelling hint;
+ * scriptAdded is legitimate code and is never misreported.
  *
- * 复用 CELL-06/07 同一面:scanCellDataKeyOperations(read/write/del + 词法
- * 掩码 + 常量键 + 别名)、cellDataAliasState(有效性/逃逸)、
- * findNearestKeyMutation(作用域限最近写/删,本批导出)。删证据另含伪操作:
- * `pop('字面量')` = 该键的 del;`clear()` = 全部已知键的 del(键宇宙 + 此前
- * 引入的 scriptAdded)——记为 pseudo,与真实 del 同流走 walk。
+ * Reuses the CELL-06/07 faces: scanCellDataKeyOperations (read/write/del +
+ * lexical masking + constant keys + aliases), cellDataAliasState
+ * (validity/escape), findNearestKeyMutation (scoped to the nearest write/del;
+ * exported this batch). Delete evidence additionally carries pseudo
+ * operations: `pop('literal')` = a del of that key; `clear()` = a del of
+ * every known key (the key universe + previously introduced scriptAdded) —
+ * recorded as pseudo and walked through the same flow as real dels.
  *
- * 诚实边界(能推才显,不硬造):
- * - write 恒 present(写后必有);read/get 走 walk:最近有效写 → present,
- *   最近有效删(pseudo 含)→ absent;都无 → 初始状态;
- * - 初始:declared/builtin → present(引擎创建即有);scriptAdded → unknown
- *   (引入写点在别的作用域时调用序不可证,同域先后也保守不断——事实带
- *   introducedLine,消费面可自行细化);unknown → 世界开放则 unknown,
- *   封闭则 absent(cellData 初始恰为宇宙键,未写即无);
- * - 世界开放(存在追踪不到的增键面):动态键下标写(键非整段字符串字面量)、
- *   update(/setdefault( → unknown 键不再断 absent;
- * - 别名:无效别名(已重绑定)的操作整条剔除(操作的是别的字典,既不算
- *   证据也不引入);逃逸后存在性不再可证(read → unknown);
- * - popitem(/动态键 pop 不入证据(popitem 删哪一个不可证,动态 pop 删的
- *   是不在宇宙的键)——本批边界;`self.cellData = {...}` 整体重赋值与
- *   CELL-06 同口径不可见。
+ * Honest boundaries (infer before showing; nothing is forced):
+ * - write is always present (it exists after the write); read/get walk: the
+ *   nearest effective write -> present, the nearest effective del (pseudo
+ *   included) -> absent; neither -> the initial state;
+ * - Initially: declared/builtin -> present (the engine creates them);
+ *   scriptAdded -> unknown (when the introducing write sits in another scope
+ *   the call order is unprovable, and same-domain ordering is also left
+ *   undecided conservatively — the fact carries introducedLine and the
+ *   consumer face may refine it); unknown -> unknown in an open world,
+ *   absent in a closed one (cellData starts exactly as the universe keys;
+ *   unwritten means absent);
+ * - Open world (untrackable key-adding faces exist): dynamic-key index
+ *   writes (the key is not a whole string literal), update(/setdefault( ->
+ *   unknown keys are never declared absent;
+ * - Aliases: operations on an invalid alias (rebound) are dropped whole (they
+ *   operate on a different dict — neither evidence nor introduction); after
+ *   an escape, existence is no longer provable (read -> unknown);
+ * - popitem(/dynamic-key pop stay out of the evidence (which item popitem
+ *   deletes is unprovable; a dynamic pop deletes a key outside the universe)
+ *   — this batch's boundary; `self.cellData = {...}` whole reassignment is
+ *   invisible under the same criteria as CELL-06.
  */
 import { buildPythonCodeMask, findLineCommentIndex } from './globalDataIndexCore';
 import { decodeStringLiteral } from './cellDataKeyAccess';
@@ -37,28 +49,28 @@ import {
 } from './cellDataReadType';
 import type { CellDataKeyEntry } from './cellDataCompletion';
 
-/** 键的来源四类。 */
+/** The key's four origin classes. */
 export type CellDataKeyClass = 'declared' | 'builtin' | 'scriptAdded' | 'unknown';
 
-/** 操作点键存在性三态。 */
+/** The operation site's three key-existence states. */
 export type CellDataKeyPresence = 'present' | 'absent' | 'unknown';
 
-/** 一次键操作的跟踪事实(每条有效操作一条)。 */
+/** The tracking fact of one key operation (one per effective operation). */
 export interface CellDataKeyFact {
   op: CellDataKeyOperation;
-  /** 键来源四类(同键全部操作一致)。 */
+  /** The four key-origin classes (consistent across all operations of one key). */
   keyClass: CellDataKeyClass;
-  /** 宇宙条目(declared/builtin);scriptAdded/unknown → null。 */
+  /** The universe entry (declared/builtin); scriptAdded/unknown -> null. */
   entry: CellDataKeyEntry | null;
-  /** 操作点的存在性(write=写后恒有;read/get/del=执行前状态)。 */
+  /** Existence at the operation site (write = always present after the write; read/get/del = the state before execution). */
   presence: CellDataKeyPresence;
-  /** 首次脚本写入行(0 基);declared/builtin → null。 */
+  /** The first script-write line (zero-based); declared/builtin -> null. */
   introducedLine: number | null;
-  /** 最后一次写入之后发生过有效删(下标 del/pop('字面量')/clear)。 */
+  /** An effective del happened after the last write (index del / pop('literal') / clear). */
   removedAfterWrite: boolean;
 }
 
-/** 行数组 + 词法掩码 + 行起始偏移(开世界/伪删扫描共用)。 */
+/** Line array + lexical mask + line-start offsets (shared by the open-world/pseudo-del scans). */
 interface ScanFaces {
   lines: string[];
   mask: Uint8Array;
@@ -75,7 +87,7 @@ function scanFacesOf(text: string): ScanFaces {
   return { lines: text.split(/\r?\n/), mask: buildPythonCodeMask(text), lineStarts };
 }
 
-/** `[start,start+length)` 全段是否代码(词法掩码全 0)。 */
+/** Whether `[start,start+length)` is entirely code (the lexical mask all zero). */
 function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   for (let index = start; index < start + length; index += 1) {
     if (mask[index] !== 0) {
@@ -85,29 +97,35 @@ function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   return true;
 }
 
-/** 正则元字符转义(接收者名 `self.cellData` 含点)。 */
+/** Regex metacharacter escaping (the receiver name `self.cellData` contains a dot). */
 function escapeRegExp(name: string): string {
   return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** 剥行尾注释(引号外 `#`;无 → 原文)。 */
+/** Strips the trailing line comment (a `#` outside quotes; none -> the original text). */
 function stripLineComment(lineText: string): string {
   const at = findLineCommentIndex(lineText);
   return at === -1 ? lineText : lineText.slice(0, at);
 }
 
 /**
- * 动态增键面是否存在于文档(世界开放):接收者(self.cellData/别名)的
- * - 下标写但键表达式不是整段字符串字面量(变量/拼接/f-string/数字)——
- *   scan 解不出的写点,加的键不可追踪;
- * - `.update(` / `.setdefault(`——批量增键不可追踪。
- * 只看单行(与操作扫描同口径);匹配段须在词法代码域。别名有效性不核定
- * (保守:无效别名的动态写落在别的字典上,也算开放)。
+ * Whether the document has a dynamic key-adding face (open world): for the
+ * receiver (self.cellData/alias),
+ * - an index write whose key expression is not a whole string literal
+ *   (variable/concatenation/f-string/number) — a write site the scan cannot
+ *   resolve, so the added key is untrackable;
+ * - `.update(` / `.setdefault(` — batch key addition is untrackable.
+ * Single lines only (the same criteria as the operation scan); matched
+ * segments must sit in the lexical code domain. Alias validity is not
+ * adjudicated (conservative: a dynamic write through an invalid alias lands
+ * on a different dict, which also counts as open).
  */
 /**
- * 文档内是否存在追踪不到的增键面(CELL-10 置信度判据,与 trackCellDataKeys
- * 内部用的是同一判定,消费面不必各自重算一遍):动态键下标写 /
- * update( / setdefault()。有 → 世界开放,unknown 键不报确定性缺失。
+ * Whether the document holds an untrackable key-adding face (the CELL-10
+ * confidence criterion; the same verdict trackCellDataKeys uses internally,
+ * so consumer faces need not each recompute it): dynamic-key index writes /
+ * update( / setdefault(. Present -> open world; unknown keys never get a
+ * definite missing report.
  */
 export function cellDataKeyWorldOpen(text: string, extraReceivers?: readonly string[]): boolean {
   const receivers = extraReceivers && extraReceivers.length > 0
@@ -138,15 +156,15 @@ function hasDynamicKeyAddition(text: string, receivers: readonly string[]): bool
         regex.lastIndex = 0;
         let match = regex.exec(stripped);
         while (match) {
-          // 只核接收者头段(词头到 `[`/`.`)在代码域——匹配全段含字符串
-          // 字面量,掩码会标非代码而误剔(与 scanCellDataKeyOperations 同口径)
+          // Only the receiver head segment (word start to `[`/`.`) is checked for the code domain — the full match contains string
+          // literals, which the mask marks non-code and would wrongly drop (the same criteria as scanCellDataKeyOperations)
           if (!spanIsCode(faces.mask, lineStart + match.index, receiver.length)) {
             match = regex.exec(stripped);
             continue;
           }
           if (regex === write && isWholeStringLiteral(match[1] ?? '')) {
             match = regex.exec(stripped);
-            continue; // 整段字面量键 → scan 已追踪,不算开放面
+            continue; // A whole-literal key -> already tracked by scan; not an open face
           }
           return true;
         }
@@ -156,22 +174,24 @@ function hasDynamicKeyAddition(text: string, receivers: readonly string[]): bool
   return false;
 }
 
-/** 键表达式是否恰为一个字符串字面量(首尾同引号,中间无裸同引号)。 */
+/** Whether the key expression is exactly one string literal (same quote at both ends, no bare same quote inside). */
 function isWholeStringLiteral(expr: string): boolean {
   const trimmed = expr.trim();
   const quoted = /^(['"])(?:\\.|(?!\1)[^\\])*\1$/.exec(trimmed);
   return quoted !== null && decodeStringLiteral(trimmed) !== null;
 }
 
-/** 伪删操作(pop('字面量')/clear();与真实 del 同流走 walk)。 */
+/** A pseudo-del operation (pop('literal') / clear(); walked through the same flow as real dels). */
 interface PseudoDel extends CellDataKeyOperation {
   pseudo: true;
 }
 
 /**
- * 收集伪删证据:pop('字面量') → 该键一条 del;clear() → 键宇宙全部键 +
- * 该行前已引入的 scriptAdded 键各一条 del(popitem/动态 pop 不入,见模块
- * 头边界)。接收者记原文,walk 内按别名状态核定有效性。
+ * Collects pseudo-del evidence: pop('literal') -> one del of that key;
+ * clear() -> one del each for every key of the key universe plus the
+ * scriptAdded keys introduced before that line (popitem/dynamic pops stay
+ * out; see the module-header boundary). The receiver is recorded raw; the
+ * walk adjudicates validity by alias state.
  */
 function collectPseudoDels(
   faces: ScanFaces,
@@ -196,7 +216,7 @@ function collectPseudoDels(
       popLiteral.lastIndex = 0;
       let match = popLiteral.exec(stripped);
       while (match) {
-        // 只核接收者头段(全段含键字面量,掩码标非代码会误剔)
+        // Only the receiver head segment is checked (the full match contains the key literal, which the mask marks non-code and would wrongly drop)
         if (spanIsCode(faces.mask, lineStart + match.index, receiver.length)) {
           const literal = match[0].slice(match[0].indexOf(match[1])).trim();
           const key = decodeStringLiteral(literal);
@@ -264,9 +284,11 @@ function collectPseudoDels(
 }
 
 /**
- * 跟踪文档全部键操作(每条有效操作一条事实)。entries 为键宇宙(Rust
- * cellDataKeys RPC 同形:kind=defField/builtin/componentSlot)。无效别名
- * (已重绑定)的操作整条剔除;存在性走 CELL-06 同一 walk(伪删并入)。
+ * Tracks every key operation in the document (one fact per effective
+ * operation). entries is the key universe (the same shape as the Rust
+ * cellDataKeys RPC: kind=defField/builtin/componentSlot). Operations on an
+ * invalid alias (rebound) are dropped whole; existence walks the same CELL-06
+ * walk (pseudo-dels merged in).
  */
 export function trackCellDataKeys(
   text: string,
@@ -284,7 +306,7 @@ export function trackCellDataKeys(
     }
     const alias = cellDataAliasState(text, op.receiver, op.line);
     if (!alias.valid) {
-      continue; // 已重绑定:操作的是别的字典,整条剔除
+      continue; // Rebound: it operates on a different dict; dropped whole
     }
     escapes.set(op, alias.escaped ? { line: alias.escapedLine ?? alias.aliasLine } : null);
     validOps.push(op);
@@ -361,7 +383,7 @@ export function trackCellDataKeys(
       } else if (keyClass === 'declared' || keyClass === 'builtin') {
         presence = 'present';
       } else if (keyClass === 'scriptAdded') {
-        presence = 'unknown'; // 调用序/作用域不可证;事实带 introducedLine
+        presence = 'unknown'; // Call order/scope unprovable; the fact carries introducedLine
       } else {
         presence = worldOpen ? 'unknown' : 'absent';
       }

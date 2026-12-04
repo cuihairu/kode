@@ -1,6 +1,6 @@
 /**
- * KBEngine 监控面板 WebView
- * 可视化显示服务器性能和状态指标
+ * The KBEngine monitoring panel WebView
+ * visualizes server performance and status metrics
  */
 
 import * as vscode from 'vscode';
@@ -15,7 +15,7 @@ import { renderMonitoringWebview, escapeHtml, formatMetricCard, formatDiagnostic
 
 
 /**
- * 监控面板 WebView
+ * The monitoring panel WebView
  */
 export class MonitoringWebView {
   private panel: vscode.WebviewPanel | null = null;
@@ -26,23 +26,25 @@ export class MonitoringWebView {
   private refreshIntervalMs = 2000;
   private historyWindow = 30;
   /**
-   * KR-AUD-44 数据更新节流窗口:collector 每拍 onMetricsUpdate 都整页重建
-   * (HTML + JSON 快照 + Chart.js 重建),突发更新按尾沿合并成窗口内至多一次
-   * 渲染;过滤/刷新间隔/显隐等用户与生命周期动作仍走 updateWebView 即时渲。
-   */
+ * The KR-AUD-44 data-update throttle window: the collector's onMetricsUpdate
+ * rebuilds the whole page every beat (HTML + JSON snapshot + Chart.js
+ * rebuild), so bursts merge on the trailing edge into at most one render per
+ * window; user and lifecycle actions such as filter/refresh/visibility still
+ * render immediately through updateWebView.
+ */
   private static readonly RENDER_THROTTLE_MS = 150;
 
   constructor(
     private context: vscode.ExtensionContext,
     private collector: MonitoringCollector
   ) {
-    // 监听数据更新(updateWebView 自守卫:无面板或隐藏时零渲染)
+    // Listens for data updates (updateWebView self-guards: zero rendering with no panel or when hidden)
     collector.onMetricsUpdate(() => {
       this.scheduleUpdate();
     });
   }
 
-  /** 数据更新入口:窗口内只排一次渲染(尾沿),窗口内突发全部合并 */
+  /** The data-update entry: schedules at most one render per window (trailing edge); all in-window bursts merge */
   private scheduleUpdate(): void {
     if (this.updateTimer !== null) {
       return;
@@ -54,8 +56,8 @@ export class MonitoringWebView {
   }
 
   /**
-   * 显示监控面板
-   */
+ * Shows the monitoring panel
+ */
   show(): void {
     if (this.panel) {
       this.panel.reveal();
@@ -75,13 +77,13 @@ export class MonitoringWebView {
       }
     );
 
-    // 启动数据收集
+    // Start data collection
     this.collector.start(this.refreshIntervalMs);
 
-    // 更新 WebView
+    // Update the WebView
     this.updateWebView();
 
-    // 处理消息
+    // Handle messages
     this.panel.webview.onDidReceiveMessage(
       message => {
         this.handleMessage(message);
@@ -90,8 +92,8 @@ export class MonitoringWebView {
       this.context.subscriptions
     );
 
-    // 隐藏期间停刷(IDE-RES-007):updateWebView 对不可见面板零渲染;
-    // 恢复可见时在此立即补渲一次,显示最新状态(不等下一拍)。
+    // Refreshing stops while hidden (IDE-RES-007): updateWebView renders nothing for an invisible panel;
+    // when visibility returns, one immediate catch-up render happens here, showing the latest state (no waiting for the next beat).
     this.panel.onDidChangeViewState(
       event => {
         if (event.webviewPanel.visible) {
@@ -111,12 +113,12 @@ export class MonitoringWebView {
       }
     });
 
-    // 关闭时清理
+    // Clean up on close
     this.panel.onDidDispose(
       () => {
         this.collector.stop();
         this.panel = null;
-        // 面板销毁时在排的节流渲染一并作废(KR-AUD-44 接线后可达)
+        // Pending throttled renders are invalidated when the panel is destroyed (reachable after the KR-AUD-44 wiring)
         if (this.updateTimer) {
           clearTimeout(this.updateTimer);
           this.updateTimer = null;
@@ -128,16 +130,16 @@ export class MonitoringWebView {
   }
 
   /**
-   * 更新 WebView 内容
-   */
+ * Updates the WebView content
+ */
   private updateWebView(): void {
-    // 即时渲染顶掉在排的节流渲染(用户动作不等窗口)
+    // An immediate render preempts the pending throttled render (user actions never wait for the window)
     if (this.updateTimer !== null) {
       clearTimeout(this.updateTimer);
       this.updateTimer = null;
     }
-    // 隐藏面板不渲染(IDE-RES-007):完整图表快照(historySeries JSON+
-    // Chart.js 重建)只发给可见页面;恢复可见由 onDidChangeViewState 补渲。
+    // Hidden panels render nothing (IDE-RES-007): the full chart snapshot (historySeries JSON +
+    // Chart.js rebuild) goes only to visible pages; onDidChangeViewState catches up when visibility returns.
     if (!this.panel || !this.panel.visible) {
       return;
     }
@@ -151,8 +153,8 @@ export class MonitoringWebView {
   }
 
   /**
-   * 处理来自 WebView 的消息
-   */
+ * Handles messages from the WebView
+ */
   private handleMessage(message: any): void {
     switch (message.command) {
       case 'refresh':
@@ -198,8 +200,8 @@ export class MonitoringWebView {
   }
 
   /**
-   * 导出监控数据
-   */
+ * Exports the monitoring data
+ */
   exportMetrics(): void {
     const allMetrics = this.collector.getAllMetrics();
     const metrics = this.applyMetricFilter(allMetrics);
@@ -241,11 +243,11 @@ export class MonitoringWebView {
   }
 
   /**
-   * 生成 HTML
-   */
+ * Generates the HTML
+ */
   /**
-   * 生成 HTML
-   */
+ * Generates the HTML
+ */
   private getHtml(
     overview: SystemOverview,
     metrics: ComponentMetrics[],
@@ -389,21 +391,23 @@ export class MonitoringWebView {
   }
 
   /**
-   * 格式化指标卡片(UI-01 分类管理重设计):原 13 行平铺按真实业务域分组
-   * ——服务进程(组件类型/状态/运行时间/PID)、性能(CPU/内存/负载/消息)、
-   * 连接(连接数/监听地址)、存储(实体数/对象池),组头 <details> 可折叠
-   * 并带条目计数;文案走字符串表(zh/en)。
-   */
+ * Formats the metric cards (the UI-01 category-management redesign): the
+ * former 13 flat rows are grouped by real business domain — server processes
+ * (component type/state/uptime/PID), performance (CPU/memory/load/messages),
+ * connections (connection count/listen address), storage (entity count/object
+ * pool); the group header <details> collapses and carries an entry count; copy
+ * goes through the string table (zh/en).
+ */
 
   /**
-   * 清理资源
-   */
+ * Disposes resources
+ */
   dispose(): void {
     if (this.panel) {
       this.panel.dispose();
       this.panel = null;
     }
-    // 在排的节流渲染一并作废(KR-AUD-44 接线后可达)
+    // Pending throttled renders are invalidated too (reachable after the KR-AUD-44 wiring)
     if (this.updateTimer) {
       clearTimeout(this.updateTimer);
       this.updateTimer = null;
