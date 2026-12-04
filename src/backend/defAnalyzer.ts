@@ -16,28 +16,28 @@ import {
 import { findEntityDefsRootFromFile, parseDefFileSemantics } from './defRenamer';
 import { getKodeCoreShadowGate } from './kodeCoreShadowFaces';
 
-// .def 静态分析建议(性能分析建议,COMPLETED_FEATURES「未来增强功能」条目)。
-// 定位与语言侧实时诊断(语法检查,languageProviders)错位:本模块只产出
-// 「优化建议」——引擎注册对齐、同步开销、冗余定义三类,不做重复定义等
-// 既有实时诊断已覆盖的结构校验。检查项定案见 COMPLETED_FEATURES.md 同名
-// 条目与 README「性能分析」节。
-// 批96 引擎复核后各检查口径对齐源码:客户端可见旗标取 ENTITY_CLIENT_DATA_FLAGS
-// 真值(common.h),方法/属性同名与幻影类型按装载失败表述,Python 关键字按
-// 「引擎不失败、脚本语法不可访问」表述,重复 <Type> 按引擎首取语义表述。
+// .def static analysis suggestions (performance analysis suggestions; the COMPLETED_FEATURES "future enhancements" entry).
+// Positioning differs from language-side live diagnostics (syntax checks, languageProviders): this module only produces
+// "optimization suggestions" — three kinds: engine registration alignment, sync overhead, redundant definitions; it does not do duplicate-definition or other
+// structural checks already covered by existing live diagnostics. Check items are finalized in the same-named
+// COMPLETED_FEATURES.md entry and the README "performance analysis" section.
+// After the batch-96 engine re-review each check's semantics align with source: client-visible flags take the ENTITY_CLIENT_DATA_FLAGS
+// truth (common.h); method/property same-name and phantom types are phrased as load failures; Python keywords are
+// phrased as "engine does not fail, scripts cannot access it syntactically"; duplicate <Type> follows the engine's first-wins semantics.
 
 export interface DefAnalysisFinding {
-  /** 检查项标识(见 CHECK describable 常量与文档) */
+  /** Check item identifier (see the CHECK describable constants and docs) */
   check: DefAnalysisCheck;
   severity: DefAnalysisSeverity;
-  /** 1 基行号(报告展示用) */
+  /** 1-based line number (for report display) */
   line: number;
-  /** 0 基偏移与长度(诊断定位用) */
+  /** 0-based offset and length (for diagnostic positioning) */
   offset: number;
   length: number;
-  /** 涉及的属性/方法名(无则省略) */
+  /** Involved property/method name (omitted when absent) */
   name?: string;
   message: string;
-  /** 双向定位面(C-19 def↔Python 一致性):目标 Python 文件 + 类名。 */
+  /** Bidirectional positioning plane (C-19 def↔Python consistency): target Python file + class name. */
   related?: { file: string; className: string };
 }
 
@@ -53,8 +53,8 @@ export type DefAnalysisCheck =
   | 'method-property-collision'
   | 'engine-limited-name'
   | 'inherited-name-collision'
-  // Rust lint 注册表结构校验面(diagnostics.rs 语料子集):validateDocument
-  // 侧只消费分析建议,这些 code 由 Rust 侧产出,TS 兜底实现不产出。
+  // Rust lint registry structural-check plane (diagnostics.rs corpus subset): the validateDocument
+  // side only consumes analysis suggestions; these codes are produced by the Rust side, not by the TS fallback implementation.
   | 'unknown-type-reference'
   | 'unknown-flag-value'
   | 'unknown-detail-level'
@@ -67,27 +67,27 @@ export const DEF_ANALYSIS_SEVERITY_ORDER: Record<DefAnalysisSeverity, number> = 
   info: 2
 };
 
-/** 祖先闭包面上一个名字的声明聚合(跨祖先并集,批116 继承链同名检查)。 */
+/** Declaration aggregate for one name over the ancestor closure (union across ancestors; batch-116 inherited-chain same-name check). */
 export interface InheritedNameInfo {
-  /** 祖先属性命中的域位并集(base/cell/client) */
+  /** Union of domain bits hit by ancestor properties (base/cell/client) */
   propertyDomains: Set<string>;
-  /** 祖先组件槽命中的域位并集(组件槽经 addComponentProperty 走同一属性注册面) */
+  /** Union of domain bits hit by ancestor component slots (component slots go through addComponentProperty, the same property registration plane) */
   componentDomains: Set<string>;
-  /** 祖先方法所在段(base/cell/client) */
+  /** Sections holding ancestor methods (base/cell/client) */
   methodSections: Set<string>;
-  /** 各类声明的来源 def(相对定义根路径,去重,至多 3 个,提示文案用) */
+  /** Source defs of each kind of declaration (paths relative to the definition root, deduped, at most 3, for hint text) */
   propertySources: string[];
   componentSources: string[];
   methodSources: string[];
 }
 
-/** 祖先闭包面:名字 → 声明聚合,analyzeDefDocument 的可选入参。 */
+/** Ancestor closure plane: name -> declaration aggregate; optional input of analyzeDefDocument. */
 export type InheritedNames = Map<string, InheritedNameInfo>;
 
-// 旗标 → 三域位映射单一来源 = Rust(生成镜像 src/generated/flagDomains.ts,
-// 源 crates/kode-parser/src/model.rs flag_domains;common.h L19-45 真值)。
-// 同名属性判重按域位相交——不同域位同名引擎允许共存(addPropertyDescription
-// 的 findXxxPropertyDescription 按域查找)。CELL 别名归一见生成镜像。
+// Single source for the flag -> three-domain-bit mapping = Rust (generated mirror src/generated/flagDomains.ts,
+// source crates/kode-parser/src/model.rs flag_domains; common.h L19-45 truth).
+// Same-name property dedup is by domain-bit intersection — the engine allows same names on different domain bits to coexist (addPropertyDescription
+// looks up findXxxPropertyDescription per domain). CELL alias merging: see the generated mirror.
 import { FLAG_TOKEN_DOMAINS, normalizeFlagTokens, type FlagDomain } from '../generated/flagDomains';
 import { FIXED_DICT_TYPE_NAME } from './kbengineMetadata';
 
@@ -105,8 +105,8 @@ const flagDomainsOfTokens = (tokens: string[]): Set<string> => {
   return domains;
 };
 
-// Flags 文本 → 三域位定序列表(批135 属性访问 CodeLens 展示面用)。与判重用
-// 的集合同源同表,仅把不定序集合收束成引擎域位顺序,展示不依赖 Set 迭代序。
+// Flags text -> ordered three-domain-bit list (used by the batch-135 property-access CodeLens display plane). Shares the same table as the dedup
+// set; it only narrows the unordered set into the engine domain-bit order so display does not depend on Set iteration order.
 export const propertyFlagDomainList = (flags: string | undefined): PropertyFlagDomain[] => {
   const domains = flagDomainsOfTokens(
     (flags ?? '').split('|').map(token => token.trim()).filter(Boolean)
@@ -114,20 +114,20 @@ export const propertyFlagDomainList = (flags: string | undefined): PropertyFlagD
   return PROPERTY_FLAG_DOMAIN_ORDER.filter(domain => domains.has(domain));
 };
 
-// Flags 取值与 analyzePropertyNode 同口径按 '|' 容错拆分(引擎整串比对会拒绝
-// 组合旗标,该情形由语言侧实时诊断拦,分析侧容错只影响建议面)
+// Flags values are split tolerantly on '|' with the same semantics as analyzePropertyNode (the engine compares the whole string and rejects
+// combined flags; language-side live diagnostics intercept that case, and analyzer-side tolerance only affects the suggestion plane)
 const propertyFlagDomains = (node: DefElementNode): Set<string> => {
   const flagsNode = getDirectChildElement(node, 'Flags');
   const flagsText = flagsNode?.children.find((child): child is DefTextNode => child.kind === 'text');
   return flagDomainsOfTokens((flagsText?.text ?? '').split('|').map(flag => flag.trim()).filter(Boolean));
 };
 
-// 引擎从未注册、写了必加载失败的类型名(datatypes.cpp addDataType 真值的
-// 补集高频误写;kbengineMetadata.test.ts 对引擎源码锁定注册表)。
+// Type names the engine never registers; writing one always fails to load (the complement of the datatypes.cpp addDataType truth,
+// commonly miswritten; kbengineMetadata.test.ts locks the registry against engine source).
 const PHANTOM_TYPE_NAMES = new Set(['BOOL', 'BOOLEAN', 'TUPLE', 'MAP', 'FIXED_ARRAY']);
 
-// 大负载类型:对全体客户端广播时同步开销显著(字符串按长度、容器按元素数
-// 逐变更同步)。
+// Heavy-payload types: sync overhead is significant when broadcasting to all clients (strings by length, containers per element,
+// synced on every change).
 const HEAVY_SYNC_TYPE_NAMES = new Set([
   'STRING',
   'UNICODE',
@@ -142,11 +142,11 @@ const HEAVY_SYNC_TYPE_NAMES = new Set([
   'VECTOR4'
 ]);
 
-// 客户端可见旗标:引擎真值为 ENTITY_CLIENT_DATA_FLAGS 位集(kbengine
+// Client-visible flags: engine truth is the ENTITY_CLIENT_DATA_FLAGS bit set (kbengine
 // common.h L45 = ED_FLAG_BASE_AND_CLIENT | ALL_CLIENTS | CELL_PUBLIC_AND_OWN
-// | OTHER_CLIENTS | OWN_CLIENT;旗标名单见 common.cpp stringToEntityDataFlags,
-// 共 8 个、无 ANY_CLIENT)。DetailLevel 只影响这些旗标下的 AOI 细节同步;
-// 纯服务端旗标(CELL_PUBLIC/CELL_PRIVATE/BASE)配 DetailLevel 属冗余字段。
+// | OTHER_CLIENTS | OWN_CLIENT; the flag list is in common.cpp stringToEntityDataFlags,
+// 8 total, no ANY_CLIENT). DetailLevel only affects AOI detail sync under these flags;
+// pairing a server-only flag (CELL_PUBLIC/CELL_PRIVATE/BASE) with DetailLevel is a redundant field.
 const CLIENT_SYNC_FLAGS = new Set([
   'ALL_CLIENTS',
   'CELL_PUBLIC_AND_OWN',
@@ -155,10 +155,10 @@ const CLIENT_SYNC_FLAGS = new Set([
   'OTHER_CLIENTS'
 ]);
 
-// 属性/方法名会落地为 Python 实体类的成员名:defParser 标签字符集
-// ([A-Za-z_][A-Za-z0-9_]*)已保证标识符形态,此处只需拦 Python 关键字——
-// 引擎 C 层 setattr 挂关键字名不报错(装载不失败),但 Python 脚本语法上
-// 无法写 self.class 这类访问,成员事实上不可用。
+// Property/method names become member names of Python entity classes: the defParser tag charset
+// ([A-Za-z_][A-Za-z0-9_]*) already guarantees identifier shape, so this only needs to block Python keywords —
+// the engine's C-level setattr with a keyword name does not error (loading does not fail), but Python script syntax
+// cannot write accesses like self.class, so the member is effectively unusable.
 const PYTHON_KEYWORDS = new Set([
   'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break',
   'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally',
@@ -168,19 +168,19 @@ const PYTHON_KEYWORDS = new Set([
 
 const isPythonKeyword = (name: string): boolean => PYTHON_KEYWORDS.has(name);
 
-// 引擎受限属性名:validDefPropertyName(entitydef.cpp L967)按
-// ENTITY_LIMITED_PROPERTYS 逐名拒绝(entitydef/common.h L125-158)。同一
-// 名单约束三处:def 属性注册(PyEntityDef::registerDefPropertys)、脚本
-// 实体类构造的属性/方法/客户端方法 DefContext(registerDefContext,抛
-// AssertionError)与 Components 槽名(loadComponents)——拒绝即模块装载
-// 失败,实体加载会失败。FIXED_DICT 键不受此限(引擎 DC_TYPE_FIXED_ITEM
-// 分支注释明写放开该限制)。引擎还会拒绝 KBEngine.Entity 既有属性名
-// (运行时 PyObject_GetAttrString 查询),该属性面不在引擎仓静态可推导,
-// 本检查只收受限名单臂。
-// 引擎源清单 "component" 行尾缺逗号、与下一行 "databaseID" 拼成单个条目
-// "componentdatabaseID"(C 字符串字面拼接语义)——两个名字单独并不被拒;
-// "interface" 与终止哨兵 "" 拼接后仍为 "interface",在名单内。此处按
-// 编译后真值收录。
+// Engine-restricted property names: validDefPropertyName (entitydef.cpp L967) rejects
+// name by name against ENTITY_LIMITED_PROPERTYS (entitydef/common.h L125-158). The same
+// list constrains three places: def property registration (PyEntityDef::registerDefPropertys), the DefContext of
+// property/method/client-method construction for script entity classes (registerDefContext, which throws
+// AssertionError), and Components slot names (loadComponents) — a rejection means module load
+// failure and entity loading fails. FIXED_DICT keys are exempt (the engine DC_TYPE_FIXED_ITEM
+// branch comment states this restriction is lifted). The engine also rejects existing property names of KBEngine.Entity
+// (queried at runtime via PyObject_GetAttrString); that property surface is not statically derivable from the engine repo,
+// so this check only covers the restricted-list arm.
+// In the engine source list, "component" lacks a trailing comma and concatenates with the next line "databaseID" into one entry,
+// "componentdatabaseID" (C string-literal concatenation semantics) — the two names alone are not rejected;
+// "interface" concatenated with the terminating sentinel "" stays "interface", so it is on the list. This check records the
+// post-compilation truth.
 const ENTITY_LIMITED_PROPERTYS = new Set([
   'id',
   'position',
@@ -259,7 +259,7 @@ const analyzePropertyNode = (
   const lineAtNode = (node: DefElementNode): number =>
     getLineNumberAt(document, node.tagStart);
 
-  // 命名合法性(Python 成员名不得为关键字)
+  // Naming legality (Python member names must not be keywords)
   if (isPythonKeyword(propertyNode.name)) {
     findings.push(
       finding(
@@ -273,7 +273,7 @@ const analyzePropertyNode = (
     );
   }
 
-  // 引擎受限名:validDefPropertyName 名单臂,def 属性注册即拒绝
+  // Engine-restricted names: the validDefPropertyName list arm; rejected at def property registration
   if (ENTITY_LIMITED_PROPERTYS.has(propertyNode.name)) {
     findings.push(
       finding(
@@ -292,7 +292,7 @@ const analyzePropertyNode = (
   const typeText = typeNode?.children.find((child): child is DefTextNode => child.kind === 'text');
   const typeValue = typeText ? typeText.text.trim() : '';
 
-  // 类型缺失或为空:引擎装载直接失败(loadDefPropertys 找不到 Type 报错返回)
+  // Type missing or empty: engine load fails outright (loadDefPropertys errors out and returns when Type is absent)
   if (!typeNode || !typeValue) {
     findings.push(
       finding(
@@ -309,7 +309,7 @@ const analyzePropertyNode = (
     );
   }
 
-  // 引擎未注册的幻影类型:加载必失败
+  // Phantom type the engine never registered: loading always fails
   if (typeText && PHANTOM_TYPE_NAMES.has(typeValue)) {
     findings.push(
       finding(
@@ -326,7 +326,7 @@ const analyzePropertyNode = (
     );
   }
 
-  // 重复 <Type>:引擎 enterNode 只取首个,其余被静默忽略(读者视角的歧义)
+  // Duplicate <Type>: the engine enterNode takes only the first; the rest are silently ignored (ambiguous from the reader's view)
   if (typeNodes.length > 1) {
     findings.push(
       finding(
@@ -350,7 +350,7 @@ const analyzePropertyNode = (
     .map(flag => flag.trim())
     .filter(Boolean);
 
-  // 大字段对全体客户端广播:同步开销随变更频率线性放大
+  // Large field broadcast to all clients: sync overhead scales linearly with change frequency
   if (
     flagsText &&
     typeValue &&
@@ -372,7 +372,7 @@ const analyzePropertyNode = (
     );
   }
 
-  // DetailLevel 只作用于客户端可见属性的 AOI 细节;纯服务端属性配了也无效
+  // DetailLevel only applies to AOI detail of client-visible properties; on server-only properties it has no effect
   const detailNode = getDirectChildElement(propertyNode, 'DetailLevel');
   if (detailNode && !flags.some(flag => CLIENT_SYNC_FLAGS.has(flag))) {
     findings.push(
@@ -395,7 +395,7 @@ const MAX_LISTED_SOURCES = 3;
 
 const readFileOrNull = (filePath: string): string | null => {
   try {
-    // 共享原文缓存记账入口(2026-11-24 缓存收口批):定义分析与定义/引用链共享缓存原文
+    // Shared source-text cache bookkeeping entry (2026-11-24 cache closure batch): definition analysis shares cached source text with the def/reference chains
     return readFileSyncUtf8Recorded(filePath);
   } catch {
     return null;
@@ -447,14 +447,14 @@ const mergeInheritedName = (
 };
 
 /**
- * 收集被分析 def 的祖先闭包声明面(Parent 链 + Interfaces 混入,传递)。
- * 引擎把父类/接口的描述装进同一 ScriptDefModule(entitydef.cpp loadDefInfo:
- * 自身描述 → loadInterfaces → loadComponents → loadParentClass 递归),同名
- * 冲突在装载时按模块全局拒绝——本面即该判重的输入。定义根定位不到(无
- * entities.xml)或闭包不可读时返回空面(退化为仅单文件检查,不虚构祖先)。
- * 环见 seen 即止;接口文件不跟随 Parent(loadInterfaces 不走 loadParentClass),
- * 组件 def 的 Parent 在 components/ 内解析(与 defRenamer.resolveLinkPaths
- * 同口径)。
+ * Collect the ancestor-closure declaration plane of the analyzed def (Parent chain + Interfaces mixins, transitive).
+ * The engine loads parent/interface descriptions into the same ScriptDefModule (entitydef.cpp loadDefInfo:
+ * own description -> loadInterfaces -> loadComponents -> loadParentClass recursion); same-name
+ * conflicts are rejected module-globally at load time — this plane is the input to that dedup. When the definition root cannot be located (no
+ * entities.xml) or the closure is unreadable, return an empty plane (degrade to single-file checks only; no ancestors invented).
+ * Cycles stop at seen; interface files do not follow Parent (loadInterfaces does not go through loadParentClass),
+ * and a component def's Parent resolves inside components/ (same semantics as defRenamer.resolveLinkPaths,
+ * per its convention).
  */
 export function collectInheritedNames(
   entryPath: string,
@@ -486,8 +486,8 @@ export function collectInheritedNames(
     if (content === null) {
       continue;
     }
-    // 祖先文件不可解析(畸形 XML 抛错/空文档无根)即跳过:闭包面缺失不影响
-    // 其余祖先,与 defRenamer.parseDefText 的容错口径一致
+    // Ancestor files that cannot be parsed (malformed XML throws/empty document has no root) are skipped: a missing closure plane does not affect
+    // the other ancestors, matching the tolerance semantics of defRenamer.parseDefText
     let document: DefDocument;
     try {
       document = parseDefDocument(content);
@@ -499,7 +499,7 @@ export function collectInheritedNames(
       continue;
     }
 
-    // 入口自身只走出边,其声明不进祖先面(同文件判重由既有检查项覆盖)
+    // The entry itself only walks outgoing edges; its own declarations do not enter the ancestor plane (same-file dedup is covered by existing check items)
     if (filePath !== entryResolved) {
       const propertiesSection = getDirectChildElement(root, 'Properties');
       if (propertiesSection) {
@@ -526,9 +526,9 @@ export function collectInheritedNames(
     }
 
     const semantics = parseDefFileSemantics(content);
-    /* istanbul ignore start: parseDefFileSemantics 内部对同一文本跑同一解析器
-       (parseDefText = try/catch 包裹 parseDefDocument),root 非空时必非空,
-       该臂仅防御性保留(v8 覆盖率口径下 start/stop 才生效) */
+    /* istanbul ignore start: parseDefFileSemantics runs the same parser on the same text internally
+       (parseDefText = parseDefDocument wrapped in try/catch); when root is non-empty it must be non-empty,
+       this arm is kept defensively only (start/stop take effect under the v8 coverage semantics) */
     if (!semantics) {
       continue;
     }
@@ -554,20 +554,20 @@ export function collectInheritedNames(
 }
 
 /**
- * 继承链同名判重(批116,引擎判重语义见 scriptdef_module.cpp):
- * - 自身属性 vs 祖先方法:hasMethodName 全局拒绝,无条件失败;
- * - 自身属性 vs 祖先属性/组件槽:findXxxPropertyDescription 按域查找,域位
- *   相交才拒绝(不同域位同名可共存,不报);
- * - 自身方法 vs 祖先属性/组件:hasPropertyName/hasComponentName 全局拒绝,
- *   无条件失败;
- * - 自身方法 vs 祖先方法:仅同段拒绝(段即命名空间,异段同名可共存);
- * - 自身组件槽 vs 祖先任何同名声明:组件槽经 addComponentProperty 走
- *   addPropertyDescription,hasComponentName 查 componentDescr_ 全局,
- *   无条件失败。
- * 无冲突返回 null(不同域位/异段共存是引擎合法形态)。
+ * Inherited-chain same-name dedup (batch 116; engine dedup semantics in scriptdef_module.cpp):
+ * - own property vs ancestor method: hasMethodName rejects globally, unconditional failure;
+ * - own property vs ancestor property/component slot: findXxxPropertyDescription looks up per domain and rejects only on
+ *   domain-bit intersection (same names on different domain bits may coexist; not reported);
+ * - own method vs ancestor property/component: hasPropertyName/hasComponentName reject globally,
+ *   unconditional failure;
+ * - own method vs ancestor method: rejected only within the same section (the section is the namespace; same names across sections may coexist);
+ * - own component slot vs any same-named ancestor declaration: component slots go through addComponentProperty into
+ *   addPropertyDescription; hasComponentName checks componentDescr_ globally,
+ *   unconditional failure.
+ * Returns null when there is no conflict (different domain bits / different sections coexisting is a legal engine shape).
  */
-// 提示文案的来源注记:命中面由 mergeInheritedName 构造,任一列表非空才进
-// 对应分支,来源恒有至少一个 def,无需判空臂
+// Source annotation for hint text: the hit plane is built by mergeInheritedName; a branch is entered only when some list is non-empty,
+// and sources always have at least one def, so no empty-check arm is needed
 const cite = (sources: string[]): string => l10nText('(inherited from {sources})', { sources: sources.join(', ') });
 
 const describePropertyCollision = (
@@ -641,7 +641,7 @@ const describeMethodCollision = (
   return null;
 };
 
-// 组件槽判重无条件(见上方规则),恒产出 finding,无 null 臂
+// Component-slot dedup is unconditional (rules above); it always produces a finding, no null arm
 const describeComponentCollision = (
   document: DefDocument,
   node: DefElementNode,
@@ -662,9 +662,9 @@ const describeComponentCollision = (
 };
 
 /**
- * 对一份 .def 文本做静态分析,返回优化建议列表(按文档顺序)。
- * inheritedNames 为祖先闭包声明面(collectInheritedNames 产出);缺省时退化为
- * 仅单文件检查(既有行为不变)。
+ * Statically analyze a .def text and return the optimization suggestion list (in document order).
+ * inheritedNames is the ancestor-closure declaration plane (produced by collectInheritedNames); when absent this degrades to
+ * single-file checks only (existing behavior unchanged).
  */
 export function analyzeDefDocument(
   text: string,
@@ -684,9 +684,9 @@ export function analyzeDefDocument(
       analyzePropertyNode(document, propertyNode, findings);
       propertyNames.add(propertyNode.name);
 
-      // 继承链同名(批116):祖先闭包面非空且该名字被祖先声明时按引擎判重
-      // 规则报——方法同名全局拒绝;属性/组件槽同名按域位相交(不同域位同名
-      // 引擎允许共存,不报)
+      // Inherited-chain same names (batch 116): when the ancestor closure plane is non-empty and the name is declared by an ancestor, report per the engine dedup
+      // rules — method same-name rejects globally; property/component-slot same-name by domain-bit intersection (same names on different
+      // domain bits may coexist in the engine; not reported)
       const info = inheritedNames.get(propertyNode.name);
       if (info) {
         const inheritedFinding = describePropertyCollision(
@@ -720,8 +720,8 @@ export function analyzeDefDocument(
           )
         );
       }
-      // 方法名走同一受限名单(DC_TYPE_METHOD/DC_TYPE_CLIENT_METHOD 的
-      // DefContext 构造都过 validDefPropertyName,拒绝抛 AssertionError)
+      // Method names go through the same restricted list (the DefContext construction of
+      // DC_TYPE_METHOD/DC_TYPE_CLIENT_METHOD both pass validDefPropertyName; rejection throws AssertionError)
       if (ENTITY_LIMITED_PROPERTYS.has(methodNode.name)) {
         findings.push(
           finding(
@@ -749,8 +749,8 @@ export function analyzeDefDocument(
           )
         );
       }
-      // 继承链同名(批116):方法与祖先属性/组件同名全局拒绝;与祖先方法同名
-      // 仅同段拒绝(段即命名空间,异段同名引擎允许共存)
+      // Inherited-chain same names (batch 116): a method clashing with an ancestor property/component rejects globally; a clash with an ancestor method
+      // rejects only within the same section (the section is the namespace; the engine allows same names across sections)
       const inheritedInfo = inheritedNames.get(methodNode.name);
       if (inheritedInfo) {
         const section = sectionName === 'BaseMethods' ? 'base' : sectionName === 'CellMethods' ? 'cell' : 'client';
@@ -762,8 +762,8 @@ export function analyzeDefDocument(
     }
   }
 
-  // Components 槽名同受受限名约束(loadComponents 对槽名逐个
-  // validDefPropertyName,拒绝则整个模块装载失败)
+  // Components slot names are bound by the same restricted-name rule (loadComponents runs
+  // validDefPropertyName on each slot name; a rejection fails the whole module load)
   const componentsSection = getDirectChildElement(root, 'Components');
   if (componentsSection) {
     for (const componentNode of getDirectChildElements(componentsSection)) {
@@ -779,9 +779,9 @@ export function analyzeDefDocument(
           )
         );
       }
-      // 继承链同名(批116):组件槽经 addComponentProperty 走
-      // addPropertyDescription,与继承链上任何同名声明都判重(hasComponentName
-      // 查 componentDescr_ 全局,无域位豁免),无条件报
+      // Inherited-chain same names (batch 116): component slots go through addComponentProperty into
+      // addPropertyDescription and clash with any same-named declaration on the chain (hasComponentName
+      // checks componentDescr_ globally, no domain-bit exemption), reported unconditionally
       const inheritedInfo = inheritedNames.get(componentNode.name);
       if (inheritedInfo) {
         findings.push(describeComponentCollision(document, componentNode, inheritedInfo));
@@ -792,13 +792,13 @@ export function analyzeDefDocument(
   return findings;
 }
 
-// ---- Rust lint 注册表命令面(uv/ruff 口径收口) -----------------------------
-// `$/kode/lint/analyzeDef` 经 `$/kode/rpc` 单臂派发(命令面 runInRust):
-// 入参 `{text, inheritedNames?, knownTypes?}`,出 `{findings:[...]}`。每条
-// finding 与 TS 面同形(另有 `code`/`range` 冗余面)。TS 兜底(ok:false /
-// 无门 / 未配 serverPath)回退同步 analyzeDefDocument —— 既有行为不变。
+// ---- Rust lint registry command plane (uv/ruff-style closure) -----------------------------
+// `$/kode/lint/analyzeDef` dispatches via a single `$/kode/rpc` arm (command-plane runInRust):
+// input `{text, inheritedNames?, knownTypes?}`, output `{findings:[...]}`. Each
+// finding shares the TS-plane shape (plus a `code`/`range` redundant plane). The TS fallback (ok:false /
+// no gate / serverPath unset) falls back to synchronous analyzeDefDocument — existing behavior unchanged.
 
-/** Rust analyzeDef 响应的一条 finding(与 TS 面同形;code/range 为冗余面)。 */
+/** One finding of the Rust analyzeDef response (same shape as the TS plane; code/range are a redundant plane). */
 interface RustAnalyzeDefFinding {
   check: DefAnalysisCheck;
   severity: DefAnalysisSeverity;
@@ -821,7 +821,7 @@ const toDefAnalysisFinding = (item: RustAnalyzeDefFinding): DefAnalysisFinding =
   ...(item.related !== undefined ? { related: item.related } : {})
 });
 
-/** InheritedNames(Map+Set)→ JSON 形(Set 收束为数组;Rust camelCase 反序列化)。 */
+/** InheritedNames (Map+Set) -> JSON shape (Set narrowed to an array; Rust deserializes camelCase). */
 const serializeInheritedNames = (inherited: InheritedNames): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
   for (const [name, info] of inherited) {
@@ -856,10 +856,10 @@ const buildAnalyzeDefParams = (
 };
 
 /**
- * Rust-only 面:经 gate.runInRust 跑 `$/kode/lint/analyzeDef`。Rust 不可用
- * (无门 / 未配 serverPath / 调用失败)返回 null,由调用方自行回退 —— 与
- * shadowObserveDefDocument 的「Rust 失败不上浮」同口径。knownTypes 为可选
- * 类型语料(unknown-type-reference 规则用);缺省退化为仅内建类型。
+ * Rust-only plane: run `$/kode/lint/analyzeDef` via gate.runInRust. When Rust is unavailable
+ * (no gate / serverPath unset / call failure) return null and let the caller fall back itself — same as
+ * shadowObserveDefDocument's "Rust failure never surfaces" convention. knownTypes is an optional
+ * type corpus (used by the unknown-type-reference rule); when absent it degrades to built-in types only.
  */
 export async function analyzeDefDocumentInRust(
   text: string,
@@ -881,9 +881,9 @@ export async function analyzeDefDocumentInRust(
 }
 
 /**
- * 分析建议面 Rust-first:经 `$/kode/lint/analyzeDef` 跑全量 lint 注册表;
- * Rust 不可用(ok:false)回退同步 analyzeDefDocument(TS 兜底)。
- * knownTypes 为可选类型语料(unknown-type-reference 规则用)。
+ * Analysis-suggestion plane is Rust-first: run the full lint registry via `$/kode/lint/analyzeDef`;
+ * when Rust is unavailable (ok:false) fall back to synchronous analyzeDefDocument (TS fallback).
+ * knownTypes is an optional type corpus (used by the unknown-type-reference rule).
  */
 export async function analyzeDefDocumentWithRust(
   text: string,
@@ -901,7 +901,7 @@ const SEVERITY_LABELS: Record<DefAnalysisSeverity, string> = {
 };
 
 /**
- * 把单文件分析结果格式化为输出面板报告(含逐条建议与汇总行)。
+ * Format single-file analysis results into an output-panel report (per-suggestion lines plus a summary line).
  */
 export function formatDefAnalysisReport(label: string, findings: DefAnalysisFinding[]): string {
   if (findings.length === 0) {

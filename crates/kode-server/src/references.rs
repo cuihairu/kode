@@ -1,52 +1,52 @@
-//! references 响应链(RUST-138 批 1 语料面 + 批 2 语义分类面,
-//! IDE-NAV-017/018 下沉)。
+//! references response chain (RUST-138 batch 1 corpus face + batch 2 semantic-classification face,
+//! IDE-NAV-017/018 sunk down).
 //!
-//! 面 = **语料引用位**:UTF-16 position → 符号目标(kind+名)→ LSP Location
-//! 列表。与 definition.rs 同饮 HoverEngine 语料视图;TS 生产面
-//! (src/defSymbolReferences.ts + src/typesXmlReferences.ts)分两类:
-//! - **纯语料半边**(批 1):def 内类型名(`<Type>/<Arg>/<of>` 值)、实体名
-//!   (`<Parent>` 值)、接口名(`<Interfaces>` 直挂 wrapper 值)与 types.xml
-//!   符号(顶层声明名/值引用)的引用位扫描 + 语料声明落点;
-//! - **语义分类半边**(批 2):跨 root/跨 tree 同名站点的三分类
-//!   (Semantic=站点域声明==查询声明 / Shadow=同名异声明 / Dangling=
-//!   站点域不可解析)——「真实引用=类型 IR 可证」;位置面与分类面同饮
-//!   def_reference_query/types_reference_query 查询核;
-//! - **entityMapping 运行时半边**(批 3+,不在本批):Properties 属性
-//!   self 访问、三方法段实现/receiver 调用、python 数据字典/cellData 键族
-//!   ——TS 经 EntityMappingManager 查 py 实现,Rust 无此能力,保持 null。
+//! Face = **corpus reference sites**: UTF-16 position -> symbol target (kind+name) -> LSP Location
+//! list. Shares the HoverEngine corpus view with definition.rs; the TS production face
+//! (src/defSymbolReferences.ts + src/typesXmlReferences.ts) splits into two halves:
+//! - **pure corpus half** (batch 1): reference-site scans + corpus declaration drop points for def type
+//!   names (`<Type>/<Arg>/<of>` values), entity names (`<Parent>` values), interface names (`<Interfaces>` wrapper
+//!   values) and top-level symbols (declared names / value references);
+//! - **semantic-classification half** (batch 2): three-way classification of same-name sites across
+//!   roots/trees (Semantic = the site domain's declaration resolves to the query declaration /
+//!   Shadow = a different declaration / Dangling = unresolvable in the site domain) -- "a real reference
+//!   is provable via the type IR"; both faces share the def_reference_query/types_reference_query query core;
+//! - **entityMapping runtime half** (batch 3+, not in this batch): Properties attribute access, three-method
+//!   section implementations / receiver calls, python data dicts / cellData key families — TS goes through
+//!   EntityMappingManager to look up the py implementation; Rust has no such capability, stays null.
 //!
-//! 逐点同构(TS → Rust):
-//! - `wordAt(offset)` ASCII `\w` 扩词(JS `/\w/` 严格 ASCII,非 hover 的
-//!   Unicode is_alphanumeric);位置单参入口,词在解析器内部自算;
-//! - `resolveDefSymbolReferenceTarget`:链 walk 四臂(KR-AUD-77:直挂
-//!   `<Interfaces>` 的四种 wrapper 拼写 interface/Interface/type/Type 优先
-//!   判接口;`Type/Arg/of` 值 → type;`Parent` 值 → parent;`Interfaces`
-//!   跨度 → interface),容器字面 ARRAY/FIXED_DICT 与空词拒;
-//! - `resolveTypesXmlSymbolName`:顶层声明名(父为 `<root>` 字面 && 词 ==
-//!   元素名 && offset 在开标签段)+ `Type/Arg/of` 值内引用;
-//! - `scanTypeReferencesInXml`:`<Type>` 直挂文本(剔容器字面)+ Type 直挂
-//!   `<of>` 子元素值 + `<Arg>` 直挂文本 + 游离 `<of>`(父非 Type)值;
-//! - `collectTokenSites`:值区间按空白切 token,`indexOf` 前进逐个定位
-//!   (重复 token 各记一位);
-//! - 内建类型(KBENGINE_TYPES 同表)无引用面 → None;
-//! - 声明落点语料化:custom type = 同根 types_files 声明行(TS
-//!   findCustomTypeInfo/findCustomTypeDeclarationInfo 的 workspaceRoot 定域);
-//!   entity = `{entity_defs_root}/{name}.def` 首行(findEntityDefinitionFile
-//!   单规则);interface = `{entity_defs_root}/interfaces/{name}.def` 首行
-//!   (findDefinitionFileByCategory('interface'));types.xml 臂无声明位
-//!   (TS provideTypesXmlReferences 忽略 includeDeclaration 且不产声明);
-//! - dedup 键:decl = `file:line`(无列,TS 同)、site = `file:line:start`;
-//!   includeDeclaration=true 时声明先行。
+//! Point-by-point isomorphism (TS -> Rust):
+//! - `wordAt(offset)` ASCII `\w` word expansion (JS `/\w/` strictly ASCII, unlike hover's
+//!   Unicode is_alphanumeric); single position parameter at the entry, the word computed inside the resolver;
+//! - `resolveDefSymbolReferenceTarget`: chain walk four arms (KR-AUD-77: the wrappers directly
+//!   under `<Interfaces>` spelled interface/Interface/type/Type, priority to judge interface;
+//!   `Type/Arg/of` values -> type; `Parent` value -> parent; `Interfaces`
+//!   span -> interface); container literals ARRAY/FIXED_DICT and empty words rejected;
+//! - `resolveTypesXmlSymbolName`: top-level declaration name (parent is the `<root>` literal && word ==
+//!   element name && offset inside the opening-tag span) + references within `Type/Arg/of` values;
+//! - `scanTypeReferencesInXml`: `<Type>` direct text (container literals excluded) + Type direct
+//!   `<of>` child element values + `<Arg>` direct text + free `<of>` (parent not Type) values;
+//! - `collectTokenSites`: value span split into tokens on whitespace; `indexOf` advances to locate each
+//!   (repeated tokens each get a site);
+//! - built-in types (same table as KBENGINE_TYPES) have no reference face -> None;
+//! - declaration drop points corpus-ified: a custom type = the declaration line in the same root's types_files (TS
+//!   findCustomTypeInfo/findCustomTypeDeclarationInfo's workspaceRoot scoping);
+//!   entity = first line of `{entity_defs_root}/{name}.def` (the findEntityDefinitionFile
+//!   single rule); interface = first line of `{entity_defs_root}/interfaces/{name}.def`
+//!   (findDefinitionFileByCategory('interface')); the types.xml arm has no declaration site
+//!   (TS provideTypesXmlReferences ignores includeDeclaration and emits no declaration);
+//! - dedup keys: decl = `file:line` (no column, same as TS), site = `file:line:start`;
+//!   with includeDeclaration=true the declaration comes first.
 //!
-//! 新增引擎驻留:def/types 语料**原文**(`texts`,引用扫描要逐文件全文
-//! 重扫,definition/hover 只消费解析模型不需要原文)。内存代价 = def/xml
-//! 资产字节(结构化资产,量级小);BodyOnly(模型同文本异,如注释增删)
-//! 也刷新原文——引用位坐标直接依赖原文行位,不能用旧文本。
+//! New engine residency: the def/types corpus **raw text** (`texts`; reference scanning re-scans whole files
+//! while definition/hover only consume the parse model and do not need the raw text). Memory cost = def/xml
+//! asset bytes (structured assets, small scale); BodyOnly (same model, different text, e.g. comment
+//! add/remove) also refreshes the raw text — reference-site coordinates depend directly on raw-text line
 //!
-//! 产品面事实(诚实边界):TS 侧引用走 ReferenceProvider(languageProviders/
-//! references.ts);Rust 侧本批只落纯库 + 对拍 golden,`textDocument/
-//! references` 的 server.rs LSP 接线属批 2+(server.rs 现有并发在途改动,
-//! 本批不碰),期间生产服务面仍是 TS。
+//! positions; stale text cannot be used.
+//! Product-face fact (honest boundary): TS-side references go through ReferenceProvider (languageProviders/
+//! references.ts); the Rust side in this batch lands only the pure library + parity golden; the LSP wiring of
+//! `textDocument/references` server.rs belongs to batch 2+ (server.rs's existing in-flight changes,
 
 use kode_parser::dep::{file_kind_of_uri, FileKind};
 use kode_parser::model::TypeDecl;
@@ -60,10 +60,10 @@ use crate::definition::{
 use crate::hover::HoverEngine;
 
 // ---------------------------------------------------------------------------
-// 模型
+// Model
 // ---------------------------------------------------------------------------
 
-/// def 光标处符号的引用类(TS DefSymbolReferenceKind 同形)。
+/// Reference kind of the symbol at the def cursor (same shape as TS DefSymbolReferenceKind).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RefKind {
     Type,
@@ -71,14 +71,14 @@ pub enum RefKind {
     Interface,
 }
 
-/// 光标处解析出的引用目标。
+/// The reference target resolved at the cursor.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefTarget {
     pub kind: RefKind,
     pub name: String,
 }
 
-/// 一条引用位(TS TypesXmlRefSite 同形:文件 + 0 基行 + 行内 UTF-16 起止列)。
+/// One reference site (same shape as TS TypesXmlRefSite: file + 0-based line + in-line UTF-16 start/end columns).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefSite {
     pub uri: String,
@@ -87,13 +87,13 @@ pub struct RefSite {
     pub end: u32,
 }
 
-/// 引用位语义分类(RUST-138 批 2:跨 root/跨 tree 同名三分):
-/// - `Semantic`:站点自身解析域内该名字解析到的声明 == 查询声明(同一
-///   IR 节点)——真实语义引用;
-/// - `Shadow`:站点域内解析到**不同**声明(别 root 的同名 types 声明/
-///   同名实体 def/同名接口 def,含同根多 entity_defs 树)——语法同名;
-/// - `Dangling`:站点域内不可解析(该资产树没有此符号)——语法同名且
-///   悬挂。
+/// Semantic classification of reference sites (RUST-138 batch 2: same-name three-way split across roots/trees):
+/// - `Semantic`: the site's own resolution domain resolves the name to the declaration == the query
+///   IR node) — a genuine semantic reference;
+/// - `Shadow`: resolves to a **different** declaration in the site domain (another-root same-name types declaration /
+///   same-name entity def / same-name interface def, including multiple entity_defs trees in one root) — syntactic same-name;
+/// - `Dangling`: unresolvable in the site domain (the asset tree has no such symbol) — syntactic same-name
+///   and dangling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SemanticClass {
     Semantic,
@@ -117,7 +117,7 @@ impl serde::Serialize for SemanticClass {
     }
 }
 
-/// 分类后的引用位(证据 = 站点域命中的声明路径;Dangling 无证据,不猜)。
+/// A classified reference site (evidence = the declaration path hit in the site domain; Dangling has no evidence, no guessing).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClassifiedSite {
     pub site: RefSite,
@@ -125,12 +125,12 @@ pub struct ClassifiedSite {
     pub evidence: Option<String>,
 }
 
-/// 容器字面不是类型符号(TS CONTAINER_LITERALS 同表)。
+/// Container literals are not type symbols (same table as TS CONTAINER_LITERALS).
 const CONTAINER_LITERALS: &[&str] = &["ARRAY", "FIXED_DICT"];
 
-/// 引擎在 `<Interfaces>` 下认的四种 wrapper 拼写(TS
-/// defRenamer.INTERFACE_WRAPPER_NAMES 同表同序——Set 插入序即扫描序,
-/// entitydef.cpp:563-566,大小写敏感)。
+/// The four wrapper spellings the engine accepts under `<Interfaces>` (same table and order as TS
+/// defRenamer.INTERFACE_WRAPPER_NAMES — Set insertion order is the scan order,
+/// entitydef.cpp:563-566, case-sensitive).
 const INTERFACE_WRAPPER_NAMES: &[&str] = &["interface", "Interface", "type", "Type"];
 
 fn is_container_literal(word: &str) -> bool {
@@ -138,11 +138,11 @@ fn is_container_literal(word: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// 词与 token 定位(collectTokenSites 镜像)
+// Word and token location (collectTokenSites mirror)
 // ---------------------------------------------------------------------------
 
-/// TS wordAt 同构:offset 处 ASCII `\w` 扩词(JS `/\w/` = [A-Za-z0-9_];
-/// 非 hover::word_at 的 Unicode 语义——TS 两处 wordAt 都是 ASCII)。
+/// Isomorphic to TS wordAt: ASCII `\w` word expansion at offset (JS `/\w/` = [A-Za-z0-9_];
+/// not hover::word_at's Unicode semantics — both TS wordAt sites are ASCII).
 fn word_at_offset(text: &str, offset: usize) -> String {
     let offset = offset.min(text.len());
     let mut start = offset;
@@ -172,8 +172,8 @@ fn word_at_offset(text: &str, offset: usize) -> String {
     text[start..end].to_string()
 }
 
-/// 按空白切 token(JS `split(/\s+/)` 等价:空段不产 token;语料 ASCII,
-/// Unicode 空白差异不影响)。
+/// Split tokens on whitespace (equivalent of JS `split(/\s+/)`: empty segments yield no token; the
+/// corpus is ASCII, so Unicode whitespace differences do not matter).
 fn for_each_token(raw: &str, mut visit: impl FnMut(&str)) {
     let mut token_start: Option<usize> = None;
     for (idx, ch) in raw.char_indices() {
@@ -190,10 +190,10 @@ fn for_each_token(raw: &str, mut visit: impl FnMut(&str)) {
     }
 }
 
-/// TS collectTokenSites 同构:[start,end) 值区间空白分隔 token 逐个定位
-/// (`indexOf` 自 search_from 前进;找不到或越出值区间即断),token ==
-/// target 记引用位;exclude_containers 时 ARRAY/FIXED_DICT 不记(types.xml
-/// 扫描面;def 面的收集不带剔除——TS 两处 collectTokenSites 参数面不同)。
+/// Isomorphic to TS collectTokenSites: locate each whitespace-separated token in the [start,end) value
+/// range (`indexOf` advances from search_from; stop when not found or past the range); token ==
+/// target records a reference site; with exclude_containers, ARRAY/FIXED_DICT are skipped (the types.xml
+/// scan face; the def-side collection carries no exclusion — the two TS collectTokenSites sites differ in parameters).
 fn token_sites(
     text: &str,
     uri: &str,
@@ -231,10 +231,10 @@ fn token_sites(
 }
 
 // ---------------------------------------------------------------------------
-// 引用位扫描(scanTypeReferencesInXml / scanDefTagValueSites 镜像)
+// Reference-site scanning (scanTypeReferencesInXml / scanDefTagValueSites mirror)
 // ---------------------------------------------------------------------------
 
-/// 先序遍历全部元素,携带父元素名(根的直接子元素父名 = 根元素名)。
+/// Pre-order walk over every element carrying the tag above it (a child directly under the root carries the root's tag).
 fn walk_with_parent(
     doc: &xml::Document,
     node: usize,
@@ -250,8 +250,8 @@ fn walk_with_parent(
     }
 }
 
-/// TS scanTypeReferencesInXml 同构:单段 .def / types.xml 内容中 target
-/// 类型名的全部引用位。
+/// Isomorphic to TS scanTypeReferencesInXml: within one .def / types.xml segment, every site of the
+/// target type name gets recorded as a reference site.
 pub fn scan_type_references_in_xml(text: &str, uri: &str, target: &str) -> Vec<RefSite> {
     let doc = xml::parse(text, true);
     let Some(root) = doc.root() else {
@@ -262,7 +262,7 @@ pub fn scan_type_references_in_xml(text: &str, uri: &str, target: &str) -> Vec<R
         let el = doc.element(node);
         match el.name.as_str() {
             "Type" => {
-                // 直挂文本(剔容器字面)+ 直挂 `<of>` 子元素值(不剔)。
+                // Direct text (container literals excluded) + direct `<of>` child element values (not excluded).
                 for &child in &el.children {
                     if let xml::NodeData::Text { span, .. } = &doc.nodes[child].data {
                         token_sites(text, uri, span.start, span.end, target, true, &mut sites);
@@ -293,7 +293,7 @@ pub fn scan_type_references_in_xml(text: &str, uri: &str, target: &str) -> Vec<R
                 }
             }
             "of" if parent_name != Some("Type") => {
-                // 游离 `<of>`(Type 分支已收其直挂子)。
+                // Free `<of>` (its direct child already taken by the Type branch).
                 let content = el.content_span;
                 token_sites(
                     text,
@@ -311,9 +311,9 @@ pub fn scan_type_references_in_xml(text: &str, uri: &str, target: &str) -> Vec<R
     sites
 }
 
-/// TS scanDefTagValueSites 同构:单文件内所有 `<tag_name>` 值区间 token ==
-/// target 的引用位;only_direct_interfaces_child 时仅 `<Interfaces>` 直挂
-/// 元素算(KR-AUD-77:属性 `<Type>` 等同名元素不误计)。
+/// Isomorphic to TS scanDefTagValueSites: reference sites of all `<tag_name>` value-range tokens ==
+/// target within a single file; with only_direct_interfaces_child only direct children of `<Interfaces>`
+/// count (KR-AUD-77: same-name elements like attribute `<Type>` are not miscounted).
 fn scan_def_tag_value_sites(
     text: &str,
     uri: &str,
@@ -349,14 +349,14 @@ fn scan_def_tag_value_sites(
 }
 
 // ---------------------------------------------------------------------------
-// 光标处目标识别(resolveDefSymbolReferenceTarget /
-// resolveTypesXmlSymbolName 镜像)
+// Cursor target identification (resolveDefSymbolReferenceTarget /
+// resolveTypesXmlSymbolName mirror)
 // ---------------------------------------------------------------------------
 
-/// TS resolveDefSymbolReferenceTarget 同构:def 光标处符号的引用类。
-/// offset 落在文本上时同「文本节点.parent」(= 含该偏移的最深元素),标签上
-/// 时同 findDeepestElementAtOffset——两 TS 臂在 Rust 链模型下合并为最深
-/// 元素链。容器字面与空词拒;wrapper 直挂 `<Interfaces>` 优先于 Type 臂。
+/// Isomorphic to TS resolveDefSymbolReferenceTarget: the reference kind of the symbol at the def cursor.
+/// When the offset falls on text it matches "text node.parent" (= the deepest element containing the offset); on a tag
+/// same as findDeepestElementAtOffset at the time—the two TS arms merge into the deepest
+/// element chain. Container literals and empty words rejected; a wrapper directly hanging
 pub(crate) fn def_symbol_reference_target_at(text: &str, offset: usize) -> Option<RefTarget> {
     let doc = xml::parse(text, true);
     let root = doc.root()?;
@@ -374,8 +374,8 @@ pub(crate) fn def_symbol_reference_target_at(text: &str, offset: usize) -> Optio
         };
         let content = el.content_span;
         let in_value = offset >= content.start && offset <= content.end;
-        // KR-AUD-77:直挂 `<Interfaces>` 的 wrapper 优先判接口(`<Interfaces>`
-        // 外的同名 `<Type>` 仍是属性类型)。
+        // KR-AUD-77: a wrapper directly hanging `<Interfaces>` is judged an interface first (`<Interfaces>`
+        // outside still same-named `<Type>` is the property type).
         if INTERFACE_WRAPPER_NAMES.contains(&el.name.as_str())
             && parent_name == Some("Interfaces")
             && in_value
@@ -407,9 +407,9 @@ pub(crate) fn def_symbol_reference_target_at(text: &str, offset: usize) -> Optio
     None
 }
 
-/// TS resolveTypesXmlSymbolName 同构:types.xml 光标处符号的类型名
-/// (顶层声明名或 `Type/Arg/of` 值内引用;容器字面/implementedBy/其他
-/// 标签 None)。
+/// isomorphic to TS resolveTypesXmlSymbolName: the type name of the symbol at the types.xml cursor
+/// (top-level declaration name or a `Type/Arg/of` value reference; container literal/implementedBy/other
+/// tags None).
 pub(crate) fn types_xml_symbol_name_at(text: &str, offset: usize) -> Option<String> {
     let doc = xml::parse(text, true);
     let root = doc.root()?;
@@ -420,8 +420,8 @@ pub(crate) fn types_xml_symbol_name_at(text: &str, offset: usize) -> Option<Stri
     if word.is_empty() || is_container_literal(&word) {
         return None;
     }
-    // 顶层类型声明名:父为 `<root>`(字面 'root';TS element.parent?.name
-    // === 'root'),光标在开标签段(词 == 元素名 && offset < contentStart)。
+    // top-level type declaration name: parent is `<root>` (literal 'root'; TS element.parent?.name
+    // === 'root'), cursor in the open-tag segment (word == element name && offset < contentStart).
     if chain.len() >= 2
         && doc.element(chain[chain.len() - 2]).name == "root"
         && el.name == word
@@ -429,7 +429,7 @@ pub(crate) fn types_xml_symbol_name_at(text: &str, offset: usize) -> Option<Stri
     {
         return Some(word);
     }
-    // Type/Arg/of 值内引用。
+    // reference inside a `Type/Arg/of` value.
     if (el.name == "Type" || el.name == "Arg" || el.name == "of")
         && offset >= el.content_span.start
         && offset <= el.content_span.end
@@ -440,11 +440,11 @@ pub(crate) fn types_xml_symbol_name_at(text: &str, offset: usize) -> Option<Stri
 }
 
 // ---------------------------------------------------------------------------
-// 响应链(HoverEngine 语料视图)
+// response chain (HoverEngine corpus view)
 // ---------------------------------------------------------------------------
 
-/// 查询解析产物(批 1 位置面与批 2 语义面共用):目标 + 声明落点 + 语料
-/// 站点。位置面消费声明+站点;语义面消费目标+站点逐条分类。
+/// query resolution product (shared by the batch 1 positional face and the batch 2 semantic face): target + declaration landing + corpus
+/// site. The positional face consumes declaration+site; the semantic face consumes target+site and classifies per item.
 struct ReferenceQuery {
     target: RefTarget,
     declaration: Option<DefinitionLocation>,
@@ -465,9 +465,9 @@ fn site_location(site: &RefSite) -> DefinitionLocation {
     }
 }
 
-/// 声明先行 + 站点序;dedup 键:decl = file:line(无列)、
-/// site = file:line:start(TS 同)。`sites` 供语义过滤面传入筛后子集
-/// (位置面传全集)。
+/// declaration first + site order; dedup key: decl = file:line (no column),
+/// site = file:line:start (TS same). `sites` is passed to the semantic filter face as the filtered subset
+/// (the positional face passes the full set).
 fn assemble_reference_locations(
     query: &ReferenceQuery,
     include_declaration: bool,
@@ -495,9 +495,9 @@ fn assemble_reference_locations(
 }
 
 impl HoverEngine {
-    /// 交互入口:UTF-16 position → 符号目标 → Location 列表(includeDeclaration
-    /// 只对 def 面生效;types.xml 面 TS 忽略该标志)。未知符号/空结果如实
-    /// None(LSP 允许),不虚构。
+    /// interaction entry: UTF-16 position → symbol target → Location list (includeDeclaration
+    /// only applies to the def face; the types.xml face TS ignores this flag). Unknown symbols/empty results truthfully
+    /// None (allowed by LSP), nothing fabricated.
     pub fn references(
         &self,
         key: &DocumentKey,
@@ -509,7 +509,7 @@ impl HoverEngine {
         self.references_at(key, text, line, character, include_declaration)
     }
 
-    /// 位置入口(golden 生成用同款;0 基行)。
+    /// positional entry (same style for golden generation; 0-based lines).
     pub fn references_at(
         &self,
         key: &DocumentKey,
@@ -521,14 +521,14 @@ impl HoverEngine {
         match file_kind_of_uri(&key.uri) {
             FileKind::Def => self.def_references(key, text, line0, character, include_declaration),
             FileKind::Types => self.types_references(key, text, line0, character),
-            // python 文档(entityMapping 运行时面)/entities.xml/alias.xml
-            // 无 Rust 引用面(TS provider 同 null)。
+            // python docs (entityMapping runtime face)/entities.xml/alias.xml
+            // no Rust reference face (TS provider same null).
             _ => None,
         }
     }
 
-    /// def 查询核(批 1 位置面与批 2 语义面共用):光标目标 → 声明落点 +
-    /// 全语料站点;目标不可解析(类型两链皆空/实体 def 缺)→ None。
+    /// def query core (shared by the batch 1 positional face and the batch 2 semantic face): cursor target → declaration landing +
+    /// whole-corpus site; target unresolvable (both type chains empty / entity def missing) → None.
     fn def_reference_query(
         &self,
         key: &DocumentKey,
@@ -538,7 +538,7 @@ impl HoverEngine {
     ) -> Option<ReferenceQuery> {
         let offset = position_to_byte_offset(text, line0, character);
         let target = def_symbol_reference_target_at(text, offset)?;
-        // 内建类型无引用面(TS builtIns 同拒;含 ARRAY/FIXED_DICT 容器)。
+        // builtin types have no reference face (TS builtIns same; includes ARRAY/FIXED_DICT containers).
         if is_builtin_type(&target.name) {
             return None;
         }
@@ -575,8 +575,8 @@ impl HoverEngine {
         })
     }
 
-    /// types.xml 查询核(共用):符号名 → 同根 types 声明存在性闸 → 全语料
-    /// .def + types.xml 引用位(types.xml 面无声明位——TS 同)。
+    /// types.xml query core (shared): symbol name → same-root types declaration existence gate → whole corpus
+    /// .def + types.xml reference sites (the types.xml face has no declaration site—TS same).
     fn types_reference_query(
         &self,
         key: &DocumentKey,
@@ -586,8 +586,8 @@ impl HoverEngine {
     ) -> Option<ReferenceQuery> {
         let offset = position_to_byte_offset(text, line0, character);
         let name = types_xml_symbol_name_at(text, offset)?;
-        // 只对同根 types.xml 已声明的自定义类型出引用(内建类型不是
-        // types.xml 符号,免全仓同名内建使用处噪声)。
+        // only emit references for custom types declared in same-root types.xml (builtin types are not
+        // types.xml symbols, avoiding noise from same-named builtin usages across the whole repo).
         self.same_root_type_decl(key.root, &name)?;
         let mut sites = Vec::new();
         for uri in self.scan_corpus_uris() {
@@ -606,7 +606,7 @@ impl HoverEngine {
         })
     }
 
-    /// def 面(TS provideDefSymbolReferences 语料半边)。
+    /// def face (TS provideDefSymbolReferences corpus half).
     fn def_references(
         &self,
         key: &DocumentKey,
@@ -619,8 +619,8 @@ impl HoverEngine {
         assemble_reference_locations(&query, include_declaration, &query.sites)
     }
 
-    /// types.xml 面(TS provideTypesXmlReferences):符号名 → 同根 types
-    /// 声明存在性闸 → 全语料引用位(无声明位,不 dedup——TS 同;空结果
+    /// types.xml face (TS provideTypesXmlReferences): symbol name → same-root types
+    /// declaration existence gate → whole-corpus reference sites (no declaration site, no dedup—TS same; empty result
     /// None)。
     fn types_references(
         &self,
@@ -638,8 +638,8 @@ impl HoverEngine {
         }
     }
 
-    /// TS findCustomTypeInfo/findCustomTypeDeclarationInfo 语料化:查询方
-    /// 同根(path_roots 归属)types.xml 声明;types_files 路径字典序首见。
+    /// corpus-ification of TS findCustomTypeInfo/findCustomTypeDeclarationInfo: the querying
+    /// same-root (path_roots membership) types.xml declaration; types_files path first-seen in dictionary order.
     fn same_root_type_decl(
         &self,
         root: kode_vfs::store::RootId,
@@ -656,24 +656,24 @@ impl HoverEngine {
         None
     }
 
-    /// TS findEntityDefinitionFile 语料化:{entity_defs_root}/{name}.def
-    /// 在语料中(存在性判定;单规则,无候选歧义面)。
+    /// corpus-ification of TS findEntityDefinitionFile: {entity_defs_root}/{name}.def
+    /// in the corpus (existence check; single rule, no candidate-ambiguity face).
     fn entity_def_file(&self, path: &str, name: &str) -> Option<String> {
         let defs_root = self.entity_defs_root(path)?;
         let candidate = format!("{defs_root}/{name}.def");
         self.corpus_defs.contains(&candidate).then_some(candidate)
     }
 
-    /// TS findDefinitionFileByCategory('interface') 语料化:
-    /// `{entity_defs_root}/interfaces/{name}.def`(TS interfacesRoot 单规则)。
+    /// corpus-ification of TS findDefinitionFileByCategory('interface'):
+    /// `{entity_defs_root}/interfaces/{name}.def` (TS interfacesRoot single rule).
     fn interface_def_file(&self, path: &str, name: &str) -> Option<String> {
         let defs_root = self.entity_defs_root(path)?;
         let candidate = format!("{defs_root}/interfaces/{name}.def");
         self.corpus_defs.contains(&candidate).then_some(candidate)
     }
 
-    /// TS collectCustomTypeSites 语料镜像:全语料 .def + types.xml(先 def
-    /// 后 types,各按语料字典序 = TS findFilesAcrossRoots 双 glob 拼接序)。
+    /// corpus mirror of TS collectCustomTypeSites: whole-corpus .def + types.xml (def first
+    /// then types, each in corpus dictionary order = TS findFilesAcrossRoots double glob concatenation order).
     fn custom_type_sites(&self, name: &str) -> Vec<RefSite> {
         let mut sites = Vec::new();
         for uri in self.scan_corpus_uris() {
@@ -685,8 +685,8 @@ impl HoverEngine {
         sites
     }
 
-    /// TS collectEntitySites 语料镜像:全语料 .def,每文件 `<Parent>` 值
-    /// 先、类型引用(`scanTypeReferencesInXml` 的 Type/Arg/of 面)后。
+    /// corpus mirror of TS collectEntitySites: whole-corpus .def, each file's `<Parent>` value
+    /// first, then type references (`scanTypeReferencesInXml`'s Type/Arg/of face).
     fn entity_sites(&self, name: &str) -> Vec<RefSite> {
         let mut sites = Vec::new();
         for uri in &self.corpus_defs {
@@ -701,9 +701,9 @@ impl HoverEngine {
         sites
     }
 
-    /// TS collectInterfaceSites 语料镜像:全语料 .def,每文件按 wrapper
-    /// 拼写序(interface/Interface/type/Type)各扫一遍,仅 `<Interfaces>`
-    /// 直挂算。
+    /// corpus mirror of TS collectInterfaceSites: whole-corpus .def, each file by wrapper
+    /// spelling order (interface/Interface/type/Type) each pass, only `<Interfaces>`
+    /// direct-hang counts.
     fn interface_sites(&self, name: &str) -> Vec<RefSite> {
         let mut sites = Vec::new();
         for uri in &self.corpus_defs {
@@ -717,8 +717,8 @@ impl HoverEngine {
         sites
     }
 
-    /// 引用扫描语料序(TS `[...defFiles, ...typesXmlFiles]` 镜像):corpus
-    /// def(字典序)+ types(字典序)。
+    /// reference scan corpus order (TS `[...defFiles, ...typesXmlFiles]` mirror): corpus
+    /// def (dictionary order) + types (dictionary order).
     fn scan_corpus_uris(&self) -> Vec<String> {
         let mut uris: Vec<String> = self.corpus_defs.iter().cloned().collect();
         uris.extend(self.types_files.keys().cloned());
@@ -726,13 +726,13 @@ impl HoverEngine {
     }
 
     // -----------------------------------------------------------------------
-    // 语义分类面(RUST-138 批 2:真实引用 = 类型 IR 可证)
+    // semantic classification face (RUST-138 batch 2: real reference = provable by type IR)
     // -----------------------------------------------------------------------
 
-    /// 名字在给定文件解析域内的声明路径(批 1 查询臂同链:Type = 同根
-    /// types 字典序首见声明,无则实体 def;Parent = 实体 def;Interface =
-    /// 接口 def)。None = 该域不可解析(不猜)。域按**站点自身路径**定
-    /// (defs_root 逐路径走查,同根多 entity_defs 树互不串)。
+    /// the declaration path of the name within the given file's resolution domain (same chain as the batch 1 query arm: Type = same-root
+    /// types first-seen declaration in dictionary order, else entity def; Parent = entity def; Interface =
+    /// interface def). None = domain unresolvable (no guessing). The domain is determined by **the site's own path**
+    /// (defs_root walks path by path, multiple entity_defs trees under the same root do not cross).
     fn name_decl_path_at(&self, kind: RefKind, path: &str, name: &str) -> Option<String> {
         match kind {
             RefKind::Type => self
@@ -745,17 +745,17 @@ impl HoverEngine {
         }
     }
 
-    /// 查询自身的声明路径(与 name_decl_path_at 同链,落在查询文档域)。
-    /// 与批 1 位置面声明落点同源(Type=types 声明文件/实体 def;Interface
-    /// 可 None——位置面缺声明位照列站点的先例)。
+    /// the query's own declaration path (same chain as name_decl_path_at, in the query document's domain).
+    /// same source as the batch 1 positional face declaration landing (Type=types declaration file/entity def; Interface
+    /// can be None—the precedent of listing sites even when the positional face lacks a declaration position).
     fn query_decl_path(&self, key: &DocumentKey, query: &ReferenceQuery) -> Option<String> {
         self.name_decl_path_at(query.target.kind, key.uri.as_path(), &query.target.name)
     }
 
-    /// 逐站点语义分类(批 2 核):站点域内声明 == 查询声明(同一 IR 节点)
-    /// → Semantic;不同声明(别 root/别 tree 同名 types/实体/接口声明)
-    /// → Shadow;站点域不可解析 → Dangling。证据 = 站点域命中声明路径,
-    /// Dangling 无证据(不猜)。
+    /// per-site semantic classification (batch 2 core): the declaration in the site's domain == the query declaration (same IR node)
+    /// → Semantic; different declaration (same-named types/entity/interface declaration in another root/tree)
+    /// → Shadow; the site domain unresolvable → Dangling. Evidence = the declaration path hit in the site domain,
+    /// Dangling has no evidence (no guessing).
     fn classify_sites(&self, key: &DocumentKey, query: &ReferenceQuery) -> Vec<ClassifiedSite> {
         let query_decl = self.query_decl_path(key, query);
         query
@@ -778,7 +778,7 @@ impl HoverEngine {
             .collect()
     }
 
-    /// 只保留真实语义引用的站点(过滤面内核)。
+    /// keep only sites of real semantic references (filter face core).
     fn semantic_only_sites(&self, key: &DocumentKey, query: &ReferenceQuery) -> Vec<RefSite> {
         self.classify_sites(key, query)
             .into_iter()
@@ -787,9 +787,9 @@ impl HoverEngine {
             .collect()
     }
 
-    /// 分类面入口:目标 + 逐站点语义分类(0 基行)。与 references_at 同闸
-    /// (内建类型/目标不可解析/非 def·types 文档 → None);空站点集照返
-    /// (分类面如实,调用方按需取舍)。
+    /// classification face entry: target + per-site semantic classification (0-based lines). Same gate as references_at
+    /// (builtin type / unresolvable target / non-def·types document → None); an empty site set still returns
+    /// (the classification face is honest, the caller takes what it needs).
     pub fn classified_references(
         &self,
         key: &DocumentKey,
@@ -808,15 +808,15 @@ impl HoverEngine {
                 let sites = self.classify_sites(key, &query);
                 Some((query.target, sites))
             }
-            // python 文档(entityMapping 运行时面)/entities.xml/alias.xml
-            // 无 Rust 引用面(TS provider 同 null)。
+            // python docs (entityMapping runtime face)/entities.xml/alias.xml
+            // no Rust reference face (TS provider same null).
             _ => None,
         }
     }
 
-    /// 语义过滤面:只保留真实语义引用(Semantic)的 Location 列表(def 面
-    /// 声明先行+dedup 同位置面;types 面无声明不 dedup 同位置面;空结果
-    /// None)。跨 root 同名异声明(Shadow)与不可解析(Dangling)不入列。
+    /// semantic filter face: keep only Locations of real semantic references (Semantic) (def face
+    /// declaration first + dedup same as the positional face; the types face without a declaration does not dedup like the positional face; empty result
+    /// None). Cross-root same-named different declarations (Shadow) and unresolvable (Dangling) are not listed.
     pub fn semantic_reference_locations(
         &self,
         key: &DocumentKey,
@@ -847,21 +847,21 @@ impl HoverEngine {
 }
 
 // ---------------------------------------------------------------------------
-// 对拍 golden(只写不读;TS 侧 tests/kodeReferencesParity.test.ts 复算)
+// parity golden (write-only, never read; TS side tests/kodeReferencesParity.test.ts recomputes)
 // ---------------------------------------------------------------------------
 
-/// golden 文件名(仓库相对)。
+/// golden file name (relative to the repo).
 pub const GOLDEN_REL_PATH: &str = "crates/kode-server/tests/golden/references-parity.json";
 
-/// golden 探针(1 基行 + UTF-16 列;词不进探针——引用解析器内部自算词,
-/// TS 镜像同)。位置判定型面(Parent/Type/Arg/of 值、顶层声明名)。
+/// golden probe (1-based line + UTF-16 column; the word is not in the probe—the reference resolver computes the word internally,
+/// TS mirror same). Positional-decision faces (Parent/Type/Arg/of values, top-level declaration names).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct GoldenProbe {
     line: usize,
     character: u32,
 }
 
-/// 探针定序(行,列全序)+ 去重相邻全等项。
+/// probe ordering (line, full column order) + dedup of adjacent fully-equal items.
 fn order_probes(mut probes: Vec<GoldenProbe>) -> Vec<GoldenProbe> {
     probes.sort_by(|a, b| (&a.line, &a.character).cmp(&(&b.line, &b.character)));
     probes.dedup();
@@ -891,7 +891,7 @@ struct GoldenDump {
     files: Vec<GoldenFile>,
 }
 
-/// 元素文本内容首 token 探针(词首行列;值判定面的生产触发位)。
+/// first-token probe of element text content (word start line/column; the production trigger position of value-decision faces).
 fn value_token_probe(doc: &xml::Document, node: usize, text: &str) -> Option<GoldenProbe> {
     let el = doc.element(node);
     let content = text.get(el.content_span.start..el.content_span.end)?;
@@ -907,8 +907,8 @@ fn value_token_probe(doc: &xml::Document, node: usize, text: &str) -> Option<Gol
     })
 }
 
-/// 顶层元素名声明探针(开标签名首;TS 顶层声明名臂的生产触发位:
-/// offset 在开标签段 && 词 == 元素名)。
+/// top-level element name declaration probe (open tag name first; the production trigger position of the TS top-level declaration arm:
+/// offset in the open-tag segment && word == element name).
 fn declaration_name_probe(doc: &xml::Document, node: usize, text: &str) -> Option<GoldenProbe> {
     let name_start = doc.element(node).name_span.start;
     let pos = byte_offset_to_position(text, name_start);
@@ -918,8 +918,8 @@ fn declaration_name_probe(doc: &xml::Document, node: usize, text: &str) -> Optio
     })
 }
 
-/// def 文件探针集:`<Parent>` 取值词(值判定,非 definition 的词比对列 0)
-/// + 全树 `Type/of/Arg` 取值词 + `<Interfaces>` 段内元素内容首词。
+/// def file probe set: `<Parent>` value word (value decision, not definition; word compared at column 0)
+/// + whole-tree `Type/of/Arg` value words + first words of element content inside `<Interfaces>` segments.
 fn def_probes(doc: &xml::Document, root: usize, text: &str) -> Vec<GoldenProbe> {
     let mut probes = Vec::new();
     let mut parent_tags: Vec<usize> = Vec::new();
@@ -958,7 +958,7 @@ fn def_probes(doc: &xml::Document, root: usize, text: &str) -> Vec<GoldenProbe> 
     probes
 }
 
-/// types.xml 探针集:顶层声明名(开标签名首)+ 全树 `Type/Arg/of` 取值词。
+/// types.xml probe set: top-level declaration name (open tag name first) + whole-tree `Type/Arg/of` value words.
 fn types_probes(doc: &xml::Document, root: usize, text: &str) -> Vec<GoldenProbe> {
     let mut probes = Vec::new();
     for &child in &doc.element(root).children {
@@ -978,15 +978,15 @@ fn types_probes(doc: &xml::Document, root: usize, text: &str) -> Vec<GoldenProbe
     probes
 }
 
-/// 整个语料的 references golden JSON(def/types 文件逐探针引用位;
-/// entities/alias 无 TS 引用面,空数组占位)。
+/// whole-corpus references golden JSON (per-probe reference sites of def/types files;
+/// entities/alias have no TS reference face, empty array placeholder).
 pub fn dump_references_golden(repo_root: &std::path::Path) -> String {
     use kode_parser::json::{collect_corpus, PARITY_CORPORA};
 
     let files = collect_corpus(repo_root, PARITY_CORPORA);
     let registry = crate::golden_corpus::corpus_registry();
     let mut engine = HoverEngine::new();
-    // 先全量入库(字典序 = TS 语料序;键 = 各语料工程根,KBUG-ROOT 隔离)。
+    // ingest all first (dictionary order = TS corpus order; keys = each corpus project root, KBUG-ROOT isolation).
     for (path, (_kind, text)) in &files {
         engine.update(crate::golden_corpus::corpus_key(&registry, path), text);
     }
@@ -1012,7 +1012,7 @@ pub fn dump_references_golden(repo_root: &std::path::Path) -> String {
                     probes.extend(types_probes(&doc, root, text));
                 }
             }
-            // entities/alias:TS provider 对非 .def/types.xml 文件如实 null。
+            // entities/alias: TS provider truthfully null for non-.def/types.xml files.
             _ => {}
         }
         let probes = order_probes(probes);
@@ -1039,11 +1039,11 @@ pub fn dump_references_golden(repo_root: &std::path::Path) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// 语义分类 golden(批 2;只写不读;TS 侧
-// tests/kodeReferencesSemanticParity.test.ts 复算)
+// semantic classification golden (batch 2; write-only; TS side
+// tests/kodeReferencesSemanticParity.test.ts recomputes)
 // ---------------------------------------------------------------------------
 
-/// golden 文件名(仓库相对)。
+/// golden file name (relative to the repo).
 pub const SEMANTIC_GOLDEN_REL_PATH: &str =
     "crates/kode-server/tests/golden/references-semantic-parity.json";
 
@@ -1091,19 +1091,19 @@ struct GoldenSemanticFile {
 struct GoldenSemanticDump {
     generator: &'static str,
     file_count: usize,
-    /// 入档引用条目数(站点非空的探针;全集探针数见 probe_count)。
+    /// archived reference entry count (probes with non-empty sites; full probe count see probe_count).
     reference_count: usize,
-    /// 全探针数(含空结果——分类面审计口径)。
+    /// full probe count (including empty results—the classification face audit basis).
     probe_count: usize,
-    /// 分类站点总数(class_counts 三项之和 = site_count)。
+    /// total classified sites (sum of the three class_counts = site_count).
     site_count: usize,
-    /// 三分类计数(BTreeMap 键序 = semantic/shadow/dangling 字典序)。
+    /// three-way classification counts (BTreeMap key order = semantic/shadow/dangling dictionary order).
     class_counts: std::collections::BTreeMap<&'static str, usize>,
     files: Vec<GoldenSemanticFile>,
 }
 
-/// 整个语料的 references 语义分类 golden(批 1 同探针集,逐探针附逐站点
-/// 分类;站点为空的探针不入档)。
+/// whole-corpus references semantic classification golden (batch 1 same probe set, per-probe with per-site
+/// classification; probes with empty sites are not archived).
 pub fn dump_references_semantic_golden(repo_root: &std::path::Path) -> String {
     use kode_parser::json::{collect_corpus, PARITY_CORPORA};
 
@@ -1186,7 +1186,7 @@ pub fn dump_references_semantic_golden(repo_root: &std::path::Path) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// 单元钉(合成语料)
+// unit pins (synthetic corpus)
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -1241,7 +1241,7 @@ mod tests {
         (registry, engine)
     }
 
-    /// 元素内容首 token 的 (1 基行, 列) 探针(测试定位用)。
+    /// (1-based line, column) probe of the first token of element content (for test locating).
     fn probe_of(text: &str, tag: &str) -> (usize, u32) {
         let doc = xml::parse(text, true);
         let root = doc.root().expect("root");
@@ -1298,8 +1298,8 @@ mod tests {
 
     #[test]
     fn target_resolution_faces() {
-        // Type 值 → type;Parent 值 → parent;wrapper 直挂 Interfaces →
-        // interface;属性同名 Type 不误判接口(KR-AUD-77);Flags 词 → None。
+        // Type value → type; Parent value → parent; wrapper directly hanging Interfaces →
+        // interface; a property's same-named Type is not misjudged as an interface (KR-AUD-77); Flags word → None.
         assert_eq!(
             def_symbol_reference_target_at(A_AVATAR, position_of(A_AVATAR, 4, 14)).map(|t| t.kind),
             Some(RefKind::Type)
@@ -1319,14 +1319,14 @@ mod tests {
                 .map(|t| t.kind),
             Some(RefKind::Type)
         );
-        // 非符号元素(段名标签上)→ None(链 walk 无命中臂)。
+        // non-symbol element (on segment-name tags) → None (chain walk has no hit arm).
         assert_eq!(
             def_symbol_reference_target_at(A_ROLE, position_of(A_ROLE, 2, 5)),
             None
         );
     }
 
-    /// (1 基行, UTF-16 列) → 字节偏移。
+    /// (1-based line, UTF-16 column) → byte offset.
     fn position_of(text: &str, line1: usize, character: u32) -> usize {
         position_to_byte_offset(text, line1 as u32 - 1, character)
     }
@@ -1344,14 +1344,14 @@ mod tests {
             character,
         )
         .expect("type face");
-        // 声明先行 = 同根 types.xml ITEM_ID 声明行首;站点含本 def 使用处
-        // (跨 root /proj-b 的 Avatar.def 使用处也入列——TS 扫描全工作区)。
+        // declaration first = head of the same-root types.xml ITEM_ID declaration line; sites include this def's usage
+        // (a cross-root /proj-b Avatar.def usage is also listed—TS scans the whole workspace).
         assert_eq!(locations[0].uri, "/proj-a/scripts/entity_defs/types.xml");
         assert!(locations[0].range.start.character == 0);
         let uris = uris_of(&locations);
         assert!(uris.contains(&"/proj-a/scripts/entity_defs/Avatar.def"));
         assert!(uris.contains(&"/proj-b/scripts/entity_defs/Avatar.def"));
-        // 跨根同名词:proj-b 查询落 proj-b 声明。
+        // cross-root same name: a proj-b query lands on proj-b's declaration.
         let (bline, bchar) = probe_of(B_AVATAR, "Type");
         let b_locations = refs_at(
             &engine,
@@ -1389,7 +1389,7 @@ mod tests {
 
     #[test]
     fn container_literal_rejected_at_target_resolution() {
-        // ARRAY 在 Type 直挂文本上:词=ARRAY 容器字面 → None(引用面同拒)。
+        // ARRAY on directly-hanging Type text: word = ARRAY container literal → None (the reference face rejects it too).
         let text = "<root>\n  <Properties>\n    <bag>\n      <Type>\n        ARRAY\n        <of> UINT32 </of>\n      </Type>\n    </bag>\n  </Properties>\n</root>\n";
         let (registry, mut engine) = registry_holder();
         engine.update(
@@ -1427,8 +1427,8 @@ mod tests {
             character,
         )
         .expect("entity face");
-        // 声明先行 = Avatar.def 首行;站点 = Parent 值先、Type 实体引用后
-        // (全三元序钉:同文件两站点的先后也是契约,TS 镜像同序)。
+        // declaration first = Avatar.def first line; sites = Parent value first, then Type entity references
+        // (full three-way ordering pin: the order of two sites in the same file is also a contract, TS mirror same order).
         assert_eq!(locations[0].uri, "/proj-a/scripts/entity_defs/Avatar.def");
         assert_eq!(locations[0].range.start.line, 0);
         let (pl, pc) = probe_of(A_MONSTER, "Parent");
@@ -1459,7 +1459,7 @@ mod tests {
                 "/proj-a/scripts/entity_defs/Monster.def",
             ]
         );
-        // 未注册实体的 Parent 词:语料缺 def → None。
+        // Parent word of an unregistered entity: corpus lacks the def → None.
         let missing = "<root>\n  <Parent> Ghost </Parent>\n</root>\n";
         engine.update(
             key_for(&registry, "/proj-a/scripts/entity_defs/GhostRef.def"),
@@ -1482,8 +1482,8 @@ mod tests {
     #[test]
     fn interface_face_wrapper_direct_child_only() {
         let (registry, mut engine) = build();
-        // wrapper 值上的词 → interface 面:站点只含直挂 wrapper 值,
-        // 属性 <Type> ROLE 不混入(KR-AUD-77)。
+        // word on a wrapper value → interface face: sites only include directly-hanging wrapper values,
+        // property `<Type>` ROLE is not mixed in (KR-AUD-77).
         let (line1, character) = probe_of(A_IFACE_AVATAR, "interface");
         let locations = refs_at(
             &engine,
@@ -1505,7 +1505,7 @@ mod tests {
                 "/proj-a/scripts/entity_defs/AvatarIface.def"
             ]
         );
-        // 接口 def 语料缺失:站点照列,无声明位。
+        // interface def missing from corpus: sites are still listed, no declaration position.
         let missing = "<root>\n  <Interfaces>\n    <Interface> GHOST_IFACE </Interface>\n  </Interfaces>\n</root>\n";
         engine.update(
             key_for(&registry, "/proj-a/scripts/entity_defs/IfaceMissing.def"),
@@ -1545,7 +1545,7 @@ mod tests {
     #[test]
     fn types_xml_face_declaration_name_and_value_refs() {
         let (registry, engine) = build();
-        // 顶层声明名探针(开标签名首)→ types 面:全语料引用位,无声明位。
+        // top-level declaration name probe (open tag name first) → types face: whole-corpus reference sites, no declaration position.
         let (line1, character) = probe_at_decl(A_TYPES, "ITEM_ID");
         let locations = refs_at(
             &engine,
@@ -1558,7 +1558,7 @@ mod tests {
         .expect("types face");
         let uris = uris_of(&locations);
         assert!(uris.contains(&"/proj-a/scripts/entity_defs/Avatar.def"));
-        // types.xml 内 ITEM_IDS 的 <of> ITEM_ID 也是引用位。
+        // the `<of>` ITEM_ID of ITEM_IDS inside types.xml is also a reference site.
         let types_text = "<root>\n  <ITEM_ID> UINT16 </ITEM_ID>\n  <ITEM_IDS>\n    ARRAY\n    <of> ITEM_ID </of>\n  </ITEM_IDS>\n</root>\n";
         let mut local = HoverEngine::new();
         local.update(
@@ -1621,8 +1621,8 @@ mod tests {
 
     #[test]
     fn bodyonly_text_change_refreshes_scan_text() {
-        // 模型同文本异(注释增行):BodyOnly 也刷新原文驻留——引用位行号
-        // 必须跟新文本,不得用旧文本坐标。
+        // model same text but different (extra comment lines): BodyOnly also refreshes the text residency—reference site line numbers
+        // must follow the new text, old-text coordinates must not be used.
         let (registry, mut engine) = registry_holder();
         let v1 = "<root>\n  <!-- c -->\n  <Properties>\n    <hp>\n      <Type> ITEM_ID </Type>\n    </hp>\n  </Properties>\n</root>\n";
         let v2 = "<root>\n  <!-- c1 -->\n  <!-- c2 -->\n  <Properties>\n    <hp>\n      <Type> ITEM_ID </Type>\n    </hp>\n  </Properties>\n</root>\n";
@@ -1697,11 +1697,11 @@ mod tests {
             .contains_key("/proj-a/scripts/entity_defs/types.xml"));
     }
 
-    // ---- 边界面/入口包装/直挂文本臂(COV 批补) --------------------------------
+    // ---- boundary face / entry wrapper / direct-hang text arm (COV batch supplement) --------------------------------
 
     #[test]
     fn word_at_multibyte_boundary_walks_back_to_ascii() {
-        // 回扫跨过多字节字符的非边界字节位,停在 ASCII 词首
+        // rescan past non-boundary byte positions across multibyte characters, stopping at the ASCII word head
         assert_eq!(word_at_offset("a中b", 4), "b");
         assert_eq!(word_at_offset("中word中", 6), "word");
     }
@@ -1717,7 +1717,7 @@ mod tests {
 
     #[test]
     fn interfaces_direct_text_resolves_interface_kind() {
-        // <Interfaces> 直挂文本(无 wrapper 子元素)也判接口面
+        // `<Interfaces>` direct-hang text (no wrapper child elements) also judged as interface face
         let text = "<root>\n  <Interfaces> WIDGET </Interfaces>\n</root>\n";
         let offset = text.find("WIDGET").unwrap();
         let target = def_symbol_reference_target_at(text, offset).expect("interface target");
@@ -1732,7 +1732,7 @@ mod tests {
             types_xml_symbol_name_at(with_arg, with_arg.find("UINT8").unwrap()).as_deref(),
             Some("UINT8")
         );
-        // 顶层声明元素值内的词不是声明名(声明臂要求词==元素名)
+        // a word inside a top-level declaration element's value is not a declaration name (the declaration arm requires word == element name)
         assert_eq!(
             types_xml_symbol_name_at(B_TYPES, B_TYPES.find("INT8").unwrap()),
             None
@@ -1752,7 +1752,7 @@ mod tests {
 
     #[test]
     fn type_target_without_types_decl_falls_back_to_entity_def() {
-        // Avatar 不是 types.xml 声明的自定义类型 → 回退实体 def 文件头
+        // Avatar is not a custom type declared in types.xml → fall back to the entity def file head
         let (registry, engine) = build();
         let (line1, character) = probe_of(A_MONSTER, "Type");
         let locations = refs_at(
@@ -1778,7 +1778,7 @@ mod tests {
         let key = key_for(&registry, "/proj-a/scripts/entity_defs/Direct.def");
         let offset = text.find("WIDGET").unwrap();
         let pos = byte_offset_to_position(text, offset);
-        // 直挂文本形无 wrapper 子元素 → 零站点;排除声明位 → 空结果如实 None
+        // direct-hang text form with no wrapper child elements → zero sites; excluding declaration position → empty result truthfully None
         assert_eq!(
             engine.references_at(&key, text, pos.line, pos.character, false),
             None
@@ -1806,13 +1806,13 @@ mod tests {
         probe_at_decl(A_TYPES, "NOPE");
     }
 
-    // ---- 语义分类面(批 2:真实引用 = 类型 IR 可证) ------------------------
+    // ---- semantic classification face (batch 2: real reference = provable by type IR) ------------------------
 
     #[test]
     fn shadow_site_when_cross_root_has_own_decl() {
-        // proj-a 查询 ITEM_ID(自己的 types 声明):proj-b 使用处是**语法
-        // 同名**——proj-b 有自己的 ITEM_ID 声明(异 IR 节点)→ Shadow,
-        // 证据 = proj-b 自己的 types.xml 声明文件。
+        // proj-a queries ITEM_ID (its own types declaration): the proj-b usage site is **syntactically
+        // same-named**—proj-b has its own ITEM_ID declaration (different IR node) → Shadow,
+        // evidence = proj-b's own types.xml declaration file.
         let (registry, engine) = build();
         let (line1, character) = probe_of(A_AVATAR, "Type");
         let (target, classified) = engine
@@ -1835,7 +1835,7 @@ mod tests {
             shadow[0].evidence.as_deref(),
             Some("/proj-b/scripts/entity_defs/types.xml")
         );
-        // 同 root 站点 = 真实语义引用,证据 == 查询声明。
+        // same-root site = real semantic reference, evidence == query declaration.
         let semantic = classified
             .iter()
             .find(|c| c.site.uri.starts_with("/proj-a"))
@@ -1849,8 +1849,8 @@ mod tests {
 
     #[test]
     fn dangling_site_when_cross_root_cannot_resolve() {
-        // proj-b 无 types.xml 也无同名实体 def:使用处不可解析 → Dangling,
-        // 无证据(不猜)。
+        // proj-b has neither types.xml nor a same-named entity def: usage site unresolvable → Dangling,
+        // no evidence (no guessing).
         let registry = registry();
         let mut engine = HoverEngine::new();
         for (path, text) in [
@@ -1885,13 +1885,13 @@ mod tests {
         let (registry, engine) = build();
         let (line1, character) = probe_of(A_AVATAR, "Type");
         let key = key_for(&registry, "/proj-a/scripts/entity_defs/Avatar.def");
-        // 不含声明:只剩 proj-a 同声明站点,proj-b Shadow 不入列。
+        // without declaration: only proj-a's same-declaration site remains, proj-b Shadow not listed.
         let filtered = engine
             .semantic_reference_locations(&key, A_AVATAR, line1 as u32 - 1, character, false)
             .expect("filtered locations");
         assert!(filtered.iter().all(|loc| loc.uri.starts_with("/proj-a")));
         assert_eq!(filtered.len(), 1);
-        // 含声明:声明先行 + 同声明站点;全量位置面比过滤面多 proj-b 位。
+        // with declaration: declaration first + same-declaration sites; the full positional face has one more proj-b position than the filter face.
         let with_decl = engine
             .semantic_reference_locations(&key, A_AVATAR, line1 as u32 - 1, character, true)
             .expect("filtered with decl");
@@ -1905,8 +1905,8 @@ mod tests {
 
     #[test]
     fn interface_missing_decl_sites_dangle() {
-        // 接口 def 缺失(同 root):位置面照列站点(批 1 先例),语义面
-        // 如实 Dangling(站点域不可解析),无证据。
+        // interface def missing (same root): positional face still lists sites (batch 1 precedent), semantic face
+        // truthfully Dangling (site domain unresolvable), no evidence.
         let (registry, mut engine) = registry_holder();
         let missing = "<root>\n  <Interfaces>\n    <Interface> GHOST_IFACE </Interface>\n  </Interfaces>\n</root>\n";
         engine.update(
@@ -1925,7 +1925,7 @@ mod tests {
         assert_eq!(classified.len(), 1);
         assert_eq!(classified[0].semantic, SemanticClass::Dangling);
         assert_eq!(classified[0].evidence, None);
-        // 过滤面:全 Dangling → 空结果 None(不虚构)。
+        // filter face: all Dangling → empty result None (nothing fabricated).
         assert_eq!(
             engine.semantic_reference_locations(
                 &key_for(&registry, "/proj-a/scripts/entity_defs/IfaceMissing.def"),
@@ -1940,9 +1940,9 @@ mod tests {
 
     #[test]
     fn interface_shadow_across_trees_in_same_root() {
-        // 同一 root 两棵 entity_defs 树:树 2 有自己的 ROLE.def 接口——
-        // 树 1 查询的 ROLE 引用在树 2 的使用处 = 同名异声明(Shadow),
-        // 域按站点路径走查,root 相同不影响判定。
+        // two entity_defs trees under the same root: tree 2 has its own ROLE.def interface—
+        // a ROLE reference queried from tree 1 used in tree 2 = same-named different declaration (Shadow),
+        // the domain walks by site path, same root does not affect the verdict.
         let registry = registry();
         let mut engine = HoverEngine::new();
         let tree_one =
@@ -1995,7 +1995,7 @@ mod tests {
 
     #[test]
     fn types_xml_face_classifies_cross_root_shadow() {
-        // types.xml 查询面(声明名探针)同分类口径:proj-b 使用处 Shadow。
+        // the types.xml query face (declaration-name probe) uses the same classification basis: proj-b usage site is Shadow.
         let (registry, engine) = build();
         let (line1, character) = probe_at_decl(A_TYPES, "ITEM_ID");
         let (target, classified) = engine
@@ -2018,7 +2018,7 @@ mod tests {
 
     #[test]
     fn classified_face_absent_for_non_corpus_kinds() {
-        // entities.xml / alias.xml 无引用面(与位置面同闸)。
+        // entities.xml / alias.xml have no reference face (same gate as the positional face).
         let (registry, mut engine) = registry_holder();
         engine.update(
             key_for(&registry, "/proj-a/scripts/entities.xml"),
@@ -2034,10 +2034,10 @@ mod tests {
 
     #[test]
     fn root_removal_drops_stale_sites_and_keeps_query_domain() {
-        // RUST-149 横切(root 移除):撤掉 proj-b 根后其文件被扇出摘除
-        // (corpus/texts/path_roots 清)——站点收集不再扫到 proj-b(陈旧
-        // 站点整个消失,不会以 Shadow/Dangling 形态虚报);查询域(proj-a)
-        // 分类不变(仍 Semantic,证据仍是同根声明)。
+        // RUST-149 crosscut (root removal): after the proj-b root is removed its files are detached by fan-out
+        // (corpus/texts/path_roots cleared)—site collection no longer scans proj-b (stale
+        // sites disappear entirely, not falsely reported as Shadow/Dangling); the query domain (proj-a)
+        // classification unchanged (still Semantic, evidence is still the same-root declaration).
         let (registry, mut engine) = build();
         let (line1, character) = probe_of(A_AVATAR, "Type");
         let key = key_for(&registry, "/proj-a/scripts/entity_defs/Avatar.def");

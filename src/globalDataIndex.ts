@@ -5,21 +5,21 @@ import { findFilesAcrossRoots, getExternalScanRoots } from './scanRoots';
 import { PY_SCAN_EXCLUDE } from './backend/pythonScanRules';
 import { getKbeAliases } from './kbeModuleIndex';
 
-// GLOBDATA-001(2026-10-30 用户令):KBEngine.globalData / baseAppData /
-// cellAppData 三个跨进程数据字典的键访问索引。引擎侧事实(源码核验,
-// /home/cui/workspaces/kbengine):三者为 GlobalDataClient(Dict[str, Any])
-// 模块属性,key/value 经 script::Pickler(pickle.dumps)序列化→dbmgr
-// GlobalDataServer 广播→接收侧 Pickler::unpickle 还原同一 Python 对象
-// (globaldata_client.cpp:98-104、entity_app.h:1261-1308)——一侧设置的
-// 类型在另一侧可恢复,故写点值类型可在读点推导。拓扑:globalData→全部
-// 进程、baseAppData→仅 baseapp、cellAppData→仅 cellapp(globaldata_
+// GLOBDATA-001 (user order 2026-10-30): key-access index over KBEngine.globalData / baseAppData /
+// cellAppData, the three cross-process data dicts. Engine-side facts (verified against source at
+// /home/cui/workspaces/kbengine): all three are GlobalDataClient (Dict[str, Any]) module attributes;
+// key/value go through script::Pickler (pickle.dumps) serialization → dbmgr
+// GlobalDataServer broadcast → the receiving side's Pickler::unpickle restores the same Python object
+// (globaldata_client.cpp:98-104, entity_app.h:1261-1308) — a type set on one side
+// is recoverable on the other, so write-site value types can be inferred at read sites. Topology: globalData → all
+// processes, baseAppData → baseapp only, cellAppData → cellapp only (globaldata_
 // server.cpp:60-110)。
 //
-// 键粒度(用户定口径):字符串字面量按键值、标识符按键名文本;计算键
-// `"SERVER_" + str(id)` / f"SERVER_{id}" 归一化为「字面量骨架 + `*` 通配」
-// 签名(如 SERVER_*),同签名即同键族互链;全动态(a + b,无字面量锚点)
-// 不索引。写点 `[K] = RHS`(增强赋值算写但无值类型)、读点 `[K]` 与
-// `.get(K[, default])`。纯逻辑扫描面不依赖 vscode,索引类仿 WorkspaceIndex
+// Key granularity (user-set caliber): string literals by their value, identifiers by their name text; computed keys
+// `"SERVER_" + str(id)` / f"SERVER_{id}" normalize to a "literal skeleton + `*` wildcard"
+// signature (e.g. SERVER_*); the same signature links keys into one family; fully dynamic (a + b, no literal anchor)
+// is not indexed. Write sites `[K] = RHS` (augmented assignment counts as a write with no value type), read sites `[K]`, and
+// `.get(K[, default])`. The pure-logic scan face does not depend on vscode; the index class mirrors WorkspaceIndex
 // (cache/revisions/building + findFilesAcrossRoots + watcher + noteSaved)。
 
 import {
@@ -58,9 +58,9 @@ export {
 } from './backend/globalDataIndexCore';
 
 /**
- * AUD-068:文件所属作用域根(跨进程字典不跨工程/集群共享命名空间)。
- * 最深的 workspace 根前缀,否则外部扫描根(assetsRoot)前缀,否则 ''(独立
- * 作用域)。倒排键与查询都带根身份,不同根同名键不再互跳。
+ * AUD-068: the scope root a file belongs to (cross-process dicts do not share a namespace across projects/clusters).
+ * Deepest workspace root prefix, else the external scan root (assetsRoot) prefix, else '' (independent
+ * scope). Both inverted keys and queries carry root identity; same-named keys in different roots no longer cross-jump.
  */
 export function resolveScopeRoot(fsPath: string): string {
   let best: string | null = null;
@@ -87,10 +87,10 @@ const siteKey = (root: string, dict: string, keySignature: string): string =>
   `${root}\u0000${dict}\u0000${keySignature}`;
 
 /**
- * AUD-076(R4-F11):预算化倒排提交——移除旧访问 + 新增新访问,每片
- * `EDIT_COMMIT_ACCESS_SLICE` 个访问让出一个宏任务节拍。提交本身
- * 不可中途取消(中断会留半提交状态),但片间让路保证宿主不被连续
- * 占用;是否放行由调用方在提交前一次性复核(仅最新代进提交)。
+ * AUD-076 (R4-F11): budgeted inverted-index commit — remove old accesses + add new accesses, yielding a macro-task
+ * beat every `EDIT_COMMIT_ACCESS_SLICE` accesses. The commit itself cannot be cancelled midway
+ * (an interruption would leave a half-committed state), but yielding between slices keeps the host from being
+ * held continuously; whether to proceed is re-checked once by the caller before the commit (only the newest generation commits).
  */
 export async function replaceFileSitesSliced(
   byKey: Map<string, KbeDataDictSite[]>,
@@ -104,9 +104,9 @@ export async function replaceFileSitesSliced(
   const root = resolveScopeRoot(fsPath);
   let sliceCount = 0;
   let maxSliceMs = 0;
-  // P1-1:总撤数据源——有文件正向映射按映射扫净(覆盖任何在飞交错:同步提交/
-  // 撤根/失效清倒排后,本文件全部旧站点一次扫净,旧键不被复活);无簿记的
-  // 直接调用方回退 previous 列表。
+  // P1-1: total-withdrawal data source — files with a forward map are swept by that map (covers any in-flight interleaving: sync commit/
+  // root removal/invalidation clearing the inverted index sweeps all old sites of this file in one pass, so old keys are not revived); callers
+  // without bookkeeping fall back to the previous list.
   const owned = keysByFile?.get(fsPath);
   const removalKeys: string[] = owned
     ? [...owned]
@@ -114,8 +114,8 @@ export async function replaceFileSitesSliced(
         .filter(access => access.keySignature !== null)
         .map(access => siteKey(root, access.dict, access.keySignature as string));
   for (let start = 0; start < removalKeys.length; start += accessSlice) {
-    // P1(复审 2026-11-24):让路恢复点先复核再写。修前检查只在写后,
-    // 让出节拍期间文本被删/被换时,恢复首片必先漏写一片才停。
+    // P1 (review 2026-11-24): the yield resume point re-checks before writing. Before the fix the check came only after writing,
+    // so if the text was deleted/replaced during the yielded beat, resuming the first slice always missed one slice before stopping.
     if (isStale?.()) {
       return { sliceCount, maxSliceMs };
     }
@@ -138,8 +138,8 @@ export async function replaceFileSitesSliced(
     sliceCount += 1;
     maxSliceMs = Math.max(maxSliceMs, performance.now() - t0);
     if (end < removalKeys.length) {
-      // P1-1:提交期间文本被取代(缩文件/新编辑)→ 停止续写旧分片。部分
-      // 已落站点已在 keysByFile 登记,留给下一次提交总撤,旧键不复活。
+      // P1-1: text replaced during commit (file shrank / new edit) → stop writing remaining old slices. Sites already
+      // committed are registered in keysByFile and left for the next commit's total withdrawal; old keys are not revived.
       if (isStale?.()) {
         return { sliceCount, maxSliceMs };
       }
@@ -152,8 +152,8 @@ export async function replaceFileSitesSliced(
     keysByFile.set(fsPath, keys);
   }
   for (let start = 0; start < next.length; start += accessSlice) {
-    // P1(复审 2026-11-24):同恢复点复核——删除落在让路窗口时,续写
-    // 新增分片前必须停,否则已删文件的键整片漏回倒排。
+    // P1 (review 2026-11-24): same resume-point re-check — when a deletion lands in the yield window, writing
+    // new slices must stop first, otherwise the deleted file's keys leak a whole slice back into the inverted index.
     if (isStale?.()) {
       return { sliceCount, maxSliceMs };
     }
@@ -185,33 +185,33 @@ export async function replaceFileSitesSliced(
 export const INITIAL_SCAN_CONCURRENCY = 8;
 export const REBUILD_SCAN_CONCURRENCY = 8;
 
-/** 单文件的索引缓存项:访问记录 + 该文件调用键引用的函数名集(依赖追踪) */
+/** Per-file index cache entry: access records + the set of function names referenced by the file's call keys (dependency tracking) */
 interface FileIndexEntry {
   accesses: KbeDataDictAccess[];
   callFns: Set<string>;
 }
 
 /**
- * 跨文件字典键索引(仿 WorkspaceIndex):首次查询建全量索引 +
- * watcher 增量失效,`noteSaved` 走编辑器路径免读盘;查询走内存
- * `(dict, 键签名) → 访问点[]`,不每次重扫。单实例由 extension 装配,
- * references/definition 共用。
+ * Cross-file dict key index (modeled on WorkspaceIndex): the first query builds the full index +
+ * watcher-driven incremental invalidation; `noteSaved` takes the editor path to skip disk reads; queries hit the
+ * in-memory `(dict, key signature) → access sites[]` without rescanning every time. A single instance is
+ * assembled by extension and shared by references/definition.
  */
 export class GlobalDataDictIndex {
   private readonly cache = new Map<string, FileIndexEntry>();
   private readonly building = new Map<string, Promise<{ accesses: KbeDataDictAccess[] } | null>>();
   private readonly byKey = new Map<string, KbeDataDictSite[]>();
   /**
-   * P1-1:文件 → 其当前贡献的全部倒排键(正向映射)。撤源以本表为准总撤,
-   * 不依赖 previous 访问列表——在飞分批提交与同步提交/撤根/失效交错的
-   * 任何窗口下,本文件旧站点一次扫净,删掉的键不被旧任务续写复活。
+   * P1-1: file → all inverted keys it currently contributes (forward map). Withdrawals sweep against this table,
+   * not the previous access list — under any window where in-flight sliced commits interleave with sync commits/
+   * root removal/invalidation, the file's old sites are swept in one pass and deleted keys are not revived by old tasks still writing.
    */
   private readonly keysByFile = new Map<string, Set<string>>();
-  /** 每文件 `def Fn` → return 表达式列表(函数调用键跨文件解析用) */
+  /** Per file: `def Fn` → list of return expressions (for cross-file resolution of function call keys) */
   private readonly fnDefsByFile = new Map<string, Map<string, string[]>>();
-  /** 函数名 → 引用它的调用键文件集(函数定义变化时重扫这些文件) */
+  /** Function name → set of files whose call keys reference it (rescan those files when the function definition changes) */
   private readonly callKeyDependents = new Map<string, Set<string>>();
-  /** 待处理调用键依赖重扫(冷启动/重建时一并等待,防查询时索引未收敛) */
+  /** Pending call-key dependency rescans (awaited together on cold start/rebuild, so queries never see an unconverged index) */
   private readonly pendingDependentIndexes = new Set<Promise<unknown>>();
   private readonly revisions = new Map<string, number>();
   private watchers: vscode.Disposable[] = [];
@@ -220,21 +220,21 @@ export class GlobalDataDictIndex {
   private closeListener?: vscode.Disposable;
   private foldersListener?: vscode.Disposable;
   private renameListener?: vscode.Disposable;
-  /** 当前脏(未保存)编辑的 .py 文档;弃改关闭时据此回读盘版本。 */
+  /** .py documents currently dirty (unsaved) from edits; used to read the disk version back on a discard-close. */
   private readonly dirtyDocs = new Set<string>();
-  /** 根集世代:removeRoot/invalidate 前进,在飞旧读不得发布旧根(AUD-071)。 */
+  /** Root-set generation: advanced by removeRoot/invalidate so in-flight old reads cannot publish the old root (AUD-071). */
   private generation = 0;
   private started = false;
   private starting?: Promise<void>;
   private disposed = false;
   /**
-   * AUD-076:大文件编辑路径的最新缓冲快照(noteSaved 登记,异步重扫
-   * 迭代开始时读——同一文件的连续编辑自然合并为最新一份)。
+   * AUD-076: latest buffered snapshot of the large-file edit path (registered by noteSaved and read at the
+   * start of each async rescan iteration — consecutive edits of the same file naturally coalesce into the newest one).
    */
   private readonly editBuffers = new Map<string, string>();
-  /** AUD-076:每文件在飞异步重扫(合并窗:在飞时新编辑只更新缓冲+revision) */
+  /** AUD-076: per-file in-flight async rescan (merge window: while in flight, a new edit only updates the buffer + revision) */
   private readonly editInProgress = new Set<string>();
-  /** AUD-076:最近一次大文件编辑重扫统计(测试与诊断取证最大执行片) */
+  /** AUD-076: stats of the latest large-file edit rescan (tests and diagnostics capture the largest execution slice) */
   readonly lastEditStats = {
     commits: 0,
     scansCancelled: 0,
@@ -242,14 +242,14 @@ export class GlobalDataDictIndex {
     sliceCount: 0
   };
 
-  /** KODE-PERF-003:测试面——编辑缓冲残留条目数(收敛提交后应归零)。 */
+  /** KODE-PERF-003: test face — count of leftover edit-buffer entries (should drop to zero after a converged commit). */
   editBufferEntryCountForTests(): number {
     return this.editBuffers.size;
   }
 
   constructor(private readonly pyGlob = '**/*.py') {}
 
-  /** 首次使用时建全量索引并挂 watcher(幂等)。 */
+  /** Builds the full index and attaches the watcher on first use (idempotent). */
   async ensureStarted(): Promise<void> {
     if (this.started || this.disposed) {
       return;
@@ -280,17 +280,17 @@ export class GlobalDataDictIndex {
       if (!fsPath.endsWith('.py')) {
         return;
       }
-      // KODE-AUD-005:关文档释放异步缓冲——在飞异步扫描若仍持旧文本,源已清,
-      // 其提交前源复核不一致将跳过,不把已关闭文件的缓冲文本回写进索引。
+      // KODE-AUD-005: closing a document releases its async buffer — if an in-flight async scan still holds old text, the source is gone,
+      // so its pre-commit source check mismatches and it skips, never writing the closed file's buffered text back into the index.
       this.editBuffers.delete(fsPath);
-      // 弃改关闭:缓冲消失,回读盘版本覆盖索引(干净关闭为 no-op 不丢正确索引)
+      // Discard-close: the buffer vanishes and the disk version is read back over the index (a clean close is a no-op that keeps the correct index)
       if (this.dirtyDocs.delete(fsPath)) {
         this.revisions.set(fsPath, (this.revisions.get(fsPath) ?? 0) + 1);
         void this.indexFile(document.uri);
       }
     });
     this.foldersListener ??= vscode.workspace.onDidChangeWorkspaceFolders(event => {
-      // AUD-071:根集变化——移除根立即撤回其贡献;添加根/资产根切换整库重建
+      // AUD-071: root-set change — removing a root withdraws its contributions immediately; adding a root/switching the assets root rebuilds the whole library
       const removed = (event as { removed?: ReadonlyArray<{ uri: { fsPath: string } }> }).removed ?? [];
       const added = (event as { added?: ReadonlyArray<{ uri: { fsPath: string } }> }).added ?? [];
       for (const folder of removed) {
@@ -307,14 +307,14 @@ export class GlobalDataDictIndex {
         const entry = this.cache.get(oldUri.fsPath);
         this.replaceFileSites(oldUri.fsPath, []);
         this.cache.delete(oldUri.fsPath);
-        // P1(复审 2026-11-24):与删除同族——旧路径缓冲不清,重算循环
-        // 会把已移走文件的全键以旧路径重新提交。
+        // P1 (review 2026-11-24): same family as deletion — if the old-path buffer is not cleared, the recompute
+        // loop resubmits all keys of the moved file under the old path.
         this.editBuffers.delete(oldUri.fsPath);
         if (newUri.fsPath.endsWith('.py')) {
           if (entry) {
             this.cache.set(newUri.fsPath, entry);
             this.replaceFileSites(newUri.fsPath, entry.accesses);
-            // 函数定义表随文件移动;调用键依赖表键从旧路径改新路径
+            // The function definition table moves with the file; call-key dependency table keys change from the old path to the new path
             const defs = this.fnDefsByFile.get(oldUri.fsPath);
             if (defs) {
               this.fnDefsByFile.delete(oldUri.fsPath);
@@ -341,17 +341,17 @@ export class GlobalDataDictIndex {
       }
     }
     const initialRevisions = new Map(this.revisions);
-    // AUD-074(R4-F09):监听先挂——初扫到挂 watcher 之间的空窗会让真实
-    // create/change/delete 事件丢失(捕获旧字节后删文件→幽灵写点,捕获后
-    // 改文件→旧内容发布)。watcher 先于 findFiles/扫描创建:变更升 revision
-    // 使在飞旧读作废(AUD-070 追读接手),删除撤 cache+revision;扫描 worker
-    // 对升过 revision 的文件跳过交由监听器,监听与全扫互不覆盖(最新者胜)。
+    // AUD-074 (R4-F09): attach the listener first — the gap between the initial scan and attaching the watcher loses real
+    // create/change/delete events (old bytes captured, then the file deleted → phantom write site; captured, then
+    // the file changed → stale content published). The watcher is created before findFiles/the scan: a change bumps revision
+    // so in-flight old reads are invalidated (AUD-070 catch-up read takes over), a deletion withdraws cache + revision; the scan worker
+    // skips files whose revision rose and defers to the listener, so listener and full scan never overwrite each other (newest wins).
     const watcher = vscode.workspace.createFileSystemWatcher(this.pyGlob);
     watcher.onDidCreate(uri => {
       void this.indexFile(uri);
     });
     watcher.onDidChange(uri => {
-      // AUD-070:变更升 revision——在飞读盘若读到旧字节即作废,由追读接手
+      // AUD-070: a change bumps revision — an in-flight disk read that captured old bytes is invalidated, and the catch-up read takes over
       this.revisions.set(uri.fsPath, (this.revisions.get(uri.fsPath) ?? 0) + 1);
       void this.indexFile(uri);
     });
@@ -359,8 +359,8 @@ export class GlobalDataDictIndex {
       this.revisions.set(uri.fsPath, (this.revisions.get(uri.fsPath) ?? 0) + 1);
       this.replaceFileSites(uri.fsPath, []);
       this.cache.delete(uri.fsPath);
-      // P1(复审 2026-11-24):删除必须清编辑缓冲——缓冲残留时在飞重算
-      // 循环会以新代次重读旧文本,把已删文件的全键重新提交(旧键复活)。
+      // P1 (review 2026-11-24): deletion must clear the edit buffer — with buffer residue, an in-flight recompute
+      // loop re-reads the old text under a new generation and resubmits all keys of the deleted file (old keys revived).
       this.editBuffers.delete(uri.fsPath);
     });
     this.watchers.push(watcher);
@@ -369,9 +369,9 @@ export class GlobalDataDictIndex {
       return;
     }
     let nextFile = 0;
-    // KR-AUD-29:循环头捕获扫描起始 generation——初扫中 removeRoot/invalidate
-    // 升代后,尚未认领的文件不得再以新一代身份提交(空根身份复活,AUD-071)。
-    // 在飞 indexFile 已按各自调用时 generation 守卫,这里补循环头同口径复核。
+    // KR-AUD-29: the loop head captures the generation at scan start — once removeRoot/invalidate
+    // bumps the generation mid-scan, unclaimed files must not commit under the new generation's identity (reviving an empty-root identity, AUD-071).
+    // In-flight indexFile calls are already guarded by their own call-time generation; this adds the same-caliber check at the loop head.
     const scanGeneration = this.generation;
     const scanWorker = async (): Promise<void> => {
       while (!this.disposed && nextFile < files.length) {
@@ -389,7 +389,7 @@ export class GlobalDataDictIndex {
     if (this.disposed) {
       return;
     }
-    // 调用键依赖重扫(函数定义晚到触发的重扫)收敛后才算索引就绪
+    // The index counts as ready only after call-key dependency rescans (triggered by late-arriving function definitions) converge
     await this.drainPendingDependents();
     if (this.disposed) {
       return;
@@ -425,17 +425,17 @@ export class GlobalDataDictIndex {
     this.pendingDependentIndexes.clear();
   }
 
-  /** 单文件建/重建索引;并发去重(同文件不重复读)。 */
+  /** Builds/rebuilds the index for one file; concurrent calls are deduped (the same file is never read twice). */
   private indexFile(uri: vscode.Uri): Promise<{ accesses: KbeDataDictAccess[] } | null> {
     if (this.disposed) {
       return Promise.resolve(null);
     }
     const fsPath = uri.fsPath;
-    // AUD-070:在飞读盘期间又来变更——不吞,等先前读结束后核对 revision,
-    // 有更新版本(升过)则由本读追赶重读最新;无更新版本则直接沿用先前结果。
+    // AUD-070: a change arrives while a disk read is in flight — do not swallow it; once the earlier read ends, compare revisions,
+    // and if a newer version exists (revision rose) this read chases it and re-reads the latest; otherwise it reuses the earlier result.
     const prior = this.building.get(fsPath) ?? null;
     const revision = this.revisions.get(fsPath) ?? 0;
-    // AUD-071:根集变化(removeRoot/invalidate)升 generation,旧读作废不发布旧根
+    // AUD-071: root-set changes (removeRoot/invalidate) bump generation, invalidating old reads so the old root is never published
     const generation = this.generation;
     const holder: { task: Promise<{ accesses: KbeDataDictAccess[] } | null> } = {
       task: Promise.resolve(null)
@@ -463,7 +463,7 @@ export class GlobalDataDictIndex {
           return this.cache.get(fsPath) ?? null;
         }
         const text = Buffer.from(bytes).toString('utf8');
-        // 冷扫让出宿主:正则扫描轻,逐文件一个宏任务节拍即可
+        // Cold scans yield the host: regex scanning is cheap, so one macro-task beat per file suffices
         await new Promise<void>(resolve => setImmediate(resolve));
         if (
           this.disposed ||
@@ -481,7 +481,7 @@ export class GlobalDataDictIndex {
         }
         return null;
       } finally {
-        // 只清自己占位的项(后到变更会覆盖 slot,不得误删其追读)
+        // Clear only the entries this read occupies (a later change overwrites the slot and its catch-up read must not be removed by mistake)
         if (this.building.get(fsPath) === holder.task) {
           this.building.delete(fsPath);
         }
@@ -491,9 +491,9 @@ export class GlobalDataDictIndex {
     return holder.task;
   }
 
-  /** 重扫文件文本并同步倒排(byKey)+ 函数定义表 + 调用键依赖刷新 */
+  /** Rescan a file's text and update the inverted index (byKey) + function definition table + call-key dependency refresh */
   private commitFile(fsPath: string, text: string): void {
-    // 先落函数定义表(解析器据此现解;同文件调用链也可见),差异函数记下
+    // Land the function definition table first (the resolver resolves live from it; same-file call chains are visible too), recording changed functions
     const changedFns = this.updateFnDefs(fsPath, text);
     const aliases = getKbeAliases(text);
     const newCallFns = new Set<string>();
@@ -515,12 +515,12 @@ export class GlobalDataDictIndex {
     this.reindexCallKeyDependents(changedFns, fsPath);
   }
 
-  /** 函数调用键的现解解析器(跨文件;闭包现读 fnDefsByFile,不缓存) */
+  /** Live resolver for function call keys (cross-file; the closure reads fnDefsByFile live, no caching) */
   private buildCallKeyResolver(): (fn: string) => string[] | null {
     return (fn: string) => resolveFunctionReturns(fn, this.fnDefsByFile, 0, new Set());
   }
 
-  /** 更新文件函数定义表,返回与旧表差异的函数名集(新增/删除/return 变) */
+  /** Updates a file's function definition table, returning the set of function names that differ from the old table (added/removed/return changed) */
   private updateFnDefs(fsPath: string, text: string): string[] {
     const fnDefs = extractFunctionReturns(text);
     const prev = this.fnDefsByFile.get(fsPath);
@@ -529,7 +529,7 @@ export class GlobalDataDictIndex {
     return changed;
   }
 
-  /** 调用键依赖表:文件不再引用某 fn → 移除;新引用 → 加入 */
+  /** Call-key dependency table: a file no longer referencing an fn → remove it; a new reference → add it */
   private updateCallKeyDependents(
     fsPath: string,
     previousCallFns: ReadonlySet<string>,
@@ -552,7 +552,7 @@ export class GlobalDataDictIndex {
     }
   }
 
-  /** 函数定义变化 → 重扫引用该函数调用键的其它文件(签名已变/变可解) */
+  /** Function definition changed → rescan the other files whose call keys reference that function (signature changed / became resolvable) */
   private reindexCallKeyDependents(
     changedFns: ReadonlySet<string> | readonly string[],
     exceptFile: string
@@ -573,7 +573,7 @@ export class GlobalDataDictIndex {
     }
   }
 
-  /** 冷启动/重建时等待所有在飞调用键依赖重扫收敛(防查询时索引未定) */
+  /** On cold start/rebuild, wait for all in-flight call-key dependency rescans to converge (so queries never see an unsettled index) */
   private async drainPendingDependents(): Promise<void> {
     while (!this.disposed && this.pendingDependentIndexes.size > 0) {
       await Promise.all([...this.pendingDependentIndexes]);
@@ -581,17 +581,17 @@ export class GlobalDataDictIndex {
   }
 
   /**
-   * 函数调用键的现解签名(跨文件,现算不缓存);Fn 不在工作区/无静态可求
-   * return/递归自指/深度超限 → null(不硬猜)。查询面与索引面共用。
+   * Live-resolved signatures for a function call key (cross-file, computed fresh, not cached); Fn not in the workspace/
+   * no statically computable return/recursively self-referential/depth exceeded → null (no hard guessing). Shared by the query and index faces.
    */
   resolveCallSignatures(fn: string): string[] | null {
     return resolveFunctionReturns(fn, this.fnDefsByFile, 0, new Set());
   }
 
   /**
-   * 保存时由编辑器路径直接刷新(免读盘);脏标记随之维护。
-   * AUD-076(R4-F11):超过预算的文档改走异步预算化重扫(合并连续编辑/
-   * 取消旧代/切片限阻塞),预算内的小文件保持同步即时刷新。
+   * Refreshed directly by the editor path on save (no disk read); the dirty flag is maintained alongside.
+   * AUD-076 (R4-F11): documents over budget switch to an async budgeted rescan (coalescing consecutive edits/
+   * cancelling the old generation/slicing to bound blocking), while small files within budget keep synchronous instant refresh.
    */
   noteSaved(document: vscode.TextDocument): void {
     if (this.disposed) {
@@ -612,15 +612,15 @@ export class GlobalDataDictIndex {
       this.scheduleEditRecompute(document.uri.fsPath);
       return;
     }
-    // KODE-AUD-005:同步提交前释放异步缓冲。同文件此前曾超阈值(在飞异步扫描
-    // 持有旧文本于 editBuffers),缩为小文件改走同步路径时若不清,在飞循环
-    // (runEditRecompute 顶部)重读 editBuffers 旧文本并回写,覆盖本处刚提交的
-    // 新内容。清后:在飞循环下轮读 undefined 即返回,或提交前源复核不一致而跳过。
-    // P1-1:同文件在飞(大文件异步重扫未收敛)时同步提交会与在飞循环的分批
-    // 提交交错——同步提交清缓冲/总撤后,在飞循环剩余分片仍补写旧键复活。
-    // 改为登记缓冲交回在飞循环(覆盖旧快照),revision 已升使在飞提交的
-    // 片间复核判陈旧、弃余片;本循环下轮读新缓冲重扫,收敛最新文本。
-    // 提交自身不可中途取消,缓冲+revision 是唯一安全面。
+    // KODE-AUD-005: release the async buffer before a sync commit. If this file previously exceeded the threshold (an in-flight async scan
+    // holding its old text in editBuffers) and has since shrunk to a small file taking the sync path, skipping the clear lets the in-flight loop
+    // (top of runEditRecompute) re-read the old editBuffers text and write it back, overwriting the content just committed here.
+    // Once cleared: the in-flight loop reads undefined next round and returns, or skips on a pre-commit source check mismatch.
+    // P1-1: when the same file has an in-flight scan (large-file async rescan not yet converged), a sync commit interleaves with the in-flight
+    // loop's sliced commits — after the sync commit clears the buffer and withdraws everything, the in-flight loop's remaining slices still backfill old keys, reviving them.
+    // Instead, register the buffer and hand it back to the in-flight loop (overwriting the old snapshot); the already-bumped revision makes
+    // the in-flight commit's inter-slice checks see stale and drop the remaining slices; this loop re-reads the new buffer next round and converges on the latest text.
+    // The commit itself cannot be cancelled midway, so buffer + revision are the only safe lever.
     if (this.editInProgress.has(document.uri.fsPath)) {
       this.editBuffers.set(document.uri.fsPath, text);
       return;
@@ -630,8 +630,8 @@ export class GlobalDataDictIndex {
   }
 
   /**
-   * AUD-076:调度大文件异步重扫。合并窗 = 同文件在飞时只更新缓冲+revision,
-   * 由在飞循环复核后重扫(取消旧代);无在飞则启动一个(逐代最新者胜)。
+   * AUD-076: schedule a large-file async rescan. Merge window = while the same file is in flight, only update the buffer + revision,
+   * and the in-flight loop re-checks then rescans (cancelling the old generation); with nothing in flight, start one (newest per generation wins).
    */
   private scheduleEditRecompute(fsPath: string): void {
     if (this.disposed) {
@@ -645,15 +645,15 @@ export class GlobalDataDictIndex {
   }
 
   /**
-   * AUD-076:预算化编辑重扫循环。每次迭代捕获 revision/generation 与最新
-   * 缓冲,切片扫描(片间让路+复核取消);扫描被取消(旧代)则循环重扫;
-   * 扫描完成后一次性复核,最新者才进倒排提交(提交自身不可中途取消)。
-   * 提交期间又来新编辑 → 提交完成(书账不可中断)后循环重扫,最终收敛最新。
+   * AUD-076: budgeted edit rescan loop. Each iteration captures revision/generation and the newest
+   * buffer, then scans in slices (yielding between slices + re-checking for cancellation); a cancelled scan (old generation)
+   * makes the loop rescan; after scanning, a one-shot re-check lets only the newest into the inverted commit (the commit itself cannot be cancelled midway).
+   * A new edit arriving during the commit → the loop rescans after the commit completes (the ledger cannot be interrupted), finally converging on the latest.
    */
   private async runEditRecompute(fsPath: string): Promise<void> {
     try {
-      // 扫描被取消(又来新编辑)时定义表已前进但依赖未重扫;函数差异跨迭代
-      // 累积,提交成功后统一重扫一次,避免取消轮次丢失依赖刷新
+      // When a scan is cancelled (a new edit arrived), the definition table has advanced but dependencies were not rescanned; function diffs accumulate
+      // across iterations and are rescanned once after a successful commit, so cancelled rounds do not lose dependency refreshes
       const pendingReindex = new Set<string>();
       while (!this.disposed) {
         const text = this.editBuffers.get(fsPath);
@@ -666,8 +666,8 @@ export class GlobalDataDictIndex {
           this.disposed ||
           (this.revisions.get(fsPath) ?? 0) !== revision ||
           this.generation !== generation;
-        // 先落函数定义表(解析器据此现解;同文件调用链也可见),差异记入
-        // pendingReindex——取消轮次不丢,提交成功后统一重扫引用方
+        // Land the function definition table first (the resolver resolves live from it; same-file call chains are visible too), recording diffs into
+        // pendingReindex — cancelled rounds lose nothing, and referrers are rescanned together after a successful commit
         const changedFns = this.updateFnDefs(fsPath, text);
         for (const fn of changedFns) {
           pendingReindex.add(fn);
@@ -696,9 +696,9 @@ export class GlobalDataDictIndex {
         }
         this.lastEditStats.maxSliceMs = Math.max(this.lastEditStats.maxSliceMs, scanned.maxSliceMs);
         this.lastEditStats.sliceCount = Math.max(this.lastEditStats.sliceCount, scanned.sliceCount);
-        // KODE-AUD-005:提交前复核缓冲源——同步提交已清缓冲/新编辑已换缓冲时,
-        // 本迭代扫描结果基于旧 text,提交会回写旧内容覆盖新内容。源不一致则
-        // 丢弃本轮(下轮重读最新缓冲),封住「旧任务继续回写」竞态窗口。
+        // KODE-AUD-005: re-check the buffer source before commit — if a sync commit cleared the buffer or a new edit replaced it,
+        // this iteration's scan results are based on the old text, and committing would write old content back over new. On a source mismatch,
+        // drop this round (the next round re-reads the newest buffer), closing the "old task keeps writing back" race window.
         if (this.editBuffers.get(fsPath) !== text) {
           this.lastEditStats.scansCancelled += 1;
           continue;
@@ -717,9 +717,9 @@ export class GlobalDataDictIndex {
           scanned.accesses,
           EDIT_COMMIT_ACCESS_SLICE,
           this.keysByFile,
-          // P1-1:提交期间本代被取代(新编辑/盘变更/失效/撤根升了 revision 或
-          // 代际,或缓冲换文本)→ 停止续写旧分片。已落分片键都进了正向映射,
-          // 下轮(或取代方的总撤)一次扫净,旧键不复活。
+          // P1-1: this generation superseded during commit (a new edit/disk change/invalidation/root removal bumped revision or
+          // generation, or the buffer swapped text) → stop writing remaining old slices. Keys from committed slices are all in the forward map,
+          // so the next round (or the superseding party's total withdrawal) sweeps them in one pass; old keys are not revived.
           () =>
             this.disposed ||
             (this.revisions.get(fsPath) ?? 0) !== revision ||
@@ -730,11 +730,11 @@ export class GlobalDataDictIndex {
         this.lastEditStats.commits += 1;
         this.reindexCallKeyDependents(pendingReindex, fsPath);
         pendingReindex.clear();
-        // 提交期间又来新编辑(revision/代际前进)→ 循环重扫,否则本轮完成
+        // A new edit arriving during the commit (revision/generation advanced) → the loop rescans; otherwise this round completes
         if ((this.revisions.get(fsPath) ?? 0) === revision && this.generation === generation) {
-          // KODE-PERF-003:收敛提交后文本已全部索引进 cache,释放大文件快照,
-          // 不再为已收敛的打开文档积压完整文本(后续新编辑 noteSaved 重新登记,
-          // 不丢编辑;KODE-AUD-005 同步路径/关文档清缓冲不受影响)。
+          // KODE-PERF-003: after a converged commit the text is fully indexed into cache, so release the large-file snapshot and
+          // stop stockpiling full text for converged open documents (later new edits re-register via noteSaved,
+          // losing nothing; the KODE-AUD-005 sync path and document-close buffer clearing are unaffected).
           this.editBuffers.delete(fsPath);
           return;
         }
@@ -744,24 +744,24 @@ export class GlobalDataDictIndex {
     }
   }
 
-  /** (作用域根, 字典, 键签名) 的全部写+读点(走内存索引,不重扫)。 */
+  /** All write + read sites of (scope root, dict, key signature) (via the in-memory index, no rescan). */
   query(dict: string, keySignature: string, root = ''): KbeDataDictSite[] {
     return this.byKey.get(siteKey(root, dict, keySignature)) ?? [];
   }
 
-  /** RUST-004:就绪判定=初扫完成且未弃置。本索引是增量事件驱动面
-   * (noteSaved 无需初扫即可蓄内容),就绪语义只指「工作区初扫」,不指
-   * 「内容可用」——严格就绪门会误伤事件驱动用法,门只在上游
-   * ensureStarted 纪律 + 本 marked 面的显式标注。 */
+  /** RUST-004: readiness = initial scan done and not discarded. This index is an incremental event-driven face
+   * (noteSaved can bank content without an initial scan), so readiness means "workspace initial scan" only,
+   * not "content available" — a strict readiness gate would hurt event-driven usage; the gate stays with upstream
+   * ensureStarted discipline + the explicit annotation on this marked face. */
   get isReady(): boolean {
     return this.started && !this.disposed;
   }
 
-  /** RUST-004:显式标注查询——ready=false 标注「初扫未完成」,sites 仍是
-   * 已入索引的部分真实内容(partial-real),调用方据此可辨「未就绪的部分集」
-   * 与「就绪后的真空集」,绝不把「索引未建」读成「查询结果为空」,也不把
-   * 已索引内容藏成空族(W1 审计修正:强制空族会丢事件驱动面已蓄的真实键)。
-   * plain query() 语义不变(生产消费面都先过 ensureStarted 门)。 */
+  /** RUST-004: explicitly annotated query — ready=false annotates "initial scan unfinished" while sites still hold
+   * partially indexed real content (partial-real); callers can thereby tell "a partial set before readiness"
+   * from "a genuinely empty set after readiness", never reading "index not built" as "query result empty", and never
+   * hiding already-indexed content as an empty family (W1 audit fix: forcing an empty family loses real keys the event-driven face has banked).
+   * plain query() semantics unchanged (all production consumers pass the ensureStarted gate first). */
   queryMarked(
     dict: string,
     keySignature: string,
@@ -771,9 +771,9 @@ export class GlobalDataDictIndex {
   }
 
   /**
-   * (作用域根, 字典) 的全部键族(键签名 → 站点),补全面用(KSEM-DATA-02)。
-   * 与 query 同根身份口径:别根/别字典的键族不入列(工程隔离与三字典
-   * 键空间不相混)。键签名确定序,补全项不随倒排遍历序漂移。
+   * All key families of (scope root, dict) (key signature → sites), for the completion face (KSEM-DATA-02).
+   * Same root-identity caliber as query: key families of other roots/other dicts are not listed (project isolation and the three dicts'
+   * key spaces never mix). Key signatures have a deterministic order, so completion items do not drift with inverted traversal order.
    */
   queryKeyFamilies(
     dict: string,
@@ -790,9 +790,9 @@ export class GlobalDataDictIndex {
     return families.sort((a, b) => a.keySignature.localeCompare(b.keySignature));
   }
 
-  /** RUST-004:键族面显式标注变体(与 queryMarked 同口径;补全面用)。
-   * 未就绪时 families 流出已索引的部分真实键族(W1 审计修正:强制空族
-   * 丢内容),ready=false 由消费面标 isIncomplete/降级呈现。 */
+  /** RUST-004: explicitly annotated variant of the key-family face (same caliber as queryMarked; completion face use).
+   * Before readiness, families stream out the partially indexed real key families (W1 audit fix: forcing an empty family
+   * loses content); ready=false is surfaced by consumers as isIncomplete/a degraded view. */
   queryKeyFamiliesMarked(
     dict: string,
     root = ''
@@ -801,9 +801,9 @@ export class GlobalDataDictIndex {
   }
 
   /**
-   * AUD-071:整根移除(workspace 根或外部 assetsRoot)。立即撤回该根下各文件
-   * 贡献(按该根身份键),并升 generation 使在飞旧读不得重新发布旧根;文件仍属
-   * 其他根(嵌套根)或外部根则重建,否则保持撤回。
+   * AUD-071: whole-root removal (workspace root or external assetsRoot). Immediately withdraw the contributions of
+   * the files under that root (by that root's identity keys) and bump generation so in-flight old reads cannot republish the old root;
+   * files still belonging to another root (nested) or an external root are rebuilt, otherwise the withdrawal stands.
    */
   removeRoot(rootPath: string): void {
     if (this.disposed) {
@@ -815,11 +815,11 @@ export class GlobalDataDictIndex {
       if (fsPath !== rootPath && !fsPath.startsWith(base)) {
         continue;
       }
-      // 撤回该文件在 rootPath 身份下的贡献(嵌套根文件本就不挂 rootPath 键,
-      // 无项可撤)。按文件正向映射总撤 + 根身份前缀过滤:与在飞分批提交
-      // 交错时,已落旧根站点不残留。
+      // Withdraw this file's contributions under the rootPath identity (nested-root files carry no rootPath keys in the first place,
+      // so there is nothing to withdraw). Per-file forward-map total withdrawal + root-identity prefix filter: when interleaved with
+      // in-flight sliced commits, already-committed old-root sites leave no residue.
       this.sweepFileSites(fsPath, rootPath);
-      // 撤回调用键依赖与函数定义表贡献
+      // Withdraw the call-key dependency and function definition table contributions
       this.fnDefsByFile.delete(fsPath);
       for (const fn of entry.callFns) {
         const deps = this.callKeyDependents.get(fn);
@@ -829,7 +829,7 @@ export class GlobalDataDictIndex {
         }
       }
       this.cache.delete(fsPath);
-      // 仍属其他根 → 立即重建;脏文档 → 缓冲优先;无根 → 保持撤回
+      // Still belongs to another root → rebuild immediately; dirty document → buffer takes priority; no root → keep withdrawn
       const dirty = vscode.workspace.textDocuments.find(
         document => document.uri.fsPath === fsPath && document.isDirty
       );
@@ -842,8 +842,8 @@ export class GlobalDataDictIndex {
   }
 
   /**
-   * AUD-071:根集添加/资产根切换——整库失效后重建,新根下文件按新根身份入键;
-   * 旧任务(若在飞)经 generation 作废,不发布旧根。
+   * AUD-071: root-set addition/assets-root switch — invalidate the whole library then rebuild, keying files under the new root by the new root identity;
+   * old tasks (if in flight) are voided via generation and never publish the old root.
    */
   invalidate(): void {
     if (this.disposed) {
@@ -858,7 +858,7 @@ export class GlobalDataDictIndex {
     void this.rebuild();
   }
 
-  /** 按当前根集重扫全部(重建覆盖;根再变则放弃,由新 invalidate 接手)。 */
+  /** Rescan everything under the current root set (the rebuild takes over; abandoned if the root changes again, handed to the new invalidate). */
   private async rebuild(): Promise<void> {
     const generation = this.generation;
     if (this.disposed) {
@@ -868,9 +868,9 @@ export class GlobalDataDictIndex {
     if (this.disposed || this.generation !== generation) {
       return;
     }
-    // KR-AUD-35:有界并发 worker 池(与初扫 INITIAL_SCAN_CONCURRENCY 同口径)——
-    // 原 Promise.all(files.map(indexFile)) 无界,大库 invalidate 一次性打满
-    // 数千 readFile。循环头复核 generation(与初扫 KR-AUD-29 同口径)。
+    // KR-AUD-35: bounded concurrent worker pool (same caliber as the initial scan's INITIAL_SCAN_CONCURRENCY) —
+    // the original Promise.all(files.map(indexFile)) was unbounded, letting one large-library invalidate slam
+    // thousands of readFile calls at once. The loop head re-checks generation (same caliber as the initial scan's KR-AUD-29).
     let nextFile = 0;
     const rebuildWorker = async (): Promise<void> => {
       while (!this.disposed && this.generation === generation && nextFile < files.length) {
@@ -882,9 +882,9 @@ export class GlobalDataDictIndex {
   }
 
   /**
-   * 按文件正向映射撤净该文件的倒排贡献(限 rootPrefix 身份时只撤该根身份
-   * 键)。P1-1:撤源不依赖 previous 访问列表——在飞分批提交只登记了部分
-   * 键时,previous 不全,按列表撤必残留;正向映射逐次登记,任何时刻都全。
+   * Withdraw all of a file's inverted contributions via its forward map (when restricted to a rootPrefix identity, only that root's identity
+   * keys). P1-1: the withdrawal source does not rely on the previous access list — when an in-flight sliced commit has registered only part of
+   * the keys, previous is incomplete and list-based withdrawal always leaves residue; the forward map registers incrementally and is complete at any moment.
    */
   private sweepFileSites(fsPath: string, rootPrefix: string | null): void {
     const owned = this.keysByFile.get(fsPath);
@@ -913,7 +913,7 @@ export class GlobalDataDictIndex {
     }
   }
 
-  /** 文件重扫后替换其贡献的倒排项(先撤旧再进新)。 */
+  /** After a file rescan, replace its contributed inverted entries (withdraw old first, then add new). */
   private replaceFileSites(fsPath: string, next: KbeDataDictAccess[]): void {
     const root = resolveScopeRoot(fsPath);
     this.sweepFileSites(fsPath, null);
@@ -936,9 +936,9 @@ export class GlobalDataDictIndex {
 }
 
 /**
- * 查询面统一路由:普通键 → 单键查询;函数调用键(callFn)→ 现解全部签名
- * 并对每签名查询取并集(一访问点对应多签名);未解出 → 空数组(保持现状
- * null 口径,不硬猜)。definition/references/hover/inlay 同源。
+ * Unified query-face routing: plain key → single-key query; function call key (callFn) → resolve all live signatures
+ * and union the per-signature queries (one access site maps to multiple signatures); unresolved → empty array (keeps the
+ * existing null caliber, no hard guessing). definition/references/hover/inlay all share this source.
  */
 export function queryDataDictSitesForAccess(
   index: GlobalDataDictIndex,
@@ -971,11 +971,11 @@ export function queryDataDictSitesForAccess(
 }
 
 /**
- * RUST-004-W1:上式的显式标注变体——definition/references 生产路由走这里,
- * ready=false 表示初扫仍在飞、sites 是已入索引的部分真实内容(partial-real),
- * 调用方可辨「未就绪的部分集」与「就绪后的真空集」,不把冷空集当已完整。
- * 与 queryMarked 同口径(ready 单源=index.isReady),站点路由复用原函数
- * (同一查询身份与根隔离,不另造第二套解析)。
+ * RUST-004-W1: explicitly annotated variant of the above — the definition/references production routes go through here,
+ * where ready=false means the initial scan is still in flight and sites hold partially indexed real content (partial-real),
+ * letting callers tell "a partial set before readiness" from "a genuinely empty set after readiness", never treating a cold empty set as complete.
+ * Same caliber as queryMarked (single source for ready = index.isReady); site routing reuses the original function
+ * (one query identity with root isolation, no second resolution path invented).
  */
 export function queryDataDictSitesForAccessMarked(
   index: GlobalDataDictIndex,

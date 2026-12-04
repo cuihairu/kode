@@ -1,35 +1,35 @@
-//! KSEM-RPC-01 角色化引用类型。
+//! KSEM-RPC-01 role-typed reference types.
 //!
-//! 引擎事实(kbe/src,行号锚定本地工作区 `../kbengine`):
-//! - **EntityCall = 远程句柄**,携带 `(componentID, 实体 id, 调用类型)`,
-//!   不持有目标对象、不保活、无失效通知(`lib/entitydef/entity_call.h:15`);
-//!   仅可调 `.def` 声明方法,引擎方法/属性不可达(api-core-concepts §1.1);
-//! - **七种调用类型**(`lib/common/common.h:283-291`):CELL/BASE/CLIENT +
-//!   路由变体 CELL_VIA_BASE/BASE_VIA_CELL/CLIENT_VIA_CELL/CLIENT_VIA_BASE;
-//!   via 只描述**传输路径**,方法表仍按目标面查(`entity_call.cpp:85-115`
-//!   switch:CELL_VIA_BASE 同样 findCellMethodDescription);
-//! - **面跳规则**(`entity_call.cpp:136-168`):在 EntityCall 上读
-//!   `.cell`/`.base`/`.client`,服务端构造**新 EntityCall**(同模块→同实体
-//!   类型,`:166`;仅 base 的自身 `cellEntityCall_` 迁移时原地改写——见
-//!   knowledge/entity-migration-and-cross-process-references.md §规则2);
-//!   自名闸先挡(`:136 strcmp(ccattr, TO_NAME_TABLE[type_])`:cell 上再取
-//!   `.cell` 空转被拒);client/bots 组件侧原样返回自身句柄(`:171`);
-//! - **本地 Entity 与 EntityCall 的区分**:同进程引用持实体对象本身
-//!   (引擎 API + 全 def 方法面可用);跨进程只能持 EntityCall;
-//! - **ENTITYCALL 字段类型的取值接受规则**(`lib/entitydef/datatype.cpp:1484`
-//!   `EntityCallType::isSameType`):EntityCall 实例、None、实际 Entity 实例
-//!   三者接受,其余 OUT_TYPE_ERROR;字段默认值 None(`:1506-1508`
+//! Engine facts (kbe/src, line anchors in the local workspace `../kbengine`):
+//! - **EntityCall = remote handle**, carrying `(componentID, entity id, call type)`,
+//!   holds no target object, keeps nothing alive, no invalidation notification (`lib/entitydef/entity_call.h:15`);
+//!   only methods declared in `.def` are callable; engine methods/properties are unreachable (api-core-concepts §1.1);
+//! - **Seven call types** (`lib/common/common.h:283-291`): CELL/BASE/CLIENT +
+//!   routing variants CELL_VIA_BASE/BASE_VIA_CELL/CLIENT_VIA_CELL/CLIENT_VIA_BASE;
+//!   via only describes the **transport path**; the method table is still looked up by the target face (`entity_call.cpp:85-115`
+//!   switch: CELL_VIA_BASE likewise findCellMethodDescription);
+//! - **Face-hop rules** (`entity_call.cpp:136-168`): reading on an EntityCall
+//!   `.cell`/`.base`/`.client`; the server side constructs a **new EntityCall** (same module → same entity
+//!   type, `:166`; only base's own `cellEntityCall_` is rewritten in place on migration — see
+//!   knowledge/entity-migration-and-cross-process-references.md §rule 2);
+//!   the self-name gate blocks first (`:136 strcmp(ccattr, TO_NAME_TABLE[type_]`; fetching again on cell
+//!   `.cell` is rejected as a no-op); client/bots component side returns its own handle as-is (`:171`);
+//! - **Distinction between local Entity and EntityCall**: an in-process reference holds the entity object itself
+//!   (engine API + full def method surface available); cross-process can only hold an EntityCall;
+//! - **Value acceptance rules for the ENTITYCALL field type** (`lib/entitydef/datatype.cpp:1484`
+//!   `EntityCallType::isSameType`): EntityCall instance, None, and actual Entity instance
+//!   are all three accepted, the rest OUT_TYPE_ERROR; the field default is None (`:1506-1508`
 //!   parseDefaultStr Py_RETURN_NONE);
-//! - **具体类未知不猜**:def 的 ENTITYCALL 字段类型本身不指定 Avatar 等
-//!   具体实体(设计 §2「ENTITYCALL 类型」行),[`EntityRef`] 的 class 一律
-//!   Option,None 保持 None,绝不伪造具体类名。
+//! - **Unknown concrete class is not guessed**: a def's ENTITYCALL field type itself does not specify Avatar etc.
+//!   concrete entities (design §2 "ENTITYCALL type" row); [`EntityRef`]'s class is always
+//!   Option; None stays None, never forging a concrete class name.
 //!
-//! 纯库面(无 RPC/无 TS 消费):方法/组件槽落点归 KSEM-RPC-04;self 角色
-//! 绑定见 [`bind_self_role`](RPC-02)。
+//! Pure library surface (no RPC/no TS consumption): method/component-slot landing belongs to KSEM-RPC-04; self role
+//! binding see [`bind_self_role`](RPC-02).
 
 use super::id::Facet;
 
-/// 七种 ENTITYCALL_TYPE(`lib/common/common.h:283-291`)。
+/// The seven ENTITYCALL_TYPE values (`lib/common/common.h:283-291`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CallType {
     Cell,
@@ -42,7 +42,7 @@ pub enum CallType {
 }
 
 impl CallType {
-    /// 方法表归属(`entity_call.cpp:85-115`):VIA 变体同样查目标面表。
+    /// Method-table attribution (`entity_call.cpp:85-115`): VIA variants likewise look up the target face's table.
     pub fn target_facet(self) -> Facet {
         match self {
             CallType::Cell | CallType::CellViaBase => Facet::Cell,
@@ -51,8 +51,8 @@ impl CallType {
         }
     }
 
-    /// 单字面属性名(`common.h:321` ENTITYCALL_TYPE_TO_NAME_TABLE;EX 表
-    /// `:333` 是显示面,不参与自名闸)。
+    /// Single-literal attribute name (`common.h:321` ENTITYCALL_TYPE_TO_NAME_TABLE; the EX table
+    /// `:333` is the display face and does not participate in the self-name gate).
     pub fn table_name(self) -> &'static str {
         match self {
             CallType::Cell | CallType::CellViaBase => "cell",
@@ -61,8 +61,8 @@ impl CallType {
         }
     }
 
-    /// 面跳(`entity_call.cpp:136-168`,服务端语义):自名闸挡同面空转;
-    /// 其余按源码三分支;无源码规则的组合 → None(不猜)。
+    /// Face-hop (`entity_call.cpp:136-168`, server-side semantics): the self-name gate blocks same-face no-ops;
+    /// the rest follow the source's three branches; combinations without a source rule → None (no guessing).
     pub fn hop(self, attr: &str) -> Option<CallType> {
         if attr == self.table_name() {
             return None;
@@ -72,57 +72,57 @@ impl CallType {
             (CallType::Cell, "client") => Some(CallType::ClientViaCell),
             (CallType::Base, "cell") => Some(CallType::CellViaBase),
             (CallType::Base, "client") => Some(CallType::ClientViaBase),
-            // 去直连:CELL_VIA_BASE 取 .base → 直连 BASE;BASE_VIA_CELL 取
-            // .cell → 直连 CELL(`:146-150` 的去 via 分支)。
+            // Direct-connect stripping: CELL_VIA_BASE takes .base → direct BASE; BASE_VIA_CELL takes
+            // .cell → direct CELL (`:146-150`'s de-via branch).
             (CallType::CellViaBase, "base") => Some(CallType::Base),
             (CallType::BaseViaCell, "cell") => Some(CallType::Cell),
-            // CLIENT 句柄取面:cell/base 分支的默认臂(`:144/:149` else)。
+            // CLIENT handle face fetch: the default arm of the cell/base branches (`:144/:149` else).
             (CallType::Client, "cell") => Some(CallType::CellViaBase),
             (CallType::Client, "base") => Some(CallType::BaseViaCell),
-            // CLIENT_VIA_* 复用同一三分支(非 BASE 非 CELL 走默认臂)。
+            // CLIENT_VIA_* reuse the same three branches (neither BASE nor CELL takes the default arm).
             (CallType::ClientViaCell, "cell") | (CallType::ClientViaBase, "cell") => {
                 Some(CallType::CellViaBase)
             }
             (CallType::ClientViaCell, "base") | (CallType::ClientViaBase, "base") => {
                 Some(CallType::BaseViaCell)
             }
-            // CELL_VIA_BASE 取 .client / BASE_VIA_CELL 取 .client:client 分支
-            // 只认 BASE/CELL(`:151-156`)→ mbtype=-1,回落属性错误尾(`:177`)。
+            // CELL_VIA_BASE takes .client / BASE_VIA_CELL takes .client: the client branch
+            // only accepts BASE/CELL (`:151-156`) → mbtype=-1, falls back to the attribute-error tail (`:177`).
             _ => None,
         }
     }
 }
 
-/// 脚本值形态(`datatype.cpp:1484` isSameType 的判别对象)。
+/// Script value form (the object isSameType discriminates in `datatype.cpp:1484`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScriptValue {
-    /// EntityCall 实例(任意调用类型)。
+    /// EntityCall instance (any call type).
     EntityCall,
-    /// 实际 Entity 实例(PyObject_IsInstance "Entity")。
+    /// Actual Entity instance (PyObject_IsInstance "Entity").
     LocalEntity,
     /// Py_None。
     NoneLiteral,
-    /// 其余(int/str/dict/...)。
+    /// Everything else (int/str/dict/...).
     Other,
 }
 
-/// 角色化实体引用(Python 侧可持引用的三种形态)。
+/// Role-typed entity reference (the three forms Python side can hold a reference in).
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityRef {
-    /// 本地实体对象(同进程;引擎 API + 全 def 方法面可用)。
+    /// Local entity object (same process; engine API + full def method surface available).
     Local { class: Option<String> },
-    /// 远程 EntityCall 句柄(仅可调 def 声明方法;class Option,None 不猜)。
+    /// Remote EntityCall handle (only def-declared methods callable; class is Option, None is not guessed).
     Remote {
         class: Option<String>,
         call: CallType,
     },
-    /// 引擎交出的确定 None(未绑定面如 `self.cell` 无 cell 时;
-    /// ENTITYCALL 字段默认值 `datatype.cpp:1506-1508`)。
+    /// A definite None handed out by the engine (an unbound face such as `self.cell` with no cell;
+    /// the ENTITYCALL field default, `datatype.cpp:1506-1508`).
     None,
 }
 
-/// ENTITYCALL 字段类型的取值接受(`datatype.cpp:1484-1505`):EntityCall、
-/// None、实际 Entity 三者接受;其余 OUT_TYPE_ERROR。
+/// Value acceptance for the ENTITYCALL field type (`datatype.cpp:1484-1505`): EntityCall,
+/// None, and actual Entity are all three accepted; the rest OUT_TYPE_ERROR.
 pub fn entity_call_field_accepts(value: ScriptValue) -> bool {
     matches!(
         value,
@@ -130,8 +130,8 @@ pub fn entity_call_field_accepts(value: ScriptValue) -> bool {
     )
 }
 
-/// 实体脚本面(布局 `scripts/{base,cell,client}/<Name>.py`,KR-AUD-74;
-/// 同一实体类型的三面脚本各自可见的角色属性不同)。
+/// Entity script faces (layout `scripts/{base,cell,client}/<Name>.py`, KR-AUD-74;
+/// the three face scripts of the same entity type each have different visible role attributes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScriptFace {
     Base,
@@ -139,38 +139,38 @@ pub enum ScriptFace {
     Client,
 }
 
-/// `self.<attr>` 角色绑定结果(getter 表存在才有值;面无此属性 → None,不猜)。
+/// `self.<attr>` role binding result (a value exists only if the getter table has it; no such attribute on the face → None, no guessing).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SelfRoleBinding {
     pub reference: EntityRef,
-    /// 源码可证 None:所有角色 getter 对 NULL → S_Return(Py None)——
-    /// 绑定存在 ≠ 当前已绑定面(KSEM-CELL-11 同口径:一次异步创建≠已持有)。
+    /// Source-provable None: all role getters map NULL → S_Return(Py None) —
+    /// a binding existing ≠ the face being currently bound (KSEM-CELL-11 same framing: one async create ≠ already held).
     pub none_possible: bool,
-    /// 构造点/守卫注记(证据用;行号锚定 `../kbengine`)。
+    /// Construction point/guard notes (for evidence; line anchors in `../kbengine`).
     pub note: &'static str,
 }
 
-/// 绑定 `self.<attr>` 角色引用(逐面逐属性查引擎,RPC-02)。
+/// Bind the `self.<attr>` role reference (query the engine per face per attribute, RPC-02).
 ///
-/// getter 表(SCRIPT_GET_DECLARE):baseapp/entity.cpp:36-37(`.cell`/`.client`,
-/// **无 `.base`**——自身即 base 面);cellapp/entity.cpp:74-75(`.base`/`.client`,
-/// **无 `.cell`**);lib/client_lib/entity.cpp:41-43(`.base`/`.cell`/`.clientapp`,
-/// **无 `.client`**——`.clientapp` 是客户端应用对象,非角色引用)。
+/// Getter table (SCRIPT_GET_DECLARE): baseapp/entity.cpp:36-37 (`.cell`/`.client`,
+/// **no `.base`** — itself is the base face); cellapp/entity.cpp:74-75 (`.base`/`.client`,
+/// **no `.cell`**); lib/client_lib/entity.cpp:41-43 (`.base`/`.cell`/`.clientapp`,
+/// **no `.client`** — `.clientapp` is the client app object, not a role reference).
 ///
-/// 调用类型构造点:
+/// Call type construction points:
 /// - base `.cell` = CELL(baseapp/entity.cpp:1028 onGetCell;:1059 onLoseCell
-///   释放回 None);base `.client` = CLIENT(proxy.cpp:411 onGiveClientTo;
-///   **仅 Proxy 系实体**有客户端绑定——baseapp/entity.cpp:157 注「有
-///   clientEntityCall_ 必定是 proxy」;两 getter :752/:802 destroyed 读
-///   AssertionError,cell/client 面 getter 无此守卫);
-/// - cell `.base` = BASE(cellapp/entity.cpp:4105,无 base 部件实体 → NULL);
-///   cell `.client` = **CLIENT_VIA_BASE**——onGetWitness 经
-///   `baseEntityCall()` 读 `.client` 构造(:2104-2110),客户端连在 baseapp,
-///   cellapp 侧调用必经 base 路由;断连清 NULL(:2211);
+///   released back to None); base `.client` = CLIENT (proxy.cpp:411 onGiveClientTo;
+///   **only Proxy-family entities** have a client binding — baseapp/entity.cpp:157 notes "having
+///   clientEntityCall_ implies proxy"; the two getters :752/:802 destroyed reads
+///   AssertionError; cell/client face getters lack this guard);
+/// - cell `.base` = BASE (cellapp/entity.cpp:4105; an entity with no base part → NULL);
+///   cell `.client` = **CLIENT_VIA_BASE** — onGetWitness reads
+///   `.client` via `baseEntityCall()` to construct (:2104-2110); the client connects to baseapp,
+///   so cellapp-side calls must route via base; disconnect clears to NULL (:2211);
 /// - client `.base` = BASE / `.cell` = CELL(lib/client_lib/clientobjectbase.cpp
-///   :787/:860/:903,直连类型)。
+///   :787/:860/:903, direct-connect type).
 ///
-/// 其余属性名不是角色引用(组件槽/方法/内建属性归各自批次),None 不猜。
+/// Other attribute names are not role references (component slots/methods/built-in attributes belong to their own batches); None, no guessing.
 pub fn bind_self_role(
     face: ScriptFace,
     attr: &str,
@@ -211,42 +211,42 @@ pub fn bind_self_role(
             CallType::Cell,
             "getter lib/client_lib/entity.cpp:115;clientobjectbase.cpp:860/:903 构造 CELL",
         ),
-        // base.base / cell.cell / client.client:同面无此属性(自身即该面);
-        // client 面同名为 .clientapp(客户端应用对象,非角色引用)。
-        // 其余属性名(方法/组件槽/内建属性)不是角色引用,归各自批次。
+        // base.base / cell.cell / client.client: no such attribute on the same face (itself is that face);
+        // the client face's same-name is .clientapp (client app object, not a role reference).
+        // Other attribute names (methods/component slots/built-in attributes) are not role references; they belong to their own batches.
         _ => None,
     }
 }
 
-// ---- RPC-03 引用别名传播 ----
+// ---- RPC-03 reference alias propagation ----
 
-/// 局部名携带的引用值。
+/// Reference value carried by a local name.
 #[derive(Debug, Clone, PartialEq)]
 pub enum AliasValue {
-    /// 确定引用(单条)。
+    /// Definite reference (single).
     Ref(EntityRef),
-    /// 合流多候选(分支异值;顺序=分支序,去重保序;消费面不得任取一个
-    /// 当确定对象——不按同名方法猜)。
+    /// Merged multiple candidates (branches differ; order = branch order, dedupe preserves order; the consumer must not pick one
+    /// as a definite object — no guessing by same-name method).
     Candidates(Vec<EntityRef>),
-    /// 未知来源(重绑定到非引用形态/推导不出/合流含未知分支)——
-    /// **不保留旧值**,不猜(重绑定即遮蔽,与流面「最近写点胜」同语义)。
+    /// Unknown origin (rebound to a non-reference form/cannot infer/merge contains an unknown branch) —
+    /// **does not keep the old value**, no guessing (rebinding shadows, same semantics as the flow surface's "most recent write wins").
     Unknown(String),
 }
 
-/// 赋值来源形态(AST 归类归 BAS-07 expr.rs;此处是归约后的消费面)。
+/// Assignment source form (AST classification belongs to BAS-07 expr.rs; this is the reduced consumer surface).
 #[derive(Debug, Clone, PartialEq)]
 pub enum AliasSource {
     /// `self.<attr>`。
     SelfRole { attr: String },
-    /// `<name>`(别名复制)。
+    /// `<name>` (alias copy).
     LocalName { name: String },
-    /// `<name>.<attr>`(别名后取面)。
+    /// `<name>.<attr>` (face fetch after alias).
     LocalHop { name: String, attr: String },
-    /// 字面量/调用/其他形态(原因)——推导不出即未知。
+    /// Literal/call/other forms (reason) — cannot infer means unknown.
     NonReference(String),
 }
 
-/// 局部别名表:名字 → 最近绑定。
+/// Local alias table: name → most recent binding.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AliasTable {
     latest: std::collections::HashMap<String, AliasValue>,
@@ -254,7 +254,7 @@ pub struct AliasTable {
 }
 
 impl AliasTable {
-    /// 重绑定即遮蔽:旧值被替换(含替换成 Unknown),不回看。
+    /// Rebinding shadows: the old value is replaced (including replacement by Unknown), no looking back.
     pub fn assign(&mut self, name: impl Into<String>, value: AliasValue) {
         let name = name.into();
         if !self.latest.contains_key(&name) {
@@ -263,12 +263,12 @@ impl AliasTable {
         self.latest.insert(name, value);
     }
 
-    /// 最近绑定;未绑定名 → None(调用方诚实处理,不猜)。
+    /// Most recent binding; unbound name → None (the caller handles honestly, no guessing).
     pub fn lookup(&self, name: &str) -> Option<&AliasValue> {
         self.latest.get(name)
     }
 
-    /// `dst = <src>` 传播(self 角色/别名复制/别名取面/非引用形态)。
+    /// `dst = <src>` propagation (self role/alias copy/alias face fetch/non-reference form).
     pub fn apply(
         &mut self,
         dst: &str,
@@ -305,7 +305,7 @@ impl AliasTable {
                     match hopped.len() {
                         1 => AliasValue::Ref(hopped.pop().expect("len==1")),
                         2.. => AliasValue::Candidates(hopped),
-                        // 全候选面跳失败 → 未知,不造具体调用类型。
+                        // All-candidate face-hop failure → unknown; do not fabricate a concrete call type.
                         0 => AliasValue::Unknown(format!("{name}.{attr}:全候选面跳无源码规则")),
                     }
                 }
@@ -317,9 +317,9 @@ impl AliasTable {
         self.assign(dst, value);
     }
 
-    /// 分支合流:同名同值保留;异值 → Candidates(去重保序);任一侧含
-    /// Unknown → Unknown 吞并(候选∪任意=任意,不假装仍确定);单侧缺 →
-    /// 另一侧;双侧缺 → 缺。
+    /// Branch merge: same name same value kept; differing values → Candidates (dedupe preserves order); either side containing
+    /// Unknown → Unknown absorbs (candidates ∪ anything = anything, no pretending it is still definite); one side missing →
+    /// the other side; both sides missing → missing.
     pub fn merge(left: &AliasTable, right: &AliasTable) -> AliasTable {
         let mut out = AliasTable::default();
         for name in &left.order {
@@ -354,7 +354,7 @@ fn merge_value(left: &AliasValue, right: &AliasValue) -> AliasValue {
         (Unknown(reason), _) | (_, Unknown(reason)) => Unknown(reason.clone()),
         (Ref(a), Ref(b)) => Candidates(vec![a.clone(), b.clone()]),
         (Ref(a), Candidates(bs)) | (Candidates(bs), Ref(a)) => {
-            // or 模式下 bs 恒为 Candidates 侧的候选表,seed 后补另一侧。
+            // In or mode bs is always the Candidates side's candidate table; seed then fills in the other side.
             let mut all = bs.clone();
             if !all.contains(a) {
                 all.push(a.clone());
@@ -374,11 +374,11 @@ fn merge_value(left: &AliasValue, right: &AliasValue) -> AliasValue {
 }
 
 impl EntityRef {
-    /// 面跳属性读(`.cell`/`.base`/`.client`):服务端新 EntityCall 同模块
-    /// 构造(`entity_call.cpp:166`)→ **class 原样保留,未知保持未知**;
-    /// client/bots 组件侧原样返回自身句柄(`:171`,调用类型不变,对本模型
-    /// 等价于引用不变——注释记录,不另立形态)。本地引用/None 不发生
-    /// EntityCall 面跳(本地 `self.base` 等逐面绑定归 RPC-02)。
+    /// Face-hop attribute read (`.cell`/`.base`/`.client`): the server-side new EntityCall, same module
+    /// construction (`entity_call.cpp:166`) → **class preserved as-is, unknown stays unknown**;
+    /// the client/bots component side returns its own handle as-is (`:171`, call type unchanged; for this model
+    /// equivalent to an unchanged reference — recorded in a comment, no separate form established). Local references/None do not undergo
+    /// an EntityCall face-hop (local `self.base` etc. per-face bindings belong to RPC-02).
     pub fn hop_attr(&self, attr: &str) -> Option<EntityRef> {
         match self {
             EntityRef::Remote { class, call } => call.hop(attr).map(|c| EntityRef::Remote {
@@ -389,7 +389,7 @@ impl EntityRef {
         }
     }
 
-    /// 人类可读(诊断/证据;非身份键)。类未知以 `?` 诚实标注,不伪造。
+    /// Human-readable (diagnostics/evidence; not an identity key). An unknown class is honestly marked `?`, never forged.
     pub fn display(&self) -> String {
         fn cls(c: &Option<String>) -> &str {
             c.as_deref().unwrap_or("?")
@@ -410,7 +410,7 @@ mod tests {
 
     #[test]
     fn target_facet_via_routes_to_target_table() {
-        // via 只描述传输路径,方法表按目标面查(entity_call.cpp:85-115)。
+        // via only describes the transport path; the method table is looked up by the target face (entity_call.cpp:85-115).
         assert_eq!(CallType::Cell.target_facet(), Facet::Cell);
         assert_eq!(CallType::CellViaBase.target_facet(), Facet::Cell);
         assert_eq!(CallType::Base.target_facet(), Facet::Base);
@@ -422,7 +422,7 @@ mod tests {
 
     #[test]
     fn table_name_matches_common_h() {
-        // common.h:321 TO_NAME_TABLE 逐位对拍(CELL_VIA_BASE="cell" 等)。
+        // common.h:321 TO_NAME_TABLE checked position by position (CELL_VIA_BASE="cell" etc.).
         assert_eq!(CallType::Cell.table_name(), "cell");
         assert_eq!(CallType::Base.table_name(), "base");
         assert_eq!(CallType::Client.table_name(), "client");
@@ -432,44 +432,44 @@ mod tests {
         assert_eq!(CallType::ClientViaBase.table_name(), "client");
     }
 
-    /// 7×3 全矩阵(entity_call.cpp:136-168 逐分支;None=无源码规则/自名闸)。
+    /// Full 7×3 matrix (entity_call.cpp:136-168 branch by branch; None = no source rule/self-name gate).
     #[test]
     fn hop_full_matrix_pinned() {
         type Row = [(CallType, &'static str, Option<CallType>); 3];
         let cell: Row = [
-            (CallType::Cell, "cell", None), // 自名闸(:136)
+            (CallType::Cell, "cell", None), // self-name gate (:136)
             (CallType::Cell, "base", Some(CallType::BaseViaCell)),
             (CallType::Cell, "client", Some(CallType::ClientViaCell)),
         ];
         let base: Row = [
             (CallType::Base, "cell", Some(CallType::CellViaBase)),
-            (CallType::Base, "base", None), // 自名闸
+            (CallType::Base, "base", None), // self-name gate
             (CallType::Base, "client", Some(CallType::ClientViaBase)),
         ];
         let client: Row = [
-            (CallType::Client, "cell", Some(CallType::CellViaBase)), // 默认臂
-            (CallType::Client, "base", Some(CallType::BaseViaCell)), // 默认臂
-            (CallType::Client, "client", None),                      // 自名闸+分支 -1
+            (CallType::Client, "cell", Some(CallType::CellViaBase)), // default arm
+            (CallType::Client, "base", Some(CallType::BaseViaCell)), // default arm
+            (CallType::Client, "client", None),                      // self-name gate + branch -1
         ];
         let cell_via_base: Row = [
-            (CallType::CellViaBase, "cell", None), // 自名闸(TO 表="cell")
-            (CallType::CellViaBase, "base", Some(CallType::Base)), // 去直连
-            (CallType::CellViaBase, "client", None), // client 分支只认 BASE/CELL
+            (CallType::CellViaBase, "cell", None), // self-name gate (TO table="cell")
+            (CallType::CellViaBase, "base", Some(CallType::Base)), // strip direct connect
+            (CallType::CellViaBase, "client", None), // client branch only accepts BASE/CELL
         ];
         let base_via_cell: Row = [
-            (CallType::BaseViaCell, "cell", Some(CallType::Cell)), // 去直连
-            (CallType::BaseViaCell, "base", None),                 // 自名闸(TO 表="base")
-            (CallType::BaseViaCell, "client", None),               // client 分支只认 BASE/CELL
+            (CallType::BaseViaCell, "cell", Some(CallType::Cell)), // strip direct connect
+            (CallType::BaseViaCell, "base", None),                 // self-name gate (TO table="base")
+            (CallType::BaseViaCell, "client", None),               // client branch only accepts BASE/CELL
         ];
         let client_via_cell: Row = [
             (CallType::ClientViaCell, "cell", Some(CallType::CellViaBase)),
             (CallType::ClientViaCell, "base", Some(CallType::BaseViaCell)),
-            (CallType::ClientViaCell, "client", None), // 自名闸
+            (CallType::ClientViaCell, "client", None), // self-name gate
         ];
         let client_via_base: Row = [
             (CallType::ClientViaBase, "cell", Some(CallType::CellViaBase)),
             (CallType::ClientViaBase, "base", Some(CallType::BaseViaCell)),
-            (CallType::ClientViaBase, "client", None), // 自名闸
+            (CallType::ClientViaBase, "client", None), // self-name gate
         ];
         for row in [
             cell,
@@ -488,7 +488,7 @@ mod tests {
 
     #[test]
     fn hop_preserves_class_and_unknown_stays_unknown() {
-        // 同模块构造(entity_call.cpp:166)→ 类型保留;类未知保持未知,不猜。
+        // Same-module construction (entity_call.cpp:166) → type preserved; unknown class stays unknown, no guessing.
         let known = EntityRef::Remote {
             class: Some("Avatar".into()),
             call: CallType::Cell,
@@ -516,7 +516,7 @@ mod tests {
 
     #[test]
     fn hop_only_on_remote() {
-        // 本地引用/None 不发生 EntityCall 面跳(本地 self 角色绑定归 RPC-02)。
+        // Local references/None do not undergo an EntityCall face-hop (local self role binding belongs to RPC-02).
         let local = EntityRef::Local {
             class: Some("Avatar".into()),
         };
@@ -526,7 +526,7 @@ mod tests {
 
     #[test]
     fn entity_call_field_acceptance_per_source() {
-        // datatype.cpp:1484-1505:EntityCall/None/Entity 三者接受,其余拒。
+        // datatype.cpp:1484-1505: EntityCall/None/Entity are all three accepted, the rest rejected.
         assert!(entity_call_field_accepts(ScriptValue::EntityCall));
         assert!(entity_call_field_accepts(ScriptValue::NoneLiteral));
         assert!(entity_call_field_accepts(ScriptValue::LocalEntity));
@@ -562,12 +562,12 @@ mod tests {
         assert_eq!(EntityRef::None.display(), "None");
     }
 
-    // ---- RPC-02:self 角色引用绑定 ----
+    // ---- RPC-02: self role reference binding ----
 
     #[test]
     fn self_role_table_pinned_per_face() {
         let class = || Some("Avatar".to_string());
-        // base 面:.cell=CELL / .client=CLIENT / .base 无(自身即 base 面)。
+        // base face: .cell=CELL / .client=CLIENT / .base none (itself is the base face).
         assert_eq!(
             bind_self_role(ScriptFace::Base, "cell", Some("Avatar")),
             Some(SelfRoleBinding {
@@ -594,8 +594,8 @@ mod tests {
             bind_self_role(ScriptFace::Base, "base", Some("Avatar")),
             None
         );
-        // cell 面:.base=BASE / .client=CLIENT_VIA_BASE(经 base 路由的陷阱钉)/
-        // .cell 无(自身即 cell 面)。
+        // cell face: .base=BASE / .client=CLIENT_VIA_BASE (trap pin for routing via base)/
+        // .cell none (itself is the cell face).
         assert_eq!(
             bind_self_role(ScriptFace::Cell, "base", Some("Avatar"))
                 .unwrap()
@@ -614,7 +614,7 @@ mod tests {
             bind_self_role(ScriptFace::Cell, "cell", Some("Avatar")),
             None
         );
-        // client 面:.base=BASE / .cell=CELL / .client 无(.clientapp 另物)。
+        // client face: .base=BASE / .cell=CELL / .client none (.clientapp is a separate thing).
         assert_eq!(
             bind_self_role(ScriptFace::Client, "base", Some("Avatar"))
                 .unwrap()
@@ -641,7 +641,7 @@ mod tests {
 
     #[test]
     fn self_role_non_role_attr_not_guessed() {
-        // 非角色属性(方法/组件槽/内建)不产绑定,不猜。
+        // Non-role attributes (methods/component slots/built-in) produce no binding, no guessing.
         assert_eq!(bind_self_role(ScriptFace::Cell, "addObject", None), None);
         assert_eq!(bind_self_role(ScriptFace::Base, "weapon", None), None);
         assert_eq!(bind_self_role(ScriptFace::Client, "clientapp", None), None);
@@ -649,7 +649,7 @@ mod tests {
 
     #[test]
     fn self_role_binding_none_possible_everywhere() {
-        // 所有角色 getter 对 NULL → S_Return(None):绑定存在≠当前已绑定。
+        // All role getters map NULL → S_Return(None): binding exists ≠ currently bound.
         for (face, attr) in [
             (ScriptFace::Base, "cell"),
             (ScriptFace::Base, "client"),
@@ -666,8 +666,8 @@ mod tests {
 
     #[test]
     fn proven_forward_chains() {
-        // 已证明转发链 = self 绑定(构造点)+ EntityCall 面跳(entity_call.cpp)复合。
-        // cellapp:self.client(CLIENT_VIA_BASE).base → BASE_VIA_CELL(:149 else 臂)。
+        // Proven forwarding chain = self binding (construction site) composed with EntityCall face hop (entity_call.cpp).
+        // cellapp:self.client(CLIENT_VIA_BASE).base → BASE_VIA_CELL (:149 else arm).
         let cell_client = bind_self_role(ScriptFace::Cell, "client", Some("Avatar")).unwrap();
         assert_eq!(
             cell_client.reference.hop_attr("base"),
@@ -676,8 +676,8 @@ mod tests {
                 call: CallType::BaseViaCell
             })
         );
-        // cellapp:self.client(CLIENT_VIA_BASE).cell → CELL_VIA_BASE("cell" 分支
-        // 默认臂;TO 表[CLIENT_VIA_BASE]="client" 不挡 .cell——挡的是 .client)。
+        // cellapp:self.client(CLIENT_VIA_BASE).cell → CELL_VIA_BASE ("cell" branch
+        // default arm; TO table[CLIENT_VIA_BASE]="client" does not block .cell — what it blocks is .client).
         assert_eq!(
             cell_client.reference.hop_attr("cell"),
             Some(EntityRef::Remote {
@@ -685,9 +685,9 @@ mod tests {
                 call: CallType::CellViaBase
             })
         );
-        // 同句柄 .client → 自名闸(TO 表[CLIENT_VIA_BASE]="client")拒 → None。
+        // Same handle .client → self-name gate (TO table[CLIENT_VIA_BASE]="client") rejects → None.
         assert_eq!(cell_client.reference.hop_attr("client"), None);
-        // baseapp:self.cell(CELL).client → CLIENT_VIA_CELL(:151-156 CELL 臂)。
+        // baseapp:self.cell(CELL).client → CLIENT_VIA_CELL (:151-156 CELL arm).
         let base_cell = bind_self_role(ScriptFace::Base, "cell", Some("Avatar")).unwrap();
         assert_eq!(
             base_cell.reference.hop_attr("client"),
@@ -696,7 +696,7 @@ mod tests {
                 call: CallType::ClientViaCell
             })
         );
-        // baseapp:self.client(CLIENT).cell → CELL_VIA_BASE(:144 else 臂)。
+        // baseapp:self.client(CLIENT).cell → CELL_VIA_BASE (:144 else arm).
         let base_client = bind_self_role(ScriptFace::Base, "client", Some("Avatar")).unwrap();
         assert_eq!(
             base_client.reference.hop_attr("cell"),
@@ -705,7 +705,7 @@ mod tests {
                 call: CallType::CellViaBase
             })
         );
-        // 不存在的链:baseapp self.cell 是 CELL,无 .cell(自名闸)。
+        // Nonexistent chain: baseapp self.cell is CELL, no .cell (self-name gate).
         assert_eq!(base_cell.reference.hop_attr("cell"), None);
     }
 
@@ -723,7 +723,7 @@ mod tests {
         assert_eq!(b.reference.display(), "EntityCall<?@client>");
     }
 
-    // ---- RPC-03:引用别名传播 ----
+    // ---- RPC-03: reference alias propagation ----
 
     fn cell_face() -> ScriptFace {
         ScriptFace::Cell
@@ -731,7 +731,7 @@ mod tests {
 
     #[test]
     fn alias_keeps_entity_and_role() {
-        // peer = self.cell 后保留实体/角色(RPC-03 验收首句;base 面 self.cell=CELL)。
+        // peer = self.cell keeps entity/role (first sentence of RPC-03 acceptance; base face self.cell=CELL).
         let mut t = AliasTable::default();
         t.apply(
             "peer",
@@ -753,7 +753,7 @@ mod tests {
 
     #[test]
     fn alias_keeps_role_cellapp_client_via_base() {
-        // cellapp 面的 peer = self.client → CLIENT_VIA_BASE 原样保留。
+        // peer = self.client on the cellapp face keeps CLIENT_VIA_BASE as-is.
         let mut t = AliasTable::default();
         t.apply(
             "peer",
@@ -774,7 +774,7 @@ mod tests {
 
     #[test]
     fn rebind_shadows_old_ref() {
-        // 重绑定(含非引用形态)即遮蔽:旧引用不得再被查到。
+        // Rebinding (including non-ref forms) shadows: the old reference must no longer be found.
         let mut t = AliasTable::default();
         t.apply(
             "peer",
@@ -809,7 +809,7 @@ mod tests {
             cell_face(),
             Some("Avatar"),
         );
-        // p2 = peer → 同引用。
+        // p2 = peer → same reference.
         t.apply(
             "p2",
             AliasSource::LocalName {
@@ -819,7 +819,7 @@ mod tests {
             Some("Avatar"),
         );
         assert_eq!(t.lookup("p2"), t.lookup("peer"));
-        // base2 = peer.base → CLIENT_VIA_BASE + base → BASE_VIA_CELL(已证明链经别名)。
+        // base2 = peer.base → CLIENT_VIA_BASE + base → BASE_VIA_CELL (proven chain via alias).
         t.apply(
             "base2",
             AliasSource::LocalHop {
@@ -836,7 +836,7 @@ mod tests {
                 call: CallType::BaseViaCell
             }))
         );
-        // hop2 = p2.client → 自名闸(TO 表[CLIENT_VIA_BASE]="client")拒 → Unknown。
+        // hop2 = p2.client → self-name gate (TO table[CLIENT_VIA_BASE]="client") rejects → Unknown.
         t.apply(
             "hop2",
             AliasSource::LocalHop {
@@ -854,7 +854,7 @@ mod tests {
 
     #[test]
     fn unknown_receiver_not_guessed() {
-        // 未知接收者不按同名方法猜对象:未绑定名/非引用来源 → Unknown。
+        // Unknown receiver does not guess the object by same-name method: unbound name / non-ref origin → Unknown.
         let mut t = AliasTable::default();
         t.apply(
             "x",
@@ -868,7 +868,7 @@ mod tests {
             t.lookup("x"),
             Some(&AliasValue::Unknown("never_bound:未绑定,不猜".into()))
         );
-        // Unknown 上的取面传播保持 Unknown(原因不丢)。
+        // Face extraction on Unknown stays Unknown (the reason is not lost).
         t.apply(
             "y",
             AliasSource::LocalHop {
@@ -886,7 +886,7 @@ mod tests {
 
     #[test]
     fn self_role_absent_on_face_is_unknown_not_ref() {
-        // cell 面 self.cell 无此属性 → Unknown(该面无此角色属性),不是引用。
+        // cell face self.cell has no such property → Unknown (this face has no such role property), not a reference.
         let mut t = AliasTable::default();
         t.apply(
             "peer",
@@ -904,7 +904,7 @@ mod tests {
 
     #[test]
     fn merge_same_keeps_different_candidates() {
-        // 合流:同值保留为 Ref;异值 → Candidates(顺序=分支序)。
+        // Merge: same value stays Ref; differing values → Candidates (order = branch order).
         let mut a = AliasTable::default();
         let mut b = AliasTable::default();
         a.apply(
@@ -928,7 +928,7 @@ mod tests {
             matches!(m.lookup("peer"), Some(AliasValue::Ref(_))),
             "同值合流保持 Ref 不升级候选"
         );
-        // 异值:peer=cell 面 self.client(CLIENT_VIA_BASE) vs base 面 self.cell(CELL)。
+        // Differing values: peer = cell face self.client (CLIENT_VIA_BASE) vs base face self.cell (CELL).
         let mut c = AliasTable::default();
         c.apply(
             "peer",
@@ -963,7 +963,7 @@ mod tests {
 
     #[test]
     fn merge_unknown_dominates_and_single_side_passes() {
-        // 任一侧 Unknown → Unknown 吞并(候选∪任意=任意,不假装确定)。
+        // Either side Unknown → Unknown wins (candidates ∪ any = any, no faked certainty).
         let mut a = AliasTable::default();
         let mut b = AliasTable::default();
         a.apply(
@@ -985,16 +985,16 @@ mod tests {
             m.lookup("peer"),
             Some(&AliasValue::Unknown("分支内重绑定为调用结果".into()))
         );
-        // 单侧绑定:另一侧未出现 → 原值通过(不因别的分支没绑而丢)。
+        // Single-side binding: other side absent → original value passes (not dropped because another branch did not bind).
         let m2 = AliasTable::merge(&a, &AliasTable::default());
         assert_eq!(m2.lookup("peer"), a.lookup("peer"));
     }
 
     #[test]
     fn candidates_hop_collects_per_candidate() {
-        // 候选构造:分支 a(base 面)peer=self.cell → CELL;分支 b(cell 面)
-        // peer=self.base → BASE,再 peer=peer.cell → CELL_VIA_BASE(BASE.cell
-        // 路由臂)。合流双候选 [CELL, CELL_VIA_BASE]。
+        // Candidate construction: branch a (base face) peer=self.cell → CELL; branch b (cell face)
+        // peer=self.base → BASE, then peer=peer.cell → CELL_VIA_BASE (BASE.cell
+        // routing arm). Merge yields two candidates [CELL, CELL_VIA_BASE].
         let mut a = AliasTable::default();
         a.apply(
             "peer",
@@ -1027,8 +1027,8 @@ mod tests {
             Some(AliasValue::Candidates(v)) => assert_eq!(v.len(), 2, "合流必须双候选"),
             other => panic!("期望合流双候选,got {other:?}"),
         }
-        // 取面 .base:CELL.base → BASE_VIA_CELL、CELL_VIA_BASE.base → BASE(去直连):
-        // 异值 → 保持双候选,不合并。
+        // Face extraction .base: CELL.base → BASE_VIA_CELL, CELL_VIA_BASE.base → BASE (de-direct):
+        // differing values → keep both candidates, no merge.
         t.apply(
             "hop",
             AliasSource::LocalHop {
@@ -1052,8 +1052,8 @@ mod tests {
             }
             other => panic!("异 hop 结果必须保持候选,got {other:?}"),
         }
-        // 单候选成功收敛:.client 上 CLIENT_VIA_BASE 自名闸拒、CELL.client →
-        // CLIENT_VIA_CELL → 仅一路成功 → 确定 Ref。
+        // Single candidate converges: on .client CLIENT_VIA_BASE self-name gate rejects, CELL.client →
+        // CLIENT_VIA_CELL → only one path succeeds → definite Ref.
         let mut c = AliasTable::default();
         let mut d = AliasTable::default();
         c.apply(
@@ -1094,8 +1094,8 @@ mod tests {
 
     #[test]
     fn apply_local_hop_all_candidates_fail_and_unbound_name() {
-        // 全候选面跳失败(CELL/CELL_VIA_BASE 取 .cell 均自名闸拒)→ Unknown,
-        // 不造具体调用类型;未绑定名面跳 → Unknown(不猜)。
+        // All candidates fail the face hop (CELL/CELL_VIA_BASE taking .cell both self-name gate reject) → Unknown,
+        // no fabricated concrete call type; unbound name face hop → Unknown (no guessing).
         let mut t = AliasTable::default();
         t.assign(
             "peer",
@@ -1141,9 +1141,9 @@ mod tests {
 
     #[test]
     fn merge_single_side_pass_and_candidate_union_faces() {
-        // 单侧缺 → 另一侧直通(右侧独有名走 right.order 补扫臂);
-        // Ref⊕Candidates / Candidates⊕Ref / Candidates⊕Candidates → 候选
-        // 并集去重保序(Candidates 侧先,Ref 后补;跨侧同值去重)。
+        // One side missing → the other side passes through (right-side-only names take the right.order re-scan arm);
+        // Ref⊕Candidates / Candidates⊕Ref / Candidates⊕Candidates → candidate
+        // union dedup keeping order (Candidates side first, Ref appended after; cross-side same-value dedup).
         let a = EntityRef::Remote {
             class: Some("Avatar".into()),
             call: CallType::Base,

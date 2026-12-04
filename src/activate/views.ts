@@ -1,14 +1,14 @@
-// SRC-001 L5 抽象层(KODE-ARCH 纯移动,零行为变更):组合根的视图激活器组。
-// 职责(分析文档 docs/design/src-001-extension-abstraction-layers.md L5):
-// 六个视图域各自成激活器,由组合根在原位调用保持装配顺序与 watcher 创建
-// 次序契约——①实体浏览器树+open/refresh 命令;②HTTP 快捷请求服务与命令;
-// ③最终配置合成(内容 provider/打开/手动命令);④文件历史/范围历史树视图、
-// 版本虚拟文档 provider 与六命令(查询门/开关门随域);⑤最终配置常驻树 +
-// kbengine*.xml 联动 watcher;⑥快捷动作树视图与四命令。
-// 形态:跨域消费面经返回句柄(Q1→Q2 的 httpRequestService/quickActionManagerRef、
-// FC1→FC2 的 finalConfigProvider、根部尾令的 openFinalConfig、热更/监控/
-// 临时编辑的 quickActionManager/httpRequestChannel);hotReloadVersionRefresh
-// 前向引用 holder 经 deps 传入(调用位在其声明之后),区域原文零改动。
+// SRC-001 L5 abstraction layer (KODE-ARCH pure move, zero behavior change): the composition root's view activator group.
+// Duty (analysis doc docs/design/src-001-extension-abstraction-layers.md L5):
+// six view domains each become an activator, called in place by the composition root to keep the wiring order and the watcher-creation
+// order contract -- (1) entity browser tree + open/refresh commands; (2) HTTP quick request service and commands;
+// (3) final config synthesis (content provider/open/manual commands); (4) file-history/scope-history tree views,
+// the version virtual document provider and six commands (query gate/toggle gates per domain); (5) the final config resident tree +
+// the kbengine*.xml linkage watcher; (6) the quick action tree view and four commands.
+// Shape: cross-domain consumers go through returned handles (Q1→Q2's httpRequestService/quickActionManagerRef,
+// FC1→FC2's finalConfigProvider, the root tail command's openFinalConfig, hot-reload/monitoring/
+// temp-edit's quickActionManager/httpRequestChannel); the hotReloadVersionRefresh
+// forward-reference holder is passed in via deps (call sites come after its declaration); region text unchanged.
 
 import * as vscode from 'vscode';
 import { l10nText } from '../nlsRuntime';
@@ -96,7 +96,7 @@ export interface HttpRequestViewsDeps {
   context: vscode.ExtensionContext;
 }
 
-/** Q1 共享句柄:Q2 装配与临时编辑热更日志经此消费 */
+/** Q1 shared handle: Q2 wiring and the temp-edit hot-reload log are consumed through this */
 export interface HttpRequestViewsShared {
   httpRequestService: HttpRequestService;
   quickActionManagerRef: { current?: QuickActionManager };
@@ -107,17 +107,17 @@ export interface FinalConfigViewsDeps {
   context: vscode.ExtensionContext;
 }
 
-/** FC1 共享句柄:激活尾默认开启令/常驻树/联动 watcher 经此消费 */
+/** FC1 shared handle: the activation-tail default-on command/resident tree/linkage watcher are consumed through this */
 export interface FinalConfigViewsShared {
   openFinalConfig: (auto: boolean) => Promise<void>;
   finalConfigProvider: FinalConfigContentProvider;
-  /** 可视化面板(GUI)打开;激活尾令按 finalConfigView 设置二选一 */
+  /** Opens the visualization panel (GUI); the activation tail picks between the two per the finalConfigView setting */
   showFinalConfigGui: () => Promise<void>;
 }
 
 /**
- * 最终配置默认视图(`kbengine.finalConfigView`,2026-11-12 用户令:最终配置
- * 打开默认图形界面)。gui=可视化面板(默认);text=文本合成视图。
+ * Default view for the final config (`kbengine.finalConfigView`; 2026-11-12 user order: final config
+ * opens the graphical interface by default). gui = visualization panel (default); text = text merged view.
  */
 export function finalConfigViewPreference(): 'gui' | 'text' {
   return vscode.workspace.getConfiguration('kbengine').get<'gui' | 'text'>('finalConfigView', 'gui');
@@ -142,14 +142,14 @@ export interface QuickActionTreeViewsShared {
 export function activateEntityExplorerViews(deps: EntityExplorerViewsDeps): void {
   const { context, entityMappingManager } = deps;
 
-  // 注册侧边栏视图。UX-REVIEW-011①置顶(package.json)+③标题计数徽章:
-  // getRootGroups 实跑才回调计数(懒视图不预扫),宿主据此设 TreeView.badge;
-  // 受限宿主(fake-vscode 无 createTreeView)退化为 registerTreeDataProvider,
-  // 徽章面随之缺席(与 gitHistory 同一 guard 先例)。
+  // Register sidebar views. UX-REVIEW-011 (1) pinned to top (package.json) + (3) title count badge:
+  // getRootGroups reports counts only on a real run (lazy view does not pre-scan); the host sets TreeView.badge from it;
+  // restricted hosts (fake-vscode without createTreeView) degrade to registerTreeDataProvider,
+  // so the badge face is absent with it (same guard precedent as gitHistory).
   const entityTreeViewRef: { view?: vscode.TreeView<EntityTreeNode> } = {};
-  // FOLDER-COLOR-001 目录着色:分组图标渲染期读双条件门(开关+Kode 主题族,
-  // 缺一=默认 ThemeIcon);门翻转经 activateFolderColorDecorations 的
-  // onGateChanged 回调刷树换/卸图标,配置面零轮询。
+  // FOLDER-COLOR-001 folder coloring: group icons read a two-condition gate at render time (switch + Kode theme family,
+  // either missing = default ThemeIcon); gate flips through activateFolderColorDecorations'
+  // onGateChanged callback to swap/remove icons by refreshing the tree, with zero polling on the config side.
   const folderColorGroupIcons = (category: FolderColorGroupCategory) =>
     folderColorGroupIconPath(
       context.extensionUri,
@@ -177,15 +177,15 @@ export function activateEntityExplorerViews(deps: EntityExplorerViewsDeps): void
       vscode.window.registerTreeDataProvider('kbengine.entityExplorer', entityExplorerProvider)
     );
   }
-  // FOLDER-COLOR-001:文件树角标 provider(原生 Explorer 文件级;目录零输出)
+  // FOLDER-COLOR-001: file tree decoration provider (native Explorer file level; no output for directories)
   activateFolderColorDecorations({
     context,
     onGateChanged: () => entityExplorerProvider.refresh()
   });
-  // 双根角标(2026-11-24):Explorer 里标记活动 profile 的 engineRoot/assetsRoot 目录
+  // Dual-root decoration (2026-11-24): marks the active profile's engineRoot/assetsRoot directories in Explorer
   activateExplorerRootDecorations(context);
 
-  // 刷新实体浏览器的命令
+  // Command that refreshes the entity browser
   const refreshCommand = vscode.commands.registerCommand(
     'kbengine.refreshExplorer',
     () => entityExplorerProvider.refresh()
@@ -239,8 +239,8 @@ export function activateEntityExplorerViews(deps: EntityExplorerViewsDeps): void
       methodName?: string,
       section?: EntityMethodSection
     ) => {
-      // 空目标早退必须先于 label 拼接:原实现先读 identityOrEntityName.ownerName,
-      // 无参调用(命令面板)会在守卫前抛 TypeError——装配测试锁定的真实缺陷
+      // The empty-target early return must precede label concatenation: the original implementation read identityOrEntityName.ownerName first,
+      // so a call without arguments (command palette) threw TypeError before the guard -- a real defect pinned by assembly tests
       if (!identityOrEntityName) {
         return;
       }
@@ -253,13 +253,13 @@ export function activateEntityExplorerViews(deps: EntityExplorerViewsDeps): void
         const didOpen = typeof identityOrEntityName === 'string'
           ? await entityMappingManager.openMethodTarget(identityOrEntityName, methodName, section)
           : await entityMappingManager.openMethodTarget(identityOrEntityName);
-        // 不可达(批71 定性):该 if 的隐式 else 臂(v8-to-istanbul 记为 arm#1
-        // armLoc=undefined)为负数伪影。真实行为由既有用例锁定:
-        // - "method.open 成功侧静默"(extension.test.ts)与
-        // - extensionBranches.test.ts 两文件 4 个用例分别以字符串/identity
-        // 形态调用并断言无 warning,即 didOpen=true 走隐式 else。
-        // v8 对无显式 else 块的 if 语句,隐式 else 计数器不随执行增量
-        // (见 TESTING.md 批71 段),属工具链已知缺陷,不反映真实可达性。
+        // Unreachable (classified in batch 71): the implicit else arm of this if (recorded by v8-to-istanbul as arm#1
+        // with armLoc=undefined) is a negative artifact. Real behavior is pinned by the existing cases:
+        // - "method.open silent on the success side" (extension.test.ts) and
+        // - 4 cases across the two extensionBranches.test.ts files call with string/identity
+        // forms and assert no warning, i.e. didOpen=true takes the implicit else.
+        // For if statements without an explicit else block, v8 does not increment the implicit else counter with execution
+        // (see the batch 71 section of TESTING.md); this is a known toolchain defect and does not reflect real reachability.
         /* istanbul ignore start */
         if (!didOpen) {
         /* istanbul ignore stop */
@@ -282,16 +282,16 @@ export function activateEntityExplorerViews(deps: EntityExplorerViewsDeps): void
 export function activateHttpRequestViews(deps: HttpRequestViewsDeps): HttpRequestViewsShared {
   const { context } = deps;
 
-  // HTTP 快捷请求(批105):OUTPUT 流水 + 列表 quick pick + 具名运行
-  // (实际快捷键经「键盘快捷方式」为本命令配 args.name 绑定)
+  // HTTP quick request (batch 105): OUTPUT channel log + list quick pick + named run
+  // (bind actual shortcuts to args.name for this command via Keyboard Shortcuts)
   const quickActionManagerRef: { current?: QuickActionManager } = {};
   const httpRequestChannel = vscode.window.createOutputChannel(l10nText('KBEngine HTTP Quick Requests'));
   const httpRequestService = new HttpRequestService({
     getEntries: () =>
       parseHttpRequestEntries(vscode.workspace.getConfiguration('kbengine').get('httpRequests')),
-    // RUST-422(HR-QA-010):装配注入信任探针,执行时读(用户可随「信任工作区」变化)
+    // RUST-422 (HR-QA-010): assembly injects the trust probe, read at execution time (the user can change Trust Workspace)
     isWorkspaceTrusted: () => vscode.workspace.isTrusted,
-    // RUST-420(HR-QA-008):非 loopback 端点显式授权,执行时读(与信任闸同口径)
+    // RUST-420 (HR-QA-008): explicit grant for non-loopback endpoints, read at execution time (same stance as the trust gate)
     allowNonLoopback: () =>
       vscode.workspace.getConfiguration('kbengine').get<boolean>('http.allowNonLoopback', false),
     log: line => httpRequestChannel.appendLine(line),
@@ -305,16 +305,16 @@ export function activateHttpRequestViews(deps: HttpRequestViewsDeps): HttpReques
         cursorLineZeroBased: editor?.selection.active.line,
         selection: editor ? editor.document.getText(editor.selection) : undefined,
         workspaceRoots: (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath),
-        // HR-MOD-012 双名面同源:与默认热修同一 scriptRoot 设置,模板可用
-        // ${reloadModule}/${fullModule};未配置时两占位如实展开空串。
-        // RUST-441/HR-DOD-002:手动命令面与自动面同参——allowRootLevelStem
-        // 也走同一容忍口径,根下单层脚本键开时模板双名与自动面一致。
+        // HR-MOD-012 both name faces share a source: the same scriptRoot setting as the default hotfix, so templates can use
+        // ${reloadModule}/${fullModule}; when unset, both placeholders expand to an empty string as-is.
+        // RUST-441/HR-DOD-002: the manual command face takes the same args as the automatic face -- allowRootLevelStem
+        // follows the same tolerance, so with root-level single-layer script keys on, both template names match the automatic face.
         scriptRoot: vscode.workspace.getConfiguration('kbengine').get<string>('hotReload.tempEdit.scriptRoot', ''),
         allowRootLevelStem: readHotReloadSettings(hotReloadSectionReader()).allowRootLevelStem
       };
     },
-    // ${module} 包边界探针:目录含 __init__.py 才算包段(base/cell 等
-    // 角色目录无 __init__.py 即不算模块,批153 用户令)
+    // ${module} package boundary probe: a directory counts as a package segment only with __init__.py (base/cell etc.
+    // role directories without __init__.py are not modules; batch 153 user order)
     isPackageDir: dirPath => fs.existsSync(path.join(dirPath, '__init__.py'))
   });
   const runHttpQuickPickCommand = vscode.commands.registerCommand(
@@ -363,8 +363,8 @@ export function activateHttpRequestViews(deps: HttpRequestViewsDeps): HttpReques
       }
     }
   );
-  // HR-MOD-013 用户可见命令:请求预览(只构造不发送)+旧配置 ${module} 兼容
-  // 迁移(分析/建议/显式确认才写;不静默篡改已保存模板=纯核只动确认条目)。
+  // HR-MOD-013 user-visible commands: request preview (build only, never send) + legacy config ${module} compatibility
+  // migration (analyze/suggest/write only after explicit confirmation; never silently alter saved templates = pure check only touches confirmed entries).
   const activeFile = (): string => vscode.window.activeTextEditor?.document.uri.fsPath ?? '';
   const hotReloadScriptRoot = (): string =>
     vscode.workspace.getConfiguration('kbengine').get<string>('hotReload.tempEdit.scriptRoot', '');
@@ -472,9 +472,9 @@ export function activateHttpRequestViews(deps: HttpRequestViewsDeps): HttpReques
 export function activateFinalConfigViews(deps: FinalConfigViewsDeps): FinalConfigViewsShared {
   const { context } = deps;
 
-  // 最终服务端配置合成(批112 用户令:defaults 先载、元件 kbengine.xml 覆盖)。
-  // 默认开启令:激活即出(后台预览不抢焦点)、侧栏常驻节点、文件保存联动刷新,
-  // 命令入口保留不删。
+  // Final server config merge (batch 112 user order: load defaults first, then component kbengine.xml overrides).
+  // Default-on order: available on activation (background preview does not steal focus), persistent sidebar node, refresh on file save,
+  // and the command entry is kept.
   const finalConfigProvider = new FinalConfigContentProvider();
   const finalConfigContentProvider = vscode.workspace.registerTextDocumentContentProvider(
     KBE_CONFIG_SCHEME,
@@ -482,14 +482,14 @@ export function activateFinalConfigViews(deps: FinalConfigViewsDeps): FinalConfi
   );
   context.subscriptions.push(finalConfigContentProvider);
 
-  // 打开合成视图。auto = 激活自动路径:定位失败静默跳过不弹错、后台标签;
-  // 手动命令 = 明示报错、正常聚焦打开。
-  // KODE-CFG-009:合成读值经 core 解析(`$/kode/config/resolve`)。激活期门
-  // 可能尚未就绪(核心服务冷启动/单测替身在 activate 后才装),首取不可得
-  // 时 auto 路径做一次有界延迟重试——期间接线完成即出视图,仍不可得维持
-  // 静默跳过;手动命令不做重试(用户在场,失败即明示)。
-  // 最终配置定位日志(用户令:找到的两个配置文件路径可见):文本视图与 GUI
-  // 面板同通道名,失败臂也记 null 与原因,auto 静默不弹窗但仍可查 OUTPUT。
+  // Open the merged view. auto = activation automatic path: on locate failure skip silently with no error, background tab;
+  // manual command = explicit error and normal focused open.
+  // KODE-CFG-009: merged values go through core resolve (`$/kode/config/resolve`). During activation the gate
+  // may not be ready yet (core service cold start / test double installed only after activate), so when the first read is unavailable
+  // the auto path does one bounded delayed retry -- if wiring completes meanwhile the view appears, otherwise it stays
+  // silently skipped; the manual command does not retry (the user is present, so failure is reported explicitly).
+  // Final config location log (user order: the paths of the two config files found are visible): text view and GUI
+  // panel share the channel name; the failure arm also logs null and the reason, so auto stays silent with no popup yet remains checkable in OUTPUT.
   const finalConfigLog = vscode.window.createOutputChannel(l10nText('KBEngine Final Config'));
   context.subscriptions.push(finalConfigLog);
   let lastLoggedMark = '';
@@ -537,16 +537,16 @@ export function activateFinalConfigViews(deps: FinalConfigViewsDeps): FinalConfi
     );
   };
 
-  // types.xml 落盘后自动重生成类型桩(§4 二期):静默、零写纪律兜底,
-  // stubExport 关掉时导出函数自门,watcher 实际停摆。挂在终配 watcher
-  // 之前:activate 期 watcher 创建次序是既有探针测试的隐含契约
+  // Regenerate type stubs automatically after types.xml is written (§4 phase 2): silent, with the zero-write discipline as fallback,
+  // the export function self-gates when stubExport is off, so the watcher effectively idles. Hooked before the final-config watcher
+  // because the watcher creation order during activate is an implicit contract of the existing probe tests
   setupTypeStubRegeneration(context);
 
   const showFinalConfigCommand = vscode.commands.registerCommand(
     'kbengine.config.showFinal',
     () => {
-      // 2026-11-12 用户令:最终配置打开默认图形界面;finalConfigView=text 时
-      // 回到文本合成视图(旧行为)。
+      // 2026-11-12 user order: final config opens the graphical interface by default; when finalConfigView=text
+      // fall back to the text merged view (previous behavior).
       if (finalConfigViewPreference() === 'text') {
         return openFinalConfig(false);
       }
@@ -555,16 +555,16 @@ export function activateFinalConfigViews(deps: FinalConfigViewsDeps): FinalConfi
   );
   context.subscriptions.push(showFinalConfigCommand);
 
-  // 文本合成视图的显式入口(不随 finalConfigView 设置)。
+  // Explicit entry to the text merged view (does not follow the finalConfigView setting).
   const showFinalTextCommand = vscode.commands.registerCommand(
     'kbengine.config.showFinalText',
     () => openFinalConfig(false)
   );
   context.subscriptions.push(showFinalTextCommand);
 
-  // KODE-CFG-VIZ-001:配置合并可视化面板(docs/design/config-visualization.md
-  // §10)。单例;重开即 reveal + 重取 resolve。「文本视图」按钮回调最终配置
-  // 文本合成视图(手动路径,明示报错)。
+  // KODE-CFG-VIZ-001: config merge visualization panel (docs/design/config-visualization.md
+  // §10). Singleton; reopening reveals + re-fetches resolve. The "Text View" button calls back to the final config
+  // text merged view (manual path, explicit errors).
   const configVisualizer = new ConfigVisualizerPanel(() => {
     void openFinalConfig(false);
   });
@@ -589,15 +589,15 @@ export function activateFinalConfigViews(deps: FinalConfigViewsDeps): FinalConfi
 export function activateGitHistoryViews(deps: ViewsDeps): void {
   const { context } = deps;
 
-  // IDE-GIT-001:文件历史功能开关(默认开启)。入口可见性由上下文键驱动,
-  // 激活时置一次,开关变更即时刷新;查询(IDE-GIT-002..005)后续接入,
-  // 本里程碑命令体绝不触达 Git(用户约束 2026-10-29:按需查询,零预取)。
+  // IDE-GIT-001: file history feature switch (on by default). Entry visibility is driven by a context key,
+  // set once on activation and refreshed immediately on switch changes; queries (IDE-GIT-002..005) are wired later,
+  // in this milestone command bodies never touch Git (user constraint 2026-10-29: query on demand, zero prefetch).
   const refreshGitHistoryContext = () => {
     const enabled = readGitHistoryEnabled(
       vscode.workspace.getConfiguration('kbengine')
     );
     void vscode.commands.executeCommand('setContext', GIT_HISTORY_CONTEXT_KEY, enabled);
-    // IDE-GIT-011:禁用配置即取消在途/排队历史查询并清缓存(门保持可用,重启用恢复)。
+    // IDE-GIT-011: disabling the setting cancels in-flight/queued history queries and clears the cache (the gate stays usable and recovers when re-enabled).
     if (!enabled) {
       sharedGitQueryGate.cancelAll();
     }
@@ -610,20 +610,20 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
       }
     })
   );
-  // IDE-GIT-005:文件历史侧边栏视图(kbengine.gitHistory)与命令体接入。
-  // 视图挂在既有 kbengine-explorer 容器;命令只在用户入口触发查询(按需,
-  // 空闲零 Git 调用)。视图标题随状态刷新(文件名 @ 基准提交)。
+  // IDE-GIT-005: file history sidebar view (kbengine.gitHistory) and command body wiring.
+  // The view lives in the existing kbengine-explorer container; commands query only from a user entry (on demand,
+  // zero Git calls when idle). The view title refreshes with state (file name @ base commit).
   const gitHistoryProvider = new GitHistoryTreeProvider(defaultGitHistoryDeps());
-  // IDE-GIT-011:卸载/关闭视图取消该视图全部在途历史查询(不残留子进程)。
+  // IDE-GIT-011: disposing/closing the view cancels all in-flight history queries for it (no leftover child processes).
   context.subscriptions.push({ dispose: () => gitHistoryProvider.dispose() });
   if (typeof vscode.window.createTreeView === 'function') {
-    // 真宿主:TreeView 可动态设标题(文件名 @ 基准提交)并可聚焦
+    // Real host: TreeView can set its title dynamically (file name @ base commit) and can be focused
     const gitHistoryTree = vscode.window.createTreeView('kbengine.gitHistory', {
       treeDataProvider: gitHistoryProvider,
       showCollapseAll: false,
     });
     context.subscriptions.push(gitHistoryTree);
-    // IDE-GIT-011:视图隐藏即取消该视图在途查询(不残留 Git 子进程;重开可用)。
+    // IDE-GIT-011: hiding the view cancels its in-flight queries (no leftover Git child processes; usable again when reopened).
     gitHistoryTree.onDidChangeVisibility?.(event => {
       if (!event.visible) gitHistoryProvider.cancelInFlight();
     });
@@ -634,8 +634,8 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
       })
     );
   } else {
-    // 受限宿主(单元测试 fake-vscode 无 createTreeView):退化为仅注册数据
-    // 提供者——视图仍渲染,标题保持 package.json 静态名,不影响激活。
+    // Restricted host (unit-test fake-vscode has no createTreeView): degrade to registering only the data
+    // provider -- the view still renders, keeps the static package.json title, and activation is unaffected.
     context.subscriptions.push(
       vscode.window.registerTreeDataProvider('kbengine.gitHistory', gitHistoryProvider)
     );
@@ -662,10 +662,10 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
       }
     )
   );
-  // IDE-GIT-010:选中范围历史侧边栏视图(kbengine.gitRangeHistory)与命令体接入。
-  // 只在用户经编辑器选区右键/命令面板发起时运行;切换编辑器不重查不错套。
+  // IDE-GIT-010: selection range history sidebar view (kbengine.gitRangeHistory) and command body wiring.
+  // Runs only when the user starts it from the editor selection context menu or command palette; switching editors does not re-query or mismatch.
   const gitRangeHistoryProvider = new GitRangeHistoryTreeProvider(defaultRangeHistoryDeps());
-  // IDE-GIT-011:卸载/关闭视图取消该视图全部在途历史查询(不残留子进程)。
+  // IDE-GIT-011: disposing/closing this view cancels all its in-flight history queries (no leftover child processes).
   context.subscriptions.push({ dispose: () => gitRangeHistoryProvider.dispose() });
   if (typeof vscode.window.createTreeView === 'function') {
     const gitRangeHistoryTree = vscode.window.createTreeView('kbengine.gitRangeHistory', {
@@ -673,7 +673,7 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
       showCollapseAll: false,
     });
     context.subscriptions.push(gitRangeHistoryTree);
-    // IDE-GIT-011:视图隐藏即取消该视图在途查询(不残留 Git 子进程;重开可用)。
+    // IDE-GIT-011: hiding the view cancels its in-flight queries (no leftover Git child processes; usable again when reopened).
     gitRangeHistoryTree.onDidChangeVisibility?.(event => {
       if (!event.visible) gitRangeHistoryProvider.cancelInFlight();
     });
@@ -693,17 +693,17 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
     () => runGitHistoryWhenEnabled(
       readGitHistoryEnabled(vscode.workspace.getConfiguration('kbengine')),
       async () => {
-        // 选中范围历史:取活动编辑器选区(0 基→1 基),映射到 HEAD 行段后查询时间线。
+        // Selection range history: take the active editor selection (0-based -> 1-based), map it to HEAD line ranges, then query the timeline.
         const editor = vscode.window.activeTextEditor;
         const sel = editor?.selection;
         if (!editor || !sel || sel.isEmpty) {
-          // 无选区:不查询,给出选择代码提示(右键入口已由 editorHasSelection 隐藏)。
+          // No selection: do not query, show a select-code hint (the context menu entry is already hidden by editorHasSelection).
           gitRangeHistoryProvider.showNoSelection();
           void vscode.commands.executeCommand('kbengine.gitRangeHistory.focus');
           return;
         }
-        // 未保存内容不参与映射(审核发现):磁盘差异与编辑器缓冲可能不一致,
-        // 映射到的 HEAD 行段是错的。如实拒绝并提示保存后重试。
+        // Unsaved content does not participate in mapping (found in review): the disk diff and the editor buffer may disagree,
+        // making the mapped HEAD line ranges wrong. Refuse as-is and ask the user to save and retry.
         const dirtyReason = rangeHistoryDirtyGuard(editor.document.isDirty);
         if (dirtyReason !== null) {
           gitRangeHistoryProvider.showUnavailable(dirtyReason);
@@ -726,14 +726,14 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
       void gitHistoryProvider.loadNextPage();
     }
   );
-  // IDE-GIT-006:虚拟文档内容提供者(只读,按仓库/提交/路径三键隔离取版本内容)。
+  // IDE-GIT-006: virtual document content provider (read-only, version content isolated by the repo/commit/path triple key).
   context.subscriptions.push(
     vscode.workspace.registerTextDocumentContentProvider(
       GIT_HISTORY_VERSION_SCHEME,
       new GitHistoryVersionContentProvider(defaultVersionQueryDeps())
     )
   );
-  // 点击提交记录:主编辑区打开该版本 vs 父版本只读 diff(参数=hash/文件/仓库)
+  // Clicking a commit record: open a read-only diff of that version vs its parent in the main editor area (args = hash/file/repo)
   const gitOpenVersionDiffCommand = vscode.commands.registerCommand(
     'kbengine.git.openVersionDiff',
     (commit: string, filePath: string, repoRoot: string, parentFilePath?: string) => runGitHistoryWhenEnabled(
@@ -747,7 +747,7 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
       }
     )
   );
-  // 提交行右键:只读打开该版本内容(虚拟文档,不覆盖工作区文件)
+  // Commit row context menu: open that version's content read-only (virtual document, does not overwrite workspace files)
   const gitOpenVersionContentCommand = vscode.commands.registerCommand(
     'kbengine.git.openVersionContent',
     (item: GitHistoryItem) => runGitHistoryWhenEnabled(
@@ -761,8 +761,8 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
       }
     )
   );
-  // IDE-GIT-010:点击范围历史条目——打开该版本 vs 父版本只读 diff,并在该版本
-  // 内容中定位历史行段(虚拟文档只读不落盘;范围由 -L 追踪到的该版本位置)。
+  // IDE-GIT-010: clicking a range history entry -- open a read-only diff of that version vs its parent, and in that version
+  // content locate the history line ranges (virtual document read-only, never written; the range comes from the position traced by -L in that version).
   const gitOpenRangeHistoryDiffCommand = vscode.commands.registerCommand(
     'kbengine.git.openRangeHistoryDiff',
     (item: RangeHistoryItem, filePath: string, repoRoot: string, parentFilePath: string) =>
@@ -809,20 +809,20 @@ export function activateGitHistoryViews(deps: ViewsDeps): void {
 export function activateFinalConfigTreeViews(deps: FinalConfigTreeViewsDeps): void {
   const { context, finalConfigProvider } = deps;
 
-  // 侧栏常驻入口:始终可见可回,不随配置门控
+  // Persistent sidebar entry: always visible and returnable, not gated by config
   const finalConfigTreeRegistration = vscode.window.registerTreeDataProvider(
     'kbengine.config',
     new FinalConfigTreeProvider()
   );
   context.subscriptions.push(finalConfigTreeRegistration);
 
-  // 变更联动:defaults / 元件 kbengine.xml 保存或增删后重算已打开的合成文档
+  // Change linkage: recompute open merged documents after defaults / component kbengine.xml are saved, added, or removed
   if (
     vscode.workspace.getConfiguration('kbengine').get<boolean>('autoRefreshFinalConfig', true)
   ) {
     const finalConfigWatcher = vscode.workspace.createFileSystemWatcher('**/kbengine*.xml');
-    // kbengine*.xml 增删改同时影响数据库连接读值(批131):失效消费态、
-    // 重取 core 解析(`$/kode/config/resolve`,KODE-CFG-009)再联动
+    // Adding/removing/editing kbengine*.xml also affects database connection values (batch 131): invalidate consumer state,
+    // re-fetch core resolve (`$/kode/config/resolve`, KODE-CFG-009), then relink
     finalConfigWatcher.onDidChange(() => {
       resetDatabaseInterfaceConfigCache();
       void ensureConfigResolved().then(() => finalConfigProvider.refresh()).catch(() => {});
@@ -844,14 +844,14 @@ export function activateFinalConfigTreeViews(deps: FinalConfigTreeViewsDeps): vo
 export function activateQuickActionTreeViews(deps: QuickActionTreeViewsDeps): QuickActionTreeViewsShared {
   const { context, httpRequestService, quickActionManagerRef, hotReloadVersionRefresh } = deps;
 
-  // 快速执行动作(批126):动作清单由 .kbengine/debug.json 的 quickActions 驱动,
-  // 独立树视图逐行执行;Servers 与编辑器标题栏保留清单入口。
-  // 首装扫一层 .bat/.ps1 的提示在激活末跑一次(不 await,不挡激活)。
-  // 批136:保留 runDefault 命令,供命令面板一键跑上次执行的动作。
+  // Quick action execution (batch 126): the action list is driven by quickActions in .kbengine/debug.json,
+  // a separate tree view runs them row by row; Servers and the editor title bar keep the list entry.
+  // The first-install one-level .bat/.ps1 scan hint runs once at the end of activation (not awaited, does not block activation).
+  // Batch 136: keep the runDefault command so the command palette can rerun the last executed action in one click.
   const quickActionManager = new QuickActionManager(context, {
     getSettingHttpEntries: () => parseHttpRequestEntries(vscode.workspace.getConfiguration('kbengine').get('httpRequests')),
-    // AUD-054(R2-F27):entry/execute/onHttpResponse 三参透传——@http:debug/
-    // settings 入口的响应观察器直达 httpRequestService,按真实 HTTP 事实落账
+    // AUD-054 (R2-F27): pass through entry/execute/onHttpResponse -- @http:debug/
+    // the settings entry's response observer reaches httpRequestService directly and records real HTTP facts
     runHttpEntry: (entry, execute, onHttpResponse) => httpRequestService.runEntry(entry, execute, onHttpResponse)
   });
   quickActionManagerRef.current = quickActionManager;
@@ -859,8 +859,8 @@ export function activateQuickActionTreeViews(deps: QuickActionTreeViewsDeps): Qu
     getActions: () => quickActionManager.getTreeData()
   });
   context.subscriptions.push(vscode.window.registerTreeDataProvider('kbengine.quickActions', quickActionTreeProvider));
-  // HOT-VER:手动跑一次动作(右键/命令面板)后重采版本并重画徽标——监视开关
-  // 关着也一样:版本簿独立于 watcher,手动触发路径与 watcher 同口径同台账。
+  // HOT-VER: after one manual action run (context menu/command palette), re-sample versions and redraw the badge -- even with monitoring
+  // switched off: the version register is independent of the watcher, and the manual path uses the same stance and ledger as the watcher.
   const runQuickActionByNameCommand = vscode.commands.registerCommand(
     'kbengine.quickActions.runByName',
     (name: string) =>

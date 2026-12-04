@@ -1,71 +1,71 @@
-// SRC-003(阶段 1):globalDataIndex.ts 纯逻辑面(键归一化/词法掩码/访问扫描/
-// 函数返回/值类型推断,原 25..1374)迁出。纯移动:区域原文零改动,无
-// vscode/path/fs 依赖,仅需 perf_hooks 计时;生命周期类经本模块导入回注,
-// 公开导出在 globalDataIndex.ts 经 re-export 保持既有导入路径不变(消费
-// 者零改动)。
+// SRC-003 (phase 1): globalDataIndex.ts's pure-logic face (key normalization / lexical mask / access scan /
+// function return / value-type inference, originally 25..1374) moved out. Pure move: region text untouched, no
+// vscode/path/fs dependency, only perf_hooks timing; lifecycle classes are imported back through this module,
+// and public exports keep existing import paths via re-export in globalDataIndex.ts (consumers
+// unchanged).
 import { performance } from 'perf_hooks';
 
-/** KBEngine 模块级跨进程数据字典名(接收者必须是已引入的 kbe 别名) */
+/** KBEngine module-level cross-process data dictionary name (the receiver must be an already-imported kbe alias) */
 export const KBENGINE_DATA_DICTS = ['globalData', 'baseAppData', 'cellAppData'] as const;
 export type KbeDataDictName = (typeof KBENGINE_DATA_DICTS)[number];
 
-/** 一处字典键访问(单行口径;跨行/括号不闭合不取) */
+/** One dictionary-key access (single-line convention; not taken when spanning lines or brackets unclosed) */
 export interface KbeDataDictAccess {
   dict: KbeDataDictName;
   /**
-   * 归一化键签名:字面量→原值、标识符→名字、计算键→字面量骨架+`*`;
-   * 函数调用键未解析(无解析器查询面)时为 null,此时 callFn 已设。
+   * Normalized key signature: literal → original value, identifier → name, computed key → literal skeleton + `*`;
+   * null while a function-call key is unresolved (no resolver query face); callFn is set then.
    */
   keySignature: string | null;
   /**
-   * 键为纯函数调用形态 `Fn(args)` 时被调函数名(已解析记录与未解析
-   * 标记记录都设);无解析器(查询面)的标记记录靠它识别调用键并现解。
+   * The called function's name when the key is a pure function-call form `Fn(args)` (set for both resolved records and
+   * marker records); resolver-less (query face) marker records use it to recognize call keys and resolve on the spot.
    */
   callFn?: string;
-  /** 行号(0 起) */
+  /** Line number (0-based) */
   line: number;
-  /** 键表达式起始列(0 起,行内) */
+  /** Key expression start column (0-based, within the line) */
   keyStart: number;
-  /** 键表达式尾后一列 */
+  /** One column past the key expression's end */
   keyEnd: number;
   kind: 'write' | 'read' | 'delete';
-  /** 写点 RHS 直文本(增强赋值/无值时 null) */
+  /** Raw RHS text of the write point (null for augmented assignment / no value) */
   valueText: string | null;
   /**
-   * `.get(KEY, DEFAULT)` 读点的 DEFAULT 直文本(KSEM-DATA-04:读点有效
-   * 类型=写点类型 union ∪ default 类型);非 get 读点/写点缺省(不设)。
+   * Raw DEFAULT text of a `.get(KEY, DEFAULT)` read point (KSEM-DATA-04: a read point's effective
+   * type = write-point type union ∪ default type); unset for non-get read points / write points.
    */
   defaultText?: string | null;
-  /** 访问表达式尾后一列(写点=RHS 尾、读点=`]`/`)` 尾);inlay/hover 标注位 */
+  /** One column past the access expression's end (write point = RHS end, read point = `]`/`)` end); inlay/hover marker position */
   exprEnd: number;
 }
 
-/** 索引查询命中的一个访问点(带文件) */
+/** One access point hit by an index query (with file) */
 export interface KbeDataDictSite extends KbeDataDictAccess {
   file: string;
 }
 
 const DATA_DICT_PATTERN = new RegExp(`(\\w+)\\.(${KBENGINE_DATA_DICTS.join('|')})\\b`, 'g');
 
-/** 同步掩码包装的分块大小(输出与不分块逐字节一致,仅控制单段耗时) */
+/** Chunk size for the sync-mask wrapper (output byte-identical to unchunked; only bounds per-segment time) */
 const MASK_CHUNK = 1 << 20;
 
 /**
- * AUD-076(R4-F11):编辑路径调度预算——
- * - `EDIT_ASYNC_THRESHOLD_BYTES`:超过该字节数的文档改走异步预算化重扫
- *   (同步一次全量扫描大文件会连续阻塞宿主,审计实测单文件 292ms);
- *   预算内的常规小文件保持同步刷新(即时一致,无调度延迟)。
- * - `EDIT_SCAN_LINE_SLICE`:异步扫描每片行数(掩码+行扫描片)。
- * - `EDIT_COMMIT_ACCESS_SLICE`:异步倒排提交每片访问数(移除+新增)。
+ * AUD-076 (R4-F11): edit-path scheduling budget —
+ * - `EDIT_ASYNC_THRESHOLD_BYTES`: documents over this byte count switch to an async budgeted rescan
+ *   (one sync full scan of a large file blocks the host repeatedly; audit measured 292ms for one file);
+ *   regular small files within budget keep sync refresh (immediately consistent, no scheduling latency).
+ * - `EDIT_SCAN_LINE_SLICE`: rows per async-scan slice (mask + row scan slice).
+ * - `EDIT_COMMIT_ACCESS_SLICE`: accesses per async inverted-index commit slice (removal + addition).
  */
 const EDIT_ASYNC_THRESHOLD_BYTES = 64 * 1024;
 const EDIT_SCAN_LINE_SLICE = 4000;
 const EDIT_COMMIT_ACCESS_SLICE = 8000;
 
-/** 让出宿主一个宏任务节拍(与冷扫同款) */
+/** Yield one host macrotask tick (same as the cold scan) */
 const yieldToHost = (): Promise<void> => new Promise<void>(resolve => setImmediate(resolve));
 
-/** 增强赋值符(算写点,但值类型不可推);长符在前防前缀截断 */
+/** Augmented-assignment operators (count as write points, but value type is not inferable); longer operators first to prevent prefix truncation */
 const AUGMENTED_ASSIGN_OPS = [
   '**=', '//=', '<<=', '>>=',
   '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '@='
@@ -73,15 +73,15 @@ const AUGMENTED_ASSIGN_OPS = [
 
 const NUMERIC_PATTERN = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
-/** 裸标识符(键静态常量解析位:非数字字面量;KODE-DICTTYPE-001 亦消费) */
+/** Bare identifier (static-constant resolution slot for keys: not a numeric literal; KODE-DICTTYPE-001 also consumes) */
 export const IDENTIFIER_PATTERN = /^[A-Za-z_]\w*$/;
 
 /**
- * 模块级静态常量绑定(KSEM-DATA-02):顶格 `NAME = "literal"` / 带注解
- * `NAME: str = "literal"`。同名多次赋值:值全等 → 该值;值冲突 → null
- * (条件分支序静态不可知,不猜运行时终值);RHS 非单段字符串字面量
- * (f-string/拼接/调用/引用)不入绑定(动态,不解析)。缩进赋值(函数/
- * 类体)不是模块作用域,不收——类常量解析需类域追踪,不在本面。
+ * Module-level static constant binding (KSEM-DATA-02): flush-left `NAME = "literal"` / annotated
+ * `NAME: str = "literal"`. Multiple assignments to one name: all values equal → that value; conflicting values → null
+ * (conditional branch order is statically unknowable, so no guessing of the runtime final value); an RHS that is not one string-literal segment
+ * (f-string/concatenation/call/reference) is not bound (dynamic, unresolved). Indented assignments (function/
+ * class bodies) are not module scope and are not collected — class-constant resolution needs class-scope tracking, not on this face.
  */
 export function extractModuleConstantBindings(text: string): Map<string, string | null> {
   const bindings = new Map<string, string[]>();
@@ -107,11 +107,11 @@ export function extractModuleConstantBindings(text: string): Map<string, string 
 }
 
 /**
- * 裸标识符键静态常量解析(KSEM-DATA-02 验收句「静态常量按真实绑定解析,
- * 不把同名标识符恒当同一键值」):键表达式是裸标识符且本文件模块级绑定
- * 值确定(全等)→ 解析为绑定值(两文件各自 `KEY` 绑不同字面量 → 两个
- * 不同键族,不再按标识符名并作一族);无绑定/绑定冲突/非裸标识符 →
- * 原签名(标识符名,现状语义)。
+ * Bare-identifier key static-constant resolution (KSEM-DATA-02 acceptance sentence "static constants resolve against their real bindings,
+ * never treating same-named identifiers as one key value"): the key expression is a bare identifier and this file's module-level binding
+ * value is determined (all equal) → resolve to the bound value (two files each binding `KEY` to a different literal → two
+ * different key families, no longer merged into one family by identifier name); no binding / conflicting binding / not a bare identifier →
+ * the original signature (identifier name, current semantics).
  */
 function resolveIdentifierSignature(
   signature: string,
@@ -125,10 +125,10 @@ function resolveIdentifierSignature(
 }
 
 /**
- * 归一化键签名。精确形态(字符串字面量解引/标识符/数字字面量)→原文;
- * f-string 与顶层 `+` 拼接(至少一个字面量段)→字面量骨架+`*` 通配
- * (f"SERVER_{id}" → SERVER_*,"A"+str(x)+"B" → A*B);全动态/复杂表达式
- * → null(不索引,不硬猜)。
+ * Normalized key signature. Exact forms (unquoted string literal / identifier / numeric literal) → original text;
+ * f-string and top-level `+` concatenation (at least one literal segment) → literal skeleton + `*` wildcard
+ * (f"SERVER_{id}" → SERVER_*, "A"+str(x)+"B" → A*B); fully dynamic / complex expressions
+ * → null (not indexed, no hard guessing).
  */
 export function normalizeKeySignature(raw: string): string | null {
   const trimmed = raw.trim();
@@ -150,10 +150,10 @@ export function normalizeKeySignature(raw: string): string | null {
 }
 
 /**
- * 转义序列解码(AUD-067):`\` 后一个字符按 Python 字面量语义解出。
- * 支持单字符转义(\\ \' \" \n \t \r \a \b \f \v)、八进制 1-3 位
- * (\0-\377)、十六进制 \xNN、Unicode \uNNNN / \UNNNNNNNN;不支持/非法
- * 转义 → null(如实跳过,不改写键值)。next=已消费的最后下标。
+ * Escape-sequence decoding (AUD-067): the one character after `\` is decoded per Python literal semantics.
+ * Supports single-character escapes (\\ \' \" \n \t \r \a \b \f \v), octal 1-3 digits
+ * (\0-\377), hex \xNN, Unicode \uNNNN / \UNNNNNNNN; unsupported/illegal
+ * escapes → null (skipped as-is, key value not rewritten). next = last consumed index.
  */
 function decodeEscape(text: string, index: number): { value: string; next: number } | null {
   const next = text[index + 1];
@@ -213,10 +213,10 @@ function decodeEscape(text: string, index: number): { value: string; next: numbe
 }
 
 /**
- * 单段字符串字面量 → 按 Python 值解引内容(AUD-067);非字面量/含未转义
- * 同引号/含不支持转义 → null。支持前缀:裸引号(普通转义)与 r/R(原始,
- * 反斜杠保留,仅 `\` 仍避免下一引号闭合,与 Python 同);b/B/u/U/f 前缀
- * 不在此处理(各自走字节/Unicode/f-string 或如实跳过)。
+ * One-segment string literal → content unquoted per its Python value (AUD-067); not a literal / contains an unescaped
+ * same-quote / contains an unsupported escape → null. Supported prefixes: bare quotes (ordinary escapes) and r/R (raw,
+ * backslashes kept, only `\` still prevents the next quote from closing, same as Python); b/B/u/U/f prefixes
+ * are not handled here (each goes through byte/Unicode/f-string handling or is skipped as-is).
  */
 export function matchStringLiteral(text: string): string | null {
   const head = /^([rR]?)(['"])/.exec(text);
@@ -257,7 +257,7 @@ export function matchStringLiteral(text: string): string | null {
   return inner;
 }
 
-/** f-string → 字面量骨架,每个 {插值} 折叠为 `*`;非 f-string → null */
+/** f-string → literal skeleton, each {interpolation} folds to `*`; non-f-string → null */
 function matchFStringSignature(text: string): string | null {
   if (!/^[fF]['"]/.test(text) || text.length < 3 || text[text.length - 1] !== text[1]) {
     return null;
@@ -299,8 +299,8 @@ function matchFStringSignature(text: string): string | null {
 }
 
 /**
- * 顶层 `+` 拼接 → 逐段签名:字面量/f-string 段出内容,其余段(标识符/
- * str(...) 等)折为 `*`;至少一个字面量段才有效(全动态无法可靠关联)。
+ * Top-level `+` concatenation → per-segment signature: literal/f-string segments emit content, other segments (identifiers/
+ * str(...) etc.) fold to `*`; valid only with at least one literal segment (fully dynamic cannot be reliably correlated).
  */
 function matchConcatSignature(text: string): string | null {
   const parts = splitTopLevelPlus(text);
@@ -350,10 +350,10 @@ export interface SubscriptParse extends KeySpan {
   exprEnd: number;
 }
 
-/** 访问表达式尾后一列(写点=RHS 尾、读点=`]`/`)` 尾);inlay/hover 标注位 */
+/** One column past the access expression's end (write point = RHS end, read point = `]`/`)` end); inlay/hover marker position */
 export type AccessSpan = KeySpan & { exprEnd: number };
 
-/** 跳过行内空白后取列 */
+/** Take the column after skipping inline whitespace */
 function skipWhitespace(lineText: string, from: number): number {
   let index = from;
   while (index < lineText.length && /[ \t]/.test(lineText[index])) {
@@ -363,9 +363,9 @@ function skipWhitespace(lineText: string, from: number): number {
 }
 
 /**
- * `[KEY]` 下标访问:闭合 `]` 须同行(深度计,字符串内不计);`]` 后是
- * `=`(非 `==`)为写点(RHS 为同行余文),增强赋值算写但无值文本,
- * 其余为读点。
+ * `[KEY]` subscript access: the closing `]` must be on the same line (depth counter, not counted inside strings); after `]`
+ * comes `=` (not `==`) for a write point (RHS is the same-line remainder); augmented assignment counts as a write with no value text,
+ * everything else is a read point.
  */
 export function parseSubscriptAccess(lineText: string, openBracket: number): SubscriptParse | null {
   let depth = 0;
@@ -412,8 +412,8 @@ export function parseSubscriptAccess(lineText: string, openBracket: number): Sub
   const after = skipWhitespace(lineText, close + 1);
   const nextChar = lineText[after];
   if (nextChar === '=' && lineText[after + 1] !== '=') {
-    // RHS 去尾随注释(引号内 `#` 不算注释);valueText=去注释去空白原文,
-    // exprEnd=值表达式尾后一列(inlay 标注位)
+    // RHS strips trailing comments (`#` inside quotes is not a comment); valueText = the comment-stripped, whitespace-stripped original,
+    // exprEnd = one column past the value expression's end (inlay marker position)
     const raw = lineText.slice(after + 1);
     const commentAt = findLineCommentIndex(raw);
     const valueText = (commentAt >= 0 ? raw.slice(0, commentAt) : raw).trim() || null;
@@ -431,7 +431,7 @@ export function parseSubscriptAccess(lineText: string, openBracket: number): Sub
   return { ...span, kind: 'read', valueText: null, exprEnd: close + 1 };
 }
 
-/** 从开括号列找匹配闭括号(引号/深度感知);未闭合(跨行)返回 -1 */
+/** Find the matching close bracket from the open-bracket column (quote/depth aware); returns -1 when unclosed (spans lines) */
 function matchCloseParen(lineText: string, openParen: number): number {
   let depth = 0;
   let inString: string | null = null;
@@ -467,10 +467,10 @@ function matchCloseParen(lineText: string, openParen: number): number {
 }
 
 /**
- * `.get(KEY[, default])` 读点:取首个实参为键(首个顶层逗号或闭括号为界),
- * 括号不闭合(跨行)不取;有顶层逗号时逗号后到闭括号的 trim 文本为
- * default(KSEM-DATA-04:读点有效类型 union ∪ default 类型;缺省不取
- * default 为 null)。exprEnd=闭括号尾后一列(inlay/hover 标注位)。
+ * `.get(KEY[, default])` read point: the first actual argument is the key (bounded by the first top-level comma or close bracket),
+ * not taken when brackets stay unclosed (spans lines); with a top-level comma, the trimmed text from after the comma to the close bracket is
+ * default (KSEM-DATA-04: read-point effective type union ∪ default type; when absent, default not taken is
+ * null). exprEnd = one column past the close bracket's end (inlay/hover marker position).
  */
 export function parseGetAccess(
   lineText: string,
@@ -526,7 +526,7 @@ export function parseGetAccess(
   if (!span) {
     return null;
   }
-  // default=第二实参(首顶层逗号到次顶层逗号/闭括号);超参形态只取第二参
+  // default = the second argument (from the first top-level comma to the next top-level comma / close bracket); an over-argument form takes only the second
   const defaultText =
     firstComma >= 0
       ? trimSpan(lineText, firstComma + 1, secondComma < 0 ? close : secondComma)?.keyRaw ?? null
@@ -534,7 +534,7 @@ export function parseGetAccess(
   return { ...span, defaultText, exprEnd: close + 1 };
 }
 
-/** 区间去首尾空白;空区间 → null */
+/** Trim both ends of a range; an empty range → null */
 export function trimSpan(lineText: string, start: number, end: number): KeySpan | null {
   let lo = start;
   let hi = end;
@@ -551,22 +551,22 @@ export function trimSpan(lineText: string, start: number, end: number): KeySpan 
 }
 
 /**
- * 词法分类掩码(AUD-065):逐字符标注 0=代码 / 1=字符串 / 2=注释,供扫描
- * 器剔除注释、普通字符串与三引号字符串(含跨行 docstring)里的伪访问。
- * 支持单/双引号字面量与 `'''`/`"""` 三引号字面量,字符串内 `\` 跳过下一
- * 字符(含 `\<newline>` 行延续);引号外 `#` 起到行尾为注释。字面量前缀
- * (r/b/f/u)不影响掩码——前缀字符留在代码域,引号起才进字符串。
+ * Lexical classification mask (AUD-065): each character is annotated 0 = code / 1 = string / 2 = comment, for the scanner
+ * to drop fake accesses inside comments, ordinary strings and triple-quoted strings (including multi-line docstrings).
+ * Supports single/double-quoted literals and `'''`/`"""` triple-quoted literals; inside a string `\` skips the next
+ * character (including `\<newline>` line continuation); outside quotes `#` to end of line is a comment. Literal prefixes
+ * (r/b/f/u) do not affect the mask — the prefix character stays in the code domain; only at the quote does it enter the string.
  */
-/** 掩码扫描的可续状态(字符串/注释跨块延续)。 */
+/** Resumable state of the mask scan (string/comment continuing across chunks). */
 interface MaskState {
   inString: { quote: string; triple: boolean } | null;
   index: number;
 }
 
 /**
- * 把词法掩码从 state.index 续写到 `end`(含状态延续)。分块调用时输出与
- * 一次性 `buildPythonCodeMask` 逐字节一致——仅把迭代序列按 `end` 分段,
- * 每段携带 inString 状态;注释/三引号快进可越过 `end`,由下一块从越过处续。
+ * Continue writing the lexical mask from state.index to `end` (including state continuation). Chunked calls produce output byte-identical
+ * to one-shot `buildPythonCodeMask` — only the iteration sequence is segmented at `end`,
+ * each segment carrying the inString state; comment/triple-quote fast-forward may pass `end`, and the next chunk resumes from there.
  */
 function extendPythonCodeMask(
   text: string,
@@ -635,7 +635,7 @@ export function buildPythonCodeMask(text: string): Uint8Array {
   return mask;
 }
 
-/** `[start,start+length)` 全段是否代码(掩码全 0) */
+/** Whether the whole `[start,start+length)` span is code (mask all 0) */
 function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   for (let index = start; index < start + length; index += 1) {
     if (mask[index] !== 0) {
@@ -645,7 +645,7 @@ function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   return true;
 }
 
-/** 全文每行起始偏移(按 `\n` 切分,兼容 `\r\n`) */
+/** Start offset of every line in the full text (split on `\n`, tolerating `\r\n`) */
 function lineStartOffsets(text: string): number[] {
   const starts: number[] = [0];
   for (let index = 0; index < text.length; index += 1) {
@@ -657,17 +657,17 @@ function lineStartOffsets(text: string): number[] {
 }
 
 /**
- * 全文扫描字典键访问:接收者须为已引入的 kbe 别名(非 `alias.dict` 不
- * 认);别名前若是 `.`(如 x.KBEngine.globalData)视为属性链不接管,与
- * resolveKbeAccessAtPosition 同款守卫。键签名归一失败(全动态/复杂
- * 表达式)的访问跳过。AUD-065:只收词法代码域里的访问——注释、普通字符
- * 串、三引号字符串中的伪写/读点不入索引,真实下标与 get 的字符串键照常。
+ * Full-text scan of dictionary-key accesses: the receiver must be an already-imported kbe alias (non-`alias.dict` is
+ * not recognized); if a `.` precedes the alias (e.g. x.KBEngine.globalData) it is treated as a property chain and not taken over, with the
+ * same guard as resolveKbeAccessAtPosition. Accesses whose key-signature normalization fails (fully dynamic / complex
+ * expressions) are skipped. AUD-065: only accesses in the lexical code domain are collected — fake write/read points inside
+ * comments, ordinary strings, triple-quoted strings do not enter the index; real subscripts and get's string keys are collected as usual.
  */
 /**
- * 扫描单行字典键访问(lineOffset=该行在全文中的起始偏移);同步与切片
- * 扫描共用。resolveCallKey 提供时,函数调用键 `Fn(args)` 按现解签名逐
- * 签名展开(一访问点可多条记录);无解析器(查询面)时以 callFn 标记记录
- * 保留,provider 据此现解。onCallKey 无论是否可解都回调(依赖追踪)。
+ * Scan single-line dictionary-key accesses (lineOffset = the line's start offset in the full text); shared by the sync and
+ * sliced scans. When resolveCallKey is provided, a function-call key `Fn(args)` is expanded per the current resolved
+ * signature, signature by signature (one access point may hold several records); without a resolver (query face) the record is kept as a callFn
+ * marker record, and the provider resolves on the spot. onCallKey is called whether or not it resolves (dependency tracking).
  */
 function scanLineDictAccesses(
   lineText: string,
@@ -686,19 +686,19 @@ function scanLineDictAccesses(
     if (!aliases.has(match[1])) {
       continue;
     }
-    // 别名前是 '.'(x.KBEngine.globalData / self.kbe)→ 属性访问非模块访问
+    // A '.' precedes the alias (x.KBEngine.globalData / self.kbe) → property access, not module access
     if (match.index > 0 && lineText[match.index - 1] === '.') {
       continue;
     }
-    // 词法上下文:alias.dict 整段必须是代码,注释/字符串里的假访问不入索引
+    // Lexical context: the whole alias.dict span must be code; fake accesses inside comments/strings do not enter the index
     if (!spanIsCode(mask, lineOffset + match.index, match[0].length)) {
       continue;
     }
     const dict = match[2] as KbeDataDictName;
     const after = skipWhitespace(lineText, match.index + match[0].length);
-    // KSEM-DATA-04:`del alias.dict[...]` 删除点(行内前缀 del 令牌;`del
-    // x.get(k)` 非法语法不判——.get 臂不落 delete)。词法掩码已剔注释/
-    // 字符串里的伪 del(访问段必须是代码)。
+    // KSEM-DATA-04: `del alias.dict[...]` delete point (inline `del` token prefix; `del
+    // x.get(k)` illegal syntax is not judged — the .get arm never lands delete). The lexical mask already removes fake del inside comments/
+    // strings (the access span must be code).
     const isDelete = /(?:^|[^\w])del[ \t]+$/.test(lineText.slice(0, match.index));
     const push = (
       span: AccessSpan,
@@ -721,7 +721,7 @@ function scanLineDictAccesses(
         });
         return;
       }
-      // 归一失败:仅纯函数调用形态走调用键解析;其余复杂键(如 data[k])不索引
+      // Normalization failed: only pure function-call forms go through call-key resolution; other complex keys (e.g. data[k]) are not indexed
       const callForm = matchCallForm(span.keyRaw);
       if (!callForm) {
         return;
@@ -747,7 +747,7 @@ function scanLineDictAccesses(
         }
         return;
       }
-      // 查询面无解析器:标记记录(键签名 null + callFn),provider 现解签名
+      // No resolver on the query face: keep a marker record (key signature null + callFn), the provider resolves the signature on the spot
       accesses.push({
         dict,
         keySignature: null,
@@ -788,8 +788,8 @@ export function findKbeDataDictAccesses(
   const mask = buildPythonCodeMask(text);
   const lineStarts = lineStartOffsets(text);
   const accesses: KbeDataDictAccess[] = [];
-  // 模块常量绑定缺省自本全文取(全文扫描=同一文件);逐行扫描的调用方
-  // (inlay 视口行)显式传全文绑定,单行自查无模块级赋值面
+  // Module-constant bindings default to this full text (a full-text scan = the same file); per-line-scan callers
+  // (inlay viewport lines) pass the full-text binding explicitly; a single-line self-check has no module-level assignment face
   const moduleBindings = bindings ?? extractModuleConstantBindings(text);
   const lines = text.split(/\r?\n/);
   for (let line = 0; line < lines.length; line += 1) {
@@ -808,18 +808,18 @@ export function findKbeDataDictAccesses(
   return accesses;
 }
 
-/** 切片扫描统计(AUD-076:测试与诊断取证最大执行片) */
+/** Sliced-scan statistics (AUD-076: the largest execution slice for tests and diagnostics) */
 export interface SlicedScanStats {
   sliceCount: number;
   maxSliceMs: number;
 }
 
 /**
- * AUD-076(R4-F11):预算化切片扫描——掩码与行扫描同一条流式遍历(流式
- * 掩码对本行足够:spanIsCode 只查本行区间),每片 `EDIT_SCAN_LINE_SLICE`
- * 行让出一个宏任务节拍;片间复核 `isCancelled`,取消即放弃整份结果
- * (旧结果丢弃,由最新代重扫)。输出与同步 `findKbeDataDictAccesses`
- * 逐项一致(同一逐行体 + 同一分块掩码)。
+ * AUD-076 (R4-F11): budgeted sliced scan — the mask and row scan share one streaming traversal (the streaming
+ * mask is enough for this row: spanIsCode only queries this row's range), every `EDIT_SCAN_LINE_SLICE`
+ * rows yield one macrotask tick; between slices `isCancelled` is re-checked, and on cancel the whole result is abandoned
+ * (old result dropped, rescanned by the newest generation). The output is item-for-item identical to the sync `findKbeDataDictAccesses`
+ * (same per-row body + same chunked mask).
  */
 export async function findKbeDataDictAccessesSliced(
   text: string,
@@ -844,7 +844,7 @@ export async function findKbeDataDictAccessesSliced(
   while (offset < text.length) {
     const sliceStartedAt = performance.now();
     const sliceStart = offset;
-    // 片尾 = 向前数 lineSlice 个换行(含其后换行符);末片到文末
+    // Slice end = count lineSlice newlines forward (including the trailing newline); the last slice runs to end of text
     for (let i = 0; i < lineSlice && offset < text.length; i += 1) {
       const nl = text.indexOf('\n', offset);
       offset = nl === -1 ? text.length : nl + 1;
@@ -873,9 +873,9 @@ export async function findKbeDataDictAccessesSliced(
 }
 
 /**
- * 落点命中某访问的键表达式区间(含首尾)时返回该访问;provider 定位用。
- * 逐行定位时显式传所属文件的模块常量绑定——裸标识符键的签名要与索引
- * 侧(全文绑定解析)一致,否则查询签名按标识符名查不到已解析键族。
+ * Returns the access when the landing point hits an access's key-expression range (both ends inclusive); used by the provider to locate.
+ * When locating per line, pass the owning file's module-constant bindings explicitly — a bare-identifier key's signature must match the
+ * index side (full-text binding resolution), otherwise the query signature cannot find the resolved key families by identifier name.
  */
 export function getKbeDataDictAccessAtPosition(
   lineText: string,
@@ -891,7 +891,7 @@ export function getKbeDataDictAccessAtPosition(
   return null;
 }
 
-/** 重扫该行,定位与 access 键区间对齐的 alias.dict 命中 span */
+/** Rescan that line, locating the alias.dict hit span aligned with the access key range */
 function findAliasDictSpanForAccess(
   lineText: string,
   access: KbeDataDictAccess
@@ -919,10 +919,10 @@ function findAliasDictSpanForAccess(
 }
 
 /**
- * AUD-066:查询源词法上下文验证。落点命中字典键访问且该访问的 alias.dict
- * 段在全文词法代码域(跨行三引号、外层字符串、注释里的伪访问一律 null;
- * 真实下标与 get 的字符串键允许)时返回该访问。provider 冷查前调用,保证
- * 外层字符串/注释中的伪访问不启动全量索引、不返回定义/引用。
+ * AUD-066: query-source lexical-context validation. Returns the access when the landing point hits a dictionary-key access and its alias.dict
+ * span is inside the full-text lexical code domain (fake accesses inside cross-line triple quotes, outer strings, comments are always null;
+ * real subscripts and get's string keys are allowed). Called before the provider's cold lookup, ensuring
+ * fake accesses inside outer strings/comments never start a full index build and never return definitions/references.
  */
 export function getDataDictAccessInCodeContext(
   documentText: string,
@@ -936,7 +936,7 @@ export function getDataDictAccessInCodeContext(
     return null;
   }
   const rawLine = documentText.slice(lineStart).split(/\r?\n/, 1)[0];
-  // 查询签名与索引侧同口径:裸标识符键按本文件模块常量绑定解析
+  // Query signature uses the same convention as the index side: bare-identifier keys resolve against this file's module-constant bindings
   const moduleBindings = bindings ?? extractModuleConstantBindings(documentText);
   const access = getKbeDataDictAccessAtPosition(rawLine, character, aliases, moduleBindings);
   if (!access) {
@@ -950,22 +950,22 @@ export function getDataDictAccessInCodeContext(
   return spanIsCode(mask, lineStart + aliasSpan.start, aliasSpan.length) ? access : null;
 }
 
-/** 共享数据键补全上下文(KSEM-DATA-02:键位里列出本域已知键) */
+/** Shared-data-key completion context (KSEM-DATA-02: list this domain's known keys at the key position) */
 export interface DataDictKeyCompletionContext {
-  /** 目标共享数据域(globalData/baseAppData/cellAppData) */
+  /** Target shared-data domain (globalData/baseAppData/cellAppData) */
   dict: KbeDataDictName;
-  /** 引号内已输入片段(片段内无引号无反斜杠;光标刚过 `[`/`.get(` 时空) */
+  /** The typed fragment inside the quotes (no quote or backslash inside the fragment; empty when the cursor just passed `[`/`.get(`) */
   partial: string;
-  /** 片段首列(替换范围起,不含引号) */
+  /** The fragment's first column (start of the replacement range, excluding the quotes) */
   replaceStart: number;
 }
 
 /**
- * 数据字典键位上下文(KSEM-DATA-02,cellData 键位同款口径):
- * `alias.globalData["片段` / `alias.globalData.get("片段` / 光标刚过 `[`
- * / `.get(`。接收者必须是已引入的 kbe 别名前缀(非 `x.KBEngine.globalData`
- * 属性链,与扫描器同守卫);无引号片段(空区间)与未开引号的键位也返回
- * 上下文(插入即引号后位置)。
+ * Data-dictionary key-position context (KSEM-DATA-02, same convention as cellData key positions):
+ * `alias.globalData["fragment` / `alias.globalData.get("fragment` / cursor just passed `[`
+ * / `.get(`. The receiver must be an already-imported kbe alias prefix (not the `x.KBEngine.globalData`
+ * property chain, same guard as the scanner); unquoted fragments (empty range) and not-yet-opened key positions also return
+ * context (the insertion position is right after the quote).
  */
 export function dataDictKeyCompletionContext(
   lineText: string,
@@ -973,7 +973,7 @@ export function dataDictKeyCompletionContext(
   aliases: ReadonlySet<string>
 ): DataDictKeyCompletionContext | null {
   const text = lineText.slice(0, character);
-  // 别名来自 import 解析(Python 标识符,无正则元字符)
+  // The alias comes from import resolution (a Python identifier, no regex metacharacters)
   for (const alias of aliases) {
     const quoted = new RegExp(
       `(?:^|[^.\\w])${alias}\\.(globalData|baseAppData|cellAppData)\\s*(?:\\[\\s*|\\.get\\s*\\(\\s*)(["'])([^"'\\\\]*)$`
@@ -997,8 +997,8 @@ export function dataDictKeyCompletionContext(
   return null;
 }
 
-/** 行内首个引号外 `#` 注释列;无注释返回 -1(引号内 `#` 是字面量不算)。
- * 供扫描器剥离 RHS 尾随注释与 provider 排除注释里的假访问。
+/** The first inline `#` comment column outside quotes; returns -1 when no comment (`#` inside quotes is a literal, not counted).
+ * Lets the scanner strip RHS trailing comments and the provider exclude fake accesses inside comments.
  */
 export function findLineCommentIndex(lineText: string, from = 0): number {
   let inString: string | null = null;
@@ -1025,16 +1025,16 @@ export function findLineCommentIndex(lineText: string, from = 0): number {
   return -1;
 }
 
-/** 键起点之前存在引号外 `#` 即注释里的假访问(provider 排除用) */
+/** A `#` outside quotes before the key start means a fake access inside a comment (used by the provider to exclude) */
 export function isKeyInsideLineComment(lineText: string, keyStart: number): boolean {
   const commentAt = findLineCommentIndex(lineText);
   return commentAt !== -1 && commentAt < keyStart;
 }
 
 /**
- * 键表达式是否为纯函数调用形态 `Fn(args)`(整体即调用,尾后无残余)。
- * 返回被调函数名;否则 null。供函数调用键识别与解析(与 f-string/拼接
- * 归一失败后的回退)。
+ * Whether the key expression is a pure function-call form `Fn(args)` (the whole thing is the call, nothing left after it).
+ * Returns the called function's name; otherwise null. For function-call key recognition and resolution (also the fallback after
+ * f-string/concatenation normalization fails).
  */
 function matchCallForm(raw: string): { fn: string } | null {
   const trimmed = raw.trim();
@@ -1052,14 +1052,14 @@ function matchCallForm(raw: string): { fn: string } | null {
 }
 
 /**
- * 提取全文各模块级 `def Fn(...)` 的 return 表达式列表(Fn → 表达式列表,
- * 去 `return None`/裸 return;嵌套 def 体整体跳过——闭包函数不能按名在
- * 模块级调用,不属于调用键解析面;注释与字符串里的伪 def/return 由词法
- * 掩码剔除,与索引扫描同口径)。用于函数调用键 `Fn(args)` 跨文件静态解析。
+ * Extract the return-expression list of every module-level `def Fn(...)` in the full text (Fn → expression list,
+ * dropping `return None`/bare return; nested def bodies are skipped entirely — closure functions cannot be called by name at
+ * module level and are not on the call-key resolution face; fake def/return inside comments and strings are removed by the lexical
+ * mask, same convention as the index scan). Used for cross-file static resolution of the function-call key `Fn(args)`.
  */
 export function extractFunctionReturns(text: string): Map<string, string[]> {
-  // 快路径:全文无 def 词(字符串/注释里的 def 也算命中,只影响是否走
-  // 慢路径)→ 必无函数定义,免建全文词法掩码(大文件交互预算)
+  // Fast path: the full text has no `def` word (a def inside strings/comments also counts as a hit, only affecting whether the
+  // slow path runs) → there can be no function definitions, skipping the full-text lexical mask (large-file interaction budget)
   if (!/(^|\W)def(\W|$)/.test(text)) {
     return new Map();
   }
@@ -1082,8 +1082,8 @@ export function extractFunctionReturns(text: string): Map<string, string[]> {
       if (spanIsCode(mask, lineStart + kwIndex, 3)) {
         const fn = defMatch[2];
         const defIndent = defMatch[1].length;
-        // 同体 return(`def f(): return expr` 单行形态;头冒号在参数表
-        // 闭括号后首个顶层面)
+        // Same-line return (`def f(): return expr` single-line form; the header colon sits after the parameter list's
+        // close bracket, the first flush-left token)
         const openParen = defMatch[0].length - 1;
         const closeParen = matchCloseParen(raw, openParen);
         if (closeParen >= 0) {
@@ -1111,7 +1111,7 @@ export function extractFunctionReturns(text: string): Map<string, string[]> {
           if (bodyIndent <= defIndent) {
             break;
           }
-          // 嵌套 def:整段跳过(其 return 归属嵌套函数,由外层循环自会扫到)
+          // Nested def: skip the whole segment (its return belongs to the nested function; the outer loop will scan it anyway)
           if (/^[ \t]*(?:async\s+)?def[ \t]+/.test(bodyRaw)) {
             const nestedIndent = bodyIndent;
             cursor += 1;
@@ -1128,7 +1128,7 @@ export function extractFunctionReturns(text: string): Map<string, string[]> {
             }
             continue;
           }
-          // return 语句(关键词在代码域;尾随注释剥离,裸/None 归动态)
+          // return statement (the keyword is in the code domain; trailing comment stripped, bare/None counted as dynamic)
           const retMatch = /^(\s*)return\b(.*)$/.exec(bodyRaw);
           if (retMatch) {
             const kwPos = bodyRaw.indexOf('return', retMatch[1].length);
@@ -1152,13 +1152,13 @@ export function extractFunctionReturns(text: string): Map<string, string[]> {
   return result;
 }
 
-/** 嵌套调用解析深度上限(超限 → 不可静态求值,不硬猜) */
+/** Nested-call resolution depth cap (over the cap → not statically evaluable, no hard guessing) */
 const MAX_RETURN_CALL_DEPTH = 3;
 
 /**
- * 单个 return 表达式的签名集合(多签名来自嵌套调用的多 return):
- * 字面量→原值;f-string/顶层 `+` 拼接→骨架+`*`;裸标识符/数字→原文;
- * 纯调用 `G(...)`→递归解析 G 的 return 签名;其余(动态)→null。
+ * The signature set of one return expression (multiple signatures come from multiple returns of nested calls):
+ * literal → original value; f-string/top-level `+` concatenation → skeleton + `*`; bare identifier/number → original text;
+ * pure call `G(...)` → recursively resolve G's return signatures; everything else (dynamic) → null.
  */
 function returnExprSignatures(
   expr: string,
@@ -1194,10 +1194,10 @@ function returnExprSignatures(
 }
 
 /**
- * 跨文件解析函数 Fn 的静态返回签名集合(并集:同一 Fn 多文件/多 return
- * 全部计入)。规则:Fn 不在工作区→null;递归/自指(visiting 环)→null;
- * 深度超限→null;全部 return 均动态(无静态签名)→null(不硬猜)。
- * onVisit 记录被访问函数(供调用方追踪依赖)。
+ * Cross-file resolution of function Fn's static return signature set (a union: the same Fn across multiple files / multiple returns
+ * all counted). Rules: Fn not in the workspace → null; recursion/self-reference (visiting cycle) → null;
+ * depth over cap → null; all returns dynamic (no static signature) → null (no hard guessing).
+ * onVisit records each visited function (for caller dependency tracking).
  */
 export function resolveFunctionReturns(
   fn: string,
@@ -1237,7 +1237,7 @@ export function resolveFunctionReturns(
   return signatures.size > 0 ? [...signatures] : null;
 }
 
-/** 前后函数定义表的差异函数名集(新增/删除/return 列表变化) */
+/** The set of changed function names between the before/after function definition tables (added/removed/return list changed) */
 function diffFunctionDefs(
   prev: Map<string, string[]> | undefined,
   next: Map<string, string[]>
@@ -1254,7 +1254,7 @@ function diffFunctionDefs(
   return changed;
 }
 
-/** 顶层(深度 0、字符串外)按分隔符切分;段保留原文 */
+/** Top-level (depth 0, outside strings) split by the separator; segments keep their original text */
 function splitTopLevel(text: string, sep: string): string[] {
   const parts: string[] = [];
   let current = '';
@@ -1303,14 +1303,14 @@ function splitTopLevel(text: string, sep: string): string[] {
 }
 
 /**
- * 顶层(深度 0、字符串外)`+` 切分(原 splitTopLevelPlus 改经通用 splitTopLevel);
- * 段保留原文。
+ * Top-level (depth 0, outside strings) `+` split (the old splitTopLevelPlus now goes through the generic splitTopLevel);
+ * segments keep their original text.
  */
 function splitTopLevelPlus(text: string): string[] {
   return splitTopLevel(text, '+');
 }
 
-/** 取成对括号内文:`[..]`/`{..}`/`(..)` 全闭合且其后仅空白才认;未闭合 → null */
+/** Take the content inside matched brackets: `[..]`/`{..}`/`(..)` fully closed and followed only by whitespace to count; unclosed → null */
 function bracketedInner(text: string, open: string, close: string): string | null {
   if (!text.startsWith(open)) {
     return null;
@@ -1356,7 +1356,7 @@ function bracketedInner(text: string, open: string, close: string): string | nul
   return null;
 }
 
-/** 顶层(深度 0、字符串外)存在冒号(字典对 `k: v` 判据) */
+/** A colon exists at top level (depth 0, outside strings) (the dictionary pair `k: v` test) */
 function hasTopLevelColon(text: string): boolean {
   let depth = 0;
   let inString: string | null = null;
@@ -1391,7 +1391,7 @@ function hasTopLevelColon(text: string): boolean {
   return false;
 }
 
-/** 去重保序,`|` 连接(单类型不包) */
+/** Dedup keeping order, joined by `|` (single type is not wrapped) */
 function unionJoin(types: Array<string | null>): string | null {
   const distinct: string[] = [];
   for (const type of types) {
@@ -1403,9 +1403,9 @@ function unionJoin(types: Array<string | null>): string | null {
 }
 
 /**
- * 字典值类型推断(能推才显,严格面):字面量/集合/元组/已知构造可推,
- * 任何未知成分(Any/未推断元素/运算符/链式/小写函数调用)整体 null,
- * 不显 Any、不硬猜。写点 RHS → 类型;读点侧由调用方并同键写点类型。
+ * Dictionary value-type inference (shown only when inferable, strict face): literals/sets/tuples/known constructions are inferable,
+ * any unknown ingredient (Any/uninferred element/operator/chained/lowercase function call) nulls the whole thing,
+ * never showing Any, no hard guessing. Write-point RHS → type; the read-point side unions same-key write-point types by the caller.
  */
 export function inferDataDictValueType(valueText: string | null): string | null {
   if (!valueText) {
@@ -1493,7 +1493,7 @@ function inferTypeExpr(text: string): string | null {
     if (fn === 'str' || fn === 'int' || fn === 'float' || fn === 'bool') {
       return fn;
     }
-    // list()/dict()/set() 元素未知(Any)→ 严格面不出;类构造(大写)返回实例类名
+    // list()/dict()/set() elements unknown (Any) → strict face shows nothing; class construction (uppercase) returns the instance class name
     if (fn === 'list' || fn === 'dict' || fn === 'set') {
       return null;
     }
@@ -1502,11 +1502,11 @@ function inferTypeExpr(text: string): string | null {
     }
     return null;
   }
-  // 裸标识符/属性链/运算符/其余调用 → 未知(能推才显,不硬猜)
+  // Bare identifier/property chain/operator/other calls → unknown (shown only when inferable, no hard guessing)
   return null;
 }
 
-// SRC-003:供 globalDataIndex.ts 生命周期面回注的非公开内部符号。
+// SRC-003: non-public internal symbols imported back for globalDataIndex.ts's lifecycle face.
 export {
   EDIT_ASYNC_THRESHOLD_BYTES,
   EDIT_COMMIT_ACCESS_SLICE,

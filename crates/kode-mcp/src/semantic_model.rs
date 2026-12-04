@@ -1,22 +1,22 @@
-//! Python 语义模型核心(KODE-MCP-KB-002 P1)。
+//! Python semantic model core (KODE-MCP-KB-002 P1).
 //!
-//! `.def` + `types.xml` + `.py` 是**同一套 Python 类型系统**的三个信息源
-//! (用户 2026-11-08 架构令),本面把它们统一成可查询的语义模型:
+//! `.def` + `types.xml` + `.py` are three information sources of **one and the same Python type system**
+//! (user architecture order 2026-11-08); this surface unifies them into a queryable semantic model:
 //!
-//! - **类型解析**:def 属性 / types.xml 类型的 `type_name` → Python 类型
-//!   表达式(ARRAY→`list[T]`、FIXED_DICT→`dict`/实现类、内建→int/float/
-//!   str/bool/bytes、别名链展开),带解析路径 `via`。
-//! - **置信度**:已确定(内建标量)/推断(types.xml 结构/implementedBy)/
-//!   未知(PYTHON 动态、未解析名)。绝不把动态类型当确定类型返回。
-//! - **implementedBy**:FIXED_DICT 的 `implementedBy="MODULE.Class"` 实际
-//!   Python 内存对象可能是自定义类;在 `scripts/` 里找同名类并关联。
-//! - **统一符号查找**(`find_symbol`):实体/实体属性/types.xml 类型/Python
-//!   符号一张表,属性带解析后的 Python 类型。
-//! - **索引状态**(`index_status`):扫描面、符号数、置信度分布、解析错误。
+//! - **type resolution**: def property / types.xml type `type_name` -> Python type
+//!   expression (ARRAY -> `list[T]`, FIXED_DICT -> `dict`/implementing class, builtins -> int/float/
+//!   str/bool/bytes, alias chains expanded), with resolution path `via`.
+//! - **confidence**: determined (builtin scalars) / inferred (types.xml structure/implementedBy)/
+//!   unknown (PYTHON dynamic, unresolved names). Never return dynamic types as determined types.
+//! - **implementedBy**: the actual in-memory Python object of a FIXED_DICT's `implementedBy="MODULE.Class"` may be a custom class; find and link a same-named class
+//!   in `scripts/`.
+//! - **unified symbol lookup** (`find_symbol`): entities/entity properties/types.xml types/Python
+//!   symbols in one table, properties carry their resolved Python types.
+//! - **index status** (`index_status`): scanned surface, symbol count, confidence distribution, resolution errors.
 //!
-//! 边界(诚实):只覆盖 `scripts/` 的 Python 域 + 已解析 def/types.xml 内存
-//! 模型(不复解析);调用图/数据流面在 kode-python,本面不重复。Tantivy/
-//! SQLite 持久化、增量更新、Excel、向量语义为后续阶段(见设计文档 §12)。
+//! boundary (honest): covers only the Python domain of `scripts/` + the resolved def/types.xml in-memory
+//! model (no re-resolution); the call graph/data flow surfaces live in kode-python and are not duplicated here. Tantivy/
+//! SQLite persistence, incremental updates, Excel, vector semantics are later phases (see design doc §12).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -27,14 +27,14 @@ use serde_json::{json, Value};
 use crate::code_index::{collect_symbols, PySymbol};
 use crate::kb::AssetKnowledge;
 
-/// 类型置信度(用户令:区分已确定/推断/未知,不向 AI 返回错误确定性结论)。
+/// type confidence (user order: distinguish determined/inferred/unknown; never return false certainty conclusions to the AI).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Confidence {
-    /// 静态确定(内建标量:int/float/str/bool/bytes 等)。
+    /// statically determined (builtin scalars: int/float/str/bool/bytes etc.).
     Determined,
-    /// 一致推断(def+types.xml+py 一致可得;types.xml 结构、implementedBy 类)。
+    /// consistent inference (obtainable consistently from def+types.xml+py; types.xml structures, implementedBy classes).
     Inferred,
-    /// 未知(PYTHON 动态、未解析名、动态属性)。
+    /// unknown (PYTHON dynamic, unresolved names, dynamic properties).
     Unknown,
 }
 
@@ -57,7 +57,7 @@ impl Confidence {
     }
 }
 
-/// 解析结果:Python 类型表达式 + 置信度 + 解析路径。
+/// resolution result: Python type expression + confidence + resolution path.
 #[derive(Debug, Clone)]
 pub struct ResolvedPyType {
     pub display: String,
@@ -65,8 +65,8 @@ pub struct ResolvedPyType {
     pub via: Vec<String>,
 }
 
-/// 内建标量 → Python 类型(已确定)。KBEngine 内建名见 wire_codec builtin.rs
-/// 全 21 项;PYTHON 系 = pickle 动态(未知)。
+/// builtin scalar -> Python type (determined). For KBEngine builtin names see all 21 entries in wire_codec builtin.rs;
+/// the PYTHON family = pickle dynamic (unknown).
 fn builtin_py(name: &str) -> Option<(String, Confidence)> {
     Some(match name {
         "UINT8" | "UINT16" | "UINT32" | "UINT64" => ("int".into(), Confidence::Determined),
@@ -84,10 +84,10 @@ fn builtin_py(name: &str) -> Option<(String, Confidence)> {
     })
 }
 
-/// types.xml 类型名 → **完整** implementedBy 符号(`MODULE.Class` /
-/// `MODULE.inst`)。parser 把 `implemented_by_symbol` 归一成末段(丢模块前缀,
-/// model.rs 口径),这里从原始 types.xml 文本恢复模块前缀——否则 `a.factory`
-/// 与 `b.factory` 被当成同一符号,同名类首者胜(见实现注释)。
+/// types.xml type name -> **complete** implementedBy symbol (`MODULE.Class` /
+/// `MODULE.inst`). The parser normalizes `implemented_by_symbol` to its last segment (losing the module prefix,
+/// model.rs convention); here the module prefix is recovered from the raw types.xml text -- otherwise `a.factory`
+/// and `b.factory` are treated as the same symbol and the first same-named class wins (see implementation note).
 fn implemented_by_full(kb: &AssetKnowledge) -> HashMap<String, String> {
     let mut map = HashMap::new();
     let Some(text) = &kb.types_text else {
@@ -109,57 +109,57 @@ fn implemented_by_full(kb: &AssetKnowledge) -> HashMap<String, String> {
     map
 }
 
-/// 全局按裸类名找类(回落;仅在无模块前缀或模块文件缺失时用)。
+/// global class lookup by bare class name (fallback; used only when there is no module prefix or the module file is missing).
 fn find_py_class<'a>(py: &'a [PySymbol], impl_symbol: &str) -> Option<&'a PySymbol> {
     let impl_symbol = impl_symbol.trim();
     let last = impl_symbol.rsplit('.').next().unwrap_or(impl_symbol);
     py.iter().find(|s| s.kind == "class" && s.name == last)
 }
 
-/// implementedBy → 实现类名。`full_symbol` = 恢复的完整符号
-/// (`MODULE.Class` / `MODULE.inst`)。两种形态(用户令:引擎按「模块路径.
-/// 实现对象」装载,实现对象可能是类也可能是指向实例的模块级赋值):
-/// 1. `MODULE.Class`:类必须在该模块文件内(不凭同名类名在全局任意找)。
-/// 2. `MODULE.inst` = 模块级 `inst = Class()`:在该模块文件内扫赋值。
+/// implementedBy -> implementing class name. `full_symbol` = the recovered complete symbol
+/// (`MODULE.Class` / `MODULE.inst`). Two forms (user order: the engine loads by "module path.
+/// implementing object", and the implementing object may be a class or a module-level assignment pointing to an instance):
+/// 1. `MODULE.Class`: the class must live in that module file (never found globally by a same-named class name alone).
+/// 2. `MODULE.inst` = module-level `inst = Class()`: scan assignments within that module file.
 ///
-/// 无模块前缀或模块缺失 → 回落全局同名类/全 scripts 扫对象名(有界);
-/// 找不到 → None(如实,不猜)。
+/// no module prefix or module missing -> fall back to a global same-named class / bounded scripts-wide scan of the object name;
+/// not found -> None (honest, no guessing).
 fn implemented_by_class(py: &[PySymbol], root: &Path, full_symbol: &str) -> Option<String> {
     let full_symbol = full_symbol.trim();
     if let Some((module, name)) = full_symbol.rsplit_once('.') {
         let module = module.trim();
         let name = name.trim();
         if let Some(file) = crate::code_index::find_module(root, module) {
-            // 类形态:类必须在模块内。
+            // class form: the class must live in the module.
             if let Some(cls) = crate::code_index::class_in_file(&file, name) {
                 return Some(cls);
             }
-            // 实例形态:模块内 `inst = Class()`。
+            // instance form: module-level `inst = Class()`.
             if let Ok(source) = std::fs::read_to_string(&file) {
                 if let Some(cls) = crate::code_index::instance_class_in_source(&source, name) {
                     return Some(cls);
                 }
             }
-            // 模块在但两类形态都不命中 → 无法归因(如实 None,不跨模块猜)。
+            // module present but neither form hits -> unattributable (honest None, no cross-module guessing).
             return None;
         }
-        // 模块文件未找到:name 可能是裸类名,也可能是归一化丢模块的实例名。
+        // module file not found: name may be a bare class name, or an instance name that lost its module prefix during normalization.
         if let Some(cls) = find_py_class(py, name) {
             return Some(cls.name.clone());
         }
         return crate::code_index::find_instance_class(root, name);
     }
-    // 无点号(类型声明里本就是裸名):全局同名类;否则可能是丢模块的实例名。
+    // no dot (already a bare name in the type declaration): global same-named class; otherwise possibly a module-stripped instance name.
     if let Some(cls) = find_py_class(py, full_symbol) {
         return Some(cls.name.clone());
     }
     crate::code_index::find_instance_class(root, full_symbol)
 }
 
-/// 类型名 → Python 类型表达式(递归展开;深度护栏防环)。
-/// `via` 收集解析路径(types.xml/alias.xml 名),供 AI 追因。
-/// `impl_full` = types.xml 类型名 → 完整 implementedBy 符号(见
-/// [`implemented_by_full`];调用方按查询构建一次复用)。
+/// type name -> Python type expression (recursive expansion; depth guard against cycles).
+/// `via` collects the resolution path (types.xml/alias.xml names) so the AI can trace causes.
+/// `impl_full` = types.xml type name -> complete implementedBy symbol (see
+/// [`implemented_by_full`]; callers build it once per query and reuse).
 fn resolve_py_type(
     kb: &AssetKnowledge,
     py: &[PySymbol],
@@ -199,8 +199,8 @@ fn resolve_py_type(
             TypeKind::Array => {
                 let elem = decl.element_ref.as_deref().unwrap_or("STRING");
                 let inner = resolve_py_type(kb, py, root, elem, depth + 1, via, impl_full);
-                // ARRAY 容器是 types.xml 结构(非内建)→ 至少推断;元素未知
-                // 则整体未知(不虚构 list[Any] 为确定)。
+                // the ARRAY container is a types.xml structure (not a builtin) -> at least inferred; if the element is unknown
+                // the whole thing is unknown (never fabricate list[Any] as determined).
                 let confidence = inner.confidence.max(Confidence::Inferred);
                 ResolvedPyType {
                     display: format!("list[{}]", inner.display),
@@ -210,13 +210,13 @@ fn resolve_py_type(
             }
             TypeKind::FixedDict => {
                 if let Some(impl_symbol) = &decl.implemented_by_symbol {
-                    // 优先用恢复的完整符号(MODULE.Class/MODULE.inst),保模块身份。
+                    // prefer the recovered complete symbol (MODULE.Class/MODULE.inst), preserving module identity.
                     let full = impl_full
                         .get(name)
                         .map(|s| s.as_str())
                         .unwrap_or(impl_symbol.as_str());
                     if let Some(cls) = implemented_by_class(py, root, full) {
-                        // implementedBy → 自定义 Python 类(类形态或实例赋值形态)。
+                        // implementedBy -> custom Python class (class form or instance-assignment form).
                         via.push(format!("implementedBy:{full}"));
                         ResolvedPyType {
                             display: cls,
@@ -224,8 +224,8 @@ fn resolve_py_type(
                             via: via.clone(),
                         }
                     } else {
-                        // 类型声明已知,实现类在对应模块/scripts 未找到 → 静态
-                        // 不可得,如实 Unknown(绝不把未解析类当推断返回)。
+                        // type declaration known but the implementing class not found in its module/scripts -> statically
+                        // unobtainable, honest Unknown (never return an unresolved class as inferred).
                         via.push(format!("implementedBy:{full}(class-not-found)"));
                         ResolvedPyType {
                             display: name.into(),
@@ -246,7 +246,7 @@ fn resolve_py_type(
         via.push(format!("alias.xml:{name}"));
         return resolve_py_type(kb, py, root, &alias.alias_type, depth + 1, via, impl_full);
     }
-    // 未解析:如实未知,不虚构。
+    // unresolved: honestly unknown, no fabrication.
     ResolvedPyType {
         display: name.into(),
         confidence: Confidence::Unknown,
@@ -254,7 +254,7 @@ fn resolve_py_type(
     }
 }
 
-/// 带完整 implementedBy 符号表的一次解析(查询级构建一次 `impl_full` 复用)。
+/// one resolution carrying the complete implementedBy symbol table (query-level: build `impl_full` once and reuse).
 fn resolve_with(
     kb: &AssetKnowledge,
     py: &[PySymbol],
@@ -265,9 +265,9 @@ fn resolve_with(
     resolve_py_type(kb, py, root, name, 0, &mut Vec::new(), impl_full)
 }
 
-/// 属性类型解析:处理 def 属性**内联容器**(`<Type>ARRAY<of>UINT32</of></Type>`
-/// 的 `type_name` 是 `ARRAY` 而元素在 `type_refs[0]`;`FIXED_DICT` 内联 → dict)。
-/// 命名类型(自定义名/内建)走 [`resolve_with`]。
+/// property type resolution: handles the **inline container** of def properties (`type_name` of
+/// `<Type>ARRAY<of>UINT32</of></Type>` is `ARRAY` while the element sits in `type_refs[0]`; `FIXED_DICT` inline -> dict).
+/// named types (custom name/builtin) go through [`resolve_with`].
 fn resolve_prop(
     kb: &AssetKnowledge,
     py: &[PySymbol],
@@ -279,7 +279,7 @@ fn resolve_prop(
     if type_name == "ARRAY" {
         if let Some(elem) = prop.type_refs.first() {
             let inner = resolve_with(kb, py, root, elem, impl_full);
-            // 内联 ARRAY 容器 → 至少推断(元素未知则整体未知)。
+            // inline ARRAY container -> at least inferred (element unknown means the whole is unknown).
             return ResolvedPyType {
                 display: format!("list[{}]", inner.display),
                 confidence: inner.confidence.max(Confidence::Inferred),
@@ -297,7 +297,7 @@ fn resolve_prop(
     resolve_with(kb, py, root, type_name, impl_full)
 }
 
-/// 测试用单次解析(构建完整 implementedBy 符号表)。
+/// single resolution for tests (builds the complete implementedBy symbol table).
 #[cfg(test)]
 fn res(kb: &AssetKnowledge, py: &[PySymbol], root: &Path, name: &str) -> ResolvedPyType {
     let impl_full = implemented_by_full(kb);
@@ -317,8 +317,8 @@ fn py_match_json(sym: &PySymbol) -> Value {
     entry
 }
 
-/// `find_symbol`:统一符号查找——实体 / 实体属性 / types.xml 类型 /
-/// Python 符号一张表。属性带解析后的 Python 类型 + 置信度 + 解析路径。
+/// `find_symbol`: unified symbol lookup -- entity / entity property / types.xml type /
+/// Python symbols in one table. Properties carry the resolved Python type + confidence + resolution path.
 pub fn find_symbol(
     kb: &AssetKnowledge,
     root: &Path,
@@ -338,7 +338,7 @@ pub fn find_symbol(
         matches.len() >= limit
     };
 
-    // 实体(def 文件名 = 实体名)。
+    // entity (def file name = entity name).
     for def in kb.defs.values() {
         if !def.name.to_lowercase().contains(&q) {
             continue;
@@ -357,7 +357,7 @@ pub fn find_symbol(
         }
     }
 
-    // 实体属性(def 属性 → Python 类型解析)。
+    // entity property (def property -> Python type resolution).
     for def in kb.defs.values() {
         for prop in &def.model.properties {
             if !prop.name.to_lowercase().contains(&q) {
@@ -384,7 +384,7 @@ pub fn find_symbol(
         }
     }
 
-    // types.xml 类型。
+    // types.xml type.
     for decl in &kb.types.types {
         if !decl.name.to_lowercase().contains(&q) {
             continue;
@@ -407,7 +407,7 @@ pub fn find_symbol(
         }
     }
 
-    // Python 符号。
+    // Python symbol.
     for sym in &py {
         if !sym.name.to_lowercase().contains(&q) {
             continue;
@@ -420,7 +420,7 @@ pub fn find_symbol(
     Ok(json!({"query": query, "count": matches.len(), "matches": matches}))
 }
 
-/// 跨格式引用边(可配置项目规则产出,非同名自动认定;P1 面从已解析数据)。
+/// cross-format reference edges (produced by configurable project rules, not auto-asserted by same name; the P1 surface works from resolved data).
 struct RefEdge {
     from: String,
     to: String,
@@ -433,15 +433,15 @@ struct RefEdge {
     to_line: Option<usize>,
 }
 
-/// 全量语义引用边(有界:defs × 属性/方法 + types × implementedBy)。
-/// 同名启发边(实体↔类、方法↔方法)只按名,未做签名/域校验 → 按设计
-/// 标 `Unknown`(绝不 `Determined`;见设计文档 §10)。implementedBy 边按
-/// 模块身份解析(模块内类/实例赋值),非全局同名任意猜。
+/// full semantic reference edges (bounded: defs x properties/methods + types x implementedBy).
+/// same-name heuristic edges (entity<->class, method<->method) rely on names only, with no signature/domain validation -> marked
+/// `Unknown` by design (never `Determined`; see design doc §10). implementedBy edges resolve by
+/// module identity (class/instance assignment within the module), not by global same-name guessing.
 fn build_edges(kb: &AssetKnowledge, py: &[PySymbol], root: &Path) -> Vec<RefEdge> {
     let impl_full = implemented_by_full(kb);
     let mut edges = Vec::new();
     for def in kb.defs.values() {
-        // 实体 ↔ 同名 Python 类(实体名 = def 文件名去 .def;同名启发边 → Unknown)。
+        // entity <-> same-named Python class (entity name = def file name stripped of .def; same-name heuristic edge -> Unknown).
         if let Some(cls) = py.iter().find(|s| s.kind == "class" && s.name == def.name) {
             edges.push(RefEdge {
                 from: format!("def:{}.def", def.name),
@@ -455,7 +455,7 @@ fn build_edges(kb: &AssetKnowledge, py: &[PySymbol], root: &Path) -> Vec<RefEdge
                 to_line: Some(cls.line),
             });
         }
-        // 属性 → types.xml/alias 类型。
+        // property -> types.xml/alias type.
         for prop in &def.model.properties {
             let type_name = prop.type_name.as_deref().unwrap_or("STRING");
             let resolved = resolve_prop(kb, py, root, prop, &impl_full);
@@ -464,7 +464,7 @@ fn build_edges(kb: &AssetKnowledge, py: &[PySymbol], root: &Path) -> Vec<RefEdge
                 .iter()
                 .any(|v| v.contains("types.xml:") || v.contains("alias.xml:"))
             {
-                // 目标行 = types.xml/alias.xml 声明行(精确定位,不省略)。
+                // target line = the types.xml/alias.xml declaration line (precise location, not omitted).
                 let to_line = kb
                     .types
                     .types
@@ -483,7 +483,7 @@ fn build_edges(kb: &AssetKnowledge, py: &[PySymbol], root: &Path) -> Vec<RefEdge
                     to_line,
                 });
             }
-            // implementedBy → Python 类(类形态或实例赋值形态,按模块身份)。
+            // implementedBy -> Python class (class form or instance-assignment form, by module identity).
             if let Some(decl) = kb.types.types.iter().find(|t| t.name == type_name) {
                 if let Some(impl_sym) = &decl.implemented_by_symbol {
                     let full = impl_full
@@ -507,7 +507,7 @@ fn build_edges(kb: &AssetKnowledge, py: &[PySymbol], root: &Path) -> Vec<RefEdge
                 }
             }
         }
-        // 远程方法 → Python 同名方法(实体类内;同名启发边 → Unknown)。
+        // remote method -> same-named Python method (inside the entity class; same-name heuristic edge -> Unknown).
         for m in def
             .model
             .base_methods
@@ -534,7 +534,7 @@ fn build_edges(kb: &AssetKnowledge, py: &[PySymbol], root: &Path) -> Vec<RefEdge
             }
         }
     }
-    // types.xml implementedBy → Python 类(独立于 def 属性引用,按模块身份)。
+    // types.xml implementedBy -> Python class (independent of def property references, by module identity).
     for decl in &kb.types.types {
         if let Some(impl_sym) = &decl.implemented_by_symbol {
             let full = impl_full
@@ -597,8 +597,8 @@ pub(crate) fn semantic_edge_rows(
         .collect()
 }
 
-/// `find_references`:查引用某符号/配置的跨格式边(来源节点、目标节点、
-/// 关系、产出规则、置信度、双端 file:line)。答「改这个会影响哪些地方」。
+/// `find_references`: look up cross-format edges referencing a symbol/config (source node, target node,
+/// relation, producing rule, confidence, both endpoints file:line). Answers "what else does changing this affect".
 pub fn find_references(
     kb: &AssetKnowledge,
     root: &Path,
@@ -659,8 +659,8 @@ pub fn find_references(
     }))
 }
 
-/// `index_status`:索引面状态——扫描文件数、符号数、置信度分布、装载错误。
-/// Python 扫描面如实报告文件数/截断/扫描错误(截断或坏文件不掩盖成"健康")。
+/// `index_status`: index surface status -- scanned file count, symbol count, confidence distribution, load errors.
+/// the Python scan surface reports file count/truncation/scan errors honestly (truncation or a bad file is never masked as "healthy").
 pub fn index_status(kb: &AssetKnowledge, root: &Path) -> Value {
     let py = collect_symbols(root);
     let impl_full = implemented_by_full(kb);
@@ -706,16 +706,16 @@ pub fn index_status(kb: &AssetKnowledge, root: &Path) -> Value {
     })
 }
 
-/// `query_xml`:按元素路径导航解析后的 XML 知识结构(KODE-MCP-KB-001 ⑤)。
-/// 支持:
-/// - `types.<Name>` — types.xml 类型声明(含 kind/implementedBy/字段)。
-/// - `entity.<Name>` — def 实体(属性/方法摘要)。
-/// - `entity.<Name>.Properties.<prop>` — 单个属性(含解析后 Python 类型)。
+/// `query_xml`: navigate the resolved XML knowledge structure by element path (KODE-MCP-KB-001 item 5).
+/// supported:
+/// - `types.<Name>` -- types.xml type declarations (kind/implementedBy/fields included).
+/// - `entity.<Name>` -- def entities (property/method summary).
+/// - `entity.<Name>.Properties.<prop>` -- a single property (with the resolved Python type).
 ///
-/// 属性解析与 [`find_symbol`] 同一套(传 `root`,implementedBy 按模块身份
-/// 解析,不被空符号表退化成类型名)。配置键的「含义」面由
-/// why_setting/list_config_settings/get_final_config 承担(本面只管 XML
-/// 元素结构,不重复配置问答)。
+/// property resolution shares the same set as [`find_symbol`] (pass `root`; implementedBy resolves by
+/// module identity, never degrading to a type name via an empty symbol table). The "meaning" surface of config keys is owned by
+/// why_setting/list_config_settings/get_final_config (this surface handles only XML
+/// element structure and does not duplicate config Q&A).
 pub fn query_xml(kb: &AssetKnowledge, root: &Path, path: &str) -> Result<Value, String> {
     let path = path.trim();
     if path.is_empty() {
@@ -829,7 +829,7 @@ mod tests {
     #[test]
     fn alias_chain_expands_to_builtin() {
         let k = kb();
-        // ITEM_ID = UINT16(别名链)。
+        // ITEM_ID = UINT16 (alias chain).
         let r = res(&k, &[], &root(), "ITEM_ID");
         assert_eq!(r.display, "int");
         assert_eq!(r.confidence, Confidence::Determined);
@@ -850,13 +850,13 @@ mod tests {
         let k = kb();
         let root = root();
         let py = collect_symbols(&root);
-        // SKILL_SLOT implementedBy → SKILL_SLOT_DATA 模块里找类(夹具 scripts)。
-        // 实例赋值形态(weapon_skill_slot_list_inst = weapon_skill_slot_list())
-        // 应解出类名,而非类型名。
+        // SKILL_SLOT implementedBy -> look up the class in the SKILL_SLOT_DATA module (fixture scripts).
+        // instance-assignment form (weapon_skill_slot_list_inst = weapon_skill_slot_list())
+        // should resolve to the class name, not the type name.
         let r = res(&k, &py, &root, "SKILL_SLOT");
         assert_eq!(r.confidence, Confidence::Inferred);
         assert!(r.via.iter().any(|v| v.starts_with("implementedBy:")));
-        // 实例赋值解析成功 → 显示解出的类名(不再是类型名)。
+        // instance-assignment resolution succeeded -> assert the resolved class name (no longer the type name).
         assert_eq!(r.display, "weapon_skill_slot_list");
     }
 
@@ -890,10 +890,10 @@ mod tests {
     fn find_references_traces_implemented_by_to_python_class() {
         let k = kb();
         let root = root();
-        // SKILL_SLOT(types.xml FIXED_DICT + implementedBy)的引用边。
+        // reference edges of SKILL_SLOT (types.xml FIXED_DICT + implementedBy).
         let out = find_references(&k, &root, "SKILL_SLOT", 20).expect("answer");
         assert!(out["count"].as_u64().unwrap() >= 1);
-        // 至少一条 implements 边(implementedBy 规则)指向 Python 类。
+        // at least one implements edge (the implementedBy rule) points to a Python class.
         let implements = out["matches"]
             .as_array()
             .unwrap()
@@ -916,7 +916,7 @@ mod tests {
         let out = index_status(&k, &root);
         assert!(out["schema"]["defs"].as_u64().unwrap() >= 1);
         assert!(out["resolution"]["resolvedTypes"].as_u64().unwrap() >= 1);
-        // 分布三项存在且总和 = 解析数。
+        // all three distribution entries exist and sum = resolved count.
         let total = out["resolution"]["determined"].as_u64().unwrap()
             + out["resolution"]["inferred"].as_u64().unwrap()
             + out["resolution"]["unknown"].as_u64().unwrap();
@@ -926,18 +926,18 @@ mod tests {
     #[test]
     fn query_xml_navigates_type_entity_and_property() {
         let k = kb();
-        // types.<Name>:SKILL_SLOT 类型声明(implementedBy 在)。
+        // types.<Name>: SKILL_SLOT type declaration (implementedBy present).
         let t = query_xml(&k, &root(), "types.SKILL_SLOT").expect("type");
         assert_eq!(t["node"], "type");
         assert_eq!(t["kind"], "FixedDict");
         assert!(t["implementedBy"].as_str().is_some());
 
-        // entity.<Name>:Avatar def 摘要。
+        // entity.<Name>: Avatar def summary.
         let e = query_xml(&k, &root(), "entity.Avatar").expect("entity");
         assert_eq!(e["name"], "Avatar");
         assert!(e["propertyCount"].as_u64().unwrap() >= 1);
 
-        // entity.<Name>.Properties.<prop>:属性(带解析后 Python 类型)。
+        // entity.<Name>.Properties.<prop>: property (with resolved Python type).
         // Module split (2026-11-29): level lives in interfaces/Combat.def, so
         // the def-keyed path addresses Combat, not Avatar.
         let p = query_xml(&k, &root(), "entity.Combat.Properties.level").expect("property");
@@ -954,12 +954,12 @@ mod tests {
         assert!(query_xml(&k, &root(), "entity.NoSuch").is_err());
         assert!(query_xml(&k, &root(), "entity.Avatar.Properties.NoSuch").is_err());
         assert!(query_xml(&k, &root(), "garbage").is_err());
-        // 空路径 → 明确错误(与空 query 同诚实面)。
+        // empty path -> explicit error (same honesty surface as an empty query).
         assert!(query_xml(&k, &root(), "   ").is_err());
     }
 
-    // ---- implementedBy 模块身份(prove-red:旧码按裸名全局任意找,`mod_b.factory`
-    //      会错误命中 `mod_a` 的同名类)。----
+    // ---- implementedBy module identity (prove-red: the old code searched globally by bare name, so `mod_b.factory`
+    //      would wrongly hit mod_a's same-named class). ----
     #[test]
     fn implemented_by_requires_class_in_declared_module() {
         let root = std::env::temp_dir().join(format!("kode-mcp-mod-id-{}", std::process::id()));
@@ -968,15 +968,15 @@ mod tests {
         std::fs::write(scripts.join("mod_a.py"), "class factory:\n    pass\n").unwrap();
         std::fs::write(scripts.join("mod_b.py"), "class unrelated:\n    pass\n").unwrap();
         let py = collect_symbols(&root);
-        // mod_a.factory:类在该模块内 → 解析成功。
+        // mod_a.factory: class lives in that module -> resolves successfully.
         assert_eq!(
             implemented_by_class(&py, &root, "mod_a.factory").as_deref(),
             Some("factory")
         );
-        // mod_b.factory:模块在但无该类、无该实例赋值 → 如实 None,绝不回落
-        // 全局同名类(mod_a 的 factory)。
+        // mod_b.factory: module present but no such class and no such instance assignment -> honest None, never falling back
+        // to the global same-named class (mod_a's factory).
         assert_eq!(implemented_by_class(&py, &root, "mod_b.factory"), None);
-        // 无点号裸类名:全局同名类。
+        // bare class name without a dot: global same-named class.
         assert_eq!(
             implemented_by_class(&py, &root, "factory").as_deref(),
             Some("factory")
@@ -984,7 +984,7 @@ mod tests {
         std::fs::remove_dir_all(&root).ok();
     }
 
-    // ---- 内联容器元素类型(prove-red:旧码 `resolve("ARRAY")` → Unknown "ARRAY")。----
+    // ---- inline container element types (prove-red: old code `resolve("ARRAY")` -> Unknown "ARRAY"). ----
     #[test]
     fn inline_array_property_resolves_element_type() {
         let k = kb();
@@ -1003,12 +1003,12 @@ mod tests {
             .find(|p| p.name == "skillSlots")
             .expect("skillSlots prop");
         let r = resolve_prop(&k, &py, &root, prop, &implemented_by_full(&k));
-        // list[weapon_skill_slot_list] = 元素类型(SKILL_SLOT 的 implementedBy 类)。
+        // list[weapon_skill_slot_list] = element type (the implementedBy class of SKILL_SLOT).
         assert_eq!(r.display, "list[weapon_skill_slot_list]");
         assert_eq!(r.confidence, Confidence::Inferred);
     }
 
-    // ---- 同名启发边标 Unknown(prove-red:旧码标 Inferred,违反设计 §10)。----
+    // ---- same-name heuristic edges marked Unknown (prove-red: old code marked Inferred, violating design §10). ----
     #[test]
     fn heuristic_edges_are_unknown_confidence() {
         let k = kb();
@@ -1027,7 +1027,7 @@ mod tests {
                 assert_eq!(e.confidence, Confidence::Unknown);
             }
             if e.rule == "implementedBy" {
-                // implementedBy 是模块身份解析出的关联 → Inferred。
+                // implementedBy is an association resolved by module identity -> Inferred.
                 assert_eq!(e.confidence, Confidence::Inferred);
             }
         }
@@ -1035,19 +1035,19 @@ mod tests {
         assert!(saw_method, "fixture should yield a def-method-name edge");
     }
 
-    // ---- query_xml 属性解析与 find_symbol 一致(prove-red:旧码传空符号表 +
-    //      Path("."),implementedBy 退化成类型名)。----
+    // ---- query_xml property resolution matches find_symbol (prove-red: old code passed an empty symbol table +
+    //      Path("."), implementedBy degraded to a type name). ----
     #[test]
     fn query_xml_property_resolves_implemented_by_consistently() {
         let k = kb();
         let p = query_xml(&k, &root(), "entity.Combat.Properties.skillSlots").expect("prop");
-        // 同一套解析:内联 ARRAY of SKILL_SLOT → list[实现类],而非裸 "ARRAY"。
+        // same resolution set: inline ARRAY of SKILL_SLOT -> list[implementing class], not bare "ARRAY".
         assert_eq!(p["pyType"], "list[weapon_skill_slot_list]");
         assert_eq!(p["confidence"], "inferred");
     }
 
-    // ---- index_status 如实报告扫描面(prove-red:旧码只报 symbols,无 files/
-    //      truncated/scanErrors,截断被掩盖成健康)。----
+    // ---- index_status reports the scan surface honestly (prove-red: old code reported only symbols, no files/
+    //      truncated/scanErrors, truncation masked as healthy). ----
     #[test]
     fn index_status_reports_scan_facts() {
         let k = kb();
@@ -1058,7 +1058,7 @@ mod tests {
         assert!(st["pythonFiles"]["symbols"].as_u64().unwrap() > 0);
     }
 
-    // ---- 内建标量全谱(覆盖 builtin_py 全部 22 分支;via 恒空)。----
+    // ---- builtin scalar full spectrum (covers all 22 builtin_py branches; via always empty). ----
     #[test]
     fn builtin_scalars_map_with_honest_confidence() {
         let k = AssetKnowledge::default();
@@ -1102,7 +1102,7 @@ mod tests {
         assert_eq!(Confidence::Unknown.as_str(), "unknown");
     }
 
-    // ---- 合成 TypeDecl 构造(直接建 kb.types.types,不依赖夹具形态)。----
+    // ---- synthetic TypeDecl construction (builds kb.types.types directly, no fixture-form dependency). ----
     fn td(
         name: &str,
         kind: TypeKind,
@@ -1147,8 +1147,8 @@ mod tests {
 
     #[test]
     fn alias_chain_deeper_than_guard_is_unknown_any() {
-        // A0→A1→…→A10(11 层):第 10 层深度 >8 → 守卫返回 Unknown Any,
-        // 绝不无限递归(深度护栏防环)。
+        // A0->A1->...->A10 (11 levels): depth at level 10 >8 -> guard returns Unknown Any,
+        // never infinite recursion (depth guard against cycles).
         let mut k = AssetKnowledge::default();
         for i in 0..11 {
             let directive = if i < 10 {
@@ -1191,8 +1191,8 @@ mod tests {
 
     #[test]
     fn fixed_dict_class_not_found_is_unknown_with_trace() {
-        // implementedBy 指向不存在模块/类 → 静态不可得 → Unknown,via 带
-        // (class-not-found) 追因(绝不把未解析类当推断返回)。
+        // implementedBy points to a nonexistent module/class -> statically unobtainable -> Unknown, with via carrying
+        // (class-not-found) for cause tracing (never return an unresolved class as inferred).
         let mut k = AssetKnowledge::default();
         k.types.types.push(td(
             "GHOST_FD",
@@ -1235,7 +1235,7 @@ mod tests {
 
     #[test]
     fn implemented_by_full_is_empty_without_types_text_or_root() {
-        // 无 types_text → 空表;有 text 但无根元素 → 空表(如实,不猜)。
+        // no types_text -> empty table; text present but no root element -> empty table (honest, no guessing).
         let k = AssetKnowledge::default();
         assert!(implemented_by_full(&k).is_empty());
         let k2 = AssetKnowledge {
@@ -1252,17 +1252,17 @@ mod tests {
             &[("mod.py", "class factory:\n    pass\n\ninst = Weapon()\n")],
         );
         let py = collect_symbols(&root);
-        // 模块文件缺失 → 回落全局同名类(不因模块缺失而失联)。
+        // module file missing -> fall back to a global same-named class (not orphaned by the missing module).
         assert_eq!(
             implemented_by_class(&py, &root, "ghost_module.factory").as_deref(),
             Some("factory")
         );
-        // 无点号实例名 → 全 scripts 扫模块级 `inst = Class()`。
+        // dot-free instance name -> scan all of scripts for module-level `inst = Class()`.
         assert_eq!(
             implemented_by_class(&py, &root, "inst").as_deref(),
             Some("Weapon")
         );
-        // 完全不可解析 → None。
+        // completely unresolvable -> None.
         assert_eq!(
             implemented_by_class(&py, &root, "ghost_module.nothere"),
             None
@@ -1325,8 +1325,8 @@ mod tests {
 
     #[test]
     fn find_references_instance_only_class_omits_location() {
-        // 实例赋值形态解出类名,但 scripts 无该类符号 → 如实省略 toFile/toLine
-        // (不虚构定位)。
+        // instance-assignment form resolved the class name, but scripts has no such class symbol -> honestly omit toFile/toLine
+        // (never fabricate a location).
         let mut k = AssetKnowledge::default();
         k.types.types.push(td(
             "INST_FD",
@@ -1381,7 +1381,7 @@ mod tests {
             .find(|p| p.name == "skillSlots")
             .unwrap()
             .clone();
-        // 内联 ARRAY 但无 <of>(type_refs 空)→ 不虚构 list[Any],如实 Unknown。
+        // inline ARRAY but no <of> (empty type_refs) -> never fabricate list[Any], honest Unknown.
         prop.type_refs = vec![];
         let r = resolve_prop(&k, &py, &root, &prop, &implemented_by_full(&k));
         assert_eq!(r.display, "ARRAY");
@@ -1390,7 +1390,7 @@ mod tests {
 
     #[test]
     fn build_edges_property_implemented_by_edge() {
-        // def 属性类型名恰为 implementedBy 类型 → property 引用边带实现类定位。
+        // def property type name is exactly an implementedBy type -> the property reference edge carries the implementing class location.
         let mut k = kb();
         let text =
             "<root><Properties><slot><Type> SKILL_SLOT </Type><Flags> BASE </Flags></slot></Properties></root>";
@@ -1421,8 +1421,8 @@ mod tests {
         assert!(e.to_line.is_some());
     }
 
-    // ---- 收口:alias.xml 分支、implementedBy 模块在场但无形态、find_symbol
-    //      三类循环各自的提前截断、build_edges 对不可解析实现类的如实跳过。----
+    // ---- closure: alias.xml branch, implementedBy module present but no form matches, find_symbol
+    //      early truncation in each of its three loops, build_edges honestly skipping unresolvable implementing classes. ----
 
     #[test]
     fn alias_branch_resolves_through_alias_xml() {
@@ -1442,8 +1442,8 @@ mod tests {
 
     #[test]
     fn implemented_by_module_present_without_class_or_instance_is_unknown() {
-        // 模块文件在,但类形态与实例赋值形态都不命中 → 如实 Unknown +
-        // (class-not-found),绝不跨模块猜。
+        // module file present but neither the class form nor the instance-assignment form hits -> honest Unknown +
+        // (class-not-found), never cross-module guessing.
         let root = py_root("impl-mod-nocls", &[("bare.py", "x = 1\n")]);
         let mut k = AssetKnowledge::default();
         k.types.types.push(td(
@@ -1461,8 +1461,8 @@ mod tests {
 
     #[test]
     fn implemented_by_unreadable_module_is_unknown_not_panic() {
-        // 模块文件在但不可按 UTF-8 读取:类形态读失败 → None,实例形态读
-        // 失败 → None → 如实 Unknown + (class-not-found),不 panic。
+        // module file present but not readable as UTF-8: class-form read failure -> None, instance-form read
+        // failure -> None -> honest Unknown + (class-not-found), no panic.
         let root =
             std::env::temp_dir().join(format!("kode-mcp-impl-badutf-{}", std::process::id()));
         std::fs::create_dir_all(root.join("scripts")).unwrap();
@@ -1486,20 +1486,20 @@ mod tests {
     fn find_symbol_early_returns_per_loop() {
         let k = kb();
         let root = root();
-        // 属性循环命中即截断(query 只匹配属性名,def 名循环不命中)。
+        // the property loop truncates on first hit (query matches property names only; the def-name loop never matches).
         let out = find_symbol(&k, &root, "skillSlots", 1).expect("answer");
         assert_eq!(out["count"], 1);
         assert_eq!(out["matches"][0]["kind"], "entity-property");
-        // types.xml 循环:query 只匹配类型名。
+        // types.xml loop: query matches type names only.
         let out = find_symbol(&k, &root, "skill_slot", 1).expect("answer");
         assert_eq!(out["count"], 1);
         assert_eq!(out["matches"][0]["kind"], "type");
         assert_eq!(out["matches"][0]["name"], "SKILL_SLOT");
-        // Python 符号循环:query 只匹配 py 符号。
+        // Python symbol loop: query matches py symbols only.
         let out = find_symbol(&k, &root, "weapon_skill", 1).expect("answer");
         assert_eq!(out["count"], 1);
         assert_eq!(out["matches"][0]["kind"], "class");
-        // limit 未到 → 类型循环正常续行(不提前截断),py 符号亦命中。
+        // limit not reached -> the type loop continues normally (no early truncation), py symbols also hit.
         let out = find_symbol(&k, &root, "skill_slot", 20).expect("answer");
         assert_eq!(out["count"], 2);
         assert!(out["matches"]
@@ -1516,9 +1516,9 @@ mod tests {
 
     #[test]
     fn build_edges_skips_unresolvable_implemented_by() {
-        // 类型声明在场但实现类不可解析:不产 implementedBy 边(绝不把未解析
-        // 类当实现);无 implementedBy 的 FixedDict 走 plain-dict 分支。两条
-        // 路径同样覆盖 types.xml 独立循环里的不可解析跳过。
+        // Type declaration present but implementing class unresolvable: emit no implementedBy edge (never treat unresolved
+        // class as an implementation); a FixedDict without implementedBy takes the plain-dict branch. Both
+        // paths likewise cover the unresolvable skips in the standalone types.xml loop.
         let root = py_root("edges-ghost", &[("w.py", "class Weapon:\n    pass\n")]);
         let mut k = AssetKnowledge::default();
         k.types
@@ -1552,7 +1552,7 @@ mod tests {
                 .any(|e| e.rule == "implementedBy" && e.to.contains("Ghost")),
             "unresolvable implementedBy must not fabricate an edge"
         );
-        // PLAIN_FD 属性仍产出类型引用边(类型声明在场)。
+        // PLAIN_FD attributes still emit type reference edges (type declaration present).
         assert!(
             edges
                 .iter()

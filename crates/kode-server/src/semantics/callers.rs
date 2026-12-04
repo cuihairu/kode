@@ -1,89 +1,89 @@
-//! EXPOSED_AND_CALLER_CHECK 特殊 caller 规则(KSEM-RPC-07)。
+//! EXPOSED_AND_CALLER_CHECK special caller rules (KSEM-RPC-07).
 //!
-//! 引擎把「暴露方法实现是否多一个 callerID 参数」升级为独立暴露类型
-//! EXPOSED_AND_CALLER_CHECK(method.h:27-37:EXPOSED=1 可不加调用者参数,
-//! =2 第一参数为调用者 ID 供脚本校验来源合法性)。本模块按引擎源码语义
-//! 把四个数量的语境分开:
+//! The engine promotes "whether an exposed method implementation has one extra callerID parameter" into a separate exposed type
+//! EXPOSED_AND_CALLER_CHECK (method.h:27-37: EXPOSED=1 may omit the caller parameter,
+//! =2 means the first parameter is a caller ID for scripts to verify source legitimacy). Following engine source semantics, this module
+//! separates the contexts of the four arities:
 //!
-//! - **传输/Python 调用点**(stream 上流与脚本源码调用):恒按 def 声明位,
-//!   callerID 不上流(addToStream 按 offset 跳过首位 method.cpp:165-171),
-//!   脚本调用方永不传 callerID;
-//! - **实现签名**:cellapp 的 cell 段 exposed 方法在 createFromStream 注入
-//!   `EntityDef::context().currEntityID` 到元组首位(method.cpp:175-192,
-//!   cellapp/entity.cpp:1025 置 srcEntityID 进上下文)——实现位 = 声明位+1;
-//!   其余语境(baseapp/client/base/client 段)offset=0,实现位 = 声明位;
-//! - **启动对账**(entitydef.cpp:1840-1892):实现位恰多一参且 exposed →
-//!   升级 caller-check;其余不合 → ERROR「parameter is incorrect」(:1879);
-//! - **劝告**:cell 段 exposed 而实现未带 callerID → 启动 WARNING 建议
-//!   `def m(self, callerID, ...)` 形态(:1886-1892),非错误。
+//! - **Transmission/Python call sites** (stream uplink and script source calls): always the def declared arity,
+//!   callerID never goes uplink (addToStream skips the first slot by offset, method.cpp:165-171),
+//!   and script callers never pass callerID;
+//! - **Implementation signature**: cellapp cell-section exposed methods inject at createFromStream
+//!   `EntityDef::context().currEntityID` into the tuple head (method.cpp:175-192,
+//!   cellapp/entity.cpp:1025 puts srcEntityID into the context) — implementation arity = declared arity+1;
+//!   other contexts (baseapp/client/base/client sections) have offset=0, implementation arity = declared arity;
+//! - **Startup reconciliation** (entitydef.cpp:1840-1892): implementation arity exactly one more and exposed ->
+//!   promoted to caller-check; other mismatches -> ERROR "parameter is incorrect" (:1879);
+//! - **Advisory**: cell-section exposed without callerID in the implementation -> a startup WARNING suggests
+//!   the `def m(self, callerID, ...)` shape (:1886-1892); not an error.
 //!
-//! 数量误报的两向防线:调用点数量**不按实现位比**(callerID 引擎注入,
-//! 非调用方所传);实现侧数量**不按声明位比**(注入成立时恰多一参)。
-//! [`expected_arity`] 显式暴露两侧数量,消费方按侧取数,不共用一个数。
+//! Two-way guard against arity false positives: call-site arity is **not compared against the implementation arity** (callerID is engine-injected,
+//! not passed by the caller); implementation-side arity is **not compared against the declared arity** (with injection it is exactly one more).
+//! [`expected_arity`] exposes both sides' arities explicitly; consumers fetch per side and never share one number.
 
 use super::id::Facet;
 
-/// 实现签名事实(Python 侧,消费方从 `dispatch::PyMethodFacts` 转述)。
+/// Implementation signature facts (Python side; consumers relay them from `dispatch::PyMethodFacts`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImplArity {
-    /// 实现参数个数(self 除外)。
+    /// Implementation parameter count (excluding self).
     pub params: usize,
-    /// 实现首参名(仅报告用;引擎判定纯按参数数量,不按名——
-    /// hint 文案里的 callerEntityID 只是示例名,method.cpp:246-253)。
+    /// Implementation first-parameter name (reporting only; the engine judges purely by parameter count, never by name —
+    /// callerEntityID in the hint text is just an example name, method.cpp:246-253).
     pub first_param: Option<String>,
 }
 
-/// caller 契约核查输入(def 侧事实 + 可选实现侧事实)。
+/// Caller-contract check input (def-side facts + optional implementation-side facts).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallerFacts {
-    /// def 声明所在段。
+    /// The section where the def is declared.
     pub facet: Facet,
-    /// def 是否 exposed。
+    /// Whether the def is exposed.
     pub exposed: bool,
-    /// def `<Arg>` 声明位数 = 传输/调用点位数。
+    /// Number of `<Arg>` declarations in the def = transmission/call-site arity.
     pub declared_args: usize,
-    /// Python 实现侧事实;None = 实现未知(类缺/方法缺/文件未解析)。
+    /// Python implementation-side facts; None = implementation unknown (class missing/method missing/file unparsed).
     pub impl_arity: Option<ImplArity>,
 }
 
-/// 数量不合的两种成因(引擎行为不同,消费方措辞不同)。
+/// The two causes of arity mismatch (different engine behavior, different consumer wording).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MismatchReason {
-    /// 启动即拒:非 exposed 实现+1,或 exposed 实现 ± 非 0/+1
-    /// (entitydef.cpp:1879-1885 ERROR「parameter is incorrect」,def 载入失败)。
+    /// Rejected at startup: non-exposed implementation +1, or exposed implementation +/- something other than 0/+1
+    /// (entitydef.cpp:1879-1885 ERROR "parameter is incorrect"; def load fails).
     StartupRejected,
-    /// exposed 实现恰+1 但段不是 cell:启动对账会静默把暴露类型升级为
-    /// caller-check 标记(entitydef.cpp:1872-1877 只查 isExposed 不查段),
-    /// 但运行时注入条件 `g_componentType == CELLAPP_TYPE && isCell()`
-    /// (method.cpp:83/:165/:185)不满足 → 不注入,每次调用 TypeError,
-    /// 引擎尾部才提示「try adding callerEntityID」(method.cpp:246-253)。
-    /// base/client 段的实现+1 是真缺陷,不是 callerID 合同。
+    /// Exposed implementation exactly +1 but the section is not cell: startup reconciliation silently promotes the exposed type to
+    /// the caller-check flag (entitydef.cpp:1872-1877 checks only isExposed, not the section),
+    /// but the runtime injection condition `g_componentType == CELLAPP_TYPE && isCell()`
+    /// (method.cpp:83/:165/:185) is never satisfied -> no injection, TypeError on every call,
+    /// with the engine hinting "try adding callerEntityID" only at the tail (method.cpp:246-253).
+    /// An implementation +1 in the base/client sections is a real defect, not a callerID contract.
     CallerNeverInjected,
 }
 
-/// caller 契约核查结论。
+/// Caller-contract check verdict.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CallerCheck {
-    /// callerID 注入成立(唯一语境:cell 段 + exposed + 实现恰多一参)。
-    /// 实现位 = 声明位+1,首位即 callerID(运行时整数实体 ID,
-    /// 脚本惯例 `if callerID == self.id` 自校验来源)。
+    /// callerID injection applies (only context: cell section + exposed + implementation exactly one parameter more).
+    /// Implementation arity = declared arity+1, the first slot being callerID (a runtime integer entity ID;
+    /// scripts conventionally self-verify the source with `if callerID == self.id`).
     CallerInjected {
         declared: usize,
         impl_params: usize,
-        /// 实现首参名(报告用,可为 None)。
+        /// Implementation first-parameter name (for reporting; may be None).
         first_param: Option<String>,
     },
-    /// 数量精确(实现位 = 声明位)。cell 段 exposed 时 `advisory=true`:
-    /// 引擎启动 WARNING 劝告补 callerID(entitydef.cpp:1886-1892),
-    /// 劝告非错误,方法可达、数量合同成立。
+    /// Arity exact (implementation arity = declared arity). With cell-section exposed, `advisory=true`:
+    /// the engine logs a startup WARNING advising adding callerID (entitydef.cpp:1886-1892);
+    /// the advisory is not an error — the method is reachable and the arity contract holds.
     Exact {
         declared: usize,
         impl_params: usize,
         advisory: bool,
     },
-    /// 实现未知——不判实现位数量;传输契约独立成立(声明位数照常可信)。
+    /// Implementation unknown — implementation arity is not judged; the transmission contract stands independently (declared arity stays trustworthy).
     ImplUnknown { declared: usize },
-    /// 数量不合,按成因分述(见 [`MismatchReason`])。
+    /// Arity mismatch, split by cause (see [`MismatchReason`]).
     CountMismatch {
         declared: usize,
         impl_params: usize,
@@ -91,29 +91,29 @@ pub enum CallerCheck {
     },
 }
 
-/// 数量按哪一侧取:传输/调用点 or 实现签名。
+/// Which side the arity comes from: transmission/call site or implementation signature.
 ///
-/// 误报防线入口——消费方校验「调用点实参个数」必须取
-/// [`AritySide::Transmission`](恒 = 声明位);校验/展示实现签名取
-/// [`AritySide::Implementation`]。两侧数值可差一(caller-check),共用
-/// 一个数必然出一向误报。
+/// False-positive guard entry — consumers validating "call-site argument count" must take
+/// [`AritySide::Transmission`] (always = declared arity); validating/displaying the implementation signature takes
+/// [`AritySide::Implementation`]. The two sides can differ by one (caller-check); sharing
+/// one number inevitably produces a false positive in one direction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AritySide {
-    /// 传输上流与 Python 调用点:callerID 不上流(method.cpp:165-171),
-    /// 调用方永不传——恒按 def 声明位。
+    /// Transmission uplink and Python call sites: callerID never goes uplink (method.cpp:165-171),
+    /// callers never pass it — always the def declared arity.
     Transmission,
-    /// 实现签名(引擎注入后的元组形状)。
+    /// Implementation signature (the tuple shape after engine injection).
     Implementation,
 }
 
-/// 核查 caller 契约(引擎启动对账 entitydef.cpp:1840-1892 的静态版)。
+/// Check the caller contract (a static version of the engine startup reconciliation, entitydef.cpp:1840-1892).
 ///
-/// 判定次序(逐条对应引擎行为,注释给行号):
-/// 1. 实现未知 → `ImplUnknown`(不硬判);
-/// 2. 实现位 = 声明位 → `Exact`;cell 段 exposed 附劝告;
-/// 3. cell 段 + exposed + 实现位 = 声明位+1 → `CallerInjected`;
-/// 4. exposed + 实现位 = 声明位+1 但段非 cell → `CallerNeverInjected`;
-/// 5. 其余(非 exposed 的 +1、任何 ± 其它值)→ `StartupRejected`。
+/// Decision order (each item maps to engine behavior; line numbers in comments):
+/// 1. Implementation unknown -> `ImplUnknown` (no hard verdict);
+/// 2. Implementation arity = declared arity -> `Exact`; cell-section exposed adds an advisory;
+/// 3. cell section + exposed + implementation arity = declared arity+1 -> `CallerInjected`;
+/// 4. exposed + implementation arity = declared arity+1 but section is not cell -> `CallerNeverInjected`;
+/// 5. The rest (non-exposed +1, any +/- other value) -> `StartupRejected`.
 pub fn check_caller_contract(facts: &CallerFacts) -> CallerCheck {
     let Some(impl_arity) = &facts.impl_arity else {
         return CallerCheck::ImplUnknown {
@@ -141,16 +141,16 @@ pub fn check_caller_contract(facts: &CallerFacts) -> CallerCheck {
             };
         }
         if facts.exposed {
-            // 启动对账仍会升级标记(entitydef.cpp:1872-1877 不查段),
-            // 但注入条件(method.cpp:83)永不满足——真缺陷。
+            // Startup reconciliation still promotes the flag (entitydef.cpp:1872-1877 does not check the section),
+            // but the injection condition (method.cpp:83) is never satisfied — a real defect.
             return CallerCheck::CountMismatch {
                 declared,
                 impl_params: params,
                 reason: MismatchReason::CallerNeverInjected,
             };
         }
-        // 非 exposed:+1 不享受升级(entitydef.cpp:1872-1877 要求 isExposed)
-        // → 启动 ERROR「parameter is incorrect」,def 载入失败。
+        // Non-exposed: +1 gets no promotion (entitydef.cpp:1872-1877 requires isExposed)
+        // -> startup ERROR "parameter is incorrect", def load fails.
         return CallerCheck::CountMismatch {
             declared,
             impl_params: params,
@@ -158,8 +158,8 @@ pub fn check_caller_contract(facts: &CallerFacts) -> CallerCheck {
         };
     }
 
-    // 非 exposed 的 +1 与一切其它偏差:启动 ERROR「parameter is incorrect」
-    // (entitydef.cpp:1879-1885,升级分支要求 isExposed)。
+    // Non-exposed +1 and every other deviation: startup ERROR "parameter is incorrect"
+    // (entitydef.cpp:1879-1885; the promotion branch requires isExposed).
     CallerCheck::CountMismatch {
         declared,
         impl_params: params,
@@ -167,12 +167,12 @@ pub fn check_caller_contract(facts: &CallerFacts) -> CallerCheck {
     }
 }
 
-/// 按侧取期望数量;不可判定侧返回 None(不造数)。
+/// Take the expected arity per side; return None for an undecidable side (never invent numbers).
 ///
-/// - Transmission:恒 = 声明位(callerID 不上流、调用点永不传);
-/// - Implementation:注入成立 = 声明位+1,数量精确 = 声明位,
-///   实现未知/数量不合 = None(前者未知、后者错误面由报告措辞承担,
-///   不再产出「期望数」助长误报)。
+/// - Transmission: always = declared arity (callerID never goes uplink, callers never pass it);
+/// - Implementation: with injection = declared arity+1, exact = declared arity,
+///   unknown implementation/mismatch = None (the former is unknown; the latter is left to the error-plane report wording,
+///   no longer emits an "expected count" to fuel false positives).
 pub fn expected_arity(check: &CallerCheck, side: AritySide) -> Option<usize> {
     match side {
         AritySide::Transmission => match check {
@@ -216,7 +216,7 @@ mod tests {
 
     #[test]
     fn caller_check_cell_exposed_plus_one_is_injected() {
-        // 唯一合法语境:cell 段 exposed 实现恰多一参(method.cpp:83)。
+        // The only legal context: cell-section exposed implementation with exactly one extra parameter (method.cpp:83).
         let check = check_caller_contract(&facts(Facet::Cell, true, 2, Some(3)));
         assert_eq!(
             check,
@@ -226,14 +226,14 @@ mod tests {
                 first_param: Some("arg0".to_string()),
             }
         );
-        // 传输侧 = 声明位;实现侧 = 声明位+1——两侧各取各的。
+        // Transmission side = declared arity; implementation side = declared arity+1 — each side takes its own.
         assert_eq!(expected_arity(&check, AritySide::Transmission), Some(2));
         assert_eq!(expected_arity(&check, AritySide::Implementation), Some(3));
     }
 
     #[test]
     fn transmission_side_never_includes_caller() {
-        // 注入成立时调用点仍按声明位比:2 个实参合法,3 个反而不合。
+        // With injection, call sites still compare against the declared arity: 2 arguments legal, 3 actually a mismatch.
         let check = check_caller_contract(&facts(Facet::Cell, true, 2, Some(3)));
         assert_eq!(expected_arity(&check, AritySide::Transmission), Some(2));
         assert_ne!(expected_arity(&check, AritySide::Transmission), Some(3));
@@ -241,8 +241,8 @@ mod tests {
 
     #[test]
     fn cell_exposed_exact_counts_carries_advisory() {
-        // cell 段 exposed 但实现未带 callerID:启动 WARNING 劝告
-        // (entitydef.cpp:1886-1892),非错误。
+        // Cell-section exposed without callerID in the implementation: startup WARNING advisory
+        // (entitydef.cpp:1886-1892), not an error.
         let check = check_caller_contract(&facts(Facet::Cell, true, 1, Some(1)));
         assert_eq!(
             check,
@@ -257,7 +257,7 @@ mod tests {
 
     #[test]
     fn base_and_client_exact_no_advisory() {
-        // 劝告只给 cell 段 exposed;base/client 段实现=声明位无话可说。
+        // The advisory only applies to cell-section exposed; base/client implementations = declared arity have nothing to say.
         for facet in [Facet::Base, Facet::Client] {
             let check = check_caller_contract(&facts(facet, true, 2, Some(2)));
             assert_eq!(
@@ -274,9 +274,9 @@ mod tests {
 
     #[test]
     fn non_cell_exposed_plus_one_never_gets_injection() {
-        // base/client 段 exposed 实现+1:启动静默升级标记
-        // (entitydef.cpp:1872-1877 只查 isExposed),但注入条件
-        // (method.cpp:83 CELLAPP && isCell)永不满足——运行时必 TypeError。
+        // base/client section exposed implementation +1: startup silently promotes the flag
+        // (entitydef.cpp:1872-1877 checks only isExposed), but the injection condition
+        // (method.cpp:83 CELLAPP && isCell) is never satisfied — TypeError at runtime for sure.
         for facet in [Facet::Base, Facet::Client] {
             let check = check_caller_contract(&facts(facet, true, 2, Some(3)));
             assert_eq!(
@@ -288,15 +288,15 @@ mod tests {
                 },
                 "{facet:?}"
             );
-            // 错误面不再产「期望数」。
+            // The error plane no longer produces an "expected count".
             assert_eq!(expected_arity(&check, AritySide::Implementation), None);
         }
     }
 
     #[test]
     fn non_exposed_plus_one_is_startup_rejected() {
-        // 非 exposed 实现+1:升级分支要求 isExposed
-        // (entitydef.cpp:1872-1877),落 ERROR「parameter is incorrect」。
+        // Non-exposed implementation +1: the promotion branch requires isExposed
+        // (entitydef.cpp:1872-1877), landing in ERROR "parameter is incorrect".
         let check = check_caller_contract(&facts(Facet::Cell, false, 1, Some(2)));
         assert_eq!(
             check,
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn other_arity_drift_is_startup_rejected() {
-        // exposed 但实现 ± 非 0/+1(多二/少一)同样启动即拒。
+        // Exposed but implementation +/- other than 0/+1 (two extra/one short) is likewise rejected at startup.
         for delta in [-1i64, 2, -2] {
             let declared = 3usize;
             let params = (declared as i64 + delta) as usize;
@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn unknown_impl_keeps_wire_contract() {
-        // 实现未知不判实现位;传输契约独立成立(声明位照常可信)。
+        // Unknown implementation: implementation arity is not judged; the transmission contract stands independently (declared arity stays trustworthy).
         let check = check_caller_contract(&facts(Facet::Cell, true, 4, None));
         assert_eq!(check, CallerCheck::ImplUnknown { declared: 4 });
         assert_eq!(expected_arity(&check, AritySide::Transmission), Some(4));
@@ -338,7 +338,7 @@ mod tests {
 
     #[test]
     fn zero_arg_cell_exposed_without_caller_still_advised() {
-        // 无参 cell exposed 实现 self() 也吃劝告(与参数无关,只看段+暴露)。
+        // A zero-parameter cell exposed implementation self() also gets the advisory (parameters irrelevant; only section + exposed matter).
         let check = check_caller_contract(&facts(Facet::Cell, true, 0, Some(0)));
         assert_eq!(
             check,
@@ -353,7 +353,7 @@ mod tests {
 
     #[test]
     fn non_exposed_exact_is_plain_python_dispatch() {
-        // 非 exposed 实现位=声明位:普通派发,无劝告无注入。
+        // Non-exposed with implementation arity = declared arity: plain dispatch, no advisory, no injection.
         let check = check_caller_contract(&facts(Facet::Base, false, 2, Some(2)));
         assert_eq!(
             check,
@@ -367,7 +367,7 @@ mod tests {
 
     #[test]
     fn injected_impl_arity_side_is_only_implementation() {
-        // 注入成立时两侧数量必差一——共用一个数必出一向误报(验收核心)。
+        // With injection the two sides' arities must differ by one — sharing one number must produce a one-direction false positive (acceptance core).
         let check = check_caller_contract(&facts(Facet::Cell, true, 3, Some(4)));
         let t = expected_arity(&check, AritySide::Transmission);
         let i = expected_arity(&check, AritySide::Implementation);
@@ -378,8 +378,8 @@ mod tests {
 
     #[test]
     fn first_param_name_does_not_gate_classification() {
-        // 引擎判定按数量不按名:首参不叫 callerID 也成立,叫了也不豁免数量。
-        // (首参名随结论带出,仅作报告数据,不影响分类。)
+        // The engine judges by count, not by name: the first param not named callerID still holds, and naming it does not waive the count.
+        // (The first-param name is carried along with the verdict, report data only; it does not affect classification.)
         for name in ["callerEntityID", "whatever"] {
             let check = check_caller_contract(&CallerFacts {
                 facet: Facet::Cell,

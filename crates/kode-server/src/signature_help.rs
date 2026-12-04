@@ -1,35 +1,35 @@
-//! SignatureHelp 决策核(RUST-140 批 2):src/languageProviders/hover.ts 的
-//! KBEngineSignatureHelpProvider 决策链同构下沉——调用点词法面(批 1
-//! python_call_at)→ 方法声明解析(类型 IR 面:实体归属/继承链闭包/接收者
-//! 段闸)→ 签名组装(label/形参注解/documentation/activeParameter)。
+//! SignatureHelp decision core (RUST-140 batch 2): that of src/languageProviders/hover.ts
+//! KBEngineSignatureHelpProvider decision chain ported isomorphically -- call-site lexical surface (batch 1
+//! python_call_at) -> method declaration resolution (type IR surface: entity ownership/inheritance closure/receiver
+//! section gate) -> signature assembly (label/param annotations/documentation/activeParameter).
 //!
-//! 解析链对齐 TS `EntityMappingManager.resolveMethodDefinition`:
-//! 1. 调用方 python 路径 → owner 三元组(kind/name/section,三个推断面
-//!    与 TS 逐字同构);owner kind = `/components/`→component、
+//! resolution chain aligned with TS `EntityMappingManager.resolveMethodDefinition`:
+//! 1. caller python path -> owner triple (kind/name/section, three inference surfaces
+//!    isomorphic to TS verbatim); owner kind = `/components/` -> component,
 //!    `/interfaces/`→interface、`.py`→entity;
-//! 2. 候选 = 本域 owner 实体 def 的继承链闭包声明(TS index.methodDefinitions
-//!    = owner 实体 resolved semantics 收集面;组件槽展开留接线批,
-//!    componentSlotName 恒缺席 → +30 分支不参与);
-//! 3. 接收者段闸(用户令 2026-10-21):receiverSection 在场 = 硬过滤
-//!    (段不符一律剔除,不是降权),发生在打分之前;段缺省时不设闸,
-//!    调用方目录段经打分 +20 自然偏置;
-//! 4. 打分:ownerKind +40 / ownerName +40 / callerSection +20 /
-//!    sourceKind local +10(语料候选恒声明本面);同分按规范化 def 路径
-//!    字典序、再行号稳定破平(TS localeCompare 差异边界:语料路径全
-//!    ASCII 小写,逐字节序与 locale 序一致);
-//! 5. 本域 miss 且 ownerKind==interface && 段在场 → 跨 def 全语料回退
-//!    (TS allowCrossDefFallback 同口径;接口无段文件不回退,防误绑无关
-//!    实体声明)。
+//! 2. candidates = inheritance-closure declarations of the local-domain owner entity def (TS index.methodDefinitions
+//!    = the collection surface of the owner entity's resolved semantics; component slot expansion deferred to the wiring batch,
+//!    componentSlotName always absent -> the +30 branch does not participate);
+//! 3. receiver-section gate (user order 2026-10-21): receiverSection present = hard filter
+//!    (mismatched sections are always removed, not down-weighted), applied before scoring; no gate when the section is absent,
+//!    the caller's directory section gets a natural +20 bias via scoring;
+//! 4. scoring: ownerKind +40 / ownerName +40 / callerSection +20 /
+//!    sourceKind local +10 (corpus candidates always declare on this surface); ties broken by normalized def path
+//!    lexicographic order, then line number stably (TS localeCompare divergence boundary: corpus paths are all
+//!    lowercase ASCII, so byte order matches locale order);
+//! 5. local-domain miss and ownerKind==interface && section present -> cross-def full-corpus fallback
+//!    (same convention as TS allowCrossDefFallback; interface files without a section do not fall back, preventing misbinding to unrelated
+//!    entity declarations).
 //!
-//! 签名组装对齐 TS formatDefMethodParameter/formatDefMethodSignature:
-//! 形参名 argN 与存根生成器同口径;类型注解取内建直查面
-//! (resolve_annotation_direct,workspaceRoot='' 语境;types.xml/alias.xml
-//! 注册表快照链留 TS,RUST-144 同诚实边界),链断/未知不显 `: Any`,
-//! 只出名不造型。documentation 三段拼接与 TS appendMarkdown 逐字节一致。
+//! signature assembly aligned with TS formatDefMethodParameter/formatDefMethodSignature:
+//! param names argN use the same convention as the stub generator; type annotations come from the builtin direct-lookup surface
+//! (resolve_annotation_direct, workspaceRoot='' context; the types.xml/alias.xml
+//! registry snapshot chain stays in TS, same honesty boundary as RUST-144), broken chain/unknown does not show `: Any`,
+//! name only without typing. documentation three-part concatenation matches TS appendMarkdown byte for byte.
 //!
-//! 韧性面(RUST-149 横切):本面同步纯函数、零 await/RPC——stale/cancel/
-//! cold 维度 N-A;root 维度由单测钉(invalidate_root 后候选摘除、解析
-//! 如实 miss)与 def 换代钉闭环。
+//! resilience surface (RUST-149 crosscut): this surface is synchronous pure functions, zero await/RPC -- stale/cancel/
+//! cold dimensions are N/A; the root dimension is pinned by unit tests (after invalidate_root candidates are removed, resolution
+//! honestly misses) and pinned closed by def generation replacement.
 
 use std::collections::BTreeMap;
 
@@ -42,11 +42,11 @@ use crate::hover::{category_of, Category, HoverEngine};
 use crate::python_call_at::get_python_call_at_position;
 
 // ---------------------------------------------------------------------------
-// 调用方 python 路径身份(entityMappingHelpers 同构)
+// caller python path identity (isomorphic to entityMappingHelpers)
 // ---------------------------------------------------------------------------
 
-/// TS inferOwnerKindFromPythonFile 同构:归一化小写路径含 `/components/`
-/// → component、含 `/interfaces/` → interface、以 `.py` 结尾 → entity。
+/// isomorphic to TS inferOwnerKindFromPythonFile: the normalized lowercase path containing `/components/`
+/// -> component, containing `/interfaces/` -> interface, ending with `.py` -> entity.
 pub fn infer_owner_kind_from_python_file(python_file: &str) -> Option<&'static str> {
     let normalized = normalize_file_identity(python_file).to_lowercase();
     if normalized.contains("/components/") {
@@ -61,8 +61,8 @@ pub fn infer_owner_kind_from_python_file(python_file: &str) -> Option<&'static s
     None
 }
 
-/// TS inferOwnerNameFromPythonFile 同构(path.basename(pythonFile, '.py')):
-/// 末段去 `.py` 后缀;非 .py 文件原样返回(TS basename 同语义)。
+/// isomorphic to TS inferOwnerNameFromPythonFile (path.basename(pythonFile, '.py')):
+/// last segment stripped of the `.py` suffix; non-.py files returned as-is (same TS basename semantics).
 pub fn infer_owner_name_from_python_file(python_file: &str) -> String {
     let base = python_file
         .rsplit(['/', '\\'])
@@ -72,30 +72,30 @@ pub fn infer_owner_name_from_python_file(python_file: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// def 方法候选索引(类型 IR 面)
+// def method candidate index (type IR surface)
 // ---------------------------------------------------------------------------
 
-/// def 方法声明候选(TS IndexedMethodDefinition 决策核字段子集;组件槽
-/// 展开留接线批,故无 componentSlotName)。
+/// def method declaration candidate (subset of TS IndexedMethodDefinition decision-core fields; component slot
+/// expansion deferred to the wiring batch, hence no componentSlotName).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MethodDefCandidate {
     pub def_file: String,
-    /// 声明行(1 起,parser MethodDef.line 同口径)。
+    /// declaration line (1-based, same convention as parser MethodDef.line).
     pub line: u32,
     pub section: &'static str,
     pub exposed: bool,
     pub owner_kind: &'static str,
-    /// 声明 def 的文件名去 .def(= TS owner.name 同径)。
+    /// file name of the declaring def stripped of .def (= same path as TS owner.name).
     pub owner_name: String,
     pub symbol_name: String,
-    /// `<Arg>` 直文本序列(注解解析在组装面做,不在此预算)。
+    /// `<Arg>` literal text sequence (annotation parsing happens on the assembly surface, not budgeted here).
     pub declared_args: Vec<String>,
 }
 
 impl HoverEngine {
-    /// 全语料 def 方法候选索引:语料 def 视图逐文件展开 base/cell/client
-    /// 三段;ownerKind 按 defs_root 相对目录段(TS definitionSemantics 按
-    /// 类别目录装载同径)。语料字典序 = 稳定收集序。
+    /// full-corpus def method candidate index: the corpus def view expands base/cell/client per file
+    /// in three sections; ownerKind follows the directory segment relative to defs_root (TS definitionSemantics loads by
+    /// category directory, same path). Corpus lexicographic order = stable collection order.
     pub(crate) fn method_def_candidates(&self) -> Vec<MethodDefCandidate> {
         let mut out = Vec::new();
         for path in &self.corpus_defs {
@@ -139,17 +139,17 @@ impl HoverEngine {
         out
     }
 
-    /// owner 实体 def 继承链闭包的**路径集**(本域候选域;chain_face 同一
-    /// 走查口径,只取存在路径:自身 + parent 链 + interfaces + components,
-    /// 接口 def 不跟随 Parent,环截断)。owner def 不在语料 → None
-    /// (TS ensureIndexForPythonFile 落空同口径)。
+    /// the **path set** of the owner entity def's inheritance-chain closure (local candidate domain; chain_face is the same
+    /// walk convention, taking only existing paths: self + parent chain + interfaces + components,
+    /// interface defs do not follow Parent, cycles truncated). Owner def not in corpus -> None
+    /// (same convention as TS ensureIndexForPythonFile falling empty).
     fn owner_chain_paths(&self, python_file: &str) -> Option<Vec<String>> {
         let owner_name = infer_owner_name_from_python_file(python_file);
-        // entity_defs 根折算:python 文件在 entities 目录树下但通常不在
-        // entity_defs 内,defs_root 返回 entities 目录本身——按 TS
-        // layout.entityDefsRoot 口径折算 `{entities_dir}/entity_defs`
-        // (definition.rs entity_defs_root 的折算分支对树外路径不可达,
-        // 此处本地折算;该面缺陷登记不冒充修复,归 definition 车道)。
+        // entity_defs root resolution: python files live under the entities directory tree but usually not in
+        // entity_defs, so defs_root returns the entities directory itself -- resolve per the TS
+        // layout.entityDefsRoot convention to `{entities_dir}/entity_defs`
+        // (the resolution branch of definition.rs entity_defs_root is unreachable for out-of-tree paths,
+        // so resolve locally here; this surface's defect is registered without pretending to fix it, belongs to the definition lane).
         let defs_root_dir = self.defs_root(python_file)?;
         let entity_defs = if defs_root_dir.ends_with("/entity_defs") {
             defs_root_dir.clone()
@@ -163,23 +163,23 @@ impl HoverEngine {
         Some(self.def_chain_paths(&owner_path))
     }
 
-    /// def 路径起点的继承链闭包路径集(owner_chain_paths 的走查核;
-    /// RUST-139 workspace_symbols 同饮)。自身 + interfaces + components +
-    /// parent 链,接口 def 不跟随 Parent,环截断,只取语料存在路径。
+    /// inheritance-chain closure path set starting from the def path (the walk core of owner_chain_paths;
+    /// RUST-139 workspace_symbols shares it). Self + interfaces + components +
+    /// parent chain, interface defs do not follow Parent, cycles truncated, only existing corpus paths taken.
     pub(crate) fn def_chain_paths(&self, owner_path: &str) -> Vec<String> {
         self.def_chain_paths_impl(owner_path, true)
     }
 
-    /// effective 折叠口径的闭包路径集(不含 components——TS
-    /// effectiveProperties/effectiveMethodsBySection 折叠不折组件,组件槽
-    /// 在 workspace_symbols 走独立槽面)。
+    /// closure path set under the effective folding convention (excludes components -- TS
+    /// effectiveProperties/effectiveMethodsBySection folding does not fold components; component slots
+    /// follow an independent slot surface in workspace_symbols).
     pub(crate) fn def_fold_paths(&self, owner_path: &str) -> Vec<String> {
         self.def_chain_paths_impl(owner_path, false)
     }
 
-    /// 自身 + parent 链(不折 interfaces/components;接口 def 不跟随
-    /// Parent)。workspace_symbols 组件槽收集用它定位宿主链的 Components
-    /// 段(TS semantics.components = local + parent 链折叠同口径)。
+    /// self + parent chain (does not fold interfaces/components; interface defs do not follow
+    /// Parent). workspace_symbols component slot collection uses it to locate the host chain's Components
+    /// section (same convention as TS semantics.components = local + parent chain folding).
     pub(crate) fn parent_chain_paths(&self, owner_path: &str) -> Vec<String> {
         let Some(defs_root) = self.defs_root(owner_path) else {
             return vec![owner_path.to_string()];
@@ -196,7 +196,7 @@ impl HoverEngine {
             };
             out.push(cpath.clone());
             let category = category_of(&defs_root, &cpath);
-            // 接口 def 不跟随 Parent(引擎 loadInterfaces 口径)。
+            // interface defs do not follow Parent (engine loadInterfaces convention).
             let parent = match category {
                 Category::Interface => None,
                 _ => cdef.parent.clone(),
@@ -250,7 +250,7 @@ impl HoverEngine {
                     }
                 }
             }
-            // 接口 def 不跟随 Parent(引擎 loadInterfaces 口径)。
+            // interface defs do not follow Parent (engine loadInterfaces convention).
             let parent = match category {
                 Category::Interface => None,
                 _ => cdef.parent.clone(),
@@ -263,8 +263,8 @@ impl HoverEngine {
                 _ => defs_root.clone(),
             };
             let parent_path = format!("{parent_dir}/{parent}.def");
-            // seen 去重交由循环顶(入列即在循环顶 push;此处预插会把父路径
-            // 双插,下一轮 insert false 直接 break——父链永远不入列)。
+            // seen dedup is left to the loop top (enqueue pushes at the loop top; pre-inserting here would
+            // double-insert the parent path, and next round insert false would break directly -- the parent chain would never be enqueued).
             if !self.corpus_defs.contains(&parent_path) || seen.contains(&parent_path) {
                 break;
             }
@@ -275,12 +275,12 @@ impl HoverEngine {
 }
 
 // ---------------------------------------------------------------------------
-// 解析决策核(TS filterMethodDefinitionsBySection + selectMethodDefinition)
+// resolution decision core (TS filterMethodDefinitionsBySection + selectMethodDefinition)
 // ---------------------------------------------------------------------------
 
-/// 候选打分:ownerKind +40 / ownerName +40 / callerSection +20 /
-/// sourceKind local +10(语料候选恒声明本面,恒 +10)。ownerName 空串
-/// 视 TS falsy 不计。组件槽 +30 分支随槽展开批入库。
+/// candidate scoring: ownerKind +40 / ownerName +40 / callerSection +20 /
+/// sourceKind local +10 (corpus candidates always declare on this surface, always +10). ownerName empty string
+/// treated as TS falsy, not counted. The component slot +30 branch enters with the slot expansion batch.
 fn score_candidate(
     candidate: &MethodDefCandidate,
     owner_kind: Option<&str>,
@@ -301,8 +301,8 @@ fn score_candidate(
     score
 }
 
-/// 方法声明解析:名字匹配 → 接收者段硬闸(段不符剔除,不是降权)→
-/// 打分排序(分数降序;同分规范化 def 路径字典序、再行号)→ 首选。
+/// method declaration resolution: name match -> receiver-section hard gate (mismatched sections removed, not down-weighted) ->
+/// score sorting (descending score; ties by normalized def path lexicographic, then line number) -> first pick.
 pub fn resolve_method_definition<'a>(
     candidates: &'a [MethodDefCandidate],
     python_file: &str,
@@ -315,7 +315,7 @@ pub fn resolve_method_definition<'a>(
     let mut scored: Vec<(u32, &MethodDefCandidate)> = candidates
         .iter()
         .filter(|c| c.symbol_name == method_name)
-        // 接收者段闸:receiverSection 在场时只留段相符声明(硬过滤)。
+        // receiver-section gate: when receiverSection is present, keep only declarations with a matching section (hard filter).
         .filter(|c| receiver_section.is_none_or(|s| c.section == s))
         .map(|c| {
             (
@@ -335,13 +335,13 @@ pub fn resolve_method_definition<'a>(
 }
 
 // ---------------------------------------------------------------------------
-// 签名组装(TS formatDefMethodParameter/formatDefMethodSignature 同构)
+// signature assembly (isomorphic to TS formatDefMethodParameter/formatDefMethodSignature)
 // ---------------------------------------------------------------------------
 
-/// 形参标签:有 `<Arg>` 无类型文本或解析落 Any → 只出名(`argN`,不显
-/// `: Any`;ENTITYCALL/PYTHON 内建解析值同为 Any,同样只出名——TS
-/// formatDefMethodParameter 对 PYTHON_TYPE_STUB_FALLBACK 的同一收口);
-/// 其余内建直查命中 → `argN: type`。
+/// param label: has `<Arg>` but no type text or resolution yields Any -> name only (`argN`, does not show
+/// `: Any`; ENTITYCALL/PYTHON builtin resolution values are also Any, likewise name only -- TS
+/// formatDefMethodParameter's same closure for PYTHON_TYPE_STUB_FALLBACK);
+/// other builtin direct-lookup hits -> `argN: type`.
 pub fn format_def_method_parameter(arg: &str, index: usize) -> String {
     let trimmed = arg.trim();
     if trimmed.is_empty() {
@@ -353,7 +353,7 @@ pub fn format_def_method_parameter(arg: &str, index: usize) -> String {
     }
 }
 
-/// 签名 label:`def <name>(self)` / `def <name>(self, p1, p2)`。
+/// signature label: `def <name>(self)` / `def <name>(self, p1, p2)`.
 pub fn format_def_method_signature(method_name: &str, parameters: &[String]) -> String {
     if parameters.is_empty() {
         format!("def {method_name}(self)")
@@ -362,19 +362,19 @@ pub fn format_def_method_signature(method_name: &str, parameters: &[String]) -> 
     }
 }
 
-/// 选中声明的落点面(golden 与接线面共用)。
+/// target surface of the selected declaration (shared by golden and wiring surfaces).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SignatureDefinition {
     pub file: String,
-    /// 声明行(1 起)。
+    /// declaration line (1-based).
     pub line: u32,
     pub section: &'static str,
     pub exposed: bool,
 }
 
-/// 一次 SignatureHelp 决策产物(activeParameter 随光标位置,由
-/// clamp_active_parameter 单独给出;本结构只含位置无关四件)。
+/// one SignatureHelp decision product (activeParameter depends on cursor position, given
+/// separately by clamp_active_parameter; this struct holds only the four position-independent items).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SignatureHelpFace {
@@ -384,7 +384,7 @@ pub struct SignatureHelpFace {
     pub definition: SignatureDefinition,
 }
 
-/// 活动形参标亮:实参序号超界夹到末形参;零形参恒 0(TS Math.min 面同构)。
+/// active param highlight: out-of-range arg index clamped to the last param; zero params always 0 (isomorphic to TS Math.min surface).
 pub fn clamp_active_parameter(active_argument: u32, parameter_count: usize) -> u32 {
     if parameter_count == 0 {
         0
@@ -394,9 +394,9 @@ pub fn clamp_active_parameter(active_argument: u32, parameter_count: usize) -> u
 }
 
 impl HoverEngine {
-    /// SignatureHelp 决策核:本域继承链闭包解析 → miss 且接口文件且段
-    /// 在场时全语料回退 → 签名组装。返回 None = 无签名(TS location null
-    /// 同口径,provider 出 null)。
+    /// SignatureHelp decision core: local inheritance-chain closure resolution -> miss and interface file and section
+    /// present -> full-corpus fallback -> signature assembly. Returns None = no signature (same convention as TS location null
+    /// convention, provider emits null).
     pub fn signature_help(
         &self,
         python_file: &str,
@@ -420,7 +420,7 @@ impl HoverEngine {
                 .unwrap_or(None);
             match local {
                 Some(selected) => Some(selected),
-                // 跨 def 回退仅接口文件且有段(TS allowCrossDefFallback)。
+                // cross-def fallback only for interface files with a section (TS allowCrossDefFallback).
                 None if owner_kind == Some("interface") && receiver_section.is_some() => {
                     resolve_method_definition(
                         &candidates,
@@ -461,7 +461,7 @@ impl HoverEngine {
 }
 
 // ---------------------------------------------------------------------------
-// golden(Rust 侧真值;TS 侧 tests/kodeSignatureHelpParity.test.ts 复算)
+// golden (Rust-side truth; TS side recomputed by tests/kodeSignatureHelpParity.test.ts)
 // ---------------------------------------------------------------------------
 
 pub const SIGNATURE_GOLDEN_REL_PATH: &str =
@@ -472,11 +472,11 @@ pub const SIGNATURE_GOLDEN_REL_PATH: &str =
 struct GoldenDump {
     generator: &'static str,
     file_count: usize,
-    /// 全集探针(逐行位置数 = 行 UTF-16 长度 + 1;与批 1 探测同口径)。
+    /// full-set probe (positions per line = line UTF-16 length + 1; same convention as batch 1 probing).
     probe_count: usize,
-    /// 批 1 词法命中全集(与 python-call-at golden hitCount 同值,对账锚)。
+    /// batch 1 lexical hit full set (same value as python-call-at golden hitCount, reconciliation anchor).
     hit_count: usize,
-    /// 解析出签名的命中位(= activations 总和)。
+    /// hit positions that resolve a signature (= sum of activations).
     resolved_count: usize,
     files: Vec<GoldenFile>,
 }
@@ -493,11 +493,11 @@ struct GoldenFile {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct GoldenEntry {
-    /// 调用行(1 起)。
+    /// call line (1-based).
     line: u32,
     call: GoldenCallRef,
     help: SignatureHelpFace,
-    /// 该调用组覆盖的命中位(character 升序)。
+    /// hit positions covered by this call group (character ascending).
     activations: Vec<GoldenActivation>,
 }
 
@@ -516,11 +516,11 @@ struct GoldenActivation {
     active_parameter: u32,
 }
 
-/// 逐语料 python 文件逐行逐位置:批 1 词法命中 → 决策核解析;命中组
-/// (行, 方法名, 接收者段)入档一条,签名四件取组内首见解析(组内确定性:
-/// 解析只依赖 python 文件 + 方法名 + 段),activations 逐位记
-/// activeArgument→activeParameter 标亮。未解析命中不入档(对账靠
-/// hitCount/resolvedCount 差值,TS 侧复算未解析位必须同落空)。
+/// per corpus python file, per line, per position: batch 1 lexical hit -> decision-core resolution; hit group
+/// (line, method name, receiver section) records one entry, the four signature items take the group's first resolution (intra-group determinism:
+/// resolution depends only on python file + method name + section), activations recorded per position
+/// activeArgument->activeParameter highlight. Unresolved hits are not recorded (reconciliation relies on
+/// the hitCount/resolvedCount difference; TS-side recomputation of unresolved positions must fall empty likewise).
 pub fn dump_signature_help_golden(repo_root: &std::path::Path) -> String {
     use kode_parser::json::{collect_corpus, PARITY_CORPORA};
 
@@ -546,7 +546,7 @@ pub fn dump_signature_help_golden(repo_root: &std::path::Path) -> String {
             hit_count: 0,
             entries: Vec::new(),
         };
-        // 组键:(行, 方法名, 接收者段);组内首见签名 + 逐位 activations。
+        // group key: (line, method name, receiver section); first-seen signature in group + per-position activations.
         let mut groups: BTreeMap<(u32, String, Option<&'static str>), GroupAcc> = BTreeMap::new();
         for (idx, raw_line) in text.split('\n').enumerate() {
             let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
@@ -601,7 +601,7 @@ struct GroupAcc {
 }
 
 // ---------------------------------------------------------------------------
-// 单元钉
+// unit pins
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -625,13 +625,13 @@ mod tests {
 
     const A_ENTITIES: &str =
         "<root>\n  <Avatar> scripts/entity_defs/Avatar.def </Avatar>\n</root>\n";
-    /// 双段同名方法:cell 段在前(收集序),base 段在后——段闸硬过滤不是降权。
+    /// same-name method in both sections: cell section first (collection order), base section after -- the section gate is a hard filter, not down-weighting.
     const A_AVATAR_SECTIONS: &str = "<root>\n  <CellMethods>\n    <onRpc>\n      <Arg> UINT32 </Arg>\n    </onRpc>\n  </CellMethods>\n  <BaseMethods>\n    <onRpc>\n      <Arg> INT8 </Arg>\n      <Arg> STRING </Arg>\n    </onRpc>\n    <onExposed>\n      <Exposed>true</Exposed>\n    </onExposed>\n  </BaseMethods>\n</root>\n";
-    /// 接口声明(闭包经 <Interfaces> 折入)。
+    /// interface declaration (closure folded in via <Interfaces>).
     const A_ROLE: &str = "<root>\n  <BaseMethods>\n    <onRoleRpc>\n      <Arg> UINT32 </Arg>\n    </onRoleRpc>\n  </BaseMethods>\n</root>\n";
     const A_IFACE_AVATAR: &str =
         "<root>\n  <Interfaces>\n    <interface> ROLE </interface>\n  </Interfaces>\n</root>\n";
-    /// 跨 root 同名实体,只有 base 段声明(本域隔离/平分破平场景用)。
+    /// same-name entity across roots, only the base section declares (used for local isolation/tie-break scenarios).
     const B_ENTITIES: &str =
         "<root>\n  <Avatar> scripts/entity_defs/Avatar.def </Avatar>\n</root>\n";
     const B_AVATAR: &str = "<root>\n  <BaseMethods>\n    <onRpc>\n      <Arg> UINT64 </Arg>\n    </onRpc>\n  </BaseMethods>\n</root>\n";
@@ -659,9 +659,9 @@ mod tests {
         format!("/proj-a/scripts/{dir}/{stem}.py")
     }
 
-    /// 段闸是硬过滤(用户令 2026-10-21):receiverSection 在场时段不符
-    /// 声明一律不进打分——同 owner 双段同名方法,base 请求只留 base 段,
-    /// cell 请求只留 cell 段。
+    /// the section gate is a hard filter (user order 2026-10-21): when receiverSection is present, mismatched
+    /// declarations never enter scoring -- for a same-owner same-name method in both sections, a base request keeps only the base section,
+    /// a cell request keeps only the cell section.
     #[test]
     fn section_gate_hard_filters_before_scoring() {
         let (_registry, engine) = build();
@@ -678,8 +678,8 @@ mod tests {
         assert_eq!(face.parameters, vec!["arg1: int"]);
     }
 
-    /// 段缺省不设闸:调用方目录段经打分 +20 自然偏置(cell 声明在收集序
-    /// 更前,base 偏置仍选中 base 段——证明是打分不是收集序)。
+    /// no gate when the section is absent: the caller directory section gets a natural +20 bias via scoring (cell declarations come
+    /// earlier in collection order, yet the base bias still selects the base section -- proving it is scoring, not collection order).
     #[test]
     fn caller_section_bias_without_receiver_gate() {
         let (_registry, engine) = build();
@@ -690,8 +690,8 @@ mod tests {
         assert_eq!(face.definition.section, "BaseMethods");
     }
 
-    /// 本域隔离:跨 root 同名实体声明不进本域候选(owner 闭包域只含本
-    /// root 继承链)。
+    /// local isolation: same-name entity declarations across roots do not enter local candidates (the owner closure domain contains only the local
+    /// root inheritance chain).
     #[test]
     fn local_scope_excludes_cross_root_same_name_decl() {
         let (_registry, engine) = build();
@@ -705,8 +705,8 @@ mod tests {
         );
     }
 
-    /// 继承链闭包:接口声明折入本域(实体 <Interfaces> → interfaces/ROLE.def
-    /// 的 BaseMethods 声明可解析)。
+    /// inheritance-chain closure: interface declarations folded into the local domain (entity <Interfaces> -> interfaces/ROLE.def
+    /// BaseMethods declarations are resolvable).
     #[test]
     fn interface_closure_decl_resolves_locally() {
         let (_registry, engine) = build();
@@ -721,9 +721,9 @@ mod tests {
         assert_eq!(face.parameters, vec!["arg1: int"]);
     }
 
-    /// 回退闸第一臂:接口文件但无段(TS allowCrossDefFallback 需要
-    /// !!section)→ 本域 miss 后不回退,如实 None(onRpc 声明在 Avatar.def,
-    /// 不在 ROLE 闭包内)。
+    /// fallback gate arm one: interface file but no section (TS allowCrossDefFallback requires
+    /// !!section) -> after local miss, no fallback, honest None (onRpc is declared in Avatar.def,
+    /// not inside the ROLE closure).
     #[test]
     fn interface_python_without_section_never_falls_back() {
         let (_registry, engine) = build();
@@ -731,8 +731,8 @@ mod tests {
         assert!(engine.signature_help(py, "onRpc", None).is_none());
     }
 
-    /// 回退闸第二臂:接口文件 + 段在场 + owner def 不在语料 → 全语料回退
-    /// 命中(GHOST.def 缺失,回退到本域外 Avatar.def 声明)。
+    /// fallback gate arm two: interface file + section present + owner def not in corpus -> full-corpus fallback
+    /// hit (GHOST.def missing, falls back to an Avatar.def declaration outside the local domain).
     #[test]
     fn interface_owner_def_missing_falls_back_globally() {
         let (_registry, engine) = build();
@@ -747,8 +747,8 @@ mod tests {
         assert_eq!(face.definition.section, "BaseMethods");
     }
 
-    /// 正向锚:接口文件 + 段在场 + owner def 在语料(ROLE.def)→ 本域
-    /// 自命中,不属回退臂(与回退臂分界清楚)。
+    /// positive anchor: interface file + section present + owner def in corpus (ROLE.def) -> local
+    /// self-hit, not a fallback arm (clearly separated from the fallback arm).
     #[test]
     fn interface_python_with_own_def_resolves_locally() {
         let (_registry, engine) = build();
@@ -762,8 +762,8 @@ mod tests {
         );
     }
 
-    /// resolve 级:同分候选按规范化 def 路径字典序破平(两 root 同名实体
-    /// 同段同名,打分同 50,路径 /proj-a < /proj-b)。
+    /// resolve level: tied candidates broken by normalized def path lexicographic order (same-name entities in two roots
+    /// same section same name, score equally 50, paths /proj-a < /proj-b).
     #[test]
     fn tie_break_normalized_path_then_line() {
         let (_registry, engine) = build();
@@ -777,7 +777,7 @@ mod tests {
         );
     }
 
-    /// 行号破平:同文件同段重复声明(语料允许重复 tag),路径同分按行号。
+    /// line-number tie-break: duplicate declarations in the same file and section (corpus allows duplicate tags), same path ties by line number.
     #[test]
     fn tie_break_line_within_same_file() {
         let candidate = |line: u32| MethodDefCandidate {
@@ -796,8 +796,8 @@ mod tests {
         assert_eq!(picked.line, 3);
     }
 
-    /// owner 归属打分:ownerKind/ownerName 双中压过目录段中(同方法声明在
-    /// 他人 def,Aut olar.py 请求选中本名 def 而非段一致的他人声明)。
+    /// owner attribution scoring: both ownerKind/ownerName hit outweighs directory-section hit (a same method declared in
+    /// another's def; a request from Aut olar.py selects the self-name def rather than a section-consistent declaration from another).
     #[test]
     fn owner_match_beats_section_only_match() {
         let candidates = vec![
@@ -822,14 +822,14 @@ mod tests {
                 declared_args: vec![],
             },
         ];
-        // 无接收者段闸(段缺省):Monster 有 callerSection +20,Avatar 有
-        // ownerName +40——owner 归属赢。
+        // no receiver-section gate (section absent): Monster has callerSection +20, Avatar has
+        // ownerName +40 -- owner attribution wins.
         let picked =
             resolve_method_definition(&candidates, "/p/base/Avatar.py", "onRpc", None).unwrap();
         assert_eq!(picked.owner_name, "Avatar");
     }
 
-    /// activeParameter 夹取:超界夹到末形参;零形参恒 0。
+    /// activeParameter clamping: out-of-range clamped to the last param; zero params always 0.
     #[test]
     fn active_parameter_clamps() {
         assert_eq!(clamp_active_parameter(0, 2), 0);
@@ -837,7 +837,7 @@ mod tests {
         assert_eq!(clamp_active_parameter(3, 0), 0);
     }
 
-    /// 组装面:Exposed 尾注 + 接收者段注记逐字节;零形参 label 收口。
+    /// assembly surface: Exposed tail note + receiver-section note byte for byte; zero-param label closure.
     #[test]
     fn documentation_composition_matches_ts_fragments() {
         let (_registry, engine) = build();
@@ -852,8 +852,8 @@ mod tests {
         assert_eq!(face.label, "def onExposed(self)");
     }
 
-    /// 形参注解边界:内建命中造型(arg1: int);链断/未知只出名不显 Any
-    /// (TS 三提示面同口径);空类型文本只出名;label 拼接。
+    /// param annotation boundary: builtin hit types it (arg1: int); broken chain/unknown shows only the name without Any
+    /// (same convention as the three TS hint surfaces); empty type text shows only the name; label concatenation.
     #[test]
     fn parameter_annotation_boundaries() {
         assert_eq!(format_def_method_parameter("UINT32", 0), "arg1: int");
@@ -868,8 +868,8 @@ mod tests {
         assert_eq!(format_def_method_signature("onRpc", &[]), "def onRpc(self)");
     }
 
-    /// RUST-149 横切(root 维度):撤根扇出后候选摘除,解析如实 miss,
-    /// 不虚报跨 root 残影。
+    /// RUST-149 crosscut (root dimension): after root removal fan-out, candidates are removed and resolution honestly misses,
+    /// no false cross-root residual report.
     #[test]
     fn root_removal_drops_resolution() {
         let (registry, mut engine) = build();
@@ -886,9 +886,9 @@ mod tests {
         );
     }
 
-    /// RUST-149 横切(stale 面替位钉):同路径 def 换代即换签名,零陈旧
-    /// 驻留;stale/cancel/cold 对本面 N-A——同步纯函数零 await/RPC,见模块
-    /// 头注记。
+    /// RUST-149 crosscut (stale-surface replacement pin): a same-path def generation swap swaps the signature, zero stale
+    /// residency; stale/cancel/cold are N/A for this surface -- synchronous pure functions with zero await/RPC, see module
+    /// header note.
     #[test]
     fn def_update_swaps_signature_same_path() {
         let (registry, mut engine) = build();

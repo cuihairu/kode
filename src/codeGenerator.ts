@@ -1,12 +1,12 @@
 /**
- * KBEngine 代码生成器
- * 根据模板快速生成 .def 文件和 Python 脚本
+ * KBEngine code generator
+ * Quickly generates .def files and Python scripts from templates
  */
 
 import { findFilesAcrossRoots } from './scanRoots';
 import * as vscode from 'vscode';
 
-/** 面板分类文案走 vscode.l10n:调用期求值,默认英文源串,zh-cn bundle 出中文 */
+/** Panel category copy goes through vscode.l10n: evaluated at call time, default English source string, zh-cn bundle produces Chinese */
 const l10nText = (message: string): string => vscode.l10n.t(message);
 import * as path from 'path';
 import * as fs from 'fs';
@@ -47,98 +47,98 @@ import { formatGeneratedPython, runRuffFormat } from './backend/ruffFormat';
 import { ensureRuffConfigShared } from './backend/ruffConfigEnsure';
 
 /**
- * 实体类型配置
+ * Entity type configuration
  */
 export interface EntityTypeConfig {
-  /** 实体名称 */
+  /** Entity name */
   name: string;
-  /** 是否有 Base */
+  /** Whether it has Base */
   hasBase: boolean;
-  /** 是否有 Cell */
+  /** Whether it has Cell */
   hasCell: boolean;
-  /** 是否有 Client */
+  /** Whether it has Client */
   hasClient: boolean;
-  /** 父实体 */
+  /** Parent entity */
   parent?: string;
-  /** 描述 */
+  /** Description */
   description?: string;
 }
 
 /**
- * 属性定义
+ * Attribute definitions
  */
 export interface PropertyDefinition {
-  /** 属性名 */
+  /** Attribute name */
   name: string;
-  /** 类型 */
+  /** Type */
   type: string;
-  /** 标志 */
+  /** Flags */
   flags: string;
-  /** 默认值 */
+  /** Default value */
   default?: string;
-  /** 数据库长度 */
+  /** Database length */
   dbLength?: number;
-  /** 细节级别 */
+  /** Detail level */
   detailLevel?: string;
-  /** 是否持久化到数据库 */
+  /** Whether persisted to the database */
   persistent?: boolean;
-  /** 标识符 */
+  /** Identifier */
   identifier?: boolean;
 }
 
 /**
- * 方法定义
+ * Method definitions
  */
 export interface MethodDefinition {
-  /** 方法名 */
+  /** Method name */
   name: string;
-  /** 是否是暴露方法 */
+  /** Whether it is an exposed method */
   exposed?: boolean;
-  /** 参数 */
+  /** Parameters */
   args?: Array<{ name: string; type: string }>;
-  /** 返回类型 */
+  /** Return type */
   returnType?: string;
 }
 
 /**
- * 实体定义
+ * Entity definition
  */
 export interface EntityDefinition {
-  /** 实体配置 */
+  /** Entity config */
   config: EntityTypeConfig;
-  /** Base 属性 */
+  /** Base attributes */
   baseProperties?: PropertyDefinition[];
-  /** Cell 属性 */
+  /** Cell attributes */
   cellProperties?: PropertyDefinition[];
-  /** Client 属性 */
+  /** Client attributes */
   clientProperties?: PropertyDefinition[];
-  /** Base 方法 */
+  /** Base methods */
   baseMethods?: MethodDefinition[];
-  /** Cell 方法 */
+  /** Cell methods */
   cellMethods?: MethodDefinition[];
-  /** Client 方法 */
+  /** Client methods */
   clientMethods?: MethodDefinition[];
 }
 
 /**
- * 代码生成器配置
+ * Code generator configuration
  */
 export interface GeneratorConfig {
-  /** .def 文件输出目录 */
+  /** .def file output directory */
   defOutputPath: string;
-  /** Python 文件输出目录 */
+  /** Python file output directory */
   pythonOutputPath: string;
-  /** 是否生成 Python 文件 */
+  /** Whether to generate Python files */
   generatePython: boolean;
-  /** 是否在 entities.xml 中注册 */
+  /** Whether to register in entities.xml */
   registerInEntitiesXml: boolean;
 }
 
 /**
- * 单次生成调用的回滚账本(AUD-064):每次向导/模板调用持有自己的一份,
- * 重叠调用互不覆盖——实例级共享账本会让后一次调用的重置/回滚误删前一次
- * 的成功文件(R3-F08)。AUD-030:缓冲登记插入单记账(bufferEdits),回收只撤
- * 本次插入,不把缓冲内容当盘上前值写回。
+ * Rollback ledger for a single generation call (AUD-064): each wizard/template call holds its own,
+ * overlapping calls never overwrite each other — an instance-level shared ledger would let the later call's reset/rollback wrongly delete the earlier
+ * call's successful files (R3-F08). AUD-030: buffer-registry insert is single-accounted (bufferEdits); rollback only undoes this insert, never
+ * writes buffer content back as the on-disk previous value.
  */
 export interface GenerationRollbackLedger {
   createdFiles: string[];
@@ -146,15 +146,15 @@ export interface GenerationRollbackLedger {
   bufferEdits: Array<{ filePath: string; uri: vscode.Uri; offset: number; text: string }>;
 }
 
-/** 新的空回滚账本(每次调用独立创建)。 */
+/** New empty rollback ledger (independently created per call). */
 export function createGenerationRollbackLedger(): GenerationRollbackLedger {
   return { createdFiles: [], overwrittenFiles: [], bufferEdits: [] };
 }
 
-/** 已提交事务账本的 workspaceState 键(RUST-179 用户主动撤销) */
+/** WorkspaceState key for the committed transaction ledger (RUST-179 user-initiated undo) */
 const LAST_GENERATION_LEDGER_KEY = 'kbengine.generation.lastLedger';
 
-/** 账本持久化形状:bufferEdits 的 uri 折叠为 fsPath,回滚时按 Uri.file 重建 */
+/** Ledger persistence shape: bufferEdits uris collapsed to fsPath, rebuilt via Uri.file at rollback time */
 interface SerializedGenerationLedger {
   createdFiles: string[];
   overwrittenFiles: Array<{ filePath: string; previous: string }>;
@@ -162,7 +162,7 @@ interface SerializedGenerationLedger {
 }
 
 /**
- * 代码生成器
+ * Code generator
  */
 export class KBEngineCodeGenerator {
   private config: GeneratorConfig;
@@ -170,16 +170,16 @@ export class KBEngineCodeGenerator {
 
   constructor(private context: vscode.ExtensionContext) {
     this.config = this.loadConfig();
-    // IDE-PRJ-013:profile 切换即时重载输出配置(下一次预览/写入即用新
-    // 根);已打开预览由 confirmGenerationPlan 的切换计数守卫作废重算
+    // IDE-PRJ-013: profile switch live-reloads output config (next preview/write uses the new
+    // root); the opened preview is voided by confirmGenerationPlan's switch-count guard and recomputed
     this.profileSwitchSubscription = onDidChangeActiveProfile(() => {
       this.config = this.loadConfig();
     });
   }
 
   /**
-   * 加载配置
-   */
+ * Load configuration
+ */
   private loadConfig(): GeneratorConfig {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
     if (!workspaceFolder) {
@@ -188,17 +188,17 @@ export class KBEngineCodeGenerator {
 
     const config = vscode.workspace.getConfiguration('kbengine.generator');
 
-    // IDE-PRJ-013:活动 profile 的资产根优先——def/python 输出根都按所选
-    // profile 解析(共享发现链以资产根为基,布局未识别回落 <资产根>/scripts
-    // 约定),预览与写入同源;路径项不回落设置链(profile 是权威输入),
-    // 开关项(generatePython/注册)仍读设置
+    // IDE-PRJ-013: the active profile's asset root takes priority — def/python output roots all parse by the selected
+    // profile (shared discovery chain based on the asset root, unrecognized layouts fall back to <asset root>/scripts
+    // convention); preview and write share the same source; path items do not fall back to the settings chain (profile is authoritative input),
+    // switch items (generatePython/registration) still read settings
     const profileAssetsRoot = resolveActiveProfile(this.context.workspaceState)?.assetsRoot;
     if (profileAssetsRoot) {
       return {
         defOutputPath: findEntityDefinitionsRoot(profileAssetsRoot)
           || joinWorkspacePath(profileAssetsRoot, 'scripts', 'entity_defs'),
-        // 不可达兜底(批64 不变量):entityScriptsRoot 恒非空字符串(发现链对
-        // 任意根都给出首选候选拼接路径),类型上仍是 string | null
+        // Unreachable fallback (batch 64 invariant): entityScriptsRoot is always a non-empty string (the discovery chain gives a preferred-candidate join path
+        // for any root), in type it is still string | null
         /* istanbul ignore next */
         pythonOutputPath: getDefinitionWorkspaceLayout(profileAssetsRoot).entityScriptsRoot
           ?? joinWorkspacePath(profileAssetsRoot, 'scripts'),
@@ -210,7 +210,7 @@ export class KBEngineCodeGenerator {
     const configuredDefOutputPath = config.get<string>('defOutputPath') || 'scripts/entity_defs';
     return {
       defOutputPath: this.resolveDefOutputPath(configuredDefOutputPath, workspaceFolder.uri.fsPath),
-      // 批125 自动发现:配置为默认值时从发现出的 def 根推导 python 根(def 根父目录)
+      // Batch 125 auto discovery: when config is the default, derive the python root from the discovered def root (def root parent directory)
       pythonOutputPath: this.resolvePythonOutputPath(
         config.get<string>('pythonOutputPath') || 'scripts',
         workspaceFolder.uri.fsPath
@@ -221,8 +221,8 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 获取默认配置
-   */
+ * Get default configuration
+ */
   private getDefaultConfig(): GeneratorConfig {
     return {
       defOutputPath: 'scripts/entity_defs',
@@ -242,14 +242,14 @@ export class KBEngineCodeGenerator {
       return configuredPath;
     }
 
-    // 不可达(批67 定性):findEntityDefinitionsRoot 的返回值即
-    // getDefinitionWorkspaceLayout(workspaceRoot).entityDefsRoot,恒为
-    // 非空字符串——候选列表首项由 path.join 生成、相对路径最小结果是
-    // '.',''(批62/64 已据同一事实把空值臂判不可达),目录不存在时返回
-    // 首选候选拼接路径而非 null ⇒ `|| configuredPath` 兜底无触发路径。
-    // 语句与两分支条目随区间移出分母(TESTING.md 分母口径据实登记);
-    // 真臂行为由既有"解析定义根"用例与 tests/codeGeneratorBranches 的
-    // 裸工作区用例锁定。
+    // Unreachable (batch 67 qualification): the return value of findEntityDefinitionsRoot is
+    // getDefinitionWorkspaceLayout(workspaceRoot).entityDefsRoot, always a
+    // non-empty string — the candidate list's first item is generated by path.join, the smallest-result relative path is
+    // '.',''(batch 62/64 have already judged the empty arm unreachable off this same fact); when the directory does not exist it returns
+    // the preferred-candidate join path, not null ⇒ the `|| configuredPath` fallback has no trigger path.
+    // The statement and the two branch entries leave the denominator per the interval (TESTING.md denominator accounting registers truthfully);
+    // the real-arm behavior is locked by the existing "resolve definition root" cases and tests/codeGeneratorBranches'
+    // bare workspace cases.
     /* istanbul ignore start */
     return findEntityDefinitionsRoot(workspaceRoot) || configuredPath;
     /* istanbul ignore stop */
@@ -260,15 +260,15 @@ export class KBEngineCodeGenerator {
       return configuredPath;
     }
     const scriptsRoot = getDefinitionWorkspaceLayout(workspaceRoot).entityScriptsRoot;
-    // 不可达(批64 定性):entityScriptsRoot 即 layout 的 entityDefsRoot 父目录,
-    // entityDefsRoot 恒为非空字符串 ⇒ scriptsRoot 恒真(null 臂无触发路径)。
+    // Unreachable (batch 64 qualification): entityScriptsRoot is layout's entityDefsRoot parent directory,
+    // entityDefsRoot is always a non-empty string ⇒ scriptsRoot is always truthy (the null arm has no trigger path).
     /* istanbul ignore start */
     if (!scriptsRoot) {
       return configuredPath;
     }
     /* istanbul ignore stop */
     const relative = path.relative(workspaceRoot, scriptsRoot);
-    // def 根在工作区外或就在工作区根时保持默认,不产出 ../ 或空段路径
+    // def root outside the workspace or exactly at the workspace root keeps the default, never producing ../ or empty-segment paths
     if (!relative || relative.startsWith('..')) {
       return configuredPath;
     }
@@ -276,8 +276,8 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 解析 def 输出根(生成/预检/计划预览同源,预览路径=写入路径)
-   */
+ * Resolve def output root (generation/precheck/plan-preview share the same source, preview path = write path)
+ */
   private resolveDefOutputRoot(workspaceRoot: string): string {
     return path.isAbsolute(this.config.defOutputPath)
       ? this.config.defOutputPath
@@ -285,9 +285,9 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 解析 python 输出根(IDE-PRJ-013):profile 模式下是绝对根(profile 的
-   * scripts 根),直接用;设置链保持相对值以工作区根为基
-   */
+ * Resolve python output root (IDE-PRJ-013): in profile mode it is an absolute root (the profile's
+ * scripts root), used directly; the settings chain keeps relative values based at the workspace root
+ */
   private resolvePythonOutputRoot(workspaceRoot: string): string {
     return path.isAbsolute(this.config.pythonOutputPath)
       ? this.config.pythonOutputPath
@@ -295,28 +295,28 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 解析 entities.xml 落点(注册与计划预览同源,预览路径=写入路径)。
-   * IDE-PRJ-013:活动 profile 的资产根优先——发现链以资产根为基,未识别
-   * 回落 <资产根>/scripts/entities.xml;读取时解析,跟随切换即时生效
-   */
+ * Resolve entities.xml landing point (registration and plan preview share the same source, preview path = write path).
+ * IDE-PRJ-013: the active profile's asset root takes priority — the discovery chain is based on the asset root, unrecognized
+ * falls back to <asset root>/scripts/entities.xml; read-time resolution, takes effect immediately on switch
+ */
   private resolveEntitiesXmlPath(workspaceRoot: string): string {
     const profileAssetsRoot = resolveActiveProfile(this.context.workspaceState)?.assetsRoot;
     if (profileAssetsRoot) {
       return findEntitiesXmlFile(profileAssetsRoot)
         || joinWorkspacePath(profileAssetsRoot, 'scripts', 'entities.xml');
     }
-    // entitiesXmlPath 无独立配置项(2026-11-23 用户令:固定目录由 assetsRoot
-    // 计算,引擎口径 {assets}/scripts/entities.xml)
+    // entitiesXmlPath has no independent config item (2026-11-23 user order: fixed dirs computed by assetsRoot,
+    // engine convention {assets}/scripts/entities.xml)
     return findEntitiesXmlFile() || joinWorkspacePath(workspaceRoot, 'scripts', 'entities.xml');
   }
 
   /**
-   * 回收本次新增项(IDE-GEN-006):先还原被改写文件(entities.xml 注册项),
-   * 再按写入逆序删除本次新增文件;单项回收失败不掩盖原始错误。
-   * AUD-030:缓冲登记撤销优先——只撤回本次插入,且缓冲仍恰好含该插入才动
-   * (用户未再改动),避免误删他人后续改动。
-   * AUD-064:账本由调用方传入(每次调用独立),绝不共享实例状态。
-   */
+ * Reclaim the items added by this run (IDE-GEN-006): first restore rewritten files (entities.xml registration entry),
+ * then delete the files added by this run in reverse write order; a single-item reclaim failure does not mask the original error.
+ * AUD-030: buffer-registry undo comes first — only retract this insert, and only touch the buffer if it still exactly holds
+ * that insert (the user has not changed it again), to avoid wrongly deleting others' later edits.
+ * AUD-064: the ledger is passed in by the caller (independent per call), never share instance state.
+ */
   private async rollbackGeneration(ledger: GenerationRollbackLedger): Promise<void> {
     for (const item of [...ledger.bufferEdits].reverse()) {
       try {
@@ -333,14 +333,14 @@ export class KBEngineCodeGenerator {
         edit.replace(item.uri, new vscode.Range(start, end), '');
         await vscode.workspace.applyEdit(edit);
       } catch {
-        // 回收失败不掩盖原始错误
+        // Reclaim failure does not mask the original error
       }
     }
     for (const item of [...ledger.overwrittenFiles].reverse()) {
       try {
         writeFileAtomic(item.filePath, item.previous);
       } catch {
-        // 回收失败不掩盖原始错误
+        // Reclaim failure does not mask the original error
       }
     }
     for (const filePath of [...ledger.createdFiles].reverse()) {
@@ -349,15 +349,15 @@ export class KBEngineCodeGenerator {
           fs.unlinkSync(filePath);
         }
       } catch {
-        // 回收失败不掩盖原始错误
+        // Reclaim failure does not mask the original error
       }
     }
   }
 
   /**
-   * 预检全部生成目标(IDE-GEN-003):逐项报出冲突(def/python),
-   * 调用方在写出任何文件前整体中止,不留半套
-   */
+ * Precheck all generation targets (IDE-GEN-003): report conflicts item by item (def/python),
+ * the caller aborts the whole write before writing any file, leaving no half set
+ */
   private collectGenerationConflicts(entity: EntityTypeConfig): string[] {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
     if (!workspaceFolder) {
@@ -374,7 +374,7 @@ export class KBEngineCodeGenerator {
     }
 
     if (this.config.generatePython) {
-      // KR-AUD-74:分段路径逐段预检(任一段冲突即整体中止,不写半套)
+      // KR-AUD-74: segment paths prechecked segment by segment (any segment conflict aborts the whole thing, no half set)
       for (const part of this.entityScriptParts(entity)) {
         const partFilePath = joinWorkspacePath(
           this.resolvePythonOutputRoot(workspaceFolder.uri.fsPath),
@@ -391,11 +391,11 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 生成计划预览与确认(IDE-GEN-004):确认前列出将新增的
-   * def/Python 与注册项及准确路径,选择"确认生成"才继续落盘。
-   * IDE-PRJ-013:预览打开期间活动 profile 切换即作废——旧预览的路径不再
-   * 可信,按重载后的配置重算计划并要求重新确认,绝不沿旧预览路径落盘
-   */
+ * Generate plan preview and confirm (IDE-GEN-004): before confirming, list the def/Python
+ * and registration items to add with exact paths; only on "Confirm Generation" does it continue to disk.
+ * IDE-PRJ-013: switching the active profile during preview opening voids it — the old preview's paths are no
+ * longer trusted, recompute the plan per the reloaded config and require re-confirmation, never write along old preview paths
+ */
   private async confirmGenerationPlan(config: EntityTypeConfig): Promise<boolean> {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
     if (!workspaceFolder) {
@@ -404,7 +404,7 @@ export class KBEngineCodeGenerator {
 
     for (;;) {
       const epochAtPreview = activeProfileSwitchCount();
-      // IDE-GEN-008:与表单向导共用同一确认面
+      // IDE-GEN-008: shares the same confirm face with the form wizard
       const confirmed = await confirmGenerationPlanItems(
         this.buildGenerationPlanItems(config, workspaceFolder.uri.fsPath)
       );
@@ -419,10 +419,10 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 计划预览项(IDE-GEN-004/PRJ-013):def/Python/注册项的准确路径,
-   * 与写入同源(同一 resolveDefOutputRoot/resolvePythonOutputRoot/
-   * resolveEntitiesXmlPath)
-   */
+ * Plan preview items (IDE-GEN-004/PRJ-013): exact paths of def/Python/registration items,
+ * sharing the write source (the same resolveDefOutputRoot/resolvePythonOutputRoot/
+ * resolveEntitiesXmlPath)
+ */
   private buildGenerationPlanItems(config: EntityTypeConfig, workspaceRoot: string): GenerationPlanItem[] {
     const planItems: GenerationPlanItem[] = [
       {
@@ -435,7 +435,7 @@ export class KBEngineCodeGenerator {
     ];
 
     if (this.config.generatePython) {
-      // KR-AUD-74:分段路径逐段列出(引擎 scripts/<part>/ 布局)
+      // KR-AUD-74: segment paths listed segment by segment (engine scripts/<part>/ layout)
       for (const part of this.entityScriptParts(config)) {
         planItems.push({
           label: `新增 Python (${part} 段)`,
@@ -459,17 +459,17 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 生成 .def 文件
-   */
+ * Generate a .def file
+ */
   async generateDefFile(entity: EntityDefinition): Promise<string> {
     return this.generateDefFileWithContent(entity, generateDefContent(entity));
   }
 
   /**
-   * 以显式内容生成 .def 文件(GEN-DEF-2 新建实体向导:内容由
-   * entityWizard.buildEntityDefContent 提供,可被项目模板覆盖)。
-   * 同 generateDefFile 的冲突预检/原子写/目录保障。
-   */
+ * Generate a .def file with explicit content (GEN-DEF-2 new-entity wizard: content provided by
+ * entityWizard.buildEntityDefContent, project templates may override).
+ * Same conflict precheck/atomic write/dir guarantee as generateDefFile.
+ */
   async generateDefFileWithContent(
     entity: { config: { name: string } },
     content: string
@@ -482,27 +482,27 @@ export class KBEngineCodeGenerator {
     const outputRoot = this.resolveDefOutputRoot(workspaceFolder.uri.fsPath);
     const defFilePath = joinWorkspacePath(outputRoot, `${entity.config.name}.def`);
 
-    // IDE-GEN-001:同名 def 已存在时拒绝覆盖——原字节原样保留,
-    // 冲突信息带上目标路径;两个生成入口(向导/模板)都先走这里
+    // IDE-GEN-001: refuse overwrite when a same-name def exists — original bytes preserved as-is,
+    // the conflict message carries the target path; both generation entries (wizard/template) go through here first
     if (fs.existsSync(defFilePath)) {
       throw new Error(`def 文件已存在，保留原文件未覆盖: ${defFilePath}`);
     }
 
-    // 确保目录存在
+    // Ensure the directory exists
     const dir = path.dirname(defFilePath);
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    // 写入文件(IDE-GEN-005:原子替换,中断不留半截)
+    // Write file (IDE-GEN-005: atomic replace, no partial write on interrupt)
     writeFileAtomic(defFilePath, content);
 
     return defFilePath;
   }
 
   /**
-   * 生成 .def 文件内容
-   */
+ * Generate .def file content
+ */
   async generatePythonFile(entity: EntityDefinition, ledger?: GenerationRollbackLedger): Promise<string[]> {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
     if (!workspaceFolder) {
@@ -514,8 +514,8 @@ export class KBEngineCodeGenerator {
       joinWorkspacePath(pythonOutputRoot, part, `${entity.config.name}.py`)
     );
 
-    // IDE-GEN-002:同名实现已存在时拒绝覆盖——保留使用者代码,
-    // 不能因生成 def 顺带覆盖实现文件;两个生成入口同守
+    // IDE-GEN-002: refuse overwrite when a same-name implementation exists — preserve the user's code,
+    // Must not overwrite implementation files as a side effect of def generation; both generation entries enforce this
     for (const partFilePath of partPaths) {
       if (fs.existsSync(partFilePath)) {
         throw new Error(`Python 文件已存在，保留原代码未覆盖: ${partFilePath}`);
@@ -523,15 +523,15 @@ export class KBEngineCodeGenerator {
     }
 
     const written: string[] = [];
-    // 批 A2:首次生成触发 [tool.ruff] 配置引导(共享会话,与 lint/format 命令
-    // 同一「问过就记住」);fire-and-forget 不阻塞生成——ruff 无配置本就按
-    // 默认 88 行为,与引导落地值相同,首份产物不因弹窗等待。
+    // Batch A2: first generation triggers [tool.ruff] config onboarding (shared session, the same
+    // "ask once then remember" as the lint/format commands); fire-and-forget, never blocks generation - ruff without
+    // config already uses the default 88 columns, same as the onboarded value; the first artifact never waits on a prompt.
     void ensureRuffConfigShared();
     for (const [index, part] of this.entityScriptParts(entity.config).entries()) {
       const partFilePath = partPaths[index];
-      // 批 A 生成器直通(2026-11-18 巡检单 kode-ruff-format-statusbar.md):
-      // 生成内容经 ruff format 多行化(FIXED_DICT/ARRAY 长默认值不再挤一行)。
-      // gate 未装配(单测面)/ruff 缺失/任何失败 → 原样返回,绝不阻塞生成。
+      // Batch A generator passthrough (2026-11-18 patrol ticket kode-ruff-format-statusbar.md):
+      // generated content is multi-lined via ruff format (long FIXED_DICT/ARRAY defaults no longer crammed onto one line).
+      // gate not wired (unit-test surface)/ruff missing/any failure -> return as-is, never block generation.
       const content = await formatGeneratedPython(
         generatePythonContent(entity, part),
         partFilePath,
@@ -543,17 +543,17 @@ export class KBEngineCodeGenerator {
         }
       );
 
-      // 确保目录存在
+      // Ensure the directory exists
       const dir = path.dirname(partFilePath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
 
-      // 写入文件(IDE-GEN-005:原子替换,中断不留半截)
+      // Write the file (IDE-GEN-005: atomic replace, no half-written file left on interruption)
       writeFileAtomic(partFilePath, content);
       written.push(partFilePath);
-      // KR-AUD-74 分段后落盘即入账:某段失败抛错时,已落盘的段随事务回滚
-      // 回收(等全部段成功才登记会漏删已写段,违反 IDE-GEN-006 不留半套)
+      // KR-AUD-74 segments are ledgered as soon as they hit disk: when a segment fails and throws, segments already written are reclaimed by the transaction rollback
+      // (registering only after all segments succeed would miss deleting the written segments, violating IDE-GEN-006 no half-set)
       ledger?.createdFiles.push(partFilePath);
     }
 
@@ -561,8 +561,8 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 生成某段实体脚本文件(GEN-DEF-2):scripts/<part>/<Name>.py,类名=实体名,
-   * 冲突预检/原子写同 generatePythonFile。
+   * Generate one entity script file segment (GEN-DEF-2): scripts/<part>/<Name>.py, class name = entity name;
+   * conflict pre-check/atomic write same as generatePythonFile.
    */
   async generateEntityPartFile(
     name: string,
@@ -580,7 +580,7 @@ export class KBEngineCodeGenerator {
       `${name}.py`
     );
 
-    // IDE-GEN-002 同守:同名实现已存在时拒绝覆盖
+    // IDE-GEN-002 same guard: refuse to overwrite when an implementation of the same name already exists
     if (fs.existsSync(partFilePath)) {
       throw new Error(`Python 文件已存在，保留原代码未覆盖: ${partFilePath}`);
     }
@@ -595,7 +595,7 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 解析 types.xml 落点(与 entities.xml 同源链:资产根优先)。
+   * Resolve the types.xml target (same source chain as entities.xml: asset root first).
    */
   private resolveTypesXmlPath(workspaceRoot: string): string {
     const profileAssetsRoot = resolveActiveProfile(this.context.workspaceState)?.assetsRoot;
@@ -606,9 +606,9 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 向 types.xml 追加 FIXED_DICT 命名类型(GEN-DEF-2 fixedDict 属性模板)。
-   * 仅当类型名未出现时追加;打开文档走缓冲写入,未打开原子写盘(与
-   * registerInEntitiesXml 同规则)。
+   * Append FIXED_DICT named types to types.xml (GEN-DEF-2 fixedDict property template).
+   * Append only when the type name is absent; open documents go through buffer writes,
+   * closed ones through atomic disk writes (same rules as registerInEntitiesXml).
    */
   async appendFixedDictTypeToTypesXml(
     input: NewEntityWizardInput,
@@ -628,7 +628,7 @@ export class KBEngineCodeGenerator {
     }
 
     if (snapshot.content.includes(`<${typeName}>`)) {
-      // 已有同名类型:不追加也不改写,引用既有定义(幂等)
+      // Same-name type already exists: neither append nor rewrite; reference the existing definition (idempotent)
       return;
     }
 
@@ -666,15 +666,15 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * GEN-DEF-1(用户令 2026-11-02):属性类型 → __init__ is None 守卫复位值。
-   * 仅容器引用型生成:ARRAY(<of> 内联或裸)→ '[]';本实体在 types.xml 登记
-   * 的 FIXED_DICT 命名类型(entityWizard.fixedDictTypeName:<Entity>State)
-   * → '{}';其余(内建/别名/未知名)一律 null 不守卫——没有注册表可依时
-   * 不猜,与向导 containerGuardProperties 同口径。已知取舍:该生成器运行时
-   * 无 types.xml 注册表(FIXED_DICT 命名类型恰由同事务
-   * appendFixedDictTypeToTypesXml 首次登记),<Entity>State 判定是命名约定
-   * 耦合——漏守(他名 FIXED_DICT)保守安全;误守仅在用户手工把同名注册成
-   * 简单别名的边缘出现(如实记录于 docs/review 审计报告)。
+   * GEN-DEF-1 (user order 2026-11-02): property type -> __init__ is None guard reset value.
+   * Generated only for container-reference types: ARRAY (inline or bare <of>) -> '[]'; the FIXED_DICT named
+   * type this entity registered in types.xml (entityWizard.fixedDictTypeName:<Entity>State)
+   * -> '{}'; everything else (builtin/alias/unknown name) stays null with no guard - with no
+   * registry to rely on, do not guess; same convention as the wizard's containerGuardProperties. Known trade-off: at runtime this
+   * generator has no types.xml registry (the FIXED_DICT named type is registered for the first time
+   * by appendFixedDictTypeToTypesXml in this very transaction), so the <Entity>State test is coupled to a naming
+   * convention - a missed guard (a differently named FIXED_DICT) fails safe; a false guard only shows up in the edge
+   * case where the user manually registers the same name as a simple alias (recorded honestly in the docs/review audit report).
    */
   private entityScriptParts(config: EntityTypeConfig): EntityWizardPart[] {
     const parts: EntityWizardPart[] = [];
@@ -685,7 +685,7 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 生成 Python 方法代码
+   * Generate Python method code
    */
   async registerInEntitiesXml(entity: EntityTypeConfig, ledger: GenerationRollbackLedger): Promise<void> {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
@@ -695,8 +695,8 @@ export class KBEngineCodeGenerator {
 
     const entitiesXmlPath = this.resolveEntitiesXmlPath(workspaceFolder.uri.fsPath);
 
-    // IDE-GEN-007:文件在编辑器打开时以缓冲区当前文本为基底——用户尚未
-    // 保存的其他注册修改进入本次写入,不被磁盘旧内容覆盖;未打开回落磁盘
+    // IDE-GEN-007: when the file is open in the editor, the buffer's current text is the base - other
+    // unsaved registration changes from the user flow into this write, not clobbered by stale disk content; closed files fall back to disk
     const snapshot = readSharedFileSnapshot(entitiesXmlPath);
     if (!snapshot) {
       throw new Error(`entities.xml 不存在: ${entitiesXmlPath}`);
@@ -704,25 +704,25 @@ export class KBEngineCodeGenerator {
 
     const content = snapshot.content;
 
-    // 检查是否已经注册
+    // Check whether already registered
     const entityPattern = new RegExp(`<${entity.name}(?=[\\s>/])`, 'i');
     if (entityPattern.test(content)) {
       vscode.window.showWarningMessage(`实体 ${entity.name} 已经在 entities.xml 中注册`);
       return;
     }
 
-    // 生成注册代码
+    // Generate the registration code
     const registration = generateEntityRegistration(entity);
 
-    // 在 </root> 前插入
+    // Insert before </root>
     const insertIndex = content.lastIndexOf('</root>');
     if (insertIndex === -1) {
       throw new Error('entities.xml 格式错误：找不到 </root> 标签');
     }
 
-    // AUD-030:打开文档走缓冲写入(与 generatorForms.registerSpaceEntity 同
-    // 规则)——读缓冲到 applyEdit 是同一快照(此处到 applyEdit 无 await),
-    // 重名检查与插入点都按缓冲区当前文本定位;未打开才原子写盘。
+    // AUD-030: open documents go through buffer writes (same
+    // rules as generatorForms.registerSpaceEntity) - reading the buffer through applyEdit is one snapshot (no await between here and applyEdit),
+    // duplicate-name check and insertion point both locate against the buffer's current text; only closed files do an atomic disk write.
     if (snapshot.source === 'document') {
       const openDoc = vscode.workspace.textDocuments.find(doc => doc.uri.fsPath === entitiesXmlPath);
       if (!openDoc) {
@@ -744,16 +744,16 @@ export class KBEngineCodeGenerator {
       return;
     }
 
-    // 未打开:写回文件(IDE-GEN-005:原子替换,中断时旧注册保持完整)
+    // Not open: write back to the file (IDE-GEN-005: atomic replace, the old registration stays intact on interruption)
     writeFileAtomic(entitiesXmlPath, content.substring(0, insertIndex) + registration + '\n' + content.substring(insertIndex));
     ledger.overwrittenFiles.push({ filePath: entitiesXmlPath, previous: content });
   }
 
   /**
-   * 生成实体注册代码
+   * Generate entity registration code
    */
   async showWizard(): Promise<void> {
-    // 步骤 1: 输入实体名称
+    // Step 1: enter the entity name
     const entityName = await vscode.window.showInputBox({
       prompt: '输入实体名称',
       placeHolder: 'MyEntity',
@@ -769,7 +769,7 @@ export class KBEngineCodeGenerator {
       return;
     }
 
-    // 步骤 2: 选择实体类型
+    // Step 2: pick the entity type
     const typeOptions = [
       { label: 'Base', description: l10nText('BaseApp entity'), hasBase: true, hasCell: false, hasClient: false },
       { label: 'Cell', description: l10nText('CellApp entity'), hasBase: false, hasCell: true, hasClient: false },
@@ -788,7 +788,7 @@ export class KBEngineCodeGenerator {
       return;
     }
 
-    // 步骤 3: 选择父实体（可选）
+    // Step 3: pick the parent entity (optional)
     const parentEntity = await vscode.window.showQuickPick(
       this.getExistingEntities(),
       {
@@ -797,7 +797,7 @@ export class KBEngineCodeGenerator {
       }
     );
 
-    // 步骤 4: 选择是否生成属性
+    // Step 4: choose whether to generate properties
     const addProperties = await vscode.window.showQuickPick(
       [
         { label: l10nText('Yes'), value: true, description: l10nText('Add sample properties') },
@@ -806,7 +806,7 @@ export class KBEngineCodeGenerator {
       { placeHolder: l10nText('Add sample properties?') }
     );
 
-    // 构建实体定义
+    // Build the entity definition
     const entity: EntityDefinition = {
       config: {
         name: entityName,
@@ -827,8 +827,8 @@ export class KBEngineCodeGenerator {
 
       const sampleProperties: PropertyDefinition[] = [
         {
-          // 不用 'id':引擎受限名(ENTITY_LIMITED_PROPERTYS),声明会导致实体
-          // 加载失败;实体 id 由引擎自动提供
+          // Do not use 'id': engine-restricted name (ENTITY_LIMITED_PROPERTYS); declaring it makes the entity
+          // fail to load; the entity id is provided automatically by the engine
           name: 'entityID',
           type: 'UINT64',
           flags: sampleFlags,
@@ -858,12 +858,12 @@ export class KBEngineCodeGenerator {
       } else if (selectedType.hasCell) {
         entity.cellProperties = sampleProperties;
         entity.cellMethods = [sampleMethod];
-      // 不可达(批67 定性):步骤 2 的类型选项为固定 7 项字面量,每项
-      // hasBase/hasCell/hasClient 至少一真;链式判断能到达本臂时前两域
-      // 必为假,而选项表保证 hasClient 必真 ⇒ 判假臂(不赋
-      // clientProperties)无触发路径。分支条目(含已覆盖真臂)随区间
-      // 移出分母,真臂行为由既有 Client-only 向导用例锁定;块体保持在
-      // 分母内。
+      // Unreachable (batch 67 finding): the step 2 type options are 7 fixed literals, each one having
+      // at least one of hasBase/hasCell/hasClient true; when the chained tests can reach this arm the first two fields
+      // are necessarily false, and the option table guarantees hasClient is true => the false arm (not assigning
+      // clientProperties) has no trigger path. The branch entry (with the already-covered true arm) moves out of the denominator along with the interval;
+      // the true arm's behavior is pinned by the existing Client-only wizard cases; the block body stays
+      // in the denominator.
       /* istanbul ignore start */
       } else if (selectedType.hasClient) {
       /* istanbul ignore stop */
@@ -871,13 +871,13 @@ export class KBEngineCodeGenerator {
       }
     }
 
-    // 每次调用独立事务(AUD-064):账本为本次调用局部,重叠向导互不覆盖。
+    // Independent transaction per call (AUD-064): the ledger is local to this call, overlapping wizards do not clobber each other.
     const ledger = createGenerationRollbackLedger();
     let defFile = '';
 
-    // 生成文件
+    // Generate the files
     try {
-      // IDE-GEN-003:落盘前预检全部目标,任一冲突即整体中止,不写半套
+      // IDE-GEN-003: pre-check all targets before disk writes; any conflict aborts the whole thing, no half-set written
       const conflicts = this.collectGenerationConflicts(entity.config);
       if (conflicts.length > 0) {
         for (const conflict of conflicts) {
@@ -886,7 +886,7 @@ export class KBEngineCodeGenerator {
         return;
       }
 
-      // IDE-GEN-004:确认前列出将新增的 def/Python 与注册项及准确路径
+      // IDE-GEN-004: before confirming, list the def/Python files and registrations to be added with exact paths
       if (!(await this.confirmGenerationPlan(entity.config))) {
         return;
       }
@@ -896,31 +896,31 @@ export class KBEngineCodeGenerator {
       vscode.window.showInformationMessage(`✅ 已生成 .def 文件: ${defFile}`);
 
       if (this.config.generatePython) {
-        // 段级入账见 generatePythonFile(失败段前的已写段随事务回收)
+        // Per-segment ledgering, see generatePythonFile (segments written before the failed one are reclaimed with the transaction)
         const pythonFiles = await this.generatePythonFile(entity, ledger);
         vscode.window.showInformationMessage(`✅ 已生成 Python 文件: ${pythonFiles.join(', ')}`);
       }
 
       if (this.config.registerInEntitiesXml) {
-        // IDE-GEN-006/AUD-030:回滚前值由 registerInEntitiesXml 按实际写入
-        // 面记账(缓冲插入入 bufferEdits,盘写覆盖入 overwrittenFiles),避免
-        // 把打开文档的缓冲内容误当盘上前值
+        // IDE-GEN-006/AUD-030: pre-rollback values are ledgered by registerInEntitiesXml according to the actual write
+        // surface (buffer inserts go into bufferEdits, disk-write overwrites into overwrittenFiles), avoiding
+        // mistaking an open document's buffer content for the on-disk previous value
         await this.registerInEntitiesXml(entity.config, ledger);
         vscode.window.showInformationMessage(`✅ 已在 entities.xml 中注册 ${entityName}`);
       }
 
     } catch (error) {
-      // IDE-GEN-006:回收本次新增文件与注册项,不留半套
+      // IDE-GEN-006: reclaim the files and registrations added this run, no half-set left behind
       await this.rollbackGeneration(ledger);
       vscode.window.showErrorMessage(`生成失败: ${error}`);
       return;
     }
 
-    // 提交边界(AUD-064):def/python 落盘与 entities.xml 注册全部完成,事务
-    // 已提交;此后的"打开生成文件"是已提交事务的 UI 后续,失败只提示打开
-    // 失败,绝不回滚——旧实现把打开步骤留在回滚 try 里,打开失败会删掉已
-    // 成功的产物,还会在重叠调用时误删另一调用的文件(R3-F08)。
-    // RUST-179:已提交事务登记撤销账本,供 kbengine.generator.undoLast 撤销
+    // Commit boundary (AUD-064): def/python disk writes and the entities.xml registration are all complete, the transaction
+    // is committed; "open generated files" after this point is UI follow-up on a committed transaction, failure only reports the open
+    // failure and never rolls back - the old implementation kept the open step inside the rollback try, and an open failure deleted already
+    // successful artifacts and, on overlapping calls, wrongly deleted the other call's files (R3-F08).
+    // RUST-179: a committed transaction registers the undo ledger for kbengine.generator.undoLast
     this.persistGenerationLedger(ledger);
     const openFile = await vscode.window.showInformationMessage(
       '是否打开生成的文件？',
@@ -939,10 +939,10 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 新建实体向导(GEN-DEF-2):3 步(名称 → 属性模板 → 实体形态)生成一个
-   * 可直接被引擎加载的实体——def + 按段 py(base/cell/client stub)+
-   * FIXED_DICT types.xml 注册 + entities.xml 登记,冲突预检/计划确认/失败
-   * 回滚同旧向导纪律。项目级模板(.kode/templates/)优先于内置骨架。
+   * New entity wizard (GEN-DEF-2): 3 steps (name -> property template -> entity shape) produce an
+   * entity the engine can load directly - def plus per-part py (base/cell/client stubs) +
+   * FIXED_DICT types.xml registration + entities.xml entry; conflict pre-check/plan confirm/failure
+   * rollback follow the old wizard's discipline. Project templates (.kode/templates/) take precedence over the builtin skeleton.
    */
   async runNewEntityWizard(folderUri?: string): Promise<void> {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
@@ -952,8 +952,8 @@ export class KBEngineCodeGenerator {
     }
     const workspaceRoot = workspaceFolder.uri.fsPath;
 
-    // 右键入口:限定 entity_defs 目录(含其内)才走,否则提示后中止;
-    // 命令面板入口无 uri,直接按解析根走
+    // Context-menu entry: only runs when confined to the entity_defs directory (or inside it); otherwise prompt and abort;
+    // the command palette entry has no uri and goes straight by the resolved root
     if (folderUri) {
       const defRoot = this.resolveDefOutputRoot(workspaceRoot);
       const rel = path.relative(defRoot, folderUri);
@@ -964,7 +964,7 @@ export class KBEngineCodeGenerator {
       }
     }
 
-    // 步骤 1: 实体名
+    // Step 1: entity name
     const name = await vscode.window.showInputBox({
       prompt: '输入实体名称',
       placeHolder: 'MyEntity',
@@ -979,7 +979,7 @@ export class KBEngineCodeGenerator {
       return;
     }
 
-    // 步骤 2: 属性模板
+    // Step 2: property template
     const templateChoices = [
       {
         label: l10nText('Simple type properties'),
@@ -1004,7 +1004,7 @@ export class KBEngineCodeGenerator {
       return;
     }
 
-    // 步骤 3: 实体形态(含 Client 即同时生成客户端 stub)
+    // Step 3: entity shape (including Client also generates the client stub)
     const formChoices = [
       { label: 'Base', description: l10nText('BaseApp entity'), hasBase: true, hasCell: false, hasClient: false },
       { label: 'Cell', description: l10nText('CellApp entity'), hasBase: false, hasCell: true, hasClient: false },
@@ -1031,12 +1031,12 @@ export class KBEngineCodeGenerator {
       description: `自动生成的 ${name} 实体`
     };
 
-    // 每次调用独立事务(AUD-064 同口径)
+    // Independent transaction per call (same convention as AUD-064)
     const ledger = createGenerationRollbackLedger();
     let defFile = '';
 
     try {
-      // IDE-GEN-003 同口径:落盘前预检全部目标,任一冲突整体中止
+      // Same convention as IDE-GEN-003: pre-check all targets before disk writes, any conflict aborts everything
       const conflicts = this.collectNewEntityConflicts(input, workspaceRoot);
       if (conflicts.length > 0) {
         for (const conflict of conflicts) {
@@ -1045,12 +1045,12 @@ export class KBEngineCodeGenerator {
         return;
       }
 
-      // IDE-GEN-004 同口径:确认前列出全部落点
+      // Same convention as IDE-GEN-004: list every target before confirming
       if (!(await this.confirmNewEntityPlan(input, workspaceRoot))) {
         return;
       }
 
-      // 项目模板覆盖(.kode/templates/)优先于内置
+      // Project template overrides (.kode/templates/) take precedence over builtin
       const overrides = resolveEntityWizardTemplateOverrides(workspaceRoot, p =>
         fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null
       );
@@ -1085,15 +1085,15 @@ export class KBEngineCodeGenerator {
       return;
     }
 
-    // 提交边界(AUD-064 同口径):此后是已提交事务的 UI 后续,失败不回滚
-    // RUST-179:已提交事务登记撤销账本,供 kbengine.generator.undoLast 撤销
+    // Commit boundary (same convention as AUD-064): what follows is UI follow-up on a committed transaction; failures do not roll back
+    // RUST-179: a committed transaction registers the undo ledger for kbengine.generator.undoLast
     this.persistGenerationLedger(ledger);
-    // ④ def 注册表同步:新文件由 fs watcher 自动入索引;此处主动刷新
-    // 实体树让新实体立即可见(命令未注册时静默跳过,不影响生成结果)
+    // (4) def registry sync: new files enter the index automatically via the fs watcher; here we proactively refresh
+    // the entity tree so the new entity is visible immediately (silently skipped when the command is unregistered; does not affect the generation result)
     try {
       await vscode.commands.executeCommand('kbengine.refreshExplorer');
     } catch {
-      // 刷新面缺席不构成生成失败
+      // A missing refresh surface does not count as a generation failure
     }
 
     const openFile = await vscode.window.showInformationMessage('是否打开生成的 def 文件？', '是', '否');
@@ -1108,7 +1108,7 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 新建实体向导的冲突预检:def/各段 py/types.xml(登记面存在性)。
+   * Conflict pre-check for the new entity wizard: def/per-part py/types.xml (registration surface existence).
    */
   private collectNewEntityConflicts(input: NewEntityWizardInput, workspaceRoot: string): string[] {
     const conflicts: string[] = [];
@@ -1140,7 +1140,7 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 新建实体向导的计划确认清单(IDE-GEN-004 同口径,列出全部落点)。
+   * Plan confirmation checklist for the new entity wizard (same convention as IDE-GEN-004, lists every target).
    */
   private async confirmNewEntityPlan(input: NewEntityWizardInput, workspaceRoot: string): Promise<boolean> {
     const items: GenerationPlanItem[] = [
@@ -1179,7 +1179,7 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 获取已存在的实体列表
+   * Get the list of existing entities
    */
   private async getExistingEntities(): Promise<Array<{ label: string; description: string }>> {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
@@ -1202,7 +1202,7 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 显示模板列表
+   * Show the template list
    */
   async showTemplates(): Promise<void> {
     const templates = [
@@ -1271,7 +1271,7 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 获取模板实体
+   * Get the template entity
    */
   private getTemplateEntity(templateType: string): EntityDefinition {
     switch (templateType) {
@@ -1300,10 +1300,10 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 从模板生成
+   * Generate from a template
    */
   private async generateFromTemplate(entity: EntityDefinition): Promise<void> {
-    // 步骤 1: 输入实体名称
+    // Step 1: enter the entity name
     const entityName = await vscode.window.showInputBox({
       prompt: '输入实体名称',
       placeHolder: entity.config.name,
@@ -1316,12 +1316,12 @@ export class KBEngineCodeGenerator {
 
     entity.config.name = entityName;
 
-    // 每次调用独立事务(AUD-064):账本为本次调用局部,重叠模板调用互不覆盖。
+    // Independent transaction per call (AUD-064): the ledger is local to this call, overlapping template calls do not clobber each other.
     const ledger = createGenerationRollbackLedger();
 
-    // 生成文件
+    // Generate the files
     try {
-      // IDE-GEN-003:落盘前预检全部目标,任一冲突即整体中止,不写半套
+      // IDE-GEN-003: pre-check all targets before disk writes; any conflict aborts the whole thing, no half-set written
       const conflicts = this.collectGenerationConflicts(entity.config);
       if (conflicts.length > 0) {
         for (const conflict of conflicts) {
@@ -1330,7 +1330,7 @@ export class KBEngineCodeGenerator {
         return;
       }
 
-      // IDE-GEN-004:确认前列出将新增的 def/Python 与注册项及准确路径
+      // IDE-GEN-004: before confirming, list the def/Python files and registrations to be added with exact paths
       if (!(await this.confirmGenerationPlan(entity.config))) {
         return;
       }
@@ -1340,41 +1340,41 @@ export class KBEngineCodeGenerator {
       vscode.window.showInformationMessage(`✅ 已生成 .def 文件: ${defFile}`);
 
       if (this.config.generatePython) {
-        // 段级入账见 generatePythonFile(失败段前的已写段随事务回收)
+        // Per-segment ledgering, see generatePythonFile (segments written before the failed one are reclaimed with the transaction)
         const pythonFiles = await this.generatePythonFile(entity, ledger);
         vscode.window.showInformationMessage(`✅ 已生成 Python 文件: ${pythonFiles.join(', ')}`);
       }
 
       if (this.config.registerInEntitiesXml) {
-        // IDE-GEN-006/AUD-030:回滚前值由 registerInEntitiesXml 按实际写入
-        // 面记账(缓冲插入入 bufferEdits,盘写覆盖入 overwrittenFiles),避免
-        // 把打开文档的缓冲内容误当盘上前值
+        // IDE-GEN-006/AUD-030: pre-rollback values are ledgered by registerInEntitiesXml according to the actual write
+        // surface (buffer inserts go into bufferEdits, disk-write overwrites into overwrittenFiles), avoiding
+        // mistaking an open document's buffer content for the on-disk previous value
         await this.registerInEntitiesXml(entity.config, ledger);
         vscode.window.showInformationMessage(`✅ 已在 entities.xml 中注册 ${entityName}`);
       }
 
-      // 提交边界(RUST-179):模板产物全部落盘,登记撤销账本(catch 无 return,
-      // 故登记必须在 try 内——放 catch 后会把回滚后的空账本当成功)
+      // Commit boundary (RUST-179): all template artifacts are on disk; register the undo ledger (catch has no return,
+      // so registration must stay inside the try - placing it after catch would treat the post-rollback empty ledger as success)
       this.persistGenerationLedger(ledger);
     } catch (error) {
-      // IDE-GEN-006:回收本次新增文件与注册项,不留半套
+      // IDE-GEN-006: reclaim the files and registrations added this run, no half-set left behind
       await this.rollbackGeneration(ledger);
       vscode.window.showErrorMessage(`生成失败: ${error}`);
     }
   }
 
   /**
-   * 获取空实体模板
+   * Get the empty entity template
    */
   dispose(): void {
-    // 清理资源
+    // Clean up resources
     this.profileSwitchSubscription.dispose();
   }
 
   /**
-   * 创建向导目标路径(RUST-179):三类创建命令(RPC/组件/类型别名)与
-   * 计划预览共用的同源路径——预览路径=写入路径,与既有生成面同一解析链
-   * (config/profile 感知,非 discovery 链)。
+   * Wizard target path creation (RUST-179): the shared source path used by the three creation
+   * commands (RPC/component/type alias) and the plan preview - preview path = write path,
+   * same resolution chain as the existing generation surfaces (config/profile aware, not the discovery chain).
    */
   resolveCreationTargetPaths(): { workspaceRoot: string; defRoot: string; pythonRoot: string; typesXmlPath: string } {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
@@ -1390,10 +1390,10 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 已提交事务的账本登记(AUD-064):成功边界把回滚账本序列化进
-   * workspaceState,供 kbengine.generator.undoLast 用户主动撤销;失败路径
-   * 已就地回滚并清空,不在此登记。bufferEdits 的 uri 按 fsPath 重建,
-   * 回滚时与 textDocuments 的 fsPath 对齐。
+   * Committed transaction ledger registration (AUD-064): the success boundary serializes the rollback ledger into
+   * workspaceState for kbengine.generator.undoLast user-driven undo; failure paths
+   * already rolled back in place and cleared, not registered here. bufferEdits uris are rebuilt by
+   * fsPath, aligning with the textDocuments fsPaths at rollback time.
    */
   persistGenerationLedger(ledger: GenerationRollbackLedger): void {
     const hasEntries =
@@ -1403,8 +1403,8 @@ export class KBEngineCodeGenerator {
     if (!hasEntries) {
       return;
     }
-    // 宿主没给 workspaceState(嵌入/烟测替身,同 quickActionManager 首装扫描
-    // 口径):无处登记,如实放弃——不把替身宿主当成功事务记账
+    // Host gave no workspaceState (embedding/smoke-test stand-in, same convention as quickActionManager's first-install scan
+    // convention): nowhere to register, give up honestly - do not ledger a stand-in host as a successful transaction
     if (!this.context.workspaceState) {
       return;
     }
@@ -1421,18 +1421,18 @@ export class KBEngineCodeGenerator {
   }
 
   /**
-   * 回滚指定账本(RUST-179):命令层 apply 中途失败的回收通道——
-   * rollbackGeneration 是事务回收的唯一实现,命令层不得自带第二套删除逻辑。
+   * Roll back a given ledger (RUST-179): the reclamation channel when the command layer's apply fails midway -
+   * rollbackGeneration is the only transaction reclamation implementation; the command layer must not carry a second deletion logic of its own.
    */
   async rollbackLedger(ledger: GenerationRollbackLedger): Promise<void> {
     await this.rollbackGeneration(ledger);
   }
 
   /**
-   * 撤销最近一次生成(RUST-179):读回 workspaceState 账本,复用
-   * rollbackGeneration(缓冲插入按「恰好含该插入」守卫撤回,覆盖文件还原
-   * 前值,新建文件逆序删除);撤销后账本清空——一次性,不可重复撤销。
-   * 无账本(未生成过/已撤销)如实返回 false 不装成功。
+   * Undo the most recent generation (RUST-179): read the workspaceState ledger back and reuse
+   * rollbackGeneration (buffer inserts are withdrawn under the "exactly contains that insert" guard, overwritten files
+   * get their previous value back, new files are deleted in reverse order); the ledger is cleared after undo - one-shot, no repeat undo.
+   * With no ledger (nothing generated / already undone) return false honestly, no fake success.
    */
   async undoLastGeneration(): Promise<boolean> {
     if (!this.context.workspaceState) {
@@ -1446,7 +1446,7 @@ export class KBEngineCodeGenerator {
     try {
       serialized = JSON.parse(raw) as SerializedGenerationLedger;
     } catch {
-      // 账本损坏:清掉,不把坏数据当可回滚事实
+      // Corrupt ledger: clear it; do not treat bad data as a rollbackable fact
       void this.context.workspaceState.update(LAST_GENERATION_LEDGER_KEY, undefined);
       return false;
     }

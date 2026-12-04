@@ -1,12 +1,12 @@
-//! KBEngine 语义模型:.def / entities.xml / types.xml / alias.xml(书 §6.2 基础版)。
+//! KBEngine semantic model: .def / entities.xml / types.xml / alias.xml (book §6.2 basic version).
 //!
-//! 提取规则与 TS 现有实现对齐(defParser/defAnalyzer/compositionRoots/
-//! definitionWorkspace 的同口径函数),差异逐条记录在 docs/kode2/pr-005.md:
-//! - 已知标签用**规范化名**(小写、去空格/下划线/连字符)匹配,以容忍引擎
-//!   历史拼写变体(`DetailLevel`/`Detaillevel`、`All Clients`/`ALL_CLIENTS`、
-//!   `ClientFlags`/`Client Flags`);fixture 语料全用规范拼写,故与 TS 的
-//!   精确名匹配结果一致(对拍覆盖)。
-//! - 未知子标签/未知段落**保留**在 `extra_*`,不因未知标签失败(SYNTAX-005)。
+//! Extraction rules align with the existing TS implementation (the same-caliber functions in defParser/defAnalyzer/compositionRoots/
+//! definitionWorkspace), with each divergence recorded item by item in docs/kode2/pr-005.md:
+//! - Known tags match by **normalized name** (lowercased, spaces/underscores/hyphens stripped) to tolerate the engine's
+//!   historic spelling variants (`DetailLevel`/`Detaillevel`, `All Clients`/`ALL_CLIENTS`,
+//!   `ClientFlags`/`Client Flags`); the fixture corpus uses canonical spellings throughout, so results agree with the TS
+//!   exact-name matching (covered by parity checks).
+//! - Unknown child tags/unknown sections are **kept** in `extra_*`, never failing on an unknown tag (SYNTAX-005).
 
 use crate::diag::{DiagCode, Diagnostic, LineMap, Severity, Span};
 use crate::xml::{Document, NodeData};
@@ -21,7 +21,7 @@ pub const MAX_PROPERTY_NESTING: usize = 32;
 // .def
 // ---------------------------------------------------------------------------
 
-/// 方法段(引擎 entitydef 三段;顺序稳定供序列化)。
+/// Method sections (the engine's three entitydef sections; order kept stable for serialization).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MethodSection {
     Base,
@@ -46,7 +46,7 @@ impl MethodSection {
         }
     }
 
-    /// 解析 .def 中的对应方法段名 → 段内方法列表。
+    /// Maps each resolved method-section name in a .def → the list of methods in that section.
     pub fn extract_methods_of(self, doc: &Document, root: usize) -> Vec<usize> {
         doc.child_element(root, self.section_tag())
             .map(|s| doc.child_elements(s))
@@ -54,68 +54,68 @@ impl MethodSection {
     }
 }
 
-/// 属性旗标(规范化后;未知旗标原样保留大写)。
+/// Property flags (after normalization; unknown flags kept verbatim in uppercase).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyDef {
     pub name: String,
     pub name_span: Span,
     pub line: usize,
-    /// `<Type>` 直接文本首 token(ARRAY/FIXED_DICT/内建名/自定义名)。
+    /// First token of `<Type>` direct text (ARRAY/FIXED_DICT/builtin name/custom name).
     pub type_name: Option<String>,
-    /// `<Type>` 上的全部类型引用(文本 token 去掉 ARRAY/FIXED_DICT + `<of>` 文本;
-    /// 与 TS collectTypeReferences 同口径)。
+    /// All type references on `<Type>` (text token minus ARRAY/FIXED_DICT plus `<of>` text;
+    /// same caliber as TS collectTypeReferences).
     pub type_refs: Vec<String>,
-    /// `<Type>` 的 `<of>` 元素类型(ARRAY 属性;RUST-136 hover fullType
-    /// 消费;不进 parser golden)。
+    /// The `<of>` element type of `<Type>` (ARRAY property; consumed by the RUST-136 hover fullType,
+    /// not in the parser golden).
     pub of_ref: Option<String>,
-    /// `<Flags>` 原文(trim)。
+    /// `<Flags>` raw text (trimmed).
     pub flags_raw: Option<String>,
-    /// 旗标 token 规范化结果(顺序保留)。
+    /// Normalized flag tokens (order preserved).
     pub flags: Vec<String>,
-    /// `<Default>` 原文(trim;TS symbolInfo.defaultValue 同口径)。
+    /// `<Default>` raw text (trimmed; same caliber as TS symbolInfo.defaultValue).
     pub default_value: Option<String>,
-    /// `<DetailLevel>`(遗留拼写 `Detaillevel` 等同识别)。
+    /// `<DetailLevel>` (legacy spellings such as `Detaillevel` recognized the same).
     pub detail_level: Option<String>,
-    /// `<DatabaseLength>` 原文(trim;TS symbolInfo.database 同口径)。
+    /// `<DatabaseLength>` raw text (trimmed; same caliber as TS symbolInfo.database).
     pub database_length: Option<String>,
-    /// `<Identifier>` 原文(trim;TS symbolInfo.identifier 同口径)。
+    /// `<Identifier>` raw text (trimmed; same caliber as TS symbolInfo.identifier).
     pub identifier: Option<String>,
-    /// `<Persistent>`(truthy 语义同 TS hasTruthyChildTag)。
+    /// `<Persistent>` (truthy semantics same as TS hasTruthyChildTag).
     pub persistent: Option<bool>,
-    /// `<Sensitive>` / `<ClientFlags>` 遗留标签存在且 truthy。
+    /// Legacy `<Sensitive>` / `<ClientFlags>` tags present and truthy.
     pub sensitive: bool,
-    /// 未知子标签(保留名 + span;SYNTAX-005)。
+    /// Unknown child tags (name + span kept; SYNTAX-005).
     pub extra_tags: Vec<(String, Span)>,
-    /// 嵌套 `<Properties>` 子属性(FIXED_DICT 子项;TS
-    /// `DefinitionProperty.children` 同构)。语料无此形态时恒空(RUST-139
-    /// 嵌套符号面消费)。不进 def golden(serialize 面零扰动)。
+    /// Nested `<Properties>` child properties (FIXED_DICT sub-items; isomorphic to the TS
+    /// `DefinitionProperty.children`). Always empty when the corpus has no such form (consumed by the RUST-139
+    /// nested symbol face). Not in the def golden (zero disturbance to the serialize face).
     pub children: Vec<PropertyDef>,
-    /// ARRAY 属性的 `<of>` 元素符号(TS parseProperties 的 arrayElement 同构:
-    /// name 恒 `value`,typeName = `<of>` 文本,line = 父属性行,旗标/持久/
-    /// detailLevel/databaseLength 继承父,`children` 取 `<Type>` 内嵌
-    /// `<Properties>`)。非 ARRAY 属性恒 None。
+    /// The `<of>` element symbol of an ARRAY property (isomorphic to TS parseProperties' arrayElement:
+    /// name always `value`, typeName = `<of>` text, line = parent property line; flags/persistent/
+    /// detailLevel/databaseLength inherited from the parent, `children` from the `<Properties>` nested in
+    /// `<Type>`). Non-ARRAY properties are always None.
     pub array_element: Option<Box<PropertyDef>>,
 }
 
-/// 方法声明(Base/Cell/Client 段内)。
+/// Method declarations (inside the Base/Cell/Client sections).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MethodDef {
     pub name: String,
     pub name_span: Span,
     pub line: usize,
-    /// `<Arg>` 文本(按出现顺序)。
+    /// `<Arg>` texts (in order of appearance).
     pub args: Vec<String>,
-    /// 逐 `<Arg>` 的类型引用(collect_type_refs 同口径,ARRAY/FIXED_DICT
-    /// 指令剥离 + `<of>` 文本;RUST-108 方法元数据消费;不进 parser golden)。
+    /// Type references per `<Arg>` (same caliber as collect_type_refs: ARRAY/FIXED_DICT
+    /// directive stripping + `<of>` text; consumed by RUST-108 method metadata; not in the parser golden).
     pub arg_type_refs: Vec<Vec<String>>,
-    /// `<ReturnType>` 子值直文本(TS definitionSemantics getScalarChildValue
-    /// 同口径;缺/空 = None。RUST-108;不进 parser golden)。
+    /// Direct text of the `<ReturnType>` child value (same caliber as TS definitionSemantics getScalarChildValue;
+    /// missing/empty = None. RUST-108; not in the parser golden).
     pub return_type: Option<String>,
     /// `<Exposed>` truthy。
     pub exposed: bool,
 }
 
-/// 组件槽(`<Components>` 条目)。
+/// Component slots (`<Components>` entries).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComponentDef {
     pub name: String,
@@ -125,7 +125,7 @@ pub struct ComponentDef {
     pub persistent: Option<bool>,
 }
 
-/// 单个 .def 文件的语义视图。
+/// Semantic view of a single .def file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DefFile {
     pub root_tag: Option<String>,
@@ -137,18 +137,18 @@ pub struct DefFile {
     pub base_methods: Vec<MethodDef>,
     pub cell_methods: Vec<MethodDef>,
     pub client_methods: Vec<MethodDef>,
-    /// 未识别的顶层段落(名 + span;SYNTAX-005)。
+    /// Unrecognized top-level sections (name + span; SYNTAX-005).
     pub extra_sections: Vec<(String, Span)>,
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// 解析 .def(含伪注释掩码)。
+/// Parse a .def (with pseudo-comment masking).
 pub fn parse_def(text: &str) -> DefFile {
     let doc = crate::xml::parse(text, true);
     extract_def(&doc, text)
 }
 
-/// 从已解析文档提取 .def 语义(line 计算用原始文本;掩码不改长度)。
+/// Extract .def semantics from a parsed document (raw text for line computation; masking never changes length).
 pub fn extract_def(doc: &Document, raw_text: &str) -> DefFile {
     let lines = LineMap::new(raw_text);
     let mut out = DefFile {
@@ -182,16 +182,16 @@ pub fn extract_def(doc: &Document, raw_text: &str) -> DefFile {
             }
             "interfaces" => {
                 for iface in doc.child_elements(child) {
-                    // KR-AUD-88:引擎 loadInterfaces(entitydef.cpp:561-585)口径——
-                    // 条目 getKey 必属 {interface,Interface,type,Type},接口名 =
-                    // 条目首个非注释子节点的 getKey(trim(Value),xml.cpp:72-95/
-                    // 113-119):文本形态取 trim 文本、元素形态取元素名(与
-                    // KR-AUD-80 def_md5 同根;修前只取直文本,元素形态整体丢失)。
-                    // RUST-139 批 6:跳过纯空白文本节点,对齐生产
-                    // getReferenceTargetName(defRenamer.ts:673)——引擎 tinyxml
-                    // Blank() 分支丢弃元素间纯空白(tinyxmlparser.cpp:1204-1213),
-                    // 修前首个非注释子节点是换行缩进空白时取到空串,元素形态
-                    // `<interface>\n  <X/>\n</interface>` 整体丢失。
+                    // KR-AUD-88: the engine loadInterfaces caliber (entitydef.cpp:561-585) —
+                    // an entry's getKey must be one of {interface,Interface,type,Type}; the interface name =
+                    // getKey of the entry's first non-comment child node (trim(Value), xml.cpp:72-95/
+                    // 113-119): text form takes the trimmed text, element form takes the element name (same root as
+                    // KR-AUD-80 def_md5; before the fix only direct text was taken, so the element form was lost entirely).
+                    // RUST-139 batch 6: skip pure-whitespace text nodes to align with the production
+                    // getReferenceTargetName (defRenamer.ts:673) — the engine's tinyxml
+                    // Blank() branch drops pure whitespace between elements (tinyxmlparser.cpp:1204-1213);
+                    // before the fix, a newline-indent whitespace first non-comment child yielded an empty string, so the element form
+                    // `<interface>\n  <X/>\n</interface>` was lost entirely.
                     let entry = doc.element(iface).name.as_str();
                     if !matches!(entry, "interface" | "Interface" | "type" | "Type") {
                         continue;
@@ -222,8 +222,8 @@ pub fn extract_def(doc: &Document, raw_text: &str) -> DefFile {
             }
             "volatile" => out.volatile = doc.truthy_child(root, &e.name),
             "properties" => {
-                // 多 `<Properties>` 段并列(每属性一段的合成形态)逐段追加,
-                // 不可整段覆盖(后段吞前段)。
+                // Multiple `<Properties>` sections side by side (the one-section-per-property synthesized form) append section by section;
+                // never replace a whole section (a later one would swallow the earlier).
                 out.properties
                     .extend(extract_properties_list(doc, child, &lines, 0, &mut nesting));
             }
@@ -257,7 +257,7 @@ pub fn extract_def(doc: &Document, raw_text: &str) -> DefFile {
     out
 }
 
-/// 段/嵌套共用的属性列表提取(`Properties` 容器元素 → 逐属性;`depth` = the container
+/// Property-list extraction shared by sections and nesting (`Properties` container element → per property; `depth` = the container
 /// nesting level, bounded by [`MAX_PROPERTY_NESTING`] through [`nested_properties`]).
 fn extract_properties_list(
     doc: &Document,
@@ -323,8 +323,8 @@ fn extract_property(
         children: Vec::new(),
         array_element: None,
     };
-    // RUST-139 嵌套面:`<of>` 元素 span(合成 value 元素锚点)+ `<Type>`
-    // 内嵌 `<Properties>`(ARRAY of FIXED_DICT 的元素子属性)。
+    // RUST-139 nested face: the `<of>` element span (anchor of the synthesized value element) plus the `<Properties>`
+    // nested inside `<Type>` (element child properties of an ARRAY of FIXED_DICT).
     let mut of_name_span: Option<Span> = None;
     let mut array_children: Option<Vec<PropertyDef>> = None;
     for child in doc.child_elements(idx) {
@@ -346,14 +346,14 @@ fn extract_property(
                 prop.type_refs = refs;
             }
             "properties" => {
-                // FIXED_DICT 子属性(TS parseProperties 嵌套 `<Properties>` 递归同构)。
+                // FIXED_DICT child properties (isomorphic to TS parseProperties nested `<Properties>` recursion).
                 prop.children = nested_properties(doc, child, lines, depth, diagnostics);
             }
             "flags" | "clientflags" => {
                 let raw = ce.text(doc).trim().to_string();
                 if !raw.is_empty() {
                     let tokens = normalize_flag_tokens(&raw);
-                    // 遗留双标签(Client Flags + Flags)合并,去重保序。
+                    // Merge the legacy dual tags (Client Flags + Flags), deduplicating while keeping order.
                     for t in tokens {
                         if !prop.flags.contains(&t) {
                             prop.flags.push(t);
@@ -395,10 +395,10 @@ fn extract_property(
             _ => prop.extra_tags.push((ce.name.clone(), ce.name_span)),
         }
     }
-    // RUST-139 嵌套面:ARRAY `<of>` → 合成 `value` 元素(TS arrayElement 同构:
-    // 名恒 value,typeName = `<of>` 文本,line = 父行,旗标/持久/detailLevel/
-    // databaseLength 继承父,default/identifier/sensitive 清空,arrayElement 不再
-    // 下钻(TS arrayElement: undefined)。children = `<Type>` 内嵌 `<Properties>`。
+    // RUST-139 nested face: ARRAY `<of>` → synthesized `value` element (isomorphic to TS arrayElement:
+    // name always value, typeName = `<of>` text, line = parent line; flags/persistent/detailLevel/
+    // databaseLength inherited from the parent, default/identifier/sensitive cleared, and arrayElement no longer
+    // descends further (TS arrayElement: undefined). children = the `<Properties>` nested in `<Type>`.
     if let Some(of_span) = of_name_span {
         let children = array_children.take().unwrap_or_default();
         prop.array_element = Some(Box::new(PropertyDef {
@@ -439,8 +439,8 @@ fn extract_methods(doc: &Document, section: usize, lines: &LineMap) -> Vec<Metho
                     let t = ce.text(doc).trim().to_string();
                     if !t.is_empty() {
                         args.push(t);
-                        // 与属性 type_refs 同口径(ARRAY/FIXED_DICT 剥离 +
-                        // `<of>` 文本);指令独占的 Arg 产出空 ref,如实。
+                        // Same caliber as the property type_refs (ARRAY/FIXED_DICT stripped +
+                        // `<of>` text); an Arg used only by a directive yields an empty ref, reported as-is.
                         arg_type_refs.push(collect_type_refs(doc, child));
                     }
                 }
@@ -467,8 +467,8 @@ fn extract_methods(doc: &Document, section: usize, lines: &LineMap) -> Vec<Metho
     out
 }
 
-/// TS collectTypeReferences 同口径:Type 直接文本 token(去掉 ARRAY/FIXED_DICT)
-/// + `<of>` 文本,按出现顺序。
+/// Same caliber as TS collectTypeReferences: Type direct-text tokens (ARRAY/FIXED_DICT removed)
+/// plus `<of>` text, in order of appearance.
 pub fn collect_type_refs(doc: &Document, type_idx: usize) -> Vec<String> {
     let mut names = Vec::new();
     let e = doc.element(type_idx);
@@ -489,7 +489,7 @@ pub fn collect_type_refs(doc: &Document, type_idx: usize) -> Vec<String> {
     names
 }
 
-/// 规范化标签名:小写 + 去掉空格/下划线/连字符(遗留拼写容忍)。
+/// Normalized tag name: lowercase + spaces/underscores/hyphens removed (legacy spelling tolerance).
 pub fn canonical_tag(name: &str) -> String {
     name.chars()
         .filter(|c| !matches!(c, ' ' | '_' | '-' | '\t'))
@@ -497,15 +497,15 @@ pub fn canonical_tag(name: &str) -> String {
         .collect()
 }
 
-/// 旗标文本 → 规范化 token(`|` 分隔)。
+/// Flag text → normalized tokens (joined by `|`).
 ///
-/// 与 TS defAnalyzer 同基座:trim + 大写,再查引擎 `g_entityFlagMapping`
-/// 12 项映射表(entitydef.cpp:161-172)——规范 8 名之外,4 个旧式别名
+/// Same base as TS defAnalyzer: trim + uppercase, then look up the engine's `g_entityFlagMapping`
+/// 12-entry mapping table (entitydef.cpp:161-172) — beyond the 8 canonical names, 4 legacy aliases
 /// `CELL`/`CELL_AND_CLIENT`/`CELL_AND_CLIENTS`/`CELL_AND_OTHER_CLIENTS`
-/// 分别落到 CELL_PUBLIC/CELL_PUBLIC_AND_OWN/ALL_CLIENTS/OTHER_CLIENTS 位;
-/// 在此之上的**遗留拼写容忍**:`All Clients`/`ALL CLIENTS`/`ALL_CLIENTS`
-/// 等空白/连字符变体折叠到规范形(去分隔符后重试);未知 token 按原文
-/// 大写保留,不悄悄丢弃。
+/// land on the CELL_PUBLIC/CELL_PUBLIC_AND_OWN/ALL_CLIENTS/OTHER_CLIENTS slots;
+/// On top of that, **legacy spelling tolerance**: `All Clients`/`ALL CLIENTS`/`ALL_CLIENTS`
+/// and other whitespace/hyphen variants collapse to the canonical form (retry after stripping separators); unknown tokens are kept
+/// verbatim in uppercase, never silently dropped.
 pub fn normalize_flag_tokens(raw: &str) -> Vec<String> {
     const KNOWN: &[&str] = &[
         "BASE",
@@ -517,7 +517,7 @@ pub fn normalize_flag_tokens(raw: &str) -> Vec<String> {
         "OWN_CLIENT",
         "OTHER_CLIENTS",
     ];
-    // 旧式别名拼写(entitydef.cpp:161-164;映射目标 = 规范名)。
+    // Legacy alias spellings (entitydef.cpp:161-164; mapping target = canonical name).
     const ALIASES: &[(&str, &str)] = &[
         ("CELL", "CELL_PUBLIC"),
         ("CELL_AND_CLIENT", "CELL_PUBLIC_AND_OWN"),
@@ -535,7 +535,7 @@ pub fn normalize_flag_tokens(raw: &str) -> Vec<String> {
         } else if KNOWN.contains(&upper.as_str()) {
             upper
         } else {
-            // 遗留变体:去空白/连字符后与规范形对照(ALL CLIENTS → ALLCLIENTS → ALL_CLIENTS)
+            // Legacy variants: compare against the canonical form after stripping whitespace/hyphens (ALL CLIENTS → ALLCLIENTS → ALL_CLIENTS)
             let compact: String = upper
                 .chars()
                 .filter(|c| !matches!(c, ' ' | '_' | '-' | '\t'))
@@ -555,7 +555,7 @@ pub fn normalize_flag_tokens(raw: &str) -> Vec<String> {
     out
 }
 
-/// 三域位(base/cell/client)映射(common.h 真值,与 TS defAnalyzer 同表)。
+/// Three-domain flags (base/cell/client) mapping (ground truth from common.h, same table as TS defAnalyzer).
 pub fn flag_domains(flags: &[String]) -> Vec<&'static str> {
     let mut has_base = false;
     let mut has_cell = false;
@@ -573,8 +573,8 @@ pub fn flag_domains(flags: &[String]) -> Vec<&'static str> {
                 has_client = true;
             }
             // KR-AUD-87:ED_FLAG_OWN_CLIENT(0x10)/ED_FLAG_OTHER_CLIENTS(0x80)
-            // 都在 ENTITY_CELL_DATA_FLAGS(common.h:43)内——引擎
-            // loadDefPropertys 按 hasCellFlags 把它们注册进 cell map。
+            // all sit within ENTITY_CELL_DATA_FLAGS (common.h:43) — the engine's
+            // loadDefPropertys registers them into the cell map via hasCellFlags.
             "OWN_CLIENT" | "OTHER_CLIENTS" => {
                 has_cell = true;
                 has_client = true;
@@ -609,17 +609,17 @@ impl DefFile {
 // entities.xml
 // ---------------------------------------------------------------------------
 
-/// 实体注册条目。
+/// Entity registration entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntityEntry {
     pub name: String,
     pub name_span: Span,
     pub line: usize,
-    /// 属性(hasBase/hasCell/hasClient 等,文档顺序)。
+    /// Properties (hasBase/hasCell/hasClient etc., document order).
     pub attributes: Vec<(String, String)>,
 }
 
-/// entities.xml 注册清单(root 伪条目排除,与 TS getRegisteredEntities 同口径)。
+/// entities.xml registration list (root pseudo-entry excluded; same caliber as TS getRegisteredEntities).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EntitiesFile {
     pub entities: Vec<EntityEntry>,
@@ -660,7 +660,7 @@ pub fn parse_entities(text: &str) -> EntitiesFile {
 // types.xml
 // ---------------------------------------------------------------------------
 
-/// 自定义类型声明(与 TS compositionRoots::parseTypesXml 同口径)。
+/// Custom type declarations (same caliber as TS compositionRoots::parseTypesXml).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypeKind {
     FixedDict,
@@ -668,14 +668,14 @@ pub enum TypeKind {
     Builtin,
 }
 
-/// FIXED_DICT 键字段(逐属性:名 + Type 指引首 token + `<of>` 元素;
-/// RUST-136 hover fullType 消费;不进 parser golden)。
+/// FIXED_DICT key fields (per property: name + first token of the Type directive + `<of>` element;
+/// consumed by the RUST-136 hover fullType; not in the parser golden).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeField {
     pub name: String,
-    /// 字段 `<Type>` 直接文本首 token(ARRAY/内建名/自定义名)。
+    /// First token of the field's `<Type>` direct text (ARRAY/builtin name/custom name).
     pub directive: String,
-    /// 字段 `<Type>` 的 `<of>` 元素类型(ARRAY 字段)。
+    /// The `<of>` element type of the field's `<Type>` (ARRAY field).
     pub of_ref: Option<String>,
 }
 
@@ -685,21 +685,21 @@ pub struct TypeDecl {
     pub name_span: Span,
     pub line: usize,
     pub kind: TypeKind,
-    /// 指引文本首 token(FIXED_DICT/ARRAY 或重定向目标;PR-008 类型图
-    /// 别名节点消费;不进 parser golden)。
+    /// First token of the directive text (FIXED_DICT/ARRAY or redirect target; consumed by the PR-008 type graph
+    /// alias node; not in the parser golden).
     pub directive: Option<String>,
-    /// FIXED_DICT implementedBy 的末段符号(MODULE.Symbol → Symbol)。
+    /// Last-segment symbol of a FIXED_DICT implementedBy (MODULE.Symbol → Symbol).
     pub implemented_by_symbol: Option<String>,
-    /// FIXED_DICT 键字段类型引用(逐属性 Type 收集)。
+    /// FIXED_DICT key-field type references (Type collected per property).
     pub field_refs: Vec<String>,
-    /// FIXED_DICT 键字段(名+指引+of;与 field_refs 同源逐属性;RUST-136
-    /// fullType 消费;不进 parser golden)。
+    /// FIXED_DICT key fields (name+directive+of; same source as field_refs, per property; consumed by the RUST-136
+    /// fullType; not in the parser golden).
     pub fields: Vec<TypeField>,
-    /// ARRAY 的 `<of>` 元素类型。
+    /// The `<of>` element type of an ARRAY.
     pub element_ref: Option<String>,
 }
 
-/// types.xml 类型表。
+/// The types.xml type table.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TypesFile {
     pub types: Vec<TypeDecl>,
@@ -724,9 +724,9 @@ pub fn extract_types(doc: &Document, raw_text: &str) -> TypesFile {
     for child in doc.child_elements(root) {
         let e = doc.element(child);
         let text_directive = e.first_text_token(doc).unwrap_or_default();
-        // 属性式条目(`<JSONDATA type="UINT32"/>`):无文本指引时回落 `type`
-        // 属性值(PR-012 门 §1.3-① 口径关闭:此前属性式被跳过,与 TS provider/
-        // parseTypesXml 的注册面不一致;属性式 ARRAY 的元素类型回落 `of` 属性)。
+        // Attribute-form entry (`<JSONDATA type="UINT32"/>`): with no text directive, fall back to the `type`
+        // attribute value (PR-012 gate §1.3-(1) caliber closed: attribute-form entries were previously skipped, inconsistent with the TS provider/
+        // parseTypesXml registration face; for an attribute-form ARRAY the element type falls back to the `of` attribute).
         let directive = if text_directive.is_empty() {
             e.attributes
                 .iter()
@@ -739,7 +739,7 @@ pub fn extract_types(doc: &Document, raw_text: &str) -> TypesFile {
         let kind = match directive.as_str() {
             "FIXED_DICT" => TypeKind::FixedDict,
             "ARRAY" => TypeKind::Array,
-            "" => continue, // 空条目(纯注释位)不产出,与 TS 一致
+            "" => continue, // Empty entries (comment-only spots) produce nothing, matching TS
             _ => TypeKind::Builtin,
         };
         let (implemented_by_symbol, field_refs, fields, element_ref) = match kind {
@@ -780,7 +780,7 @@ pub fn extract_types(doc: &Document, raw_text: &str) -> TypesFile {
                     .map(|of| doc.element(of).text(doc).trim().to_string())
                     .filter(|s| !s.is_empty())
                     .or_else(|| {
-                        // 属性式:`<X type="ARRAY" of="UINT32"/>` 的元素类型。
+                        // Attribute form: the element type of `<X type="ARRAY" of="UINT32"/>`.
                         e.attributes
                             .iter()
                             .find(|a| a.name == "of")
@@ -814,23 +814,23 @@ pub fn extract_types(doc: &Document, raw_text: &str) -> TypesFile {
 // alias.xml
 // ---------------------------------------------------------------------------
 
-/// 别名关联(与 TS buildAliasXmlCustomTypeInfo 同口径的提取结果)。
+/// Alias association (extraction result of the same caliber as TS buildAliasXmlCustomTypeInfo).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AliasDecl {
     pub name: String,
     pub name_span: Span,
     pub line: usize,
-    /// 别名指向:Type 子元素首个非空文本 / 首个非 Type 子元素标签名 /
-    /// 自身首个非空文本;全无则不产出条目。
+    /// Alias target: first non-empty text of a Type child / tag name of the first non-Type child element /
+    /// the entity's own first non-empty text; with none of these, no entry is produced.
     pub alias_type: String,
 }
 
-/// alias.xml 关联表。
+/// The alias.xml association table.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AliasFile {
     pub aliases: Vec<AliasDecl>,
-    /// 属性式别名(`<Foo type="ARRAY" of="UINT32"/>`;TS 现实现会跳过,Rust
-    /// 结构化保留,不进对拍 golden)。
+    /// Attribute-form alias (`<Foo type="ARRAY" of="UINT32"/>`; the current TS implementation skips it, while Rust
+    /// keeps it structured; not in the parity golden).
     pub attribute_aliases: Vec<(String, Vec<(String, String)>)>,
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -858,7 +858,7 @@ pub fn parse_alias(text: &str) -> AliasFile {
         let direct_text_non_empty = direct_text_token(doc, child);
         match (type_child, other_child, direct_text_non_empty) {
             (None, None, None) => {
-                // TS 同口径:无子元素且无非空文本 → 跳过;属性式结构化保留。
+                // Same caliber as TS: no child element and no non-empty text → skip; attribute form kept structured.
                 if !e.attributes.is_empty() {
                     out.attribute_aliases.push((
                         e.name.clone(),
@@ -894,7 +894,7 @@ pub fn parse_alias(text: &str) -> AliasFile {
     out
 }
 
-/// 首个非空 trim 文本 token(直接文本子节点)。
+/// First non-empty trimmed text token (direct text child nodes).
 fn direct_text_token(doc: &Document, idx: usize) -> Option<String> {
     doc.element(idx)
         .text(doc)
@@ -904,19 +904,19 @@ fn direct_text_token(doc: &Document, idx: usize) -> Option<String> {
 }
 
 // ---------------------------------------------------------------------------
-// 继承/组件树(SEM-007/SEM-008 基础版)
+// Inheritance/component trees (SEM-007/SEM-008 basic version)
 // ---------------------------------------------------------------------------
 
-/// 实体继承链中的一个节点。
+/// One node in an entity's inheritance chain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChainNode {
     pub entity: String,
     pub parent: Option<String>,
 }
 
-/// 实体继承链解析:`parents` 为实体名 → .def 提取的 Parent 声明。
-/// 返回 (从该实体到根的链, 环诊断)。环时截断在重复点并给精确诊断,
-/// 绝不死循环(SEM-004/IDX-005 同类保障)。
+/// Entity inheritance chain resolution: `parents` maps entity name → the Parent declaration extracted from its .def.
+/// Returns (the chain from this entity to the root, cycle diagnostics). On a cycle it truncates at the repeat point with a precise diagnostic,
+/// never looping forever (same class of guarantee as SEM-004/IDX-005).
 pub fn resolve_parent_chain(
     entity: &str,
     parents: &std::collections::HashMap<String, String>,
@@ -945,7 +945,7 @@ pub fn resolve_parent_chain(
     (chain, cycle)
 }
 
-/// 组件树:实体 → 组件类型列表(浅层;组件 def 的再嵌套由调用方递归)。
+/// Component tree: entity → list of component types (shallow; re-nesting component defs is done by the caller's recursion).
 pub fn component_types(def: &DefFile) -> Vec<String> {
     def.components
         .iter()

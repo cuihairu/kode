@@ -1,21 +1,21 @@
 /**
- * 工作区自动发现(批125,设计约束:尽量减少配置项)
+ * Workspace auto-discovery (batch 125; design constraint: keep config items minimal)
  *
- * 解析分层:约定路径(引擎/官方资产布局,零配置首选)→ 有界深扫描
- * (约定未命中时的兜底,限深限次,结果按工作区缓存)→ 多候选时激活期
- * 一次性询问并记忆(workspaceState),之后同步读取不再打扰。
- * 同步读路径只认「唯一命中」:记忆的选择优先;无记忆且多候选时宁缺勿猜,
- * 不静默改写 def 根。显式配置永远优先于发现结果;能从已存在文件推断的
- * 子模块路径(def 根 → interfaces/components/user_type 子目录)不进配置。
+ * Resolution layers: conventional paths (engine/official asset layout, zero-config first choice) → bounded deep scan
+ * (fallback when conventions miss; depth- and visit-limited, results cached per workspace) → on multiple candidates the activation phase
+ * asks once and remembers (workspaceState); later synchronous reads stay silent.
+ * The synchronous read path only accepts a "unique hit": the remembered choice wins; with no memory and multiple candidates, prefer missing over guessing,
+ * never silently rewriting the def root. Explicit config always beats discovery; submodule paths inferable from
+ * existing files (def root → interfaces/components/user_type subdirs) stay out of config.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
-// 路径模板渲染单一真源(与手工输入链 definitionWorkspace.resolveWorkspacePath 同源)
+// single source of truth for path template rendering (same origin as the manual input chain definitionWorkspace.resolveWorkspacePath)
 import { renderPathTemplate } from './backend/workspacePath';
 import { getKodeCoreShadowGate } from './backend/kodeCoreShadowFaces';
 
-/** 约定路径(与 getDefinitionWorkspaceLayout 的候选同源,深扫描只作兜底) */
+/** conventional paths (same candidates as getDefinitionWorkspaceLayout; the deep scan is only a fallback) */
 export const DISCOVERY_CONVENTIONS = {
   entityDefs: [
     'entity_defs',
@@ -38,23 +38,23 @@ export const DISCOVERY_CONVENTIONS = {
     'scripts/types.xml',
     'assets/scripts/types.xml'
   ],
-  // 引擎源码根锚点:本仓 fork 为 kbe/src/lib,原版为 kbe/src/common
+  // engine source root anchor: this repo's fork is kbe/src/lib, upstream is kbe/src/common
   kbeSourceAnchors: [
     'kbe/src/lib/entitydef/entitydef.cpp',
     'kbe/src/lib/db_mysql/entity_table_mysql.cpp',
     'kbe/src/common/entitydef/entitydef.cpp'
   ],
-  // 服务器资产根(kbengine.assetsRoot)约定:'' 即工作区根本身。命中验收
-  // 不是目录存在,而是引擎装载探针 <候选>/res/server/kbengine.xml 在
+  // server asset root (kbengine.assetsRoot) convention: '' means the workspace root itself. Hit validation
+  // is not directory existence but the engine load probe <candidate>/res/server/kbengine.xml being present
   configRoots: ['', 'assets', 'server_assets']
 } as const;
 
 /**
- * 资产根验收谓词:引擎以该目录为 cwd 启动并从 <根>/res/server/kbengine.xml
- * 读元件配置,探针文件不在 = 起不来。发现、报告与 serverManager 共用此口径。
- * 书 PR-002 ③(交互路径 Top3 之探针链):existsSync 结果按目录 memo——
- * 交互路径(扫描根发现/布局解析)每次调用都会重探约定链,巨仓上逐次 stat
- * 纯属重复;失效口径与 scanCache 同级(resetDiscoveryState/resetDiscoveryMemo)。
+ * Asset root acceptance predicate: the engine starts with that directory as cwd and reads
+ * component config from <root>/res/server/kbengine.xml; a missing probe file = it cannot start. Discovery, reporting and serverManager share this convention.
+ * Book PR-002 (3) (interactive path Top3 probe chain): existsSync results are memoized per directory --
+ * the interactive path (scan-root discovery/layout parsing) re-probes the convention chain on every call; per-call stat on huge repos
+ * is pure duplication; invalidation sits at the same level as scanCache (resetDiscoveryState/resetDiscoveryMemo).
  */
 const engineProbeMemo = new Map<string, CacheEntry<boolean>>();
 
@@ -69,16 +69,16 @@ export function hasEngineConfigProbe(configPath: string): boolean {
 }
 
 /**
- * 资产根约定候选(批129 起含动态段):静态名单('', assets, server_assets)之外,
- * 工作区一级目录里凡 *_assets 命名(如 flyff_assets)也进约定链——这类命名是
- * 资产目录的行业惯例,不该只靠深扫描兜底。命中仍以 res/server/kbengine.xml
- * 探针验收:目录名只是准入,不是结论(引擎注释 kbemain.h:133-137 也显示
- * defaults 在引擎 res 树、用户副本在资产树,两树各在一处)。
- * 动态段只读一级(readdir 一次),深层与异形布局仍交深扫描。
+ * Asset root convention candidates (batch 129 adds a dynamic segment): beyond the static list ('', assets, server_assets),
+ * any top-level workspace directory named *_assets (e.g. flyff_assets) also enters the convention chain -- such naming is
+ * an industry habit for asset directories and should not lean only on the deep-scan fallback. Hits are still validated by the res/server/kbengine.xml
+ * probe: the directory name is only admission, not the verdict (engine comments kbemain.h:133-137 also show
+ * defaults live in the engine res tree and the user copy in the asset tree, one in each tree).
+ * The dynamic segment reads one level only (a single readdir); deeper and irregular layouts still go to the deep scan.
  */
 export function conventionalConfigRoots(workspaceRoot: string): string[] {
-  // 书 PR-002 ③(交互路径 Top3 之约定 readdir):一级目录枚举按根 memo,
-  // 失效口径与 scanCache 同级;命中验收仍是探针谓词,目录名只是准入。
+  // Book PR-002 (3) (interactive path Top3 convention readdir): top-level directory enumeration is memoized per root,
+  // invalidated at the same level as scanCache; hit validation is still the probe predicate, the directory name is only admission.
   const cached = conventionalRootsMemo.get(workspaceRoot);
   if (cached && isFresh(cached)) {
     return cached.value;
@@ -102,7 +102,7 @@ export function conventionalConfigRoots(workspaceRoot: string): string[] {
 
 const SKIP_DIRECTORY_NAMES = new Set(['node_modules', '.git', '.vscode', 'out', 'dist']);
 
-/** 有界深扫描默认上限(诊断报告如实呈现,触顶即标注截断) */
+/** default caps of the bounded deep scan (shown as-is in the diagnostic report; hitting a cap is flagged as truncated) */
 export const DEFAULT_SCAN_DEPTH = 7;
 export const DEFAULT_SCAN_MAX_VISITED = 20000;
 
@@ -111,24 +111,24 @@ export interface DiscoveredCandidateSet {
   entitiesXml: string[];
   typesXml: string[];
   kbeSourceRoots: string[];
-  /** 引擎消息表两种文件名(用户副本 messages_fixed.xml / 缺省 messages_fixed_defaults.xml) */
+  /** two engine message table file names (user copy messages_fixed.xml / default messages_fixed_defaults.xml) */
   messagesXml: string[];
-  /** 深扫描命中的资产根(res/server/kbengine.xml 探针所在目录族) */
+  /** asset roots hit by the deep scan (the directory family holding the res/server/kbengine.xml probe) */
   configRoots: string[];
-  /** 本次扫描实际访问的条目数(受 maxVisited 截顶) */
+  /** entries actually visited by this scan (capped by maxVisited) */
   scanVisited: number;
-  /** true = 在 maxVisited/maxDepth 触顶截断,命中集可能不全 */
+  /** true = truncated at the maxVisited/maxDepth cap; the hit set may be incomplete */
   scanTruncated: boolean;
 }
 
 export interface ScanOptions {
-  /** 目录深度上限(默认 7) */
+  /** directory depth cap (default 7) */
   maxDepth?: number;
-  /** 访问条目总量上限,防巨仓扫穿(默认 20000) */
+  /** total cap on visited entries to keep huge repos from being scanned through (default 20000) */
   maxVisited?: number;
 }
 
-/** 一次有界 walk 同时收集全部锚点;node_modules/.git 等直接剪枝 */
+/** one bounded walk collects all anchors at once; node_modules/.git and the like are pruned outright */
 export function scanWorkspaceAnchors(
   workspaceRoot: string,
   options: ScanOptions = {}
@@ -150,7 +150,7 @@ export function scanWorkspaceAnchors(
 
   const walk = (dir: string, depth: number): void => {
     if (depth > maxDepth || visited >= maxVisited) {
-      // 触顶截断:命中集可能不全,报告如实标注,不当作零命中
+      // truncated at a cap: the hit set may be incomplete; the report flags it as-is and does not treat it as zero hits
       truncated = true;
       return;
     }
@@ -189,13 +189,13 @@ export function scanWorkspaceAnchors(
             found.kbeSourceRoots.push(kbeRoot);
           }
         } else if (
-          // 资产根探针形态:kbengine.xml 恰在 <root>/res/server/ 下,资产根
-          // 即再上两级目录(约定链之外的深嵌布局由此兜底,如 demo/res/server)
+          // asset root probe shape: kbengine.xml sits exactly under <root>/res/server/; the asset root
+          // is the directory two levels up (deeply nested layouts outside the convention chain fall back here, e.g. demo/res/server)
           entry.name === 'kbengine.xml'
           && path.basename(dir) === 'server'
           && path.basename(path.dirname(dir)) === 'res'
         ) {
-          // 每个根的 res/server 下只有一个 kbengine.xml,同一根不会被推两次
+          // each root has only one kbengine.xml under its res/server; the same root is never pushed twice
           found.configRoots.push(path.dirname(path.dirname(dir)));
         }
       }
@@ -208,7 +208,7 @@ export function scanWorkspaceAnchors(
   return found;
 }
 
-/** 锚点文件向上找名为 kbe 的祖先目录(引擎源码根) */
+/** walk up from the anchor file to find an ancestor directory named kbe (engine source root) */
 function findKbeRootAnchor(filePath: string): string | null {
   let dir = path.dirname(filePath);
   for (;;) {
@@ -223,16 +223,16 @@ function findKbeRootAnchor(filePath: string): string | null {
   }
 }
 
-// ---- 会话内缓存与多候选记忆 ----
+// ---- in-session cache and multi-candidate memory ----
 
-// KR-AUD-34:缓存条目带新鲜度窗口——首扫早于 entity_defs 创建(或约定探针
-// 瞬时失败)时,空/失败结果此前被永久缓存,新建目录不可发现、瞬时失败不可
-// 重试。过期(默认 30s)后重扫;窗口内重复查询仍走缓存(交互路径免重复
-// readdir/stat 的口径不变)。测试可注入短窗。
+// KR-AUD-34: cache entries carry a freshness window -- when a first scan runs before entity_defs is created (or the convention probe
+// fails transiently), empty/failed results used to be cached forever, leaving new directories undiscoverable and transient failures
+// un-retryable. After expiry (default 30s) a rescan runs; repeated queries inside the window still hit the cache (the interactive path keeps
+// its no-repeated-readdir/stat convention). Tests can inject a short window.
 const DISCOVERY_CACHE_TTL_MS = 30_000;
 let discoveryCacheTtlMs = DISCOVERY_CACHE_TTL_MS;
 
-/** 测试注入缓存新鲜度窗口(ms) */
+/** test-injected cache freshness window (ms) */
 export function setDiscoveryCacheTtlForTests(ms: number): void {
   discoveryCacheTtlMs = ms;
 }
@@ -247,15 +247,15 @@ const isFresh = (entry: CacheEntry<unknown>): boolean =>
 
 const scanCache = new Map<string, CacheEntry<DiscoveredCandidateSet>>();
 let discoveryGeneration = 0;
-// 书 PR-002 ③(交互路径 Top3 memo):约定根枚举与引擎探针的按目录缓存,
-// 与 scanCache 同级失效——交互路径每查询重复 readdir/stat 属纯重复。
+// Book PR-002 (3) (interactive path Top3 memo): per-directory caching of the convention root enumeration and the engine probe,
+// invalidated at the same level as scanCache -- repeated readdir/stat per query on the interactive path is pure duplication.
 const conventionalRootsMemo = new Map<string, CacheEntry<string[]>>();
 
 export type DiscoveryKey = 'entityDefs' | 'entitiesXml' | 'typesXml' | 'configRoot';
 
 const rememberedChoices = new Map<string, Partial<Record<DiscoveryKey, string>>>();
 
-/** 激活期把 workspaceState 里持久化的选择灌进会话记忆(整组覆盖) */
+/** at activation, pour the choices persisted in workspaceState into session memory (whole-group overwrite) */
 export function applyDiscoveryChoices(
   workspaceRoot: string,
   choices: Partial<Record<DiscoveryKey, string>> | undefined
@@ -287,31 +287,31 @@ export function resetDiscoveryState(): void {
   rememberedChoices.clear();
 }
 
-/** 书 PR-002 ③:Top3 memo(约定根枚举 + 引擎探针)与 scanCache 同级失效 */
+/** Book PR-002 (3): Top3 memo (convention root enumeration + engine probe) invalidated at the same level as scanCache */
 export function resetDiscoveryMemo(): void {
   conventionalRootsMemo.clear();
   engineProbeMemo.clear();
 }
 
 /**
- * 书 PR-002 ③(交互路径 Top3 之冷 walk):激活期(门控放行的 KBEngine
- * 工作区)预热深扫描缓存——首查交互(hover/definition 布局解析)不再在
- * 请求路径上付 20000 条目有界 walk(巨仓实测 40.5ms/次);结果与冷触发
- * 完全同源(scanCache),只挪时机不挪语义。
+ * Book PR-002 (3) (interactive path Top3 cold walk): activation (gated KBEngine
+ * workspaces) pre-warms the deep scan cache -- the first interactive query (hover/definition layout parsing) no longer pays the
+ * 20000-entry bounded walk on the request path (measured 40.5ms/run on a huge repo); the result is fully
+ * same-origin with the cold trigger (scanCache); only the timing moves, not the semantics.
  */
 export function preheatDiscoveryScan(workspaceRoot: string): void {
   cachedScan(workspaceRoot);
 }
 
 /**
- * RUST-001:激活链上的预热入口(异步)。有界 Rust 扫描器优先;Rust 不可用
- * 时**不在激活同步段**做全仓 walk——改由 setImmediate 让出一个宏任务再走
- * 既有同源 scanCache 兜底,激活同步段不付 20000 条目有界 walk(巨仓
- * 实测 40.5ms/次)。
+ * RUST-001: pre-warm entry on the activation chain (async). The bounded Rust scanner takes priority; when Rust is unavailable
+ * the full-repo walk is **not done in the activation synchronous segment** -- setImmediate yields one macrotask first, then the
+ * existing same-origin scanCache fallback runs; the activation synchronous segment pays no 20000-entry bounded walk (measured
+ * 40.5ms/run on a huge repo).
  *
- * 诚实边界:该兜底本身仍是一段有界同步 walk(深度 ≤7 × 条目 ≤20000,与
- * 交互冷触发同口径),本入口只保证它不在激活同步段上执行;逐目录
- * fs.promises.readdir 的真异步 walk 属后续批次,本批不声称该兜底段非阻塞。
+ * Honest boundary: that fallback is itself still a bounded synchronous walk (depth ≤7 × entries ≤20000, the same
+ * convention as the interactive cold trigger); this entry only guarantees it does not execute in the activation synchronous segment; a truly
+ * async per-directory fs.promises.readdir walk belongs to a later batch; this batch does not claim that fallback segment is non-blocking.
  */
 export async function preheatDiscoveryScanActivation(workspaceRoot: string): Promise<void> {
   const cached = scanCache.get(workspaceRoot);
@@ -383,15 +383,15 @@ function firstExisting(candidates: string[]): string | null {
 }
 
 /**
- * 只认唯一命中:多个候选不同一猜。猜测会把整个 def 根重写,顺带的
- * interfacesRoot/componentsRoot/userTypeRoots 全跟着换根,破坏既有降级链;
- * 多候选交激活期 quick pick 一次性记忆,记忆项经 getDiscoveryChoice 回放。
+ * Only a unique hit counts: several candidates mean no guessing. A guess would rewrite the whole def root, and the accompanying
+ * interfacesRoot/componentsRoot/userTypeRoots would all switch roots with it, breaking the existing degradation chain;
+ * multiple candidates go to the one-time activation quick pick whose choice is remembered and replayed via getDiscoveryChoice.
  */
 function firstSingle(candidates: string[]): string | null {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-/** 深扫描兜底的实体定义目录:记忆的选择优先,否则只认唯一命中 */
+/** entity defs directory for the deep-scan fallback: the remembered choice wins, otherwise only a unique hit */
 export function resolveDiscoveredEntityDefsRoot(workspaceRoot: string): string | null {
   const remembered = getDiscoveryChoice(workspaceRoot, 'entityDefs');
   if (remembered) {
@@ -400,7 +400,7 @@ export function resolveDiscoveredEntityDefsRoot(workspaceRoot: string): string |
   return firstSingle(cachedScan(workspaceRoot).entityDefs);
 }
 
-/** 深扫描兜底的 entities.xml:记忆的选择优先,否则只认唯一命中 */
+/** entities.xml for the deep-scan fallback: the remembered choice wins, otherwise only a unique hit */
 export function resolveDiscoveredEntitiesXmlPath(workspaceRoot: string): string | null {
   const remembered = getDiscoveryChoice(workspaceRoot, 'entitiesXml');
   if (remembered) {
@@ -409,7 +409,7 @@ export function resolveDiscoveredEntitiesXmlPath(workspaceRoot: string): string 
   return firstSingle(cachedScan(workspaceRoot).entitiesXml);
 }
 
-/** 深扫描兜底的 types.xml:记忆的选择优先,否则只认唯一命中 */
+/** types.xml for the deep-scan fallback: the remembered choice wins, otherwise only a unique hit */
 export function resolveDiscoveredTypesXmlPath(workspaceRoot: string): string | null {
   const remembered = getDiscoveryChoice(workspaceRoot, 'typesXml');
   if (remembered) {
@@ -419,10 +419,10 @@ export function resolveDiscoveredTypesXmlPath(workspaceRoot: string): string | n
 }
 
 /**
- * 服务器资产根发现(kbengine.assetsRoot 未通过探针时的兜底):约定链按序
- * 取第一个探针命中(工作区根/assets/server_assets),约定全 miss 而深扫描
- * 多候选时用记忆的选择(激活期询问所得),深扫描唯一命中直接采用——口径与
- * def 根家族一致:约定优先、宁缺勿猜。
+ * Server asset root discovery (fallback when kbengine.assetsRoot fails the probe): the convention chain takes
+ * the first probe hit in order (workspace root/assets/server_assets); when conventions all miss and the deep scan
+ * yields multiple candidates, the remembered choice (obtained from the activation prompt) is used; a unique deep-scan hit is adopted directly -- the same convention as
+ * the def root family: conventions first, prefer missing over guessing.
  */
 export function resolveDiscoveredConfigRoot(workspaceRoot: string): string | null {
   const conventional = firstExisting(
@@ -439,8 +439,8 @@ export function resolveDiscoveredConfigRoot(workspaceRoot: string): string | nul
 }
 
 /**
- * 引擎源码根:约定锚点直查 → 记忆的选择 → 深扫描。供 binPath 兜底
- * (serverManager/serverConfigMerge)与 messages_fixed.xml 定位共用。
+ * Engine source root: direct convention anchor lookup → remembered choice → deep scan. Shared by the binPath fallback
+ * (serverManager/serverConfigMerge) and messages_fixed.xml locating.
  */
 export function resolveKbeSourceRoot(workspaceRoot: string): string | null {
   const conventional = firstExisting(
@@ -454,17 +454,17 @@ export function resolveKbeSourceRoot(workspaceRoot: string): string | null {
 }
 
 /**
- * 引擎消息表定位(批129 双名四级,对齐引擎装载序 kbemain.h:71-74:
- * defaults 先载打底、用户副本后载覆盖,故用户副本是生效表):
- * ① 工作区用户副本 messages_fixed.xml ② 引擎源码根用户副本
- * ③ 工作区 messages_fixed_defaults.xml ④ 引擎源码根 defaults。
- * 用户副本与 defaults 各在各的树里,四级独立取用,不要求同目录。
- * 工作区命中取深扫描序首个——多份消息表属病态,报告 scanHits 全量可见,
- * 此字段纯诊断不落下游,不适用 def 根的宁缺勿猜。全部落空为 null(纯资产
- * 工作区常态,报告降级为信息性而非问题)。
- * 拆出 resolveEngineMessagesXmlFrom(注入扫描结果):②④两级只在扫描截断/
- * 超深漏掉引擎 res 时可达(引擎源码根总在工作区内,扫描本可见),测试经
- * 注入复现,报告侧与 buildDiscoveryReport 的 scanOverride 同源。
+ * Engine message table locating (batch 129: two names, four levels, aligned with the engine load order kbemain.h:71-74:
+ * defaults load first to lay the base, the user copy loads later and overrides, so the user copy is the effective table):
+ * (1) workspace user copy messages_fixed.xml (2) engine source root user copy
+ * (3) workspace messages_fixed_defaults.xml (4) engine source root defaults.
+ * The user copy and defaults each live in their own tree; the four levels are taken independently, same-directory not required.
+ * A workspace hit takes the first in deep-scan order -- multiple message tables are pathological; the report's scanHits show everything,
+ * this field is pure diagnostics and never flows downstream; the def root's prefer-missing-over-guessing does not apply. All miss → null (the norm for pure asset
+ * workspaces; the report downgrades it to informational, not a problem).
+ * resolveEngineMessagesXmlFrom is split out (scan results injected): levels (2)(4) are reachable only when scan truncation/
+ * extra depth misses the engine res (the engine source root is always inside the workspace and visible to the scan); tests reproduce it via
+ * injection; the report side is same-origin with buildDiscoveryReport's scanOverride.
  */
 export function resolveEngineMessagesXmlFrom(
   scan: DiscoveredCandidateSet,
@@ -500,13 +500,13 @@ export function resolveEngineMessagesXmlPath(workspaceRoot: string): string | nu
 }
 
 export interface DiscoveryCandidateReport {
-  /** 每类锚点的候选全集(约定命中 + 深扫描命中,去重) */
+  /** full candidate set per anchor kind (convention hits + deep-scan hits, deduped) */
   candidates: Record<DiscoveryKey, string[]>;
-  /** 候选多于一个的锚点(激活期据此弹一次选择) */
+  /** anchors with more than one candidate (activation prompts once based on this) */
   ambiguous: DiscoveryKey[];
 }
 
-/** 激活期盘点:多候选询问的数据源。约定命中与扫描命中合并去重 */
+/** activation inventory: the data source for the multi-candidate prompt. Convention hits and scan hits merged and deduped */
 export function collectDiscoveryCandidates(workspaceRoot: string): DiscoveryCandidateReport {
   const scan = cachedScan(workspaceRoot);
   const exists = (relativePath: string): boolean => fs.existsSync(path.join(workspaceRoot, relativePath));
@@ -524,7 +524,7 @@ export function collectDiscoveryCandidates(workspaceRoot: string): DiscoveryCand
       ...DISCOVERY_CONVENTIONS.typesXml.filter(exists).map(p => path.join(workspaceRoot, p)),
       ...scan.typesXml
     ],
-    // 资产根候选:探针验收(不是目录存在),约定命中与深扫描命中合并
+    // asset root candidates: probe-validated (not directory existence); convention hits and deep-scan hits merged
     configRoot: [
       ...conventionalConfigRoots(workspaceRoot).filter(hasEngineConfigProbe),
       ...scan.configRoots
@@ -555,9 +555,9 @@ export function collectDiscoveryCandidates(workspaceRoot: string): DiscoveryCand
   };
 }
 
-/** 激活期询问依赖(注入以便测试;extension.ts 用 vscode.window/workspaceState 装配) */
+/** activation prompt dependencies (injected for tests; extension.ts wires them with vscode.window/workspaceState) */
 export interface DiscoveryPromptDeps {
-  // PromiseLike 而非 Promise:vscode.window.showQuickPick 返回 Thenable
+  // PromiseLike rather than Promise: vscode.window.showQuickPick returns Thenable
   showQuickPick(items: string[], title: string): PromiseLike<string | undefined>;
   recall(workspaceRoot: string): Partial<Record<DiscoveryKey, string>> | undefined;
   remember(workspaceRoot: string, choices: Partial<Record<DiscoveryKey, string>>): void;
@@ -571,8 +571,8 @@ const KEY_LABELS: Record<DiscoveryKey, string> = {
 };
 
 /**
- * 激活期发现流程:多候选且无记忆选择时每类锚点弹一次 quick pick,
- * 选择即记忆(后续会话经 workspaceState 回放,不再询问);无歧义不打扰。
+ * Activation discovery flow: with multiple candidates and no remembered choice, each anchor kind pops one quick pick;
+ * the choice is remembered (later sessions replay it via workspaceState, never asked again); no ambiguity, no disturbance.
  */
 export async function runWorkspaceDiscovery(deps: DiscoveryPromptDeps, workspaceRoot: string): Promise<void> {
   applyDiscoveryChoices(workspaceRoot, deps.recall(workspaceRoot));
@@ -581,7 +581,7 @@ export async function runWorkspaceDiscovery(deps: DiscoveryPromptDeps, workspace
 
   for (const key of report.ambiguous) {
     const choices = rememberedChoices.get(workspaceRoot) ?? {};
-    // union 键的元素访问不参与窄化,先落 const 再判
+    // element access on a union key does not narrow; land it in a const before judging
     const remembered = choices[key];
     if (remembered && fs.existsSync(remembered)) {
       continue;
@@ -597,14 +597,14 @@ export async function runWorkspaceDiscovery(deps: DiscoveryPromptDeps, workspace
   }
 }
 
-// ---- 发现与定位诊断(批127:失败不再静默)----
+// ---- discovery and locating diagnostics (batch 127: failures no longer silent) ----
 //
-// 背景:同步读路径"宁缺勿猜"时,layout 把 def 根回落到候选首项——一个可能
-// 不存在的路径——下游 interfaces/components/types/entities 全跟着失效,
-// 且全程无任何可见信号。本层把每次定位的输入与结论如实摊开,供输出通道
-// 与命令按需呈现;报告可整段复制回给维护者,不必贴工作区文件树。
+// Background: when the synchronous read path "prefers missing over guessing", layout falls the def root back to the first candidate -- a possibly
+// nonexistent path -- and downstream interfaces/components/types/entities all fail with it,
+// with no visible signal anywhere. This layer lays out each locating's inputs and conclusions as they are, for output channels
+// and commands to present on demand; the report can be copied whole back to maintainers without pasting the workspace file tree.
 
-/** informational = 解析不出但属工作区形态常态(如纯资产仓没有引擎消息表),不计入问题 */
+/** informational = unresolved but normal for the workspace shape (e.g. a pure asset repo has no engine message table); not counted as a problem */
 export type DiscoveryFieldStatus = 'ok' | 'ambiguous' | 'missing' | 'informational';
 
 export type DiscoveryValueSource =
@@ -616,7 +616,7 @@ export type DiscoveryValueSource =
   | 'fallback'
   | 'none';
 
-/** 报告字段的固定标签(字面联合供 remediationFor 做穷尽 switch,新增标签漏补即编译错) */
+/** fixed labels for report fields (a literal union lets remediationFor switch exhaustively; a new label left unhandled is a compile error) */
 export type DiscoveryFieldLabel =
   | '实体定义目录 entity_defs'
   | 'entities.xml'
@@ -631,21 +631,21 @@ export type DiscoveryFieldLabel =
 export interface DiscoveryFieldReport {
   label: DiscoveryFieldLabel;
   status: DiscoveryFieldStatus;
-  /** 最终取用的值(null = 未解析出) */
+  /** the value finally used (null = not resolved) */
   resolved: string | null;
-  /** 最终值的来源(未解析时为 none) */
+  /** where the final value came from (none when unresolved) */
   source: DiscoveryValueSource;
-  /** 显式配置原值(null = 未设置) */
+  /** explicit config raw value (null = not set) */
   explicitConfig: string | null;
-  /** 显式配置是否指向真实存在的文件/目录 */
+  /** whether the explicit config points to a file/directory that really exists */
   explicitConfigExists: boolean | null;
-  /** 约定链全集(工作区相对拼成绝对路径) */
+  /** full convention chain (workspace-relative joined into absolute paths) */
   conventions: string[];
-  /** 约定链中实际存在的 */
+  /** the entries of the convention chain that actually exist */
   conventionHits: string[];
-  /** 深扫描命中的全集 */
+  /** full set of deep-scan hits */
   scanHits: string[];
-  /** 会话内/持久化的多候选选择 */
+  /** in-session/persisted multi-candidate choice */
   remembered: string | null;
 }
 
@@ -666,30 +666,30 @@ export interface DiscoveryReport {
   issues: DiscoveryIssue[];
 }
 
-/** 诊断所需的解析结果(装配层从 layout 与设置取,纯逻辑层不碰 vscode) */
+/** resolution results needed by diagnostics (assembly layer takes them from layout and settings; the pure logic layer never touches vscode) */
 export interface DiscoveryLayoutFacts {
-  /** layout.entityDefsRoot:恒为非空字符串,但可能指向不存在的路径 */
+  /** layout.entityDefsRoot: always a non-empty string, but may point to a nonexistent path */
   entityDefsRoot: string;
   entityScriptsRoot: string | null;
   interfacesRoot: string | null;
   componentsRoot: string | null;
   entitiesXmlPath: string | null;
   typesXmlPath: string | null;
-  /** kbengine.assetsRoot 原值(资产根,可能为空串;仅 ${workspaceFolder} 展开) */
+  /** kbengine.assetsRoot raw value (asset root, may be an empty string; only ${workspaceFolder} expansion) */
   configPath: string;
-  /** 引擎安装根原值(kbengine.engineRoot,kbe 目录本身;可能为空串) */
+  /** engine install root raw value (kbengine.engineRoot, the kbe directory itself; may be an empty string) */
   engineRootSetting: string;
-  /** 生效引擎安装根(显式设置 或 kbe 源码根自动检测兜底) */
+  /** effective engine install root (explicit setting or the kbe source root auto-detect fallback) */
   engineRoot: string;
-  /** 生效资产根(装配层经管理器口径:原值探针命中优先,否则发现兜底) */
+  /** effective asset root (assembly layer via the manager convention: raw value probe hit first, otherwise discovery fallback) */
   configPathEffective: string;
-  /** kbengine.binPath 原值(可能含 ${env:...} 占位,可为空串) */
+  /** kbengine.binPath raw value (may contain ${env:...} placeholders, may be an empty string) */
   binPathSetting: string;
-  /** 生效 binPath(装配层经管理器解析,含 kbe 源码根自动检测回落) */
+  /** effective binPath (resolved by the assembly layer via the manager, including the kbe source root auto-detect fallback) */
   binPath: string;
-  // entityDefsPath/entitiesXmlPath 显式配置行已删(2026-11-23 用户令:目录
-  // 固定不设独立配置项,布局由 assetsRoot 计算);types.xml 本就无配置项。
-  // 三面 explicit 槽位恒传空串(报告不再有这三行的「显式配置」栏)。
+  // the entityDefsPath/entitiesXmlPath explicit config rows were deleted (2026-11-23 user order: the directory is fixed
+  // with no separate config item, layout computed from assetsRoot); types.xml never had a config item.
+  // the three faces' explicit slots always pass an empty string (the report no longer has an "explicit config" column for these rows).
 }
 
 const SOURCE_LABELS: Record<DiscoveryValueSource, string> = {
@@ -702,7 +702,7 @@ const SOURCE_LABELS: Record<DiscoveryValueSource, string> = {
   none: '未解析'
 };
 
-/** 信息性字段的备注(报告里说明为何不计入问题,批129) */
+/** note for informational fields (the report explains why they are not counted as problems, batch 129) */
 const INFORMATIONAL_NOTES: Partial<Record<DiscoveryFieldLabel, string>> = {
   '引擎消息表 messages_fixed.xml':
     '纯资产工作区常态:引擎运行自带的 messages_fixed_defaults.xml,消息表不是必选项'
@@ -712,7 +712,7 @@ function existsValue(value: string | null | undefined): boolean {
   return value !== null && value !== undefined && fs.existsSync(value);
 }
 
-/** 显式配置是否生效:非空且不等于任何约定链条目时才可能是配置值本身 */
+/** whether explicit config takes effect: only when non-empty and not equal to any convention chain entry can it be the configured value itself */
 function labelAnchorSource(
   resolved: string,
   explicit: string | null,
@@ -748,17 +748,17 @@ function anchorField(
   const remembered = rememberable && fs.existsSync(rememberable) ? rememberable : null;
   const absoluteConventions = conventions.map(relative => path.join(workspaceRoot, relative));
   const conventionHits = absoluteConventions.filter(p => fs.existsSync(p));
-  // 歧义口径只数真实存在的候选(约定链全集仅供展示,零命中 ≠ 多候选)
+  // the ambiguity convention counts only candidates that really exist (the full convention chain is display-only; zero hits ≠ multiple candidates)
   const existingCandidates = uniqueList(conventionHits.concat(scanHits));
-  // ok = 解析且真实存在;歧义 = 未解析但存在的候选不止一个;missing = 其余
-  // (含回落到不存在路径——批127 要点:这一情形此前完全静默)
+  // ok = resolved and really exists; ambiguous = unresolved but more than one existing candidate; missing = everything else
+  // (including falling back to a nonexistent path -- the batch 127 point: this case used to be completely silent)
   const status: DiscoveryFieldStatus =
     existsValue(resolved)
       ? 'ok'
       : resolved === null && existingCandidates.length > 1
         ? 'ambiguous'
         : 'missing';
-  // 配置可能是相对路径或 ${workspaceFolder} 占位,与最终取用值比较前先同基
+  // config may be a relative path or a ${workspaceFolder} placeholder; rebase it before comparing with the finally used value
   const explicitResolved = explicit ? resolveAgainstWorkspace(workspaceRoot, explicit) : null;
 
   return {
@@ -781,15 +781,15 @@ function uniqueList(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-/** 组装一份完整诊断:三个 def 根家族锚点 + 派生目录 + 资产根/引擎侧路径 */
+/** assemble one full diagnostic: three def root family anchors + derived directories + asset root/engine-side paths */
 export function buildDiscoveryReport(
   workspaceRoot: string,
   facts: DiscoveryLayoutFacts,
   scanOverride?: DiscoveredCandidateSet,
   generatedAt: string = new Date().toISOString()
 ): DiscoveryReport {
-  // scanOverride:装配层不传(走缓存的真实深扫描);测试用它注入截断等
-  // 无法用正常工作区复现的扫描形态
+  // scanOverride: the assembly layer does not pass it (the real cached deep scan runs); tests use it to inject truncation and other
+  // scan shapes that a normal workspace cannot reproduce
   const scan = scanOverride ?? cachedScan(workspaceRoot);
   const fields: DiscoveryFieldReport[] = [];
 
@@ -845,8 +845,8 @@ export function buildDiscoveryReport(
 
   const kbeSourceRoot = resolveKbeSourceRoot(workspaceRoot);
 
-  // 引擎安装根:显式配置(kbengine.engineRoot)优先,否则用 kbe 源码根检测兜底。
-  // 该值才是 kbengine.xml 里的引擎根本体(COMPONENT_*_ROOT 的同源基准)。
+  // Engine install root: explicit config (kbengine.engineRoot) first, otherwise the kbe source root detection fallback.
+  // This value is the engine root proper in kbengine.xml (the same-origin basis of COMPONENT_*_ROOT).
   const engineRootExplicit = facts.engineRootSetting
     ? resolveAgainstWorkspace(workspaceRoot, facts.engineRootSetting)
     : '';
@@ -870,8 +870,8 @@ export function buildDiscoveryReport(
 
   const engineMessages = resolveEngineMessagesXmlFrom(scan, kbeSourceRoot);
   const messagesOk = existsValue(engineMessages);
-  // 状态口径(批129):解析成功 ok;无源码根且工作区无消息表 = 纯资产常态,
-  // informational 不计问题;找到源码根却两份消息表皆无 = 引擎仓不完整,missing
+  // Status convention (batch 129): resolved ok; no source root and no message table in the workspace = the pure-asset norm,
+  // informational not counted as a problem; source root found but both message tables absent = incomplete engine repo, missing
   fields.push({
     label: '引擎消息表 messages_fixed.xml',
     status: messagesOk ? 'ok' : kbeSourceRoot ? 'missing' : 'informational',
@@ -885,9 +885,9 @@ export function buildDiscoveryReport(
     remembered: null
   });
 
-  // 资产根:生效值(原值探针命中优先,否则发现兜底)以引擎装载口径验收
-  // ——目录存在且 res/server/kbengine.xml 在(服务器以该目录为 cwd 启动,
-  // 缺此文件引擎起不来)。来源按生效值落在哪条链上标注(批128 起含发现链)
+  // Asset root: the effective value (raw value probe hit first, otherwise discovery fallback) validated by the engine load convention
+  // -- the directory exists and res/server/kbengine.xml is present (the server starts with that directory as cwd,
+  // without this file the engine cannot start). The source is labeled by which chain the effective value lands on (batch 128 adds the discovery chain)
   const configPathEffective = facts.configPathEffective
     ? resolveAgainstWorkspace(workspaceRoot, facts.configPathEffective)
     : '';
@@ -924,7 +924,7 @@ export function buildDiscoveryReport(
     resolved: configPathEffective || null,
     source: configSource,
     explicitConfig: facts.configPath || null,
-    // 有设置才有存在性可言(configExplicitResolved 与设置同真值)
+    // existence is only speakable with a setting (configExplicitResolved shares the setting's truth value)
     explicitConfigExists: configExplicitResolved ? fs.existsSync(configExplicitResolved) : null,
     conventions: configConventionProbes,
     conventionHits: configConventionHitProbes,
@@ -932,8 +932,8 @@ export function buildDiscoveryReport(
     remembered: configRemembered
   });
 
-  // binPath 来源:设置非空即显式配置(可能含 ${env:...} 展开);设置为空而
-  // 生效值非空 = kbe 源码根/兄弟目录自动检测推导
+  // binPath source: a non-empty setting is explicit config (possibly with ${env:...} expansion); empty setting but a non-empty
+  // effective value = derived by kbe source root/sibling directory auto-detection
   const binPathSettingResolved = facts.binPathSetting
     ? resolveAgainstWorkspace(workspaceRoot, facts.binPathSetting)
     : '';
@@ -967,11 +967,11 @@ export function buildDiscoveryReport(
 }
 
 /**
- * 解析配置原值:先经 renderPathTemplate(单一真源)渲染 `${workspaceFolder}` 等
- * 占位,再按既有口径锚定(相对 → 工作区根)。
+ * Resolve the config raw value: first render `${workspaceFolder}` and other placeholders
+ * via renderPathTemplate (single source of truth), then anchor it by the existing convention (relative → workspace root).
  *
- * 导出仅为 tests/pathTemplateEquivalence.test.ts 的两链等价断言:本发现链与
- * 手工输入链 definitionWorkspace.resolveWorkspacePath 对同一输入必须同输出。
+ * Exported only for the two-chain equivalence assertions in tests/pathTemplateEquivalence.test.ts: this discovery chain and
+ * the manual input chain definitionWorkspace.resolveWorkspacePath must produce identical output for identical input.
  */
 export function resolveAgainstWorkspace(workspaceRoot: string, value: string): string {
   const withWorkspace = renderPathTemplate(value, workspaceRoot);
@@ -1012,8 +1012,8 @@ function collectDiscoveryIssues(
 function remediationFor(field: DiscoveryFieldReport): string {
   switch (field.label) {
     case '实体定义目录 entity_defs':
-      // entityDefsPath 独立配置项已删(2026-11-23 用户令:目录固定,由
-      // assetsRoot 计算);补救面落在资产根与约定链
+      // the entityDefsPath standalone config item was deleted (2026-11-23 user order: the directory is fixed, computed from
+      // assetsRoot); the remediation face lands on the asset root and the convention chain
       return `设置 kbengine.assetsRoot 指向资产根(def 固定在其 scripts/entity_defs);或让目录名为 entity_defs 且位于约定链内(${field.conventions.join(' / ')}),多候选时下次激活会只询问一次`;
     case 'entities.xml':
       return 'entities.xml 无独立配置项:放在实体定义目录的同级/上级(资产根 scripts/ 下);缺失时先检查 assetsRoot 与实体定义目录是否解析正确';
@@ -1035,7 +1035,7 @@ function remediationFor(field: DiscoveryFieldReport): string {
 
 const EMPTY_VALUES = '(无)';
 
-/** 渲染成可直接复制的诊断文本 */
+/** render into diagnostic text that can be copied directly */
 export function renderDiscoveryReport(report: DiscoveryReport): string {
   const lines: string[] = [];
   lines.push('Kode 发现与定位诊断');

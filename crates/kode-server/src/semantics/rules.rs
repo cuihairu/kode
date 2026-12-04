@@ -1,18 +1,18 @@
-//! RPC-05 角色与暴露规则(纯库面,无 RPC/无 TS 消费)。
+//! RPC-05 roles and exposure rules (pure library face, no RPC/no TS consumption).
 //!
-//! 三类诊断分开出(逐行核过 `../kbengine`):
-//! - **客户端 Exposed**:调用方进程是 client/bots 且引用形态为远程句柄时,
-//!   def 表命中但候选全部未 Exposed → 回落普通属性臂(entity_call.cpp:117-121;
-//!   组件同闸 entity_component_call.cpp:99-103)→ 属性错误,调用不可达;
-//!   本地实体/本地组件为 plain Python 派发,无此闸;
-//! - **服务端调用方向**:引用形态在当前脚本面不可获取——self 角色属性
-//!   该面没有(RPC-02 三面表)+ 面跳闭包推不到的调用类型(RPC-01 矩阵)
-//!   + None 引用 + 组件槽结构缺失(链完整仍无此槽/未指定类型);
-//! - **缺方法**:声明就绪(类已知、快照在手、槽链齐)、对应面 Methods 段
-//!   确认无此名 → 远程句柄路径 entity_call.cpp:126-177 属性错误尾;
-//! - **声明尚未就绪**(类未知/快照缺/组件类缺/基类链未展开/组件槽缺失
-//!   但宿主继承·接口链有缺口)一律 [`RpcCheck::NotReady`],绝不判确定
-//!   缺失(验收红线)。
+//! The three diagnostic classes are emitted separately (verified line-by-line against `../kbengine`):
+//! - **Client Exposed**: when the caller process is client/bots and the reference shape is a remote handle,
+//!   def table hits but all candidates un-Exposed -> fall back to the normal property arm (entity_call.cpp:117-121;
+//!   component same gate entity_component_call.cpp:99-103) -> property error, call unreachable;
+//!   local entity/local component is plain Python dispatch, no such gate;
+//! - **Server call direction**: the reference shape is unavailable on the current script face — the self role property
+//!   is absent there (RPC-02 three-face table) + call types unreachable via face-hop closure (RPC-01 matrix)
+//!   + None reference + missing component slot structure (chain complete yet no such slot/type unspecified);
+//! - **Missing method**: declaration ready (class known, snapshot in hand, slot chain complete), the corresponding face's Methods section
+//!   confirms no such name -> remote handle path entity_call.cpp:126-177 property error tail;
+//! - **Declaration not ready yet** (class unknown/snapshot missing/component class missing/base chain unexpanded/component slot missing
+//!   but the host inheritance/interface chain has gaps) — always [`RpcCheck::NotReady`], never rule a definite
+//!   missing (acceptance red line).
 
 use super::dispatch::{
     resolve_dispatch, DispatchTarget, MethodCandidate, PyClassResolver, Receiver,
@@ -21,35 +21,35 @@ use super::refs::{bind_self_role, CallType, EntityRef, ScriptFace};
 use super::snapshot::EntitySnapshot;
 use super::Facet;
 
-/// 角色/暴露规则检查结果(六态互斥;三类诊断分开,不合并)。
+/// role/exposure rule check result (six mutually exclusive states; three diagnostic classes separate, not merged).
 #[derive(Debug, Clone, PartialEq)]
 pub enum RpcCheck {
-    /// 调用可达:候选(含 def+Python 双跳转;多候选 = 歧义全列)。
+    /// call reachable: candidates (including def+Python double jumps; multiple candidates = all ambiguities listed).
     Reachable { candidates: Vec<MethodCandidate> },
-    /// 客户端进服调用未 Exposed(仅远程引用路径;client/bots 进程非
-    /// Exposed 回落普通属性臂 → 属性错误)。
+    /// client joined-server call not Exposed (remote reference path only; client/bots process not
+    /// Exposed falls back to the normal property arm -> property error).
     ClientNotExposed { method: String, facet: Facet },
-    /// 调用方向/结构不可达:引用形态该面不可获取、None 引用、组件槽
-    /// 链完整仍无此槽/未指定类型(引擎无此路径)。
+    /// call direction/structure unreachable: reference shape unavailable on that face, None reference, component slot
+    /// chain complete yet no such slot/type unspecified (engine has no such path).
     DirectionUnreachable { reason: String },
-    /// 缺方法:声明就绪、对应面 Methods 段确认无此名。
+    /// missing method: declaration ready, the corresponding face's Methods section confirms no such name.
     MethodMissing {
         method: String,
         facet: Facet,
         class: String,
     },
-    /// 声明尚未就绪(类未知/快照缺/组件脚本类缺/基类链未展开)——不判缺失。
+    /// declaration not ready yet (class unknown/snapshot missing/component script class missing/base chain unexpanded) — not ruled missing.
     NotReady { reason: String },
-    /// 规则不适用:本地实体引用方法调用为 plain Python 派发,def 段
-    /// 未声明不构成确定缺失(引擎 ScriptObject 直落)。
+    /// rule inapplicable: local entity reference method calls are plain Python dispatch, a def section
+    /// not declaring it does not constitute definite missing (engine ScriptObject direct landing).
     NotApplicable { reason: String },
 }
 
-/// 检查一次方法调用(调用方脚本面 + 接收者 + 方法名)。
+/// check one method call (caller script face + receiver + method name).
 ///
-/// - `caller_face`:调用方进程面(Base/Cell=服务端,Client=客户端);
-/// - `owner_snapshot`:Role=接收者实体快照;ComponentSlot=槽宿主快照;
-/// - `component_snapshot`:ComponentSlot=组件类型自身快照(Role 忽略)。
+/// - `caller_face`: caller process face (Base/Cell=server, Client=client);
+/// - `owner_snapshot`: Role=receiver entity snapshot; ComponentSlot=slot host snapshot;
+/// - `component_snapshot`: ComponentSlot=the component type's own snapshot (Role ignored).
 pub fn check_rpc_call(
     caller_face: ScriptFace,
     receiver: &Receiver,
@@ -58,7 +58,7 @@ pub fn check_rpc_call(
     component_snapshot: Option<&EntitySnapshot>,
     py: &dyn PyClassResolver,
 ) -> RpcCheck {
-    // 结构守卫:组件槽三重件(宿主快照/槽声明/组件类型)。
+    // structure guard: component slot triple (host snapshot/slot declaration/component type).
     let reference: EntityRef = match receiver {
         Receiver::Role { reference, .. } => reference.clone(),
         Receiver::ComponentSlot { parent, slot, .. } => {
@@ -73,11 +73,11 @@ pub fn check_rpc_call(
             let comp_view = match owner.components.iter().find(|c| c.name == *slot) {
                 Some(c) => c,
                 None => {
-                    // 槽不在快照:组件按 接口→自身→父链 合并(entitydef.cpp
-                    // :351/:363/:372),来源面有缺口(缺父/缺接口/环/溢出)
-                    // 时合并结果不完整,「全链无此槽」证不出来 → 声明未就绪,
-                    // 绝不升级成方向不可达(深审-4 红线:不完整 ≠ 结构缺失);
-                    // 链完整才证得出结构缺失。
+                    // slot not in snapshot: components merge interface->self->parent chain (entitydef.cpp
+                    // :351/:363/:372); a gap in the source face (missing parent/missing interface/cycle/overflow)
+                    // makes the merge result incomplete, "no such slot in the full chain" cannot be proven -> declaration not ready,
+                    // never upgraded to direction-unreachable (deep-review-4 red line: incomplete != structure missing);
+                    // only a complete chain can prove a structure missing.
                     let sources_incomplete = owner.issues.iter().any(|fact| {
                         let v = &fact.value;
                         v.starts_with("missing-parent:")
@@ -112,7 +112,7 @@ pub fn check_rpc_call(
         }
     };
 
-    // 引用守卫:类未知 → 未就绪;方向不可获取 → 方向诊断(先于落点)。
+    // reference guard: class unknown -> not ready; direction unavailable -> direction diagnostic (before landing).
     match &reference {
         EntityRef::None => {
             return RpcCheck::DirectionUnreachable {
@@ -142,21 +142,21 @@ pub fn check_rpc_call(
         }
     }
 
-    // 快照守卫(Role):声明未就绪,不判缺失。
+    // snapshot guard (Role): declaration not ready, not ruled missing.
     if matches!(receiver, Receiver::Role { .. }) && owner_snapshot.is_none() {
         return RpcCheck::NotReady {
             reason: "接收者无实体快照,不判缺失".into(),
         };
     }
 
-    // 落点解析(dispatch RPC-04)。到此守卫已保证:类已知、快照齐、
-    // 方向可达 → dispatch 的 Unknown 只能是「段缺方法」(远程路径)或
-    // 「组件类缺方法/类缺」(本地组件路径)。
+    // landing resolution (dispatch RPC-04). By now the guards have guaranteed: class known, snapshot complete,
+    // direction reachable -> dispatch's Unknown can only be "missing method on the section" (remote path) or
+    // "component class missing method/class missing" (local component path).
     let target = resolve_dispatch(receiver, method, owner_snapshot, component_snapshot, py);
     match target {
         DispatchTarget::Resolved(candidates) => {
-            // Exposed 闸仅远程引用路径(client/bots 进程);本地实体/本地
-            // 组件是 plain Python 派发,无闸。任一候选 Exposed 即可达。
+            // Exposed gate only for the remote reference path (client/bots process); local entity/local
+            // component is plain Python dispatch, no gate. Any candidate Exposed means reachable.
             let remote_path = matches!(reference, EntityRef::Remote { .. });
             if caller_face == ScriptFace::Client
                 && remote_path
@@ -177,7 +177,7 @@ pub fn check_rpc_call(
     }
 }
 
-/// dispatch 未命中分类(前提:结构/类/方向守卫已过,不读 Unknown 文本)。
+/// dispatch miss classification (premise: structure/class/direction guards passed, Unknown text not read).
 fn classify_dispatch_miss(
     receiver: &Receiver,
     reference: &EntityRef,
@@ -186,13 +186,13 @@ fn classify_dispatch_miss(
 ) -> RpcCheck {
     match receiver {
         Receiver::Role { .. } => match reference {
-            // 本地实体:plain Python 派发,def 段非闸 → 不判缺。
+            // local entity: plain Python dispatch, def section is not a gate -> not ruled missing.
             EntityRef::Local { .. } => RpcCheck::NotApplicable {
                 reason: format!(
                     "本地实体方法调用为 plain Python 派发,{method} 未入该面 def 段不构成确定缺失"
                 ),
             },
-            // 远程句柄:只可能是目标面段缺方法(守卫已排除类未知/快照缺)。
+            // remote handle: can only be a missing method on the target face section (guards already excluded class unknown/snapshot missing).
             EntityRef::Remote { class, call } => RpcCheck::MethodMissing {
                 method: method.into(),
                 facet: call.target_facet(),
@@ -203,14 +203,14 @@ fn classify_dispatch_miss(
             },
         },
         Receiver::ComponentSlot { parent, slot, .. } => match parent {
-            // 远程宿主组件槽:组件 def 模块对应面段缺方法(entity_component_call.cpp)。
+            // remote host component slot: missing method on the component def module's corresponding face section (entity_component_call.cpp).
             EntityRef::Remote { call, .. } => RpcCheck::MethodMissing {
                 method: method.into(),
                 facet: call.target_facet(),
                 class: component_type_of(owner_snapshot, slot).unwrap_or_default(),
             },
-            // 本地宿主组件槽:plain Python 派发;类内未声明且基类链未展开
-            // (PyClassFacts 平面事实)→ 不判确定缺失。
+            // local host component slot: plain Python dispatch; undeclared in the class and the base chain unexpanded
+            // (PyClassFacts flat facts) -> not ruled definite missing.
             EntityRef::Local { .. } => RpcCheck::NotReady {
                 reason: format!("组件类内未声明 {method} 且基类链未展开,不判确定缺失"),
             },
@@ -221,7 +221,7 @@ fn classify_dispatch_miss(
     }
 }
 
-/// 组件类型名(槽宿主快照里找;守卫已保证槽声明存在)。
+/// component type name (looked up in the slot host snapshot; the guard has guaranteed the slot declaration exists).
 fn component_type_of(owner: Option<&EntitySnapshot>, slot: &str) -> Option<String> {
     owner.and_then(|s| {
         s.components
@@ -231,16 +231,16 @@ fn component_type_of(owner: Option<&EntitySnapshot>, slot: &str) -> Option<Strin
     })
 }
 
-/// 该脚本面可获取的调用类型集合(self 角色属性种子 + 面跳,逐面口径不同)。
+/// set of call types obtainable on this script face (self role property seed + face hops, per-face criteria differ).
 ///
-/// - **client 面**:面跳原样返回自身句柄(entity_call.cpp:164-171,
-///   client/bots 进程不构造新 EntityCall)→ 可获取集 = 种子集
-///   {BASE, CELL};VIA 变体与 CLIENT 直连型都不可构造;
-/// - **服务端面**:面跳按 RPC-01 矩阵构造新句柄 → 闭包:
-///   base 面 = 全部七型(直连 BASE 经 self.client.cell.base 去直连链
-///   可构造,Proxy 限定另记);cell 面 = 除直连 CLIENT 外全部
-///   (CLIENT 只认 BASE/CELL 直连型,:151-156,cellapp 无直连客户端连接);
-///   (RPC-01 矩阵面跳 `hop_attr` 为服务端语义,client 面由此前置分流。)
+/// - **client face**: face hop returns one's own handle as-is (entity_call.cpp:164-171,
+///   client/bots process constructs no new EntityCall) -> obtainable set = seed set
+///   {BASE, CELL}; VIA variants and CLIENT direct types are both unconstructible;
+/// - **server face**: face hop constructs new handles per the RPC-01 matrix -> closure:
+///   base face = all seven types (direct BASE constructible via the self.client.cell.base de-direct chain
+///   ; Proxy restrictions recorded separately); cell face = all except direct CLIENT
+///   (CLIENT only accepts BASE/CELL direct types, :151-156, cellapp has no direct client connection);
+///   (RPC-01 matrix face hop `hop_attr` is server-side semantics; the client face is pre-diverted accordingly.)
 fn acquirable_calls(face: ScriptFace) -> Vec<CallType> {
     let mut set: Vec<CallType> = Vec::new();
     let mut frontier: Vec<CallType> = Vec::new();
@@ -343,7 +343,7 @@ mod tests {
         check_rpc_call(face, receiver, method, snap, None, py)
     }
 
-    // ---- 客户端 Exposed 闸 ----
+    // ---- client Exposed gate ----
 
     #[test]
     fn client_caller_non_exposed_is_client_not_exposed() {
@@ -390,8 +390,8 @@ mod tests {
 
     #[test]
     fn server_caller_skips_exposed_gate() {
-        // Exposed 闸只在 client/bots 进程(entity_call.cpp:117 判
-        // g_componentType):服务端调用未 Exposed 方法照常可达。
+        // The Exposed gate exists only in the client/bots process (entity_call.cpp:117 judges
+        // g_componentType): server-side calls to un-Exposed methods stay reachable as usual.
         let snap = EntitySnapshot {
             cell_methods: vec![view("fire", Facet::Cell, "Avatar", 88, false)],
             ..Default::default()
@@ -412,7 +412,7 @@ mod tests {
 
     #[test]
     fn local_paths_have_no_exposed_gate() {
-        // 本地实体/本地组件 plain Python 派发:client 调用面也不裁 Exposed。
+        // local entity/local component plain Python dispatch: the client call face also does not gate Exposed.
         let snap = EntitySnapshot {
             client_methods: vec![view("recycle", Facet::Client, "Avatar", 30, false)],
             ..Default::default()
@@ -436,13 +436,13 @@ mod tests {
         }
     }
 
-    // ---- 服务端调用方向 ----
+    // ---- server call direction ----
 
     #[test]
     fn direction_client_direct_on_cell_face_unreachable() {
-        // cellapp 无直连客户端连接:CLIENT 直连型在 cell 面闭包推不到
-        // (client 分支只认 BASE/CELL,entity_call.cpp:151-156;
-        // self.client 给的是 CLIENT_VIA_BASE,.client 链推不出直连 CLIENT)。
+        // cellapp has no direct client connection: the CLIENT direct type is underivable in the cell face closure
+        // (the client branch only accepts BASE/CELL, entity_call.cpp:151-156;
+        // self.client gives CLIENT_VIA_BASE, the .client chain cannot derive direct CLIENT).
         let py = StubPy(HashMap::new());
         let r = check(
             ScriptFace::Cell,
@@ -459,8 +459,8 @@ mod tests {
 
     #[test]
     fn direction_via_types_unconstructible_on_client_face() {
-        // client/bots 进程面跳原样返回自身句柄(entity_call.cpp:164-171):
-        // VIA 变体与 CLIENT 直连型在 client 面不可构造;BASE 直连可得。
+        // client/bots process face hop returns one's own handle as-is (entity_call.cpp:164-171):
+        // VIA variants and the CLIENT direct type are unconstructible on the client face; direct BASE is obtainable.
         let py = StubPy(HashMap::new());
         let via = check(
             ScriptFace::Client,
@@ -481,7 +481,7 @@ mod tests {
             client_direct,
             RpcCheck::DirectionUnreachable { .. }
         ));
-        // BASE 直连可得(client 面种子)→ 方向通,进落点面。
+        // direct BASE obtainable (client face seed) -> direction open, enter the landing face.
         let ok = check(
             ScriptFace::Client,
             &role_remote(Some("Avatar"), CallType::Base),
@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn direction_cell_handle_on_base_face_acquirable() {
-        // baseapp self.cell 种子:CELL 直连可得 → 方向通,进落点面。
+        // baseapp self.cell seed: direct CELL obtainable -> direction open, enter the landing face.
         let py = StubPy(HashMap::new());
         let r = check(
             ScriptFace::Base,
@@ -508,7 +508,7 @@ mod tests {
 
     #[test]
     fn direction_client_face_has_no_client_handle() {
-        // client 面无 .client:CLIENT 句柄不可获取;但 CELL 直连可得。
+        // client face has no .client: CLIENT handle unobtainable; but direct CELL is obtainable.
         let py = StubPy(HashMap::new());
         let bad = check(
             ScriptFace::Client,
@@ -525,13 +525,13 @@ mod tests {
             Some(&EntitySnapshot::default()),
             &py,
         );
-        // 方向通 → 进落点面(cell 段空 → 缺方法,不再是方向诊断)。
+        // direction open -> enter the landing face (cell section empty -> missing method, no longer a direction diagnostic).
         assert!(matches!(ok, RpcCheck::MethodMissing { .. }));
     }
 
     #[test]
     fn direction_via_types_acquirable_through_closure() {
-        // 闭包推导:CLIENT_VIA_CELL 在 base 面可获取(self.cell.client 两跳)。
+        // closure derivation: CLIENT_VIA_CELL is obtainable on the base face (self.cell.client two hops).
         let py = StubPy(HashMap::new());
         let snap = EntitySnapshot {
             client_methods: vec![view("showTip", Facet::Client, "Avatar", 120, false)],
@@ -566,7 +566,7 @@ mod tests {
         assert!(matches!(r, RpcCheck::DirectionUnreachable { .. }));
     }
 
-    // ---- 缺方法(与未就绪分开) ----
+    // ---- missing method (separate from not-ready) ----
 
     #[test]
     fn remote_section_empty_is_method_missing() {
@@ -594,7 +594,7 @@ mod tests {
 
     #[test]
     fn unknown_class_is_not_ready_never_missing() {
-        // 验收红线:声明尚未就绪(类未知)绝不判确定缺失。
+        // acceptance red line: declaration not ready yet (class unknown) is never ruled definite missing.
         let py = StubPy(HashMap::new());
         let r = check(
             ScriptFace::Cell,
@@ -626,7 +626,7 @@ mod tests {
 
     #[test]
     fn local_entity_def_miss_is_not_applicable() {
-        // 本地实体 plain 派发:def 段缺 ≠ 缺方法(Python 类面另查)。
+        // local entity plain dispatch: def section missing != missing method (Python class face checked separately).
         let py = StubPy(HashMap::new());
         let r = check(
             ScriptFace::Base,
@@ -643,7 +643,7 @@ mod tests {
         assert!(matches!(r, RpcCheck::NotApplicable { .. }));
     }
 
-    // ---- 组件槽规则 ----
+    // ---- component slot rules ----
 
     fn slot_host(slot: &str, comp_type: Option<&str>) -> EntitySnapshot {
         EntitySnapshot {
@@ -660,8 +660,8 @@ mod tests {
 
     #[test]
     fn component_slot_remote_client_exposed_gate() {
-        // 组件调用同闸(entity_component_call.cpp:99-103):client 进程
-        // 非 Exposed 组件方法不可达;服务端可达。
+        // component calls same gate (entity_component_call.cpp:99-103): in the client process
+        // non-Exposed component methods are unreachable; on the server they are reachable.
         let host = slot_host("weapon", Some("Weapon"));
         let comp = EntitySnapshot {
             cell_methods: vec![view("swing", Facet::Cell, "Weapon", 77, false)],
@@ -713,7 +713,7 @@ mod tests {
             slot: "weapon".into(),
             script_face: None,
         };
-        // 槽未声明 = 结构缺失(方向族),非缺方法。
+        // slot undeclared = structure missing (direction family), not missing method.
         let host_other = slot_host("bag", Some("Bag"));
         let no_slot = check(
             ScriptFace::Cell,
@@ -726,7 +726,7 @@ mod tests {
             RpcCheck::DirectionUnreachable { reason } => assert!(reason.contains("未声明")),
             other => panic!("期望 DirectionUnreachable,得 {other:?}"),
         }
-        // 槽在但无类型 = 结构缺失。
+        // slot present but no type = structure missing.
         let host_no_type = slot_host("weapon", None);
         let no_type = check(
             ScriptFace::Cell,
@@ -739,7 +739,7 @@ mod tests {
             RpcCheck::DirectionUnreachable { reason } => assert!(reason.contains("未指定组件类型")),
             other => panic!("期望 DirectionUnreachable,得 {other:?}"),
         }
-        // 组件快照缺 = 未就绪,不判缺失。
+        // component snapshot missing = not ready, not ruled missing.
         let host_ok = slot_host("weapon", Some("Weapon"));
         let no_comp = check(
             ScriptFace::Cell,
@@ -753,10 +753,10 @@ mod tests {
 
     #[test]
     fn component_slot_absent_with_chain_gaps_is_not_ready() {
-        // 槽不在快照 + 宿主继承/接口链有缺口(缺父/环):组件按
-        // 接口→自身→父链合并(entitydef.cpp:351/:363/:372),来源不完整
-        // 时「全链无此槽」证不出来 → 未就绪,绝不报方向不可达(深审-4:
-        // 不完整 ≠ 结构缺失)。
+        // slot not in snapshot + host inheritance/interface chain has a gap (missing parent/cycle): components per
+        // interface->self->parent chain merge (entitydef.cpp:351/:363/:372), incomplete source
+        // so "no such slot in the full chain" is unprovable -> not ready, never report direction-unreachable (deep-review-4:
+        // incomplete != structure missing).
         let py = StubPy(HashMap::new());
         let recv = |call| Receiver::ComponentSlot {
             parent: EntityRef::Remote {
@@ -832,8 +832,8 @@ mod tests {
 
     #[test]
     fn component_slot_local_missing_method_is_not_ready() {
-        // 本地组件 plain 派发 + PyClassFacts 平面事实(基类链未展开):
-        // 类内未声明 → 不判确定缺失(验收红线)。
+        // local component plain dispatch + PyClassFacts flat facts (base chain unexpanded):
+        // undeclared in the class -> not ruled definite missing (acceptance red line).
         let host = slot_host("weapon", Some("Weapon"));
         let py = StubPy(HashMap::new()).with(
             ScriptFace::Cell,
@@ -862,7 +862,7 @@ mod tests {
         }
     }
 
-    // ---- COV-021 残量臂 ----
+    // ---- COV-021 residual arms ----
 
     fn slot_recv(parent: EntityRef) -> Receiver {
         Receiver::ComponentSlot {
@@ -874,7 +874,7 @@ mod tests {
 
     #[test]
     fn component_slot_without_owner_snapshot_is_not_ready() {
-        // 结构三重件第一重:槽宿主快照缺 → 未就绪,不判缺失。
+        // structure triple, first: slot host snapshot missing -> not ready, not ruled missing.
         let py = StubPy(HashMap::new());
         let r = check_rpc_call(
             ScriptFace::Cell,
@@ -895,9 +895,9 @@ mod tests {
 
     #[test]
     fn component_slot_chain_overflow_and_iface_cycle_are_not_ready() {
-        // 链缺口谓词后两臂:inheritance-chain-overflow /
-        // interface-cycle-or-duplicate → 来源不完整 → 未就绪
-        //(不完整 ≠ 结构缺失,深审-4)。
+        // the chain-gap predicate's latter two arms: inheritance-chain-overflow /
+        // interface-cycle-or-duplicate -> incomplete source -> not ready
+        //(incomplete != structure missing, deep-review-4).
         let py = StubPy(HashMap::new());
         let recv = slot_recv(EntityRef::Remote {
             class: Some("Avatar".into()),
@@ -925,7 +925,7 @@ mod tests {
 
     #[test]
     fn local_entity_unknown_class_is_not_ready() {
-        // 本地引用类未知:不判缺失(区别于远程臂的类未知文案)。
+        // local reference class unknown: not ruled missing (wording differs from the remote arm's class-unknown).
         let py = StubPy(HashMap::new());
         let r = check(
             ScriptFace::Base,
@@ -945,9 +945,9 @@ mod tests {
 
     #[test]
     fn classify_none_arms_direct_calls() {
-        // classify_dispatch_miss 的 None 臂:check_rpc_call 引用守卫
-        //(None → 方向不可达)先返回,classify 永不收到 None —— 直调钉
-        // 兜底真值(守卫与分类器口径一致)。
+        // classify_dispatch_miss's None arm: check_rpc_call's reference guard
+        //(None -> direction unreachable) returns first, classify never receives None — direct calls pin the
+        // fallback true value (guard and classifier on the same criteria).
         let role_none = Receiver::Role {
             reference: EntityRef::None,
             script_face: None,
@@ -973,8 +973,8 @@ mod tests {
 
     #[test]
     fn py_facts_on_base_and_client_faces_resolve() {
-        // StubPy::with 的 Base/Client 面臂 + 双跳转:Base 面本地实体 def
-        // 声明 + Python 实现双命中;Client 面本地组件 plain 派发命中。
+        // StubPy::with's Base/Client face arm + double jump: Base face local entity def
+        // declaration + Python implementation double hit; Client face local component plain dispatch hit.
         let py = StubPy(HashMap::new())
             .with(
                 ScriptFace::Base,

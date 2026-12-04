@@ -1,11 +1,11 @@
-// SRC-001 L10:工具命令层(KODE-ARCH-002 纯移动)。区域含 .def 静态分析
-// 建议、跨文件语义医生、符号引用图、片段生成、发现报告、扩展身份、双激活
-// 警告、复现摘要、Python 服务状态、profile 健康检查、解释器状态栏与选择、
-// ruff lint/安装(IDE-RUST-005 A 案 shell out)、发现报告提示等 10+ 独立命令。
-// 装配顺序由组合根调用点保持;注册面直推 context.subscriptions(销毁所有权
-// 不变);entityMappingManager(coreServices L1)/serverManager(serverControls
-// L4)/indexScheduler(coreServices L1)经 deps 注入;区域无后向消费者,
-// 不返回共享句柄。
+// SRC-001 L10: utility command layer (KODE-ARCH-002 pure move). Region contains .def static analysis
+// suggestions, cross-file semantic doctor, symbol reference graph, snippet generation, discovery report, extension identity, dual activation
+// warning, reproduction summary, Python service status, profile health check, interpreter status bar and picker,
+// ruff lint/install (IDE-RUST-005 option A shell out), discovery report prompts, and 10+ more independent commands.
+// Assembly order is kept by the composition root call sites; registration faces push straight into context.subscriptions (disposal ownership
+// unchanged); entityMappingManager (coreServices L1) / serverManager (serverControls
+// L4) / indexScheduler (coreServices L1) are injected via deps; the region has no backward consumers,
+// and returns no shared handle.
 
 import * as vscode from 'vscode';
 import { l10nText } from '../nlsRuntime';
@@ -103,19 +103,19 @@ export interface UtilityCommandsDeps {
   entityMappingManager: EntityMappingManager;
   serverManager: KBEngineServerManager;
   indexScheduler: IndexScheduler;
-  /** .def 格式化 provider 的选择器(KODE-SYN-006;与 .def 其余语言服务同一 selector)。 */
+  /** Selector for the .def format provider (KODE-SYN-006; same selector as the rest of the .def language services). */
   defDocumentSelector: ReadonlyArray<vscode.DocumentFilter | string>;
   /** RW-REFS-001:shared GlobalDataDictIndex (coreServices L1) for the key-family face. */
   dataDictIndex?: unknown;
-  /** INDEX-DISCIPLINE-001:索引输入纪律观测面(合并器待合并数+语法门拦计数);
-   * 可选注入,缺省时状态栏 tooltip 不加该行(面不冒充)。 */
+  /** INDEX-DISCIPLINE-001: index input discipline observation face (merger pending-merge count + syntax gate block count);
+   * optional injection; when absent the status bar tooltip omits this line (the face never pretends). */
   indexDisciplineStats?: () => { coalescerPending: number; syntaxGateSkipped: number } | null;
 }
 
 export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   const { context, entityMappingManager, serverManager, indexScheduler, defDocumentSelector, dataDictIndex } = deps;
-  // .def 静态分析建议(性能分析):扫描工作区全部 .def,报告写入输出面板
-  // 并以诊断形式落到问题列表(装配本体在 ./defAnalysisWiring,KODE-ARCH-002 纯移动)
+  // .def static analysis suggestions (performance analysis): scan all workspace .def files, report written to the output panel
+  // and surfaced as diagnostics in the problems list (assembly body in ./defAnalysisWiring, KODE-ARCH-002 pure move)
   const defAnalysis = wireDefAnalysis();
   context.subscriptions.push(defAnalysis.command);
 
@@ -200,10 +200,10 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   context.subscriptions.push(registerFieldChannelsCommand(context));
   context.subscriptions.push(defAnalysis.outputChannel, defAnalysis.diagnostics);
 
-  // 自定义代码片段生成器:把选区文本做片段语法转义(\$ 与 \\)并去公共缩进
-  // 为片段体,经名称/前缀/描述三步输入后合并写入工作区
-  // .vscode/kbengine-custom.code-snippets;手改出注释/坏 JSON 的片段文件
-  // 不静默改写,报错让用户先整理
+  // Custom code snippet generator: escape selection text for snippet syntax (\$ and \\) and strip common indentation
+  // as the snippet body, then after name/prefix/description three-step prompts merge the write into the workspace
+  // .vscode/kbengine-custom.code-snippets; a hand-edited snippet file holding comments/invalid JSON
+  // is never silently rewritten; report the error and let the user tidy it first
   const generateSnippetCommand = vscode.commands.registerCommand(
     'kbengine.snippets.generateFromSelection',
     async () => {
@@ -232,15 +232,15 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
         return;
       }
 
-      // 描述可选:取消(Esc)按仓库既有口径视为继续,记空串不写该字段
+      // Description is optional: cancel (Esc) counts as continue per the repo's existing convention, record empty string and omit the field
       const description = await vscode.window.showInputBox({
         prompt: l10nText('Enter a snippet description (optional)'),
         value: ''
       }) ?? '';
 
-      // tabSize 列语义参与去公共缩进:选区 tab/空格混用时字符数口径
-      // 保不住相对层级(审计块18 遗留①);d.ts 声明 tabSize 为 string|number,
-      // 非数字回落默认 4
+      // tabSize column semantics participates in common-indent stripping: with mixed tabs/spaces in a selection the char-count basis
+      // cannot preserve relative levels (audit block 18 legacy 1); the d.ts declares tabSize as string|number,
+      // non-numeric falls back to the default 4
       const editorTabSize = typeof editor.options.tabSize === 'number'
         ? editor.options.tabSize
         : 4;
@@ -263,8 +263,8 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
         workspaceFolder.uri.fsPath,
         CUSTOM_SNIPPETS_RELATIVE_PATH
       );
-      // 读取/写入的底层 IO 失败(权限、路径被文件占位等)不裸抛给宿主,
-      // 落到错误通道并给出片段文件路径
+      // Underlying IO failures on read/write (permissions, path occupied by a file, etc.) are not thrown raw at the host;
+      // they land on the error channel with the snippet file path
       let existingContent: string | null;
       try {
         existingContent = fs.existsSync(snippetsFilePath)
@@ -315,22 +315,22 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(generateSnippetCommand);
 
-  // 批125 自动发现:激活期盘点工作区锚点(entities.xml/entity_defs/types.xml/
-  // kbe 源码根),多候选弹一次 quick pick 并记忆(workspaceState 回放,后续
-  // 会话不再询问);单候选/零命中零打扰。显式配置永远优先于发现结果。
-  // workspaceState 缺失(测试替身/嵌入场景)时静默跳过,不做磁盘级记忆。
+  // Batch 125 auto discovery: at activation inventory the workspace anchors (entities.xml/entity_defs/types.xml/
+  // kbe source root); with multiple candidates show a quick pick once and remember it (replayed from workspaceState, later
+  // sessions never ask again); single candidate / zero hits are zero-interruption. Explicit config always wins over discovery.
+  // When workspaceState is missing (test doubles/embedded scenarios) skip silently; no disk-level memory.
 
-  // 批127 发现与定位诊断:定位失败不再静默——报告摊开每个键的显式配置/
-  // 约定链/深扫描/记忆选择与最终取用,写入输出通道供复制回传。
+  // Batch 127 discovery and location diagnostics: location failure is no longer silent — the report lays out each key's explicit config/
+  // convention chain/deep scan/remembered choice and the final pick, written to the output channel for copy-back.
   const DISCOVERY_REPORT_CHANNEL_NAME = 'KBEngine Discovery Report';
   const discoveryReportChannel = vscode.window.createOutputChannel(DISCOVERY_REPORT_CHANNEL_NAME);
   const writeDiscoveryReport = (workspaceRoot: string): number => {
     const config = vscode.workspace.getConfiguration('kbengine');
     const layout = getDefinitionWorkspaceLayout(workspaceRoot);
     const facts: DiscoveryLayoutFacts = {
-      // 不可达(批64 定性):layout.entityDefsRoot 恒为非空字符串(见
-      // definitionWorkspace.ts 同口径区间),空值臂无来源;保留守卫防布局
-      // 契约变更时静默出错。
+      // Unreachable (batch 64 qualification): layout.entityDefsRoot is always a non-empty string (see
+      // definitionWorkspace.ts, same-basis span); the empty-value arm has no source; the guard is kept to prevent layout
+      // contract changes from failing silently.
       /* istanbul ignore start */
       entityDefsRoot: layout.entityDefsRoot || '',
       /* istanbul ignore stop */
@@ -342,12 +342,12 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
       configPath: config.get<string>('assetsRoot', ''),
       engineRootSetting: config.get<string>('engineRoot', ''),
       engineRoot: findEngineRoot(workspaceRoot) || '',
-      // 生效资产根走管理器口径(原值探针命中优先,否则发现兜底,批128)
+      // Effective asset root uses the manager basis (original-value probe hit first, otherwise discovery fallback, batch 128)
       configPathEffective: serverManager.getConfigPath(),
       binPathSetting: config.get<string>('binPath', ''),
       binPath: serverManager.getBinPath()
-      // entityDefsPath/entitiesXmlPath 显式配置行已删(2026-11-23 用户令:
-      // 固定目录由 assetsRoot 计算);报告三面 explicit 槽恒空串
+      // entityDefsPath/entitiesXmlPath explicit config rows deleted (2026-11-23 user order:
+      // fixed dirs are computed from assetsRoot); the report's three explicit slots stay empty strings
     };
     const report = buildDiscoveryReport(workspaceRoot, facts);
     discoveryReportChannel.clear();
@@ -375,9 +375,9 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(discoveryReportCommand, discoveryReportChannel);
 
-  // IDE-MET-001:活动扩展身份报告——区分「安装目录存在」(文件系统核验)与
-  // 「当前窗口已激活」(isActive),列宿主位置(remote(name)/local)与
-  // 扩展宿主侧(workspace/ui);渲染纯函数在 extensionIdentity.ts。
+  // IDE-MET-001: active extension identity report — distinguishes "install dir exists" (filesystem check) from
+  // "activated in the current window" (isActive); lists host location (remote(name)/local) and
+  // extension host side (workspace/ui); render pure functions live in extensionIdentity.ts.
   const identityChannel = vscode.window.createOutputChannel('Kode Extension Identity');
   const identityCommand = vscode.commands.registerCommand('kbengine.extension.identity', () => {
     const entries = vscode.extensions.all
@@ -400,9 +400,9 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   });
   context.subscriptions.push(identityCommand, identityChannel);
 
-  // RUST-173 Engine profile:官方版本/分类(fork·custom)/版本宏探测/git
-  // commit+describe/KB-VER-002 特性分层聚合一屏汇报;unknown 面如实写
-  // 「未探测到/未知」,绝不占位编造(纯模型 engineProfile.ts,可钉)。
+  // RUST-173 Engine profile: official version/category (fork·custom)/version macro probing/git
+  // commit+describe/KB-VER-002 feature layering aggregated into one screen; unknown faces are written truthfully as
+  // "not probed/unknown", never placeholder fabrication (pure model engineProfile.ts, pinnable).
   const engineProfileChannel = vscode.window.createOutputChannel('Kode Engine Profile');
   const engineProfileCommand = vscode.commands.registerCommand('kbengine.engine.profile', async () => {
     const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
@@ -414,11 +414,11 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   });
   context.subscriptions.push(engineProfileCommand, engineProfileChannel);
 
-  // RUST-174 API metadata 与真实 engine source 绑定:把策展 KBE 符号导航到
-  // 真实引擎检出上的定义(Python=引擎 typings 声明行,锚点运行时复验;
-  // C++=cppClassName 在 kbe/src/lib 头文件里有界扫描)。目标由纯核解析
-  // (engineSourceBinding):锚点漂移只给文件不声称行,引擎检出缺席时直接
-  // 开内置桩并如实说明,绝不伪造位置。version constraints 标注随面板呈现。
+  // RUST-174 API metadata bound to the real engine source: navigate curated KBE symbols to
+  // definitions on a real engine checkout (Python = engine typings declaration line, anchor re-verified at runtime;
+  // C++ = bounded scan for cppClassName in kbe/src/lib headers). Targets are resolved by the pure core
+  // (engineSourceBinding): anchor drift yields file only, never a claimed line; with the engine checkout absent go straight to
+  // the built-in stub and say so truthfully, never fabricate a location. version constraints annotations render with the panel.
   interface EngineSourcePickItem extends vscode.QuickPickItem {
     target?: { file: string; line: number | null };
     stub?: boolean;
@@ -461,7 +461,7 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
 
       const items: EngineSourcePickItem[] = [];
       if (pythonTarget.kind === 'engine-typings') {
-        // Vector2/3/4 的策展锚点直接落在引擎 C++ 头文件(非 .pyi),标签如实分型
+        // Vector2/3/4 curated anchors land directly in engine C++ headers (not .pyi), labels type them truthfully
         items.push({
           label: entry.sourceFile.endsWith('.pyi')
             ? l10nText('Engine Python definition (typings)')
@@ -491,7 +491,7 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
         placeholderParts.push(constraint.annotation);
       }
       if (items.length === 0) {
-        // 引擎检出缺席/目标全未命中:内置桩兜底,缺席面如实说明,不静默装引擎
+        // Engine checkout absent / all targets missed: built-in stub fallback, the absence is stated truthfully, never silently install the engine
         void vscode.window.showInformationMessage(
           l10nText('No engine checkout detected; opening the built-in stub document')
         );
@@ -528,9 +528,9 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(engineSourceCommand);
 
-  // RUST-175 entities.xml 注册完整性审计:清单↔.def 配对与 base/cell 面
-  // 脚本在盘(引擎真源锚见 entitiesRegistrationAudit.ts 头注)。报告面,
-  // 只记事实不发诊断——方法一致性走 C-19 既有诊断,重复条目走 KBE-DEF-009。
+  // RUST-175 entities.xml registration integrity audit: manifest↔.def pairing and base/cell face
+  // scripts on disk (engine true-source anchor see the entitiesRegistrationAudit.ts header comment). Report face;
+  // records facts only, emits no diagnostics — method consistency goes through existing C-19 diagnostics, duplicate entries through KBE-DEF-009.
   const entityRegistrationChannel = vscode.window.createOutputChannel('Kode Entity Registration');
   const entityRegistrationCommand = vscode.commands.registerCommand(
     'kbengine.entities.checkRegistration',
@@ -560,7 +560,7 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
           .filter(name => name.endsWith('.def'))
           .map(name => name.slice(0, -4))
         : [];
-      // 脚本在盘口径与引擎 matchRes 同构:<Name>.py 与 <Name>.pyc 都算在盘
+      // Scripts-on-disk basis is isomorphic to the engine's matchRes: both <Name>.py and <Name>.pyc count as on disk
       const faceScriptNames = (face: 'base' | 'cell'): Set<string> => {
         const names = new Set<string>();
         const directory = layout.entityScriptsRoot
@@ -597,10 +597,10 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(entityRegistrationCommand, entityRegistrationChannel);
 
-  // IDE-REL-001 两个 Kode ID 共激活检测:激活时查一次当前宿主窗口的
-  // Kode 系扩展(cuihairu. 名下 id 含 kode),只有「实际共激活」(两个
-  // 都 isActive)才提示冲突;已安装未激活/被禁用(禁用不进
-  // extensions.all,采集面天然见不到)不算冲突,零虚报零打扰。
+  // IDE-REL-001 dual Kode ID co-activation detection: at activation check once the current host window's
+  // Kode-family extensions (ids under cuihairu. containing kode); only "actually co-activated" (both
+  // isActive) prompts a conflict; installed-but-not-active/disabled (disabled ones do not enter
+  // extensions.all, the collection face naturally cannot see them) do not count; zero false positives, zero interruption.
   const kodeFamilyFacts = vscode.extensions.all
     .filter(extension => {
       const id = extension.id.toLowerCase();
@@ -612,13 +612,13 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
     void vscode.window.showWarningMessage(dualActivationWarning);
   }
 
-  // IDE-REL-007 复现配置摘要:诊断排障时「环境长什么样」一页导出——活动
-  // 版本(cuihairu. 名下 id@version+构建提交)/根(workspace/索引扫描根/
-  // 活动 profile 双根)/宿主角色(local|remote + 扩展宿主侧)/开关(自身
-  // package.json 里全部 kbengine.* 布尔项,自动随贡献面增长)/队列数据
-  // (诊断排队/在途、注解、索引任务、schema 冷构建+语言服务在册操作)。
-  // 连接信息取引擎 dbmgr 数据库接口配置,username/password 渲染层即遮蔽,
-  // 全文再过 maskConnectionSecrets 兜底;渲染纯函数在 reproductionSummary.ts。
+  // IDE-REL-007 reproduction config summary: one-page export of "what the environment looks like" for diagnostics — active
+  // versions (cuihairu. id@version + build commit)/roots (workspace/index scan roots/
+  // active profile dual roots)/host role (local|remote + extension host side)/switches (every
+  // kbengine.* boolean in our own package.json, growing automatically with the contribution face)/queue data
+  // (diagnostics queued/in-flight, annotations, index tasks, schema cold build + language service registered operations).
+  // Connection info comes from the engine dbmgr database interface config; username/password are masked at the render layer,
+  // and the whole text goes through maskConnectionSecrets as a backstop; render pure functions live in reproductionSummary.ts.
   const reproSummaryChannel = vscode.window.createOutputChannel('Kode Reproduction Summary');
   const reproSummaryCommand = vscode.commands.registerCommand(
     'kbengine.diagnostics.exportReproSummary',
@@ -633,7 +633,7 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
             | Array<{ properties?: Record<string, { type?: string }> }>;
         };
       };
-      // RUST-228 起 configuration 是分组块数组,聚合后枚举布尔开关(自动随贡献面增长)
+      // Since RUST-228 configuration is an array of grouped blocks; aggregate then enumerate boolean switches (grows automatically with the contribution face)
       const configurationBlocks = contributed.contributes?.configuration;
       const contributedProperties = Object.assign(
         {},
@@ -706,9 +706,9 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(reproSummaryCommand, reproSummaryChannel);
 
-  // Python 语言服务三态检查(IDE-PRJ-005):未安装/未启用/已激活,判定只看
-  // 扩展事实(采集 collectPythonServiceFacts 与 profile 健康汇总同源);
-  // extraPaths 写入只是配置面,附警示不参与可用判定
+  // Python language service three-state check (IDE-PRJ-005): not installed/not enabled/activated; the verdict only looks at
+  // extension facts (collection collectPythonServiceFacts, same source as the profile health summary);
+  // the extraPaths write is config-only, carries a warning, and does not join the availability verdict
   const pythonServiceStatusCommand = vscode.commands.registerCommand('kbengine.python.serviceStatus', () => {
     const facts = collectPythonServiceFacts();
     vscode.window.showInformationMessage(
@@ -717,10 +717,10 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   });
   context.subscriptions.push(pythonServiceStatusCommand);
 
-  // 缓存维护(RUST-221,旧 UI-004):三条内存缓存(解析文档/数据库 schema/
-  // 返回注解索引)一键清空——modal 确认列范围与影响(内存缓存重建,不动磁盘
-  // 与工作区文件,无数据丢失;重启窗口不是第一步),清后摘要逐条报差值,
-  // 缓存本已空时如实说明。范围/影响文案纯核渲染(cacheMaintenance)。
+  // Cache maintenance (RUST-221, old UI-004): three in-memory caches (parsed documents/database schema/
+  // return annotation index) cleared in one click — modal confirm lists scope and impact (in-memory caches rebuilt, disk and
+  // workspace files untouched, no data loss; reloading the window is not step one); after clearing the summary reports each delta,
+  // and says so truthfully when caches were already empty. Scope/impact copy rendered by the pure core (cacheMaintenance).
   const clearCachesCommand = vscode.commands.registerCommand(
     'kbengine.diagnostics.clearCaches',
     async () => {
@@ -754,9 +754,9 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(clearCachesCommand);
 
-  // profile 健康状态汇总(IDE-PRJ-009):缺引擎/缺解释器/缺语言服务/根歧义/
-  // 索引停滞各带定位入口,活动 profile 经稳定 ID 解析(IDE-PRJ-010);
-  // 索引状态与调度面同源(indexScheduler.getStatus,RUST-187)
+  // Profile health status summary (IDE-PRJ-009): missing engine/missing interpreter/missing language service/ambiguous roots/
+  // stalled indexing each carry a locate entry; the active profile resolves by stable ID (IDE-PRJ-010);
+  // index status shares the source with the scheduler face (indexScheduler.getStatus, RUST-187)
   const profileHealthCommand = vscode.commands.registerCommand(
     'kbengine.profile.health',
     () =>
@@ -766,14 +766,14 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(profileHealthCommand);
 
-  // 语言服务状态栏(RUST-219,旧 UI-002):Core/索引生命周期+engine profile+
-  // 资源根+索引进度,单状态栏项。判定与 profile 健康汇总同源(索引计数=
-  // indexScheduler.getStatus,RUST-187 同源探针;profile=resolveActiveProfile,
-  // IDE-PRJ-010)。优先级 92 空档(server 100/telnet 99/热更 98/解释器 97/
-  // 热更通道 96/日志 tail 95/核心 94/MCP 93)。触发=激活+活动 profile 切换+
-  // kbengine.* 配置变化+保存文件(索引入队驱动)+根变化;忙碌期由控制器
-  // 保活轮询(落定即停),不做逐键刷新。partial(部分索引)无数据面,
-  // 纯核不冒充该态(如实三计数)。
+  // Language service status bar (RUST-219, old UI-002): Core/index lifecycle + engine profile +
+  // resource roots + index progress in a single status bar item. The verdict shares the source with the profile health summary (index count =
+  // indexScheduler.getStatus, RUST-187 same-source probe; profile=resolveActiveProfile,
+  // IDE-PRJ-010). Priority 92 slot (server 100/telnet 99/hot reload 98/interpreter 97/
+  // hot reload channel 96/log tail 95/core 94/MCP 93). Triggers = activation + active profile switch +
+  // kbengine.* config changes + file saves (index enqueue driven) + root changes; during busy periods the controller
+  // keeps a keepalive poll (stops once settled), no per-keystroke refresh. partial (partially indexed) has no data face,
+  // the pure core never fakes that state (truthful three counts).
   const languageServiceStatusBarItem = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Right,
     92
@@ -786,17 +786,17 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
       return {
         profileName: profile?.displayName ?? null,
         resourceRoot: profile ? path.basename(profile.assetsRoot) : null,
-        // SchedulerStatus.running 是活动任务对象(非计数),归一成 0/1;
-        // 失败/排队沿用原计数(判定与 profile 健康汇总同口径)
+        // SchedulerStatus.running is the active task object (not a count), normalized to 0/1;
+        // failed/queued keep the original counts (verdict same basis as the profile health summary)
         index: {
           failed: status.failed,
           queued: status.queued,
           running: status.running ? 1 : 0
         },
-        // 索引建立时间行(批 B):调度器轮次时间戳同源透传,纯核只格式化
+        // Index build time row (batch B): scheduler round timestamp passed through from the same source; the pure core only formats
         lastBuildStartedAt: status.lastBuildStartedAt,
         lastBuildCompletedAt: status.lastBuildCompletedAt,
-        // INDEX-DISCIPLINE-001:输入纪律观测行(合并器待合并+语法门拦截)
+        // INDEX-DISCIPLINE-001: input discipline observation row (merger pending + syntax gate blocks)
         indexDiscipline: deps.indexDisciplineStats ? deps.indexDisciplineStats() : null
       };
     },
@@ -817,12 +817,12 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
     vscode.workspace.onDidChangeWorkspaceFolders(() => languageServiceStatus.refresh())
   );
 
-  // 解释器状态栏与选择(PY-ENV 二期):状态栏项显示当前解释器(venv 名/
-  // 版本/来源徽标 auto|configured|PATH|缺失),点击进 QuickPick——选中写入
-  // kbengine.python.interpreterPath(workspace 级)即刻生效(解析链每次读
-  // 实时配置);列表尾「创建新 venv…」走创建流(选放置 venv 的父目录,目标
-  // 固定 .venv;基础解释器=设置→PATH 链,缺失如实拒绝;完成后对目标直接
-  // 验真再选用)。
+  // Interpreter status bar and picker (PY-ENV phase 2): the status bar item shows the current interpreter (venv name/
+  // version/badge auto|configured|PATH|missing); clicking opens a QuickPick — the selection writes
+  // kbengine.python.interpreterPath (workspace level) and takes effect immediately (the resolution chain reads
+  // live config every time); the list tail "Create new venv…" goes through the creation flow (pick the parent dir to place the venv, target
+  // fixed to .venv; base interpreter = settings → PATH chain, missing is truthfully rejected; after creation the target is directly
+  // verified before use).
   const interpreterStatusBarItem = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Right,
     97
@@ -835,11 +835,11 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
       vscode.workspace.getConfiguration('kbengine').get('python.venvDirectories')
     );
   const refreshInterpreterStatusBar = async (): Promise<void> => {
-    // venv/Pylance 去重(2026-11-10 用户令;2026-11-17 收紧为安装即让位):
-    // ms-python.python 自己在状态栏显示解释器选择器,已安装即隐藏本项——
-    // 按 isActive 判会漏掉懒激活窗口(它未激活时我们先出镜,它激活后双份;
-    // onDidChange 不发激活事件,补判无门);选择/创建 venv 仍经命令面板,
-    // 不丢功能。
+    // venv/Pylance dedup (2026-11-10 user order; tightened 2026-11-17 to yield once installed):
+    // ms-python.python shows its own interpreter picker in the status bar; hide this item once it is installed —
+    // judging by isActive would miss lazily activated windows (while it is inactive we show first, after it activates there are two copies;
+    // onDidChange does not fire on activation, no hook to compensate); venv pick/create still goes through the command palette,
+    // no functionality lost.
     const pythonExtInstalled =
       vscode.extensions.getExtension(PYTHON_INTERPRETER_EXTENSION_ID) !== undefined;
     if (!shouldShowInterpreterStatusBar(pythonExtInstalled)) {
@@ -847,15 +847,15 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
       return;
     }
     const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-    // KODE-RESP-010:解析走异步链——venv 扫描不卡扩展宿主主线程;与选择器/
-    // profile 解析共享同一份在途发现与缓存(缓存热值即时返回,刷新不重扫)。
+    // KODE-RESP-010: resolution runs on the async chain — venv scanning never blocks the extension host main thread; with the picker/
+    // profile resolution it shares one in-flight discovery and cache (hot cache values return immediately, refresh does not rescan).
     const resolution = await resolveProfileInterpreterAsync(root);
     interpreterStatusBarItem.text = interpreterStatusBarText(resolution);
     interpreterStatusBarItem.tooltip = resolution.interpreterPath
       ? resolution.interpreterPath
       : l10nText('Python interpreter missing (click to select or create one)');
     interpreterStatusBarItem.show();
-    // 版本探测失败如实省略版本段,不影响徽标与路径显示
+    // On version probe failure omit the version segment truthfully; badge and path display unaffected
     if (resolution.interpreterPath) {
       const version = await probePythonVersion(resolution.interpreterPath);
       if (version) {
@@ -867,8 +867,8 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   const runCreateVenvFlow = (): Promise<'created' | null> =>
     createVenvFlow({
       workspaceRoot: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
-      // 对话框只能选已存在目录:选放置 venv 的父目录(默认工作区根),
-      // 目标固定为其中的 .venv(python -m venv 自己落目录)
+      // The dialog only picks existing directories: choose the parent dir for the venv (defaults to the workspace root),
+      // target fixed to the .venv inside it (python -m venv creates the dir itself)
       pickTargetParentDir: async defaultDir => {
         const picks = await vscode.window.showOpenDialog({
           canSelectFolders: true,
@@ -878,8 +878,8 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
         });
         return picks?.[0]?.fsPath ?? null;
       },
-      // 基础解释器走 设置存在才采用 → PATH 链(不走工作区发现——那可能
-      // 正是要被重建的环境);与缺失提示的补救入口一致
+      // Base interpreter: adopt only if the setting exists → PATH chain (skip workspace discovery — that may
+      // be the very environment being rebuilt); consistent with the remediation entry in the missing prompt
       baseInterpreter: () => {
         const configured = vscode.workspace
           .getConfiguration('kbengine')
@@ -897,8 +897,8 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
           return false;
         }
       },
-      // withProgress 返回 Thenable,await 归一成 Promise(依赖面签名);
-      // RUST-222 补取消:令牌接子进程柄,取消=kill(半成品 venv 由验真面如实拒)
+      // withProgress returns a Thenable; await normalizes it into a Promise (dependency face signature);
+      // RUST-222 adds cancellation: token wired to the child process handle, cancel = kill (a half-built venv is truthfully rejected by the verification face)
       runVenvModule: async (base, target) =>
         await vscode.window.withProgress(
           { location: vscode.ProgressLocation.Notification, title: l10nText('Creating venv: python -m venv {target}', { target }), cancellable: true },
@@ -911,7 +911,7 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
               }).then(resolve, resolve);
             })
         ),
-      // 直接对目标验真(不依赖扫描范围,深层/工作区外目标照常选用)
+      // Verify the target directly (no dependence on scan scope; deep/out-of-workspace targets are still usable)
       verifyTarget: dir => verifyVenvDirectory(dir, process.platform),
       writeInterpreterSetting: async value =>
         await vscode.workspace
@@ -927,9 +927,9 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
     async () => {
       const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
       await selectInterpreter({
-        // KODE-RESP-010:current/discovered 接缓存异步发现——同键(根+约定名
-        // 清单)与状态栏刷新共享一次在途扫描;缓存热值即时返回,QuickPick 先
-        // 出已有候选;冷启动也只是一段带预算/让步的异步扫描,不卡命令线程。
+        // KODE-RESP-010: current/discovered use cached async discovery — the same key (root + convention name
+        // manifest) shares one in-flight scan with the status bar refresh; hot cache values return immediately, the QuickPick shows
+        // existing candidates first; a cold start is just one budgeted/yielding async scan, never blocking the command thread.
         current: () => resolveProfileInterpreterAsync(root),
         discovered: () =>
           root ? discoverVenvsCached(root, { preferredNames: venvPreferredNames() }) : [],
@@ -961,9 +961,9 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
       void refreshInterpreterStatusBar();
     }
   });
-  // venv/Pylance 去重:Python 扩展安装/卸载/启用/禁用(onDidChange 的发火域,
-  // 不含激活)都会改变安装事实,重评估隐藏/恢复本项;判据=安装态,激活窗口
-  // 不产生双份。
+  // venv/Pylance dedup: the Python extension's install/uninstall/enable/disable (onDidChange's fired domain,
+  // without activation) all change install facts; re-evaluate hiding/restoring this item; the criterion is install state, and an
+  // active window never produces a double.
   const interpreterExtListener = vscode.extensions.onDidChange(() => {
     void refreshInterpreterStatusBar();
   });
@@ -975,18 +975,18 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   void refreshInterpreterStatusBar();
 
-  // .py lint via ruff(IDE-RUST-005,A 案 shell out):Rust 侧 `$/kode/ruff/lint`
-  // 恒 --target-version py37 + --no-cache(不写工作区);缺 ruff 如实
-  // available:false → 这里同意式 pip 安装(选定解释器),失败亮手动命令
-  // (用户令 2026-11-06),绝不静默装。
+  // .py lint via ruff (IDE-RUST-005, option A shell out): the Rust side's
+  // `$/kode/ruff/lint` always with --target-version py37 + --no-cache (never writes the workspace); when ruff is missing → available:false
+  // → here an opt-in pip install (selected interpreter); on failure light the manual command
+  // (user order 2026-11-06), never silently install.
   const ruffChannel = vscode.window.createOutputChannel('KBEngine Ruff');
   const ruffDiagnostics = vscode.languages.createDiagnosticCollection('kode-ruff');
   context.subscriptions.push(ruffChannel, ruffDiagnostics);
 
-  // 批 A2(巡检单 kode-ruff-format-statusbar.md):工作区根 pyproject.toml
-  // [tool.ruff] 引导——lint/format 首次执行前检测一次(会话内幂等:拒绝过
-  // 不再问,已就绪不再检)。默认开启,`kbengine.ruff.ensureConfig` 可关;
-  // 红线=绝不动已有 [tool.ruff];存疑追加面如实 unsafe 跳过。
+  // Batch A2 (inspection sheet kode-ruff-format-statusbar.md): the workspace root pyproject.toml
+  // [tool.ruff] bootstrap — detect once before lint/format's first run (idempotent within a session: after a refusal
+  // don't ask again, when ready don't re-check). On by default, `kbengine.ruff.ensureConfig` can turn it off;
+  // the red line = never touch an existing [tool.ruff]; on doubt the append face is honestly marked unsafe and skipped.
   const ruffConfigEnsureDeps = {
     getSettingEnabled: () =>
       vscode.workspace.getConfiguration('kbengine.ruff').get<boolean>('ensureConfig', true),
@@ -1021,32 +1021,32 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
     showInformationMessage: (message: string, ...items: string[]) =>
       vscode.window.showInformationMessage(message, ...items)
   };
-  // 共享接线:命令入口(lint/format)与生成器入口(codeGenerator)共用同一
-  // 会话(跨入口「问过就记住」);生成器激活序在前,其生成期调用时已接线。
+  // Shared wiring: the command entry (lint/format) and the generator entry (codeGenerator) share one
+  // session ("remember once asked"); the generator's activation order comes first, and by its generation-phase calls it is already wired.
   wireSharedRuffConfigEnsure(ruffConfigEnsureDeps);
   const ensureRuffConfigOnce = () => ensureRuffConfigShared();
 
-  // C-23 行为知识流水线(坑→lint/code action/hover):三规则(KBE-PY-015/
-  // 016/017)独立诊断集合与 quick fix provider 自持装配(trapDiagnosticsWiring
-  // 自带事件监听,不进主调度链);hover 行为注记在 languageProviders/hover.ts
-  // self 属性悬停面接线。注册点放在全部既有诊断集合之后(集合创建序即
-  // 注册表序,消费方按序取集合,不抢既有下标)
+  // C-23 behavior knowledge pipeline (pit→lint/code action/hover): three rules (KBE-PY-015/
+  // 016/017) each own their independent diagnostic set and quick fix provider with self-owned assembly (trapDiagnosticsWiring
+  // with its own event listening, not entering the main scheduling chain); the hover behavior note is wired in
+  // languageProviders/hover.ts self-attribute hover face. Registration points go after all existing diagnostic sets (set creation
+  // order = registry order, consumers take sets in order, not stealing existing indices)
   wireTrapLintDiagnostics(context, entityMappingManager);
-  // KODE-IDXREL-001 / KBE-PY-031 实体引用缓存诊断:独立集合,自持事件监听
-  // (不进 trap Rust 聚合——应答面只认三条 code);注册点在 trap 之后
+  // KODE-IDXREL-001 / KBE-PY-031 entity reference cache diagnostics: independent set, self-owned event listening
+  // (not into the trap Rust aggregation — the response face only recognizes three codes); registration point is after trap
   wireEntityReferenceCacheDiagnostics(context, entityMappingManager);
-  // KSEM-CFG-05 配置值校验诊断(独立集合 kbengine-config-value,自持监听,
-  // 证据分级类型 Error/枚举 Warning/未知键 Information;注册点在全部既有
-  // 诊断集合之后——集合创建序即注册表序,消费方按序取集合)
+  // KSEM-CFG-05 config value validation diagnostics (independent set kbengine-config-value, self-owned listening,
+  // evidence-grading types Error/Warning enum/Unknown Information); registration point is after all existing diagnostic
+  // sets — set creation order = registry order, consumers take sets in order)
   wireConfigValueDiagnostics(context);
   const ruffLintDeps = {
     getWorkspacePythonFiles: async () => {
-      // 2026-11-23 收窄令推广:KBEngine 扫描根存在时只收 scripts 下的 py;
-      // 无根(真非 KBEngine python 工程)维持 workspace 全量,ruff 通用面不变。
-      // P2 收口(2026-11-24):统一走 findFilesForKbengineSurfaces——锚点根
-      // 先行与误配零文件 gate 收编进共享入口;本地三元在误配时会跌回
-      // workspace 裸 glob 全盘扫,掩盖配置错误。legacyMaxResults 只作用于
-      // 旧裸 glob 腿(RUFF_MAX_FILES+1 既有语义),收窄腿截断由 slice 维持。
+      // 2026-11-23 narrowing order propagated: when the KBEngine scan root exists only collect py under scripts;
+      // with no root (a real non-KBEngine python project) keep the full workspace, the ruff general face unchanged.
+      // P2 closure (2026-11-24): unify on findFilesForKbengineSurfaces — the anchor-root
+      // precheck and the misconfiguration zero-file gate are folded into the shared entry; the local triple falls back to
+      // a bare workspace full-glob scan when misconfigured, masking the config error. legacyMaxResults only applies to
+      // the old bare glob leg (RUFF_MAX_FILES+1 existing semantics); the narrowing leg's truncation is kept by the slice.
       return (await findFilesForKbengineSurfaces('**/*.py', '**/node_modules/**', {
         legacyMaxResults: RUFF_MAX_FILES + 1
       }))
@@ -1105,12 +1105,12 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(ruffLintCommand, installRuffCommand);
 
-  // 批 A(2026-11-18 巡检单 kode-ruff-format-statusbar.md):ruff format 一键
-  // 格式化 + Provider 自动注册(不抢默认)。桥=backend/ruffFormat.ts
-  // (`$/kode/ruff/format`),编排核零 vscode,此处只装配。ruff 定位与
-  // ruffLint 同源:选定解释器 bin 下优先(ruffExePathForInterpreter),
-  // PATH 回落在 Rust 侧。探测/格式化/Provider 同走 getRuffPath,防探测
-  // 命中而格式化落空的半可用态。
+  // Batch A (2026-11-18 inspection sheet kode-ruff-format-statusbar.md): ruff format one-click
+  // formatting + automatic provider registration (not stealing the default). Bridge = backend/ruffFormat.ts
+  // (`$/kode/ruff/format`), zero vscode in the orchestration core, only assembly here. ruff resolution is
+  // sourced the same as ruffLint: prefer under the selected interpreter bin (ruffExePathForInterpreter),
+  // PATH fallback on the Rust side. Probe/format/provider all go through getRuffPath, to prevent the half-usable state where
+  // the probe hits but formatting misses.
   const ruffFormatDeps = {
     getActivePythonFile: () => {
       const editor = vscode.window.activeTextEditor;
@@ -1151,8 +1151,8 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   });
   context.subscriptions.push(ruffFormatCommand);
 
-  // 激活期探测注册(不阻塞激活):有 ruff → document/range 两 provider;
-  // editor.defaultFormatter 未设才一次性提示「设为默认」,点才写,绝不自动改。
+  // Probe and register at activation time (non-blocking activation): with ruff → document/range two providers;
+  // only when editor.defaultFormatter is unset, prompt once "set as default", write only on click, never auto-change.
   void ensureRuffFormatterRegistered({
     probeRuffAvailable: async () => {
       const call = await runRuffFormat(
@@ -1190,9 +1190,9 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
       vscode.window.showInformationMessage(message, ...items)
   }).catch(() => undefined);
 
-  // KODE-SYN-006:.def 原生格式化(整文档 + 选区两面,核在 Rust 精确 span
-  // 面)。无条件注册两面 provider,不抢 editor.defaultFormatter;
-  // Rust 不可用时 provider 如实返回空编辑,不猜不半改。
+  // KODE-SYN-006: .def native formatting (both whole-document and selection faces, core at the Rust precise-span
+  // face). Register both providers unconditionally, not stealing editor.defaultFormatter;
+  // when Rust is unavailable the provider honestly returns empty edits, never guesses or half-changes.
   const defFormatProvider = new KBEngineDefFormatProvider();
   context.subscriptions.push(
     vscode.languages.registerDocumentFormattingEditProvider(
@@ -1205,14 +1205,14 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
     )
   );
 
-  // 激活期发现完成后自动落一份报告;有问题时提示用户到输出面板看/复制回传。
-  // UX-REVIEW-002b/002c:同一流程喂给侧栏「开始」入口的可观察状态(识别中/
-  // 未找到/失败/就绪,陈旧根结果一律弃置),识别失败不再是无声的
-  // unhandled rejection——原代码 void promise 无 catch,失败路径全黑。
+  // After discovery finishes at activation, auto-drop one report; when there are issues prompt the user to view/copy back the report in the output panel.
+  // UX-REVIEW-002b/002c: the same flow feeds the sidebar "Start" entry's observable state (identifying/
+  // not-found/failed/ready, and stale root results are discarded outright), recognition failure is no longer a
+  // silent unhandled rejection — the old code voided the promise without catch, the failure path all dark.
   const makeDiscoveryDeps = (root: string): DiscoveryPromptDeps | null => {
     const workspaceState = context.workspaceState;
     if (!workspaceState) {
-      return null; // 测试替身/嵌入场景:静默跳过,不做磁盘级记忆(既有口径)
+      return null; // Test doubles/embedded scenarios: skip silently, no disk-level memory (existing convention)
     }
     const discoveryStateKey = `kbengine.discovery.${root}`;
     return {
@@ -1229,23 +1229,23 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
     runDiscovery: async root => {
       const discoveryDeps = makeDiscoveryDeps(root);
       if (!discoveryDeps) {
-        return; // 无 workspaceState:跳过询问流程,状态按扫描缓存直接推导
+        return; // No workspaceState: skip the question flow, state derived directly from the scan cache
       }
       await runWorkspaceDiscovery(discoveryDeps, root);
     },
     onDiscoverySettled: (root, kind) => {
-      // 既有口径恢复:旧代码在 context.workspaceState 缺失时整段发现面
-      // (询问+报告+警告)都不跑——这里同样跳过,否则无 workspaceState 的
-      // 宿主会多出发现警告(extension 测试替身即此形态)。
+      // Existing convention restored: when context.workspaceState is missing the old code skips the whole
+      // discovery face (questioning+report+warning) entirely — here too it is skipped, else a host without
+      // workspaceState would get a spurious discovery warning (the extension test double is exactly that shape).
       if (!makeDiscoveryDeps(root)) {
         return;
       }
-      // failed 不落报告——扫描本身刚抛错,再扫一遍只会二抛,详情在「开始」
-      // 视图,修复后走「重新识别」。
+      // failed does not drop a report — the scan itself just threw, scanning again only throws a second time; details are in the
+      // "Start" view, after the fix go through "Re-identify".
       if (kind === 'failed') {
         return;
       }
-      // 识别落地后自动落报告,有问题提示(根守卫保留,002a-1)
+      // After identification lands, auto-drop the report, prompt if there are issues (root guard kept, 002a-1)
       if (vscode.workspace.workspaceFolders?.[0]?.uri.fsPath !== root) { return; }
       const issueCount = writeDiscoveryReport(root);
       if (issueCount > 0) {
@@ -1306,10 +1306,10 @@ export function activateUtilityCommands(deps: UtilityCommandsDeps): void {
   );
   context.subscriptions.push(retryDiscoveryCommand);
 
-  // 真机 NLS 探针(UX-REVIEW-010f / KODE-I18N 真机验收门):返回当前扩展
-  // 上下文下一条运行时文案的取词结果。不在 contributes 声明=不出命令面板,
-  // 仅供真机层 suite 经 executeCommand 验证「命令回调在被测扩展上下文里跑,
-  // l10nText=产品同一条取词路径」(--bundlefallback 缺 key 回退走查面)。
+  // Real-machine NLS probe (UX-REVIEW-010f / KODE-I18N real-machine acceptance gate): returns the next runtime string pick
+  // from the current extension context. Not in contributes declaration = no command panel entry,
+  // only for the real-machine suite to verify via executeCommand that "the command callback runs in the tested extension context,
+  // l10nText = the same product string pick path" (--bundlefallback missing-key fallback walkthrough).
   const l10nProbeCommand = vscode.commands.registerCommand(
     'kbengine.l10nProbe',
     (message: string, args?: Record<string, string | number | boolean>) => l10nText(message, args)

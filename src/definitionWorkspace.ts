@@ -30,8 +30,8 @@ import {
   parseCustomTypeStructure
 } from './backend/definitionWorkspaceXml';
 import { extractInlineFixedDictTypes } from './backend/inlineFixedDictTypes';
-// 统一注解解析底座(纯逻辑半边)在 pythonTypeStubs;此处只传注册表,调用
-// 均发生在函数体内,模块环(pythonTypeStubs→definitionWorkspace)为惰性引用。
+// The unified annotation-resolution base (pure-logic half) lives in pythonTypeStubs; here only the registry is passed; all calls
+// happen inside function bodies; the module cycle (pythonTypeStubs→definitionWorkspace) is a lazy reference.
 import {
   resolveAnnotationTypeWithReason,
   resolveFixedDictMember,
@@ -47,7 +47,7 @@ import {
   ENTITIES_XML_SECTION_CLIENT_SERVER,
   ENTITIES_XML_SECTION_SERVER_ONLY
 } from './backend/entitiesXmlAnalysis';
-// 路径模板渲染单一真源(与发现链 workspaceDiscovery.resolveAgainstWorkspace 同源)
+// Single source of truth for path-template rendering (same source as the discovery chain workspaceDiscovery.resolveAgainstWorkspace)
 import { renderPathTemplate } from './backend/workspacePath';
 
 export type DefinitionCategory = 'type' | 'entity' | 'interface' | 'component';
@@ -56,16 +56,16 @@ export interface CustomTypePropertyInfo {
   name: string;
   typeName?: string;
   /**
-   * 属性 <Type> 内联结构树(与类型条目 structure 同一解析器产出):内联数组
-   * ARRAY<of>X</of> 的元素型据此可解析(2026-10-29 用户报 pyi 落 List[Any]);
-   * 标量属性是单节点,无 <Type> 时为 undefined
+   * Inline structure tree for property <Type> (same parser output as the type entry's structure):
+   * inline ARRAY<of>X</of> element type is resolvable from it (2026-10-29 user reported pyi landing List[Any]);
+   * a scalar property is a single node; undefined when there is no <Type>
    */
   typeStructure?: CustomTypeStructureNode;
-  /** <Default> 直文本(GEN-DEF-1c):PYTHON 族字段据此精化字面量类型 */
+  /** Raw text of <Default> (GEN-DEF-1c): PYTHON-family fields use it to refine literal types */
   defaultValue?: string;
-  /** 属性标签所在行(1 起);T-05 原始定义导航不得反推生成行号 */
+  /** The row of the property label (1-based); T-05 original-definition navigation must not infer generated row numbers */
   line: number;
-  /** <Type> 标签所在行;内联类型从此处独立回跳 types.xml */
+  /** The row of the <Type> label; inline types jump back independently from here */
   typeLine?: number;
 }
 
@@ -78,7 +78,7 @@ export interface CustomTypeStructureNode {
   name: string;
   rawValue: string;
   children: CustomTypeStructureChild[];
-  /** 节点在原始 XML 的行(1 起);合成节点为 null */
+  /** The node's row in the original XML (1-based); synthesized nodes are null */
   line: number | null;
 }
 
@@ -86,7 +86,7 @@ export interface CustomTypeInfo {
   name: string;
   filePath: string;
   line: number;
-  /** implementedBy 子标签所在行;无 implementedBy 时回落类型节点行 */
+  /** The row of the implementedBy subtag; falls back to the type node row when there is no implementedBy */
   implementedByLine: number;
   startOffset: number;
   endOffset: number;
@@ -97,17 +97,17 @@ export interface CustomTypeInfo {
   properties: CustomTypePropertyInfo[];
   pythonFilePath?: string;
   /**
-   * def 内联 FIXED_DICT 合成条目标记(IDX-REL-004):名字为 `<实体>_<属性>`
-   * 展平标识符(注册表名即注解文本,与 kbe_types.pyi 发射的 TypedDict 类
-   * 同名),来源 .def 而非 types.xml;声明名撞车的条目在注册表合并面整条
-   * 让位,存根面照常发射该类(TypedDict 无需实现类)。
+   * def inline FIXED_DICT synthesized entry marker (IDX-REL-004): the name is the flattened
+   * identifier `<entity>_<property>` (the registry name is the annotation text, same-named as the TypedDict
+   * class emitted by kbe_types.pyi), sourced from .def not types.xml; entries whose declaration name collides
+   * yield the whole entry to the registry merge face, while the stub face still emits the class (TypedDict needs no implementation class).
    */
   synthetic?: boolean;
-  /** def 侧序列化元数据(IDX-REL-004):仅合成条目携带;外层 <Property> 的元数据贯通 */
+  /** def-side serialization metadata (IDX-REL-004): only synthesized entries carry it; the outer <Property> metadata flows through */
   flags?: string;
-  /** 引擎 loadDefPropertys 语义:文本恰为 "true" 才持久(默认不持久) */
+  /** Engine loadDefPropertys semantics: persistent only when the text is exactly "true" (not persistent by default) */
   persistent?: boolean;
-  /** 引擎只认文本 "true"(忽略大小写),自闭合/空/其它值一律不算 */
+  /** The engine only accepts the text "true" (case-insensitive); self-closing/empty/other values never count */
   identifier?: boolean;
 }
 
@@ -197,15 +197,15 @@ export function getWorkspaceRootForDocument(
 }
 
 export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionWorkspaceLayout {
-  // KR-AUD-36(IDX-12):布局解析按 rootConfigGeneration + 布局输入键控缓存
-  // ——悬停热路径(languageProviders 等)每次调用重算要 existsSync 一整串候选+
-  // 发现兜底扫描。布局输入(assetsBase)并入键:assetsRoot 变化即使未经 bump
-  // 也不喂旧布局;解析为内存读不触盘,键计算代价可忽略。bump(assetsRoot/
-  // 根集/profile 变化点)覆盖发现兜底记忆与盘上目录面。
-  // 布局不再读 entityDefsPath/entitiesXmlPath 配置项(2026-11-23 用户令:目录
-  // 固定就不设独立配置项,由 assetsRoot 计算;引擎口径 entitydef.cpp:159/176
-  // 固定 {assets}/scripts/entity_defs、{assets}/scripts/entities.xml)。布局基 =
-  // 活动 assetsRoot(发现链同一解析口径),落空回落工作区根(demo 布局)。
+  // KR-AUD-36 (IDX-12): layout resolution is cached keyed by rootConfigGeneration + layout
+  // input-keyed cache — recomputing on the hover hot path (languageProviders etc.) every call requires existsSync over a whole string of candidates +
+  // discovery fallback scans. The layout input (assetsBase) joins the key: an assetsRoot change isn't fed the old layout even without a
+  // bump; resolution is an in-memory read that doesn't touch disk, so key-computation cost is negligible. bump (assetsRoot/
+  // root-set/profile change points) overrides the discovery fallback memory and the on-disk directory face.
+  // Layout no longer reads the entityDefsPath/entitiesXmlPath config items (2026-11-23 user order: fixed directories
+  // get no standalone config item, computed from assetsRoot; engine rule entitydef.cpp:159/176
+  // fixes {assets}/scripts/entity_defs and {assets}/scripts/entities.xml). Layout base =
+  // the active assetsRoot (same resolution rule as the discovery chain), falling back to the workspace root (demo layout) on a miss.
   const layoutGeneration = getRootConfigGeneration();
   const assetsBase = resolveAssetsRootForWorkspace(workspaceRoot) || workspaceRoot;
   const layoutCacheKey = `${workspaceRoot}\n${layoutGeneration}\n${assetsBase}`;
@@ -220,33 +220,33 @@ export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionW
       'entity_defs',
       'scripts/entity_defs',
       'assets/scripts/entity_defs',
-      // 官方 newassets(kbcmd --newassets)生成的固定风格
+      // The fixed style produced by official newassets (kbcmd --newassets)
       'server_assets/scripts/entity_defs'
     ]
   );
-  // 不可达(批64 定性):候选列表由 buildWorkspaceCandidates 生成,首项为
-  // resolveWorkspacePath(root, 配置路径)——相对路径经 path.join 的最小结果是
-  // '.',恒非空,故 candidates[0] 恒真、entityDefsRoot/entityScriptsRoot 恒为
-  // 非空字符串(批62 已据同一事实把 `!layout.entityDefsRoot` 守卫判不可达)。
-  // 本文件所有依赖该二者的空值臂(下方各 ternary 的 null/'' 臂)同因此不可达。
+  // Unreachable (batch-64 verdict): the candidate list is generated by buildWorkspaceCandidates, whose first item is
+  // resolveWorkspacePath(root, config path) — the minimal result of a relative path through path.join is
+  // '.', always non-empty, so candidates[0] is always true and entityDefsRoot/entityScriptsRoot are always
+  // non-empty strings (batch 62 already declared the `!layout.entityDefsRoot` guard unreachable on this same fact).
+  // All null arms in this file depending on those two (the null/'' arms of the ternaries below) are likewise unreachable.
   /* istanbul ignore start */
   const preferredEntityDefsRoot = entityDefsCandidates[0] || null;
   /* istanbul ignore stop */
   let entityDefsRoot = findExistingPath(entityDefsCandidates) || preferredEntityDefsRoot;
-  // 批125 自动发现:约定候选全 miss 时用有界深扫描兜底,多候选记忆的选择优先
+  // Batch-125 auto-discovery: when all convention candidates miss, use a bounded deep-scan fallback; the remembered selection among multiple candidates takes priority
   if (!entityDefsRoot || !fs.existsSync(entityDefsRoot)) {
     entityDefsRoot = getDiscoveryChoice(workspaceRoot, 'entityDefs')
       || resolveDiscoveredEntityDefsRoot(workspaceRoot)
       || entityDefsRoot;
   }
-  // 不可达(批64 定性):entityDefsRoot 恒为非空字符串——候选首项恒真,
-  // 发现兜底各臂要么命中要么保持原值,空值臂同上方区间理由。
+  // Unreachable (batch-64 verdict): entityDefsRoot is always a non-empty string — the first candidate is always true,
+  // each discovery-fallback arm either hits or keeps the original value; the null arms follow the same interval reasoning as above.
   /* istanbul ignore start */
   const entityScriptsRoot = entityDefsRoot ? getDirectoryPath(entityDefsRoot) : null;
   /* istanbul ignore stop */
 
   const entitiesXmlCandidates = uniquePaths([
-    // 不可达(批64 定性):entityScriptsRoot 恒为非空字符串,见上方区间理由。
+    // Unreachable (batch-64 verdict): entityScriptsRoot is always a non-empty string, see the interval reasoning above.
     /* istanbul ignore start */
     entityScriptsRoot ? joinWorkspacePath(entityScriptsRoot, 'entities.xml') : '',
     /* istanbul ignore stop */
@@ -263,7 +263,7 @@ export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionW
   ]);
 
   const typesXmlCandidates = uniquePaths([
-    // 不可达(批64 定性):entityDefsRoot 恒为非空字符串,见上方区间理由。
+    // Unreachable (batch-64 verdict): entityDefsRoot is always a non-empty string, see the interval reasoning above.
     /* istanbul ignore start */
     entityDefsRoot ? joinWorkspacePath(entityDefsRoot, 'types.xml') : '',
     /* istanbul ignore stop */
@@ -283,7 +283,7 @@ export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionW
   ]);
 
   const userTypeRoots = uniquePaths([
-    // 不可达(批64 定性):entityScriptsRoot 恒为非空字符串,见上方区间理由。
+    // Unreachable (batch-64 verdict): entityScriptsRoot is always a non-empty string, see the interval reasoning above.
     /* istanbul ignore start */
     entityScriptsRoot ? joinWorkspacePath(entityScriptsRoot, 'user_type') : '',
     /* istanbul ignore stop */
@@ -296,13 +296,13 @@ export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionW
     workspaceRoot,
     entityDefsRoot,
     entityScriptsRoot,
-    // 不可达(批64 定性):entityDefsRoot 恒为非空字符串,见上方区间理由。
+    // Unreachable (batch-64 verdict): entityDefsRoot is always a non-empty string, see the interval reasoning above.
     /* istanbul ignore start */
     interfacesRoot: entityDefsRoot ? joinWorkspacePath(entityDefsRoot, 'interfaces') : null,
     componentsRoot: entityDefsRoot ? joinWorkspacePath(entityDefsRoot, 'components') : null,
     /* istanbul ignore stop */
-    // 批125 自动发现:约定候选全 miss 时用深扫描兜底(entities.xml 优先取
-    // 实体定义目录同父目录,types.xml 优先取定义目录之下)
+    // Batch-125 auto-discovery: when all convention candidates miss, use a deep-scan fallback (entities.xml prefers
+    // the entity-definitions directory's same-parent directory; types.xml prefers below the definitions directory)
     entitiesXmlPath: findExistingPath(entitiesXmlCandidates)
       || getDiscoveryChoice(workspaceRoot, 'entitiesXml')
       || resolveDiscoveredEntitiesXmlPath(workspaceRoot),
@@ -311,17 +311,17 @@ export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionW
       || resolveDiscoveredTypesXmlPath(workspaceRoot),
     userTypeRoots
   };
-  // KR-AUD-36(审核轮 P1/P2 二轮收口):命中探针记录「构建时的世界状态」——
-  // 三面候选全列表的存在性快照(任一候选被建/被删都可能改变优先序选点,
-  // 只探首项不够:非首项的高优先候选后建出也该触发重算)+ 三面发现选择
-  // 记忆。命中时逐一复核,任一翻转即重算。
+  // KR-AUD-36 (audit round P1/P2 second closure): the hit probe records the "world state at build time" —
+  // an existence snapshot of the full candidate lists of the three faces (any candidate being created/deleted can change the priority-order pick;
+  // probing only the first item isn't enough: a high-priority non-first candidate appearing later should also trigger recompute) + the three-face discovery selection
+  // memory. On a hit, re-verify each one; any flip triggers recompute.
   const probePaths = uniquePaths(
     [
       ...entityDefsCandidates,
       ...entitiesXmlCandidates,
       ...typesXmlCandidates,
-      // 三轮收口:已解析路径也进探针——深扫描选中且不在候选列表内的路径
-      // (无发现记忆)被删时,候选探针不变,须靠它翻转触发重算
+      // Third-round closure: resolved paths also enter the probe — a deep-scan-selected path not in the candidate list
+      // (no discovery memory) being deleted must trigger recompute through its flip; candidate probes don't change,
       layout.entityDefsRoot,
       layout.entitiesXmlPath,
       layout.typesXmlPath
@@ -337,29 +337,29 @@ export function getDefinitionWorkspaceLayout(workspaceRoot: string): DefinitionW
       typesXml: getDiscoveryChoice(workspaceRoot, 'typesXml')
     }
   });
-  // P2:同代单槽——落盘即剪掉其余条目(含同代其他配置形态键)。配置 A/B
-  // 反复切变按「每代只留最新键」有界:每次切换重算一次,Map 规模恒 ≤1。
+  // P2: one slot per generation — writing a new entry prunes the rest (including same-generation other config-shape keys). Config A/B
+  // toggling back and forth is bounded by "keep only the newest key per generation": one recompute per switch, Map size always ≤1.
   pruneLayoutCache(layoutCacheKey);
   return layout;
 }
 
-/** KR-AUD-36 布局缓存条目:构建期快照 + 命中复核探针 */
+/** KR-AUD-36 layout cache entry: build-time snapshot + hit re-verification probe */
 interface DefinitionLayoutCacheEntry {
   generation: number;
   layout: DefinitionWorkspaceLayout;
-  /** 构建时三面候选全列表的存在性快照(命中复核用) */
+  /** Existence snapshot of the full candidate lists of the three faces at build time (for hit re-verification) */
   probes: Array<{ path: string; existed: boolean }>;
-  /** 构建时三面的发现选择记忆(命中时比对,学习出新选择即重算) */
+  /** The three faces' discovery-selection memory at build time (compared on hit; learning a new selection triggers recompute) */
   choices: Record<'entityDefs' | 'entitiesXml' | 'typesXml', string | null>;
 }
 
-/** KR-AUD-36 布局缓存:同代单槽(只留最新键),跨代旧条目随落盘剪除 */
+/** KR-AUD-36 layout cache: one slot per generation (only the newest key kept); stale cross-generation entries pruned on write */
 const layoutCache = new Map<string, DefinitionLayoutCacheEntry>();
 
 /**
- * 命中复核:全部候选探针的存在性与构建时一致、三面发现选择记忆未变才复用。
- * 代价=候选全列表 existsSync(与 findExistingPath 同量级,省去深扫描兜底与
- * 重复候选归一)+ 发现选择的记忆读取(有记忆时各 1 次 stat)。
+ * Hit re-verification: reuse only when all candidate probes' existence matches build time and the three faces' discovery-selection
+ * memory is unchanged. Cost = existsSync over the full candidate lists (same order as findExistingPath, saving the deep-scan
+ * fallback and duplicate-candidate normalization) + discovery-selection memory reads (1 stat each when present).
  */
 function layoutCacheProbeValid(workspaceRoot: string, cached: DefinitionLayoutCacheEntry): boolean {
   for (const probe of cached.probes) {
@@ -371,7 +371,7 @@ function layoutCacheProbeValid(workspaceRoot: string, cached: DefinitionLayoutCa
     .every(key => getDiscoveryChoice(workspaceRoot, key) === cached.choices[key]);
 }
 
-/** 落盘新条目时剪掉其余条目(跨代旧代 + 同代其他配置形态键),同代单槽 */
+/** Prune the other entries when writing a new one (stale cross-generation ones + same-generation other config-shape keys), one slot per generation */
 function pruneLayoutCache(keepKey: string): void {
   for (const key of layoutCache.keys()) {
     if (key !== keepKey) {
@@ -380,12 +380,12 @@ function pruneLayoutCache(keepKey: string): void {
   }
 }
 
-/** 测试面:清空布局缓存(generation 复位由 resetRootConfigGenerationForTests 负责) */
+/** Test face: clear the layout cache (generation reset is handled by resetRootConfigGenerationForTests) */
 export function resetDefinitionLayoutCacheForTests(): void {
   layoutCache.clear();
 }
 
-/** 测试面:当前缓存条目数(跨代剪枝不泄漏的取证面) */
+/** Test face: current cache entry count (evidence face that cross-generation pruning doesn't leak) */
 export function layoutCacheSizeForTests(): number {
   return layoutCache.size;
 }
@@ -405,14 +405,14 @@ export function getRegisteredEntities(workspaceRoot: string): RegisteredEntityIn
   const entities: RegisteredEntityInfo[] = [];
   const seenNames = new Set<string>();
 
-  // C-13 (V-07·d): 平铺 + 分节双口径注册面。分节是 BigWorld entities.xml 语义
-  // (取证:fork cuihairu/kbengine 2.5.10 引擎源码 kbe/src 全树无分节名——引擎
-  // 会把分节容器当实体名打开 <名字>.def 失败;映射依据 fork 学习笔记
+  // C-13 (V-07·d): flattened + sectioned dual-rule registration face. Sectioning is the BigWorld entities.xml semantics
+  // (evidence: the fork cuihairu/kbengine 2.5.10 engine source kbe/src full tree has no section names — the engine
+  // would open <name>.def and fail treating the section container as an entity name; the mapping basis is the fork study notes
   // docs/zh/study/05-entitydef-and-entity-definition.md:183-192):
   // ClientServerEntities → hasClient=true;ServerOnlyEntities → hasClient=false
-  // (分组即最终判定);hasBase/hasCell 分节格式不声明,仍按「属性缺失=false」
-  // 上报,真实域位由 cell/、base/ 脚本目录判定,此处不伪造真值。
-  // 同名重复与引擎 registerNewScriptDefModule 同口径:按文档序保留首条。
+  // (grouping is the final verdict); hasBase/hasCell section formats don't declare it and are still reported per "missing attribute = false",
+  // real domain placement is judged by the cell/ and base/ script directories; no truth is fabricated here.
+  // Same-name duplicates share the rule with the engine's registerNewScriptDefModule: keep the first in document order.
   const pushEntry = (entryNode: DefElementNode, sectionClient: boolean | null) => {
     const name = entryNode.name;
     if (name === 'root' || seenNames.has(name)) {
@@ -455,16 +455,16 @@ export function getRegisteredEntities(workspaceRoot: string): RegisteredEntityIn
 }
 
 /**
- * KSEM-STRUCT-08:同名类型去重统一口径(引擎 datatypes.cpp addDataType 对重复
- * 名报错并拒注册):types.xml 先注册、alias.xml 后到,同名后到整条作废;同类
- * 之内文档序先见优先。注册表提取(getCustomTypeInfos)、存根发射
- * (buildPythonTypeStubPlan)与交互解析链(buildResolutionContext)三方共用,
- * 保证同一语义快照下桩与编辑器结果一致——同名两源时不再各取一条。
+ * KSEM-STRUCT-08: unified same-name type dedupe rule (the engine's datatypes.cpp addDataType errors on duplicate names
+ * and rejects registration): types.xml registers first, alias.xml arrives later, a same-name later arrival is voided entirely; within
+ * the same kind, first seen in document order wins. Registry extraction (getCustomTypeInfos), stub emission
+ * (buildPythonTypeStubPlan) and the interaction resolution chain (buildResolutionContext) share it three-way,
+ * guaranteeing stubs and editor results agree under the same semantic snapshot — no longer one each from two same-name sources.
  */
 export interface CustomTypesDedupeResult {
-  /** 保留条目(canonical 序:alias.xml 靠后,名字序) */
+  /** Kept entries (canonical order: alias.xml later, then name order) */
   kept: CustomTypeInfo[];
-  /** 被作废的同名后到条目(encounter 序;胜者在 kept 内同名回查) */
+  /** Voided same-name later arrivals (encounter order; the winner is found by same-name lookup inside kept) */
   duplicates: CustomTypeInfo[];
 }
 
@@ -490,29 +490,29 @@ export function dedupeCustomTypesByName(
 
 export function getCustomTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
   const types = [...getTypesXmlCustomTypeInfos(workspaceRoot)];
-  // alias.xml 类型发现独立开关(用户令 2026-10-21):kbengine.types.aliasDiscovery
-  // =false 时回落只认 types.xml 的旧口径(alias 类型整体让位,不删既有诊断链)。
+  // Independent switch for alias.xml type discovery (user order 2026-10-21): kbengine.types.aliasDiscovery
+  // =false falls back to the old rule recognizing only types.xml (alias types yield wholesale; the existing diagnostic chain isn't deleted).
   const aliasDiscoveryEnabled = vscode.workspace
     .getConfiguration('kbengine')
     .get<boolean>('types.aliasDiscovery', ALIAS_DISCOVERY_ENABLED_DEFAULT);
   const aliases = aliasDiscoveryEnabled ? getAliasXmlCustomTypeInfos(workspaceRoot) : [];
-  // IDX-REL-004: def 内联 FIXED_DICT 合成条目进统一注册表。合成名是展平
-  // 标识符(`<实体>_<属性>`),与声明名同处一个名字空间——与声明名撞车的
-  // 合成条目如实整条让位(声明类型优先,引擎 addDataType 先注册者胜同规),
-  // dedupe 口径不变。
+  // IDX-REL-004: def inline FIXED_DICT synthesized entries enter the unified registry. The synthesized name is a flattened
+  // identifier (`<entity>_<property>`), in the same name space as declaration names — synthesized entries
+  // colliding with a declaration name honestly yield the whole entry (declaration type wins; the engine's addDataType registers-first-wins follows the same rule),
+  // the dedupe rule unchanged.
   const inline = filterSyntheticNameCollisions(
     getInlineFixedDictTypeInfos(workspaceRoot),
     [...types, ...aliases]
   );
-  // KSEM-STRUCT-08:提取层单点去重(addDataType 先见保留口径)——交互快照/
-  // 存根发射/契约扫描同源一致;kept 已是名字序。
+  // KSEM-STRUCT-08: extraction-layer single-point dedupe (addDataType first-seen-wins rule) — interaction snapshot /
+  // stub emission / contract scan same-source consistent; kept is already in name order.
   return dedupeCustomTypesByName([...types, ...aliases, ...inline]).kept;
 }
 
 /**
- * IDX-REL-004: 合成内联 FD 条目与声明名撞车时如实让位(声明类型优先)。
- * 合成名是展平标识符,与声明名同处一个名字空间;撞车则丢弃合成条目而非
- * 影子覆盖(引擎 addDataType 先注册者胜同规),def 属性注解如实落回旧口径。
+ * IDX-REL-004: synthesized inline FD entries honestly yield on collision with a declaration name (declaration type wins).
+ * The synthesized name is a flattened identifier sharing the declaration name space; on collision the synthesized entry is
+ * discarded rather than shadow-overridden (engine addDataType registers-first-wins same rule), def property annotations honestly fall back.
  */
 export function filterSyntheticNameCollisions(
   synthetic: readonly CustomTypeInfo[],
@@ -526,10 +526,10 @@ export function filterSyntheticNameCollisions(
 export const INLINE_FIXED_DICT_ENABLED_DEFAULT = true;
 
 /**
- * def 内联 FIXED_DICT 合成条目(IDX-REL-004):同步枚举 entity_defs 下
- * *.def 逐文件抽取(parseDefDocument 有内容缓存,重复解析廉价)。枚举
- * 失败如实返回空表,不猜。kbengine.types.inlineFixedDict=false → 空表
- * (注册表无合成条目,注解如实落回 Any 旧口径;桩面随之无合成类)。
+ * def inline FIXED_DICT synthesized entries (IDX-REL-004): synchronously enumerate *.def under entity_defs and
+ * extract per file (parseDefDocument has a content cache, repeat parsing is cheap). Enumeration
+ * failure honestly returns an empty table, no guessing. kbengine.types.inlineFixedDict=false → empty table
+ * (no synthesized entries in the registry, annotations honestly fall back to the old Any rule; the stub face correspondingly has no synthesized class).
  */
 function getInlineFixedDictTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
   const enabled = vscode.workspace
@@ -565,32 +565,32 @@ function getInlineFixedDictTypeInfos(workspaceRoot: string): CustomTypeInfo[] {
 }
 
 /**
- * 类型注册表快照(PR4 A4-3,语义索引统一承载):构建产物存
- * semanticIndex 快照仓(键 = 规范化根路径 + aliasDiscovery 开关),查询
- * 纯内存——逐次 statSync 指纹已废除。重建只由更新事件驱动:
- * EntityMappingManager 的 types.xml/alias.xml watcher 收到变更后调
- * notifySemanticFilesChanged 精确作废依赖该文件的快照;快照 miss(首次/
- * 被事件作废)时才读盘重建一次。
+ * Type registry snapshot (PR4 A4-3, carried uniformly by the semantic index): build products are stored in the
+ * semanticIndex snapshot store (key = normalized root path + aliasDiscovery toggle), queries are
+ * purely in-memory — per-call statSync fingerprinting is abolished. Rebuilds are driven only by update events:
+ * EntityMappingManager's types.xml/alias.xml watcher, on change, calls
+ * notifySemanticFilesChanged to precisely void snapshots depending on that file; only on a snapshot miss (first /
+ * voided by an event) does it read disk and rebuild once.
  */
 export function resolveEntityAnnotationType(workspaceRoot: string, raw: string): string {
   return resolveEntityAnnotationTypeWithReason(workspaceRoot, raw).annotation;
 }
 
 /**
- * 与 resolveEntityAnnotationType 同一快照口径,额外暴露落 Any 的如实原因
- * (TYP-ARRAY ④:环/缺失/指引为空 → Any + reason,不伪造)。非 Any 结果恒
- * null 原因;纯字符串注解取 .annotation 与旧函数逐字一致。
+ * Same snapshot rule as resolveEntityAnnotationType, additionally exposing the honest reason for falling to Any
+ * (TYP-ARRAY (4): cycle/missing/empty pointer → Any + reason, no fabrication). Non-Any results always have a
+ * null reason; pure string annotations take .annotation verbatim-identical to the old function.
  */
 export function resolveEntityAnnotationTypeWithReason(
   workspaceRoot: string,
   raw: string
 ): ResolvedAnnotationWithReason {
-  // PR1 打点:type-registry-query(高频类型注解查询)。PR4 起无 fingerprint
-  // 子阶段;registry-build 只在快照 miss(首次/事件作废后)发生。
+  // PR1 instrumentation: type-registry-query (high-frequency type annotation queries). From PR4 on there is no fingerprint
+  // sub-phase; registry-build only happens on a snapshot miss (first / after event voiding).
   const metrics = startLanguageServiceOperation('type-registry-query', { fileKind: 'types' });
   try {
     if (!workspaceRoot) {
-      // 无工作区语境只剩内建直查与引擎别名,自定义类型无从谈起
+      // With no workspace context only built-in direct lookup and engine aliases remain; custom types are out of the question
       const builtinResolved = resolveAnnotationTypeWithReason(raw, []);
       metrics.countCacheHit();
       metrics.end('ok');
@@ -601,9 +601,9 @@ export function resolveEntityAnnotationTypeWithReason(
       .get<boolean>('types.aliasDiscovery', ALIAS_DISCOVERY_ENABLED_DEFAULT);
     let snapshot = getSemanticIndex()
       .getTypeRegistrySnapshot<CustomTypeInfo>(workspaceRoot, aliasDiscoveryEnabled);
-    // IDE-SNP-004:打开的脏 types.xml 版本前进 → 旧快照过期,只重建本根注册表
-    // (其他根/其他依赖的快照不动);未打开文件的失效仍由 watcher 事件驱动,
-    // 查询路径不逐次 stat 磁盘。
+    // IDE-SNP-004: a dirty types.xml version of an open document advancing → the old snapshot expires; rebuild only this root's registry
+    // (other roots' / other dependencies' snapshots untouched); invalidation of unopened files is still driven by watcher events,
+    // the query path never stats disk per query.
     const dependencies = getTypeRegistryDependencyPaths(workspaceRoot);
     const openVersions = collectOpenDocumentVersions(dependencies);
     if (snapshot && registrySnapshotStale(snapshot, openVersions)) {
@@ -634,10 +634,10 @@ export function resolveEntityAnnotationTypeWithReason(
 }
 
 /**
- * 本根 CustomTypeInfo 注册表快照(KSEM-STRUCT-02):与 resolveEntityAnnotationType
- * 同一快照口径(语义索引缓存,open-document 前进时精确作废),供下标链
- * (fixedDictSubscript)等需要整张注册表的面直取;无打分子阶段(打分面仍归
- * type-registry-query 单口径)。无根语境返回空表(内建面由消费方自理)。
+ * This root's CustomTypeInfo registry snapshot (KSEM-STRUCT-02): the same snapshot rule as
+ * resolveEntityAnnotationType (semantic index cache, precisely voided on open-document advance), for faces
+ * like the subscript chain (fixedDictSubscript) that need the whole registry to take directly; no scoring sub-phase (the scoring face still
+ * belongs to type-registry-query single-rule). No-root context returns an empty table (built-in faces are the consumer's business).
  */
 export function getEntityCustomTypesSnapshot(workspaceRoot: string): readonly CustomTypeInfo[] {
   if (!workspaceRoot) {
@@ -666,11 +666,11 @@ export function getEntityCustomTypesSnapshot(workspaceRoot: string): readonly Cu
 }
 
 /**
- * FIXED_DICT 子成员解析入口(2026-10-30 用户令):self.<FIXED_DICT 属性>.<字段
- * 或字典方法> 钻入 types.xml 类型结构。根类型名是 FIXED_DICT 且成员命中字段
- * (values 等)或字典方法(items/keys/values/get)时返回 Python 注解,否则
- * null(不接管,调用方落回根注解)。快照口径与 resolveEntityAnnotationType
- * 同源(getEntityCustomTypesSnapshot 同一提取)。
+ * FIXED_DICT sub-member resolution entry (2026-10-30 user order): self.<FIXED_DICT property>.<field
+ * or dict method> drills into the types.xml type structure. When the root type name is FIXED_DICT and the member hits a field
+ * (values etc.) or a dict method (items/keys/values/get), return the Python annotation; otherwise
+ * null (no takeover, the caller falls back to the root annotation). The snapshot rule is same-source with
+ * resolveEntityAnnotationType (getEntityCustomTypesSnapshot, the same extraction).
  */
 export function resolveEntityFixedDictMember(
   workspaceRoot: string,
@@ -686,7 +686,7 @@ export function resolveEntityFixedDictMember(
   return hit ? hit.annotation : null;
 }
 
-/** 快照依赖文件(types.xml + alias.xml 实际路径;失效通知按此精确裁断) */
+/** Snapshot dependency files (types.xml + alias.xml actual paths; invalidation notifications are precisely judged against this) */
 function getTypeRegistryDependencyPaths(workspaceRoot: string): string[] {
   const layout = getDefinitionWorkspaceLayout(workspaceRoot);
   const dependencies = new Set<string>();
@@ -694,8 +694,8 @@ function getTypeRegistryDependencyPaths(workspaceRoot: string): string[] {
     dependencies.add(layout.typesXmlPath);
   }
   dependencies.add(joinWorkspacePath(workspaceRoot, 'scripts', 'entity_defs', 'alias.xml'));
-  // IDX-REL-004: 内联 FIXED_DICT 合成条目来自 entity_defs/*.def → def 文件
-  // 也是注册表依赖(watcher 的 .def 路由臂据此精确作废本快照)。
+  // IDX-REL-004: inline FIXED_DICT synthesized entries come from entity_defs/*.def → def files
+  // are also registry dependencies (the watcher's .def routing arm precisely voids this snapshot on that basis).
   const defsRoot = layout.entityDefsRoot;
   if (defsRoot) {
     try {
@@ -705,13 +705,13 @@ function getTypeRegistryDependencyPaths(workspaceRoot: string): string[] {
         }
       }
     } catch {
-      // 枚举失败与提取面同口径:依赖集如实缺,不猜
+      // Enumeration failure follows the same rule as the extraction face: the dependency set is honestly missing, no guessing
     }
   }
   return [...dependencies];
 }
 
-/** IDE-SNP-004:依赖文件中当前有打开文档者 → 其编辑序号(其余缺键) */
+/** IDE-SNP-004: dependency files currently having an open document → their edit sequence number (others missing keys) */
 function collectOpenDocumentVersions(
   dependencies: readonly string[]
 ): Record<string, number | undefined> {
@@ -730,16 +730,16 @@ function collectOpenDocumentVersions(
 }
 
 /**
- * IDE-SNP-004:快照过期判定——依赖「现在打开的版本」与「构建时记录的版本」
- * 任一不一致即过期:打开且版本前进(脏编辑)、构建时打开现已关闭(脏构建,
- * 缓冲区已不可见)都需重建。依赖两边都未打开(缺键)不看,交由 watcher 事件。
+ * IDE-SNP-004: snapshot expiry decision — if the "version open now" and the "version recorded at build time"
+ * differ in any way it is expired: opened with version advanced (dirty edit), or opened at build time and now closed (dirty build,
+ * buffer no longer visible) both require a rebuild. Dependencies open on neither side (missing key) aren't checked; left to watcher events.
  */
 function registrySnapshotStale(
   snapshot: { dependencies: readonly string[]; sourceVersions?: Readonly<Record<string, number | undefined>> },
   openVersions: Readonly<Record<string, number | undefined>>
 ): boolean {
   if (!snapshot.sourceVersions) {
-    // 旧快照未记版本:依赖有打开文档就视为过期(构建时可能读的是磁盘)
+    // Old snapshot recorded no version: a dependency with an open document is treated as expired (the build may have read disk)
     return Object.keys(openVersions).length > 0;
   }
   const deps = new Set([...Object.keys(openVersions), ...Object.keys(snapshot.sourceVersions)]);
@@ -852,10 +852,10 @@ export function getRegisteredCustomTypes(workspaceRoot: string): Set<string> {
 }
 
 /**
- * alias.xml 别名指向面(名称 → 指向目标,同名首见;PR-012 门 G-C 关闭单:
- * parity 复算面含别名面而 provider 补全面缺,导致 Rust-only 差异 ×201)。
- * 属性式条目不产出(与 Rust parse_alias/TS buildAliasXmlCustomTypeInfo 同口径);
- * kbengine.types.aliasDiscovery=false 时整体让位(与 getCustomTypeInfos 同闸)。
+ * alias.xml alias-pointing face (name → pointee target, first seen per name; PR-012 gate G-C single-case closure:
+ * the parity recompute face included the alias face while the provider completion face lacked it, causing a Rust-only difference ×201).
+ * Property-style entries produce nothing (same rule as Rust parse_alias/TS buildAliasXmlCustomTypeInfo);
+ * with kbengine.types.aliasDiscovery=false it yields wholesale (same gate as getCustomTypeInfos).
  */
 export function getRegisteredAliasTypes(workspaceRoot: string): Map<string, string> {
   const aliasTypes = new Map<string, string>();
@@ -942,14 +942,14 @@ export function findCustomTypePythonImplementationFile(
   return findCustomTypePythonFileByImplementation(layout, typeName, implementedBy) || null;
 }
 
-// 根修令①(2026-10-10 用户真机反馈):布局三候选(entity_defs /
-// scripts/entity_defs / assets/scripts/entity_defs)之外的工程——嵌套目录、
-// 打开上层仓库根、自定义 defs 目录名——此前推不出脚本目录,属性/方法/
-// 三类方法段导航一起静默失效。引擎装载语义里 entity_defs 与
-// base/cell/client/interfaces 恒为同层(scripts 根 = defs 目录的父目录),
-// 故以 def 文件自身路径向上找 defs 目录反推,识别口径:目录名为
-// entity_defs,或目录内含 entities.xml / types.xml(非标准命名时以工程
-// 标志文件定位)。向上至多 6 层防跨出工程,到文件系统根未命中返回 null。
+// Root-fix order (1) (2026-10-10 user real-machine feedback): projects outside the three layout candidates (entity_defs /
+// scripts/entity_defs / assets/scripts/entity_defs) — nested directories,
+// opening an upper repository root, custom defs directory names — previously could not derive the script directory, so property/method/
+// three-kind method-segment navigation silently failed together. In the engine loading semantics entity_defs and
+// base/cell/client/interfaces are always at the same level (scripts root = the defs directory's parent),
+// so derive it upward from the def file's own path by finding the defs directory. Recognition rule: the directory is named
+// entity_defs, or the directory contains entities.xml / types.xml (with non-standard naming, located by the project
+// marker file). At most 6 levels upward to avoid crossing out of the project; a miss at the filesystem root returns null.
 export function findEntityDefsDirForDefFile(defPath: string): string | null {
   let dir = path.dirname(defPath);
   for (let depth = 0; depth < 6; depth += 1) {
@@ -969,8 +969,8 @@ export function findEntityDefsDirForDefFile(defPath: string): string | null {
   return null;
 }
 
-// def 自身反推出的 scripts 根(defs 目录的父目录);def 不在任何可识别的
-// defs 目录下时返回 null,调用方回落工作区候选链。
+// The scripts root (the defs directory's parent) derived from the def itself; when the def is not under any recognizable
+// defs directory, return null and the caller falls back to the workspace candidate chain.
 export function getScriptsRootForDefFile(defPath: string): string | null {
   const defsDir = findEntityDefsDirForDefFile(defPath);
   return defsDir ? path.dirname(defsDir) : null;
@@ -988,8 +988,8 @@ export function findEntityDefinitionFile(
     return null;
   }
 
-  // 不可达(批62 定性):entityDefsRoot = 已存在候选 || 候选[0],候选列表恒含
-  // 非空相对路径,该值只能是字符串,守卫无触发路径。
+  // Unreachable (batch-62 verdict): entityDefsRoot = existing candidate || candidate[0]; the candidate list always contains a
+  // non-empty relative path, so the value can only be a string and the guard has no trigger path.
   const layout = getDefinitionWorkspaceLayout(workspaceRoot);
   /* istanbul ignore start */
   if (!layout.entityDefsRoot) {
@@ -1015,9 +1015,9 @@ export function findEntityDefinitionsRoot(
   return getDefinitionWorkspaceLayout(workspaceRoot).entityDefsRoot;
 }
 
-// 文档目标的工作区根查找序列:文档所属根优先,其余工作区根按声明顺序
-// 跟进(多根工程里 def 与脚本可能分属两个根,2026-10-12 用户令「找不到就
-// 自动寻找」)。string 形态的 target 是调用方显式指定的单一根,不扩散。
+// Workspace root lookup sequence for a document target: the document's own root first, remaining workspace roots follow in declaration order
+// (in a multi-root project the def and scripts may belong to two roots; 2026-10-12 user order "auto-find if not found").
+// A string-shaped target is a single root explicitly specified by the caller; it does not expand.
 function getWorkspaceRootCandidatesForLookup(
   target?: string | Pick<vscode.TextDocument, 'fileName'>
 ): string[] {
@@ -1040,48 +1040,48 @@ function getWorkspaceRootCandidatesForLookup(
   return roots;
 }
 
-// 角色脚本目录序列(2026-10-12 用户实测官方模板核定):引擎 python_assets
-// 模板的 scripts/ 下只有 base/cell/bots/interface,客户端实体脚本在 bots/
-// (BotsApp Python 客户端框架),没有 client/;server_assets 等其他模板才有
-// client/。client 角色按 client→bots 两级找,其余角色单目录。
+// Role script directory sequence (verified 2026-10-12 by the user against the official template): in the engine python_assets
+// template, scripts/ has only base/cell/bots/interface; client entity scripts live in bots/
+// (the BotsApp Python client framework), no client/; only server_assets and other templates have
+// client/. The client role is looked up in two tiers client→bots; other roles use a single directory.
 export function scriptFoldersForRole(role: 'base' | 'cell' | 'client'): string[] {
   return role === 'client' ? ['client', 'bots'] : [role];
 }
 
-// 接口脚本目录序列:引擎官方模板是单数 interface/,历史口径与生成器是
-// 复数 interfaces/,两者都认(复数在前保持既有工程行为)。
+// Interface script directory sequence: the engine official template is the singular interface/; the historical rule and the generator use
+// the plural interfaces/; both are recognized (plural first, preserving existing project behavior).
 const INTERFACE_SCRIPT_FOLDERS = ['interfaces', 'interface'];
-/** alias.xml 类型发现开关默认值(kbengine.types.aliasDiscovery,默认开) */
+/** alias.xml type-discovery switch default (kbengine.types.aliasDiscovery, default on) */
 export const ALIAS_DISCOVERY_ENABLED_DEFAULT = true;
 
-// 角色目录下的接口脚本嵌套形态(2026-10-12 用户实测:
-// scripts/base/interfaces/、scripts/cell/interfaces/),按角色目录展开。
+// Nested form of interface scripts under a role directory (user-tested 2026-10-12:
+// scripts/base/interfaces/, scripts/cell/interfaces/), expanded per role directory.
 function interfaceFoldersForRole(role: 'base' | 'cell' | 'client'): string[] {
   return scriptFoldersForRole(role).flatMap(folder => [`${folder}/interfaces`, `${folder}/interface`]);
 }
 
-// 接口脚本文件名两种形态:<接口名>.py 与 Interface_<接口名>.py(用户工程
-// 实测 scripts/base/interfaces/Interface_Activity.py,def 里接口名是
-// Activity 时靠前缀变体命中)。
+// Two forms of interface script file names: <interface>.py and Interface_<interface>.py (in the user project,
+// tested scripts/base/interfaces/Interface_Activity.py, when the def's interface name is
+// Activity, the prefix variant hits).
 function interfaceScriptFileNames(interfaceName: string): string[] {
   return [`${interfaceName}.py`, `Interface_${interfaceName}.py`];
 }
 
-// 批110 用户令:属性/方法要能导航到实体脚本实现。返回
-// scripts/<role>/<实体>.py(base|cell|client,client 兼容 bots)、官方模板
-// interface/ 接口脚本、以及生成器平铺形态 scripts/<实体>.py(本扩展代码
-// 生成器默认 pythonOutputPath='scripts',实体脚本平铺在 scripts 根,无角色
-// 子目录;角色目录优先——混合工程里角色目录才是引擎实际装载的那份)中
-// 第一个存在的路径,不存在时返回 null。与 getEntityRuntimeProfile 不同,
-// 这里不要求实体已登记在 entities.xml(纯脚本/孤立 def 也要能跳)。
+// Batch-110 user order: properties/methods must navigate to the entity script implementation. Return
+// scripts/<role>/<entity>.py (base|cell|client, with client accepting bots), the official template
+// interface/ interface scripts, and the generator's flat form scripts/<entity>.py (this extension's
+// generator defaults pythonOutputPath='scripts'; entity scripts are flat in the scripts root with no role
+// subdirectory; role directories take priority — in a mixed project the role directory is what the engine actually loads); the first
+// existing path in that order, null when none exists. Unlike getEntityRuntimeProfile,
+// the entity need not be registered in entities.xml (pure scripts / orphan defs must also jump).
 export function findEntityScriptFile(
   entityName: string,
   role: 'base' | 'cell' | 'client',
   target?: string | Pick<vscode.TextDocument, 'fileName'>
 ): string | null {
-  // 根修令①:文件相对解析优先于工作区相对解析——def 自身反推出的
-  // scripts 根命中即返回;未命中(或 def 不在可识别 defs 目录下)再走
-  // 工作区候选链。string 形态的 target 语义是工作区根,无 def 路径可反推。
+  // Root-fix order (1): file-relative resolution precedes workspace-relative resolution — a hit on the scripts root derived
+  // from the def itself returns immediately; on a miss (or the def not under a recognizable defs directory) the
+  // workspace candidate chain follows. A string-shaped target means a workspace root; no def path to derive from.
   if (typeof target !== 'string' && target) {
     const defScriptsRoot = getScriptsRootForDefFile(target.fileName);
     if (defScriptsRoot) {
@@ -1104,8 +1104,8 @@ export function findEntityScriptFile(
 
   for (const workspaceRoot of getWorkspaceRootCandidatesForLookup(target)) {
     const layout = getDefinitionWorkspaceLayout(workspaceRoot);
-    // 不可达(批64 定性):entityScriptsRoot 恒为非空字符串,见
-    // getDefinitionWorkspaceLayout 的区间理由。
+    // Unreachable (batch-64 verdict): entityScriptsRoot is always a non-empty string, see
+    // the interval reasoning of getDefinitionWorkspaceLayout.
     /* istanbul ignore start */
     if (!layout.entityScriptsRoot) {
       continue;
@@ -1131,27 +1131,27 @@ export function findEntityScriptFile(
   return null;
 }
 
-// 批111:接口混入脚本 scripts/interfaces/<接口名>.py(引擎把 <Interfaces>
-// 声明的接口实现混入实体各角色脚本;方法实现可能落在这里)。与
-// findEntityScriptFile 同口径:不要求登记,存在即返回,否则 null。
-// 角色形参(2026-10-12 用户令):BaseApp 的 def 跳 base、CellApp 跳 cell——
-// 给定角色时该角色的嵌套目录优先于 scripts 根级;未给角色(属性链不区分
-// 方法段角色)时按既有口径先根级、后全角色嵌套。
+// Batch-111: interface mixin script scripts/interfaces/<interface>.py (the engine mixes the <Interfaces>
+// declared interface implementations into each role script of the entity; method implementations may land here). Same rule as
+// findEntityScriptFile: no registration required, return if present, otherwise null.
+// Role parameter (2026-10-12 user order): a BaseApp def jumps to base, a CellApp def jumps to cell —
+// given a role, that role's nested directory precedes the scripts root level; with no role given (the property chain doesn't
+// distinguish method-segment roles), the existing order applies: root level first, then all roles' nesting.
 export function findInterfaceScriptFile(
   interfaceName: string,
   target?: string | Pick<vscode.TextDocument, 'fileName'>,
   role?: 'base' | 'cell' | 'client'
 ): string | null {
   const fileNames = interfaceScriptFileNames(interfaceName);
-  // 给定角色:角色嵌套目录优先、scripts 根级兜底;未给角色:根级在前、
-  // 全角色嵌套在后(既有布局行为不变)。
+  // Given a role: the role's nested directory first, scripts root level as fallback; no role: root level first,
+  // then all roles' nesting (existing layout behavior unchanged).
   const roles: Array<'base' | 'cell' | 'client'> = role ? [role] : ['base', 'cell', 'client'];
   const nestedFolders = roles.flatMap(interfaceFoldersForRole);
   const orderedFolders = role
     ? [...nestedFolders, ...INTERFACE_SCRIPT_FOLDERS]
     : [...INTERFACE_SCRIPT_FOLDERS, ...nestedFolders];
 
-  // 根修令①:同 findEntityScriptFile,文件相对优先,工作区候选链回落。
+  // Root-fix order (1): same as findEntityScriptFile, file-relative first, workspace candidate chain as fallback.
   if (typeof target !== 'string' && target) {
     const defScriptsRoot = getScriptsRootForDefFile(target.fileName);
     if (defScriptsRoot) {
@@ -1168,8 +1168,8 @@ export function findInterfaceScriptFile(
 
   for (const workspaceRoot of getWorkspaceRootCandidatesForLookup(target)) {
     const layout = getDefinitionWorkspaceLayout(workspaceRoot);
-    // 不可达(批64 定性):entityScriptsRoot 恒为非空字符串,见
-    // getDefinitionWorkspaceLayout 的区间理由。
+    // Unreachable (batch-64 verdict): entityScriptsRoot is always a non-empty string, see
+    // the interval reasoning of getDefinitionWorkspaceLayout.
     /* istanbul ignore start */
     if (!layout.entityScriptsRoot) {
       continue;
@@ -1191,10 +1191,10 @@ export function findInterfaceScriptFile(
   return null;
 }
 
-// 组件脚本 scripts/<role>/components/<名>.py(引擎按应用侧分置组件,
-// 与实体脚本同一角色目录;管理器候选口径 getPythonCandidates 组件分支同此)。
-// 与 findEntityScriptFile 同口径:不要求登记,存在即返回,否则 null。
-// 2026-10-12 用户令:base/cell 下的组件脚本也要进方法实现候选链。
+// Component script scripts/<role>/components/<name>.py (the engine places components per app side,
+// same role directory as entity scripts; the manager candidate rule's getPythonCandidates component branch follows this).
+// Same rule as findEntityScriptFile: no registration required, return if present, otherwise null.
+// 2026-10-12 user order: component scripts under base/cell also join the method-implementation candidate chain.
 export function findComponentScriptFile(
   componentName: string,
   role: 'base' | 'cell' | 'client',
@@ -1216,8 +1216,8 @@ export function findComponentScriptFile(
 
   for (const workspaceRoot of getWorkspaceRootCandidatesForLookup(target)) {
     const layout = getDefinitionWorkspaceLayout(workspaceRoot);
-    // 不可达(批64 定性):entityScriptsRoot 恒为非空字符串,见
-    // getDefinitionWorkspaceLayout 的区间理由。
+    // Unreachable (batch-64 verdict): entityScriptsRoot is always a non-empty string, see
+    // the interval reasoning of getDefinitionWorkspaceLayout.
     /* istanbul ignore start */
     if (!layout.entityScriptsRoot) {
       continue;
@@ -1237,14 +1237,14 @@ export function findComponentScriptFile(
   return null;
 }
 
-// 批110:配套文本读取(供导航方在脚本里定位 class/def 行)。读不到
-// (路径不存在/IO 失败)时返回空串,调用方按"零行"自然走 null 兜底,
-// 不再单设失败分支。
+// Batch-110: companion text read (for the navigator to locate the class/def line in the script). On unreadable
+// (path missing / IO failure) return the empty string; the caller naturally falls to the null fallback treating it as "zero lines",
+// no separate failure branch needed.
 export function readWorkspaceTextFile(filePath: string): string {
   return readTextFile(filePath) ?? '';
 }
 
-// 批110:行数组口径(导航方只需要逐行扫描)。
+// Batch-110: line-array rule (the navigator only needs a line-by-line scan).
 export function readWorkspaceTextLines(filePath: string): string[] {
   return readWorkspaceTextFile(filePath).split('\n');
 }
@@ -1272,9 +1272,9 @@ export function getEntityRuntimeProfile(
     declared: boolean,
     declaredValue: boolean
   ): EntityRuntimeFacet => {
-    // 不可达(批64 定性):layout.entityScriptsRoot 恒为非空字符串(见
-    // getDefinitionWorkspaceLayout 的区间理由),scriptRoot 随之恒真、恒非空,
-    // 两处 ternary 的 null 臂均不可达。
+    // Unreachable (batch-64 verdict): layout.entityScriptsRoot is always a non-empty string (see
+    // the interval reasoning of getDefinitionWorkspaceLayout); scriptRoot is correspondingly always truthy and always non-empty,
+    // both ternaries' null arms are unreachable.
     /* istanbul ignore start */
     const scriptRoot = layout.entityScriptsRoot
       ? joinWorkspacePath(layout.entityScriptsRoot, role)
@@ -1343,9 +1343,9 @@ export function findEntitiesXmlFile(
   return getDefinitionWorkspaceLayout(workspaceRoot).entitiesXmlPath;
 }
 
-// entities.xml 缺席降级提示(source-analysis 设计 D8)的已提示工作区记账。
-// 引擎侧 entities.xml 缺省合法(纯脚本定义,entitydef.cpp:184-186),kode
-// 按同一口径降级为逐文件解析,但提示每个工作区根只发一次,不逐键打扰。
+// Bookkeeping of already-notified workspace roots for the entities.xml absence degradation notice (source-analysis design D8).
+// The engine treats entities.xml absence as legal (pure script definitions, entitydef.cpp:184-186); kode
+// degrades to per-file parsing under the same rule, but the notice is sent once per workspace root, not per key.
 const entitiesXmlMissingNotifiedRoots = new Set<string>();
 
 export const ENTITIES_XML_MISSING_NOTICE =
@@ -1363,7 +1363,7 @@ export function notifyEntitiesXmlMissingOnce(
   notify(ENTITIES_XML_MISSING_NOTICE);
 }
 
-/** 测试隔离用:清空降级提示记账。 */
+/** For test isolation: clear the degradation-notice bookkeeping. */
 export function resetEntitiesXmlMissingNotices(): void {
   entitiesXmlMissingNotifiedRoots.clear();
 }
@@ -1376,10 +1376,10 @@ export function findDefinitionFileByCategory(
   return findDefinitionEntryByCategory(name, category, target)?.filePath || null;
 }
 
-// KSEM-CELL-15:cellData 全链消费面的 def 文本读取统一走这里——打开文档缓冲
-// 优先(未保存的 def 编辑立即生效:「打开文档是文本事实源」,与
-// typesXmlReferences/defSymbolReferences 同一 overlay 口径),关闭文档回落
-// 磁盘。读失败 = 缺席贡献,不猜。
+// KSEM-CELL-15: def text reads across the whole cellData consumer chain go through here uniformly — open document buffer
+// first (unsaved def edits take effect immediately: "the open document is the text fact source", same overlay rule as
+// typesXmlReferences/defSymbolReferences), closed documents fall back to
+// disk. A failed read = absent contribution, no guessing.
 export function findDefinitionTextByCategory(
   name: string,
   category: DefinitionCategory,
@@ -1394,8 +1394,8 @@ export function findDefinitionTextByCategory(
     return open.getText();
   }
   try {
-    // 共享原文缓存记账入口(2026-11-24 缓存收口批):定义文件正文与 types.xml/
-    // alias.xml 读取链共享同一份缓存原文,hover/引用链路不再逐面重读。
+    // Shared raw-text cache bookkeeping entry (2026-11-24 cache closure batch): definition file bodies share the same cached raw text with the types.xml/
+    // alias.xml read chains; hover/reference paths no longer re-read per face.
     return readFileSyncUtf8Recorded(filePath);
   } catch {
     return null;
@@ -1403,11 +1403,11 @@ export function findDefinitionTextByCategory(
 }
 
 /**
- * def 缓冲代(KSEM-CELL-15):根内已打开 .def 文档的「相对路径#版本#脏标」
- * 签名,作 cellData 键宇宙缓存键的 def 侧成分。打开文档的编辑(版本前进)/
- * 保存(脏标翻转)/关闭(移出 textDocuments)都会改变签名,缓存即失效;
- * 关闭文档的磁盘变更不经此签名(与既有各 def 消费面同一口径,不扩承诺)。
- * 跨根文档不进本根签名(同名 def 跨根互不串扰)。
+ * def buffer generation (KSEM-CELL-15): the "relpath#version#dirty" signature of open .def documents in this root,
+ * serving as the def-side component of the cellData key-universe cache key. Edits of open documents (version advance) /
+ * saves (dirty flip) / closes (removed from textDocuments) all change the signature, invalidating the cache;
+ * closed documents' disk changes don't pass through this signature (same rule as the existing def consumer faces, no promise expansion).
+ * Cross-root documents don't enter this root's signature (same-named defs across roots don't interfere).
  */
 export function defBufferStampForRoot(root: string): string {
   const parts: string[] = [];
@@ -1509,8 +1509,8 @@ export function getDefinitionEntries(
     const entries = new Map<string, DefinitionEntry>();
 
     for (const entity of getRegisteredEntities(workspaceRoot)) {
-      // 不可达(批64 定性):layout.entityDefsRoot 恒为非空字符串,见
-      // getDefinitionWorkspaceLayout 的区间理由,故回退 `${name}.def` 臂不可达。
+      // Unreachable (batch-64 verdict): layout.entityDefsRoot is always a non-empty string, see
+      // the interval reasoning of getDefinitionWorkspaceLayout, so the `${name}.def` fallback arm is unreachable.
       /* istanbul ignore start */
       const filePath = layout.entityDefsRoot
         ? joinWorkspacePath(layout.entityDefsRoot, `${entity.name}.def`)
@@ -1571,11 +1571,11 @@ function buildWorkspaceCandidates(
 }
 
 function resolveWorkspacePath(workspaceRoot: string, candidatePath: string): string {
-  // 先经 renderPathTemplate 单一真源渲染 ${workspaceFolder} 等占位,再按既有
-  // 口径锚定。此前这里不渲染:配置值 `${workspaceFolder}/scripts/entity_defs`
-  // 不是绝对路径 → 被字面拼成 `<root>/${workspaceFolder}/scripts/entity_defs`
-  // (必然不存在),def 根回落到这个错位路径,与发现链同输入的结论不一致
-  // (两链等价性由 tests/pathTemplateEquivalence.test.ts 锁定)。
+  // First render ${workspaceFolder} etc. placeholders through the renderPathTemplate single source of truth, then anchor by the existing
+  // rule. Previously no rendering here: the config value `${workspaceFolder}/scripts/entity_defs`
+  // isn't an absolute path → it got literally joined into `<root>/${workspaceFolder}/scripts/entity_defs`
+  // (necessarily nonexistent), the def root fell back to that misplaced path, inconsistent with the discovery chain's conclusion for the same input
+  // (the two chains' equivalence is locked by tests/pathTemplateEquivalence.test.ts).
   const rendered = renderPathTemplate(candidatePath, workspaceRoot);
   if (path.isAbsolute(rendered)) {
     return rendered;
@@ -1607,10 +1607,10 @@ function pathExists(candidatePath: string | null | undefined): candidatePath is 
 }
 
 function findExistingLookupPath(candidatePath: string | null | undefined): string | null {
-  // 不可达(批62 定性):唯一能传非字符串的调用面是 listDefinitionFiles 的
-  // `directory: string | null`,其实参为 layout.entityDefsRoot/interfacesRoot/
-  // componentsRoot——三者只在 entityDefsRoot 为空时为 null,而 entityDefsRoot
-  // 恒为字符串(候选列表恒含非空相对路径),故 null 入参无来源。
+  // Unreachable (batch-62 verdict): the only call face that can pass a non-string is listDefinitionFiles's
+  // `directory: string | null`; its arguments are layout.entityDefsRoot/interfacesRoot/
+  // componentsRoot — the three are null only when entityDefsRoot is empty, and entityDefsRoot
+  // is always a string (the candidate list always contains a non-empty relative path), so a null argument has no source.
   /* istanbul ignore start */
   if (typeof candidatePath !== 'string') {
     return null;
@@ -1659,8 +1659,8 @@ function getTypesXmlSnapshot(workspaceRoot: string): {
   typeNodes: DefElementNode[];
 } | null {
   const layout = getDefinitionWorkspaceLayout(workspaceRoot);
-  // IDE-SNP-004:types.xml 文本走共享快照——打开的脏缓冲优先(未保存别名
-  // 修改即时进注册表),未打开文件照旧磁盘补载。
+  // IDE-SNP-004: types.xml text goes through the shared snapshot — an open dirty buffer takes priority (unsaved alias
+  // changes enter the registry immediately), unopened files still get disk re-reads as before.
   const content = layout.typesXmlPath ? readSharedFileSnapshot(layout.typesXmlPath)?.content ?? null : null;
 
   if (!content || !layout.typesXmlPath) {
@@ -1694,8 +1694,8 @@ function buildCustomTypeInfo(
     name: typeNode.name,
     filePath: layout.typesXmlPath as string,
     line: getLineNumberAt(document, typeNode.tagStart),
-    // 反向跳转落点:implementedBy 引用行本身(跳得过去也要回得来);
-    // 无 implementedBy 的类型回落节点行,字段恒有值
+    // Reverse-jump landing: the implementedBy reference line itself (must be able to come back after jumping);
+    // types without implementedBy fall back to the node row; the field is always populated
     implementedByLine: getLineNumberAt(
       document,
       implementedByNode ? implementedByNode.tagStart : typeNode.tagStart
@@ -1728,12 +1728,12 @@ function findCustomTypePythonFileByImplementation(
 
   if (implementedBy?.trim()) {
     const normalizedModule = implementedBy.trim().replace(/\./g, '/');
-    // 不可达(批64 定性):外层 `implementedBy?.trim()` 为真 ⇒ trim 结果非空,
-    // 非空字符串经 replace(/\./g,'/') 仍非空,故 `if (normalizedModule)` 的
-    // 假臂不可达。istanbul ignore 只支持整行区间(嵌套的 `if (firstSegment)`
-    // 假臂在 implementedBy 以 '.' 开头(如 '.doll')时实际可达,但其分支
-    // 条目与外层落在同一区间被一并忽略);tests/definitionWorkspaceBranches
-    // .test.ts 以前导点用例锁定该路径行为,行为未裸奔。
+    // Unreachable (batch-64 verdict): the outer `implementedBy?.trim()` being truthy ⇒ the trim result is non-empty,
+    // and a non-empty string through replace(/\./g,'/') stays non-empty, so the false arm of `if (normalizedModule)` is
+    // unreachable. istanbul ignore only supports whole-line ranges (the nested `if (firstSegment)`
+    // false arm is actually reachable when implementedBy starts with '.' (e.g. '.doll'), but its branch
+    // entry falls in the same range as the outer one and is ignored together); tests/definitionWorkspaceBranches
+    // .test.ts pins that path's behavior with a leading-dot case; the behavior is not unguarded.
     /* istanbul ignore start */
     if (normalizedModule) {
       moduleCandidates.add(normalizedModule);
@@ -1757,10 +1757,10 @@ function findCustomTypePythonFileByImplementation(
   return findExistingPath(candidates) || undefined;
 }
 
-/** 在 python 模块源码里找符号的定义行(1-based,找不到 null)。
- *  implementedBy 的符号经引擎 GetAttrString 挂在模块属性上,合法定义形态:
- *  `class <sym>` / `def <sym>` / `<sym> =`(datatype.cpp loadImplModule:
- *  L2331-2357 按属性名取,不要求 class) */
+/** Finds a symbol's definition line in python module source (1-based, null if not found).
+ *  implementedBy's symbol is attached to the module attribute via the engine's GetAttrString; legal definition forms:
+ *  `class <sym>` / `def <sym>` / `<sym> =` (datatype.cpp loadImplModule:
+ *  L2331-2357 fetches by attribute name; a class is not required) */
 export function findPythonSymbolDefinitionLine(source: string, symbol: string): number | null {
   if (!symbol) {
     return null;
@@ -1777,10 +1777,10 @@ export function findPythonSymbolDefinitionLine(source: string, symbol: string): 
   return source.slice(0, match.index).split('\n').length;
 }
 
-/** implementedBy 值解析到 python 文件内的符号定义行(1-based)。
- *  引擎语义(datatype.cpp loadImplModule:值按 '.' 拆必须恰好两段
- *  moduleName.symbolName,ImportModule 前段 + GetAttrString 后段),
- *  非两段值引擎本就报错,这里如实回 null,跳转回落文件首行 */
+/** Resolves an implementedBy value to a symbol definition line inside a python file (1-based).
+ *  Engine semantics (datatype.cpp loadImplModule: the value split on '.' must be exactly two segments
+ *  moduleName.symbolName, ImportModule on the first + GetAttrString on the second);
+ *  the engine itself errors on non-two-segment values; here honestly return null, jump falls back to the file's first line */
 export function findImplementedBySymbolLine(
   pythonFilePath: string,
   implementedBy?: string
@@ -1793,9 +1793,9 @@ export function findImplementedBySymbolLine(
   return source ? findPythonSymbolDefinitionLine(source, parts[1]) : null;
 }
 
-/** types.xml 反向引用解析:哪些自定义类型的 implementedBy 指向该 python
- *  文件里的该符号。按快照里 pythonFilePath 与文件路径比对定模块,不猜
- *  模块名(package 子模块布局下文件名≠模块名);命中回 implementedBy 行 */
+/** types.xml reverse reference resolution: which custom types' implementedBy
+ *  point at this symbol in this python file. Module is decided by matching pythonFilePath
+ *  against file paths (no guessing module names; package layouts filename != module); a hit maps back to the implementedBy line */
 export function findTypesXmlImplementedByReference(
   workspaceRoot: string,
   pythonFilePath: string,
@@ -1893,12 +1893,12 @@ function mapDefinitionFiles(directory: string, entries: unknown[]): string[] {
 }
 
 function compareDefinitionEntries(left: DefinitionEntry, right: DefinitionEntry): number {
-  // 不可达(批64 定性):唯一出现 registered 混排的输入是 entity 类目——
-  // entries 按 Map 插入序先 registered 后 unregistered,且 unregistered 侧
-  // 已经文件名排序;V8 sort 的比较方向恒为 (后元素, 前元素),混排对的
-  // left 恒为 unregistered,故 `left.registered ? -1` 的真臂不可达(节点
-  // 探针 12/12、25/25、40/40、60/60 多种命名序均仅触发假臂)。type/
-  // interface/component 类目全部 registered,根本不进入本 if。
+  // Unreachable (ruled out in batch 64): the only input where registered entries mix is the entity category —
+  // entries follow Map insertion order, registered first then unregistered, and the unregistered side
+  // is already filename-sorted; V8 sort's compare direction is always (later element, earlier element), so the mixed pair's
+  // left is always unregistered, hence the true arm of `left.registered ? -1` is unreachable (node
+  // probes 12/12, 25/25, 40/40, 60/60 across naming orders only ever hit the false arm). type/
+  // interface/component categories are all registered and never enter this if at all.
   /* istanbul ignore start */
   if (left.registered !== right.registered) {
     return left.registered ? -1 : 1;

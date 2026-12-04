@@ -1,25 +1,25 @@
-//! WorkspaceSymbol 快速搜索决策核(RUST-139 批 2;TS
+//! WorkspaceSymbol quick-search decision core (RUST-139 batch 2; the TS
 //! EntityMappingManager.searchDefSymbolsByPrefix + collectProperty/
-//! collectMethodDefinitions 决策链同构下沉)。
+//! collectMethodDefinitions decision chain is mirrored down here).
 //!
-//! 批 1 DocumentSymbol(7947d7dc document_symbols.rs)之上,符号检索半边:
-//! root 集 = 语料 entity 类 def(TS mappingIndexesByRoot 同口径——接口/组件
-//! def 不单独建索引,经 ownerName 回溯);逐 root 走 effective 折叠闭包
-//! (own → interfaces → parent 链,first-wins 去重)产出 properties/
-//! methods 命中,组件槽走独立槽面(local + parent 链 Components 段,槽名
-//! 去重,槽内再走组件自身折叠闭包——TS collectMethodDefinitions 组件臂
-//! 同构)。前缀过滤大小写不敏感 + trim(TS needle 同口径),排序
-//! rootName → symbolName → line(语料全 ASCII,字节序=locale 序)。
+//! On top of batch 1 DocumentSymbol (7947d7dc document_symbols.rs), the symbol search half:
+//! root set = corpus entity class defs (same stance as TS mappingIndexesByRoot -- interface/component
+//! defs are not indexed separately and are traced via ownerName); each root walks the effective folding closure
+//! (own -> interfaces -> parent chain, first-wins dedup) yielding properties/
+//! methods hits, while component slots use a separate slot face (local + parent chain Components section, slot names
+//! deduped, then each slot walks the component's own folding closure -- the same shape as the TS collectMethodDefinitions component arm
+//! ). Prefix filtering is case-insensitive + trim (same stance as the TS needle), sorted by
+//! rootName -> symbolName -> line (the corpus is all ASCII, so byte order = locale order).
 //!
-//! 诚实边界(登记,不冒充):TS effectivePropertyKey =
-//! `fullPath::sortedFlagDomains`,去重发生在 effective 合并层(顶层属性
-//! 粒度,first-wins 整树吞并——败者的子树整体不产符号),本面同构:顶层
-//! 按 `name + 排序旗标` 键去重(语料顶层 fullPath=name),胜者子树递归
-//! 不再去重(TS pushProperty 无递归去重)。TS rootName 来自 entities.xml
-//! 实体名,本面取 def basename(语料两值恒同;异名登记册场景归接线批)。
+//! Honest boundary (registered, not faked): TS effectivePropertyKey =
+//! `fullPath::sortedFlagDomains`, dedup happens at the effective merge layer (top-level property
+//! granularity, first-wins whole-tree absorption -- the loser's subtree produces no symbols); this face mirrors it: top-level
+//! dedup by `name + sort flags` key (corpus top-level fullPath=name), and the winner's subtree is no longer recursively
+//! deduped (TS pushProperty has no recursive dedup). TS rootName comes from the entities.xml
+//! entity name, while this face takes the def basename (the two values are always equal in the corpus; the alias-register scenario belongs to the wiring batch).
 //!
-//! LSP 接线(textDocument/workspaceSymbol server.rs/rpc.rs)留接线批,
-//! 本批零接 server.rs 纯库不变。
+//! LSP wiring (textDocument/workspaceSymbol server.rs/rpc.rs) is left to the wiring batch;
+//! this batch adds no server.rs wiring and the pure library is unchanged.
 
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -29,37 +29,37 @@ use kode_parser::model::PropertyDef;
 
 use crate::hover::{category_of, Category, HoverEngine};
 
-/// 三段取数器(DefFile 字段直读)。
+/// Three-section extractor (direct DefFile field reads).
 type SectionMethods = fn(&kode_parser::model::DefFile) -> &Vec<kode_parser::model::MethodDef>;
 
-/// 三段顺序与收集序一致(kode-parser DefFile 字段序;TS
-/// DEF_METHOD_SECTIONS 同序)。
+/// Section order matches collection order (kode-parser DefFile field order; the TS
+/// DEF_METHOD_SECTIONS has the same order).
 const METHOD_SECTIONS: &[(&str, SectionMethods)] = &[
     ("BaseMethods", |d| &d.base_methods),
     ("CellMethods", |d| &d.cell_methods),
     ("ClientMethods", |d| &d.client_methods),
 ];
 
-/// 检索命中(TS WorkspaceDefSymbolHit 同构;搜索面不携带槽名/旗标——
-/// provider containerName 用 rootName·section,identity 细节只在跳转面)。
+/// Search hit (mirrors TS WorkspaceDefSymbolHit; the search face carries no slot name/flags --
+/// the provider containerName uses rootName·section, identity details live only on the jump face).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceSymbolHit {
     pub symbol_name: String,
     /// "property" | "method"。
     pub kind: &'static str,
-    /// 仅 method 在场;TS hit.section 同口径(property 无段)。
+    /// Present only for methods; same stance as TS hit.section (property has no section).
     pub section: Option<&'static str>,
     pub root_name: String,
     pub root_def_file: String,
-    /// 声明落点(接口/父类/组件 def;TS hit.defFile = identity 落点)。
+    /// Declaration site (interface/parent/component def; TS hit.defFile = identity site).
     pub def_file: String,
-    /// 1-based 声明行(defParser/LineMap 同口径)。
+    /// 1-based declaration line (same stance as defParser/LineMap).
     pub line: u32,
 }
 
-/// 属性子树递归上下文:根名/根落点/声明落点/needle 对同一属性树恒定
-/// (递归仅 prop/full_path 变化)。
+/// Property subtree recursion context: root name/root site/declaration site/needle are constant for the same property tree
+/// (recursion changes only prop/full_path).
 struct PropertyHitContext<'a> {
     root_name: &'a str,
     root_def: &'a str,
@@ -68,8 +68,8 @@ struct PropertyHitContext<'a> {
 }
 
 impl HoverEngine {
-    /// 语料 entity 类 def 全集即 root 集(路径序确定性;TS root 发现序在
-    /// 最终排序后被归一,镜像与 golden 均以路径序迭代)。
+    /// The full set of corpus entity class defs is the root set (deterministic path order; the TS root discovery order is
+    /// normalized after final sorting, and both the mirror and golden iterate in path order).
     pub(crate) fn workspace_symbol_roots(&self) -> Vec<(String, String)> {
         let mut roots = Vec::new();
         for path in self.corpus_defs.iter() {
@@ -86,8 +86,8 @@ impl HoverEngine {
         roots
     }
 
-    /// 宿主链上的组件槽(local + parent 链 Components 段,槽名小写去重
-    /// first-wins——TS semantics.components 折叠同口径;接口 def 不产槽)。
+    /// Component slots on the host chain (local + parent chain Components section, slot names deduped lowercased
+    /// first-wins -- same stance as the TS semantics.components fold; interface defs produce no slots).
     pub(crate) fn component_slot_defs(&self, root_def: &str) -> Vec<(String, String)> {
         let mut out = Vec::new();
         let mut seen_slots = BTreeSet::new();
@@ -114,8 +114,8 @@ impl HoverEngine {
         out
     }
 
-    /// 前缀检索(快速搜索决策核)。空前缀 = 全集;needle trim + 小写,
-    /// 符号名 toLowerCase().startsWith(needle)(TS 同口径)。
+    /// Prefix search (quick-search decision core). Empty prefix = full set; needle is trimmed + lowercased,
+    /// and the symbol name must satisfy toLowerCase().startsWith(needle) (same stance as TS).
     pub fn workspace_symbols_by_prefix(&self, prefix: &str) -> Vec<WorkspaceSymbolHit> {
         let needle = prefix.trim().to_lowercase();
         let mut hits = Vec::new();
@@ -134,13 +134,13 @@ impl HoverEngine {
         hits
     }
 
-    /// 一次折叠闭包(first-wins 去重按顶层属性 `name + 排序旗标`/`段+name`)
-    /// 的命中入列。属性键 TS effectivePropertyKey
-    /// (`fullPath::sortedFlagDomains`)同构——语料顶层 fullPath=name,去重
-    /// 在 effective 合并层(顶层属性粒度),胜者子树递归不再去重
-    /// (TS pushProperty 无递归去重);方法键 = 段 + 方法名(TS
-    /// effectiveMethodMaps 同构)。去重发生在前缀过滤之前(先折叠后过滤,
-    /// 两者对同名符号等价)。
+    /// One folding closure (first-wins dedup by top-level property `name + sort flags`/`section+name`)
+    /// collects the hits. The property key mirrors TS effectivePropertyKey
+    /// (`fullPath::sortedFlagDomains`) -- corpus top-level fullPath=name, and dedup
+    /// happens at the effective merge layer (top-level property granularity); the winner's subtree is not recursively deduped
+    /// (TS pushProperty has no recursive dedup); the method key = section + method name (same shape as the TS
+    /// effectiveMethodMaps). Dedup happens before prefix filtering (fold first, filter later,
+    /// which is equivalent for same-named symbols).
     fn push_fold_hits(
         &self,
         hits: &mut Vec<WorkspaceSymbolHit>,
@@ -160,8 +160,8 @@ impl HoverEngine {
                 domains.sort();
                 let key = format!("{}\u{1}{}", prop.name, domains.join("\u{2}"));
                 if !seen_props.insert(key) {
-                    // 败者整树吞并:子树不产符号(TS effectivePropertyMap
-                    // 首条遮蔽同构)。
+                    // Whole-tree absorption of the loser: its subtree produces no symbols (same as the TS effectivePropertyMap
+                    // first-entry shadowing).
                     continue;
                 }
                 let ctx = PropertyHitContext {
@@ -195,9 +195,9 @@ impl HoverEngine {
         }
     }
 
-    /// 属性子树命中入列(TS pushProperty 递归序:self → children 按声明序
-    /// → arrayElement;递归层不去重,全路径仅作 TS fullPath 同构的遍历
-    /// 线索,命中符号名 = 叶名、落点 = 声明 def、行 = 叶声明行)。
+    /// Property subtree hits are collected (TS pushProperty recursion order: self -> children in declaration order
+    /// -> arrayElement; recursion does not dedup, the full path only serves as a traversal clue mirroring TS fullPath,
+    /// and the hit symbol name = leaf name, site = declaring def, line = leaf declaration line).
     fn push_property_hits(
         &self,
         hits: &mut Vec<WorkspaceSymbolHit>,
@@ -227,13 +227,13 @@ impl HoverEngine {
     }
 }
 
-/// needle 为空恒真;否则符号名小写 startsWith(TS 大小写不敏感同口径)。
+/// Empty needle is always true; otherwise the lowercased symbol name must startWith it (same case-insensitive stance as TS).
 fn symbol_matches_prefix(symbol_name: &str, needle: &str) -> bool {
     needle.is_empty() || symbol_name.to_lowercase().starts_with(needle)
 }
 
 // ---------------------------------------------------------------------------
-// golden 第三面(确定性探针:符号名全集派生前缀 + 负例 + 全集空前缀)
+// Golden third face (determinism probe: prefixes derived from the full symbol name set + negative cases + empty prefix over the full set)
 // ---------------------------------------------------------------------------
 
 pub const WORKSPACE_SYMBOLS_GOLDEN_REL_PATH: &str =
@@ -243,13 +243,13 @@ pub const WORKSPACE_SYMBOLS_GOLDEN_REL_PATH: &str =
 #[serde(rename_all = "camelCase")]
 struct GoldenDump<'a> {
     generator: &'a str,
-    /// entity root 数(接口/组件 def 不入)。
+    /// Number of entity roots (interface/component defs do not count).
     root_count: usize,
-    /// 全集去重符号名数。
+    /// Number of deduped symbol names in the full set.
     symbol_count: usize,
     probe_count: usize,
     hit_count: usize,
-    /// 空前缀命中数(全集)。
+    /// Number of hits for the empty prefix (full set).
     universe_count: usize,
     probes: Vec<GoldenProbe>,
 }
@@ -261,7 +261,7 @@ struct GoldenProbe {
     hits: Vec<WorkspaceSymbolHit>,
 }
 
-/// 取 UTF-8 前两字符(语料符号名 ASCII;非 ASCII 走逐字符切分)。
+/// Take the first two UTF-8 characters (corpus symbol names are ASCII; non-ASCII is split per character).
 fn first_two_chars(name: &str) -> Option<String> {
     let mut chars = name.chars();
     let first = chars.next()?;
@@ -269,12 +269,12 @@ fn first_two_chars(name: &str) -> Option<String> {
     Some(format!("{first}{second}"))
 }
 
-/// 探针集(确定性派生,不另起探测面):
-/// - 每个全集符号名原形(精确命中臂);
-/// - 每个符号名小写前两字符(截断前缀臂);
-/// - 每个符号名原形前两字符(大小写折叠臂:大写 needle 命中小写符号);
-/// - 负例 "zz"/"qq"(语料恒空命中,防全绿退化);
-/// - 空前缀一次(全集)。
+/// Probe set (deterministically derived, no separate probe face):
+/// - each full-set symbol name verbatim (exact-hit arm);
+/// - the lowercased first two characters of each symbol name (truncated-prefix arm);
+/// - the verbatim first two characters of each symbol name (case-folding arm: uppercase needle hits lowercase symbols);
+/// - negative cases "zz"/"qq" (always empty in the corpus, guarding against all-green degradation);
+/// - the empty prefix once (full set).
 fn derive_probes(universe: &[WorkspaceSymbolHit]) -> Vec<String> {
     let mut names: BTreeSet<&str> = BTreeSet::new();
     for hit in universe {
@@ -335,7 +335,7 @@ pub fn dump_workspace_symbols_golden(repo_root: &Path) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// 单元钉(合成语料;RUST-149 横切见尾两钉)
+// Unit pins (synthetic corpus; for the RUST-149 cross-cut see the last two pins)
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -359,8 +359,8 @@ mod tests {
 
     const A_ENTITIES: &str =
         "<root>\n  <Avatar> scripts/entity_defs/Avatar.def </Avatar>\n</root>\n";
-    /// 宿主:own 属性 hp/level、三段方法(同名跨段去重臂)、接口折入、
-    /// 组件槽、父类供 Monster 覆盖。
+    /// Host: own properties hp/level, three-section methods (same-name cross-section dedup arm), interface folding,
+    /// component slots, and a parent class for Monster to override.
     const A_AVATAR: &str = "<root>\n\
         \x20 <Properties>\n\
         \x20   <hp>\n        <Type> UINT32 </Type>\n      </hp>\n\
@@ -376,8 +376,8 @@ mod tests {
         \x20 <CellMethods>\n    <onTalk>\n      <Arg> UINT32 </Arg>\n    </onTalk>\n    <onMove>\n      <Exposed>true</Exposed>\n    </onMove>\n  </CellMethods>\n\
         \x20 <ClientMethods>\n    <onUi>\n      <Arg> FLOAT </Arg>\n    </onUi>\n  </ClientMethods>\n\
         </root>\n";
-    /// 父类独有声明由 Avatar.def 承载(parentOnly;见 A_AVATAR)。    /// 接口:shared(压父类同名)/roleExtra;接口不跟随 Parent(A_PAIRED
-    /// 的 Parent 不折)。
+    /// Parent-only declarations live on Avatar.def (parentOnly; see A_AVATAR).    /// Interface: shared (overrides same-named parent)/roleExtra; interfaces do not follow Parent (A_PAIRED
+    /// 's Parent is not folded).
     const A_ROLE: &str = "<root>\n\
         \x20 <Properties>\n\
         \x20   <shared>\n        <Type> INT32 </Type>\n      </shared>\n\
@@ -385,19 +385,19 @@ mod tests {
         \x20 </Properties>\n\
         \x20 <BaseMethods>\n    <onRoleRpc>\n      <Arg> UINT32 </Arg>\n    </onRoleRpc>\n  </BaseMethods>\n\
         </root>\n";
-    /// 接口+父类混合实体:接口 shared 压父类 shared(折叠序臂)。
+    /// Mixed interface + parent entity: interface shared overrides parent shared (fold-order arm).
     const A_MIXED: &str = "<root>\n\
         \x20 <Parent> Avatar </Parent>\n\
         \x20 <Interfaces>\n    <interface> ROLE </interface>\n  </Interfaces>\n\
         </root>\n";
-    /// 子类:hp 覆盖父类。
+    /// Subclass: hp overrides the parent.
     const A_MONSTER: &str = "<root>\n\
         \x20 <Parent> Avatar </Parent>\n\
         \x20 <Properties>\n\
         \x20   <hp>\n        <Type> UINT16 </Type>\n      </hp>\n\
         \x20 </Properties>\n\
         </root>\n";
-    /// 组件与父组件(槽内折叠闭包臂)。
+    /// Component and parent component (in-slot folding closure arm).
     const A_TURRET: &str = "<root>\n\
         \x20 <Parent> BaseTurret </Parent>\n\
         \x20 <Properties>\n\
@@ -410,9 +410,9 @@ mod tests {
         \x20   <range>\n        <Type> FLOAT </Type>\n      </range>\n\
         \x20 </Properties>\n\
         </root>\n";
-    /// 嵌套面合成语料:FIXED_DICT 子属性(`cfg` 的 `<Properties>`)+ ARRAY
-    /// `<of>` 合成 value(`slots` 的 `<Type>/<of>`;元素子属性取自
-    /// `<Type>/<Properties>`,TS parseProperties 同构)。
+    /// Nested-face synthetic corpus: FIXED_DICT sub-properties (`cfg`'s `<Properties>`) + ARRAY
+    /// `<of>` synthesized value (`slots`'s `<Type>/<of>`; element sub-properties come from
+    /// `<Type>/<Properties>`, same shape as TS parseProperties).
     const A_DICT: &str = "<root>\n\
         \x20 <Properties>\n\
         \x20   <cfg>\n\
@@ -431,8 +431,8 @@ mod tests {
         \x20   </slots>\n\
         \x20 </Properties>\n\
         </root>\n";
-    /// 接口:cfg 子属性 depth(实体 own cfg 胜出时应整树吞并——败者子树
-    /// 不产符号)。
+    /// Interface: cfg sub-property depth (when the entity's own cfg wins, the whole tree should be absorbed -- the loser's subtree
+    /// produces no symbols).
     const A_DICT_INTERFACE: &str = "<root>\n\
         \x20 <Properties>\n\
         \x20   <cfg>\n\
@@ -443,8 +443,8 @@ mod tests {
         \x20   </cfg>\n\
         \x20 </Properties>\n\
         </root>\n";
-    /// own cfg(子属性 width)压接口 cfg(子属性 depth):胜者子树在场,
-    /// 败者子树整树吞并。
+    /// own cfg (sub-property width) overrides interface cfg (sub-property depth): the winner's subtree is present
+    /// and the loser's subtree is wholly absorbed.
     const A_DICT_MIXED: &str = "<root>\n\
         \x20 <Interfaces>\n    <interface> DICTROLE </interface>\n  </Interfaces>\n\
         \x20 <Properties>\n\
@@ -456,10 +456,10 @@ mod tests {
         \x20   </cfg>\n\
         \x20 </Properties>\n\
         </root>\n";
-    /// RUST-139 批 6:接口条目元素形态(首个非注释子节点是元素,跳过元素间
-    /// 纯空白文本)。接口名 = 首元素标签名 GadgetIface;接口 def 独有属性
-    /// gadgetOnly 经元素形态条目折入实体 root。修前 `<interface>` 内首个
-    /// 子节点是换行缩进空白文本 → 取到空串 → 条目整体丢失。
+    /// RUST-139 batch 6: interface entry element form (the first non-comment child node is an element, skipping inter-element
+    /// whitespace-only text). Interface name = the first element's tag name GadgetIface; an interface-def-only property
+    /// gadgetOnly folds into the entity root via the element-form entry. Before the fix, the first
+    /// child node inside `<interface>` was newline-indent whitespace text -> an empty string was read -> the whole entry was lost.
     const A_ELEM_IFACE: &str = "<root>\n\
         \x20 <Properties>\n\
         \x20   <gadgetOwn>\n        <Type> UINT8 </Type>\n      </gadgetOwn>\n\
@@ -475,7 +475,7 @@ mod tests {
         \x20   <gadgetOnly>\n        <Type> STRING </Type>\n      </gadgetOnly>\n\
         \x20 </Properties>\n\
         </root>\n";
-    /// 跨 root 同名实体(root 隔离臂)。
+    /// Same-named entity across roots (root isolation arm).
     const B_ENTITIES: &str =
         "<root>\n  <Avatar> scripts/entity_defs/Avatar.def </Avatar>\n</root>\n";
     const B_AVATAR: &str = "<root>\n\
@@ -524,9 +524,9 @@ mod tests {
         hits.iter().map(|hit| hit.def_file.as_str()).collect()
     }
 
-    /// effective 折叠序:own 压接口/父类(hp 在 Monster root 落 Monster.def,
-    /// 在 Avatar root 落 Avatar.def);接口压父类(Mixed 的 shared 落
-    /// ROLE.def 而非 Avatar.def);父类独有折入(parentOnly)。
+    /// effective fold order: own overrides interface/parent (hp lands on Monster.def under the Monster root,
+    /// and on Avatar.def under the Avatar root); interface overrides parent (Mixed's shared lands on
+    /// ROLE.def rather than Avatar.def); parent-only declarations fold in (parentOnly).
     #[test]
     fn fold_order_first_wins_matches_ts_effective_sets() {
         let (_registry, engine) = build();
@@ -561,9 +561,9 @@ mod tests {
         );
     }
 
-    /// 方法段去重键 = 段 + 名:跨段同名各自成 hit,同段同名 first-wins
-    /// (Avatar onTalk Base/Cell 双 hit;Monster 的 Base onTalk 仍落
-    /// Avatar.def——Monster 未覆盖方法)。
+    /// Method section dedup key = section + name: the same name across sections yields separate hits, while the same name in one section is first-wins
+    /// (Avatar onTalk gets Base/Cell double hits; Monster's Base onTalk still lands on
+    /// Avatar.def -- Monster does not override the method).
     #[test]
     fn method_dedupe_is_per_section() {
         let (_registry, engine) = build();
@@ -586,9 +586,9 @@ mod tests {
         );
     }
 
-    /// 组件槽独立面:槽内声明入 hit(落点=组件 def),槽内折叠闭包
-    /// (Turret Parent BaseTurret → range 折入);宿主 effective 面
-    /// 不吞组件声明(去重键不跨槽面)。
+    /// Component slots form a separate face: in-slot declarations become hits (site = component def), and the in-slot folding closure
+    /// (Turret Parent BaseTurret -> range folds in); the host effective face
+    /// does not absorb component declarations (dedup keys do not cross the slot face).
     #[test]
     fn component_slot_entries_emit_with_slot_closure() {
         let (_registry, engine) = build();
@@ -614,8 +614,8 @@ mod tests {
         );
     }
 
-    /// root 集 = entity 类 def:接口/组件 def 不是 root(ROLE/Turret 只经
-    /// 实体闭包出现);跨 root 同名实体各自成 root 且互不吞(hit 归属
+    /// root set = entity class defs: interface/component defs are not roots (ROLE/Turret appear only through
+    /// entity closures); same-named entities across roots each become a root and do not absorb each other (hit attribution
     /// root_name)。
     #[test]
     fn roots_are_entity_defs_only() {
@@ -646,13 +646,13 @@ mod tests {
         }
     }
 
-    /// 前缀口径:trim + 大小写不敏感(TS needle 同构);空前缀=全集。
+    /// Prefix stance: trim + case-insensitive (same shape as the TS needle); empty prefix = full set.
     #[test]
     fn prefix_filter_trims_and_folds_case() {
         let (_registry, engine) = build();
         let universe = engine.workspace_symbols_by_prefix("");
         let padded = engine.workspace_symbols_by_prefix("  ONTA  ");
-        // Avatar/Mixed/Monster 三 root(后两者经父链折入)× Base/Cell 双段。
+        // Three roots Avatar/Mixed/Monster (the latter two folded in via parent chain) x Base/Cell two sections.
         assert_eq!(padded.len(), 6, "trim + 大写 needle 命中小写符号");
         assert_eq!(padded[0].symbol_name, "onTalk");
         assert_eq!(padded[0].section, Some("BaseMethods"));
@@ -669,8 +669,8 @@ mod tests {
         }
     }
 
-    /// 排序面:rootName → symbolName → line 字节序;跨 root 同名命中按
-    /// rootName 归位(Avatar.proj-a < Avatar.proj-b)。
+    /// Sort face: rootName -> symbolName -> line byte order; same-named hits across roots are placed by
+    /// rootName tie-breaking (Avatar.proj-a < Avatar.proj-b).
     #[test]
     fn sort_order_root_symbol_line() {
         let (_registry, engine) = build();
@@ -691,7 +691,7 @@ mod tests {
             hp_hits,
             vec![
                 "/proj-a/scripts/entity_defs/Avatar.def",
-                // 同 (rootName, symbolName, line) 平位按迭代序稳定(路径序)。
+                // Ties on (rootName, symbolName, line) stay stable in iteration order (path order).
                 "/proj-b/scripts/entity_defs/Avatar.def",
                 "/proj-a/scripts/entity_defs/Mixed.def",
                 "/proj-a/scripts/entity_defs/Monster.def",
@@ -700,8 +700,8 @@ mod tests {
         );
     }
 
-    /// RUST-149 横切(root 移除):撤掉 proj-b 后其 root 与命中扇出摘除
-    /// (不虚报);proj-a 域命中不变。
+    /// RUST-149 cross-cut (root removal): after proj-b is dropped, its root and hit fan-out are removed
+    /// (no phantom hits); hits in the proj-a domain stay unchanged.
     #[test]
     fn root_removal_drops_hits_and_keeps_other_roots() {
         let (registry, mut engine) = build();
@@ -723,8 +723,8 @@ mod tests {
             .any(|hit| hit.root_def_file == "/proj-a/scripts/entity_defs/Avatar.def"));
     }
 
-    /// RUST-149 横切(stale 替位):同路径 def 换代即换命中(不虚报旧符号),
-    /// stale/cancel/cold 对同步纯面 N-A(如登记)。
+    /// RUST-149 cross-cut (stale replacement): a newer def generation on the same path swaps the hits (no stale symbols reported),
+    /// stale/cancel/cold are N-A for this synchronous pure face (registration).
     #[test]
     fn def_update_swaps_hits_same_path() {
         let (registry, mut engine) = build();
@@ -745,10 +745,10 @@ mod tests {
             .any(|hit| hit.root_def_file.starts_with("/proj-b") && hit.symbol_name == "renamed"));
     }
 
-    /// 嵌套面递归(TS pushProperty 同构):FIXED_DICT 子属性在场、ARRAY
-    /// `<of>` 合成 value 在场且行=父行、元素子属性取自 `<Type>/<Properties>`。
-    /// 命中经全局排序(rootName → symbolName → line),断言以同键排序后
-    /// 集合比对(递归序本身由 TS 对拍 golden 钉)。
+    /// Nested-face recursion (isomorphic to TS pushProperty): FIXED_DICT child properties present, ARRAY
+    /// synthetic `<of>` value present with line = parent line, element child properties taken from `<Type>/<Properties>`.
+    /// Hits go through the global ordering (rootName → symbolName → line); assertions compare sets sorted by the same keys,
+    /// so set comparison holds (the recursion order itself is pinned by the TS parity golden).
     #[test]
     fn nested_property_symbols_recurse_in_push_order() {
         let (_registry, engine) = build();
@@ -764,8 +764,8 @@ mod tests {
             ("width".to_string(), dict_def.to_string(), 6),
             ("height".to_string(), dict_def.to_string(), 9),
             ("slots".to_string(), dict_def.to_string(), 14),
-            // value = 合成元素:名恒 value,行 = 父行(slots),元素子属性
-            // pos 取自 `<Type>/<Properties>`。
+            // value = synthesized element: name is always value, line = parent line (slots), element child properties
+            // pos taken from `<Type>/<Properties>`.
             ("value".to_string(), dict_def.to_string(), 14),
             ("pos".to_string(), dict_def.to_string(), 19),
         ];
@@ -777,9 +777,9 @@ mod tests {
         );
     }
 
-    /// 败者整树吞并:own cfg(子属性 width)压接口 cfg(子属性 depth),
-    /// 胜者子树在场、败者子树整体不产符号(TS effectivePropertyMap
-    /// 首条遮蔽同构——去重发生在 effective 合并层而非递归层)。
+    /// The loser's whole tree is swallowed: own cfg (child property width) overrides interface cfg (child property depth),
+    /// winner subtree present, loser subtree yields no symbols at all (same shape as the first-entry shadowing in the TS effectivePropertyMap
+    /// — dedup happens at the effective merge layer, not the recursion layer).
     #[test]
     fn losing_property_subtree_is_wholly_discarded() {
         let (_registry, engine) = build();
@@ -812,10 +812,10 @@ mod tests {
         );
     }
 
-    /// RUST-139 批 6:接口条目元素形态。`<interface>\n  <X/>\n</interface>`
-    /// 首个非注释子节点是换行缩进空白文本(修前取到空串 → 条目丢失)与
-    /// 元素 `<X/>`;修后接口名 = 首元素标签名 X,接口 def 属性折入实体。
-    /// 纯文本形态条目既有臂不回归(A_AVATAR ROLE)。
+    /// RUST-139 batch 6: interface entry element form. `<interface>\n  <X/>\n</interface>`
+    /// whose first non-comment child node is newline-indented whitespace text (pre-fix an empty string was picked → entry lost) plus
+    /// the element `<X/>`; after the fix the interface name = first element tag name X, and interface def properties fold into the entity.
+    /// The existing arm for plain-text-form entries does not regress (A_AVATAR ROLE).
     #[test]
     fn element_child_interface_entry_folds_interface_symbols() {
         let (_registry, engine) = build();
@@ -832,7 +832,7 @@ mod tests {
             ],
             "gadgetOnly(元素形态接口折入)+gadgetOwn(own),按 symbolName 排序"
         );
-        // 纯文本形态接口条目仍折入(未回归)。
+        // Plain-text-form interface entries still fold in (no regression).
         let role = engine
             .workspace_symbols_by_prefix("roleExtra")
             .into_iter()

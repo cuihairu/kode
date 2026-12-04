@@ -27,7 +27,7 @@ import { resolveActiveProfile } from './activeProfile';
 import { applyWaitAtStartupEnv } from './debugpyWaitAtStartup';
 
 /**
- * KBEngine 服务器组件信息
+ * KBEngine server component info
  */
 export interface ServerComponent {
   name: string;
@@ -37,12 +37,12 @@ export interface ServerComponent {
   order: number;
   required: boolean;
   description: string;
-  /** 直接依赖(RUN-005):依赖键为组件名;组外依赖不参与排序,运行期就绪判定拦截 */
+  /** Direct dependencies (RUN-005): dependency keys are component names; out-of-group dependencies do not join ordering and are intercepted by the runtime readiness check */
   dependsOn?: readonly string[];
 }
 
 /**
- * KBEngine 服务器组件定义
+ * KBEngine server component definition
  */
 export const SERVER_COMPONENTS: ServerComponent[] = [
   {
@@ -148,7 +148,7 @@ export const SERVER_COMPONENTS: ServerComponent[] = [
 ];
 
 /**
- * 服务器进程状态
+ * Server process state
  */
 export enum ServerStatus {
   Stopped = 'stopped',
@@ -159,11 +159,11 @@ export enum ServerStatus {
 }
 
 /**
- * 运行中的服务器信息
+ * Running server info
  */
 export interface RunningServer {
   component: ServerComponent;
-  /** 实例标识(RUN-001):默认实例为 DEFAULT_TARGET_ID,显式命名的多实例各自持有 */
+  /** Instance identifier (RUN-001): the default instance is DEFAULT_TARGET_ID; explicitly named multi-instances each hold their own */
   targetId: string;
   /**
    * The IDE-owned child handle; null for IDE-UX-011 adopted instances (started
@@ -182,9 +182,9 @@ export interface RunningServer {
   logs: string[];
   logOrigin?: string;
   /**
-   * 启动解析快照(PRJ-012):本实例启动那一刻实际使用的引擎 bin 与配置根
-   * 及当时活动 profile 的稳定 ID(无 profile 为 null)。启动时一次写定,
-   * 此后 profile 切换不改变已运行实例的身份——下一次启动才用新选择。
+   * Launch-resolution snapshot (PRJ-012): the engine bin and config root actually used at this instance's launch moment
+   * and the stable ID of the then-active profile (null when there is no profile). Written once at launch;
+   * afterwards profile switching does not change a running instance's identity — the next launch uses the new selection.
    */
   binPath: string;
   configPath: string;
@@ -202,23 +202,23 @@ export interface RunningServer {
    * scoped process record is always addressed exactly.
    */
   key: string;
-  /** 就绪等待放弃原因(RUN-004):超时/取消后等待终止,状态保持 Starting,绝不误标 Running */
+  /** Readiness-wait abandonment reason (RUN-004): after timeout/cancel the wait terminates, state stays Starting, never mislabeled Running */
   readinessGivenUp?: 'timeout' | 'cancelled';
-  /** 就绪等待取消柄(RUN-004):stopComponent 置位,等待轮询即终止 */
+  /** Readiness-wait cancel handle (RUN-004): stopComponent sets it, and the wait polling terminates immediately */
   readinessCancel?: { aborted: boolean };
 }
 
 /**
- * 多实例目标 ID(RUN-001):省略 targetId 的启动走默认实例,登记键保持纯
- * 组件名,UI 树/命令/调试注入等既有调用面零变化;显式命名的实例登记键
- * 为 `组件名#targetId`,同组件多实例互不覆盖进程记录。
+ * Multi-instance target ID (RUN-001): launches omitting targetId go to the default instance, the registration key stays the pure
+ * component name, and existing call faces like the UI tree/commands/debug injection are unchanged; an explicitly named instance's registration key
+ * is `<component>#targetId`, so multiple instances of one component never overwrite each other's process records.
  */
 export const DEFAULT_TARGET_ID = 'default';
 
 /**
- * kbengine.binPath 默认值(CFG-01):零配置时假设引擎二进制在工作区自身
- * `<ws>/kbe/bin/server`;不在盘时回落 detectBinPath 扫描(标准布局 assets
- * 与 kbe/ 兄弟目录等候选),扫描也落空返回空串由启动检查链报警。
+ * kbengine.binPath default value (CFG-01): with zero config, assume the engine binary is in the workspace's own
+ * `<ws>/kbe/bin/server`; when not on disk fall back to a detectBinPath scan (candidates like the standard-layout assets
+ * and kbe/ sibling directories); when the scan also fails, return an empty string and let the launch check chain raise the alarm.
  */
 export const KBENGINE_BIN_PATH_DEFAULT = '${workspaceFolder}/kbe/bin/server';
 
@@ -290,12 +290,12 @@ export function parseServerKey(key: string): { componentName: string; targetId: 
 
 const READINESS_PROBE_TIMEOUT_MS = 1000;
 const READINESS_PROBE_INTERVAL_MS = 250;
-/** 就绪等待默认上限(RUN-004):到期放弃等待并报告 target;null 可显式关闭 */
+/** Readiness-wait default cap (RUN-004): on expiry give up waiting and report the target; null explicitly disables it */
 const READINESS_WAIT_TIMEOUT_MS = 60000;
 
-/** 依赖等待截止毫秒数(与 READINESS_WAIT_TIMEOUT_MS 同源):显式 null = 无限
- * 等待(与 waitForTargetDependencies 的 null 契约一致),undefined = 默认 60s。
- * startTargetGroup 用此收束,不用 `??` 以免把显式 null 改写成默认值。 */
+/** Dependency-wait deadline in milliseconds (same source as READINESS_WAIT_TIMEOUT_MS): explicit null = wait
+ * forever (consistent with waitForTargetDependencies's null contract), undefined = the default 60s.
+ * startTargetGroup narrows with this, not `??`, so an explicit null is not rewritten into the default. */
 export function resolveDependencyWaitDeadline(
   dependencyTimeoutMs: number | null | undefined,
   defaultMs: number = READINESS_WAIT_TIMEOUT_MS
@@ -304,8 +304,8 @@ export function resolveDependencyWaitDeadline(
 }
 
 /**
- * 组启动请求(RUN-006):component=组件名,targetId=实例(dependsOn 缺省取
- * 组件声明链,可显式覆盖;readinessProbe 透传 startComponent 注入口)
+ * Group launch request (RUN-006): component = component name, targetId = instance (dependsOn defaults to the
+ * component declaration chain and can be overridden explicitly; readinessProbe passes through the startComponent injection port)
  */
 export interface GroupTargetRequest {
   component: string;
@@ -314,7 +314,7 @@ export interface GroupTargetRequest {
   readinessProbe?: (() => Promise<boolean>) | null;
 }
 
-/** 组启动单目标结局(already-running=目标已在册,不重启如实上报;probe-*=IDE-UX-005 超时实例重探测) */
+/** Group launch per-target outcome (already-running = target already registered, no restart, reported as-is; probe-* = IDE-UX-005 timeout instance re-probe) */
 export type TargetOutcomeKind = 'started' | 'already-running' | 'probe-ready' | 'probe-still-starting' | 'dependency-failed' | 'dependency-timeout' | 'spawn-failed' | 'not-found';
 
 export interface TargetOutcome {
@@ -322,11 +322,11 @@ export interface TargetOutcome {
   component: string;
   targetId: string;
   outcome: TargetOutcomeKind;
-  /** 未启动时的责任依赖键 */
+  /** Owed dependency keys, un-started case */
   dependency?: string;
 }
 
-/** 组启动报告:环时零启动只报环路径 */
+/** Group launch report: on a cycle, zero launches and only the cycle path is reported */
 export interface TargetGroupReport {
   order?: string[];
   cycle?: string[];
@@ -352,10 +352,10 @@ export interface FailedLaunchRecord {
 }
 
 /**
- * 组件就绪探针(RUN-003):配置开了 telnet 的组件用其目标端口做真实 TCP
- * 连通探针(makeProbeOne 真套接字),探针通过才推进 Running;无匹配目标
- * (未开 telnet/端口无效)不猜端口,返回 undefined 回落固定宽限期。
- * getTargets 可注入(测试)。
+ * Component readiness probe (RUN-003): a component with telnet configured uses its target port for a real TCP
+ * connectivity probe (makeProbeOne real socket); Running is advanced only when the probe passes; with no matching target
+ * (no telnet/invalid port) the port is not guessed — returns undefined and falls back to the fixed grace period.
+ * getTargets is injectable (tests).
  */
 export function createComponentReadinessProbe(
   componentName: string,
@@ -371,10 +371,10 @@ export function createComponentReadinessProbe(
 }
 
 /**
- * 进程启动端口(docs/redesign.md L2):默认实现透传 child_process.spawn,
- * 生产行为不变;测试可注入记录型/故障注入型 runner,或与
- * tests/sim/fakeComponentBin 的假组件二进制组合做真实进程编排。
- * detached(RUN-007):POSIX 下建进程组,停止时可全组终止。
+ * Process launch port (docs/redesign.md L2): the default implementation passes through child_process.spawn,
+ * so production behavior is unchanged; tests can inject a recording/fault-injecting runner, or combine with the
+ * fake component binary at tests/sim/fakeComponentBin for real process orchestration.
+ * detached (RUN-007): on POSIX create a process group so a stop can kill the whole group.
  */
 export interface ProcessRunner {
   spawn(command: string, args: string[], options: {
@@ -386,7 +386,7 @@ export interface ProcessRunner {
 }
 
 const defaultProcessRunner: ProcessRunner = {
-  // WIN-2:.cmd/.bat 经 cmd /c(见 spawnProcess),其余原样
+  // WIN-2: .cmd/.bat go through cmd /c (see spawnProcess), the rest are used as-is
   spawn: (command, args, options) => spawnProcess(command, args, options)
 };
 
@@ -430,7 +430,7 @@ function keyMatchesBase(entryKey: string, base: string): boolean {
 }
 
 /**
- * KBEngine 服务器管理器
+ * KBEngine server manager
  */
 export class KBEngineServerManager {
   private runningServers: Map<string, RunningServer> = new ServerRegistryMap();
@@ -442,8 +442,8 @@ export class KBEngineServerManager {
   readonly onDidChangeStatus = this._onDidChangeStatus.event;
 
   private outputChannels: Map<string, vscode.OutputChannel> = new Map();
-  // AUD-038(R2-F14):组启动的失败目标登记(供命令层选择重试)。键=buildServerKey;
-  // 目标转为 started/already-running 时清除(不再是失败),失败结局保留原因。
+  // AUD-038 (R2-F14): registry of failed targets from group launches (for the command layer to pick retries). Key = buildServerKey;
+  // cleared when a target turns started/already-running (no longer failed); failed outcomes keep their reason.
   private failedTargets = new Map<string, TargetOutcome>();
   // IDE-UX-013: latest failure archive keyed by registry key ('error' state not
   // initiated by a stop); the tree face hangs the one-jump failed-log row on it,
@@ -463,7 +463,7 @@ export class KBEngineServerManager {
       cwd: request.cwd ?? process.cwd(),
       env: request.env ?? process.env,
       windowsHide: true,
-      // POSIX 下设进程组长:停止时负 pid 杀全组(RUN-007);Windows 走 taskkill 树杀
+      // On POSIX set as process-group leader: a stop kills the whole group with a negative pid (RUN-007); Windows uses a taskkill tree kill
       detached: process.platform !== 'win32'
     }), this.logHub);
     this.logSubscriptions.push(this.processManager.onState(event => {
@@ -519,12 +519,12 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 活动 profile 的启动覆盖(PRJ-012):按稳定 ID 读当前选择(读时解析,
-   * 不缓存——profile 切换后下一次启动自然生效,已运行实例不受影响)。
-   * engineRoot 非空 → bin/server 推导 binPath(engineRoot 即引擎安装根,
-   * 2026-11-24 语义:kbe 目录本身);assetsRoot 非空 → 配置根;字段为空不覆盖
-   * 该项,如实回落设置/发现链。无选择/极简装配无 memento/记录已删(陈旧
-   * 选择)都返回 null。
+   * Active-profile launch overrides (PRJ-012): read the current selection by stable ID (resolved at read time,
+   * not cached — after a profile switch the next launch picks it up naturally; running instances are unaffected).
+   * engineRoot non-empty → derive binPath from bin/server (engineRoot is the engine install root,
+   * 2026-11-24 semantics: the kbe directory itself); assetsRoot non-empty → config root; an empty field does not override
+   * that item and falls back to the settings/discovery chain as-is. No selection / minimal assembly without a memento / deleted record (stale
+   * selection) all return null.
    */
   private getActiveProfileLaunchRoots(): { profileId: string; binPath?: string; configPath?: string } | null {
     const profile = resolveActiveProfile(this.context.workspaceState);
@@ -539,10 +539,10 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 获取 KBEngine 二进制路径
+   * Get the KBEngine binary path
    */
   getBinPath(): string {
-    // 活动 profile 的引擎根优先(显式选择优先于设置与自动发现)
+    // The active profile's engine root takes priority (an explicit selection beats settings and auto-discovery)
     const profileBinPath = this.getActiveProfileLaunchRoots()?.binPath;
     if (profileBinPath) {
       return profileBinPath;
@@ -555,30 +555,30 @@ export class KBEngineServerManager {
       binPath = path.join(engineRoot, 'bin', 'server');
     }
     if (!binPath) {
-      // 未配置(设置值为空):落默认值字面量(CFG-01),走「探测 → 回退扫描」
+      // Unconfigured (empty setting value): falls to the default-value literal (CFG-01), going through "probe → fallback scan"
       binPath = KBENGINE_BIN_PATH_DEFAULT;
     }
 
-    // CFG-01 三分支:未配置(或恰好等于默认值字面量)时默认值只是首选
-    // 候选——落盘探测通过直接生效;探测失败回落 detectBinPath 扫描;
-    // 扫描也落空返回空串,由启动检查链给出「找不到引擎」报警。
-    // 用户显式配置的非默认值保持权威:探测失败不覆盖为扫描结果。
+    // CFG-01 three branches: when unconfigured (or exactly equal to the default-value literal), the default value is only the preferred
+    // candidate — an on-disk probe passing takes effect directly; a failed probe falls back to a detectBinPath scan;
+    // when the scan also fails, return an empty string and let the launch check chain raise a "cannot find engine" alarm.
+    // Values explicitly configured by the user stay authoritative; a probe miss never overwrites them with scan output.
     const isExplicit = binPath.length > 0 && binPath !== KBENGINE_BIN_PATH_DEFAULT;
 
-    // 解析变量
+    // Resolve variables
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '';
     const hadPlaceholder = /\$\{(workspaceFolder|env:[^}]+)\}/.test(binPath);
     binPath = binPath
       .replace(/\$\{workspaceFolder\}/g, workspaceFolder)
       .replace(/\$\{env:(.+?)\}/g, (_, envVar) => process.env[envVar] || '');
-    // WIN-3:占位符拼出的混合分隔符归一(同 getConfigPath:仅 win32 盘符锚定,
-    // `/bin` 类 POSIX 根结果与纯设置值不触碰)。
+    // WIN-3: normalize mixed separators produced by placeholder concatenation (same as getConfigPath: only win32 drive-letter-anchored
+    // results; `/bin`-style POSIX root results and pure setting values are left untouched).
     if (hadPlaceholder && binPath && process.platform === 'win32' && /^[A-Za-z]:[\\/]/.test(binPath)) {
       binPath = path.normalize(binPath);
     }
-    // 相对值以仓库根为基准(不许假设 cwd);无根可锚 → 空串。
-    // 绝对判定含 win32 语义:Linux/macOS 主机上 path.isAbsolute 对
-    // `D:\...` 判假会把 Windows 风格 binPath 锚到 workspace 根下。
+    // Relative values are anchored to the repo root (never assume cwd); no root to anchor to → empty string.
+    // Absolute detection includes win32 semantics: on Linux/macOS hosts path.isAbsolute judges
+    // `D:\...` false, which would anchor a Windows-style binPath under the workspace root.
     if (binPath && !path.isAbsolute(binPath) && !path.win32.isAbsolute(binPath)) {
       binPath = workspaceFolder ? path.join(workspaceFolder, binPath) : '';
     }
@@ -594,7 +594,7 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 自动检测 KBEngine 二进制路径
+   * Auto-detect the KBEngine binary path
    */
   private detectBinPath(): string {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -602,8 +602,8 @@ export class KBEngineServerManager {
       return '';
     }
 
-    // 批125 自动发现:引擎源码根锚点(entitydef.cpp / entity_table_mysql.cpp)
-    // 命中时直接推导 kbe/bin/server,优先于逐个猜兄弟目录
+    // Batch 125 auto-discovery: engine source-root anchors (entitydef.cpp / entity_table_mysql.cpp)
+    // when hit, derive kbe/bin/server directly, taking priority over guessing sibling directories one by one
     const kbeSourceRoot = resolveKbeSourceRoot(workspaceFolder);
     const possiblePaths = [
       kbeSourceRoot ? path.join(kbeSourceRoot, 'bin', 'server') : '',
@@ -630,13 +630,13 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 获取配置文件路径:原值(默认或显式)以引擎装载探针验收,未通过时用
-   * 发现兜底(约定 → 记忆选择 → 唯一深扫描,批128);都失败则原样返回,
-   * 让启动检查链给出带期望形态的报错
+   * Get the config file path: the original value (default or explicit) is validated by the engine load probe; when it fails, use
+   * discovery as fallback (convention → remembered selection → unique deep scan, batch 128); when all fail, return it as-is so
+   * the launch check chain raises an error stating the expected shape
    */
   getConfigPath(): string {
-    // 活动 profile 的资产根优先:所选 profile 的配置根是权威输入,探针未
-    // 通过也不回落工作区发现(回落会静默启动到别的 profile 的配置上)
+    // The active profile's assets root takes priority: the selected profile's config root is the authoritative input; even if the probe
+    // fails we do not fall back to workspace discovery (falling back would silently launch on another profile's config)
     const profileConfigPath = this.getActiveProfileLaunchRoots()?.configPath;
     if (profileConfigPath) {
       return profileConfigPath;
@@ -648,8 +648,8 @@ export class KBEngineServerManager {
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '';
     const hadPlaceholder = configPath.includes('${workspaceFolder}');
     configPath = configPath.replace(/\$\{workspaceFolder\}/g, workspaceFolder);
-    // WIN-3:占位符后的字面量后缀用 / 拼接(如 ${workspaceFolder}/server)——
-    // 仅 win32 且盘符锚定才归一(`/bin` 这类 POSIX 根结果保持原样)。
+    // WIN-3: literal suffixes after placeholders are joined with / (e.g. ${workspaceFolder}/server) —
+    // normalized only when win32 and drive-letter anchored (`/bin`-style POSIX root results stay as-is).
     if (
       hadPlaceholder &&
       configPath &&
@@ -658,7 +658,7 @@ export class KBEngineServerManager {
     ) {
       configPath = path.normalize(configPath);
     }
-    // 相对值以仓库根为基准(不许假设 cwd);无根可锚 → 空串(启动检查链报「未配置」)
+    // Relative values are anchored to the repo root (never assume cwd); no root to anchor to → empty string (the launch check chain reports "not configured")
     if (configPath && !path.isAbsolute(configPath)) {
       configPath = workspaceFolder ? path.join(workspaceFolder, configPath) : '';
     }
@@ -696,8 +696,8 @@ export class KBEngineServerManager {
     const kbeRoot = this.detectKbeRoot(binPath);
 
     if (kbeRoot) {
-      // KBE_ROOT = 引擎安装根(kbe 目录本身,2026-11-24 语义):引擎按此
-      // 装载 res。显式 KBE_ROOT 环境变量优先(上面 detectKbeRoot 已取)。
+      // KBE_ROOT = engine install root (the kbe directory itself, 2026-11-24 semantics): the engine loads
+      // res from it. An explicit KBE_ROOT environment variable wins (detectKbeRoot above already takes it).
       env.KBE_ROOT = kbeRoot;
       env.KBE_RES_PATH = [
         joinWorkspacePath(kbeRoot, 'res'),
@@ -712,7 +712,7 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 获取可执行文件的完整路径
+   * Get the full path of an executable
    */
   getExecutablePath(component: ServerComponent): string {
     const binPath = this.getBinPath();
@@ -720,9 +720,9 @@ export class KBEngineServerManager {
     if (!isWindows) {
       return joinWorkspacePath(binPath, component.executable);
     }
-    // WIN-2:真实引擎是 .exe(优先);自定义/测试组件常为 .cmd——存在性探测,
-    // 两者都缺回退 .exe 保持「找不到可执行文件」报错口径(serverManagerRunner
-    // 的纯 derive 单测在空 binPath 下仍得 .exe)。
+    // WIN-2: the real engine is .exe (preferred); custom/test components are often .cmd — existence probing,
+    // when both are missing fall back to .exe to keep the "executable not found" error convention (serverManagerRunner
+    // 's pure derive unit test still gets .exe under an empty binPath).
     const exe = joinWorkspacePath(binPath, `${component.executable}.exe`);
     if (fs.existsSync(exe)) {
       return exe;
@@ -735,7 +735,7 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 获取输出通道
+   * Get the output channel
    */
   private getOutputChannel(component: ServerComponent): vscode.OutputChannel {
     let channel = this.outputChannels.get(component.name);
@@ -752,10 +752,10 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 启动单个组件;options.targetId 指定实例(默认实例键=纯组件名),
-   * options.readinessProbe 覆盖默认探针(null 显式关闭,回落宽限期),
-   * options.readinessTimeoutMs 等待上限(null 显式关闭,默认 60s),
-   * options.cancel 取消柄(置位即放弃等待,stopComponent 亦会置位)
+   * Launch one component; options.targetId picks the instance (default instance key = pure component name),
+   * options.readinessProbe overrides the default probe (null explicitly disables it, falling back to the grace period),
+   * options.readinessTimeoutMs is the wait cap (null explicitly disables it, default 60s),
+   * options.cancel is the cancel handle (once set the wait is abandoned; stopComponent also sets it)
    */
   async startComponent(
     component: ServerComponent,
@@ -794,7 +794,7 @@ export class KBEngineServerManager {
       return false;
     }
 
-    // 检查可执行文件是否存在
+    // Check whether the executable exists
     if (!fs.existsSync(exePath)) {
       vscode.window.showErrorMessage(
         `找不到 ${component.executable} 可执行文件：${exePath}`
@@ -809,8 +809,8 @@ export class KBEngineServerManager {
       return false;
     }
 
-    // KR-AUD-48:目录存在性用单次 statSync 判定(入 try)——原 existsSync+
-    // statSync 两段式在检查间隙目录被删/被换时 statSync 会裸抛给调用方
+    // KR-AUD-48: directory existence judged with a single statSync (inside a try) — the old existsSync+
+    // statSync two-step lets statSync throw raw to the caller if the directory is deleted/swapped during the check gap
     let configStat: fs.Stats;
     try {
       configStat = fs.statSync(configPath);
@@ -825,8 +825,8 @@ export class KBEngineServerManager {
       return false;
     }
 
-    // 批127:引擎期望的 res/server/kbengine.xml 不在时不拦截启动(引擎可能
-    // 有别的取法),但在输出通道留可见警告,用户可把日志贴回来定位
+    // Batch 127: when the engine-expected res/server/kbengine.xml is missing, do not block launch (the engine may
+    // have other ways to get it), but leave a visible warning on the output channel so the user can paste logs back for diagnosis
     if (!hasEngineConfigProbe(configPath)) {
       this.log(component, RuntimeLogLevel.WARNING,
         `期望的引擎配置文件不存在：${path.join(configPath, 'res', 'server', 'kbengine.xml')}（启动可能失败）`);
@@ -842,10 +842,10 @@ export class KBEngineServerManager {
 
     try {
       const env = this.buildComponentEnvironment(configPath, binPath);
-      // DBG-004 等待连接模式:默认实例按端口表带 KODE_DEBUGPY_WAIT_PORT,
-      // 入口脚本引导块读到即 listen+wait_for_client(不依赖启动后 telnet
-      // 注入);命名实例不带(逐实例口由启动联动窗口分配,等待模式暂不
-      // 覆盖,如实记录在模块头注记)。
+      // DBG-004 wait-for-connection mode: the default instance carries KODE_DEBUGPY_WAIT_PORT per the port table,
+      // and the entry script's bootstrap block, once read, does listen+wait_for_client (not depending on post-launch telnet
+      // injection); named instances do not carry it (per-instance ports are assigned by the launch linkage window; wait mode does not
+      // cover them yet, recorded faithfully in the module header note).
       if (targetId === DEFAULT_TARGET_ID) {
         applyWaitAtStartupEnv(env, component.name);
       }
@@ -878,7 +878,7 @@ export class KBEngineServerManager {
         startTime: new Date(managed.startedAt),
         logOrigin: processLaunchLogOrigin(managed),
         logs: [],
-        // 启动解析快照(PRJ-012):此刻的引擎/配置根与活动 profile,切换不回溯
+        // Launch-resolution snapshot (PRJ-012): this moment's engine/config root and active profile; switching does not retroact
         binPath,
         configPath,
         profileId: launchProfile?.profileId ?? null,
@@ -902,8 +902,8 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 就绪等待放弃(RUN-004):报告对应 target 后等待终止,状态保持 Starting,
-   * 绝不误标 Running;取消类只记日志(用户发起,不再弹窗惊扰)
+   * Readiness-wait abandonment (RUN-004): after reporting the corresponding target the wait terminates, the state stays Starting,
+   * never mislabeled Running; cancel-type reasons are only logged (user-initiated, no more popup disturbance)
    */
   private handleReadinessGiveUp(
     serverKey: string,
@@ -928,9 +928,9 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 停止单个组件;targetId 指定实例(省略时 componentName 即登记键,
-   * stopAll 传入的复合键原样命中)。IDE-UX-007:查找先命中当前作用域
-   * 的实例,再走登记表的唯一回退;进程按实例自带的登记键精确停止。
+   * Stop one component; targetId picks the instance (when omitted, componentName is the registration key,
+   * and a composite key passed by stopAll matches as-is). IDE-UX-007: lookup first hits instances in the current scope,
+   * then falls back to the registration table's only fallback; the process is stopped precisely by the instance's own registration key.
    */
   async stopComponent(componentName: string, targetId?: string): Promise<boolean> {
     const base = targetId ? buildServerKey(componentName, targetId) : componentName;
@@ -940,7 +940,7 @@ export class KBEngineServerManager {
     if (!runningServer) {
       return false;
     }
-    // RUN-004:停止即取消就绪等待,先翻柄再发信号(等待轮询即刻终止)
+    // RUN-004: stopping cancels the readiness wait — flip the handle before signaling (the wait polling terminates immediately)
     if (runningServer.readinessCancel) {
       runningServer.readinessCancel.aborted = true;
     }
@@ -972,9 +972,9 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 启动所有配置的组件(IDE-AUD-037/R2-F13):统一走 startTargetGroup 依赖
-   * 就绪图,不再逐个盲目顺序启动——machine 启动失败/未就绪时,依赖它的
-   * logger/dbmgr 等后续组件不再继续(失败沿组传染,旧序只记 false 仍继续)。
+   * Launch all configured components (IDE-AUD-037/R2-F13): uniformly go through startTargetGroup's dependency
+   * readiness graph instead of blind sequential launches — when machine fails to launch/is not ready, dependent
+   * logger/dbmgr and other later components no longer continue (failure propagates along the group; the old order only logged false and kept going).
    */
   private developmentLaunch?: Promise<void>;
   private verifiedLoginInstance?: RunningServer;
@@ -1085,8 +1085,8 @@ export class KBEngineServerManager {
     const config = vscode.workspace.getConfiguration('kbengine');
     const autoStart: string[] = config.get('autoStart', ['machine', 'logger', 'dbmgr']);
 
-    // 按组件声明序过滤作为稳定底序;组启动面内 resolveLaunchOrder 仍按依赖
-    // 定序(机器/进程失败时下游不再启动)。dependsOn 缺省取组件标准链。
+    // Filtering by component declaration order is the stable base order; within the group-launch face resolveLaunchOrder still orders by
+    // dependencies (downstream no longer launches when a machine/process fails). dependsOn defaults to the component standard chain.
     const componentsToStart = SERVER_COMPONENTS
       .filter(c => autoStart.includes(c.name))
       .sort((a, b) => a.order - b.order);
@@ -1178,7 +1178,7 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 就绪视图:把登记表压成依赖就绪判定所需的最小面(RUN-005/006)
+   * Readiness view: compress the registration table into the minimal face the dependency readiness check needs (RUN-005/006)
    */
   private dependencyReadyView(scopeId: string): Map<string, DependencyReadyState> {
     const view = new Map<string, DependencyReadyState>();
@@ -1190,11 +1190,11 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 等一组直接依赖全部「在册且 Running」(RUN-006)。失败即返回:
-   * - 依赖被组内判定失败/跳过(failedKeys)
-   * - 依赖启动过又退出(在册→不在册)
-   * - 依赖放弃就绪等待(RUN-004,停在 Starting)
-   * 组外依赖若始终未就绪,等到 timeoutMs 上限(缺省 60s,null 关闭)。
+   * Wait until a set of direct dependencies is all "registered and Running" (RUN-006). Returns on failure:
+   * - a dependency judged failed/skipped in-group (failedKeys)
+   * - a dependency launched then exited (registered → unregistered)
+   * - a dependency gave up the readiness wait (RUN-004, stuck at Starting)
+   * For out-of-group dependencies never ready, wait up to the timeoutMs cap (default 60s, null disables).
    */
   private async waitForTargetDependencies(
     scopeId: string,
@@ -1210,8 +1210,8 @@ export class KBEngineServerManager {
       ? Number.POSITIVE_INFINITY
       : Date.now() + options.timeoutMs;
     const seenPresent = new Set<string>();
-    // 轮询起点先登记一遍当前在册依赖:组外早已 Running 的依赖不在"曾在册
-    // 又消失"的失败观测范围内,直接按就绪判定处理
+    // The polling start first registers the currently registered dependencies: out-of-group dependencies long since Running are outside the
+    // "was registered then vanished" failure-observation scope, and are handled directly by the readiness check
     const initial = this.dependencyReadyView(scopeId);
     for (const dep of deps) {
       if (initial.get(dep) || (dep.indexOf('#') < 0 && [...initial.keys()].some(key => keyMatchesBase(key, dep) || key.startsWith(`${dep}#`)))) {
@@ -1234,7 +1234,7 @@ export class KBEngineServerManager {
         if (entry) {
           seenPresent.add(dep);
         } else if (seenPresent.has(dep)) {
-          // 曾在册又不在册:依赖进程已退出
+          // Was registered then unregistered: the dependency process has exited
           return { ok: false, reason: 'dependency-failed', dependency: dep };
         }
       }
@@ -1249,10 +1249,10 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 按依赖就绪顺序启动一组目标(RUN-006):先拓扑定序(环→零启动+环报告);
-   * 逐目标等全部直接依赖「在册且 Running」才启动,前置失败(退出/放弃就绪
-   * 等待/启动失败/组内跳过)时依赖它的后续启动不继续,失败沿组传染。
-   * dependsOn 缺省取组件声明的标准链,可显式覆盖(自定义启动图/测试)。
+   * Launch a set of targets in dependency-ready order (RUN-006): first a topological ordering (cycle → zero launches + cycle report);
+   * each target waits until all direct dependencies are "registered and Running" before launching; on an upstream failure (exit/gave-up
+   * readiness wait/launch failure/in-group skip) dependent later launches do not continue — failure propagates along the group.
+   * dependsOn defaults to the component-declared standard chain and can be overridden explicitly (custom launch graphs/tests).
    */
   async startTargetGroup(
     requests: readonly GroupTargetRequest[],
@@ -1303,7 +1303,7 @@ export class KBEngineServerManager {
     const outcomes: TargetOutcome[] = [];
     for (const key of order.order) {
       const target = byKey.get(key) as typeof resolved[number];
-      // 在册目标不重启(RUN-008 单目标重试口径):如实报 already-running,
+      // Registered targets are not restarted (RUN-008 single-target retry convention): report already-running as-is,
       // healthy registered instances keep their process record and pid.
       // Exception (IDE-UX-005): a registered-but-timed-out live instance
       // re-probes instead of falling back to a meaningless already-running.
@@ -1390,10 +1390,10 @@ export class KBEngineServerManager {
   }
 
   /**
-   * AUD-038(R2-F14):登记一组组启动结局到失败表——失败结局(spawn-failed/
-   * dependency-failed/dependency-timeout/not-found/probe-still-starting)保留
-   * 供命令层选择重试,目标转为 started/already-running/probe-ready 时清除
-   * (不再是失败目标)。
+   * AUD-038 (R2-F14): register a set of group-launch outcomes into the failure table — failed outcomes (spawn-failed/
+   * dependency-failed/dependency-timeout/not-found/probe-still-starting) are kept
+   * for the command layer to pick retries, and cleared when a target turns started/already-running/probe-ready
+   * (no longer a failed target).
    */
   private recordOutcomes(outcomes: readonly TargetOutcome[]): void {
     for (const outcome of outcomes) {
@@ -1406,17 +1406,17 @@ export class KBEngineServerManager {
   }
 
   /**
-   * AUD-038(R2-F14):当前可重试的失败目标(组件/实例/失败原因),命令层
-   * 以此呈现选择清单;失败原因如实为 startTargetGroup 登记的结局。
+   * AUD-038 (R2-F14): currently retryable failed targets (component/instance/failure reason); the command layer
+   * presents the selection list from this; failure reasons are faithfully the outcomes registered by startTargetGroup.
    */
   getFailedTargetsForRetry(): TargetOutcome[] {
     return Array.from(this.failedTargets.values());
   }
 
   /**
-   * 单目标重试(RUN-008):只作用失败 target(spawn-failed/dependency-failed/
-   * dependency-timeout),在册目标如实报 already-running 不重启,已就绪的
-   * 其他实例不在重试面内、pid 与记录保持不变。
+   * Single-target retry (RUN-008): only acts on failed targets (spawn-failed/dependency-failed/
+   * dependency-timeout); registered targets report already-running as-is without restart; already-ready
+   * other instances are outside the retry face, with pid and records unchanged.
    */
   async retryTarget(
     request: GroupTargetRequest,
@@ -1427,12 +1427,12 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 停止所有组件
+   * Stop all components
    */
   async stopAll(): Promise<void> {
     const running = Array.from(this.runningServers.entries());
 
-    // 按启动顺序的逆序停止
+    // Stop in reverse launch order
     running.sort((a, b) => b[1].component.order - a[1].component.order);
 
     for (const [name] of running) {
@@ -1442,14 +1442,14 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 获取所有服务器状态
+   * Get all server states
    */
   getAllServers(): ServerComponent[] {
     return SERVER_COMPONENTS;
   }
 
   /**
-   * 获取运行中的服务器
+   * Get running servers
    */
   getRunningServers(): Map<string, RunningServer> {
     return this.runningServers;
@@ -1482,7 +1482,7 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 显示组件对应的输出通道
+   * Show a component's output channel
    */
   showComponentLogs(componentName: string): boolean {
     const component = SERVER_COMPONENTS.find(item => item.name === componentName);
@@ -1499,7 +1499,7 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 获取服务器状态;targetId 指定实例
+   * Get server state; targetId picks the instance
    */
   getServerStatus(componentName: string, targetId?: string): ServerStatus {
     const serverKey = targetId ? buildServerKey(componentName, targetId) : componentName;
@@ -1508,7 +1508,7 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 重启组件;targetId 指定实例
+   * Restart a component; targetId picks the instance
    */
   async restartComponent(componentName: string, targetId?: string): Promise<boolean> {
     await this.stopComponent(componentName, targetId);
@@ -1523,8 +1523,8 @@ export class KBEngineServerManager {
   }
 
   /**
-   * 清理资源(幂等:UI-7——extension.ts 曾连调两次,守卫后二次调用短路,
-   * 不再重复释放 processManager/事件总线)
+   * Clean up resources (idempotent: UI-7 — extension.ts once called this twice in a row; after the guard a second call short-circuits,
+   * no longer releasing processManager/the event bus twice)
    */
   async dispose(): Promise<void> {
     if (this.disposed) {

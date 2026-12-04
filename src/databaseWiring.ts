@@ -1,6 +1,6 @@
-// KODE-ARCH-002:extension.ts 装配模块——数据库域(schema 打开/模拟/漂移/
-// 表预览/schema 影响/玩家数据克隆与连接档案)。纯移动:命令体/通道/缓存逐行
-// 迁出 activate,装配顺序由调用方保持。
+// KODE-ARCH-002: extension.ts assembly module -- database domain (schema open/simulate/drift/
+// table preview/schema impact/player data clone and connection profiles). Pure move: command bodies/channels/caches line by line
+// moved out of activate, with wiring order preserved by the caller.
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -80,8 +80,8 @@ export interface DatabaseWiringDeps {
 }
 
 /**
- * UX-2026-11-22 整改2:探针独立短超时档读取(kbengine.clone.probeTimeoutMs,
- * 缺省 5s)。导出执行面超时不受此配置影响(探针与执行各自独立档)。
+ * UX-2026-11-22 rework 2: probes read a separate short timeout tier (kbengine.clone.probeTimeoutMs,
+ * default 5s). The export execution timeout is unaffected by this setting (probe and execution have independent tiers).
  */
 export const cloneProbeTimeoutMs = (): number =>
   vscode.workspace
@@ -94,24 +94,24 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   const openDatabaseSchemaCommand = vscode.commands.registerCommand(
     'kbengine.database.open',
     async (entityName?: string, tableName?: string, fieldName?: string, workspaceRoot?: string) => {
-      // 命令面板无参直开时取活动 .def 推断实体,与 simulate 同口径;仍无实体
-      // 如实提示——此前命令体直接 return,面板点了毫无反应,数据库表结构入口
-      // 找不到(Entities 视图的数据库条目是唯一可达路径)
+      // Opening from the command palette without args infers the entity from the active .def, same stance as simulate; if still no entity
+      // report honestly -- previously the command body just returned, so the palette click did nothing and the database schema entry
+      // could not be found (the database item in the Entities view is the only reachable path)
       const resolvedEntityName = entityName ?? resolveActiveDefEntityName();
       if (!resolvedEntityName) {
         vscode.window.showInformationMessage('请先打开一个实体 .def 文件');
         return;
       }
-      // AUD-055:根身份贯穿——视图/CodeLens 显式传根优先;面板直开从活动
-      // 文档解析所在根(A/B 同名实体可各开各根,不串根)
+      // AUD-055: root identity carried through -- an explicitly passed root from view/CodeLens wins; direct palette open uses the active
+      // document's parse root (same-named entities in A/B can each open their own root, no cross-root bleed)
       const resolvedRoot = workspaceRoot
         ?? getWorkspaceRootForDocument(vscode.window.activeTextEditor?.document);
 
       try {
         const uri = createDatabaseSchemaUri(resolvedEntityName, resolvedRoot);
         const document = await vscode.workspace.openTextDocument(uri);
-        // IDE-SCH-010:优先用「屏上这一代」渲染定位(展示与跳转同源,await 期间
-        // def/配置变更不撕裂行号);未发布过才退独立快照口径
+        // IDE-SCH-010: prefer the "current on-screen generation" render location (display and jump share a source, so during await
+        // def/config changes do not tear line numbers); only fall back to the standalone snapshot stance when never published
         const publishedSnapshot = databaseSchemaProvider.getPublishedSnapshot(uri);
         const line = publishedSnapshot !== undefined
           ? databaseSchemaProvider.locateInPublishedContent(
@@ -137,7 +137,7 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   );
   context.subscriptions.push(openDatabaseSchemaCommand);
 
-  // 活动编辑器的 .def 路径给出实体名;非 .def 返回 undefined(批122)
+  // An active editor .def path yields the entity name; non-.def returns undefined (batch 122)
   function resolveActiveDefEntityName(): string | undefined {
     const editor = vscode.window.activeTextEditor;
     if (!editor || editor.document.languageId !== 'kbengine-def') {
@@ -146,8 +146,8 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
     return path.basename(editor.document.uri.fsPath, '.def');
   }
 
-  // 数据库模拟(批122):活动 .def 为实体打开模拟文档;无活动 .def 如实提示,
-  // 不静默空转
+  // Database simulation (batch 122): open a simulation document for the active .def entity; with no active .def report honestly,
+  // never spin silently
   const simulateDatabaseCommand = vscode.commands.registerCommand(
     'kbengine.database.simulate',
     async (entityName?: string) => {
@@ -166,8 +166,8 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   );
   context.subscriptions.push(simulateDatabaseCommand);
 
-  // 数据库模拟导出(批122):当前模拟文档全文经 showSaveDialog 落盘;取消直接
-  // 返回,写出失败进错误通道不裸抛
+  // Database simulation export (batch 122): write the full current simulation document via showSaveDialog; cancel returns
+  // immediately, and a write failure goes to the error channel instead of being thrown raw
   const exportDatabaseSimulationCommand = vscode.commands.registerCommand(
     'kbengine.database.exportSimulation',
     async () => {
@@ -195,15 +195,15 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   );
   context.subscriptions.push(exportDatabaseSimulationCommand);
 
-  // 数据库漂移校验(批C):用真实表结构反向校验 def 推导的虚拟表结构——
-  // 属性→字段映射算错时唯一会暴露的地方。连接要素读引擎配置,不新增配置项;
-  // 语句白名单 + 只读会话双保险;连不上降级为「未校验」不报错
+  // Database drift check (batch C): validate the def-derived virtual table structure against the real table structure --
+  // the only place a wrong property-to-field mapping surfaces. Connection details come from engine config with no new settings;
+  // statement whitelist + read-only session as double insurance; when the connection fails, degrade to "unchecked" without erroring
   //
-  // IDE-REV-015:连接配置经 profile 台账取——活动 profile 的引擎根/资产根
-  // 各自推导 dbmgr 连接要素入 DatabaseConnectionRegistry,命令只认台账;
-  // 台账无记录 = 如实「读不到配置」,绝不回退邻居 profile/工作区设置。
-  // 切换活动 profile 即释放旧 profile 的结果缓存;查询结果按 profile
-  // 缓存(TTL 内同 SQL 不再下发连接)。
+  // IDE-REV-015: connection config comes from the profile ledger -- the active profile's engine root/asset root
+  // each derive dbmgr connection details into DatabaseConnectionRegistry, and commands trust only the ledger;
+  // no ledger record = honestly "config unreadable", never falling back to a neighbor profile/workspace settings.
+  // Switching the active profile immediately releases the old profile's result cache; query results are cached per profile
+  // (the same SQL within TTL does not open another connection).
   const databaseDriftChannel = vscode.window.createOutputChannel(databaseDriftChannelName());
   context.subscriptions.push(databaseDriftChannel);
   const databaseConnectionRegistry = new DatabaseConnectionRegistry({
@@ -220,17 +220,17 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   installProfileDatabaseConnections(databaseConnections);
   context.subscriptions.push({
     dispose: () => {
-      // 只卸自己:后续激活装的新服务不被旧上下文卸掉
+      // Dispose only our own: services installed by a later activation are not disposed by the old context
       if (getProfileDatabaseConnections() === databaseConnections) {
         installProfileDatabaseConnections(null);
       }
     }
   });
-  // 切换即释放:活动 profile 换人时立刻清旧 profile 的会话面(不等下次命令)
+  // Release on switch: clear the old profile's session face the moment the active profile changes (no waiting for the next command)
   context.subscriptions.push(
     onDidChangeActiveProfile(() => {
       const profile = resolveActiveProfile(context.workspaceState);
-      // KODE-CFG-009:切 profile 即按其根组合预取 core 解析(消费缓存)
+      // KODE-CFG-009: on profile switch, prefetch core resolve for its root combination (consumer cache)
       void ensureConfigResolved(profileConfigResolveOverrides(profile)).catch(() => {});
       databaseConnections.selectActive(
         profile?.id ?? WORKSPACE_DEFAULT_DATABASE_PROFILE_ID,
@@ -238,23 +238,23 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
       );
     })
   );
-  // KODE-CFG-009:连接读值消费 core 解析缓存——命令执行面先按当前活动
-  // profile 的根组合等 core 解析就绪再读缓存(旧同步解析「首取即得」语义
-  // 保留;IDE-REV-015 两项目两配置测试钉住首次执行即生效,fire-and-forget
-  // 版首取未就绪会让首次执行误降级为「读不到配置」)
+  // KODE-CFG-009: connection values consume the core resolve cache -- the command execution face first, per the current active
+  // profile's root combination, waits for core resolve readiness before reading the cache (the old sync-resolve "first read wins" semantics
+  // are kept; the IDE-REV-015 two-project two-config test pins first-execution effectiveness, while a fire-and-forget
+  // version would wrongly degrade the first execution to "config unreadable" when the first read is not ready)
   const ensureCommandConfigResolved = async (): Promise<void> => {
     const profile = resolveActiveProfile(context.workspaceState);
     await ensureConfigResolved(profileConfigResolveOverrides(profile)).catch(() => {});
   };
   /**
-   * 命令取连接:每次执行按当前活动 profile 重选(引擎配置变更即时生效),
-   * 只认台账。IDE-AUD-011:附资产根作用域——列来源/实体表反查按当前连接
-   * 的资产根限定,不跨 workspace 首命中(两项目同名表只看当前连接项目)。
-   * 作用域根 = 活动 profile 的资产根;profile 无自己的根(空串/无 profile
-   * = 工作区默认链,连接配置经 resolveDatabaseInterfaceConfig 全局设置链)
-   * 时回落首个工作区文件夹——工作区默认项目的资产根,与 schema 快照按
-   * 工作区文件夹键的口径一致(schema 快照在给定根下找 scripts/,无引擎
-   * 探针也能建;发现链要 kbengine.xml 才认根,对纯资产 fixture 过严)。
+   * Command gets a connection: reselect per current active profile on every run (engine config changes take effect immediately),
+   * trusting only the ledger. IDE-AUD-011: attach asset-root scope -- column origins/entity table reverse lookup are limited
+   * to the current connection's asset root, never first-hit across the workspace (same-named tables in two projects only see the connected project).
+   * Scope root = the active profile's asset root; when the profile has no root of its own (empty string/no profile
+   * = workspace default chain, connection config via the resolveDatabaseInterfaceConfig global settings chain)
+   * fall back to the first workspace folder -- the asset root of the workspace default project, consistent with the schema snapshot's
+   * workspace-folder-key stance (the schema snapshot looks for scripts/ under a given root and can build without an engine
+   * probe; the discovery chain needs kbengine.xml to accept a root, too strict for a pure asset fixture).
    */
   const resolveCommandDatabaseConnection = (): {
     profileId: string;
@@ -263,8 +263,8 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   } | null => {
     const profile = resolveActiveProfile(context.workspaceState);
     const profileId = profile?.id ?? WORKSPACE_DEFAULT_DATABASE_PROFILE_ID;
-    // KODE-CFG-009:连接读值消费 core 解析缓存,取前先刷新(async 命令内
-    // fire-and-forget 不阻塞;首取未就绪时本命令如实降级,下次执行即生效)
+    // KODE-CFG-009: connection values consume the core resolve cache, refreshed before reading (inside the async command
+    // a fire-and-forget does not block; if the first read is not ready this command degrades honestly and takes effect on the next run)
     void ensureConfigResolved(profileConfigResolveOverrides(profile)).catch(() => {});
     databaseConnections.selectActive(profileId, profile);
     const config = databaseConnections.getActiveConfig(profileId);
@@ -278,11 +278,11 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
     const firstRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '';
     return { profileId, config, assetsRoot: firstRoot || null };
   };
-  // IDE-REV-017 查询生命周期接线:漂移校验/表预览的真实数据库入口(建连+
-  // 每条只读查询)都过 databaseQueryLifecycle——时限走 kbengine.databaseQueryTimeoutMs
-  // (0 或负值不限时,与附加调试同口径),取消走 withProgress 进度通知令牌;
-  // 超时/取消立即带原因返回,连接等底层结算(上限 min(5s, 时限))后 close/
-  // destroy 恰一次,建连晚落地也兜底关掉。
+  // IDE-REV-017 query lifecycle wiring: the real database entry of drift check/table preview (connect +
+  // each read-only query) all pass through databaseQueryLifecycle -- the deadline uses kbengine.databaseQueryTimeoutMs
+  // (0 or negative = unlimited, same stance as attach-debug), and cancellation uses the withProgress notification token;
+  // on timeout/cancel return immediately with a reason, and let the connection settle at the low level (capped at min(5s, deadline)) then close/
+  // destroy exactly once, closing it even if the connection lands late.
   const DATABASE_QUERY_TIMEOUT_DEFAULT_MS = 10000;
   const readDatabaseQueryTimeoutMs = (): number => {
     const raw = vscode.workspace.getConfiguration('kbengine').get<number>('databaseQueryTimeoutMs');
@@ -314,12 +314,12 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
       createProfileScopedDriftExecutor(profileId, databaseQueryResultCache, createMysqlDriftExecutor),
       guard
     );
-  // IDE-REV-020 漂移校验证据:真实执行(checked=true,确实查询过库)按引
-  // 擎版本落 workspaceState,重查走 showDriftEvidence 命令;未校验不落
-  // (模拟面单独存在也不冒充联调结果);版本探不到记 unknown——分类面
-  // 按未知版本悬置结论,不宣称兼容。版本口径与 engineCompatibility 同源
-  // (readEngineVersionMarker 版本宏读取,引擎根=活动 profile 根 → 设置根
-  // → 工作区树探测)。
+  // IDE-REV-020 drift check evidence: a real run (checked=true, the database was actually queried) is stored by engine
+  // version into workspaceState, and review goes through the showDriftEvidence command; unchecked runs are not stored
+  // (a simulation-only face does not pass as an integration result either); an undetected version is recorded as unknown -- the classification face
+  // suspends the conclusion on unknown versions and never claims compatibility. The version stance shares a source with engineCompatibility
+  // (readEngineVersionMarker version macro read; engine root = active profile root -> settings root
+  // -> workspace tree probe).
   const driftEvidenceStore = new DriftEvidenceStore({
     now: () => Date.now(),
     load: () => context.workspaceState?.get(DRIFT_EVIDENCE_STATE_KEY),
@@ -339,9 +339,9 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
     }
     return null;
   };
-  // KB-VER-004 版本自动探测:打开项目时从引擎安装目录读版本标记并「建议」
-  // kbengine.engineVersion 值,绝不自动改用户设置。忽略按探测到的版本值记
-  // 入 workspaceState(版本变了可再建议);探测失败静默,不阻塞激活。
+  // KB-VER-004 automatic version detection: on project open, read the version marker from the engine install directory and "suggest"
+  // a kbengine.engineVersion value, never changing user settings automatically. Ignoring records the detected version value
+  // into workspaceState (can suggest again when the version changes); detection failure is silent and does not block activation.
   const ENGINE_VERSION_SUGGEST_DISMISS_KEY = 'kbengine.engineVersionSuggestionDismissed';
   const maybeSuggestEngineVersion = (): void => {
     void (async () => {
@@ -377,7 +377,7 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
           await context.workspaceState?.update(ENGINE_VERSION_SUGGEST_DISMISS_KEY, decision.version);
         }
       } catch {
-        // 探测/建议面不可用则静默——不因建议失败阻塞激活
+        // If the detect/suggest face is unavailable, stay silent -- never block activation because a suggestion failed
       }
     })();
   };
@@ -464,8 +464,8 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   );
   context.subscriptions.push(checkAllDatabaseDriftCommand);
 
-  // IDE-REV-020 证据重查:已存证据按版本渲染进漂移通道,结论走
-  // classifyDriftEvidence(未知版本悬置/纯模拟未验证/实测两态),无证据如实说无
+  // IDE-REV-020 evidence review: stored evidence is rendered by version into the drift channel, and the conclusion goes through
+  // classifyDriftEvidence (unknown version suspended/simulation-only unverified/live-run two states); with no evidence, say so honestly
   const showDriftEvidenceCommand = vscode.commands.registerCommand(
     'kbengine.database.showDriftEvidence',
     () =>
@@ -477,16 +477,16 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   );
   context.subscriptions.push(showDriftEvidenceCommand);
 
-  // IDE-REV-016 单表只读预览:同一条 profile 连接台账取连接,SHOW TABLES
-  // 选表(拿不到退手输)→ 白名单限量 SELECT → 专用输出通道渲染;取消选表
-  // 不发预览查询,连不上如实报错。IDE-REV-017:建连/查询过生命周期守卫,
-  // 进度通知可取消,超时/取消带原因返回并释放连接。
+  // IDE-REV-016 single-table read-only preview: take the connection from the same profile connection ledger, SHOW TABLES
+  // pick a table (fall back to manual input if unavailable) -> whitelisted limited SELECT -> render in a dedicated output channel; cancelling table selection
+  // sends no preview query, and a failed connection reports honestly. IDE-REV-017: connect/query pass the lifecycle guard,
+  // the progress notification is cancellable, and timeout/cancel returns with a reason and releases the connection.
   const tablePreviewChannel = vscode.window.createOutputChannel(l10nText('KBEngine Database Preview'));
   context.subscriptions.push(tablePreviewChannel);
   const previewTableCommand = vscode.commands.registerCommand(
     'kbengine.database.previewTable',
     async () => {
-      // KODE-CFG-009:runner 内同步取连接,先等 core 解析就绪(首取即得)
+      // KODE-CFG-009: the runner takes the connection synchronously, first waiting for core resolve readiness (first read wins)
       await ensureCommandConfigResolved();
       return runDatabaseQueryCommand('KBEngine 数据库预览', guard =>
         runTablePreviewCommand({
@@ -497,8 +497,8 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
           showInformationMessage: message => vscode.window.showInformationMessage(message),
           showErrorMessage: message => vscode.window.showErrorMessage(message),
           channel: tablePreviewChannel,
-          // IDE-REV-018:预览表名反查虚拟 schema(逐注册实体含子表),
-          // 列来源段给 def/type 声明处点击定位面
+          // IDE-REV-018: reverse-look up the preview table name in the virtual schema (per registered entity including subtables),
+          // the column origin section provides a click-to-locate target at the def/type declaration
           resolveColumnSourceTable: createPreviewColumnSourceTableResolver({
             listEntityRoots: () =>
               (vscode.workspace.workspaceFolders ?? []).flatMap(folder =>
@@ -514,24 +514,24 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   );
   context.subscriptions.push(previewTableCommand);
 
-  // IDE-REV-019 单实体结构影响预览:真实库结构(只读 SHOW FULL COLUMNS)
-  // 对照 def 推导虚拟 schema,输出新增/移除/类型变化清单——纯只读报告,
-  // 全程无 DDL/写库通路;实体选择 = 命令参数 / 活动 .def / 注册实体选择
-  // 器;建连与查询同过 IDE-REV-017 守卫。
+  // IDE-REV-019 single-entity structure impact preview: real database structure (read-only SHOW FULL COLUMNS)
+  // compared against the def-derived virtual schema, outputting added/removed/type-changed lists -- a pure read-only report,
+  // with no DDL/write path at all; entity selection = command arg / active .def / registered entity
+  // picker; connect and query both pass the IDE-REV-017 guard.
   const schemaImpactChannel = vscode.window.createOutputChannel(l10nText('KBEngine Schema Impact Preview'));
   context.subscriptions.push(schemaImpactChannel);
   const previewSchemaImpactCommand = vscode.commands.registerCommand(
     'kbengine.database.previewSchemaImpact',
     async (entityName?: string) => {
-      // KODE-CFG-009:runner 内同步取连接,先等 core 解析就绪(首取即得)
+      // KODE-CFG-009: the runner takes the connection synchronously, first waiting for core resolve readiness (first read wins)
       await ensureCommandConfigResolved();
       return runDatabaseQueryCommand('KBEngine 结构影响预览', guard =>
         runSchemaImpactCommand({
           resolveEntityName: () => entityName ?? resolveActiveDefEntityName(),
-          // IDE-AUD-011/012:实体全部表反查按当前连接的作用域根(scopeRootPath
-          // =资产根)限定——只认该根内声明,无根/无命中如实 null,不跨
-          // workspace 首命中;返回快照全部表(根表 + ARRAY/组件子表),子表
-          // 变更进报告不被根表无变化掩盖
+          // IDE-AUD-011/012: reverse lookup of all entity tables is limited by the current connection's scope root (scopeRootPath
+          // = asset root) -- only declarations inside that root count; no root/no hit yields null honestly, with no cross-
+          // workspace first hit; returns all tables in the snapshot (root table + ARRAY/component subtables), and subtable
+          // changes enter the report without being masked by an unchanged root table
           resolveEntityTables: (name, scopeRootPath) => {
             if (!scopeRootPath) {
               return null;
@@ -587,14 +587,14 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
   );
   context.subscriptions.push(compareDatabaseBaselineCommand);
 
-  // CLONE-P5 玩家数据克隆(导出/导入/归档浏览/审计):编排面在
-  // playerDataCloneCommands(UI/连接/文件全注入,单测驱动纯编排),此处接
-  // 真实 vscode 面。Profile 台账 = workspaceState + SecretStorage(密码不
-  // 落配置);实体表推导 = databaseSchema 快照按工作区根逐个取首个命中;
-  // 审计落盘 .kode/clone-runs(首工作区根)。Rust 桥($/kode/dbClone/*)
-  // 无 TS 兜底,gate 缺席时命令层如实报「需要 Rust 后端」。deps 惰性组装
-  // (首个克隆命令才建台账/通道)——测试替身的极简 context 不带
-  // workspaceState/secrets,activate 期急切构造会炸装配。
+  // CLONE-P5 player data clone (export/import/archive browse/audit): the orchestration face lives in
+  // playerDataCloneCommands (UI/connection/file all injected; unit tests drive pure orchestration); here we connect the
+  // real vscode face. Profile ledger = workspaceState + SecretStorage (passwords are not
+  // stored in config); entity table derivation = databaseSchema snapshot, first hit per workspace root;
+  // audit written to .kode/clone-runs (first workspace root). The Rust bridge ($/kode/dbClone/*)
+  // has no TS fallback, so when the gate is absent the command layer reports "Rust backend required". deps are assembled lazily
+  // (ledger/channel created only on the first clone command) -- the minimal test-double context has no
+  // workspaceState/secrets, so eager construction during activate would break assembly.
   let playerCloneDeps: PlayerCloneCommandDeps | null = null;
   const getPlayerCloneDeps = (): PlayerCloneCommandDeps => {
     if (playerCloneDeps) {
@@ -644,7 +644,7 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
       ),
     pickArchiveSavePath: async (defaultName, defaultDir) => {
       const picked = await vscode.window.showSaveDialog({
-        // UX-2026-11-22 整改1:保存起点落在上次导出目录,不必每次从工作区根找。
+        // UX-2026-11-22 rework 1: the save starting point lands in the last export directory instead of searching from the workspace root each time.
         defaultUri: vscode.Uri.file(defaultDir ? path.join(defaultDir, defaultName) : defaultName),
         filters: { 'KBEngine Player Data Clone': ['kdpclone'] }
       });
@@ -696,20 +696,20 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
         return null;
       }
     },
-    // 归档加密密钥根(globalStorage 下 clone-keys:机器域,不落工作区/VCS,
-    // 归档移机时钥匙不跟走→读侧如实报密钥缺失)。目录由 Rust 侧按需创建;
-    // 密钥材料全程留 Rust(FileKeyStore 0600),TS 只传目录路径。
+    // Archive encryption key root (clone-keys under globalStorage: machine scope, never in workspace/VCS,
+    // so moving the archive to another machine does not carry the key -> the read side reports the missing key honestly). The directory is created on demand by Rust;
+    // key material stays in Rust throughout (FileKeyStore 0600); TS passes only the directory path.
     getKeyRoot: () => vscode.Uri.joinPath(context.globalStorageUri, 'clone-keys').fsPath,
-    // 加密默认值读设置(PDC-0609):window 域,plain=跨机转移场景;导出确认页
-    // 每次可切换,这里只给初始态。读面不受影响(加密位探测定)。
+    // Encryption default reads settings (PDC-0609): window scope, plain = cross-machine transfer scenario; the export confirm page
+    // can toggle it each time; this only supplies the initial state. The read face is unaffected (encryption-flag detection decides).
     getArchiveEncryptionDefault: () =>
       vscode.workspace.getConfiguration('kbengine.clone').get<string>('archiveEncryption') ===
       'plain'
         ? 'plain'
         : 'encrypted',
-    // UX-2026-11-23 用户令:导出弹窗「从配置读取」——kbengine.clone.defaultEntity /
-    // defaultDbId 生效值(与 archiveEncryption 同一设置层);空串 = 未配置,
-    // 调用方不出配置项(不猜)。trim 后空值如实归 undefined。
+    // UX-2026-11-23 user order: export dialog "read from config" -- kbengine.clone.defaultEntity /
+    // the effective defaultDbId value (same settings layer as archiveEncryption); empty string = not configured,
+    // and the caller does not invent a config item (no guessing). After trim, an empty value honestly becomes undefined.
     getCloneExportConfigDefaults: () => {
       const cloneCfg = vscode.workspace.getConfiguration('kbengine.clone');
       return {
@@ -717,14 +717,14 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
         defaultDbId: cloneCfg.get<string>('defaultDbId')?.trim() || undefined
       };
     },
-    // UX-REVIEW-004b 导出预检:后端门轻探测 + 源连接真实建连测试(SELECT
-    // VERSION() 即关)——都在实体/DBID 收集前如实给原因与恢复入口。
+    // UX-REVIEW-004b export precheck: light backend gate probe + real connect test on the source connection (SELECT
+    // VERSION() then close) -- both report the reason and recovery entry honestly before entity/DBID collection.
     probeCloneBackend: cloneBackendProbe(),
-    // UX-2026-11-22 整改2:探针独立短超时档(kbengine.clone.probeTimeoutMs,
-    // 缺省 5s;探针档在 fire time 读配置);导出执行面超时不受此配置影响。
+    // UX-2026-11-22 rework 2: probes use a separate short timeout tier (kbengine.clone.probeTimeoutMs,
+    // default 5s; the probe tier reads config at fire time); the export execution timeout is unaffected by this setting.
     probeSourceConnection: cloneSourceConnectionProbe(undefined, cloneProbeTimeoutMs),
-    // UX-2026-11-22 整改1:上次成功导出选择记忆(workspaceState;同 profiles
-    // 机制的轻量单键,坏形状诚实判无历史)。
+    // UX-2026-11-22 rework 1: remember the last successful export selection (workspaceState; a lightweight single key like
+    // the profiles mechanism; a bad shape honestly means no history).
     getLastExportSelection: () => {
       const stored = context.workspaceState.get<unknown>('kode.playerClone.lastExport');
       if (!stored || typeof stored !== 'object') {
@@ -749,21 +749,21 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
     rememberExportSelection: selection => {
       void context.workspaceState.update('kode.playerClone.lastExport', selection);
     },
-    // UX-2026-11-23 用户令:导出源连接可「从最终配置读取」——与只读查询同一
-    // 派生链(resolveDatabaseInterfaceConfig → getDerivedDatabaseProfile 回落),
-    // 值展示在 quickpick 项内;defaults-only(kbengine.xml 缺席)如实标注。
+    // UX-2026-11-23 user order: the export source connection can "read from final config" -- same
+    // derivation chain as read-only queries (resolveDatabaseInterfaceConfig -> getDerivedDatabaseProfile fallback),
+    // the value is shown inside the quickpick item; defaults-only (kbengine.xml absent) is labeled honestly.
     resolveFinalConfigSourceConnection: async () => {
-      // 冷缓存自暖(2026-11-27 用户报障「导出下拉只有配置源连接一项」):
-      // 下方 resolveDatabaseInterfaceConfig 只读 resolve 缓存——会话内从未跑过
-      // ensureConfigResolved(没开过最终配置视图/telnet 等)时恒 null,最终
-      // 配置项永远出不来。先就地解析一次(幂等带缓存;失败如实回落派生
-      // 档案臂),再读最终面。
+      // Cold-cache self-warm (2026-11-27 user report "the export dropdown only has the config-source connection item"):
+      // the resolveDatabaseInterfaceConfig below only reads the resolve cache -- if ensureConfigResolved never ran in this session
+      // (final config view/telnet etc. never opened) it is always null, so the final
+      // config item never appears. Resolve once in place first (idempotent, cached; on failure fall back honestly to the derived
+      // profile arm), then read the final face.
       await ensureConfigResolved().catch(() => null);
       const final = resolveDatabaseInterfaceConfig();
       if (final) {
-        // defaults-only 判定按只读查询同口径:final 面本身即最终配置面,不在
-        // 此判 kbengine.xml 缺席(展示面由 playerDataCloneCommands defaultsOnly
-        // 标注派生档案回落场景)。
+        // The defaults-only decision uses the same stance as read-only queries: the final face is itself the final config face, so
+        // kbengine.xml absence is not judged here (the display face is labeled by playerDataCloneCommands defaultsOnly
+        // to mark the derived-profile fallback scenario).
         return {
           config: {
             host: final.host,
@@ -784,8 +784,8 @@ export function wireDatabase(context: vscode.ExtensionContext, deps: DatabaseWir
           host: profile.host,
           port: profile.port,
           user: profile.username,
-          // 派生档案面无密码(明文密码只在 serverConfigMerge 就地读取);
-          // 无密码连接在 openCloneSession 期如实失败,不虚构。
+          // The derived profile face has no password (plaintext passwords are read only in place in serverConfigMerge);
+          // a connection without a password fails honestly at openCloneSession and is not fabricated.
           password: undefined,
           database: profile.databaseName
         },

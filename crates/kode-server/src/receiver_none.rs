@@ -1,23 +1,23 @@
-//! receiver-none 诊断收编(AUDIT-005 B2 车道批 3):`$/kode/lint/analyzeReceiverNone`。
+//! receiver-none diagnostics adoption (AUDIT-005 B2 lane batch 3): `$/kode/lint/analyzeReceiverNone`.
 //!
-//! TS 源 = src/backend/receiverNoneDiagnostics.ts,逐语义忠实移植(对拍纪律):
-//!   - 全量在 UTF-16 码元面(`Vec<u16>`,encode_utf16)做扫描——TS 的
-//!     `match.index`/`slice` 都是 UTF-16 码元列,非 ASCII 行字节面会漂移;
-//!   - 掩码 = crate::python_lexical_mask::mask_python_non_code(与 TS 同源语义,
-//!     保长保行,列偏移不变);行切分 = `\r?\n`(剥 `\n` 前至多一个 `\r`);
-//!   - 正则全部手工展开:`\b` 左界 = 前码元非 ASCII 词元或文首;词元 =
-//!     `[A-Za-z0-9_]`;lookahead/lookbehind 手工展开;顶层 and/or 切分按
-//!     `\s+and\s` 形态逐位判定(括号深度 0);
-//!   - 方法区间(类/def 行号)由 TS 解析面供给(parsePythonFile 是共享上游,
-//!     与 roleMisuse 的 face 同口径)——本模块不重做解析,只做文本分析;
-//!   - 消息不出 Rust:只回结构面(code/line/character/length/kind + receiver/
-//!     methodName),l10n 渲染与引擎取证留 TS(kind 判别消息,段错配的
-//!     declared 由 TS 侧同一 mapping 快照重算,畸形/语义矛盾整面作废)。
+//! TS source = src/backend/receiverNoneDiagnostics.ts, faithful semantics-by-semantics port (parity discipline):
+//!   - all scanning runs on the UTF-16 code-unit plane (`Vec<u16>`, encode_utf16) — TS's
+//!     `match.index`/`slice` are UTF-16 code-unit sequences; a non-ASCII line's byte plane would drift;
+//!   - mask = crate::python_lexical_mask::mask_python_non_code (same-source semantics as TS,
+//!     length- and line-preserving, column offsets unchanged); line split = `\r?\n` (strip at most one `\r` before `\n`);
+//!   - regexes fully hand-expanded: `\b` left boundary = previous code unit non-word or start of text; word unit =
+//!     `[A-Za-z0-9_]`; lookahead/lookbehind expanded by hand; top-level and/or splits follow the
+//!     `\s+and\s` shape judged position by position (paren depth 0);
+//!   - method spans (class/def line numbers) are supplied by the TS parsing face (parsePythonFile is the shared upstream,
+//!     same caliber as roleMisuse's face) — this module does not re-parse, it only does text analysis;
+//!   - messages never leave Rust: only the structural face is returned (code/line/character/length/kind + receiver/
+//!     methodName), l10n rendering and engine evidence stay in TS (kind discriminates the message; a segment-mismatched
+//!     declared is recomputed TS-side from the same mapping snapshot; malformed/contradictory semantics void the whole face).
 //!
-//! 入参 `{text, methods:[{startLine,endLine,defLines:[…]}],
-//! declarations:{methodName:[section,…]}}`;出 `{items:[...]}`。
-//! kind ∈ receiverNone|sectionMismatch(receiverNone 码
-//! kbengine.receiverNone / sectionMismatch 码 kbengine.sectionMismatch)。
+//! Input `{text, methods:[{startLine,endLine,defLines:[…]}],
+//! declarations:{methodName:[section,…]}}`; output `{items:[...]}`.
+//! kind ∈ receiverNone|sectionMismatch (receiverNone uses code
+//! kbengine.receiverNone / sectionMismatch uses kbengine.sectionMismatch).
 
 use std::collections::{HashMap, HashSet};
 
@@ -30,21 +30,21 @@ use crate::rpc::RpcRegistry;
 pub const CODE_RECEIVER_NONE: &str = "kbengine.receiverNone";
 pub const CODE_SECTION_MISMATCH: &str = "kbengine.sectionMismatch";
 
-/// TS ENGINE_VALIDATOR_NAMES:引擎校验器名单( USER-LINT-01 )。后续引擎侧
-/// 新增校验器在此追加限定名即可,勿散落硬编码。
+/// TS ENGINE_VALIDATOR_NAMES: engine validator list ( USER-LINT-01 ). Later engine-side
+/// validator additions just append qualified names here; do not scatter hardcodes.
 const ENGINE_VALIDATOR_NAMES: [&str; 1] = ["kbe.isValid"];
 
-/// TS PYTHON_RECEIVER_SECTIONS:接收者 → .def 段。
+/// TS PYTHON_RECEIVER_SECTIONS: receiver -> .def section.
 const SECTIONS: [(&str, &str); 3] = [
     ("cell", "CellMethods"),
     ("base", "BaseMethods"),
     ("client", "ClientMethods"),
 ];
 
-/// 逐面语义闸(深审-3;与 refs.rs bind_self_role 九面属性表同源:baseapp
-/// 有 .cell/.client(entity.cpp:750/:800)、cellapp 有 .base/.client(:391/:573)、
-/// client 有 .base/.cell(client_lib/entity.cpp:104/:115);同面无此属性 =
-/// AttributeError 引用)。面未知(None)→ 恒 false,保旧口径。
+/// Per-face semantic gate (deep-review-3; same origin as the refs.rs bind_self_role nine-face attribute
+/// table: baseapp has .cell/.client (entity.cpp:750/:800), cellapp has .base/.client (:391/:573),
+/// client has .base/.cell (client_lib/entity.cpp:104/:115); missing the attribute on the same face =
+/// an AttributeError reference). Face unknown (None) -> always false, keeps the old caliber.
 fn receiver_not_on_face(caller_face: Option<&str>, receiver: &str) -> bool {
     match caller_face {
         Some("base") => receiver != "cell" && receiver != "client",
@@ -62,17 +62,17 @@ pub fn register(reg: &mut RpcRegistry) {
 #[serde(rename_all = "camelCase", default)]
 struct ReceiverNoneParams {
     text: String,
-    /// TS parsePythonFile → 类方法区间(def 行号,Map 按名去重后原样透传;
-    /// 区间推导(排序/边界)在本模块做,与 TS buildMethodSpans 同语义)
+    /// TS parsePythonFile -> class method spans (def line numbers, Map deduped by name then passed through
+    /// as-is; span derivation (sorting/boundaries) happens in this module, same semantics as TS buildMethodSpans)
     #[serde(default)]
     methods: Vec<ClassMethodsInput>,
-    /// mapping.methods 投影(段错配面;空表 = 无映射,段错配零产出)
+    /// mapping.methods projection (the section-mismatch face; empty table = no mapping, zero section-mismatch output)
     #[serde(default)]
     declarations: HashMap<String, Vec<String>>,
-    /// 调用面(深审-3 逐面语义闸;TS pythonScriptDomain 目录域换算)。
-    /// Some 且该面无此角色属性(九面表 base.base/cell.cell/client.client,
-    /// 与 refs.rs bind_self_role 同源)→ 该引用是 AttributeError,发现面即
-    /// 滤除(receiverNone/段错配都不判);None = 面未知,保旧口径。
+    /// Caller face (deep-review-3 per-face semantic gate; TS pythonScriptDomain directory-domain conversion).
+    /// Some and the face lacks that role attribute (nine-face table base.base/cell.cell/client.client,
+    /// same origin as refs.rs bind_self_role) -> the reference is an AttributeError, filtered the moment the
+    /// face is found (neither receiverNone nor section mismatch judge it); None = face unknown, keeps the old caliber.
     #[serde(default)]
     caller_face: Option<String>,
 }
@@ -86,7 +86,7 @@ struct ClassMethodsInput {
     def_lines: Vec<usize>,
 }
 
-/// 一条结构面产物(消息渲染与引擎取证在 TS)
+/// One structural-face product (message rendering and engine evidence live in TS)
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ReceiverNoneItem {
@@ -106,9 +106,9 @@ fn analyze_receiver_none(params: Value) -> Result<Value, String> {
     Ok(json!({ "items": items }))
 }
 
-// ---- UTF-16 码元面工具 -------------------------------------------------------
+// ---- UTF-16 code-unit plane utilities -------------------------------------------------------
 
-/// TS `\s`:常见 Unicode 空白(与 space_nav.rs 同表)。
+/// TS `\s`: common Unicode whitespace (same table as space_nav.rs).
 fn is_js_space(code: u16) -> bool {
     matches!(
         code,
@@ -117,7 +117,7 @@ fn is_js_space(code: u16) -> bool {
     )
 }
 
-/// TS `\b` 词元:JS `\w` = [A-Za-z0-9_](ASCII)。
+/// TS `\b` word unit: JS `\w` = [A-Za-z0-9_] (ASCII).
 fn is_name_start(code: u16) -> bool {
     matches!(code, 0x41..=0x5A | 0x61..=0x7A | 0x5F)
 }
@@ -131,7 +131,7 @@ fn eq_u16(text: &[u16], word: &str) -> bool {
     text == word.encode_utf16().collect::<Vec<u16>>().as_slice()
 }
 
-/// TS `String.prototype.trim`(常用空白面;is_js_space 同表)。
+/// TS `String.prototype.trim` (common whitespace face; same table as is_js_space).
 fn trim_u16(text: &[u16]) -> &[u16] {
     let mut start = 0usize;
     let mut end = text.len();
@@ -148,14 +148,14 @@ fn is_all_space(text: &[u16]) -> bool {
     text.iter().all(|&code| is_js_space(code))
 }
 
-/// TS `text.split(/\r?\n/)`:剥掉每个 `\n` 前至多一个 `\r`(单个 \r 留行内)。
+/// TS `text.split(/\r?\n/)`: strip at most one `\r` before each `\n` (a lone \r stays inside the line).
 fn split_lines(text: &[u16]) -> Vec<&[u16]> {
     text.split(|&code| code == b'\n' as u16)
         .map(|line| line.strip_suffix(&[b'\r' as u16]).unwrap_or(line))
         .collect()
 }
 
-/// TS indentOf:前导空白长度(每 \t 记 4,与 `replace(/\t/g, '    ')` 同值)。
+/// TS indentOf: leading whitespace length (each \t counts 4, same value as `replace(/\t/g, '    ')`).
 fn indent_of(line: &[u16]) -> usize {
     let mut indent = 0usize;
     for &code in line {
@@ -170,8 +170,8 @@ fn indent_of(line: &[u16]) -> usize {
     indent
 }
 
-/// TS COMMENT_ONLY `/^\s*(#.*)?$/`:全空白,或前导空白后单个 `#`(掩码行
-/// 注释已空白,`#` 分支常态不触发,保语义对齐)。
+/// TS COMMENT_ONLY `/^\s*(#.*)?$/`: all whitespace, or a single `#` after leading whitespace (masked lines'
+/// comments are already blanked, the `#` branch normally never fires; kept for semantic alignment).
 fn comment_only(line: &[u16]) -> bool {
     let mut i = 0usize;
     while i < line.len() && is_js_space(line[i]) {
@@ -197,7 +197,7 @@ fn nested_scope_header(line: &[u16]) -> bool {
             j += 1;
         }
         if j == ws_start {
-            return false; // `async\s+` 须至少一个空白
+            return false; // `async\s+` requires at least one whitespace
         }
         &rest[j..]
     } else {
@@ -208,7 +208,7 @@ fn nested_scope_header(line: &[u16]) -> bool {
 
 /// TS RECEIVER_ALIAS_ASSIGN
 /// `/^([ \t]*)([A-Za-z_]\w*)\s*=\s*self\.(cell|base|client)(.*)$/`:
-/// 返回 Some((名, 接收者, 尾部是否纯空白))。
+/// Returns Some((name, receiver, whether the tail is pure whitespace)).
 fn receiver_alias_assign(line: &[u16]) -> Option<(Vec<u16>, &'static str, bool)> {
     let mut i = 0usize;
     while i < line.len() && (line[i] == b' ' as u16 || line[i] == b'\t' as u16) {
@@ -256,11 +256,11 @@ fn rebind_match(line: &[u16], subject: &[u16]) -> bool {
         while j < line.len() && is_js_space(line[j]) {
             j += 1;
         }
-        // `:=` 分支
+        // `:=` branch
         if j + 1 < line.len() && line[j] == b':' as u16 && line[j + 1] == b'=' as u16 {
             return true;
         }
-        // 可选双字操作符(** // >> <<)再可选单字([-+*/%&|^]),随后 `=(?!=)`
+        // optional two-char operators (** // >> <<) then optional one-char ([-+*/%&|^]), then `=(?!=)`
         let mut k = j;
         for op in ["**", "//", ">>", "<<"] {
             if starts_with(line, k, op) {
@@ -299,7 +299,7 @@ fn name_rebind_extras(line: &[u16], name: &[u16]) -> bool {
                 j += 1;
             }
             if j == ws_start {
-                continue; // `\s+` 须至少一个空白
+                continue; // `\s+` requires at least one whitespace
             }
             if j + name.len() <= line.len()
                 && line[j..].starts_with(name)
@@ -312,7 +312,7 @@ fn name_rebind_extras(line: &[u16], name: &[u16]) -> bool {
     false
 }
 
-/// 词元左界(`\b`)约束下的 subject 字面出现位:前码元非词元或文首。
+/// Literal occurrence positions of the subject under the word-unit left boundary (`\b`) constraint: previous code unit non-word or start of text.
 fn find_word_occurrences(line: &[u16], subject: &[u16]) -> Vec<usize> {
     let mut out = Vec::new();
     if subject.is_empty() {
@@ -329,8 +329,8 @@ fn find_word_occurrences(line: &[u16], subject: &[u16]) -> Vec<usize> {
     out
 }
 
-/// TS ALIAS_ATTR_USE `\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)` 的全部命中:
-/// 返回 [(名字起点列, 名字, 属性名起点列, 属性名)](行内从左到右)。
+/// All hits of TS ALIAS_ATTR_USE `\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)`:
+/// returns [(name start column, name, attr start column, attr)] (left to right within the line).
 fn alias_attr_uses(line: &[u16]) -> Vec<(usize, Vec<u16>, usize, Vec<u16>)> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -357,7 +357,7 @@ fn alias_attr_uses(line: &[u16]) -> Vec<(usize, Vec<u16>, usize, Vec<u16>)> {
                     attr_start,
                     line[attr_start..attr_end].to_vec(),
                 ));
-                i = attr_end; // lastIndex = 匹配终点
+                i = attr_end; // lastIndex = match end
                 continue;
             }
         }
@@ -366,10 +366,10 @@ fn alias_attr_uses(line: &[u16]) -> Vec<(usize, Vec<u16>, usize, Vec<u16>)> {
     out
 }
 
-// ---- if 头条件提取与布尔语义分诊(IDE-LINT-002) -------------------------------
+// ---- if-header condition extraction and boolean-semantic triage (IDE-LINT-002) -------------------------------
 
-/// TS extractIfHeader:从 `if` 后扫到括号深度 0 的首个 `:`。
-/// 返回 (条件切片(已 trim), 块体起始列)。
+/// TS extractIfHeader: scan from after `if` to the first `:` at paren depth 0.
+/// Returns (condition slice (already trimmed), block body start column).
 fn extract_if_header(line: &[u16]) -> Option<(Vec<u16>, usize)> {
     let mut i = 0usize;
     while i < line.len() && is_js_space(line[i]) {
@@ -384,7 +384,7 @@ fn extract_if_header(line: &[u16]) -> Option<(Vec<u16>, usize)> {
         i += 1;
     }
     if i == ws_start {
-        return None; // `if\s+` 须至少一个空白
+        return None; // `if\s+` requires at least one whitespace
     }
     let mut depth = 0i32;
     while i < line.len() {
@@ -401,7 +401,7 @@ fn extract_if_header(line: &[u16]) -> Option<(Vec<u16>, usize)> {
     None
 }
 
-/// TS stripOuterParens:剥最外层配对括号(外括号不包全则原样返回)。
+/// TS stripOuterParens: strip the outermost paired parentheses (returns as-is when the outer pair does not span everything).
 fn strip_outer_parens(expr: &[u16]) -> Vec<u16> {
     let mut current = trim_u16(expr).to_vec();
     loop {
@@ -433,8 +433,8 @@ fn strip_outer_parens(expr: &[u16]) -> Vec<u16> {
     current
 }
 
-/// TS isEngineValidatorCall:atom 恰为 `<validator>(subject)`(实参内空白宽容;
-/// 多余实参/前缀后缀不匹配)。
+/// TS isEngineValidatorCall: atom is exactly `<validator>(subject)` (whitespace-tolerant inside the argument;
+/// extra arguments / prefix-suffix mismatch rejected).
 fn is_engine_validator_call(atom: &[u16], subject: &[u16]) -> bool {
     for name in ENGINE_VALIDATOR_NAMES {
         let prefix = format!("{name}(");
@@ -452,8 +452,8 @@ fn is_engine_validator_call(atom: &[u16], subject: &[u16]) -> bool {
     false
 }
 
-/// TS splitTopLevel:顶层(括号深度 0)按 and/or 切分。切分位形态 =
-/// `\s+and\s`(`\s+` 至少 1、`and` 后随空白或文末)。
+/// TS splitTopLevel: split on and/or at the top level (paren depth 0). Split-point shape =
+/// `\s+and\s` (`\s+` at least 1, `and` followed by whitespace or end of text).
 fn split_top_level(expr: &[u16], op: &str) -> Vec<Vec<u16>> {
     let mut parts: Vec<Vec<u16>> = Vec::new();
     let mut depth = 0i32;
@@ -491,7 +491,7 @@ fn split_top_level(expr: &[u16], op: &str) -> Vec<Vec<u16>> {
     parts
 }
 
-/// TS conditionVerdict:positive | early-exit | null(不确定)。
+/// TS conditionVerdict: positive | early-exit | null (undetermined).
 #[derive(PartialEq, Clone, Copy)]
 enum ConditionVerdict {
     Positive,
@@ -517,7 +517,7 @@ fn condition_verdict(condition: &[u16], subject: &[u16]) -> Option<ConditionVerd
         if is_engine_validator_call(&atom, subject) {
             return true;
         }
-        // `not (subject is None)` 是唯一认定的正向 not 形态
+        // `not (subject is None)` is the only recognized positive not form
         if is_not_prefixed(&atom) {
             return eq_u16(
                 &strip_outer_parens(&atom[3..]),
@@ -552,12 +552,12 @@ fn condition_verdict(condition: &[u16], subject: &[u16]) -> Option<ConditionVerd
     None
 }
 
-/// TS `/^not\b/`:前缀 `not` 且后一码元非词元(或文末)。
+/// TS `/^not\b/`: prefix `not` with the next code unit non-word (or end of text).
 fn is_not_prefixed(atom: &[u16]) -> bool {
     starts_with(atom, 0, "not") && (atom.len() == 3 || !is_word(atom[3]))
 }
 
-// ---- guard 前缀扫描(IDE-DIA-004 单趟) ---------------------------------------
+// ---- guard prefix scan (IDE-DIA-004 single pass) ---------------------------------------
 
 struct MethodSpan {
     start_line: usize,
@@ -570,8 +570,8 @@ struct ClassSpans {
     spans: Vec<MethodSpan>,
 }
 
-/// TS buildMethodSpans:类内 def 行排序后按边界推导方法区间
-/// (下一 def 起点前一行收尾,末个到类 endLine-1;endLine 为不含界)。
+/// TS buildMethodSpans: def lines inside a class sorted, then method spans derived by boundaries
+/// (each ends the line before the next def starts, the last reaches class endLine-1; endLine is exclusive).
 fn build_method_spans(classes: &[ClassMethodsInput]) -> Vec<ClassSpans> {
     classes
         .iter()
@@ -600,7 +600,7 @@ fn build_method_spans(classes: &[ClassMethodsInput]) -> Vec<ClassSpans> {
         .collect()
 }
 
-/// TS enclosingMethodSpan:方法体界(0 起行,含尾;类顺序保留,区间倒序取)。
+/// TS enclosingMethodSpan: method body bounds (0-based lines, tail inclusive; class order kept, spans taken in reverse).
 fn enclosing_method_span(classes: &[ClassSpans], line: usize) -> Option<MethodSpan> {
     for cls in classes {
         if line < cls.start_line || line >= cls.end_line {
@@ -623,27 +623,27 @@ struct GuardCandidate {
     line: usize,
     indent: usize,
     kind: ConditionVerdict,
-    /// 命中的分句 subject(明文;TS 的转义形只作 rebind 表键,此处直用明文)
+    /// The matched clause's subject (plain text; TS's escaped form only serves as the rebind table key, plain text used directly here)
     subject: Vec<u16>,
-    /// 正向 guard:if 块闭合行(首个缩进 ≤ ifIndent 的非空行;无则方法体界+1)
+    /// Positive guard: if-block closing line (first non-empty line with indent <= ifIndent; if none, method body bound + 1)
     block_end: Option<usize>,
-    /// 早退 guard:块体内首个无条件 return/raise 行
+    /// Early-exit guard: first unconditional return/raise line inside the block body
     exit_line: Option<usize>,
 }
 
 struct MethodGuardScan {
     receiver: &'static str,
     candidates: Vec<GuardCandidate>,
-    /// 别名赋值行与名(`x = self.<role>`)
+    /// Alias assignment lines and names (`x = self.<role>`)
     aliases: Vec<(usize, Vec<u16>)>,
-    /// 明文 subject → 重绑行表(guard 与 use 之间的重绑使旧证明失效)
+    /// Plain-text subject -> rebinding line table (a rebind between guard and use voids the old proof)
     rebinds: HashMap<Vec<u16>, Vec<usize>>,
-    /// 方法体内嵌套 def/class 头行(guard 证明不跨作用域边界)
+    /// Nested def/class header lines inside the method body (a guard proof never crosses scope boundaries)
     nested_headers: Vec<usize>,
 }
 
-/// 单趟扫方法体(掩码行):维持存活 subject 集(self.<role> 起步,遇别名
-/// 赋值追加),记录重绑行与嵌套 def/class 头,guard 形态按条件布尔语义分诊。
+/// Single pass over the method body (masked lines): maintain the live subject set (starts from self.<role>, grows on alias
+/// assignments), record rebinding lines and nested def/class headers; guard shape is triaged by the condition's boolean semantics.
 fn scan_guard_candidates(
     lines: &[&[u16]],
     span: &MethodSpan,
@@ -659,7 +659,7 @@ fn scan_guard_candidates(
     let mut nested_indents: Vec<usize> = Vec::new();
     for j in span.start_line..=span.end_line {
         let Some(text) = lines.get(j) else {
-            continue; // 行越界防御(TS 侧靠 coercion 存活,Rust 显式跳过)
+            continue; // Line out-of-bounds defense (TS survives via coercion; Rust skips explicitly)
         };
         let text = *text;
         if comment_only(text) {
@@ -676,7 +676,7 @@ fn scan_guard_candidates(
         if j > span.start_line && nested_scope_header(text) {
             nested_indents.push(indent);
             nested_headers.push(j);
-            continue; // 嵌套作用域头行本身不是 guard/别名行
+            continue; // A nested scope header line itself is not a guard/alias line
         }
         let nested = !nested_indents.is_empty();
         if !nested {
@@ -686,11 +686,11 @@ fn scan_guard_candidates(
                     if alias_names.insert(name.clone()) {
                         subjects.push(name);
                     }
-                    continue; // 别名赋值行本身不是 guard 行
+                    continue; // An alias assignment line itself is not a guard line
                 }
             }
         }
-        // 重绑记账:别名名与 self.<role> 属性的重赋值/for/del/as
+        // Rebind bookkeeping: reassignment/for/del/as of alias names and the self.<role> attribute
         for subject in &subjects {
             let hit = rebind_match(text, subject)
                 || (!starts_with(subject, 0, "self.") && name_rebind_extras(text, subject));
@@ -698,7 +698,7 @@ fn scan_guard_candidates(
                 rebinds.entry(subject.clone()).or_default().push(j);
             }
         }
-        // guard 形态判定:if 头条件按布尔语义分诊(行内单行体不算块 guard)
+        // Guard shape decision: if-header condition triaged by boolean semantics (an inline single-line body is not a block guard)
         let Some((condition, body_start)) = extract_if_header(text) else {
             continue;
         };
@@ -739,7 +739,7 @@ fn scan_guard_candidates(
             });
         }
     }
-    // 块界/早退位置每候选预计算一次(扫描期),逐调用只做位置闸判定
+    // Block bounds / early-exit positions precomputed once per candidate (at scan time); each call only does the position-gate check
     for candidate in &mut candidates {
         if candidate.kind == ConditionVerdict::Positive {
             candidate.block_end = Some(first_dedent_after(lines, span, candidate));
@@ -756,8 +756,8 @@ fn scan_guard_candidates(
     }
 }
 
-/// TS firstDedentAfter:候选行之后首个非空且缩进 ≤ ifIndent 的行;
-/// 块贯通到方法体界则界+1。
+/// TS firstDedentAfter: first non-empty line at indent <= ifIndent after the candidate line;
+/// when the block runs through to the method body bound, the bound + 1.
 fn first_dedent_after(lines: &[&[u16]], span: &MethodSpan, candidate: &GuardCandidate) -> usize {
     for j in candidate.line + 1..=span.end_line {
         let Some(text) = lines.get(j) else {
@@ -773,8 +773,8 @@ fn first_dedent_after(lines: &[&[u16]], span: &MethodSpan, candidate: &GuardCand
     span.end_line + 1
 }
 
-/// TS firstExitAfter:块体内首个无条件 return/raise 行(块级语句顺序扫;
-/// 首个块级复合语句即不确定;更深缩进跳过)。
+/// TS firstExitAfter: first unconditional return/raise line inside the block (block-level statements scanned in order;
+/// the first block-level compound statement means undetermined; deeper indentation is skipped).
 fn first_exit_after(
     lines: &[&[u16]],
     span: &MethodSpan,
@@ -790,7 +790,7 @@ fn first_exit_after(
         }
         let indent = indent_of(text);
         if indent <= candidate.indent {
-            return None; // 块已闭
+            return None; // block already closed
         }
         if body_indent.is_none() {
             body_indent = Some(indent);
@@ -813,7 +813,7 @@ fn first_exit_after(
     None
 }
 
-/// TS `/^\s*(?:kw|…)\b/`:前导空白后任一关键字且后一码元非词元。
+/// TS `/^\s*(?:kw|…)\b/`: any keyword after leading whitespace with the next code unit non-word.
 fn keyword_bounded_at(text: &[u16], keywords: &[&str]) -> bool {
     let mut i = 0usize;
     while i < text.len() && is_js_space(text[i]) {
@@ -829,7 +829,7 @@ fn keyword_bounded_at(text: &[u16], keywords: &[&str]) -> bool {
     false
 }
 
-/// TS bindingStableBetween:guard 与 use 之间 subject 无重绑。
+/// TS bindingStableBetween: no rebinding of the subject between guard and use.
 fn binding_stable_between(
     scan: &MethodGuardScan,
     subject: &[u16],
@@ -842,8 +842,8 @@ fn binding_stable_between(
     !list.iter().any(|&line| line > from_line && line < to_line)
 }
 
-/// TS proofWindowStart:别名 guard 的证明窗口起点 = guard 前最近一次该名的
-/// receiver 赋值;self.<role> 本体的窗口就是 guard 行。
+/// TS proofWindowStart: an alias guard's proof window start = the most recent receiver assignment
+/// of that name before the guard; for self.<role> itself the window is the guard line.
 fn proof_window_start(scan: &MethodGuardScan, candidate: &GuardCandidate) -> Option<usize> {
     let self_subject: Vec<u16> = format!("self.{}", scan.receiver).encode_utf16().collect();
     if candidate.subject == self_subject {
@@ -858,15 +858,15 @@ fn proof_window_start(scan: &MethodGuardScan, candidate: &GuardCandidate) -> Opt
     start
 }
 
-/// TS crossesNestedScope:guard 与 use 之间不跨嵌套 def/class 边界。
+/// TS crossesNestedScope: guard and use do not cross a nested def/class boundary.
 fn crosses_nested_scope(scan: &MethodGuardScan, from_line: usize, to_line: usize) -> bool {
     scan.nested_headers
         .iter()
         .any(|&header| header > from_line && header < to_line)
 }
 
-/// TS hasReceiverGuardFromScan:候选过闸(位置闸 + 重绑/跨作用域失效闸,
-/// 零文本重扫)+ 同行 guard(单行 if / 三元前置判空)。
+/// TS hasReceiverGuardFromScan: candidate passes the gates (position gate + rebind/cross-scope invalidation gate,
+/// zero text rescans) + same-line guard (single-line if / ternary leading null check).
 fn has_receiver_guard_from_scan(lines: &[&[u16]], scan: &MethodGuardScan, use_line: usize) -> bool {
     let Some(use_text) = lines.get(use_line) else {
         return false;
@@ -884,7 +884,7 @@ fn has_receiver_guard_from_scan(lines: &[&[u16]], scan: &MethodGuardScan, use_li
         };
         let self_subject: Vec<u16> = format!("self.{}", scan.receiver).encode_utf16().collect();
         if !binding_stable_between(scan, &candidate.subject, proof_start, use_line)
-            // 别名值与接收者属性同源:期间 self.<role> 被重赋值则旧证明同失效
+            // Alias value and receiver attribute share a source: if self.<role> is reassigned in between, the old proof is equally void
             || !binding_stable_between(scan, &self_subject, proof_start, use_line)
         {
             continue;
@@ -899,7 +899,7 @@ fn has_receiver_guard_from_scan(lines: &[&[u16]], scan: &MethodGuardScan, use_li
             return true;
         }
     }
-    // 同行 guard:单行 if(条件按布尔语义判定)/ 三元前置判空
+    // Same-line guard: single-line if (condition judged by boolean semantics) / ternary leading null check
     let use_text = *use_text;
     for subject in scan_subjects_up_to(scan, use_line) {
         if let Some((condition, body_start)) = extract_if_header(use_text) {
@@ -916,7 +916,7 @@ fn has_receiver_guard_from_scan(lines: &[&[u16]], scan: &MethodGuardScan, use_li
     false
 }
 
-/// TS scanSubjectsUpTo:接收者本体 + use 之前赋值且未被重绑的别名。
+/// TS scanSubjectsUpTo: the receiver itself + aliases assigned before the use and not rebound since.
 fn scan_subjects_up_to(scan: &MethodGuardScan, use_line: usize) -> Vec<Vec<u16>> {
     let self_subject: Vec<u16> = format!("self.{}", scan.receiver).encode_utf16().collect();
     let mut subjects = vec![self_subject];
@@ -929,9 +929,9 @@ fn scan_subjects_up_to(scan: &MethodGuardScan, use_line: usize) -> Vec<Vec<u16>>
 }
 
 /// TS sameLineTernary:`\bif\s+SUBJECT\s*(?:is\s+not\s+None)?\s+else\b`。
-/// `\s*`+`\s+` 相邻同 char 类,回溯只在其间重新分配总量 → 等价形态:
-/// 可选组不在场时 subject 与 else 之间须 ≥1 空白且 else 紧随空白游程;
-/// 可选组在场时 "None" 与 else 之间须 ≥1 空白。
+/// `\s*`+`\s+` are adjacent same char classes; backtracking only redistributes the total between them -> equivalent shapes:
+/// with the optional group absent, subject and else need >=1 whitespace between them and else directly follows the run;
+/// with the optional group present, "None" and else need >=1 whitespace between them.
 fn same_line_ternary(line: &[u16], subject: &[u16]) -> bool {
     for at in 0..line.len() {
         if at > 0 && is_word(line[at - 1]) {
@@ -946,7 +946,7 @@ fn same_line_ternary(line: &[u16], subject: &[u16]) -> bool {
             j += 1;
         }
         if j == ws_start {
-            continue; // `\s+` 须至少一个空白
+            continue; // `\s+` requires at least one whitespace
         }
         if j + subject.len() > line.len() || !line[j..].starts_with(subject) {
             continue;
@@ -956,7 +956,7 @@ fn same_line_ternary(line: &[u16], subject: &[u16]) -> bool {
         while run < line.len() && is_js_space(line[run]) {
             run += 1;
         }
-        // 可选组不在场:`\s+else`(≥1 空白后紧跟 else + 词元右界)
+        // optional group absent: `\s+else` (>=1 whitespace then else + word right boundary)
         if run > k
             && starts_with(line, run, "else")
             && (run + 4 >= line.len() || !is_word(line[run + 4]))
@@ -996,17 +996,17 @@ fn same_line_ternary(line: &[u16], subject: &[u16]) -> bool {
     false
 }
 
-// ---- 本地别名使用点(IDE-LINT-006) --------------------------------------------
+// ---- local alias use sites (IDE-LINT-006) --------------------------------------------
 
 struct AliasScope {
     indent: i64,
-    /// 名 → receiver 绑定(行号);None = 已重绑为其他值
+    /// Name -> receiver binding (line number); None = already rebound to some other value
     bindings: HashMap<Vec<u16>, Option<(&'static str, usize)>>,
 }
 
-/// TS collectAliasUseCalls:收集方法体内本地别名的使用点(单趟,掩码行,
-/// 按方法区间一次)。作用域链解析:嵌套 def/class 各自持绑定表;use 从最内层
-/// 向外找首个绑定该名的作用域。
+/// TS collectAliasUseCalls: collect use sites of local aliases in the method body (single pass, masked lines,
+/// once per method span). Scope-chain resolution: each nested def/class holds its own binding table; a use resolves
+/// outward to the innermost scope that binds the name.
 fn collect_alias_use_calls(
     lines: &[&[u16]],
     span: &MethodSpan,
@@ -1043,7 +1043,7 @@ fn collect_alias_use_calls(
                 continue;
             }
         }
-        // 本作用域内重绑使该名绑定失效
+        // A rebind inside this scope voids the name's binding
         let names: Vec<Vec<u16>> = scope.bindings.keys().cloned().collect();
         for name in names {
             if scope.bindings.get(&name) == Some(&None) {
@@ -1054,7 +1054,7 @@ fn collect_alias_use_calls(
             }
         }
         for (_, name, attr_start, attr) in alias_attr_uses(text) {
-            // 作用域链向外解析:最内层持有该名绑定的作用域
+            // Scope-chain outward resolution: the innermost scope holding a binding of the name
             let binding = scopes.iter().rev().find_map(|s| s.bindings.get(&name));
             match binding {
                 Some(Some((receiver, line))) if *line != j => {
@@ -1072,10 +1072,10 @@ fn collect_alias_use_calls(
     calls
 }
 
-// ---- 全量判定 -----------------------------------------------------------------
+// ---- full judgment -------------------------------------------------------------------------
 
 /// TS findPythonReceiverCalls:`\bself\.(cell|base|client)\.([A-Za-z_]\w*)`
-/// 逐行扫描(掩码文本),返回 (行, 方法名起点列, 接收者, 方法名)。
+/// Line-by-line scan (masked text); returns (line, method-name start column, receiver, method name).
 fn find_receiver_calls(lines: &[&[u16]]) -> Vec<(usize, usize, &'static str, String)> {
     let mut calls = Vec::new();
     for (line_index, line) in lines.iter().enumerate() {
@@ -1108,7 +1108,7 @@ fn find_receiver_calls(lines: &[&[u16]]) -> Vec<(usize, usize, &'static str, Str
                                 role,
                                 String::from_utf16(&line[name_start..j]).unwrap_or_default(),
                             ));
-                            i = j; // lastIndex = 匹配终点
+                            i = j; // lastIndex = match end
                             continue;
                         }
                     }
@@ -1121,7 +1121,7 @@ fn find_receiver_calls(lines: &[&[u16]]) -> Vec<(usize, usize, &'static str, Str
 }
 
 /// TS RECEIVER_ALIAS_HINT:
-/// `\b[A-Za-z_]\w*\s*=\s*self\.(?:cell|base|client)\b`(全文,`\s` 可跨行)。
+/// `\b[A-Za-z_]\w*\s*=\s*self\.(?:cell|base|client)\b` (whole text, `\s` may span lines).
 fn has_alias_hint(text: &[u16]) -> bool {
     let mut i = 0usize;
     while i < text.len() {
@@ -1156,8 +1156,8 @@ fn has_alias_hint(text: &[u16]) -> bool {
     false
 }
 
-/// TS sectionMismatch 判定:方法在 def 声明了,但没有一处在接收者对应的段。
-/// 返回 Some(()) = 错配成立。
+/// TS sectionMismatch judgment: the method is declared in def but nowhere in the receiver's sections.
+/// Returns Some(()) = mismatch holds.
 fn section_mismatches(
     declarations: &HashMap<String, Vec<String>>,
     receiver: &'static str,
@@ -1177,8 +1177,8 @@ fn section_mismatches(
     !list.iter().any(|section| section == expected)
 }
 
-/// 全量判定(与 TS computeReceiverNoneFindings 同语义):无判空 guard 的
-/// 接收者引用(receiver-none)+ .def 段错配(section-mismatch)。
+/// Full judgment (same semantics as TS computeReceiverNoneFindings): receiver references without a
+/// null-check guard (receiver-none) + .def section mismatches (section-mismatch).
 fn compute_receiver_none_items(params: &ReceiverNoneParams) -> Vec<ReceiverNoneItem> {
     let masked = mask_python_non_code(&params.text);
     let lines = split_lines(&masked);
@@ -1188,7 +1188,7 @@ fn compute_receiver_none_items(params: &ReceiverNoneParams) -> Vec<ReceiverNoneI
         return Vec::new();
     }
     let classes = build_method_spans(&params.methods);
-    // guard 前缀扫描按(方法区间, 接收者)一次,同方法同接收者共享同一份候选
+    // The guard prefix scan runs once per (method span, receiver); same method and receiver share one candidate set
     let mut scan_cache: HashMap<(usize, usize, &'static str), MethodGuardScan> = HashMap::new();
     let mut alias_calls: Vec<(usize, usize, &'static str, String)> = Vec::new();
     if alias_hint {
@@ -1200,8 +1200,8 @@ fn compute_receiver_none_items(params: &ReceiverNoneParams) -> Vec<ReceiverNoneI
     }
     let mut items = Vec::new();
     for (line, character, receiver, method_name) in base_calls.into_iter().chain(alias_calls) {
-        // 逐面语义闸(深审-3):面上无此角色属性 = AttributeError 引用,
-        // guard 扫描与段对账都不适用;别名使用点同闸(同文件同面)。
+        // Per-face semantic gate (deep-review-3): a face lacking the role attribute = an AttributeError reference,
+        // neither the guard scan nor the section reconciliation applies; alias use sites share the gate (same file, same face).
         if receiver_not_on_face(params.caller_face.as_deref(), receiver) {
             continue;
         }
@@ -1274,7 +1274,7 @@ mod tests {
     #[test]
     fn unguarded_receiver_call_reports() {
         let found = run("class A:\n    def f(self):\n        self.cell.foo()\n");
-        assert_eq!(found.len(), 0); // 无方法区间输入(空 methods)→ 无 guard 闸面,TS 同语义
+        assert_eq!(found.len(), 0); // No method-span input (empty methods) -> no guard gate face; TS same semantics
         let found = run_with(
             "class A:\n    def f(self):\n        self.cell.foo()\n",
             vec![class(0, 4, &[1])],
@@ -1283,7 +1283,7 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].kind, "receiverNone");
         assert_eq!(found[0].line, 2);
-        assert_eq!(found[0].character, 18); // self.cell. 前缀后方法名起点
+        assert_eq!(found[0].character, 18); // method-name start column after the self.cell. prefix
         assert_eq!(found[0].code, CODE_RECEIVER_NONE);
     }
 
@@ -1316,8 +1316,8 @@ mod tests {
     fn alias_positive_guard_suppresses_but_rebind_invalidates() {
         let ok = "class A:\n    def f(self):\n        cell = self.cell\n        if cell:\n            cell.foo()\n";
         assert!(run_with(ok, vec![class(0, 6, &[1])], HashMap::new()).is_empty());
-        // 别名 guard 与 self.<role> 使用之间重赋值别名 → 旧证明失效 → 报
-        // (别名使用点本身因重绑为 None 而不再是接收者调用,与 TS 同语义)
+        // Alias guard with alias reassignment between it and the self.<role> use -> old proof void -> report
+        // (the alias use site itself, rebound to None, is no longer a receiver call; same semantics as TS)
         let bad = "class A:\n    def f(self):\n        cell = self.cell\n        if cell:\n            cell = None\n            self.cell.foo()\n";
         let found = run_with(bad, vec![class(0, 7, &[1])], HashMap::new());
         assert_eq!(found.len(), 1);
@@ -1343,7 +1343,7 @@ mod tests {
         let mut decls = HashMap::new();
         decls.insert("jump".to_string(), vec!["CellMethods".to_string()]);
         let found = run_with(text, vec![class(0, 4, &[1])], decls);
-        // 无 guard 的接收者引用与段错配各自成条(receiverNone 在前,与 TS 同序)
+        // Unguarded receiver references and section mismatches each become an entry (receiverNone first, same order as TS)
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].kind, "receiverNone");
         assert_eq!(found[1].kind, "sectionMismatch");
@@ -1364,7 +1364,7 @@ mod tests {
         assert_eq!(found[0].method_name, "foo");
     }
 
-    /// 带 caller_face 的判定(Rust-first 面与 TS 兜底同口径对拍用)。
+    /// Judgment with caller_face (for parity between the Rust-first face and the TS fallback).
     fn run_face(
         text: &str,
         methods: Vec<ClassMethodsInput>,
@@ -1381,28 +1381,28 @@ mod tests {
 
     #[test]
     fn face_invalid_receiver_is_filtered_not_diagnosed() {
-        // 逐面语义闸(深审-3):cellapp(cell 面)上 self.cell 是 AttributeError
-        // 引用(九面表,refs.rs bind_self_role 同源),guard/段对账都不判;
-        // 面上有效的 self.base 照常报;面未知(None)保旧口径全报。
+        // Per-face semantic gate (deep-review-3): self.cell on cellapp (cell face) is an AttributeError
+        // reference (nine-face table, same origin as refs.rs bind_self_role); guard/section reconciliation both skip it;
+        // self.base valid on that face reports as usual; face unknown (None) keeps the old all-report caliber.
         let text = "class A:\n    def f(self):\n        self.cell.foo()\n        self.base.bar()\n";
         let methods = || vec![class(0, 5, &[1])];
-        // 面未知:两处都报(旧口径)
+        // Face unknown: both reported (old caliber)
         assert_eq!(run_face(text, methods(), HashMap::new(), None).len(), 2);
-        // cell 面:self.cell 滤除,self.base 报 receiverNone
+        // cell face: self.cell filtered out, self.base reports receiverNone
         let found = run_face(text, methods(), HashMap::new(), Some("cell"));
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].kind, "receiverNone");
         assert_eq!(found[0].method_name, "bar");
-        // base 面:self.base 滤除,self.cell 报
+        // base face: self.base filtered out, self.cell reports
         let found = run_face(text, methods(), HashMap::new(), Some("base"));
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].method_name, "foo");
-        // client 面:self.client 滤除(本样本无),base/cell 都报
+        // client face: self.client filtered out (absent in this sample), base/cell both report
         assert_eq!(
             run_face(text, methods(), HashMap::new(), Some("client")).len(),
             2
         );
-        // 段错配面同闸:cell 面 self.cell 段外声明也不报
+        // Section-mismatch face shares the gate: a self.cell declaration outside its section on the cell face is not reported
         let mut decls = HashMap::new();
         decls.insert("foo".to_string(), vec!["BaseMethods".to_string()]);
         assert_eq!(run_face(text, methods(), decls, Some("cell")).len(), 1);
@@ -1410,15 +1410,15 @@ mod tests {
 
     #[test]
     fn non_ascii_offsets_stay_in_utf16_code_units() {
-        // 字符串内非 ASCII 被掩成同长度空白(码元保长),调用列不漂移
+        // Non-ASCII inside strings masked into same-length whitespace (code units preserved); call columns do not drift
         let text = "class A:\n    def f(self):\n        print(\"庆祝🎉\") ; self.cell.foo()\n";
         let found = run_with(text, vec![class(0, 5, &[1])], HashMap::new());
         assert_eq!(found.len(), 1);
-        assert_eq!(found[0].character, 34); // self.cell. 之后 foo 起点(码元列)
+        assert_eq!(found[0].character, 34); // start of foo after self.cell. (code-unit column)
     }
 
-    // ---- COV-003 覆盖提满批(2026-11-19):词法微臂直测 + guard 几何/别名
-    // ---- 作用域链/重绑失效管线臂。 ----
+    // ---- COV-003 coverage-fill batch (2026-11-19): lexer micro-arm direct tests + guard geometry/alias
+    // ---- scope-chain / rebind-invalidation pipeline arms. ----
 
     fn u(s: &str) -> Vec<u16> {
         s.encode_utf16().collect()
@@ -1426,69 +1426,69 @@ mod tests {
 
     #[test]
     fn cov_lexical_micro_arms() {
-        // indent_of:\t 记 4
+        // indent_of: \t counts 4
         assert_eq!(indent_of(&u("\t\t x")), 9);
-        // is_js_space 奇异空白面经 trim_u16(\u000B/\u000C/\u00A0/\u2028)
+        // is_js_space exotic-whitespace face via trim_u16 (\u000B/\u000C/\u00A0/\u2028)
         assert_eq!(trim_u16(&u("\u{000B}a\u{000C}")), u("a"));
         assert_eq!(trim_u16(&u("\u{00A0}hi\u{2028}")), u("hi"));
         assert_eq!(
             trim_u16(&u("\u{1680}\u{2001}\u{2029}\u{202F}\u{205F}\u{3000}x")),
             u("x")
         );
-        // comment_only:# 分支(常态被掩码,直测钉语义)
+        // comment_only: the # branch (normally masked away; direct test pins the semantics)
         assert!(comment_only(&u("# x")));
         assert!(comment_only(&u("   ")));
         assert!(!comment_only(&u("x")));
-        // nested_scope_header:async 分支
+        // nested_scope_header: async branch
         assert!(nested_scope_header(&u("    async def g():")));
-        assert!(!nested_scope_header(&u("    asyncx def g():"))); // async 后须空白
+        assert!(!nested_scope_header(&u("    asyncx def g():"))); // whitespace required after async
         assert!(nested_scope_header(&u("    def g():")));
         assert!(nested_scope_header(&u("  class B:")));
         assert!(!nested_scope_header(&u("    defx g():")));
-        // receiver_alias_assign 拒绝臂
-        assert!(receiver_alias_assign(&u("123 = self.cell")).is_none()); // 名首非字母_
-        assert!(receiver_alias_assign(&u("x = self.other")).is_none()); // 非接收者角色
+        // receiver_alias_assign rejection arms
+        assert!(receiver_alias_assign(&u("123 = self.cell")).is_none()); // name leading char not letter or _
+        assert!(receiver_alias_assign(&u("x = self.other")).is_none()); // non-receiver role
         let (name, role, rest_ws) = receiver_alias_assign(&u("x = self.cellx")).unwrap();
         assert_eq!(name, u("x"));
-        assert_eq!(role, "cell"); // cellx 以 cell 起头,尾部非纯空白
+        assert_eq!(role, "cell"); // cellx starts with cell but the tail is not pure whitespace
         assert!(!rest_ws);
-        // rebind_match 操作符族
-        assert!(rebind_match(&u("cell := 5"), &u("cell"))); // 海象
-        assert!(rebind_match(&u("cell **= 2"), &u("cell"))); // 双字符
+        // rebind_match operator families
+        assert!(rebind_match(&u("cell := 5"), &u("cell"))); // walrus
+        assert!(rebind_match(&u("cell **= 2"), &u("cell"))); // two-char
         assert!(rebind_match(&u("cell <<= 2"), &u("cell")));
-        assert!(rebind_match(&u("cell += 1"), &u("cell"))); // 单字符增广
-        assert!(!rebind_match(&u("cell == 1"), &u("cell"))); // == 非重绑
+        assert!(rebind_match(&u("cell += 1"), &u("cell"))); // single-char augmented
+        assert!(!rebind_match(&u("cell == 1"), &u("cell"))); // == is not a rebind
         assert!(!rebind_match(&u("cell != 1"), &u("cell")));
         // name_rebind_extras:for/del/as
         assert!(name_rebind_extras(&u("for cell in xs"), &u("cell")));
         assert!(name_rebind_extras(&u("del cell"), &u("cell")));
         assert!(name_rebind_extras(&u("import q as cell"), &u("cell")));
-        assert!(!name_rebind_extras(&u("forx cell"), &u("cell"))); // 关键字后须空白
+        assert!(!name_rebind_extras(&u("forx cell"), &u("cell"))); // whitespace required after the keyword
         assert!(!name_rebind_extras(&u("forcell"), &u("cell")));
-        // find_word_occurrences 空主语守卫与词元左界
+        // find_word_occurrences empty-subject guard and word left boundary
         assert!(find_word_occurrences(&u("x"), &[]).is_empty());
-        // 词元左界 only:cellx 的 cell 前缀同样命中(TS \bcell 无右界,忠实)
+        // left word boundary only: the cell prefix of cellx also hits (TS \bcell has no right bound, faithful)
         assert_eq!(
             find_word_occurrences(&u("a cell + cellx"), &u("cell")),
             vec![2, 9]
         );
-        // keyword_bounded_at 词元右界
+        // keyword_bounded_at word right boundary
         assert!(keyword_bounded_at(&u("   return"), &["return", "raise"]));
         assert!(!keyword_bounded_at(&u("   returns"), &["return"]));
     }
 
     #[test]
     fn cov_if_header_and_boolean_micro_arms() {
-        // extract_if_header 拒绝/边界臂
-        assert!(extract_if_header(&u("if(self.cell): x")).is_none()); // if 后须空白
-        assert!(extract_if_header(&u("if self.cell")).is_none()); // 无顶层冒号
+        // extract_if_header rejection / boundary arms
+        assert!(extract_if_header(&u("if(self.cell): x")).is_none()); // whitespace required after if
+        assert!(extract_if_header(&u("if self.cell")).is_none()); // no top-level colon
         let (cond, body) = extract_if_header(&u("  if a[1] and b: pass")).unwrap();
         assert_eq!(cond, u("a[1] and b"));
-        assert_eq!(body, 16); // 冒号位 15,body = 冒号后一列
+        assert_eq!(body, 16); // colon at 15, body = the column after the colon
                               // strip_outer_parens
-        assert_eq!(strip_outer_parens(&u("(a) + (b)")), u("(a) + (b)")); // 外括号不包全
-        assert_eq!(strip_outer_parens(&u("((a))")), u("a")); // 剥两层
-        assert_eq!(strip_outer_parens(&u("(a")), u("(a")); // 括号不配平
+        assert_eq!(strip_outer_parens(&u("(a) + (b)")), u("(a) + (b)")); // outer parens do not span everything
+        assert_eq!(strip_outer_parens(&u("((a))")), u("a")); // strip two layers
+        assert_eq!(strip_outer_parens(&u("(a")), u("(a")); // unbalanced parens
                                                            // is_engine_validator_call
         assert!(is_engine_validator_call(
             &u("kbe.isValid( self.cell )"),
@@ -1506,15 +1506,15 @@ mod tests {
         let parts = split_top_level(&u("a and (b or c) and d"), "and");
         assert_eq!(parts.len(), 3);
         assert_eq!(split_top_level(&u("x or y"), "or").len(), 2);
-        assert_eq!(split_top_level(&u("sandy road"), "and").len(), 1); // 词内 and 不切
-                                                                       // condition_verdict 全臂
+        assert_eq!(split_top_level(&u("sandy road"), "and").len(), 1); // and inside a word does not split
+                                                                       // condition_verdict all arms
         let cell = u("self.cell");
-        assert!(condition_verdict(&u("self.cell or x"), &cell).is_none()); // or 拆分→不确定
+        assert!(condition_verdict(&u("self.cell or x"), &cell).is_none()); // or split -> undetermined
         assert!(matches!(
             condition_verdict(&u("self.cell and ok"), &cell),
             Some(ConditionVerdict::Positive)
         ));
-        assert!(condition_verdict(&u("ok and other"), &cell).is_none()); // 无正向分句
+        assert!(condition_verdict(&u("ok and other"), &cell).is_none()); // no positive clause
         assert!(matches!(
             condition_verdict(&u("not self.cell"), &cell),
             Some(ConditionVerdict::EarlyExit)
@@ -1531,11 +1531,11 @@ mod tests {
         assert!(matches!(
             condition_verdict(&u("(self.cell)"), &cell),
             Some(ConditionVerdict::Positive)
-        )); // 剥括号后本体
+        )); // the body after paren stripping
             // is_not_prefixed
         assert!(is_not_prefixed(&u("not")));
         assert!(!is_not_prefixed(&u("nothing")));
-        // same_line_ternary 双形与拒绝
+        // same_line_ternary both shapes and rejection
         assert!(same_line_ternary(&u("v = x if cell else y"), &u("cell")));
         // Spaced full form (the idiomatic shape): TS `\s*(is\s+not\s+None)?` skips the whitespace before the group,
         // so the Rust arm must too -- it used to require the subject to be directly followed by `is`, which left this
@@ -1569,11 +1569,11 @@ mod tests {
             &u("v = x if cell   is  not\tNone  else y"),
             &u("cell")
         ));
-        // has_alias_hint 边界
+        // has_alias_hint boundaries
         assert!(has_alias_hint(&u("q = self.base")));
-        assert!(has_alias_hint(&u("q=self.cell"))); // 无空白形
-        assert!(!has_alias_hint(&u("q = self.cellx"))); // 词元右界
-                                                        // section_mismatches:空声明表条目 → 不判
+        assert!(has_alias_hint(&u("q=self.cell"))); // no-whitespace shape
+        assert!(!has_alias_hint(&u("q = self.cellx"))); // word right boundary
+                                                        // section_mismatches: empty declaration-table entry -> not judged
         let mut decls = HashMap::new();
         decls.insert("foo".to_string(), Vec::new());
         assert!(!section_mismatches(&decls, "cell", "foo"));
@@ -1583,13 +1583,13 @@ mod tests {
     fn cov_multi_def_span_boundaries_and_dedent() {
         let text = concat!(
             "class A:\n",                // 0
-            "    self.cell.foo()\n",     // 1 首 def 前:enclosing None → 不判
+            "    self.cell.foo()\n",     // 1 before the first def: enclosing None -> not judged
             "    def f(self):\n",        // 2
-            "        self.cell.foo()\n", // 3 无 guard → 报
+            "        self.cell.foo()\n", // 3 no guard -> report
             "    def g(self):\n",        // 4
-            "        if self.cell:\n",   // 5 正向 guard
+            "        if self.cell:\n",   // 5 positive guard
             "            pass\n",        // 6
-            "        self.cell.foo()\n", // 7 与 guard 同缩进=块外 → 报
+            "        self.cell.foo()\n", // 7 same indent as the guard = outside the block -> report
         );
         let found = run_with(text, vec![class(0, 8, &[2, 4])], HashMap::new());
         let lines: Vec<usize> = found.iter().map(|i| i.line).collect();
@@ -1602,7 +1602,7 @@ mod tests {
             "class A:\n",                // 0
             "    def f(self):\n",        // 1
             "        self.cell.foo()\n", // 2 use
-            "        if self.cell:\n",   // 3 guard 在 use 之后 → 不算
+            "        if self.cell:\n",   // 3 guard after the use -> does not count
             "            pass\n",
         );
         let found = run_with(text, vec![class(0, 5, &[1])], HashMap::new());
@@ -1617,9 +1617,9 @@ mod tests {
             "    def f(self):\n",        // 1
             "        if self.cell:\n",   // 2 guard
             "            pass\n",        // 3
-            "        def inner():\n",    // 4 嵌套作用域头
+            "        def inner():\n",    // 4 nested scope header
             "            pass\n",        // 5
-            "        self.cell.foo()\n", // 6 跨嵌套头 → 证明失效 → 报
+            "        self.cell.foo()\n", // 6 crossing a nested header -> proof void -> report
         );
         let found = run_with(text, vec![class(0, 7, &[1])], HashMap::new());
         assert_eq!(found.len(), 1);
@@ -1628,7 +1628,7 @@ mod tests {
 
     #[test]
     fn cov_early_exit_variants() {
-        // raise 同样算早退
+        // raise counts as an early exit too
         let raise_form = concat!(
             "class A:\n",                       // 0
             "    def f(self):\n",               // 1
@@ -1637,7 +1637,7 @@ mod tests {
             "        self.cell.foo()\n",        // 4
         );
         assert!(run_with(raise_form, vec![class(0, 5, &[1])], HashMap::new()).is_empty());
-        // 块闭合无早退 → 不算 guard → 报
+        // block closed without an early exit -> not a guard -> report
         let no_exit = concat!(
             "class A:\n",                      // 0
             "    def f(self):\n",              // 1
@@ -1647,7 +1647,7 @@ mod tests {
         );
         let found = run_with(no_exit, vec![class(0, 5, &[1])], HashMap::new());
         assert_eq!(found.len(), 1);
-        // 块内首语句是复合语句 → 不确定 → 报
+        // first statement in the block is compound -> undetermined -> report
         let compound_first = concat!(
             "class A:\n",                      // 0
             "    def f(self):\n",              // 1
@@ -1658,13 +1658,13 @@ mod tests {
         );
         let found = run_with(compound_first, vec![class(0, 6, &[1])], HashMap::new());
         assert_eq!(found.len(), 1);
-        // 块内注释跳过 + 块到方法体界无早退(exit=None 经循环尾)
+        // comments inside the block skipped + block reaching the method body bound with no early exit (exit=None via loop tail)
         let comment_tail = concat!(
             "class A:\n",                      // 0
             "    def f(self):\n",              // 1
             "        self.cell.foo()\n",       // 2
             "        if self.cell is None:\n", // 3
-            "            # gone\n",            // 4 掩码后全空白,跳
+            "            # gone\n",            // 4 all whitespace after masking, skipped
             "            pass\n",              // 5
         );
         let found = run_with(comment_tail, vec![class(0, 6, &[1])], HashMap::new());
@@ -1677,7 +1677,7 @@ mod tests {
         let text = concat!(
             "class A:\n",                              // 0
             "    def f(self):\n",                      // 1
-            "        if self.cell: self.cell.foo()\n", // 2 单行体
+            "        if self.cell: self.cell.foo()\n", // 2 single-line body
         );
         assert!(run_with(text, vec![class(0, 3, &[1])], HashMap::new()).is_empty());
     }
@@ -1687,14 +1687,14 @@ mod tests {
         let and_positive = concat!(
             "class A:\n",                     // 0
             "    def f(self):\n",             // 1
-            "        if self.cell and ok:\n", // 2 含正向分句
+            "        if self.cell and ok:\n", // 2 contains a positive clause
             "            self.cell.foo()\n",  // 3
         );
         assert!(run_with(and_positive, vec![class(0, 4, &[1])], HashMap::new()).is_empty());
         let with_or = concat!(
             "class A:\n",                    // 0
             "    def f(self):\n",            // 1
-            "        if ok or self.cell:\n", // 2 or 拆分 → 不确定
+            "        if ok or self.cell:\n", // 2 or split -> undetermined
             "            self.cell.foo()\n", // 3
         );
         let found = run_with(with_or, vec![class(0, 4, &[1])], HashMap::new());
@@ -1702,7 +1702,7 @@ mod tests {
         let no_positive = concat!(
             "class A:\n",                    // 0
             "    def f(self):\n",            // 1
-            "        if ok and other:\n",    // 2 无正向分句
+            "        if ok and other:\n",    // 2 no positive clause
             "            self.cell.foo()\n", // 3
         );
         let found = run_with(no_positive, vec![class(0, 4, &[1])], HashMap::new());
@@ -1742,7 +1742,7 @@ mod tests {
         let text = concat!(
             "class A:\n",                                 // 0
             "    def f(self):\n",                         // 1
-            "        self.cell.foo(); self.cell.bar()\n", // 2 同行双调用
+            "        self.cell.foo(); self.cell.bar()\n", // 2 two calls on the same line
         );
         let found = run_with(text, vec![class(0, 3, &[1])], HashMap::new());
         assert_eq!(found.len(), 2);
@@ -1752,7 +1752,7 @@ mod tests {
 
     #[test]
     fn cov_module_level_call_outside_class_not_spanned() {
-        // 类外模块级引用:enclosing None → 无 guard 闸面(与 TS 同语义)
+        // module-level reference outside a class: enclosing None -> no guard gate face (same semantics as TS)
         let text = "self.cell.foo()\nclass A:\n    pass\n";
         let found = run_with(text, vec![class(1, 3, &[])], HashMap::new());
         assert!(found.is_empty());
@@ -1763,12 +1763,12 @@ mod tests {
         let text = concat!(
             "class A:\n",                 // 0
             "    def f(self):\n",         // 1
-            "        cell = self.cell\n", // 2 别名
-            "        if cell:\n",         // 3 别名正向 guard
+            "        cell = self.cell\n", // 2 aliases
+            "        if cell:\n",         // 3 alias positive guard
             "            pass\n",         // 4
-            "        for cell in xs:\n",  // 5 for 重绑 → 旧证明失效
+            "        for cell in xs:\n",  // 5 for rebind -> old proof void
             "            pass\n",         // 6
-            "        self.cell.foo()\n",  // 7 → 报
+            "        self.cell.foo()\n",  // 7 -> report
         );
         let found = run_with(text, vec![class(0, 8, &[1])], HashMap::new());
         assert_eq!(found.len(), 1);
@@ -1781,8 +1781,8 @@ mod tests {
             "class A:\n",                 // 0
             "    def f(self):\n",         // 1
             "        cell = self.cell\n", // 2
-            "        def inner():\n",     // 3 嵌套作用域
-            "            cell.foo()\n",   // 4 链式解析到外层绑定
+            "        def inner():\n",     // 3 nested scope
+            "            cell.foo()\n",   // 4 chained resolution to the outer binding
         );
         let found = run_with(text, vec![class(0, 5, &[1])], HashMap::new());
         assert_eq!(found.len(), 1);

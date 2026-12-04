@@ -1,39 +1,39 @@
-//! HR-PR-06 接线批:热更历史 UI 装配(TreeView + 历史面板 + 搜索)。
+//! HR-PR-06 wiring batch: hot reload history UI assembly (TreeView + history panel + search).
 //!
-//! - **数据面**:投递台账(HotReloadTargetStateStore)是事实源;onRecord
-//!   单条回调把每次发送/回执升级/注解写回投影进 HotReloadHistoryCore——
-//!   requestId 按「目标键/文件#代际」稳定成键(同一次执行回执升级幂等原位
-//!   替换,新代际=新行),状态映射 accepted→sent-unverified(accepted 只是
-//!   回执中段,未到 applied 核验,历史三态如实不拔高);模块双名经注入的
-//!   解析面取(HR-MOD-011 树标题用 fullModule,tooltip 双名)。
-//! - **TreeView(kbengine.hotReloadHistory)**:最近更新/按文件/按目标三组
-//!   (HR-UI-002,键组再套行;同路径不同 target 天然分行,HR-UI-010/014);
-//!   标题=buildHistoryEntryLabel(HR-MOD-011),tooltip=
-//!   buildHistoryEntryTooltipLines(双名/file/target/时间/requestId);
-//!   台账事件→重渲染经合并窗节流(HR-UI-007),受限宿主无 createTreeView
-//!   退化为 registerTreeDataProvider(与既有视图同口径)。
-//! - **搜索命令(kbengine.hotReload.historySearch)**:多字段子串过滤作用于
-//!   树(HR-UI-010/HR-STATE-007):任一可检索文本字段(fullModule/
+//! - **Data facet**: the delivery ledger (HotReloadTargetStateStore) is the source of truth; the onRecord
+//!   per-entry callback projects every send/receipt upgrade/annotation back into HotReloadHistoryCore —
+//!   requestId keys stably by "target key/file#generation" (the same execution's receipt upgrade replaces in place idempotently,
+//!   new generation=new row), state maps accepted→sent-unverified (accepted is only
+//!   a receipt midpoint, not yet applied verified; the history three states report as-is without inflation); module dual names via the injected
+//!   resolution facet (HR-MOD-011 tree title uses fullModule, tooltip dual names).
+//! - **TreeView (kbengine.hotReloadHistory)**: recently updated/by file/by target three groups
+//!   (HR-UI-002, key groups nest rows; same path different target naturally splits rows, HR-UI-010/014);
+//!   title=buildHistoryEntryLabel (HR-MOD-011), tooltip=
+//!   buildHistoryEntryTooltipLines (dual names/file/target/time/requestId);
+//!   ledger events→re-render throttled via a merged window (HR-UI-007), restricted hosts without createTreeView
+//!   degrade to registerTreeDataProvider (same standard as existing views).
+//! - **Search command (kbengine.hotReload.historySearch)**: multi-field substring filter acts on
+//!   the tree (HR-UI-010/HR-STATE-007): any retrievable text field (fullModule/
 //!   requestModule/fileUri/targetId/trigger/hash/errorCategory/errorSummary)
-//!   命中即留。
-//! - **历史面板命令(kbengine.hotReload.historyPanel)**:webview 单列面板
-//!   (既有 createWebviewPanel 模式,不新造框架,HR-UI-004)——页头(监听
-//!   模式/目标/计数)、过滤(fullModule 子串/target/状态/触发源/错误类别)、
-//!   表格(最新在前,「加载更多」分页增量,HR-UI-007)、行字段=fullModule
-//!   (requestModule 异时并列,HR-UI-006)+file+target+触发+状态+耗时+
-//!   内容哈希+时间+requestId(HR-HTTP-014 展示面)+错误摘要(HR-STATE-007)。
-//!   哈希列显 12 字符前缀(title 含全值)。
-//! - **持久化(HR-MOD-014)**:persist 注入面(宿主用 workspaceState 适配)
-//!   每次台账投影后落全量行;启动时回载,行形状不符的条目如实丢弃。
-//! - **保留时间限额(RUST-368)**:maxAgeMs 注入(装配面给
-//!   HOT_RELOAD_HISTORY_MAX_AGE_MS)——回载后与每次落账前 pruneExpired
-//!   淘汰超龄行,持久化同步收缩(不越攒越大)。
-//! - **导出命令(kbengine.hotReload.historyExport,RUST-368)**:全量行经
-//!   buildHistoryExport 白名单脱敏(HTTP body/header/令牌一律不进)后
-//!   JSON 落盘(原子写);取消=如实不写,写失败如实报错。
-//! - **生命周期(HR-UI-012)**:全部句柄进 context.subscriptions;面板/树
-//!   关闭不停热更服务(feed 独立于面板生命周期,只清引用)。
-//! - 编排纯函数化(翻译/渲染可独立断言),vscode 面只留薄壳。
+//!   hit means keep.
+//! - **History panel command (kbengine.hotReload.historyPanel)**: webview single-column panel
+//!   (existing createWebviewPanel pattern, no new framework, HR-UI-004) — page header (listen
+//!   mode/target/count), filters (fullModule substring/target/state/trigger source/error category),
+//!   table (newest first, "load more" incremental paging, HR-UI-007), row fields=fullModule
+//!   (requestModule shown side by side when different, HR-UI-006)+file+target+trigger+state+duration+
+//!   content hash+time+requestId (HR-HTTP-014 display facet)+error summary (HR-STATE-007).
+//!   Hash column shows 12-char prefix (title holds the full value).
+//! - **Persistence (HR-MOD-014)**: persist injection facet (host adapts via workspaceState)
+//!   writes all rows after each ledger projection; reloads at startup, drops entries whose row shape mismatches as-is.
+//! - **Retention age limit (RUST-368)**: maxAgeMs injected (assembly facet gives
+//!   HOT_RELOAD_HISTORY_MAX_AGE_MS) — after reload and before each ledger write pruneExpired
+//!   evicts over-age rows, persistence shrinks in sync (never grows unbounded).
+//! - **Export command (kbengine.hotReload.historyExport, RUST-368)**: all rows via
+//!   buildHistoryExport whitelist redaction (HTTP body/header/tokens never enter) then
+//!   JSON to disk (atomic write); cancel=honestly not written, write failure honestly reported.
+//! - **Lifecycle (HR-UI-012)**: all handles go into context.subscriptions; panel/tree
+//!   close does not stop the hot reload service (feed is independent of panel lifecycle, only clears references).
+//! - Orchestration as pure functions (translation/rendering independently assertable), vscode facet keeps a thin shell.
 
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -56,48 +56,48 @@ import { l10nText } from './nlsRuntime';
 import { htmlLang, resolvePanelLocale, strings, type WebviewStrings } from './webviewStrings';
 import { randomNonce, toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 
-/** workspaceState 持久化键(HR-MOD-014;宿主适配面用) */
+/** workspaceState persistence key (HR-MOD-014; host adapter facet uses it) */
 export const HOT_RELOAD_HISTORY_STATE_KEY = 'kbengine.hotReload.history';
 
 export const HOT_RELOAD_HISTORY_PANEL_COMMAND = 'kbengine.hotReload.historyPanel';
 export const HOT_RELOAD_HISTORY_SEARCH_COMMAND = 'kbengine.hotReload.historySearch';
-/** HR-STATE-011 clear-history:清空持久化交付史(命令面板可达) */
+/** HR-STATE-011 clear-history: clears the persisted delivery history (command palette reachable) */
 export const HOT_RELOAD_HISTORY_CLEAR_COMMAND = 'kbengine.hotReload.historyClear';
-/** RUST-368 export-history:全量行脱敏 JSON 落盘(命令面板可达) */
+/** RUST-368 export-history: writes all rows as redacted JSON to disk (command palette reachable) */
 export const HOT_RELOAD_HISTORY_EXPORT_COMMAND = 'kbengine.hotReload.historyExport';
-/** RUST-381 失败点击定位文件:历史行/树行点击打开文件(接线下半,树+webview 共用) */
+/** RUST-381 failure click locates file: history row/tree row click opens the file (wiring lower half, shared by tree+webview) */
 export const HOT_RELOAD_LOCATE_FILE_COMMAND = 'kbengine.hotReload.locateFile';
 /**
- * RUST-368 保留时间限额政策(7 天):装配面注入 HotReloadHistoryCore 与
- * 本视图面——回载/落账前淘汰超龄行,历史不越攒越大(容量环形淘汰之外
- * 的时域上限)。测试注入显式小值,缺省不注入=不启用(纯核中立)。
+ * RUST-368 retention age limit policy (7 days): assembly facet injects into HotReloadHistoryCore and
+ * this view facet — evicts over-age rows after reload/before ledger writes, history never grows unbounded (a time-domain
+ * cap beyond capacity ring eviction). Tests inject an explicit small value; no injection by default = not enabled (pure core neutral).
  */
 export const HOT_RELOAD_HISTORY_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * 虚拟滚动激活阈值(HR-UI-007):超过才走窗口化渲染。缺省容量 200(核心
- * 环形淘汰)下全量 ≤200 行,走既有分页路径;capacity 调高(上千记录)后
- * 激活——与「分页+淘汰不全量驻留」口径一致,默认配置不引入虚拟路径。
+ * Virtual scroll activation threshold (HR-UI-007): only windowed rendering past it. Under default capacity 200 (core
+ * ring eviction) full rows ≤200, taking the existing paging path; activates after capacity raised (thousands of records)
+ * — consistent with the "paging+eviction not fully resident" standard, default config introduces no virtual path.
  */
 export const VIRTUAL_SCROLL_THRESHOLD = 200;
-/** 面板虚拟滚动行高(px;与行 padding 4px×2+行高基线适配) */
+/** Panel virtual scroll row height (px; fits row padding 4px×2 plus the row height baseline) */
 export const VIRTUAL_ROW_HEIGHT_PX = 26;
-/** 面板虚拟滚动视口高(px) */
+/** Panel virtual scroll viewport height (px) */
 export const VIRTUAL_VIEWPORT_HEIGHT_PX = 480;
-/** 面板虚拟滚动上下预渲染行数(滚动时视口边缘不露白) */
+/** Panel virtual scroll pre-render rows above/below viewport (no blank at viewport edge while scrolling) */
 export const VIRTUAL_OVERSCAN_ROWS = 5;
 
 /**
- * HR-STATE-007 面板触发源下拉(台账已知四源)。只列已知值——出现未列出
- * 的来源时不假装可选,树搜索按字面命中。标签文案走 webviewStrings
- * (hotReloadHistory.triggerAuto/Command/Retry/TempEdit)。
+ * HR-STATE-007 panel trigger source dropdown (four known ledger sources). Lists only known values — when an unlisted
+ * source appears it does not pretend to be selectable, tree search matches literally. Label text goes through webviewStrings
+ * (hotReloadHistory.triggerAuto/Command/Retry/TempEdit).
  */
 const PANEL_TRIGGER_VALUES = ['watcher-auto', 'command', 'retry', 'temp-edit'] as const;
 
-/** 面板文案类型(webviewStrings.hotReloadHistory;装配面注入,渲染纯) */
+/** Panel text type (webviewStrings.hotReloadHistory; injected at assembly facet, pure rendering) */
 export type HotReloadHistoryPanelStrings = WebviewStrings['hotReloadHistory'];
 
-/** 触发源 → 标签文案(RUST-384 批B;键面不变,仅标签双语) */
+/** Trigger source → label text (RUST-384 batch B; key facet unchanged, only labels bilingual) */
 function triggerOptions(t: HotReloadHistoryPanelStrings): ReadonlyArray<readonly [string, string]> {
   const labels: Record<(typeof PANEL_TRIGGER_VALUES)[number], string> = {
     'watcher-auto': t.triggerAuto,
@@ -108,26 +108,26 @@ function triggerOptions(t: HotReloadHistoryPanelStrings): ReadonlyArray<readonly
   return PANEL_TRIGGER_VALUES.map(value => [value, labels[value]] as const);
 }
 
-/** 模块双名解析面(注入;解析不了如实回落,不猜) */
+/** Module dual-name resolution facet (injected; falls back honestly when unresolvable, no guessing) */
 export type HotReloadNamesResolver = (file: string) => { fullModule: string; requestModule: string };
 
-/** feed 页头状态(HR-UI-004:监听模式/目标;如实给,缺=空串) */
+/** Feed page header state (HR-UI-004: listen mode/target; given as-is, missing=empty string) */
 export interface HotReloadFeedStatus {
   readonly watchMode: string;
   readonly target: string;
 }
 
-/** 台账记录 → 历史行翻译(纯;requestId 同执行稳定,回执升级幂等替换) */
+/** Ledger record → history row translation (pure; requestId stable per execution, receipt upgrade idempotent replacement) */
 export function translateDeliveryRecord(
   record: HotReloadDeliveryRecord,
   resolveNames: HotReloadNamesResolver
 ): HotReloadHistoryInput {
   const names = resolveNames(record.file);
-  // accepted 只是回执中段(未到 applied 核验),历史三态如实按 sent-unverified
+  // accepted is only a receipt midpoint (not yet applied verified); the history three states honestly follow sent-unverified
   const status: HotReloadHistoryStatus =
     record.outcome === 'applied' ? 'applied' : record.outcome === 'failed' ? 'failed' : 'sent-unverified';
-  // HR-STATE-007 错误七类定性:与 summary 同源分类(HR-STATE-010);unknown
-  // 如实不入字段(不把「其他」冒充成已定类)
+  // HR-STATE-007 error seven-category qualification: same-source classification as summary (HR-STATE-010); unknown
+  // honestly not put into the field (never pass "other" off as classified)
   const reasonInfo =
     record.detail !== undefined ? classifyHotReloadErrorReason(record.detail) : undefined;
   return {
@@ -136,14 +136,14 @@ export function translateDeliveryRecord(
     requestModule: names.requestModule,
     fileUri: record.file,
     targetId: record.targetId,
-    // HR-UI-014 工作区根(活记录恒非空;行身份 requestId 已含,此处补投影)
+    // HR-UI-014 workspace root (live record always non-empty; row identity already contains requestId, here projecting the supplement)
     rootId: record.rootId,
     time: record.recordedAt,
     status,
     ...(record.detail !== undefined ? { errorSummary: formatHotReloadErrorReason(record.detail) } : {}),
-    // HR-STATE-007 九要素补齐:trigger(审计「谁」)/durationMs(发送耗时)/
-    // hash(发送时点冻结 sha256)/errorCategory(七类定性);台账未记录的
-    // 要素如实缺省,不伪造占位
+    // HR-STATE-007 nine-element completion: trigger (audit "who")/durationMs (send duration)/
+    // hash (sha256 frozen at send time)/errorCategory (seven-category qualification); elements the ledger did not record
+    // default honestly, no fabricated placeholders
     ...(record.source !== undefined ? { trigger: record.source } : {}),
     ...(record.durationMs !== undefined ? { durationMs: record.durationMs } : {}),
     ...(record.sentDigest !== undefined ? { hash: record.sentDigest } : {}),
@@ -153,7 +153,7 @@ export function translateDeliveryRecord(
   };
 }
 
-/** 面板状态(过滤+分页;纯渲染输入) */
+/** Panel state (filter+paging; pure render input) */
 export interface HotReloadHistoryPanelState {
   readonly feedStatus: HotReloadFeedStatus;
   readonly filter: HotReloadHistoryFilter;
@@ -179,25 +179,25 @@ function renderQueueRows(queue: SavePipelineQueueSnapshot, t: HotReloadHistoryPa
     .join('\n');
 }
 
-/** 面板体(纯字符串;过滤/加载更多按钮 postMessage 回装配改状态重渲染)。
- * HR-UI-004 实时队列面:queue 快照三阶段如实列文件(缺省空三队列)。
- * 虚拟滚动(HR-UI-007):rows 数超 VIRTUAL_SCROLL_THRESHOLD 且给 virtualize 时,
- * 只渲染视口窗口行(computeVirtualScrollWindow),webview 内嵌 DATA 在滚动时用
- * 同公式 JS 镜像重渲窗口行(不走 postMessage 全量重渲,防滚动位置重置);滚动条
- * 按 totalHeightPx 给,不因只渲染窗口行而缩。缺省容量 200 下行数不超阈值,
- * 虚拟模式仅在 capacity 调高(上千记录)时激活——与「分页+淘汰不全量驻留」口径一致。
- * RUST-384 批B:文案经 t/lang 注入(webviewStrings),渲染纯函数不依赖 vscode。 */
+/** Panel body (pure strings; filter/load-more buttons postMessage back to assembly to change state and re-render).
+ * HR-UI-004 live queue facet: the queue snapshot lists files honestly per three stages (default three empty queues).
+ * Virtual scrolling (HR-UI-007): when rows count exceeds VIRTUAL_SCROLL_THRESHOLD and virtualize is given,
+ * only viewport window rows render (computeVirtualScrollWindow); the webview's embedded DATA mirrors the same formula in JS
+ * while scrolling to re-render window rows (no postMessage full re-render, preventing scroll position reset); scrollbar
+ * sized by totalHeightPx, not shrunk because only window rows render. Under default capacity 200 the row count stays below threshold;
+ * virtual mode activates only when capacity raised (thousands of records) — consistent with the "paging+eviction not fully resident" standard.
+ * RUST-384 batch B: text injected via t/lang (webviewStrings), the render is a pure function not depending on vscode. */
 export function renderHistoryPanelHtml(input: {
   state: HotReloadHistoryPanelState;
   rows: readonly HotReloadHistoryEntry[];
   total: number;
   hasMore: boolean;
   pageSize: number;
-  /** HR-UI-004 实时队列快照(缺省=空三队列,如实显示空注记) */
+  /** HR-UI-004 live queue snapshot (default=three empty queues, honestly shown with empty annotation) */
   queue?: SavePipelineQueueSnapshot;
-  /** 虚拟滚动参数;缺省=不虚拟(既有分页路径)。 */
+  /** Virtual scroll params; default=no virtualization (existing paging path). */
   virtualize?: { rowHeightPx: number; viewportHeightPx: number; overscanRows: number };
-  /** RUST-384 批B 面板文案(装配面注入 strings(resolvePanelLocale()).hotReloadHistory) */
+  /** RUST-384 batch B panel text (assembly facet injects strings(resolvePanelLocale()).hotReloadHistory) */
   t: HotReloadHistoryPanelStrings;
   /** webview <html lang>(htmlLang(locale)) */
   lang: string;
@@ -208,15 +208,15 @@ export function renderHistoryPanelHtml(input: {
   const nonce = randomNonce();
   const statusLabel = (status: HotReloadHistoryStatus): string =>
     status === 'applied' ? t.statusApplied : status === 'failed' ? t.statusFailed : t.statusSentUnverified;
-  // 行渲染(纯;非虚拟与虚拟初始窗口共用,webview JS 有镜像公式,两处同构)
-  // 键盘 Enter/空格定位走 body 级委托监听(脚本内),不落内联 onkeydown
-  // (内联事件属性被 nonce CSP 拦截,且属性内 JS 字符串转义易碎)。
+  // Row rendering (pure; shared by non-virtual and virtual initial window, webview JS has the mirror formula, isomorphic on both sides)
+  // Keyboard Enter/space locating goes through a body-level delegated listener (inside the script), not inline onkeydown
+  // (inline event attributes are blocked by nonce CSP, and JS string escaping inside attributes is fragile).
   const renderRow = (entry: HotReloadHistoryEntry): string => {
     const moduleCell =
       entry.requestModule !== entry.fullModule && entry.fullModule.length > 0
         ? `${esc(entry.fullModule)}<span class="req">${esc(t.sentModulePrefix)}${esc(entry.requestModule)}</span>`
         : esc(entry.fullModule || entry.requestModule);
-    // HR-STATE-007 哈希列显 12 字符前缀(title 含全 64 值),面板不铺满
+    // HR-STATE-007 hash column shows 12-char prefix (title holds the full 64 value), panel does not stretch full width
     const hashCell = entry.hash
       ? `<code title="${esc(entry.hash)}">${esc(entry.hash.slice(0, 12))}…</code>`
       : '';
@@ -239,7 +239,7 @@ export function renderHistoryPanelHtml(input: {
   const virtualize = input.virtualize;
   const useVirtual =
     virtualize !== undefined && input.rows.length > VIRTUAL_SCROLL_THRESHOLD;
-  // 虚拟窗口 + 顶/底 spacer 高度先算好(TS 收窄需显式非空判定;模板内只取标量)
+  // Virtual window + top/bottom spacer heights computed first (TS narrowing needs explicit non-null check; template only takes scalars)
   const virtualWindow = useVirtual
     ? computeVirtualScrollWindow({
         totalRows: input.rows.length,
@@ -259,12 +259,12 @@ export function renderHistoryPanelHtml(input: {
     useVirtual && virtualWindow
       ? input.rows.slice(virtualWindow.startIndex, virtualWindow.endIndex).map(renderRow).join('\n')
       : input.rows.map(renderRow).join('\n');
-  // 虚拟模式:内嵌 DATA(全量行,滚动时 JS 窗口化)给 webview——行字段含
-  // 引擎回执原文,经 toJsonForScript 吃掉 `<`,串内 `</script>` 断不开脚本上下文
+  // Virtual mode: embedded DATA (all rows, JS windowed while scrolling) given to the webview — row fields contain
+  // the engine receipt raw text, eaten by toJsonForScript for `<`, so `</script>` in the string cannot break the script context
   const virtualData = useVirtual
     ? toJsonForScript(input.rows)
     : null;
-  // RUST-384 批B:表头与空表注记文案(虚拟/非虚拟两分支共用,防重复散串)
+  // RUST-384 batch B: table header and empty-table annotation text (shared by virtual/non-virtual branches, avoiding repeated scattered strings)
   const headerCells =
     `<th>${esc(t.colModule)}</th><th>${esc(t.colFile)}</th><th>${esc(t.colRoot)}</th><th>${esc(t.colTarget)}</th>` +
     `<th>${esc(t.colTrigger)}</th><th>${esc(t.colStatus)}</th><th>${esc(t.colDuration)}</th>` +
@@ -483,34 +483,34 @@ ${
 }
 
 
-/** 装配选项(注入面;测试给内存替身) */
+/** Assembly options (injection facet; tests give in-memory doubles) */
 export interface HotReloadHistoryViewOptions {
   core: HotReloadHistoryCore;
-  /** 台账记录→模块双名解析面(HR-MOD-011) */
+  /** Ledger record → module dual-name resolution facet (HR-MOD-011) */
   resolveNames: HotReloadNamesResolver;
-  /** feed 页头状态(如实;缺省全空串) */
+  /** Feed page header state (as-is; defaults all empty strings) */
   feedStatus?: () => HotReloadFeedStatus;
-  /** HR-UI-004 实时队列快照(如实;缺省=空三队列,面板显示「(空)」) */
+  /** HR-UI-004 live queue snapshot (as-is; default=three empty queues, panel shows "(empty)") */
   pipelineQueue?: () => SavePipelineQueueSnapshot;
-  /** 重渲染节流窗 ms(HR-UI-007;缺省 500) */
+  /** Re-render throttle window ms (HR-UI-007; default 500) */
   refreshWindowMs?: number;
-  /** 树「最近更新」组行数上限=面板分页页大小(HR-UI-007;缺省 50) */
+  /** Tree "recently updated" group row cap = panel paging page size (HR-UI-007; default 50) */
   pageSize?: number;
-  /** 节流定时器(注入;缺省真 setTimeout;测试给假钟) */
+  /** Throttle timer (injected; default real setTimeout; tests give a fake clock) */
   timers?: { set(callback: () => void, ms: number): unknown; clear(handle: unknown): void };
-  /** 持久化面(HR-MOD-014;宿主用 context.workspaceState 适配;缺省不落) */
+  /** Persistence facet (HR-MOD-014; host adapts context.workspaceState; default not persisted) */
   persist?: {
     load(): unknown;
     save(entries: readonly HotReloadHistoryEntry[]): void;
   };
   /**
-   * RUST-368 保留时间限额 ms(与注入 core 的 maxAgeMs 同值;缺省不启用):
-   * 启用后回载完成与每次落账前淘汰超龄行(淘汰了才回写持久化)。
+   * RUST-368 retention age limit ms (same value as the injected core's maxAgeMs; not enabled by default):
+   * when enabled, evicts over-age rows after reload completes and before each ledger write (evicted rows only then write back to persistence).
    */
   maxAgeMs?: number;
 }
 
-/** 树节点:顶层组(recent/file/target/root)/键组(具体文件/目标/根)/历史行 */
+/** Tree nodes: top-level group (recent/file/target/root)/key group (specific file/target/root)/history row */
 type TreeNode =
   | { kind: 'group'; groupKind: 'recent' | 'file' | 'target' | 'root'; label: string }
   | { kind: 'keyGroup'; groupKind: 'file' | 'target' | 'root'; label: string; rows: HotReloadHistoryEntry[] }
@@ -533,8 +533,8 @@ const isHistoryEntryShape = (value: unknown): value is HotReloadHistoryEntry => 
 };
 
 /**
- * 装配:树(三组)+ 搜索命令 + 面板命令 + store.onRecord 投影 feed。
- * 全部句柄进 context.subscriptions;返回 feed 入口(activate 接线)。
+ * Assembly: tree (three groups) + search command + panel command + store.onRecord projection feed.
+ * All handles go into context.subscriptions; returns the feed entry point (activate wiring).
  */
 export function setupHotReloadHistoryView(
   context: vscode.ExtensionContext,
@@ -547,12 +547,12 @@ export function setupHotReloadHistoryView(
   const refreshWindowMs = opts.refreshWindowMs ?? 500;
   const pageSize = opts.pageSize ?? 50;
   const feedStatus = opts.feedStatus ?? (() => ({ watchMode: '', target: '' }));
-  // HR-UI-004 实时队列面:未注入=如实空队列(面板显示「(空)」),不猜
+  // HR-UI-004 live queue surface: not injected = honestly empty queue (panel shows "(empty)"), no guessing
   const pipelineQueue =
     opts.pipelineQueue ??
     (() => ({ pending: [], previewHeld: [], wave: [] }) as SavePipelineQueueSnapshot);
 
-  // 启动回载(HR-MOD-014):形状不符的条目如实丢弃,不猜不全量吞
+  // Startup reload (HR-MOD-014): entries with mismatched shape are honestly dropped, no guessing or wholesale swallowing
   if (opts.persist) {
     const loaded = opts.persist.load();
     if (Array.isArray(loaded)) {
@@ -564,13 +564,13 @@ export function setupHotReloadHistoryView(
     }
   }
 
-  // RUST-368 保留时间限额:回载完成后按政策淘汰超龄行;淘汰了才回写
-  // (持久化同步收缩,不越攒越大)。未启用(缺省)=不 prune,纯核中立。
+  // RUST-368 retention time limit: after reload completes, evict over-age rows per policy; write back only if evicted
+  // (persisted store shrinks in sync, never grows unbounded). Not enabled (default) = no prune, pure core neutrality.
   if (opts.maxAgeMs !== undefined && opts.core.pruneExpired(Date.now()) > 0) {
     opts.persist?.save(opts.core.entries());
   }
 
-  // HR-UI-007:树视图重渲染节流(queueChanged 路径)——窗内多次事件只刷一次
+  // HR-UI-007: tree view re-render throttle (queueChanged path) -- multiple events in the window refresh only once
   let pendingHandle: unknown = null;
   const cancelPending = (): void => {
     if (pendingHandle !== null) {
@@ -579,10 +579,10 @@ export function setupHotReloadHistoryView(
     }
   };
 
-  // HR-UI-010:搜索过滤状态(搜索命令改;作用于树)
-  // HR-UI-010/HR-STATE-007:搜索过滤状态(搜索命令改;作用于树)。命中=
-  // 任一可检索文本字段包含关键词(fullModule/requestModule/fileUri/targetId/
-  // rootId/trigger/hash/errorCategory/errorSummary),大小写不敏;空关键词=全量。
+  // HR-UI-010: search filter state (changed by search command; applies to tree)
+  // HR-UI-010/HR-STATE-007: search filter state (changed by search command; applies to tree). Hit =
+  // any searchable text field contains the keyword (fullModule/requestModule/fileUri/targetId/
+  // rootId/trigger/hash/errorCategory/errorSummary), case-insensitive; empty keyword = all.
   let treeFilterText = '';
   const treeEntries = (): readonly HotReloadHistoryEntry[] => {
     const all = opts.core.newestFirst();
@@ -615,10 +615,10 @@ export function setupHotReloadHistoryView(
         const item = new vscode.TreeItem(buildHistoryEntryLabel(entry));
         item.tooltip = buildHistoryEntryTooltipLines(entry).join('\n');
         item.description = `${entry.status}${entry.targetId.length > 0 ? ` · ${entry.targetId}` : ''}${entry.rootId && entry.rootId.length > 0 ? ` · ${entry.rootId}` : ''}`;
-        // RUST-381 失败点击定位文件:树行点击打开文件(命令参数=行文件路径;
-        // 任意行可定位,失败行照用同一动作)。右键面按状态分叉:失败行给
-        // 「定位文件/打开日志/重试」三动作(contextValue 分叉,菜单 when 靠
-        // viewItem 区分——沿用 gitCommit 先例),非失败行保持原 contextValue。
+        // RUST-381 failed-click file location: tree row click opens file (command arg = row file path;
+        // any row can be located, failed rows use the same action). Context menu forks by state: failed rows get
+        // three actions "locate file / open log / retry" (contextValue fork, menu when relies on
+        // viewItem distinction -- following the gitCommit precedent), non-failed rows keep the original contextValue.
         item.contextValue =
           entry.status === 'failed' ? 'kbengineHotReloadHistoryEntryFailed' : 'kbengineHotReloadHistoryEntry';
         item.command = {
@@ -649,7 +649,7 @@ export function setupHotReloadHistoryView(
         if (node.groupKind === 'recent') {
           return entries.slice(0, pageSize).map(entry => ({ kind: 'entry', entry }));
         }
-        // file/target/root 顶层组 → 键组(动态分组;同路径不同 target/根分行)
+        // file/target/root top-level groups -> key groups (dynamic grouping; same path with different target/root splits into rows)
         const grouped =
           node.groupKind === 'file'
             ? HotReloadHistoryCore.groupByFile([...entries])
@@ -682,13 +682,13 @@ export function setupHotReloadHistoryView(
     }, refreshWindowMs);
   };
 
-  // RUST-372(HR-STATE-012):event store/UI 更新批处理限频——台账事件路径
-  // (handle)过此前沿+后沿窗:前沿即时落账,面板开则即时重渲染(保
-  // 「面板打开时即时重渲染」语义);窗内后续事件只置 dirty 合并,窗末按
-  // 分支补帧——树沿既有合并窗语义照常 fire(前沿只落账不 fire),面板开则
-  // dirty 才补尾帧(前沿已渲,避免窗末紧邻二次全量渲染)。风暴(千级事件/
-  // 秒)下每窗至多前沿+尾帧 2 次全量渲染+2 次全量序列化落账,不再每事件
-  // 放大成 1000 次完整 UI 渲染。
+  // RUST-372 (HR-STATE-012): event store/UI update batch rate limit -- ledger event path
+  // (handle) passes leading + trailing window: leading writes ledger immediately, panel open re-renders immediately (keeping
+  // the "immediate re-render while panel open" semantics); subsequent events in window only set dirty and merge, at window end by
+  // branch add frame -- tree fires as usual along existing merge-window semantics (leading only writes ledger, no fire), panel open then
+  // dirty only adds trailing frame (leading already rendered, avoiding a second full render right at window end). Under storm (thousands of events/
+  // sec) each window does at most leading + trailing 2 full renders + 2 full serialization ledger writes, no longer per-event
+  // amplified to 1000 complete UI renders.
   let flushHandle: unknown = null;
   let flushDirty = false;
   const scheduleFlush = (): void => {
@@ -696,8 +696,8 @@ export function setupHotReloadHistoryView(
       flushDirty = true;
       return;
     }
-    // RUST-368 保留时间限额:落账前按政策淘汰超龄行(随新记录时间前进,
-    // 前沿落账一次即够——窗内尾帧只补渲染,行时间不变)。
+    // RUST-368 retention time limit: evict over-age rows per policy before writing ledger (advancing with new record time,
+    // one leading ledger write is enough -- trailing frame in window only adds render, row time unchanged).
     if (opts.maxAgeMs !== undefined) {
       opts.core.pruneExpired(Date.now());
     }
@@ -708,7 +708,7 @@ export function setupHotReloadHistoryView(
     flushHandle = timers.set(() => {
       flushHandle = null;
       if (panelState.panel !== null) {
-        // 面板开:前沿已即时渲染,窗内有后续事件才补一帧读最新态
+        // Panel open: leading already rendered immediately, only add one frame reading latest state if subsequent events in window
         if (!flushDirty) {
           return;
         }
@@ -717,7 +717,7 @@ export function setupHotReloadHistoryView(
         renderPanel();
         return;
       }
-      // 树:前沿只落账(窗内不逐事件 fire),窗末照常 fire 合并刷新
+      // Tree: leading only writes ledger (no per-event fire in window), window end fires as usual for merged refresh
       flushDirty = false;
       opts.persist?.save(opts.core.entries());
       refresh();
@@ -725,7 +725,7 @@ export function setupHotReloadHistoryView(
     }, refreshWindowMs);
   };
 
-  // 受限宿主(fake-vscode 无 createTreeView)退化为 registerTreeDataProvider
+  // Restricted host (fake-vscode has no createTreeView) degrades to registerTreeDataProvider
   if (typeof vscode.window.createTreeView === 'function') {
     const treeView = vscode.window.createTreeView('kbengine.hotReloadHistory', { treeDataProvider: treeProvider });
     context.subscriptions.push(treeView);
@@ -747,9 +747,9 @@ export function setupHotReloadHistoryView(
   });
   context.subscriptions.push(searchCommand);
 
-  // HR-STATE-011 clear-history:清空交付史(内存+持久化一并;空史如实报空,
-  // 不假装清了)。核心无持久化知识,清空落盘由本装配面负责(persist.save
-  // 空数组);未注入 persist(测试替身面)就只清内存。
+  // HR-STATE-011 clear-history: clear delivery history (memory + persistence together; empty history honestly reports empty,
+  // not pretending it was cleared). Core has no persistence knowledge, clearing to disk is this assembly surface's job (persist.save
+  // empty array); if persist not injected (test double surface) only clear memory.
   const clearCommand = vscode.commands.registerCommand(HOT_RELOAD_HISTORY_CLEAR_COMMAND, () => {
     const had = opts.core.size();
     if (had === 0) {
@@ -766,8 +766,8 @@ export function setupHotReloadHistoryView(
   });
   context.subscriptions.push(clearCommand);
 
-  // RUST-381 失败点击定位文件:历史行/树行点击打开文件(路径缺失如实报错,
-  // 打开失败如实报错——不静默吞)。
+  // RUST-381 failed-click file location: history row/tree row click opens file (missing path honestly errors,
+  // open failure honestly errors -- not silently swallowed).
   const locateCommand = vscode.commands.registerCommand(
     HOT_RELOAD_LOCATE_FILE_COMMAND,
     async (file: unknown): Promise<void> => {
@@ -789,9 +789,9 @@ export function setupHotReloadHistoryView(
   );
   context.subscriptions.push(locateCommand);
 
-  // RUST-368 export-history:全量行经 buildHistoryExport 白名单脱敏后 JSON
-  // 落盘(HTTP body/header/令牌不进导出)。空史如实报空不写垃圾文件;
-  // 取消=如实不写;写失败如实报错(原子写,不留半截文件)。
+  // RUST-368 export-history: all rows go through buildHistoryExport whitelist redaction then JSON
+  // to disk (HTTP body/header/token do not enter export). Empty history honestly reports empty and writes no junk file;
+  // cancel = honestly write nothing; write failure honestly errors (atomic write, no half file left).
   const exportCommand = vscode.commands.registerCommand(
     HOT_RELOAD_HISTORY_EXPORT_COMMAND,
     async (): Promise<void> => {
@@ -832,7 +832,7 @@ export function setupHotReloadHistoryView(
   );
   context.subscriptions.push(exportCommand);
 
-  // 面板状态(HR-UI-010 过滤 + HR-UI-007 分页)
+  // Panel state (HR-UI-010 filter + HR-UI-007 pagination)
   const panelState: { state: HotReloadHistoryPanelState | null; panel: vscode.WebviewPanel | null } = {
     state: null,
     panel: null
@@ -890,16 +890,16 @@ export function setupHotReloadHistoryView(
         const fullModuleContains =
           typeof message.fullModuleContains === 'string' ? message.fullModuleContains.trim() : '';
         const targetId = typeof message.targetId === 'string' ? message.targetId.trim() : '';
-        // HR-UI-014 工作区根过滤:同 targetId 口径(精确等值,值不对只是零命中)
+        // HR-UI-014 workspace root filter: same targetId measure (exact equality, wrong value is just zero hits)
         const rootId = typeof message.rootId === 'string' ? message.rootId.trim() : '';
         const status =
           message.status === 'sent-unverified' || message.status === 'applied' || message.status === 'failed'
             ? (message.status as HotReloadHistoryStatus)
             : undefined;
-        // HR-STATE-007 触发源过滤:webview 传回的字面原样用(精确匹配,值不对
-        // 只是零命中,不冒充匹配到别的源)
+        // HR-STATE-007 trigger source filter: literal from webview used as-is (exact match, wrong value
+        // is just zero hits, not pretending to match some other source)
         const trigger = typeof message.trigger === 'string' ? message.trigger.trim() : '';
-        // 错误类别是枚举字段:不在七类内的值忽略(不伪造一个不存在的类别)
+        // Error category is an enum field: values outside the seven categories are ignored (no forging a nonexistent category)
         const errorCategory =
           typeof message.errorCategory === 'string' && message.errorCategory in HOT_RELOAD_ERROR_REASON_LABELS
             ? (message.errorCategory as HotReloadErrorReason)
@@ -924,13 +924,13 @@ export function setupHotReloadHistoryView(
         renderPanel();
         return;
       }
-      // RUST-381 失败点击定位文件:webview 行点击回传文件路径 → 打开文件
+      // RUST-381 failed-click file location: webview row click passes back file path -> opens file
       if (message?.type === 'openFile') {
         void vscode.commands.executeCommand(HOT_RELOAD_LOCATE_FILE_COMMAND, message.file);
       }
     }, undefined, context.subscriptions);
     panelState.panel.onDidDispose(() => {
-      // HR-UI-012:面板关闭不停服务——只清面板引用,feed/树照常驱动
+      // HR-UI-012: panel close does not stop service -- only clears panel reference, feed/tree keep driving as usual
       panelState.panel = null;
       panelState.state = null;
     }, undefined, context.subscriptions);
@@ -938,7 +938,7 @@ export function setupHotReloadHistoryView(
   });
   context.subscriptions.push(panelCommand);
 
-  // 生命周期(HR-UI-012):deactivate 走 subscriptions.dispose 清节流钟
+  // Lifecycle (HR-UI-012): deactivate goes through subscriptions.dispose to clear throttle clock
   context.subscriptions.push({
     dispose: (): void => {
       cancelPending();
@@ -956,7 +956,7 @@ export function setupHotReloadHistoryView(
       }
     },
     handle: (record: HotReloadDeliveryRecord): void => {
-      // 台账记录立即入 store(O(1)),渲染/落账/树刷新全走批处理窗(RUST-372)
+      // Ledger record enters store immediately (O(1)), render/ledger write/tree refresh all go through batch window (RUST-372)
       opts.core.record(translateDeliveryRecord(record, opts.resolveNames));
       scheduleFlush();
     }

@@ -1,13 +1,13 @@
-// SRC-001 L6 抽象层(KODE-ARCH 纯移动,零行为变更):热重载激活器。
-// 职责(分析文档 docs/design/src-001-extension-abstraction-layers.md L6):
-// 文件保存/监视 → 按名触发 quick action(G5);IDE-REV-021 双维台账记账;IDE-
-// HOT-100 文件热更状态机(台账之上派生 CLEAN/DIRTY/SENT/APPLIED/FAILED/
-// RESTART_REQUIRED)+ 文件树角标 + CodeLens 状态点 + 状态过滤 + 状态点点击;
-// HOT-VER 文件版本簿(状态栏版本号);热更通道快速切换;重发/批次汇总/修订
-// 证据命令;临时编辑热重载 quick action(HR-PR-02,accepted≠applied 铁律)。
-// 形态:跨域消费面经 deps 注入——quickActionManager(views L5 返回句柄)与
-// hotReloadStateViewRefresh/hotReloadVersionRefresh 前向引用 holder(组合根
-// 声明,经 deps 传回,`.refresh =` 写回共享对象,区域原文零改动)。
+// SRC-001 L6 abstraction layer (KODE-ARCH pure move, zero behavior change): hot-reload activator.
+// Responsibilities (analysis doc docs/design/src-001-extension-abstraction-layers.md L6):
+// file save/watch → trigger quick action by name (G5); IDE-REV-021 two-dimensional ledger recording; IDE-
+// HOT-100 file hot-update state machine (derived atop the ledger: CLEAN/DIRTY/SENT/APPLIED/FAILED/
+// RESTART_REQUIRED) + file-tree badge + CodeLens status dot + status filter + status dot click;
+// HOT-VER file version book (status bar version number); hot-update channel quick switch; resend/batch summary/revision
+// evidence commands; temp-edit hot-reload quick action (HR-PR-02, the accepted≠applied iron rule).
+// Shape: cross-domain consumer surfaces injected via deps -- quickActionManager (handle returned by views L5) and
+// hotReloadStateViewRefresh/hotReloadVersionRefresh forward-reference holder (composition root
+// declaration, passed back via deps, `.refresh =` writes onto the shared object; the region's original text changes zero).
 
 import { onDidChangeActiveProfile, resolveActiveProfile, setActiveProfile } from '../activeProfile';
 import * as vscode from 'vscode';
@@ -62,23 +62,23 @@ export interface HotReloadDeps {
   hotReloadVersionRefresh: { refresh?: (forceRender?: boolean) => void };
   httpRequestChannel: vscode.OutputChannel;
   fileChangeMetaResolver: FileChangeMetaResolver;
-  /** RUST-403 共享指纹统计:types.xml 依赖遍历命中也记进同一账(不传=不记账) */
+  /** RUST-403 shared fingerprint stats: types.xml dependency-traversal hits are also recorded in the same ledger (not passed = not recorded) */
   fingerprintStats?: FingerprintStats;
 }
 
-/** L6 共享句柄:rust 文件变化消费者接线经此消费(fileChangeRouter 原文返回) */
+/** L6 shared handle: rust file-change consumer wiring consumes through this (fileChangeRouter returns the original text) */
 export interface HotReloadShared {
   fileChangeRouter: FileChangeRouter;
-  /** RUST-416 突发预览面(与 HR-UI-004 面板同源):渲染时刻读当前流水线快照,
-   * 未上线=空队列。测试经此确定性验「突发已进预览」(previewHeld≥阈值),
-   * 非轮询计时。 */
+  /** RUST-416 burst preview surface (same source as the HR-UI-004 panel): at render time read the current pipeline snapshot,
+   * not yet online = empty queue. Tests use this to deterministically verify "the burst has entered preview" (previewHeld≥threshold),
+   * not by polling/timing. */
   pipelineQueue: () => SavePipelineQueueSnapshot;
 }
 
 /**
- * HR-MOD-006 有序脚本根(kbengine.hotReload.tempEdit.scriptRoots)容忍式读取:
- * 数组取 trimmed 非空串(保序=优先级,索引小=优先);没写/写坏类型一律空表
- * ——单根路径行为不变,配置写坏不拖垮装配。
+ * HR-MOD-006 ordered script roots (kbengine.hotReload.tempEdit.scriptRoots) lenient read:
+ * the array takes trimmed non-empty strings (order preserved = priority; smaller index = higher priority); missing/bad type yields an empty list
+ * -- single-root behavior unchanged; a corrupted config does not break assembly.
  */
 const readScriptRootsConfig = (raw: unknown): readonly string[] =>
   Array.isArray(raw)
@@ -89,9 +89,9 @@ const readScriptRootsConfig = (raw: unknown): readonly string[] =>
     : [];
 
 /**
- * RUST-358(HR-HTTP-016):预览的代表性文件——当前活动的 Python 文件(绝对
- * 路径,与发送面同一路径口径);无活动 Python 文件返回空集,预览如实显示
- * 无文件载荷(不伪造一个文件路径当样张)。
+ * RUST-358 (HR-HTTP-016): representative file for preview -- the currently active Python file (absolute
+ * path, same path wording as the send surface); with no active Python file it returns an empty set, and preview honestly shows
+ * no file payload (it does not fake a file path as a sample).
  */
 function activeHotReloadPreviewFiles(): string[] {
   const uri = vscode.window.activeTextEditor?.document.uri;
@@ -104,17 +104,17 @@ function activeHotReloadPreviewFiles(): string[] {
 export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
   const { context, quickActionManager, hotReloadStateViewRefresh, hotReloadVersionRefresh, httpRequestChannel, fileChangeMetaResolver, fingerprintStats } = deps;
 
-  // HR-PR-06 接线批:热更历史视图(树+面板+搜索)。台账是事实源——store
-  // 的 onRecord 逐条投影进历史库(树标题 fullModule,tooltip 双名;requestId
-  // 按 目标键/文件#代际 稳定成键,同执行回执升级幂等原位替换);persist 面
-  // 用 context.workspaceState 适配(HR-MOD-014 会话留存);feed 独立于面板
-  // 生命周期(HR-UI-012 关面板不停服务)。store 先建,feed 句柄晚绑定。
+  // HR-PR-06 wiring batch: hot-update history view (tree + panel + search). The ledger is the source of truth -- the store
+  // 's onRecord projects each entry into the history store (tree title fullModule, tooltip dual names; requestId
+  // stably keyed by target key/file#generation, and same-execution receipt upgrades idempotently replace in place); the persist surface
+  // adapts with context.workspaceState (HR-MOD-014 session persistence); the feed is independent of the panel
+  // lifecycle (HR-UI-012: closing the panel does not stop the service). The store is built first; the feed handle is bound later.
   const hotReloadHistoryFeedRef: { current: { handle(record: HotReloadDeliveryRecord): void } | null } = {
     current: null
   };
-  // HR-MOD-014 双名同存:投递台账/版本事件日志与历史树用同一解析面(脚本根
-  // 可解→完整名/请求名;不可解→undefined 如实不写,不回落 stem 冒充包结构)。
-  // 与历史 feed 的 stem 回落展示口径分离(展示可降级,台账不可伪造)。
+  // HR-MOD-014 dual names stored together: the delivery ledger/version event log and the history tree use the same resolution surface (script root
+  // resolvable → full name/request name; unresolvable → undefined and honestly not written, no stem fallback pretending package structure).
+  // kept separate from the history feed's stem-fallback display wording (display may degrade, the ledger may not be forged).
   const resolveHotReloadModuleNames = (file: string): { fullModule: string; requestModule: string } | undefined => {
     const scriptRoot = readTempEditReloadSettings(
       tempEditSectionReader(vscode.workspace.getConfiguration('kbengine').get<unknown>('hotReload', undefined))
@@ -128,9 +128,9 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     }
     return { fullModule: dualName.fullModule, requestModule: dualName.requestModule };
   };
-  // HR-UI-004 实时队列面:历史面板与流水线分居两个装配点,经此共享句柄
-  // 接起来——setupHotReload 在流水线上线时置入读当前实例的闭锁,面板按
-  // 渲染时刻读快照(未上线=如实空队列)。
+  // HR-UI-004 real-time queue surface: the history panel and the pipeline live at two assembly points; through this shared handle
+  // they are connected -- setupHotReload installs a closure that reads the current instance when the pipeline comes online, and the panel
+  // reads the snapshot at render time (not online = honestly empty queue).
   const hotReloadPipelineQueueRef: { current: (() => SavePipelineQueueSnapshot) | null } = {
     current: null
   };
@@ -140,20 +140,20 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     now: () => Date.now(),
     onRecorded: () => {
       hotReloadStateViewRefresh.refresh?.();
-      // applied 回执落账 → 重采盘上版本并结算基线追平(单号/双号跟住回执)
+      // applied receipt recorded → re-sample the on-disk version and settle the baseline to catch up (single/double number follows the receipt)
       hotReloadVersionRefresh.refresh?.();
     },
     onRecord: record => hotReloadHistoryFeedRef.current?.handle(record),
     resolveModuleNames: resolveHotReloadModuleNames
   });
   const hotReloadHistoryFeed = setupHotReloadHistoryView(context, {
-    // RUST-368 保留时间限额政策(7 天):核心与视图同值——回载/落账前淘汰
-    // 超龄行,历史不越攒越大(容量环形淘汰之外的时域上限)。
+    // RUST-368 retention time limit policy (7 days): core and view share the same value -- evict before reload/record
+    // over-age rows, so history does not grow unbounded (a time-domain cap beyond capacity ring eviction).
     core: new HotReloadHistoryCore({ maxAgeMs: HOT_RELOAD_HISTORY_MAX_AGE_MS }),
     maxAgeMs: HOT_RELOAD_HISTORY_MAX_AGE_MS,
     resolveNames: file =>
       resolveHotReloadModuleNames(file) ?? (() => {
-        // 展示面降级:历史树标题缺脚本根时回落文件 stem(台账侧如实不写,不伪造)
+        // Display degradation: when the history tree title lacks the script root, fall back to the file stem (the ledger side honestly does not write, no forgery)
         const stem = path.basename(file).replace(/\.py$/, '');
         return { fullModule: stem, requestModule: stem };
       })(),
@@ -163,7 +163,7 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     }),
     pipelineQueue: readPipelineQueue,
     persist: {
-      // 宿主无 workspaceState(测试替身语境)时如实退化为不持久化,不炸激活
+      // when the host has no workspaceState (test-double context), honestly degrade to no persistence, without breaking activation
       load: () => context.workspaceState?.get(HOT_RELOAD_HISTORY_STATE_KEY),
       save: (entries: readonly HotReloadHistoryEntry[]) => {
         void context.workspaceState?.update(HOT_RELOAD_HISTORY_STATE_KEY, entries);
@@ -171,11 +171,11 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     }
   });
   hotReloadHistoryFeedRef.current = hotReloadHistoryFeed;
-  // RUST-378 配置界面批:设置表单面板(webview 表单)。channel 面(root/target/
-  // 网络超时)由既有 configureChannel 覆盖不重复;「敏感操作警告」无对应设
-  // 置键,工作区信任闸(HR-HTTP-005/RUST-422)是既有安全门,不新造键。
-  // 写盘点串键单键 update(不覆盖同段兄弟键),target 同 materializeGlobs 口
-  // 径(有 folder=工作区,无 folder=全局)。
+  // RUST-378 config UI batch: settings form panel (webview form). The channel surface (root/target/
+  // network timeout) is covered by the existing configureChannel, not duplicated; "sensitive operation warning" has no corresponding setting
+  // key; the workspace trust gate (HR-HTTP-005/RUST-422) is the existing safety door, so no new key is invented.
+  // Writes use dotted-string keys with single-key update (does not overwrite sibling keys in the same section); target follows materializeGlobs's
+  // path logic (folder present = workspace, folder absent = global).
   setupHotReloadSettingsPanel(context, {
     readSettings: () => readHotReloadSettings(hotReloadSectionReader()),
     save: (key: HotReloadSettingsFormKey, value: unknown) =>
@@ -189,10 +189,10 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
             : vscode.ConfigurationTarget.Global
         )
   });
-  // HOT-VER:文件版本簿(状态栏版本号)。台账独立于 watcher——监视范围只看
-  // globs(与 enabled 开关正交),采样口缺省走 fs.stat 的 mtimeMs:size;watcher
-  // 事件、回执落账、手动触发(showFileState/retryFailed/手动跑动作)都写同一份
-  // 台账同一实现,不产生两套计数;watcher 只是它的默认事件来源,不是前提。
+  // HOT-VER: file version book (status bar version number). The ledger is independent of the watcher -- the watch scope only looks at
+  // globs (orthogonal to the enabled switch); the sample port defaults to fs.stat's mtimeMs:size; watcher
+  // events, receipt recording, and manual triggers (showFileState/retryFailed/manual action run) all write the same
+  // ledger via the same implementation, not producing two sets of counts; the watcher is just its default event source, not a prerequisite.
   const hotReloadGlobsNow = (): string[] => readHotReloadSettings(hotReloadSectionReader()).globs;
   const hotReloadRelativePath = (file: string): string | null => {
     for (const folder of vscode.workspace.workspaceFolders ?? []) {
@@ -215,10 +215,10 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     },
     now: () => Date.now()
   });
-  // IDE-REV-027 引擎 digest 证据册:fire 路径与失败目标重发的回包体都喂
-  // 进来(册内判协议:非空 digest+逐字回显该文件才入册),证据展示命令读
+  // IDE-REV-027 engine digest evidence book: the response bodies of the fire path and failed-target resend are both fed
+  // in (the book judges the protocol: only a non-empty digest + verbatim echo of that file is entered), and the evidence display command reads
   const hotReloadEngineDigestRegister = new HotReloadEngineDigestRegister({ now: () => Date.now() });
-  // IDE-REV-025:状态控制器显式装配,批次聚合命令与状态栏/日志共用同一通道
+  // IDE-REV-025: the state controller is explicitly assembled; the batch aggregation command shares the same channel as the status bar/log
   const hotReloadStatus = new HotReloadStatusController({
     createStatusBarItem: (alignment, priority) => vscode.window.createStatusBarItem(alignment, priority),
     createOutputChannel: name => vscode.window.createOutputChannel(name),
@@ -226,15 +226,15 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     timers: realHotReloadTimerDeps,
     versions: hotReloadVersions
   });
-  // 快捷切换本批:热更通道状态栏灯——显示当前通道(如 `热更:自研HTTP`),点击弹
-  // 三选 QuickPick 即切,选中即探活:绿(默认底+$(plug))=通并落 profile,红
-  // ($(error)+errorBackground)=不通不写盘并给「一键修=打开高级配置」。发送态灯
-  // (hotReloadStatus,优先级 98)照旧只渲染发送态,通道灯走 96 不抢位不抢色;
-  // profile 切换事件与配置面板写盘后都 refresh 跟住当前通道。
-  // 零 profile 兜底(用户令 2026-11-10「创建默认的」):切换/配置两面共用
-  // 同一默认档创建闭包——零 profile 时自动建 + 激活(种子=发现链/布局判定/
-  // 解释器解析,判不出的字段落空串如实记录),创建成功报一声;已有 profile
-  // 不代主(ensure 返回 null,挡点走既有提示)。
+  // Quick switch in this batch: hot-update channel status bar light -- shows the current channel (e.g. `Hot reload: in-house HTTP`), click pops
+  // a three-choice QuickPick and switch; on selection, probe liveness: green (default background + $(plug)) = reachable and write profile, red
+  // ($(error)+errorBackground) = unreachable, no disk write, and offer "one-click fix = open advanced config". The send-state light
+  // (hotReloadStatus, priority 98) still renders only send state; the channel light uses 96, not stealing position or color;
+  // both the profile switch event and the config panel's post-write refresh follow the current channel.
+  // Zero-profile fallback (user directive 2026-11-10 "create a default one"): the switch/config surfaces share
+  // the same default-profile creation closure -- with zero profiles, auto-create + activate (seed = discovery chain/layout decision/
+  // interpreter resolution; fields that cannot be determined land as empty string and are honestly recorded); on successful creation, report once; if a profile already exists
+  // it does not act on the user's behalf (ensure returns null, and the entry point uses the existing prompt).
   const ensureDefaultProfileDep = async () => {
     const created = await ensureDefaultDeploymentProfile({
       store: new ProjectProfileStore(context.workspaceState),
@@ -248,8 +248,8 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     }
     return created;
   };
-  // RUST-420(HR-QA-008)非 loopback 端点显式授权(执行时读;缺省 false=未授权):
-  // 部署通道发送/探活与 HTTP 快捷请求共用同一设置(kbengine.http.allowNonLoopback)。
+  // RUST-420 (HR-QA-008) explicit authorization for non-loopback endpoints (read at execution; default false = unauthorized):
+  // deployment-channel send/probe and HTTP quick requests share the same setting (kbengine.http.allowNonLoopback).
   const readHttpAllowNonLoopback = () =>
     vscode.workspace.getConfiguration('kbengine').get<boolean>('http.allowNonLoopback', false);
   const hotReloadChannelSwitch = new HotReloadChannelQuickSwitch({
@@ -262,10 +262,10 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     saveHotReload: (id, config) => new ProjectProfileStore(context.workspaceState).saveHotReload(id, config),
     createStatusBarItem: () => vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, HOT_RELOAD_CHANNEL_STATUS_PRIORITY),
     registerCommand: (command, handler) => vscode.commands.registerCommand(command, handler),
-    // 红=探活不通:状态栏错误色(真 ThemeColor,主题可换;绿=默认底)
+    // red = probe unreachable: status bar error color (real ThemeColor, theme-swappable; green = default background)
     dangerBackgroundColor: new vscode.ThemeColor('statusBarItem.errorBackground'),
-    // 一键修:带 profile id 直达该 profile 的高级配置(多步流),跳过 profile/
-    // 预设首屏;写盘成功即刷新状态栏
+    // One-click fix: with a profile id, jump straight to that profile's advanced config (multi-step flow), skipping the profile/
+    // preset first screen; on successful disk write, refresh the status bar
     runAdvancedConfig: async profileId =>
       (await vscode.commands.executeCommand('kbengine.hotReload.configureChannel', {
         entry: 'advanced',
@@ -285,8 +285,8 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
   context.subscriptions.push(hotReloadChannelSwitch);
   context.subscriptions.push(onDidChangeActiveProfile(() => hotReloadChannelSwitch.refresh()));
 
-  // 重采 → 有变化才补渲染;forceRender=true 给「换了活动文档但版本没变」的场景
-  // (徽标换文件本身也要重画)。渲染自身也会 kick 一次重采,两头收敛不空转。
+  // Re-sample → render only if changed; forceRender=true is for the "switched active document but version did not change" scenario
+  // (the badge must also repaint when the file itself changes). Rendering itself also kicks a re-sample; both ends converge without spinning idle.
   hotReloadVersionRefresh.refresh = (forceRender = false): void => {
     void hotReloadVersions
       .refresh()
@@ -297,21 +297,21 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       })
       .catch(() => undefined);
   };
-  // 活动文档切换 → 徽标跟住当前文档(在监视范围且已跟踪才显示它的版本)
+  // Active document switch → the badge follows the current document (show its version only if in watch scope and already tracked)
   if (typeof vscode.window.onDidChangeActiveTextEditor === 'function') {
     context.subscriptions.push(
       vscode.window.onDidChangeActiveTextEditor(() => hotReloadVersionRefresh.refresh?.(true))
     );
   }
-  // IDE-HOT-100 文件热更状态机:台账之上派生 CLEAN/DIRTY/SENT/APPLIED/FAILED/
-  // RESTART_REQUIRED 生命周期态(依据=内容 sha256+既有回执协议,不靠 mtime);
-  // 台账是事实源,状态机是派生视图,键同形不另立身份。def 结构闸拦下经
-  // setupHotReload.onRestartRequired 标进 RESTART_REQUIRED 呈现面。
+  // IDE-HOT-100 file hot-update state machine: derived atop the ledger, CLEAN/DIRTY/SENT/APPLIED/FAILED/
+  // RESTART_REQUIRED lifecycle states (basis = content sha256 + existing receipt protocol, not mtime);
+  // the ledger is the source of truth, the state machine is a derived view, keys are same-shaped without a separate identity. Batches stopped by the def structure gate are
+  // marked into the RESTART_REQUIRED presentation surface via setupHotReload.onRestartRequired.
   const hotReloadFileStateMachine = new HotReloadFileStateMachine({
     now: () => Date.now(),
     timeoutWindowMs: HOT_RELOAD_APPLIED_SETTLE_MS
   });
-  // 无人值守动作入口:fire 路径与失败目标重发(IDE-REV-026)共用同一执行面
+  // Unattended action entry: the fire path and failed-target resend (IDE-REV-026) share the same execution surface
   const runQuickActionForHotReload = (actionName: string, sendOptions?: HotReloadSendOptions) =>
     quickActionManager.runByName(actionName, {
       suppressConfirm: true,
@@ -319,7 +319,7 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
         ? { onHttpResponse: response => sendOptions.onHttpResponse!(response) }
         : {})
     });
-  // 台账接线(IDE-REV-021/023):fire 路径与失败目标重发共用同一注入面
+  // Ledger wiring (IDE-REV-021/023): the fire path and failed-target resend share the same injection surface
   const hotReloadTargetStateWiring: HotReloadTargetStateWiring = {
     store: hotReloadTargetStateStore,
     resolveTargetId: async actionName => {
@@ -353,7 +353,7 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       }
       return null;
     },
-    // IDE-REV-023:applied 回执 digest 基准——按所发文件现内容读,读不到=null
+    // IDE-REV-023: applied receipt digest baseline -- read from the sent file's current content; unreadable = null
     readFileContent: async file => {
       try {
         const data = await vscode.workspace.fs.readFile(vscode.Uri.file(file));
@@ -363,23 +363,23 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       }
     }
   };
-  // RT-3(IDE-HOT-005):def 结构闸判定面 fire 与失败目标重试共用同一实例与
-  // 同一会话基线册(放行即真实发送时前滚,见 F1)——重试不复用闸判定,
-  // 结构性 def 变更会经「重试」通道以普通 reload 下发。
+  // RT-3 (IDE-HOT-005): the def structure gate decision surface is shared by fire and failed-target retry as the same instance and
+  // same session baseline book (on pass, rolls forward at real send; see F1) -- retry does not reuse the gate decision,
+  // so structural def changes are delivered through the "retry" channel as a normal reload.
   const hotReloadDefBaselines = new Map<string, string>();
   const hotReloadDefGate = createDefStructuralGate(
     hotReloadTargetStateWiring.readFileContent,
     hotReloadDefBaselines
   );
-  // F1(2026-11-05 审核):被拦批次不前滚基线,基线只随真实发送或明确重启
-  // 确认建立——本命令是重启确认口:用户确认引擎已重启并加载当前 def 内容
-  // 后调用,基线重建为当前内容,其上的非结构 def 变更才可走普通热更。
+  // F1 (2026-11-05 audit): a stopped batch does not roll the baseline forward; the baseline advances only with a real send or explicit restart
+  // confirmation -- this command is the restart-confirmation entry: the user confirms the engine has restarted and loaded the current def content,
+  // then invokes it; the baseline is rebuilt to the current content, and only non-structural def changes on top may go through normal hot update.
   context.subscriptions.push(
     vscode.commands.registerCommand('kbengine.hotReload.confirmDefBaseline', async () => {
       const confirmed = (await hotReloadDefGate.confirmLoaded?.()) ?? 0;
-      // 重启确认 = 引擎已加载当前 def 内容,RESTART_REQUIRED 拦下随之解除:
-      // 逐个目标键清被拦文件并刷呈现面。此前本命令只重建基线,不清标记,
-      // 角标/状态点的紫色 R 在重启后仍挂着——用户「重启后怎么清状态」的答案。
+      // Restart confirmation = the engine has loaded the current def content; the RESTART_REQUIRED stop is then lifted:
+      // clear the stopped files per target key and refresh the presentation surface. Previously this command only rebuilt the baseline without clearing markers,
+      // so the purple R on the badge/status dot stayed after restart -- this is the answer to the user's "how to clear status after restart".
       let cleared = 0;
       for (const key of hotReloadFileStateMachine.knownKeys(hotReloadTargetStateStore)) {
         const files = hotReloadFileStateMachine.restartRequiredFiles(key);
@@ -393,8 +393,8 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       hotReloadStatus.log(
         `def 结构基线重建(重启确认):${confirmed} 个文件基线已对齐当前内容,${cleared} 个被拦文件解除需重启标记(结构性变更仍会在下次发送前拦下)`
       );
-      // RUST-400:重启确认 = 结构变更已由引擎加载,状态栏「需重启」tooltip
-      // 附注随之清除(无附注时零动作)。
+      // RUST-400: restart confirmation = structural changes have been loaded by the engine; the status bar's "restart required" tooltip
+      // note is cleared accordingly (zero action when there is no note).
       if (cleared > 0) {
         hotReloadStatus.clearRestartNote();
       }
@@ -405,21 +405,21 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       ).catch(() => undefined);
     })
   );
-  // 用户令 2026-11-12:把派生口径下实际生效的监视范围**写进配置**
-  // (kbengine.hotReload.globs),给用户一个可见可改的靶子——不必先配
-  // assetsRoot 再靠插件默默派生。未写才生成,已写(含显式空数组)不动;
-  // 生成给绝对路径形态(见模块注释:显式 globs 走 createFileSystemWatcher,
-  // 不展开 ${workspaceFolder},变量形态写回即静默失效)。写回后配置变更事件
-  // 驱动 watcher 按签名重建,无需额外接线。
+  // User directive 2026-11-12: **write into config** the watch scope actually in effect under the derived logic
+  // (kbengine.hotReload.globs), giving the user a visible, editable target -- no need to configure
+  // assetsRoot first and rely on the plugin to silently derive. Generate only when unwritten; if written (including an explicit empty array) leave it;
+  // generate in absolute-path form (see module comment: explicit globs go through createFileSystemWatcher,
+  // which does not expand ${workspaceFolder}; variable form written back silently fails). After writing back, the config change event
+  // drives the watcher to rebuild by signature, with no extra wiring.
   context.subscriptions.push(
     vscode.commands.registerCommand(HOT_RELOAD_MATERIALIZE_GLOBS_COMMAND, async () => {
       let glob = '';
       try {
         const result = await materializeHotReloadGlobs({
           config: {
-            // 读路径与生产同口径(hotReloadSectionReader:先取 hotReload 段再取
-            // globs)。不能读点串键——「已显式写过」判据要与监视器实际读到的
-            // 值一致,否则判空即把用户已配范围当未写覆盖掉。
+            // The read path follows production wording (hotReloadSectionReader: first take the hotReload section, then take
+            // globs). Cannot read the dotted-string key -- the "explicitly written" criterion must match what the watcher actually reads,
+            // otherwise treating empty as unwritten would overwrite the user's configured scope.
             readRaw: () =>
               vscode.workspace
                 .getConfiguration('kbengine')
@@ -428,8 +428,8 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
               vscode.workspace
                 .getConfiguration('kbengine')
                 .update(
-                  // 写用点串键:真实 VS Code 按点串拆层级写嵌套设置(单键更新,
-                  // 不覆盖同段的 enabled/actionName/tempEdit 等兄弟键)。
+                  // Writes use the dotted-string key: real VS Code splits the dotted string by level to write nested settings (single-key update,
+                  // not overwriting sibling keys enabled/actionName/tempEdit etc. in the same section).
                   'hotReload.globs',
                   patterns,
                   (vscode.workspace.workspaceFolders ?? []).length > 0
@@ -443,7 +443,7 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
                 vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath ?? ''
               );
             } catch {
-              return ''; // 解析异常按缺根处理:显式报错,不写空值
+              return ''; // A parse exception is treated as a missing root: report the error explicitly, do not write an empty value
             }
           }
         });
@@ -465,18 +465,18 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       }
     })
   );
-  // IDE-HOT-102:部署通道发送口(fire 路径与失败目标重试共用同一解出口)。
-  // 用户令 2026-11-10:「默认就是 http 方式,都提供默认配置」——无激活 profile
-  // 或无 hotReload 段时**不再回落 actionName**,改走**默认 http 通道**:
-  // url/method/headers/body 取 BUILTIN_HTTP_REQUEST_EXAMPLE(与零配置自动热更
-  // 同源模板,端点在 package.json 默认值测试锁同步)。targetId 用稳定
-  // 'default'(台账键 + 回执核验基准;无 profile 身份可漂移,固定串最稳)。
-  // 显式 profile 配了通道仍优先(配置显式 > 默认)。
+  // IDE-HOT-102: deployment-channel send entry (the fire path and failed-target retry share the same resolution entry).
+  // User directive 2026-11-10: "default is the http way; provide default config for everything" -- with no active profile
+  // or no hotReload section, **no longer fall back to actionName**, instead use the **default http channel**:
+  // url/method/headers/body come from BUILTIN_HTTP_REQUEST_EXAMPLE (same-source template as zero-config auto hot update;
+  // the endpoint is locked in sync with the package.json default-value test). targetId uses the stable
+  // 'default' (ledger key + receipt verification baseline; with no profile identity it could drift, so a fixed string is safest).
+  // An explicitly configured profile channel still wins when configured (explicit config > default).
   const DEFAULT_CHANNEL_TARGET_ID = 'default';
   const resolveHotReloadChannelTransport = (configuredOnly = false): { transport: ReloadTransport; targetId: string } | null => {
     const activeProfile = resolveActiveProfile(context.workspaceState);
-    // RUST-357(HR-HTTP-015):发送面端点健康观察口——传输层每次发送的断连/
-    // 重连事实直接更新通道状态栏灯的 note(与探活 note 同一归属模型)。
+    // RUST-357 (HR-HTTP-015): send-side endpoint health observation port — each transport-layer disconnect/reconnect on a send
+    // fact directly updates the channel status-bar light's note (same ownership model as the probe note).
     const healthObserver = {
       noteEndpointHealth: (kind: ReloadTransportKind, ok: boolean, detail: string) =>
         hotReloadChannelSwitch.noteEndpointHealth(kind, ok, detail)
@@ -493,25 +493,25 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     if (configuredOnly) {
       return null;
     }
-    // 默认 http 通道(用户令 2026-11-10):无 profile/无 hotReload 段不回落
-    // actionName,走 createDefaultHotReloadChannel 内置模板(与零配置自动
-    // 热更同源端点,enabled 显式 true)。targetId 用稳定 'default'。
+    // Default http channel (user order 2026-11-10): no profile / no hotReload section does not fall back
+    // to actionName; uses the built-in template from createDefaultHotReloadChannel (same endpoint as the
+    // zero-config auto hot-reload, with enabled explicitly true). targetId uses the stable 'default'.
     const transport = resolveReloadTransport(createDefaultHotReloadChannel(), {
       healthObserver,
       allowNonLoopback: readHttpAllowNonLoopback
     });
     return transport ? { transport, targetId: DEFAULT_CHANNEL_TARGET_ID } : null;
   };
-  // §11.2 非 py 旁路通道的公共扩展口:这里持有路由表并交给装配——默认
-  // 不注册任何消费者(= 只记录不处理);注册口 = activate 返回的
-  // registerFileChangeConsumer(下面),rust 消费者的投递口固定接到
-  // KodeCoreGate.notifyFileChanged(现有 LSP stdio 的 `$/kode/fileChanged`
-  // 通知帧,进程未起/写失败 → false 静默降级)。
+  // §11.2 common extension port for non-py bypass channels: it holds the routing table here and hands it to the assembly — by default
+  // no consumer is registered (= record only, no processing); the registration port = the registerFileChangeConsumer returned by activate (below),
+  // the rust consumer's delivery port is fixed to
+  // KodeCoreGate.notifyFileChanged (the existing LSP stdio `$/kode/fileChanged`
+  // notification frame; process not up / write failure → false for silent degradation).
   const fileChangeRouter = createFileChangeRouter();
-  // HR-PR-05 磁盘侧真适配(HR-WATCH-003):vscode.createFileSystemWatcher 薄
-  // 适配(DiskWatcherHandle 面),事件 uri 转 fsPath 交纯核过滤/规范化。watcher
-  // 的 dispose 只随控制器走(setupHotReload 生命周期全清,不另挂 subscriptions
-  // 免双 dispose)。
+  // HR-PR-05 disk-side true adapter (HR-WATCH-003): a thin adapter over vscode.createFileSystemWatcher (DiskWatcherHandle surface),
+  // the event uri is converted to fsPath and handed to the pure core to filter/normalize. The watcher's
+  // dispose only follows the controller (setupHotReload lifecycle fully cleaned up, no separate subscriptions
+  // to avoid double dispose).
   const hotReloadDiskWatcherFactory: DiskWatcherFactory = pattern => {
     const watcher = vscode.workspace.createFileSystemWatcher(pattern);
     return {
@@ -524,20 +524,20 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
   };
   setupHotReload(context, runQuickActionForHotReload, {
     fileChangeRouter,
-    // HR-HTTP-005(RUST-347):自动热更发送前过工作区信任闸——未信任工作区
-    // 禁止任何自动发送(装配注入真实 vscode.workspace.isTrusted;fire 时读)
+    // HR-HTTP-005 (RUST-347): automatic hot-reload sends pass the workspace trust gate first — an untrusted workspace
+    // forbids any automatic send (the assembly injects the real vscode.workspace.isTrusted; read at fire time)
     isWorkspaceTrusted: () => vscode.workspace.isTrusted,
-    // HR-UI-004 实时队列面:历史面板经此句柄读流水线三队列自省快照
+    // HR-UI-004 live-queue face: history panels read the pipeline's three-queue introspection snapshot via this handle.
     pipelineQueue: hotReloadPipelineQueueRef,
     onPipelineQueueChanged: hotReloadHistoryFeed.queueChanged,
     status: hotReloadStatus,
     targetState: hotReloadTargetStateWiring,
     defGate: hotReloadDefGate,
-    // RUST-403:共享指纹统计(types.xml 依赖闭包命中数入账;组合根同账)
+    // RUST-403: shared fingerprint stats (types.xml dependency-closure hit counts are booked in the ledger; the composition root uses the same ledger)
     fingerprintStats,
-    // RUST-398(HR-HASH-011):types.xml 变化影响报告——工作区全量 .def 名+
-    // 原文供 reverse-dependency 分析(types.xml 变化罕见,全量收集代价可
-    // 接受);读不到的文件如实跳过(影响报告按已读面出,不虚构)。
+    // RUST-398 (HR-HASH-011): types.xml change impact report — workspace-wide .def names +
+    // raw text for reverse-dependency analysis (types.xml changes are rare, so the full-collection cost is
+    // acceptable); unreadable files are skipped truthfully (the impact report reflects only what was read, no fabrication).
     collectDefsForTypesImpact: async () => {
       const readContent = hotReloadTargetStateWiring.readFileContent;
       if (!readContent) {
@@ -553,32 +553,32 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       }
       return defs;
     },
-    // 默认热更请求(用户令 2026-11-06):未配 actionName 时保存即 POST
-    // http://127.0.0.1:8090/hotfix?module_name=<模块名>,body 同带
-    // module_name=<模块名>(query 与 body 双带,兼容不同服务端)。包探针与
-    // HTTP 快捷请求同一口径(__init__.py 才算包段);脚本根取双名称配置,
-    // 未配则回落 ${module} 包边界扫描(hotReloadDefaultHotfix 内部)。
+    // Default hot-reload request (user order 2026-11-06): with no actionName configured, saving POSTs
+    // http://127.0.0.1:8090/hotfix?module_name=<module name>, body also carrying
+    // module_name=<module name> (query and body both, to accommodate different server sides). The package probe and
+    // the HTTP shortcut request use the same rule (only __init__.py counts as a package segment); the script root reads the dual-name config,
+    // falling back to the ${module} package-boundary scan (inside hotReloadDefaultHotfix) when unconfigured.
     defaultHotfix: {
       isPackageDir: dirPath => fs.existsSync(path.join(dirPath, '__init__.py')),
       resolveScriptRoot: () =>
         vscode.workspace.getConfiguration('kbengine').get<string>('hotReload.tempEdit.scriptRoot', '') ?? '',
-      // HR-MOD-006 有序多根(tempEdit.scriptRoots,dotted 读取与单根便捷形态
-      // 同域):未配=空表,单根行为不变;配了=有序即优先级
+      // HR-MOD-006 ordered multi-root (tempEdit.scriptRoots, dotted reads in the same domain as the single-root convenience form
+      // ): unconfigured = empty table, single-root behavior unchanged; configured = ordered, i.e. priority
       resolveScriptRoots: () =>
         readScriptRootsConfig(
           vscode.workspace.getConfiguration('kbengine').get<unknown>('hotReload.tempEdit.scriptRoots', undefined)
         ),
-      // HR-MOD-008 根下单层回退(kbengine.hotReload.allowRootLevelStem,默认
-      // 拒):读同一容忍口径(readHotReloadSettings),配置写坏回落关
+      // HR-MOD-008 single-tier fallback under the root (kbengine.hotReload.allowRootLevelStem, default
+      // deny): reads with the same tolerant rule (readHotReloadSettings); a broken config falls back to off
       resolveAllowRootLevelStem: () => readHotReloadSettings(hotReloadSectionReader()).allowRootLevelStem
     },
-    // 文件变化元信息(方案 B):审计行后逐文件补元信息行(module/process/
-    // sha256/version),与 python 索引日志同一格式;懒异步,不阻塞发送。
+    // File-change metadata (plan B): after the audit line, a metadata line per file (module/process/
+    // sha256/version), in the same format as the python index log; lazy async, non-blocking to the send.
     fileChangeMeta: fileChangeMetaResolver,
-    // HR-PR-05 磁盘侧接线(HR-WATCH-003):真工厂汇入,change/create 以
-    // 'disk-change' 进同一流水线(与 save 重叠纯核归并不双发)。诊断只把生命
-    // 周期类(watch-created/dropped-before-arm/disposed)走通道日志;filtered/
-    // delete-ignored 不逐条刷——Git 批量爆发会刷屏,语义由纯核测试钉死。
+    // HR-PR-05 disk-side wiring (HR-WATCH-003): the real factory feeds in; change/create enter the same pipeline as
+    // 'disk-change' (overlaps with save are merged by the pure core, no double send). Diagnostics route only lifecycle-
+    // type events (watch-created/dropped-before-arm/disposed) to the channel log; filtered/
+    // delete-ignored are not flushed per entry — a Git batch burst would flood the output, and the semantics are pinned by the pure-core tests.
     diskWatch: {
       createWatcher: hotReloadDiskWatcherFactory,
       onDiagnostic: diagnostic => {
@@ -591,15 +591,15 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
         }
       }
     },
-    // RUST-329 增量(HR-WATCH-005 target 生命周期):活动 profile(=部署目标)
-    // 切换即按 §11.4 签名判据评估重建——targetId=profile.id,profile 换根
-    // (applyActiveProfileToIndexInput 写 activeProfileScanRoot)后派生面的
-    // assetsRoot 随新目标解析,签名变=拆旧建新。onDidChangeActiveProfile 已在
-    // 本文件接线用于通道切换(281 行),此处同一事件源订阅目标根面。
+    // RUST-329 increment (HR-WATCH-005 target lifecycle): the active profile (= deploy target)
+    // switch is evaluated for rebuild by the §11.4 signature criteria — targetId=profile.id; after a profile switches roots
+    // (applyActiveProfileToIndexInput writes activeProfileScanRoot) the derived face's
+    // assetsRoot resolves against the new target; a signature change = tear down the old, build the new. onDidChangeActiveProfile is already
+    // wired in this file for channel switching (line 281); here the same event source subscribes the target face via activeProfileScanRoot.
     onTargetChanged: handler => onDidChangeActiveProfile(() => handler()),
     noteEngineDigest: (key, file, body) => hotReloadEngineDigestRegister.note(key, file, body),
-    // HOT-VER:watcher 事件 → 版本簿采样建档/跳号(版本簿的默认事件来源;
-    // 手动触发路径不经这里,写同一台账同一实现,同 token 只 +1)
+    // HOT-VER: watcher event → version-ledger sampling filing / gap numbering (the version ledger's default event source;
+    // manual trigger paths don't go through here; they write the same ledger with the same implementation, and the same token only +1)
     onWatchedFileChange: file => {
       void hotReloadVersions
         .noteFile(file)
@@ -610,9 +610,9 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
         })
         .catch(() => undefined);
     },
-    // IDE-HOT-100:def 结构闸拦下 → 状态机标 RESTART_REQUIRED 呈现(与日志
-    // 同源;拦下本身是 HOT-005 既有面)。targetId 经动作名反查,解不到该
-    // 次如实不标(无目标身份,不虚构);rootId 逐文件解析,解不到跳过。
+    // IDE-HOT-100: def structure gate blocks → the state machine marks RESTART_REQUIRED for presentation (same source as the log;
+    // the block itself is the existing HOT-005 face). targetId is reverse-resolved via the action name; when
+    // it cannot be resolved that occurrence is honestly left unmarked (no target identity, no fabrication); rootId is resolved per file, skipped when unresolvable.
     onRestartRequired: (actionName, files, reasons) => {
       void Promise.resolve(hotReloadTargetStateWiring.resolveTargetId(actionName)).then(targetId => {
         if (targetId === null) {
@@ -627,16 +627,16 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
         }
       });
     },
-    // IDE-HOT-102:部署通道接线——当前激活 profile 配了 hotReload 段才解出
-    // 通道(经 resolveReloadTransport 校验),未配返回 null,发送回落既有
-    // actionName 通道。targetId=profile.id(稳定身份,台账键用,改名不漂移)。
-    // 交叉修复(二轮):同一解出口给失败目标重试用——部署通道目标(profile
-    // ID)失败后的重试接回同一发送通道,不再只反查 quick action 动作。
+    // IDE-HOT-102: deployment-channel wiring — the channel is resolved only when the current active profile has a hotReload section
+    // (validated via resolveReloadTransport); unconfigured returns null, the send falls back to the existing
+    // actionName channel. targetId=profile.id (stable identity, used as the ledger key, no drift on rename).
+    // Cross-fix (round two): the same resolution exit offers retry for failed targets — after a deployment-channel target (profile
+    // ID) fails, retry rejoins the same send channel, no longer only reverse-resolving the quick action action.
     resolveChannelTransport: resolveHotReloadChannelTransport
   });
-  // IDE-HOT-102:部署级热更通道配置面板(官方/HTTP + 连通性测试)——按
-  // profile 读/写 hotReload 段;未配回落既有 actionName 通道。探测只走
-  // transport.probe()(经 resolveReloadTransport 建真实通道),不写 profile。
+  // IDE-HOT-102: deployment-level hot-reload channel config panel (official/HTTP + connectivity test) — reads/writes
+  // the hotReload section per profile; unconfigured falls back to the existing actionName channel. Probing only goes through
+  // transport.probe() (a real channel built via resolveReloadTransport), never writes the profile.
   context.subscriptions.push(
     vscode.commands.registerCommand('kbengine.hotReload.configureChannel', async (options?: { entry?: 'preset' | 'advanced'; profileId?: string }) => {
       const profileStore = new ProjectProfileStore(context.workspaceState);
@@ -645,8 +645,8 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
         saveHotReload: (id, config) => profileStore.saveHotReload(id, config),
         ensureDefaultProfile: ensureDefaultProfileDep,
         allowNonLoopback: readHttpAllowNonLoopback,
-        // RUST-358(HR-HTTP-016):预览带当前活动 Python 文件(更具体的精确
-        // 请求);无活动 Python 文件走空集(预览如实显示无文件载荷,不伪造)。
+        // RUST-358 (HR-HTTP-016): the preview carries the current active Python file (a more specific, precise
+        // request); with no active Python file it uses the empty set (the preview honestly shows no file payload, no fabrication).
         previewRequest: (config, target) =>
           defaultPreviewRequest(config, target, activeHotReloadPreviewFiles()),
         ui: {
@@ -657,12 +657,12 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
           showErrorMessage: message => Promise.resolve(vscode.window.showErrorMessage(message))
         }
       }, options ?? {});
-      // 写盘/取消都重读一次:状态栏通道灯跟住面板结果(绿/红不残留)
+      // both write-to-disk and cancel re-read once: the status-bar channel light follows the panel result (no stale green/red)
       hotReloadChannelSwitch.refresh();
       return saved;
     })
   );
-  // IDE-REV-025:多目标批次聚合的展示入口——台账全量归并,partial 点名失败目标
+  // IDE-REV-025: display entry for multi-target batch aggregation — full ledger merge, partial names the failed targets
   context.subscriptions.push(
     vscode.commands.registerCommand('kbengine.hotReload.showBatchSummary', () => {
       runHotReloadBatchSummaryCommand(hotReloadTargetStateStore, {
@@ -671,12 +671,12 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       });
     })
   );
-  // IDE-REV-026:失败目标重试的操作入口——台账里只挑失败目标经真实动作入口
-  // 重发(已确认成功侧不重复投递,发送次数不增加),取消走 withProgress 进度
-  // 通知令牌,取消后未发起的目标不再发送;重发落账与 fire 路径同走
-  // HOT-002..004 既有面(含 accepted/applied 升格与核验窗口结算)。动作反查
-  // 优先具名注册动作与扫描脚本,@http: 按索引对齐最易漂,殿后。结算句柄
-  // 随命令释放一并清。
+  // IDE-REV-026: operation entry for retrying failed targets — only failed targets in the ledger go through the real action entry
+  // to resend (the confirmed-success side isn't re-delivered, the send count doesn't increase); cancel goes through the withProgress progress
+  // notification token; after cancel, targets not yet initiated are no longer sent; resend booking follows the same path as fire:
+  // the existing HOT-002..004 faces (including accepted/applied promotion and verification-window settlement). Action reverse lookup
+  // prefers named registered actions and scan scripts; @http: is most prone to drift by index alignment, so it goes last. Settlement handles
+  // are cleared together with command disposal.
   const hotReloadRetrySettleHandles = new Set<unknown>();
   const resolveHotReloadActionNameForTarget = async (targetId: string): Promise<string | null> => {
     const tree = await quickActionManager.getTreeData();
@@ -702,14 +702,14 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
               runAction: runQuickActionForHotReload,
               resolveActionNameForTarget: resolveHotReloadActionNameForTarget,
               targetState: hotReloadTargetStateWiring,
-              // 交叉修复(二轮):部署通道目标(profile ID)失败后的重试接回
-              // 同一发送通道(与 fire 路径同一解出口)
+              // Cross-fix (round two): retry after a deployment-channel target (profile ID) failure rejoins
+              // the same send channel (same resolution exit as the fire path)
               resolveChannelTransport: resolveHotReloadChannelTransport,
               noteEngineDigest: (key, file, body) => hotReloadEngineDigestRegister.note(key, file, body),
               timers: realHotReloadTimerDeps,
               settleHandles: hotReloadRetrySettleHandles,
-              // RT-3(IDE-HOT-005):重发前过与 fire 路径同一 def 结构闸(同一
-              // 基线册);拦下标 RESTART_REQUIRED 呈现(targetId 即台账键目标)。
+              // RT-3 (IDE-HOT-005): before resending, pass the same def structure gate as the fire path (same
+              // baseline book); blocked ones mark RESTART_REQUIRED for presentation (targetId is the ledger-key target).
               defGate: hotReloadDefGate,
               onRestartRequired: (targetId, files, reasons) => {
                 for (const file of files) {
@@ -738,10 +738,10 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       }
     }
   );
-  // IDE-REV-027:revision 证据展示——台账逐目标逐文件渲染三类证据,各自
-  // 点名来源:fileHash=本地对当前内容 sha256 重算、semanticHash=.def 结
-  // 构语义指纹(注释/空白不影响)、engineDigest=运行时回执报告(证据册按
-  // 回显归属)。跨类不比较、不互相冒充;缺的种类如实缺席不填空。
+  // IDE-REV-027: revision evidence display — the ledger renders three evidence types per target per file, each
+  // naming its source: fileHash = local sha256 recompute of current content; semanticHash = .def structural
+  // semantic fingerprint (comments/whitespace don't affect it); engineDigest = runtime receipt report (the evidence book
+  // attributes it by echo source). Types aren't compared across or impersonated across; a missing kind is honestly absent, no filler filling.
   context.subscriptions.push(
     vscode.commands.registerCommand('kbengine.hotReload.showRevisionEvidence', () => {
       void runHotReloadRevisionEvidenceCommand(
@@ -758,14 +758,14 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     })
   );
 
-  // IDE-HOT-100 呈现:文件树角标 + 文件顶部 CodeLens 状态点 + 按状态过滤
-  // (「看哪些改了还没重载」=DIRTY∪SENT)。状态机是派生视图,呈现只把视图
-  // 映射成角标/lens/报告;读取与目标集经注入面。def 结构拦下(RESTART_
-  // REQUIRED)与 FAILED 各有着色不混用。
+  // IDE-HOT-100 presentation: file-tree badge + file-top CodeLens status dot + filtering by status
+  // (("which changed but not yet reloaded" = DIRTY∪SENT). The state machine is a derived view; presentation only maps the view
+  // into badges/lenses/reports; reads and the target set go through injected faces. def structure block (RESTART_
+  // REQUIRED) and FAILED each have their own color, never mixed.
   const hotReloadStateReadFile = async (file: string): Promise<string | undefined> =>
     (await hotReloadTargetStateWiring.readFileContent!(file)) ?? undefined;
-  // 目标集:台账有记录目标(事实源)+ quick action 树已知 target(覆盖未发
-  // 送文件,首次角标查询即注册会话基线)。树读取一次缓存,配置变更刷新。
+  // Target set: targets recorded in the ledger (the fact source) + targets the quick action tree already knows (covering not-yet-sent
+  // files; the first badge query registers the session baseline). The tree is read once and cached; config changes refresh it.
   const hotReloadTargetCache = new Set<string>();
   const refreshHotReloadTargetCache = async (): Promise<void> => {
     hotReloadTargetCache.clear();
@@ -777,7 +777,7 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
         }
       }
     } catch {
-      // 树暂不可读:如实空集,角标只认台账事实目标
+      // Tree temporarily unreadable: honestly an empty set, badges only recognize ledger-fact targets
     }
   };
   void refreshHotReloadTargetCache();
@@ -806,7 +806,7 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     ledger: hotReloadTargetStateStore,
     resolveRootId: file => hotReloadTargetStateWiring.resolveRootId(file),
     targetsForRoot: hotReloadTargetsForRoot,
-    // 修改时间段(FILE-TIME-001 并入,首行一条完整热更信息):盘上 mtime
+    // Modified-time span (FILE-TIME-001 merged in; the first line is one complete hot-reload info line): on-disk mtime
     stat: async (file: string) => {
       const stat = await vscode.workspace.fs.stat(vscode.Uri.file(file));
       return { mtimeMs: stat.mtime };
@@ -816,20 +816,20 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     vscode.languages.registerCodeLensProvider({ pattern: '**/*.{py,def}' }, hotReloadFileStateLensProvider),
     hotReloadFileStateLensProvider
   );
-  // 台账落账即时刷呈现面(前向引用在 provider 建成后接上;回执落地/注解
-  // 写回/重发换代都经 store.record → onRecorded 到此,角标与状态点跟住)
+  // A ledger booking refreshes the presentation face immediately (the forward reference is connected once the provider is built; receipt landing / annotation
+  // write-back / resend generation all pass through store.record → onRecorded up to here, and badges and status dots follow).
   hotReloadStateViewRefresh.refresh = () => {
     hotReloadFileDecorationProvider.refresh();
     hotReloadFileStateLensProvider.refresh();
   };
-  // 保存后刷新角标/状态点(文件内容变化即时反映);配置变更刷新目标缓存
+  // Refresh badges/status dots after save (file content changes reflected immediately); config changes refresh the target cache
   context.subscriptions.push(
     vscode.workspace.onDidSaveTextDocument(() => {
       hotReloadFileDecorationProvider.refresh();
       hotReloadFileStateLensProvider.refresh();
     }),
     vscode.workspace.onDidChangeConfiguration(event => {
-      // 与全局 configWatcher 同口径:仅 kbengine 段变更才刷,无关配置不动
+      // Same rule as the global configWatcher: refresh only on kbengine-section changes; unrelated config is untouched
       if (!event.affectsConfiguration('kbengine')) {
         return;
       }
@@ -838,8 +838,8 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
       hotReloadFileStateLensProvider.refresh();
     })
   );
-  // 状态过滤(注意力集=DIRTY∪SENT)与状态点点击(单文件跨目标明细)都落
-  // 「KBEngine 热更新」通道,与既有热更日志同源。
+  // Status filtering (attention set = DIRTY∪SENT) and status-dot click (single-file cross-target details) both land on
+  // the "KBEngine Hot Update" channel, same source as the existing hot-reload log.
   context.subscriptions.push(
     vscode.commands.registerCommand('kbengine.hotReload.filterByState', () =>
       runHotReloadFileStateFilterCommand(
@@ -859,8 +859,8 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
         hotReloadStatus.log('无活动文件:状态点点击需带文件参数');
         return;
       }
-      // HOT-VER:手动触发路径先建档采样(监视开关关也一样)再落状态明细,
-      // 版本行与状态栏徽标同源——与 watcher 路径共用同一台账同一实现。
+      // HOT-VER: manual trigger paths first file a sampling record (same with the watch toggle off), then write the status detail,
+      // version line and status-bar badge share one source — the same ledger and same implementation as the watcher path.
       void hotReloadVersions
         .noteFile(file)
         .catch(() => undefined)
@@ -890,13 +890,13 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
     })
   );
 
-  // 临时编辑热重载 quick action(书 §19 HR-PR-02):先临时编辑 → 可选自动
-  // 还原 → reloadScript → 结果回显。开关默认关(与 kbengine.hotReload.enabled
-  // 同口径);reloadScript 不另起第二套 HTTP,复用既有 quick action 通道
-  // (HTTP 与终端两条腿都从 quickActionManager.runByName 走);回显走
-  // 「KBEngine HTTP 快捷请求」OUTPUT 通道 + 独立问题通道(诊断集,成功清除)。
-  // 铁律:accepted≠applied——通道回执再好也只报「已发送(未确认)」,
-  // 绝不显示「已热更新」。
+  // Temp-edit hot-reload quick action (book §19 HR-PR-02): temp-edit first → optional auto
+  // restore → reloadScript → result echo. The toggle is off by default (same as kbengine.hotReload.enabled
+  // rule); reloadScript doesn't start a second HTTP stack, it reuses the existing quick action channel
+  // (both the HTTP and terminal legs go through quickActionManager.runByName); echo goes through
+  // the "KBEngine HTTP Shortcut Request" OUTPUT channel + a separate problems channel (diagnostic set, cleared on success).
+  // Hard rule: accepted≠applied — however good the channel receipt, it only reports "sent (unconfirmed)",
+  // never displays "hot-updated".
   const tempEditDiagnostics = vscode.languages.createDiagnosticCollection(
     'KBEngine 临时编辑热更新'
   );
@@ -931,7 +931,7 @@ export function activateHotReload(deps: HotReloadDeps): HotReloadShared {
             new TextEncoder().encode(content)
           );
         },
-        // 无人值守口径:跳过确认框,也不污染「上次执行」记忆
+        // Unattended rule: skip the confirmation dialog, and don't pollute the "last executed" memory either
         runReloadAction: name =>
           quickActionManager.runByName(name, { suppressConfirm: true, skipLastRun: true }),
         log: line => httpRequestChannel.appendLine(`[临时编辑热更新] ${line}`),

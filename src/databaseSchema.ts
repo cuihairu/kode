@@ -46,58 +46,58 @@ export interface DatabaseSchemaSnapshot {
   defFilePath?: string;
   tables: TableSchemaDescriptor[];
   tableIndex: Map<string, TableSchemaDescriptor>;
-  /** 引擎配置 <dbmgr><databaseInterfaces><default> 读得的连接要素(未读得为 undefined) */
+  /** Connection elements read from engine config <dbmgr><databaseInterfaces><default> (undefined if not read) */
   database?: DatabaseInterfaceConfig;
   /**
-   * IDE-SNP-006:构建时消费的共享快照输入清单(fsPath → 来源域+版本)。
-   * IDE-REV-011:失效走事件面(watcher 定向摘除 + 编辑/关闭事件接线),
-   * 查询热命中不再逐条目重读比对;清单仍供事件面匹配与对账面
-   * (isDatabaseSchemaSnapshotInputStale)使用。缺失视为不过期(旧结果防御)。
+   * IDE-SNP-006: shared snapshot input list consumed at build time (fsPath -> source domain + version).
+   * IDE-REV-011: invalidation goes through the event surface (watcher targeted removal + edit/close event wiring),
+   * query hot hits no longer re-read and compare per entry; the list still serves event-surface matching and the reconciliation surface
+   * (isDatabaseSchemaSnapshotInputStale). Missing is treated as not stale (old-result defense).
    */
   inputVersions?: Readonly<Record<string, SharedFileVersionRef>>;
   /**
-   * IDE-SNP-010:构建时的根配置 generation(扫描根集/运行域配置的代号)。
-   * assetsRoot 或运行域配置变化后 generation 前进,旧快照即使文件一字未动
-   * 也判过期;缺失视为不过期(身份面新增,旧结果防御,与 inputVersions 同口径)。
+   * IDE-SNP-010: root config generation at build time (codename of the scan root set / runtime domain config).
+   * generation advances after assetsRoot or the runtime domain config changes, so an old snapshot is judged stale
+   * even if files are untouched; missing is treated as not stale (identity surface addition, old-result defense, same measure as inputVersions).
    */
   rootConfigGeneration?: number;
   /**
-   * IDE-SCH-002:构建时的表前缀(运行域配置面)。缓存判过期时与当前配置值
-   * 比对——配置变更无需依赖扩展层 watcher 的 generation bump 即刻失效;
-   * 缺失视为不过期(防御面)。
+   * IDE-SCH-002: table prefix at build time (runtime domain config surface). When judging cache staleness it is
+   * compared with the current config value -- config changes invalidate immediately without relying on the extension-layer watcher generation bump;
+   * missing is treated as not stale (defense surface).
    */
   tablePrefix?: string;
   /**
-   * IDE-SCH-004:构建时消费的类型注册表文件(types.xml)。该文件在
-   * inputVersions 清单里的版本漂移不直接判过期——退到 consumedTypeAliases
-   * 摘要比对:没消费任何被改别名的实体保持命中;缺失视为不过期(防御面)。
+   * IDE-SCH-004: type registry file consumed at build time (types.xml). Its version drift in the
+   * inputVersions list does not directly judge staleness -- fall back to consumedTypeAliases
+   * summary comparison: entities that consumed no changed alias stay hits; missing is treated as not stale (defense surface).
    */
   typeRegistryPath?: string;
-  /** IDE-SCH-004:消费的别名 → 构建期解析摘要(b:内建/d:字典/a:数组/u:未解析) */
+  /** IDE-SCH-004: consumed alias -> build-time resolution summary (b: builtin / d: dict / a: array / u: unresolved) */
   consumedTypeAliases?: Readonly<Record<string, string>>;
 }
 
 
-// IDE-SCH-002:schema 快照缓存(键=规范化根+实体名,LRU 有界)
+// IDE-SCH-002: schema snapshot cache (key = normalized root + entity name, LRU bounded)
 const DATABASE_SCHEMA_CACHE_LIMIT = 32;
 const databaseSchemaCache = new Map<string, DatabaseSchemaSnapshot>();
 let databaseSchemaCacheHits = 0;
 let databaseSchemaCacheMisses = 0;
 
-/** 测试面:清缓存与计数 */
+/** Test surface: clear cache and counts */
 export function clearDatabaseSchemaCacheForTests(): void {
   databaseSchemaCache.clear();
   databaseSchemaCacheHits = 0;
   databaseSchemaCacheMisses = 0;
 }
 
-/** RUST-221 生产维护面:kbengine.diagnostics.clearCaches 消费(与测试面同体,
- * 正式别名供命令接线,测试面名字不进生产调用点) */
+/** RUST-221 production maintenance surface: consumed by kbengine.diagnostics.clearCaches (same body as test surface,
+ * formal alias for command wiring, test surface name does not enter production call sites) */
 export function clearDatabaseSchemaCache(): void {
   databaseSchemaCache.clear();
 }
 
-/** 测试/观测面:缓存命中/未命中/在册条目数/容量 */
+/** Test/observation surface: cache hits/misses/registered entry count/capacity */
 export function getDatabaseSchemaCacheStatsForTests(): {
   hits: number;
   misses: number;
@@ -112,16 +112,16 @@ export function getDatabaseSchemaCacheStatsForTests(): {
   };
 }
 
-/** IDE-REV-031:现场报告容量面——在册条目数与 LRU 上限。累计命中/未命中
- * 计数不在此:hits 是历史计数,不是容量;容量=当前实际持有的条目数。 */
+/** IDE-REV-031: on-site report capacity surface -- registered entry count and LRU upper bound. Cumulative hit/miss
+ * counts are not here: hits are historical counts, not capacity; capacity = the number of entries actually held now. */
 export function getDatabaseSchemaCacheGauge(): { entries: number; capacity: number } {
   return { entries: databaseSchemaCache.size, capacity: DATABASE_SCHEMA_CACHE_LIMIT };
 }
 
-/** IDE-SCH-003:按 def 依赖失效——文件变更事件到达时,只摘除输入清单里消费过
- * 该文件的缓存条目(它及其依赖实体在下次查询时重建),无关实体的条目原样
- * 保留继续命中(同一对象),不清整缓存。返回摘除条目数。懒过期(逐条目
- * 比对清单版本)仍是安全网;本面把失效从查询时提前到事件时。 */
+/** IDE-SCH-003: invalidate by def dependency -- when a file change event arrives, only remove cache entries that consumed
+ * that file in the input list (it and its dependent entities rebuild on the next query), entries of unrelated entities are kept
+ * as-is and continue hitting (same object), without clearing the whole cache. Returns the number of removed entries. Lazy expiry (per-entry
+ * comparison of list versions) remains a safety net; this surface moves invalidation from query time up to event time. */
 export function invalidateDatabaseSchemaCacheForFiles(filePaths: readonly string[]): number {
   if (filePaths.length === 0 || databaseSchemaCache.size === 0) { return 0; }
   const targets = new Set(filePaths.map(filePath => normalizePath(filePath)));
@@ -136,10 +136,10 @@ export function invalidateDatabaseSchemaCacheForFiles(filePaths: readonly string
   return dropped;
 }
 
-/** IDE-SCH-004:按 types.xml 依赖失效——注册表文件变更事件到达时,对当前
- * 内容解析一遍别名表,只摘除「消费了被改别名」的条目(相关列下次查询重
- * 建),没消费该别名的实体条目原样保留继续命中。注册表读不到(删除)时
- * 该注册表下所有带消费记录的条目全部摘除。返回摘除条目数。 */
+/** IDE-SCH-004: invalidate by types.xml dependency -- when a registry file change event arrives, parse the alias table once
+ * from current content, and only remove entries that consumed a changed alias (related columns rebuild on next query),
+ * entries of entities that consumed no such alias are kept as-is and continue hitting. When the registry cannot be read (deleted),
+ * all entries with consumption records under that registry are removed entirely. Returns the number of removed entries. */
 export function invalidateDatabaseSchemaCacheForTypeRegistry(typesXmlPath: string): number {
   if (databaseSchemaCache.size === 0) { return 0; }
   const targetIdentity = normalizePath(typesXmlPath);
@@ -156,7 +156,7 @@ export function invalidateDatabaseSchemaCacheForTypeRegistry(typesXmlPath: strin
     }
     const consumed = Object.entries(snapshot.consumedTypeAliases);
     const changed = freshAliases === null
-      ? consumed.some(([, digest]) => digest !== 'u') // 注册表没了:消费过已解析别名者过期
+      ? consumed.some(([, digest]) => digest !== 'u') // registry gone: those that consumed resolved aliases become stale
       : consumed.some(([aliasName, digest]) => aliasDigestInMap(aliasName, freshAliases) !== digest);
     if (changed) {
       databaseSchemaCache.delete(key);
@@ -167,41 +167,41 @@ export function invalidateDatabaseSchemaCacheForTypeRegistry(typesXmlPath: strin
 }
 
 /**
- * IDE-REV-011:热命中校验(零文件读取)——只比构建期记录的运行域配置轴
- * (rootConfigGeneration/tablePrefix,均为内存值,比对不触文件系统)。
- * 输入文件内容漂移不在查询路径懒重读(原逐条目再读比对降级为安全网
- * isDatabaseSchemaSnapshotInputStale,仅供对账/测试面调用);失效职责在
- * 事件面:磁盘域变更走 entityMapping watcher(IDE-SCH-003/004 定向摘除),
- * 编辑器脏文档编辑/关闭走 extension.ts 事件接线(IDE-REV-011)。
+ * IDE-REV-011: hot-hit validation (zero file reads) -- only compares the runtime domain config axes recorded at build time
+ * (rootConfigGeneration/tablePrefix, both in-memory values, comparison does not touch the filesystem).
+ * Input file content drift is not lazily re-read on the query path (the former per-entry re-read comparison is downgraded to safety net
+ * isDatabaseSchemaSnapshotInputStale, only called by the reconciliation/test surface); invalidation responsibility lies in
+ * the event surface: disk domain changes go through the entityMapping watcher (IDE-SCH-003/004 targeted removal),
+ * editor dirty document edit/close go through extension.ts event wiring (IDE-REV-011).
  */
 function isDatabaseSchemaSnapshotConfigStale(snapshot: DatabaseSchemaSnapshot): boolean {
   if (snapshot.rootConfigGeneration !== undefined &&
       snapshot.rootConfigGeneration !== getRootConfigGeneration()) {
     return true;
   }
-  // IDE-SCH-002:表前缀是运行域配置输入,构建值与当前值不符即过期(缓存面
-  // 不依赖扩展层 watcher 的 generation bump,单测/离线口径同样成立)
+  // IDE-SCH-002: table prefix is a runtime domain config input; stale when build value differs from current value (cache surface
+  // does not depend on the extension-layer watcher generation bump, unit-test/offline measure also holds)
   if (snapshot.tablePrefix !== undefined && snapshot.tablePrefix !== resolveSchemaTablePrefix()) {
     return true;
   }
   return false;
 }
 
-/** IDE-REV-011:全量失效(无 uri 的事件面兜底)——事件不带路径时无法按
- * 清单匹配,整体让位最安全(重建成本可接受,正确性优先)。返回摘除条目数。 */
+/** IDE-REV-011: full invalidation (event-surface fallback when no uri) -- when the event carries no path it cannot be matched
+ * against the list, yielding entirely is safest (rebuild cost acceptable, correctness first). Returns the number of removed entries. */
 export function invalidateDatabaseSchemaCacheForAll(): number {
   const dropped = databaseSchemaCache.size;
   databaseSchemaCache.clear();
   return dropped;
 }
 
-/** 缓存新鲜命中则返回条目(LRU 触碰+命中计数);脏条目删除;未命中 undefined */
+/** Return entry on fresh cache hit (LRU touch + hit count); delete stale entry; undefined on miss */
 function peekFreshSchemaCache(
   cacheKey: string
 ): DatabaseSchemaSnapshot | null | undefined {
   const cached = databaseSchemaCache.get(cacheKey);
   if (cached && !isDatabaseSchemaSnapshotConfigStale(cached)) {
-    // LRU 触碰:重插到队尾
+    // LRU touch: reinsert at queue tail
     databaseSchemaCache.delete(cacheKey);
     databaseSchemaCache.set(cacheKey, cached);
     databaseSchemaCacheHits += 1;
@@ -213,10 +213,10 @@ function peekFreshSchemaCache(
   return undefined;
 }
 
-// IDE-RUST-008:推导闸点的回填槽——生成器把纯推导输入交给驱动(异步驱动
-// await Rust 核心、不可用回落 TS;同步驱动直通 TS),驱动把结果写回槽后经
-// next() 恢复生成器,生成器从槽读结果。槽随相位对象经 yield 传出,单次构建
-// 恰一个推导闸点,故槽无需跨构建共享。
+// IDE-RUST-008: backfill slot for the derivation gate -- the generator hands pure derivation input to the driver (async driver
+// awaits the Rust core, falls back to TS when unavailable; sync driver passes straight through to TS), the driver writes the result back to the slot then via
+// next() resumes the generator, which reads the result from the slot. The slot travels out with the phase object via yield, a single build
+// has exactly one derivation gate, so the slot need not be shared across builds.
 interface DerivePhase {
   derive: DatabaseSchemaDerivationInput;
   result: { value: DatabaseSchemaDerivationResult | null };
@@ -230,9 +230,9 @@ const isParseDefPhase = (phase: SchemaBuildPhase): phase is ParseDefPhase =>
   typeof phase === 'object' && phase !== null && 'parseDef' in phase;
 
 /**
- * 2026-10-28 审核整改(SCH-006):构建管线阶段生成器——阶段间 yield 是
- * 异步驱动的闸点(让出宿主+检查取消);同步查询面直通驱动(不暂停,行为
- * 与原整段函数一致)。取消止步 = 生成器不再推进,缓存不发布部分结果。
+ * 2026-10-28 audit remediation (SCH-006): build pipeline phase generator -- the yield between phases is
+ * the async driver's gate (yield host + check cancellation); the sync query surface passes straight through the driver (no pause, behavior
+ * identical to the original whole function). Cancellation stop = generator no longer advances, cache publishes no partial result.
  */
 function* schemaBuildPhases(
   entityName: string,
@@ -242,34 +242,34 @@ function* schemaBuildPhases(
   progress?: SchemaBuildProgress
 ): Generator<SchemaBuildPhase, DatabaseSchemaSnapshot | null, void> {
   const layout = getDefinitionWorkspaceLayout(workspaceRoot);
-  // 不可达(批62 定性):getDefinitionWorkspaceLayout 的 entityDefsRoot =
-  // 已存在候选 || 候选[0],候选列表恒含非空相对路径,该值只能是字符串。
+  // Unreachable (batch 62 qualifier): getDefinitionWorkspaceLayout's entityDefsRoot =
+  // existing candidate || candidate[0], the candidate list always contains a non-empty relative path, so the value can only be a string.
   /* istanbul ignore start */
   if (!layout.entityDefsRoot) {
     return null;
   }
   /* istanbul ignore stop */
-  yield 'phase-gate'; // 闸点 1:布局发现后
+  yield 'phase-gate'; // Gate 1: after layout discovery
 
 
   const defFilePath = findEntityDefinitionFile(entityName, target);
   if (!defFilePath) {
     return null;
   }
-  yield 'phase-gate'; // 闸点 2:def 定位后
+  yield 'phase-gate'; // Gate 2: after def location
 
-  // IDE-SNP-003:def 文本走共享快照——打开的脏缓冲优先,未打开磁盘补载
-  // IDE-SNP-006:入口读得的来源域+版本进清单(后续遍历读点由 context 记录)
+  // IDE-SNP-003: def text goes through shared snapshot -- open dirty buffer first, unopened loaded from disk
+  // IDE-SNP-006: source domain + version read at the entry go into the list (subsequent traversal read points recorded by context)
   const entityInput = readSharedFileSnapshot(defFilePath);
   if (!entityInput) {
     return null;
   }
   const entityContent = entityInput.content;
-  yield 'phase-gate'; // 闸点 3:def 读取后
+  yield 'phase-gate'; // Gate 3: after def read
 
-  // IDE-REV-039:def 解析移出宿主(异步驱动经 worker,同步驱动直通)——解析段
-  // 是闸 3→4 之间的非让路 CPU 块(vendor fast-xml-parser 整块 opaque,不可内部
-  // yield);驱动把文档写回槽后经 next() 恢复本生成器。
+  // IDE-REV-039: def parsing moved out of the host (async driver via worker, sync driver straight through) -- the parse segment
+  // is the non-yielding CPU block between gates 3->4 (vendor fast-xml-parser is opaque as a whole, cannot yield inside
+  // yield); the driver writes the document back to the slot then resumes this generator via next().
   const entityDocumentSlot: ParseDefPhase['parseDef']['result'] = { value: null };
   yield { parseDef: { text: entityContent, label: 'entity', result: entityDocumentSlot } };
   const entityDocument = entityDocumentSlot.value;
@@ -294,8 +294,8 @@ function* schemaBuildPhases(
     typeRegistryConsumed: new Map<string, string>(),
     ports: schemaPorts
   };
-  // IDE-REV-039:types.xml 解析同经 ParseDefPhase(通常小文件,阈值以下由驱动
-  // 同步解析;机制统一,大 types.xml 同样移出宿主)。
+  // IDE-REV-039: types.xml parsing also goes through ParseDefPhase (usually a small file, below threshold the driver
+  // parses synchronously; mechanism unified, a large types.xml is likewise moved out of the host).
   const typeAliasesSnapshot = readTypeAliasesContent(
     layout.typesXmlPath,
     buildContext.inputVersions,
@@ -308,15 +308,15 @@ function* schemaBuildPhases(
       ? parseTypeAliasesFromDocument(typeAliasesSlot.value, typeAliasesSnapshot.filePath)
       : buildContext.typeAliases;
   }
-  yield 'phase-gate'; // 闸点 4:类型注册表解析后
+  yield 'phase-gate'; // Gate 4: after type registry parsing
   const entitySource: DefSourceRef = {
     filePath: defFilePath,
     line: 1,
     path: entityName,
     category: 'entity'
   };
-  // IDE-AUD-013(F13):属性收集按预算在单实体内部让路——yield* 把属性循环/
-  // 组件/父链递归的让路面转发给驱动(同步面无 progress 恒不 yield)。
+  // IDE-AUD-013(F13): property collection yields within a single entity by budget -- yield* forwards the property loop/
+  // component/parent-chain recursion yield surface to the driver (sync surface has no progress and never yields).
   const properties = yield* collectPersistentPropertiesForDefinition(
     entityName,
     defFilePath,
@@ -324,11 +324,11 @@ function* schemaBuildPhases(
     buildContext,
     progress
   );
-  yield 'phase-gate'; // 闸点 5:属性收集(含组件/父链递归)后
-  // IDE-SCH-001:表/列推导走纯函数面——输入收集(文件/配置/布局)留在本快照
-  // 面,推导本身不读配置不读文件(可缓存/可离线,SCH-002 的缓存前置)。
-  // IDE-RUST-008:推导闸点——驱动在此拿到纯推导输入并回填结果(异步驱动
-  // await Rust 核心、不可用回落 TS;同步驱动直通 TS),本生成器只认槽值。
+  yield 'phase-gate'; // Gate 5: after property collection (including component/parent-chain recursion)
+  // IDE-SCH-001: table/column derivation runs on a pure-function surface -- input collection (files/config/layout) stays on this snapshot
+  // surface, derivation itself reads no config and no files (cacheable/offline-capable, prerequisite for SCH-002's cache).
+  // IDE-RUST-008: derivation gate -- here the driver gets pure derivation input and backfills the result (async driver
+  // awaits the Rust core, falls back to TS when unavailable; sync driver straight through to TS), this generator only honors the slot value.
   const effectiveTablePrefix = resolveSchemaTablePrefix();
   const deriveSlot: DerivePhase['result'] = { value: null };
   yield {
@@ -348,7 +348,7 @@ function* schemaBuildPhases(
     hasCellContent: buildContext.entityHasCell,
     tablePrefix: effectiveTablePrefix
   });
-  // 批131 用户令:连接信息直接读 KBEngine 自身配置,SQL 与悬停带真实库表名
+  // batch 131 user order: connection info reads KBEngine's own config directly, SQL and hover carry real database/table names
   const database = resolveDatabaseInterfaceConfig() ?? undefined;
 
   const snapshot: DatabaseSchemaSnapshot = {
@@ -359,13 +359,13 @@ function* schemaBuildPhases(
     tables: derived.tables,
     tableIndex: derived.tableIndex,
     database,
-    // IDE-SNP-010:根配置 generation 记入快照身份(assetsRoot/运行域配置
-    // 变化后旧结果判过期,与文件版本清单双轴并行)
+    // IDE-SNP-010: root config generation is recorded into the snapshot identity (assetsRoot/runtime domain config
+    // old results are judged stale after a change, in parallel with the file version list on two axes)
     rootConfigGeneration: getRootConfigGeneration(),
-    // IDE-SCH-002:表前缀记入身份(配置面输入,缓存判过期直接比对)
+    // IDE-SCH-002: table prefix recorded into identity (config-surface input, cache staleness compared directly)
     tablePrefix: effectiveTablePrefix,
-    // IDE-SCH-004:类型注册表身份——消费的别名与解析摘要;注册表文件版本
-    // 漂移时按摘要比对,未消费的实体不受别的别名变更牵连
+    // IDE-SCH-004: type registry identity -- consumed aliases and resolution summary; registry file version
+    // drift is compared by summary, entities that consumed nothing are not dragged in by other alias changes
     ...(buildContext.typeRegistryPath
       ? {
           typeRegistryPath: buildContext.typeRegistryPath,
@@ -376,7 +376,7 @@ function* schemaBuildPhases(
       ? { inputVersions: Object.fromEntries(buildContext.inputVersions) }
       : {})
   };
-  // IDE-SCH-002:入缓存必须有输入清单(否则过期判定永假,会喂旧表)
+  // IDE-SCH-002: entering the cache requires an input list (otherwise the staleness test is always false and feeds stale tables)
   if (cacheKey && snapshot.inputVersions) {
     databaseSchemaCache.set(cacheKey, snapshot);
     if (databaseSchemaCache.size > DATABASE_SCHEMA_CACHE_LIMIT) {
@@ -397,10 +397,10 @@ export function getDatabaseSchemaSnapshot(
     ? target
     : getWorkspaceRootForDocument(target);
 
-  // IDE-SCH-002:schema 缓存带实体与根身份——键 = 规范化根 + 实体名,A/B 两
-  // 个根的同名实体各自一份,不共用单例;条目按 SNP-006/010 双轴判过期
-  // (inputVersions/rootConfigGeneration),文件或根配置变了重建,不喂旧表。
-  // null 结果不入缓存(缺 def 是可变状态,watcher/磁盘演进即刻可见)。
+  // IDE-SCH-002: schema cache carries entity and root identity -- key = normalized root + entity name, same-named entities of roots A/B each
+  // get their own copy, not a shared singleton; entries judge staleness on the SNP-006/010 two axes
+  // (inputVersions/rootConfigGeneration), rebuild when files or root config change, do not feed stale tables.
+  // null results do not enter the cache (missing def is mutable state, immediately visible as watcher/disk evolves).
   const cacheKey = workspaceRoot ? `${normalizePath(workspaceRoot)}\u0000${entityName}` : '';
   if (cacheKey) {
     const cached = peekFreshSchemaCache(cacheKey);
@@ -411,17 +411,17 @@ export function getDatabaseSchemaSnapshot(
   if (!workspaceRoot) {
     return null;
   }
-  // 同步直通驱动:阶段 yield 只是异步面的闸点,同步面一口气跑完(行为不变)。
-  // IDE-RUST-008:同步面不能 await Rust,Rust 闸点直通 TS 推导(异步预热面才走
-  // Rust 核心;预热先付缓存,同步查询命中缓存,故生产主路径仍是 Rust 结果)。
+  // sync straight-through driver: phase yield is only a gate for the async surface, the sync surface finishes in one go (behavior unchanged).
+  // IDE-RUST-008: the sync surface cannot await Rust, Rust gates go straight through to TS derivation (only the async warmup surface uses
+  // the Rust core; warmup pays the cache first, sync queries hit the cache, so the production main path is still the Rust result).
   const iterator = schemaBuildPhases(entityName, target, workspaceRoot, cacheKey);
   let step = iterator.next();
   while (!step.done) {
     if (isDerivePhase(step.value)) {
-      // Rust 闸点直通 TS 推导(同步面不能 await)。
+      // Rust gates go straight through to TS derivation (sync surface cannot await).
       step.value.result.value = deriveDatabaseTables(step.value.derive);
     } else if (isParseDefPhase(step.value)) {
-      // IDE-REV-039:def 解析直通(同步面不能 await;共享缓存,行为与原直调一致)。
+      // IDE-REV-039: def parsing straight through (sync surface cannot await; shared cache, behavior identical to the original direct call).
       step.value.parseDef.result.value = tryParseDefDocument(step.value.parseDef.text);
     }
     step = iterator.next();
@@ -429,30 +429,30 @@ export function getDatabaseSchemaSnapshot(
   return step.value;
 }
 
-/** 异步构建闸:阶段间回调——返回 false 即取消止步(不发布缓存) */
+/** Async build gate: callback between phases -- returning false means cancel and stop (publish no cache) */
 export interface SchemaBuildGateOptions {
   gate?: () => boolean | Promise<boolean>;
-  /** IDE-AUD-013(F13):单实体内部按预算让路的连续执行预算(ms);缺省不过闸
-   * 预算(仅阶段闸让路,行为与旧异步面一致) */
+  /** IDE-AUD-013(F13): contiguous execution budget (ms) for yielding by budget within a single entity; default no gate
+   * budget (only phase gates yield, behavior identical to the old async surface) */
   budgetMs?: number;
-  /** IDE-AUD-013(F13):共享让路量规——调用方(分阶段冷构建)传入以把单实体
-   * 内部的让路计入同一把量规 */
+  /** IDE-AUD-013(F13): shared yield gauge -- passed in by the caller (staged cold build) to count yields inside a single entity
+   * into the same gauge */
   progress?: SchemaBuildProgress;
   /**
-   * KODE-FULL-015:def 解析 worker 预算拒收(过载/单件超大)后的有界重试
-   * 总窗(ms);窗内每轮过闸让出宿主并小睡退避,取消即止步不发布。窗耗尽
-   * 该定义本轮贡献空属性面(槽 null,与文件不可读同语义,事件面重建重试)。
-   * 绝不回落宿主同步解析大输入(旧病灶:UI 冻结)。
+   * KODE-FULL-015: bounded retry total window (ms) after the def parse worker rejects on budget (overload / single item too large);
+   * within the window each round passes the gate, yields the host and sleeps for backoff, cancellation stops without publishing. When the window is exhausted
+   * this definition contributes an empty property surface this round (slot null, same semantics as unreadable file, event surface rebuilds and retries).
+   * Never falls back to host synchronous parsing of large input (old ailment: UI freeze).
    */
   defParseBudgetRetryMs?: number;
 }
 
-/** KODE-FULL-015:def 解析预算重试缺省总窗 */
+/** KODE-FULL-015: default total window for def parse budget retry */
 export const DEF_PARSE_BUDGET_RETRY_MS = 10_000;
-/** KODE-FULL-015:预算重试轮间退避 */
+/** KODE-FULL-015: backoff between budget retry rounds */
 const DEF_PARSE_BUDGET_RETRY_STEP_MS = 25;
 
-// IDE-REV-012:在飞后台构建登记(键=根+实体,同 getDatabaseSchemaSnapshot)
+// IDE-REV-012: in-flight background build registry (key = root + entity, same as getDatabaseSchemaSnapshot)
 interface SchemaBuildFlight {
   promise: Promise<DatabaseSchemaSnapshot | null>;
   cancel(): void;
@@ -470,9 +470,9 @@ const schemaCacheKeyFor = (
 };
 
 /**
- * IDE-REV-012:已发布快照只读面——只查缓存,绝不触发构建(命中走 LRU 触碰
- * 与命中计数;未命中返回 null 且不记 miss)。属性 hover 冷查询走本面拿不到
- * 就调度后台构建(scheduleDatabaseSchemaSnapshotBuild),发布后下一次查询命中。
+ * IDE-REV-012: published snapshot read-only surface -- only queries the cache, never triggers a build (hit does an LRU touch
+ * and hit count; miss returns null and does not record a miss). If a property hover cold query gets nothing here it schedules
+ * a background build (scheduleDatabaseSchemaSnapshotBuild); after publication the next query hits.
  */
 export function peekPublishedDatabaseSchemaSnapshot(
   entityName: string,
@@ -486,9 +486,9 @@ export function peekPublishedDatabaseSchemaSnapshot(
 }
 
 /**
- * IDE-REV-012:调度已发布快照的后台构建(去重+可取消)——同一实体在飞构建
- * 复用同一 Promise;取消只在发布前止步,不影响已发布结果。调用方
- * fire-and-forget 即可,缓存发布由构建面(schemaBuildPhases 收尾)完成。
+ * IDE-REV-012: schedule a background build of the published snapshot (dedup + cancellable) -- in-flight builds of the same entity
+ * reuse the same Promise; cancellation only stops before publication and does not affect already published results. The caller can
+ * fire-and-forget, cache publication is done by the build surface (schemaBuildPhases wrap-up).
  */
 export function scheduleDatabaseSchemaSnapshotBuild(
   entityName: string,
@@ -520,7 +520,7 @@ export function scheduleDatabaseSchemaSnapshotBuild(
   return promise;
 }
 
-/** IDE-REV-012:取消某实体的在飞后台构建(发布前止步);无在飞构建返回 false */
+/** IDE-REV-012: cancel an entity's in-flight background build (stop before publication); returns false if no in-flight build */
 export function cancelDatabaseSchemaSnapshotBuild(
   entityName: string,
   target?: string | Pick<vscode.TextDocument, 'fileName'>
@@ -535,9 +535,9 @@ export function cancelDatabaseSchemaSnapshotBuild(
 }
 
 /**
- * 2026-10-28 审核整改(SCH-006):异步构建面——同 schemaBuildPhases 管线,
- * 阶段间过闸(让出宿主+取消检查)。后台预热走本面:冷构建不再整段占住
- * 宿主,取消在构建中段即刻止步;缓存命中口径与同步面一致。
+ * 2026-10-28 audit remediation (SCH-006): async build surface -- same schemaBuildPhases pipeline,
+ * passing gates between phases (yield host + cancellation check). Background warmup goes through this surface: a cold build no longer occupies
+ * the host as a whole, cancellation stops immediately mid-build; cache-hit measure is the same as the sync surface.
  */
 export async function buildDatabaseSchemaSnapshotAsync(
   entityName: string,
@@ -556,14 +556,14 @@ export async function buildDatabaseSchemaSnapshotAsync(
   if (!workspaceRoot) {
     return null;
   }
-  // 缺省闸:让出宿主(setImmediate)不取消——异步面默认即不整段阻塞
+  // Default gate: yield host (setImmediate) without cancelling -- the async surface by default does not block as a whole
   const gate = options.gate ?? (async () => {
     await new Promise<void>(resolve => { setImmediate(resolve); });
     return true;
   });
-  // IDE-AUD-013(F13):共享让路量规——预算默认不过闸(Infinity),仅显式传
-  // budgetMs 才在单实体属性循环/递归内让路;调用方传入的量规在每次让路后
-  // 由本驱动重置 sliceStart 并记账(阶段闸与属性闸同口径)。
+  // IDE-AUD-013(F13): shared yield gauge -- budget defaults to no gate (Infinity), only explicitly passed
+  // budgetMs yields inside the single-entity property loop/recursion; the gauge passed by the caller after each yield
+  // is reset by this driver for sliceStart and accounted (phase gate and property gate share the same measure).
   const progress = options.progress ?? {
     sliceStart: Date.now(),
     budgetMs: options.budgetMs ?? Number.POSITIVE_INFINITY,
@@ -581,13 +581,13 @@ export async function buildDatabaseSchemaSnapshotAsync(
     progress.yields += 1;
     const proceed = await gate();
     if (!proceed) {
-      return null; // 中段取消:生成器不再推进,缓存不发布
+      return null; // Mid-build cancellation: generator no longer advances, cache not published
     }
     progress.sliceStart = Date.now();
-    // IDE-RUST-008:推导闸点——Rust 核心优先,不可用(无 gate/调用失败/形状
-    // 不合规/异常)回落 TS 推导;结果写回槽,下轮 next() 恢复生成器。
-    // 防御:buildDatabaseTablesInRust 按设计不抛(内部吞异常返 null),但推导闸点
-    // 再套 try/catch——Rust 核心任何意外异常绝不炸构建,一律回落 TS 推导。
+    // IDE-RUST-008: derivation gate -- Rust core first, unavailable (no gate / call failed / shape
+    // non-conforming / exception) falls back to TS derivation; result written back to slot, next next() resumes the generator.
+    // Defense: buildDatabaseTablesInRust by design does not throw (swallows exceptions internally and returns null), but the derivation gate
+    // wraps try/catch again -- any unexpected exception from the Rust core never blows up the build, always falls back to TS derivation.
     if (isDerivePhase(step.value)) {
       try {
         step.value.result.value =
@@ -596,14 +596,14 @@ export async function buildDatabaseSchemaSnapshotAsync(
         step.value.result.value = deriveDatabaseTables(step.value.derive);
       }
     } else if (isParseDefPhase(step.value)) {
-      // IDE-REV-039:def 解析移出宿主线程。解析段是宿主真实让点(让给
-      // worker),解析后重置 sliceStart:worker 往返不计入下一连续片。
-      // KODE-FULL-015:worker 预算拒收(过载/超大)不再无差别回落宿主同步
-      // 解析——那会把最大输入拉回 Extension Host 冻结 UI。预算类错误走
-      // 有界重试(每轮过闸让出+取消检查+小睡退避);窗耗尽槽置 null,该
-      // 定义本轮贡献空属性面(与文件不可读同语义,事件面重建重试),构建
-      // 不炸不假成功。worker 崩溃等真错误仍同步兜底一次(罕见路径,
-      // IDE-REV-039 原语义)。
+      // IDE-REV-039: def parsing moved off the host thread. The parse segment is the host's real yield point (yields to
+      // the worker); after parsing sliceStart is reset: the worker round-trip does not count into the next contiguous slice.
+      // KODE-FULL-015: worker budget rejection (overload / oversized) no longer falls back indiscriminately to host synchronous
+      // parsing -- that would pull the largest input back into the Extension Host and freeze the UI. Budget-class errors go through
+      // bounded retry (each round passes gate + yields + cancellation check + sleep backoff); when the window is exhausted the slot is set to null, that
+      // definition contributes an empty property surface this round (same semantics as unreadable file, event surface rebuilds and retries), the build
+      // does not blow up and does not fake success. Real errors such as worker crash still get one synchronous fallback (rare path,
+      // the original IDE-REV-039 semantics).
       const retryDeadline = Date.now() + (options.defParseBudgetRetryMs ?? DEF_PARSE_BUDGET_RETRY_MS);
       let parseResolved = false;
       while (!parseResolved) {
@@ -616,12 +616,12 @@ export async function buildDatabaseSchemaSnapshotAsync(
             step.value.parseDef.result.value = tryParseDefDocument(step.value.parseDef.text);
             parseResolved = true;
           } else if (Date.now() >= retryDeadline) {
-            step.value.parseDef.result.value = null; // 预算耗尽:本轮诚实跳过该定义
+            step.value.parseDef.result.value = null; // Budget exhausted: honestly skip this definition this round
             parseResolved = true;
           } else {
             const proceed = await gate();
             if (!proceed) {
-              return null; // 取消:不发布部分构建
+              return null; // Cancel: do not publish a partial build
             }
             await new Promise<void>(resolve => {
               setTimeout(resolve, DEF_PARSE_BUDGET_RETRY_STEP_MS);
@@ -636,13 +636,13 @@ export async function buildDatabaseSchemaSnapshotAsync(
 
 
 /**
- * IDE-SNP-006:按清单判 schema 快照是否过期——运行域配置轴漂移即过期
- * (IDE-SNP-010 rootConfigGeneration / IDE-SCH-002 tablePrefix),任一记录
- * 条目再读后消失或来源域/版本漂移也即过期;无清单的旧快照对文件轴视为
- * 不过期(防御面)。
- * IDE-REV-011:本函数是完整校验(含输入文件再读),已不在查询热路径调用
- * ——热命中走零读取的 isDatabaseSchemaSnapshotConfigStale,文件漂移由事件
- * 面失效;本面保留为对账/测试安全网。
+ * IDE-SNP-006: judge whether a schema snapshot is stale by the list -- drift on the runtime domain config axis means stale
+ * (IDE-SNP-010 rootConfigGeneration / IDE-SCH-002 tablePrefix), and if any recorded
+ * entry disappears after re-read or its source domain/version drifts, it is also stale; an old snapshot without a list is treated as
+ * not stale on the file axis (defense surface).
+ * IDE-REV-011: this function is the full validation (including re-reading input files) and is no longer called on the query hot path
+ * -- hot hits use the zero-read isDatabaseSchemaSnapshotConfigStale, file drift is invalidated by the event
+ * surface; this surface is kept as a reconciliation/test safety net.
  */
 export function isDatabaseSchemaSnapshotStale(snapshot: DatabaseSchemaSnapshot): boolean {
   if (isDatabaseSchemaSnapshotConfigStale(snapshot)) {
@@ -652,9 +652,9 @@ export function isDatabaseSchemaSnapshotStale(snapshot: DatabaseSchemaSnapshot):
 }
 
 /**
- * IDE-REV-011:输入清单再读校验(安全网/对账面)——对清单逐条目重读文件
- * 内容比对来源域与版本,任一漂移即过期。有文件读取副作用,禁止在查询
- * 热路径调用(热命中用 isDatabaseSchemaSnapshotConfigStale + 事件面失效)。
+ * IDE-REV-011: input list re-read validation (safety net / reconciliation surface) -- re-read the file for each list entry and
+ * compare source domain and version, any drift means stale. Has file-read side effects, forbidden on the query
+ * hot path (hot hits use isDatabaseSchemaSnapshotConfigStale + event-surface invalidation).
  */
 export function isDatabaseSchemaSnapshotInputStale(snapshot: DatabaseSchemaSnapshot): boolean {
   if (!snapshot.inputVersions) {
@@ -664,12 +664,12 @@ export function isDatabaseSchemaSnapshotInputStale(snapshot: DatabaseSchemaSnaps
   for (const [filePath, recorded] of Object.entries(snapshot.inputVersions)) {
     const current = readSharedFileSnapshot(filePath);
     if (!current || current.source !== recorded.source || current.version !== recorded.version) {
-      // IDE-SCH-004:类型注册表文件漂移不整判过期——退到消费别名摘要比对,
-      // 没消费任何被改别名的实体保持新鲜(改 SCORE 不牵连只用 ITEM_ID 的)
+      // IDE-SCH-004: type registry file drift does not judge stale as a whole -- fall back to consumed alias summary comparison,
+      // entities that consumed no changed alias stay fresh (changing SCORE does not drag in one that only uses ITEM_ID)
       if (registryIdentity !== null && normalizePath(filePath) === registryIdentity
           && snapshot.consumedTypeAliases) {
         if (!current) {
-          // 注册表整个没了:只有消费过已解析别名(非 'u')的实体才过期
+          // registry gone entirely: only entities that consumed a resolved alias (non-'u') become stale
           const consumedResolved = Object.values(snapshot.consumedTypeAliases)
             .some(digest => digest !== 'u');
           if (!consumedResolved) {
@@ -690,10 +690,10 @@ export function isDatabaseSchemaSnapshotInputStale(snapshot: DatabaseSchemaSnaps
   return false;
 }
 
-// 渲染版式锚点(TABLE 行 / 字段行)与 renderDatabaseSchema 同源:定位跳转与
-// 悬停都从这里取,不再各处手写镜像行数(批133 用户令:版式改版式,定位
-// 就跟着失效)。字段行允许前导空白(友好版式里列行缩进),但首 token 后必须
-// 是空白——SQL 行的 `SQL:` 冒号与中文分组标题都不会误命中。
+// Render layout anchors (TABLE row / field row) share the same source as renderDatabaseSchema: jump-to-location and
+// hover both take from here, no more hand-written mirrored line counts everywhere (batch 133 user order: when layout changes, location
+// becomes invalid with it). Field rows allow leading whitespace (column rows are indented in the friendly layout), but after the first token there must be
+// whitespace -- the SQL row's `SQL:` colon and the Chinese group titles will not falsely match.
 const DATABASE_SCHEMA_TABLE_ANCHOR = /^\s*TABLE\s+([A-Za-z0-9_]+)/;
 const DATABASE_SCHEMA_FIELD_LINE = /^\s*([A-Za-z0-9_]+)\s+/;
 
@@ -788,27 +788,27 @@ export function findDatabaseSchemaTargetsForSource(
 export interface PropertyDatabaseStorageTarget {
   tableName: string;
   fieldName?: string;
-  /** 命中列的全量描述(类型/长度/默认值),悬停拼 DDL 摘要用 */
+  /** Full description of the hit column (type/length/default value), used to compose the DDL summary on hover */
   field?: TableFieldDescriptor;
-  /** 命中子表的全量描述(ARRAY/组件槽),悬停说明去向与 parentID 关联用 */
+  /** Full description of the hit child table (ARRAY/component slot), used to explain destination and parentID link on hover */
   table?: TableSchemaDescriptor;
 }
 
 export interface PropertyDatabaseStorageInfo {
   entityName: string;
-  /** 引擎配置读得的连接要素;未读得为 undefined,悬停只给表级全名 */
+  /** Connection elements read from engine config; undefined if not read, hover only gives the table-level full name */
   database?: DatabaseInterfaceConfig;
   targets: PropertyDatabaseStorageTarget[];
 }
 
 /**
- * def 属性的数据库存储落点(2026-10-13 用户令:Persistent 字段悬停展示在
- * 数据库中的名字)。按属性路径查快照目标:标量/向量/FIXED_DICT 键链出
- * 列名(sm_ 前缀),ARRAY/组件槽出子表;types.xml 别名在快照构建时已沿
- * 别名链展开。聚合只按属性路径、不按来源文件过滤——别名/组件结构的
- * 子列 source.filePath 是 types.xml/组件 def(结构定义文件),schema 反向
- * 跳转才需要严格文件口径。非持久属性不建表无目标,返回 null。
- * 批131:目标带全量列/表描述与连接要素,悬停拼 db.table.column 全名。
+ * Database storage landing point of a def property (2026-10-13 user order: Persistent fields show on hover the
+ * name in the database). Look up the snapshot target by property path: scalar/vector/FIXED_DICT key chain gives
+ * column names (sm_ prefix), ARRAY/component slot gives child table; types.xml aliases are already expanded along the
+ * alias chain at snapshot build time. Aggregation is by property path only, not filtered by source file -- child columns of
+ * alias/component structures have source.filePath of types.xml/component def (structure definition file), only schema reverse
+ * jump needs strict file measure. Non-persistent properties build no table and have no target, returns null.
+ * batch 131: the target carries full column/table description and connection elements, hover composes the db.table.column full name.
  */
 export function describePropertyDatabaseStorage(
   entityName: string,
@@ -820,9 +820,9 @@ export function describePropertyDatabaseStorage(
 }
 
 /**
- * IDE-REV-012:属性 hover 冷查询面——只读已发布快照,绝不同步构建。
- * 冷/失效 miss 调度后台构建(可取消、阶段间让出宿主)后返回 null(悬停
- * 不出存储行);发布后下一次查询命中出完整字段说明。
+ * IDE-REV-012: property hover cold query surface -- reads only the published snapshot, never builds synchronously.
+ * Cold/stale miss schedules a background build (cancellable, yields host between phases) then returns null (hover
+ * shows no storage row); after publication the next query hits and shows the full field description.
  */
 export function describePropertyDatabaseStoragePublished(
   entityName: string,
@@ -837,7 +837,7 @@ export function describePropertyDatabaseStoragePublished(
   return describeTargetsFromPublishedSnapshot(snapshot, propertyName);
 }
 
-/** 从已发布快照抽属性存储目标(describePropertyDatabaseStorage 共用体) */
+/** Extract the property storage target from the published snapshot (shared body with describePropertyDatabaseStorage) */
 function describeTargetsFromPublishedSnapshot(
   snapshot: DatabaseSchemaSnapshot | null,
   propertyName: string
@@ -876,7 +876,7 @@ function describeTargetsFromPublishedSnapshot(
   };
 }
 
-// 表名反引号引用(粘贴进外部 MySQL 客户端不撞保留字);库名读得时带库前缀
+// Table name is backtick-quoted (pasting into an external MySQL client does not collide with reserved words); include database prefix when the database name is readable
 export function quoteSchemaTableName(snapshot: DatabaseSchemaSnapshot, tableName: string): string {
   return quoteTableName(snapshot.database, tableName);
 }
@@ -885,14 +885,14 @@ function quoteTableName(database: DatabaseInterfaceConfig | undefined, tableName
   return database ? `\`${database.databaseName}\`.\`${tableName}\`` : `\`${tableName}\``;
 }
 
-/** 引擎结构列(id/sm_autoLoad/parentID/位置朝向)之外的属性列 */
+/** Property columns other than engine structural columns (id/sm_autoLoad/parentID/position orientation) */
 function propertyColumnsOf(table: TableSchemaDescriptor): TableFieldDescriptor[] {
   return table.fields.filter(field => !field.synthetic);
 }
 
 /**
- * 属性列集 SELECT(批B):只列 def 属性落成的列,剔掉引擎结构列——
- * 「我自己定义了哪些字段」直接可查,不必在 `SELECT *` 里肉眼挑。
+ * Property column set SELECT (batch B): lists only columns formed by def properties, excludes engine structural columns --
+ * "which fields I defined myself" is directly queryable, no need to eyeball-pick in `SELECT *`.
  */
 export function renderPropertyColumnSelect(
   snapshot: DatabaseSchemaSnapshot,
@@ -901,7 +901,7 @@ export function renderPropertyColumnSelect(
   return renderPropertyColumnSelectFor(snapshot.database, table);
 }
 
-/** 同 renderPropertyColumnSelect,只吃连接要素(悬停侧手上没有快照时用) */
+/** Same as renderPropertyColumnSelect, consumes only connection elements (used when the hover side has no snapshot on hand) */
 export function renderPropertyColumnSelectFor(
   database: DatabaseInterfaceConfig | undefined,
   table: TableSchemaDescriptor
@@ -916,8 +916,8 @@ export function renderPropertyColumnSelectFor(
 }
 
 /**
- * 子表 JOIN(批B):元素行经 `parentID` 关联父表(引擎 EntityTableItemMysql
- * 给每张子表固定 parentID 列),LEFT JOIN 保住无元素的属性行。
+ * Child table JOIN (batch B): element rows link to the parent table via `parentID` (engine EntityTableItemMysql
+ * gives every child table a fixed parentID column), LEFT JOIN preserves property rows with no elements.
  */
 export function renderChildTableJoinSelect(
   snapshot: DatabaseSchemaSnapshot,
@@ -926,7 +926,7 @@ export function renderChildTableJoinSelect(
   return renderChildTableJoinSelectFor(snapshot.database, table);
 }
 
-/** 同 renderChildTableJoinSelect,只吃连接要素(悬停侧手上没有快照时用) */
+/** Same as renderChildTableJoinSelect, consumes only connection elements (used when the hover side has no snapshot on hand) */
 export function renderChildTableJoinSelectFor(
   database: DatabaseInterfaceConfig | undefined,
   table: TableSchemaDescriptor
@@ -949,8 +949,8 @@ export function renderChildTableJoinSelectFor(
 }
 
 /**
- * 每表尾部 SQL 行:最小 SELECT(全列)+ 属性列集 + 子表 JOIN(仅子表)。
- * 渲染与行号定位共用这一产出,两处不会各自漂移。
+ * Per-table trailing SQL line: minimal SELECT (all columns) + property column set + child table JOIN (child tables only).
+ * Rendering and line-number location share this output, the two do not drift apart.
  */
 export function renderTableSqlLines(
   snapshot: DatabaseSchemaSnapshot,
@@ -968,7 +968,7 @@ export function renderTableSqlLines(
   return result;
 }
 
-/** 根表(实体表)名:优先取快照里的实体表;快照未建表时按配置前缀回落 */
+/** Root table (entity table) name: prefer the entity table in the snapshot; fall back to the config prefix when the snapshot has no table */
 export function resolveEntityTableName(
   entityName: string,
   snapshot: DatabaseSchemaSnapshot | null
@@ -982,13 +982,13 @@ export function locateDatabaseSchemaLine(
   tableName: string,
   fieldName?: string
 ): number {
-  // 定位从渲染文本里找锚点,不再手写镜像版式行数(批133 用户令:友好版式改版后
-  // 原 `line = 6` / `+= 5` / `+= 2` 的镜像计数全部失效)
+  // Location finds anchors from rendered text, no more hand-written mirrored layout line counts (batch 133 user order: after the friendly layout change
+  // all mirror counts from the old `line = 6` / `+= 5` / `+= 2` are now invalid)
   return locateDatabaseSchemaLineInLines(renderDatabaseSchema(snapshot).split('\n'), tableName, fieldName);
 }
 
-/** IDE-SCH-010:定位的纯文本面——对「已发布的那一代」渲染行直接找锚点,
- * 展示与跳转同源,不另起快照重渲染 */
+/** IDE-SCH-010: the plain-text surface of location -- find anchors directly on the rendered
+ * lines of "that published generation"; display and jump share one source, no new snapshot re-render */
 export function locateDatabaseSchemaLineInLines(
   lines: string[],
   tableName: string,
@@ -1017,12 +1017,12 @@ export function locateDatabaseSchemaLineInLines(
       return index + 1;
     }
   }
-  // 表在、字段不在(改名或未落列):与旧实现同口径退首行,不高亮错行
+  // table exists but field does not (renamed or never materialized): fall back to the first line, same as the old implementation; do not highlight the wrong line
   return 1;
 }
 
-// 引擎自动建的固定几列,语义固定(建表与 EntityTableItemMysql 的实现都是写死
-// 的),直接给注解;其余引擎列只报索引与来源键
+// the fixed columns auto-created by the engine have fixed semantics (table creation and the EntityTableItemMysql implementation are both hardcoded
+// ), so annotate them directly; other engine columns only report index and source key
 const SYNTHETIC_COLUMN_NOTES: Record<string, string> = {
   id: '主键（自增）',
   autoLoad: '带索引；标记是否已读入内存',
@@ -1041,8 +1041,8 @@ const TABLE_KIND_LABELS: Record<TableSchemaDescriptor['kind'], string> = {
   array: '数组子表'
 };
 
-// 工作区内给相对路径,工作区外照给绝对路径(不虚构相对关系);undefined 的
-// defFilePath 在调用侧(622)已先行折算,这里只收字符串
+// inside the workspace give a relative path, outside give the absolute path (never invent a relative relation); undefined
+// defFilePath is already resolved on the caller side (622); here only a string is accepted
 function displaySourcePath(filePath: string): string {
   for (const folder of vscode.workspace.workspaceFolders || []) {
     const relative = path.relative(folder.uri.fsPath, filePath);
@@ -1084,7 +1084,7 @@ export function renderDatabaseSchema(snapshot: DatabaseSchemaSnapshot | null): s
   lines.push('');
 
   for (const table of snapshot.tables) {
-    // TABLE 锚点行与 SQL 三行保持原样:跳转定位与文档说明按它们解析
+    // keep the TABLE anchor line and the three SQL lines as-is: jump location and docs explanation parse by them
     lines.push(`TABLE ${table.name}`);
     lines.push(`表类型: ${TABLE_KIND_LABELS[table.kind]}`);
     if (table.parentTableName) {
@@ -1110,11 +1110,11 @@ export function renderDatabaseSchema(snapshot: DatabaseSchemaSnapshot | null): s
         lines.push(renderFieldLine(field, columnWidth, ''));
       }
     } else if (syntheticFields.length > 0) {
-      // 空表照实提示,不让读者以为是自己漏看了
+      // report empty tables honestly so readers do not think they overlooked something
       lines.push('属性列: 无（本表只有引擎列，没有 .def 声明的数据列）');
     }
 
-    // 每表三行可粘贴 SQL(带库表前缀与反引号转义,直接进外部客户端)
+    // three pasteable SQL lines per table (with db table prefix and backtick escaping, ready for an external client)
     for (const sqlLine of renderTableSqlLines(snapshot, table)) {
       lines.push(sqlLine);
     }
@@ -1148,7 +1148,7 @@ function renderFieldLine(
   if (note) {
     details.push(note);
   }
-  // 属性列尾部标 def 落点,悬停与跳转按它回 def
+  // the end of the property column marks the def target; hover and jump use it to return to def
   const suffix = field.synthetic || !field.source.path
     ? ''
     : `    ← ${path.basename(field.source.filePath)}:${field.source.line} <${field.source.path}>`;
@@ -1168,9 +1168,9 @@ function syntheticColumnNote(field: TableFieldDescriptor): string {
 
 
 /**
- * 库表前缀(设置 `kbengine.db.tablePrefix`,缺省空 = 引擎默认 `tbl_`,
- * 出处 entity_table_mysql.cpp 的 TABLE_PREFIX)。设值后表名、schema 视图
- * 与 SQL 模板同源替换,指向非默认前缀的工程。
+ * DB table prefix (setting `kbengine.db.tablePrefix`; empty default = engine default `tbl_`,
+ * from TABLE_PREFIX in entity_table_mysql.cpp). When set, table names, the schema view
+ * and the SQL templates are replaced from one source, targeting projects with a non-default prefix.
  */
 export function resolveSchemaTablePrefix(): string {
   const configured = vscode.workspace.getConfiguration('kbengine').get<string>('db.tablePrefix', '');
@@ -1179,7 +1179,7 @@ export function resolveSchemaTablePrefix(): string {
 }
 
 
-// SRC-012:types.xml 落库形态与使用处反扫索引迁出(见 databaseSchemaTypeStorage.ts)
+// SRC-012: types.xml storage form and usage reverse-scan index moved out (see databaseSchemaTypeStorage.ts)
 export {
   buildTypeStorageUsageIndex,
   buildTypeStorageUsageIndexPhased,

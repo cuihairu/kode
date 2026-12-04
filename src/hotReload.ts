@@ -74,30 +74,30 @@ import { canonicalizeScriptFilePath } from './backend/hotReloadModuleIdentity';
 
 export { HOT_RELOAD_TOGGLE_COMMAND } from './hotReloadToggle';
 
-// 自动热重载(功能差距盘点 G5,docs/reference-feature-gap.md):文件保存/监视 →
-// 触发指定 quick action。用户令 2026-11-06:门控默认开启(配置缺失也开,
-// 显式写死 false 仍关);启用后监视范围**默认从 assetsRoot 派生**(设计 §11.1:
-// 未写 globs → `<assetsRoot>/**/*.py`,拿不到有效 assetsRoot 显式报错,绝不回落
-// 裸 `**/*.py` 全扫),显式 globs 原样生效;事件去抖合并连发保存,配置/派生值
-// 变更联动重建 watcher(§11.4)。未配动作名时保存即按默认热更请求 POST
-// http://127.0.0.1:8090/hotfix?module_name=<模块名>(body 同带 module_name=<模块名>,
-// 两处都带是兼容不同服务端读参口径,同值重复无害),一键关 = 状态栏点击 /
-// kbengine.hotReload.toggle(写回配置)。
-// 非 py 变化走旁路通道(§11.2):事件照捕、当前不处理(零投递零状态跃迁),
-// 按消费者注册表按需通知 rust 解析(§11.3,`$/kode/fileChanged`,rust 不可用
-// 静默降级)。
-// 状态栏反馈(HR-UI-001):装配内建状态机控制器,Watch Off/Ready/
-// Ready(配置错)/Sending/Sent(未确认)/Failed 上屏;动作完成且无错只记未确认,
-// 不校验业务回执。
-// IDE-REV-021:注入 targetState 即按「rootId × targetId」双维台账逐发送
-// 记账(同文件发不同实例各落各的,切目标不复用上一目标状态);动作完成
-// 无回执仍记 sent-unverified——传输成功≠应用成功,不宣称热更成功。
+// automatic hot reload (feature gap survey G5, docs/reference-feature-gap.md): file save/watch →
+// trigger the specified quick action. User directive 2026-11-06: gating on by default (also on when config is missing,
+// explicit false still turns it off); once enabled the watch scope is **derived from assetsRoot by default** (design §11.1:
+// globs unwritten → `<assetsRoot>/**/*.py`; no valid assetsRoot means an explicit error, never fall back
+// to a bare `**/*.py` full scan); explicit globs take effect as-is; events debounce to merge rapid saves, config/derived value
+// changes rebuild the watcher in lockstep (§11.4). With no action name configured, a save immediately POSTs the default hot-reload request to
+// http://127.0.0.1:8090/hotfix?module_name=<moduleName> (body also carries module_name=<moduleName>,
+// carrying it in both places accommodates different server parameter-reading conventions; duplicating the same value is harmless), one-click off = status bar click /
+// kbengine.hotReload.toggle (writes the config back).
+// non-py changes go through the bypass channel (§11.2): events are still captured but not handled now (zero delivery, zero state transitions),
+// rust parsing is notified on demand per the consumer registry (§11.3, `$/kode/fileChanged`; when rust is unavailable
+// silent degradation).
+// status bar feedback (HR-UI-001): assembly wires the built-in state machine controller; Watch Off/Ready/
+// Ready (config error)/Sending/Sent (unconfirmed)/Failed shown on screen; an action completing without error is only recorded unconfirmed,
+// business receipts are not verified.
+// IDE-REV-021: injecting targetState turns on per-send bookkeeping in the 'rootId × targetId' two-dimensional ledger
+// (the same file sent to different instances lands separately, switching targets does not reuse the previous target's state); action completion
+// without a receipt still records sent-unverified—transport success ≠ applied success, no hot-reload success claimed.
 
 export const HOT_RELOAD_DEFAULT_DEBOUNCE_MS = 500;
 
 /**
- * RUST-398:批内 types.xml 判定(KBEngine 类型表文件名,任意目录;与
- * isHotReloadConfigFile 同路径形状口径,不猜项目布局)。
+ * RUST-398: in-batch types.xml decision (a KBEngine type table file name, any directory; same
+ * path-shape rule as isHotReloadConfigFile, no guessing of project layout).
  */
 const isTypesXmlBasename = (file: string): boolean => {
   const norm = file.replace(/\\/g, '/');
@@ -105,83 +105,83 @@ const isTypesXmlBasename = (file: string): boolean => {
 };
 
 /**
- * RUST-399:批内 entities.xml 判定(KBEngine 实体注册文件,任意目录;与
- * isHotReloadConfigFile 同路径形状口径,不猜项目布局)。
+ * RUST-399: in-batch entities.xml decision (a KBEngine entity registration file, any directory; same
+ * path-shape rule as isHotReloadConfigFile, no guessing of project layout).
  */
 const isEntitiesXmlBasename = (file: string): boolean => {
   const norm = file.replace(/\\/g, '/');
   return norm.slice(norm.lastIndexOf('/') + 1).toLowerCase() === 'entities.xml';
 };
-/** 派生 glob 的尾段:热更只处理 .py(非 py 走旁路,不进投递) */
+/** Tail segment of the derived glob: hot reload only handles .py (non-py goes to the bypass, never delivered) */
 export const HOT_RELOAD_DERIVED_GLOB_SUFFIX = '**/*.py';
-/** 缺根补救指路(状态栏 tooltip 与诊断日志同源,不静默全扫) */
+/** Remedy pointer for a missing root (status bar tooltip and diagnostic log share one source, no silent full scan) */
 export const HOT_RELOAD_ASSETS_ROOT_REMEDY =
   '未配 kbengine.assetsRoot,无法派生监视范围;补救:配置 kbengine.assetsRoot,或把工作区设为资产根目录的父目录';
-/** IDE-REV-023 applied 核验窗口:到点仍未确认只注解超时,不冒充任何终态 */
+/** IDE-REV-023 applied verification window: still unconfirmed at deadline only annotates a timeout, never impersonates any final state */
 export { HOT_RELOAD_APPLIED_SETTLE_MS } from './backend/hotReloadAppliedCheck';
 
-/** 显式配置的 globs 来源;`unset` = 没写(或类型写坏)→ 交给 assetsRoot 派生 */
+/** Source of the explicitly configured globs; `unset` = unwritten (or wrong type) → handed to assetsRoot derivation */
 export type HotReloadGlobsSpec = 'explicit' | 'unset';
 
 export interface HotReloadSettings {
   readonly enabled: boolean;
   readonly actionName: string;
-  /** 显式 globs(未写 = 空表;语义由 globsSpec 区分,空表不等于没写) */
+  /** Explicit globs (unwritten = empty table; semantics distinguished by globsSpec, empty table is not the same as unwritten) */
   readonly globs: string[];
   readonly globsSpec: HotReloadGlobsSpec;
-  /** RUST-337 路径拒绝表(严格前缀+整段边界,拒绝优先于根许可);未写=空表 */
+  /** RUST-337 path denial table (strict prefix + whole-segment boundary, denial precedes root permission); unwritten = empty table */
   readonly denylist: string[];
-  /** RUST-337 路径许可表(严格前缀+整段边界;非空=只收表内,空表=不限);
-   * 拒绝优先于许可;未写=空表 */
+  /** RUST-337 path permission table (strict prefix + whole-segment boundary; non-empty = only entries in the table, empty = unrestricted);
+   * denial precedes permission; unwritten = empty table */
   readonly pathAllowlist: string[];
   readonly debounceMs: number;
-  /** HR-WATCH-001 触发源模式:onSave(默认推荐,watcher 写盘事件)/
-   *  onDiskChange(另建按根磁盘监视,外部改动/生成/Git checkout 进同一链) */
+  /** HR-WATCH-001 trigger source mode: onSave (default, recommended; watcher write events)/
+   *  onDiskChange (a separate per-root disk watch; external edits/generation/Git checkout enter the same chain) */
   readonly triggerMode: HotReloadTriggerMode;
-  /** HR-WATCH-007 写入稳定窗(两拍快照一致才发);0=不做稳定等待(缺省) */
+  /** HR-WATCH-007 write stability window (send only when two consecutive snapshots match); 0 = no stability wait (default) */
   readonly stabilityWindowMs: number;
-  /** HR-WATCH-012 语法闸(解释器 compile 全量检查);false=不检查如实放行 */
+  /** HR-WATCH-012 syntax gate (full interpreter compile check); false = no check, pass through as-is */
   readonly syntaxGate: boolean;
-  /** HR-WATCH-013 波次冲口(同窗定稿归集成批);0=定稿即汇合并池(缺省) */
+  /** HR-WATCH-013 wave flush (finalized within the same window merge into one batch); 0 = finalize merges into the pool immediately (default) */
   readonly batchFlushMs: number;
-  /** HR-WATCH-016 批量预览阈值(波批文件数超此值只滞留预览,命令放行) */
+  /** HR-WATCH-016 batch preview threshold (a wave batch exceeding this file count only holds in preview; the command releases it) */
   readonly batchPreviewThreshold: number;
-  /** HR-PR-08 发送 provider 插槽:开=true 时无动作名发送先问注册表
-   *  (应答者胜),无人应答回落既有默认热更面;false=默认,面不进链 */
+  /** HR-PR-08 send provider slot: when true, a send with no action name first asks the registry
+   *  (first responder wins); no responder falls back to the existing default hot-reload face; false = default, face not in chain */
   readonly sendViaProviders: boolean;
-  /** HR-MOD-008 根下单层回退:开=true 根直下 Foo.py 解析裸短名;
-   *  false=默认拒(书 §19.1),零配置行为不变 */
+  /** HR-MOD-008 single-level root fallback: when true, Foo.py directly under a root resolves a bare short name;
+   *  false = default deny (book §19.1), zero-config behavior unchanged */
   readonly allowRootLevelStem: boolean;
-  /** HR-UI-013 通知模式:silent=全程无弹窗(成功/失败/摘要都不弹,信息
-   *  照旧落审计/状态栏/历史不丢)/errors=失败弹窗+成功静默(缺省,保持
-   *  既有动作失败与 def 拦截警告弹窗,发送失败每批一条)/summary=每批
-   *  完成弹一条批量结果摘要(成功也弹,含失败明细)。防风暴=每批一条,
-   *  不逐文件刷屏。 */
+  /** HR-UI-013 notify mode: silent = no popups at all (none for success/failure/summary; information
+   *  still lands in audit/status bar/history, nothing lost)/errors = failure popups + silent success (default, keeps
+   *  the existing action-failure and def-intercept warning popups, one per batch on send failure)/summary = one
+   *  batch result summary popup per completed batch (success pops too, with failure detail). Storm guard = one per batch,
+   *  no per-file flooding. */
   readonly notify: HotReloadNotifyMode;
 }
 
-/** HR-UI-013 通知模式(与 package.json kbengine.hotReload.notify 枚举锁同步) */
+/** HR-UI-013 notify mode (kept in lockstep with the package.json kbengine.hotReload.notify enum) */
 export type HotReloadNotifyMode = 'silent' | 'errors' | 'summary';
 
 export const HOT_RELOAD_DEFAULT_NOTIFY: HotReloadNotifyMode = 'errors';
 
-/** HR-WATCH-001 触发源模式(与 package.json kbengine.hotReload.triggerMode 枚举锁同步) */
+/** HR-WATCH-001 trigger source mode (kept in lockstep with the package.json kbengine.hotReload.triggerMode enum) */
 export type HotReloadTriggerMode = 'onSave' | 'onDiskChange';
 
 export const HOT_RELOAD_DEFAULT_TRIGGER_MODE: HotReloadTriggerMode = 'onSave';
 
-/** HR-WATCH-016 批量预览阈值缺省(与流水线纯核缺省同值) */
+/** HR-WATCH-016 batch preview threshold default (same value as the pipeline pure-core default) */
 export const HOT_RELOAD_DEFAULT_BATCH_PREVIEW_THRESHOLD = 50;
 
-/** 配置读取口:与 vscode.ConfigurationShape 同形,测试用内存替身驱动 */
+/** Config read port: same shape as vscode.ConfigurationShape; tests drive it with an in-memory stand-in */
 export interface ConfigReader {
   get: <T>(key: string, defaultValue: T) => T;
 }
 
 /**
- * globs 读取(§11.1):只有**数组**算用户写过(spec=explicit,空数组也是显式
- * 「不监视任何模式」→ watch-off);没写/类型写坏一律 spec=unset 交给 assetsRoot
- * 派生——绝不回落裸全工作区扫(设计 §11.1 点名的错误回落)。
+ * globs read (§11.1): only an **array** counts as user-written (spec=explicit; an empty array is also an explicit
+ * 'watch no pattern at all' → watch-off); unwritten/wrong type always spec=unset, handed to assetsRoot
+ * derivation—never fall back to a bare whole-workspace scan (the wrong fallback named by design §11.1).
  */
 const readGlobs = (raw: unknown): { globs: string[]; globsSpec: HotReloadGlobsSpec } => {
   if (!Array.isArray(raw)) {
@@ -194,9 +194,9 @@ const readGlobs = (raw: unknown): { globs: string[]; globsSpec: HotReloadGlobsSp
   return { globs: kept, globsSpec: 'explicit' };
 };
 
-/** 容忍式读取:类型不符或负去抖一律回落默认,配置写坏也不会拖垮装配。
- * enabled 缺省/类型错一律回落「开」(用户令 2026-11-06 默认开启),显式
- * 写死 false 原样读出仍关——用户显式关要生效。 */
+/** Tolerant read: wrong type or negative debounce always falls back to defaults; broken config never drags down assembly.
+ * enabled default/wrong type always falls back to 'on' (user directive 2026-11-06 default on); an explicit
+ * hardcoded false reads out as-is and stays off—the user's explicit off must take effect. */
 export function readHotReloadSettings(reader: ConfigReader): HotReloadSettings {
   const enabled = reader.get<boolean>('enabled', true);
   const actionName = reader.get<string>('actionName', '');
@@ -213,8 +213,8 @@ export function readHotReloadSettings(reader: ConfigReader): HotReloadSettings {
   const allowRootLevelStem = reader.get<boolean>('allowRootLevelStem', false);
   const notify = reader.get<string>('notify', HOT_RELOAD_DEFAULT_NOTIFY);
   const { globs, globsSpec } = readGlobs(reader.get<unknown>('globs', undefined));
-  // RUST-337 容忍式读取:非数组一律空表(零配置行为逐字不变),数组内
-  // 非字符串项剔除非空保留(与 readGlobs 同口径)
+  // RUST-337 tolerant read: non-array is always an empty table (zero-config behavior verbatim unchanged); within an array
+  // non-string items are dropped, non-empty kept (same rule as readGlobs)
   const denylistRaw = reader.get<unknown>('denylist', undefined);
   const denylist = Array.isArray(denylistRaw)
     ? denylistRaw
@@ -222,7 +222,7 @@ export function readHotReloadSettings(reader: ConfigReader): HotReloadSettings {
         .map(item => item.trim())
         .filter(item => item.length > 0)
     : [];
-  // RUST-337 pathAllowlist 同 denylist 容忍式口径(非数组/非字符串项剔除)
+  // RUST-337 pathAllowlist uses the same tolerant rule as denylist (non-array/non-string items dropped)
   const pathAllowlistRaw = reader.get<unknown>('pathAllowlist', undefined);
   const pathAllowlist = Array.isArray(pathAllowlistRaw)
     ? pathAllowlistRaw
@@ -239,9 +239,9 @@ export function readHotReloadSettings(reader: ConfigReader): HotReloadSettings {
     pathAllowlist,
     debounceMs:
       typeof debounceMs === 'number' && debounceMs >= 0 ? debounceMs : HOT_RELOAD_DEFAULT_DEBOUNCE_MS,
-    // 容忍式:枚举外的写法(含写坏类型)一律回落默认 onSave,不猜半态
+    // Tolerant: out-of-enum spellings (including wrong types) always fall back to the default onSave, no half-states guessed
     triggerMode: triggerMode === 'onDiskChange' ? 'onDiskChange' : HOT_RELOAD_DEFAULT_TRIGGER_MODE,
-    // 容忍式数值面:类型写坏/负值一律回落默认,配置写坏不拖垮装配
+    // Tolerant numeric face: wrong type/negative values always fall back to defaults; broken config does not drag down assembly
     stabilityWindowMs:
       typeof stabilityWindowMs === 'number' && stabilityWindowMs >= 0 ? stabilityWindowMs : 0,
     syntaxGate: typeof syntaxGate === 'boolean' ? syntaxGate : false,
@@ -251,16 +251,16 @@ export function readHotReloadSettings(reader: ConfigReader): HotReloadSettings {
         ? batchPreviewThreshold
         : HOT_RELOAD_DEFAULT_BATCH_PREVIEW_THRESHOLD,
     sendViaProviders: typeof sendViaProviders === 'boolean' ? sendViaProviders : false,
-    // HR-MOD-008 同一布尔容忍口径:非布尔一律回落 false=默认拒,零配置不变
+    // HR-MOD-008 same boolean tolerance: non-boolean always falls back to false = default deny, zero-config unchanged
     allowRootLevelStem: typeof allowRootLevelStem === 'boolean' ? allowRootLevelStem : false,
-    // HR-UI-013 容忍式:枚举外的写法(含写坏类型)一律回落默认 errors
-    // (失败提示),不猜半态;silent/summary 原样读出
+    // HR-UI-013 tolerant: out-of-enum spellings (including wrong types) always fall back to the default errors
+    // (failure toasts), no half-states guessed; silent/summary read out as-is
     notify: notify === 'silent' || notify === 'summary' ? notify : HOT_RELOAD_DEFAULT_NOTIFY
   };
 }
 
-/** HR-WATCH-007 稳定窗快照读(真实现):workspace.fs 读全文+sha256;读不到
- *  (已删除/不可读)如实 null,核按删失丢弃,不猜内容 */
+/** HR-WATCH-007 stability window snapshot read (real implementation): workspace.fs reads full text + sha256; unreadable
+ *  (deleted/unreadable) truthfully null, the core drops it as censored, no content guessed */
 const readScriptSnapshot = async (file: string): Promise<FileSnapshot | null> => {
   try {
     const bytes = await vscode.workspace.fs.readFile(vscode.Uri.file(file));
@@ -271,15 +271,15 @@ const readScriptSnapshot = async (file: string): Promise<FileSnapshot | null> =>
   }
 };
 
-/** 路径归一成 glob 用正斜杠并去尾斜杠(Windows 反斜杠一并归一) */
+/** Normalize a path into a glob with forward slashes and strip the trailing slash (Windows backslashes normalized too) */
 const normalizePathForGlob = (value: string): string => value.replace(/\\/g, '/').replace(/\/+$/, '');
 
 /**
- * 从 assetsRoot 派生热更监视模式(§11.1):
- * - assetsRoot 在工作区内 → `${workspaceFolder}/<相对路径>` + 尾段的形态;
- * - 在工作区外 → 绝对路径(正斜杠);
- * - assetsRoot 为空 → 空串(调用方按缺根显式报错,不回落全扫)。
- * 恒以 HOT_RELOAD_DERIVED_GLOB_SUFFIX(`**\/*.py`)结尾:热更只处理 .py。
+ * Derive the hot-reload watch pattern from assetsRoot (§11.1):
+ * - assetsRoot inside the workspace → the `${workspaceFolder}/<relative path>` + suffix shape;
+ * - outside the workspace → absolute path (forward slashes);
+ * - assetsRoot empty → empty string (caller errors explicitly on the missing root, no fallback to full scan).
+ * Always ends with HOT_RELOAD_DERIVED_GLOB_SUFFIX (`**\/*.py`): hot reload only handles .py.
  */
 export function deriveHotReloadGlob(assetsRoot: string, workspaceRoot: string): string {
   const root = normalizePathForGlob((assetsRoot ?? '').trim());
@@ -295,10 +295,10 @@ export function deriveHotReloadGlob(assetsRoot: string, workspaceRoot: string): 
 }
 
 /**
- * 监视注册形态(§11.1 + IDE-ACC-011):派生 glob 的 `${workspaceFolder}` 变量
- * 在 API 层不展开(vscode GlobPattern 无变量替换),故注册时按 RelativePattern
- * 落地——工作区内锚工作区根(相对子路径),工作区外锚资产根本身,监视范围与
- * 派生 glob 逐字等价。suffix 如 `**\/*.py`(热更面)/`**\/*`(旁路面)。
+ * Watch registration shape (§11.1 + IDE-ACC-011): the derived glob's `${workspaceFolder}` variable
+ * is not expanded at the API layer (vscode GlobPattern has no variable substitution), so registration lands as a
+ * RelativePattern—inside the workspace anchored at the workspace root (relative subpath), outside anchored at the
+ * asset root itself; the watch range is verbatim-equivalent to the derived glob. suffix e.g. `**\/*.py` (hot-reload face)/`**\/*` (bypass face).
  */
 export function deriveWatcherPattern(
   assetsRoot: string,
@@ -314,13 +314,13 @@ export function deriveWatcherPattern(
   return { base: root, pattern: suffix };
 }
 
-/** §11.1 决策失败:拿不到有效 assetsRoot(显式报错,绝不静默全扫) */
+/** §11.1 decision failure: no valid assetsRoot available (explicit error, never a silent full scan) */
 export interface HotReloadWatchPlanError {
   readonly code: 'assets-root-missing';
   readonly message: string;
 }
 
-/** §11.1 监视计划:三态(显式/派生/关)+ 错误与关因,装配按它建 watcher 与状态 */
+/** §11.1 watch plan: three states (explicit/derived/off) + error and off reason; assembly builds the watcher and state from it */
 export interface HotReloadWatchPlan {
   readonly globs: readonly string[];
   readonly source: HotReloadGlobSource | 'none';
@@ -330,7 +330,7 @@ export interface HotReloadWatchPlan {
 
 export interface HotReloadWatchPlanInput {
   readonly enabled: boolean;
-  /** 显式 globs(globsSpec=unset 时忽略) */
+  /** Explicit globs (ignored when globsSpec=unset) */
   readonly globs: readonly string[];
   readonly globsSpec: HotReloadGlobsSpec;
   readonly assetsRoot: string;
@@ -338,9 +338,9 @@ export interface HotReloadWatchPlanInput {
 }
 
 /**
- * §11.1 决策表(纯函数,便于直测):
- * 关着 → watch-off(disabled);开着且写了 globs → 显式原样(空数组 = watch-off
- * empty-globs);开着没写 globs → 从 assetsRoot 派生,派生不到 → 显式报错。
+ * §11.1 decision table (pure function, easy to test directly):
+ * off → watch-off (disabled); on with globs written → explicit as-is (empty array = watch-off
+ * empty-globs); on without globs → derive from assetsRoot; derivation impossible → explicit error.
  */
 export function planHotReloadWatch(input: HotReloadWatchPlanInput): HotReloadWatchPlan {
   if (!input.enabled) {
@@ -363,7 +363,7 @@ export function planHotReloadWatch(input: HotReloadWatchPlanInput): HotReloadWat
   return { globs: [derived], source: 'derived', watchOff: null, error: null };
 }
 
-/** 定时器注入口:装配默认真 setTimeout,测试用确定性的内存计时器 */
+/** Timer injection port: assembly defaults to real setTimeout; tests use a deterministic in-memory timer */
 export interface HotReloadTimerDeps {
   set: (callback: () => void, delayMs: number) => unknown;
   clear: (handle: unknown) => void;
@@ -374,10 +374,10 @@ export const realHotReloadTimerDeps: HotReloadTimerDeps = {
   clear: handle => clearTimeout(handle as ReturnType<typeof setTimeout>)
 };
 
-/** 去抖触发器:同一时刻只保留最后一次,连续保存合并成一次触发。
- *  HR-PR-04 接线后作为装配级合并窗保留:流水线逐文件定稿汇入 pendingOut,
- *  由本类合成一批交给发送编排(def 结构闸「整批拦下」契约依赖同批共见,
- *  逐文件直发会让混批里的 py 绕过闸——hotReloadDefGateWiring 钉死此契约)。 */
+/** Debounce trigger: only the last event at a given moment is kept; consecutive saves merge into one trigger.
+ *  After HR-PR-04 wiring it remains as the assembly-level merge window: pipeline per-file finalization flows into pendingOut,
+ *  and this class composes one batch for the send orchestration (the def structure gate's 'hold the whole batch' contract depends on same-batch co-visibility;
+ *  per-file direct sends would let py files in a mixed batch bypass the gate—hotReloadDefGateWiring pins this contract). */
 export class HotReloadTrigger {
   private readonly fire: () => void;
   private readonly timers: HotReloadTimerDeps;
@@ -406,9 +406,9 @@ export class HotReloadTrigger {
     this.handle = undefined;
   }
 
-  /** 合并窗是否已有在途计时(HR-PR-04 两级形态:进料级定稿 emit 只在无在途
-   *  合并计时才补排——offer 时已排的合并窗照旧走,fire 时机保持「末次事件
-   *  +窗」不后移;在途窗已 fire 而定稿晚到(稳定窗/封顶延迟)时才由 emit 补排) */
+  /** Whether the merge window already has a timer in flight (HR-PR-04 two-level shape: feed-level finalize emit only re-schedules when no
+   *  in-flight merge timer exists—a merge window already scheduled at offer still runs as-is, keeping fire timing at 'last event
+   *  + window' without slipping later; only when the in-flight window has fired and finalization arrives late (stability window/cap delay) does emit re-schedule) */
   pending(): boolean {
     return this.handle !== undefined;
   }
@@ -418,9 +418,9 @@ export class HotReloadTrigger {
   }
 }
 
-/** 读 kbengine.hotReload 段:覆写表按段存扁平键,段内嵌套对象由本仓自己解开。
- *  HOT-VER:导出给装配面复用——版本徽标的监视范围判定读同一份 globs 配置,
- *  与 watcher 建/拆的口径同源,不另开第二套配置读取。 */
+/** Read the kbengine.hotReload section: the override table stores flat keys per section; nested objects inside a section are unpacked by this repo itself.
+ *  HOT-VER: exported for the assembly face to reuse—the version badge's watch-range decision reads the same globs config,
+ *  same source as the watcher build/teardown rule, not a second config-reading path. */
 export const hotReloadSectionReader = (): ConfigReader => {
   const section = vscode.workspace
     .getConfiguration('kbengine')
@@ -434,26 +434,26 @@ export const hotReloadSectionReader = (): ConfigReader => {
 };
 
 export interface SetupHotReloadOptions {
-  /** 注入定时器(测试用);缺省走真 setTimeout */
+  /** Injected timer (tests); default uses real setTimeout */
   readonly timers?: HotReloadTimerDeps;
-  /** 动作自身未收口的同步/异步异常报告口;默认提示 VS Code 用户 */
+  /** Report port for sync/async exceptions an action itself does not handle; default notifies the VS Code user */
   readonly onActionError?: (error: unknown) => void;
   /**
-   * HR-HTTP-005(RUST-347)工作区信任探针:自动热更发送前逐次读取,
-   * 未信任(返回 false)禁止任何自动 HTTP/通道发送并如实落日志(用户可
-   * 审查的阻止事件);缺省不注入=视为可信(零配置不回归)。装配注入
-   * `() => vscode.workspace.isTrusted`;fire 时读而非装配时读——信任
-   * 状态可随用户「信任工作区」变化,以发送时刻为准。
+   * HR-HTTP-005 (RUST-347) workspace trust probe: read before each automatic hot-reload send;
+   * untrusted (returns false) forbids any automatic HTTP/channel send and logs it truthfully (a block event
+   * the user can review); default no injection = treated as trusted (zero-config no regression). Assembly injects
+   * `() => vscode.workspace.isTrusted`; read at fire time, not assembly time—trust
+   * state can change when the user 'trusts the workspace', so the send moment is authoritative.
    */
   readonly isWorkspaceTrusted?: () => boolean;
-  /** 状态机控制器注入(测试用);缺省建真实状态栏项+专用 OUTPUT 通道 */
+  /** State machine controller injection (tests); default builds a real status bar item + dedicated OUTPUT channel */
   readonly status?: HotReloadStatusController;
-  /** IDE-REV-021 目标状态台账接线:注入即逐发送按 rootId × targetId 记账 */
+  /** IDE-REV-021 target state ledger wiring: when injected, each send is booked by rootId × targetId */
   readonly targetState?: HotReloadTargetStateWiring;
   /**
-   * IDE-REV-027 引擎 digest 证据口:真实 HTTP 回包体喂给证据册(册内自
-   * 行判协议:非空 digest+逐字回显该文件才入册,归属不猜)。注入即逐文
-   * 件上报,不注入则证据面无运行时来源。
+   * IDE-REV-027 engine digest evidence port: the real HTTP response body feeds the evidence book (the book itself
+   * judges the protocol: only a non-empty digest + verbatim echo of that file enters the book, ownership not guessed). When injected, each
+   * file is reported; without injection the evidence face has no runtime source.
    */
   readonly noteEngineDigest?: (
     key: { rootId: string; targetId: string },
@@ -461,168 +461,168 @@ export interface SetupHotReloadOptions {
     body: string | undefined
   ) => void;
   /**
-   * IDE-HOT-100 结构性 def 拦下通知:def 结构闸把批拦下时回调(动作名/
-   * 文件/原因),接线方把它标进文件状态机的 RESTART_REQUIRED 呈现面。
-   * 注入即回调;不注入则状态机无从知拦下(拦下本身仍照常发生)。
+   * IDE-HOT-100 structural def interception notice: called back when the def structure gate holds a batch (action name/
+   * files/reason); the wiring side marks it into the file state machine's RESTART_REQUIRED presentation face.
+   * Injection = callback; without injection the state machine has no way to know about the hold (the hold itself still happens as usual).
    */
   readonly onRestartRequired?: (actionName: string, files: string[], reasons: string[]) => void;
-  /** 时钟注入口(测试用);缺省真 Date.now,用于 applied 核验窗口结算 */
+  /** Clock injection port (tests); default real Date.now, used to settle the applied verification window */
   readonly now?: () => number;
   /**
-   * HR-PR-04 流水线注入面替身(测试用):稳定窗快照读与语法闸的真实现
-   * (workspace.fs 读/解释器 compile)在这里被替身顶替;不注入=真实现。
-   * 对应配置键开关面照常生效(窗 0/闸关=不注入任何面,替身也不进)。
+   * HR-PR-04 pipeline injection-face stand-ins (tests): the real implementations of the stability-window snapshot read
+   * and syntax gate (workspace.fs read/interpreter compile) are replaced by stand-ins here; no injection = real implementation.
+   * The corresponding config-key switches still work (window 0/gate off = no face injected, stand-ins excluded too).
    */
   readonly pipelineFaces?: {
-    /** HR-WATCH-007 快照读替身(真实现=workspace.fs 读+sha256) */
+    /** HR-WATCH-007 snapshot read stand-in (real implementation = workspace.fs read + sha256) */
     readonly readSnapshot?: (file: string) => Promise<FileSnapshot | null>;
-    /** HR-WATCH-012 语法闸替身(真实现=解释器 compile 门,fail-open) */
+    /** HR-WATCH-012 syntax gate stand-in (real implementation = interpreter compile gate, fail-open) */
     readonly syntaxCheck?: SyntaxCheck;
   };
   /**
-   * HR-UI-004 实时队列面:装配方(热更历史面板)经此句柄读流水线三队列
-   * (pending/previewHeld/wave)自省快照。setupHotReload 在流水线上线时置为
-   * 读当前实例的闭锁(闭锁 `let pipeline` 变量,随 apply 重建仍指当前实例,
-   * 与 HR-WATCH-016 预览放行命令同口径);不注入=面板如实显示空队列。
+   * HR-UI-004 live queue face: the assembly side (hot-reload history panel) reads introspection snapshots of the
+   * pipeline's three queues (pending/previewHeld/wave) through this handle. setupHotReload sets it, when the
+   * pipeline goes live, to a closure reading the current instance (closing over the `let pipeline` variable, still pointing
+   * at the current instance across apply rebuilds, same rule as the HR-WATCH-016 preview release command); no injection = panel truthfully shows empty queues.
    */
   readonly pipelineQueue?: { current: (() => SavePipelineQueueSnapshot) | null };
   readonly onPipelineQueueChanged?: () => void;
   /**
-   * HR-PR-08 fork 侧发送 provider 实现(注册时机=装配时,应答序=注入序
-   * 先到先应答,注入实现排在内置实现之前):重复 id/apiVersion 不符的
-   * 注册被如实拒并上日志,不静默替换。默认无注入=注册表只有内置实现。
+   * HR-PR-08 fork-side send provider implementation (registration timing = assembly time; answer order = injection
+   * order, first injected first to answer, injected implementations queued before the built-in one): registrations with
+   * mismatched duplicate id/apiVersion are truthfully rejected and logged, never silently replaced. Default no injection = registry has only the built-in implementation.
    */
   readonly hotReloadProviders?: readonly HotReloadProvider[];
   /**
-   * 默认热更请求注入面(用户令 2026-11-06):未配 actionName 时保存即发
-   * `POST http://127.0.0.1:8090/hotfix?module_name=<模块名>`(body 同带
-   * module_name=<模块名>,双带兼容不同服务端实现)。
-   * 三件均可缺省——transport 缺省走真 node http,包探针/脚本根由装配注入。
+   * Default hot-reload request injection face (user directive 2026-11-06): with no actionName configured, a save
+   * immediately sends `POST http://127.0.0.1:8090/hotfix?module_name=<moduleName>` (body also carries
+   * module_name=<moduleName>; carrying it twice accommodates different server implementations).
+   * All three are optional—transport defaults to real node http; the package probe/script roots are injected by assembly.
    */
   readonly defaultHotfix?: {
-    /** 传输通道(测试注入脚本化应答);缺省 httpRequestService 的真传输 */
+    /** Transport channel (tests inject scripted responses); default is httpRequestService's real transport */
     readonly transport?: HttpTransport;
-    /** ${module} 包边界探针(目录含 __init__.py 判定) */
+    /** ${module} package boundary probe (directory containing __init__.py decision) */
     readonly isPackageDir?: PackageDirProbe;
-    /** 双名称解析的脚本资源根(kbengine.hotReload.tempEdit.scriptRoot) */
+    /** Script resource root for dual-name resolution (kbengine.hotReload.tempEdit.scriptRoot) */
     readonly resolveScriptRoot?: () => string;
-    /** HR-MOD-006 有序脚本根列表(kbengine.hotReload.tempEdit.scriptRoots,索引
-     * 小=优先):多根命中>1 时唯一最小秩候选才赢;未配=空表(单根行为不变)。 */
+    /** HR-MOD-006 ordered script root list (kbengine.hotReload.tempEdit.scriptRoots, smaller
+     * index = higher priority): with multi-root hits > 1 only the unique minimal-rank candidate wins; unconfigured = empty table (single-root behavior unchanged). */
     readonly resolveScriptRoots?: () => readonly string[];
-    /** HR-MOD-008 根下单层回退开关(kbengine.hotReload.allowRootLevelStem;缺省关) */
+    /** HR-MOD-008 root-level single-level fallback switch (kbengine.hotReload.allowRootLevelStem; default off) */
     readonly resolveAllowRootLevelStem?: () => boolean;
   };
 
   /**
-   * HOT-VER 监视事件外发:watcher 每条热更域事件把文件交给版本簿采样
-   * (建档/跳号)。这是版本簿的默认事件来源,不是它的前提——手动触发路径
-   * 不经过这里,写同一份台账同一实现。注入即回调;不注入则版本簿只经
-   * 手动/回执路径采样。
+   * HOT-VER watch event outbound: each hot-reload-domain watcher event hands the file to the version book for
+   * sampling (record creation/skip). This is the version book's default event source, not its prerequisite—the manual
+   * trigger path does not pass through here, writing the same ledger with the same implementation. Injection = callback;
+   * without injection the version book only samples via manual/receipt paths.
    */
   readonly onWatchedFileChange?: (file: string) => void;
   /**
-   * IDE-HOT-102 部署通道接线:返回本 profile 配置的 ReloadTransport 与目标
-   * 标识(经 resolveReloadTransport 解出;未配返回 null)。注入即该次发送走
-   * 部署通道(回执流直喂台账),不注入则回落既有 actionName 通道。
-   * targetId 是通道目标的服务标识(如 profile id / 通道 kind),用于台账键。
-   * configuredOnly 为 true 时只查询活动 profile，保留无显式目标时的 provider 回落。
+   * IDE-HOT-102 deployment channel wiring: returns this profile's configured ReloadTransport and target
+   * identity (resolved via resolveReloadTransport; null when unconfigured). Injected = that send goes through the
+   * deployment channel (receipt stream feeds the ledger directly); without injection it falls back to the existing actionName channel.
+   * targetId is the channel target's service identity (e.g. profile id / channel kind), used as the ledger key.
+   * With configuredOnly true only the active profile is queried, preserving the provider fallback when no explicit target exists.
    */
   readonly resolveChannelTransport?: (configuredOnly?: boolean) => { transport: ReloadTransport; targetId: string } | null;
-  /** IDE-HOT-102 审计「触发源」(谁):默认 'watcher-auto' 自动监视 */
+  /** IDE-HOT-102 audit 'trigger source' (who): default 'watcher-auto' automatic watching */
   readonly auditSource?: string;
   /**
-   * 文件变化元信息解析器(方案 B,src/fileChangeMeta.ts):注入即在审计行后
-   * 逐文件补一行元信息(module/process/sha256/version,与 python 索引日志
-   * 同一格式);不注入则审计行保持原样(未接线场景零 IO)。解析是懒异步的,
-   * 不阻塞发送,失败静默(审计缺行好过拖垮发送)。
+   * File-change meta-info resolver (plan B, src/fileChangeMeta.ts): when injected, one meta-info line is appended
+   * per file after the audit line (module/process/sha256/version, same format as the python index
+   * log); without injection audit lines stay as-is (zero IO in unwired scenarios). Parsing is lazy-async,
+   * does not block sending, fails silently (a missing audit line beats dragging down the send).
    */
   readonly fileChangeMeta?: FileChangeMetaResolver;
   /**
-   * def 结构闸注入(RT-3):与失败目标重试共用同一闸实例与同一会话基线册,
-   * 两路径判定逐字一致。不注入则本装配自建(基线册私有,重试侧拿不到)。
+   * def structure gate injection (RT-3): shares the same gate instance and session baseline book with failed-target
+   * retry; both paths judge verbatim identically. Without injection this assembly builds its own (baseline book private, retry side cannot get it).
    */
   readonly defGate?: DefStructuralGate;
   /**
-   * §11.2 旁路通道注入:装配方持有它即可注册消费者(按扩展名/路径前缀路由,
-   * 默认无消费者 = 只记录)与订阅 `onPublish` 事件。不注入则本装配自建一个
-   * 无消费者的私有路由。
+   * §11.2 bypass channel injection: holding it lets the assembly side register consumers (routed by extension/
+   * path prefix; default no consumers = record only) and subscribe to `onPublish` events. Without injection this
+   * assembly builds its own private route with no consumers.
    */
   readonly fileChangeRouter?: FileChangeRouter;
   /**
-   * HR-PR-05 磁盘侧接线(HR-WATCH-003/005/015):注入 watcher 工厂才建磁盘
-   * 监视面——按已声明根建 watcher(HR-WATCH-004,每根派生「根下递归全部
-   * .py」模式,过滤层再拦排除目录/备份名),change/create 经规范化后以
-   * 'disk-change' 进同一流水线(与 save 的重叠在纯核归并记 disk-save-overlap,
-   * 不双发),建后即 arm(HR-WATCH-015 基线窗,启动绝不把既有文件当变更),
-   * rebuild/dispose 绑定本装配生命周期(§11.4 配置/根变更 apply 重跑即重建,
-   * 释放全清)。范围与热更域同口径(显式 globs=相对路径命中;派生=assetsRoot
-   * 前缀),绝不比既有 watcher 面宽。不注入=不建(既有装配与测试行为不变)。
+   * HR-PR-05 disk-side wiring (HR-WATCH-003/005/015): the disk watch face is built only when a watcher factory is
+   * injected—watchers built per declared root (HR-WATCH-004, each root derives a 'recursive all
+   * .py under root' pattern, the filter layer then blocks excluded dirs/backup names), change/create normalized then entering the
+   * same pipeline as 'disk-change' (overlap with save is merged in the pure core as disk-save-overlap,
+   * not double-sent), armed right after build (HR-WATCH-015 baseline window, startup never treats existing files as changes),
+   * rebuild/dispose bound to this assembly's lifecycle (§11.4 config/root change re-runs apply = rebuild,
+   * release clears everything). Scope same rule as the hot-reload domain (explicit globs = relative-path hit; derived = assetsRoot
+   * prefix), never wider than the existing watcher face. No injection = not built (existing assembly and test behavior unchanged).
    */
   readonly diskWatch?: {
     readonly createWatcher: DiskWatcherFactory;
     readonly onDiagnostic?: (diagnostic: DiskWatchDiagnostic) => void;
   };
   /**
-   * RUST-329 增量(HR-WATCH-005 target 生命周期):部署目标(活动 profile)
-   * 切换事件的订阅口。目标切换不派发配置/文件夹事件,注入即补上第三路触发
-   * ——按 §11.4 签名判据评估重建(签名含 assetsRoot,而 assetsRoot 随活动
-   * profile 解析:选定根在 resolveAssetsRootForWorkspace 优先),目标换根=
-   * 签名变=拆旧建新;目标根没变(两 profile 同根)签名不变不重建。返回的
-   * 订阅由本装配的复合 dispose 释放(调用方不另挂,避免双释)。不注入=不
-   * 订阅(既有装配行为不变)。
+   * RUST-329 increment (HR-WATCH-005 target lifecycle): subscription port for deployment target (active profile)
+   * switch events. Target switches dispatch no config/folder events; injection adds the third trigger path
+   * —rebuild evaluated by the §11.4 signature criteria (the signature includes assetsRoot, and assetsRoot resolves with the active
+   * profile: the selected root wins in resolveAssetsRootForWorkspace), target root change =
+   * signature change = tear down old and build new; target root unchanged (two profiles, same root) = signature unchanged, no rebuild. The returned
+   * subscription is released by this assembly's composite dispose (caller does not attach it separately, avoiding double release). No injection = no
+   * subscription (existing assembly behavior unchanged).
    */
   readonly onTargetChanged?: (handler: () => void) => { dispose(): void };
   /**
-   * RUST-398(HR-HASH-011):types.xml 变化影响报告用的 .def 收集口。注入即
-   * 在批内 types.xml 变化时对「变更前/后内容」做 reverse-dependency 影响
-   * 分析(analyzeTypesImpact),报告并入需重启理由——受影响 .def 按 RUST-397
-   * 同判据需重启,不作为普通 Python reload 自动发送;types.xml 本身属配置,
-   * 永不自动应用。收集器返回工作区内全部 .def(名+原文);不注入 = 如实跳过
-   * 分析(报告点名「未收集 .def,影响面未知」)。
+   * RUST-398 (HR-HASH-011): .def collection port for the types.xml change impact report. Injected =
+   * when an in-batch types.xml change occurs, run reverse-dependency impact
+   * analysis (analyzeTypesImpact) on the 'before/after change content'; the report merges into the restart-required reasons—affected .def files
+   * need restart by the same criteria as RUST-397 and are not auto-sent as ordinary Python reloads; types.xml itself is config,
+   * never auto-applied. The collector returns all .def files in the workspace (name + source text); no injection = skip the
+   * analysis truthfully (the report names 'no .def collected, impact unknown').
    */
   readonly collectDefsForTypesImpact?: () => Promise<ReadonlyArray<{ name: string; text: string }>>;
   /**
-   * RUST-403 指纹增量统计:types.xml 变化的 reverse-dependency 闭包命中数
-   * 记进 affectedDependencyNodes(依赖图节点面;不注入 = 不记账)。
+   * RUST-403 fingerprint increment stats: the reverse-dependency closure hit count of a types.xml change
+   * is booked into affectedDependencyNodes (dependency graph node face; no injection = no bookkeeping).
    */
   readonly fingerprintStats?: FingerprintStats;
 }
 
 /**
- * 双维记账注入面(IDE-REV-021):resolveTargetId 把动作名解成服务实例标
- * 识(解不到=null,该次发送如实不落目标态,不虚构实例);resolveRootId
- * 把文件解成归属扫描根(解不到=null,该文件不落)。两个解析器都注入,
- * 台账才有可能落记录;记录语义(同文件跨目标隔离/重发覆盖)归台账模块。
+ * Two-dimensional bookkeeping injection face (IDE-REV-021): resolveTargetId resolves an action name into a service instance
+ * identity (unresolvable = null, that send truthfully records no target state, no instance fabricated); resolveRootId
+ * resolves a file into its owning scan root (unresolvable = null, that file is not booked). Both resolvers injected
+ * before the ledger can possibly land records; record semantics (same-file cross-target isolation/re-send overwrite) belong to the ledger module.
  */
 export interface HotReloadTargetStateWiring {
   readonly store: HotReloadTargetStateStore;
   resolveTargetId(actionName: string): string | null | Promise<string | null>;
   resolveRootId(file: string): string | null;
-  /** IDE-REV-023 所发内容读取口:applied 回执 digest 比对基准;缺省不核验 */
+  /** IDE-REV-023 sent-content read port: digest comparison baseline for applied receipts; default no verification */
   readFileContent?(file: string): Promise<string | null>;
 }
 
 /**
- * IDE-REV-022 真实 HTTP 响应面:HTTP 状态 + 回包 body。观察者只在响应真
- * 正到达时触发(传输已成功),故分类按 status 走;脚本/命令动作没有此
- * 面,onHttpResponse 不触发,回落原有记账。
+ * IDE-REV-022 real HTTP response face: HTTP status + response body. The observer fires only when the response
+ * truly arrives (transport already succeeded), so classification follows status; script/command actions have no
+ * such face, onHttpResponse does not fire, falling back to the original bookkeeping.
  */
 export interface HotReloadHttpResponse {
   readonly status: number;
   readonly body?: string;
 }
 
-/** 传给 runAction 的发送选项:onHttpResponse 在真实 HTTP 响应到达时回调 */
+/** Send options passed to runAction: onHttpResponse fires when the real HTTP response arrives */
 export interface HotReloadSendOptions {
   readonly onHttpResponse?: (response: HotReloadHttpResponse) => void;
 }
 
 /**
- * 装配自动热重载。context.subscriptions 只挂一条复合 disposable:
- * 配置变更监听、watcher 拆建、预览放行命令与状态栏项随其一并释放。默认关时不建任何
- * watcher(激活与既有装配断言不受影响),把配置改成开才按 globs 各建一个
- * watcher。状态栏节流走真 setTimeout(与注入的测试计时器隔离,不污染
- * 去抖 pending 计数);点击状态栏项开「KBEngine 热更」日志通道。
+ * Assemble automatic hot reload. context.subscriptions gets exactly one composite disposable:
+ * the config-change listener, watcher teardown/build, the preview release command and the status bar item are released together with it. When default-off no
+ * watcher is built (activation and existing assembly assertions unaffected); turning the config on builds one watcher per globs.
+ * Status bar throttling uses real setTimeout (isolated from the injected test timers, not polluting the
+ * debounce pending count); clicking the status bar item opens the 'KBEngine hot reload' log channel.
  */
 export function setupHotReload(
   context: vscode.ExtensionContext,
@@ -641,20 +641,20 @@ export function setupHotReload(
         vscode.commands.registerCommand(command, handler),
       timers: realHotReloadTimerDeps
     });
-  // RUST-341:八型诊断事件的用户可审查呈现面——「KBEngine 热更诊断」通道
-  // 全量落账(呈现即全量,不聚合不筛除,被拦下的事件同样可见),
-  // kbengine.hotReload.showDiagnostics 命令打开通道。面板随 setupHotReload
-  // 建一次,pipeline 随配置重建仍写同一面板(闭包引用,不随 apply 换)。
+  // RUST-341: the user-reviewable presentation face for the eight diagnostic event types—the 'KBEngine hot reload diagnostics' channel
+  // books everything in full (presentation is full, no aggregation, no filtering; held-back events are visible too),
+  // the kbengine.hotReload.showDiagnostics command opens the channel. The panel is created once with setupHotReload;
+  // pipeline rebuilds on config change still write the same panel (closure reference, not swapped by apply).
   const diagnosticsPanel = new HotReloadDiagnosticsPanel({
     channel: vscode.window.createOutputChannel(HOT_RELOAD_DIAGNOSTICS_CHANNEL_NAME),
     formatTime: formatHotReloadTime
   });
-  // RUST-386(HR-UI-013)通知模式:配置在弹窗发生点即时读(与 noticeState
-  // 同法,不闭包进 apply)。silent=全静默(成功/失败/摘要都不弹,信息照旧
-  // 落审计/状态栏/历史不丢);errors(缺省)=失败弹窗+成功静默;summary=
-  // 每批完成一条批量结果摘要(成功也弹,含失败明细)。防风暴=发送完成点
-  // 各报一次,绝不逐文件刷屏;同一完成不双弹(actionName 失败面只走
-  // reportActionError,其余路径只走 notifyBatchResult)。
+  // RUST-386 (HR-UI-013) notify mode: config is read at the moment a popup would happen (same way as noticeState,
+  // not closed over into apply). silent = fully silent (no popups for success/failure/summary; information still
+  // lands in audit/status bar/history, nothing lost); errors (default) = failure popup + silent success; summary =
+  // one batch result summary per completed batch (success pops too, with failure detail). Storm guard = at the send
+  // completion point each side reports once, never per-file flooding; the same completion never pops twice (the actionName failure face only goes
+  // through reportActionError; all other paths only go through notifyBatchResult).
   const notifyMode = (): HotReloadNotifyMode =>
     readHotReloadSettings(hotReloadSectionReader()).notify;
   const notifyBatchResult = (text: string, failed: boolean): void => {
@@ -669,7 +669,7 @@ export function setupHotReload(
           : vscode.window.showInformationMessage(text)
       ).catch(() => undefined);
     } catch {
-      // VS Code 关闭期间提示 API 可能不可用,不制造新的未处理异常。
+      // During VS Code shutdown the notification API may be unavailable; do not create new unhandled exceptions.
     }
   };
   const reportActionError = (error: unknown): void => {
@@ -677,12 +677,12 @@ export function setupHotReload(
       try {
         options.onActionError(error);
       } catch {
-        // 异常报告器也位于 watcher 事件边界内,不能制造新的未处理异常。
+        // The exception reporter also sits inside the watcher event boundary; it must not create new unhandled exceptions.
       }
       return;
     }
     if (notifyMode() === 'silent') {
-      // HR-UI-013:silent 全静默;失败事实照旧落审计/状态栏/历史,不丢。
+      // HR-UI-013: silent = fully silent; failure facts still land in audit/status bar/history, nothing lost.
       return;
     }
     const message = error instanceof Error ? error.message : String(error);
@@ -690,12 +690,12 @@ export function setupHotReload(
       void Promise.resolve(vscode.window.showErrorMessage(`自动热重载动作失败: ${message}`))
         .catch(() => undefined);
     } catch {
-      // VS Code 关闭期间提示 API 可能不可用,仍保持 watcher 回调安全。
+      // During VS Code shutdown the notification API may be unavailable; watcher callbacks stay safe all the same.
     }
   };
-  // HR-PR-08 装配:发送 provider 宿主(注册时机=装配时;fork 侧注入实现
-  // 在前、内置 HTTP hotfix 实现在后=应答序 fork 专属优先;重复 id/apiVersion
-  // 不符如实拒并上日志,不静默收编;dispose 随复合释放清册)
+  // HR-PR-08 assembly: send provider host (registration timing = assembly time; fork-side injected implementations
+  // first, the built-in HTTP hotfix implementation last = answer order favors fork-specific providers; mismatched duplicate id/apiVersion
+  // is truthfully rejected and logged, never silently absorbed; dispose clears the roster with the composite release)
   const providerHost: HotReloadProviderHost = createHotReloadProviderHost({
     providers: [
       ...(options.hotReloadProviders ?? []),
@@ -704,8 +704,8 @@ export function setupHotReload(
             createHttpHotfixSendProvider({
               transport: options.defaultHotfix.transport,
               scriptRoot: options.defaultHotfix.resolveScriptRoot?.(),
-              // HR-MOD-006:有序多根(索引小=优先,单根便捷形态殿后并入)与
-              // 解析核同一裁决;拒绝态回落包边界扫描
+              // HR-MOD-006: ordered multi-roots (smaller index = higher priority; the single-root convenience form joins last) share
+              // one verdict with the resolution core; the denied state falls back to package boundary scanning
               scriptRoots: options.defaultHotfix.resolveScriptRoots?.(),
               rootPriority: options.defaultHotfix.resolveScriptRoots?.(),
               isPackageDir: options.defaultHotfix.isPackageDir,
@@ -718,23 +718,23 @@ export function setupHotReload(
       status.log(`热更 provider 注册被拒: ${rejection.providerId} (${rejection.reason})`);
     },
     onProviderError: providerError => {
-      // RUST-426 崩溃隔离:插件崩溃如实落审计(不静默吞),核心/主线程不被打断
+      // RUST-426 crash isolation: extension crashes land truthfully in the audit (never silently swallowed); core/main thread is not interrupted
       const message =
         providerError.error instanceof Error ? providerError.error.message : String(providerError.error);
       status.log(`热更 provider 崩溃已隔离: ${providerError.providerId} (${message})`);
     }
   });
-  // HR-PR-04 接线:发送编排入口由「全局去抖 fire」改为「保存流水线波次出口」
-  // ——定稿文件清单作为参数进来,状态/审计/闸/通道面编排逐字保留。
+  // HR-PR-04 wiring: the send orchestration entry changes from 'global debounce fire' to 'save pipeline wave exit'
+  // —the finalized file list comes in as a parameter; state/audit/gate/channel face orchestration preserved verbatim.
   let latestBatch = 0;
   const runFire = (triggers: string[]): void => {
     const settings = readHotReloadSettings(hotReloadSectionReader());
-    // HR-HTTP-005(RUST-347):工作区未信任时自动热更发送一律禁止——热更会
-    // 把脚本推到引擎内存(写引擎动作),未信任工作区里的代码不可执行,故
-    // 任何自动发送(通道投递/默认热更)都必须先过信任闸。fire 时读取信任
-    // 状态(用户可能在本窗内点过「信任工作区」),false=阻止并落用户可
-    // 审查的阻止日志,不动状态栏(不进入「发送中」假象);缺省未注入=
-    // 视为可信(零配置不回归)。
+    // HR-HTTP-005 (RUST-347): automatic hot-reload sends are forbidden outright when the workspace is untrusted—hot reload
+    // pushes scripts into engine memory (an engine-writing action); code in an untrusted workspace must not execute, so
+    // every automatic send (channel delivery/default hot reload) must first pass the trust gate. Trust state read at fire
+    // time (the user may have clicked 'trust workspace' within this window); false = block and write a user-
+    // reviewable block log, status bar untouched (no 'sending' illusion); default not injected =
+    // treated as trusted (zero-config no regression).
     if (options.isWorkspaceTrusted?.() === false) {
       status.log(
         `工作区未信任,自动热更发送已阻止(${triggers.length} 个文件: ${triggers.join(', ')})`
@@ -743,12 +743,12 @@ export function setupHotReload(
     }
     const batch = ++latestBatch;
     status.setSending(triggers, settings.debounceMs);
-    // HR-WATCH-011 响应面:发送时刻的版本快照——响应落地时该文件已又定稿
-    // 新版本(isStaleResponse 真)则旧响应如实注解,绝不作为新版本的成功依据。
-    // 「末版本必被请求」由链路自身保证:再定稿必再进合并窗再 fire
-    // (tests/hotReloadRevisionGate 钉);此处只补「旧响应不冒充新版本成功」。
-    // 发送代际的实例快照:响应面比对锚定发起发送的那个流水线实例(apply
-    // 重建后新实例版本簿重置,旧响应只对旧代版本负责,不与新代混淆)
+    // HR-WATCH-011 response face: the version snapshot at send time—if the file has since finalized a
+    // newer version (isStaleResponse true) the old response is annotated truthfully, never used as the new version's success basis.
+    // 'The latest version is always requested' is guaranteed by the chain itself: re-finalizing necessarily re-enters the merge window and fires again
+    // (tests/hotReloadRevisionGate pins it); here we only add 'an old response never impersonates a new version's success'.
+    // Per-send-generation instance snapshot: response-face comparison anchors to the pipeline instance that initiated the send (after apply
+    // rebuild the new instance's version book resets; an old response answers only for the old generation's version, not confused with the new generation)
     const pipelineAtFire = pipeline;
     const sentRevisions = new Map<string, number>(
       pipelineAtFire ? triggers.map(file => [file, pipelineAtFire.revisionOf(file)]) : []
@@ -776,19 +776,19 @@ export function setupHotReload(
         `响应过期: ${stale.length} 个文件发送后又有新版本定稿,本响应不作为新版本的成功依据(${stale.join(', ')})`
       );
     };
-    // HR-WATCH-008:投递失败撤回去重指纹——同内容变更照发,不因一次失败
-    // 永久跳过。指纹在批次交发送面那一刻记(核面),撤回只发生在如实失败的
-    // 发送代际(成功代际不撤,去重仍有效)
+    // HR-WATCH-008: a failed delivery withdraws the dedup fingerprint—the same content change still sends, not permanently skipped
+    // because of one failure. The fingerprint is recorded at the moment the batch is handed to the send face (core face); withdrawal happens only in the
+    // send generation that truthfully failed (successful generations do not withdraw; dedup stays valid)
     const forgetSentFailed = (file: string): void => {
       const revision = sentRevisions.get(file);
       if (revision !== undefined) {
         pipelineAtFire?.forgetSent(file, revision);
       }
     };
-    // 默认热更请求(用户令 2026-11-06):未配动作名时保存即 POST
-    // http://127.0.0.1:8090/hotfix?module_name=<模块名>,body 同带
-    // module_name=<模块名>(双带);成败按传输
-    // 事实——引擎没起(ECONNREFUSED)如实 failed,2xx 也只到「已发送(未确认)」。
+    // Default hot-reload request (user directive 2026-11-06): with no action name configured, a save immediately POSTs
+    // http://127.0.0.1:8090/hotfix?module_name=<moduleName>, body also carrying
+    // module_name=<moduleName> (carried twice); success/failure follows transport
+    // facts—engine not up (ECONNREFUSED) truthfully failed; 2xx only reaches 'sent (unconfirmed)'.
     const runDefaultHotfix = (): void => {
       const injected = options.defaultHotfix ?? {};
       // IDE-UX-009: capture the endpoint the request actually went to; the
@@ -824,15 +824,15 @@ export function setupHotReload(
         }
       );
     };
-    // IDE-HOT-102:审计五要素(谁/何时/文件/通道/结果)的「谁」与日志行——
-    // 触发源缺省 watcher-auto(自动监视);通道面、actionName 回落面与 def 闸
-    // 拦下面共用同一行式(「何时」由 OUTPUT 通道行前缀时间承担)。
+    // IDE-HOT-102: the 'who' of the audit's five elements (who/when/file/channel/result) and the log line—
+    // trigger source defaults to watcher-auto (automatic watching); the channel face, the actionName fallback face and the def gate
+    // hold face share one line format ('when' is carried by the OUTPUT channel line-prefix time).
     const channelAuditSource = options.auditSource ?? 'watcher-auto';
     const auditLine = (channelLabel: string, files: readonly string[], resultText: string): void => {
       status.log(`审计: 触发源=${channelAuditSource} | 文件=${files.length} 个 | 通道=${channelLabel} | 结果=${resultText}`);
-      // 文件变化元信息(方案 B):审计行之后逐文件补一行元信息(module/process/
-      // sha256/version),与 python 索引日志同一格式。懒异步解析,不阻塞发送;
-      // 未注入解析器(测试/未接线)零 IO,解析失败只少一行审计不抛。
+      // File-change meta-info (plan B): after the audit line, one meta-info line per file (module/process/
+      // sha256/version), same format as the python index log. Lazy-async parsing, does not block sending;
+      // resolver not injected (tests/unwired) = zero IO; a parse failure just loses one audit line, never throws.
       const metaResolver = options.fileChangeMeta;
       if (!metaResolver) {
         return;
@@ -843,24 +843,24 @@ export function setupHotReload(
           .then(meta => status.log(`文件元信息: ${formatFileChangeMeta(meta)}`), () => undefined);
       }
     };
-    // HR-PR-08 provider 插槽发送面(键开才进链):应答者胜,结果如实映射
-    // 既有状态/审计/指纹撤回面;无人应答(null=注册表空/全不应答)回落
-    // 既有默认热更面,不冒充、不空转。
+    // HR-PR-08 provider slot send face (only in the chain when the key is on): first responder wins; results map truthfully
+    // onto the existing state/audit/fingerprint-withdrawal faces; no responder (null = registry empty/all declined) falls back
+    // to the existing default hot-reload face, no impersonation, no idle spinning.
     const runViaProvider = (lifecycle: HotReloadResolvedLifecycle): void => {
-      // .then 工厂起调:实现同步抛错也落拒绝分支(不在事件边界裸抛)。
-      // 双名发送面(HR-DOD-001/RUST-440):逐文件经生命周期槽 resolveModule→
-      // prepareRequest 解析出 requestModule(实际发送名,书 §19.1),经 send 的
-      // moduleIdentities 上线路——只送短名,UI 展示名(fullModule)不上线路。
-      // 解析不出(无根/歧义/非 py/__init__)该文件 moduleIdentities 置空串=视同
-      // 未给(HR-HTTP-002),走既有推导面,不因收口丢文件;全不可解析=请求形状与
-      // 增量前逐字一致(不带 moduleIdentities,零配置零漂移)。
+      // .then factory invocation: an implementation throwing synchronously still lands in the rejection branch (no bare throw at the event boundary).
+      // Dual-name send face (HR-DOD-001/RUST-440): per file through the lifecycle slot
+      // prepareRequest resolves requestModule (the actual sent name, book §19.1), through send's
+      // moduleIdentities onto the wire — only the short name goes out; the UI display name (fullModule) never goes on the wire.
+      // Unresolvable (no root/ambiguous/non-py/__init__): the file's moduleIdentities is set to an empty string = treated as
+      // not given (HR-HTTP-002), falls back to the existing derivation; the file is not dropped due to the closure; when all are unresolvable the request shape is
+      // verbatim identical to pre-increment (no moduleIdentities, zero config zero drift).
       void Promise.resolve()
         .then(() => {
           const scriptRoot = options.defaultHotfix?.resolveScriptRoot?.() ?? '';
           const scriptRoots = options.defaultHotfix?.resolveScriptRoots?.() ?? [];
-          // HR-MOD-006:多根=scriptRoots 在前 + 单根便捷形态在后,同解析核保序
-          // 去重;有序即优先级(索引小=优先),>1 才附 rootPriority——单根路径
-          // 逐字不变(只传 scriptRoots 单元素)。
+          // HR-MOD-006: multiple roots = scriptRoots first + single-root convenience form last, same resolution core preserves order
+          // dedup; order is priority (lower index = higher priority), rootPriority attached only when >1 — single-root path
+          // verbatim unchanged (only passes a one-element scriptRoots).
           const ordered = [...scriptRoots, ...(scriptRoot.length > 0 ? [scriptRoot] : [])]
             .map(canonicalizeScriptFilePath)
             .filter(root => root.length > 0)
@@ -933,21 +933,21 @@ export function setupHotReload(
           reportActionError(error);
         });
       };
-      // IDE-REV-021:该次发送逐文件落双维台账——targetId/rootId 解不到的
-      // 维度如实不落;结果仍只有 sent-unverified/failed 两态(无回执管道,
-      // 传输/执行成功≠应用成功,绝不记成功态)。
-      // IDE-HOT-102:actionName 回落通道的台账记录带触发源与通道
-      // (actionName:<名>),与通道发送面共用审计五要素语义。
+      // IDE-REV-021: this send records a two-dimensional ledger per file — targetId/rootId unresolvable
+      // dimension recorded honestly when absent; the result still has only two states sent-unverified/failed (no receipt pipeline,
+      // transport/execution success != apply success, never record a success state).
+      // IDE-HOT-102: actionName fallback channel ledger records carry the trigger source and channel
+      // (actionName:<name>), sharing the audit five-element semantics with the channel send face.
       const fallbackChannel = `actionName:${settings.actionName}`;
       const recordOutcomes = (targetId: string | null, outcome: HotReloadDeliveryOutcome, detail?: string): void => {
-        // HR-WATCH-008:脚本/命令动作整批一果,失败即整批撤回指纹(同内容照发)
+        // HR-WATCH-008: script/command actions share one batch outcome; on failure the whole batch's fingerprint is withdrawn (same content still sent)
         if (outcome === 'failed') {
           triggers.forEach(forgetSentFailed);
         }
-        // RUST-386(HR-UI-013):成功结果摘要(通知面独立于台账,无
-        // targetState/无目标也照实报)。失败面不在此弹——actionName 失败
-        // 只走 reportActionError,其余发送路径只走 notifyBatchResult,
-        // 同一完成不双弹。
+        // RUST-386 (HR-UI-013): success result summary (notification face is independent of the ledger, no
+        // targetState/no-target reported honestly too). The failure face is not raised here — actionName failure
+        // only goes through reportActionError; the other send paths only go through notifyBatchResult,
+        // one completion never double-notifies.
         if (outcome !== 'failed') {
           notifyBatchResult('已发送(未校验业务回执)', false);
         }
@@ -974,9 +974,9 @@ export function setupHotReload(
         }
         auditLine(fallbackChannel, triggers, outcome === 'failed' ? '失败' : '已发送(未校验业务回执)');
       };
-      // IDE-REV-023:applied 核验接线。注解口只给仍未确认(sent-unverified)的
-      // 记录追加阻塞/超时原因——绝不动 accepted/applied/failed,recordedAt 原样
-      // 保留(注解不是新发送);同因去重防重复追注。
+      // IDE-REV-023: applied verification wiring. The annotation port only gives still-unconfirmed (sent-unverified)
+      // records the blocking/timeout reason — never touches accepted/applied/failed, recordedAt verbatim
+      // preserved (annotations are not new sends); same-cause dedup prevents repeated annotation.
       const noteStillUnverified = (
         wiring: HotReloadTargetStateWiring,
         key: { rootId: string; targetId: string },
@@ -994,8 +994,8 @@ export function setupHotReload(
           attempt
         });
       };
-      // 核验窗口到点结算:仍未确认只注解超时(不冒充失败也不冒充 applied);
-      // IDE-AUD-005:结算绑定所属发送代际,记录已换代(更新的发送在途)则不动
+      // Verification window settlement on expiry: still-unconfirmed only annotates timeout (not impersonating failure nor applied);
+      // IDE-AUD-005: settlement is bound to its send generation; if the record has been superseded (a newer send in flight) it does not touch
       const scheduleAppliedSettle = (
         wiring: HotReloadTargetStateWiring,
         key: { rootId: string; targetId: string },
@@ -1025,12 +1025,12 @@ export function setupHotReload(
         }, HOT_RELOAD_APPLIED_SETTLE_MS);
         settleHandles.add(handle);
       };
-      // IDE-HOT-102:部署通道发送——配置了 hotReload 通道时整批走通道回执流
-      // (transport.send 逐条回执直接喂台账),不回落 actionName 通道;无 wiring
-      // 解不到 root 的文件仍发送(单组 '' 键)但不落台账。发送核心(发送代际
-      // 建立/冻结基准 await/全分支 digest 落账/applied 双证核验/代际绑定结算)
-      // 抽到 hotReloadChannelSend,与失败目标重试共用同一实现(二轮交叉修复:
-      // 部署通道失败重试接回同一通道,不再各自复刻回执流)。
+      // IDE-HOT-102: deployment channel send — when a hotReload channel is configured the whole batch goes through the channel receipt flow
+      // (transport.send per-item receipts feed the ledger directly), does not fall back to the actionName channel; no wiring
+      // can resolve root: files are still sent (single-group '' key) but not recorded in the ledger. The send core (send generation
+      // build/freeze baseline await/all-branch digest accounting/applied double-evidence verification/generation-bound settlement)
+      // extracted to hotReloadChannelSend, sharing one implementation with failed-target retry (round-2 cross fix:
+      // deployment-channel failed retry rejoins the same channel, no longer replicating the receipt flow separately).
       const sendViaChannel = (transport: ReloadTransport, channelTargetId: string): void => {
         const wiring = options.targetState;
         void sendFilesViaReloadChannel({
@@ -1046,9 +1046,9 @@ export function setupHotReload(
           source: channelAuditSource
         }).then(({ sentCount, failedCount }) => {
           annotateStaleResponses(triggers);
-          // HR-WATCH-008:逐文件精确撤回——最新回执为 failed 的文件才撤指纹,
-          // 已送达文件的去重不受影响;RUST-419:同时收第一条 failed 明细
-          // (分类后的可用错误)供部分失败汇总呈现
+          // HR-WATCH-008: per-file precise withdrawal — only files whose latest receipt is failed get their fingerprint withdrawn,
+          // delivered files' dedup unaffected; RUST-419: also collect the first failed detail
+          // (usable errors after classification) for the partial-failure summary presentation
           let firstFailedDetail = '';
           if (failedCount > 0 && wiring) {
             for (const file of triggers) {
@@ -1074,11 +1074,11 @@ export function setupHotReload(
                 ? `部分失败(${failedCount} 失败/${sentCount} 已发)${firstFailedDetail ? `:${firstFailedDetail}` : ''}`
                 : allApplied ? `已应用(${sentCount})——引擎回执指纹已核验`
                   : `已发送(${sentCount})——未确认引擎应用`;
-          // F4:通道审计行带目标标识(状态/审计面区分目标;通道名仍是
-          // transport.kind,通道=前缀断言不受影响)
+          // F4: channel audit rows carry a target identifier (state/audit faces distinguish targets; the channel name is still
+          // transport.kind, channel = prefix assertion unaffected)
           auditLine(`${transport.kind} 目标=${channelTargetId}`, triggers, result);
-          // RUST-386:通道成功摘要(失败面下方 reportActionError 已报,
-          // 不双弹)
+          // RUST-386: channel success summary (the failure face below was already reported by reportActionError,
+          // no double notification)
           if (failedCount === 0) {
             notifyBatchResult(result, false);
           }
@@ -1091,15 +1091,15 @@ export function setupHotReload(
           } else {
             updateStatus(() => status.setSentUnverified());
           }
-          // 组内错误已在 catch 落账 failed,这里按汇总如实上报一次(部分
-          // 失败也上报,动作名回落面的 fail() 同口径:失败即报)。
+          // Intra-group errors were already recorded failed in the catch; here reported once per the summary (partial
+          // failures also reported; same semantics as the actionName fallback face's fail(): a failure is reported).
           if (failedCount > 0) {
             updateStatus(() => reportActionError(new Error(`通道 ${transport.kind} 发送失败:${failedCount} 个文件未送达`)));
           }
         }, (error: unknown) => {
-          // HR-WATCH-008:整批异常无法区分逐文件结果——无回执(未确认送达)
-          // 或回执为 failed 的文件一律撤指纹,允许同内容重发;回执查询自身
-          // 抛错时退化为整批撤回,绝不因撤回吞掉失败上报面
+          // HR-WATCH-008: whole-batch exception cannot distinguish per-file results — no receipt (delivery unconfirmed)
+          // or receipt-failed files all have fingerprints withdrawn, allowing resend of same content; the receipt query itself
+          // when it throws, degrades to whole-batch withdrawal; never swallows the failure-report face due to withdrawal
           try {
             for (const file of triggers) {
               const rootId = wiring?.resolveRootId(file);
@@ -1120,8 +1120,8 @@ export function setupHotReload(
         });
       };
       const start = (targetId: string | null): void => {
-        // RT-10:applied 核验窗口统一锚定「发送发起时点」——与重试路径
-        // (resendHotReloadTarget 的 sentAt)同语义,响应晚到不后移窗口。
+        // RT-10: the applied verification window is uniformly anchored at "the send initiation point" — with the retry path
+        // (resendHotReloadTarget's sentAt) same semantics; a late response does not shift the window later.
         const sentAt = now();
         const wiring = options.targetState;
         const attemptsAtSend = new Map<string, number | undefined>();
@@ -1133,14 +1133,14 @@ export function setupHotReload(
             }
           }
         }
-        // IDE-REV-022:真实 HTTP 响应到达即回执面——recordHttpDelivery 按传输
-        // 事实落账(2xx=未确认送达/非 2xx=failed),2xx 且有回包才尝试 accepted
-        // 升格(applyAcceptedReceipt 只认协议逐字段符合,未知响应保持未确认);
-        // 脚本/命令动作无响应面,回落 recordOutcomes 的 sent-unverified/failed。
-        // IDE-AUD-006:发送前冻结内容核验基准——runAction 之前读一次所发内容算
-        // sha256(每次 start 各自的基准,后续发送不串),响应后核验全用它并带进
-        // 台账 sentDigest;绝不响应后再读文件当前内容冒充所发版本(响应后文件
-        // 已变不影响判定)。读取失败=无基准(如实 undefined,核验面注解阻塞)。
+        // IDE-REV-022: the real HTTP response arriving is the receipt face — recordHttpDelivery per transport
+        // facts recorded (2xx = delivery unconfirmed / non-2xx = failed); only 2xx with a response body attempts accepted
+        // upgrade (applyAcceptedReceipt only accepts protocol field-by-field conformance; unknown responses stay unconfirmed);
+        // script/command actions have no response face, falling back to recordOutcomes' sent-unverified/failed.
+        // IDE-AUD-006: freeze the content verification baseline before sending — before runAction, read the sent content once and compute
+        // sha256 (each start has its own baseline; later sends do not cross), after the response verify with it and carry into
+        // the ledger sentDigest; never after the response re-read the file's current content to impersonate the sent version (post-response file
+        // changes do not affect the verdict). Read failure = no baseline (honestly undefined, the verification face annotates blocking).
         const baselineReader = options.targetState?.readFileContent;
         const baselineReads = new Map<string, Promise<string | undefined>>();
         if (baselineReader) {
@@ -1172,30 +1172,30 @@ export function setupHotReload(
             if (staleSinceFire(file) && wiring.store.get(key, file)?.attempt !== attemptsAtSend.get(file)) {
               continue;
             }
-            // IDE-REV-027:回包体喂引擎 digest 证据册(册内判协议与归属)
+            // IDE-REV-027: response body feeds the engine digest evidence register (protocol and attribution judged within the register)
             options.noteEngineDigest?.(key, file, response.body);
-            // 观察者只在响应到达时触发 → 传输已成功,分类按 status 走
+            // the observer triggers only when the response arrives → transport succeeded, classification goes by status
             const record = recordHttpDelivery(wiring.store, key, file, { ok: true, status: response.status }, {});
-            // HR-WATCH-008:非 2xx=投递失败,撤回去重指纹(同内容变更照发,
-            // 不因一次失败永久跳过)
+            // HR-WATCH-008: non-2xx = delivery failure, withdraw the dedup fingerprint (same-content changes still sent,
+            // not permanently skipped after one failure)
             if (record.outcome === 'failed') {
               forgetSentFailed(file);
             }
-            // IDE-AUD-005:该次发送的代际——回执/注解/核验结算全绑定它,旧代
-            // 异步结果绝不改新代记录(晚到的第一次核验不翻第二次的失败)
+            // IDE-AUD-005: this send's generation — receipts/annotations/verification settlement all bind to it; the old generation
+            // async results never modify the new-generation record (a late first verification does not flip the second failure)
             const attempt = record.attempt;
             if (record.outcome === 'sent-unverified' && typeof response.body === 'string' && response.body.length > 0) {
               applyAcceptedReceipt(wiring.store, key, file, response.body, { attempt });
-              // IDE-REV-023:applied 双证核验(可信 digest+已验证回执)——以发送
-              // 时点冻结的基准比对(IDE-AUD-006),对得上才升格 applied;无读取
-              // 通道/基准不可读/回执不合规/digest 不符一律不升格,阻塞原因如实
-              // 注解进仍未确认的记录
+              // IDE-REV-023: applied double-evidence verification (trusted digest + verified receipt) — anchored at send
+              // -time frozen baseline comparison (IDE-AUD-006); only on match upgrade to applied; no read
+              // channel/baseline unreadable/receipt non-conforming/digest mismatch: never upgrade, blocking reason honestly
+              // annotated into the still-unconfirmed record
               if (!baselineReader) {
                 noteStillUnverified(wiring, key, file, 'applied 核验阻塞:无内容读取通道,digest 无基准', attempt);
               } else {
-                // 回执 file 不在本次发送批(异常/伪造接收端回包)时 baselineReads
-                // 无该键——旧实现对 undefined 取 .then 抛 TypeError 中断回执回调
-                // 批处理;回落「无基准保持未确认」而非崩溃。
+                // when the receipt's file is not in this send batch (exception/spoofed receiver response) baselineReads
+                // lacks that key — the old implementation did .then on undefined, throwing a TypeError that interrupted the receipt callback
+                // the batch processing; falling back to "no baseline stays unconfirmed" rather than crashing.
                 const sentDigestPromise = baselineReads.get(file);
                 if (sentDigestPromise === undefined) {
                   noteStillUnverified(
@@ -1217,9 +1217,9 @@ export function setupHotReload(
                       );
                       return;
                     }
-                    // IDE-AUD-006:发送时点冻结的基准带进台账(可审计);代际守卫下
-                    // 只在当前代写(换代则拒,旧代基准不污染新代记录),且不改写
-                    // 已升格的 outcome(accepted/applied 原样保留)
+                    // IDE-AUD-006: the send-time frozen baseline is carried into the ledger (auditable); under the generation guard
+                    // writes only to the current generation (reject on generation change; old-generation baseline does not pollute the new-generation record), and does not rewrite
+                    // already-upgraded outcomes (accepted/applied preserved verbatim)
                     const currentAtWrite = wiring.store.get(key, file);
                     if (currentAtWrite) {
                       wiring.store.record(key, file, currentAtWrite.outcome, { sentDigest, attempt });
@@ -1236,10 +1236,10 @@ export function setupHotReload(
               }
               scheduleAppliedSettle(wiring, key, file, sentAt, attempt);
             }
-            // HR-WATCH-011:响应相对本代发送已过期(文件又定稿新版本)→ 台账
-            // 记录如实注解,读者不会把旧响应误读成新版本的成功依据;只注解
-            // sent-unverified(accepted/applied 是发送内容的事实,锚定冻结
-            // 基准,不冒充),绑定本代 attempt(新代记录不背旧响应的注解)
+            // HR-WATCH-011: the response is expired relative to this generation's send (the file finalized a new version) → the ledger
+            // records annotate honestly, so readers will not misread the old response as success evidence for the new version; annotates only
+            // sent-unverified (accepted/applied are facts about the sent content, anchored at the frozen
+            // baseline, not impersonated), bound to this generation's attempt (the new-generation record does not carry the old response's annotation)
             if (staleSinceFire(file)) {
               noteStillUnverified(wiring, key, file, STALE_RESPONSE_NOTE, attempt);
             }
@@ -1249,14 +1249,14 @@ export function setupHotReload(
         const sendOptions: HotReloadSendOptions | undefined = options.targetState
           ? { onHttpResponse: handleResponse }
           : undefined;
-        // 无人值守通道:同步异常与异步拒绝都在事件边界收口,不能变成未处理拒绝。
+        // Unattended channel: both sync exceptions and async rejections are closed at the event boundary, never becoming unhandled rejections.
         try {
           void Promise.resolve(runAction(settings.actionName, sendOptions)).then(
-            // AUD-053:quick action 通道以 false=未执行/失败(runByName 找不
-            // 到动作/根目录缺失)且 resolve 不 reject——旧实现成功回调里仍
-            // 记 sent-unverified,false 必须如实记 failed。true/void 等其余
-            // 无业务回执可校验:只记未确认,禁标成功(HR-STATE 系列另立项);
-            // 有响应面则 handleResponse 已按传输事实落账,不再覆盖
+            // AUD-053: quick action channel treats false = not executed/failed (runByName not found
+            // action/root directory missing) and resolve does not reject — the old implementation still
+            // recorded sent-unverified; false must honestly be recorded failed. true/void and other
+            // values with no business receipt to verify: only record unconfirmed, marking success forbidden (HR-STATE series tracked separately);
+            // when there is a response face, handleResponse has already recorded per transport facts, no longer overwritten
             echoed => {
               if (echoed === false) {
                 if (!responseSeen) {
@@ -1290,18 +1290,18 @@ export function setupHotReload(
         return;
       }
       if (settings.actionName.length === 0) {
-        // 未配动作名不再空转(旧行为 setSkippedNoAction):改发默认热更请求。
-        // 走到这里说明 def 结构闸已放行本批,结构性 def 变更照旧拦下不发。
-        // HR-PR-08:键开时先问发送 provider 注册表(应答者胜),无人应答
-        // 才落默认热更面;键关=面不进链,行为与既有完全一致。
+        // No action name configured: no longer spins idly (old behavior setSkippedNoAction): sends the default hot-reload request instead.
+        // Reaching here means the def structure gate has passed this batch; structural def changes are still blocked and not sent.
+        // HR-PR-08: when the key is on, first ask the send provider registry (responder wins); when no one responds
+        // then fall to the default hot-reload face; key off = face not in the chain, behavior identical to before.
         if (settings.sendViaProviders) {
-          // RUST-412:注册表解析(canSend 是第三方同步代码)与回落默认热更整段
-          // 挪进微任务,不占 fire 回调同步段——语言服务(hover/definition 同
-          // 事件循环)的尾延迟不该被派发决议吃掉;键开=本段延一跳,键关分支
-          // 逐字保留(下面 runDefaultHotfix 仍在同步段)。
-          // 双名发送面(HR-DOD-001/RUST-440):经 resolveLifecycle 合成生命周期槽
-          // (实现自带槽优先,缺槽回落缺省组合核)——provider 只是一个通道,双名
-          // 解析在槽上。
+          // RUST-412: registry resolution (canSend is third-party sync code) and the default hot-reload fallback section
+          // moved into a microtask, not occupying the fire callback sync segment — language services (hover/definition same
+          // event loop) tail latency should not be eaten by dispatch decisions; key on = this segment deferred one tick, key-off branch
+          // preserved verbatim (runDefaultHotfix below still in the sync segment).
+          // Dual-name send face (HR-DOD-001/RUST-440): resolveLifecycle composes the lifecycle slot
+          // (the implementation's own slot takes priority, missing slot falls back to the default composition core) — provider is just one channel, dual-name
+          // resolution happens on the slot.
           void Promise.resolve().then(() => {
             const lifecycle = providerHost.registry.resolveLifecycle(buildEngineProfile({}));
             if (lifecycle) {
@@ -1316,32 +1316,32 @@ export function setupHotReload(
         return;
       }
       if (options.targetState) {
-        // 目标解析本身失败/拒绝:如实按无目标发送(不落台账),动作照常执行
+        // Target resolution itself fails/rejects: honestly send as no-target (no ledger), the action executes normally
         void Promise.resolve(options.targetState.resolveTargetId(settings.actionName)).then(start, () => start(null));
       } else {
         start(null);
       }
     };
-    // IDE-REV-024:def 结构闸——批内 .def 文件先做结构指纹对比:结构性变化
-    // (序列化/RPC 参数面)整批不发普通 reload,状态回落就绪(不是失败)并提
-    // 示需重启;无基线/内容不可读/无读取通道证明不了无结构变化,一律保守不
-    // 发;非结构 def(注释/空白/顺序)与纯 Python 批照常发送。基线逐次滚动。
-    // RT-3:判定面抽到 hotReloadDefGate,fail 与失败目标重试共用同一实例与
-    // 同一基线册(可注入),重试不复用判定就会让结构性 def 经重试通道下发。
+    // IDE-REV-024: def structure gate — within-batch .def files first get structural fingerprint comparison: structural changes
+    // (serialization/RPC parameter faces): the whole batch does not send a normal reload; state falls back to ready (not failure) and raises
+    // a restart-needed flag; no baseline/unreadable content/no read channel cannot prove no structural change, so conservatively always do not
+    // send; non-structural defs (comments/whitespace/order) and pure Python batches still send. Baseline rolls per batch.
+    // RT-3: the verdict face is extracted to hotReloadDefGate; fail and failed-target retry share the same instance and
+    // the same baseline register (injectable); retry reusing the verdict would let structural defs go out via the retry channel.
     const warnRestart = (text: string): void => {
       if (notifyMode() === 'silent') {
-        // HR-UI-013:silent 全静默;拦截事实照旧落审计/状态栏/历史,不丢。
+        // HR-UI-013: silent is fully silent; interception facts still land in the audit/status bar/history, not lost.
         return;
       }
       try {
         void Promise.resolve(vscode.window.showWarningMessage(text)).catch(() => undefined);
       } catch {
-        // VS Code 关闭期间提示 API 可能不可用,闸门决策不受影响
+        // During VS Code shutdown the notification API may be unavailable; the gate decision is unaffected
       }
     };
     const gateDefChanges = (): void => {
-      // 纯 Python 批同步放行(与抽闸前行为逐字一致,不引入微任务延迟);
-      // 配置文件批(RUST-336)同走闸链,只是判定面换成配置校验
+      // Pure Python batches pass through synchronously (verbatim identical to pre-extraction behavior, no microtask latency);
+      // config file batches (RUST-336) go through the same gate chain, only the verdict face swaps to config validation
       const hasDef = triggers.some(file => file.toLowerCase().endsWith('.def'));
       const configFiles = triggers.filter(isHotReloadConfigFile);
       if (!hasDef && configFiles.length === 0) {
@@ -1350,39 +1350,39 @@ export function setupHotReload(
       }
       const block = (reasons: readonly string[]): void => {
         updateStatus(() => status.setRestartRequired([...reasons], triggers));
-        // IDE-HOT-100:拦下通知状态机标 RESTART_REQUIRED 呈现(与日志同源);
-        // 拦下本身是 HOT-005 的既有面,这里只多一个呈现通知。
+        // IDE-HOT-100: the blocking notification state machine marks RESTART_REQUIRED presentation (same source as logs);
+        // blocking itself is HOT-005's existing face; here there is just one extra presentation notification.
         options.onRestartRequired?.(settings.actionName, triggers, [...reasons]);
         const first = reasons[0] ?? 'def 结构待核';
-        // IDE-HOT-102:def 闸拦下的重载也进审计——通道记为「拦截:需重启」,
-        // 结果=拦截原因,与通道发送/actionName 回落共用五要素语义(谁/何时/
-        // 文件/通道/结果);「何时」由 OUTPUT 通道行前缀时间承担。
+        // IDE-HOT-102: def-gate-blocked reloads also enter the audit — the channel is recorded as "blocked: restart required",
+        // result = block reason, sharing five-element semantics with channel send/actionName fallback (who/when/
+        // file/channel/result); "when" is carried by the OUTPUT channel line's prefix timestamp.
         auditLine('拦截:需重启', triggers, `未发送——${first}${reasons.length > 1 ? ` 等 ${reasons.length} 项` : ''}`);
         warnRestart(`结构性 def 变更需要重启,本次不发普通 reload: ${first}${reasons.length > 1 ? ` 等 ${reasons.length} 项` : ''}`);
       };
-      // RUST-336 配置闸拦下:不发普通 reload,但**不**称需重启——拦的是
-      // 内容本身有问题(修复前重启也起不来),诚实口径是修好再发;审计
-      // 通道记「拦截:配置校验失败」,与 def 闸共用五要素语义。状态机面
-      // 不推(与流水线语法闸 blocked 同口径:不 fire 不推状态)。
+      // RUST-336 config gate block: no normal reload is sent, but **not** called restart-needed — what is blocked is
+      // the content itself being broken (it would not start before the fix either); the honest call is fix-then-send; the audit
+      // channel records "blocked: config validation failure", sharing five-element semantics with the def gate. The state machine face
+      // does not push (same semantics as the pipeline syntax gate blocked: no fire, no push).
       const blockConfig = (reasons: readonly string[]): void => {
         const first = reasons[0] ?? '配置校验失败';
         auditLine('拦截:配置校验失败', triggers, `未发送——${first}${reasons.length > 1 ? ` 等 ${reasons.length} 项` : ''}`);
         warnRestart(`配置文件校验失败,本次不发普通 reload(修复后再次保存即重发): ${first}${reasons.length > 1 ? ` 等 ${reasons.length} 项` : ''}`);
       };
-      // RUST-336 配置闸放行面:内容校验通过的配置变更也不走模块热更
-      // (引擎按 python 模块重载,XML 配置没有可发的 module_name),生效
-      // 通道本就是重启——按 def 闸同款需重启面呈现(状态机/审计/警告),
-      // 校验通过让重启决策有依据。
+      // RUST-336 config gate pass face: config changes that pass content validation also do not go through module hot-reload
+      // (the engine reloads by python module; XML config has no sendable module_name), the effective
+      // channel is inherently a restart — presented with the same restart-needed face as the def gate (state machine/audit/warning),
+      // so a passed validation gives the restart decision a basis.
       const blockConfigRestart = (reasonText: string): void => {
         updateStatus(() => status.setRestartRequired([reasonText], triggers));
         options.onRestartRequired?.(settings.actionName, triggers, [reasonText]);
         auditLine('拦截:配置变更需重启', triggers, `未发送——${reasonText}`);
         warnRestart(`配置文件变更不走模块热更,需重启引擎生效: ${reasonText}`);
       };
-      // RUST-398(HR-HASH-011):types.xml 变化影响报告——会话基线:该文件
-      // 首次在本会话经管道见到即建档(变更面自下次起报告),此后变化做
-      // before/after reverse-dependency 分析。types.xml 属配置,永不自动
-      // 应用;受影响 .def 按 RUST-397 同判据需重启,报告并入需重启理由。
+      // RUST-398 (HR-HASH-011): types.xml change impact report — session baseline: this file
+      // is filed on first sight in this session via the pipeline (impact face reported from the next change on); subsequent changes get
+      // before/after reverse-dependency analysis. types.xml is config, never auto-
+      // applied; affected .defs per RUST-397's same criterion need a restart, and the report merges into the restart reasons.
       const buildTypesImpact = async (): Promise<string | null> => {
         const typesXmlFiles = configFiles.filter(isTypesXmlBasename);
         if (typesXmlFiles.length === 0) {
@@ -1407,8 +1407,8 @@ export function setupHotReload(
             continue;
           }
           const report = analyzeTypesImpact({ beforeTypesXml: before, afterTypesXml: after, defs });
-          // RUST-403:依赖图闭包命中数记账(受影响 .def 数;影响分析是唯一
-          // 依赖遍历面,统计口径=实际遍历到的节点数)
+          // RUST-403: dependency-graph closure hit accounting (affected .def count; impact analysis is the only
+          // dependency-traversal face; the statistic is the actual number of nodes traversed)
           options.fingerprintStats?.recordDependencyTraversal(report.affectedDefCount);
           lines.push(
             defs.length === 0
@@ -1418,11 +1418,11 @@ export function setupHotReload(
         }
         return lines.join(';');
       };
-      // RUST-399(HR-HASH-012):entities.xml 注册项变化影响报告——会话基线:
-      // 该文件首次在本会话经管道见到即建档(变更面自下次起报告),此后变化做
-      // before/after 注册项对比。注册表是引擎装载期结构面:注册项变化即注册表
-      // 版本变化,Python reload 不替代(默认不发 Python 热更请求替代结构变更),
-      // 报告并入需重启理由。不需要收集 .def(受影响实体即变化集本身)。
+      // RUST-399 (HR-HASH-012): entities.xml registration change impact report — session baseline:
+      // this file is filed on first sight in this session via the pipeline (impact face reported from the next change on); subsequent changes get
+      // before/after registration comparison. The registry is an engine load-time structural face: a registration change is the registry
+      // version change; Python reload does not substitute (by default no Python hot-reload request substitutes for structural changes),
+      // the report merges into the restart reasons. No need to collect .defs (affected entities are the change set itself).
       const buildEntitiesImpact = async (): Promise<string | null> => {
         const entitiesXmlFiles = configFiles.filter(isEntitiesXmlBasename);
         if (entitiesXmlFiles.length === 0) {
@@ -1450,7 +1450,7 @@ export function setupHotReload(
         }
         return lines.join(';');
       };
-      // 批内配置影响报告(types.xml + entities.xml):并入需重启理由/审计
+      // In-batch config impact report (types.xml + entities.xml): merges into restart reasons/audit
       const buildConfigImpact = async (): Promise<string | null> => {
         const parts: string[] = [];
         const typesLine = await buildTypesImpact();
@@ -1463,8 +1463,8 @@ export function setupHotReload(
         }
         return parts.length > 0 ? parts.join(';') : null;
       };
-      // RUST-336:批内配置文件内容校验(良构+types.xml 值域/一致性);
-      // 有致命发现拦下报校验失败,零发现走需重启面(配置永不走普通通道)
+      // RUST-336: in-batch config file content validation (well-formedness + types.xml value ranges/consistency);
+      // a fatal finding blocks and reports validation failure; zero findings go through the restart-needed face (config never uses the normal channel)
       const gateConfig = (then: () => void): void => {
         if (configFiles.length === 0) {
           then();
@@ -1478,7 +1478,7 @@ export function setupHotReload(
         void checkHotReloadConfigFiles(triggers, readConfig).then(verdict => {
           if (verdict.reasons.length > 0) {
             blockConfig(verdict.reasons);
-            // 影响报告是事实面(内容有问题也如实报影响),不阻塞校验失败面
+            // The impact report is a fact face (impact reported honestly even when content is broken); it does not block the validation-failure face
             void buildConfigImpact().then(line => {
               if (line) {
                 status.log(`配置影响报告: ${line}`);
@@ -1486,7 +1486,7 @@ export function setupHotReload(
             });
             return;
           }
-          // 影响报告并入需重启理由(受影响 .def / 实体注册表同判据需重启,不自动热更)
+          // The impact report merges into restart reasons (affected .defs / entity registry share the same restart-needed criterion, not auto hot-reload)
           void buildConfigImpact().then(line => {
             blockConfigRestart(line ? `内容校验通过;${line}` : '内容校验通过');
           });
@@ -1501,11 +1501,11 @@ export function setupHotReload(
           block(verdict.reasons);
           return;
         }
-        // F1:只有放行且即将真实发送的批次才前滚基线(commit)——被拦批次
-        // 绝不滚动,否则第二次发送同一内容指纹相同即绕过需重启。F1 四轮:
-        // commit 凭本批自己的令牌认领快照(被拦批不入认领队列,同文件集的
-        // 并发批各归各)。前滚失败不阻塞发送(保守面在判定,不在前滚;下次
-        // 判定按旧基线保守拦)。
+        // F1: only batches that pass and are about to actually send roll the baseline forward (commit) — blocked batches
+        // never roll, or the second send with the same content fingerprint would bypass the restart need. F1 four rounds:
+        // commit claims the snapshot by its own batch token (blocked batches do not enter the claim queue; the same file-set's
+        // concurrent batches each claim their own). A forward-roll failure does not block sending (the conservative face is in the verdict, not the roll; next time)
+        // the verdict conservatively blocks per the old baseline).
         void Promise.resolve(defGate.commit?.(verdict.token)).catch(() => undefined);
         gateConfig(proceed);
       });
@@ -1513,49 +1513,49 @@ export function setupHotReload(
     gateDefChanges();
   };
 
-  // HR-PR-04 接线(HR-WATCH 纯核→live 触发链),两级形态:
-  // ①进料级 HotReloadSavePipeline——每文件尾窗去抖(同文件连发归并)、
-  //   max-delay 封顶、去重指纹/版本号册内建;稳定窗(HR-WATCH-007)/语法闸
-  //   (HR-WATCH-012)/波次冲口(HR-WATCH-013)/预览阈(HR-WATCH-016)随配置
-  //   键启用(键关=如实不做,不猜;替身经 pipelineFaces 只在键开时顶替)。
-  //   0 冲口=定稿即汇入合并池(缺省时序不变)。
-  // ②合并窗 HotReloadTrigger(既有全局去抖,与旧时序同感)——把同窗定稿
-  //   合成一批交给发送编排。def 结构闸「整批拦下」契约依赖同批共见,逐文件
-  //   直发会让混批里的 py 绕过闸,故合并窗必须在 fire 前兜住整批;波次窗
-  //   (>0)在进料级先归集,合并窗仍兜整批(双层窗,延迟如实叠加)。
-  // 同刻时序:offer 先排流水线去抖、后排合并窗,虚拟/真定时器都按插入序
-  // 先定稿后合并,单拍(测试 tick)内即完成「定稿→合并→fire」。
+  // HR-PR-04 wiring (HR-WATCH pure core → live trigger chain), two-level form:
+  // ① feed-level HotReloadSavePipeline — per-file tail-window debounce (same-file repeated sends merged),
+  //   max-delay cap, dedup fingerprint/version register built in; stable window (HR-WATCH-007)/syntax gate
+  //   (HR-WATCH-012)/wave flush (HR-WATCH-013)/preview threshold (HR-WATCH-016) follow the config
+  //   key enabled (key off = honestly do nothing, do not guess; stand-ins via pipelineFaces only replace when the key is on).
+  //   zero flush = finalization immediately merges into the merge pool (default timing unchanged).
+  // ② merge-window HotReloadTrigger (existing global debounce, same feel as the old timing) — takes finalizations within the same window
+  //   as one batch and hands it to the send orchestration. The def structure gate's "whole batch blocked" contract depends on shared visibility within the batch; per-file
+  //   direct sends would let py in a mixed batch bypass the gate, so the merge window must catch the whole batch before fire; the wave window
+  //   (>0) is grouped up front at the feed level, and the merge window still catches the whole batch (two-layer windows, latency honestly stacks).
+  // Same-tick timing: offer schedules the pipeline debounce first, then the merge window; virtual/real timers both follow insertion order — finalize first then merge,
+  // completing "finalize→merge→fire" within one tick (test tick).
   const pendingOut = new Set<string>();
   const trigger = new HotReloadTrigger(() => {
     const triggers = [...pendingOut];
     pendingOut.clear();
     if (triggers.length === 0) {
-      return; // 定稿全被拦/去重时合并窗空转:如实不 fire 不推状态
+      return; // When all finalizations are blocked/deduped the merge window spins idly: honestly no fire, no push
     }
     options.onPipelineQueueChanged?.();
     runFire(triggers);
   }, timers);
   let pipeline: HotReloadSavePipeline | undefined;
   if (options.pipelineQueue) {
-    // HR-UI-004 实时队列面:置一次闭锁(读 `let pipeline` 当前实例),随
-    // apply 重建仍指现行流水线;流水线未建时如实空队列,不猜。
+    // HR-UI-004 live queue face: latch the pipeline instance once (read `let pipeline`), and still operate the current
+    // pipeline after apply rebuild; when no pipeline exists, honestly queue empty, do not guess.
     options.pipelineQueue.current = () => {
       const snapshot = pipeline?.queueSnapshot() ?? { pending: [], previewHeld: [], wave: [] };
       return { ...snapshot, wave: [...new Set([...snapshot.wave, ...pendingOut])] };
     };
   }
-  // RUST-002 判据③:热更语法闸是最高频的 Python 脚本执行面(每次定稿一次),
-  // 原来每次 spawn 一个新解释器进程。改用常驻执行服务承载:一个解释器进程跑
-  // 任意多次 compile(),只在故障/超时后重建。失败语义两路分叉(纯核
-  // pythonExecSyntaxCompile):执行服务故障 reject → 闸门 fail-open 放行;
-  // 真语法错误 resolve ok:false → 闸门拦下。
+  // RUST-002 criterion ③: the hot-reload syntax gate is the highest-frequency Python script execution face (once per finalization),
+  // originally spawned a new interpreter process per spawn. Switching to a resident execution service: one interpreter process runs
+  // arbitrary many compile()s, rebuilt only after a fault/timeout. Failure semantics fork two ways (pure core
+  // pythonExecSyntaxCompile): execution-service fault → reject → gate fails open and lets it through;
+  // real syntax error → resolve ok:false → gate blocks.
   let execCompile: ReturnType<typeof createExecServiceCompile> | undefined;
-  // HR-WATCH-012 真语法闸:解释器解析一次随面建立(venv 深扫不进热更链路);
-  // 配置面重建 apply 时闸随建,执行服务随之换句柄(解释器路径变更自然刷新)
+  // HR-WATCH-012 real syntax gate: the interpreter parses once and is built with the face (venv deep scan does not enter the hot-reload path);
+  // when the config face is rebuilt at apply, the gate is built with it and the execution service gets a new handle (interpreter path change refreshes naturally)
   const buildRealSyntaxGate = (): SyntaxCheck => {
     const previous = execCompile;
-    // 捕获局部句柄:外层的 execCompile 会被后续重建重新赋值,闭包里读它
-    // 不会保住这里的赋值收窄(TS 不按「调用时已赋值」推断),局部 const 才稳。
+    // Capture a local handle: the outer execCompile gets reassigned by later rebuilds, and reading it in the closure
+    // would not preserve this narrowed assignment there (TS does not infer "assigned by call time"); a local const is stable.
     const handle = createExecServiceCompile({
       resolveInterpreter: () => resolveProfileInterpreter().interpreterPath,
       createService: interpreter => createPythonExecService({ interpreter })
@@ -1564,10 +1564,10 @@ export function setupHotReload(
     previous?.dispose();
     return createPythonSyntaxGate({
       resolveInterpreter: () => resolveProfileInterpreter().interpreterPath,
-      // 闸门契约是 compile(interpreter, content) 两参;常驻服务在创建时已按同一
-      // 解析器固定解释器,故闸门解析出的解释器形参在此显式忽略。
-      // **不可**直接写 handle.compile(单参):TS 少参数容忍会让 interpreter
-      // 落进 content 位,把解释器路径当源码编译,一切内容都被判成语法错。
+      // The gate contract is compile(interpreter, content) two args; the resident service already pins the interpreter at creation time by the same
+      // parser, so the gate's interpreter parameter is explicitly ignored here.
+      // **Never** call handle.compile directly with one arg (TS's missing-arg tolerance would let the interpreter
+      // land in the content slot, compiling the interpreter path as source code, and all content is judged a syntax error).
       compile: (_interpreter, content) => handle.compile(content),
       onUnavailable: reason => {
         status.log(`热更语法闸不可用: ${reason}`);
@@ -1580,18 +1580,18 @@ export function setupHotReload(
       stabilityWindowMs: current.stabilityWindowMs,
       batchFlushMs: current.batchFlushMs,
       batchPreviewThreshold: current.batchPreviewThreshold,
-      // HR-WATCH-007/012 快照读:稳定窗>0(两拍比对)或语法闸开(内容面)
-      // 才注入——闸没有内容就是死面,如实接通;窗 0 时核单拍直取内容
+      // HR-WATCH-007/012 snapshot read: stable window >0 (two-tick compare) or syntax gate on (content face)
+      // to inject — the gate with no content is a dead face, so honestly connect it; when window is 0, the core takes content in a single tick
       ...(current.stabilityWindowMs > 0 || current.syntaxGate
         ? { readSnapshot: options.pipelineFaces?.readSnapshot ?? readScriptSnapshot }
         : {}),
-      // HR-WATCH-012 语法闸:开关开启才注入(检查器故障放行,不拦热更)
+      // HR-WATCH-012 syntax gate: inject only when enabled (checker fault fails open, does not block hot-reload)
       ...(current.syntaxGate
         ? { checkSyntax: options.pipelineFaces?.syntaxCheck ?? buildRealSyntaxGate() }
         : {}),
-      // HR-WATCH-016 滞留可见性:预览滞留必须上日志,否则放行命令无从发现;
-      // RUST-341:八型诊断全量另落「KBEngine 热更诊断」通道(用户可审查
-      // 时间线),主日志的既有可见性契约不因新面而丢
+      // HR-WATCH-016 retention visibility: preview retention must be logged, otherwise the release command has nowhere to be discovered;
+      // RUST-341: all eight diagnostic shapes additionally land in the "KBEngine Hot Reload Diagnostics" channel (user can review
+      // the timeline), the main log's existing visibility contract is not lost due to the new face
       onDiagnostic: diagnostic => {
         options.onPipelineQueueChanged?.();
         diagnosticsPanel.push(diagnostic);
@@ -1605,19 +1605,19 @@ export function setupHotReload(
         for (const event of events) {
           pendingOut.add(event.uri);
         }
-        // offer 时已排的合并窗照旧走(不后移 fire 时机);在途窗已 fire 而
-        // 定稿晚到(稳定窗/封顶延迟的边缘路径)时才由这里补排,晚到文件
-        // 随下一批走,不丢
+        // When offer has a merge window already scheduled it still runs as before (does not push fire timing later); only when an in-flight window has fired and
+        // a late finalization arrives (stable window/cap-delay edge path) does it get rescheduled here, and late files
+        // go with the next batch, not lost
         if (!trigger.pending()) {
           trigger.schedule(current.debounceMs);
         }
       }
     });
 
-  // HR-WATCH-016 预览放行命令:闭锁 pipeline 变量,随 apply 重建仍操作当前
-  // 实例;滞留为空时如实报空,不假装放行。滞留面上日志(见 buildPipeline
-  // 的 onDiagnostic),命令入口从命令面板可达。命令随复合 disposable 一并
-  // 释放(subscriptions 只挂一条复合,见函数头注)。
+  // HR-WATCH-016 preview release command: latch the pipeline variable and still operate the current
+  // instance after apply rebuild; when retention is empty, honestly report empty, do not fake a release. Retention is logged on the log face (see buildPipeline
+  // 's onDiagnostic), the command is reachable from the command palette. The command is released together with the composite disposable
+  // (subscriptions only hang one composite, see the function head note).
   const releasePreviewCommand = vscode.commands.registerCommand(
     'kbengine.hotReload.releasePreview',
     () => {
@@ -1631,8 +1631,8 @@ export function setupHotReload(
     }
   );
 
-  // HR-STATE-011 队列控制:暂停/恢复/取消(命令面板可达;闭锁 pipeline 变量,
-  // 随 apply 重建仍操作当前实例,与 releasePreview 同口径)。
+  // HR-STATE-011 queue control: pause/resume/cancel (reachable from the command palette; latch the pipeline variable,
+  // still operates the current instance after apply rebuild, same semantics as releasePreview).
   const pauseCommand = vscode.commands.registerCommand('kbengine.hotReload.pause', () => {
     if (!pipeline) {
       void vscode.window.showInformationMessage('热更流水线未启用');
@@ -1667,23 +1667,23 @@ export function setupHotReload(
     void vscode.window.showInformationMessage(`已取消待发热更(${where}):${file}`);
   });
 
-  // RUST-341:诊断审查入口——打开「KBEngine 热更诊断」通道(八型事件
-  // 时间线,见 buildPipeline 的 onDiagnostic 全量落账)。命令随复合
-  // disposable 一并释放(与 releasePreview 同口径)。
+  // RUST-341: diagnostic review entry — open the "KBEngine Hot Reload Diagnostics" channel (the eight-shape event
+  // timeline, see buildPipeline's onDiagnostic for the full logging). The command is released together with the composite
+  // disposable (same semantics as releasePreview).
   const showDiagnosticsCommand = vscode.commands.registerCommand(
     HOT_RELOAD_SHOW_DIAGNOSTICS_COMMAND,
     () => diagnosticsPanel.show()
   );
 
-  // HR-PR-05 磁盘侧接线面(HR-WATCH-003/005/015):注入 watcher 工厂才建。
-  // 事件与 save 同链汇流(版本簿→流水线→合并窗),source='disk-change' 与
-  // save 的重叠去重在流水线纯核归并(同 pending 单条,不双发);控制器随
-  // apply 重建(每次新实例:filterOptions 的 roots 声明取当次 target 脚本根
-  // (配了)否则工作区根,不留陈根;arm 窗在同步块内关,重建不产生可滑入的事件
-  // 空档),范围闸与既有 watcher 面同口径(diskOfferInScope,见 apply)。
+  // HR-PR-05 disk-side wiring face (HR-WATCH-003/005/015): built only when the watcher factory is injected.
+  // Events and saves merge on the same chain (version ledger → pipeline → merge window), source='disk-change' and
+  // save's overlapping dedup merges in the pipeline's pure core (one pending entry, never double-sent); the controller rebuilds with
+  // apply (each new instance: filterOptions' roots takes the current target script root
+  // (configured) otherwise the workspace root, never leaving a stale root; the arm window closes inside the sync block so a rebuild produces no slid-in
+  // gap), the scope gate uses the same criteria as the existing watcher face (diskOfferInScope, see apply).
   let diskWatch: HotReloadDiskWatchController | undefined;
   let diskDebounceMs = 0;
-  /** 磁盘 offer 的热更域范围闸输入(apply 按最新计划落盘;关/错面=null 不收) */
+  /** Disk-offer hot-reload domain scope-gate input (apply writes per the latest plan; off/error faces = null, not accepted) */
   let diskScope: {
     readonly mode: 'explicit' | 'derived';
     readonly globs: readonly string[];
@@ -1695,12 +1695,12 @@ export function setupHotReload(
       return false;
     }
     if (diskScope.mode === 'derived') {
-      // 派生:assetsRoot 前缀即热更域(与派生 watcher 的 RelativePattern 同界)
+      // Derived: the assetsRoot prefix is the hot-reload domain (same bounds as the derived watcher's RelativePattern)
       const root = diskScope.assetsRoot;
       return root.length > 0 && (file === root || file.startsWith(`${root}/`));
     }
-    // 显式:任一工作区根下相对路径命中配置 globs(与显式 watcher 同界,
-    // 复用版本徽标同一匹配核,不另写第二套 glob 语义)
+    // Explicit: any relative path under a workspace root hits the configured globs (same bounds as the explicit watcher,
+    // reuses the same matching core as the version badge, no second glob semantics written)
     for (const root of diskScope.roots) {
       if (file === root || file.startsWith(`${root}/`)) {
         if (matchesHotReloadGlob(file.slice(root.length + 1), diskScope.globs)) {
@@ -1712,30 +1712,30 @@ export function setupHotReload(
   };
 
   const watchers: vscode.FileSystemWatcher[] = [];
-  // IDE-REV-023 applied 核验窗口的结算定时器:随装配释放一并清掉
+  // IDE-REV-023 applied verification window's settlement timer: cleared together with assembly release
   const settleHandles = new Set<unknown>();
-  // IDE-REV-024 def 结构基线:上次闸门见到的 .def 内容(会话内存,逐次滚动)
+  // IDE-REV-024 def structure baseline: the .def content the gate last saw (session memory, rolling per batch)
   const defBaselines = new Map<string, string>();
-  // RUST-398:types.xml 会话基线(名 → 最近一次经管道见到的原文)。首见建档,
-  // 再次变化才前后对比出影响报告;会话级(与 def 基线册同生命周期,fire 间
-  // 不重置)——每批 fire 内建的基线册会因「首见即建档」永不产生前后对比。
+  // RUST-398: types.xml session baseline (name → original text last seen through the pipeline). Filed on first sight,
+  // compared before/after only on the next change; session-level (same lifecycle as the def baseline ledger, not
+  // reset between fires) — a per-fire baseline ledger would never produce before/after comparison because of "file on first sight".
   const typesXmlBaselines = new Map<string, string>();
-  // RUST-399:entities.xml 会话基线(名 → 最近一次经管道见到的原文)。与
-  // types.xml 基线册同纪律:首见建档,再次变化才前后对比出注册影响报告。
+  // RUST-399: entities.xml session baseline (name → original text last seen through the pipeline). Same discipline as the
+  // types.xml baseline ledger: file on first sight, compare before/after only on the next change to produce the registration impact report.
   const entitiesXmlBaselines = new Map<string, string>();
-  // RT-3:判定面共用(hotReloadDefGate)——注入的闸实例优先(与重试侧同一基
-  // 线册),否则本装配自建(基线册私有,重试侧拿不到)
+  // RT-3: verdict face shared (hotReloadDefGate) — injected gate instance takes priority (same baseline ledger
+  // as the retry side), otherwise this assembly builds its own (baseline ledger private, retry side cannot get it)
   const defGate =
     options.defGate ?? createDefStructuralGate(options.targetState?.readFileContent, defBaselines);
-  // §11.2 旁路通道:事件源复用 sharedFileEvents 的 30ms 合并 + version token
-  // (KR-AUD-30 同一口径,不另起炉灶);路由表可注入(装配方持有以便注册消费者
-  // 与订阅),不注入自建无消费者私有路由 = 只记录不处理。
+  // §11.2 bypass channel: event source reuses sharedFileEvents' 30ms merge + version token
+  // (KR-AUD-30 same criteria, no reinventing); routing table is injectable (the assembler holds it to register consumers
+  // and subscribe), without injection a self-built private route with no consumers = record only, do not process.
   const router: FileChangeRouter = options.fileChangeRouter ?? createFileChangeRouter();
   const bypassMerger = createSharedFileEventMerger();
-  /** 无消费者命中的累计数(状态日志「N 个待路由」的 N) */
+  /** Accumulated no-consumer count (the N in the status log's "N pending routing") */
   let unroutedNonPython = 0;
   const publishBypassEvent = async (event: SharedFileEvent): Promise<void> => {
-    // .py/目录/取证失败在 build 内如实挡下(返回 null),不进旁路
+    // .py/directory/verification-failure are honestly blocked inside build (returns null), not entering the bypass
     const meta = await buildNonPythonChangeEvent({ fsPath: event.fsPath, kind: event.kind });
     if (!meta) {
       return;
@@ -1743,7 +1743,7 @@ export function setupHotReload(
     const hits = router.publish(meta);
     if (hits.length === 0) {
       unroutedNonPython += 1;
-      // 如实记账:只记录,不投递、不发帧、不动热更状态栏
+      // Honest accounting: record only, do not deliver, do not send frames, do not touch the hot-reload status bar
       status.log(`非 py 变化待路由(无消费者,未投递): 累计 ${unroutedNonPython} 个 | ${meta.fileName}`);
     }
   };
@@ -1766,12 +1766,12 @@ export function setupHotReload(
     try {
       return resolveAssetsRootForWorkspace(workspaceRoot);
     } catch {
-      return ''; // 解析异常按缺根处理:显式报错,绝不回落全扫
+      return ''; // Resolution exception treated as missing root: explicit error, never fall back to a full scan
     }
   };
-  /** §11.4 上次生效的重建判据(初始空串:首次 apply 必落一次) */
+  /** §11.4 last effective rebuild criteria (initial empty string: first apply must land once) */
   let lastWatchSignature = '';
-  /** 读本次装配/签名共用的输入(显式 globs 关着不依赖根,省掉发现扫描) */
+  /** Read inputs shared by this assembly/signature (explicit globs off does not depend on roots, saving the discovery scan) */
   const readWatchInputs = (): {
     settings: HotReloadSettings;
     workspaceRoot: string;
@@ -1779,16 +1779,16 @@ export function setupHotReload(
   } => {
     const settings = readHotReloadSettings(hotReloadSectionReader());
     const workspaceRoot = firstWorkspaceRoot();
-    // 关着但没写 globs 也要现算根:watch-off 的缺根提示必须基于**真解析出来的**
-    // 根(否则 assetsRoot 配得好好的也会被说成「未配」)。显式 globs 关着时
-    // 没有任何缺根提示要用根,才省掉发现扫描。
+    // Off but globs not written also computes roots on the fly: the watch-off missing-root hint must be based on the
+    // **actually resolved** roots (otherwise a well-configured assetsRoot would also be called "unconfigured"). When explicit globs are off
+    // and no missing-root hint needs roots at all, the discovery scan is saved.
     const assetsRoot =
       settings.enabled || settings.globsSpec === 'unset'
         ? resolveAssetsRootSafe(workspaceRoot)
         : '';
     return { settings, workspaceRoot, assetsRoot };
   };
-  /** §11.4 重建判据:显式输入 + 派生输入(不只看 enabled/globs) */
+  /** §11.4 rebuild criteria: explicit input + derived input (not only looking at enabled/globs) */
   const watchSignatureOf = (inputs: ReturnType<typeof readWatchInputs>): string =>
     JSON.stringify([
       inputs.settings.enabled,
@@ -1800,12 +1800,12 @@ export function setupHotReload(
       inputs.assetsRoot
     ]);
 
-  /** 旁路面注册形态:assetsRoot 下全扩展名(ACC-011 RelativePattern 口径) */
+  /** Bypass registration shape: all extensions under assetsRoot (ACC-011 RelativePattern criteria) */
   const bypassPatternOf = (assetsRoot: string, workspaceRoot: string): vscode.RelativePattern => {
     const { base, pattern } = deriveWatcherPattern(assetsRoot, workspaceRoot, '**/*');
     return new vscode.RelativePattern(base, pattern);
   };
-  /** 非 py 才进旁路(.py 归热更面;旁路事件恒 NonPython) */
+  /** Only non-py enters the bypass (.py goes to the hot-reload face; bypass events are always NonPython) */
   const emitToBypass = (uri: vscode.Uri, kind: FileChangeKind): void => {
     if (uri.fsPath.toLowerCase().endsWith('.py')) {
       return;
@@ -1821,15 +1821,15 @@ export function setupHotReload(
     };
 
   /**
-   * 热更域(§11.1/§11.2):显式 globs 也只把 `.py`(热更本职)与 `.def`
-   * (结构闸 IDE-HOT-005/REV-024,非结构 def 照常放行)送进投递——引擎按
-   * python 模块重载,其余扩展没有可发的模块(默认热更 POST 的 module_name
-   * 同样只对 python 模块有意义),只走旁路。否则显式的全匹配模式会让 .xml
-   * 既进投递(推状态栏、跑动作)又进旁路,同事件双处理。
-   * RUST-336 例外:KBEngine 配置文件(types.xml/kbengine*.xml/entity_defs
-   * 下 XML)进投递只为过配置闸受检——校验失败拦下报错,校验通过走需重启
-   * 面;配置永不走普通模块发送(见 gateConfig)。
-   */
+  * Hot-reload domain (§11.1/§11.2): explicit globs also only route `.py` (hot-reload's core job) and `.def`
+  * (structural gate IDE-HOT-005/REV-024, non-structural defs still pass through) into delivery — the engine reloads by
+  * python module, the other extensions have no sendable module (the default hot-reload POST's module_name
+  * is likewise only meaningful for python modules), so they only go through the bypass. Otherwise an explicit full-match pattern would send .xml
+  * into both delivery (pushing the status bar, running actions) and the bypass, double-processing the same event.
+  * RUST-336 exception: KBEngine config files (types.xml/kbengine*.xml/entity_defs
+  * XML) enter delivery only to pass the config gate for checking — a validation failure blocks and reports an error, a validation pass goes through the
+  * restart-needed face; config never goes through normal module delivery (see gateConfig).
+  */
   const hotDomainOnly =
     (handler: (uri: vscode.Uri) => void) =>
     (uri: vscode.Uri): void => {
@@ -1861,13 +1861,13 @@ export function setupHotReload(
 
   const apply = (): void => {
     disposeWatchers();
-    // 磁盘面随 apply 重建(HR-WATCH-005):旧控制器连同其 watcher 全清,
-    // 新面按本次计划/根重建(关/错面=null,磁盘事件就此不进)
+    // The disk face rebuilds with apply (HR-WATCH-005): the old controller and all its watchers are cleared,
+    // the new face is built per the current plan/roots (off/error face = null, disk events then never enter)
     diskWatch?.dispose();
     diskWatch = undefined;
     diskScope = null;
-    // 重建流水线:在途待定稿与在途合并批随旧实例弃置(与旧 trigger.cancel+
-    // 清攒批同义),新实例按最新 debounceMs 建——去抖窗随配置联动重建(§11.4)
+    // Rebuild the pipeline: in-flight finalizations and in-flight merge batches are discarded with the old instance (same as old trigger.cancel +
+    // clearing the accumulated-batch queue), the new instance is built with the latest debounceMs — the debounce window rebuilds with config linkage (§11.4)
     pipeline?.dispose();
     trigger.cancel();
     pendingOut.clear();
@@ -1884,14 +1884,14 @@ export function setupHotReload(
       workspaceRoot
     });
     if (plan.error) {
-      // §11.1 显式报错:状态栏 ready-with-error + 诊断指路(缺根补救),
-      // 绝不静默回落 `**/*.py` 全扫
+      // §11.1 explicit error: status bar ready-with-error + diagnostics pointer (missing-root remedy),
+      // never silently fall back to a `**/*.py` full scan
       status.setReadyError(plan.error.message);
       return;
     }
     if (plan.watchOff) {
-      // §11.1 关因如实区分:disabled 且「没写 globs 且派生不到根」时补一句缺根
-      // 提示,与 empty-globs(显式空)两种关法绝不混写
+      // §11.1 honestly distinguishes off reasons: when disabled and "globs not written and no derived root" add a missing-root
+      // hint, never mixed with the two off modes of empty-globs (explicitly empty)
       const detail =
         plan.watchOff === 'disabled' && settings.globsSpec === 'unset' && !assetsRoot
           ? HOT_RELOAD_ASSETS_ROOT_REMEDY
@@ -1899,11 +1899,11 @@ export function setupHotReload(
       status.setWatchOff(plan.watchOff, detail);
       return;
     }
-    // 走到这里必是显式或派生(错误/关闭已 return)
+    // Reaching here must be explicit or derived (error/off have already returned)
     const source: HotReloadGlobSource = plan.source === 'explicit' ? 'explicit' : 'derived';
-    // RUST-337 路径拒绝表:装配期 canonical 化一次,save 面(scheduler)与
-    // 磁盘面(filterOptions.denyPaths,纯核过滤)同闸——同文件既在许可根又
-    // 在拒绝表=拒绝(拒绝优先),命中即不进流水线(不落版本簿、不排合并窗)。
+    // RUST-337 path deny table: canonicalize once at assembly time, the save face (scheduler) and
+    // the disk face (filterOptions.denyPaths, pure-core filtering) share the same gate — a file both in the permitted root
+    // and in the deny table = denied (deny takes priority), on hit it never enters the pipeline (no version ledger, no merge-window scheduling).
     const denyRoots = settings.denylist
       .map(path => canonicalizeScriptFilePath(path))
       .filter(path => path.length > 0);
@@ -1914,8 +1914,8 @@ export function setupHotReload(
       const canonical = canonicalizeScriptFilePath(fsPath);
       return denyRoots.some(deny => canonical === deny || canonical.startsWith(`${deny}/`));
     };
-    // RUST-337 路径许可表(同 denylist 口径:装配期 canonical 化一次,严格
-    // 前缀+整段边界);非空=只收表内,空表=不限。拒绝优先于许可。
+    // RUST-337 path allow table (same denylist criteria: canonicalize once at assembly time, strict
+    // prefix + whole-segment boundaries); non-empty = only accept within the table, empty table = unrestricted. Deny takes priority over allow.
     const allowRoots = settings.pathAllowlist
       .map(path => canonicalizeScriptFilePath(path))
       .filter(path => path.length > 0);
@@ -1927,55 +1927,55 @@ export function setupHotReload(
       return allowRoots.some(allow => canonical === allow || canonical.startsWith(`${allow}/`));
     };
     const scheduleHot = (uri: vscode.Uri): void => {
-      // 热更配置文件是控制面(用户规则/实体定义),永不被路径规则拦——否则
-      // 一条 deny 手误锁死用户自己的规则(控制面豁免)。脚本才走路径闸。
+      // The hot-reload config file is the control plane (user rules/entity definitions), never blocked by path rules — otherwise
+      // a single deny typo would lock the user's own rules (control-plane exemption). Only scripts go through the path gate.
       if (!isHotReloadConfigFile(uri.fsPath)) {
         if (isDeniedPath(uri.fsPath) || !isAllowedPath(uri.fsPath)) {
           return;
         }
       }
-      // HOT-VER:watcher 热更域事件(.py/.def,含 create/change/delete)→ 版本簿
-      // 采样(建档/跳号);与手动触发路径共用同一台账。域外文件不入台账。
+      // HOT-VER: watcher hot-reload domain events (.py/.def, including create/change/delete) → version ledger
+      // sampling (file/build/skip-number); shares the same ledger as the manual trigger path. Files outside the domain do not enter the ledger.
       options.onWatchedFileChange?.(uri.fsPath);
       pipeline?.offer(uri.fsPath, 'save');
-      // 合并窗与进料级同窗重排(尾窗语义与旧全局去抖同感):先排流水线
-      // 去抖、后排合并窗,同拍定时器按插入序先定稿后合并
+      // The merge window reschedules together with the feed-level window (tail-window semantics same feel as the old global debounce): schedule the pipeline
+      // debounce first, then the merge window; same-tick timers follow insertion order — finalize first then merge
       trigger.schedule(settings.debounceMs);
     };
     if (source === 'explicit') {
-      // 显式 globs 原样生效(§11.1/零回归):@types/vscode 只接受单个
-      // GlobPattern,每个模式各建一个 watcher。投递面收在热更域内
-      // (.py/.def,见 hotDomainOnly):域外扩展只走旁路,不推状态栏不跑动作
+      // Explicit globs take effect verbatim (§11.1/zero regression): @types/vscode only accepts a single
+      // GlobPattern, one watcher per pattern. The delivery face is confined to the hot-reload domain
+      // (.py/.def, see hotDomainOnly): out-of-domain extensions only go through the bypass, never pushing the status bar or running actions
       for (const glob of plan.globs) {
         attachWatcher(glob, { onHot: hotDomainOnly(scheduleHot) });
       }
-      // 旁路面与显式 globs 各挂各的(旁路恒按 assetsRoot 全扩展名);缺根则
-      // 本会话无旁路面(显式 globs 不依赖根)
+      // The bypass face and explicit globs each hang their own (the bypass is always all extensions under assetsRoot); when roots are missing
+      // this session has no bypass face (explicit globs do not depend on roots)
       if (assetsRoot) {
         attachWatcher(bypassPatternOf(assetsRoot, workspaceRoot), { onBypass: emitToBypass });
       }
     } else {
-      // 派生场景一个 watcher 打两份工(§11.2 事件源唯一):assetsRoot 下全扩展
-      // 名,.py 走热更、非 py 走旁路,不重复开第二个 watcher
+      // The derived scenario uses one watcher for two jobs (§11.2 single event source): all extensions under assetsRoot,
+      // .py goes through hot-reload, non-py through the bypass, never opening a second watcher
       attachWatcher(bypassPatternOf(assetsRoot, workspaceRoot), {
         onHot: pyOnly(scheduleHot),
         onBypass: emitToBypass
       });
     }
     status.setReady(plan.globs, source, settings.debounceMs);
-    // HR-PR-05 磁盘面接线(HR-WATCH-003/004/015):按已声明根建 watcher,
-    // change/create 经过滤规范化后以 'disk-change' 进同一流水线(与 save 重叠
-    // 纯核归并);建后即 arm——apply 同步块内完成,真事件只能在后续宏任务到
-    // 达,HR-WATCH-015 基线窗保证启动既有文件不被当变更。范围闸按本次计划
-    // 落盘(显式=globs 匹配,派生=assetsRoot 前缀),与既有 watcher 面同界。
-    // HR-WATCH-001 模式面:onDiskChange 显式选中才建(默认 onSave 只走既有
-    // watcher 面);模式属 kbengine 段,配置变更即 apply 重建,切回即拆。
+    // HR-PR-05 disk face wiring (HR-WATCH-003/004/015): build watchers per the declared roots,
+    // change/create after filter normalization enter the same pipeline as 'disk-change' (overlapping with save
+    // pure-core merge); armed immediately after build — completed within the apply sync block, real events can only arrive
+    // in a later macrotask; the HR-WATCH-015 baseline window guarantees existing files at startup are not treated as changes. The scope gate writes per the current plan
+    // (explicit = globs match, derived = assetsRoot prefix), same bounds as the existing watcher face.
+    // HR-WATCH-001 mode face: onDiskChange is built only on explicit selection (default onSave only goes through the existing
+    // watcher face); the mode belongs to the kbengine section, a config change triggers an apply rebuild, and switching back tears it down.
     if (options.diskWatch && settings.triggerMode === 'onDiskChange') {
       const folderRoots = (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath);
-      // HR-WATCH-005 target 维根绑定:配了热更脚本根(tempEdit.scriptRoots 有序
-      // 多根在前+tempEdit.scriptRoot 单根便捷形态在后,HR-MOD-006 同域,同解析核
-      // 保序去重)即按部署 target 的脚本根监听——watch 面与过滤闸同界收窄到
-      // target 根;未配=空,回落工作区根(既有行为逐字不变)。
+      // HR-WATCH-005 target-dimension root binding: when hot-reload script roots are configured (tempEdit.scriptRoots ordered
+      // multi-root first + tempEdit.scriptRoot single-root convenience form last, HR-MOD-006 same domain, same resolution core
+      // preserving dedup-order) = listen per the deployed target's script roots — the watch face and the filter gate narrow together to the
+      // target root; unconfigured = empty, falling back to the workspace root (existing behavior verbatim unchanged).
       const configuredRoots = options.defaultHotfix
         ? [
             ...(options.defaultHotfix.resolveScriptRoots?.() ?? []),
@@ -1992,29 +1992,29 @@ export function setupHotReload(
         mode: source === 'explicit' ? 'explicit' : 'derived',
         globs: [...plan.globs],
         assetsRoot: canonicalizeScriptFilePath(assetsRoot),
-        // RUST-329 增量:范围闸基座恒为工作区根,不随 watch 面收窄——显式
-        // globs 是工作区相对契约(save 面 attachWatcher 同一语义),按工作区根
-        // 相对路径匹配;若基座随收窄变 scriptRoots,'scripts/**/*.py' 这类带
-        // 路径段的 glob 会漏匹配(根内文件相对路径已无 scripts/ 前缀),磁盘面
-        // 与 save 面同文件不同判。收窄只发生在 watch 面(watcher 模式+过滤层)。
+        // RUST-329 increment: the scope-gate base is always the workspace root, not narrowed with the watch face — explicit
+        // globs are a workspace-relative contract (save face attachWatcher same semantics), matched by workspace-root-relative paths;
+        // if the base became scriptRoots along with narrowing, globs with path segments like 'scripts/**/*.py' would
+        // miss matches (files inside the root have no scripts/ prefix in their relative path), and the disk face and save face
+        // would judge the same file differently. Narrowing happens only on the watch face (watcher mode + filter layer).
         roots: folderRoots.map(root => canonicalizeScriptFilePath(root))
       };
       diskWatch = new HotReloadDiskWatchController({
         offer: (file, diskSource) => {
           if (!diskOfferInScope(file)) {
-            return; // 热更域外如实不进(显式收窄 globs 不被磁盘面放大)
+            return; // Honestly does not enter outside the hot-reload domain (explicit narrowing globs are not amplified by the disk face)
           }
           options.onWatchedFileChange?.(file);
           pipeline?.offer(file, diskSource);
-          // 合并窗重排与 scheduleHot 同序(先排进料、后排合并,同拍先定稿后合并)
+          // The merge-window rescheduling keeps the same order as scheduleHot (feed first, merge second, same-tick finalize first then merge)
           trigger.schedule(diskDebounceMs);
         },
         createWatcher: options.diskWatch.createWatcher,
         ...(options.diskWatch.onDiagnostic
           ? { onDiagnostic: options.diskWatch.onDiagnostic }
           : {}),
-        // HR-WATCH-004 深层防御:watcher 模式管根界,过滤层再拦排除目录/备份名
-        // RUST-337 路径拒绝表/许可表(拒绝优先于许可)同注入过滤层
+        // HR-WATCH-004 deep defense: the watcher mode manages root bounds, and the filter layer again blocks excluded directories/backup names
+        // RUST-337 path deny table/allow table (deny takes priority over allow) injected into the same filter layer
         filterOptions: {
           roots: watchRoots.map(root => canonicalizeScriptFilePath(root)),
           denyPaths: inputs.settings.denylist,
@@ -2026,7 +2026,7 @@ export function setupHotReload(
     }
   };
 
-  /** §11.4 签名判据(配置事件与工作区根变更共用):签名不变不重建 */
+  /** §11.4 signature criteria (config events and workspace root changes share): unchanged signature = no rebuild */
   const applyIfWatchSignatureChanged = (): void => {
     if (watchSignatureOf(readWatchInputs()) !== lastWatchSignature) {
       apply();
@@ -2034,9 +2034,9 @@ export function setupHotReload(
   };
 
   const subscription = vscode.workspace.onDidChangeConfiguration(event => {
-    // §11.4:kbengine 段(含 kbengine.assetsRoot)一律重建;派生输入(assetsRoot/
-    // 工作区根)变了但事件不认 kbengine 段时,按计划签名补一次重建——重建判据
-    // 不只看 enabled/globs。
+    // §11.4: the kbengine section (including kbengine.assetsRoot) always rebuilds; derived inputs (assetsRoot/
+    // workspace root) changed but the event does not recognize the kbengine section, one more rebuild per the plan signature — the rebuild criteria
+    // is not only looking at enabled/globs.
     if (event.affectsConfiguration('kbengine')) {
       apply();
     } else {
@@ -2044,22 +2044,22 @@ export function setupHotReload(
     }
   });
 
-  /** RUST-385(HR-UI-012)工作区根变更面:workspaceFolders 增删不派发
-   * onDidChangeConfiguration,§11.4 的签名兜底只在配置事件里才评估;这里
-   * 自订 folder 变更走同一判据——多根会话加/删文件夹即时按新根重建
-   * watcher/流水线。整工作区切换由宿主重启接管(deactivate 复合释放全清,
-   * activate 重跑 apply,历史按各自工作区 workspaceState 各自回载)。 */
+  /** RUST-385 (HR-UI-012) workspace-root-change face: workspaceFolders add/remove does not dispatch
+  * onDidChangeConfiguration; §11.4's signature fallback is only evaluated in config events; here a custom
+  * folder change goes through the same criteria — a multi-root session adding/removing folders rebuilds the
+  * watcher/pipeline immediately per the new roots. Whole-workspace switching is taken over by the host restart (deactivate's composite release clears everything,
+  * activate re-runs apply, and history reloads per each workspace's own workspaceState). */
   const foldersSubscription = vscode.workspace.onDidChangeWorkspaceFolders(() => {
     applyIfWatchSignatureChanged();
   });
 
-  /** RUST-329 增量(HR-WATCH-005 target 生命周期):部署目标(活动 profile)
-   * 切换不派发配置/文件夹事件,由宿主注入的订阅口接目标变更——同一 §11.4
-   * 签名判据评估重建。微任务延后一拍:目标切换的同一次派发里还有索引输入
-   * 订阅(generators 的 applyActiveProfileToIndexInput 写 activeProfileScanRoot,
-   * 注册序在本装配之后,extension.ts 先 activateHotReload 后 activateGenerators),
-   * 同步订阅跑完微任务才排——读到的才是新目标根;微任务先于下一事件,不引入
-   * 跨事件滑窗。disposed 守卫:排队中的评估在释放后落地只作废不重建。 */
+  /** RUST-329 increment (HR-WATCH-005 target lifecycle): deployed-target (active profile)
+  * switching does not dispatch config/folder events; the host-injected subscription port takes target changes — the same §11.4
+  * signature criteria evaluate the rebuild. Microtask deferral by one tick: the same dispatch as the target switch also has index-input
+  * subscriptions (generators' applyActiveProfileToIndexInput writes activeProfileScanRoot,
+  * registration order is after this assembly in extension.ts: activateHotReload runs before activateGenerators),
+  * and the sync subscription finishes before the microtask is scheduled — what is read is the new target root; the microtask precedes the next event, introducing no
+  * cross-event slid window. disposed guard: a queued evaluation only invalidates, does not rebuild, after release. */
   let disposed = false;
   const targetSubscription = options.onTargetChanged?.(() => {
     queueMicrotask(() => {
@@ -2089,10 +2089,10 @@ export function setupHotReload(
       providerHost.dispose();
       pipeline?.dispose();
       pipeline = undefined;
-      // RUST-002:常驻解释器随装配释放,不留孤儿进程
-      // HR-WATCH-014 在途请求策略=自然完成(不建 abort 面):停用只清待提交队列
-      // 并停受理,已发出的 transport 请求不打断——回执照常落台账(UI 数据面),
-      // 旧代回执由代际结算(hotReloadChannelSend)挡住不冒当前。
+      // RUST-002: the resident interpreter is released with the assembly, no orphan process left
+      // HR-WATCH-014 in-flight request policy = natural completion (no abort face): deactivation only clears the pending-submission queue
+      // and stops accepting; already-sent transport requests are not interrupted — receipts still land in the ledger as usual (UI data face),
+      // old-generation receipts are blocked by generation settlement (hotReloadChannelSend) from surfacing over the current.
       execCompile?.dispose();
       execCompile = undefined;
       trigger.dispose();
@@ -2106,9 +2106,9 @@ export function setupHotReload(
     }
   });
   apply();
-  // 首激活一次性非模态提示(用户令 2026-11-06):默认开 + 保存即自动发请求,
-  // 用户该知道发到哪、怎么一键关;弹出即记 flag(可永久关闭),不挡编辑器。
-  // 极简装配上下文(无 workspaceState)不弹——没有地方记 flag,不能每次激活都扰。
+  // First-activation one-time non-modal hint (user order 2026-11-06): default on + requests auto-sent on save,
+  // the user should know where it sends and how to turn it off in one step; on pop, record the flag (can be permanently turned off), does not block the editor.
+  // The minimal assembly context (no workspaceState) does not pop — there is nowhere to record the flag, so it cannot nag on every activation.
   const noticeState: typeof context.workspaceState | undefined = context.workspaceState;
   if (noticeState !== undefined && readHotReloadSettings(hotReloadSectionReader()).enabled) {
     void showHotReloadFirstRunNotice({
@@ -2121,7 +2121,7 @@ export function setupHotReload(
         }
         return choice;
       },
-      // 「立即关闭」写回失败必须如实上报(不静默吞):状态栏日志 + 错误提示
+      // A write-back failure of "turn off now" must be reported honestly (not silently swallowed): status bar log + error hint
       turnOff: () =>
         writeHotReloadEnabled(false).catch((error: unknown) => {
           const detail = error instanceof Error ? error.message : String(error);

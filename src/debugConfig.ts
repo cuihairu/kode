@@ -55,19 +55,19 @@ export interface ComponentDebugConfig {
   telnetDefaultLayer?: string;
   telnetEnableCommands?: string[];
   /**
-   * IDE-PDBG-001:该组件的 debugpy 监听端口(端口模式)。配置了(>0)则
-   * 附加直接 connect 到 debugpyHost:debugpyPort,不再弹进程选择;未配置
-   * (缺省/0)= 走模式选择(首次)或记住的模式。引擎 Python 进程不内置
-   * debugpy 监听——需在代码里埋 debugpy.listen(port) 或经注入面开启,
-   * 文档「调试」节有说明。
+   * IDE-PDBG-001: the debugpy listen port of this component (port mode). If configured (>0),
+   * attach connects directly to debugpyHost:debugpyPort and no longer pops the process picker; if unconfigured
+   * (default/0) = go through mode selection (first time) or the remembered mode. The engine Python process has no built-in
+   * debugpy listener — you must embed debugpy.listen(port) in the code or enable it via the injection surface;
+   * see the "Debugging" section of the docs.
    */
   debugpyHost?: string;
   debugpyPort?: number;
   /**
-   * IDE-PDBG-004:连接声明——该组件的 debug/py-spy 在哪跑。'local'/
-   * 缺省 = 本地直接执行;填 ssh 主机别名则远程执行(ssh 前缀跑命令,
-   * 端口模式经 -L 隧道 connect 附加)。别名无需在 ~/.ssh/config 里
-   * (不在则按裸主机名连),跳板链随 config 的 ProxyJump。
+   * IDE-PDBG-004: connection declaration — where this component's debug/py-spy runs. 'local'/
+   * default = run locally; an ssh host alias makes it run remotely (commands prefixed with ssh,
+   * port mode attaches via a -L tunnel connect). The alias need not be in ~/.ssh/config
+   * (absent means connect by bare hostname); jump chains follow the config's ProxyJump.
    */
   sshHost?: string;
   pathMappings?: Array<{
@@ -76,16 +76,16 @@ export interface ComponentDebugConfig {
   }>;
 }
 
-/** 附加模式(IDE-PDBG-001):端口模式 connect 直连 / 进程附加模式按 PID */
+/** Attach mode (IDE-PDBG-001): port mode connects directly / process attach mode by PID */
 export type DebugAttachMode = 'debugpy-port' | 'process-attach';
 
-/** 模式选择记忆键(workspaceState):首次选择后记住,可经「清除」重问 */
+/** Mode selection memory key (workspaceState): remembered after first pick; "Clear" asks again */
 export const DEBUG_ATTACH_MODE_STATE_KEY = 'kbengine.debug.attachMode.v1';
 
 export interface KBEngineDebugConfig {
   defaultTelnetHost?: string;
   defaultTelnetPort?: number;
-  /** IDE-PDBG-004:全局连接声明(组件级 sshHost 覆盖它;'local'/缺省=本地) */
+  /** IDE-PDBG-004: global connection declaration (component-level sshHost overrides it; 'local'/default = local) */
   defaultSshHost?: string;
   components: { [componentName: string]: ComponentDebugConfig };
 }
@@ -95,7 +95,7 @@ export interface DebugConfigFile {
   debug: KBEngineDebugConfig;
 }
 
-/** 元件默认清单:元件名 + telnet 端口(批143 起骨架注释示例复用这份真源) */
+/** Component default list: component name + telnet port (since batch 143 the scaffold comment example reuses this source of truth) */
 export const SOURCE_DEFAULT_COMPONENTS: Array<{
   name: string;
   telnetPort: number;
@@ -109,14 +109,14 @@ export const SOURCE_DEFAULT_COMPONENTS: Array<{
   { name: 'bots', telnetPort: 51000 }
 ];
 
-/** 进程清单条目(批112 用户令:attach 按进程名过滤,不只是裸 PID 列表) */
+/** Process list entry (batch 112 user order: attach filters by process name, not just a bare PID list) */
 export interface ProcessEntry {
   pid: number;
   name: string;
 }
 
-/** 执行进程清单命令并返回 stdout(注入便于测试,不真跑 ps/tasklist);
- * RUST-001:承诺式返回面,缺省实现走 execFile 异步,不再 execSync 阻塞宿主 */
+/** Run the process list command and return stdout (injected for testing, does not really run ps/tasklist);
+ * RUST-001: promise-returning surface; default implementation uses async execFile, no longer blocking the host with execSync */
 export type ProcessCommandRunner = (command: string) => string | Promise<string>;
 
 export class DebugConfigManager {
@@ -125,16 +125,16 @@ export class DebugConfigManager {
   private _onDidChangeConfig = new vscode.EventEmitter<void>();
   readonly onDidChangeConfig = this._onDidChangeConfig.event;
   /**
-   * IDE-AUD-001:尚未落定的会话追踪订阅(超时/取消已返回而 start 仍挂起)。
-   * 此类订阅必须存活到 start 落定以捕获迟到会话句柄;永不落定的 start 由
-   * 管理器 dispose 兜底释放,防订阅泄漏。
+   * IDE-AUD-001: session tracking subscription not yet settled (timeout/cancel returned but start still pending).
+   * Such subscriptions must live until start settles to capture late session handles; a start that never settles is
+   * released by the manager dispose fallback, preventing subscription leaks.
    */
   private readonly pendingAttachTrackers = new Set<{ dispose(): void }>();
 
   /**
-   * IDE-AUD-003:成功附加后仍存活的隧道拆解器。隧道随自家会话终止关闭,
-   * 失败/取消即时关闭;会话启动事件迟到或未归属时隧道活到管理器 dispose
-   * 兜底——一律不留后台 ssh。
+   * IDE-AUD-003: tunnel teardown handler that survives a successful attach. The tunnel closes when its own session terminates,
+   * closes immediately on failure/cancel; when the session start event is late or unattributed the tunnel lives until manager dispose
+   * as a fallback — never leave a background ssh behind.
    */
   private readonly tunnelTeardowns = new Set<() => void>();
 
@@ -142,30 +142,30 @@ export class DebugConfigManager {
     private context: vscode.ExtensionContext,
     private readonly deps: {
       listProcesses?: () => ProcessEntry[] | Promise<ProcessEntry[]>;
-      /** IDE-PDBG-002:端口探测注入面(缺省真实 net.connect) */
+      /** IDE-PDBG-002: port probe injection surface (default real net.connect) */
       probeTcpPort?: TcpConnectFn;
-      /** IDE-PDBG-002:本机 debugpy 预检注入面(缺省既有 debugpyPreflight 链) */
+      /** IDE-PDBG-002: local debugpy preflight injection surface (default existing debugpyPreflight chain) */
       checkDebugpy?: () => Promise<DebugpyPreflightStatus>;
-      /** IDE-PDBG-002:一键安装注入面(缺省 `<解释器> -m pip <预检 installSpec>`,
-       * 精确版本来自引擎目标策略,不再盲 -U) */
+      /** IDE-PDBG-002: one-click install injection surface (default `<interpreter> -m pip <preflight installSpec>`,
+       * exact version comes from the engine target policy, no more blind -U) */
       installDebugpy?: DebugpyInstallRunner;
-      /** IDE-PDBG-004:ssh 主机表(连接声明按别名查参数;缺省空表=裸主机名连) */
+      /** IDE-PDBG-004: ssh host table (connection declaration looks up params by alias; default empty table = connect by bare hostname) */
       listSshHosts?: () => SshHostEntry[];
-      /** IDE-PDBG-004:视图选中的服务器(debug.json 未声明时的分派层) */
+      /** IDE-PDBG-004: server selected in the view (dispatch layer when debug.json does not declare one) */
       selectedServer?: () => string;
-      /** IDE-PDBG-004:隧道进程注入面(缺省真实 spawn ssh -N -L) */
+      /** IDE-PDBG-004: tunnel process injection surface (default real spawn ssh -N -L) */
       spawnTunnel?: (args: string[]) => { onExit(cb: () => void): void; kill(): void };
       /**
-       * RUST-065:生效工作目录注入面(缺省走既有链:KBENGINE_WORKSPACE >
-       * 文件 workspaceRoot > 首个工作区根)。多根工作区下读写/watch/预检
-       * 统一经 currentWorkspaceRoot 取根,不再散落「首个工作区根」硬编码。
+       * RUST-065: effective working directory injection surface (default goes through the existing chain: KBENGINE_WORKSPACE >
+       * file workspaceRoot > first workspace root). In multi-root workspaces read/write/watch/preflight
+       * uniformly get the root via currentWorkspaceRoot, no longer scattered "first workspace root" hardcoding.
        */
       resolveWorkspaceRoot?: () => string | null;
       /**
-       * 端口模式下一步(死路修复):一键起 debugpy 监听——装配层负责同步
-       * debugpy 进资产树并经该组件 telnet 发 `debugpy.listen`,回执如实
-       * (ok=false 带原因)。缺省(未接线)= 一键动作退化为起监听指引,
-       * 不假装能起。
+       * Port mode next step (dead-end fix): one-click start of the debugpy listener — the assembly layer syncs
+       * debugpy into the asset tree and sends `debugpy.listen` over the component's telnet; the receipt is truthful
+       * (ok=false with a reason). Default (not wired) = the one-click action degrades to a start-listener guide,
+       * never pretending it can start.
        */
       startDebugpyListener?: (
         componentName: string,
@@ -190,8 +190,8 @@ export class DebugConfigManager {
         {
           telnetHost: '127.0.0.1',
           telnetPort,
-          // KR-AUD-41:默认面不带密码——硬编码 pwd123456 回落已废除,缺失由
-          // startDebugging 显式提示用户自行填写
+          // KR-AUD-41: the default surface carries no password — the hardcoded pwd123456 fallback is abolished; a missing one is
+          // explicitly prompted to the user by startDebugging to fill in themselves
           telnetDefaultLayer: 'python',
           telnetEnableCommands: [],
           pathMappings: ['baseapp', 'cellapp', 'interfaces', 'bots', 'loginapp', 'dbmgr'].includes(name)
@@ -209,8 +209,8 @@ export class DebugConfigManager {
   }
 
   private async loadConfig(): Promise<void> {
-    // RUST-065:生效根经既有链裁定(env > 文件 workspaceRoot > 首个工作区根),
-    // 路径带托管目录名(kbengine.managedDir);根可在工作区外(vscode.workspace.fs 不限根)。
+    // RUST-065: the effective root is decided via the existing chain (env > file workspaceRoot > first workspace root),
+    // the path carries the managed dir name (kbengine.managedDir); the root may lie outside the workspace (vscode.workspace.fs is not root-bound).
     const root = this.currentWorkspaceRoot();
     if (root === null || root === '') {
       return;
@@ -220,7 +220,7 @@ export class DebugConfigManager {
 
     try {
       const configData = await vscode.workspace.fs.readFile(configPath);
-      // 批143:骨架按 JSONC 写(带注释),读配置统一剥注释再解析
+      // batch 143: scaffold is written as JSONC (with comments); config reads uniformly strip comments then parse
       const configFile = parseDebugConfigText(Buffer.from(configData).toString('utf8')) as DebugConfigFile | null;
       if (configFile === null) {
         return;
@@ -241,9 +241,9 @@ export class DebugConfigManager {
       return;
     }
 
-    // RUST-065:每个工作区根的 debug.json 都盯(多根下任一根的配置变更都
-    // 重载;生效根经 currentWorkspaceRoot 裁定,监听面宽于裁定面——根间
-    // 迁移也触发重载)。生效根在工作区外(KBENGINE_WORKSPACE 指向)时补盯。
+    // RUST-065: watch the debug.json of every workspace root (under multi-root any root's config change
+    // triggers reload; the effective root is decided by currentWorkspaceRoot, the watch surface wider than the decision surface — inter-root
+    // migration also triggers reload). When the effective root is outside the workspace (KBENGINE_WORKSPACE points there) watch it too.
     const dirName = this.managedDirName();
     const roots = new Map<string, vscode.Uri>(
       folders.map(folder => [folder.uri.toString(), folder.uri])
@@ -276,10 +276,10 @@ export class DebugConfigManager {
   }
 
   /**
-   * RUST-065:当前生效工作目录(KBENGINE_WORKSPACE > 文件 workspaceRoot >
-   * 首个工作区根,与激活期 ensureDebugConfig 同一条链);无工作区返回 null。
-   * 注入面供测试替换;缺省经 bootstrap 同步链(真实 fs 读 folder[0] 的
-   * debug.json 取 workspaceRoot)。
+   * RUST-065: current effective working directory (KBENGINE_WORKSPACE > file workspaceRoot >
+   * first workspace root, the same chain as activation-time ensureDebugConfig); returns null with no workspace.
+   * Injection surface for test replacement; default goes through the bootstrap sync chain (real fs reads folder[0]'s
+   * debug.json for workspaceRoot).
    */
   private currentWorkspaceRoot(): string | null {
     if (this.deps.resolveWorkspaceRoot) {
@@ -294,7 +294,7 @@ export class DebugConfigManager {
     )?.root ?? null;
   }
 
-  /** 托管目录名(kbengine.managedDir 生效值;默认 .kbengine,与存根导出同链) */
+  /** Managed dir name (effective value of kbengine.managedDir; default .kbengine, same chain as the stub export) */
   private managedDirName(): string {
     return resolveManagedDirName(
       vscode.workspace.getConfiguration('kbengine').get(MANAGED_DIR_SETTING_KEY, MANAGED_DIR_DEFAULT)
@@ -308,8 +308,8 @@ export class DebugConfigManager {
     return {
       telnetHost: userConfig?.telnetHost || this.config.defaultTelnetHost,
       telnetPort: userConfig?.telnetPort || this.config.defaultTelnetPort,
-      // KR-AUD-41:无默认密码回落——用户配了就给,没配/显式空值如实 undefined,
-      // 由 startDebugging 显式提示,不再编造 pwd123456
+      // KR-AUD-41: no default password fallback — give what the user configured; unconfigured/explicit empty is honestly undefined,
+      // explicitly prompted by startDebugging, no longer fabricating pwd123456
       telnetPassword: userConfig?.telnetPassword,
       telnetDefaultLayer: userConfig?.telnetDefaultLayer || 'python',
       telnetEnableCommands: userConfig?.telnetEnableCommands || [],
@@ -333,16 +333,16 @@ export class DebugConfigManager {
   }
 
   private generateLaunchInputs(existingInputs: any[] = []): any[] {
-    // 批111 用户令:进程选择改走 VS Code 内建 ${command:pickProcess}
-    // (debugpy 解析后弹原生进程选择器),promptString 手输 PID 的
-    // kbengineProcessId 输入项废弃;更新 launch.json 时顺带清掉旧文件
-    // 遗留的该输入项。
+    // batch 111 user order: process selection switches to VS Code built-in ${command:pickProcess}
+    // (after debugpy resolves, pops the native process picker); the promptString manual PID input
+    // kbengineProcessId input item is deprecated; when updating launch.json also clean up the old file's
+    // leftover such input item.
     return existingInputs.filter(item => item.id !== 'kbengineProcessId');
   }
 
   /**
-   * 运行中的命名实例(DBG-001):启动联动按组件实例窗口分配了独立口,
-   * attach 据此逐实例生成条目,指向指定实例而不是只指默认口。
+   * Running named instances (DBG-001): startup linkage allocated an independent port per component instance window,
+   * so attach generates an entry per instance pointing at the specified instance instead of only the default port.
    */
   generateLaunchConfigurations(runningInstances: ReadonlyArray<{ component: string; targetId: string; port: number }> = []): any[] {
     const configurations: any[] = [];
@@ -353,7 +353,7 @@ export class DebugConfigManager {
         name: `KBEngine: Python attach to ${componentName}`,
         type: this.getDebuggerType(),
         request: 'attach',
-        // 批111 用户令:进程选择走 VS Code 内建进程选择器(${command:pickProcess})
+        // batch 111 user order: process selection uses the VS Code built-in process picker (${command:pickProcess})
         processId: '${command:pickProcess}',
         justMyCode: false,
         pathMappings: componentConfig.pathMappings || [{
@@ -367,9 +367,9 @@ export class DebugConfigManager {
       });
     }
 
-    // 批112 用户令:远程调试目标写入 launch.json(connect 模式附加,
-    // 远端需已起 debugpy 监听)。DBG-002:目标带成对 localRoot/remoteRoot
-    // 时写 pathMappings(半配/无配保持省略,不猜映射)。
+    // batch 112 user order: remote debug targets are written into launch.json (connect-mode attach,
+    // the remote side must already have a debugpy listener). DBG-002: when the target carries a paired localRoot/remoteRoot
+    // write pathMappings (half-configured/unconfigured stays omitted, no guessed mapping).
     for (const target of readRemoteTargets()) {
       configurations.push({
         name: `KBEngine: Python attach ${target.name} (remote)`,
@@ -388,11 +388,11 @@ export class DebugConfigManager {
       });
     }
 
-    // 端口模式显式声明(IDE-PDBG-001:debug.json 的 debugpyPort>0)。端口模式
-    // 的 attach 从 debug.json 取口,launch.json 就必须有指向该口的 connect
-    // 条目——否则 F5/Debug Targets 的「用 launch.json 附加」指引落空。与
-    // 动态写入口(ensurePortLaunchConfig)同名同体,幂等合流,默认关的
-    // autoDebugpy 不再是端口模式条目的前提。
+    // Port mode explicitly declared (IDE-PDBG-001: debug.json's debugpyPort>0). Port mode's
+    // attach takes the port from debug.json, so launch.json must have a connect entry pointing at that port
+    // entry — otherwise the "attach with launch.json" guidance in F5/Debug Targets falls through. With the
+    // dynamic write entry (ensurePortLaunchConfig) sharing the same name and body, idempotently merged; the default-off
+    // autoDebugpy is no longer a prerequisite for port-mode entries.
     const explicitPortComponents = new Set<string>();
     for (const [componentName, componentConfig] of Object.entries(this.config.components)) {
       const explicitPort =
@@ -414,12 +414,12 @@ export class DebugConfigManager {
       );
     }
 
-    // 端口模式「记住的选择」(IDE-PDBG-001:没显式声明端口的组件,模式选择
-    // 一次对全部组件生效)。此时 Update launch.json 也得给这些组件各落一条
-    // 指向其实际端口(分配表/缺省 5678)的 connect 条目——否则重跑一次就
-    // 把端口模式的 F5 落点刷没了,动态写入与全量生成两个面才不互相拆台。
-    // 记忆面按最小可用取:极简装配/替身的 workspaceState 可能没有 get 面,
-    // 取不到就当没记住(不抛)
+    // Port mode "remembered choice" (IDE-PDBG-001: for components without an explicitly declared port, the mode selection
+    // applies to all components at once). Then Update launch.json must also drop one entry per such component
+    // pointing at its actual port (allocation table/default 5678) — otherwise one rerun would
+    // wipe out the port-mode F5 landing spot; only then do dynamic writes and full generation stop undermining each other.
+    // The memory surface is minimal-usable: a minimalist assembly/double's workspaceState may lack a get surface,
+    // so if it can't be fetched, treat as not remembered (don't throw)
     const memento = this.context.workspaceState;
     const rememberedPortMode =
       typeof memento?.get === 'function' &&
@@ -427,7 +427,7 @@ export class DebugConfigManager {
     if (rememberedPortMode) {
       for (const [componentName, componentConfig] of Object.entries(this.config.components)) {
         if (explicitPortComponents.has(componentName)) {
-          continue; // 显式端口条目已覆盖
+          continue; // explicit port entries already covered
         }
         explicitPortComponents.add(componentName);
         configurations.push(
@@ -442,16 +442,16 @@ export class DebugConfigManager {
       }
     }
 
-    // 调试启动即 attach(2026-10-27 ③c):kbengine.debug.autoDebugpy 开时,
-    // 按端口分配表逐组件追加 debugpy connect 附加配置(localRoot=
-    // workspaceFolder,与本地 attach 同映射口径);注入由启动联动负责,
-    // 这里只负责把「组件→端口」面写进 launch.json。默认关=零追加。
-    // 显式声明了 debugpyPort 的组件跳过表条目:它已有指向自己口的条目,
-    // 两条同组件条目会互相打架(名字不同、口不同)。
-    // DBG-001 命名实例面:同组件多实例各持独立口(启动联动按组件窗口
-    // 分配),逐实例追加一条 connect 附加——条目名带
-    // `component#targetId` 指明归属实例;默认实例不进此列表(上方表配置
-    // 已覆盖)。与表条目同映射口径(localRoot=workspaceFolder)。
+    // Attach on debug start (2026-10-27 ③c): when kbengine.debug.autoDebugpy is on,
+    // append a debugpy connect attach config per component by the port allocation table (localRoot=
+    // workspaceFolder, same mapping convention as local attach); injection is handled by startup linkage,
+    // here only writes the "component→port" surface into launch.json. Default off = zero appends.
+    // Components with an explicitly declared debugpyPort skip the table entry: they already have an entry pointing at their own port,
+    // and two entries for the same component would fight each other (different names, different ports).
+    // DBG-001 named instance surface: multiple instances of the same component each hold an independent port (startup linkage per component window
+    // allocates), appending one connect attach per instance — the entry name carries
+    // `component#targetId` to indicate the belonging instance; the default instance is not in this list (the table config above
+    // already covers it). Same mapping convention as table entries (localRoot=workspaceFolder).
     if (vscode.workspace.getConfiguration('kbengine').get<boolean>('debug.autoDebugpy', false)) {
       for (const { component, port } of DEBUGPY_PORT_TABLE) {
         if (explicitPortComponents.has(component)) {
@@ -499,16 +499,16 @@ export class DebugConfigManager {
       }
     }
 
-    // KR-AUD-42:统一在出口打隐藏管理标记——所有生成条目(组件 PID 条目/
-    // 远程条目/端口条目/命名实例条目)都可被 updateLaunchJson 按标记辨识,
-    // 清理只回收自己的产出,不碰用户手写的任何条目。
+    // KR-AUD-42: uniformly stamp a hidden management marker at the exit — all generated entries (component PID entries/
+    // remote entries/port entries/named instance entries) can be recognized by updateLaunchJson via the marker,
+    // and cleanup reclaims only its own output, touching no user hand-written entries.
     return configurations.map(item => withGeneratedMarker(item as Record<string, unknown>));
   }
 
   /**
-   * launch.json 读改写串行闸(Update launch.json 与端口模式动态写入共用):
-   * 同一时刻只有一个「读-改-写」在飞,后到者基于前者落盘后的结果再读改写,
-   * 并发不丢条目;任务失败不毒化队列(下一个照常排队)。
+   * launch.json read-modify-write serial gate (shared by Update launch.json and port-mode dynamic writes):
+   * only one "read-modify-write" is in flight at a time; later arrivals re-read-modify-write based on the earlier one's persisted result,
+   * so concurrency loses no entries; a failed task does not poison the queue (the next queues as usual).
    */
   private launchWriteChain: Promise<unknown> = Promise.resolve();
 
@@ -519,9 +519,9 @@ export class DebugConfigManager {
   }
 
   /**
-   * 读 .vscode/launch.json:文件不在=空骨架(照常生成);内容为空=空骨架;
-   * 解析不了=拒绝改写并给原因——JSONC 带注释时改写会丢注释,坏 JSON 改写会
-   * 丢整份用户配置,两种都绝不盲写(保留用户已有配置不破坏)。
+   * Read .vscode/launch.json: file absent = empty scaffold (generate as usual); empty content = empty scaffold;
+   * unparseable = refuse to rewrite and give a reason — rewriting JSONC with comments loses comments, rewriting bad JSON loses
+   * the entire user config; neither is ever blindly written (preserve existing user config without breaking it).
    */
   private async readLaunchConfig(
     launchJsonPath: vscode.Uri
@@ -539,7 +539,7 @@ export class DebugConfigManager {
     try {
       return { config: JSON.parse(text) as Record<string, any> };
     } catch {
-      // 落到 JSONC/坏文件判定
+      // falls to the JSONC/bad file determination
     }
     const jsoncParsed = parseDebugConfigText(text);
     if (jsoncParsed !== null && typeof jsoncParsed === 'object') {
@@ -551,10 +551,10 @@ export class DebugConfigManager {
   }
 
   /**
-   * 端口模式动态写 launch.json(IDE-PDBG-002 死路修复):为该组件的
-   * `debugpyHost:debugpyPort` 落一条 connect 附加条目。幂等(同名条目只更
-   * 托管字段,已在位零写入)、保留用户条目与手改字段、与 Update launch.json
-   * 串行走同一闸。永不抛:失败如实回 detail(引导文案里带出)。
+   * Port mode dynamically writes launch.json (IDE-PDBG-002 dead-end fix): drop one connect attach entry for this component's
+   * `debugpyHost:debugpyPort`. Idempotent (same-name entry only updates
+   * managed fields, zero write if already present), preserves user entries and hand-edited fields, and shares the same serial gate as Update launch.json.
+   * Never throws: failures are honestly returned in detail (surfaced in guidance text).
    */
   async ensurePortLaunchConfig(
     componentName: string,
@@ -635,8 +635,8 @@ export class DebugConfigManager {
         const existingConfig = read.config;
 
         const newConfigurations = this.generateLaunchConfigurations(runningInstances);
-        // KR-AUD-42:生成/清理只认隐藏管理标记——「KBEngine:」前缀是用户可见
-        // 文案,用户手写的同前缀条目按名字前缀清理会被误删
+        // KR-AUD-42: generate/cleanup only trust the hidden management marker — the "KBEngine:" prefix is user-visible
+        // text; user hand-written entries with the same prefix would be wrongly deleted if cleanup went by name prefix
         const kbConfigs = newConfigurations.filter(isKbengineGeneratedEntry);
         const userConfigs = (existingConfig.configurations || []).filter(
           (item: unknown) => !isKbengineGeneratedEntry(item)
@@ -684,8 +684,8 @@ export class DebugConfigManager {
             baseapp: {
               telnetHost: '127.0.0.1',
               telnetPort: 40000,
-              // KR-AUD-41:示例不带默认密码——telnetPassword 留给用户自填
-              // (扩展/文档均不再内置 pwd123456)
+              // KR-AUD-41: the example carries no default password — telnetPassword is left for the user to fill in
+              // (neither extension nor docs embed pwd123456 anymore)
               telnetDefaultLayer: 'python',
               telnetEnableCommands: [
                 '# 先连接源码默认 telnet 端口，再根据项目实际环境输入开启 Python 调试的命令',
@@ -728,22 +728,22 @@ export class DebugConfigManager {
 
   async startDebugging(componentName: string): Promise<boolean> {
     const config = this.getComponentConfig(componentName);
-    // IDE-PDBG-001:已配置 debugpy 端口的组件直接端口模式附加——telnet 简
-    // 报是进程附加路径的开启指引,端口模式用不上,不再打扰
+    // IDE-PDBG-001: components with a configured debugpy port attach directly in port mode — the telnet brief
+    // report is a guide to enable the process-attach path and is unneeded in port mode, so stop bothering
     if (config.debugpyPort !== undefined) {
       return this.attachViaDebugpyPort(componentName);
     }
-    // 不可达(批68 定性):telnetEnableCommands 与下方 password/layer 同族——
-    // getComponentConfig 已归一化(`userConfig?.telnetEnableCommands || []`),
-    // 产出恒为真值数组 ⇒ `|| []` 兜底右臂无触发路径。语句与两分支条目
-    // 随区间移出分母(TESTING.md 分母口径据实登记);真臂行为由既有
-    // startDebugging 编排用例锁定。
+    // Unreachable (classified in batch 68): telnetEnableCommands is of the same family as password/layer below —
+    // getComponentConfig is already normalized (`userConfig?.telnetEnableCommands || []`),
+    // output is always a truthy array ⇒ the `|| []` fallback right arm has no trigger path. The statement and the two branch entries
+    // move out of the denominator with the interval (TESTING.md denominator convention registered truthfully); real-arm behavior is
+    // locked by the existing startDebugging orchestration cases.
     /* istanbul ignore start */
     const telnetLines = (config.telnetEnableCommands || []).filter(Boolean);
     /* istanbul ignore stop */
     const telnetCommand = `telnet ${config.telnetHost || '127.0.0.1'} ${config.telnetPort || 0}`;
-    // KR-AUD-41:密码无默认回落——缺失/显式空值显式警告 + 简报如实报未配置,
-    // 不再编造 pwd123456;配置了的用户密码语义不变,仍如实展示
+    // KR-AUD-41: no default password fallback — missing/explicit empty yields an explicit warning + the brief honestly reports unconfigured,
+    // no longer fabricating pwd123456; a configured user password keeps its semantics, still truthfully displayed
     if (!config.telnetPassword) {
       void vscode.window.showWarningMessage(
         `KBEngine ${componentName} 未配置 telnet 密码:请在 .kbengine/debug.json 的 ${componentName} 下填写 telnetPassword(扩展不带默认密码)`
@@ -753,10 +753,10 @@ export class DebugConfigManager {
       config.telnetPassword
         ? `password: ${config.telnetPassword}`
         : 'password: 未配置（在 .kbengine/debug.json 填 telnetPassword）',
-      // 不可达(批68 定性):config 出自 getComponentConfig,其
-      // telnetDefaultLayer 已做同款归一化(`userConfig?.x || 'python'`),
-      // 产出恒为非空字符串 ⇒ 兜底右臂无触发路径,随行移出分母(TESTING.md
-      // 分母口径据实登记);真臂行为由既有 startDebugging 简报断言锁定。
+      // Unreachable (classified in batch 68): config comes from getComponentConfig, whose
+      // telnetDefaultLayer already does the same normalization (`userConfig?.x || 'python'`),
+      // output is always a non-empty string ⇒ the fallback right arm has no trigger path; the line moves out of the denominator (TESTING.md
+      // denominator convention registered truthfully); real-arm behavior is locked by the existing startDebugging brief assertion.
       /* istanbul ignore start */
       `default layer: ${config.telnetDefaultLayer || 'python'}`
       /* istanbul ignore stop */
@@ -790,16 +790,16 @@ export class DebugConfigManager {
   }
 
   /**
-   * IDE-PDBG-001 附加模式解析:配置了 debugpyPort 的组件无需选择——端口
-   * 模式直接成立;未配置时第一次弹模式选择并记住(workspaceState),之后
-   * 按记住的模式走(重选走 kbengine.debug.resetAttachMode 命令清记忆);
-   * 首次提示里的「清除记住的选择」= 本次不附加且不记忆。极简装配(无
-   * workspaceState):每次都问,不记忆。
+   * IDE-PDBG-001 attach mode resolution: components with a configured debugpyPort need no choice — port
+   * mode holds directly; when unconfigured, the first time pops mode selection and remembers it (workspaceState), afterwards
+   * follows the remembered mode (to reselect, run the kbengine.debug.resetAttachMode command to clear memory);
+   * "clear remembered choice" in the first prompt = no attach and no memory this time. Minimalist assembly (no
+   * workspaceState): ask every time, no memory.
    */
   async resolveAttachMode(componentName: string): Promise<DebugAttachMode | undefined> {
     const config = this.getComponentConfig(componentName);
     if (config.debugpyPort !== undefined) {
-      return 'debugpy-port'; // 配置即端口模式,不问
+      return 'debugpy-port'; // configured means port mode, no asking
     }
     const memento = this.context.workspaceState;
     const remembered = memento?.get<string>(DEBUG_ATTACH_MODE_STATE_KEY);
@@ -840,17 +840,17 @@ export class DebugConfigManager {
   }
 
   /**
-   * 端口模式附加(IDE-PDBG-001):connect 到 debugpyHost:debugpyPort,不经
-   * 进程选择器;未配置端口时用组件默认端口表(autoDebugpy 分配表),表外
-   * 组件落 debugpy 默认 5678。host 缺省 127.0.0.1。
-   * IDE-PDBG-002:connect 前先探端口——通则直接附加零多余弹窗;不通分开
-   * 说原因(端口未开 / 未装 debugpy),未装给一键安装,装完/端口开了再附加;
-   * 仍不通则进「下一步」引导(起监听并附加 / 重试附加 / 起监听指引)。
-   * 动态写 launch.json(尽力而为、幂等、静默):端口模式的 F5 落点随每次
-   * 附加对齐到实际 host:port,失败不阻塞附加、在引导文案里如实带出。
-   * IDE-PDBG-004:组件连接声明为远程主机时改走 ssh -L 隧道 connect 附加
-   * (远端监听口打到本地;隧道随会话终止关闭,见 attachViaTunnel)——隧道口
-   * 是动态的,不落 launch.json。
+   * Port mode attach (IDE-PDBG-001): connect to debugpyHost:debugpyPort without going through
+   * the process picker; when the port is unconfigured, use the component default port table (autoDebugpy allocation table); components outside
+   * the table fall to debugpy's default 5678. host defaults to 127.0.0.1.
+   * IDE-PDBG-002: probe the port before connect — if reachable, attach directly with zero extra popups; if not, explain
+   * the reason separately (port not open / debugpy not installed), offer one-click install when not installed, attach after install/port opens;
+   * if still unreachable, enter "next step" guidance (start listener and attach / retry attach / start listener guide).
+   * Dynamically write launch.json (best effort, idempotent, silent): the port-mode F5 landing spot aligns to the actual host:port on each
+   * attach; failure does not block attach and is honestly surfaced in the guidance text.
+   * IDE-PDBG-004: when the component connection is declared a remote host, switch to ssh -L tunnel connect attach
+   * (the remote listen port is forwarded locally; the tunnel closes on session termination, see attachViaTunnel) — the tunnel port
+   * is dynamic and not written to launch.json.
    */
   async attachViaDebugpyPort(componentName: string): Promise<boolean> {
     const config = this.getComponentConfig(componentName);
@@ -860,7 +860,7 @@ export class DebugConfigManager {
     if (connection !== 'local') {
       return this.attachViaTunnel(componentName, connection.ssh, port, config.pathMappings);
     }
-    // 静默对齐 launch.json:失败不拦附加(端口开了照样能连;引导文案里如实带出)
+    // Silently align launch.json: failure does not block attach (it still connects once the port opens; honestly surfaced in guidance text)
     await this.ensurePortLaunchConfig(componentName, host, port);
     const probe = await (this.deps.probeTcpPort ?? defaultTcpConnect)(
       host,
@@ -873,7 +873,7 @@ export class DebugConfigManager {
     return this.attachPortConfig(componentName, host, port, config.pathMappings);
   }
 
-  /** 组件连接声明(IDE-PDBG-004):py-spy/视图与端口模式的远程分派共用 */
+  /** Component connection declaration (IDE-PDBG-004): shared by py-spy/view and port-mode remote dispatch */
   getConnectionFor(componentName: string): ServerConnection {
     const config = this.getComponentConfig(componentName);
     return resolveComponentConnection(
@@ -885,11 +885,11 @@ export class DebugConfigManager {
   }
 
   /**
-   * 远程端口模式:起 ssh -N -L 隧道,本地端 connect 附加;隧道起不来
-   * (跳板/主机不可达)如实报错。IDE-AUD-003:隧道存活绑定真实调试会话,
-   * 不随 startDebugging 的 Boolean 立即拆(启动结果≠会话结束)——成功
-   * 附加后隧道保留到自家会话终止(onDidTerminateDebugSession)才关;
-   * 启动失败/取消即时关;管理器卸载兜底关。一律不留后台 ssh。
+   * Remote port mode: start an ssh -N -L tunnel and connect-attach on the local end; if the tunnel cannot start
+   * (jump host/host unreachable) report the error truthfully. IDE-AUD-003: tunnel liveness binds to the real debug session,
+   * not torn down immediately on startDebugging's Boolean (start result ≠ session end) — after a successful
+   * attach the tunnel is kept until its own session terminates (onDidTerminateDebugSession); on
+   * start failure/cancel close immediately; on manager unload close as a fallback. Never leave a background ssh behind.
    */
   private async attachViaTunnel(
     componentName: string,
@@ -905,7 +905,7 @@ export class DebugConfigManager {
       vscode.window.showErrorMessage(`远程附加失败:${outcome.reason}`);
       return false;
     }
-    // 隧道只拆一次;拆解器被会话终止/失败/取消/卸载四面共享
+    // The tunnel is torn down only once; the teardown handler is shared across session termination/failure/cancel/unload
     let ownSession: vscode.DebugSession | undefined;
     let tunnelDown = false;
     const stopTunnel = (): void => {
@@ -918,8 +918,8 @@ export class DebugConfigManager {
       this.tunnelTeardowns.delete(releaseTunnel);
       stopTunnel();
     };
-    // 会话终止才是成功附加的隧道关闭时点;会话启动事件迟到/未归属(极端
-    // 形状)由 releaseTunnel 仍登记,卸载兜底关闭,不拆活会话的隧道。
+    // Session termination is the close time point for a successfully attached tunnel; when the session start event is late/unattributed (extreme
+    // shape) releaseTunnel still registers it, unload closes it as a fallback, never tearing down a live session's tunnel.
     const terminateListener = vscode.debug.onDidTerminateDebugSession(session => {
       if (session !== ownSession) { return; }
       releaseTunnel();
@@ -936,7 +936,7 @@ export class DebugConfigManager {
         }
       );
       if (ok) {
-        // 成功:隧道交会话终止接管(terminateListener 已订阅)
+        // Success: the tunnel is handed to session termination (terminateListener already subscribed)
         return true;
       }
       releaseTunnel();
@@ -948,9 +948,9 @@ export class DebugConfigManager {
   }
 
   /**
-   * 端口不通的分诊(IDE-PDBG-002):本机 debugpy 预检 → 主因口径 → 安装/指引;
-   * 装完仍未开、或压根没有安装动作可给(预检就绪/解释器缺位)——都不再是
-   * 死路,一律接「下一步」引导(guideNextSteps)。
+   * Triage for an unreachable port (IDE-PDBG-002): local debugpy preflight → main-cause framing → install/guidance;
+   * installed but still not open, or no install action can be given at all (preflight ready/interpreter missing) — neither is
+   * a dead end anymore; both funnel into "next step" guidance (guideNextSteps).
    */
   private async handlePortClosed(
     componentName: string,
@@ -958,8 +958,8 @@ export class DebugConfigManager {
     port: number,
     probe: TcpProbeResult
   ): Promise<boolean> {
-    // 默认预检面 bind 后再交给 ?? 表达式:方法引用抽离调用 this 会丢(真
-    // 解释器探测的兜底路径必须照常拿到 context)
+    // The default preflight surface is bound before handing to the ?? expression: a detached method reference loses this (the real
+    // interpreter probe's fallback path must still get context)
     const preflight = await (this.deps.checkDebugpy ?? this.defaultCheckDebugpy.bind(this))();
     const guidance = buildPortClosedGuidance(probe, preflight);
     if (guidance.installAction === undefined || preflight.interpreterPath === null) {
@@ -971,14 +971,14 @@ export class DebugConfigManager {
       '手动安装指引'
     );
     if (pick === guidance.installAction) {
-      // 安装参数取预检的精确 spec(DBG-COMPAT-02:目标策略给出 ==pin /
-      // >=floor,不再 -U 盲装最新;guidance.installAction 非空时 spec 必在)
+      // Install args take the preflight's exact spec (DBG-COMPAT-02: the target policy gives ==pin /
+      // >=floor, no more blind -U installing the latest; when guidance.installAction is non-empty the spec must exist)
       const install = await (this.deps.installDebugpy ?? defaultDebugpyInstallRunner)(
         preflight.interpreterPath,
         preflight.installSpec ?? ['install', 'debugpy']
       );
       if (!install.ok) {
-        // 安装失败如实报错,不假成功不重试轰炸
+        // Install failure reports truthfully; no fake success, no retry bombing
         vscode.window.showErrorMessage(`debugpy 安装失败: ${install.detail}`);
         return false;
       }
@@ -988,8 +988,8 @@ export class DebugConfigManager {
         DEBUGPY_PORT_PROBE_TIMEOUT_MS
       );
       if (!reprobe.open) {
-        // 装完仍未开:不中断,接下一步(起监听 / 重试 / 指引)——这正是
-        // 「点完安装没下一步」的死路口,补上控件
+        // Installed but still not open: do not abort, continue to next step (start listener / retry / guidance) — this is exactly
+        // the "clicked install, no next step" dead-end mouth; add the controls
         return this.guideNextSteps(
           componentName,
           host,
@@ -1014,15 +1014,15 @@ export class DebugConfigManager {
   }
 
   /**
-   * 端口模式「下一步」引导(死路修复的主面):分诊/装完之后端口仍不开时的
-   * 三个控件——起监听并附加 / 重试附加 / 起监听指引,外加动态落好的
-   * launch.json 说明。动作逐个如实收口:
-   * - 起监听并附加:装配层同步 debugpy 进资产树并经 telnet 发 listen,成功
-   *   后重探端口,通了就附加;失败如实报错不假成功(未接线时退化为指引);
-   * - 重试附加:直接重探,通了就附加,不通按最新原因再来一轮(用户逐次点,
-   *   不自旋);
-   * - 起监听指引:三条现成路径 + 可复制命令,看完即止。
-   * 取消弹窗=本次到此为止,返回 false。
+   * Port mode "next step" guidance (the main surface of the dead-end fix): when the port still does not open after triage/install,
+   * three controls — start listener and attach / retry attach / start listener guide, plus a note on the dynamically written
+   * launch.json. Each action closes truthfully:
+   * - start listener and attach: the assembly layer syncs debugpy into the asset tree and sends listen via telnet; on success
+   *   re-probe the port and attach if reachable; on failure report truthfully, no fake success (degrades to guidance when unwired);
+   * - retry attach: re-probe directly, attach if reachable, otherwise run another round with the latest reason (user clicks each time,
+   *   no spinning);
+   * - start listener guide: three ready paths + copyable commands, stop after viewing.
+   * Canceling the popup = stop here for this time, return false.
    */
   private async guideNextSteps(
     componentName: string,
@@ -1051,7 +1051,7 @@ export class DebugConfigManager {
           return false;
         }
       } else if (pick !== PORT_NEXT_STEP_ACTIONS.retry) {
-        return false; // 关掉弹窗/点了别处:本次到此为止
+        return false; // Popup closed/clicked elsewhere: stop here for this time
       }
       const reprobe = await (this.deps.probeTcpPort ?? defaultTcpConnect)(
         host,
@@ -1066,7 +1066,7 @@ export class DebugConfigManager {
           this.getComponentConfig(componentName).pathMappings
         );
       }
-      // listen 已发/再探仍不通:如实给最新原因,继续给一轮控件(不假成功)
+      // listen sent/re-probe still unreachable: give the latest reason truthfully, offer another round of controls (no fake success)
       message = buildPortNextStepMessage(
         `debugpy 端口仍未开(${portClosedReasonText(reprobe)})`,
         launchNote
@@ -1075,9 +1075,9 @@ export class DebugConfigManager {
   }
 
   /**
-   * 一键起监听:装配层注入面(startDebugpyListener)同步 debugpy 进资产树并
-   * 经该组件 telnet 发 `debugpy.listen`,进度通知可见;未接线=不假装能起,
-   * 返回 ok=false 让调用方给出指引。
+   * One-click start listener: the assembly-layer injection surface (startDebugpyListener) syncs debugpy into the asset tree and
+   * sends `debugpy.listen` via the component's telnet, with visible progress notification; unwired = do not pretend it can start,
+   * return ok=false so the caller gives guidance.
    */
   private async startDebugpyListen(
     componentName: string,
@@ -1097,22 +1097,22 @@ export class DebugConfigManager {
     );
   }
 
-  /** 本机 debugpy 预检默认面:PRJ-004 解释器解析链 + 真实 spawn 探版本,
-   * 兼容性按引擎目标策略裁定(DBG-COMPAT-03:设置/引擎二进制解析目标,
-   * 不再拿全局常量判所有工程) */
+  /** Local debugpy preflight default surface: PRJ-004 interpreter resolution chain + real spawn version probe;
+   * compatibility is decided by the engine target policy (DBG-COMPAT-03: settings/engine binary resolve the target,
+   * no longer judging all projects by a global constant) */
   private async defaultCheckDebugpy(): Promise<DebugpyPreflightStatus> {
-    // RUST-065:预检目标根与 debug.json/launch.json 同一条生效根链
+    // RUST-065: the preflight target root uses the same effective-root chain as debug.json/launch.json
     const workspaceRoot = this.currentWorkspaceRoot() ?? undefined;
-    // context 可能缺位(探针/测试装配不经 context 构造)——缺位时目标解析
-    // 走无 workspaceState 的生产装配(活动 profile 链照常)
+    // context may be absent (probes/test assemblies are not built via context) — when absent, target resolution
+    // uses the no-workspaceState production assembly (the active profile chain works as usual)
     const pythonTarget = resolvePythonTarget(pythonTargetDeps(this.context?.workspaceState));
     return checkInterpreterDebugpy(debugpyPreflightDeps(workspaceRoot), pythonTarget);
   }
 
   /**
-   * 端口模式 connect 附加本体(探测通过后调用)。IDE-AUD-003:onSession 在
-   * 自家会话被捕获时上报(隧道存活绑定用);远程隧道口附加经此取得真实
-   * 会话句柄。
+   * Port mode connect attach body (called after the probe passes). IDE-AUD-003: onSession reports when
+   * its own session is captured (for tunnel liveness binding); remote tunnel-port attach obtains the real
+   * session handle through it.
    */
   private async attachPortConfig(
     componentName: string,
@@ -1138,9 +1138,9 @@ export class DebugConfigManager {
     }
   }
 
-  /** 列出本机进程(ps/tasklist;命令失败返回空清单;清单器可注入便于测试)。
-   * RUST-001:execFile 异步替代 execSync——清单命令期不再阻塞扩展宿主;
-   * 命令面是两条固定字面量,按首个空格拆 file/args(无引号形态,确定性)。 */
+  /** List local processes (ps/tasklist; command failure returns an empty list; the lister is injectable for testing).
+   * RUST-001: async execFile replaces execSync — the host is no longer blocked during the list command;
+   * the command surface is two fixed literals, split into file/args at the first space (no-quote form, deterministic). */
   private async listProcesses(): Promise<ProcessEntry[]> {
     if (this.deps.listProcesses) {
       return this.deps.listProcesses();
@@ -1170,10 +1170,10 @@ export class DebugConfigManager {
   }
 
   /**
-   * 进程选择(批112 用户令:不只列 PID,还要能按进程名过滤):组件名
-   * (不区分大小写子串)命中的进程置顶并带 $(check) 标记,其余进程随后
-   * (扩展基线 @types/vscode 1.50 无 QuickPickItemKind 分隔条,分组以
-   * 置顶 + 图标呈现);取消/未选返回 undefined,附加流程就此终止。
+   * Process selection (batch 112 user order: not just a PID list, but filter by process name): processes matching the component name
+   * (case-insensitive substring) are pinned to the top with a $(check) marker, the rest follow
+   * (the extension baseline @types/vscode 1.50 lacks QuickPickItemKind separators, so grouping is shown by
+   * pinning + icon); cancel/no selection returns undefined and the attach flow ends there.
    */
   async pickProcessId(componentName: string): Promise<number | undefined> {
     const processes = await this.listProcesses();
@@ -1203,8 +1203,8 @@ export class DebugConfigManager {
     if (options?.preferredPid !== undefined) {
       return this.attachByPid(componentName, config, options.preferredPid, options.instanceLabel);
     }
-    // IDE-PDBG-001 附加模式分派:配置了 debugpy 端口 → 端口模式直连;未配置
-    // → 首次选择(记住)/按记住的模式走。模式未定(取消/清除)不附加。
+    // IDE-PDBG-001 attach mode dispatch: debugpy port configured → port mode direct connect; unconfigured
+    // → first selection (remembered)/follow the remembered mode. An undetermined mode (cancel/clear) means no attach.
     const mode = await this.resolveAttachMode(componentName);
     if (mode === undefined) {
       return false;
@@ -1212,9 +1212,9 @@ export class DebugConfigManager {
     if (mode === 'debugpy-port') {
       return this.attachViaDebugpyPort(componentName);
     }
-    // 批112 用户令:附加前弹进程选择器,组件名命中的进程置顶分组,
-    // 选中的 PID 直接写入附加配置(取消/空清单则不附加)。
-    // IDE-AUD-004:远端拒否在进程选择器之前——远程组件绝不弹本地 PID 清单
+    // batch 112 user order: pop the process picker before attach, processes matching the component name pinned into a group,
+    // the selected PID is written directly into the attach config (cancel/empty list means no attach).
+    // IDE-AUD-004: remote refusal comes before the process picker — remote components never pop the local PID list
     if (!this.ensureLocalPidAttachAllowed(componentName)) {
       return false;
     }
@@ -1244,7 +1244,7 @@ export class DebugConfigManager {
   }
 
   /**
-   * PID 附加的公共落点:IDE-AUD-004 远端拒否 → 组装附加配置 → 守卫启动。
+   * Common landing point for PID attach: IDE-AUD-004 remote refusal → assemble attach config → guarded start.
    * IDE-UX-008: instanceLabel names the concrete registered instance (config
    * name + progress label), so the breakpoint session is unambiguous about
    * which embedded Python it landed on.
@@ -1281,9 +1281,9 @@ export class DebugConfigManager {
   }
 
   /**
-   * 远程附加(批112 用户令:配置服务器 IP 数组,点击远程弹目标选择):
-   * debugpy connect 模式,远端需已监听(通常先经 telnet 发开调试命令);
-   * 未配置目标则提示去设置,不弹空选择。
+   * Remote attach (batch 112 user order: an array of server IPs in config, clicking remote pops target selection):
+   * debugpy connect mode; the remote side must already be listening (usually send the debug-on command via telnet first);
+   * if no target is configured, prompt to go to settings, do not pop an empty picker.
    */
   async attachRemote(): Promise<boolean> {
     const targets = readRemoteTargets();
@@ -1326,7 +1326,7 @@ export class DebugConfigManager {
         port: target.port
       },
       justMyCode: false,
-      // DBG-002:目标带成对映射才写(与 launch.json 远程条目同口径)
+      // DBG-002: written only when the target carries a paired mapping (same convention as launch.json remote entries)
       pathMappings: remoteTargetPathMappings(target)
     };
     try {
@@ -1342,27 +1342,27 @@ export class DebugConfigManager {
   }
 
   /**
-   * DBG-007 带截止与取消的附加入口:进度通知可取消(取消=停掉卡住的
-   * 会话,不再重试),kbengine.debug.attachTimeoutMs 到点同路径停止——
-   * 无人监听的端口不会让入口永久等待;<=0 不限时。条期完成/错误语义
-   * 与裸 startDebugging 一致(错误原样抛给调用方既有 catch)。
-   * IDE-REV-002:停止面只停本次附加——onDidStartDebugSession 按本配置名
-   * 捕获自家会话句柄,截止/取消向该句柄调用 stopDebugging;无参调用会把
-   * 并行运行的无关会话一并停掉。自家会话尚未启动(挂起在 TCP 连接)则无
-   * 句柄可停,不强杀他人;迟到启动的会话清理由 IDE-REV-003 接续。
+   * DBG-007 attach entry with deadline and cancel: the progress notification is cancelable (cancel = stop the stuck
+   * session, no more retry); kbengine.debug.attachTimeoutMs stops via the same path at expiry —
+   * a port nobody listens on will not make the entry wait forever; <=0 means no limit. Period completion/error semantics
+   * match bare startDebugging (errors are thrown as-is to the caller's existing catch).
+   * IDE-REV-002: the stop surface only stops this attach — onDidStartDebugSession captures its own session handle
+   * by this config name, and deadline/cancel call stopDebugging on that handle; a no-arg call would stop
+   * unrelated sessions running in parallel. If its own session has not started yet (pending on the TCP connect) there is no
+   * handle to stop, and others are not force-killed; cleanup of a late-started session is handled by IDE-REV-003.
    */
   private async startAttachGuarded(
     label: string,
     attachConfig: vscode.DebugConfiguration,
-    /** IDE-AUD-003:自家会话捕获即上报(隧道存活绑定等外部存活面) */
+    /** IDE-AUD-003: report immediately on capturing its own session (external liveness surfaces such as tunnel liveness binding) */
     onSession?: (session: vscode.DebugSession) => void
   ): Promise<AttachGuardOutcome> {
-    // IDE-AUD-002:每次尝试唯一身份。配置名(组件/端口或进程名)可相同——
-    // 两个同名附加并发时,onDidStartDebugSession 无法只按名字区分彼此;
-    // 给配置打上本次尝试的 __kodeAttachId,会话启动事件携带的
-    // session.configuration 据此精确归属(不同 workspace/同名启动也不误认)。
-    // 自定义字段经 DebugConfiguration 索引签名透传,无 resolveDebugConfiguration
-    // 改写配置,会话侧 configuration 保留该标记。
+    // IDE-AUD-002: unique identity per attempt. Config names (component/port or process name) may be identical —
+    // when two same-name attaches run concurrently, onDidStartDebugSession cannot tell them apart by name alone;
+    // stamp the config with this attempt's __kodeAttachId, so the session start event's
+    // session.configuration attributes precisely (different workspaces/same-name starts are not misidentified).
+    // The custom field passes through via the DebugConfiguration index signature; without resolveDebugConfiguration
+    // rewriting the config, the session-side configuration retains the marker.
     const attachAttemptId = nextAttachAttemptId();
     const markedConfig: vscode.DebugConfiguration = {
       ...attachConfig,
@@ -1371,37 +1371,37 @@ export class DebugConfigManager {
     let ownSession: vscode.DebugSession | undefined;
     let cleanupDone = false;
     let trackerDisposed = false;
-    // IDE-AUD-001:闸返回态两标记——abandoned=截止/取消已收口(stop 被调过),
-    // 此时新出现的自家会话应立即停(start 可能永不落定,不能等 onStartSettled);
-    // startSettled=start 承诺已落定,追踪订阅释放的唯一权威时点
+    // IDE-AUD-001: two flags for the gate-returned state — abandoned = deadline/cancel already concluded (stop was called),
+    // at which point a newly appearing own session should stop immediately (start may never settle, cannot wait for onStartSettled);
+    // startSettled = the start promise has settled, the sole authoritative time to release the tracking subscription
     let abandoned = false;
     let startSettled = false;
     const sessionTracker = vscode.debug.onDidStartDebugSession(session => {
-      // IDE-AUD-002:只认本尝试的标记,不按名字——同名无关会话/其他尝试的
-      // 会话(即便同名)一律不捕获;本尝试会话已捕获则忽略后到者。
+      // IDE-AUD-002: only trust this attempt's marker, not the name — unrelated same-name sessions/other attempts'
+      // sessions (even same-named) are never captured; if this attempt's session is already captured, ignore latecomers.
       if (ownSession || session.configuration?.__kodeAttachId !== attachAttemptId) {
         return;
       }
       ownSession = session;
-      // IDE-AUD-003:隧道等外部存活面需要真实会话句柄,捕获即上报
+      // IDE-AUD-003: external liveness surfaces such as the tunnel need the real session handle; report on capture
       onSession?.(session);
-      // 闸已返回(超时/取消)后才启动的自家会话立即停,不等 start 落定;
-      // timely 附加此刻闸未返回(abandoned=false),绝不误伤正常会话
+      // An own session that starts only after the gate returned (timeout/cancel) stops immediately, not waiting for start to settle;
+      // a timely attach's gate has not returned now (abandoned=false), so never harm a normal session
       if (abandoned) {
         cleanupOwnSession();
       }
     });
     this.pendingAttachTrackers.add(sessionTracker);
-    // 会话追踪订阅必须活到 start 落定:迟到成功的会话在闸返回后才启动,
-    // 提前 dispose 会捕获不到句柄(F01 反例);两种落定(timely/迟到)各释放
-    // 一次,幂等;永不落定的 start 由管理器 dispose 兜底
+    // The session tracking subscription must live until start settles: a late-success session starts only after the gate returns,
+    // disposing early would fail to capture the handle (F01 counterexample); both settlements (timely/late) each release
+    // once, idempotently; a start that never settles is covered by manager dispose
     const disposeTracker = (): void => {
       if (trackerDisposed) { return; }
       trackerDisposed = true;
       sessionTracker.dispose();
       this.pendingAttachTrackers.delete(sessionTracker);
     };
-    // 清理恰一次:窗内停止(REV-002)与迟到成功清理(REV-003)共用,先到先清
+    // Cleanup exactly once: in-window stop (REV-002) and late-success cleanup (REV-003) share it, first to arrive cleans
     const cleanupOwnSession = (): void => {
       if (cleanupDone || !ownSession) { return; }
       cleanupDone = true;
@@ -1420,18 +1420,18 @@ export class DebugConfigManager {
             timeoutMs: vscode.workspace
               .getConfiguration('kbengine')
               .get<number>('debug.attachTimeoutMs', DEBUG_ATTACH_TIMEOUT_DEFAULT_MS),
-            // IDE-AUD-002:startDebugging 用带尝试标记的配置,会话启动事件的
-            // configuration 才能据标记归属本次尝试。
+            // IDE-AUD-002: startDebugging uses the config with the attempt marker, so the session start event's
+            // configuration can attribute to this attempt via the marker.
             start: () => Promise.resolve(vscode.debug.startDebugging(undefined, markedConfig)),
-            // IDE-REV-002:窗内截止/取消只停自家会话;stopDebugging(undefined)
-            // 等同无参(停全部)——无自家句柄就一次都不停,迟到面由 REV-003 接
+            // IDE-REV-002: in-window deadline/cancel only stops its own session; stopDebugging(undefined)
+            // equals no-arg (stop all) — with no own handle it never stops; the late surface is handled by REV-003
             stop: () => {
               abandoned = true;
               cleanupOwnSession();
             },
-            // IDE-REV-003:超时/取消返回后 start 才落定——迟到成功时自家会话
-            // 此刻才创建,清一次且不二次提示;迟到异常同样只经此回调不外泄;
-            // 两种落定都释放追踪订阅(AUD-001:释放权威时点)
+            // IDE-REV-003: start settles only after timeout/cancel return — on late success its own session
+            // is created only now, cleaned once with no second prompt; late exceptions likewise go only through this callback and do not leak;
+            // both settlements release the tracking subscription (AUD-001: the authoritative release time)
             onStartSettled: late => {
               startSettled = true;
               if (late) { cleanupOwnSession(); }
@@ -1442,9 +1442,9 @@ export class DebugConfigManager {
           })
       );
     } finally {
-      // IDE-AUD-001:闸返回不得提前释放订阅(F01 反例=finally 无条件释放,
-      // 迟到会话捕获不到句柄)——仅在 start 已落定(onStartSettled 已释放过,
-      // 幂等)时收口;未落定的存活订阅由管理器 dispose 兜底
+      // IDE-AUD-001: the gate return must not release the subscription early (F01 counterexample = unconditional release in finally,
+      // so a late session cannot capture the handle) — only when start has settled (onStartSettled already released,
+      // idempotent) does it close; a live subscription not yet settled is covered by manager dispose
       if (startSettled) {
         disposeTracker();
       }
@@ -1460,12 +1460,12 @@ export class DebugConfigManager {
       this.configWatcher.dispose();
     }
     this._onDidChangeConfig.dispose();
-    // IDE-AUD-001:永不落定的 start 所遗留的追踪订阅,卸载兜底释放
+    // IDE-AUD-001: tracking subscriptions left by a start that never settles are released by the unload fallback
     for (const tracker of this.pendingAttachTrackers) {
       tracker.dispose();
     }
     this.pendingAttachTrackers.clear();
-    // IDE-AUD-003:成功附加后仍存活的隧道(会话未终止/未识别),卸载兜底关闭
+    // IDE-AUD-003: tunnels still alive after a successful attach (session not terminated/unrecognized) are closed by the unload fallback
     for (const teardown of this.tunnelTeardowns) {
       teardown();
     }
@@ -1473,8 +1473,8 @@ export class DebugConfigManager {
   }
 }
 
-// SRC-012:进程/端口启动条目辅助已拆至 debugConfigLaunch.ts;此处再导出保持
-// 既有 `from './debugConfig'` 导入路径不变(remoteProcessList 等消费方)。
+// SRC-012: process/port launch entry helpers have moved to debugConfigLaunch.ts; re-exporting here keeps
+// the existing `from './debugConfig'` import path unchanged (consumers such as remoteProcessList).
 export {
   buildPortLaunchEntry,
   buildProcessPickItems,

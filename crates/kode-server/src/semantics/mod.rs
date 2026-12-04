@@ -1,123 +1,123 @@
-//! KBEngine 共同语义模型(KSEM-BAS,设计
+//! KBEngine shared semantic model (KSEM-BAS, design
 //! docs/design/kbengine-semantic-precision-and-process-flow.md §4)。
 //!
-//! 落地位置=现有 crate 边界内(kode-server,已依赖 kode-types/kode-index/
-//! kode-parser/kode-python,不另起解析器)。Rust 负责语义事实与查询,
-//! TS 负责文档/工作区输入、交互与呈现(消费边界见 [`query`])。
+//! landing spot = within existing crate boundaries (kode-server, which already depends on kode-types/kode-index/
+//! kode-parser/kode-python; no new parser is started). Rust owns semantic facts and queries,
+//! TS owns document/workspace input, interaction and presentation (consumption boundary: see [`query`]).
 //!
-//! 模块与 todo.md 原子任务对应:
-//! - [`id`] BAS-03 语义身份(工程/资源根/实体/角色/组件/声明稳定 ID,
-//!   同名跨工程与 Base/Cell 不串联);
-//! - [`types`] BAS-04 结构类型表达式(标量/范围/别名/数组/固定字典/组件/
-//!   实体引用/可空/联合/未知;字段名/声明序/源码位置保留);
-//! - [`snapshot`] BAS-05 有效实体声明快照(Parent/Interfaces/组件展开,
-//!   覆盖与冲突记录;缺失/环/多候选不任取一个);
-//! - [`facts`] BAS-06 事实与诊断证据(声明事实/代码推导/未知/冲突 +
-//!   来源路径;未知不自动转错误);
-//! - [`expr`] BAS-07 Python 表达式来源(Ruff AST 属性/下标/调用/局部赋值;
-//!   别名重绑定失效;同行按列序);
-//! - [`store`] BAS-08 带版本查询快照(文档 overlay + 工程代数;过期构建
-//!   不覆盖新版本;删除/重开清理事实;工程视图 = fold 确定性折叠);
-//!   [`ProjectDefResolver`] 为工程级 def 解析(文件名字根 = 类型名);
-//! - [`deps`] BAS-09 增量依赖边(def/types/Python/config → 消费文件反向
-//!   依赖;单文件变更只失效相关项;级联失效有界 BFS,删除对称清理);
-//! - [`query`] BAS-10 共享查询契约(Rust 事实查询与 TS/LSP 消费边界;
-//!   同一结构供 hover/completion/definition/diagnostics;缺服务降级)。
-//! - [`cell`] CELL-01/02 cellData 字段集与引擎内建键(有效 Cell 属性表,
-//!   继承/接口展开复用 BAS-05;缺 Cell 脚本/无 Cell 部件分状态;内建键
-//!   position/direction 独立引擎来源封闭表;组件槽展开归 CELL-03)。
-//! - [`refs`] RPC-01..03 角色化引用类型/self 角色绑定/引用别名传播(
-//!   EntityCall<类,调用类型> 与本地 Entity 区分;七种调用类型的目标面表
-//!   归属/自名闸/面跳全矩阵;ENTITYCALL 字段取值接受=EntityCall/None/Entity
-//!   按源码;类未知保持未知不猜;`bind_self_role` 逐面逐属性绑定
-//!   self.base/cell/client——cellapp 的 self.client=CLIENT_VIA_BASE 陷阱钉死,
-//!   转发链=绑定+面跳复合;`AliasTable` 别名传播——重绑定即遮蔽不回落旧引用、
-//!   合流异值成候选不任取、未知不按同名方法猜)。
-//! - [`dispatch`] RPC-04 方法/组件槽落点(只查对应面 Methods 段——远程句柄
-//!   分面=调用类型目标面,本地引用=脚本面;组件槽远程路径查组件自身 def
-//!   模块对应面表,本地真身=plain Python 派发、def 同面声明缀附;
-//!   def + Python 实现双跳转,歧义多候选全列;类未知/面缺声明/槽缺失
-//!   一律 Unknown 带因不硬造)。
-//! - [`callers`] RPC-07 特殊 caller 规则(EXPOSED_AND_CALLER_CHECK 四语境
-//!   分开:传输/调用点恒按 def 声明位——callerID 不上流、调用点永不传;
-//!   实现位仅 cellapp cell 段 exposed 注入恰多一参;启动对账 exposed+1
-//!   升级/其余拒;base·client 段实现+1=静默升级但运行时必 TypeError;
-//!   expected_arity 按侧取数,两侧共用一个数必出一向误报)。
-//! - [`broadcast`] RPC-08 广播调用语义(allClients/otherClients 接收者集合
-//!   逐项登记:allClients=自己客户端+全部观察者客户端、otherClients=仅观察者
-//!   可零收,绝不画成单客户端;仅 cellapp 进程有此属性,base/client 语境
-//!   AttributeError;广播只查 client 段,组件广播查组件自身 def 模块并透传
-//!   标志,宿主同名不混入;client 段未命中回落属性臂,快照缺不判缺失)。
-//! - [`impact`] RPC-09 RPC 修改影响查询(方法/Arg 变更 → 确定调用点/
-//!   不确定候选/不受影响三桶分诊,过近似纪律宁可候选不漏报;索引覆盖态
-//!   由消费方显式声明,Partial/Missing 不构成零影响依据;no_impact_claim
-//!   只在覆盖完备∧两列表皆空才产结论——零影响红线钉在 API 形状上)。
-//! - [`create_api`] CREATE-01 创建 API 契约表(九 API 逐条登记签名/同步
-//!   返回/回调形态/callable 闸/结构前置+引擎出处;同步返实体仅两个本地
-//!   API;回调三分=单参实体|句柄、三参 OKi、onGetCell 无参;callable 闸
-//!   两分=非 DBID 静默忽略 vs DBID 族 AssertionError;FromDBID 失败通知
-//!   不闭合=None/False/静默丢三态并存;直连闸 BASE/CELL 分明)。
-//! - [`entity_name`] CREATE-02 创建 API 实体名解析(字面量→目录解析+所需
-//!   段检验,缺段分引擎硬闸(InNewSpace hasCell)与结构缺两档;前缀候选=
-//!   补全面;动态名=Unknown 不猜;目录未就绪=IndexMissing 绝不判 Missing)。
-//! - [`create_return`] CREATE-03 创建 API 返回值推导(同步返实体仅两个
-//!   本地 createEntity,类名按 entityType 字面量、动态名 Unknown 不硬造;
-//!   七条异步 API 调用表达式=AsyncNone 绝不视作本地对象;回调交付面=
-//!   单参实体|ENTITYCALL 句柄联合、三参 Nullable 实体+DBID+wasActive、
-//!   cell 族 onGetCell 浮出;查无此 API=None 不猜)。
-//! - [`create_bind`] CREATE-04 异步创建回调绑定(可解析 bound method/
-//!   函数逐形参赋型:单参=实体|句柄联合、三参=Nullable+DBID+UINT8;
-//!   失败值面逐族登记=首参 None/id 分配失败单参 False/实体化失败不触发;
-//!   形参数错=ArityMismatch;动态回调=Unresolved 不猜;未传=合法缺省;
-//!   契约无参位=NoCallbackSlot,cell 族浮出走 onGetCell)。
-//! - [`create_params`] CREATE-05 初始化参数字典检查(params 逐键按
-//!   createNamespace 三路分诊:cellData 特殊键必须 dict、def 属性普通/
-//!   cellData 两通道、def 未声明键=动态 setattr 不拦提示级;缺键不报=
-//!   initProperty 默认值兜底无必填概念;字面量值家族对拍=静态纪律提示级
-//!   非引擎错误预测;目录未就绪=IndexMissing 绝不判未声明)。
-//! - [`create_target`] CREATE-06 Cell 创建目标检查(仅报告静态可证明的
-//!   角色和类型错误:目标 EntityCall 角色闸=cell 族要 CELL/remotely 族要
-//!   BASE 直连,角色未折叠=Unknown 不报;spaceID 存在性=运行时态登记
-//!   RuntimeGate 不判;inNewSpace 非 int 静默兜底 0/负数回绕=提示级)。
-//! - [`rpcargs`] RPC-06 普通 RPC 参数类型校验 + 深审-2 def `<Arg>` 文本
-//!   转换桥(`arg_text_to_sem_type`:内建直映、两端 trim、有图走
-//!   `from_type_graph` 递归(alias/ARRAY/FIXED_DICT/UserType);无图或图缺
-//!   =Unknown 带原文,绝不默认 PYTHON——PYTHON 可 pickle 全接受,默认它
-//!   =吞光全部 mismatch;显式 `<Arg>PYTHON</Arg>` 才是合法 PYTHON)。
-//! - [`doclass`] DOCLASS-01/RUST-112 文档类别区分与重复定义检测(Python
-//!   实体脚本/组件脚本/def 三池/XML 语料路径判别;跨文件同池同名 def、
-//!   entities.xml 重复条目、同文件重复类定义三重复面——只报事实不选
-//!   winner;def 属性引用三池归类=组件绑定区分,多池命中歧义全列)。
-//! - [`engine_meta`] EMETA-01/RUST-113 引擎关键 API/回调/内建对象/常量
-//!   版本化 metadata layer(五类 seed 表逐条引擎出处+进程面;版本匹配=
-//!   精确串不猜 semver;外部版本覆盖=OverrideSet 后登记者优先,被遮蔽
-//!   进 shadowed 事实不删除;未声明版本不猜——版本域 override 不生效,
-//!   全版本集照常;查无=None 绝不硬造;完整普查归 pyi 静态模板车道;
-//!   能力差类别=RUST-117 消费,键约定 cap/<id>=在、cap/no/<id>=缺)。
-//! - [`capability`] CAP-01/RUST-117 引擎版本差异 capability profile
-//!   (调用方只在装配点按声明版本解析一次 profile,此后逐能力查询
-//!   Supported/Unsupported/Unknown,分支只落能力态——调用点不见版本串
-//!   比较,消灭散落 if version;seed=2.5.10 实证基线,其它版本差异经
-//!   OverrideSet 外部覆盖供给;查无 Unknown 不猜)。
-//! - [`rename_policy`] RENAME-01/RUST-114 symbol 重命名策略(归属三分=
-//!   用户代码可改/引擎内建不可直接改(RUST-113 元数据命中即契约,锚点随
-//!   detail)/托管生成物不可直接改(`<managed_dir>/stubs/` 路径判定优先于
-//!   内建名,零覆盖铁律)/查无 Unknown 诚实;冲突预检=复用 roots 消解面,
-//!   新名同 kind 占用即冲突事实(winner+shadowed 全携带),跨 kind 同名
-//!   不冲突,旧名未登记照报不 deny,old==new noop 旗标;def 成员级冲突
-//!   归 TS defRenamer 不重复建模)。
-//! - [`nav`] NAV-01/RUST-110 实体跨语言可逆导航链(entities.xml 注册位 →
-//!   def 声明位 → Python 实现位三腿,标准布局路径推断腿别;Python 文件反向
-//!   回链实体;类缺失不造行号/未在册不产幽灵条目/多 root 歧义归 RUST-111)。
-//! - [`roots`] ROOTS-01/RUST-111 多 root 同名消解(显式优先序=消费方供给
-//!   的 IDE 约定,引擎每进程只装一个 assets root 不合并;逐 kind 消解
-//!   winner+shadowed 歧义事实,消解决定性「歧义」不改变 winner;跨类别
-//!   同名不互歧义;同 root 内重复定义检测归 RUST-112 另面)。
-//! - [`store`] 深审-1 def 解析按引用类别分池(`ReferenceKind` 三池=
-//!   entities/interfaces/components 目录约定,引擎 Parent 按当前池递归;
-//!   `def_kind_from_key` 按路径判池、resolve 类别+名双匹配,同名接口/
-//!   父实体/组件/实体跨类别不串接;`EntitySnapshot::build` 增 own_kind,
-//!   组件 def 的 parent 链走组件池)。
+//! Modules map to todo.md atomic tasks:
+//! - [`id`] BAS-03 semantic identity (stable IDs for project/asset root/entity/role/component/declaration,
+//!   with same names across projects and Base/Cell never chained);
+//! - [`types`] BAS-04 structured type expressions (scalar/range/alias/array/fixed dict/component/
+//!   entity reference/nullable/union/unknown; field names/declaration order/source positions preserved);
+//! - [`snapshot`] BAS-05 effective entity declaration snapshot (Parent/Interfaces/component expansion,
+//!   with overrides and conflicts recorded; missing/cycle/multiple candidates never picks one arbitrarily);
+//! - [`facts`] BAS-06 facts and diagnostic evidence (declaration facts/code derivations/unknowns/conflicts +
+//!   origin paths; unknowns are never auto-promoted to errors);
+//! - [`expr`] BAS-07 Python expression origins (Ruff AST attribute/subscript/call/local assignment;
+//!   alias rebinding invalidates; same line ordered by column);
+//! - [`store`] BAS-08 versioned query snapshots (document overlay + project generation; stale builds
+//!   never overwrite newer versions; deletion/reopen clears facts; project view = deterministic fold);
+//!   [`ProjectDefResolver`] is project-level def resolution (filename stem = type name);
+//! - [`deps`] BAS-09 incremental dependency edges (def/types/Python/config → reverse edges to the consuming
+//!   files; a single-file change invalidates only related items; cascading invalidation is bounded BFS, deletion cleans up symmetrically);
+//! - [`query`] BAS-10 shared query contract (boundary between Rust fact queries and TS/LSP consumption;
+//!   one structure serving hover/completion/definition/diagnostics; degraded when a service is missing).
+//! - [`cell`] CELL-01/02 cellData field sets and engine builtin keys (effective Cell property table,
+//!   reusing BAS-05 for inheritance/interface expansion; separate states for missing Cell script/no Cell part; builtin keys
+//!   position/direction have a closed engine-sourced table; component slot expansion belongs to CELL-03).
+//! - [`refs`] RPC-01..03 role-typed reference kinds/self role binding/reference alias propagation (
+//!   EntityCall<class, call type> distinguished from the local Entity; the per-call-type target-face table for all seven call types,
+//!   ownership/self-name gate/full face-hop matrix; ENTITYCALL field value accepts = EntityCall/None/Entity
+//!   per the source; unknown classes stay unknown with no guessing; `bind_self_role` binds per face per property
+//!   self.base/cell/client — the cellapp self.client=CLIENT_VIA_BASE trap is pinned down;
+//!   forwarding chain = binding + face-hop composition; `AliasTable` alias propagation — rebinding shadows and never falls back to the old reference,
+//!   merged divergent values become candidates with no arbitrary pick, unknowns are never guessed from same-named methods).
+//! - [`dispatch`] RPC-04 method/component slot landing (only the corresponding face's Methods section is queried — remote handles
+//!   facet=call-type target facet, local ref=script facet; component slot remote path looks up the component's own def
+//!   module correspondence facet table, local real body=plain Python dispatch, def same-facet declaration appended;
+//!   def + Python implementation dual jump, ambiguity lists all candidates; unknown class / missing facet declaration / missing slot
+//!   all become Unknown with reason, never fabricated).
+//! - [`callers`] RPC-07 special caller rules (EXPOSED_AND_CALLER_CHECK four contexts
+//!   separated: transport/call site always per def declaration position — callerID not upstream, call site never passes it;
+//!   implementation position only cellapp cell segment exposed injection has exactly one extra param; startup reconcile exposed+1
+//!   upgrade/otherwise reject; base·client segment implementation+1=silent upgrade but runtime will surely TypeError;
+//!   expected_arity counts per side; sharing one number across both sides always yields a false report one way).
+//! - [`broadcast`] RPC-08 broadcast call semantics (allClients/otherClients receiver sets
+//!   registered item by item: allClients=own client + all observer clients, otherClients=observers only
+//!   can be empty, never depict as a single client; only the cellapp process has this attribute, base/client context
+//!   AttributeError; broadcast only checks the client segment, component broadcast looks up the component's own def module and passes through
+//!   the flag, host same-name not mixed in; client segment miss falls back to the attribute arm, snapshot missing not judged missing).
+//! - [`impact`] RPC-09 RPC change impact query (method/Arg change → definite call sites/
+//!   uncertain candidates/not affected three-bucket triage, over-approximation discipline prefers candidates over missed reports; index coverage state
+//!   declared explicitly by the consumer, Partial/Missing does not constitute a zero-impact basis; no_impact_claim
+//!   concludes only when coverage complete ∧ both lists empty — the zero-impact red line pinned on API shape).
+//! - [`create_api`] CREATE-01 create API contract table (nine APIs registered item by item: signature/sync
+//!   return/callback shape/callable gate/structural precondition+engine source; sync returning entity only two local
+//!   APIs; callback split three=one-param entity|handle, three-param OKi, onGetCell no-param; callable gate
+//!   split two=non-DBID silently ignored vs DBID family AssertionError; FromDBID failure notification
+//!   not closed=None/False/silent drop three states coexist; direct-connect gate BASE/CELL distinct).
+//! - [`entity_name`] CREATE-02 create API entity name resolution (literal→directory resolution+required
+//!   segment check, missing segment split into engine hard gate (InNewSpace hasCell) and structural missing two tiers; prefix candidate=
+//!   completion facet; dynamic name=Unknown no guessing; directory not ready=IndexMissing never judged Missing).
+//! - [`create_return`] CREATE-03 create API return value inference (sync returning entity only two
+//!   local createEntity, class name per entityType literal, dynamic name Unknown not fabricated;
+//!   seven async API call expressions=AsyncNone never treated as local object; callback delivery facet=
+//!   one-param entity|ENTITYCALL handle union, three-param Nullable entity+DBID+wasActive,
+//!   cell family onGetCell surfaced; API not found=None no guessing).
+//! - [`create_bind`] CREATE-04 async create callback binding (resolvable bound method/
+//!   function assigns type per parameter: one-param=entity|handle union, three-param=Nullable+DBID+UINT8;
+//!   failure value facet registered per family=first param None/id allocation failure single-param False/entity instantiation failure not triggered;
+//!   param count wrong=ArityMismatch; dynamic callback=Unresolved no guessing; not passed=legal default;
+//!   contract has no param slot=NoCallbackSlot, cell family surfaces via onGetCell).
+//! - [`create_params`] CREATE-05 init param dict check (params key by key per
+//!   createNamespace three-way triage: cellData special key must be dict, def property ordinary/
+//!   cellData two channels, def undeclared key=dynamic setattr not blocked hint level; missing key not reported=
+//!   initProperty default value fallback no required concept; literal value family comparison=static discipline hint level
+//!   not an engine error prediction; directory not ready=IndexMissing never judged undeclared).
+//! - [`create_target`] CREATE-06 Cell create target check (reports only statically provable
+//!   role and type errors: target EntityCall role gate=cell family requires CELL/remotely family requires
+//!   BASE direct connection, role not folded=Unknown not reported; spaceID existence=runtime state registered
+//!   RuntimeGate not judged; inNewSpace non-int silently falls back 0/negative wraparound=hint level).
+//! - [`rpcargs`] RPC-06 ordinary RPC param type check + deep-review-2 def `<Arg>` text
+//!   conversion bridge (`arg_text_to_sem_type`: builtin direct map, trim both ends, with graph use
+//!   `from_type_graph` recursion (alias/ARRAY/FIXED_DICT/UserType); no graph or graph missing
+//!   =Unknown with original text, never default PYTHON — PYTHON accepts all picklable, defaulting to it
+//!   =swallows all mismatch; explicit `<Arg>PYTHON</Arg>` is legitimate PYTHON).
+//! - [`doclass`] DOCLASS-01/RUST-112 document class distinction and duplicate definition detection (Python
+//!   entity script/component script/def three pools/XML corpus path discrimination; cross-file same-pool same-name def,
+//!   entities.xml duplicate entry, same-file duplicate class definition three duplicate facets — report facts only, no winner
+//!   selection; def property reference three-pool classification=component binding distinction, multi-pool hit ambiguity lists all).
+//! - [`engine_meta`] EMETA-01/RUST-113 engine key API/callback/builtin object/constant
+//!   versioned metadata layer (five seed table classes each with engine source+process facet; version match=
+//!   exact string no semver guessing; external version override=OverrideSet later registered has priority, shadowed
+//!   goes into shadowed fact not deleted; undeclared version no guessing — version domain override not effective,
+//!   full version set as usual; not found=None never fabricated; full census belongs to pyi static template lane;
+//!   capability difference category=RUST-117 consumer, key convention cap/<id>=present, cap/no/<id>=missing).
+//! - [`capability`] CAP-01/RUST-117 engine version difference capability profile
+//!   (caller resolves the profile once at the assembly point per declared version, then queries per capability
+//!   Supported/Unsupported/Unknown, branches only on capability state — call sites never see version strings
+//!   comparison, eliminating scattered if version; seed=2.5.10 empirical baseline, other version differences via
+//!   OverrideSet external override supply; not found Unknown no guessing).
+//! - [`rename_policy`] RENAME-01/RUST-114 symbol rename policy (ownership split three=
+//!   user code changeable/engine builtin not directly changeable (RUST-113 metadata hit is contract, anchor follows
+//!   detail)/managed generated artifacts not directly changeable (`<managed_dir>/stubs/` path decision takes priority over
+//!   builtin name, zero-override iron rule)/not found Unknown honest; conflict precheck=reuse roots resolution facet,
+//!   new name same kind occupied is a conflict fact (winner+shadowed all carried), cross-kind same name
+//!   not a conflict, old name unregistered still reported not denied, old==new noop flag; def member-level conflict
+//!   belongs to TS defRenamer no duplicate modeling).
+//! - [`nav`] NAV-01/RUST-110 entity cross-language reversible navigation chain (entities.xml registration position →
+//!   def declaration position → Python implementation position three legs, standard layout path infers leg kind; Python file reverse
+//!   links back to entity; missing class not fabricate line number/unregistered not produce ghost entry/multi-root ambiguity belongs RUST-111).
+//! - [`roots`] ROOTS-01/RUST-111 multi-root same-name resolution (explicit priority order=consumer supplied
+//!   IDE convention, engine loads only one assets root per process no merge; per kind resolve
+//!   winner+shadowed ambiguity facts, resolution determinacy "ambiguity" does not change winner; cross-category
+//!   same name not mutually ambiguous; same-root duplicate definition detection belongs RUST-112 another facet).
+//! - [`store`] deep-review-1 def resolution pools by reference kind (`ReferenceKind` three pools=
+//!   entities/interfaces/components directory convention, engine Parent recurses per current pool;
+//!   `def_kind_from_key` decides pool by path, resolve category+name double match, same-name interface/
+//!   parent entity/component/entity cross-category not chained; `EntitySnapshot::build` adds own_kind,
+//!   component def's parent chain goes through component pool).
 
 pub mod broadcast;
 pub mod callers;

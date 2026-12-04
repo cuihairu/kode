@@ -1,27 +1,27 @@
-//! KSEM-CELL-01 cellData 字段集。
+//! KSEM-CELL-01 cellData field set.
 //!
-//! 引擎事实(docs/design/kbengine-semantic-precision-and-process-flow.md §2,
+//! Engine facts (docs/design/kbengine-semantic-precision-and-process-flow.md §2,
 //! kbe/src/server/baseapp/entity.cpp:238/250 `Entity::createCellData`):
-//! - **有 Cell 部件才创建**:实体没有 cell 面(无 cell 域属性、无 cell 方法、
-//!   无组件槽)则引擎不建 cellData——状态 [`CellDataStatus::NoCellPart`],
-//!   字段表恒空,不伪造;
-//! - **字段取 Cell 属性描述**:域位真值 = [`kode_parser::model::flag_domains`]
-//!   (common.h 真值表,与 TS 生成镜像同源;含 KR-AUD-87 OWN_CLIENT/
+//! - **Created only with a Cell part**: an entity with no cell face (no cell-domain properties, no cell methods,
+//!   no component slots) gets no cellData from the engine — state [`CellDataStatus::NoCellPart`],
+//!   field table always empty, never fabricated;
+//! - **Fields come from Cell property descriptions**: domain-bit truth = [`kode_parser::model::flag_domains`]
+//!   (common.h truth table, same source as the TS generated mirror; includes the KR-AUD-87 OWN_CLIENT/
 //!   OTHER_CLIENTS);
-//! - **组件另建 Cell 数据**(CELL-03):每组件槽在 cellData 下成键,值 =
-//!   组件 def 的 **Cell 侧字段** 子字典(仅 cell 域;BASE/CLIENT 不纳入);
-//!   嵌套组件段递归展开(环安全+深度界);槽声明跳转面保留
+//! - **Components build their own Cell data** (CELL-03): each component slot becomes a key under cellData, value =
+//!   the component def's **Cell-side fields** sub-dict (cell domain only; BASE/CLIENT excluded);
+//!   nested component sections expand recursively (cycle-safe + depth-bounded); slot declaration jump targets preserved
 //!   ([`ComponentCellData::file`/`line`]);
-//! - **内建键**(CELL-02):position/direction 以独立引擎来源登记
-//!   ([`builtin_cell_fields`],不能要求 def 声明);其余 cellapp 内建属性
-//!   (spaceID/controlledBy/topSpeed 等)未核对为 cellData 键 → 不入表;
-//! - **脚本面**(KR-AUD-74 布局):引擎按 `scripts/cell/<Name>.py` 装载 cell
-//!   部件脚本——脚本宇宙由调用方提供(TS 已知工作区脚本集);未提供时脚本面
-//!   [`CellDataStatus::ScriptUnknown`](诚实,不猜存在与否)。
+//! - **Built-in keys** (CELL-02): position/direction register from a separate engine source
+//!   ([`builtin_cell_fields`], def declarations cannot be required); other cellapp built-in properties
+//!   (spaceID/controlledBy/topSpeed etc.) are not verified as cellData keys -> not in the table;
+//! - **Script plane** (KR-AUD-74 layout): the engine loads the cell
+//!   part script — the script universe is caller-provided (the TS-known workspace script set); when not provided the script plane
+//!   is [`CellDataStatus::ScriptUnknown`] (honest; never guesses existence).
 //!
-//! 继承/接口展开复用 BAS-05 [`super::snapshot::EntitySnapshot`](展开序
-//! 自身→父链→接口;同名多来源进 conflicts,不任取一个),本模块只按域位
-//! 过滤出 cell 面。
+//! Inheritance/interface expansion reuses BAS-05 [`super::snapshot::EntitySnapshot`] (expansion order
+//! self -> parent chain -> interfaces; same-name multi-source goes into conflicts rather than picking one); this module only filters
+//! out the cell face by domain bits.
 
 use kode_parser::model::DefFile;
 
@@ -29,21 +29,21 @@ use super::facts::{Evidence, Fact, Origin};
 use super::snapshot::{ComponentView, EntitySnapshot, PropertyView};
 use kode_types::TypeGraph;
 
-/// cellData 结构状态(缺 Cell 脚本 / 无 Cell 部件分别成态,不混装)。
+/// cellData structure state (missing Cell script / no Cell part are separate states, never mixed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CellDataStatus {
-    /// 有 Cell 部件且 cell 脚本在:字段表即当前 def 面(组件槽展开待 CELL-03)。
+    /// Cell part present and cell script present: the field table is the current def plane (component-slot expansion awaits CELL-03).
     Ready,
-    /// 无 Cell 部件:引擎不创建 cellData(entity.cpp createCellData 有部件才建)。
+    /// No Cell part: the engine does not create cellData (entity.cpp createCellData builds it only with a part).
     NoCellPart,
-    /// 有 Cell 部件但 `scripts/cell/<Name>.py` 缺失(KR-AUD-74 布局)。
+    /// Cell part present but `scripts/cell/<Name>.py` missing (KR-AUD-74 layout).
     CellScriptMissing,
-    /// 脚本宇宙未提供:脚本面无法判定(诚实降级,不猜存在与否)。
+    /// Script universe not provided: the script plane is undecidable (honest degradation; never guesses existence).
     ScriptUnknown,
 }
 
 impl CellDataStatus {
-    /// RPC/显示面稳定字符串(契约面,消费方按此判型)。
+    /// Stable string for the RPC/display plane (contract plane; consumers type-discriminate on it).
     pub fn as_str(&self) -> &'static str {
         match self {
             CellDataStatus::Ready => "ready",
@@ -54,13 +54,13 @@ impl CellDataStatus {
     }
 }
 
-/// 实体脚本可用面(调用方供工作区已知脚本集;引擎不重读盘)。
+/// Script availability plane for entities (caller supplies the workspace-known script set; the engine does not re-read disk).
 pub trait ScriptUniverse {
-    /// cell 部件脚本是否在(`scripts/cell/<Name>.py`,KR-AUD-74 布局)。
+    /// Whether the cell part script exists (`scripts/cell/<Name>.py`, KR-AUD-74 layout).
     fn has_cell_script(&self, entity_name: &str) -> bool;
 }
 
-/// 脚本名集合([`ScriptUniverse`] 的最简实现;名字 = 实体名,大小写敏感)。
+/// A set of script names (minimal [`ScriptUniverse`] implementation; name = entity name, case-sensitive).
 #[derive(Debug, Clone, Default)]
 pub struct ScriptNameSet {
     names: std::collections::BTreeSet<String>,
@@ -80,19 +80,19 @@ impl ScriptUniverse for ScriptNameSet {
     }
 }
 
-/// 引擎内建键初始形态。
+/// Initial shape of the engine built-in keys.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BuiltinShape {
-    /// 三轴浮点;position 轴序 x/y/z,direction 轴序 roll/pitch/yaw
-    /// (引擎建表六列同源:sm_0/1/2_position → position.x/y/z,
-    /// sm_0/1/2_direction → direction.roll/pitch/yaw;脚本可见类型
+    /// three-axis floats; position axis order x/y/z, direction axis order roll/pitch/yaw
+    /// (engine table build same source: sm_0/1/2_position -> position.x/y/z,
+    /// sm_0/1/2_direction -> direction.roll/pitch/yaw; script-visible type
     /// Vector3Like = Union[Tuple[float, float, float], Sequence[float]],
-    /// 修正版 pyi _KBEngine_common.pyi:22)。
+    /// corrected pyi _KBEngine_common.pyi:22).
     Vector3 { axes: [&'static str; 3] },
 }
 
 impl BuiltinShape {
-    /// 脚本可见类型显示文本(与 TS entityBuiltinProperties 同标签)。
+    /// script-visible type display text (same labels as TS entityBuiltinProperties).
     pub fn type_label(&self) -> &'static str {
         match self {
             BuiltinShape::Vector3 { .. } => "Vector3Like",
@@ -100,24 +100,24 @@ impl BuiltinShape {
     }
 }
 
-/// 引擎内建键(独立引擎来源;不是 def 声明,不能要求 def)。
+/// engine builtin key (independent engine source; not a def declaration, def cannot be required).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuiltinField {
     pub name: &'static str,
     pub shape: BuiltinShape,
-    /// 引擎取证(file:line;createCellData 把该键塞进 cellData 的引擎面)。
+    /// engine evidence (file:line; createCellData stuffs this key into cellData on the engine face).
     pub source: &'static str,
 }
 
-/// 已核对为 cellData 键的引擎内建键(**封闭表**,新增须引擎源码核对后入)。
+/// engine builtin keys verified as cellData keys (**closed table**; additions enter only after engine source verification).
 ///
-/// 核对链:design §2(kbe/src/server/baseapp/entity.cpp:238/250
-/// `Entity::createCellData` 额外加入 position/direction)+ 引擎建表六列
+/// verification chain: design §2 (kbe/src/server/baseapp/entity.cpp:238/250
+/// `Entity::createCellData` additionally adds position/direction) + engine table six columns
 /// (EntityTableMysql,position x/y/z + direction roll/pitch/yaw)。
-/// 其余 cellapp 内建属性(spaceID/controlledBy/topSpeed/topSpeedY/layer/
+/// remaining cellapp builtin properties (spaceID/controlledBy/topSpeed/topSpeedY/layer/
 /// volatileInfo/allClients/otherClients/isWitnessed/hasWitness/isOnGround,
-/// TS entityBuiltinProperties.ts 已核为 **Entity 属性**)未核对为
-/// **cellData 键** → 一律不入表(不猜;核对后按 CELL-02 口径增补)。
+/// TS entityBuiltinProperties.ts verified as **Entity properties**) not verified as
+/// **cellData keys** -> never enter the table (no guessing; after verification add per CELL-02 criteria).
 pub fn builtin_cell_fields() -> &'static [BuiltinField] {
     &[
         BuiltinField {
@@ -137,31 +137,31 @@ pub fn builtin_cell_fields() -> &'static [BuiltinField] {
     ]
 }
 
-/// 组件槽 cellData 展开面(CELL-03:递归解析 `cellData[组件槽][字段]` 的结构层)。
+/// component slot cellData expansion face (CELL-03: structure layer recursively resolving `cellData[component slot][field]`).
 ///
-/// 引擎事实(design §2:组件另建 Cell 数据):每槽在 cellData 下成键,值 =
-/// 组件 def 的 **Cell 侧字段** 子字典(BASE/CLIENT 域不纳入);组件 def 的
-/// 组件段再递归(嵌套槽)。声明跳转面(槽名所在 def/行)保留——验收
-/// 「保留组件声明跳转」。
+/// engine fact (design §2: components additionally build Cell data): each slot is keyed under cellData, value =
+/// sub-dictionary of the component def's **Cell-side fields** (BASE/CLIENT domains excluded); the component def's
+/// component section recurses further (nested slots). Declaration jump face (def/line of the slot name) kept — acceptance
+/// criterion "keep the component declaration jump".
 #[derive(Debug, Clone)]
 pub struct ComponentCellData {
-    /// 槽名(cellData 的键;def 组件段标签名)。
+    /// slot name (the cellData key; the def component section label name).
     pub slot: String,
-    /// 组件类型名(声明面 component_type;缺 → None,字段不猜)。
+    /// component type name (declaration face component_type; missing -> None, fields not guessed).
     pub component_type: Option<String>,
-    /// 声明跳转面(组件声明所在 def/行)。
+    /// declaration jump face (def/line where the component declaration is).
     pub file: String,
     pub line: Option<usize>,
-    /// 组件 def 的 Cell 侧字段(仅 cell 域;展开序同 BAS-05;同名多来源
-    /// 逐条保留,不任取)。
+    /// component def's Cell-side fields (cell domain only; expansion order same as BAS-05; same-name multi-source
+    /// entries each kept, none picked).
     pub fields: Vec<PropertyView>,
-    /// 嵌套组件槽的 cell 数据(组件 def 的组件段,递归展开)。
+    /// nested component slot cell data (the component def's component section, expanded recursively).
     pub nested: Vec<ComponentCellData>,
-    /// 展开事实(环/深度溢出/组件 def 侧缺失;与快照 issues 同族)。
+    /// expansion facts (cycle/depth overflow/missing component def side; same family as snapshot issues).
     pub issues: Vec<Fact>,
 }
 
-/// 组件递归深度界(环安全双保险:visited 路径为主,深度界兜底绝不 hang)。
+/// component recursion depth bound (cycle safety double insurance: visited path primary, depth bound fallback that never hangs).
 const COMPONENT_CELL_MAX_DEPTH: usize = 8;
 
 fn expand_component_cell(
@@ -189,8 +189,8 @@ fn expand_component_cell(
         }
         Some(ct) => match resolve.resolve(super::snapshot::ReferenceKind::Component, ct) {
             None => {
-                // 类型不在场:槽面保留,字段不造(owner 级 missing-component-type
-                // 已在 shape.issues,不重复记账)。
+                // type not present: slot face kept, fields not fabricated (owner-level missing-component-type
+                // already in shape.issues, not double-counted).
                 (Vec::new(), Vec::new())
             }
             Some(component_def) => {
@@ -231,53 +231,53 @@ fn expand_component_cell(
     }
 }
 
-/// cellData 键来源面(补全/跳转消费:哪个面提供的键)。
+/// cellData key source face (completion/jump consumption: which face provided the key).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum CellDataKeyKind {
-    /// def 字段(cell 域;含继承/接口展开来源)。
+    /// def field (cell domain; including inheritance/interface expansion sources).
     DefField,
-    /// 引擎内建键(CELL-02;position/direction)。
+    /// engine builtin key (CELL-02; position/direction).
     Builtin,
-    /// 组件槽(cellData[槽] 下再嵌字段,CELL-03)。
+    /// component slot (fields nest further under cellData[slot], CELL-03).
     ComponentSlot,
 }
 
-/// cellData 键视图(键补全/跳转/类型消费面)。
+/// cellData key view (key completion/jump/type consumption face).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CellDataKeyView {
     pub key: String,
     pub kind: CellDataKeyKind,
-    /// 类型显示文本(def 字段类型 / Vector3Like / 组件槽 None)。
+    /// type display text (def field type / Vector3Like / component slot None).
     pub type_label: Option<String>,
-    /// 跳转目标(def 声明 `{from}.def` / 引擎取证 / 组件声明 `{entity}.def`)。
+    /// jump target (def declaration `{from}.def` / engine evidence / component declaration `{entity}.def`).
     pub source_file: Option<String>,
     pub source_line: Option<usize>,
 }
 
-/// 有效 cellData 结构(def 字段面 + 引擎内建键面 + 组件槽展开面)。
+/// effective cellData structure (def field face + engine builtin key face + component slot expansion face).
 #[derive(Debug, Clone)]
 pub struct CellDataShape {
     pub entity: String,
     pub status: CellDataStatus,
-    /// 引擎有效 Cell 属性表(展开序自身→父链→接口;仅 cell 域;同名冲突项
-    /// 仍逐条保留——不任取一个,裁决面看 [`Self::conflict_names`])。
+    /// engine effective Cell property table (expansion order self->parent chain->interface; cell domain only; same-name conflict items
+    /// still each kept — none picked, the ruling face sees [`Self::conflict_names`]).
     pub fields: Vec<PropertyView>,
-    /// 同名多来源的 cell 字段名(冲突保留候选)。
+    /// same-name multi-source cell field names (conflict-keep candidates).
     pub conflict_names: Vec<String>,
-    /// 引擎内建键(有 Cell 部件即有;引擎自塞,与 def 字段面分账不混装)。
+    /// engine builtin key (present whenever a Cell part exists; engine-inserted itself, kept separate from the def field face, not mixed).
     pub builtins: Vec<&'static BuiltinField>,
-    /// 组件槽(平槽面:声明序,与 [`Self::component_cells`] 同序对应)。
+    /// component slot (flat slot face: declaration order, same-order correspondence with [`Self::component_cells`]).
     pub component_slots: Vec<ComponentView>,
-    /// 组件槽展开面(CELL-03;`cellData[组件槽][字段]` 结构)。
+    /// component slot expansion face (CELL-03; `cellData[component slot][field]` structure).
     pub component_cells: Vec<ComponentCellData>,
-    /// 判定事实(cell 部件依据/脚本面;与快照 issues 同族)。
+    /// ruling facts (cell part basis/script face; same family as snapshot issues).
     pub issues: Vec<Fact>,
 }
 
 impl CellDataShape {
-    /// 从实体自身 def + 解析器构建(BAS-05 展开语义,cell 域过滤)。
+    /// built from the entity's own def + resolver (BAS-05 expansion semantics, cell domain filter).
     pub fn build(
         own: &DefFile,
         resolve: &dyn super::snapshot::DefResolver,
@@ -308,14 +308,14 @@ impl CellDataShape {
             .map(|c| c.name.clone())
             .collect();
 
-        // Cell 部件判定(def 面):cell 字段 / cell 方法任一即有;组件槽
-        // 「另建 Cell 数据」(entity.cpp),槽在即潜在嵌套面(字段归 CELL-03)。
+        // Cell part ruling (def face): cell field / cell method, either means present; component slot
+        // "additionally builds Cell data" (entity.cpp), slot present means potential nested face (fields belong to CELL-03).
         let has_cell_part =
             !fields.is_empty() || !snap.cell_methods.is_empty() || !snap.components.is_empty();
 
         let mut issues = snap.issues;
         let status = if !has_cell_part {
-            // 状态即结论:无部件时字段表恒空,判定事实仍要留痕。
+            // state is the conclusion: with no part the field table is always empty, yet ruling facts still leave a trace.
             issues.push(issue_fact("no-cell-part", root_id, entity_name));
             CellDataStatus::NoCellPart
         } else {
@@ -336,17 +336,17 @@ impl CellDataShape {
             }
         };
 
-        // 内建键:有 Cell 部件才创建 cellData(entity.cpp:238/250),故
-        // 无部件 → 无内建键;有部件 → 引擎自塞键恒在(与脚本面无关——脚本
-        // 缺失不影响引擎行为,只影响分析可用面)。
+        // builtin key: cellData is created only when a Cell part exists (entity.cpp:238/250), so
+        // no part -> no builtin key; part present -> the engine-inserted key is always there (script face irrelevant — the script
+        // being missing does not affect engine behavior, only the analysis-available surface).
         let builtins: Vec<&'static BuiltinField> = if has_cell_part {
             builtin_cell_fields().iter().collect()
         } else {
             Vec::new()
         };
 
-        // 组件槽展开(CELL-03):槽在 cellData 下成键,值 = 组件 def 的
-        // cell 侧字段子字典;嵌套组件段递归(环安全 + 深度界)。
+        // component slot expansion (CELL-03): the slot is keyed under cellData, value = the component def's
+        // cell-side field sub-dictionary; nested component sections recurse (cycle-safe + depth bound).
         let mut path: Vec<String> = vec![entity_name.to_string()];
         let component_cells: Vec<ComponentCellData> = snap
             .components
@@ -366,8 +366,8 @@ impl CellDataShape {
         }
     }
 
-    /// 键宇宙视图(键补全/跳转消费面):def 字段 → 内建键 → 组件槽,
-    /// 各自声明序,确定性;来源面不混装(kind 区分)。
+    /// key universe view (key completion/jump consumption face): def field -> builtin key -> component slot,
+    /// each in its own declaration order, deterministic; source faces not mixed (kind distinguishes).
     pub fn key_views(&self) -> Vec<CellDataKeyView> {
         let mut views = Vec::new();
         for f in &self.fields {
@@ -414,7 +414,7 @@ mod tests {
     use super::*;
     use kode_parser::model::{ComponentDef, MethodDef, PropertyDef};
 
-    /// 旗标直接给规范化 token(与 parser 归一化产物同面)。
+    /// flags handed directly as normalized tokens (same face as the parser's normalization product).
     fn prop(name: &str, ty: &str, flags: &[&str]) -> PropertyDef {
         PropertyDef {
             name: name.into(),
@@ -515,7 +515,7 @@ mod tests {
 
     #[test]
     fn own_client_flags_count_as_cell() {
-        // KR-AUD-87:OWN_CLIENT/OTHER_CLIENTS 都在 ENTITY_CELL_DATA_FLAGS。
+        // KR-AUD-87: OWN_CLIENT/OTHER_CLIENTS are both in ENTITY_CELL_DATA_FLAGS.
         let own = def(None, vec![], vec![prop("gold", "UINT32", &["OWN_CLIENT"])]);
         let map = DefMap(vec![]);
         let shape = build(&own, &map, None);
@@ -538,7 +538,7 @@ mod tests {
         let map = DefMap(vec![(E, "Monster", monster), (I, "Mixin", mixin)]);
         let shape = build(&own, &map, None);
         let names: Vec<&str> = shape.fields.iter().map(|f| f.name.as_str()).collect();
-        // 展开序:自身 hp → 父 speed → 接口 soul;来源保留。
+        // expansion order: own hp -> parent speed -> interface soul; sources kept.
         assert_eq!(names, ["hp", "speed", "soul"]);
         assert!(shape.fields[1].inherited);
         assert_eq!(shape.fields[1].from, "Monster");
@@ -610,7 +610,7 @@ mod tests {
     fn missing_cell_script_is_its_own_status() {
         let own = def(None, vec![], vec![prop("hp", "UINT16", &["CELL_PUBLIC"])]);
         let map = DefMap(vec![]);
-        // 脚本宇宙存在但无 Avatar → 缺 Cell 脚本(不是 Ready,也不是未知)。
+        // script universe exists but no Avatar -> missing Cell script (neither Ready nor unknown).
         let scripts = ScriptNameSet::from_names(vec!["Other".into()]);
         let shape = build(&own, &map, Some(&scripts));
         assert_eq!(shape.status, CellDataStatus::CellScriptMissing);
@@ -747,8 +747,8 @@ mod tests {
         let shape = build(&own, &map, None);
         assert_eq!(shape.component_cells.len(), 1);
         let cell = &shape.component_cells[0];
-        // 仅组件 Cell 侧字段进子字典:ammo 进,skin/uid(BASE 域)不进;
-        // 组件 def 的 base 方法不参与(cell 方法才算部件)。
+        // only component Cell-side fields enter the sub-dictionary: ammo in, skin/uid (BASE domain) out;
+        // the component def's base methods do not participate (only cell methods count as the part).
         let names: Vec<&str> = cell.fields.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(names, ["ammo"], "仅组件 Cell 侧字段");
         assert_eq!(cell.slot, "weapon");
@@ -768,7 +768,7 @@ mod tests {
 
     #[test]
     fn nested_component_recursion() {
-        // Weapon 组件段再挂 Sight → cellData["weapon"]["sight"] 递归。
+        // Weapon component section further mounts Sight -> cellData["weapon"]["sight"] recursion.
         let mut sight = def(
             None,
             vec![],
@@ -791,7 +791,7 @@ mod tests {
 
     #[test]
     fn component_cycle_is_diagnosed_not_hang() {
-        // Weapon 挂 Mount,Mount 挂 Weapon(组件段环)→ 记事实不 hang。
+        // Weapon mounts Mount, Mount mounts Weapon (component section cycle) -> record the fact, no hang.
         let mut weapon = def(None, vec![], vec![prop("ammo", "UINT16", &["CELL_PUBLIC"])]);
         weapon.components = vec![component("mount", Some("Mount"), 4)];
         let mut mount = def(None, vec![], vec![]);
@@ -800,8 +800,8 @@ mod tests {
         own.components = vec![component("weapon", Some("Weapon"), 3)];
         let map = DefMap(vec![(C, "Weapon", weapon), (C, "Mount", mount)]);
         let shape = build(&own, &map, None);
-        // 环在 Mount 段再挂 Weapon 处闭:path=[Avatar,Weapon,Mount],Weapon
-        // 已在 → 环记在 weapon 槽展开(Avatar>weapon>mount>weapon)。
+        // the cycle closes where the Mount section remounts Weapon: path=[Avatar,Weapon,Mount],Weapon
+        // already in -> the cycle is recorded on the weapon slot expansion (Avatar>weapon>mount>weapon).
         let mount_cell = &shape.component_cells[0].nested[0];
         assert!(
             mount_cell.nested[0]
@@ -815,7 +815,7 @@ mod tests {
 
     #[test]
     fn component_type_missing_or_untyped_no_fields_fabricated() {
-        // 组件类型不在场/组件段无类型:槽面保留,字段不造。
+        // component type not present / component section has no type: slot face kept, fields not fabricated.
         let mut own = def(None, vec![], vec![]);
         own.components = vec![
             component("weapon", Some("Ghost"), 3),
@@ -837,7 +837,7 @@ mod tests {
 
     #[test]
     fn component_fields_expand_parent_and_interfaces() {
-        // 组件 def 的继承/接口 cell 字段同样展开(BAS-05 展开语义复用)。
+        // the component def's inheritance/interface cell fields are expanded too (BAS-05 expansion semantics reused).
         let mut weapon = def(
             Some("WeaponBase"),
             vec![],

@@ -1,145 +1,145 @@
 #!/usr/bin/env node
 /**
- * 参考接收端(IDE-AUD-007):Kode 热更新 accepted/applied 回执契约的参考
- * 实现——零依赖 node:http,真实监听回环端口,真实读取所发文件、暂存副本、
- * 重算 sha256,按已记录契约回真实回包。用途:
- *  1. 引擎原生重载无 HTTP 回执(KBEngine.reloadScript 是 Python 调用,见
- *     docs/review/2026-10-30-completion-and-lint-audit.md AUD-007 实勘);
- *     accepted/applied JSON 契约作用于用户配置的 @http: quick action 回包体,
- *     本脚本是「会说该契约的服务端」参考实现,让请求/响应/digest 有真实
- *     样本可取,不再只拿模拟 JSON 字符串喂解析器。
- *  2. tests/hotReloadReceiverRoundtrip.test.ts 经它做真实回环联调。
+ * Reference receiver (IDE-AUD-007): the Kode hot-reload accepted/applied receipt contract's
+ * reference implementation -- zero-dependency node:http, truly listens on a loopback port,
+ * truly reads the sent files, stages copies, recomputes sha256, returns real replies per the recorded contract. Purpose:
+ *  1. Engine native reload has no HTTP receipt (KBEngine.reloadScript is a Python call; see
+ *     docs/review/2026-10-30-completion-and-lint-audit.md AUD-007 field survey);
+ *     the accepted/applied JSON contract applies to the @http: quick action response body the user configures;
+ *     this script is the "server that speaks that contract" reference implementation, giving requests/responses/digests real
+ *     samples to draw on, instead of only feeding mock JSON strings to the parser.
+ *  2. tests/hotReloadReceiverRoundtrip.test.ts uses it for a real loopback integration.
  *
- * 已记录契约(docs/design/hot-reload-design.md §4 + src/hotReloadReceipt.ts):
- *   accepted: {"status":"accepted","file":"<所发文件绝对路径逐字回显>"}
- *   applied:  {"status":"applied","file":"<逐字回显>","digest":"<内容 sha256 hex>",
- *              "revision":<本次应用的全局递增版本号>}
- *   (可选 targetId:请求体给了就逐字回显;批量=逐条 JSON 数组)
+ * Recorded contract (docs/design/hot-reload-design.md §4 + src/hotReloadReceipt.ts):
+ *   accepted: {"status":"accepted","file":"<echo the sent file's absolute path verbatim>"}
+ *   applied:  {"status":"applied","file":"<echo verbatim>","digest":"<content sha256 hex>",
+ *              "revision":<global incrementing revision number for this application>}
+ *   (optional targetId: echo verbatim if the request body provides it; batch = per-entry JSON array)
  *
- * F3(2026-11-05 审核):applied 必须是「真实应用后」的协议证据,不是读取
- * +复制就能自称的状态——
- *  - F3 九轮(2026-11-06 第九轮复审):暂存命名空间与源文件树隔离 + 暂存路径
- *    symlink 防护 + 收尾清理 dev/ino 比对——八轮的暂存唯一子目录仍有两个残余:
- *    ①'.staged' 前缀仍在允许源文件树内:同批含既有 <root>/.staged/X.py 源文件
- *      时,<root>/X.py 的暂存副本 copyFileSync 直接覆盖该**源文件**(读回污染,
- *      digest 不符);修后源路径第一段为 '.staged' → 属接收端暂存命名空间,
- *      拒绝整批(与路径清洗同一防线),源命名空间与暂存命名空间从映射规则上
- *      不相交;
- *    ②暂存路径写入无 symlink 检查:.staged(或更深目录)被换成指向暂存根外
- *      的 symlink 时,copyFileSync 沿链接把暂存副本写到暂存根外;修后暂存写前
- *      做与 rename 目标同一套双重验证(包含性:父目录链 realpath 必须在暂存根
- *      real 内;一致性:解析结果与原路径逐字一致)+ lstat 最终组件拒 symlink,
- *      任一不过即拒绝本文件暂存(同 realpath→copy 一瞬的残余窗口,如实记录);
- *    ③收尾清理在「确认自建」之上再钉 **dev/ino 比对**:创建时 fstatSync(fd)
- *      捕获临时文件 dev/ino,收尾 unlink 前 lstat 比对路径当前 dev/ino 与捕获
- *      一致才删;路径已被竞态替换(不符)则跳过并如实报 rollback_skipped——
- *      八轮只按「创建成功点标志位」判断,路径被替换后按路径 unlink 仍会删掉
- *      不是本次创建的文件(替换文件与自建判定无关联,标志位防不住)。
- *    ④复审补口:词法 '.staged' 排除挡不住指向暂存树的 symlink 别名(root/alias
- *      → root/.staged 时同批暂存副本仍可覆盖别名指向的源文件)——修后对每个
- *      源文件 realpath 解析,解析结果落在暂存树(<root>/.staged realpath)内
- *      → 拒绝整批;
- *    ⑤复审补口:创建点 dev/ino 捕获缺失(fstatSync 失败)时身份无法确认,
- *      收尾宁留残留也不按路径盲删(如实 rollback_skipped);lstat 比对→unlink
- *      一瞬的残余竞态窗口与 realpath→rename 同级,如实为已知限制,不自称
- *      「绝不删错」。
- *  - F3 八轮(2026-11-08 第八轮复审):目录竞争包含性验证 + 收尾清理标志位 +
- *    暂存唯一子目录——
- *    ①rename 目标父目录**双重验证**(verifiedRealParentForRename):rename 前
- *      realpathSync(父目录) 并立即验证——包含性(解析结果必须在引擎目录
- *      realpath 内)+ 一致性(解析结果必须与原路径逐字一致,否则说明路径中有
- *      symlink 组件),任一不过即拒绝本文件不落盘;通过后用解析出的真实父目录
- *      做 rename。七轮的 realpath 只取不验:中间目录被竞态换成外部 symlink
- *      时 rename 落到引擎目录外,换成内链时 rename 也沿 symlink 组件到达
- *      别处。**残余窗口如实记录**:JS 无 O_NOFOLLOW,realpath→rename 一瞬
- *      之间父目录链仍可能被竞态替换(窗口=相邻系统调用间隔,无法归零),
- *      窗口内的替换同样被包含性+一致性验证拦截,跨窗口竞态如实为已知限制;
- *    ②收尾清理以「确认自建」为前提:'wx' 独占 openSync 成功返回是独立的
- *      创建成功点(临时文件校验时序:创建→写→lstat/realpath 校验→读回核验
- *      →rename),创建即失败(EEXIST 等)时同名既有文件不是本次创建的,
- *      收尾绝不触碰(七轮失败分支无条件 unlink 可能删掉非本次创建的文件,
- *      此路封死);创建成功后的失败(写一半 EFBIG/读回失败/哈希不符/rename
- *      失败)才允许收尾 unlink 自建临时文件;
- *    ③暂存副本**独立唯一子目录**:不再按 basename 落暂存根顶层(同批
- *      <root>/sub/X.py 与 <root>/X.py 的顶层暂存路径相同,前者的暂存动作
- *      直接覆盖后者的源文件),改为按已清洗防碰撞的报文相对路径展开到
- *      <root>/.staged/<相对路径>(与产物映射同一套防碰撞防逃逸规则),同批
- *      互不覆盖,也碰不到任何源文件或应用台账。
- *  - F3 七轮(2026-11-07 第七轮复审):根内外命名空间碰撞消除 + 悬空 symlink
- *    穿透/检查-写入竞态消除——
- *    ①产物命名空间**只认暂存根(--root)内路径**:根外绝对路径直接拒绝整批
- *    (报错,不写盘不落台账)——六轮的「根外回落按绝对路径全结构展开」与根内
- *    相对路径共享同一命名空间(/stage/tmp/X.py 与 /tmp/X.py 都落 tmp/X.py,
- *    分批发送互覆盖),修后碰撞从映射规则上不存在;发送侧同步只发暂存根内
- *    路径(roundtripProbe 发送前校验);
- *    ②悬空 symlink 穿透封死:写前 **lstat 最终组件**——是 symlink(无论悬空
- *    与否)一律拒绝(lstat 不跟随链接,悬空也拿到 symlink 状态,六轮 realpath
- *    抛 ENOENT 回落「最深已存在祖先」的误判穿不过);
- *    ③**temp+rename 原子写**:产物先写为引擎目录内 'wx' 独占自建临时文件
- *    (进程级唯一名字绝不碰撞,O_EXCL 绝不沿既有任何路径——含 symlink——
- *    写入),内容与 digest 核验全部在临时文件上完成,最后 fs.rename 原子替换
- *    到产物位(rename 不跟随目标 symlink,检查-写入 TOCTOU 从写入机制上
- *    消除;rename 目标目录组件用 realpath 构建无 symlink 中间层);临时文件
- *    写前同样 lstat/realpath 校验;
- *    ④失败收尾只清理自建临时文件(best-effort,失败如实 rollback_failed)——
- *    引擎目录既有产物从头到尾不被触碰,五/六轮「还原原内容」回滚通路退役
- *    (八轮②进一步收窄:只有「确认自建」的临时文件才在收尾清理之列)。
- *  - F3 六轮(2026-11-06 复审):确定性映射+逃逸防护+读语义收窄——
- *    ①产物路径**确定性映射**:不再按批内共同祖先剥离(随批次组成漂移,跨批
- *    同名文件相互覆盖),永远按报文内完整相对路径展开,基准只随暂存根定,与
- *    批次组成无关;暂存根之外的文件回落按绝对路径全结构展开(同样确定性;
- *    ——该回落已被七轮①废除:根外路径直接拒绝整批,此处仅存历史);
- *    ②**符号链接逃逸防护**:写/unlink 前对目标 realpath 解析(目标不存在时
- *    取最深已存在祖先),仍在 artifact-dir(realpath)内才动手,否则拒绝;
- *    ③写前读旧产物**仅 ENOENT 视为不存在**,其他读异常(EACCES/EIO)如实
- *    failed 拒绝写入且不删除(不再误删预存在产物);旧内容以 Buffer 保存
- *    恢复(非 UTF-8 文件按原字节还原),写后核验哈希按原始字节算。
- *  - F3 五轮(2026-11-06 复审硬化)【已退役,由七轮③/八轮②取代】:回滚契约
- *    收窄为 best-effort 且如实——失败回滚**还原原内容**而非删除(绝不误删
- *    引擎目录里已 applied 的旧产物),回滚只及本次失败那一个文件;清理失败时
- *    回执如实新增 rollback_failed 字段=残留文件路径,绝不谎称「已回滚无
- *    残留」。现役机制:temp+rename 下既有产物从未被触碰(七轮③),收尾只清
- *    「确认自建」的临时文件(八轮②),rollback_failed 字段语义保留。
- *  - F3 四轮(2026-11-06 复审,设计级重做):三轮的「外部应用命令 + 产物
- *    哈希核验」仍有协议级残余——应用委托给外部命令,接收端无法证明引擎目录
- *    里的产物是**本次命令**写的(命令可以是任何代码,产物核验只能证明「目录
- *    里有份内容一致的东西」,证明不了应用通路)。修后 applied 路径改为
- *    **接收端自己写产物**:按报文 files 读到内容后,由接收端自身代码直接把
- *    该内容落盘引擎目录(--artifact-dir),写后对产物重算 sha256 与报文
- *    sender_digests[file] 比对一致才回 applied;落盘失败/哈希不符一律如实
- *    failed,且**回滚已写产物**(unlink,引擎目录不留半套残留)。
- *  - 外部命令模式降级:--apply-command 配置的命令仍会执行(真实副作用,如
- *    触发引擎 reloadScript 包装),但其副作用**不可证实**(接收端证明不了产
- *    物是本次命令写的),退出 0 也最多 accepted(带降级原因注解),绝不自称
- *    applied、不落应用台账;命令执行失败仍如实 failed(副作用失败是真失败)。
- *    空操作场景从设计上不存在假 applied:接收端没写产物就没有产物哈希可核验。
- *  - F3 三轮(2026-11-06 复审):协议报文带 sender_digests 字段:{"files":[...],
- *    "sender_digests":{"<file>":"<发送方冻结 sha256 hex>"}}(发送方冻结
- *    digest 随报文下发)——现为接收端自写产物的核验基准。旧「源文件前后
- *    哈希」比较废除:它证明不了引擎加载的是发送方冻结的内容。
- *  - apply 模式未配置 --artifact-dir 时接收端写不了产物,如实回 accepted
- *    (仅暂存,未应用)+未配置原因,不落应用台账——没有引擎落盘就没有
- *    applied 证据。
- *  - 暂存副本失败如实回 failed(不再静默忽略后继续自称 accepted/applied)。
+ * F3 (2026-11-05 audit): applied must be protocol evidence of "after real application", not a status one can
+ * claim by reading + copying --
+ *  - F3 round 9 (2026-11-06 ninth review): stage namespace isolated from the source file tree + stage path
+ *    symlink protection + cleanup dev/ino comparison -- the round-8 single staging subdirectory still had two remnants:
+ *    1) The '.staged' prefix was still inside the allowed source file tree: when a batch also contained an existing
+ *      <root>/.staged/X.py source file, the staged copy of <root>/X.py was overwritten by copyFileSync directly onto that **source file** (read-back pollution,
+ *      digest mismatch); after the fix, a source path whose first segment is '.staged' belongs to the receiver's staging namespace,
+ *      the whole batch is rejected (same defense line as path sanitizing), and the source namespace and staging namespace are, by mapping rule,
+ *      disjoint;
+ *    2) Stage path writes had no symlink check: when .staged (or a deeper directory) was swapped for a symlink pointing outside the staging root,
+ *      copyFileSync followed the link and wrote the staged copy outside the staging root; after the fix, before a stage write,
+ *      the same dual verification as the rename target is done (containment: the parent directory chain's realpath must be inside the staging root's
+ *      real; consistency: the resolved result must match the original path verbatim) + lstat on the final component rejects symlink,
+ *      and any failure rejects staging this file (the residual window from realpath→copy is recorded honestly);
+ *    3) Cleanup, on top of "confirmed self-created", also pins a **dev/ino comparison**: at creation time fstatSync(fd)
+ *      captures the temp file's dev/ino; before cleanup unlink, lstat compares the path's current dev/ino with the captured value
+ *      and deletes only if they match; if the path has been replaced by a race (mismatch), it skips and reports rollback_skipped honestly --
+ *      round 8 judged only by the "creation success point flag"; after the path is replaced, unlinking by path still deletes
+ *      a file not created this time (the replacement file has no relation to the self-creation decision; the flag cannot prevent it).
+ *    4) Review follow-up: lexical '.staged' exclusion cannot block a symlink alias pointing to the staging tree (when root/alias
+ *      → root/.staged, the same batch's staged copy can still overwrite the source file the alias points to) -- after the fix, each
+ *      source file is realpath-resolved; if the result falls inside the staging tree (<root>/.staged realpath)
+ *      → reject the whole batch;
+ *    5) Review follow-up: if dev/ino capture at the creation point is missing (fstatSync failure), identity cannot be confirmed,
+ *      so cleanup prefers leaving residue over blind unlinking by path (report rollback_skipped honestly); the residual race window between lstat comparison→unlink
+ *      is on the same level as realpath→rename, recorded honestly as a known limitation, not claiming
+ *      "never deletes wrongly".
+ *  - F3 round 8 (2026-11-08 eighth review): directory-race containment verification + cleanup flag +
+ *    single staging subdirectory --
+ *    1) rename target parent directory **dual verification** (verifiedRealParentForRename): before rename,
+ *      realpathSync(parent directory) and verify immediately -- containment (the resolved result must be inside the engine directory
+ *      realpath) + consistency (the resolved result must match the original path verbatim, otherwise the path contains
+ *      a symlink component); any failure rejects this file without writing; on pass, rename with the resolved real parent directory.
+ *      Round 7's realpath only took without verifying: when an intermediate directory was swapped by a race for an external symlink,
+ *      rename landed outside the engine directory; when swapped for an internal link, rename also reached
+ *      elsewhere along the symlink component. **Residual window recorded honestly**: JS has no O_NOFOLLOW; in the instant between realpath→rename
+ *      the parent directory chain can still be swapped by a race (window = the interval between adjacent syscalls, cannot be zeroed),
+ *      and a swap within the window is likewise stopped by containment + consistency verification; cross-window races are honestly a known limitation;
+ *    2) Cleanup is premised on "confirmed self-created": a successful 'wx' exclusive openSync return is an independent
+ *      creation success point (temp file validation order: create→write→lstat/realpath verify→read-back check
+ *      →rename); if creation itself fails (EEXIST etc.), the same-name existing file was not created this time,
+ *      so cleanup never touches it (round 7's failure branch unconditionally unlinked, which could delete a file not created this time;
+ *      that path is sealed off); only failures after successful creation (half-written EFBIG/read-back failure/hash mismatch/rename
+ *      failure) may cleanup-unlink the self-created temp file;
+ *    3) staged copies get an **independent unique subdirectory**: no longer dropped at the staging root top by basename (in the same batch,
+ *      <root>/sub/X.py and <root>/X.py had the same top-level staging path, so the former's staging action
+ *      directly overwrote the latter's source file); instead each is expanded by the sanitized collision-proof message relative path to
+ *      <root>/.staged/<relative path> (same collision- and escape-prevention rules as artifact mapping); in the same batch
+ *      they do not overwrite each other and cannot touch any source file or application ledger.
+ *  - F3 round 7 (2026-11-07 seventh review): eliminate in/out-of-root namespace collisions + dangling symlink
+ *    penetration/check-write race elimination --
+ *    1) The artifact namespace **recognizes only paths inside the staging root (--root)**: an absolute path outside the root rejects the whole batch
+ *    (error, no disk write, no ledger) -- round 6's "out-of-root fallback expanded by absolute path full structure" shared the same namespace
+ *    with in-root relative paths (/stage/tmp/X.py and /tmp/X.py both landed at tmp/X.py,
+ *    batched sends overwrote each other); after the fix the collision cannot exist by mapping rule; the send side likewise sends only paths inside the staging root
+ *    (roundtripProbe verifies before sending);
+ *    2) Dangling symlink penetration sealed: before write, **lstat the final component** -- if it is a symlink (dangling or not)
+ *    it is rejected (lstat does not follow links; even dangling yields a symlink status, which round 6's realpath
+ *    ENOENT fallback to "deepest existing ancestor" misjudgment could not get through);
+ *    3) **temp+rename atomic write**: the artifact is first written as a 'wx' exclusive self-created temp file inside the engine directory
+ *    (process-unique name, never collides; O_EXCL never writes along any existing path -- including symlinks --
+ *    ), content and digest verification are all done on the temp file, and finally fs.rename atomically replaces
+ *    the artifact slot (rename does not follow the target symlink; the check-write TOCTOU is eliminated
+ *    from the write mechanism; the rename target's directory component is built with a realpath-resolved real parent directory, no symlink intermediate layer); the temp file
+ *    is likewise lstat/realpath-checked before writing;
+ *    4) Failure cleanup only cleans self-created temp files (best-effort; failures reported honestly as rollback_failed) --
+ *    existing artifacts in the engine directory are never touched from start to finish; the round-5/6 "restore original content" rollback path is retired
+ *    (round 8 item 2 narrows further: only "confirmed self-created" temp files are in scope for cleanup).
+ *  - F3 round 6 (2026-11-06 review): deterministic mapping + escape protection + narrowed read semantics --
+ *    1) Artifact paths **deterministic mapping**: no longer stripped by the batch's common ancestor (which drifts with batch composition, so across batches
+ *    same-name files overwrite each other); always expand by the full relative path in the message; the base is fixed by the staging root alone,
+ *    independent of batch composition; files outside the staging root fall back to absolute-path full-structure expansion (likewise deterministic;
+ *    -- that fallback was abolished by round 7 item 1: out-of-root paths reject the whole batch; retained here only as history);
+ *    2) **Symlink escape protection**: before write/unlink, realpath-resolve the target (if the target does not exist,
+ *    take the deepest existing ancestor); only act if it is still inside artifact-dir (realpath), otherwise reject;
+ *    3) Before write, reading the old artifact **treats only ENOENT as nonexistent**; other read errors (EACCES/EIO) honestly
+ *    fail, reject the write, and do not delete (no more mistakenly deleting a pre-existing artifact); old content is saved as a Buffer and
+ *    restored (non-UTF-8 files restored by original bytes); the post-write hash verification is computed on the original bytes.
+ *  - F3 round 5 (2026-11-06 review hardening) [retired, superseded by round 7 item 3 / round 8 item 2]: the rollback contract
+ *    is narrowed to best-effort and honest -- a failed rollback **restores the original content** rather than deleting (never mistakenly deletes
+ *    an already-applied old artifact in the engine directory), and rollback touches only the one failed file; on cleanup failure
+ *    the receipt honestly adds a rollback_failed field = residual file path, never falsely claiming "rolled back with no
+ *    residue". Current mechanism: under temp+rename existing artifacts are never touched (round 7 item 3); cleanup only clears
+ *    "confirmed self-created" temp files (round 8 item 2); the rollback_failed field semantics are retained.
+ *  - F3 round 4 (2026-11-06 review, design-level redo): round 3's "external apply command + artifact
+ *    hash verification" still had a protocol-level remnant -- the apply was delegated to an external command, and the receiver could not prove the artifact in the engine directory
+ *    was written by **this command** (the command can be any code; artifact verification can only prove "something with matching content exists in the directory",
+ *    not the apply path). After the fix, the applied path changed to
+ *    **the receiver writing the artifact itself**: after reading the content per the message files, the receiver's own code directly writes
+ *    that content to disk in the engine directory (--artifact-dir); after writing, recompute the artifact's sha256 and compare with the message's
+ *    sender_digests[file]; only on match return applied; a disk-write failure or hash mismatch is honestly
+ *    failed, and **rolled back the written artifact** (unlink; no half-set residue left in the engine directory).
+ *  - External command mode downgraded: the command configured via --apply-command still executes (real side effects, e.g.
+ *    triggering the engine reloadScript wrapper), but its side effects **cannot be proven** (the receiver cannot prove the artifact
+ *    was written by this command), so even exit 0 is at most accepted (with a downgrade-reason annotation), never claiming
+ *    applied, and no application ledger; command execution failure is still honestly failed (side-effect failure is a real failure).
+ *    The no-op scenario cannot produce a fake applied by design: if the receiver wrote no artifact, there is no artifact hash to verify.
+ *  - F3 round 3 (2026-11-06 review): the protocol message carries a sender_digests field: {"files":[...],
+ *    "sender_digests":{"<file>":"<sender-frozen sha256 hex>"}} (the sender-frozen
+ *    digest is delivered with the message) -- now the verification baseline for the receiver's self-written artifact. The old "source file before/after
+ *    hash" comparison is abolished: it cannot prove the engine loaded the sender-frozen content.
+ *  - When apply mode has no --artifact-dir configured, the receiver cannot write the artifact; it honestly returns accepted
+ *    (staged only, not applied) + the not-configured reason, and writes no application ledger -- no engine disk write means no
+ *    applied evidence.
+ *  - A staging copy failure is honestly returned as failed (no longer silently ignored while still claiming accepted/applied).
  *
- * 用法:
- *   node referenceReceiver.mjs --port 0 --root <暂存目录> --mode stage|apply
- *        [--apply-command <shell 命令>] [--artifact-dir <引擎产物目录>]
+ * Usage:
+ *   node referenceReceiver.mjs --port 0 --root <staging dir> --mode stage|apply
+ *        [--apply-command <shell command>] [--artifact-dir <engine artifact dir>]
  *        --scenario accepted|applied|digest-mismatch|echo|error500
- * 就绪后向 stdout 打一行 KODE_RECEIVER_PORT=<port>。
+ * After ready, prints one line to stdout: KODE_RECEIVER_PORT=<port>.
  *
- * - POST /reload:body 形如 {"files":[...],"targetId":"...","sender_digests":
- *   {"<file>":"<发送方冻结 sha256 hex>"}}(通道 ${files}/${targetId} 占位
- *   substitution + 发送方冻结 digest 自动附带产物)或裸 JSON 数组;逐文件读盘、
- *   sha256、暂存副本进 --root,按 mode 回:
- *   - stage:   每文件一条 accepted(暂存=接收端已收下待重载)
- *   - apply:   接收端自己写产物进 --artifact-dir,产物 sha256 与
- *              sender_digests[file] 一致才回 applied(revision 递增);
- *              配了 --apply-command 则执行命令但降级 accepted(副作用不可证实)
- *   - digest-mismatch: 形态同 applied 但 digest 故意错(可疑回执样本)
- *   - echo:    回纯文本非 JSON(未知结构样本)
- * - GET /probe(其余任何路径):200 "ok"(连通性探测面)。
- * - --scenario error500:重载端点回 500。
+ * - POST /reload: body like {"files":[...],"targetId":"...","sender_digests":
+ *   {"<file>":"<sender-frozen sha256 hex>"}} (channel ${files}/${targetId} placeholder
+ *   substitution + sender-frozen digest auto-attached as artifact) or a bare JSON array; per-file disk read,
+ *   sha256, staged copy into --root, reply by mode:
+ *   - stage:   one accepted per file (staged = the receiver has taken it in, pending reload)
+ *   - apply:   the receiver writes the artifact itself into --artifact-dir; return applied only when the artifact sha256 matches
+ *              sender_digests[file] (revision increments);
+ *              if --apply-command is configured, run the command but downgrade to accepted (side effects unprovable)
+ *   - digest-mismatch: same shape as applied but the digest is deliberately wrong (suspicious receipt sample)
+ *   - echo:    plain text, not JSON (unknown-structure sample)
+ * - GET /probe (any other path): 200 "ok" (connectivity probe surface).
+ * - --scenario error500: the reload endpoint returns 500.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -172,37 +172,37 @@ const port = Number(argValue('--port') ?? 0);
 const root = argValue('--root') ?? process.cwd();
 const mode = argValue('--mode') ?? 'stage';
 const applyCommand = argValue('--apply-command');
-// F3 四轮:引擎产物目录(接收端自己把应用产物写进这里),applied 核验对象
+// F3 round 4: engine artifact directory (the receiver writes the applied artifact here itself); the applied verification target
 const artifactDir = argValue('--artifact-dir');
 const scenario = argValue('--scenario') ?? (mode === 'apply' ? 'applied' : 'accepted');
 
 mkdirSync(root, { recursive: true });
 
 const sha256Hex = content => createHash('sha256').update(Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8')).digest('hex');
-// F3 八轮(2026-11-08 第八轮复审):失败收尾=只清理**已确认自建**的临时文件
-// ——创建动作('wx' 独占 openSync)本身是独立的成功点:成功返回才算「自建」,
-// 之后的失败(写一半 EFBIG/读回失败/哈希不符/rename 失败)才允许收尾 unlink;
-// 创建即失败(EEXIST 等)时该路径上的同名文件**不是本次创建的**,绝不触碰
-// (七轮的无条件 unlink 可能删掉非本次创建的文件,封死)。temp+rename 原子写
-// 下,失败路径里引擎目录里的既有产物从头到尾未被触碰(原产物天然原样保留,
-// 五/六轮的「还原原内容」回滚通路退役);清理失败如实返回残留路径,由回执
-// rollback_failed 字段上报,绝不谎称无残留
-// F3 九轮(2026-11-06 第九轮复审):「确认自建」之上再钉 **dev/ino 比对**——
-// 八轮的标志位只回答「这个路径上的文件是不是我创建的」,防不住「创建后、
-// 收尾前路径被竞态替换成别的文件」:替换文件与创建判定无关联,按路径 unlink
-// 仍会删掉不是本次创建的文件。修后创建成功点 fstatSync(fd) 捕获 dev/ino,
-// 收尾 unlink 前 lstat 比对路径当前 dev/ino 与捕获一致才删;不符或捕获缺失
-// (身份无法确认)→ 跳过,返回 {skipped:true, path} 由回执 rollback_skipped
-// 字段如实上报,不触碰。**残余窗口如实记录**:lstat 比对→unlink 一瞬之间
-// 路径仍可能被竞态替换(窗口=相邻系统调用间隔,无法归零),与 realpath→rename
-// 窗口同级,如实为已知限制,不自称「绝不删错」
+// F3 round 8 (2026-11-08 eighth review): failure cleanup = only clean **confirmed self-created** scratch files
+// -- the create action ('wx' exclusive openSync) is itself an independent success point: only a successful return counts as "self-created",
+// and only later failures (half-written EFBIG/read-back failure/hash mismatch/rename failure) may cleanup-unlink;
+// if creation fails outright (EEXIST etc.), the same-name file on that path was **not created this time** and is never touched
+// (round 7's unconditional unlink could delete a file not created this time; sealed off). temp+rename atomic write
+// means that on the failure path, existing artifacts in the engine directory are never touched (the original artifact is naturally preserved as-is,
+// round 5/6's "restore original content" rollback path retires); a cleanup failure honestly returns the residual path, which the receipt
+// reports via the rollback_failed field, never falsely claiming no residue
+// F3 round 9 (2026-11-06 ninth review): on top of "confirmed self-created", pin a **dev/ino comparison** --
+// round 8's flag only answers "is the file on this path the one I created", and cannot prevent "after creation,
+// before cleanup the path is race-replaced with another file": the replacement file has no relation to the creation decision, and unlinking by path
+// still deletes a file not created this time. After the fix, at the creation success point fstatSync(fd) captures dev/ino,
+// and before cleanup unlink, lstat compares the path's current dev/ino with the captured value; delete only on match; mismatch or missing capture
+// (identity unconfirmed) → skip, return {skipped:true, path} reported by the receipt's rollback_skipped
+// field honestly, without touching it. **Residual window recorded honestly**: in the instant between lstat comparison→unlink
+// the path may still be race-replaced (window = interval between adjacent syscalls, cannot be zeroed), same level as realpath→rename
+// window, honestly a known limitation, not claiming "never deletes wrongly"
 const cleanupTempArtifact = (tempArtifact, created, createdStat) => {
-  // 非自建(创建即失败):收尾目标=不动任何既有文件,天然达成
+  // non-self-created (creation failed outright): cleanup goal = touch no existing file, achieved naturally
   if (!created) {
     return undefined;
   }
   if (createdStat === undefined) {
-    // 身份无法确认(创建点捕获缺失):宁留残留也不按路径盲删
+    // identity unconfirmed (creation-point capture missing): prefer residue over blind unlinking by path
     return { skipped: true, path: tempArtifact };
   }
   let currentState;
@@ -210,13 +210,13 @@ const cleanupTempArtifact = (tempArtifact, created, createdStat) => {
     currentState = lstatSync(tempArtifact);
   } catch (error) {
     if (error && typeof error === 'object' && error.code === 'ENOENT') {
-      // 已不存在:清理目标已达成
+      // already gone: cleanup goal already achieved
       return undefined;
     }
     return tempArtifact;
   }
   if (currentState.dev !== createdStat.dev || currentState.ino !== createdStat.ino) {
-    // 路径已被替换为其他文件:不是本次创建的那个,跳过不触碰
+    // path replaced with another file: not the one created this time, skip without touching
     return { skipped: true, path: tempArtifact };
   }
   try {
@@ -224,7 +224,7 @@ const cleanupTempArtifact = (tempArtifact, created, createdStat) => {
     return undefined;
   } catch (error) {
     if (error && typeof error === 'object' && error.code === 'ENOENT') {
-      // 已不存在:清理目标已达成
+      // already gone: cleanup goal already achieved
       return undefined;
     }
     return tempArtifact;
@@ -253,12 +253,12 @@ const tempCleanupReceipt = (file, tempArtifact, reasonBase, created, createdStat
 const APPLIED_LEDGER = path.join(root, 'applied-revisions.jsonl');
 let appliedRevision = 0;
 
-// F3 六轮(2026-11-06 复审 FAIL-2):符号链接逃逸防护——字符串清洗防不住产物
-// 目录内的 symlink 指向目录外(沿它写入/unlink 都作用在引擎目录外的真实目标
-// 上)。写/unlink 前对目标做 realpath 解析(目标未创建时逐级向上找最深已存在
-// 祖先),验证解析结果仍在 artifact-dir(realpath)内,否则返回 undefined 由
-// 调用方拒绝(报错,不写不删)。artifactDir 本身也按 realpath 对齐(目录本身
-// 是合法 symlink 时不误判)。
+// F3 round 6 (2026-11-06 review FAIL-2): symlink escape protection -- string sanitizing cannot stop an artifact
+// directory's symlink pointing outside the directory (writing/unlinking along it acts on the real target outside the engine directory)
+// target). Before write/unlink, realpath-resolve the target (if not yet created, walk up to the deepest existing
+// ancestor); verify the resolved result is still inside artifact-dir (realpath), otherwise return undefined and let
+// the caller reject (error, no write, no delete). artifactDir itself is also aligned by realpath (so the directory itself
+// being a legitimate symlink is not misjudged).
 const realPathWithinBase = (target, baseReal) => {
   let probe = target;
   for (;;) {
@@ -277,8 +277,8 @@ const realPathWithinBase = (target, baseReal) => {
       return undefined;
     }
   }
-  // probe 是目标或其最深已存在祖先:等于 baseReal(直接子文件)或在其内
-  // 都算安全,只有解析到 baseReal 之外('..' 前缀/绝对路径)才是逃逸
+  // probe is the target or its deepest existing ancestor: equal to baseReal (a direct child file) or inside it
+  // both count as safe; only resolving outside baseReal ('..' prefix/absolute path) is an escape
   const rel = path.relative(baseReal, probe);
   return !rel.startsWith(`..${path.sep}`) && rel !== '..' && !path.isAbsolute(rel) ? probe : undefined;
 };
@@ -289,68 +289,68 @@ const realPathWithinArtifactDir = target => {
     return undefined;
   }
 };
-// F3 七轮(2026-11-07 第七轮复审):悬空 symlink 穿透封死 + temp+rename 原子
-// 写——六轮的 realpath 逃逸防护有两个残余:
-//  ①最终组件是「指向目录外不存在文件」的悬空 symlink 时,realpath 抛 ENOENT
-//    回落到最深已存在祖先(引擎目录本身)→ 误判安全 → writeFileSync 沿悬空
-//    链接把产物写到引擎目录外;
-//  ②realpath 检查与 writeFileSync 之间存在检查-写入(TOCTOU)窗口,竞态可在
-//    检查通过后把产物位换成 symlink,写入照样沿新链接逃逸。
-// 七轮组合拳:
-//  ①写前 lstat 最终组件——是 symlink(无论悬空与否)一律拒绝,lstat 不跟随
-//    链接(悬空链接也拿到 symlink 状态),六轮的「最深已存在祖先」回落穿不过;
-//  ②产物改 **temp+rename 原子写**:先在引擎目录内以 'wx' 独占创建自建临时
-//    文件(O_EXCL:名字进程级唯一绝不碰撞,且绝不沿既有任何路径——含
-//    symlink——写入),内容与 digest 核验全部在临时文件上完成,最后 fs.rename
-//    原子替换到产物位——rename 不跟随目标 symlink(竞态即使在检查后把产物
-//    位换成 symlink,也是被整体替换而非被沿写逃逸),检查-写入 TOCTOU 从
-//    写入机制上消除;rename 目标的目录组件用 realpath 解析后的真实父目录
-//    构建(路径中不再有 symlink 组件);临时文件写前同样 lstat/realpath 校验;
-//  ③失败收尾只清理自建临时文件(best-effort,失败如实 rollback_failed)——
-//    引擎目录里的既有产物从头到尾不被触碰,「还原原内容」回滚通路退役。
+// F3 round 7 (2026-11-07 seventh review): dangling symlink penetration sealed + temp+rename atomic
+// write -- round 6's realpath escape protection had two remnants:
+//  1) when the final component is a dangling symlink "pointing to a nonexistent file outside the directory", realpath throws ENOENT
+//    and falls back to the deepest existing ancestor (the engine directory itself) → misjudged safe → writeFileSync follows the dangling
+//    link and writes the artifact outside the engine directory;
+//  2) between the realpath check and writeFileSync there is a check-write (TOCTOU) window, and a race can
+//    after the check passes swap the artifact slot for a symlink, and the write escapes along the new link just the same.
+// Round 7 combined fix:
+//  1) Before write, lstat the final component -- if it is a symlink (dangling or not) always reject; lstat does not follow
+//    links (a dangling link also yields a symlink status), so round 6's "deepest existing ancestor" fallback cannot get through;
+//  2) Artifacts switch to **temp+rename atomic write**: first create a self-created temp file inside the engine directory with 'wx' exclusive
+//    (O_EXCL: the name is process-unique and never collides, and never writes along any existing path -- including
+//    symlink -- ), content and digest verification are all done on the temp file, and finally fs.rename
+//    atomically replaces it into the artifact slot -- rename does not follow the target symlink (even if a race swaps the artifact
+//    slot for a symlink after the check, it is replaced as a whole rather than escaped along a write); check-write TOCTOU is
+//    eliminated from the write mechanism; the rename target's directory component uses the real parent directory resolved by realpath
+//    (no symlink component remains in the path); the temp file is likewise lstat/realpath-checked before writing;
+//  3) Failure cleanup only cleans self-created temp files (best-effort; failures honestly reported as rollback_failed) --
+//    existing artifacts in the engine directory are never touched from start to finish; the "restore original content" rollback path retires.
 const safeArtifactTarget = artifact => {
-  // 父目录链:realpath 解析(目标不存在时取最深已存在祖先)必须在引擎目录内
+  // Parent directory chain: the realpath resolution (if the target does not exist, take the deepest existing ancestor) must be inside the engine directory
   const parentCheck = realPathWithinArtifactDir(path.dirname(artifact));
   if (parentCheck === undefined) {
     return undefined;
   }
   try {
     const finalState = lstatSync(artifact);
-    // 最终组件存在:是 symlink(悬空与否)一律拒绝;其余须经 realpath 确认
-    // 仍在引擎目录内(防 '..' 之外的文件系统级逃逸)
+    // if the final component exists: reject if it is a symlink (dangling or not); otherwise it must be confirmed by realpath
+    // to still be inside the engine directory (prevent filesystem-level escapes beyond '..')
     if (finalState.isSymbolicLink()) {
       return undefined;
     }
     return realPathWithinArtifactDir(artifact);
   } catch (error) {
     if (error && typeof error === 'object' && error.code === 'ENOENT') {
-      // 最终组件真不存在(lstat 对悬空链接成功返回,走上面的拒绝;这里只收
-      // 真不存在):父目录链已验,安全
+      // the final component truly does not exist (lstat returns success for a dangling link, handled by the rejection above; here we only accept
+      // truly nonexistent): the parent directory chain has been verified, safe
       return parentCheck;
     }
     return undefined;
   }
 };
-// F3 八轮(2026-11-08 第八轮复审):rename 目标父目录双重验证——七轮 rename
-// 前 realpath 父目录但**不验包含性、也不验一致性**:中间目录被竞态换成外部
-// symlink 时,realpath 解析结果在引擎目录外,rename 就落到外部;换成内链时
-// rename 也沿真实父目录落盘(路径实际经 symlink 组件到达别处)。修后 rename
-// 前立即 realpathSync(父目录) 并验证:①包含性——解析结果必须在引擎目录
-// (realpath)内;②一致性——解析结果必须与原路径逐字一致(否则说明路径中有
-// symlink 组件),任一不过即拒绝本文件不落盘;③通过后用解析出的真实父目录做
-// rename(JS 无 O_NOFOLLOW,realpath→rename 一瞬的残余窗口如实记录,见设计
-// §4.3;窗口内的竞态同样被包含性+一致性验证拦下)
+// F3 round 8 (2026-11-08 eighth review): dual verification of the rename target parent directory -- round 7 renamed
+// after realpath-ing the parent directory but **did not verify containment, nor consistency**: when an intermediate directory was race-swapped for an external
+// symlink, the realpath result is outside the engine directory and rename lands outside; when swapped for an internal link,
+// rename also lands via the real parent directory (the path actually reaches elsewhere through the symlink component). After the fix, before
+// rename immediately realpathSync(parent directory) and verify: 1) containment -- the resolved result must be inside the engine directory
+// (realpath); 2) consistency -- the resolved result must match the original path verbatim (otherwise the path contains
+// a symlink component); any failure rejects this file without writing; 3) on pass, use the resolved real parent directory to
+// rename (JS has no O_NOFOLLOW; the residual window in the instant between realpath→rename is recorded honestly; see design
+// §4.3; a race within the window is likewise stopped by containment + consistency verification)
 const verifiedRealParentForRename = (dir, artifactDirReal) => {
   try {
     const real = realpathSync(dir);
     const resolved = path.resolve(dir);
     const rel = path.relative(artifactDirReal, real);
     if (rel.startsWith(`..${path.sep}`) || rel === '..' || path.isAbsolute(rel)) {
-      // 包含性:解析到引擎目录外(中间目录被换成外部 symlink)
+      // containment: resolved outside the engine directory (an intermediate directory swapped for an external symlink)
       return undefined;
     }
     if (real !== resolved) {
-      // 一致性:路径中有 symlink 组件(解析结果 ≠ 原路径)
+      // consistency: a symlink component exists in the path (resolved result ≠ original path)
       return undefined;
     }
     return real;
@@ -358,17 +358,17 @@ const verifiedRealParentForRename = (dir, artifactDirReal) => {
     return undefined;
   }
 };
-// F3 九轮(2026-11-06 第九轮复审):暂存路径写前双重验证——暂存副本此前无
-// symlink 检查:.staged(或更深目录)被换成指向暂存根外/内的 symlink 时,
-// copyFileSync 沿链接把暂存副本写到别处(外=逃逸;内=覆盖暂存根内其他文件)。
-// 修后对暂存父目录链取**最深已存在祖先**判定:①包含性——已存在链的
-// realpath 必须在暂存根 real 内;②一致性——相对比较(解析路径相对暂存根
-// real 的相对路径,与原路径相对暂存根字面值的相对路径逐字一致):树内出现
-// symlink 组件即不等被拒,而暂存根自身的合法 symlink 祖先(如 macOS
-// /tmp → /private/tmp)不误判;③realpath 失败但组件存在(悬空 symlink 链)
-// → 直接拒绝;④lstat 最终组件——是 symlink(无论悬空与否)一律拒绝;任一
-// 不过返回 undefined 由调用方拒绝本文件暂存(检查→mkdir→copy 一瞬的残余
-// 窗口,与 rename 同级,如实记录)
+// F3 round 9 (2026-11-06 ninth review): dual verification before staging-path write -- staged copies previously had no
+// symlink check: when .staged (or a deeper directory) is swapped for a symlink pointing outside/inside the staging root,
+// copyFileSync follows the link and writes the staged copy elsewhere (outside = escape; inside = overwrite other files in the staging root).
+// After the fix, take the **deepest existing ancestor** of the staging parent directory chain for judgment: 1) containment --
+// the existing chain's realpath must be inside the staging root's real; 2) consistency -- relative comparison (the resolved path relative to the staging root's
+// real, compared verbatim with the original path relative to the staging root's literal value): a
+// symlink component inside the tree means inequality and rejection, while the staging root's own legitimate symlink ancestor (e.g. macOS
+// /tmp → /private/tmp) is not misjudged; 3) realpath fails but the component exists (dangling symlink chain)
+// → reject directly; 4) lstat the final component -- if it is a symlink (dangling or not) always reject; any
+// failure returns undefined and the caller rejects staging this file (the residual window in the instant between check→mkdir→copy
+// is on the same level as rename, recorded honestly)
 const verifiedRealAncestorWithin = (dir, baseReal, baseLiteral) => {
   let probe = dir;
   for (;;) {
@@ -377,8 +377,8 @@ const verifiedRealAncestorWithin = (dir, baseReal, baseLiteral) => {
       real = realpathSync(probe);
     } catch (error) {
       if (error && typeof error === 'object' && error.code === 'ENOENT') {
-        // realpath 失败但组件存在 → 悬空 symlink 链:拒绝(不向上回落——
-        // 「不存在的组件无从是 symlink」的推断只对真不成立,悬空链也是 symlink)
+        // realpath fails but the component exists → dangling symlink chain: reject (do not fall back upward --
+        // the inference "a nonexistent component cannot be a symlink" holds only for truly nonexistent; a dangling chain is also a symlink)
         try {
           lstatSync(probe);
           return undefined;
@@ -395,28 +395,28 @@ const verifiedRealAncestorWithin = (dir, baseReal, baseLiteral) => {
     }
     const relReal = path.relative(baseReal, real);
     if (relReal.startsWith(`..${path.sep}`) || relReal === '..' || path.isAbsolute(relReal)) {
-      // 包含性:已存在链解析到暂存根外
+      // containment: the existing chain resolves outside the staging root
       return undefined;
     }
-    // 一致性:按相对比较(树内 symlink 组件 → 两个相对路径不等);暂存根自身
-    // 的合法 symlink 祖先不影响(baseReal/baseLiteral 各自为基准)
+    // consistency: by relative comparison (a symlink component inside the tree → the two relative paths differ); the staging root's own
+    // legitimate symlink ancestor does not affect it (baseReal/baseLiteral are each their own baseline)
     if (path.relative(baseLiteral, probe) !== relReal) {
       return undefined;
     }
     return real;
   }
 };
-// 源路径祖先链 symlink 探测(九轮复审 FAIL-A):源文件 realpath 解析失败
-// (如悬空别名)时,无法证明它不在暂存树内——批内更早文件的暂存动作可能
-// 恰好补齐其目标,读取阶段经别名「复活」。祖先链(至暂存根为止)任一级是
-// symlink → 疑似别名,由调用方拒绝整批;祖先全为真实目录 = 路径真不存在,
-// 交由读取阶段如实回「接收端读不到所发文件」。暂存根自身是合法 symlink
-// (FAIL-4 兼容)不算可疑,故从 dirname 向上、不含基准本身。
+// Source path ancestor-chain symlink probing (round 9 review FAIL-A): when the source file's realpath resolution fails
+// (e.g. a dangling alias), it cannot be proven not inside the staging tree -- an earlier file in the batch staging may
+// happen to materialize its target; the read phase then "revives" it through the alias. If any level of the ancestor chain (up to the staging root) is
+// a symlink → suspected alias, the caller rejects the whole batch; all-real-directory ancestors = the path truly does not exist,
+// handed to the read phase to honestly answer "the receiver cannot read the sent file". The staging root itself being a legitimate symlink
+// (FAIL-4 compatible) is not suspicious, so probe upward from dirname, not including the baseline itself.
 const hasSymlinkAncestor = (file, base) => {
   let probe = path.dirname(file);
   for (;;) {
-    // 停止条件先行:基准(暂存根)自身是合法 symlink(FAIL-4 兼容)不算可疑,
-    // 也绝不越出其字面路径向上探
+    // Stop condition first: the baseline (staging root) itself being a legitimate symlink (FAIL-4 compatible) is not suspicious,
+    // and never probe upward beyond its literal path
     const rel = path.relative(base, probe);
     if (rel === '' || rel.startsWith(`..${path.sep}`) || rel === '..') {
       return false;
@@ -426,7 +426,7 @@ const hasSymlinkAncestor = (file, base) => {
         return true;
       }
     } catch {
-      // 组件不存在:继续向上探
+      // component does not exist: keep probing upward
     }
     probe = path.dirname(probe);
   }
@@ -438,23 +438,23 @@ const safeStagingTarget = (staged, rootReal, rootLiteral) => {
   }
   try {
     const finalState = lstatSync(staged);
-    // 最终组件存在:是 symlink(悬空与否)一律拒绝
+    // final component exists: reject if it is a symlink (dangling or not)
     if (finalState.isSymbolicLink()) {
       return undefined;
     }
     return realPathWithinBase(staged, rootReal);
   } catch (error) {
     if (error && typeof error === 'object' && error.code === 'ENOENT') {
-      // 最终组件真不存在:已存在链已验(包含性+一致性),安全
+      // final component truly does not exist: the existing chain has been verified (containment + consistency), safe
       return realAncestor;
     }
     return undefined;
   }
 };
 
-// F3 八轮:内部助手按 ES 模块导出(单元测试直接钉收尾标志位与 rename 父目录
-// 验证的语义;九轮再加暂存路径验证);脚本被 node 直接运行时行为不变(main
-// 守卫见文件末尾)。
+// F3 round 8: internal helpers exported as ES modules (unit tests directly pin cleanup flags and rename parent-directory
+// verification semantics; round 9 adds staging-path verification); running the script directly with node keeps behavior unchanged (main
+// guard is at the end of the file).
 export { cleanupTempArtifact, tempCleanupReceipt, verifiedRealParentForRename, safeStagingTarget };
 
 const recordApplied = entry => {
@@ -464,7 +464,7 @@ const recordApplied = entry => {
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://127.0.0.1:${port}`);
   if (request.method === 'GET') {
-    // 连通性探测面(transport probe 用 GET 无体请求)
+    // Connectivity probe surface (transport probe uses a bodyless GET request)
     response.writeHead(200, { 'content-type': 'text/plain' });
     response.end('ok');
     return;
@@ -500,12 +500,12 @@ const server = createServer((request, response) => {
       if (!Array.isArray(parsed) && parsed && typeof parsed === 'object' && typeof parsed.targetId === 'string') {
         targetId = parsed.targetId;
       }
-      // F5(关联 id):发送方逐发送生成;接收端按契约逐字回显在每条回执上,
-      // 发送侧据此把回执精确归到所属发送(乱序/迟到回执不再靠 targetId+file 猜)。
+      // F5 (correlation id): the sender generates one per send; the receiver echoes it verbatim on every receipt per the contract,
+      // so the send side attributes receipts precisely to their send (out-of-order/late receipts no longer guessed via targetId+file).
       if (!Array.isArray(parsed) && parsed && typeof parsed === 'object' && typeof parsed.request_id === 'string') {
         requestId = parsed.request_id;
       }
-      // F3 三轮:发送方冻结 digest 随报文下发(file → sha256 hex 字符串)
+      // F3 round 3: the sender-frozen digest is delivered with the message (file → sha256 hex string)
       if (
         !Array.isArray(parsed) &&
         parsed &&
@@ -524,32 +524,32 @@ const server = createServer((request, response) => {
       response.end(JSON.stringify({ status: 'failed', reason: 'body 无 files 数组' }));
       return;
     }
-    // F4/F5 回显:给了 targetId 逐字回显 targetId;给了 request_id 逐字回显
-    // request_id(两条回显都逐字,与接收端契约「逐字回显」口径一致)。
+    // F4/F5 echo: if targetId is given, echo targetId verbatim; if request_id is given, echo it verbatim
+    // request_id (both echoes are verbatim, consistent with the receiver contract's "verbatim echo" wording).
     const withMeta = receipt => {
       let r = targetId !== undefined ? { ...receipt, targetId } : receipt;
       if (requestId !== undefined) r = { ...r, request_id: requestId };
       return r;
     };
     const receipts = [];
-    // F3 五轮(2026-11-06 复审硬化):产物路径不再只用 basename——按报文内
-    // 相对路径映射到 --artifact-dir 子结构,不同目录同名文件各归各的子路径,
-    // 不再相互踩踏;批内清洗后仍映射到同一产物位置(同名碰撞)→ 拒绝整批:
-    // 不写任何盘、不落任何台账。
-    // F3 六轮(2026-11-06 复审 FAIL-1):产物路径**确定性映射**——不再按批内
-    // 共同祖先剥离(共同祖先随批次组成漂移:subA/X.py、subB/X.py 同批→各归
-    // 子目录,分两次单文件发送→都落 basename,后者覆盖前者)。改为永远按报文
-    // 内完整相对路径展开,基准只随接收端暂存根(--root)定,与批次组成无关:
-    // 同一文件无论单发/合批发,落位唯一;暂存根之外的文件回落按绝对路径全
-    // 结构展开(同样确定性)。路径安全清洗(任何 '..'/'.'/空段=逃逸)不过关,
-    // 或映射到同一产物位置(同一路径批内重复)→ 拒绝整批:不写任何盘、不落
-    // 任何台账。
+    // F3 round 5 (2026-11-06 review hardening): artifact paths no longer use only basename -- map by the in-message
+    // relative path into a --artifact-dir substructure, so same-name files in different directories each get their own subpath,
+    // no longer trampling each other; if after in-batch sanitizing they still map to the same artifact location (same-name collision) → reject the whole batch:
+    // no disk writes, no ledger entries.
+    // F3 round 6 (2026-11-06 review FAIL-1): artifact paths **deterministic mapping** -- no longer stripped by the in-batch
+    // common ancestor (the common ancestor drifts with batch composition: subA/X.py, subB/X.py in the same batch → each maps to its own
+    // subdirectory; sent as two single-file sends → both land at basename, the latter overwrites the former). Instead, always expand by the full
+    // in-message relative path; the base is fixed only by the receiver staging root (--root), independent of batch composition:
+    // the same file, sent singly or in a batch, lands uniquely; anything outside the staging root falls back to full absolute-path
+    // structure expansion (likewise deterministic). If path safety sanitizing fails (any '..'/'.'/empty segment = escape),
+    // or it maps to the same artifact location (same path repeated in the batch) → reject the whole batch: no disk writes, no
+    // ledger entries.
     const stringFiles = files.filter(file => typeof file === 'string');
     const artifactSegmentsByFile = new Map();
     let batchRejectReason;
     if (stringFiles.length > 0) {
       const byKey = new Map();
-      // F3 九轮复审补口:暂存树 realpath(存在时)——源路径别名检查基准
+      // F3 round 9 review follow-up: staging tree realpath (when it exists) -- the source path alias-check baseline
       let stagedTreeReal;
       try {
         stagedTreeReal = realpathSync(path.join(root, '.staged'));
@@ -557,13 +557,13 @@ const server = createServer((request, response) => {
         stagedTreeReal = undefined;
       }
       for (const file of stringFiles) {
-        // F3 七轮(2026-11-07 第七轮复审 FAIL-1):根内外命名空间碰撞消除——
-        // 六轮对暂存根之外的文件回落「绝对路径全结构展开」,但那个回落与根内
-        // 相对路径共享同一命名空间:/stage/tmp/X.py(根内)映射 tmp/X.py,
-        // /tmp/X.py(根外)回落也展开成 tmp/X.py——分批发送互覆盖。修后**根外
-        // 路径直接拒绝整批**(报错,不允许暂存根之外的绝对路径作为产物目标;
-        // 发送侧同步只发暂存根内路径):产物命名空间只剩根内相对路径一种归属,
-        // 碰撞从映射规则上不存在。路径安全清洗与同址碰撞拒绝整批保持不变。
+        // F3 round 7 (2026-11-07 seventh review FAIL-1): eliminate in/out-of-root namespace collisions --
+        // round 6 fell back to "absolute-path full-structure expansion" for files outside the staging root, but that fallback shared the same namespace with in-root
+        // relative paths: /stage/tmp/X.py (in-root) mapped to tmp/X.py,
+        // and /tmp/X.py (out-of-root) fallback also expanded to tmp/X.py -- batched sends overwrote each other. After the fix, **paths outside the root
+        // directly reject the whole batch** (error; an absolute path outside the staging root is not allowed as an artifact target;
+        // the send side likewise sends only paths inside the staging root): the artifact namespace has only one attribution, in-root relative paths,
+        // so collision cannot exist by mapping rule. Path safety sanitizing and same-location collision rejection of the whole batch remain unchanged.
         const relative = path.relative(root, file);
         if (relative.startsWith(`..${path.sep}`) || relative === '..' || path.isAbsolute(relative)) {
           batchRejectReason = `产物路径在暂存根之外(--root)(${file}):拒绝整批,不写盘`;
@@ -574,22 +574,22 @@ const server = createServer((request, response) => {
           batchRejectReason = `产物相对路径清洗后不安全(${relative}):拒绝整批,不写盘`;
           break;
         }
-        // F3 九轮:'.staged' 前缀属接收端暂存命名空间——八轮的暂存唯一子目录把
-        // 暂存副本展开到 <root>/.staged/<相对路径>,源路径若不排除该前缀,同批
-        // 含既有 <root>/.staged/X.py 时 <root>/X.py 的暂存副本会直接覆盖该源
-        // 文件。修后源命名空间与暂存命名空间从映射规则上不相交(拒绝整批,与
-        // 路径清洗同一防线)
+        // F3 round 9: the '.staged' prefix belongs to the receiver staging namespace -- round 8's unique staging subdirectory expanded
+        // staged copies to <root>/.staged/<relative path>; if the source path does not exclude that prefix, in the same batch
+        // containing an existing <root>/.staged/X.py, the staged copy of <root>/X.py would directly overwrite that source
+        // file. After the fix the source namespace and staging namespace are disjoint by mapping rule (reject the whole batch, same as
+        // the path-sanitizing defense line)
         if (segments[0] === '.staged') {
           batchRejectReason = `所发文件进入接收端暂存命名空间(.staged)(${file}):拒绝整批,不写盘`;
           break;
         }
-        // F3 九轮复审补口:词法排除挡不住指向暂存树的 symlink 别名——root/alias
-        // → root/.staged 时,同批 <root>/X.py 的暂存副本覆盖的正是 alias/X.py
-        // 实际指向的源文件。修后对源文件 realpath 解析,解析结果落在暂存树
-        // realpath 内 → 拒绝整批;realpath 失败但祖先链含 symlink 组件(悬空
-        // 别名)= 无法证明不在暂存树内——批内更早文件的暂存动作可能补齐其
-        // 目标,读取阶段经别名「复活」——同样拒绝;祖先全为真实目录 = 路径真
-        // 不存在,交由读取阶段如实回「接收端读不到所发文件」
+        // F3 round 9 review follow-up: lexical exclusion cannot block a symlink alias pointing to the staging tree -- root/alias
+        // → root/.staged, and the same batch's staged copy of <root>/X.py overwrites exactly alias/X.py's
+        // actually-pointed source file. After the fix, realpath-resolve the source file; if the result falls inside the staging tree's
+        // realpath → reject the whole batch; if realpath fails but the ancestor chain contains a symlink component (dangling
+        // alias) = cannot prove it is outside the staging tree -- an earlier file in the batch staging may materialize its
+        // target; the read phase then "revives" it through the alias -- also reject; all-real-directory ancestors = the path truly
+        // does not exist, handed to the read phase to honestly answer "the receiver cannot read the sent file"
         let sourceReal;
         try {
           sourceReal = realpathSync(file);
@@ -597,8 +597,8 @@ const server = createServer((request, response) => {
           sourceReal = undefined;
         }
         if (sourceReal === undefined) {
-          // 文件自身是 symlink(悬空与否——悬空才走到这里)或祖先链含 symlink
-          // 组件 → 无法证明不在暂存树内,写入前拒绝整批
+          // the file itself is a symlink (dangling or not -- only dangling reaches here) or the ancestor chain contains a symlink
+          // component → cannot prove it is outside the staging tree; reject the whole batch before writing
           let finalIsSymlink = false;
           try {
             finalIsSymlink = lstatSync(file).isSymbolicLink();
@@ -634,7 +634,7 @@ const server = createServer((request, response) => {
       if (typeof file !== 'string') {
         continue;
       }
-      // 接收端视角:读所发文件、留暂存副本、对收到的内容重算 digest
+      // Receiver perspective: read the sent file, keep a staged copy, recompute the digest over the received content
       let content = '';
       try {
         content = readFileSync(file, 'utf8');
@@ -643,19 +643,19 @@ const server = createServer((request, response) => {
         continue;
       }
       const digest = sha256Hex(content);
-      // F3 八轮(2026-11-08 第八轮复审):暂存副本不再按 basename 落暂存根
-      // 顶层——同批 <root>/sub/X.py 与 <root>/X.py 的顶层暂存路径相同,前者
-      // 的暂存动作会直接把后者的**源文件**覆盖掉。修后每文件按已通过清洗/
-      // 防碰撞校验的报文相对路径独立展开到 <root>/.staged/<相对路径>(与产物
-      // 映射同一套防碰撞防逃逸规则),同批互不覆盖、也碰不到任何源文件或台账
+      // F3 round 8 (2026-11-08 eighth review): staged copies no longer drop at the staging root by basename
+      // top level -- in the same batch, <root>/sub/X.py and <root>/X.py had the same top-level staging path, and the former's
+      // staging action directly overwrote the latter's **source file**. After the fix, each file, by the message relative path that has passed sanitizing/
+      // collision-prevention checks, expands independently to <root>/.staged/<relative path> (same as artifact
+      // mapping rules), in the same batch they do not overwrite each other and touch no source file or ledger
       const stagedSegments = artifactSegmentsByFile.get(file);
       const staged =
         stagedSegments !== undefined ? path.join(root, '.staged', ...stagedSegments) : undefined;
       try {
         if (staged !== undefined && staged !== file) {
-          // F3 九轮:暂存写前双重验证(包含性+相对一致性)+ lstat 拒 symlink——
-          // .staged 链上任一级被换成 symlink 时,copyFileSync 沿链接逃逸/错写,
-          // 修后任一不过即拒绝本文件暂存(残余 realpath→copy 一瞬窗口如实记录)
+          // F3 round 9: dual verification before staging write (containment + relative consistency) + lstat rejects symlink --
+          // if any level of the .staged chain is swapped for a symlink, copyFileSync escapes/miswrites along the link,
+          // after the fix any failure rejects staging this file (the residual realpath→copy instant window is recorded honestly)
           if (safeStagingTarget(staged, realpathSync(root), root) === undefined) {
             receipts.push(
               withMeta({
@@ -670,7 +670,7 @@ const server = createServer((request, response) => {
           copyFileSync(file, staged);
         }
       } catch (error) {
-        // F3:暂存失败如实回 failed,不再静默忽略后继续自称已收下
+        // F3: a staging failure honestly returns failed, no longer silently ignored while still claiming it was taken in
         receipts.push(
           withMeta({
             status: 'failed',
@@ -684,9 +684,9 @@ const server = createServer((request, response) => {
         receipts.push(withMeta({ status: 'accepted', file }));
         continue;
       }
-      // F3 四轮:外部命令模式降级——命令仍会执行(真实副作用),但接收端无法
-      // 证明引擎目录里的产物是本次命令写的,退出 0 也最多 accepted(不可证实
-      // 的副作用),绝不自称 applied、不落应用台账;命令失败如实 failed。
+      // F3 round 4: external command channel downgraded -- the command still executes (real side effects), but the receiver cannot
+      // prove the artifact in the engine directory was written by this command; even exit 0 is at most accepted (unprovable
+      // side effects), never claiming applied, no application ledger; command failure honestly failed.
       if (applyCommand) {
         const result = spawnSync(applyCommand, {
           shell: true,
@@ -735,8 +735,8 @@ const server = createServer((request, response) => {
         );
         continue;
       }
-      // F3 四轮:applied 路径=接收端自己写产物——未配置引擎产物目录写不了
-      // 产物,如实 accepted(仅暂存,未应用),绝不自称 applied
+      // F3 round 4: applied path = the receiver writes the artifact itself -- if no engine artifact directory is configured it cannot write
+      // the artifact and honestly returns accepted (staged only, not applied), never claiming applied
       if (artifactDir === undefined) {
         receipts.push(
           withMeta({
@@ -759,13 +759,13 @@ const server = createServer((request, response) => {
         );
         continue;
       }
-      // 接收端自己写产物:按报文读到的内容直接落盘引擎目录(产物由本进程
-      // 'wx' 独占自建 + writeSync 写入,应用通路可证明)
-      // F3 五轮:产物路径=按报文内相对路径映射的子结构(不再是裸 basename)
+      // The receiver writes the artifact itself: it writes the content read per the message directly to disk in the engine directory (the artifact is created by this process
+      // with 'wx' exclusive self-creation + writeSync writes, so the apply path is provable)
+      // F3 round 5: artifact path = a substructure mapped from the in-message relative path (no longer a bare basename)
       const artifact = path.join(artifactDir, ...artifactSegmentsByFile.get(file));
-      // F3 六轮 → 七轮升级:写前符号链接逃逸检查——①父目录链任一级是目录外
-      // symlink 就拒绝;②最终组件是 symlink(无论悬空与否,七轮 lstat)一律
-      // 拒绝。报错不写不删,绝不把产物经链接落到引擎目录外
+      // F3 round 6 → round 7 upgrade: symlink escape check before write -- 1) if any level of the parent directory chain is an out-of-directory
+      // symlink, reject; 2) if the final component is a symlink (dangling or not, round 7 lstat) always
+      // reject. On error, no write, no delete, never let the artifact land outside the engine directory through a link
       if (safeArtifactTarget(artifact) === undefined) {
         receipts.push(
           withMeta({
@@ -776,16 +776,16 @@ const server = createServer((request, response) => {
         );
         continue;
       }
-      // F3 五轮(硬化 4)→ 七轮收窄:写前读旧产物仍作「预存在产物」事实核查
-      // ——仅 ENOENT 视为「不存在」,其他读异常(EACCES/EISDIR/EIO 等)如实
-      // 拒绝写入且不触碰(七轮 temp+rename 下失败收尾不再动产物,这条核查
-      // 保留其「不覆盖不可核验的预存在产物」语义)。
+      // F3 round 5 (hardening 4) → round 7 narrowing: pre-write reading of the old artifact still serves as a "pre-existing artifact" fact check
+      // -- only ENOENT counts as "nonexistent"; other read errors (EACCES/EISDIR/EIO etc.) are honestly
+      // rejected without write and without touching (under round 7 temp+rename, failure cleanup no longer touches the artifact; this check
+      // retains its "do not overwrite an unverifiable pre-existing artifact" semantics).
       let preReadFailure;
       try {
         readFileSync(artifact);
       } catch (error) {
         if (error && typeof error === 'object' && error.code === 'ENOENT') {
-          // 不存在:正常新建路径
+          // nonexistent: normal creation path
         } else {
           preReadFailure = error;
         }
@@ -804,30 +804,30 @@ const server = createServer((request, response) => {
         );
         continue;
       }
-      // F3 七轮:temp+rename 原子写——临时文件自建独占('wx'),内容/digest
-      // 核验全在临时文件上完成,最后 rename 原子替换产物位;任何失败收尾只
-      // 清理临时文件,引擎目录既有产物从未被触碰
+      // F3 round 7: temp+rename atomic write -- the temp file is self-created exclusively ('wx'), content/digest
+      // verification is all done on the temp file, and finally rename atomically replaces the artifact slot; any failure cleanup only
+      // cleans the temp file; existing artifacts in the engine directory are never touched
       const tempArtifact = path.join(
         artifactDir,
         `.kode-artifact-tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${path.basename(artifact)}`
       );
       let tempWriteError;
-      // F3 八轮:创建成功点——'wx' 独占 openSync 成功返回才算「自建」,此后
-      // 的失败才允许收尾 unlink;openSync 即败(EEXIST 等)→ created=false,
-      // 收尾绝不触碰该路径上的既有文件
+      // F3 round 8: creation success point -- only a successful 'wx' exclusive openSync return counts as "self-created"; after that
+      // failures may cleanup-unlink; openSync failing outright (EEXIST etc.) → created=false,
+      // and cleanup never touches the existing file on that path
       let tempCreated = false;
-      // F3 九轮:创建成功点同时 fstatSync(fd) 捕获 dev/ino,收尾 unlink 前
-      // 与路径当前状态比对,不符或捕获缺失均跳过报 rollback_skipped
+      // F3 round 9: at the creation success point, also fstatSync(fd) to capture dev/ino; before cleanup unlink
+      // compare with the path's current state; mismatch or missing capture both skip and report rollback_skipped
       let tempCreatedStat;
       let tempFd;
       try {
         mkdirSync(path.dirname(artifact), { recursive: true });
-        // 'wx' 独占创建:同位已有任何东西(含 symlink)→ EEXIST 直接失败,
-        // 绝不沿既有路径写入
+        // 'wx' exclusive create: if anything already exists at the slot (including a symlink) → EEXIST fails directly,
+        // never writing along an existing path
         tempFd = openSync(tempArtifact, 'wx');
         tempCreated = true;
-        // 创建点身份捕获:fstatSync 失败 → createdStat 缺失,收尾按「身份无法
-        // 确认」跳过不盲删(异常经外层 catch 如实上报应用失败)
+        // Creation-point identity capture: fstatSync fails → createdStat missing; cleanup treats it as "identity
+        // unconfirmed" and skips without blind delete (the exception is reported honestly as an apply failure via the outer catch)
         const createdState = fstatSync(tempFd);
         tempCreatedStat = { dev: createdState.dev, ino: createdState.ino };
         const payload = Buffer.from(content, 'utf8');
@@ -835,8 +835,8 @@ const server = createServer((request, response) => {
         if (written !== payload.length) {
           throw new Error(`临时文件写入不完整(${written}/${payload.length} 字节)`);
         }
-        // 临时文件写前同样 lstat/realpath 校验:必须是自己刚建的普通文件,
-        // 且 realpath 在引擎目录内
+        // The temp file is likewise lstat/realpath-checked before writing: it must be the regular file just created by itself,
+        // and its realpath must be inside the engine directory
         const tempState = lstatSync(tempArtifact);
         if (tempState.isSymbolicLink() || realPathWithinArtifactDir(tempArtifact) === undefined) {
           tempWriteError = new Error('临时文件自身校验失败');
@@ -844,12 +844,12 @@ const server = createServer((request, response) => {
       } catch (error) {
         tempWriteError = error;
       } finally {
-        // fd 任何路径下都关闭,不泄漏(fstatSync 失败/写入失败亦然)
+        // fd is closed on every path, never leaked (likewise on fstatSync failure/write failure)
         if (tempFd !== undefined) {
           try {
             closeSync(tempFd);
           } catch {
-            // 关闭失败不影响错误上报
+            // a close failure does not affect error reporting
           }
         }
       }
@@ -858,8 +858,8 @@ const server = createServer((request, response) => {
         receipts.push(withMeta(tempCleanupReceipt(file, tempArtifact, reasonBase, tempCreated, tempCreatedStat)));
         continue;
       }
-      // 写后重算产物 sha256(按原始字节,在临时文件上与发送方冻结基准比对,
-      // 一致才原子替换落位)
+      // After writing, recompute the artifact's sha256 (over original bytes, compared on the temp file with the sender-frozen baseline,
+      // and only on match atomically replace into place)
       let artifactDigest;
       try {
         artifactDigest = sha256Hex(readFileSync(tempArtifact));
@@ -878,7 +878,7 @@ const server = createServer((request, response) => {
         continue;
       }
       if (artifactDigest !== senderDigest) {
-        // 哈希不符:清理临时文件即可——既有产物从未被触碰(无需还原)
+        // hash mismatch: just clear the scratch copy -- existing artifacts were never touched (no restore needed)
         receipts.push(
           withMeta(
             tempCleanupReceipt(file, tempArtifact, '应用产物 sha256 与 sender_digest 不一致', true, tempCreatedStat)
@@ -886,10 +886,10 @@ const server = createServer((request, response) => {
         );
         continue;
       }
-      // 原子替换:rename 前 realpath 父目录并做包含性+一致性双重验证(八轮
-      // verifiedRealParentForRename),通过后用解析出的真实父目录构建目标——
-      // 路径中无 symlink 组件;rename 本身不跟随目标 symlink——竞态换上的
-      // symlink 也被整体替换而非被沿写逃逸
+      // Atomic replace: before rename, realpath the parent directory and do containment + consistency dual verification (round 8
+      // verifiedRealParentForRename); on pass, build the target with the resolved real parent directory --
+      // no symlink component in the path; rename itself does not follow the target symlink -- a race-swapped
+      // symlink is also replaced as a whole rather than escaped along a write
       let renameError;
       try {
         const realParent = verifiedRealParentForRename(path.dirname(artifact), realpathSync(artifactDir));
@@ -917,7 +917,7 @@ const server = createServer((request, response) => {
       try {
         recordApplied(entry);
       } catch {
-        // 台账落盘失败不影响回执协议证据本身(revision 已递增)
+        // a ledger disk-write failure does not affect the receipt protocol evidence itself (revision has already incremented)
       }
       receipts.push(
         withMeta({
@@ -929,13 +929,13 @@ const server = createServer((request, response) => {
       );
     }
     response.writeHead(200, { 'content-type': 'application/json' });
-    // 单文件=单对象回执(@http: quick action 逐文件口径,hotReloadReceipt
-    // 单目标协议);多文件=逐条数组(parseReloadHttpReceipts 批量口径)。
+    // single file = single-object receipt (@http: quick action per-file wording, hotReloadReceipt
+    // single-target protocol); multiple files = per-entry array (parseReloadHttpReceipts batch wording).
     response.end(JSON.stringify(receipts.length === 1 ? receipts[0] : receipts));
   });
 });
 
-// F3 八轮:main 守卫——被 import(单元测试)时不启动服务,直接运行行为不变
+// F3 round 8: main guard -- when imported (unit tests) do not start the service; direct-run behavior unchanged
 const invokedAsMain = (() => {
   try {
     return import.meta.url === pathToFileURL(process.argv[1] ?? '').href;

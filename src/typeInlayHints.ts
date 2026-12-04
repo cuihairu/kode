@@ -48,47 +48,47 @@ import { DictValueTypeStore } from './dictValueTypes';
 import { findDictValueAccessesOnLine } from './backend/dictValueTypeCore';
 
 /**
- * KSEM-CELL-06 cellData 键宇宙缓存:按文档版本键(flowVersionKey)记忆
- * fetchCellDataKeys 结果,同版本多次 inlay 渲染(诊断/滚动)零重复 RPC。
- * 有界防膨胀:超过阈值清空(下次渲染重取)。
+ * KSEM-CELL-06 cellData key universe cache: keyed by document version (flowVersionKey) it remembers
+ * fetchCellDataKeys results; multiple inlay renders of the same version (diagnostics/scrolling) have zero duplicate RPCs.
+ * Bounded against growth: cleared past the threshold (refetched on next render).
  */
 const cellDataKeysCache = new Map<string, CellDataKeyEntry[] | null>();
 const CELL_DATA_KEYS_CACHE_MAX = 200;
 
-// 批154(用户令 todo:7):types.xml 数据类型 inlay hints —— python 侧
-// self.<属性> 访问处原位渲染 def 声明的 <Type> 注解(2026-10-29 用户定
-// 口径:解析到底——SERVER_ID(types.xml 别名)→int、VECTOR3→KBEngine.Vector3,
-// 与下方 RPC 实参 inlay 同一 resolveEntityAnnotationType 链,同文件单一
-// 口径),读法与属性 F12 同走 resolvePropertyDefinitionInfo 索引,
-// 零重复解析;PYTHON(任意可 pickle 对象,datatype.cpp PythonType)与
-// 未知类型最终落 Any,按「能推才显」闸不出提示。一枚独立开关
-// kbengine.inlayHints.typeData(默认开);inlay 没有变更事件可 fire,
-// provider 每次调用现读配置,下一次渲染即生效。
+// batch 154 (user order todo:7): types.xml data type inlay hints — python side
+// renders the def-declared <Type> annotation in place at self.<property> access sites (user decision 2026-10-29
+// criteria: resolve to the end — SERVER_ID (types.xml alias) -> int, VECTOR3 -> KBEngine.Vector3,
+// same resolveEntityAnnotationType chain as the RPC argument inlays below, single
+// criteria in this file), reads go through the resolvePropertyDefinitionInfo index same as property F12,
+// zero duplicate resolution; PYTHON (any picklable object, datatype.cpp PythonType) and
+// unknown types finally land on Any, gated off by "show only if inferable". One separate toggle
+// kbengine.inlayHints.typeData (default on); inlays have no change event to fire,
+// the provider reads config live on every call, effective on the next render.
 //
-// RPC 调用点形参提示(用户令 2026-10-21 形态升级单;2026-10-29 用户定形态
-// 只显类型):self.base/self.cell/self.client.X(...) 每实参后插 `: <类型>`,
-// 只做 def 已声明的(不做任何推导):resolveMethodDefinition 第三参段闸同源
-// (段不符/解析不出 → null,不给),形参类型走 formatDefMethodSignature
-// (languageProviders.ts)同一 resolveEntityAnnotationType 解析链;不带合成
-// 形参名 argN(.def <Arg> 无名可考,调用点上名字是噪音——名字留给签名
-// 帮助/存根面);<Arg> 缺席/实参文本空/类型解析落 Any 的位不出;
-// 实参数与声明数错位按位置对齐(取 min,逐位配对);跨行调用(同行括号
-// 不闭合)不出。开关复用既有贡献面 kbengine.inlayHints.typeData。
+// RPC call-site formal parameter hints (user order 2026-10-21 form upgrade; user-set form 2026-10-29
+// type only): insert `: <type>` after each argument of self.base/self.cell/self.client.X(...),
+// only what def already declared (no inference at all): same source as resolveMethodDefinition's third-argument section gate
+// (segment mismatch/unresolvable -> null, not given), formal types go through formatDefMethodSignature
+// (languageProviders.ts) on the same resolveEntityAnnotationType resolution chain; no synthetic
+// formal names argN (.def <Arg> has no name to cite, names at call sites are noise — names are left to signature
+// help/stub faces); positions with <Arg> absent/empty argument text/type resolving to Any are not shown;
+// argument count vs declared count mismatch aligns by position (take min, pairwise); cross-line calls (same-line parens
+// unclosed) not shown. The toggle reuses the existing contribution face kbengine.inlayHints.typeData.
 export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   constructor(
     private entityMappingManager: EntityMappingManager,
-    // GLOBDATA-002:数据字典键索引(读点类型并同键写点值类型);未注入跳过
+    // GLOBDATA-002: data dictionary key index (read-point type plus same-key write-point value type); skipped when not injected
     private dataDictIndex?: GlobalDataDictIndex,
-    // KODE-DICTTYPE-001:普通 dict 容器键类型面(读点行尾 : <类型>);未注入跳过
+    // KODE-DICTTYPE-001: plain dict container key type face (read-point line end : <type>); skipped when not injected
     private dictValueTypes?: DictValueTypeStore,
-    // TYP-DICTGET:dict.get() 值型注入(测试 stub 口);默认走 definitionWorkspace
+    // TYP-DICTGET: dict.get() value type injection (test stub port); defaults to definitionWorkspace
     private dictValueOverride?: (containerAnnotation: string) => string | null,
-    // 注解解析注入(测试 stub 口):真机默认 resolveEntityAnnotationTypeWithReason
+    // annotation resolution injection (test stub port): real machines default to resolveEntityAnnotationTypeWithReason
     private annotateOverride?: (raw: string) => { annotation: string; reason: string | null }
   ) {}
 
-  // 索引就绪通知面(2026-11-27 首显慢反馈):冷启动首答降级后,索引完成时
-  // fire 让 VS Code 重拉可见区 inlay——用户不用再动光标才看到标注。
+  // index-ready notification face (2026-11-27 first-show slow feedback): after the cold-start first answer degrades, on index completion
+  // fire makes VS Code refetch visible-region inlays — the user need not move the cursor to see annotations.
   private readonly indexReadyEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeInlayHints = this.indexReadyEmitter.event;
   notifyIndexReady(): void {
@@ -100,8 +100,8 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     range: vscode.Range,
     token?: vscode.CancellationToken
   ): Promise<vscode.InlayHint[]> {
-    // KR-AUD-60:消费 CancellationToken——入口已取消即空集;逐访问解析循环
-    // 内随 token 取消截断返回(宿主换页/关文档不再白算)
+    // KR-AUD-60: consume CancellationToken — entry already cancelled means empty set; the per-visit resolution loop
+    // truncates and returns as the token cancels (host page switch/close doc no longer wasted work)
     if (token?.isCancellationRequested) {
       return [];
     }
@@ -109,25 +109,25 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       return [];
     }
 
-    // 同一属性多处访问只解析一次:解析结果按 (根段, 完整路径) 一一对应
-    // (与属性标记 provider 同口径,共用 propertyAccessKey 键)。子成员命中
-    // (FIXED_DICT 字段/字典方法)时 member=true,标注位随完整路径。
+    // the same property accessed multiple times resolves once: results map one-to-one by (root segment, full path)
+    // (same criteria as the property marker provider, sharing the propertyAccessKey key). Sub-member hit
+    // (FIXED_DICT fields/dictionary methods) sets member=true, annotation position follows the full path.
     const hits = new Map<string, { annotation: string | null; member: boolean }>();
     const hints: vscode.InlayHint[] = [];
     const propertyWorkspaceRoot = getWorkspaceRootForDocument(document);
     const documentLines = document.getText().split(/\r?\n/);
-    // KODE-PERF-001:文档版本键——同版本多次流查询(诊断/inlay)共享一次解析。
-    // 按实例身份+版本成键(跨实例/重开不撞键,见 flowVersionKey.ts)。
+    // KODE-PERF-001: document version key — multiple flow queries of the same version (diagnostics/inlay) share one resolution.
+    // keyed by instance identity + version (no key collision across instances/reopens, see flowVersionKey.ts).
     const flowVersionKey = flowVersionKeyForDocument(document);
     for (const access of findPythonSelfPropertyAccesses(document.getText())) {
-      // inlay 按可视区要:视图口外的访问行不出 hint
+      // inlays are requested per visible region: access lines outside the viewport get no hint
       if (access.line < range.start.line || access.line > range.end.line) {
         continue;
       }
       const key = propertyAccessKey(access);
       if (!hits.has(key)) {
         if (token?.isCancellationRequested) {
-          // KR-AUD-60:解析中途取消 → 已产 hints 截断返回
+          // KR-AUD-60: cancellation mid-resolution -> truncate and return the hints produced so far
           return hints;
         }
         const location = await this.entityMappingManager.resolvePropertyDefinitionInfo(
@@ -135,9 +135,9 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
           access.fullPath,
           access.rootSymbol
         );
-        // FIXED_DICT 子成员面(2026-10-30 用户令):fullPath 有后缀且根类型是
-        // FIXED_DICT 时钻入 types.xml 解析子字段注解(items/keys/values/get 与
-        // 字段读);未命中落回根注解(不硬造)。
+        // FIXED_DICT sub-member face (user order 2026-10-30): fullPath has a suffix and the root type is
+        // FIXED_DICT: drill into types.xml to resolve sub-field annotations (items/keys/values/get and
+        // field reads); on miss fall back to the root annotation (do not fabricate).
         let memberHit: string | null = null;
         if (location?.typeName && access.fullPath !== access.rootSymbol) {
           const suffix = access.fullPath.slice(access.rootSymbol.length + 1);
@@ -157,8 +157,8 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
           memberHit
             ? { annotation: memberHit, member: true }
             : {
-                // 2026-10-29 用户定口径:解析到底(与 RPC 实参 inlay 同链)——
-                // 别名/内建都到最终注解;PYTHON/未知落 Any 不出(能推才显)
+                // user-set criteria 2026-10-29: resolve to the end (same chain as RPC argument inlay) —
+                // aliases/builtins both reach the final annotation; PYTHON/unknown land on Any, not shown (show only if inferable)
                 annotation: location?.typeName
                   ? resolveEntityAnnotationType(propertyWorkspaceRoot ?? '', location.typeName)
                   : null,
@@ -167,10 +167,10 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
         );
       }
       const hit = hits.get(key);
-      // LANG-NAR-1:def 未命中(hit.annotation null)且单段 self.<attr> → 用户
-      // 自管属性流敏感窄化注解,按当前访问行现算,不收进 hits 缓存(流注解
-      // 随行变:同属性不同行守卫前后收窄不同,按路径缓存会把首行结果错发
-      // 给后续行)。嵌套子成员归 def 面,不落流窄化。
+      // LANG-NAR-1: def miss (hit.annotation null) and single-segment self.<attr> -> user
+      // self-managed property flow-sensitive narrowing annotation, computed live per current access line, not collected into the hits cache (flow annotations
+      // change per line: the same property narrows differently before/after guards on different lines, caching by path would mis-deliver the first line's result
+      // to later lines). Nested sub-members belong to the def face, not flow narrowing.
       const annotation =
         hit?.annotation ??
         (hit?.member || access.fullPath !== access.rootSymbol
@@ -183,10 +183,10 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
               flowVersionKey
             ));
       if (!annotation || annotation === PYTHON_TYPE_STUB_FALLBACK) {
-        // 无 typeName 或解析落 Any(未知)→ 不出提示(能推才显,不显 Any)
+        // no typeName or resolution lands on Any (unknown) -> no hint (show only if inferable, don't show Any)
         continue;
       }
-      // 子成员命中标在完整路径后(items() 紧贴方法名/字段名);根命中标在根段后
+      // sub-member hits are marked after the full path (items() right after the method name/field name); root hits after the root segment
       hints.push(
         new vscode.InlayHint(
           new vscode.Position(
@@ -242,7 +242,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
         }
         const query = access.query;
         if (!query || query.types.length === 0) {
-          continue; // 无写点/全未知/键不存在 → 不出(能推才显)
+          continue; // no write point/all unknown/key missing -> not shown (show only if inferable)
         }
         const deepest = access.segments[access.segments.length - 1];
         hints.push(
@@ -257,11 +257,11 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   }
 
   /**
-   * TYP-ARRAY:数组元素类型行内提示(② 视觉面)。`for item in self.<def 属性>:`
-   * → `item: <元素型>`;`x = self.<def 属性>[i]` → `x: <元素型>`;赋值局部变量
-   * 延续推导(变量间接一层,与 hover 同源同链)。空 <of>/环/缺失 → Any 不出
-   * (能推才显);非数组/形状不匹配 → 不出。开关现读 kbengine.inlayHints.typeData
-   * (与自属性面同款,顶部已拦)。
+   * TYP-ARRAY: array element type inline hint (visual plane 2). `for item in self.<def property>:`
+   * -> `item: <element type>`; `x = self.<def property>[i]` -> `x: <element type>`; assignment to a local
+   * variable keeps deriving (one level of variable indirection, same source and chain as hover). Empty <of>/cycle/missing -> Any not shown
+   * (show only if inferable); non-array/shape mismatch -> not shown. The toggle reads kbengine.inlayHints.typeData live
+   * (same as the self-property face, gated at the top already).
    */
   private async collectSelfPropertyElementHints(
     document: vscode.TextDocument,
@@ -280,10 +280,10 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
           workspaceRoot
             ? resolveEntityAnnotationTypeWithReason(workspaceRoot, raw)
             : resolveAnnotationTypeWithReason(raw, []);
-    // TYP-DICTGET 真机接线(2026-11-27 用户多次反馈 get() 无标注的根因):
-    // inlay 面此前不传 resolveDictValue → resolveDictGet 恒 null,get() 读点
-    // 永无类型。与 hover 同源:FIXED_DICT TypedDict 名经注入面取值并剥 None;
-    // 非 FIXED_DICT/无 root → null 诚实不猜。
+    // TYP-DICTGET real-machine wiring (root cause of the user's repeated 2026-11-27 reports of no annotation on get()):
+    // the inlay face previously did not pass resolveDictValue -> resolveDictGet was always null, get() read points
+    // never got a type. Same source as hover: FIXED_DICT TypedDict name takes its value via the injected face and strips None;
+    // non-FIXED_DICT/no root -> null, honestly not guessing.
     const dictValue = this.dictValueOverride
       ? this.dictValueOverride
       : (containerAnnotation: string): string | null => {
@@ -301,7 +301,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
           documentLines, line, forMatch[2], null, locator, annotate, dictValue
         );
         if (resolved && resolved.kind === 'element') {
-          // 目标列 = 缩进 + `for ` 前缀(变量起点在缩进后 4 列)
+          // target column = indentation + `for ` prefix (the variable starts 4 columns after the indentation)
           hints.push(this.buildElementHint(line, forMatch[1].length + 'for '.length, forMatch[2], resolved.annotation));
         }
         continue;
@@ -309,7 +309,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       const assign = /^(\s*)([A-Za-z_]\w*)\s*=\s*(?!=)(.+)$/.exec(lineText);
       if (assign) {
         const rhs = assign[3].trim();
-        // 只认下标或 self 源形态(其余赋值落回,不白解析)
+        // only subscript or self source shapes are recognized (other assignments fall back, no wasted parse)
         if (/\]$/.test(rhs) || /^self\./.test(rhs)) {
           const resolved = await resolveSelfPropertyAnnotation(
             documentLines, line, assign[2], null, locator, annotate, dictValue
@@ -336,12 +336,12 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   }
 
   /**
-   * GLOBDATA-002 数据字典键类型提示:写点 `[K]=RHS` 出 `: <RHS 类型>`;
-   * 读点 `[K]`/`.get(K)` 出 `: <同键写点值类型 union>`(无写点/推不出
-   * 不出)。能推才显:inferDataDictValueType 严格面(Any/未知一律 null)。
-   * 开关现读 kbengine.python.enableDataDictIndex(与 typeData 同款);
-   * 写点只读本行无需索引(纯字面量面),读点才懒建索引(与 definition
-   * 同源),纯写点文档零扫描成本。
+   * GLOBDATA-002 data dictionary key type hints: write point `[K]=RHS` shows `: <RHS type>`;
+   * read point `[K]`/`.get(K)` shows `: <union of same-key write-point value types>` (no write point/not inferable
+   * -> not shown). Show only if inferable: inferDataDictValueType strict face (Any/unknown always null).
+   * The toggle reads kbengine.python.enableDataDictIndex live (same as typeData);
+   * write points read only their own line, no index needed (pure literal face), read points lazily build the index (same source as
+   * definition), a pure write-point document has zero scan cost.
    */
   private async collectDataDictHints(
     document: vscode.TextDocument,
@@ -363,8 +363,8 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     let ensured = false;
     const startLine = Math.max(0, range.start.line);
     const endLine = Math.min(documentLines.length - 1, range.end.line);
-    // 逐行扫描传所属文件全文的模块常量绑定(KSEM-DATA-02):裸标识符键的
-    // 签名要与索引侧一致,否则已解析键族的类型标注不出
+    // the per-line scan is passed the owning file's full-text module constant bindings (KSEM-DATA-02): bare-identifier keys'
+    // signatures must match the index side, otherwise resolved key families' type annotations are not shown
     const constantBindings = extractModuleConstantBindings(document.getText());
     for (let line = startLine; line <= endLine; line += 1) {
       const lineText = documentLines[line];
@@ -372,8 +372,8 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
         if (isKeyInsideLineComment(lineText, access.keyStart)) {
           continue;
         }
-        // KSEM-DATA-04 进程域:查询文件出域(base 进程访问 cellAppData 等)
-        // = 运行期无此属性,不出类型提示(悬停侧给机制说明);角色不可知不拦
+        // KSEM-DATA-04 process domain: the query file is out of domain (base process accessing cellAppData etc.)
+        // = no such property at runtime, no type hint (the hover side gives the mechanism explanation); role unknowable does not block
         const domain = dataDictProcessDomain(access.dict);
         const docRole = pythonProcessFromPath(document.fileName);
         if (domain && docRole && !domain.has(docRole)) {
@@ -390,30 +390,30 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
           }
           continue;
         }
-        // KSEM-DATA-04 删除点:无值类型面(del 无 RHS;读点 union 不受污染)
+        // KSEM-DATA-04 delete points: no value type face (del has no RHS; the read-point union is not polluted)
         if (access.kind === 'delete') {
           continue;
         }
-        // 读点:同键写点值类型 union(能推才显,无写点/全未知不出)
+        // read points: union of same-key write-point value types (show only if inferable, nothing shown when no write point/all unknown)
         if (!ensured) {
-          // AUD-072 同款(与 hover/definition/completion 同口径):冷索引等待可取消。
-          // 旧实现 await 全量 ensureStarted 且不接 token——宿主换页/关文档时 inlay
-          // 仍挂着等整轮扫描结束,取消无效。改为与共享初扫竞速,取消先到即弃查。
-          // 懒触发位保持在 read 访问点(非 write/delete):只有真需读点反查才起扫。
-          // RUST-004-W1:预算耗尽(pending)不再无界等初扫——用已入索引的部分
-          // 真实写点出 union(不伪造类型),预热后台照常推进;只取消才弃查。
+          // AUD-072 same (same criteria as hover/definition/completion): cold index waiting is cancellable.
+          // The old implementation awaited full ensureStarted without taking the token — when the host switches pages/closes the doc, the inlay
+          // stayed hung waiting for the whole scan round, cancel ineffective. Now it races the shared initial scan, cancellation first means the query is dropped.
+          // The lazy trigger point stays at read access points (not write/delete): only a real read-point reverse lookup starts the scan.
+          // RUST-004-W1: budget exhausted (pending) no longer waits unbounded on the initial scan — the partially indexed
+          // real write points still produce a union (no fabricated types), background warmup proceeds as usual; only cancellation drops the query.
           if ((await awaitDataDictIndexReady(this.dataDictIndex, token)) === 'cancelled') {
             return;
           }
           ensured = true;
         }
         const types: string[] = [];
-        // AUD-068 同款:查询带根身份(索引按 workspace 根身份键提交)
+        // AUD-068 same: the query carries root identity (the index commits keyed by workspace root identity)
         for (const site of queryDataDictSitesForAccess(this.dataDictIndex, access, resolveScopeRoot(document.uri.fsPath))) {
           if (site.kind !== 'write') {
             continue;
           }
-          // 跨进程域写点不参与类型(该进程不注册本字典)
+          // cross-process-domain write points do not join the types (that process does not register this dictionary)
           if (!dataDictSiteInDomain(site.file, access.dict)) {
             continue;
           }
@@ -422,7 +422,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
             types.push(type);
           }
         }
-        // KSEM-DATA-04 get 默认值:读点有效类型=写点 union ∪ default 类型
+        // KSEM-DATA-04 get default: read-point effective type = write-point union plus default type
         if (access.kind === 'read' && access.defaultText) {
           const defaultType = inferDataDictValueType(access.defaultText);
           if (defaultType !== null && !types.includes(defaultType)) {
@@ -441,15 +441,15 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   }
 
   /**
-   * KSEM-CELL-06/07 cellData 读取类型提示:下标读取/get 的字段类型推导并
-   * 传给局部变量(纯赋值 RHS)与表达式(其余位置),get 按可证明存在性
-   * 与 default 算可空/联合,del 后不再沿用必有键。CELL-07 别名传播:
-   * `data = self.cellData` 后透过别名的同形访问按同一键宇宙推导,可确定
-   * 常量键(`k = "hp"`);重绑定后不再关联;别名逃逸(传参/return/属性存/
-   * 非 get 方法调用)后存在性不再可证(get 降级可空,下标类型不变)。
-   * 开关复用 kbengine.inlayHints.typeData(顶部已拦)。能推才显:键宇宙无
-   * 此键/字段类型解析落 Any/get default 类型未知 → 不出。键宇宙按文档
-   * 版本键缓存(同版本多次渲染零重复 RPC,有界防膨胀)。
+   * KSEM-CELL-06/07 cellData read type hints: subscript read/get field types are derived and
+   * passed to local variables (pure assignment RHS) and expressions (other positions); get computes
+   * nullable/union from provable existence and default, and after del the key is no longer assumed present. CELL-07 alias propagation:
+   * after `data = self.cellData`, same-shaped accesses through the alias derive from the same key universe; constant keys are determinable
+   * (`k = "hp"`); after rebinding no association; once the alias escapes (pass as argument/return/property store/
+   * non-get method call) existence is no longer provable (get degrades to nullable, subscript type unchanged).
+   * The toggle reuses kbengine.inlayHints.typeData (gated at the top). Show only if inferable: key universe lacks
+   * this key/field type resolves to Any/get default type unknown -> not shown. The key universe is cached by document
+   * version key (zero duplicate RPCs across multiple renders of the same version, bounded against growth).
    */
   private async collectCellDataReadHints(
     document: vscode.TextDocument,
@@ -459,11 +459,11 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   ): Promise<void> {
     const role = cellScriptRoleAndEntity(document.fileName);
     if (!role) {
-      return; // client/bots/其他角色:cellData 面不可达
+      return; // client/bots/other roles: the cellData face is unreachable
     }
     const workspaceRoot = getWorkspaceRootForDocument(document);
-    // KSEM-CELL-15:缓存键带 def 缓冲代——打开 def 的未保存编辑/保存/关闭
-    // 改变签名即缓存失效,键宇宙随之刷新(python 文档版本不变也生效)。
+    // KSEM-CELL-15: the cache key carries the def buffer generation — opening unsaved def edits/saving/closing
+    // changes the signature and invalidates the cache, the key universe refreshes with it (effective even when the python doc version is unchanged).
     const cacheKey =
       `${flowVersionKeyForDocument(document)}#${workspaceRoot ? defBufferStampForRoot(workspaceRoot) : ''}`;
     let keys = cellDataKeysCache.get(cacheKey);
@@ -477,7 +477,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       cellDataKeysCache.set(cacheKey, keys);
     }
     if (!keys || keys.length === 0) {
-      return; // Rust 不可用/畸形/实体缺:不造键,不出提示
+      return; // Rust unavailable/malformed/entity missing: no keys fabricated, no hints
     }
     const keyByLiteral = new Map<string, CellDataKeyEntry>();
     for (const entry of keys) {
@@ -500,15 +500,15 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       return result;
     };
     for (const op of ops) {
-      // 只读/get 出类型提示;写/删只做存在性(写类型校验归 CELL-08)
+      // read-only/get show type hints; write/delete do existence only (write type checking belongs to CELL-08)
       if (op.kind !== 'read') {
         continue;
       }
       if (op.line < range.start.line || op.line > range.end.line) {
         continue;
       }
-      // 别名接收者:核定有效(最近赋值仍是 = self.cellData)才关联;逃逸
-      // 后存在性降级(get 可空)
+      // alias receivers: associated only when confirmed valid (latest assignment still = self.cellData); after escape
+      // existence degrades (get nullable)
       let escape: { line: number } | null = null;
       if (op.receiver !== 'self.cellData') {
         const alias = cellDataAliasState(text, op.receiver, op.line);
@@ -521,13 +521,13 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       }
       const entry = keyByLiteral.get(op.key);
       if (!entry || !entry.typeLabel) {
-        continue; // 未知键/无类型:不出(能推才显)
+        continue; // unknown key/no type: not shown (show only if inferable)
       }
       const fieldAnnotation = resolveLabel(entry.typeLabel);
       if (fieldAnnotation === null) {
         continue;
       }
-      // 键在宇宙 → 初始必有;写/删流(含透过有效别名)与逃逸定当前状态
+      // key in the universe -> initially present; write/delete flows (including through valid aliases) and escape set the current state
       const provablyPresent = cellDataKeyProvablyPresent(ops, op, text, true, escape);
       const hasDefault = op.defaultExpr !== null;
       const defaultAnnotation = hasDefault ? inferDataDictValueType(op.defaultExpr) : null;
@@ -553,10 +553,10 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
   }
 
   /**
-   * RPC 调用点形参提示(只做 def 已声明的):每调用按段闸解析一次
-   * (同 (接收者, 方法名) 记忆化,一文档多调用点零重复解析),声明 <Arg>
-   * 序列与同行实参按位置配对,逐位出 `: <类型>`(kind=Parameter,与定义点
-   * defParams inlay 同风格;不带 argN 合成名)。
+   * RPC call-site formal parameter hints (only what def already declared): each call resolves once via the segment gate
+   * (memoized per (receiver, method name), zero duplicate resolution across multiple call sites in one doc); the declared <Arg>
+   * sequence pairs with same-line arguments by position, each position emitting `: <type>` (kind=Parameter, same style as the
+   * definition-point defParams inlay; no synthetic argN names).
    */
   private async collectRpcParameterHints(
     document: vscode.TextDocument,
@@ -569,37 +569,37 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
       Awaited<ReturnType<EntityMappingManager['resolveMethodDefinition']>>
     >();
     for (const call of findPythonReceiverCallArguments(document.getText())) {
-      // inlay 按可视区要:视图口外的调用行不出 hint
+      // inlays are requested per visible region: call lines outside the viewport get no hint
       if (call.line < range.start.line || call.line > range.end.line) {
         continue;
       }
       const location = await this.resolveRpcMethod(document, call, resolved);
-      // 段不符/解析不出(resolveMethodDefinition 段闸第三参,miss 即 null)
-      // → 不给提示
+      // segment mismatch/unresolvable (resolveMethodDefinition segment gate third argument, miss means null)
+      // -> no hint
       if (!location) {
         continue;
       }
       const declaredArgs = location.declaredArgs ?? [];
-      // 只做 def 已声明的:def 未声明 <Arg> 不硬造
+      // only what def already declared: <Arg> not declared in def is not fabricated
       if (declaredArgs.length === 0) {
         continue;
       }
-      // 数量错位按位置对齐:取声明数与实参数的 min,逐位配对
+      // count mismatch aligns by position: take min of declared count and argument count, pairwise
       const paired = Math.min(declaredArgs.length, call.arguments.length);
       for (let index = 0; index < paired; index += 1) {
         const declared = declaredArgs[index].trim();
         const argument = call.arguments[index];
-        // def 有 <Arg> 无 <Type> 直文本,或实参空白(如尾逗号)→ 该位不出
+        // def has <Arg> with no <Type> direct text, or blank argument (e.g. trailing comma) -> that position not shown
         if (!declared || !argument.text) {
           continue;
         }
-        // 类型与签名 formatter 同一解析链;链断/未知(落 Any)→ 该位不出
+        // type and signature formatter use the same resolution chain; chain break/unknown (lands on Any) -> that position not shown
         const annotation = resolveEntityAnnotationType(workspaceRoot ?? '', declared);
         if (annotation === PYTHON_TYPE_STUB_FALLBACK) {
           continue;
         }
-        // 只显类型不带 argN:.def <Arg> 无形参名可考,合成名在调用点是
-        // 噪音(2026-10-29 用户定形态;定义点 defParams inlay 同风格)
+        // type only, no argN: .def <Arg> has no formal name to cite, synthetic names at the call site are
+        // noise (user-set form 2026-10-29; definition-point defParams inlay same style)
         hints.push(
           new vscode.InlayHint(
             new vscode.Position(call.line, argument.end),
@@ -611,7 +611,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     }
   }
 
-  /** 段闸解析记忆化:同 (接收者, 方法名) 一次解析,跨调用点复用 */
+  /** segment-gate resolution memoization: one resolution per (receiver, method name), reused across call sites */
   private async resolveRpcMethod(
     document: vscode.TextDocument,
     call: PythonReceiverCallWithArguments,
@@ -639,24 +639,24 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
 }
 
 /**
- * 成员名后紧跟 `(`(允许空白)= 方法调用:FIXED_DICT 字典方法面
- * (items/keys/values/get)据此区分「方法调用」与「字段读」。endColumn 为
- * 成员名末尾列(fullPath 末列),其后字符是 `(` 即调用。
+ * A member name immediately followed by `(` (whitespace allowed) = method call: the FIXED_DICT dictionary method
+ * face (items/keys/values/get) uses this to distinguish "method call" from "field read". endColumn is the
+ * member-name end column (last column of fullPath); if the following character is `(` it is a call.
  */
 function isMemberCallAt(line: string, endColumn: number): boolean {
   return /^\s*\(/.test(line.slice(endColumn));
 }
 
 /**
- * LANG-NAR-1:用户自管属性(非 .def 声明)的流敏感窄化注解。单段 self.<attr>
- * (fullPath===rootSymbol)才推;嵌套/推不出返回 null(能推才显)。收窄生效时
- * 显示守卫后的 expr 类型(无 None),否则显示收敛基类(可能含 None)。
+ * LANG-NAR-1: flow-sensitive narrowing annotations for user-managed properties (not declared in .def). Single-segment self.<attr>
+ * (fullPath===rootSymbol) only; nested/uninferable returns null (show only if inferable). When narrowing takes effect
+ * the guarded expr type is shown (no None); otherwise the converged base class is shown (may contain None).
  *
- * 2026-11-23 用户报:`self.spaceUType = self.cellData["spaceUType"]` 写点
- * 无提示。写点 inlay 显示 RHS 类型,而 RHS 下标形态此前无解析分支 → 空。
- * 这里给 TS 引擎注入 cellData 键类型回调(与 collectCellDataReadHints 同一
- * 键宇宙:def 字段集 + 内建 + 组件槽,域位真值),base/cell 脚本按同一
- * 键集推导(base 侧是副本,键集同源)。Rust 腿尚无下标分支 → 先走 TS 引擎。
+ * 2026-11-23 user report: the write point `self.spaceUType = self.cellData["spaceUType"]` had
+ * no hint. Write-point inlays show the RHS type, but the RHS subscript shape had no resolution branch before -> empty.
+ * Here a cellData key type callback is injected into the TS engine (the same
+ * key universe as collectCellDataReadHints: def field set + builtins + component slots, true domain bits); base/cell scripts derive against the same
+ * key set (the base side is a copy, key set same-source). The Rust leg has no subscript branch yet -> go through the TS engine first.
  */
 async function resolveUserSelfAttributeFlowAnnotation(
   document: vscode.TextDocument,
@@ -665,8 +665,8 @@ async function resolveUserSelfAttributeFlowAnnotation(
   attr: string,
   versionKey?: string
 ): Promise<string | null> {
-  // RUST-MIGRATION-AUDIT-006 批 1:Rust-first(引擎逐字移植 + versionKey LRU),
-  // 无门/失败/畸形 null → TS 引擎兜底,杀开关语义不变。
+  // RUST-MIGRATION-AUDIT-006 batch 1: Rust-first (engine verbatim port + versionKey LRU),
+  // no gate/failure/malformed null -> TS engine fallback, kill-switch semantics unchanged.
   const fromRust = await inferSelfAttributeFlowFromRust(documentLines, line, attr, versionKey);
   if (fromRust) {
     return fromRust.annotation;
@@ -676,11 +676,11 @@ async function resolveUserSelfAttributeFlowAnnotation(
   return flow?.annotation ?? null;
 }
 
-/** cellData 键类型回调注入(TS 流引擎用);非 cell/base 角色或无键 → undefined */
+/** cellData key type callback injection (for the TS flow engine); non-cell/base role or no keys -> undefined */
 /**
- * 缓存键与既有 cellData 键面同源(本文件 collectCellDataReadHints 的
- * `flowVersionKeyForDocument # defBufferStampForRoot`):入参不再收 versionKey——
- * 文档流版本键即由本 document 派生,再收一份只是同值冗余。
+ * The cache key is same-source with the existing cellData key face (this file's collectCellDataReadHints
+ * `flowVersionKeyForDocument # defBufferStampForRoot`): the input no longer takes versionKey —
+ * the document flow version key derives from this document itself, taking another copy is just same-value redundancy.
  */
 async function buildCellDataFlowOptions(
   document: vscode.TextDocument
@@ -707,7 +707,7 @@ async function buildCellDataFlowOptions(
   }
   const byKey = new Map<string, string>();
   for (const entry of keys) {
-    // typeLabel 是引擎给的可显示类型名;Any/空 → 不参与(能推才显)
+    // typeLabel is the displayable type name the engine gives; Any/empty -> not participating (show only if inferable)
     const label = entry.typeLabel?.trim();
     if (label && label !== 'Any' && label !== 'PYTHON') {
       byKey.set(entry.key, label);
