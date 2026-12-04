@@ -1,28 +1,28 @@
-//! KSEM-RENAME(RUST-114,旧 SEM-012)symbol 名称重命名策略(纯库面,
-//! 无 RPC/无 TS 消费;编辑执行面归 defRenamer(TS)与 RUST-131/131-W
-//! 清理链接线,本面只做策略判定)。
+//! KSEM-RENAME (RUST-114, formerly SEM-012) symbol rename policy (pure library face,
+//! no RPC, no TS consumer; the edit execution face belongs to defRenamer (TS) and the RUST-131/131-W
+//! cleanup chain; this face only makes policy decisions).
 //!
-//! 三分归属([`classify_symbol_owner`]):
-//! - [`SymbolOwner::EngineBuiltin`]:名称命中 [`super::engine_meta`]
-//!   (RUST-113)任一类别(或指定类别)——引擎 API/回调/内建对象/常量
-//!   名是引擎调用/注册点固定契约(**不可直接改**;用户实现与引擎耦合,
-//!   改名须连引擎契约面,锚点出处随 detail 携带);
-//! - [`SymbolOwner::Generated`]:路径落在托管生成物 `<managed_dir>/stubs/`
-//!   下(TS managedDir 口径,目录名消费方供给默认 `.kbengine`)——生成物
-//!   直接改会被下次生成覆盖(**不可直接改**,零覆盖铁律;变更走
-//!   `kbengine.python.resetStubs` 显式命令或生成源),且路径判定优先于
-//!   引擎元数据命中(生成物里的内建名同样是生成物);
-//! - [`SymbolOwner::UserCode`]:assets 语料(doclass [`DocClass`] 同口径:
-//!   Python 实体/组件脚本、def 三池、entities.xml 等已知 XML)——**可改**,走重命名闭包
-//!   (冲突预检见下);
-//! - 查无归类 = [`SymbolOwner::Unknown`](诚实不猜)。
+//! Three-way ownership classification ([`classify_symbol_owner`]):
+//! - [`SymbolOwner::EngineBuiltin`]: the name hits [`super::engine_meta`]
+//!   (RUST-113) in any category (or the given category) -- engine API/callback/builtin object/constant
+//!   names are fixed contracts at engine call/registration points (**not directly editable**; user implementations couple to the engine,
+//!   renaming must reach the engine contract face; anchor provenance rides along in detail);
+//! - [`SymbolOwner::Generated`]: the path falls under managed generated files `<managed_dir>/stubs/`
+//!   (TS managedDir convention; the directory name is consumer-supplied, default `.kbengine`) -- generated files
+//!   edited directly get overwritten by the next generation (**not directly editable**, zero-overwrite iron rule; changes go
+//!   through the explicit `kbengine.python.resetStubs` command or the generation source), and the path check takes priority over
+//!   an engine-metadata hit (a builtin name inside generated files is still generated);
+//! - [`SymbolOwner::UserCode`]: assets corpus (same convention as doclass [`DocClass`]:
+//!   Python entity/component scripts, the three def pools, known XML such as entities.xml) -- **editable**, via the rename closure
+//!   (conflict precheck below);
+//! - no classification found = [`SymbolOwner::Unknown`] (honest, no guessing).
 //!
-//! 冲突预检([`conflict_precheck`]):同名类别空间复用 RUST-111
-//! [`super::roots::MultiRootRegistry`] 消解面——新名同 kind 已有登记即冲突
-//! (winner+shadowed 全携带);跨 kind 同名不冲突(roots 类别隔离同口径);
-//! 旧名未登记 = 事实照报不 deny(消费方裁量);old==new = no-op 旗标。
-//! def 成员级(同段方法/属性段/组件域/继承闭包)冲突已由 TS defRenamer
-//! (IDE-NAV-008/IDE-AUD-061)覆盖,本面不重复建模。
+//! Conflict precheck ([`conflict_precheck`]): reuses the RUST-111 same-name category space
+//! [`super::roots::MultiRootRegistry`] resolution face -- a new name already registered under the same kind is a conflict
+//! (winner+shadowed all carried); the same name across kinds is not a conflict (same roots category-isolation convention);
+//! old name unregistered = the fact reported as-is, no deny (consumer's discretion); old==new = no-op flag.
+//! def member-level (same-segment methods/property segments/component fields/inheritance closure) conflicts are already covered by the TS defRenamer
+//! (IDE-NAV-008/IDE-AUD-061); this face does not model them again.
 
 use kode_vfs::DocumentKey;
 
@@ -30,7 +30,7 @@ use super::doclass::{classify_document, DocClass};
 use super::engine_meta::{EngineMetaLayer, MetaCategory};
 use super::roots::{NameKind, RootEntry};
 
-/// 重命名目标归属(策略三分 + 诚实未知)。
+/// Rename target ownership (three-way policy + honest unknown).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SymbolOwner {
     UserCode,
@@ -39,30 +39,30 @@ pub enum SymbolOwner {
     Unknown,
 }
 
-/// 归类依据(provenance;锚点出处随 detail)。
+/// Classification basis (provenance; anchor origin rides in detail).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnerSource {
-    /// 引擎元数据命中(RUST-113 seed 或外部覆盖)。
+    /// Engine metadata hit (RUST-113 seed or external override).
     EngineMeta,
-    /// 托管生成物路径(`<managed_dir>/stubs/`)。
+    /// Managed generated-file path (`<managed_dir>/stubs/`).
     GeneratedPath,
-    /// assets 脚本/def/语料布局。
+    /// assets script/def/corpus layout.
     AssetLayout,
     None,
 }
 
-/// 归类结果。
+/// Classification result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnerClassification {
     pub owner: SymbolOwner,
     pub source: OwnerSource,
-    /// 命中细节(引擎锚点出处/生成物路径依据);Unknown 时为 None。
+    /// Hit details (engine anchor origin / generated-path basis); None when Unknown.
     pub detail: Option<String>,
 }
 
-/// symbol 归属归类。判定序:生成物路径 → 引擎元数据 → assets 布局 →
-/// Unknown。`category` = None 时扫全部四类别(任一命中即内建);
-/// `version` 透传引擎元层(未声明版本不猜,RUST-113 同口径)。
+/// Classify symbol ownership. Order: generated path → engine metadata → assets layout →
+/// Unknown. `category` = None scans all four categories (any hit means builtin);
+/// `version` passes through to the engine metadata layer (undeclared versions are not guessed, same convention as RUST-113).
 pub fn classify_symbol_owner(
     meta: &EngineMetaLayer,
     path: &str,
@@ -109,8 +109,8 @@ pub fn classify_symbol_owner(
     }
 }
 
-/// 全类别确定性扫描序(枚举声明序;能力差键 `cap/` 前缀名空间化,
-/// 与语料符号名不撞)。
+/// Deterministic all-category scan order (enum declaration order; capability-diff keys namespaced by the `cap/` prefix
+/// so they never collide with corpus symbol names).
 const ALL_CATEGORIES: [MetaCategory; 5] = [
     MetaCategory::Api,
     MetaCategory::Callback,
@@ -119,8 +119,8 @@ const ALL_CATEGORIES: [MetaCategory; 5] = [
     MetaCategory::Capability,
 ];
 
-/// 托管生成物路径判定:路径含 `<managed_dir>/stubs/` 段(段级匹配防前缀
-/// 误伤;managed_dir 名消费方供给,默认 `.kbengine`)。
+/// Managed generated-path check: the path contains a `<managed_dir>/stubs/` segment (segment-level matching avoids
+/// false hits; the managed_dir name is consumer-supplied, default `.kbengine`).
 fn is_generated_path(path: &str, managed_dir: &str) -> bool {
     let dir = managed_dir.trim_matches('/');
     if dir.is_empty() {
@@ -140,8 +140,8 @@ fn is_generated_path(path: &str, managed_dir: &str) -> bool {
     false
 }
 
-/// assets 布局判定(doclass 单一真源同口径:Python 实体/组件脚本、def
-/// 三池、已知语料 XML;非布局 py 不算用户代码)。
+/// assets layout check (same convention as the doclass single source of truth: Python entity/component scripts, the def
+/// three pools, known corpus XML; py outside the layout does not count as user code).
 fn is_asset_layout(path: &str) -> bool {
     let key = DocumentKey::new(
         kode_vfs::store::RootId(1),
@@ -150,27 +150,27 @@ fn is_asset_layout(path: &str) -> bool {
     !matches!(classify_document(&key), DocClass::Other)
 }
 
-/// 旧名登记态(事实,不 deny)。
+/// Old-name registration state (fact, no deny).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OldNameStatus {
-    /// 旧名在册(winner 携带)。
+    /// Old name registered (winner carried).
     Registered(RootEntry),
-    /// 旧名未登记(诚实事实;消费方裁量是否继续)。
+    /// Old name unregistered (honest fact; the consumer decides whether to continue).
     NotRegistered,
 }
 
-/// 冲突预检报告。
+/// Conflict precheck report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConflictReport {
-    /// old==new(本名重命名,no-op)。
+    /// old==new (renaming to itself, no-op).
     pub noop: bool,
     pub old_status: OldNameStatus,
-    /// 新名同 kind 占用事实(winner+shadowed 全携带;空 = 无冲突)。
+    /// New-name same-kind occupancy fact (winner+shadowed all carried; empty = no conflict).
     pub conflicts: Vec<RootEntry>,
 }
 
-/// 重命名冲突预检(同名类别空间;跨 kind 同名不冲突 = roots 类别隔离
-/// 同口径)。`registry` = 消费方喂的名称登记面(RUST-111)。
+/// Rename conflict precheck (same-name category space; same name across kinds is not a conflict = roots category isolation
+/// same convention). `registry` = the name-registry face fed by the consumer (RUST-111).
 pub fn conflict_precheck(
     registry: &super::roots::MultiRootRegistry,
     kind: NameKind,
@@ -255,7 +255,7 @@ mod tests {
         );
         assert_eq!(c.owner, SymbolOwner::Generated, "生成物路径优先于内建名");
         assert_eq!(c.source, OwnerSource::GeneratedPath);
-        // 嵌套 managed_dir 与自定义目录名(段级匹配)。
+        // Nested managed_dir and custom directory names (segment-level matching).
         let nested = classify_symbol_owner(
             &meta,
             "/ws/.kbengine/stubs/x/Entity.pyi",
@@ -274,7 +274,7 @@ mod tests {
             "kbengine-meta",
         );
         assert_eq!(custom.owner, SymbolOwner::Generated);
-        // 伪前缀不误伤(段级)。
+        // Pseudo-prefixes do not false-hit (segment level).
         let fake = classify_symbol_owner(
             &meta,
             "/proj/notkbengine/stubs/KBEngine.pyi",
@@ -300,7 +300,7 @@ mod tests {
             assert_eq!(c.owner, SymbolOwner::UserCode, "{path}");
             assert_eq!(c.source, OwnerSource::AssetLayout);
         }
-        // 组件脚本 layout(app 侧 components)也算用户代码。
+        // Component script layout (app-side components) also counts as user code.
         let comp = classify_symbol_owner(
             &meta,
             "/proj/scripts/base/components/Bag.py",
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(c.owner, SymbolOwner::Unknown);
         assert_eq!(c.source, OwnerSource::None);
         assert!(c.detail.is_none());
-        // 非实体布局的 py 也不产 UserCode(诚实)。
+        // py outside the entity layout still yields no UserCode (honest).
         let plain =
             classify_symbol_owner(&meta, "/proj/tools/gen.py", "Foo", None, None, ".kbengine");
         assert_eq!(plain.owner, SymbolOwner::Unknown);
@@ -429,8 +429,8 @@ mod tests {
     #[test]
     fn cross_kind_same_name_no_conflict() {
         let reg = registry();
-        // Type kind 已占 "Monster",但 Entity kind 改名到 "Monster" 的冲突
-        // 判定只看 Entity kind(类别隔离)。
+        // Type kind already holds "Monster", but the conflict of renaming Entity kind to "Monster"
+        // is judged by the Entity kind alone (category isolation).
         let r = conflict_precheck(&reg, NameKind::Entity, "Solo", "Monster");
         let entity_roots: Vec<&str> = r.conflicts.iter().map(|e| e.root.as_str()).collect();
         assert_eq!(entity_roots, ["root-a", "root-b"], "只含 Entity kind 命中");

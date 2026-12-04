@@ -1,26 +1,26 @@
 /**
- * KFLOW 本地函数调用解析(FLOW-004,G2 静态调用路径的解析核)。
- *
- * 验收:解析直接函数、self 方法、导入和可证明接收者;输出真实调用点及
- * 声明,不以方法名全局匹配。产出 = flowGraphModel 节点/边(FLOW-003 协议);
- * 展开与工作区聚合归 FLOW-005,跨进程落点实现归 FLOW-007/008(本核只把
- * 角色化发送边立起来,落点声明如实留空)。
- *
- * 解析口径(每条都有 FLOW-001 失败样本背书):
- *   - 直接函数:文件内顶层 def 或 `from M import f` 绑定;resolve 回调缺位
- *     时导入函数如实降级 third-party-function,不猜;
- *   - self 方法:**按封闭类方法表解析**(同类同名不跨类——不以方法名全局
- *     匹配);类表缺名=missing-declaration;
- *   - 角色化接收:self.<role>.<name> / 动态实体引用 .<role>.<name>——九面
- *     表合法性闸(base 面无 .base 等,face-invalid-receiver),发送边带语法
- *     锚,落点声明留空给 FLOW-007;
- *   - 可证明接收者:封闭方法内赋值链(构造调用→类名、别名有界跟随、
- *     KBEngine.entities.get → 引擎实体引用);推不出=unknown-receiver;
- *   - 词法掩码(globalDataIndexCore.buildPythonCodeMask)剔注释/字符串伪调用;
- *   - 多行调用在**开括号行**记录调用点(诚实标注);
- *   - 内建函数(native)如实 unresolved,不造帧;
- *   - 每条边的 caller 是真实调用帧节点(封闭方法/模块函数/模块伪节点)——
- *     调用者向上查询(FLOW-005)依赖 caller 身份,不用占位 id。
+ * KFLOW local function-call resolution (FLOW-004, the resolution core of G2's static call paths).
+*
+ * Acceptance: resolve direct functions, self methods, imports, and provable receivers; output real call sites
+ * and declarations, never global method-name matching. Output = flowGraphModel nodes/edges (the FLOW-003
+ * protocol); expansion and workspace aggregation belong to FLOW-005, cross-process landing-point implementation
+ * belongs to FLOW-007/008 (this core only stands up the role-based send edges and honestly leaves landing-point
+ * declarations empty).
+*
+ * Resolution contracts (each backed by a FLOW-001 failure sample):
+ *   - direct function: a top-level def in the file or a `from M import f` binding; when the resolve callback is
+ *     missing, imported functions honestly degrade to third-party-function, no guessing;
+ *   - self methods: **resolved by the enclosing class's method table** (same name within the same class only — never
+ *     global name matching); a name missing from the class table = missing-declaration;
+ *   - role-based receivers: self.<role>.<name> / a dynamic entity reference .<role>.<name> — the nine-face table
+ *     legality gate (no .base on the base face etc., face-invalid-receiver); send edges carry a syntax anchor, landing
+ *     declarations left empty for FLOW-007;
+ *   - provable receivers: the assignment chain inside the enclosing method (constructor call → class name, bounded
+ *     alias following, KBEngine.entities.get → an engine entity reference); unprovable = unknown-receiver;
+ *   - the lexical mask (globalDataIndexCore.buildPythonCodeMask) strips pseudo-calls in comments/strings;
+ *   - multi-line calls record the call point at the **opening-parenthesis line** (honestly annotated);
+ *   - built-ins (native) are honestly unresolved, no fabricated frames; each edge's caller is a real call-frame node
+ *     (enclosing method / module function / module pseudo-node) — caller-up queries (FLOW-005) depend on the caller's     identity, no placeholder ids.
  */
 
 import { buildPythonCodeMask } from './globalDataIndexCore';
@@ -39,33 +39,33 @@ import {
   type FlowUnresolvedReasonCode
 } from './flowGraphModel';
 
-/** 单文件解析入参。 */
+/** single-file parse input. */
 export interface FlowCallResolverInput {
   text: string;
   filePath: string;
   rootKey: string;
-  /** 调用面(九面闸依据);缺省按 scripts/<base|cell|client>/ 目录推导 */
+  /** call face (the nine-face gate basis); default derived from the scripts/<base|cell|client>/ directory */
   callerFace?: PythonCallerFace;
-  /** 跨文件导入解析:模块名+函数名 → 声明位置;缺位=null(如实降级) */
+  /** cross-file import resolution: module name + function name → declaration position; missing = null (honest degrade) */
   resolveImportedFunction?: (
     module: string,
     name: string
   ) => { filePath: string; line: number } | null;
-  /** 组件槽注册表(def <Components> 段,槽名→组件实体):命中→组件调用边,
-   *  未命中→unknown-receiver 如实(不猜) */
+  /** component-slot registry (the def <Components> section, slot name → component entity): a hit → a component call edge,
+   *  a miss → unknown-receiver, honestly (no guessing) */
   componentSlots?: ReadonlyMap<string, FlowComponentSlot>;
 }
 
 export interface FlowComponentSlot {
-  /** 组件实体类型名(def Components 的 type) */
+  /** component entity type name (the def Components type) */
   entity: string;
-  /** 组件实体所在面(通常 cell) */
+  /** the face the component entity lives on (usually cell) */
   role: FlowProcessRole;
   defFile: string;
   line: number;
 }
 
-/** 广播接收面(cellapp 实体专有 API;baseapp 无此属性) */
+/** broadcast receiver face (a cellapp-entity-specific API; baseapp has no such attribute) */
 const BROADCAST_RECEIVERS = new Set(['allClients', 'otherClients']);
 
 export interface FlowCallResolverResult {
@@ -110,7 +110,7 @@ const ROLE_KEYWORD_TO_ROLE: Record<string, FlowProcessRole> = {
   client: 'client'
 };
 
-/** Python 内建(抽样覆盖常见面;命中=native-function 如实未解析)。 */
+/** Python builtins (a sample covering common faces; a hit = native-function, honestly unresolved). */
 const BUILTIN_NAMES = new Set([
   'abs', 'all', 'any', 'bool', 'dict', 'dir', 'enumerate', 'filter', 'float',
   'format', 'getattr', 'hasattr', 'id', 'int', 'isinstance', 'issubclass',
@@ -125,13 +125,13 @@ const FROM_IMPORT_PATTERN =
   /^\s*from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\s+(.+)$/;
 const IMPORT_MODULE_PATTERN = /^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)/;
 const ASSIGN_PATTERN = /^(\s*)([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
-/** 点链调用:`a.b.c(` —链=除末段外的全部段,末段=callee */
+/** dotted-chain call: `a.b.c(` — chain = all segments but the last; last segment = callee */
 const DOTTED_CALL_PATTERN =
   /\b([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*\.\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
 const BARE_CALL_PATTERN = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
-/** 引擎实体引用形态(KBEngine.entities.get) */
+/** engine entity reference shape (KBEngine.entities.get) */
 const ENGINE_REF_PATTERN = /entities\s*\.\s*get\s*\(/;
-/** 控制流/语句关键字(裸名扫描排除) */
+/** control-flow/statement keywords (excluded from bare-name scanning) */
 const KEYWORD_NAMES = new Set([
   'if', 'elif', 'else', 'for', 'while', 'def', 'class', 'return', 'yield',
   'with', 'try', 'except', 'finally', 'raise', 'assert', 'lambda', 'and',
@@ -139,7 +139,7 @@ const KEYWORD_NAMES = new Set([
   'continue', 'import', 'from', 'as', 'print'
 ]);
 
-/** 文件路径 → 调用面(scripts/<dir>/ 布局;推不出=null)。 */
+/** file path → call face (the scripts/<dir>/ layout); unprovable = null. */
 export function callerFaceFromFilePath(filePath: string): PythonCallerFace | null {
   const normalized = filePath.replace(/\\/g, '/').toLowerCase();
   const marker = normalized.indexOf('/scripts/');
@@ -170,7 +170,7 @@ function splitLines(text: string): { lines: string[]; starts: number[] } {
   return { lines, starts };
 }
 
-/** 块结束行(下一个缩进 ≤ 自身缩进的非空行;文件尾=len)。 */
+/** block end line (the next non-empty line with indent ≤ its own; end of file = len). */
 function blockEndLine(lines: string[], startLine: number, indent: number): number {
   for (let index = startLine + 1; index < lines.length; index += 1) {
     const lineText = lines[index];
@@ -194,7 +194,7 @@ function spanIsCode(mask: Uint8Array, start: number, length: number): boolean {
   return true;
 }
 
-/** Pass 1:类/模块函数/导入表扫描(缩进域;注释/字符串行按掩码跳过)。 */
+/** Pass 1: class/module-function/import table scan (indent regions; comment/string lines skipped via the mask). */
 function scanStructure(
   lines: string[],
   starts: number[],
@@ -270,7 +270,7 @@ function scanStructure(
       });
       continue;
     }
-    // 类体方法:归属最近的、缩进更小的已开放类
+    // class-body method: attributed to the nearest still-open class with a smaller indent
     const ownerClass = [...classes]
       .reverse()
       .find(candidate => candidate.indent < indent && candidate.line < index);
@@ -290,7 +290,7 @@ interface EnclosingFrame {
   endLine: number;
 }
 
-/** 封闭方法帧查找(最小区间包含该行)。 */
+/** enclosing-method frame lookup (the smallest interval containing the line). */
 function enclosingFrameAt(
   classes: ClassEntry[],
   moduleFunctions: ModuleFnEntry[],
@@ -334,9 +334,9 @@ function enclosingFrameAt(
 }
 
 /**
- * 分支条件候选(FLOW-005 验收「分支条件」的解析面):调用点向上找最近一处
- * 缩进更小的 if/elif 头行;else 分支语义不展开(elif 链取反非简单 not),
- * 如实标 other。候选标记——不是执行顺序。
+ * branch-condition candidate (the resolution face of FLOW-005's "branch condition" acceptance): from the call
+ * point scan up for the nearest if/elif header with a smaller indent; else-branch semantics are not expanded
+ * (negating an elif chain is not a simple not), honestly marked other. A candidate marker — not execution order.
  */
 function branchConditionAt(
   lines: string[],
@@ -374,7 +374,7 @@ type VarBinding =
   | { kind: 'engine-ref' }
   | { kind: 'alias'; name: string };
 
-/** 封闭方法内赋值链扫描(调用行之前)。 */
+/** enclosing-method assignment-chain scan (before the call line). */
 function collectBindings(
   lines: string[],
   starts: number[],
@@ -443,7 +443,7 @@ export function resolveFlowCallSites(
     return node.id;
   };
 
-  /** caller 帧节点(封闭方法/模块函数/模块伪节点),按帧缓存。 */
+  /** the caller frame node (enclosing method / module function / module pseudo-node), cached per frame. */
   const callerNodeCache = new Map<string, string>();
   const callerNodeFor = (frame: EnclosingFrame | null): string => {
     if (!frame) {
@@ -522,8 +522,8 @@ export function resolveFlowCallSites(
     label: `未解析:${args.nameHint}(${args.code})`
   }));
 
-  // RPC 声明节点:fn 带 pending-def 标记文件(实现 def 文件归 FLOW-007 接线)
-  // ——fn 进节点身份,不同 callee 不合并成同一个声明节点。
+  // RPC declaration node: fn carries the pending-def marker file (the implementing def file is FLOW-007 wiring)
+  // — fn enters the node identity; different callees do not merge into one declaration node.
   const rpcDeclarationNodeFor = (role: FlowProcessRole, nameHint: string): string =>
     pushNode(flowGraphNode({
       rootKey,
@@ -569,7 +569,7 @@ export function resolveFlowCallSites(
       kind: 'downstream-call' as const
     };
 
-    // ① self.<name>( —封闭类方法表(不全局同名匹配)
+    // ① self.<name>( — the enclosing class's method table (no global same-name matching)
     if (args.chain.length === 1 && args.chain[0] === 'self') {
       if (!frame || frame.kind !== 'class-method' || !frameClass) {
         const target = unresolvedNodeFor({
@@ -638,7 +638,7 @@ export function resolveFlowCallSites(
       return;
     }
 
-    // ② self.<role>.<name>( —九面闸 + 角色化发送边
+    // ② self.<role>.<name>( — the nine-face gate + the role-based send edge
     if (
       args.chain.length === 2 &&
       args.chain[0] === 'self' &&
@@ -691,10 +691,10 @@ export function resolveFlowCallSites(
       return;
     }
 
-    // ③ 点链(非 self):广播 / 组件槽 / 可证明接收者 / 引擎实体引用角色发送 / 未知
+    // ③ dotted chains (non-self): broadcast / component slot / provable receiver / engine-entity-reference role send / unknown
     if (args.chain.length >= 1) {
-      // 广播接收面:self.allClients.X / self.otherClients.X(三段链)——
-      // 受众是运行期动态集合(AOI),不虚构固定接收实例
+      // broadcast receiver face: self.allClients.X / self.otherClients.X (a three-segment chain) —
+      // the audience is a runtime dynamic set (AOI); do not fabricate a fixed receiving instance
       if (
         args.chain.length === 2 &&
         args.chain[0] === 'self' &&
@@ -733,7 +733,7 @@ export function resolveFlowCallSites(
           role: 'client',
           kind: 'rpc-declaration',
           fn: { name: args.callee, filePath: 'pending-def:client', signature: '' },
-          // 契约红线:广播不虚构固定接收实例——候选集保持空
+          // contract red line: broadcast never fabricates a fixed receiving instance — the candidate set stays empty
           label: `广播声明:${args.callee}(client ClientMethods;${audienceDetail})`
         }));
         edges.push(flowGraphEdge({
@@ -752,8 +752,8 @@ export function resolveFlowCallSites(
         return;
       }
 
-      // 组件槽调用:self.<slot>.X(注册表命中→组件实体发送边,带组件槽候选;
-      // 未命中走通用 unknown-receiver,不猜)
+      // component-slot call: self.<slot>.X (a registry hit → a component-entity send edge with the component-slot candidate;
+      // a miss goes the generic unknown-receiver route, no guessing)
       if (
         args.chain.length === 2 &&
         args.chain[0] === 'self' &&
@@ -789,8 +789,8 @@ export function resolveFlowCallSites(
         }
       }
 
-      // 引擎 API 调用(KBEngine.entities.get 等):native 面,不进静态树
-      // (其赋值结果的**使用**才建模,见 engine-ref 分支)
+      // engine API call (KBEngine.entities.get etc.): the native face, not into the static tree
+      // (only the *use* of its assignment result is modeled; see the engine-ref branch)
       if (args.chain[0] === 'KBEngine' || args.chain[0] === 'BigWorld') {
         const target = unresolvedNodeFor({
           code: 'native-function',
@@ -816,7 +816,7 @@ export function resolveFlowCallSites(
         : new Map<string, VarBinding>();
       const head = resolveAlias(bindings, args.chain[0]);
 
-      // 引擎实体引用 + 角色访问器:<ref>.cell.halt() —发送边,落点实体未知
+      // engine entity reference + role accessor: <ref>.cell.halt() — a send edge, the landing entity unknown
       if (
         head?.kind === 'engine-ref' &&
         args.chain.length === 2 &&
@@ -842,7 +842,7 @@ export function resolveFlowCallSites(
         return;
       }
 
-      // 可证明类接收者:封闭类方法表解析(本文件内),不全局同名匹配
+      // provable class receiver: resolved via the enclosing class's method table (within this file), no global same-name matching
       if (head?.kind === 'class') {
         const klass = classes.find(candidate => candidate.name === head.className);
         const method = klass?.methods.get(args.callee);
@@ -891,7 +891,7 @@ export function resolveFlowCallSites(
         return;
       }
 
-      // 推不出接收者(含点链中段):如实未解析,不猜唯一落点
+      // receiver unprovable (including mid-chain segments): honestly unresolved, no single guessed landing point
       const target = unresolvedNodeFor({
         code: 'unknown-receiver',
         detail: `接收者 ${args.chain.join('.')} 类型不可静态证明(赋值链无构造/别名/引擎引用形态)`,
@@ -915,7 +915,7 @@ export function resolveFlowCallSites(
       return;
     }
 
-    // ④ 裸名:文件内顶层函数 / 导入绑定 / 内建 / 第三方
+    // ④ bare names: in-file top-level functions / import bindings / builtins / third-party
     const moduleFn = moduleFunctions.find(candidate => candidate.name === args.callee);
     if (moduleFn) {
       const target = functionNodeFor({
@@ -1027,12 +1027,12 @@ export function resolveFlowCallSites(
     }));
   };
 
-  // Pass 2:逐行扫描调用点(掩码代码域;点链优先于裸名,避免双计)
+  // Pass 2: line-by-line call-point scan (the masked code region; dotted chains before bare names, avoiding double counting)
   for (let index = 0; index < lines.length; index += 1) {
     const lineText = lines[index];
     const lineStart = starts[index];
-    // def/class 头行不是调用点(`def main():` 的 'main(' / `class B(Base):`
-    // 的 'Base(' 都是声明语法,不产边——否则全文件每个 def 都有幻影自环)
+    // def/class header lines are not call points (the 'main(' of `def main():` / the 'Base(' of `class B(Base):`
+    // are both declaration syntax and produce no edge — otherwise every def in the file gets a phantom self-loop)
     if (/^\s*(?:async\s+)?def\s+[A-Za-z_]/.test(lineText) || /^\s*class\s+[A-Za-z_]/.test(lineText)) {
       continue;
     }
@@ -1049,7 +1049,7 @@ export function resolveFlowCallSites(
         dottedMatch.index,
         dottedMatch.index + dottedMatch[0].length
       ]);
-      // callee 列 = 链段结束(含点)之后——对 `halt (` 尾随空白稳健
+      // the callee column = after the chain segment's end (dot included) — robust against a trailing space in `halt (`
       const calleeCharacter = dottedMatch.index + dottedMatch[1].length + 1;
       handleSite({
         line: index,
@@ -1075,7 +1075,7 @@ export function resolveFlowCallSites(
       }
       handleSite({
         line: index,
-        // \b 零宽断言:裸名起点即 match 起点
+        // \b zero-width assertion: the bare-name start is the match start
         character: spanStart,
         chain: [],
         callee: bareMatch[1],
@@ -1083,11 +1083,11 @@ export function resolveFlowCallSites(
       });
     }
 
-    // 动态分发:getattr(...)() ——属性名运行期才定,dispatch 目标不可静态证明
-    // (裸名臂只给 getattr 本身内建边;dispatch 目标若不显式立边就是静默消失)
-    // 结构 token(getattr 头+尾部 dispatch '(')必须在代码域;参数区的字符串
-    // 掩码不否决——getattr(self, 'name')() 是最常见真实形态,整段 spanIsCode
-    // 会把它静默击落(FLOW-014 夹具抓出)。
+    // dynamic dispatch: getattr(...)() — the attribute name is fixed only at run time; the dispatch target is not statically provable
+    // (the bare-name arm only gives getattr itself a builtin edge; if the dispatch target gets no explicit edge it silently disappears)
+    // the structural tokens (the getattr head + the trailing dispatch '(') must be in the code region; a string in the
+    // argument area must not be vetoed by the mask — getattr(self, 'name')() is the most common real shape, and a whole-span
+    // spanIsCode would silently shoot it down (caught by the FLOW-014 fixture).
     const getattrRegex = /getattr\s*\([^()]*\)\s*\(/g;
     let getattrMatch: RegExpExecArray | null;
     while ((getattrMatch = getattrRegex.exec(lineText)) !== null) {

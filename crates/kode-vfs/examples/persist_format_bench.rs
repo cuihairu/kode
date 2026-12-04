@@ -1,35 +1,35 @@
-//! 持久化格式候选基准(RUST-128 旧 IDX-011:cold start / 读写放大 / 文件数)。
+//! Persistence format candidate benchmark (RUST-128 former IDX-011: cold start / write amplification / file count).
 //!
-//! 四候选(RUST-128 行逐名 + 文件数轴的家族内细分):
-//! - `persist-store` = 生产面 [`kode_vfs::PersistStore`](file-per-entry 自定义
-//!   帧,每写 fsync+原子 rename,RUST-127 协议);
-//! - `sqlite-durable` = rusqlite(WAL + synchronous=FULL,每条目独立事务,
-//!   与 persist-store 同级耐久性);
-//! - `sqlite-relaxed` = synchronous=OFF + 单事务(缓存语义的耐久性下限参考:
-//!   掉电丢整批,靠 miss 重建);
-//! - `redb` = 纯 Rust 嵌入式 B-tree,默认耐久性(每次 commit fsync);
-//! - `packed-log` = 自定义单文件追加日志([key16][len][payload][checksum],
-//!   批量 fsync,开库全扫建索引,撕裂尾按校验和截断)——「文件数」轴的
-//!   家族内答案;
-//! - `mmap-snapshot`(RUST-290 行逐名)= 单文件快照([u32 count][索引
-//!   high/low/offset/len ×count][记录区]),写=单文件就地重建+单次 fsync,
-//!   冷启动=只读索引建映射(记录区零读,mmap 惰性),随机读=映射内切片
-//!   拷出(fmmap 安全 API,workspace 禁 unsafe,底层 memmap2)。
+//! Four candidates (RUST-128 named one by one + family-internal split on the file-count axis):
+//! - `persist-store` = production face [`kode_vfs::PersistStore`](file-per-entry custom
+//!   frames, fsync + atomic rename per write, RUST-127 protocol);
+//! - `sqlite-durable` = rusqlite (WAL + synchronous=FULL, per-entry transactions,
+//!   the same durability class as persist-store);
+//! - `sqlite-relaxed` = synchronous=OFF + single transaction (durability-floor reference for cache semantics:
+//!   power loss drops the whole batch, rebuilt on miss);
+//! - `redb` = pure-Rust embedded B-tree, default durability (fsync per commit);
+//! - `packed-log` = custom single-file append log ([key16][len][payload][checksum],
+//!   batched fsync, full-scan index build on open, torn tail truncated by checksum) -- the "file-count" axis
+//!   in-family answer;
+//! - `mmap-snapshot` (RUST-290 named one by one) = single-file snapshot ([u32 count][index
+//!   high/low/offset/len x count][record region]), write = in-place single-file rebuild + one fsync,
+//!   cold start = build the mapping from the index alone (record region unread, mmap lazy), random read = in-mapping slice
+//!   copy-out (fmmap safe API, workspace forbids unsafe, memmap2 underneath).
 //!
-//! 口径(诚实边界):
-//! - **暖缓存 cold start**:非 root 无法 drop caches;测得是页缓存命中下的
-//!   重建墙钟。LSP 重启场景 OS 页缓存大概率仍热(上会话刚写过),该口径
-//!   对主要场景有代表性;真冷盘数字需 root 落盘后另行补测。
-//! - **写放大**:/proc/self/io `write_bytes` 增量 ÷ payload 字节(内核实际
-//!   下盘字节,含 fsync 逼出的页)。
-//! - **空间放大**:落盘文件总字节 ÷ payload 字节。
-//! - **随机读**:LCG 采样 1000 键单键查找 P50/P95(各候选走自己的生产
-//!   读取路径:persist-store/packed 含校验和验证,sqlite/redb 引擎自查)。
-//! - payload 用 LCG 非零字节(零页去压/去重会失真);正确性闸 = read-all
-//!   逐条目字节全等断言。
+//! Measurement basis (honesty boundaries):
+//! - **warm-cache cold start**: non-root cannot drop caches; what is measured is the
+//!   rebuild wall clock under page-cache hits. In the LSP-restart scenario the OS page cache is likely still
+//!   warm (just written last session), so this basis represents the main scenario; true cold-disk numbers need a separate root test.
+//! - **write amplification**: /proc/self/io `write_bytes` delta / payload bytes (the kernel's actual
+//!   bytes written to disk, including pages forced out by fsync).
+//! - **space amplification**: total on-disk file bytes / payload bytes.
+//! - **random read**: LCG-sampled 1000 keys, single-key lookup P50/P95 (each candidate on its own production
+//!   read path: persist-store/packed include checksum verification, sqlite/redb self-check).
+//! - payload uses LCG non-zero bytes (zero pages skew dedup/compression); correctness gate = read-all
+//!   per-entry byte-equality assertions.
 //!
-//! 复现:`cargo run -p kode-vfs --release --example persist_format_bench`
-//!   (裁矩阵:`-- --sizes 32768 --counts 1000 --random 500`)
+//! Reproduce: `cargo run -p kode-vfs --release --example persist_format_bench`
+//!   (trim the matrix: `-- --sizes 32768 --counts 1000 --random 500`)
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -46,7 +46,7 @@ const FACTORS: PersistKeyFactors<'static> = PersistKeyFactors {
     parser_version: "0.0.0-bench",
 };
 
-/// 确定性 LCG(非 rand 依赖;payload 非零字节防零页失真)。
+/// Deterministic LCG (no rand dependency; non-zero payload bytes avoid zero-page skew).
 struct Lcg(u64);
 
 impl Lcg {
@@ -163,7 +163,7 @@ fn dir_stats(dir: &Path) -> (u64, usize) {
     (bytes, files)
 }
 
-/// LCG 无放回采样 `n` 个键索引(确定性;范围 0..count)。
+/// LCG sampling of `n` key indices without replacement (deterministic; range 0..count).
 fn sample_indices(count: usize, n: usize) -> Vec<usize> {
     let mut rng = Lcg(0xb10c_a7ed_ba11_2026);
     let n = n.min(count);
@@ -185,7 +185,7 @@ fn percentiles(mut us: Vec<f64>) -> (f64, f64) {
     (p50, p95)
 }
 
-// ---------- 候选 1:persist-store(生产面) ----------
+// ---------- candidate 1: persist-store (production face) ----------
 
 fn bench_persist_store(
     dir: &Path,
@@ -235,7 +235,7 @@ fn bench_persist_store(
     }
 }
 
-// ---------- 候选 2/3:sqlite(durable / relaxed) ----------
+// ---------- candidate 2/3: sqlite (durable / relaxed) ----------
 
 fn bench_sqlite(
     dir: &Path,
@@ -259,7 +259,7 @@ fn bench_sqlite(
     let io0 = read_proc_io_write_bytes();
     let t0 = Instant::now();
     if durable {
-        // 每条目独立事务:与 persist-store 每写 fsync 同级耐久性。
+        // Per-entry transactions: the same durability class as persist-store's per-write fsync.
         let mut stmt = conn
             .prepare("INSERT INTO cache(key, payload) VALUES (?1, ?2)")
             .unwrap();
@@ -342,7 +342,7 @@ fn key_high_low_bytes(key: &kode_vfs::persist_key::PersistCacheKey) -> Vec<u8> {
     v
 }
 
-// ---------- 候选 4:redb ----------
+// ---------- candidate 4: redb ----------
 
 use redb::ReadableTable;
 
@@ -359,7 +359,7 @@ fn bench_redb(
     let io0 = read_proc_io_write_bytes();
     let t0 = Instant::now();
     for (key, payload) in keys.iter().zip(payloads.iter()) {
-        // 默认耐久性:每次 commit 落盘(fsync)。
+        // Default durability: every commit hits disk (fsync).
         let txn = db.begin_write().unwrap();
         {
             let mut table = txn.open_table(REDB_TABLE).unwrap();
@@ -420,7 +420,7 @@ fn redb_key(key: &kode_vfs::persist_key::PersistCacheKey) -> u128 {
     ((key.high as u128) << 64) | key.low as u128
 }
 
-// ---------- 候选 5:packed-log(自定义单文件) ----------
+// ---------- candidate 5: packed-log (custom single file) ----------
 
 const PACKED_OVERHEAD: usize = 16 + 4 + 8; // key16 + len4 + checksum8
 
@@ -431,8 +431,8 @@ struct PackedLog {
 }
 
 impl PackedLog {
-    /// 开库全扫建索引;`collect` = 同时顺序收集各键最新 payload
-    /// (生产冷启动形态:单遍顺序读回全部条目进内存缓存)。
+    /// Full scan on open to build the index; `collect` = also sequentially collect each key's latest payload
+    /// (production cold-start shape: one sequential pass reads all entries back into the memory cache).
     fn open_with(path: &Path, mut collect: Option<&mut HashMap<(u64, u64), Vec<u8>>>) -> PackedLog {
         let mut file = std::fs::OpenOptions::new()
             .read(true)
@@ -452,7 +452,7 @@ impl PackedLog {
             let mut header = [0u8; 16 + 4];
             match read_exact_or_eof(&mut file, &mut header) {
                 Ok(true) => {}
-                _ => break, // EOF 或撕裂头:截断点在 size。
+                _ => break, // EOF or torn header: truncation point at size.
             }
             key_buf.copy_from_slice(&header[..16]);
             len_buf.copy_from_slice(&header[16..]);
@@ -466,7 +466,7 @@ impl PackedLog {
             }
             let stored = u64::from_le_bytes(sum_buf);
             if kode_vfs::content_fingerprint_bytes(&payload) != stored {
-                break; // 校验不过 = 撕裂尾:截断点停在上一好记录。
+                break; // Checksum mismatch = torn tail: the truncation point stops at the last good record.
             }
             let key = (
                 u64::from_le_bytes(key_buf[..8].try_into().unwrap()),
@@ -479,7 +479,7 @@ impl PackedLog {
             }
             size += (PACKED_OVERHEAD + len) as u64;
         }
-        // 撕裂尾截断:丢弃最后一个坏记录起的所有字节。
+        // Torn-tail truncation: drop all bytes from the last bad record onward.
         file.set_len(size).unwrap();
         PackedLog { file, index, size }
     }
@@ -503,7 +503,7 @@ impl PackedLog {
         self.size += record.len() as u64;
     }
 
-    /// 批量耐久性:写阶段尾部统一 fsync(单写全量下盘)。
+    /// Batch durability: one fsync at the tail of the write phase (a single full write to disk).
     fn sync(&mut self) {
         use std::io::Write;
         self.file.flush().unwrap();
@@ -560,7 +560,7 @@ fn bench_packed_log(
     let write_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let io1 = read_proc_io_write_bytes();
 
-    // 冷启动 = 开库全扫建索引 + 单遍顺序收集全部条目(生产冷启动形态)。
+    // Cold start = full-scan index build on open + one sequential pass collecting all entries (production cold-start shape).
     let t1 = Instant::now();
     {
         let mut collected: HashMap<(u64, u64), Vec<u8>> = HashMap::with_capacity(keys.len());
@@ -593,7 +593,7 @@ fn bench_packed_log(
     }
 }
 
-// ---------- 候选 6:mmap-snapshot(RUST-290 行逐名) ----------
+// ---------- candidate 6: mmap-snapshot (RUST-290 named one by one) ----------
 
 const MMAP_INDEX_ENTRY: usize = 8 + 8 + 8 + 4;
 
@@ -613,12 +613,12 @@ fn bench_mmap_snapshot(
     {
         let mut file = std::fs::File::create(&path).unwrap();
         let records_start = (4 + MMAP_INDEX_ENTRY * keys.len()) as u64;
-        // 头部+索引占位一次写(计数已知,记录区 offset 前向可定)。
+        // Header + index placeholder written once (count known, record-region offsets determinable ahead).
         let mut head = Vec::with_capacity(records_start as usize);
         head.extend_from_slice(&(keys.len() as u32).to_le_bytes());
         head.resize(records_start as usize, 0);
         file.write_all(&head).unwrap();
-        // 记录区顺序追加,offset 记内存索引。
+        // Record region appends sequentially; offsets go into the in-memory index.
         let mut offsets: Vec<(u64, u64, u64, u32)> = Vec::with_capacity(keys.len());
         let mut pos = records_start;
         {
@@ -630,7 +630,7 @@ fn bench_mmap_snapshot(
             }
             w.flush().unwrap();
         }
-        // 回填真实索引(单次写)+ 单次 fsync——快照语义:整文件一次成形。
+        // Backfill the real index (single write) + one fsync -- snapshot semantics: the whole file takes shape at once.
         let mut idx = Vec::with_capacity(MMAP_INDEX_ENTRY * keys.len());
         for (h, l, off, len) in &offsets {
             idx.extend_from_slice(&h.to_le_bytes());
@@ -645,8 +645,8 @@ fn bench_mmap_snapshot(
     let write_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let io1 = read_proc_io_write_bytes();
 
-    // 冷启动 = mmap 整文件 + 读头部索引建映射 + 全量取回(记录区零读建库,
-    // 惰性按页进;与 packed-log「开库全扫+收集」同口径计时)。
+    // Cold start = mmap the whole file + build the mapping from the header index + full fetch (store built with zero record-region reads,
+    // pages fault in lazily; timed on the same basis as packed-log's "full scan on open + collect").
     let t1 = Instant::now();
     let file = MmapFile::open(&path).unwrap();
     let count = u32::from_le_bytes({
@@ -760,8 +760,8 @@ fn main() {
             "--sizes" => sizes = parse_num_list(&args.next().unwrap()),
             "--counts" => counts = parse_num_list(&args.next().unwrap()),
             "--random" => random = args.next().unwrap().parse().unwrap(),
-            // /tmp 常为 tmpfs(io 计数不上块层,写放大恒 0);盘载口径传
-            // 磁盘路径,如 --base-dir /var/tmp/kode-persist-bench。
+            // /tmp is usually tmpfs (io counters bypass the block layer, write amplification always 0); for disk-backed
+            // runs pass a disk path, e.g. --base-dir /var/tmp/kode-persist-bench.
             "--base-dir" => base = PathBuf::from(args.next().unwrap()),
             other => panic!("unknown arg: {other}"),
         }

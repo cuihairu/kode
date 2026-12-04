@@ -1,14 +1,14 @@
 /**
- * 部署通道批量发送核心(fire 路径与失败目标重试共用同一实现):
- * 发送代际在发送时点建立(transport.send 之前逐 (rootId,targetId,file) 落
- * 发起记录),冻结基准读取 await 到完成后才发起发送(冻结 digest=实际发送
- * 内容),全部回执/整组异常分支把冻结 digest 落进台账,applied 回执必须过
- * digest 双证核验才升格,未确认记录排核验窗口结算(绑定该发送自己的代际,
- * 窗口锚定发送发起时点)。呈现面(状态栏/审计行/错误上报)归调用方。
+ * Deployment channel batch-send core (fire path and failed-target retry share one implementation): the
+ * send generation is established at the send moment (an initiation record is landed per (rootId,targetId,file)
+ * before transport.send), the frozen baseline read is awaited to completion before the send starts (frozen
+ * digest = actually sent content); all receipt/whole-group exception branches land the frozen digest into the ledger,
+ * an applied receipt must pass digest dual-evidence verification to be promoted, and unconfirmed records settle
+ * in the verification window (bound to that send's own generation, window anchored at send initiation); presentation faces (status bar/audit rows/error reporting) belong to the caller.
  *
- * 抽取动机(2026-11-05 二轮复审交叉修复):部署通道失败重试要接回同一发送
- * 通道——重试目标=当前部署通道目标时,重发必须走与 fire 路径逐字相同的
- * 回执流,而不是只反查 quick action 动作(找不到动作或走错通道)。
+ * Extraction motive (2026-11-05 second-round review cross fix): a failed deployment-channel retry must rejoin
+ * the same send channel — when the retry target equals the current deployment channel target, the resend must run
+ * the receipt flow verbatim identical to the fire path, not merely look up the quick action (action not found or wrong channel taken).
  */
 
 import { createHash } from 'crypto';
@@ -25,20 +25,20 @@ import type { HotReloadTimerDeps } from '../hotReload';
 
 export interface ReloadChannelSendDeps {
   readonly transport: ReloadTransport;
-  /** 通道目标标识(如 profile id),台账键与回执 targetId 核验基准 */
+  /** Channel target identifier (e.g. profile id); ledger key and receipt targetId verification basis */
   readonly targetId: string;
   readonly files: readonly string[];
-  /** 文件归属扫描根解析(解不到=null:仍发送,归 '' 组,不落台账) */
+  /** File-to-scan-root resolution (unresolvable = null: still sent, grouped under '', not landed in the ledger) */
   resolveRootId(file: string): string | null;
-  /** 双维台账(可选;不注入则只发送不落账) */
+  /** Two-dimensional ledger (optional; without injection, sends happen but nothing is recorded) */
   readonly store?: HotReloadTargetStateStore;
-  /** 冻结基准读取口(可选;不注入则 applied 回执不核验,保持未确认) */
+  /** Frozen baseline read port (optional; without injection, applied receipts are not verified and stay unconfirmed) */
   readFileContent?(file: string): Promise<string | null>;
   readonly timers: HotReloadTimerDeps;
-  /** 结算句柄集(随装配/命令释放一并清) */
+  /** Settlement handle set (cleared together with assembly/command disposal) */
   readonly settleHandles: Set<unknown>;
   readonly now: () => number;
-  /** 审计五要素「谁」(触发源):watcher-auto / retry / ... */
+  /** The audit five-element "who" (trigger source): watcher-auto / retry / ... */
   readonly source?: string;
 }
 
@@ -47,7 +47,7 @@ export interface ReloadChannelSendResult {
   readonly failedCount: number;
 }
 
-/** 注解只给仍未确认的记录追加阻塞/超时原因,不动 accepted/applied/failed(与 fire 路径同款) */
+/** Annotations only append block/timeout reasons to still-unconfirmed records, never touching accepted/applied/failed (same style as the fire path) */
 const noteStillUnverified = (
   store: HotReloadTargetStateStore,
   key: HotReloadTargetKey,
@@ -72,9 +72,9 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
   const channelKind = transport.kind;
   const sentAt = now();
   const keyFor = (rootId: string): HotReloadTargetKey => ({ rootId, targetId });
-  // 发送代际在发送时点建立——transport.send 之前逐 (rootId,targetId,file) 落
-  // 一条发送发起记录(不带 attempt=新发送,推进代际),此后全部回执/注解/
-  // 核验结算绑定该代际写回(已换代则被台账拒写)。
+  // The send generation is established at the send moment — before transport.send, per (rootId,targetId,file), one
+  // send-initiation record is landed (no attempt = a new send, advancing the generation); afterwards all receipts/annotations/
+  // verification settlements bind to that generation for write-back (already-advanced generations get rejected by the ledger).
   const attempts = new Map<string, number>();
   if (store) {
     for (const file of files) {
@@ -93,12 +93,12 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
     }
   }
   const attemptFor = (rootId: string, file: string): number | undefined => attempts.get(`${rootId}\n${file}`);
-  // 冻结基准读取 await 到完成——读取完成先于发送发起,冻结 digest=实际发送
-  // 内容(此后文件再变不影响本次基准);读取失败=无基准(如实 undefined)。
-  // KR-AUD-47:核验窗口锚定「发送发起时点」=冻结基准完成、transport.send 即将
-  // 发起之时(与 fire 回落路径 start() 的 sentAt 同语义)——冻结读取耗时不得
-  // 吃掉核验窗口;台账发起记录的 recordedAt 保持记账时刻(先于冻结),两处
-  // 语义不同,不得混用。锚点在分组循环内逐组紧贴 send 取(二轮)。
+  // The frozen baseline read is awaited to completion — the read completes before the send starts, frozen digest = actually sent
+  // content (later file changes do not affect this baseline); read failure = no baseline (honestly undefined).
+  // KR-AUD-47: the verification window anchors at "the send initiation moment" = when the frozen baseline is done and transport.send is
+  // about to start (same semantics as start()'s sentAt on the fire fallback path) — the frozen read's duration must not
+  // eat the verification window; the ledger initiation record's recordedAt stays at the accounting moment (before the freeze); the two
+  // semantics differ and must not be mixed. The anchor is taken per group inside the group loop, hugging the send (second round).
   const reader = deps.readFileContent;
   const sentDigests = new Map<string, string | undefined>();
   if (reader) {
@@ -122,8 +122,8 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
     list.push(file);
     groups.set(rootId, list);
   }
-  // HR-STATE-007 发送耗时锚点:各组 transport.send 发起时点(KR-AUD-47 同锚);
-  // 落账时刻减锚点=该次发送耗时。发送前为 null(基准冻结路径无耗时)。
+  // HR-STATE-007 send duration anchor: each group's transport.send initiation moment (same anchor as KR-AUD-47);
+  // ledger record time minus anchor = that send's duration. null before sending (the baseline-freeze path has no duration).
   let sendAnchor: number | null = null;
   const recordOutcome = (
     rootId: string,
@@ -138,19 +138,19 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
     const attempt = attemptFor(rootId, file);
     store.record(keyFor(rootId), file, outcome, {
       ...(detail !== undefined ? { detail } : {}),
-      // 回执绑定发送时点的代际写回(已换代则被台账拒写);无代际(未落发起
-      // 记录,如实)才裸写
+      // Receipts bind to the send moment's generation for write-back (already-advanced generations get rejected by the ledger); only when there is no generation (no initiation
+      // record landed, honestly) is it a bare write
       ...(attempt !== undefined ? { attempt } : {}),
       ...(extra?.sentDigest !== undefined ? { sentDigest: extra.sentDigest } : {}),
       ...(deps.source !== undefined ? { source: deps.source } : {}),
-      // HR-STATE-007 发送耗时:发送锚点已立(transport.send 发起)才有耗时;
-      // 发送前的基准冻结落账(sendAnchor 仍为 null)如实不带,不冒充 0
+      // HR-STATE-007 send duration: a duration exists only once the send anchor is up (transport.send initiated);
+      // the pre-send baseline-freeze ledger record (sendAnchor still null) honestly carries none and does not fake 0
       ...(sendAnchor !== null ? { durationMs: Math.max(0, now() - sendAnchor) } : {}),
       channel: channelKind
     });
   };
-  // 冻结 digest 带进台账(绑定代际、不改写已升格的 outcome/既有 detail)——
-  // sent/failed/异常分支与 accepted/applied 一样落账,台账无发送 digest 盲区
+  // The frozen digest is carried into the ledger (bound to the generation, not overwriting a promoted outcome or existing detail) —
+  // sent/failed/error branches record to the ledger just like accepted/applied; no send-digest blind spot in the ledger
   const noteSentDigest = (rootId: string, file: string): void => {
     if (!store || rootId === '') {
       return;
@@ -164,8 +164,8 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
       recordOutcome(rootId, file, current.outcome, undefined, { sentDigest });
     }
   };
-  // 基准冻结即落账(绑定该次发送代际)——回执到达与否不影响「该次实际发送
-  // 内容 sha256」进台账;回执分支随后各自更新 outcome
+  // the baseline freeze records to the ledger immediately (bound to that send generation); whether the receipt arrives does not affect
+  // "the sha256 of the content actually sent" entering the ledger; the receipt branches then update outcome each on their own
   for (const [rootId, groupFiles] of groups) {
     if (rootId !== '') {
       for (const file of groupFiles) {
@@ -173,9 +173,9 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
       }
     }
   }
-  // 核验窗口到点结算:仍未确认只注解超时(不冒充失败也不冒充 applied);
-  // 结算绑定所属发送代际,记录已换代(更新的发送在途)则不动;窗口锚定发送
-  // 发起时点(KR-AUD-47:冻结完成后的 sendStartedAt,响应晚到不后移)
+  // when the verification window expires it settles: still-unconfirmed only annotates the timeout (fakes neither failure nor applied);
+  // settlement binds to the owning send generation; if the record has moved generations (a newer send in flight) it stays put; the window anchors to the send
+  // initiation point (KR-AUD-47: sendStartedAt taken after the freeze completes; a late response does not push it back)
   const scheduleAppliedSettle = (rootId: string, file: string, anchor: number, attempt: number): void => {
     if (!store || rootId === '') {
       return;
@@ -206,9 +206,9 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
   let failedCount = 0;
   await Promise.all(
     [...groups.entries()].map(async ([rootId, groupFiles]) => {
-      // KR-AUD-47 二轮:窗口锚点紧贴本组 transport.send 发起——冻结完成后的
-      // 分组/root 解析/冻结 digest 落账(同步但真实耗时)不占核验窗口;多根
-      // 批次各组各取各的锚点
+      // KR-AUD-47 round 2: the window anchor sits right at the start of this group's transport.send -- after the freeze, the
+      // group splitting / root resolution / frozen-digest ledger write (synchronous but with real cost) do not consume the verification window; in a multi-root
+      // batch each group takes its own anchor
       const groupSendStartedAt = now();
       sendAnchor = groupSendStartedAt;
       try {
@@ -227,7 +227,7 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
             switch (receipt.status) {
               case 'applied': {
                 sentCount += 1;
-                // 回执显式 targetId 与通道目标不符 → 整条不认,如实保持未确认
+                // a receipt whose explicit targetId does not match the channel target → the whole entry is rejected and honestly left unconfirmed
                 if (
                   'targetId' in receipt &&
                   receipt.targetId !== undefined &&
@@ -242,8 +242,8 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
                   scheduleUnconfirmedSettle();
                   break;
                 }
-                // 自称 applied 必须过 digest 双证核验——与发送时点冻结的所发
-                // 内容 sha256 一致才升格;缺 digest/不符/无基准保持未确认并注解
+                // a self-claimed applied must pass the two-evidence digest check -- it upgrades only when it matches the frozen-at-send
+                // sha256 of the sent content; missing digest / mismatch / no baseline stays unconfirmed with an annotation
                 if (!reader) {
                   recordOutcome(
                     rootId,
@@ -267,8 +267,8 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
                 }
                 noteSentDigest(rootId, file);
                 if (receipt.digest !== undefined && receipt.digest === sentDigest) {
-                  // RUST-420:已授权非 loopback 的安全警告经 receipt.detail 追加
-                  // (无警告=缺省不带,detail 串与既有逐字一致,零回归)
+                  // RUST-420: the security warning for an authorized non-loopback target is appended via receipt.detail
+                  // (no warning = absent by default; the detail string matches the existing one verbatim, zero regression)
                   recordOutcome(
                     rootId,
                     file,
@@ -289,13 +289,13 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
               }
               case 'accepted':
                 sentCount += 1;
-                // KR-AUD-46:accepted 语义与 fire 回落路径对齐——台账同样带
-                // HOT-003 注解(「应用仍需核验,仍等 applied」),不冒充终局
-                // 成功;注解结算口(noteStillUnverified)两路径一致只认
-                // sent-unverified,accepted 不排注解结算(派生状态机按
-                // recordedAt+窗口把过期 accepted 结算为 FAILED,两路径同语义)
-                // RUST-420:已授权非 loopback 的安全警告经 receipt.detail 追加
-                // (无警告=缺省不带,注解串与既有逐字一致,零回归)
+                // KR-AUD-46: accepted semantics aligned with the fire fallback path -- the ledger likewise carries the
+                // HOT-003 annotation ("apply still needs verification, still waiting for applied"), not faking a final
+                // success; the annotation settlement entry point (noteStillUnverified) is identical on both paths and only accepts
+                // sent-unverified; accepted is not scheduled for annotation settlement (the derived state machine uses
+                // recordedAt + window to settle an expired accepted as FAILED; both paths share the same semantics)
+                // RUST-420: the security warning for an authorized non-loopback target is appended via receipt.detail
+                // (no warning = absent by default; the annotation string matches the existing one verbatim, zero regression)
                 recordOutcome(
                   rootId,
                   file,
@@ -320,8 +320,8 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
             }
           }
           },
-          // F3 三轮:发送时点冻结的 digest 随报文下发(sender_digests),接收端
-          // 对应用产物核验后才回 applied;基准不可读的文件不进下发字段
+          // F3 round 3: the digest frozen at send time is sent down with the message (sender_digests); the receiver
+          // replies applied only after verifying the applied artifacts; files with an unreadable baseline are left out of the sent field
           new Map(
             [...sentDigests.entries()].filter(
               (entry): entry is [string, string] => entry[1] !== undefined
@@ -329,9 +329,9 @@ export async function sendFilesViaReloadChannel(deps: ReloadChannelSendDeps): Pr
           )
         );
       } catch (error: unknown) {
-        // 单组失败:整组按 failed 落账(不冒充未确认),绑定发送时点代际写回。
-        // RUST-419:组级异常分类输出可用错误(endpoint 不可达/证书/代理/target
-        // 重启),原始原因保留在括号内。
+        // single-group failure: the whole group is recorded as failed (not faked as unconfirmed), written back bound to the send-time generation.
+        // RUST-419: group-level errors are classified into usable error output (endpoint unreachable / certificate / proxy / target
+        // restart); the original cause stays in parentheses.
         const reason = formatReloadTransportThrownError(error);
         failedCount += groupFiles.length;
         for (const file of groupFiles) {

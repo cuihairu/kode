@@ -1,96 +1,96 @@
 /**
- * TYP-ARRAY:python 侧 `self.<def 属性>` 的类型推导与数组元素类型。
+ * TYP-ARRAY: type inference for `self.<def property>` on the python side plus array element types.
  *
- * 背景(2026-10-30 用户反馈):def 已声明 `equip_track_list` 类型 EQUIP_TRACK_LIST,
- * python 里 `self.equip_track_list` 仍 Any;EQUIP_TRACK_LIST 是数组,取出元素应能
- * 推导元素类型而不是 Any。现状:存根面/内建面已能展开 ARRAY→FixedArray[元素]
- * (pythonTypeStubs.resolveStructureElement),但 python 脚本里 `self.<def 属性>` 的
- * hover/变量推导没有吃到这个展开——hover 只见内建属性面,`for x in self.a` /
- * `x = self.a[i]` 取不出 `<of>` 元素类型。
+ * Background (2026-10-30 user report): the def declares `equip_track_list` as EQUIP_TRACK_LIST, yet `self.equip_track_list`
+ * is still Any in python; EQUIP_TRACK_LIST is an array — reading an element should infer the element type, not Any.
+ * Status quo: the stub face / builtin face can already expand ARRAY→FixedArray[element] (pythonTypeStubs.resolveStructureElement),
+ * but hover/variable inference for `self.<def property>` inside python scripts never consumed that expansion — hover shows only
+ * the builtin property face; `for x in self.a` / `x = self.a[i]` cannot get the `<of>` element type.
  *
- * 本模块是纯分析层(不 import vscode):输入文档行 + 悬停位 + self 访问上下文,
- * 输出「该表达式的 def 属性注解(容器)或数组元素注解」;类型注册表(def 属性
- * 类型名 → Python 注解)与 def 属性定位(entityMappingManager)由调用方注入。
+ * This module is a pure analysis layer (no vscode import): input document lines + hover position + self-access context,
+ * output "the def property annotation (container) or array element annotation for that expression"; the type registry
+ * (def property type name → Python annotation) and the def property locator (entityMappingManager) are injected by the caller.
  *
- * 诚实面(④):空 `<of>`/别名链环/类型缺失 → 注解 Any + reason,绝不伪造。
- * 深度界:变量间接一层(赋值/迭代目标 → 其源表达式再追一层),防环与长链。
+ * Honesty face (④): empty `<of>` / alias-chain cycle / missing type → annotation Any + reason, never fabricated.
+ * Depth bound: one level of variable indirection (assignment/iteration target → chase its source expression one more level),
+ * with cycle and long-chain guards.
  *
- * 边界(如实,不虚标):
- * - 只认 `self.<属性>` 读形态与 `for x in ...`/`x = ...[i]` 变量延续;
- *   `self.<FIXED_DICT>.<字段>` 子成员(下标后的成员访问)由 FIXED_DICT 子成员
- *   面(inlay resolveFixedDictMember)管,此处不接管(诚实返回 null)。
- * - 元素型本身是 FIXED_DICT 时注解落其 TypedDict 类名(如 EQUIP_INFO),不做
- *   成员面展开——元素成员访问是另一条推导链,不在本任务验收面。
+ * Boundaries (honest, no overstatement):
+ * - only `self.<property>` read shapes and `for x in ...` / `x = ...[i]` variable continuation are recognized;
+ *   `self.<FIXED_DICT>.<field>` sub-members (member access after a subscript) belong to the FIXED_DICT sub-member face
+ *   (inlay resolveFixedDictMember), not adopted here (honest null).
+ * - when the element type is itself a FIXED_DICT the annotation lands on its TypedDict class name (e.g. EQUIP_INFO), with
+ *   no member-face expansion — element member access is another inference chain, out of this task's acceptance scope.
  *
- * TYP-DICTGET(2026-11-24 用户令):赋值 RHS 的 `EXPR.get(...)` 调用形态剥
- * 调用层取 dict 值型——`funnel = self.funnel_list.get(id)` → funnel 推
- * FUNNEL(FIXED_DICT TypedDict 值并,经注入面剥 `| None`;`Dict[K, V]` 文本
- * 形态取 V)。get 键可能不存在(值可能 None),变量推导标值型,reason 注明
- * 诚实面。容器注解读不出值型(内建 `dict`/PY_DICT 无键值声明)→ null 不猜。
+ * TYP-DICTGET (2026-11-24 user order): peel the call layer off an `EXPR.get(...)` shape on an assignment RHS to get the
+ * dict value type — `funnel = self.funnel_list.get(id)` → funnel infers FUNNEL (the FIXED_DICT TypedDict value union,
+ * `| None` peeled via the injection face; `Dict[K, V]` text shape takes V). The get key may be absent (value may be None):
+ * variable inference marks the value type and the reason notes the honesty face. A container annotation yielding no value
+ * type (builtin `dict` / PY_DICT declares no key/value) → null, no guessing.
  */
 import { PYTHON_TYPE_STUB_FALLBACK } from '../pythonTypeStubs';
 import type { PythonSelfAccess } from './pythonLanguageUtils';
 
-/** hoverMarkdown 纯格式化层判 Any 用(hoverMarkdown 不 import vscode 侧链) */
+/** used by the hoverMarkdown formatting-only layer to judge Any (hoverMarkdown must not import the vscode chain) */
 export { PYTHON_TYPE_STUB_FALLBACK };
 
-/** def 属性定位结果(.def 声明面) */
+/** def property location result (.def declaration face) */
 export interface DefPropertyLocation {
-  /** 注册表键名(内联 FIXED_DICT 为合成名,IDX-REL-004) */
+  /** registry key name (inline FIXED_DICT gets a synthetic name, IDX-REL-004) */
   typeName?: string | null;
-  /** def <Type> 字面文本(内联 FIXED_DICT 为 'FIXED_DICT';形态判定用) */
+  /** def <Type> literal text (inline FIXED_DICT is 'FIXED_DICT'; used for shape detection) */
   rawTypeName?: string | null;
   line: number;
   defFile: string;
 }
 
-/** def 属性定位(调用方注入):(完整路径, 根段) → .def 声明位置 */
+/** def property locator (caller-injected): (full path, root segment) → .def declaration position */
 export type DefPropertyLocator = (
   fullPath: string,
   rootSymbol: string
 ) => Promise<DefPropertyLocation | null>;
 
-/** 类型名 → Python 注解 + 诚实 Any 原因(调用方注入 workspace 注册表快照) */
+/** type name → Python annotation + honest Any reason (caller injects the workspace registry snapshot) */
 export type AnnotationResolver = (raw: string) => { annotation: string; reason: string | null };
 
 /**
- * 容器注解 → dict 值型注解(TYP-DICTGET `.get(...)` 值面):容器注解是
- * FIXED_DICT TypedDict 类名时取字段值并(调用方经 resolveEntityFixedDictMember
- * 'get' 面 `${union} | None` 剥 None 尾);非 FIXED_DICT/内建 dict → null
- * (诚实不猜)。`Dict[K, V]` 文本形态由本模块直取 V,不走注入。
+ * container annotation → dict value-type annotation (TYP-DICTGET `.get(...)` value face): when the container
+ * annotation is a FIXED_DICT TypedDict class name, take the field value union (the caller peels the `| None`
+ * tail via the resolveEntityFixedDictMember 'get' face `${union} | None`); non-FIXED_DICT / builtin dict → null
+ * (honest, no guessing). The `Dict[K, V]` text shape takes V directly in this module, without the injection.
  */
 export type DictValueResolver = (containerAnnotation: string) => string | null;
 
-/** 解析结果(容器或元素) */
+/** resolution result (container or element) */
 export interface SelfPropertyResolved {
-  /** 最终 Python 注解(容器或元素) */
+  /** final Python annotation (container or element) */
   annotation: string;
-  /** 诚实 Any 原因(④);或 dict.get 值面的「键可能不存在」注记;其余非 Any 恒 null */
+  /** honest Any reason (④); or the "key may be absent" note for the dict.get value face; otherwise always null when not Any */
   reason: string | null;
-  /** def-property=容器注解;element=<of> 元素注解 */
+  /** def-property = the container annotation; element = the <of> element annotation */
   kind: 'def-property' | 'element';
-  /** 属性名(.def 声明) */
+  /** property name (.def declaration) */
   propertyName: string;
-  /** .def 文件与声明行(来源标注) */
+  /** .def file and declaration line (source annotation) */
   defFile: string;
   defLine: number;
-  /** 目标表达式文本(悬停目标,来源标注) */
+  /** target expression text (hover target; source annotation) */
   expr: string;
-  /** def <Type> 直文本(仅 def-property 面;C-23 hover 行为注记用;内联 FD 为合成名) */
+  /** def <Type> literal text (def-property face only; for the C-23 hover behavior note; inline FD is a synthetic name) */
   typeName?: string | null;
-  /** def <Type> 字面文本(内联 FIXED_DICT 为 'FIXED_DICT';形态判定优先用) */
+  /** def <Type> literal text (inline FIXED_DICT is 'FIXED_DICT'; preferred for shape detection) */
   rawTypeName?: string | null;
 }
 
-/** 变量间接最大深度(赋值/迭代目标 → 源表达式再追一层;防环/长链) */
+/** max variable-indirection depth (assignment/iteration target → chase its source one more level; cycle/long-chain guard) */
 const MAX_VAR_INDIRECTION = 2;
 
 /**
- * 悬停位 → def 属性/元素注解(①-④)。悬停词是 `self.<属性>` 段 → 容器注解
- * (①);悬停词是普通变量 → 向上找最近写入(for-target 取元素 / 赋值取 RHS
- * 注解),元素型经下标后缀或 for-iterable 剥离(②);赋值局部变量延续推导
- * (变量间接一层);空 <of>/环/缺失 → Any + reason(④)。形状不匹配(不是
- * def 属性/元素位)或解析不出 → null(调用方落回普通 hover 链,能推才显)。
+ * hover position → def property/element annotation (①-④). Hovered word is a `self.<property>` segment → container
+ * annotation (①); a plain variable → scan up for the nearest write (for-target takes the element / assignment takes
+ * the RHS annotation), the element type peeled via a subscript suffix or a for-iterable (②); assignment locals
+ * continue the inference (one level of variable indirection); empty <of>/cycle/missing → Any + reason (④). Shape
+ * mismatch (not a def property/element position) or unresolvable → null (the caller falls back to the plain hover chain).
  */
 export async function resolveSelfPropertyAnnotation(
   lines: readonly string[],
@@ -101,21 +101,21 @@ export async function resolveSelfPropertyAnnotation(
   annotate: AnnotationResolver,
   resolveDictValue?: DictValueResolver
 ): Promise<SelfPropertyResolved | null> {
-  // 悬停词是 self.<属性> 段 → 容器注解(①;下标后缀属外层表达式,悬停基名
-  // 恒给容器型,元素型由变量延续面给——两义不猜,给基名本身的类型)。
+  // the hovered word is a self.<property> segment → container annotation (①; a subscript suffix belongs to the outer
+  // expression — hovering the base name always yields the container type; the element type comes from the variable continuation face; the ambiguity is not guessed, the base name's own type is given).
   if (selfAccess) {
     return resolveSelfAccess(selfAccess, locator, annotate);
   }
   if (!/^[A-Za-z_]\w*$/.test(word)) {
     return null;
   }
-  // 悬停词是普通变量 → 向上找最近写入(for-target / assignment)
+  // the hovered word is a plain variable → scan up for the nearest write (for-target / assignment)
   const write = findNearestWrite(lines, hoverLine, word);
   if (!write) {
     return null;
   }
   if (write.kind === 'for') {
-    // `for word in ITER:` → ITER 容器注解后取 <of> 元素
+    // `for word in ITER:` → take the <of> element after the ITER container annotation
     const container = await resolveExpr(
       write.iterable, 0, lines, write.line, locator, annotate, resolveDictValue
     );
@@ -124,8 +124,8 @@ export async function resolveSelfPropertyAnnotation(
     }
     return takeElement(container, word);
   }
-  // `word = RHS` → RHS 自身注解(下标后缀/.get 调用层在 RHS 里解析);来源
-  // 标注表达式用悬停目标词本身(非 RHS 文本),展示位与用户悬停一致。
+  // `word = RHS` → RHS's own annotation (subscript suffix / .get call layer resolved inside the RHS); the source
+  // annotation expression uses the hovered target word itself (not the RHS text), matching what the user hovered.
   const resolved = await resolveExpr(write.rhs, 0, lines, write.line, locator, annotate, resolveDictValue);
   if (!resolved) {
     return null;
@@ -133,7 +133,7 @@ export async function resolveSelfPropertyAnnotation(
   return { ...resolved, expr: word };
 }
 
-/** self.<path> 访问 → def 属性容器注解 */
+/** self.<path> access → def property container annotation */
 async function resolveSelfAccess(
   selfAccess: PythonSelfAccess,
   locator: DefPropertyLocator,
@@ -146,7 +146,7 @@ async function resolveSelfAccess(
     return null;
   }
   if (!location.typeName) {
-    // def 属性未声明 <Type>:诚实 Any,不伪造
+    // def property with no declared <Type>: honest Any, never fabricated
     return {
       annotation: PYTHON_TYPE_STUB_FALLBACK,
       reason: 'def 属性未声明 <Type> 类型,回退 Any',
@@ -166,14 +166,14 @@ async function resolveSelfAccess(
     defFile: location.defFile,
     defLine: location.line,
     expr: `self.${fullPath}`,
-    // C-23 hover 行为注记:<Type> 直文本(调用方据此查 FIXED_DICT 形态;
-    // 内联 FD 的字面文本在 rawTypeName,合成名在 typeName)
+    // C-23 hover behavior note: the <Type> literal text (the caller checks the FIXED_DICT shape with it;
+    // an inline FD's literal text lives in rawTypeName, the synthetic name in typeName)
     typeName: location.typeName,
     rawTypeName: location.rawTypeName
   };
 }
 
-/** 表达式 → 注解(base 解析 + 下标后缀逐层取元素) */
+/** expression → annotation (base resolution + subscript suffix peeling the element per level) */
 async function resolveExpr(
   expr: string,
   depth: number,
@@ -190,9 +190,9 @@ async function resolveExpr(
   if (!base) {
     return null;
   }
-  // TYP-DICTGET:`EXPR.get(...)` 调用形态先剥调用层解容器再取 dict 值型;
-  // 组合形态 `self.a.get(x)[i]` 经 splitSubscripts 剥下标后此处剥 get,与
-  // 既有下标循环按序组合。非 get 调用尾照走 resolveBase。
+  // TYP-DICTGET: an `EXPR.get(...)` call shape first peels the call layer to resolve the container, then takes the
+  // dict value type; the combined shape `self.a.get(x)[i]` peels subscripts via splitSubscripts and the get here,
+  // composed in order with the existing subscript loop. A non-get call tail goes through resolveBase as usual.
   const getContainer = peelGetCall(base);
   const baseResolved = getContainer !== null
     ? await resolveDictGet(getContainer, depth, lines, searchLine, locator, annotate, resolveDictValue)
@@ -204,7 +204,7 @@ async function resolveExpr(
   for (let i = 0; i < subscripts; i += 1) {
     const element = takeElement(current, current.expr);
     if (!element) {
-      // 对非数组下标:不接管(诚实,不伪造元素型)
+      // for non-array subscripts: not adopted (honest, no fabricated element type)
       return null;
     }
     current = element;
@@ -212,7 +212,7 @@ async function resolveExpr(
   return current;
 }
 
-/** base 表达式 → 注解:`self.<path>` 直解;`<var>` 向上追最近写入(限深) */
+/** base expression → annotation: `self.<path>` resolves directly; `<var>` chases up to the nearest write (depth-capped) */
 async function resolveBase(
   base: string,
   depth: number,
@@ -248,11 +248,11 @@ async function resolveBase(
 }
 
 /**
- * `EXPR.get(...)` 调用形态 → 容器表达式 EXPR(TYP-DICTGET 剥调用层)。只认
- * 尾随 `.get(` 配对括号形态;括号配对错位(字符串内括号等)或调用者不是
- * `.get` 方法段 → null(诚实,同 splitSubscripts 无字符串感知口径,误配
- * 只漏推不错推)。悬停 `.get` 方法名本身/无调用的 `d.get` 不剥(方法面归
- * FIXED_DICT_DICT_METHODS 链)。
+ * `EXPR.get(...)` call shape → the container expression EXPR (TYP-DICTGET call-layer peel). Only a trailing
+ * `.get(` with a matched parenthesis counts; a parenthesis mismatch (brackets inside strings etc.) or a caller
+ * that is not a `.get` method segment → null (honest; same no-string-awareness contract as splitSubscripts —
+ * a mis-match only under-infers, never mis-infers). Hovering the `.get` method name itself / a bare `d.get`
+ * without a call is not peeled (the method face belongs to the FIXED_DICT_DICT_METHODS chain).
  */
 function peelGetCall(expr: string): string | null {
   if (!expr.endsWith(')')) {
@@ -279,12 +279,12 @@ function peelGetCall(expr: string): string | null {
 }
 
 /**
- * `.get(...)` 调用值面(TYP-DICTGET,`funnel = self.funnel_list.get(id)` →
- * funnel 推 FUNNEL):容器表达式先按既有链解注解,容器注解读出 dict 值型
- * (Dict[K, V] 文本取 V / FIXED_DICT TypedDict 名经注入面取值并)→ 值型注解
- * (kind 仍 'element' 同级值面,不为展示加第三态)。get 键可能不存在(值
- * 可能 None),变量推导标值型,reason 注明诚实面。容器解析不到/值型认不出
- * (内建 `dict`/PY_DICT 无键值声明)→ null(能推才显,绝不猜)。
+ * .get(...) call value face (TYP-DICTGET; `funnel = self.funnel_list.get(id)` → funnel infers FUNNEL): the container
+ * expression first resolves its annotation via the existing chain, and the container annotation yields the dict value
+ * type (Dict[K, V] text takes V / a FIXED_DICT TypedDict name takes the value union via the injection face) → the
+ * value-type annotation (kind stays 'element', the same-level value face; no third state just for display). The get key
+ * may be absent (the value may be None): variable inference marks the value type and the reason notes the honesty face.
+ * Container unresolvable / value type unrecognized (builtin `dict` / PY_DICT declares no key/value) → null (show only what can be inferred, never guess).
  */
 async function resolveDictGet(
   containerExpr: string,
@@ -296,7 +296,7 @@ async function resolveDictGet(
   resolveDictValue?: DictValueResolver
 ): Promise<SelfPropertyResolved | null> {
   if (!resolveDictValue) {
-    // 值型注入缺失 → 不接管(诚实,与 locator 注入缺失同口径)
+    // value-type injection missing → not adopted (honest; same contract as a missing locator injection)
     return null;
   }
   const container = await resolveExpr(
@@ -322,8 +322,8 @@ async function resolveDictGet(
   };
 }
 
-/** 容器注解 → dict 值型:`Dict[K, V]` 文本取 V(顶层逗号切分,嵌套括号不
- *  误切);其余形态交注入面(TypedDict 名 → 值并)。认不出 → null(诚实)。 */
+/** container annotation → dict value type: `Dict[K, V]` text takes V (top-level comma split, nested parentheses
+ *  not mis-split); other shapes go to the injection face (a TypedDict name → the value union). Unrecognized → null (honest). */
 function dictValueAnnotation(
   containerAnnotation: string,
   resolveDictValue: DictValueResolver
@@ -340,7 +340,7 @@ function dictValueAnnotation(
   return resolveDictValue(containerAnnotation.trim());
 }
 
-/** 顶层逗号切分(括号嵌套深度归零处才切;无字符串感知,误切只漏推不错推) */
+/** top-level comma split (split only where parenthesis depth is zero; no string awareness — a mis-split only under-infers) */
 function splitTopLevelComma(text: string): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -360,7 +360,7 @@ function splitTopLevelComma(text: string): string[] {
   return parts;
 }
 
-/** 最近一次对 target 的写入(for-target 或赋值),自 fromLine 向上,跨作用域即止 */
+/** the nearest write to target (for-target or assignment), scanning up from fromLine, stopping at a scope boundary */
 type NearestWrite =
   | { kind: 'assignment'; line: number; rhs: string }
   | { kind: 'for'; line: number; iterable: string };
@@ -394,9 +394,9 @@ function findNearestWrite(
 }
 
 /**
- * 剥离下标后缀:`self.a[i][j]` → base `self.a` + 2 下标;`x[0]` → base `x` + 1。
- * 下标后接成员(`a[0].b`)不接管(子成员面另管):返回空 base。仅剥尾随 `[]`,
- * 无 base 或形态不纯 → 空 base(调用方落回,不硬猜)。
+ * peel subscript suffixes: `self.a[i][j]` → base `self.a` + 2 subscripts; `x[0]` → base `x` + 1.
+ * A member after a subscript (`a[0].b`) is not adopted (the sub-member face handles it): an empty base is returned.
+ * Only trailing `[]` is peeled; no base or an impure shape → empty base (the caller falls back, no hard guessing).
  */
 function splitSubscripts(expr: string): { base: string; subscripts: number } {
   let trimmed = expr;
@@ -420,20 +420,20 @@ function splitSubscripts(expr: string): { base: string; subscripts: number } {
       }
     }
     if (open <= 0) {
-      // 无 base(如 `[0]` 开头)或下标包住整式 → 不接管
+      // no base (e.g. starting with `[0]`) or a subscript wrapping the whole expression → not adopted
       return { base: '', subscripts: count };
     }
     trimmed = trimmed.slice(0, open).trimEnd();
     count += 1;
   }
   if (count === 0 && /\]/.test(trimmed)) {
-    // 形如 `a[0].b`:下标后接成员 → 不接管(子成员面另管)
+    // shaped like `a[0].b`: a member follows a subscript → not adopted (the sub-member face handles it)
     return { base: '', subscripts: 0 };
   }
   return { base: trimmed, subscripts: count };
 }
 
-/** 容器注解 → <of> 元素注解;非数组(未匹配 FixedArray[X]/list[X])→ null(不接管) */
+/** container annotation → <of> element annotation; non-array (no FixedArray[X]/list[X] match) → null (not adopted) */
 function takeElement(
   container: SelfPropertyResolved,
   target: string

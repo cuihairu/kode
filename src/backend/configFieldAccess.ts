@@ -1,26 +1,26 @@
 /**
- * KSEM-CFG-07 配置读取结果类型传播(纯核心,零 vscode 依赖)。
+ * KSEM-CFG-07 config-read result type propagation (pure core, zero vscode dependency).
  *
- * 验收口径(todo.md SEM-037,旧 KSEM-CFG-07):给可确定配置 loader 和
- * 字段访问绑定 schema;dict/get/别名/嵌套访问保留类型及缺省值联合。
+ * Acceptance contract (todo.md SEM-037, the old KSEM-CFG-07): bind schemas to determinable config loaders and
+ * field accesses; dict/get/alias/nested accesses keep types and default-value unions.
  *
- * 可确定配置 loader(经 .kbengine/serialization.json 声明绑定,SER-08
- * 机制;引擎对项目 JSON 零契约,SER-01 实测):
- *  - json.loads(串字面量)(SER-10 面延续,CFG-07 起附 type id);
- *  - json.load(open(串字面量))(CFG-07 起消费 bindings["json.load"])。
- * 字段访问面(读位点,同行链;raw/masked 双行口径同族):
- *  - dict 下标 cfg['k'];整数下标 lst[0](列表/元组元素);
- *  - .get('k') → 字段类型 + none 联合;get('k', d) → 字段类型 + d 类型
- *    联合(缺省值联合);链尾 get 才计联合,链中 get 按下标面处理;
- *  - 别名透传(链态 value 复制,同 SER-10);嵌套链 cfg['a']['b'] 逐段
- *    解析(ref 展开/列表元素/dict 字面量字段)。
- * 诚实边界(零声称,不硬造):
- *  - 变量键/关键字实参/跨行链/属性接收者(self.cfg 等)不入;
- *  - def 体访问按入体态解析,但参数遮蔽、体内写点(含嵌套 def)、模块
- *    级终态漂移(入体后全局重绑,运行期动态可见)任一命中即跳过;
- *  - 写位点(receiver[...] = / 增量)是写不是读,不入;
- *  - 开放结构(open fmt)与 unknown fmt 不声称键面;schema 联合歧义
- *    (glob 多命中)在 SER-10 面已死,不到这里。
+ * Determinable config loaders (bound via .kbengine/serialization.json declarations, the SER-08 mechanism; the
+ * engine has zero contract for project JSON, measured in SER-01):
+ *  - json.loads(string literal) (SER-10 face continued; a type id attached since CFG-07);
+ *  - json.load(open(string literal)) (consumes bindings["json.load"] since CFG-07).
+ * Field-access face (read sites, same-line chains; raw/masked dual-line contract, same family):
+ *  - dict subscript cfg['k']; integer subscript lst[0] (list/tuple elements);
+ *  - .get('k') → field type + none union; get('k', d) → field type + d type
+ *    union (default-value union); only a chain-tail get counts the union, a mid-chain get is treated as a subscript;
+ *  - alias passthrough (chain-state value copied, same as SER-10); nested chains cfg['a']['b'] resolve segment
+ *    by segment (ref expansion / list elements / dict literal fields).
+ * Honesty boundaries (zero claims, nothing hard-fabricated):
+ *  - variable keys / keyword arguments / multi-line chains / attribute receivers (self.cfg etc.) are excluded;
+ *  - def-body accesses resolve by the on-entry state, but parameter shadowing, in-body write points (including
+ *    nested defs), or module-level final-state drift (a global rebind after entry, dynamically visible at run time)
+ *    each cause a skip on hit;
+ *  - write sites (receiver[...] = / increments) are writes, not reads — excluded;
+ *  - open structures (open fmt) and unknown fmt claim no key face; schema-union ambiguity (a glob hitting several) *    already dies on the SER-10 face and never reaches here.
  */
 
 import { pythonCodeLines } from './pythonParser';
@@ -28,9 +28,9 @@ import { classifyValue, isQuotedLiteral, type DictFormat, type DictValueKind } f
 import type { SerializationSchema, SchemaFieldType } from './jsonChainPropagation';
 import { deriveJsonChainTypedValues } from './jsonChainPropagation';
 
-/** 字段访问解析出的类型面(scalar family:schema 侧=SCALAR_FAMILIES 名
- * (UINT32 等),derived 侧=py 标量 str/int/float/bool/none;消费面按
- * origin 区分词表)。 */
+/** the type face resolved from a field access (scalar family: schema side = a SCALAR_FAMILIES name
+ * (UINT32 etc.), derived side = the py scalars str/int/float/bool/none; consumers distinguish the
+ * vocabulary by origin). */
 export type ConfigFieldType =
   | { kind: 'scalar'; family: string }
   | { kind: 'ref'; type: string }
@@ -39,20 +39,20 @@ export type ConfigFieldType =
   | { kind: 'dict'; fields: ReadonlyMap<string, ConfigFieldType> };
 
 export interface ConfigFieldAccess {
-  /** 0 基行 */
+  /** 0-based line */
   line: number;
-  /** 链基名(模块作用域链态名;别名透传后即别名) */
+  /** chain base name (the module-scope chain-state name; after alias passthrough it is the alias) */
   receiver: string;
-  /** 引号键链(整数下标段不记) */
+  /** quoted-key chain (integer subscript segments are not recorded) */
   keys: string[];
-  /** schema 绑定产物 / SER-09 推导字典 */
+  /** schema binding product / SER-09 derived dict */
   origin: 'schema' | 'derived';
-  /** schema 根 type id(origin==='schema' 才非 null) */
+  /** schema root type id (non-null only when origin==='schema') */
   typeId: string | null;
-  /** 链终点类型;null = 接收者可证但键/段推不出(诚实缺口) */
+  /** chain end type; null = the receiver is provable but the key/segment is not (honest gap) */
   fieldType: ConfigFieldType | null;
-  /** 链尾 get() 的 Python 语义联合成员(缺省值联合):无默认 → none;
-   * 有默认 → 默认值类型(推不出则不追加,不硬造) */
+  /** Python semantic union members of a chain-tail get() (default-value union): no default → none;
+   * with a default → the default's type (not appended when unprovable, never fabricated) */
   unionWith: ConfigFieldType[];
 }
 
@@ -60,7 +60,7 @@ interface AccessSegment {
   key: string | null;
   index: number | null;
   isGet: boolean;
-  /** get 默认实参原文(同列原文行切片,trim;null = 无默认/非 get) */
+  /** get's default-argument source text (same-line source slice, trimmed; null = no default / not a get) */
   defaultText: string | null;
 }
 
@@ -76,10 +76,10 @@ interface DefInfo {
   line: number;
   indent: number;
   params: ReadonlySet<string>;
-  /** 头行括号未闭合(多行参数表):参数集不完整,按保守口径处理 */
+  /** header line's parentheses unclosed (multi-line parameter list): the parameter set is incomplete, handled conservatively */
   headerUnparsed: boolean;
   headerReal: string;
-  /** 体末行(不含;体= [line+1, bodyEnd)) */
+  /** body end line (exclusive; body = [line+1, bodyEnd)) */
   bodyEnd: number;
 }
 
@@ -90,14 +90,14 @@ const KEYWORDS = new Set([
   'class', 'global', 'nonlocal'
 ]);
 
-/** 链解析游标:schema 根/ schema 字段 / derived 字典格式 / derived 值类型。 */
+/** chain-resolution cursor: schema root / schema field / derived dict format / derived value type. */
 type ChainCursor =
   | { src: 'schema-root'; typeId: string }
   | { src: 'schema'; ft: SchemaFieldType }
   | { src: 'derived-fmt'; fmt: DictFormat }
   | { src: 'derived'; vk: DictValueKind };
 
-/** 一段下标/get 的字典面解析(失败 = null;get 的联合语义在外层算)。 */
+/** dict-face resolution of one subscript/get segment (failure = null; get's union semantics are computed by the outer layer). */
 function stepCursor(
   cursor: ChainCursor,
   key: string | null,
@@ -109,14 +109,14 @@ function stepCursor(
   }
   const dictField = (fields: ReadonlyMap<string, SchemaFieldType>): ChainCursor | null => {
     if (key === null) {
-      return null; // 整数下标打字典 → 不可证明
+      return null; // integer subscript on a dict → unprovable
     }
     const ft = fields.get(key);
     return ft !== undefined ? { src: 'schema', ft } : null;
   };
   const fmtField = (fmt: DictFormat): ChainCursor | null => {
     if (fmt.kind !== 'literal' || key === null) {
-      return null; // open/unknown 不声称键面;整数下标打字典 → 不可证明
+      return null; // open/unknown claims no key face; integer subscript on a dict → unprovable
     }
     const vk = fmt.required.get(key) ?? fmt.optional.get(key);
     return vk !== undefined ? { src: 'derived', vk } : null;
@@ -136,12 +136,12 @@ function stepCursor(
       }
       return cursor.ft.element !== null ? { src: 'schema', ft: cursor.ft.element } : null;
     }
-    return null; // scalar 基面再下标 → 不可证明
+    return null; // subscripting past a scalar base → unprovable
   }
   if (cursor.src === 'derived-fmt') {
     return fmtField(cursor.fmt);
   }
-  // derived 值类型
+  // derived value type
   if (cursor.vk.kind === 'dict') {
     return fmtField(cursor.vk.dict);
   }
@@ -151,10 +151,10 @@ function stepCursor(
     }
     return cursor.vk.element !== null ? { src: 'derived', vk: cursor.vk.element } : null;
   }
-  return null; // scalar 基面再下标 → 不可证明
+  return null; // subscripting past a scalar base → unprovable
 }
 
-/** schema 字段类型 → 配置类型面(CFG-08 结构注册表同用)。 */
+/** schema field type → config type face (shared with the CFG-08 structure registry). */
 export function mapSchemaType(ft: SchemaFieldType): ConfigFieldType {
   if (ft.kind === 'scalar') {
     return { kind: 'scalar', family: ft.family };
@@ -184,7 +184,7 @@ function mapFmtFields(fmt: DictFormat): ReadonlyMap<string, ConfigFieldType> {
   return out;
 }
 
-/** 推导值类型 → 配置类型面(unknown → 空字段面,不猜;CFG-08 同用)。 */
+/** Derived value type -> config type face (unknown -> empty field face, no guessing; shared with CFG-08). */
 export function mapDictValueKind(vk: DictValueKind): ConfigFieldType {
   if (vk.kind === 'scalar') {
     return { kind: 'scalar', family: vk.scalar };
@@ -198,7 +198,7 @@ export function mapDictValueKind(vk: DictValueKind): ConfigFieldType {
   if (vk.kind === 'dict') {
     return { kind: 'dict', fields: mapFmtFields(vk.dict) };
   }
-  return { kind: 'dict', fields: new Map() }; // unknown → 空字段面(不猜)
+  return { kind: 'dict', fields: new Map() }; // unknown -> empty field face (no guessing)
 }
 
 function cursorType(cursor: ChainCursor | null): ConfigFieldType | null {
@@ -206,7 +206,7 @@ function cursorType(cursor: ChainCursor | null): ConfigFieldType | null {
     return null;
   }
   if (cursor.src === 'schema-root') {
-    return { kind: 'ref', type: cursor.typeId }; // 段链为 0 时兜底(正常 ≥1 段不会到这)
+    return { kind: 'ref', type: cursor.typeId }; // Fallback when the segment chain is 0 (normally >= 1 segments never reach here)
   }
   if (cursor.src === 'schema') {
     return mapSchemaType(cursor.ft);
@@ -217,7 +217,7 @@ function cursorType(cursor: ChainCursor | null): ConfigFieldType | null {
   return mapDictValueKind(cursor.vk);
 }
 
-/** 掩码行内找匹配括号(嵌套计数;找不到 → -1;CFG-08 同用)。 */
+/** Find the matching bracket within a masked line (nesting counted; not found -> -1; shared with CFG-08). */
 export function matchBracket(line: string, openAt: number): number {
   const open = line[openAt];
   const close = open === '(' ? ')' : open === '[' ? ']' : open === '{' ? '}' : null;
@@ -239,7 +239,7 @@ export function matchBracket(line: string, openAt: number): number {
   return -1;
 }
 
-/** 行内顶层逗号位置(括号深度 0;get 实参切分/CFG-08 路径扫描同用)。 */
+/** Top-level comma positions in a line (paren depth 0; shared by get argument splitting / CFG-08 path scanning). */
 export function topLevelCommas(s: string): number[] {
   const hits: number[] = [];
   let depth = 0;
@@ -256,7 +256,7 @@ export function topLevelCommas(s: string): number[] {
   return hits;
 }
 
-/** 同行链位点收集:接收者 + 逐段(引号键/整数下标/get±默认)。 */
+/** Same-line chain site collection: receiver + each segment (quoted key / integer index / get with default). */
 function collectSites(maskedLine: string, realLine: string, line: number): AccessSite[] {
   const sites: AccessSite[] = [];
   const id = /[A-Za-z_]\w*/g;
@@ -268,7 +268,7 @@ function collectSites(maskedLine: string, realLine: string, line: number): Acces
       continue;
     }
     if (startCol > 0 && /[\w.]/.test(maskedLine[startCol - 1])) {
-      continue; // 属性臂/标识符续段(self.cfg / x_cfg)
+      continue; // Attribute arm / identifier continuation segment (self.cfg / x_cfg)
     }
     const segments: AccessSegment[] = [];
     let pos = id.lastIndex;
@@ -281,7 +281,7 @@ function collectSites(maskedLine: string, realLine: string, line: number): Acces
       if (pos < maskedLine.length && maskedLine[pos] === '[') {
         const close = matchBracket(maskedLine, pos);
         if (close < 0) {
-          break; // 未闭合(跨行链 v1 不入):保留已收段
+          break; // Unclosed (cross-line chains not taken in v1): keep the segments already collected
         }
         const innerMasked = maskedLine.slice(pos + 1, close).trim();
         if (/^_+$/.test(innerMasked)) {
@@ -295,7 +295,7 @@ function collectSites(maskedLine: string, realLine: string, line: number): Acces
         } else if (/^\d+$/.test(innerMasked)) {
           segments.push({ key: null, index: Number.parseInt(innerMasked, 10), isGet: false, defaultText: null });
         } else {
-          dead = true; // 变量键 → 链到此为止
+          dead = true; // Variable key -> the chain ends here
         }
         pos = close + 1;
         endCol = pos;
@@ -312,12 +312,12 @@ function collectSites(maskedLine: string, realLine: string, line: number): Acces
         const commas = topLevelCommas(innerMasked);
         const firstMasked = innerMasked.slice(0, commas.length > 0 ? commas[0] : innerMasked.length).trim();
         if (commas.length > 1 || !/^_+$/.test(firstMasked)) {
-          dead = true; // 3+ 实参/关键字/变量键形态 → 不入
+          dead = true; // 3+ args / keyword / variable-key shapes -> excluded
           break;
         }
         const firstReal = realLine.slice(openAt + 1, commas.length > 0 ? openAt + 1 + commas[0] : close).trim();
         if (!isQuotedLiteral(firstReal)) {
-          dead = true; // 引号形态与掩码判定不符(容错拒绝,不猜)
+          dead = true; // Quote shape disagrees with the mask verdict (tolerant rejection, no guessing)
           break;
         }
         segments.push({
@@ -339,15 +339,15 @@ function collectSites(maskedLine: string, realLine: string, line: number): Acces
     }
     if (segments.length > 0) {
       sites.push({ line, receiver, startCol, endCol, segments });
-      // 已收站点后继续扫会重复命中链内标识符;跳过本链区间
+      // Continuing the scan past collected sites re-hits identifiers inside the chain; skip this chain range
       id.lastIndex = Math.max(id.lastIndex, endCol);
     }
   }
   return sites;
 }
 
-/** def/class 头与体域登记(缩进域;class 体也是执行作用域,类体赋值
- * 会遮蔽模块名,同 def 保守口径;参数集单行可解析才有)。 */
+/** def/class header and body-scope registration (indent-based; a class body is also an
+ * execution scope, class-body assignments shadow module names, conservative like def; parameter set only when single-line parseable). */
 function collectDefs(masked: string[], realLines: string[]): DefInfo[] {
   const defs: DefInfo[] = [];
   for (let line = 0; line < masked.length; line += 1) {
@@ -362,9 +362,9 @@ function collectDefs(masked: string[], realLines: string[]): DefInfo[] {
     const params = new Set<string>();
     let headerUnparsed = false;
     if (!isDef) {
-      headerUnparsed = false; // class 头无参数表;类基类里的名走体扫描
+      headerUnparsed = false; // class header has no parameter list; names in base classes go through body scanning
     } else if (close < 0) {
-      headerUnparsed = true; // 多行参数表:保守口径
+      headerUnparsed = true; // Multi-line parameter list: conservative rule
     } else {
       const inner = realLines[line]?.slice(openAt + 1, close) ?? '';
       for (const pieceRaw of splitPieces(inner)) {
@@ -413,14 +413,14 @@ function splitPieces(s: string): string[] {
   return out;
 }
 
-/** 体内写点/遮蔽粗扫:receiver 作为参数、赋值目标、增量、下标写、变异
- * 调用、for/with/import/del 目标任一命中 → 不可解析(诚实跳过)。 */
+/** Coarse scan for in-body write points / shadowing: receiver hit as parameter, assignment target, increment,
+ * subscript write, mutating call, or for/with/import/del target -> unresolvable (honest skip). */
 function shadowsReceiver(def: DefInfo, receiver: string, masked: string[], realLines: string[]): boolean {
   if (def.params.has(receiver)) {
     return true;
   }
   if (def.headerUnparsed && new RegExp(`\\b${receiver}\\b`).test(def.headerReal)) {
-    return true; // 多行参数表保守口径:头行出现即视为可能遮蔽
+    return true; // Conservative multi-line parameter rule: appearing on the header line counts as possible shadowing
   }
   const word = receiver;
   for (let line = def.line + 1; line < def.bodyEnd; line += 1) {
@@ -439,7 +439,7 @@ function shadowsReceiver(def: DefInfo, receiver: string, masked: string[], realL
         }
       }
       if (/^\w+\s*\[/.test(target) && new RegExp(`^${word}\\s*\\[`).test(target)) {
-        return true; // receiver[...] = 下标写
+        return true; // receiver[...] = subscript write
       }
     }
     const aug = new RegExp(`^${word}\\s*(?:\\+|-|\\*|/|%|\\||&|\\^|>>|<<|//|\\*\\*)=`).test(trimmed);
@@ -447,7 +447,7 @@ function shadowsReceiver(def: DefInfo, receiver: string, masked: string[], realL
       return true;
     }
     if (new RegExp(`^${word}\\s*\\.\\s*(update|setdefault|append|add|insert|pop|clear|extend|remove|del)\\s*\\(`).test(trimmed)) {
-      return true; // 变异调用(结构可能漂移)
+      return true; // Mutating call (structure may drift)
     }
     if (/^for\s+/.test(trimmed)) {
       const inAt = trimmed.search(/\s+in\s/);
@@ -489,7 +489,7 @@ function firstStandaloneEquals(s: string): number {
   return -1;
 }
 
-/** 写位点判定:链起点在语句首且链后是(增量)赋值 → 这是写不是读。 */
+/** Write-site verdict: the chain starts at statement head and is followed by an (augmented) assignment -> this is a write, not a read. */
 function isWriteSite(maskedLine: string, site: AccessSite): boolean {
   if (maskedLine.slice(0, site.startCol).trim().length !== 0) {
     return false;
@@ -498,7 +498,7 @@ function isWriteSite(maskedLine: string, site: AccessSite): boolean {
   return /^(?:=(?![=>])|(?:\+|-|\*|\/|%|\||&|\^|>>|<<|\/\/|\*\*)=)/.test(tail);
 }
 
-/** 访问行落在哪个 def 体内(栈式:行缩进 ≤ def 缩进即出体)。 */
+/** Which def body the access line falls into (stack-based: line indent <= def indent exits the body). */
 function enclosingDef(defs: DefInfo[], line: number, maskedLine: string): DefInfo | null {
   const text = maskedLine;
   if (text.trim().length === 0) {
@@ -509,7 +509,7 @@ function enclosingDef(defs: DefInfo[], line: number, maskedLine: string): DefInf
   for (const def of defs) {
     if (def.line < line && indent > def.indent && line < def.bodyEnd) {
       if (found === null || def.indent > found.indent) {
-        found = def; // 最内层 def
+        found = def; // innermost def
       }
     }
   }
@@ -517,8 +517,8 @@ function enclosingDef(defs: DefInfo[], line: number, maskedLine: string): DefInf
 }
 
 /**
- * 入口:全文件字段访问位点 → 类型面发现列表(行序)。
- * schema=null 时只有 SER-09 推导字典面(schema loader 面零声称)。
+ * Entry: whole-file field access sites -> type-face discovery list (line order).
+ * With schema=null only the SER-09 derived dict face (zero claims on the schema loader face).
  */
 export function deriveConfigFieldAccesses(
   text: string,
@@ -549,19 +549,19 @@ export function deriveConfigFieldAccesses(
   for (const site of sites) {
     const entering = typed.get(site.line)?.get(site.receiver);
     if (entering === undefined) {
-      continue; // 链态不可证(未绑定/已死/局部名)
+      continue; // Chain state unprovable (unbound / dead / local name)
     }
     if (entering.typeId === null && entering.fmt.kind !== 'literal') {
-      continue; // derived 面:开放/未知结构不声称键面
+      continue; // derived face: open/unknown structures make no key-face claims
     }
     const def = enclosingDef(defs, site.line, masked[site.line] ?? '');
     if (def !== null) {
       if (shadowsReceiver(def, site.receiver, masked, realLines)) {
-        continue; // 体内遮蔽/写点 → 不可证
+        continue; // In-body shadowing / write points -> unprovable
       }
       const final = endStates.get(site.receiver);
       if (final === undefined || final.typeId !== entering.typeId || final.fmt !== entering.fmt) {
-        continue; // 入体后模块级重绑(运行期动态可见)→ 不可证
+        continue; // Module-level rebind after entering the body (dynamically visible at runtime) -> unprovable
       }
     }
     const origin: 'schema' | 'derived' = entering.typeId !== null ? 'schema' : 'derived';
@@ -578,7 +578,7 @@ export function deriveConfigFieldAccesses(
       }
       const next = cursor === null ? null : stepCursor(cursor, seg.key, seg.index, schema);
       if (next === null) {
-        dead = true; // 键/段推不出:键仍记录,终点类型置空(诚实缺口)
+        dead = true; // Key/segment not derivable: the key is still recorded, endpoint type left empty (honest gap)
       } else {
         cursor = next;
       }

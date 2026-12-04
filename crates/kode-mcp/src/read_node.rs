@@ -1,15 +1,15 @@
-//! `read_node`(KODE-MCP-KB-002 P1 收口):精确读取已解析模型的定义节点。
+//! `read_node` (KODE-MCP-KB-002 P1 closure): precisely read the definition nodes of the parsed model.
 //!
-//! 设计 docs/design/kode-mcp-knowledge-index.md §7/§12:read_node 只在已
-//! 解析数据给出精确位置的面交付——
-//! - **Python 符号**带 start..end 精确块(1 基,含块尾);
-//! - **def 属性 / types.xml 类型 / alias.xml 别名 / 实体**带 1 基行 +
-//!   字节 `name_span`(XML 面),无块尾 → 给行锚定有界窗口并如实标注
-//!   (`endLine` 缺省、`excerptTruncated` 如实)。
+//! Design docs/design/kode-mcp-knowledge-index.md §7/§12: read_node only
+//! delivers precise positions from already-parsed data —
+//! - **Python symbols** carry a start..end exact block (1-based, including the block end);
+//! - **def attributes / types.xml types / alias.xml aliases / entities** carry a 1-based line +
+//!   byte `name_span` (XML face); without a block end, give a line-anchored bounded window and annotate honestly
+//!   (`endLine` defaulted, `excerptTruncated` honest).
 //!
-//! 匹配口径:节点名大小写不敏感**全等**(非子串——读取面要「精确读」,
-//! 模糊定位交给 find_symbol / search_symbols)。excerpt 有双重封顶
-//! (行数 + 字节),截断如实回报,不静默装完整。
+//! Match basis: node names are case-insensitive **exact equality** (not substrings — the read face needs "exact read",
+//! fuzzy location is delegated to find_symbol / search_symbols). The excerpt has a double cap
+//! (line count + byte count), reporting truncation honestly, never silently pretending to be complete.
 
 use std::path::Path;
 
@@ -18,20 +18,20 @@ use serde_json::{json, Value};
 use crate::code_index::{collect_symbols, PySymbol};
 use crate::kb::AssetKnowledge;
 
-/// excerpt 缺省行数上限(server.rs 派发缺省与此处同源)。
+/// Default excerpt line cap (the server.rs dispatch default shares the same source).
 pub(crate) const DEFAULT_LIMIT_LINES: usize = 120;
-/// excerpt 行数硬上限(防一次调用拖回整文件)。
+/// Hard excerpt line cap (prevents one call from dragging back a whole file).
 const MAX_LIMIT_LINES: usize = 400;
-/// 无块尾节点的行锚定窗口行数(def 属性/类型/别名/实体)。
+/// Line count of the line-anchored window for nodes without a block end (def attributes/types/aliases/entities).
 const WINDOW_LINES: usize = 12;
-/// 单条 excerpt 字节上限。
+/// Per-excerpt byte cap.
 const MAX_EXCERPT_BYTES: usize = 16_000;
-/// 单文件读上限(与 search_symbols/docs_index 同口径)。
+/// Per-file read cap (same basis as search_symbols/docs_index).
 const MAX_FILE_BYTES: u64 = 1_000_000;
-/// 匹配条数上限(超出具实报 resultsLimited)。
+/// Match-count cap (reports resultsLimited honestly when exceeded).
 const MAX_MATCHES: usize = 20;
 
-/// 读文件(1MB 封顶;超限/不可读 → None,由调用方如实跳过)。
+/// Read a file (1MB cap; over-limit/unreadable → None, the caller skips it honestly).
 fn read_text(path: &Path) -> Option<String> {
     let meta = std::fs::metadata(path).ok()?;
     if meta.len() > MAX_FILE_BYTES {
@@ -40,9 +40,9 @@ fn read_text(path: &Path) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
 
-/// 从 `start_line`(1 基)取至多 `max_lines` 行;行数/字节封顶即提前返回。
-/// 返回 (excerpt, hit_cap):`hit_cap` = 因封顶提前停(源里可能还有更多行),
-/// 是否真截断由调用方按语义判定——精确块的块尾封顶不算截断,窗口封顶算。
+/// Take up to `max_lines` lines from `start_line` (1-based); return early once the line/byte cap is hit.
+/// Returns (excerpt, hit_cap): `hit_cap` = stopped early due to the cap (the source may have more lines),
+/// Whether it is truly truncated is decided by the caller semantically — a block-end cap on an exact block is not truncation, a window cap is.
 fn excerpt(text: &str, start_line: usize, max_lines: usize) -> (String, bool) {
     let mut out = String::new();
     let mut bytes = 0usize;
@@ -60,11 +60,11 @@ fn excerpt(text: &str, start_line: usize, max_lines: usize) -> (String, bool) {
     (out, false)
 }
 
-/// Python 符号匹配条目:file + 1 基 start..end 精确块 + excerpt。
+/// Python symbol match entry: file + 1-based start..end exact block + excerpt.
 fn py_entry(root: &Path, sym: &PySymbol, max_lines: usize) -> Option<Value> {
     let text = read_text(&sym.file)?;
-    // 精确块:行数由 end_line 封顶(非窗口猜测);块尾封顶不算截断,
-    // 仅请求上限小于块本身时才如实回报截断。
+    // Exact block: the line count is capped by end_line (not a window guess); a block-end cap is not truncation,
+    // truncation is reported honestly only when the request cap is smaller than the block itself.
     let block_lines = sym.end_line.saturating_sub(sym.line) + 1;
     let (body, hit_cap) = excerpt(&text, sym.line, block_lines.min(max_lines));
     let truncated = hit_cap && block_lines > max_lines;
@@ -88,7 +88,7 @@ fn py_entry(root: &Path, sym: &PySymbol, max_lines: usize) -> Option<Value> {
     Some(entry)
 }
 
-/// 行锚定条目(def/类型/别名/实体):1 基行 + 可选字节 span + 窗口 excerpt。
+/// Line-anchored entry (def/type/alias/entity): 1-based line + optional byte span + window excerpt.
 fn line_entry(
     kind: &str,
     name: &str,
@@ -121,9 +121,9 @@ fn line_entry(
     entry
 }
 
-/// `read_node`:按节点名(大小写不敏感全等)精读定义位置。覆盖实体 /
-/// 实体属性 / types.xml 类型 / alias.xml 别名 / Python 类·函数·方法。
-/// 无命中 → 空集如实;空 locator → Err。
+/// `read_node`: read the definition site closely by node name (case-insensitive equality). Covers entities /
+/// entity attributes / types.xml types / alias.xml aliases / Python classes·functions·methods.
+/// No hit → an empty set, honestly; an empty locator → Err.
 pub fn read_node(
     kb: &AssetKnowledge,
     root: &Path,
@@ -147,7 +147,7 @@ pub fn read_node(
         matches.len() >= MAX_MATCHES
     };
 
-    // 实体(def 文件名 = 实体名;文本在内存,行 1 起)。
+    // Entity (def file name = entity name; text in memory, starting at line 1).
     for def in kb.defs.values() {
         if def.name.to_lowercase() != q {
             continue;
@@ -167,7 +167,7 @@ pub fn read_node(
         }
     }
     if !results_limited {
-        // 实体属性(行锚定窗口;类型/置信度等解析面走 find_symbol)。
+        // Entity attributes (line-anchored window; type/confidence and other parse faces go to find_symbol).
         for def in kb.defs.values() {
             for prop in &def.model.properties {
                 if prop.name.to_lowercase() != q {
@@ -194,7 +194,7 @@ pub fn read_node(
         }
     }
     if !results_limited {
-        // types.xml 类型(行 + 字节 name_span)。
+        // types.xml type (line + byte name_span).
         for decl in &kb.types.types {
             if decl.name.to_lowercase() != q {
                 continue;
@@ -215,7 +215,7 @@ pub fn read_node(
         }
     }
     if !results_limited {
-        // alias.xml 别名(行 + 字节 name_span)。
+        // alias.xml alias (line + byte name_span).
         for alias in &kb.alias.aliases {
             if alias.name.to_lowercase() != q {
                 continue;
@@ -236,7 +236,7 @@ pub fn read_node(
         }
     }
     if !results_limited {
-        // Python 符号(精确块 start..end)。
+        // Python symbol (exact block start..end).
         for sym in &py {
             if sym.name.to_lowercase() != q {
                 continue;
@@ -264,7 +264,7 @@ mod tests {
     use super::*;
     use crate::kb::ParsedDef;
 
-    /// 纯 Python 夹具根(只写 scripts/,无 def)。
+    /// Pure Python fixture root (only scripts/ is written, no def).
     fn py_root(tag: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
         let root = std::env::temp_dir().join(format!("kode-mcp-read-{tag}-{}", std::process::id()));
         let scripts = root.join("scripts");
@@ -275,7 +275,7 @@ mod tests {
         root
     }
 
-    /// 内存知识库:不落盘,直接装 def/types/alias 解析产物。
+    /// In-memory knowledge base: nothing is written to disk; directly holds the def/types/alias parse results.
     fn kb_with_def(text: &str) -> AssetKnowledge {
         let mut k = AssetKnowledge::default();
         k.defs.insert(
@@ -315,7 +315,7 @@ mod tests {
 
     #[test]
     fn python_class_block_is_precise_start_to_end() {
-        // 精确块:endLine 覆盖类体最后方法,不含其后的模块级尾码。
+        // Exact block: endLine covers the class body's last method, not the module-level trailing code after it.
         let src = "class Avatar:\n    def make(self):\n        pass\n\n    def kill(self):\n        pass\n\nx = 1\n";
         let root = py_root("cls-block", &[("avatar.py", src)]);
         let k = AssetKnowledge::default();
@@ -347,14 +347,14 @@ mod tests {
         assert_eq!(m["class"], "Avatar");
         assert_eq!(m["line"], 2);
         assert_eq!(m["endLine"], 3);
-        // 同名不串扰:helper 不出现在 make 的匹配里。
+        // Same-name does not cross-contaminate: helper does not appear in make's matches.
         let out2 = read_node(&k, &root, "helper", 120).unwrap();
         assert_eq!(out2["matches"][0]["kind"], "function");
     }
 
     #[test]
     fn def_property_window_is_line_anchored_without_endline() {
-        // def 属性:无块尾 → 无 endLine、有窗口 excerpt、截断如实。
+        // def attribute: no block end → no endLine, has a window excerpt, truncation honest.
         let text = "<root>\n<Properties>\n<hp>\n<Type>UINT32</Type>\n<Flags>BASE</Flags>\n</hp>\n</Properties>\n</root>\n";
         let k = kb_with_def(text);
         let root = py_root("prop-window", &[]);
@@ -364,7 +364,7 @@ mod tests {
         assert_eq!(m["kind"], "entity-property");
         assert_eq!(m["entity"], "Avatar");
         assert_eq!(m["file"], "scripts/entity_defs/Avatar.def");
-        // 属性行 = `<hp>` 标签所在 1 基行(line1 root / line2 Properties / line3 hp)。
+        // Attribute line = the 1-based line where the `<hp>` tag sits (line1 root / line2 Properties / line3 hp).
         assert_eq!(m["line"], 3);
         assert!(m.get("endLine").is_none(), "windowed entry has no endLine");
         let body = m["excerpt"].as_str().unwrap();
@@ -377,7 +377,7 @@ mod tests {
         let k = kb_with_def("<root><Properties /></root>");
         let root = py_root("span", &[]);
         let out = read_node(&k, &root, "ITEM_ID", 120).unwrap();
-        // ITEM_ID 同时是 types.xml 类型与 alias.xml 别名 → 两条各自带 span。
+        // ITEM_ID is both a types.xml type and an alias.xml alias → two entries, each with its own span.
         assert_eq!(out["count"], 2);
         let kinds: Vec<&str> = out["matches"]
             .as_array()
@@ -398,7 +398,7 @@ mod tests {
             .find(|m| m["kind"] == "type")
             .unwrap();
         assert_eq!(t["file"], "scripts/entity_defs/types.xml");
-        // span 指向类型名文本:excerpt 与 span 都非空才可信。
+        // The span points at the type-name text: both excerpt and span being non-empty makes it trustworthy.
         assert!(t["span"]["end"].as_u64().unwrap() > t["span"]["start"].as_u64().unwrap());
     }
 
@@ -416,7 +416,7 @@ mod tests {
         let m = &out["matches"][0];
         assert_eq!(m["kind"], "entity");
         assert_eq!(m["line"], 1);
-        // limit=10 → 恰 10 行且如实标截断(源 35 行)。
+        // limit=10 → exactly 10 lines with truncation honestly marked (source is 35 lines).
         assert_eq!(m["excerpt"].as_str().unwrap().lines().count(), 10);
         assert_eq!(m["excerptTruncated"], true);
     }
@@ -426,17 +426,17 @@ mod tests {
         let src = "class Avatar:\n    pass\n";
         let root = py_root("ci-exact", &[("avatar.py", src)]);
         let k = AssetKnowledge::default();
-        // 大小写不敏感全等命中。
+        // Case-insensitive equality hit.
         let out = read_node(&k, &root, "AVATAR", 120).unwrap();
         assert_eq!(out["count"], 1);
-        // 子串不算命中(读取面要精确;模糊面是 find_symbol/search_symbols)。
+        // Substrings do not count as hits (the read face needs precision; the fuzzy face is find_symbol/search_symbols).
         let out2 = read_node(&k, &root, "Avat", 120).unwrap();
         assert_eq!(out2["count"], 0);
     }
 
     #[test]
     fn oversized_python_file_is_skipped_not_fabricated() {
-        // 单文件 >1MB:跳过该匹配(如实少报),不虚构空 excerpt。
+        // Single file >1MB: skip that match (under-report honestly), do not fabricate an empty excerpt.
         let mut src = String::from("class Avatar:\n    pass\n# ");
         src.push_str(&"x".repeat(1_000_001));
         let root = py_root("oversize", &[("avatar.py", &src)]);
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn limit_is_clamped_to_hard_cap() {
-        // limit=100000 被钳到 400;1 行类不截断。
+        // limit=100000 is clamped to 400; a 1-line class is not truncated.
         let src = "class Avatar:\n    pass\n";
         let root = py_root("clamp", &[("avatar.py", src)]);
         let k = AssetKnowledge::default();
@@ -455,9 +455,9 @@ mod tests {
         assert_eq!(out["matches"][0]["excerptTruncated"], false);
     }
 
-    // ------- 残臂:字节帽/无文本臂/各族 resultsLimited 截断链 -------
+    // ------- residual arms: byte cap / no-text arm / per-family resultsLimited truncation chain -------
 
-    /// 内存构造 n 个 def(各带一个同名属性):直插 defs,不落盘。
+    /// In-memory construction of n defs (each with one same-named attribute): inserted directly into defs, not written to disk.
     fn kb_with_defs(n: usize, prop: &str) -> AssetKnowledge {
         let mut k = AssetKnowledge::default();
         for i in 0..n {
@@ -479,7 +479,7 @@ mod tests {
         k
     }
 
-    /// excerpt 字节帽:单行超 16KB 时按字节封顶提前停,前段保留、如实标截断。
+    /// excerpt byte cap: when a single line exceeds 16KB, stop early by byte cap, keeping the front part and marking truncation honestly.
     #[test]
     fn byte_cap_truncates_oversized_line_honestly() {
         let mut text =
@@ -512,13 +512,13 @@ mod tests {
         assert!(!ex.contains("aaaa"), "oversized line cut at the byte cap");
     }
 
-    /// types 条目无 types_text(纯内存解析产物)时:excerpt 空 + 截断如实,
-    /// span 仍来自解析产物。
+    /// When a types entry has no types_text (pure in-memory parse result): empty excerpt + honest truncation,
+    /// the span still comes from the parse result.
     #[test]
     fn type_entry_without_types_text_is_flagged_truncated() {
         let mut k = AssetKnowledge::default();
         let types_text = "<root>\n<ITEM_ID> UINT16 </ITEM_ID>\n</root>";
-        // 故意不装 types_text → line_entry 走无文本臂。
+        // Intentionally not loading types_text → line_entry takes the no-text arm.
         k.types = kode_parser::model::parse_types(types_text);
         let root = py_root("notext", &[]);
         let out = read_node(&k, &root, "ITEM_ID", 120).unwrap();
@@ -530,7 +530,7 @@ mod tests {
         assert!(m.get("span").is_some(), "span still reported from parse");
     }
 
-    /// 实体族截断:20 个跨目录同名 def 推满 20 帽 → resultsLimited。
+    /// Entity-family truncation: 20 cross-directory same-named defs fill the 20 cap → resultsLimited.
     #[test]
     fn twenty_same_name_entities_cap_results_limited() {
         let mut k = AssetKnowledge::default();
@@ -554,7 +554,7 @@ mod tests {
         assert_eq!(out["resultsLimited"], true);
     }
 
-    /// 属性族截断:21 个 def 各带同名属性 → 第 20 推设限,内外双 break。
+    /// Attribute-family truncation: 21 defs each with a same-named attribute → the 20th sets the limit, with a double break inside and out.
     #[test]
     fn twenty_same_name_properties_cap_results_limited() {
         let k = kb_with_defs(21, "shared");
@@ -569,7 +569,7 @@ mod tests {
             .all(|m| m["kind"] == "entity-property"));
     }
 
-    /// types 族截断:19 属性垫位 + 1 个同名类型推上第 20 席 → 设限。
+    /// types-family truncation: 19 attribute pad slots + 1 same-named type pushes onto the 20th seat → the limit is set.
     #[test]
     fn types_takes_twentieth_slot_and_caps_results() {
         let mut k = kb_with_defs(19, "mixa");
@@ -583,7 +583,7 @@ mod tests {
         assert_eq!(out["matches"][19]["kind"], "type");
     }
 
-    /// alias 族截断:19 属性垫位 + 1 个同名别名推上第 20 席 → 设限。
+    /// alias-family truncation: 19 attribute pad slots + 1 same-named alias pushes onto the 20th seat → the limit is set.
     #[test]
     fn alias_takes_twentieth_slot_and_caps_results() {
         let mut k = kb_with_defs(19, "mixb");
@@ -597,7 +597,7 @@ mod tests {
         assert_eq!(out["matches"][19]["kind"], "alias");
     }
 
-    /// Python 族截断:19 属性垫位 + 1 个同名类推上第 20 席 → 设限。
+    /// Python-family truncation: 19 attribute pad slots + 1 same-named class pushes onto the 20th seat → the limit is set.
     #[test]
     fn python_takes_twentieth_slot_and_caps_results() {
         let k = kb_with_defs(19, "mixc");

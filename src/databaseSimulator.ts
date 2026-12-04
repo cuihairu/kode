@@ -1,18 +1,18 @@
 /**
- * 数据库行模拟(批122)
- * 在 databaseSchema 快照(建表语义已对齐引擎,见审计块19)之上模拟行数据
- * 与增改删预览。写库规格来源 = 引擎 MySQL 后端(kbe/src/lib/db_mysql):
- * - INSERT/UPDATE 判定:EntityTableMysql::writeTable(entity_table_mysql.cpp:778-818,
- *   dbid>0 → UPDATE where id=dbid,否则 INSERT 后取 LAST_INSERT_ID;
+ * database row simulation (batch 122)
+ * On top of the databaseSchema snapshot (table-creation semantics already aligned with the engine, see audit block 19),
+ * simulates row data and insert/update/delete previews. The write-spec source = the engine MySQL backend
+ * (kbe/src/lib/db_mysql):
+ * - INSERT/UPDATE decision: EntityTableMysql::writeTable (entity_table_mysql.cpp:778-818,
+ *   dbid>0 → UPDATE where id=dbid, otherwise INSERT then take LAST_INSERT_ID;
  *   sqlstatement.h:69-122/:128-145/:164-192)
- * - 子表行:INSERT 每元素一行 parentID=父 id(write_entity_helper.h:75-89);
- *   行序=子表 id 升序,UPDATE 按升序逐位覆盖、多余行删除(:92-230);
- *   删除递归清子表(remove_entity_helper.h:38-46)
- * - sm_autoLoad 首写 0,已有实体 -1 不改写(entity_table_mysql.cpp:766-775、
+ * - child-table rows: INSERT one row per element, parentID = parent id (write_entity_helper.h:75-89);
+ *   row order = child-table id ascending; UPDATE overwrites position by position in ascending order and deletes surplus
+ *   rows (:92-230); deletion recursively clears child tables (remove_entity_helper.h:38-46)
+ * - sm_autoLoad is 0 on first write; -1 on an existing entity, never rewritten (entity_table_mysql.cpp:766-775,
  *   baseapp/entity.cpp:1144-1151)
- * - UNIQUE 冲突仅由 MySQL 索引判定,引擎无写前校验(dbmgr.cpp:1044-1066,
- *   1062 分支已注释 kbe_table_mysql.cpp:187/:352,失败仅令 writeTable 返回 0)
- * 与真实引擎的差异清单见 SIMULATION_DIFFERENCES(导出文档尾部同步展示)。
+ * - UNIQUE conflicts are judged only by the MySQL index; the engine has no pre-write validation (dbmgr.cpp:1044-1066;
+ *   the 1062 branch is commented out in kbe_table_mysql.cpp:187/:352; failure only makes writeTable return 0) * The difference list versus the real engine is in SIMULATION_DIFFERENCES (also shown at the end of the exported doc).
  */
 
 import * as vscode from 'vscode';
@@ -26,7 +26,7 @@ import type { TableFieldDescriptor } from './backend/databaseSchemaCore';
 
 export interface SimulatedRow {
   id: number;
-  /** parentID/sm_autoLoad/持久属性列的当前值;id 单独存放(自增主键) */
+  /** current values of parentID/sm_autoLoad/persistent property columns; id stored separately (auto-increment primary key) */
   values: Record<string, string | number>;
 }
 
@@ -48,16 +48,16 @@ export type RowOperation =
 export interface RowOperationResult {
   ok: boolean;
   issues: RowIssue[];
-  /** 操作后的行状态(入参 store 不改写,供变化预览对照) */
+  /** row state after the operation (the input store is never rewritten; for before/after change preview) */
   store: SimulatedRowStore;
 }
 
 export interface RowSimulationOptions {
-  /** 引擎 AUTO_INCREMENT 起点(默认 1;真实读 dbInterface autoIncrementInit) */
+  /** engine AUTO_INCREMENT start (default 1; the real value reads dbInterface autoIncrementInit) */
   startId?: number;
-  /** ARRAY 子表模拟元素数(默认 2) */
+  /** simulated element count for ARRAY child tables (default 2) */
   rowsPerChildTable?: number;
-  /** sm_autoLoad 初值(引擎首写恒 0) */
+  /** sm_autoLoad initial value (the engine always writes 0 first) */
   autoLoad?: number;
 }
 
@@ -68,12 +68,12 @@ export interface ColumnValueType {
   length?: number;
 }
 
-// 目标 ES2019 无 BigInt 字面量与全局声明(lib 门控);运行时 Node ≥10.4 原生
-// 支持,只补类型声明,数值语义不变。64 位边界必须传字符串:超出 2^53 的
-// number 字面量会先被舍入再转 BigInt。
+// target ES2019 has no BigInt literal or global declaration (lib gated); the runtime Node ≥10.4 supports it natively,
+// so only the type declaration is added and numeric semantics are unchanged. 64-bit bounds must be passed as strings:
+// a number literal beyond 2^53 gets rounded before being converted to BigInt.
 declare function BigInt(value: string | number): bigint;
 
-// 有符号整型的 mysql 区间(按 typeLabel 基名;bigint 用 BigInt 精确比较)
+// mysql range for signed integer types (by the typeLabel base name; bigint compared exactly with BigInt)
 const SIGNED_RANGES: Record<string, [bigint, bigint]> = {
   tinyint: [BigInt(-128), BigInt(127)],
   smallint: [BigInt(-32768), BigInt(32767)],
@@ -88,9 +88,9 @@ const UNSIGNED_MAX: Record<string, bigint> = {
   bigint: BigInt('18446744073709551615')
 };
 
-// 列值型别从快照 typeLabel 推:引擎 VECTOR2/3/4 列落 float not null DEFAULT 0
-// (entity_table_mysql.cpp:741-749),varchar 长度缺省 255(:1829-1833),
-// blob 无 NOT NULL/DEFAULT(:699-715)。
+// column value types inferred from the snapshot typeLabel: the engine's VECTOR2/3/4 columns land as float not null DEFAULT 0
+// (entity_table_mysql.cpp:741-749), varchar length defaults to 255 (:1829-1833),
+// blob has no NOT NULL/DEFAULT (:699-715).
 export function resolveColumnValueType(field: TableFieldDescriptor): ColumnValueType {
   const label = field.typeLabel.toLowerCase();
   if (label.startsWith('vector')) {
@@ -111,7 +111,7 @@ export function resolveColumnValueType(field: TableFieldDescriptor): ColumnValue
   return { kind: 'integer' };
 }
 
-/** 列默认值:取 def <Default> 文本按型别解析,解析不动落 0/空串(引擎 DEFAULT 子句同源) */
+/** column default: parse the def <Default> text by type; unparsable falls to 0/empty string (same source as the engine DEFAULT clause) */
 export function defaultRowValue(field: TableFieldDescriptor): string | number {
   const kind = resolveColumnValueType(field).kind;
   const text = field.defaultValue?.trim();
@@ -128,9 +128,9 @@ export function defaultRowValue(field: TableFieldDescriptor): string | number {
 }
 
 /**
- * 行值对列的型别校验,返回错误文案或 null。
- * 覆盖:非数值/越界(整数按 mysql 区间,BigInt 精确比较)、浮点非有限、
- * 字符串超长(varchar(N))、blob 仅收字符串。
+ * type validation of a row value against a column; returns an error message or null.
+ * Covers: non-numeric/out-of-range (integers by the mysql range with exact BigInt comparison), non-finite floats,
+ * over-long strings (varchar(N)), blob accepts strings only.
  */
 export function validateRowValue(field: TableFieldDescriptor, value: string | number): string | null {
   const columnType = resolveColumnValueType(field);
@@ -172,8 +172,8 @@ function describeValue(value: string | number): string {
 }
 
 /**
- * 列取值约束文案(批131 悬停用):整数按 mysql 区间(BigInt 精确)、
- * varchar 按解析后长度;float/blob 无区间返回 null。
+ * column value-constraint text (batch 131 hover): integers by the mysql range (exact BigInt),
+ * varchar by its parsed length; float/blob have no range and return null.
  */
 export function describeColumnValueConstraint(field: TableFieldDescriptor): string | null {
   const columnType = resolveColumnValueType(field);
@@ -192,14 +192,14 @@ export function describeColumnValueConstraint(field: TableFieldDescriptor): stri
 }
 
 /**
- * 持久列的数据库容量说明(IDE-DB-001):可指定与否 + 未配置时的引擎默认 +
- * 上限与谁负责校验。引擎事实(entity_table_mysql.cpp):STRING/UNICODE 未配置
- * DatabaseLength(或 ≤0)时硬编码 255(:416-418);整型/浮点的 (N) 仅为显示
- * 宽度,未配置时引擎整段剥掉后缀建裸类型(:1643-1659);blob 族(PYTHON/
- * PY_DICT/PY_TUPLE/PY_LIST/BLOB/ARRAY/FIXED_DICT/ENTITYCALL/组件槽)一律
- * blob,DatabaseLength 不参与;VECTOR 合成列恒 float。引擎侧无上限校验,
- * 超限由 MySQL 在建表时报错(varchar 上限 65535 字节整行共享,utf8mb4 每
- * 字符最多 4 字节)。
+ * database capacity notes for persistent columns (IDE-DB-001): specifiable or not + the engine default when
+ * unconfigured + the upper bound and who validates it. Engine facts (entity_table_mysql.cpp): STRING/UNICODE
+ * without a configured DatabaseLength (or ≤0) is hard-coded to 255 (:416-418); the (N) of integers/floats is
+ * display width only — when unconfigured the engine strips the whole suffix and creates the bare type
+ * (:1643-1659); the blob family (PYTHON/PY_DICT/PY_TUPLE/PY_LIST/BLOB/ARRAY/FIXED_DICT/ENTITYCALL/component
+ * slots) is always blob and DatabaseLength does not participate; VECTOR synthesized columns are always float.
+ * The engine side has no upper-bound validation; over-length is reported by MySQL at table creation
+ * (varchar's 65535-byte cap is shared by the whole row; utf8mb4 is up to 4 bytes per character).
  */
 export function describeColumnCapacityNote(field: TableFieldDescriptor): string | null {
   const columnType = resolveColumnValueType(field);
@@ -208,7 +208,7 @@ export function describeColumnCapacityNote(field: TableFieldDescriptor): string 
     (field.databaseLength !== undefined && field.databaseLength > 0);
 
   if (columnType.kind === 'string') {
-    // databaseLengthSpecified 缺失(直造描述符/旧快照)时按「有效长度」中性表述
+    // when databaseLengthSpecified is missing (hand-built descriptors / old snapshots), phrase it neutrally as "effective length"
     const head = field.databaseLengthSpecified === undefined
       ? `长度可配(有效长度 ${columnType.length})`
       : specified
@@ -233,10 +233,10 @@ export function describeColumnCapacityNote(field: TableFieldDescriptor): string 
 }
 
 /**
- * types.xml 内建类型名的容量说明(IDE-DB-001):按解析后的内建类型分类。
- * 别名上的 <DatabaseLength> 不生效——引擎 loadTypes 对普通别名只复用目标
- * 类型实例(datatypes.cpp:174-180),长度只在 def 属性或 FIXED_DICT 子键
- * 声明处读取;未配置时引擎默认/上限同 describeColumnCapacityNote。
+ * capacity notes for built-in type names in types.xml (IDE-DB-001): classified by the resolved builtin type.
+ * <DatabaseLength> on an alias has no effect — the engine's loadTypes reuses the target type instance for plain
+ * aliases (datatypes.cpp:174-180); the length is read only at the def property or FIXED_DICT sub-key declaration
+ * site; when unconfigured the engine default/upper bound is the same as describeColumnCapacityNote.
  */
 export function describeBuiltinTypeCapacity(typeName: string): string | null {
   if (typeName === 'STRING' || typeName === 'UNICODE') {
@@ -255,10 +255,10 @@ export function describeBuiltinTypeCapacity(typeName: string): string | null {
 }
 
 /**
- * 按快照生成每张表的模拟行:根表 1 行(默认值行),ARRAY 子表 rowsPerChildTable
- * 行,组件子表 1 行;parentID 取父表首行 id,行 id 全局递增(引擎 AUTO_INCREMENT
- * 起点,真实读 dbInterface autoIncrementInit,serverconfig.cpp:1043-1045)。
- * 父表无行(嵌套数组外层 0 元素)时子表也不产行——引擎子表行恒有父 id。
+ * simulate rows for every table from the snapshot: root table 1 row (the default-value row), ARRAY child tables
+ * rowsPerChildTable rows, component child tables 1 row; parentID takes the parent table's first row id, row ids
+ * increment globally (the engine AUTO_INCREMENT start; the real value reads dbInterface autoIncrementInit,
+ * serverconfig.cpp:1043-1045). When the parent table has no rows (a nested array with 0 outer elements) the child * table yields no rows either — engine child-table rows always carry a parent id.
  */
 export function simulateInitialRows(
   snapshot: DatabaseSchemaSnapshot,
@@ -304,7 +304,7 @@ export function simulateInitialRows(
   return store;
 }
 
-/** 逐字段取 operation.values 覆盖值做型别/列存在性校验,返回 issues */
+/** validate each field's operation.values override value for type / column existence, returns issues */
 function validateOverrides(
   table: { name: string; fields: TableFieldDescriptor[] },
   values: Record<string, string | number>,
@@ -342,8 +342,8 @@ function validateOverrides(
 }
 
 /**
- * UNIQUE 冲突预检(引擎只靠 MySQL 索引失败返回,见文件头注):比对同表其余行
- * 同列值,值按 String 归一比较。excludeId 用于 UPDATE 自身行。
+ * UNIQUE-conflict pre-check (the engine only learns from the MySQL index failing; see the file header note): compare
+ * the same column across the table's other rows, values normalized by String. excludeId covers an UPDATE's own row.
  */
 function checkUniqueConflicts(
   table: { name: string; fields: TableFieldDescriptor[] },
@@ -383,8 +383,8 @@ function nextAutoId(rows: SimulatedRow[]): number {
 }
 
 /**
- * 应用一条行操作,产出操作后的状态与约束冲突提示。入参 store 不改写;
- * ok = issues 为空。删除按引擎递归清子表语义级联(remove_entity_helper.h:38-46)。
+ * apply one row operation, producing the post-operation state and constraint-conflict messages. The input store is never
+ * rewritten; ok = issues is empty. Deletion cascades per the engine's recursive child-table clearing (remove_entity_helper.h:38-46).
  */
 export function applyRowOperation(
   snapshot: DatabaseSchemaSnapshot,
@@ -452,7 +452,7 @@ export function applyRowOperation(
       issues,
       row.id
     );
-    // 严格引擎语义:任一 issue 即 UPDATE 不会落库,store 保持操作前状态
+    // strict engine semantics: any issue means the UPDATE never lands; the store keeps its pre-operation state
     if (issues.length === 0) {
       for (const [column, value] of overrides) {
         row.values[column] = value;
@@ -470,8 +470,8 @@ export function applyRowOperation(
       message: `id=${explicitId} 已存在(主键重复,引擎由 PRIMARY KEY 拒绝)`
     });
   }
-  // 严格引擎语义:MySQL 拒绝的语句(缺列/型别/直写 parentID/主键重复)在
-  // 模拟里同样不落行,store 即操作前状态
+  // strict engine semantics: a statement MySQL would reject (missing column / type / direct parentID write /
+  // duplicate primary key) likewise never lands a row in the simulation; the store is the pre-operation state
   if (issues.length > 0) {
     return { ok: false, issues, store: next };
   }
@@ -494,8 +494,8 @@ export function applyRowOperation(
   return { ok: issues.length === 0, issues, store: next };
 }
 
-/** 删除行后级联清理所有表中 parentID 指向该行(含被删子行的子行)的行:
- * 引擎递归清子表(remove_entity_helper.h:38-46),模拟用待删 id 闭包等价实现 */
+/** after deleting a row, cascade-clean every row whose parentID points at it in all tables (children of deleted children included):
+ * the engine recursively clears child tables (remove_entity_helper.h:38-46); the simulation implements this as a closure of ids to delete */
 function cascadeDeleteChildren(store: SimulatedRowStore, parentId: number): void {
   const pending = [parentId];
   while (pending.length > 0) {
@@ -515,14 +515,14 @@ function cascadeDeleteChildren(store: SimulatedRowStore, parentId: number): void
   }
 }
 
-/** mysql 文本转义(\ 与 '),与引擎 mysql_real_escape_string 的核心两字符同口径 */
+/** mysql text escaping (\ and '), matching the engine mysql_real_escape_string's core two characters */
 function escapeSqlText(text: string): string {
   return text.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
 /**
- * 单列 DDL 类型体(不含列名,批131 悬停复用):形态对齐引擎 CREATE/ALTER
- * 列定义(entity_table_mysql.cpp:379-395、:416-418、§4)。
+ * single-column DDL type body (no column name; reused by the batch 131 hover): the shape aligns with the engine's
+ * CREATE/ALTER column definitions (entity_table_mysql.cpp:379-395, :416-418, §4).
  */
 export function renderColumnDdlBody(field: TableFieldDescriptor): string {
   if (field.name === 'parentID') {
@@ -536,8 +536,8 @@ export function renderColumnDdlBody(field: TableFieldDescriptor): string {
     return 'blob';
   }
   if (columnType.kind === 'float') {
-    // VECTOR 合成列恒 float not null DEFAULT 0,无显示宽度(:741-749);
-    // FLOAT/DOUBLE 属性列同数字列走 @DATALEN+,DEFAULT 取 def 默认值(:666/:684)
+    // VECTOR synthesized columns are always float not null DEFAULT 0, no display width (:741-749);
+    // FLOAT/DOUBLE property columns go through @DATALEN+ like numeric columns; DEFAULT takes the def default (:666/:684)
     if (field.typeLabel.toLowerCase().startsWith('vector')) {
       return 'float not null DEFAULT 0';
     }
@@ -549,15 +549,15 @@ export function renderColumnDdlBody(field: TableFieldDescriptor): string {
   return digitColumnBody(field);
 }
 
-/** 单列 DDL 片段,形态对齐引擎 CREATE/ALTER 列定义(同上) */
+/** single-column DDL fragment, shaped like the engine's CREATE/ALTER column definitions (as above) */
 function renderColumnDdl(field: TableFieldDescriptor): string {
   return `${field.name} ${renderColumnDdlBody(field)}`;
 }
 
 /**
- * 属性数据库存储悬停文案(批131 用户令:完整 db.table.column + 引擎 DDL
- * 片段 + 具体大小限制,粘贴即用)。纯函数:列目标按表分组、同 DDL 列并作
- * 一条(向量三列);ARRAY/组件槽子表单列一条,说明去向与 parentID 关联。
+ * property database-storage hover text (batch 131 user order: complete db.table.column + the engine DDL fragment +
+ * concrete size limits, ready to paste). Pure function: column targets grouped per table, columns with the same DDL
+ * merged into one entry (the three vector columns); ARRAY/component-slot child tables get one column entry each, * with where it goes and the parentID link noted.
  */
 export function buildPropertyDatabaseStorageHover(
   storage: PropertyDatabaseStorageInfo | null
@@ -586,7 +586,7 @@ export function buildPropertyDatabaseStorageHover(
   }
 
   for (const [tableName, columns] of columnsByTable) {
-    // 同 DDL 列并一条(向量三列/同型 FIXED_DICT 键);异型键逐条展开
+    // columns with the same DDL merge into one entry (the three vector columns / same-typed FIXED_DICT keys); differently-typed keys expand per entry
     const columnsByBody = new Map<string, TableFieldDescriptor[]>();
     for (const column of columns) {
       const body = renderColumnDdlBody(column);
@@ -597,7 +597,7 @@ export function buildPropertyDatabaseStorageHover(
     for (const [body, group] of columnsByBody) {
       const names = group.map(column => `\`${column.name}\``).join('、');
       const constraint = describeColumnValueConstraint(group[0]);
-      // IDE-DB-001:取值约束与容量说明(可指定/引擎默认/上限)并在同组括注
+      // IDE-DB-001: value constraints and capacity notes (specifiable / engine default / upper bound) noted in the same group's parentheses
       const capacity = describeColumnCapacityNote(group[0]);
       const brackets = [
         ...(constraint ? [`取值 ${constraint}`] : []),
@@ -614,7 +614,7 @@ export function buildPropertyDatabaseStorageHover(
       ? `,元素行经 \`parentID\` 关联 \`${table.parentTableName}\``
       : '';
     parts.push(`子表 ${qualifiedTable(table.name)}(ARRAY/组件元素逐行一条${parentNote})`);
-    // 批B:子表悬停直接给出可粘贴的 JOIN 语句(属性→字段映射最容易错的地方)
+    // batch B: child-table hovers give a paste-ready JOIN statement directly (the easiest place to get the property→field mapping wrong)
     const joinSelect = renderChildTableJoinSelectFor(storage.database, table);
     if (joinSelect) {
       parts.push(`子表 JOIN: ${joinSelect}`);
@@ -624,9 +624,9 @@ export function buildPropertyDatabaseStorageHover(
   return parts.length > 0 ? parts.join('; ') : null;
 }
 
-/** 数字/浮点列类型体:显示宽度只在 def 声明 DatabaseLength 时输出
- * (引擎 datalength_==0 时整段剥掉 "(@DATALEN@)",:1643-1659);
- * unsigned 后缀按引擎模板排在宽度之后(int(@DATALEN@) unsigned) */
+/** numeric/float column type body: display width is emitted only when the def declares DatabaseLength
+ * (the engine strips the whole "(@DATALEN@)" when datalength_==0, :1643-1659);
+ * the unsigned suffix follows the engine template, after the width (int(@DATALEN@) unsigned) */
 function digitColumnBody(field: TableFieldDescriptor): string {
   const label = field.typeLabel;
   const unsignedSuffix = label.endsWith(' unsigned') ? ' unsigned' : '';
@@ -635,7 +635,7 @@ function digitColumnBody(field: TableFieldDescriptor): string {
   return `${base}${lengthPart}${unsignedSuffix} not null DEFAULT ${defaultRowValue(field)}`;
 }
 
-/** 索引片段:UNIQUE/INDEX 属性列(引擎 syncIndexToDB ADD {type} {name}({len}))与结构索引 */
+/** index fragment: UNIQUE/INDEX property columns (the engine's syncIndexToDB ADD {type} {name}({len})) and structural indexes */
 function renderIndexDdl(field: TableFieldDescriptor): string | null {
   if (field.indexType !== 'INDEX' && field.indexType !== 'UNIQUE') {
     return null;
@@ -648,9 +648,9 @@ function renderIndexDdl(field: TableFieldDescriptor): string | null {
 }
 
 /**
- * 每张表的完整 CREATE TABLE:引擎本体是 CREATE(id/parentID)+逐列 ALTER
- * (entity_table_mysql.cpp:390-395、:51-57),此处按快照列序内联为单语句,
- * 列型/默认值/索引与引擎逐项同形;无外键(引擎 DDL 无 FOREIGN KEY)。
+ * full CREATE TABLE per table: the engine itself does CREATE (id/parentID) plus per-column ALTER
+ * (entity_table_mysql.cpp:390-395, :51-57); here it is inlined into a single statement in snapshot column order,
+ * with column types/defaults/indexes matching the engine item by item; no foreign keys (the engine DDL has no FOREIGN KEY).
  */
 export function renderMysqlDdl(snapshot: DatabaseSchemaSnapshot): string {
   const sections: string[] = [];
@@ -688,7 +688,7 @@ export function renderMysqlDdl(snapshot: DatabaseSchemaSnapshot): string {
   return sections.join('\n\n');
 }
 
-/** 行数据 JSON:表名 → 行数组(id + 各列值),表序/行序按快照与模拟分配 */
+/** row-data JSON: table name → row array (id + each column's value); table/row order follows the snapshot and simulation assignment */
 export function renderRowsJson(snapshot: DatabaseSchemaSnapshot, store: SimulatedRowStore): string {
   const document: Record<string, unknown[]> = {};
   for (const table of snapshot.tables) {
@@ -698,10 +698,10 @@ export function renderRowsJson(snapshot: DatabaseSchemaSnapshot, store: Simulate
 }
 
 /**
- * INSERT 形态对齐引擎 sqlstatement.h:69-122(insert into tbl_X (cols) values(..);,
- * 引擎不含 id 列,由 AUTO_INCREMENT 分配)。引擎的 sm_autoLoad 由
- * entityShouldAutoLoad 单独 UPDATE(entity_table_mysql.cpp:766-775),导出语句
- * 把它并入 INSERT 以便单语句重建整行——差异已列入 SIMULATION_DIFFERENCES。
+ * INSERT shaped like the engine's sqlstatement.h:69-122 (insert into tbl_X (cols) values(..);,
+ * the engine omits the id column, assigned by AUTO_INCREMENT). The engine's sm_autoLoad is a separate UPDATE
+ * (entity_table_mysql.cpp:766-775); the exported statements fold it into the INSERT so one statement rebuilds the
+ * whole row — the difference is listed in SIMULATION_DIFFERENCES.
  */
 export function renderInsertStatements(snapshot: DatabaseSchemaSnapshot, store: SimulatedRowStore): string {
   const lines: string[] = [];
@@ -724,8 +724,8 @@ export function renderInsertStatements(snapshot: DatabaseSchemaSnapshot, store: 
 }
 
 /**
- * 与真实引擎的已知差异(如实登记,均带引擎出处;模拟功能不覆盖这些面):
- * 逐条说明见 docs/guide/database-simulation.md。
+ * known differences from the real engine (registered honestly, each with an engine source; the simulation does not
+ * cover these faces): item-by-item notes in docs/guide/database-simulation.md.
  */
 export const SIMULATION_DIFFERENCES: readonly string[] = [
   'redis 后端不模拟:引擎另有 kbe/src/lib/db_redis,快照与模拟按 mysql 单口径(审计块19 遗留①)',
@@ -741,7 +741,7 @@ export const SIMULATION_DIFFERENCES: readonly string[] = [
   'bigint 边界值经 JS number 有舍入,|值|>2^53 时型别校验按舍入后的值判定(引擎为 uint64 精确值)'
 ];
 
-/** 虚拟文档全量文本:DDL + 行 JSON + INSERT + 差异说明 */
+/** virtual document full text: DDL + row JSON + INSERT + difference notes */
 export function renderSimulationDocument(
   snapshot: DatabaseSchemaSnapshot | null,
   store: SimulatedRowStore | null
@@ -798,12 +798,12 @@ export function isDatabaseSimulationDocument(document: Pick<vscode.TextDocument,
   return document.uri.scheme === KBENGINE_DATABASE_SIMULATION_SCHEME;
 }
 
-/** 模拟虚拟文档 uri → 实体名(供导出默认文件名等使用) */
+/** simulated virtual document uri → entity name (for export default file names etc.) */
 export function getSimulationEntityName(uri: vscode.Uri): string {
   return decodeURIComponent(uri.path.replace(/^\/+/, '').replace(/\.dbsim$/, ''));
 }
 
-/** 实体名 → 模拟文档全文(快照缺失如实落空态,不虚构表结构) */
+/** entity name → simulated document full text (a missing snapshot honestly yields an empty state, no fabricated table structure) */
 export function buildDatabaseSimulationText(entityName: string): string {
   const snapshot = getDatabaseSchemaSnapshot(entityName);
   if (!snapshot) {
@@ -820,7 +820,7 @@ export class KBEngineDatabaseSimulationProvider implements vscode.TextDocumentCo
     return buildDatabaseSimulationText(getSimulationEntityName(uri));
   }
 
-  /** IDE-SCH-005:全部打开中的 .dbsim 文档重取(表前缀切换即刻换新表名) */
+  /** IDE-SCH-005: re-fetch all open .dbsim documents (a table-prefix switch swaps in the new table names immediately) */
   refresh(): void {
     for (const document of vscode.workspace.textDocuments) {
       if (document.uri.scheme === KBENGINE_DATABASE_SIMULATION_SCHEME) {

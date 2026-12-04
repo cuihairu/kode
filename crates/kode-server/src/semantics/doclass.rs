@@ -1,26 +1,26 @@
-//! KSEM-DOCLASS(RUST-112,旧 SEM-010)文档类别区分与重复定义检测(纯库
-//! 面,无 RPC/无 TS 消费)。
+//! KSEM-DOCLASS (RUST-112, formerly SEM-010) document classification and duplicate-definition detection (pure
+//! library face; no RPC, no TS consumer).
 //!
-//! 区分面:`classify_document` 把文档键按 KBEngine 路径约定归 [`DocClass`]——
-//! Python 实体脚本(`scripts/<Entity>.py` 根件 + `scripts/{base,cell,client}/
-//! <Entity>.py` 段件,nav [`super::nav::script_layout`] 同口径)/ Python 组件
-//! 脚本(`scripts/{base,cell}/components/<Name>.py`;引擎组件只装应用侧,
-//! client/components 不产此类,TS defMd5Check 组件脚本面同口径)/ def 三池
-//! (`def_kind_from_key` 同口径)/ entities.xml / types.xml / alias.xml / 其他。
+//! Classification: `classify_document` sorts document keys into [`DocClass`] by the KBEngine path conventions --
+//! Python entity scripts (`scripts/<Entity>.py` root file + `scripts/{base,cell,client}/
+//! <Entity>.py` segment files, same rule as nav [`super::nav::script_layout`]) / Python component
+//! scripts (`scripts/{base,cell}/components/<Name>.py`; engine components install app-side only,
+//! client/components yields no such class, same rule as the TS defMd5Check component-script face) / the three def
+//! pools (`def_kind_from_key` same rule) / entities.xml / types.xml / alias.xml / other.
 //!
-//! 重复定义检测三面(文件内重复已由 lint `duplicate-definition`/
-//! `duplicate-type-tag` 覆盖,此处只做跨文档/清单/Python 面):
-//! - `duplicate_defs`:跨文件同池同名 def(引擎装载序依文件系统,无显式
-//!   优先序——只报事实**不选 winner**,与 RUST-111 的 IDE 显式序消解不同);
-//! - `duplicate_registrations`:entities.xml 同名重复条目(引擎静默复用已有
-//!   模块 `registerNewScriptDefModule`,entitydef.cpp:255-262,第二条目及
-//!   其属性断言不生效、作者无感知——kode 如实报);
-//! - `duplicate_py_classes`:同文件重复类定义(Python 模块属性后见覆前,
-//!   引擎无诊断,kode 如实报)。
+//! Duplicate-definition detection, three faces (in-file duplicates are covered by the lint `duplicate-definition`/
+//! `duplicate-type-tag`; here only the cross-document / manifest / Python faces):
+//! - `duplicate_defs`: same-name def in one pool across files (engine load order follows the filesystem, no explicit
+//!   precedence -- report the fact only, **never pick a winner**, unlike the RUST-111 IDE explicit-order resolution);
+//! - `duplicate_registrations`: same-name duplicate entries in entities.xml (the engine silently reuses the existing
+//!   module `registerNewScriptDefModule`, entitydef.cpp:255-262; the second entry and
+//!   its property assertions take no effect, unnoticed by the author -- kode reports it as is);
+//! - `duplicate_py_classes`: same-file duplicate class definitions (Python module attributes: later ones shadow earlier,
+//!   the engine has no diagnostic, kode reports it as is).
 //!
-//! 组件绑定区分:`resolve_pool_ref` 把 def 属性类型名按三池(components/
-//! entities/interfaces)归类——组件绑定、实体引用、接口引用、多池命中
-//! (歧义全列不任取)、各池查无(builtin/类型图面由调用方续判)。
+//! Component-binding distinction: `resolve_pool_ref` sorts def property type names into the three pools (components/
+//! entities/interfaces) -- component binding, entity reference, interface reference, multi-pool hit
+//! (ambiguity fully listed, none picked arbitrarily), no hit in any pool (builtin/type-map faces left to the caller).
 
 use std::collections::BTreeMap;
 
@@ -32,8 +32,8 @@ use super::nav::{script_layout, PyFacet};
 use super::snapshot::ReferenceKind;
 use super::store::{def_kind_from_key, def_name_from_key};
 
-/// 池判别确定性序(枚举声明序;`ReferenceKind` 未派生 Ord,BTreeMap 键须
-/// 数值化)。
+/// Deterministic pool-disambiguation order (enum declaration order; `ReferenceKind` does not derive Ord, so BTreeMap keys
+/// must be numericized).
 fn kind_rank(kind: ReferenceKind) -> u8 {
     match kind {
         ReferenceKind::Entity => 0,
@@ -42,31 +42,31 @@ fn kind_rank(kind: ReferenceKind) -> u8 {
     }
 }
 
-/// 文档类别(路径判别)。
+/// Document category (path-based verdict).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DocClass {
-    /// Python 实体脚本(根件/段件,nav 布局口径)。
+    /// Python entity script (root/segment files, nav layout rule).
     PythonEntity(PyFacet),
-    /// Python 组件脚本(`scripts/{base,cell}/components/<Name>.py`;引擎组
-    /// 件只装应用侧,`client/components` 不产此类)。
+    /// Python component script (`scripts/{base,cell}/components/<Name>.py`; engine
+    /// components install app-side only, `client/components` yields no such class).
     PythonComponent(Facet),
-    /// def 三池(实体/接口/组件)。
+    /// The three def pools (entities/interfaces/components).
     Def(ReferenceKind),
     EntitiesXml,
     TypesXml,
     AliasXml,
-    /// 其余(Python 但非实体/组件脚本布局、未识别 XML、其他文件)。
+    /// Everything else (Python outside the entity/component script layouts, unrecognized XML, other files).
     Other,
 }
 
-/// 文档键 → 类别。判别序:`.py`(组件布局优先于实体布局)→ 已知 XML 名 →
-/// `.def`(三池)→ 其他。
+/// Document key -> category. Verdict order: `.py` (component layout before entity layout) -> known XML names ->
+/// `.def` (three pools) -> other.
 pub fn classify_document(key: &DocumentKey) -> DocClass {
     let path = key.uri.as_path();
     let basename = key.uri.basename();
     if basename.ends_with(".py") {
-        // 组件脚本:scripts/{base,cell}/components/<Name>.py(倒数第三段
-        // 须为角色目录、倒数第二段为 components)。
+        // Component script: scripts/{base,cell}/components/<Name>.py (the third-from-last segment
+        // must be a role directory and the second-from-last segment must be components).
         let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
         if segments.len() >= 3 {
             let role = segments[segments.len() - 3];
@@ -80,7 +80,7 @@ pub fn classify_document(key: &DocumentKey) -> DocClass {
                 if let Some(facet) = role_facet {
                     return DocClass::PythonComponent(facet);
                 }
-                // client/components 引擎不装载,落 Other(诚实:不给段腿)。
+                // client/components is not loaded by the engine, falls into Other (honest: no segment leg).
                 return DocClass::Other;
             }
         }
@@ -101,7 +101,7 @@ pub fn classify_document(key: &DocumentKey) -> DocClass {
     DocClass::Other
 }
 
-/// 跨文件同池同名 def 重复事实(文件键升序,确定性)。
+/// Cross-file same-pool same-name def duplicate facts (file keys ascending, deterministic).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DefDuplicateFact {
     pub kind: ReferenceKind,
@@ -109,8 +109,8 @@ pub struct DefDuplicateFact {
     pub files: Vec<String>,
 }
 
-/// 跨文档 def 同池同名重复(同池 ≥2 文件;池间同名不合并)。引擎装载序依
-/// 文件系统,本面只报事实不选 winner。
+/// Cross-document def same-pool same-name duplicates (>= 2 files in one pool; same names across pools are not merged). Engine load
+/// order follows the filesystem; this face only reports facts and picks no winner.
 pub fn duplicate_defs(keys: &[DocumentKey]) -> Vec<DefDuplicateFact> {
     let mut buckets: BTreeMap<(u8, String), Vec<String>> = BTreeMap::new();
     for key in keys {
@@ -138,7 +138,7 @@ pub fn duplicate_defs(keys: &[DocumentKey]) -> Vec<DefDuplicateFact> {
         .collect()
 }
 
-/// [`kind_rank`] 的逆映射(rank 常量与枚举一一对应)。
+/// Inverse map of [`kind_rank`] (rank constants map one-to-one onto the enum).
 fn rank_kind(rank: u8) -> ReferenceKind {
     match rank {
         0 => ReferenceKind::Entity,
@@ -147,14 +147,14 @@ fn rank_kind(rank: u8) -> ReferenceKind {
     }
 }
 
-/// entities.xml 同名重复条目事实(行 = parser 1 基;首见 + 后续全列)。
+/// entities.xml same-name duplicate entry facts (lines = parser 1-based; first occurrence + all later ones listed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistrationDuplicateFact {
     pub name: String,
     pub lines: Vec<usize>,
 }
 
-/// entities.xml 同名重复条目(引擎静默复用已有模块,第二条目不生效)。
+/// entities.xml same-name duplicate entries (the engine silently reuses the existing module; the second entry takes no effect).
 pub fn duplicate_registrations(entries: &[EntityEntry]) -> Vec<RegistrationDuplicateFact> {
     let mut seen: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for e in entries {
@@ -166,14 +166,14 @@ pub fn duplicate_registrations(entries: &[EntityEntry]) -> Vec<RegistrationDupli
         .collect()
 }
 
-/// 同文件重复类定义事实(行 = AST 0 基;首见 + 后续全列)。
+/// Same-file duplicate class definition facts (lines = AST 0-based; first occurrence + all later ones listed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PyClassDuplicateFact {
     pub class: String,
     pub lines: Vec<usize>,
 }
 
-/// 同文件重复类定义(模块属性后见覆前;文件直属类表按限定名判重)。
+/// Same-file duplicate class definitions (module attributes: later wins; the file-level class table dedupes by qualified name).
 pub fn duplicate_py_classes(symbols: &kode_python::model::AstSymbols) -> Vec<PyClassDuplicateFact> {
     let mut seen: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for c in &symbols.classes {
@@ -187,23 +187,23 @@ pub fn duplicate_py_classes(symbols: &kode_python::model::AstSymbols) -> Vec<PyC
         .collect()
 }
 
-/// def 属性引用的池归属(组件绑定区分)。
+/// Pool ownership of def property references (component-binding distinction).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PoolRef {
-    /// 组件绑定(components 池命中;文件键升序)。
+    /// Component binding (components pool hit; file keys ascending).
     Component(Vec<String>),
-    /// 实体引用(entities 池;文件键升序)。
+    /// Entity reference (entities pool; file keys ascending).
     Entity(Vec<String>),
-    /// 接口引用(interfaces 池;属性位不合法,事实照报,合法性归消费面)。
+    /// Interface reference (interfaces pool; illegal at the property position, the fact is still reported, legality belongs to the consumer face).
     Interface(Vec<String>),
-    /// 多池同名命中(歧义事实全列,不任取;桶序 = 枚举声明序)。
+    /// Multi-pool same-name hits (all ambiguous facts listed, none picked arbitrarily; bucket order = enum declaration order).
     Ambiguous(Vec<(ReferenceKind, Vec<String>)>),
-    /// 各池查无(builtin/类型图面由调用方续判)。
+    /// No hit in any pool (builtin/type-map faces left to the caller).
     NoPoolHit,
 }
 
-/// 属性类型名 → 池归属。按 (kind, name) 分桶收集全部命中文件(键升序);
-/// 恰一个池命中 → 对应变体;≥2 池命中 → `Ambiguous` 全列;零命中 →
+/// Property type name -> pool ownership. All hit files are collected into (kind, name) buckets (keys ascending);
+/// exactly one pool hit -> the matching variant; >= 2 pool hits -> `Ambiguous` with all listed; zero hits ->
 /// `NoPoolHit`。
 pub fn resolve_pool_ref(keys: &[DocumentKey], name: &str) -> PoolRef {
     let mut by_kind: BTreeMap<u8, Vec<String>> = BTreeMap::new();

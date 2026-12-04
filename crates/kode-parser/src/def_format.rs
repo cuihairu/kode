@@ -1,29 +1,29 @@
-//! `.def` 原生格式化核(KODE-SYN-006,评估结论见
-//! docs/design/def-formatter-evaluation.md 方案 B)。
+//! `.def` native formatting core (KODE-SYN-006; for the evaluation verdict see
+//! docs/design/def-formatter-evaluation.md option B).
 //!
-//! 纯函数核:kode-parser 的精确 span 树 → 行化渲染 → 行级极小编辑集。
-//! 零第三方依赖(铁律同 crate 头注),任何输入不 panic。
+//! Pure-function core: kode-parser's exact span tree -> line-based rendering -> a minimal line-level edit set.
+//! Zero third-party dependencies (iron rule, same as the crate header comment), never panics on any input.
 //!
-//! 规则(首版):
-//! - **缩进按深度**(默认 4 空格,官方 KBEngine `.def` 模板惯例);
-//! - **有语义的值文本按 span 逐字节回写**:属性值照原引号形态(单/双/未加
-//!   引号各自保形),实体解码后不再重编码;
-//! - **注释 / CDATA / 处理指令 / 声明整体逐字节保留**(首行缩进归一,块体原样);
-//! - **伪注释行(`#` 行首)逐字保留**——掩码函数把这类行变空白,因此它们在
-//!   解析树里藏在文本节点的空白中,本核按原始字节分类,不当空白丢;
-//! - **保守空行压缩**:连续空行压到一行,块首/块尾的结构换行不产空行;
-//! - **安全退回**:任何解析诊断(不完整 XML 在活编辑器里是常态)→ 零编辑,
-//!   绝不半改;渲染结果与原文逐字节相同 → 零编辑。
+//! Rules (first version):
+//! - **Indent by depth** (default 4 spaces, the official KBEngine `.def` template convention);
+//! - **Semantically meaningful value text is rewritten byte-for-byte by span**: attribute values keep their original quote form (single/double/
+//!   unquoted each keep their shape), entities are not re-encoded after decoding;
+//! - **Comments / CDATA / processing instructions / declarations preserved byte-for-byte as a whole** (first-line indent normalized, block body verbatim);
+//! - **Pseudo-comment lines (`#` at line start) preserved verbatim** - the mask function turns such lines into whitespace, so in the
+//!   parse tree they hide in the whitespace of text nodes; this core classifies by raw bytes and never drops them as whitespace;
+//! - **Conservative blank-line squeezing**: runs of blank lines squeeze to one; the structural newlines at block start/end produce no blank lines;
+//! - **Safe fallback**: any parse diagnostic (incomplete XML is the norm in a live editor) -> zero edits,
+//!   never a partial rewrite; a render byte-for-byte identical to the source -> zero edits.
 //!
-//! 幂等:对已格式化的文本再跑一次返回零编辑(见 tests/def_format_units.rs)。
+//! Idempotent: running it again on already-formatted text returns zero edits (see tests/def_format_units.rs).
 
 use crate::diag::Span;
 use crate::xml::{self, Document, NodeData};
 
-/// 格式化规则集(首版只有缩进尺寸;其余规则本核固定,见模块头注)。
+/// Formatting rule set (the first version has only the indent size; the other rules are fixed in this core, see the module header).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DefFormatOptions {
-    /// 每层缩进的空格数。
+    /// Number of spaces per indent level.
     pub indent_size: usize,
 }
 
@@ -33,7 +33,7 @@ impl Default for DefFormatOptions {
     }
 }
 
-/// 一条编辑:`[start, end)` 是**原文本**上的字节区间(`start == end` 为纯插入)。
+/// One edit: `[start, end)` is a byte range on the **original text** (`start == end` means a pure insertion).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DefFormatEdit {
     pub start: usize,
@@ -41,7 +41,7 @@ pub struct DefFormatEdit {
     pub text: String,
 }
 
-/// 渲染产物(格式化入口与测试共用):有解析诊断 → 原样返回输入。
+/// Render product (shared by the formatting entry point and tests): with parse diagnostics -> the input is returned as-is.
 pub fn format_def_text(text: &str, options: &DefFormatOptions) -> String {
     let doc = xml::parse(text, true);
     if !doc.diagnostics.is_empty() {
@@ -50,11 +50,11 @@ pub fn format_def_text(text: &str, options: &DefFormatOptions) -> String {
     render_document(&doc, text, options)
 }
 
-/// 一次解析两用:编辑集 + 解析诊断条数(单次 parse,不双算)。
+/// One parse, two uses: the edit set + the parse diagnostic count (single parse, not counted twice).
 ///
-/// `diagnostics` 供调用方把「零编辑」如实区分成两种口径:**已经格式化好**
-/// (诊断 0、编辑 0)还是**解析不通、安全退回**(诊断非 0、编辑 0)——后者必须
-/// 在编辑面上亮信息,不能当「无需格式化」静默。
+/// `diagnostics` lets callers honestly split "zero edits" into two cases: **already formatted**
+/// (0 diagnostics, 0 edits) vs **failed to parse, safe fallback** (nonzero diagnostics, 0 edits) - the latter must
+/// surface the information on the editing face, not stay silent as "nothing to format".
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DefFormatReport {
     pub edits: Vec<DefFormatEdit>,
@@ -77,12 +77,12 @@ pub fn format_def_report(text: &str, options: &DefFormatOptions) -> DefFormatRep
     DefFormatReport { edits, diagnostics }
 }
 
-/// 极小编辑集:把 `[start, end)` 区间换成 `text`。空 = 不改(已格式化/安全退回)。
+/// Minimal edit set: replace the `[start, end)` range with `text`. Empty = no change (already formatted/safe fallback).
 pub fn format_def_edits(text: &str, options: &DefFormatOptions) -> Vec<DefFormatEdit> {
     format_def_report(text, options).edits
 }
 
-/// 整个渲染器:根节点序列 → 行项序列,输出统一 LF、单一结尾换行。
+/// The whole renderer: root node sequence -> line item sequence, output normalized to LF with a single trailing newline.
 fn render_document(doc: &Document, orig: &str, options: &DefFormatOptions) -> String {
     let mut renderer = Renderer {
         doc,
@@ -99,10 +99,10 @@ fn render_document(doc: &Document, orig: &str, options: &DefFormatOptions) -> St
 
 struct Renderer<'a> {
     doc: &'a Document,
-    /// 原始文本:掩码严格等长,故 span 对原文件逐字节成立(伪注释靠它逐字回写)。
+    /// Raw text: the mask is strictly the same length, so spans hold byte-for-byte against the original file (pseudo-comments rely on it for verbatim rewrite).
     orig: &'a str,
     out: String,
-    /// 待定空行(压缩后的至多一行);下一行项发射时先落一行空白。
+    /// Pending blank line (at most one after squeezing); emitted as one blank line before the next line item.
     pending_blank: bool,
     options: &'a DefFormatOptions,
 }
@@ -114,7 +114,7 @@ impl Renderer<'_> {
         }
     }
 
-    /// 发射一个行项:待定空行先落一行,再缩进 + 内容 + 换行。
+    /// Emit one line item: the pending blank line lands first, then indent + content + newline.
     fn emit_line(&mut self, level: usize, content: &str) {
         if self.pending_blank {
             self.out.push('\n');
@@ -129,7 +129,7 @@ impl Renderer<'_> {
         self.pending_blank = true;
     }
 
-    /// 块体原语(注释/CDATA/PI/声明):首行缩进归一,块体逐字节原样拷贝。
+    /// Block-body primitives (comment/CDATA/PI/declaration): first-line indent normalized, block body copied byte-for-byte verbatim.
     fn emit_verbatim(&mut self, raw: &str, depth: usize) {
         if self.pending_blank {
             self.out.push('\n');
@@ -171,17 +171,17 @@ impl Renderer<'_> {
             };
             let after = bytes.get(attr.value_span.end).copied().unwrap_or(0);
             if (before == b'"' || before == b'\'') && before == after {
-                // 有引号值:值字节逐字保留(实体不重编码),引号照原形态
+                // Quoted value: value bytes preserved verbatim (entities not re-encoded), quotes keep their original form
                 open.push('=');
                 open.push(before as char);
                 open.push_str(slice_text(self.orig, attr.value_span));
                 open.push(before as char);
             }
-            // 无值属性 / 未加引号的值 / 值引号不闭合:解析侧各自带诊断 →
-            // 整档安全退回(见 format_def_text),渲染面不出现这些形态。
+            // Valueless attribute / unquoted value / unclosed value quote: the parser side carries its own diagnostics ->
+            // whole-document safe fallback (see format_def_text); these shapes never reach the render face.
         }
 
-        // 行项子节点(元素/注释/CDATA/PI)存在 → 块模式;纯文本可一行化
+        // Line-item children present (element/comment/CDATA/PI) -> block mode; pure text can be single-lined
         let has_line_children = e
             .children
             .iter()
@@ -195,17 +195,17 @@ impl Renderer<'_> {
         let text_trim = text_raw.trim();
         let has_pseudo = self.content_has_pseudo_line(e.content_span);
 
-        // 空内容(自闭合 / 纯空白内容)统一规范化为自闭合
+        // Empty content (self-closing / whitespace-only content) is uniformly normalized to self-closing
         if !has_line_children && !has_pseudo && text_trim.is_empty() {
             self.emit_line(depth, &format!("{open}/>"));
             return;
         }
-        // 单行内容:一行化(不跨行、无伪注释行、无行项子节点)
+        // Single-line content: single-line it (no line crossing, no pseudo-comment lines, no line-item children)
         if !has_line_children && !has_pseudo && !text_trim.contains('\n') {
             self.emit_line(depth, &format!("{open}>{text_trim}</{}>", e.name));
             return;
         }
-        // 块模式:开标签行 → 子节点行项 → 闭标签行
+        // Block mode: open-tag line -> child line items -> close-tag line
         self.emit_line(depth, &format!("{open}>"));
         for &c in &e.children {
             match &self.doc.nodes[c].data {
@@ -219,9 +219,9 @@ impl Renderer<'_> {
         self.emit_line(depth, &format!("</{}>", e.name));
     }
 
-    /// 文本节点 → 行项序列:伪注释行(`#` 行首,可带前导空白)逐字保留;
-    /// 内容行 trim(行内空白保留);空行压缩——节点首尾的换行是结构性分隔
-    /// (不产空行),其间的连续空行压到一行。
+    /// Text node -> line item sequence: pseudo-comment lines (`#` at line start, possibly with leading whitespace) kept verbatim;
+    /// content lines trimmed (intra-line whitespace kept); blank lines squeezed - the newlines at the node's start/end are structural separators
+    /// (producing no blank lines); blank-line runs between them squeeze to one.
     fn render_text(&mut self, raw: &str, depth: usize) {
         let mut blank_run = 0usize;
         let mut saw_item = false;
@@ -237,7 +237,7 @@ impl Renderer<'_> {
                 }
                 None => line.trim(),
             };
-            // 首个空行 run 的首个换行是结构性的(紧跟上一行项),故 -1
+            // The first newline of the first blank-line run is structural (right after the previous line item), hence -1
             let blanks = if saw_item || blank_run == 0 {
                 blank_run.min(1)
             } else {
@@ -250,18 +250,18 @@ impl Renderer<'_> {
             saw_item = true;
             self.emit_line(depth, content);
         }
-        // 尾部空行:最后一个换行归闭标签/下一行项,其余压一行
+        // Trailing blank lines: the last newline belongs to the close tag/next line item, the rest squeeze to one
         if saw_item && blank_run >= 2 {
             self.mark_blank();
         }
-        // 全空白节点(元素之间的缩进段):首个与末尾换行都是结构性的
+        // Whitespace-only node (indent run between elements): both the first and last newlines are structural
         if !saw_item && blank_run >= 3 {
             self.mark_blank();
         }
     }
 
-    /// `content_span` 内是否存在行首 `#` 行(掩码后它们变成空白,藏在文本
-    /// 节点里;渲染必须照原文逐字保留,不能当空白丢)。
+    /// Whether any line-start `#` lines exist within `content_span` (after masking they become whitespace, hiding in the
+    /// text node; the render must preserve them verbatim, never dropping them as whitespace).
     fn content_has_pseudo_line(&self, span: Span) -> bool {
         let bytes = self.orig.as_bytes();
         let start = span.start.min(bytes.len());
@@ -284,7 +284,7 @@ impl Renderer<'_> {
     }
 }
 
-/// 按 span 切原文(越界 clamp,不 panic);掩码严格等长,故对原文件逐字节成立。
+/// Slice the original text by span (clamped when out of range, no panic); the mask is strictly the same length, so this holds byte-for-byte against the original file.
 fn slice_text(orig: &str, span: Span) -> &str {
     let start = span.start.min(orig.len());
     let end = span.end.min(orig.len()).max(start);
@@ -306,7 +306,7 @@ fn is_space(b: u8) -> bool {
     b == b' ' || b == b'\t' || b == b'\r'
 }
 
-/// 行首(前导空白之后)是 `#` → 伪注释行;返回 `#` 的字节位。
+/// Line start (after leading whitespace) is `#` -> pseudo-comment line; returns the byte position of `#`.
 fn pseudo_hash_col(line: &str) -> Option<usize> {
     let bytes = line.as_bytes();
     let mut i = 0;
@@ -316,12 +316,12 @@ fn pseudo_hash_col(line: &str) -> Option<usize> {
     (i < bytes.len() && bytes[i] == b'#').then_some(i)
 }
 
-/// 行级极小编辑集:公共前缀/后缀行夹出差异中段;中段行级 LCS(规模有界,
-/// 超界整段一改——正确性不变,粒度变粗),走查把「删+插」连续段合成单条替换。
-/// 文本侧按行起点字节切片,故区间与字节精确一致(末行无换行也不多补一个)。
+/// Minimal line-level edit set: common prefix/suffix lines bracket the differing middle; the middle gets a line-level LCS (size-bounded,
+/// over the bound the whole segment becomes one edit - correctness unchanged, granularity coarser); the walk merges consecutive "delete+insert" runs into a single replacement.
+/// The text side is sliced by line-start bytes, so ranges match bytes exactly (no extra newline is added even when the last line has none).
 fn line_edits(orig: &str, new: &str) -> Vec<DefFormatEdit> {
-    // 行 = 含行尾换行的字节块(末行无换行则原样,空文本一行空串)——
-    // 行列精确平铺文本,行尾「有无换行」的差异以「替换该行」如实表达。
+    // Line = a byte chunk including the trailing newline (the last line without one stays as-is; empty text is one empty line) -
+    // lines tile the text exactly; the trailing "newline or not" difference is honestly expressed as "replace that line".
     let a: Vec<&str> = orig.split_inclusive('\n').collect();
     let b: Vec<&str> = new.split_inclusive('\n').collect();
     let mut pre = 0;
@@ -343,7 +343,7 @@ fn line_edits(orig: &str, new: &str) -> Vec<DefFormatEdit> {
     let n = mid_a.len();
     let m = mid_b.len();
     if n.saturating_mul(m) > LCS_CELL_LIMIT {
-        // 整段一改:原行区间 `[pre, pre+n)` 全换成新行(粒度变粗,结果不变)
+        // Whole-segment single edit: the original line range `[pre, pre+n)` is fully replaced by the new lines (coarser granularity, same result)
         return match make_edit(
             &a_starts,
             orig,
@@ -400,11 +400,11 @@ fn line_edits(orig: &str, new: &str) -> Vec<DefFormatEdit> {
     edits
 }
 
-/// LCS 表规模上限:中段两侧行数乘积超界即整段一改(不 O(n·m) 爆内存)。
+/// LCS table size cap: when the product of the middle's two side line counts exceeds it, the whole segment becomes one edit (no O(n*m) memory blowup).
 const LCS_CELL_LIMIT: usize = 1_000_000;
 
-/// 行起点表 + 末尾哨兵(`'\n'` 单字节,按行字节长累加;哨兵钉文本长,
-/// 末行无换行时不越界)。
+/// Line-start table + a trailing sentinel (`'\n'` is one byte, accumulated by line byte length; the sentinel pins the text length,
+/// so no out-of-bounds when the last line lacks a newline).
 fn line_starts(lines: &[&str], total: usize) -> Vec<usize> {
     let mut starts = Vec::with_capacity(lines.len() + 1);
     let mut acc = 0usize;
@@ -416,7 +416,7 @@ fn line_starts(lines: &[&str], total: usize) -> Vec<usize> {
     starts
 }
 
-/// 连续段起点:首个行号起,后续行号并入(只延长终点)。
+/// Consecutive run start: begins at the first line number; later line numbers merge in (only the end extends).
 fn extend(run: Option<(usize, usize)>, start: usize, end: usize) -> (usize, usize) {
     match run {
         Some((head, _)) => (head, end),
@@ -424,8 +424,8 @@ fn extend(run: Option<(usize, usize)>, start: usize, end: usize) -> (usize, usiz
     }
 }
 
-/// 一条编辑:原行区间 `[a0, a1)` 换成新行 `[b0, b1)`(绝对行号)。删行连
-/// 换行带走(取下一行起点);插行取零宽区间;新行文本按行起点字节切片。
+/// One edit: original line range `[a0, a1)` replaced by new lines `[b0, b1)` (absolute line numbers). Deleted lines take
+/// their newline along (use the next line's start); inserted lines use a zero-width range; new line text is sliced by line-start bytes.
 fn make_edit(
     a_starts: &[usize],
     orig: &str,

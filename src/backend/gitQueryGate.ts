@@ -1,33 +1,33 @@
 /**
- * IDE-GIT-011:历史查询收敛与缓存生命周期(全扩展历史的 Git 子进程协调门)。
- * 用户约束(2026-10-29):默认开启、按需查询——本门只在历史查询发起时生效,
- * 绝不预取/轮询;只协调**历史泳道**的 Git 子进程调用,不涉其它 Git 使用面。
- *
- * 语义(验收):
- * - **同查询合并**:相同 (cwd, args) 的并发查询共享一次子进程(排队中也合并)。
- * - **并发上限 2,高成本范围追踪最多 1 个**:`git log -L`(行段追踪)判为高成本
- *   (cost='range'),同时最多 1 个;其余标准查询合计最多 2 个。
- * - **等待队列有界**:排队满即拒绝新请求(返回 gate 拒绝结果,如实反馈,绝不
- *   无限堆积);重复选区「只留最新」由视图层代际守卫负责(本门按 identity 去重)。
- * - **缓存按 仓库/提交/路径/范围/查询选项 隔离并限制条目数与字节**:键 =
- *   (cwd, args)(编码仓库根、提交、路径、行段范围与查询选项),LRU 淘汰,条目数
- *   与总字节双上限;只缓存成功(ok)结果,失败/超时/取消不缓存。
- * - **提交内容缓存可复用**:`git show <commit>:<path>` 同键命中即复用。
- * - **日志页显式刷新重新获取 HEAD**:`bypassCache` 跳过读缓存但仍写回。
- * - **关闭视图/禁用/卸载取消 + 清理**:`dispose()` 取消全部在途/排队请求并清空
- *   缓存与队列,不残留 Git 子进程(经注入取消令牌终止子进程)。
- *
- * 纯状态机(可测)+ 注入 spawn/取消面;默认 spawn 走 IDE-GIT-003 有界只读执行器。
+ * IDE-GIT-011: history-query convergence and cache lifecycle (the Git subprocess coordination gate for the whole
+ * extension history face). User constraints (2026-10-29): on by default, query on demand — this gate acts only when a
+ * history query starts, never prefetching/polling; it coordinates only *history-lane* Git subprocess calls, no other
+ * Git usage face.
+*
+ * Semantics (acceptance):
+ * - **same-query merge**: concurrent queries with the same (cwd, args) share one subprocess (merged while queued too).
+ * - **concurrency cap 2, at most 1 high-cost range trace**: `git log -L` (line-range tracing) counts as high-cost
+ *   (cost='range'), at most 1 at a time; all other standard queries at most 2 combined.
+ * - **bounded wait queue**: a full queue rejects new requests (a gate rejection result, honest feedback, never
+ *   unbounded piling); "keep only the latest" for repeated selections is the view layer's generation-guard job (this
+ *   gate dedupes by identity).
+ * - **cache isolated by repo/commit/path/range/options with entry-count and byte caps**: key = (cwd, args) (encoding
+ *   repo root, commit, path, line-range, query options), LRU eviction, caps on both entry count and total bytes; only
+ *   successful (ok) results are cached — failure/timeout/cancel never.
+ * - **commit-content cache reusable**: `git show <commit>:<path>` with the same key hits and is reused.
+ * - **explicit log-page refresh re-fetches HEAD**: `bypassCache` skips the cache read but still writes back.
+ * - **close-view/disable/uninstall cancels + cleans up**: `dispose()` cancels all in-flight/queued requests and empties
+ *   the cache and queue, leaving no Git subprocess behind (terminated via the injected cancel token).  A pure state machine (testable) + injected spawn/cancel faces; the default spawn goes through the IDE-GIT-003 bounded read-only executor.
  */
 
 import { runGitReadOnly, type GitCancellationToken, type GitRunOptions, type GitRunOutcome } from './gitRunner';
 
-/** 高成本查询:`git log -L` 行段追踪(并发最多 1)。 */
+/** high-cost query: `git log -L` line-range tracing (at most 1 concurrent). */
 export type GitQueryCost = 'standard' | 'range';
 
 /**
- * 查询请求修饰(经门传播):token=调用方取消(关闭视图/卸载);bypassCache=
- * 显式刷新(日志页重新获取 HEAD,跳过读缓存但仍写回)。
+ * query-request modifiers (propagated through the gate): token = caller cancel (close view / uninstall);
+ * bypassCache = explicit refresh (the log page re-fetches HEAD: skip the cache read, still write back).
  */
 export interface GitQueryRequest {
   token?: GitCancellationToken;
@@ -35,8 +35,8 @@ export interface GitQueryRequest {
 }
 
 /**
- * 可取消信号源(provider 持有一份,dispose 时取消该视图全部在途查询;
- * 结构兼容 GitCancellationToken,可传 runGitReadOnly 终止子进程)。
+ * a cancellable signal source (the provider holds one; on dispose it cancels all in-flight queries of that view;
+ * structurally compatible with GitCancellationToken, passable to runGitReadOnly to terminate the subprocess).
  */
 export class GitCancelSource implements GitCancellationToken {
   private cancelled = false;
@@ -58,61 +58,61 @@ export class GitCancelSource implements GitCancellationToken {
   }
 }
 
-/** 由参数判成本:`-L` 即行段追踪(高成本),其余标准。 */
+/** cost judged from the args: `-L` means line-range tracing (high-cost); everything else is standard. */
 export function deriveQueryCost(args: readonly string[]): GitQueryCost {
   return args.includes('-L') ? 'range' : 'standard';
 }
 
-/** 查询身份键:cwd + 参数数组(编码仓库/提交/路径/范围/选项)。 */
+/** query identity key: cwd + the args array (encoding repo/commit/path/range/options). */
 export function gitQueryIdentity(cwd: string, args: readonly string[]): string {
   return `${cwd}\u001f${args.join('\u001f')}`;
 }
 
 /**
- * git log 不带显式修订范围时默认以 HEAD 为起点(审核发现修复):`git log`、
- * `git log -L s,e:path`、`git log --skip=N -- path` 等查询的结果随提交变化,
- * 须判 volatile 而不缓存(与 3c04ab2 的「HEAD 触达查询不缓存」一致)。
- * 判定 = 扫描 `--` 分隔符前的裸位置参数;`-L` 及其取值、其余选项不计入。
+ * git log without an explicit revision range starts at HEAD by default (audit-fix finding): queries like
+ * `git log`, `git log -L s,e:path`, `git log --skip=N -- path` change with new commits and must be judged
+ * volatile, not cached (matching 3c04ab2's "HEAD-touching queries are not cached"). The test = scan the bare
+ * positional args before the `--` separator; `-L` and its value, and other options, do not count.
  */
 function gitLogHasExplicitRevision(args: readonly string[]): boolean {
   for (let i = 1; i < args.length; i += 1) {
     const a = args[i];
-    if (a === '--') return false; // 分隔符后全为路径,此前无裸修订 → 隐式 HEAD
+    if (a === '--') return false; // everything after the separator is a path; no bare revision before it → implicit HEAD
     if (a.startsWith('-L')) {
-      // -L 行段追踪:分离形式取下一参为值(附值形式无下一参)
+      // -L line-range tracing: the detached form takes the next arg as its value (the attached form has no next arg)
       if (a === '-L') i += 1;
       continue;
     }
-    if (a.startsWith('-')) continue; // 其余选项(附值形式,不吞下一参)
-    return true; // 首个裸位置参数 = 显式修订范围
+    if (a.startsWith('-')) continue; // other options (attached-value form, not swallowing the next arg)
+    return true; // the first bare positional arg = an explicit revision range
   }
   return false;
 }
 
 /**
- * 判查询是否含易变引用:HEAD 引用（含裸 `HEAD` 与 `HEAD:<path>`、`HEAD~N` 等）
- * 的结果随提交/工作区变化——缓存这类查询会把过期 diff/HEAD 供后续用
- * （审核发现：修改/提交后再查范围历史会读到旧映射/旧历史）。
- * 固定 hash/路径/reflog/日期等不受影响；只读门仍放行全部查询。
+ * detect whether a query contains a volatile ref: results referencing HEAD (bare `HEAD`, `HEAD:<path>`,
+ * `HEAD~N` etc.) change with commits/workspace — caching such queries would serve a stale diff/HEAD later
+ * (audit finding: after edit/commit, a range-history query read the old mapping/old history). Fixed hashes/
+ * paths/reflog/dates are unaffected; the read-only gate still lets every query through.
  */
 export function queryTouchesHead(args: readonly string[]): boolean {
   if (args.some((arg) => /(^|[/~^])HEAD([:~^/]|$)/.test(arg))) return true;
-  // 隐式 HEAD:git log 无显式修订范围 → 默认 HEAD 为起点(审核发现修复)
+  // implicit HEAD: git log with no explicit revision range → HEAD is the default start (audit-fix finding)
   if (args[0] === 'log' && !gitLogHasExplicitRevision(args)) return true;
   return false;
 }
 
-/** 协调门限制与缓存上限(全部有界,绝不无界堆积)。 */
+/** coordination-gate limits and cache caps (all bounded, never unbounded piling). */
 export interface GitQueryGateLimits {
-  /** 并发子进程总数上限(默认 2)。 */
+  /** concurrent-subprocess total cap (default 2). */
   maxConcurrent: number;
-  /** 高成本(`git log -L`)并发上限(默认 1)。 */
+  /** high-cost (`git log -L`) concurrency cap (default 1). */
   maxRangeConcurrent: number;
-  /** 等待队列上限(默认 8;满即拒绝新请求)。 */
+  /** wait-queue cap (default 8; full = new requests rejected). */
   maxQueue: number;
-  /** 缓存条目数上限(默认 128)。 */
+  /** cache entry-count cap (default 128). */
   maxCacheEntries: number;
-  /** 缓存总字节上限(默认 8 MiB;stdout+stderr 计)。 */
+  /** cache total-byte cap (default 8 MiB; stdout+stderr counted). */
   maxCacheBytes: number;
 }
 
@@ -120,9 +120,9 @@ export function defaultGitQueryGateLimits(): GitQueryGateLimits {
   return { maxConcurrent: 2, maxRangeConcurrent: 1, maxQueue: 8, maxCacheEntries: 128, maxCacheBytes: 8 * 1024 * 1024 };
 }
 
-/** 注入面:spawn(默认只读执行器)与取消/计时(测试可控)。 */
+/** injection face: spawn (default read-only executor) and cancel/timing (test-controlled). */
 export interface GitQueryGateDeps {
-  /** 跑一条只读 Git(默认 runGitReadOnly;经门调度后调用)。 */
+  /** run one read-only Git command (default runGitReadOnly; invoked after gate scheduling). */
   spawn(args: readonly string[], options: GitRunOptions): Promise<GitRunOutcome>;
 }
 
@@ -148,9 +148,9 @@ interface PendingEntry {
 }
 
 /**
- * 历史查询协调门(单例;extension 装配层持有)。
- * 调度 = 去重(排队+运行共享)→ 缓存 → 并发槽(2/1) → 有界队列 → 注入 spawn。
- * 结算:成功写缓存(ok 且可缓存);取消/超时/失败不写。dispose 取消全部并清缓存。
+ * history-query coordination gate (singleton; held by the extension assembly layer).
+ * Scheduling = dedupe (queued+running share) → cache → concurrency slots (2/1) → bounded queue → injected spawn.
+ * Settlement: success writes the cache (ok and cacheable); cancel/timeout/failure do not. dispose cancels all and clears the cache.
  */
 export class GitQueryGate {
   private readonly limits: GitQueryGateLimits;
@@ -169,35 +169,35 @@ export class GitQueryGate {
     this.deps = { ...defaultGitQueryGateDeps(), ...(deps ?? {}) };
   }
 
-  /** 当前运行中的子进程数(测试探针)。 */
+  /** currently running subprocess count (test probe). */
   runningCount(): number {
     return this.running;
   }
 
-  /** 当前排队请求数(测试探针)。 */
+  /** currently queued request count (test probe). */
   queuedCount(): number {
     return this.queue.length;
   }
 
-  /** 缓存条目数(测试探针)。 */
+  /** cache entry count (test probe). */
   cacheCount(): number {
     return this.cache.size;
   }
 
-  /** 缓存字节数(测试探针,IDE-GIT-012 宿主影响验收口径)。 */
+  /** cache byte count (test probe, the IDE-GIT-012 host-impact acceptance face). */
   cacheBytes(): number {
     return this.cachedBytes;
   }
 
-  /** 累计启动的 Git 子进程数(测试探针,IDE-GIT-012 记录 Git 调用数)。 */
+  /** cumulative Git subprocess launches (test probe; IDE-GIT-012 records the Git call count). */
   spawnCount(): number {
     return this.spawns;
   }
 
   /**
-   * 经门运行一条历史 Git 查询。
-   * 同 (cwd, args) 在途/排队 → 合并共享;缓存命中(非 bypassCache)→ 立即返回;
-   * 并发/排队超限 → gate 拒绝结果;dispose 后 → 拒绝。结算成功且 ok 写缓存。
+   * Run one history Git query through the gate.
+   * Same (cwd, args) in flight/queued → merge and share; cache hit (non-bypassCache) → return immediately;
+   * concurrency/queue over the limit → a gate-rejected result; after dispose → reject. A successful, ok settlement writes the cache.
    */
   run(args: readonly string[], options: GitRunOptions, opts?: { bypassCache?: boolean }): Promise<GitRunOutcome> {
     const identity = gitQueryIdentity(options.cwd, args);
@@ -209,18 +209,18 @@ export class GitQueryGate {
       return Promise.resolve({ kind: 'spawn', message: '历史查询已停用(功能已卸载)' });
     }
     if (options.token?.isCancellationRequested) {
-      // 预取消短路:不占并发槽、不启动子进程。
+      // pre-cancelled short-circuit: takes no concurrency slot, starts no subprocess.
       return Promise.resolve({ kind: 'cancelled' });
     }
-    // 同查询合并:在途或排队(无论 cost)共享一次。
+    // same-query merge: in flight or queued (whatever the cost), share one run.
     const existing = this.pending.get(identity);
     if (existing) {
-      // 后加入调用方共享同一次子进程,但其取消语义必须并入:
-      // 只有当前无人需要(所有 caller 都取消)或门侧取消才终止查询。
+      // later callers share the same subprocess, but their cancellation semantics must fold in:
+      // the query terminates only when nobody needs it (all callers cancelled) or the gate itself cancels.
       existing.addCaller(options.token);
       return existing.promise;
     }
-    // 缓存命中(显式刷新 bypassCache 跳过读;易变查询一律不读——HEAD 会变)。
+    // cache hit (an explicit refresh bypassCache skips the read; volatile queries never read — HEAD moves).
     if (!bypassCache && !volatile) {
       const hit = this.cache.get(identity);
       if (hit) {
@@ -229,8 +229,8 @@ export class GitQueryGate {
     }
 
     const signal = new GitCancelSource();
-    // 子进程只认门侧 signal:调用方取消不直接终止共享查询(须全部 caller
-    // 都取消或门侧取消才 signal.cancel),否则一个视图取消会误杀另一视图。
+    // the subprocess only honors the gate-side signal: a caller cancel does not directly kill a shared query (all callers
+    // must cancel, or the gate cancels, before signal.cancel) — otherwise one view's cancel would wrongly kill another's.
     const runOptions = { ...options, token: signal };
 
     let resolvePromise!: (o: GitRunOutcome) => void;
@@ -266,12 +266,12 @@ export class GitQueryGate {
       }
     });
 
-    // 排队的重复选区只留最新:排队中同 identity 的新请求已在上方合并,
-    // 不同 identity 不互斥(视图层代际守卫处理"只留最新")。
+    // queued duplicate selections keep only the latest: a new queued request with the same identity is merged above;
+    // different identities do not exclude each other (the view-layer generation guard handles "keep latest").
     if (this.canStart(cost)) {
       this.start(request);
     } else if (this.queue.length >= this.limits.maxQueue) {
-      // 有界队列满:拒绝新请求(不堆积;结算 pending)。
+      // bounded queue full: reject new requests (no piling up; settle pending).
       this.pending.delete(identity);
       resolvePromise({ kind: 'spawn', message: '历史查询队列已满,请稍后重试' });
     } else {
@@ -280,7 +280,7 @@ export class GitQueryGate {
     return promise;
   }
 
-  /** 显式刷新:跳过读缓存(仍写回);仅对缓存键生效。 */
+  /** explicit refresh: skip the cache read (still writes back); affects only the cache key. */
   invalidate(identity: string): void {
     const hit = this.cache.get(identity);
     if (hit) {
@@ -289,15 +289,15 @@ export class GitQueryGate {
     }
   }
 
-  /** 清空缓存(条目数/字节归零)。 */
+  /** clear the cache (entry count / bytes back to zero). */
   clearCache(): void {
     this.cache.clear();
     this.cachedBytes = 0;
   }
 
   /**
-   * 取消全部在途与排队请求并清缓存(禁用配置触发),但**门保持可用**——
-   * 重新启用后新查询照常受理(区别于终态 dispose)。
+   * Cancel all in-flight and queued requests and clear the cache (triggered by the disable config), but the
+   * **gate stays usable** — after re-enabling, new queries are accepted as usual (unlike terminal dispose).
    */
   cancelAll(): void {
     const queued = this.queue.splice(0, this.queue.length);
@@ -312,8 +312,8 @@ export class GitQueryGate {
   }
 
   /**
-   * 关闭/禁用/卸载:取消全部在途与排队请求(子进程经取消令牌终止),
-   * 清空队列与缓存。幂等;之后 run 返回拒绝结果。
+   * Close/disable/unload: cancel all in-flight and queued requests (subprocesses terminated via cancel tokens),
+   * clear the queue and the cache. Idempotent; afterwards run returns a rejected result.
    */
   dispose(): void {
     if (this.disposed) return;
@@ -349,7 +349,7 @@ export class GitQueryGate {
         this.finish(request, outcome);
       })
       .catch(() => {
-        // spawn 抛异常(理论上 runGitReadOnly 不抛):按启动失败映射。
+        // spawn throws (runGitReadOnly should never throw): map as a launch failure.
         this.finish(request, { kind: 'spawn', message: 'Git 进程启动失败' });
       });
   }
@@ -359,7 +359,7 @@ export class GitQueryGate {
     this.running -= 1;
     this.pending.delete(request.identity);
     request.resolve(outcome);
-    // 释放槽后补位下一个可启动请求(有界队列)。
+    // after releasing a slot, promote the next startable request (bounded queue).
     this.drain();
   }
 
@@ -379,7 +379,7 @@ export class GitQueryGate {
     if (existing) this.cachedBytes -= existing.bytes;
     this.cache.set(identity, { outcome, bytes });
     this.cachedBytes += bytes;
-    // LRU:超条目数或超字节时逐最旧(按插入序近似 LRU)淘汰。
+    // LRU: when over the entry count or byte cap, evict the oldest (insertion-order approximate LRU).
     while (this.cache.size > this.limits.maxCacheEntries || this.cachedBytes > this.limits.maxCacheBytes) {
       const oldest = this.cache.keys().next();
       if (oldest.done) break;
@@ -392,5 +392,5 @@ export class GitQueryGate {
   }
 }
 
-/** 共享单例(extension 装配层注入各查询默认面;测试各自新建实例)。 */
+/** shared singleton (the assembly layer injects it as the default face for each query; tests build their own instances). */
 export const sharedGitQueryGate = new GitQueryGate();

@@ -1,12 +1,12 @@
-// SemanticTokens 决策核(RUST-144 批 3,新面):python 文件结构符号语义
-// ——class/方法/模块级函数声明名、def 形参名、装饰器名,共 5 类 token
-// (语法关键字/字符串面留给 TextMate grammar,不与之重叠)。纯函数零
-// RPC,解析复用 def_param_hints(python_code_lines/python_statements/
-// parse_python_file/parse_def_signature 同一套 def 行扫描,口径一致),全程
-// UTF-16 单元域。诚实边界:self.X 属性访问与局部变量面不做(与
-// Pylance 冲突大+需 self scope 分析,后续批次按 RUST-148 冲突矩阵裁
-// 度);跨行 def 形参随 KODE-SYN-004 掩码行核支持(形参 span 落各自
-// 所在行,与 inlay 同核)。
+// SemanticTokens decision core (RUST-144 batch 3, new face): python file structural symbol semantics
+// — class/method/module-level function declaration names, def parameter names, decorator names, 5 token kinds total
+// (syntax keywords/string literals are left to the TextMate grammar, no overlap with it). Pure functions, zero
+// RPC; parsing reuses def_param_hints (python_code_lines/python_statements/
+// parse_python_file/parse_def_signature — one and the same def-line scan, consistent convention), all in a
+// UTF-16 unit domain. Honest boundary: self.X property access and the local variable face are not done (large
+// conflict with Pylance + needs self scope analysis; later batches will rule by the RUST-148 conflict matrix);
+// multi-line def parameters ride on KODE-SYN-004 masked-line core support (each parameter span lands on its
+// own line, same core as inlay).
 use crate::def_param_hints::{
     index_from, is_ident_start, is_ident_unit, parse_def_signature, parse_python_file,
     python_code_lines, python_statements, units, units_to_string,
@@ -14,23 +14,23 @@ use crate::def_param_hints::{
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-/// legend 顺序即编码 typeIndex(与 TS semanticTokens.ts 同序,勿改序)。
+/// The legend order is the encoded typeIndex (same order as TS semanticTokens.ts; do not reorder).
 pub const SEMANTIC_TOKEN_TYPES: [&str; 5] = ["class", "function", "method", "parameter", "macro"];
 
 pub const SEMANTIC_TOKEN_MODIFIERS: [&str; 2] = ["declaration", "async"];
 
-/// 结构符号 span(与 TS SemanticTokenSpan 同形;`type` 字段经 serde rename)。
+/// Structural symbol span (same shape as TS SemanticTokenSpan; the `type` field goes through serde rename).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SemanticTokenSpan {
-    /// 0 起行
+    /// 0-based line
     pub line: usize,
-    /// 行内 0 起 UTF-16 列
+    /// 0-based UTF-16 column within the line
     pub start_character: usize,
     pub length: usize,
     #[serde(rename = "type")]
     pub token_type: String,
-    /// 'declaration' 声明位;'async' async def(声明名与形参都可带)
+    /// 'declaration' declaration position; 'async' async def (both declaration name and params can carry it)
     pub modifiers: Vec<String>,
 }
 
@@ -57,7 +57,7 @@ fn ident_end(u: &[u16], mut i: usize) -> usize {
     i
 }
 
-/// `/^\s*class\s+([A-Za-z_]\w*)/` 同构:返回 (名字, 匹配尾 UTF-16 列)。
+/// `/^\s*class\s+([A-Za-z_]\w*)/` isomorph: returns (name, matched-tail UTF-16 column).
 fn match_class_name(line: &str) -> Option<(String, usize)> {
     let u = units(line);
     let mut i = skip_js_space(&u, 0);
@@ -75,8 +75,8 @@ fn match_class_name(line: &str) -> Option<(String, usize)> {
     Some((units_to_string(&u[name_start..end]), end))
 }
 
-/// `/^\s*(async\s+)?def\s+([A-Za-z_]\w*)/` 同构:返回 (async?, 名字, 匹配
-/// 尾 UTF-16 列)。async 分支不成立时回退裸 def 分支(正则回溯语义)。
+/// `/^\s*(async\s+)?def\s+([A-Za-z_]\w*)/` isomorph: returns (async?, name, matched
+/// tail UTF-16 column). When the async branch does not hold, falls back to the bare def branch (regex backtracking semantics).
 fn match_def_head(text: &str) -> Option<(bool, String, usize)> {
     let u = units(text);
     let i = skip_js_space(&u, 0);
@@ -115,7 +115,7 @@ fn match_def_head(text: &str) -> Option<(bool, String, usize)> {
     Some((is_async, units_to_string(&u[name_start..end]), end))
 }
 
-/// `/^\s*@\s*([A-Za-z_][\w.]*)/` 同构:返回 (装饰器全表达式, 匹配尾 UTF-16 列)。
+/// `/^\s*@\s*([A-Za-z_][\w.]*)/` isomorph: returns (decorator full expression, matched-tail UTF-16 column).
 fn match_decorator(text: &str) -> Option<(String, usize)> {
     let u = units(text);
     let mut i = skip_js_space(&u, 0);
@@ -134,7 +134,7 @@ fn match_decorator(text: &str) -> Option<(String, usize)> {
     Some((units_to_string(&u[name_start..i]), i))
 }
 
-/// `/^\s*async\s+def\s/` 同构(掩码行 async 判定)。
+/// `/^\s*async\s+def\s/` isomorph (masked-line async detection).
 fn is_async_def_line(line: &str) -> bool {
     let u = units(line);
     let mut i = skip_js_space(&u, 0);
@@ -151,10 +151,10 @@ fn is_async_def_line(line: &str) -> bool {
     i < u.len() && is_js_space(u[i])
 }
 
-/// def 形参 span(KODE-SYN-004:掩码行域跨行核,与 inlay 同一套
-/// parse_def_signature;site.params 已剥首参 self/cls——本扩展 parameter
-/// 语义=RPC 形参,接收者不是形参,与 inlay/签名 formatter 同口径;每个
-/// 形参 span 落其自身所在行)。
+/// def parameter spans (KODE-SYN-004: masked-line domain cross-line core, the same
+/// parse_def_signature as inlay; site.params has already stripped the first self/cls param — this extension's parameter
+/// semantics = RPC params; the receiver is not a parameter, same convention as inlay/signature formatter; each
+/// parameter span lands on the line it sits on).
 #[allow(clippy::too_many_arguments)]
 fn collect_parameter_spans(
     masked_lines: &[String],
@@ -184,15 +184,15 @@ fn collect_parameter_spans(
     }
 }
 
-/// 提取结构符号 span(按行/列升序,无去重——同一 token 只会由单一规则产
-/// 出)。任何 python 文件都出(语言级结构语义,无实体段闸);空文件/无符
-/// 号文件返回空数组。
+/// Extract structural symbol spans (line/column ascending, no dedup — a single token can only be produced
+/// by one rule). Emitted for any python file (language-level structural semantics, no entity-section gate); empty files/
+/// symbol-free files return an empty array.
 pub fn build_semantic_token_spans(text: &str) -> Vec<SemanticTokenSpan> {
     let masked_lines = python_code_lines(text);
     let parsed = parse_python_file(text);
     let mut spans: Vec<SemanticTokenSpan> = Vec::new();
 
-    // 类声明名(掩码行内 class 后名字;掩码位置不变故列对齐原文)
+    // Class declaration name (the name after class within the masked line; mask positions unchanged, so columns align with the raw text)
     for cls in &parsed {
         let line_text = masked_lines
             .get(cls.start_line)
@@ -212,7 +212,7 @@ pub fn build_semantic_token_spans(text: &str) -> Vec<SemanticTokenSpan> {
         }
     }
 
-    // 方法声明名(parse_python_file methods 表,行/列直用;async 从掩码行判)
+    // Method declaration names (parse_python_file methods table, row/col used directly; async judged from the masked line)
     let mut class_bound_def_lines: HashSet<usize> = HashSet::new();
     for cls in &parsed {
         for (method_name, line, character) in &cls.methods {
@@ -232,7 +232,7 @@ pub fn build_semantic_token_spans(text: &str) -> Vec<SemanticTokenSpan> {
         }
     }
 
-    // 语句面:模块级 def(function)/装饰器(macro)
+    // Statement face: module-level def (function)/decorators (macro)
     for statement in python_statements(text) {
         let mut handled = false;
         if let Some((is_async, name, match_end)) = match_def_head(&statement.text) {
@@ -279,7 +279,7 @@ pub fn build_semantic_token_spans(text: &str) -> Vec<SemanticTokenSpan> {
         }
     }
 
-    // 形参:类方法 def 行(parse_python_file 表给的行/列)
+    // Parameters: class method def lines (row/col from the parse_python_file table)
     for cls in &parsed {
         for (method_name, line, character) in &cls.methods {
             let masked = masked_lines.get(*line).map(String::as_str).unwrap_or("");
@@ -307,9 +307,9 @@ pub fn build_semantic_token_spans(text: &str) -> Vec<SemanticTokenSpan> {
     spans
 }
 
-/// LSP 相对编码:[deltaLine, deltaStartChar, length, typeIndex,
-/// modifierBitmask]。span 须已按行/列升序(build 保证);legend 索引由
-/// SEMANTIC_TOKEN_TYPES/MODIFIERS 定,未知类型报错(装配面 bug 早爆)。
+/// LSP relative encoding: [deltaLine, deltaStartChar, length, typeIndex,
+/// modifierBitmask]. spans must already be line/column ascending (the build guarantees it); the legend index is
+/// set by SEMANTIC_TOKEN_TYPES/MODIFIERS; unknown types error (assembly-face bugs blow up early).
 pub fn encode_semantic_tokens(spans: &[SemanticTokenSpan]) -> Result<Vec<u32>, String> {
     let mut data: Vec<u32> = Vec::new();
     let mut prev_line = 0usize;
@@ -344,14 +344,14 @@ pub fn encode_semantic_tokens(spans: &[SemanticTokenSpan]) -> Result<Vec<u32>, S
     Ok(data)
 }
 
-/// 语料条目(py 源)。
+/// Corpus entry (py source).
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SemanticCorpusEntry {
     pub name: String,
     pub text: String,
 }
 
-/// 探测面:span 提取 / 相对编码。
+/// Probe face: span extraction / relative encoding.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "face", rename_all = "camelCase")]
 pub enum SemanticProbe {
@@ -359,7 +359,7 @@ pub enum SemanticProbe {
     Encoded { corpus: String },
 }
 
-/// 产出面(与 Probe 一一对应)。
+/// Production face (one-to-one with Probe).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "face", rename_all = "camelCase")]
 pub enum SemanticProbeOutcome {
@@ -367,7 +367,7 @@ pub enum SemanticProbeOutcome {
     Encoded { data: Vec<u32> },
 }
 
-/// golden 文件形态。
+/// Golden file shape.
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SemanticTokensGolden {
     pub generator: String,
@@ -378,9 +378,9 @@ pub struct SemanticTokensGolden {
 
 pub const GOLDEN_REL_PATH: &str = "crates/kode-server/tests/golden/semantic-tokens-parity.json";
 
-// SemanticCorpusEntry 也要 serde(golden 序列化)。
-/// golden 语料:8 族(全类提取/伪声明/嵌套类/CJK 列域/async 面/装饰器
-/// 变体/注解与星形参/纯注释空产出)。
+// SemanticCorpusEntry also needs serde (golden serialization).
+/// Golden corpus: 8 families (full-class extraction/pseudo declarations/nested classes/CJK column domain/async face/decorator
+/// variants/annotations and star params/comments-only empty output).
 fn semantic_corpus() -> Vec<SemanticCorpusEntry> {
     vec![
         SemanticCorpusEntry {
@@ -573,17 +573,17 @@ mod tests {
                 .map(|span| span.token_type.as_str())
                 .collect()
         };
-        // 行 0 import 无符号
+        // Line 0 import has no symbols
         assert_eq!(kind(0), Vec::<&str>::new());
-        // 行 2 装饰器 macro
+        // Line 2 decorator macro
         assert_eq!(kind(2), vec!["macro"]);
-        // 行 3 class
+        // Line 3 class
         assert_eq!(kind(3), vec!["class"]);
-        // 行 4 async def:method+2 形参(self 不算)
+        // Line 4 async def: method + 2 params (self does not count)
         assert_eq!(kind(4), vec!["method", "parameter", "parameter"]);
-        // 行 7 普通方法(无形参)
+        // Line 7 ordinary method (no params)
         assert_eq!(kind(7), vec!["method"]);
-        // 行 10 模块级 function+2 形参
+        // Line 10 module-level function + 2 params
         assert_eq!(kind(10), vec!["function", "parameter", "parameter"]);
         let shoot = spans
             .iter()
@@ -619,7 +619,7 @@ mod tests {
         let spans = build_semantic_token_spans(text);
         assert!(spans.iter().any(|span| span.token_type == "class"));
         assert!(!spans.iter().any(|span| span.token_type == "function"));
-        // 跨行 def(KODE-SYN-004):方法名出,形参落各自所在行(a 行3/b 行4)
+        // Multi-line def (KODE-SYN-004): method name emitted, params land on their own lines (a on line 3/b on line 4)
         assert!(spans.iter().any(|span| span.token_type == "method"));
         let params: Vec<&SemanticTokenSpan> = spans
             .iter()
@@ -676,12 +676,12 @@ mod tests {
                 modifiers: vec!["declaration".into()],
             },
         ];
-        // 行 3→4 deltaLine=1(deltaStart 绝对),行 4 内 deltaStart=20-13
+        // Line 3→4 deltaLine=1 (deltaStart absolute), within line 4 deltaStart=20-13
         assert_eq!(
             encode_semantic_tokens(&spans).expect("encode"),
             vec![3, 6, 6, 0, 1, 1, 13, 5, 2, 3, 0, 7, 6, 3, 1]
         );
-        // 同行首 token deltaStart 为绝对列
+        // The first token on a line has an absolute deltaStart column
         let same_line = vec![
             SemanticTokenSpan {
                 line: 0,
@@ -702,7 +702,7 @@ mod tests {
             encode_semantic_tokens(&same_line).expect("encode"),
             vec![0, 2, 3, 0, 0, 0, 7, 3, 4, 0]
         );
-        // 未知类型报错
+        // Unknown type errors
         assert!(encode_semantic_tokens(&[SemanticTokenSpan {
             line: 0,
             start_character: 0,

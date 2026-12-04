@@ -1,38 +1,38 @@
-//! INDEX-DISCIPLINE-001 ③:python 索引输入语法门——轻量预检纯核(Rust 主
-//! 路径,TS 侧 `src/backend/syntaxGate.ts` 镜像回退同构)。
+//! INDEX-DISCIPLINE-001 (3): python index-input syntax gate - a lightweight precheck pure core (Rust main
+//! path; the TS side `src/backend/syntaxGate.ts` mirrors it as an isomorphic fallback).
 //!
-//! 用户令(2026-11-18):「py 文件编辑好之后 py_compile 编译之后再索引,
-//! 存在错误也没必要索引」+ 纪律修订「不引 py_compile/子进程」——本核是
-//! 单遍扫描器级预检(微秒级,零 spawn):
-//! - 括号配平:`()`/`[]`/`{}` 跨行配平(字符串与注释内的括号不计);
-//! - 引号配平:`'`/`"`/`'''`/`"""` 配平(转义 honoring;单引号字符串内
-//!   裸换行 = 未闭合);
-//! - 缩进一致性:tab/space 混用、dedent 落到未出现过的层级 → 烂。
+//! User directive (2026-11-18): "after a py file is edited, compile it with py_compile before indexing;
+//! there is no point indexing when errors exist" + discipline revision "no py_compile/subprocess" - this core is
+//! a single-pass scanner-level precheck (microsecond scale, zero spawn):
+//! - Bracket balance: `()`/`[]`/`{}` balanced across lines (brackets inside strings and comments do not count);
+//! - Quote balance: `'`/`"`/`'''`/`"""` balanced (escapes honored; a bare newline inside a
+//!   single-quoted string = unterminated);
+//! - Indent consistency: tab/space mixing, or a dedent landing on a level never seen -> broken.
 //!
-//! **宁漏勿冤**:本门是粗检,只拦「确定烂」(编辑中途的显式断裂);假 OK
-//! 可接受(真诊断链照常报错),假 NO 不可接受(会让索引饿死)。续行
-//! (行尾反斜杠)/括号内换行/三引号串体内的缩进一律不判。
+//! **Rather miss than falsely accuse**: this gate is a coarse check, blocking only "definitely broken" (explicit breakage mid-edit); a false OK
+//! is acceptable (the real diagnostic chain still reports errors), a false NO is not (it would starve the index). Continuation
+//! lines (trailing backslash)/newlines inside brackets/indentation inside triple-quoted strings are never judged.
 //!
-//! 消费纪律(用户令):不过关 → 跳过符号入索引和绑定,索引保留上一次
-//! 健康版本符号(编辑中导航不断);诊断面照旧由既有诊断链报语法错,本门
-//! 不产诊断只做闸;保存过关 → 自动重新全量索引(onDidSave 链)。
+//! Consumption discipline (user directive): failing the gate -> skip feeding symbols into the index and bindings; the index keeps the previous
+//! healthy version's symbols (navigation stays alive during editing); diagnostics still report syntax errors via the existing diagnostic chain; this gate
+//! Emits no diagnostics, only gates; a save passing the gate → automatic full re-index (onDidSave chain).
 
 use crate::rpc::RpcRegistry;
 use serde_json::{json, Value};
 
-/// 预检结果:`ok=false` 时 reasons 带行号定位(供日志/观测面,不进诊断)。
+/// Precheck result: when `ok=false`, `reasons` carries line-number locations (for logs/observability, not diagnostics).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyntaxGateResult {
     pub ok: bool,
     pub reasons: Vec<String>,
 }
 
-/// 单遍扫描预检。输入为文件全文;输出见 [`SyntaxGateResult`]。
+/// Single-pass scanning precheck. Input is the whole file text; output see [`SyntaxGateResult`].
 pub fn syntax_gate(text: &str) -> SyntaxGateResult {
     let mut reasons: Vec<String> = Vec::new();
-    // 括号栈:(字符, 行号)
+    // Bracket stack: (char, line number)
     let mut brackets: Vec<(char, usize)> = Vec::new();
-    // 缩进层级(字面前缀集合);首个非空白缩进定 tab/space 基调
+    // Indent levels (literal prefix set); the first non-blank indent fixes the tab/space tone
     let mut levels: Vec<String> = Vec::new();
     let mut indent_char: Option<char> = None;
     // Some(q) = inside a triple-quoted string opened by quote byte q; the
@@ -40,36 +40,36 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
     let mut triple_quote: Option<u8> = None;
     let mut physical_line = 0usize;
     let mut lines_iter = text.split('\n');
-    let mut pending: Option<String> = None; // 续行缓冲(行尾反斜杠)
+    let mut pending: Option<String> = None; // Continuation-line buffer (trailing backslash)
 
     while let Some(raw_line) = lines_iter.next().map(|l| {
-        // CRLF 容错:剥离行尾 \r(计数仍按物理行)
+        // CRLF tolerance: strip a trailing \r (counting still by physical lines)
         l.strip_suffix('\r').unwrap_or(l)
     }) {
         physical_line += 1;
         let line = pending.take().unwrap_or_default() + raw_line;
         let line_no = physical_line;
 
-        // 三引号串体内:只找收尾引号(缩进/括号一律不判)
+        // Inside a triple-quoted string: only look for the closing quote (indent/brackets are never judged)
         if let Some(quote) = triple_quote {
             if let Some(close_col) = find_close_triple(&line, quote) {
-                // 串后同行还有内容——按普通段扫过;串后又开新三引号则回三引号态
+                // Content after the string on the same line — scanned as a plain segment; a new triple quote re-enters string state
                 triple_quote =
                     scan_segment(&line[close_col + 3..], line_no, &mut brackets, &mut reasons);
             }
             continue;
         }
 
-        // 续行(行尾反斜杠):先并再扫——本物理行不判定,并入下一物理行;
-        // 否则 `'abc \` 这类反斜杠续字符串会被误判 unterminated。
-        // 注释行尾的反斜杠不是续行(Python 规则):并了会把下一行的括号
-        // 一起藏进注释(`# path C:\dir\` + `foo = (` → 冤判 unclosed)。
+        // Continuation line (trailing backslash): merge first, then scan — this physical line is not judged, it merges into the next;
+        // otherwise a backslash-continued string like `'abc \` gets misjudged as unterminated.
+        // A backslash at the end of a comment line is not a continuation (Python rule): merging it hides the next line's
+        // brackets inside the comment (`# path C:\dir\` + `foo = (` → falsely judged unclosed).
         if line.ends_with('\\') && comment_start(&line).is_none() {
             pending = Some(line[..line.len() - 1].to_string());
             continue;
         }
 
-        // 行首缩进判定(空行/纯注释行/括号未闭/上一行续行 → 不判)
+        // Line-start indent judgment (blank line / comment-only line / unclosed bracket / previous line continuation → not judged)
         let trimmed_start = line.len() - line.trim_start_matches([' ', '\t']).len();
         let indent = &line[..trimmed_start];
         let rest = &line[trimmed_start..];
@@ -78,7 +78,7 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
         let in_brackets = !brackets.is_empty();
         if !is_blank && !is_comment && !in_brackets {
             if !indent.is_empty() {
-                // 基调检查:tab/space 混用(行内混用或跨行换基调都拦)
+                // Tone check: tab/space mixing (mixed within one line or a cross-line tone switch are both blocked)
                 let has_space = indent.contains(' ');
                 let has_tab = indent.contains('\t');
                 if has_space && has_tab {
@@ -93,10 +93,10 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
                         _ => {}
                     }
                 }
-                // dedent 一致性:缩进前缀必须命中既有层级之一(或作为新深缩进入栈)
+                // dedent consistency: the indent prefix must hit one of the existing levels (or enter the stack as a new deeper indent)
                 if !levels.iter().any(|lvl| lvl == indent) {
-                    // 新层级合法当且仅当它比当前最深层级更深(扩展);
-                    // 否则 = dedent 到未出现过的层级 = 烂
+                    // A new level is legal iff it is deeper than the current deepest level (an extension);
+                    // otherwise = dedent to a level that never existed = bad
                     let deepest = levels.last().map(|s| s.len()).unwrap_or(0);
                     if indent.len() < deepest {
                         reasons.push(format!("inconsistent-dedent at line {line_no}"));
@@ -104,19 +104,19 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
                         levels.push(indent.to_string());
                     }
                 } else {
-                    // 回到既有层级:更深层级出栈
+                    // Back to an existing level: deeper levels pop off the stack
                     while levels.last().map(|s| s.as_str()) != Some(indent) {
                         levels.pop();
                     }
                 }
             } else if !levels.is_empty() {
-                // 顶格非空行:全部层级出栈
+                // Non-blank line at column zero: all levels pop off the stack
                 levels.clear();
             }
         }
         if !is_blank && !is_comment {
-            // 行体扫描(括号/引号;引号开三引号串则置态)——括号未闭/续行
-            // 只是不判缩进,行体照扫(括号跨行配平)。
+            // Line body scan (brackets/quotes; a quote opening a triple-quoted string sets the state) — an unclosed bracket / continuation
+            // only skips the indent judgment; the line body is still scanned (brackets balance across lines).
             triple_quote = scan_segment(rest, line_no, &mut brackets, &mut reasons);
         }
     }
@@ -134,12 +134,12 @@ pub fn syntax_gate(text: &str) -> SyntaxGateResult {
     }
 }
 
-/// 段扫描:只做括号配平与未闭合字符串定位(缩进判定不在此面)。
-/// 字节下标推进(ASCII 引号/括号/反斜杠语义按字节处理即可)。
-/// 返回 `Some(quote)` = 段内开了未闭的三引号串(开引号字节;调用方须置三引号态)。
-/// 三引号串在段内开又在本行闭合(同引号字符收尾)时不算开串:扫过收尾
-/// 引号继续——单行 docstring(`"""Doc."""`)是最常见的合法形态,旧逻辑一律
-/// 当「开串」会在 EOF 冤判 unterminated(假 NO = 索引饿死)。
+/// Segment scan: only bracket balancing and unterminated-string location (indent judgment is not this face).
+/// Byte-index advance (ASCII quote/bracket/backslash semantics can be handled per byte).
+/// Returns `Some(quote)` = a triple-quoted string opened and left unclosed in the segment (opening quote byte; the caller must set triple-quote state).
+/// When a triple-quoted string opens in the segment and closes on the same line (same quote char tail) it does not count as an open string: scan past the closing
+/// quote and continue — single-line docstrings (`"""Doc."""`) are the most common legal form; the old logic treated them all
+/// as "open strings" and misjudged unterminated at EOF (a false NO = starved indexing).
 fn scan_segment(
     segment: &str,
     line_no: usize,
@@ -224,13 +224,13 @@ fn scan_segment(
     None
 }
 
-/// 在行内找 `quote` 开的三引号串收尾(同引号字符 `'''`/`"""`,尊重转义);
-/// 返回起始字节位。另一种引号的三连是串体内容,不收尾。
+/// Find the closing of a triple-quoted string opened with `quote` on the line (same quote char `'''`/`"""`, escapes respected);
+/// returns the starting byte position. A triple of the other quote char is string body content, not a closer.
 fn find_close_triple(line: &str, quote: u8) -> Option<usize> {
     find_close_triple_from(line.as_bytes(), 0, quote)
 }
 
-/// 从 `from` 起在 `bytes` 内找 `quote` 三连(尊重反斜杠转义);返回起始字节位。
+/// Find a `quote` triple in `bytes` starting at `from` (backslash escapes respected); returns the starting byte position.
 fn find_close_triple_from(bytes: &[u8], from: usize, quote: u8) -> Option<usize> {
     let mut i = from;
     while i < bytes.len() {
@@ -247,8 +247,8 @@ fn find_close_triple_from(bytes: &[u8], from: usize, quote: u8) -> Option<usize>
     None
 }
 
-/// 行内首个「串外」`#` 的字节位(字符串内的 `#` 不算);无则 `None`。
-/// 行内开了未闭的串(含三引号)→ `None`:串体内容不判注释。
+/// Byte position of the first "outside-string" `#` on the line (`#` inside strings does not count); `None` if absent.
+/// A string (including triple-quoted) opened and left unclosed on the line → `None`: string body content is not judged as a comment.
 fn comment_start(line: &str) -> Option<usize> {
     let bytes = line.as_bytes();
     let mut i = 0usize;
@@ -289,7 +289,7 @@ pub fn register(reg: &mut RpcRegistry) {
     reg.register("$/kode/syntax/gate", syntax_gate_handler);
 }
 
-/// `$/kode/syntax/gate` 桥:{text} → {ok, reasons}。缺 text 如实 Err。
+/// `$/kode/syntax/gate` bridge: {text} → {ok, reasons}. A missing text returns Err honestly.
 fn syntax_gate_handler(params: Value) -> Result<Value, String> {
     let text = params
         .get("text")
@@ -368,7 +368,7 @@ mod tests {
 
     #[test]
     fn rejects_inconsistent_dedent() {
-        // dedent 到 2 空格(从未出现的层级)= 烂
+        // dedent to 2 spaces (a level that never existed) = bad
         let result = syntax_gate("def f():\n        x = 1\n  y = 2\n");
         assert!(!result.ok);
         assert!(result
@@ -385,7 +385,7 @@ mod tests {
 
     #[test]
     fn accepts_backslash_continuation_odd_indent() {
-        // 续行(行尾反斜杠)下一行缩进不判
+        // The line after a continuation line (trailing backslash) gets no indent judgment
         let src = "total = 1 + \\\n        2\n";
         assert!(syntax_gate(src).ok);
     }
@@ -405,31 +405,31 @@ mod tests {
 
     #[test]
     fn indent_mixed_dedent_pop_and_flush_clear_faces() {
-        // 同一行内 space+tab 混用 → mixed-indent。
+        // space+tab mixed within one line → mixed-indent.
         let mixed = syntax_gate("x = 1\n \ty = 2\n");
         assert!(!mixed.ok, "reasons={:?}", mixed.reasons);
         assert!(mixed
             .reasons
             .iter()
             .any(|r| r.contains("mixed-indent at line 2")));
-        // 回既有层级:更深层级出栈,合法 dedent。
+        // Back to an existing level: deeper levels pop off, a legal dedent.
         let dedent = syntax_gate("if a:\n    b = 1\n    if c:\n        d = 2\n    e = 5\n");
         assert!(dedent.ok, "reasons={:?}", dedent.reasons);
-        // 顶格非空行:全部层级清栈。
+        // Non-blank line at column zero: all levels cleared off the stack.
         let flush = syntax_gate("x = 1\n    y = 2\nz = 3\n");
         assert!(flush.ok, "reasons={:?}", flush.reasons);
     }
 
     #[test]
     fn bracket_mismatch_maps_expected_and_empty_stack_closer() {
-        // 错配闭符按开符映射期望字符(此处 [ 开在 ( 上,期望 ']')。
+        // A mismatched closer maps the expected char from the opener (here [ opened on (, expecting ']').
         let mismatched = syntax_gate("([)]\n");
         assert!(!mismatched.ok);
         assert!(mismatched
             .reasons
             .iter()
             .any(|r| r.contains("(expected ']' for line 1)")));
-        // 空栈闭符:无 (expected 尾巴的裸报。
+        // Closer on an empty stack: a bare report without the (expected tail.
         let orphan = syntax_gate("x = )\n");
         assert!(!orphan.ok);
         assert!(orphan
@@ -440,13 +440,13 @@ mod tests {
 
     #[test]
     fn string_reopen_after_close_code_backslash_and_body_escape() {
-        // 三引号收尾后同线又开新三引号 → 重回三引号态,整体仍配平。
+        // After a triple-quote close, a new triple quote opens on the same line → back into triple-quote state, overall still balanced.
         let reopen = syntax_gate("a = \"\"\"text\nend\"\"\" b = \"\"\"\ntail\n\"\"\"\n");
         assert!(reopen.ok, "reasons={:?}", reopen.reasons);
-        // 码位反斜杠(串外):字节对跳过,不影响配平。
+        // A backslash outside a string: the byte pair is skipped, no effect on balancing.
         let code_bs = syntax_gate("a = 1 \\ 2\n");
         assert!(code_bs.ok, "reasons={:?}", code_bs.reasons);
-        // 三引号体内转义对被跳过后才认收尾引号。
+        // Inside a triple-quoted body, escape pairs are skipped before the closing quote is recognized.
         let body_esc = syntax_gate("a = \"\"\"\nsay(\\\"hi\\\")\n\"\"\"\n");
         assert!(body_esc.ok, "reasons={:?}", body_esc.reasons);
     }

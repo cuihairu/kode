@@ -1,21 +1,21 @@
-//! VFS-004/005 行索引与坐标转换。
+//! VFS-004/005 line index and coordinate conversion.
 //!
-//! - [`LineIndex`] 建一次、查多次:行起点字节偏移表 + 二分查找,
-//!   hover/补全查询**不做全文 split、不复制文本**(VFS-005);
-//!   文本以 `&str` 借用访问。
-//! - LSP 坐标:`Position { line, character }`,character 按 **UTF-16 code unit**
-//!   计数(LSP 规范)——emoji(代理对)占 2,ASCII 占 1(VFS-004)。
-//! - 行终止符:`\n` 与 `\r\n`;行内容区间不含终止符(CRLF 文件的 `\r`
-//!   不计入 character)。单独出现的 `\r` 按普通内容字符处理。
-//! - 越界/落在代理对中间的坐标 **clamp 到最近合法边界**(对齐 rust-analyzer
-//!   语义),绝不 panic、绝不切出半个字符。
+//! - [`LineIndex`] built once, queried many times: a table of line-start byte offsets + binary search;
+//!   hover/completion queries **do no full-text split and copy no text** (VFS-005);
+//!   text is accessed as a borrowed `&str`.
+//! - LSP coordinates: `Position { line, character }`, character counted in **UTF-16 code units**
+//!   (LSP spec) — emoji (surrogate pairs) take 2, ASCII takes 1 (VFS-004).
+//! - Line terminators: `\n` and `\r\n`; the line content range excludes the terminator (a CRLF file's `\r`
+//!   does not count into character). A standalone `\r` is treated as an ordinary content character.
+//! - Out-of-range / surrogate-pair-middle coordinates are **clamped to the nearest legal boundary** (aligned with rust-analyzer
+//!   semantics), never panic, never split a character in half.
 //!
-//! 坐标三方对拍(UTF-16 ↔ bytes ↔ line/col)见 `tests/coordinates.rs`:
-//! 对 emoji/CRLF 样例逐坐标与朴素参考实现全量比对。
+//! Three-way coordinate parity (UTF-16 ↔ bytes ↔ line/col) lives in `tests/coordinates.rs`:
+//! emoji/CRLF samples compare every coordinate exhaustively against a naive reference implementation.
 
 use std::sync::Arc;
 
-/// LSP 位置:line 0 起,character 按 UTF-16 code unit 计数(VFS-004)。
+/// LSP position: line 0-based, character counted in UTF-16 code units (VFS-004).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Position {
     pub line: u32,
@@ -28,7 +28,7 @@ impl Position {
     }
 }
 
-/// LSP 区间(半开:start 含,end 含在内容坐标系内)。
+/// LSP range (half-open: start included, end included within the content coordinate system).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Range {
     pub start: Position,
@@ -41,7 +41,7 @@ impl Range {
     }
 }
 
-/// 一次文本替换:无 range = 全文替换(LSP full sync),有 range = 增量。
+/// One text replacement: no range = full-text replacement (LSP full sync), with range = incremental.
 #[derive(Debug, Clone)]
 pub struct TextChange {
     pub range: Option<Range>,
@@ -64,14 +64,14 @@ impl TextChange {
     }
 }
 
-/// 行起点索引:每行内容起始字节偏移,升序;`line_starts[0] == 0`。
+/// Line-start index: the starting byte offset of each line's content, ascending; `line_starts[0] == 0`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LineIndex {
     line_starts: Vec<u32>,
 }
 
 impl LineIndex {
-    /// 扫一遍字节(不 split、不复制文本)建索引。
+    /// Scan the bytes once (no split, no text copy) to build the index.
     pub fn new(text: &str) -> LineIndex {
         let mut line_starts = Vec::with_capacity(16);
         line_starts.push(0u32);
@@ -87,7 +87,7 @@ impl LineIndex {
         self.line_starts.len()
     }
 
-    /// 行内容字节区间 `[start, end)`:end 不含行终止符(`\n` 或 `\r\n` 的 `\r`)。
+    /// Line content byte range `[start, end)`: end excludes the line terminator (`\n`, or the `\r` of `\r\n`).
     pub fn line_range(&self, text: &str, line: u32) -> Option<(usize, usize)> {
         let line = line as usize;
         if line >= self.line_starts.len() {
@@ -96,7 +96,7 @@ impl LineIndex {
         let start = self.line_starts[line] as usize;
         let end = if line + 1 < self.line_starts.len() {
             let next = self.line_starts[line + 1] as usize;
-            // next 至少含 1 字节 '\n';若是 "\r\n" 再让掉 '\r'。
+            // next holds at least 1 byte '\n'; if it is "\r\n", give up the '\r' too.
             if next >= 2 && text.as_bytes()[next - 2] == b'\r' {
                 next - 2
             } else {
@@ -109,7 +109,7 @@ impl LineIndex {
         Some((start, end))
     }
 
-    /// 行终止符字节长度:最后一行 0,`"\r\n"` 结尾 2,`"\n"` 结尾 1。
+    /// Line terminator byte length: 0 on the last line, 2 for a `"\r\n"` ending, 1 for a `"\n"` ending.
     pub fn line_terminator_len(&self, text: &str, line: u32) -> usize {
         let line = line as usize;
         if line + 1 >= self.line_starts.len() {
@@ -123,7 +123,7 @@ impl LineIndex {
         }
     }
 
-    /// VFS-004:Position → 字节偏移。越界行/列与代理对中点一律 clamp。
+    /// VFS-004: Position → byte offset. Out-of-range lines/columns and surrogate-pair middles are all clamped.
     pub fn byte_offset(&self, text: &str, pos: Position) -> usize {
         let line = (pos.line as usize).min(self.line_starts.len() - 1);
         let Some((start, end)) = self.line_range(text, line as u32) else {
@@ -137,7 +137,7 @@ impl LineIndex {
             }
             let units = ch.len_utf16() as u32;
             if utf16_seen + units > pos.character {
-                break; // character 落在代理对中间:clamp 到该字符起点
+                break; // character lands in the middle of a surrogate pair: clamp to that character's start
             }
             utf16_seen += units;
             offset += ch.len_utf8();
@@ -145,17 +145,17 @@ impl LineIndex {
         offset
     }
 
-    /// VFS-004:字节偏移 → Position。offset 向下取整到字符边界;
-    /// 越界 clamp 到文末。
+    /// VFS-004: byte offset → Position. offset is floored to a character boundary;
+    /// out of range clamps to end of text.
     pub fn position_of(&self, text: &str, offset: usize) -> Position {
         let mut offset = offset.min(text.len());
         while offset > 0 && !text.is_char_boundary(offset) {
             offset -= 1;
         }
-        // 最后一行起点 <= offset。
+        // The last line start is <= offset.
         let line = self.line_starts.partition_point(|&s| s as usize <= offset) - 1;
         let line_start = self.line_starts[line] as usize;
-        // 行内不越过行内容终点(行终止符属于下一行坐标之外)。
+        // Within a line, do not go past the line content end (line terminators belong outside this line's coordinates).
         let within = offset.min(
             self.line_range(text, line as u32)
                 .map(|(_, e)| e)
@@ -167,7 +167,7 @@ impl LineIndex {
         }
     }
 
-    /// VFS-004:UTF-16 全文偏移 → 字节偏移(clamp)。
+    /// VFS-004: UTF-16 whole-text offset → byte offset (clamped).
     pub fn utf16_offset_to_byte(&self, text: &str, utf16_offset: u32) -> usize {
         let mut remaining = utf16_offset;
         for line in 0..self.line_count() as u32 {
@@ -188,7 +188,7 @@ impl LineIndex {
             remaining -= content_units;
             let term = self.line_terminator_len(text, line) as u32;
             if remaining < term {
-                // 偏移落在终止符内:clamp 到行内容末尾。
+                // Offset lands inside a terminator: clamp to the line content end.
                 return end;
             }
             remaining -= term;
@@ -196,7 +196,7 @@ impl LineIndex {
         text.len()
     }
 
-    /// VFS-004:字节偏移 → UTF-16 全文偏移(clamp、floor 到字符边界)。
+    /// VFS-004: byte offset → UTF-16 whole-text offset (clamped, floored to a character boundary).
     pub fn byte_offset_to_utf16(&self, text: &str, byte_offset: usize) -> u32 {
         let pos = self.position_of(text, byte_offset);
         let line = pos.line as usize;
@@ -234,14 +234,14 @@ impl LineIndex {
     }
 }
 
-/// 字符串的 UTF-16 code unit 长度(emoji=2、BMP=1 的精确计数)。
+/// UTF-16 code unit length of a string (exact counting: emoji=2, BMP=1).
 pub fn utf16_len(s: &str) -> u32 {
     s.chars().map(|c| c.len_utf16() as u32).sum()
 }
 
-/// 文档缓冲:`Arc<str>` 文本 + `Arc<LineIndex>` 索引。
-/// 克隆 O(1);编辑产生新缓冲(copy-on-write,旧快照 immutable 保持有效——
-/// VFS-011「解析缓存只持最新有效快照」由此保证读侧无撕裂)。
+/// Document buffer: `Arc<str>` text + an `Arc<LineIndex>` index.
+/// Cloning is O(1); edits produce a new buffer (copy-on-write, old snapshots stay valid as immutable —
+/// VFS-011 "the parse cache holds only the latest valid snapshot" thereby guarantees a tear-free read side).
 #[derive(Debug, Clone)]
 pub struct DocumentBuffer {
     text: Arc<str>,
@@ -263,8 +263,8 @@ impl DocumentBuffer {
         &self.index
     }
 
-    /// 应用一次 change(full 或 ranged),产出新缓冲。
-    /// 增量坐标经 VFS-004 精确转换;越界坐标 clamp(不 panic)。
+    /// Apply one change (full or ranged), producing a new buffer.
+    /// Incremental coordinates go through exact VFS-004 conversion; out-of-range coordinates clamp (no panic).
     pub fn apply_change(&self, change: &TextChange) -> DocumentBuffer {
         match change.range {
             None => DocumentBuffer::new(Arc::from(change.text.as_str())),
@@ -308,7 +308,7 @@ mod tests {
         let text = "a\r\nbb\r\n";
         let index = LineIndex::new(text);
         assert_eq!(index.line_count(), 3);
-        // 行 0 内容 "a"(不含 \r\n),行 1 内容 "bb",行 2 空且是最后一行。
+        // Line 0 content "a" (no \r\n), line 1 content "bb", line 2 is empty and is the last line.
         assert_eq!(index.line_range(text, 0), Some((0, 1)));
         assert_eq!(index.line_range(text, 1), Some((3, 5)));
         assert_eq!(index.line_range(text, 2), Some((7, 7)));
@@ -319,11 +319,11 @@ mod tests {
 
     #[test]
     fn emoji_surrogate_pair_positions() {
-        // "👍x":U+1F44D = 4 字节 / 2 UTF-16 unit。
+        // "👍x": U+1F44D = 4 bytes / 2 UTF-16 units.
         let text = "👍x";
         let index = LineIndex::new(text);
         assert_eq!(index.byte_offset(text, Position::new(0, 0)), 0);
-        assert_eq!(index.byte_offset(text, Position::new(0, 1)), 0); // 代理对中点 clamp
+        assert_eq!(index.byte_offset(text, Position::new(0, 1)), 0); // Surrogate pair middle clamps
         assert_eq!(index.byte_offset(text, Position::new(0, 2)), 4);
         assert_eq!(index.byte_offset(text, Position::new(0, 3)), 5);
         assert_eq!(index.position_of(text, 0), Position::new(0, 0));
@@ -334,7 +334,7 @@ mod tests {
     #[test]
     fn buffer_ranged_edit_replaces_exactly() {
         let buffer = DocumentBuffer::new("hello\nworld");
-        // 把第 1 行 "world" 换成 "W"。
+        // Replace line 1's "world" with "W".
         let change = TextChange::ranged(Range::new(Position::new(1, 0), Position::new(1, 5)), "W");
         let next = buffer.apply_change(&change);
         assert_eq!(next.text(), "hello\nW");
@@ -345,7 +345,7 @@ mod tests {
         let buffer = DocumentBuffer::new("abc");
         let snapshot = buffer.clone();
         let next = buffer.apply_change(&TextChange::full("xyz"));
-        assert_eq!(snapshot.text(), "abc"); // 旧快照不受影响
+        assert_eq!(snapshot.text(), "abc"); // The old snapshot is unaffected
         assert_eq!(next.text(), "xyz");
     }
 
@@ -356,15 +356,15 @@ mod tests {
         for utf16 in [0u32, 1, 2, 3, 4, 5, 6, 7, 8, 9] {
             let byte = index.utf16_offset_to_byte(text, utf16);
             let back = index.byte_offset_to_utf16(text, byte);
-            // clamp 语义下,back 可能小于原值(落在终止符/代理对中点),
-            // 但绝不大于;单调可复现。
+            // Under clamp semantics, back may be smaller than the original (landing on a terminator/surrogate middle),
+            // but never larger; monotonic and reproducible.
             assert!(back <= utf16, "utf16 {utf16} → byte {byte} → {back}");
         }
     }
 
     #[test]
     fn lf_terminator_len_is_one_for_non_last_lines() {
-        // 非最后一行的 LF 行终止符长度是 1(最后一行是 0,CRLF 是 2)。
+        // A non-last-line LF terminator has length 1 (the last line is 0, CRLF is 2).
         let text = "a\nbb\nccc";
         let index = LineIndex::new(text);
         assert_eq!(index.line_terminator_len(text, 0), 1);
@@ -373,14 +373,14 @@ mod tests {
 
     #[test]
     fn position_of_floors_mid_char_offset_to_char_boundary() {
-        // "a\n👍x\nz":emoji 从字节 2 到 6,字节 3/4/5 都在字符中间 → 向下取整。
+        // "a\n👍x\nz": the emoji spans bytes 2 to 6; bytes 3/4/5 are all mid-character → floor.
         let text = "a\n👍x\nz";
         let index = LineIndex::new(text);
         assert_eq!(index.position_of(text, 3), Position::new(1, 0));
         assert_eq!(index.position_of(text, 4), Position::new(1, 0));
         assert_eq!(index.position_of(text, 5), Position::new(1, 0));
         assert_eq!(index.position_of(text, 6), Position::new(1, 2));
-        // 越界 offset clamp 到文末。
+        // Out-of-range offset clamps to end of text.
         assert_eq!(index.position_of(text, 999), Position::new(2, 1));
     }
 
@@ -388,26 +388,26 @@ mod tests {
     fn utf16_offset_beyond_document_clamps_to_text_end() {
         let text = "ab\n";
         let index = LineIndex::new(text);
-        // 全文 UTF-16 长度 = 2 内容 + 1 终止符 = 3;超出 → 文末字节偏移。
+        // Whole-text UTF-16 length = 2 content + 1 terminator = 3; beyond that → end-of-text byte offset.
         assert_eq!(index.utf16_offset_to_byte(text, 100), text.len());
     }
 
     #[test]
     fn byte_offset_to_utf16_floors_mid_char_offset() {
-        // 字节 1/2/3 落在 emoji 中间 → 向下取整到字符边界再计数。
+        // Bytes 1/2/3 land inside the emoji → floor to a character boundary before counting.
         let text = "👍x\ny";
         let index = LineIndex::new(text);
         assert_eq!(index.byte_offset_to_utf16(text, 1), 0);
         assert_eq!(index.byte_offset_to_utf16(text, 3), 0);
         assert_eq!(index.byte_offset_to_utf16(text, 4), 2);
-        // 越界字节偏移 clamp 到文末:全文 UTF-16 = 2+1+1+1 = 5,不 panic。
+        // Out-of-range byte offset clamps to end of text: whole-text UTF-16 = 2+1+1+1 = 5, no panic.
         assert_eq!(index.byte_offset_to_utf16(text, 999), 5);
     }
 
     #[test]
     fn buffer_index_accessor_exposes_line_index() {
         let buffer = DocumentBuffer::new("ab\ncd");
-        // index() 访问器:同一索引,O(1) 克隆面共享。
+        // index() accessor: the same index, shared via the O(1) clone face.
         assert_eq!(buffer.index().line_count(), 2);
         assert_eq!(
             buffer
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn buffer_ranged_edit_with_inverted_range_swaps_ends() {
-        // LSP 不保证 start <= end;倒置区间按 (min,max) 处理,不 panic。
+        // LSP does not guarantee start <= end; an inverted range is handled as (min,max), no panic.
         let buffer = DocumentBuffer::new("hello");
         let change = TextChange::ranged(Range::new(Position::new(0, 3), Position::new(0, 1)), "XY");
         let next = buffer.apply_change(&change);

@@ -1,14 +1,14 @@
-//! BAS-08 带版本查询快照。
+//! BAS-08 versioned query snapshot.
 //!
-//! 文档 overlay 与版本语义由 [`kode_vfs::store::DocumentStore`](VFS-003) 承载
-//! (本模块不重造);本层在其上提供**语义事实的版本化快照库**:每个文档至多
-//! 一槽 `(version, facts)`,过期构建(版本低于槽内版本)**不得覆盖**新版本,
-//! 删除/重开文档清理对应事实,工程视图 = [`SnapshotStore::fold`] 对全部
-//! 槽的确定性折叠(工程代数)。
+//! Document overlay and version semantics are carried by [`kode_vfs::store::DocumentStore`](VFS-003)
+//! (this module does not rebuild them); on top of it this layer provides a **versioned snapshot
+//! library of semantic facts**: at most one `(version, facts)` slot per document; an expired build (version below
+//! the slot's version) **must not overwrite** the newer one; deleting/reopening a document cleans the facts; project view = [`SnapshotStore::fold`]
+//! over all slots, deterministically folded (project algebra).
 //!
-//! 版本来源契约:构建方从 VFS 快照取 `version`(打开文档为 overlay 版本,
-//! 磁盘文档无版本 → 由调用方定基线,见 [`Build`] 说明),连同推导出的事实
-//! 一起 [`SnapshotStore::commit`]。查询只读当前槽,不重扫全仓。
+//! Version source contract: the builder takes `version` from the VFS snapshot (opened documents use the overlay version,
+//! disk documents have none → the caller sets the baseline, see the [`Build`] note); together with the derived facts
+//! they are [`SnapshotStore::commit`]ed. Queries only read the current slot, no full-repo rescan.
 
 use std::collections::HashMap;
 
@@ -17,12 +17,12 @@ use kode_vfs::store::DocumentKey;
 use super::snapshot::{DefResolver, ReferenceKind};
 use kode_parser::model::DefFile;
 
-/// 一次构建产物:事实 + 计算所依据的文档版本。
+/// One build output: facts + the document versions the computation relied on.
 ///
-/// `version` 来源契约:
-/// - 打开文档:VFS overlay 的 `version`(didChange 严格递增,与 VFS-003 同源);
-/// - 磁盘文档:VFS 快照 `version` 为 `None`——由调用方给定统一基线
-///   (如 `0`),保证同一文档的过期磁盘构建同样被拒。
+/// `version` source contract:
+/// - opened document: the VFS overlay's `version` (didChange strictly increasing, same source as VFS-003);
+/// - disk document: the VFS snapshot `version` is `None` — the caller supplies a unified baseline
+///   (e.g. `0`), so an expired disk build of the same document is refused too.
 #[derive(Debug, Clone)]
 pub struct Build<T> {
     pub key: DocumentKey,
@@ -40,16 +40,16 @@ impl<T> Build<T> {
     }
 }
 
-/// 提交裁决。
+/// Commit verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CommitVerdict {
-    /// 已采纳(新版本或同版本幂等重算;槽更新)。
+    /// Adopted (a newer version or an idempotent recompute at the same version; the slot is updated).
     Accepted,
-    /// 过期构建被拒(版本低于现有;现有事实保留)。
+    /// Expired build refused (version lower than the existing one; existing facts retained).
     Stale { current: i64, incoming: i64 },
 }
 
-/// 删除/重开清理回执(供下游失效传播)。
+/// Delete/reopen cleanup receipt (for downstream invalidation propagation).
 #[derive(Debug, Clone)]
 pub struct RemovedFacts<T> {
     pub key: DocumentKey,
@@ -57,13 +57,13 @@ pub struct RemovedFacts<T> {
     pub facts: T,
 }
 
-/// 带版本语义事实快照库(每文档一槽)。
+/// Versioned semantic-fact snapshot library (one slot per document).
 ///
-/// 不变量:
-/// - 每文档至多一槽,槽内版本单调不降([`commit`](SnapshotStore::commit) 拒绝
-///   过期,接受 `>=`);
-/// - 过期构建不覆盖新版本;同版本重算接受(幂等重导);
-/// - [`remove`](SnapshotStore::remove) 清槽,重开文档后旧事实不残留。
+/// Invariants:
+/// - at most one slot per document, the slot version monotonic non-decreasing ([`commit`](SnapshotStore::commit) refuses
+///   expired, accepts `>=`);
+/// - an expired build never overwrites a newer version; same-version recompute is accepted (idempotent re-derivation);
+/// - [`remove`](SnapshotStore::remove) clears the slot; no stale facts remain after a document reopens.
 #[derive(Debug)]
 pub struct SnapshotStore<T> {
     slots: HashMap<DocumentKey, (i64, T)>,
@@ -82,7 +82,7 @@ impl<T> SnapshotStore<T> {
         Self::default()
     }
 
-    /// 提交构建产物:过期版本被拒并保留现有;新版本(或同版本重算)采纳。
+    /// Commit a build output: an expired version is refused and the existing one kept; a new version (or same-version recompute) is adopted.
     pub fn commit(&mut self, build: Build<T>) -> CommitVerdict {
         match self.slots.get(&build.key) {
             Some((cur, _)) if build.version < *cur => CommitVerdict::Stale {
@@ -97,17 +97,17 @@ impl<T> SnapshotStore<T> {
         }
     }
 
-    /// 查询当前事实(无登记 → None;查询即当前槽,不重扫)。
+    /// Query the current facts (not registered → None; the query hits the current slot, no rescan).
     pub fn get(&self, key: &DocumentKey) -> Option<&T> {
         self.slots.get(key).map(|(_, f)| f)
     }
 
-    /// 当前版本(无登记 → None)。
+    /// Current version (not registered → None).
     pub fn version_of(&self, key: &DocumentKey) -> Option<i64> {
         self.slots.get(key).map(|(v, _)| *v)
     }
 
-    /// 文档删除/关闭:清槽,返回被清事实(下游据此传播失效)。
+    /// Document delete/close: clear the slot and return the cleared facts (downstream propagates invalidation from them).
     pub fn remove(&mut self, key: &DocumentKey) -> Option<RemovedFacts<T>> {
         self.slots.remove(key).map(|(version, facts)| RemovedFacts {
             key: key.clone(),
@@ -116,12 +116,12 @@ impl<T> SnapshotStore<T> {
         })
     }
 
-    /// 全清(工程/工作区关闭)。
+    /// Clear everything (project/workspace close).
     pub fn clear(&mut self) {
         self.slots.clear();
     }
 
-    /// 已登记文档数。
+    /// Number of registered documents.
     pub fn len(&self) -> usize {
         self.slots.len()
     }
@@ -130,8 +130,8 @@ impl<T> SnapshotStore<T> {
         self.slots.is_empty()
     }
 
-    /// 工程代数:确定性折叠全部槽(折叠顺序 = 文档键升序,保证同输入同输出;
-    /// 组合子由调用方给,单文档内事实合并策略亦由调用方定)。
+    /// Project algebra: deterministically fold all slots (fold order = document keys ascending, same input → same output;
+    /// the combinator is supplied by the caller, and so is the per-document fact-merge strategy).
     pub fn fold<'a, A>(&'a self, init: A, mut f: impl FnMut(A, &'a DocumentKey, &'a T) -> A) -> A {
         let mut keys: Vec<&DocumentKey> = self.slots.keys().collect();
         keys.sort();
@@ -144,8 +144,8 @@ impl<T> SnapshotStore<T> {
     }
 }
 
-/// def 文档的实体/类型名(KBEngine 约定:def 文件名去扩展名 = 类型名,
-/// 大小写敏感;`.def` 之外的后缀按 basename 原样)。
+/// Entity/type name of a def document (KBEngine convention: def filename minus extension = type name,
+/// case-sensitive; non-`.def` suffixes keep the basename as-is).
 pub fn def_name_from_key(key: &DocumentKey) -> String {
     let b = key.uri.basename();
     match b.rsplit_once('.') {
@@ -154,13 +154,13 @@ pub fn def_name_from_key(key: &DocumentKey) -> String {
     }
 }
 
-/// def 文档的引用类别(按 KBEngine 目录池约定判别:引擎按类别分池加载,
-/// entities/ vs interfaces/ vs components/ 各专目录,Parent 按当前池递归
-/// 绝不跨池,entitydef.cpp:586/:681/:907/:774)。
+/// Reference kind of a def document (decided by the KBEngine pool convention: the engine loads pools per kind,
+/// entities/ vs interfaces/ vs components/ each get a dedicated directory, Parent recurses within the current
+/// pool only, never across pools, entitydef.cpp:586/:681/:907/:774).
 ///
-/// 判别规则:路径倒数第二段为池目录名——`entities` → Entity、`interfaces`
-/// → Interface、`components` → Component;无池目录段(根平铺)默认 Entity
-/// (引擎 defFilePath 即 entities 目录,实体 def 直接平铺其中)。
+/// Rule: the second-to-last path segment is the pool directory name — `entities` → Entity, `interfaces`
+/// → Interface, `components` → Component; no pool-directory segment (flat root) defaults to Entity
+/// (the engine defFilePath is the entities directory; entity defs sit directly inside it).
 pub fn def_kind_from_key(key: &DocumentKey) -> ReferenceKind {
     let path = key.uri.as_path().trim_end_matches('/');
     let segments: Vec<&str> = path.split('/').filter(|s| !s.is_empty()).collect();
@@ -171,13 +171,13 @@ pub fn def_kind_from_key(key: &DocumentKey) -> ReferenceKind {
     }
 }
 
-/// 工程级 def 解析器:跨全部文档槽解析类型名(工程代数的具体面)。
+/// Project-level def resolver: resolves type names across all document slots (the concrete face of the project algebra).
 ///
-/// 解析规则:def 文档按 [`def_name_from_key`] 得类型名、按 [`def_kind_from_key`]
-/// 得引用类别,**两者皆匹配才命中**(同名接口/父实体/组件/实体跨类别不串接,
-/// 池内无此名 → None 诚实缺失);池内多槽同名的解析序 = 文档键升序(确定性,
-/// 取首个;冲突裁决由快照层 [`super::snapshot`] 的 conflicts 记录承担,此处
-/// 不任取)。
+/// Resolution rule: a def document yields the type name via [`def_name_from_key`] and the reference kind
+/// via [`def_kind_from_key`];**both must match to hit** (same-named interface/parent-entity pairs never cross-wire
+/// across categories; a name absent from the pool → None = honest absence); resolution order among same-named slots = document keys ascending (deterministic,
+/// takes the first; conflict adjudication is borne by the conflicts records of the snapshot layer [`super::snapshot`], here
+/// nothing is picked arbitrarily).
 #[derive(Debug)]
 pub struct ProjectDefResolver<'a> {
     store: &'a SnapshotStore<DefFile>,
@@ -244,7 +244,7 @@ mod tests {
         let mut s = SnapshotStore::new();
         let k = key("/defs/avatar.def");
         s.commit(Build::new(k.clone(), 2, "v2"));
-        // 过期构建(v1 < v2)被拒,现有 v2 保留。
+        // An expired build (v1 < v2) is refused; the existing v2 is kept.
         assert_eq!(
             s.commit(Build::new(k.clone(), 1, "stale")),
             CommitVerdict::Stale {
@@ -261,7 +261,7 @@ mod tests {
         let mut s = SnapshotStore::new();
         let k = key("/defs/avatar.def");
         s.commit(Build::new(k.clone(), 3, "first"));
-        // 同版本幂等重算接受(同文本重导)。
+        // An idempotent recompute at the same version is accepted (re-derivation of the same text).
         assert_eq!(
             s.commit(Build::new(k.clone(), 3, "recomputed")),
             CommitVerdict::Accepted
@@ -280,7 +280,7 @@ mod tests {
         assert_eq!(s.get(&k), None, "删除后事实清理");
         assert_eq!(s.version_of(&k), None);
         assert!(s.is_empty());
-        // 重开后可重新提交,不残留旧事实。
+        // After a reopen a new commit is possible; no stale facts remain.
         assert_eq!(
             s.commit(Build::new(k.clone(), 1, "fresh")),
             CommitVerdict::Accepted
@@ -302,7 +302,7 @@ mod tests {
         let mut s = SnapshotStore::new();
         s.commit(Build::new(key("/defs/b.def"), 1, 2));
         s.commit(Build::new(key("/defs/a.def"), 1, 1));
-        // 折叠序 = 键升序(a 先),求和确定性。
+        // Fold order = keys ascending (a first); summation is deterministic.
         let sum = s.fold(0, |acc, _k, v| acc + v);
         assert_eq!(sum, 3);
         let order = s.fold(Vec::new(), |mut acc, k, v| {
@@ -350,7 +350,7 @@ mod tests {
             def_kind_from_key(&key("/proj/scripts/components/Weapon.def")),
             ReferenceKind::Component
         );
-        // 根平铺默认实体(引擎 defFilePath 即 entities 目录)。
+        // Flat root defaults to entity (the engine defFilePath is the entities directory).
         assert_eq!(
             def_kind_from_key(&key("/defs/Avatar.def")),
             ReferenceKind::Entity
@@ -359,7 +359,7 @@ mod tests {
 
     #[test]
     fn same_name_across_pools_never_cross_resolves() {
-        // 实体与接口同名并存(不同池目录):解析按请求类别取池,互不串接。
+        // Entity and interface share the name (different pool directories): resolution picks the pool by the requested kind, no cross-wiring.
         let mut s = SnapshotStore::new();
         s.commit(Build::new(key("/proj/entities/Avatar.def"), 1, def()));
         s.commit(Build::new(key("/proj/interfaces/Avatar.def"), 1, def()));
@@ -372,7 +372,7 @@ mod tests {
             r.resolve(ReferenceKind::Interface, "Avatar").is_some(),
             "接口池命中"
         );
-        // 组件池无此名 → None 诚实缺失,绝不从异类池借候选。
+        // The name is absent from the component pool → None = honest absence; never borrow candidates from a heterogeneous pool.
         assert!(
             r.resolve(ReferenceKind::Component, "Avatar").is_none(),
             "跨类别不串接"
@@ -382,7 +382,7 @@ mod tests {
     #[test]
     fn project_resolver_same_name_first_by_key_order() {
         let mut s = SnapshotStore::new();
-        // 同名 def 存于两文档(键序 z 后于 a)。
+        // A same-named def lives in two documents (key order: z after a).
         s.commit(Build::new(key("/defs/a/X.def"), 1, def()));
         s.commit(Build::new(key("/defs/z/X.def"), 1, def()));
         let r = ProjectDefResolver::new(&s);

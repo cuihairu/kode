@@ -1,38 +1,38 @@
-//! KSEM-EMETA(RUST-113,旧 SEM-011)引擎关键 API/回调/内建对象/常量
-//! 版本化 metadata layer(纯库面,无 RPC/无 TS 消费)。
+//! KSEM-EMETA (RUST-113, formerly SEM-011): versioned metadata for engine key APIs/callbacks/built-in objects/constants
+//! (pure library surface, no RPC / no TS consumer).
 //!
-//! 四类 seed 表([`seed_entries`]):关键 API(模块级方法)/实体回调/内建对象
-//! (脚本类)/常量,逐条携带进程面(引擎组件名)与引擎出处(文件:行)。
-//! 锚点全部实证于本地引擎树(2.5.10,kbe/src/lib/common/kbeversion.h);
-//! 完整成员普查归 pyi 静态模板车道(docs/design/kbengine-pyi-compiled-module-plan.md,
-//! 定稿=typings 静态模板),本表为**代表性登记非全量**。
+//! Four seed tables ([`seed_entries`]): key APIs (module-level methods) / entity callbacks / built-in objects
+//! (script classes) / constants, each entry carrying its process face (engine component name) and engine provenance (file:line).
+//! All anchors are verified against the local engine tree (2.5.10, kbe/src/lib/common/kbeversion.h);
+//! the full member census belongs to the pyi static-template lane (docs/design/kbengine-pyi-compiled-module-plan.md,
+//! finalized as a typings static template); this table is a **representative registry, not exhaustive**.
 //!
-//! 版本层语义:
-//! - 版本串 = 项目声明口径(TS `kbengine.engineVersion` 设置,Rust 侧不猜
-//!   默认——未声明 = `None`);
-//! - 版本匹配 = **精确字符串**(引擎/fork 版本串任意定义,不做 semver 推测;
-//!   PRESETS 归一化属 TS 消费面,接线归各域账行);
-//! - 外部覆盖 = [`OverrideSet`](版本域列表,空 = 全版本适用),**后登记者
-//!   优先**;被覆盖的 seed/更早 override 进 `shadowed` 事实(不删除),
-//!   provenance 逐条携带;
-//! - 未声明版本:版本域 override 一律不生效(不猜),全版本 override 照常
-//!   生效;
-//! - `resolve` 查无 = `None`,绝不硬造。
+//! Version-layer semantics:
+//! - version string = what the project declares (the TS `kbengine.engineVersion` setting; the Rust side does not guess
+//!   a default -- undeclared = `None`);
+//! - version matching = **exact string** (engine/fork version strings are arbitrary; no semver guessing;
+//!   PRESETS normalization belongs to the TS consumer; wiring belongs to each domain's ledger row);
+//! - external overrides = [`OverrideSet`] (version-scope list; empty = applies to all versions), **later-registered
+//!   wins**; overridden seeds / earlier overrides go into the `shadowed` facts (not deleted),
+//!   provenance carried per entry;
+//! - undeclared version: version-scoped overrides never apply (no guessing); all-version overrides still
+//!   apply;
+//! - `resolve` miss = `None`; never fabricated.
 //!
-//! 与 RUST-117(capability profile)边界:本面只做「按版本供给引擎事实」,
-//! 消费方不散落 `if version`;差异行为建模归 RUST-117 另面。
+//! Boundary with RUST-117 (capability profile): this surface only supplies engine facts by version;
+//! consumers do not scatter `if version` checks; modeling of divergent behavior belongs to the other RUST-117 surface.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// 引擎元数据类别(关键 API/回调/内建对象/常量;派生 Ord,BTreeMap 键直用)。
+/// Engine metadata category (key APIs / callbacks / built-in objects / constants; derives Ord, used directly as BTreeMap keys).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MetaCategory {
     Api,
     Callback,
     BuiltinObject,
     Constant,
-    /// 能力差事实(RUST-117 capability profile 消费;键约定:`cap/<id>` =
-    /// 能力在,`cap/no/<id>` = 实证缺席,两键都无 = Unknown 不猜)。
+    /// Capability-delta facts (consumed by the RUST-117 capability profile; key convention: `cap/<id>` =
+    /// capability present, `cap/no/<id>` = verified absence; neither key = Unknown, no guessing).
     Capability,
 }
 
@@ -48,15 +48,15 @@ impl MetaCategory {
     }
 }
 
-/// 一条引擎元数据事实。
+/// One engine metadata fact.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetaEntry {
-    /// 名称(方法/回调名;内建对象带宿主前缀如 `KBEngine.Entity`/`Math.Vector3`)。
+    /// Name (method/callback name; built-in objects carry a host prefix such as `KBEngine.Entity`/`Math.Vector3`).
     pub name: String,
     pub category: MetaCategory,
-    /// 进程面(引擎组件名);空 = 脚本库面全进程共有。
+    /// Process face (engine component name); empty = shared by all processes in the script library surface.
     pub faces: Vec<String>,
-    /// 引擎出处(文件:行,本树 2.5.10 实证)。
+    /// Engine provenance (file:line, verified against this tree at 2.5.10).
     pub source: String,
     pub note: Option<String>,
 }
@@ -79,41 +79,41 @@ impl MetaEntry {
     }
 }
 
-/// 外部版本覆盖集(版本域精确匹配;空 `versions` = 全版本适用)。
+/// External version override set (exact version-scope match; empty `versions` = applies to all versions).
 #[derive(Debug, Clone)]
 pub struct OverrideSet {
     pub versions: Vec<String>,
     pub entries: Vec<MetaEntry>,
 }
 
-/// 命中条目的来源(provenance)。
+/// Source (provenance) of the hit entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Origin {
     Seed,
     ExternalOverride,
 }
 
-/// 解析命中:生效条目 + 来源 + 被遮蔽事实(不删除,只记录)。
+/// Resolve hit: the effective entry + source + shadowed facts (not deleted, only recorded).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedEntry {
     pub entry: MetaEntry,
     pub origin: Origin,
-    /// 被本条遮蔽的更早 override / seed(遮蔽序 = 登记序新→旧)。
+    /// Earlier overrides / seeds shadowed by this entry (shadow order = registration order, newest to oldest).
     pub shadowed: Vec<(Origin, MetaEntry)>,
 }
 
-/// 引擎元数据层:seed 表 + 外部覆盖(后登记者优先)。查询迭代序 =
-/// BTreeMap 键序,确定性。
+/// Engine metadata layer: seed tables + external overrides (later-registered wins). Query iteration order =
+/// BTreeMap key order; deterministic.
 #[derive(Debug)]
 pub struct EngineMetaLayer {
     seed: BTreeMap<(MetaCategory, String), MetaEntry>,
     overrides: Vec<OverrideSet>,
 }
 
-/// seed 表(代表性登记;锚点 = 本地引擎树 2.5.10 实证,逐条文件:行)。
+/// Seed tables (representative registry; anchors verified against the local engine tree 2.5.10, file:line per entry).
 pub fn seed_entries() -> Vec<MetaEntry> {
     vec![
-        // ---- 关键 API(KBEngine 模块级方法)----
+        // ---- Key APIs (KBEngine module-level methods) ----
         MetaEntry::new(
             "time",
             MetaCategory::Api,
@@ -205,7 +205,7 @@ pub fn seed_entries() -> Vec<MetaEntry> {
             "cellapp.cpp:184",
             None,
         ),
-        // ---- 实体回调(引擎调用点锚)----
+        // ---- Entity callbacks (engine call-site anchors) ----
         MetaEntry::new(
             "onClientEnabled",
             MetaCategory::Callback,
@@ -248,7 +248,7 @@ pub fn seed_entries() -> Vec<MetaEntry> {
             "baseapp.cpp:3701, cellapp/initprogress_handler.cpp:138",
             None,
         ),
-        // ---- 内建对象(脚本类;host 模块名前缀)----
+        // ---- Built-in objects (script classes; host module name prefix) ----
         MetaEntry::new(
             "KBEngine.Entity",
             MetaCategory::BuiltinObject,
@@ -312,7 +312,7 @@ pub fn seed_entries() -> Vec<MetaEntry> {
             "entity_call.cpp:34-35",
             Some("entitydef 库面脚本类型,构造锚;远端句柄语义归 refs.rs"),
         ),
-        // ---- 常量 ----
+        // ---- Constants ----
         MetaEntry::new(
             "KBEngine.component",
             MetaCategory::Constant,
@@ -320,8 +320,8 @@ pub fn seed_entries() -> Vec<MetaEntry> {
             "script.cpp:248",
             Some("进程组件名常量(Script::install 每进程注册)"),
         ),
-        // ---- 能力差事实(RUST-117 capability profile 消费;seed = 本树
-        // 2.5.10 实证基线,其它版本差异由 OverrideSet 外部供给)----
+        // ---- Capability-delta facts (consumed by the RUST-117 capability profile; seed = this tree's
+        // verified 2.5.10 baseline; other-version deltas are supplied externally by OverrideSet) ----
         MetaEntry::new(
             "cap/no/entitycall-type-python-constants",
             MetaCategory::Capability,
@@ -347,7 +347,7 @@ pub fn seed_entries() -> Vec<MetaEntry> {
 }
 
 impl EngineMetaLayer {
-    /// 以 seed 表构建(覆盖外部版本用 [`add_override`] 追加)。
+    /// Builds from the seed tables (append external version overrides via [`add_override`]).
     pub fn new() -> Self {
         let seed: BTreeMap<(MetaCategory, String), MetaEntry> = seed_entries()
             .into_iter()
@@ -359,12 +359,12 @@ impl EngineMetaLayer {
         }
     }
 
-    /// 追加外部版本覆盖集(后登记者优先)。
+    /// Appends an external version override set (later-registered wins).
     pub fn add_override(&mut self, set: OverrideSet) {
         self.overrides.push(set);
     }
 
-    /// 当前版本适用的 override(登记序新→旧;未声明版本只适用全版本集)。
+    /// Overrides applying to the current version (registration order, newest to oldest; an undeclared version only gets all-version sets).
     fn matching_overrides(&self, version: Option<&str>) -> Vec<&OverrideSet> {
         self.overrides
             .iter()
@@ -378,9 +378,9 @@ impl EngineMetaLayer {
             .collect()
     }
 
-    /// 逐类别逐名解析:最新适用 override 命中 → ExternalOverride(被遮蔽
-    /// 的更早 override + seed 进 shadowed);否则 seed;查无 → None(绝不
-    /// 硬造)。
+    /// Resolves per category per name: newest applicable override hit → ExternalOverride (shadowed
+    /// earlier overrides + seeds go into shadowed); otherwise seed; miss → None (never
+    /// fabricated).
     pub fn resolve(
         &self,
         category: MetaCategory,
@@ -427,8 +427,8 @@ impl EngineMetaLayer {
             })
     }
 
-    /// 当前版本生效的全表(键序 = (category, name) BTreeMap 序;override 专
-    /// 有键只在版本适用时出现——未声明版本不猜)。
+    /// The full table effective for the current version (key order = (category, name) BTreeMap order; override-only
+    /// keys appear only when the version applies -- undeclared versions are not guessed).
     pub fn entries(&self, version: Option<&str>) -> Vec<ResolvedEntry> {
         let mut keys: BTreeSet<(MetaCategory, String)> = self.seed.keys().cloned().collect();
         for set in self.matching_overrides(version) {
@@ -456,7 +456,7 @@ mod tests {
     fn seed_table_representative_four_categories() {
         let table = seed_entries();
         assert_eq!(table.len(), 32, "seed 表代表性登记数(漂移即钉)");
-        // 四类各验一条锚点。
+        // verifies one anchor for each of the four categories.
         let layer = EngineMetaLayer::new();
         let time = layer
             .resolve(MetaCategory::Api, "time", None)
@@ -499,7 +499,7 @@ mod tests {
         assert_eq!(r.shadowed.len(), 1);
         assert_eq!(r.shadowed[0].0, Origin::Seed);
         assert_eq!(r.shadowed[0].1.source, "baseapp.cpp:431, cellapp.cpp:174");
-        // 其他版本不适用 → seed 胜。
+        // other versions do not apply → seed wins.
         let other = layer
             .resolve(MetaCategory::Api, "createEntity", Some("2.5.10"))
             .expect("seed 命中");
@@ -671,7 +671,7 @@ mod tests {
             .find(|r| r.entry.name == "forkOnlyApi")
             .expect("override 专有键入表");
         assert_eq!(forked.origin, Origin::ExternalOverride);
-        // 未声明版本:override 专有键不入表(不猜)。
+        // undeclared version: override-only keys stay out of the table (no guessing).
         assert_eq!(layer.entries(None).len(), 32);
         assert!(layer
             .entries(None)

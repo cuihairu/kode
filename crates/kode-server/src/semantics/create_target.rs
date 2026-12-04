@@ -1,30 +1,30 @@
-//! Cell 创建目标检查(KSEM-CREATE-06)。
+//! Cell creation target checks (KSEM-CREATE-06).
 //!
-//! 创建 API 的 space/目标 EntityCall 前置条件核实,**仅报告静态可证明的
-//! 角色和类型错误**(验收红线——动态目标不猜):
+//! Verification of the create API's space/target EntityCall preconditions, **reporting only statically provable
+//! role and type errors** (acceptance red line — no guessing for dynamic targets):
 //!
-//! - **目标 EntityCall 角色闸(静态可证)**:`createCellEntity` 的参必须
-//!   直连 CELL 型 EntityCall(baseapp/entity.cpp:1452-1461 TypeError
+//! - **Target EntityCall role gate (statically provable)**: the arguments to `createCellEntity` must
+//!   be a direct CELL-type EntityCall (baseapp/entity.cpp:1452-1461 TypeError
 //!   「not is a direct cellEntityCall!」);`createEntityRemotely`/
-//!   `createEntityRemotelyFromDBID` 的参必须直连 BASE 型(baseapp.cpp
-//!   :1073-1080/:2129-2138 TypeError)。消费方折叠出角色 → 与要求不符即
-//!   `RoleMismatch` 确定错误;折叠不出(角色未知)→ `Unknown` 不报;
-//!   非 EntityCall 形态 → `NotEntityCall`(:1443-1451/:2119-2127);
-//!   参缺失 → `MissingArg`(三 API 参均必传);
-//! - **space 面(静态不可证,登记不判)**:cellapp `createEntity` 的
-//!   spaceID 存在性是运行时状态(`findSpace(spaceID)==NULL || !isGood()`
-//!   → TypeError,cellapp.cpp:492-499)——任何字面量都证不了存在性,
-//!   `RuntimeGate` 登记;`createCellEntityInNewSpace(cellappIndex)`:
-//!   0=不强制指定、非 0 取模回绕(:2531-2545),**非 int 静默兜底 0**
-//!   (PyLong_Check 不过保持 0,不是错误)、负数经 AsUnsignedLong 回绕
-//!   ——两者提示级,不产 TypeError;
-//! - 查无此 API → None——不猜。
+//!   The arguments to `createEntityRemotelyFromDBID` must be a direct BASE-type (baseapp.cpp
+//!   :1073-1080/:2129-2138 TypeError). If the consumer folds a role → a mismatch against the requirement is
+//!   `RoleMismatch` is a definite error; if folding fails (role unknown) → `Unknown` is not reported;
+//!   Non-EntityCall form → `NotEntityCall` (:1443-1451/:2119-2127);
+//!   Missing argument → `MissingArg` (all three API arguments are required);
+//! - **space side (not statically provable, recorded not judged)**: cellapp `createEntity`'s
+//!   spaceID existence is runtime state (`findSpace(spaceID)==NULL || !isGood()
+//!   → TypeError, cellapp.cpp:492-499) — no literal can prove existence,
+//!   `RuntimeGate` registered; `createCellEntityInNewSpace(cellappIndex)`:
+//!   0 = not forced, non-zero wraps modulo (:2531-2545), **non-int silently falls back to 0**
+//!   (PyLong_Check failing keeps 0, not an error), negatives wrap via AsUnsignedLong
+//!   — both are hint-level and do not produce a TypeError;
+//! - API not found → None — no guessing.
 //!
-//! 全部引擎出处承 CREATE-01 逐行核,本批复核角色闸与 inNewSpace 兜底语义。
+//! All engine sources were line-by-line verified under CREATE-01; this batch re-checks the role gate and the inNewSpace fallback semantics.
 
 use super::create_api::{lookup, ApiSide};
 
-/// EntityCall 目标角色(消费方从源码折叠:属性名/构造形态)。
+/// EntityCall target role (the consumer folds it from the source: attribute name / construction form).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallRole {
     Base,
@@ -32,67 +32,67 @@ pub enum CallRole {
     Client,
 }
 
-/// 目标 EntityCall 实参形态。
+/// The target EntityCall actual-argument form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EntityCallArg {
-    /// EntityCall 引用;角色已折叠(Some)或未知(None)。
+    /// EntityCall reference; the role is folded (Some) or unknown (None).
     EntityCall { role: Option<CallRole> },
-    /// 折叠结果不是 EntityCall(Entity 引用/标量等)。
+    /// The fold result is not an EntityCall (Entity reference / scalar etc.).
     NotEntityCall,
-    /// 必传参未传。
+    /// A required argument was not passed.
     Absent,
-    /// 动态表达式。
+    /// A dynamic expression.
     Dynamic,
 }
 
-/// 目标 EntityCall 检查结论。
+/// The target EntityCall check conclusion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TargetCheck {
     Ok,
-    /// 角色与 API 要求不符 → 引擎 TypeError(静态可证)。
+    /// The role does not match the API requirement → engine TypeError (statically provable).
     RoleMismatch {
         expected: CallRole,
         actual: CallRole,
     },
-    /// 实参不是 EntityCall → 引擎 TypeError「argN is not xxxEntityCall!」。
+    /// The actual argument is not an EntityCall → engine TypeError "argN is not xxxEntityCall!".
     NotEntityCall,
-    /// 必传参缺失 → 引擎 TypeError(args error)。
+    /// A missing required argument → engine TypeError (args error).
     MissingArg,
-    /// 动态目标——不猜(红线:仅报告静态可证明的错误)。
+    /// Dynamic target — no guessing (red line: only report statically provable errors).
     Unknown,
 }
 
-/// space 系实参形态(spaceID / cellappIndex)。
+/// The space-family argument form (spaceID / cellappIndex).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpaceArg {
-    /// 字面量整数。
+    /// A literal integer.
     Literal(i64),
-    /// 字面量非整数(inNewSpace 静默兜底 0;cellapp spaceID 走 args 解析
-    /// 位数闸,不在此判)。
+    /// A literal non-integer (inNewSpace silently falls back to 0; the cellapp spaceID goes through args
+    /// digit-count gate, not judged here).
     NonIntegerLiteral,
-    /// 动态表达式。
+    /// A dynamic expression.
     Dynamic,
 }
 
-/// space 系检查结论。
+/// The space-family check conclusion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SpaceCheck {
-    /// 合法(含 0=不强制指定;正数=选第 N 个,不够取模回绕)。
+    /// Legal (including 0 = not forced; positive = pick the Nth, wrapping modulo when insufficient).
     Ok,
-    /// 负数字面量:PyLong_AsUnsignedLong 回绕成超大 uint32,行为未定义
-    /// 面——提示级,不产 TypeError。
+    /// A negative literal: PyLong_AsUnsignedLong wraps it into a huge uint32, behavior undefined
+    /// — hint-level, does not produce a TypeError.
     NegativeWraps { value: i64 },
-    /// 非 int 字面量:PyLong_Check 不过 → 保持 0(不强制指定),静默兜底
-    /// ——提示级,不是错误(baseapp.cpp:2539-2542)。
+    /// A non-int literal: PyLong_Check fails → keep 0 (not forced), silent fallback
+    /// — hint-level, not an error (baseapp.cpp:2539-2542).
     NonIntegerFallsBackToZero,
-    /// spaceID 存在性是运行时状态,静态不可证——登记引擎闸不判
+    /// spaceID existence is runtime state, statically unprovable — record the engine gate, do not judge
     /// (cellapp.cpp:492-499)。
     RuntimeGate { gate: &'static str },
-    /// 动态——不判。
+    /// Dynamic — not judged.
     Unknown,
 }
 
-/// 三条目标 EntityCall API 的要求角色;查无此 API 或非目标族 → None。
+/// The required roles of the three target EntityCall APIs; API not found or not a target family → None.
 fn expected_role(side: ApiSide, api: &str) -> Option<CallRole> {
     lookup(side, api)?;
     match (side, api) {
@@ -103,7 +103,7 @@ fn expected_role(side: ApiSide, api: &str) -> Option<CallRole> {
     }
 }
 
-/// 核实目标 EntityCall 实参;查无此 API/非目标族 → None。
+/// Verify the target EntityCall actual arguments; API not found / not a target family → None.
 pub fn check_call_target(side: ApiSide, api: &str, arg: &EntityCallArg) -> Option<TargetCheck> {
     let expected = expected_role(side, api)?;
     Some(match arg {
@@ -117,7 +117,7 @@ pub fn check_call_target(side: ApiSide, api: &str, arg: &EntityCallArg) -> Optio
                 }
             }
         }
-        // 角色未折叠出——静态不可证,不报(红线)。
+        // The role could not be folded — statically unprovable, not reported (red line).
         EntityCallArg::EntityCall { role: None } => TargetCheck::Unknown,
         EntityCallArg::NotEntityCall => TargetCheck::NotEntityCall,
         EntityCallArg::Absent => TargetCheck::MissingArg,
@@ -125,11 +125,11 @@ pub fn check_call_target(side: ApiSide, api: &str, arg: &EntityCallArg) -> Optio
     })
 }
 
-/// 核实 space 系实参;查无此 API/非 space 族 → None。
+/// Verify the space-family arguments; API not found / not a space family → None.
 pub fn check_space_target(side: ApiSide, api: &str, arg: &SpaceArg) -> Option<SpaceCheck> {
     lookup(side, api)?;
     match (side, api) {
-        // cellapp 本地 createEntity(spaceID):存在性运行时态,静态不可证。
+        // cellapp local createEntity (spaceID): existence is a runtime state, statically unprovable.
         (ApiSide::KBEngineCellapp, "createEntity") => Some(match arg {
             SpaceArg::Literal(_) => SpaceCheck::RuntimeGate {
                 gate: "spaceID 存在性运行时检查(findSpace+isGood,cellapp.cpp:492-499),静态不可证",
@@ -165,7 +165,7 @@ mod tests {
 
     #[test]
     fn cell_entity_call_role_mismatch_is_definite() {
-        // 引擎 TypeError「not is a direct cellEntityCall!」(entity.cpp:1452-1461)。
+        // Engine TypeError "not is a direct cellEntityCall!" (entity.cpp:1452-1461).
         let c = check_call_target(
             ApiSide::Base,
             "createCellEntity",
@@ -213,7 +213,7 @@ mod tests {
 
     #[test]
     fn unresolved_role_never_mismatches() {
-        // 验收红线:仅报告静态可证明的错误——角色折叠不出不报。
+        // Acceptance red line: only report statically provable errors — do not report when the role cannot be folded.
         let c = check_call_target(
             ApiSide::Base,
             "createCellEntity",
@@ -260,7 +260,7 @@ mod tests {
         assert!(
             check_call_target(ApiSide::Base, "createCellEntity", &EntityCallArg::Dynamic).is_some()
         );
-        // 非 EntityCall 族 → None 不猜。
+        // Not an EntityCall family → None, no guessing.
         assert!(check_call_target(
             ApiSide::KBEngineBaseapp,
             "createEntityAnywhere",
@@ -277,7 +277,7 @@ mod tests {
 
     #[test]
     fn space_id_is_runtime_gate_never_static() {
-        // spaceID 存在性是运行时状态,任何字面量都证不了——登记不判。
+        // spaceID existence is runtime state; no literal can prove it — record, do not judge.
         for v in [1, -1, 999999] {
             let c = check_space_target(
                 ApiSide::KBEngineCellapp,
@@ -294,7 +294,7 @@ mod tests {
 
     #[test]
     fn cellapp_index_zero_and_positive_are_ok() {
-        // 0=不强制指定;正数=选第 N 个,不够取模回绕(baseapp.cpp:2531-2545)。
+        // 0 = not forced; positive = pick the Nth, wrapping modulo when insufficient (baseapp.cpp:2531-2545).
         for v in [0, 1, 4] {
             let c = check_space_target(
                 ApiSide::Base,
@@ -319,7 +319,7 @@ mod tests {
 
     #[test]
     fn non_integer_index_silently_falls_back_to_zero() {
-        // 非 int 静默兜底 0(baseapp.cpp:2539-2542),提示级不是错误。
+        // Non-int silently falls back to 0 (baseapp.cpp:2539-2542), hint-level, not an error.
         let c = check_space_target(
             ApiSide::Base,
             "createCellEntityInNewSpace",
@@ -344,7 +344,7 @@ mod tests {
 
     #[test]
     fn unknown_role_never_mismatches_across_apis() {
-        // 结构性核对:role=None 在任何目标 API 上都产不出 RoleMismatch。
+        // Structural check: role=None can never produce a RoleMismatch on any target API.
         for (side, api) in [
             (ApiSide::Base, "createCellEntity"),
             (ApiSide::KBEngineBaseapp, "createEntityRemotely"),

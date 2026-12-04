@@ -1,11 +1,11 @@
-//! 增量重构注册表:同文件未变零重建 + 依赖索引(书 IDX-003 基础版 / PR-005 要求)。
+//! Incremental reparse registry: zero rebuild when the file is unchanged + a dependency index (book IDX-003 base version / PR-005 requirement).
 //!
-//! - 复用 kode-vfs 的 [`kode_vfs::parse_cache::ParseCache`](指纹命中即零重建)
-//!   与 FNV-1a 内容指纹(VFS-011),不重复造缓存;
-//! - 每个文件解析后登记其**符号引用**(类型引用 / Parent 实体 / 组件类型 /
-//!   interfaces),反向索引支持"改 types.xml/父 def 后谁受影响"(依赖索引,
-//!   PR-007 全量 DAG 的前置);
-//! - 文件删除/改名走 `invalidate`,连带清理反向索引。
+//! - Reuse kode-vfs's [`kode_vfs::parse_cache::ParseCache`](zero rebuild on fingerprint hit)
+//!   together with the FNV-1a content fingerprint (VFS-011), not building a duplicate cache;
+//! - After each file is parsed, register its **symbol references** (type references / Parent entity / component type /
+//!   interfaces); the reverse index supports "who is affected after changing types.xml/parent def" (dependency index,
+//!   the prerequisite for the PR-007 full DAG);
+//! - File deletion/rename goes through `invalidate`, cleaning the reverse index along with it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -20,7 +20,7 @@ use crate::model::{
     TypesFile,
 };
 
-/// 单文件解析产物(按文件种类)。
+/// Per-file parse result (by file kind).
 #[derive(Debug, Clone)]
 pub enum ParsedUnit {
     Def(DefFile),
@@ -40,18 +40,18 @@ impl ParsedUnit {
     }
 }
 
-/// 单文件登记的引用集(前向依赖声明)。
+/// The reference set registered for a single file (forward dependency declaration).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RefSet {
-    /// 类型引用(types.xml / alias.xml 名字空间)。
+    /// Type references (types.xml / alias.xml namespace).
     pub type_refs: BTreeSet<String>,
-    /// Parent 实体名。
+    /// Parent entity name.
     pub parent_entities: BTreeSet<String>,
-    /// 组件类型名(组件 def)。
+    /// Component type name (component def).
     pub component_types: BTreeSet<String>,
-    /// interfaces 引用的接口 def。
+    /// The interface def referenced by interfaces.
     pub interface_defs: BTreeSet<String>,
-    /// entities.xml:登记的实体名(实体 → def 的正向注册)。
+    /// entities.xml: registered entity names (forward registration of entity → def).
     pub registered_entities: BTreeSet<String>,
 }
 
@@ -66,7 +66,7 @@ impl RefSet {
     }
 }
 
-/// 文件种类(由 URI 后缀决定;复杂引擎 profile 规则随 PR-006)。
+/// File kind (determined by the URI suffix; complex engine profile rules follow PR-006).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileKind {
     Def,
@@ -91,26 +91,26 @@ pub fn file_kind_of_uri(uri: &CanonicalUri) -> FileKind {
     }
 }
 
-/// 单次 update 的回执(ARCH-004:明确告知发生了什么,不静默)。
+/// Receipt of a single update (ARCH-004: clearly state what happened, no silence).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateReport {
-    /// 本次是否真的重新解析(false = 指纹命中零重建)。
+    /// Whether this update actually reparsed (false = fingerprint hit, zero rebuild).
     pub rebuilt: bool,
-    /// 解析失败(负缓存)时的原因。
+    /// Reason when parsing failed (negative cache).
     pub error: Option<String>,
-    /// 本次登记的引用数(重建时有效;零重建为 0)。
+    /// Number of references registered this pass (valid on rebuild; 0 on zero-rebuild).
     pub refs_registered: usize,
 }
 
-/// 增量解析注册表。
+/// Incremental parse registry.
 #[derive(Debug)]
 pub struct ParseRegistry {
     cache: ParseCache<ParsedUnit>,
-    /// 反向索引:符号名 → 引用它的文件。
+    /// Reverse index: symbol name -> the files referencing it.
     reverse: BTreeMap<String, BTreeSet<DocumentKey>>,
-    /// 每文件当前引用集(失效时按差量清理)。
+    /// Per-file current reference set (cleaned by delta on invalidation).
     forward: BTreeMap<DocumentKey, RefSet>,
-    /// 实测计数(测试/观测用:零重建断言的依据)。
+    /// Measured counters (for tests/observation: the basis of zero-rebuild assertions).
     pub stats: RegistryStats,
 }
 
@@ -121,7 +121,7 @@ pub struct RegistryStats {
     pub cache_hits: u64,
     pub negative_hits: u64,
     pub failures: u64,
-    /// CORE-013:预算驱逐次数(缓存预算启用后观测)。
+    /// CORE-013: budget eviction count (observed once the cache budget is enabled).
     pub evictions: u64,
 }
 
@@ -141,10 +141,10 @@ impl ParseRegistry {
         ParseRegistry::default()
     }
 
-    /// CORE-013 基础版:带驻留预算的注册表。预算单位 = 驻留产物自有字符串
-    /// 字节(下界代理,非 RSS 直测;RUST-129 实测 def 形态 RSS ≈ 该权重 ×3)。
-    /// 超预算按二次机会近似 LRU 驱逐,驱逐后同文档再 update 即重建(缓存丢
-    /// 失不丢正确性);`new()` 保持无界,既有调用面零变化。
+    /// CORE-013 base version: registry with a residency budget. Budget unit = resident artifact own-string
+    /// bytes (lower-bound proxy, not direct RSS; RUST-129 measured def-form RSS at roughly 3x this weight).
+    /// Over budget evicts via second-chance approximated LRU; after eviction an update on the same document rebuilds (losing
+    /// the cache does not lose correctness); `new()` stays unbounded, zero change to existing call sites.
     pub fn with_resident_budget(max_bytes: u64) -> ParseRegistry {
         ParseRegistry {
             cache: ParseCache::with_budget(max_bytes, resident_weight_of_unit),
@@ -152,12 +152,12 @@ impl ParseRegistry {
         }
     }
 
-    /// 驻留预算上限透传(无界 = None;装配观测面用)。
+    /// Residency budget cap pass-through (unbounded = None; used by the assembly observation surface).
     pub fn resident_budget_bytes(&self) -> Option<u64> {
         self.cache.budget_bytes()
     }
 
-    /// 增量入口:同 (key, fingerprint) 直接回缓存,零重建。
+    /// Incremental entry: same (key, fingerprint) returns straight from cache, zero rebuild.
     pub fn update(
         &mut self,
         key: DocumentKey,
@@ -229,8 +229,8 @@ impl ParseRegistry {
                 let types = parse_types(text);
                 (
                     ParsedUnit::Types(types.clone()),
-                    // types.xml 是类型**定义方**,不进反向引用索引
-                    // (dependents_of(name) 语义 = 谁引用了这个名字)。
+                    // types.xml is the type **definer**, not added to the reverse-reference index
+                    // (dependents_of(name) semantics = who references this name).
                     RefSet::default(),
                 )
             }
@@ -238,7 +238,7 @@ impl ParseRegistry {
                 let alias = parse_alias(text);
                 (
                     ParsedUnit::Alias(alias.clone()),
-                    // alias.xml 同上:定义方。
+                    // alias.xml same as above: a definer.
                     RefSet::default(),
                 )
             }
@@ -257,7 +257,7 @@ impl ParseRegistry {
             }
         };
 
-        // 失效旧引用 → 登记新引用(差量维护反向索引)。
+        // Invalidate old references -> register new references (delta-maintain the reverse index).
         if let Some(old) = self.forward.remove(&key) {
             for name in old.names() {
                 if let Some(set) = self.reverse.get_mut(name) {
@@ -275,8 +275,8 @@ impl ParseRegistry {
         self.forward.insert(key.clone(), refs);
         self.cache.insert(key, fingerprint, unit.clone());
         self.stats.rebuilds += 1;
-        // CORE-013:预算驱逐数镜像进统计(update 末尾折叠,失效路径的下一次
-        // update 也会把驱逐带出来)。
+        // CORE-013: budget eviction count mirrored into stats (folded at the end of update, so the next
+        // update after an invalidation also carries the evictions out).
         self.stats.evictions = self.cache.evictions();
         (
             UpdateReport {
@@ -288,7 +288,7 @@ impl ParseRegistry {
         )
     }
 
-    /// 反向查询:哪些文件引用了符号 `name`(类型/实体/父/组件/接口)。
+    /// Reverse query: which files reference symbol `name` (type/entity/parent/component/interface).
     pub fn dependents_of(&self, name: &str) -> Vec<DocumentKey> {
         self.reverse
             .get(name)
@@ -300,13 +300,13 @@ impl ParseRegistry {
         self.forward.get(key)
     }
 
-    /// RUST-133:解析失败文件全量枚举(索引缺口 partial 面)——负缓存
-    /// 委托,按 (root, 路径) 字典序。
+    /// RUST-133: full enumeration of parse-failed files (index-gap partial surface) - negative cache
+    /// delegation, ordered lexicographically by (root, path).
     pub fn negative_entries(&self) -> Vec<(DocumentKey, String)> {
         self.cache.negative_entries()
     }
 
-    /// 删除/改名失效(VFS-012 对齐)。
+    /// Invalidate on delete/rename (VFS-012 aligned).
     pub fn invalidate(&mut self, key: &DocumentKey) {
         if let Some(old) = self.forward.remove(key) {
             for name in old.names() {
@@ -332,16 +332,16 @@ impl ParseRegistry {
         self.forward.len()
     }
 
-    /// RUST-125:缓冲活跃通知(打开/编辑触达面)——缓存条目驱逐缓刑一轮。
-    /// 语义口径见 [`ParseCache::mark_recent`](缓刑非硬 pin:硬 pin 超预算
-    /// 无界驻留违背冷热分层;正编辑文件经 didChange→update 高频重置缓刑,
-    /// 长置未动的打开文件缓刑后被逐=诚实冷逐出,请求自带文本即重建)。
+    /// RUST-125: buffer active notifications (open/edit touch surface) - cache entries get one round of eviction reprieve.
+    /// Semantics in [`ParseCache::mark_recent`] (reprieve is not a hard pin: hard pins over budget
+    /// would stay resident unboundedly, breaking hot/cold tiering; actively edited files reset the reprieve at high frequency via didChange->update,
+    /// and long-untouched open files get evicted once the reprieve lapses = honest cold eviction; requests carry their own text and rebuild).
     pub fn note_buffer_activity(&mut self, key: &DocumentKey) {
         self.cache.mark_recent(key);
     }
 
-    /// RUST-125:解析驻留观测(健康面 `parseCache` 键同源;预算面三计数 +
-    /// 条目数,无界缓存 budget=None 且 resident 恒 0)。
+    /// RUST-125: parse residency observation (health surface `parseCache` keys share the source; budget surface three counters +
+    /// entry count; an unbounded cache has budget=None and resident always 0).
     pub fn parse_cache_stats(&self) -> ParseCacheStats {
         ParseCacheStats {
             budget_bytes: self.cache.budget_bytes(),
@@ -353,24 +353,24 @@ impl ParseRegistry {
     }
 }
 
-/// RUST-125:解析驻留观测快照(健康面 `parseCache` 键)。
+/// RUST-125: parse residency observation snapshot (health surface `parseCache` keys).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParseCacheStats {
-    /// 驻留预算上限(字节权重口径;无界缓存 = None)。
+    /// Residency budget cap (byte-weight metric; unbounded cache = None).
     pub budget_bytes: Option<u64>,
-    /// 当前有效条目权重合计(无界缓存恒 0,不追踪)。
+    /// Total weight of currently valid entries (always 0 for an unbounded cache, not tracked).
     pub resident_bytes: u64,
-    /// 累计驱逐条目数。
+    /// Cumulative evicted entry count.
     pub evictions: u64,
-    /// 有效(最新快照)条目数。
+    /// Valid (latest snapshot) entry count.
     pub valid: usize,
-    /// 负缓存条目数。
+    /// Negative-cache entry count.
     pub negative: usize,
 }
 
-/// CORE-013 预算权重:驻留产物「自有字符串字节」合计 + 每条目 64B 结构
-/// 松弛(下界代理,不含堆分配头与对齐;RUST-129 实测该权重 ≈ RSS 的 1/3,
-/// 上限换算归调用方)。逐字段遍历,新增字段漏计只影响预算精度不影响正确性。
+/// CORE-013 budget weight: resident artifact "own string bytes" total + a 64B per-entry structural
+/// slack (lower-bound proxy, excluding heap allocation headers and alignment; RUST-129 measured this weight at about 1/3 of RSS,
+/// cap conversion is the caller's job). Field-by-field traversal; missing a new field only hurts budget accuracy, not correctness.
 fn resident_weight_of_unit(unit: &ParsedUnit) -> u64 {
     fn w(text: &str) -> u64 {
         text.len() as u64
@@ -445,7 +445,7 @@ fn resident_weight_of_unit(unit: &ParsedUnit) -> u64 {
     }
 }
 
-/// 便捷构造 DocumentKey(测试/示例用;生产路径 key 由 server 层给)。
+/// Convenience constructor for DocumentKey (tests/examples; production keys come from the server layer).
 pub fn key_for(root: RootId, uri: &str) -> DocumentKey {
     DocumentKey::new(root, CanonicalUri::parse(uri).expect("valid file uri"))
 }

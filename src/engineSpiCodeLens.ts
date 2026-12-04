@@ -1,26 +1,26 @@
-// KODE-CFG-015:引擎 SPI 实现函数单独 CodeLens 标注。
+// KODE-CFG-015: engine SPI implementation functions get a dedicated CodeLens annotation.
 //
-// 被引擎以 SPI 模式调用的函数(getEntryScript() 方法表,权威表见
-// docs/knowledge/entry-script-spi-methods.md,KODE-CFG-012)在 Python 定义处
-// 出一枚独立 CodeLens「引擎 SPI · <方法> · <触发时机>」,与既有 RPC/事件回调/
-// 属性镜同面,独立开关 kbengine.codeLens.engineSpi(默认开)。识别依据=配置
-// 派生(组件角色,CFG-004 派生面 entryScripts/扫描根)+ 方法名匹配 SPI 表。
-// 普通函数(不在表内)不出,开关关闭后不出。
+// Functions invoked by the engine in SPI mode (the getEntryScript() method table; the authoritative table is at
+// docs/knowledge/entry-script-spi-methods.md, KODE-CFG-012) at their Python definition site
+// emit a dedicated CodeLens "Engine SPI · <method> · <trigger timing>", alongside the existing RPC/event callback/
+// property-mirror face, with an independent switch kbengine.codeLens.engineSpi (on by default). Recognition basis = configuration-derived
+// derivation (component role, CFG-004 derivation face entryScripts/scan roots) + method-name matching against the SPI table.
+// Ordinary functions (not in the table) are not shown; nothing is shown when the switch is off.
 //
-// 方法数口径(如实注明差异,CFG-015 取证复核):直接扫 kbe/src 两处 pin
-// commit(c2a3b8f=取证 pin、3082ab5=当前 HEAD)均为 65 个 getEntryScript()
-// 调用点、**36 个不同名方法**。todo 早期「34 个」是**服务器六组件口径**
-// (baseapp/cellapp/loginapp/dbmgr/interfaces/logger:36 减去 client/bots 专属
-// 的 onFinish(`bots.cpp:124`/`clientapp.cpp:303`)与 onTargetChanged
-// (`clientapp.cpp:458`));逐组件文件扫描若漏掉共享头 entity_app.h 的广播对
-// onGlobalData/onGlobalDataDel(`entity_app.h:1308`/`:1290`)也会误得 34。
-// 本表落全量 36 口径,因为 assets 脚本树含 client/、bots/ 目录,其入口脚本
-// 同样需要标注;引擎真值以 36 为准。
+// Method-count basis (differences noted honestly, CFG-015 evidence re-check): a direct scan of the two kbe/src pins
+// commit (c2a3b8f = evidence pin, 3082ab5 = current HEAD) both have 65 getEntryScript()
+// call sites, **36 distinct method names**. The early todo "34" is the **server six-component count**
+// (baseapp/cellapp/loginapp/dbmgr/interfaces/logger:36 minus the client/bots-only
+// onFinish (`bots.cpp:124` / `clientapp.cpp:303`) and onTargetChanged
+// (`clientapp.cpp:458`)); a per-component file scan that misses the shared-header entity_app.h broadcast pair
+// onGlobalData/onGlobalDataDel (`entity_app.h:1308` / `:1290`) would also wrongly yield 34.
+// This table takes the full 36 count because the assets script tree contains client/ and bots/ directories whose entry scripts
+// also need annotation; the engine ground truth is 36.
 //
-// 表真值自 entry-script-spi-methods.md 逐组件表(各组件方法数:baseapp 12 /
+// The table ground truth comes from the per-component tables in entry-script-spi-methods.md (method counts per component: baseapp 12 /
 // cellapp 9 / loginapp 7 / dbmgr 4 / interfaces 5 / logger 4 / client/bots 3,
-// 重复名跨组件计一次,合计 36 个不同名)。required=false 即 HasAttr 守卫的
-// 4 个可选方法。
+// duplicate names counted once across components, 36 distinct names in total). required=false means HasAttr-guarded
+// 4 optional methods.
 
 import * as vscode from 'vscode';
 import { type PythonMethodDeclaration } from './backend/rpcCodeLens';
@@ -28,17 +28,17 @@ import { getLanguageFeatureConfig } from './languageProviders/shared';
 import { getConfigDerivedScanRootState } from './configDerive';
 import { maskPythonNonCode } from './pythonSourceMask';
 
-/** SPI 方法条目(表真值:组件集合 + 必选/可选 + 触发时机简述) */
+/** SPI method entry (table ground truth: component set + required/optional + brief trigger timing) */
 export interface EngineSpiMethod {
-  /** 该方法被哪些组件以 SPI 模式调用(组件名:baseapp/cellapp/loginapp/dbmgr/interfaces/logger/client/bots) */
+  /** Which components invoke this method in SPI mode (component names: baseapp/cellapp/loginapp/dbmgr/interfaces/logger/client/bots) */
   components: string[];
-  /** false = 引擎带 PyObject_HasAttrString 守卫的可选方法 */
+  /** false = an optional method guarded by PyObject_HasAttrString in the engine */
   required: boolean;
-  /** 触发时机简述(镜标题后缀,同 KODE-CFG-012 方法表 Trigger 列) */
+  /** Brief trigger timing (mirrors the title suffix, same as the KODE-CFG-012 method table Trigger column) */
   trigger: string;
 }
 
-/** 组件脚本目录名 → 组件角色(引擎目录布局:scripts/<dir>/kbemain.py) */
+/** Component script directory name → component role (engine directory layout: scripts/<dir>/kbemain.py) */
 const COMPONENT_DIR_TO_ROLE: Record<string, string> = {
   base: 'baseapp',
   cell: 'cellapp',
@@ -52,10 +52,10 @@ const COMPONENT_DIR_TO_ROLE: Record<string, string> = {
 };
 
 /**
- * 引擎 SPI 36 方法权威表(KODE-CFG-012 取证;方法→组件集合+必选+触发)。
- * 逐组件表:baseapp 12 / cellapp 9 / loginapp 7 / dbmgr 4 / interfaces 5 /
- * logger 4 / client-bots 3;不同名合计 36。34=服务器六组件口径(见文件头
- * 注释与 entry-script-spi-methods.md「Count verification」节)。
+ * Authoritative table of the engine's 36 SPI methods (KODE-CFG-012 evidence; method → component set + required + trigger).
+ * Per-component tables: baseapp 12 / cellapp 9 / loginapp 7 / dbmgr 4 / interfaces 5 /
+ * logger 4 / client-bots 3; distinct names total 36. 34 = the server six-component count (see the file-header
+ * comments and the "Count verification" section of entry-script-spi-methods.md).
  */
 export const ENGINE_SPI_METHODS: Record<string, EngineSpiMethod> = {
   // baseapp(12)
@@ -103,7 +103,7 @@ export const ENGINE_SPI_METHODS: Record<string, EngineSpiMethod> = {
   onTargetChanged: { components: ['client'], required: true, trigger: '客户端实体目标切换' }
 };
 
-/** 由文件路径判定组件角色(组件脚本目录段→角色;脚本根优先,无则启发式) */
+/** Determine the component role from the file path (component script directory segment → role; script root first, heuristic otherwise) */
 export function componentRoleForPath(filePath: string, scriptsRoot: string | null = null): string | null {
   if (!filePath) {
     return null;
@@ -113,15 +113,15 @@ export function componentRoleForPath(filePath: string, scriptsRoot: string | nul
     const root = scriptsRoot.replace(/\\/g, '/').replace(/\/+$/, '');
     const relative = normalized.startsWith(root + '/') ? normalized.slice(root.length + 1) : null;
     if (relative === null) {
-      // 文件在脚本根外:非组件脚本,不出镜(不回落启发式——根已知时角色
-      // 只由根下首段组件目录决定,避免 /scripts/common/base/foo.py 误判)
+      // The file is outside the script root: not a component script, not shown (no fallback to the heuristic — when the root is known, the role
+      // is decided solely by the first component directory segment under the root, avoiding /scripts/common/base/foo.py misjudgment)
       return null;
     }
     const firstSegment = relative.split('/')[0];
     return COMPONENT_DIR_TO_ROLE[firstSegment.toLowerCase()] ?? null;
   }
-  // 无脚本根启发式:取最后一个已知组件目录段——路径嵌套越深越靠里,
-  // 命中已知组件目录名即认为该文件属该组件脚本树
+  // No-script-root heuristic: take the last known component directory segment — the deeper the path nesting, the more inward,
+  // a hit on a known component directory name means the file belongs to that component's script tree
   const segments = normalized.split('/');
   for (let i = segments.length - 1; i >= 0; i -= 1) {
     const role = COMPONENT_DIR_TO_ROLE[segments[i].toLowerCase()];
@@ -133,44 +133,44 @@ export function componentRoleForPath(filePath: string, scriptsRoot: string | nul
 }
 
 /**
- * 模块级(模块作用域)函数声明:引擎经 getEntryScript() 调用的 SPI 函数是入口
- * 模块的属性——模块级 def,含模块级控制流(if/for/try)内的 def(仍绑定为
- * 模块属性);而类方法/函数内嵌套 def 不是模块属性,即使同名也不是 SPI。
- * 故以缩进栈区分:只取不在任何 class/def 体内的 def(列 0 或仅受模块级
- * 控制流包裹),与 RPC 识别(任意缩进)不同,此处不复用
- * rpcCodeLens.findPythonMethodDeclarations。
+ * Module-level (module-scope) function declarations: the SPI functions the engine calls via getEntryScript() are attributes of
+ * the entry module — module-level defs, including defs inside module-level control flow (if/for/try) (still bound as
+ * module attributes); whereas class methods / defs nested inside functions are not module attributes, even with the same name, so not SPI.
+ * Hence the indentation stack distinguishes them: only take defs not inside any class/def body (column 0 or wrapped only
+ * by module-level control flow), unlike RPC recognition (any indentation), this does not reuse
+ * rpcCodeLens.findPythonMethodDeclarations.
  */
 export function findModuleLevelMethodDeclarations(text: string): PythonMethodDeclaration[] {
   const declarations: PythonMethodDeclaration[] = [];
-  // 字符串/注释先掩码(空格保换行):多行字符串里的 `def onInit` 形态不再
-  // 误认,字符串内低缩进行也不再干扰缩进栈(码面评审 P1 修复)
+  // Mask strings/comments first (preserving spaces and newlines): the `def onInit` form inside multiline strings no longer
+  // misrecognizes, and lower-indented lines inside strings no longer disturb the indentation stack (code-review P1 fix)
   const lines = maskPythonNonCode(text).split(/\r?\n/);
-  // 缩进栈:记录仍打开(class/def)体的缩进;控制流(if/for/try)不入栈,
-  // 故其内 def 仍视为模块级;class/def 内 def 因有更低缩进祖先而出栈外
+  // Indentation stack: records the indentation of still-open (class/def) bodies; control flow (if/for/try) does not push,
+  // so defs inside it still count as module-level; defs inside a class/def are popped off due to a lower-indentation ancestor
   const blockIndents: number[] = [];
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     const trimmed = line.trim();
-    // 空行与注释不参与作用域:Python 忽略注释缩进(列 0 注释不得弹出
-    // 打开中的 class/def 体),空行同理
+    // Blank lines and comments do not participate in scope: Python ignores comment indentation (a column-0 comment must not pop
+    // the open class/def body), likewise blank lines
     if (!trimmed || trimmed.startsWith('#')) {
       continue;
     }
     const indent = countIndent(line);
-    // 收窄:当前行缩进 ≤ 栈顶体缩进 → 该体已结束
+    // Narrowing: the current line's indentation ≤ the top body indentation → that body has ended
     while (blockIndents.length > 0 && blockIndents[blockIndents.length - 1] >= indent) {
       blockIndents.pop();
     }
     const match = MODULE_LEVEL_DECLARATION_PATTERN.exec(trimmed);
     if (match) {
       const methodName = match[1];
-      // 模块级 = 不在任何 class/def 体内:所有打开体的缩进都 ≥ 本行缩进
-      // (无更浅祖先);有 class/def 祖先(缩进 < 本行)即非模块级
+      // Module-level = not inside any class/def body: all open bodies have indentation ≥ this line's indentation
+      // (no shallower ancestor); a class/def ancestor (indentation < this line) means not module-level
       if (blockIndents.every(bodyIndent => bodyIndent >= indent)) {
         declarations.push({ line: index, character: line.indexOf(methodName), methodName });
       }
     }
-    // 该行是 class/def 声明 → 打开一个体(体内容缩进 > 本行缩进)
+    // The line is a class/def declaration → open a body (body content indented > this line)
     if (/^(?:class\b|(?:async\s+)?def\b)/.test(trimmed)) {
       blockIndents.push(indent);
     }
@@ -179,8 +179,8 @@ export function findModuleLevelMethodDeclarations(text: string): PythonMethodDec
 }
 
 /**
- * 行首缩进宽度:空格 1 列,Tab 扩展到**下一个 8 列边界**(Python 语义:
- * `" \t"` = 8 列,不是 9 列),混缩进亦可稳定比较。
+ * Leading indentation width: a space counts as 1 column, a Tab expands to **the next 8-column boundary** (Python semantics:
+ * `" \t"` = 8 columns, not 9); mixed indentation can still be compared stably.
  */
 function countIndent(line: string): number {
   let width = 0;
@@ -197,12 +197,12 @@ function countIndent(line: string): number {
 }
 
 /**
- * 模块级 def 声明(不带头部空白,由 findModuleLevelMethodDeclarations 判
- * 缩进):`def name(` / `async def name(`
+ * Module-level def declaration (no leading whitespace, judged by findModuleLevelMethodDeclarations on
+ * indentation): `def name(` / `async def name(`
  */
 export const MODULE_LEVEL_DECLARATION_PATTERN = /^(?:async\s+)?def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/;
 
-/** 镜标题:`引擎 SPI · <方法> · <触发时机>`,可选方法触发后加「 · 可选」 */
+/** Mirror title: `Engine SPI · <method> · <trigger timing>`, with " · optional" appended when an optional method triggers */
 export function engineSpiCodeLensTitle(methodName: string): string {
   const entry = ENGINE_SPI_METHODS[methodName];
   if (!entry) {
@@ -212,7 +212,7 @@ export function engineSpiCodeLensTitle(methodName: string): string {
   return `引擎 SPI · ${methodName} · ${entry.trigger}${optional}`;
 }
 
-/** 命中规格(声明行 + 方法名;组件角色已定) */
+/** Hit spec (declaration line + method name; the component role is already fixed) */
 export interface EngineSpiLensSpec {
   declaration: PythonMethodDeclaration;
   methodName: string;
@@ -221,8 +221,8 @@ export interface EngineSpiLensSpec {
 }
 
 /**
- * 对一份文件的全部方法声明,按给定组件角色筛 SPI 命中。
- * 纯函数:组件角色不在表内的方法一律不出;普通函数名(表外)不出。
+ * For all method declarations in a file, filter SPI hits by the given component role.
+ * Pure function: methods whose component role is not in the table are never shown; ordinary function names (outside the table) are not shown.
  */
 export function buildEngineSpiCodeLenses(
   declarations: PythonMethodDeclaration[],
@@ -248,15 +248,15 @@ export function buildEngineSpiCodeLenses(
 }
 
 /**
- * 引擎 SPI CodeLens provider(与 RPC/属性镜同面;独立开关
- * kbengine.codeLens.engineSpi,默认开)。识别:文件组件角色(脚本根优先,
- * 配置派生 entryScripts 推导) + 方法名匹配 SPI 表;开关关闭即空。
+ * Engine SPI CodeLens provider (same face as RPC/property mirrors; independent switch
+ * kbengine.codeLens.engineSpi, on by default). Recognition: the file's component role (script root first,
+ * derived from the config entryScripts) + method-name matching against the SPI table; empty when the switch is off.
  */
 export class EngineSpiCodeLensProvider implements vscode.CodeLensProvider {
   private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeCodeLenses = this.onDidChangeCodeLensesEmitter.event;
 
-  /** 开关变更由 extension 配置监听 fire 即时生效 */
+  /** Switch changes take effect immediately when the extension config listener fires */
   fireConfigurationChanged(): void {
     this.onDidChangeCodeLensesEmitter.fire();
   }
@@ -277,7 +277,7 @@ export class EngineSpiCodeLensProvider implements vscode.CodeLensProvider {
     if (!role) {
       return [];
     }
-    // SPI 函数=入口模块属性(模块级 def);类方法/嵌套函数同名不出
+    // SPI function = entry-module attribute (module-level def); class methods / nested functions with the same name are not shown
     const declarations = findModuleLevelMethodDeclarations(document.getText());
     return buildEngineSpiCodeLenses(declarations, role).map(spec => {
       const range = new vscode.Range(
@@ -288,8 +288,8 @@ export class EngineSpiCodeLensProvider implements vscode.CodeLensProvider {
         )
       );
       return new vscode.CodeLens(range, {
-        // 标注镜:标 SPI 身份与触发时机;点击仅弹信息(引擎侧调用点不属本
-        // 仓,无源码可跳),command 必须给出才能渲染为可点镜
+        // Annotation mirror: marks the SPI identity and trigger timing; clicking only pops info (engine-side call sites do not belong to this
+        // repo, no source to jump to), a command must be provided for it to render as a clickable mirror
         title: spec.title,
         command: 'kbengine.python.showEngineSpi',
         arguments: [document.uri, spec.declaration.line, spec.methodName, spec.title]
@@ -298,13 +298,13 @@ export class EngineSpiCodeLensProvider implements vscode.CodeLensProvider {
   }
 
   /**
-   * 脚本根:优先取配置派生 entryScripts 的共享入口脚本路径(kbengine.py)
-   * 父目录(= assets/scripts,CFG-006 事实);派生未就绪返回 null,交启发式。
-   */
+  * Script root: prefer the shared entry-script path of the config-derived entryScripts (kbengine.py)
+  * parent directory (= assets/scripts, a CFG-006 fact); returns null when the derivation is not ready, falling back to the heuristic.
+  */
   private resolveScriptsRoot(_document: vscode.TextDocument): string | null {
     try {
-      // 只读派生缓存(不触发 refresh):entryScripts 的共享入口脚本
-      // kbengine.py 父目录即 assets/scripts(CFG-006 事实)
+      // Read-only derived cache (does not trigger refresh): the shared entry script of entryScripts
+      // The parent directory of kbengine.py is assets/scripts (a CFG-006 fact)
       const state = getConfigDerivedScanRootState();
       const entry = state?.entryScripts?.find(item => item.path);
       if (entry?.path) {
@@ -312,7 +312,7 @@ export class EngineSpiCodeLensProvider implements vscode.CodeLensProvider {
         return parent || null;
       }
     } catch {
-      // configDerive 未装配/异常:回落启发式,不出错
+      // configDerive not wired up / abnormal: fall back to the heuristic, no error
     }
     return null;
   }

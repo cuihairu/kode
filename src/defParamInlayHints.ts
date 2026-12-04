@@ -5,28 +5,28 @@ import { parsePythonFile, pythonCodeLines } from './backend/pythonParser';
 import { resolveEntityAnnotationType, getWorkspaceRootForDocument } from './definitionWorkspace';
 import { PYTHON_TYPE_STUB_FALLBACK } from './pythonTypeStubs';
 
-// def 函数形参 inlay(定义点,用户令 2026-10-27 任务2):entity 脚本区块
-// (ClientMethods/BaseMethods/CellMethods,按文件路径判段,与
-// inferMethodSectionFromPythonFile 同口径)内 `def foo(self, a, b):` 的
-// 未手写标注形参后渲染 `: <Type>`,类型按「区块+方法名」反查 .def <Arg>
-// 声明(resolveMethodDefinition 段闸 + resolveEntityAnnotationType,与调用点
-// 实参 inlay/签名 formatter 同链,方向反转到定义点)。口径:def 未声明
-// <Arg> 不出;形参已有标注不覆盖;区块外普通方法不出(不做推导);
-// <ReturnType> 存在时顺带 `->` 提示;跨行 def 与现有 inlay 同规则
-// (同行括号不闭合不出)。独立开关 kbengine.inlayHints.defParams(默认开),
-// provider 现读配置下一次渲染即生效。
+// def function parameter inlays (definition site, user order 2026-10-27 task 2): inside entity script sections
+// (ClientMethods/BaseMethods/CellMethods, section judged from the file path, same rule as
+// inferMethodSectionFromPythonFile), render `: <Type>` after parameters of `def foo(self, a, b):` that
+// lack a handwritten annotation, with the type reverse-looked-up from .def <Arg> declarations by "section + method name"
+// (resolveMethodDefinition section gate + resolveEntityAnnotationType, same chain as the call-site
+// argument inlay / signature formatter, with the direction reversed to the definition site). Rules: no def-declared
+// <Arg> means nothing emitted; already-annotated parameters are not overwritten; ordinary methods outside sections emit nothing (no inference);
+// when <ReturnType> exists an `->` hint rides along; multi-line def follows the existing inlay rule
+// (nothing emitted when same-line parens do not close). Separate switch kbengine.inlayHints.defParams (default on),
+// the provider reads config now and takes effect on the next render.
 
 export interface DefParamSiteParam {
-  /** 形参名 token 起(0 起列,行内绝对) */
+  /** Start of the parameter name token (0-based column, absolute within the line) */
   start: number;
-  /** 形参名 token 尾后一列 */
+  /** One column past the end of the parameter name token */
   end: number;
-  /** 形参名所在行(0 起)——KODE-SYN-004 起签名跨行,形参可落在续行 */
+  /** Line holding the parameter name (0-based) -- since KODE-SYN-004 signatures span lines, a parameter can sit on a continuation line */
   line: number;
   name: string;
-  /** 已手写标注(`a: int` / `a: int = 1`)不覆盖 */
+  /** Handwritten annotations (`a: int` / `a: int = 1`) are not overwritten */
   hasAnnotation: boolean;
-  /** *args / **kwargs:无 def <Arg> 对应位,该位不出 */
+  /** *args / **kwargs: no matching def <Arg> position, that position emits nothing */
   isStar: boolean;
 }
 
@@ -34,29 +34,29 @@ export interface DefParamSite {
   line: number;
   methodName: string;
   section: NonNullable<ReturnType<typeof inferMethodSectionFromPythonFile>>;
-  /** 除 self/cls 外的形参序列(按位与 def <Arg> 对齐) */
+  /** Parameter sequence excluding self/cls (positionally aligned with def <Arg>) */
   params: DefParamSiteParam[];
-  /** 参数列表闭括号行(0 起)——KODE-SYN-004 起闭括号可在续行 */
+  /** Line of the parameter list closing paren (0-based) -- since KODE-SYN-004 the closing paren can sit on a continuation line */
   closeParenLine: number;
-  /** 参数列表闭括号列(0 起,closeParenLine 行内)——ReturnType 提示锚在其后 */
+  /** Column of the parameter list closing paren (0-based, within closeParenLine) -- the ReturnType hint anchors right after it */
   closeParenCharacter: number;
 }
 
 const IDENTIFIER = /^[A-Za-z_]\w*/;
 
 /**
- * 提取定义点:区块文件内、类体内的 def(签名可跨行,KODE-SYN-004)。
- * 纯函数(文本 + 路径),测试免 vscode 依赖。
+ * Extract definition sites: defs inside class bodies within section files (signatures may span lines, KODE-SYN-004).
+ * Pure function (text + path), tests carry no vscode dependency.
  */
 export function findDefParamSites(text: string, filePath: string): DefParamSite[] {
   const section = inferMethodSectionFromPythonFile(filePath);
-  // 区块外普通方法不出(不做推导)
+  // Ordinary methods outside sections emit nothing (no inference)
   if (!section) {
     return [];
   }
-  // KODE-SYN-004:统一事实源=pythonCodeLines 掩码行域(列不位移,引号/注释
-  // 天然中性化)——跨行签名解析与 semanticTokens 形参着色走同一份掩码行,
-  // 与 Rust def_param_hints 镜像逐位同构
+  // KODE-SYN-004: single source of truth = the pythonCodeLines masked-line domain (columns never shift, quotes/comments
+  // are naturally neutralized) -- multi-line signature parsing and semanticTokens parameter coloring walk the same masked lines,
+  // positionally isomorphic to the Rust def_param_hints mirror
   const maskedLines = pythonCodeLines(text);
   const sites: DefParamSite[] = [];
   const parsed = parsePythonFile(text, filePath);
@@ -75,13 +75,13 @@ export function findDefParamSites(text: string, filePath: string): DefParamSite[
 }
 
 /**
- * 跨行 def 签名解析(KODE-SYN-004):统一事实源=pythonCodeLines 掩码行域
- * (列不位移;引号/字符串/注释已中性化,括号/逗号扫描零字符串干扰)。
- * 从方法名 token 后首个 '(' 起,跨行括号配对到 depth-0 ')';未闭合(编辑中
- * 签名/EOF 截断)返回 undefined 如实让位。形参位(名字 token 行/列 UTF-16
- * 域)与 inlay/semanticTokens 消费面共用同一产物;`/` 与裸 `*` 仅为 Python
- * 形参标记不占 <Arg> 位,出序列;`*args`/`**kwargs` 保留 isStar 位。
- * 与 Rust def_param_hints parse_def_signature 逐位同构。
+ * Multi-line def signature parsing (KODE-SYN-004): single source of truth = the pythonCodeLines masked-line domain
+ * (columns never shift; quotes/strings/comments are already neutralized, so paren/comma scanning sees zero string interference).
+ * Start from the first '(' after the method name token, pair parens across lines down to a depth-0 ')'; unclosed (signature
+ * mid-edit / EOF truncation) returns undefined and honestly yields. Parameter positions (name token line/column, UTF-16
+ * domain) share the same product with the inlay/semanticTokens consumers; `/` and bare `*` are Python
+ * parameter markers only and take no <Arg> slot, dropped from the sequence; `*args`/`**kwargs` keep the isStar slot.
+ * Positionally isomorphic to the Rust def_param_hints parse_def_signature.
  */
 export function parseDefSignature(
   maskedLines: readonly string[],
@@ -98,8 +98,8 @@ export function parseDefSignature(
   if (openParen < 0) {
     return undefined;
   }
-  // 跨行分段:depth-0 逗号切段,每段记录 (line, col, ch) 单元流;depth 初值
-  // 1=参数列表开括号已计入(扫描自 openParen+1 起,与旧核含位起扫等价)
+  // Multi-line segmentation: depth-0 commas cut segments, each segment records a (line, col, ch) unit stream; depth starts
+  // at 1 = the parameter list open paren is already counted (scan starts at openParen+1, equivalent to the old core's inclusive start)
   interface MaskUnit { line: number; col: number; ch: string; }
   const segments: MaskUnit[][] = [[]];
   let depth = 1;
@@ -122,15 +122,15 @@ export function parseDefSignature(
         }
         segments[segments.length - 1].push({ line, col, ch });
       } else if (ch === ',' && depth === 1) {
-        // depth 1=参数列表顶层(开括号已计入 depth);嵌套默认值里的逗号
-        // 在 depth ≥2 不切
+        // depth 1 = top level of the parameter list (open paren already counted into depth); commas inside nested defaults
+        // sit at depth >= 2 and do not cut
         segments.push([]);
       } else {
         segments[segments.length - 1].push({ line, col, ch });
       }
     }
   }
-  // 编辑中未闭合签名:括号未配对到 depth-0 ')' 不出
+  // Mid-edit unclosed signature: parens not yet paired down to a depth-0 ')' emit nothing
   if (closeParenLine < 0) {
     return undefined;
   }
@@ -141,7 +141,7 @@ export function parseDefSignature(
       params.push(param);
     }
   }
-  // 首参 self/cls 不参与(引擎实体方法恒 self;类方法 cls 同样不是 RPC 形参)
+  // First parameter self/cls is excluded (engine entity methods always have self; classmethod cls is likewise not an RPC parameter)
   const meaningful = params.length > 0 && (params[0].name === 'self' || params[0].name === 'cls')
     ? params.slice(1)
     : params;
@@ -155,9 +155,9 @@ export function parseDefSignature(
   };
 }
 
-/** 单段成形:跳空白(跨行续行的行首缩进)→ `*` 标记 → 名字 token;标注判定
- * 走段内 depth-0 首个 ':'/'='(嵌套默认值里的分隔符不算)。`/` 与裸 `*`
- * (后随无标识符)是 Python 形参标记,不产形参位。 */
+/** Single segment shaping: skip whitespace (continuation-line leading indent) -> `*` marker -> name token; the annotated check
+ * uses the first depth-0 ':'/'=' inside the segment (separators inside nested defaults do not count). `/` and bare `*`
+ * (with no identifier after it) are Python parameter markers and produce no parameter position. */
 function flushSegment(
   segment: Array<{ line: number; col: number; ch: string }>,
   maskedLines: readonly string[]
@@ -167,7 +167,7 @@ function flushSegment(
     index += 1;
   }
   if (index >= segment.length) {
-    return undefined; // 尾逗号空段不产形参
+    return undefined; // Empty trailing-comma segments produce no parameter
   }
   let isStar = false;
   while (index < segment.length && segment[index].ch === '*') {
@@ -176,14 +176,14 @@ function flushSegment(
   }
   const nameUnit = segment[index];
   if (!nameUnit) {
-    return undefined; // 裸 `*`(keyword-only 标记):无名字 token 不产形参位
+    return undefined; // Bare `*` (keyword-only marker): no name token, no parameter position
   }
   const nameLineText = maskedLines[nameUnit.line] ?? '';
   const firstUnit = nameLineText.charCodeAt(nameUnit.col) || 0;
-  // ASCII 侧走标识符判定;非 ASCII 单元(中文等 Unicode 名字,PEP 3131)
-  // 保留为名字单元。`/` 等标记是 ASCII 非标识符,照旧不产形参位。
+  // The ASCII side uses identifier detection; non-ASCII units (Chinese and other Unicode names, PEP 3131)
+  // are kept as name units. `/` and similar markers are ASCII non-identifiers and still produce no parameter position.
   if (!IDENTIFIER.test(nameLineText.slice(nameUnit.col, nameUnit.col + 1)) && firstUnit < 0x80) {
-    return undefined; // `/`(positional-only 标记)等 ASCII 非标识符段不产形参位
+    return undefined; // `/` (positional-only marker) and other ASCII non-identifier segments produce no parameter position
   }
   let nameEnd = nameUnit.col + 1;
   while (nameEnd < nameLineText.length) {
@@ -194,15 +194,15 @@ function flushSegment(
     nameEnd += 1;
   }
   const name = nameLineText.slice(nameUnit.col, nameEnd);
-  // 名字 token 后首个 depth-0 分隔符是 ':' 才算已标注(默认值字典字面量
-  // 里的 ':' 处在 depth ≥1,不算)
+  // The first depth-0 separator after the name token must be ':' to count as annotated (inside a default-value dict literal
+  // the ':' sits at depth >= 1 and does not count)
   let segDepth = 0;
   let hasAnnotation = false;
   let afterName = false;
   for (const unit of segment) {
     if (!afterName) {
       if (unit.line === nameUnit.line && unit.col === nameUnit.col + name.length) {
-        afterName = true; // 命中位本身也可能是分隔符(`a: int`),落穿到下面的判定
+        afterName = true; // The hit position itself may also be a separator (`a: int`), falling through to the check below
       } else {
         continue;
       }
@@ -228,7 +228,7 @@ function flushSegment(
   };
 }
 
-/** inlay 项(纯数据;extension 侧转 vscode.InlayHint,测试免 vscode 依赖) */
+/** inlay item (pure data; the extension side converts to vscode.InlayHint, tests carry no vscode dependency) */
 export interface DefParamInlayItem {
   position: { line: number; character: number };
   text: string;
@@ -236,9 +236,9 @@ export interface DefParamInlayItem {
 }
 
 /**
- * 一个定义点的 inlay 项:未标注形参逐位配对 def <Arg>
- * (min(声明数, 形参数),与调用点实参 inlay 同口径),<ReturnType>
- * 存在且可解析时闭括号后 `-> <Type>`。纯函数。
+ * inlay items for one definition site: unannotated parameters pair positionally with def <Arg>
+ * (min(declaration count, parameter count), same rule as the call-site argument inlay), and when <ReturnType>
+ * exists and resolves, `-> <Type>` goes after the closing paren. Pure function.
  */
 export function buildDefParamInlayItems(
   site: DefParamSite,
@@ -247,16 +247,16 @@ export function buildDefParamInlayItems(
 ): DefParamInlayItem[] {
   const items: DefParamInlayItem[] = [];
   const declaredArgs = declaration.declaredArgs ?? [];
-  // 只做 def 已声明的:def 未声明 <Arg> 不硬造
+  // Only emit what the def declares: no fabricated hints for undeclared def <Arg>
   const paired = Math.min(declaredArgs.length, site.params.length);
   for (let index = 0; index < paired; index += 1) {
     const declared = declaredArgs[index].trim();
     const param = site.params[index];
-    // def 有 <Arg> 无 <Type> 直文本/形参已手写标注/*args 位 → 该位不出
+    // def has <Arg> with no <Type> direct text / parameter already handwritten / *args slot -> that position emits nothing
     if (!declared || param.hasAnnotation || param.isStar) {
       continue;
     }
-    // 类型与签名 formatter 同一解析链;链断/未知(落 Any)→ 该位不出
+    // Types share the signature formatter's resolution chain; chain broken/unknown (falls to Any) -> that position emits nothing
     const annotation = resolveEntityAnnotationType(workspaceRoot, declared);
     if (annotation === PYTHON_TYPE_STUB_FALLBACK) {
       continue;
@@ -289,8 +289,8 @@ export class DefParamInlayHintsProvider implements vscode.InlayHintsProvider {
     range: vscode.Range,
     token?: vscode.CancellationToken
   ): Promise<vscode.InlayHint[]> {
-    // RUST-149 批 3:取消令牌贯穿——逐点位 def 反查是 await 面,取消后不再
-    // 解析后续方法(与 rpc CodeLens 同口径:循环顶闸 + 返回空)
+    // RUST-149 batch 3: cancellation token runs through -- the per-position def reverse lookup is an await face, and after cancellation no
+    // further methods are parsed (same rule as the rpc CodeLens: gate at loop top + return empty)
     const cancelled = () => !!token?.isCancellationRequested || document.isClosed;
     if (cancelled() || !vscode.workspace.getConfiguration('kbengine').get<boolean>('inlayHints.defParams', true)) {
       return [];
@@ -303,8 +303,8 @@ export class DefParamInlayHintsProvider implements vscode.InlayHintsProvider {
       Awaited<ReturnType<EntityMappingManager['resolveMethodDefinition']>>
     >();
     for (const site of findDefParamSites(text, document.fileName)) {
-      // inlay 按可视区要:签名跨行后取定义行..闭括号行与视口的交集行
-      // (KODE-SYN-004:续行形参在视口内也应出 hint,定义行出视口不算出局)
+      // inlay is requested by visible range: with multi-line signatures take the intersection lines of definition-line..closing-paren-line and the viewport
+      // (KODE-SYN-004: parameters on continuation lines should also hint while in the viewport; the definition line leaving the viewport is not disqualifying)
       if (site.closeParenLine < range.start.line || site.line > range.end.line) {
         continue;
       }
@@ -326,7 +326,7 @@ export class DefParamInlayHintsProvider implements vscode.InlayHintsProvider {
         resolved.set(key, location);
       }
       const declaration = resolved.get(key) ?? null;
-      // def 无该方法声明(未在 .def 登记)→ 不出,不推导
+      // def has no such method declaration (not registered in .def) -> nothing emitted, no inference
       if (!declaration) {
         continue;
       }

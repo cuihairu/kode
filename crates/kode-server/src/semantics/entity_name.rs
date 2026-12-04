@@ -1,106 +1,106 @@
-//! 创建 API 实体名字面量解析(KSEM-CREATE-02)。
+//! Creation-API entity-name literal resolution (KSEM-CREATE-02).
 //!
-//! 创建 API(CREATE-01 契约表)的 entityType 参按字面量形态分诊:
+//! The entityType argument of the creation APIs (CREATE-01 contract table) is triaged by literal form:
 //!
-//! - **字面量**:对目录解析实体名——存在则检验「所需脚本部件」(该创建族
-//!   要求的 def 段:cell 族要求 cell 段、baseapp 创建族要求 base 段),
-//!   缺段分「引擎硬闸」与「结构性缺」两档(engine 真值:
-//!   `createCellEntityInNewSpace` 对无 cell 段实体 ERROR+静默 None,
-//!   baseapp.cpp:2523-2529;其余路径引擎不设硬闸,由结构判);名字不在
-//!   目录 → `Missing`;
-//! - **部分字面量**(f-string 已知前缀):前缀候选集——补全面;
-//! - **动态**(变量/getattr/拼接):`Unknown`——保持未知不猜;
-//! - **目录缺失**:`IndexMissing`——**绝不判 Missing**(验收红线:索引
-//!   未就绪时「实体不存在」这句话说不出口,与 RPC-09 覆盖态同纪律)。
+//! - **literal**: resolve the entity name against the directory -- if present, verify the "required script parts" (the def
+//!   segments that creation family requires: the cell family requires the cell segment, the baseapp creation family the base segment),
+//!   a missing segment splits into two tiers, "engine hard gate" and "structural gap" (engine ground truth:
+//!   `createCellEntityInNewSpace` gives an entity without a cell segment ERROR + silent None,
+//!   baseapp.cpp:2523-2529; other paths set no engine hard gate and are judged structurally); a name absent
+//!   directory → `Missing`;
+//! - **partial literal** (f-string with known prefix): prefix candidate set — completion face;
+//! - **dynamic** (variable/getattr/concatenation): `Unknown` — stay unknown, do not guess;
+//! - **directory missing**: `IndexMissing` — **never judge Missing** (acceptance red line: while the index
+//!   is not ready, the words "entity does not exist" cannot be said; same discipline as RPC-09 coverage).
 //!
-//! 跳转目标由消费方从 `Resolved.name` 映射 def 文件(目录实现方可携带
-//! 文件位);本模块只登记语义判定,不持文件句柄。
+//! The jump target is mapped by the consumer from `Resolved.name` to the def file (the directory
+//! implementation may carry the file position); this module only records semantic verdicts and holds no file handles.
 
 use super::create_api::CreateKind;
 use super::id::Facet;
 
-/// entityType 实参形态。
+/// entityType argument form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NameArg {
-    /// 字面量(可静态折叠形态由消费方折叠后传入)。
+    /// Literal (statically foldable shapes are folded by the consumer before being passed in).
     Literal(String),
-    /// 已知前缀的部分字面量(f-string/拼接前半)。
+    /// Partial literal with a known prefix (f-string / concatenation front half).
     PartialPrefix(String),
-    /// 动态名(变量/getattr/完全拼接)。
+    /// Dynamic name (variable / getattr / full concatenation).
     Dynamic,
 }
 
-/// 实体目录(消费方从 def 索引/快照实现;库面不持索引)。
+/// Entity directory (the consumer implements it from the def index/snapshot; the library side holds no index).
 pub trait EntityCatalog {
-    /// 实体 def 名 → 声明了哪些段;None = 目录中无此实体。
+    /// Entity def name → which segments are declared; None = no such entity in the directory.
     fn facets_of(&self, entity: &str) -> Option<Vec<Facet>>;
-    /// 目录可见的全部实体名(补全/候选面;实现方保证去重)。
+    /// All entity names visible in the directory (completion/candidate face; the implementation guarantees dedup).
     fn known_entities(&self) -> Vec<String>;
 }
 
-/// 名字解析结论。
+/// Name resolution verdict.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NameCheck {
-    /// 实体在目录且名字可解析;`missing_facets` = 所需段中实体未声明的
-    /// (空=部件齐);`engine_gated` = 缺段中引擎会硬闸的子集
-    /// (非空时消费面可报确定错误,其余缺段为结构缺,措辞自持)。
+    /// Entity is in the directory and the name resolves; `missing_facets` = the required segments the entity did not declare
+    /// (empty = all parts present); `engine_gated` = the subset of missing segments the engine hard-gates
+    /// (when non-empty the consumer face may report a definite error; the other missing segments are structural gaps, wording is self-owned).
     Resolved {
         name: String,
         missing_facets: Vec<Facet>,
         engine_gated: Vec<Facet>,
     },
-    /// 字面量但目录中无此实体(索引就绪才有资格下此结论)。
+    /// Literal but no such entity in the directory (only qualified to conclude this once the index is ready).
     Missing { name: String },
-    /// 前缀候选(补全面;空集=无匹配,仍不是 Missing)。
+    /// Prefix candidates (completion face; empty set = no match, still not Missing).
     Candidates { names: Vec<String> },
-    /// 动态名——保持未知。
+    /// Dynamic name — stay unknown.
     Unknown { reason: String },
-    /// 目录未就绪——绝不判 Missing。
+    /// Directory not ready — never judge Missing.
     IndexMissing,
 }
 
-/// 某创建族要求的 def 段,及该要求是否引擎硬闸。
+/// The def segments a creation family requires, and whether the requirement is engine hard-gated.
 pub fn required_facets(kind: CreateKind) -> Vec<(Facet, bool)> {
     use CreateKind::*;
     match kind {
-        // cell 实体创建族:cell 段必需;InNewSpace 引擎硬闸
-        // (baseapp.cpp:2523-2529 ERROR+静默 None),直连路径结构判
-        // (Baseapp::createCellEntity 本调用点无 hasCell 闸,baseapp.cpp:3119-3145)。
+        // cell entity creation family: the cell segment is required; InNewSpace is engine hard-gated
+        // (baseapp.cpp:2523-2529 ERROR + silent None); the direct path gets a structural verdict
+        // (Baseapp::createCellEntity has no hasCell gate at this call site, baseapp.cpp:3119-3145).
         CellEntity => vec![(Facet::Cell, false)],
         CellEntityInNewSpace => vec![(Facet::Cell, true)],
-        // baseapp 创建族(含 baseapp 口径的 Local):建的是 base 实体,
-        // base 段结构必需(引擎不设硬闸);cellapp 口径的 Local 由
-        // `required_facets_cellapp_local()` 单独给。
+        // baseapp creation family (including baseapp-flavored Local): it creates a base entity,
+        // the base segment is structurally required (the engine sets no hard gate); cellapp-flavored Local
+        // is provided separately by `required_facets_cellapp_local()`.
         Local | Remote | Anywhere | FromDbid | AnywhereFromDbid | RemotelyFromDbid => {
-            // Local 族的挂载面区分 base/cellapp 在消费侧(API 名同、面不同),
-            // 此处按 kind 给 baseapp 口径;cellapp 本地创建走 cell_required_local。
+            // The Local family's mount-face distinction between base/cellapp is consumer-side (same API name, different face);
+            // here we give the baseapp flavor per kind; cellapp local creation goes through cell_required_local.
             vec![(Facet::Base, false)]
         }
     }
 }
 
-/// cellapp 本地 `createEntity`(挂载面区分 kind==Local 的双义)所需段。
+/// Segments required by cellapp-local `createEntity` (the mount face disambiguates the kind==Local double meaning).
 pub fn required_facets_cellapp_local() -> Vec<(Facet, bool)> {
     vec![(Facet::Cell, false)]
 }
 
-/// 解析创建 API 的实体名(kind 给挂载面口径;cellapp 本地创建传
-/// `required_facets_cellapp_local()` 结果由本函数内部分流)。
+/// Resolve the entity name of a creation API (kind gives the mount-face flavor; cellapp-local creation
+/// passes the `required_facets_cellapp_local()` result, which this function routes internally).
 pub fn check_entity_name(
     kind: CreateKind,
     is_cellapp_local: bool,
     arg: &NameArg,
     catalog: Option<&dyn EntityCatalog>,
 ) -> NameCheck {
-    // 动态名不依赖目录,先判(目录缺失不改变其结论)。
+    // Dynamic names do not depend on the directory; judge them first (directory absence does not change their verdict).
     if matches!(arg, NameArg::Dynamic) {
         return NameCheck::Unknown {
             reason: "实体名为动态形态(变量/getattr/拼接),运行时才知".to_string(),
         };
     }
 
-    // Literal/PartialPrefix 都依赖目录;目录未就绪 → IndexMissing,
-    // 绝不给「实体不存在」或「无候选」这类依赖完备性的结论。
+    // Literal/PartialPrefix both depend on the directory; directory not ready → IndexMissing,
+    // never give completeness-dependent verdicts such as "entity does not exist" or "no candidates".
     let Some(catalog) = catalog else {
         return NameCheck::IndexMissing;
     };
@@ -140,7 +140,7 @@ pub fn check_entity_name(
                 engine_gated,
             }
         }
-        // 已在函数入口前置分流(动态名不依赖目录)。
+        // Already split off up front at the function entry (dynamic names do not depend on the directory).
         NameArg::Dynamic => unreachable!("dynamic handled before catalog gate"),
     }
 }
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn in_new_space_without_cell_is_engine_gated() {
-        // Monster 无 cell 段:InNewSpace 引擎硬闸(baseapp.cpp:2523-2529)。
+        // Monster has no cell segment: InNewSpace is engine hard-gated (baseapp.cpp:2523-2529).
         let check = check_entity_name(
             CreateKind::CellEntityInNewSpace,
             false,
@@ -219,8 +219,8 @@ mod tests {
 
     #[test]
     fn direct_cell_entity_without_cell_is_structural_only() {
-        // 直连 createCellEntity 本调用点无 hasCell 闸(baseapp.cpp:3119-3145):
-        // 缺段只是结构缺,engine_gated 空。
+        // Direct createCellEntity has no hasCell gate at this call site (baseapp.cpp:3119-3145):
+        // the missing segment is only a structural gap, engine_gated is empty.
         let check = check_entity_name(
             CreateKind::CellEntity,
             false,
@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn baseapp_creation_requires_base_section() {
-        // SpawnPoint 只有 cell 段:baseapp 创建族缺 base 段(结构缺)。
+        // SpawnPoint has only the cell segment: the baseapp creation family is missing the base segment (structural gap).
         let check = check_entity_name(
             CreateKind::Anywhere,
             false,
@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn cellapp_local_requires_cell_section() {
-        // cellapp 本地 createEntity 建 cell 实体:SpawnPoint 合法,Monster 缺 cell。
+        // cellapp-local createEntity builds a cell entity: SpawnPoint is legal, Monster lacks cell.
         let ok = check_entity_name(
             CreateKind::Local,
             true,
@@ -272,7 +272,7 @@ mod tests {
 
     #[test]
     fn empty_def_resolves_with_both_missing() {
-        // Ghost 无任何段:baseapp 族缺 base、cellapp 族缺 cell。
+        // Ghost has no segment at all: the baseapp family lacks base, the cellapp family lacks cell.
         let base_side = check_entity_name(
             CreateKind::FromDbid,
             false,
@@ -303,7 +303,7 @@ mod tests {
 
     #[test]
     fn missing_catalog_never_reports_missing_entity() {
-        // 验收红线:目录未就绪时字面量也拿不到「实体不存在」结论。
+        // Acceptance red line: while the directory is not ready, even a literal cannot get an "entity does not exist" verdict.
         let check = check_entity_name(
             CreateKind::Local,
             false,
@@ -344,13 +344,13 @@ mod tests {
             &NameArg::PartialPrefix("Zz".to_string()),
             Some(&catalog()),
         );
-        // 无匹配仍是 Candidates 空集,不是 Missing(前缀只是不完整信息)。
+        // No match is still an empty Candidates set, not Missing (a prefix is merely incomplete information).
         assert_eq!(none, NameCheck::Candidates { names: vec![] });
     }
 
     #[test]
     fn dynamic_and_partial_not_affected_by_catalog_presence() {
-        // 动态名在目录缺失时仍是 Unknown(不因索引缺而升级/降级)。
+        // A dynamic name stays Unknown when the directory is missing (no upgrade/downgrade due to a missing index).
         let check = check_entity_name(CreateKind::Anywhere, false, &NameArg::Dynamic, None);
         assert!(matches!(check, NameCheck::Unknown { .. }));
     }

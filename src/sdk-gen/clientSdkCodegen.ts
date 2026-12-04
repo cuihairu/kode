@@ -1,9 +1,9 @@
 /**
- * KBEngine 客户端实体 SDK 纯生成逻辑（SRC-012 拆分）。
+ * KBEngine client entity SDK pure generation logic (SRC-012 split).
  *
- * 与 clientSdkGenerator.ts（控制器：类型 + I/O + 命令编排）分离：本模块只含
- * 语言中立模型解析、类型映射与逐语言发射，不触 vscode/fs/工作区。纯函数可
- * 独立单测；hub 经 re-export 保持既有 `from './clientSdkGenerator'` 路径。
+ * Separated from clientSdkGenerator.ts (controller: types + I/O + command orchestration): this module only holds
+ * language-neutral model parsing, type mapping and per-language emission, never touching vscode/fs/workspace. Pure
+ * functions are unit-testable on their own; the hub keeps the existing `from './clientSdkGenerator'` path via re-export.
  */
 
 import {
@@ -34,9 +34,9 @@ import type {
   ClientSdkTypeMap
 } from './clientSdkGenerator';
 
-/** C# 输出命名空间，Unity 客户端工程可自行改 */
+/** C# output namespace; the Unity client project may change it itself */
 export const CLIENT_SDK_CSHARP_NAMESPACE = 'KbEngineClient';
-/** SDK 内置类型映射覆盖的名字集(TS/C#/py 键并集,IDE-SDK-005 对拍面) */
+/** Name set covered by the SDK builtin type mapping (union of TS/C#/py keys; IDE-SDK-005 parity face) */
 export function listClientSdkBuiltinTypeNames(): string[] {
   return [...new Set([
     ...Object.keys(TS_BUILTIN_TYPES),
@@ -45,11 +45,11 @@ export function listClientSdkBuiltinTypeNames(): string[] {
   ])]
     .sort((left, right) => left.localeCompare(right));
 }
-/** FIXED_DICT 伴随文件基名（无扩展名） */
+/** FIXED_DICT companion file base name (no extension) */
 export const CLIENT_SDK_FIXED_DICTS_BASENAME = 'ClientSdkFixedDicts';
-/** 组件类型类伴随文件基名（无扩展名；IDE-RUST-006 组件槽 SDK 面） */
+/** Component type class companion file base name (no extension; IDE-RUST-006 component slot SDK face) */
 export const CLIENT_SDK_COMPONENTS_BASENAME = 'ClientSdkComponents';
-/** 引擎内置类型 → TypeScript */
+/** Engine builtin types → TypeScript */
 const TS_BUILTIN_TYPES: Record<string, string> = {
   UINT8: 'number',
   UINT16: 'number',
@@ -73,7 +73,7 @@ const TS_BUILTIN_TYPES: Record<string, string> = {
   PY_LIST: 'unknown',
   BLOB: 'unknown'
 };
-/** 引擎内置类型 → C#（向量默认 Vector2/3/4，Unity 自带；非 Unity 工程自行改名） */
+/** Engine builtin types → C# (vectors default to Vector2/3/4, built into Unity; non-Unity projects rename on their own) */
 const CS_BUILTIN_TYPES: Record<string, string> = {
   UINT8: 'byte',
   UINT16: 'ushort',
@@ -97,9 +97,9 @@ const CS_BUILTIN_TYPES: Record<string, string> = {
   PY_LIST: 'object',
   BLOB: 'object'
 };
-/** 引擎内置类型 → Python(骨架零依赖:向量用 tuple 泛型,不依赖 KBEngine
- * stubs 的 Vector 类;UINT64/INT64 → int,Python 3 int 无界天然全精确域,
- * 与 stubs 面 PYTHON_BUILTIN_TYPE_ANNOTATIONS 的分歧是有意的(IDE-AUD-063 py 镜像)) */
+/** Engine builtin types → Python (zero-dependency skeleton: vectors use tuple generics, no dependency on the KBEngine
+ * stubs Vector class; UINT64/INT64 → int, Python 3 int is unbounded with a naturally full exact domain;
+ * the divergence from the stubs face PYTHON_BUILTIN_TYPE_ANNOTATIONS is intentional (IDE-AUD-063 py mirror)) */
 const PY_BUILTIN_TYPES: Record<string, string> = {
   UINT8: 'int',
   UINT16: 'int',
@@ -128,7 +128,7 @@ const CLIENT_SDK_TYPE_FALLBACKS: Record<ClientSdkLanguage, string> = {
   csharp: 'object',
   python: 'Any'
 };
-/** 按引擎 `ARRAY<of>类型</of>` 口径读 `<Type>`：直文本 + 元素类型分两栏。 */
+/** Read `<Type>` per the engine `ARRAY<of>Type</of>` convention: direct text + element type in two slots. */
 function readDefTypeNode(typeNode: DefElementNode | undefined): { type: string; elementType: string | null } {
   if (!typeNode) {
     return { type: '', elementType: null };
@@ -151,9 +151,9 @@ function parseDefDocumentSafely(content: string): ReturnType<typeof parseDefDocu
   }
 }
 
-/** 从 def 内容解析 SDK 生成模型。名字来自 entities.xml/def 文件名，不从内容推断。
- * 组件槽解析依赖 componentDefs（组件 def 原文，闭包收集）；缺 def 的槽跳过
- * （宽容，与 Rust 侧同口径）。 */
+/** Parse the SDK generation model from def content. Names come from entities.xml/def file names, not inferred from content.
+ * Component slot parsing depends on componentDefs (raw component defs, closure-collected); slots missing a def are skipped
+ * (lenient, same convention as the Rust side). */
 export function parseClientSdkEntity(
   content: string,
   name: string,
@@ -197,10 +197,10 @@ export function parseClientSdkEntity(
   const exposedBaseMethods = readDefMethods(root, 'BaseMethods', true);
   const exposedCellMethods = readDefMethods(root, 'CellMethods', true);
 
-  // KR-AUD-73:引擎对实体 def 依序装载 Interfaces 与 Parent,并把两者的成员
-  // 并入同一模块(entitydef.cpp:371-372 loadInterfaces → loadParentClass)。
-  // SDK 骨架镜像合并面:自身成员优先(子覆盖同名成员),Interfaces 先于 Parent,
-  // 递归接口/父链;接口 def 不装 Parent(KR-AUD-72,entitydef.cpp:611-638)。
+  // KR-AUD-73: the engine loads Interfaces and Parent in order for an entity def, and merges the members of both
+  // into the same module (entitydef.cpp:371-372 loadInterfaces → loadParentClass).
+  // SDK skeleton mirrors the merge face: own members win (child overrides same-name members), Interfaces before Parent,
+  // recursive interface/parent chains; an interface def does not load Parent (KR-AUD-72, entitydef.cpp:611-638).
   const seenProperties = new Set(properties.map(property => property.name));
   const seenClientMethods = new Set(clientMethods.map(method => method.name));
   const seenBaseMethods = new Set(exposedBaseMethods.map(method => method.name));
@@ -262,8 +262,8 @@ export function parseClientSdkEntity(
     mergeMethods('BaseMethods', true, exposedBaseMethods, seenBaseMethods);
     mergeMethods('CellMethods', true, exposedCellMethods, seenCellMethods);
 
-    // 接口 def 内部继续递归其 Interfaces(引擎 loadInterfaces 再入),
-    // 但不递归其 Parent(KR-AUD-72:引擎对接口 def 不调 loadParentClass)
+    // Inside an interface def, its Interfaces are recursed further (the engine's loadInterfaces re-enters),
+    // but its Parent is not recursed (KR-AUD-72: the engine does not call loadParentClass for interface defs)
     for (const iface of getDirectChildElements(getDirectChildElement(defRoot, 'Interfaces'))) {
       const refName = getReferenceTargetName(iface);
       if (refName) {
@@ -300,7 +300,7 @@ export function parseClientSdkEntity(
   };
 }
 
-/** 组件槽的 `<Type>` 目标名：直文本，缺文本回落首个子元素名（Rust slot_type_name 同口径）。 */
+/** The component slot's `<Type>` target name: direct text, fall back to the first child element name when text is missing (same as Rust slot_type_name). */
 function readSlotTypeName(slot: DefElementNode): string {
   const typeNode = getDirectChildElement(slot, 'Type');
   if (!typeNode) {
@@ -313,8 +313,8 @@ function readSlotTypeName(slot: DefElementNode): string {
   return getDirectChildElements(typeNode)[0]?.name ?? '';
 }
 
-/** 组件模块客户端可见属性：自身 + 接口 + 父类（components/ 下）递归按名去重
- * （首个即自身优先）；缺失 def 返回 null（调用方跳过该槽/该引用）。 */
+/** Component module client-visible properties: own + interfaces + parent classes (under components/) recursed and deduped by name
+ * (first wins, i.e. own first); a missing def returns null (the caller skips that slot/that reference). */
 function parseClientSdkComponentProperties(
   typeName: string,
   componentDefs: ClientSdkComponentDefs,
@@ -388,8 +388,8 @@ function readDefMethods(root: DefElementNode, sectionName: string, onlyExposed: 
 
     methods.push({
       name: methodNode.name,
-      // KR-AUD-79:逐 Arg 走 readDefTypeNode——ARRAY 的 <of> 子元素一并收;
-      // 空文本 Arg 照旧剔除(与 definitionSemantics 口径一致,保持 1:1)
+      // KR-AUD-79: walk each Arg through readDefTypeNode — the ARRAY's <of> child elements are collected too;
+      // empty-text Args are dropped as before (same convention as definitionSemantics, kept 1:1)
       argTypes: getDirectChildElementsByName(methodNode, 'Arg')
         .map(argNode => readDefTypeNode(argNode))
         .filter(arg => arg.type !== '')
@@ -402,7 +402,7 @@ export function isClientVisibleProperty(property: ClientSdkProperty): boolean {
   return property.domains.includes('client');
 }
 
-/** 语言中立类型表：内置表逐语言，别名与 FIXED_DICT 与工程 types.xml 同源。 */
+/** Language-neutral type table: builtin tables per language; aliases, FIXED_DICT and project types.xml share one source. */
 export function buildClientSdkTypeMap(
   customTypes: ReadonlyArray<CustomTypeInfo>,
   language: ClientSdkLanguage
@@ -434,7 +434,7 @@ export function buildClientSdkTypeMap(
   };
 }
 
-/** 类型名解析：内置 → FIXED_DICT 名字 → 别名递归 → 兜底。 */
+/** Type name resolution: builtin → FIXED_DICT name → alias recursion → fallback. */
 export function resolveClientSdkTypeName(
   typeMap: ClientSdkTypeMap,
   type: string,
@@ -466,7 +466,7 @@ function resolvePropertyType(typeMap: ClientSdkTypeMap, property: ClientSdkPrope
   return resolveClientSdkTypeName(typeMap, property.type, property.elementType);
 }
 
-/** 无 `<of>` 的裸类型名(FIXED_DICT 字段等)。 */
+/** Bare type name without `<of>` (FIXED_DICT fields etc.). */
 function resolveNamedType(typeMap: ClientSdkTypeMap, type: string): string {
   return resolveClientSdkTypeName(typeMap, type, null);
 }
@@ -497,9 +497,9 @@ function usedFixedDictTypes(
   return used;
 }
 
-/** 全部实体(属性 + 组件槽属性)引用的 FIXED_DICT 类型,按 types.xml 序去重。
- * 组件属性引用也计入(与 generateClientSdkComponentsFile 的 import 同源),
- * 避免「仅组件属性引用」时 FIXED_DICT 伴随文件缺失导致断裂导入。 */
+/** FIXED_DICT types referenced by all entities (properties + component slot properties), deduped in types.xml order.
+ * Component property references count too (same source as generateClientSdkComponentsFile's imports),
+ * avoiding broken imports when a FIXED_DICT companion file is missing for component-property-only references. */
 function collectClientSdkFixedDictTypes(
   entities: ReadonlyArray<ClientSdkEntity>,
   typeMap: ClientSdkTypeMap
@@ -530,7 +530,7 @@ function toPascalCase(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-/** def 的 `<Arg>` 只有类型没有名字，统一给 `arg0/arg1…` 编号。 */
+/** A def's `<Arg>` has only a type and no name, so number them uniformly as `arg0/arg1…`. */
 function formatArgTypes(
   typeMap: ClientSdkTypeMap,
   argTypes: readonly ClientSdkArgType[],
@@ -561,7 +561,7 @@ function defHeader(
   generatedAt: string,
   engineTrace?: SdkEngineTrace
 ): string[] {
-  // python 注释前缀是 `#`(GENERATED_HEADER_LINE 的 `//` 首段替换)。
+  // The python comment prefix is `#` (replacing the leading `//` segment of GENERATED_HEADER_LINE).
   const comment = language === 'python' ? '#' : '//';
   const headerLine = language === 'python'
     ? '// 由 kode 客户端实体 SDK 生成器生成，手动修改会在下次生成时被覆盖'.replace('//', '#')
@@ -572,12 +572,12 @@ function defHeader(
     `${comment} 目标语言: ${target}`,
     `${comment} 生成时间: ${generatedAt}`
   ];
-  // IDE-AUD-063:TS 64 位整数表示与编解码边界——UINT64/INT64 用 bigint 保全域精确,
-  // 消费方工程需 ES2020+;bigint 不进 JSON.stringify,序列化须走 BigInt 感知通道。
+  // IDE-AUD-063: TS 64-bit integer representation and codec boundary — UINT64/INT64 use bigint to keep the full domain exact,
+  // consumer projects need ES2020+; bigint does not go through JSON.stringify, serialization must use a BigInt-aware channel.
   if (language === 'typescript') {
     lines.push('// 64 位整数: UINT64/INT64 → bigint(全精确域);TS 编译目标需 ES2020+;bigint 不进 JSON.stringify,编解码按 BigInt 感知通道实现');
   }
-  // Python 侧对应边界:int 无界天然全精确域(IDE-AUD-063 的 py 镜像口径)。
+  // Python-side counterpart boundary: int is unbounded with a naturally full exact domain (the py mirror convention of IDE-AUD-063).
   if (language === 'python') {
     lines.push('# 64 位整数: UINT64/INT64 → int(Python 3 int 无界,全精确域,无 bigint 特判)');
   }
@@ -599,8 +599,8 @@ function generateTypeScriptEntityFile(
   lines.push(`// 实体: ${entity.name}${entity.parent ? ` 父类: ${entity.parent}` : ''}`);
   lines.push('');
 
-  // KR-AUD-73:父实体在同一 SDK 生成集内 → extends(基类成员经继承承载);
-  // 否则父链成员平铺(见 parseClientSdkEntity 合并),不 extends 防止断链导入。
+  // KR-AUD-73: parent entity within the same SDK generation set → extends (base members carried via inheritance);
+  // otherwise parent-chain members are flattened (see the parseClientSdkEntity merge); no extends, to prevent broken imports.
   const extendsName = entity.parent !== null && knownEntities?.has(entity.parent)
     ? entity.parent
     : null;
@@ -699,7 +699,7 @@ function generateCSharpEntityFile(
   lines.push(`namespace ${CLIENT_SDK_CSHARP_NAMESPACE}`);
   lines.push('{');
 
-  // KR-AUD-73:同 TS 口径——父实体在生成集内则走基类列表,继承成员不重复声明。
+  // KR-AUD-73: same as TS — when the parent entity is in the generation set, use the base class list; inherited members are not redeclared.
   const extendsName = entity.parent !== null && knownEntities?.has(entity.parent)
     ? entity.parent
     : null;
@@ -776,11 +776,11 @@ function generateCSharpEntityFile(
   return lines.join('\n');
 }
 
-/** Python 实体骨架（Rust 不可用时的回落镜像,与 Rust generate_py_entity 同形）:
- * 类注解属性(客户端可见)+ `__init__`(entity_id)+ ClientMethods 回调 stub +
- * Exposed Base/CellMethods 包装(发送接缝)+ 接缝空方法。骨架零依赖
- * (标准库 only),e2e 测试可直接 import/实例化;FIXED_DICT/组件走相对
- * import(包形态消费:client_entities/ 作为包)。 */
+/** Python entity skeleton (fallback mirror when Rust is unavailable, same shape as Rust generate_py_entity):
+ * annotated class properties (client-visible) + `__init__` (entity_id) + ClientMethods callback stubs +
+ * Exposed Base/CellMethods wrappers (the send seam) + seam empty methods. The skeleton has zero dependencies
+ * (stdlib only) and e2e tests can import/instantiate it directly; FIXED_DICT/components use relative
+ * imports (package-form consumption: client_entities/ as a package). */
 function generatePythonEntityFile(
   entity: ClientSdkEntity,
   typeMap: ClientSdkTypeMap,
@@ -795,7 +795,7 @@ function generatePythonEntityFile(
   lines.push('');
   lines.push('from typing import Any');
 
-  // KR-AUD-73:同 TS/C# 口径——父实体在生成集内则继承,继承成员不重复声明。
+  // KR-AUD-73: same as TS/C# — parent entity in the generation set means inheritance; inherited members are not redeclared.
   const extendsName = entity.parent !== null && knownEntities?.has(entity.parent)
     ? entity.parent
     : null;
@@ -903,14 +903,14 @@ export function generateClientSdkEntityFile(
 }
 
 // ---------------------------------------------------------------------------
-// IDE-AUD-062:辅助固定成员与业务成员重名预检。
-// 生成器固定输出 entityId / onBaseOutgoing / onCellOutgoing(TS)与
-// EntityId / OnBaseOutgoing / OnCellOutgoing(C#),外加 baseCall*/cellCall* 包装;
-// 业务属性/组件槽/ClientMethods 回调与这些固定名字撞名时,生成产物含重复成员
-// 无法编译(TS 2300/2687/2717)。策略=落盘前提前拒绝并说明原因,绝不静默覆盖。
+// IDE-AUD-062: precheck for helper fixed members colliding with business member names.
+// The generator emits fixed entityId / onBaseOutgoing / onCellOutgoing (TS) and
+// EntityId / OnBaseOutgoing / OnCellOutgoing (C#), plus the baseCall*/cellCall* wrappers;
+// when a business property/component slot/ClientMethods callback collides with these fixed names, the output contains duplicate members
+// and cannot compile (TS 2300/2687/2717). Policy = reject early before writing to disk and explain why; never silently overwrite.
 // ---------------------------------------------------------------------------
 
-/** IDE-AUD-062:单个重名冲突。name=发射后的成员名;sources=各来源说明。 */
+/** IDE-AUD-062: one name collision. name = the emitted member name; sources = per-source descriptions. */
 export interface ClientSdkMemberConflict {
   readonly entity: string;
   readonly language: ClientSdkLanguage;
@@ -918,7 +918,7 @@ export interface ClientSdkMemberConflict {
   readonly sources: readonly string[];
 }
 
-/** IDE-AUD-062:生成前预检拒绝,消息指明冲突实体、语言、成员与全部来源。 */
+/** IDE-AUD-062: pre-generation rejection; the message names the conflicting entity, language, member and all sources. */
 export class ClientSdkMemberConflictError extends Error {
   constructor(conflicts: readonly ClientSdkMemberConflict[]) {
     super(formatClientSdkMemberConflictMessage(conflicts));
@@ -926,7 +926,7 @@ export class ClientSdkMemberConflictError extends Error {
   }
 }
 
-/** 收集单实体在目标语言下全部发射成员(辅助固定 + 业务)。成员名→来源说明。 */
+/** Collect all emitted members of one entity in the target language (helper fixed + business). Member name → source description. */
 function collectEmittedClientSdkMembers(
   entity: ClientSdkEntity,
   language: ClientSdkLanguage
@@ -946,8 +946,8 @@ function collectEmittedClientSdkMembers(
     add('onBaseOutgoing', '辅助方法 onBaseOutgoing（发送接缝）');
     add('onCellOutgoing', '辅助方法 onCellOutgoing（发送接缝）');
   } else if (language === 'python') {
-    // python 骨架蛇形命名:辅助固定成员 entity_id/on_base_outgoing/on_cell_outgoing,
-    // 包装前缀 base_call_/cell_call_ 接方法原名(业务成员一律保持 def 原名不转写)。
+    // python skeleton snake_case: helper fixed members entity_id/on_base_outgoing/on_cell_outgoing,
+    // wrapper prefixes base_call_/cell_call_ followed by the method's original name (business members always keep the def name unconverted).
     add('entity_id', '辅助字段 entity_id（实体 id）');
     add('on_base_outgoing', '辅助方法 on_base_outgoing（发送接缝）');
     add('on_cell_outgoing', '辅助方法 on_cell_outgoing（发送接缝）');
@@ -989,7 +989,7 @@ function collectEmittedClientSdkMembers(
   return members;
 }
 
-/** 检查实体组在各目标语言下发射成员的重名。空=可安全生成;非空=必须提前拒绝。 */
+/** Check emitted-member name collisions for an entity group in each target language. Empty = safe to generate; non-empty = must reject early. */
 export function findClientSdkMemberConflicts(
   entities: ReadonlyArray<ClientSdkEntity>,
   languages: ReadonlyArray<ClientSdkLanguage>
@@ -1064,7 +1064,7 @@ export function generateClientSdkFixedDictsFile(
       lines.push('@dataclass');
       lines.push(`class ${type.name}:`);
       if (type.properties.length === 0) {
-        // 空 Properties 的 FIXED_DICT 同样需要类体占位(裸空体是 IndentationError)。
+        // A FIXED_DICT with empty Properties also needs a class body placeholder (a bare empty body is an IndentationError).
         lines.push('    pass');
       }
       for (const property of type.properties) {
@@ -1094,8 +1094,8 @@ export function generateClientSdkFixedDictsFile(
   return lines.join('\n');
 }
 
-/** 组件类型类伴随文件（逐语言；引用为空 → null 不产文件）。
- * 与 FIXED_DICT 伴随同模式：每组件类型一 class（客户端可见属性）。 */
+/** Component type class companion files (per language; empty references → null, no file produced).
+ * Same pattern as the FIXED_DICT companion: one class per component type (client-visible properties). */
 export function generateClientSdkComponentsFile(
   entities: ReadonlyArray<ClientSdkEntity>,
   language: ClientSdkLanguage,
@@ -1146,7 +1146,7 @@ export function generateClientSdkComponentsFile(
       lines.push('');
     }
   } else if (language === 'python') {
-    // 组件属性引用的 FIXED_DICT 需相对 import(py 与 TS 同模式;CS 走 namespace 免 import)。
+    // FIXED_DICTs referenced by component properties need relative imports (same pattern for py and TS; CS uses namespaces, no import).
     const dictSeen = new Set<string>();
     const fixedNames: string[] = [];
     for (const component of used) {
@@ -1172,7 +1172,7 @@ export function generateClientSdkComponentsFile(
       lines.push('@dataclass');
       lines.push(`class ${component.typeName}:`);
       if (component.properties.length === 0) {
-        // 无客户端可见属性也要给类体(空体是 IndentationError)。
+        // Even with no client-visible properties, a class body is still emitted (an empty body is an IndentationError).
         lines.push('    # 无客户端可见属性');
         lines.push('    pass');
       }

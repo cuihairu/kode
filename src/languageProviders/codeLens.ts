@@ -20,9 +20,9 @@ export class RpcCodeLensProvider implements vscode.CodeLensProvider {
 
   constructor(private entityMappingManager: EntityMappingManager) {}
 
-  // 批154(用户令 CodeLens/Hover「按功能拆分,每枚独立开关」):RPC 镜链
-  // 一枚独立开关(kbengine.codeLens.rpc),关只熄这一类,不牵连事件回调/
-  // 属性/types.xml 各自的镜链;开关变更由 extension 配置监听 fire 即时生效
+  // batch 154 (user order: split CodeLens/Hover "by feature, one independent switch each"): the RPC lens chain
+  // gets one independent switch (kbengine.codeLens.rpc); turning it off darkens only this one kind, without touching the event-callback/
+  // property/types.xml lens chains; switch changes fire through the extension config listener and take effect immediately
   fireConfigurationChanged(): void {
     this.onDidChangeCodeLensesEmitter.fire();
   }
@@ -34,10 +34,10 @@ export class RpcCodeLensProvider implements vscode.CodeLensProvider {
     }
     const declarations = findPythonMethodDeclarations(document.getText());
 
-    // 同名方法只解析一次:闭包脚本里同名方法可能重复出现,而解析结果
-    // (是否 def 声明 + 声明位置)与方法名一一对应,按名缓存无歧义
+    // same-named methods resolve once: the same method name may appear repeatedly in closure scripts, while the resolution result
+    // (whether it is a def declaration + the declaration position) maps one-to-one to the method name, so caching by name is unambiguous
     const hits = new Map<string, RpcMethodHit>();
-    // def 声明的 <Arg> 类型序列(按方法名;未声明为 undefined,不作闸门)
+    // <Arg> type sequence of the def declaration (by method name; undefined when undeclared, not used as a gate)
     const declaredArgTypesByName = new Map<string, string[]>();
     for (const declaration of declarations) {
       if (cancelled()) return [];
@@ -63,12 +63,12 @@ export class RpcCodeLensProvider implements vscode.CodeLensProvider {
       }
     }
 
-    // 形参闸门(用户令:只凭名字标 RPC 不严谨):def 声明了 <Arg> 时,被标
-    // lens 的 python def 行形参个数必须相等、有注解的按内建映射对上类型,
-    // 不符则该行不出 lens;未声明 <Arg> 维持现状。闸门本体与全项目回退
-    // 扫描同源(EntityMappingManager.pythonSignatureMatchesDeclaredArgs)。
+    // parameter gate (user order: marking RPC by name alone is not rigorous): when the def declares <Arg>, the python def line behind a marked
+    // lens must match in parameter count, and annotated ones must line up with types through the builtin mapping;
+    // on mismatch that line gets no lens; undeclared <Arg> keeps the status quo. The gate itself shares one source with the whole-project fallback
+    // scan (EntityMappingManager.pythonSignatureMatchesDeclaredArgs).
     const documentLines = document.getText().split(/\r?\n/);
-    // 形参闸与 hover 同链(用户令 2026-10-21):注解按统一解析链对账
+    // the parameter gate shares the hover chain (user order 2026-10-21): annotations are reconciled through the unified resolution chain
     const lensWorkspaceRoot = getWorkspaceRootForDocument(document);
     const resolveAnnotation = (raw: string): string =>
       resolveEntityAnnotationType(lensWorkspaceRoot ?? '', raw);
@@ -105,11 +105,11 @@ export class RpcCodeLensProvider implements vscode.CodeLensProvider {
       )
     );
 
-    // 接收者感知(用户令 2026-10-21):self.cell./self.base./self.client. 调用行
-    // 的 RPC 镜。段过滤在解析内先行(resolveMethodDefinition 第三参,只留对应
-    // 区块的 def 候选)——段不符解析落空,不出镜;段符合照常出镜、点击跳声明。
-    // 形参闸不适用调用行(闸门本体对账的是 def 声明行签名)。
-    // kbengine.entity.receiverSections=false 时不出接收者镜。
+    // receiver awareness (user order 2026-10-21): RPC lenses on self.cell./self.base./self.client. call lines.
+    // section filtering happens first inside resolution (resolveMethodDefinition third argument keeps only def candidates of the matching
+    // section) -- a section mismatch makes resolution miss and no lens appears; a section match shows the lens as usual and click jumps to the declaration.
+    // the parameter gate does not apply to call lines (the gate reconciles the def declaration line signature).
+    // no receiver lens when kbengine.entity.receiverSections=false.
     const receiverLenses: vscode.CodeLens[] = [];
     const receiverCalls = getLanguageFeatureConfig().entityReceiverSections
       ? findPythonReceiverCalls(document.getText())
@@ -177,18 +177,18 @@ export function createDefinitionSelection(defLine: number): vscode.Range {
   return new vscode.Range(position, position);
 }
 
-// 批135:属性访问标记。Python 脚本里没有类型名可写(脚本即代码,与 RPC 那
-// 套「实现里看不出」不同),可行等价是 self.<属性> 访问处出一行 CodeLens,标
-// def 声明的类型与可见域,点击回 def 声明行。解析走属性 F12 同一索引
-// (resolvePropertyDefinitionInfo),def 侧信息零重复解析。只认 self.<属性>
-// 形态,与 F12 口径一致。
+// batch 135: property access markers. A Python script has no type name to write (the script is the code, unlike the RPC
+// case where the implementation shows nothing); the workable equivalent is a one-line CodeLens at each self.<property> access site, marking
+// the type and visibility domain declared by the def; click returns to the def declaration line. Resolution uses the same index as property F12
+// (resolvePropertyDefinitionInfo), so def-side info is never resolved twice. Only the self.<property>
+// form is recognized, consistent with the F12 convention.
 export class PropertyCodeLensProvider implements vscode.CodeLensProvider {
   private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeCodeLenses = this.onDidChangeCodeLensesEmitter.event;
 
   constructor(private entityMappingManager: EntityMappingManager) {}
 
-  // 批154:属性访问镜链一枚独立开关(kbengine.codeLens.property)
+  // batch 154: the property access lens chain gets one independent switch (kbengine.codeLens.property)
   fireConfigurationChanged(): void {
     this.onDidChangeCodeLensesEmitter.fire();
   }
@@ -203,9 +203,9 @@ export class PropertyCodeLensProvider implements vscode.CodeLensProvider {
       return [];
     }
 
-    // IDE-PROP-001:「属性先于 __init__ 装载 · 来自 <实体>.def」镜——实体类
-    // __init__ 声明处标引擎装载语义,点击回 def(独立开关,与访问镜互不影响)。
-    // 类名 → def 用 findEntityDefinitionFile(与属性 F12 的实体解析同源)。
+    // IDE-PROP-001: the "properties loaded before __init__ · from <entity>.def" lens -- at the entity class's
+    // __init__ declaration it marks the engine load semantics; click returns to the def (independent switch, no interplay with the access lens).
+    // class name → def uses findEntityDefinitionFile (same source as entity resolution for property F12).
     const lenses: vscode.CodeLens[] = [];
     if (config.codeLensPropertyInitOrder) {
       for (const spec of buildPropertyInitOrderLensSpecs(
@@ -219,12 +219,12 @@ export class PropertyCodeLensProvider implements vscode.CodeLensProvider {
             {
               title: spec.title,
               command: KBENGINE_SOURCE_REVEAL_COMMAND,
-              // init-order spec 只解析到 def 文件路径,没有目标行号:不传
-              // selection(reveal 命令对缺省 selection=只开档不滚显)。此前
-              // 占位 createDefinitionSelection(0) 构造 Position(-1) 恒抛
-              // Illegal argument,整轮 provideCodeLenses 抛错,实体类文件上
-              // 访问镜与本镜全灭(VS Code 静默吃 provider 异常,2026-11-26
-              // 真机走查钓出)。
+              // the init-order spec resolves only to the def file path, with no target line number: do not pass
+              // selection (with selection omitted the reveal command only opens the file without scrolling). Previously
+              // the placeholder createDefinitionSelection(0) built Position(-1), which always threw
+              // Illegal argument, failing the whole provideCodeLenses round; on entity class files
+              // both the access lens and this lens went dark (VS Code swallows provider exceptions silently; caught by the
+              // 2026-11-26 real-machine walkthrough).
               arguments: [vscode.Uri.file(spec.defPath)]
             }
           )
@@ -236,7 +236,7 @@ export class PropertyCodeLensProvider implements vscode.CodeLensProvider {
     }
     const accesses = findPythonSelfPropertyAccesses(document.getText());
 
-    // 同一属性多处访问只解析一次:解析结果按 (根段, 完整路径) 一一对应
+    // multiple accesses of one property resolve once: results map one-to-one by (root segment, full path)
     const hits = new Map<string, PropertyCodeLensHit | null>();
     for (const access of accesses) {
       if (cancelled()) return [];
@@ -289,9 +289,9 @@ export class PropertyCodeLensProvider implements vscode.CodeLensProvider {
   }
 }
 
-// 批134:types.xml 类型声明行的引用反扫。一条真实使用出一枚镜(使用处
-// 实体.属性 → 落库表.列),点击走 kbengine.database.open 打开 schema 文档
-// 并定位到对应列;超过上限折叠成计数镜;类型无引用不出镜。
+// batch 134: reverse reference scan for types.xml type declaration lines. One lens per real usage (usage site
+// entity.property → persisted table.column); click goes through kbengine.database.open to open the schema document
+// and locate the column; above the cap it folds into a count lens; a type with no references shows no lens.
 export interface TypesXmlStorageLensSpec {
   line: number;
   character: number;
@@ -311,8 +311,8 @@ export function buildTypesXmlStorageLensSpecs(
     return [];
   }
 
-  // IDE-SCH-009:渲染只读已发布聚合(暖渲染零快照探测),新鲜度由
-  // watcher 事件面承担;无状态时只读面自行冷构建一次
+  // IDE-SCH-009: rendering reads only the published aggregate (warm rendering does zero snapshot probing); freshness is
+  // carried by the watcher event surface; with no state the read-only surface cold-builds once by itself
   const usageIndex = getTypeStorageUsageIndexReadOnly(workspaceRoot);
   const usagesBySourceLine = typesXmlPath
     ? indexTypeStorageUsageEntries(usageIndex, typesXmlPath)
@@ -363,29 +363,29 @@ export function buildTypesXmlStorageLensSpecs(
   return specs;
 }
 
-// IDE-ARC-005:全仓 watcher(def/types.xml/entities.xml 失效重取)已抽到装配
-// 线模块 typeStorageIndexWatchers,由 extension 统一建/释放;本 provider 只
-// 做镜渲染与刷新(fireConfigurationChanged),不再私建第二套全仓服务。
+// IDE-ARC-005: the workspace-wide watcher (invalidate-and-refetch for def/types.xml/entities.xml) has been extracted to the assembly
+// module typeStorageIndexWatchers, created/released centrally by the extension; this provider only
+// renders lenses and refreshes (fireConfigurationChanged); it no longer builds a second private workspace-wide service.
 export class TypesXmlCodeLensProvider implements vscode.CodeLensProvider {
   private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
   readonly onDidChangeCodeLenses = this.onDidChangeCodeLensesEmitter.event;
   private readonly unsubscribeIndexPublished: () => void;
 
   constructor() {
-    // 2026-10-28 审核整改:冷渲染拿空表(构建在后台),构建完成后通知重渲染
+    // 2026-10-28 review remediation: cold rendering gets an empty table (the build runs in the background); once built it notifies a re-render
     this.unsubscribeIndexPublished = onTypeStorageUsageIndexPublished(() => {
       this.onDidChangeCodeLensesEmitter.fire();
     });
   }
 
-  // 批154:types.xml 落库镜链一枚独立开关(kbengine.codeLens.typesXml)
+  // batch 154: the types.xml persistence lens chain gets one independent switch (kbengine.codeLens.typesXml)
   fireConfigurationChanged(): void {
     this.onDidChangeCodeLensesEmitter.fire();
   }
 
   provideCodeLenses(document: vscode.TextDocument, token?: vscode.CancellationToken): vscode.CodeLens[] {
-    // RUST-149 批 3:同步 provider 也要吃取消令牌(入口即停,不产镜);
-    // 与 rpc/property/mroChain 同一 cancelled() 口径
+    // RUST-149 batch 3: synchronous providers must also honor the cancellation token (stop at the entry, produce no lens);
+    // same cancelled() convention as rpc/property/mroChain
     const cancelled = () => !!token?.isCancellationRequested || document.isClosed;
     if (cancelled() || !getLanguageFeatureConfig().codeLensTypesXml) {
       return [];
@@ -405,7 +405,7 @@ export class TypesXmlCodeLensProvider implements vscode.CodeLensProvider {
           ? {
             title: spec.title,
             command: 'kbengine.database.open',
-            // AUD-055:根身份随命令入参贯穿,目标 schema 文档带根不串根
+            // AUD-055: the root identity threads through the command arguments, so the target schema document carries the right root and never crosses roots
             arguments: [spec.target.entity, spec.target.table, spec.target.column, workspaceRoot]
           }
           : undefined
@@ -419,11 +419,11 @@ export class TypesXmlCodeLensProvider implements vscode.CodeLensProvider {
   }
 }
 
-// MRO-CHAIN(用户令 2026-11-18「mixin 遍历调用的执行顺序推导」):Python 方法
-// def 声明行上方出「链 N: A → B → C」CodeLens——该方法沿所在类与各组合根
-// MRO 的全部定义者按执行序排列(= for cls in __mro__ 遍历/super() 接力的
-// 真实顺序,python3 真跑对拍钉死)。≥2 定义者才出镜(单定义者无顺序可言);
-// 点击 → QuickPick 按执行位次列出全部链落点,选中即跳。批154 口径独立开关
+// MRO-CHAIN (user order 2026-11-18 "derive the execution order of mixin traversal calls"): above a Python method
+// def declaration line a "chain N: A → B → C" CodeLens appears -- the method's definers along its own class and each composition root's
+// MRO are ordered by execution order (= the real order of for cls in __mro__ traversal / super() relaying,
+// pinned by a real python3 run cross-check). The lens appears only with ≥2 definers (a single definer has no ordering to speak of);
+// click → QuickPick lists all chain landing spots by execution position; selecting one jumps there. Batch 154 convention: independent switch
 // kbengine.codeLens.mroChain。
 export class MroChainCodeLensProvider implements vscode.CodeLensProvider {
   private readonly onDidChangeCodeLensesEmitter = new vscode.EventEmitter<void>();
@@ -472,8 +472,8 @@ export class MroChainCodeLensProvider implements vscode.CodeLensProvider {
   }
 }
 
-/** MRO-CHAIN 链 reveal:QuickPick 按执行位次列出全部链落点,选中经
- * kbengine.source.reveal(批159 强制滚显语义)打开目标行 */
+/** MRO-CHAIN chain reveal: QuickPick lists all chain landing spots by execution position; selecting one opens the target line via
+ * kbengine.source.reveal (batch 159 forced-scroll semantics) */
 export async function revealMroChainCommand(chains: unknown): Promise<void> {
   const list = Array.isArray(chains) ? chains as MroMethodChain[] : [];
   const items = chainPickShapes(list);

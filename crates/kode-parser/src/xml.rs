@@ -1,13 +1,13 @@
-//! 逐字节 XML 状态机:arena 树 + 精确 span + 容错恢复(SYNTAX-002/003/005)。
+//! Byte-exact XML state machine:arena tree + precise spans + fault-tolerant recovery (SYNTAX-002/003/005).
 //!
-//! - 输入是**原始字节**(UTF-8);文本/属性值解码五个预定义实体与 `&#..;`。
-//! - 每个节点保留开/闭标签、内容、名称的精确字节区间;`.def` 悬停/诊断
-//!   的 file:line 映射不丢定位。
-//! - 任何坏输入:记录结构化诊断、局部恢复(跳到下一个 `<`),**绝不 panic、
-//!   绝不丢掉已解析部分**(活编辑器中途不完整是常态)。
-//! - `.def` 伪注释:引擎历史格式允许 `#` 开头行(如 `# <原本 80 列>` 截断头),
-//!   [`mask_def_pseudo_comments`] 把这类行整行替换为空格——字节长度不变,
-//!   因此 span 对原始文件依然精确。
+//! - The input is **raw bytes** (UTF-8); text/attribute values decode the five predefined entities and `&#..;`.
+//! - Every node keeps exact byte ranges for open/close tags, content, and name; `.def` hover/diagnostic
+//!   file:line mapping never loses position.
+//! - Any bad input:record a structured diagnostic, recover locally (skip to the next `<`), **never panic,
+//!   never discard the already-parsed part** (a live editor being mid-edit incomplete is the norm).
+//! - `.def` pseudo-comments:the engine's legacy format allows `#`-prefixed lines (e.g. a `# <was 80 columns>` truncation header);
+//!   [`mask_def_pseudo_comments`] replaces such lines wholesale with spaces — byte length unchanged,
+//!   so spans stay exact against the original file.
 //! - Nesting cap: the parser itself is an iterative state machine, but every walker over
 //!   `Document` (model / def_format / config / schema) recurses; elements nested past
 //!   [`MAX_XML_DEPTH`] are dropped together with their subtree and reported as
@@ -20,14 +20,14 @@ use crate::diag::{DiagCode, Diagnostic, Span};
 /// unchanged. Real def/config/types files nest under 15 levels.
 pub const MAX_XML_DEPTH: usize = 256;
 
-/// 解析树节点(arena 下标引用,父指针避免递归所有权)。
+/// Parse-tree node (arena index reference; parent pointers avoid recursive ownership).
 #[derive(Debug, Clone)]
 pub struct Node {
     pub parent: Option<usize>,
     pub data: NodeData,
 }
 
-/// 节点体。注释/PI/声明只留 span(引擎格式不消费其内容)。
+/// Node body.Comment/PI/declaration keep only the span (the engine format does not consume their content).
 #[derive(Debug, Clone)]
 pub enum NodeData {
     Element(ElementData),
@@ -38,16 +38,16 @@ pub enum NodeData {
     Declaration { span: Span },
 }
 
-/// 元素:开/闭标签、内容、名称 span 与属性(SYNTAX-002:值解析不丢定位)。
+/// Element:open/close tags, content, name span and attributes (SYNTAX-002: value parsing keeps positions).
 #[derive(Debug, Clone)]
 pub struct ElementData {
     pub name: String,
     pub name_span: Span,
-    /// 开标签整体 `<name ...>`(含 `<` 与 `>`)。
+    /// The open tag as a whole `<name ...>` (including `<` and `>`).
     pub open_span: Span,
-    /// 开闭标签之间的内容区间(自闭合为空)。
+    /// The content range between the open and close tags (empty when self-closing).
     pub content_span: Span,
-    /// 闭合标签整体;自闭合时为空区间,起点=开标签终点。
+    /// The close tag as a whole; an empty range when self-closing, start = end of the open tag.
     pub close_span: Span,
     pub self_closing: bool,
     pub attributes: Vec<Attribute>,
@@ -59,7 +59,7 @@ impl ElementData {
         self.attributes.iter().find(|a| a.name == name)
     }
 
-    /// 直接文本子节点的解码文本拼接(等价 TS getElementText)。
+    /// Decoded-text concatenation of direct text children (equivalent of TS getElementText).
     pub fn text(&self, doc: &Document) -> String {
         let mut out = String::new();
         for &c in &self.children {
@@ -70,7 +70,7 @@ impl ElementData {
         out
     }
 
-    /// getElementText(item).trim().split(/\s+/)[0] 的等价物:首个非空白 token。
+    /// Equivalent of getElementText(item).trim().split(/\s+/)[0]:the first non-whitespace token.
     pub fn first_text_token(&self, doc: &Document) -> Option<String> {
         self.text(doc)
             .split_whitespace()
@@ -80,7 +80,7 @@ impl ElementData {
     }
 }
 
-/// 属性:解码值 + 名称/值 span。
+/// Attribute:decoded value + name/value spans.
 #[derive(Debug, Clone)]
 pub struct Attribute {
     pub name: String,
@@ -89,21 +89,21 @@ pub struct Attribute {
     pub value_span: Span,
 }
 
-/// 解析产物:arena + 顶层节点 + 诊断。
+/// Parse output:arena + top-level nodes + diagnostics.
 #[derive(Debug, Clone)]
 pub struct Document {
     pub nodes: Vec<Node>,
     pub roots: Vec<usize>,
     pub diagnostics: Vec<Diagnostic>,
     pub len: usize,
-    /// 实际被解析的字节序列(UTF-8;mask_pseudo_comments 时是掩码后的副本),
-    /// 所有 span 以此为坐标系——供需要按**原始**字节分类的消费者使用
-    /// (如 tinyxml2 Identify 在实体解码前做空白分类)。
+    /// The byte sequence actually parsed (UTF-8; a masked copy when mask_pseudo_comments is set),
+    /// all spans use it as the coordinate system — for consumers that need to classify **raw** bytes
+    /// (e.g. tinyxml2 Identify classifies whitespace before entity decoding).
     pub source: String,
 }
 
 impl Document {
-    /// 第一个顶层元素(fxp preserveOrder 的 document.root 等价物)。
+    /// The first top-level element (the fxp preserveOrder equivalent of document.root).
     pub fn root(&self) -> Option<usize> {
         self.roots
             .iter()
@@ -118,7 +118,7 @@ impl Document {
         }
     }
 
-    /// 直接元素子节点下标。
+    /// Indices of direct element children.
     pub fn child_elements(&self, idx: usize) -> Vec<usize> {
         self.element(idx)
             .children
@@ -128,14 +128,14 @@ impl Document {
             .collect()
     }
 
-    /// 名字匹配的直接元素子节点(首个)。
+    /// The first direct element child with a matching name.
     pub fn child_element(&self, idx: usize, name: &str) -> Option<usize> {
         self.child_elements(idx)
             .into_iter()
             .find(|&c| self.element(c).name == name)
     }
 
-    /// 名字匹配的全部直接元素子节点。
+    /// All direct element children with a matching name.
     pub fn child_elements_named(&self, idx: usize, name: &str) -> Vec<usize> {
         self.child_elements(idx)
             .into_iter()
@@ -143,7 +143,7 @@ impl Document {
             .collect()
     }
 
-    /// TS getScalarChildValue:直接子元素文本 trim,空串视作无值。
+    /// TS getScalarChildValue:direct child text trimmed; an empty string counts as absent.
     pub fn scalar_child_value(&self, idx: usize, name: &str) -> Option<String> {
         let child = self.child_element(idx, name)?;
         let value = self.element(child).text(self).trim().to_string();
@@ -154,7 +154,7 @@ impl Document {
         }
     }
 
-    /// TS hasTruthyChildTag:自闭合即真;文本 ∈ {'', true, 1, yes}(小写)为真。
+    /// TS hasTruthyChildTag:self-closing is true; text ∈ {'', true, 1, yes} (lowercase) is true.
     pub fn truthy_child(&self, idx: usize, name: &str) -> bool {
         let child = match self.child_element(idx, name) {
             Some(c) => c,
@@ -171,7 +171,7 @@ impl Document {
     }
 }
 
-/// 解析入口。`mask_pseudo_comments` 为 true 时先做 `#` 行掩码(仅 `.def`)。
+/// Parse entry point.When `mask_pseudo_comments` is true, `#` lines are masked first (`.def` only).
 pub fn parse(text: &str, mask_pseudo_comments: bool) -> Document {
     let owned;
     let bytes: &[u8] = if mask_pseudo_comments {
@@ -232,7 +232,7 @@ impl<'a> Parser<'a> {
                     self.parse_open_tag();
                 }
                 _ => {
-                    // '<' 后无合法构造:记诊断,把 '<' 当文本收掉并继续。
+                    // No valid construct after '<':record a diagnostic, swallow the '<' as text and continue.
                     let span = Span::new(self.pos, self.pos + 1);
                     self.diagnostics.push(Diagnostic::new(
                         DiagCode::UnexpectedLt,
@@ -244,7 +244,7 @@ impl<'a> Parser<'a> {
                 }
             }
         }
-        // EOF 还有未闭合元素:容错收尾(逐个补 close span),不丢树。
+        // Unclosed elements remain at EOF:fault-tolerant shutdown (close spans filled in one by one); the tree is kept.
         let end = self.b.len();
         while let Some(idx) = self.stack.pop() {
             let name_start = {
@@ -300,8 +300,8 @@ impl<'a> Parser<'a> {
             &mut self.diagnostics,
             span.start,
         );
-        // 纯空白文本也保留:TS fxp(trimValues:false)同样产出空白文本节点,
-        // getElementText 的首 token 语义依赖它们存在与否等价。
+        // Whitespace-only text is kept too:TS fxp(trimValues:false) likewise emits whitespace text nodes,
+        // so the first-token semantics of getElementText depend on their presence equivalently.
         self.push_node(NodeData::Text { span, decoded });
     }
 
@@ -429,7 +429,7 @@ impl<'a> Parser<'a> {
             self.pos += 1;
         }
         let name = String::from_utf8_lossy(&self.b[name_start..self.pos]).into_owned();
-        // 跳过名字后垃圾到 '>'
+        // Skip garbage after the name up to '>'
         while self.pos < self.b.len() && self.b[self.pos] != b'>' {
             self.pos += 1;
         }
@@ -445,8 +445,8 @@ impl<'a> Parser<'a> {
             ));
             return;
         }
-        // 栈内找同名:找到则逐层弹出补诊断;找不到是游离闭合。
-        // 精确匹配优先;退化容忍遗留多词标签(</Client> 闭合 <Client Flags>)。
+        // Find the same name in the stack:if found, pop layer by layer filling diagnostics; if not, it is an orphan close.
+        // Exact match first; degraded tolerance for legacy multi-word tags (</Client> closes <Client Flags>).
         let open_canon = crate::model::canonical_tag(&name);
         let match_depth = self
             .stack
@@ -464,8 +464,8 @@ impl<'a> Parser<'a> {
             });
         match match_depth {
             Some(depth_from_top) => {
-                // 弹出 depth_from_top+1 层:被同名闭合的层拿到精确 close span,
-                // 中途被连带闭合的层记 MismatchedCloseTag(容错收口,不丢树)。
+                // Pop depth_from_top+1 layers:the layer closed by the same name gets the exact close span,
+                // layers closed along the way get MismatchedCloseTag (fault-tolerant close-out; the tree is kept).
                 for k in 0..=depth_from_top {
                     let idx = self.stack[self.stack.len() - 1 - k];
                     if k > 0 {
@@ -547,7 +547,7 @@ impl<'a> Parser<'a> {
             self.skip_ws();
             match self.b.get(self.pos).copied() {
                 None => {
-                    // 输入在开标签内结束:容错,标签保持打开(EOF 收尾处理)。
+                    // Input ends inside an open tag:tolerated, the tag stays open (handled by EOF close-out).
                     let p = self.pos;
                     let e = self.element_mut(idx);
                     e.open_span = Span::new(tag_start, p);
@@ -565,7 +565,7 @@ impl<'a> Parser<'a> {
                     return;
                 }
                 Some(b'/') => {
-                    // '/>':要求紧邻 '>',否则按 '>' 前垃圾容错。
+                    // '/>':requires an immediately adjacent '>', otherwise tolerated as garbage before '>'.
                     if self.b.get(self.pos + 1) == Some(&b'>') {
                         self.pos += 2;
                         let p = self.pos;
@@ -581,9 +581,9 @@ impl<'a> Parser<'a> {
                     self.pos += 1;
                 }
                 Some(_) => {
-                    // 遗留多词标签容忍:属性位出现「无 = 的裸词且紧跟 >」时
-                    // (如 `<Client Flags> ALL_CLIENTS </Client Flags>`),
-                    // 视作标签名延续,不是属性。
+                    // Legacy multi-word tag tolerance:when the attribute position holds "a bare word without = directly followed by >"
+                    // (e.g. `<Client Flags> ALL_CLIENTS </Client Flags>`),
+                    // treat it as a continuation of the tag name, not an attribute.
                     let word_start = self.pos;
                     let save = self.pos;
                     while self.pos < self.b.len() && is_name_char(self.b[self.pos]) {
@@ -692,7 +692,7 @@ impl<'a> Parser<'a> {
     fn parse_attribute(&mut self, attributes: &mut Vec<Attribute>) -> Option<()> {
         let name_start = self.pos;
         if !self.b.get(self.pos).copied().is_some_and(is_name_start) {
-            // 属性位垃圾:记诊断,跳到 '>' 或下一个可能的名字起点。
+            // Garbage in the attribute position:record a diagnostic, skip to '>' or the next plausible name start.
             let junk_start = self.pos;
             while self.pos < self.b.len()
                 && !self.b[self.pos].is_ascii_whitespace()
@@ -702,7 +702,7 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
             }
             if self.pos == junk_start {
-                self.pos += 1; // 保证前进,避免死循环
+                self.pos += 1; // Guarantee forward progress; avoid infinite loops
             }
             self.diagnostics.push(Diagnostic::new(
                 DiagCode::InvalidAttribute,
@@ -746,7 +746,7 @@ impl<'a> Parser<'a> {
                         vstart,
                     );
                     if self.pos < self.b.len() {
-                        self.pos += 1; // 收掉闭合引号
+                        self.pos += 1; // Consume the closing quote
                     }
                     value = decoded;
                 }
@@ -809,13 +809,13 @@ impl<'a> Parser<'a> {
     }
 }
 
-/// 实体解码(文本/属性共用)。未知实体记诊断、保留原文。
+/// Entity decoding (shared by text/attributes).Unknown entities get a diagnostic and keep the original text.
 fn decode_entities(bytes: &[u8], diags: &mut Vec<Diagnostic>, base: usize) -> String {
     let mut out = String::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] != b'&' {
-            // 直接按 UTF-8 复制(输入保证是 &str 切片,多字节序列完整)
+            // Copy directly as UTF-8 (the input is guaranteed to be an &str slice; multibyte sequences are whole)
             let ch_start = i;
             i += 1;
             while i < bytes.len() && (bytes[i] & 0xC0) == 0x80 {
@@ -846,7 +846,7 @@ fn decode_entities(bytes: &[u8], diags: &mut Vec<Diagnostic>, base: usize) -> St
             i = j;
             continue;
         }
-        // 数字实体 &#NN; / &#xHH;
+        // Numeric entities &#NN; / &#xHH;
         if bytes.get(j) == Some(&b'#') {
             j += 1;
             let hex = bytes.get(j).copied() == Some(b'x') || bytes.get(j).copied() == Some(b'X');
@@ -871,7 +871,7 @@ fn decode_entities(bytes: &[u8], diags: &mut Vec<Diagnostic>, base: usize) -> St
                 continue;
             }
         }
-        // 未知实体:保留原文字节,记诊断。
+        // Unknown entity:keep the original bytes, record a diagnostic.
         while j < bytes.len()
             && bytes[j] != b';'
             && bytes[j] != b'<'
@@ -892,12 +892,12 @@ fn decode_entities(bytes: &[u8], diags: &mut Vec<Diagnostic>, base: usize) -> St
     out
 }
 
-/// `.def` 伪注释掩码:`#` 开头行(前导空白允许)整行替换为空格。
+/// `.def` pseudo-comment mask:`#`-prefixed lines (leading whitespace allowed) are replaced wholesale with spaces.
 ///
-/// - 只在**标签外**生效(状态机跟踪 `<`/引号),标签行内的 `#` 不受影响;
-/// - 字节长度严格不变 → 掩码后文本上的 span 对原文件逐字节成立;
-/// - 已知限制(文档化):CDATA 内部行首 `#` 同样被掩码。KBEngine .def 不使用
-///   CDATA;若未来需要,掩码前先跑一轮 CDATA 区间扫描。
+/// - Applies only **outside tags** (the state machine tracks `<`/quotes); a `#` inside a tag line is unaffected;
+/// - Byte length strictly unchanged → spans on the masked text hold byte-for-byte for the original file;
+/// - Known limitation (documented):a leading `#` inside CDATA is masked too.KBEngine .def does not use
+///   CDATA;if ever needed, run a CDATA-range scan before masking.
 pub fn mask_def_pseudo_comments(input: &[u8]) -> Vec<u8> {
     let mut out = input.to_vec();
     let mut in_tag = false;

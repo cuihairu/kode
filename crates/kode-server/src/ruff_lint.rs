@@ -1,25 +1,25 @@
-//! .py 源码 lint via ruff(IDE-RUST-005,A 案:shell out 到 ruff 二进制)。
+//! Lint .py sources via ruff (IDE-RUST-005, plan A: shell out to the ruff binary).
 //!
-//! 命令面 `$/kode/ruff/lint`(经 `$/kode/rpc` 单臂派发):入参
-//! `{files: string[], ruffPath?: string}`,出
+//! Command face `$/kode/ruff/lint` (dispatched through a single `$/kode/rpc` arm): input
+//! `{files: string[], ruffPath?: string}`, output
 //! `{available, version?, diags: [{file,line,col,endLine,endCol,code,message,
 //! severity,fixable}]}`。
 //!
-//! - **零 API 耦合**:不嵌 ruff_linter crate,只 spawn 二进制;升级 ruff 不动本模块。
-//! - **py37 锁死**:KBEngine 3.7.3 的 Python 面向 3.7,恒传
-//!   `--target-version py37`(ruff 按此裁规则集)。
-//! - **不写用户工作区**:`--no-cache`——绝不落 `.ruff_cache/` 进 KBEngine 工程。
-//! - **缺 ruff 如实回退不报错**:`available:false`(A 案口径「无 ruff 回退不报」);
-//!   TS 侧据此提供 pip 安装入口(同意式,绝不静默装)。
-//! - `ruffPath` 由 TS 显式传(解释器 bin 下定位);缺省回落 PATH 上的 `ruff`。
-//! - 输出按 (file,line,col) 稳定排序;severity:E9xx(ruff 语法/IO 错误族)→
-//!   error,其余 warning。
+//! - **zero API coupling**: no embedded ruff_linter crate, just spawn the binary; ruff upgrades never touch this module.
+//! - **py37 pinned**: KBEngine 3.7.3 targets Python 3.7, so always pass
+//!   `--target-version py37` (ruff trims its rule set accordingly).
+//! - **never writes the user workspace**: `--no-cache` — never drops a `.ruff_cache/` into a KBEngine project.
+//! - **missing ruff honestly falls back without erroring**: `available:false` (plan A's "no error on missing ruff" contract);
+//!   the TS side offers a pip install entry accordingly (consent-based, never a silent install).
+//! - `ruffPath` is passed explicitly by TS (located under the interpreter bin); the default falls back to `ruff` on PATH.
+//! - output is stably sorted by (file,line,col); severity: E9xx (ruff's syntax/IO error family) →
+//!   error, everything else warning.
 
 use serde_json::{json, Value};
 
 use crate::rpc::RpcRegistry;
 
-/// 单次 lint 的文件数上限(有界;超限如实报错让 TS 分批,不静默截断)。
+/// Per-lint file-count cap (bounded; over the cap honestly errors so TS splits into batches, no silent truncation).
 const MAX_FILES_PER_CALL: usize = 2000;
 
 pub fn register(reg: &mut RpcRegistry) {
@@ -43,15 +43,15 @@ fn ruff_lint_handler(params: Value) -> Result<Value, String> {
     lint(&files, ruff_path.as_deref())
 }
 
-/// 单次 `ruff check`(2000 文件上限)的墙钟 deadline:正常批次秒级完成,
-/// 120s 是含 CI 慢机的极端余量;到点 kill+wait 并如实报超时。
+/// Wall-clock deadline for a single `ruff check` (2000-file cap): normal batches finish in seconds;
+/// 120s is extreme headroom including slow CI machines; on expiry kill+wait and report the timeout honestly.
 const RUFF_CHECK_DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
-/// `ruff --version` 探测的墙钟 deadline(快命令,10s 极端余量)。
+/// Wall-clock deadline for the `ruff --version` probe (fast command, 10s extreme headroom).
 const RUFF_PROBE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(10);
 
-/// 读取 `KODE_RUFF_DEADLINE_MS`(测试窄化窗)。并行测试下只 set 不 remove:
-/// remove 会与其他测试的读取竞态,把别人的窗误读回默认值(2026-11-19 实测
-/// 假红:remove_var 被并行读到中间态,挂起测试回落 120s 默认,单测 120.83s)。
+/// Reads `KODE_RUFF_DEADLINE_MS` (test-narrowed window). Under parallel tests only set, never remove:
+/// remove races with other tests' reads and flips someone else's window back to the default (2026-11-19 measured
+/// false red: remove_var read mid-transition by a parallel test, a hung test fell back to the 120s default, one run 120.83s).
 pub(crate) fn ruff_deadline(default: std::time::Duration) -> std::time::Duration {
     std::env::var("KODE_RUFF_DEADLINE_MS")
         .ok()
@@ -60,14 +60,14 @@ pub(crate) fn ruff_deadline(default: std::time::Duration) -> std::time::Duration
         .unwrap_or(default)
 }
 
-/// 有界 ruff 执行:[`crate::subprocess::run_bounded`] 统一执行面(并发写
-/// stdin/排空 stdout+stderr,deadline 到点 kill+wait,输出字节封顶),外层
-/// 套同表暂态 spawn 退避——满载下 fork 偶发 EAGAIN(WouldBlock)/ENOMEM
-/// (OutOfMemory)是暂态而非「未安装」(2026-11-08 CI 观察:llvm-cov 全
-/// workspace 并行下 probe spawn 瞬败被 `.ok()?` 吞成 available:false,误报
-/// ruff 未安装;2026-11-13 nightly linux-arm64 与 2026-11-16 linux-x64 再证,
-/// 补 EMFILE/ENFILE(文件表耗尽,raw_os_error 数值判定——std ErrorKind 无
-/// 稳定映射,仅 unix)同入暂态族,退避 20/60/150/400ms 四拍)。
+/// Bounded ruff execution: [`crate::subprocess::run_bounded`] is the unified execution face (concurrent
+/// stdin writes / stdout+stderr drain, kill+wait at the deadline, output byte cap); the outer layer
+/// wraps the same-table transient spawn backoff — under full load fork occasionally hits EAGAIN (WouldBlock) / ENOMEM
+/// (OutOfMemory), which are transient, not "not installed" (2026-11-08 CI observation: under llvm-cov
+/// whole-workspace parallelism a probe spawn's instant failure was swallowed by `.ok()?` into available:false,
+/// falsely reporting ruff missing; re-proven by 2026-11-13 nightly linux-arm64 and 2026-11-16 linux-x64,
+/// so EMFILE/ENFILE (file-table exhaustion, judged by raw_os_error value — std ErrorKind has no
+/// stable mapping, unix only) joined the transient family, with the 20/60/150/400ms four-beat backoff).
 fn run_ruff_bounded(
     command: &mut std::process::Command,
     deadline: std::time::Duration,
@@ -117,7 +117,7 @@ fn lint(files: &[String], ruff_path: Option<&str>) -> Result<Value, String> {
     let version = match probe_version(program) {
         Some(version) => version,
         None => {
-            // spawn 失败(NotFound/权限)= 未安装,如实回退不报。
+            // spawn failure (NotFound / permission) = not installed; honest fallback, no error report.
             return Ok(json!({ "available": false, "diags": [] }));
         }
     };
@@ -162,7 +162,7 @@ fn lint(files: &[String], ruff_path: Option<&str>) -> Result<Value, String> {
                 "endCol": item.get("end_location").and_then(|l| l.get("column")).and_then(|v| v.as_u64()).unwrap_or(0),
                 "code": code,
                 "message": item.get("message").and_then(|v| v.as_str()).unwrap_or(""),
-                // E9xx = ruff 语法/IO 错误族(E902 IO/E999 syntax),其余按 warning 报。
+                // E9xx = ruff's syntax/IO error family (E902 IO / E999 syntax); everything else is reported as warning.
                 "severity": if code.starts_with("E9") { "error" } else { "warning" },
                 "fixable": item.get("fix").map(|f| !f.is_null()).unwrap_or(false),
             })
@@ -184,8 +184,8 @@ fn lint(files: &[String], ruff_path: Option<&str>) -> Result<Value, String> {
     Ok(json!({ "available": true, "version": version, "diags": diags }))
 }
 
-/// `ruff --version` 探测;挂起/失败(未安装/不可执行)= None(降级可用面,
-/// 不无限等;暂态 fork 失败由 run_ruff_bounded 重试,不在此误判)。
+/// `ruff --version` probe; hung/failed (not installed / not executable) = None (degraded availability face,
+/// no infinite wait; transient fork failures are retried by run_ruff_bounded, not misjudged here).
 pub(crate) fn probe_version(program: &str) -> Option<String> {
     let mut command = std::process::Command::new(program);
     command.arg("--version");
@@ -225,18 +225,18 @@ mod tests {
         executable
     }
 
-    /// 唯一临时目录(进程 id 隔离),测试后清理。
+    /// Unique temp directory (isolated by process id), cleaned up after tests.
     fn temp_dir(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("kode-ruff-{}-{tag}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("mkdir temp");
         dir
     }
 
-    /// 探测失败如实回 None:非零退出与空输出两种。
+    /// Probe failure honestly returns None: two cases — non-zero exit and empty output.
     #[test]
     fn probe_version_rejects_failing_and_silent_programs() {
         assert_eq!(probe_version("/bin/false"), None);
-        // exit 0 但 --version 无输出 → 同样不算可用版本。
+        // exit 0 but no --version output → likewise not a usable version.
         let dir = temp_dir("silent");
         #[cfg(unix)]
         let script = dir.join("silent.sh");
@@ -251,8 +251,8 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// ruff 存在但 check 非零退出(--exit-zero 也压不住的失败,如坏旗标/IO)
-    /// → 如实 Err,带退出码与 stderr,不静默吞。
+    /// ruff exists but check exits non-zero (a failure --exit-zero cannot suppress, e.g. bad flags / IO)
+    /// → honest Err with the exit code and stderr, no silent swallowing.
     #[test]
     fn nonzero_check_exit_is_surfaced_as_err() {
         let dir = temp_dir("check-fail");
@@ -289,9 +289,9 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// 缺二进制(NotFound,永久性失败)不进退避重试,如实回落
-    /// `available:false` 面(2026-11-16 nightly linux-x64 暂态族修复同笔钉:
-    /// 重试族只收暂态错误,NotFound 必须短路)。
+    /// Missing binary (NotFound, permanent failure) never enters the backoff retry; honest fallback to
+    /// the `available:false` face (pinned in the same commit as the 2026-11-16 nightly linux-x64 transient-family fix:
+    /// the retry family only admits transient errors; NotFound must short-circuit).
     #[test]
     fn missing_binary_falls_back_to_unavailable_face() {
         let dir = temp_dir("missing");
@@ -305,10 +305,10 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
-    /// KODE-FULL-004:挂起面有界收割。探测 stub 永挂 → probe 降级 None;
-    /// check stub 版本即回、check 永挂 → 到点 kill+wait,如实报超时(不吞成
-    /// available:false)。KODE_RUFF_DEADLINE_MS 窄化窗只 set 不 remove(并行
-    /// 测试竞态判例:remove_var 会被别的测试读走,窗漂回默认造成假红)。
+    /// KODE-FULL-004: bounded harvest of the hang face. A probe stub hung forever → probe degrades to None;
+    /// a check stub that returns a version instantly while check hangs → kill+wait at expiry, report the timeout
+    /// honestly (not swallowed into available:false). The KODE_RUFF_DEADLINE_MS narrowed window is set-only, never removed
+    /// (parallel-test race precedent: remove_var gets read away by another test and the window drifts back to the default, a false red).
     #[test]
     fn hanging_stub_times_out_and_probe_degrades() {
         let version_dir = temp_dir("hang-v");
@@ -326,7 +326,7 @@ mod tests {
             "fn main() { std::thread::sleep(std::time::Duration::from_secs(300)); }",
         );
         std::env::set_var("KODE_RUFF_DEADLINE_MS", "300");
-        // 探测面挂起:降级 None,不无限等(墙钟 ~300ms 级)。
+        // probe-face hang: degrade to None, no infinite wait (wall clock ~300ms scale).
         assert_eq!(
             probe_version(version_stub.to_str().expect("utf8 path")),
             None
@@ -354,7 +354,7 @@ mod tests {
              if std::env::args().any(|a| a == \"--version\") { println!(\"ruff 0.0.0-fake\"); return; } \
              std::thread::sleep(std::time::Duration::from_secs(300)); }",
         );
-        // check 面:probe 即回,check 挂起 → Deadline 如实报错(非 available:false)。
+        // check face: probe returns immediately; a check hang → Deadline reports the error honestly (not available:false).
         let error = lint(
             &["/w/x.py".to_string()],
             Some(check_stub.to_str().expect("utf8 path")),

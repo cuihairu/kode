@@ -2,25 +2,25 @@ import * as vscode from 'vscode';
 import type { HotReloadTimerDeps } from './hotReload';
 import { l10nText } from './nlsRuntime';
 
-// Core 健康灯(2026-11-24 用户令「server 死了我怎么去判断,这个问题不解决,
-// 这个插件根本没有办法使用」):状态栏常驻 kode-server 活性灯 + 定期探针。
-// 病灶:server 楔死时此前无任何可见信号——索引/跳转/CodeLens 全链变慢或停
-// 摆,用户无从分辨「慢」与「死」。灯面只观测不驱动回落(判活是观测面)。
+// Core health light (2026-11-24 user order "the server died and I cannot tell; until this is solved,
+// this extension simply cannot be used"): a status-bar always-on kode-server liveness light + periodic probe.
+// The disease: when the server wedges there was previously no visible signal at all -- indexing/goto/CodeLens slow down or stop
+// across the chain, and the user cannot tell "slow" from "dead". The light only observes, never drives fallback (liveness is an observational face).
 //
-// 六态(优先级从上到下,高者优先):
-//   off          backend=ts,纯 TS 轨道,无 Core 可判 → 灯整体隐藏(零噪音)
-//   bypassed     配了 rust/shadow 但 serverPath 落空,静默走 TS(自动发现
-//                失败用户此前不可见,正是「配置了为什么没生效」的病灶)
-//   unresponsive 探针失败:进程未启动/挂死/超时 → errorBackground
-//   degraded     探针通过但命令腿熔断已开/有超时记录 → 部分功能走 TS 回落
-//   ok           探针通过且命令腿干净
-//   idle         Core 轨道就绪,探针尚未返回(启动窗口)
+// Six states (priority top to bottom, higher wins):
+//   off          backend=ts, pure TS track, no Core to judge -> the light hides entirely (zero noise)
+//   bypassed     rust/shadow configured but serverPath fell through, silently on TS (automatic
+//                discovery failures were invisible to the user before -- exactly the "configured but no effect" disease)
+//   unresponsive probe failed: process not started / hung / timed out -> errorBackground
+//   degraded     probe passed but the command circuit is open / has timeout records -> some functions fall back to TS
+//   ok           probe passed and the command leg is clean
+//   idle         Core track ready, probe not yet returned (startup window)
 //
-// 探针节奏:首探在装配时,之后自续(schedule→探→完→再 schedule)。单飞:
-// 在途探针期间不叠加;每轮预算 2s(gate.probeHealth 内部竞速,探针永不悬
-// 挂)。状态栏点击 = QuickPick(重启 Core / 切换轨道 ts|rust|shadow /
-// 查看诊断详情);切换写配置面(kbengine.core.backend),既有配置事件链
-// 即时重装配轨道,不重载窗口。不新增灯位:降级就亮在这盏灯上。
+// Probe cadence: first probe at assembly, then self-continues (schedule -> probe -> done -> schedule again). Single flight:
+// no stacking while a probe is in flight; 2s budget per round (gate.probeHealth races internally, the probe never
+// hangs). Status bar click = QuickPick (restart Core / switch track ts|rust|shadow /
+// view diagnostics detail); switching writes the config face (kbengine.core.backend), and the existing config event chain
+// reassembles the track immediately, no window reload. No new light slot: degradation lights this same lamp.
 
 export const CORE_HEALTH_PANEL_COMMAND = 'kbengine.core.healthPanel';
 export const CORE_HEALTH_PROBE_INTERVAL_MS = 10_000;
@@ -39,15 +39,15 @@ export type CoreHealthLightKind =
   | 'ok'
   | 'idle';
 
-/** 探针快照(最近一轮;null = 尚未探过)。reason=快速失败臂原错误词
- * (TIMEOUT/EXITED/spawn 原文);缺省=探针预算内未决(疑似挂死) */
+/** Probe snapshot (most recent round; null = not probed yet). reason = the raw error word of the fast-fail arm
+ * (TIMEOUT/EXITED/spawn verbatim); default = still pending within the probe budget (suspected hang) */
 export interface CoreHealthProbeResult {
   ok: boolean;
   latencyMs: number;
   reason?: string;
 }
 
-/** 门侧可观测快照(与 KodeCoreGate.state/commandCircuitState 同源形状) */
+/** Gate-side observable snapshot (same shape as KodeCoreGate.state/commandCircuitState) */
 export interface CoreHealthGateSnapshot {
   backendMode: 'ts' | 'rust' | 'shadow';
   serverPathPresent: boolean;
@@ -65,7 +65,7 @@ export interface CoreHealthLightFace {
   errorBackground?: boolean;
 }
 
-/** 六态脸面文案键(英文源串;zh-cn 译文在 l10n/bundle.l10n.zh-cn.json) */
+/** Six-state face text keys (English source strings; zh-cn translations live in l10n/bundle.l10n.zh-cn.json) */
 const CORE_HEALTH_FACE_TEXT: Record<CoreHealthLightKind, string> = {
   off: '$(circle-slash) Core: off',
   bypassed: '$(plug) Core: degraded (not attached)',
@@ -75,8 +75,8 @@ const CORE_HEALTH_FACE_TEXT: Record<CoreHealthLightKind, string> = {
   idle: '$(pulse) Core: probing'
 };
 
-// 注意:键必须是单行完整字面量——categoryI18n 死键门按「源码里能找到键原文」
-// 反向对账,跨行 '+' 拼接的键在源码里拼不出原文会被判死键(2026-11-24 判例)。
+// Note: keys must be single-line complete literals -- the categoryI18n dead-key gate reconciles backwards by "the key text
+// is findable in the source"; keys built with multi-line '+' concatenation cannot spell the original text in source and get judged dead (2026-11-24 precedent).
 const CORE_HEALTH_FACE_TOOLTIP: Record<CoreHealthLightKind, string> = {
   off: 'kbengine.core.backend is ts (pure TS track); there is no Rust Core process to probe.',
   bypassed:
@@ -90,8 +90,8 @@ const CORE_HEALTH_FACE_TOOLTIP: Record<CoreHealthLightKind, string> = {
 };
 
 /**
- * 六态脸面(运行时取词,故用函数而非模块级常量):英文系统返回源串,中文系统
- * 返回 zh-cn 包译文;缺 key 回落源串,不空串不裸键。
+ * Six-state faces (looked up at runtime, hence functions instead of module-level constants): English systems return the source
+ * string, Chinese systems return the zh-cn bundle translation; a missing key falls back to the source string, never an empty string nor a bare key.
  */
 export function coreHealthLightFaces(): Record<CoreHealthLightKind, CoreHealthLightFace> {
   const faces = {} as Record<CoreHealthLightKind, CoreHealthLightFace>;
@@ -105,7 +105,7 @@ export function coreHealthLightFaces(): Record<CoreHealthLightKind, CoreHealthLi
   return faces;
 }
 
-/** 高危底色脸面(与六态脸面同表;bypassed/unresponsive 用 errorBackground 提示) */
+/** High-risk background face (same table as the six-state faces; bypassed/unresponsive use errorBackground) */
 const CORE_HEALTH_LIGHT_FACE_ERROR_BACKGROUND: Partial<
   Record<CoreHealthLightKind, boolean>
 > = {
@@ -114,9 +114,9 @@ const CORE_HEALTH_LIGHT_FACE_ERROR_BACKGROUND: Partial<
 };
 
 /**
- * 六态仲裁(纯函数):优先级 off > bypassed > unresponsive > degraded > ok > idle。
- * off/bypassed 只看配置面;活性三态只看探针与熔断账,clientAlive 不参与仲裁
- * (门内 client 对象在 ≠ 进程活,判活以探针为准)。
+ * Six-state arbitration (pure function): priority off > bypassed > unresponsive > degraded > ok > idle.
+ * off/bypassed look only at the config face; the three liveness states look only at the probe and circuit records, and clientAlive takes no part in the
+ * arbitration (a gate-side client object existing != process alive; liveness is judged by the probe).
  */
 export function resolveCoreHealthLight(inputs: CoreHealthLightInputs): CoreHealthLightKind {
   if (inputs.backendMode === 'ts') {
@@ -137,12 +137,12 @@ export function resolveCoreHealthLight(inputs: CoreHealthLightInputs): CoreHealt
   return 'ok';
 }
 
-// 点击面板动作(2026-11-24 用户令:点击灯可切换 Core 轨道)。动作是语义项
-// (restart/ts/rust/shadow),展示文案经 l10nText 取词;选中回查也走同一
-// 取词——若直存中文字符串常量做映射,中文 locale 下选中项会被判成未识别。
+// Click panel actions (2026-11-24 user order: clicking the light can switch the Core track). Actions are semantic items
+// (restart/ts/rust/shadow), display text resolved via l10nText; the selected-item lookup walks the same
+// resolution -- storing Chinese string constants directly as the mapping would make the selection unrecognized under a Chinese locale.
 export type CoreHealthPanelAction = 'restart' | 'ts' | 'rust' | 'shadow';
 
-/** 动作文案键(英文源串;zh-cn 译文在 l10n/bundle.l10n.zh-cn.json) */
+/** Action text keys (English source strings; zh-cn translations live in l10n/bundle.l10n.zh-cn.json) */
 const CORE_HEALTH_ACTION_TEXT: Record<CoreHealthPanelAction, string> = {
   restart: 'Restart core service',
   ts: 'Switch to ts track',
@@ -150,15 +150,15 @@ const CORE_HEALTH_ACTION_TEXT: Record<CoreHealthPanelAction, string> = {
   shadow: 'Switch to shadow track'
 };
 
-/** 动作展示文案(英文系统=源串,中文系统=包译文) */
+/** Action display text (English system = source string, Chinese system = bundle translation) */
 export function coreHealthActionLabel(action: CoreHealthPanelAction): string {
   return l10nText(CORE_HEALTH_ACTION_TEXT[action]);
 }
 
 /**
- * 点击面板动作列表(纯函数,可矩阵测):重启项只在有 Rust 进程可重启时出
- * (backend=ts 如实没有);切换项按当前轨道排除自身,能力面缺失(接线层未注入
- * 对应 dep)时不出——面板宁少一项,不谎报能做的事。
+ * Click panel action list (pure function, matrix-testable): the restart item appears only when a Rust process can be
+ * restarted (backend=ts honestly has none); switch items exclude the current track, and are omitted when a capability
+ * face is missing (the wiring layer did not inject the dep) -- the panel prefers one item fewer over lying about what it can do.
  */
 export function resolveCoreHealthPanelActions(
   backendMode: 'ts' | 'rust' | 'shadow',
@@ -183,7 +183,7 @@ export function resolveCoreHealthPanelActions(
   return actions;
 }
 
-/** 选中文案 → 动作(undefined/null=取消或未识别文案,调用方不做事) */
+/** Selected text -> action (undefined/null = cancelled or unrecognized text, caller does nothing) */
 export function coreHealthActionFromLabel(
   label: string | undefined | null
 ): CoreHealthPanelAction | undefined {
@@ -195,9 +195,9 @@ export function coreHealthActionFromLabel(
   );
 }
 
-/** 状态栏项最小面(与 hotReloadStatus.StatusBarItemLike 同形,另加背景色;
- * backgroundColor 走 unknown——真 vscode ThemeColor 结构随 d.ts 版本漂移,
- * 测试侧以 {id} 形状断言) */
+/** Minimal status bar item face (same shape as hotReloadStatus.StatusBarItemLike, plus a background color;
+ * backgroundColor passes unknown -- the real vscode ThemeColor structure drifts with d.ts versions,
+ * tests assert on the {id} shape) */
 export interface CoreHealthStatusBarItemLike {
   text: string;
   command: string | vscode.Command | undefined;
@@ -215,21 +215,21 @@ export interface KodeCoreHealthLightDeps {
   ): CoreHealthStatusBarItemLike;
   registerCommand(command: string, handler: () => void): { dispose(): void };
   timers: HotReloadTimerDeps;
-  /** 门快照(mode/serverPath/clientAlive/命令熔断账) */
+  /** Gate snapshot (mode/serverPath/clientAlive/command circuit records) */
   snapshot(): CoreHealthGateSnapshot;
-  /** 探针(gate.probeHealth;内部自带 2s 竞速预算,永不悬挂) */
+  /** Probe (gate.probeHealth; carries its own 2s racing budget internally, never hangs) */
   probe(): Promise<CoreHealthProbeResult>;
-  /** 探针间隔毫秒(缺省 10s;测试注小值) */
+  /** Probe interval in ms (default 10s; tests inject small values) */
   readonly probeIntervalMs?: number;
-  /** 时间源(详情文案用);测试注固定值 */
+  /** Time source (for detail text); tests inject a fixed value */
   readonly now?: () => number;
-  /** 诊断详情面(showInformationMessage 等;接线层注入) */
+  /** Diagnostics detail face (showInformationMessage etc.; injected by the wiring layer) */
   showMessage(text: string): void;
-  /** 动作选择面(QuickPick);返回选中 label,取消=undefined */
+  /** Action selection face (QuickPick); returns the selected label, cancel = undefined */
   pickAction(labels: readonly string[]): Promise<string | undefined>;
-  /** 重启动作(接线层注既有 kbengine.core.restart 逻辑;缺省=面板不提供重启项) */
+  /** Restart action (wiring layer injects the existing kbengine.core.restart logic; default = panel offers no restart item) */
   readonly restartCore?: () => void;
-  /** 轨道切换动作(接线层注 writeCoreBackendMode;缺省=面板不提供切换项) */
+  /** Track switch action (wiring layer injects writeCoreBackendMode; default = panel offers no switch item) */
   readonly setBackend?: (mode: 'ts' | 'rust' | 'shadow') => void;
   /** Re-discover the packaged binary before a panel read; unset = no behavior. */
   readonly rerediscover?: () => void;
@@ -248,8 +248,8 @@ export class KodeCoreHealthLightController {
 
   constructor(deps: KodeCoreHealthLightDeps) {
     this.deps = deps;
-    // priority 91:既存灯带 100(explorer)/99(telnet)/98(热更)/97(解释器)/
-    // 96(通道)/95(tail)/94(Core 对拍)/93(MCP)/92(语言服务)之下,不挤既有序
+    // priority 91: below the existing light band 100 (explorer)/99 (telnet)/98 (hot reload)/97 (interpreter)/
+    // 96 (channel)/95 (tail)/94 (Core cross-check)/93 (MCP)/92 (language service), not crowding the existing order
     this.bar = deps.createStatusBarItem(vscode.StatusBarAlignment.Right, 91);
     this.commandRegistration = deps.registerCommand(CORE_HEALTH_PANEL_COMMAND, () => {
       this.showPanel();
@@ -258,12 +258,12 @@ export class KodeCoreHealthLightController {
     void this.probeOnce();
   }
 
-  /** 状态栏当前脸面(测试断言用) */
+  /** Current status bar face (for test assertions) */
   get kind(): CoreHealthLightKind {
     return this.lastKind;
   }
 
-  /** 单轮探活→渲染→自续下一轮。在途重复调用直接返回(单飞)。 */
+  /** One round of probe -> render -> self-continue the next. Repeat calls while in flight return immediately (single flight). */
   private async probeOnce(): Promise<void> {
     if (this.disposed || this.timerHandle !== undefined) {
       return;
@@ -293,7 +293,7 @@ export class KodeCoreHealthLightController {
     }, intervalMs);
   }
 
-  /** 按最近快照渲染;off 态整灯隐藏(纯 TS 轨道零噪音) */
+  /** Renders from the latest snapshot; in the off state the whole light hides (pure TS track, zero noise) */
   render(): void {
     const snapshot = this.deps.snapshot();
     const kind = resolveCoreHealthLight({ ...snapshot, probe: this.lastProbe });
@@ -312,7 +312,7 @@ export class KodeCoreHealthLightController {
     this.bar.show();
   }
 
-  /** 点击面板:诊断详情即时可得(当前态+探针账+配置);重启与切轨必须用户选择 */
+  /** Click panel: diagnostics detail is available immediately (current state + probe records + config); restart and track switch require the user's choice */
   private showPanel(): void {
     // KODE-COREDISCOVER-001: the panel must show the live discovery result, not
     // the activation-time snapshot; a late bin/ landing must be picked up here.
@@ -355,7 +355,7 @@ export class KodeCoreHealthLightController {
         : snapshot.serverPathPresent
           ? l10nText('backend={mode}, serverPath configured', { mode: snapshot.backendMode })
           : l10nText('backend={mode}, serverPath missing', { mode: snapshot.backendMode });
-    // 剥图标与「Core:」前缀取纯状态词,避免详情行出现「Core health: Core: ok」重复
+    // Strip the icon and the "Core:" prefix for the bare status word, avoiding a duplicated "Core health: Core: ok" in the detail line
     const kindLabel = coreHealthLightFaces()[kind].text.replace(/^\$\([^)]+\)\s*Core:\s*/, '');
     const detail = [
       l10nText('Core health: {kind}', { kind: kindLabel }),
@@ -379,7 +379,7 @@ export class KodeCoreHealthLightController {
     });
   }
 
-  /** 面板选中项分派:重启走既有命令;切换项写配置面(实时切轨,不重载窗口) */
+  /** Panel selection dispatch: restart goes through the existing command; toggle items write the config face (live track switch, no window reload) */
   private applyPanelAction(action: CoreHealthPanelAction | undefined): void {
     if (action === 'restart') {
       this.deps.restartCore?.();

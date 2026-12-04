@@ -1,27 +1,27 @@
 /**
- * Python 生态 extraPaths 接线(功能差距盘点 G1,docs/reference-feature-gap.md,
- * 参照 KBEngine Nex X 的做法但实现自研):
- * VS Code 的 Python 扩展(Pylance)靠 `python.analysis.extraPaths` 解析
- * `import KBEngine` / `import common.*`,本仓已能按同口径发现 scripts 根
- * (与 entityMapping.getPythonScriptRoots 的三条前缀一致,外加批129 约定的
- * 一级 `*_assets` 目录),只差把存在的根写进工作区配置。
- * 盘点 G2 的存根目录(`.kbengine/stubs`,pythonStubExport 导出)也在管理段:
- * 设置开且 KBEngine.pyi 在盘才并入,排序在发现根之后。
+ * Python ecosystem extraPaths wiring (feature gap inventory G1, docs/reference-feature-gap.md,
+ * modeled on KBEngine Nex X's approach but implemented in-house):
+ * VS Code's Python extension (Pylance) resolves `import KBEngine` / `import common.*` via
+ * `python.analysis.extraPaths`; this repo can already discover scripts roots by the same rule
+ * (the three prefixes of entityMapping.getPythonScriptRoots, plus the first-level `*_assets`
+ * directories agreed in batch 129); only writing the existing roots into workspace config remains.
+ * The inventory G2 stub directory (`.kbengine/stubs`, exported by pythonStubExport) is in the managed segment too:
+ * joined only when the setting is on and KBEngine.pyi is on disk, sorted after the discovered roots.
  *
- * 写入走带资源域的 `getConfiguration('python', folder).update(...)`(本仓
- * @types/vscode 尚无 updateWorkspaceConfiguration);只管理自己那一段——
- * 上次写入的集合记在 workspaceState,再同步先剔除它,用户手填的路径永不被动。
+ * Writes go through the resource-scoped `getConfiguration('python', folder).update(...)` (this repo's
+ * @types/vscode has no updateWorkspaceConfiguration yet); only its own segment is managed —
+ * the set written last time is remembered in workspaceState and removed first on the next sync, so
+ * user hand-filled paths are never disturbed.
  *
- * CFG-02:生成的条目一律 `${workspaceFolder}/...` 变量形态(换机器/换盘符
- * 不失效),存量绝对路径带工作区前缀的在下次同步时自动迁移,不可迁移的
- * 绝对路径由配置契约诊断 extraPathsAbsolute 报;CFG-03:同一次同步显式写
- * `python.analysis.stubPath`(真机实测解析序:stubPath → extraPaths → 同目录
- * .pyi,importer 目录不参与绝对 import,RUST-170),用户已自设的 stubPath
- * 永不覆盖;CFG-04:同一次同步键级合并
- * `python.analysis.diagnosticSeverityOverrides` 加 reportMissingModuleSource
- * =none——KBEngine 是 C++ 内嵌注册模块(PyImport_AddModule),磁盘上永远没有
- * 对应 .py 源,.pyi 落地后 Pylance 的「已找到类型声明、无法从源码解析」是
- * 嵌入模块常态噪声;用户已设的 override 永不覆盖,其他键原样保留。
+ * CFG-02: generated entries always use the `${workspaceFolder}/...` variable form (survives machine/drive changes);
+ * existing absolute paths prefixed by the workspace migrate automatically on the next sync, and unmigratable
+ * absolute paths are reported by the configuration contract diagnostic extraPathsAbsolute; CFG-03: the same sync writes
+ * `python.analysis.stubPath` explicitly (resolution order measured on a real machine: stubPath → extraPaths → same-directory
+ * .pyi; the importer directory does not participate in absolute imports, RUST-170); a user-set stubPath is
+ * never overwritten; CFG-04: the same sync merges at key level
+ * `python.analysis.diagnosticSeverityOverrides` adding reportMissingModuleSource
+ * =none — KBEngine is a C++ embedded registered module (PyImport_AddModule) with no matching .py source
+ * ever on disk, so once the .pyi lands Pylance's "declaration found, source not resolvable" is normal embedded-module noise; user-set overrides are never overwritten and other keys stay as-is.
  */
 
 import * as fs from 'fs';
@@ -49,21 +49,21 @@ import {
 
 export const PYTHON_EXTRA_PATHS_SETTING = 'python.analysis.extraPaths';
 export const PYTHON_EXTRA_PATHS_MANAGED_KEY = 'kbengine.python.extraPaths.managed';
-/** 同步开关(kbengine.python.extraPathsSync,默认开) */
+/** Sync switch (kbengine.python.extraPathsSync, default on) */
 export const PYTHON_EXTRA_PATHS_SYNC_ENABLED_DEFAULT = true;
-/** CFG-03:显式 stubPath 键与「本扩展写过」的记忆键(用户自设值永不覆盖) */
+/** CFG-03: the explicit stubPath key and the "written by this extension" memory key (user-set values are never overwritten) */
 export const PYTHON_STUB_PATH_SETTING = 'python.analysis.stubPath';
 export const PYTHON_STUB_PATH_MANAGED_KEY = 'kbengine.python.stubPath.managed';
-/** CFG-04:嵌入模块常态噪声(reportMissingModuleSource)所在的合并键 */
+/** CFG-04: the merge key holding the embedded-module normal noise (reportMissingModuleSource) */
 export const PYTHON_DIAG_SEVERITY_OVERRIDES_SETTING =
   'python.analysis.diagnosticSeverityOverrides';
-/** VS Code 工作区变量前缀(CFG-02:生成面一律变量形态,工作区可移植) */
+/** VS Code workspace variable prefix (CFG-02: generated output is always the variable form, workspace-portable) */
 export const WORKSPACE_FOLDER_VAR = '${workspaceFolder}';
 
 /**
- * 存量绝对路径 → `${workspaceFolder}` 变量形态(CFG-02)。只有前缀=工作区根
- * 才可替换(Windows 盘符根大小写不敏感、`\` 与 `/` 分隔符等价),否则原样
- * 透传——不可迁移的绝对路径留给配置契约诊断 extraPathsAbsolute 报。
+ * Existing absolute path → `${workspaceFolder}` variable form (CFG-02). Only prefixes equal to the workspace root
+ * are replaceable (Windows drive-letter roots are case-insensitive and `\` equals `/` as separators); otherwise the
+ * value passes through verbatim — unmigratable absolute paths are left to the configuration contract diagnostic extraPathsAbsolute.
  */
 export function toWorkspaceFolderVar(candidate: string, workspaceRoot: string): string {
   if (candidate === '' || workspaceRoot === '') {
@@ -87,11 +87,11 @@ export function toWorkspaceFolderVar(candidate: string, workspaceRoot: string): 
 }
 
 export interface PythonScriptRootDeps {
-  /** 路径存在性判定(测试注入,装配层为 fs.existsSync) */
+  /** Path existence test (test-injected; the assembly layer uses fs.existsSync) */
   exists: (path: string) => boolean;
-  /** 列目录一级子目录名(测试注入,装配层为 fs.readdirSync 包装) */
+  /** List first-level subdirectory names (test-injected; the assembly layer wraps fs.readdirSync) */
   listSubdirs: (dir: string) => string[];
-  /** 列目录下 .py 文件名(IDE-PRJ-006 跨角色同名播报用;缺省不播报) */
+  /** List .py file names in the directory (for the IDE-PRJ-006 cross-role same-name announcement; absent = no announcement) */
   listPyFiles?: (dir: string) => string[];
 }
 
@@ -100,31 +100,31 @@ export interface PythonExtraPathsPlanInput {
   currentPaths: readonly string[];
   previouslyManaged: readonly string[];
   deps: PythonScriptRootDeps;
-  /** 磁盘存在性由调用方先判定的额外管理段(G2 存根目录),排在发现根之后 */
+  /** Extra managed segment whose on-disk existence the caller checks first (G2 stub directory), placed after the discovered roots */
   extraManaged?: readonly string[];
   /** Current kbengine.assetsRoot value (trimmed): keeps discovery and infer on the same footing (K-ASSETSROOT-INFER-001) */
   assetsRoot?: string;
 }
 
 export interface PythonExtraPathsPlan {
-  /** 该写回的完整数组(用户段在前) */
+  /** The full array to write back (user segment first) */
   nextPaths: string[];
-  /** 本次由本扩展管理的段(供下次差量) */
+  /** The segment managed by this extension this time (feeds the next delta) */
   managedPaths: string[];
-  /** 与现值(规范化口径)不同才需要写 */
+  /** A write is needed only when it differs from the current value (normalized rule) */
   changed: boolean;
-  /** 管理段被角色隔离闸剥掉的条目(IDE-PRJ-006;常规为空,守未来段扩员) */
+  /** Entries stripped from the managed segment by the role isolation gate (IDE-PRJ-006; normally empty, guarding future segment growth) */
   isolatedRoleRoots: string[];
-  /** KR-AUD-37②:判定为用户段的现值条目(诊断/测试取证差量判定面) */
+  /** KR-AUD-37: current-value entries judged to be the user segment (diagnostic/test evidence delta judgment face) */
   userPaths: string[];
 }
 
-/** extraPaths 条目规范化:空串丢弃标记;只剥尾部分隔符,盘符根剥到 `C:` */
+/** extraPaths entry normalization: an empty string is the drop marker; only trailing separators are stripped, drive roots strip to `C:` */
 export function normalizeExtraPath(value: string): string {
   if (value === '') {
     return '';
   }
-  // 连续尾分隔符一次剥净;`C:\` 剥成 `C:`(Pylance 两种写法等价)
+  // Consecutive trailing separators stripped in one pass; `C:\` becomes `C:` (Pylance treats both forms as equal)
   return value.replace(/[\\/]+$/, '');
 }
 
@@ -192,15 +192,15 @@ export function pythonScriptRootCandidates(
 
 export function planPythonExtraPaths(input: PythonExtraPathsPlanInput): PythonExtraPathsPlan {
   const toVar = (candidate: string): string => toWorkspaceFolderVar(candidate, input.workspaceRoot);
-  // 现值原形态留作 changed 基准:存量绝对路径→变量形态的迁移本身就算变化
+  // The current value's original form stays as the changed baseline: migrating an existing absolute path → variable form itself counts as a change
   const rawCurrent = uniquePaths(input.currentPaths.map(normalizeExtraPath));
   const current = uniquePaths(rawCurrent.map(toVar));
   const managedBefore = uniquePaths((input.previouslyManaged ?? []).map(candidate => toVar(normalizeExtraPath(candidate))));
-  // KR-AUD-37②(审核轮 P2 收口):大小写等价按「路径形态逐对」判定,不做
-  // 全局语境开关——盘符字面路径对盘符字面路径大小写不敏感(Windows 同盘同
-  // 目录);var 形态对 var 形态仅当工作区根为盘符路径(Windows 工作区,var
-  // 展开为盘符路径)才不敏感;其余组合(含 POSIX 绝对路径、盘符×POSIX 混合)
-  // 一律大小写敏感,防把 POSIX 的 `Scripts`/`scripts` 两个真不同目录误吞。
+  // KR-AUD-37 (audit round P2 closure): case equivalence is judged "path shape by shape, pairwise", with no
+  // global context switch — a drive-letter literal path vs a drive-letter literal path is case-insensitive (Windows, same drive, same
+  // directory); var form vs var form is insensitive only when the workspace root is a drive-letter path (Windows workspace, var
+  // expands to a drive-letter path); all other combinations (POSIX absolute paths, drive×POSIX mixes)
+  // are case-sensitive, so POSIX's `Scripts`/`scripts` — two genuinely different directories — are not swallowed by mistake.
   const workspaceIsDrive = /^[a-z]:/i.test(input.workspaceRoot.replace(/\\/g, '/'));
   const isDriveLiteral = (p: string): boolean => /^[a-z]:\//i.test(p);
   const isVarForm = (p: string): boolean => p.startsWith(WORKSPACE_FOLDER_VAR);
@@ -235,10 +235,10 @@ export function planPythonExtraPaths(input: PythonExtraPathsPlanInput): PythonEx
   };
   const userPaths = current.filter(candidate =>
     !managedBefore.some(managed => sameCandidate(candidate, managed)) && addUnique(candidate));
-  // IDE-PRJ-006 角色隔离闸:管理段经每个发现的 scripts 根逐个过闸,角色
-  // 目录(base/cell)剥出合并列表——scripts/base 与 scripts/cell 的同名模块
-  // 不会因 extraPaths 顺序跨角色误解析;用户手填段不经闸(只管自己那段)。
-  // 隔离闸在绝对路径形态上比对(角色根按磁盘路径解析),写回前统一转变量形态。
+  // IDE-PRJ-006 role isolation gate: the managed segment passes through the gate once per discovered scripts root; role
+  // directories (base/cell) are stripped out of the merged list — same-named modules in scripts/base and scripts/cell
+  // are not mis-resolved across roles by extraPaths ordering; the user hand-filled segment skips the gate (it manages only its own segment).
+  // The isolation gate compares on absolute path shapes (role roots resolved to disk paths); forms are unified to variables before write-back.
   let managedPaths = uniquePaths([
     ...pythonScriptRootCandidates(input.workspaceRoot, input.deps, input.assetsRoot),
     ...(input.extraManaged ?? [])
@@ -256,7 +256,7 @@ export function planPythonExtraPaths(input: PythonExtraPathsPlanInput): PythonEx
   return { nextPaths, managedPaths: managedVar, changed, isolatedRoleRoots, userPaths };
 }
 
-/** 装配层默认注入:真 fs 存在性判定与一级子目录列举 */
+/** Assembly-layer default injection: real fs existence tests and first-level subdirectory listing */
 export const fileSystemScriptRootDeps: PythonScriptRootDeps = {
   exists: (candidate: string): boolean => fs.existsSync(candidate),
   listSubdirs: (dir: string): string[] => {
@@ -266,7 +266,7 @@ export const fileSystemScriptRootDeps: PythonScriptRootDeps = {
         .filter(entry => entry.isDirectory())
         .map(entry => entry.name);
     } catch {
-      // 工作区根读不到(权限/虚拟文件系统):当没有嵌套资产根处理
+      // Workspace root unreadable (permissions / virtual filesystem): treat as no nested asset roots
       return [];
     }
   },
@@ -283,16 +283,16 @@ export const fileSystemScriptRootDeps: PythonScriptRootDeps = {
 };
 
 export interface PythonExtraPathsSyncOptions {
-  /** 激活期自动同步传 true:全程零提示,不打扰开窗;命令面板手动重跑
-   *  保持默认完整播报。 */
+  /** Pass true for activation-time auto sync: zero prompts throughout, no disturbance while opening windows; manual command palette re-runs
+   *  keep the default full announcements. */
   silent?: boolean;
   processConfigDeps?: ProcessConfigDeps;
 }
 
 /**
- * 同步入口:逐工作区发现 scripts 根并写 python.analysis.extraPaths。
- * 设置 `kbengine.python.extraPathsSync` 关闭时只说明不动手;无可发现根时
- * 静默跳过(不打扰);只在值有变化时写。
+ * Sync entry: discover scripts roots per workspace and write python.analysis.extraPaths.
+ * With `kbengine.python.extraPathsSync` off it only explains why nothing is done; with no discoverable
+ * roots it skips silently (no disturbance); writes only when the value changed.
  */
 export async function syncPythonExtraPaths(
   context: vscode.ExtensionContext,
@@ -317,10 +317,10 @@ export async function syncPythonExtraPaths(
     }
     return;
   }
-  // KBEngine workspace 确认(2026-11-26 用户令:任意目录乱建 .kbengine/
-  // pyrightconfig.json = 瞎搞)。激活期自动同步(silent)只对有 KBEngine
-  // 信号(def/entities/types/alias xml)的工作区落盘;手动命令显式跑,
-  // 用户意图明确,照旧执行。
+  // KBEngine workspace confirmation (2026-11-26 user directive: blindly creating .kbengine/
+  // or pyrightconfig.json in any directory = reckless). Activation-time auto sync (silent) only lands in workspaces with a KBEngine
+  // signal (def/entities/types/alias xml); manual commands run explicitly,
+  // the user's intent is clear, so they proceed as before.
   if (options.silent) {
     const roots = folders.map(folder => folder.uri.fsPath);
     const isKbe = await detectKbEngineWorkspace({
@@ -338,18 +338,18 @@ export async function syncPythonExtraPaths(
   // key and same read); read once, shared by the whole workspace.
   const configuredAssetsRoot =
     (vscode.workspace.getConfiguration('kbengine').get<string>('assetsRoot', '') ?? '').trim();
-  // IDE-PRJ-006:跨角色同名模块播报(非静默模式);隔离闸在 plan 内,
-  // 这里只负责把「同名集合」如实告诉用户——合并列表不含角色目录,
-  // 顺序不会决定 Avatar 解析到 base 还是 cell
+  // IDE-PRJ-006: cross-role same-name module announcement (non-silent mode); the isolation gate lives in the plan,
+  // this part only tells the user the "same-name set" honestly — the merged list has no role directories,
+  // so ordering never decides whether Avatar resolves to base or cell
   const collisionModules = new Set<string>();
-  // G2 存根目录只在「导出开 + KBEngine.pyi 真的在盘上」时并入管理段
-  // (由激活期先导出再同步的顺序保证手动同步也能拾取已有存根);
-  // def-pyi-stubs §6 的 kbe_types.pyi 分件镜像(含旧版单文件 kbe_types.py
-  // 残留,迁移期不断线)同盘也并同一个目录,目录去重交给 plan
+  // The G2 stub directory joins the managed segment only when "export on + KBEngine.pyi actually on disk"
+  // (the activate-then-export-then-sync order guarantees a manual sync also picks up existing stubs);
+  // the kbe_types.pyi part mirror from def-pyi-stubs §6 (including the old single-file kbe_types.py
+  // residue, kept online during migration) joins the same directory when on disk; directory dedupe is left to the plan
   const stubExportEnabled = vscode.workspace
     .getConfiguration('kbengine')
     .get<boolean>('python.stubExport', PYTHON_STUB_EXPORT_ENABLED_DEFAULT);
-  // 托管目录名(任务 B):管理段目录随 kbengine.managedDir 解析,与导出链同源
+  // Managed directory name (task B): the managed segment directory resolves via kbengine.managedDir, same source as the export chain
   const managedDirName = resolveManagedDirName(readManagedDirSetting()).name;
   for (const folder of folders) {
     const workspaceRoot = folder.uri.fsPath;
@@ -372,12 +372,12 @@ export async function syncPythonExtraPaths(
         throw error;
       }
     };
-    // 配置值形态不由本扩展控制:不是数组按没有现值处理,不炸
+    // The config value's shape is not controlled by this extension: a non-array is treated as no current value, no crash
     const raw = scoped.get<unknown>('analysis.extraPaths', []);
     const currentPaths = Array.isArray(raw) ? raw : [];
-    // 存根在盘判定:批 ③ 起桩面是 KBEngine/ 桩包(copy-if-absent 复制),
-    // 旧单文件 KBEngine.pyi 是迁移期残留,两者任一在盘即接线(旧判定只认
-    // 单文件,桩包-only 的工作区会被漏接)
+    // On-disk stub test: from batch 3 the stub face is the KBEngine/ stub package (copy-if-absent copy);
+    // the old single-file KBEngine.pyi is a migration-period residue; either one on disk wires up (the old test only accepted
+    // the single file, so stub-package-only workspaces were missed)
     const extraManaged =
       stubExportEnabled &&
       (processMode || deps.exists(kbeStubFilePath(workspaceRoot)) ||
@@ -408,14 +408,14 @@ export async function syncPythonExtraPaths(
       continue;
     }
     if (plan.changed && await updatePythonSetting('analysis.extraPaths', plan.nextPaths)) {
-      // 极简装配上下文没有 workspaceState:写入照做,只是不记忆(下次按首次处理)
+      // Minimal assembly contexts have no workspaceState: the write still happens, just not remembered (the next run is treated as the first)
       await context.workspaceState?.update(managedKey, plan.managedPaths);
       written.push(folder.name);
     }
-    // CFG-03:显式写 python.analysis.stubPath(默认约定 ${workspaceFolder}/.kbengine/stubs,
-    // 随 kbengine.managedDir 同迁)——真机实测解析序(stubPath → extraPaths →
-    // 同目录 .pyi,RUST-170)stubPath 排第一,由此确定。只管自己那段:用户已自设的值永不覆盖;存根导出关
-    // 时 kode 的存根面整个关掉,也不写。与 extraPaths 差量解耦:现值已对齐即零写。
+    // CFG-03: explicitly write python.analysis.stubPath (default convention ${workspaceFolder}/.kbengine/stubs,
+    // migrating with kbengine.managedDir) — resolution order measured on a real machine (stubPath → extraPaths →
+    // same-directory .pyi, RUST-170) puts stubPath first, hence settled. Only its own segment is managed: user-set values are never overwritten; with stub export off
+    // kode's stub face shuts entirely and nothing is written. Decoupled from the extraPaths delta: an already-aligned current value means zero writes.
     let userStubPath: string | undefined;
     if (stubExportEnabled) {
       const stubPathValue = toWorkspaceFolderVar(processMode ? `${stubRoot}/_shared` : stubRoot, workspaceRoot);
@@ -434,13 +434,13 @@ export async function syncPythonExtraPaths(
       } else {
         userStubPath = currentStubPath;
       }
-      // CFG-04:压 reportMissingModuleSource——KBEngine 是 C++ 内嵌注册模块
-      // (py_entitydef.cpp PyImport_AddModule("KBEngine")),磁盘上永远没有对应
-      // .py 源;KBEngine.pyi 落进 stubPath 后 Pylance 的「已找到类型声明,无法
-      // 从源码解析」是嵌入模块的常态而非故障。键级合并:只加自己这一个键,
-      // 用户已有的键(含已设过的 reportMissingModuleSource)一律不动;值恒为
-      // 'none',现值已对齐即零写,无需 managed 记忆键。存根导出关时本面一并
-      // 关(无 .pyi 即无此噪声,与 CFG-03 同口径)。
+      // CFG-04: suppress reportMissingModuleSource — KBEngine is a C++ embedded registered module
+      // (py_entitydef.cpp PyImport_AddModule("KBEngine")), so there is never a matching
+      // .py source on disk; after KBEngine.pyi lands in stubPath, Pylance's "declaration found, cannot
+      // resolve from source" is the embedded-module norm, not a fault. Key-level merge: only this one key is added,
+      // keys the user already has (including a previously set reportMissingModuleSource) are never touched; the value is
+      // always 'none'; an already-aligned current value means zero writes and no managed memory key is needed. With stub export off this face shuts
+      // too (no .pyi means no such noise; same rule as CFG-03).
       const rawOverrides = scoped.get<unknown>('analysis.diagnosticSeverityOverrides', undefined);
       const overrides =
         rawOverrides !== null && typeof rawOverrides === 'object' && !Array.isArray(rawOverrides)

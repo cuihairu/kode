@@ -1,23 +1,23 @@
 /**
- * 调试启动即 attach(用户令 2026-10-27 ③,调研已完成照做):
- * kbengine.debug.autoDebugpy(默认 false)三件套——
- * (a) kbengine.python.debugpySync 命令:核对系统 pip 的 debugpy 版本与
- *     引擎目标 Python(pythonTarget.ts 解析:显式设置 > 引擎二进制扫描,
- *     不再拿全局常量 3.12.13 对所有工程一刀切——DBG-COMPAT-01/02)兼容
- *     后,把包复制到 <assets>/scripts/common/debugpy/
- *     (python_app.cpp:167 该目录在引擎模块搜索路径第一位,site_import=0
- *     不影响 sys.path 头部插入;scripts/common 本就是引擎约定目录);
- * (b) server start 成功后逐组件连 telnet :python 层注入
+ * Attach right at debug launch (user order 2026-10-27 item 3, research already done, implemented as ordered):
+ * the kbengine.debug.autoDebugpy (default false) trio --
+ * (a) kbengine.python.debugpySync command: check the system pip debugpy version against the
+ *     engine target Python (pythonTarget.ts resolution: explicit setting > engine binary scan,
+ *     no longer one-size-fits-all with the global constant 3.12.13 -- DBG-COMPAT-01/02); once
+ *     compatible, copy the package into <assets>/scripts/common/debugpy/
+ *     (python_app.cpp:167 puts that directory first in the engine module search path; site_import=0
+ *     does not affect the sys.path head insertion; scripts/common is already an engine-conventioned directory);
+ * (b) after server start succeeds, connect per component over telnet and inject at the :python layer
  *     `import debugpy; debugpy.listen(("127.0.0.1", <port>))`;
- * (c) updateLaunchJson 生成每组件一条 debugpy attach 配置(localRoot=
- *     workspaceFolder,见 debugConfig.ts generateLaunchConfigurations)。
+ * (c) updateLaunchJson generates one debugpy attach config per component (localRoot=
+ *     workspaceFolder, see debugConfig.ts generateLaunchConfigurations).
  *
- * 注入时机=组件 telnet 就绪即刻。局限(如实写进文档/tick):注入走 telnet
- * python 层,此时 entitydef 装载/早期 config 阶段已过——早期断点由
- * DBG-004 启动等待模式覆盖(debugpyWaitAtStartup.ts:入口脚本引导块
- * listen+wait_for_client,不依赖本注入)。
- * 注入不占用面板的持久 telnet 会话:每次自建短命客户端,连-注-断,
- * 面板会话零感知。单组件失败只记 LogHub,不阻塞启动也不炸调用方。
+ * Injection timing = the moment the component telnet is ready. Limitation (written honestly into docs/tick): the
+ * injection goes through the telnet python layer, by which time entitydef loading / the early config phase is
+ * over -- early breakpoints are covered by the DBG-004 wait-at-startup mode (debugpyWaitAtStartup.ts: entry-script
+ * bootstrap block listen+wait_for_client, does not depend on this injection).
+ * The injection never occupies the panel's persistent telnet session: each run builds a short-lived client, connect-inject-disconnect,
+ * and the panel session never notices. One component failing only logs to LogHub, never blocks startup nor throws at the caller.
  */
 
 import * as fs from 'fs';
@@ -35,12 +35,12 @@ import { resolveProfileInterpreter } from './profileInterpreter';
 import type { TelnetTarget } from './telnetService';
 import { killProcessTree, spawnProcess } from './backend/processManager';
 
-/** 同步开关(kbengine.debug.autoDebugpy,默认关:注入是显式 opt-in) */
+/** Sync switch (kbengine.debug.autoDebugpy, default off: injection is explicit opt-in) */
 export const AUTO_DEBUGPY_ENABLED_DEFAULT = false;
 
 /**
- * debugpy 监听端口分配表(逐组件定口,避开 31000-51000 telnet 段与引擎
- * 端口;5678 是 debugpy 官方默认口,baseapp 优先占用)。
+ * debugpy listen port allocation table (one fixed port per component, avoiding the 31000-51000 telnet range and
+ * engine ports; 5678 is the debugpy official default port, taken by baseapp first).
  */
 export const DEBUGPY_PORT_TABLE: ReadonlyArray<{ component: string; port: number }> = [
   { component: 'baseapp', port: 5678 },
@@ -55,9 +55,9 @@ export function debugpyPortFor(component: string): number | undefined {
 }
 
 /**
- * 命名实例端口窗口(DBG-001):同组件多实例各自持口。每组件 8 槽,5700 起
- * ——避开 5678-5682 分配表与 31000-51000 引擎 telnet 段;默认实例仍用
- * 分配表口,不进窗口。
+ * Named-instance port window (DBG-001): multiple instances of one component each hold their own port. 8 slots per
+ * component starting at 5700 -- avoiding the 5678-5682 allocation table and the 31000-51000 engine telnet range;
+ * the default instance keeps the allocation-table port and stays out of the window.
  */
 export const DEBUGPY_INSTANCE_WINDOW_SIZE = 8;
 export const DEBUGPY_INSTANCE_PORT_WINDOWS: ReadonlyArray<{ component: string; start: number }> = [
@@ -69,9 +69,9 @@ export const DEBUGPY_INSTANCE_PORT_WINDOWS: ReadonlyArray<{ component: string; s
 ];
 
 /**
- * 命名实例端口分配(DBG-001):组件窗口内取首个不在 taken 的口——同类型
- * 在册实例端口互不相同;窗口耗尽(同组件 8 个命名实例)如实 undefined,
- * 调用方记日志不注入;表外组件无窗口(undefined)。
+ * Named-instance port allocation (DBG-001): take the first port inside the component window not already in taken --
+ * registered instances of the same type get pairwise distinct ports; window exhausted (8 named instances of one
+ * component) honestly returns undefined, caller logs and skips injection; off-table components have no window (undefined).
  */
 export function allocateDebugpyInstancePort(component: string, taken: Iterable<number>): number | undefined {
   const window = DEBUGPY_INSTANCE_PORT_WINDOWS.find(entry => entry.component === component);
@@ -88,44 +88,44 @@ export function allocateDebugpyInstancePort(component: string, taken: Iterable<n
   return undefined;
 }
 
-/** debugpy 注入命令(:python 层表达式,127.0.0.1 只本机可达) */
+/** debugpy injection command (:python-layer expression, 127.0.0.1 reachable locally only) */
 export function buildDebugpyListenCommand(port: number): string {
   return `import debugpy; debugpy.listen(("127.0.0.1", ${port}))`;
 }
 
-/** 从 debugpy/__init__.py 源文本读 __version__(目标目录在盘版本探测) */
+/** Read __version__ from the debugpy/__init__.py source text (on-disk version probe of the target directory) */
 export function readDebugpyVersionFromSource(text: string): string | null {
   const match = text.match(/__version__\s*=\s*['"]([^'"]+)['"]/);
   return match ? match[1] : null;
 }
 
-/** workspaceState 记账键(逐目标目录拼后缀;extraPaths/jsonc 同法) */
+/** workspaceState bookkeeping key (suffix appended per target directory; extraPaths/jsonc same method) */
 export const DEBUGPY_SYNC_MANAGED_KEY = 'kbengine.debugpySync.managed';
 
-/** 解释器运行单命令的截止(RUN-007 组杀同口径):挂起不再永久等待。 */
+/** Deadline for the interpreter running a single command (same rule as RUN-007 group kill): a hang no longer waits forever. */
 let RUN_PYTHON_TIMEOUT_MS = 30_000;
 
-/** 测试注入口:覆写 defaultRunPython 的截止毫秒数(生产口径 30s)。 */
+/** Test injection point: overrides defaultRunPython's deadline in ms (production value 30s). */
 export function setRunPythonTimeoutMsForTests(ms: number | null): void {
   RUN_PYTHON_TIMEOUT_MS = ms ?? 30_000;
 }
 
-/** debugpy 包应落的位置:<assets>/scripts/common/debugpy(python_app.cpp:167) */
+/** Where the debugpy package should land: <assets>/scripts/common/debugpy (python_app.cpp:167) */
 export function debugpyPackageDir(assetsRoot: string): string {
   return path.join(assetsRoot, 'scripts', 'common', 'debugpy');
 }
 
 export interface DebugpySyncDeps {
-  /** 跑一段系统 Python 代码拿 stdout(注入便于测试;默认 python3→python) */
+  /** Run a snippet of system Python code and capture stdout (injectable for tests; default python3 -> python) */
   runPython(code: string): Promise<{ stdout: string; exitCode: number | null }>;
   exists(candidate: string): boolean;
   readFileText(candidate: string): string;
   copyTree(from: string, to: string): Promise<void>;
 }
 
-/** 探测系统 debugpy 的 python 片段:失败/未装都是非零退出+空 stdout;
- * python 字段=同步源解释器自身版本(pydevd 原生扩展按 CPython 版本编译,
- * 同步前要与引擎目标行核对——DBG-COMPAT-01 ABI 规则) */
+/** Python snippet probing the system debugpy: failure/not-installed both mean non-zero exit + empty stdout;
+ * the python field = the sync-source interpreter's own version (pydevd native extensions are compiled per CPython
+ * version, check against the engine target line before syncing -- DBG-COMPAT-01 ABI rule) */
 const LOCATE_DEBUGPY_CODE =
   'import json,os,sys\n' +
   'import debugpy\n' +
@@ -133,9 +133,9 @@ const LOCATE_DEBUGPY_CODE =
   '"python": "%d.%d.%d" % sys.version_info[:3]}))\n';
 
 /**
- * 同步源候选(DBG-003):syncDebugpyPackage 的探测解释器链——所选解释器
- * (PRJ-004 解析链)排第一,PATH 的 python3/python 随后,缺失不排。预检
- * 指向的解释器与同步取包的解释器保持同一个,故事才连贯。
+ * Sync-source candidates (DBG-003): the probe interpreter chain of syncDebugpyPackage -- the selected interpreter
+ * (PRJ-004 resolution chain) ranks first, then PATH's python3/python; missing ones are not listed. The interpreter
+ * the precheck points at stays the same one the sync pulls the package from, keeping the story coherent.
  */
 export function debugpySyncSourceCandidates(interpreterPath: string | null): string[] {
   return interpreterPath ? [interpreterPath, 'python3', 'python'] : ['python3', 'python'];
@@ -146,11 +146,11 @@ export const defaultRunPython = async (code: string): Promise<{ stdout: string; 
   for (const command of candidates) {
     const result = await new Promise<{ stdout: string; exitCode: number | null } | null>(resolve => {
       try {
-        // WIN-3:所选解释器可能是 .cmd shim(绝对路径)——直 spawn 被拒
-        // (EINVAL,CVE-2024-27980),经 spawnProcess 经 cmd /c 运行。
+        // WIN-3: the selected interpreter may be a .cmd shim (absolute path) -- a direct spawn is rejected
+        // (EINVAL, CVE-2024-27980); run it through spawnProcess via cmd /c.
         const child = spawnProcess(command, ['-c', code], {
           windowsHide: true,
-          // POSIX 下设进程组长:超时组杀(负 pid 信号)不留解释器衍生孙进程
+          // On POSIX set the process group leader: timeout group kill (negative pid signal) leaves no interpreter-spawned grandchildren
           detached: process.platform !== 'win32'
         });
         let stdout = '';
@@ -158,8 +158,8 @@ export const defaultRunPython = async (code: string): Promise<{ stdout: string; 
         const timer = setTimeout(() => {
           if (settled) return;
           settled = true;
-          // 同组唯一有超时的 spawn 包装:解释器挂起时不再永久等待,
-          // 组杀(与 ProcessManager.killProcessTree 同口径)并如实报超时失败。
+          // The only spawn wrapper in the group with a timeout: an interpreter hang no longer waits forever,
+          // group-kills (same rule as ProcessManager.killProcessTree) and honestly reports the timeout failure.
           void killProcessTree(child.pid ?? 0, 'SIGKILL', child);
           resolve({ stdout, exitCode: 124 });
         }, RUN_PYTHON_TIMEOUT_MS);
@@ -170,7 +170,7 @@ export const defaultRunPython = async (code: string): Promise<{ stdout: string; 
           if (settled) return;
           settled = true;
           clearTimeout(timer);
-          // 解释器不存在(ENOENT)才换下一个候选;其余按失败态返回
+          // Only a missing interpreter (ENOENT) moves on to the next candidate; anything else returns as a failure state
           resolve((error as NodeJS.ErrnoException).code === 'ENOENT' ? null : { stdout, exitCode: 1 });
         });
         child.on('close', exitCode => {
@@ -212,13 +212,13 @@ export interface DebugpySyncResult {
 }
 
 /**
- * (a) 同步系统 debugpy 进资产树。版本闸按「引擎目标 Python」策略走
- * (DBG-COMPAT-01/02,pythonTarget.ts):目标未知=拒绝盲同步;3.7 严格
- * 锁 1.7.0(过高也拒);同步源解释器的 Python 行必须等目标行(pydevd
- * 原生扩展按 CPython 版本编译,跨行包进资产树=引擎里 import 即崩)。
- * 只覆盖「自己写过」的目录(workspaceState 记账):用户手放的目录(无
- * 记账)一律不碰;同版本跳过;自己的旧版本升级。返回如实结果,永不抛
- * ——命令层直接播报。
+ * (a) Sync the system debugpy into the assets tree. The version gate follows the "engine target Python" policy
+ * (DBG-COMPAT-01/02, pythonTarget.ts): unknown target = refuse blind sync; 3.7 strictly
+ * locks 1.7.0 (too high is also refused); the sync-source interpreter's Python line must equal the target line (pydevd
+ * native extensions are compiled per CPython version; a cross-line package entering the assets tree = import crashes inside the engine).
+ * Only directories "written by ourselves" are covered (workspaceState bookkeeping): directories the user placed by hand (no
+ * bookkeeping) are never touched; same version skips; our own old versions upgrade. Returns an honest result, never throws
+ * -- the command layer reports it directly.
  */
 export async function syncDebugpyPackage(
   context: Pick<vscode.ExtensionContext, 'workspaceState'>,
@@ -281,8 +281,8 @@ export async function syncDebugpyPackage(
   const managedKey = `${DEBUGPY_SYNC_MANAGED_KEY}:${targetDir}`;
   const remembered = context.workspaceState?.get<string>(managedKey);
   if (deps.exists(targetDir)) {
-    // 目录在盘:读 __init__.__version__ 判内容;读不出(非 debugpy 布局)
-    // 一律视为用户手放,不动
+    // Directory on disk: read __init__.__version__ to judge the content; unreadable (not a debugpy layout)
+    // is always treated as user-placed and left alone
     const initPath = path.join(targetDir, '__init__.py');
     if (!deps.exists(initPath)) {
       return { status: 'skipped-user', message: `目录已存在且不是 debugpy 包布局,视为你手放的内容,未动: ${targetDir}` };
@@ -314,7 +314,7 @@ export async function syncDebugpyPackage(
   };
 }
 
-/** 注入用短命客户端面(默认 KBEngineTelnetClient;测试可换记录型) */
+/** Short-lived client face for injection (default KBEngineTelnetClient; tests may swap in a recording one) */
 export interface InjectionClient {
   sendCommand(command: string): boolean;
   disconnect(): void;
@@ -332,9 +332,9 @@ const defaultClientFactory: InjectionClientFactory = options =>
 
 export interface DebugpyInjectDeps {
   createClient?: InjectionClientFactory;
-  /** 每步等待上限毫秒(默认 8000;测试可缩到毫秒级) */
+  /** Per-step wait cap in ms (default 8000; tests may shrink it to milliseconds) */
   stepTimeoutMs?: number;
-  /** setTimeout/clearTimeout 注入(默认真定时器) */
+  /** setTimeout/clearTimeout injection (default real timers) */
   schedule?: (ms: number) => Promise<void>;
 }
 
@@ -346,10 +346,10 @@ export interface DebugpyInjectResult {
 }
 
 /**
- * (b) 单组件注入:自建短命 telnet 客户端(不碰面板持久会话),连上等提示符
- * 就绪,`:python` 切层(engine telnet_handler.cpp :python 命令),`>>>` 就绪
- * 后发 listen 命令,静默期后断开。输出里出现 Traceback 判失败;任何一步
- * 超时/被拒都如实返回 failed,不抛。
+ * (b) Single-component injection: build a short-lived telnet client (never touching the panel's persistent session),
+ * wait for the prompt after connecting, switch layers with `:python` (engine telnet_handler.cpp :python command), send
+ * the listen command once `>>>` is ready, disconnect after a quiet period. A Traceback in the output means failure;
+ * any step timing out or being rejected honestly returns failed, never throws.
  */
 export async function injectDebugpyListen(
   target: Pick<TelnetTarget, 'host' | 'port' | 'password'>,
@@ -376,7 +376,7 @@ export async function injectDebugpyListen(
       },
       onData: text => {
         if (sawPythonPrompt) {
-          // listen 命令之后:新提示符=执行完;Traceback=注入失败
+          // After the listen command: a new prompt = execution finished; Traceback = injection failed
           if (/>\s*>\s*>/.test(text)) {
             sawOutputAfterCommand = true;
           }
@@ -407,15 +407,15 @@ export async function injectDebugpyListen(
     return true;
   };
   try {
-    // KBEngineTelnetClient 是 connect() 之外无启动调用;工厂面保守兼容
+    // KBEngineTelnetClient has no start call other than connect(); the factory face stays conservatively compatible
     (client as { connect?: () => void }).connect?.();
-    // 就绪判定:客户端状态由 onData 推进(prompt 检测在 telnetClient 内),
-    // 这里以「任意提示符出现过」为就绪面
+    // Readiness verdict: client state advances via onData (prompt detection lives inside telnetClient),
+    // here "any prompt has appeared" is the readiness face
     if (!(await waitUntil(() => /\[[^\]]+@[^\]]+ ~\]/.test(accumulated) || sawPythonPrompt, 'telnet 提示符'))) {
       return { status: 'failed', detail: failure ?? '连接未就绪' };
     }
-    // 默认层就是 python(kbengine_defaults default_layer),但 root 层也要能
-    // 走::python 幂等切层,已在 python 层时引擎重设一次层状态
+    // The default layer already is python (kbengine_defaults default_layer), but the root layer must also
+    // work: :python switches layers idempotently; when already in the python layer the engine resets layer state once
     if (!sawPythonPrompt) {
       client.sendCommand(':python');
       if (!(await waitUntil(() => sawPythonPrompt, ':python 层提示符'))) {
@@ -441,16 +441,16 @@ export async function injectDebugpyListen(
 }
 
 /**
- * (b) 编排:开关闸 + 逐组件「等 telnet 就绪→注入」,多组件并行、单组件失败
- * 只记日志。永不抛(调用方是 fire-and-forget 的启动联动)。
+ * (b) Orchestration: switch gate + per component "wait telnet ready -> inject", components in parallel, one
+ * component failing only logs. Never throws (the caller is a fire-and-forget startup hook).
  */
 export interface DebugpyAutoInjectOptions {
-  /** 逐组件日志出口(装配层传 LogHub 包装) */
+  /** Per-component log sink (the wiring layer passes a LogHub wrapper) */
   log(component: string, level: 'info' | 'warning' | 'error', text: string): void;
   /**
-   * 逐目标结果回报(DBG-008 状态板喂料):serverKey=组件名(默认实例)
-   * 或 `组件#实例`;listening 带端口,failed 带细节。跳过路径(不在
-   * 端口表/未开 telnet)不回报——板据缺席归「未注入」。
+   * Per-target result reporting (feeds the DBG-008 status board): serverKey = component name (default instance)
+   * or `component#instance`; listening carries the port, failed carries details. Skip paths (not in the
+   * port table / telnet not enabled) report nothing -- the board reads absence as "not injected".
    */
   report?(
     serverKey: string,
@@ -458,19 +458,19 @@ export interface DebugpyAutoInjectOptions {
     detail: string,
     port?: number
   ): void;
-  /** telnet 端口连通探测(默认 makeProbeOne(1500) 同款 1.5s) */
+  /** telnet port connectivity probe (default makeProbeOne(1500), the same 1.5s) */
   probe?(host: string, port: number): Promise<boolean>;
-  /** 轮询间隔/就绪等待上限毫秒(默认 1000/60000) */
+  /** Poll interval / ready-wait cap in ms (defaults 1000/60000) */
   pollIntervalMs?: number;
   readyTimeoutMs?: number;
   deps?: DebugpyInjectDeps;
   schedule?(ms: number): Promise<void>;
   /**
-   * RUST-422(HR-QA-010)工作区信任闸:注入目标 telnet 主机来自工作区配置
-   * (kbengine.telnet.host 或元件 kbengine.xml),不受信工作区里注入即配置驱动
-   * 网络出站+python 命令下发(debugpy.listen)——未信任跳过探测与注入,状态板
-   * 据「未注入」如实呈现;用户信任工作区后重启组件即恢复。缺省未注入=视为
-   * 可信(零配置不回归),与 HTTP 快捷请求/telnet 信任闸同口径。
+   * RUST-422 (HR-QA-010) workspace trust gate: the injection target telnet host comes from workspace configuration
+   * (kbengine.telnet.host or the component kbengine.xml); injecting in an untrusted workspace is config-driven
+   * network egress + python command dispatch (debugpy.listen) -- untrusted skips probing and injection, the status
+   * board honestly shows "not injected"; restarting the component after the user trusts the workspace restores it. Default
+   * not-injected = treated as trusted (zero config, no regression), same rule as the HTTP quick request / telnet trust gates.
    */
   isWorkspaceTrusted?: () => boolean;
 }
@@ -482,10 +482,10 @@ export function autoDebugpyEnabled(): boolean {
 }
 
 /**
- * 注入目标(DBG-001):字符串=组件默认实例(端口查分配表);对象=显式命名
- * 实例,port 是启动联动按组件实例窗口分配的结果。对象形的 telnet 端点
- * 查找仍按组件名(引擎 telnet 目标按组件配置,无逐实例端点),日志带
- * `实例 <targetId>` 标签区分归属。
+ * Injection target (DBG-001): a string = the component's default instance (port from the allocation table); an object = an
+ * explicitly named instance, with port the result of the startup hook allocating from the component instance window. The object
+ * form's telnet endpoint lookup still goes by component name (engine telnet targets follow component config, no per-instance
+ * endpoint), and logs carry an `instance <targetId>` tag to tell them apart.
  */
 export type DebugpyInjectTarget = string | {
   component: string;
@@ -494,8 +494,8 @@ export type DebugpyInjectTarget = string | {
 };
 
 /**
- * 组件启动成功后的联动入口:targets 里找不到该组件(配置未开 telnet)如实
- * 记日志跳过;端口表没有该组件(machine/interfaces/bots)同样跳过。
+ * Startup-hook entry after a component starts successfully: a component missing from targets (telnet not enabled in
+ * config) honestly logs and skips; a component missing from the port table (machine/interfaces/bots) skips too.
  */
 export async function injectDebugpyAfterStart(
   targets: readonly DebugpyInjectTarget[],
@@ -503,11 +503,11 @@ export async function injectDebugpyAfterStart(
   options: DebugpyAutoInjectOptions
 ): Promise<void> {
   if (!autoDebugpyEnabled()) {
-    return; // 默认关:零动作零日志(不惊扰没开这功能的用户)
+    return; // Default off: zero actions, zero logging (no disturbance for users without this feature)
   }
-  // RUST-422(HR-QA-010)信任闸:未信任工作区跳过注入——注入目标 telnet 主机
-  // 来自不受信配置,注入=配置驱动网络出站+python 命令下发(debugpy.listen),
-  // 不发探测包不发命令;状态板据「未注入」如实呈现,信任后重启组件即恢复。
+  // RUST-422 (HR-QA-010) trust gate: untrusted workspaces skip injection -- the injection target telnet host
+  // comes from untrusted config; injecting = config-driven network egress + python command dispatch (debugpy.listen),
+  // no probe packets, no commands sent; the status board honestly shows "not injected", and trusting then restarting the component restores it.
   if (options.isWorkspaceTrusted?.() === false) {
     for (const injectTarget of targets) {
       const component = typeof injectTarget === 'string' ? injectTarget : injectTarget.component;
@@ -526,10 +526,10 @@ export async function injectDebugpyAfterStart(
   await Promise.all(targets.map(async injectTarget => {
     const isInstance = typeof injectTarget !== 'string';
     const component = isInstance ? injectTarget.component : injectTarget;
-    // 命名实例的口在装配层按窗口分配后传入;默认实例查分配表
+    // Named instances get their port allocated from the window in the wiring layer; the default instance looks up the allocation table
     const listenPort = isInstance ? injectTarget.port : debugpyPortFor(component);
     const label = isInstance ? `实例 ${injectTarget.targetId} ` : '';
-    // DBG-008 状态板键:默认实例=组件名,命名实例=component#id(serverKey 同构)
+    // DBG-008 status board key: default instance = component name, named instance = component#id (isomorphic to serverKey)
     const serverKey = isInstance ? `${component}#${injectTarget.targetId}` : component;
     if (listenPort === undefined) {
       options.log(component, 'info', `autoDebugpy:${label}组件不在端口分配表,跳过(machine/interfaces/bots 无 Python 调试面)`);
@@ -540,8 +540,8 @@ export async function injectDebugpyAfterStart(
       options.log(component, 'warning', `autoDebugpy:${label}配置未开该组件 telnet(缺 <telnet_service>),无法注入 debugpy`);
       return;
     }
-    // 注入时机=组件 telnet 就绪即刻:轮询端口直至就绪或超时(引擎组件
-    // 起监听有先后,dbmgr/baseapp 常比 machine 晚数秒)
+    // Injection timing = the moment the component telnet is ready: poll the port until ready or timeout (engine
+    // components start listening at different times; dbmgr/baseapp often lags machine by seconds)
     const deadline = Date.now() + readyTimeoutMs;
     let open = await probe(target.host, target.port);
     while (!open && Date.now() < deadline) {

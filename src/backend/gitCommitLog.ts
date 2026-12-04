@@ -1,66 +1,66 @@
 /**
- * IDE-GIT-004:查询单文件的分页提交记录。
- * 用户约束(2026-10-29):默认开启、按需查询——本查询只在用户打开历史面板时
- * 发起(调用面门控),绝不预取/轮询。语义:
- * - 分页:`--skip=page*pageSize --max-count=pageSize+1`,多取 1 条探测 hasMore,
- *   不多跑一趟;每次调用都有界,绝不无界加载全部日志;页序锚定在查询时刻的
- *   HEAD(此后新增提交会使翻页位移,如实说明,不假装全局一致)。
- * - 稳定顺序:默认 reverse-chronological(新→旧),跨页合并不重复不漏项。
- * - 输出:提交标识 %H、作者身份 %an/%ae、作者时间 %aI、提交时间 %cI、主题 %s
- *   与正文 %b,以字段分隔 %x1f / 记录分隔 %x1e 组装(正文可含换行/中文,
- *   逐字往返);首屏只取元数据,不预读任何 diff/文件内容。
- * - 状态:首页空时区分「未跟踪」(ls-files 亦空)与「已跟踪但无提交历史」;
- *   空仓库(尚无任何提交)报 no-commits;其它 git 失败原样透传给调用面映射。
- * 纯函数(执行器经 deps.runGit 注入,默认实现走 IDE-GIT-003 的只读执行器)。
+ * IDE-GIT-004: query the paginated commit log of a single file.
+ * User constraint (2026-10-29): on by default, queried on demand -- this query is issued only when the user opens the history
+ * panel (caller-side gating), never prefetching or polling. Semantics:
+ * - Pagination: `--skip=page*pageSize --max-count=pageSize+1`; one extra record probes hasMore,
+ *   no second trip; every call is bounded, never loading the whole log unbounded; page order anchors to the
+ *   HEAD at query time (commits added later shift paging; stated as-is, no pretense of global consistency).
+ * - Stable order: default reverse-chronological (new→old); merging across pages has no duplicates or gaps.
+ * - Output: commit id %H, author identity %an/%ae, author time %aI, commit time %cI, subject %s
+ *   and body %b, assembled with field separator %x1f / record separator %x1e (the body can contain newlines/Chinese,
+ *   round-tripped verbatim); the first screen takes metadata only, no diff/file content is pre-read.
+ * - Status: an empty first page distinguishes "untracked" (ls-files also empty) from "tracked but no commit history";
+ *   an empty repository (no commits yet) reports no-commits; other git failures pass through raw for the caller to map.
+ * Pure function (the executor is injected via deps.runGit; the default goes through the IDE-GIT-003 read-only executor).
  */
 
 import { pathApiFor } from './workspacePath';
 import { type GitRunOutcome } from './gitRunner';
 import { sharedGitQueryGate, type GitQueryRequest } from './gitQueryGate';
 
-/** 默认每页条数(验收:默认 50)。 */
+/** Default page size (acceptance: default 50). */
 export const DEFAULT_GIT_LOG_PAGE_SIZE = 50;
 
-/** 每页硬上限(验收:可设硬上限;超过一律钳到 500)。 */
+/** Hard per-page cap (acceptance: the cap is configurable; anything above clamps to 500). */
 export const MAX_GIT_LOG_PAGE_SIZE = 500;
 
 export interface GitCommitEntry {
-  /** 完整提交标识(commit hash)。 */
+  /** Full commit identifier (commit hash). */
   hash: string;
-  /** 首父提交 hash(%P 首个);根提交为空串。供翻页沿边界续查。 */
+  /** First-parent commit hash (first of %P); empty string for root commits. Used to continue paging along the boundary. */
   parentHash: string;
   authorName: string;
   authorEmail: string;
-  /** 作者时间(ISO 8601,含时区;%aI)。 */
+  /** Author time (ISO 8601 with timezone; %aI). */
   authorDate: string;
-  /** 提交时间(ISO 8601,含时区;%cI)。 */
+  /** Commit time (ISO 8601 with timezone; %cI). */
   commitDate: string;
-  /** 提交说明主题(首行)。 */
+  /** Commit message subject (first line). */
   subject: string;
-  /** 提交说明正文(不含主题;可多行/中文)。 */
+  /** Commit message body (subject excluded; may be multi-line/Chinese). */
   body: string;
   /**
-   * 该提交时文件所在的仓库相对路径(IDE-GIT-007 沿重命名追踪)。
-   * 仅在 follow 查询时给出:重命名前的老路径提交用老路径,重命名后用新路径,
-   * 故「打开对应版本内容」须按此路径而非当前路径取 `git show <commit>:<path>`。
+   * Repository-relative path of the file at that commit (IDE-GIT-007 rename tracking).
+   * Only present for follow queries: commits before a rename use the old path, after it the new path,
+   * so "open the version content" must fetch `git show <commit>:<path>` with this path, not the current one.
    */
   pathAtCommit?: string;
   /**
-   * 该提交之后的追踪路径(翻页续查起点):沿重命名链继续的路径。
-   * 重命名提交=旧路径(更老提交所在),其余=pathAtCommit(链不变)。
-   * 供 `git log --follow <parent> -- <continuationPath>` 续查下一页。
+   * Tracked path after this commit (paging continuation point): the path continued along the rename chain.
+   * A rename commit = the old path (where older commits live); otherwise = pathAtCommit (chain unchanged).
+   * Feeds `git log --follow <parent> -- <continuationPath>` to fetch the next page.
    */
   continuationPath?: string;
 }
 
-/** 查询依赖注入面(默认实现经 IDE-GIT-011 协调门,再落 IDE-GIT-003 只读执行器)。 */
+/** Query dependency-injection face (the default goes through the IDE-GIT-011 coordination gate, then the IDE-GIT-003 read-only executor). */
 export interface GitCommitLogDeps {
   runGit(args: readonly string[], cwd: string, request?: GitQueryRequest): Promise<GitRunOutcome>;
 }
 
 export function defaultGitCommitLogDeps(): GitCommitLogDeps {
   return {
-    // 同查询合并/并发上限/有界队列/隔离缓存全由协调门承担;token 与显式刷新随 request 传播。
+    // Same-query coalescing/concurrency caps/bounded queue/cache isolation all live in the coordination gate; token and explicit refresh propagate with the request.
     runGit: (args, cwd, request) =>
       sharedGitQueryGate.run(
         args,
@@ -70,7 +70,7 @@ export function defaultGitCommitLogDeps(): GitCommitLogDeps {
   };
 }
 
-/** 钳制每页条数:非正/非数回默认 50,超过 500 回 500。 */
+/** Clamp the page size: non-positive/non-number falls back to the default 50, above 500 to 500. */
 export function clampGitLogPageSize(requested: number | undefined): number {
   if (requested === undefined || !Number.isFinite(requested) || requested < 1) {
     return DEFAULT_GIT_LOG_PAGE_SIZE;
@@ -78,12 +78,12 @@ export function clampGitLogPageSize(requested: number | undefined): number {
   return Math.min(Math.floor(requested), MAX_GIT_LOG_PAGE_SIZE);
 }
 
-// 字段以 %x1f、记录以 %x1e 分隔(正文可含换行,故不用行分隔)。
+// Fields are separated by %x1f, records by %x1e (the body can contain newlines, hence no line separator).
 const FIELD_SEP = '\u001f';
 const RECORD_SEP = '\u001e';
 const LOG_FORMAT = ['%H', '%P', '%an', '%ae', '%aI', '%cI', '%s', '%b'].join('%x1f') + '%x1e';
 
-/** 解析 `git log --format` 输出为提交记录(记录间 git 追加的换行剥除)。 */
+/** Parse `git log --format` output into commit records (git's appended newline between records stripped). */
 export function parseCommitRecords(stdout: string): GitCommitEntry[] {
   return stdout
     .split(RECORD_SEP)
@@ -102,9 +102,9 @@ export type GitCommitLogResult =
       page: number;
       pageSize: number;
       /**
-       * 追踪边界(IDE-GIT-007,仅 follow 查询):最老提交以删除/复制收尾时,
-       * --follow 无法继续沿重命名链回溯(文件是被复制/移走而非干净重命名),
-       * 如实标注;null = 干净起点(A 新增)或到达仓库起点。
+       * Tracking boundary (IDE-GIT-007, follow queries only): when the oldest commit ends in a
+       * delete/copy, --follow cannot keep walking the rename chain (the file was copied/moved
+       * away, not cleanly renamed); reported as-is; null = clean start (A-added) or repository start.
        */
       boundary?: { kind: 'copy-or-move'; atCommit: string; atPath: string } | null;
     }
@@ -114,39 +114,39 @@ export type GitCommitLogResult =
   | { kind: 'git-error'; outcome: GitRunOutcome };
 
 export interface GitCommitLogQueryOptions {
-  /** 仓库根(cwd 基准;来自 IDE-GIT-002 定位)。 */
+  /** Repository root (cwd-relative; located by IDE-GIT-002). */
   repoRoot: string;
-  /** 目标文件:绝对(须在 repoRoot 内)或仓库相对路径;一律换算为相对再传 `--`。 */
+  /** Target file: absolute (must be inside repoRoot) or repository-relative; always converted to relative before passing `--`. */
   filePath: string;
-  /** 页号(0 基;缺省 0)。 */
+  /** Page number (0-based; default 0). */
   page?: number;
-  /** 每页条数(缺省 50;钳到 [1,500])。 */
+  /** Page size (default 50; clamped to [1,500]). */
   pageSize?: number;
   /**
-   * 沿重命名追踪(IDE-GIT-007):加 `--follow --name-status`,重命名前后提交
-   * 均入列且每条带 pathAtCommit;缺省 false(IDE-GIT-004 语义不变)。
+   * Track along renames (IDE-GIT-007): adds `--follow --name-status`; commits before and
+   * after the rename both appear, each with pathAtCommit; default false (IDE-GIT-004 semantics unchanged).
    */
   follow?: boolean;
   /**
-   * 翻页续查起点(IDE-GIT-007 修复):后续页沿上一页最老提交的**父提交**
-   * 与该提交时路径继续追踪。`git log --follow --skip=N` 在重命名边界处会
-   * 中断(skip 超过边界返回空),不能按当前路径重跑 skip。缺省同 filePath
-   * (首页/无重命名)。
+   * Paging continuation point (IDE-GIT-007 fix): later pages keep tracking from the **parent commit** of
+   * the previous page's oldest commit along the path at that commit. `git log --follow --skip=N` breaks at
+   * rename boundaries (skip past the boundary returns empty), so skip cannot be replayed against the
+   * current path. Defaults to filePath (first page / no renames).
    */
   continuation?: {
-    /** 上一页最老提交的父提交 hash(从该父提交起继续,不重复/不漏)。 */
+    /** Parent commit hash of the previous page's oldest commit (continue from that parent, no duplicates/no gaps). */
     parentCommit: string;
-    /** 上一页最老提交时的路径(重命名后为老路径)。 */
+    /** Path at the previous page's oldest commit (the old path once renamed). */
     path: string;
   };
 }
 
 /**
- * 查询单文件的提交记录分页。
- * 首页空时做一次 ls-files 探测以区分未跟踪/已跟踪无历史;非首页空直接返回
- * 空页(翻页到尽头,不再探测)。
- * follow=true(IDE-GIT-007)时加 `--follow --name-status`:重命名前后提交均入列,
- * 每条带 pathAtCommit,并在最老提交以删除/复制收尾时如实标注 copy-or-move 边界。
+ * Query the paginated commit log of a single file.
+ * An empty first page runs one ls-files probe to distinguish untracked from tracked-without-history; an empty
+ * non-first page returns an empty page directly (paging exhausted, no further probing).
+ * follow=true (IDE-GIT-007) adds `--follow --name-status`: commits before and after renames both appear,
+ * each with pathAtCommit, and a copy-or-move boundary is reported as-is when the oldest commit ends in a delete/copy.
  */
 export async function queryGitCommitLog(
   options: GitCommitLogQueryOptions,
@@ -155,16 +155,16 @@ export async function queryGitCommitLog(
 ): Promise<GitCommitLogResult> {
   const page = Math.max(0, Math.floor(options.page ?? 0));
   const pageSize = clampGitLogPageSize(options.pageSize);
-  // 绝对路径换算为仓库相对路径;越界 `..` 由 IDE-GIT-003 的路径边界校验拒绝。
-  // WIN-3:按目标路径风格选 path——POSIX 形态走 posix,win32 平台 path 会把
-  // /repo 锚到当前盘并产 src\a.py 反斜杠入参;续查沿父提交时路径同口径。
+  // Absolute paths convert to repository-relative; out-of-bounds `..` is rejected by the IDE-GIT-003 path boundary check.
+  // WIN-3: pick path by the target path style -- the POSIX shape goes through posix; the win32 platform path would
+  // anchor /repo to the current drive and produce backslash src\a.py arguments; continuation paths follow the same rule.
   const targetPath = options.continuation?.path ?? options.filePath;
   const P = pathApiFor(targetPath);
   const fileArg = P.relative(P.resolve(options.repoRoot), P.resolve(options.repoRoot, targetPath));
   const args = ['log'];
   if (options.follow && options.continuation) {
-    // 续查:从上一页最老提交的父提交起,沿该提交时路径继续 `--follow`
-    // (git log --follow --skip=N 在重命名边界会中断,不能按当前路径重跑 skip)。
+    // Continuation: from the parent of the previous page's oldest commit, keep `--follow` along the path at that commit
+    // (git log --follow --skip=N breaks at rename boundaries; skip cannot be replayed against the current path).
     args.push(options.continuation.parentCommit);
   } else {
     args.push(`--skip=${page * pageSize}`);
@@ -186,21 +186,21 @@ export async function queryGitCommitLog(
   let boundary: { kind: 'copy-or-move'; atCommit: string; atPath: string } | null = null;
   let hasMore: boolean;
   if (options.follow) {
-    // --name-status 输出与格式记录交错(`\x1e` 后 git 追加换行再打印状态行),
-    // 必须整体一并解析,不能复用 parseCommitRecords(会把状态行误当记录)。
-    // 初始追踪路径 = fileArg(已含 continuation.path 目标与风格感知换算)。
+    // --name-status output interleaves with format records (after `\x1e` git appends a newline then prints status lines),
+    // so it must be parsed as one whole; parseCommitRecords cannot be reused (it mistakes status lines for records).
+    // Initial tracking path = fileArg (already includes the continuation.path target and style-aware conversion).
     const traced = parseFollowCommitRecords(fileArg, outcome.stdout);
     entries = traced.entries;
     hasMore = entries.length > pageSize;
-    // 边界只在本页到头(无下一页)时才如实上报:hasMore 时最老记录是探测位,
-    // 真正的边界在更深的页,不提前断言。
+    // The boundary is reported honestly only when this page runs out (no next page): with hasMore the oldest record is the probe slot,
+    // the real boundary lies in deeper pages -- no early assertion.
     boundary = hasMore ? null : traced.boundary;
   } else {
     entries = parseCommitRecords(outcome.stdout);
     hasMore = entries.length > pageSize;
   }
   if (page === 0 && entries.length === 0) {
-    // 首页空:区分「未跟踪」(index/HEAD 都没有)与「已跟踪但尚无提交历史」
+    // Empty first page: distinguish "untracked" (in neither index nor HEAD) from "tracked but with no commit history yet"
     const probe = await deps.runGit(['ls-files', '--', fileArg], options.repoRoot, request);
     const tracked = probe.kind === 'ok' && probe.stdout.trim() !== '';
     return tracked ? { kind: 'no-history' } : { kind: 'untracked' };
@@ -217,9 +217,9 @@ export async function queryGitCommitLog(
   };
 }
 
-/** `--name-status` 状态行(仅 follow 用;`R<score>`/`C<score>` 双路径)。 */
+/** `--name-status` status line (follow only; `R<score>`/`C<score>` carry two paths). */
 
-/** `--name-status` 状态行(仅 follow 用;`R<score>`/`C<score>` 双路径)。 */
+/** `--name-status` status line (follow only; `R<score>`/`C<score>` carry two paths). */
 interface FollowStatus {
   kind: 'M' | 'A' | 'D' | 'R' | 'C';
   oldPath?: string;
@@ -238,7 +238,7 @@ function parseFollowStatus(line: string): FollowStatus | null {
 }
 
 /**
- * core.quotepath 对控制字符输出的 C 风格命名转义(非八进制)。
+ * C-style named escapes that core.quotepath prints for control characters (not octal).
  */
 const C_NAMED_ESCAPES: Record<string, string> = {
   a: '\x07',
@@ -251,11 +251,11 @@ const C_NAMED_ESCAPES: Record<string, string> = {
 };
 
 /**
- * 反解 git `core.quotepath=true` 对非 ASCII/需引号路径的引号转义
- * (审核发现修复):git 会把中文/空格等路径输出为 `"\\344\\270\\255..."`
- * (C 风格八进制转义),制表/换行等控制字符输出为 `"a\\tb"`(C 风格命名转义),
- * pathAtCommit 若保留转义串会让 `git show <commit>:<path>` 取不到版本。
- * 仅当整段带引号才反解,普通路径原样返回。导出供测试直测反解语义。
+ * Undoes the quote escaping git `core.quotepath=true` applies to non-ASCII / quote-needing paths
+ * (review-findings fix): git prints paths containing Chinese/spaces as `"\\344\\270\\255..."`
+ * (C-style octal escapes) and control characters like tab/newline as `"a\\tb"` (C-style named escapes);
+ * if pathAtCommit kept the escaped string, `git show <commit>:<path>` would fail to fetch the version.
+ * Only a fully quoted segment is unescaped; plain paths return as-is. Exported so tests can target the unescape semantics directly.
  */
 export function unquoteGitPath(raw: string): string {
   if (raw.length < 2 || raw[0] !== '"' || raw[raw.length - 1] !== '"') {
@@ -282,8 +282,8 @@ export function unquoteGitPath(raw: string): string {
         i += 1;
         continue;
       }
-      // 控制字符命名转义 \t \n \r \a \b \v \f(审核发现修复:旧实现漏掉,
-      // 保留字面转义串致含控制字符文件名的重命名历史路径错误)
+      // Control-character named escapes \t \n \r \a \b \v \f (review-findings fix: the old implementation missed
+      // them, keeping literal escape strings and breaking rename-history paths for filenames with control characters)
       const named = C_NAMED_ESCAPES[next];
       if (named !== undefined) {
         flush();
@@ -291,7 +291,7 @@ export function unquoteGitPath(raw: string): string {
         i += 1;
         continue;
       }
-      // 八进制转义 \NNN
+      // octal escape \NNN
       const oct = /^[0-7]{3}/.exec(inner.slice(i + 1));
       if (oct) {
         bytes.push(parseInt(oct[0], 8));
@@ -307,7 +307,7 @@ export function unquoteGitPath(raw: string): string {
   return out;
 }
 
-/** 把一条 `--format` 记录片(FS 分隔)解析为提交记录。 */
+/** Parse one `--format` record slice (FS-separated) into a commit record. */
 function parseFormatFields(fmt: string): GitCommitEntry {
   const fields = fmt.split(FIELD_SEP);
   return {
@@ -323,14 +323,14 @@ function parseFormatFields(fmt: string): GitCommitEntry {
 }
 
 /**
- * 从 `git log --follow --name-status` 输出一并解析记录与状态行,为每条记录
- * 恢复该提交时的文件路径(重命名链:新→旧,遇 R/C 把追踪路径切回 old),并
- * 在最老提交以删除/复制收尾时给出 copy-or-move 边界(--follow 无法沿非重命名
- * 链继续回溯,如实标注,绝不假装继续)。
+ * Parses records and status lines together from `git log --follow --name-status` output, restoring for
+ * each record the file path at that commit (rename chain: new→old; on R/C switch the tracked path back to
+ * old), and reports a copy-or-move boundary when the oldest commit ends in a delete/copy (--follow
+ * cannot keep walking a non-rename chain; stated as-is, never pretending to continue).
  *
- * 输出记录与状态行交错:`<format>\x1e\n<状态行>\n<format>\x1e\n...`。按 `\x1e`
- * 分片:片 0 为纯记录,片 i>=1 以空行+状态行开头、随后接下一条记录。不能复用
- * parseCommitRecords(它会把状态行误当记录,产生幽灵条目)。
+ * Output interleaves records and status lines: `<format>\x1e\n<status line>\n<format>\x1e\n...`. Split by `\x1e`:
+ * slice 0 is a bare record; slice i>=1 starts with a blank line + status line, then the next record. parseCommitRecords
+ * cannot be reused (it mistakes status lines for records, producing ghost entries).
  */
 export function parseFollowCommitRecords(
   initialPath: string,
@@ -339,7 +339,7 @@ export function parseFollowCommitRecords(
   const parts = stdout.split(RECORD_SEP);
   const records: GitCommitEntry[] = [];
   const statuses: FollowStatus[] = [];
-  // 片 0 = 第一条记录(无状态前缀);片 i>=1 = 空行 + 状态行 + "\n" + 下一条记录。
+  // Slice 0 = the first record (no status prefix); slice i>=1 = blank line + status line + "\n" + the next record.
   const firstPart = parts[0] ?? '';
   if (firstPart.trim() !== '') {
     records.push(parseFormatFields(firstPart));
@@ -348,23 +348,23 @@ export function parseFollowCommitRecords(
     const lines = parts[i].split('\n');
     let idx = 0;
     while (idx < lines.length && lines[idx].trim() === '') idx += 1;
-    // 状态行:每条记录恰一条 follow 状态;缺省按无状态处理(防御)。
+    // Status line: exactly one follow status per record; missing defaults to no status (defensive).
     const first = parseFollowStatus(lines[idx] ?? '');
     if (first) statuses.push(first);
-    // 剩余行(可能含正文换行)拼回格式记录,前导换行剥除。
+    // Remaining lines (possibly body newlines) glue back into the format record; the leading newline is stripped.
     const rest = lines.slice(idx + (first ? 1 : 0)).join('\n').replace(/^\n/, '');
     if (rest.trim() !== '') {
       records.push(parseFormatFields(rest));
     }
   }
-  // 状态行数应等于记录数;逐条按重命名链换算 pathAtCommit。
-  // pathAtCommit 是「提交内路径」语义,git 恒用 / 分隔——入参 fileArg 可能
-  // 是平台形态(win32 src\a.py),追踪链统一归一成 /。
+  // Status-line count should equal the record count; pathAtCommit is converted per record along the rename chain.
+  // pathAtCommit is "path within the commit" semantics; git always separates with / -- the fileArg input may
+  // be platform-shaped (win32 src\a.py); the tracking chain normalizes to /.
   let tracked = initialPath.replace(/\\/g, '/');
   const traced = records.map((entry, index) => {
     const status = statuses[index];
     if (status && (status.kind === 'R' || status.kind === 'C')) {
-      // 重命名提交:该提交树上路径 = new;更老提交追踪 old。
+      // Rename commit: the path on this commit's tree = new; older commits track old.
       const atCommitPath = status.newPath ?? tracked;
       const nextPath = status.oldPath ?? tracked;
       if (status.oldPath) tracked = status.oldPath;

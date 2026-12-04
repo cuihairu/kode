@@ -1,41 +1,41 @@
 /**
- * KSEM-SER-06:转换往返字段对应面(encode/decode 静态对拍)。
+ * KSEM-SER-06: round-trip field correspondence of conversions (encode/decode static cross-check).
  *
- * 引擎真源(SER-02 模型 §2,树 3082ab5 实测):序列化侧 addToStreamEx
- * hasImpl 先 impl_getDictFromObj(datatype.cpp:2595),缺声明键静默
- * parseDefaultStr 整体顶替(:2627/:2642);反序列化侧 createFromStreamEx
- * 按声明序重建 wire FixedDict 后交 impl_createObjFromDict(:2673)。
- * 往返链 = obj → getDictFromObj → wire(按声明序拉键)→ createObjFromDict
- * → 新 obj——encode 产出键集与 decode 读取键集的差集就是往返字段错配:
- *  - encode 产出 k 而 decode 不读:值经 wire 往返,解码对象却收不到
- *    (还原/迁移后该字段状态静默丢失);
- *  - decode 读取 k 而 encode 不产出:运行时经由整包默认值顶替,该读取
- *    每次拿到的都是默认值。
+ * Engine ground truth (SER-02 model §2, tree 3082ab5 measured):on the serialize side addToStreamEx
+ * checks hasImpl first and calls impl_getDictFromObj (datatype.cpp:2595); a missing declared key is
+ * silently replaced wholesale by parseDefaultStr (:2627/:2642); on the deserialize side createFromStreamEx
+ * rebuilds the wire FixedDict in declared order and hands it to impl_createObjFromDict (:2673).
+ * Round-trip chain = obj → getDictFromObj → wire (pulls keys in declared order) → createObjFromDict
+ * → new obj — the difference between the encode-produced key set and the decode-read key set is the round-trip field mismatch:
+ *  - encode produces k but decode does not read it:the value makes the round-trip through wire, yet the decoded
+ *    object never receives it (after restore/migration this field's state is silently lost);
+ *  - decode reads k but encode does not produce it:at runtime the whole-package default takes its place, so that
+ *    read always yields the default value.
  *
- * 静态可比较域(验收「静态比较可确定的 encode/decode 字段对应」):
- *  - encode 键集 = getDictFromObj 全部 return 位可解析闭合字面量的并集
- *    (直接 `return {…}` / 别名赋字面量后 return 别名;字面量后单段
- *    字面量键写点并入键集);`**` 展开/动态键写/setdefault/update/
- *    非 return 形态(构造调用/self/None/属性/无 return)→ 未知,整容器
- *    跳过——「无法静态执行的自定义转换不凭函数名推定结构」(SER-05
- *    同口径);
- *  - decode 键集 = createObjFromDict 体内入参(含直接别名)字符串键读取
- *    的首段键集;`return 入参` 透传或 `{**入参}` 展开 → 对象对应无意义,
- *    整容器跳过;入参动态键写/非字面量下标写 → 读取域开放,encodeOnly
- *    方向不报(decodeOnly 不受影响——读到的键是正向证据)。
+ * Statically comparable domain (acceptance: "the encode/decode field correspondence determinable by static comparison"):
+ *  - encode key set = the union of all getDictFromObj return positions that resolve to closed literals
+ *    (a direct `return {…}` / a literal assigned to an alias then the alias returned; single-segment literal
+ *    key writes after the literal merge into the key set);`**` spread / dynamic key write / setdefault / update /
+ *    non-return shapes (constructor call / self / None / attribute / no return) → unknown; the whole container
+ *    is skipped — "custom transforms not statically executable get no structure inferred from the function name" (SER-05
+ *    same discipline);
+ *  - decode key set = the first-segment key set of string-key reads of the parameter (including direct aliases) inside
+ *    createObjFromDict;a `return param` passthrough or `{**param}` expansion → object correspondence is meaningless,
+ *    skip the whole container;dynamic key writes on the parameter / non-literal subscript writes → the read domain is open, the encodeOnly
+ *    direction is not reported (decodeOnly is unaffected — a read key is positive evidence).
  *
- * 不重复面:E−声明 = SER-03 多键车道;声明−E = SER-03 缺键车道;
- * D−声明 = SER-04 车道——往返面对拍只在 声明∩ 键集内裁差。
- * 诚实边界:值往返/语义等价/数值精度**不静态断言**(验收明文「语义等价
- * 和数值往返需真实样本验证」,属 SER-14 运行时样本车道);首段键只判
- * (嵌套 FD 往返不追);重绑后不判;嵌套 def 域跳过;注释/字符串位
- * (掩码核验)不判。
+ * Non-overlapping faces: E − declared = SER-03 multi-key lane; declared − E = SER-03 missing-key lane;
+ * D − declared = SER-04 lane — the round-trip face cross-checks only the difference inside the declared ∩ key set.
+ * Honest boundary:value round-trip / semantic equivalence / numeric precision are **not statically asserted** (acceptance verbatim "semantic
+ * equivalence and numeric round-trip need real-sample verification", belonging to the SER-14 runtime-sample lane);only first-segment keys are judged
+ * (nested FD round-trips are not chased);not judged after rebinding;nested def domains are skipped;comment/string positions
+ * (mask-verified) are not judged.
  *
- * 原文/掩码双行口径:键串/字面量内容取原文行(pythonCodeLines 掩码把
- * 字符串内容抹空键位读不出),def 跳过/重绑/代码位判定取掩码行——掩码
- * 等长替换,两侧行列一致(SER-04/05 同构坑)。
+ * Original/mask dual-line rule:key strings / literal content take the original line (the pythonCodeLines mask blanks
+ * string content so key positions are unreadable);def skip / rebinding / code-position decisions take the mask line — the mask is
+ * an equal-length replacement, so row/column coordinates match on both sides (SER-04/05 same-shaped trap).
  *
- * 纯逻辑层,不 import vscode。
+ * Pure logic layer; does not import vscode.
  */
 
 import { l10nText } from '../nlsRuntime';
@@ -56,23 +56,23 @@ import { pythonCodeLines } from './pythonParser';
 export const FIXED_DICT_ROUND_TRIP_SCHEMA_DIAGNOSTIC_CODE =
   'kbengine.fixedDictRoundTripSchema';
 
-/** 一处往返字段错配(encodeOnly = 编码产出解码不读;decodeOnly = 反之)。 */
+/** One round-trip field mismatch (encodeOnly = encode produces it but decode does not read; decodeOnly = the reverse). */
 export interface RoundTripFieldFinding {
   line: number;
-  /** 0 基字符列。 */
+  /** 0-based character column. */
   character: number;
   length: number;
-  /** FD 容器类型名。 */
+  /** FD container type name. */
   container: string;
-  /** 涉事键。 */
+  /** The offending key. */
   key: string;
   direction: 'encodeOnly' | 'decodeOnly';
-  /** types.xml 声明位置(file:line)。 */
+  /** types.xml declaration position (file:line). */
   source: string;
   message: string;
 }
 
-/** 消息模板单一来源(encodeOnly 面)。 */
+/** Message template single source (encodeOnly face). */
 export function renderRoundTripEncodeOnlyMessage(
   container: string,
   key: string,
@@ -84,7 +84,7 @@ export function renderRoundTripEncodeOnlyMessage(
   );
 }
 
-/** 消息模板单一来源(decodeOnly 面)。 */
+/** Message template single source (decodeOnly face). */
 export function renderRoundTripDecodeOnlyMessage(
   container: string,
   key: string,
@@ -96,32 +96,32 @@ export function renderRoundTripDecodeOnlyMessage(
   );
 }
 
-/** 一个可闭合字面量形态:键 → 键位点;open = 展开/推导式/动态键。 */
+/** One closable literal shape:key → key position; open = spread/comprehension/dynamic key. */
 export interface LiteralShape {
   keys: Map<string, { line: number; character: number }>;
   open: boolean;
 }
 
-/** encode 键集推导结果;kind 'unknown' = 有不可解析 return 位或透传对象。 */
+/** encode key-set derivation result; kind 'unknown' = an unresolvable return position or a passthrough object. */
 export type EncodeShape =
   | { kind: 'literal'; keys: Map<string, { line: number; character: number }> }
   | { kind: 'unknown' };
 
-/** decode 键集推导结果;passthrough = return 入参/{**入参}。 */
+/** decode key-set derivation result; passthrough = return param / {**param}. */
 export interface DecodeShape {
   reads: Map<string, { line: number; character: number }>;
   open: boolean;
   passthrough: boolean;
 }
 
-/** 字面量 → 键位图(展开/推导式/动态键 → open)。 */
+/** Literal → key-position map (spread/comprehension/dynamic key → open). */
 function literalShapeOf(matched: MatchedBraces): LiteralShape {
   const { pairs, openUniverse } = parseDictPairs(matched);
   const keys = new Map<string, { line: number; character: number }>();
   const open = openUniverse;
   for (const pair of pairs) {
     if (pair.spread || pair.key === null) {
-      continue; // 宇宙开放项不进键集
+      continue; // Open items of the universe do not enter the key set
     }
     keys.set(pair.key, {
       line: pair.keyStart.line,
@@ -132,16 +132,16 @@ function literalShapeOf(matched: MatchedBraces): LiteralShape {
 }
 
 /**
- * encode 键集:getDictFromObj 体域内全部 return 位都解析为闭合字面量
- * (直接或别名)才返回 literal;字面量后单段字面量键写点并入键集;任何
- * 未知 return / 开放形态 / 动态键写 / setdefault / update → unknown。
+ * encode key set:every return position inside the getDictFromObj body must resolve to a closed literal
+ * (direct or via alias) to return literal;single-segment literal key writes after the literal merge into the key set;any
+ * unknown return / open shape / dynamic key write / setdefault / update → unknown.
  */
 export function encodeShapeOf(
   masked: readonly string[],
   realLines: readonly string[],
   input: ImplMethodInputBinding
 ): EncodeShape {
-  /** 局部名 → 字面量形态(重绑非字面量 → 移除)。 */
+  /** Local name → literal shape (rebound to a non-literal → removed). */
   const literals = new Map<string, LiteralShape>();
   const returnSites: LiteralShape[] = [];
   let unknownReturn = false;
@@ -152,7 +152,7 @@ export function encodeShapeOf(
     const raw = realLines[line] ?? '';
     if (m.trim().length > 0) {
       if (/^\s*def\s/.test(m)) {
-        // 嵌套 def 块:内层 return 不返回本方法,整块跳过(域诚实)
+        // Nested def block: the inner return does not return from this method; the whole block is skipped (domain honesty)
         const nestedIndent = m.length - m.trimStart().length;
         line += 1;
         while (line <= input.bodyEndLine && line < masked.length) {
@@ -167,14 +167,14 @@ export function encodeShapeOf(
         }
         continue;
       }
-      // 局部名 = 非字面量(作废既有字面量;排除 == 与增强赋值)
+      // Local name = non-literal (voids the existing literal; == and augmented assignment excluded)
       const nonLiteralAssign = m.match(/^\s*([A-Za-z_]\w*)\s*=(?![=])\s*(?!\{)\S/);
       if (nonLiteralAssign) {
         literals.delete(nonLiteralAssign[1]);
         line += 1;
         continue;
       }
-      // 局部名 = 字面量(列取掩码行 `{` 位=真实列,配对走原文行)
+      // Local name = literal (column takes the `{` position on the mask line = the real column; pairing goes via the original line)
       const literalAssign = m.match(/^(\s*)([A-Za-z_]\w*)\s*=\s*\{/);
       if (literalAssign) {
         const braceColumn = m.indexOf('{');
@@ -187,7 +187,7 @@ export function encodeShapeOf(
         }
         continue;
       }
-      // return 字面量(配对走原文行)
+      // return of a literal (pairing via the original line)
       if (/^\s*return\s*\{/.test(m)) {
         const braceColumn = m.indexOf('{');
         const matched = matchDictBraces(realLines, line, braceColumn);
@@ -200,21 +200,21 @@ export function encodeShapeOf(
         }
         continue;
       }
-      // 裸名 return
+      // Bare-name return
       const returnBare = m.match(/^\s*return\s+([A-Za-z_]\w*)\s*$/);
       if (returnBare) {
         const shape = literals.get(returnBare[1]);
         if (shape) {
           returnSites.push(shape);
         } else {
-          // 未跟踪名(obj 入参本身/别名/构造结果):引擎要的是 dict,
-          // 返回对象形态不可解析 → 未知,不凭名字推定
+          // Untracked name (the obj parameter itself / an alias / a constructor result): the engine wants a dict,
+          // the returned-object shape is unresolvable → unknown; no inference from the name
           unknownReturn = true;
         }
         line += 1;
         continue;
       }
-      // 其余 return 形态(构造调用/属性/None/元组…)→ 未知
+      // Other return shapes (constructor call / attribute / None / tuple…) → unknown
       if (/^\s*return\b/.test(m)) {
         unknownReturn = true;
         line += 1;
@@ -222,9 +222,9 @@ export function encodeShapeOf(
       }
     }
 
-    // 已跟踪字面量的键写点面(单段字面量键并入键集;动态键/setdefault/
-    // update 归体尾开放面单独裁)。键串内容掩码抹空,匹配与键内容走原文
-    // 行,代码位经掩码行核验;单行至多并一个写点。
+    // Key-write face of tracked literals (single-segment literal keys merge into the key set; dynamic keys / setdefault /
+    // update go to the body-tail open face, trimmed separately). Key string content is blanked by the mask; matching and key content
+    // go via the original line, code positions verified on the mask line; at most one write merges per line.
     let writeHandled = false;
     for (const [name, shape] of literals) {
       if (shape.open || writeHandled) {
@@ -237,24 +237,24 @@ export function encodeShapeOf(
       if (!writeMatch) {
         continue;
       }
-      // 名位锚定:`^\s*` 使 match.index 恒 0,名真位取匹配体内名首
-      //(缩进无 \w,首现即名),掩码行核验代码位(注释/字符串位已掩空)
+      // Name-position anchoring: `^\s*` keeps match.index at 0; the name's true position is the first name inside the match body
+      //(indentation has no \w, first hit is the name); the mask line verifies code positions (comment/string positions already blanked)
       const nameAt = writeMatch.index + writeMatch[0].indexOf(name);
       if (m.slice(nameAt, nameAt + name.length) !== name) {
-        continue; // 注释/字符串位
+        continue; // comment/string position
       }
-      // 键内容列:引号首现位 + 1(名/缩进无引号字符,首现即键引号;
-      // 名与键内容同名时 indexOf(name) 会撞名位,故以引号锚)
+      // Key content column: the first quote occurrence + 1 (name / indentation contain no quote characters, first hit is the key's quote;
+      // when name and key content are the same, indexOf(name) would land on the name position, so anchor on the quote)
       shape.keys.set(writeMatch[2], {
         line,
         character: writeMatch.index + writeMatch[0].indexOf(writeMatch[1]) + 1
       });
       writeHandled = true;
     }
-    // 体尾开放面(开放只作废本容器,保守方向):已跟踪字面量的
-    // setdefault/update 调用(方法名是代码,掩码行全行判)+ 首段下标
-    // 动态访问(掩码抹空引号,raw 行判定,代码位经掩码行核验)。
-    // 行内任意位置,不锚行首。
+    // Body-tail open face (openness only voids this container, conservative direction): tracked literals'
+    // setdefault/update calls (the method name is code, the whole mask line is judged) + first-segment subscript
+    // dynamic access (the mask blanks quotes; judged on the raw line, code positions verified on the mask line).
+    // Anywhere in the line; not anchored to the line start.
     for (const [name, shape] of literals) {
       if (shape.open) {
         continue;
@@ -271,7 +271,7 @@ export function encodeShapeOf(
       while ((dynamicMatch = dynamicPattern.exec(raw)) !== null) {
         const head = dynamicMatch.index + 1;
         if (m.slice(head, head + name.length) !== name) {
-          continue; // 注释/字符串位
+          continue; // comment/string position
         }
         let after = dynamicMatch.index + dynamicMatch[0].length;
         while (after < raw.length && /\s/.test(raw[after])) {
@@ -305,9 +305,9 @@ export function encodeShapeOf(
 }
 
 /**
- * decode 键集:createObjFromDict 体域内入参(含直接别名)字符串键读取的
- * 首段键集;透传 return / `{**入参}` → passthrough;动态键写/非字面量
- * 下标写/setdefault/update → open。
+ * decode key set:the first-segment key set of string-key reads of the parameter (and direct aliases) inside createObjFromDict;
+ * passthrough return / `{**param}` → passthrough; dynamic key writes / non-literal subscript
+ * writes / setdefault / update → open.
  */
 export function decodeShapeOf(
   masked: readonly string[],
@@ -317,7 +317,7 @@ export function decodeShapeOf(
   const reads = new Map<string, { line: number; character: number }>();
   let open = false;
   let passthrough = false;
-  /** 存活接收者:param + 直接别名(重绑剔除)。 */
+  /** Live receiver: param + direct aliases (rebinding removes them). */
   let alive: string[] = [input.paramName];
 
   let line = input.bodyStartLine;
@@ -340,14 +340,14 @@ export function decodeShapeOf(
         }
         continue;
       }
-      // 存活名单维护:重绑剔除 / `x = param` 收编直接别名(排除 ==)
+      // Live-list upkeep: rebinding removal / `x = param` absorbs a direct alias (== excluded)
       const aliasMatch = m.match(/^\s*([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)\s*$/);
       if (aliasMatch && aliasMatch[2] === input.paramName && alive.includes(input.paramName)) {
         alive.push(aliasMatch[1]);
       } else {
         alive = alive.filter(name => !isParamReboundAt(m, name));
       }
-      // 透传:return 入参/别名(对象对应无意义)或 `{**入参}` 展开
+      // Passthrough: return of the param / an alias (object correspondence is meaningless) or a `{**param}` spread
       const passMatch = m.match(/^\s*return\s+([A-Za-z_]\w*)\s*$/);
       if (
         (passMatch && alive.includes(passMatch[1])) ||
@@ -358,7 +358,7 @@ export function decodeShapeOf(
     }
 
     if (!passthrough) {
-      // 读取收集:接收者链式键访问首段(键串走原文行,代码位掩码核验)
+      // Read collection: the first segment of the receiver's chained key access (key strings via the original line, code positions mask-verified)
       for (const receiver of alive) {
         const receiverPattern = new RegExp(`(^|[^\\w.])${receiver}(?![\\w])`, 'g');
         let match: RegExpExecArray | null;
@@ -366,7 +366,7 @@ export function decodeShapeOf(
           const receiverStart = match.index + match[1].length;
           receiverPattern.lastIndex = receiverStart + receiver.length;
           if (m.slice(receiverStart, receiverStart + receiver.length) !== receiver) {
-            continue; // 注释/字符串位
+            continue; // comment/string position
           }
           let pos = receiverStart + receiver.length;
           while (pos < raw.length && /\s/.test(raw[pos])) {
@@ -376,7 +376,7 @@ export function decodeShapeOf(
           if (!access) {
             continue;
           }
-          // 赋值目标键不判(读取面限定;比较/增强形式照判——运行时先读)
+          // Assignment-target keys are not judged (read-face boundary; comparison / augmented forms still judged — runtime reads first)
           let chainEnd = access.end;
           while (chainEnd < raw.length && /\s/.test(raw[chainEnd])) {
             chainEnd += 1;
@@ -392,10 +392,10 @@ export function decodeShapeOf(
           }
         }
       }
-      // 写点开放面(开放只压 encodeOnly,保守方向):setdefault/update
-      // 调用——方法名是代码,掩码行全行判;首段下标动态访问(读/写同一
-      // 形态;掩码把字符串内容抹空引号消失,raw 行判定,代码位经掩码行
-      // 核验)。行内任意位置,不锚行首。
+      // Write-point open face (openness only suppresses encodeOnly, conservative direction): setdefault/update
+      // calls — the method name is code, the whole mask line is judged; first-segment subscript dynamic access (read/write share
+      // the shape; the mask blanks string content so quotes vanish; judged on the raw line, code positions verified on the mask
+      // line). Anywhere in the line; not anchored to the line start.
       for (const receiver of alive) {
         if (
           new RegExp(`[^\\w.]${receiver}\\s*\\.\\s*(setdefault|update)\\s*\\(`).test(m) ||
@@ -408,7 +408,7 @@ export function decodeShapeOf(
         while ((dynamicMatch = dynamicPattern.exec(raw)) !== null) {
           const head = dynamicMatch.index + 1;
           if (m.slice(head, head + receiver.length) !== receiver) {
-            continue; // 注释/字符串位
+            continue; // comment/string position
           }
           let after = dynamicMatch.index + dynamicMatch[0].length;
           while (after < raw.length && /\s/.test(raw[after])) {
@@ -428,10 +428,10 @@ export function decodeShapeOf(
 }
 
 /**
- * 往返字段对拍入口。createInputs/getInputs 同为 ImplMethodInputBinding
- * (SER-04/05 共用形状,按 container.name 配对);无配对/encode 未知或
- * 开放/decode 透传 → 该容器零产出。E−声明与声明−E 分别归 SER-03 车道、
- * D−声明归 SER-04 车道,此处只在 声明∩ 键集内裁差。
+ * Round-trip field cross-check entry. createInputs/getInputs are both ImplMethodInputBinding
+ * (SER-04/05 share the shape, paired by container.name); no pair / encode unknown or open /
+ * decode passthrough → the container yields zero output. E − declared and declared − E go to the SER-03 lanes;
+ * D − declared goes to the SER-04 lane; here we only trim differences inside the declared ∩ key set.
  */
 // Content-identity memo (IDX-REL-003): diagnostics re-run on unchanged
 // documents (config/registry triggers re-diagnose without an edit), so the
@@ -509,8 +509,8 @@ function computeRoundTripFieldFindingsUncached(
     }
     const source = containerSource(getInput.container);
 
-    // encodeOnly:encode 产出 k(声明内)而 decode 未读——值往返却在解码
-    // 对象中静默丢失。decode 域开放时不判(读取未穷尽,不读不成立)。
+    // encodeOnly: encode produces k (within the declaration) but decode never reads it — the value round-trips yet is silently
+    // lost in the decoded object. Not judged while the decode domain is open (reads not exhausted; a non-read is not a fact).
     if (!decode.open) {
       for (const [key, at] of encode.keys) {
         if (!declared.has(key) || decode.reads.has(key)) {
@@ -528,8 +528,8 @@ function computeRoundTripFieldFindingsUncached(
         });
       }
     }
-    // decodeOnly:decode 读取 k(声明内)而 encode 不产出——运行时该读取
-    // 经整包默认值顶替恒为默认。
+    // decodeOnly: decode reads k (within the declaration) but encode does not produce it — at runtime that read
+    // is always replaced by the whole-package default, always yielding the default.
     for (const [key, at] of decode.reads) {
       if (!declared.has(key) || encode.keys.has(key)) {
         continue;
@@ -549,7 +549,7 @@ function computeRoundTripFieldFindingsUncached(
   return findings;
 }
 
-/** finding → 诊断项(纯数据;extension 侧转 vscode.Diagnostic,同族形状)。 */
+/** finding → diagnostic item (pure data; the extension side converts to vscode.Diagnostic, same-family shape). */
 export function roundTripFieldFindingToItem(
   finding: RoundTripFieldFinding
 ): FixedDictConstructDiagnosticItem {

@@ -1,84 +1,84 @@
-//! 创建 API 异步回调绑定(KSEM-CREATE-04)。
+//! Async callback binding for creation APIs (KSEM-CREATE-04).
 //!
-//! 异步创建 API(CREATE-01 契约)的 callback 实参绑定:把「明确回调」
-//! 的形参身份从契约形态传播出去(单参=实体|句柄联合、三参=实体|None+
-//! dbid+wasActive),失败值面逐族登记(FromDBID 常规失败=首参 None、
-//! AnywhereFromDbid id 分配失败=单参 False、实体化失败=不通知——通知
-//! 不闭合三态,CREATE-01 已核)。
+//! callback argument binding for async creation APIs (the CREATE-01 contract): propagate the parameter identity of an "explicit callback"
+//! out from the contract shape (one param = entity|handle union; three params = entity|None +
+//! dbid+wasActive); failure value faces are registered per family (FromDBID regular failure = first param None,
+//! AnywhereFromDbid id allocation failure = single param False, materialization failure = no notification -- the notification
+//! never closes all three states; verified in CREATE-01).
 //!
-//! - **可解析回调**(bound method `self.onCreated` / 模块函数,消费方
-//!   解析出目标名+形参表传入):形参数对上契约 → `Bound` 逐形参赋型;
-//!   对不上 → `ArityMismatch`(引擎 TypeError/静默按 guards);
-//! - **动态回调**(变量/getattr/lambda/任意表达式):`Unresolved`——
-//!   **不猜**(验收红线);
-//! - **未传**(可选回调缺省):`NotProvided`——合法,结果无通知面;
-//! - **契约无回调参位**(本地 createEntity/cell 族传了 callable):
-//!   `NoCallbackSlot`——引擎不收这个参,错位归 CREATE-01 位数闸;
-//!   cell 族成功浮出走 Base 的 `onGetCell()` 无参回调 →
-//!   `DeliveredViaOnGetCell`(无形参身份可传播);
-//! - 查无此 API → None——不猜。
+//! - **Resolvable callback** (bound method `self.onCreated` / module function; the consumer
+//!   resolves the target name + parameter list and passes them in): parameter count matches the contract → `Bound` with per-parameter types;
+//!   no match → `ArityMismatch` (engine TypeError / silent, per the guards);
+//! - **Dynamic callback** (variable/getattr/lambda/arbitrary expression): `Unresolved` --
+//!   **no guessing** (acceptance red line);
+//! - **Not provided** (optional callback omitted): `NotProvided` -- legal, the result has no notification face;
+//! - **Contract has no callback slot** (local createEntity / the cell family passed a callable):
+//!   `NoCallbackSlot` -- the engine does not accept this parameter; the misplaced argument falls to the CREATE-01 arity gate;
+//!   cell-family success surfacing goes through Base's zero-arg `onGetCell()` callback →
+//!   `DeliveredViaOnGetCell` (no parameter identity to propagate);
+//! - API not found → None -- no guessing.
 //!
-//! 引擎出处(承 CREATE-01 逐行核):anywhere 单参两分支 baseapp.cpp:
-//! 2798-2859;三参 "OKi" baseapp.cpp:1375;id 分配失败单参 False
-//! baseapp.cpp:1678-1690;实体化失败不通知 baseapp.cpp:1428-1436;
-//! onGetCell 浮出 baseapp/entity.cpp:1032。
+//! Engine provenance (carried over from CREATE-01 line-by-line verification): anywhere one-param both branches baseapp.cpp:
+//! 2798-2859; three-param "OKi" baseapp.cpp:1375; id allocation failure single-param False
+//! baseapp.cpp:1678-1690; materialization failure no notification baseapp.cpp:1428-1436;
+//! onGetCell surfacing baseapp/entity.cpp:1032.
 
 use super::create_api::{lookup, ApiSide, CallbackShape};
 use super::types::SemType;
 
-/// callback 实参形态(消费方从调用点 AST 折叠后传入)。
+/// Shape of the callback argument (the consumer folds it from the call-site AST and passes it in).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CallbackArg {
-    /// 可解析回调(bound method/模块函数):目标名 + 形参表
-    /// (形参表由消费方从目标 def 解析,库面不持 AST)。
+    /// Resolvable callback (bound method / module function): target name + parameter list
+    /// (the parameter list is resolved by the consumer from the target def; the library surface holds no AST).
     Resolvable { target: String, params: Vec<String> },
-    /// 动态形态(变量/getattr/lambda/任意表达式)——不猜。
+    /// Dynamic shape (variable/getattr/lambda/arbitrary expression) -- no guessing.
     Dynamic,
-    /// 可选回调参未传。
+    /// Optional callback parameter not provided.
     Absent,
 }
 
-/// 失败通知形态(逐族登记;通知不闭合三态承 CREATE-01)。
+/// Failure notification shapes (registered per family; the notification never closes all three states, carried over from CREATE-01).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FailureNotice {
-    /// FromDBID 族常规失败(查库无果):三参回调首参收 None。
+    /// FromDBID family regular failure (DB lookup finds nothing): the three-param callback gets None as its first param.
     FirstArgNone,
-    /// AnywhereFromDbid 的 id 分配失败:回调变**单参 False**
-    /// (baseapp.cpp:1678-1690)——形态与常规三参不同,消费面按位分诊。
+    /// AnywhereFromDbid id allocation failure: the callback becomes **single-param False**
+    /// (baseapp.cpp:1678-1690) -- a different shape from the regular three params; consumers triage by position.
     SingleArgFalse,
-    /// 实体化失败:回调**不触发**(baseapp.cpp:1428-1436)——不闭合。
+    /// Materialization failure: the callback **does not fire** (baseapp.cpp:1428-1436) -- not closed.
     NotNotified,
 }
 
-/// 回调绑定结论。
+/// Callback binding verdict.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BindCheck {
-    /// 绑定成立:目标名 + 逐形参(形参名 → 型)+ 失败通知面。
-    /// 单参型 = 实体|ENTITYCALL 联合(本 app=实体、跨 app=句柄,静态
-    /// 不定向不任取);三参型 = Nullable(实体)、DBID、UINT8。
+    /// Binding holds: target name + per-parameter (param name → type) + failure notification face.
+    /// One-param type = entity|ENTITYCALL union (same app = entity, cross app = handle; statically
+    /// neither is pinned nor picked arbitrarily); three-param type = Nullable(entity), DBID, UINT8.
     Bound {
         target: String,
         params: Vec<(String, SemType)>,
         failure_notices: Vec<FailureNotice>,
     },
-    /// 形参数与契约不符(引擎 TypeError 或静默,归 CREATE-01 guards)。
+    /// Parameter count does not match the contract (engine TypeError or silent; belongs to the CREATE-01 guards).
     ArityMismatch {
         target: String,
         expected: usize,
         actual: usize,
     },
-    /// 动态回调——保持未知不猜。
+    /// Dynamic callback -- stays unknown, no guessing.
     Unresolved { reason: String },
-    /// 可选回调未传——合法缺省,结果无通知面。
+    /// Optional callback not provided -- legal default; the result has no notification face.
     NotProvided,
-    /// 该 API 契约无 callback 参位(传了也引擎不收)。
+    /// This API's contract has no callback slot (even if passed, the engine does not accept it).
     NoCallbackSlot,
-    /// cell 族:传入面无回调参,成功浮出走 Base 的 `onGetCell()` 无参
-    /// 回调——无形参身份可传播。
+    /// Cell family: the passing face has no callback parameter; success surfacing goes through Base's zero-arg
+    /// `onGetCell()` callback -- no parameter identity to propagate.
     DeliveredViaOnGetCell,
 }
 
-/// 绑定 callback 实参到契约;查无此 API(side+name 不在表)→ None。
+/// Binds the callback argument to the contract; API not found (side+name not in the tables) → None.
 pub fn bind_callback(
     side: ApiSide,
     api: &str,
@@ -91,10 +91,10 @@ pub fn bind_callback(
         None => SemType::Unknown("实体名动态,交付实体类未知".to_string()),
     };
     Some(match contract.callback {
-        // 契约无回调参位:本地 createEntity(同步返回)与 cell 族。
+        // contract has no callback slot: local createEntity (synchronous return) and the cell family.
         CallbackShape::None => BindCheck::NoCallbackSlot,
         CallbackShape::OnGetCellNoArgs => match arg {
-            // 未传 callable = 正常态(cell 族本无回调参位,浮出走 onGetCell)。
+            // no callable passed = the normal state (the cell family has no callback slot anyway; surfacing goes through onGetCell).
             CallbackArg::Absent => BindCheck::DeliveredViaOnGetCell,
             _ => BindCheck::NoCallbackSlot,
         },
@@ -137,8 +137,8 @@ pub fn bind_callback(
                         actual: params.len(),
                     });
                 }
-                // 失败面:查库失败首参 None;实体化失败不触发;
-                // AnywhereFromDbid 的 id 分配失败额外变单参 False。
+                // failure faces: DB lookup failure = first param None; materialization failure does not fire;
+                // AnywhereFromDbid id allocation failure additionally becomes single-param False.
                 let mut notices = vec![FailureNotice::FirstArgNone, FailureNotice::NotNotified];
                 if contract.name == "createEntityAnywhereFromDBID" {
                     notices.push(FailureNotice::SingleArgFalse);
@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn dynamic_callback_never_binds() {
-        // 验收红线:动态回调不猜,绝不产 Bound。
+        // Acceptance red line: dynamic callbacks are not guessed; never produce Bound.
         for api in [
             "createEntityAnywhere",
             "createEntityRemotely",
@@ -300,7 +300,7 @@ mod tests {
 
     #[test]
     fn arity_mismatch_on_wrong_param_counts() {
-        // 三参契约收单参回调。
+        // Three-param contract receiving a one-param callback.
         let b = bind_callback(
             ApiSide::KBEngineBaseapp,
             "createEntityFromDBID",
@@ -316,7 +316,7 @@ mod tests {
                 actual: 1
             }
         );
-        // 单参契约收三参回调。
+        // One-param contract receiving a three-param callback.
         let b = bind_callback(
             ApiSide::KBEngineBaseapp,
             "createEntityRemotely",
@@ -336,7 +336,7 @@ mod tests {
 
     #[test]
     fn local_creates_have_no_callback_slot() {
-        // 本地 createEntity 同步返回,契约无回调参位;传了引擎不收。
+        // Local createEntity returns synchronously; the contract has no callback slot; the engine ignores one if passed.
         for (side, api) in [
             (ApiSide::KBEngineBaseapp, "createEntity"),
             (ApiSide::KBEngineCellapp, "createEntity"),
@@ -351,7 +351,7 @@ mod tests {
         for api in ["createCellEntity", "createCellEntityInNewSpace"] {
             let b = bind_callback(ApiSide::Base, api, None, &CallbackArg::Absent).unwrap();
             assert_eq!(b, BindCheck::DeliveredViaOnGetCell, "{api}");
-            // 传了 callable 仍是 NoCallbackSlot(引擎不收)。
+            // Passing a callable still yields NoCallbackSlot (the engine does not take it).
             let b = bind_callback(ApiSide::Base, api, None, &resolvable("cb", 0)).unwrap();
             assert_eq!(b, BindCheck::NoCallbackSlot, "{api}");
         }
@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn bound_only_from_resolvable() {
-        // 结构性核对:Dynamic/Absent 两形态在任何 API 上都产不出 Bound。
+        // Structural check: the Dynamic/Absent forms produce no Bound on any API.
         for c in super::super::create_api::contracts() {
             for arg in [CallbackArg::Dynamic, CallbackArg::Absent] {
                 if let Some(BindCheck::Bound { .. }) =

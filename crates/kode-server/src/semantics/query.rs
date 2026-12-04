@@ -1,25 +1,25 @@
-//! BAS-10 共享查询契约。
+//! BAS-10 shared query contract.
 //!
-//! 边界:Rust 事实查询与 TS/LSP 消费。`$/kode/rpc` 单臂 dispatch 已在
-//! [`crate::rpc`](crate::rpc)(Value 进出);本模块定义**语义查询的请求/响应
-//! 契约**(serde JSON,kind-tagged),同一结构供 hover/completion/definition/
-//! diagnostics 消费。缺服务可降级:[`QueryResponse::Unavailable`] 是**定义好
-//! 的降级值,不是错误**——服务不在/查询未接线时消费方按该响应回退,
-//! 不抛、不空转。
+//! Boundary: Rust fact queries consumed by TS/LSP. The `$/kode/rpc` single-arm dispatch already lives in
+//! [`crate::rpc`](crate::rpc) (Value in and out); this module defines the **semantic query request/response
+//! contract** (serde JSON, kind-tagged); the same shape serves hover/completion/definition/
+//! diagnostics consumers. Missing service degrades: [`QueryResponse::Unavailable`] is a **well-defined
+//! degradation value, not an error** -- when the service is absent or the query is unwired, consumers fall back on that response,
+//! never throwing, never spinning.
 //!
-//! 契约协议(TS 消费面):
-//! - 请求 `{"kind":"exprKind","params":{"uri","line","col"}}` → 响应
+//! Contract protocol (TS consumer face):
+//! - request `{"kind":"exprKind","params":{"uri","line","col"}}` → response
 //!   `{"kind":"exprKind","data":{...}|null}`;
-//! - `bindingAt` → `bindingAt`(局部绑定视图);
-//! - `entitySnapshot` → `entitySnapshot`(快照视图,关键面);
-//! - `invalidate` → `invalidate`(失效文档 uri 列表);
-//! - `typeAt` → `unavailable`(类型解析未接线,诚实降级,不猜);
-//! - `ping` → `ping{available}`(服务健康面)。
+//! - `bindingAt` → `bindingAt` (local binding view);
+//! - `entitySnapshot` → `entitySnapshot` (snapshot view, key face);
+//! - `invalidate` → `invalidate` (invalidated document uri list);
+//! - `typeAt` → `unavailable` (type resolution unwired, honest degradation, no guessing);
+//! - `ping` → `ping{available}` (service health face).
 //!
-//! 位置查询(exprKind/bindingAt)由调用方供 `source`(文档全文,TS 已读盘);
-//! 引擎不重读盘。文档身份:uri 为契约键,root 映射由引擎构造时给定
-//! ([`ContractEngine::new`] 的 root 上下文)——多根同 uri 的歧义由 root
-//! 分配语义承载,契约本身不带 root(与 VFS 键分工,不重造)。
+//! Positional queries (exprKind/bindingAt) get `source` from the caller (full document text, already read from disk by TS);
+//! the engine does not re-read disk. Document identity: uri is the contract key; the root mapping is given at engine
+//! construction (the root context of [`ContractEngine::new`]) -- ambiguity of one uri across roots is carried by
+//! root assignment semantics; the contract itself carries no root (division of labor with VFS keys, not re-invented).
 
 use serde::{Deserialize, Serialize};
 
@@ -34,38 +34,38 @@ use super::store::{def_name_from_key, ProjectDefResolver, SnapshotStore};
 use kode_parser::model::DefFile;
 use kode_types::TypeGraph;
 
-/// 查询请求(kind-tagged JSON;TS 消费面)。
+/// Query request (kind-tagged JSON; TS consumer face).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "params", rename_all = "camelCase")]
 pub enum QueryRequest {
-    /// 位置表达式来源(BAS-07;`source` = 文档全文)。
+    /// Positional expression source (BAS-07; `source` = full document text).
     ExprKind {
         uri: String,
         line: usize,
         col: usize,
     },
-    /// 位置类型显示(BAS-04;当前未接线 → Unavailable 诚实降级)。
+    /// Positional type display (BAS-04; currently unwired → honest Unavailable degradation).
     TypeAt {
         uri: String,
         line: usize,
         col: usize,
     },
-    /// 名称局部绑定(BAS-07;`source` = 文档全文)。
+    /// Name-local binding (BAS-07; `source` = full document text).
     BindingAt {
         uri: String,
         line: usize,
         col: usize,
         name: String,
     },
-    /// 实体声明快照(BAS-05;按文档键)。
+    /// Entity declaration snapshot (BAS-05; keyed by document).
     EntitySnapshot { uri: String },
-    /// 依赖失效集(BAS-09;单文件变更相关项)。
+    /// Dependency invalidation set (BAS-09; items affected by a single-file change).
     Invalidate { uri: String },
-    /// 服务健康(降级面探针)。
+    /// Service health (degradation-face probe).
     Ping,
 }
 
-/// 表达式来源视图(serde;镜像 [`ExprKind`] 核心型)。
+/// Expression source view (serde; mirrors the [`ExprKind`] core type).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "shape", rename_all = "camelCase")]
 pub enum ExprKindView {
@@ -98,7 +98,7 @@ impl From<&ExprKind> for ExprKindView {
     }
 }
 
-/// 局部绑定视图(BAS-07)。
+/// Local binding view (BAS-07).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BindingView {
@@ -108,7 +108,7 @@ pub struct BindingView {
     pub value: ExprKindView,
 }
 
-/// 实体快照视图(BAS-05 关键面:身份/继承/接口/属性/冲突/诊断)。
+/// Entity snapshot view (BAS-05 key face: identity/inheritance/interfaces/properties/conflicts/diagnostics).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SnapshotView {
@@ -137,7 +137,7 @@ impl From<&EntitySnapshot> for SnapshotView {
     }
 }
 
-/// 查询响应(同一结构供 hover/completion/definition/diagnostics)。
+/// Query response (the same shape serves hover/completion/definition/diagnostics).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "data", rename_all = "camelCase")]
 pub enum QueryResponse {
@@ -149,36 +149,36 @@ pub enum QueryResponse {
     Ping {
         available: bool,
     },
-    /// 缺服务可降级(未接线/服务不在 → 该值,不报错)。
+    /// Missing-service degradation (unwired/service absent → this value, no error).
     Unavailable {
         reason: String,
     },
 }
 
 impl QueryResponse {
-    /// 降级判定(消费方统一回退入口)。
+    /// Degradation predicate (single fallback entry for consumers).
     pub fn is_unavailable(&self) -> bool {
         matches!(self, QueryResponse::Unavailable { .. })
     }
 }
 
-/// 语义查询服务边界(对象安全;缺服务由 [`QueryResponse::Unavailable`] 表达)。
+/// Semantic query service boundary (object safe; missing service expressed via [`QueryResponse::Unavailable`]).
 pub trait SemanticQueryService {
-    /// 服务可用性(整体面;单查询降级由响应 Unavailable 细粒度表达)。
+    /// Service availability (whole face; per-query degradation is expressed fine-grained by the response's Unavailable).
     fn available(&self) -> bool;
 
-    /// 执行查询。`source` = 位置查询的文档全文(调用方已读盘);
-    /// 非位置查询传 None。
+    /// Execute a query. `source` = the document's full text for positional queries (caller already read it);
+    /// pass None for non-positional queries.
     fn query(&self, req: &QueryRequest, source: Option<&str>) -> QueryResponse;
 }
 
-/// 最小契约引擎:能答的答,不能答的**诚实降级**(Unavailable,不猜)。
+/// Minimal contract engine: answer what it can, **honestly degrade** what it cannot (Unavailable, no guessing).
 ///
-/// - ExprKind/BindingAt:解析 `source`(kode-python ParsedAst)走 BAS-07;
-/// - EntitySnapshot:从注入的 [`SnapshotStore<DefFile>`] 取文档 def,经
-///   [`ProjectDefResolver`] 构建(类型图注入或空图);
-/// - Invalidate:注入 [`DependencyGraph`] 直接消费者;
-/// - TypeAt:未接线 → Unavailable(类型解析属流面,消费边界待接);
+/// - ExprKind/BindingAt: parse `source` (kode-python ParsedAst) via BAS-07;
+/// - EntitySnapshot: take the document def from the injected [`SnapshotStore<DefFile>`], build via
+///   [`ProjectDefResolver`] (type graph injected or empty);
+/// - Invalidate: direct consumer of the injected [`DependencyGraph`];
+/// - TypeAt: unwired → Unavailable (type resolution belongs to the flow face, consumer boundary pending);
 /// - Ping:available()。
 #[derive(Debug)]
 pub struct ContractEngine {
@@ -200,14 +200,14 @@ impl ContractEngine {
         }
     }
 
-    /// 注入 def 快照库(实体快照查询面)。
+    /// Inject the def snapshot store (entity snapshot query face).
     pub fn with_defs(mut self, defs: SnapshotStore<DefFile>) -> Self {
         self.defs = Some(defs);
         self.available = true;
         self
     }
 
-    /// 注入依赖图(失效查询面)。
+    /// Inject the dependency graph (invalidation query face).
     pub fn with_deps(mut self, deps: DependencyGraph) -> Self {
         self.deps = Some(deps);
         self.available = true;
@@ -317,11 +317,11 @@ mod tests {
             callee: "self.load()".into(),
         }));
         let v = serde_json::to_value(&e).unwrap();
-        // 契约面:kind-tagged,TS 可判型。
+        // Contract face: kind-tagged, TS can discriminate the type.
         assert_eq!(v["kind"], "exprKind");
         assert_eq!(v["data"]["shape"], "call");
         assert_eq!(v["data"]["callee"], "self.load()");
-        // 反序列化回原值。
+        // Deserializes back to the original value.
         let back: QueryResponse = serde_json::from_value(v).unwrap();
         assert_eq!(back, e);
     }
@@ -484,8 +484,8 @@ mod tests {
 
     #[test]
     fn expr_kind_view_from_all_variants() {
-        // From<&ExprKind> 全臂直证:Attribute/Subscript(键 Some·None 两脸)/
-        // LocalAssign/Unknown——视图镜像核心型,字段逐一透传。
+        // From<&ExprKind> all arms directly proven: Attribute/Subscript (key Some/None, two faces)/
+        // LocalAssign/Unknown -- the view mirrors the core type, every field passed through.
         assert_eq!(
             ExprKindView::from(&ExprKind::Attribute {
                 base: "self".into(),
@@ -534,11 +534,11 @@ mod tests {
 
     #[test]
     fn expr_kind_and_binding_miss_faces() {
-        // 位置无表达式 → ExprKind(None);名字无绑定 → BindingAt(None)
-        //(None 是定义好的查询结果,非降级)。
+        // No expression at the position → ExprKind(None); no binding for the name → BindingAt(None)
+        //(None is a defined query result, not a degradation).
         let e = ContractEngine::new(RootId(1));
-        // 无表达式源(pass 语句):位置落点无表达式 → None
-        //(注意:line 越界会被钳到末语句,不是 None 面)。
+        // No expression source (a pass statement): the position lands on no expression → None
+        //(note: an out-of-range line is clamped to the last statement, not the None face).
         let src = "pass\n";
         assert_eq!(
             e.query(
@@ -568,8 +568,8 @@ mod tests {
 
     #[test]
     fn invalidate_without_deps_degrades_and_absent_key_is_none() {
-        // 未注入依赖图 → Invalidate 降级 Unavailable;库在而键不在 →
-        // EntitySnapshot(None)(区别于无库的 Unavailable)。
+        // No dependency graph injected → Invalidate degrades to Unavailable; store present but key absent →
+        // EntitySnapshot(None) (distinct from Unavailable when the store is missing).
         let e = ContractEngine::new(RootId(1));
         assert!(e
             .query(&QueryRequest::Invalidate { uri: "u".into() }, None)
