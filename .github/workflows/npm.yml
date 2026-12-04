@@ -103,6 +103,8 @@ jobs:
           -p kode-mcp
       - name: Stage binary into the platform package
         run: node scripts/npm-package.mjs build --target '${{ matrix.target }}'
+      - name: Unlock the platform package for publishing (prepare strips private)
+        run: node scripts/npm-package.mjs prepare --target '${{ matrix.target }}'
       - name: Verify packaging and binary size
         run: node scripts/npm-package.mjs verify
       - name: MCP handshake smoke on the native target

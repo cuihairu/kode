@@ -362,12 +362,28 @@ function publish({ dry }) {
   if (tarballs.length === 0) {
     throw new Error(`no tarballs in ${path.relative(root, distDir)}`);
   }
-  for (const tarball of tarballs) {
+  // dist/npm survives across runs locally: a tarball left there from an older
+  // version must never ride along (publish used to ship every .tgz in the
+  // directory, so a stale 0.2.0 could go out next to 0.2.1). Ship only the
+  // current version; name the skipped files instead of silently eating them.
+  const releaseVersion = currentVersion();
+  const stale = tarballs.filter(name => !name.endsWith(`-${releaseVersion}.tgz`));
+  if (stale.length > 0) {
+    console.log(
+      `skipping ${stale.length} tarball(s) not at ${releaseVersion}: ` +
+        `${stale.map(name => path.basename(name)).join(', ')}`
+    );
+  }
+  const shippable = tarballs.filter(name => name.endsWith(`-${releaseVersion}.tgz`));
+  if (shippable.length === 0) {
+    throw new Error(`no tarballs at ${releaseVersion} in ${path.relative(root, distDir)}; clean dist/npm and pack first`);
+  }
+  for (const tarball of shippable) {
     const args = ['publish', '--access', 'public', tarball];
     if (dry) args.push('--dry-run');
     runNpm(args, root);
   }
-  console.log(`published ${tarballs.length} tarballs`);
+  console.log(`published ${shippable.length} tarballs`);
 }
 
 function runNpm(args, directory) {
