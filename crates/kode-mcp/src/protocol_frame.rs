@@ -1,22 +1,22 @@
-//! 协议帧结构描绘(KODE-MCP-KB-001 ③):`protocol_frame` 工具。
+//! Protocol frame structure rendering (KODE-MCP-KB-001 3): the `protocol_frame` tool.
 //!
-//! 经 kode-server wire_codec(C-15 同源)把 def 方法参数 / types.xml 类型解析
-//! 成 [`WireLayout`],渲染成逐字段线布局树(类型/字节宽/偏移/嵌套),答「协议
-//! 帧的结构长什么样」。这是请求 ③「协议解析后数据帧」的帧结构面;字节样本
-//! 由既有 `encode_decode_sample` 承担(本面只画结构,不编值)。
+//! resolves def method parameters / types.xml types through kode-server wire_codec (same lineage as C-15), rendering
+//! into [`WireLayout`], rendered as a per-field wire layout tree (type / byte width / offset / nesting), answering "what does the wire
+//! frame structure look like". This is the frame-structure face of request 3 ("data frame after protocol parsing"); byte samples
+//! are handled by the existing `encode_decode_sample` (this face only draws structure, it does not encode values).
 //!
-//! 偏移语义(诚实):`offset` 是相对**直接父容器起点**的字节偏移,仅当路径上
-//! 全部前驱字段为定长时可得(动态类型 → null)。容器自身无固定尺寸时其下
-//! 字段偏移相对该容器起点,不再折算成帧绝对偏移(避免伪精确)。
+//! Offset semantics (honest): `offset` is the byte offset relative to the **direct parent container origin**, and is available only when every
+//! preceding field on the path is fixed-length (dynamic type → null). When the container itself has no fixed size, its child
+//! field offsets stay relative to that container origin and are not converted to frame-absolute offsets (avoiding fake precision).
 
 use kode_server::wire_codec::{WireLayout, WireSchema};
 use serde_json::{json, Value};
 
 use crate::kb::AssetKnowledge;
 
-/// 标量定长线宽(字节);动态类型(None)。
-/// FIXED_DICT 全字段定长才定长(递归),否则动态——嵌套全定长字典不再被
-/// 误判为动态而虚增未知偏移。
+/// Scalar fixed-length line width (bytes); dynamic types (None).
+/// FIXED_DICT is fixed-length only when all fields are fixed-length (recursive), otherwise dynamic — nested all-fixed-length dicts are no longer
+/// misjudged as dynamic and inflating unknown offsets.
 fn fixed_size(layout: &WireLayout) -> Option<usize> {
     Some(match layout {
         WireLayout::U8 | WireLayout::I8 | WireLayout::Bool => 1,
@@ -34,7 +34,7 @@ fn fixed_size(layout: &WireLayout) -> Option<usize> {
             }
             return Some(total);
         }
-        _ => return None, // Str/Unicode/Blob/Py*/Array:动态
+        _ => return None, // Str/Unicode/Blob/Py*/Array: dynamic
     })
 }
 
@@ -67,37 +67,37 @@ fn kind_of(layout: &WireLayout) -> &'static str {
     }
 }
 
-/// 渲染布局树:`name` 字段名;`offset` = 相对父容器起点偏移(前驱全定长
-/// 才可得,否则 None)。返回 (节点, 本容器结束偏移)。
+/// Renders the layout tree: `name` field name; `offset` = offset relative to the parent container origin (only computable when all preceding fields are
+/// fixed-length; otherwise None). Returns (node, end offset of this container).
 fn render_layout(layout: &WireLayout, name: &str, offset: Option<usize>) -> (Value, Option<usize>) {
     let size = fixed_size(layout);
     let mut node = json!({
         "name": name,
         "kind": kind_of(layout),
-        "size": size,          // null = 动态(长度前缀/变长)
-        "offset": offset,      // null = 偏移不可精确计算
+        "size": size,          // null = dynamic (length prefix / variable length)
+        "offset": offset,      // null = offset not precisely computable
     });
     match layout {
         WireLayout::Array(elem) => {
             node["lengthPrefix"] = json!(true);
             let (el, _) = render_layout(elem, "[element]", None);
             node["element"] = el;
-            // 动态容器:结束偏移不可知。
+            // Dynamic container: end offset unknown.
             (node, None)
         }
         WireLayout::FixedDict(fields) => {
-            // 子字段偏移相对本容器起点(0 基),与本容器自身位置无关;前驱
-            // 字段变长后,后续偏移不可算(不伪精确)。
+            // Child field offsets are relative to this container origin (0-based), independent of the container's own position; preceding
+            // fields that grow variable-length make later offsets uncomputable (no fake precision).
             let mut off = Some(0usize);
             let mut children = Vec::new();
             for field in fields {
                 let (child, end) = render_layout(&field.layout, &field.name, off);
                 children.push(child);
-                off = end; // None 传播:后续字段偏移不可算
+                off = end; // None propagation: subsequent field offsets uncomputable
             }
             node["fields"] = Value::Array(children);
-            // 容器结束(相对父容器) = 自身偏移 + 内部总长;仅当全部字段定长
-            // 且自身位置已知才可得。
+            // Container end (relative to parent) = own offset + internal total length; only when all fields are
+            // fixed-length and its own position is known.
             let end = if fields.iter().all(|f| fixed_size(&f.layout).is_some()) {
                 let total: usize = fields.iter().filter_map(|f| fixed_size(&f.layout)).sum();
                 offset.map(|o| o + total)
@@ -107,8 +107,8 @@ fn render_layout(layout: &WireLayout, name: &str, offset: Option<usize>) -> (Val
             (node, end)
         }
         _ => {
-            // 定长字段:结束 = 起点 + 尺寸;起点未知(前驱变长)→ 结束也不可知
-            // (绝不 `offset.unwrap_or(0)` 造伪精确绝对偏移)。
+            // Fixed-length field: end = start + size; unknown start (variable-length predecessor) → end also unknown
+            // (never `offset.unwrap_or(0)` fabricating a fake-precision absolute offset).
             let end = match (size, offset) {
                 (Some(s), Some(o)) => Some(o + s),
                 _ => None,
@@ -118,16 +118,16 @@ fn render_layout(layout: &WireLayout, name: &str, offset: Option<usize>) -> (Val
     }
 }
 
-/// 方法参数类型 token(`<Arg> UINT32 </Arg>` 首词;空参回落 STRING)。
+/// Method parameter type token (first word of `<Arg> UINT32 </Arg>`; empty-argument fallback STRING).
 fn arg_type_token(arg: &str) -> &str {
     arg.split_whitespace().next().unwrap_or("STRING")
 }
 
-/// `protocol_frame`:画协议帧结构。三种入口:
-/// - `typeName`:直接解析 types.xml/alias.xml 类型的布局。
-/// - `entity` + `method`:该实体远程方法(三节任意)各参数的帧结构。
+/// `protocol_frame`: draws the protocol frame structure. Three entry points:
+/// - `typeName`: resolves the layout of a types.xml/alias.xml type directly.
+/// - `entity` + `method`: the frame structure of each parameter of that entity's remote method (any section).
 ///
-/// 无入口 → Err。`typeName` 优先于 entity+method。
+/// No entry point → Err. `typeName` takes precedence over entity+method.
 pub fn protocol_frame(
     kb: &AssetKnowledge,
     type_name: Option<&str>,
@@ -158,7 +158,7 @@ pub fn protocol_frame(
         ("ClientMethods", &def.model.client_methods),
     ];
     let (section, m) = match section {
-        // 显式节过滤:同名方法跨节消歧。
+        // Explicit section filter: disambiguates same-named methods across sections.
         Some(sec) => {
             let matched = sections
                 .iter()
@@ -173,7 +173,7 @@ pub fn protocol_frame(
                 .ok_or_else(|| format!("method not found: {entity}.{method} in {sec}"))?;
             (matched.0, m)
         }
-        // 未给节:按 Base/Cell/Client 顺序取首个(如实告知)。
+        // No section given: take the first in Base/Cell/Client order (honestly reported).
         None => {
             let matched = sections
                 .iter()
@@ -196,7 +196,7 @@ pub fn protocol_frame(
             .map_err(|e| format!("arg {arg:?}: {e}"))?;
         let (field, end) = render_layout(&layout, tok, off);
         fields.push(field);
-        off = end; // 累计帧体偏移(全定长才可得)
+        off = end; // Accumulated frame-body offset (computable only when all fields are fixed-length)
     }
     Ok(json!({
         "frame": format!("{entity}.{method}"),
@@ -221,20 +221,20 @@ mod tests {
     #[test]
     fn resolves_type_to_fixed_dict_layout() {
         let k = kb();
-        // SKILL_SLOT 是 types.xml 的 FIXED_DICT(注意 SKILL_SLOT_DATA 是
-        // implementedBy 的 Python 模块路径,不是类型名)。
+        // SKILL_SLOT is a FIXED_DICT in types.xml (note SKILL_SLOT_DATA is the
+        // Python module path of the implementedBy, not a type name).
         let out = protocol_frame(&k, Some("SKILL_SLOT"), None, None, None).expect("frame");
         assert_eq!(out["type"], "SKILL_SLOT");
         assert_eq!(out["layout"]["kind"], "FIXED_DICT");
         assert!(!out["layout"]["fields"].as_array().unwrap().is_empty());
-        // slot_list 是 ARRAY of UINT32(长度前缀动态),count 是 UINT32 定长。
+        // slot_list is ARRAY of UINT32 (length-prefixed dynamic); count is UINT32 fixed-length.
         let fields = out["layout"]["fields"].as_array().unwrap();
         let slot = fields
             .iter()
             .find(|f| f["name"] == "slot_list")
             .expect("slot_list");
         assert_eq!(slot["kind"], "ARRAY");
-        assert_eq!(slot["size"], Value::Null); // 动态
+        assert_eq!(slot["size"], Value::Null); // dynamic
         let count = fields.iter().find(|f| f["name"] == "count").expect("count");
         assert_eq!(count["size"], 4);
     }
@@ -242,16 +242,16 @@ mod tests {
     #[test]
     fn method_frame_resolves_args_with_offsets() {
         let k = kb();
-        // Account.reqCreateAvatar 两参(DEMO-GAME-069 种族选择):STRING(长度前缀动态)+ UINT8。
+        // Account.reqCreateAvatar two parameters (DEMO-GAME-069 race choice): STRING (length-prefixed dynamic) + UINT8.
         let out = protocol_frame(&k, None, Some("Account"), Some("reqCreateAvatar"), None)
             .expect("frame");
         assert_eq!(out["frame"], "Account.reqCreateAvatar");
         assert_eq!(out["argCount"], 2);
         assert_eq!(out["fields"][0]["name"], "STRING");
         assert_eq!(out["fields"][0]["offset"], 0);
-        assert_eq!(out["fields"][0]["size"], Value::Null); // STRING 动态
+        assert_eq!(out["fields"][0]["size"], Value::Null); // STRING dynamic
         assert_eq!(out["fields"][1]["name"], "UINT8");
-        // 前驱是变长 STRING:偏移不可算(绝不伪精确),定长大小 1 字节。
+        // Predecessor is variable-length STRING: offset not computable (never fake precision), fixed size 1 byte.
         assert_eq!(out["fields"][1]["offset"], Value::Null);
         assert_eq!(out["fields"][1]["size"], 1);
     }
@@ -262,8 +262,8 @@ mod tests {
         assert!(protocol_frame(&k, None, Some("Account"), Some("NoSuch"), None).is_err());
     }
 
-    // ---- 偏移诚实性(prove-red:旧码 `offset.unwrap_or(0)` 在变长字段后造伪精确
-    //      绝对偏移;字典子字段被赋予容器自身偏移)。----
+    // ---- Offset honesty (prove-red: the old code's `offset.unwrap_or(0)` fabricated fake precision
+    //      after variable-length fields; dict child fields were assigned the container's own offset). ----
     #[test]
     fn offset_after_variable_length_is_not_falsely_precise() {
         use kode_server::wire_codec::{WireField, WireLayout};
@@ -283,11 +283,11 @@ mod tests {
         ]);
         let (node, end) = render_layout(&layout, "T", Some(0));
         let fields = node["fields"].as_array().unwrap();
-        // 首字段定长起点 0;其后 a、b 因前驱变长偏移不可算(绝不伪精确 4/6)。
+        // First field fixed-length start 0; a and b after it have uncomputable offsets due to the variable-length predecessor (never fake 4/6).
         assert_eq!(fields[0]["offset"], 0);
         assert_eq!(fields[1]["offset"], Value::Null);
         assert_eq!(fields[2]["offset"], Value::Null);
-        // 容器整体动态 → 结束偏移不可知。
+        // Container overall dynamic → end offset unknown.
         assert_eq!(node["size"], Value::Null);
         assert_eq!(end, None);
     }
@@ -295,7 +295,7 @@ mod tests {
     #[test]
     fn nested_dict_children_are_relative_to_own_start() {
         use kode_server::wire_codec::{WireField, WireLayout};
-        // 内层全定长字典(3×U32);外层把内层放 offset 4 处。
+        // Inner all-fixed-length dict (3×U32); outer places the inner at offset 4.
         let inner = WireLayout::FixedDict(vec![
             WireField {
                 name: "x".into(),
@@ -318,15 +318,15 @@ mod tests {
         ]);
         let (node, _) = render_layout(&outer, "Outer", Some(0));
         let fields = node["fields"].as_array().unwrap();
-        // 子字段偏移相对本容器起点(0 基),不携带容器自身偏移。
+        // Child field offsets are relative to this container origin (0-based); they do not carry the container's own offset.
         assert_eq!(fields[0]["offset"], 0);
         assert_eq!(fields[1]["offset"], 4);
         let inner_node = &fields[1];
         let inner_fields = inner_node["fields"].as_array().unwrap();
-        // 内层子字段相对内层起点:0、4,而非继承外层的 4。
+        // Inner child fields relative to the inner origin: 0 and 4, not inheriting the outer 4.
         assert_eq!(inner_fields[0]["offset"], 0);
         assert_eq!(inner_fields[1]["offset"], 4);
-        // 全定长内层 → 定长尺寸 8。
+        // All-fixed-length inner → fixed size 8.
         assert_eq!(inner_node["size"], 8);
     }
 
@@ -343,7 +343,7 @@ mod tests {
                 layout: WireLayout::U16,
             },
         ]);
-        // 嵌套全定长字典定长(旧码 shallow fixed_size 对 FixedDict 恒 None)。
+        // Nested all-fixed-length dict is fixed-length (the old code's shallow fixed_size was always None for FixedDict).
         assert_eq!(
             fixed_size(&WireLayout::FixedDict(vec![WireField {
                 name: "i".into(),
@@ -351,7 +351,7 @@ mod tests {
             },])),
             Some(6)
         );
-        // 内层含动态字段 → 整体动态。
+        // Inner contains dynamic fields → overall dynamic.
         let dyn_inner = WireLayout::FixedDict(vec![WireField {
             name: "s".into(),
             layout: WireLayout::Str,
@@ -365,15 +365,15 @@ mod tests {
         );
     }
 
-    // ---- 跨节同名方法消歧(prove-red:旧码无 section 参,同名方法首节胜)。----
+    // ---- Cross-section same-name method disambiguation (prove-red: the old code had no section parameter; the first section won). ----
     #[test]
     fn section_filter_disambiguates_same_named_method() {
         let k = kb();
-        // 未给节:Base 首节(或实际命中节)返回并带 section 名。
+        // No section given: returns the Base first section (or the actually-hit section) with the section name.
         let any = protocol_frame(&k, None, Some("Account"), Some("reqCreateAvatar"), None)
             .expect("frame");
         assert!(any["section"].as_str().is_some());
-        // 显式节过滤:命中该节。
+        // Explicit section filter: hits that section.
         let sec = any["section"].as_str().unwrap();
         let filtered = protocol_frame(
             &k,
@@ -384,7 +384,7 @@ mod tests {
         )
         .expect("frame");
         assert_eq!(filtered["section"], sec);
-        // 未知节 → Err。
+        // Unknown section → Err.
         assert!(protocol_frame(
             &k,
             None,
@@ -395,7 +395,7 @@ mod tests {
         .is_err());
     }
 
-    // ---- 标量/容器线宽与类型名全谱(覆盖 fixed_size/kind_of 全部内建分支)。----
+    // ---- Scalar/container line width and the full type-name spectrum (covering all built-in branches of fixed_size/kind_of). ----
     #[test]
     fn scalar_types_render_expected_kind_and_size() {
         let k = kb();
@@ -438,7 +438,7 @@ mod tests {
     #[test]
     fn array_type_marks_length_prefix_and_element() {
         let k = kb();
-        // ITEM_IDS = ARRAY of ITEM_ID(别名→UINT16)。
+        // ITEM_IDS = ARRAY of ITEM_ID (alias → UINT16).
         let out = protocol_frame(&k, Some("ITEM_IDS"), None, None, None).expect("array");
         assert_eq!(out["layout"]["kind"], "ARRAY");
         assert_eq!(out["layout"]["lengthPrefix"], true);
@@ -448,13 +448,13 @@ mod tests {
 
     #[test]
     fn arg_type_token_contract_and_empty_arg_is_no_phantom_field() {
-        // token 契约:取首个空白分隔词;全空白 → 回落 STRING(解析器不会产出
-        // 空参数,此为纯函数契约面)。
+        // token contract: take the first whitespace-separated word; all-whitespace → fall back to STRING (the parser never emits
+        // empty arguments; this is a pure-function contract face).
         assert_eq!(arg_type_token("UINT32"), "UINT32");
         assert_eq!(arg_type_token("  FIXED_DICT  "), "FIXED_DICT");
         assert_eq!(arg_type_token(""), "STRING");
         assert_eq!(arg_type_token("   "), "STRING");
-        // 解析器对全空白 <Arg> 不产出幻影字段(argCount 0)。
+        // The parser emits no phantom field for an all-whitespace `<Arg>` (argCount 0).
         let mut k = kb();
         let text = "<root><BaseMethods><m><Arg>   </Arg></m></BaseMethods></root>";
         let model = kode_parser::model::parse_def(text);

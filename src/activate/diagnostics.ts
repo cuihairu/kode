@@ -1,13 +1,13 @@
-// SRC-001 L3 抽象层(KODE-ARCH 纯移动,零行为变更):组合根的诊断调度激活器。
-// 职责(分析文档 docs/design/src-001-extension-abstraction-layers.md L3):
-// 主诊断 collection(.def 结构/entities.xml 共用)+PR1 计时助手+统一
-// DiagnosticScheduler 装配、配置契约诊断块(独立 collection+watcher)、
-// 7 个独立调度器管线(def 方法一致性/user_type 契约/属性方向/只读写/
-// 角色错用/销毁后访问/进程拓扑)+进程拓扑调度器测试访问器。
-// 形态:deps 显式注入(entityMappingManager/pythonClassIndex/谓词面),调度
-// 句柄与 collection 一并返回;文档事件面(didChange/open/close)留组合根,
-// 经返回句柄调度;flush 冲刷计时器被 didChange 事件面写值(pythonIndex 合并
-// 三件同款),留组合根作用域,冲刷闭包经返回句柄引用 8 个调度器。
+// SRC-001 L3 abstraction layer (KODE-ARCH pure move, zero behavior change): the composition root's diagnostic scheduling activator.
+// Responsibilities (analysis doc docs/design/src-001-extension-abstraction-layers.md L3):
+// main diagnostic collection (.def structure / entities.xml shared) + PR1 timing helper + unified
+// DiagnosticScheduler assembly, configuration-contract diagnostic block (its own collection + watcher),
+// 7 independent scheduler pipelines (def method consistency / user_type contract / property direction / read-only write /
+// role misuse / post-destroy access / process topology) + the process-topology scheduler test accessor.
+// Shape: deps are injected explicitly (entityMappingManager / pythonClassIndex / predicate faces); the scheduler
+// handles and the collection are returned together; the document event face (didChange/open/close) stays in the composition root,
+// scheduling through the returned handles; the flush timer is written by the didChange event face (pythonIndex merge
+// three same-style pieces), lives in composition-root scope; the flush closure references the 8 schedulers through the returned handles.
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -142,13 +142,13 @@ import {
   type StartupScriptFinding,
 } from '../kbengineStartupScript';
 
-/** 文档级诊断调度签名(didChange/open 事件面经返回句柄调用) */
+/** Document-level diagnostic scheduling signature (didChange/open event faces call through the returned handles) */
 type ScheduleDiagnostics = (document: vscode.TextDocument, channel: 'immediate' | 'queued') => void;
 
-// KODE-AUD-001:进程拓扑诊断调度器是 activate 内局部实例(与其他四个同模式),
-// 测试经此访问器断言「编辑事件→requestQueued→同节拍 flushQueued」接线
-// (此前漏 flushQueued 致 queued 任务滞留不发布)。activate 每次装配覆写,
-// 测试方置 null 释放(惯用法同 setHoverInFlightGateForTests)。
+// KODE-AUD-001: the process-topology diagnostic scheduler is a local instance inside activate (same pattern as the other four);
+// tests use this accessor to assert the "edit event → requestQueued → same-beat flushQueued" wiring
+// (previously a missing flushQueued left queued tasks stranded, never published). activate overwrites it on every assembly,
+// the test side sets null to release (same idiom as setHoverInFlightGateForTests).
 let processTopologySchedulerForTests: DiagnosticScheduler | null = null;
 export function setProcessTopologySchedulerForTests(
   scheduler: DiagnosticScheduler | null
@@ -169,7 +169,7 @@ export interface DiagnosticsDeps {
   isAliasXmlDocument(document: vscode.TextDocument): boolean;
 }
 
-/** L3 产出的调度句柄/集合——文档事件面经组合根注入消费 */
+/** Scheduler handles/collections produced by L3 — document event faces are consumed via composition-root injection */
 export interface DiagnosticsShared {
   diagnostics: vscode.DiagnosticCollection;
   diagnosticScheduler: DiagnosticScheduler;
@@ -233,8 +233,8 @@ export interface DiagnosticsShared {
 
 export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   const { context, entityMappingManager, pythonClassIndex, isDefDocument, isPythonDocument, isTypesXmlDocument, isAliasXmlDocument } = deps;
-  // PR1 打点:diagnostics = validateDocument/validateEntitiesXmlDocument 的
-  // 同步耗时(保持同步调用,不改发布时序)。
+  // PR1 instrumentation: diagnostics = the synchronous time of validateDocument/validateEntitiesXmlDocument
+  // (kept synchronous, publishing order unchanged).
   const validateDocumentTimed = (document: vscode.TextDocument, collection: vscode.DiagnosticCollection): void => {
     const operation = startLanguageServiceOperation('diagnostics', {
       fileKind: 'def',
@@ -261,7 +261,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       throw error;
     }
   };
-  // RUST-177:types.xml 结构诊断打点(同 def/entities 计时面)
+  // RUST-177: types.xml structure diagnostic instrumentation (same timing face as def/entities)
   const validateTypesXmlDocumentTimed = (document: vscode.TextDocument, collection: vscode.DiagnosticCollection): void => {
     const operation = startLanguageServiceOperation('diagnostics', {
       fileKind: 'types',
@@ -275,7 +275,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       throw error;
     }
   };
-  // KODE-SYN-003:alias.xml 结构诊断打点(同 types 计时面,fileKind 独立可辨)
+  // KODE-SYN-003: alias.xml structure diagnostic instrumentation (same timing face as types; fileKind independently distinguishable)
   const validateAliasXmlDocumentTimed = (document: vscode.TextDocument, collection: vscode.DiagnosticCollection): void => {
     const operation = startLanguageServiceOperation('diagnostics', {
       fileKind: 'alias',
@@ -290,9 +290,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // PR6 A6-1/A6-2:诊断任务统一走 DiagnosticScheduler —— 版本令牌守卫只发布
-  // 匹配当前版本的结果;连续编辑经排队通道合并过期任务;同版本+同诊断输入代
-  // 已发布的请求零重算(skippedCurrentVersion,指标可断言)。
+  // PR6 A6-1/A6-2: diagnostic tasks uniformly go through DiagnosticScheduler — the version token guard publishes only
+  // results matching the current version; consecutive edits coalesce stale tasks through the queue channel; same-version + same diagnostic input generation
+  // already-published requests are never recomputed (skippedCurrentVersion, assertable metric).
   const diagnosticScheduler = getDiagnosticScheduler();
 
   const scheduleDefDiagnostics = (
@@ -303,13 +303,13 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       layer: 'local' as const,
       compute: () => {
         const list: vscode.Diagnostic[] = [];
-        // 复用既有计时面:计算本体仍走 validateDocumentTimed(内部含 PR1 打点)
+        // Reuses the existing timing face: the computation body still runs validateDocumentTimed (which includes PR1 instrumentation)
         validateDocumentTimed(document, diagnostics);
-        // validateDocument 同步写 collection;这里经 publish 面回填.scheduler 统计
+        // validateDocument writes the collection synchronously; here the publish face backfills the scheduler statistics
         return list;
       },
       publish: () => {
-        /* validateDocument 直接写 collection,无独立发布面 */
+        /* validateDocument writes the collection directly, no separate publish face */
       }
     };
     if (channel === 'queued') {
@@ -330,7 +330,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         return list;
       },
       publish: () => {
-        /* validateEntitiesXmlDocument 直接写 collection,无独立发布面 */
+        /* validateEntitiesXmlDocument writes the collection directly, no separate publish face */
       }
     };
     if (channel === 'queued') {
@@ -339,7 +339,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       diagnosticScheduler.request(document, options);
     }
   };
-  // RUST-177:types.xml 结构完整性诊断(同 def/entities 走共享调度器单排队槽)
+  // RUST-177: types.xml structure integrity diagnostic (same def/entities shared scheduler single queue slot)
   const scheduleTypesDiagnostics = (
     document: vscode.TextDocument,
     channel: 'immediate' | 'queued'
@@ -355,7 +355,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         return list;
       },
       publish: () => {
-        /* validateTypesXmlDocument 直接写 collection,无独立发布面 */
+        /* validateTypesXmlDocument writes the collection directly, no separate publish face */
       }
     };
     if (channel === 'queued') {
@@ -365,8 +365,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KODE-SYN-003:alias.xml 结构完整性诊断——同一检查核(computeTypesXmlStructureFindings
-  // 带 types.xml 预载注册面),同调度器单排队槽,共用诊断 collection 与事件生命周期
+  // KODE-SYN-003: alias.xml structure integrity diagnostic — same check core (computeTypesXmlStructureFindings
+  // with the types.xml preload registry face), same scheduler single queue slot, sharing the diagnostic collection and event lifecycle
   const scheduleAliasDiagnostics = (
     document: vscode.TextDocument,
     channel: 'immediate' | 'queued'
@@ -382,7 +382,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         return list;
       },
       publish: () => {
-        /* validateAliasXmlDocument 直接写 collection,无独立发布面 */
+        /* validateAliasXmlDocument writes the collection directly, no separate publish face */
       }
     };
     if (channel === 'queued') {
@@ -392,17 +392,17 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // Python 侧诊断(receiver 可能为 None + .def 段错配,用户令 2026-10-27 任务1):
-  // compute 同步(guard 分析走 in-tree pythonParser;映射经 getMappingForPythonFile
-  // 纯内存快照),severity=Warning,kbengine.receiverNoneDiagnostics 开关默认开,
-  // 与 .def/entities.xml 共用诊断 collection 与文档事件生命周期。
+  // Python-side diagnostics (receiver possibly None + .def section mismatch, user directive 2026-10-27 task 1):
+  // compute is synchronous (guard analysis runs through in-tree pythonParser; the mapping goes through getMappingForPythonFile
+  // pure in-memory snapshot), severity=Warning, kbengine.receiverNoneDiagnostics switch default on,
+  // sharing the diagnostic collection and document event lifecycle with .def/entities.xml.
   const scheduleReceiverNoneDiagnostics = (
     document: vscode.TextDocument,
     channel: 'immediate' | 'queued'
   ): void => {
-    // IDE-DIA-005:大文件 receiver 诊断走异步分片面(片间让出宿主),计算
-    // 期间版本前进即中止返回 null(旧版本回包丢弃),调度器完成后复核版本
-    // 才发布;版本令牌以受理时为准,shouldContinue 与之同源
+    // IDE-DIA-005: large-file receiver diagnostics run on the async sliced face (yielding the host between slices), computation
+    // aborts and returns null when the version advances (stale-version replies are dropped), and the scheduler re-checks the version
+    // before publishing; the version token is frozen at acceptance time, shouldContinue shares its source
     const capturedVersion = document.version;
     const options = {
       layer: 'local' as const,
@@ -410,30 +410,30 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         const config = vscode.workspace.getConfiguration('kbengine');
         const receiverEnabled = config
           .get<boolean>('receiverNoneDiagnostics', RECEIVER_NONE_DIAGNOSTICS_ENABLED_DEFAULT);
-        // LANG-NAR-1:自管属性可能为 None 诊断(默认开,有 None 证据才报)
+        // LANG-NAR-1: self-managed attribute possibly-None diagnostic (default on; reported only with None evidence)
         const attrEnabled = config
           .get<boolean>('attributeNoneDiagnostics', ATTRIBUTE_NONE_DIAGNOSTICS_ENABLED_DEFAULT);
         const shouldContinue = () =>
           capturedVersion === undefined || document.version === capturedVersion;
-        // IDE-DIA-003/IDE-REV-009:与类索引消费同一份版本键解析(惰性提供器
-        // ——仅当确有 receiver 使用点过闸后才取解析,DIA-001 零使用点不解析
-        // 语义保持);异步共享面 asyncDocumentParse——缓存命中直取,未命中走
-        // updateFileResponsive(≥256KiB 进 worker,宿主不落整文件同步解析),
-        // 返回 null(worker 停用/积压上限/版本代被并发编辑顶掉)时诊断中止
-        // 本轮不发布,下一次事件重试;层2 关闭时索引不参与跳转,不喂索引,
-        // 诊断自解析(receiverNoneDiagnostics 异步面同样 worker 分流,口径不变)
+        // IDE-DIA-003/IDE-REV-009: same version-key resolution consumed as the class index (lazy provider
+        // — resolution is only taken after a receiver use point actually passes the gate; DIA-001 with zero use points resolves nothing,
+        // semantics preserved); async shared face asyncDocumentParse — direct take on cache hit, miss goes through
+        // updateFileResponsive (≥256KiB enters the worker, the host does not parse the whole file synchronously),
+        // returning null (worker disabled / backlog cap / version generation displaced by a concurrent edit) aborts the diagnostic this
+        // round without publishing, retried on the next event; when layer 2 is off the index does not participate in jumps and the index is not fed,
+        // the diagnostic parses itself (the receiverNoneDiagnostics async face likewise workers offloads, policy unchanged)
         const preparsed = isPythonMroJumpEnabled() && isPythonDocument(document)
           ? () => pythonClassIndex.asyncDocumentParse(document)
           : undefined;
-        // IDE-LINT-008:实体/根映射快照(receiver 段错配与 RPC 实参数共用
-        // 同一份;仅在 Python 文档且确需要时取,避免无谓快照)
+        // IDE-LINT-008: entity/root mapping snapshot (receiver section mismatch and RPC argument counts share
+        // the same one; taken only for Python documents and only when actually needed, avoiding needless snapshots)
         const entityMapping = isPythonDocument(document)
           ? entityMappingManager.getMappingForPythonFile(document.uri.fsPath)
           : undefined;
         const receiverItems = receiverEnabled
-          // AUDIT-005 B2 批 3:Rust-first(`$/kode/lint/analyzeReceiverNone`,
-          // 解析面与映射投影由 TS 供给,guard 分析在 Rust);不可用/解析中止/
-          // 失败/畸形整面回 TS 异步兜底,不部分采用。
+          // AUDIT-005 B2 batch 3: Rust-first (`$/kode/lint/analyzeReceiverNone`,
+          // parse face and mapping projection supplied by TS, guard analysis in Rust); unavailable / parse aborted /
+          // failed / malformed falls back to the TS async fallback as a whole, never partially adopted.
           ? (await buildReceiverNoneItemsWithRust(document.getText(), document.uri.fsPath, entityMapping, preparsed)
               ?? await receiverNoneDiagnosticItemsAsync(
                   document.getText(),
@@ -445,14 +445,14 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
                 ))
           : [];
         if (receiverItems === null) {
-          return null; // 异步中止(worker 停用/版本前进),整轮不发布
+          return null; // async abort (worker disabled / version advanced), the whole round is not published
         }
         const attrItems = attrEnabled && isPythonDocument(document)
-          // KODE-PERF-001:文档版本键——同版本诊断/inlay 共享一次流解析?
-          // 按实例身份版本成键(跨实例重开不撞;flowVersionKey.ts)?
-          // AUDIT-005 B2 批 6:Rust-first(`$/kode/lint/analyzeAttributeNone`,
-          // 预掩码文本词法扫描在 Rust;流敏感 None 证据/消息渲染留 TS);不可用/
-          // 失败/畸形整面回 TS 兜底,禁止部分采用。
+          // KODE-PERF-001: document version key — diagnostics/inlay of the same version share one flow parse?
+          // keyed by instance-identity version (reopening across instances does not collide; flowVersionKey.ts)?
+          // AUDIT-005 B2 batch 6: Rust-first (`$/kode/lint/analyzeAttributeNone`,
+          // pre-masked text lexical scan in Rust; flow-sensitive None evidence/message rendering stay in TS); unavailable /
+          // failed / malformed falls back to TS as a whole, partial adoption forbidden.
           ? ((await buildAttributeNoneItemsWithRust(
               document.getText(),
               flowVersionKeyForDocument(document)
@@ -472,10 +472,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
               code: ATTRIBUTE_NONE_DIAGNOSTIC_CODE
             })))
           : [];
-        // SP-4: 空间/导航语义诊断(_mapping 保留键/navigate 无 canNavigate/
-        // params 字符串层键)——纯文本行级扫描,与 receiver/attr 同通道发布。
-        // AUDIT-005 B2 批 3:Rust-first(`$/kode/lint/analyzeSpaceNav`),不可用/
-        // 失败/畸形整面回 TS 同步兜底(computeSpaceNavFindings),不部分采用。
+        // SP-4: space/navigation semantic diagnostic (_mapping reserved keys/navigate without canNavigate/
+        // params string-level keys) — pure text line-level scan, published on the same channel as receiver/attr.
+        // AUDIT-005 B2 batch 3: Rust-first (`$/kode/lint/analyzeSpaceNav`), unavailable /
+        // failed / malformed falls back to the TS synchronous fallback as a whole (computeSpaceNavFindings), no partial adoption.
         const spaceNavEnabled = config
           .get<boolean>('spaceNavDiagnostics', SPACE_NAV_DIAGNOSTICS_ENABLED_DEFAULT);
         const spaceNavFindings = spaceNavEnabled && isPythonDocument(document)
@@ -492,15 +492,15 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
             source: 'kbengine' as const,
             code: finding.code || SPACE_NAV_DIAGNOSTIC_CODE
           }));
-        // IDE-LINT-008:RPC 实参数量 lint——调用点顶层实参数与 .def <Arg> 数
-        // 对账,明确数量不符才报;星号实参/动态接收者/声明未就绪保留未知
-        // (未知一律不报,不用 inlay 提示替代诊断面)。
+        // IDE-LINT-008: RPC argument count lint — the call-site top-level argument count reconciled against the .def <Arg> count,
+        // reported only when the counts clearly differ; star-args / dynamic receivers / declarations not ready stay unknown
+        // (unknown is never reported; inlay hints are not used in place of the diagnostic face).
         const rpcArgCountEnabled = config
           .get<boolean>('rpcArgCountDiagnostics', RPC_ARG_COUNT_DIAGNOSTICS_ENABLED_DEFAULT);
         const rpcArgCountItems = rpcArgCountEnabled
-          // AUDIT-005 B2 批 8:Rust-first(`$/kode/lint/analyzeRpcArgCount`,
-          // 发现面/语义闸/消息留 TS,实参计数面在 Rust);门不可用/失败/畸形
-          // 整面回本地计数兜底,禁止部分采用。
+          // AUDIT-005 B2 batch 8: Rust-first (`$/kode/lint/analyzeRpcArgCount`,
+          // discovery face / semantic gate / messages stay in TS, argument counting in Rust); when the gate is unavailable / fails / is malformed
+          // the whole face falls back to local counting, partial adoption forbidden.
           ? (await computeRpcArgCountFindingsAsync(
               document.getText(),
               entityMapping,
@@ -516,10 +516,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
               code: RPC_ARG_COUNT_DIAGNOSTIC_CODE
             }))
           : [];
-        // RUST-176:RPC 参数序列化类型兼容 lint——字面量实参与调用所属
-        // section 声明的 <Arg> 内建类型族对账(整数族静默打 0、FLOAT/STRING
-        // 族 return 不写流,锚见 rpcArgTypeCompat 头注);字面量推不出/非内
-        // 建类型/声明未就绪保留未知一律不报,数量不符归 rpcArgCount 不重复。
+        // RUST-176: RPC argument serialization type-compatibility lint — literal arguments reconciled against the built-in type family
+        // of the section-declared <Arg> (integer family silently sends 0, FLOAT/STRING
+        // family return without writing the stream, anchor in the rpcArgTypeCompat header note); literals that cannot be inferred / non-built-in
+        // types / declarations not ready stay unknown and are never reported; count mismatch belongs to rpcArgCount, not duplicated here.
         const rpcArgTypeEnabled = config
           .get<boolean>('rpcArgTypeDiagnostics', RPC_ARG_TYPE_DIAGNOSTICS_ENABLED_DEFAULT);
         const rpcArgTypeItems = rpcArgTypeEnabled
@@ -551,12 +551,12 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
             vscode.DiagnosticSeverity.Warning
           );
           diagnostic.source = item.source;
-          // B-7:稳定 code 随诊断发布,守卫 QuickFix 按此对账
+          // B-7: the stable code is published with the diagnostic; guard QuickFix reconciles by it
           diagnostic.code = item.code;
           return diagnostic;
         }));
-        // DEMO-GAME-026-GAP-B:py 侧 create-params 拉取腿(服务轨道异步
-        // 到达后按 message 键归并,与 .def 腿同幂等;fire-and-forget)。
+        // DEMO-GAME-026-GAP-B: the py-side create-params fetch leg (service track; after
+        // arrival merge by the message key, idempotent same as the .def leg; fire-and-forget).
         serveRustPythonDiagnosticsFace(document, diagnostics);
       }
     };
@@ -567,11 +567,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KBEXP-1 启动脚本诊断(用户令 2026-11-02;KB-001 第六篇):对 .sh/.bat 启动
-  // 脚本链里的服务器进程启动行做 未知 --xxx / --cid|--gus 非数字 / 缺必要
-  // 环境 三类保守检查,severity=Warning,kbengine.startupScriptDiagnostics 开关
-  // 默认开,与其它诊断共用 collection 与文档事件生命周期(compute 同步,行级
-  // 纯文本扫描,零异步面)。
+  // KBEXP-1 startup-script diagnostic (user directive 2026-11-02; KB-001 part 6): on server process start lines in .sh/.bat startup
+  // script chains, three conservative checks — unknown --xxx / non-numeric --cid|--gus / missing required
+  // environment, severity=Warning, kbengine.startupScriptDiagnostics switch
+  // default on, sharing the collection and document event lifecycle with other diagnostics (compute is synchronous, line-level
+  // pure text scan, zero async face).
   const scheduleStartupScriptDiagnostics = (
     document: vscode.TextDocument,
     channel: 'immediate' | 'queued'
@@ -612,31 +612,31 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // 注册诊断检查器
+  // register diagnostic checkers
   const diagnostics = vscode.languages.createDiagnosticCollection('kbengine');
   context.subscriptions.push(diagnostics);
 
-  // RUST-142:服务器 push 消费面接线(localSyntax 层 findings 并入主 collection,
-  // 与 pull 腿同幂等;gate 未装配/非服务轨道零开销——setNotificationHandler
-  // 空转,通知在 gate 侧无消费者时丢弃)。
+  // RUST-142: server push consumption face wiring (localSyntax layer findings merged into the main collection,
+  // idempotent same as the pull leg; gate not assembled / non-service track costs nothing — setNotificationHandler
+  // idles, notifications are dropped when the gate side has no consumer).
   const pushGate = getKodeCoreShadowGate();
   if (pushGate) {
     wireDiagnosticsPush(pushGate, diagnostics, () => vscode.workspace.textDocuments);
   }
 
-  // 配置契约检查诊断(docs/analysis/intranet-env-audit.md §4/§5,用户会话
-  // 建议序 #2):工作区「配置层」(.kbengine/debug.json / extraPaths /
-  // .gitignore / CLAUDE.md·README 声明)此前 0 覆盖——内网开发机(D:\kbengine)
-  // 暴露的 4 项配置层事故(extraPaths 双层上跳、.gitignore 缺 .kbengine/、
-  // debug.json components 空且 telnet 段全注释、文档密码声明与实值冲突)只能
-  // 人肉 review + 线上复现发现。本规则把此类 bug 变「打开/保存即报」:
-  // 纯逻辑面 computeConfigContractFindings(零 vscode 依赖,存在性注入,
-  // tests/configContractDiagnostics.test.ts 红先行),独立 collection(findings
-  // 按目标文件分桶锚定),开关 kbengine.configContractDiagnostics 默认开。
-  // 触发面 = 激活首扫 + 配置文件打开/保存即扫 + FileSystemWatcher 变更即重算
-  // (与 DebugConfigManager.configWatcher 同款变更即重算模式)。
-  // 门控:仅 .kbengine 托管目录在盘的工作区启用(debug.json 本就在 .kbengine/
-  // 下),纯 Python/非 KBEngine 工作区零噪声。
+  // Configuration-contract check diagnostic (docs/analysis/intranet-env-audit.md 4/5, user session
+  // suggestion order #2): the workspace "configuration layer" (.kbengine/debug.json / extraPaths /
+  // .gitignore / CLAUDE.md-README declarations) had zero coverage before — the 4 configuration-layer incidents
+  // exposed on the intranet dev machine (D:\kbengine) (extraPaths double-layer upward jump, .gitignore missing .kbengine/,
+  // debug.json components empty and the telnet section fully commented out, documented password declarations conflicting with real values) could
+  // only be found by manual review + online reproduction. This rule turns such bugs into "report on open/save":
+  // pure-logic face computeConfigContractFindings (zero vscode dependency, existence injected,
+  // tests/configContractDiagnostics.test.ts red-first), independent collection (findings
+  // bucketed and anchored by target file), switch kbengine.configContractDiagnostics default on.
+  // Trigger faces = activation first scan + config file open/save scan + FileSystemWatcher change recompute
+  // (same change-recompute pattern as DebugConfigManager.configWatcher).
+  // Gating: enabled only for workspaces where the .kbengine managed directory exists on disk (debug.json lives in .kbengine/
+  // anyway); pure Python/non-KBEngine workspaces get zero noise.
   const configContractRootFolder = vscode.workspace.workspaceFolders?.[0];
   if (configContractRootFolder) {
     const configContractCollection = vscode.languages.createDiagnosticCollection(
@@ -662,7 +662,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       const enabled = vscode.workspace.getConfiguration('kbengine')
         .get<boolean>('configContractDiagnostics', CONFIG_CONTRACT_DIAGNOSTICS_ENABLED_DEFAULT);
       if (!enabled || !fs.existsSync(path.join(root, '.kbengine'))) {
-        // 开关关闭 / 非 KBEngine 托管工作区:清空既有诊断,零产出
+        // switch off / non-KBEngine managed workspace: clear existing diagnostics, zero output
         if (configContractPublishedUris.size > 0) {
           clearConfigContractDiagnostics();
         }
@@ -684,8 +684,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           ? { exists: true, text: readIfExists('.kbengine/debug.json') }
           : { exists: false },
         extraPaths,
-        // 相对条目按工作区根解析(与 Pylance 的根基准语义一致);CFG-02 起
-        // 生成面写 ${workspaceFolder}/... 变量形态,先展开前缀再解析
+        // relative entries resolve against the workspace root (same root-baseline semantics as Pylance); since CFG-02 the
+        // generation face writes ${workspaceFolder}/... variable form, expand the prefix before resolving
         extraPathExists: (entry) => {
           const relative = entry.startsWith('${workspaceFolder}')
             ? entry.slice('${workspaceFolder}'.length).replace(/^[\\/]+/, '')
@@ -700,14 +700,14 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           .filter((doc): doc is { name: string; text: string } => typeof doc.text === 'string'),
         enabled
       });
-      // 版本代守卫:扫描期间又来了新触发,旧回包丢弃(新触发会重算)
+      // version-generation guard: a new trigger arriving during the scan drops the old reply (the new trigger recomputes)
       if (seq !== configContractScanSeq) {
         return;
       }
       const nextUris = new Set<string>();
       for (const fileName of new Set(findings.map(f => f.file))) {
         const groupFindings = findings.filter(f => f.file === fileName);
-        // finding.file 是展示名;锚定 URI 回工作区真实路径
+        // finding.file is a display name; the anchoring URI goes back to the real workspace path
         const relPath = fileName === 'debug.json'
           ? '.kbengine/debug.json'
           : fileName === 'settings.json'
@@ -733,7 +733,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       }
       configContractPublishedUris = nextUris;
     };
-    // 激活首扫(fire-and-forget,不阻塞激活)
+    // activation first scan (fire-and-forget, does not block activation)
     void scanConfigContractDiagnostics();
     context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(document => {
       if (isConfigContractFile(document)) {
@@ -745,8 +745,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         void scanConfigContractDiagnostics();
       }
     }));
-    // 变更即重算:与 DebugConfigManager.configWatcher 同款模式;brace 模式
-    // 一发覆盖六个契约文件(.kbengine/debug.json 变更即重算为主路径)
+    // change-recompute: same pattern as DebugConfigManager.configWatcher; brace mode
+    // one fire covers all six contract files (.kbengine/debug.json change recompute is the main path)
     const configContractWatcher = vscode.workspace.createFileSystemWatcher(
       new vscode.RelativePattern(
         configContractRootFolder,
@@ -757,8 +757,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     configContractWatcher.onDidCreate(() => void scanConfigContractDiagnostics());
     configContractWatcher.onDidDelete(() => void scanConfigContractDiagnostics());
     context.subscriptions.push(configContractWatcher);
-    // 开关切换即重算(关→清集合零产出;开→立即重扫),独立于
-    // diagnosticScheduler 的文档级重算路径(本规则是工作区级)
+    // switch toggle recomputes immediately (off → clear collection zero output; on → rescan immediately), independent of
+    // the diagnosticScheduler's document-level recompute path (this rule is workspace-level)
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
       if (event.affectsConfiguration('kbengine.configContractDiagnostics')) {
         void scanConfigContractDiagnostics();
@@ -939,9 +939,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         publishFindings(root, index.update(updated, removed));
         schema = index.schema;
       } catch (error) {
-        // 发现/更新失败保留旧诊断;本轮已消费的 needsDiscovery/changes 不回填
-        // (不自动重排全扫——2026-11-24 Navigation 刷屏批裁定),下次输入经
-        // index === undefined / changes 再触发。失败落日志,诊断缺失可定位。
+        // discovery/update failure keeps the old diagnostics; needsDiscovery/changes consumed this round are not refilled
+        // (no automatic full rescan — 2026-11-24 Navigation screen-flood batch ruling); the next input through
+        // index === undefined / changes triggers again. Failures are logged so a missing diagnostic can be located.
         console.log(`[kbengine configData] discovery/update failed, keeping previous diagnostics: ${String(error)}`);
         if (discover) { index = undefined; }
       } finally {
@@ -995,20 +995,20 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     void updateConfigData();
   }
 
-  // C-19 交付①:def↔Python 方法一致性诊断。正向 def-method-missing-in-python
-  // (def 有 Python 无,默认开;code=Rust lint 规则 id,与 CodeAction 同值
-  // KODE-AUD-002)定位 def 方法
-  // 行并关联目标 Python 文件与类名;反向 python-method-not-in-def(Python 有
-  // def 无,默认关防误报,kbengine.pythonMethodNotInDef)定位 Python 方法行。
-  // 专用 collection(整组替换)——与主 collection 的 .def 结构诊断互不覆写,
-  // 重算即整文档替换,方法补实现后诊断自然消除(生成后重算经 CodeAction 命令
-  // 与 Python 改动钩子双路)。计算走实体映射索引(ensureIndexByDefFile +
-  // listMethodImplementationsByIdentity 同一实现查询面),版本令牌守卫由调度器
-  // 承担;索引不可用/开关关闭一律静默无诊断。
-  // 独立调度器:diagnosticScheduler 每 URI 单排队槽(one-pipeline-per-document),
-  // 主 .def 结构诊断已占该槽——同一文档再 requestQueued 会顶掉主任务致结构
-  // 诊断永不算(且 immediate 通道同版本会被 skippedCurrentVersion 跳过)。
-  // 故一致性管线独立建调度器,各自保版本/关闭代/输入代守卫,互不挤占。
+  // C-19 delivery 1: def↔Python method consistency diagnostic. Forward def-method-missing-in-python
+  // (def has it, Python does not; default on; code=Rust lint rule id, same value as the CodeAction
+  // KODE-AUD-002) locates the def method
+  // line and associates the target Python file and class name; reverse python-method-not-in-def (Python has it,
+  // def does not; default off to prevent false positives, kbengine.pythonMethodNotInDef) locates the Python method line.
+  // Dedicated collection (whole-group replacement) — the .def structure diagnostics in the main collection do not overwrite each other,
+  // recompute replaces the whole document, and the diagnostic disappears naturally once the method is implemented (post-generation recompute via the CodeAction command
+  // and the Python change hook, two paths). Computation runs on the entity mapping index (ensureIndexByDefFile +
+  // listMethodImplementationsByIdentity the same implementation query face); the version token guard is carried by the scheduler
+  // (index unavailable / switch off means silent, no diagnostic).
+  // Dedicated scheduler: diagnosticScheduler has a single queue slot per URI (one-pipeline-per-document);
+  // the main .def structure diagnostic already occupies that slot — another requestQueued on the same document would displace the main task, leaving the structure
+  // diagnostic never computed (and the immediate channel of the same version would be skipped by skippedCurrentVersion).
+  // So the consistency pipeline gets its own scheduler, each keeping its own version/close-generation/input-generation guards, not crowding each other.
   const defMethodConsistencyDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-def-method-consistency'
   );
@@ -1060,7 +1060,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
             return diagnostic;
           });
         }
-        // python 文档:反向规则(默认关)
+        // python document: reverse rule (default off)
         const reverseEnabled = config.get<boolean>('diagnostics.checkPythonMethodNotInDef', false);
         if (!reverseEnabled || document.version !== capturedVersion) {
           return [];
@@ -1090,9 +1090,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // C-19 交付②:CodeAction 应用后重算源 def 文档缺实现诊断(诊断消除)。
-  // VS Code 先应用 action.edit 再执行本命令;按 def URI 重排一致性计算,
-  // 不依赖 Python 文件是否打开(编辑作用于磁盘文件时文档事件不必然触发)。
+  // C-19 delivery 2: after the CodeAction applies, recompute the source def document's missing-implementation diagnostic (diagnostic removal).
+  // VS Code applies action.edit before running this command; recompute the consistency computation by def URI,
+  // independent of whether the Python file is open (edits applied to disk files do not necessarily fire document events).
   const defMethodConsistencyRevalidateCommand = vscode.commands.registerCommand(
     KBENGINE_DEF_METHOD_CONSISTENCY_REVALIDATE_COMMAND,
     (defUri: string) => {
@@ -1106,10 +1106,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   );
   context.subscriptions.push(defMethodConsistencyRevalidateCommand);
 
-  // GEN-DEF-1e:user_type 三契约方法缺方法预警(impl 类缺 createObjFromDict/
-  // getDictFromObj/isSameType → 引擎装载实现模块必失败)。独立诊断集合 +
-  // 独立调度器(共享调度器每 URI 单排队槽,同 C-19 范式)。诊断锚定在
-  // impl python 文件符号行;types.xml/alias.xml 变更联动重排全部 impl 文件。
+  // GEN-DEF-1e: user_type three-contract-method missing warning (the impl class lacks createObjFromDict/
+  // getDictFromObj/isSameType → the engine implementation-module load necessarily fails). Own diagnostic set +
+  // own scheduler (the shared scheduler has one queue slot per URI, same C-19 paradigm). Diagnostics anchored on the
+  // impl python file symbol lines; types.xml/alias.xml changes trigger a whole-set recompute of all impl files.
   const userTypeContractDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-user-type-contract'
   );
@@ -1131,8 +1131,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           return [];
         }
         const statuses = collectUserTypeContractStatuses(workspaceRoot);
-        // 批 4:探测/收集核收编 Rust(`$/kode/python/userTypeContract`),
-        // Rust-first + TS collectUserTypeContractMissingByImplFile 兜底
+        // batch 4: probe/collect core moved to Rust (`$/kode/python/userTypeContract`),
+        // Rust-first + TS collectUserTypeContractMissingByImplFile fallback
         const items =
           (await collectUserTypeContractMissingByImplFileFromRust(
             statuses,
@@ -1179,7 +1179,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  /** 类型注册表(types.xml/alias.xml)变更:契约输入变,重排全部已打开 impl 文件。 */
+  /** Type registry (types.xml/alias.xml) changed: contract inputs changed, recompute all open impl files. */
   const rescheduleUserTypeContractForRegistryChange = (): void => {
     for (const doc of vscode.workspace.textDocuments) {
       if (isPythonDocument(doc)) {
@@ -1188,11 +1188,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // GEN-DEF-1e ④:方向违规诊断(属性面)——self.<属性> / self.<role>.<属性>
-  // 访问位置不在 def 属性 Flags 域位内 → Warning;文件作用域不足 → Information
-  // (不标 Error)。独立诊断集合 + 独立调度器(同 C-19/user_type 范式);属性域
-  // 位经 EntityMappingManager.resolvePropertyDefinitionInfo(与属性 CodeLens
-  // 同索引同口径)。开关 kbengine.propertyDirectionDiagnostics 默认开。
+  // GEN-DEF-1e 4: direction-violation diagnostic (attribute face) — self.<attribute> / self.<role>.<attribute>
+  // access positions outside the def attribute Flags domain → Warning; insufficient file scope → Information
+  // (not marked Error). Own diagnostic set + own scheduler (same C-19/user_type paradigm); the attribute domain
+  // bits resolve through EntityMappingManager.resolvePropertyDefinitionInfo (same index, same policy as the attribute CodeLens).
+  // switch kbengine.propertyDirectionDiagnostics default on.
   const propertyDirectionDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-property-direction'
   );
@@ -1234,9 +1234,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
             typeName: info.typeName
           };
         };
-        // AUDIT-005 B2 批 7:Rust-first(`$/kode/lint/analyzePropertyDirection`
-        // 三扫描束;方向分类/影子抑制/cellData 两流判定与消息渲染留 TS);束不可
-        // 用/畸形回本地扫描束,判定核零分叉。
+        // AUDIT-005 B2 batch 7: Rust-first (`$/kode/lint/analyzePropertyDirection`
+        // three scan bundles; direction classification / shadow suppression / cellData two-flow determination and message rendering stay in TS); when the bundle is unavailable
+        // or malformed, fall back to the local scan bundle; the determination core has zero forking.
         return propertyDirectionDiagnosticItemsAsync(
           document.getText(),
           document.uri.fsPath,
@@ -1269,9 +1269,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       propertyDirectionScheduler.request(document, options);
     }
   };
-  // IDE-LINT-007:基于引擎属性表的只读写入诊断(独立集合,与方向违规同族
-  // 生命周期)。实体身份/角色判定复用内建属性表面解析(目录域优先,判不出
-  // 经 entityMappingManager.getEntityComponentFacesForPythonFile 取 def 归属)。
+  // IDE-LINT-007: read-only write diagnostic based on the engine attribute table (own set, same lifecycle family as direction violations).
+  // Entity identity/role determination reuses the built-in attribute surface resolution (directory domain first; when undecidable,
+  // resolve the def owner via entityMappingManager.getEntityComponentFacesForPythonFile).
   const readOnlyWriteDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-readonly-write'
   );
@@ -1295,8 +1295,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           .get<boolean>('readOnlyWriteDiagnostics', READONLY_WRITE_DIAGNOSTICS_ENABLED_DEFAULT);
         const fetchDefFaces = () =>
           entityMappingManager.getEntityComponentFacesForPythonFile(document.uri.fsPath);
-        // AUDIT-005 批 5:Rust-first(`$/kode/lint/analyzeReadOnlyWrite`,只读名集
-        // TS 供给;写入形态分类/掩码扫描在 Rust);不可用/畸形整面回 TS 兜底。
+        // AUDIT-005 batch 5: Rust-first (`$/kode/lint/analyzeReadOnlyWrite`, the read-only name set
+        // supplied by TS; write-form classification / mask scanning in Rust); unavailable/malformed falls back to TS as a whole.
         return (await buildReadOnlyWriteItemsWithRust(
             document.getText(),
             document.uri.fsPath,
@@ -1331,10 +1331,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       readOnlyWriteScheduler.request(document, options);
     }
   };
-  // IDE-LINT-009:已确认角色的引擎内建属性错用诊断(独立集合,与只读写入
-  // 同族生命周期)。角色判定复用内建属性表面解析(目录域优先,判不出经
-  // getEntityComponentFacesForPythonFile 取 def 归属),属性面表复用同一张
-  // 引擎属性表——hover 元数据与 lint 共用来源;角色不明/非实体脚本不猜。
+  // IDE-LINT-009: built-in engine attribute misuse diagnostic for confirmed roles (own set, same lifecycle family as read-only write).
+  // Role determination reuses the built-in attribute surface resolution (directory domain first; when undecidable, via
+  // getEntityComponentFacesForPythonFile to resolve the def owner); the attribute face table reuses the same engine attribute table
+  // — hover metadata and lint share one source; unknown role / non-entity scripts are not guessed.
   const roleMisuseDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-role-misuse'
   );
@@ -1385,10 +1385,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       roleMisuseScheduler.request(document, options);
     }
   };
-  // IDE-LINT-010:Entity 销毁后访问诊断(独立集合,与只读写入/角色错用同族
-  // 生命周期)。同函数同块内确定的 `self.destroy()` 后直接访问 `self.<成员>`
-  // 报 Warning;def 声明 destroy(动态分派边界)经 getMappingForPythonFile 判
-  // → 整文件不分析;跨回调/异常/跨块不猜。
+  // IDE-LINT-010: post-destroy Entity access diagnostic (own set, same lifecycle family as read-only write / role misuse).
+  // A direct self.<member> access after a definite self.destroy() in the same function and same block
+  // reports Warning; a def-declared destroy (dynamic dispatch boundary) is judged through getMappingForPythonFile
+  // → the whole file is not analyzed; cross-callback / exception / cross-block is not guessed.
   const postDestroyDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-post-destroy'
   );
@@ -1418,8 +1418,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
             mapping && (mapping.methods.destroy || mapping.properties.destroy)
           );
         };
-        // AUDIT-005 批 4:Rust-first(`$/kode/lint/analyzePostDestroy`,语句面 TS
-        // 供给;块/销毁/早退/访问点分析在 Rust);不可用/畸形整面回 TS 兜底。
+        // AUDIT-005 batch 4: Rust-first (`$/kode/lint/analyzePostDestroy`, statement face supplied
+        // by TS; block/destroy/early-return/access-point analysis in Rust); unavailable/malformed falls back to TS as a whole.
         return (await buildPostDestroyItemsWithRust(
             document.getText(),
             document.uri.fsPath,
@@ -1456,11 +1456,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       postDestroyScheduler.request(document, options);
     }
   };
-  // QA-001a:实体脚本基类面(类名一致性 + 基类合法性,独立集合,与同族
-  // 生命周期一致)。只在实体模块文件(basename==实体名)上跑;类名闸对
-  // 模块命名空间绑定名放行(定义类/实例赋值/import 任一,GetAttrString
-  // 取得到即过);基类闸只报「无任何直接基类 + 名册非空」可证非法形态,
-  // client 名册未取证与面歧义不猜。
+  // QA-001a: entity script base-class face (class-name consistency + base-class legality, own set, consistent with the same-family
+  // lifecycle). Runs only on entity module files (basename==entity name); the class-name gate lets through
+  // the module-namespace bound name (defined class / instance assignment / import any one; GetAttrString
+  // able to retrieve it passes); the base-class gate reports only the provably-illegal "no direct base class at all + roster non-empty" form,
+  // not guessing when the client roster is unevidenced or the face is ambiguous.
   const entityScriptBaseClassDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-entity-script-base-class'
   );
@@ -1490,14 +1490,14 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         }
         const fsPath = document.uri.fsPath;
         const mapping = entityMappingManager.getMappingForPythonFile(fsPath);
-        // 非实体脚本 → 不接管(普通 Python 类不猜)
+        // non-entity script → not taken over (ordinary Python classes are not guessed)
         if (!mapping) {
           return [];
         }
         const entityName = mapping.name;
         const fileName = fsPath.split(/[\\/]/).pop() ?? '';
-        // 类名闸只对实体模块文件生效(引擎装载的就是 {entityName}.py);
-        // 实体名下其余附属文件(基类助手等)不查。
+        // the class-name gate applies only to entity module files (the engine loads {entityName}.py);
+        // other attached files under the entity name (base-class helpers etc.) are not checked.
         if (fileName !== `${entityName}.py`) {
           return [];
         }
@@ -1530,10 +1530,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // QA-001b:Proxy 会话语义两分歧臂(判例源
-  // docs/knowledge/proxy-session-semantics.md §4/§6)。onLogOnAttempt 返回
-  // WAIT_FOR_DESTROY 与 default 同支=实际同拒绝;giveClientTo(self) 目标是自己=
-  // 前置校验必败。只对 baseapp 实体脚本接管,面不明/非 baseapp 零产出。
+  // QA-001b: Proxy session-semantics two divergence arms (precedent source
+  // docs/knowledge/proxy-session-semantics.md 4/6). onLogOnAttempt returning
+  // WAIT_FOR_DESTROY shares the default branch = the same rejection; giveClientTo(self) targeting itself =
+  // the pre-check necessarily fails. Taken over only for baseapp entity scripts; unknown face / non-baseapp produces nothing.
   const proxySessionDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-proxy-session-semantics'
   );
@@ -1562,7 +1562,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           return [];
         }
         const fsPath = document.uri.fsPath;
-        // 非实体脚本 → 不接管(Proxy 会话域只属实体脚本)
+        // non-entity script → not taken over (the Proxy session domain belongs only to entity scripts)
         if (!entityMappingManager.getMappingForPythonFile(fsPath)) {
           return [];
         }
@@ -1594,10 +1594,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KSEM-CELL-08:cellData 已知字段写入类型校验(独立集合,键宇宙与读型提示
-  // 同源 CELL-04)。已知键的字面量赋值按声明类型校验引擎标量结构(datatypes.cpp
-  // 注册表)与取值范围;RHS 整段字面量才判,未知键/非标量类型/推不出的值不猜;
-  // 别名接收者经 CELL-07 最近赋值核定,重绑定后不查(逃逸不影响写型)。
+  // KSEM-CELL-08: cellData known-field write type check (own set, key universe same source as the read-type hint
+  // CELL-04). Literal assignments to known keys are checked against the declared type's engine scalar structure (datatypes.cpp
+  // registry) and value range; only a whole-literal RHS is judged; unknown keys / non-scalar types / values that cannot be inferred are not guessed;
+  // aliased receivers are confirmed through CELL-07 nearest assignment and are not checked after re-binding (escaping does not affect write typing).
   const cellDataWriteDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-celldata-write'
   );
@@ -1624,17 +1624,17 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         }
         const role = cellScriptRoleAndEntity(document.fileName);
         if (!role) {
-          return []; // client/bots/其他角色:cellData 面不可达
+          return []; // client/bots/other roles: the cellData face is unreachable
         }
-        // KSEM-CELL-15:def 文本走脏 overlay 读取——未保存的 def 编辑立即进键宇宙
+        // KSEM-CELL-15: def text reads through the dirty overlay — unsaved def edits enter the key universe immediately
         const defs = collectCellDataDefUniverseWithCategory(role.entity, (name, category) =>
           findDefinitionTextByCategory(name, category, document));
         const entries = await fetchCellDataKeys(role.entity, defs);
         if (!entries || entries.length === 0) {
-          return []; // Rust 不可用/畸形/实体缺:不造键,不出诊断
+          return []; // Rust unavailable/malformed/entity missing: build no keys, emit no diagnostics
         }
-        // KSEM-CELL-14:声明锚点关联跳转(仅 def 字段面;内建引擎证据路径
-        // 不是工作区文件,不造假跳转)。line 已转 0 基 vscode 口径。
+        // KSEM-CELL-14: declaration-anchor associated jump (def field face only; built-in engine evidence paths
+        // are not workspace files, so no fake jumps are fabricated). line is already converted to 0-based vscode convention.
         return analyzeCellDataFieldWrites(document.getText(), entries).map(finding => {
           const anchor = resolveCellDataDeclAnchor(finding.declaredFile, defs, (name, category) =>
             findDefinitionFileByCategory(name, category, document));
@@ -1683,11 +1683,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KSEM-DATA-06:spaceData 保护键写入诊断(_mapping)。引擎 AssertionError
-  // 契约的静态呈现:set/del 大小写不敏感拒(spacememory.cpp:740-742/:862-864),
-  // get 放行(几何映射引擎自读路径,不发);键保护与 spaceID 可解性正交,
-  // 动态 spaceID 照报。独立集合 + 独立调度器(同 C-19 范式);开关
-  // kbengine.spaceDataProtectedKeyDiagnostics 默认开。
+  // KSEM-DATA-06: spaceData protected-key write diagnostic (_mapping). The static presentation of the engine AssertionError
+  // contract: set/del reject case-insensitively (spacememory.cpp:740-742/:862-864),
+  // get is allowed (the engine reads the geometric mapping path itself, not emitted); key protection is orthogonal to spaceID resolvability,
+  // dynamic spaceIDs are still reported. Own set + own scheduler (same C-19 paradigm); switch
+  // kbengine.spaceDataProtectedKeyDiagnostics default on.
   const spaceDataProtectedKeyDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-space-data-protected-key'
   );
@@ -1737,13 +1737,13 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KSEM-STRUCT-04:FIXED_DICT 构造点诊断(缺键/多键/字段值结构)。确定结构
-  // 消费点 = 赋值目标可解析为 FD 容器(`self.<属性> = {…}` /
-  // `self.<属性>["键"]… = {…}`,键链复用 STRUCT-02 单一解析链);普通 dict
-  // 目标不套封闭约束。数据源 = CustomTypeInfo 注册表 + def 属性定型
-  // (resolvePropertyDefinitionInfo,与属性 CodeLens 同索引同口径)。开关
-  // kbengine.fixedDictConstructDiagnostics 默认开;独立诊断集合 + 独立
-  // 调度器(同 C-19/cellData 族范式)。
+  // KSEM-STRUCT-04: FIXED_DICT construction-point diagnostic (missing keys / extra keys / field value structure). The definite-structure
+  // consumption point = an assignment target resolvable to an FD container (`self.<attribute> = {…}` /
+  // `self.<attribute>["key"]… = {…}`, the key chain reusing the STRUCT-02 single resolution chain); a plain dict
+  // target is not subject to the closed constraint. Data sources = CustomTypeInfo registry + def attribute typing
+  // (resolvePropertyDefinitionInfo, same index and policy as the attribute CodeLens). Switch
+  // kbengine.fixedDictConstructDiagnostics default on; own diagnostic set + own
+  // scheduler (same C-19/cellData family paradigm).
   const fixedDictConstructDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-fixeddict-construct'
   );
@@ -1771,7 +1771,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         const workspaceRoot = getWorkspaceRootForDocument(document) ?? '';
         const customTypes = getEntityCustomTypesSnapshot(workspaceRoot);
         if (customTypes.length === 0) {
-          return []; // types.xml 不可解析:注册表空,不造诊断
+          return []; // types.xml unparsable: empty registry, build no diagnostics
         }
         const findings = await analyzeFixedDictConstructWrites(
           document.getText(),
@@ -1786,10 +1786,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           customTypes
         );
         const items = findings.map(fixedDictConstructFindingToItem);
-        // KSEM-SER-03:序列化出口面——本文档是某 FD user_type 的 impl 文件时,
-        // getDictFromObj 返回 dict 对 schema 校验(缺键/多键/字段值结构;引擎
-        // 对缺键/错型静默写默认值,datatype.cpp addToStreamEx)。绑定未成立的
-        // (implementedBy 未解析/指他文件)不进判定面。
+        // KSEM-SER-03: serialization exit face — when this document is the impl file of an FD user_type,
+        // the dict returned by getDictFromObj is checked against the schema (missing keys / extra keys / field value structure; the engine
+        // silently writes defaults for missing keys / wrong types, datatype.cpp addToStreamEx). Where the binding did not hold
+        // (implementedBy unresolved / pointing at another file) the face is not entered.
         const implBindings = implBindingsForDocument(
           customTypes, document.uri.fsPath
         );
@@ -1800,8 +1800,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
             ...computeGetDictFromObjReturnFindings(docText, implBindings)
               .map(fixedDictReturnFindingToItem)
           );
-          // KSEM-SER-04:序列化入口面——入参 wire 字典的键读取对 schema 校验
-          // (未声明键引擎侧抛 KeyError/.get 静默返默认,静态面唯一可见处)
+          // KSEM-SER-04: serialization entry face — key reads of the incoming wire dict are checked against the schema
+          // (undeclared keys throw KeyError on the engine side / .get silently returns the default; the only statically visible spot)
           items.push(
             ...computeCreateObjFromDictInputKeyFindings(
               docText,
@@ -1809,10 +1809,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
               customTypes
             ).map(createObjFromDictInputFindingToItem)
           );
-          // KSEM-SER-05:转换输出对象成员面——createObjFromDict 可解析返回
-          // (字面量/透传)推导输出结构,getDictFromObj 体内 obj 入参成员读取
-          // 对键集校验(缺成员序列化时引擎整体按默认值顶替;自定义转换不凭
-          // 函数名推定结构)
+          // KSEM-SER-05: conversion output object member face — the resolvable return of createObjFromDict
+          // (literal / passthrough) infers the output structure, and reads of the obj parameter's members inside the getDictFromObj body
+          // are checked against the key set (on missing members the engine substitutes defaults wholesale when serializing; custom conversions are not inferred
+          // from the function name)
           items.push(
             ...computeConvertedObjMemberFindings(
               docText,
@@ -1821,9 +1821,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
               customTypes
             ).map(convertedObjMemberFindingToItem)
           );
-          // KSEM-SER-06:转换往返字段对应面——getDictFromObj 可解析产出键集
-          // 与 createObjFromDict 可解析读取键集静态对拍(差集=遗漏/错误字段
-          // 映射;值往返/语义等价不静态断言,运行时样本属 SER-14 车道)
+          // KSEM-SER-06: conversion round-trip field correspondence face — the resolvable key set produced by getDictFromObj
+          // is statically compared against the resolvable key set read by createObjFromDict (difference set = omitted/wrong field
+          // mappings; value round-trip / semantic equivalence is not statically asserted, runtime samples belong to the SER-14 lane)
           items.push(
             ...computeRoundTripFieldFindings(
               docText,
@@ -1831,11 +1831,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
               resolveImplMethodInputs(docText, implBindings, 'getDictFromObj')
             ).map(roundTripFieldFindingToItem)
           );
-          // KSEM-SER-07:isSameType 契约边界面——签名对引擎单位置实参
-          // 绑定的静态裁定(不符=每次判定 TypeError,Warning)+ 返回值
-          // 兼容性证明状态(恒 True 短路免检 / 非 True 常量恒被引擎无视
-          // 回落内建 / 动态返回=待运行验证,Information;引擎按指针恒等
-          // 只认 True,datatype.cpp :2458/:2497-2512)
+          // KSEM-SER-07: isSameType contract boundary face — the static ruling of the signature against the engine's single-position argument
+          // binding (mismatch = TypeError on every determination, Warning) + the return-value compatibility
+          // proof state (constantly True short-circuits and is exempt / non-True constants are always ignored by the engine
+          // falling back to built-in / dynamic return = pending runtime verification, Information; the engine, by pointer identity,
+          // only recognizes True, datatype.cpp :2458/:2497-2512)
           items.push(
             ...computeSameTypeFindings(
               docText,
@@ -1870,7 +1870,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  /** 类型注册表(types.xml/alias.xml)变更:FD 构造输入变,重排全部已打开 python 文档。 */
+  /** Type registry (types.xml/alias.xml) changed: FD construction inputs changed, recompute all open python documents. */
   const rescheduleFixedDictConstructForRegistryChange = (): void => {
     fixedDictConstructScheduler.invalidateAll();
     for (const doc of vscode.workspace.textDocuments) {
@@ -1880,8 +1880,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KSEM-STRUCT-05:def 属性标量赋值范围/结构校验。kbengine.scalarAssignDiagnostics
-  // 默认开;独立诊断集合 + 独立调度器(同 C-19/cellData/STRUCT-04 族范式)。
+  // KSEM-STRUCT-05: def attribute scalar assignment range/structure check. kbengine.scalarAssignDiagnostics
+  // default on; own diagnostic set + own scheduler (same C-19/cellData/STRUCT-04 family paradigm).
   const scalarAssignDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-scalar-assign'
   );
@@ -1909,7 +1909,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         const workspaceRoot = getWorkspaceRootForDocument(document) ?? '';
         const customTypes = getEntityCustomTypesSnapshot(workspaceRoot);
         if (customTypes.length === 0) {
-          return []; // types.xml 不可解析:注册表空,不造诊断
+          return []; // types.xml unparsable: empty registry, build no diagnostics
         }
         const findings = await analyzeScalarAssignWrites(
           document.getText(),
@@ -1953,7 +1953,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  /** 类型注册表(types.xml/alias.xml)变更:标量赋值输入变,重排全部已打开 python 文档。 */
+  /** Type registry (types.xml/alias.xml) changed: scalar assignment inputs changed, recompute all open python documents. */
   const rescheduleScalarAssignForRegistryChange = (): void => {
     scalarAssignScheduler.invalidateAll();
     for (const doc of vscode.workspace.textDocuments) {
@@ -1963,11 +1963,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // RUST-177:def 属性 Persistent×ENTITYCALL 面消费 types.xml 注册表快照
-  // (别名链末端解析)——注册表变更即重排全部已打开 def 文档。def 面走共享
-  // 主调度器(每 URI 单排队槽),同版本重请求会被 skippedCurrentVersion
-  // 吞掉,故先 invalidateAll 抬诊断输入代(A6-4 范式,同 scalarAssign 族;
-  // 同代内的 entities/types 文档随之多算一轮,代价一次同步解析、缓存面吸收)。
+  // RUST-177: def attribute Persistent×ENTITYCALL face consumes the types.xml registry snapshot
+  // (alias-chain terminal resolution) — a registry change recomputes all open def documents. The def face goes through the shared
+  // main scheduler (one queue slot per URI); a re-request of the same version is swallowed by skippedCurrentVersion,
+  // so invalidateAll first raises the diagnostic input generation (A6-4 paradigm, same scalarAssign family;
+  // entities/types documents of the same generation then compute one extra round, costing one synchronous parse absorbed by the cache face).
   const rescheduleDefForTypesRegistryChange = (): void => {
     diagnosticScheduler.invalidateAll();
     for (const doc of vscode.workspace.textDocuments) {
@@ -1977,10 +1977,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KSEM-CELL-10:cellData 错键提示。键宇宙与 CELL-08 同源(Rust cellDataKeys),
-  // 判据用 CELL-09 的键跟踪事实:裸下标读已证 absent 且世界封闭 → 确定性缺失;
-  // 世界开放(动态键写/update/setdefault)或 .get 形态 → 只给低置信建议(get
-  // 从不报必然 KeyError);声明/内建键与写点一律不报。
+  // KSEM-CELL-10: cellData wrong-key hint. The key universe shares its source with CELL-08 (Rust cellDataKeys),
+  // the criterion uses CELL-09's key-tracking facts: a bare-subscript read already proven absent with a closed world → definite missing;
+  // open world (dynamic key write / update / setdefault) or .get form → only a low-confidence suggestion (get
+  // never reports a certain KeyError); declared/built-in keys and write points are never reported.
   const cellDataWrongKeyDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-celldata-wrongkey'
   );
@@ -2007,19 +2007,19 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         }
         const role = cellScriptRoleAndEntity(document.fileName);
         if (!role) {
-          return []; // client/bots/其他角色:cellData 面不可达
+          return []; // client/bots/other roles: the cellData face is unreachable
         }
-        // KSEM-CELL-15:def 文本走脏 overlay 读取——未保存的 def 编辑立即进键宇宙
+        // KSEM-CELL-15: def text reads through the dirty overlay — unsaved def edits enter the key universe immediately
         const defs = collectCellDataDefUniverseWithCategory(role.entity, (name, category) =>
           findDefinitionTextByCategory(name, category, document));
         const entries = await fetchCellDataKeys(role.entity, defs);
         if (!entries || entries.length === 0) {
-          return []; // Rust 不可用/畸形/实体缺:不造键,不出诊断
+          return []; // Rust unavailable/malformed/entity missing: build no keys, emit no diagnostics
         }
         const text = document.getText();
         const worldOpen = cellDataKeyWorldOpen(text);
-        // KSEM-CELL-14:候选声明锚点关联跳转(仅 def 字段面;内建证据路径
-        // 不是工作区文件,不造假跳转)。line 已转 0 基 vscode 口径。
+        // KSEM-CELL-14: candidate declaration anchor associated jump (def field face only; built-in evidence paths
+        // are not workspace files, so no fake jumps are fabricated). line is already converted to 0-based vscode convention.
         return cellDataWrongKeyFindings(trackCellDataKeys(text, entries), entries, worldOpen)
           .map(finding => {
             const anchor = resolveCellDataDeclAnchor(finding.candidateFile, defs, (name, category) =>
@@ -2069,10 +2069,10 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KSEM-CELL-12:cellData 回调入口访问。onGetCell 是唯一「确定」窗口——引擎
-  // 在脚本回调前已删 cellData 属性(baseapp/entity.cpp:1024 在 :1030 之前),
-  // 回调内求值必抛 AttributeError;其余回调(unknown 时机)按验收口径一律沉默。
-  // 本面无需键宇宙/RPC:角色闸(base)+方法定位+行内求值/存储分类,纯本地。
+  // KSEM-CELL-12: cellData callback entry access. onGetCell is the only "certain" window — the engine
+  // has already removed the cellData attribute before the script callback (baseapp/entity.cpp:1024 before :1030),
+  // so evaluating inside the callback necessarily throws AttributeError; other callbacks (unknown timing) are always silent per the acceptance policy.
+  // This face needs no key universe/RPC: role gate (base) + method location + inline evaluation/storage classification, purely local.
   const cellDataCallbackDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-celldata-callback'
   );
@@ -2099,7 +2099,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         }
         const role = cellScriptRoleAndEntity(document.fileName);
         if (!role || role.role !== 'base') {
-          return []; // onGetCell 只有 base 侧会被引擎调用;cell/client/bots 不报
+          return []; // onGetCell is only invoked by the engine on the base side; cell/client/bots report nothing
         }
         return cellDataCallbackFindings(document.getText()).map(cellDataCallbackFindingToItem);
       },
@@ -2126,12 +2126,12 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // KSEM-CELL-15:def 缓冲变更(含未保存编辑)是 cellData 键宇宙的输入面——
-  // 键集变化必须反映到同根已打开实体脚本的三诊断(写入类型/错键/回调入口)。
-  // 先失效诊断输入代(同版本已发布的文档强制重算,否则同版本请求会被
-  // skippedCurrentVersion 跳过),再逐文档重排。跨根 def 不是本根脚本的键
-  // 宇宙,不串扰;invalidateAll 是全调度器代,跨根文档的下一次自身编辑会
-  // 多算一次(保守正确,非错误面)。
+  // KSEM-CELL-15: def buffer changes (including unsaved edits) are the input face of the cellData key universe —
+  // key-set changes must be reflected in the three diagnostics of same-root open entity scripts (write type / wrong key / callback entry).
+  // First invalidate the diagnostic input generation (documents already published at the same version are forced to recompute, otherwise same-version requests would be
+  // skipped by skippedCurrentVersion), then re-schedule document by document. Cross-root defs are not this root's scripts'
+  // key universe and do not interfere; invalidateAll is the whole-scheduler generation, so a cross-root document's next own edit will
+  // compute one extra round (conservatively correct, not an error face).
   const retriggerCellDataDiagnosticsForDefChange = (
     defDocument: vscode.TextDocument
   ): void => {
@@ -2142,11 +2142,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     cellDataWriteScheduler.invalidateAll();
     cellDataWrongKeyScheduler.invalidateAll();
     cellDataCallbackScheduler.invalidateAll();
-    fixedDictConstructScheduler.invalidateAll(); // KSEM-STRUCT-04:def 属性类型也是 FD 构造输入
-    scalarAssignScheduler.invalidateAll(); // KSEM-STRUCT-05:def 属性 <Type> 也是标量赋值输入
+    fixedDictConstructScheduler.invalidateAll(); // KSEM-STRUCT-04: def attribute types are also FD construction inputs
+    scalarAssignScheduler.invalidateAll(); // KSEM-STRUCT-05: def attribute <Type> is also a scalar assignment input
     for (const document of vscode.workspace.textDocuments) {
       if (document.uri.toString() === defDocument.uri.toString()) {
-        continue; // def 自身不是 cellData 消费面(它是键宇宙输入)
+        continue; // the def itself is not a cellData consumption face (it is the key-universe input)
       }
       if (!isPythonDocument(document) || !cellScriptRoleAndEntity(document.fileName)) {
         continue;
@@ -2158,7 +2158,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
       scheduleCellDataWrongKeyDiagnostics(document, 'queued');
       scheduleCellDataCallbackDiagnostics(document, 'queued');
     }
-    // KSEM-STRUCT-04:FD 构造面不设 cell 角色闸(def 属性三域皆有),全 python 重排
+    // KSEM-STRUCT-04: the FD construction face sets no cell role gate (def attributes cover all three domains), recompute all python
     for (const document of vscode.workspace.textDocuments) {
       if (document.uri.toString() === defDocument.uri.toString()) {
         continue;
@@ -2174,9 +2174,9 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     }
   };
 
-  // C-17:进程拓扑定义期错配预警(清单 process_topology.xml + defs → Rust 校验)。
-  // 独立诊断集合 + 独立调度器(共享调度器每 URI 单排队槽,会顶掉 def 结构
-  // 诊断任务,必独立,同 C-19 范式)。缺清单=静默零发现(零误报)。
+  // C-17: process-topology definition-time mismatch warning (manifest process_topology.xml + defs → Rust validation).
+  // Own diagnostic set + own scheduler (the shared scheduler has one queue slot per URI and would displace the def structure
+  // diagnostic task, so it must be independent, same C-19 paradigm). Missing manifest = silent zero findings (zero false positives).
   const processTopologyDiagnostics = vscode.languages.createDiagnosticCollection(
     'kbengine-process-topology'
   );
@@ -2185,8 +2185,8 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
   setProcessTopologySchedulerForTests(processTopologyScheduler);
   const processTopologyManifestName = 'process_topology.xml';
 
-  /** workspace 根下清单路径(缺 workspace 根 → null,静默)。KR-AUD-54:
-   *  根按触发文档定位,无参回落第一根在多根工作区会读错根的清单。 */
+  /** Manifest path under the workspace root (missing workspace root → null, silent). KR-AUD-54:
+   *  the root is located by the triggering document; an argument-less fallback to the first root misreads the root's manifest in a multi-root workspace. */
   const resolveProcessTopologyManifestPath = (document?: vscode.TextDocument): string | null => {
     const root = getWorkspaceRootForDocument(document);
     if (!root) {
@@ -2195,7 +2195,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     return `${root}${path.sep}${processTopologyManifestName}`;
   };
 
-  /** 读文件原文(优先打开文档缓冲,回退磁盘快照)。 */
+  /** Read the file text (open document buffer first, disk snapshot fallback). */
   const readTextForPath = (fsPath: string): string | null => {
     const open = vscode.workspace.textDocuments.find(doc => doc.uri.fsPath === fsPath);
     if (open) {
@@ -2205,11 +2205,11 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     return snapshot?.content ?? null;
   };
 
-  /** 收集 defs 原文集合(实体/接口/组件三根,闭包走查用)。KR-AUD-54:同
-   *  清单路径口径,根随触发文档定位,不无参回落第一根。RUST-001:读相
-   *  异步化——打开文档仍取缓冲,磁盘补载走 readSharedFileSnapshotAsync,
-   *  8 路有界并发(同 defMd5Check 口径),不再把全项目 def 读压成宿主
-   *  同步段;完成序随 IO 翻动,按 filePath 排序恢复确定性。 */
+  /** Collect the defs text set (entity/interface/component three roots, used by the closure walk). KR-AUD-54: same
+   *  manifest-path policy, the root is located by the triggering document, no argument-less fallback to the first root. RUST-001: reads are
+   *  async — open documents still take the buffer, disk replenishment goes through readSharedFileSnapshotAsync,
+   *  8-way bounded concurrency (same defMd5Check policy), no longer compressing the whole-project def read into a host
+   *  synchronous segment; completion order flips with IO, sorting by filePath restores determinism. */
   const TOPOLOGY_DEF_READ_CONCURRENCY = 8;
   const collectTopologyDefInputs = async (
     document?: vscode.TextDocument
@@ -2253,7 +2253,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     return defs;
   };
 
-  /** 行首偏移表(同 defMethodConsistency 纯逻辑半边)。 */
+  /** Line-start offset table (the pure-logic half shared with defMethodConsistency). */
   const computeLineStarts = (text: string): number[] => {
     const starts: number[] = [0];
     for (let i = 0; i < text.length; i += 1) {
@@ -2264,7 +2264,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     return starts;
   };
 
-  /** 字节偏移 → vscode.Position(0 基行/列)。 */
+  /** Byte offset → vscode.Position (0-based line/column). */
   const documentPositionFromOffset = (text: string, offset: number): vscode.Position => {
     const starts = computeLineStarts(text);
     let line = 0;
@@ -2274,7 +2274,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     return new vscode.Position(line, offset - starts[line]);
   };
 
-  /** 把 spec 换算成 vscode.Diagnostic(整行定位;related 钉 0 位,同 C-19)。 */
+  /** Convert a spec into vscode.Diagnostic (whole-line anchoring; related pinned at character 0, same as C-19). */
   const specToDiagnostic = (spec: ProcessTopologyDiagnosticSpec, text: string): vscode.Diagnostic => {
     const lineStarts = computeLineStarts(text);
     const lineIndex = Math.min(Math.max(spec.line - 1, 0), Math.max(lineStarts.length - 1, 0));
@@ -2300,34 +2300,34 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
     return diagnostic;
   };
 
-  /** 进程拓扑发布项:单文件诊断集合(全量重发用)。 */
+  /** Process-topology publish item: single-file diagnostic set (for full resend). */
   interface ProcessTopologyPublishItem {
     filePath: string;
     diagnostics: vscode.Diagnostic[];
   }
 
   /**
-   * 进程拓扑诊断调度:读清单 + entities.xml + defs → Rust 校验 → 分组发布。
-   * 清单/任一 def 变更都会全量重算(拓扑是全局输入)。
+   * Process-topology diagnostic scheduling: read manifest + entities.xml + defs → Rust validation → grouped publishing.
+   * A manifest/any-def change recomputes everything (topology is a global input).
    */
   const scheduleProcessTopologyDiagnostics = (
     document: vscode.TextDocument,
     channel: 'immediate' | 'queued'
   ): void => {
     const capturedVersion = document.version;
-    // KR-AUD-54:清单路径与 defs 集合的根都随触发文档定位(多根不串)
+    // KR-AUD-54: the manifest path and the defs set roots are both located by the triggering document (multi-root does not cross)
     const manifestPath = resolveProcessTopologyManifestPath(document);
     if (!manifestPath) {
       return;
     }
-    // 清单未启用(缺文件)→ 静默零发现(不阻塞)。
+    // manifest not enabled (file missing) → silent zero findings (non-blocking).
     const manifestText = readTextForPath(manifestPath);
     if (manifestText === null) {
       return;
     }
     const options = {
       layer: 'local' as const,
-      // 计算产出:按文件分组的诊断清单(拓扑是全局输入,单文件重算产出全量)。
+      // computation output: per-file grouped diagnostic list (topology is a global input; single-file recompute produces the full set).
       computeAsync: async (): Promise<readonly ProcessTopologyPublishItem[] | null> => {
         const config = vscode.workspace.getConfiguration('kbengine');
         const enabled = config.get<boolean>('diagnostics.checkProcessTopology', true);
@@ -2349,7 +2349,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
           defs: await collectTopologyDefInputs(document)
         });
         if (!result) {
-          // Rust 不可用/失败 → 零发现(静默,不误报)。
+          // Rust unavailable/failure → zero findings (silent, no false positives).
           return [];
         }
         const specs = mapFindingsToDiagnostics(result.findings, resolveProcessTopologyManifestPath);
@@ -2363,7 +2363,7 @@ export function activateDiagnostics(deps: DiagnosticsDeps): DiagnosticsShared {
         return Array.from(grouped, ([filePath, diagnostics]) => ({ filePath, diagnostics }));
       },
       publish: (items: readonly ProcessTopologyPublishItem[]) => {
-        // 全量重发:清空后按文件重设(拓扑全局输入,任一变更都产出全量状态)。
+        // full resend: clear then reset per file (topology global input; any change produces the full state).
         processTopologyDiagnostics.clear();
         for (const item of items) {
           processTopologyDiagnostics.set(vscode.Uri.file(item.filePath), item.diagnostics);

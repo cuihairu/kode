@@ -1,5 +1,4 @@
 68 crates/kode-mcp/src/kb.rs
-51 crates/kode-mcp/src/protocol_frame.rs
 56 crates/kode-mcp/src/read_node.rs
 142 crates/kode-mcp/src/semantic_model.rs
 35 crates/kode-mcp/tests/e2e.rs
@@ -167,7 +166,6 @@
 50 plugins/wireshark-kbengine/src/lib.rs
 62 scripts/generate-api-docs.mjs
 324 scripts/hot-reload-receiver/referenceReceiver.mjs
-256 src/activate/diagnostics.ts
 74 src/activate/generators.ts
 198 src/activate/hotReload.ts
 77 src/activate/infrastructure.ts
@@ -232,7 +230,6 @@
 153 src/languageProviders/completion.ts
 282 src/languageProviders/hover.ts
 73 src/languageProviders/hoverBuilders.ts
-157 src/languageProviders/navigation.ts
 188 src/languageProviders/pythonDefinition.ts
 102 src/languageProviders/references.ts
 116 src/languageProviders/validation.ts
