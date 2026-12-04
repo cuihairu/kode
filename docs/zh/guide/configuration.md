@@ -544,6 +544,9 @@ macOS 同理，**用户键位规则用 `key` 字段**（`keybindings.json` 不�
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `kbengine.mcp.enabled` | boolean | `true` | 内建 Kode MCP 服务器定义（VS Code 原生 MCP API，≥1.101）：`kode-mcp` 二进制在位时扩展按工作区文件夹逐个注册 stdio 服务器（command=二进制路径、args=[资产根]）；服务器默认出现在原生 MCP 服务器列表，状态栏 `$(plug) Kode MCP` 项点击即切换。二进制缺失 → 不注册不硬造；老宿主回落为仅状态栏探测。启用详见 [Kode MCP 启用指南](https://cuihairu.github.io/kode/guide/kode-mcp-enablement) |
+| `kbengine.mcp.transport` | string | `"stdio"` | Kode MCP 传输方式：`stdio` = 每工作区文件夹一个 `kode-mcp` 服务器（默认）；`http` = 每窗口一个收敛的 streamable HTTP 端点（`127.0.0.1:<httpPort>/mcp`，Bearer token）。详见 [Kode MCP 启用指南](./kode-mcp-enablement.md)。 |
+| `kbengine.mcp.httpPort` | number | `9361` | HTTP 传输的固定回环端口；端口被占则拒绝启动（不漂移）。`0` = 系统分配（仅 VS Code 内部可用；外部 agent 配置需要稳定端口）。 |
+| `kbengine.mcp.httpToken` | string | `""` | HTTP 传输的 Bearer token。为空时扩展生成一次 32 字节 hex token 并持久化到 workspace 存储；外部 agent 配置按原样嵌入。 |
 
 ### 协议工具链检测（PA-007）
 

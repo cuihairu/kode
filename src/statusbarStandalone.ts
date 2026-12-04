@@ -21,10 +21,17 @@
 // tests/statusbarStandalone.test.ts.
 
 import { l10nText } from './nlsRuntime';
+import { buildKodeMcpHttpAgentConfig } from './backend/kodeMcpHttp';
 
 /** Aggregate QuickPick commands (the new click targets of the core/MCP lights). */
 export const CORE_STATUS_QUICK_PICK_COMMAND = 'kbengine.core.statusQuickPick';
 export const MCP_STATUS_QUICK_PICK_COMMAND = 'kbengine.mcp.statusQuickPick';
+
+/** Transport switch command (MCP-HTTP-003): executed with ['stdio' | 'http']. */
+export const KODE_MCP_SET_TRANSPORT_COMMAND = 'kbengine.mcp.setTransport';
+
+/** External-agent config copy command (MCP-HTTP-003): QuickPick over both forms. */
+export const KODE_MCP_COPY_AGENT_CONFIG_COMMAND = 'kbengine.mcp.copyAgentConfig';
 
 /** Standalone-terminal runner commands (one per light). */
 export const CORE_STANDALONE_TERMINAL_COMMAND = 'kbengine.core.standaloneTerminal';
@@ -42,6 +49,8 @@ export interface KodeStatusQuickPickItem {
   description?: string;
   detail?: string;
   command?: string;
+  /** Arguments passed to executeCommand when dispatching `command` (MCP-HTTP-003: the transport rows). */
+  commandArgs?: unknown[];
   copyText?: string;
   /** Toast shown after the clipboard write; defaults to the generic copied notice. */
   copyToast?: string;
@@ -60,6 +69,17 @@ export interface McpStatusQuickPickDeps {
   mcpBinary: string;
   /** kbengine.mcp.enabled current value (drives the toggle item label) */
   enabled: boolean;
+  /** kbengine.mcp.transport current value (drives the transport rows + copy form; MCP-HTTP-003); defaults to stdio */
+  transport?: 'stdio' | 'http';
+  /** kbengine.mcp.httpPort current value (drives the HTTP row label + copy texts); defaults to 9361 */
+  httpPort?: number;
+  /**
+   * Effective HTTP bearer token (setting or persisted generated one); null
+   * keeps the HTTP rows honest without embedding a secret. The token never
+   * renders into a label or detail -- it only rides inside copyText, which
+   * goes straight to the clipboard.
+   */
+  httpToken?: string | null;
 }
 
 /**
@@ -182,16 +202,20 @@ export function buildCoreStatusQuickPickItems(
 }
 
 /**
- * MCP light aggregate items (STATUS-STANDALONE-001 ②): enable toggle (the
- * previous hard-bound kbengine.mcp.toggle, kept as a child item), copy the
- * external client config (claude mcp add kode-mcp -- <bin>), run kode-mcp in
- * a standalone terminal. Same honesty rules as the core face.
+ * MCP light aggregate items (STATUS-STANDALONE-001 ② + MCP-HTTP-003): enable
+ * toggle (the previous hard-bound kbengine.mcp.toggle, kept as a child item),
+ * the transport rows (stdio / HTTP, check on the current one, each writing
+ * kbengine.mcp.transport), the external-agent config copy rows (stdio form
+ * for stdio; claude command + .mcp.json snippet for HTTP), and the standalone
+ * terminal runner. Same honesty rules as the core face. The token never
+ * renders into a label or detail -- it only rides inside copyText.
  */
 export function buildMcpStatusQuickPickItems(
   deps: McpStatusQuickPickDeps
 ): KodeStatusQuickPickItem[] {
   const built = deps.mcpBinary !== '';
-  const copyLabel = l10nText('$(clippy) Copy external client config (claude mcp add kode-mcp)');
+  const transport = deps.transport ?? 'stdio';
+  const httpPort = deps.httpPort ?? 9361;
   const items: KodeStatusQuickPickItem[] = [
     { label: l10nText('Kode MCP (built-in)'), kind: 'action' },
     {
@@ -201,22 +225,85 @@ export function buildMcpStatusQuickPickItems(
       // Same id as kodeMcpHost's KODE_MCP_TOGGLE_COMMAND (literal, see above).
       command: 'kbengine.mcp.toggle',
       kind: 'action'
+    },
+    {
+      label: transport === 'stdio'
+        ? l10nText('$(check) Transport: stdio (one server per workspace folder)')
+        : l10nText('$(circle-outline) Transport: stdio (one server per workspace folder)'),
+      command: KODE_MCP_SET_TRANSPORT_COMMAND,
+      commandArgs: ['stdio'],
+      kind: 'action'
+    },
+    {
+      label: transport === 'http'
+        ? l10nText('$(check) Transport: HTTP (127.0.0.1:{port}, one converged endpoint)', {
+            port: String(httpPort)
+          })
+        : l10nText('$(circle-outline) Transport: HTTP (127.0.0.1:{port}, one converged endpoint)', {
+            port: String(httpPort)
+          }),
+      command: KODE_MCP_SET_TRANSPORT_COMMAND,
+      commandArgs: ['http'],
+      kind: 'action'
     }
   ];
-  items.push(
-    built
-      ? {
-          label: copyLabel,
-          copyText: buildKodeMcpExternalConfigCommand(deps.mcpBinary),
-          copyToast: copiedExternalConfigNotice(buildKodeMcpExternalConfigCommand(deps.mcpBinary)),
+  if (transport === 'http') {
+    const tokenReady = typeof deps.httpToken === 'string' && deps.httpToken !== '';
+    const addr = `127.0.0.1:${httpPort}`;
+    const claudeCopyLabel = l10nText(
+      '$(clippy) Copy external agent config (claude mcp add, HTTP)'
+    );
+    const jsonCopyLabel = l10nText('$(clippy) Copy external agent config (.mcp.json, HTTP)');
+    if (built && tokenReady) {
+      const config = buildKodeMcpHttpAgentConfig(addr, deps.httpToken as string);
+      items.push(
+        {
+          label: claudeCopyLabel,
+          copyText: config.claudeCommand,
+          copyToast: copiedExternalConfigNotice(config.claudeCommand),
+          kind: 'action'
+        },
+        {
+          label: jsonCopyLabel,
+          copyText: config.mcpJsonSnippet,
+          copyToast: copiedExternalConfigNotice('.mcp.json snippet'),
           kind: 'action'
         }
-      : {
-          label: `$(circle-slash) ${copyLabel}`,
-          description: kodeMcpNotBuiltNotice(),
+      );
+    } else {
+      const why = built
+        ? l10nText('HTTP token not generated yet; flip to HTTP once and it is created')
+        : kodeMcpNotBuiltNotice();
+      items.push(
+        {
+          label: `$(circle-slash) ${claudeCopyLabel}`,
+          description: why,
+          kind: 'action'
+        },
+        {
+          label: `$(circle-slash) ${jsonCopyLabel}`,
+          description: why,
           kind: 'action'
         }
-  );
+      );
+    }
+  } else {
+    const copyLabel = l10nText('$(clippy) Copy external client config (claude mcp add kode-mcp)');
+    items.push(
+      built
+        ? {
+            label: copyLabel,
+            copyText: buildKodeMcpExternalConfigCommand(deps.mcpBinary),
+            copyToast: copiedExternalConfigNotice(buildKodeMcpExternalConfigCommand(deps.mcpBinary)),
+            kind: 'action'
+          }
+        : {
+            label: `$(circle-slash) ${copyLabel}`,
+            description: kodeMcpNotBuiltNotice(),
+            kind: 'action'
+          }
+    );
+  }
   items.push({
     label: l10nText('$(terminal) Run kode-mcp in a standalone terminal'),
     command: MCP_STANDALONE_TERMINAL_COMMAND,

@@ -991,5 +991,19 @@
   "{target} value {value} is out of range for {expected} as declared in {source}": "{target} 的值 {value} 超出 {expected}（声明于 {source}）的范围",
   "●●●●●● (RSA ciphertext, not decrypted)": "●●●●●●(RSA 密文,不解读)",
   "●●●●●● (plaintext, connection only)": "●●●●●●(明文可读,仅连接用)",
-  "✓ selected": "✓ 已选"
+  "✓ selected": "✓ 已选",
+  "$(check) Transport: stdio (one server per workspace folder)": "$(check) 传输方式：stdio（每 workspace folder 一个服务器）",
+  "$(circle-outline) Transport: stdio (one server per workspace folder)": "$(circle-outline) 传输方式：stdio（每 workspace folder 一个服务器）",
+  "$(check) Transport: HTTP (127.0.0.1:{port}, one converged endpoint)": "$(check) 传输方式：HTTP（127.0.0.1:{port}，整窗单一端点）",
+  "$(circle-outline) Transport: HTTP (127.0.0.1:{port}, one converged endpoint)": "$(circle-outline) 传输方式：HTTP（127.0.0.1:{port}，整窗单一端点）",
+  "$(clippy) Copy external agent config (claude mcp add, HTTP)": "$(clippy) 复制外部 agent 配置（claude mcp add，HTTP）",
+  "$(clippy) Copy external agent config (.mcp.json, HTTP)": "$(clippy) 复制外部 agent 配置（.mcp.json，HTTP）",
+  "HTTP token not generated yet; flip to HTTP once and it is created": "HTTP token 尚未生成；切到 HTTP 一次即自动创建",
+  "No HTTP token yet: flip the MCP transport to HTTP once and it is generated": "还没有 HTTP token：把 MCP 传输方式切到 HTTP 一次即自动生成",
+  "$(clippy) claude mcp add command (HTTP)": "$(clippy) claude mcp add 命令（HTTP）",
+  "Paste into a terminal to register the endpoint with Claude Code": "粘贴到终端即可把该端点注册进 Claude Code",
+  "$(clippy) .mcp.json snippet (HTTP)": "$(clippy) .mcp.json 片段（HTTP）",
+  "Paste into a .mcp.json for HTTP-capable MCP hosts": "粘贴进 .mcp.json，供支持 HTTP 的 MCP 宿主使用",
+  "Copy the external agent config for the HTTP endpoint": "复制 HTTP 端点的外部 agent 配置",
+  "Copied to the clipboard": "已复制到剪贴板"
 }

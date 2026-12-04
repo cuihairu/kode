@@ -546,6 +546,9 @@ Iron rule: the switch governs the interactive serving lane and is a live kill-sw
 | Setting | Type | Default | Purpose |
 | --- | --- | --- | --- |
 | `kbengine.mcp.enabled` | boolean | `true` | Built-in Kode MCP server definition (VS Code native MCP API, VS Code ≥ 1.101): with the `kode-mcp` binary present the extension registers one stdio server per workspace folder (command = binary path, args = [assets root]); servers appear in the native MCP servers view by default and the status bar `$(plug) Kode MCP` item toggles this. Binary missing → no registration (nothing fabricated); older hosts fall back to status-bar-only probing. Enablement details: [Kode MCP guide](https://cuihairu.github.io/kode/guide/kode-mcp-enablement) |
+| `kbengine.mcp.transport` | string | `"stdio"` | Kode MCP transport: `stdio` = one `kode-mcp` server per workspace folder (default); `http` = one converged streamable HTTP endpoint per window (`127.0.0.1:<httpPort>/mcp`, Bearer token). See [Kode MCP enablement](./kode-mcp-enablement.md). |
+| `kbengine.mcp.httpPort` | number | `9361` | Fixed loopback port for the HTTP transport; a taken port refuses to start (no drift). `0` = OS-assigned (VS Code-internal only; external agent configs need a stable port). |
+| `kbengine.mcp.httpToken` | string | `""` | Bearer token for the HTTP transport. When empty the extension generates a 32-byte hex token once and persists it in workspace storage; external agent configs embed it verbatim. |
 
 ### Protocol Tooling Detection (PA-007)
 

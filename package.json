@@ -135,6 +135,8 @@
     "onCommand:kbengine.mcp.toggle",
     "onCommand:kbengine.mcp.statusQuickPick",
     "onCommand:kbengine.mcp.standaloneTerminal",
+    "onCommand:kbengine.mcp.setTransport",
+    "onCommand:kbengine.mcp.copyAgentConfig",
     "onCommand:kbengine.generator.templates",
     "onCommand:kbengine.clientSdk.generate",
     "onCommand:kbengine.def.analyze",
@@ -1417,6 +1419,14 @@
       {
         "command": "kbengine.mcp.standaloneTerminal",
         "title": "%kbengine.command.mcp.standaloneTerminal.title%"
+      },
+      {
+        "command": "kbengine.mcp.setTransport",
+        "title": "%kbengine.command.mcp.setTransport.title%"
+      },
+      {
+        "command": "kbengine.mcp.copyAgentConfig",
+        "title": "%kbengine.command.mcp.copyAgentConfig.title%"
       },
       {
         "command": "kbengine.hotReload.releasePreview",
@@ -2897,6 +2907,26 @@
             "type": "boolean",
             "default": true,
             "markdownDescription": "%kbengine.config.mcp.enabled.description%"
+          },
+          "kbengine.mcp.transport": {
+            "type": "string",
+            "enum": ["stdio", "http"],
+            "default": "stdio",
+            "markdownDescription": "%kbengine.config.mcp.transport.description%",
+            "markdownEnumDescriptions": [
+              "%kbengine.config.mcp.transport.enum.stdio%",
+              "%kbengine.config.mcp.transport.enum.http%"
+            ]
+          },
+          "kbengine.mcp.httpPort": {
+            "type": "number",
+            "default": 9361,
+            "markdownDescription": "%kbengine.config.mcp.httpPort.description%"
+          },
+          "kbengine.mcp.httpToken": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "%kbengine.config.mcp.httpToken.description%"
           }
         }
       },

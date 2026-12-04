@@ -134,6 +134,56 @@ node scripts/npm-package.mjs smoke    # 在暂存二进制上跑真实 MCP 握�
 node scripts/npm-package.mjs sizes     # tarball 与二进制的体积
 ```
 
+## HTTP 传输（每窗口单端点，随 streamable HTTP 批次落地）
+
+除默认 stdio 传输（每个 MCP 客户端一个子进程）外，扩展可以把 kode-mcp 宿主为
+窗口内所有客户端共享的**单个 streamable HTTP 端点**。在扩展设置里切换：
+
+| 设置 | 默认值 | 含义 |
+|---|---|---|
+| `kbengine.mcp.transport` | `stdio` | `http` 切到收敛的 HTTP 端点；definition provider 会自行拉起 `kode-mcp --http ...`。 |
+| `kbengine.mcp.httpPort` | `9361` | 固定回环端口。端口已被占用时二进制直接非零退出（不静默漂移）。`0` 表示由系统分配端口——只适合 VS Code 内部使用，外部配置需要稳定端口。 |
+| `kbengine.mcp.httpToken` | `""` | Bearer token。为空时扩展生成一次 32 字节 hex token 并持久化到 workspace 存储——外部 agent 配置是静态文本，token 漂移等于配置作废。 |
+
+HTTP 模式下扩展的行为：
+
+- 每窗口拉起一个 `kode-mcp <roots...> --http 127.0.0.1:<port> --token <token>`
+  子进程，**全部 workspace 文件夹的 assets 根都在同一条 argv 上**（多根收敛；
+  stdio 则是每文件夹一个服务）。
+- 等待二进制的 stderr 行 `KODE_MCP_HTTP_READY addr=127.0.0.1:<port>`（最长
+  60 秒；全量启动会先解析完语料才绑定监听），然后注册
+  `http://127.0.0.1:<port>/mcp` 的 definition。
+- 窗口关闭或传输切回 stdio 时杀掉子进程。
+
+服务端只绑定回环地址，非回环地址设计上直接拒绝；每个请求必须携带
+`Authorization: Bearer <token>`，token 永不进日志。
+
+外部 agent 使用同一端点——两种形态都可从 MCP 状态 QuickPick（点击 MCP 灯）
+复制，或从命令面板运行**复制 Kode MCP 外部 agent 配置**：
+
+```
+claude mcp add --transport http kode-mcp http://127.0.0.1:9361/mcp -H "Authorization: Bearer <token>"
+```
+
+```json
+{
+  "mcpServers": {
+    "kode-mcp": {
+      "type": "http",
+      "url": "http://127.0.0.1:9361/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+也可以自己在终端拉起 HTTP 端点（适合一次性 agent 会话）：
+
+```
+kode-mcp /abs/path/to/assets --http 127.0.0.1:9361 --token <64 位 hex token>
+# stderr 输出：KODE_MCP_HTTP_READY addr=127.0.0.1:9361
+```
+
 ## Claude Code — `.mcp.json`（项目根）
 
 ```json

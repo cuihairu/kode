@@ -10,7 +10,9 @@ import {
   CORE_STANDALONE_TERMINAL_COMMAND,
   MCP_STATUS_QUICK_PICK_COMMAND,
   MCP_STANDALONE_TERMINAL_COMMAND,
-  TELNET_STANDALONE_TERMINAL_COMMAND
+  TELNET_STANDALONE_TERMINAL_COMMAND,
+  KODE_MCP_SET_TRANSPORT_COMMAND,
+  KODE_MCP_COPY_AGENT_CONFIG_COMMAND
 } from '../src/statusbarStandalone';
 import { buildTelnetQuickPickItems, TELNET_STANDALONE_COMMAND } from '../src/telnetStatusBarQuickPick';
 import type { TelnetProbeState } from '../src/telnetService';
@@ -55,7 +57,9 @@ const NEW_COMMANDS = [
   CORE_STANDALONE_TERMINAL_COMMAND,
   MCP_STATUS_QUICK_PICK_COMMAND,
   MCP_STANDALONE_TERMINAL_COMMAND,
-  TELNET_STANDALONE_TERMINAL_COMMAND
+  TELNET_STANDALONE_TERMINAL_COMMAND,
+  KODE_MCP_SET_TRANSPORT_COMMAND,
+  KODE_MCP_COPY_AGENT_CONFIG_COMMAND
 ];
 
 const states = (...values: TelnetProbeState[]) => values;
@@ -163,6 +167,69 @@ describe('buildMcpStatusQuickPickItems (MCP 灯聚合项)', () => {
     const runRow = items.find(item => item.command === MCP_STANDALONE_TERMINAL_COMMAND);
     expect(runRow).toBeDefined();
     expect(runRow?.description).toContain('cargo build');
+  });
+
+  it('defaults (no transport/httpPort) keep the stdio face verbatim', () => {
+    const items = buildMcpStatusQuickPickItems({ mcpBinary: '/x/kode-mcp', enabled: true });
+    const transportRows = items.filter(item => item.command === KODE_MCP_SET_TRANSPORT_COMMAND);
+    expect(transportRows).toHaveLength(2);
+    // stdio is the checked row; HTTP unchecked; ports default to 9361
+    expect(transportRows[0].label).toContain('$(check)');
+    expect(transportRows[1].label).toContain('9361');
+    expect(transportRows[1].label).not.toContain('$(check)');
+    // stdio copy face: exactly one copy row, the claude mcp add line
+    const copyRows = items.filter(item => item.copyText !== undefined);
+    expect(copyRows).toHaveLength(1);
+    expect(copyRows[0].copyText).toBe('claude mcp add kode-mcp -- /x/kode-mcp');
+    // transport rows carry their target as commandArgs
+    expect(transportRows[0].commandArgs).toEqual(['stdio']);
+    expect(transportRows[1].commandArgs).toEqual(['http']);
+  });
+
+  it('http transport: two copy rows embed the token, never in a label', () => {
+    const items = buildMcpStatusQuickPickItems({
+      mcpBinary: '/x/kode-mcp',
+      enabled: true,
+      transport: 'http',
+      httpPort: 9361,
+      httpToken: 'sekrit123'
+    });
+    const httpRow = items.find(
+      item => item.command === KODE_MCP_SET_TRANSPORT_COMMAND &&
+        (item.commandArgs ?? [])[0] === 'http'
+    );
+    expect(httpRow?.label).toContain('$(check)');
+    const copyRows = items.filter(item => item.copyText !== undefined);
+    expect(copyRows).toHaveLength(2);
+    const claudeRow = copyRows.find(row => row.copyText!.includes('claude mcp add'));
+    expect(claudeRow?.copyText).toContain('--transport http');
+    expect(claudeRow?.copyText).toContain('http://127.0.0.1:9361/mcp');
+    expect(claudeRow?.copyText).toContain('Bearer sekrit123');
+    const jsonRow = copyRows.find(row => row.copyText!.includes('mcpServers'));
+    expect(jsonRow?.copyText).toContain('"type": "http"');
+    expect(jsonRow?.copyText).toContain('Bearer sekrit123');
+    // the token never renders into a label or description
+    for (const item of items) {
+      expect(item.label.includes('sekrit123'), 'token must stay out of labels').toBe(false);
+      expect((item.description ?? '').includes('sekrit123'), 'token must stay out of descriptions').toBe(false);
+    }
+  });
+
+  it('http transport without a token: copy rows grey out honestly', () => {
+    const items = buildMcpStatusQuickPickItems({
+      mcpBinary: '/x/kode-mcp',
+      enabled: true,
+      transport: 'http',
+      httpPort: 9361,
+      httpToken: null
+    });
+    const copyRows = items.filter(item => item.copyText !== undefined);
+    expect(copyRows).toHaveLength(0);
+    const greyed = items.filter(item => item.label.includes('$(circle-slash)'));
+    expect(greyed.length).toBeGreaterThanOrEqual(2);
+    for (const item of greyed) {
+      expect(item.description).toBeTruthy();
+    }
   });
 });
 

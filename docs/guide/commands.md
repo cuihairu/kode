@@ -1449,7 +1449,7 @@ The flow graph panel supports:
 - Purpose: the status-bar Kode MCP light click face (STATUS-STANDALONE-001) — an aggregate QuickPick whose toggle row runs the same `kbengine.mcp.toggle` command as before; the native MCP server list still refreshes via `onDidChange`
 - Entries: the status-bar Kode MCP light (priority 93)
 - Behavior:
-  - Rows: the built-in MCP header / enable toggle (label adapts to the current `kbengine.mcp.enabled` value) / copy the external client config (`claude mcp add kode-mcp -- <binary>`, stdio form; the HTTP form lands with MCP-HTTP-001) / run kode-mcp in a standalone terminal
+  - Rows: the built-in MCP header / enable toggle (label adapts to the current `kbengine.mcp.enabled` value) / the two transport rows (stdio / HTTP, check on the current one, each runs `kbengine.mcp.setTransport`; MCP-HTTP-003) / copy the external client config (`claude mcp add kode-mcp -- <binary>` for stdio; the claude command + `.mcp.json` snippet pair for HTTP, token only inside the copied text) / run kode-mcp in a standalone terminal
   - Same honesty rules as the core face: with no built kode-mcp binary the copy row greys out with the not-built notice and the run row delivers the notice via its command body
 
 ### `kbengine.mcp.standaloneTerminal`
@@ -1460,6 +1460,26 @@ The flow graph panel supports:
 - Behavior:
   - With a probed binary: opens a terminal named `kode-mcp` and sends the binary path
   - Without a built binary: an info notice points at `cargo build -p kode-mcp --release`; no terminal is created
+
+### `kbengine.mcp.setTransport`
+
+- Title: `Set Kode MCP Transport`
+- Purpose: write `kbengine.mcp.transport` (`stdio` | `http`; MCP-HTTP-003, design frozen in docs/design/mcp-http-transport.md). `stdio` (default) keeps the per-folder stdio servers exactly as before; `http` swaps the whole window to one converged HTTP endpoint — the extension spawns `kode-mcp <roots...> --http 127.0.0.1:<port> --token <t>` (Bearer auth, loopback-only), waits for the stderr `KODE_MCP_HTTP_READY addr=...` line, and registers an `McpHttpServerDefinition`
+- Entries: the two transport rows of the MCP status QuickPick (`kbengine.mcp.statusQuickPick`); the command is also palette-reachable
+- Behavior:
+  - The write is section-relative at Global scope (same convention as the toggle face); the next native list refresh restarts the child with the new argv — no reload needed
+  - The HTTP child is owned by the extension host and killed on dispose (window close / transport flip)
+  - A fixed port that is already taken makes the child exit non-zero: the endpoint simply does not register (an honest error toast once), no port drift — external agent configs are static text
+
+### `kbengine.mcp.copyAgentConfig`
+
+- Title: `Copy Kode MCP External Agent Config`
+- Purpose: put the external-agent onboarding texts for the current transport on the clipboard (MCP-HTTP-003). `stdio`: the `claude mcp add kode-mcp -- <binary>` line; `http`: a QuickPick over the `claude mcp add --transport http kode-mcp http://127.0.0.1:<port>/mcp -H "Authorization: Bearer <token>"` line and the generic `.mcp.json` servers snippet
+- Entries: palette; the MCP status QuickPick carries the same texts as inline copy rows
+- Behavior:
+  - The token is embedded in the copied text and never rendered or logged — it goes straight to the clipboard
+  - With `kbengine.mcp.httpToken` empty, the token is generated once (32-byte hex) and persisted into workspace storage: secret stability mirrors the fixed port (drift voids external configs)
+  - Before any HTTP start there is no token to copy: the command says so instead of minting one for a stdio-only user
 
 ### `kbengine.discovery.report`
 

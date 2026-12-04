@@ -991,5 +991,19 @@
   "{target} value {value} is out of range for {expected} as declared in {source}": "{target} value {value} is out of range for {expected} as declared in {source}",
   "●●●●●● (RSA ciphertext, not decrypted)": "●●●●●● (RSA ciphertext, not decrypted)",
   "●●●●●● (plaintext, connection only)": "●●●●●● (plaintext, connection only)",
-  "✓ selected": "✓ selected"
+  "✓ selected": "✓ selected",
+  "$(check) Transport: stdio (one server per workspace folder)": "$(check) Transport: stdio (one server per workspace folder)",
+  "$(circle-outline) Transport: stdio (one server per workspace folder)": "$(circle-outline) Transport: stdio (one server per workspace folder)",
+  "$(check) Transport: HTTP (127.0.0.1:{port}, one converged endpoint)": "$(check) Transport: HTTP (127.0.0.1:{port}, one converged endpoint)",
+  "$(circle-outline) Transport: HTTP (127.0.0.1:{port}, one converged endpoint)": "$(circle-outline) Transport: HTTP (127.0.0.1:{port}, one converged endpoint)",
+  "$(clippy) Copy external agent config (claude mcp add, HTTP)": "$(clippy) Copy external agent config (claude mcp add, HTTP)",
+  "$(clippy) Copy external agent config (.mcp.json, HTTP)": "$(clippy) Copy external agent config (.mcp.json, HTTP)",
+  "HTTP token not generated yet; flip to HTTP once and it is created": "HTTP token not generated yet; flip to HTTP once and it is created",
+  "No HTTP token yet: flip the MCP transport to HTTP once and it is generated": "No HTTP token yet: flip the MCP transport to HTTP once and it is generated",
+  "$(clippy) claude mcp add command (HTTP)": "$(clippy) claude mcp add command (HTTP)",
+  "Paste into a terminal to register the endpoint with Claude Code": "Paste into a terminal to register the endpoint with Claude Code",
+  "$(clippy) .mcp.json snippet (HTTP)": "$(clippy) .mcp.json snippet (HTTP)",
+  "Paste into a .mcp.json for HTTP-capable MCP hosts": "Paste into a .mcp.json for HTTP-capable MCP hosts",
+  "Copy the external agent config for the HTTP endpoint": "Copy the external agent config for the HTTP endpoint",
+  "Copied to the clipboard": "Copied to the clipboard"
 }

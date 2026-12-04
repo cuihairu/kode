@@ -33,6 +33,7 @@
 // (kode-mcp --probe 子进程应答即杀,不留孤儿),与真实 MCP 服务进程互不相干。
 
 import * as vscode from 'vscode';
+import { l10nText } from '../nlsRuntime';
 import {
   coreStatusBarText,
   coreStatusBarTooltip,
@@ -42,7 +43,16 @@ import {
   type KodeMcpProbeFace
 } from '../backend/kodeServiceStatus';
 import type { KodeMcpProbeResult } from '../kodeMcpHealthProbe';
-import { KODE_MCP_ENABLED_SETTING } from '../kodeMcpHost';
+import {
+  KODE_MCP_ENABLED_SETTING,
+  KODE_MCP_HTTP_PORT_SETTING,
+  KODE_MCP_HTTP_TOKEN_SETTING,
+  readKodeMcpTransport
+} from '../kodeMcpHost';
+import {
+  buildKodeMcpHttpAgentConfig,
+  readOrCreateKodeMcpHttpToken
+} from '../backend/kodeMcpHttp';
 import { registerCoreRediscoveryRefresh } from '../kodeCoreGateWiring';
 import {
   buildCoreStatusQuickPickItems,
@@ -56,6 +66,8 @@ import {
   kodeMcpNotBuiltNotice,
   coreStatusQuickPickPlaceholder,
   mcpStatusQuickPickPlaceholder,
+  KODE_MCP_SET_TRANSPORT_COMMAND,
+  KODE_MCP_COPY_AGENT_CONFIG_COMMAND,
   type KodeStatusQuickPickItem
 } from '../statusbarStandalone';
 
@@ -151,7 +163,7 @@ export function setupKodeServiceStatusBar(
       return;
     }
     if (chosen.command) {
-      await vscode.commands.executeCommand(chosen.command);
+      await vscode.commands.executeCommand(chosen.command, ...(chosen.commandArgs ?? []));
       return;
     }
     if (chosen.copyText !== undefined) {
@@ -179,17 +191,78 @@ export function setupKodeServiceStatusBar(
       await dispatchStatusQuickPick(
         buildMcpStatusQuickPickItems({
           mcpBinary: deps.probeMcpBinary(),
-          enabled: readMcpEnabled()
+          enabled: readMcpEnabled(),
+          transport: readMcpTransport(),
+          httpPort: readMcpHttpPort(),
+          httpToken: await resolveMcpHttpTokenForFaces()
         }),
         mcpStatusQuickPickPlaceholder()
       );
+    }
+  );
+
+  // MCP-HTTP-003: transport switch (the QuickPick transport rows land here
+  // with ['stdio' | 'http']). Writing the section-relative key mirrors the
+  // toggle face (a fully qualified name would write kbengine.kbengine.mcp.*).
+  const setMcpTransport = vscode.commands.registerCommand(
+    KODE_MCP_SET_TRANSPORT_COMMAND,
+    async (transport?: string) => {
+      const next = transport === 'http' ? 'http' : 'stdio';
+      const config = vscode.workspace.getConfiguration('kbengine');
+      await config.update(
+        'mcp.transport',
+        next,
+        vscode.ConfigurationTarget.Global
+      );
+    }
+  );
+
+  // MCP-HTTP-003: the external-agent config copy face (palette-reachable
+  // version of the QuickPick copy rows). Both forms embed the token, so the
+  // token goes straight to the clipboard and is never rendered or logged.
+  const copyAgentConfig = vscode.commands.registerCommand(
+    KODE_MCP_COPY_AGENT_CONFIG_COMMAND,
+    async () => {
+      const token = await resolveMcpHttpTokenForFaces();
+      if (!token) {
+        void vscode.window.showInformationMessage(
+          l10nText(
+            'No HTTP token yet: flip the MCP transport to HTTP once and it is generated'
+          )
+        );
+        return;
+      }
+      const addr = `127.0.0.1:${readMcpHttpPort()}`;
+      const config = buildKodeMcpHttpAgentConfig(addr, token);
+      const picked = await vscode.window.showQuickPick(
+        [
+          {
+            label: l10nText('$(clippy) claude mcp add command (HTTP)'),
+            detail: l10nText('Paste into a terminal to register the endpoint with Claude Code'),
+            form: config.claudeCommand as string | undefined
+          },
+          {
+            label: l10nText('$(clippy) .mcp.json snippet (HTTP)'),
+            detail: l10nText('Paste into a .mcp.json for HTTP-capable MCP hosts'),
+            form: config.mcpJsonSnippet as string | undefined
+          }
+        ],
+        { placeHolder: l10nText('Copy the external agent config for the HTTP endpoint') }
+      );
+      if (!picked || picked.form === undefined) {
+        return;
+      }
+      await vscode.env.clipboard.writeText(picked.form);
+      void vscode.window.showInformationMessage(l10nText('Copied to the clipboard'));
     }
   );
   context.subscriptions.push(
     runCoreStandalone,
     runMcpStandalone,
     coreStatusQuickPick,
-    mcpStatusQuickPick
+    mcpStatusQuickPick,
+    setMcpTransport,
+    copyAgentConfig
   );
 
   // RUST-136 增量⑤:引擎版本行数据=检测链探测结果,一次探测缓存,引擎根配置
@@ -203,6 +276,28 @@ export function setupKodeServiceStatusBar(
 
   const readMcpEnabled = (): boolean =>
     vscode.workspace.getConfiguration('kbengine').get<boolean>('mcp.enabled', true);
+
+  const readMcpTransport = readKodeMcpTransport;
+
+  const readMcpHttpPort = (): number =>
+    vscode.workspace.getConfiguration().get<number>(KODE_MCP_HTTP_PORT_SETTING, 9361);
+
+  // Effective HTTP token for the QuickPick/copy faces: the explicit setting
+  // wins; otherwise the persisted generated one. Generation is lazy -- a
+  // stdio-only user never mints a token. A null here renders the HTTP copy
+  // rows greyed out honestly.
+  const resolveMcpHttpTokenForFaces = async (): Promise<string | null> => {
+    const configured = vscode.workspace
+      .getConfiguration()
+      .get<string>(KODE_MCP_HTTP_TOKEN_SETTING, '');
+    if (configured !== '') {
+      return configured;
+    }
+    if (readMcpTransport() !== 'http') {
+      return null;
+    }
+    return await readOrCreateKodeMcpHttpToken(context.workspaceState);
+  };
 
   const renderMcp = (): void => {
     const mcpFound = deps.probeMcpBinary() !== '';

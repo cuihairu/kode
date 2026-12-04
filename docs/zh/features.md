@@ -575,6 +575,9 @@
 | `kbengine.core.serverPath` | `""` | kode-server 二进制路径（cargo build -p kode-server 产物）；`rust` 服务轨道与影子比对共用；留空自动按扩展根下 target/{debug,release}/kode-server 探测，探测也落空时 backend=rust 回落 ts（不启动进程） |
 | `kbengine.core.shadow.timeoutMs` | `2000` | 影子比对镜像请求超时（毫秒）；超时只记差异日志 rust-timeout，不影响 TS 服务路径 |
 | `kbengine.mcp.enabled` | `true` | 内建 Kode MCP 服务器定义（VS Code 原生 MCP API，≥1.101）：每工作区文件夹一个 kode-mcp stdio 服务器（command=发现的二进制、args=[资产根]）；状态栏项点击切换；二进制缺失或老宿主=诚实不注册回落 —— `src/kodeMcpHost.ts`、`src/backend/kodeMcpDefinitions.ts` |
+| `kbengine.mcp.transport` | `"stdio"` | HTTP 传输面（MCP-HTTP-003）：`http` 把窗口收敛到单个 streamable HTTP 端点（`127.0.0.1:<httpPort>/mcp`），全部 workspace 根同一条 argv（stdio = 每文件夹一个服务器，默认）—— `src/kodeMcpHost.ts`、`src/kodeMcpHttp.ts` |
+| `kbengine.mcp.httpPort` | `9361` | HTTP 传输的固定回环端口；端口被占即拒启（不漂移），`0` = 系统分配（仅 VS Code 内部可用；外部 agent 配置需要稳定端口）—— `crates/kode-mcp/src/http.rs` |
+| `kbengine.mcp.httpToken` | `""` | HTTP 传输的 Bearer token；为空时生成一次 32 字节 hex 并持久化到 workspace 存储；仅回环绑定 + 必须 Bearer，token 永不进日志 —— `src/backend/kodeMcpHttp.ts`、`src/mcpHttpProcess.ts` |
 | `kbengine.managedDir` | `".kbengine"` | kode 托管目录名（2026-11-25 起在 contributes 声明；改名后自动重建；非法路径字符按 `.kbengine` 兜底） |
 | `kbengine.entity.builtinProperties` | `true` | 内建属性 hover + `self.` 补全（分面），以及 def 声明属性类型 / 数组元素类型 hover — `src/languageProviders.ts:400,561` |
 | `kbengine.entity.receiverSections` | `true` | hover/F12/RPC 镜的接收者段过滤 — `src/languageProviders.ts:515,3374,3897` |

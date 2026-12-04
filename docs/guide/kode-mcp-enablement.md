@@ -145,6 +145,60 @@ node scripts/npm-package.mjs sizes     # tarball and binary sizes
 ```
 
 
+## HTTP transport (one endpoint per window, since the streamable HTTP batch)
+
+Besides the default stdio transport (one child process per MCP client), the
+extension can host kode-mcp as a **single streamable HTTP endpoint** shared by
+every client in the window. Flip it in the extension's settings:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `kbengine.mcp.transport` | `stdio` | `http` switches to the converged HTTP endpoint; the definition provider then spawns `kode-mcp --http ...` itself. |
+| `kbengine.mcp.httpPort` | `9361` | Fixed loopback port. A port that is already taken makes the binary exit non-zero (no silent drift). `0` asks the OS for a port — only useful inside VS Code, because external configs need a stable port. |
+| `kbengine.mcp.httpToken` | `""` | Bearer token. When empty, the extension generates a 32-byte hex token once and persists it in workspace storage — external agent configs are static text, so a drifting token would void them. |
+
+What the extension does in HTTP mode:
+
+- Spawns one `kode-mcp <roots...> --http 127.0.0.1:<port> --token <token>`
+  child per window with **all workspace folders' assets roots on the same
+  argv** (multi-root convergence; stdio instead spawns one server per folder).
+- Waits for the binary's stderr line `KODE_MCP_HTTP_READY addr=127.0.0.1:<port>`
+  (up to 60 s; full-corpus startup parses everything before the listener
+  binds), then registers a `http://127.0.0.1:<port>/mcp` definition.
+- Kills the child when the window closes or the transport flips back.
+
+The server only ever binds loopback and refuses a non-loopback address by
+design; every request must carry `Authorization: Bearer <token>`, and the
+token is never logged.
+
+External agents get the same endpoint — copy either form from the MCP status
+QuickPick (click the MCP light) or run **Copy Kode MCP External Agent Config**
+from the palette:
+
+```
+claude mcp add --transport http kode-mcp http://127.0.0.1:9361/mcp -H "Authorization: Bearer <token>"
+```
+
+```json
+{
+  "mcpServers": {
+    "kode-mcp": {
+      "type": "http",
+      "url": "http://127.0.0.1:9361/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+You can also start the HTTP endpoint yourself in a terminal (useful for
+one-off agent sessions):
+
+```
+kode-mcp /abs/path/to/assets --http 127.0.0.1:9361 --token <64-hex-token>
+# stderr prints: KODE_MCP_HTTP_READY addr=127.0.0.1:9361
+```
+
 ## Claude Code — `.mcp.json` (project root)
 
 ```json

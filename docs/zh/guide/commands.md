@@ -1264,6 +1264,44 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
   - 老版 VS Code 无原生 MCP API：激活时 feature-detect 跳过注册，命令仍翻转设置与状态栏态——绝不静默拉起 MCP 进程
   - 每文件夹资产根走与扫描器同一发现链（`kbengine.assetsRoot` 配置 → 约定链 → 深探针）；解析落空的文件夹跳过，不硬造根
 
+### `kbengine.mcp.statusQuickPick`
+
+- 标题：`Kode MCP: Actions (toggle / copy external client config / run in standalone terminal)`
+- 作用：状态栏 Kode MCP 灯的点击面（STATUS-STANDALONE-001）——聚合 QuickPick，启停行走与既有 `kbengine.mcp.toggle` 相同的命令；原生 MCP 服务器列表仍经 `onDidChange` 刷新
+- 入口：状态栏 Kode MCP 灯（优先级 93）
+- 行为：
+  - 行项：内建 MCP 表头 / 启停行（label 随当前 `kbengine.mcp.enabled` 取值自适应）/ 两条传输方式行（stdio / HTTP，当前项打勾，各执行 `kbengine.mcp.setTransport`；MCP-HTTP-003）/ 复制外部接入配置（stdio 形态 `claude mcp add kode-mcp -- <binary>`；HTTP 形态为 claude 命令 + `.mcp.json` 片段两行，token 只进复制文本不回显）/ 独立终端运行 kode-mcp
+  - 与核心面同一诚实规则：没有已构建的 kode-mcp 二进制时，复制行置灰带未构建提示，运行行保留命令由命令体给出同样提示
+
+### `kbengine.mcp.standaloneTerminal`
+
+- 标题：`Run kode-mcp in a Standalone Terminal`
+- 作用：在扩展宿主不拥有的 VS Code 集成终端里运行 kode-mcp 二进制（STATUS-STANDALONE-001）
+- 入口：MCP 状态 QuickPick 行项
+- 行为：
+  - 探测到二进制：打开名为 `kode-mcp` 的终端并发送二进制路径
+  - 没有已构建二进制：信息提示指向 `cargo build -p kode-mcp --release`；不创建终端
+
+### `kbengine.mcp.setTransport`
+
+- 标题：`Set Kode MCP Transport`
+- 作用：写入 `kbengine.mcp.transport`（`stdio` | `http`；MCP-HTTP-003，设计定稿见 docs/design/mcp-http-transport.md）。`stdio`（默认）保持每文件夹一个 stdio 服务器定义，行为与历史版本完全一致；`http` 把整窗收敛为单一 HTTP 端点——扩展拉起 `kode-mcp <roots...> --http 127.0.0.1:<port> --token <t>`（Bearer 鉴权，仅绑 127.0.0.1），等 stderr 的 `KODE_MCP_HTTP_READY addr=...` 行后注册 `McpHttpServerDefinition`
+- 入口：MCP 状态 QuickPick 的两条传输方式行（`kbengine.mcp.statusQuickPick`）；命令面板亦可直达
+- 行为：
+  - 写入按 section 相对键落 Global 域（与启停面同一约定）；下一次原生列表刷新即按新 argv 重启子进程——无需重载窗口
+  - HTTP 子进程归扩展宿主持有，dispose（关窗/切传输）即杀
+  - 固定端口被占用时子进程非零退出：端点干脆不注册（错误提示只弹一次），端口绝不顺延漂移——外部 agent 配置是静态文本
+
+### `kbengine.mcp.copyAgentConfig`
+
+- 标题：`Copy Kode MCP External Agent Config`
+- 作用：把当前传输方式的外部 agent 接入文本放进剪贴板（MCP-HTTP-003）。`stdio`：`claude mcp add kode-mcp -- <binary>` 一行；`http`：QuickPick 二选一——`claude mcp add --transport http kode-mcp http://127.0.0.1:<port>/mcp -H "Authorization: Bearer <token>"` 一行，或通用 `.mcp.json` servers 片段
+- 入口：命令面板；MCP 状态 QuickPick 以内联复制行携带同样文本
+- 行为：
+  - token 只嵌在被复制的文本里，绝不渲染或落日志——直进剪贴板
+  - `kbengine.mcp.httpToken` 为空时，token 首次生成（32 字节 hex）并持久化进 workspace storage：secret 稳定性与固定端口同理（漂移=外部配置作废）
+  - 尚未 HTTP 启动过就没有可复制的 token：命令如实说明，绝不为纯 stdio 用户凭空造一个
+
 ### `kbengine.discovery.report`
 
 - 标题：`Show Discovery Report`
