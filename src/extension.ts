@@ -162,7 +162,7 @@ import { ensureConfigResolved } from './serverConfigResolve';
 import { getFileReadTotals } from './backend/fileReadMetrics';
 /**
  * Kode - KBEngine Development Environment
- * KBEngine VSCode 扩展主入口
+ * Main entry of the KBEngine VSCode extension
  */
 
 export function activate(context: vscode.ExtensionContext) {
@@ -188,19 +188,19 @@ export function activate(context: vscode.ExtensionContext) {
   } catch (traceError) {
     console.log(`[kode-trace] bin discover threw: ${String(traceError)}`);
   }
-  // RUST-022:activate() 同步体分段计时常驻埋点——markActivateStage 落标签、
-  // 返回前 flushActivateProfile 落盘(step/total 逐段)。仅在调用方设置了
-  // KODE_ACTIVATE_PROFILE_OUT(输出文件路径)时有行为,未设置时全部调用
-  // 零开销直通(常态门禁与生产零影响)。段名与下方装配层序一一对应。
+  // RUST-022: resident staged-timing probes in the activate() sync body — markActivateStage drops labels,
+  // before return flushActivateProfile persists them (step/total per stage). Only when the caller set
+  // KODE_ACTIVATE_PROFILE_OUT (the output file path) does anything happen; unset, every call
+  // passes through at zero cost (no impact on steady-state gating or production). Stage names map one-to-one to the assembly order below.
   markActivateStage('enter');
-  // RUST-403 共享指纹统计台账:组合根持有,Inspector 保存触发/指纹命令与
-  // 热更 types.xml 依赖遍历两处记同一账(bytes read / rehashed files /
-  // affected dependency nodes 累计可观测;会话生命周期,不落盘)。
+  // RUST-403 shared fingerprint stats ledger: owned by the composition root; the Inspector save trigger/fingerprint command and
+  // the hot-reload types.xml dependency traversal both record one ledger (bytes read / rehashed files /
+  // affected dependency nodes accumulate observably; session lifetime, not persisted).
   const fingerprintStats = new FingerprintStats();
-  // SRC-001 L0 基础设施层(KODE-ARCH 纯移动):启动占位视图、引擎 API 目录、
-  // 只读虚拟文档 provider、日志开关、kode core 门、文档选择器与文档形态谓词
-  // 装配在 src/activate/infrastructure.ts,装配顺序由本调用点保持(activate
-  // 最前),销毁句柄随返回值交组合根统一登记。
+  // SRC-001 L0 infrastructure layer (pure move per KODE-ARCH): startup placeholder view, engine API catalog,
+  // read-only virtual document provider, log switches, kode core gate, document selector and document-shape predicates
+  // assembled in src/activate/infrastructure.ts, order kept by this call site (activate
+  // first); teardown handles are registered centrally with the composition root via the return value.
   const {
     disposables: infrastructureDisposables,
     kodeCoreGate,
@@ -220,8 +220,8 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(...infrastructureDisposables);
   markActivateStage('l0-infrastructure');
 
-  // PR1 性能观测:请求级打点只看「结果是否为空」定 ok/miss(vscode Hover /
-  // Location / CompletionItem[] 约定),结果对象原样透传,不改任何语义。
+  // PR1 perf observation: request-level timing judges ok/miss only by whether the result is empty (vscode Hover /
+  // Location / CompletionItem[] convention); result objects pass through as-is, no semantics changed.
   const emptyResultStatus = (result: unknown): OperationStatus => {
     if (result === null || result === undefined) {
       return 'miss';
@@ -247,10 +247,10 @@ export function activate(context: vscode.ExtensionContext) {
     }
   });
 
-  // SRC-001 L1 共享核心服务层(KODE-ARCH 纯移动):indexScheduler/
-  // entityMappingManager/dataDictIndex 装配在 src/activate/coreServices.ts,
-  // 装配顺序由本调用点保持(先于诊断调度块与语言 provider 装配),销毁句柄
-  // 随返回值交组合根统一登记。
+  // SRC-001 L1 shared core service layer (pure move per KODE-ARCH): indexScheduler/
+  // entityMappingManager/dataDictIndex assembled in src/activate/coreServices.ts,
+  // order kept by this call site (ahead of the diagnostics scheduling block and language provider assembly); teardown handles
+  // go to the composition root for central registration via the return value.
   const {
     disposables: coreServicesDisposables,
     indexScheduler,
@@ -260,23 +260,23 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(...coreServicesDisposables);
   markActivateStage('l1-core-services');
 
-  // AI-001(方案 C):AI 底座惰性注册——未配置 endpoint 且宿主无 lm 模型时
-  // 零命令零成本;注册失败静默不碍主链。
+  // AI-001 (plan C): lazy registration of the AI base — with no endpoint configured and no lm model on the host,
+  // zero commands and zero cost; a failed registration stays silent and does not block the main chain.
   void registerAiCommands(context, context.secrets).catch(() => undefined);
 
-  // 2026-11-18 P0(用户亲报「扫描之后提示缺引擎 未记录引擎根」):活动 profile
-  // 的引擎根为空时,启动即向上探一次双 marker 并持久化——探测能力与
-  // saveRoots 接口本就现成,只是没接起来。放在 L2 之前:缓存/断点的版本
-  // 淘汰键由引擎主版本惰性解析,晚补录也生效;探测不中不写,engine-missing
-  // 仍照报(如实保持缺失)。
+  // 2026-11-18 P0 (user-reported "after scanning it says engine missing, engine root not recorded"): when the active profile
+  // has an empty engine root, at startup probe upward once for the dual marker and persist — the probing capability and
+  // saveRoots interface already existed, just unwired. Placed before L2: the cache/breakpoint version
+  // eviction key is resolved lazily from the engine major version, so late backfill still works; a failed probe writes nothing, engine-missing
+  // is still reported as before (the missing state stays honest).
   void ensureActiveProfileEngineRoot(context.workspaceState).catch(() => undefined);
 
 
-  // SRC-001 L2 语言服务层(KODE-ARCH 纯移动):20+ 语言 provider 装配与
-  // pythonClassIndex/watcher 机制装在 src/activate/languageServices.ts,
-  // 装配顺序由本调用点保持(先于诊断 collection 与事件接线),注册面直推
-  // context.subscriptions(销毁所有权不变),共享实例经返回值回组合根注入
-  // 事件接线/命令/探针面。
+  // SRC-001 L2 language service layer (pure move per KODE-ARCH): 20+ language provider assembly and
+  // the pythonClassIndex/watcher mechanism live in src/activate/languageServices.ts,
+  // order kept by this call site (ahead of the diagnostics collection and event wiring); the registration surface goes straight to
+  // context.subscriptions (teardown ownership unchanged); shared instances flow back to the composition root via the return value, injecting
+  // the event wiring/commands/probe surfaces.
   const {
     kbengineHoverImpl,
     pythonDefinitionImpl,
@@ -305,17 +305,17 @@ export function activate(context: vscode.ExtensionContext) {
   });
   markActivateStage('l2-language-services');
 
-  // Python 类索引输入纪律(INDEX-DISCIPLINE-001 ②):编辑事件零重索引
-  // (只登记文档身份),重索引统一保存/外部写盘面——合并器与 watcher 都
-  // 装在 src/activate/languageServices.ts,组合根不再持编辑合并状态。
+  // Python class index input discipline (INDEX-DISCIPLINE-001 ②): edit events do zero reindexing
+  // (only the document identity is registered); reindexing is unified at save/external-write time — both the merger and the watcher
+  // live in src/activate/languageServices.ts; the composition root no longer holds edit-merge state.
 
-  // SRC-001 L3 诊断调度层(KODE-ARCH 纯移动):主 collection/PR1 计时助手/
-  // 统一调度器/配置契约诊断块/7 个独立调度器管线装在
-  // src/activate/diagnostics.ts `activateDiagnostics(deps)`,装配顺序由本
-  // 调用点保持(先于代码动作注册与文档事件接线),注册面直推
-  // context.subscriptions(销毁所有权不变),调度句柄经返回值回组合根供
-  // 事件面调用;flush 冲刷计时器被 didChange 事件面写值(pythonIndex 合并
-  // 三件同款)留组合根作用域,冲刷闭包原样引用返回的调度器句柄。
+  // SRC-001 L3 diagnostics scheduling layer (pure move per KODE-ARCH): main collection/PR1 timing helper/
+  // unified scheduler/config-contract diagnostics block/7 independent scheduler pipelines live in
+  // src/activate/diagnostics.ts `activateDiagnostics(deps)`, order kept by this
+  // call site (ahead of code-action registration and document event wiring); the registration surface goes straight to
+  // context.subscriptions (teardown ownership unchanged); scheduling handles return to the composition root for
+  // event-side calls; the flush timer is written by the didChange event face (the pythonIndex merge
+  // of three same-shape siblings) stays in the composition root scope; the flush closure references the returned scheduler handle as-is.
   const {
     diagnostics,
     diagnosticScheduler,
@@ -383,133 +383,133 @@ export function activate(context: vscode.ExtensionContext) {
   markActivateStage('l3-diagnostics');
 
 
-  // IDE-NAV-013:未知类型诊断的 QuickFix 替换候选(只出已注册类型的近似替换)
+  // IDE-NAV-013: QuickFix replacement candidates for unknown-type diagnostics (only near-miss suggestions for registered types)
   const typeCodeActionProvider = vscode.languages.registerCodeActionsProvider(
     defDocumentSelector,
     new KBEngineTypeCodeActionProvider()
   );
   context.subscriptions.push(typeCodeActionProvider);
 
-  // IDE-NAV-014:缺实现 def 方法生成空方法(目标属主脚本内插入,已有实现不重复)
+  // IDE-NAV-014: missing-impl def method generates an empty method (inserted into the owning script; no duplicate if an implementation exists)
   const methodImplementationCodeActionProvider = vscode.languages.registerCodeActionsProvider(
     defDocumentSelector,
     new KBEngineMethodImplementationCodeActionProvider(entityMappingManager)
   );
   context.subscriptions.push(methodImplementationCodeActionProvider);
 
-  // C-19:def-method-missing-in-python 诊断的一键生成方法骨架(签名按 def
-  // 类型映射,目标取诊断双向定位面;生成后一致性重算,诊断消除)
+  // C-19: one-click method skeleton for the def-method-missing-in-python diagnostic (signature per def
+  // type mapping, target from the diagnostic's bidirectional location face; consistency recomputed after generation, diagnostic cleared)
   const defPythonParityCodeActionProvider = vscode.languages.registerCodeActionsProvider(
     defDocumentSelector,
     new KBEngineDefPythonParityCodeActionProvider()
   );
   context.subscriptions.push(defPythonParityCodeActionProvider);
 
-  // B-7(2026-10-29 用户令):receiver-none 诊断的 None 守卫快速修复
-  // (python 面,使用行前插入早退守卫;code 对账 kbengine.receiverNone)
+  // B-7 (2026-10-29 user directive): None-guard quick fix for the receiver-none diagnostic
+  // (python face, early-exit guard inserted before the use line; code reconciled with kbengine.receiverNone)
   const receiverNoneGuardCodeActionProvider = vscode.languages.registerCodeActionsProvider(
     pythonDocumentSelector,
     new KBEngineReceiverNoneGuardCodeActionProvider()
   );
   context.subscriptions.push(receiverNoneGuardCodeActionProvider);
 
-  // 监听文档变化，实时检查
+  // Listen for document changes and check in real time
   // Document lifecycle listeners register unconditionally (no-folder windows
   // included): a single-file window still gets diagnostics on open/edit, and a
   // folder added later gets the activation-time pass for its open documents
   // (see rootRemovalWatcher below). Root-dependent work resolves the root per
   // document and simply yields nothing when there is none.
-  // PR2 快照接入:文档开/改先喂 documentStore(内存优先,快照与缓冲区同版本);
-  // 关文档释放快照(内存不泄漏)。磁盘旧内容没有路径能进快照。
+  // PR2 snapshot hookup: document open/change feeds documentStore first (memory-first, snapshot and buffer share a version);
+  // closing a document releases the snapshot (no memory leak). Stale disk content has no path into the snapshot.
   context.subscriptions.push(vscode.workspace.onDidOpenTextDocument(document => {
     updateDocumentSnapshot(document);
-    // E-1:语料镜像腿独立于诊断开关(不走 validateDocument 的提前返回)
+    // E-1: the corpus mirror leg is independent of the diagnostics switch (does not take validateDocument's early return)
     shadowMirrorCorpusDocument(document);
-    // GEN-DEF-1e:打开 impl 文件即排 user_type 契约诊断(未打开时无诊断面)
+    // GEN-DEF-1e: opening an impl file queues the user_type contract diagnostics (no diagnostic face while unopened)
     scheduleUserTypeContractDiagnostics(document, 'immediate');
-    // GEN-DEF-1e ④:打开 python 文件即排方向违规诊断(属性面)
+    // GEN-DEF-1e ④: opening a python file queues direction-violation diagnostics (property face)
     schedulePropertyDirectionDiagnostics(document, 'immediate');
-    // IDE-LINT-007:打开 python 文件即排只读写入诊断
+    // IDE-LINT-007: opening a python file queues read-only-write diagnostics
     scheduleReadOnlyWriteDiagnostics(document, 'immediate');
-    // IDE-LINT-009:打开 python 文件即排角色错用诊断
+    // IDE-LINT-009: opening a python file queues role-misuse diagnostics
     scheduleRoleMisuseDiagnostics(document, 'immediate');
-    // IDE-LINT-010:打开 python 文件即排销毁后访问诊断
+    // IDE-LINT-010: opening a python file queues post-destroy access diagnostics
     schedulePostDestroyDiagnostics(document, 'immediate');
-    // QA-001a:打开 python 文件即排实体脚本基类面诊断(类名一致性+基类合法性)
+    // QA-001a: opening a python file queues entity-script base-class face diagnostics (class name consistency + base class validity)
     scheduleEntityScriptBaseClassDiagnostics(document, 'immediate');
-    // QA-001b:打开 python 文件即排 Proxy 会话语义两分歧臂诊断
+    // QA-001b: opening a python file queues the two divergent Proxy session semantics diagnostics
     scheduleProxySessionDiagnostics(document, 'immediate');
-    // KSEM-CELL-08:打开 python 文件即排 cellData 写入类型诊断
+    // KSEM-CELL-08: opening a python file queues cellData write-type diagnostics
     scheduleCellDataWriteDiagnostics(document, 'immediate');
-    // KSEM-STRUCT-04:打开 python 文件即排 FIXED_DICT 构造点诊断
+    // KSEM-STRUCT-04: opening a python file queues FIXED_DICT construction-site diagnostics
     scheduleFixedDictConstructDiagnostics(document, 'immediate');
-    // KSEM-STRUCT-05:打开 python 文件即排 def 属性标量赋值诊断
+    // KSEM-STRUCT-05: opening a python file queues def property scalar-assignment diagnostics
     scheduleScalarAssignDiagnostics(document, 'immediate');
-    // KSEM-CELL-10:打开 python 文档即错键诊断(immediate)
+    // KSEM-CELL-10: opening a python document queues wrong-key diagnostics (immediate)
     scheduleCellDataWrongKeyDiagnostics(document, 'immediate');
-    // KSEM-CELL-12:打开 python 文档即回调入口访问诊断(immediate)
+    // KSEM-CELL-12: opening a python document queues callback-entry access diagnostics (immediate)
     scheduleCellDataCallbackDiagnostics(document, 'immediate');
-    // KSEM-DATA-06:打开 python 文档即 spaceData 保护键写入诊断(immediate)
+    // KSEM-DATA-06: opening a python document queues spaceData protected-key write diagnostics (immediate)
     scheduleSpaceDataProtectedKeyDiagnostics(document, 'immediate');
   }));
-  // RUST-149 批 2:文档终局状态摘除,close 与 workspace folder 移除共用——
-  // 逐族诊断+调度器、Rust 镜像 overlay/版本账、注解桶、schema 缓存,口径
-  // 与关闭一致(各面摘除后可由编辑/重开既有链重建,幂等安全)。
+  // RUST-149 batch 2: terminal-state teardown for documents, shared by close and workspace folder removal —
+  // per-family diagnostics+scheduler, Rust mirror overlay/version ledger, annotation buckets, schema cache — same convention
+  // as close (after teardown each face is rebuildable via the existing edit/reopen chains, idempotent and safe).
   const teardownDocumentState = (document: vscode.TextDocument): void => {
     releaseDocument(document);
     diagnosticScheduler.releaseDocument(document);
-    // C-19:关闭文档同步摘除本规则的诊断与一致性调度器状态(随文档生命周期)
+    // C-19: document close synchronously tears down this rule's diagnostics and consistency scheduler state (follows the document lifecycle)
     defMethodConsistencyDiagnostics.delete(document.uri);
     defMethodConsistencyScheduler.releaseDocument(document);
-    // C-17:进程拓扑集合/调度器随文档生命周期(清单或 def 关闭即摘除)。
+    // C-17: process-topology collection/scheduler follows the document lifecycle (torn down when a manifest or def closes).
     processTopologyDiagnostics.delete(document.uri);
     processTopologyScheduler.releaseDocument(document);
-    // GEN-DEF-1e:user_type 契约诊断随文档生命周期(impl 文件关闭即摘除)。
+    // GEN-DEF-1e: user_type contract diagnostics follow the document lifecycle (torn down when the impl file closes).
     userTypeContractDiagnostics.delete(document.uri);
     userTypeContractScheduler.releaseDocument(document);
-    // GEN-DEF-1e ④:方向违规诊断随文档生命周期(关闭即摘除)。
+    // GEN-DEF-1e ④: direction-violation diagnostics follow the document lifecycle (torn down on close).
     propertyDirectionDiagnostics.delete(document.uri);
     propertyDirectionScheduler.releaseDocument(document);
-    // IDE-LINT-007:只读写入诊断随文档生命周期(关闭即摘除)。
+    // IDE-LINT-007: read-only-write diagnostics follow the document lifecycle (torn down on close).
     readOnlyWriteDiagnostics.delete(document.uri);
     readOnlyWriteScheduler.releaseDocument(document);
-    // IDE-LINT-009:角色错用诊断随文档生命周期(关闭即摘除)。
+    // IDE-LINT-009: role-misuse diagnostics follow the document lifecycle (torn down on close).
     roleMisuseDiagnostics.delete(document.uri);
     roleMisuseScheduler.releaseDocument(document);
-    // IDE-LINT-010:销毁后访问诊断随文档生命周期(关闭即摘除)。
+    // IDE-LINT-010: post-destroy access diagnostics follow the document lifecycle (torn down on close).
     postDestroyDiagnostics.delete(document.uri);
     postDestroyScheduler.releaseDocument(document);
-    // KSEM-CELL-08:cellData 写入类型诊断随文档生命周期(关闭即摘除)。
+    // KSEM-CELL-08: cellData write-type diagnostics follow the document lifecycle (torn down on close).
     cellDataWriteDiagnostics.delete(document.uri);
     cellDataWriteScheduler.releaseDocument(document);
-    // KSEM-CELL-10:cellData 错键诊断随文档生命周期(关闭即摘除)。
+    // KSEM-CELL-10: cellData wrong-key diagnostics follow the document lifecycle (torn down on close).
     cellDataWrongKeyDiagnostics.delete(document.uri);
     cellDataWrongKeyScheduler.releaseDocument(document);
-    // KSEM-CELL-12:回调入口访问诊断同生命周期。
+    // KSEM-CELL-12: callback-entry access diagnostics share the same lifecycle.
     cellDataCallbackDiagnostics.delete(document.uri);
     cellDataCallbackScheduler.releaseDocument(document);
-    // KSEM-DATA-06:spaceData 保护键诊断随文档生命周期(关闭即摘除)。
+    // KSEM-DATA-06: spaceData protected-key diagnostics follow the document lifecycle (torn down on close).
     spaceDataProtectedKeyDiagnostics.delete(document.uri);
     spaceDataProtectedKeyScheduler.releaseDocument(document);
-    // KSEM-STRUCT-04:FIXED_DICT 构造点诊断随文档生命周期(关闭即摘除;与
-    // 同 close 面各族对齐,此前面板遗留已关文档的过期诊断)。
+    // KSEM-STRUCT-04: FIXED_DICT construction-site diagnostics follow the document lifecycle (torn down on close; aligned with
+    // the same close face per family; previously the panel kept stale diagnostics of closed documents).
     fixedDictConstructDiagnostics.delete(document.uri);
     fixedDictConstructScheduler.releaseDocument(document);
-    // KSEM-STRUCT-05:def 属性标量赋值诊断随文档生命周期(关闭即摘除)。
+    // KSEM-STRUCT-05: def property scalar-assignment diagnostics follow the document lifecycle (torn down on close).
     scalarAssignDiagnostics.delete(document.uri);
     scalarAssignScheduler.releaseDocument(document);
-    // E-4:撤 Rust 侧镜像 overlay 与版本账(连续开合不积累)
+    // E-4: retract the Rust-side mirror overlay and version ledger (no accumulation across repeated open/close)
     shadowReleaseCorpusDocument(document);
-    // IDE-HOV-011:弃当前文件注解桶(未保存修改随关闭消失,回磁盘口径)
+    // IDE-HOV-011: discard the current file's annotation bucket (unsaved edits vanish on close, back to the disk convention)
     if (isPythonDocument(document)) {
       releaseDocumentReturnAnnotations(
         getWorkspaceRootForDocument(document),
         document.uri.toString()
       );
     }
-    // IDE-REV-011:schema 缓存热命中不再懒重读输入文件(失效在事件面)——
-    // 脏 def/types/alias 文档关闭 = document 域输入消失(磁盘内容与缓冲
-    // 未必一致),同步摘除消费过该文件的缓存条目
+    // IDE-REV-011: a schema cache hot hit no longer lazily re-reads the input file (invalidation lives on the event face) —
+    // closing a dirty def/types/alias document = the document-domain input disappears (disk content and buffer
+    // are not necessarily identical), so synchronously tear down the cache entries that consumed that file
     if (isDefDocument(document) || isTypeRegistryFile(document.uri.fsPath)) {
       invalidateDatabaseSchemaCacheForFiles([document.uri.fsPath]);
     }
@@ -518,41 +518,41 @@ export function activate(context: vscode.ExtensionContext) {
     teardownDocumentState(document);
   });
   context.subscriptions.push(closeWatcher);
-  // 开档即发布(立即通道:开档/激活期/根后加同一入口,三处同构不散拷)
+  // publish on open (immediate channel: open/activate/after-root-add share one entry, three isomorphic call sites, no scattered copies)
   const runOpenDocumentDiagnostics = (document: vscode.TextDocument): void => {
     if (isDefDocument(document)) {
       scheduleDefDiagnostics(document, 'immediate');
       scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
-      // C-17:def 打开 → 拓扑校验(该 def 是全局输入之一)。
+      // C-17: def open → topology validation (that def is one of the global inputs).
       scheduleProcessTopologyDiagnostics(document, 'immediate');
     } else if (isEntitiesXmlDocument(document)) {
       scheduleEntitiesDiagnostics(document, 'immediate');
       scheduleProcessTopologyDiagnostics(document, 'immediate');
     } else if (isTypesXmlDocument(document)) {
-      // RUST-177:打开 types.xml 即发布结构完整性诊断(立即通道)
+      // RUST-177: opening types.xml publishes structural-integrity diagnostics (immediate channel)
       scheduleTypesDiagnostics(document, 'immediate');
     } else if (isAliasXmlDocument(document)) {
-      // KODE-SYN-003:打开 alias.xml 即发布结构完整性诊断(立即通道)
+      // KODE-SYN-003: opening alias.xml publishes structural-integrity diagnostics (immediate channel)
       scheduleAliasDiagnostics(document, 'immediate');
     } else if (isProcessTopologyManifestDocument(document)) {
-      // C-17:清单打开 → 全量重排(拓扑是全局输入)。
+      // C-17: manifest open → full re-sort (topology is a global input).
       scheduleProcessTopologyDiagnostics(document, 'immediate');
     } else if (isPythonDocument(document)) {
       scheduleReceiverNoneDiagnostics(document, 'immediate');
       scheduleDefMethodConsistencyDiagnostics(document, 'immediate');
     } else if (isStartupScriptDocument(document)) {
-      // KBEXP-1:开启动脚本档即发布启动参数诊断(立即通道)。
+      // KBEXP-1: opening a startup-script file publishes startup-parameter diagnostics (immediate channel).
       scheduleStartupScriptDiagnostics(document, 'immediate');
     }
-    // 批159:开 Python 档即预热实体 def 定向首解析,首次 hover/CodeLens/
-    // 签名帮助不再吃冷启动等待(失败静默,预热是优化不是功能)。
+    // batch159: opening a Python file prewarms the entity def directed first parse, so the first hover/CodeLens/
+    // signature help no longer pay cold-start latency (failures silent; prewarming is an optimization, not a feature).
     prewarmKbengineIndex(entityMappingManager, document);
   };
-  // RUST-149 批 2:根移除扇出诊断终局化——VSCode 不随根移除关 tab,
-  // languageServices 同事件面已拆映射链(entityMapping/classIndex/共享
-  // 索引/documentStore 快照);仍开着的文档其已发布诊断与调度器状态是
-  // 过期语义(后续编辑重算时映射空=零产出,但滞留窗口内是误导),与
-  // close 同口径摘除。
+  // RUST-149 batch 2: finalize the root-removal diagnostic fan-out teardown — VSCode does not close tabs on root removal,
+  // and languageServices on the same event face already dismantles the mapping chains (entityMapping/classIndex/shared
+  // index/documentStore snapshots); documents still open carry published diagnostics and scheduler state that are
+  // stale semantics (a later edit recomputes with empty mappings = zero output, but within the lingering window they mislead);
+  // torn down with the same close convention.
   const rootRemovalWatcher = vscode.workspace.onDidChangeWorkspaceFolders(event => {
     for (const folder of event.removed) {
       const rootPath = folder.uri.fsPath;
@@ -581,9 +581,9 @@ export function activate(context: vscode.ExtensionContext) {
   const watcher = vscode.workspace.onDidChangeTextDocument(event => {
     updateDocumentSnapshot(event.document);
     shadowMirrorCorpusDocument(event.document);
-    // IDE-HOV-011:未保存的返回注解变化按文档版本进入该文件桶。
-    // 2026-10-28 审核整改:整文件注解提取移出编辑同步路径(同文件合并到
-    // 最新版本,宏任务冲刷时让出式异步提取,不再在编辑事件里同步 120ms)。
+    // IDE-HOV-011: unsaved return-annotation changes enter that file's bucket keyed by document version.
+    // 2026-10-28 audit fix: whole-file annotation extraction moves out of the edit-sync path (merged to
+    // the latest version, yielded async extraction at macro-task flush, no longer 120ms of sync work inside the edit event).
     if (isPythonDocument(event.document)) {
       queueDocumentReturnAnnotations(getWorkspaceRootForDocument(event.document), {
         fileKey: event.document.uri.toString(),
@@ -591,62 +591,62 @@ export function activate(context: vscode.ExtensionContext) {
         source: () => event.document.getText()
       });
     }
-    // PR6 A6-1:连续编辑走排队通道——同 URI 只保留最新版本任务,旧版本
-    // 任务出队合并(coalescedStale),宏任务边界冲刷时发布前复核版本令牌,
-    // 过期结果绝不落 collection。首次发布语义不变(计算面仍是同步
-    // validateDocument/validateEntitiesXmlDocument,仅发布时点推迟一拍)。
+    // PR6 A6-1: consecutive edits go through the queued channel — per URI only the latest-version task is kept, older
+    // versions merge on dequeue (coalescedStale), the version token is rechecked before publish at macro-task flush boundaries,
+    // and expired results never land in the collection. First-publish semantics unchanged (the compute face is still sync
+    // validateDocument/validateEntitiesXmlDocument, only the publish moment deferred by one beat).
     if (isDefDocument(event.document)) {
       scheduleDefDiagnostics(event.document, 'queued');
       scheduleDefMethodConsistencyDiagnostics(event.document, 'queued');
-      // C-17:def 变更 → 拓扑校验(该 def 是全局输入之一)。
+      // C-17: def change → topology validation (that def is one of the global inputs).
       scheduleProcessTopologyDiagnostics(event.document, 'queued');
-      // KSEM-CELL-15:def 缓冲变更(含未保存编辑)→ 重排同根实体脚本的
-      // cellData 三诊断(键宇宙输入变了,已发布诊断随之刷新)。
+      // KSEM-CELL-15: def buffer change (including unsaved edits) → re-sort the sibling entity scripts'
+      // three cellData diagnostics (the key-universe input changed, published diagnostics refresh with it).
       retriggerCellDataDiagnosticsForDefChange(event.document);
     } else if (isEntitiesXmlDocument(event.document)) {
       scheduleEntitiesDiagnostics(event.document, 'queued');
-      // C-17:entities.xml 变更 → 拓扑校验(实体注册信息是输入)。
+      // C-17: entities.xml change → topology validation (entity registration info is an input).
       scheduleProcessTopologyDiagnostics(event.document, 'queued');
     } else if (isTypesXmlDocument(event.document)) {
-      // RUST-177:types.xml 结构完整性诊断(装载序敏/ARRAY/FIXED_DICT 面)
+      // RUST-177: types.xml structural-integrity diagnostics (load-order sensitive/ARRAY/FIXED_DICT face)
       scheduleTypesDiagnostics(event.document, 'queued');
     } else if (isAliasXmlDocument(event.document)) {
-      // KODE-SYN-003:alias.xml 结构完整性诊断(types.xml 预载语境)
+      // KODE-SYN-003: alias.xml structural-integrity diagnostics (types.xml preload context)
       scheduleAliasDiagnostics(event.document, 'queued');
     } else if (isProcessTopologyManifestDocument(event.document)) {
-      // C-17:清单变更 → 拓扑校验(全量重排,拓扑是全局输入)。
+      // C-17: manifest change → topology validation (full re-sort; topology is a global input).
       scheduleProcessTopologyDiagnostics(event.document, 'queued');
     } else if (isPythonDocument(event.document)) {
       scheduleReceiverNoneDiagnostics(event.document, 'queued');
-      // C-19:Python 改动联动两路——反向诊断(Python 有 def 无)与正向重算
-      // (属主 def 文档的缺实现,手动补实现即消除;索引不可用静默跳过)
+      // C-19: a Python change fans out two ways — reverse diagnostics (present in Python, absent in def) and forward recompute
+      // (missing impl in the owning def document, cleared once the implementation is added manually; index unavailable skips silently)
       scheduleDefMethodConsistencyDiagnostics(event.document, 'queued');
-      // GEN-DEF-1e:impl 文件改动 → 重排本文件的 user_type 契约诊断
-      // (缺方法即补即消,无需等 types.xml 变更)。
+      // GEN-DEF-1e: impl file change → re-sort this file's user_type contract diagnostics
+      // (a missing method is generated and the diagnostic clears immediately, no need to wait for a types.xml change).
       scheduleUserTypeContractDiagnostics(event.document, 'queued');
-      // GEN-DEF-1e ④:python 改动 → 重排本文件的方向违规诊断(属性面)
+      // GEN-DEF-1e ④: python change → re-sort this file's direction-violation diagnostics (property face)
       schedulePropertyDirectionDiagnostics(event.document, 'queued');
-      // IDE-LINT-007:python 改动 → 重排本文件的只读写入诊断
+      // IDE-LINT-007: python change → re-sort this file's read-only-write diagnostics
       scheduleReadOnlyWriteDiagnostics(event.document, 'queued');
-      // IDE-LINT-009:python 改动 → 重排本文件的角色错用诊断
+      // IDE-LINT-009: python change → re-sort this file's role-misuse diagnostics
       scheduleRoleMisuseDiagnostics(event.document, 'queued');
-      // IDE-LINT-010:python 改动 → 重排本文件的销毁后访问诊断
+      // IDE-LINT-010: python change → re-sort this file's post-destroy access diagnostics
       schedulePostDestroyDiagnostics(event.document, 'queued');
-      // QA-001a:python 改动 → 重排本文件的实体脚本基类面诊断
+      // QA-001a: python change → re-sort this file's entity-script base-class face diagnostics
       scheduleEntityScriptBaseClassDiagnostics(event.document, 'queued');
-      // QA-001b:python 改动 → 重排本文件的 Proxy 会话语义诊断
+      // QA-001b: python change → re-sort this file's Proxy session semantics diagnostics
       scheduleProxySessionDiagnostics(event.document, 'queued');
-      // KSEM-CELL-08:python 改动 → 重排本文件的 cellData 写入类型诊断
+      // KSEM-CELL-08: python change → re-sort this file's cellData write-type diagnostics
       scheduleCellDataWriteDiagnostics(event.document, 'queued');
-      // KSEM-STRUCT-04:python 改动 → 重排本文件的 FIXED_DICT 构造点诊断
+      // KSEM-STRUCT-04: python change → re-sort this file's FIXED_DICT construction-site diagnostics
       scheduleFixedDictConstructDiagnostics(event.document, 'queued');
-      // KSEM-STRUCT-05:python 改动 → 重排本文件的 def 属性标量赋值诊断
+      // KSEM-STRUCT-05: python change → re-sort this file's def property scalar-assignment diagnostics
       scheduleScalarAssignDiagnostics(event.document, 'queued');
-      // KSEM-CELL-10:编辑排队重算(queued)
+      // KSEM-CELL-10: edit queued recompute (queued)
       scheduleCellDataWrongKeyDiagnostics(event.document, 'queued');
-      // KSEM-CELL-12:编辑排队重算(queued)
+      // KSEM-CELL-12: edit queued recompute (queued)
       scheduleCellDataCallbackDiagnostics(event.document, 'queued');
-      // KSEM-DATA-06:python 改动 → 重排本文件的 spaceData 保护键诊断
+      // KSEM-DATA-06: python change → re-sort this file's spaceData protected-key diagnostics
       scheduleSpaceDataProtectedKeyDiagnostics(event.document, 'queued');
       const owningDefFile = entityMappingManager.getDefFileForPythonFile(
         event.document.uri.fsPath
@@ -660,23 +660,23 @@ export function activate(context: vscode.ExtensionContext) {
         }
       }
     } else if (isTypeRegistryFile(event.document.uri.fsPath)) {
-      // GEN-DEF-1e:types.xml/alias.xml 变更 = user_type 契约输入变,
-      // 重排全部已打开 impl 文件的契约诊断。
+      // GEN-DEF-1e: a types.xml/alias.xml change = the user_type contract input changed,
+      // re-sort the contract diagnostics of every open impl file.
       rescheduleUserTypeContractForRegistryChange();
-      // KSEM-STRUCT-04:types.xml 字段集变 → FD 构造点诊断重排
+      // KSEM-STRUCT-04: types.xml field-set change → FD construction-site diagnostics re-sorted
       rescheduleFixedDictConstructForRegistryChange();
-      // KSEM-STRUCT-05:types.xml 注册表变 → 标量赋值诊断重排
+      // KSEM-STRUCT-05: types.xml registry change → scalar-assignment diagnostics re-sorted
       rescheduleScalarAssignForRegistryChange();
-      // RUST-177:types.xml 注册表变 → def 属性 Persistent×ENTITYCALL 面
-      // 重排(别名链末端解析输入变,全部已打开 def 文档)
+      // RUST-177: types.xml registry change → def property Persistent×ENTITYCALL face
+      // re-sorted (alias-chain end resolution input changed, all open def documents)
       rescheduleDefForTypesRegistryChange();
     } else if (isStartupScriptDocument(event.document)) {
-      // KBEXP-1:启动脚本改动 → 重排本文件启动参数诊断(行级纯文本扫描)。
+      // KBEXP-1: startup-script change → re-sort this file's startup-parameter diagnostics (line-level plain-text scan).
       scheduleStartupScriptDiagnostics(event.document, 'queued');
     }
-    // IDE-REV-011:schema 缓存热命中不再懒重读输入文件(失效在事件面)——
-    // 脏 def/types/alias 文档编辑同步摘除消费条目(磁盘域变更已由
-    // entityMapping watcher 覆盖,这里补 document 域)
+    // IDE-REV-011: a schema cache hot hit no longer lazily re-reads the input file (invalidation lives on the event face) —
+    // editing a dirty def/types/alias document synchronously tears down consumed entries (disk-domain changes are already
+    // covered by the entityMapping watcher; this covers the document domain)
     if ((event.contentChanges?.length ?? 0) > 0) {
       const editedFsPath = event.document.uri.fsPath;
       if (isDefDocument(event.document)) {
@@ -688,49 +688,49 @@ export function activate(context: vscode.ExtensionContext) {
     if (diagnosticFlushTimer === undefined) {
       diagnosticFlushTimer = setTimeout(() => {
         diagnosticFlushTimer = undefined;
-        // IDE-DIA-006:flush 单轮时间片化(重批量让出宿主续批),不 await——
-        // 编辑事件面不等诊断收尾,发布节拍与版本守卫全在调度器内
+        // IDE-DIA-006: flush is time-sliced per round (heavy batches yield to the host and continue), not awaited —
+        // the edit event face does not wait for diagnostics to finish; publish cadence and version guards all live in the scheduler
         void diagnosticScheduler.flushQueued();
-        // C-19 一致性管线独立调度器,同节拍冲刷(守卫语义同上)
+        // C-19 consistency pipeline's independent scheduler flushes on the same beat (guard semantics as above)
         void defMethodConsistencyScheduler.flushQueued();
-        // GEN-DEF-1e:user_type 契约调度器同节拍冲刷(守卫语义同上)
+        // GEN-DEF-1e: the user_type contract scheduler flushes on the same beat (guard semantics as above)
         void userTypeContractScheduler.flushQueued();
-        // GEN-DEF-1e ④:方向违规调度器同节拍冲刷(守卫语义同上)
+        // GEN-DEF-1e ④: the direction-violation scheduler flushes on the same beat (guard semantics as above)
         void propertyDirectionScheduler.flushQueued();
-        // IDE-LINT-007:只读写入调度器同节拍冲刷(守卫语义同上)
+        // IDE-LINT-007: the read-only-write scheduler flushes on the same beat (guard semantics as above)
         void readOnlyWriteScheduler.flushQueued();
-        // IDE-LINT-009:角色错用调度器同节拍冲刷(守卫语义同上)
+        // IDE-LINT-009: the role-misuse scheduler flushes on the same beat (guard semantics as above)
         void roleMisuseScheduler.flushQueued();
-        // IDE-LINT-010:销毁后访问调度器同节拍冲刷(守卫语义同上)
+        // IDE-LINT-010: the post-destroy access scheduler flushes on the same beat (guard semantics as above)
         void postDestroyScheduler.flushQueued();
-        // KODE-AUD-001:进程拓扑诊断调度器同节拍冲刷——此前编辑事件面只
-        // requestQueued 不冲刷,queued 任务滞留不发布致编辑期诊断不更新
+        // KODE-AUD-001: the process-topology diagnostics scheduler flushes on the same beat — previously the edit event face only
+        // called requestQueued without flushing, so queued tasks lingered unpublished and edit-time diagnostics never refreshed
         void processTopologyScheduler.flushQueued();
-        // KSEM-CELL-15:cellData 三调度器同节拍冲刷——python 编辑重排与
-        // def 变更重排都只 requestQueued,滞留不发布致编辑期/def 变更期
-        // 三诊断(写入类型/错键/回调入口)不刷新(同 AUD-001 形)。
+        // KSEM-CELL-15: the three cellData schedulers flush on the same beat — the python-edit re-sort and
+        // the def-change re-sort both only call requestQueued; lingering unpublished meant edit-time/def-change-time
+        // the three diagnostics (write-type/wrong-key/callback-entry) never refreshed (same shape as AUD-001).
         void cellDataWriteScheduler.flushQueued();
         void cellDataWrongKeyScheduler.flushQueued();
         void cellDataCallbackScheduler.flushQueued();
-        // KSEM-STRUCT-04:FD 构造点调度器同节拍冲刷——python 编辑重排与
-        // def/types.xml 变更重排都只 requestQueued,滞留不发布致编辑期
-        // 构造点诊断不刷新(同 CELL-15/AUD-001 形)。
+        // KSEM-STRUCT-04: the FD construction-site scheduler flushes on the same beat — the python-edit re-sort and
+        // the def/types.xml change re-sort both only call requestQueued; lingering unpublished meant edit-time
+        // construction-site diagnostics never refreshed (same shape as CELL-15/AUD-001).
         void fixedDictConstructScheduler.flushQueued();
-        // KSEM-STRUCT-05:标量赋值调度器同节拍冲刷(同 CELL-15/AUD-001 形)
+        // KSEM-STRUCT-05: the scalar-assignment scheduler flushes on the same beat (same shape as CELL-15/AUD-001)
         void scalarAssignScheduler.flushQueued();
       }, 0);
     }
-    // Python 类索引输入纪律(INDEX-DISCIPLINE-001 ②只认落盘):编辑事件
-    // 只登记文档身份(供查询面按需解析识别缓冲),零重索引——重索引统一
-    // 保存/外部写盘面(合并器在 languageServices);层2 关闭时索引不参与
-    // 跳转,登记纯属后台空转,一并跳过。
+    // Python class index input discipline (INDEX-DISCIPLINE-001 ②, persisted state only): edit events
+    // only register the document identity (for the query face to resolve and recognize buffers on demand), zero reindexing — reindexing is unified
+    // at save/external-write time (the merger lives in languageServices); with layer2 off the index takes no part
+    // in jumps; registration would be pure idle background churn, so skip it too.
     if (isPythonMroJumpEnabled() && event.document.languageId === 'python' &&
         (event.contentChanges?.length ?? 0) > 0) {
       void pythonClassIndex.onDocumentChanged(event.document);
     }
   });
   context.subscriptions.push(watcher);
-  // IDE-HOV-012:保存只替换该文件注解桶(取文档文本纯内存换桶,不重读其他文件)
+  // IDE-HOV-012: save only replaces that file's annotation bucket (swap buckets from document text purely in memory, no re-reading other files)
   const annotationSaveWatcher = vscode.workspace.onDidSaveTextDocument(document => {
     if (isPythonDocument(document)) {
       applySavedFileAnnotations(
@@ -741,7 +741,7 @@ export function activate(context: vscode.ExtensionContext) {
     }
   });
   context.subscriptions.push(annotationSaveWatcher);
-  // IDE-HOV-014:删除文件移除该文件注解桶(纯内存弃桶+重合并,零文件读取)
+  // IDE-HOV-014: file deletion removes that file's annotation bucket (drop bucket + re-merge purely in memory, zero file reads)
   const annotationDeleteWatcher = vscode.workspace.onDidDeleteFiles(event => {
     for (const uri of event.files) {
       if (uri.fsPath.endsWith('.py')) {
@@ -750,7 +750,7 @@ export function activate(context: vscode.ExtensionContext) {
     }
   });
   context.subscriptions.push(annotationDeleteWatcher);
-  // IDE-HOV-015:重命名迁移注解来源(旧键原位换新键;.py 改非 .py 视为移除)
+  // IDE-HOV-015: rename migrates annotation sources (old key swapped for the new key in place; .py changed to non-.py counts as removal)
   const annotationRenameWatcher = vscode.workspace.onDidRenameFiles(event => {
     for (const { oldUri, newUri } of event.files) {
       const wasPython = oldUri.fsPath.endsWith('.py');
@@ -768,7 +768,7 @@ export function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(annotationRenameWatcher);
 
-  // 初始检查所有 .def 文件(立即通道:开档/激活期发布保持同步时点)
+  // initial check of all .def files (immediate channel: publish on open/at activation keeps the same point in time)
   const openWatcher = vscode.workspace.onDidOpenTextDocument(runOpenDocumentDiagnostics);
   context.subscriptions.push(openWatcher);
 
@@ -782,37 +782,37 @@ export function activate(context: vscode.ExtensionContext) {
       return;
     }
 
-    // 跳转日志开关变更即时生效(不重载窗口)
+    // jump log switch changes take effect immediately (no window reload)
     if (event.affectsConfiguration('kbengine.jumpLog')) {
       setJumpLogEnabled(vscode.workspace.getConfiguration('kbengine').get<boolean>('jumpLog', false));
     }
 
-    // 注解来源日志开关变更即时生效(IDE-REV-037,不重载窗口)
+    // annotation-source log switch changes take effect immediately (IDE-REV-037, no window reload)
     if (event.affectsConfiguration('kbengine.annotationLog')) {
       setAnnotationSourceLogEnabled(vscode.workspace.getConfiguration('kbengine').get<boolean>('annotationLog', false));
     }
 
-    // 层2 python-mro(mixin 函数导航)开关变更即时生效(不重载窗口)
+    // layer2 python-mro (mixin function navigation) switch changes take effect immediately (no window reload)
     if (event.affectsConfiguration('kbengine.python.enableMroJump')) {
       const enabled = vscode.workspace.getConfiguration('kbengine.python').get<boolean>('enableMroJump', true);
       setPythonMroJumpEnabled(enabled);
     }
-    // GLOBDATA-001:数据字典键索引开关变更即时生效(definition/引用查索引前现读)
+    // GLOBDATA-001: data dictionary key index switch changes take effect immediately (definition/references read the index fresh before lookup)
     if (event.affectsConfiguration('kbengine.python.enableDataDictIndex')) {
       setPythonDataDictIndexEnabled(
         vscode.workspace.getConfiguration('kbengine.python').get<boolean>('enableDataDictIndex', true)
       );
     }
-    // KSEM-DATA-06:空间数据键索引开关变更即时生效(补全/definition/引用查索引前现读)
+    // KSEM-DATA-06: spatial data key index switch changes take effect immediately (completion/definition/references read the index fresh before lookup)
     if (event.affectsConfiguration('kbengine.python.enableSpaceDataIndex')) {
       setSpaceDataIndexEnabled(
         vscode.workspace.getConfiguration('kbengine.python').get<boolean>('enableSpaceDataIndex', true)
       );
     }
 
-    // CodeLens 各功能开关变更即时生效(批154):四类镜链 provider 每次
-    // 调用现读配置,这里只需各自 fire 让 VS Code 重取;hover 面(含
-    // serverConfig)同样现读,不需要 fire
+    // CodeLens feature switches take effect immediately (batch154): the four mirror-chain providers read
+    // config on every call; here each just needs its own fire so VS Code re-fetches; the hover face (including
+    // serverConfig) reads fresh too, no fire needed
     if (event.affectsConfiguration('kbengine.codeLens')) {
       rpcCodeLensProviderImpl.fireConfigurationChanged();
       callChainController.fireConfigurationChanged();
@@ -823,8 +823,8 @@ export function activate(context: vscode.ExtensionContext) {
       engineSpiCodeLensProviderImpl.fireConfigurationChanged();
     }
 
-    // 实体面开关变更即时生效(用户令 2026-10-21):hover/补全/跳转各 provider
-    // 每次调用现读配置,无需 fire;RPC 镜链的接收者段镜是缓存面,重取一次
+    // entity-face switch changes take effect immediately (user directive 2026-10-21): the hover/completion/jump providers
+    // read config on every call, no fire needed; the RPC mirror chain's receiver segment mirror is a cached face, re-fetch once
     if (event.affectsConfiguration('kbengine.entity')) {
       rpcCodeLensProviderImpl.fireConfigurationChanged();
     }
@@ -835,9 +835,9 @@ export function activate(context: vscode.ExtensionContext) {
 
     if (event.affectsConfiguration('kbengine.assetsRoot') ||
         event.affectsConfiguration('kbengine.python.enableMroJump')) {
-      // IDE-SNP-010:assetsRoot 切换 = 根集输入变化——旧外部根记录先定向摘除
-      // (实体/语义面不残留旧根可查结果,SNP-009 路径),generation 前进使持旧
-      // 快照的消费端判过期;enableMroJump 只是开关,无根集变化,不 bump 不摘根
+      // IDE-SNP-010: an assetsRoot switch = root-set input change — old external-root records are torn down first in a targeted way
+      // (the entity/semantics faces keep no queryable old-root results, the SNP-009 route), and generation advances so consumers
+      // holding old snapshots judge them stale; enableMroJump is just a switch, no root-set change, no bump and no root teardown
       if (event.affectsConfiguration('kbengine.assetsRoot')) {
         for (const oldRoot of getExternalScanRoots()) {
           entityMappingManager.removeRoot(oldRoot);
@@ -846,76 +846,76 @@ export function activate(context: vscode.ExtensionContext) {
       }
       resetScanRootCache();
       pythonClassIndex.invalidate();
-      // AUD-071:assetsRoot/profile 切换 = 根集变化 → 字典键索引整库重建(旧外部根不再贡献)
+      // AUD-071: an assetsRoot/profile switch = root-set change → full rebuild of the dictionary key index (old external roots no longer contribute)
       dataDictIndex.invalidate();
       watchPythonIndex();
-      // IDE-IDX-014:实体面外部根 watcher 三件套整组重建(旧根释放,新根挂上)
+      // IDE-IDX-014: the entity-face external-root watcher trio is rebuilt as a whole group (old roots released, new roots attached)
       entityMappingManager.refreshExternalRootWatchers();
-      // IDE-AUD-035:事件索引外部根 watcher 同口径整组重建(旧根释放,新根挂上)
+      // IDE-AUD-035: the event-index external-root watcher is rebuilt the same way as a whole group (old roots released, new roots attached)
       sharedWorkspaceIndex.refreshExternalWatchers();
       if (isPythonMroJumpEnabled()) { pythonClassIndex.scheduleBackgroundScan(); }
     }
 
-    // IDE-SNP-010:运行域配置(表前缀/数据库连接)变化 → 根配置 generation 前进,
-    // 持旧快照的消费端判过期(重读值本身由下方 resetDatabaseInterfaceConfigCache 失效)
+    // IDE-SNP-010: a runtime-domain config change (table prefix/database connection) → the root config generation advances,
+    // and consumers holding old snapshots judge them stale (the re-read values themselves are invalidated by resetDatabaseInterfaceConfigCache below)
     if (event.affectsConfiguration('kbengine.db') ||
         event.affectsConfiguration('kbengine.binPath') ||
         event.affectsConfiguration('kbengine.configPath')) {
       bumpRootConfigGeneration('db-config');
-      // IDE-SCH-005:表前缀/连接配置切换 → 打开中的 schema 预览与模拟文档
-      // 立即重取(新表名不等文件保存;快照面由 tablePrefix/generation 轴判过期)
+      // IDE-SCH-005: a table prefix/connection config switch → open schema previews and mock documents
+      // re-fetch immediately (new table names do not wait for file save; the snapshot face goes stale on the tablePrefix/generation axis)
       databaseSchemaProvider.refresh();
       databaseSimulationProvider.refresh();
     }
 
-    // binPath/configPath 变更影响数据库连接读值(批131):只失效缓存本体;
-    // 诊断面是否重算由下方诊断相关配置裁断决定(A6-2 收口:任意 kbengine.*
-    // 变更都全量重扫旧行为废除,无关配置变更零重算)
+    // a binPath/configPath change affects the database connection values read (batch131): only the cache itself is invalidated;
+    // whether the diagnostics face recomputes is decided by the diagnostics-related config handling below (A6-2 closure: the old
+    // behavior of rescanning everything on any kbengine.* change is abolished; unrelated config changes recompute nothing)
     resetDatabaseInterfaceConfigCache();
 
-    // PR6 A6-4:诊断开关切换正确清理/重算 —— 关闭即清空 collection 并停算,
-    // 重开迫使全部已发布文档重算;子开关/结构开关变更使已发布标记失效后重算。
+    // PR6 A6-4: diagnostics switch toggles clean up/recompute correctly — turning off empties the collection and stops computing,
+    // turning it back on forces a recompute of every published document; sub-switch/structure switch changes invalidate published markers then recompute.
     if (event.affectsConfiguration('kbengine.enableDiagnostics')) {
       const enabled = vscode.workspace.getConfiguration('kbengine')
         .get<boolean>('enableDiagnostics', true);
       diagnosticScheduler.setEnabled(enabled, () => diagnostics.clear());
-      // C-19:主开关同闸一致性管线(关→清一致性集合,开→强制重算已发布文档)
+      // C-19: the consistency pipeline shares the master switch gate (off → clear the consistency collection, on → force recompute of published documents)
       defMethodConsistencyScheduler.setEnabled(enabled, () =>
         defMethodConsistencyDiagnostics.clear()
       );
-      // C-17:主开关同闸进程拓扑管线(关→清拓扑集合,开→强制重算)
+      // C-17: the process-topology pipeline shares the master switch gate (off → clear the topology collection, on → force recompute)
       processTopologyScheduler.setEnabled(enabled, () =>
         processTopologyDiagnostics.clear()
       );
-      // GEN-DEF-1e:主开关同闸 user_type 契约管线(关→清契约集合,开→强制重算)
+      // GEN-DEF-1e: the user_type contract pipeline shares the master switch gate (off → clear the contract collection, on → force recompute)
       userTypeContractScheduler.setEnabled(enabled, () =>
         userTypeContractDiagnostics.clear()
       );
-      // GEN-DEF-1e ④:主开关同闸方向违规管线(关→清集合,开→强制重算)
+      // GEN-DEF-1e ④: the direction-violation pipeline shares the master switch gate (off → clear the collection, on → force recompute)
       propertyDirectionScheduler.setEnabled(enabled, () =>
         propertyDirectionDiagnostics.clear()
       );
-      // IDE-LINT-007:主开关同闸只读写入管线(关→清集合,开→强制重算)
+      // IDE-LINT-007: the read-only-write pipeline shares the master switch gate (off → clear the collection, on → force recompute)
       readOnlyWriteScheduler.setEnabled(enabled, () =>
         readOnlyWriteDiagnostics.clear()
       );
-      // IDE-LINT-009:主开关同闸角色错用管线(关→清集合,开→强制重算)
+      // IDE-LINT-009: the role-misuse pipeline shares the master switch gate (off → clear the collection, on → force recompute)
       roleMisuseScheduler.setEnabled(enabled, () =>
         roleMisuseDiagnostics.clear()
       );
-      // IDE-LINT-010:主开关同闸销毁后访问管线(关→清集合,开→强制重算)
+      // IDE-LINT-010: the post-destroy access pipeline shares the master switch gate (off → clear the collection, on → force recompute)
       postDestroyScheduler.setEnabled(enabled, () =>
         postDestroyDiagnostics.clear()
       );
-      // KSEM-CELL-08:主开关同闸 cellData 写入类型管线(关→清集合,开→强制重算)
+      // KSEM-CELL-08: the cellData write-type pipeline shares the master switch gate (off → clear the collection, on → force recompute)
       cellDataWriteScheduler.setEnabled(enabled, () =>
         cellDataWriteDiagnostics.clear()
       );
-      // KSEM-CELL-10:主开关同闸 cellData 错键管线(关→清集合,开→强制重算)
+      // KSEM-CELL-10: the cellData wrong-key pipeline shares the master switch gate (off → clear the collection, on → force recompute)
       cellDataWrongKeyScheduler.setEnabled(enabled, () =>
         cellDataWrongKeyDiagnostics.clear()
       );
-      // KSEM-CELL-12:主开关同闸回调入口访问管线(关→清集合,开→强制重算)
+      // KSEM-CELL-12: the callback-entry access pipeline shares the master switch gate (off → clear the collection, on → force recompute)
       cellDataCallbackScheduler.setEnabled(enabled, () =>
         cellDataCallbackDiagnostics.clear()
       );
@@ -934,16 +934,16 @@ export function activate(context: vscode.ExtensionContext) {
       event.affectsConfiguration('kbengine.cellDataWrongKeyDiagnostics') ||
       event.affectsConfiguration('kbengine.cellDataCallbackDiagnostics') ||
       event.affectsConfiguration('kbengine.startupScriptDiagnostics');
-    // C-19:def↔Python 一致性两开关 + 骨架体配置,任一变更即重算已开文档。
+    // C-19: the two def↔Python consistency switches + skeleton body config — any change recomputes open documents.
     const defMethodConsistencyInputsChanged =
       event.affectsConfiguration('kbengine.diagnostics.checkDefMethodMissingInPython') ||
       event.affectsConfiguration('kbengine.diagnostics.checkPythonMethodNotInDef') ||
       event.affectsConfiguration('kbengine.entity.methodStubBody');
-    // C-17:进程拓扑开关变更 → 拓扑调度器重算。
+    // C-17: a process-topology switch change → the topology scheduler recomputes.
     const processTopologyInputsChanged =
       event.affectsConfiguration('kbengine.diagnostics.checkProcessTopology');
-    // GEN-DEF-1e:user_type 契约诊断无独立子开关(引擎装载必炸恒应亮),
-    // 只随主 enableDiagnostics 开关重算。
+    // GEN-DEF-1e: the user_type contract diagnostics have no independent sub-switch (a broken engine load must always light up),
+    // they only recompute with the master enableDiagnostics switch.
     const userTypeContractInputsChanged =
       event.affectsConfiguration('kbengine.enableDiagnostics');
     if ((diagnosticsInputsChanged || defMethodConsistencyInputsChanged || processTopologyInputsChanged) &&
@@ -955,16 +955,16 @@ export function activate(context: vscode.ExtensionContext) {
           event.affectsConfiguration('kbengine.startupScriptDiagnostics')) {
         diagnosticScheduler.invalidateAll();
       }
-      // C-19:一致性输入开关/骨架体变更 → 一致性调度器输入代自增,已发布重算
+      // C-19: a consistency input switch/skeleton body change → the consistency scheduler's input generation bumps, published documents recompute
       if (defMethodConsistencyInputsChanged && defMethodConsistencyScheduler.isEnabled()) {
         defMethodConsistencyScheduler.invalidateAll();
       }
-      // C-17:拓扑开关变更 → 拓扑调度器输入代自增,已发布重算。
+      // C-17: a topology switch change → the topology scheduler's input generation bumps, published documents recompute.
       if (processTopologyInputsChanged && processTopologyScheduler.isEnabled()) {
         processTopologyScheduler.invalidateAll();
       }
-      // receiverNoneDiagnostics 开关切换即重算(任务1,用户令 2026-10-27):
-      // compute 每次现读配置，失效版本标记后重调已开文档。
+      // toggling the receiverNoneDiagnostics switch recomputes immediately (task 1, user directive 2026-10-27):
+      // compute reads config fresh every time, invalidates the version marker, then re-invokes open documents.
       vscode.workspace.textDocuments.forEach(doc => {
         if (isDefDocument(doc)) {
           scheduleDefDiagnostics(doc, 'immediate');
@@ -980,10 +980,10 @@ export function activate(context: vscode.ExtensionContext) {
             scheduleProcessTopologyDiagnostics(doc, 'immediate');
           }
         } else if (isTypesXmlDocument(doc)) {
-          // RUST-177:配置切换重算 types.xml 结构诊断面。
+          // RUST-177: a config switch recomputes the types.xml structural diagnostics face.
           scheduleTypesDiagnostics(doc, 'immediate');
         } else if (isAliasXmlDocument(doc)) {
-          // KODE-SYN-003:配置切换重算 alias.xml 结构诊断面。
+          // KODE-SYN-003: a config switch recomputes the alias.xml structural diagnostics face.
           scheduleAliasDiagnostics(doc, 'immediate');
         } else if (isProcessTopologyManifestDocument(doc)) {
           if (processTopologyInputsChanged) {
@@ -997,53 +997,53 @@ export function activate(context: vscode.ExtensionContext) {
           if (userTypeContractInputsChanged) {
             scheduleUserTypeContractDiagnostics(doc, 'immediate');
           }
-          // GEN-DEF-1e ④:方向违规开关变更 → 立即重算已开 python 文档
+          // GEN-DEF-1e ④: a direction-violation switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.propertyDirectionDiagnostics')) {
             schedulePropertyDirectionDiagnostics(doc, 'immediate');
           }
-          // IDE-LINT-007:只读写入开关变更 → 立即重算已开 python 文档
+          // IDE-LINT-007: a read-only-write switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.readOnlyWriteDiagnostics')) {
             scheduleReadOnlyWriteDiagnostics(doc, 'immediate');
           }
-          // IDE-LINT-009:角色错用开关变更 → 立即重算已开 python 文档
+          // IDE-LINT-009: a role-misuse switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.roleMisuseDiagnostics')) {
             scheduleRoleMisuseDiagnostics(doc, 'immediate');
           }
-          // IDE-LINT-010:销毁后访问开关变更 → 立即重算已开 python 文档
+          // IDE-LINT-010: a post-destroy access switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.postDestroyDiagnostics')) {
             schedulePostDestroyDiagnostics(doc, 'immediate');
           }
-          // QA-001a:实体脚本基类面开关变更 → 立即重算已开 python 文档
+          // QA-001a: an entity-script base-class face switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.entityScriptBaseClassDiagnostics')) {
             scheduleEntityScriptBaseClassDiagnostics(doc, 'immediate');
           }
-          // QA-001b:Proxy 会话语义开关变更 → 立即重算已开 python 文档
+          // QA-001b: a Proxy session semantics switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.proxySessionSemanticsDiagnostics')) {
             scheduleProxySessionDiagnostics(doc, 'immediate');
           }
-          // KSEM-CELL-08:cellData 写入类型开关变更 → 立即重算已开 python 文档
+          // KSEM-CELL-08: a cellData write-type switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.cellDataWriteDiagnostics')) {
             scheduleCellDataWriteDiagnostics(doc, 'immediate');
           }
-          // KSEM-STRUCT-04:FD 构造点开关变更 → 立即重算已开 python 文档
+          // KSEM-STRUCT-04: an FD construction-site switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.fixedDictConstructDiagnostics')) {
             scheduleFixedDictConstructDiagnostics(doc, 'immediate');
           }
-          // KSEM-STRUCT-05:标量赋值开关变更 → 立即重算已开 python 文档
+          // KSEM-STRUCT-05: a scalar-assignment switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.scalarAssignDiagnostics')) {
             scheduleScalarAssignDiagnostics(doc, 'immediate');
           }
-          // KSEM-CELL-10:cellData 错键开关变更 → 立即重算已开 python 文档
+          // KSEM-CELL-10: a cellData wrong-key switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.cellDataWrongKeyDiagnostics')) {
             scheduleCellDataWrongKeyDiagnostics(doc, 'immediate');
           }
-          // KSEM-CELL-12:回调入口访问开关变更 → 立即重算已开 python 文档
+          // KSEM-CELL-12: a callback-entry access switch change → immediately recompute open python documents
           if (event.affectsConfiguration('kbengine.cellDataCallbackDiagnostics')) {
             scheduleCellDataCallbackDiagnostics(doc, 'immediate');
           }
         } else if (isStartupScriptDocument(doc)) {
-          // KBEXP-1:启动脚本诊断开关变更 → 立即重算已开启动脚本(compute
-          // 每次现读配置,关闭即清,开启即重发布)。
+          // KBEXP-1: a startup-script diagnostics switch change → immediately recompute open startup scripts (compute
+          // reads config fresh every time; off clears, on republishes).
           scheduleStartupScriptDiagnostics(doc, 'immediate');
         }
       });
@@ -1051,29 +1051,29 @@ export function activate(context: vscode.ExtensionContext) {
   });
   context.subscriptions.push(configWatcher);
 
-  // SRC-001 L5:实体浏览器树视图与 open/refresh 命令迁 activate/views.ts
-  // (纯移动,装配顺序由本调用点保持;entityMappingManager 经 deps 注入,
-  // 命令回调原文引用共享 manager)。
+  // SRC-001 L5: the entity browser tree view and open/refresh commands move to activate/views.ts
+  // (pure move, order kept by this call site; entityMappingManager injected via deps,
+  // command callbacks reference the shared manager verbatim).
   activateEntityExplorerViews({ context, entityMappingManager });
 
-  // KODE-ARCH-002:数据库域装配(schema 打开/模拟/漂移/表预览/schema 影响/
-  // 玩家数据克隆与连接档案)整体迁 databaseWiring.ts——纯移动,装配顺序由本
-  // 调用点保持(前位:openEntityMethodCommand 之后、serverManager 构造之前)。
+  // KODE-ARCH-002: database domain assembly (schema open/mock/drift/table preview/schema impact/
+  // player data clone and connection profiles) moves wholesale to databaseWiring.ts — pure move, order kept by this
+  // call site (positioned after openEntityMethodCommand and before serverManager construction).
   wireDatabase(context, { databaseSchemaProvider });
 
-  // SRC-001 L4:服务器/调试域装配(serverManager/telnet/玩家数据/远程服务器/
-  // 调试会话与目标/server 控制命令/调试配置与 py-spy 命令/状态栏)整体迁
-  // activate/serverControls.ts——纯移动,装配顺序由本调用点保持(wireDatabase
-  // 之后、构建任务预览之前);serverManager/telnetService/telnetWebView/
-  // debugConfigManager 作为共享句柄返回,logging 接线/发现报告/释放闭包经
-  // 句柄消费(subscriptions push 原文随迁,销毁所有权不变)。
+  // SRC-001 L4: server/debug domain assembly (serverManager/telnet/player data/remote server/
+  // debug sessions and targets/server control commands/debug config and py-spy commands/status bar) moves wholesale to
+  // activate/serverControls.ts — pure move, order kept by this call site (after wireDatabase
+  // and before the build task preview); serverManager/telnetService/telnetWebView/
+  // debugConfigManager are returned as shared handles; logging wiring/discovery report/release closures are consumed via
+  // the handles (subscriptions push moves over verbatim, teardown ownership unchanged).
   const { serverManager, telnetService, telnetWebView, debugConfigManager } =
     activateServerControls({ context });
   markActivateStage('l4-server-controls');
 
-  // IDE-TSK-001 构建任务描述预览:活动 profile → 脚本编译检查任务的
-  // command/args/cwd/env 四要素逐字预览(所见即所跑;TSK-002 起任务
-  // 列表按同一描述注册)。无活动 profile 如实提示去选。
+  // IDE-TSK-001 build task description preview: the active profile → the script compile check task's
+  // command/args/cwd/env four elements previewed verbatim (what you see is what runs; from TSK-002 the task
+  // list registers with the same description). With no active profile the user is honestly prompted to pick one.
   const previewBuildTaskCommand = vscode.commands.registerCommand(
     'kbengine.build.previewTask',
     () => {
@@ -1092,9 +1092,9 @@ export function activate(context: vscode.ExtensionContext) {
   );
   context.subscriptions.push(previewBuildTaskCommand);
 
-  // IDE-TSK-002 构建 TaskProvider:任务列表(Run Task → kode 源)逐
-  // profile 出构建项,resolveTask 反解 tasks.json 手写条目;执行走
-  // ProcessExecution——取消/终止由 VS Code 任务系统原生杀进程树
+  // IDE-TSK-002 build TaskProvider: the task list (Run Task → kode source) lists
+  // a build entry per profile; resolveTask reverses hand-written tasks.json entries; execution goes through
+  // ProcessExecution — cancel/stop kills the process tree natively via the VS Code task system
   const buildTaskProvider = new KbengineBuildTaskProvider({
     getProfiles: () => new ProjectProfileStore(context.workspaceState).list()
   });
@@ -1102,9 +1102,9 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.tasks.registerTaskProvider(BUILD_TASK_TYPE, buildTaskProvider)
   );
 
-  // IDE-TSK-004 发现项目声明的 Python 测试:只扫所选 profile 的 scripts
-  // 根(test_*.py / *_test.py 递归),工作区里其他资产根与引擎仓(依赖
-  // 库)结构性不进清单;QuickPick 列文件,选中打开源文件
+  // IDE-TSK-004 discover the project's declared Python tests: scan only the selected profile's scripts
+  // root (test_*.py / *_test.py recursive); other asset roots and the engine repo (dependency
+  // libraries) structurally never enter the list; QuickPick lists files, selecting one opens the source file
   const listPythonTestsCommand = vscode.commands.registerCommand(
     'kbengine.tests.list',
     () => {
@@ -1129,22 +1129,22 @@ export function activate(context: vscode.ExtensionContext) {
           void vscode.window.showInformationMessage(message);
         }
       });
-      // 列表面也是发现面:顺手刷新测试面板树(profile 或文件变了之后
-      // 跑一次命令即同步;refreshHandler 是 1.64 仍 proposed 的面,不用)
+      // the list face doubles as the discovery face: it refreshes the testing panel tree along the way (after a profile or file change,
+      // running the command once syncs; refreshHandler is still a proposed API in 1.64, not used)
       refreshPythonTestItems();
     }
   );
   context.subscriptions.push(listPythonTestsCommand);
 
-  // IDE-SDK-001/002 单实体 messageTable:预览(markdown 查看)与 JSON 导
-  // 出共用同一构建面——def 取源与索引扫描同一 scanRoots/loader 公式;
-  // 缺声明(构建 null)两条命令同样明确提示,不展示空预览不写空文件。
-  // 构建主路径走 Rust 核心(buildMessageTableInRust,原文直传),Rust 不可用
-  // (无 gate/serverPath/调用失败)回落 TS 纯实现——与 clientSdkGenerator
-  // 的主路径/兜底分面同形。
-  // IDE-AUD-060:类型注册表按「所选根」接入——实体所属根的 types.xml 全文
-  // (MY_INT→UINT32 等自定义别名)喂给两条构建路,方法参数不再误报
-  // unknown-arg-type;entitydefAliasID 引擎配置如实驱动 aliasID 开关。
+  // IDE-SDK-001/002 single-entity messageTable: preview (markdown view) and JSON export
+  // share one build face — def sourcing uses the same scanRoots/loader formula as the index scan;
+  // a missing declaration (build returns null) prompts clearly in both commands alike — no empty preview shown, no empty file written.
+  // the build main path goes through the Rust core (buildMessageTableInRust, text passed verbatim); when Rust is unavailable
+  // (no gate/serverPath/call failure) it falls back to the pure TS implementation — same shape as clientSdkGenerator's
+  // main path/fallback face split.
+  // IDE-AUD-060: the type registry plugs in by "selected root" — the full types.xml text of the root owning the entity
+  // (custom aliases like MY_INT→UINT32) is fed to both build routes, so method parameters no longer misreport
+  // unknown-arg-type; the entitydefAliasID engine setting honestly drives the aliasID switch.
   const scanRoots = getIndexScanRoots();
   const readEntityTypesXml = (entityName: string): string | null => {
     const loader = createDefinitionSemanticsLoader(scanRoots);
@@ -1155,8 +1155,8 @@ export function activate(context: vscode.ExtensionContext) {
     if (!raw) {
       return null;
     }
-    // 实体所属根 = def 文件路径所在的最具体扫描根(前缀匹配;嵌套根取最长)。
-    // 与 loader 的 originRootOf 同一口径,保证 types.xml 与 def 同根解析。
+    // the root owning an entity = the most specific scan root containing the def file path (prefix match; nested roots pick the longest).
+    // same convention as the loader's originRootOf, guaranteeing types.xml and def resolve under the same root.
     const entityRoot = scanRoots
       .filter(candidate => raw.filePath === candidate || raw.filePath.startsWith(`${candidate}${path.sep}`))
       .sort((left, right) => right.length - left.length)[0];
@@ -1167,13 +1167,13 @@ export function activate(context: vscode.ExtensionContext) {
     if (!layout.typesXmlPath) {
       return null;
     }
-    // 共享快照:打开的脏缓冲优先(未保存别名修改即时进注册表),未打开磁盘补载
+    // shared snapshot: open dirty buffers first (unsaved alias changes enter the registry immediately), disk backfill for the unopened
     const content = readSharedFileSnapshot(layout.typesXmlPath)?.content ?? null;
     return content !== null && content.length > 0 ? content : null;
   };
   const readAliasIdEnabled = (): boolean => {
-    // entitydefAliasID 是引擎全局开关(kbengine_defaults.xml 裸键,默认关);
-    // 配置树缺失(无引擎 defaults/解析失败)或值非真按 false 如实处理。
+    // entitydefAliasID is a global engine switch (bare key in kbengine_defaults.xml, off by default);
+    // Missing config tree (no engine defaults / parse failure) or a non-true value is handled as false.
     try {
       const merged = buildMergedConfigTree().merged;
       const aliasNode = merged?.children.find(child => child.name === 'entitydefAliasID');
@@ -1187,7 +1187,7 @@ export function activate(context: vscode.ExtensionContext) {
     }
   };
   const buildEntityMessageTable = async (entityName: string): Promise<MessageTable | null> => {
-    // 别名开关读 core 配置消费缓存(KODE-CFG-009),先保证新鲜
+    // The alias switch reads the core config consumption cache (KODE-CFG-009), ensuring it is fresh first
     await ensureConfigResolved().catch(() => {});
     const loader = createDefinitionSemanticsLoader(scanRoots);
     if (!loader) {
@@ -1238,8 +1238,8 @@ export function activate(context: vscode.ExtensionContext) {
   );
   context.subscriptions.push(previewMessageTableCommand);
 
-  // IDE-SDK-002 消息表 JSON 导出:renderMessageTableJson 现有面(保留
-  // 方法段/utype/alias 配置/问题清单);保存对话框取消不创建文件
+  // IDE-SDK-002 message table JSON export:renderMessageTableJson's existing surface (preserved
+  // method segment/utype/alias config/issue list); canceling the save dialog creates no file
   const exportMessageTableCommand = vscode.commands.registerCommand(
     'kbengine.messagetable.export',
     async () => {
@@ -1268,11 +1268,11 @@ export function activate(context: vscode.ExtensionContext) {
   );
   context.subscriptions.push(exportMessageTableCommand);
 
-  // IDE-TSK-005 测试面板:TSK-004 发现面落成 TestController 树(文件→
-  // 用例,用例条目 range=发现时的行号列号——通过失败即与源码位置对应);
-  // Run 档逐条目 <解释器> -m pytest(取消=下一跳发起前拦截,验收:取消
-  // 不继续执行下一测试);无活动 profile 树清空。测试 API 面=基准
-  // (1.59+)+appendOutput(1.61),engines 相应 ^1.61.0。
+  // IDE-TSK-005 test panel:TSK-004's discovery surface becomes a TestController tree (file->
+  // cases, case entries range=the line/column at discovery time — pass/fail map to source positions);
+  // Run tier runs <interpreter> -m pytest per entry (cancel = intercepted before the next hop dispatch, acceptance: canceled
+  // does not continue to the next test); an inactive profile tree is cleared. Test API surface = baseline
+  // (1.59+)+appendOutput(1.61),engines accordingly ^1.61.0.
   const testController = vscode.tests.createTestController('kbengine-python-tests', 'KBEngine Python 测试');
   const testRunTargets = new Map<string, { file: string; caseName?: string; item: vscode.TestItem }>();
   const refreshPythonTestItems = (): void => {
@@ -1283,7 +1283,7 @@ export function activate(context: vscode.ExtensionContext) {
       return;
     }
     const result = discoverProjectPythonTests(profile);
-    // TSK-006:发现面同时重新捕获任务上下文(换根唯一显式入口)
+    // TSK-006:the discovery surface re-captures the task context too (the only explicit entry for changing roots)
     void context.workspaceState.update(TEST_TASK_CONTEXT_STORAGE_KEY, JSON.stringify(captureTaskRunContext(profile)));
     for (const file of result.files) {
       const absolutePath = path.join(result.scriptsRoot, file.relativePath);
@@ -1317,8 +1317,8 @@ export function activate(context: vscode.ExtensionContext) {
     '运行',
     vscode.TestRunProfileKind.Run,
     async (request, token) => {
-      // TSK-006:重跑钉住 workspaceState 里保存的任务上下文(首跑捕获,
-      // kbengine.tests.list 重新捕获);活动 profile 漂移只提示不换根
+      // TSK-006:reruns pin the task context saved in workspaceState (captured on first run,
+      // re-captured by kbengine.tests.list); active profile drift only warns, no root change
       const pinnedJson = context.workspaceState.get<string>(TEST_TASK_CONTEXT_STORAGE_KEY);
       const prepared = prepareTestRun(resolveActiveProfile(context.workspaceState), pinnedJson, {
         exists: candidate => fs.existsSync(candidate)
@@ -1329,14 +1329,14 @@ export function activate(context: vscode.ExtensionContext) {
       }
       const runContext = prepared.context;
       if (pinnedJson === undefined) {
-        // 首跑:把捕获的上下文存下,之后的重跑都钉住它
+        // First run: store the captured context; later reruns all pin it
         void context.workspaceState.update(TEST_TASK_CONTEXT_STORAGE_KEY, JSON.stringify(runContext));
       }
       if (prepared.notes.length > 0) {
         void vscode.window.showInformationMessage(prepared.notes.join(';'));
       }
       const interpreterPath = runContext.interpreterPath ?? 'python3';
-      // 请求条目:include 空=全部;文件条目展开成逐用例(单测试执行语义)
+      // Request entries: empty include = all; file entries expand to per-case (single-test execution semantics)
       const targets: Array<{ id: string; file: string; caseName?: string }> = [];
       const pushTarget = (item: vscode.TestItem): void => {
         const target = testRunTargets.get(item.id);
@@ -1374,7 +1374,7 @@ export function activate(context: vscode.ExtensionContext) {
         }
         const entry = entriesById.get(target.id);
         if (!entry) {
-          // 取消未跑:面板如实标跳过,不冒充通过
+          // Canceled before running: the panel marks it skipped truthfully, not as passed
           run.skipped(registered.item);
           continue;
         }
@@ -1387,9 +1387,9 @@ export function activate(context: vscode.ExtensionContext) {
           run.failed(registered.item, new vscode.TestMessage(entry.message ?? entry.outcome));
         }
       }
-      // R2-F19:节点主体真实结果已入账(通过节点仍标 passed),但进程退出
-      // 非零/被信号终止/解释器缺失不再被丢弃——呈报会话错误+stderr,
-      // 整个运行不冒充成功。失败/错误节点的非零退出已被节点解释,不重复。
+      // R2-F19: the node body's true results are booked (passed nodes still marked passed), but the process exit
+      // nonzero/killed by signal/missing interpreter are no longer dropped — reported as session errors + stderr,
+      // the whole run never pretends success. Nonzero exits of failed/error nodes are already explained by the node, not duplicated.
       const sessionFailures = selectSessionFailures(entries);
       if (sessionFailures.length > 0) {
         run.appendOutput(`${buildPythonTestSessionReport(sessionFailures)}\n`);
@@ -1557,18 +1557,18 @@ export function activate(context: vscode.ExtensionContext) {
   );
   context.subscriptions.push(runRpcRegressionsCommand);
 
-  // SRC-001 L5:HTTP 快捷请求服务与命令迁 activate/views.ts(纯移动);
-  // httpRequestService/quickActionManagerRef/httpRequestChannel 返回给
-  // quickAction 装配、临时编辑热更日志等下游消费。
+  // SRC-001 L5:HTTP quick request service and commands move to activate/views.ts (pure move);
+  // httpRequestService/quickActionManagerRef/httpRequestChannel are returned to
+  // quickAction assembly, transient-edit hot-reload logs and other downstream consumers.
   const { httpRequestService, quickActionManagerRef, httpRequestChannel } =
     activateHttpRequestViews({ context });
 
-  // 日志收集器/查看器/LogHub 与语言服务面板装配(本体在 ./loggingWiring,KODE-ARCH-002 纯移动);
-  // indexScheduler 注入供性能面板取索引调度快照(RUST-220)
+  // Log collector/viewer/LogHub and language service panel wiring (home in ./loggingWiring,KODE-ARCH-002 pure move);
+  // indexScheduler injected for the performance panel to take index scheduler snapshots (RUST-220)
   const { logCollector, logViewer, logHub } = wireLogging(context, serverManager, indexScheduler);
 
-  // 原始日志 ERROR 扫描(盘点 G6):离线聚合日志文件里的 ERROR/CRITICAL 行;
-  // 重扫按上一批文件重跑,不再弹对话框;RUST-222 进度+取消封装
+  // Raw log ERROR scan (inventory G6):scan ERROR/CRITICAL lines in offline aggregated log files;
+  // Rescans rerun over the previous batch's files, no dialog;RUST-222 progress + cancel wrapper
   const logErrorScanView = new LogErrorScanView(context, previous =>
     scanRawLogErrorsWithProgress(
       previous.files.map(file => file.uri),
@@ -1581,35 +1581,35 @@ export function activate(context: vscode.ExtensionContext) {
   );
   context.subscriptions.push(scanRawLogErrorsCommand);
 
-  // SRC-001 L5:最终配置合成视图(内容 provider/打开/手动命令)迁
-  // activate/views.ts(纯移动);openFinalConfig 供激活尾默认开启令、
-  // finalConfigProvider 供常驻树与联动 watcher 消费;
-  // showFinalConfigGui 供激活尾令按 finalConfigView 设置走图形面。
+  // SRC-001 L5:final config composite view (content provider/open/manual commands) moves
+  // to activate/views.ts (pure move);openFinalConfig serves the activation-tail default-on command,
+  // finalConfigProvider serves the persistent tree and linked watcher consumers;
+  // showFinalConfigGui serves the activation-tail command to take the GUI surface per the finalConfigView setting.
   const { openFinalConfig, finalConfigProvider, showFinalConfigGui } =
     activateFinalConfigViews({ context });
 
-  // SRC-001 L5:文件历史/范围历史树视图、版本虚拟文档 provider 与六命令迁
-  // activate/views.ts(纯移动,查询门/开关门随域,装配顺序由本调用点保持)。
+  // SRC-001 L5:file history/scope history tree views, version virtual document provider and six commands move
+  // to activate/views.ts (pure move, query gate/toggle gate follow the domain, assembly order kept by this call site).
   activateGitHistoryViews({ context });
 
-  // SRC-001 L5:最终配置常驻树 + kbengine*.xml 联动 watcher 迁
-  // activate/views.ts(纯移动;调用位保持在 stub 重生成 watcher 之后,
-  // activate 期 watcher 创建次序契约不变;watcher census 随迁见
+  // SRC-001 L5:final config persistent tree + kbengine*.xml linked watcher move
+  // to activate/views.ts (pure move;call site stays after the stub-regeneration watcher,
+  // the activation-period watcher creation order contract is unchanged;watcher census follows the move, see
   // provider-data-sources §5)。
   activateFinalConfigTreeViews({ context, finalConfigProvider });
   markActivateStage('l5-views');
 
-  // SRC-001 L9:console 层(machined 发现共享链 hub、日志实时 tail、
-  // 组件状态面板)迁 activate/console.ts(纯移动,装配顺序由本调用点保持);
-  // 区域仅依赖 context,注册面直推 context.subscriptions。
+  // SRC-001 L9:console layer (machined discovery shared-chain hub, live log tail,
+  // component status panel) moves to activate/console.ts (pure move, assembly order kept by this call site);
+  // The region depends only on context; the registration surface pushes straight into context.subscriptions.
   activateConsole({ context });
 
-  // SRC-001 L8:监控/面板层(监控面板 collector+webview、运行时查询
-  // profile/spaces/runtimeQuery、异常源/兼容性/工作台命令、BG-WARM 后台
-  // 预热控制器与依赖/实体流面板/python 调用图命令)迁 activate/monitoring.ts
-  // (纯移动,装配顺序由本调用点保持);entityMappingManager、indexScheduler
-  // (coreServices L1)/sharedWorkspaceIndex(languageServices L2)经 deps 注入;
-  // 面板实例与区域自建 outputChannel 返回给组合根供 deactivate 收口 dispose。
+  // SRC-001 L8:monitoring/panel layer (monitoring panel collector+webview, runtime query
+  // profile/spaces/runtimeQuery, exception-source/compatibility/workbench commands, BG-WARM background
+  // warmup controller and dependency/entity-flow panel/python call-graph commands) moves to activate/monitoring.ts
+  // (pure move, assembly order kept by this call site);entityMappingManager,indexScheduler
+  // (coreServices L1)/sharedWorkspaceIndex(languageServices L2) injected via deps;
+  // Panel instances and the region create their own outputChannel, returned to the composition root for deactivate to close out dispose.
   const { monitoringCollector, monitoringWebView, dependencyWebView, flowWebView, outputChannel } = activateMonitoring({
     context,
     entityMappingManager,
@@ -1619,34 +1619,34 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
 
-  // 自动热重载(盘点 G5):文件保存/监视 → 按名触发 quick action。门控默认关
-  // 防误触;无人值守通道跳过确认框,找不到名字只落 OUTPUT 流水不弹窗。
-  // IDE-REV-021:每次发送按「rootId × targetId」双维台账记账——targetId =
-  // 动作解析出的服务实例目标(注册动作的 resolved target;@script: 直取内
-  // 嵌路径;@http: 调试/设置源按索引对齐树数据,对不上如实不落),rootId =
-  // 文件归属的工作区扫描根;动作完成无回执仍只记 sent-unverified,绝不记
-  // 成功态——同文件发不同实例各落各的,切目标不复用上一目标状态。
-  // IDE-HOT-100:台账落账即时刷呈现面(角标/状态点跟住回执落地,不等下次
-  // 保存);呈现面 provider 在后面才建,这里挂前向引用
+  // Auto hot reload (inventory G5):file save/watch → trigger quick action by name. Gate off by default
+  // to prevent misfires;the unattended channel skips the confirmation dialog, and an unfindable name only logs to OUTPUT without a popup.
+  // IDE-REV-021:every send is booked in the two-dimensional ledger of "rootId x targetId"——targetId =
+  // the service instance target resolved by the action (the registered action's resolved target;@script: take directly the embedded
+  // path;@http:debug/settings sources align tree data by index, mismatches are honestly not booked),rootId =
+  // the workspace scan root the file belongs to;an action completed without a receipt is still only logged as sent-unverified, never as
+  // success — sends to different instances of the same file each get their own entry, and switching targets never reuses the previous target's state.
+  // IDE-HOT-100:ledger booking immediately refreshes the presentation surface (corner badge/status dot follow the receipt, no waiting for the next
+  // save);the presentation provider is built later, so this holds a forward reference
   const hotReloadStateViewRefresh: { refresh?: () => void } = {};
-  // HOT-VER:版本簿的前向引用——回执落账/采样变化 → 重采版本并补渲染状态栏
+  // HOT-VER:forward reference to the version ledger——booking receipts/sampling changes → resample the version and re-render the status bar
   const hotReloadVersionRefresh: { refresh?: (forceRender?: boolean) => void } = {};
-  // SRC-001 L5:快捷动作树视图与四命令迁 activate/views.ts(纯移动);
-  // 调用位在 hotReloadVersionRefresh 声明之后——命令回调原文引用该前向
-  // 引用 holder,共享同一对象;quickActionManager 返回供热更自动触发/
-  // 监控/临时编辑热更/激活末扫描消费。
+  // SRC-001 L5:quick action tree view and four commands move to activate/views.ts (pure move);
+  // The call site is after the hotReloadVersionRefresh declaration——the command callback's original text references that forward
+  // reference holder, sharing the same object;quickActionManager is returned for hot-reload auto-trigger/
+  // monitoring/transient-edit hot reload/activation-tail scan consumers.
   const { quickActionManager } = activateQuickActionTreeViews({
     context,
     httpRequestService,
     quickActionManagerRef,
     hotReloadVersionRefresh
   });
-  // SRC-001 L6:热重载域(状态机/台账/版本簿/通道快速切换/呈现面/临时编辑
-  // 热更)迁 activate/hotReload.ts(纯移动,装配顺序由本调用点保持);
-  // 组合根声明的两个前向引用 holder 经 deps 传入,模块内 `.refresh =` 写回
-  // 共享对象;quickActionManager(views L5 返回句柄)/httpRequestChannel(views
-  // Q1)/fileChangeMetaResolver(languageServices L2)经 deps 注入;
-  // fileChangeRouter 返回给 rust 文件变化消费者接线。
+  // SRC-001 L6:hot reload domain (state machine/ledger/version ledger/channel quick-switch/presentation surface/transient edit
+  // hot update) moves to activate/hotReload.ts (pure move, assembly order kept by this call site);
+  // The two forward-reference holders declared by the composition root come in via deps, and the module writes back through `.refresh =`
+  // the shared object;quickActionManager (handle returned at views L5)/httpRequestChannel (views
+  // Q1)/fileChangeMetaResolver(languageServices L2) injected via deps;
+  // fileChangeRouter is returned to the rust file-change consumer wiring.
   const { fileChangeRouter, pipelineQueue } = activateHotReload({
     context,
     quickActionManager,
@@ -1654,18 +1654,18 @@ export function activate(context: vscode.ExtensionContext) {
     hotReloadVersionRefresh,
     httpRequestChannel,
     fileChangeMetaResolver,
-    // RUST-403:共享指纹统计(types.xml 依赖遍历命中数入同一账)
+    // RUST-403:shared fingerprint stats (types.xml dependency-traversal hit counts go into the same ledger)
     fingerprintStats
   });
 
-  // SRC-001 L7:生成器/项目层(Python 生态接线/桩导出、debug.json 引导与
-  // 托管目录 watcher、代码生成器/项目向导、客户端 SDK 生成、profile 切换落
-  // 索引输入)迁 activate/generators.ts(纯移动,装配顺序由本调用点保持);
+  // SRC-001 L7:generator/project layer (Python ecosystem wiring/stub export,debug.json bootstrap and
+  // managed-directory watcher, code generator/project wizard, client SDK generation, profile-switch landing
+  // index input) moves to activate/generators.ts (pure move, assembly order kept by this call site);
   // entityMappingManager(coreServices)/quickActionManager(views L5)/
   // pythonClassIndex、watchPythonIndex(languageServices L2)/
-  // pythonDocumentSelector(infrastructure)经 deps 注入(isPythonMroJumpEnabled
-  // 为纯模块导入,模块内直引);codeGenerator 返回给组合根供 deactivate
-  // 收口 dispose。
+  // pythonDocumentSelector(infrastructure) injected via deps (isPythonMroJumpEnabled
+  // is a pure module import, referenced directly within the module);codeGenerator is returned to the composition root for deactivate
+  // to close out dispose.
   const { codeGenerator } = activateGenerators({
     context,
     entityMappingManager,
@@ -1674,22 +1674,22 @@ export function activate(context: vscode.ExtensionContext) {
     pythonDocumentSelector,
     watchPythonIndex
   });
-  // SRC-001 L10:工具命令层(.def 静态分析建议、语义医生、符号引用图、
-  // 片段生成、发现报告、扩展身份、双激活警告、复现摘要、服务状态、profile
-  // 健康、解释器状态栏与选择、ruff lint/安装等 10+ 独立命令)迁
-  // activate/utilityCommands.ts(纯移动,装配顺序由本调用点保持);
+  // SRC-001 L10:utility command layer (.def static-analysis suggestions, semantic doctor, symbol reference graph,
+  // snippet generation, discovery report, extension identity, dual-activation warning, reproduction summary, service status, profile
+  // health, interpreter status bar and selection, ruff lint/install and other 10+ standalone commands) move
+  // to activate/utilityCommands.ts (pure move, assembly order kept by this call site);
   // entityMappingManager、indexScheduler(coreServices L1)/serverManager
-  // (serverControls L4)经 deps 注入,区域无后向消费者。
+  // (serverControls L4) injected via deps; the region has no backward consumer.
   activateUtilityCommands({
     context,
     entityMappingManager,
     serverManager,
     indexScheduler,
-    // KODE-SYN-006:.def 格式化 provider 的文档选择器(与其余 .def 语言服务同源)
+    // KODE-SYN-006:the .def format provider's document selector (same source as the other .def language services)
     defDocumentSelector,
-    // RW-REFS-001:数据字典键索引单例交给读写分组命令(与引用 provider 同源)
+    // RW-REFS-001:the data-dictionary key index singleton is handed to the read/write grouped commands (same source as the reference provider)
     dataDictIndex,
-    // INDEX-DISCIPLINE-001:状态栏 tooltip 输入纪律观测行(待合并+语法门)
+    // INDEX-DISCIPLINE-001:status bar tooltip input-discipline observation lines (pending merge + syntax gate)
     indexDisciplineStats: () => ({
       coalescerPending: indexEventCoalescer.getPendingCount(),
       syntaxGateSkipped: pythonClassIndex.getSyntaxGateSkippedCount()
@@ -1706,13 +1706,13 @@ export function activate(context: vscode.ExtensionContext) {
     }
   }
 
-  // 清理资源
+  // Clean up resources
   context.subscriptions.push({
     dispose: async () => {
       telnetService.dispose();
       telnetWebView.dispose();
-      // KR-AUD-57:serverManager.dispose 只调一次(await)——原处多出一次
-      // 裸调(丢弃 promise),进程表清理被连跑两遍
+      // KR-AUD-57:serverManager.dispose is called only once (await)——the original site had an extra
+      // bare call (promise discarded), so the process-table cleanup ran twice
       await serverManager.dispose();
       logHub.dispose();
       logCollector.dispose();
@@ -1728,17 +1728,17 @@ export function activate(context: vscode.ExtensionContext) {
     }
   });
 
-  // activate 同步体收尾:落盘分段表后进入探针面(装配已全部完成,
-  // 此后只有 activate 返回值构造)。
+  // End of the activate synchronous body:entering the probe surface after persisting the section table (assembly is fully done,
+  // from here on only the activate return value is constructed).
   markActivateStage('end');
   flushActivateProfile();
 
-  // P0-4b/4c 审核重开(2026-10-28)验收面:激活返回值即现场探针 API——
-  // ①probeHover:请求级 hover 取消路径,走与注册 provider 同一 KBEngineHoverProvider
-  //   实例,调用方 token 经 cancelAfterMs 定时取消(真实请求级取消语义,不再以
-  //   突发响应性近似);②pendingWork:残留任务量规,聚合诊断排队/在途、编辑路径
-  //   去抖注解、索引任务、schema 冷构建四个后台面的在途计数。经
-  //   vscode.extensions.getExtension(...).exports 消费,不进命令面板不改注册行为。
+  // P0-4b/4c audit reopen (2026-10-28) acceptance surface:the activate return value is the live probe API——
+  // 1.probeHover:request-level hover cancel path, going through the same KBEngineHoverProvider as the registered provider
+  //    instance, caller token canceled via a cancelAfterMs timer (true request-level cancel semantics, no longer
+  //    burst-responsiveness approximation);2.pendingWork:residual task gauge, aggregating diagnostics queued/in-flight, edit path
+  //    debounce annotations, index tasks, schema cold builds — in-flight counts across the four background surfaces. via
+  //    vscode.extensions.getExtension(...).exports consumption;no command-palette entry, no registration behavior change.
   const previewOf = (item: unknown): string => {
     if (item === null || item === undefined) { return ''; }
     if (typeof item === 'string') { return item; }
@@ -1747,9 +1747,9 @@ export function activate(context: vscode.ExtensionContext) {
   };
   return {
     /**
-     * §11.3 非 py 旁路的 rust 消费者注册口(公共 API):按扩展名/路径前缀
-     * 注册即接通 `$/kode/fileChanged` → 现有 LSP stdio(KodeCoreGate);不注册
-     * 任何消费者 = 只记录不投递(设计 §11.2 默认口径)。返回退订口。
+     * §11.3 registration port for non-py bypass rust consumers (public API):by extension/path prefix
+     * registration wires up `$/kode/fileChanged` → existing LSP stdio (KodeCoreGate);registering no
+     * consumer = log only, no delivery (design §11.2 default semantics).Returns an unsubscribe port.
      */
     registerFileChangeConsumer: (selectors: {
       readonly id?: string;
@@ -1766,8 +1766,8 @@ export function activate(context: vscode.ExtensionContext) {
       const canceller = new vscode.CancellationTokenSource();
       let cancelled = false;
       if (preCancel) {
-        // 预取消面:请求带着已取消 token 进入 provider(用户快速输入/失焦时
-        // VS Code 递给 provider 的真实语义)——入口守卫应零工作直接返回空。
+        // Pre-cancel surface:the request enters the provider with an already-canceled token (when the user types quickly/loses focus
+        // VS Code hands the provider its real semantics)——the entry guard should return empty with zero work.
         cancelled = true;
         canceller.cancel();
       }
@@ -1793,10 +1793,10 @@ export function activate(context: vscode.ExtensionContext) {
         canceller.dispose();
       }
     },
-    // IDE-REV-033:定义跳转确定性在途取消探针——与 REV-032 hover 探针同构,
-    // 但走 PythonDefinitionProvider.provideDefinition(导航面,不得以 hover 或
-    // 预取消代替):门内斩 token=开始后完成前取消;settledBeforeCancel 斩后
-    // 立即定格,false 即「无晚到结果发布」的结构性证明。
+    // IDE-REV-033:def-jump deterministic in-flight cancel probe——same structure as the REV-032 hover probe,
+    // but goes through PythonDefinitionProvider.provideDefinition (navigation surface; must not use hover or
+    // pre-cancel instead):gate-internal token kill = canceled after start, before completion;kill settledBeforeCancel
+    // and freeze immediately,false is the structural proof of "no late result published".
     probeDefinitionGatedCancel: async (target: { file: string; line: number; character: number }) => {
       let markEntered!: () => void;
       let releaseGate!: () => void;
@@ -1819,10 +1819,10 @@ export function activate(context: vscode.ExtensionContext) {
       void Promise.resolve(definitionPromise).then(() => { definitionSettled = true; }, () => { definitionSettled = true; });
       await enteredSignal;
       gateEnteredAtMs = Date.now() - startedAt;
-      // 确定性在途斩:此刻请求在途(已开始未完成)
+      // Deterministic in-flight kill:the request is in-flight right now (started, not completed)
       canceller.cancel();
       const cancelledAtMs = Date.now() - startedAt;
-      // 斩后立即定格:此刻之后结果落定属正常(放行收口),定格值才是「完成前」证明
+      // Freeze immediately after the kill:results settling from this point on are normal (release closure);the frozen value is the "before completion" proof
       const settledBeforeCancel = definitionSettled;
       releaseGate();
       const definition = await Promise.resolve(definitionPromise);
@@ -1840,13 +1840,13 @@ export function activate(context: vscode.ExtensionContext) {
           : null
       };
     },
-    // IDE-AUD-016(F14/IDE-REV-033 深审):定义依赖链派发后取消探针——与
-    // probeDefinitionGatedCancel(入口闸,证明「进 provider 后取消零工作」)
-    // 互补:本闸在层1 entity-def 方法探针返回后(真实 def 依赖链已派发:定向
-    // glob/解析/索引解析已执行并返回),取消落在此窗口=「真实工作已启动后的
-    // 中止」。请求归属 IO 以请求窗前后读盘快照差记录(readsBefore/readsAtCancel),
-    // 本请求为窗内唯一在途请求(调用方先排干后台)。gateReached=false 即请求在
-    // 方法探针前已收口(夹具/层序不符),如实上报供断言失败说明。
+    // IDE-AUD-016 (F14/IDE-REV-033 deep review):cancel probe after def dependency-chain dispatch——with
+    // probeDefinitionGatedCancel (entry gate, proving "zero work after entering the provider on cancel")
+    // complementary:this gate runs after the layer-1 entity-def method probe returns (the real def dependency chain has dispatched:targeted
+    // glob/parse/index-parse executed and returned),cancel landing in this window = "after real work has started
+    // aborted".Request-owned IO is recorded as the diff of disk snapshots around the request window (readsBefore/readsAtCancel),
+    // this request is the only in-flight request in the window (the caller drains background first).gateReached=false means the request
+    // already settled before the method probe (fixture/layer-order mismatch);reported truthfully to explain assertion failures.
     probeDefinitionDispatchCancel: async (target: { file: string; line: number; character: number }) => {
       let markEntered!: () => void;
       let releaseGate!: () => void;
@@ -1868,19 +1868,19 @@ export function activate(context: vscode.ExtensionContext) {
       );
       let definitionSettled = false;
       void Promise.resolve(definitionPromise).then(() => { definitionSettled = true; }, () => { definitionSettled = true; });
-      // 门达探测:请求跑到方法探针后即达;30s 未达说明在方法探针前已收口
+      // Gate-reached probe:the request reaches it after the method probe;not reaching within 30s means it settled before the method probe
       let gateTimer: NodeJS.Timeout | undefined;
       const gateTimeout = new Promise<boolean>(resolve => { gateTimer = setTimeout(() => resolve(false), 30_000); });
       const gateReached = await Promise.race([enteredSignal.then(() => true), gateTimeout]);
       if (gateTimer !== undefined) { clearTimeout(gateTimer); }
       if (gateReached) {
         gateEnteredAtMs = Date.now() - startedAt;
-        // 真实链已派发:此刻快照即本请求已派发的 IO 归属(窗内唯一在途请求)
+        // Real chain dispatched:the snapshot at this point is this request's dispatched IO ownership (the only in-flight request in the window)
         const readsAtCancel = getFileReadTotals();
-        // 确定性在途斩:此刻请求在途(已派发真实链、未完成)
+        // Deterministic in-flight kill:the request is in-flight right now (real chain dispatched, not completed)
         canceller.cancel();
         const cancelledAtMs = Date.now() - startedAt;
-        // 斩后立即定格:「完成前」证明(放行后落定属正常收口)
+        // Freeze immediately after the kill:"before completion" proof (settling after release is normal closure)
         const settledBeforeCancel = definitionSettled;
         releaseGate();
         const definition = await Promise.resolve(definitionPromise);
@@ -1903,7 +1903,7 @@ export function activate(context: vscode.ExtensionContext) {
           readsAfter: readsAfter.reads
         };
       }
-      // 门未达:释放闸(清安装)并如实上报,由测试断言说明夹具/层序不符
+      // Gate not reached:release the gate (clear the install) and report truthfully;test assertions explain the fixture/layer-order mismatch
       releaseGate();
       const definition = await Promise.resolve(definitionPromise);
       canceller.dispose();
@@ -1923,10 +1923,10 @@ export function activate(context: vscode.ExtensionContext) {
         readsAfter: getFileReadTotals().reads
       };
     },
-    // IDE-REV-032:确定性在途取消探针——门住 provider「已过入口守卫、未出结果」
-    // 的在途窗口,门内斩 token(开始后、完成前取消,不再靠 2ms 竞速),放行
-    // 后按取消语义收口。gateEnteredAtMs>=0 证请求已开始,cancelAtMs>gateEnteredAtMs
-    // 证取消落在在途窗口内(完成前)。
+    // IDE-REV-032:deterministic in-flight cancel probe——the gate holds the provider "past the entry guard, no result yet"
+    // in its in-flight window;gate-internal token kill (canceled after start, before completion, no longer relying on a 2ms race),on release
+    // close out per cancel semantics.gateEnteredAtMs>=0 proves the request started,cancelAtMs>gateEnteredAtMs
+    // proves the cancel landed inside the in-flight window (before completion).
     probeHoverGatedCancel: async (target: { file: string; line: number; character: number }) => {
       let markEntered!: () => void;
       let releaseGate!: () => void;
@@ -1945,16 +1945,16 @@ export function activate(context: vscode.ExtensionContext) {
         new vscode.Position(target.line, target.character),
         canceller.token
       );
-      // 在途证明:门未放行前结果不可能落定;斩后立刻定格此旗,若定格时已
-      // 翻转,说明门未真正挡住结果(证明失守)
+      // In-flight proof:results cannot settle before the gate releases;freeze this flag immediately after the kill,if at freeze time it has
+      // flipped, the gate did not truly block the result (proof breached)
       let hoverSettled = false;
       void Promise.resolve(hoverPromise).then(() => { hoverSettled = true; }, () => { hoverSettled = true; });
       await enteredSignal;
       gateEnteredAtMs = Date.now() - startedAt;
-      // 确定性在途斩:此刻请求在途(已开始未完成)
+      // Deterministic in-flight kill:the request is in-flight right now (started, not completed)
       canceller.cancel();
       const cancelledAtMs = Date.now() - startedAt;
-      // 斩后立即定格:此刻之后结果落定属正常(放行收口),定格值才是「完成前」证明
+      // Freeze immediately after the kill:results settling from this point on are normal (release closure);the frozen value is the "before completion" proof
       const settledBeforeCancel = hoverSettled;
       releaseGate();
       const hover = await Promise.resolve(hoverPromise);
@@ -1996,11 +1996,11 @@ export function activate(context: vscode.ExtensionContext) {
 
 export function deactivate() {
   disposePythonParserWorker();
-  // IDE-REV-039:def 解析 worker 一并停用(在途解析拒绝,由调用方同步兜底)
+  // IDE-REV-039:def parse worker is disabled too (in-flight parses rejected, caller falls back synchronously)
   disposeDefParserWorker();
-  // PR2:停用即释放全部文档快照(进程回收前不留缓冲区副本)
+  // PR2:disabling releases all document snapshots (no buffer copies left before process recycling)
   releaseAllDocumentSnapshots();
-  // IDE-GIT-011:卸载即取消全部在途/排队历史查询并清缓存(不残留 Git 子进程)。
+  // IDE-GIT-011:unload cancels all in-flight/queued history queries and clears caches (no leftover Git subprocesses)
   sharedGitQueryGate.dispose();
   console.log('KBEngine Language Extension is now deactivated!');
 }

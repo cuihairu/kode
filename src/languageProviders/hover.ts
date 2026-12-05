@@ -54,20 +54,20 @@ import { awaitDataDictIndexReady, getPythonDataDictIndexGeneration, isPythonData
 import { getPythonMethodDeclarationAtPosition } from './callHierarchy';
 import { createInferredMirrorHover } from '../inferredMirrorLookup';
 /**
- * 批159(用户令「hover 还是需要 loading 很久」):同点位并发 hover 各自重跑
- * 整条异步解析链。按(文件+版本+行+列)做在途去重:第二个并发 hover 直接
- * 共享第一个的在途 Promise。只在途、不缓存落定结果 —— 暖路径加速由
- * manager 自身的 mtime/解析缓存承担(hoverBudget 契约:重复 hover 必须仍
- * 走 def 解析缓存、可数命中);若缓存完结结果,会在 TTL 窗口内冻结标注
- * 错过索引更新,且让缓存命中计数失明。文档编辑(版本变)天然失效;存
- * provider 实例上:生产单实例语义不变,测试逐用例新建 provider 天然隔离。
+ * Batch 159 (user order "hover still needs a long loading"): concurrent hovers at the same position each re-ran
+ * the entire async resolution chain. Deduplicate in-flight by (file+version+line+column): a second concurrent hover
+ * directly shares the first's in-flight Promise. In-flight only, no settled-result caching — warm-path speedup is
+ * carried by the manager's own mtime/parse cache (hoverBudget contract: repeated hovers must still go through
+ * the def parse cache and count as hits); caching settled results would freeze annotations over the TTL window,
+ * missing index updates, and blind the cache hit counter. Document edits (version change) invalidate naturally; stored
+ * on the provider instance: production single-instance semantics unchanged, tests building a provider per case isolate naturally.
  */
 export const HOVER_MEMO_LIMIT = 256;
 
 export interface HoverMemoEntry {
   documentVersion: number;
   promise: Promise<vscode.Hover | null>;
-  /** IDE-BUD-008:合并请求登记在册等待者(人人取消才取消共享计算) */
+  /** IDE-BUD-008: waiters registered on the merged request (the shared computation cancels only when everyone cancels) */
   addWaiter(waiterToken: vscode.CancellationToken | undefined): () => void;
 }
 
@@ -75,15 +75,15 @@ export function hoverMemoKey(document: vscode.TextDocument, position: vscode.Pos
   return `${document.fileName}#${document.version}#${position.line}#${position.character}`;
 }
 
-/** IDE-MET-003:hover 分支级计时面——start(label) 返回段结束 stop */
+/** IDE-MET-003: hover branch-level timing surface — start(label) returns a segment-ending stop */
 export interface HoverPhaseTimer {
   start(label: string): () => void;
 }
 
-/** IDE-REV-032:测试面在途闸——provider 已过入口守卫(请求确实开始)、任何
- * 结果尚未产出(未完成)之间一段可确定命中的在途窗口。生产恒 null,零
- * 行为差异;测试方负责释放(惯用法=释放时顺手 setHoverInFlightGateForTests(null),
- * 递归重入即走原路径)。 */
+/** IDE-REV-032: test-surface in-flight gate — the window between the provider passing the entry guard (request truly
+ * started) and any result being produced (not yet done) where a hit is certain. Always null in production, zero
+ * behavior difference; the test side releases it (idiom = set setHoverInFlightGateForTests(null) when releasing,
+ * recursive reentry then takes the original path). */
 export let hoverInFlightGateForTests: (() => Promise<void>) | null = null;
 
 export function setHoverInFlightGateForTests(gate: (() => Promise<void>) | null): void {
@@ -99,20 +99,20 @@ function typesXmlPathForDocument(document: vscode.TextDocument): string | null {
 }
 
 /**
- * C-23(交付③)出口注记挂靠:悬停词命中 KB-001 结构化条目的 symbols 时,
- * 把「现象+正确姿势+依据」双语段拼到既有 hover 尾部;无既有 hover 时构建
- * 注记专属 hover(知识呈现通道)。既有 contents 是单个 MarkdownString 时
- * **重建新实例**再拼(memo 缓存跨请求共享同一 Hover 实例,原地 append 会
- * 随请求次数重复叠加);数组/未知形态原样返回不动。非 python 文档/开关
- * 关闭/无命中时行为与挂靠前逐位一致。
+ * C-23 (delivery 3) exit annotation attachment: when the hovered word hits the symbols of a KB-001 structured entry,
+ * append the bilingual "symptom + correct usage + evidence" segment to the existing hover tail; with no existing hover,
+ * build an annotation-only hover (the knowledge presentation channel). When the existing contents is a single MarkdownString,
+ * **rebuild a new instance** before appending (the memo cache shares one Hover instance across requests, in-place append
+ * stacks up repeatedly with request count); array/unknown shapes are returned untouched. For non-python documents / switch
+ * off / no hit, behavior is bit-identical to before attachment.
  */
 function attachBehaviorNotesToHoverResult(
   result: vscode.ProviderResult<vscode.Hover>,
   document: vscode.TextDocument,
   position: vscode.Position
 ): vscode.ProviderResult<vscode.Hover> {
-  // 同步结果保持同步返回(既有用例口径:provideHover 直接给 Hover;只有
-  // 异步面(自管属性预算腿)才走 Promise 链)
+  // Synchronous results stay synchronously returned (existing test alignment: provideHover returns a Hover directly; only
+  // the async surface (self-managed property budget leg) goes through the Promise chain)
   if (result && typeof (result as { then?: unknown }).then === 'function') {
     return (result as Promise<vscode.Hover | null | undefined>)
       .then(hover => applyBehaviorNotes(hover, document, position));
@@ -149,38 +149,38 @@ function applyBehaviorNotes(
     return new vscode.Hover(markdown);
   }
   if (hover) {
-    return hover; // 未知 contents 形态:不猜,原样返回
+    return hover; // Unknown contents shape: no guessing, return as-is
   }
-  // 无既有 hover:注记单独成 hover(去掉段首分隔线)
+  // No existing hover: the annotation becomes its own hover (drop the leading separator)
   return new vscode.Hover(new vscode.MarkdownString(notes.replace(/^\n\n---\n\n/, '')));
 }
 
 /**
- * KSEM-CELL-14:cellData 生命周期注记挂靠——光标落在 `self.cellData` 接收者
- * token 上时,给「字段来源(def 键宇宙)/ 快照含义(base 快照 dict vs cellapp
- * 不安装属性)/ 当前可证明状态(onGetCell 两态流)」双语段。复用 C-23 知识
- * 呈现通道总闸(hoverBehaviorNotes):同为静态知识注记面,不另开开关;键宇宙
- * RPC 按文档版本键缓存(同 typeInlayHints 口径,有界防膨胀)。
+ * KSEM-CELL-14: cellData lifecycle annotation attachment — when the cursor lands on a `self.cellData` receiver
+ * token, provide the bilingual segment covering "field origin (def key universe) / snapshot meaning (base snapshot dict vs
+ * cellapp not installing properties) / currently provable state (onGetCell two-state flow)". Reuses the C-23 knowledge
+ * presentation master switch (hoverBehaviorNotes): both are static knowledge annotation surfaces, no extra switch; the key universe
+ * RPC is cached keyed by document version (same alignment as typeInlayHints, bounded against bloat).
  */
 const CELL_DATA_HOVER_KEYS_CACHE_MAX = 8;
 const cellDataHoverKeysCache = new Map<string, CellDataKeyEntry[] | null>();
 
 /**
- * hover 出口统一挂靠(C-23 行为注记 + KSEM-CELL-14 cellData 生命周期注记)。
- * 类 provideHover 与 languageServices 计时装配必须共用本入口——此前装配直呼
- * provideHoverTimed 绕过了两层注记(2026-11-12 真机全链验收实锤:生命周期
- * 注记的生产装配面恒缺,unit 用例走类 provideHover 掩盖了装配漂移)。
+ * Unified hover-exit attachment (C-23 behavior annotations + KSEM-CELL-14 cellData lifecycle annotation).
+ * The class provideHover and the languageServices timing assembly must both use this entry — previously the assembly
+ * called provideHoverTimed directly and bypassed both annotation layers (confirmed by the 2026-11-12 real-machine full-chain
+ * acceptance: the lifecycle annotation's production assembly surface was always missing, unit cases via class provideHover masked it).
  */
 export function provideHoverWithNotes(
   timed: vscode.ProviderResult<vscode.Hover>,
   document: vscode.TextDocument,
   position: vscode.Position
 ): vscode.ProviderResult<vscode.Hover> {
-  // C-23(交付③):出口统一挂行为注记——KB-001 结构化条目按悬停词挂靠,
-  // 覆盖所有 hover 分支出口(注记纯静态知识,零索引查询,不进预算闸)
+  // C-23 (delivery 3): attach behavior annotations uniformly at the exit — KB-001 structured entries attach by hovered word,
+  // covering every hover branch exit (annotations are purely static knowledge, zero index queries, outside the budget gate)
   const noted = attachBehaviorNotesToHoverResult(timed, document, position);
-  // KSEM-CELL-14:仅 `self.cellData` 接收者 token 接管(同步探针先行,其余
-  // 位置保持既有同步返回口径);命中才把结果链变异步挂生命周期注记
+  // KSEM-CELL-14: take over only `self.cellData` receiver tokens (the sync probe runs first; other
+  // positions keep the existing synchronous-return alignment); only on a hit does the result chain go async with the lifecycle annotation attached
   if (!cellDataLifecycleProbe(document, position)) {
     return noted;
   }
@@ -189,7 +189,7 @@ export function provideHoverWithNotes(
   );
 }
 
-/** 同步探针:仅 `self.cellData` 单段接收者接管;命中才把结果链变异步。 */
+/** Sync probe: takes over only `self.cellData` single-segment receivers; only on a hit does the result chain go async. */
 function cellDataLifecycleProbe(
   document: vscode.TextDocument,
   position: vscode.Position
@@ -219,8 +219,8 @@ async function attachCellDataLifecycleNote(
   if (!role) {
     return hover ?? null;
   }
-  // KSEM-CELL-15:缓存键带 def 缓冲代(同 typeInlayHints 口径)——打开 def
-  // 的未保存编辑/保存/关闭即缓存失效,生命周期注记的键宇宙随之刷新。
+  // KSEM-CELL-15: the cache key carries the def buffer generation (same alignment as typeInlayHints) — an open def's
+  // unsaved edit/save/close invalidates the cache, refreshing the lifecycle annotation's key universe.
   const hoverRoot = getWorkspaceRootForDocument(document);
   const cacheKey =
     `${flowVersionKeyForDocument(document)}#${role.entity}#${hoverRoot ? defBufferStampForRoot(hoverRoot) : ''}`;
@@ -231,7 +231,7 @@ async function attachCellDataLifecycleNote(
     try {
       keys = await fetchCellDataKeys(role.entity, defs);
     } catch {
-      keys = null; // 传输失败降级:生命周期语义仍在,不造键
+      keys = null; // Transport failure degradation: lifecycle semantics remain, no key invented
     }
     if (cellDataHoverKeysCache.size >= CELL_DATA_HOVER_KEYS_CACHE_MAX) {
       cellDataHoverKeysCache.clear();
@@ -246,10 +246,10 @@ async function attachCellDataLifecycleNote(
     inWindow: proven.inWindow,
     state: proven.state
   });
-  // contents 归一(2026-11-12 真机实锤):真 vscode.Hover 的 contents 恒为数组
-  // (构造单 MarkdownString 也被归一),只认单对象会漏判→注记静默丢失;数组/
-  // 单对象两形都重建首段再拼。重建新实例再拼(memo 缓存跨请求共享同一 Hover
-  // 实例,原地 append 会重复叠加)。
+  // contents normalization (confirmed on real machines 2026-11-12): a real vscode.Hover's contents is always an array
+  // (a single MarkdownString at construction is normalized too), accepting only a single object misjudges → annotations silently lost; array/
+  // single-object shapes both rebuild the first segment before appending. Rebuild a new instance to append (the memo cache shares one Hover
+  // instance across requests, in-place append stacks up repeatedly).
   const rawContents = hover?.contents as unknown;
   const parts: unknown[] = Array.isArray(rawContents) ? rawContents : [rawContents];
   const first = parts[0] as { value?: string } | undefined;
@@ -259,16 +259,16 @@ async function attachCellDataLifecycleNote(
     return new vscode.Hover(rebuilt as vscode.MarkdownString[]);
   }
   if (hover) {
-    return hover; // 未知 contents 形态:不猜,原样返回
+    return hover; // Unknown contents shape: no guessing, return as-is
   }
-  // 无既有 hover:注记单独成 hover(去掉段首分隔线)
+  // No existing hover: the annotation becomes its own hover (drop the leading separator)
   return new vscode.Hover(new vscode.MarkdownString(note.replace(/^\n\n---\n\n/, '')));
 }
 
 export class KBEngineHoverProvider implements vscode.HoverProvider {
-  // 实体 def 方法标注面(用户令:只凭名字标 KBEngine 函数不严谨)需要 def
-  // 索引,按 RpcCodeLensProvider 同款注入;可选参数保持既有无参用例口径。
-  // GLOBDATA-002:数据字典键索引注入(可选),键类型悬停用;未注入跳过。
+  // The entity def method annotation surface (user order: marking KBEngine functions by name alone is unsound) needs the
+  // def index, injected the same way as RpcCodeLensProvider; optional parameters keep the existing no-argument test alignment.
+  // GLOBDATA-002: data dictionary key index injection (optional) for key type hovers; skipped when not injected.
   constructor(
     private readonly entityMappingManager?: EntityMappingManager,
     private readonly dataDictIndex?: GlobalDataDictIndex,
@@ -277,15 +277,15 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     private readonly dictValueTypes?: DictValueTypeStore
   ) {}
 
-  // 批159:同点位在途 hover 去重(provider 实例级,生产单实例语义不变,
-  // 测试逐用例新建 provider 天然隔离)。
+  // Batch 159: dedupe in-flight hovers at the same position (provider-instance level; production single-instance semantics unchanged,
+  // tests building a provider per case isolate naturally).
   private readonly hoverMemo = new Map<string, HoverMemoEntry>();
 
   /**
-   * 在途共享:同 key 同版本的并发 hover 复用同一 Promise;落定条目即刻出册。
-   * IDE-BUD-008:共享计算的 token = 全部在册等待者的并集(人人取消才取消),
-   * 单个等待者取消只影响自己的 respond,不斩断别人还在等的计算;等待者的
-   * 注销函数在各自 respond 落定时调用。
+   * In-flight sharing: concurrent hovers with the same key and version reuse one Promise; settled entries deregister immediately.
+   * IDE-BUD-008: the shared computation's token = the union of all registered waiters (cancel only when everyone cancels),
+   * a single waiter's cancel affects only its own respond, never severing a computation others still await; waiters'
+   * unregister functions are called when their own respond settles.
    */
   private memoizedHover(
     key: string,
@@ -295,7 +295,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   ): Promise<vscode.Hover | null> {
     const inflight = this.hoverMemo.get(key);
     if (inflight && inflight.documentVersion === documentVersion) {
-      inflight.addWaiter(waiterToken); // 注销随共享 promise 落定统一清理
+      inflight.addWaiter(waiterToken); // Unregistration is cleaned up uniformly as the shared promise settles
       return inflight.promise;
     }
     const union = createWaiterUnionToken();
@@ -313,7 +313,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         this.hoverMemo.delete(oldest);
       }
     }
-    // 落定即出册(成败同):完结结果不复用,后续 hover 重走 manager 暖缓存
+    // Settle means deregister (success or failure alike): settled results are not reused, later hovers re-walk the manager's warm cache
     const drop = () => {
       const memoEntry = this.hoverMemo.get(key);
       if (memoEntry && memoEntry.promise === promise) {
@@ -335,35 +335,35 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   }
 
   /**
-   * IDE-MET-003:hover 分支级耗时记录——timer 由适配层注入(per-request
-   * operation.startSubPhase),并发请求各自归因;不传计时面零开销,行为与
-   * provideHover 完全一致。分支标签四类:annotation-query(注解查询)、
-   * def-mapping(def 映射/def 归属)、schema(签名/形参闸/属性表)、render;
-   * 总耗时由 operation.elapsedMs 承担。
+   * IDE-MET-003: hover branch-level timing records — the timer is injected by the adapter layer (per-request
+   * operation.startSubPhase), concurrent requests attribute separately; with no timing surface passed it costs zero, behavior
+   * identical to provideHover. Four branch labels: annotation-query (annotation query),
+   * def-mapping (def mapping/def attribution), schema (signature/param gate/property table), render;
+   * total time is carried by operation.elapsedMs.
    */
   provideHoverTimed(
     document: vscode.TextDocument,
     position: vscode.Position,
     token?: vscode.CancellationToken,
     timer?: HoverPhaseTimer,
-    // 直接切重入标记:true = Rust 腿已试过(miss),本轮直接走 TS 既有链
+    // Flip the reentry flag directly: true = the Rust leg already tried (miss), this round goes straight down the existing TS chain
     rustHoverAttempted?: boolean,
-    // 批 D 重入标记:true = 局部返回注解面(Rust 接收者定型)已试过(miss),
-    // 本轮直接走下游既有链(TYP-ARRAY/数据字典/自属性等)
+    // Batch D reentry flag: true = the local-return annotation surface (Rust receiver pinning) already tried (miss),
+    // this round goes straight down the downstream existing chain (TYP-ARRAY/data dictionary/self properties, etc.)
     localReturnAttempted?: boolean
   ): vscode.ProviderResult<vscode.Hover> {
     if (token?.isCancellationRequested) { return null; }
     if (hoverInFlightGateForTests) {
-      // IDE-REV-032:门住一段确定性在途窗口;释放方负责清闸,重入走原路径
+      // IDE-REV-032: gate a deterministic in-flight window; the releasing side clears the gate, re-entry follows the original path
       const gate = hoverInFlightGateForTests;
       return gate().then(() => this.provideHoverTimed(document, position, token, timer, rustHoverAttempted, localReturnAttempted));
     }
-    // 2026-11-08 用户令「直接切到 rust」:服务轨道下语料文档(.def + 三类
-    // XML)hover 先走 Rust(kode-server textDocument/hover);Rust 命中即用,
-    // 未命中(null:词未知/非语料/任何失败)重入下方 TS 既有链(rustHover-
-    // Attempted 防重入)。Python 文档零请求直通 TS。本分支在 deadline 建立
-    // 之前:Rust 腿自带端到端交互预算(INTERACTIVE_SERVE_BUDGET_MS;
-    // KBUG-TIME),miss 后重入再走 TS 预算闸,不占 TS 预算。
+    // 2026-11-08 user directive "switch directly to rust": under the service track, corpus documents (.def + the three
+    // XML kinds) hover goes to Rust first (kode-server textDocument/hover); a Rust hit is used immediately,
+    // a miss (null: unknown word/non-corpus/any failure) re-enters the existing TS chain below (rustHover-
+    // Attempted guards re-entry). Python docs pass straight through to TS with zero requests. This branch sits before the deadline
+    // is established: the Rust leg carries its own end-to-end interaction budget (INTERACTIVE_SERVE_BUDGET_MS;
+    // KBUG-TIME); after a miss, re-entry goes through the TS budget gate again and does not consume TS budget.
     if (
       !rustHoverAttempted &&
       document.languageId !== 'python' &&
@@ -376,9 +376,9 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       );
     }
     const featureConfig = getLanguageFeatureConfig();
-    // IDE-BUD-001:一次请求一个截止时间上下文——绝对 deadline + 链接 token
-    // 全分支共享:各层 raceWithBudget 用 remainingMs() 而非各起满额预算窗;
-    // 父取消或预算到期即取消链接 token,异步层与取消闸同刻观测。
+    // IDE-BUD-001: one deadline context per request -- absolute deadline + linked token
+    // shared across all branches: each layer's raceWithBudget uses remainingMs() instead of starting its own full budget window;
+    // parent cancellation or budget expiry cancels the linked token; async layers and the cancel gate observe it in the same instant.
     const deadline = createHoverRequestDeadline(token, featureConfig.hoverAsyncBudgetMs);
     const respond = (work: Promise<vscode.Hover | null>): Promise<vscode.Hover | null> =>
       raceWithBudget('hover:cancel', work, 0, deadline.token)
@@ -391,26 +391,26 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
 
     const word = document.getText(range);
 
-    // 实体 def 方法声明标注(用户令:Python 实现里看不出哪些函数是 def 声明
-    // 的方法):光标落在 python def 声明行方法名上时,先问 def 索引是否命中;
-    // 命中后过与 RPC CodeLens/全项目回退同一把形参闸门(def 声明了 <Arg> 时
-    // 个数/注解类型必须对上),不符不给该标注。未命中或未注入 manager 时落
-    // 回普通 hover 链,既有同步行为不变(未注入即不进异步面)。
+    // Entity def method declaration annotation (user directive: in the Python implementation you cannot tell which functions are
+    // def-declared methods): when the cursor lands on a method name of a python def declaration line, first ask whether the def index hits;
+    // after a hit, pass the same parameter gate as RPC CodeLens/project-wide fallback (when def declares <Arg>,
+    // the count/annotation types must match); on mismatch no annotation. On a miss or when manager is not injected, falls
+    // back to the plain hover chain, existing sync behavior unchanged (no injection means no async face).
     const manager = this.entityMappingManager;
     if (manager && document.languageId === 'python') {
-      // 批159:同点位并发 hover 在途去重(共享同一 Promise);命中任一异步面
-      // 才进 memo,未命中落回下方同步链(局部变量返回类型推导等),与批159
-      // 前贯穿语义一致。
+      // Batch159: in-flight dedup of concurrent hovers at the same position (sharing one Promise); only a hit on any async face
+      // enters the memo; a miss falls back to the sync chain below (local variable return type inference etc.), consistent with
+      // the pre-Batch159 end-to-end semantics.
       const memoKey = hoverMemoKey(document, position);
       const methodName = getPythonMethodDeclarationAtPosition(
         document.lineAt(position.line).text,
         position.character
       );
-      // CREATE-06:`__init__` 声明行挂 createNamespace 时序面板(def 属性
-      // 默认装载 → params 逐键 → 才轮到 `__init__`,引擎源码行号取证)。
-      // 用户令「新功能都要配置开关」:kbengine.hover.createNamespaceTimeline
-      // 总闸,关闭即落回普通 hover 链。须先于 def 方法标注分支(__init__
-      // 不是 def 声明方法,标注链必 miss 再落回,白耗一次异步预算)。
+      // CREATE-06: the `__init__` declaration line hosts a createNamespace timeline panel (def properties
+      // default load -> params key by key -> only then `__init__`; engine source line numbers as evidence).
+      // User directive "every new feature needs a config switch": kbengine.hover.createNamespaceTimeline
+      // is the master switch; off means falling back to the plain hover chain. It must run before the def method annotation branch (`__init__`
+      // is not a def-declared method, so the annotation chain would always miss and fall back, wasting an async budget).
       if (
         methodName === '__init__' &&
         featureConfig.hoverCreateNamespaceTimeline &&
@@ -431,15 +431,15 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
               }),
             deadline.remainingMs(),
             sharedToken,
-            // R2-F18:预算到期传播取消(见 def-method 分支)
+            // R2-F18: propagate cancellation on budget expiry (see the def-method branch)
             () => deadline.cancel()
           )
         , deadline.token));
       }
       if (methodName) {
-        // 异步链总预算闸(用户令 2026-10-22):底层索引慢(首扫秒级+)时不再
-        // 永转 loading,超预算返回空悬停并记 LogHub(层名+耗时)。
-        // IDE-BUD-001:预算 = 共享 deadline 的剩余量,不再各起满额窗。
+        // Async chain master budget gate (user directive 2026-10-22): when the underlying index is slow (first scan takes seconds+), never
+        // spin into loading forever; on budget overrun return an empty hover and log to LogHub (layer name + elapsed).
+        // IDE-BUD-001: budget = the remaining share of the shared deadline, no longer a fresh full window per layer.
         return respond(this.memoizedHover(memoKey, document.version, sharedToken =>
           raceWithBudget(
             'hover:def-method',
@@ -453,18 +453,18 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
               }),
             deadline.remainingMs(),
             sharedToken,
-            // R2-F18:预算到期传播取消——取消本请求的链接 token;若是等待者
-            // 并集的唯一剩余,共享计算随之取消(停止新增读取/排队);他人
-            // 仍在等则不取消(共享计算继续)。
+            // R2-F18: propagate cancellation on budget expiry -- cancel this request's linked token; if it is the last remaining one
+            // of the waiter union, the shared computation is cancelled with it (no new reads/queueing); while
+            // others still wait it is not cancelled (the shared computation continues).
             () => deadline.cancel()
           )
         , deadline.token));
       }
-      // 接收者感知(用户令 2026-10-21):光标落在 self.cell./self.base./self.client.
-      // 的方法名上时,先按段闸解析(仅对应区块的 def 候选通过,段不符不给标注,
-      // 落回普通 hover 链);段过滤先行于形参闸(命中后沿用同一把签名对账)。
-      // kbengine.entity.receiverSections=false 时回归不感知段的旧解析
-      // (直接落 provideKnownHover),形参/类型闸门不受此开关影响。
+      // Receiver awareness (user directive 2026-10-21): when the cursor lands on a method name of self.cell./self.base./self.client.
+      // resolve through the section gate first (only def candidates of the matching section pass; a section mismatch gives no annotation,
+      // falling back to the plain hover chain); section filtering runs before the parameter gate (after a hit, the same signature reconciliation is reused).
+      // With kbengine.entity.receiverSections=false, revert to the old section-unaware resolution
+      // (straight to provideKnownHover); the parameter/type gates are unaffected by this switch.
       const receiverCall = featureConfig.entityReceiverSections
         ? getPythonReceiverCallAtPosition(
             document.lineAt(position.line).text,
@@ -485,15 +485,15 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
               }),
             deadline.remainingMs(),
             sharedToken,
-            // R2-F18:预算到期传播取消(见 def-method 分支)
+            // R2-F18: propagate cancellation on budget expiry (see the def-method branch)
             () => deadline.cancel()
           )
         , deadline.token));
       }
-      // 内建属性(用户令 2026-10-21 内建属性单 ②):self.<属性> 单段访问
-      // (fullPath 无第二段,不与 self.cell.X 接收者调用重叠)命中分面表
-      // → 内建属性标注;未命中/非实体脚本落回普通 hover 链。
-      // kbengine.entity.builtinProperties=false 时整体让位,不进异步面。
+      // Built-in properties (user directive 2026-10-21 builtin-property ticket (2)): a single-segment self.<property> access
+      // (fullPath has no second segment, no overlap with self.cell.X receiver calls) hitting the facet table
+      // -> builtin property annotation; a miss or a non-entity script falls back to the plain hover chain.
+      // With kbengine.entity.builtinProperties=false the whole face yields and never enters the async face.
       const selfAccess = getPythonSelfAccessAtPosition(
         document.lineAt(position.line).text,
         position.character
@@ -509,50 +509,50 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
             this.resolveBuiltinPropertyAnnotation(manager, document, selfAccess.currentSymbol, sharedToken, timer, featureConfig.hoverApiDocs)
               .then(annotation => {
                 if (annotation) { return annotation; }
-                // TYP-ARRAY:内建属性未命中 → 同点位试 def 属性容器注解
-                // (self.<def 属性> 声明类型,别名断到内建;与 inlay/存根同链);
-                // 仍不命中才落普通 hover 链。复用 entityBuiltinProperties 总闸
-                // (本分支已在总闸内)。
+                // TYP-ARRAY: builtin property miss -> try the def property container annotation at the same position
+                // (declared type of self.<def property>, alias snapped to builtin; same chain as inlay/stubs);
+                // only when that still misses does it fall to the plain hover chain. Reuses the entityBuiltinProperties master gate
+                // (this branch is already inside that gate).
                 return this.resolveSelfPropertyAnnotationHover(
                   manager, document, position, word, selfAccess, sharedToken, timer
                 ).then(selfHover => selfHover ?? this.provideKnownHover(document, position, featureConfig, range, word));
               }),
             deadline.remainingMs(),
             sharedToken,
-            // R2-F18:预算到期传播取消(见 def-method 分支)
+            // R2-F18: propagate cancellation on budget expiry (see the def-method branch)
             () => deadline.cancel()
           )
         , deadline.token));
       }
-      // 三个异步面都未命中:落回下方同步链(批159 前语义,不进 memo)
-      // IDE-BUD-001:同步段不可抢占——只在段口协作检查 deadline(父已取消/
-      // 预算已耗尽就不进同步链),不得宣称同步路径因此可被抢占。
+      // All three async faces missed: fall back to the sync chain below (pre-Batch159 semantics, no memo entry)
+      // IDE-BUD-001: the sync segment is non-preemptible -- only a cooperative deadline check at the segment boundary (parent cancelled or
+      // budget exhausted means not entering the sync chain); do not claim the sync path is thereby preemptible.
       if (deadline.token.isCancellationRequested || deadline.isExpired()) {
         deadline.dispose();
         return null;
       }
     }
 
-    // 局部变量返回类型推导(用户令 2026-10-21:「data = activity_data.get_data()
-    // → data: JSONDATA」):光标落在变量名上时,按右侧调用的被调函数返回注解
-    // 推导。解出才提示并标注来源;解不出不显示任何类型(不显 Any、不显空类型,
-    // 落回普通 hover 链)。
-    // 批 D(精确性主车道,2026-11-08 用户令「直接切 rust」同车):Rust-first
-    // 接收者定型(localReturnType 面:同文件 def 调用/self 方法/类限定/链式/
-    // 别名链,hasLocalReturnCandidate 同域存在性预检)——TS 级联兜底(全局方法名猜测,
-    // 跨类误绑)已删除,TS 链只留 import 绑定路径。Rust 腿自带端到端交互预算
-    // (LOCAL_RETURN_RUST_BUDGET_MS,覆盖 start/排队/响应;KBUG-TIME),
-    // 不占 TS 预算;provider 取消即提前结束。miss/失败/超时/杀开关
-    // (kbengine.core.backend=ts)回落 TS 既有链,返回承诺(面内 await,语义不变)。
+    // Local variable return type inference (user directive 2026-10-21: "data = activity_data.get_data()
+    // -> data: JSONDATA"): when the cursor lands on the variable name, infer from the callee's return annotation on the right side.
+    // Only surface it with its source when resolved; when unresolved show no type at all (no Any, no empty type,
+    // fall back to the plain hover chain).
+    // Batch D (precision main lane, riding with the 2026-11-08 user directive "switch directly to rust"): Rust-first
+    // receiver typing (the localReturnType face: same-file def calls/self methods/class-qualified/chained/
+    // alias chains, hasLocalReturnCandidate as a same-scope existence precheck) -- the TS cascade fallback (global method-name guessing,
+    // cross-class misbinding) was removed; the TS chain keeps only the import binding path. The Rust leg carries its own end-to-end interaction budget
+    // (LOCAL_RETURN_RUST_BUDGET_MS, covering start/queue/response; KBUG-TIME),
+    // not consuming TS budget; provider cancellation ends it early. miss/failure/timeout/kill switch
+    // (kbengine.core.backend=ts) falls back to the existing TS chain, returning a promise (awaited inside the face, semantics unchanged).
     if (document.languageId === 'python' && vscode.workspace.getConfiguration('kbengine').get<boolean>('hover.returnTypeInference', true)) {
-      // PR2 快照接入:局部变量推导复用快照行数据(同版本不重拆)
-      // IDE-MET-003:推导整段属注解查询面(annotation-query;Rust 腿同段计量)
-      // KBUG-GATE 预检(存在性口径,形态无关):作用域内无同名写点 = Rust/TS
-      // 双链必空,零成本跳过本段,下游既有面(TYP-ARRAY/数据字典/自属性)照走
-      // 同步原路(不进异步不重入);伪赋值(字符串/注释,掩码)与非法查询快跳。
-      // 不在 TS 侧用「单层调用」正则克隆 Rust 的 RHS 形态判定——修前别名链
-      // (x = alias)与链式调用(x = build().load())在生产入口被吞,Rust
-      // 根本收不到查询;形态可推导性与答案诚实性由 Rust 面裁定。
+      // PR2 snapshot hookup: local variable inference reuses snapshot line data (no re-split on the same version)
+      // IDE-MET-003: the whole inference segment belongs to the annotation-query face (the Rust leg is measured in the same segment)
+      // KBUG-GATE precheck (existence-based, shape-agnostic): no same-name write site in scope = both the Rust and TS
+      // chains must be empty; skip this segment at zero cost while downstream existing faces (TYP-ARRAY/data dictionary/own properties) keep
+      // their original sync route (no async entry, no re-entry); pseudo-assignments (strings/comments, masked) and illegal queries fast-skip.
+      // Do not clone Rust's RHS shape decision on the TS side with a "single call" regex -- before the fix, alias chains
+      // (x = alias) and chained calls (x = build().load()) were swallowed at the production entry and Rust
+      // never received the query at all; shape inferability and answer honesty are ruled by the Rust face.
       const docLines = getDocumentLines(document);
       if (!localReturnAttempted && hasLocalReturnCandidate(docLines, position.line, word)) {
         const stopQuery = timer?.start('annotation-query');
@@ -563,11 +563,11 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
               position.line,
               word,
               flowVersionKeyForDocument(document),
-              // KBUG-TIME-04:provider 取消(光标移开/文档更新/token 取消)
-              // 即时结束 Rust 等待,迟到响应不发布旧 hover
+              // KBUG-TIME-04: provider cancellation (cursor moved away/document update/token cancelled)
+              // ends the Rust wait immediately; a late response never publishes a stale hover
               () => token?.isCancellationRequested ?? false,
-              // KBUG-ORDER-04:同行光标列透传(0 基 UTF-16 同 VSCode 口径;
-              // 同行读/写按列裁定,缺列 Rust 侧保守回退行首非空白列)
+              // KBUG-ORDER-04: same-line cursor column pass-through (0-based UTF-16, same convention as VSCode;
+              // same-line reads/writes are decided by column; with the column missing the Rust side conservatively falls back to the first non-blank column)
               position.character
             );
             if (fromRust) {
@@ -576,7 +576,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
           } finally {
             stopQuery?.();
           }
-          // miss/失败/杀开关 → TS 既有链(import 绑定路径;级联猜测已删)
+          // miss/failure/kill switch -> existing TS chain (import binding path; cascade guessing removed)
           const stopInfer = timer?.start('annotation-query');
           try {
             return resolveLocalVariableReturnTypeFromSnapshot(
@@ -595,8 +595,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         return resolveInferred().then(inferred => {
           deadline.dispose();
           if (!inferred) {
-            // 双链都推不出(接收者不可知)→ 诚实无类型段,重入下游既有链
-            // (语料分支同款重入口径;localReturnAttempted 防再入)
+            // Neither chain can infer (receiver unknown) -> an honest untyped segment; re-enter the downstream existing chain
+            // (same re-entry convention as the corpus branch; localReturnAttempted guards re-entry)
             return this.provideHoverTimed(document, position, token, timer, rustHoverAttempted, true);
           }
           const markdown = new vscode.MarkdownString();
@@ -606,19 +606,19 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       }
     }
 
-    // TYP-ARRAY:def 属性访问的类型推导与数组元素类型(hover 面,2026-10-30
-    // 用户反馈 self.<def 属性> 仍 Any)。self.<def 属性> → 声明类型(别名断到
-    // 内建);for x in self.<attr> / x = self.<attr>[i] → <of> 元素类型;赋值局部
-    // 变量延续推导;空 <of>/环/缺失 → Any + reason(诚实,不伪造)。形状不匹配
-    // (非 def 属性/元素位)快速返回 null,落回下方普通 hover 链(能推才显)。
-    // GLOBDATA-002 数据字典键悬停由下方该面专管:本面若不排除 dict 访问位,
-    // 会在解析不出时落回 provideKnownHover 短路掉下方数据字典面(丢同键写点
-    // 类型)。仅当数据字典索引装配且命中 dict 访问位时不接管(与下方同闸)。
-    // KR-AUD-65(UI-16)口径统一:数据字典落点判定与 definition/references 同源
-    // ——行级快筛(便宜,绝大多数落点在此落空)→ getDataDictAccessInCodeContext
-    // 全文词法上下文复核(贵,只在真命中时才建掩码)。行级口径单独判会把跨行
-    // 三引号/外层字符串里的伪访问当真:同一位置 hover 接管而 F12 不跳。
-    // 一次解析,下方自属性面闸门与数据字典面共用。
+    // TYP-ARRAY: type inference for def property access and array element types (hover face; 2026-10-30
+    // user feedback: self.<def property> was still Any). self.<def property> -> declared type (alias snapped to
+    // builtin); for x in self.<attr> / x = self.<attr>[i] -> the <of> element type; assigned local
+    // variables continue the inference; empty <of>/cycle/missing -> Any + reason (honest, no fabrication). A shape mismatch
+    // (not a def property/element position) returns null fast, falling back to the plain hover chain below (show only what can be inferred).
+    // GLOBDATA-002 data dictionary key hover is owned by that face below: if this face does not exclude dict access positions,
+    // a failed resolution falls back to provideKnownHover and short-circuits the data dictionary face below (losing same-key write-site
+    // types). It declines to take over only when the data dictionary index is assembled and a dict access position is hit (same gate as below).
+    // KR-AUD-65 (UI-16) unified convention: data dictionary landing-spot detection shares its source with definition/references
+    // -- line-level quick filter (cheap; most landing spots miss here) -> getDataDictAccessInCodeContext
+    // full-text lexical context recheck (expensive; the mask is built only on a real hit). Deciding on the line-level convention alone would treat
+    // pseudo-accesses inside cross-line triple quotes/outer strings as real: hover takes over at the same spot while F12 does not jump.
+    // One resolution, shared by the own-property face gate and the data dictionary face below.
     const dictDocumentText = document.getText();
     const dictLineText = document.lineAt(position.line).text;
     const dictAliases = getKbeAliases(dictDocumentText);
@@ -634,10 +634,10 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         )
         : null;
     const isDataDictPosition = dictAccess !== null;
-    // RUST-229 禁用标注:键索引开关关闭时上方 dictAccess 判定恒 null(共享
-    // 口径不动),此处本地重算落点——光标命中键位不再静默落普通链,给机制
-    // 说明(结果部分不可用+重开入口);非键位零打扰。禁用态无需等索引就绪,
-    // 不触发懒建。
+    // RUST-229 disabled annotation: with the key index switch off, the dictAccess decision above is always null (shared
+    // convention untouched); this spot recomputes the landing spot locally -- a cursor hitting a key position no longer silently falls to the plain chain,
+    // and gets a mechanism note (results partially unavailable + re-enable entry); non-key positions get zero noise. The disabled state need not
+    // wait for index readiness and does not trigger lazy building.
     if (
       document.languageId === 'python' &&
       this.dataDictIndex &&
@@ -662,11 +662,11 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         return new vscode.Hover(markdown);
       }
     }
-    // KSEM-STRUCT-02:FIXED_DICT 子字段下标链键类型悬停 —— 落点在下标链键串
-    // 内容上时,键的 types.xml 字段注解与声明位置(嵌套层逐段解析;引擎实际
-    // 支持的读取面=字符串下标+字典方法,属性透传不在引擎面,本面同口径)。
-    // 解析不出(非 FD 根/链断/键未声明/注解 Any)→ 落回下方自属性/数据字典/
-    // 普通链(能推才显);总闸复用实体脚本属性 hover(与 TYP-ARRAY 同款)。
+    // KSEM-STRUCT-02: FIXED_DICT sub-field subscript chain key type hover -- when the landing spot is on the key string of a subscript chain,
+    // show the key's types.xml field annotation and declaration position (nested layers resolved segment by segment; what the engine actually
+    // supports for reading = string subscript + dict methods; property pass-through is not an engine face, and this face follows the same convention).
+    // Unresolvable (not an FD root/broken chain/undeclared key/annotation Any) -> fall back to the own-property/data dictionary/
+    // plain chain below (show only what can be inferred); the master gate reuses entity script property hover (same as TYP-ARRAY).
     const fdKeyHoverContext =
       document.languageId === 'python' && featureConfig.entityBuiltinProperties && !isDataDictPosition
         ? fixedDictSubscriptContextAt(dictLineText, position.character)
@@ -685,7 +685,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
               ?? this.provideKnownHover(document, position, featureConfig, range, word)),
           deadline.remainingMs(),
           sharedToken,
-          // R2-F18:预算到期传播取消(见 def-method 分支)
+          // R2-F18: propagate cancellation on budget expiry (see the def-method branch)
           () => deadline.cancel()
         )
       , deadline.token));
@@ -693,7 +693,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     if (
       manager &&
       document.languageId === 'python' &&
-      // 自属性类型 hover 复用实体脚本属性 hover 总闸(见 getLanguageFeatureConfig)
+      // Own-property type hover reuses the entity script property hover master gate (see getLanguageFeatureConfig)
       featureConfig.entityBuiltinProperties &&
       !isDataDictPosition
     ) {
@@ -701,7 +701,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         document.lineAt(position.line).text,
         position.character
       );
-      // 本面位于 manager 块外,memoKey 不在作用域:同口径按 (位置,版本) 现算
+      // This face sits outside the manager block and memoKey is out of scope: compute fresh per (position, version) under the same convention
       const selfPropertyMemoKey = hoverMemoKey(document, position);
       return respond(this.memoizedHover(selfPropertyMemoKey, document.version, sharedToken =>
         raceWithBudget(
@@ -716,30 +716,30 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
             ?? this.provideKnownHover(document, position, featureConfig, range, word)),
           deadline.remainingMs(),
           sharedToken,
-          // R2-F18:预算到期传播取消(见 def-method 分支)
+          // R2-F18: propagate cancellation on budget expiry (see the def-method branch)
           () => deadline.cancel()
         )
       , deadline.token));
     }
 
-    // GLOBDATA-002:数据字典键类型悬停 —— 落点在键表达式上时:写点显示 RHS
-    // 类型;读点显示同键写点值类型(union)+ 首个写点位置;推不出且无写点
-    // 交回普通 hover 链(能推才显)。索引首次查询即触发懒建(与 definition
-    // 同源),后续查询零成本。
+    // GLOBDATA-002: data dictionary key type hover -- when the landing spot is on a key expression: a write site shows the RHS
+    // type; a read site shows the value type (union) of same-key write sites + the first write-site position; when nothing can be inferred and there is no write site,
+    // hand back to the plain hover chain (show only what can be inferred). The first index query triggers lazy building (same source as
+    // definition), later queries are zero cost.
     if (document.languageId === 'python' && this.dataDictIndex && isPythonDataDictIndexEnabled()) {
       const dataDictIndex = this.dataDictIndex;
-      // dictAccess 已在上方按 definition 同源口径算好(此处不再行级重判);
-      // 行内注释由 isKeyInsideLineComment 继续排除(与词法掩码双保险)
+      // dictAccess was already computed above under the definition-sourced convention (no line-level re-decision here);
+      // in-line comments are still excluded by isKeyInsideLineComment (double guard with the lexical mask)
       if (dictAccess && !isKeyInsideLineComment(dictLineText, dictAccess.keyStart)) {
-        // AUD-073:发布前复核启用代际——等待期间开关被改过则不发布旧结果
+        // AUD-073: recheck the enabled generation before publishing -- if the switch changed while waiting, do not publish the stale result
         const enabledGeneration = getPythonDataDictIndexGeneration();
-        // AUD-075(R4-F10):源文档身份/版本复核(与 definition/references 同口径)
+        // AUD-075 (R4-F10): source document identity/version recheck (same convention as definition/references)
         const sourceUri = document.uri.toString();
         const sourceVersion = document.version;
         return respond(
-          // AUD-072+RUST-004-W1:取消即放行 null;预算耗尽(pending)带部分
-          // 真实索引内容继续(推不出交回普通 hover 链的既有口径不变),不无界
-          // 等全量初扫,预热后台照常推进
+          // AUD-072+RUST-004-W1: cancellation releases null; on budget exhaustion (pending) continue with partial
+          // real index content (the existing convention of handing unresolvable cases back to the plain hover chain is unchanged); never wait unboundedly
+          // for the full first scan; background warm-up proceeds as usual
           awaitDataDictIndexReady(dataDictIndex, token).then(readiness => {
             if (
               readiness === 'cancelled' ||
@@ -758,7 +758,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
             if (hover) {
               return hover;
             }
-            // 推不出(无同键写点/未知类型)→ 交回普通 hover 链(同一 deadline)
+            // Cannot infer (no same-key write site/unknown type) -> hand back to the plain hover chain (same deadline)
             return this.provideKnownHover(document, position, featureConfig, range, word);
           })
         );
@@ -787,17 +787,17 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   }
 
   /**
-   * GLOBDATA-002 数据字典键类型悬停(格式与局部变量推导同风格):写点显示
-   * RHS 推导类型;读点显示同键写点值类型(union)与首个写点位置。写点类型
-   * 推不出→null(交回普通链);读点无同键写点→null;读点有写点但类型推
-   * 不出→只给写点位置。
+   * GLOBDATA-002 data dictionary key type hover (same style as local variable inference): a write site shows the
+   * inferred RHS type; a read site shows the value type (union) of same-key write sites plus the first write site
+   * position. Write-site type unresolvable -> null (handed back to the plain chain); read site with no same-key
+   * write site -> null; read site with write sites whose type cannot be inferred -> only the write-site position.
    *
-   * KSEM-DATA-04 追加:①进程域——查询文件出域(base 进程读 cellAppData
-   * 等)时运行期无此模块属性,给机制说明而非类型;域内写点照常,跨进程域
-   * 写点不入类型面并如实计数。②可用性——发现写点不代表读时已存在:读点
-   * 恒带运行时序 caveat,删除点计数并提示读取可能落在删除之后。③get 默认
-   * 值——`.get(K, D)` 读点有效类型=写点类型 union ∪ default 类型,来源行
-   * 单列。
+   * KSEM-DATA-04 additions: (1) process domain -- when the query file leaves the domain (a base process reading
+   * cellAppData etc.) the module attribute does not exist at runtime, so give a mechanism note rather than a type;
+   * in-domain write sites behave as usual; cross-process-domain write sites stay out of the type face and are counted
+   * honestly. (2) Availability -- finding a write site does not mean it existed at read time: read sites always
+   * carry a runtime-ordering caveat; delete sites are counted with a hint the read may land after the delete.
+   * (3) get default -- the effective type of a `.get(K, D)` read site = write-site type union ∪ the default type.
    */
   private buildDataDictHover(
     access: NonNullable<ReturnType<typeof getKbeDataDictAccessAtPosition>>,
@@ -806,8 +806,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     document: vscode.TextDocument
   ): vscode.Hover | null {
     const keyLabel = access.callFn ? `${access.callFn}(...)` : access.keySignature;
-    // KSEM-DATA-04 进程域:查询文件出域 = 运行期无此属性(AttributeError),
-    // 机制说明优先于类型 union(引擎真域见 dataDictProcessDomain)
+    // KSEM-DATA-04 process domain: query file out of domain = the attribute does not exist at runtime (AttributeError),
+    // a mechanism note takes priority over the type union (see dataDictProcessDomain for the engine's real domain)
     const domain = dataDictProcessDomain(access.dict);
     const docRole = pythonProcessFromPath(document.fileName);
     if (domain && docRole && !domain.has(docRole)) {
@@ -818,15 +818,15 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       );
       return new vscode.Hover(markdown);
     }
-    // AUD-068 同款(与 definition/references 同口径):查询带根身份——
-    // 索引按 workspace 根身份键提交,查询不带根会落在 '' 空根键上永远查空
+    // Same as AUD-068 (same convention as definition/references): the query carries root identity --
+    // the index commits under the workspace root identity key; a query without a root lands on the '' empty root key and always comes up empty
     const allSites = queryDataDictSitesForAccess(index, access, scopeRoot);
-    // KSEM-DATA-04 删除点无值面:del 位不出「读点」标注(误导),删除计数
-    // 由同键读点悬停承载(del x.get(k) 非法语法不判,delete 恒下标形态)
+    // KSEM-DATA-04 delete-site no-value face: a del position never produces a "read site" annotation (misleading); the delete count
+    // is carried by same-key read-site hover (del x.get(k) is illegal syntax and not judged; delete is always in subscript form)
     if (access.kind === 'delete') {
       return null;
     }
-    // 跨进程域写点(base 文件写 cellAppData)不参与类型面(运行期该进程无此键)
+    // Cross-process-domain write sites (a base file writing cellAppData) stay out of the type face (the key does not exist in that process at runtime)
     const writeSites = allSites.filter(
       site => site.kind === 'write' && dataDictSiteInDomain(site.file, access.dict)
     );
@@ -835,8 +835,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     ).length;
     const deleteCount = allSites.filter(site => site.kind === 'delete').length;
     const types: string[] = [];
-    // KSEM-DATA-03 来源说明:联合成员逐类型记产源写点(类型→file:line 标签),
-    // 类型推不出的写点不入联合、计数如实补记
+    // KSEM-DATA-03 source note: union members record their origin write site per type (type -> file:line label),
+    // write sites whose type cannot be inferred stay out of the union and are counted honestly instead
     const byType = new Map<string, string[]>();
     let inferredSiteCount = 0;
     for (const write of writeSites) {
@@ -855,7 +855,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       }
       byType.set(type, labels);
     }
-    // KSEM-DATA-04 get 默认值:读点有效类型并入 default 类型(缺省时返回它)
+    // KSEM-DATA-04 get default: the read-site effective type absorbs the default type (it is returned when missing)
     const defaultType =
       access.kind === 'read' && access.defaultText
         ? inferDataDictValueType(access.defaultText)
@@ -880,7 +880,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         const first = writeSites[0];
         markdown.appendMarkdown(`\n\n首个写点 ${path.basename(first.file)}:${first.line + 1}`);
       }
-      // KSEM-DATA-04 可用性:发现写点不代表读时已存在(运行时序静态不可知)
+      // KSEM-DATA-04 availability: finding a write site does not mean it existed at read time (runtime ordering is statically unknowable)
       markdown.appendMarkdown(`\n\n写点运行时可能晚于本读点执行——键可能尚未存在`);
       if (deleteCount > 0) {
         markdown.appendMarkdown(`\n\n同键删除点 ${deleteCount} 处(读取可能落在删除之后)`);
@@ -888,8 +888,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       if (excludedByDomain > 0) {
         markdown.appendMarkdown(`\n\n另有 ${excludedByDomain} 处跨进程域写点不入类型(该进程不注册本字典)`);
       }
-      // 联合多成员(≥2 类)逐类型列产源——正常多态(int|str)如实并陈,
-      // 不裁不报错(共享数据键无声明契约面,类型分歧不构成错误)
+      // Multi-member unions (>=2 types) list origins per type -- normal polymorphism (int|str) is presented side by side honestly,
+      // with no adjudication and no error (shared data keys have no declared contract face; type divergence is not an error)
       if (types.length >= 2) {
         for (const [type, labels] of byType) {
           markdown.appendMarkdown(`\n\n- ${type} ← ${labels.join(', ')}`);
@@ -901,7 +901,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
           markdown.appendMarkdown(`\n\n- 另有 ${writeSites.length - inferredSiteCount} 处写点类型不可推(不入联合)`);
         }
       } else if (defaultType && writeSites.length > 0) {
-        // 单写点类型 + default 凑成联合时也补来源行(否则 default 来源无处可看)
+        // When a single write-site type + default make up the union, add a source line too (otherwise the default's origin is nowhere to see)
         markdown.appendMarkdown(`\n\n- ${defaultType} ← 本读点 .get 默认值`);
       }
     }
@@ -1009,9 +1009,9 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   }
 
   /**
-   * 「此函数是实体 def 声明的 X 方法」标注(形参闸门同源):resolveMethodDefinition
-   * 命中才标;def 声明了 <Arg> 时本行签名须过 pythonSignatureMatchesDeclaredArgs,
-   * 不符返回 null(调用方落回普通 hover)。
+   * "This function is method X declared by the entity def" annotation (same source as the parameter gate): only
+   * annotate when resolveMethodDefinition hits; when def declares <Arg>, this line's signature must pass
+   * pythonSignatureMatchesDeclaredArgs, returning null on mismatch (caller falls back to plain hover).
    */
   private async resolveDefMethodAnnotation(
     manager: EntityMappingManager,
@@ -1022,8 +1022,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     timer?: HoverPhaseTimer,
     apiDocsEnabled = false
   ): Promise<vscode.Hover | null> {
-    // IDE-MET-003 分段:def-mapping(def 索引映射)→ schema(形参闸+签名)→
-    // render(markdown 构造);timer 缺省零开销。
+    // IDE-MET-003 segments: def-mapping (def index mapping) -> schema (parameter gate + signature) ->
+    // render (markdown assembly); the timer costs zero when absent.
     let location: Awaited<ReturnType<EntityMappingManager['resolveMethodDefinition']>>;
     const stopMapping = timer?.start('def-mapping');
     try {
@@ -1036,8 +1036,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     }
     const declaredArgTypes =
       location.declaredArgs && location.declaredArgs.length > 0 ? location.declaredArgs : undefined;
-    // 形参闸与签名同链(用户令 2026-10-21):注解按统一解析链对账,types.xml
-    // 自定义类型断到内建(如 TIMESTAMP→int),与 formatter 输出同源。
+    // Parameter gate and signature on one chain (user directive 2026-10-21): annotations are reconciled through the unified resolution chain, types.xml
+    // custom types snap to builtins (e.g. TIMESTAMP->int), same source as the formatter output.
     const workspaceRoot = getWorkspaceRootForDocument(document);
     const resolveAnnotation = (raw: string): string =>
       resolveEntityAnnotationType(workspaceRoot ?? '', raw);
@@ -1073,8 +1073,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         defLine: location.line,
         exposed: location.exposed
       }));
-      // C-21 交付②第四类触发点:def 声明的方法在 API 文档库(entity 方法/
-      // 回调语义)另有记载时追加文档段(命中才非空,不覆盖 def 注解)
+      // C-21 deliverable (2), fourth trigger point: when a def-declared method has a separate entry in the API doc library (entity methods/
+      // callback semantics), append a docs segment (non-empty only on a hit; does not override the def annotation)
       if (apiDocsEnabled) {
         const locale = resolveHoverLanguage(readHoverLanguageSetting(), currentHoverLanguageEnv());
         markdown.appendMarkdown(formatApiDocSupplement(
@@ -1089,9 +1089,9 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   }
 
   /**
-   * 接收者调用标注(用户令 2026-10-21):self.cell./self.base./self.client. 调用
-   * 的方法名上,按段闸解析(resolveMethodDefinition 第三参,段不符即 null);
-   * 命中后与声明面共用形参闸(def 声明了 <Arg> 时对账,不符不标注)。
+   * Receiver call annotation (user directive 2026-10-21): on the method name of a self.cell./self.base./self.client.
+   * call, resolve through the section gate (third argument of resolveMethodDefinition; a section mismatch is null);
+   * after a hit, share the parameter gate with the declaration face (reconcile when def declares <Arg>; no annotation on mismatch).
    */
   private async resolveReceiverCallAnnotation(
     manager: EntityMappingManager,
@@ -1101,7 +1101,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     token?: vscode.CancellationToken,
     timer?: HoverPhaseTimer
   ): Promise<vscode.Hover | null> {
-    // IDE-MET-003 分段:与声明面同构 def-mapping → schema → render。
+    // IDE-MET-003 segments: same structure as the declaration face, def-mapping -> schema -> render.
     let location: Awaited<ReturnType<EntityMappingManager['resolveMethodDefinition']>>;
     const stopMapping = timer?.start('def-mapping');
     try {
@@ -1119,7 +1119,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     }
     const declaredArgTypes =
       location.declaredArgs && location.declaredArgs.length > 0 ? location.declaredArgs : undefined;
-    // 形参闸与签名同链(用户令 2026-10-21):与声明面共用 resolveEntityAnnotationType
+    // Parameter gate and signature on one chain (user directive 2026-10-21): resolveEntityAnnotationType is shared with the declaration face
     const workspaceRoot = getWorkspaceRootForDocument(document);
     const resolveAnnotation = (raw: string): string =>
       resolveEntityAnnotationType(workspaceRoot ?? '', raw);
@@ -1166,12 +1166,12 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   }
 
   /**
-   * 内建属性标注(用户令 2026-10-21 内建属性单 ②④):self.<属性> 单段访问
-   * 命中分面属性表 → 「KBEngine 内建属性（<组件>面）·只读/可写 · 类型」。
-   * 组件面判定:目录域(与 collectAllPythonMethodHits 的 base/cell/client
-   * 目录闸同源)先行,判不出再问 def 归属(owner 文件段位);都判不出 =
-   * 非实体脚本 → 不接管;判为实体但 def 面歧义 → 只查宏公共 3。
-   * 面内未命中 → null(不遮蔽 def 属性/普通符号,落回普通 hover 链)。
+   * Built-in property annotation (user directive 2026-10-21, builtin-property ticket (2)(4)): a single-segment
+   * self.<property> access hitting the facet property table -> "KBEngine builtin property (<component> face) -
+   * read-only/writable - type". Component face decision: directory domain first (same source as
+   * collectAllPythonMethodHits's base/cell/client directory gate); if undecided, ask def ownership
+   * (owner file segment); both undecided = non-entity script -> no takeover; entity but ambiguous def face ->
+   * only the macro-public 3. Miss inside the face -> null (no shadowing of def properties/plain symbols; plain hover chain).
    */
   private async resolveBuiltinPropertyAnnotation(
     manager: EntityMappingManager,
@@ -1181,8 +1181,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     timer?: HoverPhaseTimer,
     apiDocsEnabled = false
   ): Promise<vscode.Hover | null> {
-    // IDE-MET-003 分段:def-mapping(面归属判定+属性命中)→ render;此面无
-    // schema 段(不读 def 声明签名)。
+    // IDE-MET-003 segments: def-mapping (face ownership decision + property hit) -> render; this face has no
+    // schema segment (does not read the def declared signature).
     const stopMapping = timer?.start('def-mapping');
     const pathFace = resolveEntityComponentFaceFromPath(document.fileName);
     let defFaces: readonly EntityComponentFace[] | null = null;
@@ -1204,11 +1204,11 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     let hover: vscode.Hover;
     try {
       const markdown = new vscode.MarkdownString();
-      // 首行紧凑形态(用户令 2026-10-21 形态升级单 ①):类型紧跟属性名冒号后
-      // (**self.databaseID: int** — baseapp面 · 只读),详情段走单一 formatter
+      // First-line compact form (user directive 2026-10-21 form-upgrade ticket (1)): the type sits right after the property name's colon
+      // (**self.databaseID: int** -- baseapp face, read-only); the detail segment goes through a single formatter
       markdown.appendMarkdown(formatBuiltinPropertyHover(hit));
-      // C-21 B 触发点:内建属性在 API 文档库另有语义段时追加(命中才非空,
-      // 不重复签名,不覆盖既有标注)
+      // C-21 trigger point B: append when the builtin property has a separate semantics segment in the API doc library (non-empty only on a hit,
+      // no signature duplication, does not override the existing annotation)
       if (apiDocsEnabled) {
         const locale = resolveHoverLanguage(readHoverLanguageSetting(), currentHoverLanguageEnv());
         markdown.appendMarkdown(formatApiDocSupplement(
@@ -1223,10 +1223,10 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   }
 
   /**
-   * TYP-ARRAY:def 属性/元素类型悬停(与 inlay/存根同一条 resolvePropertyDefinitionInfo
-   * + resolveEntityAnnotationTypeWithReason 解析链)。def-mapping 段管 def 属性定位,
-   * render 段管标注拼装;形状不匹配(非 def 属性/元素位)返回 null(调用方落回
-   * provideKnownHover,能推才显)。
+   * TYP-ARRAY: def property/element type hover (the same resolvePropertyDefinitionInfo
+   * + resolveEntityAnnotationTypeWithReason resolution chain as inlay/stubs). The def-mapping segment locates the
+   * def property; the render segment assembles the annotation; a shape mismatch (not a def property/element
+   * position) returns null (caller falls back to provideKnownHover; show only what can be inferred).
    */
   private async resolveSelfPropertyAnnotationHover(
     manager: EntityMappingManager,
@@ -1242,8 +1242,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     try {
       const workspaceRoot = getWorkspaceRootForDocument(document);
       const locator: DefPropertyLocator = (fullPath, rootSymbol) =>
-        // 无目录域路径(无 workspace root)/manager 面判定注入缺失(测试替身
-        // 无该方法)→ 视为无 def 属性位置,落回普通 hover 链(能推才显,不炸)
+        // No directory-domain path (no workspace root)/manager face decision not injected (the test double
+        // lacks the method) -> treat as no def property position and fall back to the plain hover chain (show only what can be inferred, no crash)
         !manager || typeof manager.resolvePropertyDefinitionInfo !== 'function'
           ? Promise.resolve(null)
           : sharedToken.isCancellationRequested
@@ -1253,9 +1253,9 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         workspaceRoot
           ? resolveEntityAnnotationTypeWithReason(workspaceRoot, raw)
           : resolveAnnotationTypeWithReason(raw, []);
-      // TYP-DICTGET:FIXED_DICT TypedDict 名 → get 值并(与悬浮 .get 方法面
-      // 同源 resolveEntityFixedDictMember,`${union} | None` 剥 None 尾即值型;
-      // 非 FIXED_DICT/无 workspace root → null 诚实不猜)
+      // TYP-DICTGET: a FIXED_DICT TypedDict name -> the get value union (same source as the floating .get method face,
+      // resolveEntityFixedDictMember; strip the `${union} | None` tail to get the value type;
+      // not a FIXED_DICT/no workspace root -> null, honest, no guessing)
       const dictValue = (containerAnnotation: string) => {
         const withNone = workspaceRoot
           ? resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, 'get', true)
@@ -1281,14 +1281,14 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     try {
       const markdown = new vscode.MarkdownString();
       markdown.appendMarkdown(formatSelfPropertyTypeHover(resolved));
-      // C-23 交付③ hover 行为注记:FIXED_DICT 形态的 def 属性附 KB-001 双语
-      // 行为警告段。形态判定两线并存(C-23 曾有两路实现,合并口径):优先
-      // getTypeStorageShape 类型图(与存根/悬停同源),内建名直判兜底——测试
-      // 夹具/无 types.xml 环境下类型图解析不到字面 FIXED_DICT 时不漏挂;
-      // 文案=behaviorNoteMarkdown 单一事实源(现象/正确姿势/依据双语段)。
+      // C-23 deliverable (3) hover behavior note: a FIXED_DICT-shaped def property carries the KB-001 bilingual
+      // behavior warning segment. Shape detection runs on two coexisting tracks (C-23 once had two implementations, merged convention): prefer
+      // the getTypeStorageShape type graph (same source as stubs/hover), with direct builtin-name detection as fallback -- in test
+      // fixtures/environments without types.xml the annotation is still attached when the type graph cannot resolve a literal FIXED_DICT;
+      // the text = behaviorNoteMarkdown as the single source of truth (symptom/correct usage/rationale, bilingual segments).
       if (resolved.kind === 'def-property' && resolved.typeName) {
-        // IDX-REL-004: 内联 FIXED_DICT 的 typeName 是合成名,字面文本在
-        // rawTypeName——形态判定优先字面(两线判定输入不变)
+        // IDX-REL-004: an inline FIXED_DICT's typeName is synthetic; the literal text lives in
+        // rawTypeName -- shape detection prefers the literal (inputs to both tracks unchanged)
         const shapeTypeName = resolved.rawTypeName ?? resolved.typeName;
         // The registry path must be the workspace types.xml, never the
         // document itself: py documents handed to getTypeStorageShape used to
@@ -1298,8 +1298,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         if (shape.kind === 'fixedDict' || isFixedDictTypeName(shapeTypeName, [])) {
           markdown.appendMarkdown(fixedDictBehaviorNoteMarkdown());
         }
-        // HOOK-TIMING-001:def 属性注入时序注(.def 默认/params 键先于脚本
-        // 逻辑;cell 部分经 cellData 暂存,cell 创建时生效)。
+        // HOOK-TIMING-001: def property injection timing note (.def defaults/params keys come before script
+        // logic; the cell part is staged through cellData and takes effect when the cell is created).
         markdown.appendMarkdown('\n\n' + renderDefPropertyTimingNote());
       }
       return new vscode.Hover(markdown);
@@ -1307,9 +1307,9 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   }
 
   /**
-   * KSEM-STRUCT-02:FIXED_DICT 下标链键类型悬停——键段命中 types.xml 字段时,
-   * 值注解+声明位置。诚实边界:测试替身 manager 无定位面、接收者根不是
-   * FIXED_DICT、链断、键未声明、注解 Any → null(能推才显,交回普通链)。
+   * KSEM-STRUCT-02: FIXED_DICT subscript chain key type hover -- when the key segment hits a types.xml field,
+   * show the value annotation + declaration position. Honest boundaries: test-double manager with no location face,
+   * receiver root not FIXED_DICT, broken chain, undeclared key, annotation Any -> null (handed to the plain chain).
    */
   private async resolveFixedDictKeyHover(
     manager: EntityMappingManager,
@@ -1321,7 +1321,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
   ): Promise<vscode.Hover | null> {
     const lastSegment = ctx.segments[ctx.segments.length - 1];
     if (!lastSegment || lastSegment.kind !== 'key' || lastSegment.keyEnd === null) {
-      return null; // 光标态契约外(防御):key 态上下文末段恒为闭键段
+      return null; // Outside the cursor-state contract (defensive): in the key state the context's last segment is always a closed key segment
     }
     const stopMapping = timer?.start('def-mapping');
     let resolution: FixedDictKeyResolution | null;
@@ -1330,11 +1330,11 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         return null;
       }
       const workspaceRoot = getWorkspaceRootForDocument(document);
-      // KSEM-STRUCT-03:注册表前移供接收者定型(迭代目标/下标 RHS 元素型)
+      // KSEM-STRUCT-03: the registry is hoisted forward for receiver typing (iteration targets/subscript RHS element types)
       const customTypes = getEntityCustomTypesSnapshot(workspaceRoot ?? '');
-      // KSEM-SER-04:createObjFromDict 入参=wire 形态 FD(接收者=入参名,
-      // 键位=types.xml 声明字段)——先于内存形态根解析接管(STRUCT-07 的
-      // 机制说明是属性内存形态口径,传输形式入参不受其管辖)
+      // KSEM-SER-04: createObjFromDict's argument is a wire-shaped FD (receiver = the argument name,
+      // key positions = types.xml declared fields) -- takes over before the memory-shape root resolution (STRUCT-07's
+      // mechanism note is the property memory-shape convention; wire-form arguments are outside its jurisdiction)
       const documentText = document.getText();
       const inputContainer = resolveCreateObjFromDictInputReceiver(
         documentText,
@@ -1353,7 +1353,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
           customTypes
         );
         if (!resolution?.field || !resolution.annotation) {
-          return null; // 键未声明/注解 Any:能推才显(与内存形态同口径)
+          return null; // Undeclared key/annotation Any: show only what can be inferred (same convention as the memory shape)
         }
         const renderMd = new vscode.MarkdownString();
         renderMd.appendMarkdown(formatFixedDictKeyHover({
@@ -1370,7 +1370,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         getDocumentLines(document),
         position.line,
         async propertyName => {
-          // 测试替身无该面(与自属性 hover 同款防御)→ 视为无 def 属性位置
+          // The test double lacks this face (same defense as own-property hover) -> treat as no def property position
           if (
             sharedToken.isCancellationRequested ||
             typeof manager.resolvePropertyDefinitionInfo !== 'function'
@@ -1389,10 +1389,10 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       if (!rootTypeName || sharedToken.isCancellationRequested) {
         return null;
       }
-      // KSEM-STRUCT-07:接收者是 implementedBy FD——内存形式为实现类结构
-      // (键位由实现类定义),FIXED_DICT Properties 键位属传输/存储形式,
-      // 不按其判定内存下标(不得把实现对象当 TypedDict)。给机制说明;
-      // 链中途 implementedBy 字段照旧由解析链诚实断链(resolve → null)。
+      // KSEM-STRUCT-07: the receiver is an implementedBy FD -- the memory form is the implementing class's structure
+      // (key positions defined by the implementing class); FIXED_DICT Properties key positions belong to the transport/storage form,
+      // so memory subscripts are not decided by them (never treat the implementing object as a TypedDict). Give a mechanism note;
+      // an implementedBy field mid-chain still breaks the chain honestly via the resolution chain (resolve -> null).
       const rootAnnotation = resolveAnnotationTypeWithReason(rootTypeName, customTypes).annotation;
       const implContainer = implementedByFixedDictOfAnnotation(rootAnnotation, customTypes) ??
         implementedByFixedDictOfAnnotation(rootTypeName, customTypes);
@@ -1414,7 +1414,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       stopMapping?.();
     }
     if (!resolution?.field || !resolution.annotation) {
-      return null; // 键未声明/注解 Any:能推才显
+      return null; // Undeclared key/annotation Any: show only what can be inferred
     }
     const stopRender = timer?.start('render');
     try {
@@ -1439,8 +1439,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     word: string
   ): vscode.Hover | null {
     if (document.languageId === 'python' && featureConfig.hoverEventStats) {
-      // KR-AUD-65(UI-16):同文档同版本共享一次全文扫描(此前每次悬停都全扫),
-      // 版本前进/换文档自然换键
+      // KR-AUD-65 (UI-16): one full-text scan shared per document+version (previously every hover re-scanned),
+      // a version bump or document change naturally changes the key
       const calls = findEventCallsCached(
         document.getText(),
         documentEventCacheKey(document)
@@ -1483,7 +1483,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       if (defChainHover) {
         return defChainHover;
       }
-      // def 方法父类链实现面(实现落点+继承链),与 Parent 链面同开关
+      // def method parent-chain implementation face (implementation landing spots + inheritance chain), same switch as the Parent chain face
       const methodInheritanceHover = getDefMethodInheritanceHover(document, position);
       if (methodInheritanceHover) {
         return methodInheritanceHover;
@@ -1491,13 +1491,13 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
     }
 
     if (featureConfig.hoverShowValueDocs) {
-      // SP-5: cellappIndex / createCellEntityInNewSpace 语义悬停
+      // SP-5: cellappIndex / createCellEntityInNewSpace semantics hover
       const cellappIdxHover = createCellappIndexHover(word);
       if (cellappIdxHover) {
         return cellappIdxHover;
       }
-      // SP-2: kbe/KBEngine 模块符号悬停(alias.Symbol 访问位)——
-      // 空间/导航等模块函数挂 knowledge 摘要;未引入别名时不接管。
+      // SP-2: kbe/KBEngine module symbol hover (alias.Symbol access positions) --
+      // space/navigation and similar module functions attach knowledge summaries; no takeover when the alias is not imported.
       if (document.languageId === 'python') {
         const kbeAccess = resolveKbeAccessAtPosition(
           document.lineAt(position.line).text,
@@ -1507,8 +1507,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         if (kbeAccess) {
           const kbeEntry = getKbeSymbol(kbeAccess.symbol, pythonProcessFromPath(document.fileName));
           if (kbeEntry) {
-            // API-PARAM-HOVER-001:create-entity 家族(entityTypeHint)挂
-            // entityType→运行时类映射(工作区实体注册表+盘上类文件存在性)。
+            // API-PARAM-HOVER-001: the create-entity family (entityTypeHint) attaches
+            // the entityType->runtime class mapping (workspace entity registry + on-disk class file existence).
             const hints = kbeEntry.returns?.entityTypeHint && this.entityMappingManager
               ? buildEntityTypeRuntimeHints(
                   this.entityMappingManager.getAllMappings(),
@@ -1519,8 +1519,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
           }
         }
       }
-      // SP-1: 入口脚本 SPI 悬停——仅 kbemain.py 路径,避免污染实体脚本。
-      // 实体 hooks(getHookByName)与入口 SPI 名称不重叠,顺序无冲突。
+      // SP-1: entry script SPI hover -- only on kbemain.py paths, avoiding pollution of entity scripts.
+      // Entity hooks (getHookByName) do not overlap entry SPI names, so the ordering has no conflict.
       if (
         document.languageId === 'python' &&
         isComponentEntryScriptFile(document.fileName, 'cellapp')
@@ -1536,9 +1536,9 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
       }
     }
 
-    // C-21:KBEngine Python API 文档 hover(知识页抽取库;A. KBEngine.<api>
-    // 成员访问、C. 生命周期回调 def 声明行)。排在 kbe 模块符号(SP-2)与
-    // 实体 hooks 面之后:已有更详实 hover 的符号不被覆盖,本面补其余成员。
+    // C-21: KBEngine Python API doc hover (knowledge-page extraction library; A. KBEngine.<api>
+    // member accesses, C. lifecycle callback def declaration lines). Ordered after the kbe module symbols (SP-2) and
+    // the entity hooks face: symbols that already have richer hovers are not overridden; this face covers the remaining members.
     if (document.languageId === 'python' && featureConfig.hoverApiDocs) {
       const lineText = document.lineAt(position.line).text;
       const apiAccess = getKbengineApiAccessAtPosition(lineText, position.character);
@@ -1571,7 +1571,7 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         markdown.appendMarkdown(`**${word}**\n\n`);
         markdown.appendMarkdown(`${tagDoc.detail}\n\n`);
         markdown.appendMarkdown(tagDoc.documentation);
-        // 根修令③:实现位置给真实解析路径,不给花括号模板。
+        // Root-fix directive (3): the implementation position gets the real resolution path, not a curly-brace template.
         const implementationNote = describeImplementationForHover(document, word);
         if (implementationNote) {
           markdown.appendMarkdown(`\n\n${implementationNote}`);
@@ -1609,8 +1609,8 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         return new vscode.Hover(markdown);
       }
 
-      // 不可达(批62 定性):同一个 hoverShowValueDocs 开关下,前面的 earlyHook
-      // 命中即已返回,走到这里时 getHookByName(word) 必为假。
+      // Unreachable (characterized in Batch62): under the same hoverShowValueDocs switch, the earlier earlyHook
+      // hit has already returned, so by the time we get here getHookByName(word) must be false.
       const hook = getHookByName(word);
       /* istanbul ignore start */
       if (hook) {
@@ -1640,11 +1640,11 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
 }
 
 /**
- * 签名帮助(批159):光标落在 self.base/cell/client.X(...) 或对象 avatar.X(...)
- * 的方法名/实参表内时,按与 hover 同一条解析链(resolveMethodDefinition + 形参
- * 闸)出 def 签名;活动形参按调用点顶层逗号序号标亮(括号/逗号触发)。解析
- * 走预算闸(复用 hoverAsyncBudgetMs),超时不阻塞输入;形参名 argN 与存根
- * 生成器同口径,类型注解与声明面 hover 同源(formatDefMethodParameter)。
+ * Signature help (Batch159): when the cursor is on the method name or inside the argument list of
+ * self.base/cell/client.X(...) or an object avatar.X(...) call, produce the def signature via the same resolution
+ * chain as hover (resolveMethodDefinition + parameter gate); the active parameter is highlighted by its top-level
+ * comma index at the call site (paren/comma triggers). Resolution goes through the budget gate (reusing
+ * hoverAsyncBudgetMs), timeouts never block typing; argN names match the stub generator, types share the declaration-face hover source (formatDefMethodParameter).
  */
 export class KBEngineSignatureHelpProvider implements vscode.SignatureHelpProvider {
   constructor(private readonly entityMappingManager?: EntityMappingManager) {}
@@ -1657,13 +1657,13 @@ export class KBEngineSignatureHelpProvider implements vscode.SignatureHelpProvid
     if (document.languageId !== 'python' || !this.entityMappingManager) {
       return null;
     }
-    // 入口版本基线在任何 await 之前捕获:切流期文档被改属漂移,两臂皆弃。
-    // (基线若挪到本 await 之后会读到已 bump 的版本,漂移复查形同虚设)
+    // The entry version baseline is captured before any await: a document changed during the handoff is drift, and both arms discard it.
+    // (if the baseline moved after this await it would read the already-bumped version, making the drift recheck pointless)
     const version = document.version;
-    // RUST-140 批 3:签名决策面 rust 服务优先(python_call_at 调用点归属 +
-    // owner 链闭包 + 接收者段硬闸,决策核与 TS 链同构)。非服务轨道/取消/
-    // 应答畸形 → null 回 TS 既有实现(不部分采用);vscode 对象构造留本侧
-    // 薄壳,documentation 由 Rust 组装(拼接与 TS appendMarkdown 逐字节一致)。
+    // RUST-140 batch 3: the signature decision face prefers the rust service (python_call_at call-site ownership +
+    // owner chain closure + receiver section hard gate; the decision core is isomorphic to the TS chain). Non-service track/cancellation/
+    // malformed reply -> null back to the existing TS implementation (no partial adoption); the vscode object construction stays on this side
+    // as a thin shell, with documentation assembled by Rust (concatenation byte-identical to TS appendMarkdown).
     const rustFace = await serveSignatureHelpFromRust(
       document,
       position,
@@ -1718,8 +1718,8 @@ export class KBEngineSignatureHelpProvider implements vscode.SignatureHelpProvid
     if (!location) {
       return null;
     }
-    // 形参闸不适用调用行(仓内 CodeLens 调用行先例):闸门对账的是 def 声明行
-    // 签名;签名帮助恰是「调用写错时照着修」的提示面,闸掉本末倒置。
+    // The parameter gate does not apply to call lines (in-repo CodeLens call-line precedent): the gate reconciles the def declaration line's
+    // signature; signature help is exactly the surface for "fix the call against it", so gating it would be backwards.
     const workspaceRoot = getWorkspaceRootForDocument(document);
     const parameterLabels = (location.declaredArgs ?? []).map((arg, index) =>
       formatDefMethodParameter(workspaceRoot ?? undefined, arg, index)

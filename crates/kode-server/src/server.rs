@@ -1,13 +1,13 @@
-//! kode-server 状态机:消息分派、文档同步、取消、健康报告。
+//! kode-server state machine: message dispatch, document sync, cancellation, health reporting.
 //!
-//! 纯同步 + 无 IO(stdio 泵在 main.rs),全部可单测:
-//! - CORE-002 `initialize` 协商(capabilities/serverInfo,重复 initialize 幂等)
-//! - CORE-003 request_id 贯穿:响应/取消/健康报告全部携带原始 id
-//! - CORE-015 exit 语义:未 shutdown 的退出可被客户端识别为崩溃并重启
-//! - CORE-016 `$/kode/health` 健康探针
-//! - VFS-002/003/009(PR-004):文档同步走 kode-vfs DocumentStore——
-//!   身份 (root_id, canonical URI)、open overlay、严格 version 转移、
-//!   full/ranged 双模式 change、根注册与最长前缀归属。
+//! Pure sync + no IO (the stdio pump lives in main.rs); everything is unit-testable:
+//! - CORE-002 `initialize` negotiation (capabilities/serverInfo; repeated initialize is idempotent)
+//! - CORE-003 request_id threading: responses/cancellations/health reports all carry the original id
+//! - CORE-015 exit semantics: an exit without shutdown can be recognized by the client as a crash and restarted
+//! - CORE-016 the `$/kode/health` health probe
+//! - VFS-002/003/009 (PR-004): document sync goes through the kode-vfs DocumentStore --
+//!   identity (root_id, canonical URI), open overlay, strict version transition,
+//!   full/ranged dual-mode change, root registration and longest-prefix ownership.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
@@ -32,21 +32,21 @@ use crate::completion::to_lsp_items;
 use crate::diagnostics::DiagnosticFace;
 use crate::hover::HoverEngine;
 
-/// 服务器名(TS 侧握手校验用)。
+/// Server name (used by the TS side for handshake validation).
 pub const SERVER_NAME: &str = "kode-server";
 
-/// `$/kode/wait` 单次等待上限(ms):防误用把泵挂死。
+/// `$/kode/wait` per-call wait cap (ms): prevents misuse from wedging the pump.
 const WAIT_MAX_MS: u64 = 10_000;
 
-/// 已应答请求墓碑环上限:迟到取消(请求应答之后才到的 $/cancelRequest)
-/// 据此判「请求已完」。只保最近 N 条,更早 id 的迟到取消落先到账的
-/// 有界丢弃(总内存仍有界)。
+/// Cap on the answered-request tombstone ring: a late cancellation (a $/cancelRequest arriving after the request was answered)
+/// is judged "request already done" against it. Only the most recent N entries are kept; late cancels for older ids fall into the
+/// bounded drop of the arrived-early ledger (total memory stays bounded).
 const FINISHED_TOMBSTONE_CAP: usize = 4096;
-/// 先到账上限:合法形态是「取消先到、请求紧随」,窗口极小;溢出丢最旧
-/// 条目——丢弃只会退化为「正常应答该请求」,不会误取消。
+/// Arrived-early ledger cap: the legal shape is "cancel arrives first, request follows immediately", a tiny window; on overflow the oldest
+/// entry is dropped -- dropping only degrades into "answering that request normally", never a wrongful cancellation.
 const BEFORE_START_CAP: usize = 1024;
 
-/// 有界插入序集合(先到账):live 查重/查在,order 定淘汰序。
+/// Bounded insertion-ordered set (arrived-early ledger): live for dedup/membership, order defines the eviction order.
 #[derive(Debug, Default)]
 struct BeforeStartLedger {
     live: HashSet<RequestId>,
@@ -72,7 +72,7 @@ impl BeforeStartLedger {
     }
 }
 
-/// 已应答请求墓碑环(有界):判迟到取消。
+/// Answered-request tombstone ring (bounded): decides late cancellations.
 #[derive(Debug, Default)]
 struct FinishedTombstones {
     seen: HashSet<RequestId>,
@@ -95,27 +95,27 @@ impl FinishedTombstones {
     }
 }
 
-/// 取消登记表:与 ServerState 分离成可 Arc 共享的单元,
-/// 让 stdio 泵在长请求(`$/kode/wait`)睡眠期间也能登记先到的取消通知
-/// (单线程阻塞泵的取消通道,CORE-007 最小实现)。
+/// Cancellation registry: split out of ServerState into an Arc-shareable unit,
+/// so the stdio pump can still register an early-arrived cancel notification while a long request (`$/kode/wait`) sleeps
+/// (the cancellation channel of the single-threaded blocking pump; minimal CORE-007 implementation).
 ///
-/// 三序全覆盖(生产接线审计 P1-1):
-/// - 取消先到、请求后到 → 先到账,请求分派入口消费;
-/// - 请求在途(pending)→ 置取消标志,handler 轮询点观测;
-/// - 请求已应答、取消迟到 → 墓碑环判已完直接丢弃,不落账
-///   (此前永久落 before_start 无界泄漏)。
+/// All three orderings covered (production wiring audit P1-1):
+/// - cancel arrives first, request later -> arrived-early ledger, consumed at the request dispatch entry;
+/// - request in flight (pending) -> set the cancel flag, observed at the handler's polling points;
+/// - request already answered, cancel late -> the tombstone ring judges it done and drops it outright, no ledger entry
+///   (previously it landed in before_start forever, an unbounded leak).
 #[derive(Debug, Default)]
 pub struct CancelRegistry {
-    /// 进行中可取消请求 → 取消标志。
+    /// Cancellable request in progress -> cancel flag.
     pending: Mutex<HashMap<RequestId, Arc<AtomicBool>>>,
-    /// 取消通知先于请求到达(LSP 允许):先记账,请求到达时核对。有界。
+    /// Cancel notification arrives before the request (LSP allows it): record in the ledger first, verify when the request arrives. Bounded.
     before_start: Mutex<BeforeStartLedger>,
-    /// 已应答请求(有界环):其取消一律迟到,丢弃。
+    /// Answered requests (bounded ring): their cancels are always late; drop them.
     finished: Mutex<FinishedTombstones>,
 }
 
 impl CancelRegistry {
-    /// 取消标志:已 pending 则置位;请求已应答则迟到丢弃;否则记入先到账。
+    /// Cancel flag: set it if already pending; drop as late if the request was answered; otherwise record in the arrived-early ledger.
     pub fn request_cancel(&self, id: &RequestId) {
         if let Some(flag) = self.pending.lock().expect("cancel map").get(id) {
             flag.store(true, Ordering::SeqCst);
@@ -127,7 +127,7 @@ impl CancelRegistry {
             .expect("cancel-finished set")
             .contains(id)
         {
-            // 迟到取消:请求已应答(LSP 语义为 no-op),墓碑直接丢弃。
+            // Late cancel: the request was already answered (no-op per LSP semantics); the tombstone drops it outright.
             return;
         }
         self.before_start
@@ -136,7 +136,7 @@ impl CancelRegistry {
             .insert(id.clone());
     }
 
-    /// 请求应答收尾(分派尾部统一调用):此后同 id 的取消是迟到取消。
+    /// Request answer finalization (called uniformly at the end of dispatch): cancels for the same id after this are late cancels.
     pub fn note_finished(&self, id: &RequestId) {
         self.finished
             .lock()
@@ -144,9 +144,9 @@ impl CancelRegistry {
             .note(id.clone());
     }
 
-    /// 请求分派入口统一消费先到账:请求到达即清账(可取消方法把早到结果
-    /// 传入 handler;普通方法消费即弃——取消语义随线程池贯穿批全面接入)。
-    /// 此前普通 RPC 从不消费,先到取消标记无界累积(生产接线审计批)。
+    /// The request dispatch entry consumes the arrived-early ledger uniformly: the ledger is cleared as soon as the request arrives (cancellable methods pass the early result
+    /// into the handler; ordinary methods consume-and-drop -- cancellation semantics were fully wired in with the thread-pool threading batch).
+    /// Previously ordinary RPCs never consumed it, so early cancel markers accumulated unboundedly (production wiring audit batch).
     pub fn consume_early(&self, id: &RequestId) -> bool {
         self.before_start
             .lock()
@@ -154,7 +154,7 @@ impl CancelRegistry {
             .remove(id)
     }
 
-    /// 请求开始:登记取消标志;若取消通知已先到,立即返回已取消。
+    /// Request start: register the cancel flag; if the cancel notification arrived earlier, return cancelled immediately.
     pub fn begin_cancellable(&self, id: &RequestId) -> (Arc<AtomicBool>, bool) {
         let early = self.consume_early(id);
         let flag = Arc::new(AtomicBool::new(false));
@@ -165,8 +165,8 @@ impl CancelRegistry {
         (flag, early)
     }
 
-    /// 只登记取消标志,不消费先到账(早到判定统一由分派入口消费后传参,
-    /// 避免 handler 各自消费时被入口抢账)。
+    /// Only registers the cancel flag, does not consume the arrived-early ledger (the early-arrival verdict is consumed uniformly by the dispatch entry and passed in,
+    /// avoiding the entry snatching the ledger while handlers each consume it).
     pub fn register_cancellable(&self, id: &RequestId) -> Arc<AtomicBool> {
         let flag = Arc::new(AtomicBool::new(false));
         self.pending
@@ -180,12 +180,12 @@ impl CancelRegistry {
         self.pending.lock().expect("cancel map").remove(id);
     }
 
-    /// 测试面:先到账深度(泄漏钉)。
+    /// Test surface: arrived-early ledger depth (leak pin).
     pub fn before_start_len_for_tests(&self) -> usize {
         self.before_start.lock().expect("cancel-before set").len()
     }
 
-    /// 测试面:墓碑环深度。
+    /// Test surface: tombstone ring depth.
     pub fn finished_len_for_tests(&self) -> usize {
         self.finished
             .lock()
@@ -195,54 +195,54 @@ impl CancelRegistry {
     }
 }
 
-/// 服务器状态。
+/// Server state.
 #[derive(Debug)]
 pub struct ServerState {
     pub initialized: bool,
     pub shutdown_requested: bool,
     pub exit_requested: bool,
-    /// 客户端在 initialize.initializationOptions.restartGeneration 传入的代数,
-    /// 健康报告原样回显,供 TS 侧重启逻辑对账(CORE-015/016)。
+    /// The generation passed by the client in initialize.initializationOptions.restartGeneration;
+    /// the health report echoes it back verbatim for the TS side's restart logic to reconcile (CORE-015/016).
     pub restart_generation: u64,
     pub started_at: Instant,
-    /// 文档同步(VFS-002/003):身份 = (root_id, canonical URI),
-    /// open overlay + 严格 version 转移在 kode-vfs DocumentStore。
-    /// RUST-069-W:经 Rc 供 WorkspaceSession 撤根扇出(共享所有权)。
+    /// Document sync (VFS-002/003): identity = (root_id, canonical URI);
+    /// the open overlay + strict version transition live in the kode-vfs DocumentStore.
+    /// RUST-069-W: provided via Rc for WorkspaceSession root-revocation fan-out (shared ownership).
     pub store: Rc<RefCell<DocumentStore>>,
-    /// RUST-069-W:唯一根注册表 = WorkspaceSession——全部 RootId 只经它发号,
-    /// 撤根扇出共享缓存(document-store / hover-engine),id 永不复用(化身隔离)。
+    /// RUST-069-W: the sole root registry = WorkspaceSession -- every RootId is issued only through it,
+    /// root-revocation fan-out shares caches (document-store / hover-engine), and ids are never reused (incarnation isolation).
     pub session: WorkspaceSession,
-    /// hover 响应链(PR-010/LSP-003):符号索引 + def 语料视图,纯内存应答。
-    /// RUST-069-W:经 Rc 供 WorkspaceSession 撤根扇出(共享所有权)。
+    /// Hover response chain (PR-010/LSP-003): symbol index + def corpus view, purely in-memory answers.
+    /// RUST-069-W: provided via Rc for WorkspaceSession root-revocation fan-out (shared ownership).
     pub hover: Rc<RefCell<HoverEngine>>,
     pub cancels: Arc<CancelRegistry>,
-    /// 通用命令 RPC 面(Phase0 接线):`$/kode/rpc` 单臂 dispatch + 注册表。
+    /// Generic command RPC face (Phase0 wiring): `$/kode/rpc` single-arm dispatch + registry.
     pub rpc: crate::rpc::RpcRegistry,
-    /// RUST-075-W:worker 池记账快照(健康面 `pool` 键)。main 装配执行器后
-    /// 注入;直连构造(单测)为 None,健康面省略该键(既有形状不变)。
+    /// RUST-075-W: worker pool accounting snapshot (the health face's `pool` key). Injected once main
+    /// assembles the executor; direct construction (unit tests) is None and the health face omits the key (existing shape unchanged).
     pub pool_stats: Option<Arc<Mutex<crate::executor::PoolStats>>>,
-    /// RUST-074-W:暖门状态机(首扫 keyed 单例 + Warming 期冷请求观测)。
-    /// 恒装配(健康面 `warm` 键恒在);四状态面走顶层请求臂(warm_gate)。
+    /// RUST-074-W: warm-gate state machine (keyed singleton for the first scan + cold-request observation during Warming).
+    /// Always assembled (the health face's `warm` key is always present); the four-state face goes through the top-level request arm (warm_gate).
     pub warm: crate::warm_gate::WarmGate,
-    /// RUST-070/071/073:索引刷新队列(hover 语料 ingest 装配线)。恒装配
-    /// (健康面 `ingest` 键恒在);didOpen/didChange/didClose 入队,主循环
-    /// 空闲切片 + 请求入口 freshen 自键驱动(打开文档小范围交互 > 局部刷新)。
+    /// RUST-070/071/073: index refresh queue (the hover corpus ingest assembly line). Always assembled
+    /// (the health face's `ingest` key is always present); didOpen/didChange/didClose enqueue, and the main loop's
+    /// idle slices + freshen at the request entry are self-key driven (small-scope interaction on open documents > local refresh).
     pub index: crate::index_queue::IndexQueue,
-    /// RUST-142:诊断分级装配线(didChange → 四层调度核 → publishDiagnostics)。
-    /// 层核为批 1 回放核 + 批 2 决策表;生产接线后由主循环空闲 tick 排空
-    /// (flush_diagnostics_pipeline)。恒装配(健康面不暴露,纯内部面)。
+    /// RUST-142: diagnostics tiering assembly line (didChange -> four-tier scheduling core -> publishDiagnostics).
+    /// The tier core is the batch 1 replay core + the batch 2 decision table; once wired in production it is drained by the main loop's idle tick
+    /// (flush_diagnostics_pipeline). Always assembled (not exposed on the health face; purely internal face).
     pub diagnostics_pipelines: crate::diagnostic_layering::LayeredSchedulers,
-    /// RUST-142:待 flush 的脏文档(客户端 uri 原串 → 最新 didChange 版本,
-    /// 与 store 的 DocumentKey 同根同 uri 但保留客户端原串供通知回显)。
-    /// didOpen/didChange 标记,didClose 摘除;主循环 flush 排空并发射
-    /// `$/kode/publishDiagnostics` 通知(空集零开销直通)。
+    /// RUST-142: dirty documents pending flush (client uri original string -> latest didChange version,
+    /// same root and uri as the store's DocumentKey but keeping the client's original string for notification echo).
+    /// didOpen/didChange mark, didClose removes; main loop flush drains and emits
+    /// `$/kode/publishDiagnostics` notifications (empty set passes through at zero cost).
     pub diagnostics_dirty: BTreeMap<String, i64>,
 }
 
 impl ServerState {
     pub fn new() -> Self {
-        // 内建命令(echo)在此注册;增量命令各自 crate::<mod>::register(&mut rpc)
-        // 加一行(消息表/生成/lint 模块自带 register,见 rpc.rs 模块注)。
+        // Built-in commands (echo) register here; incremental commands each call crate::<mod>::register(&mut rpc)
+        // Add one line (message table/gen/lint modules ship their own register, see rpc.rs module note).
         let mut rpc = crate::rpc::RpcRegistry::new();
         crate::client_sdk::register(&mut rpc);
         crate::config_rpc::register(&mut rpc);
@@ -256,14 +256,14 @@ impl ServerState {
         crate::process_topology::register(&mut rpc);
         crate::python_callgraph::register(&mut rpc);
         crate::ruff_format::register(&mut rpc);
-        // KODE-SYN-006:.def 原生格式化(纯解析面,核收敛在 kode-parser,方案 B)。
+        // KODE-SYN-006: native .def formatting (pure parse surface, core converges in kode-parser, plan B).
         crate::def_format::register(&mut rpc);
         crate::event_coalesce::register(&mut rpc);
         crate::ruff_lint::register(&mut rpc);
         crate::syntax_gate::register(&mut rpc);
         crate::semantics_rpc::register(&mut rpc);
-        // wire/encode|decode 不注册:零 TS 消费者,kode-mcp 直复用 wire_codec
-        // 库不经 RPC(防「能力已迁移」误导,RUST-MIGRATION-AUDIT-004)。
+        // wire/encode|decode not registered: zero TS consumers, kode-mcp reuses wire_codec directly
+        // library not exposed over RPC (avoids "capability migrated" confusion, RUST-MIGRATION-AUDIT-004).
         crate::def_md5::register(&mut rpc);
         crate::attribute_none::register(&mut rpc);
         crate::self_attribute_flow::register(&mut rpc);
@@ -279,16 +279,16 @@ impl ServerState {
         crate::receiver_none::register(&mut rpc);
         crate::space_nav::register(&mut rpc);
         crate::workspace_discovery::register(&mut rpc);
-        // RUST-069-W:根生命周期唯一注册表装配——共享缓存经 Rc 登记为撤根扇出
-        // sink(按登记序:先镜像仓库后 hover 引擎),回执按此序列出清除数。
+        // RUST-069-W: root lifecycle single-registry assembly — shared caches registered via Rc as root-removal fan-out
+        // sinks (registration order: mirror repo then hover engine); the receipt lists clear counts in this order.
         let store = Rc::new(RefCell::new(DocumentStore::new()));
         let hover = Rc::new(RefCell::new(HoverEngine::new()));
         let mut session = WorkspaceSession::new();
         session.register_sink(Rc::clone(&store) as Rc<RefCell<dyn RootInvalidationSink>>);
         session.register_sink(Rc::clone(&hover) as Rc<RefCell<dyn RootInvalidationSink>>);
-        // RUST-070/071/073:索引刷新队列持有引擎句柄(入队时构建执行时刻
-        // 真相执行体);RUST-082:didChange 风暴缓冲在队列内。RESP-001b:
-        // 回落读盘走专用读线程(协议线程绝不内联读盘)。
+        // RUST-070/071/073: index refresh queue holds engine handles (build at enqueue, truth at execution
+        // time); RUST-082: didChange storms buffered in the queue. RESP-001b:
+        // fallback disk reads go through a dedicated read thread (protocol thread never reads disk inline).
         let index_queue = crate::index_queue::IndexQueue::with_off_thread_reader(
             Rc::clone(&store),
             Rc::clone(&hover),
@@ -305,7 +305,7 @@ impl ServerState {
             hover,
             cancels: Arc::new(CancelRegistry::default()),
             rpc,
-            // RUST-075-W:main 装配执行器后注入健康面记账;直连构造 None。
+            // RUST-075-W: main injects health-surface accounting after assembling executor; direct construction None.
             pool_stats: None,
             warm: crate::warm_gate::WarmGate::new(),
             index: index_queue,
@@ -321,20 +321,20 @@ impl Default for ServerState {
     }
 }
 
-/// 出站消息:响应或服务器通知。
+/// Outbound message: a response or a server notification.
 #[derive(Debug, Clone)]
 pub enum Outgoing {
     Response(Response),
     Notification(ServerNotification),
 }
 
-/// 分派一条入站消息,产出 0..n 条出站消息。
+/// Dispatch one inbound message, yielding 0..n outbound messages.
 pub fn handle_message(state: &mut ServerState, message: IncomingMessage) -> Vec<Outgoing> {
     handle_message_with_poll(state, message, &mut || false)
 }
 
-/// 带 `poll` 钩子的分派:`poll` 在长请求睡眠间隙被调用,泵喂入新到的
-/// stdio 字节并登记取消通知(返回 true 表示见到过 $/cancelRequest)。
+/// Dispatch with a `poll` hook: `poll` is called in sleep gaps of long requests, pumping newly arrived
+/// stdio bytes and registering cancellation notices (returns true if $/cancelRequest was seen).
 pub fn handle_message_with_poll(
     state: &mut ServerState,
     message: IncomingMessage,
@@ -346,7 +346,7 @@ pub fn handle_message_with_poll(
     }
 }
 
-/// 判断一条解码消息是不是 $/cancelRequest,是则取其目标 id。
+/// Check whether a decoded message is $/cancelRequest and, if so, take its target id.
 pub fn cancel_target(value: &serde_json::Value) -> Option<RequestId> {
     if value.get("method").and_then(|m| m.as_str()) != Some("$/cancelRequest") {
         return None;
@@ -364,9 +364,9 @@ fn handle_request(
 ) -> Vec<Outgoing> {
     let request_id = request.id.clone();
     let outgoings = handle_request_inner(state, request, poll);
-    // 取消生命周期收尾(P1-1):本请求已应答(含 -32002/-32601 错误应答),
-    // 此后同 id 的 $/cancelRequest 全是迟到取消,墓碑环判已完直接丢弃,
-    // 不再永久落先到账(此前 1000 完成请求+迟到取消留 1000 条记录)。
+    // Cancellation lifecycle wrap-up (P1-1): once the request has been answered (including -32002/-32601 error replies),
+    // afterwards any $/cancelRequest with the same id is a late cancel; the tombstone ring sees it complete and drops it,
+    // no longer permanently recording early arrivals (previously 1000 completed requests plus late cancels left 1000 records).
     state.cancels.note_finished(&request_id);
     outgoings
 }
@@ -376,7 +376,7 @@ fn handle_request_inner(
     request: Request,
     poll: &mut dyn FnMut() -> bool,
 ) -> Vec<Outgoing> {
-    // CORE-003:initialize/shutdown 之外的请求在未初始化时一律拒(-32002)。
+    // CORE-003: requests other than initialize/shutdown are rejected while uninitialized (-32002).
     if request.method != "initialize" && !state.initialized {
         return vec![Outgoing::Response(Response::error(
             Some(request.id),
@@ -384,9 +384,9 @@ fn handle_request_inner(
             "server is not initialized",
         ))];
     }
-    // 先到取消账随请求到达统一消费一次(防无界累积;handler 不再各自消费,
-    // 避免抢账)。可取消方法把早到结果用于立即取消;其余方法本批消费即弃
-    // (取消登记面随线程池贯穿批统一接线)。
+    // Early-cancel ledger is consumed once uniformly on request arrival (prevents unbounded buildup; handlers no longer consume it individually,
+    // avoiding ledger races). Cancellable methods use an early result to cancel immediately; other methods consume-and-discard this batch
+    // (cancellation registration surface wired uniformly with the thread pool across the batch).
     let cancelled_early = state.cancels.consume_early(&request.id);
     match request.method.as_str() {
         "initialize" => vec![Outgoing::Response(handle_initialize(state, request))],
@@ -427,30 +427,30 @@ fn handle_request_inner(
         }
         "textDocument/definition" => vec![Outgoing::Response(handle_definition(state, request))],
         "textDocument/diagnostic" => vec![Outgoing::Response(handle_diagnostic(state, request))],
-        // RUST-139 批 3:def 段符号面(Properties/三方法段容器 + 段内直接声明)。
+        // RUST-139 batch 3: def section symbol surface (Properties/three-method section containers + direct declarations inside sections).
         "textDocument/documentSymbol" => {
             vec![Outgoing::Response(handle_document_symbol(state, request))]
         }
-        // RUST-138 批 3:语料引用位(Properties/方法段的属性与调用点面仍是
-        // TS entityMapping 运行时面,Rust 面 = 类型/实体/接口引用位)。
+        // RUST-138 batch 3: corpus reference positions (attribute and call-site surfaces of Properties/method sections remain
+        // TS entityMapping runtime surfaces; Rust surface = type/entity/interface reference positions).
         "textDocument/references" => vec![Outgoing::Response(handle_references(state, request))],
-        // RUST-141 批 2:def 重命名面(符号解析/闭包冲突/编辑复算;python
-        // self 访问改写面归 TS entityMapping)。
+        // RUST-141 batch 2: def rename surface (symbol resolution/closure conflicts/edit recomputation; python
+        // self-access rewrite surface belongs to TS entityMapping).
         "textDocument/prepareRename" => {
             vec![Outgoing::Response(handle_prepare_rename(state, request))]
         }
         "textDocument/rename" => vec![Outgoing::Response(handle_rename(state, request))],
-        // RUST-143 批 3:codeAction 四族装配面(决策核 code_action_assembly;
-        // 诊断对象构造/l10n 标题/WorkspaceEdit 装配归 TS 薄壳)。
+        // RUST-143 batch 3: codeAction four-family assembly surface (decision core code_action_assembly;
+        // diagnostic object construction/l10n titles/WorkspaceEdit assembly belong to the TS thin shell).
         "textDocument/codeAction" => vec![Outgoing::Response(handle_code_action(state, request))],
         "textDocument/signatureHelp" => {
             vec![Outgoing::Response(handle_signature_help(state, request))]
         }
-        // RUST-139 批 4:workspace/symbol def 符号前缀检索面(决策核
-        // workspace_symbols.rs 批 2;todo/评审文档记作 textDocument/workspaceSymbol)。
+        // RUST-139 batch 4: workspace/symbol def symbol prefix search surface (decision core
+        // workspace_symbols.rs batch 2; todo/review docs record it as textDocument/workspaceSymbol).
         "workspace/symbol" => vec![Outgoing::Response(handle_workspace_symbol(state, request))],
-        // RUST-069-W 根生命周期:新增/移除根落 WorkspaceSession 唯一注册表
-        // (移除扇出共享缓存清镜像/符号/语料候选),roots 列表供装配对账。
+        // RUST-069-W root lifecycle: added/removed roots go into the WorkspaceSession single registry
+        // (removal fans out shared cache cleanup of mirrors/symbols/corpus candidates); roots list supports assembly reconciliation.
         "$/kode/workspace/rootAdded" => {
             vec![Outgoing::Response(
                 crate::root_lifecycle::handle_root_added(state, request),
@@ -466,9 +466,9 @@ fn handle_request_inner(
                 crate::root_lifecycle::handle_roots_list(state, request),
             )]
         }
-        // RUST-074-W 暖门四面:首扫 keyed 状态机(begin/complete/cancel)+
-        // 暖态观测。要动 &mut ServerState 里的状态机,走顶层臂(root_lifecycle
-        // 同先例),不经 RpcRegistry(池快照面无状态)。
+        // RUST-074-W warm gate four faces: first-scan keyed state machine (begin/complete/cancel) +
+        // warm-state observation. To touch the state machine inside &mut ServerState, use a top-level arm (root_lifecycle
+        // same precedent), not via RpcRegistry (pool snapshot surface is stateless).
         "$/kode/index/beginBackgroundScan" => {
             vec![Outgoing::Response(
                 crate::warm_gate::handle_begin_background_scan(state, request),
@@ -489,8 +489,8 @@ fn handle_request_inner(
                 state, request,
             ))]
         }
-        // RUST-133:索引缺口报告(per-URI 裁定 + fill 按需补齐;聚合面与
-        // health indexGaps 键同源)。要动 ServerState(fill 入队),走顶层臂。
+        // RUST-133: index gap report (per-URI verdict + fill on demand; aggregate surface shares
+        // source with the health indexGaps key). To touch ServerState (fill enqueue), use a top-level arm.
         "$/kode/indexGaps" => {
             vec![Outgoing::Response(handle_index_gaps(state, request))]
         }
@@ -502,8 +502,8 @@ fn handle_request_inner(
     }
 }
 
-/// `$/kode/rpc` 通用命令面:params = `{ method, params }`,按注册表派发。
-/// 未注册 method → -32601;handler Err → -32602(输入/内部错误,TS 兜底)。
+/// `$/kode/rpc` generic command surface: params = `{ method, params }`, dispatched via the registry.
+/// Unregistered method → -32601; handler Err → -32602 (input/internal error, TS fallback).
 fn handle_rpc(state: &mut ServerState, request: Request) -> Response {
     let payload = request.params.unwrap_or(serde_json::Value::Null);
     let method = payload
@@ -528,7 +528,7 @@ fn handle_rpc(state: &mut ServerState, request: Request) -> Response {
     }
 }
 
-/// CORE-002:initialize 协商。重复 initialize 幂等(重启后客户端可能重发)。
+/// CORE-002: initialize negotiation. Repeated initialize is idempotent (client may resend after restart).
 fn handle_initialize(state: &mut ServerState, request: Request) -> Response {
     let params: InitializeParams = request
         .params
@@ -540,15 +540,15 @@ fn handle_initialize(state: &mut ServerState, request: Request) -> Response {
         .and_then(|opts| opts.get("restartGeneration"))
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
-    // VFS-009:rootUri 注册为首个资源根(注册顺序 = 显式优先顺序)。
-    // RUST-069-W:注册走 WorkspaceSession 唯一发号器(重复 initialize 幂等)。
+    // VFS-009: rootUri registered as the first resource root (registration order = explicit priority order).
+    // RUST-069-W: registration goes through the WorkspaceSession sole allocator (repeated initialize is idempotent).
     if let Some(root_uri) = params.root_uri.as_deref() {
         if let Ok(root) = CanonicalUri::parse(root_uri) {
             state.session.add_root(root.as_path());
         }
     }
-    // KBUG-ROOT:多工作区文件夹逐个注册(LSP workspaceFolders);归属依据,
-    // 跨根同名实体隔离依赖此注册齐全。
+    // KBUG-ROOT: multiple workspace folders registered one by one (LSP workspaceFolders); attribution basis,
+    // isolation of same-name entities across roots relies on this registration being complete.
     for folder in params.workspace_folders.into_iter().flatten() {
         if let Ok(root) = CanonicalUri::parse(&folder.uri) {
             state.session.add_root(root.as_path());
@@ -562,23 +562,23 @@ fn handle_initialize(state: &mut ServerState, request: Request) -> Response {
                 change: 1,
             },
             hover_provider: true,
-            // Phase2 首片:textDocument/definition(语料声明落点面)。
+            // Phase2 first slice: textDocument/definition (corpus declaration landing-site surface).
             definition_provider: true,
-            // RUST-139 批 3:textDocument/documentSymbol(def 段符号面)。
+            // RUST-139 batch 3: textDocument/documentSymbol (def section symbol surface).
             document_symbol_provider: true,
-            // RUST-138 批 3:textDocument/references(语料声明+引用位面)。
+            // RUST-138 batch 3: textDocument/references (corpus declarations + reference positions).
             references_provider: true,
-            // RUST-141 批 2:textDocument/rename+prepareRename(def 重命名面)。
+            // RUST-141 batch 2: textDocument/rename+prepareRename (def rename surface).
             rename_provider: true,
-            // RUST-143 批 3:textDocument/codeAction(四族装配面)。
+            // RUST-143 batch 3: textDocument/codeAction (four-family assembly surface).
             code_action_provider: true,
             signature_help_provider: true,
-            // RUST-139 批 4:workspace/symbol(def 符号前缀检索面)。
+            // RUST-139 batch 4: workspace/symbol (def symbol prefix search surface).
             workspace_symbol_provider: true,
-            // PR-011:completion 触发字符 `<`(def 标签位)。
+            // PR-011: completion trigger character `<` (def tag position).
             completion_provider: Some(kode_protocol::CompletionOptions {
                 trigger_characters: vec!["<".to_string()],
-                // RUST-135:completionItem/resolve 延迟补详情面。
+                // RUST-135: completionItem/resolve deferred detail-fill surface.
                 resolve_provider: true,
             }),
         },
@@ -593,8 +593,8 @@ fn handle_initialize(state: &mut ServerState, request: Request) -> Response {
     )
 }
 
-/// 可取消的测试/探针请求:等待指定毫秒;被 $/cancelRequest 取消则返回 -32800。
-/// 睡眠间隙调用 `poll` 泵入新到输入,保证取消通知能穿过阻塞泵。
+/// Cancellable test/probe request: wait the given milliseconds; if cancelled by $/cancelRequest return -32800.
+/// Call `poll` in sleep gaps to pump newly arrived input, ensuring cancel notices cross the blocking pump.
 fn handle_wait(
     state: &mut ServerState,
     request: Request,
@@ -613,7 +613,7 @@ fn handle_wait(
         if cancelled_early || flag.load(Ordering::SeqCst) {
             return Err(());
         }
-        // 分片睡眠 + 间隙轮询:取消传播粒度 5ms。
+        // Chunked sleep + gap polling: cancellation propagation granularity 5ms.
         let step = Duration::from_millis(5);
         let mut waited = Duration::ZERO;
         while waited < Duration::from_millis(ms) {
@@ -643,7 +643,7 @@ fn handle_wait(
 }
 
 fn handle_notification(state: &mut ServerState, notification: Notification) -> Vec<Outgoing> {
-    // 未初始化前的通知一律丢弃(LSP 规范)。
+    // Notifications before initialization are dropped (LSP spec).
     if !state.initialized && notification.method != "$/cancelRequest" {
         return Vec::new();
     }
@@ -684,18 +684,18 @@ fn handle_notification(state: &mut ServerState, notification: Notification) -> V
             }
             Vec::new()
         }
-        // 未知通知:静默丢弃(LSP 规范),保证前向兼容。
+        // Unknown notifications: silently dropped (LSP spec) for forward compatibility.
         _ => Vec::new(),
     }
 }
 
-/// RUST-070/071/073:请求入口刷新(freshen 自键 + 有界追赶)。请求所需
-/// 文件先于服务执行(打开文档小范围交互 > 局部刷新,CORE-005);小语料
-/// 单请求即全量就绪(同步语义形状不变),大语料余量留给空闲切片。
+/// RUST-070/071/073: request-entry refresh (freshen self key + bounded catch-up). Files the request needs
+/// are served before execution (open-document small-scope interaction > local refresh, CORE-005); small corpora
+/// are fully ready for a single request (synchronous semantics unchanged); large-corpus remainder is left to idle slices.
 fn drain_index_for_request(state: &mut ServerState, key: &DocumentKey) {
     let identity = crate::index_queue::identity_of(key);
-    // RUST-082:该文件还在风暴窗内则立即移交(不等窗口到期),随后的
-    // freshen 即可执行它——打开文档请求即新鲜。
+    // RUST-082: if the file is still inside the storm window, hand it over immediately (do not wait for expiry); the following
+    // freshen can then execute it — open-document requests are fresh right away.
     state.index.take_buffered(&identity);
     state.index.freshen(&identity);
     state.index.pump_budgeted_until(
@@ -705,18 +705,18 @@ fn drain_index_for_request(state: &mut ServerState, key: &DocumentKey) {
     );
 }
 
-/// 检索面追赶的墙钟护栏(秒):远大于任何单次查询的合理等待,只防死等——
-/// 隔离由条数界(REQUEST_DRAIN_BUDGET)保证,不由墙钟保证。
+/// Wall-clock guard for search-surface catch-up (seconds): far above any single query's reasonable wait, only prevents hangs —
+/// Isolation is guaranteed by the count bound (REQUEST_DRAIN_BUDGET), not by wall clock.
 const GLOBAL_REQUEST_DRAIN_GUARD_SECS: u64 = 30;
 
-/// 无文档上下文的请求入口刷新(RUST-139 批 4:workspace/symbol):检索面
-/// 不带文档键,无键可 freshen,只能追赶入库队列——否则 didOpen 的入库任务
-/// 还在队列里时语料视图未就绪,检索面恒空集(与 documentSymbol 等按文档键
-/// 刷新的臂不同源)。追赶是**纯条数界**:检索面的错答是空集而非慢答——
-/// didOpen 入库没走完就答,用户会以为工程里没有该符号(2026-11-24 复现:
-/// llvm-cov 仪表化负载下 4ms 墙钟界必然提前收工,CI workspace_symbol_dispatch
-/// 三例恒空,本地未仪表化恒绿=负载族)。最坏无响应间隔仍由条数界 + 单任务
-/// 解析时长封顶(RESP-001b 读盘已离线),按文档键的臂不动仍走 4ms 墙钟界。
+/// Request-entry refresh without document context (RUST-139 batch 4: workspace/symbol): the search surface
+/// carries no document key, nothing to freshen, so it can only catch up the ingest queue — otherwise while didOpen's ingest task
+/// is still queued the corpus view is not ready and the search surface is always empty (unlike documentSymbol and peers refreshed by document key
+/// on a different arm). Catch-up is a **pure count bound**: the search surface errs with an empty set, not a slow answer —
+/// finishes, answering early makes users think the symbol is absent from the project (reproduced 2026-11-24:
+/// under llvm-cov instrumentation load the 4ms wall bound necessarily stops early; CI workspace_symbol_dispatch
+/// three cases always empty, locally uninstrumented always green = load family). Worst no-response interval is still bounded by count bound + per-task
+/// capped parse duration (RESP-001b disk reads already offline); the document-key arm is untouched and still uses the 4ms wall bound.
 fn drain_index_for_global_request(state: &mut ServerState) {
     state.index.pump_budgeted_until(
         crate::index_queue::REQUEST_DRAIN_BUDGET,
@@ -724,10 +724,10 @@ fn drain_index_for_global_request(state: &mut ServerState) {
     );
 }
 
-/// textDocument/hover(PR-010/LSP-003):文档须已打开(open overlay 优先,
-/// VFS-003);未打开/未知词一律回 null 结果(LSP 允许),不报错不阻塞。
-/// 响应结构:contents.markdown(LSP 兼容)+ 结构化链面在 kode-server 侧
-/// 单测/对拍 golden 中锁定(本切片不外泄扩展字段)。
+/// textDocument/hover (PR-010/LSP-003): the document must be open (open overlay takes priority,
+/// VFS-003); unopened/unknown words always return a null result (allowed by LSP), no error, no blocking.
+/// Response shape: contents.markdown (LSP compatible) + structured link surface pinned in kode-server-side
+/// unit tests/parity golden (this slice does not leak extension fields).
 fn handle_hover(state: &mut ServerState, request: Request) -> Response {
     let params: HoverParams = match request.params.and_then(|p| serde_json::from_value(p).ok()) {
         Some(params) => params,
@@ -776,12 +776,12 @@ fn handle_hover(state: &mut ServerState, request: Request) -> Response {
     }
 }
 
-/// textDocument/completion(PR-011/LSP-005):文档须已打开(open overlay 优先,
-/// VFS-003);未打开/未判定上下文一律回 null 结果(LSP 允许),不报错不阻塞。
-/// 可取消查询(CORE-007 同通道):先到取消通知或取消标志置位 → -32800;
-/// 计算本身纯内存,取消检查在入口判定(不为纯同步计算开轮询间隙)。
-/// 版本化:应答只基于 DocumentStore 严格 version 转移后的 overlay 真相
-/// (VFS-003/004;过期版本改动被拒,请求永不见旧文本)。
+/// textDocument/completion (PR-011/LSP-005): the document must be open (open overlay takes priority,
+/// VFS-003); unopened/undetermined context always returns a null result (allowed by LSP), no error, no blocking.
+/// Cancellable query (CORE-007 same channel): early cancel notice or cancel flag set → -32800;
+/// the computation itself is pure in-memory; cancel checks at entry only (no polling gaps opened for pure synchronous work).
+/// Versioned: answers only use the overlay truth after DocumentStore's strict version transition
+/// (VFS-003/004; stale-version changes are rejected, requests never see old text).
 fn handle_completion(state: &mut ServerState, request: Request, cancelled_early: bool) -> Response {
     let params: CompletionParams = match request.params.and_then(|p| serde_json::from_value(p).ok())
     {
@@ -826,11 +826,11 @@ fn handle_completion(state: &mut ServerState, request: Request, cancelled_early:
     }
 }
 
-/// completionItem/resolve(RUST-135 延迟补详情):params = 客户端回传的
-/// CompletionItem(含 completion 时嵌入的 data 往返载荷);按载荷复算
-/// 文档面(类型/Flags/签名/分面/来源),零 IO——只碰已入库语料视图。
-/// 载荷不可判/语料缺位/归属歧义 → 输入原样返回(不装空文档)。可取消
-/// (同 completion 入口判定口径)。
+/// completionItem/resolve (RUST-135 deferred detail fill): params = the client-echoed
+/// CompletionItem (including the data round-trip payload embedded at completion time); recompute from the payload
+/// document face (type/Flags/signature/facets/origin), zero IO — only touches the already-ingested corpus view.
+/// undecidable payload/missing corpus/ambiguous attribution → return input unchanged (no empty document). Cancellable
+/// (same entry-decision criteria as completion).
 fn handle_completion_resolve(
     state: &mut ServerState,
     request: Request,
@@ -863,10 +863,10 @@ fn handle_completion_resolve(
     )
 }
 
-/// textDocument/definition(Phase2 首片):文档须已打开;未打开/未知词/
-/// 语料无落点一律回 null 结果(LSP 允许),不报错不阻塞。面 = 语料声明
-/// 落点(docs/kode2/phase2-slice-a.md §面定义;Python/schema/stub 落点
-/// 不在本面,Rust 恒 null 划归边界)。
+/// textDocument/definition (Phase2 first slice): the document must be open; unopened/unknown word/
+/// no corpus landing site always returns a null result (allowed by LSP), no error, no blocking. Surface = corpus declaration
+/// landing sites (docs/kode2/phase2-slice-a.md section face definition; Python/schema/stub landing sites
+/// are out of this surface; Rust always null as the boundary).
 fn handle_definition(state: &mut ServerState, request: Request) -> Response {
     let params: DefinitionParams = match request.params.and_then(|p| serde_json::from_value(p).ok())
     {
@@ -904,12 +904,12 @@ fn handle_definition(state: &mut ServerState, request: Request) -> Response {
     }
 }
 
-/// textDocument/documentSymbol(RUST-139 批 3):def 段符号面——Properties/
-/// 三方法段作容器符号、段内直接声明作子符号(核在
-/// [`crate::document_symbols::document_symbols`],与 TS IDE-NAV-005 逐点同构)。
-/// 文档须已打开;未打开/解析无根一律回 null 结果(LSP 允许),不报错不阻塞。
-/// 诚实边界:本面只出段符号树;进程段面包屑合成根(跨文件对端跳)是 TS
-/// provider 投影层职责,不在本面(Rust 恒不含合成根)。
+/// textDocument/documentSymbol (RUST-139 batch 3): def section symbol surface — Properties/
+/// three-method sections as container symbols, direct in-section declarations as child symbols (core in
+/// [`crate::document_symbols::document_symbols`], structurally identical point by point with TS IDE-NAV-005).
+/// The document must be open; unopened/unparseable root always returns null (allowed by LSP), no error, no blocking.
+/// Honest boundary: this surface emits only the section symbol tree; the cross-process breadcrumb synthetic root (cross-file peer jump) is TS
+/// provider projection-layer responsibility, not on this surface (Rust never includes the synthetic root).
 fn handle_document_symbol(state: &mut ServerState, request: Request) -> Response {
     let params: DocumentSymbolParams =
         match request.params.and_then(|p| serde_json::from_value(p).ok()) {
@@ -941,18 +941,18 @@ fn handle_document_symbol(state: &mut ServerState, request: Request) -> Response
     }
 }
 
-/// textDocument/references(RUST-138 批 3 接线;批 4 切语义过滤面):
-/// 语料引用面——def 文档出自定义类型/实体 Parent/接口名三类目标的声明位
-/// (includeDeclaration 才前置)+ 全语料站点位;types.xml 文档出该类型名在
-/// 全语料 .def/<Type>/<Arg>/<of> 值与 types.xml 内引用位(该面无声明位,
-/// includeDeclaration 不生效,与 TS provideTypesXmlReferences 同)。
-/// 文档须已打开;未打开/未知符号/空结果一律回 null 结果(LSP 允许),不报错。
-/// 诚实边界:本面只出语料面引用。Properties/方法段的属性 self 访问与
-/// Python 调用点面由 entityMapping 运行时索引(TS)负责,Python 文档本面恒
-/// null。站点面走 semantic_reference_locations(批 2 分类核过滤):跨 root
-/// 同名异声明(Shadow)与站点域不可解析(Dangling)不入列——2026-11-21 用户
-/// 拍板「先切 Rust,测试发现问题」:误杀随发现随修,不再由 TS 兜底补回
-/// 同名语法站点(消费点见 references.ts 的 authoritative 分支)。
+/// textDocument/references (RUST-138 batch 3 wiring; batch 4 switches to the semantic filter surface):
+/// corpus reference surface — for def documents, declaration positions of three target kinds: custom types/entity Parent/interface names
+/// (prepended only if includeDeclaration) + corpus-wide site positions; for types.xml documents, emit that type name in
+/// corpus-wide .def/<Type>/<Arg>/<of> values and reference positions inside types.xml (this surface has no declaration positions,
+/// includeDeclaration has no effect, same as TS provideTypesXmlReferences).
+/// The document must be open; unopened/unknown symbol/empty result always returns null (allowed by LSP), no error.
+/// Honest boundary: this surface emits only corpus-surface references. Attribute self access in Properties/method sections and
+/// Python call-site surfaces are handled by the entityMapping runtime index (TS); for Python documents this surface always
+/// null. The site surface goes through semantic_reference_locations (batch 2 classifier filter): cross-root
+/// same-name different-declaration (Shadow) and unresolvable site domains (Dangling) are excluded — on 2026-11-21 the user
+/// decided "switch to Rust first, tests will find issues": false kills are fixed as found, no longer backfilled by TS fallback
+/// same-name syntax sites (consumer at the authoritative branch of references.ts).
 fn handle_references(state: &mut ServerState, request: Request) -> Response {
     let params: ReferenceParams = match request.params.and_then(|p| serde_json::from_value(p).ok())
     {
@@ -991,8 +991,8 @@ fn handle_references(state: &mut ServerState, request: Request) -> Response {
     }
 }
 
-/// 请求文档文本(uri 解析 → root 归属 → 索引清泵 → 打开缓冲;未打开 None)。
-/// 重命名两臂与 documentSymbol/references 同步前置链的公共形状。
+/// Request document text (uri parse → root attribution → index drain pump → open buffer; unopened None).
+/// Common shape of the synchronous precondition chain shared by the two rename arms and documentSymbol/references.
 fn request_document_text(
     state: &mut ServerState,
     uri_string: &str,
@@ -1005,10 +1005,10 @@ fn request_document_text(
     Some((key, buffer.text().to_string()))
 }
 
-/// textDocument/prepareRename(RUST-141 批 2):可重命名符号解析面——def
-/// 属性/方法名上的光标给出候选名区间与占位名(核
-/// [`crate::def_rename::resolve_rename_symbol_at_offset`],TS defRenamer 同构)。
-/// 文档须已打开;未打开/光标不在可重命名符号上回 null(LSP 允许)。
+/// textDocument/prepareRename (RUST-141 batch 2): renameable symbol resolution surface — def
+/// a cursor on an attribute/method name yields the candidate-name range and placeholder name (core
+/// [`crate::def_rename::resolve_rename_symbol_at_offset`], structurally identical to TS defRenamer).
+/// The document must be open; unopened or cursor not on a renameable symbol returns null (allowed by LSP).
 fn handle_prepare_rename(state: &mut ServerState, request: Request) -> Response {
     let params: PrepareRenameParams =
         match request.params.and_then(|p| serde_json::from_value(p).ok()) {
@@ -1049,16 +1049,16 @@ fn handle_prepare_rename(state: &mut ServerState, request: Request) -> Response 
     )
 }
 
-/// textDocument/rename(RUST-141 批 2):def 重命名编辑复算面——符号解析 +
-/// 同文件冲突预检(NAV-008)+ 祖先/后代闭包占名预检(AUD-061)+ 目标与后代
-/// def 全部编辑(AUD-046 闭包语义)。应答 = `{conflict, closureConflict,
-/// fileEdits}` 三键(冲突位不阻塞应答,由调用方决定抛错文案;fileEdits 仅在
-/// 双冲突皆空时非空,编辑位为 LSP (line,character) 区间,各行按文件自身
-/// 文本换算)。python self 访问/receiver 调用改写面归 TS entityMapping,
-/// 不在本面。
-/// 诚实边界:闭包预检与后代发现走盘上语料(`find_entity_defs_root_from_file`
-/// 向上走查 entities.xml + 递归列 def;决策核既有行为),跨文件文本先查服务
-/// 端已同步文档(打开缓冲区优先,与 TS readSharedFileSnapshot 同语义)再落盘读。
+/// textDocument/rename (RUST-141 batch 2): def rename edit recomputation surface — symbol resolution +
+/// same-file conflict pre-check (NAV-008) + ancestor/descendant closure name pre-check (AUD-061) + target and descendants
+/// def full edits (AUD-046 closure semantics). Response = `{conflict, closureConflict,
+/// fileEdits}` three keys (conflict bits do not block the response; the caller decides the error text; fileEdits is non-empty only when
+/// both conflicts are empty; edit positions are LSP (line,character) ranges, each line converted against the file's own
+/// text). python self access/receiver call rewrite surfaces belong to TS entityMapping,
+/// not this surface.
+/// Honest boundary: closure pre-checks and descendant discovery walk the on-disk corpus (`find_entity_defs_root_from_file`
+/// walks up through entities.xml + recursively lists defs; existing decision-core behavior); cross-file text checks server-side
+/// synced documents first (open buffer priority, same semantics as TS readSharedFileSnapshot) before reading from disk.
 fn handle_rename(state: &mut ServerState, request: Request) -> Response {
     let params: RenameParams = match request.params.and_then(|p| serde_json::from_value(p).ok()) {
         Some(params) => params,
@@ -1084,9 +1084,9 @@ fn handle_rename(state: &mut ServerState, request: Request) -> Response {
         return Response::success(request.id, serde_json::Value::Null);
     };
     let conflict = crate::def_rename::find_def_rename_conflict(&text, &symbol, &params.new_name);
-    // 跨文件读取:已同步文档(打开缓冲区)优先,否则盘读(与 TS
-    // readSharedFileSnapshot 同语义)。DocumentStore 无该路径 buffer = 未
-    // 镜像/已关,落盘即快照真值。
+    // Cross-file reads: synced documents (open buffer) take priority, else disk read (same as TS
+    // readSharedFileSnapshot semantics). DocumentStore has no buffer for the path = not
+    // mirrored or already closed; the disk read is the snapshot truth.
     let cross_file = |file: &std::path::Path| -> Option<String> {
         let uri = kode_vfs::CanonicalUri::from_path(&file.to_string_lossy());
         let root = state.session.root_for(&uri);
@@ -1144,15 +1144,15 @@ fn handle_rename(state: &mut ServerState, request: Request) -> Response {
     )
 }
 
-/// textDocument/codeAction(RUST-143 批 3):四族装配决策面——修参数类型/
-/// 创建缺失定义/冲突定位(receiver-none 守卫双动作 + FIXED_DICT 整体重赋)。
-/// 决策核 [`crate::code_action_assembly`] 纯库直用;`family` 分派单族装配,
-/// 产出 ActionFace 描述符数组。诚实边界:registered 近拼宇宙由 TS
-/// getKnownTypeContext 装配入参;parity 族目标 python 快照由 TS
-/// readSharedFileSnapshot 打开缓冲区优先读入参;vscode.Diagnostic/WorkspaceEdit
-/// 对象构造与 l10n 标题(titleParams 按族插值)归 TS 薄壳,不在本面。
-/// 文档须已打开(未开档回 null);未知 family 回 -32602(枚举入参诚实拒绝,
-/// 不静默空数组)。
+/// textDocument/codeAction (RUST-143 batch 3): four-family assembly decision surface — fix parameter types/
+/// create missing definition/conflict location (receiver-none guard double action + FIXED_DICT whole reassignment).
+/// Decision core [`crate::code_action_assembly`] used directly as a pure library; `family` dispatches single-family assembly,
+/// producing an ActionFace descriptor array. Honest boundary: the registered near-spelling universe is supplied by TS
+/// getKnownTypeContext as input; the parity family target python snapshot is read in as input by TS
+/// readSharedFileSnapshot with open-buffer priority; vscode.Diagnostic/WorkspaceEdit
+/// object construction and l10n titles (titleParams interpolated per family) belong to the TS thin shell, not this surface.
+/// The document must be open (unopened returns null); unknown family returns -32602 (honest rejection of enum inputs,
+/// no silent empty array).
 fn handle_code_action(state: &mut ServerState, request: Request) -> Response {
     let params: CodeActionParams = match request.params.and_then(|p| serde_json::from_value(p).ok())
     {
@@ -1236,13 +1236,13 @@ fn handle_code_action(state: &mut ServerState, request: Request) -> Response {
     Response::success(request.id, serde_json::Value::Array(faces))
 }
 
-/// textDocument/signatureHelp(RUST-140 批 3):python 调用点词法(python_call_at,
-/// 与 TS getPythonCallAtPosition 同构)→ 本域继承链闭包签名决策(signature_help
-/// 决策核,打分/段闸/回退/骨架组装全在 Rust)→ SignatureHelpFace + 活动形参
-/// 标亮(clamp)。文档须已打开(未开档回 null);光标不在调用点/解析不到签名 →
-/// null(LSP 允许)。诚实边界:实体注册表运行时链(EntityMappingManager)不跨
-/// 该面,签名来源是语料 def 视图;vscode SignatureHelp/ParameterInformation
-/// 对象构造与 MarkdownString 包装归 TS 薄壳。
+/// textDocument/signatureHelp (RUST-140 batch 3): python call-site lexing (python_call_at,
+/// isomorphic to TS getPythonCallAtPosition) → domain-local inheritance-chain closure signature decision (signature_help
+/// decision core; scoring/segment gates/fallback/skeleton assembly all in Rust) → SignatureHelpFace + active parameter
+/// highlight (clamped). The document must be open (unopened returns null); cursor not on a call site / no parseable signature →
+/// null (allowed by LSP). Honest boundary: the entity registry runtime chain (EntityMappingManager) does not cross
+/// this surface; signature source is the corpus def view; vscode SignatureHelp/ParameterInformation
+/// object construction and MarkdownString wrapping belong to the TS thin shell.
 fn handle_signature_help(state: &mut ServerState, request: Request) -> Response {
     let params: SignatureHelpParams =
         match request.params.and_then(|p| serde_json::from_value(p).ok()) {
@@ -1286,12 +1286,12 @@ fn handle_signature_help(state: &mut ServerState, request: Request) -> Response 
     )
 }
 
-/// workspace/symbol(RUST-139 批 4 接线;LSP 规范方法名,todo/评审文档
-/// 记作 textDocument/workspaceSymbol):Ctrl+T def 符号前缀检索面。决策核 =
-/// workspace_symbols.rs 批 2(语料 entity 类 def root 集 + effective 折叠
-/// 闭包 + 组件槽独立面,rootName→symbolName→line 三键排序),本臂零决策输入。
-/// 应答 `{symbols:[WorkspaceSymbolHit...]}`;空前缀=全集,无命中回空集不回
-/// null(与 documentSymbol「空集=可解析无符号段」区分同口径)。
+/// workspace/symbol (RUST-139 batch 4 wiring; LSP spec method name, todo/review docs
+/// call it textDocument/workspaceSymbol): Ctrl+T def symbol prefix search surface. Decision core =
+/// workspace_symbols.rs batch 2 (corpus entity-class def root set + effective fold
+/// closure + independent component-slot face, sorted by rootName→symbolName→line three keys); this arm adds zero decision input.
+/// Response `{symbols:[WorkspaceSymbolHit...]}`; empty prefix = full set; no hits return an empty set, not
+/// null (same criteria as documentSymbol's "empty set = parseable, no symbol sections" distinction).
 fn handle_workspace_symbol(state: &mut ServerState, request: Request) -> Response {
     let params: WorkspaceSymbolParams =
         match request.params.and_then(|p| serde_json::from_value(p).ok()) {
@@ -1304,7 +1304,7 @@ fn handle_workspace_symbol(state: &mut ServerState, request: Request) -> Respons
                 );
             }
         };
-    // 检索面无文档键,只追赶积压入库(见 drain_index_for_global_request)。
+    // The search surface has no document key; just catch up backlog ingest (see drain_index_for_global_request).
     drain_index_for_global_request(state);
     let hits = state
         .hover
@@ -1313,29 +1313,29 @@ fn handle_workspace_symbol(state: &mut ServerState, request: Request) -> Respons
     Response::success(request.id, serde_json::json!({ "symbols": hits }))
 }
 
-/// RUST-142/RESP-001:诊断 flush 切片预算——至多这么多脏文档**且**不越墙钟界。
-/// 与索引 `pump_budgeted_until` 同源双界:lint 解析不可抢占,条数约束不了
-/// 响应时间(30×200KB 脏集一次排空=数秒主循环阻塞,health 回合被排队),
-/// 故与索引切片同宽(16ms)。
+/// RUST-142/RESP-001: diagnostic flush slice budget — at most this many dirty documents **and** never past the wall-clock bound.
+/// Dual bound of the same origin as the index `pump_budgeted_until`: lint parsing is non-preemptible, so the count bound cannot restrain
+/// response time (draining a 30×200KB dirty set in one go = seconds of main-loop blocking, health rounds queued up),
+/// so the slice width matches the index slice (16ms).
 pub const DIAGNOSTIC_FLUSH_BUDGET_MS: u64 = 16;
-/// 单次诊断切片的文档条数上界(墙钟界的第二道:极小文档批量)。
+/// Upper bound on documents per diagnostic slice (second guard beside the wall-clock bound: tiny-document batching).
 pub const DIAGNOSTIC_FLUSH_MAX_DOCS: usize = 8;
 
-/// RUST-142:诊断管线 flush——排空脏文档,经四层调度核计算/节流并发射
-/// `$/kode/publishDiagnostics` 通知。主循环空闲 tick 调用;返回待写出的
-/// 通知(write_outgoing 落 stdout)。空脏集零开销直通。
+/// RUST-142: diagnostic pipeline flush — drains dirty documents, computes/throttles through the four-layer scheduling core and emits
+/// `$/kode/publishDiagnostics` notifications. Called on main-loop idle ticks; returns the notifications pending
+/// write-out (write_outgoing lands on stdout). Empty dirty set passes through at zero cost.
 ///
-/// RESP-001:诊断 lint 与 ingest 同为不可抢占的单任务——按
-/// `DIAGNOSTIC_FLUSH_MAX_DOCS` + `deadline` 双界切片;界外余量原样回脏集,
-/// 由后续空闲 tick 追平(洪水在静默期追平)。切片起始 `deadline` 恒在将来,
-/// 故每次切片至少处理首条:CORE-006 不永久推迟。
+/// RESP-001: diagnostic lint, like ingest, is a non-preemptible single task — sliced by the
+/// `DIAGNOSTIC_FLUSH_MAX_DOCS` + `deadline` dual bound; remainder beyond bounds returns to the dirty set as-is,
+/// caught up by later idle ticks (floods are caught up in quiet periods). The slice-start `deadline` is always in the future,
+/// so each slice handles at least the first item: CORE-006 never postpones forever.
 ///
-/// 发射面 = 层核 sink 的「本 flush 已请求的 (layer, uri) 最新记录」(换代
-/// 后旧 items 不虚报,批 1 语义;跨 flush 旧记录因「本 flush 未请求」被
-/// 跳过,不重放)。findings 本体在调用方留存((uri, layer) → Vec<Finding>),
-/// 调度器只记账索引(TaskSpec.items 是 bucket 下标,计算在调用方)。
-/// C-19(def↔Python 一致性)输入在 TS 侧现采,本面以缺省 parity 输入跑
-/// (零产出)——诚实边界:C-19 仍走 TS pull 腿,本面不重复发射。
+/// Emission surface = the layer-core sink's "latest record per (layer, uri) requested this flush" (after generation
+/// changes old items are not misreported, batch 1 semantics; cross-flush stale records are skipped as "not requested this flush",
+/// no replay). Findings themselves are kept by the caller ((uri, layer) → Vec<Finding>),
+/// the scheduler keeps only the bookkeeping index (TaskSpec.items are bucket offsets; computation stays in the caller).
+/// C-19 (def↔Python consistency) inputs are sampled fresh on the TS side; this surface runs on default parity inputs
+/// (zero output) — honest boundary: C-19 still goes through the TS pull leg; this surface does not re-emit.
 pub fn flush_diagnostics_pipeline(state: &mut ServerState, deadline: Instant) -> Vec<Outgoing> {
     use crate::diagnostic_pipeline::{DiagnosticLayer, PublishRecord, TaskSpec};
     use crate::lint::{
@@ -1352,8 +1352,8 @@ pub fn flush_diagnostics_pipeline(state: &mut ServerState, deadline: Instant) ->
     if dirty.is_empty() {
         return Vec::new();
     }
-    // 已知类型语料(引擎实体 + types.xml/alias.xml 自定义;unknown-type-
-    // reference 规则的 known 集,与 golden dump 同口径)。
+    // Known-type corpus (engine entities + types.xml/alias.xml customs; the known set of the unknown-type-
+    // reference rule, same basis as the golden dump).
     let type_ctx = state.hover.borrow().type_context();
     let known: Vec<&str> = type_ctx
         .entity_types
@@ -1365,7 +1365,7 @@ pub fn flush_diagnostics_pipeline(state: &mut ServerState, deadline: Instant) ->
     let mut requested: BTreeSet<(String, DiagnosticLayer)> = BTreeSet::new();
     for (index, (uri_string, version)) in dirty.iter().enumerate() {
         if index >= DIAGNOSTIC_FLUSH_MAX_DOCS || Instant::now() >= deadline {
-            // 界外余量回脏集(版本原样),由后续空闲 tick 追平。
+            // Remainder beyond bounds returns to the dirty set (version unchanged), caught up by later idle ticks.
             for (rest_uri, rest_version) in dirty[index..].iter() {
                 state
                     .diagnostics_dirty
@@ -1433,7 +1433,7 @@ pub fn flush_diagnostics_pipeline(state: &mut ServerState, deadline: Instant) ->
             );
         }
     }
-    // 合流 → 每 (layer, uri) 最新记录(层名字节序 + 层内请求序,末位最新)。
+    // Merge → latest record per (layer, uri) (layer-name byte order + in-layer request order, last entry wins).
     let mut latest: BTreeMap<(String, String), Vec<u32>> = BTreeMap::new();
     for record in state.diagnostics_pipelines.merged_publish() {
         if let PublishRecord::Publish { layer, uri, items } = record {
@@ -1444,7 +1444,7 @@ pub fn flush_diagnostics_pipeline(state: &mut ServerState, deadline: Instant) ->
     for ((layer_name, uri), items) in latest {
         let layer = DiagnosticLayer::parse(&layer_name).expect("layer name");
         if !requested.contains(&(uri.clone(), layer)) {
-            // 本 flush 未请求该 (layer, uri):跨 flush 旧记录,不重放。
+            // This flush did not request that (layer, uri): a cross-flush stale record, not replayed.
             continue;
         }
         let mut findings: Vec<Finding> = Vec::new();
@@ -1470,9 +1470,9 @@ pub fn flush_diagnostics_pipeline(state: &mut ServerState, deadline: Instant) ->
     out
 }
 
-/// textDocument/diagnostic(Phase2 首片,LSP pull 诊断 full 报告形):
-/// `{kind:"full", items:[DiagnosticFace...]}`。文档须已打开;未打开回
-/// 空 items(不报错不阻塞)。面 = TS validateDocument 语料子集。
+/// textDocument/diagnostic (Phase2 first slice, LSP pull diagnostics full report shape):
+/// `{kind:"full", items:[DiagnosticFace...]}`. The document must be open; unopened returns
+/// empty items (no error, no blocking). Surface = the corpus subset of TS validateDocument.
 fn handle_diagnostic(state: &mut ServerState, request: Request) -> Response {
     let params: DocumentDiagnosticParams =
         match request.params.and_then(|p| serde_json::from_value(p).ok()) {
@@ -1511,8 +1511,8 @@ fn handle_diagnostic(state: &mut ServerState, request: Request) -> Response {
     )
 }
 
-/// didOpen → kode-vfs overlay(VFS-003)。root 按 initialize 注册的根
-/// 最长前缀归属(VFS-009);旧 version 重放被拒且静默忽略(防御)。
+/// didOpen → kode-vfs overlay (VFS-003). Root attribution by longest prefix over the roots
+/// registered at initialize (VFS-009); stale-version replays are rejected and silently ignored (defensive).
 fn handle_did_open(state: &mut ServerState, params: Option<serde_json::Value>) {
     let Ok(params) = serde_json::from_value::<DidOpenParams>(params.unwrap_or_default()) else {
         return;
@@ -1532,16 +1532,16 @@ fn handle_did_open(state: &mut ServerState, params: Option<serde_json::Value>) {
         )
         .is_ok()
     {
-        // hover 语料 ingest 入索引刷新队列(RUST-070/071/073:DEPENDENCY_
-        // UPDATE keyed 去重)——不再内联解析,镜像洪水不再压住交互帧;请求
-        // 入口 freshen 自键保打开文档即时新鲜。版本 = 打开版本(同版本重发
-        // 在队即合并)。open 不过风暴窗(交互即时需求)。
+        // hover corpus ingest enters the index refresh queue (RUST-070/071/073: DEPENDENCY_
+        // UPDATE keyed dedup) — no more inline parsing; mirror floods no longer crush interactive frames; the request
+        // entry freshens its own key so open documents are instantly fresh. Version = open version (same-version resends
+        // merge while queued). open bypasses the storm window (immediate interactive need).
         let version = u64::try_from(params.text_document.version).unwrap_or(0);
-        // RUST-125:打开触达解析缓存(驱逐缓刑;「当前打开文件优先」)。
+        // RUST-125: opening touches the parse cache (eviction reprieve; "currently open file wins").
         state.index.note_buffer_open(&key);
         state.index.request_open(&key, version);
-        // RUST-142:打开即标记诊断脏(主循环 flush 计算并发射该版本诊断;
-        // 与索引风暴缓冲独立,层核节流面)。uri 用客户端原串(通知回显可对账)。
+        // RUST-142: opening immediately marks diagnostics dirty (the main-loop flush computes and emits that version's diagnostics;
+        // independent of the index storm buffer; layer-core throttling face). uri keeps the client's original string (notification echo stays reconcilable).
         state.diagnostics_dirty.insert(
             params.text_document.uri.clone(),
             params.text_document.version,
@@ -1549,9 +1549,9 @@ fn handle_did_open(state: &mut ServerState, params: Option<serde_json::Value>) {
     }
 }
 
-/// didChange → kode-vfs version 转移(VFS-003):
-/// full sync 的每个 change 无 range,增量 change 带 range 走 VFS-004 精确坐标;
-/// 未打开文档或 version 未递增的改动一律忽略(不过期覆盖,ARCH-005)。
+/// didChange → kode-vfs version transition (VFS-003):
+/// every full-sync change has no range; incremental changes carry a range through VFS-004 exact coordinates;
+/// changes for unopened documents or without a version bump are always ignored (no stale overwrite, ARCH-005).
 fn handle_did_change(state: &mut ServerState, params: Option<serde_json::Value>) {
     let Ok(params) = serde_json::from_value::<DidChangeParams>(params.unwrap_or_default()) else {
         return;
@@ -1582,21 +1582,21 @@ fn handle_did_change(state: &mut ServerState, params: Option<serde_json::Value>)
         .store
         .borrow_mut()
         .change(&key, params.text_document.version, changes);
-    // hover 语料 ingest 入风暴缓冲(RUST-082:时间窗合并,max latency 有界
-    // ——连续敲键至多每窗一批;CORE-008 keyed 让位仍兜底)。窗口到期由主
-    // 循环 flush_due 移交调度队列;请求入口对该文件立即移交(take_buffered)
-    // 保打开文档请求即新鲜。
+    // hover corpus ingest enters the storm buffer (RUST-082: time-window merging, bounded max latency
+    // — continuous typing yields at most one batch per window; CORE-008 keyed yielding still backstops). Window expiry hands off to the
+    // scheduling queue via the main loop's flush_due; the request entry hands that file over immediately (take_buffered)
+    // so open-document requests are instantly fresh.
     let version = u64::try_from(params.text_document.version).unwrap_or(0);
     state.index.record_change(&key, version);
-    // RUST-142:版本转移成功即标记诊断脏(独立于索引风暴缓冲;层核节流由
-    // 主循环 flush 驱动,版本换代即重算发布,同版跳过语义在层核内)。
+    // RUST-142: a successful version transition immediately marks diagnostics dirty (independent of the index storm buffer; layer-core throttling is
+    // driven by the main-loop flush; a version change recomputes and republishes; same-version skip semantics live inside the layer core).
     state.diagnostics_dirty.insert(
         params.text_document.uri.clone(),
         params.text_document.version,
     );
 }
 
-/// didClose → 移除 overlay,文档回落磁盘真相(VFS-003 close 转移)。
+/// didClose → remove the overlay; the document falls back to disk truth (VFS-003 close transition).
 fn handle_did_close(state: &mut ServerState, params: Option<serde_json::Value>) {
     let Ok(params) = serde_json::from_value::<DidCloseParams>(params.unwrap_or_default()) else {
         return;
@@ -1607,15 +1607,15 @@ fn handle_did_close(state: &mut ServerState, params: Option<serde_json::Value>) 
     let root = state.session.root_for(&uri);
     let key = DocumentKey::new(root, uri);
     state.store.borrow_mut().close(&key);
-    // VFS-012 下游清理(修订):关闭 ≠ 删除。刷新入队(RUST-070/071/073):
-    // 执行时刻真相 = 盘上仍在回读磁盘重蓄语料视图(符号/def/types 继续喂
-    // 补全与悬停),读盘失败(已删除/不可读)才真正逐出 —— 此前连带
-    // hover.remove,盘上类型凭空消失,消费文件补全静默空。version=None
-    // 与打开/编辑的 Some(version) 不同键:close 后必让位重入队,不合并
-    // (close 不过风暴窗:状态转移)。
+    // VFS-012 downstream cleanup (revised): close ≠ delete. Refresh enqueue (RUST-070/071/073):
+    // execution-time truth = still on disk, reads back from disk to rebuild the corpus view (symbols/defs/types keep feeding
+    // completion and hover); only a failed disk read (deleted/unreadable) truly evicts — previously the chain also included
+    // hover.remove, so on-disk types vanished and consumer-file completion silently emptied. version=None
+    // keys differently from open/edit's Some(version): after close it must yield and re-enqueue, never merge
+    // (close bypasses the storm window: state transition).
     state.index.request_close(&key);
-    // RUST-142:关闭即摘脏 + 四层释放(层核 releasedDropped 记账;晚到
-    // 异步以自己版本发布/关闭代守卫不虚报——批 1 语义继承)。
+    // RUST-142: close drops the dirty mark + four-layer release (layer-core releasedDropped accounting; late
+    // async paths publish with their own version / close-generation guard prevents misreporting — batch 1 semantics inherited).
     state.diagnostics_dirty.remove(&params.text_document.uri);
     for layer in crate::diagnostic_pipeline::DiagnosticLayer::ALL {
         state
@@ -1625,14 +1625,14 @@ fn handle_did_close(state: &mut ServerState, params: Option<serde_json::Value>) 
     }
 }
 
-/// RUST-131-W:workspace/didDeleteFiles(生产文件事件)——旧 URI 全链撤销:
-/// 队列摘除该身份的待执行刷新与风暴缓冲事件(晚到旧任务复活禁令)+
-/// store overlay/盘缓存逐出(VFS-012)+ hover 符号/语料/def 候选/解析
-/// 注册表连带(符号、反向依赖、解析缓存一条 remove 链收口)。根外路径
-/// 与不可解析 URI 诚实跳过(共享缓存身份永不脱离已注册根)。诊断为
-/// pull 形态:textDocument/diagnostic 对已逐出键回空 items(既有形状)。
-/// 引用与生成源映射在本轨无独立存储面——引用经解析注册表随键撤销,生成
-/// 源映射未接入(诚实边界,见验收文档)。
+/// RUST-131-W: workspace/didDeleteFiles (production file events) — full-chain revocation of the old URI:
+/// the queue drops that identity's pending refreshes and storm-buffer events (late old-task revival ban) +
+/// store overlay/disk-cache eviction (VFS-012) + hover symbol/corpus/def candidate/parse
+/// registry chain teardown (symbols, reverse deps, parse cache closed by one remove chain). Out-of-root paths
+/// and unparseable URIs are honestly skipped (shared-cache identities never leave their registered roots). Diagnostics stay
+/// pull-shaped: textDocument/diagnostic returns empty items for evicted keys (existing shape).
+/// References and generated-source maps have no separate storage face on this track — references are revoked with the key via the parse
+/// registry; generated-source maps are not wired (honest boundary, see the acceptance doc).
 fn handle_did_delete_files(state: &mut ServerState, params: Option<serde_json::Value>) {
     let Ok(params) = serde_json::from_value::<DeleteFilesParams>(params.unwrap_or_default()) else {
         return;
@@ -1642,10 +1642,10 @@ fn handle_did_delete_files(state: &mut ServerState, params: Option<serde_json::V
     }
 }
 
-/// RUST-131-W:workspace/didRenameFiles——旧 URI 全链撤销(同删除链),
-/// 新 URI 经 request_close 执行时刻真相重放(overlay 优先回落磁盘,读盘
-/// 失败 = 逐出):didOpen(new) 先到则 overlay 未保存修订胜出,后到则其
-/// 自身入队兜底,未打开则回读盘上新文件;跨根移动新旧各归其根。
+/// RUST-131-W: workspace/didRenameFiles — full-chain revocation of the old URI (same chain as delete);
+/// the new URI replays execution-time truth via request_close (overlay first, falling back to disk; failed read
+/// = eviction): if didOpen(new) arrives first the overlay's unsaved revision wins; if it arrives later its own
+/// enqueue acts as the fallback; unopened means re-reading the new file from disk; cross-root moves re-attribute old and new to their own roots.
 fn handle_did_rename_files(state: &mut ServerState, params: Option<serde_json::Value>) {
     let Ok(params) = serde_json::from_value::<RenameFilesParams>(params.unwrap_or_default()) else {
         return;
@@ -1660,9 +1660,9 @@ fn handle_did_rename_files(state: &mut ServerState, params: Option<serde_json::V
     }
 }
 
-/// 单 URI 撤销全链(delete 主干,rename 旧侧共用):不可解析/根外诚实跳过;
-/// 命中则队列摘除 + store 逐出 + hover 全链 remove(同步序,无并发穿插,
-/// 泵只可能经残留待执行任务复活——已全部摘除)。
+/// Full-chain revocation for one URI (delete trunk, rename old side shares it): unparseable/out-of-root honestly skipped;
+/// on hit: queue removal + store eviction + hover full-chain remove (synchronous order, no concurrent interleaving;
+/// the pump could only revive via leftover pending tasks — all have been removed).
 fn evict_uri(state: &mut ServerState, uri: &str) {
     let Ok(parsed) = CanonicalUri::parse(uri) else {
         return;
@@ -1676,10 +1676,10 @@ fn evict_uri(state: &mut ServerState, uri: &str) {
     state.hover.borrow_mut().remove(&key);
 }
 
-/// RUST-133:索引缺口聚合报告(health `indexGaps` 键与 `$/kode/indexGaps`
-/// 无 uri 形态同源)。三族:unindexed(暖扫计划的未完成量;暖扫之外无全量
-/// 计划账,known/missing 诚实 null 不虚构 0)/ partial(解析失败负缓存,
-/// count + 有界样本)/ stale(刷新在途:调度队列 + 风暴缓冲)。
+/// RUST-133: index gap aggregate report (same source as the health `indexGaps` key and the `$/kode/indexGaps`
+/// no-uri form). Three families: unindexed (unfinished amount of the warm-scan plan; outside warm scan there is no full
+/// plan ledger, known/missing honestly null, no fabricated 0) / partial (parse-failure negative cache,
+/// count + bounded samples) / stale (refresh in flight: scheduling queue + storm buffer).
 fn index_gaps_report(state: &ServerState) -> serde_json::Value {
     let negatives = state.hover.borrow().index.negative_entries();
     const SAMPLE_MAX: usize = 8;
@@ -1704,12 +1704,12 @@ fn index_gaps_report(state: &ServerState) -> serde_json::Value {
     })
 }
 
-/// RUST-133:$/kode/indexGaps——索引缺口报告与按需补齐。无 uri = 聚合报告;
-/// 带 uri = per-URI 裁定 {uri, tracked, parseError, pendingRefresh, gap,
-/// filled}:gap 四态 unindexed(索引不知晓)/ partial(负缓存,解析失败)/
-/// stale(刷新在途)/ none;裁定序 stale → unindexed → partial(在途刷新
-/// 会改写驻留真相,先报;真缺口才轮到 fill);fill=true 且 unindexed 时
-/// request_close 按需补齐(执行时刻真相重放:盘上有合法文件即回读入库)。
+/// RUST-133: $/kode/indexGaps — index gap report and on-demand fill. No uri = aggregate report;
+/// with uri = per-URI verdict {uri, tracked, parseError, pendingRefresh, gap,
+/// filled}: gap has four states unindexed (unknown to the index) / partial (negative cache, parse failure) /
+/// stale (refresh in flight) / none; verdict order stale → unindexed → partial (an in-flight refresh
+/// rewrites resident truth, so it reports first; only real gaps reach fill); when fill=true and unindexed,
+/// request_close fills on demand (execution-time truth replay: a legal file on disk is read back and ingested).
 fn handle_index_gaps(state: &mut ServerState, request: Request) -> Response {
     let params: serde_json::Value = request.params.clone().unwrap_or_default();
     let Some(uri) = params.get("uri").and_then(|v| v.as_str()) else {
@@ -1757,12 +1757,12 @@ fn handle_index_gaps(state: &mut ServerState, request: Request) -> Response {
     let pending_refresh = state
         .index
         .has_pending(&crate::index_queue::identity_of(&key));
-    // tracked = 索引以任何形态知晓(成功入库或已记解析失败);负缓存文件
-    // 不进注册表前向表,只按 known 判会把 partial 误报成 unindexed。
+    // tracked = the index knows it in any form (successfully ingested or parse failure recorded); negative-cache files
+    // do not enter the registry forward table, so judging by known alone would misreport partial as unindexed.
     let tracked = known || parse_error.is_some();
-    // 裁定序:stale 先于一切(在途刷新会改写驻留真相,消费者无须行动);
-    // 真缺口 unindexed(fill 的适用面)先于 partial(缺口是解析失败,处置
-    // 链是改文件重解析,非重放入库)。
+    // Verdict order: stale before everything (an in-flight refresh rewrites resident truth; consumers need not act);
+    // real gap unindexed (fill's applicable face) before partial (the gap is a parse failure; the remedy
+    // chain is fixing the file and reparsing, not re-ingesting).
     let gap = if pending_refresh {
         "stale"
     } else if !tracked {
@@ -1772,8 +1772,8 @@ fn handle_index_gaps(state: &mut ServerState, request: Request) -> Response {
     } else {
         "none"
     };
-    // fill 只对 unindexed 生效:partial/stale/none 都有自己的既有处置链
-    // (负缓存重解析 / 刷新在途 / 无缺口),fill 不越权重放。
+    // fill only takes effect for unindexed: partial/stale/none each have their own existing remedy chains
+    // (negative-cache reparse / refresh in flight / no gap); fill does not overstep and replay.
     let mut filled = false;
     if fill && gap == "unindexed" {
         let decision = state.index.request_close(&key);
@@ -1792,7 +1792,7 @@ fn handle_index_gaps(state: &mut ServerState, request: Request) -> Response {
     )
 }
 
-/// CORE-016 健康报告:status/pid/版本/uptime/文档摘要,按 uri 排序保证确定性。
+/// CORE-016 health report: status/pid/version/uptime/document summary; sorting by uri guarantees determinism.
 fn health_report(state: &ServerState) -> serde_json::Value {
     let documents: Vec<DocumentSummary> = state
         .store
@@ -1813,14 +1813,14 @@ fn health_report(state: &ServerState) -> serde_json::Value {
         resources: read_core_resources(),
     };
     let mut value = serde_json::to_value(report).expect("serialize health report");
-    // RUST-075-W:worker 池记账(执行器装配后存在;直连构造省略该键)。
+    // RUST-075-W: worker pool accounting (present after executor assembly; direct construction omits the key).
     if let Some(stats_cell) = &state.pool_stats {
         if let Ok(stats) = stats_cell.lock() {
             value["pool"] = serde_json::to_value(*stats).expect("serialize pool stats");
         }
     }
-    // RUST-074-W:暖门观测(首扫状态机 + Warming 期冷请求数)。暖门恒装配,
-    // 该键恒在。
+    // RUST-074-W: warm gate observation (first-scan state machine + cold-request count during Warming). The warm gate is always assembled,
+    // so the key is always present.
     let warm = state.warm.snapshot();
     value["warm"] = serde_json::json!({
         "state": warm.state,
@@ -1829,14 +1829,14 @@ fn health_report(state: &ServerState) -> serde_json::Value {
         "failed": warm.failed,
         "total": warm.total,
     });
-    // RUST-078-W:驻留维护观测(idle aging + 内存压力主动回收),恒装配。
+    // RUST-078-W: residency maintenance observation (idle aging + memory-pressure proactive reclaim), always assembled.
     let maintenance = state.warm.maintenance_snapshot();
     value["maintenance"] = serde_json::json!({
         "agedTerminal": maintenance.aged_terminal,
         "pressureReclaims": maintenance.pressure_reclaims,
         "lastRssBytes": maintenance.last_rss_bytes,
     });
-    // RUST-070/071/073:索引刷新队列观测(CORE-005/006/008 生产面)。
+    // RUST-070/071/073: index refresh queue observation (CORE-005/006/008 production face).
     let ingest = state.index.snapshot();
     value["ingest"] = serde_json::json!({
         "queued": ingest.queued,
@@ -1851,13 +1851,13 @@ fn health_report(state: &ServerState) -> serde_json::Value {
         "stormBuffered": ingest.storm_buffered,
         "stormDeadlineFlushes": ingest.storm_deadline_flushes,
         "stormForcedFlushes": ingest.storm_forced_flushes,
-        // RUST-120-W:分类失效计数(差异化失效观测面)。
+        // RUST-120-W: categorized invalidation counters (differentiated invalidation observation face).
         "ingestIdentical": ingest.ingest_identical,
         "ingestBodyOnly": ingest.ingest_body_only,
         "ingestSignature": ingest.ingest_signature,
         "ingestRemoved": ingest.ingest_removed,
     });
-    // RUST-125:解析驻留观测(冷热分层运行面:预算/驻留/驱逐三计数)。
+    // RUST-125: parse residency observation (hot/cold tiering runtime face: budget/residency/eviction three counters).
     let pc = state.hover.borrow().index.parse_cache_stats();
     value["parseCache"] = serde_json::json!({
         "budgetBytes": pc.budget_bytes,
@@ -1866,15 +1866,15 @@ fn health_report(state: &ServerState) -> serde_json::Value {
         "valid": pc.valid,
         "negative": pc.negative,
     });
-    // RUST-133:索引缺口观测(unindexed/partial/stale 三族聚合;与
-    // $/kode/indexGaps 无 uri 形态同源)。
+    // RUST-133: index gap observation (three-family aggregate unindexed/partial/stale; same source
+    // as the $/kode/indexGaps no-uri form).
     value["indexGaps"] = index_gaps_report(state);
     value
 }
 
-/// RUST-026 Core 进程资源快照(Linux /proc;非 Linux/解析失败=None 诚实降级,
-/// 绝不伪造零值)。disk read/write_bytes 来自 /proc/self/io,只计真实存储 IO
-/// (不含页缓存命中)。
+/// RUST-026 Core process resource snapshot (Linux /proc; non-Linux/parse failure = None honest degradation,
+/// never fabricating zeros). disk read/write_bytes come from /proc/self/io, counting only real storage IO
+/// (page-cache hits excluded).
 #[cfg(target_os = "linux")]
 fn read_core_resources() -> Option<CoreResources> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
@@ -1897,8 +1897,8 @@ fn read_core_resources() -> Option<CoreResources> {
             disk_write_bytes = rest.trim().parse().ok();
         }
     }
-    // /proc/self/stat:pid (comm) 后首 token=state(field 3);utime=field 14,
-    // stime=field 15 → 去头后下标 11/12。CLK_TCK=100 为 Linux 标准假设。
+    // /proc/self/stat: after pid (comm) the first token = state (field 3); utime = field 14,
+    // stime = field 15 → indexes 11/12 after dropping the head. CLK_TCK=100 is the standard Linux assumption.
     let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
     let after_comm = stat.rsplit_once(')').map(|(_, rest)| rest.trim())?;
     let stat_fields: Vec<&str> = after_comm.split_whitespace().collect();
@@ -1925,19 +1925,19 @@ fn read_core_resources() -> Option<CoreResources> {
     None
 }
 
-/// RUST-078-W:进程 RSS 字节(暖门维护面压力采样;非 Linux/读失败 = None,
-/// 绝不伪造零值)。
+/// RUST-078-W: process RSS bytes (warm gate maintenance-face pressure sampling; non-Linux/read failure = None,
+/// never fabricating zeros).
 pub fn self_rss_bytes() -> Option<u64> {
     read_core_resources().map(|r| r.rss_bytes)
 }
 
 #[cfg(test)]
 mod tests {
-    // 唯一测试 linux-only(/proc 面);use 同门,Windows 夜构建不引 dead import。
+    // The only test is linux-only (/proc face); `use` behind the same gate so Windows night builds do not pull a dead import.
     #[cfg(target_os = "linux")]
     use super::*;
 
-    /// RUST-026:Linux 下资源快照来自 /proc,字段齐全且非零(绝不伪造零值)。
+    /// RUST-026: on Linux the resource snapshot comes from /proc with complete nonzero fields (never fabricating zeros).
     #[test]
     #[cfg(target_os = "linux")]
     fn core_resources_reads_proc_fields() {
@@ -1945,10 +1945,10 @@ mod tests {
             read_core_resources().expect("linux 下 /proc/self/status 与 /proc/self/io 应可读");
         assert!(resources.rss_bytes > 0, "RSS 必须为正");
         assert!(resources.threads >= 1, "至少主线程");
-        // cpu_time_ms=0 是合法读数:年轻进程 CPU 可能不足 1 tick(10ms),
-        // 断在场不断数值(与磁盘 IO 计数器同口径)
-        // /proc/self/io 计数器只计真实存储 IO 系统调用;mmap 载入的二进制
-        // 不经 read(),年轻进程两者都可能为 0——只断字段已解析,不断数值
-        // (观测语义诚实:0 是合法读数,不是缺数)
+        // cpu_time_ms=0 is a legal reading: a young process may have less than 1 tick (10ms) of CPU,
+        // Assert presence, not values (same convention as the disk IO counters)
+        // /proc/self/io counters only count real storage IO syscalls; binaries loaded via mmap
+        // never pass through read(), so a young process may show 0 for both — only assert the fields were parsed, not the values
+        // (honest observation semantics: 0 is a valid reading, not missing data)
     }
 }

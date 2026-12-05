@@ -95,14 +95,14 @@ export function createCompletionItems(
 }
 
 /**
- * def 方法签名文本(审计遗留承诺 2026-10-21;用户令 2026-10-21 统一解析链):
- * def 声明了 <Arg> 的形参带类型注解(arg1: int 形态),类型走
- * resolveEntityAnnotationType 同一解析链——内建直查 → types.xml/alias.xml
- * 自定义类型逐层下钻;声明面 hover、接收者面 hover 与补全方法 detail 三处
- * 同源,一面都不得私走单表。def 未声明 <Arg> 的不硬造(只出 self);<Arg>
- * 在而类型文本空的只出名不造型。链断/未知(解析落 Any)按「能推才显」闸
- * 同规则无提示降级:只出名不带注解(不显 `: Any`)。声明形参名以 def 为
- * 准不可考,统一 argN 与存根生成器同口径。
+ * def method signature text (audit legacy commitment 2026-10-21; user order 2026-10-21 unified resolution chain):
+ * params of a def-declared <Arg> carry a type annotation (arg1: int form); the type goes through the
+ * same resolveEntityAnnotationType resolution chain — builtins looked up directly → types.xml/alias.xml
+ * custom types drilled down level by level; declaration-face hover, receiver-face hover, and completion method detail are
+ * three faces of one origin — no face may privately consult its own table. def without a declared <Arg> is not fabricated (only self emitted); <Arg>
+ * present with empty type text → name only, no type. Chain broken/unknown (resolves to Any) follows the "only show if inferable" gate
+ * with the same no-hint degradation: name only, no annotation (no `: Any` shown). Declared param names are not
+ * recoverable from def, so uniformly argN, same caliber as the stub generator.
  */
 export function formatDefMethodParameter(
   workspaceRoot: string | undefined,
@@ -111,11 +111,11 @@ export function formatDefMethodParameter(
 ): string {
   const trimmed = arg.trim();
   if (!trimmed) {
-    // 有 <Arg> 无 <Type>:只出名不造型
+    // has <Arg> but no <Type>: emit name only, no type
     return `arg${index + 1}`;
   }
   const annotation = resolveEntityAnnotationType(workspaceRoot ?? '', trimmed);
-  // 解析链断/未知(落 Any)→ 无提示降级,只出名(三提示面不显 Any)
+  // resolution chain broken/unknown (falls to Any) → no-hint degradation, name only (the three hint faces never show Any)
   if (annotation === PYTHON_TYPE_STUB_FALLBACK) {
     return `arg${index + 1}`;
   }
@@ -179,7 +179,7 @@ export function getDefTagCompletionLabels(
   const trimmedText = textBeforeCursor.trimEnd();
 
   if ((currentTag === 'Type' || currentTag === 'Arg') && /ARRAY\s*<$/i.test(trimmedText)) {
-    // 引擎源码 FixedArrayType::initialize 强制要求 <of> 子节点声明元素类型
+    // engine source FixedArrayType::initialize strictly requires the <of> child node to declare the element type
     return ['of'];
   }
 
@@ -280,8 +280,8 @@ export function getAddSpaceGeometryStringPrefix(lineText: string): { prefix: str
 }
 
 /**
- * LSP CompletionItemKind 数值 → vscode.CompletionItemKind(kode-server 投影:
- * method=2/type/entity/alias=7(Class)/property=10(Property);其余归 Text)。
+ * LSP CompletionItemKind numeric → vscode.CompletionItemKind (kode-server projection:
+ * method=2/type/entity/alias=7(Class)/property=10(Property); everything else falls to Text).
  */
 function completionKindFromLsp(lspKind: number): vscode.CompletionItemKind {
   switch (lspKind) {
@@ -292,21 +292,21 @@ function completionKindFromLsp(lspKind: number): vscode.CompletionItemKind {
     case 7:
       return vscode.CompletionItemKind.Class;
     default:
-      // Rust 只投影 2/7/10;未知数值归 Class(类型桶)保守兜底。
+      // Rust only projects 2/7/10; unknown numerics fall to Class (the type bucket) as a conservative fallback.
       return vscode.CompletionItemKind.Class;
   }
 }
 
 /**
- * Rust 条目 → resolve 往返载荷登记(RUST-135):resolveCompletionItem 用它
- * 判别「Rust 出条目」(走 completionItem/resolve 延迟补文档)与「TS 既有链
- * 条目」(documentation 已在 provide 时装配,原样返回)。进程内对象引用
- * 直存,不往 CompletionItem 上挂私有字段。
+ * Rust entries → registered as resolve round-trip payload (RUST-135): resolveCompletionItem uses it to
+ * distinguish "Rust-provided entries" (documentation completed lazily via completionItem/resolve) from
+ * "existing TS chain entries" (documentation already assembled at provide time, returned as-is). In-process object
+ * references are stored directly; no private fields hung off CompletionItem.
  */
 const rustResolveData = new WeakMap<vscode.CompletionItem, { label: string; detail?: string; data: Record<string, unknown> }>();
 
-/** kode-server 补全面 → vscode.CompletionItem[](label/kind/detail + RUST-135
- * sortText/filterText/snippet 投影;data 登记 resolve 往返) */
+/** kode-server completion face → vscode.CompletionItem[] (label/kind/detail + RUST-135
+ * sortText/filterText/snippet projection; data registered for the resolve round-trip) */
 export function lspCompletionToVscode(face: LspCompletionReportFace): vscode.CompletionItem[] {
   return face.items.map(item => {
     const completion = new vscode.CompletionItem(item.label, completionKindFromLsp(item.kind));
@@ -330,14 +330,14 @@ export function lspCompletionToVscode(face: LspCompletionReportFace): vscode.Com
 }
 
 export class KBEngineCompletionProvider implements vscode.CompletionItemProvider {
-  // 内建属性补全(用户令 2026-10-21 内建属性单 ③):self. 上下文需要 def
-  // 归属面兜底,可选注入;缺省时仅目录域判面(既有无参用例口径不变)。
+  // builtin property completion (user order 2026-10-21 builtin property list 3): the self. context needs def
+  // ownership-face fallback, optionally injectable; when absent only the directory domain decides the face (existing no-arg cases unchanged).
   constructor(
     private readonly entityMappingManager?: EntityMappingManager,
-    // KSEM-DATA-02:共享数据键补全消费面(可选注入;缺省时本面静默让位,
-    // 既有无参用例口径不变)
+    // KSEM-DATA-02: shared data key completion consumer face (optional injection; when absent this face silently yields,
+    // existing no-arg cases unchanged)
     private readonly dataDictIndex?: GlobalDataDictIndex,
-    // KODE-DICTTYPE-001:普通 dict 容器键补全(可选注入;缺省时本面静默让位)
+    // KODE-DICTTYPE-001: plain dict container key completion (optional injection; when absent this face silently yields)
     private readonly dictValueTypes?: DictValueTypeStore
   ) {}
 
@@ -347,10 +347,10 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
     token?: vscode.CancellationToken
   ): vscode.ProviderResult<vscode.CompletionItem[] | vscode.CompletionList> {
     if (token?.isCancellationRequested) return null;
-    // KSEM-CELL-04: cellData 字符串键位(`self.cellData["…"` / `.get("…"`)
-    // → Rust 键宇宙补全。键位上下文里 def 链成员补全无效,先于 Rust-first
-    // 判定接管;非实体脚本面(键补全返回 null)落回既有同步链——非键位
-    // 路径同步返回契约不变,既有消费方零感知。
+    // KSEM-CELL-04: cellData string key positions (`self.cellData["…"` / `.get("…"`)
+    // → Rust key-universe completion. In key-position context def-chain member completion is ineffective, and this takes over before the Rust-first
+    // decision; non-entity script faces (key completion returns null) fall back to the existing synchronous chain — the non-key-position
+    // path's synchronous return contract is unchanged; existing consumers are unaffected.
     const cellCtx = cellDataKeyCompletionContext(
       [document.lineAt(position.line).text],
       0,
@@ -361,10 +361,10 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
         items => (items !== null ? items : this.provideCompletionItemsSync(document, position, token))
       );
     }
-    // KSEM-DATA-02:共享数据字典键位(`KBEngine.globalData["…"` / `.get("…"`
-    // 含别名)→ 索引键族补全(键 + 写入来源)。键位上下文里 def 链/Rust 面
-    // 均无效,先于 Rust-first 判定接管;无索引/开关关 → null,索引无此键族
-    // → [](键位不给项)均落回既有同步链——非键位路径同步契约不变。
+    // KSEM-DATA-02: shared data dict key positions (`KBEngine.globalData["…"` / `.get("…"`
+    // including aliases) → index key-family completion (keys + write origins). In key-position context the def chain/Rust faces
+    // are both ineffective; this takes over before the Rust-first decision; no index or switch off → null, index lacking this key family
+    // → [] (key positions give no items), all falling back to the existing synchronous chain — the non-key-position path's synchronous contract is unchanged.
     const dataDictCtx = dataDictKeyCompletionContext(
       document.lineAt(position.line).text,
       position.character,
@@ -376,11 +376,11 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
           items !== null ? items : this.provideCompletionItemsSync(document, position, token)
       );
     }
-    // KSEM-DATA-06:spaceData 键位(`KBEngine.setSpaceData(<sid>, "…"` / get /
-    // del,含别名)→ 空间数据键族补全。键位上下文里 def 链/Rust 面均无效,
-    // 先于 Rust-first 判定接管;开关关 → null,动态 spaceID(不可解)→ []
-    // (动态空间不合并为同一确定对象,不造键),族空/过滤后空 → [](键位
-    // 不给项)均落回既有同步链——非键位路径同步契约不变。
+    // KSEM-DATA-06: spaceData key positions (`KBEngine.setSpaceData(<sid>, "…"` / get /
+    // del, including aliases) → space data key-family completion. In key-position context the def chain/Rust faces are both ineffective;
+    // this takes over before the Rust-first decision; switch off → null, dynamic spaceID (unresolvable) → []
+    // (dynamic spaces are not merged into one definite object, no key fabrication), empty family/empty after filtering → [] (key position
+    // gives no items), all falling back to the existing synchronous chain — the non-key-position path's synchronous contract is unchanged.
     const spaceDataCtx = spaceDataKeyCompletionContext(
       document.lineAt(position.line).text,
       position.character,
@@ -392,10 +392,10 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
           items !== null ? items : this.provideCompletionItemsSync(document, position, token)
       );
     }
-    // KODE-DICTTYPE-001:普通 dict 容器键位(`CONFIG["par` / `self.config.get(`
-    // 含)→ 本文件分析过的容器键族补全(键 + 推断类型 + frozen 标注)。非
-    // 普通容器接收者(KBEngine.* 由上方面 own)→ null 落回同步链,既有键位
-    // 路径契约不变。
+    // KODE-DICTTYPE-001: plain dict container key positions (`CONFIG["par` / `self.config.get(`
+    // included) → container key-family completion analyzed by this file (keys + inferred type + frozen annotation). Non-
+    // plain container receivers (KBEngine.* owned by the face above) → null falls back to the sync chain; the existing key-position
+    // path contract is unchanged.
     const dictValueCtx = dictValueKeyCompletionContext(
       document.lineAt(position.line).text,
       position.character,
@@ -406,12 +406,12 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
         items => (items !== null ? items : this.provideCompletionItemsSync(document, position, token))
       );
     }
-    // KSEM-STRUCT-02:FIXED_DICT 子字段下标链键位(嵌套 ["k"]["k2"] / .get("k")
-    // 与任意 FIXED_DICT 型 def 属性首层)→ types.xml 字段补全。与 cellData 键位
-    // 同理先于 Rust-first 判定(字符串键位里 def 链/Rust 补全面均无效);
-    // cellData 首层键位已被上方 RPC 宇宙面接管(内建/跨 def 闭包更全),本面
-    // 只接其嵌套层与其他 FD 接收者。解析不出(非 FD 根/链断)→ null 落回
-    // 既有链,非键位路径契约不变。
+    // KSEM-STRUCT-02: FIXED_DICT subfield subscript-chain key positions (nested ["k"]["k2"] / .get("k")
+    // and the first level of any FIXED_DICT-typed def property) → types.xml field completion. Like the cellData key position,
+    // this precedes the Rust-first decision (in string key positions neither the def chain nor Rust completion faces are effective);
+    // the cellData first-level key position is already taken over by the RPC universe face above (builtin/cross-def closure is more complete); this face
+    // only handles its nested levels and other FD receivers. Unresolvable (non-FD root/broken chain) → null falls back to
+    // the existing chain; the non-key-position path contract is unchanged.
     const fdChainCtx = fixedDictSubscriptContextAt(
       document.lineAt(position.line).text,
       position.character
@@ -421,17 +421,17 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
         items => (items !== null ? items : this.provideCompletionItemsSync(document, position, token))
       );
     }
-    // 2026-11-08 用户令「直接切」:服务轨道下补全先走 Rust(语料文档)。Rust
-    // 判定出上下文且有条目即 Rust 优先;空集(null 或 items=[])回 TS 既有链
-    // (方法面 def 链与 TS 的 KBENGINE_HOOKS 语义不同,Rust 空集时让位,
-    // 不空集时 Rust 面是 def 链声明的成员——直接切语义)。
+    // 2026-11-08 user order "switch directly": under the service track, completion goes Rust first (corpus documentation). When Rust
+    // decides a context and has entries, Rust wins; an empty set (null or items=[]) falls back to the existing TS chain
+    // (the method face's def chain and TS's KBENGINE_HOOKS differ semantically; with an empty Rust set, yield,
+    // and when not empty, the Rust face's items are members declared by the def chain — direct-switch semantics).
     if (getKodeCoreShadowGate()?.serveFromRust()) {
       return this.provideCompletionRustFirst(document, position, token);
     }
     return this.provideCompletionItemsSync(document, position, token);
   }
 
-  /** Rust 优先补全:非空 Rust 条目集即用,否则回 TS 既有链路。 */
+  /** Rust-first completion: use any non-empty Rust entry set, otherwise fall back to the existing TS chain. */
   private async provideCompletionRustFirst(
     document: vscode.TextDocument,
     position: vscode.Position,
@@ -447,11 +447,11 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
   }
 
   /**
-   * resolve 延迟补详情(RUST-135):Rust 出条目(rustResolveData 登记)→
-   * completionItem/resolve 复算文档面(类型/Flags/签名/分面/来源),补上
-   * documentation;TS 既有链条目(documentation 在 provide 时已装配)原样
-   * 返回。resolve 失败/语料缺位不装空文档,条目保持既有面(LSP 允许
-   * resolve 原样返回)。
+   * resolve lazy detail (RUST-135): Rust-provided entries (rustResolveData registered) →
+   * completionItem/resolve recomputes the documentation face (type/Flags/signature/facet/origin) and fills in
+   * documentation; existing TS chain entries (documentation already assembled at provide time) return
+   * as-is. resolve failure/corpus missing → no empty documentation attached, entry keeps its existing face (LSP allows
+   * resolve to return as-is).
    */
   async resolveCompletionItem(
     item: vscode.CompletionItem,
@@ -472,7 +472,7 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
     return item;
   }
 
-  /** TS 既有补全链路(原 provideCompletionItems 主体,Rust 回落复用)。 */
+  /** Existing TS completion chain (the original provideCompletionItems body, reused by the Rust fallback). */
   private provideCompletionItemsSync(
     document: vscode.TextDocument,
     position: vscode.Position,
@@ -540,10 +540,10 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
     }
 
     if (document.fileName.endsWith('.py') || document.fileName.endsWith('.def')) {
-      // 内建属性补全(用户令 2026-10-21 内建属性单 ③):实体脚本内 self.<片段>
-      // 上下文给所在面的属性项(单段,self.cell.X 等多段访问不接管);
-      // 非实体脚本不接管(返回空,不遮蔽既有链)。
-      // kbengine.entity.builtinProperties=false 时整体让位,回落原链路。
+      // builtin property completion (user order 2026-10-21 builtin property list 3): inside entity scripts the self.<segment>
+      // context yields the property items of the owning face (single segment; multi-segment access like self.cell.X is not taken over);
+      // non-entity scripts are not taken over (returns empty, does not shadow the existing chain).
+      // when kbengine.entity.builtinProperties=false the whole face yields and falls back to the original chain.
       if (document.fileName.endsWith('.py')) {
         const selfContext = getPythonSelfCompletionContext(lineText);
         if (
@@ -554,8 +554,8 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
           return this.provideBuiltinPropertyCompletions(document);
         }
 
-        // SP-1: 入口脚本(kbemain)模块级 SPI——`def on...` 前缀补全。
-        // 仅组件入口脚本路径生效,实体脚本(Avatar.py 等)不接管。
+        // SP-1: entry script (kbemain) module-level SPI — `def on...` prefix completion.
+        // effective only for component entry script paths; entity scripts (Avatar.py etc.) are not taken over.
         const entryDefMatch = lineText.match(/def\s+(on\w*)$/);
         if (entryDefMatch && isComponentEntryScriptFile(document.fileName, 'cellapp')) {
           const prefix = entryDefMatch[1].toLowerCase();
@@ -572,8 +572,8 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
           return items;
         }
 
-        // SP-3: addSpaceGeometryMapping 字符串实参(path 第 3 参 / params dict 值)
-        // → 扫描 workspace+assetsRoot 的 *.navmesh/*.tmx 路径补全。
+        // SP-3: addSpaceGeometryMapping string arguments (path 3rd param / params dict values)
+        // → scan workspace+assetsRoot for *.navmesh/*.tmx path completion.
         const navString = getAddSpaceGeometryStringPrefix(lineText);
         if (navString !== null) {
           return this.provideNavPathCompletions(document, navString.prefix, token);
@@ -597,9 +597,9 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
 
       if (lineText.match(/importlib\.[a-zA-Z]*$/)) {
         const fn = KBENGINE_RELOAD_FUNCTIONS.find(f => f.name === 'importlib.reload');
-        // 不可达(批64 定性):KBENGINE_RELOAD_FUNCTIONS 是模块级静态白名单,
-        // 恒含 'importlib.reload'(src/kbengineMetadata.ts),故 fn 恒真。
-        // 精确单行区间只摘除该 if 的分支条目,补全项构造保持被覆盖计入分母。
+        // unreachable (batch 64 verdict): KBENGINE_RELOAD_FUNCTIONS is a module-level static whitelist,
+        // always containing 'importlib.reload' (src/kbengineMetadata.ts), so fn is always true.
+        // the exact single-line range removes only that if's branch entry; the completion item construction keeps the covered one counted in the denominator.
         /* istanbul ignore start */
         if (fn) {
         /* istanbul ignore stop */
@@ -616,12 +616,12 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
   }
 
   /**
-   * cellData 键位补全(KSEM-CELL-04):实体 cell/base 脚本内字符串键位 →
-   * Rust 键宇宙(defField/builtin/componentSlot 三面,CELL-01/02/03 语义)。
-   * 诚实边界:非实体脚本面返回 null(不接管,不混入其他实体/角色);Rust
-   * 不可用/形状不合规 → [](键位不给任何项,与既有行为一致——原链对键位
-   * 文本本就无项);def 宇宙经 Parent/Interfaces/组件类型闭包供给,缺文件
-   * 缺席不猜。替换范围 = 引号内片段精确区间(不含引号)。
+   * cellData key-position completion (KSEM-CELL-04): string key positions inside entity cell/base scripts →
+   * Rust key universe (defField/builtin/componentSlot three faces, CELL-01/02/03 semantics).
+   * Honest boundary: non-entity script faces return null (no takeover, no mixing in other entities/roles); Rust
+   * unavailable/malformed → [] (key positions give no items, same as existing behavior — the original chain never had
+   * items for key-position text); the def universe is supplied via Parent/Interfaces/component-type closure; missing files
+   * are absent, no guessing. Replacement range = exact range of the fragment inside quotes (quotes excluded).
    */
   private async provideCellDataKeyCompletions(
     document: vscode.TextDocument,
@@ -631,9 +631,9 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
   ): Promise<vscode.CompletionItem[] | null> {
     const role = cellScriptRoleAndEntity(document.fileName);
     if (!role) {
-      return null; // client/bots/其他角色:不接管(cellData 面不可达)
+      return null; // client/bots/other roles: no takeover (the cellData face is unreachable)
     }
-    // KSEM-CELL-15:def 文本走脏 overlay 读取——未保存的 def 编辑立即进键宇宙
+    // KSEM-CELL-15: def text is read through the dirty overlay — unsaved def edits enter the key universe immediately
     const defs = collectCellDataDefUniverse(role.entity, (name, category) =>
       findDefinitionTextByCategory(name, category, document));
     const keys = await fetchCellDataKeys(role.entity, defs);
@@ -641,7 +641,7 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
       return [];
     }
     if (!keys) {
-      return []; // Rust 不可用/畸形:键位不补全,绝不造键
+      return []; // Rust unavailable/malformed: key positions complete nothing, never fabricate keys
     }
     const range = new vscode.Range(position.line, ctx.replaceStart, position.line, position.character);
     return keys.map(entry => {
@@ -665,13 +665,13 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
   }
 
   /**
-   * 共享数据字典键位补全(KSEM-DATA-02):globalData/baseAppData/cellAppData
-   * 字符串键位 → 同根同字典索引键族(键 = 归一化签名;标识符键按模块级
-   * 常量真实绑定解析,同名标识符不同值不同族)。detail = 写点数 · 首写点
-   * file:line(1 基);纯读键族诚实标「无写点」不造来源。诚实边界:无索引/
-   * 开关关 → null(不接管);索引无键族/过滤后无匹配 → [](键位不给项,
-   * 不造键)。工程隔离沿用 AUD-068 根身份键:只列本工程(根)的键族。
-   * 替换范围 = 引号内片段精确区间(不含引号)。
+   * shared data dict key-position completion (KSEM-DATA-02): globalData/baseAppData/cellAppData
+   * string key positions → same-root same-dict index key family (key = normalized signature; identifier keys resolve by
+   * their real module-level constant binding; same-name identifiers with different values form different families). detail = write count · first write
+   * file:line (1-based); pure-read key families are honestly marked "no write points", no origin fabricated. Honest boundary: no index/
+   * switch off → null (no takeover); index lacking the key family/no match after filtering → [] (key positions give no items,
+   * no key fabrication). Project isolation follows the AUD-068 root identity key: only this project's (root) key families are listed.
+   * Replacement range = exact range of the fragment inside quotes (quotes excluded).
    */
   private async provideDataDictKeyCompletions(
     document: vscode.TextDocument,
@@ -683,16 +683,16 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
     if (!index || !isPythonDataDictIndexEnabled()) {
       return null;
     }
-    // AUD-072+RUST-004-W1:取消即停;预算耗尽(pending)不再无界等初扫——
-    // 走 queryKeyFamiliesMarked 取已入索引的部分真实键族,列表标
-    // isIncomplete(编辑器后续输入会重查,初扫完成后自然刷新),不把
-    // 冷空集装成完整空结果。
+    // AUD-072+RUST-004-W1: cancellation stops immediately; on budget exhaustion (pending) no unbounded wait for the initial scan —
+    // use queryKeyFamiliesMarked to take the partially indexed real key families, mark the list
+    // isIncomplete (later editor input re-queries; refreshes naturally once the initial scan completes), do not
+    // package the cold empty set as a complete empty result.
     const readiness = await awaitDataDictIndexReady(index, token);
     if (readiness === 'cancelled') {
       return [];
     }
-    // KSEM-DATA-04 进程域:查询文件出域(base 进程敲 cellAppData 键)运行期
-    // 无此属性,键位不给项(悬停侧给机制说明);角色不可知不拦
+    // KSEM-DATA-04 process domain: query file out of domain (base process hitting cellAppData keys) has no such property at runtime,
+    // key positions give no items (the hover side explains the mechanism); role-agnostic is not blocked
     const domain = dataDictProcessDomain(ctx.dict);
     const docRole = pythonProcessFromPath(document.fileName);
     const docOutOfDomain = !!(domain && docRole && !domain.has(docRole));
@@ -702,8 +702,8 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
       return [];
     }
     if (families.length === 0) {
-      // 未就绪:isIncomplete 空列表(编辑器继续输入会重查,初扫完成后刷新),
-      // 不装终答;就绪真空:[](本工程此字典暂无键:键位不给项,不造键)
+      // not ready: isIncomplete empty list (continued editor input re-queries; refreshes after the initial scan completes),
+      // no final answer packaged; ready but genuinely empty: [] (this dict has no keys in this project: key positions give no items, no key fabrication)
       return marked.ready ? [] : new vscode.CompletionList([], true);
     }
     const range = new vscode.Range(position.line, ctx.replaceStart, position.line, position.character);
@@ -712,8 +712,8 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
       if (!family.keySignature.startsWith(ctx.partial)) {
         continue;
       }
-      // 域化字典:只认域内访问点——纯跨域写点的键族运行期该进程无此键不给项;
-      // 写点数/首写点也只数域内(跨域写点不出 detail,如实不造来源)
+      // domain-scoped dict: only in-domain access points count — key families with purely cross-domain write points have no such key at runtime, no items;
+      // write counts/first write point also count only in-domain (cross-domain write points do not enter detail; honestly no origin fabricated)
       const inDomainSites = docOutOfDomain
         ? []
         : family.sites.filter(site => dataDictSiteInDomain(site.file, ctx.dict));
@@ -736,8 +736,8 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
       item.range = range;
       items.push(item);
     }
-    // RUST-004-W1:未就绪的部分键族照样列出(部分真实内容),列表标
-    // isIncomplete——编辑器后续输入重查,初扫完成后自然补全,不装终答
+    // RUST-004-W1: not-yet-ready partial key families are listed anyway (partial real content), list marked
+    // isIncomplete — later editor input re-queries; completes naturally after the initial scan; no final answer packaged
     return marked.ready ? items : new vscode.CompletionList(items, true);
   }
 
@@ -777,15 +777,15 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
   }
 
   /**
-   * spaceData 键位补全(KSEM-DATA-06):`alias.setSpaceData(<sid>, "` /
-   * get / del 第二实参 → 同 spaceID 键族(引擎逐空间存储,键身份 =
-   * (spaceID, key) 全等)。detail = 写点数 · 首写点 file:line(1 基),
-   * 纯读键族诚实标「无写点」。诚实边界:开关关 → null(不接管);
-   * 动态 spaceID(int 字面量/int 常量绑定都解析不出)→ [](动态空间不
-   * 合并为同一确定对象,不造键、不跨空间借族);族空/片段无前缀匹配 →
-   * [];冷索引未就绪(预算耗尽)→ isIncomplete 列表 + 部分真实键族
-   * (RUST-004-W2,初扫完成后编辑器重查自然补全)。替换范围 = 引号内
-   * 片段精确区间(不含引号;未开引号=光标位)。
+   * spaceData key-position completion (KSEM-DATA-06): `alias.setSpaceData(<sid>, "` /
+   * get / del second argument → same spaceID key family (the engine stores per space; key identity =
+   * (spaceID, key) exact equality). detail = write count · first write point file:line (1-based);
+   * pure-read key families honestly marked "no write points". Honest boundary: switch off → null (no takeover);
+   * dynamic spaceID (neither int literal nor int constant binding resolves) → [] (dynamic spaces are not
+   * merged into one definite object, no key fabrication, no borrowing families across spaces); empty family/no prefix match for the fragment →
+   * []; cold index not ready (budget exhausted) → isIncomplete list + partial real key families
+   * (RUST-004-W2; the editor re-queries after the initial scan and completes naturally). Replacement range = exact range of the fragment inside
+   * quotes (quotes excluded; quote not opened = cursor position).
    */
   private async provideSpaceDataKeyCompletions(
     document: vscode.TextDocument,
@@ -797,26 +797,26 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
       return null;
     }
     const index = getSpaceDataIndex();
-    // RUST-004-W2:取消即停;预算耗尽(pending)不再无界等初扫——走
-    // queryFamiliesForSpaceMarked 取已入索引的部分真实键族,列表标
-    // isIncomplete(编辑器后续输入会重查,初扫完成后自然刷新),不把
-    // 冷空集装成完整空结果。
+    // RUST-004-W2: cancellation stops immediately; on budget exhaustion (pending) no unbounded wait for the initial scan — use
+    // queryFamiliesForSpaceMarked to take the partially indexed real key families, mark the list
+    // isIncomplete (later editor input re-queries; refreshes naturally once the initial scan completes), do not
+    // package the cold empty set as a complete empty result.
     const readiness = await awaitSpaceDataIndexReady(index, token);
     if (readiness === 'cancelled') {
       return [];
     }
-    index.syncDocument(document); // 当前文档编辑即时入索引,自档零陈旧
+    index.syncDocument(document); // current document edits enter the index immediately; zero staleness for the file itself
     if (token?.isCancellationRequested) {
       return [];
     }
     if (ctx.spaceIdSignature === null) {
-      return []; // 动态空间:不合并为同一确定对象,键位不给项
+      return []; // dynamic space: not merged into one definite object; key positions give no items
     }
     const marked = index.queryFamiliesForSpaceMarked(ctx.spaceIdSignature);
     const families = marked.families;
     if (families.length === 0) {
-      // 未就绪:isIncomplete 空列表(编辑器继续输入重查,初扫完成后刷新),
-      // 不装终答;就绪真空:[](此空间暂无键:键位不给项,不造键)
+      // not ready: isIncomplete empty list (continued editor input re-queries; refreshes after the initial scan completes),
+      // no final answer packaged; ready but genuinely empty: [] (this space has no keys yet: key positions give no items, no key fabrication)
       return marked.ready ? [] : new vscode.CompletionList([], true);
     }
     const range = new vscode.Range(position.line, ctx.replaceStart, position.line, position.character);
@@ -841,17 +841,17 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
       item.range = range;
       items.push(item);
     }
-    // RUST-004-W2:未就绪的部分键族照样列出(部分真实内容),列表标
-    // isIncomplete——编辑器后续输入重查,初扫完成后自然补全,不装终答
+    // RUST-004-W2: not-yet-ready partial key families are listed anyway (partial real content), list marked
+    // isIncomplete — later editor input re-queries; completes naturally after the initial scan; no final answer packaged
     return marked.ready ? items : new vscode.CompletionList(items, true);
   }
 
   /**
-   * FIXED_DICT 子字段键位补全(KSEM-STRUCT-02):下标链开键串位 → 链前段
-   * 全解析后的容器类型逐字段补全(detail = 值注解 · types.xml 声明行,与
-   * cellData 键位同款)。诚实边界:无 manager/无根语境/接收者根不是
-   * FIXED_DICT、链中未知键或断链 → null(不接管,不造键);替换范围 =
-   * 引号内片段精确区间(不含引号)。
+   * FIXED_DICT subfield key-position completion (KSEM-STRUCT-02): a subscript chain opening a key-string position →
+   * per-field completion of the container type after the whole chain prefix resolves (detail = value annotation · types.xml
+   * declaration line, same style as the cellData key position). Honest boundary: no manager/no root context/receiver root not
+   * FIXED_DICT, unknown key or broken chain in the middle → null (no takeover, no key fabrication); replacement range =
+   * exact range of the fragment inside quotes (quotes excluded).
    */
   private async provideFixedDictKeyCompletions(
     document: vscode.TextDocument,
@@ -874,10 +874,10 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
     }
     const documentText = document.getText();
     const documentLines = documentText.split(/\r?\n/);
-    // KSEM-STRUCT-03:注册表前移供接收者定型(迭代目标/下标 RHS 元素型)
+    // KSEM-STRUCT-03: registry moved forward so receivers get typed (iteration targets/subscript RHS element types)
     const customTypes = getEntityCustomTypesSnapshot(workspaceRoot);
-    // KSEM-SER-04:createObjFromDict 入参=wire 形态 FD(接收者=入参名,
-    // 键位=types.xml 声明字段)——先于内存形态根解析接管
+    // KSEM-SER-04: createObjFromDict argument = wire-form FD (receiver = argument name,
+    // key positions = types.xml declared fields) — takes over before memory-form root resolution
     const inputContainer = resolveCreateObjFromDictInputReceiver(
       documentText,
       resolveCreateObjFromDictInputBindings(
@@ -932,8 +932,8 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
   }
 
   /**
-   * 键补全条目构造(内存形态/入参 wire 形态两解析面共用):容器逐字段,
-   * detail = 值注解 · types.xml 声明行;替换范围 = 引号内片段精确区间。
+   * key completion item construction (shared by the memory-form and argument wire-form resolution faces): container field by field,
+   * detail = value annotation · types.xml declaration line; replacement range = exact range of the fragment inside quotes.
    */
   private fixedDictKeyCompletionsOf(
     container: CustomTypeInfo,
@@ -957,9 +957,9 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
   }
 
   /**
-   * self. 上下文的内建属性项(用户令 ③④):目录域判面先行;判不出且注入了
-   * manager 时问 def 归属——唯一面给全量面属性,多面歧义或判为实体但无面
-   * → 只给宏公共 3;非实体(manager 判 null 且无目录域)→ 空表不接管。
+   * builtin property items for the self. context (user order 3/4): directory-domain face decision first; when undecided and a
+   * manager is injected, ask def ownership — a unique face gives the full face's properties; multi-face ambiguity or decided entity but no face
+   * → only the 3 macro-public ones; non-entity (manager decides null and no directory domain) → empty list, no takeover.
    */
   /**
    * SP-3: scan workspace+assetsRoot for *.navmesh/*.tmx and offer relative
@@ -1020,7 +1020,7 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
     return manager
       .getEntityComponentFacesForPythonFile(document.fileName)
       .then(faces => {
-        // null = 无 def 归属(非实体)→ 不接管;空数组/多面 → 只给宏公共 3
+        // null = no def ownership (non-entity) → no takeover; empty array/multi-face → only the 3 macro-public ones
         if (faces === null) {
           return [];
         }
@@ -1031,14 +1031,14 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
       .catch(() => []);
   }
 
-  /** CREATE-06 前置面(2026-11-27 用户令「def 属性进 class 一直没落地」):
-   * self. 补全在内建属性之外并入**本实体 def 声明的属性**(entityMapping
-   * propertyDefinitions 已有声明行/类型/域位,零新索引)。pyright/pylance 对
-   * workspace 源码没有隐式桩合并通道(本机 pyright 1.1.414 复现:同名 per-
-   * module stub 不生效,`Cannot access attribute "hp"`),引擎属性进 pylance
-   * 的路只有用户显式继承基类(侵入,不做);kode 自己的补全面是唯一可控载体。
-   * def 属性项 detail 带声明行 + 域位,与内建属性同 label 形态;重名内建优先
-   * (def 同名键让位,不重复出项)。 */
+  /** CREATE-06 prerequisite face (2026-11-27 user order "def properties into class never landed"):
+   * self. completion merges in **properties declared by this entity's def** beyond builtins (entityMapping
+   * propertyDefinitions already has declaration lines/types/domain slots; zero new indexing). pyright/pylance have no
+   * implicit stub-merge channel for workspace sources (reproduced on local pyright 1.1.414: same-name per-
+   * module stub does not take effect, `Cannot access attribute "hp"`); the only path for engine properties into pylance
+   * is the user explicitly inheriting the base class (invasive, not done); kode's own completion face is the only controllable carrier.
+   * def property item detail carries the declaration line + domain slot, same label form as builtin properties; same-name builtins win
+   * (def same-name keys yield, no duplicate items). */
   private withDefPropertyCompletions(
     document: vscode.TextDocument,
     builtin: () => vscode.CompletionItem[]
@@ -1073,7 +1073,7 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
           `声明: \`${def.defFile}:${def.line}\`` +
             (def.defaultValue ? `\n\n默认值: \`${def.defaultValue}\`` : '')
         );
-        item.sortText = `~${propName}`; // 内建属性在前,def 属性次之(排序码点低)
+        item.sortText = `~${propName}`; // builtin properties first, def properties next (lower sort code point)
         items.push(item);
       }
       return items;
@@ -1083,14 +1083,14 @@ export class KBEngineCompletionProvider implements vscode.CompletionItemProvider
   }
 }
 
-/** 面属性 → 补全项(label 右列灰字类型(Pylance 同款),detail 面与读写短句,documentation 带引擎注册面取证) */
+/** face properties → completion items (label right-column gray type text (Pylance style), detail face and read/write short sentences, documentation carries engine registration face evidence) */
 export function createBuiltinPropertyCompletionItems(
   face: EntityComponentFace | null
 ): vscode.CompletionItem[] {
   return getEntityBuiltinPropertiesForFace(face).map(property => {
-    // label 用 CompletionItemLabel 形态:名称旁右列灰字类型(用户令 2026-10-21
-    // 形态升级单 ②),detail 保留读写/面短句(单一 formatter,与 hover 同源);
-    // Any 位按「能推才显」闸不显示类型(右列空,无 Any 降级)
+    // label uses the CompletionItemLabel form: name with right-column gray type text (user order 2026-10-21
+    // form upgrade list 2), detail keeps the read/write/face short sentences (single formatter, same origin as hover);
+    // Any slots follow the "only show if inferable" gate and show no type (right column empty, no Any degradation)
     const item = new vscode.CompletionItem(
       { label: property.name, description: hasKnownEntityBuiltinPropertyType(property) ? property.type : undefined },
       vscode.CompletionItemKind.Property
@@ -1132,9 +1132,9 @@ export function getKnownTypeContext(document: vscode.TextDocument, token?: vscod
   };
 }
 
-// IDE-NAV-013:未知类型的修正候选——只从已注册集合取近拼(大小写归一后
-// 编辑距离≤2),按距稳定排序截 5;候选与未知名同名(已注册时)不入选,
-// 无近似不猜。不自动创建 types.xml 声明是硬边界(候选只是替换)。
+// IDE-NAV-013: correction candidates for unknown types — near spellings only from the registered set (after case normalization
+// edit distance ≤ 2), stably sorted by distance and cut to 5; candidates same-name as the unknown (when already registered) are excluded,
+// no near match, no guessing. Not auto-creating types.xml declarations is a hard boundary (candidates are only replacements).
 export const TYPE_SUGGESTION_MAX_DISTANCE = 2;
 export const TYPE_SUGGESTION_LIMIT = 5;
 
@@ -1205,8 +1205,8 @@ export function getKnownTypeSuggestions(document: vscode.TextDocument, token?: v
     }
   }
 
-  // 别名指向面(alias.xml;PR-012 门 G-C 关闭单):parity 复算面含别名而
-  // provider 缺,致 Rust-only 差异;此处补面后 Rust 补全 ⊆ TS 面。
+  // alias pointing face (alias.xml; PR-012 gate G-C closure item): the parity recomputation face has the alias while
+  // the provider lacks it, causing Rust-only differences; after this face is added, Rust completion ⊆ TS face.
   const workspaceRoot = getWorkspaceRootForDocument(document);
   if (workspaceRoot && !token?.isCancellationRequested) {
     for (const [aliasName, aliasType] of [...getRegisteredAliasTypes(workspaceRoot)].sort((a, b) => a[0].localeCompare(b[0]))) {
@@ -1257,8 +1257,8 @@ export class PythonCompletionProvider implements vscode.CompletionItemProvider {
     const line = document.lineAt(position.line);
     const linePrefix = line.text.substring(0, position.character);
 
-    // kbe/KBEngine 模块符号补全(批108):`kbe.` / `KBEngine.` 语境下按索引
-    // 前缀过滤。仅识别已引入/已使用的模块别名,非模块语境照常走 self 补全。
+    // kbe/KBEngine module symbol completion (batch 108): in the `kbe.` / `KBEngine.` context, filter by index
+    // prefix. Only module aliases already imported/used are recognized; non-module contexts proceed to self completion as usual.
     const kbeAliases = getKbeAliases(document.getText());
     const kbeContext = getKbeCompletionContext(linePrefix, kbeAliases);
     if (kbeContext) {
@@ -1286,10 +1286,10 @@ export class PythonCompletionProvider implements vscode.CompletionItemProvider {
     const mapping = this.entityMappingManager.getMappingForPythonFile(document.fileName);
 
     if (!mapping) {
-      // IDE-NAV-016:索引未就绪的冷查询回可刷新空 CompletionList
-      // (isIncomplete=true,编辑器继续输入会重查同前缀),不装作终答 null;
-      // 不记录任何 miss——首扫落地后同前缀重查即得成员补全。首扫已完成的
-      // 真无归属(非实体 .py)维持 null,不虚报可刷新。
+      // IDE-NAV-016: cold queries with the index not ready return a refreshable empty CompletionList
+      // (isIncomplete=true; continued editor input re-queries the same prefix), not a fake final null;
+      // no miss is recorded — re-querying the same prefix after the initial scan lands yields member completion. After the initial scan is done,
+      // genuine no-ownership (non-entity .py) keeps null, no false claim of refreshability.
       if (!this.entityMappingManager.isInitialScanComplete()) {
         return new vscode.CompletionList([], true);
       }
@@ -1362,9 +1362,9 @@ export class PythonCompletionProvider implements vscode.CompletionItemProvider {
 
       const item = new vscode.CompletionItem(methodName, vscode.CompletionItemKind.Method);
       item.detail = primaryDefinition.exposed ? 'Entity Method (Exposed)' : 'Entity Method';
-      // def 方法签名随补全出示(审计遗留承诺):declared <Arg> 的形参带类型注解,
-      // 与两处 hover 同走 resolveEntityAnnotationType 解析链(用户令 2026-10-21);
-      // 未声明 <Arg> 不硬造(只出 self)
+      // def method signatures shown along with completion (audit legacy commitment): params of a declared <Arg> carry type annotations,
+      // both hover faces go through the same resolveEntityAnnotationType resolution chain (user order 2026-10-21);
+      // no declared <Arg> is not fabricated (only self emitted)
       item.documentation = new vscode.MarkdownString(
         `\`${formatDefMethodSignature(getWorkspaceRootForDocument(document) ?? undefined, methodName, primaryDefinition.declaredArgs)}\`\n\n` +
         `定义于: \`${path.basename(primaryDefinition.defFile)}:${primaryDefinition.line}\`\n\n从 .def 文件自动生成的实体方法。`

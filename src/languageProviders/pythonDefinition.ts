@@ -27,10 +27,10 @@ import {
 import { getLanguageFeatureConfig } from './shared';
 import { getPythonMethodDeclarationAtPosition } from './callHierarchy';
 /**
- * 层2 python-mro 开关(kbengine.python.enableMroJump,默认开;用户 2026-10-17:
- * mixin 函数导航要可关——上一轮实测行为异常时,先关掉隔离该层再排查)。
- * extension 激活时读取、配置变更时刷新(与 kbengine.jumpLog 同款接线);
- * 关闭时层2 只记 skip,不触发全仓扫描。
+ * layer-2 python-mro switch (kbengine.python.enableMroJump, default on; user 2026-10-17:
+ * mixin function navigation must be toggleable — when the last round's live behavior was abnormal, turn this layer off first to isolate it, then investigate).
+ * read at extension activation, refreshed on configuration change (same wiring as kbengine.jumpLog);
+ * when off, layer 2 only records skip and does not trigger a full-repo scan.
  */
 export let pythonMroJumpEnabled = true;
 
@@ -43,14 +43,14 @@ export function isPythonMroJumpEnabled(): boolean {
 }
 
 /**
- * GLOBDATA-001 数据字典键索引开关(kbengine.python.enableDataDictIndex,
- * 默认开;2026-10-30 用户令的 globalData/baseAppData/cellAppData 键引用/
- * 跳转面)。extension 激活时读取、配置变更时刷新(与 enableMroJump 同款
- * 接线);关闭时 definition 前置层与 python 引用分支不查索引。
+ * GLOBDATA-001 data-dict key index switch (kbengine.python.enableDataDictIndex,
+ * default on; the globalData/baseAppData/cellAppData key reference/jump face from the 2026-10-30 user order).
+ * read at extension activation, refreshed on configuration change (same wiring as enableMroJump);
+ * when off, the definition prerequisite layer and the python reference branch do not consult the index.
  */
 export let pythonDataDictIndexEnabled = true;
-// AUD-073(R4-F08):启用代际——开关每次实际翻转前进;在飞冷查询据此判断
-// 等待期间开关是否被改过,改了则不发布旧结果(关闭/关→开代际都拦截)。
+// AUD-073 (R4-F08): enablement generation — advances each time the switch actually flips; in-flight cold queries use it to judge
+// whether the switch changed during the wait; if changed, old results are not published (both off and off→on generations are intercepted).
 export let pythonDataDictIndexGeneration = 0;
 
 export function setPythonDataDictIndexEnabled(enabled: boolean): void {
@@ -68,9 +68,9 @@ export function getPythonDataDictIndexGeneration(): number {
   return pythonDataDictIndexGeneration;
 }
 
-// RUST-004-W1:请求不得无界阻塞在全量初始化前置上。三态判定/预算竞速/
-// 取消语义住 src/coldIndexReadiness.ts 共享核(数据字典/SpaceData/事件
-// 索引三面同判据同预算 KODE_DATA_DICT_READY_BUDGET_MS)。
+// RUST-004-W1: requests must not block unboundedly on the full-initialization prerequisite. The three-state decision/budget race/
+// cancellation semantics live in src/coldIndexReadiness.ts's shared core (data dict/SpaceData/event
+// index three faces share the same criterion and budget KODE_DATA_DICT_READY_BUDGET_MS).
 export async function awaitDataDictIndexReady(
   index: GlobalDataDictIndex,
   token?: vscode.CancellationToken,
@@ -79,7 +79,7 @@ export async function awaitDataDictIndexReady(
   if (token?.isCancellationRequested) {
     return 'cancelled';
   }
-  // 已就绪快路径:不起计时器,零开销返回(大量常见请求都在这条线上)
+  // ready fast path: no timer started, zero-overhead return (many common requests run on this line)
   if (index.isReady) {
     return 'ready';
   }
@@ -92,9 +92,9 @@ export async function awaitDataDictIndexReady(
 }
 
 /**
- * SpaceData 冷索引等待(RUST-004-W2;与 awaitDataDictIndexReady 同判据同
- * 预算口径):'ready' 初扫完成 / 'pending' 预算耗尽(初扫继续后台跑)/
- * 'cancelled' 取消;无 token=离线程序化语义,无视预算等全量。
+ * SpaceData cold index wait (RUST-004-W2; same criterion and budget as awaitDataDictIndexReady):
+ * 'ready' initial scan done / 'pending' budget exhausted (initial scan keeps running in background)/
+ * 'cancelled' cancelled; no token = offline programmatic semantics, ignores the budget and waits for the full scan.
  */
 export async function awaitSpaceDataIndexReady(
   index: SpaceDataIndex,
@@ -104,7 +104,7 @@ export async function awaitSpaceDataIndexReady(
   if (token?.isCancellationRequested) {
     return 'cancelled';
   }
-  // 已就绪快路径:不起计时器,零开销返回(大量常见请求都在这条线上)
+  // ready fast path: no timer started, zero-overhead return (many common requests run on this line)
   if (index.isReady) {
     return 'ready';
   }
@@ -117,9 +117,9 @@ export async function awaitSpaceDataIndexReady(
 }
 
 /**
- * 数据字典键定位的共享实现:落点命中字典键访问时,经签名归一索引取同键
- * 族全部写+读点。definition(跳首个异类点)与 references(全量)同源,
- * 索引未装配或未启用返回 null。
+ * shared implementation of data-dict key locating: when the landing point hits a dict key access, the same key
+ * family's full write+read points come from the signature-normalized index. definition (jumps to the first heterogeneous point) and references (full) share one source;
+ * returns null when the index is not assembled or not enabled.
  */
 export async function resolveDataDictSitesAtPosition(
   dataDictIndex: GlobalDataDictIndex | undefined,
@@ -130,16 +130,16 @@ export async function resolveDataDictSitesAtPosition(
   if (!dataDictIndex || !isPythonDataDictIndexEnabled()) {
     return null;
   }
-  // AUD-073:发布前复核启用代际——等待期间开关被改过(关闭或关→开)则
-  // 结果是过期的,不放行(在飞查询不发布旧结果)。
+  // AUD-073: recheck the enablement generation before publishing — if the switch changed during the wait (off, or off→on) the
+  // result is stale and is not released (in-flight queries publish no old results).
   const enabledGeneration = getPythonDataDictIndexGeneration();
-  // AUD-075(R4-F10):捕获查询时源文档身份/版本——冷索引等待后复核,源被
-  // 编辑(版本前进)、关闭(isClosed)或换文档(URI 变)则当前上下文过期,
-  // 不按旧光标上下文发布跳转。
+  // AUD-075 (R4-F10): capture the source document identity/version at query time — rechecked after the cold index wait; if the source was
+  // edited (version advanced), closed (isClosed) or swapped (URI changed) the current context is stale,
+  // and no jump is published from the old cursor context.
   const sourceUri = document.uri.toString();
   const sourceVersion = document.version;
-  // AUD-066:冷查前验证源访问的词法上下文——alias.dict 段须在全文代码域,
-  // 跨行三引号/外层字符串/注释里的伪访问不启动全量索引、不返回定义/引用。
+  // AUD-066: verify the lexical context of the source access before cold queries — an alias.dict section must be in full-text code domain;
+  // pseudo-accesses inside triple quotes/outer strings/comments neither start the full index nor return definitions/references.
   const access = getDataDictAccessInCodeContext(
     document.getText(),
     position.line,
@@ -149,9 +149,9 @@ export async function resolveDataDictSitesAtPosition(
   if (!access) {
     return null;
   }
-  // AUD-072+RUST-004-W1:取消即放行不查索引;预算耗尽(pending)不再无界等
-  // 全量初扫——继续走 marked 查询取已入索引的部分真实内容(partial-real),
-  // 键族查空时消费面按既有「交回常规链」口径降级,初扫后台预热照常推进。
+  // AUD-072+RUST-004-W1: cancellation releases immediately without consulting the index; on budget exhaustion (pending) no unbounded wait for
+  // the full initial scan — proceed with the marked query for the partially indexed real content (partial-real),
+  // and when the key family query is empty the consumer degrades per the existing "hand back to the regular chain" caliber; the initial scan's background warm-up proceeds as usual.
   if ((await awaitDataDictIndexReady(dataDictIndex, token)) === 'cancelled') {
     return null;
   }
@@ -165,10 +165,10 @@ export async function resolveDataDictSitesAtPosition(
   ) {
     return null;
   }
-  // AUD-068:查询带根身份——跨进程字典不跨工程共享命名空间,同根内互链。
-  // 函数调用键(callFn)→ 现解签名取并集;普通键走单键查询。RUST-004-W1:
-  // marked 路由——ready=false 表示初扫仍在飞(部分真实内容),消费面可辨
-  // 「索引未就绪的部分集」与「就绪后的真空集」。
+  // AUD-068: queries carry root identity — cross-process dicts do not share a namespace across projects; links stay within the same root.
+  // function call keys (callFn) → resolve the signature fresh and take the union; plain keys use a single-key query. RUST-004-W1:
+  // marked routing — ready=false means the initial scan is still in flight (partial real content); consumers can tell
+  // "the partial set from a not-ready index" from "the genuinely empty set after readiness".
   return {
     access,
     ...queryDataDictSitesForAccessMarked(
@@ -180,12 +180,12 @@ export async function resolveDataDictSitesAtPosition(
 }
 
 /**
- * spaceData 键定位的共享实现(KSEM-DATA-06):落点命中 spaceData 调用的
- * key 字面量时,经空间数据索引取同 (spaceID, key) 族全部站点。跳转(首个
- * 异类点)与引用(全量含自身)同源;开关关/冷索引取消/动态 spaceID/
- * 非字面量键 → null。词法掩码在纯核内已剔注释/字符串伪调用,无行内注释
- * 复查面。RUST-004-W2:ready 随结果返回(初扫未完如实 false),站点内容
- * 始终真实流出(partial-real,不把冷空集装成完整空结果)。
+ * shared implementation of spaceData key locating (KSEM-DATA-06): when the landing point hits the key literal of a
+ * spaceData call, the space data index supplies all sites of the same (spaceID, key) family. Jump (first
+ * heterogeneous point) and references (full, including self) share one source; switch off/cold index cancelled/dynamic spaceID/
+ * non-literal key → null. The lexical mask has already stripped comment/string pseudo-calls in the pure core; no inline-comment
+ * recheck face. RUST-004-W2: ready returns with the result (honestly false while the initial scan is unfinished), and site content
+ * always flows out genuinely (partial-real; the cold empty set is never packaged as a complete empty result).
  */
 export async function resolveSpaceDataSitesAtPosition(
   document: vscode.TextDocument,
@@ -196,12 +196,12 @@ export async function resolveSpaceDataSitesAtPosition(
     return null;
   }
   const index = getSpaceDataIndex();
-  // RUST-004-W2:取消即停;预算耗尽(pending)不再无界等初扫——走
-  // queryFamilySitesMarked 出部分真实站点,ready 如实标注。
+  // RUST-004-W2: cancellation stops immediately; on budget exhaustion (pending) no unbounded wait for the initial scan — use
+  // queryFamilySitesMarked for partial real sites, with ready honestly labeled.
   if ((await awaitSpaceDataIndexReady(index, token)) === 'cancelled') {
     return null;
   }
-  index.syncDocument(document); // 当前文档编辑即时入索引,自档零陈旧
+  index.syncDocument(document); // current document edits enter the index immediately; zero staleness for the file itself
   if (token?.isCancellationRequested) {
     return null;
   }
@@ -214,29 +214,29 @@ export async function resolveSpaceDataSitesAtPosition(
     extractModuleIntConstantBindings(text)
   );
   if (!call || call.spaceIdSignature === null || call.keySignature === null) {
-    return null; // 动态空间/非字面量键:不建族,不导航(动态不合并)
+    return null; // dynamic space/non-literal key: no family built, no navigation (dynamics are not merged)
   }
   const marked = index.queryFamilySitesMarked(call.spaceIdSignature, call.keySignature);
   return { call, sites: marked.sites, ready: marked.ready };
 }
 
 /**
- * 跳转分层追踪(用户 2026-10-16「放弃范围必须逐层收窄,对象级不是文件级」):
- * 记录本次跳转查过的每一层与命中/落空原因,全部落空时可据此说明「查过哪些层」。
+ * jump layer-by-layer tracing (user 2026-10-16 "when giving up, the range must shrink tier by tier; per object, not per file"):
+ * records every tier this jump queried and its hit/miss reason; on total miss it explains "which tiers were queried".
  */
 export interface JumpLayerTrace {
   /**
-   * entity-def = .def 派生索引(对象级类粒度 → 文件级 owner 归属两个子探);
-   * python-mro = PythonClassIndex 跨文件 C3-MRO + 组合根;
-   * file-scope = 当前文件类作用域 / 本文件 MRO;
+   * entity-def = .def-derived index (object-level class granularity → file-level owner attribution, two sub-probes);
+   * python-mro = PythonClassIndex cross-file C3-MRO + composition root;
+   * file-scope = current file's class scope / this file's MRO;
    * kbe-stub / class-base / types-reverse / globaldata-key / cellData-key /
-   * fixeddict-key / spacedata-key = 前置契约分支(命中即终点);globaldata-key = 数据字典键
-   * 跨进程互链(GLOBDATA-001);cellData-key = cellData 字符串键来源 def 跳转
-   * (KSEM-CELL-05);spacedata-key = spaceData 键族互链(KSEM-DATA-06);
-   * fixeddict-key = FIXED_DICT 下标链键 → types.xml 字段声明
-   * 跳转(KSEM-STRUCT-02);
-   * member-access = 非 self 接收者成员调用(avatar.SendErrorInfo,批158);
-   * context = 入参形态判定(既非 self 访问/成员调用也非方法声明)。
+   * fixeddict-key / spacedata-key = prerequisite contract branches (a hit is the terminus); globaldata-key = data-dict key
+   * cross-process interlinking (GLOBDATA-001); cellData-key = cellData string key origin def jump
+   * (KSEM-CELL-05); spacedata-key = spaceData key-family interlinking (KSEM-DATA-06);
+   * fixeddict-key = FIXED_DICT subscript-chain key → types.xml field declaration
+   * jump (KSEM-STRUCT-02);
+   * member-access = non-self receiver member calls (avatar.SendErrorInfo, batch 158);
+   * context = argument-form decision (neither a self access/member call nor a method declaration).
    */
   layer:
     | 'kbe-stub'
@@ -251,11 +251,11 @@ export interface JumpLayerTrace {
     | 'file-scope'
     | 'member-access'
     | 'context';
-  /** 本层查询的符号(方法层为光标所在段/声明名,非根符号) */
+  /** the symbol queried by this layer (for the method layer, the segment/declaration name at the cursor, not the root symbol) */
   query: string;
-  /** partial = 预算到期枚举不完整(IDE-IDX-018,python-mro 层),非权威 miss */
+  /** partial = budget-expired enumeration incomplete (IDE-IDX-018, python-mro layer), not an authoritative miss */
   status: 'hit' | 'miss' | 'skip' | 'partial';
-  /** 命中落点或落空原因(object=<类名>/file=<文件名> 子探结果、异常等) */
+  /** hit landing point or miss reason (object=<class name>/file=<file name> sub-probe results, exceptions, etc.) */
   detail?: string;
 }
 
@@ -282,23 +282,23 @@ export const toDefinitionLocation = (candidate: PythonMethodLocation): vscode.Lo
     new vscode.Position(candidate.line, candidate.character)
   );
 
-/** IDE-REV-033:测试面在途闸——定义跳转 provider 过入口守卫后、任何结果
- * 产出前的确定性在途窗口(语义与 REV-032 hover 闸同款:生产恒 null,零行为
- * 差异;释放方顺手清闸)。provider 为 async 方法,门内直接 await,放行后
- * 重查取消——晚到的取消不再触发任何查找工作(无晚到结果发布)。 */
+/** IDE-REV-033: test-face in-flight gate — the deterministic in-flight window after the definition jump provider passes the entry guard and before
+ * any result is produced (semantics identical to the REV-032 hover gate: always null in production, zero behavior
+ * difference; the releaser clears the gate along the way). The provider is an async method; awaiting directly inside the gate; after release the
+ * re-query is cancelled — a late cancellation triggers no further lookup work (no late result published). */
 export let definitionInFlightGateForTests: (() => Promise<void>) | null = null;
 
 export function setDefinitionInFlightGateForTests(gate: (() => Promise<void>) | null): void {
   definitionInFlightGateForTests = gate;
 }
 
-/** IDE-AUD-016(F14/IDE-REV-033 深审):测试面派发后闸——层1 entity-def 方法
- * 探针 `await probe.run()` 返回后、取消复查前的确定性窗口。此刻真实 def 依赖
- * 链已派发(定向 glob/解析/索引解析在探针内执行并返回),门住=「真实工作已
- * 启动」的在途证明面;放行后由既有取消复查收口(取消即不再进后续层/晚到
- * 结果)。与入口闸(definitionInFlightGateForTests)互补:入口闸证明「进
- * provider 后取消零工作」,本闸证明「真实链已派发后取消,链在下一观测点停」。
- * 生产恒 null,零行为差异。 */
+/** IDE-AUD-016 (F14/IDE-REV-033 deep audit): test-face post-dispatch gate — the deterministic window after the layer-1 entity-def method
+ * probe's `await probe.run()` returns and before the cancellation recheck. At this moment the real def dependency
+ * chain has been dispatched (targeted glob/parse/index resolution executed inside the probe and returned); holding the gate = the in-flight
+ * proof face that "real work has started"; after release the existing cancellation recheck closes it out (cancel = no further layers/
+ * late results). Complementary to the entry gate (definitionInFlightGateForTests): the entry gate proves "after entering the
+ * provider, cancellation does zero work"; this gate proves "after the real chain is dispatched, cancellation stops the chain at the next observation point".
+ * Always null in production, zero behavior difference. */
 export let definitionDispatchGateForTests: (() => Promise<void>) | null = null;
 
 export function setDefinitionDispatchGateForTests(gate: (() => Promise<void>) | null): void {
@@ -308,16 +308,16 @@ export function setDefinitionDispatchGateForTests(gate: (() => Promise<void>) | 
 export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   constructor(
     private entityMappingManager: EntityMappingManager,
-    // mixin/跨类跳转根因修复:.def 派生索引解析不到时(非实体文件或方法不在
-    // 任何 .def),回退 Python 类层级 C3-MRO 解析 —— entityMapping.ts:573
-    // 对非 .def 映射文件直接 return null 即丢定位处。
+    // mixin/cross-class jump root-cause fix: when the .def-derived index cannot resolve (non-entity file or method in no
+    // .def), fall back to Python class hierarchy C3-MRO resolution — entityMapping.ts:573
+    // returns null directly for non-.def mapping files, exactly losing the locating spot.
     private pythonClassIndex?: PythonClassIndex,
-    // GLOBDATA-001:数据字典键索引(单例,extension 装配);未注入则前置层跳过
+    // GLOBDATA-001: data-dictionary key index (singleton, wired by the extension); skipped by the front layer when not injected
     private dataDictIndex?: GlobalDataDictIndex
   ) {}
 
   /**
-   * VS Code 定义跳转入口:落点即分层解析的首个命中(层序见 provideDefinitionTraced)。
+   * VS Code definition entry point: the landing spot is the first hit of the layered resolution (layer order in provideDefinitionTraced).
    */
   async provideDefinition(
     document: vscode.TextDocument,
@@ -326,7 +326,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   ): Promise<vscode.Location | vscode.Location[] | null> {
     if (token?.isCancellationRequested) { return null; }
     if (definitionInFlightGateForTests) {
-      // IDE-REV-033:门住确定性在途窗口;放行后重查取消,取消即零工作返回
+      // IDE-REV-033: gate the deterministic in-flight window; after release a re-check cancel returns with zero work
       await definitionInFlightGateForTests();
       if (token?.isCancellationRequested) { return null; }
     }
@@ -337,22 +337,22 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   }
 
   /**
-   * 分层追踪入口。放弃范围逐层收窄(用户 2026-10-16):
-   * 前置契约分支(kbe 桩 / 类基类 / types implementedBy 反查,命中即终点)后,
-   * 层1 entity-def:.def 派生索引,先对象级(类粒度)再文件级(owner 归属);
-   * 层2 python-mro:PythonClassIndex 跨文件 C3-MRO + 组合根(异常降级落空,不断链);
-   * 层3 file-scope:当前文件类作用域 / 本文件 MRO;
-   * 属性访问和方法声明优先 .def；方法使用优先 Python 实现，找不到再回 .def；
-   * 每层命中/落空/未执行与原因记入 layers,供测试与排障说明「查过哪些层」。
+   * Layered tracing entry point. Scope-narrowing per layer is abandoned (user 2026-10-16):
+   * After the pre-contract branches (kbe stub / class base / types implementedBy reverse lookup, a hit is the endpoint),
+   * layer 1 entity-def: .def derived index, object-level (class granularity) first then file-level (owner attribution);
+   * layer 2 python-mro: PythonClassIndex cross-file C3-MRO + composition root (on exception degrade to a miss, never break the chain);
+   * layer 3 file-scope: current file class scope / this file's MRO;
+   * attribute access and method declarations prefer .def; method usage prefers the Python implementation, falling back to .def when not found;
+   * each layer's hit/miss/not-run and the reason are recorded in layers, for tests and troubleshooting to say "which layers were probed".
    */
   async provideDefinitionTraced(
     document: vscode.TextDocument,
     position: vscode.Position,
     token?: vscode.CancellationToken
   ): Promise<TracedDefinitionResult> {
-    // PR1 打点:semantic-query = 分层语义解析全链路耗时(层序实现见
-    // provideDefinitionTracedImpl),location 命中 → ok,落空 → miss;
-    // 打点不改任何查找顺序与返回值。
+    // PR1 telemetry: semantic-query = full-chain layered semantic resolution elapsed time (layer order implemented in
+    // provideDefinitionTracedImpl), location hit -> ok, miss -> miss;
+    // The telemetry changes no lookup order or return value.
     const metrics = startLanguageServiceOperation('semantic-query', {
       fileKind: 'python',
       documentVersion: document.version
@@ -381,13 +381,13 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     }
     const line = document.lineAt(position.line);
 
-    // GLOBDATA-001:KBEngine.globalData/baseAppData/cellAppData 字典键跨进程
-    // 互链。置于 isPythonCodePosition 守卫之前:键表达式可能是字符串字面量
-    // (get("cfg") 的 cfg),该守卫会把字符串内位置判为 skip,字典键因此
-    // 到不了层链;注释里的假访问由行内注释检查排除。落点命中键表达式时,
-    // 经签名归一索引把键族内的写/读点互链:读点 F12 → 首个写点;写点 F12
-    // → 首个异类同键点;无同键异类点则同键同类首点;键族无任何点(仅自身)
-    // 交回常规链。
+    // GLOBDATA-001: KBEngine.globalData/baseAppData/cellAppData dictionary keys are cross-process
+    // interlinked. Placed before the isPythonCodePosition guard: the key expression may be a string literal
+    // (get("cfg")'s cfg), that guard would judge a position inside the string as skip, so the dictionary key
+    // never reaches the layer chain; the fake access in the comment is excluded by the inline-comment check. When the landing spot hits the key expression,
+    // the signature-normalized index interlinks the write/read points within the key family: a read point F12 -> first write point; a write point F12
+    // -> first same-key different-kind point; if none, the first same-key same-kind point; the key family has no points (only itself)
+    // falls back to the regular chain.
     if (isPythonDataDictIndexEnabled() && this.dataDictIndex) {
       const dataDictHit = await resolveDataDictSitesAtPosition(
         this.dataDictIndex,
@@ -423,11 +423,11 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       }
     }
 
-    // KSEM-DATA-06:spaceData(spaceID,key) 键族互链。置于 isPythonCodePosition
-    // 守卫之前(键是字符串字面量,同 globaldata-key 理由)。引擎逐空间存储,
-    // 键身份=(spaceID, key) 全等;get/del F12 → 首个写点(set),set F12 →
-    // 首个异类点(get/del);无异类则同类首点(含自身,与 globaldata-key 同款
-    // 回退)。动态 spaceID/非字面量键不建族不导航(动态空间不合并)。
+    // KSEM-DATA-06: spaceData(spaceID,key) key family interlinked. Placed before isPythonCodePosition
+    // (the key is a string literal, same reason as globaldata-key). The engine stores per space,
+    // key identity = (spaceID, key) full equality; get/del F12 -> first write point (set), set F12 ->
+    // first different-kind point (get/del); if none, the first same-kind point (including itself, same as the
+    // globaldata-key fallback). Dynamic spaceID / non-literal keys build no family and navigate no way (dynamic spaces are not merged).
     if (isSpaceDataIndexEnabled()) {
       const spaceHit = await resolveSpaceDataSitesAtPosition(document, position, token);
       if (spaceHit) {
@@ -455,17 +455,17 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       }
     }
 
-    // KSEM-CELL-05:cellData 字符串键 F12 → 键来源 def 声明(def 字段/组件
-    // 槽)。与 GLOBDATA-001 同理置于 isPythonCodePosition 守卫之前(键是
-    // 字符串字面量,该守卫会把其内位置判 skip)。诚实边界:内建键(引擎
-    // 文件,不在 workspace)不跳转、不伪造声明;未知键/非实体脚本面/键
-    // 宇宙不可用 → 交回常规链。
+    // KSEM-CELL-05: cellData string key F12 -> the key source def declaration (def field / component
+    // slot). Same as GLOBDATA-001, placed before the isPythonCodePosition guard (the key is a
+    // string literal, that guard would judge positions inside it as skip). Honest boundary: built-in
+    // keys (engine files, not in the workspace) do not navigate and do not fabricate declarations; unknown
+    // keys / non-entity script surfaces / unavailable key universe -> fall back to the regular chain.
     const cellKeyHit = cellDataKeyAccessAtPosition(line.text, position.character);
     if (cellKeyHit && !isCellDataKeyInsideLineComment(line.text, cellKeyHit.keyStart)) {
       const cellRole = cellScriptRoleAndEntity(document.fileName);
       if (cellRole) {
-        // KSEM-CELL-15:def 文本走脏 overlay 读取——未保存的 def 编辑立即进键
-        // 宇宙(跳转落点行取自脏缓冲解析结果,打开的 def 编辑器即真位)。
+        // KSEM-CELL-15: def text is read through the dirty overlay — unsaved def edits enter the key
+        // universe immediately (the jump landing line is taken from the dirty buffer parse result, the open def editor is the true position).
         const cellDefs = collectCellDataDefUniverseWithCategory(cellRole.entity, (name, category) =>
           findDefinitionTextByCategory(name, category, document));
         const cellKeys = await fetchCellDataKeys(cellRole.entity, cellDefs);
@@ -503,22 +503,22 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       }
     }
 
-    // KSEM-STRUCT-02:FIXED_DICT 子字段下标链键 F12 → types.xml 字段声明行
-    // (Properties 子元素标签=字段名)。与 cellData-key 同理置于
-    // isPythonCodePosition 守卫之前(键是字符串字面量,该守卫判 skip);
-    // 行内注释位在探测内排除。cellData 首层键位已被上方 RPC 宇宙跳转面接管
-    // (def 声明/内建/组件槽);本面接嵌套层与其他 FIXED_DICT 型 def 属性。
-    // 解析不出(非 FD 根/链断/键不在 types.xml 字段)→ 交回常规链,不造跳转。
+    // KSEM-STRUCT-02: FIXED_DICT subfield subscript-chain key F12 -> types.xml field declaration line
+    // (Properties subelement tag = field name). Same as cellData-key, placed before the
+    // isPythonCodePosition guard (the key is a string literal, that guard judges skip);
+    // inline-comment positions are excluded within the probe. The cellData first-level key position is already
+    // taken over by the RPC universe jump surface above (def declaration / built-in / component slot); this surface handles
+    // the nested layers and other FIXED_DICT-shaped def attributes.
     const fdKeyHit = fixedDictSubscriptContextAt(line.text, position.character);
     if (fdKeyHit?.cursor === 'key') {
       const lastSegment = fdKeyHit.segments[fdKeyHit.segments.length - 1];
       if (lastSegment && lastSegment.kind === 'key' && lastSegment.keyEnd !== null) {
         const documentText = document.getText();
         const documentLines = documentText.split(/\r?\n/);
-        // KSEM-STRUCT-03:注册表前移供接收者定型(迭代目标/下标 RHS 元素型)
+        // KSEM-STRUCT-03: registry moved earlier for the receiver to shape (iteration target / subscript RHS element type)
         const customTypes = getEntityCustomTypesSnapshot(getWorkspaceRootForDocument(document) ?? '');
-        // KSEM-SER-04:createObjFromDict 入参=wire 形态 FD(接收者=入参名,
-        // 键位=types.xml 声明字段)——先于内存形态根解析接管
+        // KSEM-SER-04: createObjFromDict argument = wire-form FD (receiver = argument name,
+        // key position = types.xml declared field) — takes over before the in-memory-form root resolution
         const inputContainer = resolveCreateObjFromDictInputReceiver(
           documentText,
           resolveCreateObjFromDictInputBindings(
@@ -602,8 +602,8 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       }
     }
 
-    // AUD-072(R4-F07):冷查取消即停——初扫等待取消返回 null 后不再沿
-    // entity-def/python-mro 等重层继续查找(放闸前返回,零继续工作)。
+    // AUD-072 (R4-F07): a cold-query cancel stops immediately — after the initial scan waits for the cancel and
+    // returns null, it no longer continues searching along the heavy layers such as entity-def/python-mro (returned before the gate, zero continued work).
     if (token?.isCancellationRequested) {
       return cancelledDefinitionResult();
     }
@@ -616,9 +616,9 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
         `行="${line.text.trim().slice(0, 160)}"`
     );
 
-    // kbe/KBEngine 模块符号(批108):别名已在文档引入且 position 落在
-    // 模块符号上时,跳到内置桩文档的对应声明行。未引入或非模块面访问
-    // (self.kbe 之类)时交回下方实体属性/方法链路。
+    // kbe/KBEngine module symbols (batch 108): once the alias is documented in the doc and the position lands on a
+    // module symbol, jump to the corresponding declaration line of the built-in stub document. When not imported or a non-module
+    // access (like self.kbe), fall back to the lower entity attribute/method chain.
     const kbeAccess = resolveKbeAccessAtPosition(
       line.text,
       position.character,
@@ -637,11 +637,11 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       };
     }
 
-    // 类继承头基类(批109):class X(Base) 行,光标落在基类标识符上时沿
-    // 注册链解析——①from-import 引入的 kbe 符号走内置桩文档;②登记实体走
-    // entities.xml 链(def 文件优先,纯脚本实体回落 scripts/{base,cell,
-    // client}/<Name>.py,与引擎同名类注册口径一致,见 docs/source-analysis.md
-    // 第五节 D5/D7)。都未命中则交回下方 self 属性/方法链路与 python 扩展。
+    // class-inheritance header base (batch 109): on a class X(Base) line, when the cursor is on the base identifier, resolve along
+    // the registration chain — ① from-import-introduced kbe symbols go through the built-in stub document; ② registered entities go
+    // through the entities.xml chain (def files preferred, pure-script entities fall back to scripts/{base,cell,
+    // client}/<Name>.py, matching the engine's same-named class registration rule, see docs/source-analysis.md
+    // section five D5/D7). If all miss, fall back to the lower self attribute/method chain and the python extension.
     const classBase = getPythonClassBaseAtPosition(line.text, position.character);
     const pythonBase = getPythonBaseExpressionAtPosition(document.getText(), position.line, position.character);
     const baseImports = pythonBase ? parsePythonFile(document.getText(), document.fileName).imports : undefined;
@@ -715,9 +715,9 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       }
     }
 
-    // types.xml implementedBy 反向跳转:光标落在被 types.xml 引用的符号上
-    // (class/def/赋值或任意使用处)时跳回 implementedBy 行——正向跳得到
-    // 去,反向跳得回来。模块按快照 pythonFilePath 比对定,不猜文件名。
+    // types.xml implementedBy reverse jump: when the cursor is on a symbol referenced by types.xml
+    // (class/def/assignment or any usage), jump back to the implementedBy line — the forward jump can reach
+    // it, the reverse jump can come back. The module is determined by the snapshot pythonFilePath comparison, never guessing the file name.
     const reverseWorkspaceRoot =
       getWorkspaceRootForDocument(document) || getScanRootForFile(document.fileName);
     if (reverseWorkspaceRoot) {
@@ -748,11 +748,11 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
 
     const access = getPythonSelfAccessAtPosition(line.text, position.character);
     const declaredMethodName = getPythonMethodDeclarationAtPosition(line.text, position.character);
-    // 接收者感知(用户令 2026-10-21):光标落在 self.cell./self.base./self.client.
-    // 的方法名上时,候选先按段过滤(CellMethods/BaseMethods/ClientMethods),
-    // 段不符不跳;链前缀只认 self. 形态,解析自调用行文本。
-    // kbengine.entity.receiverSections=false → 回归不感知段的旧解析(不传
-    // receiver);形参/类型闸门是纠错不是增强,不随此开关关闭。
+    // receiver-aware (user order 2026-10-21): when the cursor is on a method name after self.cell./self.base./self.client.
+    // the candidates are first filtered by segment (CellMethods/BaseMethods/ClientMethods); a non-matching segment
+    // does not jump; the chain prefix only recognizes the self. form, resolved from the self-call line text.
+    // kbengine.entity.receiverSections=false -> regresses to the old non-segment-aware resolution (no
+    // receiver passed); the parameter/type gate is a correction not an enhancement and does not turn off with this switch.
     const receiverCall =
       access && getLanguageFeatureConfig().entityReceiverSections
         ? getPythonReceiverCallAtPosition(line.text, position.character)
@@ -762,11 +762,11 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       if (accessResult.location) {
         return accessResult;
       }
-      // 光标行同时是方法声明的交叠形态:再走声明层序,层记录合并
-      // (两判定取位互斥,交叠臂无触发输入:声明面 getPythonMethodDeclarationAtPosition
-      // 要求光标落在 def 名 token 上(rpcCodeLens.ts:49 模式锚定 `def\s+name`),
-      // self 访问面 getPythonSelfAccessAtPosition 要求光标落在 self.成员段内,
-      // 同一光标不可同时满足;tests/pythonLanguageUtils.test.ts 锁死 self 访问取位界)
+      // when the cursor line is simultaneously an overlapping form of a method declaration: walk the declaration layer order again, merging
+      // layer records (the two judgments take mutually exclusive positions, the overlapping arm has no trigger input: the declaration surface getPythonMethodDeclarationAtPosition
+      // requires the cursor to be on the def-name token (rpcCodeLens.ts:49 anchors the `def\s+name` pattern),
+      // the self-access surface getPythonSelfAccessAtPosition requires the cursor to be inside a self.member segment,
+      // the same cursor cannot satisfy both at once; tests/pythonLanguageUtils.test.ts locks the self-access position bounds)
       /* istanbul ignore start */
       if (declaredMethodName) {
         const declaredResult = await this.runDefinitionLayers(document, position, null, declaredMethodName, undefined, token);
@@ -781,10 +781,10 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     if (declaredMethodName) {
       return this.runDefinitionLayers(document, position, null, declaredMethodName, undefined, token);
     }
-    // 批158(用户令 2026-10-26):非 self 接收者的成员调用 avatar.SendErrorInfo(...)
-    // 不再直接放弃。旧口径在 context 层返回 null(用户实测「精确跳转不行」的根因);
-    // 新增 member-access 层:接收者名 → 全项目唯一同名 .def 实体 → 方法声明行;
-    // 无同名实体时不误跳,维持 null(仅层记录不同)。
+    // batch 158 (user order 2026-10-26): member calls on a non-self receiver avatar.SendErrorInfo(...)
+    // no longer give up directly. The old path returned null at the context layer (the root cause of the user's measured "precise jump doesn't work");
+    // adds a member-access layer: receiver name -> the unique same-named .def entity across the project -> method declaration line;
+    // with no same-named entity it does not misjump, staying null (only the layer record differs).
     const memberAccess = getPythonMemberAccessAtPosition(line.text, position.character);
     if (memberAccess) {
       return this.resolveMemberAccess(document, memberAccess);
@@ -805,14 +805,14 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   }
 
   /**
-   * 批158 member-access 层:非 self 接收者成员调用的定义解析
-   * (avatar.SendErrorInfo)。接收者名在 KBEngine 语义里即实体名(实体变量命名
-   * 惯例与实体同名,如 avatar: Avatar);解析链:
-   * ①全项目唯一同名 .def 实体(Avatar.def)→ 该 def 内方法声明行(段不过滤,
-   *   方法在 Base/Cell/Client 任一段都算命中);
-   * ②接收者名同时是当前文件内可见的 Python 类名(同文件/import)且该类有同名
-   *   方法 → 类声明处。
-   * 找不到同名实体/类时不误跳(返回 null + 层记录),绝不静默落别的实体。
+   * batch 158 member-access layer: definition resolution for member calls on a non-self receiver
+   * (avatar.SendErrorInfo). The receiver name is the entity name in KBEngine semantics (the entity-variable
+   * naming convention shares the entity name, e.g. avatar: Avatar); the resolution chain:
+   * ① the unique same-named .def entity across the project (Avatar.def) -> the method declaration line within that def (segments not filtered,
+   *   a method in any of the Base/Cell/Client segments counts as a hit);
+   * ② the receiver name is simultaneously a Python class name visible in the current file (same file/import) and that class has a same-named
+   *   method -> the class declaration site.
+   * When no same-named entity/class is found, do not misjump (return null + layer record), never silently land on a different entity.
    */
   private async resolveMemberAccess(
     document: vscode.TextDocument,
@@ -821,9 +821,9 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     const query = access.memberName;
     jumpLog('info', () => `member-access 层: ${access.fullPath}(接收者=${access.receiverName})`);
 
-    // ① 接收者名 → 同名实体 def 的方法声明(对象级,复用类粒度 API)。
-    // KBEngine 变量命名惯例:实体变量小驼峰(avatar)与实体名帕斯卡(Avatar)
-    // 同形,精确名未命中时按首字母大写变体再试一次;两者都不中不误跳。
+    // ① receiver name -> same-named entity def method declaration (object-level, reuses the class-granularity API).
+    // KBEngine variable naming convention: entity variable in lowerCamelCase (avatar) and the entity name in PascalCase (Avatar)
+    // are the same shape; when the exact name does not hit, try the capitalized-letter variant once more; if neither hits, do not misjump.
     const entityCandidates = [access.receiverName];
     const capitalized = access.receiverName.charAt(0).toUpperCase() + access.receiverName.slice(1);
     if (capitalized !== access.receiverName) {
@@ -866,10 +866,10 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       };
     }
 
-    // ② 接收者名 = 当前文件内可见类名 → 同名方法声明(本文件作用域)。
-    // IDE-IDX-017:答案本就只来自当前文档(旧路径取索引同文件类后仍重解析
-    // 现文档复核),改为直查当前文件快照——不经 findClassesByName 的
-    // ensureScanned,全仓扫描挂起时同文件 Class.method 跳转不受拖累。
+    // ② the receiver name is also a type name visible inside this document -> the same-named method declaration (document-local scope).
+    // IDE-IDX-017: the answer already comes only from the current document (the old path took the index for same-file classes then re-parsed
+    // the current document for re-verification), so switch to a direct query of the current file snapshot — no
+    // ensureScanned via findClassesByName, so a same-file Class.method jump is not dragged down when the whole-repo scan is suspended.
     if (this.pythonClassIndex) {
       try {
         const parsed = parsePythonFile(document.getText(), document.fileName);
@@ -914,8 +914,8 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   }
 
   /**
-   * 属性声明优先；方法使用先尝试 Python 实现，再回退 .def 声明。
-   * 多段访问必须有 receiver 类型证据，不能把 obj.method 当成 self.method。
+   * attribute declarations take priority; method usage first tries the Python implementation, then falls back to the .def declaration.
+   * multi-segment access must have receiver-type evidence; obj.method must not be treated as self.method.
    */
   private async runDefinitionLayers(
     document: vscode.TextDocument,
@@ -927,17 +927,17 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   ): Promise<TracedDefinitionResult> {
     if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
     const manager = this.entityMappingManager;
-    // 查询符号 = 光标所在段(方法层不再查根符号——根对象不在 .def 时不连带断链);
-    // 属性子探的完整访问路径(可能多段)记入 detail。
+    // the queried symbol = the segment under the cursor (the method layer no longer queries the root symbol — when the root object is not in .def, the chain does not break with it);
+    // the full access path of the attribute sub-probe (possibly multiple segments) is recorded in detail.
     const symbol = access ? access.currentSymbol : (declaredMethodName as string);
     const query = symbol;
     const basename = path.basename(document.fileName);
     const layers: JumpLayerTrace[] = [];
     const totalTimer = jumpTimeStart();
 
-    // 对象上下文:光标所在类 —— 对象级 .def 判定的输入。直接解析当前文档
-    // 文本(单文件,不触发 PythonClassIndex 的全仓扫描:.def 命中路径因此
-    // 保持与旧实现同量级,不因对象级探而变慢);取不到不中断(退化文件级)。
+    // object context: the class under the cursor — input for the object-level .def judgment. Resolve the current document
+    // text directly (single file, does not trigger PythonClassIndex's whole-repo scan: the .def hit path therefore
+    // stays the same order of magnitude as the old implementation, not slower due to the object-level probe); when it cannot be obtained, degrade to file-level.
     let enclosingName: string | undefined;
     let enclosingNote = '';
     try {
@@ -1019,7 +1019,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       };
     }
 
-    // ── 层1 entity-def:对象级(类粒度)→ 文件级(owner 归属);属性子探在前(契约) ──
+    // ── layer 1 entity-def: object-level (class granularity) -> file-level (owner attribution); attribute sub-probe first (contract) ──
     const defParts: string[] = [];
     let defLocation: vscode.Location | null = null;
     let propertyHit = false;
@@ -1045,9 +1045,9 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
         via: `file=${basename}`,
         run: () => manager.resolvePropertyDefinition(document.fileName, access.fullPath, access.rootSymbol)
       });
-      // 故障 C(2026-11-18 P0 用户亲报「扫描期间索引全不可用」):索引是增量
-      // 累积的,查询先查已有索引,命中直返——不再以「全量扫完」作查询前置
-      // 条件(旧版在此干等首扫 5s,已解析文件的符号明明在内存里也不查)。
+      // Fault C (2026-11-18 P0 user-reported "index all unusable during a scan"): the index is
+      // incrementally accumulated; queries check the existing index first and return on a hit — no longer
+      // requiring a "full scan complete" as a query precondition (the old version waited here 5s for the first scan, even though symbols of already-parsed files were clearly in memory and not queried).
       const runPropertyProbes = async (tag: string): Promise<boolean> => {
         for (const probe of propertyProbes) {
           let hit: { defFile: string; line: number } | null;
@@ -1062,9 +1062,9 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
               vscode.Uri.file(hit.defFile),
               new vscode.Position(hit.line - 1, 0)
             );
-            // 属性访问的定义 = def 的属性声明行(defLocation);类型的声明
-            // (types.xml)不是属性访问的定义——按 def 里的类型名才该去那里,
-            // 故不再优先类型声明(2026-11-04 用户反馈纠正)。
+            // the definition of an attribute access = the def's attribute declaration line (defLocation); the declaration
+            // of its type (types.xml) is not the definition of the attribute access — only when looking up the type name in def should one go there,
+            // so type declarations are no longer prioritized (corrected by user feedback 2026-11-04).
             defParts.push(
               `property(${access.fullPath}) ${probe.via}${tag} hit ${path.basename(hit.defFile)}:${hit.line}`
             );
@@ -1078,9 +1078,9 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       propertyHit = await runPropertyProbes('');
       if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
       if (!propertyHit) {
-        // 增量未命中且首扫可能仍在进行 → 交互预算兜底等待(1s,可被 token
-        // 取消)后重查一次;仍未命中才判 miss。首扫已完成时等待立即返回,
-        // 零额外成本——超时闸保留但不再是 5s 常态延迟。
+        // incremental miss and the first scan may still be running -> an interactive-budget fallback wait (1s, cancellable by token)
+        // then re-query once; only when still a miss is it judged a miss. When the first scan is already complete the wait returns immediately,
+        // zero extra cost — the timeout gate is kept but is no longer the normal 5s delay.
         const managerWithScan = manager as EntityMappingManager & {
           waitForInitialScan?: () => Promise<void>;
         };
@@ -1124,8 +1124,8 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
           continue;
         }
         if (definitionDispatchGateForTests) {
-          // IDE-AUD-016:真实 def 依赖链已派发(探针 await 返回)后门住,放行由
-          // 下方既有取消复查收口——取消落在此窗口=「真实工作已启动后的中止」
+          // IDE-AUD-016: once the real def dependency chain is dispatched (the probe's await returns) the gate is held; release is taken over by
+          // the existing cancel re-check below — a cancel landing in this window = "abort after real work has started"
           await definitionDispatchGateForTests();
         }
         if (token?.isCancellationRequested) { return cancelledDefinitionResult(); }
@@ -1144,7 +1144,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     const implementationFirst = !!access && !propertyHit;
     if (defLocation && !implementationFirst) {
       const detail = defParts.join('; ');
-      // 闭包内 TS 不收窄 let:命中位置先固化为 const 再进日志闭包
+      // inside the closure, TS does not narrow the let: the hit position is first fixed as a const before entering the logging closure
       const hitLocation = defLocation;
       layers.push({ layer: 'entity-def', query, status: 'hit', detail });
       jumpLog('info', () =>
@@ -1163,7 +1163,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     jumpLog('info', () => `层1 entity-def ${defLocation ? '暂存方法声明，先查实现' : '落空'}(${defDetail.slice(0, 200)}) ${defTimer()}ms`);
     const pyTimer = jumpTimeStart();
 
-    // ── 层2 python-mro:跨文件 MRO + 组合根;异常降级为落空,绝不在本层断链 ──
+    // ── layer 2 python-mro: cross-file MRO + composition root; exception degrades to a miss, never breaking the chain at this layer ──
     if (!isPythonMroJumpEnabled()) {
       layers.push({ layer: 'python-mro', query: symbol, status: 'skip', detail: 'disabled by kbengine.python.enableMroJump' });
       jumpLog('info', () => '层2 python-mro 跳过(设置关闭)');
@@ -1172,8 +1172,8 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
       jumpLog('info', () => '层2 python-mro 跳过(索引未注入)');
     } else {
       try {
-        // IDE-IDX-018:取带 partial 标记的完整结果——预算到期只拿到静态目标时
-        // 不得把这枚(可能是空的)候选集发布成完整枚举的权威负结论。
+        // IDE-IDX-018: take the full result with the partial marker — when the budget expires with only a static target,
+        // that (possibly empty) candidate set must not be published as an authoritative negative enumeration.
         const resolution = await this.pythonClassIndex.resolveSelfMethodResolution(
           document.fileName,
           position.line,
@@ -1210,8 +1210,8 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
           return { location: candidates.map(toDefinitionLocation), layers };
         }
         if (resolution.partial) {
-          // IDE-IDX-018:预算到期枚举不完整——落空不是权威负结论,记 partial,
-          // 继续走后续层兜底;下次查询预算/索引就绪后自然补齐。
+          // IDE-IDX-018: budget-expired enumeration is incomplete — a miss is not an authoritative negative conclusion; record partial,
+          // continue to the lower layers as a fallback; the next query naturally fills it in once budget/index is ready.
           layers.push({
             layer: 'python-mro',
             query: symbol,
@@ -1234,7 +1234,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     }
     const fileScopeTimer = jumpTimeStart();
 
-    // ── 层3 file-scope:当前文件类作用域 / 本文件 MRO(索引缺此文件时的兜底) ──
+    // ── layer 3 file-scope: current file class scope / this file's MRO (fallback when the index lacks this file) ──
     try {
       const fileScope = this.resolveFileScope(document, position.line, symbol, declaredMethodName !== null);
       layers.push({
@@ -1244,7 +1244,7 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
         detail: fileScope.detail
       });
       if (fileScope.location) {
-        // 闭包内 TS 不收窄:命中行先固化为 const 再进日志闭包
+        // inside the closure, TS does not narrow: the hit line is first fixed as a const before entering the logging closure
         const hitLine = (Array.isArray(fileScope.location) ? fileScope.location[0] : fileScope.location).range.start.line;
         jumpLog('info', () =>
           `层3 file-scope 命中 → ${document.fileName}:${hitLine + 1}` +
@@ -1272,8 +1272,8 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
   }
 
   /**
-   * 层3:直接解析当前文档文本(不依赖索引扫描)。顺序:光标所在类自身 →
-   * 同文件内的基类(本文件 MRO)→ 真实后代的全部候选；排除无关类和声明自身行。
+   * layer 3: parse the current document text directly (does not depend on index scanning). Order: the cursor's own class first →
+   * base classes within the same file (this file's MRO) → all real descendant candidates; exclude unrelated classes and the self-declaration line.
    */
   private resolveFileScope(
     document: vscode.TextDocument,

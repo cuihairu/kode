@@ -1,15 +1,15 @@
-// SRC-001 L2 抽象层(KODE-ARCH 纯移动,零行为变更):组合根的语言服务激活器。
-// 职责(分析文档 docs/design/src-001-extension-abstraction-layers.md L2):
-// 补全/签名帮助/悬停/定义/引用/重命名/CodeLens/inlay/callHierarchy/
-// documentSymbol/workspaceSymbol/implementations 共 20+ 语言 provider 装配,
-// 及 pythonClassIndex、python 索引 watcher/文件事件合并器/根移除通知、
-// WorkspaceIndex 共享事件索引等装配期机制。
-// 形态:deps 显式注入(L0 选择器与引擎 API 目录 getter、L1 共享实例、PR1
-// 打点辅助);注册面直接 push 组合根 context.subscriptions——startKbEngine
-// Indexing 的 schema warmup 与 WorkspaceIndex 错峰 grace 两处 push 在异步
-// 回调内晚绑定执行,转交局部 disposables 数组会丢句柄,故不走返回值通道,
-// 销毁所有权仍由组合根 context.subscriptions 单一持有;装配期产出的共享
-// 实例经返回值交组合根注入后续层(事件接线/命令/探针)。
+// SRC-001 L2 abstraction layer (KODE-ARCH pure move, zero behavior change): language service activator of the composition root.
+// Responsibilities (analysis doc docs/design/src-001-extension-abstraction-layers.md L2):
+// completion/signature help/hover/definition/references/rename/CodeLens/inlay/callHierarchy/
+// documentSymbol/workspaceSymbol/implementations — assembling 20+ language providers in total,
+// plus pythonClassIndex, the python index watcher/file event merger/root removal notification,
+// the WorkspaceIndex shared event index, and other assembly-time mechanisms.
+// Shape: deps injected explicitly (L0 selectors and engine API catalog getters, L1 shared instances, PR1
+// instrumentation helpers); registration pushes directly onto the composition root context.subscriptions — startKbEngine
+// Indexing's schema warmup and the WorkspaceIndex staggered grace push happen inside async
+// callbacks with late binding; handing them to a local disposables array would lose the handles, so no return-value channel —
+// disposal ownership stays solely with the composition root context.subscriptions; shared
+// instances produced at assembly time go back via the return value for the composition root to inject into later layers (event wiring/commands/probes).
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -94,16 +94,16 @@ export interface LanguageServicesDeps
   extends Pick<InfrastructureShared, 'getEngineApiCatalog' | 'defDocumentSelector' | 'definitionNavigationSelector' | 'pythonDocumentSelector'>,
     Pick<CoreServicesShared, 'entityMappingManager' | 'dataDictIndex' | 'indexScheduler'> {
   context: vscode.ExtensionContext;
-  /** PR1 打点:结果空判状态(组合根 perf 辅助块,本层各 provider 包装共用) */
+  /** PR1 instrumentation: empty-result state (composition root perf helper block, shared by this layer's provider wrappers) */
   emptyResultStatus(result: unknown): OperationStatus;
 }
 
-/** L2 装配产出的共享实例/句柄——事件接线、命令与探针面经组合根注入消费 */
+/** Shared instances/handles produced by L2 assembly — event wiring, commands, and probe surfaces consume them via composition-root injection */
 export interface LanguageServicesShared {
   kbengineHoverImpl: KBEngineHoverProvider;
   pythonDefinitionImpl: PythonDefinitionProvider;
   pythonClassIndex: PythonClassIndex;
-  /** INDEX-DISCIPLINE-001 ①:索引重扫事件合并器(保存/外部写盘统一收口)。 */
+  /** INDEX-DISCIPLINE-001 (1): index rescan event merger (single funnel for saves and external writes). */
   indexEventCoalescer: IndexEventCoalescer;
   startKbEngineIndexing(): void;
   watchPythonIndex(): void;
@@ -131,12 +131,12 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     emptyResultStatus
   } = deps;
 
-  // KODE-DICTTYPE-001:普通 dict 键类型面按文档版本缓存的分析(store)。
-  // provider 只持同一实例;查询时按版本惰性同步(同版本零重分析,新版本
-  // 即时失效),文档关闭即弃缓存(零跨文件猜测)。
+  // KODE-DICTTYPE-001: per-document-version cached analysis (store) for the plain dict key type surface.
+  // providers share one instance; queries lazily sync by version (same version = zero re-analysis, a new version
+  // invalidates immediately), and closing the document drops the cache (zero cross-file guessing).
   const dictValueTypes = new DictValueTypeStore();
 
-  // 注册智能提示提供者（.def 结构补全 + Python 热更 API 补全;PR1 起带 completion 打点）
+  // Register intellisense providers (.def structure completion + Python hot-reload API completion; completion instrumentation since PR1)
   const kbengineCompletionImpl = new KBEngineCompletionProvider(
     entityMappingManager,
     dataDictIndex,
@@ -171,8 +171,8 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
           throw error;
         }
       },
-      // RUST-135:resolve 延迟补详情(Rust 条目 → completionItem/resolve
-      // 文档面;TS 条目原样返回,documentation 已在 provide 时装配)。
+      // RUST-135: resolve lazily fills in details (Rust entries → completionItem/resolve
+      // documentation surface; TS entries are returned as-is, documentation already assembled at provide time).
       async resolveCompletionItem(item: vscode.CompletionItem, token: vscode.CancellationToken) {
         return kbengineCompletionImpl.resolveCompletionItem(item, token);
       }
@@ -181,9 +181,9 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(completionProvider);
 
-  // 批159:镜链跳转统一走自建 reveal 命令(不用 vscode.open):showTextDocument
-  // 带 selection 后再显式 revealRange,已打开已定位的目标也强制滚回 ——
-  // 「跳 def → 后退 → 再点没反应」的根因即 vscode.open 对此类目标跳过 reveal。
+  // Batch 159: mirror-chain jumps go through the custom reveal command uniformly (not vscode.open): showTextDocument
+  // with selection followed by an explicit revealRange, forcing even already-open, already-located targets to scroll back —
+  // the root cause of "jump to def → go back → click again does nothing" is exactly vscode.open skipping reveal for such targets.
   context.subscriptions.push(
     vscode.commands.registerCommand(
       KBENGINE_SOURCE_REVEAL_COMMAND,
@@ -191,7 +191,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     )
   );
 
-  // 批159:签名帮助(def 声明方法,括号/逗号触发,预算闸内解析)。
+  // Batch 159: signature help (def-declared methods, triggered by parens/comma, resolved inside the budget gate).
   const kbengineSignatureHelpImpl = new KBEngineSignatureHelpProvider(entityMappingManager);
   const signatureHelpProvider = vscode.languages.registerSignatureHelpProvider(
     pythonDocumentSelector,
@@ -219,10 +219,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(signatureHelpProvider);
 
-  // 注册悬停文档提供者（.def/xml 与 Python 实体脚本均可查看 hook 文档;
-  // 注入实体映射管理器后,python def 声明行的「实体 def 声明的 X 方法」
-  // 标注走与 RPC CodeLens 同一把形参闸门;PR1 起带 hover 打点;GLOBDATA-002
-  // 起注入数据字典键索引做键类型悬停）
+  // Register hover documentation provider (hook docs viewable in .def/xml and Python entity scripts;
+  // with the entity mapping manager injected, the "method X declared by entity def" annotation on a python def declaration line
+  // goes through the same formal-parameter gate as the RPC CodeLens; hover instrumentation since PR1; since GLOBDATA-002
+  // the data dictionary key index is injected for key type hovers)
   const kbengineHoverImpl = new KBEngineHoverProvider(
     entityMappingManager,
     dataDictIndex,
@@ -244,10 +244,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
           documentVersion: document.version
         });
         try {
-          // IDE-MET-003:hover 分支耗时经 per-request 计时器直传进 provider,
-          // 落到 operation.subPhases(总耗时仍由 operation.elapsedMs 承担)。
-          // C-23/CELL-14 注记挂靠走共享入口——直呼 provideHoverTimed 会绕过
-          // 两层注记(2026-11-12 真机验收实锤的装配漂移,勿回退)。
+          // IDE-MET-003: hover branch timings are passed straight into the provider via a per-request timer,
+          // landing in operation.subPhases (total time still carried by operation.elapsedMs).
+          // C-23/CELL-14 annotation attachment goes through the shared entry — calling provideHoverTimed directly would bypass
+          // both annotation layers (assembly drift confirmed by the 2026-11-12 real-machine acceptance, do not revert).
           const result = await provideHoverWithNotes(
             kbengineHoverImpl.provideHoverTimed(document, position, token, {
               start: label => operation.startSubPhase(label)
@@ -266,18 +266,18 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(hoverProvider);
 
-  // 元件 kbengine.xml / 引擎 kbengine_defaults.xml 字段悬浮文档(批112 用户令:
-  // 悬停配置字段显示引擎源码注释整理的作用说明)
+  // Hover docs for component kbengine.xml / engine kbengine_defaults.xml fields (batch 112 user order:
+  // hovering a config field shows a curated explanation of its purpose from engine source comments)
   const serverConfigHoverProvider = vscode.languages.registerHoverProvider(
     SERVER_CONFIG_SELECTOR,
     new ServerConfigHoverProvider()
   );
   context.subscriptions.push(serverConfigHoverProvider);
 
-  // KBEXP-1 启动参数悬浮/补全(用户令 2026-11-02;KB-001 第六篇):.sh/.bat
-  // 启动脚本链里的 --cid/--gus/--hide/--KBE_* 与 KBE_ROOT/KBE_RES_PATH/
-  // KBE_BIN_PATH/KBE_TIMING_METHOD/UID/UUID 文档悬浮与补全;开关
-  // kbengine.hover.startupScript(默认开),装配即注册(提供者自读开关)。
+  // KBEXP-1 startup argument hover/completion (user order 2026-11-02; KB-001 chapter 6): --cid/--gus/--hide/--KBE_* in the
+  // .sh/.bat startup script chain plus KBE_ROOT/KBE_RES_PATH/
+  // KBE_BIN_PATH/KBE_TIMING_METHOD/UID/UUID doc hover and completion; switch
+  // kbengine.hover.startupScript (default on), registered at assembly (provider reads the switch itself).
   const startupScriptHoverProvider = vscode.languages.registerHoverProvider(
     [{ language: 'shellscript' }, { language: 'bat' }],
     new StartupScriptHoverProvider()
@@ -289,24 +289,24 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(startupScriptCompletionProvider);
 
-  // 配置 XML 键/枚举补全(KSEM-CFG-04;kbengine*.xml / messages_fixed*.xml,
-  // 选择器与上面 def/python/shell 补全零交集;开关 kbengine.configCompletion)。
+  // Config XML key/enum completion (KSEM-CFG-04; kbengine*.xml / messages_fixed*.xml,
+  // selectors disjoint from the def/python/shell completions above; switch kbengine.configCompletion).
   const configCompletionProvider = vscode.languages.registerCompletionItemProvider(
     CONFIG_COMPLETION_SELECTORS,
     new ConfigCompletionProvider()
   );
   context.subscriptions.push(configCompletionProvider);
 
-  // 配置来源跳转(KSEM-CFG-06;配置 key → defaults 声明行 + 最终配置虚拟
-  // 文档生效值行;纯读,无开关,选择器同补全面)
+  // Config origin jump (KSEM-CFG-06; config key → defaults declaration line + the effective value line in the final-config virtual
+  // document; read-only, no switch, selector same as the completion surface)
   const configDefinitionProvider = vscode.languages.registerDefinitionProvider(
     CONFIG_DEFINITION_SELECTORS,
     new ConfigDefinitionProvider()
   );
   context.subscriptions.push(configDefinitionProvider);
 
-  // 注册定义跳转提供者（.def 文件）
-  // PR1 打点:definition(.def 导航面)。结果原样透传。
+  // Register definition provider (.def files)
+  // PR1 instrumentation: definition (.def navigation surface). Results passed through unchanged.
   const kbengineDefinitionImpl = new KBEngineDefinitionProvider(entityMappingManager);
   const definitionProvider = vscode.languages.registerDefinitionProvider(
     definitionNavigationSelector,
@@ -329,10 +329,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(definitionProvider);
 
-  // Python 方法使用优先跳实现；属性、声明与实现缺失时保留 .def 导航。
-  // PR5:共享调度器注入 + 首扫后台化(激活即排程,Definition 首查不等全量)。
-  // SCAN-RESUME-001:断点控制器挂 index-cache/scan-progress(与 BG-WARM 磁盘
-  // 缓存同根);构造零 IO,断点读写只发生在全扫内部(门控放行后的扫描面)。
+  // Python method usage prefers jumping to the implementation; keep .def navigation when the property, declaration, or implementation is missing.
+  // PR5: shared scheduler injection + first scan moved to the background (scheduled at activation, the first Definition query does not wait for the full scan).
+  // SCAN-RESUME-001: checkpoint controller attached to index-cache/scan-progress (same root as the BG-WARM disk
+  // cache); construction does zero IO, checkpoint read/write only happens inside the full scan (the scan surface after the gate opens).
   const scanProgressDir = context.globalStorageUri?.fsPath
     ? path.join(context.globalStorageUri.fsPath, INDEX_CACHE_DIR_NAME, SCAN_PROGRESS_DIR_NAME)
     : null;
@@ -344,25 +344,25 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
           String(context.extension?.packageJSON?.version ?? 'dev')
         )
       : undefined,
-    // INDEX-DISCIPLINE-001 ③:语法门配置(kbengine.index.syntaxGate,默认开)。
+    // INDEX-DISCIPLINE-001 (3): syntax gate config (kbengine.index.syntaxGate, default on).
     () => vscode.workspace.getConfiguration('kbengine.index').get<boolean>('syntaxGate', true)
   );
-  // INDEX-DISCIPLINE-001 ①:索引重扫合并器——push 面只收「已落盘」信号
-  // (onDidSave + watcher 外部写盘);决策核 Rust 主路径,TS 薄壳持状态。
+  // INDEX-DISCIPLINE-001 (1): index rescan merger — the push surface only accepts "already on disk" signals
+  // (onDidSave + watcher external writes); the decision core is the Rust main path, the TS thin shell holds state.
   const indexEventCoalescer = createIndexEventCoalescer({
     isDirty: file => vscode.workspace.textDocuments.find(d => d.fileName === file)?.isDirty ?? false,
     enqueueReindex: file => { void pythonClassIndex.onFileChanged(file); }
   });
   context.subscriptions.push({ dispose: () => indexEventCoalescer.dispose() });
-  // 书 PR-002 门控启动面:特征确认后 entityMapping 首扫 + python 后台全量扫描
-  // 一起放行(与门控前激活期行为一致);负案例(无特征)两者都不启动。
+  // Book PR-002 gated startup surface: once the feature is confirmed, entityMapping first scan + python background full scan
+  // are released together (matching pre-gate activation behavior); in the negative case (no feature) neither starts.
   const startKbEngineIndexing = (): void => {
     entityMappingManager.ensureStartup();
-    // RUST-TRACK-FREEZE-007 刀2:rust 服务轨道下 pythonClassIndex 全量首扫
-    // 不再自启——rust 轨道语言服务面由 kode-server 承接,TS 全量扫描+Rust
-    // 镜像双引擎同时跑是「越来越卡」主因之二。TS 面仍是 rust 失败的回退轨:
-    // pythonClassIndex 首次查询本就幂等懒补扫,回退语义不变,只是把
-    // 「激活即全量」改成「首个 TS 查询才补」。shadow/ts 轨道照旧自启。
+    // RUST-TRACK-FREEZE-007 cut 2: under the rust service track, the pythonClassIndex full first scan
+    // no longer self-starts — the rust track's language service surface is handled by kode-server, and TS full scan + Rust
+    // mirror engines running together was a second main cause of "getting slower and slower". The TS surface remains the fallback track when rust fails:
+    // pythonClassIndex's first query was already an idempotent lazy catch-up scan, the fallback semantics are unchanged; we only move
+    // from "full scan at activation" to "catch up on the first TS query". The shadow/ts track still self-starts as before.
     if (
       resolveBackendMode(
         vscode.workspace.getConfiguration('kbengine.core').get<string>('backend')
@@ -371,20 +371,20 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     ) {
       pythonClassIndex.scheduleBackgroundScan();
     }
-    // 书 PR-002 ③:深扫描缓存激活期预热——首查交互不再付 20000 条目有界
-    // walk(巨仓实测 40.5ms/次);结果同源 scanCache,只挪时机不挪语义。
-    // RUST-001:激活段不得同步执行全仓 walk——预热改走 Rust 有界扫描器
-    // (异步、5s 超时、代际/缓存新值守卫),Rust 不可用则留给交互路径
-    // 既有冷扫描兜底,不在激活链上阻塞宿主事件循环。
+    // Book PR-002 (3): deep-scan cache warmed at activation — the first query no longer pays a bounded
+    // 20000-entry walk at interaction time (measured 40.5ms per walk on a huge repo); results come from the same scanCache, only the timing moves, not the semantics.
+    // RUST-001: the activation phase must not run a full-repo walk synchronously — warmup moves to the Rust bounded scanner
+    // (async, 5s timeout, generation/fresh-cache-value guards); if Rust is unavailable, leave it to the interactive path's
+    // existing cold-scan fallback, never blocking the host event loop on the activation chain.
     for (const folder of vscode.workspace.workspaceFolders ?? []) {
       const rootPath = folder?.uri?.fsPath;
       if (rootPath) {
         void preheatDiscoveryScanActivation(rootPath).catch(() => undefined);
       }
     }
-    // IDE-SCH-006:schema 快照后台预热——首扫完成后逐实体以非交互优先级入队,
-    // 冷 schema 计算不再发生在首次悬停/打开;交互任务优先(编辑高峰让路),
-    // 逐实体一条任务天然分块,dispose 即取消。
+    // IDE-SCH-006: background schema snapshot warmup — after the first scan finishes, entities are queued one by one at non-interactive priority,
+    // so cold schema computation no longer happens on first hover/open; interactive tasks take priority (yielding during editing peaks),
+    // one task per entity chunks work naturally, and dispose cancels.
     void entityMappingManager.waitForInitialScan().then(() => {
       for (const folder of vscode.workspace.workspaceFolders ?? []) {
         const rootPath = folder?.uri?.fsPath;
@@ -427,12 +427,12 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(pythonDefinitionProvider);
   let pythonIndexWatchers: vscode.Disposable[] = [];
-  // IDE-SNP-008:watcher 原始通知先入本索引的合并器(同 URI 同 kind 的重复
-  // 通知只应用一次;窗口内 kind 变化补投终态),pythonClassIndex 经订阅收单。
+  // IDE-SNP-008: raw watcher notifications enter this index's merger first (duplicate notifications with the same URI and kind
+  // apply once; a kind change inside the window delivers the final state), pythonClassIndex receives them via subscription.
   const pythonIndexFileEvents = createSharedFileEventMerger();
-  // 文件变化元信息(方案 B):热更审计与 python 索引日志共用同一行格式。
-  // scriptRoot 取 tempEdit 的脚本资源根(与双名称解析同口径),留空由解析器
-  // 按 `<assetsRoot>/scripts` 约定兜底;assetsRoot 每次现取(配置热切换)。
+  // File-change metadata (plan B): hot-reload audit and the python index log share the same line format.
+  // scriptRoot takes tempEdit's script resource root (same alignment as dual-name resolution); when empty, the resolver
+  // falls back to the `<assetsRoot>/scripts` convention; assetsRoot is read fresh each time (hot config switching).
   const fileChangeMetaResolver = createFileChangeMetaResolver({
     scriptRoot: () =>
       readTempEditReloadSettings(
@@ -450,33 +450,33 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
         pythonClassIndex.invalidate(event.fsPath);
         return;
       }
-      // INDEX-DISCIPLINE-001 ①②:外部写盘经合并器收口(不再直喂索引)——
-      // 300ms 窗口同文件并一,dirty(编辑中)尾随顺延,flush 按最近修改
-      // 落队尾;重索引统一 onFileChanged(语法门同面)。
+      // INDEX-DISCIPLINE-001 (1)(2): external writes are funneled through the merger (no longer fed straight into the index) —
+      // same-file events coalesce within the 300ms window, dirty (mid-edit) ones trail and defer, flush lands at the tail by most recent modification,
+      // and reindexing goes through onFileChanged uniformly (same surface as the syntax gate).
       indexEventCoalescer.push(event.fsPath);
     }) },
-    // INDEX-DISCIPLINE-001 ②:保存落盘才是重索引触发面(编辑事件只在
-    // pythonClassIndex.onDocumentChanged 标脏登记,零重索引);保存信号
-    // 同走合并器(格式化链多连保、保存+watcher 双报只并一)。
+    // INDEX-DISCIPLINE-001 (2): the save-to-disk is the actual reindex trigger (edit events only register dirty in
+    // pythonClassIndex.onDocumentChanged, zero reindexing); save signals
+    // also go through the merger (format-on-save multi-streaks and save+watcher double reports coalesce to one).
     vscode.workspace.onDidSaveTextDocument(document => {
       if (document.languageId === 'python' || document.fileName.toLowerCase().endsWith('.py')) {
         indexEventCoalescer.push(document.fileName);
       }
     }),
-    // 文件变化元信息(方案 B):索引事件的元信息行沿用既有 jumpLog 开关与
-    // 通道(默认关 → 关时零 IO、不新增设置项)。与上面的索引接线分属两个
-    // 订阅者:老消费端同步收单的口径不动,元信息解析是懒异步的。
+    // File-change metadata (plan B): metadata lines for index events reuse the existing jumpLog switch and
+    // channel (default off → zero IO when off, no new setting). Separate subscribers from the index wiring above:
+    // the legacy consumers' synchronous receipt stays untouched, while metadata parsing is lazy and async.
     { dispose: pythonIndexFileEvents.subscribe(event => {
       logIndexFileChangeMeta(fileChangeMetaResolver, event);
     }) }
   );
-  // KODE-PERF 重复扫描抑制(KB-GC-001):watcher 集是 patterns 的纯函数,
-  // 同签名重建是空转(伴随 invalidate+全量重扫)。两条面:
-  // ① 签名守卫:patterns(工作区 glob + 外部根 RelativePattern 集)未变时
-  //    跳过整组拆除重建——foldersChanged 空事件/同配置重复通知不再触发重扫;
-  // ② 排除目录出口过滤:PY_SCAN_EXCLUDED_DIRS(node_modules/.git/out/dist 等)
-  //    命中的路径事件在 watcher 出口即丢弃,不进合并器/消费索引(消费面各自
-  //    内部早有同口径过滤,这里把空转挡在最上游)。
+  // KODE-PERF duplicate scan suppression (KB-GC-001): the watcher set is a pure function of patterns,
+  // rebuilding with the same signature is wasted work (with an invalidate + full rescan attached). Two facets:
+  // (1) signature guard: when patterns (workspace globs + external root RelativePattern set) are unchanged,
+  //    skip tearing down and rebuilding the whole group — empty foldersChanged events / duplicate same-config notifications no longer trigger rescans;
+  // (2) excluded-directory exit filter: path events hitting PY_SCAN_EXCLUDED_DIRS (node_modules/.git/out/dist, etc.)
+  //    are dropped right at the watcher exit, never reaching the merger or the consuming indexes (each consumer already
+  //    filters the same way internally; this blocks the wasted work at the very upstream).
   let lastWatcherSignature: string | null = null;
   const watchPythonIndex = () => {
     const patterns: vscode.GlobPattern[] = [
@@ -499,9 +499,9 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     }
   };
   watchPythonIndex();
-  // IDE-SNP-009:统一移除根通知——根移除事件一次广播,各消费索引订阅后
-  // 定向摘除(实体/语义走 removeRoot(IDX-015 路径),Python 索引走 removeRoot
-  // 定向摘文件),不再整库失效等重扫自愈
+  // IDE-SNP-009: unified root-removal notification — the removal event is broadcast once, and each consuming index subscribes to
+  // surgically remove its entries (entities/semantics use removeRoot (IDX-015 path), the Python index uses removeRoot
+  // to drop files individually), no more whole-store invalidation waiting for a rescan to self-heal
   // Activation gate pass flag (ADVREV-R2): the activation-time gate is
   // evaluated once and a no-folder window always fails it; a folder added
   // later gets one re-evaluation against the new folder set (never re-run
@@ -526,27 +526,27 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     { dispose: () => rootRemovals.dispose() },
     { dispose: rootRemovals.subscribe(event => { entityMappingManager.removeRoot(event.rootPath); }) },
     { dispose: rootRemovals.subscribe(event => { pythonClassIndex.removeRoot(event.rootPath); }) },
-    // IDE-RES-008:根移除同时释放 documentStore 派生缓存——该根下文档快照
-    // (源码文本/行索引)与 entities/def 解析缓存不再被长会话持有(文档可能
-    // 仍开着,下次访问按空快照重建重解析)
+    // IDE-RES-008: root removal also releases documentStore-derived caches — document snapshots under that root
+    // (source text/line index) and entities/def parse caches are no longer held across long sessions (the document may
+    // still be open; the next access rebuilds from an empty snapshot and re-parses)
     { dispose: rootRemovals.subscribe(event => { releaseDocumentsUnderRoot(event.rootPath); }) },
     { dispose: () => pythonIndexWatchers.forEach(watcher => watcher.dispose()) },
     vscode.workspace.onDidCloseTextDocument(document => pythonClassIndex.onDocumentClosed(document)),
-    // KODE-DICTTYPE-001:文档关闭即弃普通 dict 分析缓存(与 globalData 索引同生命周期)
+    // KODE-DICTTYPE-001: closing the document drops the plain dict analysis cache (same lifecycle as the globalData index)
     vscode.workspace.onDidCloseTextDocument(document => dictValueTypes.close(document)),
     vscode.workspace.onDidChangeWorkspaceFolders(event => {
       resetScanRootCache();
-      // IDE-IDX-015/IDE-SNP-009:移除的根经统一通知整根摘除各索引记录(留存根原样保留)
+      // IDE-IDX-015/IDE-SNP-009: removed roots are stripped whole from every index via the unified notification (surviving roots kept as-is)
       const removedFolders = (event as { removed?: ReadonlyArray<{ uri: { fsPath: string } }> }).removed ?? [];
       for (const folder of removedFolders) {
         rootRemovals.emit(folder.uri.fsPath);
       }
-      // 新增根保持既有发现面:全量失效触发增量发现;纯移除事件不再整库失效
+      // Added roots keep the existing discovery surface: full invalidation triggers incremental discovery; pure removal events no longer invalidate the whole store
       const addedFolders = (event as { added?: ReadonlyArray<{ uri: { fsPath: string } }> }).added ?? [];
       if (addedFolders.length > 0) {
         pythonClassIndex.invalidate();
       }
-      // IDE-SNP-010:根集变化是快照隐性输入,generation 前进使持旧快照的消费端判过期
+      // IDE-SNP-010: the root set is a hidden snapshot input; advancing generation makes consumers holding older snapshots see them as stale
       if (removedFolders.length > 0 || addedFolders.length > 0) {
         bumpRootConfigGeneration('workspace-folders');
       }
@@ -573,10 +573,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   // machinery; the late-folder re-evaluation lives in the folder handler above.
   startIndexingIfGated();
 
-  // RPC 方法标记(批126 用户令:Python 侧函数看不出哪些是 def 声明的
-  // RPC):在实现脚本里命中 def 方法声明的声明行上方出一行可点 CodeLens
-  // (区块/Exposed/来源 def,点击回声明),普通函数不出;批154 起配独立
-  // 开关 kbengine.codeLens.rpc,实例留在具名变量供配置监听 fire
+  // RPC method markers (batch 126 user order: from the Python side you cannot tell which functions are declared by a def
+  // RPC): above a def method declaration line hit in the implementation script, emit one clickable CodeLens line
+  // (block/Exposed/source def, click to jump back to the declaration); plain functions get none; since batch 154 an independent
+  // switch kbengine.codeLens.rpc, with the instance kept in a named variable for the config listener to fire
   const rpcCodeLensProviderImpl = new RpcCodeLensProvider(entityMappingManager);
   const rpcCodeLensProvider = vscode.languages.registerCodeLensProvider(
     pythonDocumentSelector,
@@ -601,10 +601,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   context.subscriptions.push(showCallChainCommand);
   context.subscriptions.push(callChainController);
 
-  // 属性访问标记(批135 用户令:types.xml 能跳到代码,代码侧没有等价的反向
-  // 标记):self.<属性> 访问处出一行 CodeLens,标 def 声明的类型与可见域,
-  // 点击回 def 声明行;只认 self.<属性> 形态,与属性 F12 同口径;批154 起
-  // 配独立开关 kbengine.codeLens.property
+  // Property access markers (batch 135 user order: types.xml can jump to code, but code had no equivalent reverse
+  // marker): emit one CodeLens line at self.<property> accesses, showing the def-declared type and visibility domains,
+  // clicking jumps back to the def declaration line; only the self.<property> form is recognized, same alignment as property F12; since batch 154
+  // an independent switch kbengine.codeLens.property
   const propertyCodeLensProviderImpl = new PropertyCodeLensProvider(entityMappingManager);
   const propertyCodeLensProvider = vscode.languages.registerCodeLensProvider(
     pythonDocumentSelector,
@@ -612,10 +612,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(propertyCodeLensProvider);
 
-  // MRO-CHAIN(用户令 2026-11-18):mixin 链执行序镜——方法 def 声明行出
-  // 「链 N: A → B → C」(MRO 序过滤出定义者=遍历/super() 接力的真实执行
-  // 序),点击 QuickPick 按位次跳全部落点。批154 口径独立开关
-  // kbengine.codeLens.mroChain,配置监听 fire 即时生效
+  // MRO-CHAIN (user order 2026-11-18): mixin chain execution-order mirror — a method's def declaration line shows
+  // "chain N: A → B → C" (the MRO-order filter of defining classes = the real execution order of traversal/super() relaying),
+  // clicking opens a QuickPick that jumps to every site by position. Batch 154 alignment: independent switch
+  // kbengine.codeLens.mroChain, taking effect immediately when the config listener fires
   const mroChainCodeLensProviderImpl = new MroChainCodeLensProvider(pythonClassIndex);
   const mroChainCodeLensProvider = vscode.languages.registerCodeLensProvider(
     pythonDocumentSelector,
@@ -628,25 +628,25 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(mroChainRevealCommand);
 
-  // 进程归属面(PROC-TAG-001 → PROC-BREADCRUMB-001,用户令 2026-11-18):
-  // 头部 CodeLens 渲染面已移除(面包屑合成根常驻可见,头部镜属重复展示);
-  // python 侧合成根 provider(scripts/<role> 布局命中才出节点,判不出零
-  // 干扰 Pylance)与 def 侧(references.ts KBEngineDocumentSymbolProvider
-  // 头部插根)同一条纯核判定链
+  // Process ownership surface (PROC-TAG-001 → PROC-BREADCRUMB-001, user order 2026-11-18):
+  // the header CodeLens render surface is removed (the breadcrumb synthetic root is always visible, so a header mirror is duplicate display);
+  // the python-side synthetic root provider (nodes only when the scripts/<role> layout matches, zero
+  // interference with Pylance when undetectable) and the def side (references.ts KBEngineDocumentSymbolProvider
+  // inserting the root in the header) share one pure-core decision chain
   const processBreadcrumbPythonSymbolProvider = vscode.languages.registerDocumentSymbolProvider(
     pythonDocumentSelector,
     new ProcessBreadcrumbPythonSymbolProvider()
   );
   context.subscriptions.push(processBreadcrumbPythonSymbolProvider);
-  // base↔cell 快捷键切换命令(FILE-TIME-001 批,用户令 2026-11-17):与
-  // 面包屑同一条判定链,键位在 package.json keybindings(ctrl+alt+shift+b/c)
+  // base↔cell hotkey toggle command (FILE-TIME-001 batch, user order 2026-11-17): the same
+  // decision chain as the breadcrumb, keybindings in package.json (ctrl+alt+shift+b/c)
   registerProcessOwnershipSwitchCommands(context);
-  // 标题栏对端跳转按钮(PROC-BREADCRUMB-002 标题栏载体,用户裁定):置
-  // canOpenCell/canOpenBase 上下文键,editor/title 菜单 when 消费
+  // Title-bar peer jump button (PROC-BREADCRUMB-002 title-bar carrier, user ruling): sets
+  // the canOpenCell/canOpenBase context keys, consumed by the editor/title menu when clause
   registerProcessOwnershipTitleContext(context);
-  // 面包屑对端跳转按钮(PROC-BREADCRUMB-002,用户令 2026-11-25「点击无法
-  // 跳转到对应的同名文件」):DocumentSymbol 无 command 面,首行 CodeLens
-  // 按钮执行已注册的 openCell/openBase;与热更状态镜同行平铺
+  // Breadcrumb peer jump button (PROC-BREADCRUMB-002, user order 2026-11-25 "clicking cannot
+  // jump to the corresponding same-named file"): DocumentSymbol has no command surface, so a first-line CodeLens
+  // button runs the registered openCell/openBase; laid flat on the same line as the hot-reload status mirror
   const processSwitchLensProviderImpl = new ProcessOwnershipSwitchCodeLensProvider();
   const processSwitchLensProvider = vscode.languages.registerCodeLensProvider(
     pythonDocumentSelector,
@@ -654,23 +654,23 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(processSwitchLensProvider);
 
-  // 文件顶部修改时间镜已并入热更状态镜(FILE-TIME-001,2026-11-25 用户裁定:
-  // 首行两镜合并,修改时间成为热更镜尾部段,不再单独占一行)。独立
-  // kbengine.codeLens.fileModifiedTime 开关键退役(CONFIG-DEDUP 同款:键删除,
-  // docs 注记并入去向;shared.ts 读取面保留隐藏覆盖不留死开关)
+  // The file-top modified-time mirror has merged into the hot-reload status mirror (FILE-TIME-001, 2026-11-25 user ruling:
+  // the two first-line mirrors merge, modified time becomes a tail segment of the hot-reload mirror, no longer its own line). The independent
+  // kbengine.codeLens.fileModifiedTime switch key retires (CONFIG-DEDUP style: key deleted,
+  // docs notes merged into the destination; shared.ts readers keep the hidden override so no dead switch remains)
 
-  // 引擎 SPI 函数标注镜(KODE-CFG-015,用户令 2026-11-03):被引擎以 SPI
-  // 模式调用的入口模块级函数(getEntryScript() 36 方法表,KODE-CFG-012)
-  // 声明行上标「引擎 SPI · <方法> · <触发时机>」,组件角色由配置派生
-  // entryScripts 推导(派生未就绪回落路径启发式);普通函数与表外方法不出;
-  // 独立开关 kbengine.codeLens.engineSpi
+  // Engine SPI function marker mirror (KODE-CFG-015, user order 2026-11-03): module-level entry functions invoked by the engine in SPI
+  // mode (the getEntryScript() 36-method table, KODE-CFG-012)
+  // get a "Engine SPI · <method> · <trigger point>" label on the declaration line; the component role derives from the config's
+  // entryScripts (falling back to path heuristics while derivation is not ready); plain functions and off-table methods get none;
+  // independent switch kbengine.codeLens.engineSpi
   const engineSpiCodeLensProviderImpl = new EngineSpiCodeLensProvider();
   const engineSpiCodeLensProvider = vscode.languages.registerCodeLensProvider(
     pythonDocumentSelector,
     engineSpiCodeLensProviderImpl
   );
   context.subscriptions.push(engineSpiCodeLensProvider, engineSpiCodeLensProviderImpl);
-  // 镜点击仅弹信息(引擎侧调用点不在本仓,无源码可跳):显示 SPI 身份与触发时机
+  // Mirror click only shows info (the engine-side call sites are not in this repo, no source to jump to): displays the SPI identity and trigger point
   const showEngineSpiCommand = vscode.commands.registerCommand(
     'kbengine.python.showEngineSpi',
     (uri?: vscode.Uri, _line?: number, methodName?: string, title?: string) => {
@@ -681,11 +681,11 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(showEngineSpiCommand);
 
-  // 事件回调标记(批154 从 RPC 镜链返回值里拆出独立注册):addEvent/
-  // registerEvent 的回调 def 声明处标「事件回调 · EV_X」、emitEvent 处标
-  // 监听数,独立开关 kbengine.codeLens.eventCallbacks,与 RPC 互不影响
-  // IDE-EVT-012:事件 CodeLens 复用统一文件索引(全仓扫描入口只此一份)
-  // 预启动错峰窗:激活后等冷窗(首查/首扫/Pylance 初始化)过去再入队全量扫描
+  // Event callback markers (batch 154 split out of the RPC mirror chain's return value into an independent registration): at addEvent/
+  // registerEvent callback def declarations label "event callback · EV_X", at emitEvent label the
+  // listener count; independent switch kbengine.codeLens.eventCallbacks, independent of RPC
+  // IDE-EVT-012: event CodeLens reuses the unified file index (exactly one full-repo scan entry)
+  // Pre-start stagger window: after activation, wait for the cold window (first query/first scan/Pylance init) to pass before queueing the full scan
   const WORKSPACE_PRESTART_GRACE_MS = 8_000;
   const sharedWorkspaceIndex = new WorkspaceIndex();
   const eventCodeLensProviderImpl = new EventCodeLensProvider(sharedWorkspaceIndex);
@@ -695,17 +695,17 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(eventCodeLensProvider, eventCodeLensProviderImpl);
   context.subscriptions.push(sharedWorkspaceIndex);
-  // IDE-AUD-036:共享事件索引(WorkspaceIndex)也收统一根移除通知——该根缓存
-  // 条目定向摘除,在途 B 回包按版本作废,其他根原样保留(R2-F11 覆盖共享事件索引)。
+  // IDE-AUD-036: the shared event index (WorkspaceIndex) also receives the unified root-removal notification — cache entries under that root
+  // are surgically removed, in-flight B replies are invalidated by version, other roots kept as-is (R2-F11 covers the shared event index).
   context.subscriptions.push(
     { dispose: rootRemovals.subscribe(event => { sharedWorkspaceIndex.removeRoot(event.rootPath); }) }
   );
-  // EVT-012 冷路径(2026-10-28 审核整改;同日现场联合重验修订):共享索引
-  // 首扫提前到启动期后台队列(KBEngine 特征门控与首扫口径一致),首次交互
-  // CodeLens 不再是全仓扫描的触发点。激活瞬间入队会让该任务与 python 首扫
-  // /文件发现在同一冷窗互踩(现场联合重验:冷首查 1189ms→2526ms 且预算内
-  // 0 目标),故延迟 8s 错峰——首用交互扫描(RequestLocal)先行,预启动只
-  // 在冷窗之后补位。门控外工作区保持懒启动:无事件调用的纯 Python 仓零后台扫描。
+  // EVT-012 cold path (2026-10-28 audit remediation; revised same day by joint on-site re-verification): the shared index's
+  // first scan moved up to the startup-time background queue (same gating and scan alignment as the KBEngine feature), so the first interaction
+  // CodeLens is no longer the trigger for a full-repo scan. Queueing at the instant of activation would make that task collide with the python first scan
+  // /file discovery inside the same cold window (joint on-site re-verification: cold first query 1189ms→2526ms with 0
+  // targets in budget), hence the 8s stagger delay — the first-use interactive scan (RequestLocal) goes first, and pre-start only
+  // fills in after the cold window. Workspaces outside the gate stay lazy: a pure Python repo without event calls gets zero background scanning.
   void shouldStartKbEngineIndexing().then(gated => {
     if (!gated) { return; }
     const grace = setTimeout(() => {
@@ -716,7 +716,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
           try {
             await sharedWorkspaceIndex.ensureStarted();
           } catch {
-            // 首扫失败不拖垮启动:交互侧首用时仍可按需重扫(幂等)
+            // A failed first scan does not drag down startup: the interactive side can still rescan on demand at first use (idempotent)
           }
         }
       }).wait.catch(() => undefined);
@@ -724,11 +724,11 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     context.subscriptions.push({ dispose: (): void => clearTimeout(grace) });
   });
 
-  // types.xml 类型声明行的引用反扫镜(批134 用户拍板「形态 + 引用反扫
-  // CodeLens」):声明行上方列真实使用(实体.属性 → 落库表.列),点击开
-  // schema 文档定位到列;批154 起配独立开关 kbengine.codeLens.typesXml。
-  // IDE-ARC-005:def/types.xml/entities.xml 全仓 watcher 归装配线模块统一
-  // 建/释放(provider 不私建第二套全仓服务),impl 实例一并入 subscriptions
+  // Reverse reference scan mirror for types.xml type declaration lines (batch 134 user ruling "shape + reference back-scan
+  // CodeLens"): real usages listed above the declaration line (entity.property → persisted table.column), clicking opens
+  // the schema document at that column; an independent switch kbengine.codeLens.typesXml since batch 154.
+  // IDE-ARC-005: the def/types.xml/entities.xml full-repo watchers belong to the assembly module for unified
+  // creation/disposal (providers never build a second set of full-repo services), with impl instances also going into subscriptions
   const typesXmlCodeLensProviderImpl = new TypesXmlCodeLensProvider();
   const typesXmlCodeLensProvider = vscode.languages.registerCodeLensProvider(
     [{ language: 'xml', scheme: 'file', pattern: '**/types.xml' }],
@@ -739,15 +739,15 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     registerTypeStorageIndexWatchers(() => typesXmlCodeLensProviderImpl.fireConfigurationChanged())
   );
 
-  // 生成桩的来源镜(T-05):声明/字段行上方保留原始 types.xml 行,点击
-  // 直接跳原始声明;禁止从生成行号反推来源。
+  // Source mirror for generated stubs (T-05): the original types.xml line is kept above declaration/field lines; clicking
+  // jumps straight to the original declaration; deriving the source from generated line numbers is forbidden.
   const generatedSourceLensProviderImpl = new GeneratedSourceCodeLensProvider(
     PYTHON_TYPE_STUB_FILE_NAME,
     buildPythonTypeStubPlan(
       getCustomTypeInfos(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '')
     ).entries,
     [],
-    // KR-AUD-78:来源镜按渲染期记录的真实行映射,不再硬编码 0/2
+    // KR-AUD-78: the source mirror uses the real line mapping recorded at render time, no longer hardcoding 0/2
     buildPythonTypeStubLineMap(
       buildPythonTypeStubPlan(
         getCustomTypeInfos(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? '')
@@ -760,10 +760,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(generatedSourceLensProvider);
 
-  // types.xml 数据类型 inlay hints(批154 用户令 todo:7):python 侧
-  // self.<属性> 访问处原位渲染 def 声明的 <Type> 取值,与属性 F12 同索引;
-  // 一枚独立开关 kbengine.inlayHints.typeData(默认开),inlay 无变更事件,
-  // provider 现读配置下一次渲染即生效,不需要配置监听 fire
+  // types.xml data type inlay hints (batch 154 user order todo:7): on the python side,
+  // self.<property> accesses render the def-declared <Type> value in place, same index as property F12;
+  // one independent switch kbengine.inlayHints.typeData (default on); inlay has no change event,
+  // the provider reads config fresh and it applies on the next render — no config listener fire needed
   const typeInlayHintsProviderInstance = new PythonTypeInlayHintsProvider(
     entityMappingManager, dataDictIndex, dictValueTypes
   );
@@ -772,57 +772,57 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
     typeInlayHintsProviderInstance
   );
   context.subscriptions.push(typeInlayHintsProvider);
-  // 首显慢根治(2026-11-27 用户反馈):冷启动首答按 1s 预算降级,索引后台
-  // 就绪后 fire onDidChangeInlayHints——VS Code 自动重拉可见区标注,不用
-  // 用户再动光标。initialScan 完成即通知(幂等;失败也通知,避免死等)。
+  // Root fix for slow first display (2026-11-27 user feedback): cold-start first answer degrades under a 1s budget while the index
+  // finishes in the background and fires onDidChangeInlayHints — VS Code automatically re-pulls visible-range hints, no
+  // need for the user to move the cursor. Notify as soon as initialScan completes (idempotent; also on failure, to avoid waiting forever).
   void entityMappingManager.onIndexReady().finally(() => {
     typeInlayHintsProviderInstance.notifyIndexReady();
   });
 
-  // KODE-SYN-005:KBEngine 符号可选领域标记(轻量装饰试点)——def 属性/
-  // RPC 接收者/生命周期钩子/有身份的数据字典键四个面,编辑器装饰层与
-  // Pylance 分层共存(不占 semantic token 命名空间,RUST-148 默认关闭决策
-  // 保持);独立开关 kbengine.domainMarkers.enabled(默认关,可选试点),
-  // 解析未命中/索引未就绪一律零装饰不猜
+  // KODE-SYN-005: optional domain markers for KBEngine symbols (lightweight decoration pilot) — four surfaces: def properties/
+  // RPC receivers/lifecycle hooks/identified data dictionary keys; the editor decoration layer coexists layered with
+  // Pylance (no semantic token namespace used; the RUST-148 default-off decision
+  // is preserved); independent switch kbengine.domainMarkers.enabled (default off, optional pilot);
+  // a parse miss or a not-ready index always means zero decoration, no guessing
   setupKbengineDomainMarkers(context, { entityMappingManager, dataDictIndex });
 
-  // 内建属性行内类型提示(用户令 2026-10-21 形态升级单 ③):self.<内建属性>
-  // 访问处 `: <type>` inlay,与 hover 同一命中底座;独立开关
-  // kbengine.python.builtinTypeInlayHints(默认开)且受总闸
-  // kbengine.entity.builtinProperties 双控,provider 现读配置下一次渲染即生效
+  // Built-in property inline type hints (user order 2026-10-21 shape-upgrade item (3)): self.<builtin property>
+  // accesses get a `: <type>` inlay on the same hit base as hover; independent switch
+  // kbengine.python.builtinTypeInlayHints (default on), further double-gated by
+  // kbengine.entity.builtinProperties; the provider reads config fresh and it applies on the next render
   const builtinTypeInlayHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,
     new KBEngineBuiltinTypeInlayHintsProvider(entityMappingManager)
   );
   context.subscriptions.push(builtinTypeInlayHintsProvider);
 
-  // def 函数形参 inlay(定义点,用户令 2026-10-27 任务2):entity 脚本区块内
-  // `def foo(self, a, b):` 未标注形参后渲染 def <Arg> 类型,方向反转到定义点;
-  // 独立开关 kbengine.inlayHints.defParams(默认开),provider 现读配置
-  // 下一次渲染即生效,不需要配置监听 fire
+  // def function parameter inlay (at the definition point, user order 2026-10-27 task 2): inside entity script blocks,
+  // unannotated parameters after `def foo(self, a, b):` render the def <Arg> type, direction flipped to the definition point;
+  // independent switch kbengine.inlayHints.defParams (default on), provider reads config fresh
+  // and it applies on the next render, no config listener fire needed
   const defParamInlayHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,
     new DefParamInlayHintsProvider(entityMappingManager)
   );
   context.subscriptions.push(defParamInlayHintsProvider);
 
-  // C-22 def 属性只读视图 inlay(注释锚形态):整行注释锚
-  // `# kode:props-from-def` 行尾渲染该实体 def 根级属性清单(纯渲染,事实源
-  // = .def);独立开关 kbengine.inlayHints.defProps(默认开),provider 现读
-  // 配置下一次渲染即生效,不需要配置监听 fire
+  // C-22 def property read-only view inlay (comment-anchor form): the whole-line comment anchor
+  // `# kode:props-from-def` gets the entity's def root-level property list rendered at end of line (pure render, source of truth
+  // = the .def); independent switch kbengine.inlayHints.defProps (default on), provider reads
+  // config fresh and it applies on the next render, no config listener fire needed
   const defPropsInlayHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,
     new DefPropsInlayHintsProvider(entityMappingManager)
   );
   context.subscriptions.push(defPropsInlayHintsProvider);
 
-  // RUST-144 批 4 语义 token:python 结构符号(class/function/method/
-  // parameter/macro+declaration/async)交 VSCode 语义高亮;决策核在
-  // backend/semanticTokens.ts(与 Rust golden 对拍同源),类型/修饰全用
-  // 标准内建名无 contributes 声明面;独立开关 kbengine.semanticTokens.
-  // enabled 默认关(python 语义 token 常由 Pylance 提供,冲突矩阵
-  // RUST-148 裁定前 opt-in),provider 内按文档版本缓存(批 3 成本评测
-  // 结论:重算只发生在版本变更),现读配置下一次请求即生效
+  // RUST-144 batch 4 semantic tokens: python structural symbols (class/function/method/
+  // parameter/macro+declaration/async) handed to VSCode semantic highlighting; the decision core is in
+  // backend/semanticTokens.ts (same source as the Rust golden comparison), types/modifiers all use
+  // standard builtin names with no contributes declaration surface; independent switch kbengine.semanticTokens.
+  // enabled defaults off (python semantic tokens usually come from Pylance; per the conflict matrix
+  // this stays opt-in until the RUST-148 ruling), cached per document version inside the provider (batch 3 cost evaluation
+  // conclusion: recompute only happens on version change); reads config fresh and applies on the next request
   const semanticTokensProvider = vscode.languages.registerDocumentSemanticTokensProvider(
     pythonDocumentSelector,
     new SemanticTokensProvider(),
@@ -839,22 +839,22 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(inferredTypeInlayHintsProvider);
 
-  // cellData 复制属性提示(2026-11-10 用户报障收编):base 侧
-  // self.y = self.cellData["x"] 的 y 是 cell 侧 def 字段 x 的副本,赋值行与
-  // 裸访问处淡色小字「复制属性 x: <type> · <domains>」;cellData["key"] 处
-  // 渲染 key 的 def 面。分析核与方向违规诊断同源;永不下划线(用户令),
-  // 独立开关 kbengine.inlayHints.propertyShadow(默认开)且受
-  // kbengine.propertyDirectionDiagnostics 双控,provider 现读配置
-  // 下一次渲染即生效,不需要配置监听 fire
+  // cellData copied-property hints (folded in from the 2026-11-10 user bug report): on the base side,
+  // the y in self.y = self.cellData["x"] is a copy of the cell-side def field x; the assignment line and
+  // bare accesses show faint small text "copied property x: <type> · <domains>"; at cellData["key"]
+  // render the key's def face. The analysis core is shared with the direction-violation diagnostics; never underlined (user order),
+  // independent switch kbengine.inlayHints.propertyShadow (default on), further gated by
+  // kbengine.propertyDirectionDiagnostics; provider reads config fresh
+  // and it applies on the next render, no config listener fire needed
   const propertyShadowInlayHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,
     new KBEnginePropertyShadowInlayHintsProvider(entityMappingManager)
   );
   context.subscriptions.push(propertyShadowInlayHintsProvider);
 
-  // 批 ③:Proxy 内部属性提示(__ACCOUNT_NAME__/__PASSWORD__ → 「内部属性 ·
-  // Proxy」+ 项目副本 Proxy.pyi 导航)。跳转面用批142 的三级来源解析同链
-  // (设置 > 环境变量 > 托管默认),用户自指目录的副本同样可跳
+  // Batch (3): Proxy internal property hints (__ACCOUNT_NAME__/__PASSWORD__ → "internal property ·
+  // Proxy" + navigation to the project copy Proxy.pyi). The jump surface uses batch 142's three-tier source resolution chain
+  // (settings > environment variables > managed default); copies under a user-designated directory are equally jumpable
   const proxyInternalAttrHintsProvider = vscode.languages.registerInlayHintsProvider(
     pythonDocumentSelector,
     new KBEngineProxyInternalAttrHintsProvider({
@@ -883,16 +883,16 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(callHierarchyProvider);
 
-  // IDE-NAV-001:def 原生引用查询(Shift+F12)——统一符号身份链复用,
-  // 引用位=python 调用点(getIncomingPythonMethodCalls 既有面)
+  // IDE-NAV-001: def-native references query (Shift+F12) — reuses the unified symbol identity chain,
+  // reference sites = python call sites (the existing getIncomingPythonMethodCalls surface)
   const referencesImpl = new KBEngineReferencesProvider(entityMappingManager, dataDictIndex);
   const referencesProvider = vscode.languages.registerReferenceProvider(
     defDocumentSelector,
     referencesImpl
   );
   context.subscriptions.push(referencesProvider);
-  // GLOBDATA-001:python 文档引用查询(Shift+F12)——数据字典键访问落点
-  // 返回同键族全部写+读点;同一实例双 selector 注册(非字典键落点交回 null)
+  // GLOBDATA-001: python document references query (Shift+F12) — data dictionary key access sites
+  // return all write+read points of the same key family; the same instance registers under two selectors (non-dictionary-key sites return null)
   const pythonReferencesProvider = vscode.languages.registerReferenceProvider(
     { language: 'python', scheme: 'file' },
     referencesImpl
@@ -921,10 +921,10 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(aliasXmlReferencesProvider);
 
-  // KODE-SYN-003:alias.xml 直接编辑能力——条目目标位的类型补全与跳转。
-  // 可解域=内建+types.xml 注册面+本文件先声明条目(引擎单遍装载序同口径,
-  // 后文/前向引用不供货);结构诊断面在 diagnostics 车道
-  // scheduleAliasDiagnostics,本处只挂补全/跳转双 provider。
+  // KODE-SYN-003: direct alias.xml editing — type completion and jump at an entry's target position.
+  // Resolvable domain = builtins + types.xml registered surface + entries declared earlier in this file (same alignment as the engine's single-pass load order;
+  // later text / forward references are not served); the structural diagnostics surface lives in the diagnostics lane at
+  // scheduleAliasDiagnostics; this spot only attaches the completion/jump provider pair.
   const aliasXmlCompletionProvider = vscode.languages.registerCompletionItemProvider(
     { language: 'xml', scheme: 'file', pattern: '**/alias.xml' },
     {
@@ -982,36 +982,36 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
   );
   context.subscriptions.push(aliasXmlDefinitionProvider);
 
-  // IDE-NAV-005:def 文档符号(Outline)——Properties/三方法段容器+段内声明
+  // IDE-NAV-005: def document symbols (Outline) — Properties/three-method section containers plus declarations within sections
   const documentSymbolProvider = vscode.languages.registerDocumentSymbolProvider(
     defDocumentSelector,
     new KBEngineDocumentSymbolProvider()
   );
   context.subscriptions.push(documentSymbolProvider);
 
-  // IDE-NAV-006:工作区符号(Ctrl+T)——已索引 def 符号前缀查询,零全仓扫描
+  // IDE-NAV-006: workspace symbols (Ctrl+T) — prefix query over indexed def symbols, zero full-repo scanning
   const workspaceSymbolProvider = vscode.languages.registerWorkspaceSymbolProvider(
     new KBEngineWorkspaceSymbolProvider(entityMappingManager)
   );
   context.subscriptions.push(workspaceSymbolProvider);
 
-  // IDE-NAV-007:Go to Implementations——def 方法按精确声明身份出实现列表
+  // IDE-NAV-007: Go to Implementations — def methods produce the implementation list by exact declaration identity
   const implementationProvider = vscode.languages.registerImplementationProvider(
     defDocumentSelector,
     new KBEngineImplementationProvider(entityMappingManager)
   );
   context.subscriptions.push(implementationProvider);
 
-  // 注册重命名提供者(.def 属性/方法 F2 重命名,引用面见 defRenamer 头注)
-  // IDE-NAV-011:属性重命名改写已解析 python self 访问,注入 manager
+  // Register rename provider (F2 rename of .def properties/methods; for the references surface see the defRenamer header comment)
+  // IDE-NAV-011: property rename rewrites resolved python self accesses, injecting the manager
   const renameProvider = vscode.languages.registerRenameProvider(
     defDocumentSelector,
     new KBEngineRenameProvider(entityMappingManager)
   );
   context.subscriptions.push(renameProvider);
 
-  // 注册 Python 文件的智能提示提供者（提供来自 .def 的属性和方法）
-  // PR1 打点:completion(python 面)。
+  // Register intellisense providers for Python files (properties and methods coming from the .def)
+  // PR1 instrumentation: completion (python surface).
   const pythonCompletionImpl = new PythonCompletionProvider(entityMappingManager, getEngineApiCatalog());
   const pythonCompletionProvider = vscode.languages.registerCompletionItemProvider(
     { language: 'python', scheme: 'file' },
@@ -1041,7 +1041,7 @@ export function activateLanguageServices(deps: LanguageServicesDeps): LanguageSe
         }
       }
     },
-    '.' // 输入 . 时触发
+    '.' // Triggered when typing .
   );
   context.subscriptions.push(pythonCompletionProvider);
   return {
