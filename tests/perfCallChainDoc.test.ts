@@ -641,7 +641,10 @@ const ANCHORS: Array<[string, number, string]> = [
   // 2026-11-13(KSEM-STRUCT-03):fdKeyHit 臂注册表前移 +2 行(注释+customTypes
   // const,provideDefinition 260/provideDefinitionTracedImpl 312 不变)→ 其后锚点
   // +2(真位重探 829/935,出处随 baseline 锁步)。
-  ['src/languageProviders/pythonDefinition.ts', 962, '层0 接收者段闸'],
+  // 2026-12-05(I18N-DRAIN anchor batch): line 962 comment translated to
+  // English, expected text follows the translation (line numbers unchanged,
+  // zero churn).
+  ['src/languageProviders/pythonDefinition.ts', 962, 'Tier-0 receiver-section gate'],
   // 2026-11-18(P0 故障 C):pythonDefinition.ts 属性探针抽 runPropertyProbes
   // 闭包 + 首扫兜底闸由 5s 全量完成闸(withInitialScanTimeout)改交互预算
   // (withInteractiveScanBudget)净 +20 → 锚点 1068 → 1088,符号同改;前两个锚

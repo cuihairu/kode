@@ -959,10 +959,10 @@ export class PythonDefinitionProvider implements vscode.DefinitionProvider {
     );
     const defTimer = jumpTimeStart();
 
-    // ── 层0 接收者段闸(用户令 2026-10-21):self.cell./self.base./self.client.
-    // 调用的候选只认对应区块(CellMethods/BaseMethods/ClientMethods)的 def 声明,
-    // 段不符不跳;属性子探不做(接收者段不是属性),段过滤先行于一切后续闸。
-    // 实现层(python-mro/file-scope)不感知段,命中段内声明后直接落 def 声明行。
+    // ── Tier-0 receiver-section gate (user order 2026-10-21): self.cell./self.base./self.client.
+    // call candidates accept only def declarations from the matching section
+    // (CellMethods/BaseMethods/ClientMethods); a mismatch skips; no property sub-probe (receiver
+    // section is not a property); the impl layer (python-mro/file-scope) is section-unaware: a section-internal hit lands directly on the def line; the section filter precedes all later gates.
     if (receiver) {
       const receiverParts: string[] = [`receiver=self.${receiver.receiver} → ${receiver.section}`];
       const receiverProbes: Array<{
