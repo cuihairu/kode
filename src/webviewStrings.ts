@@ -440,8 +440,17 @@ const zh = {
     statusConnected: 'watcher 已响应',
     statusMachineOnly: '仅 machine 可见',
     statusNoProcess: '无此进程',
+    statusStale: '采样缺失(保留中)',
     poolsUnavailable: 'watcher 无返回,池计数不显示',
-    deltaLabel: '环比'
+    deltaLabel: '环比',
+    rangeLabel: '范围',
+    lastSample: '最后采样',
+    noSampleYet: '尚无采样',
+    failedBeatUnit: '拍未采样',
+    frozenTag: '数据冻结',
+    samplingDead: '采样断流,正在自动重试',
+    leakPrefix: '疑似内存泄漏：',
+    leakSuffix: '(5m/15m 双窗确认)'
   }
 };
 
@@ -867,8 +876,17 @@ const en: typeof zh = {
     statusConnected: 'watcher responded',
     statusMachineOnly: 'machine only',
     statusNoProcess: 'no process',
+    statusStale: 'samples missing (kept)',
     poolsUnavailable: 'No watcher response; pool counters hidden',
-    deltaLabel: 'delta'
+    deltaLabel: 'delta',
+    rangeLabel: 'Range',
+    lastSample: 'Last sample',
+    noSampleYet: 'no samples yet',
+    failedBeatUnit: 'failed beats',
+    frozenTag: 'data frozen',
+    samplingDead: 'Sampling dead — retrying automatically',
+    leakPrefix: 'Possible memory leak: ',
+    leakSuffix: ' (5m/15m dual-window confirmed)'
   }
 };
 

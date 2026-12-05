@@ -390,13 +390,17 @@ telnet 的展示面(独立树视图、状态灯、面板)只在配置显式开 t
 
 ### 内存监控
 
-内存监控面板(`kbengine.memoryMonitor.show`,右栏 webview)与服务器监控共用同一条数据面(MEMMON-002):machine UDP 广播本就持续采样各组件(CPU / RSS(`usedmem`)/ 实体数(`extradata`)),watcher TCP 查询补充组件明细——不再建 telnet 会话,无需密码/端口配置,也没有自造采样器。面板展示数字卡(当前 RSS / 窗口峰值 / 实体总数 / 采样频率,各带环比 delta)、60 秒 canvas 折线图(青色 RSS 主线 + 紫色虚线实体数右轴 + 灰色虚线窗口峰值线)与 cellapp watcher 的对象池计数 chip(`objectPools/Witness` + `objectPools/EntityRef`;watcher 无返回时 chip 如实隐藏,绝不编造)。顶栏按钮切换绘制的实例,每个配置的组件类型按发现的实例展开(绿点=有采样且 watcher 已响应,黄点=仅 machine 可见,红点=扫描无此实例);所有配置实例并行累积,切换不清曲线;暂停停采样保留曲线,清空清当前曲线。machine discovery 未发现组件时面板如实提示(machine :20086 不可达)。
+内存监控面板(`kbengine.memoryMonitor.show`,右栏 webview)与服务器监控共用同一条数据面(MEMMON-002):machine UDP 广播本就持续采样各组件(CPU / RSS(`usedmem`)/ 实体数(`extradata`)),watcher TCP 查询补充组件明细——不再建 telnet 会话,无需密码/端口配置,也没有自造采样器。面板展示数字卡(当前 RSS / 窗口峰值 / 实体总数 / 采样频率,各带环比 delta)、60 秒 canvas 折线图(青色 RSS 主线 + 紫色虚线实体数右轴 + 灰色虚线窗口峰值线)与 cellapp watcher 的对象池计数 chip(`objectPools/Witness` + `objectPools/EntityRef`;watcher 无返回时 chip 如实隐藏,绝不编造)。顶栏按钮切换绘制的实例,每个配置的组件类型按发现的实例展开(绿点=有采样且 watcher 已响应,黄点=仅 machine 可见,红点=扫描无此实例);所有配置实例并行累积,切换不清曲线;暂停停采样保留曲线,清空清当前曲线。machine discovery 未发现组件时面板如实提示(machine :20086 不可达)。可靠性批(MEMMON-RELIA-001)新增:60s/5m/15m/1h 时间范围选择(在 `windowSeconds` 采样环上按 1s/5s/30s 桶聚合),采样落盘 `.kbengine/memmon/memmon.db`(Node >= 22 用 SQLite,旧宿主回退 jsonl——重开面板回填真实历史,断流段画库里数据,保留期走 `retentionDays`),心跳行(最后采样时间+连续失败拍数;连续 3 拍失败亮红色采样断流条,RSS 连续 180 拍零变化亮「数据冻结」标记),消失 10 秒内的实例按钮灰点保留(`stale` 态),以及内存泄漏告警(`leakAlertMbPer5Min` 每 5 分钟 MB 数,跨 5m/15m 双窗确认,横幅+可选 VS Code 警告)。
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `kbengine.memoryMonitor.sampleHz` | number | `1` | 采样频率(Hz);`0.5` = 每 2 秒一次,`2` = 每秒两次。改动从下一个采样周期生效 |
 | `kbengine.memoryMonitor.defaultTargets` | string[] | `["baseapp", "cellapp"]` | 面板展示按钮的组件类型,按 machine discovery 发现的实例展开 |
 | `kbengine.memoryMonitor.autoStart` | string | `"off"` | telnet 探针首次报告活组件时自动启动内存监控:`off` 仅手动、`panel` 自动打开面板一次(本会话手动关闭后不再自动弹)、`background` 静默采样(稍后手动打开面板即见已累积历史,不弹窗) |
+| `kbengine.memoryMonitor.windowSeconds` | number | `300` | 采样环历史窗口秒数;面板时间范围选择(60s/5m/15m/1h)在其上按 1s/5s/30s 桶聚合绘制 |
+| `kbengine.memoryMonitor.retentionDays` | number | `7` | 内存采样落盘保留天数(`.kbengine/memmon/memmon.db`,Node >= 22 用 SQLite,旧宿主回退 jsonl);超期分段删除 |
+| `kbengine.memoryMonitor.leakAlertMbPer5Min` | number | `10` | 内存泄漏告警阈值:每 5 分钟持续增长 MB 数(5m/15m 双窗回归斜率) |
+| `kbengine.memoryMonitor.leakAlertShowWarning` | boolean | `true` | 泄漏告警触发时同时弹 VS Code 警告消息 |
 
 ### HTTP 快捷请求
 

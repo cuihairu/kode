@@ -11,435 +11,105 @@
  * The panel only draws (canvas must not use CSS variables — var(--xx)
  * silently fails in 2D contexts, literal colors only).
  *
+ * The controller/data core lives in ./memoryMonitorController (vscode-free,
+ * so the real-machine harness drives the exact production logic); this
+ * module re-exports it and owns the vscode shell + production wiring:
+ * persistence under `.kbengine/memmon` (MEMMON-RELIA-001 ③), the config
+ * reads (windowSeconds / retentionDays / leak threshold), the leak warning
+ * linkage, and the webview faces added by the reliability pass — time-range
+ * selector (60s/5m/15m/1h), heartbeat line (last sample + failed beats +
+ * frozen tag), and the alert bar (sampling-dead red / leak yellow).
+ *
  * - Buttons: one per configured component type (kbengine.memoryMonitor.
  *   defaultTargets, default baseapp+cellapp) expanded into discovered
- *   instances (fullName cellapp1/baseapp1...); a type with no live
- *   instance keeps a red-dot placeholder button;
+ *   instances; a type with no live instance keeps a red-dot placeholder
+ *   button; recently-seen instances stay grayed instead of vanishing;
  * - All selected-type instances accumulate in parallel: switching buttons
  *   never clears curves, only changes which window is drawn;
  * - Sample beats: fixed 500ms base beat, one scan every N beats by
  *   kbengine.memoryMonitor.sampleHz (0.5/1/2) — Hz is read fresh every
  *   beat so a config change takes effect on the next sample;
  * - Status dot: green = sample present and watcher responded, yellow =
- *   machine-only (alive, watcher silent), red = absent from the scan;
+ *   machine-only (alive, watcher silent), gray = stale (kept sticky), red =
+ *   absent from the scan;
  * - Pause: stop scanning, keep curves; Clear: drop the selected curve.
  */
 
 import * as vscode from 'vscode';
+import path from 'node:path';
 import {
-  ComponentMetricsSource,
-  ComponentSample,
-  ComponentScan
-} from './backend/componentMetricsSource';
+  MemoryMonitorController,
+  type LeakAlert,
+  type MemoryMonitorDeps
+} from './memoryMonitorController';
+import { createMetricsStore } from './backend/memmonStore';
+import { ComponentMetricsSource } from './backend/componentMetricsSource';
 import { randomNonce, toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings, type WebviewLocale } from './webviewStrings';
 
+export {
+  // Re-exported for the existing import surface (tests + harness); the
+  // definitions live in the vscode-free controller module.
+  bucketForRange,
+  capacityFor,
+  computeYRange,
+  expandTargets,
+  FROZEN_BEATS,
+  HEARTBEAT_DEAD_BEATS,
+  MemoryMonitorController,
+  MEMORY_WINDOW_DEFAULT_SECONDS,
+  MemorySampleWindow,
+  PANEL_RANGES_S,
+  STICKY_KEEP_MS
+} from './memoryMonitorController';
+export type {
+  HeartbeatState,
+  LeakAlert,
+  MemoryMonitorDeps,
+  MemoryMonitorTarget,
+  MetricsSourceLike,
+  MonitorDotState,
+  WindowEntry,
+  YRange
+} from './memoryMonitorController';
+
 export const MEMORY_MONITOR_COMMAND = 'kbengine.memoryMonitor.show';
 
-/** One top-bar button (= one discovered instance of a configured type; absent type = placeholder row) */
-export interface MemoryMonitorTarget {
-  /** Draw key: instance fullName (cellapp1) or `<type>#down` placeholder */
-  key: string;
-  /** Configured component type name (cellapp/baseapp/...) */
-  component: string;
-  /** Button label (instance fullName, or the type name when absent) */
-  label: string;
-}
-
-/** Top-bar status dot: green=sample+watcher / yellow=machine-only (watcher silent) / red=no such instance in the scan */
-export type MonitorDotState = 'ok' | 'warn' | 'err';
-
-/** Minimal source surface (real = ComponentMetricsSource; tests inject a fake) */
-export interface MetricsSourceLike {
-  refreshOnce(): Promise<ComponentScan | null>;
-  addScanListener(listener: (scan: ComponentScan) => void): () => void;
-  addErrorListener(listener: (error: Error) => void): () => void;
-  dispose(): void;
-}
-
-export interface MemoryMonitorDeps {
-  /** Configured component type names (kbengine.memoryMonitor.defaultTargets) */
-  resolveTargets(): string[];
-  /** Sample frequency Hz (read fresh every beat; config change takes effect next sample; 0.5/1/2) */
-  getSampleHz(): number;
-  /** Webview outlet (parsed data only reaches the panel) */
-  post(message: unknown): void;
-  /** Shared data face factory (production = ComponentMetricsSource; tests inject a fake) */
-  createSource(): MetricsSourceLike;
-  /** Unavailable-face wording: null = no components found, Error = discovery failure */
-  formatUnavailable(error: Error | null): string;
-  timers?: {
-    setInterval(callback: () => void, ms: number): unknown;
-    clearInterval(handle: unknown): void;
+/**
+ * Production deps: config reads (fresh on every access — a config change
+ * takes effect from the next read, mirroring the sampleHz beat contract),
+ * the persistence store under <workspace>/.kbengine/memmon, and the host
+ * warning linkage for leak alarms. Shared by the attached panel and the
+ * background controller so both faces behave identically.
+ */
+function productionDeps(post: (message: unknown) => void, locale: WebviewLocale): MemoryMonitorDeps {
+  const config = (): vscode.WorkspaceConfiguration => vscode.workspace.getConfiguration('kbengine');
+  return {
+    resolveTargets: () => config().get<string[]>('memoryMonitor.defaultTargets', ['baseapp', 'cellapp']),
+    getSampleHz: () => config().get<number>('memoryMonitor.sampleHz', 1),
+    getWindowSeconds: () => config().get<number>('memoryMonitor.windowSeconds', 300),
+    getRetentionDays: () => config().get<number>('memoryMonitor.retentionDays', 7),
+    getLeakThresholdMbPer5Min: () =>
+      config().get<number>('memoryMonitor.leakAlertMbPer5Min', 10),
+    createStore: () => {
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      return root ? createMetricsStore(path.join(root, '.kbengine', 'memmon')) : null;
+    },
+    onLeakAlert: (alert: LeakAlert) => {
+      if (config().get<boolean>('memoryMonitor.leakAlertShowWarning', true)) {
+        void vscode.window.showWarningMessage(
+          strings(locale).memoryMonitor.leakPrefix +
+            `${alert.component} +${alert.mbPer5Min}MB/5min` +
+            strings(locale).memoryMonitor.leakSuffix
+        );
+      }
+    },
+    post,
+    createSource: () => new ComponentMetricsSource(),
+    formatUnavailable: error =>
+      error !== null ? error.message : strings(locale).memoryMonitor.noTargets
   };
-}
-
-/** 60-point sample window (60s @ 1Hz; fixed capacity, oldest slides out on overflow) */
-export const MEMORY_WINDOW_CAPACITY = 60;
-
-/** Per-instance sliding window of RSS + entity samples */
-export class MemorySampleWindow {
-  private readonly rssKb: number[] = [];
-  private readonly entities: number[] = [];
-
-  constructor(private readonly capacity: number = MEMORY_WINDOW_CAPACITY) {}
-
-  push(sample: { rssKb: number; entities: number }): void {
-    this.rssKb.push(sample.rssKb);
-    this.entities.push(sample.entities);
-    const overflow = this.rssKb.length - this.capacity;
-    if (overflow > 0) {
-      this.rssKb.splice(0, overflow);
-      this.entities.splice(0, overflow);
-    }
-  }
-
-  get length(): number {
-    return this.rssKb.length;
-  }
-
-  rss(): number[] {
-    return [...this.rssKb];
-  }
-
-  entitiesSeries(): number[] {
-    return [...this.entities];
-  }
-
-  /** Window maximum of the RSS series (same source for the peak line and peak card) */
-  windowPeakKb(): number | null {
-    return this.rssKb.length > 0 ? Math.max(...this.rssKb) : null;
-  }
-
-  clear(): void {
-    this.rssKb.length = 0;
-    this.entities.length = 0;
-  }
-}
-
-export interface YRange {
-  lo: number;
-  hi: number;
-  step: number;
-}
-
-/**
- * Auto Y range: never anchored at 0 (follows the data window); tick steps
- * take tidy 1/2/2.5/5x10^n values (same algorithm as prototype panel.html;
- * minSpan pads tiny data; lo clamps at 0 — memory has no negatives).
- * Empty data returns null (caller draws no axis, invents nothing).
- */
-export function computeYRange(values: readonly number[], minSpan: number): YRange | null {
-  if (values.length === 0) {
-    return null;
-  }
-  const dataMin = Math.min(...values);
-  const dataMax = Math.max(...values, dataMin + minSpan);
-  const rawRange = dataMax - dataMin;
-  const padded = rawRange * 1.25;
-  const magnitude = Math.pow(10, Math.floor(Math.log10(padded / 3)));
-  let step = magnitude * 10;
-  for (const candidate of [1, 2, 2.5, 5, 10]) {
-    if (magnitude * candidate >= padded / 3) {
-      step = magnitude * candidate;
-      break;
-    }
-  }
-  const lo = Math.max(0, Math.floor((dataMin - rawRange * 0.08) / step) * step);
-  const hi = Math.ceil((dataMax + rawRange * 0.12) / step) * step;
-  return { lo, hi, step };
-}
-
-export class MemoryMonitorController {
-  private targets: MemoryMonitorTarget[] = [];
-  private selectedKey: string | null = null;
-  /** Per-instance windows: every configured instance accumulates in parallel */
-  private readonly windows = new Map<string, MemorySampleWindow>();
-  /** Latest sample per instance (dots + pool chips read this) */
-  private readonly latest = new Map<string, ComponentSample>();
-  private unavailable: string | null = null;
-  private postedUnavailable: string | null = null;
-  private paused = false;
-  private sampleTimer: unknown = null;
-  private disposed = false;
-  private readonly timers: NonNullable<MemoryMonitorDeps['timers']>;
-  private readonly offScan: () => void;
-  private readonly offError: () => void;
-
-  constructor(private deps: MemoryMonitorDeps) {
-    this.timers = deps.timers ?? {
-      setInterval: (callback, ms) => setInterval(callback, ms),
-      clearInterval: handle => clearInterval(handle as NodeJS.Timeout)
-    };
-    const source = deps.createSource();
-    this.source = source;
-    this.offScan = source.addScanListener(scan => this.handleScan(scan));
-    this.offError = source.addErrorListener(error => this.handleError(error));
-  }
-
-  private readonly source: MetricsSourceLike;
-
-  /**
-   * Runtime post face for auto-start (MEMMON-AUTO-001): the background
-   * controller is constructed with a no-op post; when a panel attaches,
-   * rebindPost swaps deps.post (the postX helpers read deps.post directly)
-   * to the real webview, and when the panel goes away it drops back to the
-   * no-op while sampling continues. deps is deliberately mutable
-   * (non-readonly) for this face swap.
-   */
-  rebindPost(post: (message: unknown) => void): void {
-    this.deps.post = post;
-    // Clear the dedup memo so the rebound face receives the current
-    // unavailable wording instead of swallowing it as "already sent".
-    this.postedUnavailable = null;
-  }
-
-  /**
-   * Push the full current state to the (just rebound) post face: init +
-   * unavailable + status + selected. Used when a panel attaches to an
-   * already-sampling background controller — start() must NOT run again
-   * (it would restart the sampling timer), the panel just needs the data.
-   */
-  resendState(): void {
-    if (this.disposed) {
-      return;
-    }
-    // Clear the dedup memo, then re-run the four post paths so the freshly
-    // attached webview receives everything the background run accumulated.
-    this.postedUnavailable = null;
-    this.postInit();
-    this.postUnavailable();
-    this.postStatus();
-    this.postSelected();
-  }
-
-  /** Panel open: placeholder buttons + first scan + sampling beats */
-  start(): void {
-    if (this.disposed) {
-      return;
-    }
-    this.targets = expandTargets(this.deps.resolveTargets(), []);
-    this.postInit();
-    this.startSamplingTimer();
-  }
-
-  dispose(): void {
-    this.disposed = true;
-    this.stopSamplingTimer();
-    this.offScan();
-    this.offError();
-    this.source.dispose();
-  }
-
-  getTargets(): MemoryMonitorTarget[] {
-    return this.targets;
-  }
-
-  getSelectedKey(): string | null {
-    return this.selectedKey;
-  }
-
-  isPaused(): boolean {
-    return this.paused;
-  }
-
-  /** Panel→extension: select a button (windows keep accumulating, only the drawn one changes) */
-  select(key: string): void {
-    if (this.disposed || !this.targets.some(target => target.key === key)) {
-      return;
-    }
-    this.selectedKey = key;
-    this.postInit();
-    this.postSelected();
-  }
-
-  /** Panel→extension: pause/resume (stop scanning, keep curves) */
-  setPaused(value: boolean): void {
-    this.paused = value;
-    this.postInit();
-  }
-
-  /** Panel→extension: clear the selected data window */
-  clearWindow(): void {
-    const key = this.selectedKey;
-    if (key !== null) {
-      this.windows.get(key)?.clear();
-    }
-    this.deps.post({ command: 'clear' });
-    this.postSelected();
-  }
-
-  /** Panel→extension: one scan on demand */
-  refreshOnce(): void {
-    void this.source.refreshOnce();
-  }
-
-  // ------------------------------------------------------------------
-  // Scan consumption
-  // ------------------------------------------------------------------
-
-  private handleScan(scan: ComponentScan): void {
-    if (this.disposed) {
-      return;
-    }
-    if (scan.samples.length === 0) {
-      this.unavailable = this.deps.formatUnavailable(null);
-    } else {
-      this.unavailable = null;
-    }
-    this.postUnavailable();
-    this.latest.clear();
-    for (const sample of scan.samples) {
-      this.latest.set(sample.component, sample);
-      let window = this.windows.get(sample.component);
-      if (!window) {
-        window = new MemorySampleWindow();
-        this.windows.set(sample.component, window);
-      }
-      window.push({ rssKb: sample.rssKb, entities: sample.entityCount });
-    }
-    // Rebuild buttons from the configured types x discovered instances;
-    // keep the selection when its instance is still alive.
-    const previousSelection = this.selectedKey;
-    this.targets = expandTargets(this.deps.resolveTargets(), scan.samples);
-    if (previousSelection === null || !this.targets.some(target => target.key === previousSelection)) {
-      this.selectedKey = this.targets.length > 0 ? this.targets[0].key : null;
-    }
-    this.postInit();
-    this.postStatus();
-    this.postSelected();
-  }
-
-  private handleError(error: Error): void {
-    if (this.disposed) {
-      return;
-    }
-    this.unavailable = this.deps.formatUnavailable(error);
-    this.postUnavailable();
-    this.postStatus();
-  }
-
-  /** Unavailable face rides to the panel only when the wording changes (no per-beat chatter). */
-  private postUnavailable(): void {
-    if (this.unavailable === this.postedUnavailable) {
-      return;
-    }
-    this.postedUnavailable = this.unavailable;
-    this.deps.post({ command: 'unavailable', reason: this.unavailable });
-  }
-
-  /** Status dots: ok=sample+watcher / warn=machine-only / err=absent from the scan */
-  private postStatus(): void {
-    const states: Record<string, MonitorDotState> = {};
-    for (const target of this.targets) {
-      const sample = this.latest.get(target.key);
-      if (!sample) {
-        states[target.key] = 'err';
-      } else {
-        states[target.key] = sample.watcherResponded ? 'ok' : 'warn';
-      }
-    }
-    this.deps.post({ command: 'status', states });
-  }
-
-  /** Draw the selected button's window + pool chips (placeholder buttons draw empty faces) */
-  private postSelected(): void {
-    const key = this.selectedKey;
-    const sample = key !== null ? this.latest.get(key) : undefined;
-    const window = key !== null ? this.windows.get(key) : undefined;
-    const rss = window ? window.rss() : [];
-    const entities = window ? window.entitiesSeries() : [];
-    this.deps.post({
-      command: 'window',
-      rssKb: rss,
-      entities,
-      rssRange: computeYRange(rss, 6),
-      entRange: computeYRange(entities, 4)
-    });
-    // Pool counters come only from a responding watcher (cellapp); never
-    // invented for silent watchers or non-cellapp instances.
-    if (sample?.poolsAvailable) {
-      this.deps.post({
-        command: 'pools',
-        available: true,
-        counters: sample.objectPools.map(pool => ({
-          type: pool.type,
-          size: pool.size,
-          memoryBytes: pool.memoryBytes
-        }))
-      });
-    } else {
-      this.deps.post({ command: 'pools', available: false, counters: [] });
-    }
-  }
-
-  private startSamplingTimer(): void {
-    if (this.sampleTimer !== null) {
-      return;
-    }
-    // Fixed 500ms base beat, one scan every N beats by frequency (0.5Hz=4,
-    // 1Hz=2, 2Hz=1): frequency is read fresh every beat so a config change
-    // takes effect on the next sample, no activation-time snapshot
-    let beat = 0;
-    this.sampleTimer = this.timers.setInterval(() => {
-      beat += 1;
-      if (this.disposed || this.paused) {
-        return;
-      }
-      const hz = clampHz(this.deps.getSampleHz());
-      const beatsPerSample = Math.max(1, Math.round(2 / hz));
-      if (beat % beatsPerSample !== 0) {
-        return;
-      }
-      void this.source.refreshOnce();
-    }, 500);
-  }
-
-  private stopSamplingTimer(): void {
-    if (this.sampleTimer !== null) {
-      this.timers.clearInterval(this.sampleTimer);
-      this.sampleTimer = null;
-    }
-  }
-
-  private postInit(): void {
-    this.deps.post({
-      command: 'init',
-      paused: this.paused,
-      targets: this.targets.map(({ key, label }) => ({ key, label })),
-      selected: this.selectedKey,
-      hz: clampHz(this.deps.getSampleHz()),
-      unavailable: this.unavailable
-    });
-  }
-}
-
-function clampHz(hz: number): number {
-  return Math.min(Math.max(hz, 0.1), 5);
-}
-
-/**
- * Target derivation: configured component types expanded by the latest
- * scan into instance buttons keyed by fullName; a type with no live
- * instance keeps one placeholder button (`<type>#down`, red dot).
- */
-export function expandTargets(
-  configured: ReadonlyArray<string>,
-  samples: ReadonlyArray<ComponentSample>
-): MemoryMonitorTarget[] {
-  const targets: MemoryMonitorTarget[] = [];
-  for (const component of configured) {
-    const instances = samples.filter(sample => sample.componentTypeName === component);
-    if (instances.length === 0) {
-      targets.push({ key: `${component}#down`, component, label: component });
-      continue;
-    }
-    for (const instance of instances) {
-      targets.push({ key: instance.component, component, label: instance.component });
-    }
-  }
-  return targets;
 }
 
 // ---------------------------------------------------------------------------
@@ -447,9 +117,10 @@ export function expandTargets(
 // ---------------------------------------------------------------------------
 
 interface MonitorPanelMessage {
-  command: 'select' | 'pause' | 'clear' | 'refresh';
+  command: 'select' | 'pause' | 'clear' | 'refresh' | 'range';
   key?: string;
   value?: boolean;
+  seconds?: number;
 }
 
 export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
@@ -515,20 +186,11 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
     if (this.backgroundController !== null) {
       return;
     }
-    const controller = new MemoryMonitorController({
-      resolveTargets: () =>
-        vscode.workspace
-          .getConfiguration('kbengine')
-          .get<string[]>('memoryMonitor.defaultTargets', ['baseapp', 'cellapp']),
-      getSampleHz: () =>
-        vscode.workspace.getConfiguration('kbengine').get<number>('memoryMonitor.sampleHz', 1),
-      // No webview yet: drop outbound messages. A panel attach rebinds
-      // this face to the real webview (and back to the no-op on dispose).
-      post: () => {},
-      createSource: () => new ComponentMetricsSource(),
-      formatUnavailable: error =>
-        error !== null ? error.message : strings(resolvePanelLocale()).memoryMonitor.noTargets
-    });
+    // No webview yet: the no-op post drops outbound messages; a panel
+    // attach rebinds this face to the real webview (and back on dispose).
+    const controller = new MemoryMonitorController(
+      productionDeps(() => {}, resolvePanelLocale())
+    );
     this.backgroundController = controller;
     controller.start();
   }
@@ -549,20 +211,11 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
       });
       this.controller = adopted;
     } else {
-      const controller = new MemoryMonitorController({
-        resolveTargets: () =>
-          vscode.workspace
-            .getConfiguration('kbengine')
-            .get<string[]>('memoryMonitor.defaultTargets', ['baseapp', 'cellapp']),
-        getSampleHz: () =>
-          vscode.workspace.getConfiguration('kbengine').get<number>('memoryMonitor.sampleHz', 1),
-        post: message => {
+      const controller = new MemoryMonitorController(
+        productionDeps(message => {
           void view.webview.postMessage(message);
-        },
-        createSource: () => new ComponentMetricsSource(),
-        formatUnavailable: error =>
-          error !== null ? error.message : strings(locale).memoryMonitor.noTargets
-      });
+        }, locale)
+      );
       this.controller = controller;
     }
     const controller = this.controller as MemoryMonitorController;
@@ -638,6 +291,10 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
       controller.clearWindow();
       return;
     }
+    if (message.command === 'range' && typeof message.seconds === 'number') {
+      controller.setRange(message.seconds);
+      return;
+    }
     if (message.command === 'refresh') {
       controller.refreshOnce();
     }
@@ -653,7 +310,8 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
 function renderPanelHtml(locale: WebviewLocale): string {
   const nonce = randomNonce();
   const t = strings(locale).memoryMonitor;
-  // Script-side strings only; every other label is inlined directly in HTML
+  // Script-side strings only; every other label is inlined directly in HTML.
+  // Scalar parts only — toJsonForScript is JSON, function members would drop.
   const ui = {
     deltaLabel: t.deltaLabel,
     pause: t.pause,
@@ -661,7 +319,16 @@ function renderPanelHtml(locale: WebviewLocale): string {
     statusConnected: t.statusConnected,
     statusMachineOnly: t.statusMachineOnly,
     statusNoProcess: t.statusNoProcess,
-    poolsUnavailable: t.poolsUnavailable
+    statusStale: t.statusStale,
+    poolsUnavailable: t.poolsUnavailable,
+    rangeLabel: t.rangeLabel,
+    lastSample: t.lastSample,
+    noSampleYet: t.noSampleYet,
+    failedBeatUnit: t.failedBeatUnit,
+    frozenTag: t.frozenTag,
+    samplingDead: t.samplingDead,
+    leakPrefix: t.leakPrefix,
+    leakSuffix: t.leakSuffix
   };
   return `<!DOCTYPE html>
 <html lang="${htmlLang(locale)}">
@@ -692,10 +359,19 @@ function renderPanelHtml(locale: WebviewLocale): string {
   .dot-ok { background: #4ec9b0; }
   .dot-warn { background: #cca700; }
   .dot-err { background: #f14c4c; }
+  .dot-stale { background: #808080; opacity: .55; }
   .paused-badge {
     display: none; padding: 2px 8px; border-radius: 4px;
     background: #cca700; color: #000; font-size: 11px; font-weight: 600;
   }
+  /* Alert bar (MEMMON-RELIA-001 ④⑤): red = sampling dead, yellow = leak/frozen */
+  .alert-bar {
+    display: none; padding: 6px 12px; border-radius: 6px; margin-bottom: 12px;
+    font-size: 12px; font-weight: 600; flex: none;
+  }
+  .alert-bar.alert-dead { display: block; background: rgba(241,76,76,.16); border: 1px solid #f14c4c; color: #f14c4c; }
+  .alert-bar.alert-leak { display: block; background: rgba(204,167,0,.16); border: 1px solid #cca700; color: #cca700; }
+  .alert-bar.alert-frozen { display: block; background: rgba(204,167,0,.10); border: 1px dashed #cca700; color: #cca700; font-weight: 400; }
   /* Number cards (prototype .cards) */
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr)); gap: 10px; margin-bottom: 12px; flex: none; }
   .card {
@@ -720,11 +396,20 @@ function renderPanelHtml(locale: WebviewLocale): string {
   .chart-header .legend { display: flex; gap: 14px; margin-left: auto; }
   .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--kode-fg-3); }
   .legend-swatch { width: 14px; height: 3px; border-radius: 2px; }
+  .range-btn {
+    padding: 1px 8px; border-radius: 4px; border: 1px solid var(--kode-border);
+    background: var(--kode-bg); color: var(--kode-fg-3); cursor: pointer; font-size: 11px;
+  }
+  .range-btn.active { background: var(--kode-accent); border-color: var(--kode-accent); color: #fff; }
   .canvas-wrap { flex: 1; min-height: 0; position: relative; }
   canvas { width: 100%; height: 100%; display: block; }
   .chart-empty {
     position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
     color: var(--kode-fg-3); font-size: 12px;
+  }
+  .chart-frozen {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    color: #cca700; font-size: 13px; background: rgba(204,167,0,.06); pointer-events: none;
   }
   /* Bottom: object pool counters (watcher face) */
   .counters {
@@ -757,8 +442,10 @@ function renderPanelHtml(locale: WebviewLocale): string {
   <span class="paused-badge" id="pausedBadge">${t.pausedBadge}</span>
   <button class="comp-btn" id="pauseBtn">${t.pause}</button>
   <button class="comp-btn" id="clearBtn">${t.clear}</button>
+  <span class="muted" id="heartbeatLine" style="color:var(--kode-fg-3);font-size:11px"></span>
   <span class="muted" id="noTargets" style="display:none;color:var(--kode-fg-3);font-size:11px;max-width:420px"></span>
 </div>
+<div class="alert-bar" id="alertBar"></div>
 <div class="cards">
   <div class="card">
     <div class="label">${t.cardRss}</div>
@@ -783,7 +470,8 @@ function renderPanelHtml(locale: WebviewLocale): string {
 </div>
 <div class="chart-area">
   <div class="chart-header">
-    <span class="label">${t.chartTitle(60)}</span>
+    <span class="label" id="chartTitle">${t.chartTitle(300)}</span>
+    <span id="rangeButtons"></span>
     <div class="legend">
       <div class="legend-item"><span class="legend-swatch" style="background:#4ec9b0"></span>${t.legendRss}</div>
       <div class="legend-item"><span class="legend-swatch" style="background:#c586c0"></span>${t.legendEntities}</div>
@@ -793,6 +481,7 @@ function renderPanelHtml(locale: WebviewLocale): string {
   <div class="canvas-wrap">
     <canvas id="chart"></canvas>
     <div class="chart-empty" id="chartEmpty">${t.emptyChart}</div>
+    <div class="chart-frozen" id="chartFrozen">${t.frozenTag}</div>
   </div>
 </div>
 <div class="counters">
@@ -805,12 +494,20 @@ function renderPanelHtml(locale: WebviewLocale): string {
   const canvas = document.getElementById('chart');
   const ctx = canvas.getContext('2d');
   const emptyEl = document.getElementById('chartEmpty');
+  const frozenEl = document.getElementById('chartFrozen');
   let paused = false;
-  // Data window (extension-side sliding window, 60 points; panel only draws)
+  // Data window (extension-side aggregation, bucketed by the selected range;
+  // panel only draws)
   let rssKb = [], ent = [];
   let rssRange = null, entRange = null;
   let dotStates = {};
   let lastTargets = [], lastSelected = null;
+  let currentRangeS = 300, currentBucketS = 5;
+  let deadState = false, frozenState = false;
+  let leakState = null;
+
+  const RANGE_LABELS = { 60: '60s', 300: '5m', 900: '15m', 3600: '1h' };
+  const RANGE_CHOICES = [60, 300, 900, 3600];
 
   function resize() {
     const r = canvas.parentElement.getBoundingClientRect();
@@ -958,7 +655,10 @@ function renderPanelHtml(locale: WebviewLocale): string {
       const dot = document.createElement('span');
       const state = dotStates[target.key] || 'err';
       dot.className = 'dot dot-' + state;
-      dot.title = state === 'ok' ? ui.statusConnected : state === 'warn' ? ui.statusMachineOnly : ui.statusNoProcess;
+      dot.title = state === 'ok' ? ui.statusConnected
+        : state === 'warn' ? ui.statusMachineOnly
+        : state === 'stale' ? ui.statusStale
+        : ui.statusNoProcess;
       btn.appendChild(dot);
       btn.appendChild(document.createTextNode(target.label));
       btn.addEventListener('click', () => {
@@ -968,6 +668,28 @@ function renderPanelHtml(locale: WebviewLocale): string {
     }
   }
 
+  function renderRangeButtons(activeS) {
+    currentRangeS = activeS;
+    const holder = document.getElementById('rangeButtons');
+    holder.innerHTML = '';
+    for (const seconds of RANGE_CHOICES) {
+      const btn = document.createElement('button');
+      btn.className = 'range-btn' + (seconds === currentRangeS ? ' active' : '');
+      btn.textContent = RANGE_LABELS[seconds] || String(seconds) + 's';
+      btn.addEventListener('click', () => {
+        vscode.postMessage({ command: 'range', seconds });
+      });
+      holder.appendChild(btn);
+      holder.appendChild(document.createTextNode(' '));
+    }
+  }
+
+  function renderChartTitle() {
+    const label = RANGE_LABELS[currentRangeS] || String(currentRangeS) + 's';
+    document.getElementById('chartTitle').textContent =
+      ui.rangeLabel + ': ' + label + ' / ' + currentBucketS + 's';
+  }
+
   function setUnavailable(reason) {
     const el = document.getElementById('noTargets');
     if (reason) {
@@ -975,6 +697,43 @@ function renderPanelHtml(locale: WebviewLocale): string {
       el.style.display = 'inline';
     } else {
       el.style.display = 'none';
+    }
+  }
+
+  function renderHeartbeat(message) {
+    const line = document.getElementById('heartbeatLine');
+    const time = message.lastSampleAt
+      ? new Date(message.lastSampleAt * 1000).toLocaleTimeString()
+      : ui.noSampleYet;
+    let text = ui.lastSample + ' ' + time;
+    if (message.failedBeats > 0) {
+      text += ' · ' + message.failedBeats + ' ' + ui.failedBeatUnit;
+    }
+    if (message.frozen) {
+      text += ' · ' + ui.frozenTag;
+    }
+    line.textContent = text;
+    deadState = message.dead === true;
+    frozenState = message.frozen === true;
+    frozenEl.style.display = frozenState && !deadState ? 'flex' : 'none';
+    renderAlertBar();
+  }
+
+  function renderAlertBar() {
+    const bar = document.getElementById('alertBar');
+    // Priority: sampling dead (red) > leak (yellow) > data frozen (dashed).
+    if (deadState) {
+      bar.className = 'alert-bar alert-dead';
+      bar.textContent = ui.samplingDead;
+    } else if (leakState) {
+      bar.className = 'alert-bar alert-leak';
+      bar.textContent = ui.leakPrefix + leakState.component + ' +' + leakState.mbPer5Min + 'MB/5min' + ui.leakSuffix;
+    } else if (frozenState) {
+      bar.className = 'alert-bar alert-frozen';
+      bar.textContent = ui.frozenTag;
+    } else {
+      bar.className = 'alert-bar';
+      bar.textContent = '';
     }
   }
 
@@ -1001,6 +760,10 @@ function renderPanelHtml(locale: WebviewLocale): string {
         document.getElementById('cardHz').innerHTML =
           message.hz.toFixed(1) + '<span class="unit">Hz</span>';
       }
+      if (typeof message.rangeS === 'number') {
+        renderRangeButtons(message.rangeS);
+        renderChartTitle();
+      }
       return;
     }
     if (message.command === 'unavailable') {
@@ -1017,12 +780,25 @@ function renderPanelHtml(locale: WebviewLocale): string {
       ent = message.entities || [];
       rssRange = message.rssRange || null;
       entRange = message.entRange || null;
+      if (typeof message.bucketS === 'number') {
+        currentBucketS = message.bucketS;
+        renderChartTitle();
+      }
       renderCards();
       draw();
       return;
     }
     if (message.command === 'pools') {
       renderCounters(message);
+      return;
+    }
+    if (message.command === 'heartbeat') {
+      renderHeartbeat(message);
+      return;
+    }
+    if (message.command === 'leak') {
+      leakState = message.active ? { component: message.component, mbPer5Min: message.mbPer5Min } : null;
+      renderAlertBar();
       return;
     }
     if (message.command === 'status') {

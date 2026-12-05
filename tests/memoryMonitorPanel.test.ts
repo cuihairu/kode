@@ -1,14 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  bucketForRange,
+  capacityFor,
   computeYRange,
   expandTargets,
+  FROZEN_BEATS,
+  HEARTBEAT_DEAD_BEATS,
   MemoryMonitorController,
-  MEMORY_WINDOW_CAPACITY,
+  MEMORY_WINDOW_DEFAULT_SECONDS,
   MemorySampleWindow,
+  PANEL_RANGES_S,
+  STICKY_KEEP_MS,
+  type LeakAlert,
   type MemoryMonitorDeps,
   type MemoryMonitorTarget,
   type MetricsSourceLike
 } from '../src/memoryMonitorPanel';
+import type { MemmonSample, MetricsStore } from '../src/backend/memmonStore';
 import type { ComponentSample, ComponentScan } from '../src/backend/componentMetricsSource';
 
 // Memory monitor controller state machine (MEMMON-002 shared data face):
@@ -197,7 +205,10 @@ interface Rig {
   timers: TimerHarness;
   source: FakeSource;
   posts: Array<Record<string, unknown>>;
-  setScan(samples: ComponentSample[]): void;
+  /** Controller clock (deterministic; setScan advances it per scan). */
+  nowMs(): number;
+  /** advanceMs lets slope tests stamp scans at 15s cadence instead of 1s. */
+  setScan(samples: ComponentSample[], advanceMs?: number): void;
   scanError(error: Error): void;
   sampleTimerHandle(): unknown;
 }
@@ -210,6 +221,9 @@ const makeRig = (
   const timers = new TimerHarness();
   const source = new FakeSource();
   const posts: Array<Record<string, unknown>> = [];
+  // Deterministic clock aligned to a 30s bucket boundary (ts 1700000010) so
+  // bucket-aggregation tests can predict bucket membership exactly.
+  let clockMs = 1_700_000_010_000;
   const controller = new MemoryMonitorController({
     resolveTargets: () => configured,
     getSampleHz: () => hz,
@@ -217,10 +231,12 @@ const makeRig = (
     createSource: () => source,
     formatUnavailable: error =>
       error !== null ? `UNAVAILABLE:${error.message}` : 'UNAVAILABLE:none',
+    nowMs: () => clockMs,
     timers,
     ...overrides
   });
-  const pushScan = (samples: ComponentSample[]): void => {
+  const pushScan = (samples: ComponentSample[], advanceMs = 1000): void => {
+    clockMs += advanceMs; // each scan lands one step later (default 1Hz cadence)
     source.emitScan({ samples, discoveredCount: samples.length });
   };
   return {
@@ -228,6 +244,7 @@ const makeRig = (
     timers,
     source,
     posts,
+    nowMs: () => clockMs,
     setScan: pushScan,
     scanError: error => source.emitError(error),
     sampleTimerHandle: () => timers.handleWithMs(500)
@@ -250,8 +267,8 @@ const lastOf = (
 describe('MemorySampleWindow', () => {
   it('slides oldest points out at capacity and reports the window peak', () => {
     const window = new MemorySampleWindow(3);
-    for (const [rss, entities] of [[100, 1], [200, 2], [300, 3], [150, 4]] as const) {
-      window.push({ rssKb: rss, entities });
+    for (const [ts, rss, entities] of [[10, 100, 1], [20, 200, 2], [30, 300, 3], [40, 150, 4]] as const) {
+      window.push({ ts, rssKb: rss, entities });
     }
     expect(window.length).toBe(3);
     expect(window.rss()).toEqual([200, 300, 150]);
@@ -259,17 +276,56 @@ describe('MemorySampleWindow', () => {
     expect(window.windowPeakKb()).toBe(300);
   });
 
-  it('default capacity is 60 points; clear empties everything', () => {
-    expect(MEMORY_WINDOW_CAPACITY).toBe(60);
-    const window = new MemorySampleWindow();
-    for (let i = 0; i < 70; i++) {
-      window.push({ rssKb: i, entities: i });
-    }
-    expect(window.length).toBe(60);
-    expect(window.rss()[0]).toBe(10);
+  it('same-second pushes collapse to the newest row (matches store INSERT OR REPLACE)', () => {
+    const window = new MemorySampleWindow(10);
+    window.push({ ts: 500, rssKb: 100, entities: 1 });
+    window.push({ ts: 500, rssKb: 200, entities: 2 });
+    expect(window.length).toBe(1);
+    expect(window.rss()).toEqual([200]);
+    expect(window.entitiesSeries()).toEqual([2]);
+  });
+
+  it('seedFromRows backfills history; capacity still slides oldest out', () => {
+    const window = new MemorySampleWindow(3);
+    window.seedFromRows([
+      { ts: 10, rssKb: 1, entities: 1 },
+      { ts: 20, rssKb: 2, entities: 2 },
+      { ts: 30, rssKb: 3, entities: 3 }
+    ]);
+    expect(window.rss()).toEqual([1, 2, 3]);
+    // live sample at ts 40 evicts the seeded head, not the live tail
+    window.push({ ts: 40, rssKb: 4, entities: 4 });
+    expect(window.rss()).toEqual([2, 3, 4]);
+  });
+
+  it('default window is 300s; capacity derives from windowSeconds x Hz', () => {
+    expect(MEMORY_WINDOW_DEFAULT_SECONDS).toBe(300);
+    // 300s at 1Hz -> one point per second for the whole window
+    expect(capacityFor(300, 1)).toBe(300);
+    // 60s at 2Hz doubles the point budget
+    expect(capacityFor(60, 2)).toBe(120);
+    // 0.5Hz floors at 30 points so the chart never goes near-empty
+    expect(capacityFor(60, 0.5)).toBe(30);
+    expect(capacityFor(3600, 1)).toBe(3600);
+    const window = new MemorySampleWindow(3);
     window.clear();
     expect(window.length).toBe(0);
     expect(window.windowPeakKb()).toBeNull();
+  });
+
+  it('capacity derives from the configured windowSeconds (config drives the ring)', async () => {
+    const rig = makeRig({ getWindowSeconds: () => 60 }, 1, ['cellapp']);
+    rig.controller.start();
+    for (let i = 0; i < 70; i++) {
+      rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: i, entityCount: i })]);
+    }
+    await flush();
+    rig.controller.select('cellapp1');
+    const window = lastOf(rig.posts, 'window');
+    // 60s window at 1Hz holds exactly 60 points; the 10 oldest slid out
+    expect((window?.rssKb as number[])).toHaveLength(60);
+    expect((window?.rssKb as number[])[0]).toBe(10);
+    expect(rig.controller.getWindowSeconds()).toBe(60);
   });
 });
 
@@ -502,6 +558,8 @@ describe('select and windows', () => {
   it('subsequent scans extend every instance window in parallel', async () => {
     const rig = makeRig({}, 1, ['cellapp']);
     rig.controller.start();
+    // 1s buckets: the assertions below read raw per-second points
+    rig.controller.setRange(60);
     rig.setScan(twoInstances());
     rig.setScan(twoInstances());
     await flush();
@@ -509,19 +567,6 @@ describe('select and windows', () => {
     const window = lastOf(rig.posts, 'window');
     expect(window?.rssKb).toEqual([2000, 2000]);
     expect(window?.entities).toEqual([6, 6]);
-  });
-
-  it('window capacity holds at 60 points per instance', async () => {
-    const rig = makeRig({}, 1, ['cellapp']);
-    rig.controller.start();
-    for (let i = 0; i < 70; i++) {
-      rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: i, entityCount: i })]);
-    }
-    await flush();
-    rig.controller.select('cellapp1');
-    const window = lastOf(rig.posts, 'window');
-    expect((window?.rssKb as number[])).toHaveLength(60);
-    expect((window?.rssKb as number[])[0]).toBe(10);
   });
 
   it('selecting a placeholder (#down) draws an empty face and hides chips', async () => {
@@ -544,15 +589,30 @@ describe('select and windows', () => {
     expect(rig.posts.length).toBe(before);
   });
 
-  it('selection survives only while the instance lives; falls back to the first button', async () => {
+  it('selection sticks to a just-died instance (stale keep), then falls back after expiry', async () => {
     const rig = makeRig({}, 1, ['cellapp']);
     rig.controller.start();
     rig.setScan(twoInstances());
     rig.controller.select('cellapp2');
-    // cellapp2 dies
+    // cellapp2 dies: the button stays grayed for STICKY_KEEP_MS and the
+    // selection rides on it (the user asked for THIS instance)
     rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 })]);
     await flush();
+    expect(rig.controller.getSelectedKey()).toBe('cellapp2');
+    const targets = rig.controller.getTargets();
+    const staleTarget = targets.find(target => target.key === 'cellapp2');
+    expect(staleTarget?.stale).toBe(true);
+    expect(lastOf(rig.posts, 'status')?.states).toMatchObject({ cellapp2: 'stale', cellapp1: 'ok' });
+    // keep window expires (scan clock advances past STICKY_KEEP_MS): the
+    // stale button is replaced by the #down placeholder and the selection
+    // falls back to the first live button
+    const expiryScans = Math.ceil(STICKY_KEEP_MS / 1000) + 2;
+    for (let i = 0; i < expiryScans; i++) {
+      rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 })]);
+    }
+    await flush();
     expect(rig.controller.getSelectedKey()).toBe('cellapp1');
+    expect(rig.controller.getTargets().map(target => target.key)).toEqual(['cellapp1']);
     expect(lastOf(rig.posts, 'init')).toMatchObject({ selected: 'cellapp1' });
   });
 });
@@ -587,6 +647,7 @@ describe('clear and dispose', () => {
   it('clearWindow drops only the selected curve and reposts it', async () => {
     const rig = makeRig({}, 1, ['cellapp']);
     rig.controller.start();
+    rig.controller.setRange(60); // 1s buckets: raw points, no averaging
     rig.setScan(twoInstancesLocal());
     await flush();
     rig.controller.select('cellapp2');
@@ -690,5 +751,275 @@ describe('MemoryMonitorController background face swap', () => {
     expect(timers.activeCount()).toBe(activeBefore);
     expect(timers.handleWithMs(500)).toBe(beatHandle);
     controller.dispose();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// MEMMON-RELIA-001: reliability pass — the five user-reported defects.
+// ① sticky targets, ② range selector + bucket aggregation, ③ store
+// backfill/write, ④ heartbeat face, ⑤ leak slope alarm.
+// ---------------------------------------------------------------------------
+
+describe('MEMMON-RELIA-001 ① sticky targets', () => {
+  it('a reappeared instance loses the stale flag and the dot returns to ok', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan([
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 }),
+      makeSample({ component: 'cellapp2', componentTypeName: 'cellapp', rssKb: 2000, entityCount: 6 })
+    ]);
+    // cellapp2 disappears: button stays, grayed
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 })]);
+    // cellapp2 comes back within the keep window: normal button, ok dot
+    rig.setScan([
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 }),
+      makeSample({ component: 'cellapp2', componentTypeName: 'cellapp', rssKb: 2000, entityCount: 6 })
+    ]);
+    expect(rig.controller.getTargets().map(target => target.key)).toEqual(['cellapp1', 'cellapp2']);
+    expect(rig.controller.getTargets().some(target => target.stale === true)).toBe(false);
+    expect(lastOf(rig.posts, 'status')?.states).toMatchObject({ cellapp2: 'ok' });
+  });
+
+  it('two instances of one type can be live+stale at once (both buttons)', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan([
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000 }),
+      makeSample({ component: 'cellapp2', componentTypeName: 'cellapp', rssKb: 2000 })
+    ]);
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1100 })]);
+    const targets = rig.controller.getTargets();
+    expect(targets.map(target => `${target.key}:${target.stale === true}`)).toEqual(['cellapp1:false', 'cellapp2:true']);
+    expect(lastOf(rig.posts, 'status')?.states).toMatchObject({ cellapp1: 'ok', cellapp2: 'stale' });
+  });
+});
+
+describe('MEMMON-RELIA-001 ② range selector + bucket aggregation', () => {
+  it('bucketForRange: 1s buckets for short ranges, 5s at 5m, 30s beyond', () => {
+    expect(bucketForRange(60)).toBe(1);
+    expect(bucketForRange(120)).toBe(1);
+    expect(bucketForRange(300)).toBe(5);
+    expect(bucketForRange(600)).toBe(5);
+    expect(bucketForRange(900)).toBe(30);
+    expect(bucketForRange(3600)).toBe(30);
+  });
+
+  it('init carries the selector ranges and the active range', () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    const init = lastOf(rig.posts, 'init');
+    expect(init?.ranges).toEqual([...PANEL_RANGES_S]);
+    expect(init?.rangeS).toBe(MEMORY_WINDOW_DEFAULT_SECONDS);
+    expect(rig.controller.getSelectedRangeS()).toBe(300);
+  });
+
+  it('setRange redraws with the matched bucket size', () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.controller.setRange(900);
+    expect(rig.controller.getSelectedRangeS()).toBe(900);
+    expect(lastOf(rig.posts, 'init')).toMatchObject({ rangeS: 900 });
+    expect(lastOf(rig.posts, 'window')).toMatchObject({ bucketS: 30, rangeS: 900 });
+    rig.controller.setRange(60);
+    expect(lastOf(rig.posts, 'window')).toMatchObject({ bucketS: 1, rangeS: 60 });
+  });
+
+  it('a range outside the selector is ignored', () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.controller.setRange(77);
+    expect(rig.controller.getSelectedRangeS()).toBe(300);
+  });
+
+  it('1s samples collapse into 30s buckets (averaged, empty buckets skipped)', async () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.controller.setRange(900);
+    // 31 scans, 1s apart, rss 1000..1030 (clock base ts=1700000010 is 30s-aligned)
+    for (let i = 0; i <= 30; i++) {
+      rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000 + i, entityCount: i })]);
+    }
+    await flush();
+    rig.controller.select('cellapp1');
+    const window = lastOf(rig.posts, 'window');
+    expect(window).toMatchObject({ bucketS: 30, rangeS: 900 });
+    // bucket [1700000010..1700000039): 29 points avg(1000..1028) = 1014;
+    // bucket [1700000040..1700000069): 2 points avg(1029,1030) = 1030;
+    // the empty leading bucket is skipped, never drawn as a zero
+    expect(window?.rssKb).toEqual([1014, 1030]);
+    expect(window?.entities).toEqual([14, 30]);
+  });
+});
+
+/** Store double: rows pre-seeded for the backfill face, writes recorded. */
+class FakeStore implements MetricsStore {
+  readonly kind = 'sqlite' as const;
+  readonly written: MemmonSample[] = [];
+  constructor(private readonly rows: MemmonSample[]) {}
+  write(samples: readonly MemmonSample[]): void {
+    this.written.push(...samples);
+  }
+  queryRange(component: string, fromTs: number, toTs: number): MemmonSample[] {
+    return this.rows
+      .filter(row => row.component === component && row.ts > fromTs && row.ts <= toTs)
+      .sort((left, right) => right.ts - left.ts);
+  }
+  prune(_keepDays: number): number {
+    return 0;
+  }
+  flush(): void {}
+  close(): void {}
+}
+
+describe('MEMMON-RELIA-001 ③ store backfill + write passthrough', () => {
+  it('a fresh window continues from persisted history (reopen never draws from zero)', async () => {
+    // Seeded rows sit just before the first live scan (clock base ts
+    // 1700000010; first scan lands ts 1700000011, range 300s covers both).
+    const store = new FakeStore([
+      { ts: 1700000005, component: 'cellapp1', rssKb: 9000, entities: 3, watcherOk: 1 },
+      { ts: 1699999995, component: 'cellapp1', rssKb: 8000, entities: 2, watcherOk: 1 }
+    ]);
+    const rig = makeRig({ createStore: () => store }, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 10000, entityCount: 7 })]);
+    await flush();
+    rig.controller.select('cellapp1');
+    const window = lastOf(rig.posts, 'window');
+    // history rows + the live sample in one continuous series (5s buckets)
+    expect(window?.rssKb).toEqual([8000, 9000, 10000]);
+    // every live scan is journaled for the next reopen
+    expect(store.written).toContainEqual({
+      ts: 1700000011,
+      component: 'cellapp1',
+      rssKb: 10000,
+      entities: 7,
+      watcherOk: 1
+    });
+  });
+
+  it('watcherOk rides from watcherResponded (silent watcher journaled as 0)', async () => {
+    const store = new FakeStore([]);
+    const rig = makeRig({ createStore: () => store }, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan([
+      makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', watcherResponded: false, poolsAvailable: false })
+    ]);
+    await flush();
+    expect(store.written).toHaveLength(1);
+    expect(store.written[0]?.watcherOk).toBe(0);
+  });
+});
+
+describe('MEMMON-RELIA-001 ④ heartbeat face', () => {
+  it('consecutive discovery failures climb to the dead bar at 3 beats', () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })]);
+    rig.scanError(new Error('beat 1'));
+    expect(lastOf(rig.posts, 'heartbeat')).toMatchObject({ failedBeats: 1, dead: false });
+    rig.scanError(new Error('beat 2'));
+    rig.scanError(new Error('beat 3'));
+    expect(lastOf(rig.posts, 'heartbeat')).toMatchObject({
+      failedBeats: HEARTBEAT_DEAD_BEATS,
+      dead: true
+    });
+  });
+
+  it('an empty scan is an unavailable face, not a failed beat', () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })]);
+    rig.setScan([]);
+    expect(lastOf(rig.posts, 'unavailable')).toMatchObject({ reason: 'UNAVAILABLE:none' });
+    // machine is up (it answered) — the heartbeat keeps its last good state
+    expect(lastOf(rig.posts, 'heartbeat')).toMatchObject({ failedBeats: 0, dead: false });
+  });
+
+  it('a good scan resets the dead bar and stamps lastSampleAt in epoch seconds', () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })]);
+    rig.scanError(new Error('down'));
+    rig.scanError(new Error('down'));
+    rig.scanError(new Error('down'));
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp' })]);
+    const heartbeat = lastOf(rig.posts, 'heartbeat');
+    expect(heartbeat).toMatchObject({ failedBeats: 0, dead: false });
+    expect(heartbeat?.lastSampleAt).toBe(Math.floor(rig.nowMs() / 1000));
+  });
+
+  it('RSS unchanged for FROZEN_BEATS samples raises the frozen tag, then a change clears it', () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    // 1 settling scan + FROZEN_BEATS identical ones crosses the threshold
+    for (let i = 0; i <= FROZEN_BEATS; i++) {
+      rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1000, entityCount: 5 })]);
+    }
+    const heartbeats = rig.posts.filter(post => post.command === 'heartbeat');
+    // lastSampleAt rides every scan (the panel clock ticks); the frozen flag
+    // is what must never appear early: all pre-threshold posts are false
+    expect(heartbeats.slice(0, FROZEN_BEATS - 1).every(post => post.frozen === false)).toBe(true);
+    expect(lastOf(rig.posts, 'heartbeat')).toMatchObject({ frozen: true });
+    // a changed RSS clears it immediately
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 1001, entityCount: 5 })]);
+    expect(lastOf(rig.posts, 'heartbeat')).toMatchObject({ frozen: false });
+  });
+});
+
+describe('MEMMON-RELIA-001 ⑤ leak slope alarm', () => {
+  // 15s scan cadence: the 300s short window then holds 20 points (>= the
+  // 10-point floor, span 285s >= half-window), and +1024KB per scan is a
+  // 4096 KB/min ramp = 20MB/5min, twice the default 10MB/5min threshold.
+  const rampScan = (rig: Rig, i: number): void => {
+    rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 51200 + i * 1024, entityCount: 5 })], 15000);
+  };
+
+  it('sustained growth trips the alarm once with the real MB/5min payload', () => {
+    const alerts: LeakAlert[] = [];
+    const rig = makeRig({ onLeakAlert: alert => alerts.push(alert) }, 1, ['cellapp']);
+    rig.controller.start();
+    for (let i = 0; i < 40; i++) {
+      rampScan(rig, i);
+    }
+    const leaks = rig.posts.filter(post => post.command === 'leak');
+    expect(leaks).toHaveLength(1); // hysteresis: one post for the whole ramp
+    expect(leaks[0]).toMatchObject({ active: true, component: 'cellapp1', mbPer5Min: 20, windowS: 300 });
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toMatchObject({ component: 'cellapp1', mbPer5Min: 20, windowS: 300 });
+  });
+
+  it('flat and noisy-flat series never alarm', () => {
+    const flat = makeRig({}, 1, ['cellapp']);
+    flat.controller.start();
+    for (let i = 0; i < 60; i++) {
+      flat.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 51200, entityCount: 5 })], 15000);
+    }
+    const noisy = makeRig({}, 1, ['cellapp']);
+    noisy.controller.start();
+    for (let i = 0; i < 60; i++) {
+      // deterministic ± jitter around a constant: slope stays ~0
+      noisy.setScan(
+        [makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: 51200 + (i % 5) * 200, entityCount: 5 })],
+        15000
+      );
+    }
+    expect(flat.posts.some(post => post.command === 'leak')).toBe(false);
+    expect(noisy.posts.some(post => post.command === 'leak')).toBe(false);
+  });
+
+  it('growth that stops clears the alarm (slope falls back under threshold)', () => {
+    const rig = makeRig({}, 1, ['cellapp']);
+    rig.controller.start();
+    for (let i = 0; i < 40; i++) {
+      rampScan(rig, i);
+    }
+    const plateauKb = 51200 + 39 * 1024;
+    for (let i = 0; i < 25; i++) {
+      rig.setScan([makeSample({ component: 'cellapp1', componentTypeName: 'cellapp', rssKb: plateauKb, entityCount: 5 })], 15000);
+    }
+    const leaks = rig.posts.filter(post => post.command === 'leak');
+    expect(leaks).toHaveLength(2);
+    expect(leaks[0]).toMatchObject({ active: true });
+    expect(leaks[1]).toMatchObject({ active: false, component: 'cellapp1' });
   });
 });
