@@ -1,10 +1,10 @@
 // MEMMON-STORE-001 benchmark: 7 days of memmon samples in node:sqlite, timing the
 // 60s/5m/1h range queries the memory monitor panel will issue (todo acceptance:
-// "现状 SQLite 实测 7 天数据查询（60s/5m/1h 三档）均 <200ms").
+// "current SQLite measured: 7-day queries (60s/5m/1h tiers) all <200ms").
 //
 // Two candidate key orders are benched against each other, because the two tickets
 // disagree on the primary key and the measurement should decide it:
-//   schema A: PRIMARY KEY (ts, component)   -- MEMMON-RELIA-001 ③ wording
+//   schema A: PRIMARY KEY (ts, component)   -- MEMMON-RELIA-001 item 3 wording
 //   schema B: PRIMARY KEY (component, ts)   -- clustering that matches the query
 //              shape (one component, a time range) of the panel history view
 // Both use WITHOUT ROWID (the store ticket's clustering requirement) and WAL.
