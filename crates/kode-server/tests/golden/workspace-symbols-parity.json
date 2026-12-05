@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
-  "rootCount": 33,
-  "symbolCount": 337,
-  "probeCount": 405,
-  "hitCount": 2013,
-  "universeCount": 667,
+  "rootCount": 34,
+  "symbolCount": 351,
+  "probeCount": 419,
+  "hitCount": 2086,
+  "universeCount": 690,
   "probes": [
     {
       "prefix": "",
@@ -277,7 +277,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 56
+          "line": 57
         },
         {
           "symbolName": "arenaWins",
@@ -286,7 +286,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 64
+          "line": 65
         },
         {
           "symbolName": "attrs",
@@ -340,7 +340,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "containerGrantItems",
@@ -601,7 +601,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 45
+          "line": 46
         },
         {
           "symbolName": "onActivityAnnouncement",
@@ -1018,6 +1018,51 @@
           "line": 94
         },
         {
+          "symbolName": "onRankBoard",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onRankBoardData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 47
+        },
+        {
+          "symbolName": "onRankDrillReceipt",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "onRankSelf",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 19
+        },
+        {
+          "symbolName": "onRankSelfData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 52
+        },
+        {
           "symbolName": "onRankedMatchFound",
           "kind": "method",
           "section": "ClientMethods",
@@ -1276,7 +1321,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 82
+          "line": 83
         },
         {
           "symbolName": "reincarnations",
@@ -1855,6 +1900,42 @@
           "line": 133
         },
         {
+          "symbolName": "reqRankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 43
+        },
+        {
+          "symbolName": "reqRankQuery",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 33
+        },
+        {
+          "symbolName": "reqRankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 37
+        },
+        {
+          "symbolName": "reqRankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 29
+        },
+        {
           "symbolName": "reqRecallPet",
           "kind": "method",
           "section": "BaseMethods",
@@ -2401,7 +2482,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "vipClaimDay",
@@ -2860,7 +2941,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 56
+          "line": 57
         },
         {
           "symbolName": "arenaWins",
@@ -2869,7 +2950,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 64
+          "line": 65
         },
         {
           "symbolName": "attrs",
@@ -2923,7 +3004,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "containerGrantItems",
@@ -3193,7 +3274,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 45
+          "line": 46
         },
         {
           "symbolName": "onActivityAnnouncement",
@@ -3628,6 +3709,51 @@
           "line": 94
         },
         {
+          "symbolName": "onRankBoard",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onRankBoardData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 47
+        },
+        {
+          "symbolName": "onRankDrillReceipt",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "onRankSelf",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 19
+        },
+        {
+          "symbolName": "onRankSelfData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 52
+        },
+        {
           "symbolName": "onRankedMatchFound",
           "kind": "method",
           "section": "ClientMethods",
@@ -3895,7 +4021,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 82
+          "line": 83
         },
         {
           "symbolName": "reincarnations",
@@ -4474,6 +4600,42 @@
           "line": 133
         },
         {
+          "symbolName": "reqRankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 43
+        },
+        {
+          "symbolName": "reqRankQuery",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 33
+        },
+        {
+          "symbolName": "reqRankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 37
+        },
+        {
+          "symbolName": "reqRankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 29
+        },
+        {
           "symbolName": "reqRecallPet",
           "kind": "method",
           "section": "BaseMethods",
@@ -5020,7 +5182,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "vipClaimDay",
@@ -5192,6 +5354,51 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Pet.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Pet.def",
           "line": 12
+        },
+        {
+          "symbolName": "rankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 42
+        },
+        {
+          "symbolName": "rankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 37
+        },
+        {
+          "symbolName": "rankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 24
+        },
+        {
+          "symbolName": "rankTop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 33
+        },
+        {
+          "symbolName": "redisOk",
+          "kind": "property",
+          "section": null,
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 14
         },
         {
           "symbolName": "leaderDbid",
@@ -6478,7 +6685,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 56
+          "line": 57
         },
         {
           "symbolName": "arenaWins",
@@ -6487,7 +6694,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 64
+          "line": 65
         },
         {
           "symbolName": "arenaState",
@@ -6496,7 +6703,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 56
+          "line": 57
         },
         {
           "symbolName": "arenaWins",
@@ -6505,7 +6712,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 64
+          "line": 65
         }
       ]
     },
@@ -6519,7 +6726,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 56
+          "line": 57
         },
         {
           "symbolName": "arenaState",
@@ -6528,7 +6735,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 56
+          "line": 57
         }
       ]
     },
@@ -6542,7 +6749,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 64
+          "line": 65
         },
         {
           "symbolName": "arenaWins",
@@ -6551,7 +6758,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 64
+          "line": 65
         }
       ]
     },
@@ -7158,7 +7365,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "containerGrantItems",
@@ -7230,7 +7437,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "containerGrantItems",
@@ -7393,7 +7600,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "containerBar",
@@ -7402,7 +7609,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         }
       ]
     },
@@ -9610,7 +9817,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 45
+          "line": 46
         },
         {
           "symbolName": "name",
@@ -9619,7 +9826,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 45
+          "line": 46
         },
         {
           "symbolName": "name",
@@ -9651,7 +9858,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 45
+          "line": 46
         },
         {
           "symbolName": "name",
@@ -9660,7 +9867,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 45
+          "line": 46
         },
         {
           "symbolName": "name",
@@ -10162,6 +10369,51 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 94
+        },
+        {
+          "symbolName": "onRankBoard",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onRankBoardData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 47
+        },
+        {
+          "symbolName": "onRankDrillReceipt",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "onRankSelf",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 19
+        },
+        {
+          "symbolName": "onRankSelfData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 52
         },
         {
           "symbolName": "onRankedMatchFound",
@@ -10765,6 +11017,51 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 94
+        },
+        {
+          "symbolName": "onRankBoard",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onRankBoardData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 47
+        },
+        {
+          "symbolName": "onRankDrillReceipt",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "onRankSelf",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 19
+        },
+        {
+          "symbolName": "onRankSelfData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 52
         },
         {
           "symbolName": "onRankedMatchFound",
@@ -12272,6 +12569,157 @@
       ]
     },
     {
+      "prefix": "onRankBoard",
+      "hits": [
+        {
+          "symbolName": "onRankBoard",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onRankBoardData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 47
+        },
+        {
+          "symbolName": "onRankBoard",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 13
+        },
+        {
+          "symbolName": "onRankBoardData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "prefix": "onRankBoardData",
+      "hits": [
+        {
+          "symbolName": "onRankBoardData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 47
+        },
+        {
+          "symbolName": "onRankBoardData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 47
+        }
+      ]
+    },
+    {
+      "prefix": "onRankDrillReceipt",
+      "hits": [
+        {
+          "symbolName": "onRankDrillReceipt",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 59
+        },
+        {
+          "symbolName": "onRankDrillReceipt",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 59
+        }
+      ]
+    },
+    {
+      "prefix": "onRankSelf",
+      "hits": [
+        {
+          "symbolName": "onRankSelf",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 19
+        },
+        {
+          "symbolName": "onRankSelfData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 52
+        },
+        {
+          "symbolName": "onRankSelf",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 19
+        },
+        {
+          "symbolName": "onRankSelfData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 52
+        }
+      ]
+    },
+    {
+      "prefix": "onRankSelfData",
+      "hits": [
+        {
+          "symbolName": "onRankSelfData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 52
+        },
+        {
+          "symbolName": "onRankSelfData",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 52
+        }
+      ]
+    },
+    {
       "prefix": "onRankedMatchFound",
       "hits": [
         {
@@ -13622,6 +14070,42 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 57
+        },
+        {
+          "symbolName": "rankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 42
+        },
+        {
+          "symbolName": "rankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 37
+        },
+        {
+          "symbolName": "rankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 24
+        },
+        {
+          "symbolName": "rankTop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 33
         }
       ]
     },
@@ -13649,6 +14133,20 @@
       ]
     },
     {
+      "prefix": "rankDrill",
+      "hits": [
+        {
+          "symbolName": "rankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 42
+        }
+      ]
+    },
+    {
       "prefix": "rankPoints",
       "hits": [
         {
@@ -13668,6 +14166,48 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 57
+        }
+      ]
+    },
+    {
+      "prefix": "rankSelf",
+      "hits": [
+        {
+          "symbolName": "rankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "prefix": "rankSubmit",
+      "hits": [
+        {
+          "symbolName": "rankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 24
+        }
+      ]
+    },
+    {
+      "prefix": "rankTop",
+      "hits": [
+        {
+          "symbolName": "rankTop",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 33
         }
       ]
     },
@@ -13744,7 +14284,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 82
+          "line": 83
         },
         {
           "symbolName": "reincarnations",
@@ -14321,6 +14861,42 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 133
+        },
+        {
+          "symbolName": "reqRankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 43
+        },
+        {
+          "symbolName": "reqRankQuery",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 33
+        },
+        {
+          "symbolName": "reqRankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 37
+        },
+        {
+          "symbolName": "reqRankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 29
         },
         {
           "symbolName": "reqRecallPet",
@@ -14743,7 +15319,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 82
+          "line": 83
         },
         {
           "symbolName": "reincarnations",
@@ -15322,6 +15898,42 @@
           "line": 133
         },
         {
+          "symbolName": "reqRankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 43
+        },
+        {
+          "symbolName": "reqRankQuery",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 33
+        },
+        {
+          "symbolName": "reqRankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 37
+        },
+        {
+          "symbolName": "reqRankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 29
+        },
+        {
           "symbolName": "reqRecallPet",
           "kind": "method",
           "section": "BaseMethods",
@@ -15671,6 +16283,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Pet.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Pet.def",
           "line": 12
+        },
+        {
+          "symbolName": "redisOk",
+          "kind": "property",
+          "section": null,
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 14
         },
         {
           "symbolName": "rewardExp",
@@ -15889,6 +16510,20 @@
       ]
     },
     {
+      "prefix": "redisOk",
+      "hits": [
+        {
+          "symbolName": "redisOk",
+          "kind": "property",
+          "section": null,
+          "rootName": "RankMgr",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/RankMgr.def",
+          "line": 14
+        }
+      ]
+    },
+    {
       "prefix": "regTime",
       "hits": [
         {
@@ -15898,7 +16533,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 82
+          "line": 83
         },
         {
           "symbolName": "regTime",
@@ -15907,7 +16542,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 82
+          "line": 83
         }
       ]
     },
@@ -17512,6 +18147,98 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Combat.def",
           "line": 133
+        }
+      ]
+    },
+    {
+      "prefix": "reqRankDrill",
+      "hits": [
+        {
+          "symbolName": "reqRankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 43
+        },
+        {
+          "symbolName": "reqRankDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 43
+        }
+      ]
+    },
+    {
+      "prefix": "reqRankQuery",
+      "hits": [
+        {
+          "symbolName": "reqRankQuery",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 33
+        },
+        {
+          "symbolName": "reqRankQuery",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 33
+        }
+      ]
+    },
+    {
+      "prefix": "reqRankSelf",
+      "hits": [
+        {
+          "symbolName": "reqRankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 37
+        },
+        {
+          "symbolName": "reqRankSelf",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "prefix": "reqRankSubmit",
+      "hits": [
+        {
+          "symbolName": "reqRankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 29
+        },
+        {
+          "symbolName": "reqRankSubmit",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/RankGoer.def",
+          "line": 29
         }
       ]
     },
@@ -19577,7 +20304,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "value",
@@ -19694,7 +20421,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "value",
@@ -19861,7 +20588,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "value",
@@ -19978,7 +20705,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "line": 74
+          "line": 75
         },
         {
           "symbolName": "value",

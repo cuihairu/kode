@@ -485,13 +485,15 @@ describe('kode-parser 与 TS defParser fixture 对拍(PR-005)', () => {
     // DEMO-GAME-040 added the ActivityGoer interface face.
     // DEMO-GAME-070 added the regTime persistent BASE property after
     // containerBar (registration time, stamped once at creation).
+    // DEMO-GAME-041 added the RankGoer interface face (ranking submit /
+    // query / drill relays); no new Avatar properties.
     expect(record.properties.map(p => p.name)).toEqual(['name', 'arenaState', 'arenaWins', 'containerBar', 'regTime']);
     expect(record.interfaces).toEqual([
       'ROLE', 'Cultivation', 'Combat', 'Equip', 'Ride', 'Fashion', 'Social',
       'PetKeeper', 'TalismanUser', 'SectMember', 'QuestTaker', 'NpcTalker',
       'ArenaGoer', 'Trader', 'Partier', 'Shopper', 'BountyHunter',
       'MercCaptain', 'OpsVip', 'FormationCaster', 'MailUser', 'ContainerKeeper',
-      'ActivityGoer',
+      'ActivityGoer', 'RankGoer',
     ]);
     // The moved members keep their semantics verbatim in interfaces/Combat.def
     // (moved losslessly out of Avatar.def by the split).

@@ -136,8 +136,8 @@
         {
           "check": "unknown-type-reference",
           "severity": "error",
-          "line": 94,
-          "offset": 3651,
+          "line": 95,
+          "offset": 3687,
           "length": 9,
           "message": "自定义类型 Inventory 未在 types.xml 中注册，请先在 types.xml 注册后再引用"
         }

@@ -1,5 +1,5 @@
 {
-  "corpusCount": 145,
+  "corpusCount": 150,
   "doclass": [
     {
       "class": "other",
@@ -56,6 +56,10 @@
     {
       "class": "python-entity/base",
       "path": "scripts/base/Pet.py"
+    },
+    {
+      "class": "python-entity/base",
+      "path": "scripts/base/RankMgr.py"
     },
     {
       "class": "python-entity/base",
@@ -267,6 +271,14 @@
     },
     {
       "class": "other",
+      "path": "scripts/common/rankings.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/common/redis_client.py"
+    },
+    {
+      "class": "other",
       "path": "scripts/common/skills.py"
     },
     {
@@ -407,6 +419,10 @@
     },
     {
       "class": "def/entity",
+      "path": "scripts/entity_defs/RankMgr.def"
+    },
+    {
+      "class": "def/entity",
       "path": "scripts/entity_defs/Sect.def"
     },
     {
@@ -524,6 +540,10 @@
     {
       "class": "def/interface",
       "path": "scripts/entity_defs/interfaces/ROLE.def"
+    },
+    {
+      "class": "def/interface",
+      "path": "scripts/entity_defs/interfaces/RankGoer.def"
     },
     {
       "class": "def/interface",
@@ -690,8 +710,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 4044,
-          "class_line": 108,
+          "class_end_line": 4146,
+          "class_line": 109,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -1108,6 +1128,30 @@
       "def_file": "scripts/entity_defs/interfaces/ROLE.def",
       "entity": "ROLE",
       "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/interfaces/RankGoer.def",
+      "entity": "RankGoer",
+      "python": [],
+      "registration": null
+    },
+    {
+      "def_facets": [],
+      "def_file": "scripts/entity_defs/RankMgr.def",
+      "entity": "RankMgr",
+      "python": [
+        {
+          "bases": [
+            "KBEngine.Entity"
+          ],
+          "class_end_line": 113,
+          "class_line": 8,
+          "facet": "base",
+          "file": "scripts/base/RankMgr.py"
+        }
+      ],
       "registration": null
     },
     {
@@ -1568,6 +1612,14 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/common/rankings.py",
+      "reason": "not-script-layout"
+    },
+    {
+      "path": "scripts/common/redis_client.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/common/skills.py",
       "reason": "not-script-layout"
     },
@@ -1754,6 +1806,11 @@
       "name": "Pet",
       "owner": "user-code",
       "path": "scripts/base/Pet.py"
+    },
+    {
+      "name": "RankMgr",
+      "owner": "user-code",
+      "path": "scripts/base/RankMgr.py"
     },
     {
       "name": "Sect",
@@ -2014,6 +2071,16 @@
       "name": "quests",
       "owner": "unknown",
       "path": "scripts/common/quests.py"
+    },
+    {
+      "name": "rankings",
+      "owner": "unknown",
+      "path": "scripts/common/rankings.py"
+    },
+    {
+      "name": "redis_client",
+      "owner": "unknown",
+      "path": "scripts/common/redis_client.py"
     },
     {
       "name": "skills",
