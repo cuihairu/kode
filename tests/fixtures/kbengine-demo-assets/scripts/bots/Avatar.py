@@ -346,6 +346,12 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_titleDrillFired", False):
 			self._titleDrillFired = True
 			self.base.reqTitleDrill()
+		# DEMO-GAME-053/054 fashion drill: same window, own one-shot
+		# guard -- grant/appearance/wear/deny anchors run on the base
+		# stage machine; onCostumeGained is the grant receipt.
+		if self.base is not None and not getattr(self, "_fashionDrillFired", False):
+			self._fashionDrillFired = True
+			self.base.reqFashionDrill()
 		# DEMO-GAME-041 ranking drill: same login-pull window, own
 		# one-shot guard -- submit/top/self anchors run synchronously
 		# against the resident redis boards (no stage machine needed).
@@ -441,11 +447,12 @@ class Avatar(KBEngine.Entity):
 			f"dbid={msg.get('senderDbid')} text={msg.get('content')}")
 		INFO_MSG(msg)
 
-	def onCostumeGained(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onCostumeGained(self, costumeId):
+		"""Costume grant receipt push (Fashion.def ClientMethods,
+		DEMO-GAME-054): the wardrobe grew; the wear leg follows from the
+		fashion drill on the base stage machine."""
+		msg = f"bots Avatar[{self.id}] COSTUME GAINED costumeId={costumeId}"
+		INFO_MSG(msg)
 
 	def onDaoPartnerReply(self, a1):
 		"""Avatar bots-client Client face declared in Avatar.def; implementation lands

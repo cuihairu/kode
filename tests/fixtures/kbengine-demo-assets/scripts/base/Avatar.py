@@ -86,6 +86,7 @@ TIMER_FRIEND_DRILL = 12
 TIMER_PARTY_DRILL = 13
 TIMER_EQUIP_DRILL = 14
 TIMER_TITLE_DRILL = 15
+TIMER_FASHION_DRILL = 16
 # Deferred space entry retry (held-cell teardown finished while the target
 # space was momentarily not ready; 2026-12-03 boot finding: the dungeon
 # relay raced the registry and members sat in pending limbo forever).
@@ -95,6 +96,17 @@ TIMER_PENDING_SPACE = 14
 # quest/mail drill pollers (leg ticks + honest give-up cap).
 SOCIAL_DRILL_POLL_SECS = 2.0
 SOCIAL_DRILL_TRIES = 150
+
+# Fashion face (DEMO-GAME-053/054): the APPEARANCE FIXED_DICT slot keys in
+# wire order (types.xml), and the sample look the fashion drill paints on.
+APPEARANCE_FIELDS = ("faceId", "hairId", "hairColorId", "eyeColorId", "bodyId")
+FASHION_DRILL_APPEARANCE = {
+	"faceId": 2,
+	"hairId": 3,
+	"hairColorId": 1,
+	"eyeColorId": 4,
+	"bodyId": 2,
+}
 
 # The bots drill takes the sect leg from the board; the leader posts this
 # catalog definition first (see _runQuestDrill).
@@ -289,6 +301,9 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_TITLE_DRILL:
 			self._titleDrillStep()
+			return
+		if userArg == TIMER_FASHION_DRILL:
+			self._fashionDrillStep()
 			return
 		if userArg == TIMER_PENDING_SPACE:
 			# Deferred-entry watchdog: re-entry must not depend on onLoseCell
@@ -3599,10 +3614,28 @@ class Avatar(KBEngine.Proxy):
 		pass
 
 	def reqSetAppearance(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (Fashion.def, DEMO-GAME-053) Paint the character look
+		(face/hair/hairColor/eye/body slots; creation-time customization
+		and the salon re-set share this entry). The FIXED_DICT payload is
+		validated slot by slot -- a malformed shape is denied with nothing
+		written. appearance is ALL_CLIENTS+Persistent, so the set reaches
+		nearby clients and survives restart through the tbl_Avatar row on
+		writeToDB."""
+		values = {}
+		for key in APPEARANCE_FIELDS:
+			try:
+				value = a1[key]
+			except (KeyError, TypeError, IndexError):
+				value = None
+			if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 255:
+				DEBUG_MSG(f"Avatar[{self.id}].reqSetAppearance: bad slot {key}={value!r}")
+				return
+			values[key] = int(value)
+		self.appearance = values
+		self.writeToDB()
+		INFO_MSG(f"Avatar[{self.id}] APPEARANCE SET face={values['faceId']} "
+			f"hair={values['hairId']} hairColor={values['hairColorId']} "
+			f"eye={values['eyeColorId']} body={values['bodyId']}")
 
 	def reqSetLootMode(self, a1):
 		"""Exposed. (DEMO-GAME-049 leader-only loot rule change; the Party
@@ -3898,6 +3931,50 @@ class Avatar(KBEngine.Proxy):
 		self.delTimer(self._titleDrillTimerId)
 		INFO_MSG(f"Avatar[{self.id}] TITLE DRILL DONE worn={self.curTitle} owned={list(self.titleList)}")
 
+	def reqFashionDrill(self):
+		"""Exposed. (DEMO-GAME-053/054 acceptance: grant -> appearance set
+		-> wear -> not-owned deny, all anchors on one base stage machine;
+		same starter/beat split as the other drills.)"""
+		self._fashionDrillTries = 0
+		self._fashionDrillTimerId = self.addTimer(SOCIAL_DRILL_POLL_SECS, SOCIAL_DRILL_POLL_SECS, TIMER_FASHION_DRILL)
+
+	def _appearanceMatches(self, sample):
+		"""Field-by-field compare: an engine PyFixedDict against a plain
+		dict has no guaranteed __eq__, so the drill compares slot by slot."""
+		return all(self.appearance[key] == value for key, value in sample.items())
+
+	def _appearanceText(self):
+		"""One-line look summary for the drill evidence marker."""
+		return "/".join(f"{key}={self.appearance[key]}" for key in APPEARANCE_FIELDS)
+
+	def _fashionDrillStep(self):
+		"""Poll beat: grant costume 1, paint the sample look, wear it, then
+		run the not-owned deny probe. On a replayed (restarted) boot the
+		persisted wardrobe skips the grant/set/wear arms straight to the
+		deny probe -- DONE with no COSTUME GAIN/WEAR or APPEARANCE SET
+		before it is itself the persistence anchor."""
+		if self.databaseID == 0:
+			return
+		self._fashionDrillTries = getattr(self, "_fashionDrillTries", 0) + 1
+		if self._fashionDrillTries > SOCIAL_DRILL_TRIES:
+			self.delTimer(self._fashionDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] FASHION DRILL GAVE UP owned={list(self.costumeList)}")
+			return
+		if 1 not in self.costumeList:
+			self.grantCostume(1)
+			return
+		if not self._appearanceMatches(FASHION_DRILL_APPEARANCE):
+			self.reqSetAppearance(dict(FASHION_DRILL_APPEARANCE))
+			return
+		if self.curCostume != 1:
+			self.reqWearCostume(1)
+			return
+		self.reqWearCostume(7)
+		if self.curCostume == 1:
+			self.delTimer(self._fashionDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] FASHION DRILL DONE worn={self.curCostume} "
+				f"owned={list(self.costumeList)} appearance={self._appearanceText()}")
+
 	def reqFriendDrill(self):
 		"""Exposed. (DEMO-GAME-045 acceptance: mutual add with the
 		deterministic partner; the roster persists for the restart leg --
@@ -4126,11 +4203,34 @@ class Avatar(KBEngine.Proxy):
 		the name and signature to exist)."""
 		pass
 
-	def reqWearCostume(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def reqWearCostume(self, costumeId):
+		"""Exposed. (Fashion.def, DEMO-GAME-054) Wear one owned costume
+		(0 = take off). costumeList is BASE+Persistent ownership;
+		curCostume is ALL_CLIENTS+Persistent so nearby players see the
+		worn one and both survive restart through the tbl_Avatar row on
+		writeToDB."""
+		if costumeId != 0 and costumeId not in self.costumeList:
+			DEBUG_MSG(f"Avatar[{self.id}].reqWearCostume: costume {costumeId} "
+				f"not owned (list={list(self.costumeList)})")
+			return
+		self.curCostume = costumeId
+		self.writeToDB()
+		INFO_MSG(f"Avatar[{self.id}] COSTUME WEAR id={costumeId} "
+			f"owned={list(self.costumeList)}")
+
+	def grantCostume(self, costumeId):
+		"""Server-side acquisition face (DEMO-GAME-054): add one costume
+		to the wardrobe and push the receipt. Already-owned ids are a
+		no-op (the push only fires on first gain); shop/activity sources
+		hook here in their own batches."""
+		if costumeId in self.costumeList:
+			return
+		self.costumeList.append(costumeId)
+		self.writeToDB()
+		if self.client is not None:
+			self.client.onCostumeGained(costumeId)
+		INFO_MSG(f"Avatar[{self.id}] COSTUME GAIN id={costumeId} "
+			f"owned={list(self.costumeList)}")
 
 	def reqWearTitle(self, titleId):
 		"""Exposed. (DEMO-GAME-051 wear a title.) 0 clears the displayed
