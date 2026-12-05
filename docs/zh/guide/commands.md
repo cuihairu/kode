@@ -944,6 +944,17 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
   - 对象池计数 chip 来自 cellapp watcher；watcher 无返回时 chip 如实隐藏（本面板不弹 VS Code 警告）
   - 采样频率跟随 `kbengine.memoryMonitor.sampleHz`，每拍现读；machine discovery 未发现组件时面板如实提示
 
+### `kbengine.memoryTrace.show`
+
+- 标题：`打开内存追踪`
+- 作用：打开内存监控面板的「内存追踪」页签，经短命 telnet `:python` 会话向活引擎组件注入标准库 `tracemalloc` 探针（MEMTRACE-001）：先取基线分配快照，到 `kbengine.memoryTrace.intervalSeconds`（默认 30,1–3600）后对比出 top-50 分配点表（文件：行聚合,大小/次数增量）。
+- 行为：
+  - 目标来自 telnet 注册表；仅当端口可达且握手可完成（探针态 `open`/`connected`）才可注入——端口开但未配密码、或密码被拒的行如实标注原因并禁用开始按钮（行不消失）
+  - 同一时间只跑一路追踪：追踪中换目标会被拒绝并带在追目标键；同目标再点开始则刻意重锚基线
+  - 引擎侧落地 `tracemalloc.start(1)` + 基线快照，到点自动采集（也可点「立即采集」提前），采集与取消都会让探针自毁（`tracemalloc.stop` + 删基线全局——不留常驻）；「查引擎状态」回读 `tracemalloc.is_tracing()`
+  - 平台边界（MEMTRACE-002,如实标注）：引擎 telnet `:python` 层本身平台中立（`telnet_handler.cpp` 无平台闸），但本页签真机验收目前只在 Linux 走过——Windows 首次使用与 debugpy 自动注入 tick 同款验收边界
+  - 这是进程内 python 层探针：度量的是目标组件 python 侧分配，不是 C++ 进程 RSS（后者仍在「运行曲线」页签）
+
 ### `kbengine.bots.add`
 
 - 标题：`KBEngine: Add Bots (telnet addBots)`

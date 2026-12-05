@@ -525,6 +525,7 @@
 | `kbengine.memoryMonitor.leakAlertMbPer5Min` | `10` | 内存泄漏告警阈值：每 5 分钟持续增长 MB 数（5m/15m 双窗回归斜率）；告警显示在面板警告栏 —— `src/backend/memmonLeakDetector.ts` |
 | `kbengine.memoryMonitor.leakAlertShowWarning` | `true` | 泄漏告警触发时同时弹 VS Code 警告消息（面板横幅之外） —— `src/memoryMonitorPanel.ts` |
 | `kbengine.memoryMonitor.defaultTargets` | `["baseapp", "cellapp"]` | 内存监控面板展示按钮的组件类型，按 machine discovery 发现的实例展开 —— `src/memoryMonitorPanel.ts` |
+| `kbengine.memoryTrace.intervalSeconds` | `30` | 内存追踪页签：基线快照到自动对比采集的间隔秒数（1–3600）；采集后探针自毁 —— `src/memoryMonitorPanel.ts` |
 | `kbengine.webviewConsoleLogs` | `true` | 把 Logs 面板页面的 console 输出与未捕获异常收进 LogHub（src/webviewConsoleBridge.ts） |
 | `kbengine.webviewLocale` | `"auto"` | Webview 面板显示语言；`auto` 跟随 VS Code 显示语言 |
 | `kbengine.generator.defOutputPath` | `"scripts/entity_defs"` | 代码生成器：.def 输出目录 |

@@ -1079,6 +1079,17 @@ The flow graph panel supports:
   - Pool counter chips come from the cellapp watcher; when the watcher gives no response the chips hide honestly (no VS Code warnings are fired from this panel)
   - Sampling frequency follows `kbengine.memoryMonitor.sampleHz`, read fresh every beat; when machine discovery finds no components the panel says so explicitly
 
+### `kbengine.memoryTrace.show`
+
+- Title: `Show Memory Tracing`
+- Purpose: open the Memory Tracing tab of the memory monitor panel and inject a stdlib `tracemalloc` probe into a live engine component over a short-lived telnet `:python` session (MEMTRACE-001): take a baseline allocation snapshot, then after `kbengine.memoryTrace.intervalSeconds` (default 30, 1–3600) diff it into a top-50 allocation table (file:line aggregated, size/count deltas).
+- Behavior:
+  - Targets come from the telnet registry; a target is injectable only when the port is reachable and the handshake can complete (`open`/`connected` probe states) — port open but no password configured, or a rejected password, shows the honest reason with the start button disabled (the row never vanishes)
+  - One tracing at a time: starting another target while one traces is refused with the active key; re-starting the same target re-arms the baseline deliberately
+  - `tracemalloc.start(1)` + baseline snapshot land engine-side, the dump fires automatically after the interval (or immediately via 采集/立即采集), and the probe self-destructs on both dump and cancel (`tracemalloc.stop` + baseline global deleted — nothing stays resident); 查引擎状态/Query engine state reads `tracemalloc.is_tracing()` back
+  - Platform boundary (MEMTRACE-002, honest annotation): the engine telnet `:python` layer itself is platform-neutral (no platform gate in `telnet_handler.cpp`), but real-machine validation of this tab has so far run on Linux only — first use on Windows carries the same validation boundary as the debugpy auto-inject tick
+  - The run is a per-process python-layer probe: it measures python-side allocations inside the target component, not the C++ process RSS (the Runtime Curves tab keeps that face)
+
 ### `kbengine.bots.add`
 
 - Title: `KBEngine: Add Bots (telnet addBots)`

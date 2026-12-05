@@ -81,6 +81,15 @@ export const TELNET_DEPENDENT_FEATURES: readonly TelnetDependentFeature[] = [
     command: 'kbengine.memoryMonitor.show',
     enabledWhen: portReachable,
     blockedReason: '需要 telnet 端口可达(当前全部关闭)'
+  },
+  {
+    // MEMTRACE-001: the Memory Tracing tab entry — same injection mechanism
+    // as autoDebugpy (a short-lived telnet :python session), so the honest
+    // gate is the same portReachable, not the panel-session 'connected' state
+    label: '$(wand) 内存追踪分析 (memoryTrace)',
+    command: 'kbengine.memoryTrace.show',
+    enabledWhen: portReachable,
+    blockedReason: '需要 telnet 端口可达(当前全部关闭)'
   }
 ];
 

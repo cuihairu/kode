@@ -23,7 +23,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { KBEngineTelnetClient, type TelnetClientEvents } from './backend/telnetClient';
+import {
+  runTelnetPythonSession,
+  type PythonSessionClient,
+  type PythonSessionClientFactory
+} from './backend/telnetPythonSession';
 import {
   PYTHON_TARGET_SETTING,
   debugpyPolicyFor,
@@ -314,21 +318,14 @@ export async function syncDebugpyPackage(
   };
 }
 
-/** Short-lived client face for injection (default KBEngineTelnetClient; tests may swap in a recording one) */
-export interface InjectionClient {
-  sendCommand(command: string): boolean;
-  disconnect(): void;
-}
-
-export type InjectionClientFactory = (options: {
-  host: string;
-  port: number;
-  password?: string;
-  events: TelnetClientEvents;
-}) => InjectionClient;
-
-const defaultClientFactory: InjectionClientFactory = options =>
-  new KBEngineTelnetClient(options) as unknown as InjectionClient;
+/**
+ * Short-lived client face + session core now live in backend/telnetPythonSession
+ * (MEMTRACE-001 extraction: the memory-tracing injector reuses the same
+ * connect-:python-send-disconnect choreography instead of copy-pasting it).
+ * The type aliases below keep this module's public surface unchanged.
+ */
+export type InjectionClient = PythonSessionClient;
+export type InjectionClientFactory = PythonSessionClientFactory;
 
 export interface DebugpyInjectDeps {
   createClient?: InjectionClientFactory;
@@ -350,94 +347,23 @@ export interface DebugpyInjectResult {
  * wait for the prompt after connecting, switch layers with `:python` (engine telnet_handler.cpp :python command), send
  * the listen command once `>>>` is ready, disconnect after a quiet period. A Traceback in the output means failure;
  * any step timing out or being rejected honestly returns failed, never throws.
+ * Delegates to the shared telnetPythonSession core (identical step semantics
+ * and failure copy; the listen receipt label string is unchanged).
  */
 export async function injectDebugpyListen(
   target: Pick<TelnetTarget, 'host' | 'port' | 'password'>,
   port: number,
   deps: DebugpyInjectDeps = {}
 ): Promise<DebugpyInjectResult> {
-  const stepTimeoutMs = deps.stepTimeoutMs ?? 8000;
-  const schedule = deps.schedule ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)));
-  const createClient = deps.createClient ?? defaultClientFactory;
-  let settled = false;
-  let accumulated = '';
-  let sawPythonPrompt = false;
-  let sawOutputAfterCommand = false;
-  let failure: string | null = null;
-  const client = createClient({
-    host: target.host,
-    port: target.port,
-    password: target.password || undefined,
-    events: {
-      onStateChange: state => {
-        if (state === 'auth-rejected') {
-          failure = 'telnet 密码被拒';
-        }
-      },
-      onData: text => {
-        if (sawPythonPrompt) {
-          // After the listen command: a new prompt = execution finished; Traceback = injection failed
-          if (/>\s*>\s*>/.test(text)) {
-            sawOutputAfterCommand = true;
-          }
-          if (/Traceback/.test(text)) {
-            failure = `python 层报错: ${text.trim().split(/\r?\n/).slice(-3).join(' ')}`;
-          }
-          return;
-        }
-        accumulated += text;
-        if (/>\s*>\s*>/.test(accumulated)) {
-          sawPythonPrompt = true;
-        }
-      }
-    }
-  });
-  const waitUntil = async (predicate: () => boolean, what: string): Promise<boolean> => {
-    const deadline = Date.now() + stepTimeoutMs;
-    while (!predicate()) {
-      if (failure !== null) {
-        return false;
-      }
-      if (Date.now() >= deadline) {
-        failure = `等待${what}超时`;
-        return false;
-      }
-      await schedule(50);
-    }
-    return true;
-  };
-  try {
-    // KBEngineTelnetClient has no start call other than connect(); the factory face stays conservatively compatible
-    (client as { connect?: () => void }).connect?.();
-    // Readiness verdict: client state advances via onData (prompt detection lives inside telnetClient),
-    // here "any prompt has appeared" is the readiness face
-    if (!(await waitUntil(() => /\[[^\]]+@[^\]]+ ~\]/.test(accumulated) || sawPythonPrompt, 'telnet 提示符'))) {
-      return { status: 'failed', detail: failure ?? '连接未就绪' };
-    }
-    // The default layer already is python (kbengine_defaults default_layer), but the root layer must also
-    // work: :python switches layers idempotently; when already in the python layer the engine resets layer state once
-    if (!sawPythonPrompt) {
-      client.sendCommand(':python');
-      if (!(await waitUntil(() => sawPythonPrompt, ':python 层提示符'))) {
-        return { status: 'failed', detail: failure ?? ':python 切层未就绪' };
-      }
-    }
-    client.sendCommand(buildDebugpyListenCommand(port));
-    if (!(await waitUntil(() => sawOutputAfterCommand, 'listen 命令回执提示符'))) {
-      return {
-        status: 'failed',
-        detail: failure ?? `listen 命令无回执(不确认 ${port} 已监听)`
-      };
-    }
-    if (failure !== null) {
-      return { status: 'failed', detail: failure };
-    }
-    settled = true;
-    return { status: 'injected', detail: `debugpy.listen 127.0.0.1:${port} 已执行(未验证监听)` };
-  } finally {
-    void settled;
-    client.disconnect();
+  const result = await runTelnetPythonSession(
+    { host: target.host, port: target.port, password: target.password || undefined },
+    [{ command: buildDebugpyListenCommand(port), label: 'listen 命令' }],
+    deps
+  );
+  if (result.status === 'failed') {
+    return { status: 'failed', detail: result.detail };
   }
+  return { status: 'injected', detail: `debugpy.listen 127.0.0.1:${port} 已执行(未验证监听)` };
 }
 
 /**

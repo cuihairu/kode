@@ -85,7 +85,7 @@ import { makeProbeOne, TelnetService, updateTelnetStatusBar } from '../telnetSer
 import { buildTelnetQuickPickItems, type TelnetQuickPickItem } from '../telnetStatusBarQuickPick';
 import { wireMemoryMonitorAutoStart } from '../memoryMonitorAutoStart';
 import { TelnetWebView } from '../telnetWebView';
-import { MemoryMonitorPanel, MEMORY_MONITOR_COMMAND } from '../memoryMonitorPanel';
+import { MemoryMonitorPanel, MEMORY_MONITOR_COMMAND, MEMORY_TRACE_COMMAND } from '../memoryMonitorPanel';
 import { MEMORY_MONITOR_VIEW, supportsDiagnosticsSidebar } from '../diagnosticsSidebar';
 import { runPythonConsoleEntry } from '../telnetPythonConsole';
 import { runBotsAddCommand, runBotsCountCommand, type BotsControlDeps } from '../backend/botsControl';
@@ -819,8 +819,22 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
 
   // Memory monitor panel (right-column webview): per-process RSS / entity
   // count / object-pool counters sampled over the shared machine+watcher
-  // data face (same pipeline as Server Monitoring)
-  const memoryMonitorPanel = new MemoryMonitorPanel();
+  // data face (same pipeline as Server Monitoring). The Memory Tracing tab
+  // (MEMTRACE-001) rides the telnet probe registry — injection targets are
+  // the probe targets, gated by their probe state.
+  const memoryMonitorPanel = new MemoryMonitorPanel({
+    getTargets: () =>
+      telnetService.getTargets().map(target => ({
+        key: target.key,
+        label: target.label,
+        host: target.host,
+        port: target.port,
+        password: target.password
+      })),
+    getState: key => telnetService.getState(key),
+    intervalSeconds: () =>
+      vscode.workspace.getConfiguration('kbengine').get<number>('memoryTrace.intervalSeconds', 30)
+  });
   const dockMemoryMonitor = supportsDiagnosticsSidebar();
   if (dockMemoryMonitor) {
     context.subscriptions.push(vscode.window.registerWebviewViewProvider(MEMORY_MONITOR_VIEW, memoryMonitorPanel, {
@@ -835,6 +849,18 @@ export function activateServerControls(deps: ServerControlsDeps): ServerControls
     memoryMonitorPanel.show();
   });
   context.subscriptions.push(showMemoryMonitorCommand, memoryMonitorPanel);
+
+  // MEMTRACE-001: the Memory Tracing tab entry — same panel, tracing tab active
+  const showMemoryTraceCommand = vscode.commands.registerCommand(MEMORY_TRACE_COMMAND, async () => {
+    if (dockMemoryMonitor) {
+      await vscode.commands.executeCommand(`${MEMORY_MONITOR_VIEW}.focus`, { preserveFocus: true });
+    }
+    memoryMonitorPanel.markTraceTabActive();
+    if (!dockMemoryMonitor) {
+      memoryMonitorPanel.show();
+    }
+  });
+  context.subscriptions.push(showMemoryTraceCommand);
 
   // MEMMON-AUTO-001 (user ask 2026-12-02): auto-start memory monitoring
   // when the telnet probe first reports a live engine component. Modes via

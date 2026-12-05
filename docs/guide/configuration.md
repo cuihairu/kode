@@ -403,6 +403,7 @@ The memory monitor panel (`kbengine.memoryMonitor.show`, right-column webview) r
 | `kbengine.memoryMonitor.retentionDays` | number | `7` | Retention of persisted memory samples (`.kbengine/memmon/memmon.db`, SQLite on Node >= 22, jsonl fallback on older hosts); older segments are deleted |
 | `kbengine.memoryMonitor.leakAlertMbPer5Min` | number | `10` | Memory-leak alarm threshold in MB of sustained growth per 5 min (5m/15m dual-window regression slope) |
 | `kbengine.memoryMonitor.leakAlertShowWarning` | boolean | `true` | Also raise a VS Code warning message when the leak alarm fires |
+| `kbengine.memoryTrace.intervalSeconds` | number | `30` | Memory Tracing tab: seconds between the baseline snapshot and the automatic diff dump (1–3600); the dump self-destructs the probe, so each capture needs a fresh start |
 
 ### HTTP Quick Requests
 

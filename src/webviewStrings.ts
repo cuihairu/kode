@@ -450,7 +450,27 @@ const zh = {
     frozenTag: '数据冻结',
     samplingDead: '采样断流,正在自动重试',
     leakPrefix: '疑似内存泄漏：',
-    leakSuffix: '(5m/15m 双窗确认)'
+    leakSuffix: '(5m/15m 双窗确认)',
+    // Memory Tracing tab (MEMTRACE-001)
+    tabMonitor: '运行曲线',
+    tabTrace: '内存追踪',
+    traceBoundaryNote:
+      '注入通道 = telnet :python 层（引擎侧 telnet_handler 平台中立,无平台闸）；' +
+      '真机验收目前只在 Linux 走过,Windows 为首次使用如实标注（autoDebugpy tick 同款边界）,如遇异常请反馈。' +
+      '采集完成后探针自毁（tracemalloc.stop）,不留常驻。',
+    traceTargetLabel: '目标组件',
+    traceStart: '开始追踪',
+    traceCapture: '立即采集',
+    traceCancel: '取消追踪',
+    traceProbe: '查引擎状态',
+    traceIdle: '未在追踪',
+    traceNoTargets: '无可用 telnet 目标',
+    traceNotWired: '此面板未接 telnet 数据面,内存追踪不可用',
+    traceEmpty: '尚无采集结果——开始追踪后按间隔自动采集,或点「立即采集」',
+    traceColWhere: '分配点(文件:行)',
+    traceColSize: '增量大小',
+    traceColCount: '增量次数',
+    traceStartedPrefix: '采集完成,探针已自毁,共 '
   }
 };
 
@@ -886,7 +906,27 @@ const en: typeof zh = {
     frozenTag: 'data frozen',
     samplingDead: 'Sampling dead — retrying automatically',
     leakPrefix: 'Possible memory leak: ',
-    leakSuffix: ' (5m/15m dual-window confirmed)'
+    leakSuffix: ' (5m/15m dual-window confirmed)',
+    // Memory Tracing tab (MEMTRACE-001)
+    tabMonitor: 'Runtime Curves',
+    tabTrace: 'Memory Tracing',
+    traceBoundaryNote:
+      'Injection channel = the telnet :python layer (the engine telnet_handler is platform-neutral, no platform gate); ' +
+      'real-machine acceptance has so far only run on Linux — Windows is honestly annotated as first-use (same boundary note as the autoDebugpy tick); please report anything unusual. ' +
+      'The probe self-destructs after capture (tracemalloc.stop) — nothing stays resident.',
+    traceTargetLabel: 'Target',
+    traceStart: 'Start tracing',
+    traceCapture: 'Capture now',
+    traceCancel: 'Cancel',
+    traceProbe: 'Check engine state',
+    traceIdle: 'Not tracing',
+    traceNoTargets: 'No telnet targets available',
+    traceNotWired: 'This panel has no telnet data face wired; memory tracing is unavailable',
+    traceEmpty: 'No capture yet — start tracing to auto-capture on the interval, or press "Capture now"',
+    traceColWhere: 'Allocation site (file:line)',
+    traceColSize: 'Size diff',
+    traceColCount: 'Count diff',
+    traceStartedPrefix: 'Captured; probe self-destructed — '
   }
 };
 

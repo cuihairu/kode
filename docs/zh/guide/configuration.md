@@ -401,6 +401,7 @@ telnet 的展示面(独立树视图、状态灯、面板)只在配置显式开 t
 | `kbengine.memoryMonitor.retentionDays` | number | `7` | 内存采样落盘保留天数(`.kbengine/memmon/memmon.db`,Node >= 22 用 SQLite,旧宿主回退 jsonl);超期分段删除 |
 | `kbengine.memoryMonitor.leakAlertMbPer5Min` | number | `10` | 内存泄漏告警阈值:每 5 分钟持续增长 MB 数(5m/15m 双窗回归斜率) |
 | `kbengine.memoryMonitor.leakAlertShowWarning` | boolean | `true` | 泄漏告警触发时同时弹 VS Code 警告消息 |
+| `kbengine.memoryTrace.intervalSeconds` | number | `30` | 内存追踪页签：基线快照到自动对比采集的间隔秒数（1–3600）；采集后探针自毁，再次采集须重新开始追踪 |
 
 ### HTTP 快捷请求
 

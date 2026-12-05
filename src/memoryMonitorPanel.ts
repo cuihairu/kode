@@ -44,6 +44,10 @@ import {
 } from './memoryMonitorController';
 import { createMetricsStore } from './backend/memmonStore';
 import { ComponentMetricsSource } from './backend/componentMetricsSource';
+import {
+  MemTracePanelBridge,
+  type MemTraceTargetInput
+} from './memTracePanelBridge';
 import { randomNonce, toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings, type WebviewLocale } from './webviewStrings';
@@ -75,6 +79,20 @@ export type {
 } from './memoryMonitorController';
 
 export const MEMORY_MONITOR_COMMAND = 'kbengine.memoryMonitor.show';
+/** Memory Tracing tab entry (MEMTRACE-001): same panel, tracing tab active */
+export const MEMORY_TRACE_COMMAND = 'kbengine.memoryTrace.show';
+
+/**
+ * Telnet faces the Memory Tracing tab (MEMTRACE-001) needs from the
+ * assembly layer: the probe target registry plus the interval setting read.
+ * Optional — a panel built without it renders the tracing tab with an
+ * honest "not wired" note instead of pretending.
+ */
+export interface MemoryMonitorTraceDeps {
+  getTargets(): MemTraceTargetInput[];
+  getState(key: string): string;
+  intervalSeconds(): number;
+}
 
 /**
  * Production deps: config reads (fresh on every access — a config change
@@ -117,7 +135,7 @@ function productionDeps(post: (message: unknown) => void, locale: WebviewLocale)
 // ---------------------------------------------------------------------------
 
 interface MonitorPanelMessage {
-  command: 'select' | 'pause' | 'clear' | 'refresh' | 'range';
+  command: 'select' | 'pause' | 'clear' | 'refresh' | 'range' | 'traceTab' | 'traceStart' | 'traceCapture' | 'traceCancel' | 'traceProbe';
   key?: string;
   value?: boolean;
   seconds?: number;
@@ -125,6 +143,39 @@ interface MonitorPanelMessage {
 
 export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
   private panel: vscode.WebviewPanel | null = null;
+  /** Memory Tracing tab bridge (MEMTRACE-001); null when built without trace deps */
+  private traceBridge: MemTracePanelBridge | null = null;
+
+  /**
+   * QuickPick/command entry that should land on the tracing tab directly:
+   * consumed by the next attach (renderPanelHtml renders the tab active);
+   * an already-attached view gets the switch pushed directly.
+   */
+  private pendingTraceTab = false;
+  /** The current view's webview post face (set in attach; used by showTraceTab) */
+  private attachedWebview: { postMessage(message: unknown): Thenable<boolean> } | null = null;
+
+  /**
+   * @param traceDeps telnet faces for the Memory Tracing tab; omitted = the
+   * tab renders an honest "not wired" note (zero tracing behavior).
+   */
+  constructor(private readonly traceDeps?: MemoryMonitorTraceDeps) {}
+
+  /**
+   * Land on the Memory Tracing tab: an already-attached view gets the switch
+   * pushed directly (a docked view keeps its HTML — retainContextWhenHidden),
+   * an unattached one consumes the flag at render time. The caller opens the
+   * panel face (docked focus or floating show) itself.
+   */
+  markTraceTabActive(): void {
+    const webview = this.attachedWebview;
+    if (webview) {
+      this.pendingTraceTab = false;
+      void webview.postMessage({ command: 'traceInitTab' });
+    } else {
+      this.pendingTraceTab = true;
+    }
+  }
   private controller: MemoryMonitorController | null = null;
   /**
    * Auto-start background controller (memoryMonitor.autoStart =
@@ -220,6 +271,21 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
     }
     const controller = this.controller as MemoryMonitorController;
     let started = false;
+    // Memory Tracing tab (MEMTRACE-001): rebuild the bridge per attach so
+    // its post face lands on the current view (a panel-mode close disposed
+    // the previous one); the armed auto-dump timer dies with it honestly —
+    // the engine-side probe keeps tracing, and the next start re-arms clean.
+    if (this.traceDeps) {
+      this.traceBridge?.dispose();
+      this.traceBridge = new MemTracePanelBridge({
+        getTargets: () => this.traceDeps!.getTargets(),
+        getState: key => this.traceDeps!.getState(key),
+        intervalSeconds: () => this.traceDeps!.intervalSeconds(),
+        post: message => {
+          void view.webview.postMessage(message);
+        }
+      });
+    }
     const messages = view.webview.onDidReceiveMessage(message => {
       if (message?.command === 'ready' && !started) {
         started = true;
@@ -238,6 +304,9 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
     const disposal = view.onDidDispose(() => {
       messages.dispose();
       disposal.dispose();
+      this.traceBridge?.dispose();
+      this.traceBridge = null;
+      this.attachedWebview = null;
       // Panel-mode anti-nag (MEMMON-AUTO-001): a panel the session
       // auto-opened and the user closed = "stop opening it". The docked
       // webview view (resolveWebviewView face) never fires dispose on tab
@@ -263,7 +332,10 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
         this.panel = null;
       }
     });
-    view.webview.html = renderPanelHtml(locale);
+    this.attachedWebview = view.webview;
+    const initialTraceTab = this.pendingTraceTab;
+    this.pendingTraceTab = false;
+    view.webview.html = renderPanelHtml(locale, this.traceDeps !== undefined, initialTraceTab);
   }
 
   dispose(): void {
@@ -297,6 +369,42 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
     }
     if (message.command === 'refresh') {
       controller.refreshOnce();
+      return;
+    }
+    // Memory Tracing tab flows (MEMTRACE-001): the bridge is null when the
+    // panel was built without trace deps — the webview's honest "not wired"
+    // note covers that face, nothing to answer here.
+    if (message.command === 'traceTab') {
+      this.traceBridge?.postTargets();
+      return;
+    }
+    if (message.command === 'traceStart' && message.key) {
+      void this.traceBridge?.start(message.key);
+      return;
+    }
+    if (message.command === 'traceCapture') {
+      void this.traceBridge?.capture();
+      return;
+    }
+    if (message.command === 'traceCancel') {
+      void this.traceBridge?.cancel();
+      return;
+    }
+    if (message.command === 'traceProbe') {
+      const bridge = this.traceBridge;
+      if (!bridge) {
+        return;
+      }
+      void bridge
+        .probeState(message.key)
+        .then(value => {
+          bridge.postPhaseNote(
+            `引擎侧 tracemalloc.is_tracing() = ${value ?? '读取失败(会话未建立)'}`
+          );
+        })
+        .catch(() => {
+          bridge.postPhaseNote('引擎侧 tracemalloc.is_tracing() = 读取失败(会话未建立)');
+        });
     }
   }
 }
@@ -307,7 +415,7 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
 // tokens, canvas uses literal colors)
 // ---------------------------------------------------------------------------
 
-function renderPanelHtml(locale: WebviewLocale): string {
+function renderPanelHtml(locale: WebviewLocale, traceWired = false, traceInitialTab = false): string {
   const nonce = randomNonce();
   const t = strings(locale).memoryMonitor;
   // Script-side strings only; every other label is inlined directly in HTML.
@@ -328,7 +436,26 @@ function renderPanelHtml(locale: WebviewLocale): string {
     frozenTag: t.frozenTag,
     samplingDead: t.samplingDead,
     leakPrefix: t.leakPrefix,
-    leakSuffix: t.leakSuffix
+    leakSuffix: t.leakSuffix,
+    // Memory Tracing tab (MEMTRACE-001)
+    tabMonitor: t.tabMonitor,
+    tabTrace: t.tabTrace,
+    traceBoundaryNote: t.traceBoundaryNote,
+    traceTargetLabel: t.traceTargetLabel,
+    traceStart: t.traceStart,
+    traceCapture: t.traceCapture,
+    traceCancel: t.traceCancel,
+    traceProbe: t.traceProbe,
+    traceIdle: t.traceIdle,
+    traceNoTargets: t.traceNoTargets,
+    traceNotWired: t.traceNotWired,
+    traceEmpty: t.traceEmpty,
+    traceColWhere: t.traceColWhere,
+    traceColSize: t.traceColSize,
+    traceColCount: t.traceColCount,
+    traceStartedPrefix: t.traceStartedPrefix,
+    traceWired,
+    traceInitialTab
   };
   return `<!DOCTYPE html>
 <html lang="${htmlLang(locale)}">
@@ -426,6 +553,42 @@ function renderPanelHtml(locale: WebviewLocale): string {
   .counter-chip .name { color: var(--kode-fg-3); }
   .counter-chip .num { color: var(--kode-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
   .counters .unavailable { color: var(--kode-fg-3); font-size: 12px; }
+  /* Memory Tracing tab (MEMTRACE-001): tab strip + trace controls + results table */
+  .tab-strip { display: flex; gap: 4px; margin-bottom: 12px; flex: none; }
+  .tab-btn {
+    padding: 4px 12px; border-radius: 4px 4px 0 0; border: 1px solid var(--kode-border);
+    border-bottom: none; background: var(--kode-bg); color: var(--kode-fg-3);
+    cursor: pointer; font-size: 12px;
+  }
+  .tab-btn.active { background: var(--kode-surface); color: var(--kode-fg); font-weight: 600; }
+  .trace-note {
+    background: var(--kode-surface); border: 1px dashed var(--kode-border);
+    border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; flex: none;
+    color: var(--kode-fg-3); font-size: 12px;
+  }
+  .trace-controls {
+    background: var(--kode-surface); border: 1px solid var(--kode-border);
+    border-radius: 6px; padding: 12px 14px; margin-bottom: 12px; flex: none;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  }
+  .trace-controls select {
+    background: var(--kode-bg); color: var(--kode-fg); border: 1px solid var(--kode-border);
+    border-radius: 4px; padding: 4px 8px; font-size: 12px; max-width: 260px;
+  }
+  .trace-status { color: var(--kode-fg-3); font-size: 12px; flex-basis: 100%; min-height: 1em; }
+  .trace-table-wrap {
+    background: var(--kode-surface); border: 1px solid var(--kode-border);
+    border-radius: 6px; padding: 12px 14px; flex: 1; min-height: 0; overflow: auto;
+  }
+  .trace-table-wrap .label { color: var(--kode-fg); font-weight: 600; margin-bottom: 8px; font-size: 12px; }
+  .trace-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .trace-table th {
+    text-align: left; color: var(--kode-fg-3); font-weight: 600;
+    border-bottom: 1px solid var(--kode-border); padding: 4px 8px;
+  }
+  .trace-table td { padding: 4px 8px; border-bottom: 1px solid var(--kode-border); }
+  .trace-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .trace-empty { color: var(--kode-fg-3); font-size: 12px; padding: 8px; }
   @media (max-width: 480px), (max-height: 480px) {
     body { height: auto; min-height: 100vh; overflow: auto; padding: 8px; }
     .chart-area { min-height: 180px; padding: 8px; }
@@ -436,6 +599,11 @@ function renderPanelHtml(locale: WebviewLocale): string {
 </style>
 </head>
 <body>
+<div class="tab-strip">
+  <button class="tab-btn active" id="tabMonitor">${t.tabMonitor}</button>
+  <button class="tab-btn" id="tabTrace">${t.tabTrace}</button>
+</div>
+<div id="monitorView">
 <div class="topbar">
   <span class="title">${t.title}</span>
   <span id="compButtons"></span>
@@ -488,6 +656,27 @@ function renderPanelHtml(locale: WebviewLocale): string {
   <div class="label">${t.poolsTitle}</div>
   <div class="counter-row" id="counters"></div>
 </div>
+</div>
+<div id="traceView" style="display:none">
+  <div class="trace-note">${t.traceBoundaryNote}</div>
+  <div class="trace-controls">
+    <span class="muted" style="color:var(--kode-fg-3);font-size:12px">${t.traceTargetLabel}</span>
+    <select id="traceTarget"></select>
+    <button class="comp-btn" id="traceStartBtn">${t.traceStart}</button>
+    <button class="comp-btn" id="traceCaptureBtn">${t.traceCapture}</button>
+    <button class="comp-btn" id="traceCancelBtn">${t.traceCancel}</button>
+    <button class="comp-btn" id="traceProbeBtn">${t.traceProbe}</button>
+    <div class="trace-status" id="traceStatus"></div>
+  </div>
+  <div class="trace-table-wrap">
+    <div class="label">${t.tabTrace} · top 50</div>
+    <table class="trace-table" id="traceTable" style="display:none">
+      <thead><tr><th>${t.traceColWhere}</th><th style="text-align:right">${t.traceColSize}</th><th style="text-align:right">${t.traceColCount}</th></tr></thead>
+      <tbody id="traceRows"></tbody>
+    </table>
+    <div class="trace-empty" id="traceEmpty">${t.traceEmpty}</div>
+  </div>
+</div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
   const ui = ${toJsonForScript(ui)};
@@ -505,9 +694,115 @@ function renderPanelHtml(locale: WebviewLocale): string {
   let currentRangeS = 300, currentBucketS = 5;
   let deadState = false, frozenState = false;
   let leakState = null;
+  // Memory Tracing tab state (MEMTRACE-001)
+  let traceTargets = [];
+  let tracePhaseBusy = false;
+  let traceHasReport = false;
 
   const RANGE_LABELS = { 60: '60s', 300: '5m', 900: '15m', 3600: '1h' };
   const RANGE_CHOICES = [60, 300, 900, 3600];
+
+  function switchTab(showTrace) {
+    document.getElementById('monitorView').style.display = showTrace ? 'none' : 'block';
+    document.getElementById('traceView').style.display = showTrace ? 'block' : 'none';
+    document.getElementById('tabMonitor').classList.toggle('active', !showTrace);
+    document.getElementById('tabTrace').classList.toggle('active', showTrace);
+    if (!showTrace) return;
+    if (!ui.traceWired) {
+      // Panel built without telnet faces: honest note, controls stay dead
+      document.getElementById('traceStatus').textContent = ui.traceNotWired;
+      document.getElementById('traceStartBtn').disabled = true;
+      return;
+    }
+    vscode.postMessage({ command: 'traceTab', value: true });
+  }
+
+  function fmtBytes(v) {
+    const abs = Math.abs(v);
+    if (abs >= 1048576) return (v / 1048576).toFixed(2) + ' MB';
+    if (abs >= 1024) return (v / 1024).toFixed(1) + ' KB';
+    return v + ' B';
+  }
+
+  function renderTraceTargets(targets) {
+    traceTargets = targets || [];
+    const select = document.getElementById('traceTarget');
+    select.innerHTML = '';
+    if (traceTargets.length === 0) {
+      const opt = document.createElement('option');
+      opt.textContent = ui.traceNoTargets;
+      select.appendChild(opt);
+      document.getElementById('traceStartBtn').disabled = true;
+      return;
+    }
+    for (const target of traceTargets) {
+      const opt = document.createElement('option');
+      opt.value = target.key;
+      opt.textContent = target.label + ' (' + target.hostPort + ') · ' + target.state;
+      if (!target.available) opt.textContent += ' — ' + target.reason;
+      opt.disabled = !target.available;
+      select.appendChild(opt);
+    }
+    document.getElementById('traceStartBtn').disabled = false;
+  }
+
+  function setTraceButtons(phase) {
+    // tracing phase = armed auto-dump running: capture/cancel enabled, start disabled
+    const tracing = phase === 'tracing';
+    document.getElementById('traceStartBtn').disabled = tracing ||
+      !traceTargets.some(t => t.available);
+    document.getElementById('traceCaptureBtn').disabled = !tracing;
+    document.getElementById('traceCancelBtn').disabled = !tracing;
+  }
+
+  function renderTracePhase(message) {
+    const el = document.getElementById('traceStatus');
+    el.textContent = message.detail || ui.traceIdle;
+    tracePhaseBusy = message.phase === 'starting' || message.phase === 'dumping';
+    setTraceButtons(message.phase);
+  }
+
+  function renderTraceTable(report) {
+    traceHasReport = true;
+    const tbody = document.getElementById('traceRows');
+    tbody.innerHTML = '';
+    const rows = report.rows || [];
+    document.getElementById('traceTable').style.display = rows.length > 0 ? 'table' : 'none';
+    document.getElementById('traceEmpty').style.display = rows.length > 0 ? 'none' : 'block';
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      const where = document.createElement('td');
+      // where comes from engine-reported file paths — textContent only, never innerHTML
+      where.textContent = row.where;
+      where.title = row.where;
+      const size = document.createElement('td');
+      size.className = 'num';
+      size.textContent = (row.size >= 0 ? '+' : '') + fmtBytes(row.size);
+      const count = document.createElement('td');
+      count.className = 'num';
+      count.textContent = (row.count >= 0 ? '+' : '') + String(row.count);
+      tr.appendChild(where);
+      tr.appendChild(size);
+      tr.appendChild(count);
+      tbody.appendChild(tr);
+    }
+  }
+
+  document.getElementById('tabMonitor').addEventListener('click', () => switchTab(false));
+  document.getElementById('tabTrace').addEventListener('click', () => switchTab(true));
+  document.getElementById('traceStartBtn').addEventListener('click', () => {
+    const key = document.getElementById('traceTarget').value;
+    if (key) vscode.postMessage({ command: 'traceStart', key });
+  });
+  document.getElementById('traceCaptureBtn').addEventListener('click', () => {
+    vscode.postMessage({ command: 'traceCapture' });
+  });
+  document.getElementById('traceCancelBtn').addEventListener('click', () => {
+    vscode.postMessage({ command: 'traceCancel' });
+  });
+  document.getElementById('traceProbeBtn').addEventListener('click', () => {
+    vscode.postMessage({ command: 'traceProbe' });
+  });
 
   function resize() {
     const r = canvas.parentElement.getBoundingClientRect();
@@ -806,8 +1101,28 @@ function renderPanelHtml(locale: WebviewLocale): string {
       renderButtons();
       return;
     }
+    if (message.command === 'traceTargets') {
+      renderTraceTargets(message.targets);
+      return;
+    }
+    if (message.command === 'tracePhase') {
+      renderTracePhase(message);
+      return;
+    }
+    if (message.command === 'traceResult') {
+      renderTraceTable(message.report);
+      renderTracePhase({ phase: 'idle', detail: ui.traceStartedPrefix + (message.report.rows || []).length });
+      return;
+    }
+    if (message.command === 'traceInitTab') {
+      switchTab(true);
+      return;
+    }
   });
   resize();
+  if (ui.traceWired && ui.traceInitialTab) {
+    switchTab(true);
+  }
   vscode.postMessage({ command: 'ready' });
 </script>
 </body>

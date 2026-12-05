@@ -31,13 +31,17 @@ describe('TELNET_DEPENDENT_FEATURES registry', () => {
     }
   });
 
-  it('covers the four designed faces: bots / debugpy / hotReload / memoryMonitor', () => {
+  it('covers the five designed faces: bots / debugpy / hotReload / memoryMonitor / memoryTrace', () => {
     const commands = TELNET_DEPENDENT_FEATURES.map(feature => feature.command);
     expect(commands).toEqual([
       'kbengine.bots.add',
       'kbengine.debug.debugpyInject',
       'kbengine.hotReload.toggle',
-      'kbengine.memoryMonitor.show'
+      'kbengine.memoryMonitor.show',
+      // MEMTRACE-001: memory tracing rides the same short-lived injection
+      // mechanism as debugpy, so the same portReachable gate (not the
+      // panel-session 'connected' state)
+      'kbengine.memoryTrace.show'
     ]);
   });
 });
