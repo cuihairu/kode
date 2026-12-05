@@ -28,6 +28,7 @@ import { MonitoringCollector } from '../monitoringCollector';
 import { MonitoringWebView } from '../monitoringWebView';
 import { RuntimeQueryWebView } from '../runtimeQueryWebView';
 import { WatcherTreeWebView } from '../watcherTreeWebView';
+import { NetworkProfileWebView } from '../networkProfileWebView';
 import { createWarmupStages } from '../backend/warmupStages';
 import { discoverLocalComponents, querySpaces, startProfileQuery } from '../backend/kbengineProtocol';
 import { findEngineRoot, formatEngineCompatibilityReport, runCompatibilityCheck, ExtensionCompatibilityTarget } from '../backend/engineCompatibility';
@@ -53,6 +54,7 @@ export interface MonitoringShared {
   monitoringCollector: MonitoringCollector;
   monitoringWebView: MonitoringWebView;
   watcherTreeWebView: WatcherTreeWebView;
+  networkProfileWebView: NetworkProfileWebView;
   dependencyWebView: EntityDependencyWebView;
   flowWebView: EntityFlowWebView;
   outputChannel: vscode.OutputChannel;
@@ -149,6 +151,18 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
     () => watcherTreeWebView.show()
   );
   context.subscriptions.push(showWatcherTreeCommand);
+
+  // KB-VIS-006: network bandwidth/packet-size ranking. One startProfileQuery
+  // (profileType=3) per sampling window; send_size accumulates from the
+  // handler's start so consecutive back-to-back windows tile the timeline and
+  // rate = window bytes / timing length. Manual start button is the
+  // deliberate switch.
+  const networkProfileWebView = new NetworkProfileWebView(context);
+  const showNetworkProfileCommand = vscode.commands.registerCommand(
+    'kbengine.networkProfile.show',
+    () => networkProfileWebView.show()
+  );
+  context.subscriptions.push(showNetworkProfileCommand);
 
   // IDE-LIV-007: link runtime exception to source location -- exception with a resolvable file line jumps to
   // the real workspace file line; when source cannot be resolved, warning box keeps original info verbatim.
@@ -576,5 +590,5 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
       )
       .then(undefined, () => undefined);
   });
-  return { monitoringCollector, monitoringWebView, watcherTreeWebView, dependencyWebView, flowWebView, outputChannel };
+  return { monitoringCollector, monitoringWebView, watcherTreeWebView, networkProfileWebView, dependencyWebView, flowWebView, outputChannel };
 }

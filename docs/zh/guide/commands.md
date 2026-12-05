@@ -797,6 +797,11 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 标题：`打开 Watcher 树浏览器`
 - 作用：懒加载浏览运行元件的完整 watcher 树——展开一个目录只发一次查询,同时列出子目录与直属叶子值;叶子名以 `time`/`count`/`size`/`load` 结尾时自动挂 2s 迷你曲线(每展开目录每轮一条连接,上限 30 采样点,受 `kbengine.runtimeQuery.enabled` 门控);选中叶子显示路径、当前值与复制操作
 
+### `kbengine.networkProfile.show`
+
+- 标题：`打开 Network 带宽排行`
+- 作用：对运行元件按选定采样窗(默认 10s,收敛到 5-60s)采集 `profileType=3` 网络画像,按 `send_size`/`recv_size` 排行并给每窗字节速率,附平均包大小散点(进程生命期均值)、连续采样窗的发送速率曲线与最肥消息提示;采样窗背靠背连跑直至手动停止,无响应窗会明确停机提示
+
 ### `kbengine.python.showCallChain`
 
 - 标题：`Show Call Chain`

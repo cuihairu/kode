@@ -983,13 +983,13 @@ describe('parseProfileFrame(event/network/cprofile 结果帧)', () => {
       u32(1),
       u32(100),
       u32(100),
-      u32(10),
       u32(1000),
+      u32(10),
       u32(2),
       u32(50),
       u32(25),
-      u32(20),
-      u32(500)
+      u32(500),
+      u32(20)
     ]);
 
     const result = parseProfileFrame(body, component);

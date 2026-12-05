@@ -156,6 +156,7 @@
     "onCommand:kbengine.profile.start",
     "onCommand:kbengine.runtimeQuery.show",
     "onCommand:kbengine.watcherTree.show",
+    "onCommand:kbengine.networkProfile.show",
     "onCommand:kbengine.liveObservation.openExceptionSource",
     "onCommand:kbengine.spaces.query",
     "onCommand:kbengine.compatibility.check",
@@ -1043,6 +1044,10 @@
       {
         "command": "kbengine.watcherTree.show",
         "title": "%kbengine.command.watcherTree.show.title%"
+      },
+      {
+        "command": "kbengine.networkProfile.show",
+        "title": "%kbengine.command.networkProfile.show.title%"
       },
       {
         "command": "kbengine.liveObservation.openExceptionSource",

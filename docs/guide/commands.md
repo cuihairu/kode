@@ -875,6 +875,11 @@ The flow graph panel supports:
 - Title: `Show Watcher Tree Browser`
 - Purpose: browse the full watcher tree of a running component with lazy expansion -- expanding a directory issues one query and shows its sub-directories and direct leaf values; leaves whose names end in `time`/`count`/`size`/`load` get an automatic 2s sparkline (one connection per expanded directory per round, 30 samples, gated by `kbengine.runtimeQuery.enabled`); selecting a leaf shows path, current value and a copy action
 
+### `kbengine.networkProfile.show`
+
+- Title: `Show Network Bandwidth Ranking`
+- Purpose: sample one component's network profile (`profileType=3`) for a chosen window (default 10s, clamped to 5-60s) and rank messages by `send_size`/`recv_size` with per-window bytes-per-second rate, an average packet size scatter (process-lifetime means), a send rate curve across consecutive windows and a fattest-message callout; sampling runs back-to-back rounds until stopped, and a silent round stops with an explicit no-response note
+
 ### `kbengine.liveObservation.openExceptionSource`
 
 - Title: `Open Exception Source Location`

@@ -128,18 +128,24 @@ export const WATCHER_QUERY_MSG_IDS: Record<number, number> = {
   13: 41007
 };
 
+// ServerApp::startProfile request ids. Unlike queryWatcher these are NOT pinned
+// in kbe/res/server/messages_fixed_defaults.xml, so MessageHandlers::add
+// (kbe/src/lib/network/message_handler.cpp) assigns them sequentially per app:
+// declaration order in each <app>_interface.h, skipping every id pinned by the
+// xml (FixedMessages::isFixed scans the global id set). Values below follow that
+// derivation and were confirmed against the live demo engine (KB-VIS-006):
+// cellapp=30, baseapp=46, dbmgr=38, loginapp=25, baseappmgr=23, cellappmgr=16,
+// interfaces=15, bots=12. Any engine-side interface change can shift them again.
+// logger/client/machine/watcher are absent: they have no startProfile handler.
 const PROFILE_REQUEST_MSG_IDS: Record<number, number> = {
-  1: 51001,
-  2: 51004,
-  3: 51001,
-  4: 51003,
-  5: 51002,
-  6: 51001,
-  7: 51005,
-  8: 51006,
-  10: 51008,
-  11: 51007,
-  12: 51009
+  1: 38,
+  2: 25,
+  3: 23,
+  4: 16,
+  5: 30,
+  6: 46,
+  11: 12,
+  13: 15
 };
 
 export type ProfileResultKind = 'pyprofile' | 'cprofile' | 'eventprofile' | 'networkprofile';
@@ -703,18 +709,21 @@ export function parseProfileFrame(body: Buffer, component: KBEngineComponentInfo
     const rows: NetworkProfileRow[] = [];
     const count = reader.readUInt32();
     for (let index = 0; index < count && !reader.eof(); index += 1) {
+      // Wire order per NetworkProfileHandler::timeout() (profile_handler.cpp:346-364),
+      // confirmed by TelnetNetworkProfileHandler::sendStream (telnet_handler.cpp:1162):
+      // totals write size BEFORE count
       rows.push({
         name: reader.readCString(),
         sendCount: reader.readUInt32(),
         sendSize: reader.readUInt32(),
         sendAverageSize: reader.readUInt32(),
-        totalSendCount: reader.readUInt32(),
         totalSendSize: reader.readUInt32(),
+        totalSendCount: reader.readUInt32(),
         recvCount: reader.readUInt32(),
         recvSize: reader.readUInt32(),
         recvAverageSize: reader.readUInt32(),
-        totalRecvCount: reader.readUInt32(),
-        totalRecvSize: reader.readUInt32()
+        totalRecvSize: reader.readUInt32(),
+        totalRecvCount: reader.readUInt32()
       });
     }
     return { ...base, kind: 'networkprofile', timingLength, rows };
