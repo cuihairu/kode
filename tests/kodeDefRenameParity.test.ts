@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeDefRenameEdits,
   findDefRenameConflict,
-  findDefRenameConflictInClosure,
+  findDefRenameConflictsInClosure,
   findEntityDefsRootFromFile,
   resolveRenameSymbolAtOffset,
   type DefRenameSymbol
@@ -75,12 +75,18 @@ const memberNames = (text: string): string[] => {
   return [...names].sort();
 };
 
+// Fixture files never change during a run; memoize so the closure walks and
+// the edit recompute do not re-read the same files thousands of times.
+const diskCache = new Map<string, string | null>();
 const diskReader = (filePath: string): string | null => {
-  try {
-    return fs.readFileSync(filePath, 'utf8');
-  } catch {
-    return null;
+  if (!diskCache.has(filePath)) {
+    try {
+      diskCache.set(filePath, fs.readFileSync(filePath, 'utf8'));
+    } catch {
+      diskCache.set(filePath, null);
+    }
   }
+  return diskCache.get(filePath) ?? null;
 };
 
 const mapConflict = (
@@ -163,17 +169,20 @@ const recomputeFile = async (
       ranges: fileEdits.edits.map(edit => [edit.start, edit.end])
     }));
     const closureCandidates = [...new Set([...otherNames, PROBE_NEW_NAME])].sort();
-    const closureChecks = [];
-    for (const newName of closureCandidates) {
-      const conflict = await findDefRenameConflictInClosure({
-        targetFilePath: entry.abs,
-        targetText: entry.text,
-        symbol,
-        newName,
-        readCrossFileContent: diskReader
-      });
-      closureChecks.push({ newName, conflict: mapConflict(conflict) });
-    }
+    // Batch face: one closure walk per symbol, every candidate name checked
+    // against it (per-name results byte-identical to the single face; the
+    // golden deep-equal below enforces it).
+    const closureResults = await findDefRenameConflictsInClosure({
+      targetFilePath: entry.abs,
+      targetText: entry.text,
+      symbol,
+      newNames: closureCandidates,
+      readCrossFileContent: diskReader
+    });
+    const closureChecks = closureCandidates.map(newName => ({
+      newName,
+      conflict: mapConflict(closureResults.get(newName) ?? null)
+    }));
     analyses.push({ kind, section: section ?? null, name, conflictChecks, edits, closureChecks });
   }
 
@@ -219,13 +228,12 @@ describe('kode2 Phase2 def 重命名对拍(Rust golden ↔ 生产函数复算)',
     }
   });
 
-  // DEMO-GAME-034 grew the corpus (Task/QuestTaker faces); the closure
-  // recompute is CPU-bound and now brushes the old 15-min cap (known-slow
-  // since the 2026-11-29 13-min note). DEMO-GAME-038 grew it again (+4 def
-  // files, closure checks 76k -> 86k in the Rust dump): 40 min.
-  // DEMO-GAME-039 grew it again (skills.py + mana/skillSlots faces): under
-  // full-suite parallel load the same closure recompute times out at 40
-  // min (solo it passes in ~28 min) -- bump to 60 min.
+  // Corpus grew through DEMO-GAME-034/038/039 (closure checks 76k -> 86k)
+  // and the per-name closure walk (O(offsets x member-union) spins, 28-40
+  // min) exceeded the old 15-min cap. The batch face
+  // findDefRenameConflictsInClosure hoists the invariant closure walk once
+  // per symbol (2026-12-05 spin-fix ticket); per-name results stay
+  // byte-identical (golden deep-equal enforces it) and the run is seconds.
   it('逐文件复算深等(符号解析/同文件冲突/工作区编辑/闭包冲突全集)', { timeout: 3_600_000 }, async () => {
     // 工作区分组(与 golden 同规则)。
     const groups = new Map<string | null, DefFile[]>();

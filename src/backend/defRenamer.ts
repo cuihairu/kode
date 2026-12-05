@@ -459,19 +459,53 @@ export interface DefRenameClosureConflictOptions {
 export async function findDefRenameConflictInClosure(
   options: DefRenameClosureConflictOptions
 ): Promise<DefRenameConflict | null> {
-  const { targetFilePath, targetText, symbol, newName } = options;
-  if (!DEF_IDENTIFIER_PATTERN.test(newName) || newName === symbol.name) {
-    return null;
+  const results = await findDefRenameConflictsInClosure({
+    ...options,
+    newNames: [options.newName]
+  });
+  return results.get(options.newName) ?? null;
+}
+
+export interface DefRenameClosureConflictBatchOptions extends Omit<DefRenameClosureConflictOptions, 'newName'> {
+  /** All candidate names to check against the same inheritance closure. */
+  newNames: readonly string[];
+}
+
+/**
+ * Batch form of findDefRenameConflictInClosure (I18N-DRAIN spin-fix ticket):
+ * the closure walk (defs-root discovery, file listing, content reads,
+ * ancestor classification, descendant classification, member-decl parsing)
+ * is invariant across candidate names — hoisting it once per (target,
+ * symbol) turns the parity recompute's offsets x member-union quadratic into
+ * one walk per symbol. Per-name semantics are byte-identical to the single
+ * face: illegal names / name equal to the original resolve to null, and each
+ * name keeps the first conflict in file order (never overwritten by a later
+ * file). The scan stops early once every live name has a conflict, which
+ * also keeps the single-name IDE path at its original cost.
+ */
+export async function findDefRenameConflictsInClosure(
+  options: DefRenameClosureConflictBatchOptions
+): Promise<Map<string, DefRenameConflict | null>> {
+  const { targetFilePath, targetText, symbol, newNames } = options;
+  const results = new Map<string, DefRenameConflict | null>();
+  for (const name of newNames) {
+    results.set(name, null);
+  }
+  const pending = new Set(
+    newNames.filter(name => DEF_IDENTIFIER_PATTERN.test(name) && name !== symbol.name)
+  );
+  if (pending.size === 0) {
+    return results;
   }
 
   const resolvedTarget = path.resolve(targetFilePath);
   const defsRoot = findEntityDefsRootFromFile(resolvedTarget);
   if (!defsRoot) {
-    return null;
+    return results;
   }
   const targetDecl = resolveTargetRenameDecl(targetText, symbol);
   if (!targetDecl) {
-    return null;
+    return results;
   }
 
   const files = await listDefFilesRecursive(defsRoot);
@@ -518,20 +552,24 @@ export async function findDefRenameConflictInClosure(
       continue;
     }
     for (const decl of collectOwnMemberDecls(content)) {
-      if (decl.name !== newName) {
+      if (!pending.has(decl.name)) {
         continue;
       }
       if (memberConflicts(decl, targetDecl)) {
-        return {
+        results.set(decl.name, {
           surface: decl.section ?? (decl.kind === 'property' ? 'Properties' : 'Components'),
-          name: newName,
+          name: decl.name,
           line: decl.line,
           filePath: entry.filePath
-        };
+        });
+        pending.delete(decl.name);
       }
     }
+    if (pending.size === 0) {
+      break;
+    }
   }
-  return null;
+  return results;
 }
 
 /** Collect all name ranges of a symbol in one def text (open tags + non-self-closing close tags) */
