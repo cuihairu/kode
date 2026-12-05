@@ -30,6 +30,9 @@ afterEach(async () => {
 const startFakeEngine = async (): Promise<{ port: number; received: string[] }> => {
   const received: string[] = [];
   const server = net.createServer(socket => {
+    // disconnect() tears down with an RST now: swallow the server-side
+    // ECONNRESET so it does not surface as an uncaught exception.
+    socket.on('error', () => undefined);
     socket.write('\r\nKBEngine console\r\n[baseapp@root ~]# ');
     let buffer = '';
     socket.on('data', chunk => {

@@ -927,7 +927,11 @@ describe('hotReloadTransport 缺口臂(畸形回执/非 JSON 装饰/真实连接
 
   it('defaultReloadTelnetConnector:事件接线与 data/close 直通真实客户端', async () => {
     // 起一个连接即写数据的真 TCP 服务,验证 onData/onClose 直通
+    const conns: net.Socket[] = [];
     const server = net.createServer(socket => {
+      conns.push(socket);
+      // disconnect() may tear down with an RST now: swallow the ECONNRESET.
+      socket.on('error', () => undefined);
       socket.write('welcome\n');
     });
     const port = await new Promise<number>((resolve, reject) => {
@@ -944,6 +948,11 @@ describe('hotReloadTransport 缺口臂(畸形回执/非 JSON 装饰/真实连接
       conn.connect();
       await sleep(120);
       expect(events.some(e => e.startsWith('data:welcome'))).toBe(true);
+      // onClose passthrough is proven with an unexpected drop (engine death);
+      // an explicit disconnect already finished up once and no longer
+      // re-notifies through the late close (TELNETCLIENT-FINWAIT-001 contract)
+      conns.forEach(socket => socket.destroy());
+      await sleep(120);
     } finally {
       conn.disconnect();
       await sleep(30);

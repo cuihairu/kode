@@ -66,6 +66,9 @@ const startFakeEngine = async (options: FakeEngineOptions = {}): Promise<{
 }> => {
   const received: string[] = [];
   const server = net.createServer(socket => {
+    // disconnect() tears down with an RST now: swallow the server-side
+    // ECONNRESET so it does not surface as an uncaught exception.
+    socket.on('error', () => undefined);
     let layer: 'password' | 'root' | 'python' = options.password ? 'password' : 'root';
     socket.write(options.password ? 'password: ' : '\r\nKBEngine console\r\n[baseapp@root ~]# ');
     let buffer = '';

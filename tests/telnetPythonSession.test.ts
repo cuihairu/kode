@@ -39,6 +39,9 @@ const startFakeEngine = async (
 ): Promise<{ port: number; received: string[] }> => {
   const received: string[] = [];
   const server = net.createServer(socket => {
+    // disconnect() tears down with an RST now: swallow the server-side
+    // ECONNRESET so it does not surface as an uncaught exception.
+    socket.on('error', () => undefined);
     let layer: 'password' | 'root' | 'python' = options.password ? 'password' : 'root';
     socket.write(options.password ? 'password: ' : '\r\nKBEngine console\r\n[cellapp@root ~]# ');
     let buffer = '';
@@ -94,6 +97,8 @@ describe('runTelnetPythonSession(短命会话核心)', () => {
     // so greets with the python prompt directly — no :python switch happens
     const received: string[] = [];
     const server = net.createServer(socket => {
+      // disconnect() tears down with an RST now: swallow the ECONNRESET.
+      socket.on('error', () => undefined);
       socket.write('\r\nKBEngine console\r\n[cellapp@python ~] >>> ');
       let buffer = '';
       socket.on('data', chunk => {

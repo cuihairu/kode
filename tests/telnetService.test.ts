@@ -27,7 +27,13 @@ afterEach(async () => {
 
 const listen = (handler: (socket: net.Socket) => void): Promise<number> =>
   new Promise(resolve => {
-    const server = net.createServer(handler);
+    // disconnect() tears down with an RST now: swallow the server-side
+    // ECONNRESET so it does not surface as an uncaught exception.
+    const wrapped = (socket: net.Socket): void => {
+      socket.on('error', () => undefined);
+      handler(socket);
+    };
+    const server = net.createServer(wrapped);
     servers.push(server);
     server.listen(0, '127.0.0.1', () => {
       resolve((server.address() as net.AddressInfo).port);

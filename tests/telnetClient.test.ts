@@ -30,7 +30,13 @@ afterEach(async () => {
 
 const listen = (handler: (socket: net.Socket) => void): Promise<number> =>
   new Promise(resolve => {
-    const server = net.createServer(handler);
+    // disconnect() tears down with an RST now: the server-side socket gets
+    // ECONNRESET and would surface as an uncaught exception without a handler.
+    const wrapped = (socket: net.Socket): void => {
+      socket.on('error', () => undefined);
+      handler(socket);
+    };
+    const server = net.createServer(wrapped);
     servers.push(server);
     server.listen(0, '127.0.0.1', () => {
       resolve((server.address() as net.AddressInfo).port);
@@ -476,6 +482,106 @@ describe('KBEngineTelnetClient 握手三态(真 TCP localhost 仿真)', () => {
     client.disconnect();
     expect(client.state).toBe('closed');
   });
+
+  it('disconnect 全闭 fd:客户端 socket 即刻 close(非 FIN-WAIT-2 悬挂),onClose 不重复通知', async () => {
+    // allowHalfOpen: the engine (C++ telnet_server) never closes its own
+    // direction after receiving the client FIN; a Node server defaults to
+    // allowHalfOpen=false and would auto-FIN back, which cannot reproduce the
+    // hang. The hang face is on our side: end() alone keeps the fd open, the
+    // socket lingers in FIN-WAIT-2 and 'close' never fires; destroy() really
+    // closes the fd ('close' fires promptly) — the TELNETCLIENT-FINWAIT-001
+    // incident face.
+    let clientSocketClosed = false;
+    let serverConn: net.Socket | null = null;
+    const port = await new Promise<number>(resolve => {
+      const server = net.createServer({ allowHalfOpen: true }, socket => {
+        serverConn = socket;
+        socket.write('[cellapp@python ~]# ');
+        socket.on('error', () => undefined);
+      });
+      servers.push(server);
+      server.listen(0, '127.0.0.1', () => resolve((server.address() as net.AddressInfo).port));
+    });
+    const client = new KBEngineTelnetClient({
+      host: '127.0.0.1',
+      port,
+      events: {},
+      socketFactory: options => {
+        const socket = net.connect(options);
+        socket.on('close', () => {
+          clientSocketClosed = true;
+        });
+        return socket;
+      }
+    });
+    const collected = collect(client);
+    client.connect();
+    await untilState(client, 'ready');
+
+    client.disconnect();
+    expect(client.state).toBe('closed');
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(clientSocketClosed).toBe(true);
+    // The disconnect path already finished up once (state emitted); the late
+    // close event must not re-notify onClose
+    expect(collected.closes).toEqual([]);
+    // Tear down the half-open server-side connection so afterEach's
+    // server.close() does not wait out its full timeout
+    serverConn?.destroy();
+  });
+
+  it('disconnect 后可重连:新会话照常就绪(disconnected 闸复位)', async () => {
+    const port = await listen(socket => {
+      socket.write('[cellapp@python ~]# ');
+    });
+    const client = makeClient(port);
+    client.connect();
+    await untilState(client, 'ready');
+    client.disconnect();
+    expect(client.state).toBe('closed');
+
+    client.connect();
+    await untilState(client, 'ready');
+    client.disconnect();
+    expect(client.state).toBe('closed');
+  });
+
+  it('disconnect 优先 RST 拆链(引擎侧 CLOSE-WAIT 不堆积);老运行时回退 end+destroy', () => {
+    // RST face: the live probe showed a graceful FIN leaves the engine session
+    // dead in CLOSE-WAIT while an RST clears it, so the reset call must win
+    // when the runtime offers it.
+    class FakeRstSocket extends FakeTelnetSocket {
+      resets = 0;
+      resetAndDestroy(): void {
+        this.resets += 1;
+      }
+    }
+    const rstSocket = new FakeRstSocket();
+    const rstClient = new KBEngineTelnetClient({
+      host: '127.0.0.1',
+      port: 1,
+      events: {},
+      socketFactory: () => rstSocket as unknown as net.Socket
+    });
+    rstClient.connect();
+    rstClient.disconnect();
+    expect(rstSocket.resets).toBe(1);
+    expect(rstSocket.ended).toBe(0);
+    expect(rstSocket.destroyed).toBe(0);
+    // Fallback face (old runtimes without resetAndDestroy): end+destroy still
+    // releases the client fd.
+    const plainSocket = new FakeTelnetSocket();
+    const plainClient = new KBEngineTelnetClient({
+      host: '127.0.0.1',
+      port: 1,
+      events: {},
+      socketFactory: () => plainSocket as unknown as net.Socket
+    });
+    plainClient.connect();
+    plainClient.disconnect();
+    expect(plainSocket.ended).toBe(1);
+    expect(plainSocket.destroyed).toBe(1);
+  });
 });
 
 describe('KBEngineTelnetClient 引擎真实字节流(逐段取自 telnet_handler.cpp)', () => {
@@ -506,8 +612,6 @@ describe('KBEngineTelnetClient 引擎真实字节流(逐段取自 telnet_handler
    * 引擎无密码路径(telnet_server.cpp L184-191)只发 getWelcome(),不协商。
    */
   const engineHandshake = (component: string, layer: 'root' | 'python'): Buffer => {
-    const prompt =
-      layer === 'python' ? `[${component}@python ~] >>> ` : `[${component}@root ~]# `;
     return Buffer.concat([
       engineWelcome(component, layer),
       Buffer.from([
