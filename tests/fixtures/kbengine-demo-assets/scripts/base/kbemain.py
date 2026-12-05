@@ -64,6 +64,18 @@ def onBaseAppReady(isBootstrap):
 		KBEngine.createEntityLocally("ArenaMgr", {})
 		INFO_MSG("onBaseAppReady: arena group -> ArenaMgr created")
 
+	# DEMO-GAME-041: the ranking service, home groups only (the arena
+	# referee group keeps no boards). The sorted sets live in redis
+	# (KBE_DEMO_REDIS_ADDR, default 127.0.0.1:6379) so scores survive
+	# restarts; the entity keeps no row of its own and is rebuilt every
+	# boot -- hence plain create, no restore guard (ArenaMgr shape).
+	if os.environ.get("KBE_DEMO_GROUP") not in ("arena", "2"):
+		if _localSingleton("RankMgr") is None:
+			KBEngine.createEntityLocally("RankMgr", {})
+			INFO_MSG("onBaseAppReady: RankMgr created")
+		else:
+			INFO_MSG("onBaseAppReady: RankMgr present")
+
 def onReadyForLogin(isBootstrap):
 	"""
 	KBEngine method.

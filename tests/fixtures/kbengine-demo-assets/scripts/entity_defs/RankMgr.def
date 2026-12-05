@@ -1,0 +1,52 @@
+<root>
+	<!-- RankMgr (DEMO-GAME-041): the ranking service singleton. The
+	     boards live in redis sorted sets (kbe/src/lib/db_redis
+	     handshake convention: AUTH when configured, then SELECT), so
+	     scores survive restarts; the entity itself keeps no persistent
+	     row and is rebuilt every boot (ArenaMgr shape, home groups
+	     only). All judgment lives in common/rankings.py
+	     (pytest-pinned); the connection face is common/redis_client.py
+	     (stdlib RESP2). Every method takes the caller's entity id -- a
+	     base-only singleton has no client entitycall, so replies go
+	     back through KBEngine.entities lookups. -->
+	<Properties>
+		<!-- Latest known redis health (boot ping + per-command success). -->
+		<redisOk>
+			<Type> UINT8 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+		</redisOk>
+	</Properties>
+
+	<BaseMethods>
+		<!-- Avatar -> service faces (non-exposed: the avatar's exposed
+		     methods carry the caller identity these need). -->
+		<rankSubmit>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+		</rankSubmit>
+		<rankTop>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+		</rankTop>
+		<rankSelf>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT64 </Arg>
+		</rankSelf>
+		<rankDrill>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+		</rankDrill>
+	</BaseMethods>
+</root>

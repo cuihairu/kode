@@ -35,6 +35,7 @@
 		<interface> MailUser </interface>
 		<interface> ContainerKeeper </interface>
 		<interface> ActivityGoer </interface>
+		<interface> RankGoer </interface>
 	</Interfaces>
 
 	<Properties>

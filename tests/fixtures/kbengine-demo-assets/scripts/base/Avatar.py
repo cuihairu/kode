@@ -49,6 +49,7 @@ import mail
 import containers
 import skills
 import activities
+import rankings
 import chat
 import party_core
 from containers import (
@@ -2238,6 +2239,11 @@ class Avatar(KBEngine.Proxy):
 			INFO_MSG(msg)
 			if self.client is not None:
 				self.client.onLevelUp(newLevel)
+			# DEMO-GAME-041: level-up climbs the level board (passive
+			# submit; kill -> xp -> level-up -> board). Best-effort: the
+			# drill does its own explicit submit, this hook keeps real
+			# gameplay on the board without a client action.
+			self.reqRankSubmit()
 			# DEMO-GAME-036: single-shot cross-server arena drill, fired
 			# base-side (no client dependency). The round tears the avatar
 			# down -- custody moves to the arena group -- so it must fire
@@ -2626,6 +2632,102 @@ class Avatar(KBEngine.Proxy):
 		msg = (f"Avatar[{self.id}] ACTIVITY DRILL GAVE UP stage={stage} "
 		       f"tries={self._activityDrillTries}")
 		INFO_MSG(msg)
+
+	# ------------------------------------------------------------------
+	# Ranking face (DEMO-GAME-041, RankGoer.def): the avatar is the only
+	# face that knows who is asking (exposed methods on the RankMgr
+	# singleton carry no caller identity, the 040 lesson), so every
+	# service call starts here and the replies come back through the
+	# non-exposed onRank*Data / onRankDrillReceipt relays.
+
+	def _findRankMgr(self):
+		"""First resident RankMgr on this baseapp (None when the home
+		group has not created one or redis is not provisioned)."""
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") == "RankMgr":
+				return e
+		return None
+
+	def reqRankSubmit(self):
+		"""Exposed: place this avatar on both boards from its live
+		state (level board: level+experience; power board:
+		realm+level+bodyLevel)."""
+		mgr = self._findRankMgr()
+		if mgr is None:
+			INFO_MSG(f"Avatar[{self.id}] RANK SUBMIT DENY reason=no-rankmgr")
+			return
+		mgr.rankSubmit(self.id, self.databaseID, self.name,
+		               self.level, self.experience, self.realm, self.bodyLevel)
+		INFO_MSG(f"Avatar[{self.id}] RANK SUBMIT dbid={self.databaseID} "
+		         f"level={self.level} exp={self.experience} realm={self.realm}")
+
+	def reqRankQuery(self, board_id):
+		"""Exposed top-n query (board selector 1=level 2=power)."""
+		mgr = self._findRankMgr()
+		if mgr is None:
+			INFO_MSG(f"Avatar[{self.id}] RANK QUERY DENY reason=no-rankmgr")
+			return
+		mgr.rankTop(self.id, board_id)
+
+	def reqRankSelf(self, board_id):
+		"""Exposed self-rank query (0 comes back when not on board)."""
+		mgr = self._findRankMgr()
+		if mgr is None:
+			INFO_MSG(f"Avatar[{self.id}] RANK SELF DENY reason=no-rankmgr")
+			return
+		mgr.rankSelf(self.id, board_id, self.databaseID)
+
+	def reqRankDrill(self):
+		"""Exposed acceptance drill (bots trigger, one-shot per session
+		from the login-pull window, same shape as the 040 activity
+		drill): submit -> top -> self on both boards, asserted inside
+		rankings.drill_check against the real redis boards."""
+		if getattr(self, "_rankDrillStarted", False):
+			return  # synchronous drill: one pass, no re-arm needed
+		self._rankDrillStarted = True
+		mgr = self._findRankMgr()
+		if mgr is None:
+			INFO_MSG(f"Avatar[{self.id}] RANK DRILL DENY reason=no-rankmgr")
+			self._rankDrillDone = True
+			return
+		msg = f"Avatar[{self.id}] RANK DRILL START self={self.name} redisOk={mgr.redisOk}"
+		INFO_MSG(msg)
+		mgr.rankDrill(self.id, self.databaseID, self.name,
+		              self.level, self.experience, self.realm, self.bodyLevel)
+		# The query faces ride the same window: the top rows and the
+		# self rank push the client face (bots log the onRankBoard /
+		# onRankSelf receipts, the rank-display leg of the ticket).
+		mgr.rankTop(self.id, rankings.BOARD_ID_LEVEL)
+		mgr.rankSelf(self.id, rankings.BOARD_ID_LEVEL, self.databaseID)
+
+	def onRankBoardData(self, board_id, total_rows, rows):
+		"""RankMgr -> avatar relay: top rows; pushes the client face
+		(bots log it as board evidence)."""
+		board = rankings.board_name(board_id)
+		msg = (f"Avatar[{self.id}] RANK BOARD board={board} total={total_rows} "
+		       f"rows=[{rows}]")
+		INFO_MSG(msg)
+		if self.client is not None:
+			self.client.onRankBoard(board_id, total_rows, rows)
+
+	def onRankSelfData(self, board_id, rank, total_rows, score):
+		"""RankMgr -> avatar relay: self rank; pushes the client face."""
+		board = rankings.board_name(board_id)
+		msg = (f"Avatar[{self.id}] RANK SELF board={board} rank={rank} "
+		       f"total={total_rows} score={score}")
+		INFO_MSG(msg)
+		if self.client is not None:
+			self.client.onRankSelf(board_id, rank, total_rows, score)
+
+	def onRankDrillReceipt(self, seq, ok, line):
+		"""RankMgr -> avatar relay: one drill receipt line per call; the
+		final line (seq=0) carries the verdict. INFO_MSG mirrors into
+		$KBE_DEMO_EVIDENCE, so every assertion lands in the drill log."""
+		tag = "RANK DRILL RECEIPT" if seq else "RANK DRILL"
+		INFO_MSG(f"Avatar[{self.id}] {tag} {line}")
+		if seq == 0:
+			self._rankDrillDone = True
+			INFO_MSG(f"Avatar[{self.id}] RANK DRILL DONE ok={ok}")
 
 	def reqDepotDeposit(self, itemId, count):
 		"""

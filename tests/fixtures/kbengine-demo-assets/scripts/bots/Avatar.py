@@ -346,6 +346,12 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_titleDrillFired", False):
 			self._titleDrillFired = True
 			self.base.reqTitleDrill()
+		# DEMO-GAME-041 ranking drill: same login-pull window, own
+		# one-shot guard -- submit/top/self anchors run synchronously
+		# against the resident redis boards (no stage machine needed).
+		if self.base is not None and not getattr(self, "_rankDrillFired", False):
+			self._rankDrillFired = True
+			self.base.reqRankDrill()
 
 	def onMailResult(self, op, mailDbid, ok, reason):
 		"""Mailbox settlement push (DEMO-GAME-037, MailUser.def): sent /
@@ -389,6 +395,18 @@ class Avatar(KBEngine.Entity):
 	def onWeekReset(self, weekIndex):
 		"""Periodic reset relay (DEMO-GAME-071, ActivityGoer.def)."""
 		msg = (f"bots Avatar[{self.id}] WEEK RESET week={weekIndex}")
+		INFO_MSG(msg)
+
+	def onRankBoard(self, board, total, rows):
+		"""Top-n board rows (DEMO-GAME-041, RankGoer.def)."""
+		msg = (f"bots Avatar[{self.id}] RANK BOARD board={board} "
+		       f"total={total} rows=[{rows}]")
+		INFO_MSG(msg)
+
+	def onRankSelf(self, board, rank, total, score):
+		"""Self rank receipt (DEMO-GAME-041, RankGoer.def)."""
+		msg = (f"bots Avatar[{self.id}] RANK SELF board={board} rank={rank} "
+		       f"total={total} score={score}")
 		INFO_MSG(msg)
 
 	def onBodySeized(self, a1, a2):

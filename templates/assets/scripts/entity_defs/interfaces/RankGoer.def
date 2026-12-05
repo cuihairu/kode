@@ -1,0 +1,65 @@
+<root>
+	<!-- Ranking module face (DEMO-GAME-041): the avatar submits its own
+	     state to the resident RankMgr and receives board rows / self
+	     rank back. Exposed methods live here because exposed methods on
+	     the RankMgr singleton cannot know their caller (the 040 lesson:
+	     direct-entitycall carries no caller identity) -- the avatar is
+	     the only face that knows who is asking. RankMgr answers through
+	     the non-exposed onRank*Data / onRankDrillReceipt relays, and the
+	     avatar pushes the client face onward. -->
+	<ClientMethods>
+		<!-- Top-n rows for one board (rows rendered by
+		     rankings.format_rows: "#1 name(score)"). -->
+		<onRankBoard>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onRankBoard>
+		<!-- Self rank receipt (rank/total are 1-based; 0 = not on board). -->
+		<onRankSelf>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+		</onRankSelf>
+	</ClientMethods>
+
+	<BaseMethods>
+		<!-- Submit this avatar's own state to both boards. -->
+		<reqRankSubmit>
+			<Exposed> true </Exposed>
+		</reqRankSubmit>
+		<!-- Query faces (board selector: 1=level 2=power). -->
+		<reqRankQuery>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+		</reqRankQuery>
+		<reqRankSelf>
+			<Exposed> true </Exposed>
+			<Arg> UINT8 </Arg>
+		</reqRankSelf>
+		<!-- Acceptance drill (bots trigger, one-shot per session from the
+		     login-pull window, same shape as the 040 activity drill). -->
+		<reqRankDrill>
+			<Exposed> true </Exposed>
+		</reqRankDrill>
+		<!-- RankMgr -> avatar relays (base-to-base, non-exposed). -->
+		<onRankBoardData>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> STRING </Arg>
+		</onRankBoardData>
+		<onRankSelfData>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+		</onRankSelfData>
+		<!-- Drill receipt line: seq, ok, text (the evidence mirror face). -->
+		<onRankDrillReceipt>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> STRING </Arg>
+		</onRankDrillReceipt>
+	</BaseMethods>
+</root>
