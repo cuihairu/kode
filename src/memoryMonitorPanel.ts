@@ -297,6 +297,13 @@ export class MemoryMonitorPanel implements vscode.WebviewViewProvider {
         } else {
           controller.resendState();
         }
+        // MEMTRACE-PANEL-002: when a command lands straight on the tracing
+        // tab, the webview script posts its traceTab request during script
+        // load — before this ready handshake — and the started gate below
+        // dropped it, so the target select rendered empty until the user
+        // toggled tabs. Post the projection once here; later traceTab clicks
+        // keep re-posting through handleMessage as before.
+        this.traceBridge?.postTargets();
       } else if (started) {
         this.handleMessage(controller, message as MonitorPanelMessage);
       }
