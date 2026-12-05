@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
 import {
   collectComponentScan,
-  ComponentSample
+  ComponentSample,
+  DbmgrCounters,
+  DbPoolInterfaceSample
 } from './backend/componentMetricsSource';
 import {
   AppsLoadRow,
@@ -23,6 +25,11 @@ export interface ComponentMetrics {
   messagesPerSecond: number;
   objectPoolMemory: number;
   objectPoolSize: number;
+  /** KB-VIS-005: dbmgr write counters (null when not dbmgr / watcher silent). */
+  dbmgrCounters: DbmgrCounters | null;
+  /** KB-VIS-005: per-db-interface queue + threadpool face (dbmgr only). */
+  dbPoolInterfaces: DbPoolInterfaceSample[];
+  dbPoolsAvailable: boolean;
   uptime: number;
   status: string;
   statusLevel: 'info' | 'warning' | 'error';
@@ -337,6 +344,9 @@ export class MonitoringCollector {
         sample.witnessPoolValues,
         sample.entityRefPoolValues
       ),
+      dbmgrCounters: sample.dbmgrCounters,
+      dbPoolInterfaces: sample.dbPoolInterfaces,
+      dbPoolsAvailable: sample.dbPoolsAvailable,
       uptime: sample.uptime,
       status: sample.watcherResponded ? 'watcher 已响应' : '仅 machine 可见，watcher 无返回',
       statusLevel: sample.watcherResponded ? 'info' : 'warning',

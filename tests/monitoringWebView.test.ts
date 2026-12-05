@@ -56,6 +56,9 @@ const metric = (over: Partial<ComponentMetrics> = {}): ComponentMetrics => ({
   messagesPerSecond: 7,
   objectPoolMemory: 1,
   objectPoolSize: 2,
+  dbmgrCounters: null,
+  dbPoolInterfaces: [],
+  dbPoolsAvailable: false,
   uptime: 10,
   status: 'running',
   statusLevel: 'info',
@@ -232,6 +235,92 @@ describe('MonitoringWebView.buildHistorySeries', () => {
     expect(series[0].points.map(p => p.cpuUsage)).toEqual([10, 20]);
     expect(series[0].points.map(p => p.entityCount)).toEqual([5, 6]);
     expect(series[0].points[0].timestamp).toBe(first.lastUpdate.toISOString());
+  });
+
+  it('derives dbmgr write rate and pool backlog sums from consecutive history points', () => {
+    const collector = makeCollector();
+    const webview = new MonitoringWebView({} as unknown as vscode.ExtensionContext, collector);
+    const impl = internals(webview);
+    const store = (collector as unknown as {
+      metricsHistory: Map<string, ComponentMetrics[]>;
+    }).metricsHistory;
+
+    const first = metric({
+      component: 'dbmgr',
+      componentType: 'dbmgr',
+      lastUpdate: new Date(Date.UTC(2026, 8, 24, 12, 0, 0)),
+      dbmgrCounters: { written: 100, removed: 1, queried: 5, rawCommands: 2, createdAccounts: 3 },
+      dbPoolsAvailable: true,
+      dbPoolInterfaces: [
+        {
+          name: 'default',
+          dbidTasksSize: 2,
+          entityidTasksSize: 3,
+          bufferedTaskSize: 4,
+          finiTaskSize: 0,
+          maxThreadCount: 5,
+          extraNewAddThreadCount: 5,
+          currentFreeThreadCount: 5,
+          normalThreadCount: 5,
+          busyThreadStates: '',
+          printBufferedDbid: '',
+          printBufferedEntityId: ''
+        }
+      ]
+    });
+    const second = metric({
+      component: 'dbmgr',
+      componentType: 'dbmgr',
+      lastUpdate: new Date(Date.UTC(2026, 8, 24, 12, 0, 2)),
+      dbmgrCounters: { written: 110, removed: 1, queried: 5, rawCommands: 2, createdAccounts: 3 },
+      dbPoolsAvailable: true,
+      dbPoolInterfaces: [
+        {
+          name: 'default',
+          dbidTasksSize: 0,
+          entityidTasksSize: 1,
+          bufferedTaskSize: 0,
+          finiTaskSize: 0,
+          maxThreadCount: 5,
+          extraNewAddThreadCount: 5,
+          currentFreeThreadCount: 3,
+          normalThreadCount: 5,
+          busyThreadStates: '0x7f00:(print)',
+          printBufferedDbid: '',
+          printBufferedEntityId: ''
+        }
+      ]
+    });
+    store.set('dbmgr', [first, second]);
+
+    const series = impl.buildHistorySeries([second], 30);
+
+    // rate = (110 - 100) written across the 2s gap between the two points
+    expect(series[0].points[0].dbmgrWritesPerSecond).toBeNull();
+    expect(series[0].points[1].dbmgrWritesPerSecond).toBeCloseTo(5, 5);
+    expect(series[0].points[1].dbmgrWrittenTotal).toBe(110);
+    // backlog/buffered are pool-face sums; absent face stays null (no invention)
+    expect(series[0].points[1].dbmgrBacklogTasks).toBe(1);
+    expect(series[0].points[1].dbmgrBufferedTasks).toBe(0);
+    expect(series[0].points[0].dbmgrBacklogTasks).toBe(5);
+  });
+
+  it('leaves dbmgr chart fields null for non-dbmgr components', () => {
+    const collector = makeCollector();
+    const webview = new MonitoringWebView({} as unknown as vscode.ExtensionContext, collector);
+    const impl = internals(webview);
+    const store = (collector as unknown as {
+      metricsHistory: Map<string, ComponentMetrics[]>;
+    }).metricsHistory;
+
+    const cellapp = metric({ lastUpdate: new Date(Date.UTC(2026, 8, 24, 12, 0, 0)) });
+    store.set('cellapp1', [cellapp]);
+
+    const series = impl.buildHistorySeries([cellapp], 30);
+    expect(series[0].points[0].dbmgrWrittenTotal).toBeNull();
+    expect(series[0].points[0].dbmgrWritesPerSecond).toBeNull();
+    expect(series[0].points[0].dbmgrBacklogTasks).toBeNull();
+    expect(series[0].points[0].dbmgrBufferedTasks).toBeNull();
   });
 });
 

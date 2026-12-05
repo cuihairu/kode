@@ -37,6 +37,42 @@ export interface ObjectPoolCounter {
   memoryBytes: number;
 }
 
+/** KB-VIS-005: dbmgr's five WATCH_OBJECT write/query counters (dbmgr.cpp:168-172). */
+export interface DbmgrCounters {
+  written: number;
+  removed: number;
+  queried: number;
+  rawCommands: number;
+  createdAccounts: number;
+}
+
+/**
+ * KB-VIS-005: one DBThreadPool/&lt;interface&gt; subtree (dbmgr.cpp:176-185
+ * registers the per-interface task queues; ThreadPool::initializeWatcher
+ * threadpool.cpp:115-125 registers the thread-health counters under the same
+ * subtree — DBThreadPool::name() is "DBThreadPool/<dbinterface>", the
+ * interface NAME, not a numeric dbid — measured live 2026-12-05: the
+ * directory frame lists ['default']).
+ */
+export interface DbPoolInterfaceSample {
+  name: string;
+  /** Buffered write tasks per dbid / entityid queue (the backlog face). */
+  dbidTasksSize: number;
+  entityidTasksSize: number;
+  /** ThreadPool buffer + finished-task sizes. */
+  bufferedTaskSize: number;
+  finiTaskSize: number;
+  /** Thread pool shape (engine default: 5 normal + 5 extra headroom). */
+  maxThreadCount: number;
+  extraNewAddThreadCount: number;
+  currentFreeThreadCount: number;
+  normalThreadCount: number;
+  /** STRING watcher: busy threads as "0x..:(state), .." ("" = all idle). */
+  busyThreadStates: string;
+  printBufferedDbid: string;
+  printBufferedEntityId: string;
+}
+
 export interface ComponentSample {
   /** Discovery fullName (cellapp/baseapp append groupOrder to dedup instances). */
   component: string;
@@ -74,6 +110,12 @@ export interface ComponentSample {
    * manager does not respond (never invented).
    */
   appsLoads: AppsLoadRow[] | null;
+  /** KB-VIS-005: dbmgr write counters; null when not dbmgr or watcher silent. */
+  dbmgrCounters: DbmgrCounters | null;
+  /** KB-VIS-005: per-db-interface queue + threadpool face (dbmgr only). */
+  dbPoolInterfaces: DbPoolInterfaceSample[];
+  /** False when the DBThreadPool directory query never answered. */
+  dbPoolsAvailable: boolean;
   /** The discovery record (uid / globalOrder / groupOrder for detail rows). */
   info: KBEngineComponentInfo;
 }
@@ -143,6 +185,47 @@ async function queryWatcherValues(
   return Object.keys(fallback.values).length > 0 ? fallback : primary;
 }
 
+/**
+ * One watcher directory read (the type 1 frame's child keys). Single shot on
+ * the root-prefixed path: a directory query carries no values, so the
+ * answered-but-empty fallback in queryWatcherValues would double-connect on
+ * every beat for a pure enumeration read.
+ */
+async function queryWatcherDirKeys(
+  component: KBEngineComponentInfo,
+  path: string
+): Promise<{ keys: string[]; responded: boolean }> {
+  const prefixed = path.length > 0 ? `root/${path}` : 'root';
+  try {
+    const responses = await queryWatcherPath(component, prefixed);
+    const dirMessage = responses.find(response => response.type === 1);
+    return { keys: dirMessage?.keys ?? [], responded: responses.length > 0 };
+  } catch {
+    return { keys: [], responded: false };
+  }
+}
+
+/** Map one DBThreadPool/<iface> value set onto the panel-facing sample. */
+function toDbPoolInterfaceSample(
+  name: string,
+  values: WatcherValueMap
+): DbPoolInterfaceSample {
+  return {
+    name,
+    dbidTasksSize: resolveWatcherNumber(values.dbid_tasksSize) ?? 0,
+    entityidTasksSize: resolveWatcherNumber(values.entityid_tasksSize) ?? 0,
+    bufferedTaskSize: resolveWatcherNumber(values.bufferedTaskSize) ?? 0,
+    finiTaskSize: resolveWatcherNumber(values.finiTaskSize) ?? 0,
+    maxThreadCount: resolveWatcherNumber(values.maxThreadCount) ?? 0,
+    extraNewAddThreadCount: resolveWatcherNumber(values.extraNewAddThreadCount) ?? 0,
+    currentFreeThreadCount: resolveWatcherNumber(values.currentFreeThreadCount) ?? 0,
+    normalThreadCount: resolveWatcherNumber(values.normalThreadCount) ?? 0,
+    busyThreadStates: typeof values.busyThreadStates === 'string' ? values.busyThreadStates : '',
+    printBufferedDbid: typeof values.printBuffered_dbid === 'string' ? values.printBuffered_dbid : '',
+    printBufferedEntityId: typeof values.printBuffered_entityID === 'string' ? values.printBuffered_entityID : ''
+  };
+}
+
 /** One machine discovery + watcher pass; throws when discovery itself fails. */
 export async function collectComponentScan(
   options: MachineDiscoveryOptions = {}
@@ -194,6 +277,32 @@ export async function collectComponentSample(
   const entityRefSize = resolveWatcherNumber(entityRefPoolValues.size) ?? 0;
   const poolsAvailable = witnessPoolResult.responded || entityRefPoolResult.responded;
 
+  // KB-VIS-005: the dbmgr face. Counters ride the root query (dbmgr.cpp:168-172
+  // registers them at the tree root); the per-interface queue/threadpool
+  // subtrees are enumerated from the DBThreadPool directory frame. Gated on
+  // the root answer so a dead dbmgr watcher costs no extra connects.
+  let dbmgrCounters: DbmgrCounters | null = null;
+  let dbPoolInterfaces: DbPoolInterfaceSample[] = [];
+  let dbPoolsAvailable = false;
+  if (component.componentType === 1 && rootResult.responded) {
+    dbmgrCounters = {
+      written: resolveWatcherNumber(rootValues.numWrittenEntity) ?? 0,
+      removed: resolveWatcherNumber(rootValues.numRemovedEntity) ?? 0,
+      queried: resolveWatcherNumber(rootValues.numQueryEntity) ?? 0,
+      rawCommands: resolveWatcherNumber(rootValues.numExecuteRawDatabaseCommand) ?? 0,
+      createdAccounts: resolveWatcherNumber(rootValues.numCreatedAccount) ?? 0
+    };
+    const poolDir = await queryWatcherDirKeys(component, 'DBThreadPool');
+    dbPoolsAvailable = poolDir.responded;
+    const interfaces = poolDir.keys.filter(key => key.length > 0);
+    dbPoolInterfaces = await Promise.all(
+      interfaces.map(async iface => {
+        const values = (await queryWatcherValues(component, `DBThreadPool/${iface}`)).values;
+        return toDbPoolInterfaceSample(iface, values);
+      })
+    );
+  }
+
   return {
     component: component.fullName,
     componentType: component.componentType,
@@ -224,6 +333,9 @@ export async function collectComponentSample(
     witnessPoolValues,
     entityRefPoolValues,
     appsLoads,
+    dbmgrCounters,
+    dbPoolInterfaces,
+    dbPoolsAvailable,
     info: component
   };
 }

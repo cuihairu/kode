@@ -40,6 +40,8 @@ export interface WatcherSimulatorOptions {
   behavior?: WatcherBehavior;
   /** 目录帧携带的 keys(缺省空表;客户端 results>=2 收尾语义不变) */
   dirKeys?: string[];
+  /** path → directory-frame keys (overrides global dirKeys; drives per-path enumeration reads like DBThreadPool) */
+  dirKeysByPath?: Record<string, string[]>;
 }
 
 export class WatcherSimulator {
@@ -54,6 +56,7 @@ export class WatcherSimulator {
     const routes = options.routes ?? {};
     const behavior = options.behavior ?? 'respond';
     const dirKeys = options.dirKeys ?? [];
+    const dirKeysByPath = options.dirKeysByPath ?? {};
 
     const server = net.createServer(socket => {
       // 客户端在 results>=2 后提前拆除连接(接收缓冲尚有未读字节时 destroy
@@ -92,7 +95,7 @@ export class WatcherSimulator {
             continue;
           }
 
-          const reply = buildWatcherReply(path, routes[path] ?? {}, dirKeys);
+          const reply = buildWatcherReply(path, routes[path] ?? {}, dirKeysByPath[path] ?? dirKeys);
           if (behavior === 'split') {
             socket.write(reply.subarray(0, 3));
             setTimeout(() => socket.write(reply.subarray(3)), 30);

@@ -1,7 +1,7 @@
 /**
  * KB-VIS-003 component-load faces: the queryAppsLoads wire codec (per-manager
  * row shapes over a real socket), the near-full load alarm text, the mgr
- * 在管 app 负载 detail row, and the webview load chart faces (dual axis +
+ * managed-app load detail row, and the webview load chart faces (dual axis +
  * ranked bar canvas).
  */
 import * as net from 'net';
@@ -136,7 +136,7 @@ describe('queryAppsLoads(真实 socket)', () => {
     expect(rows[0]?.componentID).toBe(901);
     expect(rows[1]?.numEntities).toBe(9);
 
-    // 请求帧逐字节独立断言:msgid 50002、空体
+    // per-request byte-exact assertions: msgid 50002, empty body
     expect(rawRequests).toHaveLength(1);
     expect(rawRequests[0]?.readUInt16LE(0)).toBe(CELLAPPMGR_QUERY_APPS_LOADS_MSG_ID);
     expect(rawRequests[0]?.readUInt16LE(2)).toBe(0);
@@ -162,7 +162,7 @@ describe('queryAppsLoads(真实 socket)', () => {
     expect(rows[0]?.numProxices).toBe(1);
     expect(rawRequests[0]?.readUInt16LE(0)).toBe(BASEAPPMGR_QUERY_APPS_LOADS_MSG_ID);
 
-    // 非 mgr 组件:不发帧不建连,直接空表
+    // non-mgr components: no frame is sent, no connection is made, empty rows
     const baseappRows = await queryAppsLoads(makeComponent(6, port), 2000);
     expect(baseappRows).toEqual([]);
     expect(rawRequests).toHaveLength(1);
@@ -233,6 +233,9 @@ describe('webview 负载图双轴+排行条形', () => {
     messagesPerSecond: 7,
     objectPoolMemory: 1,
     objectPoolSize: 2,
+    dbmgrCounters: null,
+    dbPoolInterfaces: [],
+    dbPoolsAvailable: false,
     uptime: 10,
     status: 'watcher 已响应',
     statusLevel: 'info' as const,
@@ -272,7 +275,11 @@ describe('webview 负载图双轴+排行条形', () => {
               objectPoolMemory: 1,
               objectPoolSize: 2,
               connections: 2,
-              entityCount: 5
+              entityCount: 5,
+              dbmgrWrittenTotal: null,
+              dbmgrWritesPerSecond: null,
+              dbmgrBacklogTasks: null,
+              dbmgrBufferedTasks: null
             }
           ]
         }
@@ -281,10 +288,10 @@ describe('webview 负载图双轴+排行条形', () => {
       chartAssetUri: 'vscode-webview-resource:chart.js'
     });
     expect(html).toContain('loadRankChart');
-    // 双轴实体数据集:entityCount 数据集钉在 y1 轴上
+    // dual-axis entity datasets: the entityCount dataset is pinned to the y1 axis
     expect(html).toContain('yAxisID');
     expect(html).toContain("yAxisID: 'y1'");
-    // 排行条形按当前拍 load 画,x 轴 0-1
+    // ranked bars plot the current-beat load, x axis 0-1
     expect(html).toContain("indexAxis: 'y'");
     expect(html).toContain('suggestedMax: 1');
   });

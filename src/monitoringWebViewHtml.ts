@@ -15,6 +15,14 @@ export interface MonitoringHistorySeriesPoint {
   objectPoolSize: number;
   connections: number;
   entityCount: number;
+  /** KB-VIS-005: cumulative dbmgr write counter (null off-dbmgr / silent). */
+  dbmgrWrittenTotal: number | null;
+  /** Written-entity rate derived from consecutive counter deltas (1/s). */
+  dbmgrWritesPerSecond: number | null;
+  /** Queued task backlog summed over db interfaces (null = no pool face). */
+  dbmgrBacklogTasks: number | null;
+  /** ThreadPool bufferedTaskSize summed over db interfaces (null = no pool face). */
+  dbmgrBufferedTasks: number | null;
 }
 
 export interface MonitoringHistorySeries {
@@ -47,6 +55,43 @@ export interface MonitoringRenderOptions {
       "'": '&#039;'
     };
     return text.replace(/[&<>"']/g, char => map[char]);
+  }
+
+
+  /**
+   * KB-VIS-005: the busy-thread listing under the thread-pool chart, one
+   * block per dbmgr × db interface. busyThreadStates is the engine's own
+   * STRING watcher ("0x..:(state), ..") — an empty string means every pool
+   * thread was idle at the sample instant, and both faces render honestly.
+   * The buffered-task print strings (printBuffered_dbid/entityID, also STRING
+   * watchers) ride in the same block.
+   */
+  export function formatDbPoolThreadDetails(metrics: ComponentMetrics[]): string {
+    const t = strings(resolvePanelLocale()).monitoring;
+    return metrics
+      .filter(metric => metric.dbPoolsAvailable && metric.dbPoolInterfaces.length > 0)
+      .map(metric =>
+        metric.dbPoolInterfaces
+          .map(iface => {
+            const busy = iface.busyThreadStates.trim();
+            const bufferedPrints = [iface.printBufferedDbid, iface.printBufferedEntityId]
+              .map(text => text.trim())
+              .filter(text => text.length > 0);
+            const body = busy.length > 0
+              ? `<pre class="db-thread-states">${escapeHtml(busy)}</pre>`
+              : `<div class="db-thread-idle">${escapeHtml(t.dbIdleThreads)}</div>`;
+            const bufferedHtml = bufferedPrints.length > 0
+              ? `<div class="metric-detail"><span class="metric-detail-label">${escapeHtml(t.dbBufferedPrint)}</span><span>${escapeHtml(bufferedPrints.join(' | '))}</span></div>`
+              : '';
+            const counter = `${iface.currentFreeThreadCount}/${iface.normalThreadCount}`;
+            return `<details class="mgroup db-pool-details">
+            <summary><span>${escapeHtml(`${metric.component} · DBThreadPool/${iface.name}`)}</span><span class="mcount">${escapeHtml(counter)}</span></summary>
+            ${body}${bufferedHtml}
+          </details>`;
+          })
+          .join('\n')
+      )
+      .join('\n');
   }
 
 
@@ -480,6 +525,35 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
       color: var(--kode-fg-3);
     }
 
+    /* KB-VIS-005: dbmgr thread-pool detail blocks (busy thread states + buffered prints) */
+    .db-pool-details {
+      margin-top: 8px;
+    }
+
+    .db-pool-details summary {
+      font-size: 12px;
+    }
+
+    .db-thread-states {
+      margin: 6px 0 2px;
+      padding: 6px 8px;
+      background-color: var(--kode-surface);
+      border: 1px solid var(--kode-border);
+      border-radius: var(--kode-r);
+      font-family: var(--kode-mono);
+      font-size: 11px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 120px;
+      overflow: auto;
+    }
+
+    .db-thread-idle {
+      color: var(--vscode-descriptionForeground);
+      font-size: 12px;
+      padding: 4px 0;
+    }
+
     /* 业务域分组(UI-01):组头可折叠 + 条目计数 */
     .mgroup {
       border-top: 1px dashed var(--kode-border-soft);
@@ -638,6 +712,19 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
     <div class="chart-card">
       <div class="chart-title">${t.chartObjectPoolSize}</div>
       <canvas id="objectPoolSizeChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">${t.chartDbWriteRate}</div>
+      <canvas id="dbWriteChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">${t.chartDbBacklog}</div>
+      <canvas id="dbBacklogChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">${t.chartDbThreads}</div>
+      <canvas id="dbThreadPoolChart"></canvas>
+      ${formatDbPoolThreadDetails(metrics)}
     </div>
   </div>
 
@@ -1001,6 +1088,117 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
           }
         }
       });
+
+      // KB-VIS-005: dbmgr write rate (left axis) vs threadpool buffered tasks (right axis dashed)
+      const dbSeries = historySeries.filter(item =>
+        item.points.some(point => point.dbmgrWrittenTotal !== null && point.dbmgrWrittenTotal !== undefined)
+      );
+      if (dbSeries.length > 0 && document.getElementById('dbWriteChart')) {
+        new Chart(document.getElementById('dbWriteChart'), {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [
+              ...dbSeries.map((item, index) => ({
+                label: item.component + ' writes/s',
+                data: item.points.map(point => point.dbmgrWritesPerSecond),
+                timestamps: item.points.map(point => point.timestamp),
+                borderColor: colors[index % colors.length],
+                backgroundColor: colors[index % colors.length].replace(', 1)', ', 0.18)'),
+                tension: 0.3,
+                fill: true,
+                pointRadius: 0,
+                pointHoverRadius: 4
+              })),
+              ...dbSeries.map((item, index) => ({
+                label: item.component + ' buffered',
+                data: item.points.map(point => point.dbmgrBufferedTasks),
+                timestamps: item.points.map(point => point.timestamp),
+                borderColor: colors[(index + 4) % colors.length],
+                borderDash: [6, 4],
+                borderWidth: 1.5,
+                tension: 0.3,
+                fill: false,
+                pointRadius: 0,
+                yAxisID: 'y1'
+              }))
+            ]
+          },
+          options: {
+            responsive: true,
+            interaction: { mode: 'nearest', intersect: false },
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: 'writes/s' } },
+              y1: {
+                position: 'right',
+                beginAtZero: true,
+                grid: { drawOnChartArea: false },
+                title: { display: true, text: 'buffered' }
+              }
+            }
+          }
+        });
+      }
+
+      // KB-VIS-005: per-interface backlog bars at the current beat (queue backlog = DB bottleneck)
+      const dbmgrMetrics = metrics.filter(metric => metric.dbPoolsAvailable && metric.dbPoolInterfaces.length > 0);
+      if (dbmgrMetrics.length > 0 && document.getElementById('dbBacklogChart')) {
+        const poolLabels = dbmgrMetrics.flatMap(metric =>
+          metric.dbPoolInterfaces.map(iface => metric.component + ' · ' + iface.name)
+        );
+        const poolAt = (index, pick) =>
+          dbmgrMetrics.flatMap(metric => metric.dbPoolInterfaces.map(iface => pick(iface)))[index];
+        new Chart(document.getElementById('dbBacklogChart'), {
+          type: 'bar',
+          data: {
+            labels: poolLabels,
+            datasets: [
+              { label: 'dbid queue', data: poolLabels.map((_, index) => poolAt(index, iface => iface.dbidTasksSize)), backgroundColor: '#3794ff' },
+              { label: 'entity queue', data: poolLabels.map((_, index) => poolAt(index, iface => iface.entityidTasksSize)), backgroundColor: '#75beff' },
+              { label: 'thread buffer', data: poolLabels.map((_, index) => poolAt(index, iface => iface.bufferedTaskSize)), backgroundColor: '#cca700' }
+            ]
+          },
+          options: {
+            responsive: true,
+            scales: {
+              x: { stacked: true },
+              y: { stacked: true, beginAtZero: true }
+            }
+          }
+        });
+      }
+
+      // KB-VIS-005: thread pool free/busy stacked bars (busy = normal - free, floored at 0)
+      if (dbmgrMetrics.length > 0 && document.getElementById('dbThreadPoolChart')) {
+        const poolLabels2 = dbmgrMetrics.flatMap(metric =>
+          metric.dbPoolInterfaces.map(iface => metric.component + ' · ' + iface.name)
+        );
+        const poolAt2 = (index, pick) =>
+          dbmgrMetrics.flatMap(metric => metric.dbPoolInterfaces.map(iface => pick(iface)))[index];
+        new Chart(document.getElementById('dbThreadPoolChart'), {
+          type: 'bar',
+          data: {
+            labels: poolLabels2,
+            datasets: [
+              { label: 'free', data: poolLabels2.map((_, index) => poolAt2(index, iface => iface.currentFreeThreadCount)), backgroundColor: '#89d185' },
+              {
+                label: 'busy',
+                data: poolLabels2.map((_, index) =>
+                  Math.max(poolAt2(index, iface => iface.normalThreadCount - iface.currentFreeThreadCount), 0)
+                ),
+                backgroundColor: '#f14c4c'
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            scales: {
+              x: { stacked: true },
+              y: { stacked: true, beginAtZero: true }
+            }
+          }
+        });
+      }
     }
   </script>
 </body>

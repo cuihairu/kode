@@ -125,7 +125,7 @@
 9 src/hotReloadHistoryView.ts
 1 src/logErrorScan.ts
 9 src/logWebView.ts
-12 src/monitoringWebViewHtml.ts
+11 src/monitoringWebViewHtml.ts
 1 src/runtimeQueryWebView.ts
 5 src/telnetWebView.ts
 234 src/test/electron/runTest.ts

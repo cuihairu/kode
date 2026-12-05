@@ -372,22 +372,56 @@ export class MonitoringWebView {
       objectPoolSize: number;
       connections: number;
       entityCount: number;
+      /** KB-VIS-005: cumulative dbmgr write counter (null off-dbmgr / silent). */
+      dbmgrWrittenTotal: number | null;
+      /** Written-entity rate derived from consecutive counter deltas (1/s). */
+      dbmgrWritesPerSecond: number | null;
+      /** Buffered + queued task backlog summed over db interfaces (null = no pool face). */
+      dbmgrBacklogTasks: number | null;
+      /** ThreadPool bufferedTaskSize summed over db interfaces (null = no pool face). */
+      dbmgrBufferedTasks: number | null;
     }>;
   }> {
-    return metrics.map(metric => ({
-      component: metric.component,
-      points: this.collector.getMetricsHistory(metric.component, length).map(item => ({
-        timestamp: item.lastUpdate.toISOString(),
-        cpuUsage: item.cpuUsage,
-        memoryUsage: item.memoryUsage,
-        load: item.load,
-        messagesPerSecond: item.messagesPerSecond,
-        objectPoolMemory: item.objectPoolMemory,
-        objectPoolSize: item.objectPoolSize,
-        connections: item.connections,
-        entityCount: item.entityCount
-      }))
-    }));
+    return metrics.map(metric => {
+      const raw = this.collector.getMetricsHistory(metric.component, length);
+      return {
+        component: metric.component,
+        points: raw.map((item, index) => {
+          const prev = index > 0 ? raw[index - 1] : null;
+          let writesPerSecond: number | null = null;
+          if (item.dbmgrCounters && prev?.dbmgrCounters) {
+            const dtSeconds = (item.lastUpdate.getTime() - prev.lastUpdate.getTime()) / 1000;
+            if (dtSeconds > 0) {
+              writesPerSecond = (item.dbmgrCounters.written - prev.dbmgrCounters.written) / dtSeconds;
+            }
+          }
+          const backlog = item.dbPoolsAvailable
+            ? item.dbPoolInterfaces.reduce(
+                (sum, iface) => sum + iface.dbidTasksSize + iface.entityidTasksSize,
+                0
+              )
+            : null;
+          const buffered = item.dbPoolsAvailable
+            ? item.dbPoolInterfaces.reduce((sum, iface) => sum + iface.bufferedTaskSize, 0)
+            : null;
+          return {
+            timestamp: item.lastUpdate.toISOString(),
+            cpuUsage: item.cpuUsage,
+            memoryUsage: item.memoryUsage,
+            load: item.load,
+            messagesPerSecond: item.messagesPerSecond,
+            objectPoolMemory: item.objectPoolMemory,
+            objectPoolSize: item.objectPoolSize,
+            connections: item.connections,
+            entityCount: item.entityCount,
+            dbmgrWrittenTotal: item.dbmgrCounters ? item.dbmgrCounters.written : null,
+            dbmgrWritesPerSecond: writesPerSecond,
+            dbmgrBacklogTasks: backlog,
+            dbmgrBufferedTasks: buffered
+          };
+        })
+      };
+    });
   }
 
   /**
