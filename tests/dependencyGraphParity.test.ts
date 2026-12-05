@@ -369,6 +369,7 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
       // DEMO-GAME-037 added MailUser -> 22 is-a edges.
       // DEMO-GAME-038 added ContainerKeeper -> 23 is-a edges.
       // DEMO-GAME-040 added ActivityGoer -> 24 is-a edges.
+      // DEMO-GAME-041 added RankGoer -> 25 is-a edges.
       const rustIsA = rust.edges.filter(e => e.kind === 'is-a').map(e => `${e.from}->${e.to}`).sort();
       expect(rustIsA).toEqual([
         'def:Avatar->interface:ActivityGoer',
@@ -388,6 +389,7 @@ suite('dependency/graph Rust↔TS 实体级投影对拍(真实 kode-server)', ()
         'def:Avatar->interface:PetKeeper',
         'def:Avatar->interface:QuestTaker',
         'def:Avatar->interface:ROLE',
+        'def:Avatar->interface:RankGoer',
         'def:Avatar->interface:Ride',
         'def:Avatar->interface:SectMember',
         'def:Avatar->interface:Shopper',

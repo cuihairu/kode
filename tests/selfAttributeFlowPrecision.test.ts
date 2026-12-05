@@ -340,3 +340,42 @@ suite('demo-asset:Space.py multi-line dict literal write (real fixture)', () => 
     });
   });
 });
+
+// 2026-12-05: DEMO-GAME-041 redis client corpus (redis_client.py). Two
+// frozen-TS-engine faces surfaced by the parity walk, both from the
+// documented Rust-alone trace families:
+// - `_buf` write via a bare local (`snapshot = self._buf` captured at the
+//   top of _parse_one, restored on partial nested replies). Rust tracks the
+//   bare-name write chain to bytes; the TS line-based engine stays empty.
+//   Same family as Space.py monsterIds.
+// - `_parser` re-created on reconnect (`self._parser = ReplyParser()`).
+//   Rust resolves the in-file class call annotation to ReplyParser; the TS
+//   engine keeps the empty face. Same family as KodeHotReload.py http.
+// Both usage sites are exempt from the parity deep-equal walk
+// (PRECISION_MOVED_FIXTURE_USAGES in selfAttributeFlowRustParity.test.ts)
+// and the Rust true faces are pinned here; line numbers follow the
+// committed fixture (fixture drift turns these red - re-probe then move).
+suite('demo-asset:redis_client.py bare-name rollback + class call write (real fixture)', () => {
+  it('snapshot rollback write -> bytes; ReplyParser reconnect write -> ReplyParser', async () => {
+    const text = readFileSync(
+      join(repoRoot, 'tests', 'fixtures', 'kbengine-demo-assets', 'scripts', 'common', 'redis_client.py'),
+      'utf8'
+    );
+    const lines = text.split('\n');
+    await withRustGate(async () => {
+      // Write point (0-based line 106, `self._buf = snapshot`) -> bare-name
+      // write chain gives bytes (snapshot was taken from self._buf, itself
+      // initialized to b"")
+      const bufFace = await inferSelfAttributeFlowFromRust(lines, 106, '_buf', 'precision:demo-redis-buf');
+      expect(bufFace, '_buf@106').not.toBeNull();
+      expect(bufFace?.types).toEqual(['bytes']);
+      expect(bufFace?.annotation).toBe('bytes');
+      // Reconnect write point (0-based line 155, `self._parser =
+      // ReplyParser()`) -> in-file class call annotation
+      const parserFace = await inferSelfAttributeFlowFromRust(lines, 155, '_parser', 'precision:demo-redis-parser');
+      expect(parserFace, '_parser@155').not.toBeNull();
+      expect(parserFace?.types).toEqual(['ReplyParser']);
+      expect(parserFace?.annotation).toBe('ReplyParser');
+    });
+  });
+});

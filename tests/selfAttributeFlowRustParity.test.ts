@@ -295,7 +295,19 @@ const PRECISION_MOVED_FIXTURE_USAGES = new Set([
   // literal and keeps the empty face. Same family as the monsterIds bare-name
   // write chain: Rust-alone write RHS trace, both true faces pinned in
   // selfAttributeFlowPrecision.test.ts instead of deep equality here.
-  'Space.py@78:dungeonLoot'
+  'Space.py@78:dungeonLoot',
+  // DEMO-GAME-041: redis_client._parse_one rolls a partial nested reply back
+  // through a bare local (`snapshot = self._buf` ... `self._buf = snapshot`).
+  // Rust traces the bare-name write chain to bytes; the frozen TS line-based
+  // engine keeps the empty face. monsterIds family, faces pinned in
+  // selfAttributeFlowPrecision.test.ts.
+  'redis_client.py@106:_buf',
+  // DEMO-GAME-041: RedisClient._connect re-creates the parser on reconnect
+  // (`self._parser = ReplyParser()`). Rust resolves the in-file class call
+  // annotation to ReplyParser; the frozen TS engine keeps the empty face.
+  // KodeHotReload http family, faces pinned in
+  // selfAttributeFlowPrecision.test.ts.
+  'redis_client.py@155:_parser'
 ]);
 
 suite('selfAttributeFlow Rust↔TS 引擎对拍(真实 kode-server)', () => {

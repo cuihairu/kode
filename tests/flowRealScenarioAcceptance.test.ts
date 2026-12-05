@@ -384,23 +384,30 @@ describe('FLOW-021 真实业务流转(登录/入场/战斗,全部真实项目资
     // DEMO-GAME batch A: the settlement's INFO_MSG call now binds to the
     // module-level evidence shadow — one depth-1 local frame ahead of the
     // client push.
+    // DEMO-GAME-041: the level-up settlement also climbs the rank board
+    // (passive reqRankSubmit, source-ordered before the arena block), whose
+    // first candidate frame is the _findRankMgr scan.
     expect(result.steps.map(step => step.kind)).toEqual([
       'local-frame',
       'local-frame',
       'cross-process-send',
       'remote-exec',
       'local-frame',
+      'local-frame',
+      'local-frame',
       'local-frame'
     ]);
     expect(result.steps.map(step => step.role)).toEqual([
-      'base', 'base', 'client', 'client', 'base', 'base'
+      'base', 'base', 'client', 'client', 'base', 'base', 'base', 'base'
     ]);
-    expect(result.steps.map(step => step.depth)).toEqual([0, 1, 0, 1, 1, 2]);
+    expect(result.steps.map(step => step.depth)).toEqual([0, 1, 0, 1, 1, 2, 1, 2]);
     expect(result.steps[1].label).toContain('INFO_MSG');
     expect(result.steps[2].label).toContain('onLevelUp');
     expect(result.steps[3].label).toContain('Avatar.onLevelUp');
-    expect(result.steps[4].label).toContain('reqArenaEnter');
-    expect(result.steps[5].label).toContain('_findOwnerAccount');
+    expect(result.steps[4].label).toContain('reqRankSubmit');
+    expect(result.steps[5].label).toContain('_findRankMgr');
+    expect(result.steps[6].label).toContain('reqArenaEnter');
+    expect(result.steps[7].label).toContain('_findOwnerAccount');
     // 结算前有分支护栏(if self.client is not None)→ 候选如实记录
     expect(
       result.branchCandidates.some(candidate => candidate.text.includes('self.client is not None'))
