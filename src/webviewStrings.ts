@@ -160,6 +160,27 @@ const zh = {
         ? `过期(断连于 ${failedAt},连续失败 ${failures} 轮);当前显示 ${lastSuccessAt} 的旧值,重连成功前不转实时`
         : `过期(断连于 ${failedAt},连续失败 ${failures} 轮);尚无成功读数,无旧值可显示`
   },
+  watcherTree: {
+    title: 'Watcher 树浏览器',
+    refreshComponents: '刷新组件',
+    component: '目标组件',
+    colNode: '节点',
+    colValue: '当前值',
+    expandRoot: '展开根节点',
+    collapseAll: '全部收起',
+    emptyTree: '展开一个目录以加载子节点(懒加载,不全量拉取)。',
+    sparkHint: '叶子名以 time/count/size/load 结尾时自动挂迷你曲线(每展开目录一轮连接,2s 采样,上限 30 点)。',
+    pollDisabledHint: '自动采样默认关闭:请启用 kbengine.runtimeQuery.enabled。',
+    errSelectComponent: '请先选择运行中的组件。',
+    errExpandFailed: (path: string, message: string) => `展开 ${path} 失败:${message}`,
+    selectedTitle: '选中节点',
+    noSelection: '点击叶子查看路径与当前值。',
+    copy: '复制',
+    copied: '已复制',
+    samples: (n: number) => `已采样 ${n} 点`,
+    dirLabel: '目录',
+    leafLabel: '叶子'
+  },
   entityDependency: {
     title: '实体依赖关系',
     nodes: '节点',
@@ -626,6 +647,27 @@ const en: typeof zh = {
       lastSuccessAt
         ? `Stale (disconnected at ${failedAt}, ${failures} failed rounds); showing the old values from ${lastSuccessAt} until a reconnect succeeds`
         : `Stale (disconnected at ${failedAt}, ${failures} failed rounds); no successful reading yet, nothing to show`
+  },
+  watcherTree: {
+    title: 'Watcher Tree Browser',
+    refreshComponents: 'Refresh components',
+    component: 'Target component',
+    colNode: 'Node',
+    colValue: 'Current value',
+    expandRoot: 'Expand root',
+    collapseAll: 'Collapse all',
+    emptyTree: 'Expand a directory to load its children (lazy fetch, no full dump).',
+    sparkHint: 'Leaves whose names end in time/count/size/load get an automatic sparkline (one connection per expanded directory per 2s round, 30 samples max).',
+    pollDisabledHint: 'Auto sampling is off by default: enable kbengine.runtimeQuery.enabled.',
+    errSelectComponent: 'Select a running component first.',
+    errExpandFailed: (path: string, message: string) => `Failed to expand ${path}: ${message}`,
+    selectedTitle: 'Selected node',
+    noSelection: 'Click a leaf to see its path and current value.',
+    copy: 'Copy',
+    copied: 'Copied',
+    samples: (n: number) => `${n} samples`,
+    dirLabel: 'directory',
+    leafLabel: 'leaf'
   },
   entityDependency: {
     title: 'Entity Dependencies',

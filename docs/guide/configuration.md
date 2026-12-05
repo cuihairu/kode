@@ -523,7 +523,7 @@ Behavior rules:
 
 ### Runtime Queries
 
-The Runtime Queries panel (`kbengine.runtimeQuery.show`) queries a running KBEngine over the engine's console protocol: component discovery, a single watcher path query rendered as a table, and space snapshots. Its operation surface — the watcher watch-list (add/remove) and the result subscription stream — is gated **off by default** against accidental polling against a live server.
+The Runtime Queries panel (`kbengine.runtimeQuery.show`) queries a running KBEngine over the engine's console protocol: component discovery, a single watcher path query rendered as a table, and space snapshots. Its operation surface — the watcher watch-list (add/remove) and the result subscription stream — is gated **off by default** against accidental polling against a live server. The Watcher Tree Browser (`kbengine.watcherTree.show`) honors the same switch: expansion and selection stay manual, and only the automatic leaf sparkline sampling waits for the flag.
 
 | Setting | Type | Default | Purpose |
 | --- | --- | --- | --- |

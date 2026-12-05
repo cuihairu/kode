@@ -870,6 +870,11 @@ The flow graph panel supports:
 - Title: `Show Runtime Query Panel`
 - Purpose: discover running components, query cellappmgr spaces, and query watcher values from one panel
 
+### `kbengine.watcherTree.show`
+
+- Title: `Show Watcher Tree Browser`
+- Purpose: browse the full watcher tree of a running component with lazy expansion -- expanding a directory issues one query and shows its sub-directories and direct leaf values; leaves whose names end in `time`/`count`/`size`/`load` get an automatic 2s sparkline (one connection per expanded directory per round, 30 samples, gated by `kbengine.runtimeQuery.enabled`); selecting a leaf shows path, current value and a copy action
+
 ### `kbengine.liveObservation.openExceptionSource`
 
 - Title: `Open Exception Source Location`

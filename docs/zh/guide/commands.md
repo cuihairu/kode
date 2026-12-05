@@ -792,6 +792,11 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 标题：`Show Runtime Query Panel`
 - 作用：从一个面板发现运行元件、查询 cellappmgr spaces、查询 watcher 值
 
+### `kbengine.watcherTree.show`
+
+- 标题：`打开 Watcher 树浏览器`
+- 作用：懒加载浏览运行元件的完整 watcher 树——展开一个目录只发一次查询,同时列出子目录与直属叶子值;叶子名以 `time`/`count`/`size`/`load` 结尾时自动挂 2s 迷你曲线(每展开目录每轮一条连接,上限 30 采样点,受 `kbengine.runtimeQuery.enabled` 门控);选中叶子显示路径、当前值与复制操作
+
 ### `kbengine.python.showCallChain`
 
 - 标题：`Show Call Chain`

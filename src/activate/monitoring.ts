@@ -27,6 +27,7 @@ import { indexLog } from '../backend/indexLog';
 import { MonitoringCollector } from '../monitoringCollector';
 import { MonitoringWebView } from '../monitoringWebView';
 import { RuntimeQueryWebView } from '../runtimeQueryWebView';
+import { WatcherTreeWebView } from '../watcherTreeWebView';
 import { createWarmupStages } from '../backend/warmupStages';
 import { discoverLocalComponents, querySpaces, startProfileQuery } from '../backend/kbengineProtocol';
 import { findEngineRoot, formatEngineCompatibilityReport, runCompatibilityCheck, ExtensionCompatibilityTarget } from '../backend/engineCompatibility';
@@ -51,6 +52,7 @@ export interface MonitoringDeps {
 export interface MonitoringShared {
   monitoringCollector: MonitoringCollector;
   monitoringWebView: MonitoringWebView;
+  watcherTreeWebView: WatcherTreeWebView;
   dependencyWebView: EntityDependencyWebView;
   flowWebView: EntityFlowWebView;
   outputChannel: vscode.OutputChannel;
@@ -136,6 +138,17 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
     () => runtimeQueryWebView.show()
   );
   context.subscriptions.push(showRuntimeQueryCommand);
+
+  // KB-VIS-004: lazy watcher tree browser. Expansion is one queryWatcherPath
+  // connection per directory (double Bundle receipt); the auto sparkline
+  // sampling rides the runtime-query operation gate and one connection per
+  // expanded directory per round -- never per-leaf, never a full dump.
+  const watcherTreeWebView = new WatcherTreeWebView(context);
+  const showWatcherTreeCommand = vscode.commands.registerCommand(
+    'kbengine.watcherTree.show',
+    () => watcherTreeWebView.show()
+  );
+  context.subscriptions.push(showWatcherTreeCommand);
 
   // IDE-LIV-007: link runtime exception to source location -- exception with a resolvable file line jumps to
   // the real workspace file line; when source cannot be resolved, warning box keeps original info verbatim.
@@ -563,5 +576,5 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
       )
       .then(undefined, () => undefined);
   });
-  return { monitoringCollector, monitoringWebView, dependencyWebView, flowWebView, outputChannel };
+  return { monitoringCollector, monitoringWebView, watcherTreeWebView, dependencyWebView, flowWebView, outputChannel };
 }

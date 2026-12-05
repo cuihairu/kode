@@ -186,7 +186,7 @@ Show Call Chain 面板以 mermaid 关系图（graph）或纯文本（text）打�
 
 | 配置项 | 效果 |
 | --- | --- |
-| `kbengine.runtimeQuery.enabled` | 关闭时面板可打开,但面板内流开关(toggle)报「流被禁用」;开启后流开关可用 |
+| `kbengine.runtimeQuery.enabled` | 关闭时面板可打开,但面板内流开关(toggle)报「流被禁用」,树浏览器只剩手动展开(自动迷你曲线采样关闭);开启后流开关与树采样可用 |
 | `kbengine.hover.showSymbolDocs` | 悬停自定义属性名/方法名时显示摘要信息 |
 | `kbengine.hover.typeStorage` | 悬停 types.xml 自定义类型时显示落库表/列/类型存储信息 |
 | `kbengine.hover.eventStats` | 悬停事件常量时显示注册与监听统计（事件回调反链） |

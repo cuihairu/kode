@@ -521,7 +521,7 @@ macOS 同理，**用户键位规则用 `key` 字段**（`keybindings.json` 不�
 
 ### 运行时查询
 
-运行时查询面板（`kbengine.runtimeQuery.show`）走引擎控制台协议查询在跑的 KBEngine：组件发现、单条 watcher 路径查询（结果渲染成表格）、Space 快照。其操作面——watcher 观察清单（增删）与结果订阅流——**默认关**，避免对线上服务端误轮询。
+运行时查询面板（`kbengine.runtimeQuery.show`）走引擎控制台协议查询在跑的 KBEngine：组件发现、单条 watcher 路径查询（结果渲染成表格）、Space 快照。其操作面——watcher 观察清单（增删）与结果订阅流——**默认关**，避免对线上服务端误轮询。Watcher 树浏览器（`kbengine.watcherTree.show`）共用同一开关：展开与选中始终手动可用,只有自动叶子迷你曲线采样等待该开关打开。
 
 | 设置项 | 类型 | 默认值 | 用途 |
 | --- | --- | --- | --- |

@@ -186,7 +186,7 @@ These switches have no single static screenshot face: the effect is behavioral (
 
 | Setting | Effect |
 | --- | --- |
-| `kbengine.runtimeQuery.enabled` | Off, the panel opens but stream toggles report "stream disabled"; on, stream toggles work |
+| `kbengine.runtimeQuery.enabled` | Off, the panel opens but stream toggles report "stream disabled", and the watcher tree browser keeps manual expansion only (no auto sparkline sampling); on, stream toggles and tree sampling work |
 | `kbengine.hover.showSymbolDocs` | Hovering a custom property/method name shows its summary |
 | `kbengine.hover.typeStorage` | Hovering a custom type in types.xml shows its storage table/column/type info |
 | `kbengine.hover.eventStats` | Hovering an event constant shows registration/listener stats |
