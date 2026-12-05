@@ -3618,10 +3618,13 @@ class Avatar(KBEngine.Proxy):
 		(face/hair/hairColor/eye/body slots; creation-time customization
 		and the salon re-set share this entry). The FIXED_DICT payload is
 		validated slot by slot -- a malformed shape is denied with nothing
-		written. appearance is ALL_CLIENTS+Persistent, so the set reaches
-		nearby clients and survives restart through the tbl_Avatar row on
+		written; the validated payload is stored as-is (the engine coerces
+		it into the def FIXED_DICT). appearance is BASE_AND_CLIENT
+		+Persistent (the base-side drill setter must see the slots it
+		writes; ALL_CLIENTS would make them cell-owned and invisible
+		here, a 2026-12-06 real-machine finding), so the set reaches the
+		owning client and survives restart through the tbl_Avatar row on
 		writeToDB."""
-		values = {}
 		for key in APPEARANCE_FIELDS:
 			try:
 				value = a1[key]
@@ -3630,12 +3633,11 @@ class Avatar(KBEngine.Proxy):
 			if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 255:
 				DEBUG_MSG(f"Avatar[{self.id}].reqSetAppearance: bad slot {key}={value!r}")
 				return
-			values[key] = int(value)
-		self.appearance = values
+		self.appearance = a1
 		self.writeToDB()
-		INFO_MSG(f"Avatar[{self.id}] APPEARANCE SET face={values['faceId']} "
-			f"hair={values['hairId']} hairColor={values['hairColorId']} "
-			f"eye={values['eyeColorId']} body={values['bodyId']}")
+		INFO_MSG(f"Avatar[{self.id}] APPEARANCE SET face={a1['faceId']} "
+			f"hair={a1['hairId']} hairColor={a1['hairColorId']} "
+			f"eye={a1['eyeColorId']} body={a1['bodyId']}")
 
 	def reqSetLootMode(self, a1):
 		"""Exposed. (DEMO-GAME-049 leader-only loot rule change; the Party
@@ -3935,6 +3937,7 @@ class Avatar(KBEngine.Proxy):
 		"""Exposed. (DEMO-GAME-053/054 acceptance: grant -> appearance set
 		-> wear -> not-owned deny, all anchors on one base stage machine;
 		same starter/beat split as the other drills.)"""
+		INFO_MSG(f"Avatar[{self.id}] FASHION DRILL ARMED owned={list(self.costumeList)}")
 		self._fashionDrillTries = 0
 		self._fashionDrillTimerId = self.addTimer(SOCIAL_DRILL_POLL_SECS, SOCIAL_DRILL_POLL_SECS, TIMER_FASHION_DRILL)
 
@@ -4206,7 +4209,9 @@ class Avatar(KBEngine.Proxy):
 	def reqWearCostume(self, costumeId):
 		"""Exposed. (Fashion.def, DEMO-GAME-054) Wear one owned costume
 		(0 = take off). costumeList is BASE+Persistent ownership;
-		curCostume is ALL_CLIENTS+Persistent so nearby players see the
+		curCostume is BASE_AND_CLIENT+Persistent (ALL_CLIENTS would make
+		the slot cell-owned and invisible to this base-side setter, a
+		2026-12-06 real-machine finding) so the owning client sees the
 		worn one and both survive restart through the tbl_Avatar row on
 		writeToDB."""
 		if costumeId != 0 and costumeId not in self.costumeList:

@@ -5,16 +5,21 @@
 	     loadInterfaces). -->
 	<Properties>
 		<!-- Character appearance (DEMO-GAME-053): face/hair/eye slots set
-		     at creation (or salon re-set); ALL_CLIENTS so nearby players
-		     see the customized face, persistent across restarts. -->
+		     at creation (or salon re-set); BASE_AND_CLIENT like curTitle
+		     (Social.def) so the base-side setter sees the slots it writes
+		     and the owning client sees the customized look; persistent
+		     across restarts. (ALL_CLIENTS would make the slots cell-owned
+		     and invisible to this base-side state machine, a 2026-12-06
+		     real-machine finding.) -->
 		<appearance>
 			<Type> APPEARANCE </Type>
-			<Flags> ALL_CLIENTS </Flags>
+			<Flags> BASE_AND_CLIENT </Flags>
 			<Persistent> true </Persistent>
 		</appearance>
 		<!-- Fashion / costumes (DEMO-GAME-054): owned ids persisted;
-		     curCostume = worn one (0 = none), ALL_CLIENTS so nearby
-		     players see it too. -->
+		     curCostume = worn one (0 = none), BASE_AND_CLIENT so the
+		     wearing state rides the same base stage machine and reaches
+		     the owning client. -->
 		<costumeList>
 			<Type>
 				ARRAY
@@ -25,7 +30,7 @@
 		</costumeList>
 		<curCostume>
 			<Type> UINT16 </Type>
-			<Flags> ALL_CLIENTS </Flags>
+			<Flags> BASE_AND_CLIENT </Flags>
 			<Default> 0 </Default>
 			<Persistent> true </Persistent>
 		</curCostume>
@@ -51,5 +56,10 @@
 			<Exposed> true </Exposed>
 			<Arg> APPEARANCE </Arg>
 		</reqSetAppearance>
+		<!-- Fashion drill (DEMO-GAME-053/054): bots one-shot arming of the
+		     grant -> set -> wear -> deny-probe stage machine. -->
+		<reqFashionDrill>
+			<Exposed> true </Exposed>
+		</reqFashionDrill>
 	</BaseMethods>
 </root>

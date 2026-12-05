@@ -1,9 +1,9 @@
 {
   "generator": "kode-server dump-signature-help-golden",
   "fileCount": 116,
-  "probeCount": 507070,
-  "hitCount": 29016,
-  "resolvedCount": 3816,
+  "probeCount": 512688,
+  "hitCount": 29244,
+  "resolvedCount": 3869,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/.kbengine/inferred/scripts/base/Boxe.py",
@@ -166,11 +166,11 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 167439,
-      "hitCount": 11157,
+      "probeCount": 172034,
+      "hitCount": 11381,
       "entries": [
         {
-          "line": 160,
+          "line": 172,
           "call": {
             "methodName": "onRealmUp",
             "section": "ClientMethods"
@@ -247,7 +247,7 @@
           ]
         },
         {
-          "line": 169,
+          "line": 181,
           "call": {
             "methodName": "onTitleGained",
             "section": "ClientMethods"
@@ -314,7 +314,7 @@
           ]
         },
         {
-          "line": 345,
+          "line": 360,
           "call": {
             "methodName": "onFormationPlaced",
             "section": "ClientMethods"
@@ -397,7 +397,7 @@
           ]
         },
         {
-          "line": 487,
+          "line": 502,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -449,7 +449,7 @@
           ]
         },
         {
-          "line": 505,
+          "line": 520,
           "call": {
             "methodName": "reqJoinSect",
             "section": null
@@ -501,7 +501,7 @@
           ]
         },
         {
-          "line": 519,
+          "line": 534,
           "call": {
             "methodName": "reqCreateSect",
             "section": null
@@ -553,7 +553,7 @@
           ]
         },
         {
-          "line": 750,
+          "line": 765,
           "call": {
             "methodName": "onTaskAccepted",
             "section": "ClientMethods"
@@ -696,7 +696,7 @@
           ]
         },
         {
-          "line": 830,
+          "line": 845,
           "call": {
             "methodName": "cellAddExperience",
             "section": null
@@ -798,7 +798,7 @@
           ]
         },
         {
-          "line": 832,
+          "line": 847,
           "call": {
             "methodName": "onQuestDeliver",
             "section": "CellMethods"
@@ -1037,7 +1037,7 @@
           ]
         },
         {
-          "line": 844,
+          "line": 859,
           "call": {
             "methodName": "onTaskDelivered",
             "section": "ClientMethods"
@@ -1383,7 +1383,7 @@
           ]
         },
         {
-          "line": 857,
+          "line": 872,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -1647,7 +1647,7 @@
           ]
         },
         {
-          "line": 867,
+          "line": 882,
           "call": {
             "methodName": "onTaskProgress",
             "section": "ClientMethods"
@@ -1911,7 +1911,7 @@
           ]
         },
         {
-          "line": 913,
+          "line": 928,
           "call": {
             "methodName": "reqAcceptQuest",
             "section": null
@@ -2033,7 +2033,7 @@
           ]
         },
         {
-          "line": 920,
+          "line": 935,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2145,7 +2145,7 @@
           ]
         },
         {
-          "line": 952,
+          "line": 967,
           "call": {
             "methodName": "onNpcSeen",
             "section": "ClientMethods"
@@ -2233,7 +2233,7 @@
           ]
         },
         {
-          "line": 966,
+          "line": 981,
           "call": {
             "methodName": "onNpcTalk",
             "section": "ClientMethods"
@@ -2321,7 +2321,7 @@
           ]
         },
         {
-          "line": 1040,
+          "line": 1055,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -2378,7 +2378,7 @@
           ]
         },
         {
-          "line": 1044,
+          "line": 1059,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -2435,7 +2435,7 @@
           ]
         },
         {
-          "line": 1054,
+          "line": 1069,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -2608,7 +2608,7 @@
           ]
         },
         {
-          "line": 1065,
+          "line": 1080,
           "call": {
             "methodName": "reqTakeNpcOffer",
             "section": "CellMethods"
@@ -2776,7 +2776,7 @@
           ]
         },
         {
-          "line": 1070,
+          "line": 1085,
           "call": {
             "methodName": "reqAcceptSectQuest",
             "section": null
@@ -2908,7 +2908,7 @@
           ]
         },
         {
-          "line": 1105,
+          "line": 1120,
           "call": {
             "methodName": "onMailResult",
             "section": "ClientMethods"
@@ -3123,7 +3123,7 @@
           ]
         },
         {
-          "line": 1184,
+          "line": 1199,
           "call": {
             "methodName": "mailTakeItems",
             "section": "CellMethods"
@@ -3196,7 +3196,7 @@
           ]
         },
         {
-          "line": 1251,
+          "line": 1266,
           "call": {
             "methodName": "mailGrantItems",
             "section": "CellMethods"
@@ -3269,7 +3269,7 @@
           ]
         },
         {
-          "line": 1308,
+          "line": 1323,
           "call": {
             "methodName": "onMailHeader",
             "section": "ClientMethods"
@@ -3460,7 +3460,7 @@
           ]
         },
         {
-          "line": 1313,
+          "line": 1328,
           "call": {
             "methodName": "onMailList",
             "section": "ClientMethods"
@@ -3593,7 +3593,7 @@
           ]
         },
         {
-          "line": 1423,
+          "line": 1438,
           "call": {
             "methodName": "mailGrantItems",
             "section": "CellMethods"
@@ -3701,7 +3701,7 @@
           ]
         },
         {
-          "line": 1580,
+          "line": 1595,
           "call": {
             "methodName": "reqClaimMail",
             "section": null
@@ -3783,7 +3783,7 @@
           ]
         },
         {
-          "line": 1589,
+          "line": 1604,
           "call": {
             "methodName": "containerSeedItems",
             "section": "CellMethods"
@@ -4016,7 +4016,7 @@
           ]
         },
         {
-          "line": 1592,
+          "line": 1607,
           "call": {
             "methodName": "reqSendMail",
             "section": null
@@ -4307,7 +4307,7 @@
           ]
         },
         {
-          "line": 1597,
+          "line": 1612,
           "call": {
             "methodName": "reqSendMail",
             "section": null
@@ -4643,7 +4643,7 @@
           ]
         },
         {
-          "line": 1611,
+          "line": 1626,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4673,7 +4673,7 @@
           ]
         },
         {
-          "line": 1627,
+          "line": 1642,
           "call": {
             "methodName": "reqClaimMail",
             "section": null
@@ -4725,7 +4725,7 @@
           ]
         },
         {
-          "line": 1632,
+          "line": 1647,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4755,7 +4755,7 @@
           ]
         },
         {
-          "line": 1636,
+          "line": 1651,
           "call": {
             "methodName": "reqDeleteMail",
             "section": null
@@ -4882,7 +4882,7 @@
           ]
         },
         {
-          "line": 1641,
+          "line": 1656,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4912,7 +4912,7 @@
           ]
         },
         {
-          "line": 1654,
+          "line": 1669,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -4942,7 +4942,7 @@
           ]
         },
         {
-          "line": 1757,
+          "line": 1772,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -5072,7 +5072,7 @@
           ]
         },
         {
-          "line": 1768,
+          "line": 1783,
           "call": {
             "methodName": "containerSeedItems",
             "section": "CellMethods"
@@ -5330,7 +5330,7 @@
           ]
         },
         {
-          "line": 1791,
+          "line": 1806,
           "call": {
             "methodName": "onContainerOpened",
             "section": "ClientMethods"
@@ -5365,7 +5365,7 @@
           ]
         },
         {
-          "line": 1816,
+          "line": 1831,
           "call": {
             "methodName": "onContainerOpened",
             "section": "ClientMethods"
@@ -5400,7 +5400,7 @@
           ]
         },
         {
-          "line": 1838,
+          "line": 1853,
           "call": {
             "methodName": "containerTakeFromBag",
             "section": "CellMethods"
@@ -5529,7 +5529,7 @@
           ]
         },
         {
-          "line": 1866,
+          "line": 1881,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -5724,7 +5724,7 @@
           ]
         },
         {
-          "line": 1887,
+          "line": 1902,
           "call": {
             "methodName": "containerGrantItems",
             "section": "CellMethods"
@@ -5868,7 +5868,7 @@
           ]
         },
         {
-          "line": 1916,
+          "line": 1931,
           "call": {
             "methodName": "onContainerResult",
             "section": "ClientMethods"
@@ -6058,7 +6058,7 @@
           ]
         },
         {
-          "line": 1994,
+          "line": 2009,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6247,7 +6247,7 @@
           ]
         },
         {
-          "line": 2012,
+          "line": 2027,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6431,7 +6431,7 @@
           ]
         },
         {
-          "line": 2018,
+          "line": 2033,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6620,7 +6620,7 @@
           ]
         },
         {
-          "line": 2035,
+          "line": 2050,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -6687,7 +6687,7 @@
           ]
         },
         {
-          "line": 2050,
+          "line": 2065,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -6866,7 +6866,7 @@
           ]
         },
         {
-          "line": 2055,
+          "line": 2070,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -7040,7 +7040,7 @@
           ]
         },
         {
-          "line": 2061,
+          "line": 2076,
           "call": {
             "methodName": "reqContainerPut",
             "section": null
@@ -7219,7 +7219,7 @@
           ]
         },
         {
-          "line": 2065,
+          "line": 2080,
           "call": {
             "methodName": "reqContainerTake",
             "section": null
@@ -7313,7 +7313,7 @@
           ]
         },
         {
-          "line": 2069,
+          "line": 2084,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -7375,7 +7375,7 @@
           ]
         },
         {
-          "line": 2086,
+          "line": 2101,
           "call": {
             "methodName": "reqContainerOpen",
             "section": null
@@ -7437,7 +7437,7 @@
           ]
         },
         {
-          "line": 2241,
+          "line": 2256,
           "call": {
             "methodName": "onLevelUp",
             "section": "ClientMethods"
@@ -7509,7 +7509,7 @@
           ]
         },
         {
-          "line": 2246,
+          "line": 2261,
           "call": {
             "methodName": "reqRankSubmit",
             "section": null
@@ -7539,7 +7539,7 @@
           ]
         },
         {
-          "line": 2257,
+          "line": 2272,
           "call": {
             "methodName": "reqArenaEnter",
             "section": null
@@ -7569,7 +7569,7 @@
           ]
         },
         {
-          "line": 2295,
+          "line": 2310,
           "call": {
             "methodName": "reqMailFetch",
             "section": null
@@ -7599,7 +7599,7 @@
           ]
         },
         {
-          "line": 2314,
+          "line": 2329,
           "call": {
             "methodName": "onMonsterNear",
             "section": "ClientMethods"
@@ -7713,7 +7713,7 @@
           ]
         },
         {
-          "line": 2324,
+          "line": 2339,
           "call": {
             "methodName": "reqGoto",
             "section": "CellMethods"
@@ -7743,7 +7743,7 @@
           ]
         },
         {
-          "line": 2325,
+          "line": 2340,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -7825,7 +7825,7 @@
           ]
         },
         {
-          "line": 2359,
+          "line": 2374,
           "call": {
             "methodName": "castSkill",
             "section": "CellMethods"
@@ -7892,7 +7892,7 @@
           ]
         },
         {
-          "line": 2391,
+          "line": 2406,
           "call": {
             "methodName": "applyPassiveSkill",
             "section": "CellMethods"
@@ -7959,7 +7959,7 @@
           ]
         },
         {
-          "line": 2461,
+          "line": 2476,
           "call": {
             "methodName": "reqLearnSkill",
             "section": null
@@ -7996,7 +7996,7 @@
           ]
         },
         {
-          "line": 2466,
+          "line": 2481,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -8033,7 +8033,7 @@
           ]
         },
         {
-          "line": 2475,
+          "line": 2490,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -8070,7 +8070,7 @@
           ]
         },
         {
-          "line": 2480,
+          "line": 2495,
           "call": {
             "methodName": "reqLearnSkill",
             "section": null
@@ -8107,7 +8107,7 @@
           ]
         },
         {
-          "line": 2492,
+          "line": 2507,
           "call": {
             "methodName": "reqCastSkill",
             "section": null
@@ -8144,7 +8144,7 @@
           ]
         },
         {
-          "line": 2531,
+          "line": 2546,
           "call": {
             "methodName": "activityMultChanged",
             "section": null
@@ -8272,7 +8272,7 @@
           ]
         },
         {
-          "line": 2601,
+          "line": 2616,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -8450,7 +8450,7 @@
           ]
         },
         {
-          "line": 2602,
+          "line": 2617,
           "call": {
             "methodName": "reqActivityJoin",
             "section": null
@@ -8612,7 +8612,7 @@
           ]
         },
         {
-          "line": 2604,
+          "line": 2619,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -8790,7 +8790,7 @@
           ]
         },
         {
-          "line": 2613,
+          "line": 2628,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -8963,7 +8963,7 @@
           ]
         },
         {
-          "line": 2614,
+          "line": 2629,
           "call": {
             "methodName": "reqActivityJoin",
             "section": null
@@ -9120,7 +9120,7 @@
           ]
         },
         {
-          "line": 2616,
+          "line": 2631,
           "call": {
             "methodName": "reqActivitySet",
             "section": null
@@ -9293,7 +9293,7 @@
           ]
         },
         {
-          "line": 2711,
+          "line": 2726,
           "call": {
             "methodName": "onRankBoard",
             "section": "ClientMethods"
@@ -9457,7 +9457,7 @@
           ]
         },
         {
-          "line": 2720,
+          "line": 2735,
           "call": {
             "methodName": "onRankSelf",
             "section": "ClientMethods"
@@ -9657,7 +9657,7 @@
           ]
         },
         {
-          "line": 2750,
+          "line": 2765,
           "call": {
             "methodName": "equipSpendCost",
             "section": "CellMethods"
@@ -9867,7 +9867,7 @@
           ]
         },
         {
-          "line": 2774,
+          "line": 2789,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -10132,7 +10132,7 @@
           ]
         },
         {
-          "line": 2920,
+          "line": 2935,
           "call": {
             "methodName": "equipSpendCost",
             "section": "CellMethods"
@@ -10332,7 +10332,7 @@
           ]
         },
         {
-          "line": 2971,
+          "line": 2986,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -10542,7 +10542,7 @@
           ]
         },
         {
-          "line": 3029,
+          "line": 3044,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -10777,7 +10777,7 @@
           ]
         },
         {
-          "line": 3072,
+          "line": 3087,
           "call": {
             "methodName": "useTalismanBlast",
             "section": "CellMethods"
@@ -10970,7 +10970,7 @@
           ]
         },
         {
-          "line": 3101,
+          "line": 3116,
           "call": {
             "methodName": "onTalismanGained",
             "section": "ClientMethods"
@@ -11097,7 +11097,7 @@
           ]
         },
         {
-          "line": 3121,
+          "line": 3136,
           "call": {
             "methodName": "onPetAdopted",
             "section": "ClientMethods"
@@ -11199,7 +11199,7 @@
           ]
         },
         {
-          "line": 3314,
+          "line": 3329,
           "call": {
             "methodName": "onChatMessage",
             "section": null
@@ -11246,7 +11246,7 @@
           ]
         },
         {
-          "line": 3366,
+          "line": 3381,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -11431,7 +11431,7 @@
           ]
         },
         {
-          "line": 3506,
+          "line": 3521,
           "call": {
             "methodName": "onPartyInvite",
             "section": null
@@ -11645,7 +11645,7 @@
           ]
         },
         {
-          "line": 3563,
+          "line": 3578,
           "call": {
             "methodName": "onPartyStartVote",
             "section": null
@@ -11717,7 +11717,7 @@
           ]
         },
         {
-          "line": 3698,
+          "line": 3733,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -12050,7 +12050,7 @@
           ]
         },
         {
-          "line": 3710,
+          "line": 3745,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -12198,7 +12198,7 @@
           ]
         },
         {
-          "line": 3715,
+          "line": 3750,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -12491,7 +12491,7 @@
           ]
         },
         {
-          "line": 3717,
+          "line": 3752,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -12814,7 +12814,7 @@
           ]
         },
         {
-          "line": 3721,
+          "line": 3756,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -13147,7 +13147,7 @@
           ]
         },
         {
-          "line": 3758,
+          "line": 3793,
           "call": {
             "methodName": "equipSeedItems",
             "section": "CellMethods"
@@ -13280,7 +13280,7 @@
           ]
         },
         {
-          "line": 3759,
+          "line": 3794,
           "call": {
             "methodName": "equipSeedItems",
             "section": "CellMethods"
@@ -13458,7 +13458,7 @@
           ]
         },
         {
-          "line": 3764,
+          "line": 3799,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -13643,7 +13643,7 @@
           ]
         },
         {
-          "line": 3769,
+          "line": 3804,
           "call": {
             "methodName": "reqDepotDeposit",
             "section": null
@@ -13776,7 +13776,7 @@
           ]
         },
         {
-          "line": 3777,
+          "line": 3812,
           "call": {
             "methodName": "reqDepotWithdraw",
             "section": null
@@ -13973,7 +13973,7 @@
           ]
         },
         {
-          "line": 3783,
+          "line": 3818,
           "call": {
             "methodName": "reqForgeEquip",
             "section": null
@@ -14071,7 +14071,7 @@
           ]
         },
         {
-          "line": 3797,
+          "line": 3832,
           "call": {
             "methodName": "reqEquipWear",
             "section": null
@@ -14284,7 +14284,7 @@
           ]
         },
         {
-          "line": 3809,
+          "line": 3844,
           "call": {
             "methodName": "reqStrengthenEquip",
             "section": null
@@ -14436,7 +14436,7 @@
           ]
         },
         {
-          "line": 3822,
+          "line": 3857,
           "call": {
             "methodName": "reqStrengthenEquip",
             "section": null
@@ -14588,7 +14588,7 @@
           ]
         },
         {
-          "line": 3833,
+          "line": 3868,
           "call": {
             "methodName": "reqSocketGem",
             "section": null
@@ -14761,7 +14761,7 @@
           ]
         },
         {
-          "line": 3841,
+          "line": 3876,
           "call": {
             "methodName": "reqSocketGem",
             "section": null
@@ -14934,7 +14934,7 @@
           ]
         },
         {
-          "line": 3854,
+          "line": 3889,
           "call": {
             "methodName": "reqSocketGem",
             "section": null
@@ -15107,7 +15107,7 @@
           ]
         },
         {
-          "line": 3863,
+          "line": 3898,
           "call": {
             "methodName": "reqUnsocketGem",
             "section": null
@@ -15275,7 +15275,7 @@
           ]
         },
         {
-          "line": 3893,
+          "line": 3928,
           "call": {
             "methodName": "reqPractice",
             "section": null
@@ -15305,7 +15305,7 @@
           ]
         },
         {
-          "line": 3896,
+          "line": 3931,
           "call": {
             "methodName": "reqWearTitle",
             "section": null
@@ -15342,7 +15342,263 @@
           ]
         },
         {
-          "line": 3926,
+          "line": 3970,
+          "call": {
+            "methodName": "reqSetAppearance",
+            "section": null
+          },
+          "help": {
+            "label": "def reqSetAppearance(self, arg1)",
+            "parameters": [
+              "arg1"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "line": 55,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 25,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 26,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 27,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 41,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 42,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 43,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 44,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 45,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 46,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 47,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 48,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 49,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 50,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 51,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 52,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 53,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 54,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 55,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 3973,
+          "call": {
+            "methodName": "reqWearCostume",
+            "section": null
+          },
+          "help": {
+            "label": "def reqWearCostume(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "line": 49,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 24,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 3975,
+          "call": {
+            "methodName": "reqWearCostume",
+            "section": null
+          },
+          "help": {
+            "label": "def reqWearCostume(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法 · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "line": 49,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 21,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 22,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 23,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 4006,
           "call": {
             "methodName": "reqAddFriend",
             "section": null
@@ -15424,7 +15680,7 @@
           ]
         },
         {
-          "line": 3967,
+          "line": 4047,
           "call": {
             "methodName": "reqCreateParty",
             "section": null
@@ -15454,7 +15710,7 @@
           ]
         },
         {
-          "line": 3972,
+          "line": 4052,
           "call": {
             "methodName": "reqCreateParty",
             "section": null
@@ -15484,7 +15740,7 @@
           ]
         },
         {
-          "line": 3993,
+          "line": 4073,
           "call": {
             "methodName": "reqPartyInvite",
             "section": null
@@ -15576,7 +15832,7 @@
           ]
         },
         {
-          "line": 3998,
+          "line": 4078,
           "call": {
             "methodName": "reqSetLootMode",
             "section": null
@@ -15743,7 +15999,7 @@
           ]
         },
         {
-          "line": 3999,
+          "line": 4079,
           "call": {
             "methodName": "reqChatMessage",
             "section": null
@@ -16076,7 +16332,7 @@
           ]
         },
         {
-          "line": 4000,
+          "line": 4080,
           "call": {
             "methodName": "reqPartyStart",
             "section": null
@@ -16106,7 +16362,7 @@
           ]
         },
         {
-          "line": 4024,
+          "line": 4104,
           "call": {
             "methodName": "equipSpendCost",
             "section": "CellMethods"
@@ -16301,7 +16557,7 @@
           ]
         },
         {
-          "line": 4035,
+          "line": 4115,
           "call": {
             "methodName": "onStrengthenResult",
             "section": "ClientMethods"
@@ -16394,7 +16650,7 @@
           ]
         },
         {
-          "line": 4043,
+          "line": 4123,
           "call": {
             "methodName": "equipGrantCost",
             "section": "CellMethods"
@@ -16534,7 +16790,7 @@
           ]
         },
         {
-          "line": 4058,
+          "line": 4138,
           "call": {
             "methodName": "onStrengthenResult",
             "section": "ClientMethods"
@@ -16627,7 +16883,7 @@
           ]
         },
         {
-          "line": 4064,
+          "line": 4144,
           "call": {
             "methodName": "onStrengthenResult",
             "section": "ClientMethods"
@@ -16716,6 +16972,83 @@
               "character": 47,
               "activeArgument": 1,
               "activeParameter": 1
+            }
+          ]
+        },
+        {
+          "line": 4236,
+          "call": {
+            "methodName": "onCostumeGained",
+            "section": "ClientMethods"
+          },
+          "help": {
+            "label": "def onCostumeGained(self, arg1: int)",
+            "parameters": [
+              "arg1: int"
+            ],
+            "documentation": "此调用是实体 def 声明的 ClientMethods 方法(接收者 self.ClientMethods)",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "line": 42,
+              "section": "ClientMethods",
+              "exposed": false
+            }
+          },
+          "activations": [
+            {
+              "character": 30,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 31,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 32,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 33,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 34,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 35,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 36,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 37,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 38,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 39,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 40,
+              "activeArgument": 0,
+              "activeParameter": 0
             }
           ]
         }
@@ -16941,8 +17274,8 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/bots/Avatar.py",
-      "probeCount": 22741,
-      "hitCount": 410,
+      "probeCount": 23764,
+      "hitCount": 414,
       "entries": [
         {
           "line": 78,
@@ -17112,7 +17445,37 @@
           ]
         },
         {
-          "line": 128,
+          "line": 126,
+          "call": {
+            "methodName": "reqFashionDrill",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def reqFashionDrill(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "line": 61,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 138,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -17229,7 +17592,7 @@
           ]
         },
         {
-          "line": 149,
+          "line": 159,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -17259,7 +17622,7 @@
           ]
         },
         {
-          "line": 151,
+          "line": 161,
           "call": {
             "methodName": "reqQuestDrill",
             "section": "BaseMethods"
@@ -17289,7 +17652,7 @@
           ]
         },
         {
-          "line": 154,
+          "line": 164,
           "call": {
             "methodName": "reqNpcDrill",
             "section": "BaseMethods"
@@ -17319,7 +17682,7 @@
           ]
         },
         {
-          "line": 167,
+          "line": 177,
           "call": {
             "methodName": "reqPlaceFormation",
             "section": "BaseMethods"
@@ -17563,7 +17926,7 @@
           ]
         },
         {
-          "line": 173,
+          "line": 183,
           "call": {
             "methodName": "reqSectChat",
             "section": "BaseMethods"
@@ -17790,7 +18153,7 @@
           ]
         },
         {
-          "line": 179,
+          "line": 189,
           "call": {
             "methodName": "reqSectRankDrill",
             "section": "BaseMethods"
@@ -17820,7 +18183,7 @@
           ]
         },
         {
-          "line": 184,
+          "line": 194,
           "call": {
             "methodName": "reqMailDrill",
             "section": "BaseMethods"
@@ -17850,7 +18213,7 @@
           ]
         },
         {
-          "line": 196,
+          "line": 206,
           "call": {
             "methodName": "reqAdoptPet",
             "section": "BaseMethods"
@@ -18077,7 +18440,7 @@
           ]
         },
         {
-          "line": 197,
+          "line": 207,
           "call": {
             "methodName": "reqForgeTalisman",
             "section": "BaseMethods"
@@ -18107,7 +18470,7 @@
           ]
         },
         {
-          "line": 205,
+          "line": 215,
           "call": {
             "methodName": "reqJoinSectByName",
             "section": "BaseMethods"
@@ -18194,7 +18557,7 @@
           ]
         },
         {
-          "line": 216,
+          "line": 226,
           "call": {
             "methodName": "reqSummonPet",
             "section": "BaseMethods"
@@ -18261,7 +18624,7 @@
           ]
         },
         {
-          "line": 227,
+          "line": 237,
           "call": {
             "methodName": "reqUseTalisman",
             "section": "BaseMethods"
@@ -18353,7 +18716,7 @@
           ]
         },
         {
-          "line": 237,
+          "line": 247,
           "call": {
             "methodName": "reqPractice",
             "section": "BaseMethods"
@@ -18383,7 +18746,7 @@
           ]
         },
         {
-          "line": 240,
+          "line": 250,
           "call": {
             "methodName": "reqAttack",
             "section": "CellMethods"
@@ -18500,7 +18863,7 @@
           ]
         },
         {
-          "line": 281,
+          "line": 291,
           "call": {
             "methodName": "reqTalkNpc",
             "section": "CellMethods"
@@ -18557,7 +18920,7 @@
           ]
         },
         {
-          "line": 309,
+          "line": 319,
           "call": {
             "methodName": "reqMailDrill",
             "section": "BaseMethods"
@@ -18587,7 +18950,7 @@
           ]
         },
         {
-          "line": 312,
+          "line": 322,
           "call": {
             "methodName": "reqContainerDrill",
             "section": "BaseMethods"
@@ -18617,7 +18980,7 @@
           ]
         },
         {
-          "line": 318,
+          "line": 328,
           "call": {
             "methodName": "reqSkillDrill",
             "section": "BaseMethods"
@@ -18647,7 +19010,7 @@
           ]
         },
         {
-          "line": 324,
+          "line": 334,
           "call": {
             "methodName": "reqActivityDrill",
             "section": "BaseMethods"
@@ -18677,7 +19040,7 @@
           ]
         },
         {
-          "line": 330,
+          "line": 340,
           "call": {
             "methodName": "reqChatDrill",
             "section": "BaseMethods"
@@ -18707,7 +19070,7 @@
           ]
         },
         {
-          "line": 333,
+          "line": 343,
           "call": {
             "methodName": "reqFriendDrill",
             "section": "BaseMethods"
@@ -18737,7 +19100,7 @@
           ]
         },
         {
-          "line": 336,
+          "line": 346,
           "call": {
             "methodName": "reqPartyDrill",
             "section": "BaseMethods"
@@ -18767,7 +19130,7 @@
           ]
         },
         {
-          "line": 342,
+          "line": 352,
           "call": {
             "methodName": "reqEquipDrill",
             "section": "BaseMethods"
@@ -18797,7 +19160,7 @@
           ]
         },
         {
-          "line": 348,
+          "line": 358,
           "call": {
             "methodName": "reqTitleDrill",
             "section": "BaseMethods"
@@ -18827,7 +19190,37 @@
           ]
         },
         {
-          "line": 354,
+          "line": 365,
+          "call": {
+            "methodName": "reqFashionDrill",
+            "section": "BaseMethods"
+          },
+          "help": {
+            "label": "def reqFashionDrill(self)",
+            "parameters": [],
+            "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
+            "definition": {
+              "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+              "line": 61,
+              "section": "BaseMethods",
+              "exposed": true
+            }
+          },
+          "activations": [
+            {
+              "character": 28,
+              "activeArgument": 0,
+              "activeParameter": 0
+            },
+            {
+              "character": 29,
+              "activeArgument": 0,
+              "activeParameter": 0
+            }
+          ]
+        },
+        {
+          "line": 371,
           "call": {
             "methodName": "reqRankDrill",
             "section": "BaseMethods"
@@ -18857,7 +19250,7 @@
           ]
         },
         {
-          "line": 476,
+          "line": 494,
           "call": {
             "methodName": "reqPartyReply",
             "section": "BaseMethods"
@@ -18940,7 +19333,7 @@
           ]
         },
         {
-          "line": 491,
+          "line": 509,
           "call": {
             "methodName": "reqPartyStartReply",
             "section": "BaseMethods"

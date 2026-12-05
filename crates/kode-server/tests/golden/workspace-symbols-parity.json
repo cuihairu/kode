@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 34,
-  "symbolCount": 351,
-  "probeCount": 419,
-  "hitCount": 2086,
-  "universeCount": 690,
+  "symbolCount": 352,
+  "probeCount": 420,
+  "hitCount": 2092,
+  "universeCount": 692,
   "probes": [
     {
       "prefix": "",
@@ -259,7 +259,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 10
+          "line": 14
         },
         {
           "symbolName": "applyPassiveSkill",
@@ -376,7 +376,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
+          "line": 23
         },
         {
           "symbolName": "curCostume",
@@ -385,7 +385,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 26
+          "line": 31
         },
         {
           "symbolName": "curTitle",
@@ -745,7 +745,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 37
+          "line": 42
         },
         {
           "symbolName": "onDaoPartnerReply",
@@ -1666,6 +1666,15 @@
           "line": 68
         },
         {
+          "symbolName": "reqFashionDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 61
+        },
+        {
           "symbolName": "reqForgeEquip",
           "kind": "method",
           "section": "BaseMethods",
@@ -2068,7 +2077,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 50
+          "line": 55
         },
         {
           "symbolName": "reqSetLootMode",
@@ -2257,7 +2266,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 44
+          "line": 49
         },
         {
           "symbolName": "reqWearTitle",
@@ -2445,15 +2454,6 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Avatar",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -2465,6 +2465,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 21
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -2923,7 +2932,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 10
+          "line": 14
         },
         {
           "symbolName": "applyPassiveSkill",
@@ -3040,7 +3049,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
+          "line": 23
         },
         {
           "symbolName": "curCostume",
@@ -3049,7 +3058,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 26
+          "line": 31
         },
         {
           "symbolName": "curTitle",
@@ -3427,7 +3436,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 37
+          "line": 42
         },
         {
           "symbolName": "onDamaged",
@@ -4366,6 +4375,15 @@
           "line": 68
         },
         {
+          "symbolName": "reqFashionDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 61
+        },
+        {
           "symbolName": "reqForgeEquip",
           "kind": "method",
           "section": "BaseMethods",
@@ -4768,7 +4786,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 50
+          "line": 55
         },
         {
           "symbolName": "reqSetLootMode",
@@ -4957,7 +4975,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 44
+          "line": 49
         },
         {
           "symbolName": "reqWearTitle",
@@ -5145,15 +5163,6 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Monster",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -5165,6 +5174,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 21
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -6598,7 +6616,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 10
+          "line": 14
         },
         {
           "symbolName": "applyPassiveSkill",
@@ -6616,7 +6634,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 10
+          "line": 14
         },
         {
           "symbolName": "applyPassiveSkill",
@@ -6639,7 +6657,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 10
+          "line": 14
         },
         {
           "symbolName": "appearance",
@@ -6648,7 +6666,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 10
+          "line": 14
         }
       ]
     },
@@ -7401,7 +7419,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
+          "line": 23
         },
         {
           "symbolName": "coins",
@@ -7473,7 +7491,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
+          "line": 23
         },
         {
           "symbolName": "contents",
@@ -7724,7 +7742,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
+          "line": 23
         },
         {
           "symbolName": "costumeList",
@@ -7733,7 +7751,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
+          "line": 23
         }
       ]
     },
@@ -7806,7 +7824,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 26
+          "line": 31
         },
         {
           "symbolName": "curTitle",
@@ -7824,7 +7842,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 26
+          "line": 31
         },
         {
           "symbolName": "curTitle",
@@ -7847,7 +7865,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 26
+          "line": 31
         },
         {
           "symbolName": "curCostume",
@@ -7856,7 +7874,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 26
+          "line": 31
         }
       ]
     },
@@ -10098,7 +10116,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 37
+          "line": 42
         },
         {
           "symbolName": "onDaoPartnerReply",
@@ -10737,7 +10755,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 37
+          "line": 42
         },
         {
           "symbolName": "onDamaged",
@@ -11718,7 +11736,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 37
+          "line": 42
         },
         {
           "symbolName": "onCostumeGained",
@@ -11727,7 +11745,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 37
+          "line": 42
         }
       ]
     },
@@ -14629,6 +14647,15 @@
           "line": 68
         },
         {
+          "symbolName": "reqFashionDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 61
+        },
+        {
           "symbolName": "reqForgeEquip",
           "kind": "method",
           "section": "BaseMethods",
@@ -15031,7 +15058,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 50
+          "line": 55
         },
         {
           "symbolName": "reqSetLootMode",
@@ -15220,7 +15247,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 44
+          "line": 49
         },
         {
           "symbolName": "reqWearTitle",
@@ -15664,6 +15691,15 @@
           "line": 68
         },
         {
+          "symbolName": "reqFashionDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 61
+        },
+        {
           "symbolName": "reqForgeEquip",
           "kind": "method",
           "section": "BaseMethods",
@@ -16066,7 +16102,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 50
+          "line": 55
         },
         {
           "symbolName": "reqSetLootMode",
@@ -16255,7 +16291,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 44
+          "line": 49
         },
         {
           "symbolName": "reqWearTitle",
@@ -17485,6 +17521,29 @@
       ]
     },
     {
+      "prefix": "reqFashionDrill",
+      "hits": [
+        {
+          "symbolName": "reqFashionDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 61
+        },
+        {
+          "symbolName": "reqFashionDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 61
+        }
+      ]
+    },
+    {
       "prefix": "reqForgeEquip",
       "hits": [
         {
@@ -18588,7 +18647,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 50
+          "line": 55
         },
         {
           "symbolName": "reqSetAppearance",
@@ -18597,7 +18656,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 50
+          "line": 55
         }
       ]
     },
@@ -19071,7 +19130,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 44
+          "line": 49
         },
         {
           "symbolName": "reqWearCostume",
@@ -19080,7 +19139,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 44
+          "line": 49
         }
       ]
     },
@@ -20267,15 +20326,6 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Avatar",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -20287,6 +20337,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 21
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -20384,15 +20443,6 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Monster",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -20404,6 +20454,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 21
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -20551,15 +20610,6 @@
           "section": null,
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Avatar",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -20571,6 +20621,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 21
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
@@ -20668,15 +20727,6 @@
           "section": null,
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
-          "line": 18
-        },
-        {
-          "symbolName": "value",
-          "kind": "property",
-          "section": null,
-          "rootName": "Monster",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Social.def",
           "line": 20
         },
@@ -20688,6 +20738,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
           "line": 21
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Fashion.def",
+          "line": 23
         },
         {
           "symbolName": "value",
