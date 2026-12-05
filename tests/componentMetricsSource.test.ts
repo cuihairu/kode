@@ -69,10 +69,11 @@ describe('collectComponentScan over the real UDP/TCP chain', () => {
   it('returns sorted monitorable samples with engine unit semantics', async () => {
     const watcher = await startWatcher({
       routes: {
-        '': { load: 2, globalOrder: 1, groupOrder: 1 },
-        stats: { runningTime: 120, messagesPerSecond: 30, secsNumlogs: 45 },
-        'objectPools/Witness': { size: 2, memory: 2048, max: 4, totalAllocs: 10, isDestroyed: 0 },
-        'objectPools/EntityRef': { size: 5, memory: 5120, max: 8, totalAllocs: 20, isDestroyed: 0 }
+        // Engine trees mount every value under root (measured live 2026-12-05); sim routes pin the root prefix
+        root: { load: 2, globalOrder: 1, groupOrder: 1 },
+        'root/stats': { runningTime: 120, messagesPerSecond: 30, secsNumlogs: 45 },
+        'root/objectPools/Witness': { size: 2, memory: 2048, max: 4, totalAllocs: 10, isDestroyed: 0 },
+        'root/objectPools/EntityRef': { size: 5, memory: 5120, max: 8, totalAllocs: 20, isDestroyed: 0 }
       }
     });
     const machine = await startMachine([
@@ -227,6 +228,7 @@ describe('collectComponentScan over the real UDP/TCP chain', () => {
 
 describe('collectComponentSample', () => {
   it('builds one sample without discovery (component passed straight in)', async () => {
+    // Routes intentionally pin bare paths: an answered-but-empty root query must fall back to the bare path (top-level-mount trees)
     const watcher = await startWatcher({
       routes: { '': { load: 2, groupOrder: 3 }, stats: { runningTime: 9 } }
     });
@@ -246,6 +248,29 @@ describe('collectComponentSample', () => {
     expect(sample.componentID).toBe(Number.MAX_SAFE_INTEGER);
     expect(sample.internalAddress).toContain('127.0.0.1');
     expect(sample.load).toBe(2);
+  });
+
+  it('converts runningTime stamps to seconds via stampsPerSecond', async () => {
+    // Real-engine shape (profile.cpp:46): runningTime is a TimeStamp delta in
+    // stamps; seconds divide by stampsPerSecond. Trees without a stamp rate
+    // (bare runningTime) read as seconds directly.
+    const watcher = await startWatcher({
+      routes: {
+        root: { load: 1 },
+        'root/stats': { stampsPerSecond: 1000, runningTime: 45000 }
+      }
+    });
+    const sample = await collectComponentSample(
+      makeSimComponentInfo({
+        componentType: 6,
+        componentName: 'baseapp',
+        fullName: 'baseapp3',
+        intaddr: '127.0.0.1',
+        intport: watcher.port
+      })
+    );
+    expect(sample.uptime).toBe(45);
+    expect(sample.statsValues.stampsPerSecond).toBe(1000);
   });
 });
 

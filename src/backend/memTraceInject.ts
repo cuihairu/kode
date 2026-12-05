@@ -14,7 +14,7 @@
  * syntax/runtime error comes back as a Traceback (the session core surfaces
  * it as a failed run).
  *
- * Probe self-destruct (design "卸载"): the dump command stops tracing
+ * Probe self-destruct (unload by design): the dump command stops tracing
  * (tracemalloc.stop) and deletes the baseline global; the cancel command does
  * the same without dumping — nothing stays resident. The status probe only
  * reads tracemalloc.is_tracing().
@@ -110,51 +110,71 @@ export interface MemTraceReport {
 
 /**
  * Extract and validate the dump JSON from session output. The sentinel may
- * sit anywhere in the stream (the receipt prompt and any banner surround it);
- * everything after it on the same line is the payload. Returns null when the
- * run produced no parseable dump (never started, engine too old, truncated).
+ * sit anywhere in the stream — INCLUDING the typed-command echo (measured
+ * live 2026-12-05: the server echoes `>>> exec("...print('KODE_MT_JSON:' +
+ * json.dumps...)")` before the receipt, so the first sentinel hit carries
+ * echo tail, not the payload). Scan every occurrence and accept the first
+ * line whose payload validates as a dump report. Returns null when the run
+ * produced no parseable dump (never started, engine too old, truncated).
  */
 export function parseMemTraceDump(text: string): MemTraceReport | null {
-  const at = text.indexOf(MEMTRACE_DUMP_SENTINEL);
-  if (at < 0) {
-    return null;
-  }
-  const payload = text.slice(at + MEMTRACE_DUMP_SENTINEL.length).split(/\r?\n/)[0]?.trim() ?? '';
-  if (payload.length === 0) {
-    return null;
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(payload);
-  } catch {
-    return null;
-  }
-  const top = (parsed as { top?: unknown })?.top;
-  if (!Array.isArray(top)) {
-    return null;
-  }
-  const rows: MemTraceRow[] = [];
-  for (const entry of top) {
-    const row = entry as { where?: unknown; size?: unknown; count?: unknown };
-    if (typeof row.where !== 'string' || typeof row.size !== 'number' || typeof row.count !== 'number') {
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(MEMTRACE_DUMP_SENTINEL, from);
+    if (at < 0) {
+      return null;
+    }
+    from = at + MEMTRACE_DUMP_SENTINEL.length;
+    const payload = text.slice(from).split(/\r?\n/)[0]?.trim() ?? '';
+    if (payload.length === 0) {
       continue;
     }
-    rows.push({ where: row.where, size: row.size, count: row.count });
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      continue;
+    }
+    const top = (parsed as { top?: unknown })?.top;
+    if (!Array.isArray(top)) {
+      continue;
+    }
+    const rows: MemTraceRow[] = [];
+    for (const entry of top) {
+      const row = entry as { where?: unknown; size?: unknown; count?: unknown };
+      if (typeof row.where !== 'string' || typeof row.size !== 'number' || typeof row.count !== 'number') {
+        continue;
+      }
+      rows.push({ where: row.where, size: row.size, count: row.count });
+    }
+    // The engine already sorted and sliced; TS clamps defensively (a newer
+    // engine must never flood the panel past the pinned cap)
+    rows.sort((a, b) => Math.abs(b.size) - Math.abs(a.size));
+    return { rows: rows.slice(0, MEMTRACE_TOP_N), sampledAt: Math.floor(Date.now() / 1000) };
   }
-  // The engine already sorted and sliced; TS clamps defensively (a newer
-  // engine must never flood the panel past the pinned cap)
-  rows.sort((a, b) => Math.abs(b.size) - Math.abs(a.size));
-  return { rows: rows.slice(0, MEMTRACE_TOP_N), sampledAt: Math.floor(Date.now() / 1000) };
 }
 
 /** Extract the state marker value ('started'/'stopped'/'True'/'False'); null when absent */
+/**
+ * Extract the state receipt (started/stopped/True/False) from session output.
+ * Like the dump face, the typed-command echo carries the sentinel literal
+ * before the genuine receipt (measured live 2026-12-05), so scan every
+ * occurrence and accept the first same-line payload that is a bare word —
+ * echo tails open with a quote/paren and never match.
+ */
 export function parseMemTraceState(text: string): string | null {
-  const at = text.indexOf(MEMTRACE_STATE_SENTINEL);
-  if (at < 0) {
-    return null;
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(MEMTRACE_STATE_SENTINEL, from);
+    if (at < 0) {
+      return null;
+    }
+    from = at + MEMTRACE_STATE_SENTINEL.length;
+    const value = text.slice(from).split(/\r?\n/)[0]?.trim() ?? '';
+    if (/^[A-Za-z]+$/.test(value)) {
+      return value;
+    }
   }
-  const value = text.slice(at + MEMTRACE_STATE_SENTINEL.length).split(/\r?\n/)[0]?.trim() ?? '';
-  return value.length > 0 ? value : null;
 }
 
 /** Session-run face (tests inject a recording stub; production uses the telnet core) */

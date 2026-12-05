@@ -19,7 +19,9 @@ import {
   discoverLocalComponents,
   KBEngineComponentInfo,
   MachineDiscoveryOptions,
-  queryWatcherPath
+  queryWatcherPath,
+  queryAppsLoads,
+  type AppsLoadRow
 } from './kbengineProtocol';
 
 /** Component type codes that carry monitorable vitals (Server Monitoring set). */
@@ -66,6 +68,12 @@ export interface ComponentSample {
   statsValues: WatcherValueMap;
   witnessPoolValues: WatcherValueMap;
   entityRefPoolValues: WatcherValueMap;
+  /**
+   * Per-app load rows from the manager's queryAppsLoads (KB-VIS-003); only
+   * baseappmgr/cellappmgr answer this query, null elsewhere or when the
+   * manager does not respond (never invented).
+   */
+  appsLoads: AppsLoadRow[] | null;
   /** The discovery record (uid / globalOrder / groupOrder for detail rows). */
   info: KBEngineComponentInfo;
 }
@@ -96,23 +104,43 @@ export function resolveWatcherNumber(value: string | number | boolean | undefine
   return undefined;
 }
 
+/**
+ * One watcher value read. Engine trees mount every value under `root`
+ * (measured live 2026-12-05: path '' answers with an EMPTY value frame plus a
+ * directory whose only key is 'root'; the value tuples — load, entitiesSize,
+ * stats counters, objectPools — ride the 'root'-prefixed paths), so the
+ * canonical prefixed path is tried first and the bare path kept as a
+ * fallback for trees that mount at the top level. The fallback fires only
+ * when the watcher answered but carried no values (path-shape divergence):
+ * an unanswered primary (dead port / timeout) would fail the fallback the
+ * same way, so the chain stops there — dead watchers cost one attempt.
+ */
 async function queryWatcherValues(
   component: KBEngineComponentInfo,
   path: string
 ): Promise<{ values: WatcherValueMap; responded: boolean }> {
-  try {
-    const responses = await queryWatcherPath(component, path);
-    const valuesMessage = responses.find(response => response.type === 0);
-    return {
-      values: valuesMessage?.values || {},
-      responded: responses.length > 0
-    };
-  } catch {
-    return {
-      values: {},
-      responded: false
-    };
+  const read = async (candidate: string): Promise<{ values: WatcherValueMap; responded: boolean }> => {
+    try {
+      const responses = await queryWatcherPath(component, candidate);
+      const valuesMessage = responses.find(response => response.type === 0);
+      return {
+        values: valuesMessage?.values || {},
+        responded: responses.length > 0
+      };
+    } catch {
+      return {
+        values: {},
+        responded: false
+      };
+    }
+  };
+  const prefixed = path.length > 0 ? `root/${path}` : 'root';
+  const primary = await read(prefixed);
+  if (Object.keys(primary.values).length > 0 || !primary.responded) {
+    return primary;
   }
+  const fallback = await read(path);
+  return Object.keys(fallback.values).length > 0 ? fallback : primary;
 }
 
 /** One machine discovery + watcher pass; throws when discovery itself fails. */
@@ -131,22 +159,34 @@ export async function collectComponentScan(
 export async function collectComponentSample(
   component: KBEngineComponentInfo
 ): Promise<ComponentSample> {
-  const [rootResult, statsResult, witnessPoolResult, entityRefPoolResult] = await Promise.all([
-    queryWatcherValues(component, ''),
-    queryWatcherValues(component, 'stats'),
-    component.componentType === 5
-      ? queryWatcherValues(component, 'objectPools/Witness')
-      : Promise.resolve({ values: {}, responded: false }),
-    component.componentType === 5
-      ? queryWatcherValues(component, 'objectPools/EntityRef')
-      : Promise.resolve({ values: {}, responded: false })
-  ]);
+  const [rootResult, statsResult, witnessPoolResult, entityRefPoolResult, appsLoads] =
+    await Promise.all([
+      queryWatcherValues(component, ''),
+      queryWatcherValues(component, 'stats'),
+      component.componentType === 5
+        ? queryWatcherValues(component, 'objectPools/Witness')
+        : Promise.resolve({ values: {}, responded: false }),
+      component.componentType === 5
+        ? queryWatcherValues(component, 'objectPools/EntityRef')
+        : Promise.resolve({ values: {}, responded: false }),
+      component.componentType === 3 || component.componentType === 4
+        ? queryAppsLoads(component).catch(() => null)
+        : Promise.resolve(null)
+    ]);
   const rootValues = rootResult.values;
   const statsValues = statsResult.values;
   const witnessPoolValues = witnessPoolResult.values;
   const entityRefPoolValues = entityRefPoolResult.values;
 
-  const uptime = resolveWatcherNumber(statsValues.runningTime) ?? 0;
+  const stampsPerSecond = resolveWatcherNumber(statsValues.stampsPerSecond);
+  const rawRunningTime = resolveWatcherNumber(statsValues.runningTime);
+  // profile.cpp:46 runningTime() is a TimeStamp delta in engine stamps, not
+  // seconds — seconds need the tick rate from stats/stampsPerSecond (measured
+  // live 2026-12-05: raw value ~1.2e12 stamps). Trees without stampsPerSecond
+  // are presumed to report seconds directly (simulator routes do).
+  const uptime = stampsPerSecond && stampsPerSecond > 0 && rawRunningTime !== undefined
+    ? rawRunningTime / stampsPerSecond
+    : rawRunningTime ?? 0;
   const messagesPerSecond = component.componentType === 10
     ? resolveWatcherNumber(statsValues.secsNumlogs) ?? 0
     : resolveWatcherNumber(statsValues.messagesPerSecond) ?? 0;
@@ -183,6 +223,7 @@ export async function collectComponentSample(
     statsValues,
     witnessPoolValues,
     entityRefPoolValues,
+    appsLoads,
     info: component
   };
 }

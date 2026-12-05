@@ -56,6 +56,12 @@ export const CONSOLE_WATCHER_CB_MSG_ID = 65502;
 export const CONSOLE_PROFILE_CB_MSG_ID = 65503;
 // kbe/res/server/messages_fixed_defaults.xml:<Cellappmgr::querySpaces><id>50003</id>
 export const CELLAPPMGR_QUERY_SPACES_MSG_ID = 50003;
+// kbe/res/server/messages_fixed_defaults.xml:<Baseappmgr::queryAppsLoads><id>50001</id>
+// / <Cellappmgr::queryAppsLoads><id>50002</id> (KB-VIS-003 load cross-check line;
+// receipt rides CONSOLE_PROFILE_CB_MSG_ID like the SpaceViewer line —
+// baseappmgr.cpp:807-825 / cellappmgr.cpp:537-557 fill one tuple row per app).
+export const BASEAPPMGR_QUERY_APPS_LOADS_MSG_ID = 50001;
+export const CELLAPPMGR_QUERY_APPS_LOADS_MSG_ID = 50002;
 export const MACHINE_BROADCAST_PORT = 20086;
 
 // ---------------------------------------------------------------------------
@@ -223,6 +229,11 @@ class BufferCursor {
 
   eof(): boolean {
     return this.offset >= this.buffer.length;
+  }
+
+  /** Bytes left until eof (fixed-row readers use this to drop trailing partials) */
+  remaining(): number {
+    return this.buffer.length - this.offset;
   }
 
   read(count: number): Buffer {
@@ -1026,6 +1037,80 @@ export async function querySpaces(component: KBEngineComponentInfo, timeoutMs = 
     timeoutMs
   );
   return results[0] ?? empty;
+}
+
+/** One per-app load row of the queryAppsLoads receipt (KB-VIS-003). */
+export interface AppsLoadRow {
+  /** COMPONENT_ID (uint64, narrowed like the watcher uint64 reads) */
+  componentID: number;
+  /** 0-1 smoothed load (entity_app getLoad, same source the `load` watcher reads) */
+  load: number;
+  /** cellapp: entity count; baseapp: numEntitys (owned non-proxy entities) */
+  numEntities: number;
+  /** baseapp only (null on the cellappmgr wire shape) */
+  numBases: number | null;
+  /** baseapp only (null on the cellappmgr wire shape) */
+  numProxices: number | null;
+  flags: number;
+}
+
+/**
+ * Parse one 65503 receipt of queryAppsLoads. Row shape differs per manager:
+ * baseappmgr (type 3) appends numEntitys/numEntities/numProxices, cellappmgr
+ * (type 4) only numEntities + flags (cellappmgr.cpp:537-557 vs
+ * baseappmgr.cpp:807-825). A trailing partial row (truncated frame) is
+ * dropped rather than thrown — a short read is data loss, not a codec error.
+ */
+export function parseAppsLoadsFrame(body: Buffer, componentType: number): AppsLoadRow[] {
+  const rowSize = componentType === 3 ? 28 : componentType === 4 ? 20 : 0;
+  if (rowSize === 0) {
+    return [];
+  }
+  const reader = new BufferCursor(body);
+  const rows: AppsLoadRow[] = [];
+  while (reader.remaining() >= rowSize) {
+    const componentID = bigIntToNumber(reader.readUInt64());
+    const load = reader.readFloat();
+    if (componentType === 3) {
+      const numEntitys = reader.readInt32();
+      const numEntities = reader.readInt32();
+      const numProxices = reader.readInt32();
+      const flags = reader.readUInt32();
+      rows.push({ componentID, load, numEntities, numBases: numEntitys, numProxices, flags });
+    } else {
+      const numEntities = reader.readInt32();
+      const flags = reader.readUInt32();
+      rows.push({ componentID, load, numEntities, numBases: null, numProxices: null, flags });
+    }
+  }
+  return rows;
+}
+
+/**
+ * Per-app load snapshot from a manager (50001 baseappmgr / 50002 cellappmgr).
+ * The cross-check face for the per-component `load` watcher value: both come
+ * from the same engine-side load source, so a healthy read agrees within
+ * float noise. Non-manager component types return [] without connecting.
+ */
+export async function queryAppsLoads(
+  component: KBEngineComponentInfo,
+  timeoutMs = 800
+): Promise<AppsLoadRow[]> {
+  const messageId = component.componentType === 3
+    ? BASEAPPMGR_QUERY_APPS_LOADS_MSG_ID
+    : component.componentType === 4
+      ? CELLAPPMGR_QUERY_APPS_LOADS_MSG_ID
+      : null;
+  if (!messageId) return [];
+  const results = await queryConsoleFrames<AppsLoadRow[]>(
+    component,
+    null,
+    messageId,
+    CONSOLE_PROFILE_CB_MSG_ID,
+    body => parseAppsLoadsFrame(body, component.componentType),
+    timeoutMs
+  );
+  return results[0] ?? [];
 }
 
 // ---------------------------------------------------------------------------

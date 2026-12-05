@@ -55,7 +55,7 @@ const deadPort = async (): Promise<number> => {
 describe('MonitoringCollector detail branches', () => {
   it('collects dbmgr entity and account counters via msg id 41006', async () => {
     const watcher = await startWatcher({
-      '': {
+      root: {
         globalOrder: 0,
         groupOrder: 0,
         numWrittenEntity: 11,
@@ -63,7 +63,7 @@ describe('MonitoringCollector detail branches', () => {
         numQueryEntity: 33,
         numCreatedAccount: 5
       },
-      stats: { runningTime: 60 }
+      'root/stats': { runningTime: 60 }
     });
     const machine = await startMachine([
       makeSimComponentInfo({
@@ -145,8 +145,8 @@ describe('MonitoringCollector lifecycle guards', () => {
 
   it('trims per-component history to the last 300 entries', async () => {
     const watcher = await startWatcher({
-      '': { load: 1 },
-      stats: { runningTime: 1 }
+      root: { load: 1 },
+      'root/stats': { runningTime: 1 }
     });
     const machine = await startMachine([
       makeSimComponentInfo({
@@ -177,8 +177,8 @@ describe('MonitoringCollector lifecycle guards', () => {
     // 新采集 = 301,恰落 (300,301] 区间:原实现 301>300 修剪至 300(逐出 tick 0),
     // 变异体 301>301 为假保留 301 条,toHaveLength(300) 精确击杀。
     const watcher = await startWatcher({
-      '': { load: 1 },
-      stats: { runningTime: 1 }
+      root: { load: 1 },
+      'root/stats': { runningTime: 1 }
     });
     const machine = await startMachine([
       makeSimComponentInfo({

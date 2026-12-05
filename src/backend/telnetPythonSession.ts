@@ -32,8 +32,9 @@ export type PythonSessionClientFactory = (options: {
 export interface TelnetPythonStep {
   command: string;
   /**
-   * The wait label for this step's timeout failure (`等待<label>超时`);
-   * defaults to the plain '命令回执'.
+   * The wait label woven into this step's timeout failure text (the receipt
+   * reads `wait <label> timed out`); defaults to the plain command-receipt
+   * label. The wire strings themselves stay zh (user-facing).
    */
   label?: string;
 }

@@ -624,6 +624,10 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
       <canvas id="loadChart"></canvas>
     </div>
     <div class="chart-card">
+      <div class="chart-title">${t.chartLoadRank}</div>
+      <canvas id="loadRankChart"></canvas>
+    </div>
+    <div class="chart-card">
       <div class="chart-title">${t.chartMessages}</div>
       <canvas id="messagesChart"></canvas>
     </div>
@@ -798,12 +802,21 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
         }
       });
 
-      // 负载图表
+      // Load chart (KB-VIS-003: load on the left axis 0-1, entities dashed on the right)
       new Chart(document.getElementById('loadChart'), {
         type: 'line',
         data: {
           labels: labels,
-          datasets: createDatasets('load', true)
+          datasets: [
+            ...createDatasets('load', true),
+            ...createDatasets('entityCount').map(dataset => ({
+              ...dataset,
+              yAxisID: 'y1',
+              borderDash: [6, 4],
+              pointRadius: 0,
+              borderWidth: 1.5
+            }))
+          ]
         },
         options: {
           responsive: true,
@@ -828,8 +841,51 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
           },
           scales: {
             y: {
-              beginAtZero: true
+              beginAtZero: true,
+              suggestedMax: 1,
+              title: { display: true, text: 'load (0-1)' }
+            },
+            y1: {
+              position: 'right',
+              beginAtZero: true,
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: 'entities' }
             }
+          }
+        }
+      });
+
+      // Horizontal bars sorted by the current-beat load (spot skew; bars at 0.9+ alarm color)
+      new Chart(document.getElementById('loadRankChart'), {
+        type: 'bar',
+        data: {
+          labels: historySeries
+            .map(item => ({
+              name: item.component,
+              load: item.points.length > 0 ? item.points[item.points.length - 1].load : 0
+            }))
+            .sort((a, b) => b.load - a.load)
+            .map(item => item.name),
+          datasets: [{
+            label: 'load',
+            data: historySeries
+              .map(item => ({
+                name: item.component,
+                load: item.points.length > 0 ? item.points[item.points.length - 1].load : 0
+              }))
+              .sort((a, b) => b.load - a.load)
+              .map(item => item.load),
+            backgroundColor: historySeries
+              .map(item => (item.points.length > 0 ? item.points[item.points.length - 1].load : 0))
+              .sort((a, b) => b - a)
+              .map(load => (load >= 0.9 ? '#e53935' : '#42a5f5'))
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          scales: {
+            x: { beginAtZero: true, suggestedMax: 1 }
           }
         }
       });

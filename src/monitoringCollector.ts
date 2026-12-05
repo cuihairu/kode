@@ -4,6 +4,7 @@ import {
   ComponentSample
 } from './backend/componentMetricsSource';
 import {
+  AppsLoadRow,
   KBEngineComponentInfo,
   MachineDiscoveryOptions
 } from './backend/kbengineProtocol';
@@ -41,9 +42,31 @@ export interface SystemOverview {
 export interface MonitoringDiagnostic {
   timestamp: Date;
   severity: 'info' | 'warning' | 'error';
-  source: 'collector' | 'machine' | 'watcher';
+  source: 'collector' | 'machine' | 'watcher' | 'load';
   component?: string;
   message: string;
+}
+
+/** KB-VIS-003: load is the engine's 0-1 smoothed value (entity_app.h calcLoad) */
+export const LOAD_NEAR_FULL_THRESHOLD = 0.9;
+
+/**
+ * The honest load-alarm text for a sample, or null when there is nothing to
+ * warn about. Fires at/above the threshold; NaN and negative loads stay
+ * silent (a broken read is the watcher-unresponsive arm's business, not a
+ * fabricated overload).
+ */
+export function loadAlarmReason(load: number, threshold: number = LOAD_NEAR_FULL_THRESHOLD): string | null {
+  if (!Number.isFinite(load) || load < 0) {
+    return null;
+  }
+  if (load >= 1) {
+    return `组件 load=${load.toFixed(3)} 已达满载(≥1),tick 可能被吃满`;
+  }
+  if (load >= threshold) {
+    return `组件 load=${load.toFixed(3)} 逼近满载(阈值 ${threshold}),建议关注实体规模与 tick 负载`;
+  }
+  return null;
 }
 
 type WatcherValueMap = Record<string, string | number | boolean>;
@@ -280,6 +303,20 @@ export class MonitoringCollector {
       });
     }
 
+    // KB-VIS-003: alarm diagnostic as load approaches 1 (engine load is a 0-1
+    // smoothed value, entity_app.h calcLoad; alarm from 0.9, 1 = fully
+    // loaded). NaN/negative stay silent and fall to the watcher-unresponsive arm.
+    const loadAlarm = loadAlarmReason(sample.load);
+    if (loadAlarm !== null) {
+      diagnostics.push({
+        timestamp: new Date(),
+        severity: 'warning',
+        source: 'load',
+        component: sample.component,
+        message: loadAlarm
+      });
+    }
+
     return {
       component: sample.component,
       componentID: sample.componentID,
@@ -308,7 +345,8 @@ export class MonitoringCollector {
         sample.rootValues,
         sample.statsValues,
         sample.witnessPoolValues,
-        sample.entityRefPoolValues
+        sample.entityRefPoolValues,
+        sample.appsLoads
       ),
       lastUpdate: new Date()
     };
@@ -319,7 +357,8 @@ export class MonitoringCollector {
     rootValues: WatcherValueMap,
     statsValues: WatcherValueMap,
     witnessPoolValues: WatcherValueMap,
-    entityRefPoolValues: WatcherValueMap
+    entityRefPoolValues: WatcherValueMap,
+    appsLoads?: AppsLoadRow[] | null
   ): Array<{ label: string; value: string }> {
     const details: Array<{ label: string; value: string }> = [];
 
@@ -345,6 +384,21 @@ export class MonitoringCollector {
         push('删实体数', this.resolveNumber(rootValues.numRemovedEntity));
         push('查实体数', this.resolveNumber(rootValues.numQueryEntity));
         push('建账号数', this.resolveNumber(rootValues.numCreatedAccount));
+        break;
+      case 3:
+      case 4:
+        // KB-VIS-003: the manager's own load ledger (queryAppsLoads receipt) —
+        // per-app loads as seen by the mgr side, cross-checkable against each
+        // app's `load` watcher row in the same panel.
+        if (appsLoads && appsLoads.length > 0) {
+          const componentName = component.componentType === 3 ? 'baseapp' : 'cellapp';
+          push(
+            '在管 app 负载',
+            appsLoads
+              .map(row => `${componentName}#${row.componentID} load=${row.load.toFixed(3)} n=${row.numEntities}`)
+              .join(', ')
+          );
+        }
         break;
       case 6:
         push('Proxy 数', this.resolveNumber(rootValues.numProxices));

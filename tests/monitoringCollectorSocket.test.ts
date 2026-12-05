@@ -61,8 +61,8 @@ describe('MonitoringCollector refresh over real sockets', () => {
         extradata: 7n,
         extradata1: 3n,
         routes: {
-          '': { load: 5, globalOrder: 2, groupOrder: 1, numProxices: 4, numClients: 11 },
-          stats: { runningTime: 3600, messagesPerSecond: 42 }
+          root: { load: 5, globalOrder: 2, groupOrder: 1, numProxices: 4, numClients: 11 },
+          'root/stats': { runningTime: 3600, messagesPerSecond: 42 }
         }
       }
     ]);
@@ -123,7 +123,7 @@ describe('MonitoringCollector refresh over real sockets', () => {
     const watcher = cluster.watchers[0];
     expect(watcher.getRequests()).toHaveLength(2);
     expect(watcher.getRequests().every(request => request.messageId === 41001)).toBe(true);
-    expect(watcher.getRequests().map(request => request.path).sort()).toEqual(['', 'stats']);
+    expect(watcher.getRequests().map(request => request.path).sort()).toEqual(['root', 'root/stats']);
   }, 8000);
 
   it('sums cellapp object pools and slices details to ten', async () => {
@@ -134,16 +134,16 @@ describe('MonitoringCollector refresh over real sockets', () => {
         pid: 4322,
         extradata: 9n,
         routes: {
-          '': { spaceSize: 3, load: 1 },
-          stats: { runningTime: 60, messagesPerSecond: 7 },
-          'objectPools/Witness': {
+          root: { spaceSize: 3, load: 1 },
+          'root/stats': { runningTime: 60, messagesPerSecond: 7 },
+          'root/objectPools/Witness': {
             size: 4,
             max: 10,
             memory: 2048,
             totalAllocs: 100,
             isDestroyed: true
           },
-          'objectPools/EntityRef': {
+          'root/objectPools/EntityRef': {
             size: 6,
             max: 12,
             memory: 4096,
@@ -178,11 +178,12 @@ describe('MonitoringCollector refresh over real sockets', () => {
     const watcher = cluster.watchers[0];
     expect(watcher.getRequests()).toHaveLength(4);
     expect(watcher.getRequests().every(request => request.messageId === 41002)).toBe(true);
+    // Wire paths are the real engine paths: values mount under root, four prefixed queries, no bare fallback
     expect(watcher.getRequests().map(request => request.path).sort()).toEqual([
-      '',
-      'objectPools/EntityRef',
-      'objectPools/Witness',
-      'stats'
+      'root',
+      'root/objectPools/EntityRef',
+      'root/objectPools/Witness',
+      'root/stats'
     ]);
   }, 8000);
 
@@ -193,8 +194,8 @@ describe('MonitoringCollector refresh over real sockets', () => {
         componentID: 900n,
         pid: 4321,
         routes: {
-          '': { load: 2 },
-          stats: { runningTime: 10, messagesPerSecond: 5 }
+          root: { load: 2 },
+          'root/stats': { runningTime: 10, messagesPerSecond: 5 }
         }
       },
       {
@@ -202,8 +203,8 @@ describe('MonitoringCollector refresh over real sockets', () => {
         componentID: 902n,
         pid: 4323,
         routes: {
-          '': {},
-          stats: { secsNumlogs: 33, totalNumlogs: 99, bufferedLogsSize: 5 }
+          root: {},
+          'root/stats': { secsNumlogs: 33, totalNumlogs: 99, bufferedLogsSize: 5 }
         }
       }
     ]);

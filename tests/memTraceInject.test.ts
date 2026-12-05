@@ -192,6 +192,24 @@ describe('parseMemTraceDump/State(回执解析)', () => {
     expect(parseMemTraceState('nothing here')).toBeNull();
     expect(parseMemTraceState(MEMTRACE_STATE_SENTINEL)).toBeNull();
   });
+
+  it('回显命令含哨兵字面量时跳过回显、吃真回执(2026-12-05 真机形态)', () => {
+    // Real telnet echoes the whole typed command and the command text itself
+    // carries the sentinel literal — the first hit is echo tail, not the
+    // payload; the parser must scan for the first line that validates
+    const echo = `[baseapp@python ~] >>> exec("import tracemalloc, json\\nsnap = tracemalloc.take_snapshot()\\n...\\nprint('${MEMTRACE_DUMP_SENTINEL}' + json.dumps({'top': rows}))")`;
+    const rows = [{ where: 'KBEngine.py:107', size: 4096, count: 3 }];
+    const contaminated = `${echo}\n${MEMTRACE_DUMP_SENTINEL}${JSON.stringify({ top: rows })}\n>>> `;
+    const report = parseMemTraceDump(contaminated);
+    expect(report?.rows).toEqual(rows);
+
+    const stateEcho = `[baseapp@python ~] >>> print('${MEMTRACE_STATE_SENTINEL}' + str(__import__('tracemalloc').is_tracing()))`;
+    expect(parseMemTraceState(`${stateEcho}\n${MEMTRACE_STATE_SENTINEL}False\n>>> `)).toBe('False');
+    expect(parseMemTraceState(`${stateEcho}\n${MEMTRACE_STATE_SENTINEL}True\n>>> `)).toBe('True');
+    // echo only, no genuine receipt -> null
+    expect(parseMemTraceState(`${stateEcho}\n>>> `)).toBeNull();
+    expect(parseMemTraceDump(`${echo}\n>>> `)).toBeNull();
+  });
 });
 
 /** Stub session runner with a scripted reply per step */

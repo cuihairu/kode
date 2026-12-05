@@ -156,7 +156,7 @@ describe('MonitoringCollector 暂停态 start 与非 Error 抛出归一', () => 
 describe('MonitoringCollector 无 watcher 消息 id 的组件类型', () => {
   it('bots(type 11)查询空结果:values 回落空表且走 switch default', async () => {
     const watcher = await startWatcher({
-      routes: { '': { load: 3 }, stats: { runningTime: 9 } }
+      routes: { root: { load: 3 }, 'root/stats': { runningTime: 9 } }
     });
     const machine = await startMachine([
       makeSimComponentInfo({
@@ -217,14 +217,14 @@ describe('MonitoringCollector logger 的消息速率回落', () => {
   it('logger 的 stats 缺 secsNumlogs 时回落 0,存在时按值取', async () => {
     const silent = await startWatcher({
       routes: {
-        '': { globalOrder: 2, groupOrder: 3 },
-        stats: { runningTime: 7, totalNumlogs: 5, bufferedLogsSize: 9 }
+        root: { globalOrder: 2, groupOrder: 3 },
+        'root/stats': { runningTime: 7, totalNumlogs: 5, bufferedLogsSize: 9 }
       }
     });
     const verbose = await startWatcher({
       routes: {
-        '': { globalOrder: 2, groupOrder: 3 },
-        stats: { runningTime: 7, secsNumlogs: 4 }
+        root: { globalOrder: 2, groupOrder: 3 },
+        'root/stats': { runningTime: 7, secsNumlogs: 4 }
       }
     });
     const machine = await startMachine([
@@ -310,7 +310,7 @@ describe('MonitoringCollector details 全空时的 Watcher 占位行', () => {
 
   it('根值空而 stats 有值时短路取 stats 键数并出已响应占位行', async () => {
     const watcher = await startWatcher({
-      routes: { '': {}, stats: { runningTime: 5 } }
+      routes: { root: {}, 'root/stats': { runningTime: 5 } }
     });
     discoveryState.impl = async () => [
       componentWithoutUid({
@@ -330,7 +330,8 @@ describe('MonitoringCollector details 全空时的 Watcher 占位行', () => {
       expect(metric.details).toEqual([{ label: 'Watcher', value: '已响应' }]);
       expect(metric.uptime).toBe(5);
       expect(metric.statusLevel).toBe('info');
-      expect(watcher.getRequests().map(request => request.path)).toEqual(['', 'stats']);
+      // root route carries no values -> the bare-path fallback probes '' once (still empty); the stats prefix route hits
+      expect(watcher.getRequests().map(request => request.path)).toEqual(['root', 'root/stats', '']);
 
       // 对照:端口不可达时两路值表都空,占位行退到另一臂
       const port = await deadPort();
