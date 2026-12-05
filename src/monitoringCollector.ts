@@ -3,7 +3,8 @@ import {
   collectComponentScan,
   ComponentSample,
   DbmgrCounters,
-  DbPoolInterfaceSample
+  DbPoolInterfaceSample,
+  PoolSample
 } from './backend/componentMetricsSource';
 import {
   AppsLoadRow,
@@ -25,6 +26,10 @@ export interface ComponentMetrics {
   messagesPerSecond: number;
   objectPoolMemory: number;
   objectPoolSize: number;
+  /** KB-VIS-009: full dir-enumerated pool face (empty = face silent). */
+  objectPools: PoolSample[];
+  /** True when the objectPools directory frame answered. */
+  poolsFaceAvailable: boolean;
   /** KB-VIS-005: dbmgr write counters (null when not dbmgr / watcher silent). */
   dbmgrCounters: DbmgrCounters | null;
   /** KB-VIS-005: per-db-interface queue + threadpool face (dbmgr only). */
@@ -49,7 +54,7 @@ export interface SystemOverview {
 export interface MonitoringDiagnostic {
   timestamp: Date;
   severity: 'info' | 'warning' | 'error';
-  source: 'collector' | 'machine' | 'watcher' | 'load';
+  source: 'collector' | 'machine' | 'watcher' | 'load' | 'objectPool';
   component?: string;
   message: string;
 }
@@ -324,6 +329,21 @@ export class MonitoringCollector {
       });
     }
 
+    // KB-VIS-009: a pool whose size reached max has stopped recycling —
+    // beyond this point every allocation falls back to bare new/delete until
+    // the pool shrinks (objectpool.h:280). Alarm per exhausted pool.
+    for (const pool of sample.allPools) {
+      if (pool.max !== undefined && pool.max > 0 && pool.size >= pool.max) {
+        diagnostics.push({
+          timestamp: new Date(),
+          severity: 'warning',
+          source: 'objectPool',
+          component: sample.component,
+          message: `objectPools/${pool.type} has filled up (size=${pool.size} >= max=${pool.max}), degraded to bare new`
+        });
+      }
+    }
+
     return {
       component: sample.component,
       componentID: sample.componentID,
@@ -344,6 +364,8 @@ export class MonitoringCollector {
         sample.witnessPoolValues,
         sample.entityRefPoolValues
       ),
+      objectPools: sample.allPools,
+      poolsFaceAvailable: sample.poolsFaceAvailable,
       dbmgrCounters: sample.dbmgrCounters,
       dbPoolInterfaces: sample.dbPoolInterfaces,
       dbPoolsAvailable: sample.dbPoolsAvailable,

@@ -233,6 +233,8 @@ describe('webview 负载图双轴+排行条形', () => {
     messagesPerSecond: 7,
     objectPoolMemory: 1,
     objectPoolSize: 2,
+    objectPools: [],
+    poolsFaceAvailable: false,
     dbmgrCounters: null,
     dbPoolInterfaces: [],
     dbPoolsAvailable: false,

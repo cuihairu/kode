@@ -112,8 +112,15 @@ describe('dbmgr DBThreadPool data face (real UDP/TCP chain)', () => {
 
     // every query stays on the root-prefixed engine shape; the directory read
     // is single shot (no bare-path fallback on an answered-but-empty values frame)
+    // (KB-VIS-009: the pool dir query rides along; empty dir frame -> no pool reads)
     const paths = watcher.getRequests().map(request => request.path);
-    expect(paths).toEqual(['root', 'root/stats', 'root/DBThreadPool', 'root/DBThreadPool/default']);
+    expect(paths).toEqual([
+      'root',
+      'root/stats',
+      'root/DBThreadPool',
+      'root/DBThreadPool/default',
+      'root/objectPools'
+    ]);
     expect(paths.every(path => path.startsWith('root'))).toBe(true);
   }, 8000);
 
@@ -203,6 +210,8 @@ describe('webview db chart faces', () => {
     messagesPerSecond: 0,
     objectPoolMemory: 0,
     objectPoolSize: 0,
+    objectPools: [],
+    poolsFaceAvailable: false,
     dbmgrCounters: { written: 110, removed: 2, queried: 33, rawCommands: 20, createdAccounts: 5 },
     dbPoolsAvailable: true,
     dbPoolInterfaces: [

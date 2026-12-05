@@ -331,7 +331,13 @@ describe('MonitoringCollector details 全空时的 Watcher 占位行', () => {
       expect(metric.uptime).toBe(5);
       expect(metric.statusLevel).toBe('info');
       // root route carries no values -> the bare-path fallback probes '' once (still empty); the stats prefix route hits
-      expect(watcher.getRequests().map(request => request.path)).toEqual(['root', 'root/stats', '']);
+      // (KB-VIS-009: the pool dir query trails the parallel vitals reads; empty dir frame -> no pool reads)
+      expect(watcher.getRequests().map(request => request.path)).toEqual([
+        'root',
+        'root/stats',
+        '',
+        'root/objectPools'
+      ]);
 
       // 对照:端口不可达时两路值表都空,占位行退到另一臂
       const port = await deadPort();

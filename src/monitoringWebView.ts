@@ -72,7 +72,10 @@ export class MonitoringWebView {
         enableScripts: true,
         retainContextWhenHidden: true,
         localResourceRoots: [
-          vscode.Uri.joinPath(this.context.extensionUri, 'resources')
+          vscode.Uri.joinPath(this.context.extensionUri, 'resources'),
+          // KB-VIS-009: chart.min.js lives under media/ — without this root the
+          // webview refuses to serve it and every chart canvas stays blank
+          vscode.Uri.joinPath(this.context.extensionUri, 'media')
         ]
       }
     );
@@ -380,6 +383,8 @@ export class MonitoringWebView {
       dbmgrBacklogTasks: number | null;
       /** ThreadPool bufferedTaskSize summed over db interfaces (null = no pool face). */
       dbmgrBufferedTasks: number | null;
+      /** KB-VIS-009: memory bytes summed over the objectPools face (null = face off). */
+      poolMemoryBytes: number | null;
     }>;
   }> {
     return metrics.map(metric => {
@@ -404,6 +409,9 @@ export class MonitoringWebView {
           const buffered = item.dbPoolsAvailable
             ? item.dbPoolInterfaces.reduce((sum, iface) => sum + iface.bufferedTaskSize, 0)
             : null;
+          const poolMemoryBytes = item.poolsFaceAvailable
+            ? item.objectPools.reduce((sum, pool) => sum + pool.memoryBytes, 0)
+            : null;
           return {
             timestamp: item.lastUpdate.toISOString(),
             cpuUsage: item.cpuUsage,
@@ -417,7 +425,8 @@ export class MonitoringWebView {
             dbmgrWrittenTotal: item.dbmgrCounters ? item.dbmgrCounters.written : null,
             dbmgrWritesPerSecond: writesPerSecond,
             dbmgrBacklogTasks: backlog,
-            dbmgrBufferedTasks: buffered
+            dbmgrBufferedTasks: buffered,
+            poolMemoryBytes
           };
         })
       };

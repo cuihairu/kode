@@ -44,6 +44,8 @@ const metric = (over: Partial<ComponentMetrics> = {}): ComponentMetrics => ({
   messagesPerSecond: 7,
   objectPoolMemory: 1,
   objectPoolSize: 2,
+  objectPools: [],
+  poolsFaceAvailable: false,
   uptime: 10,
   status: 'running',
   statusLevel: 'info',
@@ -199,6 +201,10 @@ describe('MonitoringWebView.show', () => {
     expect(panel.title).toBe('KBEngine Monitoring');
     expect(panel.showOptions).toBe(ViewColumn.Two);
     expect((panel.options as { enableScripts: boolean }).enableScripts).toBe(true);
+    // KB-VIS-009: chart.min.js is served from media/ — the resource roots must
+    // include it or the webview refuses the script and every chart stays blank
+    const resourceRoots = (panel.options as { localResourceRoots: vscode.Uri[] }).localResourceRoots;
+    expect(resourceRoots.some(uri => uri.fsPath.endsWith('/media'))).toBe(true);
     expect(panel.messageListeners).toHaveLength(1);
     expect(panel.disposeListeners).toHaveLength(1);
     expect(fake.state.started).toEqual([2000]);

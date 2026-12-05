@@ -275,6 +275,93 @@ describe('collectComponentSample', () => {
 });
 
 // ---------------------------------------------------------------------------
+// KB-VIS-009: the full objectPools face (dir enumeration, never guessed)
+// ---------------------------------------------------------------------------
+
+describe('KB-VIS-009 objectPools face', () => {
+  it('enumerates the pool dir, reads every pool, filters trigger leaves, captures points', async () => {
+    const watcher = await startWatcher({
+      routes: {
+        root: { load: 1 },
+        'root/objectPools/Bundle': {
+          size: 16, max: 16384, isDestroyed: false, memory: 880, totalAllocs: 240,
+          'processPythonCommand#832': 12
+        },
+        'root/objectPools/Witness': {
+          size: 2, max: 16384, isDestroyed: false, memory: 2048, totalAllocs: 10,
+          'lookApp#1805': 3
+        }
+      },
+      dirKeysByPath: { 'root/objectPools': ['Bundle', 'TraceLogs', 'Witness'] }
+    });
+    const sample = await collectComponentSample(
+      makeSimComponentInfo({
+        componentType: 5,
+        componentName: 'cellapp',
+        fullName: 'cellappVis9',
+        intaddr: '127.0.0.1',
+        intport: watcher.port
+      })
+    );
+    expect(sample.poolsFaceAvailable).toBe(true);
+    // TraceLogs is a trigger leaf, not a pool — filtered from the bars
+    expect(sample.allPools.map(pool => pool.type)).toEqual(['Bundle', 'Witness']);
+    const bundle = sample.allPools[0];
+    expect(bundle).toMatchObject({
+      size: 16,
+      max: 16384,
+      isDestroyed: false,
+      memoryBytes: 880,
+      totalAllocs: 240
+    });
+    // OBJECTPOOL_POINT counters ride the same frame as named points
+    expect(bundle.points).toEqual({ 'processPythonCommand#832': 12 });
+    expect(sample.allPools[1].points).toEqual({ 'lookApp#1805': 3 });
+    // the one-shot point-install kick reads the parent dir value frame once
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const paths = watcher.getRequests().map(request => request.path);
+    expect(paths.filter(path => path === 'root/objectPools')).toHaveLength(2);
+    expect(paths.filter(path => path === 'root/objectPools/Bundle')).toHaveLength(1);
+  });
+
+  it('answered-but-empty dir face: poolsFaceAvailable true, allPools empty (no invention)', async () => {
+    const watcher = await startWatcher({
+      routes: { root: { load: 1 } }
+    });
+    const sample = await collectComponentSample(
+      makeSimComponentInfo({
+        componentType: 6,
+        componentName: 'baseapp',
+        fullName: 'baseappVis9',
+        intaddr: '127.0.0.1',
+        intport: watcher.port
+      })
+    );
+    expect(sample.poolsFaceAvailable).toBe(true);
+    expect(sample.allPools).toEqual([]);
+  });
+
+  it('dead watcher: pool face stays false and costs no extra queries', async () => {
+    const dead = net.createServer();
+    const port = await new Promise<number>(resolve => {
+      dead.listen(0, '127.0.0.1', () => resolve((dead.address() as net.AddressInfo).port));
+    });
+    await new Promise<void>(resolve => dead.close(() => resolve()));
+    const sample = await collectComponentSample(
+      makeSimComponentInfo({
+        componentType: 5,
+        componentName: 'cellapp',
+        fullName: 'cellappDead9',
+        intaddr: '127.0.0.1',
+        intport: port
+      })
+    );
+    expect(sample.poolsFaceAvailable).toBe(false);
+    expect(sample.allPools).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Part B: pump class over an injected discovery face
 // ---------------------------------------------------------------------------
 

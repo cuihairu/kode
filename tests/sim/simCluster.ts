@@ -19,6 +19,8 @@ export interface SimComponentSpec {
   uid?: number;
   /** watcher 查询路由;缺省空表(watcher 连得上但无指标) */
   routes?: Record<string, WatcherValueMap>;
+  /** path -> directory-frame keys (KB-VIS-009: pool dir enumeration is driven per path) */
+  dirKeysByPath?: Record<string, string[]>;
   /** 覆盖该组件 watcher 的行为(缺省 respond) */
   watcherBehavior?: 'respond' | 'split' | 'refuse' | 'silent' | 'garbage';
   /** 不起 watcher 服务(组件广播里有端口但无人监听) */
@@ -59,6 +61,7 @@ export async function startSimCluster(specs: SimComponentSpec[]): Promise<SimClu
     }
     const watcher = await WatcherSimulator.start({
       routes: spec.routes,
+      dirKeysByPath: spec.dirKeysByPath,
       behavior: spec.watcherBehavior
     });
     watcherBySpec.push(watcher);

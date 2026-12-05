@@ -56,6 +56,8 @@ const metric = (over: Partial<ComponentMetrics> = {}): ComponentMetrics => ({
   messagesPerSecond: 7,
   objectPoolMemory: 1,
   objectPoolSize: 2,
+  objectPools: [],
+  poolsFaceAvailable: false,
   dbmgrCounters: null,
   dbPoolInterfaces: [],
   dbPoolsAvailable: false,
@@ -321,6 +323,30 @@ describe('MonitoringWebView.buildHistorySeries', () => {
     expect(series[0].points[0].dbmgrWritesPerSecond).toBeNull();
     expect(series[0].points[0].dbmgrBacklogTasks).toBeNull();
     expect(series[0].points[0].dbmgrBufferedTasks).toBeNull();
+    // pool face off -> pool memory stays null (no invention)
+    expect(series[0].points[0].poolMemoryBytes).toBeNull();
+  });
+
+  it('sums pool memory bytes over the pools face and stays null when the face is off (KB-VIS-009)', () => {
+    const collector = makeCollector();
+    const webview = new MonitoringWebView({} as unknown as vscode.ExtensionContext, collector);
+    const impl = internals(webview);
+    const store = (collector as unknown as {
+      metricsHistory: Map<string, ComponentMetrics[]>;
+    }).metricsHistory;
+
+    const faceOn = metric({
+      lastUpdate: new Date(Date.UTC(2026, 8, 24, 12, 0, 0)),
+      objectPools: [
+        { type: 'TCPPacket', size: 24, max: 16384, isDestroyed: false, memoryBytes: 35808, totalAllocs: 272, points: {} },
+        { type: 'Bundle', size: 25, max: 16384, isDestroyed: false, memoryBytes: 1375, totalAllocs: 256, points: {} }
+      ],
+      poolsFaceAvailable: true
+    });
+    store.set('cellapp1', [faceOn]);
+
+    const series = impl.buildHistorySeries([faceOn], 30);
+    expect(series[0].points[0].poolMemoryBytes).toBe(35808 + 1375);
   });
 });
 
@@ -377,6 +403,54 @@ describe('MonitoringWebView.formatMetricCard', () => {
     expect(html).toContain('progress-fill ');
     expect(html).not.toContain('progress-fill error');
     expect(html).not.toContain('progress-fill warning');
+  });
+
+  it('renders pool bars sorted by totalAllocs with the FULL badge when exhausted (KB-VIS-009)', () => {
+    const impl = internals(makeWebView());
+    const html = impl.formatMetricCard(metric({
+      objectPools: [
+        { type: 'Channel', size: 16384, max: 16384, isDestroyed: false, memoryBytes: 1610, totalAllocs: 16, points: {} },
+        { type: 'Bundle', size: 16, max: 16384, isDestroyed: false, memoryBytes: 880, totalAllocs: 240, points: {} }
+      ],
+      poolsFaceAvailable: true
+    }));
+
+    // busiest pool first (totalAllocs 240 > 16)
+    expect(html.indexOf('Bundle')).toBeGreaterThan(-1);
+    expect(html.indexOf('Bundle')).toBeLessThan(html.indexOf('Channel'));
+    // utilization bars: Bundle 16/16384 ≈ 0.1%, Channel 16384/16384 = 100% + FULL badge
+    expect(html).toContain('width: 100.0%');
+    expect(html).toContain('pool-full-badge');
+    expect(html).toContain('已满');
+    expect(html).toContain('880 B · 分配 240');
+    // face-off components render no pool group at all
+    const silent = impl.formatMetricCard(metric({ objectPools: [], poolsFaceAvailable: false }));
+    expect(silent).not.toContain('pool-full-badge');
+  });
+
+  it('renders allocation hot spots TopN from OBJECTPOOL_POINT counters', () => {
+    const impl = internals(makeWebView());
+    const html = impl.formatMetricCard(metric({
+      objectPools: [
+        {
+          type: 'Bundle', size: 16, max: 16384, isDestroyed: false, memoryBytes: 880, totalAllocs: 240,
+          points: { 'processPythonCommand#832': 12, 'onMessage#760': 40 }
+        }
+      ],
+      poolsFaceAvailable: true
+    }));
+
+    expect(html).toContain('分配热点 TopN');
+    // sorted by count desc: onMessage#760 (40) before processPythonCommand#832 (12)
+    expect(html.indexOf('onMessage#760')).toBeLessThan(html.indexOf('processPythonCommand#832'));
+    // pools without points render no hot-spot group
+    const noPoints = impl.formatMetricCard(metric({
+      objectPools: [
+        { type: 'Bundle', size: 1, max: 16384, isDestroyed: false, memoryBytes: 8, totalAllocs: 1, points: {} }
+      ],
+      poolsFaceAvailable: true
+    }));
+    expect(noPoints).not.toContain('分配热点 TopN');
   });
 
   it('locks the exact cpu thresholds 80 and 50', () => {

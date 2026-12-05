@@ -79,6 +79,8 @@ const metric = (over: Partial<ComponentMetrics> = {}): ComponentMetrics => ({
   messagesPerSecond: 7,
   objectPoolMemory: 1,
   objectPoolSize: 10,
+  objectPools: [],
+  poolsFaceAvailable: false,
   uptime: 10,
   status: 'running',
   statusLevel: 'info',

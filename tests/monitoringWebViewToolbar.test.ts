@@ -118,6 +118,8 @@ describe('监控工具栏分组(UX-REVIEW-007b)', () => {
       messagesPerSecond: 7,
       objectPoolMemory: 1,
       objectPoolSize: 2,
+      objectPools: [],
+      poolsFaceAvailable: false,
       uptime: 600,
       status: 'running',
       statusLevel: 'info',

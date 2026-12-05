@@ -37,6 +37,34 @@ export interface ObjectPoolCounter {
   memoryBytes: number;
 }
 
+/**
+ * KB-VIS-009: one objectPools/&lt;Type&gt; subtree. watch_pools.cpp:398-456
+ * registers the nine lib pools on EVERY app (Bundle/Address/MemoryStream/
+ * TCPPacket/TCPPacketReceiver/UDPPacket/UDPPacketReceiver/EndPoint/Channel);
+ * watch_obj_pools.cpp:118-139 adds Witness/EntityRef on cellapp. Measured
+ * live 2026-12-06 (demo cluster): cellapp dir frame = 11 pools, dbmgr = 9.
+ */
+export interface PoolSample {
+  type: string;
+  /** Pooled object count (watcher `size`). */
+  size: number;
+  /** Pool capacity (watcher `max`; engine default 16384 = OBJECT_POOL_INIT_MAX_SIZE). */
+  max: number | undefined;
+  /** Pool torn down (watcher `isDestroyed`). */
+  isDestroyed: boolean | undefined;
+  /** Pool memory footprint in bytes (watcher `memory`), 0 when absent. */
+  memoryBytes: number;
+  /** Lifetime allocation count (watcher `totalAllocs`) — the hot-pool face. */
+  totalAllocs: number;
+  /**
+   * OBJECTPOOL_POINT per-allocation-site counters ("fn#line" → count) seen in
+   * the same value frame. The engine installs them when a TraceLogs watcher
+   * value gets read (watch_pools.cpp:325 watch_tracelogs), so they are
+   * opportunistic: absent on fresh processes, present afterwards.
+   */
+  points: Record<string, number>;
+}
+
 /** KB-VIS-005: dbmgr's five WATCH_OBJECT write/query counters (dbmgr.cpp:168-172). */
 export interface DbmgrCounters {
   written: number;
@@ -97,6 +125,14 @@ export interface ComponentSample {
   objectPools: ObjectPoolCounter[];
   /** False when the watcher never answered: pools must not be invented. */
   poolsAvailable: boolean;
+  /**
+   * KB-VIS-009: the full dir-enumerated objectPools face (never guessed).
+   * Empty when the directory query never answered; poolsFaceAvailable
+   * distinguishes "no pools" from "face silent".
+   */
+  allPools: PoolSample[];
+  /** True when the objectPools directory frame answered. */
+  poolsFaceAvailable: boolean;
   /** True when root/stats watcher queries returned anything. */
   watcherResponded: boolean;
   /** Raw watcher maps (presentation layers build their own detail rows). */
@@ -144,6 +180,79 @@ export function resolveWatcherNumber(value: string | number | boolean | undefine
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+}
+
+/** The five WATCH_OBJECT leaves every pool registers (watch_pools.cpp:398+). */
+const POOL_LEAF_NAMES = new Set(['size', 'max', 'isDestroyed', 'memory', 'totalAllocs']);
+/**
+ * Trigger leaves ride the parent dir query's value frame as STRING watchers;
+ * reading them makes the engine install OBJECTPOOL_POINT watchers. They are
+ * not pools and must not show up as bars.
+ */
+const POOL_TRIGGER_LEAVES = new Set(['TraceLogs', 'CellTraceLogs']);
+/** Components whose OBJECTPOOL_POINT install has already been kicked once. */
+const traceLogKickedComponents = new Set<string>();
+
+/**
+ * KB-VIS-009: one pool value frame → PoolSample. The five registered leaves
+ * are named; every other numeric entry is an OBJECTPOOL_POINT counter.
+ */
+export function toPoolSample(type: string, values: WatcherValueMap): PoolSample {
+  const points: Record<string, number> = {};
+  for (const [key, value] of Object.entries(values)) {
+    if (POOL_LEAF_NAMES.has(key)) {
+      continue;
+    }
+    const count = resolveWatcherNumber(value);
+    if (count !== undefined) {
+      points[key] = count;
+    }
+  }
+  const isDestroyed = values.isDestroyed;
+  return {
+    type,
+    size: resolveWatcherNumber(values.size) ?? 0,
+    max: resolveWatcherNumber(values.max),
+    isDestroyed: typeof isDestroyed === 'boolean' ? isDestroyed : undefined,
+    memoryBytes: resolveWatcherNumber(values.memory) ?? 0,
+    totalAllocs: resolveWatcherNumber(values.totalAllocs) ?? 0,
+    points
+  };
+}
+
+/**
+ * KB-VIS-009 pool face: enumerate the objectPools directory, then read every
+ * pool in parallel. Parallel matters — the engine answers watcher queries on
+ * a fixed ~400ms cadence (measured live 2026-12-06, constant across apps), so
+ * eleven sequential reads would cost ~4.4s and blow the 2-5s beat; parallel
+ * reads land inside one or two cadence windows (~0.4-0.8s). Gated on the root
+ * answer so a dead watcher costs no extra connects.
+ */
+async function collectPoolFace(
+  component: KBEngineComponentInfo
+): Promise<{ allPools: PoolSample[]; poolsFaceAvailable: boolean }> {
+  const poolDir = await queryWatcherDirKeys(component, 'objectPools');
+  if (!poolDir.responded) {
+    return { allPools: [], poolsFaceAvailable: false };
+  }
+  const poolNames = poolDir.keys.filter(
+    key => key.length > 0 && !POOL_TRIGGER_LEAVES.has(key)
+  );
+  const allPools = await Promise.all(
+    poolNames.map(async name =>
+      toPoolSample(name, (await queryWatcherValues(component, `objectPools/${name}`)).values)
+    )
+  );
+  // One-shot OBJECTPOOL_POINT install kick (watch_pools.cpp:325): reading the
+  // parent's value frame evaluates the TraceLogs STRING watcher, whose engine
+  // side effect is installing the per-allocation-point watchers. Fire and
+  // forget — the current beat's pool frames may miss them, the next beat's
+  // carry them; a silent face here is fine (points stay opportunistic).
+  if (poolNames.length > 0 && !traceLogKickedComponents.has(component.fullName)) {
+    traceLogKickedComponents.add(component.fullName);
+    void queryWatcherValues(component, 'objectPools').catch(() => undefined);
+  }
+  return { allPools, poolsFaceAvailable: true };
 }
 
 /**
@@ -303,6 +412,12 @@ export async function collectComponentSample(
     );
   }
 
+  // KB-VIS-009: full pool face on every component (lib pools are lib-level);
+  // runs after the dbmgr block so a dead root watcher costs nothing extra.
+  const { allPools, poolsFaceAvailable } = rootResult.responded
+    ? await collectPoolFace(component)
+    : { allPools: [], poolsFaceAvailable: false };
+
   return {
     component: component.fullName,
     componentType: component.componentType,
@@ -327,6 +442,8 @@ export async function collectComponentSample(
       { type: 'EntityRef', size: entityRefSize, memoryBytes: resolveWatcherNumber(entityRefPoolValues.memory) ?? 0 }
     ],
     poolsAvailable,
+    allPools,
+    poolsFaceAvailable,
     watcherResponded: rootResult.responded || statsResult.responded,
     rootValues,
     statsValues,

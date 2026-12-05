@@ -121,9 +121,14 @@ describe('MonitoringCollector refresh over real sockets', () => {
     expect(fired).toBeGreaterThan(0);
 
     const watcher = cluster.watchers[0];
-    expect(watcher.getRequests()).toHaveLength(2);
+    expect(watcher.getRequests()).toHaveLength(3);
     expect(watcher.getRequests().every(request => request.messageId === 41001)).toBe(true);
-    expect(watcher.getRequests().map(request => request.path).sort()).toEqual(['root', 'root/stats']);
+    // KB-VIS-009: the pool dir query rides along (empty dir frame -> no pool reads)
+    expect(watcher.getRequests().map(request => request.path).sort()).toEqual([
+      'root',
+      'root/objectPools',
+      'root/stats'
+    ]);
   }, 8000);
 
   it('sums cellapp object pools and slices details to ten', async () => {
@@ -176,15 +181,53 @@ describe('MonitoringCollector refresh over real sockets', () => {
     expect(metric.statusLevel).toBe('info');
 
     const watcher = cluster.watchers[0];
-    expect(watcher.getRequests()).toHaveLength(4);
+    expect(watcher.getRequests()).toHaveLength(5);
     expect(watcher.getRequests().every(request => request.messageId === 41002)).toBe(true);
-    // Wire paths are the real engine paths: values mount under root, four prefixed queries, no bare fallback
+    // Wire paths are the real engine paths: values mount under root, five prefixed queries, no bare fallback
+    // (KB-VIS-009: the pool dir query rides along; its empty dir frame costs no per-pool reads)
     expect(watcher.getRequests().map(request => request.path).sort()).toEqual([
       'root',
+      'root/objectPools',
       'root/objectPools/EntityRef',
       'root/objectPools/Witness',
       'root/stats'
     ]);
+  }, 8000);
+
+  it('alarms when a pool reaches max and passes the pool face through (KB-VIS-009)', async () => {
+    const cluster = await startCluster([
+      {
+        componentType: 6,
+        componentID: 900n,
+        pid: 4321,
+        routes: {
+          root: { load: 1 },
+          'root/stats': { runningTime: 5, messagesPerSecond: 1 },
+          'root/objectPools/Channel': {
+            size: 16384, max: 16384, isDestroyed: false, memory: 1610, totalAllocs: 16
+          }
+        },
+        dirKeysByPath: { 'root/objectPools': ['Channel'] }
+      }
+    ]);
+
+    const collector = makeCollector(cluster);
+    await collector.refreshNow();
+
+    const metric = collector.getAllMetrics()[0];
+    expect(metric.poolsFaceAvailable).toBe(true);
+    expect(metric.objectPools).toHaveLength(1);
+    expect(metric.objectPools[0]).toMatchObject({
+      type: 'Channel',
+      size: 16384,
+      max: 16384,
+      isDestroyed: false,
+      memoryBytes: 1610,
+      totalAllocs: 16
+    });
+    const diag = collector.getDiagnostics().find(item => item.source === 'objectPool');
+    expect(diag).toMatchObject({ severity: 'warning', source: 'objectPool', component: 'baseapp0' });
+    expect(diag?.message).toContain('objectPools/Channel');
   }, 8000);
 
   it('sorts multiple components and derives logger rate from secsNumlogs', async () => {

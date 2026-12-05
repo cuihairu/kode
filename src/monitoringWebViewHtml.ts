@@ -1,4 +1,5 @@
 import type { ComponentMetrics, MonitoringDiagnostic, SystemOverview } from './monitoringCollector';
+import type { PoolSample } from './backend/componentMetricsSource';
 import { randomNonce, toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
@@ -23,6 +24,8 @@ export interface MonitoringHistorySeriesPoint {
   dbmgrBacklogTasks: number | null;
   /** ThreadPool bufferedTaskSize summed over db interfaces (null = no pool face). */
   dbmgrBufferedTasks: number | null;
+  /** KB-VIS-009: memory bytes summed over the objectPools face (null = face off). */
+  poolMemoryBytes: number | null;
 }
 
 export interface MonitoringHistorySeries {
@@ -169,6 +172,53 @@ export interface MonitoringRenderOptions {
       hasObjectPool ? row(t.rowObjectPoolMemory, `${objectPoolMemoryMB} B`) : null
     ]);
 
+    // KB-VIS-009: one bar per pool, sorted by totalAllocs desc so the busiest
+    // pool (the AOI hot spot on cellapp) is the first row. size>=max renders
+    // the FULL badge and an error-colored bar (pool stopped recycling,
+    // objectpool.h:280 falls back to bare new).
+    const poolBar = (pool: PoolSample): { render: string } => {
+      const hasMax = pool.max !== undefined && pool.max > 0;
+      const utilization = hasMax ? Math.min(100, (pool.size / (pool.max as number)) * 100) : 0;
+      const exhausted = hasMax && pool.size >= (pool.max as number);
+      const barClass = exhausted ? 'error' : utilization > 80 ? 'warning' : '';
+      return {
+        render: `<div class="metric-row">
+        <span class="metric-label">${escapeHtml(pool.type)}</span>
+        <span class="metric-value">${pool.size}/${pool.max ?? '?'}${exhausted ? ` <span class="pool-full-badge">${escapeHtml(t.poolExhaustedBadge)}</span>` : ''}</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill ${barClass}" style="width: ${utilization.toFixed(1)}%"></div>
+      </div>
+      <div class="metric-row pool-meta">
+        <span class="metric-label"></span>
+        <span class="metric-value">${pool.memoryBytes} B · ${t.poolTotalAllocs} ${pool.totalAllocs}</span>
+      </div>`
+      };
+    };
+    const poolsByHotness = metric.objectPools
+      .slice()
+      .sort((left, right) => right.totalAllocs - left.totalAllocs);
+    const poolGroup = metric.poolsFaceAvailable && poolsByHotness.length > 0
+      ? group('objectPools', t.objectPools, poolsByHotness.map(poolBar))
+      : null;
+
+    // Per-allocation-site counters (OBJECTPOOL_POINT) — top 8 across pools.
+    const hotSpots = poolsByHotness
+      .flatMap(pool =>
+        Object.entries(pool.points).map(([point, count]) => ({ pool: pool.type, point, count }))
+      )
+      .sort((left, right) => right.count - left.count)
+      .slice(0, 8);
+    const hotSpotsGroup = hotSpots.length > 0
+      ? group(
+          'poolHotSpots',
+          t.poolHotSpotsTitle,
+          hotSpots.map(spot =>
+            row(`${spot.pool} · ${escapeHtml(spot.point)}`, String(spot.count))
+          )
+        )
+      : null;
+
     return `<div class="metric-card">
       <div class="metric-header">
         <div class="metric-name">${escapeHtml(metric.component.toUpperCase())}</div>
@@ -178,6 +228,8 @@ export interface MonitoringRenderOptions {
       ${performanceGroup}
       ${connectionsGroup}
       ${storageGroup}
+      ${poolGroup ?? ''}
+      ${hotSpotsGroup ?? ''}
       <div class="metric-details">
         <div class="metric-details-title">${detailTitle}</div>
         ${detailHtml}
@@ -360,6 +412,17 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
 
     .progress-fill.error {
       background-color: var(--kode-err);
+    }
+
+    /* KB-VIS-009: pool exhaustion badge + per-pool memory/allocs caption */
+    .pool-full-badge {
+      color: var(--kode-err);
+      font-weight: 600;
+    }
+
+    .pool-meta .metric-value {
+      opacity: 0.75;
+      font-size: 11px;
     }
 
     .toolbar {
@@ -714,6 +777,10 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
       <canvas id="objectPoolSizeChart"></canvas>
     </div>
     <div class="chart-card">
+      <div class="chart-title">${t.chartPoolMemory}</div>
+      <canvas id="poolMemoryChart"></canvas>
+    </div>
+    <div class="chart-card">
       <div class="chart-title">${t.chartDbWriteRate}</div>
       <canvas id="dbWriteChart"></canvas>
     </div>
@@ -1057,6 +1124,44 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
         data: {
           labels: labels,
           datasets: createDatasets('objectPoolSize', true).filter(dataset =>
+            dataset.data.some(value => value > 0)
+          )
+        },
+        options: {
+          responsive: true,
+          interaction: {
+            mode: 'nearest',
+            intersect: false
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                title: items => {
+                  const item = items[0];
+                  const timestamp = item.dataset.timestamps?.[item.dataIndex];
+                  if (!timestamp) {
+                    return '';
+                  }
+
+                  return new Date(timestamp).toLocaleString('zh-CN', { hour12: false });
+                }
+              }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true
+            }
+          }
+        }
+      });
+
+      // KB-VIS-009: object pool memory total in bytes (null = pool face off, gap on the line)
+      new Chart(document.getElementById('poolMemoryChart'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: createDatasets('poolMemoryBytes', true).filter(dataset =>
             dataset.data.some(value => value > 0)
           )
         },
