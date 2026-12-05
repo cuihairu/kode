@@ -757,6 +757,7 @@ relations 模式从 Rust 全图（复用 `$/kode/dependency/graph` 的反向边�
 - 普通符号复用原生引用位置和语言服务的读写标记。DEF 和 XML 声明等没有读写标记的引用列入「其他引用」。
 - 两种形态：默认填入侧边栏常驻树 `kbengine.rwReferences` —— 根行 `<符号> — N 个引用`，下挂 WRITE / READ / DELETE 分组（OTHER REFERENCES 有才显），每个站点一行，保留 `⇄`（读写双面）与 `~`（近似同名补查）前缀。选中一行以 `preview: false` 打开该位置并把光标落到字符位；树不关闭，连点多个站点无需重跑命令。`kbengine.findReferencesRW.quickPick` 保留一次性 QuickPick 形态作为显式回退。
 - 扫描缓存：扫描结果（引用提供者、文档高亮、同名补查）按 文档 + 版本 + 光标 缓存；光标未变时重跑只从缓存重渲染，点选行本身从不触发扫描。
+- Rust 通道（RUST-RW-REFS-001）：kode-core 门在位时，Python 同名补查跑在 kode-server 内的常驻标识符出现索引上（`$/kode/rwReferences`）。只解析 stat 身份（mtime+size）变化过的文件，一次查询就是一次有界索引读，稳态查询的成本是工作区 stat 走一遍加一次 O(log n) 查找，不再整仓读文件。AST 面与 TS 词法兜底面在冻结 parity 语料（`tests/fixtures/rwReferencesParity`）上逐位置对拍锁定。门不在位（或 RPC 失败）时，查询原样走 TS 词法扫描。
 - Python 的 KBEngine 数据键保留专用分类。普通 Python 符号的同名补查跳过注释和字符串，补查项以 `~` 标记。
 - VS Code 原生 `Shift+F12` 执行「转到引用」，`Shift+Alt+F12` 打开独立的「引用」视图。两者的语义覆盖取决于当前引用提供者。
 

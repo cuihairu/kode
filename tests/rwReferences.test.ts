@@ -34,6 +34,10 @@ import {
   type RwSourceSite
 } from '../src/backend/rwReferencesCore';
 import { scanRwLexicalOccurrences, type RwLexicalDeps } from '../src/backend/rwReferencesLexical';
+import {
+  resetRwRustSessionCache,
+  type RwRustNetDeps
+} from '../src/backend/rwReferencesRust';
 import { scanCellDataKeyAccesses } from '../src/backend/cellDataKeyAccess';
 import { setL10nBundle } from './fake-vscode/l10n';
 import { resolveDataDictSitesAtPosition } from '../src/languageProviders/pythonDefinition';
@@ -761,6 +765,192 @@ describe('REF-RW-002 lexical whole-workspace scan', () => {
     );
     expect(lexical).not.toMatch(/to(?:Lower|Upper)Case\s*\(/);
     expect(lexical).not.toMatch(/localeCompare\s*\(/);
+  });
+});
+
+describe('RUST-RW-REFS-001 command: rust net channel vs lexical fallback', () => {
+  /** Same in-memory-tree lexical seam as REF-RW-002's factory, local to this
+   * block (that factory is closure-private). */
+  function makeLexicalDepsInline(files: Record<string, string>): RwLexicalDeps {
+    return {
+      workspaceRoot: () => '/workspace',
+      managedDirName: () => '.kbengine',
+      listDir: (absPath: string) => {
+        const names = new Set<string>();
+        for (const filePath of Object.keys(files)) {
+          if (filePath.startsWith(absPath) && filePath.length > absPath.length) {
+            const rest = filePath.slice(absPath.length + 1);
+            names.add(rest.includes('/') ? rest.split('/')[0] + '/' : rest);
+          }
+        }
+        return [...names].map(name => ({
+          name: name.endsWith('/') ? name.slice(0, -1) : name,
+          isDir: name.endsWith('/')
+        }));
+      },
+      readFile: (absPath: string) => {
+        const text = files[absPath];
+        if (text === undefined) { throw new Error('ENOENT'); }
+        return text;
+      }
+    };
+  }
+
+  /** Fake rust-net seam over the same in-memory tree the lexical fake uses. */
+  function makeRustNetDeps(files: Record<string, string>, options: {
+    lookup?: () => unknown;
+    failSync?: boolean;
+    statVersion?: (absPath: string) => string | null;
+  } = {}): RwRustNetDeps {
+    return {
+      workspaceRoot: () => '/workspace',
+      managedDirName: () => '.kbengine',
+      listDir: (absPath: string) => {
+        const names = new Set<string>();
+        for (const filePath of Object.keys(files)) {
+          if (filePath.startsWith(absPath) && filePath.length > absPath.length) {
+            const rest = filePath.slice(absPath.length + 1);
+            names.add(rest.includes('/') ? rest.split('/')[0] + '/' : rest);
+          }
+        }
+        return [...names].map(name => ({
+          name: name.endsWith('/') ? name.slice(0, -1) : name,
+          isDir: name.endsWith('/')
+        }));
+      },
+      readFile: (absPath: string) => {
+        const text = files[absPath];
+        if (text === undefined) { throw new Error('ENOENT'); }
+        return text;
+      },
+      statVersion: options.statVersion ?? (() => 'v1'),
+      requestTopLevel: async <T,>(method: string, params?: unknown): Promise<
+        { ok: true; result: T } | { ok: false; reason: string }
+      > => {
+        if (method === '$/kode/rwReferences/sync') {
+          if (options.failSync) { return { ok: false, reason: 'server wedged' }; }
+          const p = params as { files: unknown[]; removed: string[] };
+          return { ok: true, result: {
+            accepted: p.files.length, parsed: p.files.length, skippedUnchanged: 0,
+            removed: p.removed.length, remaining: false, fileCount: p.files.length,
+            occurrenceCount: 0, budgetMs: 50
+          } as T };
+        }
+        return { ok: true, result: (options.lookup ?? (() => ({
+          occurrences: [], total: 0, truncated: false, fileCount: 0, occurrenceCount: 0
+        })))() as T };
+      }
+    };
+  }
+
+  /** Provider face: in-file Hero.read at line 0 only. */
+  function stubProviderAtHero(state: ReturnType<typeof makeApi>): void {
+    state.executeImpl.mockImplementation(async (command: string) => {
+      if (command === 'vscode.executeReferenceProvider') {
+        return [{
+          uri: state.api.Uri.file('/workspace/hero.py'),
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }
+        }];
+      }
+      if (command === 'vscode.executeDocumentHighlights') {
+        return [{
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } },
+          kind: RW_HIGHLIGHT_READ
+        }];
+      }
+      return undefined;
+    });
+  }
+
+  afterEach(() => {
+    resetRwRustSessionCache();
+  });
+
+  it('1. rustNet success replaces the lexical scan (seam never touched) and merges ~ sites', async () => {
+    const state = makeApi(['Hero.loadSkills()']);
+    stubProviderAtHero(state);
+    const tree = {
+      '/workspace/hero.py': 'Hero.loadSkills()\n',
+      '/workspace/other.py': 'Hero = spawn()\n'
+    };
+    const rustNet = makeRustNetDeps(tree, {
+      lookup: () => ({
+        occurrences: [
+          { file: '/workspace/other.py', line: 0, character: 0, symbol: 'Hero', kinds: ['write'], dual: false }
+        ],
+        total: 1, truncated: false, fileCount: 2, occurrenceCount: 2
+      })
+    });
+    // Sentinel: a rustNet success must leave the TS lexical scan untouched.
+    const lexicalDeps: RwLexicalDeps = {
+      workspaceRoot: () => { throw new Error('lexical scan must not run when the rust net answered'); },
+      listDir: () => [],
+      readFile: () => { throw new Error('lexical readFile must not run'); }
+    };
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps, rustNet });
+    expect(result.noFace).toBe(false);
+    expect(result.counts.read).toBe(1);
+    expect(result.counts.write).toBe(1);
+    const rows = state.picks[0].filter(item => item.target !== undefined);
+    const rustRow = rows.find(item => item.label.includes('/workspace/other.py'))!;
+    expect(rustRow).toBeDefined();
+    expect(rustRow.label.startsWith('~ ')).toBe(true);
+    const providerRow = rows.find(item => item.label.includes('/workspace/hero.py'))!;
+    expect(providerRow.label.startsWith('~')).toBe(false);
+    expect(result.heading).not.toContain('(scan incomplete)');
+    expect(result.heading).not.toContain('(net truncated)');
+  });
+
+  it('2. rustNet failure falls back to the TS lexical scan unchanged', async () => {
+    const state = makeApi(['Hero.loadSkills()']);
+    stubProviderAtHero(state);
+    const rustNet = makeRustNetDeps(
+      { '/workspace/other.py': 'Hero = spawn()\n' },
+      { failSync: true }
+    );
+    const lexicalDeps = makeLexicalDepsInline({ '/workspace/other.py': 'Hero = spawn()\n' });
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps, rustNet });
+    expect(result.noFace).toBe(false);
+    expect(result.counts.write).toBe(1);
+    const rows = state.picks[0].filter(item => item.target !== undefined);
+    const scannedRow = rows.find(item => item.label.includes('/workspace/other.py'))!;
+    expect(scannedRow).toBeDefined();
+    expect(scannedRow.label.startsWith('~ ')).toBe(true);
+  });
+
+  it('3. truncated lookup lands in the heading', async () => {
+    const state = makeApi(['Hero.loadSkills()']);
+    stubProviderAtHero(state);
+    const rustNet = makeRustNetDeps(
+      { '/workspace/hero.py': 'Hero.loadSkills()\n' },
+      {
+        lookup: () => ({
+          occurrences: [
+            { file: '/workspace/hero.py', line: 0, character: 0, symbol: 'Hero', kinds: ['read'], dual: false }
+          ],
+          total: 9, truncated: true, fileCount: 1, occurrenceCount: 9
+        })
+      }
+    );
+    const lexicalDeps: RwLexicalDeps = {
+      workspaceRoot: () => { throw new Error('lexical scan must not run'); },
+      listDir: () => [],
+      readFile: () => ''
+    };
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps, rustNet });
+    expect(result.noFace).toBe(false);
+    expect(result.heading).toContain('(net truncated)');
+  });
+
+  it('4. no rustNet (gate down) → lexical scan takes the query (existing contract)', async () => {
+    const state = makeApi(['Hero.loadSkills()']);
+    stubProviderAtHero(state);
+    const lexicalDeps = makeLexicalDepsInline({ '/workspace/other.py': 'Hero = spawn()\n' });
+    const result = await runFindReferencesRW({ vscode: state.api, lexical: lexicalDeps });
+    expect(result.noFace).toBe(false);
+    expect(result.counts.write).toBe(1);
+    const rows = state.picks[0].filter(item => item.target !== undefined);
+    expect(rows.find(item => item.label.includes('/workspace/other.py'))).toBeDefined();
   });
 });
 

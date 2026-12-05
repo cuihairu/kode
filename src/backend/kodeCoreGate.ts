@@ -521,6 +521,35 @@ export class KodeCoreGate {
     params?: unknown,
     opts?: { timeoutMs?: number }
   ): Promise<{ ok: true; result: T } | { ok: false, reason: string }> {
+    return this.runCommandFace(false, method, params, opts);
+  }
+
+  /**
+   * command-level Rust invocation for the stateful top-level request arms
+   * (RUST-RW-REFS-001: `$/kode/rwReferences*` live on ServerState, so they
+   * are not wrapped in the `$/kode/rpc { method, params }` envelope — that
+   * registry is fn-pointer-only by design). Same contract as runInRust: bring
+   * the client up on demand, ok:true on success, ok:false (with a reason) on
+   * any failure so the caller falls back to the TS path; the command-leg
+   * circuit (timeout streak -> open) is shared with runInRust, since both
+   * faces die together when the server wedges.
+   */
+  async runInRustTopLevel<T = unknown>(
+    method: string,
+    params?: unknown,
+    opts?: { timeoutMs?: number }
+  ): Promise<{ ok: true; result: T } | { ok: false, reason: string }> {
+    return this.runCommandFace(true, method, params, opts);
+  }
+
+  /** Shared body of runInRust / runInRustTopLevel (differs only in the wire
+   * shape: envelope vs direct top-level request). */
+  private async runCommandFace<T = unknown>(
+    topLevel: boolean,
+    method: string,
+    params: unknown,
+    opts?: { timeoutMs?: number }
+  ): Promise<{ ok: true; result: T } | { ok: false, reason: string }> {
     // circuit open: pass through to fallback (the caller takes TS) instead of
     // spawning a process to burn budget for nothing
     if (this.commandCircuitOpen) {
@@ -539,7 +568,10 @@ export class KodeCoreGate {
     try {
       await client.start();
       const timeoutMs = opts?.timeoutMs ?? COMMAND_RPC_TIMEOUT_MS_DEFAULT;
-      const result = (await client.request('$/kode/rpc', { method, params }, { timeoutMs })) as T;
+      const wire = topLevel
+        ? client.request(method, params, { timeoutMs })
+        : client.request('$/kode/rpc', { method, params }, { timeoutMs });
+      const result = (await wire) as T;
       this.commandTimeoutStreak = 0;
       return { ok: true, result };
     } catch (error) {

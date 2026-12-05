@@ -208,3 +208,62 @@ describe('同文件双别名高亮分类(IDE-REF-013)', () => {
     expect(h2Only[0].kinds).toEqual(['write', 'read']);
   });
 });
+
+describe('RUST-RW-REFS-001 parity pins (attr base / iteration target)', () => {
+  /** Classify the nth (0-based) occurrence of `symbol` in `content`. */
+  const classifyNth = (content: string, symbol: string, nth: number) => {
+    const codeLines = maskPythonNonCode(content).split(/\r?\n/);
+    const spans = buildRwStatementSpans(codeLines);
+    const lines = content.split(/\r?\n/);
+    let seen = 0;
+    for (let lineIndex = 0; lineIndex < codeLines.length; lineIndex += 1) {
+      let from = 0;
+      for (;;) {
+        const character = codeLines[lineIndex].indexOf(symbol, from);
+        if (character === -1) {
+          break;
+        }
+        if (seen === nth) {
+          return classifyRwPythonSite(
+            { file: '/ws/a.py', line: lineIndex, character, code: lines[lineIndex], symbol },
+            codeLines[lineIndex],
+            undefined,
+            rwStatementSpanAt(spans, lineIndex) ?? undefined
+          );
+        }
+        seen += 1;
+        from = character + symbol.length;
+      }
+    }
+    throw new Error(`occurrence ${nth} of ${symbol} not found`);
+  };
+
+  it('attr store base is a read, not a write (self.hp = 1: self)', () => {
+    const selfSite = classifyNth('class H:\n    def f(self):\n        self.hp = 1\n', 'self', 1);
+    expect(selfSite.kinds).toEqual(['read']);
+    expect(selfSite.dual).toBe(false);
+  });
+
+  it('attr store target keeps its write (self.hp = 1: hp)', () => {
+    const hpSite = classifyNth('self.hp = 1\n', 'hp', 0);
+    expect(hpSite.kinds).toEqual(['write']);
+  });
+
+  it('for target is a write (for hp in waves:)', () => {
+    const hpSite = classifyNth('for hp in waves:\n    use(hp)\n', 'hp', 0);
+    expect(hpSite.kinds).toEqual(['write']);
+    expect(hpSite.dual).toBe(false);
+  });
+
+  it('comprehension target is a write, element stays a read', () => {
+    const element = classifyNth('row = [hp for hp in waves]\n', 'hp', 0);
+    const target = classifyNth('row = [hp for hp in waves]\n', 'hp', 1);
+    expect(element.kinds).toEqual(['read']);
+    expect(target.kinds).toEqual(['write']);
+  });
+
+  it('plain reads near "for" wording never flip (suffix without in)', () => {
+    const site = classifyNth('value = forcount + 1\n', 'forcount', 0);
+    expect(site.kinds).toEqual(['read']);
+  });
+});

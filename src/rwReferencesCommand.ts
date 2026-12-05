@@ -39,6 +39,8 @@ import {
   registerRwReferencesView
 } from './rwReferencesView';
 import { scanRwLexicalOccurrences } from './backend/rwReferencesLexical';
+import { collectRwRustNetSites, type RwRustNetDeps } from './backend/rwReferencesRust';
+import { getKodeCoreShadowGate } from './backend/kodeCoreShadowFaces';
 import { isKeyInsideLineComment } from './globalDataIndex';
 import { resolveDataDictSitesAtPosition, resolveSpaceDataSitesAtPosition } from './languageProviders/pythonDefinition';
 import { isSpaceDataIndexEnabled } from './spaceDataIndex';
@@ -117,7 +119,9 @@ export interface RwCommandDeps {
   /**
    * Whole-workspace lexical scan seam (REF-RW-002). Present only when the
    * composition root has a workspace root; absent (or returning an empty
-   * root) the scan is skipped cleanly. Tests inject fakes here.
+   * root) the scan is skipped cleanly. Tests inject fakes here. This is the
+   * fallback channel: when the Rust resident-occurrence channel (`rustNet`,
+   * RUST-RW-REFS-001) resolves the query, this scan is not run at all.
    */
   lexical?: {
     workspaceRoot(): string;
@@ -125,6 +129,12 @@ export interface RwCommandDeps {
     readFile(path: string): string;
     managedDirName?(): string;
   };
+  /**
+   * Rust resident-occurrence channel (RUST-RW-REFS-001): stat-delta sync +
+   * bounded name lookup on kode-server. Present only when the kode-core gate
+   * is up; any failure inside the channel falls back to `lexical` unchanged.
+   */
+  rustNet?: RwRustNetDeps;
   /**
    * IDE-REF-008: DEF-index readiness probe. False means the initial scan is
    * still running, so an empty result may be "not ready yet" rather than a
@@ -478,20 +488,35 @@ export async function resolveRwReferences(deps: RwCommandDeps): Promise<RwComman
       classified.push(classifyRwKeySite({ ...raw, code: boundRwCode(lineText) }, lineText));
     }
   }
-  // REF-RW-002: the lexical whole-workspace scan is the completeness net for
-  // the general-symbol face (provider misses: offline index, partial
-  // analysis). Key-family hits keep provider-only truth; no seam or empty
-  // root means the scan is skipped cleanly.
+  // REF-RW-002: the completeness net for the general-symbol face (provider
+  // misses: offline index, partial analysis). Key-family hits keep
+  // provider-only truth. RUST-RW-REFS-001: the net prefers the Rust
+  // resident-occurrence channel (stat-delta sync + bounded indexed lookup);
+  // the pure TS lexical whole-workspace scan stays as the fallback when the
+  // gate is down or the channel errors — no seam or an empty root skips the
+  // net cleanly in both cases.
   let lexicalIncomplete = false;
+  let netTruncated = false;
   const lexicalSymbol = rwSymbolAt(lineOf(document, position.line), position.character);
-  if (isPython && generalHit && lexicalSymbol && deps.lexical) {
-    const root = deps.lexical.workspaceRoot();
-    if (root !== '') {
-      const scan = scanRwLexicalOccurrences(lexicalSymbol, deps.lexical);
-      lexicalIncomplete = scan.incomplete;
-      const merged = mergeRwSites(classified, scan.sites);
+  if (isPython && generalHit && lexicalSymbol) {
+    const rustNet = deps.rustNet
+      ? await collectRwRustNetSites(lexicalSymbol, deps.rustNet, deps.token)
+      : null;
+    if (rustNet) {
+      lexicalIncomplete = rustNet.incomplete;
+      netTruncated = rustNet.truncated;
+      const merged = mergeRwSites(classified, rustNet.sites);
       classified.length = 0;
       classified.push(...merged);
+    } else if (deps.lexical) {
+      const root = deps.lexical.workspaceRoot();
+      if (root !== '') {
+        const scan = scanRwLexicalOccurrences(lexicalSymbol, deps.lexical);
+        lexicalIncomplete = scan.incomplete;
+        const merged = mergeRwSites(classified, scan.sites);
+        classified.length = 0;
+        classified.push(...merged);
+      }
     }
   }
   const groups = groupRwSites(classified);
@@ -513,6 +538,11 @@ export async function resolveRwReferences(deps: RwCommandDeps): Promise<RwComman
     // A failed directory/file read means the net provably has holes; say so
     // instead of presenting the scan as exhaustive.
     heading += ' (scan incomplete)';
+  }
+  if (netTruncated) {
+    // The indexed lookup cap cut the site list (huge buckets like `self`);
+    // grouped rows are a prefix of the real reference set.
+    heading += ' (net truncated)';
   }
   return {
     picked: undefined,
@@ -647,17 +677,37 @@ function buildRwDeps(
   // REF-RW-002: real-fs lexical scan seam. No workspace folder (or an
   // untitled headless editor) means no seam — the command skips the scan.
   let lexical: RwCommandDeps['lexical'];
+  let rustNet: RwCommandDeps['rustNet'];
   const activeDocument = vscode.window.activeTextEditor?.document;
   const rootFolder = activeDocument && vscode.workspace.getWorkspaceFolder(activeDocument.uri);
   if (rootFolder) {
-    lexical = {
+    const fsFaces = {
       workspaceRoot: () => rootFolder.uri.fsPath,
-      listDir: absPath => readDirEntriesUtf8(absPath),
-      readFile: absPath => readFileSyncUtf8Recorded(absPath),
+      listDir: (absPath: string) => readDirEntriesUtf8(absPath),
+      readFile: (absPath: string) => readFileSyncUtf8Recorded(absPath),
       managedDirName: () => '.kbengine'
     };
+    lexical = fsFaces;
+    // RUST-RW-REFS-001: the Rust channel rides the same fs handles plus a
+    // stat identity (mtime+size) and the kode-core gate's top-level request
+    // face. Gate down = no rustNet, the TS scan takes the query unchanged.
+    const gate = getKodeCoreShadowGate();
+    if (gate) {
+      rustNet = {
+        ...fsFaces,
+        statVersion: absPath => {
+          try {
+            const stats = fs.statSync(absPath);
+            return `${stats.mtimeMs}:${stats.size}`;
+          } catch {
+            return null;
+          }
+        },
+        requestTopLevel: (method, params, opts) => gate.runInRustTopLevel(method, params, opts)
+      };
+    }
   }
-  return { vscode: api, dataDictIndex, token, lexical, indexReadiness };
+  return { vscode: api, dataDictIndex, token, lexical, rustNet, indexReadiness };
 }
 
 /**

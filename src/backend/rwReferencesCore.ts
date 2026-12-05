@@ -444,7 +444,15 @@ export function classifyRwPythonSite(
   // Target-list shape: only names, commas and target brackets between the
   // symbol and the operator — a tuple/unpack target list (IDE-REF-011).
   const unpackTargets = /^[\s,()[\]\w.]*$/.test(targetSuffix);
-  const store = operator !== null && !typeUse && !keywordArgument
+  // Attribute base in a store path (`self.hp = 1`): the target path
+  // continuing past the symbol means the symbol is evaluated (read) — the
+  // stored name is the attribute, never the base (RUST-RW-REFS-001 parity).
+  const attrBase = operator !== null && /^\s*\./.test(targetSuffix);
+  // Iteration target (`for hp in waves`, comprehension/generator `for hp`):
+  // the loop binds the name on every step — a store, not a read.
+  const forTarget = /(?:^|[^\w.])(?:async\s+)?for\s+(?:[\w.]+\s*(?:\[[^\][]*\])?\s*,\s*)*$/.test(prefix)
+    && /^\s*in\b/.test(suffix);
+  const store = operator !== null && !typeUse && !keywordArgument && !attrBase
     && (!targetSuffix || subscriptShape || annotation || unpackTargets);
   const dual = store && operator !== null && (operator.augmented || subscriptShape);
   // Deletion target (IDE-REF-012): the del chain may carry completed
@@ -463,7 +471,8 @@ export function classifyRwPythonSite(
     kinds = ['read'];
   } else if (dual) {
     kinds = ['read', 'write'];
-  } else if (highlightKind === RW_HIGHLIGHT_WRITE || (highlightKind !== RW_HIGHLIGHT_READ && store)) {
+  } else if (highlightKind === RW_HIGHLIGHT_WRITE
+    || (highlightKind !== RW_HIGHLIGHT_READ && (store || forTarget))) {
     kinds = ['write'];
   } else if (highlightKind !== RW_HIGHLIGHT_READ && /^\s*(?:async\s+)?(?:class|def)\s+$/.test(prefix)) {
     kinds = ['other'];

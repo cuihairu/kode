@@ -1,0 +1,326 @@
+{
+  "lookups": {
+    "KBEngine": {
+      "occurrences": [
+        {
+          "character": 7,
+          "dual": false,
+          "file": "shapes.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 1
+        }
+      ],
+      "total": 1
+    },
+    "damage": {
+      "occurrences": [
+        {
+          "character": 4,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "other"
+          ],
+          "line": 9
+        }
+      ],
+      "total": 1
+    },
+    "heal": {
+      "occurrences": [
+        {
+          "character": 0,
+          "dual": false,
+          "file": "plain.py",
+          "kinds": [
+            "write"
+          ],
+          "line": 2
+        }
+      ],
+      "total": 1
+    },
+    "hp": {
+      "occurrences": [
+        {
+          "character": 21,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 1
+        },
+        {
+          "character": 4,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "write"
+          ],
+          "line": 4
+        },
+        {
+          "character": 20,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 5
+        },
+        {
+          "character": 7,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 6
+        },
+        {
+          "character": 14,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "write"
+          ],
+          "line": 6
+        },
+        {
+          "character": 11,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 9
+        },
+        {
+          "character": 11,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 10
+        },
+        {
+          "character": 13,
+          "dual": false,
+          "file": "entity.py",
+          "kinds": [
+            "write"
+          ],
+          "line": 3
+        },
+        {
+          "character": 13,
+          "dual": true,
+          "file": "entity.py",
+          "kinds": [
+            "read",
+            "write"
+          ],
+          "line": 6
+        },
+        {
+          "character": 20,
+          "dual": false,
+          "file": "entity.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 7
+        },
+        {
+          "character": 0,
+          "dual": false,
+          "file": "plain.py",
+          "kinds": [
+            "write"
+          ],
+          "line": 1
+        },
+        {
+          "character": 7,
+          "dual": false,
+          "file": "plain.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 2
+        },
+        {
+          "character": 0,
+          "dual": true,
+          "file": "plain.py",
+          "kinds": [
+            "read",
+            "write"
+          ],
+          "line": 3
+        },
+        {
+          "character": 4,
+          "dual": false,
+          "file": "plain.py",
+          "kinds": [
+            "delete"
+          ],
+          "line": 4
+        },
+        {
+          "character": 14,
+          "dual": false,
+          "file": "shapes.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 2
+        },
+        {
+          "character": 0,
+          "dual": false,
+          "file": "shapes.py",
+          "kinds": [
+            "write"
+          ],
+          "line": 4
+        },
+        {
+          "character": 0,
+          "dual": true,
+          "file": "shapes.py",
+          "kinds": [
+            "read",
+            "write"
+          ],
+          "line": 5
+        },
+        {
+          "character": 5,
+          "dual": true,
+          "file": "shapes.py",
+          "kinds": [
+            "read",
+            "write"
+          ],
+          "line": 6
+        },
+        {
+          "character": 20,
+          "dual": false,
+          "file": "shapes.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 8
+        },
+        {
+          "character": 5,
+          "dual": false,
+          "file": "shapes.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 9
+        }
+      ],
+      "total": 20
+    },
+    "self": {
+      "occurrences": [
+        {
+          "character": 17,
+          "dual": false,
+          "file": "entity.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 2
+        },
+        {
+          "character": 8,
+          "dual": false,
+          "file": "entity.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 3
+        },
+        {
+          "character": 13,
+          "dual": false,
+          "file": "entity.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 5
+        },
+        {
+          "character": 8,
+          "dual": false,
+          "file": "entity.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 6
+        },
+        {
+          "character": 15,
+          "dual": false,
+          "file": "entity.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 7
+        },
+        {
+          "character": 0,
+          "dual": false,
+          "file": "shapes.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 6
+        }
+      ],
+      "total": 6
+    },
+    "total": {
+      "occurrences": [
+        {
+          "character": 0,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "write"
+          ],
+          "line": 3
+        },
+        {
+          "character": 4,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "write"
+          ],
+          "line": 5
+        },
+        {
+          "character": 12,
+          "dual": false,
+          "file": "binds.py",
+          "kinds": [
+            "read"
+          ],
+          "line": 5
+        }
+      ],
+      "total": 3
+    }
+  }
+}

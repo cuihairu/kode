@@ -237,6 +237,10 @@ pub struct ServerState {
     /// didOpen/didChange mark, didClose removes; main loop flush drains and emits
     /// `$/kode/publishDiagnostics` notifications (empty set passes through at zero cost).
     pub diagnostics_dirty: BTreeMap<String, i64>,
+    /// RUST-RW-REFS-001: resident identifier-occurrence index for the RW
+    /// references command (TS-fed via `$/kode/rwReferences/sync`, queried via
+    /// `$/kode/rwReferences`). Always assembled; purely additive face.
+    pub rw_references: crate::rw_references::RwReferencesState,
 }
 
 impl ServerState {
@@ -311,6 +315,7 @@ impl ServerState {
             index: index_queue,
             diagnostics_pipelines: crate::diagnostic_layering::LayeredSchedulers::new(),
             diagnostics_dirty: BTreeMap::new(),
+            rw_references: crate::rw_references::RwReferencesState::default(),
         }
     }
 }
@@ -494,6 +499,15 @@ fn handle_request_inner(
         "$/kode/indexGaps" => {
             vec![Outgoing::Response(handle_index_gaps(state, request))]
         }
+        // RUST-RW-REFS-001: resident identifier-occurrence index (TS-fed sync +
+        // bounded name lookup). Top-level arms because the state is resident on
+        // ServerState; the pure `$/kode/rpc` registry has no state access.
+        "$/kode/rwReferences/sync" => vec![Outgoing::Response(crate::rw_references::handle_sync(
+            state, request,
+        ))],
+        "$/kode/rwReferences" => vec![Outgoing::Response(crate::rw_references::handle_query(
+            state, request,
+        ))],
         _ => vec![Outgoing::Response(Response::error(
             Some(request.id),
             error_codes::METHOD_NOT_FOUND,
