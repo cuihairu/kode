@@ -10,6 +10,17 @@ DEMO_LEVEL_UP_STEP = 50      # Level up every 50 experience points
 # Avatar death respawn
 DEMO_RESPAWN_DELAY = 5.0     # Delay before respawning at full health at the spawn point after falling (seconds)
 
+# Fresh-body full health (DEMO-GAME-057 boot-6/7 ruling): the death cycle
+# carries the dying hp=0 into the next cell through engine cellData
+# replication, and the base face owns no hp descriptor -- a base-side write
+# is a flat attribute the collector never reads (boot-7 telnet proof: base
+# mirror 100, cells 0). The cell face owns the property, so the fresh Avatar
+# cell resets its own hp to this in __init__; without it every post-death
+# body enters the world at hp 0: alive but unkillable (receiveDamage
+# early-returns) and invisible to every living-target scan (hp > 0).
+# Matches Combat.def hp <Default>.
+DEMO_MAX_HP = 100
+
 # Spawn protection (DEMO-GAME-029): the monster spawn ring starts 10 units from
 # the origin, so a fresh (or just respawned, still AFK) Avatar is inside several
 # monsters' aggro radius and gets farmed to death before the client even sees

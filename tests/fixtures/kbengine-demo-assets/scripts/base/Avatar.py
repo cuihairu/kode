@@ -4689,14 +4689,6 @@ class Avatar(KBEngine.Proxy):
 		bodiless by design (the soul migrated, the old body died)."""
 		if self.databaseID == 0:
 			return
-		self._seizeDrillTries += 1
-		if self._seizeDrillTries > SOCIAL_DRILL_TRIES:
-			self.delTimer(self._seizeDrillTimerId)
-			self._seizeDrillTimerId = None
-			INFO_MSG(f"Avatar[{self.id}] SEIZE DRILL GAVE UP "
-				f"refused={self._seizeRefusedSeen} ok={self._seizeOkSeen} "
-				f"cell={self.cell is not None}")
-			return
 		if self._seizeRefusedSeen and self._seizeOkSeen:
 			self.delTimer(self._seizeDrillTimerId)
 			self._seizeDrillTimerId = None
@@ -4705,12 +4697,24 @@ class Avatar(KBEngine.Proxy):
 				f"seizedByDbid={self.seizedByDbid} cell={self.cell is not None}")
 			return
 		# Wait for the earlier drills to disarm so the kill beats never
-		# fight this flow (the inter-drill ordering lesson).
+		# fight this flow (the inter-drill ordering lesson). Waiting is
+		# free: the tries budget only counts live attempts, otherwise
+		# the cap expires behind these gates long before the 055/056
+		# kill grinds finish (the 2026-12-06 leg-A finding -- all ten
+		# drills gave up while still gated).
 		if getattr(self, "_pathDrillTimerId", None) is not None:
 			return
 		if getattr(self, "_reincDrillTimerId", None) is not None:
 			return
 		if self.cell is None:
+			return
+		self._seizeDrillTries += 1
+		if self._seizeDrillTries > SOCIAL_DRILL_TRIES:
+			self.delTimer(self._seizeDrillTimerId)
+			self._seizeDrillTimerId = None
+			INFO_MSG(f"Avatar[{self.id}] SEIZE DRILL GAVE UP "
+				f"refused={self._seizeRefusedSeen} ok={self._seizeOkSeen} "
+				f"cell={self.cell is not None}")
 			return
 		if not self._seizeRefusalProbed:
 			# Deterministic refusal anchor: seizing one's own body is

@@ -628,6 +628,13 @@ def sect_is_dept_leader(member):
 # bodies are targets: since the samsara flow (056) destroys the cell at
 # death, the dead have no cell face to reach at all.
 SEIZE_RANGE = 5.0
+# The drill challengers spawn spread across the space; the auto-pick
+# scan may see a body beyond arm's reach, in which case the challenger
+# closes on foot (engine moveToPoint, the Pet/Monster AI path) and
+# re-requests on the next beat. The seizure itself still only fires
+# from within SEIZE_RANGE.
+SEIZE_APPROACH_SCAN = 50.0
+SEIZE_APPROACH_VELOCITY = 4.0
 
 
 def seize_allowed(attacker_realm, victim_realm):

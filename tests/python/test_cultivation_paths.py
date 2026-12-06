@@ -111,6 +111,23 @@ def test_seize_gate_shape():
     assert cultivation.seize_allowed(0, 0) is True
 
 
+def test_seize_approach_constants():
+    assert isinstance(cultivation.SEIZE_APPROACH_SCAN, float)
+    assert cultivation.SEIZE_APPROACH_SCAN > cultivation.SEIZE_RANGE
+    assert isinstance(cultivation.SEIZE_APPROACH_VELOCITY, float)
+    assert cultivation.SEIZE_APPROACH_VELOCITY > 0.0
+
+
+def test_death_settlement_max_hp():
+    # Boot-6 ruling: the fresh cell inherits hp from the base mirror
+    # through cellData, so the death settlement must restore full
+    # health on the base face or every respawned body is born at hp 0
+    # (alive but unkillable, invisible to living-target scans). The
+    # constant pins Combat.def hp <Default>.
+    import DemoConsts
+    assert DemoConsts.DEMO_MAX_HP == 100
+
+
 def test_seize_range_constant():
     # Arm's reach on the cell faces; a float so the position distance
     # idiom compares without a cast.

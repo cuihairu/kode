@@ -18,7 +18,7 @@ def INFO_MSG(*args):
 	Evidence.log(" ".join(str(a) for a in args))
 	KBEDebug.INFO_MSG(*args)
 from DemoConsts import DEMO_ATTACK_RANGE, DEMO_AVATAR_DAMAGE, DEMO_ATTACK_COOLDOWN, DEMO_BOTS_MOVE_VELOCITY, DEMO_SPAWN_PROTECT_SECONDS
-from DemoConsts import DEMO_BAG_CAPACITY, NPC_TALK_RANGE, NPC_WALK_SPEED
+from DemoConsts import DEMO_BAG_CAPACITY, DEMO_MAX_HP, NPC_TALK_RANGE, NPC_WALK_SPEED
 
 
 class Avatar(KBEngine.Entity):
@@ -37,6 +37,13 @@ class Avatar(KBEngine.Entity):
 		# ActivityGoer.def CellMethods); 1 keeps kills honest by default.
 		self.activityDropMult = 1
 		self.activityExpMult = 1
+		# Fresh-body full health (DEMO-GAME-057 boot-7 ruling): the death
+		# cycle carries the dying hp=0 into the next cell through engine
+		# cellData replication, and the base face owns no hp descriptor --
+		# a base-side write is a flat attribute the collector never reads
+		# (boot-7 telnet proof: base mirror 100, cells 0). The cell face
+		# owns the property, so the fresh body resets its own hp here.
+		self.hp = DEMO_MAX_HP
 		# Headless player auto-combat heartbeat: when cooldown is ready, pick the nearest living Monster in range and attack
 		# (bots-process client entities have no addTimer; the bots side only counterattacks in onHPChanged)
 		self.addTimer(DEMO_ATTACK_COOLDOWN, DEMO_ATTACK_COOLDOWN, self.TIMER_AUTOATTACK)
@@ -479,15 +486,18 @@ class Avatar(KBEngine.Entity):
 		"""
 		KBEngine method.(Cultivation.def CellMethods, DEMO-GAME-057)
 		Base -> own cell carrying the challenger identity. targetId 0 =
-		auto-pick the nearest other living Avatar within SEIZE_RANGE
-		(the bots have no entity list to pick from). The challenge then
-		jumps straight to the victim cell (cell-to-cell calls on one
-		cellapp are the established receiveDamage path).
+		auto-pick the nearest other living Avatar in approach-scan
+		 reach (the bots have no entity list to pick from); beyond
+		SEIZE_RANGE the challenger closes on foot first and the
+		challenge jumps to the victim cell only from within arm's
+		reach (cell-to-cell calls on one cellapp are the established
+		receiveDamage path).
 		"""
 		target = None
 		if targetId == 0:
 			best, bestDist = None, None
-			for e in self.entitiesInRange(cultivation.SEIZE_RANGE, "Avatar"):
+			for e in self.entitiesInRange(
+					cultivation.SEIZE_APPROACH_SCAN, "Avatar"):
 				if e.id == self.id or getattr(e, "hp", 0) <= 0:
 					continue
 				d = ((self.position.x - e.position.x) ** 2
@@ -503,6 +513,23 @@ class Avatar(KBEngine.Entity):
 					and getattr(cand, "hp", 0) > 0):
 				target = cand
 		if target is None:
+			self.base.onSeizeVerdict(0)
+			return
+		dist = ((self.position.x - target.position.x) ** 2
+			 + (self.position.y - target.position.y) ** 2
+			 + (self.position.z - target.position.z) ** 2) ** 0.5
+		if dist > cultivation.SEIZE_RANGE:
+			# Beyond arm's reach: the auto-picked drill challenger
+			# closes on foot and re-requests on the next beat (no
+			# verdict -- nothing has been refused yet); an explicit
+			# pick keeps its honest out-of-range refusal.
+			if targetId == 0:
+				INFO_MSG(f"Avatar[{self.id}] SEIZE APPROACH "
+					f"dist={dist:.1f} target={target.id}")
+				self.moveToPoint(target.position,
+					cultivation.SEIZE_APPROACH_VELOCITY, 0.0, None,
+					True, False)
+				return
 			self.base.onSeizeVerdict(0)
 			return
 		target.reqSeizeBodyIncoming(self.id, attackerDbid, attackerName,
