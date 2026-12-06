@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 34,
-  "symbolCount": 352,
-  "probeCount": 420,
-  "hitCount": 2092,
-  "universeCount": 692,
+  "symbolCount": 362,
+  "probeCount": 430,
+  "hitCount": 2147,
+  "universeCount": 710,
   "probes": [
     {
       "prefix": "",
@@ -568,6 +568,24 @@
           "line": 104
         },
         {
+          "symbolName": "mallBuy",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 55
+        },
+        {
+          "symbolName": "mallSeedGold",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 63
+        },
+        {
           "symbolName": "mana",
           "kind": "property",
           "section": null,
@@ -691,7 +709,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 6
+          "line": 11
         },
         {
           "symbolName": "onCellRpc",
@@ -872,6 +890,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 31
+        },
+        {
+          "symbolName": "onMallBuyDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "onMallGoods",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 15
+        },
+        {
+          "symbolName": "onMallStockInfo",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 44
         },
         {
           "symbolName": "onMonsterNear",
@@ -1429,7 +1474,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 14
+          "line": 24
         },
         {
           "symbolName": "reqBuyMonthlyCard",
@@ -1790,6 +1835,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 52
+        },
+        {
+          "symbolName": "reqMallDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqMallGoods",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 28
         },
         {
           "symbolName": "reqNpcDrill",
@@ -2863,13 +2926,49 @@
           "line": 50
         },
         {
+          "symbolName": "goods",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 18
+        },
+        {
           "symbolName": "goodsRevision",
           "kind": "property",
           "section": null,
           "rootName": "Mall",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
-          "line": 8
+          "line": 12
+        },
+        {
+          "symbolName": "mallAskStock",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 31
+        },
+        {
+          "symbolName": "mallConsume",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 37
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 18
         },
         {
           "symbolName": "level",
@@ -3250,6 +3349,24 @@
           "line": 104
         },
         {
+          "symbolName": "mallBuy",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 55
+        },
+        {
+          "symbolName": "mallSeedGold",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 63
+        },
+        {
           "symbolName": "mana",
           "kind": "property",
           "section": null,
@@ -3382,7 +3499,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 6
+          "line": 11
         },
         {
           "symbolName": "onCellRpc",
@@ -3572,6 +3689,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 31
+        },
+        {
+          "symbolName": "onMallBuyDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "onMallGoods",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 15
+        },
+        {
+          "symbolName": "onMallStockInfo",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 44
         },
         {
           "symbolName": "onMonsterNear",
@@ -4138,7 +4282,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 14
+          "line": 24
         },
         {
           "symbolName": "reqBuyMonthlyCard",
@@ -4499,6 +4643,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 52
+        },
+        {
+          "symbolName": "reqMallDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqMallGoods",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 28
         },
         {
           "symbolName": "reqNpcDrill",
@@ -8589,13 +8751,22 @@
           "line": 3
         },
         {
+          "symbolName": "goods",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 18
+        },
+        {
           "symbolName": "goodsRevision",
           "kind": "property",
           "section": null,
           "rootName": "Mall",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
-          "line": 8
+          "line": 12
         },
         {
           "symbolName": "gold",
@@ -8701,6 +8872,29 @@
       ]
     },
     {
+      "prefix": "goods",
+      "hits": [
+        {
+          "symbolName": "goods",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 18
+        },
+        {
+          "symbolName": "goodsRevision",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 12
+        }
+      ]
+    },
+    {
       "prefix": "goodsRevision",
       "hits": [
         {
@@ -8710,7 +8904,7 @@
           "rootName": "Mall",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
-          "line": 8
+          "line": 12
         }
       ]
     },
@@ -9481,6 +9675,24 @@
           "line": 104
         },
         {
+          "symbolName": "mallBuy",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 55
+        },
+        {
+          "symbolName": "mallSeedGold",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 63
+        },
+        {
           "symbolName": "mana",
           "kind": "property",
           "section": null,
@@ -9508,6 +9720,24 @@
           "line": 55
         },
         {
+          "symbolName": "mallAskStock",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 31
+        },
+        {
+          "symbolName": "mallConsume",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 37
+        },
+        {
           "symbolName": "mailGrantItems",
           "kind": "method",
           "section": "CellMethods",
@@ -9524,6 +9754,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 104
+        },
+        {
+          "symbolName": "mallBuy",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 55
+        },
+        {
+          "symbolName": "mallSeedGold",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 63
         },
         {
           "symbolName": "mana",
@@ -9620,6 +9868,80 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 104
+        }
+      ]
+    },
+    {
+      "prefix": "mallAskStock",
+      "hits": [
+        {
+          "symbolName": "mallAskStock",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 31
+        }
+      ]
+    },
+    {
+      "prefix": "mallBuy",
+      "hits": [
+        {
+          "symbolName": "mallBuy",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 55
+        },
+        {
+          "symbolName": "mallBuy",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 55
+        }
+      ]
+    },
+    {
+      "prefix": "mallConsume",
+      "hits": [
+        {
+          "symbolName": "mallConsume",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 37
+        }
+      ]
+    },
+    {
+      "prefix": "mallSeedGold",
+      "hits": [
+        {
+          "symbolName": "mallSeedGold",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 63
+        },
+        {
+          "symbolName": "mallSeedGold",
+          "kind": "method",
+          "section": "CellMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 63
         }
       ]
     },
@@ -10062,7 +10384,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 6
+          "line": 11
         },
         {
           "symbolName": "onCellRpc",
@@ -10243,6 +10565,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 31
+        },
+        {
+          "symbolName": "onMallBuyDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "onMallGoods",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 15
+        },
+        {
+          "symbolName": "onMallStockInfo",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 44
         },
         {
           "symbolName": "onMonsterNear",
@@ -10701,7 +11050,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 6
+          "line": 11
         },
         {
           "symbolName": "onCellRpc",
@@ -10891,6 +11240,33 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 31
+        },
+        {
+          "symbolName": "onMallBuyDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "onMallGoods",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 15
+        },
+        {
+          "symbolName": "onMallStockInfo",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 44
         },
         {
           "symbolName": "onMonsterNear",
@@ -11598,7 +11974,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 6
+          "line": 11
         },
         {
           "symbolName": "onBuyResult",
@@ -11607,7 +11983,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 6
+          "line": 11
         }
       ]
     },
@@ -12124,6 +12500,75 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 31
+        }
+      ]
+    },
+    {
+      "prefix": "onMallBuyDone",
+      "hits": [
+        {
+          "symbolName": "onMallBuyDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 39
+        },
+        {
+          "symbolName": "onMallBuyDone",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 39
+        }
+      ]
+    },
+    {
+      "prefix": "onMallGoods",
+      "hits": [
+        {
+          "symbolName": "onMallGoods",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 15
+        },
+        {
+          "symbolName": "onMallGoods",
+          "kind": "method",
+          "section": "ClientMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 15
+        }
+      ]
+    },
+    {
+      "prefix": "onMallStockInfo",
+      "hits": [
+        {
+          "symbolName": "onMallStockInfo",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 44
+        },
+        {
+          "symbolName": "onMallStockInfo",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 44
         }
       ]
     },
@@ -14410,7 +14855,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 14
+          "line": 24
         },
         {
           "symbolName": "reqBuyMonthlyCard",
@@ -14771,6 +15216,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 52
+        },
+        {
+          "symbolName": "reqMallDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqMallGoods",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 28
         },
         {
           "symbolName": "reqNpcDrill",
@@ -15454,7 +15917,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 14
+          "line": 24
         },
         {
           "symbolName": "reqBuyMonthlyCard",
@@ -15815,6 +16278,24 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 52
+        },
+        {
+          "symbolName": "reqMallDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqMallGoods",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 28
         },
         {
           "symbolName": "reqNpcDrill",
@@ -16881,7 +17362,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 14
+          "line": 24
         },
         {
           "symbolName": "reqBuyGoods",
@@ -16890,7 +17371,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
-          "line": 14
+          "line": 24
         }
       ]
     },
@@ -17889,6 +18370,52 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/MailUser.def",
           "line": 52
+        }
+      ]
+    },
+    {
+      "prefix": "reqMallDrill",
+      "hits": [
+        {
+          "symbolName": "reqMallDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 35
+        },
+        {
+          "symbolName": "reqMallDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 35
+        }
+      ]
+    },
+    {
+      "prefix": "reqMallGoods",
+      "hits": [
+        {
+          "symbolName": "reqMallGoods",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 28
+        },
+        {
+          "symbolName": "reqMallGoods",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Shopper.def",
+          "line": 28
         }
       ]
     },
@@ -20387,6 +20914,15 @@
           "symbolName": "value",
           "kind": "property",
           "section": null,
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 18
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/PetKeeper.def",
@@ -20666,6 +21202,15 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mail.def",
           "line": 50
+        },
+        {
+          "symbolName": "value",
+          "kind": "property",
+          "section": null,
+          "rootName": "Mall",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Mall.def",
+          "line": 18
         },
         {
           "symbolName": "value",

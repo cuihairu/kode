@@ -76,6 +76,15 @@ def onBaseAppReady(isBootstrap):
 		else:
 			INFO_MSG("onBaseAppReady: RankMgr present")
 
+		# DEMO-GAME-047: the resident shop, home groups only (same
+		# createEntityLocally + _localSingleton shape as RankMgr; process
+		# resident, the goods ARRAY re-seeds every boot).
+		if _localSingleton("Mall") is None:
+			KBEngine.createEntityLocally("Mall", {})
+			INFO_MSG("onBaseAppReady: Mall created")
+		else:
+			INFO_MSG("onBaseAppReady: Mall present")
+
 def onReadyForLogin(isBootstrap):
 	"""
 	KBEngine method.

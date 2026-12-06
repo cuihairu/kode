@@ -7,6 +7,7 @@ import time
 import KBEngine
 import cultivation
 import quests
+import mall
 from KBEDebug import *
 
 import Evidence
@@ -87,6 +88,7 @@ TIMER_PARTY_DRILL = 13
 TIMER_EQUIP_DRILL = 14
 TIMER_TITLE_DRILL = 15
 TIMER_FASHION_DRILL = 16
+TIMER_MALL_DRILL = 17
 # Deferred space entry retry (held-cell teardown finished while the target
 # space was momentarily not ready; 2026-12-03 boot finding: the dungeon
 # relay raced the registry and members sat in pending limbo forever).
@@ -107,6 +109,13 @@ FASHION_DRILL_APPEARANCE = {
 	"eyeColorId": 4,
 	"bodyId": 2,
 }
+
+# Mall face (DEMO-GAME-047): the drill buys good 1 (affordable after the
+# seed), probes the deny path with good 2 (priced far above the seed) and
+# pins the stock before/after off the Mall shelf receipts.
+MALL_DRILL_GOOD_A = 1
+MALL_DRILL_GOOD_B = 2
+MALL_DRILL_SEED_GOLD = 1000
 
 # The bots drill takes the sect leg from the board; the leader posts this
 # catalog definition first (see _runQuestDrill).
@@ -304,6 +313,9 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_FASHION_DRILL:
 			self._fashionDrillStep()
+			return
+		if userArg == TIMER_MALL_DRILL:
+			self._mallDrillStep()
 			return
 		if userArg == TIMER_PENDING_SPACE:
 			# Deferred-entry watchdog: re-entry must not depend on onLoseCell
@@ -3977,6 +3989,175 @@ class Avatar(KBEngine.Proxy):
 			self.delTimer(self._fashionDrillTimerId)
 			INFO_MSG(f"Avatar[{self.id}] FASHION DRILL DONE worn={self.curCostume} "
 				f"owned={list(self.costumeList)} appearance={self._appearanceText()}")
+
+	# ------------------------------------------------------------------
+	# Mall face (DEMO-GAME-047): purchase bookkeeping + acceptance drill.
+	# The catalog rows and stock live on the resident Mall entity (rank
+	# singleton convention: exposed service methods carry no caller
+	# identity, so every ask routes through _findMall and the replies
+	# come back through the non-exposed onMallStockInfo / onMallBuyDone
+	# relays). Gold and the bag are cell-authoritative (the bag component
+	# flags are CELL_PUBLIC, 023 ruling) -- the spend itself settles in
+	# the cell mallBuy face, this side only validates, routes and pushes
+	# the receipt.
+	# ------------------------------------------------------------------
+
+	def _findMall(self):
+		"""First resident Mall on this baseapp (None when the home group
+		has not created one)."""
+		for e in KBEngine.entities.values():
+			if getattr(e, "className", "") == "Mall":
+				return e
+		return None
+
+	def reqBuyGoods(self, goodsId):
+		"""Exposed. (DEMO-GAME-047 buy a shelf row.) Unknown ids deny
+		straight off the pure catalog; a known one books at most one
+		in-flight purchase (the cell round trip is async) and forwards
+		price/item to the cell face, which owns the gold deduct + bag
+		grant and settles back through onMallBuyDone."""
+		goods = mall.get_goods(goodsId)
+		if goods is None:
+			INFO_MSG(f"Avatar[{self.id}] MALL BUY DENY goodsId={goodsId} "
+				f"reason=unknown-goods")
+			if self.client is not None:
+				self.client.onBuyResult(0, goodsId)
+			return
+		if getattr(self, "_mallPendingGoodsId", None) is not None:
+			INFO_MSG(f"Avatar[{self.id}] MALL BUY DENY goodsId={goodsId} "
+				f"reason=busy pending={self._mallPendingGoodsId}")
+			return
+		if self.cell is None:
+			INFO_MSG(f"Avatar[{self.id}] MALL BUY SKIP goodsId={goodsId} "
+				f"reason=no-cell")
+			return
+		self._mallPendingGoodsId = goodsId
+		INFO_MSG(f"Avatar[{self.id}] MALL BUY goodsId={goodsId} "
+			f"price={goods['price']} itemId={goods['itemId']}")
+		self.cell.mallBuy(goodsId, goods["price"], goods["itemId"], 1)
+
+	def reqMallGoods(self, goodsId):
+		"""Exposed. (DEMO-GAME-047 shelf probe: one row's price+stock off
+		the resident Mall, replied through onMallGoods.)"""
+		mall_entity = self._findMall()
+		if mall_entity is None:
+			INFO_MSG(f"Avatar[{self.id}] MALL ASK SKIP goodsId={goodsId} "
+				f"reason=no-mall")
+			return
+		mall_entity.mallAskStock(self.id, goodsId)
+
+	def onMallStockInfo(self, goodsId, price, stock):
+		"""Mall entity relay (Mall.mallAskStock): route the row to the
+		client and record the drill's before/after stock bookends."""
+		if self.client is not None:
+			self.client.onMallGoods(goodsId, price, stock)
+		if getattr(self, "_mallStockBefore", None) is None:
+			self._mallStockBefore = stock
+			INFO_MSG(f"Avatar[{self.id}] MALL STOCK BEFORE goodsId={goodsId} "
+				f"price={price} stock={stock}")
+		elif getattr(self, "_mallStockAfter", None) is None:
+			self._mallStockAfter = stock
+			INFO_MSG(f"Avatar[{self.id}] MALL STOCK AFTER goodsId={goodsId} "
+				f"price={price} stock={stock}")
+
+	def onMallBuyDone(self, goodsId, ok):
+		"""Cell settle relay (mallBuy): a paid purchase decrements the
+		Mall shelf, then the client receipt fires. A settle whose goodsId
+		no longer matches the booked one is stale (a fresh drill cycle
+		re-armed meanwhile) and only logs."""
+		if getattr(self, "_mallPendingGoodsId", None) != goodsId:
+			INFO_MSG(f"Avatar[{self.id}] MALL SETTLE STALE goodsId={goodsId} "
+				f"ok={ok} pending={getattr(self, '_mallPendingGoodsId', None)}")
+			return
+		self._mallPendingGoodsId = None
+		if ok:
+			mall_entity = self._findMall()
+			if mall_entity is not None:
+				mall_entity.mallConsume(self.id, goodsId)
+			else:
+				INFO_MSG(f"Avatar[{self.id}] MALL CONSUME SKIP goodsId={goodsId} "
+					f"reason=no-mall")
+		if self.client is not None:
+			self.client.onBuyResult(1 if ok else 0, goodsId)
+		# Drill bookkeeping: a paid good-A buy closes the buy stage; a
+		# denied good-A buy stays open (the stage re-arms funding and
+		# retries). The good-B probe records whatever happened -- deny
+		# (0) is the expected anchor, an unexpected success shows as
+		# deny=1 in the DONE line honestly.
+		if goodsId == MALL_DRILL_GOOD_A and ok:
+			self._mallBuyResult = 1
+		elif goodsId == MALL_DRILL_GOOD_A:
+			INFO_MSG(f"Avatar[{self.id}] MALL BUY RETRY goodsId={goodsId} "
+				f"reason=buy-denied")
+		elif goodsId == MALL_DRILL_GOOD_B:
+			self._mallDenyResult = 1 if ok else 0
+		INFO_MSG(f"Avatar[{self.id}] MALL BUY DONE goodsId={goodsId} ok={ok}")
+
+	def reqMallDrill(self):
+		"""Exposed. (DEMO-GAME-047 acceptance: seed -> stock before ->
+		buy -> deny probe -> stock after, all anchors on one base stage
+		machine; armed from the bots onEnterWorld -- the mail window
+		never fires on a DB_RESET boot, a 2026-12-06 real-machine
+		finding.)"""
+		INFO_MSG(f"Avatar[{self.id}] MALL DRILL ARMED")
+		self._mallDrillTries = 0
+		self._mallStockBefore = None
+		self._mallBuyResult = None
+		self._mallDenyResult = None
+		self._mallStockAfter = None
+		self._mallSeedDone = False
+		self._mallBuyArmed = False
+		self._mallPendingGoodsId = None
+		self._mallDrillTimerId = self.addTimer(SOCIAL_DRILL_POLL_SECS, SOCIAL_DRILL_POLL_SECS, TIMER_MALL_DRILL)
+
+	def _mallDrillStep(self):
+		"""Poll beat: one action per beat, each gated on its record still
+		being missing so late receipts never double-fire. The Mall shelf
+		is process-resident (rank-mgr convention): every boot re-seeds the
+		rows, so a replayed boot shows a fresh MALL SEEDED and re-runs the
+		same chain off the re-seeded gold -- the honest persistence scope
+		is the def comment on Mall.goods."""
+		if self.databaseID == 0:
+			return
+		self._mallDrillTries += 1
+		if self._mallDrillTries > SOCIAL_DRILL_TRIES:
+			self.delTimer(self._mallDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] MALL DRILL GAVE UP "
+				f"buy={self._mallBuyResult} deny={self._mallDenyResult} "
+				f"stockBefore={self._mallStockBefore} stockAfter={self._mallStockAfter}")
+			return
+		if not self._mallSeedDone:
+			self._mallSeedDone = True
+			if self.cell is not None:
+				self.cell.mallSeedGold(MALL_DRILL_SEED_GOLD)
+			return
+		if self._mallStockBefore is None:
+			self.reqMallGoods(MALL_DRILL_GOOD_A)
+			return
+		if self._mallBuyResult is None:
+			# Fund on the beat right before each attempt: parallel
+			# drills (equip ladder) drain gold continuously, so a seed
+			# sent beats earlier is spent elsewhere before the buy
+			# lands (2026-12-06 leg finding: seeded 1000, buy saw
+			# have=60). A deny re-arms and retries next beat.
+			if not self._mallBuyArmed:
+				self._mallBuyArmed = True
+				if self.cell is not None:
+					self.cell.mallSeedGold(MALL_DRILL_SEED_GOLD)
+				return
+			self._mallBuyArmed = False
+			self.reqBuyGoods(MALL_DRILL_GOOD_A)
+			return
+		if self._mallDenyResult is None:
+			self.reqBuyGoods(MALL_DRILL_GOOD_B)
+			return
+		if self._mallStockAfter is None:
+			self.reqMallGoods(MALL_DRILL_GOOD_A)
+			return
+		self.delTimer(self._mallDrillTimerId)
+		INFO_MSG(f"Avatar[{self.id}] MALL DRILL DONE buy={self._mallBuyResult} "
+			f"deny={self._mallDenyResult} seed={MALL_DRILL_SEED_GOLD} "
+			f"stockBefore={self._mallStockBefore} stockAfter={self._mallStockAfter}")
 
 	def reqFriendDrill(self):
 		"""Exposed. (DEMO-GAME-045 acceptance: mutual add with the

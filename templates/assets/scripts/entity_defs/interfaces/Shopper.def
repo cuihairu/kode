@@ -1,12 +1,22 @@
 <root>
 	<!-- Mall shopping module face (DEMO-GAME-047): buy goods from the
 	     Mall catalog. Split out of Avatar.def by the module split;
-	     merged back by the engine (entitydef.cpp loadInterfaces). -->
+	     merged back by the engine (entitydef.cpp loadInterfaces).
+	     Flow: reqBuyGoods -> cell mallBuy (gold deduct + bag grant,
+	     cell-authoritative bag) -> onMallBuyDone -> Mall stock decrement
+	     + onBuyResult receipt. reqMallGoods/onMallGoods expose one
+	     catalog row (price+stock) for the client shelf and the drill's
+	     before/after stock anchors. -->
 	<ClientMethods>
 		<onBuyResult>
 			<Arg> UINT8 </Arg>
 			<Arg> UINT32 </Arg>
 		</onBuyResult>
+		<onMallGoods>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+		</onMallGoods>
 	</ClientMethods>
 
 	<BaseMethods>
@@ -15,5 +25,43 @@
 			<Exposed> true </Exposed>
 			<Arg> UINT32 </Arg>
 		</reqBuyGoods>
+		<reqMallGoods>
+			<Exposed> true </Exposed>
+			<Arg> UINT32 </Arg>
+		</reqMallGoods>
+		<!-- Bots drill entry (arm from onEnterWorld, mail-window
+		     lesson 2026-12-06: arm only from trigger chains that
+		     provably fire on fresh boots). -->
+		<reqMallDrill>
+			<Exposed> true </Exposed>
+		</reqMallDrill>
+		<!-- Cell settle (mallBuy): ok=1 gold deducted + item landed. -->
+		<onMallBuyDone>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+		</onMallBuyDone>
+		<!-- Mall entity stock reply (mallAskStock). -->
+		<onMallStockInfo>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+		</onMallStockInfo>
 	</BaseMethods>
+
+	<CellMethods>
+		<!-- Mall (DEMO-GAME-047): all-or-nothing purchase on the live bag
+		     (gold check first, merge_stack room simulation second; a
+		     failing leg refunds nothing because nothing was taken). -->
+		<mallBuy>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT32 </Arg>
+		</mallBuy>
+		<!-- Drill funding only (equipSeedItems/containerSeedItems
+		     convention): bots have no income inside a run window. -->
+		<mallSeedGold>
+			<Arg> UINT32 </Arg>
+		</mallSeedGold>
+	</CellMethods>
 </root>

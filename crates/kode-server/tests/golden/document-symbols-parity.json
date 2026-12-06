@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
   "fileCount": 64,
-  "symbolCount": 512,
+  "symbolCount": 524,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -2159,21 +2159,21 @@
           "kind": "Struct",
           "range": {
             "start": {
-              "line": 6,
+              "line": 10,
               "character": 1
             },
             "end": {
-              "line": 13,
+              "line": 25,
               "character": 14
             }
           },
           "selectionRange": {
             "start": {
-              "line": 6,
+              "line": 10,
               "character": 1
             },
             "end": {
-              "line": 6,
+              "line": 10,
               "character": 13
             }
           },
@@ -2184,22 +2184,127 @@
               "kind": "Field",
               "range": {
                 "start": {
-                  "line": 7,
+                  "line": 11,
                   "character": 2
                 },
                 "end": {
-                  "line": 12,
+                  "line": 16,
                   "character": 18
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 7,
+                  "line": 11,
                   "character": 2
                 },
                 "end": {
-                  "line": 7,
+                  "line": 11,
                   "character": 17
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "goods",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 17,
+                  "character": 2
+                },
+                "end": {
+                  "line": 24,
+                  "character": 10
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 17,
+                  "character": 2
+                },
+                "end": {
+                  "line": 17,
+                  "character": 9
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "BaseMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 27,
+              "character": 1
+            },
+            "end": {
+              "line": 40,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 27,
+              "character": 1
+            },
+            "end": {
+              "line": 27,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "mallAskStock",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 30,
+                  "character": 2
+                },
+                "end": {
+                  "line": 33,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 30,
+                  "character": 2
+                },
+                "end": {
+                  "line": 30,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "mallConsume",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 36,
+                  "character": 2
+                },
+                "end": {
+                  "line": 39,
+                  "character": 16
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 36,
+                  "character": 2
+                },
+                "end": {
+                  "line": 36,
+                  "character": 15
                 }
               },
               "children": []
@@ -11728,21 +11833,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 4,
+              "line": 9,
               "character": 1
             },
             "end": {
-              "line": 9,
+              "line": 19,
               "character": 17
             }
           },
           "selectionRange": {
             "start": {
-              "line": 4,
+              "line": 9,
               "character": 1
             },
             "end": {
-              "line": 4,
+              "line": 9,
               "character": 16
             }
           },
@@ -11753,21 +11858,47 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 5,
+                  "line": 10,
                   "character": 2
                 },
                 "end": {
-                  "line": 8,
+                  "line": 13,
                   "character": 16
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 5,
+                  "line": 10,
                   "character": 2
                 },
                 "end": {
-                  "line": 5,
+                  "line": 10,
+                  "character": 15
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onMallGoods",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 14,
+                  "character": 2
+                },
+                "end": {
+                  "line": 18,
+                  "character": 16
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 14,
+                  "character": 2
+                },
+                "end": {
+                  "line": 14,
                   "character": 15
                 }
               },
@@ -11781,21 +11912,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 11,
+              "line": 21,
               "character": 1
             },
             "end": {
-              "line": 17,
+              "line": 48,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 11,
+              "line": 21,
               "character": 1
             },
             "end": {
-              "line": 11,
+              "line": 21,
               "character": 14
             }
           },
@@ -11806,22 +11937,205 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 13,
+                  "line": 23,
                   "character": 2
                 },
                 "end": {
-                  "line": 16,
+                  "line": 26,
                   "character": 16
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 13,
+                  "line": 23,
                   "character": 2
                 },
                 "end": {
-                  "line": 13,
+                  "line": 23,
                   "character": 15
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqMallGoods",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 27,
+                  "character": 2
+                },
+                "end": {
+                  "line": 30,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 27,
+                  "character": 2
+                },
+                "end": {
+                  "line": 27,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqMallDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 34,
+                  "character": 2
+                },
+                "end": {
+                  "line": 36,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 34,
+                  "character": 2
+                },
+                "end": {
+                  "line": 34,
+                  "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onMallBuyDone",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 38,
+                  "character": 2
+                },
+                "end": {
+                  "line": 41,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 38,
+                  "character": 2
+                },
+                "end": {
+                  "line": 38,
+                  "character": 17
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onMallStockInfo",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 43,
+                  "character": 2
+                },
+                "end": {
+                  "line": 47,
+                  "character": 20
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 43,
+                  "character": 2
+                },
+                "end": {
+                  "line": 43,
+                  "character": 19
+                }
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "CellMethods",
+          "detail": "",
+          "kind": "Class",
+          "range": {
+            "start": {
+              "line": 50,
+              "character": 1
+            },
+            "end": {
+              "line": 65,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 50,
+              "character": 1
+            },
+            "end": {
+              "line": 50,
+              "character": 14
+            }
+          },
+          "children": [
+            {
+              "name": "mallBuy",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 54,
+                  "character": 2
+                },
+                "end": {
+                  "line": 59,
+                  "character": 12
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 54,
+                  "character": 2
+                },
+                "end": {
+                  "line": 54,
+                  "character": 11
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "mallSeedGold",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 62,
+                  "character": 2
+                },
+                "end": {
+                  "line": 64,
+                  "character": 17
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 62,
+                  "character": 2
+                },
+                "end": {
+                  "line": 62,
+                  "character": 16
                 }
               },
               "children": []

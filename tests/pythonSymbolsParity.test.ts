@@ -138,10 +138,12 @@ describe('rustSymbolsToIndexedMethodLocations', () => {
       sym('equipSpendCost', 590, 1, 623, []),
       sym('equipGrantCost', 624, 1, 645, []),
       sym('equipSeedItems', 646, 1, 655, []),
-      sym('castSkill', 656, 1, 731, [['_skillDeny', 664, 3], ['_skillDeny', 667, 3], ['_skillDeny', 673, 3], ['_skillDeny', 676, 3], ['entitiesInRange', 680, 25], ['_skillDeny', 683, 4], ['entitiesInRange', 688, 25], ['_skillDeny', 691, 4], ['_skillRelay', 702, 2], ['_skillRelay', 711, 3], ['_skillRelay', 722, 3], ['_skillRelay', 729, 3]]),
-      sym('applyPassiveSkill', 732, 1, 743, []),
-      sym('_skillDeny', 744, 1, 751, [['_skillRelay', 750, 2]]),
-      sym('_skillRelay', 752, 1, 758, []),
+      sym('mallBuy', 656, 1, 686, []),
+      sym('mallSeedGold', 687, 1, 696, []),
+      sym('castSkill', 697, 1, 772, [['_skillDeny', 705, 3], ['_skillDeny', 708, 3], ['_skillDeny', 714, 3], ['_skillDeny', 717, 3], ['entitiesInRange', 721, 25], ['_skillDeny', 724, 4], ['entitiesInRange', 729, 25], ['_skillDeny', 732, 4], ['_skillRelay', 743, 2], ['_skillRelay', 752, 3], ['_skillRelay', 763, 3], ['_skillRelay', 770, 3]]),
+      sym('applyPassiveSkill', 773, 1, 784, []),
+      sym('_skillDeny', 785, 1, 792, [['_skillRelay', 791, 2]]),
+      sym('_skillRelay', 793, 1, 799, []),
     ]);
     const rust = rustSymbolsToIndexedMethodLocations([{ path, text }], symbols);
     expect(normalized(rust)).toEqual(normalized(parsePythonMethodBlocks(text, path)));

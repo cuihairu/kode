@@ -124,6 +124,14 @@ class Avatar(KBEngine.Entity):
 			# mail drill sits at realmUpCount 4, a 2026-12-06 real-machine
 			# finding.)
 			self.base.reqFashionDrill()
+		# DEMO-GAME-047 mall drill: same onEnterWorld arm (mail-window
+		# drills never fire on a DB_RESET boot, the 2026-12-06 finding) --
+		# seed -> stock before -> buy -> deny probe -> stock after, all
+		# anchors on the base stage machine; onBuyResult/onMallGoods are
+		# the receipts.
+		if self.base is not None and not getattr(self, "_mallDrillFired", False):
+			self._mallDrillFired = True
+			self.base.reqMallDrill()
 
 	def onMoveOver(self, controllerId, userarg):
 		"""
@@ -444,11 +452,22 @@ class Avatar(KBEngine.Entity):
 		the name and signature to exist)."""
 		pass
 
-	def onBuyResult(self, a1, a2):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onBuyResult(self, result, goodsId):
+		"""Mall purchase receipt push (Shopper.def ClientMethods,
+		DEMO-GAME-047): ok=1 gold deducted + item landed + shelf stock
+		decremented; ok=0 is the deny path (reason on the base/cell
+		evidence markers)."""
+		msg = (f"bots Avatar[{self.id}] MALL BUY RESULT goodsId={goodsId} "
+			f"result={result}")
+		INFO_MSG(msg)
+
+	def onMallGoods(self, goodsId, price, stock):
+		"""Mall shelf row push (Shopper.def ClientMethods, DEMO-GAME-047):
+		price+stock of one catalog row; the drill pins its stock
+		before/after bookends on these receipts."""
+		msg = (f"bots Avatar[{self.id}] MALL GOODS goodsId={goodsId} "
+			f"price={price} stock={stock}")
+		INFO_MSG(msg)
 
 	def onChatMessage(self, msg):
 		"""Chat push (DEMO-GAME-044, Social.def): the routed CHAT_MSG dict;

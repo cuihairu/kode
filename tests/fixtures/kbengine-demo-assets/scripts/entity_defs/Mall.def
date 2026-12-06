@@ -1,8 +1,12 @@
 <root>
-	<!-- Mall 商城(DEMO-GAME-046 def 面):base-only 常驻商店实体。
-	     货目常量在 Avatar 基座消费(MALL_GOODS 经 types.xml);
-	     本实体承载购买入口与日后动态货架位;购买账面走 Avatar.reqMallBuy
-	     (046 实现批)。实体先于实现批注册(entities.xml 已引用,
+	<!-- Mall 商城(DEMO-GAME-047):base-only 常驻商店实体。
+	     货目行固定字典 MALL_GOODS 经 types.xml;goods ARRAY 由
+	     common/mall.py 纯货目在 goodsRevision==0 时播种成 Persistent
+	     属性,购买路径 Avatar.reqBuyGoods -> cell mallBuy -> 本实体
+	     mallConsume 扣库存。实体与 RankMgr 同款常驻单例
+	     (kbemain createEntityLocally + _localSingleton 守卫,进程内
+	     常驻;跨 boot 货架不落库,库存每 boot 重新播种 -- 真机口径
+	     如实)。实体先于实现批注册(entities.xml 已引用,
 	     缺 def 文件会炸全进程 def 装载——022 真机判例)。 -->
 	<Properties>
 		<goodsRevision>
@@ -11,5 +15,28 @@
 			<Default> 0 </Default>
 			<Persistent> true </Persistent>
 		</goodsRevision>
+		<goods>
+			<Type>
+				ARRAY
+				<of> MALL_GOODS </of>
+			</Type>
+			<Flags> BASE </Flags>
+			<Persistent> true </Persistent>
+		</goods>
 	</Properties>
+
+	<BaseMethods>
+		<!-- Stock query from an avatar base (callerId routes the reply
+		     back through onMallStockInfo). -->
+		<mallAskStock>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT32 </Arg>
+		</mallAskStock>
+		<!-- Settle a paid purchase: pure decrement, evidence marker,
+		     goodsRevision bump so the shelf change is observable. -->
+		<mallConsume>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT32 </Arg>
+		</mallConsume>
+	</BaseMethods>
 </root>

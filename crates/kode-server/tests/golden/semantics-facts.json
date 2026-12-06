@@ -1,5 +1,5 @@
 {
-  "corpusCount": 150,
+  "corpusCount": 151,
   "doclass": [
     {
       "class": "other",
@@ -256,6 +256,10 @@
     {
       "class": "other",
       "path": "scripts/common/mail.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/common/mall.py"
     },
     {
       "class": "other",
@@ -710,8 +714,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 4251,
-          "class_line": 121,
+          "class_end_line": 4432,
+          "class_line": 130,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -719,7 +723,7 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 757,
+          "class_end_line": 798,
           "class_line": 23,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
@@ -955,8 +959,8 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 13,
-          "class_line": 9,
+          "class_end_line": 63,
+          "class_line": 27,
           "facet": "base",
           "file": "scripts/base/Mall.py"
         }
@@ -1600,6 +1604,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/common/mall.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/common/npcs.py",
       "reason": "not-script-layout"
     },
@@ -2056,6 +2064,11 @@
       "name": "mail",
       "owner": "unknown",
       "path": "scripts/common/mail.py"
+    },
+    {
+      "name": "mall",
+      "owner": "unknown",
+      "path": "scripts/common/mall.py"
     },
     {
       "name": "npcs",

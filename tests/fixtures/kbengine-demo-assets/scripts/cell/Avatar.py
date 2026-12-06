@@ -654,6 +654,47 @@ class Avatar(KBEngine.Entity):
 			f"count={count} slots={len(self.bag.items)}")
 		INFO_MSG(msg)
 
+	def mallBuy(self, goodsId, price, itemId, count):
+		"""Avatar cell Cell face (Shopper.def, DEMO-GAME-047): the base
+		mall flow cannot touch the bag from the baseapp (the bag component
+		flags are CELL_PUBLIC -- no base-side descriptor), so the purchase
+		settles here. All-or-nothing: gold is checked first, then the
+		item stack lands through the merge_stack room simulation on a
+		copy (the DEMO-GAME-038 container convention); nothing is taken
+		on a failing leg, and the base settles the continuation (stock
+		decrement + receipt) in onMallBuyDone(goodsId, ok)."""
+		if self.bag.gold < price:
+			msg = (f"Avatar[{self.id}] MALL SPEND DENY goodsId={goodsId} "
+				f"price={price} have={self.bag.gold}")
+			INFO_MSG(msg)
+			self.base.onMallBuyDone(goodsId, 0)
+			return
+		simulated, room = cultivation.merge_stack(
+			list(self.bag.items), itemId, count, DEMO_BAG_CAPACITY)
+		if room < count:
+			msg = (f"Avatar[{self.id}] MALL SPEND DENY goodsId={goodsId} "
+				f"itemId={itemId} asked={count} room={room}")
+			INFO_MSG(msg)
+			self.base.onMallBuyDone(goodsId, 0)
+			return
+		self.bag.gold -= price
+		self.bag.items = simulated
+		msg = (f"Avatar[{self.id}] MALL SPEND goodsId={goodsId} gold=-{price} "
+				f"itemId={itemId}x{count} bagGold={self.bag.gold} "
+				f"slots={len(self.bag.items)}")
+		INFO_MSG(msg)
+		self.base.onMallBuyDone(goodsId, 1)
+
+	def mallSeedGold(self, gold):
+		"""Avatar cell Cell face (Shopper.def, DEMO-GAME-047 drill seed):
+		funds the mall acceptance drill through the live-bag gold channel
+		(equipSeedItems/containerSeedItems convention: bots have no
+		income inside a run window)."""
+		self.bag.gold += gold
+		msg = (f"Avatar[{self.id}] MALL SEED gold=+{gold} "
+			f"bagGold={self.bag.gold}")
+		INFO_MSG(msg)
+
 	def castSkill(self, skillId):
 		"""Avatar cell Cell face (Combat.def, DEMO-GAME-039): the mana
 		and cooldown gates live here (the mana property is a cell face);
