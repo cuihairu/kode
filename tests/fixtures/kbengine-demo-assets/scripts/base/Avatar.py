@@ -36,6 +36,7 @@ EQUIP_TAG_WITHDRAW = 2
 EQUIP_TAG_SOCKET = 3
 EQUIP_TAG_STRENGTHEN = 4
 EQUIP_TAG_VIP_GOLD = 5
+EQUIP_TAG_TEMPER = 6
 
 
 # Mini ARPG combat constants: see common/DemoConsts.py (shared by base/cell).
@@ -89,6 +90,7 @@ TIMER_EQUIP_DRILL = 14
 TIMER_TITLE_DRILL = 15
 TIMER_FASHION_DRILL = 16
 TIMER_MALL_DRILL = 17
+TIMER_PATH_DRILL = 18
 # Deferred space entry retry (held-cell teardown finished while the target
 # space was momentarily not ready; 2026-12-03 boot finding: the dungeon
 # relay raced the registry and members sat in pending limbo forever).
@@ -98,6 +100,18 @@ TIMER_PENDING_SPACE = 14
 # quest/mail drill pollers (leg ticks + honest give-up cap).
 SOCIAL_DRILL_POLL_SECS = 2.0
 SOCIAL_DRILL_TRIES = 150
+
+# Path drill (DEMO-GAME-055): temper three stages with pinned success
+# rolls, then one pinned failure arm, then the DONE line. Gold is funded
+# on the beat right before each attempt (the mall fund-on-the-beat
+# lesson: parallel drills drain gold continuously). The cadence is 1s:
+# party-member bots enter the leader's dungeon ~30s in and the
+# documented pending-space limbo leaves them cell-less forever (2026-
+# 12-03 finding) -- the whole chain must fit inside the world window.
+PATH_DRILL_POLL_SECS = 1.0
+PATH_DRILL_PATH_ID = 1
+PATH_DRILL_TEMPERS = 3
+PATH_DRILL_SEED_GOLD = 1000
 
 # Fashion face (DEMO-GAME-053/054): the APPEARANCE FIXED_DICT slot keys in
 # wire order (types.xml), and the sample look the fashion drill paints on.
@@ -316,6 +330,9 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_MALL_DRILL:
 			self._mallDrillStep()
+			return
+		if userArg == TIMER_PATH_DRILL:
+			self._pathDrillStep()
 			return
 		if userArg == TIMER_PENDING_SPACE:
 			# Deferred-entry watchdog: re-entry must not depend on onLoseCell
@@ -2813,7 +2830,8 @@ class Avatar(KBEngine.Proxy):
 		attrs synthesis (DEMO-GAME-015/048): base catalog bonus + strengthen level +
 		gem sums; recompute locally by walking the equipped-slot entities; the
 		live-machine anchor measures the before/after delta (015 anchor = change from
-		unequipped to equipped).
+		unequipped to equipped). DEMO-GAME-055 adds the cultivation path face:
+		flat trait + flesh-tempering stage (body path doubles tempering).
 		"""
 		before = dict(self.attrs)
 		total = cultivation.empty_bonus()
@@ -2823,6 +2841,8 @@ class Avatar(KBEngine.Proxy):
 				continue
 			total = cultivation.add_bonus(total, cultivation.synthesize_bonus(
 				equip.bonus, equip.strengthen, equip.gems))
+		total = cultivation.add_bonus(total, cultivation.path_attr_bonus(
+			self.path, self.bodyLevel))
 		self.attrs = total
 		msg = "Avatar[%i] ATTRS SYNTH (%s) maxHp %i->%i attack %i->%i defense %i->%i qi %i->%i" % (
 			self.id, why,
@@ -2979,6 +2999,8 @@ class Avatar(KBEngine.Proxy):
 			# Grant leg of the VIP daily gift (gold has no cap, ok is
 			# always 1); nothing further to settle.
 			return
+		elif tag == EQUIP_TAG_TEMPER:
+			self._settleTemper(ok)
 
 	def _settleDeposit(self, ok):
 		"""Deposit continuation: the stack left the bag, materialize the
@@ -3355,10 +3377,25 @@ class Avatar(KBEngine.Proxy):
 		INFO_MSG(f"CHAT SERVER push ch={channel} to={count} len={len(content)}")
 
 	def reqChoosePath(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (Cultivation.def BaseMethods; DEMO-GAME-055 path face.)
+		First choice locks (pure rule cultivation.choose_path_ok): a
+		re-choose or an undeclared id is a deny, nothing is written. On
+		success the path property lands (BASE_AND_CLIENT, so the client
+		sees the slot), persistence rides writeToDB and the trait ATTRS
+		flow through _recomputeAttrs (the evidence delta is the
+		attribute-effect anchor)."""
+		path = int(a1)
+		if not cultivation.choose_path_ok(self.path, path):
+			INFO_MSG(f"Avatar[{self.id}] PATH CHOOSE DENY reason="
+			         f"{'already-chosen' if self.path else 'bad-path'} "
+			         f"current={self.path} asked={path}")
+			return
+		self.path = path
+		self.writeToDB()
+		self._recomputeAttrs(f"path chosen={cultivation.PATH_NAMES[path]}")
+		pct = cultivation.PATH_TRAIT_PCT[path]
+		INFO_MSG(f"Avatar[{self.id}] PATH CHOSEN path={path} "
+		         f"name={cultivation.PATH_NAMES[path]} trait={pct}")
 
 	def reqClaimFirstRecharge(self):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -4346,10 +4383,163 @@ class Avatar(KBEngine.Proxy):
 		pass
 
 	def reqTemperBody(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (Cultivation.def BaseMethods; DEMO-GAME-055 tempering
+		face.) Flesh strengthening entry: cost + roll on the base, the
+		gold leg rides the cell bag channel (DEMO-GAME-073, tag 6). A
+		chosen path is required (tempering is a cultivator's practice,
+		the pure rule pins it). Success grows bodyLevel and reruns the
+		attrs synthesis (tempering contribution doubles on the body
+		path); failure consumes the cost. Production rolls uniformly,
+		drills pin the roll through _temperPinnedRoll (058 shape)."""
+		if self.path == 0:
+			INFO_MSG(f"Avatar[{self.id}] TEMPER DENY reason=no-path "
+			         f"bodyLevel={self.bodyLevel}")
+			return
+		if self.cell is None:
+			DEBUG_MSG("Avatar[%i].reqTemperBody: no cell (not in space)" % self.id)
+			return
+		cost = cultivation.temper_cost(self.bodyLevel)
+		self._pendingTemperCost = cost
+		self._pendingTemperRate = cultivation.temper_success_rate(self.bodyLevel)
+		self.cell.equipSpendCost(EQUIP_TAG_TEMPER, cost, 0, 0)
+
+	def _settleTemper(self, ok):
+		"""Tempering continuation (see reqTemperBody): the cost left the
+		bag, roll and apply. Denied = the cost was short, nothing
+		consumed. The receipt writes the drill bookkeeping slot (the mall
+		lesson: a receipt face that forgets its record leaves the stage
+		machine polling to the give-up cap)."""
+		self._temperInFlight = False
+		if not ok:
+			INFO_MSG(f"Avatar[{self.id}] TEMPER DENY reason=cost "
+			         f"bodyLevel={self.bodyLevel}")
+			self._temperSettled = {"ok": 0, "level": self.bodyLevel}
+			return
+		pinned = getattr(self, "_temperPinnedRoll", None)
+		roll = pinned if pinned is not None else random.randint(0, 99)
+		self._temperPinnedRoll = None
+		rate = getattr(self, "_pendingTemperRate", 0)
+		if cultivation.temper_roll(self.bodyLevel, roll):
+			self.bodyLevel += 1
+			self.writeToDB()
+			self._recomputeAttrs(f"temper bodyLevel={self.bodyLevel}")
+			INFO_MSG(f"Avatar[{self.id}] TEMPER OK level={self.bodyLevel} "
+			         f"roll={roll} rate={rate}")
+			self._temperSettled = {"ok": 1, "level": self.bodyLevel,
+			                       "roll": roll, "rate": rate}
+		else:
+			INFO_MSG(f"Avatar[{self.id}] TEMPER FAIL level={self.bodyLevel} "
+			         f"roll={roll} rate={rate} (cost consumed)")
+			self._temperSettled = {"ok": 0, "level": self.bodyLevel,
+			                       "roll": roll, "rate": rate}
+
+	def reqPathDrill(self):
+		"""Exposed. (Cultivation.def BaseMethods, DEMO-GAME-055 acceptance:
+		choose sword -> trait ATTRS anchor -> temper x3 pinned OK ->
+		one pinned FAIL arm -> DONE, all on one base stage machine; armed
+		from the bots onEnterWorld -- the mail window never fires on a
+		DB_RESET boot, a 2026-12-06 real-machine finding.)"""
+		INFO_MSG(f"Avatar[{self.id}] PATH DRILL ARMED path={self.path} "
+		         f"bodyLevel={self.bodyLevel}")
+		self._pathDrillTries = 0
+		self._pathTemperDone = 0
+		self._pathTemperArmed = False
+		self._pathFailArmed = False
+		self._pathFailDone = 0
+		self._pathAttrsSeen = None
+		self._temperSettled = None
+		self._temperInFlight = False
+		self._pathDrillTimerId = self.addTimer(
+			PATH_DRILL_POLL_SECS, PATH_DRILL_POLL_SECS, TIMER_PATH_DRILL)
+
+	def _pathDrillStep(self):
+		"""Poll beat: one action per beat, each gated on its record still
+		being missing so late receipts never double-fire. Gold is funded
+		on the beat right before each temper attempt (the mall lesson:
+		parallel drills drain the bag continuously)."""
+		if self.databaseID == 0:
+			return
+		self._pathDrillTries += 1
+		if self._pathDrillTries > SOCIAL_DRILL_TRIES:
+			self.delTimer(self._pathDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] PATH DRILL GAVE UP path={self.path} "
+				f"bodyLevel={self.bodyLevel} tempers={self._pathTemperDone} "
+				f"failArm={self._pathFailArmed}")
+			return
+		if self.path == 0:
+			self.reqChoosePath(PATH_DRILL_PATH_ID)
+			return
+		if self._pathAttrsSeen is None:
+			# Path chosen: the ATTRS SYNTH line above is the
+			# attribute-effect anchor; snapshot the settled attrs so the
+			# DONE line carries the numbers.
+			self._pathAttrsSeen = dict(self.attrs)
+			return
+		if self._temperSettled is not None:
+			settled = self._temperSettled
+			self._temperSettled = None
+			if settled.get("ok"):
+				self._pathTemperDone += 1
+			elif "roll" in settled and self._pathFailArmed:
+				# The receipt carries a roll only when the attempt really
+				# rolled; a bare ok=0 is a cost deny -- re-arm instead of
+				# crediting the failure arm (honest bookkeeping).
+				self._pathFailDone = 1
+			else:
+				self._pathTemperArmed = False
+				self._pathFailArmed = False
+				return
+		if (self._pathTemperDone >= PATH_DRILL_TEMPERS
+				and self._pathFailDone == 1):
+			# Everything landed: the DONE line is pure evidence (no cell
+			# needed) -- the party-dungeon limbo bots finish their whole
+			# chain in the world window and must still close out even
+			# once they sit cell-less.
+			self.delTimer(self._pathDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] PATH DRILL DONE path={self.path} "
+				f"name={cultivation.PATH_NAMES.get(self.path, '?')} "
+				f"bodyLevel={self.bodyLevel} tempers={self._pathTemperDone} "
+				f"failArm={self._pathFailDone} "
+				f"attrs={self._pathAttrsSeen}")
+			return
+		if self.cell is None:
+			# A pending temper receipt dies with the cell (cell teardown
+			# kills in-flight cell calls). Cell-less means the receipt can
+			# never arrive: clear the slot so the machine re-requests
+			# after re-entry. Everything bookkeeping-only ran above.
+			self._temperInFlight = False
+			return
+		if self._temperInFlight:
+			# A temper request is out there; wait for its receipt before
+			# funding or firing another (one pending slot per flow).
+			return
+		if self._pathTemperDone < PATH_DRILL_TEMPERS:
+			if not self._pathTemperArmed:
+				self._pathTemperArmed = True
+				self.cell.equipGrantCost(EQUIP_TAG_VIP_GOLD,
+					PATH_DRILL_SEED_GOLD, 0, 0)
+				return
+			self._pathTemperArmed = False
+			# Pin the roll to a success (0 < rate); literal ints, not
+			# module constants -- the Rust flow engine does not resolve
+			# module-constant value types and the Rust<->TS self-attr
+			# parity test then splits (058 uses literals for the same
+			# reason).
+			self._temperPinnedRoll = 0
+			self._temperInFlight = True
+			self.reqTemperBody()
+			return
+		if getattr(self, "_pathFailDone", 0) == 0:
+			if not self._pathFailArmed:
+				self._pathFailArmed = True
+				self.cell.equipGrantCost(EQUIP_TAG_VIP_GOLD,
+					PATH_DRILL_SEED_GOLD, 0, 0)
+				return
+			# Failure arm: pin the roll above every rate (99 never passes).
+			self._temperPinnedRoll = 99
+			self._temperInFlight = True
+			self.reqTemperBody()
+			return
 
 	def reqTradeCancel(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands

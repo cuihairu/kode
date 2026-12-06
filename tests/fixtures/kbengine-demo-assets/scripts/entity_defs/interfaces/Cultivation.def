@@ -115,6 +115,14 @@
 		<reqTemperBody>
 			<Exposed> true </Exposed>
 		</reqTemperBody>
+		<!-- Acceptance drill entry (DEMO-GAME-055): arm from the bots
+		     onEnterWorld (the mail window never fires on a DB_RESET
+		     boot). Exposed declaration is mandatory -- a bots call to an
+		     undeclared base method dies silently (the reqMallDrill /
+		     reqFashionDrill family lesson). -->
+		<reqPathDrill>
+			<Exposed> true </Exposed>
+		</reqPathDrill>
 		<!-- Reincarnation (DEMO-GAME-056): client consent step of the
 		     samsara flow; applies the keep/lose settlement, bumps
 		     reincarnations, then respawns the body. -->

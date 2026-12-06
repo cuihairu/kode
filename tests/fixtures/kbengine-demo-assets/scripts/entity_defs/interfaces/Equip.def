@@ -109,7 +109,8 @@
 		     are CELL_PUBLIC. All-or-nothing on both sides; settled
 		     through the base onEquipCostDone(tag, ok). tag:
 		     1=deposit material 2=withdraw room(grant) 3=gem socket
-		     4=strengthen cost 5=VIP gold grant. -->
+		     4=strengthen cost 5=VIP gold grant 6=temper cost
+		     (DEMO-GAME-055). -->
 		<equipSpendCost>
 			<Arg> UINT8 </Arg>
 			<Arg> UINT32 </Arg>

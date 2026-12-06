@@ -714,8 +714,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 4432,
-          "class_line": 130,
+          "class_end_line": 4622,
+          "class_line": 144,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },

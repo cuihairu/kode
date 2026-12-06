@@ -132,6 +132,14 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_mallDrillFired", False):
 			self._mallDrillFired = True
 			self.base.reqMallDrill()
+		# DEMO-GAME-055 path drill: same onEnterWorld arm -- choose ->
+		# trait attrs anchor -> temper x3 pinned OK -> one pinned FAIL ->
+		# DONE on the base stage machine; a replayed boot (DB_RESET=0)
+		# skips the choose off the persisted path/bodyLevel, which is
+		# itself the persistence anchor.
+		if self.base is not None and not getattr(self, "_pathDrillFired", False):
+			self._pathDrillFired = True
+			self.base.reqPathDrill()
 
 	def onMoveOver(self, controllerId, userarg):
 		"""

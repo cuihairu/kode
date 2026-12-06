@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 34,
-  "symbolCount": 362,
-  "probeCount": 430,
-  "hitCount": 2147,
-  "universeCount": 710,
+  "symbolCount": 363,
+  "probeCount": 431,
+  "hitCount": 2153,
+  "universeCount": 712,
   "probes": [
     {
       "prefix": "",
@@ -430,7 +430,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 119
+          "line": 120
         },
         {
           "symbolName": "equipSeedItems",
@@ -439,7 +439,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 128
+          "line": 129
         },
         {
           "symbolName": "equipSlots",
@@ -457,7 +457,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 113
+          "line": 114
         },
         {
           "symbolName": "experience",
@@ -1927,6 +1927,15 @@
           "line": 44
         },
         {
+          "symbolName": "reqPathDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 123
+        },
+        {
           "symbolName": "reqPlaceFormation",
           "kind": "method",
           "section": "BaseMethods",
@@ -2023,7 +2032,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 121
+          "line": 129
         },
         {
           "symbolName": "reqRideOff",
@@ -2122,7 +2131,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 130
+          "line": 138
         },
         {
           "symbolName": "reqSendMail",
@@ -3202,7 +3211,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 119
+          "line": 120
         },
         {
           "symbolName": "equipSeedItems",
@@ -3211,7 +3220,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 128
+          "line": 129
         },
         {
           "symbolName": "equipSlots",
@@ -3229,7 +3238,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 113
+          "line": 114
         },
         {
           "symbolName": "experience",
@@ -4735,6 +4744,15 @@
           "line": 44
         },
         {
+          "symbolName": "reqPathDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 123
+        },
+        {
           "symbolName": "reqPlaceFormation",
           "kind": "method",
           "section": "BaseMethods",
@@ -4831,7 +4849,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 121
+          "line": 129
         },
         {
           "symbolName": "reqRideOff",
@@ -4930,7 +4948,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 130
+          "line": 138
         },
         {
           "symbolName": "reqSendMail",
@@ -8253,7 +8271,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 119
+          "line": 120
         },
         {
           "symbolName": "equipSeedItems",
@@ -8262,7 +8280,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 128
+          "line": 129
         },
         {
           "symbolName": "equipSlots",
@@ -8280,7 +8298,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 113
+          "line": 114
         },
         {
           "symbolName": "equipDepot",
@@ -8298,7 +8316,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 119
+          "line": 120
         },
         {
           "symbolName": "equipSeedItems",
@@ -8307,7 +8325,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 128
+          "line": 129
         },
         {
           "symbolName": "equipSlots",
@@ -8325,7 +8343,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 113
+          "line": 114
         }
       ]
     },
@@ -8362,7 +8380,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 119
+          "line": 120
         },
         {
           "symbolName": "equipGrantCost",
@@ -8371,7 +8389,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 119
+          "line": 120
         }
       ]
     },
@@ -8385,7 +8403,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 128
+          "line": 129
         },
         {
           "symbolName": "equipSeedItems",
@@ -8394,7 +8412,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 128
+          "line": 129
         }
       ]
     },
@@ -8431,7 +8449,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 113
+          "line": 114
         },
         {
           "symbolName": "equipSpendCost",
@@ -8440,7 +8458,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Equip.def",
-          "line": 113
+          "line": 114
         }
       ]
     },
@@ -15308,6 +15326,15 @@
           "line": 44
         },
         {
+          "symbolName": "reqPathDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 123
+        },
+        {
           "symbolName": "reqPlaceFormation",
           "kind": "method",
           "section": "BaseMethods",
@@ -15404,7 +15431,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 121
+          "line": 129
         },
         {
           "symbolName": "reqRideOff",
@@ -15503,7 +15530,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 130
+          "line": 138
         },
         {
           "symbolName": "reqSendMail",
@@ -16370,6 +16397,15 @@
           "line": 44
         },
         {
+          "symbolName": "reqPathDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 123
+        },
+        {
           "symbolName": "reqPlaceFormation",
           "kind": "method",
           "section": "BaseMethods",
@@ -16466,7 +16502,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 121
+          "line": 129
         },
         {
           "symbolName": "reqRideOff",
@@ -16565,7 +16601,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 130
+          "line": 138
         },
         {
           "symbolName": "reqSendMail",
@@ -18622,6 +18658,29 @@
       ]
     },
     {
+      "prefix": "reqPathDrill",
+      "hits": [
+        {
+          "symbolName": "reqPathDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 123
+        },
+        {
+          "symbolName": "reqPathDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 123
+        }
+      ]
+    },
+    {
       "prefix": "reqPlaceFormation",
       "hits": [
         {
@@ -18861,7 +18920,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 121
+          "line": 129
         },
         {
           "symbolName": "reqReincarnate",
@@ -18870,7 +18929,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 121
+          "line": 129
         }
       ]
     },
@@ -19114,7 +19173,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 130
+          "line": 138
         },
         {
           "symbolName": "reqSeizeBody",
@@ -19123,7 +19182,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 130
+          "line": 138
         }
       ]
     },

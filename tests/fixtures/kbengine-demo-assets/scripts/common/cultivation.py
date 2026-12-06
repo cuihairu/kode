@@ -371,6 +371,100 @@ def strengthen_roll(current_level, roll):
     return roll < strengthen_success_rate(current_level)
 
 
+# ---- Cultivation paths (DEMO-GAME-055) ----
+
+# Path ids as declared on the Cultivation.def path property comment:
+# 0 = none chosen yet, then the five paths a cultivator may commit to.
+PATH_NONE = 0
+PATH_SWORD = 1
+PATH_BODY = 2
+PATH_DEMONIC = 3
+PATH_FORMATION = 4
+PATH_BEAST = 5
+
+# Display names for evidence lines and deny reasons (client UI labels
+# live in DemoConsts; this table is the server-side truth).
+PATH_NAMES = {
+    PATH_SWORD: "sword",
+    PATH_BODY: "body",
+    PATH_DEMONIC: "demonic",
+    PATH_FORMATION: "formation",
+    PATH_BEAST: "beast",
+}
+
+# ATTRS-facing trait flat parts (added once at path choice, scaled by
+# nothing): sword=sword-skill attack edge, body=flesh hp/defense,
+# demonic=qi edge, formation=defensive formation footing, beast=vitality
+# shared with the beast companion.
+PATH_ATTR_FLAT = {
+    PATH_SWORD: {"maxHp": 0, "attack": 30, "defense": 0, "qi": 0},
+    PATH_BODY: {"maxHp": 200, "attack": 0, "defense": 20, "qi": 0},
+    PATH_DEMONIC: {"maxHp": 0, "attack": 10, "defense": 0, "qi": 50},
+    PATH_FORMATION: {"maxHp": 50, "attack": 0, "defense": 10, "qi": 20},
+    PATH_BEAST: {"maxHp": 100, "attack": 5, "defense": 5, "qi": 0},
+}
+
+# Non-ATTRS trait face, consumed by each path's own main face (combat
+# and system integration stays with those batches). Percent integers.
+PATH_TRAIT_PCT = {
+    PATH_SWORD: {"skillDamage": 15},
+    PATH_BODY: {},
+    PATH_DEMONIC: {"lifesteal": 10},
+    PATH_FORMATION: {"formationEfficiency": 20},
+    PATH_BEAST: {"petBonus": 20},
+}
+
+# Flesh tempering: ATTRS per body level. The body path doubles the
+# tempering contribution (its core mechanic per the todo row).
+TEMPER_HP_PER_LEVEL = 30
+TEMPER_DEF_PER_LEVEL = 10
+
+
+def path_valid(path):
+    # Only the five declared paths are choosable (0 is the unchosen slot).
+    return path in PATH_NAMES
+
+
+def choose_path_ok(current_path, new_path):
+    # First choice locks: the demo batch rule (re-choosing is a deny).
+    return current_path == PATH_NONE and path_valid(new_path)
+
+
+def temper_cost(body_level):
+    # Gold charged per temper attempt, before the roll (058 shape).
+    return 100 * (body_level + 1)
+
+
+def temper_success_rate(body_level):
+    # Percent chance at a given tempering stage; floor keeps it hopeful.
+    rate = 90 - 10 * body_level
+    return rate if rate > 40 else 40
+
+
+def temper_roll(body_level, roll):
+    # Pure predicate: roll in [0, 100); drills pin outcomes by the roll.
+    return roll < temper_success_rate(body_level)
+
+
+def temper_bonus(body_level, path):
+    # ATTRS contributed by the flesh-tempering stage alone (no flat
+    # part); body cultivators draw double from tempering.
+    scale = 2 if path == PATH_BODY else 1
+    level = body_level if body_level > 0 else 0
+    return {"maxHp": TEMPER_HP_PER_LEVEL * level * scale,
+            "attack": 0,
+            "defense": TEMPER_DEF_PER_LEVEL * level * scale,
+            "qi": 0}
+
+
+def path_attr_bonus(path, body_level):
+    # ATTRS contribution of the whole path face (flat trait + tempering
+    # stage); unchosen path contributes the zero dict.
+    if not path_valid(path):
+        return empty_bonus()
+    return add_bonus(dict(PATH_ATTR_FLAT[path]), temper_bonus(body_level, path))
+
+
 # ---- Title milestones (DEMO-GAME-051) ----
 
 # realm -> title granted on first reaching it (server-side grant table;
