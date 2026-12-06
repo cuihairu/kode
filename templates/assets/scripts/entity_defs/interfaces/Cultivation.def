@@ -154,12 +154,6 @@
 		<onSeizeBodyGated>
 			<Arg> UINT32 </Arg>
 		</onSeizeBodyGated>
-		<reqSeizeBodyRelay>
-			<Arg> UINT32 </Arg>
-			<Arg> UINT64 </Arg>
-			<Arg> STRING </Arg>
-			<Arg> UINT8 </Arg>
-		</reqSeizeBodyRelay>
 		<onSeizeVictim>
 			<Arg> UINT32 </Arg>
 			<Arg> UINT64 </Arg>

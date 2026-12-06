@@ -3,8 +3,8 @@
   "rootCount": 34,
   "symbolCount": 372,
   "probeCount": 440,
-  "hitCount": 2223,
-  "universeCount": 732,
+  "hitCount": 2215,
+  "universeCount": 730,
   "probes": [
     {
       "prefix": "",
@@ -1177,7 +1177,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 168
+          "line": 162
         },
         {
           "symbolName": "onSeizeVictim",
@@ -1186,7 +1186,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 163
+          "line": 157
         },
         {
           "symbolName": "onSkillEvent",
@@ -2167,7 +2167,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 185
+          "line": 179
         },
         {
           "symbolName": "reqSeizeBodyDrill",
@@ -2176,7 +2176,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 176
+          "line": 170
         },
         {
           "symbolName": "reqSeizeBodyIncoming",
@@ -2185,16 +2185,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 202
-        },
-        {
-          "symbolName": "reqSeizeBodyRelay",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 157
+          "line": 196
         },
         {
           "symbolName": "reqSeizeBodyRelay",
@@ -2203,7 +2194,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 193
+          "line": 187
         },
         {
           "symbolName": "reqSendMail",
@@ -2482,7 +2473,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 211
+          "line": 205
         },
         {
           "symbolName": "seizedByDbid",
@@ -4075,7 +4066,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 168
+          "line": 162
         },
         {
           "symbolName": "onSeizeVictim",
@@ -4084,7 +4075,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 163
+          "line": 157
         },
         {
           "symbolName": "onSkillEvent",
@@ -5074,7 +5065,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 185
+          "line": 179
         },
         {
           "symbolName": "reqSeizeBodyDrill",
@@ -5083,7 +5074,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 176
+          "line": 170
         },
         {
           "symbolName": "reqSeizeBodyIncoming",
@@ -5092,16 +5083,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 202
-        },
-        {
-          "symbolName": "reqSeizeBodyRelay",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Monster",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 157
+          "line": 196
         },
         {
           "symbolName": "reqSeizeBodyRelay",
@@ -5110,7 +5092,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 193
+          "line": 187
         },
         {
           "symbolName": "reqSendMail",
@@ -5389,7 +5371,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 211
+          "line": 205
         },
         {
           "symbolName": "seizedByDbid",
@@ -11050,7 +11032,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 168
+          "line": 162
         },
         {
           "symbolName": "onSeizeVictim",
@@ -11059,7 +11041,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 163
+          "line": 157
         },
         {
           "symbolName": "onSkillEvent",
@@ -11752,7 +11734,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 168
+          "line": 162
         },
         {
           "symbolName": "onSeizeVictim",
@@ -11761,7 +11743,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 163
+          "line": 157
         },
         {
           "symbolName": "onSkillEvent",
@@ -13605,7 +13587,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 168
+          "line": 162
         },
         {
           "symbolName": "onSeizeVerdict",
@@ -13614,7 +13596,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 168
+          "line": 162
         }
       ]
     },
@@ -13628,7 +13610,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 163
+          "line": 157
         },
         {
           "symbolName": "onSeizeVictim",
@@ -13637,7 +13619,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 163
+          "line": 157
         }
       ]
     },
@@ -15842,7 +15824,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 185
+          "line": 179
         },
         {
           "symbolName": "reqSeizeBodyDrill",
@@ -15851,7 +15833,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 176
+          "line": 170
         },
         {
           "symbolName": "reqSeizeBodyIncoming",
@@ -15860,16 +15842,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 202
-        },
-        {
-          "symbolName": "reqSeizeBodyRelay",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 157
+          "line": 196
         },
         {
           "symbolName": "reqSeizeBodyRelay",
@@ -15878,7 +15851,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 193
+          "line": 187
         },
         {
           "symbolName": "reqSendMail",
@@ -16958,7 +16931,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 185
+          "line": 179
         },
         {
           "symbolName": "reqSeizeBodyDrill",
@@ -16967,7 +16940,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 176
+          "line": 170
         },
         {
           "symbolName": "reqSeizeBodyIncoming",
@@ -16976,16 +16949,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 202
-        },
-        {
-          "symbolName": "reqSeizeBodyRelay",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Monster",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 157
+          "line": 196
         },
         {
           "symbolName": "reqSeizeBodyRelay",
@@ -16994,7 +16958,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 193
+          "line": 187
         },
         {
           "symbolName": "reqSendMail",
@@ -19607,7 +19571,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 185
+          "line": 179
         },
         {
           "symbolName": "reqSeizeBodyDrill",
@@ -19616,7 +19580,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 176
+          "line": 170
         },
         {
           "symbolName": "reqSeizeBodyIncoming",
@@ -19625,16 +19589,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 202
-        },
-        {
-          "symbolName": "reqSeizeBodyRelay",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 157
+          "line": 196
         },
         {
           "symbolName": "reqSeizeBodyRelay",
@@ -19643,7 +19598,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 193
+          "line": 187
         },
         {
           "symbolName": "reqSeizeBody",
@@ -19652,7 +19607,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 185
+          "line": 179
         },
         {
           "symbolName": "reqSeizeBodyDrill",
@@ -19661,7 +19616,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 176
+          "line": 170
         },
         {
           "symbolName": "reqSeizeBodyIncoming",
@@ -19670,16 +19625,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 202
-        },
-        {
-          "symbolName": "reqSeizeBodyRelay",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Monster",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 157
+          "line": 196
         },
         {
           "symbolName": "reqSeizeBodyRelay",
@@ -19688,7 +19634,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 193
+          "line": 187
         }
       ]
     },
@@ -19702,7 +19648,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 176
+          "line": 170
         },
         {
           "symbolName": "reqSeizeBodyDrill",
@@ -19711,7 +19657,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 176
+          "line": 170
         }
       ]
     },
@@ -19725,7 +19671,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 202
+          "line": 196
         },
         {
           "symbolName": "reqSeizeBodyIncoming",
@@ -19734,7 +19680,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 202
+          "line": 196
         }
       ]
     },
@@ -19744,29 +19690,11 @@
         {
           "symbolName": "reqSeizeBodyRelay",
           "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Avatar",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 157
-        },
-        {
-          "symbolName": "reqSeizeBodyRelay",
-          "kind": "method",
           "section": "CellMethods",
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 193
-        },
-        {
-          "symbolName": "reqSeizeBodyRelay",
-          "kind": "method",
-          "section": "BaseMethods",
-          "rootName": "Monster",
-          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
-          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 157
+          "line": 187
         },
         {
           "symbolName": "reqSeizeBodyRelay",
@@ -19775,7 +19703,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 193
+          "line": 187
         }
       ]
     },
@@ -20612,7 +20540,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 211
+          "line": 205
         },
         {
           "symbolName": "seizedByDbid",
@@ -20675,7 +20603,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 211
+          "line": 205
         },
         {
           "symbolName": "seizedByDbid",
@@ -20794,7 +20722,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 211
+          "line": 205
         },
         {
           "symbolName": "seizeVerdictRelay",
@@ -20803,7 +20731,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 211
+          "line": 205
         }
       ]
     },

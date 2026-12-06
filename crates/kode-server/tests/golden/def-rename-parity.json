@@ -2,9 +2,9 @@
   "generator": "kode-server dump-def-rename-golden",
   "workspaceCount": 5,
   "defFileCount": 64,
-  "symbolHitCount": 9945,
-  "analysisCount": 403,
-  "closureCheckCount": 133613,
+  "symbolHitCount": 9909,
+  "analysisCount": 402,
+  "closureCheckCount": 133280,
   "workspaces": [
     {
       "root": null,
@@ -30430,7 +30430,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -30439,7 +30439,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -31522,7 +31522,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -31531,7 +31531,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -31540,16 +31540,16 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
                   "conflict": {
-                    "surface": "BaseMethods",
+                    "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 157,
+                    "line": 187,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -31851,7 +31851,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -33112,7 +33112,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -33121,7 +33121,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -34204,7 +34204,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -34213,7 +34213,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -34222,16 +34222,16 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
                   "conflict": {
-                    "surface": "BaseMethods",
+                    "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 157,
+                    "line": 187,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -34533,7 +34533,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -35814,7 +35814,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -35823,7 +35823,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -36906,7 +36906,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -36915,7 +36915,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -36924,16 +36924,16 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
                   "conflict": {
-                    "surface": "BaseMethods",
+                    "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 157,
+                    "line": 187,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -37235,7 +37235,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -38496,7 +38496,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -38505,7 +38505,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -39588,7 +39588,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -39597,7 +39597,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -39606,16 +39606,16 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
                   "conflict": {
-                    "surface": "BaseMethods",
+                    "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 157,
+                    "line": 187,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -39917,7 +39917,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -41178,7 +41178,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -41187,7 +41187,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -42270,7 +42270,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -42279,7 +42279,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -42288,16 +42288,16 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
                   "conflict": {
-                    "surface": "BaseMethods",
+                    "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 157,
+                    "line": 187,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -42599,7 +42599,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -88990,7 +88990,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -88999,7 +88999,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -90076,7 +90076,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -90085,7 +90085,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -90094,16 +90094,16 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
                   "conflict": {
-                    "surface": "BaseMethods",
+                    "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 157,
+                    "line": 187,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -90405,7 +90405,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -92039,7 +92039,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -92052,7 +92052,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -92061,7 +92061,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 193,
+                    "line": 187,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -92268,7 +92268,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -93922,7 +93922,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -93935,7 +93935,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -93944,7 +93944,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 193,
+                    "line": 187,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -94151,7 +94151,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -323725,7 +323725,7 @@
         },
         {
           "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "probeCount": 7791,
+          "probeCount": 7655,
           "symbolHits": [
             {
               "offset": 446,
@@ -327843,2161 +327843,1873 @@
               "offset": 5753,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5754,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5755,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5756,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5757,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5758,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5759,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5760,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5761,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5762,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5763,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5764,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5765,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
               "offset": 5766,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
+              "name": "onSeizeVictim",
               "wordStart": 5753,
-              "wordEnd": 5770
+              "wordEnd": 5766
             },
             {
-              "offset": 5767,
+              "offset": 5841,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5753,
-              "wordEnd": 5770
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
             },
             {
-              "offset": 5768,
+              "offset": 5842,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5753,
-              "wordEnd": 5770
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
             },
             {
-              "offset": 5769,
+              "offset": 5843,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5753,
-              "wordEnd": 5770
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
             },
             {
-              "offset": 5770,
+              "offset": 5844,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5753,
-              "wordEnd": 5770
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5845,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5846,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5847,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5848,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5849,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5850,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5851,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5852,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5853,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5854,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVictim",
+              "wordStart": 5841,
+              "wordEnd": 5854
+            },
+            {
+              "offset": 5859,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
+            },
+            {
+              "offset": 5860,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
+            },
+            {
+              "offset": 5861,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
+            },
+            {
+              "offset": 5862,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
+            },
+            {
+              "offset": 5863,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
+            },
+            {
+              "offset": 5864,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
+            },
+            {
+              "offset": 5865,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
+            },
+            {
+              "offset": 5866,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
             },
             {
               "offset": 5867,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
             },
             {
               "offset": 5868,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
             },
             {
               "offset": 5869,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
             },
             {
               "offset": 5870,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
             },
             {
               "offset": 5871,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
             },
             {
               "offset": 5872,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
             },
             {
               "offset": 5873,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5874,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5875,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5876,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5877,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5878,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5879,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5880,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5881,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5882,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5883,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5884,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "wordStart": 5867,
-              "wordEnd": 5884
-            },
-            {
-              "offset": 5889,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5890,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5891,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5892,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5893,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5894,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5895,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5896,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5897,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5898,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5899,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
-            },
-            {
-              "offset": 5900,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
+              "name": "onSeizeVerdict",
+              "wordStart": 5859,
+              "wordEnd": 5873
             },
             {
               "offset": 5901,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
+              "name": "onSeizeVerdict",
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
               "offset": 5902,
               "kind": "method",
               "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5889,
-              "wordEnd": 5902
+              "name": "onSeizeVerdict",
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 5977,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5978,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5979,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5980,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5981,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5982,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5983,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5984,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5985,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5986,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5987,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5988,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5989,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5990,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVictim",
-              "wordStart": 5977,
-              "wordEnd": 5990
-            },
-            {
-              "offset": 5995,
+              "offset": 5903,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 5996,
+              "offset": 5904,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 5997,
+              "offset": 5905,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 5998,
+              "offset": 5906,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 5999,
+              "offset": 5907,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6000,
+              "offset": 5908,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6001,
+              "offset": 5909,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6002,
+              "offset": 5910,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6003,
+              "offset": 5911,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6004,
+              "offset": 5912,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6005,
+              "offset": 5913,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6006,
+              "offset": 5914,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6007,
+              "offset": 5915,
               "kind": "method",
               "section": "BaseMethods",
               "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
+              "wordStart": 5901,
+              "wordEnd": 5915
             },
             {
-              "offset": 6008,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
-            },
-            {
-              "offset": 6009,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 5995,
-              "wordEnd": 6009
-            },
-            {
-              "offset": 6037,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6038,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6039,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6040,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6041,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6042,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6043,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6044,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6045,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6046,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6047,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6048,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6049,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6050,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6051,
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "onSeizeVerdict",
-              "wordStart": 6037,
-              "wordEnd": 6051
-            },
-            {
-              "offset": 6343,
+              "offset": 6207,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6344,
+              "offset": 6208,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6345,
+              "offset": 6209,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6346,
+              "offset": 6210,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6347,
+              "offset": 6211,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6348,
+              "offset": 6212,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6349,
+              "offset": 6213,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6350,
+              "offset": 6214,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6351,
+              "offset": 6215,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6352,
+              "offset": 6216,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6353,
+              "offset": 6217,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6354,
+              "offset": 6218,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6355,
+              "offset": 6219,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6356,
+              "offset": 6220,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6357,
+              "offset": 6221,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6358,
+              "offset": 6222,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6359,
+              "offset": 6223,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6360,
+              "offset": 6224,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6343,
-              "wordEnd": 6360
+              "wordStart": 6207,
+              "wordEnd": 6224
             },
             {
-              "offset": 6395,
+              "offset": 6259,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6396,
+              "offset": 6260,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6397,
+              "offset": 6261,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6398,
+              "offset": 6262,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6399,
+              "offset": 6263,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6400,
+              "offset": 6264,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6401,
+              "offset": 6265,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6402,
+              "offset": 6266,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6403,
+              "offset": 6267,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6404,
+              "offset": 6268,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6405,
+              "offset": 6269,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6406,
+              "offset": 6270,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6407,
+              "offset": 6271,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6408,
+              "offset": 6272,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6409,
+              "offset": 6273,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6410,
+              "offset": 6274,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6411,
+              "offset": 6275,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6412,
+              "offset": 6276,
               "kind": "method",
               "section": "BaseMethods",
               "name": "reqSeizeBodyDrill",
-              "wordStart": 6395,
-              "wordEnd": 6412
+              "wordStart": 6259,
+              "wordEnd": 6276
             },
             {
-              "offset": 6647,
+              "offset": 6511,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6648,
+              "offset": 6512,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6649,
+              "offset": 6513,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6650,
+              "offset": 6514,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6651,
+              "offset": 6515,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6652,
+              "offset": 6516,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6653,
+              "offset": 6517,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6654,
+              "offset": 6518,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6655,
+              "offset": 6519,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6656,
+              "offset": 6520,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6657,
+              "offset": 6521,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6658,
+              "offset": 6522,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6659,
+              "offset": 6523,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6647,
-              "wordEnd": 6659
+              "wordStart": 6511,
+              "wordEnd": 6523
             },
             {
-              "offset": 6717,
+              "offset": 6581,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6718,
+              "offset": 6582,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6719,
+              "offset": 6583,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6720,
+              "offset": 6584,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6721,
+              "offset": 6585,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6722,
+              "offset": 6586,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6723,
+              "offset": 6587,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6724,
+              "offset": 6588,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6725,
+              "offset": 6589,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6726,
+              "offset": 6590,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6727,
+              "offset": 6591,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6728,
+              "offset": 6592,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 6729,
+              "offset": 6593,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 6717,
-              "wordEnd": 6729
+              "wordStart": 6581,
+              "wordEnd": 6593
             },
             {
-              "offset": 7002,
+              "offset": 6866,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7003,
+              "offset": 6867,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7004,
+              "offset": 6868,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7005,
+              "offset": 6869,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7006,
+              "offset": 6870,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7007,
+              "offset": 6871,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7008,
+              "offset": 6872,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7009,
+              "offset": 6873,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7010,
+              "offset": 6874,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7011,
+              "offset": 6875,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7012,
+              "offset": 6876,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7013,
+              "offset": 6877,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7014,
+              "offset": 6878,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7015,
+              "offset": 6879,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7016,
+              "offset": 6880,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7017,
+              "offset": 6881,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7018,
+              "offset": 6882,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7019,
+              "offset": 6883,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7002,
-              "wordEnd": 7019
+              "wordStart": 6866,
+              "wordEnd": 6883
             },
             {
-              "offset": 7116,
+              "offset": 6980,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7117,
+              "offset": 6981,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7118,
+              "offset": 6982,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7119,
+              "offset": 6983,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7120,
+              "offset": 6984,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7121,
+              "offset": 6985,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7122,
+              "offset": 6986,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7123,
+              "offset": 6987,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7124,
+              "offset": 6988,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7125,
+              "offset": 6989,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7126,
+              "offset": 6990,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7127,
+              "offset": 6991,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7128,
+              "offset": 6992,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7129,
+              "offset": 6993,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7130,
+              "offset": 6994,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7131,
+              "offset": 6995,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7132,
+              "offset": 6996,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
             },
             {
-              "offset": 7133,
+              "offset": 6997,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyRelay",
-              "wordStart": 7116,
-              "wordEnd": 7133
+              "wordStart": 6980,
+              "wordEnd": 6997
+            },
+            {
+              "offset": 7201,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7202,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7203,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7204,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7205,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7206,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7207,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7208,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7209,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7210,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7211,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7212,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7213,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7214,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7215,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7216,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7217,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7218,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7219,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7220,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7221,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7201,
+              "wordEnd": 7221
+            },
+            {
+              "offset": 7318,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7319,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7320,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7321,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7322,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7323,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7324,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7325,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7326,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7327,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7328,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7329,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7330,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7331,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7332,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7333,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7334,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7335,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
+            },
+            {
+              "offset": 7336,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBodyIncoming",
+              "wordStart": 7318,
+              "wordEnd": 7338
             },
             {
               "offset": 7337,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
+              "wordStart": 7318,
+              "wordEnd": 7338
             },
             {
               "offset": 7338,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
+              "wordStart": 7318,
+              "wordEnd": 7338
             },
             {
-              "offset": 7339,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7340,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7341,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7342,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7343,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7344,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7345,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7346,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7347,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7348,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7349,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7350,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7351,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7352,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7353,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7354,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7355,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7356,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7357,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7337,
-              "wordEnd": 7357
-            },
-            {
-              "offset": 7454,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7455,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7456,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7457,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7458,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7459,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7460,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7461,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7462,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7463,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7464,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7465,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7466,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7467,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7468,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7469,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7470,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7471,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7472,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7473,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7474,
-              "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBodyIncoming",
-              "wordStart": 7454,
-              "wordEnd": 7474
-            },
-            {
-              "offset": 7679,
+              "offset": 7543,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7680,
+              "offset": 7544,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7681,
+              "offset": 7545,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7682,
+              "offset": 7546,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7683,
+              "offset": 7547,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7684,
+              "offset": 7548,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7685,
+              "offset": 7549,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7686,
+              "offset": 7550,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7687,
+              "offset": 7551,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7688,
+              "offset": 7552,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7689,
+              "offset": 7553,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7690,
+              "offset": 7554,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7691,
+              "offset": 7555,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7692,
+              "offset": 7556,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7693,
+              "offset": 7557,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7694,
+              "offset": 7558,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7695,
+              "offset": 7559,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7696,
+              "offset": 7560,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7679,
-              "wordEnd": 7696
+              "wordStart": 7543,
+              "wordEnd": 7560
             },
             {
-              "offset": 7747,
+              "offset": 7611,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7748,
+              "offset": 7612,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7749,
+              "offset": 7613,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7750,
+              "offset": 7614,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7751,
+              "offset": 7615,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7752,
+              "offset": 7616,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7753,
+              "offset": 7617,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7754,
+              "offset": 7618,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7755,
+              "offset": 7619,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7756,
+              "offset": 7620,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7757,
+              "offset": 7621,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7758,
+              "offset": 7622,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7759,
+              "offset": 7623,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7760,
+              "offset": 7624,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7761,
+              "offset": 7625,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7762,
+              "offset": 7626,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7763,
+              "offset": 7627,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             },
             {
-              "offset": 7764,
+              "offset": 7628,
               "kind": "method",
               "section": "CellMethods",
               "name": "seizeVerdictRelay",
-              "wordStart": 7747,
-              "wordEnd": 7764
+              "wordStart": 7611,
+              "wordEnd": 7628
             }
           ],
           "analyses": [
@@ -351701,7 +351413,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -351710,7 +351422,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -351779,7 +351491,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -351789,12 +351501,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -353258,7 +352965,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -353267,7 +352974,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -353336,7 +353043,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -353346,12 +353053,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -354815,7 +354517,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -354824,7 +354526,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -354898,7 +354600,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -354908,12 +354610,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -356372,7 +356069,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -356381,7 +356078,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -356450,7 +356147,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -356460,12 +356157,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -357929,7 +357621,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -357938,7 +357630,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -358007,7 +357699,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -358017,12 +357709,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -359486,7 +359173,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -359495,7 +359182,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -359564,7 +359251,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -359574,12 +359261,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -361038,7 +360720,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -361047,7 +360729,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -361121,7 +360803,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -361131,12 +360813,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -361179,1563 +360856,6 @@
                     [
                       5732,
                       5748
-                    ]
-                  ]
-                }
-              ],
-              "closureChecks": [
-                {
-                  "newName": "acceptedBountyId",
-                  "conflict": null
-                },
-                {
-                  "newName": "acceptorDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "acceptorName",
-                  "conflict": null
-                },
-                {
-                  "newName": "acceptorOffers",
-                  "conflict": null
-                },
-                {
-                  "newName": "accountName",
-                  "conflict": null
-                },
-                {
-                  "newName": "activityId",
-                  "conflict": null
-                },
-                {
-                  "newName": "activityMultChanged",
-                  "conflict": null
-                },
-                {
-                  "newName": "addItem",
-                  "conflict": null
-                },
-                {
-                  "newName": "addProgress",
-                  "conflict": null
-                },
-                {
-                  "newName": "aiState",
-                  "conflict": {
-                    "surface": "Properties",
-                    "name": "aiState",
-                    "line": 14,
-                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
-                  }
-                },
-                {
-                  "newName": "appearance",
-                  "conflict": null
-                },
-                {
-                  "newName": "applyPassiveSkill",
-                  "conflict": null
-                },
-                {
-                  "newName": "arenaState",
-                  "conflict": {
-                    "surface": "Properties",
-                    "name": "arenaState",
-                    "line": 57,
-                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
-                  }
-                },
-                {
-                  "newName": "arenaWins",
-                  "conflict": {
-                    "surface": "Properties",
-                    "name": "arenaWins",
-                    "line": 65,
-                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
-                  }
-                },
-                {
-                  "newName": "assignerDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "attachments",
-                  "conflict": null
-                },
-                {
-                  "newName": "attackPower",
-                  "conflict": null
-                },
-                {
-                  "newName": "avatars",
-                  "conflict": null
-                },
-                {
-                  "newName": "bag",
-                  "conflict": {
-                    "surface": "Components",
-                    "name": "bag",
-                    "line": 94,
-                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
-                  }
-                },
-                {
-                  "newName": "bannerText",
-                  "conflict": null
-                },
-                {
-                  "newName": "body",
-                  "conflict": null
-                },
-                {
-                  "newName": "bonus",
-                  "conflict": null
-                },
-                {
-                  "newName": "capacity",
-                  "conflict": null
-                },
-                {
-                  "newName": "castSkill",
-                  "conflict": null
-                },
-                {
-                  "newName": "category",
-                  "conflict": null
-                },
-                {
-                  "newName": "cellAddExperience",
-                  "conflict": null
-                },
-                {
-                  "newName": "charges",
-                  "conflict": null
-                },
-                {
-                  "newName": "coins",
-                  "conflict": null
-                },
-                {
-                  "newName": "containerBar",
-                  "conflict": {
-                    "surface": "Properties",
-                    "name": "containerBar",
-                    "line": 75,
-                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
-                  }
-                },
-                {
-                  "newName": "containerGrantItems",
-                  "conflict": null
-                },
-                {
-                  "newName": "containerSeedItems",
-                  "conflict": null
-                },
-                {
-                  "newName": "containerTakeFromBag",
-                  "conflict": null
-                },
-                {
-                  "newName": "contents",
-                  "conflict": null
-                },
-                {
-                  "newName": "costumeList",
-                  "conflict": null
-                },
-                {
-                  "newName": "count",
-                  "conflict": null
-                },
-                {
-                  "newName": "curCostume",
-                  "conflict": null
-                },
-                {
-                  "newName": "curTitle",
-                  "conflict": null
-                },
-                {
-                  "newName": "defId",
-                  "conflict": null
-                },
-                {
-                  "newName": "dungeonSpaceId",
-                  "conflict": null
-                },
-                {
-                  "newName": "endAt",
-                  "conflict": null
-                },
-                {
-                  "newName": "equipDepot",
-                  "conflict": null
-                },
-                {
-                  "newName": "equipGrantCost",
-                  "conflict": null
-                },
-                {
-                  "newName": "equipSeedItems",
-                  "conflict": null
-                },
-                {
-                  "newName": "equipSlots",
-                  "conflict": null
-                },
-                {
-                  "newName": "equipSpendCost",
-                  "conflict": null
-                },
-                {
-                  "newName": "experience",
-                  "conflict": null
-                },
-                {
-                  "newName": "firstRechargeDone",
-                  "conflict": null
-                },
-                {
-                  "newName": "flySpeed",
-                  "conflict": null
-                },
-                {
-                  "newName": "friendList",
-                  "conflict": null
-                },
-                {
-                  "newName": "gems",
-                  "conflict": null
-                },
-                {
-                  "newName": "goalCount",
-                  "conflict": null
-                },
-                {
-                  "newName": "goalParam",
-                  "conflict": null
-                },
-                {
-                  "newName": "goalType",
-                  "conflict": null
-                },
-                {
-                  "newName": "gold",
-                  "conflict": null
-                },
-                {
-                  "newName": "goods",
-                  "conflict": null
-                },
-                {
-                  "newName": "goodsRevision",
-                  "conflict": null
-                },
-                {
-                  "newName": "hiredMercId",
-                  "conflict": null
-                },
-                {
-                  "newName": "hp",
-                  "conflict": null
-                },
-                {
-                  "newName": "initiatorDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "initiatorName",
-                  "conflict": null
-                },
-                {
-                  "newName": "initiatorOffers",
-                  "conflict": null
-                },
-                {
-                  "newName": "itemId",
-                  "conflict": null
-                },
-                {
-                  "newName": "itemType",
-                  "conflict": null
-                },
-                {
-                  "newName": "items",
-                  "conflict": null
-                },
-                {
-                  "newName": "kind",
-                  "conflict": null
-                },
-                {
-                  "newName": "lastLoginTime",
-                  "conflict": null
-                },
-                {
-                  "newName": "leaderDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "leaderName",
-                  "conflict": null
-                },
-                {
-                  "newName": "level",
-                  "conflict": null
-                },
-                {
-                  "newName": "liveEntrants",
-                  "conflict": null
-                },
-                {
-                  "newName": "lootMode",
-                  "conflict": null
-                },
-                {
-                  "newName": "mailGrantItems",
-                  "conflict": null
-                },
-                {
-                  "newName": "mailState",
-                  "conflict": null
-                },
-                {
-                  "newName": "mailTakeItems",
-                  "conflict": null
-                },
-                {
-                  "newName": "mallAskStock",
-                  "conflict": null
-                },
-                {
-                  "newName": "mallBuy",
-                  "conflict": null
-                },
-                {
-                  "newName": "mallConsume",
-                  "conflict": null
-                },
-                {
-                  "newName": "mallSeedGold",
-                  "conflict": null
-                },
-                {
-                  "newName": "mana",
-                  "conflict": null
-                },
-                {
-                  "newName": "markDelivered",
-                  "conflict": null
-                },
-                {
-                  "newName": "maxHp",
-                  "conflict": null
-                },
-                {
-                  "newName": "members",
-                  "conflict": null
-                },
-                {
-                  "newName": "mercList",
-                  "conflict": null
-                },
-                {
-                  "newName": "monthlyCardUntil",
-                  "conflict": null
-                },
-                {
-                  "newName": "name",
-                  "conflict": {
-                    "surface": "Properties",
-                    "name": "name",
-                    "line": 46,
-                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
-                  }
-                },
-                {
-                  "newName": "npcKind",
-                  "conflict": null
-                },
-                {
-                  "newName": "onActivityAnnouncement",
-                  "conflict": null
-                },
-                {
-                  "newName": "onActivityDrop",
-                  "conflict": null
-                },
-                {
-                  "newName": "onActivityReward",
-                  "conflict": null
-                },
-                {
-                  "newName": "onAggro",
-                  "conflict": null
-                },
-                {
-                  "newName": "onArenaKill",
-                  "conflict": null
-                },
-                {
-                  "newName": "onAvatarDead",
-                  "conflict": null
-                },
-                {
-                  "newName": "onBagItemsTaken",
-                  "conflict": null
-                },
-                {
-                  "newName": "onBattleResult",
-                  "conflict": null
-                },
-                {
-                  "newName": "onBountyPosted",
-                  "conflict": null
-                },
-                {
-                  "newName": "onBountyResult",
-                  "conflict": null
-                },
-                {
-                  "newName": "onBuyResult",
-                  "conflict": null
-                },
-                {
-                  "newName": "onChatMessage",
-                  "conflict": null
-                },
-                {
-                  "newName": "onContainerItemsGranted",
-                  "conflict": null
-                },
-                {
-                  "newName": "onContainerOpened",
-                  "conflict": null
-                },
-                {
-                  "newName": "onContainerResult",
-                  "conflict": null
-                },
-                {
-                  "newName": "onCostumeGained",
-                  "conflict": null
-                },
-                {
-                  "newName": "onDamaged",
-                  "conflict": null
-                },
-                {
-                  "newName": "onDaoPartnerReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "onDaoProposal",
-                  "conflict": null
-                },
-                {
-                  "newName": "onDayReset",
-                  "conflict": null
-                },
-                {
-                  "newName": "onDungeonReady",
-                  "conflict": null
-                },
-                {
-                  "newName": "onEquipCostDone",
-                  "conflict": null
-                },
-                {
-                  "newName": "onFormationPlaced",
-                  "conflict": null
-                },
-                {
-                  "newName": "onHPChanged",
-                  "conflict": null
-                },
-                {
-                  "newName": "onItemGained",
-                  "conflict": null
-                },
-                {
-                  "newName": "onLevelUp",
-                  "conflict": null
-                },
-                {
-                  "newName": "onLoginOK",
-                  "conflict": null
-                },
-                {
-                  "newName": "onLootModeSet",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMailHeader",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMailItemsGranted",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMailItemsTaken",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMailList",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMailResult",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMallBuyDone",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMallGoods",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMallStockInfo",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMonsterNear",
-                  "conflict": null
-                },
-                {
-                  "newName": "onMove",
-                  "conflict": null
-                },
-                {
-                  "newName": "onNpcOffer",
-                  "conflict": null
-                },
-                {
-                  "newName": "onNpcOfferReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "onNpcSeen",
-                  "conflict": null
-                },
-                {
-                  "newName": "onNpcTalk",
-                  "conflict": null
-                },
-                {
-                  "newName": "onNpcTalkReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "onOfferRequest",
-                  "conflict": null
-                },
-                {
-                  "newName": "onPartyInvite",
-                  "conflict": null
-                },
-                {
-                  "newName": "onPartyLeave",
-                  "conflict": null
-                },
-                {
-                  "newName": "onPartyReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "onPartyRoster",
-                  "conflict": null
-                },
-                {
-                  "newName": "onPartyStartVote",
-                  "conflict": null
-                },
-                {
-                  "newName": "onPartyStartVoteReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "onPetAdopted",
-                  "conflict": null
-                },
-                {
-                  "newName": "onQuestBoardUpdated",
-                  "conflict": null
-                },
-                {
-                  "newName": "onQuestDeliver",
-                  "conflict": null
-                },
-                {
-                  "newName": "onRadarPush",
-                  "conflict": null
-                },
-                {
-                  "newName": "onRankBoard",
-                  "conflict": null
-                },
-                {
-                  "newName": "onRankBoardData",
-                  "conflict": null
-                },
-                {
-                  "newName": "onRankDrillReceipt",
-                  "conflict": null
-                },
-                {
-                  "newName": "onRankSelf",
-                  "conflict": null
-                },
-                {
-                  "newName": "onRankSelfData",
-                  "conflict": null
-                },
-                {
-                  "newName": "onRankedMatchFound",
-                  "conflict": null
-                },
-                {
-                  "newName": "onSectChat",
-                  "conflict": null
-                },
-                {
-                  "newName": "onSkillEvent",
-                  "conflict": null
-                },
-                {
-                  "newName": "onSocketGem",
-                  "conflict": null
-                },
-                {
-                  "newName": "onStrengthenResult",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTalismanGained",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTalk",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTaskAccepted",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTaskDelivered",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTaskProgress",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTitleGained",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTradeCancel",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTradeConfirm",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTradeEvent",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTradeInvite",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTradeLock",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTradeReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "onTradeSetOffer",
-                  "conflict": null
-                },
-                {
-                  "newName": "onUnsocketGem",
-                  "conflict": null
-                },
-                {
-                  "newName": "onWeekReset",
-                  "conflict": null
-                },
-                {
-                  "newName": "openTime",
-                  "conflict": null
-                },
-                {
-                  "newName": "ownerDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "ownerEntityId",
-                  "conflict": null
-                },
-                {
-                  "newName": "ownerId",
-                  "conflict": null
-                },
-                {
-                  "newName": "participants",
-                  "conflict": null
-                },
-                {
-                  "newName": "partnerDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "partnerName",
-                  "conflict": null
-                },
-                {
-                  "newName": "partyId",
-                  "conflict": null
-                },
-                {
-                  "newName": "pendingProposerDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "pendingProposerName",
-                  "conflict": null
-                },
-                {
-                  "newName": "petList",
-                  "conflict": null
-                },
-                {
-                  "newName": "posterDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "potions",
-                  "conflict": null
-                },
-                {
-                  "newName": "power",
-                  "conflict": null
-                },
-                {
-                  "newName": "progress",
-                  "conflict": null
-                },
-                {
-                  "newName": "questAddKill",
-                  "conflict": null
-                },
-                {
-                  "newName": "questBoard",
-                  "conflict": null
-                },
-                {
-                  "newName": "rankDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "rankPoints",
-                  "conflict": null
-                },
-                {
-                  "newName": "rankSelf",
-                  "conflict": null
-                },
-                {
-                  "newName": "rankSubmit",
-                  "conflict": null
-                },
-                {
-                  "newName": "rankTop",
-                  "conflict": null
-                },
-                {
-                  "newName": "realm",
-                  "conflict": null
-                },
-                {
-                  "newName": "realmReq",
-                  "conflict": null
-                },
-                {
-                  "newName": "receiveDamage",
-                  "conflict": null
-                },
-                {
-                  "newName": "recipientDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "recipientName",
-                  "conflict": null
-                },
-                {
-                  "newName": "redisOk",
-                  "conflict": null
-                },
-                {
-                  "newName": "regTime",
-                  "conflict": {
-                    "surface": "Properties",
-                    "name": "regTime",
-                    "line": 83,
-                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
-                  }
-                },
-                {
-                  "newName": "reqAcceptBounty",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqAcceptQuest",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqAcceptSectQuest",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqActivityDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqActivityJoin",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqActivitySet",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqAddFriend",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqAdoptPet",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqArenaEnter",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqAttack",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqBuyGoods",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqBuyMonthlyCard",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqCastSkill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqChatDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqChatMessage",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqClaimFirstRecharge",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqClaimMail",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqClaimVipReward",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqContainerDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqContainerList",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqContainerOpen",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqContainerPut",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqContainerTake",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqCreateAvatar",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqCreateParty",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqCreateSect",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqDaoPartnerReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqDaoProposal",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqDelFriend",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqDeleteMail",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqDeliverTask",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqDepotDeposit",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqDepotWithdraw",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqDismissMerc",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqEnterArena",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqEquipDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqEquipUnwear",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqEquipWear",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqFashionDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqForgeEquip",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqForgeTalisman",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqFriendDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqGoto",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqHeal",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqHireMerc",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqJoinRankedQueue",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqJoinSect",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqJoinSectByName",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqLearnSkill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqLeaveRankedQueue",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqLeaveSect",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqMailDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqMailFetch",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqMallDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqMallGoods",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqNpcDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqNpcScan",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqPartyDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqPartyInvite",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqPartyLeave",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqPartyReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqPartyStart",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqPartyStartReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqPlaceFormation",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqPostBounty",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqQuestDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqRadarPing",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqRankDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqRankQuery",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqRankSelf",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqRankSubmit",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqRecallPet",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqRideOff",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqRideOn",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSectChat",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSectDemote",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSectInvite",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSectKick",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSectPostQuest",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSectPromote",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSectRankDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSectSetDept",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSelectAvatar",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSendMail",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSetAppearance",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSetLootMode",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSkillDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSocketGem",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqStrengthenEquip",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSummonMerc",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSummonPet",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTakeNpcOffer",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTalkNpc",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTitleDrill",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTradeCancel",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTradeConfirm",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTradeInvite",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTradeLock",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTradeReply",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTradeSetOffer",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTurnInBounty",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqUnsocketGem",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqUseTalisman",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqWalkToNpc",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqWearCostume",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqWearTitle",
-                  "conflict": null
-                },
-                {
-                  "newName": "respawn",
-                  "conflict": null
-                },
-                {
-                  "newName": "rewardCoins",
-                  "conflict": null
-                },
-                {
-                  "newName": "rewardExp",
-                  "conflict": null
-                },
-                {
-                  "newName": "rewardGold",
-                  "conflict": null
-                },
-                {
-                  "newName": "rewardItemCount",
-                  "conflict": null
-                },
-                {
-                  "newName": "rewardItemId",
-                  "conflict": null
-                },
-                {
-                  "newName": "rewardXp",
-                  "conflict": null
-                },
-                {
-                  "newName": "rides",
-                  "conflict": null
-                },
-                {
-                  "newName": "ridingId",
-                  "conflict": null
-                },
-                {
-                  "newName": "sectId",
-                  "conflict": null
-                },
-                {
-                  "newName": "sectName",
-                  "conflict": null
-                },
-                {
-                  "newName": "senderDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "senderName",
-                  "conflict": null
-                },
-                {
-                  "newName": "setProgress",
-                  "conflict": null
-                },
-                {
-                  "newName": "setupArena",
-                  "conflict": null
-                },
-                {
-                  "newName": "setupDungeon",
-                  "conflict": null
-                },
-                {
-                  "newName": "sight",
-                  "conflict": null
-                },
-                {
-                  "newName": "skillSlots",
-                  "conflict": null
-                },
-                {
-                  "newName": "slot",
-                  "conflict": null
-                },
-                {
-                  "newName": "spaceIndex",
-                  "conflict": null
-                },
-                {
-                  "newName": "spaceKind",
-                  "conflict": null
-                },
-                {
-                  "newName": "startAt",
-                  "conflict": null
-                },
-                {
-                  "newName": "state",
-                  "conflict": null
-                },
-                {
-                  "newName": "strengthen",
-                  "conflict": null
-                },
-                {
-                  "newName": "tasks",
-                  "conflict": null
-                },
-                {
-                  "newName": "title",
-                  "conflict": null
-                },
-                {
-                  "newName": "titleList",
-                  "conflict": null
-                },
-                {
-                  "newName": "unrelated",
-                  "conflict": null
-                },
-                {
-                  "newName": "useTalismanBlast",
-                  "conflict": null
-                },
-                {
-                  "newName": "vipClaimDay",
-                  "conflict": null
-                },
-                {
-                  "newName": "vipLevel",
-                  "conflict": null
-                },
-                {
-                  "newName": "worldLevel",
-                  "conflict": null
-                },
-                {
-                  "newName": "zzRenameProbeNew",
-                  "conflict": null
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "section": "BaseMethods",
-              "name": "reqSeizeBodyRelay",
-              "conflictChecks": [
-                {
-                  "newName": "attrs",
-                  "conflict": null
-                },
-                {
-                  "newName": "bodyLevel",
-                  "conflict": null
-                },
-                {
-                  "newName": "dominantRoot",
-                  "conflict": null
-                },
-                {
-                  "newName": "onBodySeized",
-                  "conflict": null
-                },
-                {
-                  "newName": "onRealmUp",
-                  "conflict": null
-                },
-                {
-                  "newName": "onReincarnateStart",
-                  "conflict": null
-                },
-                {
-                  "newName": "onSeizeBodyGated",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "onSeizeBodyGated",
-                    "line": 154,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "onSeizeResult",
-                  "conflict": null
-                },
-                {
-                  "newName": "onSeizeVerdict",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "onSeizeVerdict",
-                    "line": 168,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "onSeizeVictim",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "onSeizeVictim",
-                    "line": 163,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "path",
-                  "conflict": null
-                },
-                {
-                  "newName": "race",
-                  "conflict": null
-                },
-                {
-                  "newName": "realm",
-                  "conflict": null
-                },
-                {
-                  "newName": "reincarnations",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqChoosePath",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqChoosePath",
-                    "line": 119,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "reqPathDrill",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqPathDrill",
-                    "line": 133,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "reqPractice",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqPractice",
-                    "line": 114,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "reqReincarnate",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqReincarnate",
-                    "line": 139,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "reqReincarnateDrill",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqReincarnateDrill",
-                    "line": 147,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "reqSeizeBody",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSeizeBodyDrill",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyDrill",
-                    "line": 176,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "reqSeizeBodyIncoming",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqSeizeBodyRelay",
-                  "conflict": null
-                },
-                {
-                  "newName": "reqTemperBody",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqTemperBody",
-                    "line": 125,
-                    "filePath": null
-                  }
-                },
-                {
-                  "newName": "seizeRealm",
-                  "conflict": null
-                },
-                {
-                  "newName": "seizeVerdictRelay",
-                  "conflict": null
-                },
-                {
-                  "newName": "seizedByDbid",
-                  "conflict": null
-                },
-                {
-                  "newName": "spiritRoots",
-                  "conflict": null
-                },
-                {
-                  "newName": "zzRenameProbeNew",
-                  "conflict": null
-                }
-              ],
-              "edits": [
-                {
-                  "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-                  "ranges": [
-                    [
-                      5753,
-                      5770
-                    ],
-                    [
-                      5867,
-                      5884
                     ]
                   ]
                 }
@@ -364157,7 +362277,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -364235,7 +362355,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -364245,12 +362365,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -364287,12 +362402,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
                   "ranges": [
                     [
-                      5889,
-                      5902
+                      5753,
+                      5766
                     ],
                     [
-                      5977,
-                      5990
+                      5841,
+                      5854
                     ]
                   ]
                 }
@@ -365718,7 +363833,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -365792,7 +363907,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "reqSeizeBodyDrill",
-                    "line": 176,
+                    "line": 170,
                     "filePath": null
                   }
                 },
@@ -365802,12 +363917,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -365844,12 +363954,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
                   "ranges": [
                     [
-                      5995,
-                      6009
+                      5859,
+                      5873
                     ],
                     [
-                      6037,
-                      6051
+                      5901,
+                      5915
                     ]
                   ]
                 }
@@ -367271,7 +365381,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVerdict",
-                    "line": 168,
+                    "line": 162,
                     "filePath": null
                   }
                 },
@@ -367280,7 +365390,7 @@
                   "conflict": {
                     "surface": "BaseMethods",
                     "name": "onSeizeVictim",
-                    "line": 163,
+                    "line": 157,
                     "filePath": null
                   }
                 },
@@ -367359,12 +365469,7 @@
                 },
                 {
                   "newName": "reqSeizeBodyRelay",
-                  "conflict": {
-                    "surface": "BaseMethods",
-                    "name": "reqSeizeBodyRelay",
-                    "line": 157,
-                    "filePath": null
-                  }
+                  "conflict": null
                 },
                 {
                   "newName": "reqTemperBody",
@@ -367401,12 +365506,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
                   "ranges": [
                     [
-                      6343,
-                      6360
+                      6207,
+                      6224
                     ],
                     [
-                      6395,
-                      6412
+                      6259,
+                      6276
                     ]
                   ]
                 }
@@ -368875,7 +366980,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": null
                   }
                 },
@@ -368884,7 +366989,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 193,
+                    "line": 187,
                     "filePath": null
                   }
                 },
@@ -368901,7 +367006,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": null
                   }
                 },
@@ -368923,12 +367028,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
                   "ranges": [
                     [
-                      6647,
-                      6659
+                      6511,
+                      6523
                     ],
                     [
-                      6717,
-                      6729
+                      6581,
+                      6593
                     ]
                   ]
                 }
@@ -370399,7 +368504,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": null
                   }
                 },
@@ -370412,7 +368517,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": null
                   }
                 },
@@ -370433,7 +368538,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": null
                   }
                 },
@@ -370455,12 +368560,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
                   "ranges": [
                     [
-                      7002,
-                      7019
+                      6866,
+                      6883
                     ],
                     [
-                      7116,
-                      7133
+                      6980,
+                      6997
                     ]
                   ]
                 }
@@ -371931,7 +370036,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": null
                   }
                 },
@@ -371948,7 +370053,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 193,
+                    "line": 187,
                     "filePath": null
                   }
                 },
@@ -371965,7 +370070,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "seizeVerdictRelay",
-                    "line": 211,
+                    "line": 205,
                     "filePath": null
                   }
                 },
@@ -371987,12 +370092,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
                   "ranges": [
                     [
-                      7337,
-                      7357
+                      7201,
+                      7221
                     ],
                     [
-                      7454,
-                      7474
+                      7318,
+                      7338
                     ]
                   ]
                 }
@@ -373463,7 +371568,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 185,
+                    "line": 179,
                     "filePath": null
                   }
                 },
@@ -373476,7 +371581,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyIncoming",
-                    "line": 202,
+                    "line": 196,
                     "filePath": null
                   }
                 },
@@ -373485,7 +371590,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBodyRelay",
-                    "line": 193,
+                    "line": 187,
                     "filePath": null
                   }
                 },
@@ -373519,12 +371624,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
                   "ranges": [
                     [
-                      7679,
-                      7696
+                      7543,
+                      7560
                     ],
                     [
-                      7747,
-                      7764
+                      7611,
+                      7628
                     ]
                   ]
                 }

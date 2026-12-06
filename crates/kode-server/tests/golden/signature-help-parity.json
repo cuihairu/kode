@@ -19173,7 +19173,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 185,
+              "line": 179,
               "section": "CellMethods",
               "exposed": true
             }
@@ -19243,7 +19243,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 193,
+              "line": 187,
               "section": "CellMethods",
               "exposed": false
             }
@@ -19483,7 +19483,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 193,
+              "line": 187,
               "section": "CellMethods",
               "exposed": false
             }
@@ -19701,7 +19701,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 211,
+              "line": 205,
               "section": "CellMethods",
               "exposed": false
             }
@@ -19992,7 +19992,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法(接收者 self.CellMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 211,
+              "line": 205,
               "section": "CellMethods",
               "exposed": false
             }
@@ -20780,7 +20780,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods) · **Exposed**: 可被客户端远程调用",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 176,
+              "line": 170,
               "section": "BaseMethods",
               "exposed": true
             }
@@ -24238,7 +24238,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 168,
+              "line": 162,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -24275,7 +24275,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 168,
+              "line": 162,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -24384,7 +24384,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 168,
+              "line": 162,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -24424,7 +24424,7 @@
             "documentation": "此调用是实体 def 声明的 CellMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 202,
+              "line": 196,
               "section": "CellMethods",
               "exposed": false
             }
@@ -24638,7 +24638,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法(接收者 self.BaseMethods)",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 163,
+              "line": 157,
               "section": "BaseMethods",
               "exposed": false
             }
@@ -24890,7 +24890,7 @@
             "documentation": "此调用是实体 def 声明的 BaseMethods 方法",
             "definition": {
               "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-              "line": 168,
+              "line": 162,
               "section": "BaseMethods",
               "exposed": false
             }
