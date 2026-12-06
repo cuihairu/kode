@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
   "fileCount": 64,
-  "symbolCount": 525,
+  "symbolCount": 526,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -7497,7 +7497,7 @@
               "character": 1
             },
             "end": {
-              "line": 131,
+              "line": 139,
               "character": 15
             }
           },
@@ -7641,6 +7641,32 @@
                 }
               },
               "children": []
+            },
+            {
+              "name": "reqReincarnateDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 136,
+                  "character": 2
+                },
+                "end": {
+                  "line": 138,
+                  "character": 24
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 136,
+                  "character": 2
+                },
+                "end": {
+                  "line": 136,
+                  "character": 23
+                }
+              },
+              "children": []
             }
           ]
         },
@@ -7650,21 +7676,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 133,
+              "line": 141,
               "character": 1
             },
             "end": {
-              "line": 141,
+              "line": 149,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 133,
+              "line": 141,
               "character": 1
             },
             "end": {
-              "line": 133,
+              "line": 141,
               "character": 14
             }
           },
@@ -7675,21 +7701,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 137,
+                  "line": 145,
                   "character": 2
                 },
                 "end": {
-                  "line": 140,
+                  "line": 148,
                   "character": 17
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 137,
+                  "line": 145,
                   "character": 2
                 },
                 "end": {
-                  "line": 137,
+                  "line": 145,
                   "character": 16
                 }
               },

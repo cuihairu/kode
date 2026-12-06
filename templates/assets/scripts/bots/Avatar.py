@@ -140,6 +140,14 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_pathDrillFired", False):
 			self._pathDrillFired = True
 			self.base.reqPathDrill()
+		# DEMO-GAME-056 reincarnation drill: same onEnterWorld arm --
+		# kill beats -> death -> samsara push -> this client confirms via
+		# onReincarnateStart -> settlement resets the body; the replayed
+		# boot (DB_RESET=0) starts from the persisted run counter, which
+		# is itself the restart-persistence anchor.
+		if self.base is not None and not getattr(self, "_reincDrillFired", False):
+			self._reincDrillFired = True
+			self.base.reqReincarnateDrill()
 
 	def onMoveOver(self, controllerId, userarg):
 		"""
@@ -542,10 +550,13 @@ class Avatar(KBEngine.Entity):
 		pass
 
 	def onReincarnateStart(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Samsara push (Cultivation.def ClientMethods, DEMO-GAME-056):
+		death reached this client and the flow awaits consent -- confirm
+		immediately (the settlement is server-side; the fresh body rides
+		the property updates)."""
+		INFO_MSG(f"bots Avatar[{self.id}] REINCARNATE START run={a1} -> reqReincarnate")
+		if self.base is not None:
+			self.base.reqReincarnate()
 
 
 	def onSeizeResult(self, a1):

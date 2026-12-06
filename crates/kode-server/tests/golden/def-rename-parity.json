@@ -2,9 +2,9 @@
   "generator": "kode-server dump-def-rename-golden",
   "workspaceCount": 5,
   "defFileCount": 64,
-  "symbolHitCount": 9605,
-  "analysisCount": 393,
-  "closureCheckCount": 127097,
+  "symbolHitCount": 9645,
+  "analysisCount": 394,
+  "closureCheckCount": 127784,
   "workspaces": [
     {
       "root": null,
@@ -3968,6 +3968,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -5407,6 +5411,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -6852,6 +6860,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -8281,6 +8293,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -9721,6 +9737,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -11155,6 +11175,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -14287,6 +14311,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -15757,6 +15785,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -17233,6 +17265,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -18703,6 +18739,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -20179,6 +20219,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -21652,6 +21696,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -23107,6 +23155,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -24568,6 +24620,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -26023,6 +26079,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -27667,6 +27727,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -30816,6 +30880,15 @@
                   }
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": {
                     "surface": "BaseMethods",
@@ -30910,7 +30983,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 138,
+                    "line": 146,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -33422,6 +33495,15 @@
                   }
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": {
                     "surface": "BaseMethods",
@@ -33516,7 +33598,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 138,
+                    "line": 146,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -36048,6 +36130,15 @@
                   }
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": {
                     "surface": "BaseMethods",
@@ -36142,7 +36233,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 138,
+                    "line": 146,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -38654,6 +38745,15 @@
                   }
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": {
                     "surface": "BaseMethods",
@@ -38748,7 +38848,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 138,
+                    "line": 146,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -41260,6 +41360,15 @@
                   }
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": {
                     "surface": "BaseMethods",
@@ -41354,7 +41463,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 138,
+                    "line": 146,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -43101,6 +43210,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -45586,6 +45699,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -47055,6 +47172,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -48530,6 +48651,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -49999,6 +50124,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -51474,6 +51603,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -52931,6 +53064,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -54385,6 +54522,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -56270,6 +56411,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -57720,6 +57865,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -59167,6 +59316,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -61186,6 +61339,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -62689,6 +62846,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -64198,6 +64359,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -65701,6 +65866,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -68529,6 +68698,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -69993,6 +70166,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -71463,6 +71640,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -72927,6 +73108,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -74397,6 +74582,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -75861,6 +76050,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -77331,6 +77524,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -78795,6 +78992,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -80951,6 +81152,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -82385,6 +82590,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -83825,6 +84034,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -85259,6 +85472,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -88018,6 +88235,15 @@
                   }
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
+                  }
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": {
                     "surface": "BaseMethods",
@@ -88112,7 +88338,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 138,
+                    "line": 146,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -89970,6 +90196,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -90014,7 +90244,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 138,
+                    "line": 146,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -91797,6 +92027,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -91841,7 +92075,7 @@
                   "conflict": {
                     "surface": "CellMethods",
                     "name": "reqSeizeBody",
-                    "line": 138,
+                    "line": 146,
                     "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def"
                   }
                 },
@@ -93812,6 +94046,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -95249,6 +95487,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -96683,6 +96925,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -100115,6 +100361,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -101581,6 +101831,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -103053,6 +103307,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -104519,6 +104777,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -105991,6 +106253,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -107460,6 +107726,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -108916,6 +109186,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -110378,6 +110652,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -111837,6 +112115,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -113293,6 +113575,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -115327,6 +115613,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -116787,6 +117077,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -118253,6 +118547,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -119713,6 +120011,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -121892,6 +122194,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -123336,6 +123642,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -124786,6 +125096,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -126233,6 +126547,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -127677,6 +127995,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -129707,6 +130029,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -131163,6 +131489,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -132625,6 +132955,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -134081,6 +134415,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -135853,6 +136191,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -137287,6 +137629,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -139512,6 +139858,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -140951,6 +141301,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -142396,6 +142750,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -143826,6 +144184,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -145263,6 +145625,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -147017,6 +147383,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -148479,6 +148849,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -150243,6 +150617,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -151705,6 +152083,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -153469,6 +153851,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -154931,6 +155317,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -156623,6 +157013,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -158077,6 +158471,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -162598,6 +162996,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -164109,6 +164511,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -165626,6 +166032,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -167137,6 +167547,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -168654,6 +169068,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -170165,6 +170583,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -171682,6 +172104,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -173193,6 +173619,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -174710,6 +175140,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -176221,6 +176655,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -177738,6 +178176,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -179249,6 +179691,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -180766,6 +181212,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -182277,6 +182727,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -183794,6 +184248,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -185245,6 +185703,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -186702,6 +187164,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -188153,6 +188619,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -192186,6 +192656,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -193649,6 +194123,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -195118,6 +195596,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -196581,6 +197063,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -198050,6 +198536,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -199513,6 +200003,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -200982,6 +201476,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -202435,6 +202933,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -203894,6 +204396,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -205347,6 +205853,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -206806,6 +207316,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -208259,6 +208773,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -210360,6 +210878,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -211841,6 +212363,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -213314,6 +213840,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -215290,6 +215820,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -216724,6 +217258,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -218164,6 +218702,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -219598,6 +220140,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -223439,6 +223985,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -224930,6 +225480,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -226427,6 +226981,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -227918,6 +228476,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -229415,6 +229977,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -230906,6 +231472,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -232403,6 +232973,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -233897,6 +234471,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -235383,6 +235961,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -237186,6 +237768,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -238651,6 +239237,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -241631,6 +242221,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -243103,6 +243697,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -244572,6 +245170,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -246052,6 +246654,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -247529,6 +248135,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -249003,6 +249613,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -255745,6 +256359,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -257246,6 +257864,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -258768,6 +259390,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -260259,6 +260885,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -261763,6 +262393,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -263277,6 +263911,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -264799,6 +265437,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -266290,6 +266932,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -267787,6 +268433,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -269281,6 +269931,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -270772,6 +271426,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -272294,6 +272952,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -273810,6 +274472,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -275332,6 +275998,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -276848,6 +277518,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -278370,6 +279044,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -279886,6 +280564,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -281408,6 +282090,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -282924,6 +283610,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -284446,6 +285136,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -285962,6 +286656,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -287484,6 +288182,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -289000,6 +289702,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -290522,6 +291228,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -292038,6 +292748,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -293560,6 +294274,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -295076,6 +295794,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -300079,6 +300801,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -301548,6 +302274,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -303048,6 +303778,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -304542,6 +305276,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -306042,6 +306780,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -307536,6 +308278,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -309036,6 +309782,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -310530,6 +311280,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -312030,6 +312784,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -313514,6 +314272,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -315004,6 +315766,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -316491,6 +317257,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -316780,7 +317550,7 @@
         },
         {
           "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "probeCount": 4947,
+          "probeCount": 5345,
           "symbolHits": [
             {
               "offset": 446,
@@ -320127,212 +320897,532 @@
               "wordEnd": 4603
             },
             {
-              "offset": 4838,
+              "offset": 4928,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4839,
+              "offset": 4929,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4840,
+              "offset": 4930,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4841,
+              "offset": 4931,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4842,
+              "offset": 4932,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4843,
+              "offset": 4933,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4844,
+              "offset": 4934,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4845,
+              "offset": 4935,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4846,
+              "offset": 4936,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4847,
+              "offset": 4937,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4848,
+              "offset": 4938,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4849,
+              "offset": 4939,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4850,
+              "offset": 4940,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4838,
-              "wordEnd": 4850
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4908,
+              "offset": 4941,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4909,
+              "offset": 4942,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4910,
+              "offset": 4943,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4911,
+              "offset": 4944,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4912,
+              "offset": 4945,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4913,
+              "offset": 4946,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4914,
+              "offset": 4947,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4928,
+              "wordEnd": 4947
             },
             {
-              "offset": 4915,
+              "offset": 4982,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
             },
             {
-              "offset": 4916,
+              "offset": 4983,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
             },
             {
-              "offset": 4917,
+              "offset": 4984,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
             },
             {
-              "offset": 4918,
+              "offset": 4985,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
             },
             {
-              "offset": 4919,
+              "offset": 4986,
               "kind": "method",
-              "section": "CellMethods",
-              "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
             },
             {
-              "offset": 4920,
+              "offset": 4987,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4988,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4989,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4990,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4991,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4992,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4993,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4994,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4995,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4996,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4997,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4998,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 4999,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 5000,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 5001,
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "wordStart": 4982,
+              "wordEnd": 5001
+            },
+            {
+              "offset": 5236,
               "kind": "method",
               "section": "CellMethods",
               "name": "reqSeizeBody",
-              "wordStart": 4908,
-              "wordEnd": 4920
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5237,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5238,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5239,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5240,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5241,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5242,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5243,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5244,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5245,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5246,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5247,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5248,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5236,
+              "wordEnd": 5248
+            },
+            {
+              "offset": 5306,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5307,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5308,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5309,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5310,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5311,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5312,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5313,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5314,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5315,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5316,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5317,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
+            },
+            {
+              "offset": 5318,
+              "kind": "method",
+              "section": "CellMethods",
+              "name": "reqSeizeBody",
+              "wordStart": 5306,
+              "wordEnd": 5318
             }
           ],
           "analyses": [
@@ -320429,6 +321519,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -321958,6 +323052,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -323474,6 +324572,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -324987,6 +326089,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -326511,6 +327617,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -328029,6 +329139,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -329558,6 +330672,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -331074,6 +332192,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -332567,6 +333689,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -334076,6 +335202,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -335559,6 +336689,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -337048,6 +338182,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -338534,6 +339672,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -340016,6 +341158,15 @@
                     "surface": "BaseMethods",
                     "name": "reqReincarnate",
                     "line": 129,
+                    "filePath": null
+                  }
+                },
+                {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
                     "filePath": null
                   }
                 },
@@ -341507,6 +342658,15 @@
                     "surface": "BaseMethods",
                     "name": "reqReincarnate",
                     "line": 129,
+                    "filePath": null
+                  }
+                },
+                {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
                     "filePath": null
                   }
                 },
@@ -343007,6 +344167,15 @@
                   }
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
+                    "filePath": null
+                  }
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -344489,6 +345658,15 @@
                     "surface": "BaseMethods",
                     "name": "reqReincarnate",
                     "line": 129,
+                    "filePath": null
+                  }
+                },
+                {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
                     "filePath": null
                   }
                 },
@@ -345984,6 +347162,15 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnateDrill",
+                    "line": 137,
+                    "filePath": null
+                  }
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -346020,6 +347207,1506 @@
                     [
                       4589,
                       4603
+                    ]
+                  ]
+                }
+              ],
+              "closureChecks": [
+                {
+                  "newName": "acceptedBountyId",
+                  "conflict": null
+                },
+                {
+                  "newName": "acceptorDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "acceptorName",
+                  "conflict": null
+                },
+                {
+                  "newName": "acceptorOffers",
+                  "conflict": null
+                },
+                {
+                  "newName": "accountName",
+                  "conflict": null
+                },
+                {
+                  "newName": "activityId",
+                  "conflict": null
+                },
+                {
+                  "newName": "activityMultChanged",
+                  "conflict": null
+                },
+                {
+                  "newName": "addItem",
+                  "conflict": null
+                },
+                {
+                  "newName": "addProgress",
+                  "conflict": null
+                },
+                {
+                  "newName": "aiState",
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "aiState",
+                    "line": 14,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def"
+                  }
+                },
+                {
+                  "newName": "appearance",
+                  "conflict": null
+                },
+                {
+                  "newName": "applyPassiveSkill",
+                  "conflict": null
+                },
+                {
+                  "newName": "arenaState",
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "arenaState",
+                    "line": 57,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
+                  }
+                },
+                {
+                  "newName": "arenaWins",
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "arenaWins",
+                    "line": 65,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
+                  }
+                },
+                {
+                  "newName": "assignerDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "attachments",
+                  "conflict": null
+                },
+                {
+                  "newName": "attackPower",
+                  "conflict": null
+                },
+                {
+                  "newName": "avatars",
+                  "conflict": null
+                },
+                {
+                  "newName": "bag",
+                  "conflict": {
+                    "surface": "Components",
+                    "name": "bag",
+                    "line": 94,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
+                  }
+                },
+                {
+                  "newName": "bannerText",
+                  "conflict": null
+                },
+                {
+                  "newName": "body",
+                  "conflict": null
+                },
+                {
+                  "newName": "bonus",
+                  "conflict": null
+                },
+                {
+                  "newName": "capacity",
+                  "conflict": null
+                },
+                {
+                  "newName": "castSkill",
+                  "conflict": null
+                },
+                {
+                  "newName": "category",
+                  "conflict": null
+                },
+                {
+                  "newName": "cellAddExperience",
+                  "conflict": null
+                },
+                {
+                  "newName": "charges",
+                  "conflict": null
+                },
+                {
+                  "newName": "coins",
+                  "conflict": null
+                },
+                {
+                  "newName": "containerBar",
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "containerBar",
+                    "line": 75,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
+                  }
+                },
+                {
+                  "newName": "containerGrantItems",
+                  "conflict": null
+                },
+                {
+                  "newName": "containerSeedItems",
+                  "conflict": null
+                },
+                {
+                  "newName": "containerTakeFromBag",
+                  "conflict": null
+                },
+                {
+                  "newName": "contents",
+                  "conflict": null
+                },
+                {
+                  "newName": "costumeList",
+                  "conflict": null
+                },
+                {
+                  "newName": "count",
+                  "conflict": null
+                },
+                {
+                  "newName": "curCostume",
+                  "conflict": null
+                },
+                {
+                  "newName": "curTitle",
+                  "conflict": null
+                },
+                {
+                  "newName": "defId",
+                  "conflict": null
+                },
+                {
+                  "newName": "dungeonSpaceId",
+                  "conflict": null
+                },
+                {
+                  "newName": "endAt",
+                  "conflict": null
+                },
+                {
+                  "newName": "equipDepot",
+                  "conflict": null
+                },
+                {
+                  "newName": "equipGrantCost",
+                  "conflict": null
+                },
+                {
+                  "newName": "equipSeedItems",
+                  "conflict": null
+                },
+                {
+                  "newName": "equipSlots",
+                  "conflict": null
+                },
+                {
+                  "newName": "equipSpendCost",
+                  "conflict": null
+                },
+                {
+                  "newName": "experience",
+                  "conflict": null
+                },
+                {
+                  "newName": "firstRechargeDone",
+                  "conflict": null
+                },
+                {
+                  "newName": "flySpeed",
+                  "conflict": null
+                },
+                {
+                  "newName": "friendList",
+                  "conflict": null
+                },
+                {
+                  "newName": "gems",
+                  "conflict": null
+                },
+                {
+                  "newName": "goalCount",
+                  "conflict": null
+                },
+                {
+                  "newName": "goalParam",
+                  "conflict": null
+                },
+                {
+                  "newName": "goalType",
+                  "conflict": null
+                },
+                {
+                  "newName": "gold",
+                  "conflict": null
+                },
+                {
+                  "newName": "goods",
+                  "conflict": null
+                },
+                {
+                  "newName": "goodsRevision",
+                  "conflict": null
+                },
+                {
+                  "newName": "hiredMercId",
+                  "conflict": null
+                },
+                {
+                  "newName": "hp",
+                  "conflict": null
+                },
+                {
+                  "newName": "initiatorDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "initiatorName",
+                  "conflict": null
+                },
+                {
+                  "newName": "initiatorOffers",
+                  "conflict": null
+                },
+                {
+                  "newName": "itemId",
+                  "conflict": null
+                },
+                {
+                  "newName": "itemType",
+                  "conflict": null
+                },
+                {
+                  "newName": "items",
+                  "conflict": null
+                },
+                {
+                  "newName": "kind",
+                  "conflict": null
+                },
+                {
+                  "newName": "lastLoginTime",
+                  "conflict": null
+                },
+                {
+                  "newName": "leaderDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "leaderName",
+                  "conflict": null
+                },
+                {
+                  "newName": "level",
+                  "conflict": null
+                },
+                {
+                  "newName": "liveEntrants",
+                  "conflict": null
+                },
+                {
+                  "newName": "lootMode",
+                  "conflict": null
+                },
+                {
+                  "newName": "mailGrantItems",
+                  "conflict": null
+                },
+                {
+                  "newName": "mailState",
+                  "conflict": null
+                },
+                {
+                  "newName": "mailTakeItems",
+                  "conflict": null
+                },
+                {
+                  "newName": "mallAskStock",
+                  "conflict": null
+                },
+                {
+                  "newName": "mallBuy",
+                  "conflict": null
+                },
+                {
+                  "newName": "mallConsume",
+                  "conflict": null
+                },
+                {
+                  "newName": "mallSeedGold",
+                  "conflict": null
+                },
+                {
+                  "newName": "mana",
+                  "conflict": null
+                },
+                {
+                  "newName": "markDelivered",
+                  "conflict": null
+                },
+                {
+                  "newName": "maxHp",
+                  "conflict": null
+                },
+                {
+                  "newName": "members",
+                  "conflict": null
+                },
+                {
+                  "newName": "mercList",
+                  "conflict": null
+                },
+                {
+                  "newName": "monthlyCardUntil",
+                  "conflict": null
+                },
+                {
+                  "newName": "name",
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "name",
+                    "line": 46,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
+                  }
+                },
+                {
+                  "newName": "npcKind",
+                  "conflict": null
+                },
+                {
+                  "newName": "onActivityAnnouncement",
+                  "conflict": null
+                },
+                {
+                  "newName": "onActivityDrop",
+                  "conflict": null
+                },
+                {
+                  "newName": "onActivityReward",
+                  "conflict": null
+                },
+                {
+                  "newName": "onAggro",
+                  "conflict": null
+                },
+                {
+                  "newName": "onArenaKill",
+                  "conflict": null
+                },
+                {
+                  "newName": "onAvatarDead",
+                  "conflict": null
+                },
+                {
+                  "newName": "onBagItemsTaken",
+                  "conflict": null
+                },
+                {
+                  "newName": "onBattleResult",
+                  "conflict": null
+                },
+                {
+                  "newName": "onBountyPosted",
+                  "conflict": null
+                },
+                {
+                  "newName": "onBountyResult",
+                  "conflict": null
+                },
+                {
+                  "newName": "onBuyResult",
+                  "conflict": null
+                },
+                {
+                  "newName": "onChatMessage",
+                  "conflict": null
+                },
+                {
+                  "newName": "onContainerItemsGranted",
+                  "conflict": null
+                },
+                {
+                  "newName": "onContainerOpened",
+                  "conflict": null
+                },
+                {
+                  "newName": "onContainerResult",
+                  "conflict": null
+                },
+                {
+                  "newName": "onCostumeGained",
+                  "conflict": null
+                },
+                {
+                  "newName": "onDamaged",
+                  "conflict": null
+                },
+                {
+                  "newName": "onDaoPartnerReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "onDaoProposal",
+                  "conflict": null
+                },
+                {
+                  "newName": "onDayReset",
+                  "conflict": null
+                },
+                {
+                  "newName": "onDungeonReady",
+                  "conflict": null
+                },
+                {
+                  "newName": "onEquipCostDone",
+                  "conflict": null
+                },
+                {
+                  "newName": "onFormationPlaced",
+                  "conflict": null
+                },
+                {
+                  "newName": "onHPChanged",
+                  "conflict": null
+                },
+                {
+                  "newName": "onItemGained",
+                  "conflict": null
+                },
+                {
+                  "newName": "onLevelUp",
+                  "conflict": null
+                },
+                {
+                  "newName": "onLoginOK",
+                  "conflict": null
+                },
+                {
+                  "newName": "onLootModeSet",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMailHeader",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMailItemsGranted",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMailItemsTaken",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMailList",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMailResult",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMallBuyDone",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMallGoods",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMallStockInfo",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMonsterNear",
+                  "conflict": null
+                },
+                {
+                  "newName": "onMove",
+                  "conflict": null
+                },
+                {
+                  "newName": "onNpcOffer",
+                  "conflict": null
+                },
+                {
+                  "newName": "onNpcOfferReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "onNpcSeen",
+                  "conflict": null
+                },
+                {
+                  "newName": "onNpcTalk",
+                  "conflict": null
+                },
+                {
+                  "newName": "onNpcTalkReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "onOfferRequest",
+                  "conflict": null
+                },
+                {
+                  "newName": "onPartyInvite",
+                  "conflict": null
+                },
+                {
+                  "newName": "onPartyLeave",
+                  "conflict": null
+                },
+                {
+                  "newName": "onPartyReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "onPartyRoster",
+                  "conflict": null
+                },
+                {
+                  "newName": "onPartyStartVote",
+                  "conflict": null
+                },
+                {
+                  "newName": "onPartyStartVoteReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "onPetAdopted",
+                  "conflict": null
+                },
+                {
+                  "newName": "onQuestBoardUpdated",
+                  "conflict": null
+                },
+                {
+                  "newName": "onQuestDeliver",
+                  "conflict": null
+                },
+                {
+                  "newName": "onRadarPush",
+                  "conflict": null
+                },
+                {
+                  "newName": "onRankBoard",
+                  "conflict": null
+                },
+                {
+                  "newName": "onRankBoardData",
+                  "conflict": null
+                },
+                {
+                  "newName": "onRankDrillReceipt",
+                  "conflict": null
+                },
+                {
+                  "newName": "onRankSelf",
+                  "conflict": null
+                },
+                {
+                  "newName": "onRankSelfData",
+                  "conflict": null
+                },
+                {
+                  "newName": "onRankedMatchFound",
+                  "conflict": null
+                },
+                {
+                  "newName": "onSectChat",
+                  "conflict": null
+                },
+                {
+                  "newName": "onSkillEvent",
+                  "conflict": null
+                },
+                {
+                  "newName": "onSocketGem",
+                  "conflict": null
+                },
+                {
+                  "newName": "onStrengthenResult",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTalismanGained",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTalk",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTaskAccepted",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTaskDelivered",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTaskProgress",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTitleGained",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTradeCancel",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTradeConfirm",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTradeEvent",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTradeInvite",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTradeLock",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTradeReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "onTradeSetOffer",
+                  "conflict": null
+                },
+                {
+                  "newName": "onUnsocketGem",
+                  "conflict": null
+                },
+                {
+                  "newName": "onWeekReset",
+                  "conflict": null
+                },
+                {
+                  "newName": "openTime",
+                  "conflict": null
+                },
+                {
+                  "newName": "ownerDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "ownerEntityId",
+                  "conflict": null
+                },
+                {
+                  "newName": "ownerId",
+                  "conflict": null
+                },
+                {
+                  "newName": "participants",
+                  "conflict": null
+                },
+                {
+                  "newName": "partnerDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "partnerName",
+                  "conflict": null
+                },
+                {
+                  "newName": "partyId",
+                  "conflict": null
+                },
+                {
+                  "newName": "pendingProposerDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "pendingProposerName",
+                  "conflict": null
+                },
+                {
+                  "newName": "petList",
+                  "conflict": null
+                },
+                {
+                  "newName": "posterDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "potions",
+                  "conflict": null
+                },
+                {
+                  "newName": "power",
+                  "conflict": null
+                },
+                {
+                  "newName": "progress",
+                  "conflict": null
+                },
+                {
+                  "newName": "questAddKill",
+                  "conflict": null
+                },
+                {
+                  "newName": "questBoard",
+                  "conflict": null
+                },
+                {
+                  "newName": "rankDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "rankPoints",
+                  "conflict": null
+                },
+                {
+                  "newName": "rankSelf",
+                  "conflict": null
+                },
+                {
+                  "newName": "rankSubmit",
+                  "conflict": null
+                },
+                {
+                  "newName": "rankTop",
+                  "conflict": null
+                },
+                {
+                  "newName": "realm",
+                  "conflict": null
+                },
+                {
+                  "newName": "realmReq",
+                  "conflict": null
+                },
+                {
+                  "newName": "receiveDamage",
+                  "conflict": null
+                },
+                {
+                  "newName": "recipientDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "recipientName",
+                  "conflict": null
+                },
+                {
+                  "newName": "redisOk",
+                  "conflict": null
+                },
+                {
+                  "newName": "regTime",
+                  "conflict": {
+                    "surface": "Properties",
+                    "name": "regTime",
+                    "line": 83,
+                    "filePath": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def"
+                  }
+                },
+                {
+                  "newName": "reqAcceptBounty",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqAcceptQuest",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqAcceptSectQuest",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqActivityDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqActivityJoin",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqActivitySet",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqAddFriend",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqAdoptPet",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqArenaEnter",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqAttack",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqBuyGoods",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqBuyMonthlyCard",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqCastSkill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqChatDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqChatMessage",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqClaimFirstRecharge",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqClaimMail",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqClaimVipReward",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqContainerDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqContainerList",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqContainerOpen",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqContainerPut",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqContainerTake",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqCreateAvatar",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqCreateParty",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqCreateSect",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqDaoPartnerReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqDaoProposal",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqDelFriend",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqDeleteMail",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqDeliverTask",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqDepotDeposit",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqDepotWithdraw",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqDismissMerc",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqEnterArena",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqEquipDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqEquipUnwear",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqEquipWear",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqFashionDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqForgeEquip",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqForgeTalisman",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqFriendDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqGoto",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqHeal",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqHireMerc",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqJoinRankedQueue",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqJoinSect",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqJoinSectByName",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqLearnSkill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqLeaveRankedQueue",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqLeaveSect",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqMailDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqMailFetch",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqMallDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqMallGoods",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqNpcDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqNpcScan",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqPartyDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqPartyInvite",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqPartyLeave",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqPartyReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqPartyStart",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqPartyStartReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqPlaceFormation",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqPostBounty",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqQuestDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqRadarPing",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqRankDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqRankQuery",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqRankSelf",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqRankSubmit",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqRecallPet",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqRideOff",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqRideOn",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSectChat",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSectDemote",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSectInvite",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSectKick",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSectPostQuest",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSectPromote",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSectRankDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSectSetDept",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSelectAvatar",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSendMail",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSetAppearance",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSetLootMode",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSkillDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSocketGem",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqStrengthenEquip",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSummonMerc",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSummonPet",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTakeNpcOffer",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTalkNpc",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTitleDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTradeCancel",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTradeConfirm",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTradeInvite",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTradeLock",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTradeReply",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTradeSetOffer",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTurnInBounty",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqUnsocketGem",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqUseTalisman",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqWalkToNpc",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqWearCostume",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqWearTitle",
+                  "conflict": null
+                },
+                {
+                  "newName": "respawn",
+                  "conflict": null
+                },
+                {
+                  "newName": "rewardCoins",
+                  "conflict": null
+                },
+                {
+                  "newName": "rewardExp",
+                  "conflict": null
+                },
+                {
+                  "newName": "rewardGold",
+                  "conflict": null
+                },
+                {
+                  "newName": "rewardItemCount",
+                  "conflict": null
+                },
+                {
+                  "newName": "rewardItemId",
+                  "conflict": null
+                },
+                {
+                  "newName": "rewardXp",
+                  "conflict": null
+                },
+                {
+                  "newName": "rides",
+                  "conflict": null
+                },
+                {
+                  "newName": "ridingId",
+                  "conflict": null
+                },
+                {
+                  "newName": "sectId",
+                  "conflict": null
+                },
+                {
+                  "newName": "sectName",
+                  "conflict": null
+                },
+                {
+                  "newName": "senderDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "senderName",
+                  "conflict": null
+                },
+                {
+                  "newName": "setProgress",
+                  "conflict": null
+                },
+                {
+                  "newName": "setupArena",
+                  "conflict": null
+                },
+                {
+                  "newName": "setupDungeon",
+                  "conflict": null
+                },
+                {
+                  "newName": "sight",
+                  "conflict": null
+                },
+                {
+                  "newName": "skillSlots",
+                  "conflict": null
+                },
+                {
+                  "newName": "slot",
+                  "conflict": null
+                },
+                {
+                  "newName": "spaceIndex",
+                  "conflict": null
+                },
+                {
+                  "newName": "spaceKind",
+                  "conflict": null
+                },
+                {
+                  "newName": "startAt",
+                  "conflict": null
+                },
+                {
+                  "newName": "state",
+                  "conflict": null
+                },
+                {
+                  "newName": "strengthen",
+                  "conflict": null
+                },
+                {
+                  "newName": "tasks",
+                  "conflict": null
+                },
+                {
+                  "newName": "title",
+                  "conflict": null
+                },
+                {
+                  "newName": "titleList",
+                  "conflict": null
+                },
+                {
+                  "newName": "unrelated",
+                  "conflict": null
+                },
+                {
+                  "newName": "useTalismanBlast",
+                  "conflict": null
+                },
+                {
+                  "newName": "vipClaimDay",
+                  "conflict": null
+                },
+                {
+                  "newName": "vipLevel",
+                  "conflict": null
+                },
+                {
+                  "newName": "worldLevel",
+                  "conflict": null
+                },
+                {
+                  "newName": "zzRenameProbeNew",
+                  "conflict": null
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "section": "BaseMethods",
+              "name": "reqReincarnateDrill",
+              "conflictChecks": [
+                {
+                  "newName": "attrs",
+                  "conflict": null
+                },
+                {
+                  "newName": "bodyLevel",
+                  "conflict": null
+                },
+                {
+                  "newName": "dominantRoot",
+                  "conflict": null
+                },
+                {
+                  "newName": "onBodySeized",
+                  "conflict": null
+                },
+                {
+                  "newName": "onRealmUp",
+                  "conflict": null
+                },
+                {
+                  "newName": "onReincarnateStart",
+                  "conflict": null
+                },
+                {
+                  "newName": "onSeizeResult",
+                  "conflict": null
+                },
+                {
+                  "newName": "path",
+                  "conflict": null
+                },
+                {
+                  "newName": "race",
+                  "conflict": null
+                },
+                {
+                  "newName": "realm",
+                  "conflict": null
+                },
+                {
+                  "newName": "reincarnations",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqChoosePath",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqChoosePath",
+                    "line": 109,
+                    "filePath": null
+                  }
+                },
+                {
+                  "newName": "reqPathDrill",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqPathDrill",
+                    "line": 123,
+                    "filePath": null
+                  }
+                },
+                {
+                  "newName": "reqPractice",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqPractice",
+                    "line": 104,
+                    "filePath": null
+                  }
+                },
+                {
+                  "newName": "reqReincarnate",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqReincarnate",
+                    "line": 129,
+                    "filePath": null
+                  }
+                },
+                {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqSeizeBody",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqTemperBody",
+                  "conflict": {
+                    "surface": "BaseMethods",
+                    "name": "reqTemperBody",
+                    "line": 115,
+                    "filePath": null
+                  }
+                },
+                {
+                  "newName": "seizedByDbid",
+                  "conflict": null
+                },
+                {
+                  "newName": "spiritRoots",
+                  "conflict": null
+                },
+                {
+                  "newName": "zzRenameProbeNew",
+                  "conflict": null
+                }
+              ],
+              "edits": [
+                {
+                  "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+                  "ranges": [
+                    [
+                      4928,
+                      4947
+                    ],
+                    [
+                      4982,
+                      5001
                     ]
                   ]
                 }
@@ -347460,6 +350147,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSeizeBody",
                   "conflict": null
                 },
@@ -347485,12 +350176,12 @@
                   "file": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
                   "ranges": [
                     [
-                      4838,
-                      4850
+                      5236,
+                      5248
                     ],
                     [
-                      4908,
-                      4920
+                      5306,
+                      5318
                     ]
                   ]
                 }
@@ -353900,6 +356591,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -355377,6 +358072,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -356841,6 +359540,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -358356,6 +361059,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -359865,6 +362572,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -361380,6 +364091,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -362889,6 +365604,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -364404,6 +367123,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -365913,6 +368636,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -367428,6 +370155,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -368937,6 +371668,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -370452,6 +373187,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -371964,6 +374703,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -373448,6 +376191,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -374938,6 +377685,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -376422,6 +379173,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -379484,6 +382239,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -380963,6 +383722,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -382453,6 +385216,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -383917,6 +386684,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -385397,6 +388168,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -386874,6 +389649,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -388348,6 +391127,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -390394,6 +393177,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -391858,6 +394645,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -396022,6 +398813,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -397499,6 +400294,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -398973,6 +401772,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -400473,6 +403276,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -401967,6 +404774,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -403467,6 +406278,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -404961,6 +407776,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -406461,6 +409280,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -407955,6 +410778,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -409455,6 +412282,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -410937,6 +413768,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -412416,6 +415251,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -414896,6 +417735,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -416378,6 +419221,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -417852,6 +420699,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -419332,6 +422183,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -420806,6 +423661,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -424617,6 +427476,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -426086,6 +428949,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -427591,6 +430458,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -429090,6 +431961,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -430595,6 +433470,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -432094,6 +434973,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -433599,6 +436482,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -435101,6 +437988,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -436580,6 +439471,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -438065,6 +440960,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -439547,6 +442446,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -441026,6 +443929,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -444344,6 +447251,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -445818,6 +448729,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -447313,6 +450228,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -448800,6 +451719,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -450274,6 +453197,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -451754,6 +454681,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -453228,6 +456159,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -457597,6 +460532,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -459076,6 +462015,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -460561,6 +463504,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -462040,6 +464987,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -463545,6 +466496,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -465044,6 +467999,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -466549,6 +469508,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -468048,6 +471011,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -469553,6 +472520,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -471052,6 +474023,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -472557,6 +475532,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -474056,6 +477035,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -476488,6 +479471,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -477952,6 +480939,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -479432,6 +482423,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -480909,6 +483904,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -482383,6 +485382,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -486750,6 +489753,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -488229,6 +491236,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -489714,6 +492725,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -491193,6 +494208,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -492678,6 +495697,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -494152,6 +497175,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -495647,6 +498674,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -497136,6 +500167,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -498631,6 +501666,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -500120,6 +503159,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -501615,6 +504658,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -503104,6 +506151,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -504693,6 +507744,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -508176,6 +511231,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -509645,6 +512704,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -511145,6 +514208,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -512639,6 +515706,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -514139,6 +517210,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -515633,6 +518708,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -517133,6 +520212,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -518630,6 +521713,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -520124,6 +523211,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -522353,6 +525444,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSectChat",
                   "conflict": null
                 },
@@ -523840,6 +526935,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSectChat",
                   "conflict": null
                 },
@@ -525299,6 +528398,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -526774,6 +529877,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqSectChat",
                   "conflict": null
                 },
@@ -528243,6 +531350,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -532684,6 +535795,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -534166,6 +537281,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -535630,6 +538749,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -537150,6 +540273,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -538664,6 +541791,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -540184,6 +543315,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -541698,6 +544833,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -543218,6 +546357,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -544732,6 +547875,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -546252,6 +549399,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -547766,6 +550917,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -549286,6 +552441,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -550803,6 +553962,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -552317,6 +555480,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -555572,6 +558739,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -557041,6 +560212,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -558531,6 +561706,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -560015,6 +563194,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -561505,6 +564688,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -562989,6 +566176,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -564479,6 +567670,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -565961,6 +569156,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -567440,6 +570639,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -573514,6 +576717,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -575013,6 +578220,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -576523,6 +579734,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -578027,6 +581242,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -579537,6 +582756,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -581036,6 +584259,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -582541,6 +585768,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -584020,6 +587251,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -585505,6 +588740,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -586987,6 +590226,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -588466,6 +591709,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -589971,6 +593218,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -591470,6 +594721,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -592975,6 +596230,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -594474,6 +597733,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -595979,6 +599242,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -597478,6 +600745,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -598983,6 +602254,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -600485,6 +603760,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -601959,6 +605238,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -604656,6 +607939,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -606143,6 +609430,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -607636,6 +610927,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -609123,6 +612418,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -610616,6 +613915,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -612103,6 +615406,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -613596,6 +616903,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -615086,6 +618397,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -616528,6 +619843,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -619062,6 +622381,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -620534,6 +623857,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -622003,6 +625330,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -623480,6 +626811,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -626851,6 +630186,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -628320,6 +631659,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -629810,6 +633153,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -631294,6 +634641,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -632784,6 +636135,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -634268,6 +637623,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {
@@ -635758,6 +639117,10 @@
                   "conflict": null
                 },
                 {
+                  "newName": "reqReincarnateDrill",
+                  "conflict": null
+                },
+                {
                   "newName": "reqRideOff",
                   "conflict": null
                 },
@@ -637232,6 +640595,10 @@
                 },
                 {
                   "newName": "reqReincarnate",
+                  "conflict": null
+                },
+                {
+                  "newName": "reqReincarnateDrill",
                   "conflict": null
                 },
                 {

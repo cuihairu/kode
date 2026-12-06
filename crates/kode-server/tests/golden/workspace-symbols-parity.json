@@ -1,10 +1,10 @@
 {
   "generator": "kode-server dump-workspace-symbols-golden",
   "rootCount": 34,
-  "symbolCount": 363,
-  "probeCount": 431,
-  "hitCount": 2153,
-  "universeCount": 712,
+  "symbolCount": 364,
+  "probeCount": 432,
+  "hitCount": 2161,
+  "universeCount": 714,
   "probes": [
     {
       "prefix": "",
@@ -2035,6 +2035,15 @@
           "line": 129
         },
         {
+          "symbolName": "reqReincarnateDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 137
+        },
+        {
           "symbolName": "reqRideOff",
           "kind": "method",
           "section": "BaseMethods",
@@ -2131,7 +2140,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 138
+          "line": 146
         },
         {
           "symbolName": "reqSendMail",
@@ -4852,6 +4861,15 @@
           "line": 129
         },
         {
+          "symbolName": "reqReincarnateDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 137
+        },
+        {
           "symbolName": "reqRideOff",
           "kind": "method",
           "section": "BaseMethods",
@@ -4948,7 +4966,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 138
+          "line": 146
         },
         {
           "symbolName": "reqSendMail",
@@ -15434,6 +15452,15 @@
           "line": 129
         },
         {
+          "symbolName": "reqReincarnateDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 137
+        },
+        {
           "symbolName": "reqRideOff",
           "kind": "method",
           "section": "BaseMethods",
@@ -15530,7 +15557,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 138
+          "line": 146
         },
         {
           "symbolName": "reqSendMail",
@@ -16505,6 +16532,15 @@
           "line": 129
         },
         {
+          "symbolName": "reqReincarnateDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 137
+        },
+        {
           "symbolName": "reqRideOff",
           "kind": "method",
           "section": "BaseMethods",
@@ -16601,7 +16637,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 138
+          "line": 146
         },
         {
           "symbolName": "reqSendMail",
@@ -18923,6 +18959,15 @@
           "line": 129
         },
         {
+          "symbolName": "reqReincarnateDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 137
+        },
+        {
           "symbolName": "reqReincarnate",
           "kind": "method",
           "section": "BaseMethods",
@@ -18930,6 +18975,38 @@
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
           "line": 129
+        },
+        {
+          "symbolName": "reqReincarnateDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 137
+        }
+      ]
+    },
+    {
+      "prefix": "reqReincarnateDrill",
+      "hits": [
+        {
+          "symbolName": "reqReincarnateDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Avatar",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 137
+        },
+        {
+          "symbolName": "reqReincarnateDrill",
+          "kind": "method",
+          "section": "BaseMethods",
+          "rootName": "Monster",
+          "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
+          "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
+          "line": 137
         }
       ]
     },
@@ -19173,7 +19250,7 @@
           "rootName": "Avatar",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Avatar.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 138
+          "line": 146
         },
         {
           "symbolName": "reqSeizeBody",
@@ -19182,7 +19259,7 @@
           "rootName": "Monster",
           "rootDefFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/Monster.def",
           "defFile": "tests/fixtures/kbengine-demo-assets/scripts/entity_defs/interfaces/Cultivation.def",
-          "line": 138
+          "line": 146
         }
       ]
     },

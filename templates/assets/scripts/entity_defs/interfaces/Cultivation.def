@@ -129,6 +129,14 @@
 		<reqReincarnate>
 			<Exposed> true </Exposed>
 		</reqReincarnate>
+		<!-- Acceptance drill entry (DEMO-GAME-056): armed from the bots
+		     onEnterWorld (the mail window never fires on a DB_RESET
+		     boot). Exposed declaration is mandatory -- a bots call to an
+		     undeclared base method dies silently (the reqMallDrill /
+		     reqFashionDrill / reqPathDrill family lesson). -->
+		<reqReincarnateDrill>
+			<Exposed> true </Exposed>
+		</reqReincarnateDrill>
 	</BaseMethods>
 
 	<CellMethods>

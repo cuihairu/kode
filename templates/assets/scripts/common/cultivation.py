@@ -465,6 +465,30 @@ def path_attr_bonus(path, body_level):
     return add_bonus(dict(PATH_ATTR_FLAT[path]), temper_bonus(body_level, path))
 
 
+# ---- Reincarnation / samsara (DEMO-GAME-056) ----
+
+# Settlement shape: the run counter itself lives on the def property
+# (Persistent); the pool pays the samsara toll, the realm is recomputed
+# from the shrunk pool, and the cultivator gets a fresh flesh body
+# (tempering stage back to zero). The chosen path survives -- the dao
+# heart is not flesh.
+REINCARNATE_EXP_TOLL = 2
+REINCARNATE_BODY_LEVEL = 0
+
+
+def reincarnate_experience(experience):
+    # Experience surviving rebirth: half, floored (integer pool).
+    return experience // REINCARNATE_EXP_TOLL
+
+
+def reincarnate_settlement(experience):
+    # (experience, realm) after rebirth: apply the toll, then recompute
+    # the realm from the shrunk pool with the shared realm rules. A pool
+    # sitting just above a threshold drops realms across rebirth.
+    new_exp = reincarnate_experience(experience)
+    return new_exp, realm_of(new_exp)[0]
+
+
 # ---- Title milestones (DEMO-GAME-051) ----
 
 # realm -> title granted on first reaching it (server-side grant table;

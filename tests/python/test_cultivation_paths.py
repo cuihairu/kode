@@ -79,3 +79,22 @@ def test_trait_pct_face_is_per_path():
     assert cultivation.PATH_TRAIT_PCT[cultivation.PATH_SWORD] == \
         {"skillDamage": 15}
     assert cultivation.PATH_TRAIT_PCT[cultivation.PATH_BODY] == {}
+
+
+def test_reincarnation_toll_and_realm_recompute():
+    assert cultivation.reincarnate_experience(0) == 0
+    assert cultivation.reincarnate_experience(101) == 50
+    # A pool just above a threshold drops realms across rebirth:
+    # 900 enters NascentSoul, the halved pool 450 sits in GoldenCore.
+    assert cultivation.realm_of(900)[0] == 3
+    exp, realm = cultivation.reincarnate_settlement(900)
+    assert exp == 450
+    assert realm == 2
+    assert realm == cultivation.realm_of(exp)[0]
+
+
+def test_reincarnation_constants_shape():
+    # Fresh flesh body: the tempering stage restarts at zero while the
+    # chosen path survives (the dao heart is not flesh).
+    assert cultivation.REINCARNATE_BODY_LEVEL == 0
+    assert cultivation.REINCARNATE_EXP_TOLL == 2

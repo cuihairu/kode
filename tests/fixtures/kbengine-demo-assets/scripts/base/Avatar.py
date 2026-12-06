@@ -91,6 +91,11 @@ TIMER_TITLE_DRILL = 15
 TIMER_FASHION_DRILL = 16
 TIMER_MALL_DRILL = 17
 TIMER_PATH_DRILL = 18
+# Reincarnation (DEMO-GAME-056): unconfirmed-soul fallback settle timer
+# (a client that never confirms drifts back on the old auto-respawn
+# cadence) + the acceptance drill stage machine.
+TIMER_REINCARNATE = 19
+TIMER_REINC_DRILL = 20
 # Deferred space entry retry (held-cell teardown finished while the target
 # space was momentarily not ready; 2026-12-03 boot finding: the dungeon
 # relay raced the registry and members sat in pending limbo forever).
@@ -112,6 +117,15 @@ PATH_DRILL_POLL_SECS = 1.0
 PATH_DRILL_PATH_ID = 1
 PATH_DRILL_TEMPERS = 3
 PATH_DRILL_SEED_GOLD = 1000
+
+# Reincarnation drill (DEMO-GAME-056): kill beats hammer the cell with
+# one lethal receiveDamage per beat (the 10s spawn guard swallows the
+# early ones) until the death lands; DONE is emitted off the run counter
+# alone. Beats wait for the 055 path drill to disarm first so the
+# final DB row shape stays deterministic (tempered body, then the fresh
+# body of rebirth).
+REINC_DRILL_POLL_SECS = 1.0
+REINC_DRILL_DAMAGE = 10000
 
 # Fashion face (DEMO-GAME-053/054): the APPEARANCE FIXED_DICT slot keys in
 # wire order (types.xml), and the sample look the fashion drill paints on.
@@ -269,15 +283,53 @@ class Avatar(KBEngine.Proxy):
 	def onAvatarDead(self):
 		"""
 		KBEngine method. (Avatar.def BaseMethods, cell-side death settlement callback)
-		Destroy the cell (destroyCellEntity is a base-face API; cellapp scripts have
-		no such method) + schedule the respawn timer: after DEMO_RESPAWN_DELAY,
-		enterSpace returns to the spawn point at full HP.
+		Death is no longer an in-place revival (DEMO-GAME-056): the body
+		is gone -- destroy the cell (destroyCellEntity is a base-face API;
+		cellapp scripts have no such method) and push the client into the
+		samsara flow. A confirming client settles immediately via
+		reqReincarnate; an unconfirmed soul drifts back after
+		DEMO_RESPAWN_DELAY (the cadence the old auto-respawn used, so
+		arena entrants keep their round pace either way).
 		"""
 		if self.cell is not None:
 			self.destroyCellEntity()
-		msg = "Avatar[%i] base respawn scheduled in %.1fs" % (self.id, DEMO_RESPAWN_DELAY)
+		run = self.reincarnations + 1
+		self._reincarnateRun = run
+		msg = "Avatar[%i] REINCARNATE START run=%i (samsara flow, awaiting reqReincarnate)" % (
+			self.id, run)
 		INFO_MSG(msg)
-		self.addTimer(DEMO_RESPAWN_DELAY, 0, TIMER_RESPAWN)
+		if self.client is not None:
+			self.client.onReincarnateStart(run)
+		self.addTimer(DEMO_RESPAWN_DELAY, 0, TIMER_REINCARNATE)
+
+	def _settleReincarnate(self, confirmed):
+		"""Apply the samsara settlement (DEMO-GAME-056): toll the
+		experience pool, recompute the realm, reroll the spirit roots and
+		reset the flesh body -- then bump the persistent run counter,
+		persist, and respawn through the shared arena-aware arm. The
+		chosen path survives rebirth; _recomputeAttrs re-derives its
+		trait bonus against the reset body level."""
+		run = getattr(self, "_reincarnateRun", 0)
+		if run == 0:
+			return
+		self._reincarnateRun = 0
+		run = self.reincarnations + 1
+		oldExp = self.experience
+		newExp, newRealm = cultivation.reincarnate_settlement(oldExp)
+		self.experience = newExp
+		self.realm = newRealm
+		self.spiritRoots = cultivation.roll_spirit_roots(random.Random())
+		self.bodyLevel = cultivation.REINCARNATE_BODY_LEVEL
+		self.reincarnations = run
+		self._recomputeAttrs("reincarnate run=%i" % run)
+		self.writeToDB()
+		roots = cultivation.dominant_root(self.spiritRoots)
+		msg = "Avatar[%i] REINCARNATE SETTLE run=%i confirmed=%i exp %i->%i realm->%i " \
+			"bodyLevel->0 dominantRoot->%i reincarnations->%i (writeToDB)" % (
+				self.id, run, 1 if confirmed else 0, oldExp, newExp, newRealm,
+				roots, self.reincarnations)
+		INFO_MSG(msg)
+		self.addTimer(0.5, 0, TIMER_RESPAWN)
 
 	def onTimer(self, timerID, userArg):
 		"""
@@ -333,6 +385,15 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_PATH_DRILL:
 			self._pathDrillStep()
+			return
+		if userArg == TIMER_REINCARNATE:
+			# Unconfirmed soul: the client never answered the samsara
+			# push -- settle without consent so the cultivator still
+			# comes back (evidence marks confirmed=0).
+			self._settleReincarnate(False)
+			return
+		if userArg == TIMER_REINC_DRILL:
+			self._reincDrillStep()
 			return
 		if userArg == TIMER_PENDING_SPACE:
 			# Deferred-entry watchdog: re-entry must not depend on onLoseCell
@@ -3645,10 +3706,15 @@ class Avatar(KBEngine.Proxy):
 		pass
 
 	def reqReincarnate(self):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Exposed. (Cultivation.def BaseMethods, DEMO-GAME-056) Client
+		consent step of the samsara flow: applies the keep/lose
+		settlement, bumps the persistent run counter and respawns a fresh
+		body through the shared respawn arm. Only a dead soul may confirm
+		-- a live caller is denied with nothing written."""
+		if getattr(self, "_reincarnateRun", 0) == 0:
+			INFO_MSG("Avatar[%i] reqReincarnate DENY reason=not-dead" % self.id)
+			return
+		self._settleReincarnate(True)
 
 	def reqRideOff(self):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
@@ -4462,6 +4528,7 @@ class Avatar(KBEngine.Proxy):
 		self._pathDrillTries += 1
 		if self._pathDrillTries > SOCIAL_DRILL_TRIES:
 			self.delTimer(self._pathDrillTimerId)
+			self._pathDrillTimerId = None
 			INFO_MSG(f"Avatar[{self.id}] PATH DRILL GAVE UP path={self.path} "
 				f"bodyLevel={self.bodyLevel} tempers={self._pathTemperDone} "
 				f"failArm={self._pathFailArmed}")
@@ -4496,6 +4563,7 @@ class Avatar(KBEngine.Proxy):
 			# chain in the world window and must still close out even
 			# once they sit cell-less.
 			self.delTimer(self._pathDrillTimerId)
+			self._pathDrillTimerId = None
 			INFO_MSG(f"Avatar[{self.id}] PATH DRILL DONE path={self.path} "
 				f"name={cultivation.PATH_NAMES.get(self.path, '?')} "
 				f"bodyLevel={self.bodyLevel} tempers={self._pathTemperDone} "
@@ -4540,6 +4608,45 @@ class Avatar(KBEngine.Proxy):
 			self._temperInFlight = True
 			self.reqTemperBody()
 			return
+
+	def reqReincarnateDrill(self):
+		"""Exposed. (Cultivation.def BaseMethods, DEMO-GAME-056 acceptance:
+		kill beats hammer the cell with one lethal receiveDamage per beat
+		until death lands -> the samsara push -> the bots confirm ->
+		settlement -> DONE, all on one base stage machine; armed from the
+		bots onEnterWorld, the only window that fires on a DB_RESET boot.)"""
+		INFO_MSG(f"Avatar[{self.id}] REINC DRILL ARMED "
+		         f"reincarnations={self.reincarnations} bodyLevel={self.bodyLevel}")
+		self._reincDrillTries = 0
+		self._reincDrillRun = self.reincarnations
+		self._reincDrillTimerId = self.addTimer(
+			REINC_DRILL_POLL_SECS, REINC_DRILL_POLL_SECS, TIMER_REINC_DRILL)
+
+	def _reincDrillStep(self):
+		"""Poll beat: kill while alive, otherwise watch the run counter.
+		The counter alone closes the drill (DONE is pure evidence and is
+		emitted before any cell gate -- the dungeon-limbo lesson)."""
+		if self.databaseID == 0:
+			return
+		self._reincDrillTries += 1
+		if self._reincDrillTries > SOCIAL_DRILL_TRIES:
+			self.delTimer(self._reincDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] REINC DRILL GAVE UP "
+				f"reincarnations={self.reincarnations} "
+				f"run-before={self._reincDrillRun} cell={self.cell is not None}")
+			return
+		if self.reincarnations > self._reincDrillRun:
+			self.delTimer(self._reincDrillTimerId)
+			INFO_MSG(f"Avatar[{self.id}] REINC DRILL DONE "
+				f"run={self.reincarnations} exp={self.experience} "
+				f"realm={self.realm} bodyLevel={self.bodyLevel}")
+			return
+		# Wait for the 055 path drill to disarm so the final DB row shape
+		# stays deterministic (tempered body first, fresh body after).
+		if getattr(self, "_pathDrillTimerId", None) is not None:
+			return
+		if self.cell is not None:
+			self.cell.receiveDamage(REINC_DRILL_DAMAGE, self.id)
 
 	def reqTradeCancel(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands
