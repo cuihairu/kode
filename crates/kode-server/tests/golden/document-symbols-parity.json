@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-document-symbols-golden",
   "fileCount": 64,
-  "symbolCount": 526,
+  "symbolCount": 535,
   "files": [
     {
       "file": "tests/fixtures/electron-ws/entity_defs/Account.def",
@@ -7105,7 +7105,7 @@
               "character": 1
             },
             "end": {
-              "line": 78,
+              "line": 88,
               "character": 14
             }
           },
@@ -7353,6 +7353,32 @@
                 }
               },
               "children": []
+            },
+            {
+              "name": "seizeRealm",
+              "detail": "",
+              "kind": "Field",
+              "range": {
+                "start": {
+                  "line": 83,
+                  "character": 2
+                },
+                "end": {
+                  "line": 87,
+                  "character": 15
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 83,
+                  "character": 2
+                },
+                "end": {
+                  "line": 83,
+                  "character": 14
+                }
+              },
+              "children": []
             }
           ]
         },
@@ -7362,21 +7388,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 80,
+              "line": 90,
               "character": 1
             },
             "end": {
-              "line": 100,
+              "line": 110,
               "character": 17
             }
           },
           "selectionRange": {
             "start": {
-              "line": 80,
+              "line": 90,
               "character": 1
             },
             "end": {
-              "line": 80,
+              "line": 90,
               "character": 16
             }
           },
@@ -7387,21 +7413,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 81,
+                  "line": 91,
                   "character": 2
                 },
                 "end": {
-                  "line": 83,
+                  "line": 93,
                   "character": 14
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 81,
+                  "line": 91,
                   "character": 2
                 },
                 "end": {
-                  "line": 81,
+                  "line": 91,
                   "character": 13
                 }
               },
@@ -7413,21 +7439,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 87,
+                  "line": 97,
                   "character": 2
                 },
                 "end": {
-                  "line": 89,
+                  "line": 99,
                   "character": 23
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 87,
+                  "line": 97,
                   "character": 2
                 },
                 "end": {
-                  "line": 87,
+                  "line": 97,
                   "character": 22
                 }
               },
@@ -7439,21 +7465,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 93,
+                  "line": 103,
                   "character": 2
                 },
                 "end": {
-                  "line": 96,
+                  "line": 106,
                   "character": 17
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 93,
+                  "line": 103,
                   "character": 2
                 },
                 "end": {
-                  "line": 93,
+                  "line": 103,
                   "character": 16
                 }
               },
@@ -7465,21 +7491,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 97,
+                  "line": 107,
                   "character": 2
                 },
                 "end": {
-                  "line": 99,
+                  "line": 109,
                   "character": 18
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 97,
+                  "line": 107,
                   "character": 2
                 },
                 "end": {
-                  "line": 97,
+                  "line": 107,
                   "character": 17
                 }
               },
@@ -7493,21 +7519,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 102,
+              "line": 112,
               "character": 1
             },
             "end": {
-              "line": 139,
+              "line": 178,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 102,
+              "line": 112,
               "character": 1
             },
             "end": {
-              "line": 102,
+              "line": 112,
               "character": 14
             }
           },
@@ -7518,21 +7544,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 103,
+                  "line": 113,
                   "character": 2
                 },
                 "end": {
-                  "line": 105,
+                  "line": 115,
                   "character": 16
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 103,
+                  "line": 113,
                   "character": 2
                 },
                 "end": {
-                  "line": 103,
+                  "line": 113,
                   "character": 15
                 }
               },
@@ -7544,21 +7570,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 108,
+                  "line": 118,
                   "character": 2
                 },
                 "end": {
-                  "line": 111,
+                  "line": 121,
                   "character": 18
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 108,
+                  "line": 118,
                   "character": 2
                 },
                 "end": {
-                  "line": 108,
+                  "line": 118,
                   "character": 17
                 }
               },
@@ -7570,21 +7596,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 114,
+                  "line": 124,
                   "character": 2
                 },
                 "end": {
-                  "line": 116,
+                  "line": 126,
                   "character": 18
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 114,
+                  "line": 124,
                   "character": 2
                 },
                 "end": {
-                  "line": 114,
+                  "line": 124,
                   "character": 17
                 }
               },
@@ -7596,21 +7622,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 122,
+                  "line": 132,
                   "character": 2
                 },
                 "end": {
-                  "line": 124,
+                  "line": 134,
                   "character": 17
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 122,
+                  "line": 132,
                   "character": 2
                 },
                 "end": {
-                  "line": 122,
+                  "line": 132,
                   "character": 16
                 }
               },
@@ -7622,21 +7648,21 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 128,
+                  "line": 138,
                   "character": 2
                 },
                 "end": {
-                  "line": 130,
+                  "line": 140,
                   "character": 19
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 128,
+                  "line": 138,
                   "character": 2
                 },
                 "end": {
-                  "line": 128,
+                  "line": 138,
                   "character": 18
                 }
               },
@@ -7648,22 +7674,152 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 136,
+                  "line": 146,
                   "character": 2
                 },
                 "end": {
-                  "line": 138,
+                  "line": 148,
                   "character": 24
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 136,
+                  "line": 146,
                   "character": 2
                 },
                 "end": {
-                  "line": 136,
+                  "line": 146,
                   "character": 23
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onSeizeBodyGated",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 153,
+                  "character": 2
+                },
+                "end": {
+                  "line": 155,
+                  "character": 21
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 153,
+                  "character": 2
+                },
+                "end": {
+                  "line": 153,
+                  "character": 20
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqSeizeBodyRelay",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 156,
+                  "character": 2
+                },
+                "end": {
+                  "line": 161,
+                  "character": 22
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 156,
+                  "character": 2
+                },
+                "end": {
+                  "line": 156,
+                  "character": 21
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onSeizeVictim",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 162,
+                  "character": 2
+                },
+                "end": {
+                  "line": 166,
+                  "character": 18
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 162,
+                  "character": 2
+                },
+                "end": {
+                  "line": 162,
+                  "character": 17
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "onSeizeVerdict",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 167,
+                  "character": 2
+                },
+                "end": {
+                  "line": 169,
+                  "character": 19
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 167,
+                  "character": 2
+                },
+                "end": {
+                  "line": 167,
+                  "character": 18
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqSeizeBodyDrill",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 175,
+                  "character": 2
+                },
+                "end": {
+                  "line": 177,
+                  "character": 22
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 175,
+                  "character": 2
+                },
+                "end": {
+                  "line": 175,
+                  "character": 21
                 }
               },
               "children": []
@@ -7676,21 +7832,21 @@
           "kind": "Class",
           "range": {
             "start": {
-              "line": 141,
+              "line": 180,
               "character": 1
             },
             "end": {
-              "line": 149,
+              "line": 214,
               "character": 15
             }
           },
           "selectionRange": {
             "start": {
-              "line": 141,
+              "line": 180,
               "character": 1
             },
             "end": {
-              "line": 141,
+              "line": 180,
               "character": 14
             }
           },
@@ -7701,22 +7857,100 @@
               "kind": "Method",
               "range": {
                 "start": {
-                  "line": 145,
+                  "line": 184,
                   "character": 2
                 },
                 "end": {
-                  "line": 148,
+                  "line": 187,
                   "character": 17
                 }
               },
               "selectionRange": {
                 "start": {
-                  "line": 145,
+                  "line": 184,
                   "character": 2
                 },
                 "end": {
-                  "line": 145,
+                  "line": 184,
                   "character": 16
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqSeizeBodyRelay",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 192,
+                  "character": 2
+                },
+                "end": {
+                  "line": 197,
+                  "character": 22
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 192,
+                  "character": 2
+                },
+                "end": {
+                  "line": 192,
+                  "character": 21
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "reqSeizeBodyIncoming",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 201,
+                  "character": 2
+                },
+                "end": {
+                  "line": 206,
+                  "character": 25
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 201,
+                  "character": 2
+                },
+                "end": {
+                  "line": 201,
+                  "character": 24
+                }
+              },
+              "children": []
+            },
+            {
+              "name": "seizeVerdictRelay",
+              "detail": "",
+              "kind": "Method",
+              "range": {
+                "start": {
+                  "line": 210,
+                  "character": 2
+                },
+                "end": {
+                  "line": 213,
+                  "character": 22
+                }
+              },
+              "selectionRange": {
+                "start": {
+                  "line": 210,
+                  "character": 2
+                },
+                "end": {
+                  "line": 210,
+                  "character": 21
                 }
               },
               "children": []

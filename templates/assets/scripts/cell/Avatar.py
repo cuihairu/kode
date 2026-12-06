@@ -451,11 +451,103 @@ class Avatar(KBEngine.Entity):
 		the name and signature to exist)."""
 		pass
 
-	def reqSeizeBody(self, a1):
-		"""Avatar cell Cell face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def reqSeizeBody(self, targetId):
+		"""
+		KBEngine method.(Cultivation.def CellMethods, Exposed, DEMO-GAME-057)
+		Client entry of the body-seize flow: target must be another
+		living Avatar within SEIZE_RANGE (positions live on the cell
+		faces). Pass -> hand the target up (identity travels from the
+		base); refuse -> the verdict receipt (0) answers through the
+		base. A self-target is the deterministic refusal anchor.
+		"""
+		target = KBEngine.entities.get(targetId)
+		if (target is None or target is self
+				or getattr(target, "className", "") != "Avatar"
+				or getattr(target, "hp", 0) <= 0):
+			self.base.onSeizeVerdict(0)
+			return
+		d = ((self.position.x - target.position.x) ** 2
+			 + (self.position.y - target.position.y) ** 2
+			 + (self.position.z - target.position.z) ** 2) ** 0.5
+		if d > cultivation.SEIZE_RANGE:
+			self.base.onSeizeVerdict(0)
+			return
+		self.base.onSeizeBodyGated(targetId)
+
+	def reqSeizeBodyRelay(self, targetId, attackerDbid, attackerName,
+			attackerRealm):
+		"""
+		KBEngine method.(Cultivation.def CellMethods, DEMO-GAME-057)
+		Base -> own cell carrying the challenger identity. targetId 0 =
+		auto-pick the nearest other living Avatar within SEIZE_RANGE
+		(the bots have no entity list to pick from). The challenge then
+		jumps straight to the victim cell (cell-to-cell calls on one
+		cellapp are the established receiveDamage path).
+		"""
+		target = None
+		if targetId == 0:
+			best, bestDist = None, None
+			for e in self.entitiesInRange(cultivation.SEIZE_RANGE, "Avatar"):
+				if e.id == self.id or getattr(e, "hp", 0) <= 0:
+					continue
+				d = ((self.position.x - e.position.x) ** 2
+					 + (self.position.y - e.position.y) ** 2
+					 + (self.position.z - e.position.z) ** 2) ** 0.5
+				if bestDist is None or d < bestDist:
+					best, bestDist = e, d
+			target = best
+		else:
+			cand = KBEngine.entities.get(targetId)
+			if (cand is not None and cand is not self
+					and getattr(cand, "className", "") == "Avatar"
+					and getattr(cand, "hp", 0) > 0):
+				target = cand
+		if target is None:
+			self.base.onSeizeVerdict(0)
+			return
+		target.reqSeizeBodyIncoming(self.id, attackerDbid, attackerName,
+			attackerRealm)
+
+	def reqSeizeBodyIncoming(self, attackerEntityId, attackerDbid,
+			attackerName, attackerRealm):
+		"""
+		KBEngine method.(Cultivation.def CellMethods, DEMO-GAME-057)
+		Victim-side cell gates: attacker still alive + within range +
+		realm not lower (seizeRealm is the CELL_PUBLIC realm bridge, the
+		dominantRoot ruling). Pass -> the victim base owns seizedByDbid
+		and applies the seizure; refuse -> the verdict hops back to the
+		challenger base via its cell's .base (killer.base precedent).
+		"""
+		attacker = KBEngine.entities.get(attackerEntityId)
+		if (attacker is None or getattr(attacker, "hp", 0) <= 0
+				or not cultivation.seize_allowed(attackerRealm,
+					getattr(self, "seizeRealm", 0))):
+			self._seizeVerdictTo(attackerEntityId, 0)
+			return
+		d = ((self.position.x - attacker.position.x) ** 2
+			 + (self.position.y - attacker.position.y) ** 2
+			 + (self.position.z - attacker.position.z) ** 2) ** 0.5
+		if d > cultivation.SEIZE_RANGE:
+			self._seizeVerdictTo(attackerEntityId, 0)
+			return
+		self.base.onSeizeVictim(attackerEntityId, attackerDbid, attackerName)
+
+	def seizeVerdictRelay(self, attackerEntityId, verdict):
+		"""
+		KBEngine method.(Cultivation.def CellMethods, DEMO-GAME-057)
+		Victim base -> victim cell -> attacker base: the base face has no
+		cross-entity entity list, so the verdict rides back through the
+		victim cell (which sees the attacker's cell and its .base).
+		"""
+		self._seizeVerdictTo(attackerEntityId, verdict)
+
+	def _seizeVerdictTo(self, attackerEntityId, verdict):
+		"""Shared verdict hop: attacker cell -> its base (attacker may
+		have lost the cell meanwhile -- dying mid-challenge drops the
+		receipt, the drill's try cap absorbs that)."""
+		attacker = KBEngine.entities.get(attackerEntityId)
+		if attacker is not None:
+			attacker.base.onSeizeVerdict(verdict)
 
 	def reqTradeInvite(self, a1):
 		"""Avatar cell Cell face declared in Avatar.def; implementation lands

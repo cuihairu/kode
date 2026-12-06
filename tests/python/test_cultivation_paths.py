@@ -98,3 +98,21 @@ def test_reincarnation_constants_shape():
     # chosen path survives (the dao heart is not flesh).
     assert cultivation.REINCARNATE_BODY_LEVEL == 0
     assert cultivation.REINCARNATE_EXP_TOLL == 2
+
+
+def test_seize_gate_shape():
+    # Body seizing (DEMO-GAME-057): the realm rule is "not lower"
+    # (equal realms may seize -- the strict variant deadlocks peer
+    # bodies of equal cultivation).
+    assert cultivation.seize_allowed(1, 0) is True
+    assert cultivation.seize_allowed(2, 2) is True
+    assert cultivation.seize_allowed(3, 1) is True
+    assert cultivation.seize_allowed(1, 2) is False
+    assert cultivation.seize_allowed(0, 0) is True
+
+
+def test_seize_range_constant():
+    # Arm's reach on the cell faces; a float so the position distance
+    # idiom compares without a cast.
+    assert isinstance(cultivation.SEIZE_RANGE, float)
+    assert cultivation.SEIZE_RANGE > 0

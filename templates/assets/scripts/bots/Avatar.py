@@ -148,6 +148,14 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_reincDrillFired", False):
 			self._reincDrillFired = True
 			self.base.reqReincarnateDrill()
+		# DEMO-GAME-057 body-seize drill: same onEnterWorld arm -- a
+		# self-target refusal probe then auto-pick seize attempts; the
+		# drill machine waits for the 055/056 drills to disarm, and a
+		# successful seize leaves this client's own entity bodiless (the
+		# soul migrated into the victim), which is the success shape.
+		if self.base is not None and not getattr(self, "_seizeDrillFired", False):
+			self._seizeDrillFired = True
+			self.base.reqSeizeBodyDrill()
 
 	def onMoveOver(self, controllerId, userarg):
 		"""
@@ -451,10 +459,13 @@ class Avatar(KBEngine.Entity):
 		INFO_MSG(msg)
 
 	def onBodySeized(self, a1, a2):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Seizure push on the victim (Cultivation.def ClientMethods,
+		DEMO-GAME-057): another soul took over this body (dbid + name);
+		the body keeps serving until its own death, which lifts the mark
+		on reincarnation."""
+		msg = (f"bots Avatar[{self.id}] BODY SEIZED by dbid={a1} "
+		       f"name={a2}")
+		INFO_MSG(msg)
 
 	def onBountyPosted(self, a1, a2, a3, a4):
 		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
@@ -560,10 +571,13 @@ class Avatar(KBEngine.Entity):
 
 
 	def onSeizeResult(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+		"""Seize verdict receipt (Cultivation.def ClientMethods,
+		DEMO-GAME-057): 1 = the soul migrated into the victim body (the
+		old body dies server-side, samsara bypassed), 0 = a gate on the
+		target face refused (distance / realm / already occupied /
+		self-target probe)."""
+		msg = f"bots Avatar[{self.id}] SEIZE RESULT ok={a1}"
+		INFO_MSG(msg)
 
 	def onStrengthenResult(self, result, equipDbid):
 		"""Strengthen receipt push (Equip.def ClientMethods, DEMO-GAME-058):

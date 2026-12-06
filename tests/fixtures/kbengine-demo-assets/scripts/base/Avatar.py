@@ -96,6 +96,10 @@ TIMER_PATH_DRILL = 18
 # cadence) + the acceptance drill stage machine.
 TIMER_REINCARNATE = 19
 TIMER_REINC_DRILL = 20
+# Body seizing (DEMO-GAME-057): acceptance drill stage machine (one 1s
+# beat: refusal probe -> auto-seize -> receipts -> DONE).
+TIMER_SEIZE_DRILL = 21
+SEIZE_DRILL_POLL_SECS = 1.0
 # Deferred space entry retry (held-cell teardown finished while the target
 # space was momentarily not ready; 2026-12-03 boot finding: the dungeon
 # relay raced the registry and members sat in pending limbo forever).
@@ -273,6 +277,10 @@ class Avatar(KBEngine.Proxy):
 		# the only real channel is the entity's cellData dict (assembled at
 		# createCellData construction time).
 		self.cellData["dominantRoot"] = self.dominantRoot
+		# Body seizing (DEMO-GAME-057): realm bridge onto the cell face
+		# (seizeRealm is CELL_PUBLIC, same channel as dominantRoot) --
+		# the victim cell evaluates the realm gate there.
+		self.cellData["seizeRealm"] = self.realm
 		msg = "Avatar[%i] enterSpace dominantRoot=%i (%s)" % (
 			self.id, self.dominantRoot,
 			cultivation.ROOT_KEYS[self.dominantRoot - 1] if self.dominantRoot else "none",
@@ -320,6 +328,10 @@ class Avatar(KBEngine.Proxy):
 		self.realm = newRealm
 		self.spiritRoots = cultivation.roll_spirit_roots(random.Random())
 		self.bodyLevel = cultivation.REINCARNATE_BODY_LEVEL
+		# A body seizure ends when the victim reincarnates (the def
+		# carrier documents the lifecycle): the fresh flesh body carries
+		# its own soul again.
+		self.seizedByDbid = 0
 		self.reincarnations = run
 		self._recomputeAttrs("reincarnate run=%i" % run)
 		self.writeToDB()
@@ -394,6 +406,9 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_REINC_DRILL:
 			self._reincDrillStep()
+			return
+		if userArg == TIMER_SEIZE_DRILL:
+			self._seizeDrillStep()
 			return
 		if userArg == TIMER_PENDING_SPACE:
 			# Deferred-entry watchdog: re-entry must not depend on onLoseCell
@@ -4631,12 +4646,14 @@ class Avatar(KBEngine.Proxy):
 		self._reincDrillTries += 1
 		if self._reincDrillTries > SOCIAL_DRILL_TRIES:
 			self.delTimer(self._reincDrillTimerId)
+			self._reincDrillTimerId = None
 			INFO_MSG(f"Avatar[{self.id}] REINC DRILL GAVE UP "
 				f"reincarnations={self.reincarnations} "
 				f"run-before={self._reincDrillRun} cell={self.cell is not None}")
 			return
 		if self.reincarnations > self._reincDrillRun:
 			self.delTimer(self._reincDrillTimerId)
+			self._reincDrillTimerId = None
 			INFO_MSG(f"Avatar[{self.id}] REINC DRILL DONE "
 				f"run={self.reincarnations} exp={self.experience} "
 				f"realm={self.realm} bodyLevel={self.bodyLevel}")
@@ -4647,6 +4664,113 @@ class Avatar(KBEngine.Proxy):
 			return
 		if self.cell is not None:
 			self.cell.receiveDamage(REINC_DRILL_DAMAGE, self.id)
+
+	def reqSeizeBodyDrill(self):
+		"""Exposed. (Cultivation.def BaseMethods, DEMO-GAME-057 acceptance:
+		one self-target refusal probe -> auto-pick seize attempts until
+		one lands -> verdict receipts -> DONE, all on one base stage
+		machine; armed from the bots onEnterWorld, the only window that
+		fires on a DB_RESET boot.)"""
+		INFO_MSG(f"Avatar[{self.id}] SEIZE DRILL ARMED realm={self.realm} "
+		         f"dbid={self.databaseID}")
+		self._seizeDrillTries = 0
+		self._seizeRefusalProbed = False
+		self._seizeRefusedSeen = False
+		self._seizeOkSeen = False
+		self._seizeDrillTimerId = self.addTimer(
+			SEIZE_DRILL_POLL_SECS, SEIZE_DRILL_POLL_SECS, TIMER_SEIZE_DRILL)
+
+	def _seizeDrillStep(self):
+		"""Poll beat: after the 055/056 drills disarm (their kill beats
+		would fight this flow), fire one self-target refusal probe, then
+		auto-seize attempts. The counter alone closes the drill (DONE is
+		pure evidence and is emitted before any cell gate -- the
+		dungeon-limbo lesson); a successful seize leaves this base
+		bodiless by design (the soul migrated, the old body died)."""
+		if self.databaseID == 0:
+			return
+		self._seizeDrillTries += 1
+		if self._seizeDrillTries > SOCIAL_DRILL_TRIES:
+			self.delTimer(self._seizeDrillTimerId)
+			self._seizeDrillTimerId = None
+			INFO_MSG(f"Avatar[{self.id}] SEIZE DRILL GAVE UP "
+				f"refused={self._seizeRefusedSeen} ok={self._seizeOkSeen} "
+				f"cell={self.cell is not None}")
+			return
+		if self._seizeRefusedSeen and self._seizeOkSeen:
+			self.delTimer(self._seizeDrillTimerId)
+			self._seizeDrillTimerId = None
+			INFO_MSG(f"Avatar[{self.id}] SEIZE DRILL DONE "
+				f"refused={self._seizeRefusedSeen} ok={self._seizeOkSeen} "
+				f"seizedByDbid={self.seizedByDbid} cell={self.cell is not None}")
+			return
+		# Wait for the earlier drills to disarm so the kill beats never
+		# fight this flow (the inter-drill ordering lesson).
+		if getattr(self, "_pathDrillTimerId", None) is not None:
+			return
+		if getattr(self, "_reincDrillTimerId", None) is not None:
+			return
+		if self.cell is None:
+			return
+		if not self._seizeRefusalProbed:
+			# Deterministic refusal anchor: seizing one's own body is
+			# refused on the cell gates and the refusal receipt (0)
+			# answers back through onSeizeVerdict.
+			self._seizeRefusalProbed = True
+			self.cell.reqSeizeBody(self.id)
+			return
+		self.cell.reqSeizeBodyRelay(0, self.databaseID, self.name, self.realm)
+
+	def onSeizeBodyGated(self, targetId):
+		"""(Cultivation.def BaseMethods, DEMO-GAME-057) The cell distance
+		gate passed on the frozen client entry (reqSeizeBody): hand the
+		chosen target back down with this base's identity (bases own
+		dbid/name/realm; the cell face carries none of them)."""
+		if self.cell is None:
+			return
+		self.cell.reqSeizeBodyRelay(targetId, self.databaseID, self.name,
+			self.realm)
+
+	def onSeizeVictim(self, attackerEntityId, attackerDbid, attackerName):
+		"""(Cultivation.def BaseMethods, DEMO-GAME-057) The victim cell
+		gates passed: only this face owns seizedByDbid, so the apply
+		lives here. An occupied body refuses; a live one is marked and
+		the verdict hops back through the victim cell (the base face
+		cannot reach other bases)."""
+		if self.seizedByDbid != 0:
+			if self.cell is not None:
+				self.cell.seizeVerdictRelay(attackerEntityId, 0)
+			return
+		self.seizedByDbid = attackerDbid
+		msg = "Avatar[%i] BODY SEIZED by dbid=%i name=%s (soul migration)" % (
+			self.id, attackerDbid, attackerName)
+		INFO_MSG(msg)
+		if self.client is not None:
+			self.client.onBodySeized(attackerDbid, attackerName)
+		if self.cell is not None:
+			self.cell.seizeVerdictRelay(attackerEntityId, 1)
+
+	def onSeizeVerdict(self, verdict):
+		"""(Cultivation.def BaseMethods, DEMO-GAME-057) The challenge
+		verdict answers back to the challenger base: push the receipt,
+		and on success kill the old body. The kill is a direct cell
+		teardown, not a death -- receiveDamage never fires, so
+		onAvatarDead (the samsara flow) is never entered: body seizing
+		dodges rebirth. No respawn timer follows; the base stays
+		bodiless because the soul now lives in the seized body."""
+		if verdict == 1:
+			self._seizeOkSeen = True
+			INFO_MSG("Avatar[%i] SEIZE OK (soul migrated; old body dies, "
+				"samsara bypassed)" % self.id)
+			if self.client is not None:
+				self.client.onSeizeResult(1)
+			if self.cell is not None:
+				self.destroyCellEntity()
+		else:
+			self._seizeRefusedSeen = True
+			INFO_MSG("Avatar[%i] SEIZE REFUSED (gate on the target face)" % self.id)
+			if self.client is not None:
+				self.client.onSeizeResult(0)
 
 	def reqTradeCancel(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands

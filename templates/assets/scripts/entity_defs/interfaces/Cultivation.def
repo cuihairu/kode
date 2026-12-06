@@ -76,6 +76,16 @@
 			<Default> 1 </Default>
 			<Persistent> true </Persistent>
 		</race>
+		<!-- Body seizing (DEMO-GAME-057): realm bridge onto the cell face
+		     (same ruling as dominantRoot) -- the seize distance and realm
+		     gates live on the cell faces, and realm itself is
+		     BASE_AND_CLIENT so a UINT8 mirror rides cellData into the
+		     cell right before createCellEntity. -->
+		<seizeRealm>
+			<Type> UINT8 </Type>
+			<Flags> CELL_PUBLIC </Flags>
+			<Default> 0 </Default>
+		</seizeRealm>
 	</Properties>
 
 	<ClientMethods>
@@ -137,6 +147,35 @@
 		<reqReincarnateDrill>
 			<Exposed> true </Exposed>
 		</reqReincarnateDrill>
+		<!-- Body seizing (DEMO-GAME-057): the cell distance gate hands
+		     the chosen target up; identity travels base -> own cell
+		     (relay) -> victim cell -> victim base (only the bases know
+		     dbid/name and only the victim base owns seizedByDbid). -->
+		<onSeizeBodyGated>
+			<Arg> UINT32 </Arg>
+		</onSeizeBodyGated>
+		<reqSeizeBodyRelay>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+		</reqSeizeBodyRelay>
+		<onSeizeVictim>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+		</onSeizeVictim>
+		<onSeizeVerdict>
+			<Arg> UINT8 </Arg>
+		</onSeizeVerdict>
+		<!-- Acceptance drill entry (DEMO-GAME-057): armed from the bots
+		     onEnterWorld (the mail window never fires on a DB_RESET
+		     boot). Exposed declaration is mandatory -- a bots call to an
+		     undeclared base method dies silently (the reqMallDrill
+		     family lesson). -->
+		<reqSeizeBodyDrill>
+			<Exposed> true </Exposed>
+		</reqSeizeBodyDrill>
 	</BaseMethods>
 
 	<CellMethods>
@@ -147,5 +186,31 @@
 			<Exposed> true </Exposed>
 			<Arg> UINT32 </Arg>
 		</reqSeizeBody>
+		<!-- Body seizing (DEMO-GAME-057): base -> own cell carrying the
+		     challenger identity (bases own dbid/name/realm; cells own
+		     positions). targetId 0 = auto-pick the nearest other living
+		     Avatar within SEIZE_RANGE (the bots have no entity list). -->
+		<reqSeizeBodyRelay>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+		</reqSeizeBodyRelay>
+		<!-- attacker cell -> victim cell: symmetric gates (distance +
+		     realm, both readable on the cell faces via the seizeRealm
+		     bridge), then the challenge continues to the victim base. -->
+		<reqSeizeBodyIncoming>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+		</reqSeizeBodyIncoming>
+		<!-- victim base -> victim cell -> attacker base: the victim base
+		     owns seizedByDbid, so its verdict must hop back through the
+		     victim cell (the base face cannot reach other bases). -->
+		<seizeVerdictRelay>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT8 </Arg>
+		</seizeVerdictRelay>
 	</CellMethods>
 </root>

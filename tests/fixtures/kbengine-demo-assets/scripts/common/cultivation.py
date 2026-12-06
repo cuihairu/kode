@@ -618,3 +618,19 @@ def sect_is_dept_leader(member):
     elder concurrently, 033 ruling). Members dict is a MEMBER_INFO shape."""
     return (member.get("rank") == RANK_ELDER
             and member.get("dept", DEPT_NONE) != DEPT_NONE)
+
+
+# ---- Body seizing (DEMO-GAME-057) ----
+
+# Gate shape: a seizing soul overpowers a living body within arm's
+# reach. The realm rule is "not lower" (equal realms may seize) -- the
+# strict variant deadlocks peer bodies of equal cultivation. Only live
+# bodies are targets: since the samsara flow (056) destroys the cell at
+# death, the dead have no cell face to reach at all.
+SEIZE_RANGE = 5.0
+
+
+def seize_allowed(attacker_realm, victim_realm):
+    # Realm gate: the attacker's cultivation must not be below the
+    # victim's (equal allowed).
+    return attacker_realm >= victim_realm
