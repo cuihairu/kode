@@ -413,5 +413,8 @@ suite('selfAttributeFlow Rust↔TS 引擎对拍(真实 kode-server)', () => {
       }
       expect(queries).toBeGreaterThan(200);
     });
-  }, 120000);
+    // The full-corpus deep-equality walk takes ~60s on a fast 14-core dev box;
+    // a CPU-contended CI runner (1081 vitest workers) has intermittently pushed
+    // it past the old 120s ceiling, so give it headroom instead of a flake.
+  }, 300000);
 });
