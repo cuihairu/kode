@@ -3,10 +3,10 @@
 """Export the demo config-table workbooks to a Python module (DEMO-GAME-068).
 
 Source of truth: templates/assets/config_tables/*.xlsx (one sheet per book,
-header row = column names). Output: templates/assets/scripts/common/GameTables.py
-— a plain-data Python module with no xlsx dependency at runtime. The generated
-file is committed to the repository; hand edits to it are overwritten by the
-next export.
+header row = column names). Output: templates/assets/scripts/data/config/GameTables.py
+— a plain-data Python module in the canonical config package, with no xlsx
+dependency at runtime. The generated file is committed to the repository; hand
+edits to it are overwritten by the next export.
 
 Usage:
     python3 scripts/export_game_tables.py            # regenerate
@@ -31,7 +31,7 @@ except ImportError:  # pragma: no cover - dev-machine dependency only
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CONFIG_DIR = os.path.join(REPO_ROOT, "templates", "assets", "config_tables")
-OUT_PATH = os.path.join(REPO_ROOT, "templates", "assets", "scripts", "common", "GameTables.py")
+OUT_PATH = os.path.join(REPO_ROOT, "templates", "assets", "scripts", "data", "config", "GameTables.py")
 
 BANNER = (
     "# -*- coding: utf-8 -*-\n"

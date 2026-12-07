@@ -1,5 +1,5 @@
 {
-  "corpusCount": 152,
+  "corpusCount": 153,
   "doclass": [
     {
       "class": "other",
@@ -223,10 +223,6 @@
     },
     {
       "class": "other",
-      "path": "scripts/common/GameTables.py"
-    },
-    {
-      "class": "other",
       "path": "scripts/common/KBEDebug.py"
     },
     {
@@ -356,6 +352,14 @@
     {
       "class": "other",
       "path": "scripts/common/xreload.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/data/config/GameTables.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/data/config/__init__.py"
     },
     {
       "class": "other",
@@ -1572,10 +1576,6 @@
       "reason": "not-script-layout"
     },
     {
-      "path": "scripts/common/GameTables.py",
-      "reason": "not-script-layout"
-    },
-    {
       "path": "scripts/common/KBEDebug.py",
       "reason": "not-script-layout"
     },
@@ -1705,6 +1705,14 @@
     },
     {
       "path": "scripts/common/xreload.py",
+      "reason": "not-script-layout"
+    },
+    {
+      "path": "scripts/data/config/GameTables.py",
+      "reason": "not-script-layout"
+    },
+    {
+      "path": "scripts/data/config/__init__.py",
       "reason": "not-script-layout"
     },
     {
@@ -2029,11 +2037,6 @@
       "path": "scripts/common/Functor.py"
     },
     {
-      "name": "GameTables",
-      "owner": "unknown",
-      "path": "scripts/common/GameTables.py"
-    },
-    {
       "name": "KBEDebug",
       "owner": "unknown",
       "path": "scripts/common/KBEDebug.py"
@@ -2197,6 +2200,16 @@
       "name": "xreload",
       "owner": "unknown",
       "path": "scripts/common/xreload.py"
+    },
+    {
+      "name": "GameTables",
+      "owner": "unknown",
+      "path": "scripts/data/config/GameTables.py"
+    },
+    {
+      "name": "__init__",
+      "owner": "unknown",
+      "path": "scripts/data/config/__init__.py"
     },
     {
       "name": "kbemain",

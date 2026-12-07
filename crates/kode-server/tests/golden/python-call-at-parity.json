@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-python-call-at-golden",
-  "fileCount": 118,
-  "probeCount": 586213,
+  "fileCount": 119,
+  "probeCount": 586682,
   "hitCount": 34561,
   "files": [
     {
@@ -24052,7 +24052,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 219028,
+      "probeCount": 219035,
       "hits": [
         {
           "line": 23,
@@ -212044,7 +212044,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Monster.py",
-      "probeCount": 10308,
+      "probeCount": 10315,
       "hits": [
         {
           "line": 20,
@@ -225097,11 +225097,6 @@
           "activeArgument": 0
         }
       ]
-    },
-    {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/GameTables.py",
-      "probeCount": 2834,
-      "hits": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/KBEDebug.py",
@@ -261235,6 +261230,16 @@
           "activeArgument": 0
         }
       ]
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/data/config/GameTables.py",
+      "probeCount": 2834,
+      "hits": []
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/data/config/__init__.py",
+      "probeCount": 455,
+      "hits": []
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/db/kbemain.py",

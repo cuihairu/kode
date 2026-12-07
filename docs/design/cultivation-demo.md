@@ -21,7 +21,7 @@
 | 玩家修士 | 个人属性(气血/灵力/攻防等)、境界(练气→化神)、五灵根(金木水火土) | `Avatar.def` attrs/spiritRoots/realm | 本战役 009-011 |
 | 修炼成长 | 修炼得经验、境界突破、经验持久化 | `reqPractice` + `cellAddExperience` | 本战役 011 |
 | 种族 | 建角双族:人族/妖族,只开两族 | race 属性+reqCreateAvatar Arg+cultivation.RACES/normalize_race | 本战役 069 |
-| 配置表 | 配置用 Excel,导出为 py 常量模块 | config_tables/*.xlsx→scripts/export_game_tables.py→common/GameTables.py | 本战役 068 |
+| 配置表 | 配置用 Excel,导出为 py 常量模块 | config_tables/*.xlsx→scripts/export_game_tables.py→data/config/GameTables.py | 本战役 068 |
 | 五行战斗 | 攻守灵根相生相克伤害乘数 | `cultivation.affinity` 纯函数接入攻击路径 | 本战役 008/012 |
 | 战斗 | 近战/AOE、妖兽 AI、死亡重生(既有骨架,真机已验 DEMO-GAME-001..005) | `Monster`/`Avatar` cell 面 | 已有,扩展 012 |
 | 技能 | 技能表/学习升级/冷却/消耗/AOE 与 buff;SKILL_SLOT 槽消费贯通 | `reqCastSkill` 扩真技能 | 本战役 039 |

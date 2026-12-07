@@ -1,7 +1,7 @@
 {
   "generator": "kode-server dump-signature-help-golden",
-  "fileCount": 118,
-  "probeCount": 586213,
+  "fileCount": 119,
+  "probeCount": 586682,
   "hitCount": 34561,
   "resolvedCount": 5007,
   "files": [
@@ -166,7 +166,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/base/Avatar.py",
-      "probeCount": 219028,
+      "probeCount": 219035,
       "hitCount": 15867,
       "entries": [
         {
@@ -30461,7 +30461,7 @@
     },
     {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/cell/Monster.py",
-      "probeCount": 10308,
+      "probeCount": 10315,
       "hitCount": 546,
       "entries": [
         {
@@ -31527,12 +31527,6 @@
       "entries": []
     },
     {
-      "file": "tests/fixtures/kbengine-demo-assets/scripts/common/GameTables.py",
-      "probeCount": 2834,
-      "hitCount": 0,
-      "entries": []
-    },
-    {
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/KBEDebug.py",
       "probeCount": 648,
       "hitCount": 123,
@@ -31728,6 +31722,18 @@
       "file": "tests/fixtures/kbengine-demo-assets/scripts/common/xreload.py",
       "probeCount": 9693,
       "hitCount": 236,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/data/config/GameTables.py",
+      "probeCount": 2834,
+      "hitCount": 0,
+      "entries": []
+    },
+    {
+      "file": "tests/fixtures/kbengine-demo-assets/scripts/data/config/__init__.py",
+      "probeCount": 455,
+      "hitCount": 0,
       "entries": []
     },
     {

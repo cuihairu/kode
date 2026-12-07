@@ -16,12 +16,20 @@ import sys
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 COMMON_DIR = os.path.join(REPO_ROOT, "templates", "assets", "scripts", "common")
+DATA_DIR = os.path.join(REPO_ROOT, "templates", "assets", "scripts", "data")
+CONFIG_PKG = os.path.join(DATA_DIR, "config")
 
+# DemoConsts lives in common/ (bare `import DemoConsts`). GameTables lives in
+# data/config/ (the canonical config package) — reachable as the top-level
+# module `config` because the engine puts data/ on sys.path (see engine
+# common.cpp getComponentPythonPaths: user_scripts_path + "data"). Install
+# common/ (for the bare DemoConsts import) and data/ (for `import config`).
 sys.path.insert(0, COMMON_DIR)
+sys.path.insert(0, DATA_DIR)
 
 
 def _import_game_tables():
-    return importlib.import_module("GameTables")
+    return importlib.import_module("config.GameTables")
 
 
 def test_exporter_check_mode_passes_against_committed_module():
@@ -96,7 +104,7 @@ def test_kill_settlement_face_reads_game_tables():
         os.path.join(REPO_ROOT, "templates", "assets", "scripts", "cell", "Monster.py"),
         encoding="utf-8",
     ).read()
-    assert "from GameTables import GAME_GLOBAL" in monster_src
+    assert "from config.GameTables import GAME_GLOBAL" in monster_src
     assert 'GAME_GLOBAL["goldPerKill"]' in monster_src
     assert 'GAME_GLOBAL["xpPerKill"]' in monster_src
     assert 'GAME_GLOBAL["dropItemId"]' in monster_src
@@ -113,6 +121,6 @@ def test_kill_settlement_face_reads_game_tables():
 
 def test_generated_module_has_no_xlsx_runtime_dependency():
     """The generated module is plain data (生成物入仓): no imports at all."""
-    src = open(os.path.join(COMMON_DIR, "GameTables.py"), encoding="utf-8").read()
+    src = open(os.path.join(CONFIG_PKG, "GameTables.py"), encoding="utf-8").read()
     assert "\nimport " not in src
     assert "\nfrom " not in src

@@ -44,7 +44,7 @@ EQUIP_TAG_TEMPER = 6
 from DemoConsts import DEMO_BAG_CAPACITY, DEMO_RESPAWN_DELAY, DEMO_TALISMAN_RADIUS
 from DemoConsts import DEMO_TALISMAN_ITEM_ID, DEMO_TALISMAN_CHARGES, DEMO_TALISMAN_POWER
 from DemoConsts import DEMO_DROP_ITEM_ID
-from GameTables import GAME_GLOBAL
+from config.GameTables import GAME_GLOBAL
 from DemoConsts import QUEST_DRILL_POLL_SECS, QUEST_DRILL_TRIES
 import npcs
 import arena

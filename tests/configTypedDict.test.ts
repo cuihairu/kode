@@ -43,7 +43,7 @@ GAME_MALL_GOODS = [
 ]
 `;
 
-const CONFIG_FILE = 'scripts/config/GameTables.py';
+const CONFIG_FILE = 'scripts/data/config/GameTables.py';
 
 describe('bindingToTypeName (T4)', () => {
   it('GAME_ITEMS → Item (去前缀 + 单数化)', () => {

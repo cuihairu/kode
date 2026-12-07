@@ -7,7 +7,7 @@ import cultivation
 import monster_ai
 from Avatar import Avatar
 from KBEDebug import *
-from GameTables import GAME_GLOBAL
+from config.GameTables import GAME_GLOBAL
 
 
 # Script-side mirror of <Parent> Avatar def: engine checkDefMethod requires parent class def merging
