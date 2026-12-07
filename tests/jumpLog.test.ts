@@ -99,6 +99,12 @@ describe('jumpLog 决策路径日志', () => {
     const text = fs.readFileSync(file, 'utf8');
     const callLine = lineOf(text, 'self.reindex()');
     const char = text.split('\n')[callLine].indexOf('self.reindex') + 7;
+    // Warm the composition roots before the traced call: the layer-2 query waits
+    // for derivation under a 1000ms interactive budget, which a cold index can
+    // exceed on a CPU-contended CI runner (1081 vitest workers) and fall through
+    // to layer 3. Awaiting rootsContaining forces the derivation up front so the
+    // decision-path assertion exercises the layer-2 hit deterministically.
+    await index.rootsContaining('serializer_base');
     await provider.provideDefinitionTraced(
       makeTextDocument(text, { fileName: file, languageId: 'python' }),
       new Position(callLine, char)
@@ -109,6 +115,8 @@ describe('jumpLog 决策路径日志', () => {
     expect(logs, '对象类应入日志').toContain('对象类=serializer_base');
     expect(logs).toMatch(/层1 entity-def 落空\(/);
     // 2026-11-07:夹具 SKILL_SLOT_DATA.py 组合根验收注释块扩容,reindex 落点 16→20
+    // 2026-12-08:CI 负载下组合根推导超 1000ms 交互预算,层2 落空改走层3;先 await
+    // rootsContaining 暖组合根,层2 命中路径确定性可复现。
     expect(logs, '层2 命中并给出落点与耗时').toMatch(/层2 python-mro 命中 → .*SKILL_SLOT_DATA\.py:20.*ms/);
     // 决策链之外不得倾倒整文件:每行封顶
     for (const line of getRecentJumpLogs()) {
