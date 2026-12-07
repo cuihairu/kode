@@ -479,3 +479,71 @@ describe('ComponentMetricsSource', () => {
     expect(MONITORABLE_COMPONENT_TYPES).toEqual([1, 2, 3, 4, 5, 6, 10, 11, 13]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// KB-VIS-002: topology fields ride the machine broadcast (components.cpp:901-910)
+// ---------------------------------------------------------------------------
+
+describe('KB-VIS-002 broadcast topology fields', () => {
+  it('cellapp maps extradata1 to cellCount and extradata3 to telnetPort', async () => {
+    const watcher = await startWatcher({ routes: { root: { load: 1 } } });
+    const sample = await collectComponentSample(
+      makeSimComponentInfo({
+        componentType: 5,
+        componentName: 'cellapp',
+        fullName: 'cellapp1',
+        state: 1,
+        extradata: 7n,
+        extradata1: 3n,
+        extradata3: 32000n,
+        intaddr: '127.0.0.1',
+        intport: watcher.port
+      })
+    );
+    expect(sample.entityCount).toBe(7);
+    expect(sample.cellCount).toBe(3);
+    expect(sample.telnetPort).toBe(32000);
+    expect(sample.proxices).toBe(0);
+    expect(sample.state).toBe(1);
+  });
+
+  it('baseapp maps extradata2 to proxices and extradata3 to telnetPort', async () => {
+    const watcher = await startWatcher({ routes: { root: { load: 1 } } });
+    const sample = await collectComponentSample(
+      makeSimComponentInfo({
+        componentType: 6,
+        componentName: 'baseapp',
+        fullName: 'baseapp1',
+        state: 2,
+        extradata: 4n,
+        extradata1: 2n,
+        extradata2: 1n,
+        extradata3: 33000n,
+        intaddr: '127.0.0.1',
+        intport: watcher.port
+      })
+    );
+    expect(sample.connections).toBe(2);
+    expect(sample.proxices).toBe(1);
+    expect(sample.telnetPort).toBe(33000);
+    expect(sample.cellCount).toBe(0);
+    expect(sample.state).toBe(2);
+  });
+
+  it('non-app components carry zero topology vitals (never invented)', async () => {
+    const watcher = await startWatcher({ routes: { root: { load: 1 } } });
+    const sample = await collectComponentSample(
+      makeSimComponentInfo({
+        componentType: 1,
+        componentName: 'dbmgr',
+        fullName: 'dbmgr',
+        extradata3: 34000n,
+        intaddr: '127.0.0.1',
+        intport: watcher.port
+      })
+    );
+    expect(sample.cellCount).toBe(0);
+    expect(sample.proxices).toBe(0);
+    expect(sample.telnetPort).toBe(0);
+  });
+});

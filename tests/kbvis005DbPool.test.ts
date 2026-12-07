@@ -265,6 +265,7 @@ describe('webview db chart faces', () => {
         totalCpuUsage: 3
       },
       metrics,
+      staleMetrics: [],
       diagnostics: [],
       componentFilter: '',
       diagnosticFilter: '',

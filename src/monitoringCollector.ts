@@ -22,6 +22,16 @@ export interface ComponentMetrics {
   memoryUsage: number;
   load: number;
   connections: number;
+  /** KB-VIS-002: cellapp cells count (broadcast extradata1). */
+  cellCount: number;
+  /** KB-VIS-002: baseapp proxices count (broadcast extradata2). */
+  proxices: number;
+  /** KB-VIS-002: telnet port (broadcast extradata3, 0 = telnet off). */
+  telnetPort: number;
+  /** KB-VIS-002: engine COMPONENT_STATE byte (common.h:54, 1 = RUN). */
+  state: number;
+  /** KB-VIS-002: resident set in KB (usedmem/1024) for the topology table. */
+  rssKb: number;
   entityCount: number;
   messagesPerSecond: number;
   objectPoolMemory: number;
@@ -38,6 +48,14 @@ export interface ComponentMetrics {
   uptime: number;
   status: string;
   statusLevel: 'info' | 'warning' | 'error';
+  /**
+   * KB-VIS-002 kill test: true when the component stopped answering the
+   * machine broadcast but was seen earlier in this panel session. The row
+   * keeps its last-known numbers frozen (honest, labelled with the silence
+   * duration) and shows only in the topology table — never in the cards,
+   * overview totals, or history series, which stay the fresh face.
+   */
+  stale: boolean;
   details: Array<{ label: string; value: string }>;
   lastUpdate: Date;
 }
@@ -81,6 +99,24 @@ export function loadAlarmReason(load: number, threshold: number = LOAD_NEAR_FULL
   return null;
 }
 
+/**
+ * KB-VIS-002: the broadcast COMPONENT_STATE byte (kbe/src/lib/common/common.h:54:
+ * 0=INIT, 1=RUN, 2=SHUTTINGDOWN_BEGIN, 3=SHUTTINGDOWN_RUNNING, 4=STOP). Only
+ * 2/3 mean the process is actively going away; any other value keeps the
+ * existing watcher-based wording.
+ */
+export function isShuttingDownState(state: number): boolean {
+  return state === 2 || state === 3;
+}
+
+/** Honest status text: shutdown states name themselves, otherwise the watcher answer decides. */
+export function describeComponentStatus(state: number, watcherResponded: boolean): string {
+  if (state === 2 || state === 3) {
+    return `关停中(COMPONENT_STATE=${state})`;
+  }
+  return watcherResponded ? 'watcher 已响应' : '仅 machine 可见，watcher 无返回';
+}
+
 type WatcherValueMap = Record<string, string | number | boolean>;
 
 export class MonitoringCollector {
@@ -95,6 +131,18 @@ export class MonitoringCollector {
   private lastError: Error | null = null;
   private lastStatus = '尚未开始监控。';
   private refreshIntervalMs = 2000;
+  /** KB-VIS-002: last fresh metrics per component — the raw material for disappearance red rows. */
+  private readonly lastSeenMetrics = new Map<string, ComponentMetrics>();
+  private readonly lastSeenAt = new Map<string, number>();
+  /** The "broadcast stopped" diagnostic fires once per fresh→stale transition, not per beat. */
+  private readonly staleReported = new Set<string>();
+  /**
+   * KB-VIS-002: the transition diagnostic persists (re-emitted each beat) for
+   * as long as the component stays stale — this.diagnostics is replaced per
+   * beat, so a fire-once event would evaporate and leave the red row
+   * unexplained in the diagnostics feed. Cleared on reappearance.
+   */
+  private readonly staleDiagnostics = new Map<string, MonitoringDiagnostic>();
   private paused = false;
 
   private _onMetricsUpdate = new vscode.EventEmitter<void>();
@@ -230,14 +278,19 @@ export class MonitoringCollector {
       const scan = await collectComponentScan(this.discoveryOptions);
 
       if (scan.samples.length === 0) {
-        this.metrics.length = 0;
+        // KB-VIS-002: an empty discovery no longer blanks the table — every
+        // component seen earlier stays as a frozen red row (kill test: the
+        // light must turn red, not silently vanish with the process).
+        const staleRows = this.buildStaleRows(Date.now(), diagnostics);
+        this.metrics.splice(0, this.metrics.length, ...staleRows);
         this.diagnostics = [
           {
             timestamp: new Date(),
             severity: 'error',
             source: 'machine',
             message: 'machine discovery 未发现任何本地 KBEngine 组件。'
-          }
+          },
+          ...diagnostics
         ];
         this.lastError = new Error('未发现本地 KBEngine 组件，请确认 machine 与各服务已启动。');
         this.lastStatus = this.lastError.message;
@@ -256,7 +309,16 @@ export class MonitoringCollector {
         this.toComponentMetrics(sample, diagnostics)
       );
 
-      this.metrics.splice(0, this.metrics.length, ...nextMetrics);
+      // KB-VIS-002 disappearance face: seen in an earlier beat, absent now.
+      // The frozen row rides the snapshot (topology table shows it red);
+      // cards/overview/history stay fresh-only — stale rows never enter
+      // metricsHistory, so their charts stop growing instead of pinning.
+      // Components present in this beat must never be frozen: the ledger still
+      // holds their previous-beat entry at this point, so buildStaleRows needs
+      // the live key set to tell "seen now" from "seen before, gone now".
+      const present = new Set(nextMetrics.map(metric => metric.component));
+      const staleRows = this.buildStaleRows(Date.now(), diagnostics, present);
+      this.metrics.splice(0, this.metrics.length, ...nextMetrics, ...staleRows);
       this.diagnostics = diagnostics;
 
       for (const metric of nextMetrics) {
@@ -266,6 +328,10 @@ export class MonitoringCollector {
           history.splice(0, history.length - 300);
         }
         this.metricsHistory.set(metric.component, history);
+        this.lastSeenMetrics.set(metric.component, metric);
+        this.lastSeenAt.set(metric.component, Date.now());
+        this.staleReported.delete(metric.component);
+        this.staleDiagnostics.delete(metric.component);
       }
 
       const incompleteCount = nextMetrics.filter(metric => metric.statusLevel !== 'info').length;
@@ -275,7 +341,10 @@ export class MonitoringCollector {
         : `已连接本地 machine，发现 ${nextMetrics.length} 个组件，watcher 数据完整。`;
       this._onMetricsUpdate.fire();
     } catch (error) {
-      this.metrics.length = 0;
+      // KB-VIS-002: discovery itself throwing (machine unreachable) keeps the
+      // seen components visible as frozen red rows for the same reason.
+      const staleRows = this.buildStaleRows(Date.now(), []);
+      this.metrics.splice(0, this.metrics.length, ...staleRows);
       this.lastError = error instanceof Error ? error : new Error(String(error));
       this.lastStatus = this.lastError.message;
       this.diagnostics = [
@@ -290,6 +359,52 @@ export class MonitoringCollector {
     } finally {
       this.refreshInFlight = false;
     }
+  }
+
+  /**
+   * KB-VIS-002: frozen red rows for components seen in an earlier beat but
+   * absent from the current one. Values stay at the last fresh sample (the
+   * row says how long the broadcast has been silent); transition diagnostics
+   * fire once per disappearance, not once per refresh.
+   */
+  private buildStaleRows(
+    now: number,
+    diagnostics: MonitoringDiagnostic[],
+    present?: Set<string>
+  ): ComponentMetrics[] {
+    const staleRows: ComponentMetrics[] = [];
+    for (const [key, last] of this.lastSeenMetrics) {
+      if (present?.has(key)) {
+        continue;
+      }
+      const seenAt = this.lastSeenAt.get(key);
+      if (seenAt === undefined) {
+        continue;
+      }
+      const silentSec = Math.max(0, Math.round((now - seenAt) / 1000));
+      staleRows.push({
+        ...last,
+        status: `machine 广播已停 ${silentSec}s（组件可能已退出）`,
+        statusLevel: 'error',
+        stale: true,
+        lastUpdate: new Date(now)
+      });
+      if (!this.staleReported.has(key)) {
+        this.staleReported.add(key);
+        this.staleDiagnostics.set(key, {
+          timestamp: new Date(now),
+          severity: 'error',
+          source: 'machine',
+          component: key,
+          message: `组件 ${key} 停止 machine 广播已 ${silentSec}s，状态灯转红。`
+        });
+      }
+      const staleDiag = this.staleDiagnostics.get(key);
+      if (staleDiag) {
+        diagnostics.push(staleDiag);
+      }
+    }
+    return staleRows;
   }
 
   /** Presentation mapping: shared sample -> Server Monitoring metric row. */
@@ -354,6 +469,11 @@ export class MonitoringCollector {
       memoryUsage: sample.memPercent,
       load: sample.load,
       connections: sample.connections,
+      cellCount: sample.cellCount,
+      proxices: sample.proxices,
+      telnetPort: sample.telnetPort,
+      state: sample.state,
+      rssKb: sample.rssKb,
       entityCount: sample.entityCount,
       messagesPerSecond: sample.messagesPerSecond,
       objectPoolMemory: this.resolveObjectPoolMemory(
@@ -370,15 +490,22 @@ export class MonitoringCollector {
       dbPoolInterfaces: sample.dbPoolInterfaces,
       dbPoolsAvailable: sample.dbPoolsAvailable,
       uptime: sample.uptime,
-      status: sample.watcherResponded ? 'watcher 已响应' : '仅 machine 可见，watcher 无返回',
-      statusLevel: sample.watcherResponded ? 'info' : 'warning',
+      status: describeComponentStatus(sample.state, sample.watcherResponded),
+      statusLevel: isShuttingDownState(sample.state) ? 'warning'
+        : (sample.watcherResponded ? 'info' : 'warning'),
+      stale: false,
       details: this.buildDetails(
         sample.info,
         sample.rootValues,
         sample.statsValues,
         sample.witnessPoolValues,
         sample.entityRefPoolValues,
-        sample.appsLoads
+        sample.appsLoads,
+        {
+          cellCount: sample.cellCount,
+          proxices: sample.proxices,
+          telnetPort: sample.telnetPort
+        }
       ),
       lastUpdate: new Date()
     };
@@ -390,7 +517,9 @@ export class MonitoringCollector {
     statsValues: WatcherValueMap,
     witnessPoolValues: WatcherValueMap,
     entityRefPoolValues: WatcherValueMap,
-    appsLoads?: AppsLoadRow[] | null
+    appsLoads?: AppsLoadRow[] | null,
+    /** KB-VIS-002: broadcast topology vitals (cellapp cells / baseapp proxices + telnet). */
+    topology?: { cellCount: number; proxices: number; telnetPort: number }
   ): Array<{ label: string; value: string }> {
     const details: Array<{ label: string; value: string }> = [];
 
@@ -435,6 +564,15 @@ export class MonitoringCollector {
       case 6:
         push('Proxy 数', this.resolveNumber(rootValues.numProxices));
         push('客户端数', this.resolveNumber(rootValues.numClients));
+        // KB-VIS-002: proxices + telnet ride the machine broadcast
+        // (components.cpp:907-910); shown only when non-zero — the topology
+        // table columns always carry them, including the off/zero face.
+        if (topology && topology.proxices > 0) {
+          push('Proxice 数', topology.proxices);
+        }
+        if (topology && topology.telnetPort > 0) {
+          push('Telnet 端口', topology.telnetPort);
+        }
         break;
       case 5:
         push('Space 数', this.resolveNumber(rootValues.spaceSize));
@@ -448,6 +586,14 @@ export class MonitoringCollector {
         push('EntityRef 池内存', this.resolveNumber(entityRefPoolValues.memory));
         push('EntityRef 分配次数', this.resolveNumber(entityRefPoolValues.totalAllocs));
         push('EntityRef 已销毁', this.resolveBooleanLabel(entityRefPoolValues.isDestroyed));
+        // KB-VIS-002: cells + telnet ride the broadcast (components.cpp:901-903)
+        // at no extra watcher cost; zero faces live in the topology table.
+        if (topology && topology.cellCount > 0) {
+          push('Cell 数', topology.cellCount);
+        }
+        if (topology && topology.telnetPort > 0) {
+          push('Telnet 端口', topology.telnetPort);
+        }
         break;
       default:
         break;

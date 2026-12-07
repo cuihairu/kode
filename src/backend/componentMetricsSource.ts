@@ -12,7 +12,15 @@
  *   WorkingSetSize, Apple pti_resident_size);
  * - mem      = usedmem / totalmem * 100 (percent of total system RAM);
  * - extradata  = entity count for cellapp/baseapp;
- * - extradata1 = client connection count for baseapp.
+ * - extradata1 = cells (SpaceMemorys::size()) for cellapp (components.cpp:902),
+ *   client connection count for baseapp (:908);
+ * - extradata2 = proxices count for baseapp (:909);
+ * - extradata3 = telnet port for cellapp/baseapp (:903/:910, 0 = telnet
+ *   server off).
+ *
+ * KB-VIS-002 topology table: the component state byte rides the broadcast
+ * as COMPONENT_STATE (kbe/src/lib/common/common.h:54: 0=INIT, 1=RUN,
+ * 2/3=shutting down, 4=STOP).
  */
 
 import {
@@ -119,6 +127,14 @@ export interface ComponentSample {
   load: number;
   entityCount: number;
   connections: number;
+  /** KB-VIS-002: cellapp cells count (broadcast extradata1, components.cpp:902). */
+  cellCount: number;
+  /** KB-VIS-002: baseapp proxices count (broadcast extradata2, components.cpp:909). */
+  proxices: number;
+  /** KB-VIS-002: telnet port (broadcast extradata3, components.cpp:903/:910; 0 = off). */
+  telnetPort: number;
+  /** KB-VIS-002: engine COMPONENT_STATE byte (common.h:54, 1 = RUN). */
+  state: number;
   uptime: number;
   messagesPerSecond: number;
   /** Witness + EntityRef pool counters; only cellapp exposes them. */
@@ -435,6 +451,18 @@ export async function collectComponentSample(
     connections: component.componentType === 6
       ? toSafeNumber(component.extradata1)
       : 0,
+    // KB-VIS-002: the broadcast already carries the topology fields — cells
+    // on cellapp, proxices + telnet port on the app faces (components.cpp:901-910).
+    cellCount: component.componentType === 5
+      ? toSafeNumber(component.extradata1)
+      : 0,
+    proxices: component.componentType === 6
+      ? toSafeNumber(component.extradata2)
+      : 0,
+    telnetPort: component.componentType === 5 || component.componentType === 6
+      ? toSafeNumber(component.extradata3)
+      : 0,
+    state: component.state,
     uptime,
     messagesPerSecond,
     objectPools: [

@@ -256,6 +256,7 @@ describe('webview 负载图双轴+排行条形', () => {
         totalCpuUsage: 10
       },
       metrics: [metric()],
+      staleMetrics: [],
       diagnostics: [],
       componentFilter: '',
       diagnosticFilter: '',

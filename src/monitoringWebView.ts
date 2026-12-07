@@ -150,8 +150,12 @@ export class MonitoringWebView {
     const allMetrics = this.collector.getAllMetrics();
     const metrics = this.applyMetricFilter(allMetrics);
     const diagnostics = this.applyDiagnosticFilter(this.collector.getDiagnostics(), allMetrics);
-    const overview = this.buildOverview(metrics);
-    const html = this.getHtml(overview, metrics, diagnostics);
+    // KB-VIS-002: stale rows (broadcast stopped) show only in the topology
+    // table — cards/overview/history stay the fresh face.
+    const freshMetrics = metrics.filter(metric => !metric.stale);
+    const staleMetrics = metrics.filter(metric => metric.stale);
+    const overview = this.buildOverview(freshMetrics);
+    const html = this.getHtml(overview, freshMetrics, diagnostics, staleMetrics);
     this.panel.webview.html = html;
   }
 
@@ -208,11 +212,13 @@ export class MonitoringWebView {
   exportMetrics(): void {
     const allMetrics = this.collector.getAllMetrics();
     const metrics = this.applyMetricFilter(allMetrics);
+    // Stale rows keep their place in the dump but never pollute totals/history.
+    const freshMetrics = metrics.filter(metric => !metric.stale);
     const diagnostics = this.applyDiagnosticFilter(this.collector.getDiagnostics(), allMetrics);
-    const history = this.buildHistorySeries(metrics, this.historyWindow);
+    const history = this.buildHistorySeries(freshMetrics, this.historyWindow);
     const data = JSON.stringify(
       {
-        overview: this.buildOverview(metrics),
+        overview: this.buildOverview(freshMetrics),
         filters: {
           componentType: this.componentFilter,
           diagnosticSeverity: this.diagnosticFilter,
@@ -254,11 +260,13 @@ export class MonitoringWebView {
   private getHtml(
     overview: SystemOverview,
     metrics: ComponentMetrics[],
-    diagnostics: MonitoringDiagnostic[]
+    diagnostics: MonitoringDiagnostic[],
+    staleMetrics: ComponentMetrics[] = []
   ): string {
     return renderMonitoringWebview({
       overview,
       metrics,
+      staleMetrics,
       diagnostics,
       componentFilter: this.componentFilter,
       diagnosticFilter: this.diagnosticFilter,

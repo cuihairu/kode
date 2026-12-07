@@ -36,6 +36,8 @@ export interface MonitoringHistorySeries {
 export interface MonitoringRenderOptions {
   overview: SystemOverview;
   metrics: ComponentMetrics[];
+  /** KB-VIS-002: broadcast-stopped rows — topology table only, never cards/charts. */
+  staleMetrics: ComponentMetrics[];
   diagnostics: MonitoringDiagnostic[];
   componentFilter: string;
   diagnosticFilter: string;
@@ -254,10 +256,80 @@ export interface MonitoringRenderOptions {
 /**
  * Render the HTML
  */
+  /**
+   * KB-VIS-002: the component topology table. Manager/infra components are
+   * root rows; cellapp/baseapp rows sit indented one level (managed apps —
+   * the broadcast carries no explicit mgr→app edge, so the grouping is by
+   * role, not per-instance pairing). Stale rows (broadcast stopped, KB-VIS-002
+   * kill test) render red with their frozen last-known numbers so the light
+   * turns red instead of the row silently vanishing.
+   */
+  export function formatTopologyTable(all: ComponentMetrics[]): string {
+    const t = strings(resolvePanelLocale()).monitoring;
+    const MANAGED_TYPES = new Set(['cellapp', 'baseapp']);
+    const rows = [...all].sort((left, right) => {
+      const leftManaged = MANAGED_TYPES.has(left.componentType) ? 1 : 0;
+      const rightManaged = MANAGED_TYPES.has(right.componentType) ? 1 : 0;
+      if (leftManaged !== rightManaged) {
+        return leftManaged - rightManaged;
+      }
+      return left.component.localeCompare(right.component);
+    });
+    const headCells = [
+      '',
+      t.topoColComponent,
+      t.topoColCid,
+      t.topoColPid,
+      t.topoColCpu,
+      t.topoColMem,
+      t.topoColRss,
+      t.topoColEntities,
+      t.topoColCells,
+      t.topoColClients,
+      t.topoColTelnet,
+      t.topoColStatus
+    ]
+      .map(label => `<th>${escapeHtml(label)}</th>`)
+      .join('');
+    const bodyRows = rows.map(metric => {
+      const managed = MANAGED_TYPES.has(metric.componentType);
+      const telnet = metric.telnetPort > 0 ? String(metric.telnetPort) : t.topoTelnetOff;
+      const cells = metric.componentType === 'cellapp' ? String(metric.cellCount) : t.topoValueAbsent;
+      const clients = metric.componentType === 'baseapp' ? String(metric.connections) : t.topoValueAbsent;
+      const td = (value: string): string => `<td>${escapeHtml(value)}</td>`;
+      const values = [
+        String(metric.componentID),
+        String(metric.pid),
+        `${metric.cpuUsage.toFixed(1)}%`,
+        `${metric.memoryUsage.toFixed(1)}%`,
+        `${(metric.rssKb / 1024).toFixed(1)} MB`,
+        String(metric.entityCount),
+        cells,
+        clients,
+        telnet,
+        metric.status
+      ];
+      return `<tr class="topo-row${metric.stale ? ' topo-row-stale' : ''}">
+      <td><span class="topo-dot topo-dot-${escapeHtml(metric.statusLevel)}"></span></td>
+      <td class="topo-name${managed ? ' topo-name-managed' : ''}">${escapeHtml(metric.component)}</td>
+      ${values.map(td).join('')}
+    </tr>`;
+    });
+    return `<div class="topo-card">
+    <div class="topo-title">${escapeHtml(t.topoTitle)}</div>
+    <div class="topo-note">${escapeHtml(t.topoManagedNote)}</div>
+    <table class="topo-table">
+      <thead><tr>${headCells}</tr></thead>
+      <tbody>${bodyRows.join('\n')}</tbody>
+    </table>
+  </div>`;
+  }
+
 export function renderMonitoringWebview(options: MonitoringRenderOptions): string {
   const {
     overview,
     metrics,
+    staleMetrics,
     diagnostics,
     componentFilter,
     diagnosticFilter,
@@ -276,6 +348,7 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
     const c = strings(resolvePanelLocale()).common;
     const componentTypes = [...new Set(metrics.map(metric => metric.componentType))].sort();
     const metricsHtml = metrics.map(m => formatMetricCard(m)).join('\n');
+    const topoHtml = formatTopologyTable([...metrics, ...staleMetrics]);
     const diagnosticsHtml = diagnostics.map(item => formatDiagnostic(item)).join('\n');
 
     return `<!DOCTYPE html>
@@ -505,6 +578,76 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
       color: var(--kode-fg-2);
       font-size: var(--kode-t-meta);
       line-height: 1.5;
+    }
+
+    /* KB-VIS-002 component topology table: status light + per-component vitals.
+       Stale rows (broadcast stopped) render red with frozen last-known numbers. */
+    .topo-card {
+      margin-top: 20px;
+      margin-bottom: 20px;
+      padding: 12px 14px;
+      background-color: var(--vscode-editorGroupHeader-tabsBackground);
+      border: 1px solid var(--vscode-panel-border);
+      border-radius: 4px;
+      overflow-x: auto;
+    }
+
+    .topo-title {
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .topo-note {
+      color: var(--kode-fg-2);
+      font-size: var(--kode-t-meta);
+      margin-bottom: 8px;
+    }
+
+    .topo-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .topo-table th {
+      text-align: left;
+      padding: 4px 12px 4px 0;
+      color: var(--kode-fg-2);
+      font-weight: 500;
+      border-bottom: 1px solid var(--vscode-panel-border);
+      white-space: nowrap;
+    }
+
+    .topo-table td {
+      padding: 4px 12px 4px 0;
+      border-bottom: 1px solid var(--kode-border);
+      white-space: nowrap;
+    }
+
+    .topo-table td.topo-name-managed {
+      padding-left: 18px;
+    }
+
+    .topo-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+
+    .topo-dot-info {
+      background: #89d185;
+    }
+
+    .topo-dot-warning {
+      background: #cca700;
+    }
+
+    .topo-dot-error {
+      background: #f14c4c;
+    }
+
+    .topo-row-stale td {
+      color: var(--vscode-errorForeground);
     }
 
     .charts-container {
@@ -738,6 +881,8 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
       <div class="overview-value">${overview.totalCpuUsage.toFixed(1)}%</div>
     </div>
   </div>
+
+  ${topoHtml}
 
   <div class="metrics-grid">
     ${metricsHtml || `<div class="empty-state">${t.empty}<br><small>${t.emptyHint}</small></div>`}
