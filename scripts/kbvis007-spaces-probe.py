@@ -51,8 +51,8 @@ MACHINE_BROADCAST_PORT = 20086
 MACHINE_MSG_QUERY_ALL_INTERFACES = 4
 CONSOLE_PROFILE_CB_MSG_ID = 65503
 CELLAPPMGR_QUERY_SPACES_MSG_ID = 50003
-CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID = 50004
-CELLAPP_SET_SPACE_VIEWER_MSG_ID = 50005
+CELLAPPMGR_SPACE_VIEWER_MSG_ID = 50004
+CELLAPP_SPACE_VIEWER_MSG_ID = 50005
 COMPONENT_NAMES = [
     "unknown", "dbmgr", "loginapp", "baseappmgr", "cellappmgr", "cellapp",
     "baseapp", "client", "machine", "console", "logger", "bots", "watcher",
@@ -215,10 +215,10 @@ def sample_viewer_feeds(manager: dict, cellapp: dict, space_id: int, seconds: fl
     feeds = []
     try:
         mgr_sock = socket.create_connection((manager["intaddr"], manager["intport"]), timeout=2)
-        mgr_sock.sendall(wrap(CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID, subscribe_body(False, space_id, None)))
+        mgr_sock.sendall(wrap(CELLAPPMGR_SPACE_VIEWER_MSG_ID, subscribe_body(False, space_id, None)))
         feeds.append(("mgr", mgr_sock))
         cellapp_sock = socket.create_connection((cellapp["intaddr"], cellapp["intport"]), timeout=2)
-        cellapp_sock.sendall(wrap(CELLAPP_SET_SPACE_VIEWER_MSG_ID, subscribe_body(False, space_id, 0)))
+        cellapp_sock.sendall(wrap(CELLAPP_SPACE_VIEWER_MSG_ID, subscribe_body(False, space_id, 0)))
         feeds.append(("cellapp", cellapp_sock))
     except OSError as error:
         log(f"VIEWER subscribe failed: {error}")
@@ -318,7 +318,7 @@ def sample_viewer_feeds(manager: dict, cellapp: dict, space_id: int, seconds: fl
     # spaceViews_.erase(addr), cellappmgr/space_viewer.cpp updateSpaceViewer).
     for name, sock in feeds:
         try:
-            message_id = CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID if name == "mgr" else CELLAPP_SET_SPACE_VIEWER_MSG_ID
+            message_id = CELLAPPMGR_SPACE_VIEWER_MSG_ID if name == "mgr" else CELLAPP_SPACE_VIEWER_MSG_ID
             sock.sendall(wrap(message_id, subscribe_body(True, 0, 0 if name == "cellapp" else None)))
         except OSError:
             pass

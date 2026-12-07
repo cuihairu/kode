@@ -100,8 +100,8 @@ describe('V-08 边界注记', () => {
       expect(start, '两份文档都应有 V-08 边界注记小节').toBeGreaterThan(0);
       const section = text.slice(start);
       expect(section).toContain('src/kbengineProtocol.ts:55-65');
-      expect(section).toContain('src/kbengineProtocol.ts:120-129');
-      expect(section).toContain('src/kbengineProtocol.ts:334');
+      expect(section).toContain('src/kbengineProtocol.ts:129-138');
+      expect(section).toContain('src/kbengineProtocol.ts:343');
     }
     // 钩子引用的行号锚点必须仍指向真实内容(行号漂移即视为文档失实)
     // 2026-11-26(COM-EN 注释翻译批):kbengineProtocol.ts 常量块前 +1 行,
@@ -110,10 +110,12 @@ describe('V-08 边界注记', () => {
     // inserted, 55-59 -> 55-65, 114-123 -> 120-129, 317 -> 328, lockstep with the note.
     // 2026-12-05 (KB-VIS-006): PROFILE_REQUEST_MSG_IDS rewritten with the
     // derivation comment, 328 -> 334, lockstep with the note.
+    // 2026-12-08 (KB-VIS-007): SPACE_VIEWER constants and types inserted,
+    // query block 120-129 -> 129-138, buildFrame 334 -> 343.
     const lines = protocolSource.split('\n');
     expect(lines[54]).toContain('CONSOLE_WATCHER_CB_MSG_ID = 65502');
-    expect(lines[119]).toContain('WATCHER_QUERY_MSG_IDS');
-    expect(lines[333]).toContain('export function buildFrame');
+    expect(lines[128]).toContain('WATCHER_QUERY_MSG_IDS');
+    expect(lines[342]).toContain('export function buildFrame');
   });
 
   it('边界注记不把外部条件写成已满足(不宣称端到端已接通)', () => {

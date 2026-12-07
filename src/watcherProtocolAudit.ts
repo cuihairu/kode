@@ -9,8 +9,11 @@
  */
 
 import {
+  CELLAPPMGR_SPACE_VIEWER_MSG_ID,
+  CELLAPP_SPACE_VIEWER_MSG_ID,
   COMPONENT_NAMES,
   CONSOLE_LOG_MSG_ID,
+  CONSOLE_PROFILE_CB_MSG_ID,
   LOGGER_APP_ACTIVE_TICK_MSG_ID,
   LOGGER_DEREGISTER_LOG_WATCHER_MSG_ID,
   LOGGER_REGISTER_LOG_WATCHER_MSG_ID
@@ -120,6 +123,81 @@ export const CONSOLE_PROTOCOL_AUDIT: {
     source: 'kbe/src/lib/helper/console_helper.h:10 CONSOLE_LOG_MSGID = 65501'
   }
 };
+
+// ---------------------------------------------------------------------------
+// KB-VIS-007 SpaceViewer channel audit lock: setSpaceViewer is a real engine
+// write/subscription channel, so unlike the watcher face it is pinned to the
+// engine source item by item and meshed with the production constants (same
+// mechanism as the console chain above). Engine workspace verified against
+// /home/cui/workspaces/kbengine (fork), 2026-12-08, real-machine acceptance.
+export const SPACE_VIEWER_PROTOCOL_AUDIT_VERSION = {
+  repoUrl: 'local engine workspace',
+  commit: 'fork (2026-12-08)',
+  sources: [
+    'kbe/src/server/cellappmgr/cellappmgr.cpp:631-643',
+    'kbe/src/server/cellapp/cellapp.cpp:2335-2348',
+    'kbe/src/lib/helper/console_helper.h:12 CONSOLE_PROFILECB_MSGID'
+  ]
+};
+
+export interface SpaceViewerAuditEntry {
+  name: string;
+  msgId: number;
+  source: string;
+}
+
+export const SPACE_VIEWER_PROTOCOL_AUDIT: {
+  manager: SpaceViewerAuditEntry;
+  cellapp: SpaceViewerAuditEntry;
+  push: { msgId: number; source: string };
+} = {
+  manager: {
+    name: 'Cellappmgr::setSpaceViewer',
+    msgId: 50004,
+    source: 'kbe/src/server/cellappmgr/cellappmgr.cpp:631-643 (int8 del + uint32 spaceID)'
+  },
+  cellapp: {
+    name: 'Cellapp::setSpaceViewer',
+    msgId: 50005,
+    source: 'kbe/src/server/cellapp/cellapp.cpp:2335-2348 (int8 del + uint32 spaceID + uint32 cellID, cellID=0 views all cells)'
+  },
+  push: {
+    msgId: 65503,
+    source: 'kbe/src/lib/helper/console_helper.h:12 CONSOLE_PROFILECB_MSGID = 65503 (forced in both sendStream variants)'
+  }
+};
+
+/** SpaceViewer production constants <-> audit table meshing (drift on either side turns red) */
+export function verifySpaceViewerProtocolAgainstAudit(
+  actual: {
+    manager: number;
+    cellapp: number;
+    push: number;
+  } = {
+    manager: CELLAPPMGR_SPACE_VIEWER_MSG_ID,
+    cellapp: CELLAPP_SPACE_VIEWER_MSG_ID,
+    push: CONSOLE_PROFILE_CB_MSG_ID
+  }
+): WatcherProtocolVerifyVerdict {
+  const mismatches: string[] = [];
+  const requestPairs: Array<[SpaceViewerAuditEntry, number]> = [
+    [SPACE_VIEWER_PROTOCOL_AUDIT.manager, actual.manager],
+    [SPACE_VIEWER_PROTOCOL_AUDIT.cellapp, actual.cellapp]
+  ];
+  for (const [entry, actualId] of requestPairs) {
+    if (actualId !== entry.msgId) {
+      mismatches.push(
+        `${entry.name} 请求号不符:生产 ${actualId} vs 审计 ${entry.msgId}(${entry.source})`
+      );
+    }
+  }
+  if (actual.push !== SPACE_VIEWER_PROTOCOL_AUDIT.push.msgId) {
+    mismatches.push(
+      `SpaceViewer push 回执号不符:生产 ${actual.push} vs 审计 ${SPACE_VIEWER_PROTOCOL_AUDIT.push.msgId}(${SPACE_VIEWER_PROTOCOL_AUDIT.push.source})`
+    );
+  }
+  return { ok: mismatches.length === 0, mismatches };
+}
 
 /** console chain production constants <-> audit table meshing; actual defaults to the current production constants (tests pass a forged table to test drift detection) */
 export function verifyConsoleProtocolAgainstAudit(

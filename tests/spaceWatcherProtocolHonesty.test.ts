@@ -1,6 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { describe, expect, it } from 'vitest';
+import {
+  SPACE_VIEWER_PROTOCOL_AUDIT,
+  verifySpaceViewerProtocolAgainstAudit
+} from '../src/watcherProtocolAudit';
 import * as proto from '../src/backend/kbengineProtocol';
 
 /**
@@ -52,6 +56,35 @@ describe('RUST-184 watcher/space 协议面 query-only', () => {
     expect(Object.keys(proto.WATCHER_QUERY_MSG_IDS).length).toBe(8);
     expect(proto.CELLAPPMGR_QUERY_SPACES_MSG_ID).toBe(50003);
     expect(proto.CONSOLE_WATCHER_CB_MSG_ID).toBe(65502);
+  });
+});
+
+describe('KB-VIS-007 SpaceViewer 写通道引擎审计网格', () => {
+  it('setSpaceViewer 请求号/回执号与引擎审计表逐条吻合(生产↔审计任一侧漂移即红)', () => {
+    expect(SPACE_VIEWER_PROTOCOL_AUDIT.manager.msgId).toBe(50004);
+    expect(SPACE_VIEWER_PROTOCOL_AUDIT.cellapp.msgId).toBe(50005);
+    expect(SPACE_VIEWER_PROTOCOL_AUDIT.push.msgId).toBe(65503);
+
+    // production meshing
+    const verdict = verifySpaceViewerProtocolAgainstAudit();
+    expect(verdict.ok).toBe(true);
+    expect(verdict.mismatches).toEqual([]);
+
+    // drift detection on a forged production table
+    const drift = verifySpaceViewerProtocolAgainstAudit({ manager: 50004, cellapp: 50006, push: 65503 });
+    expect(drift.ok).toBe(false);
+    expect(drift.mismatches[0]).toContain('50006');
+  });
+
+  it('审计出处逐条钉到引擎源码行(非臆造)', () => {
+    const sources = [
+      SPACE_VIEWER_PROTOCOL_AUDIT.manager.source,
+      SPACE_VIEWER_PROTOCOL_AUDIT.cellapp.source,
+      SPACE_VIEWER_PROTOCOL_AUDIT.push.source
+    ].join(' ');
+    expect(sources).toContain('cellappmgr.cpp:631-643');
+    expect(sources).toContain('cellapp.cpp:2335-2348');
+    expect(sources).toContain('console_helper.h');
   });
 });
 

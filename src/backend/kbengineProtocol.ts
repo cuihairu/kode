@@ -63,8 +63,8 @@ export const CELLAPPMGR_QUERY_SPACES_MSG_ID = 50003;
 // space (cellapp.cpp:2335-2348). Pushes ride CONSOLE_PROFILE_CB_MSG_ID via
 // ConsoleInterface::ConsoleQuerySpacesHandler (console_helper.h:12, forced in both
 // SpaceViewer::sendStream variants), cadence = timer 1000000/10us = 100ms.
-export const CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID = 50004;
-export const CELLAPP_SET_SPACE_VIEWER_MSG_ID = 50005;
+export const CELLAPPMGR_SPACE_VIEWER_MSG_ID = 50004;
+export const CELLAPP_SPACE_VIEWER_MSG_ID = 50005;
 // kbe/res/server/messages_fixed_defaults.xml:<Baseappmgr::queryAppsLoads><id>50001</id>
 // / <Cellappmgr::queryAppsLoads><id>50002</id> (KB-VIS-003 load cross-check line;
 // receipt rides CONSOLE_PROFILE_CB_MSG_ID like the SpaceViewer line —
@@ -1247,8 +1247,8 @@ export class SpaceViewerFeed {
     const feed = new SpaceViewerFeed(socket, target, kind, handlers);
     socket.connect(target.intport, target.intaddr, () => {
       const messageId = kind === 'manager'
-        ? CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID
-        : CELLAPP_SET_SPACE_VIEWER_MSG_ID;
+        ? CELLAPPMGR_SPACE_VIEWER_MSG_ID
+        : CELLAPP_SPACE_VIEWER_MSG_ID;
       socket.write(buildFrame(messageId, buildSpaceViewerSubscribeBody(kind, false, spaceID, cellID)));
     });
     return feed;
@@ -1281,7 +1281,7 @@ export class SpaceViewerFeed {
       try {
         this.socket.write(
           buildFrame(
-            this.kind === 'manager' ? CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID : CELLAPP_SET_SPACE_VIEWER_MSG_ID,
+            this.kind === 'manager' ? CELLAPPMGR_SPACE_VIEWER_MSG_ID : CELLAPP_SPACE_VIEWER_MSG_ID,
             buildSpaceViewerSubscribeBody(this.kind, true, 0, 0)
           )
         );
