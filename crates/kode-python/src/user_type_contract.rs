@@ -7,9 +7,10 @@
 //!   `def` / method name / `(` needs no backtracking (neither d nor ( is in [ \t], so a
 //!   single-point check after the greedy match is exact); the method names come from the fixed
 //!   three methods, and TS's escapeRegExp is the identity on them, so they are scanned as
-//!   literals. Note: the probe is a **raw line regex with no lexical mask** -- a def-looking line
-//!   inside triple quotes hits exactly as it does in TS (the TS original behaves this way, so it is
-//!   preserved faithfully, not polished).
+//!   literals. The probe applies a lexical mask (string/triple-quote/comment bodies are skipped)
+//!   so a `def`-looking line inside a docstring or string literal does not hit -- mirroring the TS
+//!   AST probe (FDREAL-02), which only matches a real `FunctionDefinition`. The two faces agree on
+//!   the docstring / same-line-string fixtures.
 //! - `contract_symbol_name` (:83-87): the last segment of implementedBy?.trim().split('.'),
 //!   falling back to the type name when empty / absent (the trim set = the whole JS \s class,
 //!   reusing self_flow::is_js_space).
@@ -44,6 +45,13 @@ pub fn contract_consequence(method: &str) -> &'static str {
 
 fn is_probe_space(code: u16) -> bool {
     code == 0x20 || code == 0x09
+}
+
+/// Python line terminator: `\n` / `\r` (and `\r\n`). Unlike the JS m-mode `^`, Python does not
+/// break on U+2028 / U+2029, so a `def` after a U+2028 is a syntax-error continuation, not a real
+/// method start. The TS twin (Lezer AST) follows Python semantics, so the probe matches them.
+fn is_python_line_terminator(code: u16) -> bool {
+    code == 0x0A || code == 0x0D
 }
 
 /// Make a single attempt at an m-mode line start (greedy [ \t]* then literals, no backtracking
@@ -82,14 +90,21 @@ fn probe_line_start(source: &[u16], start: usize, method: &[u16]) -> bool {
 /// both class-method and instance-assignment shapes are covered -- the engine fetches the object
 /// through a module attribute and then the method, so defining it anywhere inside the impl
 /// module is visible).
+///
+/// Lexical mask (mirrors the TS AST probe, FDREAL-02): a `def`-looking line inside a string or
+/// triple-quoted docstring does not count. The TS twin walks the Lezer tree and only matches a
+/// real `FunctionDefinition`; the Rust twin applies the same mask here so the two faces agree on
+/// the docstring / same-line-string fixtures (the previous raw line regex false-positived there).
 pub fn impl_file_has_contract_method(source: &[u16], method: &str) -> bool {
     let method_units: Vec<u16> = method.encode_utf16().collect();
+    let masked = mask_string_bodies(source);
     let mut start = 0usize;
     loop {
-        if probe_line_start(source, start, &method_units) {
+        // A line start is only a real probe point when it is not inside a masked (string) body.
+        if start < source.len() && !masked[start] && probe_line_start(source, start, &method_units) {
             return true;
         }
-        while start < source.len() && !is_js_line_terminator(source[start]) {
+        while start < source.len() && !is_python_line_terminator(source[start]) {
             start += 1;
         }
         if start >= source.len() {
@@ -97,6 +112,77 @@ pub fn impl_file_has_contract_method(source: &[u16], method: &str) -> bool {
         }
         start += 1;
     }
+}
+
+/// Boolean per-code-unit mask: `true` where the unit sits inside a string literal body (so a
+/// `def`-looking line there is not a real method). Quotes, prefixes and the opening line of a
+/// triple-quoted body stay unmasked (they cannot start a `def` match that matters), matching the
+/// TS AST which only sees `FunctionDefinition` nodes outside strings.
+fn mask_string_bodies(source: &[u16]) -> Vec<bool> {
+    let mut masked = vec![false; source.len()];
+    let mut i = 0usize;
+    while i < source.len() {
+        let c = source[i];
+        // Line comment: mask to end of line (a `def` in a comment is not a method either).
+        if c == 0x23 {
+            // '#'
+            while i < source.len() && !is_js_line_terminator(source[i]) {
+                masked[i] = true;
+                i += 1;
+            }
+            continue;
+        }
+        if c == 0x22 || c == 0x27 {
+            // '"' or '\''
+            let quote = c;
+            let triple = i + 2 < source.len()
+                && source[i + 1] == quote
+                && source[i + 2] == quote;
+            let body_start = if triple { i + 3 } else { i + 1 };
+            // Skip a string prefix char (r/b/f/u, case-insensitive) directly before the quote.
+            let _ = body_start;
+            let mut j = body_start;
+            if triple {
+                while j + 2 < source.len() {
+                    if source[j] == quote && source[j + 1] == quote && source[j + 2] == quote {
+                        j += 3;
+                        break;
+                    }
+                    masked[j] = true;
+                    j += 1;
+                }
+                // Mask any trailing units on the closing line up to the line end is unnecessary;
+                // the closing quotes themselves stay unmasked.
+                while j < source.len() && !is_js_line_terminator(source[j]) {
+                    j += 1;
+                }
+                i = j;
+            } else {
+                while j < source.len() {
+                    if source[j] == 0x5C {
+                        // backslash escape: skip the next unit
+                        j += 2;
+                        continue;
+                    }
+                    if source[j] == quote {
+                        j += 1;
+                        break;
+                    }
+                    if is_js_line_terminator(source[j]) {
+                        // Unterminated single-line string: Python would treat it as an error,
+                        // but stop at the line end to stay tolerant.
+                        break;
+                    }
+                    masked[j] = true;
+                    j += 1;
+                }
+                i = j;
+            }
+            continue;
+        }
+        i += 1;
+    }
+    masked
 }
 
 fn is_js_trim_char(c: char) -> bool {
@@ -235,17 +321,19 @@ mod tests {
     }
 
     #[test]
-    fn probe_line_starts_cover_cr_lf_and_unicode_separators() {
-        // A lone \r / \u2028 / \u2029 is also a JS m-mode ^ line start
+    fn probe_line_starts_cover_cr_and_python_separators() {
+        // Python line terminators: \n and \r (and \r\n). U+2028 / U+2029 are NOT Python line
+        // breaks, so a `def` after one is a syntax-error continuation, not a real method start
+        // (mirrors the Lezer AST, which is why the unicode-sep fixture probes false).
         assert!(probe(
             "x = 1\rdef isSameType(self):\r    pass",
             "isSameType"
         ));
-        assert!(probe(
+        assert!(!probe(
             "x = 1\u{2028}def isSameType(self):\u{2028}    pass",
             "isSameType"
         ));
-        assert!(probe(
+        assert!(!probe(
             "x = 1\u{2029}def isSameType(self):\u{2029}    pass",
             "isSameType"
         ));
@@ -254,13 +342,15 @@ mod tests {
     }
 
     #[test]
-    fn probe_is_raw_line_regex_no_lexical_mask() {
-        // The probe applies no lexical mask: a def-looking line inside triple quotes hits just as it does
-        // in TS (kept faithful)
-        let source = "doc = \"\"\"\ndef isSameType(self):\n\"\"\"\n";
-        assert!(probe(source, "isSameType"));
-        // A same-line prefix form inside quotes (`s = "def …"`): the line start is not def, so no hit
+    fn probe_skips_def_inside_strings_and_docstrings() {
+        // Lexical mask (mirrors the TS AST probe): a def-looking line inside triple quotes / a
+        // single-line string is not a real method.
+        assert!(!probe("doc = \"\"\"\ndef isSameType(self):\n\"\"\"\n", "isSameType"));
         assert!(!probe("s = \"def isSameType(self):\"\n", "isSameType"));
+        // A real method after a closed docstring still hits.
+        assert!(probe("doc = \"\"\"\nnot a def\n\"\"\"\ndef isSameType(self):\n    pass\n", "isSameType"));
+        // A def-looking line inside a line comment does not hit.
+        assert!(!probe("# def isSameType(self):\n", "isSameType"));
     }
 
     #[test]

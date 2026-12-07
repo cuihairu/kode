@@ -505,7 +505,25 @@ export class PythonClassIndex {
     const [head, ...tail] = expression.split('.');
     const binding = parsed.imports?.get(head);
     if (binding) {
-      const symbol = [binding.symbol, ...tail].filter(Boolean).join('.');
+      let symbolTail = tail;
+      if (!binding.symbol) {
+        // Plain `import a.b.c` binds the top package `a` to the full dotted module
+        // `a.b.c` (no `from` symbol). When the looked-up expression walks that same
+        // module path (`a.b.c.Class`), the segments after the head that belong to the
+        // module are not part of the class symbol -- strip them so the symbol is the
+        // bare class name (`Class`), matching Python's `a.b.c.Class` access.
+        const moduleSegments = binding.module.split('.').filter(Boolean);
+        const headSegment = moduleSegments[0];
+        if (head === headSegment) {
+          const modulePathTail = moduleSegments.slice(1);
+          let strip = 0;
+          while (strip < symbolTail.length && strip < modulePathTail.length && symbolTail[strip] === modulePathTail[strip]) {
+            strip += 1;
+          }
+          symbolTail = symbolTail.slice(strip);
+        }
+      }
+      const symbol = [binding.symbol, ...symbolTail].filter(Boolean).join('.');
       // Python imports the first matching module; an absent symbol must not
       // fall through to another role's module with the same basename.
       for (const target of this.importModuleCandidates(filePath, binding.module)) {

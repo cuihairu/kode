@@ -142,64 +142,87 @@ export function parsePythonFile(content: string, filePath: string): ParsedPython
     return lo;
   };
 
-  // Classes: walk ClassDefinition nodes. Lezer's tree already gives correct nesting
-  // and spans; methods hang off each class's own body, not off the enclosing class.
-  const classNodes = descendantsNamed(ast.root, 'ClassDefinition');
-  for (const clsNode of classNodes) {
-    const nameNode = childNamed(clsNode, 'VariableName');
-    const bodyNode = childNamed(clsNode, 'Body');
-    if (!nameNode || !bodyNode) {
-      continue;
+  // Classes: walk ClassDefinition nodes, descending into nested class bodies so a
+  // class declared inside another class suite is collected too (Lezer nests it under
+  // the outer ClassDefinition's Body). A class declared inside a function is a local
+  // runtime class, not an importable module/class-suite symbol, so it is skipped.
+  // endLine/qualifiedName follow the legacy indent-based semantics (see below), not the
+  // Lezer node span, which closes a class early when a later line is mis-indented.
+  const statements = pythonStatements(content);
+  const classIndent = new Map<number, number>();
+  for (const statement of statements) {
+    classIndent.set(statement.line, statement.indent);
+  }
+  // Legacy endLine: the line of the next statement whose indent is <= this class's
+  // indent, or totalLines if none follows. A class whose node only trails whitespace
+  // ends the file → totalLines (the split row count, matching buildRpcMethodPythonInsertion's
+  // trailing-newline blank row). This is indent-tolerant where the Lezer span is not.
+  const legacyEndLine = (classStartLine: number, indent: number): number => {
+    for (const statement of statements) {
+      if (statement.line > classStartLine && statement.indent <= indent) {
+        return statement.line;
+      }
     }
-    const name = nodeText(content, nameNode);
-    // base list: the class header's base expressions, filtered to dotted identifiers,
-    // excluding `object` (same convention as the legacy regex parse).
-    const bases = extractClassBases(content, clsNode);
-    const startLine = lineOf(clsNode.from);
-    // Legacy `endLine` = the line of the next statement whose indent is <= the class's
-    // indent, or `totalLines` (split length) if none follows. For a class that ends the file
-    // (only whitespace after its node), `endLine` must equal totalLines (= '\n' count + 1),
-    // which accounts for the trailing-newline blank row that `buildRpcMethodPythonInsertion`
-    // relies on. Otherwise it is the split row index at the node's end.
-    const trailing = content.slice(clsNode.to);
-    const isLastStatement = trailing.trim() === '';
-    const endLine = isLastStatement ? totalLines : lineOf(clsNode.to);
-
-    const methods = new Map<string, { line: number; character: number }>();
-    // Methods are the FunctionDefinition nodes owned by this class body. A decorated
-    // method is wrapped in a DecoratedStatement (Lezer layout), so we descend one level
-    // through DecoratedStatement to reach its FunctionDefinition. We only take methods
-    // DIRECTLY owned by this class body — not those of a nested class/function — so we
-    // stop at the body's immediate children and do not recurse into nested ClassDefinition.
-    let child = bodyNode.firstChild;
+    return totalLines;
+  };
+  const walkClasses = (node: ReturnType<typeof parsePythonAst>['root'], parentQualified: string | undefined, insideFunction: boolean): void => {
+    let child = node.firstChild;
     while (child) {
-      if (child.name === 'FunctionDefinition' || child.name === 'DecoratedStatement') {
-        // For a DecoratedStatement, the real method is its nested FunctionDefinition.
-        const fnNode =
-          child.name === 'FunctionDefinition' ? child : childNamed(child, 'FunctionDefinition');
-        if (fnNode) {
-          const fnNameNode = childNamed(fnNode, 'VariableName');
-          if (fnNameNode) {
-            const fnName = nodeText(content, fnNameNode);
-            const line = lineOf(fnNode.from);
-            const character = fnNode.from - content.lastIndexOf('\n', fnNode.from - 1) - 1;
-            methods.set(fnName, { line, character });
+      if (child.name === 'DecoratedStatement') {
+        // A decorated class/def is wrapped; descend to reach the ClassDefinition /
+        // FunctionDefinition inside (Lezer nests it under the DecoratedStatement).
+        walkClasses(child, parentQualified, insideFunction);
+        child = child.nextSibling;
+        continue;
+      }
+      if (child.name === 'ClassDefinition') {
+        const nameNode = childNamed(child, 'VariableName');
+        const bodyNode = childNamed(child, 'Body');
+        if (!nameNode || !bodyNode) { child = child.nextSibling; continue; }
+        const name = nodeText(content, nameNode);
+        const indent = classIndent.get(lineOf(child.from)) ?? 0;
+        if (!insideFunction) {
+          const bases = extractClassBases(content, child);
+          const startLine = lineOf(child.from);
+          const endLine = legacyEndLine(startLine, indent);
+          const qualifiedName = parentQualified ? `${parentQualified}.${name}` : name;
+          // Methods are the FunctionDefinition nodes DIRECTLY owned by this class body
+          // (stop at the body's immediate children; a nested class/function's methods are
+          // not this class's). A decorated method is wrapped in a DecoratedStatement.
+          const methods = new Map<string, { line: number; character: number }>();
+          let bodyChild = bodyNode.firstChild;
+          while (bodyChild) {
+            if (bodyChild.name === 'FunctionDefinition' || bodyChild.name === 'DecoratedStatement') {
+              const fnNode = bodyChild.name === 'FunctionDefinition' ? bodyChild : childNamed(bodyChild, 'FunctionDefinition');
+              if (fnNode) {
+                const fnNameNode = childNamed(fnNode, 'VariableName');
+                if (fnNameNode) {
+                  const fnName = nodeText(content, fnNameNode);
+                  // line/character point at the method NAME (not the `def` keyword), matching
+                  // the legacy regex parser's `text.indexOf(name, ...)` so consumers that slice
+                  // the source by the span (e.g. the domain-marker hook face) land on the name.
+                  const line = lineOf(fnNameNode.from);
+                  const character = fnNameNode.from - content.lastIndexOf('\n', fnNameNode.from - 1) - 1;
+                  methods.set(fnName, { line, character });
+                }
+              }
+            }
+            bodyChild = bodyChild.nextSibling;
           }
+          classes.push({ name, qualifiedName, bases, filePath, startLine, endLine, methods });
         }
+        // Descend into the class body for nested classes (qualified under this one).
+        if (bodyNode) { walkClasses(bodyNode, parentQualified ? `${parentQualified}.${name}` : name, insideFunction); }
+      } else if (child.name === 'FunctionDefinition') {
+        // Descend to catch classes nested in a method body; they are local (insideFunction
+        // becomes true) and are skipped from the importable set, matching the legacy parser.
+        const fnBody = childNamed(child, 'Body');
+        if (fnBody) { walkClasses(fnBody, parentQualified, true); }
       }
       child = child.nextSibling;
     }
-
-    classes.push({
-      name,
-      qualifiedName: name,
-      bases,
-      filePath,
-      startLine,
-      endLine,
-      methods
-    });
-  }
+  };
+  walkClasses(ast.root, undefined, false);
 
   // Imports: `from X import Y` / `import X` (module-top-level ImportStatement nodes).
   let top = ast.root.firstChild;
