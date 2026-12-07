@@ -320,8 +320,7 @@ function collectCreateLinks(
   ast: ReturnType<typeof parsePythonAst>,
   method: AstFunction,
   dictParam: string,
-  declared: PropertyByName,
-  container: CustomTypeInfo
+  declared: PropertyByName
 ): RealFaceWireLink[] {
   const links: RealFaceWireLink[] = [];
   const seen = new Map<string, RealFaceWireLink>();
@@ -479,7 +478,7 @@ export function buildRealFaceWireIndex(
     return empty;
   }
 
-  empty.createLinks = collectCreateLinks(ast, createMethod, dictParam, declared, container);
+  empty.createLinks = collectCreateLinks(ast, createMethod, dictParam, declared);
   empty.exportEntries = collectExportEntries(ast, getMethod);
   const wholeMember = wholeObjectExportMember(ast, getMethod);
 
