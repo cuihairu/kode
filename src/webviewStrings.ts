@@ -99,7 +99,12 @@ const zh = {
     topoColTelnet: 'Telnet',
     topoColStatus: '状态',
     topoTelnetOff: '关',
-    topoValueAbsent: '—'
+    topoValueAbsent: '—',
+    spacesTitle: 'Space 承载拓扑',
+    spacesNote: '节点大小编码 Cell 数；点击节点打开 100ms 聚焦视图',
+    spacesEmpty: 'cellappmgr 尚未应答 querySpaces，拓扑暂缺。',
+    spacesCells: 'Cell',
+    spacesCellapp: 'CellApp'
   },
   logs: {
     title: 'KBEngine 日志',
@@ -636,7 +641,12 @@ const en: typeof zh = {
     topoColTelnet: 'Telnet',
     topoColStatus: 'Status',
     topoTelnetOff: 'off',
-    topoValueAbsent: '—'
+    topoValueAbsent: '—',
+    spacesTitle: 'Space carrying topology',
+    spacesNote: 'Node size encodes the cell count; click a node for the 100ms focus view',
+    spacesEmpty: 'cellappmgr has not answered querySpaces yet — no topology shown.',
+    spacesCells: 'Cells',
+    spacesCellapp: 'CellApp'
   },
   logs: {
     title: 'KBEngine Logs',

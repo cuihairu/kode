@@ -56,6 +56,15 @@ export const CONSOLE_WATCHER_CB_MSG_ID = 65502;
 export const CONSOLE_PROFILE_CB_MSG_ID = 65503;
 // kbe/res/server/messages_fixed_defaults.xml:<Cellappmgr::querySpaces><id>50003</id>
 export const CELLAPPMGR_QUERY_SPACES_MSG_ID = 50003;
+// KB-VIS-007 SpaceViewer subscribe ids, same XML block (lines 462-470):
+// <Cellappmgr::setSpaceViewer><id>50004</id> / <Cellapp::setSpaceViewer><id>50005</id>.
+// Payloads: mgr = int8 del + uint32 spaceID (cellappmgr.cpp:631-643);
+// cellapp = int8 del + uint32 spaceID + uint32 cellID, cellID 0 views every cell of the
+// space (cellapp.cpp:2335-2348). Pushes ride CONSOLE_PROFILE_CB_MSG_ID via
+// ConsoleInterface::ConsoleQuerySpacesHandler (console_helper.h:12, forced in both
+// SpaceViewer::sendStream variants), cadence = timer 1000000/10us = 100ms.
+export const CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID = 50004;
+export const CELLAPP_SET_SPACE_VIEWER_MSG_ID = 50005;
 // kbe/res/server/messages_fixed_defaults.xml:<Baseappmgr::queryAppsLoads><id>50001</id>
 // / <Cellappmgr::queryAppsLoads><id>50002</id> (KB-VIS-003 load cross-check line;
 // receipt rides CONSOLE_PROFILE_CB_MSG_ID like the SpaceViewer line —
@@ -1046,6 +1055,282 @@ export async function querySpaces(component: KBEngineComponentInfo, timeoutMs = 
     timeoutMs
   );
   return results[0] ?? empty;
+}
+
+// ---------------------------------------------------------------------------
+// KB-VIS-007 SpaceViewer feed. The engine pushes the subscribed space once per
+// 100ms timer tick on the same 65503 console receipt id the one-shot query uses;
+// the viewer is keyed by the client channel address, so the subscription and the
+// unsubscribe must travel over one kept-open TCP connection (a dead channel
+// erases the viewer server-side).
+
+/** One per-cellapp space entry of the manager-side push (cellappmgr/space_viewer.cpp). */
+export interface SpaceViewerManagerEntry {
+  cellappID: bigint;
+  spaceID: number;
+  geomappingPath: string;
+  scriptModuleName: string;
+  cells: number[];
+}
+
+export interface SpaceViewerManagerFrame {
+  componentType: number;
+  componentID: bigint;
+  entries: SpaceViewerManagerEntry[];
+}
+
+export interface SpaceViewerModuleInfo {
+  /** ENTITY_SCRIPT_UID (uint16, entitydef/common.h:82) */
+  utype: number;
+  name: string;
+}
+
+/** One entity delta row of the cellapp-side push (cellapp/space_viewer.cpp updateClient). */
+export interface SpaceViewerEntityDelta {
+  /** ENTITY_ID (int32, platform.h:342 — signed) */
+  entityID: number;
+  alive: boolean;
+  utype?: number;
+  position?: [number, number, number];
+  direction?: [number, number, number];
+}
+
+export interface SpaceViewerCellappFrame {
+  componentType: number;
+  componentID: bigint;
+  /** 0 = module table (initClient), 1 = entity deltas (updateClient) */
+  type: number;
+  modules?: SpaceViewerModuleInfo[];
+  deltas?: SpaceViewerEntityDelta[];
+}
+
+/**
+ * Manager-side push body: int32 ctype + uint64 cid + per-entry
+ * {uint64 cellappID, uint32 spaceID, cstring geomapping, cstring module,
+ * uint32 cellCount, cellCount × uint32 cellID} — entries until eof, no type
+ * field, and the frame is sent every tick even with zero entries.
+ */
+export function parseSpaceViewerManagerFrame(body: Buffer): SpaceViewerManagerFrame {
+  const reader = new BufferCursor(body);
+  const componentType = reader.readInt32();
+  const componentID = reader.readUInt64();
+  const entries: SpaceViewerManagerEntry[] = [];
+  while (!reader.eof()) {
+    const cellappID = reader.readUInt64();
+    const spaceID = reader.readUInt32();
+    const geomappingPath = reader.readCString();
+    const scriptModuleName = reader.readCString();
+    const cellCount = reader.readUInt32();
+    const cells: number[] = [];
+    for (let index = 0; index < cellCount && !reader.eof(); index += 1) {
+      cells.push(reader.readUInt32());
+    }
+    entries.push({ cellappID, spaceID, geomappingPath, scriptModuleName, cells });
+  }
+  return { componentType, componentID, entries };
+}
+
+/**
+ * Cellapp-side push body: int32 ctype + uint64 cid + int32 type + payload.
+ * type 0 payload = uint32 moduleCount + per module {uint16 utype, cstring name};
+ * type 1 payload = delta rows until eof: uint32... no — ENTITY_ID is int32
+ * (platform.h:342): {int32 entityID, int8 alive, alive ? {uint16 utype,
+ * float x y z, float roll pitch yaw} : end}.
+ */
+export function parseSpaceViewerCellappFrame(body: Buffer): SpaceViewerCellappFrame {
+  const reader = new BufferCursor(body);
+  const componentType = reader.readInt32();
+  const componentID = reader.readUInt64();
+  const type = reader.readInt32();
+  if (type === 0) {
+    const moduleCount = reader.readUInt32();
+    const modules: SpaceViewerModuleInfo[] = [];
+    for (let index = 0; index < moduleCount && !reader.eof(); index += 1) {
+      modules.push({ utype: reader.readUInt16(), name: reader.readCString() });
+    }
+    return { componentType, componentID, type, modules };
+  }
+  const deltas: SpaceViewerEntityDelta[] = [];
+  while (!reader.eof()) {
+    const entityID = reader.readInt32();
+    const alive = reader.readInt8() > 0;
+    if (!alive || reader.eof()) {
+      deltas.push({ entityID, alive });
+      continue;
+    }
+    const utype = reader.readUInt16();
+    const position: [number, number, number] = [
+      reader.readFloat(),
+      reader.readFloat(),
+      reader.readFloat()
+    ];
+    const direction: [number, number, number] = [
+      reader.readFloat(),
+      reader.readFloat(),
+      reader.readFloat()
+    ];
+    deltas.push({ entityID, alive, utype, position, direction });
+  }
+  return { componentType, componentID, type, deltas };
+}
+
+/** Fixed-width payload builders for the two subscribe messages. */
+export function buildSpaceViewerSubscribeBody(kind: 'manager' | 'cellapp', del: boolean, spaceID: number, cellID = 0): Buffer {
+  const body = Buffer.alloc(kind === 'manager' ? 5 : 9);
+  body.writeInt8(del ? 1 : 0, 0);
+  body.writeUInt32LE(spaceID >>> 0, 1);
+  if (kind === 'cellapp') {
+    body.writeUInt32LE(cellID >>> 0, 5);
+  }
+  return body;
+}
+
+export interface SpaceViewerFeedHandlers {
+  onFrame: (frame: SpaceViewerManagerFrame | SpaceViewerCellappFrame) => void;
+  onError?: (error: Error) => void;
+  onClose?: (error?: Error) => void;
+}
+
+/**
+ * Persistent SpaceViewer subscription (KB-VIS-007). Opens one TCP channel to the
+ * target intaddr:intport, sends setSpaceViewer (del=false), then decodes every
+ * 65503 frame for as long as the socket lives. close() sends del=true over the
+ * same socket before destroying it — the engine keys viewers by channel address,
+ * so a fresh socket cannot unsubscribe a stale subscription.
+ */
+export class SpaceViewerFeed {
+  private readonly socket: net.Socket;
+  private readonly target: KBEngineComponentInfo;
+  private readonly kind: 'manager' | 'cellapp';
+  private readonly handlers: SpaceViewerFeedHandlers;
+  private receiveBuffer: Buffer = Buffer.alloc(0);
+  private closed = false;
+
+  private constructor(
+    socket: net.Socket,
+    target: KBEngineComponentInfo,
+    kind: 'manager' | 'cellapp',
+    handlers: SpaceViewerFeedHandlers
+  ) {
+    this.socket = socket;
+    this.target = target;
+    this.kind = kind;
+    this.handlers = handlers;
+    socket.on('data', data => this.onData(data));
+    socket.on('error', error => this.fail(error));
+    socket.on('close', hadError => {
+      if (!this.closed) {
+        this.closed = true;
+        this.handlers.onClose?.(hadError ? new Error('connection lost') : undefined);
+      }
+    });
+  }
+
+  /** Subscribe to the cellappmgr-level space/cell topology feed (msg 50004). */
+  static openManager(target: KBEngineComponentInfo, spaceID: number, handlers: SpaceViewerFeedHandlers): SpaceViewerFeed {
+    return SpaceViewerFeed.open(target, 'manager', spaceID, 0, handlers);
+  }
+
+  /** Subscribe to the cellapp-level entity delta feed (msg 50005, cellID 0 = whole space). */
+  static openCellapp(target: KBEngineComponentInfo, spaceID: number, handlers: SpaceViewerFeedHandlers, cellID = 0): SpaceViewerFeed {
+    return SpaceViewerFeed.open(target, 'cellapp', spaceID, cellID, handlers);
+  }
+
+  private static open(
+    target: KBEngineComponentInfo,
+    kind: 'manager' | 'cellapp',
+    spaceID: number,
+    cellID: number,
+    handlers: SpaceViewerFeedHandlers
+  ): SpaceViewerFeed {
+    const socket = new net.Socket();
+    const feed = new SpaceViewerFeed(socket, target, kind, handlers);
+    socket.connect(target.intport, target.intaddr, () => {
+      const messageId = kind === 'manager'
+        ? CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID
+        : CELLAPP_SET_SPACE_VIEWER_MSG_ID;
+      socket.write(buildFrame(messageId, buildSpaceViewerSubscribeBody(kind, false, spaceID, cellID)));
+    });
+    return feed;
+  }
+
+  /** True while the socket is open and the subscription has not been torn down. */
+  get active(): boolean {
+    return !this.closed;
+  }
+
+  get targetComponent(): KBEngineComponentInfo {
+    return this.target;
+  }
+
+  /**
+   * Unsubscribe on the same channel (del=true) and destroy the socket. Resolves
+   * once the socket is gone; safe to call twice.
+   */
+  close(): Promise<void> {
+    if (this.closed) {
+      return Promise.resolve();
+    }
+    this.closed = true;
+    return new Promise<void>(resolve => {
+      const finish = () => {
+        this.handlers.onClose?.();
+        resolve();
+      };
+      this.socket.once('close', finish);
+      try {
+        this.socket.write(
+          buildFrame(
+            this.kind === 'manager' ? CELLAPPMGR_SET_SPACE_VIEWER_MSG_ID : CELLAPP_SET_SPACE_VIEWER_MSG_ID,
+            buildSpaceViewerSubscribeBody(this.kind, true, 0, 0)
+          )
+        );
+        this.socket.end();
+      } catch {
+        this.socket.destroy();
+      }
+      // Failsafe: never hang if the peer wedges without a FIN.
+      setTimeout(() => {
+        if (!this.socket.destroyed) {
+          this.socket.destroy();
+        }
+      }, 1000).unref();
+    });
+  }
+
+  private onData(data: Buffer): void {
+    this.receiveBuffer = Buffer.concat([this.receiveBuffer, data]);
+    while (this.receiveBuffer.length >= 4) {
+      const messageId = this.receiveBuffer.readUInt16LE(0);
+      const frameLength = this.receiveBuffer.readUInt16LE(2);
+      const totalLength = 4 + frameLength;
+      if (this.receiveBuffer.length < totalLength) {
+        break;
+      }
+      const body = this.receiveBuffer.subarray(4, totalLength);
+      this.receiveBuffer = this.receiveBuffer.subarray(totalLength);
+      if (messageId !== CONSOLE_PROFILE_CB_MSG_ID) {
+        continue;
+      }
+      try {
+        const frame = this.kind === 'manager'
+          ? parseSpaceViewerManagerFrame(body)
+          : parseSpaceViewerCellappFrame(body);
+        this.handlers.onFrame(frame);
+      } catch (error) {
+        this.fail(error instanceof Error ? error : new Error(String(error)));
+        return;
+      }
+    }
+  }
+
+  private fail(error: Error): void {
+    if (this.closed) {
+      return;
+    }
+    this.handlers.onError?.(error);
+    this.socket.destroy();
+  }
 }
 
 /** One per-app load row of the queryAppsLoads receipt (KB-VIS-003). */

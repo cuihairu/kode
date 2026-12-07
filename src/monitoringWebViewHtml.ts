@@ -1,5 +1,6 @@
 import type { ComponentMetrics, MonitoringDiagnostic, SystemOverview } from './monitoringCollector';
 import type { PoolSample } from './backend/componentMetricsSource';
+import type { SpaceQueryResult, SpaceSnapshot } from './backend/kbengineProtocol';
 import { randomNonce, toJsonForScript, webviewScriptCsp } from './webviewSecurity';
 import { WEBVIEW_THEME_CSS } from './webviewTheme';
 import { htmlLang, resolvePanelLocale, strings } from './webviewStrings';
@@ -38,6 +39,8 @@ export interface MonitoringRenderOptions {
   metrics: ComponentMetrics[];
   /** KB-VIS-002: broadcast-stopped rows — topology table only, never cards/charts. */
   staleMetrics: ComponentMetrics[];
+  /** KB-VIS-007: last-good querySpaces receipt (null = mgr silent/absent). */
+  spaces?: SpaceQueryResult | null;
   diagnostics: MonitoringDiagnostic[];
   componentFilter: string;
   diagnosticFilter: string;
@@ -325,11 +328,58 @@ export interface MonitoringRenderOptions {
   </div>`;
   }
 
+  /**
+   * KB-VIS-007: the space carrying topology — one CellApp group per cellappID,
+   * one node per space, node size encodes the cell count. Numbers come straight
+   * from the querySpaces receipt (cellappmgr.cpp:559-604); nothing renders while
+   * the mgr has not answered. A node click asks the host for the 100ms
+   * SpaceViewer focus view of that space.
+   */
+  export function formatSpacesTopology(spaces: SpaceQueryResult | null): string {
+    const t = strings(resolvePanelLocale()).monitoring;
+    if (!spaces || spaces.spaces.length === 0) {
+      return `<div class="topo-card">
+    <div class="topo-title">${escapeHtml(t.spacesTitle)}</div>
+    <div class="empty-state">${escapeHtml(t.spacesEmpty)}</div>
+  </div>`;
+    }
+    const groups = new Map<string, SpaceSnapshot[]>();
+    for (const space of spaces.spaces) {
+      const key = space.cellappID.toString();
+      const bucket = groups.get(key);
+      if (bucket) {
+        bucket.push(space);
+      } else {
+        groups.set(key, [space]);
+      }
+    }
+    const groupHtml = [...groups.entries()].map(([cellappID, groupSpaces]) => {
+      const nodes = groupSpaces.map(space => {
+        const size = Math.min(72, 30 + space.cells.length * 10);
+        const tooltip = `${t.spacesCells}: ${space.cells.length} · ${space.scriptModuleName}`;
+        return `<div class="space-node" data-space-id="${space.spaceID}" style="width:${size}px;height:${size}px" title="${escapeHtml(tooltip)}">
+        <span class="space-node-id">#${space.spaceID}</span>
+        <span class="space-node-cells">${space.cells.length}</span>
+      </div>`;
+      }).join('\n');
+      return `<div class="space-cellapp-group">
+      <div class="space-cellapp-label">${escapeHtml(t.spacesCellapp)} ${escapeHtml(cellappID)}</div>
+      <div class="space-nodes">${nodes}</div>
+    </div>`;
+    }).join('\n');
+    return `<div class="topo-card" id="spaces-topology">
+    <div class="topo-title">${escapeHtml(t.spacesTitle)}</div>
+    <div class="topo-note">${escapeHtml(t.spacesNote)}</div>
+    <div class="space-groups">${groupHtml}</div>
+  </div>`;
+  }
+
 export function renderMonitoringWebview(options: MonitoringRenderOptions): string {
   const {
     overview,
     metrics,
     staleMetrics,
+    spaces,
     diagnostics,
     componentFilter,
     diagnosticFilter,
@@ -349,6 +399,7 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
     const componentTypes = [...new Set(metrics.map(metric => metric.componentType))].sort();
     const metricsHtml = metrics.map(m => formatMetricCard(m)).join('\n');
     const topoHtml = formatTopologyTable([...metrics, ...staleMetrics]);
+    const spacesHtml = formatSpacesTopology(spaces ?? null);
     const diagnosticsHtml = diagnostics.map(item => formatDiagnostic(item)).join('\n');
 
     return `<!DOCTYPE html>
@@ -650,6 +701,60 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
       color: var(--vscode-errorForeground);
     }
 
+    /* KB-VIS-007 space carrying topology: CellApp groups with one node per
+       space; node box size encodes the cell count, click opens the focus view. */
+    .space-groups {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 10px;
+    }
+
+    .space-cellapp-group {
+      border: 1px dashed var(--vscode-panel-border);
+      border-radius: 6px;
+      padding: 10px 14px;
+    }
+
+    .space-cellapp-label {
+      font-size: 11px;
+      color: var(--vscode-descriptionForeground);
+      margin-bottom: 8px;
+    }
+
+    .space-nodes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    .space-node {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(117, 190, 255, 0.16);
+      border: 1px solid #75beff;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .space-node:hover {
+      background: rgba(117, 190, 255, 0.32);
+    }
+
+    .space-node-id {
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .space-node-cells {
+      font-size: 10px;
+      color: var(--vscode-descriptionForeground);
+    }
+
     .charts-container {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
@@ -884,6 +989,8 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
 
   ${topoHtml}
 
+  ${spacesHtml}
+
   <div class="metrics-grid">
     ${metricsHtml || `<div class="empty-state">${t.empty}<br><small>${t.emptyHint}</small></div>`}
   </div>
@@ -957,6 +1064,18 @@ export function renderMonitoringWebview(options: MonitoringRenderOptions): strin
 
     document.getElementById('pauseBtn').addEventListener('click', () => {
       vscode.postMessage({ command: 'togglePause' });
+    });
+
+    // KB-VIS-007: space node click opens the 100ms SpaceViewer focus view.
+    // Delegation survives the per-beat re-render of the topology section.
+    document.addEventListener('click', event => {
+      const target = event.target instanceof Element ? event.target.closest('.space-node') : null;
+      if (target) {
+        const spaceId = parseInt(target.getAttribute('data-space-id') ?? '', 10);
+        if (Number.isFinite(spaceId)) {
+          vscode.postMessage({ command: 'openSpaceViewer', spaceID: spaceId });
+        }
+      }
     });
 
     const pushFilters = () => {

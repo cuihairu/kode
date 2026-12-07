@@ -81,7 +81,8 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
     }
   };
   // Initialize monitoring panel
-  const monitoringCollector = new MonitoringCollector(context);
+  // KB-VIS-007: wire the real querySpaces so the topology section rides each beat.
+  const monitoringCollector = new MonitoringCollector(context, {}, querySpaces);
   const monitoringWebView = new MonitoringWebView(context, monitoringCollector);
 
   // Register monitoring-related commands

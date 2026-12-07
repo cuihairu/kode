@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import {
   collectComponentScan,
   ComponentSample,
+  ComponentScan,
   DbmgrCounters,
   DbPoolInterfaceSample,
   PoolSample
@@ -9,7 +10,8 @@ import {
 import {
   AppsLoadRow,
   KBEngineComponentInfo,
-  MachineDiscoveryOptions
+  MachineDiscoveryOptions,
+  SpaceQueryResult
 } from './backend/kbengineProtocol';
 
 export interface ComponentMetrics {
@@ -72,10 +74,16 @@ export interface SystemOverview {
 export interface MonitoringDiagnostic {
   timestamp: Date;
   severity: 'info' | 'warning' | 'error';
-  source: 'collector' | 'machine' | 'watcher' | 'load' | 'objectPool';
+  source: 'collector' | 'machine' | 'watcher' | 'load' | 'objectPool' | 'spaces';
   component?: string;
   message: string;
 }
+
+/**
+ * KB-VIS-007: per-beat querySpaces face against the cellappmgr. Injectable so
+ * tests never open sockets; production wiring passes the protocol querySpaces.
+ */
+export type SpacesQuerier = (component: KBEngineComponentInfo) => Promise<SpaceQueryResult>;
 
 /** KB-VIS-003: load is the engine's 0-1 smoothed value (entity_app.h calcLoad) */
 export const LOAD_NEAR_FULL_THRESHOLD = 0.9;
@@ -144,14 +152,21 @@ export class MonitoringCollector {
    */
   private readonly staleDiagnostics = new Map<string, MonitoringDiagnostic>();
   private paused = false;
+  /** KB-VIS-007: last-good querySpaces receipt (null until the mgr first answers). */
+  private spacesSnapshot: SpaceQueryResult | null = null;
+  private readonly spacesQuerier: SpacesQuerier | null;
+  private spacesWarned = false;
 
   private _onMetricsUpdate = new vscode.EventEmitter<void>();
   readonly onMetricsUpdate = this._onMetricsUpdate.event;
 
   constructor(
     private context: vscode.ExtensionContext,
-    private readonly discoveryOptions: MachineDiscoveryOptions = {}
-  ) {}
+    private readonly discoveryOptions: MachineDiscoveryOptions = {},
+    spacesQuerier: SpacesQuerier | null = null
+  ) {
+    this.spacesQuerier = spacesQuerier;
+  }
 
   start(updateIntervalMs = 1000): void {
     this.refreshIntervalMs = updateIntervalMs;
@@ -251,6 +266,11 @@ export class MonitoringCollector {
     return [...this.diagnostics];
   }
 
+  /** KB-VIS-007: last-good spaces topology (null until the cellappmgr answers). */
+  getSpacesSnapshot(): SpaceQueryResult | null {
+    return this.spacesSnapshot;
+  }
+
   dispose(): void {
     this.stop();
     this._onMetricsUpdate.dispose();
@@ -276,6 +296,10 @@ export class MonitoringCollector {
       // Shared data face (MEMMON-002): machine discovery + watcher in one
       // pipeline, the Memory Monitor panel consumes the same scans.
       const scan = await collectComponentScan(this.discoveryOptions);
+
+      // KB-VIS-007: rides every beat, before the empty-scan early return — a
+      // vanished cellappmgr must clear the topology face, not freeze it.
+      await this.refreshSpaces(scan, diagnostics);
 
       if (scan.samples.length === 0) {
         // KB-VIS-002: an empty discovery no longer blanks the table — every
@@ -367,6 +391,48 @@ export class MonitoringCollector {
    * row says how long the broadcast has been silent); transition diagnostics
    * fire once per disappearance, not once per refresh.
    */
+  /**
+   * KB-VIS-007: per-beat querySpaces against the discovered cellappmgr (type 4,
+   * engine COMPONENT_TYPE CELLAPPMGR). Last-good caching: one failed console beat
+   * keeps the previous topology and warns once per outage — a hiccup on the
+   * console port must not blank the section. No mgr in discovery clears the face
+   * so the section shows its empty note instead of a topology nobody vouches for.
+   */
+  private async refreshSpaces(scan: ComponentScan, diagnostics: MonitoringDiagnostic[]): Promise<void> {
+    if (!this.spacesQuerier) {
+      return;
+    }
+    const manager = scan.samples.find(sample => sample.componentType === 4);
+    if (!manager) {
+      this.spacesSnapshot = null;
+      this.spacesWarned = false;
+      return;
+    }
+    try {
+      const result = await this.spacesQuerier(manager.info);
+      this.spacesSnapshot = result;
+      if (this.spacesWarned) {
+        diagnostics.push({
+          timestamp: new Date(),
+          severity: 'info',
+          source: 'spaces',
+          message: 'querySpaces 恢复响应，Space 承载拓扑已刷新。'
+        });
+      }
+      this.spacesWarned = false;
+    } catch (error) {
+      if (!this.spacesWarned) {
+        this.spacesWarned = true;
+        diagnostics.push({
+          timestamp: new Date(),
+          severity: 'warning',
+          source: 'spaces',
+          message: `querySpaces 无响应，沿用上一拍拓扑（${error instanceof Error ? error.message : String(error)}）。`
+        });
+      }
+    }
+  }
+
   private buildStaleRows(
     now: number,
     diagnostics: MonitoringDiagnostic[],

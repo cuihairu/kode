@@ -12,6 +12,7 @@ import {
 } from './monitoringCollector';
 import { webviewAssetUri } from './webviewSecurity';
 import { renderMonitoringWebview, escapeHtml, formatMetricCard, formatDiagnostic } from './monitoringWebViewHtml';
+import { SpaceViewerPanel } from './spaceViewerWebView';
 
 
 /**
@@ -203,6 +204,11 @@ export class MonitoringWebView {
       case 'querySpaces':
         vscode.commands.executeCommand('kbengine.spaces.query');
         break;
+      case 'openSpaceViewer':
+        if (typeof message.spaceID === 'number' && Number.isFinite(message.spaceID)) {
+          void SpaceViewerPanel.show(this.context, message.spaceID);
+        }
+        break;
     }
   }
 
@@ -267,6 +273,11 @@ export class MonitoringWebView {
       overview,
       metrics,
       staleMetrics,
+      // The spaces face rides the real collector; stub collectors in tests
+      // predate it, so degrade to "no topology" instead of assuming the method.
+      spaces: typeof this.collector.getSpacesSnapshot === 'function'
+        ? this.collector.getSpacesSnapshot()
+        : null,
       diagnostics,
       componentFilter: this.componentFilter,
       diagnosticFilter: this.diagnosticFilter,
