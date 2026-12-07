@@ -8,6 +8,7 @@ import KBEngine
 import cultivation
 import quests
 import mall
+import dao
 from KBEDebug import *
 
 import Evidence
@@ -100,6 +101,13 @@ TIMER_REINC_DRILL = 20
 # beat: refusal probe -> auto-seize -> receipts -> DONE).
 TIMER_SEIZE_DRILL = 21
 SEIZE_DRILL_POLL_SECS = 1.0
+# Dao companion (DEMO-GAME-052): acceptance drill stage machine (one 2s
+# beat: refusal probe -> leader proposal -> accept pair -> DONE).
+TIMER_DAO_DRILL = 22
+TIMER_DAO_BIND_TIMEOUT = 23
+DAO_DRILL_POLL_SECS = 2.0
+DAO_PROPOSAL_TTL_SECS = 30.0
+DAO_BIND_TIMEOUT_SECS = 15.0
 # Deferred space entry retry (held-cell teardown finished while the target
 # space was momentarily not ready; 2026-12-03 boot finding: the dungeon
 # relay raced the registry and members sat in pending limbo forever).
@@ -409,6 +417,12 @@ class Avatar(KBEngine.Proxy):
 			return
 		if userArg == TIMER_SEIZE_DRILL:
 			self._seizeDrillStep()
+			return
+		if userArg == TIMER_DAO_DRILL:
+			self._daoDrillStep()
+			return
+		if userArg == TIMER_DAO_BIND_TIMEOUT:
+			self._daoBindTimeoutStep(timerID)
 			return
 		if userArg == TIMER_PENDING_SPACE:
 			# Deferred-entry watchdog: re-entry must not depend on onLoseCell
@@ -3534,12 +3548,6 @@ class Avatar(KBEngine.Proxy):
 		msg = f"Avatar[{self.id}] PARTY CREATE id={party.id} leader={self.name}"
 		INFO_MSG(msg)
 
-	def reqDaoPartnerReply(self, a1):
-		"""Avatar base Base face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
-
 	def reqDelFriend(self, a1):
 		"""Exposed. (DEMO-GAME-045 remove a friend by name; both roster
 		copies drop the row and both persist.)"""
@@ -4775,6 +4783,511 @@ class Avatar(KBEngine.Proxy):
 			INFO_MSG("Avatar[%i] SEIZE REFUSED (gate on the target face)" % self.id)
 			if self.client is not None:
 				self.client.onSeizeResult(0)
+
+	# ------------------------------------------------------------------
+	# Dao companion (DEMO-GAME-052): a proposal travels cell (distance)
+	# -> proposer base (realm + already-bound gates) -> victim base (owns
+	# the pending proposal state) -> victim cell (victim-side gates). Only
+	# the bases own partnerDbid/partnerName and the pending proposal, so
+	# the binding itself happens here. Bases may call bases directly
+	# (self.base is the base on this face); the cell relays are only for
+	# the cell-side distance/victim gates.
+	# ------------------------------------------------------------------
+
+	def _daoLog(self, line):
+		"""One evidence line for the dao flow (INFO plus the mirror)."""
+		INFO_MSG(f"Avatar[{self.id}] {line}")
+		Evidence.log(f"DAO {line}")
+
+	def _clearDaoPending(self, proposalId=None):
+		current = int(getattr(self, "pendingProposalId", 0) or 0)
+		if proposalId is not None and current != int(proposalId):
+			return False
+		self.pendingProposerDbid = 0
+		self.pendingProposerName = ""
+		self.pendingProposalId = 0
+		self._daoPendingAt = 0.0
+		return True
+
+	def _daoCallDbid(self, dbid, methodName, args, callback=None):
+		"""Call a declared base method on the active Avatar owning dbid.
+		createEntityFromDBID returns a remote EntityCall when another baseapp
+		owns the live entity; its properties must never be read here."""
+		def onLoaded(baseRef, loadedDbid, wasActive):
+			if baseRef is None:
+				if callback is not None:
+					callback(False)
+				return
+			if not wasActive:
+				baseRef.destroy()
+				if callback is not None:
+					callback(False)
+				return
+			getattr(baseRef, methodName)(*args)
+			if callback is not None:
+				callback(True)
+		KBEngine.createEntityFromDBID("Avatar", int(dbid), onLoaded)
+
+	def _daoClearOutgoing(self, proposalId):
+		if int(getattr(self, "_daoOutgoingToken", 0) or 0) != int(proposalId):
+			return False
+		self._daoOutgoingToken = 0
+		self._daoOutgoingAt = 0.0
+		return True
+
+	def _daoNewProposalId(self):
+		if (int(getattr(self, "partnerDbid", 0) or 0) != 0
+				or self.cell is None or getattr(self, "_daoBindTxn", None) is not None):
+			return 0
+		current = int(getattr(self, "_daoOutgoingToken", 0) or 0)
+		if current and time.time() - getattr(self, "_daoOutgoingAt", 0.0) < DAO_PROPOSAL_TTL_SECS:
+			self._daoLog(f"PROPOSAL DENY dbid={self.databaseID} reason=pending "
+				f"proposalId={current}")
+			return 0
+		self._daoOutgoingToken = 0
+		proposalId = int(KBEngine.genUUID64())
+		if proposalId == 0:
+			self._daoLog(f"PROPOSAL DENY dbid={self.databaseID} reason=no-token")
+			return 0
+		self._daoOutgoingToken = proposalId
+		self._daoOutgoingAt = time.time()
+		return proposalId
+
+	def onDaoProposalRequest(self, targetId):
+		"""Client cell entry: mint the token before the first range check."""
+		proposalId = self._daoNewProposalId()
+		if proposalId:
+			self.cell.reqDaoProposalGate(int(targetId), proposalId)
+
+	def _daoStartProposal(self, targetId):
+		proposalId = self._daoNewProposalId()
+		if proposalId:
+			self.cell.reqDaoProposalRelay(targetId, int(self.databaseID),
+				str(self.name), int(getattr(self, "realm", 0) or 0), proposalId)
+
+	def _daoArmBindTimeout(self):
+		oldTimer = getattr(self, "_daoBindTimerId", None)
+		if oldTimer is not None:
+			self.delTimer(oldTimer)
+		self._daoBindTimerId = self.addTimer(
+			DAO_BIND_TIMEOUT_SECS, 0, TIMER_DAO_BIND_TIMEOUT)
+
+	def _daoClearBindTxn(self, proposalId):
+		txn = getattr(self, "_daoBindTxn", None)
+		if txn is None or int(txn.get("token", 0)) != int(proposalId):
+			return None
+		timerId = getattr(self, "_daoBindTimerId", None)
+		if timerId is not None:
+			self.delTimer(timerId)
+		self._daoBindTimerId = None
+		self._daoBindTxn = None
+		return txn
+
+	def _daoReplyClient(self, proposalId, verdict):
+		client = getattr(self, "client", None)
+		if client is not None:
+			client.onDaoPartnerReply(int(proposalId), int(verdict))
+
+	def _daoAbortLocal(self, proposalId, reason, notifyPeer=True,
+			reportPeer=True):
+		txn = getattr(self, "_daoBindTxn", None)
+		if txn is None or int(txn.get("token", 0)) != int(proposalId):
+			return
+		peerDbid = int(txn.get("peerDbid", 0))
+		if int(getattr(self, "partnerDbid", 0) or 0) == peerDbid:
+			self.partnerDbid = 0
+			self.partnerName = ""
+			self.writeToDB()
+		self._daoClearBindTxn(proposalId)
+		self._clearDaoPending(proposalId)
+		self._daoClearOutgoing(proposalId)
+		self._daoLog(f"BIND ABORT dbid={self.databaseID} proposalId={proposalId} "
+			f"reason={reason}")
+		self._daoReplyClient(proposalId, 0)
+		if peerDbid and notifyPeer:
+			self._daoCallDbid(peerDbid, "onDaoBindAbort",
+				(int(proposalId), int(self.databaseID)))
+		elif peerDbid and reportPeer:
+			self._daoCallDbid(peerDbid, "onDaoVerdict",
+				(int(proposalId), 0))
+
+	def reqDaoPartnerReply(self, proposalId, a1):
+		"""Accept or decline only the exact pending proposal shown to the
+		client. The token prevents a delayed reply from answering a newer one."""
+		proposalId = int(proposalId)
+		verdict = int(a1)
+		pendingId = int(getattr(self, "pendingProposalId", 0) or 0)
+		proposerDbid = int(getattr(self, "pendingProposerDbid", 0) or 0)
+		if proposalId == 0 or proposalId != pendingId or proposerDbid == 0:
+			self._daoLog(f"REPLY DENY dbid={self.databaseID} reason=stale "
+				f"proposalId={proposalId} pendingId={pendingId}")
+			return
+		if time.time() - getattr(self, "_daoPendingAt", 0.0) > DAO_PROPOSAL_TTL_SECS:
+			self._clearDaoPending(proposalId)
+			self._daoReplyClient(proposalId, 0)
+			self._daoCallDbid(proposerDbid, "onDaoVerdict", (proposalId, 0))
+			self._daoLog(f"REPLY DENY dbid={self.databaseID} reason=expired "
+				f"proposalId={proposalId}")
+			return
+		if verdict != 1:
+			self._clearDaoPending(proposalId)
+			self._daoLog(f"DECLINE dbid={self.databaseID} proposerDbid={proposerDbid} "
+				f"proposalId={proposalId}")
+			self._daoReplyClient(proposalId, 0)
+			self._daoCallDbid(proposerDbid, "onDaoVerdict", (proposalId, 0))
+			return
+		if (int(getattr(self, "partnerDbid", 0) or 0) != 0
+				or getattr(self, "_daoBindTxn", None) is not None):
+			self._clearDaoPending(proposalId)
+			self._daoReplyClient(proposalId, 0)
+			self._daoCallDbid(proposerDbid, "onDaoVerdict", (proposalId, 0))
+			self._daoLog(f"REPLY DENY dbid={self.databaseID} reason=reserved-or-bound "
+				f"proposalId={proposalId}")
+			return
+		self._daoPendingPhase = "preparing"
+		self._daoBindTxn = {
+			"token": proposalId, "peerDbid": proposerDbid,
+			"peerName": str(getattr(self, "pendingProposerName", "") or ""),
+			"phase": "preparing",
+		}
+		self._daoArmBindTimeout()
+		self._daoCallDbid(proposerDbid, "onDaoBindPrepare",
+			(proposalId, int(self.databaseID), str(self.name)),
+			lambda ok: self._daoPrepareLookupDone(proposalId, ok))
+
+	def _daoPrepareLookupDone(self, proposalId, ok):
+		txn = getattr(self, "_daoBindTxn", None)
+		if not ok and txn is not None and int(txn.get("token", 0)) == int(proposalId):
+			self._daoAbortLocal(proposalId, "proposer-offline", False, False)
+
+	def onDaoProposalGated(self, targetId, proposalId):
+		"""Proposer base: after the cell range gate, relay the selected
+		cell entity id and correlated token through the victim cell."""
+		if int(getattr(self, "partnerDbid", 0) or 0) != 0:
+			self._daoLog(f"PROPOSAL DENY dbid={self.databaseID} "
+				f"reason=already-bound partnerDbid={self.partnerDbid}")
+			return
+		if self.cell is None:
+			self._daoLog(f"PROPOSAL DENY dbid={self.databaseID} reason=bodiless")
+			return
+		self.cell.reqDaoProposalRelay(int(targetId), int(self.databaseID),
+			str(self.name), int(getattr(self, "realm", 0) or 0), int(proposalId))
+
+	def onDaoIncomingRefusal(self, proposerDbid, proposalId):
+		"""Victim cell refusals route back by stable DBID, even when the
+		proposer body belongs to another cellapp."""
+		self._daoCallDbid(int(proposerDbid), "onDaoVerdict",
+			(int(proposalId), 0))
+
+	def onDaoProposalVictim(self, proposerEntityId, proposerDbid, proposerName,
+			proposerRealm, proposalId):
+		"""Victim base owns transient pending proposal state and its realm
+		gate. A second pending proposal cannot replace the first client's token."""
+		proposalId = int(proposalId)
+		if (int(getattr(self, "partnerDbid", 0) or 0) != 0
+				or getattr(self, "_daoBindTxn", None) is not None):
+			self._daoCallDbid(int(proposerDbid), "onDaoVerdict",
+				(int(proposalId), 0))
+			self._daoLog(f"PROPOSAL DENY dbid={self.databaseID} reason=already-bound-or-reserved "
+				f"proposerDbid={proposerDbid} proposalId={proposalId}")
+			return
+		pendingId = int(getattr(self, "pendingProposalId", 0) or 0)
+		if pendingId:
+			if pendingId != proposalId:
+				self._daoCallDbid(int(proposerDbid), "onDaoVerdict",
+					(int(proposalId), 0))
+				self._daoLog(f"PROPOSAL DENY dbid={self.databaseID} reason=pending "
+					f"proposalId={proposalId} pendingId={pendingId}")
+			return
+		if not dao.dao_allowed(int(proposerRealm),
+				int(getattr(self, "realm", 0) or 0)):
+			self._daoCallDbid(int(proposerDbid), "onDaoVerdict",
+				(int(proposalId), 0))
+			self._daoLog(f"PROPOSAL DENY dbid={self.databaseID} reason=realm "
+				f"proposerRealm={proposerRealm} mine={self.realm} proposalId={proposalId}")
+			return
+		self.pendingProposerDbid = int(proposerDbid)
+		self.pendingProposerName = str(proposerName)
+		self.pendingProposalId = proposalId
+		self._daoPendingAt = time.time()
+		client = getattr(self, "client", None)
+		if client is not None:
+			client.onDaoProposal(proposalId, int(proposerDbid), str(proposerName))
+		self._daoLog(f"PROPOSAL dbid={self.databaseID} name={self.name} "
+			f"proposerDbid={proposerDbid} proposerName={proposerName} "
+			f"proposalId={proposalId}")
+
+	def onDaoBindPrepare(self, proposalId, peerDbid, peerName):
+		"""Proposer-side reservation; this method runs on the baseapp that
+		owns its outgoing proposal."""
+		proposalId, peerDbid = int(proposalId), int(peerDbid)
+		valid = (int(getattr(self, "_daoOutgoingToken", 0) or 0) == proposalId
+			and time.time() - getattr(self, "_daoOutgoingAt", 0.0) <= DAO_PROPOSAL_TTL_SECS
+			and int(getattr(self, "partnerDbid", 0) or 0) == 0
+			and getattr(self, "_daoBindTxn", None) is None)
+		if valid:
+			self._daoBindTxn = {
+				"token": proposalId, "peerDbid": peerDbid,
+				"peerName": str(peerName), "phase": "prepared",
+			}
+			self._daoArmBindTimeout()
+		self._daoCallDbid(peerDbid, "onDaoBindPrepared",
+			(proposalId, int(self.databaseID), 1 if valid else 0),
+			lambda ok: self._daoPrepareReplyLookupDone(proposalId, valid, ok))
+
+	def _daoPrepareReplyLookupDone(self, proposalId, valid, ok):
+		if not ok and valid:
+			self._daoAbortLocal(proposalId, "recipient-offline", False, False)
+
+	def onDaoBindPrepared(self, proposalId, proposerDbid, accepted):
+		"""Recipient continues only when the proposer reserved this exact
+		proposal; duplicate or delayed acknowledgements are ignored."""
+		txn = getattr(self, "_daoBindTxn", None)
+		if (txn is None or int(txn.get("token", 0)) != int(proposalId)
+				or txn.get("phase") != "preparing"
+				or int(txn.get("peerDbid", 0)) != int(proposerDbid)):
+			return
+		if int(accepted) != 1:
+			self._daoAbortLocal(proposalId, "proposer-reserved-or-bound", False, True)
+			return
+		txn["phase"] = "committing"
+		self._daoArmBindTimeout()
+		self._daoCallDbid(proposerDbid, "onDaoBindCommit",
+			(int(proposalId), int(self.databaseID), str(self.name)),
+			lambda ok: self._daoCommitLookupDone(proposalId, ok))
+
+	def _daoCommitLookupDone(self, proposalId, ok):
+		txn = getattr(self, "_daoBindTxn", None)
+		if not ok and txn is not None and int(txn.get("token", 0)) == int(proposalId):
+			self._daoAbortLocal(proposalId, "proposer-commit-unreachable", True, False)
+
+	def onDaoBindCommit(self, proposalId, peerDbid, peerName):
+		"""Proposer commits its own side only after both bases reserved."""
+		txn = getattr(self, "_daoBindTxn", None)
+		if (txn is None or int(txn.get("token", 0)) != int(proposalId)
+				or txn.get("phase") != "prepared"
+				or int(txn.get("peerDbid", 0)) != int(peerDbid)
+				or int(getattr(self, "_daoOutgoingToken", 0) or 0) != int(proposalId)):
+			return
+		txn["phase"] = "writing"
+		self._daoArmBindTimeout()
+		self.partnerDbid = int(peerDbid)
+		self.partnerName = str(peerName)
+		def onSaved(success, _entity):
+			current = getattr(self, "_daoBindTxn", None)
+			if current is None or int(current.get("token", 0)) != int(proposalId):
+				return
+			if not success:
+				self.partnerDbid = 0
+				self.partnerName = ""
+				self.writeToDB()
+				self._daoCallDbid(peerDbid, "onDaoBindCommitted",
+					(int(proposalId), int(self.databaseID), 0))
+				self._daoAbortLocal(proposalId, "proposer-write-failed", False, False)
+				return
+			current["phase"] = "awaiting-peer"
+			self._daoArmBindTimeout()
+			self._daoCallDbid(peerDbid, "onDaoBindCommitted",
+				(int(proposalId), int(self.databaseID), 1))
+			self._daoLog(f"BIND PREPARED dbid={self.databaseID} peerDbid={peerDbid} "
+				f"proposalId={proposalId}")
+		self.writeToDB(onSaved)
+
+	def onDaoBindCommitted(self, proposalId, proposerDbid, success):
+		"""Recipient writes its side only after the proposer's durable write
+		callback succeeds, then sends the final outcome back."""
+		txn = getattr(self, "_daoBindTxn", None)
+		if (txn is None or int(txn.get("token", 0)) != int(proposalId)
+				or txn.get("phase") != "committing"
+				or int(txn.get("peerDbid", 0)) != int(proposerDbid)):
+			return
+		if int(success) != 1:
+			self._daoAbortLocal(proposalId, "proposer-write-failed", False, False)
+			return
+		txn["phase"] = "writing"
+		self._daoArmBindTimeout()
+		self.partnerDbid = int(proposerDbid)
+		self.partnerName = str(txn.get("peerName", ""))
+		def onSaved(saved, _entity):
+			current = getattr(self, "_daoBindTxn", None)
+			if current is None or int(current.get("token", 0)) != int(proposalId):
+				return
+			if not saved:
+				self.partnerDbid = 0
+				self.partnerName = ""
+				self.writeToDB()
+				self._daoAbortLocal(proposalId, "recipient-write-failed", True, False)
+				return
+			self._daoClearBindTxn(proposalId)
+			self._clearDaoPending(proposalId)
+			self._daoReplyClient(proposalId, 1)
+			self._daoLog(f"BIND dbid={self.databaseID} name={self.name} "
+				f"partnerDbid={proposerDbid} proposalId={proposalId}")
+			self._daoCallDbid(proposerDbid, "onDaoBindFinished",
+				(int(proposalId), int(self.databaseID), 1))
+		self.writeToDB(onSaved)
+
+	def onDaoBindFinished(self, proposalId, recipientDbid, success):
+		"""Final proposer receipt; only a matching in-flight transaction can
+		complete or compensate its own persistent half."""
+		txn = getattr(self, "_daoBindTxn", None)
+		if (txn is None or int(txn.get("token", 0)) != int(proposalId)
+				or txn.get("phase") != "awaiting-peer"
+				or int(txn.get("peerDbid", 0)) != int(recipientDbid)):
+			return
+		if int(success) == 1:
+			self._daoClearBindTxn(proposalId)
+			self._daoClearOutgoing(proposalId)
+			self._daoBoundSeen = True
+			self._daoLog(f"BIND OK proposerDbid={self.databaseID} "
+				f"proposalId={proposalId}")
+			self._daoReplyClient(proposalId, 1)
+			return
+		if int(getattr(self, "partnerDbid", 0) or 0) == int(recipientDbid):
+			self.partnerDbid = 0
+			self.partnerName = ""
+			self.writeToDB()
+		self._daoClearBindTxn(proposalId)
+		self._daoClearOutgoing(proposalId)
+		self._daoRefusedSeen = True
+		self._daoReplyClient(proposalId, 0)
+
+	def onDaoBindAbort(self, proposalId, peerDbid):
+		"""Remote participant aborted a matching transient bind reservation."""
+		txn = getattr(self, "_daoBindTxn", None)
+		if (txn is None or int(txn.get("token", 0)) != int(proposalId)
+				or int(txn.get("peerDbid", 0)) != int(peerDbid)):
+			return
+		if int(getattr(self, "partnerDbid", 0) or 0) == int(peerDbid):
+			self.partnerDbid = 0
+			self.partnerName = ""
+			self.writeToDB()
+		self._daoClearBindTxn(proposalId)
+		self._clearDaoPending(proposalId)
+		self._daoClearOutgoing(proposalId)
+		self._daoReplyClient(proposalId, 0)
+
+	def _daoBindTimeoutStep(self, timerId):
+		if timerId != getattr(self, "_daoBindTimerId", None):
+			return
+		txn = getattr(self, "_daoBindTxn", None)
+		if txn is None:
+			self._daoBindTimerId = None
+			return
+		if txn.get("phase") == "awaiting-peer":
+			self._daoLog(f"BIND WAIT dbid={self.databaseID} "
+				f"proposalId={txn['token']} reason=peer-receipt")
+			self._daoArmBindTimeout()
+			return
+		self._daoAbortLocal(txn["token"], "timeout", True, False)
+
+	def onDaoVerdict(self, proposalId, verdict):
+		"""Correlated proposer receipt for a decline or a cell/base gate."""
+		proposalId, verdict = int(proposalId), int(verdict)
+		if int(getattr(self, "_daoOutgoingToken", 0) or 0) != proposalId:
+			return
+		self._daoClearOutgoing(proposalId)
+		if verdict == 1:
+			self._daoBoundSeen = True
+			self._daoLog(f"BIND OK proposerDbid={self.databaseID} proposalId={proposalId}")
+		else:
+			self._daoRefusedSeen = True
+			self._daoLog(f"REFUSED proposerDbid={self.databaseID} proposalId={proposalId}")
+		self._daoReplyClient(proposalId, verdict)
+
+	# ---- Dao companion acceptance drill (DEMO-GAME-052) ----
+
+	def reqDaoPartnerDrill(self):
+		"""One-shot acceptance drill; repeated bot callbacks leave the
+		existing timer and stage state intact."""
+		if getattr(self, "_daoDrillTimerId", None) is not None:
+			return
+		self._daoDrillTries = 0
+		self._daoProbeDone = False
+		self._daoRefusedSeen = False
+		self._daoBoundSeen = False
+		self._daoDrillTimerId = self.addTimer(
+			DAO_DRILL_POLL_SECS, DAO_DRILL_POLL_SECS, TIMER_DAO_DRILL)
+		self._daoLog(f"DRILL ARMED account={self.id} dbid={self.databaseID}")
+
+	def _daoDrillStep(self):
+		"""One poll beat: refusal probe, leader proposal, then the DONE
+		lines land BEFORE any cell gate (pure forensics, no cell needed).
+		Tries increment only after every wait gate (waiting is free)."""
+		if int(getattr(self, "databaseID", 0)) == 0:
+			return
+		if not self._daoProbeDone:
+			self._daoProbeDone = True
+			if self.cell is not None:
+				self.cell.reqDaoProposal(int(self.id))
+		if int(getattr(self, "partnerDbid", 0) or 0) != 0:
+			self._daoLog(f"DRILL DONE account={self.id} "
+				f"dbid={self.databaseID} partnerDbid={self.partnerDbid} "
+				f"partnerName={self.partnerName} already=1")
+			self.delTimer(self._daoDrillTimerId)
+			self._daoDrillTimerId = None
+			return
+		if self._daoBoundSeen:
+			self._daoLog(f"DRILL DONE account={self.id} "
+				f"dbid={self.databaseID} partnerDbid={self.partnerDbid} "
+				f"partnerName={self.partnerName} bind=1")
+			self.delTimer(self._daoDrillTimerId)
+			self._daoDrillTimerId = None
+			return
+		if self._daoLeader():
+			# No wait on the earlier stage machines: their kill beats are
+			# safe here (a bodiless proposer has no cell gate, the victim
+			# side refuses a seized body, and a bound proposer is skipped
+			# by _daoLeader), while waiting deadlocks pairing -- the 056
+			# dungeon-limbo base keeps its seize timer armed forever, so a
+			# leader gated on "seize disarmed" proposes never.
+			# The free target is picked HERE (only the base sees
+			# partnerDbid -- it is BASE_AND_CLIENT, not visible on the
+			# cell), and its cell entity id rides down; the cell cannot
+			# auto-pick without seeing who is already bound.
+			if self.cell is not None:
+				targetId = self._daoFreeTarget()
+				if targetId != 0:
+					self._daoStartProposal(targetId)
+			self._daoDrillTries += 1
+		if self._daoDrillTries >= SOCIAL_DRILL_TRIES:
+			self._daoLog(f"DRILL GAVE UP account={self.id} "
+				f"dbid={self.databaseID} tries={self._daoDrillTries} "
+				f"partnerDbid={getattr(self, 'partnerDbid', 0)} "
+				f"refusedSeen={self._daoRefusedSeen}")
+			self.delTimer(self._daoDrillTimerId)
+			self._daoDrillTimerId = None
+
+	def _daoFreeTarget(self):
+		"""Cell entity id of the lowest-dbid free OTHER Avatar that owns a
+		cell (0 when the roster has no free peer left). Only the base
+		knows partnerDbid, so the pick happens here; the cell matches the
+		id from entitiesInRange."""
+		cand = [e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Avatar"
+			and int(getattr(e, "databaseID", 0)) != 0
+			and int(getattr(e, "partnerDbid", 0) or 0) == 0
+			and e is not self
+			and getattr(e, "cell", None) is not None]
+		if not cand:
+			return 0
+		t = min(cand, key=lambda e: int(e.databaseID))
+		return int(t.cell.id)
+
+	def _daoLeader(self):
+		"""Sequential pairing: the proposer is the lowest-dbid free Avatar
+		that still owns a cell, so each beat pairs one more couple off until
+		the roster is exhausted. A bodiless base (a dungeon-limbo or
+		soul-migrated body) cannot propose -- it has no cell gate -- so it
+		is skipped rather than stalling the queue behind it."""
+		free = [e for e in KBEngine.entities.values()
+			if getattr(e, "className", "") == "Avatar"
+			and int(getattr(e, "databaseID", 0)) != 0
+			and int(getattr(e, "partnerDbid", 0) or 0) == 0
+			and getattr(e, "cell", None) is not None]
+		if not free:
+			return False
+		return min(free, key=lambda e: int(e.databaseID)) is self
 
 	def reqTradeCancel(self, a1):
 		"""Avatar base Base face declared in Avatar.def; implementation lands

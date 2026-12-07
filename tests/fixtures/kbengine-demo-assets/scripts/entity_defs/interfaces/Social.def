@@ -58,6 +58,11 @@
 			<Default> </Default>
 			<DatabaseLength> 64 </DatabaseLength>
 		</pendingProposerName>
+		<pendingProposalId>
+			<Type> UINT64 </Type>
+			<Flags> BASE </Flags>
+			<Default> 0 </Default>
+		</pendingProposalId>
 	</Properties>
 
 	<ClientMethods>
@@ -73,9 +78,11 @@
 		     proposer learns the outcome through onDaoPartnerReply. -->
 		<onDaoProposal>
 			<Arg> UINT64 </Arg>
+			<Arg> UINT64 </Arg>
 			<Arg> STRING </Arg>
 		</onDaoProposal>
 		<onDaoPartnerReply>
+			<Arg> UINT64 </Arg>
 			<Arg> UINT8 </Arg>
 		</onDaoPartnerReply>
 	</ClientMethods>
@@ -107,8 +114,71 @@
 		     (pendingProposerDbid); 1 = accept, 0 = decline. -->
 		<reqDaoPartnerReply>
 			<Exposed> true </Exposed>
+			<Arg> UINT64 </Arg>
 			<Arg> UINT8 </Arg>
 		</reqDaoPartnerReply>
+		<!-- Dao companion (DEMO-GAME-052): the client proposal token is
+		     created by the base, then rides every cell gate and the
+		     pending state. Cross-base lookups use createEntityFromDBID:
+		     active remote refs get an EntityCall; methods only. -->
+		<onDaoProposalRequest>
+			<Arg> UINT32 </Arg>
+		</onDaoProposalRequest>
+		<onDaoProposalGated>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+		</onDaoProposalGated>
+		<onDaoIncomingRefusal>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT64 </Arg>
+		</onDaoIncomingRefusal>
+		<onDaoProposalVictim>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT64 </Arg>
+		</onDaoProposalVictim>
+		<onDaoVerdict>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onDaoVerdict>
+		<onDaoBindPrepare>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+		</onDaoBindPrepare>
+		<onDaoBindPrepared>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onDaoBindPrepared>
+		<onDaoBindCommit>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+		</onDaoBindCommit>
+		<onDaoBindCommitted>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onDaoBindCommitted>
+		<onDaoBindFinished>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT8 </Arg>
+		</onDaoBindFinished>
+		<onDaoBindAbort>
+			<Arg> UINT64 </Arg>
+			<Arg> UINT64 </Arg>
+		</onDaoBindAbort>
+		<!-- Acceptance drill entry (DEMO-GAME-052): armed from the bots
+		     onEnterWorld. Exposed declaration is mandatory -- a bots
+		     call to an undeclared base method dies silently (the
+		     reqMallDrill family lesson). -->
+		<reqDaoPartnerDrill>
+			<Exposed> true </Exposed>
+		</reqDaoPartnerDrill>
 		<!-- Acceptance drills (DEMO-GAME-044/045, one-shot per Avatar from
 		     the bots face; stage machines live on the base). -->
 		<reqChatDrill>
@@ -129,10 +199,39 @@
 	<CellMethods>
 		<!-- Dao companion proposal (DEMO-GAME-052): distance gate lives
 		     HERE on the cell face (entitiesInRange), same as trade
-		     invite; target = in-view entity id, relay goes base to base. -->
+		     invite; target = in-view entity id (UINT32). -->
 		<reqDaoProposal>
 			<Exposed> true </Exposed>
 			<Arg> UINT32 </Arg>
 		</reqDaoProposal>
+		<reqDaoProposalGate>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+		</reqDaoProposalGate>
+		<!-- base -> own cell carrying the proposer identity (bases own
+		     dbid/name/realm; cells own positions). targetId 0 = auto-pick
+		     the nearest peer; a non-zero targetId is the victim's cell
+		     entity id (a cell cannot read another entity's base.dbid). -->
+		<reqDaoProposalRelay>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT64 </Arg>
+		</reqDaoProposalRelay>
+		<!-- proposer cell -> victim cell: the victim-side gates (alive,
+		     in range, body not already seized) run here, then the
+		     challenge continues on the victim base. A refused verdict
+		     hops straight back to the challenger base from the victim
+		     cell (one cellapp sees every cell + its .base); the accept
+		     receipt needs no relay at all -- bases call bases directly
+		     via reqDaoPartnerReply. -->
+		<reqDaoProposalIncoming>
+			<Arg> UINT32 </Arg>
+			<Arg> UINT64 </Arg>
+			<Arg> STRING </Arg>
+			<Arg> UINT8 </Arg>
+			<Arg> UINT64 </Arg>
+		</reqDaoProposalIncoming>
 	</CellMethods>
 </root>

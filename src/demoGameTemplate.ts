@@ -55,6 +55,12 @@ export function loadDemoGameTemplateEntries(
     const dirents = [...deps.readdirSync(dirPath, { withFileTypes: true })]
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const dirent of dirents) {
+      // Python bytecode caches are build artifacts (gitignored), never part of
+      // the scaffolded project -- skip the whole dir so neither the template
+      // parity walk nor project creation can pick up stray .pyc files.
+      if (dirent.isDirectory() && dirent.name === '__pycache__') {
+        continue;
+      }
       const relativePath = relativeDir === '' ? dirent.name : `${relativeDir}/${dirent.name}`;
       if (dirent.isDirectory()) {
         entries.push({ kind: 'directory', relativePath });

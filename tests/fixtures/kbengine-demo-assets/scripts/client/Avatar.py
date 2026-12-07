@@ -57,17 +57,15 @@ class Avatar(object):
 		the name and signature to exist)."""
 		pass
 
-	def onDaoPartnerReply(self, a1):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onDaoPartnerReply(self, proposalId, verdict):
+		"""Dao outcome receipt correlated to the proposal token."""
+		print("[DAO] reply proposal=%s ok=%s partner=%s" % (
+			proposalId, verdict, self.partnerDbid))
 
-	def onDaoProposal(self, a1, a2):
-		"""Avatar client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onDaoProposal(self, proposalId, proposerDbid, proposerName):
+		"""Incoming proposal prompt; retain proposalId for the reply call."""
+		print("[DAO] proposal=%s from=%s dbid=%s" % (
+			proposalId, proposerName, proposerDbid))
 
 	def onDungeonReady(self, spaceIndex):
 		"""Dungeon-open push (DEMO-GAME-049, Partier.def)."""

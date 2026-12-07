@@ -156,6 +156,14 @@ class Avatar(KBEngine.Entity):
 		if self.base is not None and not getattr(self, "_seizeDrillFired", False):
 			self._seizeDrillFired = True
 			self.base.reqSeizeBodyDrill()
+		# DEMO-GAME-052 dao-companion drill: same onEnterWorld arm -- a
+		# self-target refusal probe then, once the free-roster leader, a
+		# proposal to the nearest peer that the victim auto-accepts (a
+		# headless player has no UI to decline). The pair binds on both
+		# bases' persistent partner slots and the replay boot keeps them.
+		if self.base is not None and not getattr(self, "_daoDrillFired", False):
+			self._daoDrillFired = True
+			self.base.reqDaoPartnerDrill()
 
 	def onMoveOver(self, controllerId, userarg):
 		"""
@@ -511,17 +519,21 @@ class Avatar(KBEngine.Entity):
 		msg = f"bots Avatar[{self.id}] COSTUME GAINED costumeId={costumeId}"
 		INFO_MSG(msg)
 
-	def onDaoPartnerReply(self, a1):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onDaoPartnerReply(self, proposalId, verdict):
+		"""Dao companion outcome receipt (Social.def ClientMethods):
+		proposalId correlates the reply with the exact prompt."""
+		msg = (f"bots Avatar[{self.id}] DAO REPLY ok={verdict} "
+			f"proposalId={proposalId} partner={self.partnerDbid}")
+		INFO_MSG(msg)
 
-	def onDaoProposal(self, a1, a2):
-		"""Avatar bots-client Client face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def onDaoProposal(self, proposalId, proposerDbid, proposerName):
+		"""Incoming dao companion proposal; bots echo its token when
+		auto-accepting so a delayed reply cannot answer a newer prompt."""
+		msg = (f"bots Avatar[{self.id}] DAO PROPOSAL from={proposerName} "
+			f"dbid={proposerDbid} proposalId={proposalId} -> accept")
+		INFO_MSG(msg)
+		if self.base is not None:
+			self.base.reqDaoPartnerReply(proposalId, 1)
 
 	def onDungeonReady(self, spaceIndex):
 		"""Dungeon-open push (DEMO-GAME-049, Partier.def): the Party base

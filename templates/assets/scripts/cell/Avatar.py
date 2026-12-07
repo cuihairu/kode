@@ -8,6 +8,7 @@ from KBEDebug import *
 
 import Evidence
 import KBEDebug
+import dao
 
 
 def INFO_MSG(*args):
@@ -452,11 +453,123 @@ class Avatar(KBEngine.Entity):
 		"""Test-model supplement (composition-root acceptance): the entity calls its interface ROLE callback (default implementation in interfaces/ROLE.py)."""
 		self.onMove(None, None)
 
-	def reqDaoProposal(self, a1):
-		"""Avatar cell Cell face declared in Avatar.def; implementation lands
-		with its own DEMO-GAME batch (engine checkDefMethod needs
-		the name and signature to exist)."""
-		pass
+	def reqDaoProposal(self, targetId):
+		"""Client cell entry: ask the owning base to mint and track a
+		proposal token before running the distance gate."""
+		if self.base is not None:
+			self.base.onDaoProposalRequest(targetId)
+
+	def reqDaoProposalGate(self, targetId, proposalId):
+		"""Cell-side range gate for the base-owned proposal request. The
+		base minted proposalId before this call, so every refusal and pass
+		can be correlated with the exact request."""
+		target = KBEngine.entities.get(targetId)
+		if (target is None or target is self
+				or getattr(target, "className", "") != "Avatar"
+				or getattr(target, "hp", 0) <= 0):
+			self.base.onDaoVerdict(proposalId, 0)
+			return
+		d = ((self.position.x - target.position.x) ** 2
+			 + (self.position.y - target.position.y) ** 2
+			 + (self.position.z - target.position.z) ** 2) ** 0.5
+		if d > dao.DAO_RANGE:
+			self.base.onDaoVerdict(proposalId, 0)
+			return
+		if getattr(target, "base", None) is None:
+			self.base.onDaoVerdict(proposalId, 0)
+			return
+		self.base.onDaoProposalGated(targetId, proposalId)
+
+	def reqDaoProposalRelay(self, targetId, proposerDbid, proposerName,
+			proposerRealm, proposalId):
+		"""Avatar cell Cell face declared in Social.def, DEMO-GAME-052.
+		Base -> own cell carrying the challenger identity. targetId 0 =
+		auto-pick the nearest other living Avatar in approach-scan reach
+		(the headless bots have no entity list); a non-zero targetId is
+		the victim's entity id (the cell can match entity ids but NOT
+		another entity's base.databaseID -- a base EntityCall exposes no
+		such property synchronously). Beyond DAO_RANGE the auto-pick
+		challenger closes on foot and re-requests on the next beat (no
+		verdict -- nothing has been refused yet); an explicit pick keeps
+		its honest out-of-range refusal. Cell-to-cell calls on one
+		cellapp are the established receiveDamage path."""
+		target = None
+		if targetId == 0:
+			best, bestDist = None, None
+			for e in self.entitiesInRange(
+					dao.DAO_APPROACH_SCAN, "Avatar"):
+				proxy = getattr(e, "base", None)
+				if (e.id == self.id or getattr(e, "hp", 0) <= 0
+						or proxy is None):
+					continue
+				# A body already in a companion pair is not a candidate
+				# (the base-side slot is the truth; the cell mirror may
+				# not carry it, so a stale 0 is harmless).
+				if int(getattr(e, "partnerDbid", 0) or 0) != 0:
+					continue
+				d = ((self.position.x - e.position.x) ** 2
+					 + (self.position.y - e.position.y) ** 2
+					 + (self.position.z - e.position.z) ** 2) ** 0.5
+				if bestDist is None or d < bestDist:
+					best, bestDist = e, d
+			target = best
+		else:
+			for e in self.entitiesInRange(
+					dao.DAO_APPROACH_SCAN, "Avatar"):
+				proxy = getattr(e, "base", None)
+				if (e.id == self.id or getattr(e, "hp", 0) <= 0
+						or proxy is None):
+					continue
+				if int(e.id) == int(targetId):
+					target = e
+					break
+		if target is None:
+			self.base.onDaoVerdict(proposalId, 0)
+			return
+		d = ((self.position.x - target.position.x) ** 2
+			 + (self.position.y - target.position.y) ** 2
+			 + (self.position.z - target.position.z) ** 2) ** 0.5
+		if d > dao.DAO_RANGE:
+			# Beyond arm's reach: the auto-pick drill challenger closes
+			# on foot and re-requests on the next beat (no verdict --
+			# nothing has been refused yet); an explicit pick keeps its
+			# honest out-of-range refusal.
+			if targetId == 0:
+				INFO_MSG(f"Avatar[{self.id}] DAO APPROACH dist={d:.1f} "
+					f"target={target.id}")
+				self.moveToPoint(target.position,
+					dao.DAO_APPROACH_VELOCITY, 0.0, None,
+					True, False)
+				return
+			self.base.onDaoVerdict(proposalId, 0)
+			return
+		if int(getattr(target, "seizedByDbid", 0)) != 0:
+			self.base.onDaoVerdict(proposalId, 0)
+			return
+		target.reqDaoProposalIncoming(self.id, proposerDbid, proposerName,
+			proposerRealm, proposalId)
+
+	def reqDaoProposalIncoming(self, proposerEntityId, proposerDbid,
+			proposerName, proposerRealm, proposalId):
+		"""Avatar cell Cell face declared in Social.def, DEMO-GAME-052.
+		Victim-side gates: proposer still alive + within range + this body
+		not already seized. Pass -> the victim base owns the pending
+		proposal and the realm gate; refuse -> the verdict hops back to the
+		challenger base via its cell's .base (the base face has no
+		cross-entity list)."""
+		proposer = KBEngine.entities.get(proposerEntityId)
+		if (proposer is None or getattr(proposer, "hp", 0) <= 0
+				or int(getattr(self, "seizedByDbid", 0)) != 0):
+			self.base.onDaoIncomingRefusal(proposerDbid, proposalId)
+			return
+		d = ((self.position.x - proposer.position.x) ** 2
+			 + (self.position.y - proposer.position.y) ** 2
+			 + (self.position.z - proposer.position.z) ** 2) ** 0.5
+		if d > dao.DAO_RANGE:
+			self.base.onDaoIncomingRefusal(proposerDbid, proposalId)
+			return
+		self.base.onDaoProposalVictim(proposerEntityId, proposerDbid,
+			proposerName, proposerRealm, proposalId)
 
 	def reqSeizeBody(self, targetId):
 		"""

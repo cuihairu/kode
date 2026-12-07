@@ -1,5 +1,5 @@
 {
-  "corpusCount": 151,
+  "corpusCount": 152,
   "doclass": [
     {
       "class": "other",
@@ -252,6 +252,10 @@
     {
       "class": "other",
       "path": "scripts/common/cultivation.py"
+    },
+    {
+      "class": "other",
+      "path": "scripts/common/dao.py"
     },
     {
       "class": "other",
@@ -714,8 +718,8 @@
           "bases": [
             "KBEngine.Proxy"
           ],
-          "class_end_line": 4857,
-          "class_line": 162,
+          "class_end_line": 5370,
+          "class_line": 170,
           "facet": "base",
           "file": "scripts/base/Avatar.py"
         },
@@ -723,14 +727,14 @@
           "bases": [
             "KBEngine.Entity"
           ],
-          "class_end_line": 917,
-          "class_line": 23,
+          "class_end_line": 1030,
+          "class_line": 24,
           "facet": "cell",
           "file": "scripts/cell/Avatar.py"
         },
         {
           "bases": [],
-          "class_end_line": 210,
+          "class_end_line": 208,
           "class_line": 3,
           "facet": "client",
           "file": "scripts/client/Avatar.py"
@@ -1600,6 +1604,10 @@
       "reason": "not-script-layout"
     },
     {
+      "path": "scripts/common/dao.py",
+      "reason": "not-script-layout"
+    },
+    {
       "path": "scripts/common/mail.py",
       "reason": "not-script-layout"
     },
@@ -2059,6 +2067,11 @@
       "name": "cultivation",
       "owner": "unknown",
       "path": "scripts/common/cultivation.py"
+    },
+    {
+      "name": "dao",
+      "owner": "unknown",
+      "path": "scripts/common/dao.py"
     },
     {
       "name": "mail",
