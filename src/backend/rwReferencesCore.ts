@@ -482,16 +482,34 @@ export function classifyRwPythonSite(
   return { ...site, code: boundRwCode(site.code ?? lineText), kinds, dual };
 }
 
-/** Exact (case-sensitive) word at a character column; null outside words. */
+/**
+ * Exact (case-sensitive) word at a character column; null outside words.
+ *
+ * RWREFS-BOUNDARY-001: a double-click leaves the caret at the word's *end* column
+ * (an exclusive boundary), so plain containment would miss it and the Rust net
+ * gate `isPython && generalHit && lexicalSymbol` went false, silently dropping the
+ * lexical fallback and leaving the tree heading at the literal 'References'. The
+ * end column is therefore accepted as a fallback -- but only when no other
+ * identifier begins there, because neighbouring words share a boundary and the
+ * later word owns the caret. A caret strictly inside a multi-column whitespace gap
+ * is neither a word's start nor its end and still resolves to no word, so the
+ * "no trigger between words" contract is preserved.
+ */
 export function rwSymbolAt(lineText: string, character: number): string | null {
   IDENTIFIER_AT.lastIndex = 0;
   let match: RegExpExecArray | null;
+  let endsAtCaret: string | null = null;
   while ((match = IDENTIFIER_AT.exec(lineText)) !== null) {
-    if (character >= match.index && character < match.index + match[0].length) {
+    const end = match.index + match[0].length;
+    if (character === end) {
+      endsAtCaret = match[0];
+      continue;
+    }
+    if (character >= match.index && character < end) {
       return match[0];
     }
   }
-  return null;
+  return endsAtCaret;
 }
 
 /** File:line ordering, with exact string comparison (no locale folding). */

@@ -27,6 +27,7 @@ import {
   detectRwAssignmentShape,
   groupRwSites,
   mergeRwSites,
+  rwSymbolAt,
   shouldYieldBetweenFiles,
   type RwHighlightLike,
   type RwReferenceLike,
@@ -1029,5 +1030,44 @@ describe('REF-RW-003 tree face (same data source, no QuickPick)', () => {
       'x\u00001\u00000\u00000'
     );
     expect(rwActivationKey(undefined)).toBeUndefined();
+  });
+});
+
+describe('rwSymbolAt caret boundary (RWREFS-BOUNDARY-001)', () => {
+  it('returns the word whose end column the caret sits on (double-click caret)', () => {
+    // Double-clicking the heading word leaves the caret on the exclusive end
+    // column, which plain containment misses.
+    expect(rwSymbolAt('class Functor:', 12)).toBe('Functor');
+    expect(rwSymbolAt('hp = 1', 2)).toBe('hp');
+    expect(rwSymbolAt('self.hp += 1', 7)).toBe('hp');
+  });
+
+  it('still returns a word whose start column the caret sits on', () => {
+    expect(rwSymbolAt('class Functor:', 6)).toBe('Functor');
+    expect(rwSymbolAt('class Functor:', 7)).toBe('Functor');
+  });
+
+  it('keeps a caret strictly inside whitespace on no word', () => {
+    // A single space is also the word's end boundary (covered above); to exercise
+    // the "no trigger between words" contract the caret must sit strictly inside a
+    // whitespace gap that is not any word's start or end column.
+    expect(rwSymbolAt('hp  x', 3)).toBeNull();
+    expect(rwSymbolAt('', 0)).toBeNull();
+    expect(rwSymbolAt('  hp', 0)).toBeNull();
+    expect(rwSymbolAt('  hp', 1)).toBeNull();
+  });
+
+  it('takes the end-fallback only when no word begins at the caret', () => {
+    // A word's end boundary followed by punctuation/operator belongs to that word
+    // (the double-click case), because nothing begins there. A caret on a token's
+    // start column still resolves that token by containment.
+    expect(rwSymbolAt('a=', 1)).toBe('a');
+    expect(rwSymbolAt(' x', 1)).toBe('x');
+  });
+
+  it('resolves non-ASCII and digit identifiers at either boundary', () => {
+    expect(rwSymbolAt('境界 = 2', 0)).toBe('境界');
+    expect(rwSymbolAt('境界 = 2', 2)).toBe('境界');
+    expect(rwSymbolAt('self.hp2 = 1', 8)).toBe('hp2');
   });
 });
