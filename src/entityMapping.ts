@@ -64,7 +64,7 @@ import {
 } from './backend/defMethodLut';
 import { PY_SCAN_EXCLUDED_DIRS } from './backend/pythonScanRules';
 import { SemanticIndex, getSemanticIndex, isTypeRegistryFile } from './backend/semanticIndex';
-import type { DefCacheDiskEntry } from './backend/indexDiskCache';
+import type { DefCacheDiskEntry, PythonDefIndexDiskFile } from './backend/indexDiskCache';
 import { createSharedFileEventMerger, type SharedFileEvent } from './backend/sharedFileEvents';
 import { SemanticDependencyGraph, type SemanticChangeKind } from './backend/dependencyGraph';
 import type { EntityComponentFace } from './backend/entityBuiltinProperties';
@@ -977,6 +977,18 @@ export class EntityMappingManager {
     ownerDefFiles.delete(defPath);
     this.dependencyGraph.recordDependencies(defPath, ownerDefFiles);
 
+    // PR4 A4-2 (def -> py owner propagation): the .def's method/property signature is the
+    // "source" the owner .py files' method bindings derive from. Recording the py owner as
+    // dependsOn the def (and its def chain) lets a def signature change ripple into the owner
+    // .py via the dependency graph's reverse closure -- otherwise a changed method parameter
+    // signature leaves the owner python method binding (and its line numbers) stale.
+    for (const ownerFile of pythonOwnerFiles) {
+      this.dependencyGraph.recordDependencies(
+        ownerFile.filePath,
+        [defPath, ...ownerDefFiles]
+      );
+    }
+
     return {
       rootName: entityName,
       rootCategory,
@@ -1476,16 +1488,36 @@ export class EntityMappingManager {
   /** Targeted invalidation on def change: plan from the dependency graph -> precisely remove index/parse cache/dependency edges */
   private handleDefFileChanged(defPath: string, changeKind: SemanticChangeKind): void {
     const plan = this.dependencyGraph.planInvalidation(defPath, changeKind);
+    // Split the closure: only def files go through removeIndexByDefFile / defMethodLut.removeDef. A python
+    // owner MUST NOT go through removeIndexByDefFile -- it would call dependencyGraph.removeFile on the py,
+    // destroying the freshly-recorded dependsOn-the-def edge added in buildIndex (the very edge that lets a
+    // def change ripple into its owner py). Python owners are filtered out here and their stale hits are dropped
+    // via the unconditional allPythonMethodHits.clear() below.
+    const defFiles = new Set<string>();
     for (const file of new Set([defPath, ...plan.invalidateFiles])) {
+      if (file.toLowerCase().endsWith('.def')) {
+        defFiles.add(file);
+      }
+    }
+    for (const file of defFiles) {
       this.removeIndexByDefFile(normalizeLookupPath(file));
     }
     // DEF-LUT-001: LUT buckets of affected defs are dropped in sync (entry-level invalidation, generation advance)
-    for (const file of plan.invalidateFiles) {
+    for (const file of defFiles) {
       this.defMethodLut.removeDef(file);
     }
     // IDE-SCH-003: changed files are also handed to the schema cache for removal per the manifest -- only its own and its
     // dependent entities' snapshots are rebuilt; unrelated entity entries keep hitting (event-time invalidation beyond lazy expiry).
-    invalidateDatabaseSchemaCacheForFiles(plan.invalidateFiles);
+    invalidateDatabaseSchemaCacheForFiles([...defFiles]);
+    // def -> py implementation propagation (PR4 A4-2): a def method signature change must refresh every layer
+    // that maps a def method onto its python implementation. The owner-binding and base-chain layers re-derive
+    // eagerly (collectPythonMethods / walkPythonBaseChain read disk with no cache), so they follow the def reparse
+    // (chainDefMethodLutRebuildAfter below). The one layer with a lazy cache is the whole-project unique-name
+    // fallback (allPythonMethodHits), and that fallback can hit ANY python file -- not only owner scripts (implementations
+    // often live in a parent class / common module / foreign file), so a def change clears the entire hit cache rather
+    // than a py-owner subset. This covers both a changed <Arg> type (the cache key embeds declaredArgTypes) and a
+    // changed/removed <Arg> whose key would otherwise go stale.
+    this.allPythonMethodHits.clear();
     this.missingOwnerPaths.clear();
     this.missingClassNames.clear();
     if (changeKind !== 'delete') {
@@ -2331,6 +2363,83 @@ export class EntityMappingManager {
         return null;
       }
     });
+  }
+
+  /**
+   * Disk payload snapshot for the whole-project python method-name inverted index (indexDiskCache
+   * pythonDefIndex artifact). Built lazily on first method-name query; when not yet built (no query
+   * has hit the fallback layer yet), the index is built first so the snapshot reflects the current
+   * workspace. Each py file contributes its method-name bucket with a stat snapshot; a file that
+   * cannot be stat'ed is dropped from the snapshot (rebuilt on the next query).
+   */
+  async capturePythonDefIndexSnapshot(): Promise<PythonDefIndexDiskFile[]> {
+    const index = await this.buildPythonDefIndex();
+    // Regroup name -> hits into file -> names (the on-disk shape), preserving 1-based line + column.
+    const byFile = new Map<string, PythonDefIndexDiskFile['names']>();
+    for (const [name, hits] of index) {
+      for (const hit of hits) {
+        let bucket = byFile.get(hit.filePath);
+        if (!bucket) {
+          bucket = [];
+          byFile.set(hit.filePath, bucket);
+        }
+        bucket.push({ name, line: hit.line, character: hit.character });
+      }
+    }
+    const entries: PythonDefIndexDiskFile[] = [];
+    for (const [filePath, names] of byFile) {
+      try {
+        const st = await fs.promises.stat(filePath);
+        entries.push({ filePath, mtimeMs: st.mtimeMs, size: st.size, names });
+      } catch {
+        // File gone between index build and snapshot: dropped, rebuilt on next query
+      }
+    }
+    entries.sort((a, b) => (a.filePath < b.filePath ? -1 : a.filePath > b.filePath ? 1 : 0));
+    return entries;
+  }
+
+  /**
+   * Disk restore for the whole-project python method-name inverted index: per-file stat verification,
+   * drifted/missing files rejected (rebuilt on the next query via the lazy build path). The inverted
+   * index map is rebuilt in memory and adopted as the current pythonDefIndexBuild, so the first fallback
+   * query hits without a full scan. Zero gated-startup side effects (no ensureStartup call here).
+   */
+  restorePythonDefIndexFromDisk(files: PythonDefIndexDiskFile[] | undefined): { adopted: number; rejected: number } {
+    if (!files || files.length === 0) {
+      return { adopted: 0, rejected: 0 };
+    }
+    const index = new Map<string, Array<{ filePath: string; line: number; character: number }>>();
+    let adopted = 0;
+    let rejected = 0;
+    for (const file of files) {
+      let matches = false;
+      try {
+        const st = fs.statSync(file.filePath);
+        matches = st.mtimeMs === file.mtimeMs && st.size === file.size;
+      } catch {
+        matches = false;
+      }
+      if (!matches) {
+        rejected += 1;
+        continue;
+      }
+      for (const entry of file.names) {
+        const bucket = index.get(entry.name) ?? [];
+        bucket.push({ filePath: file.filePath, line: entry.line, character: entry.character });
+        index.set(entry.name, bucket);
+      }
+      this.pythonDefIndexFiles.set(file.filePath, new Set(file.names.map(item => item.name)));
+      adopted += 1;
+    }
+    if (adopted === 0) {
+      return { adopted: 0, rejected };
+    }
+    // Adopt the restored index as the current build; drop the prior build handle (its hits must not
+    // survive a different index content) and reset the lazy parameter-gate cache.
+    this.pythonDefIndexBuild = Promise.resolve(index);
+    this.allPythonMethodHits.clear();
+    return { adopted, rejected };
   }
 
   /** After invalidation, re-parse convergence -> rebuild chain (rebuild only once all reparses settle, preventing half-new half-old table entries;

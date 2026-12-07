@@ -529,6 +529,19 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
                     `索引缓存命中(defLUT):载入 ${restore.adoptedDefs} def / ${restore.adoptedEntries} 条,漂移拒收 ${restore.rejectedDefs}`);
                 }
               }
+              if (cached?.payload.pythonDefIndex?.length) {
+                // whole-project python method-name inverted index second-start load (per-file stat
+                // verification, drift rejected); the fallback layer's first query then hits without a full
+                // scan. Not persisted: the volatile parameter-gate cache derived from it.
+                const restore = entityMappingManager.restorePythonDefIndexFromDisk(cached.payload.pythonDefIndex);
+                if (restore.adopted > 0) {
+                  outputChannel.appendLine(
+                    `索引缓存命中(pythonDefIndex):载入 ${restore.adopted} py,漂移拒收 ${restore.rejected}`
+                  );
+                  indexLog('cache',
+                    `索引缓存命中(pythonDefIndex):载入 ${restore.adopted} py,漂移拒收 ${restore.rejected}`);
+                }
+              }
               if (warmupStageDefs?.some(stage => stage.cached)) {
                 reportWarmupDetail?.('索引缓存命中(跳过重扫) ⏭');
               }
@@ -570,7 +583,8 @@ export function activateMonitoring(deps: MonitoringDeps): MonitoringShared {
                         const ok = writeIndexCache(cacheDir, { schemaVersion: INDEX_CACHE_SCHEMA_VERSION, kodeVersion }, {
                           discovery: await entityMappingManager.captureDefParseCacheSnapshot(),
                           eventIndex: await sharedWorkspaceIndex.captureEventIndexSnapshot(),
-                          defLut: entityMappingManager.captureDefMethodLutSnapshot()
+                          defLut: entityMappingManager.captureDefMethodLutSnapshot(),
+                          pythonDefIndex: await entityMappingManager.capturePythonDefIndexSnapshot()
                         });
                         if (!ok) {
                           outputChannel.appendLine('索引缓存写盘失败(静默降级,下次启动照旧全扫)');

@@ -54,12 +54,14 @@ export type DefPropertyLocator = (
 export type AnnotationResolver = (raw: string) => { annotation: string; reason: string | null };
 
 /**
- * container annotation → dict value-type annotation (TYP-DICTGET `.get(...)` value face): when the container
- * annotation is a FIXED_DICT TypedDict class name, take the field value union (the caller peels the `| None`
- * tail via the resolveEntityFixedDictMember 'get' face `${union} | None`); non-FIXED_DICT / builtin dict → null
- * (honest, no guessing). The `Dict[K, V]` text shape takes V directly in this module, without the injection.
+ * container annotation → dict value-type annotation (TYP-DICTGET `.get(...)` value face). The optional
+ * `keyLiteral` is the `.get("key")` bare string-literal key when present; the caller uses it to resolve the
+ * exact FIXED_DICT field type (via resolveEntityFixedDictMember's field face) instead of the whole value union.
+ * When `keyLiteral` is null (variable/non-literal key) the caller falls back to the value union (the `| None`
+ * tail peeled via the resolveEntityFixedDictMember 'get' face `${union} | None`); non-FIXED_DICT / builtin dict →
+ * null (honest, no guessing). The `Dict[K, V]` text shape takes V directly in this module, without the injection.
  */
-export type DictValueResolver = (containerAnnotation: string) => string | null;
+export type DictValueResolver = (containerAnnotation: string, keyLiteral?: string | null) => string | null;
 
 /** resolution result (container or element) */
 export interface SelfPropertyResolved {
@@ -195,7 +197,7 @@ async function resolveExpr(
   // composed in order with the existing subscript loop. A non-get call tail goes through resolveBase as usual.
   const getContainer = peelGetCall(base);
   const baseResolved = getContainer !== null
-    ? await resolveDictGet(getContainer, depth, lines, searchLine, locator, annotate, resolveDictValue)
+    ? await resolveDictGet(getContainer.container, getContainer.keyLiteral, depth, lines, searchLine, locator, annotate, resolveDictValue)
     : await resolveBase(base, depth, lines, searchLine, locator, annotate);
   if (!baseResolved) {
     return null;
@@ -253,8 +255,13 @@ async function resolveBase(
  * that is not a `.get` method segment → null (honest; same no-string-awareness contract as splitSubscripts —
  * a mis-match only under-infers, never mis-infers). Hovering the `.get` method name itself / a bare `d.get`
  * without a call is not peeled (the method face belongs to the FIXED_DICT_DICT_METHODS chain).
+ *
+ * The literal key is extracted alongside the container: `.get("key")` → keyLiteral="key" (the bare string literal,
+ * quotes stripped); a non-literal key (variable / expression / f-string / missing) → keyLiteral=null. The literal key
+ * lets the caller resolve the exact FIXED_DICT field type instead of the whole value union; a non-literal key honestly
+ * falls back to the union (never guesses).
  */
-function peelGetCall(expr: string): string | null {
+function peelGetCall(expr: string): { container: string; keyLiteral: string | null } | null {
   if (!expr.endsWith(')')) {
     return null;
   }
@@ -271,9 +278,37 @@ function peelGetCall(expr: string): string | null {
           return null;
         }
         const container = head.slice(0, -'.get'.length).trimEnd();
-        return container.length > 0 ? container : null;
+        if (container.length === 0) {
+          return null;
+        }
+        // Extract the first argument text (the key); only a bare string literal yields a literal key.
+        const args = expr.slice(i + 1, -1).trim();
+        const keyLiteral = extractGetKeyLiteral(args);
+        return { container, keyLiteral };
       }
     }
+  }
+  return null;
+}
+
+/**
+ * First `.get(...)` argument → a bare string literal key, or null. Only a single-quoted/double-quoted literal with
+ * nothing else (no comma / no leading+trailing noise) counts; a variable, expression, f-string or empty key → null
+ * (honest fallback to the value union, never guesses a key). No string-awareness inside the literal (no escaped quotes
+ * unescaped) — a malformed literal simply under-infers to null.
+ */
+function extractGetKeyLiteral(args: string): string | null {
+  const trimmed = args.trim();
+  if (trimmed.length === 0 || trimmed.includes(',')) {
+    return null;
+  }
+  const single = /^'([^']*)'$/.exec(trimmed);
+  if (single) {
+    return single[1];
+  }
+  const double = /^"([^"]*)"$/.exec(trimmed);
+  if (double) {
+    return double[1];
   }
   return null;
 }
@@ -282,12 +317,15 @@ function peelGetCall(expr: string): string | null {
  * .get(...) call value face (TYP-DICTGET; `funnel = self.funnel_list.get(id)` → funnel infers FUNNEL): the container
  * expression first resolves its annotation via the existing chain, and the container annotation yields the dict value
  * type (Dict[K, V] text takes V / a FIXED_DICT TypedDict name takes the value union via the injection face) → the
- * value-type annotation (kind stays 'element', the same-level value face; no third state just for display). The get key
- * may be absent (the value may be None): variable inference marks the value type and the reason notes the honesty face.
- * Container unresolvable / value type unrecognized (builtin `dict` / PY_DICT declares no key/value) → null (show only what can be inferred, never guess).
+ * value-type annotation (kind stays 'element', the same-level value face; no third state just for display). When
+ * `keyLiteral` is present (`.get("key")`) it is passed through to the injection face so the exact field type resolves
+ * instead of the whole union. The get key may be absent (the value may be None): variable inference marks the value
+ * type and the reason notes the honesty face. Container unresolvable / value type unrecognized (builtin `dict` /
+ * PY_DICT declares no key/value) → null (show only what can be inferred, never guess).
  */
 async function resolveDictGet(
   containerExpr: string,
+  keyLiteral: string | null,
   depth: number,
   lines: readonly string[],
   searchLine: number,
@@ -305,7 +343,7 @@ async function resolveDictGet(
   if (!container) {
     return null;
   }
-  const value = dictValueAnnotation(container.annotation, resolveDictValue);
+  const value = dictValueAnnotation(container.annotation, keyLiteral, resolveDictValue);
   if (!value) {
     return null;
   }
@@ -323,9 +361,11 @@ async function resolveDictGet(
 }
 
 /** container annotation → dict value type: `Dict[K, V]` text takes V (top-level comma split, nested parentheses
- *  not mis-split); other shapes go to the injection face (a TypedDict name → the value union). Unrecognized → null (honest). */
+ *  not mis-split); other shapes go to the injection face (a TypedDict name → the value union, or the exact field
+ *  type when `keyLiteral` is present). Unrecognized → null (honest). */
 function dictValueAnnotation(
   containerAnnotation: string,
+  keyLiteral: string | null,
   resolveDictValue: DictValueResolver
 ): string | null {
   const dictGeneric = /^Dict\[(.+)\]$/.exec(containerAnnotation.trim());
@@ -337,7 +377,7 @@ function dictValueAnnotation(
     const value = parts[1].trim();
     return value.length > 0 ? value : null;
   }
-  return resolveDictValue(containerAnnotation.trim());
+  return resolveDictValue(containerAnnotation.trim(), keyLiteral);
 }
 
 /** top-level comma split (split only where parenthesis depth is zero; no string awareness — a mis-split only under-infers) */

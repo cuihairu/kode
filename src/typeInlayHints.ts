@@ -82,7 +82,7 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     // KODE-DICTTYPE-001: plain dict container key type face (read-point line end : <type>); skipped when not injected
     private dictValueTypes?: DictValueTypeStore,
     // TYP-DICTGET: dict.get() value type injection (test stub port); defaults to definitionWorkspace
-    private dictValueOverride?: (containerAnnotation: string) => string | null,
+    private dictValueOverride?: (containerAnnotation: string, keyLiteral?: string | null) => string | null,
     // annotation resolution injection (test stub port): real machines default to resolveEntityAnnotationTypeWithReason
     private annotateOverride?: (raw: string) => { annotation: string; reason: string | null }
   ) {}
@@ -283,11 +283,19 @@ export class PythonTypeInlayHintsProvider implements vscode.InlayHintsProvider {
     // TYP-DICTGET real-machine wiring (root cause of the user's repeated 2026-11-27 reports of no annotation on get()):
     // the inlay face previously did not pass resolveDictValue -> resolveDictGet was always null, get() read points
     // never got a type. Same source as hover: FIXED_DICT TypedDict name takes its value via the injected face and strips None;
+    // a bare string-literal key `.get("key")` resolves the exact field type via the 'field' face (member=keyLiteral,
+    // isCall=false), otherwise falls back to the whole value union (`| None` stripped);
     // non-FIXED_DICT/no root -> null, honestly not guessing.
     const dictValue = this.dictValueOverride
       ? this.dictValueOverride
-      : (containerAnnotation: string): string | null => {
+      : (containerAnnotation: string, keyLiteral?: string | null): string | null => {
           if (!workspaceRoot) { return null; }
+          if (keyLiteral != null) {
+            const fieldType = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, keyLiteral, false);
+            if (fieldType !== null) {
+              return fieldType;
+            }
+          }
           const withNone = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, 'get', true);
           return withNone !== null && withNone.endsWith(' | None')
             ? withNone.slice(0, -' | None'.length)

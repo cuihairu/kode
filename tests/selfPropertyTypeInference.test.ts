@@ -60,20 +60,41 @@ const DICT_VALUES: Record<string, string> = {
   TRACK_DICT: 'FixedArray[EQUIP_INFO]'
 };
 
+// TYP-DICTGET 字面量 key 字段面(FIXED_DICT 属性名 → 精确字段类型):模拟真实 hover/inlay
+// 的 resolveEntityFixedDictMember field 面(member=key, isCall=false)。字段命中 → 字段类型
+// (不带 | None);未命中/非字面量 key → 回落 value union(走上面 DICT_VALUES)。
+const DICT_FIELDS: Record<string, Record<string, string>> = {
+  // FUNNEL_LIST 的字段:仅 "funnelId" 是字段名
+  FUNNEL_LIST: { funnelId: 'int' },
+  // TRACK_DICT 的字段(组合形态:字段型本身是 FixedArray,再 [0] 剥下标得元素型)
+  TRACK_DICT: { id: 'FixedArray[EQUIP_INFO]' }
+};
+
 const selfAccess = (fullPath: string): PythonSelfAccess => ({
   rootSymbol: fullPath.split('.')[0],
   currentSymbol: fullPath,
   fullPath
 });
 
-const dictValue = (annotation: string): string | null => DICT_VALUES[annotation] ?? null;
+// TYP-DICTGET 注入面(带 keyLiteral):字面量 key 命中字段 → 字段类型;否则回落 value union。
+// 与真实 hover/inlay 的 resolveEntityFixedDictMember 接线同语义:member=keyLiteral,isCall=false
+// 命中 field 即返回精确类型(不带 | None);keyLiteral 为 null 或 key 非字段名 → 回落 'get' union。
+const dictValue = (annotation: string, keyLiteral?: string | null): string | null => {
+  if (keyLiteral != null) {
+    const fieldType = DICT_FIELDS[annotation]?.[keyLiteral];
+    if (fieldType !== undefined) {
+      return fieldType;
+    }
+  }
+  return DICT_VALUES[annotation] ?? null;
+};
 
 const run = (
   lines: string[],
   hoverLine: number,
   word: string,
   access: PythonSelfAccess | null,
-  getDictValue?: (annotation: string) => string | null
+  getDictValue?: (annotation: string, keyLiteral?: string | null) => string | null
 ) => resolveSelfPropertyAnnotation(lines, hoverLine, word, access, locator, annotate, getDictValue);
 
 describe('TYP-ARRAY def 属性类型推导(容器注解,①)', () => {
@@ -254,6 +275,32 @@ describe('TYP-DICTGET dict.get() 赋值类型推导', () => {
     const result = await run(['tracks = self.nested_map.get("k")'], 0, 'tracks', null, dictValue);
     expect(result).not.toBeNull();
     expect(result!.annotation).toBe('FixedArray[EQUIP_INFO]');
+  });
+
+  it('字面量 key 命中字段:.get("funnelId") → 精确字段类型 int(不带 | None)', async () => {
+    const result = await run(['id = self.funnel_list.get("funnelId")'], 0, 'id', null, dictValue);
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('int');
+    expect(result!.kind).toBe('element');
+    expect(result!.expr).toBe('id');
+  });
+
+  it('字面量 key 未命中字段:.get("nope") → 回落 value union', async () => {
+    const result = await run(['v = self.funnel_list.get("nope")'], 0, 'v', null, dictValue);
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('FUNNEL');
+  });
+
+  it('变量 key(非字面量):.get(k) → 回落 value union(不猜 key)', async () => {
+    const result = await run(['v = self.funnel_list.get(key)'], 0, 'v', null, dictValue);
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('FUNNEL');
+  });
+
+  it('字面量 key 命中字段 + 带参数再剥下标:字段型为 FixedArray → 元素型', async () => {
+    const result = await run(['first = self.track_dict.get("id")[0]'], 0, 'first', null, dictValue);
+    expect(result).not.toBeNull();
+    expect(result!.annotation).toBe('EQUIP_INFO');
   });
 
   it('组合形态 self.a.get(k)[0] → 值型再剥下标(与既有下标循环按序组合)', async () => {

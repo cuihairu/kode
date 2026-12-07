@@ -1253,13 +1253,22 @@ export class KBEngineHoverProvider implements vscode.HoverProvider {
         workspaceRoot
           ? resolveEntityAnnotationTypeWithReason(workspaceRoot, raw)
           : resolveAnnotationTypeWithReason(raw, []);
-      // TYP-DICTGET: a FIXED_DICT TypedDict name -> the get value union (same source as the floating .get method face,
-      // resolveEntityFixedDictMember; strip the `${union} | None` tail to get the value type;
-      // not a FIXED_DICT/no workspace root -> null, honest, no guessing)
-      const dictValue = (containerAnnotation: string) => {
-        const withNone = workspaceRoot
-          ? resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, 'get', true)
-          : null;
+      // TYP-DICTGET: a FIXED_DICT TypedDict name -> the get value type (same source as the floating .get method face,
+      // resolveEntityFixedDictMember). A bare string-literal key `.get("key")` resolves the exact field type via the
+      // 'field' face (member=keyLiteral, isCall=false -> returns the field annotation with no `| None` tail); a non-literal
+      // key (keyLiteral null) or a key that is not a FIXED_DICT field falls back to the whole value union (`| None` tail
+      // stripped). not a FIXED_DICT / no workspace root -> null, honest, no guessing.
+      const dictValue = (containerAnnotation: string, keyLiteral?: string | null) => {
+        if (!workspaceRoot) {
+          return null;
+        }
+        if (keyLiteral != null) {
+          const fieldType = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, keyLiteral, false);
+          if (fieldType !== null) {
+            return fieldType;
+          }
+        }
+        const withNone = resolveEntityFixedDictMember(workspaceRoot, containerAnnotation, 'get', true);
         return withNone !== null && withNone.endsWith(' | None')
           ? withNone.slice(0, -' | None'.length)
           : null;

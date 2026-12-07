@@ -24,7 +24,8 @@ import {
   sha256Of,
   type DefCacheDiskEntry,
   type EventIndexDiskEntry,
-  type IndexCacheIo
+  type IndexCacheIo,
+  type PythonDefIndexDiskFile
 } from '../src/backend/indexDiskCache';
 
 const PY_A = 'import KBEngine\nclass Avatar(KBEngine.Entity):\n    def on_ev(self):\n        pass\n';
@@ -124,6 +125,40 @@ describe('BG-WARM 索引磁盘缓存契约(纯核 load/write)', () => {
   it('sha256Of 稳定且内容敏感', () => {
     expect(sha256Of('abc')).toBe(sha256Of('abc'));
     expect(sha256Of('abc')).not.toBe(sha256Of('abd'));
+  });
+
+  it('pythonDefIndex 产物:写盘→读回载荷逐字节等价(逐文件 stat 快照)', () => {
+    const entries: PythonDefIndexDiskFile[] = [
+      {
+        filePath: '/ws/scripts/base/Hero.py', mtimeMs: 111, size: 3,
+        names: [
+          { name: 'onAttacked', line: 4, character: 4 },
+          { name: 'start', line: 9, character: 4 }
+        ]
+      },
+      {
+        filePath: '/ws/scripts/base/Avatar.py', mtimeMs: 222, size: 5,
+        names: [{ name: 'onTeleport', line: 2, character: 4 }]
+      }
+    ];
+    writeIndexCache(dir, { schemaVersion: INDEX_CACHE_SCHEMA_VERSION, kodeVersion: '0.2.0' }, { pythonDefIndex: entries });
+    const loaded = readIndexCache(dir, { schemaVersion: INDEX_CACHE_SCHEMA_VERSION, kodeVersion: '0.2.0' });
+    expect(loaded).not.toBeNull();
+    expect(JSON.stringify(loaded!.payload.pythonDefIndex)).toBe(JSON.stringify(entries));
+    expect(loaded!.meta.pythonDefIndexCount).toBe(2);
+  });
+
+  it('pythonDefIndex 产物被篡改(sha 不匹配)→该产物弃用,其余保留', () => {
+    writeIndexCache(dir, { schemaVersion: INDEX_CACHE_SCHEMA_VERSION, kodeVersion: '0.2.0' }, {
+      pythonDefIndex: [{ filePath: '/ws/a.py', mtimeMs: 1, size: 1, names: [{ name: 'x', line: 1, character: 0 }] }],
+      eventIndex: [{ path: '/ws/a.py', mtimeMs: 1, size: 1, indexed: { version: 0, methods: [], eventCalls: [], eventLines: [] } }]
+    });
+    const file = JSON.parse(fs.readFileSync(path.join(dir, 'pythonDefIndex.json'), 'utf8'));
+    file[0].names.push({ name: 'injected', line: 99, character: 0 });
+    fs.writeFileSync(path.join(dir, 'pythonDefIndex.json'), JSON.stringify(file), 'utf8');
+    const loaded = readIndexCache(dir, { schemaVersion: INDEX_CACHE_SCHEMA_VERSION, kodeVersion: '0.2.0' });
+    expect(loaded!.payload.pythonDefIndex).toBeUndefined();
+    expect(loaded!.payload.eventIndex).toBeDefined();
   });
 });
 
@@ -373,6 +408,92 @@ describe('BG-WARM discovery 落盘恢复(EntityMappingManager 面)', () => {
     await manager.waitForInitialScan();
     expect(manager.isInitialScanComplete()).toBe(true);
   }, 120_000);
+});
+
+describe('BG-WARM pythonDefIndex 落盘恢复(逐文件 stat 快照)', () => {
+  let root = '';
+  const originalFolders = stubWorkspace.workspaceFolders;
+
+  beforeAll(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-idx-pydef-'));
+  });
+  afterAll(() => {
+    stubWorkspace.workspaceFolders = originalFolders;
+    fs.rmSync(root, { recursive: true, force: true });
+    resetScanRootCache();
+  });
+
+  const makeContext = (): { subscriptions: unknown[] } => ({ subscriptions: [] });
+
+  it('restore 逐文件 stat 校验:匹配采纳、漂移/缺失拒收、空输入 0/0', async () => {
+    const { EntityMappingManager } = await import('../src/entityMapping');
+    const { IndexScheduler } = await import('../src/backend/indexScheduler');
+
+    // 真实 py 文件(stat 快照的锚)
+    const heroPy = path.join(root, 'Hero.py');
+    fs.writeFileSync(heroPy, 'class Hero:\n    def start(self):\n        pass\n', 'utf8');
+    const heroStat = fs.statSync(heroPy);
+    const stalePy = path.join(root, 'Gone.py'); // 不存在 → 缺失拒收
+
+    const payload: PythonDefIndexDiskFile[] = [
+      {
+        filePath: heroPy,
+        mtimeMs: heroStat.mtimeMs,
+        size: heroStat.size,
+        names: [{ name: 'start', line: 2, character: 4 }]
+      },
+      {
+        filePath: stalePy,
+        mtimeMs: 1,
+        size: 1,
+        names: [{ name: 'ghost', line: 1, character: 0 }]
+      }
+    ];
+
+    const scheduler = new IndexScheduler();
+    const manager = new EntityMappingManager(makeContext() as never, scheduler, { deferStartup: true });
+    const result = manager.restorePythonDefIndexFromDisk(payload);
+    expect(result.adopted).toBe(1);    // Hero.py 命中
+    expect(result.rejected).toBe(1);   // Gone.py 缺失拒收
+
+    // 空输入 → 0/0,不抛
+    expect(manager.restorePythonDefIndexFromDisk(undefined)).toEqual({ adopted: 0, rejected: 0 });
+    expect(manager.restorePythonDefIndexFromDisk([])).toEqual({ adopted: 0, rejected: 0 });
+
+    // 漂移(size 不符)→ 整条目拒收
+    const driftPayload: PythonDefIndexDiskFile[] = [
+      { filePath: heroPy, mtimeMs: heroStat.mtimeMs, size: heroStat.size + 999, names: [{ name: 'start', line: 2, character: 4 }] }
+    ];
+    expect(manager.restorePythonDefIndexFromDisk(driftPayload)).toEqual({ adopted: 0, rejected: 1 });
+  });
+
+  it('capture 产出逐文件 stat 快照 + 方法名(lazy build 后)', async () => {
+    const { EntityMappingManager } = await import('../src/entityMapping');
+    const { IndexScheduler } = await import('../src/backend/indexScheduler');
+
+    // scripts 布局使 getIndexScanRoots 命中 scripts 根,给 buildPythonDefIndex 一个真实扫描范围
+    const scriptsRoot = path.join(root, 'assets', 'scripts');
+    fs.mkdirSync(path.join(scriptsRoot, 'base'), { recursive: true });
+    fs.writeFileSync(
+      path.join(scriptsRoot, 'base', 'Hero.py'),
+      'class Hero:\n    def start(self):\n        pass\n    def onAttacked(self, a, b):\n        pass\n',
+      'utf8'
+    );
+    stubWorkspace.workspaceFolders = [{ uri: { fsPath: path.join(root, 'assets') } as never, name: 'pydef', index: 0 }];
+    resetScanRootCache();
+
+    const scheduler = new IndexScheduler();
+    const manager = new EntityMappingManager(makeContext() as never, scheduler, { deferStartup: true });
+    await manager.waitForInitialScan();
+    const snapshot = await manager.capturePythonDefIndexSnapshot();
+    // Hero.py 有两个方法名:start + onAttacked
+    const heroEntry = snapshot.find(item => item.filePath.endsWith('Hero.py'));
+    expect(heroEntry).toBeDefined();
+    expect(heroEntry!.names.map(item => item.name).sort()).toEqual(['onAttacked', 'start']);
+    expect(heroEntry!.mtimeMs).toBe(fs.statSync(path.join(scriptsRoot, 'base', 'Hero.py')).mtimeMs);
+    // 每个 name 都带 1-based line + character
+    expect(heroEntry!.names.every(item => item.line >= 1)).toBe(true);
+  });
 });
 
 /**

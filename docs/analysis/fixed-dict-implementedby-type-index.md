@@ -144,6 +144,26 @@ types.xml:  slot_list : ARRAY <of> UINT32 </of>
 
 这一层建好后,`convertedObjMembers.ts` / `createObjFromDictInput.ts` / `getDictFromObjReturnCheck.ts` 里现有的「wire form 结构推断」才有真正的 real-face 落点,补全与提示的基础也随之成立。
 
+### 4.2 已落地的索引面盘点(2026-12-07)
+
+截至 FDREAL-01~06 全部收尾,本文主张的"缺的一层"已补齐,共建立 **7 个索引面**,按层级分四类:
+
+| # | 索引面 | 实现位置(TS / Rust / Python) | 回答的问题 |
+|---|---|---|---|
+| 1 | createObjFromDict 返回类型索引 | `realFaceExtraction.ts::extractCreateObjFromDictReturn` / `user_type_real_face.rs::create_obj_from_dict_return` | 真类型是哪个类(直接 `return X()` / 间接 `inst=X(); return inst`) |
+| 2 | real-face 字段索引 | `realFaceExtraction.ts::extractRealFaceFields` | 真类的 `self.<field> = ...` 成员面(补全/校验地基) |
+| 3 | isSameType 判据锚索引 | `realFaceExtraction.ts::extractIsSameTypeTarget` / `user_type_real_face.rs::is_same_type_target` | `isinstance(obj, X)` 的 X,交叉验证真类型 |
+| 4 | real-face ↔ wire-face 双向对应索引 | `realFaceWireIndex.ts::buildRealFaceWireIndex` | member ↔ wireKey(rename/pack 两形态)+ `missing-key`/`undeclared-key`/`extra-member` 诊断 |
+| 5 | ARRAY 元素类型链索引 | `pythonTypeStubs.ts::resolveArrayElementTypeSurface` | `<of>` 元素的原始类型名 + kind |
+| 6 | ARRAY 元素类型递归链索引 | `pythonTypeStubs.ts::resolveArrayElementTypeChain` | `ARRAY of XXX → list[展开(XXX)]` 的最终展开链 |
+| 7 | Python AST 底座 | `pythonAst.ts::parsePythonAst`(Lezer)/ Python 侧 stdlib `ast` | 上面 1–4 所有索引的地基(真 AST,非正则) |
+
+落地形态与边界(诚实口径):
+
+- 上述 7 面中,**能直接产出类型关系的索引是 #1–#6**(纯函数、从 AST 即时计算);#7 是它们共用的解析底座。
+- **双向(#1/#2/#3/#4)是 TS(Lezer)+ Rust(ruff) 双语镜像**,同一语义两套实现,`crates/kode-python/src/user_type_real_face.rs` 与 `realFaceExtraction.ts` 一一对应;生成器侧(FDREAL-06)在 `tools/generate_kbengine_entity_stubs.py` 用 stdlib `ast` 做了等价提取。
+- **这些索引目前是"按需即时计算",尚未落盘成增量缓存**(kode 已有 `indexDiskCache.ts`/`indexScheduler.ts` 基础设施,但还没喂给这一类索引)。因此严格说是"索引面",不是"持久化索引"——这是后续可做的优化点,不在 FDREAL 验收范围内。
+
 ---
 
 ## 5. 待办(→ todo.md)

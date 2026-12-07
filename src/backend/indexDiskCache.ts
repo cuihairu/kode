@@ -39,7 +39,7 @@ import type { DefLutDiskFile } from './defMethodLut';
 import type { IndexedFile } from '../workspaceIndex';
 
 /** Cache structure version: bump when the payload shape changes, discarding the old cache wholesale (pin ④) */
-export const INDEX_CACHE_SCHEMA_VERSION = 'index-cache/1';
+export const INDEX_CACHE_SCHEMA_VERSION = 'index-cache/2';
 export const INDEX_CACHE_DIR_NAME = 'index-cache';
 
 /** discovery artifact entry: the on-disk shape of the .def parse cache (defParseCache).
@@ -62,11 +62,29 @@ export interface EventIndexDiskEntry {
   indexed: IndexedFile;
 }
 
+/**
+ * pythonDefIndex artifact entry: the on-disk shape of the whole-project python method-name
+ * inverted index (method name -> py file / line / column). Per-file stat snapshot verifies the
+ * py content on restore; a drifted/missing file is rejected (rebuilt on the next query), matching
+ * the DefLutDiskFile / DefCacheDiskEntry paradigm. The per-method parameter-gate cache
+ * (allPythonMethodHits) is NOT persisted -- its key embeds declaredArgTypes (derived from the def,
+ * volatile), so a def signature change would require precise invalidation of stale keys; it is
+ * deterministically rebuilt from this inverted index on first query after a cold start.
+ */
+export interface PythonDefIndexDiskFile {
+  filePath: string;
+  mtimeMs: number;
+  size: number;
+  names: Array<{ name: string; line: number; character: number }>;
+}
+
 export interface IndexCacheDiskPayload {
   discovery?: DefCacheDiskEntry[];
   eventIndex?: EventIndexDiskEntry[];
   /** DEF-LUT-001: def->py method jump reverse-lookup table (per-def buckets + stat snapshots, verified on the restore side) */
   defLut?: DefLutDiskFile[];
+  /** Whole-project python method-name inverted index (per-file buckets + stat snapshots, verified on the restore side) */
+  pythonDefIndex?: PythonDefIndexDiskFile[];
 }
 
 export interface IndexCacheMetaFile {
@@ -75,10 +93,11 @@ export interface IndexCacheMetaFile {
   kodeVersion: string;
   savedAt: number;
   /** Content sha256 of each artifact (verified per artifact on read-back, guarding against tampering/truncation) */
-  sha: { discovery?: string; eventIndex?: string; defLut?: string };
+  sha: { discovery?: string; eventIndex?: string; defLut?: string; pythonDefIndex?: string };
   discoveryCount: number;
   eventIndexCount: number;
   defLutCount?: number;
+  pythonDefIndexCount?: number;
 }
 
 /** IO injection face (defaults to sync fs; tests inject the failure arms = pin ⑤) */
@@ -218,6 +237,12 @@ export function readIndexCache(
       payload.defLut = raw as DefLutDiskFile[];
     }
   }
+  if (meta.sha.pythonDefIndex) {
+    const raw = parseJsonArray(io.readText(path.join(cacheDir, 'pythonDefIndex.json')));
+    if (raw !== null && sha256Of(JSON.stringify(raw)) === meta.sha.pythonDefIndex) {
+      payload.pythonDefIndex = raw as PythonDefIndexDiskFile[];
+    }
+  }
   return { meta, payload };
 }
 
@@ -251,6 +276,11 @@ export function writeIndexCache(
       io.writeTextAtomic(path.join(cacheDir, 'defLut.json'), text);
       sha.defLut = sha256Of(text);
     }
+    if (payload.pythonDefIndex) {
+      const text = JSON.stringify(payload.pythonDefIndex);
+      io.writeTextAtomic(path.join(cacheDir, 'pythonDefIndex.json'), text);
+      sha.pythonDefIndex = sha256Of(text);
+    }
     const meta: IndexCacheMetaFile = {
       schemaVersion: expected.schemaVersion,
       kodeVersion: expected.kodeVersion,
@@ -258,7 +288,8 @@ export function writeIndexCache(
       sha,
       discoveryCount: payload.discovery?.length ?? 0,
       eventIndexCount: payload.eventIndex?.length ?? 0,
-      defLutCount: payload.defLut?.length ?? 0
+      defLutCount: payload.defLut?.length ?? 0,
+      pythonDefIndexCount: payload.pythonDefIndex?.length ?? 0
     };
     io.writeTextAtomic(path.join(cacheDir, 'meta.json'), JSON.stringify(meta));
     return true;

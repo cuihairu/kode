@@ -356,6 +356,32 @@ describe('依赖失效图(A4-2:禁全仓重建,单文件变更精确裁断)', ()
     expect(graph.planInvalidation('/ws/scripts/entity_defs/Other.def', 'change').invalidateFiles)
       .toContain('/ws/scripts/entity_defs/Hero.def');
   });
+
+  it('def→py owner 依赖边:def 方法签名改动沿反向闭包带出 owner py(模块范围失效)', () => {
+    const graph = makeGraph();
+    // buildIndex 记的真实边:owner py 的方法绑定 dependsOn 它实现的 .def(及 def 链)
+    graph.recordDependencies('/ws/scripts/base/Hero.py', [
+      '/ws/scripts/entity_defs/Hero.def',
+      '/ws/scripts/entity_defs/Parent.def'
+    ]);
+    // Hero.def 改方法参数 -> reverse closure 带出依赖它的 owner py(Hero.py)
+    const plan = graph.planInvalidation('/ws/scripts/entity_defs/Hero.def', 'change');
+    expect(plan.invalidateFiles).toEqual([
+      '/ws/scripts/base/Hero.py',
+      '/ws/scripts/entity_defs/Hero.def'
+    ]);
+    expect(plan.fullRebuild).toBe(false);
+    // 父链 def 改动同样带出 owner py(经 def 边与 py 边两级 closure)
+    const parentPlan = graph.planInvalidation('/ws/scripts/entity_defs/Parent.def', 'change');
+    expect(parentPlan.invalidateFiles).toEqual([
+      '/ws/scripts/base/Hero.py',
+      '/ws/scripts/entity_defs/Hero.def',
+      '/ws/scripts/entity_defs/Parent.def'
+    ]);
+    // 反查:owner py 的派生源是 def 链,不是反向
+    expect(graph.getDependencies('/ws/scripts/base/Hero.py'))
+      .toEqual(['/ws/scripts/entity_defs/Hero.def', '/ws/scripts/entity_defs/Parent.def']);
+  });
 });
 
 describe('EntityMappingManager 兼容层(A4-4:getMappingForPythonFile 系改走语义索引)', () => {
