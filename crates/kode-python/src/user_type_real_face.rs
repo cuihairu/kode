@@ -22,7 +22,7 @@
 //!   1. direct:       `return SomeClass(...)`             -> SomeClass
 //!   2. indirection:  `inst = SomeClass(...)`; `return inst` -> SomeClass
 //!      (POSITION_DATA / SKILL_SLOT_DATA both use this form; a regex pass cannot resolve it,
-//!       an AST pass can.)
+//!      an AST pass can.)
 
 use ruff_python_ast::{self as ast, Expr, Stmt};
 
@@ -111,9 +111,8 @@ fn collect_call_assignments(body: &[Stmt], out: &mut Vec<(String, String)>) {
             Stmt::Try(t) => {
                 collect_call_assignments(&t.body, out);
                 for h in &t.handlers {
-                    if let ast::ExceptHandler::ExceptHandler(inner) = h {
-                        collect_call_assignments(&inner.body, out);
-                    }
+                    let ast::ExceptHandler::ExceptHandler(inner) = h;
+                    collect_call_assignments(&inner.body, out);
                 }
                 collect_call_assignments(&t.orelse, out);
                 collect_call_assignments(&t.finalbody, out);
