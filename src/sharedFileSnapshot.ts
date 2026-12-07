@@ -9,7 +9,9 @@
 // - an unopened file reads disk (utf8), version = stat's mtimeMs — the disk version's identity and the
 //   document version's identity are two domains distinguished by the source field, never compared cross-domain;
 // - the interface offers no ability to open other documents (no openTextDocument dependency face); the read's
-//   side effects are only listOpenDocuments and at most one readDiskFile/statDiskFile;
+//   side effects are only listOpenDocuments and at most one disk read; on the default deps that read carries its
+//   own fingerprint (stat-cache batch B: one stat per disk backfill), injected deps may fall back to
+//   readDiskFile + statDiskFile;
 // - rootId is injected by the root resolver (production = SemanticIndex.resolveRootIdForPath,
 //   explicit registration order); null under an unregistered root, and the caller decides whether to accept it.
 //
@@ -18,7 +20,11 @@
 
 import * as fs from 'fs';
 import * as vscode from 'vscode';
-import { readFileUtf8Recorded, readFileSyncUtf8Recorded } from './backend/fileReadMetrics';
+import {
+  readFileUtf8SnapshotRecordedAsync,
+  readFileSyncUtf8Recorded,
+  readFileSyncUtf8SnapshotRecorded
+} from './backend/fileReadMetrics';
 import { normalizeDocumentKey } from './backend/documentStore';
 import { normalizeFileIdentity } from './backend/pathIdentity';
 import { getSemanticIndex } from './backend/semanticIndex';
@@ -36,6 +42,14 @@ export interface SharedFileSnapshotDeps {
   listOpenDocuments(): readonly SharedFileSnapshotDocument[];
   /** The disk text read; returns null when nonexistent/unreadable */
   readDiskFile(fsPath: string): string | null;
+  /**
+   * Single-stat disk read (stat-cache batch B): text plus the read's own
+   * freshness fingerprint, null when unreadable. When present, the disk leg
+   * uses only this — the version identity comes from the read itself and
+   * statDiskFile is not called (one stat per disk backfill instead of two).
+   * Injected deps without it keep the readDiskFile + statDiskFile fallback.
+   */
+  readDiskSnapshot?(fsPath: string): { text: string; mtimeMs?: number } | null;
   /** The disk fingerprint (mtimeMs); returns null when unstatable */
   statDiskFile(fsPath: string): { mtimeMs: number } | null;
   /** The file's owning root (rootId); returns null when unregistered */
@@ -76,6 +90,10 @@ const defaultDeps: SharedFileSnapshotDeps = {
       return null;
     }
   },
+  // stat-cache batch B: the default disk leg takes text + fingerprint from one
+  // shared-cache read (the same accounting criteria), so a disk backfill costs a
+  // single stat; readDiskFile/statDiskFile below stay as the injected-deps fallback.
+  readDiskSnapshot: fsPath => readFileSyncUtf8SnapshotRecorded(fsPath),
   statDiskFile: fsPath => {
     try {
       return fs.statSync(fsPath);
@@ -137,6 +155,25 @@ export function readSharedFileSnapshotIdentity(
 }
 
 /**
+ * The disk leg under either dep shape (stat-cache batch B): the single-stat
+ * read when readDiskSnapshot is present, else the readDiskFile + statDiskFile
+ * fallback with the same two-call contract as before.
+ */
+function readDiskSnap(
+  fsPath: string,
+  deps: SharedFileSnapshotDeps
+): { text: string; mtimeMs?: number } | null {
+  if (deps.readDiskSnapshot) {
+    return deps.readDiskSnapshot(fsPath);
+  }
+  const text = deps.readDiskFile(fsPath);
+  if (text === null) {
+    return null;
+  }
+  return { text, mtimeMs: deps.statDiskFile(fsPath)?.mtimeMs };
+}
+
+/**
  * Reads the shared file snapshot: open documents first (buffer full text + edit serial); unopened files are
  * backfilled from disk (utf8 text + mtimeMs); neither side present returns null. Reading never opens any document.
  */
@@ -160,16 +197,16 @@ export function readSharedFileSnapshot(
       source: 'document'
     };
   }
-  const content = deps.readDiskFile(fsPath);
-  if (content === null) {
+  const diskSnap = readDiskSnap(fsPath, deps);
+  if (diskSnap === null) {
     return null;
   }
   return {
     rootId: deps.resolveRootId(fsPath),
     uri: identity,
     fsPath,
-    version: deps.statDiskFile(fsPath)?.mtimeMs,
-    content,
+    version: diskSnap.mtimeMs,
+    content: diskSnap.text,
     source: 'disk'
   };
 }
@@ -202,18 +239,18 @@ export async function readSharedFileSnapshotAsync(
       source: 'document'
     };
   }
-  let content: string;
-  try {
-    content = await readFileUtf8Recorded(fsPath);
-  } catch {
+  // stat-cache batch B: the fingerprint rides the recorded read (one stat);
+  // the event-loop-yielding async entry is kept, only the second stat is gone.
+  const diskSnap = await readFileUtf8SnapshotRecordedAsync(fsPath);
+  if (diskSnap === null) {
     return null;
   }
   return {
     rootId: defaultDeps.resolveRootId(fsPath),
     uri: identity,
     fsPath,
-    version: defaultDeps.statDiskFile(fsPath)?.mtimeMs,
-    content,
+    version: diskSnap.mtimeMs,
+    content: diskSnap.text,
     source: 'disk'
   };
 }

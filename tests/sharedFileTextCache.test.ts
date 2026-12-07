@@ -16,7 +16,9 @@ import { getSharedFileTextCache, resetSharedFileTextCacheForTests } from '../src
 import {
   getFileReadTotals,
   readFileUtf8Recorded,
+  readFileUtf8SnapshotRecordedAsync,
   readFileSyncUtf8Recorded,
+  readFileSyncUtf8SnapshotRecorded,
   resetFileReadMetrics
 } from '../src/backend/fileReadMetrics';
 
@@ -233,6 +235,93 @@ describe('SharedFileTextCache 读一次扇出多次', () => {
       expect(syncText).toBe(asyncText);
       expect(getFileReadTotals().reads, '同一文件跨同步/异步腿只读盘一次').toBe(1);
       expect(getFileReadTotals().bytes).toBe(6);
+    } finally {
+      vscode.workspace.fs.stat = originalStat;
+      resetFileReadMetrics();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// stat-cache batch B: SharedFileTextRead hands the validating fingerprint
+// through, so single-read consumers (the shared snapshot's disk leg) take the
+// version identity from the read itself instead of statting a second time.
+describe('SharedFileTextRead fingerprint hand-through (stat-cache batch B)', () => {
+  it('miss/hit arms carry the stat fingerprint; pass-through arm omits it', async () => {
+    const deps = makeDeps();
+    const cache = new SharedFileTextCache(SHARED_FILE_TEXT_BUDGET_BYTES, deps);
+    const miss = await cache.readThroughAsync('/p/fp.py');
+    expect(miss.fromCache).toBe(false);
+    expect(miss.mtimeMs).toBe(100);
+    expect(miss.size).toBe(6);
+    const hit = await cache.readThroughAsync('/p/fp.py');
+    expect(hit.fromCache).toBe(true);
+    expect(hit.mtimeMs).toBe(100);
+    expect(hit.size).toBe(6);
+    // stat unavailable -> pure pass-through: no fingerprint to vouch for
+    const noStat = new SharedFileTextCache(SHARED_FILE_TEXT_BUDGET_BYTES, makeDeps({
+      statAsync: vi.fn(async () => { throw new Error('ENOENT'); })
+    }));
+    const bypassed = await noStat.readThroughAsync('/p/gone.py');
+    expect(bypassed.text).toBe('abcdef');
+    expect(bypassed.mtimeMs).toBeUndefined();
+    expect(bypassed.size).toBeUndefined();
+  });
+
+  it('sync arms carry the fingerprint the same way', () => {
+    const cache = new SharedFileTextCache(SHARED_FILE_TEXT_BUDGET_BYTES, makeDeps());
+    const miss = cache.readThroughSync('/p/sfp.py');
+    expect(miss.mtimeMs).toBe(100);
+    expect(miss.size).toBe(6);
+    const hit = cache.readThroughSync('/p/sfp.py');
+    expect(hit.fromCache).toBe(true);
+    expect(hit.mtimeMs).toBe(100);
+    expect(hit.size).toBe(6);
+    const noStat = new SharedFileTextCache(SHARED_FILE_TEXT_BUDGET_BYTES, makeDeps({
+      statSync: vi.fn(() => { throw new Error('ENOENT'); })
+    }));
+    const bypassed = noStat.readThroughSync('/p/sgone.py');
+    expect(bypassed.mtimeMs).toBeUndefined();
+    expect(bypassed.size).toBeUndefined();
+  });
+
+  it('single-flight joiner inherits the fingerprint of the shared read', async () => {
+    let releaseRead!: (value: string) => void;
+    const deps = makeDeps({
+      readAsync: vi.fn(() => new Promise<string>(resolve => { releaseRead = resolve; }))
+    });
+    const cache = new SharedFileTextCache(SHARED_FILE_TEXT_BUDGET_BYTES, deps);
+    const first = cache.readThroughAsync('/p/hotfp.py');
+    const second = cache.readThroughAsync('/p/hotfp.py');
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    releaseRead('shared-fp');
+    const [r1, r2] = await Promise.all([first, second]);
+    expect(r1.fromCache).toBe(false);
+    expect(r2.fromCache).toBe(true);
+    expect(r2.mtimeMs).toBe(100);
+    expect(r2.size).toBe(6);
+  });
+
+  it('snapshot-flavored recorded entries hand the fingerprint through and null on failure', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-snapshot-recorded-'));
+    const file = path.join(dir, 'fp.txt');
+    fs.writeFileSync(file, 'abcdef', 'utf8');
+    const originalStat = vscode.workspace.fs.stat;
+    vscode.workspace.fs.stat = async (uri: { fsPath: string }) => {
+      const s = await fs.promises.stat(uri.fsPath);
+      return { type: 1, ctime: s.birthtimeMs, mtime: s.mtimeMs, size: s.size };
+    };
+    try {
+      resetFileReadMetrics(); // also clears the shared cache: first read must really hit
+      const syncSnap = readFileSyncUtf8SnapshotRecorded(file);
+      expect(syncSnap?.text).toBe('abcdef');
+      expect(syncSnap?.mtimeMs).toBe(fs.statSync(file).mtimeMs);
+      const asyncSnap = await readFileUtf8SnapshotRecordedAsync(file);
+      expect(asyncSnap?.text).toBe('abcdef');
+      expect(asyncSnap?.mtimeMs).toBe(syncSnap?.mtimeMs);
+      expect(getFileReadTotals().reads, 'second read is a cache hit: only one disk read').toBe(1);
+      expect(readFileSyncUtf8SnapshotRecorded(path.join(dir, 'missing.txt'))).toBeNull();
+      expect(await readFileUtf8SnapshotRecordedAsync(path.join(dir, 'missing.txt'))).toBeNull();
     } finally {
       vscode.workspace.fs.stat = originalStat;
       resetFileReadMetrics();

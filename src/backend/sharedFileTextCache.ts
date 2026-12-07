@@ -49,6 +49,14 @@ export interface SharedFileTextRead {
   readonly text: string;
   readonly bytes: number;
   readonly fromCache: boolean;
+  /**
+   * The freshness fingerprint this read was validated against (stat-cache batch B):
+   * present on the hit/miss arms, absent on the stat-unavailable pass-through arm.
+   * Handed through so single-read consumers (the shared snapshot's disk leg) can
+   * take the version identity from the read itself instead of statting again.
+   */
+  readonly mtimeMs?: number;
+  readonly size?: number;
 }
 
 export interface SharedFileTextStats {
@@ -161,7 +169,13 @@ export class SharedFileTextCache {
       this.store.delete(path);
       this.store.set(path, cached);
       this.hits += 1;
-      return { text: cached.text, bytes: cached.bytes, fromCache: true };
+      return {
+        text: cached.text,
+        bytes: cached.bytes,
+        fromCache: true,
+        mtimeMs: cached.mtimeMs,
+        size: cached.size
+      };
     }
     this.misses += 1;
     let text: string;
@@ -175,7 +189,7 @@ export class SharedFileTextCache {
     const bytes = Buffer.byteLength(text, 'utf8');
     const entry: SharedFileTextEntry = { text, mtimeMs: fingerprint.mtimeMs, size: fingerprint.size, bytes };
     this.insert(path, entry);
-    return { text, bytes, fromCache: false };
+    return { text, bytes, fromCache: false, mtimeMs: fingerprint.mtimeMs, size: fingerprint.size };
   }
 
   /**
@@ -198,7 +212,13 @@ export class SharedFileTextCache {
       this.store.delete(path);
       this.store.set(path, cached);
       this.hits += 1;
-      return { text: cached.text, bytes: cached.bytes, fromCache: true };
+      return {
+        text: cached.text,
+        bytes: cached.bytes,
+        fromCache: true,
+        mtimeMs: cached.mtimeMs,
+        size: cached.size
+      };
     }
     this.misses += 1;
     let text: string;
@@ -212,7 +232,7 @@ export class SharedFileTextCache {
     const bytes = Buffer.byteLength(text, 'utf8');
     const entry: SharedFileTextEntry = { text, mtimeMs: fingerprint.mtimeMs, size: fingerprint.size, bytes };
     this.insert(path, entry);
-    return { text, bytes, fromCache: false };
+    return { text, bytes, fromCache: false, mtimeMs: fingerprint.mtimeMs, size: fingerprint.size };
   }
 
   /** Single-file invalidation (called explicitly by the watcher/delete chains; batch 1's per-face stat-on-load already covers it, a pre-attached interface) */

@@ -97,6 +97,55 @@ describe('IDE-SNP-001:共享文件快照读取接口', () => {
     expect(readSharedFileSnapshot('/ws/missing.def', deps)).toBeNull();
   });
 
+  it('stat-cache batch B:有 readDiskSnapshot 时盘读只发生一次 stat,版本取读自带指纹', () => {
+    const statCalls: string[] = [];
+    const deps: SharedFileSnapshotDeps = {
+      listOpenDocuments: () => [],
+      readDiskFile: () => {
+        throw new Error('fallback leg must not run when readDiskSnapshot is present');
+      },
+      readDiskSnapshot: () => ({ text: '<root><Disk/></root>', mtimeMs: 1729123456789 }),
+      statDiskFile: fsPath => {
+        statCalls.push(fsPath);
+        return { mtimeMs: -1 };
+      },
+      resolveRootId: () => null
+    };
+    const snapshot = readSharedFileSnapshot('/ws/entity_defs/Avatar.def', deps);
+    expect(snapshot).toMatchObject({
+      source: 'disk',
+      content: '<root><Disk/></root>',
+      version: 1729123456789
+    });
+    expect(statCalls, 'single-stat disk leg: statDiskFile must not be called').toEqual([]);
+  });
+
+  it('stat-cache batch B:注入依赖未带 readDiskSnapshot → 原样走 readDiskFile + statDiskFile 回退腿', () => {
+    let statCalls = 0;
+    const deps = fixtureDeps({
+      readDiskFile: () => '<root><Disk/></root>',
+      statDiskFile: () => {
+        statCalls += 1;
+        return { mtimeMs: 1729123456789 };
+      }
+    });
+    const snapshot = readSharedFileSnapshot('/ws/entity_defs/Monster.def', deps);
+    expect(snapshot).toMatchObject({ source: 'disk', version: 1729123456789 });
+    expect(statCalls).toBe(1);
+    expect(deps.diskReads).toEqual(['/ws/entity_defs/Monster.def']);
+  });
+
+  it('stat-cache batch B:readDiskSnapshot 不可读(null)→ 快照 null', () => {
+    const deps: SharedFileSnapshotDeps = {
+      listOpenDocuments: () => [],
+      readDiskFile: () => 'should-not-be-read',
+      readDiskSnapshot: () => null,
+      statDiskFile: () => ({ mtimeMs: 1 }),
+      resolveRootId: () => null
+    };
+    expect(readSharedFileSnapshot('/ws/missing.def', deps)).toBeNull();
+  });
+
   it('默认依赖(生产接线):打开文档走缓冲区,未打开走真实磁盘+mtime,rootId 走语义索引根', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kode-snapshot-'));
     temporaryDirectories.push(root);

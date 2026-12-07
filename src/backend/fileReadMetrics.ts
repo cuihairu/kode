@@ -85,3 +85,37 @@ export async function readFileUtf8Recorded(path: string): Promise<string> {
   }
   return read.text;
 }
+
+export interface RecordedFileSnapshotRead {
+  readonly text: string;
+  /** The fingerprint the read was validated against; absent when stat was unavailable (pure pass-through) */
+  readonly mtimeMs?: number;
+}
+
+/** Snapshot-flavored sync entry (stat-cache batch B): the same shared cache and accounting as readFileSyncUtf8Recorded, but it hands
+ * the read's own fingerprint through so the shared snapshot's disk leg takes the version identity from here — one stat instead of a
+ * read + a second stat. Failure returns null (the snapshot's "unreadable" contract) instead of throwing. */
+export function readFileSyncUtf8SnapshotRecorded(path: string): RecordedFileSnapshotRead | null {
+  try {
+    const read = getSharedFileTextCache().readThroughSync(path);
+    if (!read.fromCache) {
+      recordFileRead(path, read.bytes);
+    }
+    return { text: read.text, mtimeMs: read.mtimeMs };
+  } catch {
+    return null;
+  }
+}
+
+/** Snapshot-flavored async entry: the same single cache and accounting criteria, fingerprint handed through, failure = null. */
+export async function readFileUtf8SnapshotRecordedAsync(path: string): Promise<RecordedFileSnapshotRead | null> {
+  try {
+    const read = await getSharedFileTextCache().readThroughAsync(path);
+    if (!read.fromCache) {
+      recordFileRead(path, read.bytes);
+    }
+    return { text: read.text, mtimeMs: read.mtimeMs };
+  } catch {
+    return null;
+  }
+}
