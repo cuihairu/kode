@@ -258,6 +258,12 @@ do_start() {
 		return
 	fi
 	RUN "$KBE_BIN_PATH/machine" --cid=2129652375332859700 --gus=1 >"$KBE_DEMO_LOG_DIR/machine.out" 2>&1 &
+	# machine owns UDP 20086 (component discovery). All nine processes race
+	# for it when launched back-to-back; whichever component binds *:20086
+	# first makes machine abort with "Address already in use" and the whole
+	# boot loses discovery (BundleBroadcast errors everywhere). Stagger so
+	# machine always binds first.
+	sleep 1
 	RUN "$KBE_BIN_PATH/logger" --cid=1129653375331859700 --gus=2 >"$KBE_DEMO_LOG_DIR/logger.out" 2>&1 &
 	RUN "$KBE_BIN_PATH/interfaces" --cid=1129652375332859700 --gus=3 >"$KBE_DEMO_LOG_DIR/interfaces.out" 2>&1 &
 	RUN "$KBE_BIN_PATH/dbmgr" --cid=3129652375332859700 --gus=4 >"$KBE_DEMO_LOG_DIR/dbmgr.out" 2>&1 &
