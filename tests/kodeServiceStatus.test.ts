@@ -189,11 +189,11 @@ describe('engine version line (RUST-136 增量⑤)', () => {
 describe('index format schema line (ENGINE-WORDING-006)', () => {
   it('every core tooltip carries the schema line, word-separated from KBEngine', () => {
     expect(coreStatusBarTooltip({ mode: 'rust', serverPath: '/x/kode-server' })).toContain(
-      'Index format schema=index-cache/1'
+      'Index format schema=index-cache/2'
     );
     expect(coreStatusBarTooltip({ mode: 'ts', serverPath: '' })).toContain(
       'unrelated to the KBEngine engine version'
     );
-    expect(coreStatusBarTooltip(null)).toContain('Index format schema=index-cache/1');
+    expect(coreStatusBarTooltip(null)).toContain('Index format schema=index-cache/2');
   });
 });

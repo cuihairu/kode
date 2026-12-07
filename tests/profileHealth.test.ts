@@ -348,7 +348,7 @@ describe('profile health summary command (IDE-PRJ-009)', () => {
     ).find(issue => issue.kind === 'engine-missing');
     expect(unrecorded?.message).toContain('KBEngine 引擎根未记录');
     expect(unrecorded?.message).toContain('不影响索引兼容');
-    expect(INDEX_FORMAT_SCHEMA_LINE).toContain('索引格式 schema=index-cache/1');
+    expect(INDEX_FORMAT_SCHEMA_LINE).toContain('索引格式 schema=index-cache/2');
     expect(INDEX_FORMAT_SCHEMA_LINE).toContain('与 KBEngine 引擎版本无关');
   });
 
@@ -402,7 +402,7 @@ describe('profile health summary command (IDE-PRJ-009)', () => {
       });
       const last = info[info.length - 1];
       expect(last).toContain('活动 profile 健康');
-      expect(last).toContain('索引格式 schema=index-cache/1');
+      expect(last).toContain('索引格式 schema=index-cache/2');
     } finally {
       restoreWindow();
     }
