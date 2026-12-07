@@ -1,11 +1,12 @@
-// KODE-CFG-TYPEDDICT TypedDict 物化纯逻辑单测:Excel 生成的配置 dict 字面量
-// (模块级 GAME_* = {...} / {id: {...}} / [{...}])→ 具名 TypedDict 声明。
-// prove-red 锚:
-//   T1 纯标量表(GAME_GLOBAL)→ 字段 + 类型直读,无记录层;
-//   T2 id→record 表(GAME_ITEMS)→ 跨行字段并集出 Item TypedDict;
-//   T3 list[record] 表(GAME_MALL_GOODS)→ MallGood TypedDict;
-//   T4 命名由绑定名派生(GAME_ITEMS→Item / GAME_MALL_GOODS→MallGood);
-//   T5 开关关闭零产出 / configDirGlobs 不命中零产出。
+// KODE-CFG-TYPEDDICT pure-logic unit tests for TypedDict materialization: Excel-generated
+// config dict literals (module-level GAME_* = {...} / {id: {...}} / [{...}]) -> named
+// TypedDict declarations.
+// prove-red anchors:
+//   T1 scalar table (GAME_GLOBAL) -> fields + types read directly, no record layer;
+//   T2 id->record table (GAME_ITEMS) -> cross-row field union into an Item TypedDict;
+//   T3 list[record] table (GAME_MALL_GOODS) -> a MallGood TypedDict;
+//   T4 names derive from the binding name (GAME_ITEMS->Item / GAME_MALL_GOODS->MallGood);
+//   T5 switch off -> zero output / configDirGlobs miss -> zero output.
 
 import { describe, expect, it } from 'vitest';
 import {

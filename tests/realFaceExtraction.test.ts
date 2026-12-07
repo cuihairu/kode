@@ -46,7 +46,7 @@ describe('extractRealFaceFields — real-face 字段(真 AST 扫 __init__ / self
     const fields = extractRealFaceFields(loadFixture('POSITION_DATA'), 'position');
     const names = fields.map(f => f.name);
     expect(names).toContain('_dict');
-    // type 展开暂不在这里断言(接 FDREAL-01 的别名链),只断言字段名与 rhs 来源
+    // The type expansion is not asserted here yet (FDREAL-01's alias chain); only the field names and rhs origins are asserted
     const dict = fields.find(f => f.name === '_dict');
     expect(dict?.rhs).toContain('{');
   });
@@ -60,8 +60,8 @@ describe('extractRealFaceFields — real-face 字段(真 AST 扫 __init__ / self
 
   it('多方法内 self 赋值(含 createObjFromDict 中转赋值)也能扫到', () => {
     const fields = extractRealFaceFields(loadFixture('SKILL_SLOT_DATA'), 'weapon_skill_slot_list');
-    // createObjFromDict 里 inst._slots = list(...) 是局部变量 inst,不是 self,不应误扫
-    // 但 __init__ 的 self._slots/self._count 应扫到
+    // Inside createObjFromDict, inst._slots = list(...) is the local inst, not self -- it must not be swept in
+    // But __init__'s self._slots/self._count must be swept in
     const names = fields.map(f => f.name);
     expect(names.filter(n => n === '_slots')).toHaveLength(1);
     expect(names.filter(n => n === '_count')).toHaveLength(1);

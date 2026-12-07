@@ -115,8 +115,9 @@ describe('jumpLog 决策路径日志', () => {
     expect(logs, '对象类应入日志').toContain('对象类=serializer_base');
     expect(logs).toMatch(/层1 entity-def 落空\(/);
     // 2026-11-07:夹具 SKILL_SLOT_DATA.py 组合根验收注释块扩容,reindex 落点 16→20
-    // 2026-12-08:CI 负载下组合根推导超 1000ms 交互预算,层2 落空改走层3;先 await
-    // rootsContaining 暖组合根,层2 命中路径确定性可复现。
+    // 2026-12-08: under CI load the composition-root derivation can exceed the 1000ms
+    // interactive budget, so layer 2 missed and fell through to layer 3; awaiting
+    // rootsContaining first makes the layer-2 hit path deterministically reproducible.
     expect(logs, '层2 命中并给出落点与耗时').toMatch(/层2 python-mro 命中 → .*SKILL_SLOT_DATA\.py:20.*ms/);
     // 决策链之外不得倾倒整文件:每行封顶
     for (const line of getRecentJumpLogs()) {

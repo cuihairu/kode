@@ -429,7 +429,7 @@ describe('BG-WARM pythonDefIndex 落盘恢复(逐文件 stat 快照)', () => {
     const { EntityMappingManager } = await import('../src/entityMapping');
     const { IndexScheduler } = await import('../src/backend/indexScheduler');
 
-    // 真实 py 文件(stat 快照的锚)
+    // Real py files (the stat snapshot anchors)
     const heroPy = path.join(root, 'Hero.py');
     fs.writeFileSync(heroPy, 'class Hero:\n    def start(self):\n        pass\n', 'utf8');
     const heroStat = fs.statSync(heroPy);
@@ -456,11 +456,11 @@ describe('BG-WARM pythonDefIndex 落盘恢复(逐文件 stat 快照)', () => {
     expect(result.adopted).toBe(1);    // Hero.py 命中
     expect(result.rejected).toBe(1);   // Gone.py 缺失拒收
 
-    // 空输入 → 0/0,不抛
+    // Empty input -> 0/0, no throw
     expect(manager.restorePythonDefIndexFromDisk(undefined)).toEqual({ adopted: 0, rejected: 0 });
     expect(manager.restorePythonDefIndexFromDisk([])).toEqual({ adopted: 0, rejected: 0 });
 
-    // 漂移(size 不符)→ 整条目拒收
+    // Drift (size mismatch) -> the whole entry is rejected
     const driftPayload: PythonDefIndexDiskFile[] = [
       { filePath: heroPy, mtimeMs: heroStat.mtimeMs, size: heroStat.size + 999, names: [{ name: 'start', line: 2, character: 4 }] }
     ];
@@ -471,7 +471,7 @@ describe('BG-WARM pythonDefIndex 落盘恢复(逐文件 stat 快照)', () => {
     const { EntityMappingManager } = await import('../src/entityMapping');
     const { IndexScheduler } = await import('../src/backend/indexScheduler');
 
-    // scripts 布局使 getIndexScanRoots 命中 scripts 根,给 buildPythonDefIndex 一个真实扫描范围
+    // The scripts layout lets getIndexScanRoots hit the scripts root, giving buildPythonDefIndex a real scan scope
     const scriptsRoot = path.join(root, 'assets', 'scripts');
     fs.mkdirSync(path.join(scriptsRoot, 'base'), { recursive: true });
     fs.writeFileSync(
@@ -486,12 +486,12 @@ describe('BG-WARM pythonDefIndex 落盘恢复(逐文件 stat 快照)', () => {
     const manager = new EntityMappingManager(makeContext() as never, scheduler, { deferStartup: true });
     await manager.waitForInitialScan();
     const snapshot = await manager.capturePythonDefIndexSnapshot();
-    // Hero.py 有两个方法名:start + onAttacked
+    // Hero.py carries two method names: start + onAttacked
     const heroEntry = snapshot.find(item => item.filePath.endsWith('Hero.py'));
     expect(heroEntry).toBeDefined();
     expect(heroEntry!.names.map(item => item.name).sort()).toEqual(['onAttacked', 'start']);
     expect(heroEntry!.mtimeMs).toBe(fs.statSync(path.join(scriptsRoot, 'base', 'Hero.py')).mtimeMs);
-    // 每个 name 都带 1-based line + character
+    // Every name carries a 1-based line + character
     expect(heroEntry!.names.every(item => item.line >= 1)).toBe(true);
   });
 });

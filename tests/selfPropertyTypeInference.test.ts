@@ -60,13 +60,13 @@ const DICT_VALUES: Record<string, string> = {
   TRACK_DICT: 'FixedArray[EQUIP_INFO]'
 };
 
-// TYP-DICTGET 字面量 key 字段面(FIXED_DICT 属性名 → 精确字段类型):模拟真实 hover/inlay
-// 的 resolveEntityFixedDictMember field 面(member=key, isCall=false)。字段命中 → 字段类型
-// (不带 | None);未命中/非字面量 key → 回落 value union(走上面 DICT_VALUES)。
+// TYP-DICTGET literal-key field face (FIXED_DICT property name -> exact field type): mirrors the real
+// hover/inlay resolveEntityFixedDictMember field face (member=key, isCall=false). A field hit -> the
+// field type (without | None); a miss / non-literal key -> falls back to the value union (DICT_VALUES above).
 const DICT_FIELDS: Record<string, Record<string, string>> = {
-  // FUNNEL_LIST 的字段:仅 "funnelId" 是字段名
+  // FUNNEL_LIST's fields: only "funnelId" is a field name
   FUNNEL_LIST: { funnelId: 'int' },
-  // TRACK_DICT 的字段(组合形态:字段型本身是 FixedArray,再 [0] 剥下标得元素型)
+  // TRACK_DICT's fields (composite shape: the field type is itself a FixedArray; [0] then subscripts the element type)
   TRACK_DICT: { id: 'FixedArray[EQUIP_INFO]' }
 };
 
@@ -76,9 +76,9 @@ const selfAccess = (fullPath: string): PythonSelfAccess => ({
   fullPath
 });
 
-// TYP-DICTGET 注入面(带 keyLiteral):字面量 key 命中字段 → 字段类型;否则回落 value union。
-// 与真实 hover/inlay 的 resolveEntityFixedDictMember 接线同语义:member=keyLiteral,isCall=false
-// 命中 field 即返回精确类型(不带 | None);keyLiteral 为 null 或 key 非字段名 → 回落 'get' union。
+// TYP-DICTGET injection face (with keyLiteral): a literal key hitting a field -> the field type; otherwise falls back to the value union.
+// Same semantics as the real hover/inlay resolveEntityFixedDictMember wiring: member=keyLiteral, isCall=false.
+// A field hit returns the exact type (without | None); a null keyLiteral or a non-field key -> falls back to the 'get' union.
 const dictValue = (annotation: string, keyLiteral?: string | null): string | null => {
   if (keyLiteral != null) {
     const fieldType = DICT_FIELDS[annotation]?.[keyLiteral];

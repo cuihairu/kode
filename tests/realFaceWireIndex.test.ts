@@ -94,8 +94,8 @@ describe('buildRealFaceWireIndex — POSITION(pack 形态 _dict 聚合 {x,y,z})'
 
   it('getDictFromObj 是整对象导出(return dict(obj._dict)),不能误判为漏键', () => {
     const idx = buildRealFaceWireIndex(loadFixture('POSITION_DATA'), positionContainer());
-    // getDictFromObj 返回 `dict(obj._dict)`,不是逐键字典字面量,故 exportEntries 为空;
-    // 且因 pack 形态不能按「漏键」判定,不产生 missing-key 诊断。
+    // getDictFromObj returns `dict(obj._dict)`, not a per-key dict literal, so exportEntries is empty;
+    // and a pack shape cannot be judged as a missing key, so no missing-key diagnosis is produced.
     expect(idx.exportEntries).toEqual([]);
     expect(idx.findings.filter(f => f.kind === 'missing-key')).toEqual([]);
   });

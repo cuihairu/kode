@@ -33,8 +33,8 @@
  * The index is built AST-first (Lezer via pythonAst.ts) — never regex — from
  * the bodies of `createObjFromDict` and `getDictFromObj`, then cross-checked in
  * both directions. Findings capture: a wire key whose real member is missing
- * (漏键), a real member written but undeclared (错键/额外键), and a
- * createObjFromDict input read of an undeclared wire key (读未声明键).
+ * (missing key), a real member written but undeclared (extra key), and a
+ * createObjFromDict input read of an undeclared wire key (undeclared key read).
  *
  * Pure logic; no vscode imports. Consumers are the diagnostics lanes
  * (getDictFromObjReturnCheck.ts / createObjFromDictInput.ts) and, later, the
@@ -502,9 +502,9 @@ function dictParamNameOf(ast: ReturnType<typeof parsePythonAst>, method: AstFunc
 
 /**
  * Cross-check both directions and emit findings:
- * - missing-key:    a declared key never produced by getDictFromObj (漏键).
- * - extra-member:   a real member written but mapped to a wire key not declared (错键).
- * - undeclared-key: a createObjFromDict input read of a key not declared (读未声明键).
+ * - missing-key:    a declared key never produced by getDictFromObj (missing key).
+ * - extra-member:   a real member written but mapped to a wire key not declared (extra key).
+ * - undeclared-key: a createObjFromDict input read of a key not declared (undeclared key read).
  * - mismatch:       createLinks wireKey != the exportEntries wireKey for the same member.
  */
 function crossCheck(
