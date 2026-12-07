@@ -392,6 +392,116 @@ function propertyAnnotation(property: CustomTypePropertyInfo, context: Resolutio
 }
 
 /**
+ * ARRAY (FixedArrayType) element type surface — the real-face indexing ground truth (FDREAL-01).
+ *
+ * Engine anchor: FixedArrayType::initialize (datatype.cpp L1658-1719) reads the `<of>` child, then
+ * recurses only when the `<of>` text is exactly "ARRAY"; every other token is handed to
+ * DataTypes::getDataType(strType) as the element type NAME — the element is not itself expanded or
+ * flattened here, that happens later wherever the consumer needs the concrete Python type.
+ *
+ * This function returns that raw element type NAME plus its registry kind, so a real-face consumer can
+ * decide the expansion itself:
+ *   - `array`    → nested ARRAY, `list[ … recursive element … ]`
+ *   - `fixedDict`→ the element is a FIXED_DICT alias, reference its TypedDict class by name
+ *   - `alias`    → a plain alias (e.g. ITEM_ID → UINT16), drill the alias chain to a builtin
+ *   - `builtin`  → an engine builtin scalar (UINT32/STRING/…), map via PYTHON_BUILTIN_TYPE_ANNOTATIONS
+ *
+ * `SKILL_SLOT.slot_list` is `ARRAY <of> UINT32 </of>` → `{ name: 'UINT32', kind: 'builtin' }`; the real-face
+ * `.pyi` then declares `_slots: list[int]` (the element chain is expanded by the caller, never left as a bare
+ * alias here). A missing `<of>` yields a null result (the engine aborts load with "not found of", so the caller
+ * may treat it as unindexable rather than guessing).
+ */
+export type ArrayElementKind = 'array' | 'fixedDict' | 'alias' | 'builtin';
+
+export interface ArrayElementTypeSurface {
+  /** Raw element type name from `<of>` (not expanded). */
+  name: string;
+  kind: ArrayElementKind;
+}
+
+export function resolveArrayElementTypeSurface(
+  info: CustomTypeInfo,
+  customTypes: readonly CustomTypeInfo[]
+): ArrayElementTypeSurface | null {
+  if (info.aliasType !== 'ARRAY') {
+    return null;
+  }
+  const ofChild = info.structure.children.find(child => child.tag === 'of');
+  if (!ofChild) {
+    return null; // engine: not found "of" → load aborts; unindexable, never guess
+  }
+  const elementName = ofChild.value.name.trim();
+  if (!elementName || elementName === 'ALIAS' || elementName === 'ARRAY') {
+    // ARRAY <of> text is exactly "ARRAY" → the element is itself an array container; represent the
+    // nested surface so the caller recurses, but with no deeper <of> here it is unindexable downstream.
+    return elementName === 'ARRAY' ? { name: 'ARRAY', kind: 'array' } : null;
+  }
+  const byName = new Map(customTypes.map(entry => [entry.name, entry]));
+  const target = byName.get(elementName);
+  if (target === undefined) {
+    // Engine scalar family / builtin name (PYTHON_BUILTIN_TYPE_ANNOTATIONS carry the full builtin set).
+    return PYTHON_BUILTIN_TYPE_ANNOTATIONS[elementName] !== undefined
+      ? { name: elementName, kind: 'builtin' }
+      : { name: elementName, kind: 'alias' }; // unknown custom name → alias (drill downstream, may fall to Any)
+  }
+  if (target.aliasType === FIXED_DICT_TYPE_NAME) {
+    return { name: elementName, kind: 'fixedDict' };
+  }
+  if (target.aliasType === 'ARRAY') {
+    return { name: elementName, kind: 'array' };
+  }
+  return { name: elementName, kind: 'alias' };
+}
+
+/**
+ * ARRAY (FixedArrayType) element chain, recursively expanded to the terminal element type name (FDREAL-01).
+ *
+ * Engine anchor: FixedArrayType::initialize (datatype.cpp L1658-1719) — `<of>` text "ARRAY" recurses one
+ * level deeper; any other token is handed to DataTypes::getDataType(strType) as the element type name. This
+ * function mirrors that recursion and returns the innermost element type surface, so a consumer can expand the
+ * full element chain (nested lists / FIXED_DICT references) without re-walking the alias table itself.
+ *
+ * `MATRIX: ARRAY <of> ROW </of>` where `ROW: ARRAY <of> UINT32 </of>` → `{ name: 'UINT32', kind: 'builtin' }`
+ * with depth 2. Cycle / unresolved / missing `<of>` stop at the last resolvable surface (never infinite; the
+ * visited-name guard matches the engine's single-pass addDataType order sensitivity).
+ */
+export interface ArrayElementTypeChain {
+  /** Innermost element type surface (not expanded). */
+  element: ArrayElementTypeSurface;
+  /** Nesting depth: 1 = single ARRAY, 2 = ARRAY of ARRAY, … */
+  depth: number;
+}
+
+export function resolveArrayElementTypeChain(
+  info: CustomTypeInfo,
+  customTypes: readonly CustomTypeInfo[]
+): ArrayElementTypeChain | null {
+  const byName = new Map(customTypes.map(entry => [entry.name, entry]));
+  const visited = new Set<string>();
+  let current: CustomTypeInfo | undefined = info;
+  let surface: ArrayElementTypeSurface | null = null;
+  let depth = 0;
+  while (current && current.aliasType === 'ARRAY') {
+    depth += 1;
+    visited.add(current.name);
+    const step = resolveArrayElementTypeSurface(current, customTypes);
+    if (!step) {
+      return null; // missing <of> → engine aborts load, unindexable
+    }
+    surface = step;
+    if (step.kind !== 'array') {
+      return { element: step, depth };
+    }
+    const nextName = step.name;
+    if (visited.has(nextName)) {
+      return { element: step, depth }; // cycle guard: stop at the last resolvable level
+    }
+    current = byName.get(nextName);
+  }
+  return surface ? { element: surface, depth } : null;
+}
+
+/**
  * Unified resolution base (user order 2026-10-21): single type name → Python annotation, one chain shared by
  * hover signatures, completion detail and the entity_types.pyi method face — a) builtin direct lookup in
  * PYTHON_BUILTIN_TYPE_ANNOTATIONS; b) layer-by-layer drill into the types.xml/alias.xml custom type registry

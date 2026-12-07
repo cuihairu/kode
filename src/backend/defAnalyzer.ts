@@ -122,8 +122,14 @@ const propertyFlagDomains = (node: DefElementNode): Set<string> => {
   return flagDomainsOfTokens((flagsText?.text ?? '').split('|').map(flag => flag.trim()).filter(Boolean));
 };
 
-// Type names the engine never registers; writing one always fails to load (the complement of the datatypes.cpp addDataType truth,
-// commonly miswritten; kbengineMetadata.test.ts locks the registry against engine source).
+// Type names that are NOT valid <Type> text in types.xml / .def — writing one always fails to load.
+// Engine truth: DataTypes::loadTypes (datatypes.cpp L135/L152) recognizes exactly two structural text directives,
+// "FIXED_DICT" and "ARRAY"; every other token resolves via getDataType (L171) and a miss means "can't fount type" → load
+// aborts. So the four BOOL/BOOLEAN/TUPLE/MAP are names the engine's addDataType registry never registers at all. FIXED_ARRAY
+// is a different case: it IS the real engine type FixedArrayType, but under the name "ARRAY" — "FIXED_ARRAY" is the .def
+// DefContext enum spelling DC_TYPE_FIXED_ARRAY (py_entitydef.h:31), which never appears as XML <Type> text. It is kept here
+// because writing `<Type>FIXED_ARRAY</Type>` genuinely fails to load, but it is a misspelling of the existing ARRAY type, not
+// a nonexistent type — the truthful guidance is "use ARRAY <of>…</of>", the same engine type FixedArrayType.
 const PHANTOM_TYPE_NAMES = new Set(['BOOL', 'BOOLEAN', 'TUPLE', 'MAP', 'FIXED_ARRAY']);
 
 // Heavy-payload types: sync overhead is significant when broadcasting to all clients (strings by length, containers per element,

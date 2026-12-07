@@ -15,6 +15,8 @@ import {
   kbeTypeStubFilePath,
   resolveAnnotationTypeWithReason,
   resolveAnnotationTypeWithRegistry,
+  resolveArrayElementTypeChain,
+  resolveArrayElementTypeSurface,
   resolveCustomTypePropertyAnnotation,
   resolveFixedDictMember,
   setupTypeStubRegeneration,
@@ -235,6 +237,62 @@ describe('buildPythonTypeStubPlan(类型表→发射计划)', () => {
     expect(plan.content).toContain('    trace: list[int]');
     // 无 Default 回落基类 tuple
     expect(plan.content).toContain('    stamp: tuple');
+  });
+
+  it('resolveArrayElementTypeSurface:ARRAY 元素是内建标量 → builtin', () => {
+    const info = makeType({ name: 'PARTY_ENTITY_IDS', aliasType: 'ARRAY', of: 'UINT32' });
+    expect(resolveArrayElementTypeSurface(info, [info])).toEqual({ name: 'UINT32', kind: 'builtin' });
+  });
+
+  it('resolveArrayElementTypeSurface:ARRAY 元素是 FIXED_DICT 别名 → fixedDict', () => {
+    const list = makeType({ name: 'TRADE_OFFERS', aliasType: 'ARRAY', of: 'TRADE_OFFER' });
+    const element = makeType({
+      name: 'TRADE_OFFER',
+      aliasType: 'FIXED_DICT',
+      properties: [{ name: 'count', typeName: 'UINT16' }]
+    });
+    expect(resolveArrayElementTypeSurface(list, [list, element])).toEqual({ name: 'TRADE_OFFER', kind: 'fixedDict' });
+  });
+
+  it('resolveArrayElementTypeSurface:ARRAY 元素是标量别名(ITEM_ID→UINT16) → alias', () => {
+    const list = makeType({ name: 'ITEM_IDS', aliasType: 'ARRAY', of: 'ITEM_ID' });
+    const itemId = makeType({ name: 'ITEM_ID', aliasType: 'UINT16' });
+    expect(resolveArrayElementTypeSurface(list, [list, itemId])).toEqual({ name: 'ITEM_ID', kind: 'alias' });
+  });
+
+  it('resolveArrayElementTypeSurface:ARRAY 元素是嵌套 ARRAY → array', () => {
+    const list = makeType({ name: 'MATRIX', aliasType: 'ARRAY', of: 'ROW' });
+    const row = makeType({ name: 'ROW', aliasType: 'ARRAY', of: 'UINT32' });
+    expect(resolveArrayElementTypeSurface(list, [list, row])).toEqual({ name: 'ROW', kind: 'array' });
+  });
+
+  it('resolveArrayElementTypeSurface:非 ARRAY 别名或缺 of → null(missing of 引擎报 not found "of" 中止)', () => {
+    expect(resolveArrayElementTypeSurface(makeType({ name: 'X', aliasType: 'UINT32' }), [])).toBeNull();
+    expect(resolveArrayElementTypeSurface(makeType({ name: 'BARE', aliasType: 'ARRAY' }), [])).toBeNull();
+  });
+
+  it('resolveArrayElementTypeChain:单层 ARRAY 递归到底 → 元素面 + depth=1', () => {
+    const info = makeType({ name: 'PARTY_ENTITY_IDS', aliasType: 'ARRAY', of: 'UINT32' });
+    expect(resolveArrayElementTypeChain(info, [info])).toEqual({ element: { name: 'UINT32', kind: 'builtin' }, depth: 1 });
+  });
+
+  it('resolveArrayElementTypeChain:嵌套 ARRAY of ARRAY 递归到底(引擎 FixedArrayType 递归) → depth=2', () => {
+    const matrix = makeType({ name: 'MATRIX', aliasType: 'ARRAY', of: 'ROW' });
+    const row = makeType({ name: 'ROW', aliasType: 'ARRAY', of: 'UINT32' });
+    expect(resolveArrayElementTypeChain(matrix, [matrix, row])).toEqual({ element: { name: 'UINT32', kind: 'builtin' }, depth: 2 });
+  });
+
+  it('resolveArrayElementTypeChain:ARRAY 元素落到 FIXED_DICT 别名 → 停在 fixedDict 面(depth=1)', () => {
+    const list = makeType({ name: 'TRADE_OFFERS', aliasType: 'ARRAY', of: 'TRADE_OFFER' });
+    const element = makeType({ name: 'TRADE_OFFER', aliasType: 'FIXED_DICT', properties: [{ name: 'count', typeName: 'UINT16' }] });
+    expect(resolveArrayElementTypeChain(list, [list, element])).toEqual({ element: { name: 'TRADE_OFFER', kind: 'fixedDict' }, depth: 1 });
+  });
+
+  it('resolveArrayElementTypeChain:成环 ARRAY(自指)停在末层不无限递归', () => {
+    const selfLoop = makeType({ name: 'LOOP', aliasType: 'ARRAY', of: 'LOOP' });
+    const result = resolveArrayElementTypeChain(selfLoop, [selfLoop]);
+    expect(result).not.toBeNull();
+    expect(result!.depth).toBeGreaterThanOrEqual(1);
   });
 
   it('ARRAY 别名发 FixedArray[元素](引擎容器,非 Python list),元素是自定义类型名', () => {

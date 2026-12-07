@@ -21,6 +21,8 @@
 //    (the serialization exit) — the documentation/hover wording is in
 //    userTypeContractSource's serialization-contract description function.
 
+import { collectMethodsFromSource } from './pythonAst';
+
 /** The three contract methods, each fetched by GetAttrString in engine setImplModule (the order is the declaration order). */
 export const USER_TYPE_CONTRACT_METHODS = [
   'createObjFromDict',
@@ -84,10 +86,16 @@ export interface UserTypeContractMissingItem {
 /** Look up whether a contract method is defined in the impl file's verbatim source (a file-level scan;
  *  both class-method and instance-assignment forms are covered — the engine fetches the
  *  object via the module attribute and then takes the method, so a definition inside the
- *  implementation module is visible). */
+ *  implementation module is visible).
+ *
+ *  AST-backed (NOT regex): traverses FunctionDefinition nodes via the Lezer real parser.
+ *  The previous `^[ \\t]*def[ \\t]+METHOD[ \\t]*\\(` line regex would false-positive on a
+ *  `def isSameType(...)` written inside a triple-quoted docstring (no lexical mask) — the
+ *  Rust twin's own test (user_type_contract.rs) admits this. An AST walk only matches a
+ *  real method definition.
+ */
 export function implFileHasContractMethod(source: string, method: string): boolean {
-  const escaped = method.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`^[ \\t]*def[ \\t]+${escaped}[ \\t]*\\(`, 'm').test(source);
+  return collectMethodsFromSource(source).includes(method);
 }
 
 /** Symbol name = the trailing segment of implementedBy (the engine's GetAttrString takes the trailing segment); defaults to falling back to the type name. */

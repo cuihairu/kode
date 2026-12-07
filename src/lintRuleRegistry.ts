@@ -277,7 +277,7 @@ export const LINT_RULES: readonly LintRuleDescriptor[] = [
   // -- def on-demand analysis (implemented, not real-time) ------------------------------------------
   {
     id: 'KBE-DEF-004', code: 'phantom-type',
-    title: 'BOOL/BOOLEAN/TUPLE/MAP/FIXED_ARRAY 等未注册类型',
+    title: '未注册类型(BOOL/BOOLEAN/TUPLE/MAP)或 ARRAY 错误拼写(FIXED_ARRAY)',
     severity: 'Warning', roles: 'def',
     toggles: [], trigger: '按需分析', quickFix: false,
     status: 'implemented', source: 'src/backend/defAnalyzer.ts'

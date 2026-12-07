@@ -1,3 +1,5 @@
+import { parsePythonAst, nodeText, descendantsNamed, childNamed } from './pythonAst';
+
 /** A class definition (including its own `def` methods) */
 export interface PythonClassDef {
   name: string;
@@ -108,73 +110,290 @@ export function getPythonBaseExpressionAtPosition(content: string, line: number,
 
 /** Parse class/function scopes and import bindings without executing Python. */
 export function parsePythonFile(content: string, filePath: string): ParsedPythonFile {
+  const ast = parsePythonAst(content);
   const classes: PythonClassDef[] = [];
   const imports: NonNullable<ParsedPythonFile['imports']> = new Map();
   const instanceAssignments: ParsedPythonFile['instanceAssignments'] = [];
-  const stack: Array<{ indent: number; cls?: PythonClassDef; function?: boolean }> = [];
-  const endLine = content.split(/\r?\n/).length;
-  for (const statement of pythonStatements(content)) {
-    const { text, line, indent } = statement;
-    if (!text.trim()) { continue; }
-    while (stack.length && stack[stack.length - 1].indent >= indent) {
-      const closed = stack.pop()!;
-      if (closed.cls) { closed.cls.endLine = line; }
-    }
-    // A class statement nested inside a function creates a local runtime class,
-    // not an importable module/class-suite symbol for workspace-wide navigation.
-    // Keep the enclosing function scope until its indentation closes.
-    if (stack.some(scope => scope.function)) { continue; }
-    const classMatch = /^\s*class\s+([A-Za-z_]\w*)\s*(?:\((.*)\))?\s*:/.exec(text);
-    if (classMatch) {
-      const parent = [...stack].reverse().find(scope => scope.cls)?.cls;
-      const cls: PythonClassDef = {
-        name: classMatch[1],
-        qualifiedName: parent ? `${parent.qualifiedName ?? parent.name}.${classMatch[1]}` : classMatch[1],
-        bases: (classMatch[2] ?? '').split(',').map(base => base.trim())
-          .filter(base => /^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/.test(base) && base !== 'object'),
-        filePath, startLine: line, endLine, methods: new Map()
-      };
-      classes.push(cls);
-      stack.push({ indent, cls });
-      continue;
-    }
-    const defMatch = /^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/.exec(text);
-    if (defMatch) {
-      // Only functions directly inside a class suite are methods; closures aren't.
-      const scope = stack[stack.length - 1];
-      if (scope?.cls) {
-        const name = defMatch[1];
-        scope.cls.methods.set(name, { line, character: text.indexOf(name, text.indexOf('def') + 3) });
-      }
-      stack.push({ indent, function: true });
-      continue;
-    }
-    const from = /^\s*from\s+([.\w]+)\s+import\s+(.+)$/.exec(text);
-    const imported = /^\s*import\s+(.+)$/.exec(text);
-    if (from || imported) {
-      const bindings = (from ? from[2] : imported![1]).replace(/[()]/g, '').split(',');
-      for (const binding of bindings) {
-        const match = /^\s*([\w.]+)(?:\s+as\s+(\w+))?\s*$/.exec(binding);
-        if (!match) { continue; }
-        if (from) {
-          if (/^\.+$/.test(from[1])) {
-            // KR-AUD-32: the imported name of `from . import mod` is a module receiver --
-            // fold it into the module path ('.'+'mod' -> '.mod', no symbol) so that
-            // importModuleCandidates can resolve it to the sibling file mod.py; recording
-            // a bare dot as module='.' resolves to the directory itself and falls empty.
-            imports.set(match[2] ?? match[1], { module: from[1] + match[1] });
-          } else {
-            imports.set(match[2] ?? match[1], { module: from[1], symbol: match[1] });
-          }
-        }
-        else { imports.set(match[2] ?? match[1].split('.')[0], { module: match[2] ? match[1] : match[1].split('.')[0] }); }
-      }
-    }
-    if (indent === 0) {
-      const assign = /^([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)\s*\(/.exec(text);
-      if (assign) { instanceAssignments.push({ variable: assign[1], className: assign[2], line }); }
+
+  // Line numbers are `content.split(/\r?\n/)` row indices — the legacy `pythonStatements`
+  // semantics, so `endLine` and method lines stay byte-compatible with the old regex parse
+  // (especially the trailing-\r\n blank-line accounting in entityCreateWizard's CRLF case).
+  const newlines: number[] = []; // offset of each '\n', ascending
+  for (let i = 0; i < content.length; i += 1) {
+    if (content.charCodeAt(i) === 10) {
+      newlines.push(i);
     }
   }
+  // totalLines = split(/\r?\n/).length = ('\n' count) + 1 (split always yields one more
+  // segment than the number of '\n'; an empty file yields [''] = 1).
+  const totalLines = newlines.length + 1;
+  const lineOf = (offset: number): number => {
+    // number of '\n' strictly before `offset` = split row index of that offset.
+    let lo = 0;
+    let hi = newlines.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (newlines[mid] < offset) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  };
+
+  // Classes: walk ClassDefinition nodes. Lezer's tree already gives correct nesting
+  // and spans; methods hang off each class's own body, not off the enclosing class.
+  const classNodes = descendantsNamed(ast.root, 'ClassDefinition');
+  for (const clsNode of classNodes) {
+    const nameNode = childNamed(clsNode, 'VariableName');
+    const bodyNode = childNamed(clsNode, 'Body');
+    if (!nameNode || !bodyNode) {
+      continue;
+    }
+    const name = nodeText(content, nameNode);
+    // base list: the class header's base expressions, filtered to dotted identifiers,
+    // excluding `object` (same convention as the legacy regex parse).
+    const bases = extractClassBases(content, clsNode);
+    const startLine = lineOf(clsNode.from);
+    // Legacy `endLine` = the line of the next statement whose indent is <= the class's
+    // indent, or `totalLines` (split length) if none follows. For a class that ends the file
+    // (only whitespace after its node), `endLine` must equal totalLines (= '\n' count + 1),
+    // which accounts for the trailing-newline blank row that `buildRpcMethodPythonInsertion`
+    // relies on. Otherwise it is the split row index at the node's end.
+    const trailing = content.slice(clsNode.to);
+    const isLastStatement = trailing.trim() === '';
+    const endLine = isLastStatement ? totalLines : lineOf(clsNode.to);
+
+    const methods = new Map<string, { line: number; character: number }>();
+    // Methods are the FunctionDefinition nodes owned by this class body. A decorated
+    // method is wrapped in a DecoratedStatement (Lezer layout), so we descend one level
+    // through DecoratedStatement to reach its FunctionDefinition. We only take methods
+    // DIRECTLY owned by this class body — not those of a nested class/function — so we
+    // stop at the body's immediate children and do not recurse into nested ClassDefinition.
+    let child = bodyNode.firstChild;
+    while (child) {
+      if (child.name === 'FunctionDefinition' || child.name === 'DecoratedStatement') {
+        // For a DecoratedStatement, the real method is its nested FunctionDefinition.
+        const fnNode =
+          child.name === 'FunctionDefinition' ? child : childNamed(child, 'FunctionDefinition');
+        if (fnNode) {
+          const fnNameNode = childNamed(fnNode, 'VariableName');
+          if (fnNameNode) {
+            const fnName = nodeText(content, fnNameNode);
+            const line = lineOf(fnNode.from);
+            const character = fnNode.from - content.lastIndexOf('\n', fnNode.from - 1) - 1;
+            methods.set(fnName, { line, character });
+          }
+        }
+      }
+      child = child.nextSibling;
+    }
+
+    classes.push({
+      name,
+      qualifiedName: name,
+      bases,
+      filePath,
+      startLine,
+      endLine,
+      methods
+    });
+  }
+
+  // Imports: `from X import Y` / `import X` (module-top-level ImportStatement nodes).
+  let top = ast.root.firstChild;
+  while (top) {
+    if (top.name === 'ImportStatement') {
+      recordImport(content, top, imports);
+    }
+    top = top.nextSibling;
+  }
+
+  // Instance assignments `NAME = CLASS(...)` at module level.
+  for (const inst of descendantsNamed(ast.root, 'AssignStatement')) {
+    const target = childNamed(inst, 'VariableName');
+    const call = childNamed(inst, 'CallExpression');
+    if (!target || !call) {
+      continue;
+    }
+    const callee = childNamed(call, 'VariableName');
+    if (!callee) {
+      continue;
+    }
+    const variable = nodeText(content, target);
+    const className = nodeText(content, callee);
+    // only module-level (a direct child of the root): the legacy regex required indent === 0.
+    let isTopLevel = false;
+    let parent = inst.parent;
+    while (parent) {
+      if (parent === ast.root) {
+        isTopLevel = true;
+        break;
+      }
+      parent = parent.parent;
+    }
+    if (isTopLevel) {
+      instanceAssignments.push({ variable, className, line: lineOf(inst.from) });
+    }
+  }
+
   return { filePath, classes, imports, instanceAssignments };
+}
+
+/**
+ * Record one `ImportStatement`'s bindings into `imports`, AST-backed. Two shapes:
+ *  - `from <module> import <name> [as <alias>]` -> key = alias (or name),
+ *    module = the from-module (dotted), symbol = name.
+ *  - `import <module> [as <alias>]`        -> key = alias (or first segment),
+ *    module = the full dotted module.
+ * Node layout (Lezer): `from` (present only in from-import), then the module path as a
+ * sequence of `VariableName` / `.`, then the keyword `import`, then bindings each of
+ * `VariableName` [`as` `VariableName`]. A relative `from . import mod` folds the leading
+ * dots into the module path (`'.'+'mod'` -> `'.mod'`, no symbol), matching the legacy
+ * KR-AUD-32 convention.
+ */
+function recordImport(
+  content: string,
+  stmt: ReturnType<typeof parsePythonAst>['root'],
+  imports: NonNullable<ParsedPythonFile['imports']>
+): void {
+  // Flatten the statement's leaf tokens in order (VariableName / '.' / keywords).
+  // Lezer lays out `from .. import pkg.mod` as: from, '.', '.', import, VariableName(pkg), '.', VariableName(mod).
+  type Tok = { kind: 'name' | 'dot' | 'from' | 'import' | 'as'; text: string };
+  const toks: Tok[] = [];
+  let cursor = stmt.firstChild;
+  while (cursor) {
+    if (cursor.name === 'VariableName') {
+      toks.push({ kind: 'name', text: nodeText(content, cursor) });
+    } else if (cursor.name === '.') {
+      toks.push({ kind: 'dot', text: '.' });
+    } else if (cursor.name === 'from') {
+      toks.push({ kind: 'from', text: 'from' });
+    } else if (cursor.name === 'import') {
+      toks.push({ kind: 'import', text: 'import' });
+    } else if (cursor.name === 'as') {
+      toks.push({ kind: 'as', text: 'as' });
+    }
+    cursor = cursor.nextSibling;
+  }
+
+  const importIdx = toks.findIndex(t => t.kind === 'import');
+  if (importIdx < 0) {
+    return;
+  }
+  const isFrom = toks.some(t => t.kind === 'from');
+  const moduleToks = toks.slice(0, importIdx).filter(t => t.kind !== 'from');
+  const bindingToks = toks.slice(importIdx + 1);
+
+  // module part text: join module-side tokens verbatim ('.' + 'pkg' + '.' + 'mod' -> '.pkg.mod').
+  const modulePart = moduleToks.map(t => t.text).join('');
+  // Is the from-module a pure dotted path (all dots, no name)? '.', '..', '...' -> true.
+  const modulePartIsPureDots = moduleToks.length > 0 && moduleToks.every(t => t.kind === 'dot');
+
+  if (isFrom) {
+    // Bindings are comma-separated; each is a possibly-dotted name [+ `as` alias].
+    let i = 0;
+    while (i < bindingToks.length) {
+      if (bindingToks[i].kind === 'as' || bindingToks[i].kind === 'import') {
+        i += 1;
+        continue;
+      }
+      // Read a (possibly dotted) binding name: consume name [. name]*.
+      let name = bindingToks[i].text;
+      i += 1;
+      while (i < bindingToks.length && bindingToks[i].kind === 'dot') {
+        i += 1;
+        if (i < bindingToks.length && bindingToks[i].kind === 'name') {
+          name += '.' + bindingToks[i].text;
+          i += 1;
+        }
+      }
+      // Optional `as alias`.
+      let alias = name;
+      if (i < bindingToks.length && bindingToks[i].kind === 'as') {
+        i += 1;
+        if (i < bindingToks.length && bindingToks[i].kind === 'name') {
+          alias = bindingToks[i].text;
+          i += 1;
+        }
+      }
+      if (modulePartIsPureDots) {
+        // KR-AUD-32: a pure-dot module folds the imported name into the module path,
+        // no symbol (`.pkg` + `pkg.mod` -> `.pkg.mod`).
+        imports.set(alias, { module: modulePart + name });
+      } else {
+        imports.set(alias, { module: modulePart, symbol: name });
+      }
+    }
+  } else {
+    // plain `import a.b.c [as d]`: module = the dotted target; alias or first segment.
+    let i = 0;
+    while (i < bindingToks.length) {
+      if (bindingToks[i].kind === 'as') {
+        i += 1;
+        continue;
+      }
+      let target = bindingToks[i].text;
+      i += 1;
+      while (i < bindingToks.length && bindingToks[i].kind === 'dot') {
+        i += 1;
+        if (i < bindingToks.length && bindingToks[i].kind === 'name') {
+          target += '.' + bindingToks[i].text;
+          i += 1;
+        }
+      }
+      let alias = target.split('.')[0];
+      if (i < bindingToks.length && bindingToks[i].kind === 'as') {
+        i += 1;
+        if (i < bindingToks.length && bindingToks[i].kind === 'name') {
+          alias = bindingToks[i].text;
+          i += 1;
+        }
+      }
+      imports.set(alias, { module: target });
+    }
+  }
+}
+
+/**
+ * Extract a class's base names, AST-backed. Bases live in the `ArgList` between the class
+ * name and the `Body`; each base is a bare `VariableName` (`Machines`) or a dotted
+ * `MemberExpression` (`kbe.Entity`). Dotted names are joined with `.`; `object` is excluded.
+ */
+function extractClassBases(content: string, clsNode: ReturnType<typeof parsePythonAst>['root']): string[] {
+  const argList = childNamed(clsNode, 'ArgList');
+  if (!argList) {
+    return [];
+  }
+  const bases: string[] = [];
+  let child = argList.firstChild;
+  while (child) {
+    if (child.name === 'VariableName') {
+      bases.push(nodeText(content, child));
+    } else if (child.name === 'MemberExpression') {
+      // dotted base `kbe.Entity` / `Base.Sub`: join the names/dots left-to-right.
+      const parts: string[] = [];
+      collectDotted(content, child, parts);
+      if (parts.length > 0) {
+        bases.push(parts.join('.'));
+      }
+    }
+    child = child.nextSibling;
+  }
+  return bases.filter(b => b && b !== 'object');
+}
+
+function collectDotted(content: string, node: ReturnType<typeof parsePythonAst>['root'], out: string[]): void {
+  let child = node.firstChild;
+  while (child) {
+    if (child.name === 'VariableName' || child.name === 'PropertyName') {
+      out.push(nodeText(content, child));
+    }
+    if (child.name === 'MemberExpression') {
+      collectDotted(content, child, out);
+    }
+    child = child.nextSibling;
+  }
 }
 

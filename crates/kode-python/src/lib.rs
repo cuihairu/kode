@@ -38,6 +38,7 @@ pub mod self_flow;
 pub mod return_annotations;
 pub mod symbols;
 pub mod user_type_contract;
+pub mod user_type_real_face;
 
 pub use callgraph::{extract_call_graph_detailed, DetailedCallEdge};
 pub use dataflow::{dataflow_for_module, MethodDataflow};
@@ -52,3 +53,7 @@ pub use occurrences::{
 };
 pub use parse::ParsedAst;
 pub use symbols::{method_params, parse_ast_symbols, AstExtraction};
+pub use user_type_real_face::{
+    create_obj_from_dict_return, is_same_type_target, CreateObjFromDictReturn, IsSameTypeTarget,
+    ReturnClassForm,
+};

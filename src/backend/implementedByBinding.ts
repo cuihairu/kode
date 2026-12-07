@@ -34,6 +34,7 @@
  */
 
 import { implFileHasContractMethod, USER_TYPE_CONTRACT_METHODS, type UserTypeContractMethod } from './userTypeContract';
+import { parsePythonAst, collectClasses, descendantsNamed, childNamed, nodeText } from './pythonAst';
 
 /** Symbol forms for which a binding holds (the engine's three legal GetAttrString forms). */
 export type ImplementedByForm = 'class' | 'function' | 'object';
@@ -104,24 +105,75 @@ interface SymbolSite {
   rhs: string;
 }
 
+/**
+ * Locate every module-level definition site of `symbol` in a file via the real AST
+ * (NOT regex). `implementedBy = module.symbol` is fetched by GetAttrString on the
+ * module object, so only **module-top-level** `class Symbol` / `def Symbol` /
+ * `Symbol = ...` count (a method `def` indented inside a class is not on the module).
+ *
+ * The previous `^[ \t]*(class|def)[ \t]+SYMBOL\b` / `^[ \t]*SYMBOL[ \t]*=[^=]` line
+ * regexes false-positived on a `class Foo` / `Foo =` written inside a string or
+ * docstring (no lexical mask). An AST walk only matches real definitions.
+ */
 function scanSymbolSites(source: string, symbol: string): SymbolSite[] {
+  const ast = parsePythonAst(source);
   const sites: SymbolSite[] = [];
-  const lines = source.split('\n');
-  const escaped = symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const classDefRe = new RegExp(`^[ \\t]*(class|def)[ \\t]+${escaped}\\b`);
-  const assignRe = new RegExp(`^[ \\t]*${escaped}[ \\t]*=[^=]`);
-  for (let index = 0; index < lines.length; index += 1) {
-    const classDefMatch = classDefRe.exec(lines[index]);
-    if (classDefMatch) {
-      sites.push({ kind: classDefMatch[1] === 'class' ? 'class' : 'def', line: index + 1, rhs: '' });
-      continue;
+  const lineOf = (offset: number): number => {
+    let line = 0;
+    for (let i = 0; i < offset; i += 1) {
+      if (source.charCodeAt(i) === 10) {
+        line += 1;
+      }
     }
-    const assignMatch = assignRe.exec(lines[index]);
-    if (assignMatch) {
-      const rhs = lines[index].slice(assignMatch.index + assignMatch[0].length - 1).trim();
-      sites.push({ kind: 'assign', line: index + 1, rhs });
+    return line;
+  };
+
+  // 1. module-level class `class Symbol(...)`.
+  for (const cls of collectClasses(ast)) {
+    if (cls.name === symbol) {
+      sites.push({ kind: 'class', line: cls.startLine + 1, rhs: '' });
     }
   }
+
+  // 2. module-level function `def Symbol(...)` — a FunctionDefinition whose parent is
+  //    the module (not inside a class body). Descend the module body only.
+  for (const fn of descendantsNamed(ast.root, 'FunctionDefinition')) {
+    const nameNode = childNamed(fn, 'VariableName');
+    if (!nameNode || nodeText(source, nameNode) !== symbol) {
+      continue;
+    }
+    // Skip methods: a FunctionDefinition whose nearest ancestor is a ClassDefinition body.
+    let ancestor = fn.parent;
+    let isMethod = false;
+    while (ancestor) {
+      if (ancestor.name === 'ClassDefinition') {
+        isMethod = true;
+        break;
+      }
+      ancestor = ancestor.parent;
+    }
+    if (!isMethod) {
+      sites.push({ kind: 'def', line: lineOf(fn.from) + 1, rhs: '' });
+    }
+  }
+
+  // 3. module-level assignment `Symbol = <expr>` (top-level, no indentation).
+  let child = ast.root.firstChild;
+  while (child) {
+    if (child.name === 'AssignStatement') {
+      const target = childNamed(child, 'VariableName');
+      if (target && nodeText(source, target) === symbol) {
+        // rhs = everything after the first `=`, trimmed (the AST gives us the
+        // precise slice; no regex needed).
+        const assignText = nodeText(source, child);
+        const eqIndex = assignText.indexOf('=');
+        const rhs = eqIndex >= 0 ? assignText.slice(eqIndex + 1).trim() : '';
+        sites.push({ kind: 'assign', line: lineOf(child.from) + 1, rhs });
+      }
+    }
+    child = child.nextSibling;
+  }
+
   return sites;
 }
 
